@@ -243,3 +243,25 @@ test('services: friends follow the settings; the status says what the window nee
   assert.deepEqual(s.social.privacy({ visible: false }), { visible: false, shareServer: true });
   assert.equal(s.settings.get().friendsVisible, false);
 });
+
+test('services: a world opened with „Graj ze znajomymi” (e4mc) reaches friends at once – and is gone when the game ends', async () => {
+  const { site, s, instance } = services();
+  await s.social.enableFriends();
+  s.social.stop();
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  const beats = () => site.calls.filter((c) => c.method === 'PUT' && c.route === '/friends');
+  s.games.running.set(instance.id, { process: { kill() {} }, startedAt: NOW, logs: [] });
+  s.games.emit('state', { instanceId: instance.id, state: 'starting' });
+  s.games.emit('state', { instanceId: instance.id, state: 'running' });
+  const log = (line) => s.games.emit('log', { instanceId: instance.id, line, stream: 'stdout' });
+  log('[14:05:10] [Server thread/INFO]: Started serving on 51234');
+  log('[14:05:12] [Netty Epoll Client IO #0/INFO]: Domain assigned: tender-jazz.us.e4mc.link');
+  await settle();
+  await settle();
+  assert.deepEqual(beats().at(-1).body, { me: { state: 'playing', server: '', hosting: { domain: 'tender-jazz.us.e4mc.link', mc: '1.21.1', loader: 'fabric', name: `Świat gracza ${GRACZ.name}` } } });
+  s.games.running.delete(instance.id);
+  s.games.emit('state', { instanceId: instance.id, state: 'exited', code: 0 });
+  await settle();
+  await settle();
+  assert.deepEqual(beats().at(-1).body, { me: { state: 'online' } });
+});

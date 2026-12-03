@@ -196,6 +196,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .play-btn svg.i{width:18px;height:18px}
 .play-btn.running{background:linear-gradient(180deg,#3b2a1c,#2a1d13);color:var(--text);box-shadow:inset 0 0 0 1px rgba(var(--glow),.4)}
 .play-btn:disabled{filter:grayscale(.4) brightness(.8);pointer-events:none}
+/* „Graj ze znajomymi” next to GRAJ (views/lan.js): the glass of the instance picker; green while the world is open */
+.lan-btn{height:56px;padding:0 18px;border-radius:14px;display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:800;color:var(--text);background:rgba(10,7,5,.55);border:1px solid var(--line2);backdrop-filter:blur(8px);transition:border-color .15s}
+.lan-btn:hover{border-color:rgba(var(--glow),.4)}
+.lan-btn svg.i{width:17px;height:17px;color:var(--accent)}
+.lan-btn.on{border-color:rgba(94,224,141,.45)}
+.lan-btn.on svg.i{color:var(--ok)}
 .play-progress{position:relative;margin-top:16px;max-width:560px}
 .play-progress .label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:7px}
 .play-progress .label b{color:var(--text)}
@@ -342,7 +348,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .toast.out{animation:toastout .2s ease forwards}
 @keyframes toastin{from{transform:translateX(30px);opacity:0}}
 @keyframes toastout{to{transform:translateX(30px);opacity:0}}
-.menu{position:fixed;z-index:70;min-width:240px;max-height:360px;overflow:auto;background:var(--panel2);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);padding:6px;animation:pop .12s ease}
+.menu{position:fixed;z-index:70;min-width:240px;max-height:400px;overflow:auto;background:var(--panel2);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);padding:6px;animation:pop .12s ease}
 .menu button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:8px;text-align:left}
 .menu button:hover,.menu button.on{background:rgba(255,255,255,.06)}
 .menu button small{color:var(--dim);margin-left:auto;font-size:11.5px}
@@ -968,6 +974,16 @@ button.link svg.i{width:12px;height:12px}
 .update-top small{display:block;color:var(--dim);font-size:12px;margin-top:1px}
 .update-acts{display:flex;gap:8px;flex:none}
 .update-card>.progress{margin-top:12px}
+/* „Twój świat jest otwarty dla znajomych” (views/lan.js): the update card in green, the address to copy, the guide's steps */
+.lan-card{border-color:rgba(94,224,141,.32);background:linear-gradient(90deg,rgba(94,224,141,.08),transparent 60%),var(--panel)}
+.lan-card .lan-address{margin-top:10px}
+.lan-card .lan-address code{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;padding:6px 10px;border-radius:8px;background:var(--bg2);border:1px solid var(--line);font:700 14px/1.4 ui-monospace,Consolas,monospace;color:var(--text);user-select:all}
+.lan-card .hint{margin:8px 0 0}
+.lan-check{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.lan-check.ok svg.i{color:var(--ok)}
+.lan-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lan-steps li{display:flex;align-items:flex-start;gap:10px;font-size:13.5px}
+.lan-steps .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:rgba(var(--glow),.13);color:var(--accent)}
 .update-notes{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .whats-new-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .whats-new-top b{display:block;font-size:16px}

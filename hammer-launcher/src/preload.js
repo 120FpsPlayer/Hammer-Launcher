@@ -129,6 +129,8 @@ const api = {
   },
   invite: { pending: () => call('invite:pending'), read: (input) => call('invite:read', input), accept: (token, choice) => call('invite:accept', token, choice), link: (id, address, opts) => call('invite:link', id, address, opts) },
   featured: { list: () => call('featured:list') },
+  /** „Graj ze znajomymi” (e4mc): the world open to friends right now, and getting an instance ready for it. */
+  lan: { current: () => call('lan:current'), status: (id) => call('lan:status', id), prepare: (id) => call('lan:prepare', id) },
   clipboard: { read: () => call('clipboard:read'), write: (text) => call('clipboard:write', text) },
   cleanup: { usage: () => call('cleanup:usage'), plan: () => call('cleanup:plan'), apply: (keys) => call('cleanup:apply', keys) },
   logs: { share: (id) => call('logs:share', id) },

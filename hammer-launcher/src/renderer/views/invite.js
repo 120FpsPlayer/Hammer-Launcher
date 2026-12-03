@@ -65,8 +65,11 @@
         h(
           'div.invite-head',
           remotePic(invite.icon, 'server'),
-          h('div.grow', HS.raw(h('b.ellipsis', { title }, title)), HS.raw(h('code', invite.server)), h('div.chip-row', asks ? HS.chip(asks, 'accent', 'cube') : HS.chip('dowolna wersja gry', null, 'cube'))),
+          // (a server's own name stays as it is – „Świat gracza <nick>”, the name the launcher gives a world opened with e4mc, is translated)
+          h('div.grow', /^Świat gracza \w{1,16}$/.test(title) ? h('b.ellipsis', { title }, title) : HS.raw(h('b.ellipsis', { title }, title)), HS.raw(h('code', invite.server)), h('div.chip-row', asks ? HS.chip(asks, 'accent', 'cube') : HS.chip('dowolna wersja gry', null, 'cube'))),
         ),
+        // A friend's world opened through e4mc („Graj ze znajomymi”): it is there only while the friend plays.
+        /\.e4mc\.link(?::\d+)?$/i.test(invite.server) ? h('div.cloud-note', icon('users'), h('span', 'To świat znajomego otwarty przez e4mc – działa tylko wtedy, gdy znajomy gra w nim z otwartym światem. Potrzebujesz tej samej wersji Minecrafta, a do świata z modami – tych samych modów co on.')) : null,
         pack
           ? h(
               'div.installed-row',

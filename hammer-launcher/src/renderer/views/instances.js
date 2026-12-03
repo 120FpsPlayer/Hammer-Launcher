@@ -265,6 +265,7 @@
     const wait = i.pending ? { disabled: true, title: waitText(i) } : {};
     HS.menu(anchor, [
       { icon: 'play', label: 'Graj', ...wait, onClick: () => HS.play(i.id) },
+      { icon: 'users', label: 'Graj ze znajomymi', hint: 'bez serwera', ...wait, onClick: () => HS.lanUi.open(i) },
       { icon: 'pen', label: 'Edytuj', ...wait, onClick: () => editInstance(i) },
       { icon: 'puzzle', label: 'Mody', ...wait, onClick: () => state.selectInstance(i.id).then(() => HS.go('mods')) },
       { icon: 'folder', label: 'Otwórz folder', onClick: () => attempt(() => api.app.openFolder(i.id)) },

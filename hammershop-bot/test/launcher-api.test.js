@@ -528,6 +528,12 @@ test('/join: a small page in the website\'s look that opens hammer://join?… in
   assert.match(bare, /id="open" href="hammer:\/\/join"/);
   assert.doesNotMatch(bare, /<code>|class="chips"/);
   assert.match((await call('GET', '/join?server=play.example.pl')).body, /<h1>Dołącz do serwera<\/h1><p class="address"><code>play\.example\.pl<\/code><\/p>/);
+  // A world a friend opened with „Graj ze znajomymi” (e4mc): „świata”, and what it needs.
+  const world = (await call('GET', '/join?server=tender-jazz.us.e4mc.link&name=%C5%9Awiat%20gracza%20Steve&mc=1.21.1&loader=fabric')).body;
+  assert.match(world, /<h1>Dołącz do świata <span>Świat gracza Steve<\/span><\/h1>/);
+  assert.match(world, /<title>Dołącz do świata Świat gracza Steve – Hammer Launcher<\/title>/);
+  assert.match(world, /<p class="note">Świat działa, dopóki znajomy ma otwartą grę\./);
+  assert.doesNotMatch((await call('GET', '/join?server=play.example.pl')).body, /class="note"/);
   assert.equal((await call('GET', '/join/?server=play.example.pl')).status, 200);
   assert.equal((await call('POST', '/join', { body: {} })).status, 405);
   assert.equal((await call('HEAD', '/join?server=play.example.pl')).status, 200);

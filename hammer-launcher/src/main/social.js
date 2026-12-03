@@ -185,10 +185,26 @@ function createSocial({ shop, accounts, account, settings, activity = () => ({ p
     return { visible: s.friendsVisible !== false, shareServer: s.friendsShareServer !== false };
   }
 
-  /** One heartbeat now (one at a time; nothing when friends are off or nobody is signed in). Never throws. */
+  /**
+   * One heartbeat now (one at a time; nothing when friends are off or nobody is signed in). Never throws. A beat
+   * asked while one is on its way follows it – the one on its way was made before the change (a world opened…).
+   */
+  let again = false;
   function beat() {
     if (settings.get().friendsOn !== true || !account()?.id) return Promise.resolve(null);
-    if (!beating) beating = list().catch(() => null).finally(() => (beating = null));
+    if (beating) {
+      again = true;
+      return beating;
+    }
+    beating = list()
+      .catch(() => null)
+      .finally(() => {
+        beating = null;
+        if (again) {
+          again = false;
+          beat();
+        }
+      });
     return beating;
   }
   function start() {

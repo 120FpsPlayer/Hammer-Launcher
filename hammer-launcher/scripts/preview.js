@@ -422,6 +422,21 @@ function mock() {
     return lang === 'en' && i18n.dict ? { lang: 'en', dict: i18n.dict } : { lang: 'pl', dict: null };
   };
 
+  // „Graj ze znajomymi” (e4mc): Fabric gets e4mc with Fabric API, Forge e4mc alone, Vanilla is refused. The game's
+  // output is window.__lan({ domain, … } | null) – what lan.js reads from the log.
+  let lanState = null;
+  const lanReady = new Set();
+  const lanStatus = (id) => {
+    const i = instances.find((x) => x.id === id);
+    if (!i || i.loader === 'vanilla') return { supported: false, reason: 'e4mc to mod, a ta instancja to czysty Minecraft (Vanilla). Zmień jej loader na Fabric w ustawieniach instancji albo utwórz nową instancję z Fabric.', installed: false, ready: false, adds: [] };
+    if (lanReady.has(id)) return { supported: true, installed: true, ready: true, adds: [] };
+    return { supported: true, installed: false, ready: false, adds: i.loader === 'fabric' && !i.modpack ? ['e4mc', 'Fabric API'] : ['e4mc'] };
+  };
+  window.__lan = (next) => {
+    lanState = next;
+    window.__emit('lan:state', next);
+  };
+
   window.hs = {
     on(ch, fn) {
       if (!listeners.has(ch)) listeners.set(ch, new Set());
@@ -736,6 +751,19 @@ function mock() {
       },
     },
     featured: { list: async () => (await wait(100), (window.__featured ?? FEATURED).map((x) => ({ ...x, tags: [...x.tags] }))) },
+    lan: {
+      current: async () => lanState,
+      status: async (id) => (await wait(120), lanStatus(id)),
+      prepare: async (id) => {
+        const before = lanStatus(id);
+        if (!before.supported) throw new Error(before.reason);
+        window.__emit('task:progress', { scope: 'lan', label: 'Instalacja e4mc', done: 0, total: 0 });
+        await wait(150);
+        window.__emit('task:progress', { scope: 'lan', label: 'Instalacja e4mc', done: 1, total: 1 });
+        lanReady.add(id);
+        return { ...before, ready: true, adds: [], installed: before.adds, enabled: [], warnings: [] };
+      },
+    },
     clipboard: { read: async () => window.__clipboard ?? '', write: async (text) => ((window.__clipboard = String(text)), true) },
     cleanup: {
       usage: async () => (await wait(150), {
@@ -996,7 +1024,7 @@ async function main() {
   await nav('Instancje');
   await page.locator('.inst-card .more').first().click();
   await shot('03b-instancja-menu');
-  await page.mouse.click(700, 720);
+  await page.mouse.click(1180, 740); // (next to the menu – it is long enough to reach down to 700 × 720)
 
   // „Duplikuj”: what stays with the original; then the copy on the list while it is being made, next to a modpack that
   // is still installing – both „…” with their bars, Graj blocked – and the Graj screen with the modpack picked.
@@ -1028,7 +1056,7 @@ async function main() {
   await shot('03d-instancje-kopiowanie-i-instalowanie');
   await page.locator('.inst-card.making .more').first().click();
   await shot('03e-kopiowana-instancja-menu');
-  await page.mouse.click(700, 720);
+  await page.mouse.click(1180, 740); // (next to the menu – it is long enough to reach down to 700 × 720)
   await page.evaluate(() => HS.state.selectInstance('cobblemon'));
   await nav('Graj');
   await shot('01d-graj-paczka-instaluje-sie');
@@ -2702,6 +2730,83 @@ async function main() {
   await viewTop('h2', 'Zaproś znajomego');
   await shot('181-hammerplus-aktywny-zapros-znajomego');
   await page.evaluate(() => window.__plus(false));
+
+  /* ── Graj ze znajomymi (e4mc): the button next to GRAJ, the guide that gets the instance ready, the open world ── */
+  await noToasts();
+  await page.evaluate(() => HS.state.selectInstance('hammershop'));
+  await nav('Graj');
+  await top();
+  await count('.play-bar .lan-btn', 1);
+  await shot('190-graj-ze-znajomymi-przycisk');
+  await small('190b-graj-ze-znajomymi-przycisk-male-okno', () => fits('Graj ze znajomymi – przycisk, małe okno'));
+  await page.locator('.play-bar .lan-btn').click();
+  await count('.modal .lan-steps li', 5);
+  await count('.modal .lan-check .chip', 2); // e4mc and Fabric API
+  await shot('191-graj-ze-znajomymi-poradnik');
+  await modalFits('Graj ze znajomymi – poradnik');
+  await small('191b-graj-ze-znajomymi-poradnik-male-okno', () => modalFits('Graj ze znajomymi – poradnik, małe okno'));
+  // „Przygotuj i uruchom grę”: e4mc goes in, the window closes and the game starts.
+  await page.evaluate(() => {
+    window.__launched = [];
+    window.hs.game.launch = async (id) => (window.__launched.push(id), new Promise(() => {}));
+  });
+  await modalBtn('Przygotuj i uruchom grę').click();
+  await count('.modal', 0);
+  if ((await page.evaluate(() => window.__launched.join())) !== 'hammershop') errors.push('Graj ze znajomymi: „Przygotuj i uruchom grę” nie uruchomiło gry');
+  // The world is opened to LAN in the game – e4mc's address comes from the log: a toast and the card with the invitation.
+  await noToasts();
+  await page.evaluate(() => {
+    window.__emit('game:state', { instanceId: 'hammershop', state: 'running' });
+    const link = 'https://hammerclient.com/join?server=tender-jazz.us.e4mc.link&name=%C5%9Awiat+gracza+HammerGracz&mc=1.21.1&loader=fabric';
+    window.__lan({ domain: 'tender-jazz.us.e4mc.link', instanceId: 'hammershop', mc: '1.21.1', loader: 'fabric', since: Date.now(), name: 'Świat gracza HammerGracz', link, web: true });
+  });
+  await count('.lan-card', 1);
+  await count('.play-bar .lan-btn.on', 1);
+  await count('#toasts .toast', 1);
+  await shot('192-swiat-otwarty-dla-znajomych');
+  await fits('Graj ze znajomymi – świat otwarty');
+  await small('192b-swiat-otwarty-dla-znajomych-male-okno', () => fits('Graj ze znajomymi – świat otwarty, małe okno'));
+  await noToasts();
+  await page.locator('.lan-card button', { hasText: 'Kopiuj link zaproszenia' }).click();
+  if (!(await page.evaluate(() => window.__clipboard)).startsWith('https://hammerclient.com/join?server=tender-jazz.us.e4mc.link&')) errors.push(`Graj ze znajomymi: skopiowany link to ${await page.evaluate(() => window.__clipboard)}`);
+  await page.locator('.lan-card button', { hasText: 'Kopiuj adres' }).last().click();
+  if ((await page.evaluate(() => window.__clipboard)) !== 'tender-jazz.us.e4mc.link') errors.push(`Graj ze znajomymi: skopiowany adres to ${await page.evaluate(() => window.__clipboard)}`);
+  // The guide again while the world is open: the address on top, the game already running.
+  await noToasts();
+  await page.locator('.play-bar .lan-btn').click();
+  await count('.modal .lan-card', 1);
+  await count('.modal .lan-check.ok', 1);
+  await count('.modal-foot button:has-text("Gra działa")[disabled]', 1);
+  await shot('193-graj-ze-znajomymi-poradnik-swiat-otwarty');
+  await modalFits('Graj ze znajomymi – poradnik, świat otwarty');
+  await closeModal();
+  // The game ends: the card goes.
+  await page.evaluate(() => {
+    window.__lan(null);
+    HS.state.running.clear();
+    HS.state.progress.clear();
+    HS.bus.emit('game');
+  });
+  await count('.lan-card', 0);
+  await count('.play-bar .lan-btn.on', 0);
+  // A Vanilla instance from its menu: a clear „no”, nothing to start.
+  await noToasts();
+  await nav('Instancje');
+  await page.locator('.inst-card', { hasText: 'PvP 1.8.9' }).locator('.more').click();
+  await menuItem('Graj ze znajomymi').click();
+  await count('.modal .cloud-note.warn', 1);
+  await count('.modal .lan-steps', 0);
+  await shot('194-graj-ze-znajomymi-vanilla');
+  await modalFits('Graj ze znajomymi – Vanilla');
+  await closeModal();
+  // The friend's side: the invitation to an e4mc world says what it needs.
+  await page.evaluate(() => HS.inviteUi.fromLink('https://hammerclient.com/join?server=tender-jazz.us.e4mc.link&name=%C5%9Awiat+gracza+Kowal&mc=1.21.1&loader=fabric'));
+  await count('.modal .invite-head', 1);
+  await count('.modal .cloud-note', 1);
+  await shot('195-zaproszenie-do-swiata-e4mc');
+  await modalFits('Zaproszenie do świata e4mc');
+  await closeModal();
+  await noToasts();
 
   /* ── Społeczność: Znajomi, „Zgłoś błąd”, the FPS ranking and the players' gallery (src/main/social.js) ── */
   await noToasts();

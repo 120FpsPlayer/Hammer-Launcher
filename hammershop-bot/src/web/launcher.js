@@ -485,6 +485,7 @@ const JOIN_STYLE = [
   '.primary{color:#fff;background:linear-gradient(110deg,#ec944f,#c87b3f);border:1px solid #eeb48670;box-shadow:inset 0 1px #ffdaba22,0 6px 27px #ce87501d}',
   '.primary:hover{background:linear-gradient(110deg,#f6a565,#d98c4f);transform:translateY(-1px);box-shadow:0 7px 27px #e3a26e2f}',
   'a:focus-visible{outline:2px solid #ffa94d;outline-offset:3px}',
+  '.note{margin:14px auto 0;max-width:34em;color:var(--muted);font-size:13px;line-height:1.55}',
   '.hint{margin-top:18px;color:var(--muted);font-size:12px}',
   '.hint a{color:#f6be94;text-decoration:underline;text-underline-offset:3px}',
   '@media (prefers-reduced-motion:reduce){.button{transition:none}}',
@@ -510,9 +511,12 @@ function joinHtml(url) {
   const mc = param(url, 'mc', 12);
   const loader = LOADER_NAMES[param(url, 'loader', 12).toLowerCase()];
   const chips = [MC_VERSION.test(mc) && `Minecraft ${mc}`, loader].filter(Boolean);
-  const heading = name ? `Dołącz do serwera <span>${esc(name)}</span>` : address ? 'Dołącz do serwera' : 'Otwórz Hammer Launcher';
+  // A world a friend opened with „Graj ze znajomymi” (e4mc) is not a server: it is there while the friend plays.
+  const world = /\.e4mc\.link$/i.test(address.replace(/:\d+$/, ''));
+  const what = world ? 'świata' : 'serwera';
+  const heading = name ? `Dołącz do ${what} <span>${esc(name)}</span>` : address ? `Dołącz do ${what}` : 'Otwórz Hammer Launcher';
   const own = profile.launcher; // Hammer Launcher's own site: its name and its voxel-hammer mark, no shop
-  const title = name || address ? `Dołącz do serwera ${name || address} – Hammer Launcher` : own ? 'Hammer Launcher' : 'Hammer Launcher – HammerShop';
+  const title = name || address ? `Dołącz do ${what} ${name || address} – Hammer Launcher` : own ? 'Hammer Launcher' : 'Hammer Launcher – HammerShop';
   return (
     '<!doctype html>\n<html lang="pl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex"><meta name="theme-color" content="#0e0b09"><meta name="color-scheme" content="dark">' +
@@ -524,6 +528,7 @@ function joinHtml(url) {
     `<h1>${heading}</h1>` +
     (address ? `<p class="address"><code>${esc(address)}</code></p>` : '') +
     (chips.length ? `<p class="chips">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}</p>` : '') +
+    (world ? '<p class="note">Świat działa, dopóki znajomy ma otwartą grę. Potrzebna jest ta sama wersja Minecrafta – a w świecie z modami te same mody (launcher przygotuje instancję).</p>' : '') +
     '<p class="status" id="status" role="status">Otwieramy Hammer Launcher…</p>' +
     `<a class="button primary" id="open" href="${esc(link)}">Otwórz w Hammer Launcherze</a>` +
     (own ? '<p class="hint">Nie masz launchera? <a href="/">Pobierz go za darmo</a></p>' : '<p class="hint">Nie masz launchera? <a href="/">Przejdź na stronę HammerShop</a></p>') +

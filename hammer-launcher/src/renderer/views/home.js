@@ -66,6 +66,7 @@
           'div.play-bar',
           h('button.instance-pick', { onclick: (e) => pickInstance(e.currentTarget), title: 'Zmień instancję' }, i ? tile(i, 40) : null, h('div', i ? HS.raw(h('b', i.name)) : h('b', 'Brak instancji'), h('small', i ? instanceLine(i) : 'Utwórz pierwszą instancję, aby zagrać.')), icon('chevron-down')),
           btn,
+          i && !i.pending ? HS.lanUi.button(i) : null, // „Graj ze znajomymi” – a world for friends through e4mc (views/lan.js)
         ),
       );
       drawProgress();
@@ -258,6 +259,8 @@
     const featured = HS.inviteUi.featuredStrip();
     // A new version of the launcher: found, downloading, ready to install (or, where it cannot update itself, where to get it).
     const selfUpdate = HS.updateUi.homeCard();
+    // A world open to friends right now (e4mc): its address and the invitation link.
+    const lanCard = HS.lanUi.homeCard();
     HS.updateUi.whatsNew(); // right after an update: „Co nowego” in a window, once
     const hero = h(
       'section.hero',
@@ -278,7 +281,7 @@
         'div.page',
         loginCta,
         hero,
-        h('div.home-notes', selfUpdate.el, summaryBox, updatesBox),
+        h('div.home-notes', selfUpdate.el, lanCard.el, summaryBox, updatesBox),
         h(
           'div.home-grid',
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } }, h('section.card', h('div.card-head', icon('book'), h('h2', 'Aktualności')), newsList), h('section.card', h('div.card-head', icon('cube'), h('h2', 'Wybrana instancja')), statsBody)),
@@ -348,11 +351,12 @@
     ping();
     const timer = setInterval(ping, 60000);
 
-    const offs = [bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', drawSummary), bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('feed', drawNews)];
+    const offs = [bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', drawSummary), bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('feed', drawNews), bus.on('lan', drawPlay)];
     return () => {
       clearInterval(timer);
       featured.stop();
       selfUpdate.stop();
+      lanCard.stop();
       stopEmbers();
       offs.forEach((f) => f());
     };
