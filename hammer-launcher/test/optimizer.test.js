@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createOptimizer, visibleMods, mergeOptions, writeOptionsPreset, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS } = require('../src/main/optimizer');
-const { recommendMemory, jvmArgs, effectivePreset, zgcSupported, memoryFromCustom, splitArgs } = require('../src/main/jvm');
+const { createOptimizer, visibleMods, mergeOptions, writeOptionsPreset, readGraphics, presetValues, maxFpsFor, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS } = require('../src/main/optimizer');
+const { recommendMemory, initialMemory, jvmArgs, effectivePreset, zgcSupported, memoryFromCustom, splitArgs, JIT } = require('../src/main/jvm');
 const { javaMajorFor, detectJavaMajor } = require('../src/main/java');
 const { createServices } = require('../src/main/services');
 const { tmpDir } = require('./helpers');
@@ -41,7 +41,7 @@ test('plan: two tiers – Podstawowe by default, Turbo only on request', async (
   const instance = { loader: 'fabric', mcVersion: '1.20.1' };
   const basic = await plan(instance);
   assert.ok(basic.mods.length >= 12 && basic.mods.every((m) => m.tier === 'core'), 'the default is the safe tier only');
-  for (const slug of ['sodium', 'lithium', 'ferrite-core', 'modernfix', 'entityculling', 'immediatelyfast', 'moreculling', 'dynamic-fps', 'krypton', 'badoptimizations']) assert.ok(basic.mods.some((m) => m.slug === slug), slug);
+  for (const slug of ['sodium', 'lithium', 'ferrite-core', 'modernfix', 'entityculling', 'immediatelyfast', 'moreculling', 'ebe', 'clumps', 'dynamic-fps', 'krypton', 'badoptimizations']) assert.ok(basic.mods.some((m) => m.slug === slug), slug);
   const turbo = await plan(instance, { turbo: true });
   assert.deepEqual(turbo.mods.filter((m) => m.tier === 'turbo').map((m) => m.slug), ['c2me-fabric', 'scalablelux', 'threadtweak', 'ksyxis', 'fast-ip-ping']);
   assert.equal(turbo.mods.filter((m) => m.tier === 'core').length, basic.mods.length);
@@ -66,8 +66,11 @@ test('plan: ports and successors (insteadOf), mods for old versions only (legacy
   // What does not exist: a plain mod is shown as missing, a port or a legacy mod is not shown at all.
   const empty = await plan('fabric', []);
   const shown = empty.mods.map((m) => m.slug);
-  for (const slug of ['sodium', 'lithium', 'modernfix', 'c2me-fabric', 'iris']) assert.ok(shown.includes(slug), slug);
-  for (const slug of ['embeddium', 'radium', 'canary', 'modernfix-mvus', 'starlight', 'starlight-forge', 'lazydfu', 'memoryleakfix', 'noisium', 'c2me-neoforge', 'oculus']) assert.ok(!shown.includes(slug), slug);
+  for (const slug of ['sodium', 'lithium', 'modernfix', 'clumps', 'c2me-fabric', 'iris']) assert.ok(shown.includes(slug), slug);
+  // Enhanced Block Entities stopped at 1.21.4: a newer game simply does not list it.
+  for (const slug of ['embeddium', 'radium', 'canary', 'modernfix-mvus', 'starlight', 'starlight-forge', 'lazydfu', 'memoryleakfix', 'noisium', 'ebe', 'c2me-neoforge', 'oculus']) assert.ok(!shown.includes(slug), slug);
+  // NeoForge gets Clumps too (it is made for every loader); Enhanced Block Entities is Fabric/Quilt only.
+  assert.deepEqual(slugs(await plan('neoforge', ['clumps'])), ['clumps']);
   assert.deepEqual(slugs(await plan('fabric', ['starlight', 'lazydfu', 'memoryleakfix'])), ['starlight', 'memoryleakfix', 'lazydfu'], 'old versions still get their mods');
   // visibleMods on its own.
   const pick = (list) => visibleMods(list).map((m) => m.slug);
@@ -133,6 +136,12 @@ test('JVM flags follow the Java version: 8, 17, 21 and 25', () => {
     assert.ok(!flags(preset, 21).includes('-XX:+UseCompactObjectHeaders'), preset);
   }
   assert.ok(!flags('vanilla', 25).includes('-XX:+UseCompactObjectHeaders'));
+  // The JIT may compile the game's biggest methods – with both tuned presets on every Java, never with Mojang's defaults.
+  for (const major of [8, 17, 21, 25]) {
+    for (const preset of ['recommended', 'zgc']) assert.ok(JIT.every((f) => flags(preset, major).includes(f)), `${preset} ${major}`);
+    assert.ok(!JIT.some((f) => flags('vanilla', major).includes(f)));
+  }
+  assert.deepEqual(JIT, ['-XX:-DontCompileHugeMethods', '-XX:MaxNodeLimit=240000', '-XX:NodeLimitFudgeFactor=8000']);
   // Experimental G1 options come after the switch that unlocks them.
   const g1 = flags('recommended', 21);
   assert.ok(g1.indexOf('-XX:+UnlockExperimentalVMOptions') < g1.indexOf('-XX:G1NewSizePercent=23'));
@@ -148,6 +157,13 @@ test('JVM flags follow the heap and the number of mods; custom flags keep memory
   assert.equal(cache(200, 'vanilla'), null);
   assert.equal(cache(200, 'custom'), null, 'own flags are used exactly as written');
   assert.deepEqual(jvmArgs({ preset: 'custom', custom: '-Xmx8G -XX:+UseZGC "-Dname=a b"' }).slice(3), ['-XX:+UseZGC', '-Dname=a b']);
+  // The heap at start: the whole heap with the tuned flags when the computer has memory to spare, half otherwise.
+  const start = (preset, maxMemory, gb) => initialMemory({ preset, maxMemory, totalMem: gb * GB });
+  assert.deepEqual([start('recommended', 4096, 15.8), start('zgc', 6144, 31.9), start('recommended', 4096, 11.7)], [4096, 6144, 4096], '"16 GB", "32 GB", "12 GB"');
+  assert.deepEqual([start('recommended', 3072, 7.8), start('zgc', 2560, 7.8), start('recommended', 1536, 3.9)], [1536, 1280, 768], 'up to 8 GB: half');
+  assert.deepEqual([start('custom', 8192, 32), start('vanilla', 4096, 32), start('recommended', 768, 32)], [4096, undefined, 768]);
+  assert.equal(start('custom', 600, 32), 512, 'never under 512 MB…');
+  assert.equal(start('custom', 400, 32), 400, '…and never above the maximum');
   assert.equal(memoryFromCustom('-Xms2G -Xmx8G'), 8192);
   assert.equal(memoryFromCustom('-Xmx3072M'), 3072);
   assert.deepEqual(splitArgs(''), []);
@@ -269,6 +285,40 @@ test('graphics presets change only their keys and work for old and new video set
   assert.match(made, /^lang:pl_pl$/m);
   assert.match(made, /^graphicsMode:0$/m);
   assert.throws(() => writeOptionsPreset(dir, 'nope'), /Nieznany preset/);
+  // Chunks are always rebuilt off the main thread.
+  for (const p of Object.values(OPTION_PRESETS)) assert.equal(p.values.prioritizeChunkUpdates, '0', p.label);
+});
+
+test('graphics presets: the frame limit follows the monitor – never more frames than it can show, except for PvP', () => {
+  const limits = (hz) => ['low', 'fps', 'balanced', 'quality'].map((p) => maxFpsFor(p, hz));
+  assert.deepEqual(limits(null), [120, 260, 144, 260], 'unknown monitor: the presets as they are');
+  assert.deepEqual(limits(60), [60, 260, 120, 260], '60 Hz: a margin for the balanced preset (lower input lag), a weak computer stops at 60');
+  assert.deepEqual(limits(59.94), [60, 260, 120, 260]);
+  assert.deepEqual(limits(75), [75, 260, 120, 260]);
+  assert.deepEqual(limits(144), [120, 260, 144, 260]);
+  assert.deepEqual(limits(165), [120, 260, 165, 260]);
+  assert.deepEqual(limits(240), [120, 260, 240, 260]);
+  assert.deepEqual(limits(360), [120, 260, 260, 260], 'above 260 Hz: no limit (260 is the game\'s „unlimited”)');
+  assert.deepEqual(limits(5000), limits(null), 'a refresh rate nobody has is ignored');
+  assert.equal(presetValues('quality', { refreshHz: 60 }).enableVsync, 'true', 'Jakość keeps to the monitor with VSync');
+  assert.equal(presetValues('balanced', { refreshHz: 165 }).maxFps, '165');
+  assert.equal(OPTION_PRESETS.balanced.values.maxFps, '144', 'the presets themselves stay as they are');
+  const dir = tmpDir();
+  writeOptionsPreset(dir, 'balanced', { refreshHz: 165 });
+  assert.deepEqual(readGraphics(dir), { renderDistance: 12, maxFps: 165, vsync: false });
+  writeOptionsPreset(dir, 'low', { refreshHz: 60 });
+  assert.deepEqual(readGraphics(dir), { renderDistance: 6, maxFps: 60, vsync: false });
+  assert.equal(readGraphics(tmpDir()), null, 'no options.txt yet');
+  fs.writeFileSync(path.join(dir, 'options.txt'), 'renderDistance:abc\nenableVsync:true\n');
+  assert.deepEqual(readGraphics(dir), { renderDistance: null, maxFps: null, vsync: true });
+  // The reasons say what the limit is and why.
+  const why = (refreshHz, extra = {}) => recommend({ totalMem: 16 * GB, cpuCores: 8, gpu: 'NVIDIA GeForce GTX 1650', refreshHz, ...extra }, { loader: 'fabric' }, 20).reasons.find((r) => r.key === 'options').text;
+  assert.match(why(165), /Limit klatek: 165 FPS – tyle pokazuje Twój monitor \(165 Hz\)/);
+  assert.match(why(60), /Limit klatek: 120 FPS – monitor pokazuje 60 Hz, a zapas klatek zmniejsza opóźnienie/);
+  assert.match(why(null), /Limit klatek: 144 FPS\.$/);
+  assert.match(why(144, { gpu: 'NVIDIA GeForce RTX 4070' }), /VSync trzyma FPS równo z odświeżaniem monitora \(144 Hz\)/);
+  assert.match(why(144, { gpu: 'Intel UHD Graphics 620' }), /Bez limitu klatek – najmniejsze opóźnienie/);
+  assert.match(why(144, { totalMem: 4 * GB }), /Limit klatek: 120 FPS – słabszy komputer ma zapas/);
 });
 
 test('Windows GPU preference uses reg.exe', async () => {
@@ -281,9 +331,9 @@ test('Windows GPU preference uses reg.exe', async () => {
 });
 
 /** Services with a fake Modrinth where every asked mod exists for Fabric. */
-function setup({ gpu = 'NVIDIA GeForce RTX 3060', mcVersion = '1.21.1' } = {}) {
+function setup({ gpu = 'NVIDIA GeForce RTX 3060', mcVersion = '1.21.1', display = () => null } = {}) {
   const installs = [];
-  const services = createServices({ root: tmpDir(), config: {}, accounts: {}, gpuInfo: () => gpu });
+  const services = createServices({ root: tmpDir(), config: {}, accounts: {}, gpuInfo: () => gpu, display });
   services.modrinth.versions = async (slug, { loaders }) => (loaders.includes('fabric') ? [{ ...version(slug, ['fabric']), game_versions: [mcVersion] }] : []);
   services.content.install = async (instance, what) => (installs.push(what.projectId), { installed: [what.projectId.replace(/-id$/, '')], skipped: [], warnings: [] });
   const instance = services.instances.create({ name: 'Hammer', mcVersion, loader: 'fabric' });
@@ -322,6 +372,30 @@ test('services: the Optymalizacja tab gets the Java of the instance, the exact f
   assert.deepEqual((await createServices({ root: tmpDir(), config: {}, accounts: {} }).system()).gpus, []);
 });
 
+test('services: the monitor\'s refresh rate reaches the tab, the presets and the summary', async () => {
+  let hz = 165;
+  const { services, instance } = setup({ display: () => ({ refreshHz: hz }) });
+  const info = await services.optimizerInfo(instance.id);
+  assert.equal(info.system.refreshHz, 165);
+  assert.deepEqual(info.maxFps, { low: 120, fps: 260, balanced: 165, quality: 260 });
+  assert.match(info.recommendation.reasons.find((r) => r.key === 'options').text, /165 Hz|Bez limitu klatek/, 'the reason names the limit (which preset depends on the computer running the tests)');
+  const res = await services.applyOptimization(instance.id, { mods: false, optionsPreset: 'balanced' });
+  assert.deepEqual(res.summary.optionsPreset, { key: 'balanced', label: 'Zrównoważony', later: false, maxFps: 165, vsync: false, refreshHz: 165 });
+  const dir = services.instances.get(instance.id).dir;
+  assert.match(fs.readFileSync(path.join(dir, 'options.txt'), 'utf8'), /^maxFps:165$/m);
+  // The -Xms each preset starts with is shown next to its flags.
+  assert.deepEqual(Object.keys(info.jvm.initialMb), ['recommended', 'zgc', 'vanilla']);
+  assert.equal(info.jvm.initialMb.vanilla, null);
+  // A monitor that cannot be read (or an answer nobody would believe): the presets' own limits.
+  hz = 'nie wiem';
+  assert.equal((await services.optimizerInfo(instance.id)).system.refreshHz, null);
+  await services.applyOptimization(instance.id, { mods: false, optionsPreset: 'balanced' });
+  assert.match(fs.readFileSync(path.join(dir, 'options.txt'), 'utf8'), /^maxFps:144$/m);
+  const broken = setup({ display: () => { throw new Error('screen not ready'); } });
+  await broken.services.applyOptimization(broken.instance.id, { mods: false, optionsPreset: 'low' });
+  assert.match(fs.readFileSync(path.join(broken.services.instances.get(broken.instance.id).dir, 'options.txt'), 'utf8'), /^maxFps:120$/m);
+});
+
 test('services: "Zoptymalizuj wszystko" does the work and says what it did', async () => {
   const { services, instance, installs } = setup();
   services.instances.update(instance.id, { memoryMb: 8192 });
@@ -331,7 +405,7 @@ test('services: "Zoptymalizuj wszystko" does the work and says what it did', asy
   const s = res.summary;
   assert.deepEqual(s.mods.installed, res.installed);
   assert.ok(s.mods.installed.includes('sodium'));
-  assert.deepEqual([s.memoryAuto, s.jvmPreset, s.javaMajor, s.optionsPreset, s.priority, s.turbo, s.shaders], [true, 'zgc', 21, { key: 'balanced', label: 'Zrównoważony', later: false }, 'above_normal', false, false]);
+  assert.deepEqual([s.memoryAuto, s.jvmPreset, s.javaMajor, s.optionsPreset, s.priority, s.turbo, s.shaders], [true, 'zgc', 21, { key: 'balanced', label: 'Zrównoważony', later: false, maxFps: 144, vsync: false, refreshHz: null }, 'above_normal', false, false]);
   assert.ok(s.memoryMb >= 1024 && s.memoryMb < 8192, 'memory back on automatic');
   const saved = services.instances.get(instance.id);
   assert.deepEqual([saved.memoryMb, saved.jvmPreset, saved.optimized, saved.optimizedFor], [null, 'zgc', true, '1.21.1|fabric']);

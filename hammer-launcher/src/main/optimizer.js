@@ -7,7 +7,8 @@
  *      strong processors: C2ME, ScalableLux, …) – with their required dependencies. Nothing here changes the rules
  *      of the game or gives an advantage over other players.
  *   2. RAM and JVM flags picked for the computer and the Java version (see jvm.js).
- *   3. Graphics presets written to options.txt (Słaby komputer / Maks. FPS / Zrównoważony / Jakość).
+ *   3. Graphics presets written to options.txt (Słaby komputer / Maks. FPS / Zrównoważony / Jakość), with a frame
+ *      limit that follows the monitor's refresh rate.
  *   4. Windows laptops: Java is told to use the faster graphics card (Windows "Graphics settings").
  */
 
@@ -16,6 +17,7 @@ const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { pickVersion, loadersFor } = require('./modrinth');
 const { recommendMemory, zgcSupported } = require('./jvm');
+const { refreshRate } = require('./system');
 
 const GB = 1024 ** 3;
 
@@ -38,6 +40,8 @@ const PERFORMANCE_MODS = [
   { slug: 'entityculling', name: 'Entity Culling', why: 'Nie rysuje mobów i skrzyń, których nie widać.', tier: 'core' },
   { slug: 'immediatelyfast', name: 'ImmediatelyFast', why: 'Szybsze rysowanie tekstu, map i interfejsu.', tier: 'core' },
   { slug: 'moreculling', name: 'More Culling', why: 'Pomija niewidoczne ściany bloków i liście.', tier: 'core' },
+  { slug: 'ebe', name: 'Enhanced Block Entities', why: 'Skrzynie, znaki, łóżka i dzwony rysowane jak zwykłe bloki – dużo więcej FPS w bazach pełnych skrzyń.', tier: 'core', legacy: true },
+  { slug: 'clumps', name: 'Clumps', why: 'Łączy pobliskie kulki doświadczenia w jedną – mniej lagów przy farmach i walce z mobami.', tier: 'core' },
   { slug: 'dynamic-fps', name: 'Dynamic FPS', why: 'Mniej FPS w tle – laptop się nie grzeje, gdy grasz w innym oknie.', tier: 'core' },
   { slug: 'krypton', name: 'Krypton', why: 'Lżejsza obsługa sieci na serwerach.', tier: 'core' },
   { slug: 'badoptimizations', name: 'BadOptimizations', why: 'Drobne optymalizacje oświetlenia i nieba.', tier: 'core' },
@@ -69,24 +73,58 @@ const TIERS = { core: 'Podstawowe', turbo: 'Turbo', shaders: 'Shadery' };
 const FAST = { graphicsMode: '0', graphicsPreset: '"custom"', cutoutLeaves: 'false', improvedTransparency: 'false', weatherRadius: '5', vignette: 'false' };
 const FANCY = { graphicsMode: '1', graphicsPreset: '"custom"', cutoutLeaves: 'true', improvedTransparency: 'false', weatherRadius: '10', vignette: 'true' };
 
+// prioritizeChunkUpdates 0 = chunks are rebuilt on other threads (the game's default – a changed value makes every
+// placed block wait for its chunk on the main thread, a stutter each time).
 const OPTION_PRESETS = {
   low: {
     label: 'Słaby komputer',
-    values: { ...FAST, renderDistance: '6', simulationDistance: '5', maxFps: '120', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '0', entityDistanceScaling: '0.5', menuBackgroundBlurriness: '0' },
+    values: { ...FAST, renderDistance: '6', simulationDistance: '5', maxFps: '120', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '0', entityDistanceScaling: '0.5', menuBackgroundBlurriness: '0', prioritizeChunkUpdates: '0' },
   },
   fps: {
     label: 'Maks. FPS',
-    values: { ...FAST, renderDistance: '8', simulationDistance: '6', maxFps: '260', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '2', entityDistanceScaling: '0.75' },
+    values: { ...FAST, renderDistance: '8', simulationDistance: '6', maxFps: '260', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '2', entityDistanceScaling: '0.75', prioritizeChunkUpdates: '0' },
   },
   balanced: {
     label: 'Zrównoważony',
-    values: { ...FANCY, renderDistance: '12', simulationDistance: '8', maxFps: '144', enableVsync: 'false', entityShadows: 'true', particles: '1', biomeBlendRadius: '2', ao: 'true', renderClouds: '"fast"', mipmapLevels: '4', entityDistanceScaling: '1.0' },
+    values: { ...FANCY, renderDistance: '12', simulationDistance: '8', maxFps: '144', enableVsync: 'false', entityShadows: 'true', particles: '1', biomeBlendRadius: '2', ao: 'true', renderClouds: '"fast"', mipmapLevels: '4', entityDistanceScaling: '1.0', prioritizeChunkUpdates: '0' },
   },
   quality: {
     label: 'Jakość',
-    values: { ...FANCY, renderDistance: '16', simulationDistance: '10', maxFps: '260', enableVsync: 'true', entityShadows: 'true', particles: '0', biomeBlendRadius: '5', ao: 'true', renderClouds: '"true"', mipmapLevels: '4', entityDistanceScaling: '1.0' },
+    values: { ...FANCY, renderDistance: '16', simulationDistance: '10', maxFps: '260', enableVsync: 'true', entityShadows: 'true', particles: '0', biomeBlendRadius: '5', ao: 'true', renderClouds: '"true"', mipmapLevels: '4', entityDistanceScaling: '1.0', prioritizeChunkUpdates: '0' },
   },
 };
+
+/** The monitor's refresh rate (Hz) as a frame limit the game accepts – null when it is not known. 260 = no limit. */
+function refreshLimit(hz) {
+  const n = Math.round(Number(hz));
+  return Number.isFinite(n) && n >= 30 && n <= 1000 ? Math.min(260, n) : null;
+}
+
+/**
+ * The frame limit of a preset on this monitor. Frames above the refresh rate are never shown – they only heat the
+ * computer up (and drain a laptop's battery), so the calm presets stop there:
+ *   low       the refresh rate, at most 120 (a weak computer gets its breath back for steady frames)
+ *   balanced  the refresh rate, at least 120 (144 Hz → 144, 165 Hz → 165; on 60 Hz a margin of frames still
+ *             lowers the input lag – only an unlimited count would be wasted)
+ *   fps       no limit – the lowest input lag, for PvP
+ *   quality   VSync – exactly the refresh rate, without tearing
+ * Without a known refresh rate: the preset's own value.
+ */
+function maxFpsFor(preset, refreshHz) {
+  const p = OPTION_PRESETS[preset];
+  const hz = refreshLimit(refreshHz);
+  if (!p || hz == null) return p ? Number(p.values.maxFps) : null;
+  if (preset === 'low') return Math.max(30, Math.min(120, hz));
+  if (preset === 'balanced') return Math.max(120, hz);
+  return Number(p.values.maxFps);
+}
+
+/** What a preset writes on this monitor. */
+function presetValues(preset, { refreshHz = null } = {}) {
+  const p = OPTION_PRESETS[preset];
+  if (!p) throw new Error('Nieznany preset grafiki.');
+  return { ...p.values, maxFps: String(maxFpsFor(preset, refreshHz)) };
+}
 
 /** options.txt with some keys changed – every other line (key bindings, sounds…) stays as it was. */
 function mergeOptions(text, values) {
@@ -105,13 +143,30 @@ function mergeOptions(text, values) {
   return `${out.join('\n')}\n`;
 }
 
-function writeOptionsPreset(instanceDir, preset) {
-  const p = OPTION_PRESETS[preset];
-  if (!p) throw new Error('Nieznany preset grafiki.');
+/** Writes a preset into an instance's options.txt; refreshHz: the monitor's refresh rate (for the frame limit). */
+function writeOptionsPreset(instanceDir, preset, { refreshHz = null } = {}) {
+  const values = presetValues(preset, { refreshHz });
   const file = path.join(instanceDir, 'options.txt');
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'lang:pl_pl\n';
-  fs.writeFileSync(file, mergeOptions(current, p.values));
+  fs.writeFileSync(file, mergeOptions(current, values));
   return file;
+}
+
+/**
+ * The graphics settings of an instance that decide its frame rate, read from options.txt:
+ * { renderDistance, maxFps, vsync } – null without the file (the game was never started).
+ */
+function readGraphics(instanceDir) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(instanceDir, 'options.txt'), 'utf8');
+  } catch {
+    return null;
+  }
+  const value = (key) => new RegExp(`^${key}:(.*)$`, 'm').exec(text)?.[1]?.trim() ?? null;
+  const int = (key) => (/^\d+$/.test(value(key) ?? '') ? Number(value(key)) : null);
+  const vsync = value('enableVsync');
+  return { renderDistance: int('renderDistance'), maxFps: int('maxFps'), vsync: vsync === 'true' ? true : vsync === 'false' ? false : null };
 }
 
 /** Windows: run Java on the high-performance GPU (the same switch as Settings → System → Display → Graphics). */
@@ -257,6 +312,19 @@ function classifyGpu(names) {
   return [names].flat().map(one).sort((a, b) => rank.indexOf(b) - rank.indexOf(a))[0] ?? 'unknown';
 }
 
+/** One sentence on the frame limit a preset sets on this monitor. */
+function frameLimitText(preset, refreshHz) {
+  const shown = refreshRate(refreshHz);
+  const limit = maxFpsFor(preset, refreshHz);
+  if (preset === 'quality') return `VSync trzyma FPS równo z odświeżaniem monitora${shown ? ` (${shown} Hz)` : ''} – obraz bez rozrywania.`;
+  if (preset === 'fps') return 'Bez limitu klatek – najmniejsze opóźnienie, ważne w PvP.';
+  if (!shown) return `Limit klatek: ${limit} FPS.`;
+  if (limit >= 260) return `Bez limitu klatek – Twój monitor (${shown} Hz) pokaże wszystkie.`;
+  if (limit === shown) return `Limit klatek: ${limit} FPS – tyle pokazuje Twój monitor (${shown} Hz), więcej tylko grzałoby komputer.`;
+  if (limit > shown) return `Limit klatek: ${limit} FPS – monitor pokazuje ${shown} Hz, a zapas klatek zmniejsza opóźnienie; bez limitu karta pracowałaby na darmo.`;
+  return `Limit klatek: ${limit} FPS – słabszy komputer ma zapas na równe klatki.`;
+}
+
 const gbText = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0).replace('.', ',')} GB` : `${mb} MB`);
 
 /**
@@ -264,7 +332,7 @@ const gbText = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0).r
  * { memoryMb, jvmPreset, optionsPreset, turbo, gpuClass, reasons: [{ key, title, text }] } – `reasons` is what the
  * "Dlaczego?" window shows, in plain words. `turbo` = the computer is strong enough for the Turbo mods.
  */
-function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null }, instance, modCount = 0) {
+function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refreshHz = null }, instance, modCount = 0) {
   const memoryMb = recommendMemory(totalMem, { modCount, loader: instance.loader });
   const ram = totalMem / GB;
   const ramText = `${Math.round(ram)} GB`;
@@ -303,7 +371,7 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null }, insta
         ? `Dużo pamięci, ${cpuCores} wątków procesora i ${modCount} modów – ZGC sprząta pamięć w tle, prawie bez przycięć. Ta instancja działa na Javie ${javaMajor}.`
         : `Dostrojony G1GC to najlepszy wybór dla większości komputerów. Flagi są dobrane do Javy ${javaMajor}, na której działa ta instancja.`,
     },
-    { key: 'options', title: `Grafika: ${OPTION_PRESETS[optionsPreset].label}`, text: optionsWhy },
+    { key: 'options', title: `Grafika: ${OPTION_PRESETS[optionsPreset].label}`, text: `${optionsWhy} ${frameLimitText(optionsPreset, refreshHz)}` },
   ];
   if (modded) {
     reasons.push({
@@ -317,4 +385,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null }, insta
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };
+module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetValues, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };

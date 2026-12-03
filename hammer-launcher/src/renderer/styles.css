@@ -288,6 +288,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .preset b{display:flex;align-items:center;gap:8px}
 .preset b svg.i{color:var(--accent)}
 .preset small{color:var(--muted);font-size:12px}
+.preset small.preset-limit{display:flex;align-items:center;gap:6px;color:var(--text);font-weight:600}
+.preset small.preset-limit svg.i{width:13px;height:13px;color:var(--accent)}
 /* the "Zalecane" badge sits on the top edge, so it never fights the title for room */
 .preset b .chip{position:absolute;top:-10px;right:10px;height:20px;padding:0 8px;font-size:10.5px;background:linear-gradient(rgba(var(--glow),.2),rgba(var(--glow),.2)),var(--panel)}
 .preset b .chip.warn{background:linear-gradient(rgba(255,200,87,.16),rgba(255,200,87,.16)),var(--panel)}
@@ -861,6 +863,15 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .bench-stat.main{border-color:rgba(var(--glow),.4);background:rgba(var(--glow),.07)}
 .bench-stat.main b{color:var(--accent2)}
 .bench-with{margin-top:10px}
+.bench-advice{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.bench-advice h4{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+.bench-tip{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);flex-wrap:wrap}
+.bench-tip>svg.i{width:16px;height:16px;flex:none;color:var(--muted)}
+.bench-tip p{font-size:12.5px;min-width:200px}
+.bench-tip.kind-tip{border-color:rgba(var(--glow),.35);background:rgba(var(--glow),.06)}
+.bench-tip.kind-tip>svg.i{color:var(--accent)}
+.bench-tip.kind-ok>svg.i{color:var(--ok)}
+.bench-tip .btn{flex:none;margin-left:auto}
 .bench-history summary{cursor:pointer;font-weight:700;color:var(--muted);font-size:12.5px;margin-top:12px;width:fit-content}
 .bench-history summary:hover{color:var(--text)}
 .bench-rows{margin-top:10px;max-height:236px;overflow:auto;border:1px solid var(--line);border-radius:var(--r2)}

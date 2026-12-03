@@ -4,6 +4,8 @@
  * Memory and JVM flags – the "make Minecraft run better" part of a launch. The flags follow the Java the game
  * really runs on (Minecraft uses Java 8, 16/17, 21 and – from 26.1 – Java 25):
  *   recommended – G1GC tuned for the game client (short pauses = fewer stutters), string deduplication
+ * Both tuned presets also let the JIT compile the game's biggest methods and start with the whole heap when the
+ * computer has memory to spare (see JIT and initialMemory).
  *   zgc         – generational ZGC (Java 21+): the smoothest frame times with lots of RAM and big modpacks
  *   vanilla     – only the memory settings, like the official launcher
  *   custom      – your own flags (memory still set by the launcher unless you add -Xmx yourself)
@@ -77,9 +79,17 @@ function zgcFlags({ javaMajor = 21 } = {}) {
   return ZGC.filter((flag) => flag !== '-XX:+ZGenerational' || javaMajor <= 22);
 }
 
+/**
+ * The JIT compiler: by default Java never compiles a method longer than 8000 bytes of bytecode – such methods of the
+ * game and of mods (world generation, rendering, big mixins) would run interpreted, slowly, for the whole session.
+ * These let the optimising compiler take them and work on bigger pieces of code at once. Every flag exists in
+ * Java 8–25 (NodeLimitFudgeFactor must stay within 2–40% of MaxNodeLimit: 8000 of 240000 is 3.3%).
+ */
+const JIT = ['-XX:-DontCompileHugeMethods', '-XX:MaxNodeLimit=240000', '-XX:NodeLimitFudgeFactor=8000'];
+
 /** Flags that help with any garbage collector. */
 function commonFlags({ javaMajor = 21, modCount = 0 } = {}) {
-  const out = [];
+  const out = [...JIT];
   // Java 25: object headers shrink from 12 to 8 bytes – less memory for the game's millions of small objects.
   if (javaMajor >= 25) out.push('-XX:+UseCompactObjectHeaders');
   // Many mods = a lot of compiled code. When the code cache (240 MB by default) fills up, Java stops compiling
@@ -87,6 +97,20 @@ function commonFlags({ javaMajor = 21, modCount = 0 } = {}) {
   if (modCount >= 150) out.push('-XX:ReservedCodeCacheSize=512M');
   else if (modCount >= 40) out.push('-XX:ReservedCodeCacheSize=400M');
   return out;
+}
+
+/**
+ * The heap the game starts with (-Xms), in MB. With the tuned flags on a computer with memory to spare it is the
+ * whole heap: Java then never stops to grow it in the middle of a game (every growth is a short stutter) and the
+ * garbage collector plans with its full size from the first second. Memory is only reserved up front – Windows
+ * hands the pages over as the game fills them. On computers with less than 12 GB (and with own flags) half, so the
+ * game takes no more than it needs; „Domyślne Mojang” sets none, like the official launcher.
+ */
+function initialMemory({ preset = 'recommended', maxMemory, totalMem }) {
+  if (preset === 'vanilla') return undefined;
+  const half = Math.max(512, Math.floor(maxMemory / 2 / 256) * 256);
+  // A "12 GB" or "16 GB" computer reports a little less – hence 11.5.
+  return (preset === 'recommended' || preset === 'zgc') && totalMem / 1024 ** 3 >= 11.5 ? maxMemory : Math.min(half, maxMemory);
 }
 
 /** Splits a flags string the way a shell would (quotes keep spaces). */
@@ -116,4 +140,4 @@ function memoryFromCustom(custom) {
   return m[2].toLowerCase() === 'g' ? Number(m[1]) * 1024 : Number(m[1]);
 }
 
-module.exports = { recommendMemory, jvmArgs, effectivePreset, zgcSupported, splitArgs, memoryFromCustom, RECOMMENDED, ZGC };
+module.exports = { recommendMemory, initialMemory, jvmArgs, effectivePreset, zgcSupported, splitArgs, memoryFromCustom, RECOMMENDED, ZGC, JIT };

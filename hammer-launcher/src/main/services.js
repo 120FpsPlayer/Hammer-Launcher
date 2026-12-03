@@ -18,15 +18,15 @@ const { GameManager, buildLaunchOptions, countMods, memoryFor, priorityFor } = r
 const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
 const { createModpacks } = require('./modpacks');
-const { createOptimizer, writeOptionsPreset, setGpuPreference, recommend, performanceModsIn, OPTION_PRESETS } = require('./optimizer');
+const { createOptimizer, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, OPTION_PRESETS } = require('./optimizer');
 const { createProgress } = require('./progress');
 const { ping } = require('./serverping');
 const { createNewsFeed, alertVisible, closeAlert, newestAt } = require('./news');
 const { createSelfUpdate, updatesBase, isNewer } = require('./selfupdate');
 const { APP_VERSION, userAgent } = require('./net');
-const { systemInfo } = require('./system');
+const { systemInfo, refreshRate } = require('./system');
 const { majorOf, javaMajorFor, detectJavaMajor } = require('./java');
-const { jvmArgs, effectivePreset, zgcSupported } = require('./jvm');
+const { jvmArgs, effectivePreset, zgcSupported, initialMemory } = require('./jvm');
 const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath } = require('./gallery');
@@ -70,7 +70,7 @@ const { createScreenshotShare } = require('./screenshare');
  * the updater only where it can; `updateLog(line)` writes the updater's log. Without them the launcher only
  * tells that a newer version exists.
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {} }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {} }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -171,6 +171,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const contentTasks = new Set(); // instances whose mods are being updated or put back
   const optimizing = new Set(); // instances „Zoptymalizuj wszystko” / „Zainstaluj” is working on
   const presetsWaiting = new Map(); // instance id → the graphics preset chosen while its game was running
+  /** The main monitor's refresh rate in Hz (the graphics presets' frame limit follows it) – null when not known. */
+  const refreshHz = () => {
+    try {
+      return refreshRate(display()?.refreshHz);
+    } catch {
+      return null;
+    }
+  };
   const benchRuns = new Map(); // instance id → the FPS test running there: { startedAt, seconds, world, worldName, snapshot }
   let lastSummary = null; // „Podsumowanie gry” of the last session, until it is dismissed or a game starts
   const updates = createUpdates({ content, modrinth });
@@ -258,7 +266,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     presetsWaiting.delete(e.instanceId);
     if (preset) {
       try {
-        writeOptionsPreset(instance.dir, preset);
+        writeOptionsPreset(instance.dir, preset, { refreshHz: refreshHz() });
       } catch {
         // options.txt cannot be written this moment – the tab offers the preset again
       }
@@ -420,7 +428,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
           world: openWorld,
           worldName: benchmark.worldName ?? openWorld,
           // What the test ran with – remembered next to its numbers.
-          snapshot: { mc: instance.mcVersion, loader: instance.loader, mods: modCount, optimization: performanceModsIn(content.list(instance, 'mod').filter((m) => m.enabled)), memoryMb: options.maxMemory },
+          snapshot: { mc: instance.mcVersion, loader: instance.loader, mods: modCount, optimization: performanceModsIn(content.list(instance, 'mod').filter((m) => m.enabled)), memoryMb: options.maxMemory, graphics: readGraphics(instance.dir) },
         });
       } else instances.patchInternal(instance.id, { lastPlayed: Date.now() });
       // A new game: the summary of the one before has had its time.
@@ -483,7 +491,28 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const can = fpsTest.availability(instance, hammerClient());
     const worlds = can.ok ? (await worldSaves.list(instance)).filter((w) => !w.broken).map((w) => ({ folder: w.folder, name: w.name, lastPlayed: w.lastPlayed, iconUrl: w.iconUrl })) : [];
     const history = fpsTest.history(instance);
-    return { available: can.ok, reason: can.reason, note: can.note, lengths: [...fpsTest.LENGTHS], seconds: fpsTest.DEFAULT_SECONDS, worlds, running: benchRuns.has(instance.id), history, comparison: fpsTest.compare(history[1], history[0]) };
+    return { available: can.ok, reason: can.reason, note: can.note, lengths: [...fpsTest.LENGTHS], seconds: fpsTest.DEFAULT_SECONDS, worlds, running: benchRuns.has(instance.id), history, comparison: fpsTest.compare(history[1], history[0]), advice: history.length ? benchmarkAdvice(instance, history[0]) : [] };
+  }
+
+  /** „Co dalej?” under the newest result: tips from its numbers, the computer and the instance as it is now. */
+  function benchmarkAdvice(instance, run) {
+    try {
+      const s = settings.get();
+      const sys = systemInfo(gpuInfo(), display());
+      const java = javaOf(instance, s);
+      const rec = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, countMods(instance.dir));
+      return fpsTest.advice(run, {
+        graphics: readGraphics(instance.dir),
+        refreshHz: sys.refreshHz,
+        memoryMb: rec.memoryMb,
+        memoryAuto: instance.memoryMb == null && s.memoryMb == null,
+        turbo: rec.turbo,
+        zgc: rec.jvmPreset === 'zgc',
+        jvmPreset: effectivePreset(instance.jvmPreset || s.jvmPreset || 'recommended', java.major),
+      });
+    } catch {
+      return []; // tips are a nicety – the result is shown all the same
+    }
   }
 
   /** „Uruchom test”: starts the game straight into `world` with the test arguments for this one start. */
@@ -569,7 +598,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   async function optimizerInfo(instanceId) {
     const instance = need(instanceId);
     const s = settings.get();
-    const sys = systemInfo(gpuInfo());
+    const sys = systemInfo(gpuInfo(), display());
     const java = javaOf(instance, s);
     const modCount = countMods(instance.dir);
     const memoryMb = memoryFor({ instance, settings: s, totalMem: sys.totalMem, modCount });
@@ -577,10 +606,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return {
       system: sys,
       modCount,
-      recommendation: recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu }, instance, modCount),
+      recommendation: recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, modCount),
       presets: Object.fromEntries(Object.entries(OPTION_PRESETS).map(([k, v]) => [k, v.label])),
+      // The frame limit each preset would write on this monitor.
+      maxFps: Object.fromEntries(Object.keys(OPTION_PRESETS).map((k) => [k, maxFpsFor(k, sys.refreshHz)])),
       java: { major: java.major, known: java.known, own: java.own, zgc: zgcSupported(java.major) },
-      jvm: { memoryMb, flags: { recommended: flags('recommended'), zgc: flags('zgc'), vanilla: flags('vanilla') } },
+      // The heap the game starts with (-Xms) under each preset – the whole heap with the tuned flags on a computer with memory to spare.
+      jvm: { memoryMb, flags: { recommended: flags('recommended'), zgc: flags('zgc'), vanilla: flags('vanilla') }, initialMb: Object.fromEntries(['recommended', 'zgc', 'vanilla'].map((p) => [p, initialMemory({ preset: effectivePreset(p, java.major), maxMemory: memoryMb, totalMem: sys.totalMem }) ?? null])) },
     };
   }
 
@@ -620,7 +652,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (presetLater) {
       if (!OPTION_PRESETS[optionsPreset]) throw new Error('Nieznany preset grafiki.');
       presetsWaiting.set(instance.id, optionsPreset);
-    } else if (optionsPreset) writeOptionsPreset(instance.dir, optionsPreset);
+    } else if (optionsPreset) writeOptionsPreset(instance.dir, optionsPreset, { refreshHz: refreshHz() });
     const s = settings.get();
     const java = javaOf(instance, s);
     const modCount = countMods(instance.dir);
@@ -631,7 +663,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       memoryAuto: instance.memoryMb == null && s.memoryMb == null,
       jvmPreset: effectivePreset(preset, java.major),
       javaMajor: java.major,
-      optionsPreset: optionsPreset ? { key: optionsPreset, label: OPTION_PRESETS[optionsPreset].label, later: presetLater } : null,
+      optionsPreset: optionsPreset ? { key: optionsPreset, label: OPTION_PRESETS[optionsPreset].label, later: presetLater, maxFps: maxFpsFor(optionsPreset, refreshHz()), vsync: OPTION_PRESETS[optionsPreset].values.enableVsync === 'true', refreshHz: refreshHz() } : null,
       priority: priorityFor(instance, s),
       turbo: withMods && turbo,
       shaders: withMods && shaders,
@@ -1375,7 +1407,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       start: () => selfUpdate.start(),
       stop: () => selfUpdate.stop(),
     },
-    system: () => systemInfo(gpuInfo()),
+    system: () => systemInfo(gpuInfo(), display()),
     community,
     /** { versions: every supported Minecraft version, oldest → newest; version: the mod's version; available }. */
     hammerClient: {

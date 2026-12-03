@@ -329,14 +329,21 @@ function mock() {
     const avg = pct(run.avg, prev.avg);
     return { avg, low1: pct(run.low1, prev.low1), text: avg === 0 ? 'bez zmian średnio' : `${avg > 0 ? '+' : '−'}${Math.abs(avg)}% średnio`, sameWorld: prev.world === run.world };
   };
+  // „Co dalej?” – what the launcher's advice() says for these numbers (a run without performance mods / a smooth one).
+  const benchAdvice = (run) =>
+    !run
+      ? []
+      : run.optimization.length
+        ? [{ kind: 'ok', text: `Płynnie – nawet najwolniejsze klatki (1% low: ${Math.round(run.low1)} FPS) nadążają za monitorem. Masz zapas na ładniejszą grafikę i dalszy widok.`, action: { type: 'preset', preset: 'balanced' } }]
+        : [{ kind: 'tip', text: 'Ten test był bez modów wydajnościowych. „Zoptymalizuj wszystko” doda Sodium, Lithium i resztę zestawu – zwykle to największa różnica.', action: { type: 'optimize' } }, { kind: 'info', text: 'Dużo przycięć (1% low daleko od średniej) – w pierwszych sekundach gra często jeszcze wczytuje teren. Test 30 s da pewniejszy wynik.' }];
   const benchInfo = (id) => {
     const i = instances.find((x) => x.id === id) ?? instances[0];
-    const base = { lengths: [10, 20, 30], seconds: 20, worlds: [], running: false, history: [], comparison: null };
+    const base = { lengths: [10, 20, 30], seconds: 20, worlds: [], running: false, history: [], comparison: null, advice: [] };
     if (!['fabric', 'quilt'].includes(i.loader)) return { ...base, available: false, reason: 'loader', note: 'Test FPS mierzy Hammer Client, a on działa tylko w instancjach Fabric i Quilt.' };
     if (i.hammerClient === false) return { ...base, available: false, reason: 'off', note: 'W tej instancji Hammer Client jest wyłączony – włącz go w edycji instancji, żeby zmierzyć FPS.' };
     const mine = id === 'hammershop';
     const history = mine ? benchRuns.map((r) => ({ ...r })) : [];
-    return { ...base, available: true, reason: null, note: null, worlds: mine ? worlds.filter((w) => !w.broken).map((w) => ({ folder: w.folder, name: w.name, lastPlayed: w.lastPlayed, iconUrl: w.iconUrl })) : [], history, comparison: benchCompare(history[1], history[0]) };
+    return { ...base, available: true, reason: null, note: null, worlds: mine ? worlds.filter((w) => !w.broken).map((w) => ({ folder: w.folder, name: w.name, lastPlayed: w.lastPlayed, iconUrl: w.iconUrl })) : [], history, comparison: benchCompare(history[1], history[0]), advice: benchAdvice(history[0]) };
   };
   let benchNow = null; // the test that "runs": { id, world, worldName, seconds }
   /** The game of the running test closed: with a result (ok) or without one. */
@@ -568,22 +575,23 @@ function mock() {
       info: async (id) => {
         const i = instances.find((x) => x.id === id) ?? instances[0];
         const major = /^26/.test(i.mcVersion) ? 25 : /^1\.(21|20\.[5-9])/.test(i.mcVersion) ? 21 : /^1\.(1[89]|20)/.test(i.mcVersion) ? 17 : 8;
-        const g1 = ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseG1GC', '-XX:+ParallelRefProcEnabled', '-XX:MaxGCPauseMillis=37', '-XX:+UnlockExperimentalVMOptions', '-XX:+UnlockDiagnosticVMOptions', '-XX:+DisableExplicitGC', '-XX:G1NewSizePercent=23', '-XX:G1MaxNewSizePercent=40', '-XX:G1HeapRegionSize=16M', '-XX:G1ReservePercent=20', '-XX:G1HeapWastePercent=5', '-XX:G1MixedGCCountTarget=3', '-XX:InitiatingHeapOccupancyPercent=20', '-XX:G1MixedGCLiveThresholdPercent=90', '-XX:SurvivorRatio=32', '-XX:MaxTenuringThreshold=1', '-XX:+PerfDisableSharedMem', '-XX:+UseStringDeduplication', '-XX:+UseFastUnorderedTimeStamps', '-XX:+OmitStackTraceInFastThrow'];
+        const g1 = ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseG1GC', '-XX:+ParallelRefProcEnabled', '-XX:MaxGCPauseMillis=37', '-XX:+UnlockExperimentalVMOptions', '-XX:+UnlockDiagnosticVMOptions', '-XX:+DisableExplicitGC', '-XX:G1NewSizePercent=23', '-XX:G1MaxNewSizePercent=40', '-XX:G1HeapRegionSize=16M', '-XX:G1ReservePercent=20', '-XX:G1HeapWastePercent=5', '-XX:G1MixedGCCountTarget=3', '-XX:InitiatingHeapOccupancyPercent=20', '-XX:G1MixedGCLiveThresholdPercent=90', '-XX:SurvivorRatio=32', '-XX:MaxTenuringThreshold=1', '-XX:+PerfDisableSharedMem', '-XX:+UseStringDeduplication', '-XX:+UseFastUnorderedTimeStamps', '-XX:+OmitStackTraceInFastThrow', '-XX:-DontCompileHugeMethods', '-XX:MaxNodeLimit=240000', '-XX:NodeLimitFudgeFactor=8000'];
         return {
-          system: { platform: 'win32', totalMem: 16 * GB, freeMem: 7.4 * GB, cpuModel: 'AMD Ryzen 5 5600X 6-Core Processor', cpuCores: 12, gpu: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', gpus: ['NVIDIA GeForce RTX 3060'] },
+          system: { platform: 'win32', totalMem: 16 * GB, freeMem: 7.4 * GB, cpuModel: 'AMD Ryzen 5 5600X 6-Core Processor', cpuCores: 12, gpu: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', gpus: ['NVIDIA GeForce RTX 3060'], refreshHz: 144 },
           modCount: 14,
           recommendation: {
             memoryMb: 4096, jvmPreset: 'recommended', optionsPreset: 'balanced', turbo: true, gpuClass: 'highend',
             reasons: [
               { key: 'memory', title: 'Pamięć: 4 GB', text: 'Masz 16 GB pamięci i 14 modów w instancji. Gra dostanie 4 GB – nigdy więcej niż połowę, bo system, Discord i przeglądarka też jej potrzebują, a zbyt duża pamięć spowalnia Javę.' },
               { key: 'jvm', title: 'Flagi Javy: zalecane (G1GC)', text: `Dostrojony G1GC to najlepszy wybór dla większości komputerów. Flagi są dobrane do Javy ${major}, na której działa ta instancja.` },
-              { key: 'options', title: 'Grafika: Zrównoważony', text: 'Twój komputer spokojnie uciągnie ładną grafikę przy wysokim FPS.' },
+              { key: 'options', title: 'Grafika: Zrównoważony', text: 'Twój komputer spokojnie uciągnie ładną grafikę przy wysokim FPS. Limit klatek: 144 FPS – tyle pokazuje Twój monitor (144 Hz), więcej tylko grzałoby komputer.' },
               { key: 'mods', title: 'Mody: zestaw podstawowy', text: 'Sprawdzone mody, bezpieczne dla każdego komputera. Twój procesor ma 12 wątków, więc możesz też włączyć dodatki Turbo (przełącznik przy liście modów) – szybciej wczytują świat.' },
             ],
           },
           presets: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' },
+          maxFps: { low: 120, fps: 260, balanced: 144, quality: 260 },
           java: { major, known: true, own: false, zgc: major >= 21 },
-          jvm: { memoryMb: 4096, flags: { recommended: major >= 25 ? [...g1, '-XX:+UseCompactObjectHeaders'] : g1, zgc: ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+OmitStackTraceInFastThrow'], vanilla: g1.slice(0, 3) } },
+          jvm: { memoryMb: 4096, flags: { recommended: major >= 25 ? [...g1, '-XX:+UseCompactObjectHeaders'] : g1, zgc: ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+OmitStackTraceInFastThrow'], vanilla: g1.slice(0, 3) }, initialMb: { recommended: 4096, zgc: 4096, vanilla: null } },
         };
       },
       plan: async (id, opts) => (await wait(), { supported: true, mods: [
@@ -604,7 +612,7 @@ function mock() {
       ] }),
       apply: async (id, opts) => (await wait(200), {
         installed: opts?.mods ? ['ModernFix', 'Entity Culling', 'ImmediatelyFast', 'Dynamic FPS', ...(opts.turbo ? ['C2ME', 'ScalableLux'] : [])] : [], skipped: ['Sodium', 'Lithium', 'FerriteCore'], warnings: [], missing: opts?.mods ? ['Krypton'] : [],
-        summary: { mods: opts?.mods ? { installed: ['ModernFix', 'Entity Culling', 'ImmediatelyFast', 'Dynamic FPS', ...(opts.turbo ? ['C2ME', 'ScalableLux'] : [])], already: 3, missing: ['Krypton'] } : null, memoryMb: 4096, memoryAuto: true, jvmPreset: 'recommended', javaMajor: 21, optionsPreset: opts?.optionsPreset ? { key: opts.optionsPreset, label: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' }[opts.optionsPreset] } : null, priority: 'above_normal', turbo: Boolean(opts?.turbo), shaders: Boolean(opts?.shaders) },
+        summary: { mods: opts?.mods ? { installed: ['ModernFix', 'Entity Culling', 'ImmediatelyFast', 'Dynamic FPS', ...(opts.turbo ? ['C2ME', 'ScalableLux'] : [])], already: 3, missing: ['Krypton'] } : null, memoryMb: 4096, memoryAuto: true, jvmPreset: 'recommended', javaMajor: 21, optionsPreset: opts?.optionsPreset ? { key: opts.optionsPreset, label: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' }[opts.optionsPreset], maxFps: { low: 120, fps: 260, balanced: 144, quality: 260 }[opts.optionsPreset], vsync: opts.optionsPreset === 'quality', refreshHz: 144 } : null, priority: 'above_normal', turbo: Boolean(opts?.turbo), shaders: Boolean(opts?.shaders) },
       }),
     },
     servers: {
@@ -1082,6 +1090,7 @@ async function main() {
   await shot('22-optymalizacja-dlaczego');
   await closeModal();
   await page.locator('button', { hasText: 'Pokaż flagi' }).click();
+  await count('.modal .flags code:has-text("-Xms4096M")', 1);
   await shot('23-optymalizacja-flagi');
   await closeModal();
   await page.locator('label.check', { hasText: 'Turbo' }).click();
@@ -1090,10 +1099,14 @@ async function main() {
   await page.locator('.tier-head', { hasText: 'Turbo' }).evaluate((el) => (document.getElementById('view').scrollTop += el.getBoundingClientRect().top - 330));
   await shot('24-optymalizacja-turbo');
   await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
-  await page.locator('button', { hasText: 'Zoptymalizuj wszystko' }).click();
+  await page.locator('button[data-install="all"]').click();
   await page.waitForTimeout(600);
   await shot('25-optymalizacja-gotowe');
   await closeModal();
+  // The graphics presets with the frame limit each one sets on this monitor (144 Hz in the preview).
+  await viewTop('h2', 'Ustawienia grafiki');
+  await count('.preset .preset-limit', 3);
+  await shot('25b-optymalizacja-grafika');
   await page.setViewportSize({ width: 1040, height: 660 });
   await shot('08b-optymalizacja-male-okno');
   await viewTop('h2', 'Flagi Javy');
@@ -1997,6 +2010,9 @@ async function main() {
   await cardTop('.bench');
   await shot('100-test-fps');
   await fits('Test FPS');
+  // „Co dalej?”: the last test ran without performance mods – the tip leads to „Zoptymalizuj wszystko”.
+  await count('.bench-advice .bench-tip', 2);
+  await count('.bench-advice button:has-text("Zoptymalizuj wszystko")', 1);
   await page.locator('.bench-history summary').click();
   await cardTop('.bench-result');
   await shot('101-test-fps-historia');
@@ -2032,6 +2048,14 @@ async function main() {
   await noToasts();
   await shot('105-test-fps-wynik');
   await fits('Test FPS – wynik');
+  // „Co dalej?” after the new result: smooth, with room for nicer graphics – one click sets the preset.
+  await count('.bench-advice .bench-tip.kind-ok', 1);
+  await page.locator('.bench-advice').evaluate((el) => (document.getElementById('view').scrollTop += el.getBoundingClientRect().top - 300));
+  await shot('105c-test-fps-co-dalej');
+  await page.locator('.bench-advice .bench-tip.kind-ok button').click();
+  await page.waitForTimeout(500);
+  if (!(await page.locator('#toasts').innerText()).includes(T('Ustawiono grafikę „Zrównoważony”.'))) errors.push('Test FPS: „Ustaw” w „Co dalej?” nie ustawił grafiki');
+  await noToasts();
   await small('105b-test-fps-wynik-male-okno', async () => {
     await cardTop('.bench');
     await fits('Test FPS – wynik, małe okno');
@@ -2570,8 +2594,14 @@ async function main() {
   await viewTop('h2', 'Zaproś znajomego');
   await page.evaluate(() => (window.__opened = []));
   await page.locator('.refer-card button', { hasText: 'Mój link polecający' }).click();
-  if ((await page.evaluate(() => window.__opened.join())) !== 'https://hammerclient.com/launcher#polecaj') errors.push(`Zaproś znajomego: przycisk otwiera ${await page.evaluate(() => window.__opened.join())}`);
+  if ((await page.evaluate(() => window.__opened.join())) !== 'https://hammerclient.com/launcher/polecaj') errors.push(`Zaproś znajomego: przycisk otwiera ${await page.evaluate(() => window.__opened.join())}`);
+  await count('.refer-confirm:not([hidden])', 1);
   await shot('180-hammerplus-zapros-znajomego');
+  // „Potwierdź”: the website's page with this sign-in's ticket.
+  await page.evaluate(() => (window.__opened = []));
+  await page.locator('.refer-confirm button').first().click();
+  await page.waitForTimeout(300);
+  if (!(await page.evaluate(() => window.__opened.join())).endsWith('/launcher/polecaj?potwierdz=podglad')) errors.push(`Zaproś znajomego: „Potwierdź” otwiera ${await page.evaluate(() => window.__opened.join())}`);
   await fits('Hammer+ – Zaproś znajomego');
   await small('180b-hammerplus-zapros-znajomego-male-okno', async () => {
     await viewTop('h2', 'Zaproś znajomego');

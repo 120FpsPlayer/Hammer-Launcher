@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { launch, createMinecraftProcessWatcher } = require('@xmcl/core');
-const { recommendMemory, jvmArgs, memoryFromCustom } = require('./jvm');
+const { recommendMemory, initialMemory, effectivePreset, jvmArgs, memoryFromCustom } = require('./jvm');
 const { analyze } = require('./crash');
 
 const PRIORITY = { normal: os.constants.priority.PRIORITY_NORMAL, above_normal: os.constants.priority.PRIORITY_ABOVE_NORMAL, high: os.constants.priority.PRIORITY_HIGH };
@@ -125,7 +125,7 @@ function buildLaunchOptions({ paths, instance, settings, account, versionId, jav
     launcherBrand: 'Hammer Launcher',
     gameName: config.brand ? `${config.brand} · ${instance.name}` : instance.name,
     maxMemory,
-    minMemory: preset === 'vanilla' ? undefined : Math.max(512, Math.floor(maxMemory / 2 / 256) * 256),
+    minMemory: initialMemory({ preset: effectivePreset(preset, javaMajor), maxMemory, totalMem: totalMem ?? os.totalmem() }),
     extraJVMArgs: jvmArgs({ preset, custom, javaMajor, memoryMb: maxMemory, modCount }),
     resolution: settings.resolution?.fullscreen ? { fullscreen: true } : { width: settings.resolution?.width ?? 1280, height: settings.resolution?.height ?? 720 },
   };

@@ -7,7 +7,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, clipboard, ClipboardItem, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, clipboard, ClipboardItem, Notification, screen } = require('electron');
 const { loadConfig } = require('./config');
 const { defaultRoot } = require('./paths');
 const { createAccounts, createCrypt } = require('./accounts');
@@ -331,6 +331,14 @@ if (!app.requestSingleInstanceLock()) {
       // What friends see in Discord follows the launcher's language as well.
       presence: { set: (a) => (services?.settings.get().discordRpc ? presence.set({ ...a, state: T(a.state), ...(a.buttons ? { buttons: a.buttons.map((b) => ({ ...b, label: T(b.label).slice(0, 32) })) } : {}) }) : null), clear: () => presence.clear() },
       gpuInfo: () => gpu,
+      // The main monitor (the game opens there): the graphics presets' frame limit follows its refresh rate.
+      display: () => {
+        try {
+          return { refreshHz: screen.getPrimaryDisplay()?.displayFrequency ?? null };
+        } catch {
+          return null;
+        }
+      },
       // Worlds and backups the player removes go to the system trash, never straight off the disk.
       trash: (target) => shell.trashItem(target).catch(() => Promise.reject(new Error('Nie udało się przenieść do kosza. Zamknij programy, które mogą używać tych plików, i spróbuj ponownie.'))),
       // The system's file dialog (the backgrounds of Hammer+).

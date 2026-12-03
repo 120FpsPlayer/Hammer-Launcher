@@ -56,12 +56,18 @@ test('launch options → real game arguments: account, RAM, tuned flags, resolut
     config: { brand: 'HammerShop' },
   });
   assert.equal(options.maxMemory, 5120, '4 GB for 16 GB RAM + 1 GB for 40 mods');
-  assert.equal(options.minMemory, 2560);
+  assert.equal(options.minMemory, 5120, '16 GB: the whole heap from the start – Java never stops mid-game to grow it');
   const args = await generateArguments(options);
   const has = (...seq) => args.join('\u0000').includes(seq.join('\u0000'));
   assert.equal(args[0], '/java/bin/java');
-  assert.ok(args.includes('-Xmx5120M') && args.includes('-Xms2560M'), args.join(' '));
+  assert.ok(args.includes('-Xmx5120M') && args.includes('-Xms5120M'), args.join(' '));
   assert.ok(args.includes('-XX:+UseG1GC') && args.includes('-XX:+IgnoreUnrecognizedVMOptions'));
+  assert.ok(args.includes('-XX:-DontCompileHugeMethods') && args.includes('-XX:MaxNodeLimit=240000'), 'the JIT may compile the biggest methods');
+  // 8 GB: half the heap at start, so the game takes only what it needs; Mojang's defaults set no -Xms at all.
+  const small = buildLaunchOptions({ paths: createPaths(root), instance: { id: 'hs', name: 'HammerShop', dir: instanceDir, mcVersion: '1.21.1', loader: 'fabric' }, settings: { ...DEFAULT_SETTINGS }, account: { id: 'a', name: 'b', accessToken: 'c' }, versionId: '1.21.1', javaPath: 'j', javaMajor: 21, totalMem: 8 * GB, modCount: 40 });
+  assert.deepEqual([small.maxMemory, small.minMemory], [4096, 2048]);
+  const vanilla = buildLaunchOptions({ paths: createPaths(root), instance: { id: 'hs', name: 'HammerShop', dir: instanceDir, mcVersion: '1.21.1', loader: 'fabric', jvmPreset: 'vanilla' }, settings: { ...DEFAULT_SETTINGS }, account: { id: 'a', name: 'b', accessToken: 'c' }, versionId: '1.21.1', javaPath: 'j', javaMajor: 21, totalMem: 16 * GB, modCount: 40 });
+  assert.equal(vanilla.minMemory, undefined);
   assert.ok(has('--username', 'Gracz') && has('--accessToken', 'TOKEN') && has('--userType', 'msa'));
   assert.ok(has('--gameDir', instanceDir));
   assert.ok(has('--width', '1280') && has('--height', '720'));

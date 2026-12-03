@@ -152,7 +152,16 @@ function cleanRun(raw) {
     optimization: Array.isArray(raw.optimization) ? raw.optimization.map((n) => short(n)).filter(Boolean).slice(0, 40) : [],
     memoryMb: count(raw.memoryMb, 1_048_576),
     client: short(raw.client, 32),
+    graphics: cleanGraphics(raw.graphics),
   };
+}
+
+/** The game's graphics settings a test ran with ({ renderDistance, maxFps, vsync }) – null when not known. */
+function cleanGraphics(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const int = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : null);
+  const g = { renderDistance: int(raw.renderDistance, 2, 64), maxFps: int(raw.maxFps, 1, 1000), vsync: typeof raw.vsync === 'boolean' ? raw.vsync : null };
+  return g.renderDistance == null && g.maxFps == null && g.vsync == null ? null : g;
 }
 
 /** The remembered runs of an instance, newest first (at most 20). */
@@ -188,6 +197,60 @@ function compare(previous, run) {
   return { avg, low1: percent(run.low1, previous.low1), text: avg === 0 ? 'bez zmian średnio' : `${signed(avg)}% średnio`, sameWorld: Boolean(previous.world && previous.world === run.world) };
 }
 
+const sameGraphics = (a, b) => Boolean(a && b && a.renderDistance === b.renderDistance && a.maxFps === b.maxFps && a.vsync === b.vsync);
+const mbText = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0).replace('.', ',')} GB` : `${mb} MB`);
+const TURBO_NAMES = ['C2ME', 'ScalableLux'];
+
+/**
+ * What to do after a test – at most three short points from its numbers and from what it ran with:
+ * [{ kind: 'tip' | 'info' | 'ok', text, action? }] – action: { type: 'optimize' } („Zoptymalizuj wszystko”) or
+ * { type: 'preset', preset } (a graphics preset). Only what the numbers really show: a graphics preset is offered
+ * only while the instance still has the settings the test ran with.
+ *   ctx.graphics  the instance's graphics settings now ({ renderDistance, maxFps, vsync }, see optimizer.readGraphics)
+ *   ctx.refreshHz the monitor's refresh rate · ctx.memoryMb the memory the launcher recommends for the instance
+ *   ctx.memoryAuto the memory is already picked by the launcher (no point in telling the player to switch it on)
+ *   ctx.turbo     the computer is up to the Turbo mods · ctx.zgc ZGC would fit (lots of memory, cores and mods)
+ *   ctx.jvmPreset the flags the instance starts with now
+ */
+function advice(run, ctx = {}) {
+  if (!run) return [];
+  const out = [];
+  const g = run.graphics;
+  const same = sameGraphics(g, ctx.graphics);
+  const hz = ctx.refreshHz ?? null;
+  const smooth = Math.max(60, hz ?? 60);
+  const capped = Boolean(g && g.vsync === false && g.maxFps && g.maxFps < 260 && run.avg >= g.maxFps * 0.93);
+  const synced = Boolean(g?.vsync && hz && Math.abs(run.avg - hz) <= hz * 0.08);
+  const fpsText = (v) => String(Math.round(v));
+
+  if (!run.optimization?.length) out.push({ kind: 'tip', text: 'Ten test był bez modów wydajnościowych. „Zoptymalizuj wszystko” doda Sodium, Lithium i resztę zestawu – zwykle to największa różnica.', action: { type: 'optimize' } });
+  if (g && ctx.graphics && !same) out.push({ kind: 'info', text: 'Od tego testu zmieniły się ustawienia grafiki – uruchom go jeszcze raz, żeby zobaczyć, co dały.' });
+
+  if (capped) out.push({ kind: 'info', text: `Wynik trzyma się limitu ${g.maxFps} FPS z ustawień grafiki – karta mogłaby więcej. Żeby zobaczyć pełne możliwości, zrób test z grafiką „Maks. FPS” (bez limitu).` });
+  else if (synced) out.push({ kind: 'info', text: `VSync trzyma wynik na poziomie odświeżania monitora (${hz} Hz) – tak ma być.` });
+
+  if (run.avg < 30) {
+    if (same && g.renderDistance > 6) out.push({ kind: 'tip', text: `Średnio ${fpsText(run.avg)} FPS – gra będzie się wyraźnie przycinać. Grafika „Słaby komputer” (render 6 chunków, najlżejsze efekty) da jej oddech.`, action: { type: 'preset', preset: 'low' } });
+    else out.push({ kind: 'tip', text: `Średnio ${fpsText(run.avg)} FPS. Zamknij programy w tle, a laptop podłącz do zasilania – na baterii karta graficzna zwalnia.` });
+  } else if (run.avg < 60 && same && g.renderDistance > 8) {
+    out.push({ kind: 'tip', text: `Średnio ${fpsText(run.avg)} FPS. Grafika „Maks. FPS” (render 8 chunków, bez cieni i chmur) zwykle daje tu wyraźnie więcej.`, action: { type: 'preset', preset: 'fps' } });
+  }
+
+  // Stutters: the slowest frames far below the average – not a weak card, something stops the game for a moment.
+  if (run.avg >= 30 && run.low1 < run.avg * 0.35) {
+    if (!ctx.memoryAuto && run.memoryMb && ctx.memoryMb && run.memoryMb < ctx.memoryMb - 256) out.push({ kind: 'tip', text: `Dużo przycięć (1% low daleko od średniej), a gra miała tylko ${mbText(run.memoryMb)} pamięci – zalecane jest ${mbText(ctx.memoryMb)}. Włącz „automatycznie” w karcie Pamięć RAM.` });
+    else if (ctx.turbo && !run.optimization?.some((n) => TURBO_NAMES.includes(n)) && run.optimization?.length) out.push({ kind: 'tip', text: 'Dużo przycięć (1% low daleko od średniej) – zwykle to wczytywanie terenu. Dodatki Turbo (C2ME, ScalableLux) robią to na wielu rdzeniach: włącz je przy liście modów i zainstaluj.' });
+    else if (ctx.zgc && ctx.jvmPreset !== 'zgc') out.push({ kind: 'tip', text: 'Dużo przycięć mimo dobrej średniej. Przy tylu modach i tej ilości pamięci spróbuj flag ZGC – sprzątają pamięć w tle, bez zatrzymywania gry.' });
+    else out.push({ kind: 'info', text: 'Dużo przycięć (1% low daleko od średniej) – w pierwszych sekundach gra często jeszcze wczytuje teren. Test 30 s da pewniejszy wynik.' });
+  }
+
+  if (!out.some((a) => a.kind === 'tip') && run.low1 >= smooth) {
+    const room = same && g.renderDistance <= 8 && run.low1 >= smooth * 1.5;
+    out.push({ kind: 'ok', text: `Płynnie – nawet najwolniejsze klatki (1% low: ${fpsText(run.low1)} FPS) nadążają za monitorem.${room ? ' Masz zapas na ładniejszą grafikę i dalszy widok.' : ''}`, ...(room ? { action: { type: 'preset', preset: 'balanced' } } : {}) });
+  }
+  return out.slice(0, 3);
+}
+
 /** Why a test left no result, as the lines the interface shows under „Test nie został ukończony”. */
 function failureReasons(reason, { crashed = false, stopped = false } = {}) {
   if (crashed) return ['Gra wyłączyła się w trakcie testu – co się stało, wyjaśnia zakładka Konsola.'];
@@ -199,4 +262,4 @@ function failureReasons(reason, { crashed = false, stopped = false } = {}) {
   ];
 }
 
-module.exports = { clampSeconds, jvmArgs, withBenchmark, resultFile, historyFile, clientMeasures, availability, parseResult, clearResult, takeResult, cleanRun, history, record, compare, failureReasons, MIN_CLIENT, LENGTHS, DEFAULT_SECONDS, MIN_SECONDS, MAX_SECONDS, KEEP };
+module.exports = { clampSeconds, jvmArgs, withBenchmark, resultFile, historyFile, clientMeasures, availability, parseResult, clearResult, takeResult, cleanRun, history, record, compare, advice, failureReasons, MIN_CLIENT, LENGTHS, DEFAULT_SECONDS, MIN_SECONDS, MAX_SECONDS, KEEP };

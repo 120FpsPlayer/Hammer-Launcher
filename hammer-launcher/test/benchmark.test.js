@@ -101,7 +101,7 @@ test('FPS test: a result is accepted only when it was written after the test sta
 test('FPS test: the history keeps the last 20 runs of an instance and shows a run next to the one before', () => {
   const instance = instanceDir();
   assert.deepEqual(bench.history(instance), []);
-  const run = (n, more = {}) => ({ at: 1_790_000_000_000 + n * 60_000, seconds: 20, world: 'Nasz świat', worldName: 'Nasz świat', avg: 100 + n, low1: 50 + n, min: 30, max: 300, frames: 2000, mc: '1.21.4', loader: 'fabric', mods: 12, optimization: ['Sodium', 'Lithium'], memoryMb: 4096, client: '2.2.1', ...more });
+  const run = (n, more = {}) => ({ at: 1_790_000_000_000 + n * 60_000, seconds: 20, world: 'Nasz świat', worldName: 'Nasz świat', avg: 100 + n, low1: 50 + n, min: 30, max: 300, frames: 2000, mc: '1.21.4', loader: 'fabric', mods: 12, optimization: ['Sodium', 'Lithium'], memoryMb: 4096, client: '2.2.1', graphics: { renderDistance: 12, maxFps: 144, vsync: false }, ...more });
   const first = bench.record(instance, run(0));
   assert.equal(first.previous, null);
   assert.deepEqual(first.run, run(0));
@@ -112,7 +112,7 @@ test('FPS test: the history keeps the last 20 runs of an instance and shows a ru
   const all = bench.history(instance);
   assert.equal(all.length, 20);
   assert.deepEqual([all[0].avg, all.at(-1).avg], [124, 105], 'newest first, the oldest five are gone');
-  assert.deepEqual(Object.keys(all[0]), ['at', 'seconds', 'world', 'worldName', 'avg', 'low1', 'min', 'max', 'frames', 'mc', 'loader', 'mods', 'optimization', 'memoryMb', 'client']);
+  assert.deepEqual(Object.keys(all[0]), ['at', 'seconds', 'world', 'worldName', 'avg', 'low1', 'min', 'max', 'frames', 'mc', 'loader', 'mods', 'optimization', 'memoryMb', 'client', 'graphics']);
   assert.deepEqual([all[0].mods, all[0].optimization, all[0].memoryMb, all[0].mc], [12, ['Sodium', 'Lithium'], 4096, '1.21.4'], 'what the test ran with is remembered');
 
   // Slower than before, the same, and nothing to compare with.
@@ -224,6 +224,7 @@ test('services: „Uruchom test” starts the game into the world with the test 
   assert.deepEqual([info.available, info.note, info.lengths, info.seconds, info.running, info.history, info.comparison], [true, null, [10, 20, 30], 20, false, [], null]);
   assert.deepEqual(info.worlds.map((w) => w.folder), [], 'a folder without level.dat is not a world to pick');
   const before = fs.readFileSync(path.join(instance.dir, 'instance.json'), 'utf8');
+  fs.writeFileSync(path.join(instance.dir, 'options.txt'), 'lang:pl_pl\nrenderDistance:12\nmaxFps:144\nenableVsync:false\n');
 
   const started = await s.benchmark.start(instance.id, { world: 'Nasz świat', worldName: 'Nasz świat', seconds: 20 });
   assert.equal(started.benchmark, true);
@@ -241,6 +242,7 @@ test('services: „Uruchom test” starts the game into the world with the test 
   assert.deepEqual([done.run.avg, done.run.low1, done.run.min, done.run.max, done.run.seconds, done.run.frames], [240.6, 121.3, 88, 412.5, 20, 4812]);
   assert.deepEqual([done.run.world, done.run.mc, done.run.loader, done.run.mods, done.run.optimization, done.run.client], ['Nasz świat', '1.21.1', 'fabric', 3, ['Sodium'], '2.2.1']);
   assert.equal(done.run.memoryMb, launched[0].maxMemory, 'the memory the test ran with');
+  assert.deepEqual(done.run.graphics, { renderDistance: 12, maxFps: 144, vsync: false }, 'and the graphics settings');
   assert.deepEqual([done.previous, done.comparison], [null, null]);
   assert.equal(fs.existsSync(bench.resultFile(instance)), false, 'the result file is gone');
   assert.deepEqual(s.benchmark.running(), []);
@@ -267,6 +269,44 @@ test('services: „Uruchom test” starts the game into the world with the test 
   assert.deepEqual([second.ok, second.run.avg, second.previous.avg, second.comparison.text, second.comparison.sameWorld], [true, 332, 240.6, '+38% średnio', true]);
   const card = await s.benchmark.info(instance.id);
   assert.deepEqual([card.history.map((r) => r.avg), card.comparison.text], [[332, 240.6], '+38% średnio']);
+  // „Co dalej?” under the result: the frame limit held the number down; the slowest frames still keep up.
+  assert.deepEqual(card.advice.map((a) => a.kind), ['info', 'ok']);
+  assert.match(card.advice[0].text, /limitu 144 FPS/);
+  // The settings changed after the test: it says so instead of advising on old numbers.
+  fs.writeFileSync(path.join(instance.dir, 'options.txt'), 'renderDistance:6\nmaxFps:120\nenableVsync:false\n');
+  assert.match((await s.benchmark.info(instance.id)).advice[0].text, /zmieniły się ustawienia grafiki/);
+});
+
+test('FPS test: „Co dalej?” – tips only from what the numbers show, a preset only while the settings are the ones tested', () => {
+  const G = (renderDistance, maxFps, vsync = false) => ({ renderDistance, maxFps, vsync });
+  const run = (more) => ({ at: 1, avg: 100, low1: 70, min: 40, max: 200, optimization: ['Sodium', 'Lithium'], memoryMb: 4096, graphics: G(12, 260), ...more });
+  const kinds = (list) => list.map((a) => [a.kind, a.action?.type === 'preset' ? a.action.preset : a.action?.type ?? null]);
+  assert.deepEqual(bench.advice(null), []);
+  // Without performance mods: „Zoptymalizuj wszystko” first.
+  assert.deepEqual(kinds(bench.advice(run({ optimization: [] }), { graphics: G(12, 260) }))[0], ['tip', 'optimize']);
+  // Slow: a lighter preset – but only while the instance still has the settings the test ran with.
+  assert.deepEqual(kinds(bench.advice(run({ avg: 24, low1: 15 }), { graphics: G(12, 260) })), [['tip', 'low']]);
+  assert.deepEqual(kinds(bench.advice(run({ avg: 45, low1: 30 }), { graphics: G(12, 260) })), [['tip', 'fps']]);
+  assert.deepEqual(kinds(bench.advice(run({ avg: 45, low1: 30, graphics: G(8, 260) }), { graphics: G(8, 260) })), [], 'already at 8 chunks: nothing to offer');
+  const changed = bench.advice(run({ avg: 24, low1: 15 }), { graphics: G(6, 120) });
+  assert.deepEqual(kinds(changed), [['info', null], ['tip', null]], 'settings changed since: no preset button, a general tip');
+  assert.match(changed[1].text, /podłącz do zasilania/);
+  // The frame limit held the number down / VSync at the monitor's rate – said, not „fixed”.
+  assert.match(bench.advice(run({ avg: 140, low1: 120, graphics: G(12, 144) }), { graphics: G(12, 144), refreshHz: 144 })[0].text, /trzyma się limitu 144 FPS/);
+  assert.match(bench.advice(run({ avg: 59.6, low1: 50, graphics: G(16, 260, true) }), { graphics: G(16, 260, true), refreshHz: 60 })[0].text, /VSync trzyma wynik na poziomie odświeżania monitora \(60 Hz\)/);
+  // Stutters (1% low far below the average): too little memory → Turbo → ZGC → a longer test.
+  const stutter = run({ avg: 120, low1: 30, memoryMb: 2048 });
+  assert.match(bench.advice(stutter, { graphics: G(12, 260), memoryMb: 4096 })[0].text, /tylko 2 GB pamięci – zalecane jest 4 GB/);
+  assert.match(bench.advice(stutter, { graphics: G(12, 260), memoryMb: 4096, memoryAuto: true, turbo: true })[0].text, /Dodatki Turbo/, 'memory already automatic: not that');
+  assert.match(bench.advice(run({ avg: 120, low1: 30, optimization: ['Sodium', 'C2ME'] }), { graphics: G(12, 260), turbo: true, zgc: true, jvmPreset: 'recommended' })[0].text, /flag ZGC/);
+  assert.match(bench.advice(run({ avg: 120, low1: 30 }), { graphics: G(12, 260) })[0].text, /Test 30 s da pewniejszy wynik/);
+  // Smooth: said so – with room for nicer graphics when it is that fast at a short render distance.
+  assert.deepEqual(kinds(bench.advice(run({ avg: 200, low1: 150 }), { graphics: G(12, 260), refreshHz: 144 })), [['ok', null]]);
+  assert.deepEqual(kinds(bench.advice(run({ avg: 400, low1: 240, graphics: G(8, 260) }), { graphics: G(8, 260), refreshHz: 144 })), [['ok', 'balanced']]);
+  assert.deepEqual(kinds(bench.advice(run({ avg: 200, low1: 100 }), { graphics: G(12, 260), refreshHz: 144 })), [], '1% low below the monitor\'s rate: not „płynnie”');
+  // An old run without its settings: no preset advice at all.
+  assert.deepEqual(kinds(bench.advice(run({ avg: 24, low1: 15, graphics: null }), { graphics: G(12, 260) })), [['tip', null]]);
+  assert.ok(bench.advice(run({ optimization: [], avg: 24, low1: 5 }), { graphics: G(12, 260) }).length <= 3, 'never more than three points');
 });
 
 test('services: a test without a fresh result says „nie został ukończony” – and never counts an old file', async () => {

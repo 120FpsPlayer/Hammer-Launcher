@@ -33,7 +33,14 @@
     return h(`div.bench-stat${main ? '.main' : ''}`, { title: HINTS[label] ?? null }, h('small', label), h('b', fmt.fps(value), h('span', 'FPS')), h('small.before', before != null ? `poprzednio ${fmt.fps(before)}` : '\u00a0'));
   }
 
-  function card() {
+  const PRESETS = { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' };
+  const ADVICE_ICONS = { tip: 'magic', info: 'info', ok: 'check-circle' };
+
+  /**
+   * actions: what the „Co dalej?” buttons do – { optimize() („Zoptymalizuj wszystko”), preset(key) (sets a
+   * graphics preset) }; without them the tips are shown without buttons.
+   */
+  function card(actions = {}) {
     const el = h('section.card.bench');
     let info = null;
     let error = null;
@@ -129,6 +136,22 @@
       );
     }
 
+    /** „Co dalej?” – what the numbers of the newest test suggest, with a button where one click does it. */
+    function adviceBox() {
+      const list = info.advice ?? [];
+      if (!list.length) return null;
+      const button = (a) => {
+        if (a.action?.type === 'optimize' && actions.optimize) return h('button.btn.sm', { type: 'button', onclick: () => actions.optimize() }, icon('magic'), 'Zoptymalizuj wszystko');
+        if (a.action?.type === 'preset' && actions.preset && PRESETS[a.action.preset]) {
+          const btn = h('button.btn.sm', { type: 'button' }, icon('palette'), `Ustaw „${PRESETS[a.action.preset]}”`);
+          btn.onclick = () => HS.busy(btn, async () => (await actions.preset(a.action.preset)) && load());
+          return btn;
+        }
+        return null;
+      };
+      return h('div.bench-advice', h('h4', 'Co dalej?'), list.map((a) => h(`div.bench-tip.kind-${a.kind}`, icon(ADVICE_ICONS[a.kind] ?? 'info'), h('p.grow', a.text), button(a))));
+    }
+
     function result(i) {
       const [last, before] = info.history;
       if (!last) return null;
@@ -146,6 +169,7 @@
         h('div.bench-stats', stat('Średnio', last.avg, before?.avg, true), stat('1% low (przycięcia)', last.low1, before?.low1), stat('Najniższe', last.min, before?.min), stat('Najwyższe', last.max, before?.max)),
         h('p.hint.bench-with', ranWith(last) ? `Test z: ${ranWith(last)}.` : null, before ? ` Poprzedni test: ${fmt.dateTime(before.at)}${ranWith(before) ? ` (${ranWith(before)})` : ''}.` : ' To pierwszy test tej instancji – uruchom go ponownie po zmianach, a zobaczysz różnicę.'),
         c && !c.sameWorld ? h('p.hint.warn', `Poprzedni test był w innym świecie${before?.worldName ? ` („${before.worldName}”)` : ''} – różnica może wynikać z miejsca, a nie z ustawień.`) : null,
+        adviceBox(),
         info.history.length > 1
           ? h(
               'details.bench-history',

@@ -16,7 +16,7 @@
     { value: 'low', icon: 'heartbeat', title: 'Słaby komputer', text: 'Najlżejsze ustawienia: render 6 chunków, bez cieni, chmur i wygładzania. Dla starych laptopów.' },
     { value: 'fps', icon: 'bolt', title: 'Maks. FPS', text: 'Szybka grafika, render 8 chunków, bez cieni i chmur. Dla słabszych komputerów i PvP.' },
     { value: 'balanced', icon: 'sliders', title: 'Zrównoważony', text: 'Ładna grafika i wysoki FPS. Render 12 chunków, szybkie chmury.' },
-    { value: 'quality', icon: 'sparkles', title: 'Jakość', text: 'Pełne efekty i daleki render (16 chunków). Dla mocnych kart graficznych.' },
+    { value: 'quality', icon: 'sparkles', title: 'Jakość', text: 'Pełne efekty, daleki render (16 chunków) i VSync. Dla mocnych kart graficznych.' },
   ];
   const PRIORITY = [
     { value: 'normal', label: 'Normalny' },
@@ -30,6 +30,17 @@
   ];
   const jvmTitle = (v) => JVM.find((j) => j.value === v)?.title ?? v;
   const gfxTitle = (v) => GFX.find((g) => g.value === v)?.title ?? v;
+  /** A preset's frame limit in words: „VSync”, „bez limitu FPS” or „limit 144 FPS”. */
+  const limitText = (fps, vsync) => (vsync ? 'VSync' : fps >= 260 ? 'bez limitu FPS' : `limit ${fps} FPS`);
+  /** The graphics presets with the frame limit each one sets on this monitor. */
+  function gfxList(info) {
+    const hz = info.system.refreshHz;
+    return GFX.map((p) => {
+      const fps = info.maxFps?.[p.value];
+      if (p.value === 'quality' || !fps) return p;
+      return { ...p, limit: p.value === 'fps' ? 'Bez limitu FPS' : hz ? `Limit ${fps} FPS (monitor ${hz} Hz)` : `Limit ${fps} FPS` };
+    });
+  }
   const priorityLabel = (v) => ({ normal: 'normalny', above_normal: 'podwyższony', high: 'wysoki' })[v] ?? v;
 
   /** "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)" → "NVIDIA GeForce RTX 3060". */
@@ -77,7 +88,11 @@
         line('memory', `Pamięć RAM: ${fmt.mb(s.memoryMb)}`, s.memoryAuto ? 'Dobierana automatycznie do komputera i liczby modów przy każdym starcie.' : 'Ustawiona ręcznie – launcher jej nie zmienia.'),
         line('java', `Flagi Javy: ${jvmTitle(s.jvmPreset)}`, `Dobrane do Javy ${s.javaMajor}, na której działa ta instancja.`),
         s.optionsPreset
-          ? line('palette', `Grafika: ${s.optionsPreset.label}`, s.optionsPreset.later ? 'Launcher zapisze ją, gdy zamkniesz grę – włączona gra nadpisałaby ustawienia przy wyjściu.' : 'Zapisana w ustawieniach gry tej instancji – klawisze i reszta ustawień zostały bez zmian.')
+          ? line(
+              'palette',
+              s.optionsPreset.maxFps ? `Grafika: ${s.optionsPreset.label} (${limitText(s.optionsPreset.maxFps, s.optionsPreset.vsync)})` : `Grafika: ${s.optionsPreset.label}`,
+              s.optionsPreset.later ? 'Launcher zapisze ją, gdy zamkniesz grę – włączona gra nadpisałaby ustawienia przy wyjściu.' : 'Zapisana w ustawieniach gry tej instancji – klawisze i reszta ustawień zostały bez zmian.',
+            )
           : null,
         line('gauge', `Priorytet gry: ${priorityLabel(s.priority)}`, 'System daje grze pierwszeństwo przed programami w tle.'),
         (res.warnings ?? []).map((w) => h('div.why-item', h('span.why-icon.warn', icon('warning')), h('div', h('p', w)))),
@@ -90,7 +105,9 @@
   /** The exact arguments a preset starts the game with. */
   function flagsDialog(info, preset) {
     const flags = info.jvm.flags[preset] ?? [];
-    const text = [`-Xmx${info.jvm.memoryMb}M`, ...flags].join(' ');
+    const initial = info.jvm.initialMb?.[preset];
+    const memory = [initial ? `-Xms${initial}M` : null, `-Xmx${info.jvm.memoryMb}M`].filter(Boolean);
+    const text = [...memory, ...flags].join(' ');
     const m = HS.modal({
       title: `Flagi: ${jvmTitle(preset)}`,
       icon: 'java',
@@ -98,7 +115,8 @@
       body: h(
         'div',
         h('p.muted', { style: { marginBottom: '12px' } }, `Z takimi argumentami launcher uruchomi tę instancję na Javie ${info.java.major}. Nieznane flagi nigdy nie zatrzymają gry – Java je po prostu pominie.`),
-        h('div.flags', h('code', `-Xmx${info.jvm.memoryMb}M`), flags.map((f) => h('code', f))),
+        h('div.flags', memory.map((f) => h('code', f)), flags.map((f) => h('code', f))),
+        initial && initial === info.jvm.memoryMb ? h('p.hint', { style: { marginTop: '10px' } }, 'Gra od razu dostaje całą pamięć (-Xms równe -Xmx) – Java nie zatrzymuje się w trakcie gry, żeby ją powiększać.') : null,
       ),
       foot: [
         h('button.btn', { onclick: () => navigator.clipboard?.writeText(text).then(() => HS.toast('ok', 'Skopiowano flagi do schowka.'), () => HS.toast('err', 'Nie udało się skopiować.')) }, icon('copy'), 'Kopiuj'),
@@ -121,7 +139,8 @@
     const modsCard = h('section.card');
     const gfxCard = h('section.card');
     const sysCard = h('section.card');
-    const bench = HS.benchUi.card(); // „Test FPS”
+    // „Test FPS” – its „Co dalej?” buttons do what this page does: optimise, or set a graphics preset.
+    const bench = HS.benchUi.card({ optimize: () => root.querySelector('[data-install="all"]')?.click(), preset: (key) => applyGfx(key) });
     let info = null;
     let gfx = null;
     let turbo = false;
@@ -156,7 +175,7 @@
         sysBox,
         sysTile('memory', fmt.gb(s.totalMem, 0), `RAM · wolne ${fmt.gb(s.freeMem)}`),
         sysTile('cpu', `${s.cpuCores} ${fmt.plural(s.cpuCores, 'wątek', 'wątki', 'wątków')}`, s.cpuModel),
-        sysTile('monitor', gpuName(s.gpu) ?? 'Karta graficzna', s.gpu ? 'Karta graficzna' : 'nie rozpoznano'),
+        sysTile('monitor', gpuName(s.gpu) ?? 'Karta graficzna', [s.gpu ? 'Karta graficzna' : 'nie rozpoznano', s.refreshHz ? `${s.refreshHz} Hz` : null].filter(Boolean).join(' · ')),
         sysTile('puzzle', fmt.count(info.modCount, 'mod', 'mody', 'modów'), `w „${inst().name}”`),
       );
       drawAuto();
@@ -245,7 +264,7 @@
       return h(
         `div.grid.g${cols}`,
         { style: { gap: '10px' } },
-        list.map((p) => h(`button.preset${p.value === current ? '.on' : ''}${p.off ? '.off' : ''}`, { onclick: () => onPick(p.value) }, h('b', icon(p.icon), p.title, p.tag ? HS.chip(p.tag, p.off ? 'warn' : 'accent') : null), h('small', p.text))),
+        list.map((p) => h(`button.preset${p.value === current ? '.on' : ''}${p.off ? '.off' : ''}`, { onclick: () => onPick(p.value) }, h('b', icon(p.icon), p.title, p.tag ? HS.chip(p.tag, p.off ? 'warn' : 'accent') : null), h('small', p.text), p.limit ? h('small.preset-limit', icon('gauge'), p.limit) : null)),
       );
     }
 
@@ -278,20 +297,27 @@
       );
     }
 
-    function drawGfx() {
+    /** Writes a graphics preset into the instance (and marks it in the card). → true when it was set. */
+    async function applyGfx(key) {
       const i = inst();
+      if (state.running.get(i.id) === 'running') HS.toast('warning', 'Zmiany zobaczysz po ponownym uruchomieniu gry.');
+      const res = await attempt(() => api.optimizer.apply(i.id, { mods: false, optionsPreset: key }), `Ustawiono grafikę „${gfxTitle(key)}”.`);
+      if (res && info && inst()?.id === i.id) {
+        gfx = key;
+        drawGfx();
+      }
+      return Boolean(res);
+    }
+
+    function drawGfx() {
       const rec = info.recommendation.optionsPreset;
       const btn = h('button.btn', {}, icon('check'), 'Zastosuj');
-      btn.onclick = () =>
-        HS.busy(btn, async () => {
-          if (state.running.get(i.id) === 'running') HS.toast('warning', 'Zmiany zobaczysz po ponownym uruchomieniu gry.');
-          await attempt(() => api.optimizer.apply(i.id, { mods: false, optionsPreset: gfx }), `Ustawiono grafikę „${gfxTitle(gfx)}”.`);
-        });
+      btn.onclick = () => HS.busy(btn, () => applyGfx(gfx));
       clear(
         gfxCard,
         h('div.card-head', icon('palette'), h('h2.grow', 'Ustawienia grafiki'), btn),
-        presetGrid(GFX.map((p) => ({ ...p, tag: p.value === rec ? 'Zalecane' : null })), gfx, (v) => ((gfx = v), drawGfx())),
-        h('p.hint', { style: { marginTop: '10px' } }, 'Zmienia ustawienia gry tej instancji (odległość renderowania, cienie, cząsteczki, VSync…). Klawisze i reszta zostają.'),
+        presetGrid(gfxList(info).map((p) => ({ ...p, tag: p.value === rec ? 'Zalecane' : null })), gfx, (v) => ((gfx = v), drawGfx())),
+        h('p.hint', { style: { marginTop: '10px' } }, 'Zmienia ustawienia gry tej instancji (odległość renderowania, cienie, cząsteczki, limit FPS, VSync…). Limit FPS launcher dobiera do odświeżania monitora – klatek ponad nie i tak nie widać. Klawisze i reszta zostają.'),
       );
     }
 
