@@ -41,6 +41,7 @@ const { createPlus, cleanUuid } = require('./plus');
 const { createShopApi } = require('./shopapi');
 const { createPlaying } = require('./playing');
 const { createReferral } = require('./referral');
+const { createLan } = require('./lan');
 const cloudSync = require('./cloud');
 const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require('./background');
 const { loadCapes, CUSTOM: CUSTOM_CAPE } = require('./capes');
@@ -158,6 +159,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const games = new GameManager(launchFn ? { launchFn } : {});
   // „Gra teraz” on the Discord server: a random id per game session tells the website a game runs here (playing.js).
   const playingNow = createPlaying({ games, shop });
+  // „Graj ze znajomymi”: the address e4mc gives a world opened to LAN, read from the game's output (lan.js).
+  const lan = createLan({ games, modrinth, content, emit, instanceOf: (id) => instances.get(id), player: () => selectedAccount()?.name ?? null, website: config.website, now });
   // „Zaproś znajomego”: a Microsoft sign-in on this launcher is told to the website (referral.js).
   const referralSync = createReferral({ file: path.join(root, 'welcome.json'), accounts, shop, website: config.website, now });
   const community = createCommunity({ config, fetchFn });
@@ -933,6 +936,20 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { link, web: link.startsWith('https://'), server: { name: name || server.address, address: server.address }, mc: instance.mcVersion, loader: instance.loader, pack: packId ? { name: short(instance.modpack.name, 80) || 'Paczka modów', included: Boolean(pack) } : null };
   }
 
+  /**
+   * „Graj ze znajomymi”: e4mc and what it requires go into the instance (lan.js). When they are already there and on,
+   * nothing changes – also while the game runs; otherwise the files change only while its game is closed (a mod added
+   * under a running game would not load until the next start anyway). Returns lan.status() plus what was installed.
+   */
+  async function lanPrepare(id) {
+    const instance = complete(need(id));
+    const state = await lan.status(instance);
+    if (!state.supported) throw new Error(state.reason);
+    if (state.ready) return { ...state, installed: [], enabled: [], warnings: [] };
+    const done = await contentTask(instance.id, 'e4mc wczyta się dopiero przy następnym uruchomieniu gry', (inst) => withProgress('Instalacja e4mc', (onProgress) => lan.ensure(inst, { onProgress }), { scope: 'lan', instanceId: inst.id }));
+    return { ...state, ready: true, adds: [], installed: done.installed, enabled: done.enabled, warnings: done.warnings };
+  }
+
   /* ── Hammer+: what the launcher does by itself after a game session ── */
 
   /**
@@ -1593,6 +1610,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       accept: (token, choice) => acceptInvite(String(token), { instanceId: choice?.instanceId ? String(choice.instanceId) : null }),
       link: (id, address, opts) => inviteLink(id, String(address ?? ''), { pack: opts?.pack !== false }),
     },
+    /** „Graj ze znajomymi” (e4mc): current() → { domain, instanceId, mc, loader, since, name, link, web } | null – also sent as 'lan:state'. */
+    lan: { current: () => lan.current(), status: (id) => lan.status(complete(need(String(id)))), prepare: (id) => lanPrepare(String(id)) },
     /** Polecane serwery: [{ id, name, address, description, tags, icon, mc, loader, pack }] – [] when there is nothing to show. */
     featured: { list: () => featured.list() },
     cleanup: {

@@ -186,11 +186,13 @@ class GameManager extends EventEmitter {
     const startedAt = Date.now();
     const logs = [];
     const parsers = { stdout: createLogParser(), stderr: createLogParser() };
+    // `more`: the second and later lines of one log message (a line break in it, a stack trace) – text that only
+    // looks like a log header there may come from anyone (a chat message, a server's kick reason), lan.js ignores it.
     const push = (raw, stream) => {
-      for (const line of (parsers[stream] ?? parsers.stdout)(raw)) {
+      for (const [i, line] of (parsers[stream] ?? parsers.stdout)(raw).entries()) {
         logs.push({ line, stream, at: Date.now() });
         if (logs.length > 3000) logs.splice(0, logs.length - 3000);
-        this.emit('log', { instanceId: instance.id, line, stream });
+        this.emit('log', { instanceId: instance.id, line, stream, ...(i ? { more: true } : {}) });
       }
     };
     this.emit('state', { instanceId: instance.id, state: 'starting', ...mark });

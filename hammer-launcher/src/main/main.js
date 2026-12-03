@@ -100,10 +100,29 @@ if (!app.requestSingleInstanceLock()) {
       Menu.buildFromTemplate([
         { label: T('Pokaż launcher'), click: showWindow },
         ...(gameRunning() ? [{ label: T('Zatrzymaj grę'), click: () => [...(services?.games.running.keys() ?? [])].forEach((id) => services.games.stop(id)) }] : []),
+        // „Graj ze znajomymi”: while a world is open through e4mc its invitation is one click away, without the window.
+        ...(lanNow() ? [{ label: T('Kopiuj link zaproszenia'), click: () => clipboard.writeText(lanNow()?.link ?? lanNow()?.domain ?? '') }, { label: T('Kopiuj adres świata'), click: () => clipboard.writeText(lanNow()?.domain ?? '') }] : []),
         { type: 'separator' },
         { label: T('Zamknij launcher'), click: () => app.quit() },
       ]),
     );
+  }
+
+  const lanNow = () => services?.lan.current() ?? null;
+  /**
+   * A world was opened to friends (or closed again) – lan.js. The tray menu follows; and since the game is in front
+   * then, a short note says the address is there (the tray has the link, the window the whole card).
+   */
+  function lanChanged(state) {
+    syncTray();
+    if (!state?.domain || (win && !win.isDestroyed() && win.isFocused())) return;
+    const content = T(`Twój świat jest otwarty dla znajomych: ${state.domain}`);
+    try {
+      if (tray && process.platform === 'win32') tray.displayBalloon({ title: config.name, content, iconType: 'info' });
+      else if (Notification.isSupported()) new Notification({ title: config.name, body: content, icon: ICON, silent: true }).show();
+    } catch {
+      // no note on this system – the tray menu and the window still have the address
+    }
   }
 
   /** Ustawienia → „Uruchamiaj razem z Windows”: the launcher starts in the tray (--background), with no window. */
@@ -320,6 +339,7 @@ if (!app.requestSingleInstanceLock()) {
       emit: (channel, payload) => {
         send(channel, payload);
         if (channel === 'selfupdate:state' && payload?.status === 'ready') quietInstall();
+        if (channel === 'lan:state') lanChanged(payload);
       },
       t: T, // the names the launcher makes up itself (a copied instance, a skin taken from the account)
       gameLanguage: () => (language() === 'en' ? 'en_us' : 'pl_pl'), // the language a new instance starts the game in
@@ -676,6 +696,9 @@ if (!app.requestSingleInstanceLock()) {
     handle('invite:read', (input) => s().invite.read(typeof input === 'string' ? input : typeof input?.featured === 'string' ? { featured: input.featured } : ''));
     handle('invite:accept', (token, choice) => s().invite.accept(token, { instanceId: typeof choice?.instanceId === 'string' ? choice.instanceId : null }));
     handle('invite:link', (id, address, opts) => s().invite.link(id, address, { pack: opts?.pack !== false }));
+    handle('lan:current', () => s().lan.current());
+    handle('lan:status', (id) => s().lan.status(id));
+    handle('lan:prepare', (id) => s().lan.prepare(id));
     handle('featured:list', () => s().featured.list());
 
     // The clipboard for codes and links (await: Electron's clipboard answers with promises).
