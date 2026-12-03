@@ -22,6 +22,11 @@ function loadersFor(type, loader) {
   return [loader];
 }
 
+// A request that hangs (a stalled connection) must not keep „GRAJ” waiting for minutes: 20 s a try, three tries, and a
+// pause Modrinth asks for is at most 5 s long.
+const TIMEOUT_MS = 20_000;
+const MAX_WAIT_MS = 5000;
+
 function createModrinth({ fetchFn = (...a) => fetch(...a), userAgent = USER_AGENT, base = API, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   async function request(pathname, { query, body, method = body ? 'POST' : 'GET' } = {}) {
     const url = new URL(base + pathname);
@@ -30,7 +35,7 @@ function createModrinth({ fetchFn = (...a) => fetch(...a), userAgent = USER_AGEN
     for (let attempt = 0; attempt < 3; attempt += 1) {
       let res;
       try {
-        res = await fetchFn(url.toString(), { method, headers: { 'user-agent': userAgent, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+        res = await fetchFn(url.toString(), { method, headers: { 'user-agent': userAgent, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(TIMEOUT_MS) });
       } catch (err) {
         lastError = new Error('Brak połączenia z Modrinth. Sprawdź internet.');
         await sleep(500 * (attempt + 1));
@@ -39,7 +44,7 @@ function createModrinth({ fetchFn = (...a) => fetch(...a), userAgent = USER_AGEN
       if (res.status === 404) return null;
       if (res.status === 429 || res.status >= 500) {
         lastError = new Error(res.status === 429 ? 'Modrinth prosi o chwilę przerwy – spróbuj za moment.' : `Modrinth ma chwilowe problemy (HTTP ${res.status}).`);
-        await sleep(Number(res.headers?.get?.('x-ratelimit-reset')) * 1000 || 1000 * (attempt + 1));
+        await sleep(Math.min(MAX_WAIT_MS, Number(res.headers?.get?.('x-ratelimit-reset')) * 1000 || 1000 * (attempt + 1)));
         continue;
       }
       if (!res.ok) throw new Error(`Modrinth: HTTP ${res.status}`);

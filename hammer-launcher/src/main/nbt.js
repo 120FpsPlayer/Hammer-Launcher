@@ -130,6 +130,8 @@ function readPayload(r, id, depth) {
       const count = Math.max(0, r.i32());
       if (elementId > 12) throw new RangeError(`NBT: unknown tag type ${elementId}`);
       if (elementId === 0 && count > 0) throw new RangeError('NBT: a list without an element type');
+      // A file that announces millions of elements it does not hold (a made-up level.dat) would take gigabytes of memory.
+      if (count > r.left()) throw new RangeError('NBT: a list longer than the file');
       const value = [];
       for (let i = 0; i < count; i++) value.push(readPayload(r, elementId, depth + 1));
       return { type: 'list', elementType: TYPES[elementId], value };

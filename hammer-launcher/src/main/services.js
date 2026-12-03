@@ -367,8 +367,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         progress.stage('mods', 'Instalacja modów wydajnościowych');
         try {
           const planned = await optimizer.plan(instance);
-          await optimizer.installMods(instance, planned, { onProgress: (p) => progress.update('mods', p.done, p.total, p.label) });
-          instance = instances.patchInternal(instance.id, { optimizedFor: optKey });
+          const done = await optimizer.installMods(instance, planned, { onProgress: (p) => progress.update('mods', p.done, p.total, p.label) });
+          // Something could not be downloaded this time (a blink of the network, Modrinth busy): the game starts
+          // without it and the next two starts try again – not for ever, a mod may be gone for good.
+          const failed = [...new Set(done?.failed ?? [])];
+          const tries = failed.length ? (instance.optimizeTries ?? 0) + 1 : 0;
+          const giveUp = tries >= 3;
+          instance = instances.patchInternal(instance.id, !failed.length || giveUp ? { optimizedFor: optKey, optimizeTries: 0 } : { optimizeTries: tries });
+          if (failed.length) emit('toast', { kind: 'warning', text: giveUp ? `Nie udało się pobrać modów wydajnościowych: ${failed.join(', ')}. Dodasz je w zakładce Optymalizacja.` : `Nie udało się pobrać modów wydajnościowych: ${failed.join(', ')}. Launcher spróbuje ponownie przy następnym starcie gry.` });
         } catch (err) {
           emit('toast', { kind: 'warning', text: `Nie udało się dodać modów wydajnościowych: ${err.message}` });
         }

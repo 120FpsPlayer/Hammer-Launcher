@@ -46,11 +46,50 @@ const empty = () => ({ users: {}, sessions: {}, orders: {}, cloud: {}, capes: {}
 let state = empty();
 let timer = null;
 
+/** The file as it was at the last start that could read it – what load() falls back to when web.json is damaged. */
+const SPARE = () => `${FILE()}.bak`;
+/**
+ * web.json → what it holds. A damaged file (cut off by a full disk or a power cut) must not keep the site from
+ * starting: it is put aside as web.json.broken-<time> and the copy from the last good start is used; without one the
+ * site starts empty. The console says which, in plain words. → the parsed file | null (no file, or nothing readable)
+ */
+function readFile() {
+  if (!fs.existsSync(FILE())) return null;
+  try {
+    const raw = JSON.parse(fs.readFileSync(FILE(), 'utf8'));
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('to nie jest obiekt JSON');
+    try {
+      fs.copyFileSync(FILE(), SPARE());
+    } catch {
+      // no spare copy this time – the file itself is fine
+    }
+    return raw;
+  } catch (err) {
+    const aside = `${FILE()}.broken-${Date.now()}`;
+    try {
+      fs.copyFileSync(FILE(), aside);
+    } catch {
+      // the damaged file stays where it is until the first save
+    }
+    let spare = null;
+    try {
+      spare = JSON.parse(fs.readFileSync(SPARE(), 'utf8'));
+    } catch {
+      // no copy from an earlier start
+    }
+    console.error(
+      `💾 Plik data/web.json (konta, zamówienia, wersje launchera, aktualności) jest uszkodzony: ${err.message}. Jego kopia: data/${path.basename(aside)}. ` +
+        (spare ? 'Strona startuje z kopii z poprzedniego uruchomienia (data/web.json.bak) – sprawdź w panelu ostatnie zamówienia i wersję launchera.' : 'Nie ma wcześniejszej kopii – strona startuje pusta. Przywróć plik z kopii zapasowej albo wgraj wersję launchera ponownie w panelu.'),
+    );
+    return spare && typeof spare === 'object' && !Array.isArray(spare) ? spare : null;
+  }
+}
+
 function load() {
   fs.mkdirSync(db.dataDir, { recursive: true });
   state = empty();
-  if (fs.existsSync(FILE())) {
-    const raw = JSON.parse(fs.readFileSync(FILE(), 'utf8'));
+  const raw = readFile();
+  if (raw) {
     state = {
       users: raw.users ?? {}, sessions: raw.sessions ?? {}, orders: raw.orders ?? {}, cloud: raw.cloud ?? {}, capes: raw.capes ?? {},
       news: Array.isArray(raw.news) ? raw.news : [],
@@ -70,13 +109,18 @@ function load() {
   for (const [token, s] of Object.entries(state.sessions)) if (s.expiresAt < now) delete state.sessions[token];
 }
 
+let lastWriteMs = 0; // how long the last write took – a big file is written less often (save below)
 function flush() {
   clearTimeout(timer);
   timer = null;
   slow = false;
+  const started = Date.now();
   const tmp = `${FILE()}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 1));
+  // One line, no indentation: with thousands of accounts the file is several megabytes and writing it stops every
+  // request for as long as it takes – half the size is half the wait.
+  fs.writeFileSync(tmp, JSON.stringify(state));
   fs.renameSync(tmp, FILE());
+  lastWriteMs = Date.now() - started;
 }
 let failures = 0;
 /**
@@ -101,11 +145,13 @@ function flushSoon() {
   }
 }
 let slow = false; // the waiting write is one of the unhurried ones (counters)
+/** Changes are written 0.2 s later, together; a file that takes long to write – at most about a tenth of the time (up to 3 s apart). */
+const SAVE_MS = 200;
 const save = () => {
   if (timer && !slow) return;
   clearTimeout(timer);
   slow = false;
-  timer = setTimeout(flushSoon, 200);
+  timer = setTimeout(flushSoon, Math.min(3000, Math.max(SAVE_MS, lastWriteMs * 10)));
 };
 /** For counters that change with every launcher start: written within half a minute, not on every request. */
 const saveLater = () => {
@@ -129,8 +175,15 @@ function upsertUser(discordUser) {
   return user;
 }
 
+let sessionsSwept = Date.now();
 function createSession(userId) {
   const token = crypto.randomBytes(32).toString('base64url');
+  const now = Date.now();
+  // Sessions that have ended go out once an hour too – not only at the start: the file is written whole on every change.
+  if (now - sessionsSwept > 3_600_000) {
+    sessionsSwept = now;
+    for (const [old, s] of Object.entries(state.sessions)) if (s.expiresAt < now) delete state.sessions[old];
+  }
   state.sessions[token] = { userId, createdAt: Date.now(), expiresAt: Date.now() + SESSION_DAYS * 86_400_000 };
   save();
   return token;
@@ -565,7 +618,7 @@ const BACKUP_PREFIX = 'kopia-przed-startem-';
 function backupBeforeStart(now = Date.now()) {
   db.flush();
   flush();
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now)).map((x) => [x.type, x.value]));
+  const p = require('../lib/intl').dateParts(now, 'en-GB', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const stamp = `${BACKUP_PREFIX}${p.year}-${p.month}-${p.day}-${p.hour}${p.minute}`;
   let name = stamp;
   for (let n = 2; fs.existsSync(path.join(db.dataDir, name)); n += 1) name = `${stamp}-${n}`; // twice in one minute

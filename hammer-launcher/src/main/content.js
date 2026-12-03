@@ -173,14 +173,9 @@ function createContent({ modrinth, fetchFn }) {
       }
       if (seen.has(version.project_id)) return;
       seen.add(version.project_id);
-      const existing = have.get(version.project_id);
-      if (existing && (depth > 0 || existing.versionId === version.id)) {
-        result.skipped.push(project?.title ?? existing.title);
-      } else {
-        const name = await writeVersion(instance, depType, version, project, onProgress);
-        if (existing) dropOld(instance, existing, depType, name); // another version of the same project
-        result.installed.push(project?.title ?? version.name);
-      }
+      // What it requires comes first. A mod left in mods/ without a library it needs stops the game from starting,
+      // and the next try would take the mod for installed and never ask for the library again: when a required
+      // download fails, the mod itself is not written.
       for (const dep of version.dependencies ?? []) {
         if (dep.dependency_type === 'incompatible' && dep.project_id && have.has(dep.project_id)) {
           result.warnings.push(`${project?.title} nie działa razem z ${have.get(dep.project_id).title} – wyłącz jeden z nich.`);
@@ -188,6 +183,14 @@ function createContent({ modrinth, fetchFn }) {
         if (dep.dependency_type !== 'required') continue;
         if (dep.project_id && (have.has(dep.project_id) || seen.has(dep.project_id))) continue;
         await one(dep.project_id, dep.version_id && !dep.project_id ? dep.version_id : null, 'mod', depth + 1);
+      }
+      const existing = have.get(version.project_id);
+      if (existing && (depth > 0 || existing.versionId === version.id)) {
+        result.skipped.push(project?.title ?? existing.title);
+      } else {
+        const name = await writeVersion(instance, depType, version, project, onProgress);
+        if (existing) dropOld(instance, existing, depType, name); // another version of the same project
+        result.installed.push(project?.title ?? version.name);
       }
     }
 

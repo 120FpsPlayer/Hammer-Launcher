@@ -105,7 +105,7 @@ function winnerState(gw, userId) {
   return 'unclear';
 }
 
-const date = (ms) => new Date(ms).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'medium', timeStyle: 'short' });
+const date = (ms) => require('../../lib/intl').dateText(ms, 'pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'medium', timeStyle: 'short' });
 
 function claimStatus(gw, userId, now = Date.now()) {
   const claim = gw.claims?.[userId];

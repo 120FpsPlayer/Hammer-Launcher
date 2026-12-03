@@ -133,6 +133,8 @@
       var problems = [];
       if (o.setup.invitesPaused) problems.push('Zaproszenia na serwer Discord są wstrzymane – nikt nie może dołączyć, a karta Discorda na stronie i w launcherze nie działa. Wznów je w Discordzie: Ustawienia serwera → Zaproszenia → „Wznów zaproszenia”.');
       else if (o.setup.inviteFailing) problems.push('Zaproszenie z DISCORD_INVITE_URL w pliku .env nie działa – Discord mówi, że wygasło albo zostało usunięte. Utwórz nowe (Wygasa po: Nigdy) i wpisz je w .env – albo usuń tę linię, a bot sam utworzy stałe zaproszenie.');
+      if (o.setup.unknownProxy) problems.push('Odwiedzający przychodzą przez serwer pośredniczący hostingu (' + o.setup.unknownProxy + '), którego strona nie zna – limity liczą wtedy wszystkich jako jedną osobę i przy większym ruchu ludzie zobaczą „Zbyt wiele prób”. Dopisz w pliku .env linię TRUSTED_PROXIES=' + o.setup.unknownProxy + ' i uruchom bota ponownie.');
+      if (o.setup.paymentsTest) problems.push('PŁATNOŚCI W TRYBIE TESTOWYM: w pliku .env jest testowy klucz Stripe (sk_test_…) – strona płatności przyjmuje tylko karty testowe i nikt nie zapłaci naprawdę. Przed startem wpisz klucz produkcyjny (sk_live_…) i STRIPE_WEBHOOK_SECRET z trybu produkcyjnego, potem uruchom bota ponownie.');
       if (missing.length) problems.push('Do uzupełnienia w pliku .env na serwerze: ' + missing.join(' · '));
       $('setup').hidden = !problems.length;
       $('setup').textContent = problems.join(' ');

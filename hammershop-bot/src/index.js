@@ -168,7 +168,17 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 process.on('unhandledRejection', (err) => console.error('[unhandledRejection]', err));
 
-client.login(env.token).catch((err) => {
+// Discord slow to let the bot in: the website and the launcher's backend (pages, news, updates, the installer) start
+// without it – src/features/website.js. Once Discord is ready the rest joins in.
+const LATE_MS = 30_000;
+const RETRY_MS = 3 * 60_000;
+setTimeout(() => {
+  if (client.isReady()) return;
+  console.warn('⏳ Discord nie odpowiada od 30 sekund – strona i zaplecze launchera startują bez niego.');
+  hooks.emit('discordLate', client);
+}, LATE_MS).unref?.();
+
+client.login(env.token).catch(async (err) => {
   if (/disallowed intents/i.test(err.message)) {
     console.error(
       '❌ Discord odrzucił połączenie: uprzywilejowane intencje (privileged intents) nie są włączone.\n' +
@@ -178,7 +188,16 @@ client.login(env.token).catch((err) => {
   } else if (err.code === 'TokenInvalid' || /token/i.test(err.message)) {
     console.error('❌ Nieprawidłowy DISCORD_TOKEN. Wygeneruj nowy (zakładka Bot → Reset Token), wklej go do .env i uruchom bota ponownie.');
   } else {
-    console.error('❌ Nie udało się zalogować:', err);
+    // Not the settings: Discord could not be reached (its outage, the hosting's network). The site stays up meanwhile;
+    // the process ends after a few minutes so the hosting starts it again and Discord gets another try. (Ending at once
+    // would look like a crash loop to the hosting panel, which then leaves the server switched off.)
+    console.error('❌ Nie udało się połączyć z Discordem:', err?.message ?? err);
+    if (env.web.enabled) {
+      console.warn(`🌐 Strona i zaplecze launchera działają dalej bez Discorda. Kolejna próba połączenia za ${RETRY_MS / 60_000} min (restart).`);
+      await hooks.emit('discordLate', client);
+      setTimeout(() => process.exit(1), RETRY_MS);
+      return;
+    }
   }
   process.exit(1);
 });

@@ -23,7 +23,24 @@ const { slash } = require('../lib/commandsPl');
 const MOJANG = 'https://api.mojang.com/users/profiles/minecraft/';
 const NICK = /^[A-Za-z0-9_]{1,16}$/;
 const TIMEOUT = 8_000;
-const KEEP = 2000; // issued codes remembered per server
+const KEEP = 2000; // issued codes remembered per server – more only while more than that are still running
+const KEEP_MOST = 50_000;
+/**
+ * The list within its limit: codes that have ended go first (the oldest of them), a running one never – its owner's
+ * Hammer+ role, the extension of what they already have and „Hammer+ aktywne” all read it from here.
+ */
+function kept(list, now = Date.now()) {
+  let over = list.length - KEEP;
+  if (over <= 0) return list;
+  const at = Math.floor(now / 1000);
+  return list
+    .filter((r) => {
+      if (over <= 0 || r.exp === 0 || r.exp > at) return true;
+      over -= 1;
+      return false;
+    })
+    .slice(-KEEP_MOST);
+}
 const MAX_DAYS = 3650;
 
 const NO_CONNECTION = 'Nie udało się połączyć z Mojang, żeby sprawdzić ten nick – żaden kod nie został wystawiony. Spróbuj ponownie za chwilę.';
@@ -112,7 +129,7 @@ function grantKnown(guildId, { mc, nick, days, by = null, now = Date.now(), sour
   }
   const record = { id: payload.id, mc: payload.mc, nick: account.nick, exp: payload.exp, by: by ?? null, at: now, ...(source && { source }), ...(discordId && { discordId: String(discordId) }) };
   const g = db.guild(guildId);
-  g.plusCodes = [...g.plusCodes, record].slice(-KEEP);
+  g.plusCodes = kept([...g.plusCodes, record], now);
   db.save();
   return { code, record };
 }
@@ -194,4 +211,4 @@ hooks.on('ready', () => {
   if (warning) console.warn(warning);
 });
 
-module.exports = { lookup, grant, grantKnown, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS };
+module.exports = { lookup, grant, grantKnown, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept };

@@ -48,8 +48,8 @@ const hasMinecraft = (kind) => kind === 'minecraft' || kind === 'both';
 const list = (guildId) => db.guild(guildId).partners;
 const find = (guildId, id) => list(guildId).find((p) => p.id === id) ?? null;
 /** „1 osoba”, „3 osoby”, „1 250 osób”. */
-const people = (n) => `${new Intl.NumberFormat('pl-PL').format(n)} ${n === 1 ? 'osoba' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'osoby' : 'osób'}`;
-const plDate = (ms) => new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' }).format(new Date(ms));
+const people = (n) => `${require('../lib/intl').numberFormat('pl-PL').format(n)} ${n === 1 ? 'osoba' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'osoby' : 'osób'}`;
+const plDate = (ms) => require('../lib/intl').dateText(ms, 'pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
 /** Text from the panel on its way into a card: shown as typed, never as Discord formatting. */
 const plain = (value) => escapeMarkdown(String(value ?? ''), { maskedLink: true, heading: true, bulletedList: true, numberedList: true });
 

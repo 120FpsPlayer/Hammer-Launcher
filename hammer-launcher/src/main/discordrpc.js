@@ -22,6 +22,8 @@ function frame(op, data) {
   return Buffer.concat([header, json]);
 }
 
+const MAX_FRAME = 1024 * 1024;
+
 /** Reads Discord's answers: 8-byte header (op, length) + JSON. Calls onMessage(op, data) for each whole frame. */
 function reader(onMessage) {
   let buf = Buffer.alloc(0);
@@ -30,6 +32,10 @@ function reader(onMessage) {
     while (buf.length >= 8) {
       const op = buf.readInt32LE(0);
       const len = buf.readInt32LE(4);
+      if (len < 0 || len > MAX_FRAME) {
+        buf = Buffer.alloc(0); // not Discord's framing (another program on the pipe) – dropped, never looped over
+        return;
+      }
       if (buf.length < 8 + len) return;
       let data = null;
       try {

@@ -164,6 +164,9 @@ async function resolveMods({ modrinth, content, instance, items }) {
  * port is used instead, and ports / legacy mods that do not exist for this instance at all.
  */
 function visibleMods(found) {
+  // A mod whose lookup failed may well exist: its stand-in is not offered this time (both together crash the game).
+  const unknown = new Set(found.filter((m) => m.error).map((m) => m.slug));
+  found = found.filter((m) => !(m.insteadOf && m.insteadOf.some((s) => unknown.has(s))));
   const available = new Set(found.filter((m) => m.available).map((m) => m.slug));
   const replaced = new Set(found.filter((m) => m.available && m.insteadOf && !m.insteadOf.some((s) => available.has(s))).flatMap((m) => m.insteadOf));
   return found.filter((m) => {
@@ -173,9 +176,12 @@ function visibleMods(found) {
   });
 }
 
-/** Installs the available entries of a plan; returns { installed, skipped, warnings, missing }. */
+/**
+ * Installs the available entries of a plan; returns { installed, skipped, warnings, missing, failed } – failed: the
+ * names of mods that exist but could not be downloaded or looked up this time (worth another try).
+ */
 async function installPlanned({ content, instance, mods, onProgress }) {
-  const result = { installed: [], skipped: [], warnings: [], missing: [] };
+  const result = { installed: [], skipped: [], warnings: [], missing: [], failed: mods.filter((m) => m.error).map((m) => m.name) };
   const todo = mods.filter((m) => m.available && !m.installed);
   let n = 0;
   for (const m of todo) {
@@ -187,11 +193,12 @@ async function installPlanned({ content, instance, mods, onProgress }) {
       result.warnings.push(...r.warnings);
     } catch (err) {
       result.warnings.push(`${m.name}: ${err.message}`);
+      result.failed.push(m.name);
     }
     n += 1;
     onProgress?.({ label: `Instalacja: ${m.name}`, done: n, total: todo.length });
   }
-  result.missing = mods.filter((m) => !m.available).map((m) => m.name);
+  result.missing = mods.filter((m) => !m.available && !m.error).map((m) => m.name);
   return result;
 }
 
@@ -220,6 +227,9 @@ function createOptimizer({ modrinth, content }) {
   async function plan(instance, { turbo = false, shaders = false } = {}) {
     if (instance.loader === 'vanilla') return { supported: false, mods: [] };
     const wanted = PERFORMANCE_MODS.filter((m) => m.tier === 'core' || (turbo && m.tier === 'turbo') || (shaders && m.tier === 'shaders'));
+    // Mods that came with a modpack or were copied in by hand are not in the launcher's list yet: they are matched with
+    // Modrinth first, so a second copy of a mod the pack already has is not put next to it. Best effort.
+    await Promise.resolve().then(() => content.identify?.(instance, 'mod')).catch(() => null);
     return { supported: true, mods: visibleMods(await resolveMods({ modrinth, content, instance, items: wanted })) };
   }
 

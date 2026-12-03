@@ -44,7 +44,7 @@ const topicLabel = (id) => TOPICS.find((t) => t.id === id)?.label ?? 'Inne';
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const text = (value) => (typeof value === 'string' ? value : '');
 /** "17.11.2026, 09:41" – the shop's own time. */
-const plDateTime = (ms) => new Intl.DateTimeFormat('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }).format(new Date(ms));
+const plDateTime = (ms) => require('../lib/intl').dateText(ms, 'pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
 
 const info = () => ({ email: config.contact?.email || null, topics: TOPICS, mail: mail.ready() });
 

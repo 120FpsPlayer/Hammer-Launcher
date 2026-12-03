@@ -104,7 +104,7 @@ const done = (value) => ({ content: json({ ok: true, ...value }) });
 function untilText(until) {
   if (until === null || until === undefined) return null;
   if (until === 0) return 'aktywny na zawsze';
-  return `aktywny do ${new Date(until * 1000).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'medium', timeStyle: 'short' })}`;
+  return `aktywny do ${require('../../lib/intl').dateText(until * 1000, 'pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'medium', timeStyle: 'short' })}`;
 }
 
 /** The owner's own Hammer+ – every Minecraft account issued for their Discord account. */

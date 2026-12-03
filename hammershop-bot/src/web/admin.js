@@ -109,7 +109,7 @@ function httpsUrl(value, what) {
 const count = (n, one, few, many) => `${n} ${n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
 
 /** "12.11.2026" – the date as the shop's customers write it. */
-const plDate = (ms) => new Intl.DateTimeFormat('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Warsaw' }).format(new Date(ms));
+const plDate = (ms) => require('../lib/intl').dateText(ms, 'pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Warsaw' });
 
 /** A news item as the launcher and the launcher page get it. */
 const publicNews = (n) => ({ id: n.id, title: n.title, body: n.body, tag: n.tag ?? null, date: plDate(n.at), at: n.at, url: n.url ?? null, image: n.image ?? null, pinned: Boolean(n.pinned) });
@@ -129,13 +129,20 @@ function newsFields(body, { partial = false } = {}) {
   return out;
 }
 
-function planFields(raw, used) {
+/** Stripe's smallest charge in this currency, in its smallest unit (grosze, cents) – below it Stripe refuses the payment page. */
+function planMinimum(currency) {
+  const { MINIMUM, DECIMALS } = require('../features/stripe');
+  const cur = String(currency ?? '').toLowerCase();
+  return Math.round((MINIMUM[cur] ?? 0.5) * 10 ** (DECIMALS[cur] ?? 2));
+}
+function planFields(raw, used, currency) {
   const name = line(raw?.name, 60);
   const days = Number(raw?.days);
   const price = Number(raw?.price);
   if (!name) throw problem(400, 'Każdy plan Hammer+ potrzebuje nazwy.');
   if (!Number.isInteger(days) || days < 0 || days > plusLib.MAX_DAYS) throw problem(400, `Plan „${name}”: liczba dni od 0 (na zawsze) do ${plusLib.MAX_DAYS}.`);
-  if (!Number.isInteger(price) || price < 50 || price > MAX_PLAN_PRICE) throw problem(400, `Plan „${name}”: cena musi wynosić co najmniej 0,50.`);
+  const least = planMinimum(currency);
+  if (!Number.isInteger(price) || price < least || price > MAX_PLAN_PRICE) throw problem(400, `Plan „${name}”: cena musi wynosić co najmniej ${(least / 100).toFixed(2).replace('.', ',')}${currency ? ` ${String(currency).toUpperCase()}` : ''} – niższej kwoty Stripe nie przyjmie.`);
   const wanted = /^[a-z0-9-]{1,24}$/.test(String(raw?.id ?? '')) ? String(raw.id) : `p${days || 'x'}`;
   let id = wanted;
   for (let n = 2; used.has(id); n += 1) id = `${wanted.slice(0, 20)}-${n}`;
@@ -267,7 +274,7 @@ function overview(h) {
     plus: { ready: plusLib.ready(), active: h.plus.active(), plans: store.plusPlans().length },
     news: store.newsList().length,
     alert: publicAlert(store.getAlert(now)),
-    setup: { auth: h.authReady(), payments: h.paymentsReady(), webhook: h.webhookReady(), publicUrl: h.publicUrl(), invitesPaused: Boolean(h.invitesPaused?.()), inviteFailing: Boolean(h.ownInviteFailing?.()) },
+    setup: { auth: h.authReady(), payments: h.paymentsReady(), paymentsTest: Boolean(h.paymentsReady() && h.paymentsTest?.()), webhook: h.webhookReady(), unknownProxy: h.unknownProxy?.() ?? null, publicUrl: h.publicUrl(), invitesPaused: Boolean(h.invitesPaused?.()), inviteFailing: Boolean(h.ownInviteFailing?.()) },
   };
 }
 
@@ -597,7 +604,7 @@ async function api(req, res, url, h) {
       const list = Array.isArray(body.plans) ? body.plans : null;
       if (!list || list.length > MAX_PLANS) return h.fail(res, 400, `Najwyżej ${MAX_PLANS} planów.`);
       const used = new Set();
-      const plans = store.setPlusPlans(list.map((p) => planFields(p, used)));
+      const plans = store.setPlusPlans(list.map((p) => planFields(p, used, h.currency())));
       await log(`🔨 Cennik Hammer+ na stronie: ${plans.length ? plans.map((p) => `${p.name} – ${(p.price / 100).toFixed(2)}`).join(' · ') : 'sprzedaż wyłączona'}`);
       return h.send(res, 200, { plans });
     }

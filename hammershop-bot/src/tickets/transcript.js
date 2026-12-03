@@ -115,9 +115,11 @@ function componentText(components = []) {
 }
 
 const TZ = { timeZone: config.workingHours?.timezone ?? 'UTC' };
-const dayKey = (d) => d.toLocaleDateString('pl-PL', TZ);
-const time = (d) => d.toLocaleTimeString('pl-PL', { ...TZ, hour: '2-digit', minute: '2-digit' });
-const full = (d) => d.toLocaleString('pl-PL', TZ);
+// (formatters made once – src/lib/intl.js: a transcript formats a time for every message)
+const { dateText } = require('../lib/intl');
+const dayKey = (d) => dateText(d, 'pl-PL', { ...TZ, year: 'numeric', month: 'numeric', day: 'numeric' });
+const time = (d) => dateText(d, 'pl-PL', { ...TZ, hour: '2-digit', minute: '2-digit' });
+const full = (d) => dateText(d, 'pl-PL', { ...TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
 
 function markdown(textRaw, message) {
   const line = (prefix, cls) => new RegExp(`(^|<br>)${prefix} (.*?)(?=<br>|$)`, 'g');
@@ -147,7 +149,7 @@ async function createTranscript(channel, ticket, type) {
     participants.set(m.author.id, (participants.get(m.author.id) ?? 0) + 1);
     const day = dayKey(m.createdAt);
     if (day !== lastDay) {
-      rows.push(`<div class="day"><span>${esc(m.createdAt.toLocaleDateString('pl-PL', { ...TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>`);
+      rows.push(`<div class="day"><span>${esc(dateText(m.createdAt, 'pl-PL', { ...TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>`);
       lastDay = day;
       lastAuthor = null;
     }

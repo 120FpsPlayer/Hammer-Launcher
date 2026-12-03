@@ -47,7 +47,7 @@ const images = require('../lib/productImages');
 const tickets = require('../tickets/tickets');
 const webStore = require('../web/store');
 const webAuth = require('../web/discord');
-const { createWebServer, authReady, paymentsReady } = require('../web/server');
+const { createWebServer, authReady, paymentsReady, paymentsTest } = require('../web/server');
 const { currencyCode, DECIMALS } = require('../lib/currency');
 const { cartTitle } = require('../lib/orderItems');
 const { COLORS } = require('../lib/theme');
@@ -958,9 +958,23 @@ async function onMemberAdd(member) {
 }
 
 // ───────────── Start ─────────────
+let inviteTimer = null;
+/**
+ * Starts the website. Normally once Discord is ready; when Discord cannot be reached at the start (src/index.js) –
+ * without it: pages, news, updates and the installer do not need Discord, and what does (the admin panel, adding
+ * members, the Hammer+ role) answers "not connected yet" until the bot is in. Called again once Discord is ready.
+ */
 function start(c) {
   client = c;
-  if (!env.web.enabled || server) return;
+  if (!env.web.enabled) return;
+  const appId = c?.application?.id ?? c?.user?.id ?? null;
+  if (appId) webAuth.setClientId(appId);
+  if (appId && !inviteTimer) {
+    checkInvite(guildOf(), { force: true }).catch(() => null);
+    inviteTimer = setInterval(() => checkInvite(guildOf()).catch(() => null), INVITE_CHECK_MS);
+    inviteTimer.unref?.();
+  }
+  if (server) return;
   webStore.load();
   process.once('exit', () => {
     try {
@@ -969,7 +983,6 @@ function start(c) {
       console.warn('💾 Nie udało się zapisać bazy strony przy zamykaniu:', err.message);
     }
   });
-  webAuth.setClientId(c.application?.id ?? c.user?.id);
   server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, announcements: panelAnnouncements, roadmap: panelRoadmap, partners: panelPartners, contact: contactCard, statsReset, startOver });
   server.on('error', (err) => {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
@@ -980,12 +993,12 @@ function start(c) {
     if (!env.web.publicUrl) console.warn('🌐 Strona: ustaw PUBLIC_URL w .env (adres, który otwierają ludzie) – bez niego logowanie przez Discord i płatności są wyłączone.');
     else if (!authReady()) console.warn('🌐 Strona: logowanie przez Discord jest wyłączone – ustaw DISCORD_CLIENT_SECRET (Developer Portal → OAuth2) i dodaj przekierowanie …/api/shop/auth/callback.');
     if (env.web.publicUrl && !paymentsReady()) console.warn('🌐 Strona: płatności są wyłączone – ustaw STRIPE_SECRET_KEY.');
+    else if (paymentsTest()) console.warn('🌐 Strona: płatności działają w TRYBIE TESTOWYM Stripe (klucz sk_test_…) – nikt nie zapłaci naprawdę. Przed startem wpisz w .env klucz sk_live_… i STRIPE_WEBHOOK_SECRET z trybu produkcyjnego.');
   });
-  checkInvite(guildOf(), { force: true }).catch(() => null);
-  setInterval(() => checkInvite(guildOf()).catch(() => null), INVITE_CHECK_MS).unref?.();
 }
 
 hooks.on('ready', start);
+hooks.on('discordLate', start); // Discord is not answering at the start – the site does not wait for it (src/index.js)
 hooks.on('orderPlaced', onOrderPlaced);
 hooks.on('memberAdd', (member) => onMemberAdd(member).catch((err) => console.warn('[website] dołączenie członka:', err.message)));
 hooks.on('inviteDelete', (invite) => {
@@ -998,7 +1011,7 @@ hooks.on('inviteDelete', (invite) => {
 });
 
 module.exports = {
-  catalog, featuredServers, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c),
+  catalog, featuredServers, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
   deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
   panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelRoadmap, panelPartners,
 };

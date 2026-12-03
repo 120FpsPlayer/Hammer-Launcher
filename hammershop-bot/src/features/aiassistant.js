@@ -254,7 +254,7 @@ function formBlock(ticket, type, max) {
  * known: the knowledge file's block for this question ('' when nothing matched).
  */
 function contextMessage(ticket, type, first, known = '') {
-  const today = new Date().toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'full' });
+  const today = require('../lib/intl').dateText(Date.now(), 'pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'full' });
   const lines = [`Kontekst od bota: ticket typu ${type?.id ?? ticket.typeId} („${type?.label ?? ticket.typeId}”). Dziś jest ${today}.`];
   if (first) {
     lines.push(
@@ -575,7 +575,7 @@ function classify(err) {
 const errorText = (err) => (err ? truncate(`${err.constructor?.name ?? 'Error'}${err.status ? ` (HTTP ${err.status})` : ''}: ${err.message ?? ''}`, 300) : 'odpowiedź ucięta (max_tokens)');
 
 /** "18:05" – or „ponownego uruchomienia bota” for a break only .env and a restart can end. */
-const untilText = (p) => (forever(p) ? 'ponownego uruchomienia bota' : new Date(p?.until ?? Date.now()).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' }));
+const untilText = (p) => (forever(p) ? 'ponownego uruchomienia bota' : require('../lib/intl').dateText(p?.until ?? Date.now(), 'pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' }));
 
 /** One clear console line for the owner when the assistant has to take a break. */
 function announcePause(kind, err) {

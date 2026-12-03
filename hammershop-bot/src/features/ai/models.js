@@ -17,7 +17,7 @@ const state = new Map(); // model → { unavailable: string | null, limitedUntil
 let day = null;
 const used = new Map(); // model → { requests, tokens }
 
-const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' }); // YYYY-MM-DD
+const today = () => require('../../lib/intl').dateText(Date.now(), 'sv-SE', { timeZone: 'Europe/Warsaw', year: 'numeric', month: 'numeric', day: 'numeric' }); // YYYY-MM-DD
 
 function entry(model) {
   if (!state.has(model)) state.set(model, { unavailable: null, limitedUntil: 0 });

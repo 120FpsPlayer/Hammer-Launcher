@@ -185,15 +185,19 @@ function plusRefresh(req, res, { send, fail, limited, freshCode }) {
   const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? '').trim());
   if (!m) return fail(res, 401, 'Brak kodu Hammer+.');
   let payload;
+  let running = true;
   try {
     payload = plus.verify(m[1]);
   } catch (err) {
     if (!(err instanceof plus.PlusError)) throw err;
     if (err.reason !== 'expired' || !err.payload) return fail(res, 401, err.message);
     payload = err.payload; // expired, but genuine
+    running = false;
   }
   const fresh = freshCode(payload.mc, payload.exp);
   if (fresh?.code) store.seenPlus(payload.mc, fresh.exp); // the account's cape and cosmetics are shown again at once
+  // The code typed in by hand is the newest one already (a renewal pasted from the e-mail): the cape stays visible for as long as it runs.
+  else if (running) store.seenPlus(payload.mc, payload.exp);
   return send(res, 200, { code: fresh?.code ?? null, until: fresh?.until ?? null }, { 'cache-control': 'no-store' });
 }
 

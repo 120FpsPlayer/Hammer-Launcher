@@ -11,7 +11,7 @@ const { embed, reply, replyError, isAdmin, isStaff, pad, ts, count, truncate } =
 const { slash } = require('../lib/commandsPl');
 
 const STOPPED = { staff: 'odpisał ktoś z zespołu', escalated: 'zawołał zespół', manual: 'wyłączony przez zespół', break: 'ma przerwę – odpowie znowu, gdy się skończy' };
-const time = (ms) => new Date(ms).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
+const time = (ms) => require('../lib/intl').dateText(ms, 'pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
 
 /** "✅ `openai/gpt-oss-120b` · dziś: 12 zapytań, 31 400 tokenów" – one line per model of the chain. */
 function chainLines(chain) {

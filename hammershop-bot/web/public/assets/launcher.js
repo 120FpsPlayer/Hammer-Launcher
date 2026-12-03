@@ -154,15 +154,18 @@
     if (!mainDownload || downloadHandled || params.get('download') !== '1' || release === undefined || !signedKnown) return;
     downloadHandled = true;
     var clean = function () { cleanAddress(['download', 'connected', 'joined', 'auth']); };
-    if (params.get('auth')) {
+    // 'skipped': Discord's sign-in is not answering – the server lets this browser download without it for ten minutes.
+    var skipped = params.get('auth') === 'skipped';
+    if (params.get('auth') && !skipped) {
       if (params.get('auth') === 'cancelled') toast('Logowanie anulowane – launcher pobierzesz ze strony po zalogowaniu przez Discord.', true);
       return clean();
     }
-    if (!release || (!session.user && site.authReady)) return clean();
+    if (!release || (!skipped && !session.user && site.authReady)) return clean();
     if (phone) {
-      toast('Zalogowano. Launcher pobierzesz na komputerze z Windows – otwórz tam ' + location.host + '.');
+      toast((skipped ? '' : 'Zalogowano. ') + 'Launcher pobierzesz na komputerze z Windows – otwórz tam ' + location.host + '.');
       return clean();
     }
+    if (skipped) toast('Discord ma teraz kłopot z logowaniem – pobieranie rusza bez niego.');
     $('download-started').hidden = false;
     clean();
     location.href = '/download';

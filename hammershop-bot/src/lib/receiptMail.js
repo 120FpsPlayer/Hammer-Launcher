@@ -25,7 +25,7 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 const webUrl = (value) => (typeof value === 'string' && /^https?:\/\/[^\s"'<>]+$/.test(value) ? value : null);
 const PLAIN_ADDRESS = /^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const mailto = (address) => (typeof address === 'string' && PLAIN_ADDRESS.test(address) ? address : null);
-const plDateTime = (ms) => new Intl.DateTimeFormat('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }).format(new Date(ms));
+const plDateTime = (ms) => require('./intl').dateText(ms, 'pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
 
 /**
  * The server's icon (the same picture as the Discord server and the website), sent inside the e-mail – no picture is

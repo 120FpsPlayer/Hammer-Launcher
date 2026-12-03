@@ -118,6 +118,8 @@ function webSettings() {
     guildId: str('WEB_GUILD_ID') || null,
     /** Invite for the Support / community buttons – empty: the bot makes a permanent one itself. */
     invite: str('DISCORD_INVITE_URL'),
+    /** The hosting's own proxy, when it connects from a public address – src/web/server.js (clientIp). */
+    trustedProxies: str('TRUSTED_PROXIES').split(',').map((p) => p.trim()).filter(Boolean),
     // Tests point these at local fakes.
     discordApi: str('DISCORD_API_BASE') || 'https://discord.com/api',
     discordAuthorize: str('DISCORD_AUTHORIZE_URL') || 'https://discord.com/oauth2/authorize',

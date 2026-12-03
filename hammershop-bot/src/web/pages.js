@@ -183,7 +183,7 @@ function launchDay(launch = config.launch) {
 
 /** What day and time it is in Poland: { day: 'YYYY-MM-DD', time: 'HH:MM' }. */
 function polishNow(now) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+  const parts = require('../lib/intl').dateParts(now, 'en-GB', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
 }
 
@@ -233,7 +233,7 @@ const PLACE = '\u0000partners\u0000'; // where the cards go – put in last, aft
 const picture = (url) => (/^\/partnerzy\/logo\/[a-z0-9-]+\.(png|jpg|gif|webp)$/.test(String(url ?? '')) ? String(url) : https(url));
 
 /** "1 osoba", "3 osoby", "1250 osób" on the Discord button's line. */
-const people = (n) => `${new Intl.NumberFormat('pl-PL').format(n)} ${n === 1 ? 'osoba' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'osoby' : 'osób'}`;
+const people = (n) => `${require('../lib/intl').numberFormat('pl-PL').format(n)} ${n === 1 ? 'osoba' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'osoby' : 'osób'}`;
 
 /** The cards, or – before the first partnership – a friendly word about how to become one. */
 function partnerCards(list = []) {

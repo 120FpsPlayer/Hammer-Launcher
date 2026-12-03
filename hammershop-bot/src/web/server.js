@@ -72,6 +72,8 @@ const secure = () => web().publicUrl.startsWith('https://');
 const authReady = () => Boolean(discord.clientId() && web().clientSecret && web().publicUrl);
 const paymentsReady = () => Boolean(env.stripeKey && web().publicUrl);
 const webhookReady = () => Boolean(web().stripeWebhookSecret);
+/** Stripe's test key (sk_test_…, rk_test_…): the payment page takes only test cards – nobody pays for real. */
+const paymentsTest = () => /^[sr]k_test_/.test(env.stripeKey);
 const plusOnSale = () => plusLib.ready() && paymentsReady() && authReady() && store.plusPlans().length > 0;
 
 // ───────────── Products ─────────────
@@ -186,6 +188,21 @@ function originOk(req) {
 const PROXIES = new net.BlockList();
 for (const range of ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '100.64.0.0/10', '169.254.0.0/16']) PROXIES.addSubnet(range.split('/')[0], Number(range.split('/')[1]), 'ipv4');
 for (const range of ['2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32', '::1/128', 'fc00::/7', 'fe80::/10']) PROXIES.addSubnet(range.split('/')[0], Number(range.split('/')[1]), 'ipv6');
+// TRUSTED_PROXIES in .env: the hosting's own proxy when it connects from a public address (an address or a range
+// with /bits, several separated by commas) – without it every visitor behind that proxy counts as one for the limits.
+for (const entry of web().trustedProxies ?? []) {
+  const [address, bits] = entry.split('/');
+  const family = net.isIP(address);
+  if (!family) {
+    console.warn(`[web] TRUSTED_PROXIES: „${entry}” nie jest adresem IP ani zakresem (np. 203.0.113.7 albo 203.0.113.0/24) – pomijam.`);
+    continue;
+  }
+  try {
+    PROXIES.addSubnet(address, bits === undefined ? (family === 6 ? 128 : 32) : Number(bits), family === 6 ? 'ipv6' : 'ipv4');
+  } catch {
+    console.warn(`[web] TRUSTED_PROXIES: „${entry}” ma zły zakres – pomijam.`);
+  }
+}
 /** "::ffff:1.2.3.4" (an IPv4 connection on a dual-stack socket) → "1.2.3.4". */
 const plainIp = (address) => String(address ?? '').replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
 const fromProxy = (address) => {
@@ -193,6 +210,9 @@ const fromProxy = (address) => {
   return family !== 0 && PROXIES.check(address, family === 6 ? 'ipv6' : 'ipv4');
 };
 let bypassSaid = false;
+const bypass = { peer: null, count: 0 }; // requests with Cloudflare's header from an address that is not Cloudflare's
+/** The address most of those came from, once there are many: the hosting's own proxy the site does not know yet (the panel says so). */
+const unknownProxy = () => (bypass.count >= 50 ? bypass.peer : null);
 
 /**
  * Who is asking – for the per-address limits and counters. Behind Cloudflare it says so itself (CF-Connecting-IP).
@@ -204,9 +224,13 @@ const clientIp = (req) => {
   const peer = plainIp(req.socket?.remoteAddress);
   const cf = String(req.headers['cf-connecting-ip'] ?? '').trim();
   if (peer && !fromProxy(peer)) {
+    if (cf) {
+      if (bypass.peer !== peer) Object.assign(bypass, { peer, count: 0 });
+      bypass.count += 1;
+    }
     if (cf && !bypassSaid) {
       bypassSaid = true;
-      console.warn(`[web] Zapytanie z nagłówkiem CF-Connecting-IP przyszło spoza Cloudflare (${peer}) – ktoś łączy się z portem strony z pominięciem Cloudflare. Limity liczę wtedy po adresie połączenia.`);
+      console.warn(`[web] Zapytanie z nagłówkiem CF-Connecting-IP przyszło spoza Cloudflare (${peer}) – ktoś łączy się z portem strony z pominięciem Cloudflare. Limity liczę wtedy po adresie połączenia. Jeśli ${peer} to serwer pośredniczący Twojego hostingu (wszyscy odwiedzający przychodzą przez niego), dopisz w .env: TRUSTED_PROXIES=${peer}`);
     }
     return peer;
   }
@@ -218,17 +242,35 @@ const clientIp = (req) => {
   return hops.at(-1) || peer || '?';
 };
 
-// Simple per-IP limits: { key → [timestamps] }
+// Simple per-IP limits: { key → { times: [timestamps], windowMs } }
 const hits = new Map();
+let hitsSwept = Date.now();
 function limited(req, bucket, max, windowMs = 60_000) {
   const ip = clientIp(req);
   const key = `${bucket}:${ip}`;
   const now = Date.now();
-  const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  list.push(now);
-  hits.set(key, list);
-  if (hits.size > 10_000) hits.clear();
-  return list.length > max;
+  const times = (hits.get(key)?.times ?? []).filter((t) => now - t < windowMs);
+  times.push(now);
+  hits.set(key, { times, windowMs });
+  // Addresses whose window has passed are forgotten once a minute – and at once when there are a great many. Never
+  // everyone's counters at one go: that would lift every limit at the busiest moment.
+  if (now - hitsSwept > 60_000 || hits.size > 100_000) {
+    hitsSwept = now;
+    for (const [k, hit] of hits) if (now - hit.times.at(-1) > hit.windowMs) hits.delete(k);
+    for (const k of hits.keys()) {
+      if (hits.size <= 80_000) break;
+      hits.delete(k); // still too many (an attack from very many addresses): the ones that came first go
+    }
+  }
+  return times.length > max;
+}
+
+/** A file → the answer. A download the visitor broke off closes the file (it would stay open until the restart). */
+function sendFile(res, file, options) {
+  const stream = fs.createReadStream(file, options);
+  stream.on('error', () => res.destroy());
+  res.on('close', () => stream.destroy());
+  return stream.pipe(res);
 }
 
 const userOf = (req) => store.sessionUser(cookies(req).hs_sid);
@@ -312,15 +354,42 @@ async function buyerEmail(order, session, fresh) {
 }
 
 /**
+ * Waits for `work` at most `ms`: a visitor's answer never hangs on Discord (a member being added, roles, a DM, a log
+ * message – all of them queue up behind Discord's rate limits when many people come at once). The work itself goes on.
+ * → its result, or undefined when it took longer
+ */
+function atMost(work, ms) {
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(resolve, ms);
+    timer.unref?.();
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+const LOGIN_WAIT_MS = 2500;
+const PAID_WAIT_MS = 6000;
+
+/**
  * Stripe says paid (verify or webhook) → the order is paid once; the team is told once. The order keeps the buyer's
  * e-mail address from the session (order.email) – their confirmation with the code goes there (src/features/website.js).
  */
 async function settle(order, session, { fresh = false } = {}) {
   if (!order || !session) return order;
   if (session.payment_status === 'paid') {
-    const amountOk = session.amount_total === order.amount && String(session.currency).toLowerCase() === order.currency;
+    // Paid in the buyer's own currency (Stripe's Adaptive Pricing): the session then carries what it was in ours.
+    const conv = session.currency_conversion;
+    const amountOk =
+      (session.amount_total === order.amount && String(session.currency).toLowerCase() === order.currency) ||
+      Boolean(conv && conv.amount_total === order.amount && String(conv.source_currency).toLowerCase() === order.currency);
     if (!amountOk) {
       console.warn(`[web] ${order.id}: kwota w Stripe ${session.amount_total} ${session.currency} ≠ zamówienie ${order.amount} ${order.currency} – nie oznaczono jako opłacone`);
+      // The buyer's money is with Stripe and they get nothing from the site: the team has to hear about it (once).
+      if (order.note !== 'amount mismatch') {
+        const money = (amount, currency) => `${(Number(amount) / 100).toFixed(2)} ${String(currency).toUpperCase()}`;
+        Promise.resolve()
+          .then(() => hooks.log(`⚠️ **Płatność do sprawdzenia** – zamówienie \`${order.id}\` (<@${order.userId}>): Stripe pobrał **${money(session.amount_total, session.currency)}**, a zamówienie było na **${money(order.amount, order.currency)}**. Strona nie oznaczyła go jako opłacone i nic nie wydała. Sprawdź płatność w panelu Stripe (\`${session.id ?? order.stripe_id}\`) i wydaj zamówienie ręcznie albo zwróć pieniądze. Najczęstsza przyczyna: włączone „Adaptive Pricing” (płatność w walucie kupującego) – wyłącz je w Stripe: Settings → Payments → Adaptive Pricing.`))
+          .catch(() => null);
+      }
       return store.updateOrder(order.id, { status: 'failed', note: 'amount mismatch' });
     }
     const email = order.status === 'paid' && order.email ? order.email : await buyerEmail(order, session, fresh);
@@ -332,7 +401,9 @@ async function settle(order, session, { fresh = false } = {}) {
     }
     if (first) {
       console.log(`[web] zamówienie ${paid.id} opłacone – ${paid.kind} – ${(paid.amount / 100).toFixed(2)} ${paid.currency}`);
-      await Promise.resolve(hooks.onPaid(paid, store._state().users[paid.userId])).catch((err) => console.warn(`[web] przekazanie ${paid.id} do bota:`, err.message));
+      // The code of a Hammer+ order is ready before the bot's first Discord call; the role, the DM and the log line may take longer.
+      const handed = Promise.resolve().then(() => hooks.onPaid(paid, store._state().users[paid.userId])).catch((err) => console.warn(`[web] przekazanie ${paid.id} do bota:`, err.message));
+      await atMost(handed, hooks.waits?.paid ?? PAID_WAIT_MS);
     }
     return paid;
   }
@@ -530,17 +601,36 @@ async function authCallback(req, res, url) {
     const user = store.upsertUser(me);
     if (firstTime && refCode) referrals.onFirstSignIn(user, refCode);
     // Not on the HammerShop Discord yet → the bot adds them (Member role included). Signing in never fails because of it.
-    const joined = await Promise.resolve(hooks.onLogin(user, accessToken)).catch((err) => {
+    // It goes on in the background when Discord is slow: the visitor is signed in either way.
+    const joining = Promise.resolve().then(() => hooks.onLogin(user, accessToken)).catch((err) => {
       console.warn(`[web] dodawanie ${user.id} do serwera:`, err.message);
       return null;
     });
+    const joined = await atMost(joining, hooks.waits?.login ?? LOGIN_WAIT_MS);
     const token = store.createSession(user.id);
     return redirect(res, withQuery(back, `connected=1${joined?.added ? '&joined=1' : ''}`), [...clear, cookie('hs_sid', token, 30 * 86_400)]);
   } catch (err) {
     console.warn('[web] logowanie:', err.message);
+    // Discord itself is not answering (down, too slow, limiting us) and the visitor only wanted the installer: they get it.
+    const outage = !err.status || err.status === 429 || err.status >= 500;
+    if (outage && back === NEXT.download) return redirect(res, withQuery(back, 'auth=skipped'), [...clear, cookie('hs_dl', downloadPass(), DOWNLOAD_PASS_S)]);
     return redirect(res, withQuery(back, 'auth=failed'), clear);
   }
 }
+
+/**
+ * A pass for the installer without the Discord sign-in – given only when the sign-in failed on Discord's side (above),
+ * for ten minutes. Kept in memory: a restart takes them away, and the next try asks Discord again.
+ */
+const DOWNLOAD_PASS_S = 600;
+const passes = new Map(); // pass → when it ends (ms)
+function downloadPass(now = Date.now()) {
+  for (const [pass, until] of passes) if (until <= now || passes.size > 5000) passes.delete(pass);
+  const pass = crypto.randomBytes(18).toString('base64url');
+  passes.set(pass, now + DOWNLOAD_PASS_S * 1000);
+  return pass;
+}
+const hasDownloadPass = (req) => (passes.get(cookies(req).hs_dl) ?? 0) > Date.now();
 
 /**
  * The download button. Signed in (or no Discord sign-in set up on this server) → the installer, counted – also for the
@@ -550,7 +640,7 @@ function download(req, res) {
   const release = store.currentRelease();
   if (!release) return redirect(res, `${pages.HOME}?download=none`);
   const user = userOf(req);
-  if (!user && authReady()) return authStart(req, res, new URL('/?next=download', 'http://local'));
+  if (!user && authReady() && !hasDownloadPass(req)) return authStart(req, res, new URL('/?next=download', 'http://local'));
   if (req.method === 'GET' && !limited(req, 'download', 20)) {
     store.countDownload(release.version);
     if (user) store.countUserDownload(user.id);
@@ -639,11 +729,11 @@ function serveStatic(req, res, pathname) {
   if (range) {
     res.writeHead(206, { ...head, 'content-range': `bytes ${range.start}-${range.end}/${size}`, 'content-length': range.end - range.start + 1 });
     if (req.method === 'HEAD') return res.end();
-    return fs.createReadStream(file, { start: range.start, end: range.end }).pipe(res);
+    return sendFile(res, file, { start: range.start, end: range.end });
   }
   res.writeHead(200, { ...head, 'content-length': size });
   if (req.method === 'HEAD') return res.end();
-  fs.createReadStream(file).pipe(res);
+  sendFile(res, file);
 }
 
 // ───────────── Router ─────────────
@@ -658,7 +748,7 @@ async function handle(req, res) {
       send, fail, jsonBody, userOf, limited, originOk,
       level: (id) => hooks.level(id), announce: (a) => hooks.announce(a), log: (t) => hooks.log(t),
       plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, roadmap: hooks.roadmap, partners: hooks.partners,
-      publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
+      publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
     });
   }
@@ -679,7 +769,7 @@ async function handle(req, res) {
       if (!file) return fail(res, 404, 'Nie znaleziono');
       res.writeHead(200, { ...HEADERS, 'content-type': partnerLogo.contentType(file), 'cache-control': 'public, max-age=31536000, immutable', 'content-length': fs.statSync(file).size, 'content-security-policy': "default-src 'none'" });
       if (req.method === 'HEAD') return res.end();
-      return fs.createReadStream(file).pipe(res);
+      return sendFile(res, file);
     }
     if (p.startsWith('/updates/')) {
       if (limited(req, 'updates', 600)) return fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');
@@ -721,7 +811,7 @@ async function handle(req, res) {
       const p = products().find((x) => x.id === decodeURIComponent(route.slice(6)));
       if (!p?.imagePath || !fs.existsSync(p.imagePath)) return fail(res, 404, 'Nie znaleziono');
       res.writeHead(200, { ...HEADERS, 'content-type': TYPES[path.extname(p.imagePath)] ?? 'image/png', 'cache-control': 'public, max-age=300' });
-      return fs.createReadStream(p.imagePath).pipe(res);
+      return sendFile(res, p.imagePath);
     }
     if (route === 'orders') {
       const user = userOf(req);
@@ -765,6 +855,10 @@ function createWebServer(h = {}) {
       else res.end();
     });
   });
+  // Cloudflare and reverse proxies keep their connections to this server open and reuse them. Node's own 5 seconds would
+  // close one just as the proxy sends the next request on it – an occasional 502 for a visitor, also on a payment.
+  server.keepAliveTimeout = 125_000;
+  server.headersTimeout = 130_000;
   let checking = false;
   const timer = setInterval(() => {
     if (checking) return;
@@ -776,4 +870,4 @@ function createWebServer(h = {}) {
   return server;
 }
 
-module.exports = { createWebServer, authReady, paymentsReady, webhookReady, plusOnSale, recheckPending, clientIp };
+module.exports = { createWebServer, authReady, paymentsReady, webhookReady, paymentsTest, plusOnSale, recheckPending, clientIp };

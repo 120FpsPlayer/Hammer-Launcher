@@ -60,3 +60,36 @@ test('a broken cookie of another page on the domain breaks nothing; the client a
     site.close();
   }
 });
+
+test('a damaged web.json does not keep the site from starting: it is put aside and the copy from the last good start is used', async () => {
+  const file = path.join(db.dataDir, 'web.json');
+  store.load();
+  store.upsertUser({ id: '700000000000000002', username: 'kopia', global_name: 'Kopia', avatar: null });
+  store.flush();
+  store.load(); // a start that reads the file fine keeps a spare copy of it
+  assert.ok(JSON.parse(fs.readFileSync(`${file}.bak`, 'utf8')).users['700000000000000002']);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(0, 40)); // cut off mid-write
+
+  const error = console.error;
+  const said = [];
+  console.error = (...a) => said.push(a.join(' '));
+  try {
+    store.load();
+    assert.ok(store.siteUserExists('700000000000000002'), 'the accounts from the last good start are back');
+    assert.match(said.join('\n'), /web\.json .* jest uszkodzony.*startuje z kopii z poprzedniego uruchomienia/s);
+    const aside = fs.readdirSync(db.dataDir).filter((f) => f.startsWith('web.json.broken-'));
+    assert.equal(aside.length, 1, 'the damaged file is kept for a look');
+
+    // No spare copy either: the site starts empty and says so – it never throws.
+    fs.rmSync(`${file}.bak`);
+    fs.writeFileSync(file, '{"users":');
+    said.length = 0;
+    store.load();
+    assert.equal(store.siteUserExists('700000000000000002'), false);
+    assert.match(said.join('\n'), /strona startuje pusta/);
+  } finally {
+    console.error = error;
+    for (const f of fs.readdirSync(db.dataDir)) if (f.startsWith('web.json')) fs.rmSync(path.join(db.dataDir, f), { force: true });
+    store.load();
+  }
+});

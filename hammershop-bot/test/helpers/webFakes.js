@@ -22,6 +22,7 @@ function startFakes() {
       }
       if (url.pathname === '/discord/oauth2/token' && req.method === 'POST') {
         const p = new URLSearchParams(body);
+        if (p.get('code') === 'down') return json(503, { message: 'upstream connect error' }); // Discord itself is having a bad day
         return p.get('code') === 'good' ? json(200, { access_token: 'tok', token_type: 'Bearer' }) : json(400, { error: 'invalid_grant' });
       }
       if (url.pathname === '/discord/users/@me') return req.headers.authorization === 'Bearer tok' ? json(200, state.user) : json(401, {});
