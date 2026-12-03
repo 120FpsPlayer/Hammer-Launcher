@@ -688,6 +688,11 @@ if (!app.requestSingleInstanceLock()) {
     handle('optimizer:info', (id) => s().optimizerInfo(id));
     handle('optimizer:plan', (id, opts) => s().optimizer.plan(inst(id), opts));
     handle('optimizer:apply', (id, opts) => s().applyOptimization(id, opts));
+    // „Shadery dopasowane do komputera”: Iris and a shader pack picked for the graphics card (shaders.js).
+    handle('shaders:info', (id) => s().shaders.info(id));
+    handle('shaders:apply', (id, opts) => s().shaders.apply(id, { slug: str(opts?.slug) }));
+    handle('shaders:enable', (id, on) => s().shaders.setEnabled(id, on === true));
+    handle('shaders:remove', (id) => s().shaders.remove(id));
   }
 
   // A second start (a click on a hammer:// link while the launcher is open, or its icon): this window comes to the front.

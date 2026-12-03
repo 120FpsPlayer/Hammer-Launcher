@@ -141,6 +141,8 @@
     const sysCard = h('section.card');
     // „Test FPS” – its „Co dalej?” buttons do what this page does: optimise, or set a graphics preset.
     const bench = HS.benchUi.card({ optimize: () => root.querySelector('[data-install="all"]')?.click(), preset: (key) => applyGfx(key) });
+    // „Shadery dopasowane do komputera” (views/shaders.js) – its installs wait for the page's others, and Iris going in redraws the mod list.
+    const shaderCard = HS.shaderUi.card({ install: (btn, work) => install(btn, work), busy: () => working, changed: () => drawMods() });
     let info = null;
     let gfx = null;
     let turbo = false;
@@ -162,6 +164,7 @@
 
     async function load() {
       bench.load();
+      shaderCard.load();
       try {
         info = await api.optimizer.info(inst().id);
       } catch (err) {
@@ -422,7 +425,7 @@
         autoCard,
         h('div', { style: { height: '14px' } }),
         bench.el,
-        h('div.grid.g2', { style: { marginTop: '14px', alignItems: 'start' } }, h('div.grid', ramCard, jvmCard, sysCard), h('div.grid', modsCard, gfxCard)),
+        h('div.grid.g2', { style: { marginTop: '14px', alignItems: 'start' } }, h('div.grid', ramCard, jvmCard, sysCard, shaderCard.el), h('div.grid', modsCard, gfxCard)),
       ),
     );
     load();
@@ -444,6 +447,7 @@
     return () => {
       planRun += 1;
       bench.stop();
+      shaderCard.stop();
       offs.forEach((f) => f());
     };
   }
