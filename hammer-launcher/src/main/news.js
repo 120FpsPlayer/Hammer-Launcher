@@ -7,7 +7,8 @@
  *   GET <shop API>/news  →  {
  *     news:    [{ id, title, body, tag, date, at, url, image, pinned }],     already sorted: pinned first, then newest
  *     alert:   { id, level: info | warning | critical, text, url, until } | null,
- *     release: { version, notes, date, minVersion, size, url } | null
+ *     release: { version, notes, date, minVersion, size, url } | null,
+ *     season:  'christmas' | null                                           the panel's „Motyw sezonowy”
  *   }
  *
  * Everything in the answer is untrusted text: each field is checked or cut to its length here, the window shows
@@ -97,10 +98,13 @@ function cleanRelease(raw) {
   };
 }
 
-/** The whole answer: { news, alert, release }. */
+/** The seasonal look the shop asks for: 'christmas' (snow and lights, the festive Hammer Client menu) or null. */
+const cleanSeason = (value) => (value === 'christmas' ? 'christmas' : null);
+
+/** The whole answer: { news, alert, release, season }. */
 function cleanFeed(body, now = Date.now()) {
   const list = Array.isArray(body?.news) ? body.news : [];
-  return { news: list.slice(0, MAX_NEWS * 3).map(cleanItem).filter(Boolean).slice(0, MAX_NEWS), alert: cleanAlert(body?.alert, now), release: cleanRelease(body?.release) };
+  return { news: list.slice(0, MAX_NEWS * 3).map(cleanItem).filter(Boolean).slice(0, MAX_NEWS), alert: cleanAlert(body?.alert, now), release: cleanRelease(body?.release), season: cleanSeason(body?.season) };
 }
 
 /* ── which message the player has closed ── */
@@ -124,11 +128,12 @@ function newestAt(news) {
 
 /**
  * The feed the window reads: `api` is the shop API client (base, getNews). current() answers what is known –
- * { news, source: 'shop' | 'custom' | 'builtin', alert, release, ok, fetchedAt } – and never throws; `ok` says
- * whether the shop answered the last time it was asked.
+ * { news, source: 'shop' | 'custom' | 'builtin', alert, release, season, ok, fetchedAt } – and never throws; `ok`
+ * says whether the shop answered the last time it was asked. `season` starts as the last one the shop named (kept in
+ * the settings), so the festive look is there from the first frame, not a second later.
  */
-function createNewsFeed({ api, config = {}, fetchFn = (...a) => fetch(...a), now = () => Date.now(), onChange = () => {}, minInterval = MIN_INTERVAL, every = REFRESH_EVERY, firstWait = FIRST_WAIT }) {
-  let state = { news: BUILT_IN.map((n) => ({ ...n })), source: 'builtin', alert: null, release: null, ok: false, fetchedAt: null };
+function createNewsFeed({ api, config = {}, fetchFn = (...a) => fetch(...a), now = () => Date.now(), onChange = () => {}, minInterval = MIN_INTERVAL, every = REFRESH_EVERY, firstWait = FIRST_WAIT, season = null }) {
+  let state = { news: BUILT_IN.map((n) => ({ ...n })), source: 'builtin', alert: null, release: null, season: cleanSeason(season), ok: false, fetchedAt: null };
   let shopNews = null; // the last good list of the shop – it stays while the shop is away for a moment
   let askedAt = null;
   let running = null;
@@ -159,7 +164,7 @@ function createNewsFeed({ api, config = {}, fetchFn = (...a) => fetch(...a), now
     else if (shopNews) Object.assign(next, { news: shopNews, source: 'shop' });
     else Object.assign(next, { news: BUILT_IN.map((n) => ({ ...n })), source: 'builtin' });
     // The message and the release are the shop's last word; while it does not answer, the last known ones stay.
-    if (shop) Object.assign(next, { alert: shop.alert, release: shop.release });
+    if (shop) Object.assign(next, { alert: shop.alert, release: shop.release, season: shop.season });
     state = next;
     const text = JSON.stringify({ ...snapshot(), fetchedAt: null });
     if (text !== seen) {
@@ -214,4 +219,4 @@ function createNewsFeed({ api, config = {}, fetchFn = (...a) => fetch(...a), now
   };
 }
 
-module.exports = { loadNews, BUILT_IN, cleanItem, cleanAlert, cleanRelease, cleanFeed, alertVisible, closeAlert, newestAt, createNewsFeed, LIMITS, MAX_NEWS, REFRESH_EVERY, MIN_INTERVAL };
+module.exports = { loadNews, BUILT_IN, cleanItem, cleanAlert, cleanRelease, cleanSeason, cleanFeed, alertVisible, closeAlert, newestAt, createNewsFeed, LIMITS, MAX_NEWS, REFRESH_EVERY, MIN_INTERVAL };

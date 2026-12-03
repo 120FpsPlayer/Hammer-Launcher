@@ -74,7 +74,7 @@
       },
       alpha: (p, s) => p.a * clamp01(p.y / (s.h * 0.25)),
     },
-    // a soft light floating slowly in any direction and twinkling (End, Ocean, Wiśniowy gaj)
+    // a soft light floating slowly in any direction and twinkling (End, Ocean, Wiśniowy gaj, the fairy lights of Święta)
     mote: {
       spawn(p, s) {
         p.x = s.rand() * s.w;
@@ -149,6 +149,22 @@
         p.x += (Math.cos(p.t * 0.9) * p.sway + 6 * s.scale) * dt;
         p.rot += p.spin * dt;
         if (p.y > s.h + 10 || p.x > s.w + 40) born(p, s, false);
+      },
+      alpha: (p) => p.a,
+    },
+    // a snowflake drifting down in a light wind – the big ones (closer) fall faster (Święta)
+    snow: {
+      spawn(p, s, anywhere) {
+        p.x = s.rand() * (s.w + 60) - 40;
+        p.y = anywhere ? s.rand() * s.h : -6 - s.rand() * 24;
+        p.vy = between(s.rand, p.spec.speed) * (0.55 + (0.45 * p.r) / (p.spec.size[1] * s.scale)) * s.scale;
+        p.sway = (5 + s.rand() * 12) * s.scale;
+        p.wind = (2 + s.rand() * 5) * s.scale;
+      },
+      step(p, dt, s) {
+        p.y += p.vy * dt;
+        p.x += (Math.sin(p.t * 0.6) * p.sway + p.wind) * dt;
+        if (p.y > s.h + 6 || p.x > s.w + 30) born(p, s, false);
       },
       alpha: (p) => p.a,
     },
@@ -326,6 +342,16 @@
       ctx.setTransform(dpr * cos * flip, dpr * sin * flip, -dpr * sin, dpr * cos, dpr * p.x, dpr * p.y);
       ctx.drawImage(sp.petal(p.c), -w / 2, -hgt / 2, w, hgt);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    },
+    snow(ctx, p, a, sp) {
+      const size = p.r * 6;
+      ctx.globalAlpha = a * 0.5;
+      ctx.drawImage(sp.glow(p.c), p.x - size / 2, p.y - size / 2, size, size);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.c;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(0.5, p.r * 0.6), 0, TAU);
+      ctx.fill();
     },
     pulse(ctx, p, a, sp, dpr, scale) {
       const k = p.age / p.dur;

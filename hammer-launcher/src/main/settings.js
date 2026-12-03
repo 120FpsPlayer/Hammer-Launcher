@@ -38,6 +38,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   updateNotes: null, // { version, notes }: „Co nowego” of the update that was downloaded – shown after it is installed
   updateTried: null, // { version, from }: the update the launcher last started installing, and the version it ran then (selfupdate.js)
   closedAlert: '', // the id of the shop's message the player closed – it stays closed until the shop sends another one
+  season: null, // the seasonal look the shop named last ('christmas' | null) – the festive look is there from the first frame
+  seasonTheme: true, // „Motyw świąteczny”: the player's own switch – off = the normal look also while the season is on
   newsSeenAt: 0, // the time (`at`) of the newest news item the home screen has shown – newer ones get the „nowe” dot
   // Hammer+ (the values below only work while Hammer+ is active – see PLUS_ONLY)
   accentColor: '', // "#rrggbb" for accent: 'custom'
@@ -127,6 +129,8 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
     out.updateTried = t && typeof t === 'object' && v(t.version) && v(t.from) ? { version: t.version, from: t.from } : null;
   }
   if (typeof patch.closedAlert === 'string' && /^[A-Za-z0-9_.:-]{0,64}$/.test(patch.closedAlert)) out.closedAlert = patch.closedAlert;
+  if ('season' in patch) out.season = patch.season === 'christmas' ? 'christmas' : null;
+  if ('seasonTheme' in patch) out.seasonTheme = Boolean(patch.seasonTheme);
   if ('newsSeenAt' in patch) out.newsSeenAt = clampInt(patch.newsSeenAt, 0, 1e14, base.newsSeenAt);
   if ('concurrentDownloads' in patch) out.concurrentDownloads = clampInt(patch.concurrentDownloads, 1, 64, base.concurrentDownloads);
   for (const key of ['selectedInstance', 'selectedAccount']) if (key in patch) out[key] = patch[key] ? String(patch[key]) : null;

@@ -19,6 +19,9 @@
  *                                out, the owner too) → { ok, folder, before }
  *   GET    news                  POST news            PUT news/<id>          DELETE news/<id>
  *   GET    alert                 PUT alert            DELETE alert
+ *   GET    season                → „Motyw sezonowy”: { mode, current, labels, by, at, discord }
+ *   PUT    season                { mode: 'auto' | 'christmas' | 'normal' } → the same – the launcher (news feed), Hammer
+ *                                Client (through the launcher) and the Discord server follow it (src/lib/season.js)
  *   GET    releases              → { current, list, files (in data/releases/, not published), maxMb }
  *   PUT    releases/file?name=   (owner) the request body is the installer / .blockmap → { name, size }
  *   DELETE releases/file?name=   (owner) an uploaded file that is not part of a release
@@ -73,6 +76,7 @@ const releases = require('./releases');
 const plusLib = require('../lib/plus');
 const mail = require('../lib/mail');
 const roadmap = require('../lib/roadmap');
+const season = require('../lib/season');
 const contact = () => require('./contact'); // (it uses line / block from this file)
 
 const PREFIX = '/api/admin/';
@@ -274,8 +278,15 @@ function overview(h) {
     plus: { ready: plusLib.ready(), active: h.plus.active(), plans: store.plusPlans().length },
     news: store.newsList().length,
     alert: publicAlert(store.getAlert(now)),
+    season: season.current(store.getSeason().mode, now),
     setup: { auth: h.authReady(), payments: h.paymentsReady(), paymentsTest: Boolean(h.paymentsReady() && h.paymentsTest?.()), webhook: h.webhookReady(), unknownProxy: h.unknownProxy?.() ?? null, publicUrl: h.publicUrl(), invitesPaused: Boolean(h.invitesPaused?.()), inviteFailing: Boolean(h.ownInviteFailing?.()) },
   };
+}
+
+/** „Motyw sezonowy” as the panel shows it. */
+function seasonJson(h) {
+  const saved = store.getSeason();
+  return { mode: saved.mode, current: season.current(saved.mode), labels: season.LABELS, by: saved.by, at: saved.at, discord: h.seasonDiscord?.() ?? null };
 }
 
 /** A release as the panel lists it. */
@@ -389,6 +400,7 @@ async function api(req, res, url, h) {
     if (route === 'overview') return h.send(res, 200, overview(h));
     if (route === 'news') return h.send(res, 200, { news: store.newsList().map((n) => ({ ...publicNews(n), by: n.by ?? null, discord: n.discord ?? null })) });
     if (route === 'alert') return h.send(res, 200, { alert: publicAlert(store.getAlert()) });
+    if (route === 'season') return h.send(res, 200, seasonJson(h));
     if (route === 'releases') {
       const current = store.currentRelease()?.version ?? null;
       const list = store.releases();
@@ -561,6 +573,17 @@ async function api(req, res, url, h) {
       await log(`🔔 Komunikat w launcherze (${alert.level}): ${alert.text}`);
       return h.send(res, 200, { alert: publicAlert(alert) });
     }
+  }
+
+  // ── „Motyw sezonowy” ──
+  if (route === 'season' && method === 'PUT') {
+    if (!season.MODES.includes(body.mode)) return h.fail(res, 400, 'Wybierz: automatycznie, świąteczny albo zwykły.');
+    const before = season.current(store.getSeason().mode);
+    store.setSeason(body.mode, user.id);
+    const now = season.current(body.mode);
+    await log(`🎄 Motyw sezonowy: ${season.LABELS[body.mode]}${now === before ? '' : now ? ' – świąteczny wygląd włączony' : ' – zwykły wygląd wrócił'}`);
+    await Promise.resolve(h.seasonChanged?.()).catch(() => null); // the Discord server's icon and name (nothing happens when they already fit)
+    return h.send(res, 200, seasonJson(h));
   }
 
   // ── Launcher releases (owner) ──

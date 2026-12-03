@@ -345,8 +345,10 @@
   /** Aktualności, the message and the newest version as the launcher knows them now. */
   function setFeed(feed) {
     if (!feed) return;
+    const season = HS.seasonNow();
     state.feed = feed;
     drawAlert();
+    if (HS.seasonNow() !== season) HS.applyTheme(); // the shop switched the seasonal look on or off (Święta)
     bus.emit('feed', feed);
   }
   api.on('news:update', setFeed);

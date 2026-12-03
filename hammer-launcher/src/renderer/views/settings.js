@@ -82,14 +82,15 @@
     const T = window.HS_THEMES;
     const on = HS.plusOn();
     const now = HS.themeNow();
+    const chosen = HS.themeChosen();
     const pick = (theme) => {
       if (theme.id !== 'default' && !on) return HS.go('plus');
-      if (theme.id !== now) attempt(() => state.setSettings({ theme: theme.id })).then(redraw);
+      if (theme.id !== chosen) attempt(() => state.setSettings({ theme: theme.id })).then(redraw);
     };
     const tile = (theme) => {
       const c = theme.colors;
       const locked = theme.id !== 'default' && !on;
-      const active = theme.id === now;
+      const active = theme.id === chosen;
       const canvas = h('canvas');
       const colours = { '--t-side': T.rgba(c.side, Math.max(0.88, theme.scene.side)), '--t-panel': c.panel, '--t-line': T.rgba(c.line, 0.16), '--t-text': c.text, '--t-muted': c.muted, '--t-accent': c.accent, '--t-accent2': c.accent2, '--t-accent3': c.accent3 };
       const el = h(
@@ -105,10 +106,24 @@
     return [
       h('div.set-row', h('div.txt', h('b', 'Motyw', on ? null : HS.plusUi.lockChip()), h('small', 'Kolory całego launchera i ruchome tło za wszystkimi stronami. „Domyślny” to zwykły wygląd z Twoim kolorem.'))),
       h('div.theme-grid', T.THEMES.map(tile)),
+      seasonRow(chosen, redraw),
       now === 'default'
         ? null
         : row('Ruchome tło', 'Cząsteczki w tle motywu. Wyłącz, a zostaną same kolory. Tło stoi też samo, gdy grasz, gdy okno jest schowane i gdy system ma ograniczone animacje.', HS.toggle(state.settings.themeMotion !== false, (v) => attempt(() => state.setSettings({ themeMotion: v })))),
     ];
+  }
+
+  /**
+   * „Motyw świąteczny”: shown while the shop has the seasonal look on (the admin panel's „Motyw sezonowy”) – the
+   * player can turn it off, in the launcher and in Hammer Client's menu. A theme the player picked stays on top.
+   */
+  function seasonRow(chosen, redraw) {
+    if ((state.feed ? state.feed.season : state.settings.season) !== 'christmas') return null;
+    const text =
+      chosen !== 'default'
+        ? 'Śnieg i świąteczny napis w menu Hammer Client. W launcherze zostaje Twój motyw – wybierz „Domyślny”, żeby zobaczyć śnieg i światełka także tutaj.'
+        : 'Śnieg, światełka i świąteczne kolory w launcherze i w menu Hammer Client – na czas świąt. Wyłącz, a wróci zwykły wygląd.';
+    return row('Motyw świąteczny', text, HS.toggle(state.settings.seasonTheme !== false, (v) => attempt(() => state.setSettings({ seasonTheme: v })).then(redraw)));
   }
 
   /**
@@ -122,6 +137,7 @@
       const on = HS.plusOn();
       const s = state.settings;
       const themed = HS.themeNow() !== 'default'; // a theme sets its own colours and background (Motywy launchera)
+      const festive = themed && HS.themeChosen() === 'default'; // …the seasonal one (Święta), which the player can turn off
       const custom = on && s.accent === 'custom' ? window.HS_THEME.palette(s.accentColor) : null;
       const current = custom ? { value: 'custom', label: 'Własny' } : (HS.ACCENTS.find((a) => a.value === s.accent) ?? HS.ACCENTS[0]);
       const setAccent = (patch) => attempt(() => state.setSettings(patch)).then(draw);
@@ -156,7 +172,11 @@
         themeRows(draw),
         row(
           'Kolor launchera',
-          themed ? 'Motyw ustala własne kolory. Wybierz motyw „Domyślny”, żeby wrócić do swojego koloru.' : on ? 'Przyciski, podświetlenia i paski postępu w Twoim kolorze. Ostatnie kółko to dowolny kolor.' : 'Przyciski, podświetlenia i paski postępu w Twoim kolorze.',
+          festive
+            ? 'Świąteczny motyw ustala własne kolory. Wyłącz „Motyw świąteczny” wyżej, żeby wrócić do swojego koloru.'
+            : themed
+              ? 'Motyw ustala własne kolory. Wybierz motyw „Domyślny”, żeby wrócić do swojego koloru.'
+              : on ? 'Przyciski, podświetlenia i paski postępu w Twoim kolorze. Ostatnie kółko to dowolny kolor.' : 'Przyciski, podświetlenia i paski postępu w Twoim kolorze.',
           h(
             'div.swatches',
             h('span.dim', current.label),
@@ -168,7 +188,7 @@
         ),
         custom && note ? h('p.hint.look-note', note) : null,
         HS.plusUi.row('Animowane tło', themed ? 'Motyw ma własne ruchome tło.' : 'Ruchome tło ekranu Graj i delikatnie za pozostałymi stronami. Wyłącza się samo, gdy system ma ograniczone animacje.', fxPick),
-        themed && state.backgroundUrl ? h('p.cloud-note.theme-note', icon('info'), 'Twoje tło launchera czeka – wróci, gdy wybierzesz motyw „Domyślny”.') : null,
+        themed && state.backgroundUrl ? h('p.cloud-note.theme-note', icon('info'), festive ? 'Twoje tło launchera czeka – wróci po świętach albo gdy wyłączysz „Motyw świąteczny”.' : 'Twoje tło launchera czeka – wróci, gdy wybierzesz motyw „Domyślny”.') : null,
         HS.plusUi.backgroundRows(),
       );
       // under a theme the colour and the animated banner rest, dimmed (the theme decides)
@@ -436,7 +456,9 @@
     );
     ram.disabled = s().memoryMb == null;
     showRam();
-    const offs = [bus.on('accounts', acc.draw), bus.on('game', disk.draw)];
+    let season = state.feed?.season ?? null;
+    const seasonChanged = (feed) => feed?.season !== season && ((season = feed?.season ?? null), look.draw()); // the „Motyw świąteczny” row comes and goes with the shop's switch
+    const offs = [bus.on('accounts', acc.draw), bus.on('game', disk.draw), bus.on('feed', seasonChanged)];
     return () => {
       alive = false;
       disk.stop();

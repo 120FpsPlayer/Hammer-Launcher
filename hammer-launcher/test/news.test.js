@@ -6,7 +6,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { BUILT_IN, cleanItem, cleanAlert, cleanRelease, cleanFeed, alertVisible, closeAlert, newestAt, createNewsFeed, LIMITS, MAX_NEWS, REFRESH_EVERY, MIN_INTERVAL } = require('../src/main/news');
+const { BUILT_IN, cleanItem, cleanAlert, cleanRelease, cleanSeason, cleanFeed, alertVisible, closeAlert, newestAt, createNewsFeed, LIMITS, MAX_NEWS, REFRESH_EVERY, MIN_INTERVAL } = require('../src/main/news');
 const { createShopApi } = require('../src/main/shopapi');
 const { createServices } = require('../src/main/services');
 const { sanitize, DEFAULT_SETTINGS } = require('../src/main/settings');
@@ -63,7 +63,7 @@ test('news of the shop: every field checked – text only, lengths cut, links on
   const feed = cleanFeed({ news: [ITEM, null, 'x', OLD, ...Array.from({ length: 30 }, (_, i) => ({ title: `Nr ${i}` }))], alert: ALERT, release: RELEASE }, NOW);
   assert.equal(feed.news.length, MAX_NEWS);
   assert.deepEqual(feed.news.slice(0, 3).map((n) => n.title), ['Hammer+ taniej o 20%', 'Launcher 2.6.0', 'Nr 0'], 'the order of the shop is kept (pinned first, then newest)');
-  for (const junk of [null, undefined, 'x', [], { news: 'x' }, { news: null, alert: 'x', release: [] }]) assert.deepEqual(cleanFeed(junk, NOW), { news: [], alert: null, release: null });
+  for (const junk of [null, undefined, 'x', [], { news: 'x' }, { news: null, alert: 'x', release: [] }]) assert.deepEqual(cleanFeed(junk, NOW), { news: [], alert: null, release: null, season: null });
 });
 
 test('the message bar: level, text, link and end time; a message without an id still has one', () => {
@@ -338,4 +338,22 @@ test('cut texts: an emoji is never cut in half, and release notes longer than th
   assert.equal(notesOf({ releaseNotes: 'Poprawki.' }), 'Poprawki.');
   assert.equal(block('abc', 3, { more: true }), 'abc');
   assert.equal(block('abcd', 3, { more: true }), 'ab…');
+});
+
+test('the seasonal look of the shop (Święta): only a known season passes; the feed passes it on and keeps it while the shop is down', async () => {
+  assert.equal(cleanSeason('christmas'), 'christmas');
+  for (const junk of [null, undefined, '', 'Christmas', 'easter', 1, {}, ['christmas']]) assert.equal(cleanSeason(junk), null, JSON.stringify(junk));
+  assert.equal(cleanFeed({ news: [], season: 'christmas' }, NOW).season, 'christmas');
+  const { feed, shop, clock } = setup({ answer: { news: [ITEM], alert: null, release: null, season: 'christmas' } });
+  assert.equal(feed.peek().season, null, 'before the first answer');
+  assert.equal((await feed.current()).season, 'christmas');
+  shop.answer = null; // the shop is down: what was known stays
+  clock.now += MIN_INTERVAL;
+  assert.equal((await feed.refresh({ force: true })).season, 'christmas');
+  shop.answer = { news: [ITEM], alert: null, release: null }; // the panel's „Zwykły” or the end of the window
+  clock.now += MIN_INTERVAL;
+  assert.equal((await feed.refresh({ force: true })).season, null);
+  // a start without internet begins with the last answer the settings keep
+  const offline = createNewsFeed({ api: createShopApi({ config: { website: 'https://hammershop.pl' }, fetchFn: mockFetch([]) }), config: {}, season: 'christmas' });
+  assert.equal(offline.peek().season, 'christmas');
 });

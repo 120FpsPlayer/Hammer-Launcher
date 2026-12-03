@@ -706,6 +706,24 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 :where(:root[data-theme]) .view::-webkit-scrollbar-thumb,:where(:root[data-theme]) .scroll::-webkit-scrollbar-thumb{background-color:var(--line2)}
 :where(:root[data-theme]) .play-btn.running{background:linear-gradient(180deg,var(--panel3),var(--panel2))}
 :where(:root[data-theme]) .product .img{background:linear-gradient(135deg,var(--panel3),var(--panel))}
+/* Święta (the seasonal look): a string of lights along the top of the Graj banner – red and green twinkle, and
+   stand still with the background (game running, window hidden, „Ruchome tło” off, less motion in the system) */
+:root[data-theme=christmas] .hero::before,:root[data-theme=christmas] .hero::after{content:'';position:absolute;left:0;right:0;top:0;pointer-events:none;z-index:1}
+:root[data-theme=christmas] .hero::before{height:30px;background:
+  radial-gradient(5px 6.5px at 24px 17px,#ff4d5a 90%,transparent) 0 0/192px 30px repeat-x,
+  radial-gradient(5px 6.5px at 24px 17px,#ffd166 90%,transparent) 48px 0/192px 30px repeat-x,
+  radial-gradient(5px 6.5px at 24px 17px,#4ade80 90%,transparent) 96px 0/192px 30px repeat-x,
+  radial-gradient(5px 6.5px at 24px 17px,#7cc4ff 90%,transparent) 144px 0/192px 30px repeat-x,
+  radial-gradient(13px 13px at 24px 17px,rgba(255,209,102,.4),transparent) 48px 0/192px 30px repeat-x,
+  radial-gradient(13px 13px at 24px 17px,rgba(124,196,255,.38),transparent) 144px 0/192px 30px repeat-x,
+  radial-gradient(28px 11px at 24px 0,transparent 88%,rgba(12,26,18,.95) 91%,rgba(12,26,18,.95) 98%,transparent 100%) 0 0/48px 30px repeat-x}
+:root[data-theme=christmas] .hero::after{height:34px;background:
+  radial-gradient(15px 15px at 24px 17px,rgba(255,77,90,.6),transparent) 0 0/192px 34px repeat-x,
+  radial-gradient(15px 15px at 24px 17px,rgba(74,222,128,.5),transparent) 96px 0/192px 34px repeat-x;
+  animation:xmas-lights 2.4s ease-in-out infinite alternate}
+@keyframes xmas-lights{0%{opacity:.3}100%{opacity:1}}
+:root[data-theme=christmas]:has(.theme-bg.still) .hero::after{animation:none}
+@media (prefers-reduced-motion:reduce){:root[data-theme=christmas] .hero::after{animation:none}}
 /* the picker in Ustawienia → Wygląd: tiles with a live preview, in the language of the cape grid */
 .theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;padding:0 0 14px}
 .theme-tile{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:6px 6px 8px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);text-align:center;min-width:0;transition:border-color .15s,background .15s}

@@ -116,7 +116,7 @@
       stat(o.plus.active, 'aktywnych kont Hammer+', o.plus.plans ? 'planów w sprzedaży: ' + o.plus.plans : 'sprzedaż na stronie wyłączona');
       stat(money(o.orders.revenue30, currency), 'ze strony w 30 dni', o.orders.paid30 + ' zamówień · 7 dni: ' + money(o.orders.revenue7, currency));
       stat(o.accounts.users, 'kont na stronie', 'chmura: ' + o.accounts.cloud + ' · peleryny: ' + o.accounts.capes);
-      stat(o.news, 'aktualności', o.alert ? 'komunikat: włączony' : 'komunikat: brak');
+      stat(o.news, 'aktualności', (o.alert ? 'komunikat: włączony' : 'komunikat: brak') + (o.season === 'christmas' ? ' · 🎄 motyw świąteczny' : ''));
       chart('chart-launches', o.launches.days);
       chart('chart-downloads', o.downloads.days);
       var versions = $('versions');
@@ -273,6 +273,7 @@
   // ── Komunikat ──
   var LEVEL = { info: 'Informacja', warning: 'Ostrzeżenie', critical: 'Ważne' };
   loaders.komunikat = function () {
+    api('GET', 'season').then(showSeason).catch(oops);
     return api('GET', 'alert').then(function (r) {
       var box = $('alert-now');
       box.textContent = '';
@@ -285,6 +286,23 @@
     event.preventDefault();
     busy(event.target, api('PUT', 'alert', { text: $('alert-text').value, level: $('alert-level').value, hours: $('alert-hours').value, url: $('alert-url').value }))
       .then(function () { toast('Komunikat jest w launcherze (u graczy najpóźniej po 10 minutach).'); return loaders.komunikat(); }).catch(oops);
+  });
+  // „Motyw sezonowy”: the launcher, Hammer Client and the Discord server follow it.
+  function showSeason(r) {
+    $('season-mode').value = r.mode;
+    var box = $('season-now');
+    box.textContent = '';
+    box.appendChild(el('b', { text: r.current === 'christmas' ? '🎄 Świąteczny' : 'Zwykły' }));
+    var notes = [r.labels[r.mode] || r.mode];
+    if (r.discord) notes.push(r.discord.festive ? 'Discord: świąteczna ikona i nazwa' : r.current === 'christmas' ? 'Discord: zmieni się w ciągu kilku minut' : 'Discord: zwykły wygląd');
+    if (r.discord && !r.discord.icon) notes.push('brak świątecznej ikony dla tego logo – zmieni się tylko nazwa');
+    if (r.at) notes.push('zmienione ' + when(r.at));
+    box.appendChild(el('p', { class: 'muted small', text: notes.join(' · ') }));
+  }
+  $('season-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    busy(event.target, api('PUT', 'season', { mode: $('season-mode').value }))
+      .then(function (r) { showSeason(r); toast(r.current === 'christmas' ? 'Świąteczny wygląd włączony (launchery – najpóźniej po 10 minutach).' : 'Zwykły wygląd – launchery wrócą do niego najpóźniej po 10 minutach.'); }).catch(oops);
   });
   $('alert-off').addEventListener('click', function () { api('DELETE', 'alert').then(function () { toast('Komunikat wyłączony.'); return loaders.komunikat(); }).catch(oops); });
 

@@ -115,6 +115,7 @@ function load() {
     if (Array.isArray(raw.announcements)) state.announcements = raw.announcements; // the panel's „Ogłoszenia” – see its block below
     if (Array.isArray(raw.messages)) state.messages = raw.messages; // the contact form's messages – see their block below
     if (Array.isArray(raw.roadmap?.items)) state.roadmap = raw.roadmap; // the panel's „Plany” – see its block below
+    if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
   }
   // Old sessions out.
   const now = Date.now();
@@ -375,6 +376,14 @@ function setAlert(fields) {
   state.alert = fields ? { id: newId('a'), level: 'info', text: '', url: null, until: null, by: null, ...fields, at: Date.now() } : null;
   save();
   return state.alert;
+}
+
+/** „Motyw sezonowy” (src/lib/season.js): { mode: 'auto' | 'christmas' | 'normal', by, at } – 'auto' until someone picks. */
+const getSeason = () => ({ mode: require('../lib/season').cleanMode(state.season?.mode), by: state.season?.by ?? null, at: state.season?.at ?? null });
+function setSeason(mode, by = null) {
+  state.season = { mode: require('../lib/season').cleanMode(mode), by, at: Date.now() };
+  save();
+  return getSeason();
 }
 
 const releases = () => [...state.releases.list].sort((a, b) => b.at - a.at);
@@ -660,7 +669,7 @@ function referralOverview(limit = 10) {
 module.exports = {
   load, flush, upsertUser, createSession, sessionUser, endSession, createOrder, getOrder, orderByStripe, orderByRequest, ordersOf, updateOrder, markPaid,
   cloudOf, saveCloud, setCape, seenPlus, capeOf, setCosmetics, cosmeticsOf,
-  newsList, getNews, addNews, updateNews, removeNews, getAlert, setAlert,
+  newsList, getNews, addNews, updateNews, removeNews, getAlert, setAlert, getSeason, setSeason,
   releases, getRelease, currentRelease, saveRelease, setCurrentRelease, removeRelease,
   plusPlans, setPlusPlans, countDownload, countLaunch, stats, allOrders, dayOf,
   _state: () => state,

@@ -171,6 +171,12 @@ test('the launcher file tells the mod about Hammer+: active until when, the cape
   // Whatever arrives is checked: only a plain cape id, a whole number, a web address.
   assert.deepEqual(launcherFile({ plus: { active: 'yes', until: '2030' }, cape: '../../x', api: 'file:///etc/passwd' }), { discordUrl: '', shopUrl: '', brand: 'HammerShop', plus: { active: true, until: 0 }, cape: '', api: '' });
   assert.deepEqual(launcherFile(), { discordUrl: '', shopUrl: '', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: '' });
+  // The seasonal look (Święta) for the mod's menu: only while it is on – an old file without it is the normal menu.
+  await syncHammerClient({ instance: i, client, content, links, plus: { active: false }, cape: '', api: '', season: 'christmas' });
+  assert.equal(read().season, 'christmas');
+  await syncHammerClient({ instance: i, client, content, links, plus: { active: false }, cape: '', api: '', season: null });
+  assert.equal('season' in read(), false, 'switched back: the key is gone');
+  assert.equal('season' in launcherFile({ season: 'easter' }), false, 'only a known season');
 });
 
 test('changing the game version of an instance swaps the jar; a version without a jar removes it', async () => {
@@ -290,6 +296,30 @@ test('services: every start writes Hammer+ of the playing account into the mod\'
   s.plus.activate(keys.code({ mc: kowal.id, exp: 0 }));
   await s.hammerClient.sync(i.id);
   assert.deepEqual([read().plus, read().cape], [{ active: true, until: 0 }, 'royal']);
+});
+
+test('services: the shop\'s seasonal look (Święta) reaches the mod\'s menu – unless the player turned „Motyw świąteczny” off', async () => {
+  const root = tmpDir();
+  const me = { id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz' };
+  const make = (fetchFn) => createServices({ root, config: { brand: 'HammerShop', website: 'https://hammershop.pl' }, accounts: { list: () => [me] }, clientDir: bundle(), fetchFn });
+  const shop = (season) => async (url) => (String(url).endsWith('/api/launcher/news') ? new Response(JSON.stringify({ news: [], alert: null, release: null, season })) : Promise.reject(new TypeError('offline')));
+  const s = make(shop('christmas'));
+  s.settings.set({ selectedAccount: me.id });
+  const i = s.instances.create({ name: 'A', mcVersion: '1.21.1', loader: 'fabric' });
+  fs.writeFileSync(path.join(i.dir, 'mods', 'fabric-api-0.116.0+1.21.1.jar'), 'api');
+  const read = () => JSON.parse(fs.readFileSync(path.join(i.dir, 'config', 'hammerclient-launcher.json'), 'utf8'));
+  await s.news.refresh({ force: true });
+  assert.equal(s.settings.get().season, 'christmas', 'kept for a start without internet');
+  await s.hammerClient.sync(i.id);
+  assert.equal(read().season, 'christmas');
+  s.settings.set({ seasonTheme: false });
+  await s.hammerClient.sync(i.id);
+  assert.equal('season' in read(), false, '„Motyw świąteczny” off: the normal menu');
+  s.settings.set({ seasonTheme: true });
+  // the next start has no internet: the last answer stays
+  const offline = make(async () => Promise.reject(new TypeError('offline')));
+  await offline.hammerClient.sync(i.id);
+  assert.equal(read().season, 'christmas');
 });
 
 test('the mod\'s Hammer+ button („Zobacz w sklepie”) is sent to Hammer+ on the website – the shop (shopUrl) sells plugins', () => {

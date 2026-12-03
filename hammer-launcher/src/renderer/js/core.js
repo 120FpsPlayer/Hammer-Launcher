@@ -365,8 +365,23 @@
   const ACCENT_VARS = { accent: '--accent', accent2: '--accent2', accent3: '--accent3', accentHi: '--accent-hi', ink: '--accent-ink', glow: '--glow' };
   const plusOn = () => Boolean(state.plus?.active);
   /* Motywy launchera (Hammer+): a theme sets every colour and its own moving background (js/themes.js, js/themefx.js). */
-  /** The theme that is on right now – 'default' (the look of the settings below) without Hammer+ or without a theme. */
-  const themeNow = () => (plusOn() && window.HS_THEMES?.IDS.includes(state.settings?.theme) ? state.settings.theme : 'default');
+  /** The theme the player picked – 'default' without Hammer+ or without a theme. */
+  const themeChosen = () => (plusOn() && window.HS_THEMES?.IDS.includes(state.settings?.theme) ? state.settings.theme : 'default');
+  /**
+   * The seasonal look the shop has on now ('christmas' or null) – what the news feed says (the setting keeps the last
+   * answer for a start without internet), unless the player turned it off in Ustawienia → Wygląd.
+   */
+  function seasonNow() {
+    const s = state.settings ?? {};
+    if (s.seasonTheme === false) return null;
+    const season = state.feed ? state.feed.season : s.season;
+    return season === 'christmas' && window.HS_THEMES?.SEASON_IDS.includes(season) ? season : null;
+  }
+  /**
+   * The theme that is on right now: the one the player picked (Hammer+), otherwise the seasonal one while it is on,
+   * otherwise 'default' (the look of the settings below).
+   */
+  const themeNow = () => (themeChosen() !== 'default' ? themeChosen() : (seasonNow() ?? 'default'));
   /** The animated background that is on right now – null for the classic one (always without Hammer+, and under a theme). */
   const fxNow = () => (plusOn() && themeNow() === 'default' && FX.some((f) => f.value === state.settings.heroStyle && f.value !== 'classic') ? state.settings.heroStyle : null);
   /** The layer the animated backgrounds are drawn in (pure CSS). `style` fixes one for a preview; without it the layer follows the settings. */
@@ -832,5 +847,5 @@
   }
 
   window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
-  window.HS.themeNow = themeNow; // Motywy launchera
+  Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look
 })();

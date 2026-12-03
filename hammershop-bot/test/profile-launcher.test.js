@@ -53,6 +53,7 @@ test.before(async () => {
   site = createWebServer({
     catalog: website.catalog, info: () => ({ invite: 'https://discord.gg/hammerlauncher' }), onPaid: website.onPaid, onLogin: website.onLogin, isMember: website.isMember, currency: () => 'eur',
     featured: website.featuredServers, level: website.panelLevel, announce: website.announce, log: website.panelLog, plus: website.panelPlus, featuredAdmin: website.panelFeatured,
+    seasonChanged: website.seasonChanged, seasonDiscord: website.seasonDiscord,
   });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref();
@@ -259,4 +260,23 @@ test('the admin panel posts where the launcher server expects it, and the stat c
 
   const feed = await (await fetch(`${base}/api/launcher/news`)).json();
   assert.deepEqual([feed.release.version, feed.release.url, feed.news[0].title], ['2.6.0', `${base}/updates/Hammer-Launcher-Setup-2.6.0.exe`, 'Nowy sezon']);
+});
+
+test('„Motyw sezonowy”: the panel switch → the launcher feed and the Discord server (festive icon, 🎄 in the name), and back', async () => {
+  const name = guild.name;
+  const on = await admin('PUT', 'season', { mode: 'christmas' });
+  assert.equal(on.status, 200);
+  assert.deepEqual([on.body.mode, on.body.current], ['christmas', 'christmas']);
+  assert.equal((await (await fetch(`${base}/api/launcher/news`)).json()).season, 'christmas');
+  assert.equal(guild.name, `🎄 ${name}`);
+  assert.match(guild.iconSet, /logo-launcher-christmas\.png$/);
+  assert.equal((await admin('GET', 'season')).body.discord.festive, true);
+
+  const off = await admin('PUT', 'season', { mode: 'normal' });
+  assert.deepEqual([off.body.mode, off.body.current], ['normal', null]);
+  assert.equal((await (await fetch(`${base}/api/launcher/news`)).json()).season, null);
+  assert.equal(guild.name, name);
+  assert.doesNotMatch(guild.iconSet, /christmas/);
+  assert.equal((await admin('PUT', 'season', { mode: 'zima' })).status, 400);
+  await admin('PUT', 'season', { mode: 'auto' });
 });

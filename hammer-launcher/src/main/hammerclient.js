@@ -94,8 +94,10 @@ function supports(instance, client = NONE) {
  *   api:  the shop API the mod asks about other players' capes ("" = none),
  *   cosmetics: { wings, halo, hat } – Dodatki na postać (Hammer+, the services decide; the mod checks Hammer+ again).
  *         Only there when something is worn, so the file stays as it was for everybody else.
+ *   season: "christmas" – the festive main menu (Hammer Client 2.5+: snow, the hat on the logo). Only there while the
+ *         shop's „Motyw sezonowy” is on and the player has not turned „Motyw świąteczny” off in the launcher.
  */
-function launcherFile({ links = {}, plus = null, cape = '', api = '', cosmetics = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', api = '', cosmetics = null, season = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -108,6 +110,7 @@ function launcherFile({ links = {}, plus = null, cape = '', api = '', cosmetics 
     api: typeof api === 'string' && /^https?:\/\//.test(api) ? api : '',
     ...(https(links.plusUrl) && { plusUrl: https(links.plusUrl) }), // only with a website – the file stays as it was otherwise
     ...lookOf(cosmetics),
+    ...(season === 'christmas' && { season: 'christmas' }),
   };
 }
 
@@ -129,7 +132,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', api = '', cosmetics = null }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', api = '', cosmetics = null, season = null }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -164,7 +167,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, api, cosmetics }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, api, cosmetics, season }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });

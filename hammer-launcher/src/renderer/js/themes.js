@@ -133,9 +133,39 @@
     },
   ];
 
+  /*
+   * The seasonal looks – not in the picker and not a setting of their own: the shop switches them on for everyone
+   * (the admin panel: Komunikat → „Motyw sezonowy”, GET /api/launcher/news → season), the player can turn them off in
+   * Ustawienia → Wygląd. A theme the player picked (Hammer+) stays on top; the normal look is never changed and comes
+   * back by itself when the season ends.
+   */
+  const SEASONS = [
+    {
+      id: 'christmas',
+      label: 'Święta',
+      hint: 'śnieg i światełka',
+      seasonal: true,
+      colors: { bg: '#0a0f14', bg2: '#0c1218', side: '#0b1016', panel: '#121a22', panel2: '#18222c', panel3: '#1f2b37', line: '#cfe6ff', text: '#f3f7fb', muted: '#b4c2ce', dim: '#8a9bab', accent: '#ff6b6b', accent2: '#ffa8a8', accent3: '#f0525a', accentHi: '#ffd6d6', ink: '#2b0709', glow: '#ff4d5a' },
+      scene: {
+        sky: ['#0c1724', '#06090d'],
+        glows: [{ at: [86, 4], size: [58, 60], color: '#c8202e', alpha: 0.17 }, { at: [8, 98], size: [60, 50], color: '#1f7a4a', alpha: 0.15 }, { at: [46, 28], size: [64, 44], color: '#1b3352', alpha: 0.22 }],
+        pulse: { at: [50, 114], size: [120, 66], color: '#ffb347', alpha: 0.11 },
+        side: 0.76,
+        card: 0.9,
+        hero: ['#1a2433', '#0b0f15'],
+        heroAlpha: 0.5,
+        particles: [
+          { kind: 'snow', n: 56, colors: ['#ffffff', '#eef6ff', '#dbeaff'], size: [1, 3.2], speed: [14, 34], alpha: [0.45, 0.95] },
+          { kind: 'mote', n: 14, colors: ['#ff5a5f', '#ffd166', '#4ade80', '#7cc4ff'], size: [0.9, 1.8], speed: [1, 4], alpha: [0.35, 0.8] },
+        ],
+      },
+    },
+  ];
+
   const IDS = THEMES.map((t) => t.id);
+  const SEASON_IDS = SEASONS.map((t) => t.id);
   const HERO_LIGHT = 0.2; // the accent light in the top corner of the Graj banner
-  const byId = (id) => THEMES.find((t) => t.id === id) ?? null;
+  const byId = (id) => THEMES.find((t) => t.id === id) ?? SEASONS.find((t) => t.id === id) ?? null;
 
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const hexOf = (parts) => `#${parts.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`;
@@ -218,7 +248,7 @@
   /** Every variable name cssVars() can set – taken off the page again when the theme goes back to 'default'. */
   const VAR_NAMES = Object.keys(cssVars(THEMES[1]));
 
-  const api = { THEMES, IDS, byId, cssVars, VAR_NAMES, sceneCss, previewCss, backdrop, backdropAt, sideBackdrop, cardBackdrop, heroBackdrop, over, luminance, rgba, rgb };
+  const api = { THEMES, IDS, SEASONS, SEASON_IDS, byId, cssVars, VAR_NAMES, sceneCss, previewCss, backdrop, backdropAt, sideBackdrop, cardBackdrop, heroBackdrop, over, luminance, rgba, rgb };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.HS_THEMES = api;
 })();

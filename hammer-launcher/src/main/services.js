@@ -207,11 +207,15 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     config,
     fetchFn,
     now,
+    season: store.get().season, // the festive look from the first frame – the shop confirms (or ends) it a moment later
     onChange: (s) => {
       selfUpdate.setRelease(s.release, s.ok); // a newer version, and whether this one is still supported
+      if (s.ok && s.season !== store.get().season) store.set({ season: s.season });
       emit('news:update', feedView(s));
     },
   });
+  /** „Motyw sezonowy” as the game gets it: the shop's season, unless the player turned „Motyw świąteczny” off. */
+  const seasonForGame = () => (store.get().seasonTheme !== false ? feed.peek().season : null);
   // A game that runs or is being started: the launcher never restarts or installs under it.
   const selfUpdate = createSelfUpdate({
     updater,
@@ -469,7 +473,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const invite = await community.inviteSoon().catch(() => null); // never holds the start back for a slow site
     const st = plus.status();
     const cape = wornCape();
-    const res = await syncHammerClient({ instance, client: hammerClient(), content, links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, api: shop.base(), cosmetics: wornCosmetics() });
+    const res = await syncHammerClient({ instance, client: hammerClient(), content, links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame() });
     try {
       deliverCustomCape(instance, cape === CUSTOM_CAPE && res.active);
     } catch (err) {

@@ -5,19 +5,20 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { readable, contrast, isHex, MIN_CONTRAST } = require('../src/renderer/js/theme');
-const { THEMES, IDS, byId, cssVars, VAR_NAMES, sceneCss, previewCss, backdrop, sideBackdrop, cardBackdrop, heroBackdrop } = require('../src/renderer/js/themes');
+const { THEMES, IDS, SEASONS, SEASON_IDS, byId, cssVars, VAR_NAMES, sceneCss, previewCss, backdrop, sideBackdrop, cardBackdrop, heroBackdrop } = require('../src/renderer/js/themes');
 const fx = require('../src/renderer/js/themefx');
 const { sanitize, plusOnly, PLUS_ONLY, DEFAULT_SETTINGS, THEMES: SETTING_THEMES } = require('../src/main/settings');
 const { createServices } = require('../src/main/services');
 const { tmpDir, plusKeys } = require('./helpers');
 
 const SURFACES = ['bg', 'bg2', 'side', 'panel', 'panel2', 'panel3'];
+const ALL = [...THEMES, ...SEASONS]; // the picker's themes and the seasonal looks (Święta) – the same checks for all
 const ratio = (a, b) => contrast(a, b).toFixed(2);
 /** `dim` (hints, dates) is the launcher's quietest text: no theme may be less readable there than the launcher's own look. */
 const DIM_MIN = 3.75;
 
 test('themes: every theme passes the checks HS_THEME uses for an own colour – on its own cards', () => {
-  for (const t of THEMES) {
+  for (const t of ALL) {
     const c = t.colors;
     const shades = { accent: c.accent, accent2: c.accent2, accent3: c.accent3, accentHi: c.accentHi, ink: c.ink };
     assert.ok(readable(shades, c.panel), `${t.id}: HS_THEME.readable`);
@@ -28,7 +29,7 @@ test('themes: every theme passes the checks HS_THEME uses for an own colour – 
 });
 
 test('themes: all text stays readable on every surface of the window (WCAG AA)', () => {
-  for (const t of THEMES) {
+  for (const t of ALL) {
     const c = t.colors;
     for (const s of SURFACES) {
       assert.ok(contrast(c.text, c[s]) >= MIN_CONTRAST, `${t.id}: text on ${s} (${ratio(c.text, c[s])})`);
@@ -43,7 +44,7 @@ test('themes: all text stays readable on every surface of the window (WCAG AA)',
 });
 
 test('themes: text over the moving background stays readable – at its brightest spot: on the page, the side bar, the cards and the banner', () => {
-  for (const t of THEMES.filter((x) => x.id !== 'default')) {
+  for (const t of ALL.filter((x) => x.id !== 'default')) {
     const c = t.colors;
     const page = backdrop(t);
     const side = sideBackdrop(t);
@@ -67,7 +68,7 @@ test('themes: the list matches the setting, every colour is a real colour and ev
   assert.equal(new Set(IDS).size, IDS.length);
   assert.equal(new Set(THEMES.map((t) => t.label)).size, THEMES.length);
   assert.ok(THEMES.length >= 5, 'default + at least four Hammer+ themes');
-  for (const t of THEMES) {
+  for (const t of ALL) {
     assert.match(t.id, /^[a-z]+$/);
     assert.ok(t.label && t.hint, `${t.id}: a name and a short description`);
     for (const [key, value] of Object.entries(t.colors)) assert.ok(isHex(value), `${t.id}: ${key} = ${value}`);
@@ -92,7 +93,7 @@ test('themes: the list matches the setting, every colour is a real colour and ev
 test('themes: the CSS a theme puts on the page – the variables of styles.css and nothing that could break out', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
   const root = css.match(/:root\{([^}]*)\}/)[1];
-  for (const t of THEMES) {
+  for (const t of ALL) {
     const vars = cssVars(t);
     assert.deepEqual(Object.keys(vars).sort(), [...VAR_NAMES].sort(), `${t.id}: the same variables for every theme`);
     for (const name of Object.keys(vars).filter((n) => !n.startsWith('--theme-'))) assert.ok(root.includes(`${name}:`), `${name} is a variable of styles.css`);
@@ -114,7 +115,7 @@ test('theme background: 30 fps at most, a capped pixel density, standing still a
 });
 
 test('theme background: the same theme always starts from the same picture, and the particles keep moving sensibly', () => {
-  for (const t of THEMES) {
+  for (const t of ALL) {
     const a = fx.createSystem(t, { width: 1240, height: 780 });
     const b = fx.createSystem(t, { width: 1240, height: 780 });
     assert.deepEqual(a.parts.map((p) => [p.x, p.y, p.c]), b.parts.map((p) => [p.x, p.y, p.c]), `${t.id}: a fixed first frame`);
@@ -179,4 +180,34 @@ test('services: a theme needs Hammer+ – it stays stored when Hammer+ ends, and
   assert.equal(s.settings.get().theme, 'end', 'stored – the window shows the default look until Hammer+ is back');
   assert.throws(() => s.settings.set({ theme: 'ocean' }), /Motywy launchera/);
   assert.equal(s.settings.set({ theme: 'default' }).theme, 'default');
+});
+
+test('seasonal looks: Święta is its own look – not in the picker, not a setting, with snow and lights', () => {
+  assert.deepEqual(SEASON_IDS, ['christmas']);
+  const xmas = byId('christmas');
+  assert.ok(xmas && xmas.seasonal, 'byId finds the seasonal looks too');
+  assert.ok(!IDS.includes('christmas') && !THEMES.some((t) => t.seasonal), 'the picker shows only the themes a player can choose');
+  assert.equal(new Set(ALL.map((t) => t.label)).size, ALL.length, 'every look has its own name');
+  assert.equal(sanitize({ theme: 'christmas' }).theme, 'default', 'it cannot be stored as the chosen theme');
+  assert.ok(xmas.scene.particles.some((p) => p.kind === 'snow'), 'it snows');
+  // the snow falls: down, a little with the wind, and comes back at the top
+  const sys = fx.createSystem(xmas, { width: 1240, height: 780 });
+  const snow = sys.parts.filter((p) => p.spec.kind === 'snow');
+  const before = snow.map((p) => p.y);
+  sys.step(0.5);
+  assert.ok(snow.filter((p, i) => p.y > before[i]).length >= snow.length * 0.9, 'the flakes fall down');
+  for (let i = 0; i < 900; i += 1) sys.step(1 / 30);
+  assert.ok(snow.every((p) => p.y >= -40 && p.y <= 790), 'and come back from the top');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
+  assert.match(css, /:root\[data-theme=christmas\] \.hero::before/, 'the string of lights on the Graj banner');
+  assert.match(css, /prefers-reduced-motion:reduce\)\{:root\[data-theme=christmas\] \.hero::after\{animation:none\}/, 'the lights stand still for less motion');
+});
+
+test('settings: the seasonal look is the shop\'s switch, the player\'s „Motyw świąteczny” is free and on by default', () => {
+  assert.deepEqual([DEFAULT_SETTINGS.season, DEFAULT_SETTINGS.seasonTheme], [null, true]);
+  assert.equal(sanitize({ season: 'christmas' }).season, 'christmas');
+  for (const bad of ['easter', 'Christmas', '', 1, null, { a: 1 }]) assert.equal(sanitize({ season: bad }).season, null, String(bad));
+  assert.deepEqual([sanitize({ seasonTheme: 0 }).seasonTheme, sanitize({ seasonTheme: 'yes' }).seasonTheme], [false, true]);
+  assert.ok(!('seasonTheme' in PLUS_ONLY) && !('season' in PLUS_ONLY));
+  assert.deepEqual(plusOnly(DEFAULT_SETTINGS, sanitize({ seasonTheme: false, season: 'christmas' })), []);
 });

@@ -7,7 +7,8 @@
  *   GET featured          { servers: [{ id, name, address, description, tags, icon, mc, loader, pack }] } – the servers
  *                         from /featured; public, cacheable for 5 minutes
  *   GET news              { news: [{ id, title, body, tag, date, at, url, image, pinned }], alert: { id, level, text, url,
- *                         until } | null, release: { version, notes, date, minVersion, size, url } | null } – what the
+ *                         until } | null, release: { version, notes, date, minVersion, size, url } | null,
+ *                         season: 'christmas' | null } – what the
  *                         admin panel published (src/web/admin.js): the home screen's news, the bar at the top of the
  *                         launcher and the newest installer. Public; every call counts as one start of the launcher
  *                         (only numbers per day and version are kept)
@@ -55,6 +56,7 @@ const store = require('./store');
 const { stampAssets } = require('./stamp');
 const admin = require('./admin');
 const releases = require('./releases');
+const season = require('../lib/season');
 
 const PREFIX = '/api/launcher/';
 const CAPES = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson'];
@@ -320,7 +322,12 @@ const launcherVersion = (ua) => /^Hammer-?Launcher\/(\d{1,4}\.\d{1,4}\.\d{1,4})\
 
 /** What GET news answers. */
 function feed(publicUrl, now = Date.now()) {
-  return { news: store.newsList().slice(0, MAX_NEWS).map(admin.publicNews), alert: admin.publicAlert(store.getAlert(now)), release: releases.publicInfo(publicUrl) };
+  return {
+    news: store.newsList().slice(0, MAX_NEWS).map(admin.publicNews),
+    alert: admin.publicAlert(store.getAlert(now)),
+    release: releases.publicInfo(publicUrl),
+    season: season.current(store.getSeason().mode, now), // 'christmas' | null – the panel's „Motyw sezonowy”
+  };
 }
 
 /**

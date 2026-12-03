@@ -203,6 +203,14 @@
         </form>
         <div class="card"><h2>Teraz w launcherze</h2><div id="alert-now" class="stack"></div></div>
       </div>
+      <form class="card fields" id="season-form">
+        <div><h2>Motyw sezonowy</h2><p class="muted small">Świąteczny wygląd w launcherze (śnieg i światełka), w menu Hammer Client i na Discordzie (świąteczna ikona serwera i 🎄 przed nazwą). Zwykły wygląd nigdzie się nie zmienia – wraca dokładnie taki, jaki był, gdy wybierzesz „Zwykły” albo gdy minie 6 stycznia. Gracze mogą wyłączyć śnieg u siebie w ustawieniach launchera.</p></div>
+        <div class="fields two">
+          <label>Motyw<select id="season-mode"><option value="auto">Automatycznie (święta od 1 grudnia do 6 stycznia)</option><option value="christmas">Świąteczny – do odwołania</option><option value="normal">Zwykły</option></select></label>
+          <div class="stack"><span class="muted small">Teraz</span><div id="season-now"></div></div>
+        </div>
+        <div class="row"><button class="btn primary" type="submit">Zapisz</button></div>
+      </form>
     </section>
 
     <!-- Wersje launchera -->

@@ -1538,6 +1538,42 @@ async function main() {
   await count('#theme-bg', 0);
   await noToasts();
 
+  /* ── Święta: the shop switches the seasonal look on (the admin panel's „Motyw sezonowy”) – snow and lights for
+     everyone, a theme the player picked stays on top, „Motyw świąteczny” turns it off, the end of the season brings
+     the normal look back ── */
+  const seasonRow = () => page.locator('.set-row', { has: page.locator('.txt > b', { hasText: 'Motyw świąteczny' }) });
+  await count('.set-row:has(.txt > b:text-is("Motyw świąteczny"))', 0);
+  await page.evaluate(() => window.__feed({ season: 'christmas' }));
+  await count('html[data-theme="christmas"]', 1);
+  await count('#theme-bg canvas', 1);
+  await count('.set-row:has(.txt > b:text-is("Motyw świąteczny"))', 1);
+  await count('.theme-tile.on[data-theme="default"]', 1);
+  await count('.swatches.theme-off', 1);
+  await viewTop('h2', 'Wygląd');
+  await page.waitForTimeout(800);
+  await shot('58t-wyglad-swieta');
+  await nav('Graj');
+  await page.waitForTimeout(1500);
+  await shot('58u-graj-swieta');
+  await nav('Mody');
+  await page.waitForTimeout(600);
+  await shot('58v-mody-swieta');
+  await pickTheme('end'); // the player's own theme wins
+  await nav('Ustawienia');
+  await viewTop('h2', 'Wygląd');
+  await page.locator('.theme-tile[data-theme="default"]').click();
+  await count('html[data-theme="christmas"]', 1);
+  await seasonRow().locator('.switch').click();
+  await count('html[data-theme]', 0);
+  await count('#theme-bg', 0);
+  await seasonRow().locator('.switch').click();
+  await count('html[data-theme="christmas"]', 1);
+  await page.evaluate(() => window.__feed({ season: null })); // „Zwykły” in the panel, or 6 January
+  await count('html[data-theme]', 0);
+  await count('#theme-bg', 0);
+  await count('.set-row:has(.txt > b:text-is("Motyw świąteczny"))', 0);
+  await noToasts();
+
   // Automatic world backups and the cloud in Ustawienia and Światy.
   await viewTop('h2', 'Kopie światów i chmura');
   // (automatic backups are on by default – with Hammer+ the switch is simply on)
