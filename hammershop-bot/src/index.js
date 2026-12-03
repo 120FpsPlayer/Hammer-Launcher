@@ -106,8 +106,6 @@ client.once(Events.ClientReady, async (c) => {
   every(10 * 60_000, () => panels.refreshAll(c, 'leaderboard'), 25_000);
   const panelMinutes = config.defaults.panelRefreshMinutes ?? 5;
   if (panelMinutes > 0) every(panelMinutes * 60_000, () => panels.refreshAll(c, 'tickets'), 15_000);
-  // Cards a bot update changed (e.g. new texts on #hammer-plus or #faq) are edited in place by themselves, once, a moment after the start.
-  setTimeout(() => require('./builder/refresh').refreshChangedAll(c).catch((err) => console.warn('[karty]', err.message)), 20_000);
   for (const timer of hooks.timers()) every(timer.ms, () => timer.fn(c), timer.firstDelay);
   await hooks.emit('ready', c);
 });

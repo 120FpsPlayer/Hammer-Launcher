@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { FakeGuild } = require('./helpers/fakeDiscord');
 const { textOf, customIds } = require('./helpers/fakeInteraction');
 const { buildServer } = require('../src/builder/executor');
-const { refreshContent, refreshChanged } = require('../src/builder/refresh');
+const { refreshContent } = require('../src/builder/refresh');
 const config = require('../src/lib/config');
 
 const ch = (guild, key) => guild.channels.cache.get(db.channelId(guild.id, key));
@@ -75,87 +75,6 @@ test('/build only:panels works on servers built before message tracking, without
   assert.deepEqual(res.errors, []);
   for (const key of Object.keys(before)) assert.equal(counts(key), before[key], `#${key} has no duplicates`);
   assert.equal(db.build(guild.id).posts.information.length, 10, 'posts are tracked from now on');
-});
-
-// ───────────── At every start: cards changed by a bot update edit themselves ─────────────
-
-const tracked = (guild) => Object.entries(db.build(guild.id).posts).map(([key, list]) => ({ key, channel: ch(guild, key), list }));
-const edited = (guild) =>
-  tracked(guild)
-    .filter(({ channel, list }) => list.some((entry) => channel.messageList.find((m) => m.id === entry.id)?.edits))
-    .map(({ channel }) => `#${channel.name}`);
-const clearEdits = (guild) => tracked(guild).forEach(({ channel }) => channel.messageList.forEach((m) => (m.edits = 0)));
-
-test('start: nothing changed since /build → no card is edited, also days later (dates in the rules do not count)', async () => {
-  const guild = await builtGuild();
-  const realNow = Date.now;
-  Date.now = () => realNow() + 3 * 86_400_000;
-  try {
-    const res = await refreshChanged(guild);
-    assert.deepEqual(res, { updated: [], waiting: [], errors: [] });
-    assert.deepEqual(edited(guild), []);
-  } finally {
-    Date.now = realNow;
-  }
-});
-
-test('start: a changed text edits exactly the cards of that channel in place, once', async () => {
-  const guild = await builtGuild();
-  const howToBuy = ch(guild, 'howToBuy');
-  const ids = howToBuy.messageList.map((m) => m.id);
-  const prev = config.shop.deliveryTime;
-  config.shop.deliveryTime = 'Instant – under 1 minute';
-  try {
-    const res = await refreshChanged(guild);
-    assert.deepEqual(res.errors, []);
-    assert.deepEqual(res.waiting, []);
-    assert.ok(res.updated.includes(`#${howToBuy.name}`), res.updated.join(', '));
-    assert.deepEqual(edited(guild).sort(), [...res.updated].sort(), 'only the reported channels were edited');
-    assert.deepEqual(howToBuy.messageList.map((m) => m.id), ids, 'edited, not re-posted');
-    assert.match(textOf(howToBuy.messageList[1].body), /Instant – under 1 minute/);
-    clearEdits(guild);
-    assert.deepEqual((await refreshChanged(guild)).updated, [], 'the next start has nothing to do');
-    assert.deepEqual(edited(guild), []);
-  } finally {
-    config.shop.deliveryTime = prev;
-  }
-});
-
-test('start: a server built before this version gets every card refreshed once', async () => {
-  const guild = await builtGuild();
-  const b = db.build(guild.id);
-  delete b.prints;
-  db.setBuild(guild.id, b);
-  const counts = tracked(guild).map(({ channel }) => channel.messageList.length);
-  const res = await refreshChanged(guild);
-  assert.deepEqual(res.errors, []);
-  assert.equal(res.updated.length, tracked(guild).length);
-  assert.deepEqual(tracked(guild).map(({ channel }) => channel.messageList.length), counts, 'nothing sent or deleted');
-  assert.equal((await refreshChanged(guild)).updated.length, 0);
-});
-
-test('start: a channel where someone deleted a card waits for /build only:panels – a start never sends messages', async () => {
-  const guild = await builtGuild();
-  const faq = ch(guild, 'faq');
-  await faq.messageList[1].delete();
-  const b = db.build(guild.id);
-  b.prints.faq = 'old';
-  db.setBuild(guild.id, b);
-  const res = await refreshChanged(guild);
-  assert.deepEqual(res.waiting, [`#${faq.name}`]);
-  assert.deepEqual(res.updated, []);
-  assert.equal(faq.messageList.length, 1);
-  await refreshContent(guild);
-  assert.deepEqual(await refreshChanged(guild), { updated: [], waiting: [], errors: [] }, '/build only:panels stores what it posted');
-});
-
-test('start: servers that are not built (or built before message tracking) are left alone', async () => {
-  assert.equal(await refreshChanged(new FakeGuild()), null);
-  const guild = await builtGuild();
-  const b = db.build(guild.id);
-  delete b.posts;
-  db.setBuild(guild.id, b);
-  assert.equal(await refreshChanged(guild), null);
 });
 
 test('shop prices: plain numbers get the € sign, payments are PaysafeCard / Kryptowaluty / PayPal / Stripe / BLIK (Simpay)', async () => {

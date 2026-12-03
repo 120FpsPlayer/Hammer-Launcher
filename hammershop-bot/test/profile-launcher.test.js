@@ -260,35 +260,3 @@ test('the admin panel posts where the launcher server expects it, and the stat c
   const feed = await (await fetch(`${base}/api/launcher/news`)).json();
   assert.deepEqual([feed.release.version, feed.release.url, feed.news[0].title], ['2.6.0', `${base}/updates/Hammer-Launcher-Setup-2.6.0.exe`, 'Nowy sezon']);
 });
-
-test('after the bot update the old „+7 dni za zakup” cards on #launcher, #hammer-plus and #faq fix themselves at start', async () => {
-  const { refreshChanged } = require('../src/builder/refresh');
-  const OLD = [
-    ['+1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się w nim zaloguje', '+7 dni Hammer+ za każdego, kto z Twojego linku kupi Hammer+'],
-    ['pobierze z niego launcher i zaloguje się w nim swoim kontem Minecraft, dostajesz **+1 dzień Hammer+**', 'pobierze z niego launcher i kupi Hammer+, dostajesz **+7 dni Hammer+**'],
-  ];
-  // The server as the previous bot version left it: the old texts on Discord and no fingerprints yet.
-  for (const key of ['launcher', 'plus', 'faq']) {
-    for (const m of channel(key).messageList) {
-      let json = JSON.stringify(m.body);
-      for (const [now, old] of OLD) json = json.replaceAll(now, old);
-      m.body = JSON.parse(json);
-      m.edits = 0;
-    }
-    assert.match(channelText(key), /\+7 dni Hammer\+/, `#${key} starts with the old text`);
-  }
-  const b = db.build(guild.id);
-  delete b.prints;
-  db.setBuild(guild.id, b);
-  const ids = channel('plus').messageList.map((m) => m.id);
-
-  const res = await refreshChanged(guild);
-  assert.deepEqual(res.errors, []);
-  for (const key of ['launcher', 'plus', 'faq']) {
-    assert.ok(res.updated.includes(`#${channel(key).name}`), `#${key} updated`);
-    assert.doesNotMatch(channelText(key), /\+7 dni/, `#${key} has no old text`);
-    assert.match(channelText(key), /\+1 dzień Hammer\+/);
-  }
-  assert.deepEqual(channel('plus').messageList.map((m) => m.id), ids, 'the same messages, edited in place');
-  assert.deepEqual((await refreshChanged(guild)).updated, [], 'the next start leaves them alone');
-});
