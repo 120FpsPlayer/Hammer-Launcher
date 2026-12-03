@@ -537,13 +537,13 @@
     return api('GET', 'referrals').then(function (r) {
       var totals = $('ref-totals');
       totals.textContent = '';
-      [[r.links, 'linków polecających'], [r.invited, 'poleconych osób'], [r.downloaded, 'z nich pobrało launcher'], [r.bought, 'z nich kupiło Hammer+'], [r.earned, 'dni Hammer+ w nagrodach', r.balance ? 'czeka na odebranie: ' + r.balance : null]].forEach(function (x) {
+      [[r.links, 'linków polecających'], [r.invited, 'poleconych osób'], [r.downloaded, 'z nich pobrało launcher'], [r.joined, 'zalogowało się w launcherze'], [r.earned, 'dni Hammer+ w nagrodach', r.balance ? 'czeka na odebranie: ' + r.balance : null]].forEach(function (x) {
         totals.appendChild(el('div', { class: 'stat' }, [el('b', { text: String(x[0]) }), el('span', { text: x[1] }), x[2] ? el('small', { text: x[2] }) : null]));
       });
       var top = $('ref-top');
       top.textContent = '';
       r.top.forEach(function (t) {
-        top.appendChild(el('tr', {}, [el('td', {}, [t.name || '—', el('div', { class: 'muted small mono', text: t.id })]), el('td', { text: String(t.invited) }), el('td', { text: String(t.downloaded) }), el('td', { text: String(t.bought) }), el('td', { text: String(t.earned) }), el('td', { text: String(t.balance) })]));
+        top.appendChild(el('tr', {}, [el('td', {}, [t.name || '—', el('div', { class: 'muted small mono', text: t.id })]), el('td', { text: String(t.invited) }), el('td', { text: String(t.downloaded) }), el('td', { text: String(t.joined) }), el('td', { text: String(t.earned) }), el('td', { text: String(t.balance) })]));
       });
       if (!r.top.length) top.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'empty', text: 'Nikt jeszcze nie przyszedł z linku polecającego.' })]));
     });

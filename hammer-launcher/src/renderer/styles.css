@@ -586,6 +586,10 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .plus-acts{display:flex;flex-direction:column;gap:8px;flex:none}
 .plus-acts .btn{min-width:176px}
 .plus-cols{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:14px;align-items:start}
+.refer-confirm{display:grid;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.refer-confirm[hidden]{display:none}
+.refer-confirm small{color:var(--muted);font-size:12.5px;line-height:1.45}
+.refer-confirm .row{margin-top:4px;gap:8px;flex-wrap:wrap}
 .perk{align-items:center}
 /* in the narrow cards of this page a setting's control sits under its text, not beside it */
 .plus-page .set-row{flex-direction:column;align-items:flex-start;gap:10px}

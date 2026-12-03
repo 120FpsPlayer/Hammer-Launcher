@@ -12,6 +12,7 @@
  *   GET  <base>/featured                   → { servers: [{ id, name, address, description, tags, icon, mc, loader, pack }] }
  *   GET  <base>/news                       → { news: [...], alert: {...} | null, release: {...} | null }   (news.js)
  *   PUT  <base>/playing { session, playing } → { ok }   a game runs here (playing.js) – only a random id, no account
+ *   POST <base>/welcome  (X-Minecraft-Token)  → { counted, ticket? }   a Minecraft sign-in, for „Zaproś znajomego” (referral.js)
  *
  * base = <shopApi or website from launcher.config.json>/api/launcher. Errors come as { error: "<Polish text>" }.
  * The shop may not be online (yet): no answer, a server error or a page that is not this API all end in one
@@ -170,7 +171,17 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
     return true;
   }
 
-  return { base, getCloud, putCloud, putCape, putFreeCape, getFeatured, getNews, freshPlus, putPlaying };
+  /**
+   * „Zaproś znajomego”: this launcher has just been signed in with a Minecraft account – its own sign-in proves which
+   * (the shop asks Mojang and forgets the token). → { counted, ticket } – ticket: for the friend's „Potwierdź” (referral.js).
+   */
+  async function welcome(minecraftToken) {
+    const { status, body } = await call('POST', '/welcome', null, {}, { open: true, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
+    if (status !== 200) throw refusal(status, body, 'Nie udało się powiadomić strony o logowaniu');
+    return { counted: body.counted === true, ticket: typeof body.ticket === 'string' && body.ticket.length <= 600 ? body.ticket : null };
+  }
+
+  return { base, getCloud, putCloud, putCape, putFreeCape, getFeatured, getNews, freshPlus, putPlaying, welcome };
 }
 
 module.exports = { createShopApi, apiBase, ShopError, OFFLINE_NOTE, MAX_BODY };

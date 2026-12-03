@@ -179,7 +179,7 @@ function plus(x) {
         '> **2.** Zaloguj się przez Discorda i wpisz swój **nick w Minecraft**\n' +
         '> **3.** Zapłać online przez Stripe (np. kartą, Apple Pay albo Google Pay) – kod pojawi się od razu na stronie i w wiadomości prywatnej od bota\n' +
         '> **4.** W launcherze: **Hammer+ → „Mam kod”** → wklej kod\n' +
-        `> ${x.E('gift')} **Zaproś znajomego** – +7 dni Hammer+ za każdego, kto z Twojego linku kupi Hammer+ (link masz na stronie launchera)\n` +
+        `> ${x.E('gift')} **Zaproś znajomego** – +1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się w nim zaloguje (link masz na stronie launchera)\n` +
         `-# Kod działa na koncie Minecraft, dla którego go kupisz. Coś poszło nie tak? Ticket **Hammer+ i płatności** na ${x.ch('tickets')}.`,
     ),
   );
@@ -196,7 +196,7 @@ function faq(x) {
     ['Gra nie startuje albo się wysypuje', `Otwórz w launcherze **Konsola → Wyślij logi** i wyślij nam link w tickecie **Pomoc z launcherem** na ${x.ch('tickets')}. Podaj wersję Minecrafta i listę modów.`],
     ['Jak zwiększyć FPS?', 'Zakładka **Optymalizacja** → **Zoptymalizuj wszystko**. Launcher dobierze pamięć, ustawienia Javy i mody wydajnościowe. Wynik sprawdzisz **Testem FPS**.'],
     ['Co daje Hammer+ i jak go aktywować?', `Wygląd i wygodę – bez przewagi w grze. Wszystko opisaliśmy na ${x.ch('plus')}. Kod wpisujesz w launcherze: **Hammer+ → „Mam kod”**.`],
-    ['Jak dostać Hammer+ za darmo?', 'Zaproś znajomych: na stronie launchera (strona **Polecaj**) masz swój link. Za każdego znajomego, który pobierze z niego launcher i kupi Hammer+, dostajesz **+7 dni Hammer+**.'],
+    ['Jak dostać Hammer+ za darmo?', 'Zaproś znajomych: na stronie launchera (strona **Polecaj**) masz swój link. Za każdego znajomego, który pobierze z niego launcher i zaloguje się w nim swoim kontem Minecraft, dostajesz **+1 dzień Hammer+**. Dni się sumują – 10 znajomych to 10 dni.'],
     ['Mam pomysł na nową funkcję', `Super – napisz go na ${x.ch('suggestions')}. Czytamy wszystkie.`],
     require('../tickets/typestate').isOff(x.guild.id, config.getType('apply'))
       ? ['Czy mogę dołączyć do zespołu?', `Teraz nie prowadzimy rekrutacji. Gdy ruszy, ogłosimy to na ${x.ch('announcements')}.`]

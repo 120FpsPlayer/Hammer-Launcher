@@ -38,7 +38,7 @@ const SITE = [
   ['/', 'Hammer Launcher – nasz własny launcher Minecrafta', /Graj więcej\./],
   ['/funkcje', 'Funkcje – Hammer Launcher', /Wszystko do grania/],
   ['/hammer-plus', 'Hammer+ – Hammer Launcher', /Launcher po Twojemu/],
-  ['/polecaj', 'Zaproś znajomego – Hammer Launcher', /\+7 dni Hammer\+/],
+  ['/polecaj', 'Zaproś znajomego – Hammer Launcher', /\+1 dzień Hammer\+/],
   ['/aktualnosci', 'Aktualności – Hammer Launcher', /Aktualności/],
   ['/pomoc', 'Pomoc i częste pytania – Hammer Launcher', /Częste pytania/],
   ['/kontakt', 'Kontakt – Hammer Launcher', /Napisz do nas/],

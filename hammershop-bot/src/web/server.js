@@ -36,7 +36,7 @@
  * sign-in never ends on a file – the browser would stay on Discord's page). Where sign-in is not set up, /download
  * just downloads.
  * /updates/* – the launcher's own updater – never asks for anything. „Zaproś znajomego” (/r/<code>, GET referrals,
- * POST referrals/claim) is in src/web/referrals.js.
+ * POST referrals/claim, POST referrals/confirm, the launcher's POST welcome) is in src/web/referrals.js.
  *
  * The admin panel is /admin (web/public/admin.html) with its API under /api/admin/ – see src/web/admin.js. The partners'
  * logos it uploads (Hammer Launcher's site) are served from /partnerzy/logo/<name> (src/lib/partnerLogo.js).
@@ -92,7 +92,9 @@ let hooks = {
   log: async () => null, // (text) → the bot's log channel
   plus: { lookup: notConnected, grant: notConnected, recent: () => [], inspect: () => ({ valid: false, message: 'Bot nie jest połączony.' }), active: () => 0 },
   featuredAdmin: { list: () => [], add: notConnected, remove: notConnected },
-  referrals: { claim: notConnected }, // (user, nick) → { code, nick, until, days } – the referral balance as a code
+  // (user, nick) → { code, nick, until, days } – the referral balance as a code; reward(referrerId, friendId, { mc, name })
+  // – a friend's launcher sign-in counted: +1 day of Hammer+ for the referrer (src/features/referrals.js onLauncherSignIn)
+  referrals: { claim: notConnected, reward: async () => null },
   contact: async () => null, // (message) → a card for the team on Discord (src/features/website.js contactCard)
   // The panel's „Ogłoszenia” tab: cards on #📢 ogłoszenia (src/features/website.js panelAnnouncements).
   announcements: { info: () => ({ channel: null, role: null, members: null, brand: null, bot: null, kinds: [] }), bannerFile: () => null, post: notConnected, remove: notConnected },
@@ -618,6 +620,20 @@ async function authCallback(req, res, url) {
   }
 }
 
+/** A friend's launcher sign-in counted: the referrer's reward goes on in the background (DMs, a new code) – never fails the answer. */
+function rewardReferrer(referrer, friend, account) {
+  return Promise.resolve()
+    .then(() => hooks.referrals.reward?.(referrer, friend, account))
+    .catch((err) => console.warn(`[web] nagroda za polecenie dla ${referrer}:`, err.message));
+}
+
+/** POST /api/launcher/welcome (src/web/launcher.js): a Minecraft sign-in in the launcher → { counted, ticket? } (src/web/referrals.js). */
+function launcherWelcome(account, ip) {
+  const result = referrals.welcome(account, ip);
+  if (result.referrer) rewardReferrer(result.referrer, result.friend, account);
+  return result.counted ? { counted: true } : { counted: false, ticket: result.ticket };
+}
+
 /**
  * A pass for the installer without the Discord sign-in – given only when the sign-in failed on Discord's side (above),
  * for ten minutes. Kept in memory: a restart takes them away, and the next try asks Discord again.
@@ -643,7 +659,10 @@ function download(req, res) {
   if (!user && authReady() && !hasDownloadPass(req)) return authStart(req, res, new URL('/?next=download', 'http://local'));
   if (req.method === 'GET' && !limited(req, 'download', 20)) {
     store.countDownload(release.version);
-    if (user) store.countUserDownload(user.id);
+    if (user) {
+      store.countUserDownload(user.id);
+      referrals.onDownload(user, clientIp(req)); // a referred friend: their launcher sign-in from here will count
+    }
   }
   return redirect(res, releases.downloadPath(release)); // the address Cloudflare may keep (src/web/releases.js)
 }
@@ -741,7 +760,7 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://local');
   const p = url.pathname;
   // Hammer Launcher: featured servers, Hammer+ cloud sync and capes (src/web/launcher.js).
-  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null });
+  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, welcome: launcherWelcome });
   // The admin panel (src/web/admin.js).
   if (p.startsWith(admin.PREFIX)) {
     return admin.api(req, res, url, {
@@ -835,6 +854,7 @@ async function handle(req, res) {
     if (route === 'checkout') return checkout(req, res, user);
     if (route === 'verify') return verify(req, res, user);
     if (route === 'referrals/claim') return referrals.claim(req, res, user, { send, fail, jsonBody, limited, claim: (u, nick) => hooks.referrals.claim(u, nick) });
+    if (route === 'referrals/confirm') return referrals.confirm(req, res, user, { send, fail, jsonBody, limited, reward: rewardReferrer });
     return fail(res, 404, 'Nie znaleziono');
   }
   return fail(res, 405, 'Niedozwolona metoda');

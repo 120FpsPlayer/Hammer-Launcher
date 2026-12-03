@@ -1,8 +1,8 @@
 'use strict';
 
 // Downloading the launcher after a Discord sign-in, and „Zaproś znajomego” – the referral programme: a friend
-// downloads the launcher from your link and buys Hammer+ → +7 days of Hammer+ for you. Over real HTTP against a local
-// copy of the website, with fake Discord, Stripe and Mojang.
+// downloads the launcher from your link and signs in in it → +1 day of Hammer+ for you, for every such friend. Over real
+// HTTP against a local copy of the website, with fake Discord, Stripe and Mojang.
 const realFetch = global.fetch;
 const { db } = require('./helpers/setup');
 global.fetch = realFetch;
@@ -22,6 +22,8 @@ const webStore = require('../src/web/store');
 const webAuth = require('../src/web/discord');
 const releases = require('../src/web/releases');
 const referrals = require('../src/web/referrals');
+const referralsBot = require('../src/features/referrals');
+const launcherApi = require('../src/web/launcher');
 const { createWebServer } = require('../src/web/server');
 
 const DAY = 86_400;
@@ -35,7 +37,10 @@ const OLD = person('200000000000000013', 'Stary');
 const YOUNG = person(madeAgo(2), 'Nowy');
 const SECOND = person('200000000000000014', 'Bezplusa');
 const FRIEND2 = person('200000000000000015', 'Kolega');
-const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6' };
+const FRIEND3 = person('200000000000000016', 'Trzeci');
+const FRIEND4 = person('200000000000000017', 'Czwarty');
+const FRIEND_HOME = '10.9.0.1';
+const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Dinnerbone: '61699b2ed3274a019f1e0ea8c3f06bc6' };
 
 let fakes;
 let site;
@@ -47,7 +52,13 @@ test.before(async () => {
   fakes = await startFakes();
   guild = new FakeGuild({ ownerId: OWNER.id });
   db.guild(guild.id);
-  for (const u of [REFERRER, FRIEND, OLD, SECOND, FRIEND2]) guild.addMember(u.id);
+  for (const u of [REFERRER, FRIEND, OLD, SECOND, FRIEND2, FRIEND3, FRIEND4]) guild.addMember(u.id);
+  // Mojang's answer to a Minecraft sign-in token: tok-<nick> is that account's, anything else is refused.
+  launcherApi.setProfileFetch(async (url, opts) => {
+    const nick = /^Bearer tok-(\w+)$/.exec(opts?.headers?.authorization ?? '')?.[1];
+    const hit = nick && Object.keys(MC).find((n) => n.toLowerCase() === nick);
+    return hit ? { ok: true, status: 200, json: async () => ({ id: MC[hit], name: hit }) } : { ok: false, status: 401, json: async () => ({}) };
+  });
   env.plusPrivateKey = crypto.generateKeyPairSync('ed25519').privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
   hammerplus.setFetch(async (url) => {
     const nick = decodeURIComponent(String(url).split('/').pop());
@@ -74,6 +85,7 @@ test.before(async () => {
   webStore.setPlusPlans([{ id: 'p30', name: 'Hammer+ na 30 dni', days: 30, price: 1500 }]);
 });
 test.after(() => {
+  launcherApi.setProfileFetch(null);
   site?.close();
   fakes?.server.close();
 });
@@ -117,6 +129,13 @@ async function call(method, pathname, { sid = '', body, origin = base, headers =
   return { status: res.status, body: parsed, headers: res.headers };
 }
 const page = async (sid) => (await call('GET', '/api/shop/referrals', { sid })).body;
+/** The launcher's POST welcome right after a Microsoft sign-in, from the address `from`. */
+const welcome = (token, from) => call('POST', '/api/launcher/welcome', { origin: '', headers: { 'x-forwarded-for': from, 'user-agent': 'Hammer-Launcher/2.12.0', ...(token && { 'x-minecraft-token': token }) } });
+/** Waits (up to 3 s) for what happens in the background after an answer: a reward, its DM. */
+async function until(check) {
+  for (let i = 0; i < 150 && !check(); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(check(), 'it happened in time');
+}
 const dmsTo = (id) => guild.dms.filter((d) => d.to === id).map((d) => textOf(d.payload));
 
 async function buyPlus(sid, nick) {
@@ -167,7 +186,7 @@ test('downloading from the website needs a Discord sign-in – the sign-in ends 
 });
 
 test('a personal link: stable per account, remembered for 30 days, counted only at a friend\'s very first sign-in', async () => {
-  assert.deepEqual(await page(''), { signedIn: false, rewardDays: 7, authReady: true });
+  assert.deepEqual(await page(''), { signedIn: false, rewardDays: 1, authReady: true });
   sids.referrer = await signIn(REFERRER);
   const mine = await page(sids.referrer);
   assert.equal(mine.signedIn, true);
@@ -175,7 +194,7 @@ test('a personal link: stable per account, remembered for 30 days, counted only 
   assert.ok(code, mine.link);
   assert.equal(mine.link, `${base}/r/${code}`);
   assert.equal((await page(sids.referrer)).link, mine.link, 'always the same link');
-  assert.deepEqual(mine.stats, { invited: 0, downloaded: 0, bought: 0, earned: 0, balance: 0 });
+  assert.deepEqual(mine.stats, { invited: 0, downloaded: 0, joined: 0, earned: 0, balance: 0 });
 
   // The link: a 30-day cookie and the launcher page.
   const visit = await call('GET', `/r/${code}`);
@@ -209,52 +228,108 @@ test('a personal link: stable per account, remembered for 30 days, counted only 
   assert.equal(referrals.onFirstSignIn(FRIEND, otherCode), 'taken');
   assert.equal(webStore.referralOf(FRIEND.id).by, REFERRER.id);
 
-  // The friend downloads the launcher → the referrer's card shows it.
-  await call('GET', '/download', { sid: sids.friend });
-  assert.deepEqual((await page(sids.referrer)).stats, { invited: 1, downloaded: 1, bought: 0, earned: 0, balance: 0 });
+  // The friend downloads the launcher → the referrer's card shows it; the address waits for the launcher sign-in.
+  await call('GET', '/download', { sid: sids.friend, headers: { 'x-forwarded-for': FRIEND_HOME } });
+  assert.deepEqual((await page(sids.referrer)).stats, { invited: 1, downloaded: 1, joined: 0, earned: 0, balance: 0 });
+  assert.equal(JSON.stringify(webStore._state().referrals).includes(FRIEND_HOME), false, 'the address itself is never stored');
 });
 
-test('a friend\'s first Hammer+ → +7 days on the referrer\'s running Hammer+: a new code by DM, on the page, the role kept', async () => {
+test('the friend signs in in the launcher from where they downloaded it → +1 day on the referrer\'s running Hammer+, exactly', async () => {
   await buyPlus(sids.referrer, 'Steve');
   const before = hammerplus.runningUntil(guild.id, MC.Steve);
   assert.ok(before > Date.now() / 1000 + 29 * DAY);
   const roleOf = () => guild.roles.cache.find((r) => r.name === '💎 Hammer+');
   const dmsBefore = dmsTo(REFERRER.id).length;
 
-  await buyPlus(sids.friend, 'Alex');
-  // The time reaches the launcher like a second purchase: a new code for the same account, the old time plus 7 days.
+  // The launcher, right after the Microsoft sign-in: the Minecraft sign-in is checked at Mojang (never stored).
+  assert.equal((await welcome('', FRIEND_HOME)).status, 400, 'no Minecraft sign-in, no answer');
+  assert.equal((await welcome('tok-zly', FRIEND_HOME)).status, 401, 'Mojang said no');
+  const hi = await welcome('tok-alex', FRIEND_HOME);
+  assert.deepEqual([hi.status, hi.body], [200, { counted: true }]);
+  // The time reaches the launcher like a second purchase: a new code for the same account, ending exactly a day later.
+  await until(() => hammerplus.runningUntil(guild.id, MC.Steve) !== before);
   const after = hammerplus.runningUntil(guild.id, MC.Steve);
-  assert.ok(after >= before + 7 * DAY && after <= before + 8 * DAY, `${after - before}s more`);
+  assert.equal(after, before + DAY, 'exactly one day more – no rounding up');
   const record = hammerplus.codes(guild.id).at(-1);
   assert.deepEqual([record.mc, record.source, record.discordId, record.by], [MC.Steve, 'referral', REFERRER.id, null]);
+  await until(() => dmsTo(REFERRER.id).length > dmsBefore);
   const dm = dmsTo(REFERRER.id).slice(dmsBefore).join('\n');
-  assert.match(dm, /Twój znajomy kupił Hammer\+ – dostajesz \+7 dni!/);
+  assert.match(dm, /Twój znajomy zalogował się w Hammer Launcherze – dostajesz \+1 dzień Hammer\+!/);
+  assert.match(dm, /ma już doliczony 1 dzień/);
   assert.match(dm, /Zastąpi poprzedni kod/);
   const code = /HP1\.[\w-]+\.[\w-]+/.exec(dm)[0];
   assert.deepEqual([plus.verify(code).mc, plus.verify(code).exp], [MC.Steve, after]);
   assert.ok(guild.members.cache.get(REFERRER.id).roles.cache.has(roleOf().id), 'the 💎 Hammer+ role stays');
-  // The card: one friend who bought, 7 days earned, nothing to claim – and the same code again.
+  // The card: one friend who signed in, 1 day earned, nothing to claim – and the same code again.
   const card = await page(sids.referrer);
-  assert.deepEqual(card.stats, { invited: 1, downloaded: 1, bought: 1, earned: 7, balance: 0 });
+  assert.deepEqual(card.stats, { invited: 1, downloaded: 1, joined: 1, earned: 1, balance: 0 });
   assert.deepEqual([card.latest.code, card.latest.nick, card.latest.until], [code, 'Steve', after * 1000]);
-  assert.doesNotMatch(JSON.stringify(webStore._state()), /HP1\./, 'no code is stored');
+  assert.doesNotMatch(JSON.stringify(webStore._state()), /HP1\.|tok-alex/, 'no code and no sign-in token is stored');
 
-  // Only the first purchase counts.
+  // Once per friend and once per Minecraft account: the same sign-in again, another account from that address.
+  assert.deepEqual((await welcome('tok-alex', FRIEND_HOME)).body, { counted: true });
+  const other = await welcome('tok-notch', FRIEND_HOME);
+  assert.equal(other.body.counted, false);
+  assert.match(other.body.ticket, /^[\w-]+\.[\w-]{43}$/);
+  // A purchase earns nothing any more – only counted for the admin panel.
   await buyPlus(sids.friend, 'Alex');
-  assert.equal((await page(sids.referrer)).stats.earned, 7);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await page(sids.referrer)).stats.earned, 1);
   assert.equal(hammerplus.runningUntil(guild.id, MC.Steve), after);
+  assert.ok(webStore.referralOf(FRIEND.id).boughtAt);
+  // Every reward adds exactly one day, also hours later – the time already counted is never given back.
+  await referralsBot.onLauncherSignIn(REFERRER.id, '200000000000000099', { mc: MC.Jeb, name: 'Jeb' }, Date.now() + 10 * 3600_000);
+  assert.equal(hammerplus.runningUntil(guild.id, MC.Steve), after + DAY);
+  // One of the referrer's own Minecraft accounts earns nothing.
+  assert.equal(await referralsBot.onLauncherSignIn(REFERRER.id, '200000000000000098', { mc: MC.Steve, name: 'Steve' }), 'own');
+  assert.equal(hammerplus.runningUntil(guild.id, MC.Steve), after + DAY);
+  webStore.addReferralDays(REFERRER.id, -1); // (the extra day of this check is not a friend's)
 });
 
-test('no Hammer+ yet: the days wait as a balance and are claimed on the page with a Minecraft nick', async () => {
+test('another address: the launcher gets a ticket, the friend confirms on the page – the days wait as a balance and are claimed with a nick', async () => {
   const ref = `hs_ref=${/\/r\/(\w+)$/.exec((await page(sids.second)).link)[1]}`;
   sids.friend2 = await signIn(FRIEND2, { ref });
-  await buyPlus(sids.friend2, 'Jeb');
-  let card = await page(sids.second);
-  assert.deepEqual(card.stats, { invited: 1, downloaded: 0, bought: 1, earned: 7, balance: 7 });
-  assert.equal(card.latest, null);
-  assert.match(dmsTo(SECOND.id).join('\n'), /dostajesz \+7 dni![\s\S]*Masz \*\*7 dni Hammer\+\*\* do odebrania/);
+  sids.friend3 = await signIn(FRIEND3, { ref });
+  await call('GET', '/download', { sid: sids.friend2, headers: { 'x-forwarded-for': '10.20.0.5' } });
+  // Signed in in the launcher on another network: nothing counts yet – a ticket for the friend's „Potwierdź”.
+  const hi = await welcome('tok-jeb', '10.30.0.9');
+  assert.equal(hi.body.counted, false);
+  const ticket = hi.body.ticket;
+  assert.deepEqual(referrals.readTicket(ticket), { mc: MC.Jeb, name: 'Jeb' });
+  assert.equal(referrals.readTicket(ticket, Date.now() + 8 * DAY * 1000), null, 'a week, then it is gone');
+  assert.equal(referrals.readTicket(ticket.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'))), null, 'a changed ticket');
+  assert.equal(referrals.readTicket(`${Buffer.from(JSON.stringify({ mc: MC.Notch, n: 'Notch', e: 9e9 })).toString('base64url')}.${ticket.split('.')[1]}`), null, 'a made-up one');
 
-  // Signed in, from this site only, a real nick, an account without Hammer+ forever.
+  // Signed in, from this site only, a ticket made here, a referred friend who downloaded the launcher.
+  const confirm = (sid, body, origin) => call('POST', '/api/shop/referrals/confirm', { sid, body, ...(origin && { origin }) });
+  assert.equal((await confirm('', { ticket })).status, 401);
+  assert.equal((await confirm(sids.friend2, { ticket }, 'https://evil.example')).status, 403);
+  const bad = await confirm(sids.friend2, { ticket: 'zly.bilet' });
+  assert.deepEqual([bad.status, /nieprawidłowy albo wygasł/.test(bad.body.error)], [400, true]);
+  const stranger = await confirm(sids.owner, { ticket });
+  assert.deepEqual([stranger.status, /nie ma zaproszenia od znajomego/.test(stranger.body.error)], [409, true]);
+  const notYet = await confirm(sids.friend3, { ticket });
+  assert.deepEqual([notYet.status, /Najpierw pobierz Hammer Launchera/.test(notYet.body.error)], [409, true]);
+  const counted = await confirm(sids.friend2, { ticket });
+  assert.deepEqual([counted.status, counted.body], [200, { ok: true, nick: 'Jeb', rewardDays: 1 }]);
+  await until(() => (webStore.referralOf(SECOND.id)?.balance ?? 0) === 1);
+  const twice = await confirm(sids.friend2, { ticket });
+  assert.deepEqual([twice.status, /już się liczy/.test(twice.body.error)], [409, true]);
+  // The Minecraft account counted now: the friend's next launcher sign-in with it says so.
+  assert.deepEqual((await welcome('tok-jeb', '10.30.0.9')).body, { counted: true });
+  // A third friend who downloads later cannot use a Minecraft account that counted already.
+  await call('GET', '/download', { sid: sids.friend3, headers: { 'x-forwarded-for': '10.20.0.6' } });
+  const used = await confirm(sids.friend3, { ticket });
+  assert.deepEqual([used.status, /To konto Minecraft już raz liczyło się/.test(used.body.error)], [409, true]);
+
+  // SECOND has no Hammer+: the day waits as a balance.
+  let card = await page(sids.second);
+  assert.deepEqual(card.stats, { invited: 2, downloaded: 2, joined: 1, earned: 1, balance: 1 });
+  assert.equal(card.latest, null);
+  await until(() => dmsTo(SECOND.id).length > 0);
+  assert.match(dmsTo(SECOND.id).join('\n'), /dostajesz \+1 dzień Hammer\+![\s\S]*Masz \*\*1 dzień Hammer\+\*\* do odebrania/);
+
+  // Claimed on the page: signed in, from this site only, a real nick, an account without Hammer+ forever.
   assert.equal((await call('POST', '/api/shop/referrals/claim', { body: { nick: 'Steve' } })).status, 401);
   assert.equal((await call('POST', '/api/shop/referrals/claim', { sid: sids.second, origin: 'https://evil.example', body: { nick: 'Steve' } })).status, 403);
   const wrong = await call('POST', '/api/shop/referrals/claim', { sid: sids.second, body: { nick: 'NikogoTakiego' } });
@@ -264,40 +339,44 @@ test('no Hammer+ yet: the days wait as a balance and are claimed on the page wit
   const forever = await call('POST', '/api/shop/referrals/claim', { sid: sids.second, body: { nick: 'Notch' } });
   assert.equal(forever.status, 400);
   assert.match(forever.body.error, /ma już Hammer\+ na zawsze/);
-  assert.equal((await page(sids.second)).stats.balance, 7, 'nothing was taken');
+  assert.equal((await page(sids.second)).stats.balance, 1, 'nothing was taken');
 
-  // Alex has Hammer+ (bought by a friend above): the 7 days are added after it, in one new code.
+  // Alex has Hammer+ (bought by the friend above): the day is added after it, in one new code – exactly a day later.
   const alexUntil = hammerplus.runningUntil(guild.id, MC.Alex);
   const claimed = await call('POST', '/api/shop/referrals/claim', { sid: sids.second, body: { nick: 'alex' } });
   assert.equal(claimed.status, 200, JSON.stringify(claimed.body));
-  assert.deepEqual([claimed.body.nick, claimed.body.days, claimed.body.stats.balance], ['Alex', 7, 0]);
+  assert.deepEqual([claimed.body.nick, claimed.body.days, claimed.body.stats.balance], ['Alex', 1, 0]);
   const payload = plus.verify(claimed.body.code);
   assert.equal(payload.mc, MC.Alex);
-  assert.ok(payload.exp >= alexUntil + 7 * DAY && payload.exp <= alexUntil + 8 * DAY);
+  assert.equal(payload.exp, alexUntil + DAY);
   assert.equal(claimed.body.until, payload.exp * 1000);
-  assert.match(dmsTo(SECOND.id).at(-1), /Odebrano 7 dni Hammer\+[\s\S]*HP1\./);
+  assert.match(dmsTo(SECOND.id).at(-1), /Odebrano 1 dzień Hammer\+[\s\S]*HP1\./);
   assert.equal(/HP1\.[\w-]+\.[\w-]+/.exec(dmsTo(SECOND.id).at(-1))[0], claimed.body.code, 'the DM and the page show one code');
   assert.ok(guild.members.cache.get(SECOND.id).roles.cache.has(guild.roles.cache.find((r) => r.name === '💎 Hammer+').id), 'the 💎 Hammer+ role');
   card = await page(sids.second);
   assert.deepEqual([card.stats.balance, card.latest.code], [0, claimed.body.code]);
-  const twice = await call('POST', '/api/shop/referrals/claim', { sid: sids.second, body: { nick: 'Alex' } });
-  assert.equal(twice.status, 409);
+  const again = await call('POST', '/api/shop/referrals/claim', { sid: sids.second, body: { nick: 'Alex' } });
+  assert.equal(again.status, 409);
   // The next reward of somebody whose Hammer+ now runs on a Discord-tied account goes straight onto it.
-  assert.equal(require('../src/features/referrals').accountOf(guild.id, SECOND.id).mc, MC.Alex);
+  assert.equal(referralsBot.accountOf(guild.id, SECOND.id).mc, MC.Alex);
 });
 
 test('the admin panel: the programme\'s totals and the accounts that brought the most people', async () => {
   const overview = await call('GET', '/api/admin/referrals', { sid: sids.owner });
   assert.equal(overview.status, 200);
-  assert.deepEqual([overview.body.invited, overview.body.downloaded, overview.body.bought, overview.body.earned, overview.body.balance], [2, 1, 2, 14, 0]);
-  assert.deepEqual(overview.body.top.map((t) => [t.name, t.invited, t.bought, t.earned]), [['Polecajacy', 1, 1, 7], ['Bezplusa', 1, 1, 7]]);
+  assert.deepEqual([overview.body.invited, overview.body.downloaded, overview.body.joined, overview.body.bought, overview.body.earned, overview.body.balance], [3, 3, 2, 1, 2, 0]);
+  assert.deepEqual(overview.body.top.map((t) => [t.name, t.invited, t.joined, t.earned]), [['Bezplusa', 2, 1, 1], ['Polecajacy', 1, 1, 1]]);
   assert.equal((await call('GET', '/api/admin/referrals', { sid: sids.friend })).status, 403);
-  // Everything survives a restart (data/web.json).
+  // Everything survives a restart (data/web.json) – also a download still waiting for its launcher sign-in.
   webStore.flush();
   webStore.load();
   assert.equal(webStore.referralOf(FRIEND.id).by, REFERRER.id);
   assert.equal(webStore.referrerOf(webStore.referralCode(REFERRER.id)), REFERRER.id);
-  assert.deepEqual(webStore.referralStats(SECOND.id), { invited: 1, downloaded: 0, bought: 1, earned: 7, balance: 0 });
+  assert.deepEqual(webStore.referralStats(SECOND.id), { invited: 2, downloaded: 2, joined: 1, earned: 1, balance: 0 });
+  assert.deepEqual((await welcome('tok-steve', '10.20.0.6')).body, { counted: true }, 'FRIEND3\'s download from before the restart');
+  // Zeroing the statistics keeps what the programme works from: a friend who downloaded can still confirm.
+  webStore.resetStats();
+  assert.equal(webStore.hasDownloaded(FRIEND2.id), true);
   // /hammerplus list says where a reward code came from.
   assert.match(hammerplus.line(hammerplus.recent(guild.id, 5).find((r) => r.source === 'referral')), /nagroda za polecenie dla <@\d+>/);
 });
@@ -363,14 +442,16 @@ test('the real page: signed out it asks for Discord to download; signed in it do
       }
       // Signed in as somebody with friends, a reward code and days to claim: the card.
       webStore.addReferralDays(REFERRER.id, 7, { earned: false, balance: true });
+      // (and opened from the launcher's „Potwierdź” with a ticket that does not work: the page says so, the address is clean)
       fakes.state.user = REFERRER;
       await tab.goto(`${base}/api/shop/auth/start?next=polecaj`);
       await tab.locator('#ref-in').waitFor();
       assert.equal(new URL(tab.url()).pathname + new URL(tab.url()).search, '/launcher/polecaj', 'back on the referral page, the address clean');
       assert.match(await tab.locator('#ref-link').inputValue(), new RegExp(`^${base}/r/[a-z2-9]{8}$`));
-      assert.equal(await tab.locator('#ref-bought').textContent(), '1');
+      assert.equal(await tab.locator('#ref-joined').textContent(), '1');
+      assert.equal(await tab.locator('#ref-joined-l').textContent(), 'zalogowała się w launcherze');
       assert.equal(await tab.locator('#ref-invited-l').textContent(), 'osoba z Twojego linku');
-      assert.equal(await tab.locator('#ref-earned-l').textContent(), 'dni zdobytych');
+      assert.equal(await tab.locator('#ref-earned-l').textContent(), 'dzień zdobyty');
       await tab.locator('#ref-claim').waitFor();
       assert.match(await tab.locator('#ref-balance').textContent(), /Masz 7 dni Hammer\+ do odebrania/);
       assert.equal(await tab.locator('#ref-result .code').count(), 1, 'the reward code is shown again');
@@ -389,6 +470,28 @@ test('the real page: signed out it asks for Discord to download; signed in it do
       assert.deepEqual(problems, []);
       await context.close();
     }
+    // „Potwierdź” from the launcher, opened signed out: the page asks for Discord, keeps the ticket through the sign-in
+    // and confirms right after it.
+    sids.friend4 = await signIn(FRIEND4, { ref: `hs_ref=${webStore.referralCode(REFERRER.id)}` });
+    await call('GET', '/download', { sid: sids.friend4 });
+    const ticket = referrals.makeTicket({ mc: MC.Dinnerbone, name: 'Dinnerbone' });
+    const confirmTab = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    const confirmProblems = [];
+    confirmTab.on('pageerror', (e) => confirmProblems.push(`pageerror: ${e.message}`));
+    confirmTab.on('console', (m) => m.type() === 'error' && confirmProblems.push(`console: ${m.text()}`));
+    await confirmTab.goto(`${base}/launcher/polecaj?potwierdz=${encodeURIComponent(ticket)}`);
+    await confirmTab.locator('#ref-confirm', { hasText: 'Zaloguj się przez Discord' }).waitFor();
+    assert.equal(new URL(confirmTab.url()).search, '', 'the ticket is not left in the address');
+    fakes.state.user = FRIEND4;
+    await confirmTab.locator('#ref-login').click();
+    await confirmTab.locator('#ref-confirm.ok').waitFor();
+    assert.match(await confirmTab.locator('#ref-confirm').textContent(), /Gotowe! Twoje logowanie w Hammer Launcherze \(konto Dinnerbone\) się liczy – znajomy, który Cię zaprosił, dostał \+1 dzień Hammer\+/);
+    assert.ok(webStore.referralOf(FRIEND4.id).launcherAt, 'counted');
+    if (shots) await confirmTab.screenshot({ path: `${shots}/polecaj-potwierdzone-390.png` });
+    await confirmTab.reload();
+    await confirmTab.locator('#ref-in').waitFor();
+    assert.equal(await confirmTab.locator('#ref-confirm').isHidden(), true, 'said once – a refresh does not send it again');
+    assert.deepEqual(confirmProblems, []);
     // The admin panel's Hammer+ tab: the programme in numbers.
     const panel = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
     fakes.state.user = OWNER;

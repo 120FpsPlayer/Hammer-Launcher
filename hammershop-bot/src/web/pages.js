@@ -67,7 +67,7 @@ const PAGES = [
   {
     id: 'polecaj', slug: 'polecaj', file: 'polecaj.html',
     title: `Zaproś znajomego – ${BRAND}`,
-    description: 'Wyślij znajomemu swój link do Hammer Launchera. Za każdego, kto kupi Hammer+, dostajesz 7 dni Hammer+ za darmo.',
+    description: 'Wyślij znajomemu swój link do Hammer Launchera. Za każdego, kto pobierze z niego launcher i się w nim zaloguje, dostajesz 1 dzień Hammer+ za darmo.',
   },
   {
     id: 'aktualnosci', slug: 'aktualnosci', file: 'aktualnosci.html',

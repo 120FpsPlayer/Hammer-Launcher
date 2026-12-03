@@ -458,8 +458,12 @@ if (!app.requestSingleInstanceLock()) {
       const account = await s().accounts.login();
       s().settings.set({ selectedAccount: account.id });
       s().plus.refresh(); // Hammer+ follows the account
+      s().referral.signedIn(account.id); // „Zaproś znajomego”: the website hears of the sign-in (in the background)
       return account;
     });
+    handle('referral:status', () => s().referral.status());
+    handle('referral:confirm', () => s().referral.confirm());
+    handle('referral:check', () => s().referral.check());
     handle('accounts:remove', (id) => {
       s().accounts.remove(id);
       if (s().settings.get().selectedAccount === id) s().settings.set({ selectedAccount: s().accounts.list()[0]?.id ?? null });
@@ -716,6 +720,8 @@ if (!app.requestSingleInstanceLock()) {
     services.selfUpdate.start(); // the launcher's own update: a first look a few seconds from now, then every hour
     services.updates.start(); // mod updates: a quiet look shortly after the start, then every six hours
     services.news.start(); // the shop's news and messages: a quiet look every ten minutes
+    // „Zaproś znajomego”: a sign-in the website did not hear of (offline then) is told now – a little after the start.
+    setTimeout(() => services.referral.retry().catch(() => null), 20_000).unref?.();
   });
 
   // „Zamknij launcher” (tray), Cmd+Q, the last window closed: a world backup still being packed is finished first – at

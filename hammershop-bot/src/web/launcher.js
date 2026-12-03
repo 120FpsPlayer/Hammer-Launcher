@@ -33,6 +33,11 @@
  *                         "a game is running here" every two minutes while one runs, and false when it ends. `session`
  *                         is a random id made for that one game session – no account, no name. Kept in memory for five
  *                         minutes, never written down: the „Gra teraz” stat channel on Discord counts them.
+ *   POST welcome          header X-Minecraft-Token = the account's own Minecraft sign-in (checked with Mojang, never
+ *                         stored) → { counted: true } | { counted: false, ticket } – a launcher (2.12+) says it right
+ *                         after a Microsoft sign-in, once per account: „Zaproś znajomego” (src/web/referrals.js welcome)
+ *                         – a friend who downloaded the launcher from a referral link signed in in it now. `ticket` is
+ *                         for the friend's „Potwierdź” when the sign-in came from another address than the download.
  *
  * Bearer = a Hammer+ code (src/lib/plus.js) in "Authorization: Bearer HP1.…": its signature and expiry are checked with
  * the configured key, and the account is the Minecraft UUID inside it. Without a key those endpoints answer 503.
@@ -201,14 +206,16 @@ function plusRefresh(req, res, { send, fail, limited, freshCode }) {
   return send(res, 200, { code: fresh?.code ?? null, until: fresh?.until ?? null }, { 'cache-control': 'no-store' });
 }
 
-// ── Free capes without Hammer+: whose Minecraft sign-in is it? Asked at Mojang; only a hash of the token is kept, for a while. ──
-const signedIn = new Map(); // sha256(token) → { mc, until }
+// ── Free capes without Hammer+, „Zaproś znajomego”: whose Minecraft sign-in is it? Asked at Mojang; only a hash of the token is kept, for a while. ──
+const signedIn = new Map(); // sha256(token) → { mc, name, until }
 let profileFetch = (...a) => fetch(...a);
 const setProfileFetch = (fn) => (profileFetch = fn ?? ((...a) => fetch(...a)));
-async function minecraftAccount(token) {
+const minecraftAccount = async (token) => (await minecraftProfile(token)).mc;
+/** The Minecraft account behind a sign-in token → { mc, name }. Throws 401 (Mojang said no) / 503 (could not ask). */
+async function minecraftProfile(token) {
   const key = crypto.createHash('sha256').update(token).digest('hex');
   const known = signedIn.get(key);
-  if (known && known.until > Date.now()) return known.mc;
+  if (known && known.until > Date.now()) return { mc: known.mc, name: known.name };
   let res;
   try {
     res = await profileFetch(MOJANG_PROFILE, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
@@ -219,13 +226,14 @@ async function minecraftAccount(token) {
   const body = await res.json().catch(() => null);
   const mc = res.ok ? plus.normalizeUuid(body?.id) : null;
   if (!mc) throw problem(503, 'Nie udało się sprawdzić konta Minecraft – spróbuj ponownie za chwilę.');
+  const name = typeof body?.name === 'string' && /^\w{1,16}$/.test(body.name) ? body.name : '';
   if (signedIn.size > 5000) signedIn.clear();
-  signedIn.set(key, { mc, until: Date.now() + 10 * 60_000 });
-  return mc;
+  signedIn.set(key, { mc, name, until: Date.now() + 10 * 60_000 });
+  return { mc, name };
 }
 
 /** Which methods each path under /api/launcher/ takes. */
-const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET'] };
+const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET'], welcome: ['POST'] };
 
 // ── Who plays on Hammer Client right now: account → until when. Only in memory – gone with a restart, back within a minute. ──
 const present = new Map();
@@ -319,13 +327,13 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, welcome = () => ({ counted: false }) }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
   res.setHeader('access-control-allow-origin', '*');
   if (method === 'OPTIONS') {
-    return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token', 'access-control-max-age': '86400' });
+    return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, POST, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token', 'access-control-max-age': '86400' });
   }
   if (limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
   if (!Object.hasOwn(ROUTES, route)) return fail(res, 404, 'Nie znaleziono');
@@ -381,6 +389,14 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
 
   // A free cape without Hammer+: the account's own Minecraft sign-in proves whose cape it is.
   const minecraftToken = String(req.headers['x-minecraft-token'] ?? '').trim();
+
+  // „Zaproś znajomego”: the launcher signed in with this Minecraft account (src/web/referrals.js).
+  if (route === 'welcome') {
+    if (limited(req, 'launcher-welcome', 10)) return fail(res, 429, SLOW_DOWN);
+    if (!minecraftToken || minecraftToken.length > 4096) return fail(res, 400, 'Brakuje logowania Minecraft (nagłówek X-Minecraft-Token).');
+    const account = await minecraftProfile(minecraftToken);
+    return send(res, 200, await welcome(account, ip(req)), { 'cache-control': 'no-store' });
+  }
   if (route === 'cape' && minecraftToken && !req.headers.authorization) {
     if (limited(req, 'launcher-write', 30)) return fail(res, 429, SLOW_DOWN);
     if (minecraftToken.length > 4096) return fail(res, 400, 'Nieprawidłowe logowanie Minecraft.');

@@ -460,14 +460,22 @@ const allOrders = () => Object.values(state.orders).sort((a, b) => b.created - a
 // ── „Zaproś znajomego” – the referral programme (src/web/referrals.js, src/features/referrals.js) ──
 /*
  * referrals.codes[code]        = discordId – whose personal link /r/<code> it is
- * referrals.people[discordId]  = { code, by, at, downloads, downloadedAt, boughtAt, boughtOrder, earned, balance, rewards }
+ * referrals.people[discordId]  = { code, by, at, downloads, downloadedAt, launcherAt, launcherMc, boughtAt, boughtOrder,
+ *                                  earned, balance, rewards }
  *   code         their own link – made the first time they open their referral card, then always the same
  *   by, at       who referred them and when – set once, at their very first sign-in on the site, never changed
- *   downloads    how often they downloaded the installer while signed in (downloadedAt: the first time)
- *   boughtAt     their first paid Hammer+ (boughtOrder) – the moment their referrer earned the reward
+ *   downloads    how often they downloaded the installer while signed in (downloadedAt: the first time; installerAt:
+ *                the same, kept when the statistics are zeroed)
+ *   launcherAt   their first sign-in in Hammer Launcher that counted (launcherMc: the Minecraft account) – the moment
+ *                their referrer earned the reward (+1 day of Hammer+)
+ *   boughtAt     their first paid Hammer+ (boughtOrder) – only a number for the admin panel now, no reward
  *   earned       Hammer+ days earned as a referrer · balance: of those, the days not added to any Hammer+ yet
  *   rewards      codes issued from rewards [{ id, mc, nick, days, at, friend }] – what they were signed from, so the page
  *                can show them again (the code itself is never stored, like the orders' codes)
+ * referrals.minecraft[mc]      = discordId – a Minecraft account counts for one friend, once, for good
+ * referrals.pending            = [{ who, ip, at }] – downloads of referred friends who have not signed in in the launcher
+ *                                yet, kept 7 days; ip is a salted hash of the address (never the address itself)
+ * referrals.secret             – random, made once: the salt of those hashes and the key of the launcher's confirmation links
  */
 const REF_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'; // no 0/o, 1/l/i – easy to read and to type
 const REF_CODE = /^[a-hjkmnp-z2-9]{8}$/;
@@ -517,15 +525,78 @@ function countUserDownload(userId, now = Date.now()) {
   const person = refEntry(userId);
   person.downloads = (person.downloads ?? 0) + 1;
   person.downloadedAt ??= now;
+  person.installerAt ??= now; // the same, but not a statistic: „Wyzeruj statystyki” keeps it (the programme works from it)
   save();
 }
 
-/** The numbers on an account's referral card: how many came through its link, downloaded, bought; days earned / left. */
+/** This account downloaded the installer while signed in, at some point (also before the statistics were zeroed). */
+const hasDownloaded = (userId) => Boolean(referralOf(userId)?.installerAt || referralOf(userId)?.downloads > 0);
+
+/** The numbers on an account's referral card: how many came through its link, downloaded, signed in in the launcher; days earned / left. */
 function referralStats(userId) {
   const id = String(userId);
   const friends = Object.values(refs().people).filter((p) => p.by === id);
   const me = referralOf(id);
-  return { invited: friends.length, downloaded: friends.filter((p) => p.downloads > 0).length, bought: friends.filter((p) => p.boughtAt).length, earned: me?.earned ?? 0, balance: me?.balance ?? 0 };
+  return { invited: friends.length, downloaded: friends.filter((p) => p.downloads > 0).length, joined: friends.filter((p) => p.launcherAt).length, earned: me?.earned ?? 0, balance: me?.balance ?? 0 };
+}
+
+// ── The launcher sign-in that earns the reward: a referred friend's download, then their first sign-in in Hammer Launcher ──
+const PENDING_MS = 7 * 86_400_000;
+const MAX_PENDING = 5000;
+
+/** The programme's own random secret (hex) – made once, kept with the data. */
+function referralSecret() {
+  const r = refs();
+  if (typeof r.secret !== 'string' || r.secret.length < 32) {
+    r.secret = crypto.randomBytes(32).toString('hex');
+    save();
+  }
+  return r.secret;
+}
+
+/** The Discord account whose launcher sign-in this Minecraft account already counted for – null when it never did. */
+function launcherCounted(mc) {
+  const owner = refs().minecraft?.[String(mc)];
+  return typeof owner === 'string' ? owner : null;
+}
+
+const livePending = (now) => (refs().pending ?? []).filter((p) => p && now - p.at < PENDING_MS && !referralOf(p.who)?.launcherAt);
+
+/**
+ * A referred friend (signed in) downloaded the installer from `ip` (a hash) – remembered for 7 days, so their first
+ * sign-in in the launcher from the same address counts. → false when there is nothing to remember (not referred, or
+ * their sign-in counted already).
+ */
+function addPendingDownload(userId, ip, now = Date.now()) {
+  const friend = referralOf(userId);
+  if (!friend?.by || friend.launcherAt || !ip) return false;
+  const kept = livePending(now).filter((p) => !(p.who === String(userId) && p.ip === ip));
+  refs().pending = [...kept, { who: String(userId), ip, at: now }].slice(-MAX_PENDING);
+  save();
+  return true;
+}
+
+/** The newest download from `ip` (a hash) of a friend whose launcher sign-in has not counted yet – their Discord ID, or null. */
+function pendingDownloadAt(ip, now = Date.now()) {
+  if (!ip) return null;
+  return livePending(now).filter((p) => p.ip === ip).sort((a, b) => b.at - a.at)[0]?.who ?? null;
+}
+
+/**
+ * friendId signed in in Hammer Launcher with the Minecraft account mc – counted once per friend and once per Minecraft
+ * account, for good. → { referrer } when it counted now, else { reason: 'none' (not referred) | 'done' (their sign-in
+ * counted already) | 'minecraft' (that Minecraft account counted before) }.
+ */
+function countLauncher(friendId, mc, now = Date.now()) {
+  const friend = referralOf(friendId);
+  if (!friend?.by) return { reason: 'none' };
+  if (friend.launcherAt) return { reason: 'done' };
+  if (launcherCounted(mc)) return { reason: 'minecraft' };
+  Object.assign(friend, { launcherAt: now, launcherMc: String(mc) });
+  (refs().minecraft ??= {})[String(mc)] = String(friendId);
+  refs().pending = livePending(now);
+  save();
+  return { referrer: friend.by };
 }
 
 /** friendId's first paid Hammer+ → the ID of whoever referred them (once – null when nobody did, or it was not the first). */
@@ -564,20 +635,21 @@ function addReferralReward(userId, reward) {
   save();
 }
 
-/** For the admin panel: the totals and the accounts that brought the most people (who bought Hammer+ first). */
+/** For the admin panel: the totals and the accounts that brought the most people (who signed in in the launcher first). */
 function referralOverview(limit = 10) {
   const people = Object.entries(refs().people);
   const by = new Map();
   for (const [, p] of people) if (p.by) by.set(p.by, [...(by.get(p.by) ?? []), p]);
   const top = [...by.entries()]
-    .map(([id, friends]) => ({ id, name: state.users[id]?.name ?? state.users[id]?.username ?? null, invited: friends.length, downloaded: friends.filter((f) => f.downloads > 0).length, bought: friends.filter((f) => f.boughtAt).length, earned: referralOf(id)?.earned ?? 0, balance: referralOf(id)?.balance ?? 0 }))
-    .sort((a, b) => b.bought - a.bought || b.invited - a.invited)
+    .map(([id, friends]) => ({ id, name: state.users[id]?.name ?? state.users[id]?.username ?? null, invited: friends.length, downloaded: friends.filter((f) => f.downloads > 0).length, joined: friends.filter((f) => f.launcherAt).length, bought: friends.filter((f) => f.boughtAt).length, earned: referralOf(id)?.earned ?? 0, balance: referralOf(id)?.balance ?? 0 }))
+    .sort((a, b) => b.joined - a.joined || b.invited - a.invited)
     .slice(0, limit);
   const all = people.map(([, p]) => p);
   return {
     links: all.filter((p) => p.code).length,
     invited: all.filter((p) => p.by).length,
     downloaded: all.filter((p) => p.by && p.downloads > 0).length,
+    joined: all.filter((p) => p.by && p.launcherAt).length,
     bought: all.filter((p) => p.by && p.boughtAt).length,
     earned: all.reduce((s, p) => s + (p.earned ?? 0), 0),
     balance: all.reduce((s, p) => s + (p.balance ?? 0), 0),
@@ -685,7 +757,7 @@ function startOver() {
 }
 Object.assign(module.exports, { BACKUP_PREFIX, backupBeforeStart, startOver, freshSpare: keepSpare });
 
-Object.assign(module.exports, { siteUserExists, referralCode, referrerOf, referralOf, addReferral, countUserDownload, referralStats, referralPurchase, addReferralDays, takeReferralBalance, addReferralReward, referralOverview });
+Object.assign(module.exports, { siteUserExists, referralCode, referrerOf, referralOf, addReferral, countUserDownload, referralStats, hasDownloaded, referralSecret, launcherCounted, addPendingDownload, pendingDownloadAt, countLauncher, referralPurchase, addReferralDays, takeReferralBalance, addReferralReward, referralOverview });
 
 // ── The admin panel's „Ogłoszenia” tab: what it posted on Discord (#📢 ogłoszenia) ──
 /*

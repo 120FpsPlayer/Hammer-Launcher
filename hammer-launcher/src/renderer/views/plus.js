@@ -251,16 +251,53 @@
     return box;
   }
 
-  /* ── „Zaproś znajomego”: the referral programme lives on the launcher's page of the website (its #polecaj card) ── */
-  /** The card for everybody, with Hammer+ or without: the link and the numbers are on the website. Only for an https site. */
+  /* ── „Zaproś znajomego”: the referral programme lives on the launcher's page of the website (/polecaj) ── */
+  /**
+   * The card for everybody, with Hammer+ or without: the link and the numbers are on the website. Only for an https
+   * site. Below them, while the selected account has a ticket (referral.js – its sign-in here came from another network
+   * than the download), „Potwierdź”: the website's page where the friend confirms the launcher is theirs.
+   */
   function referralCard(website) {
     if (!/^https:\/\/[^\s/]+/.test(website)) return null;
+    const confirmBox = h('div.refer-confirm', { hidden: true });
+    function drawConfirm(st) {
+      if (!st?.confirm) return void (clear(confirmBox), (confirmBox.hidden = true));
+      const go = h('button.btn.sm', { type: 'button' }, icon('external'), st.opened ? 'Otwórz ponownie' : 'Potwierdź');
+      go.onclick = () =>
+        HS.busy(go, async () => {
+          const url = await api.referral.confirm();
+          if (!url) return void drawConfirm({ confirm: false });
+          HS.open(url);
+          drawConfirm({ confirm: true, opened: true });
+        });
+      const check = st.opened ? h('button.btn.sm.ghost', { type: 'button' }, icon('refresh'), 'Sprawdź') : null;
+      if (check) {
+        check.onclick = () =>
+          HS.busy(check, async () => {
+            const after = await api.referral.check();
+            if (after?.confirm) return void HS.toast('info', 'Strona jeszcze tego nie widzi. Potwierdź na stronie, a potem kliknij „Sprawdź” jeszcze raz.');
+            HS.toast('success', 'Gotowe – znajomy, który Cię zaprosił, dostał swój dzień Hammer+.');
+            drawConfirm(after);
+          });
+      }
+      confirmBox.hidden = false;
+      clear(
+        confirmBox,
+        h('b', 'Pobrałeś launcher z linku znajomego?'),
+        h('small', st.opened ? 'Na stronie zaloguj się przez Discord tym samym kontem, którym pobierałeś launcher, i potwierdź. Potem kliknij „Sprawdź”.' : 'Potwierdź to na stronie – znajomy dostanie za Ciebie 1 dzień Hammer+. Wystarczy zalogować się przez Discord tym samym kontem, którym pobierałeś launcher.'),
+        h('div.row', go, check),
+      );
+    }
+    Promise.resolve()
+      .then(() => api.referral?.status())
+      .then(drawConfirm, () => null);
     return h(
       'section.card.refer-card',
       h('div.card-head', icon('user-plus'), h('h2', 'Zaproś znajomego')),
-      h('p', { style: { fontSize: '13.5px', fontWeight: '600', marginBottom: '6px' } }, '+7 dni Hammer+ za każdego znajomego, który kupi Hammer+.'),
-      h('p.muted', { style: { fontSize: '12.5px', marginBottom: '12px' } }, 'Twój link znajdziesz na stronie launchera. Znajomy pobiera z niego launcher, a gdy kupi Hammer+, dostajesz 7 dni za darmo.'),
-      h('button.btn', { type: 'button', onclick: () => HS.open(`${website}/launcher#polecaj`) }, icon('external'), 'Mój link polecający'),
+      h('p', { style: { fontSize: '13.5px', fontWeight: '600', marginBottom: '6px' } }, '+1 dzień Hammer+ za każdego znajomego, który pobierze launcher z Twojego linku i się w nim zaloguje.'),
+      h('p.muted', { style: { fontSize: '12.5px', marginBottom: '12px' } }, 'Twój link znajdziesz na stronie launchera. Dni się sumują – 10 znajomych to 10 dni Hammer+ za darmo.'),
+      h('button.btn', { type: 'button', onclick: () => HS.open(`${website}/launcher/polecaj`) }, icon('external'), 'Mój link polecający'),
+      confirmBox,
     );
   }
 

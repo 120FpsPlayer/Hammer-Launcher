@@ -40,6 +40,7 @@ const { createSkins, MAX_LIBRARY, PLUS_LIBRARY } = require('./skins');
 const { createPlus, cleanUuid } = require('./plus');
 const { createShopApi } = require('./shopapi');
 const { createPlaying } = require('./playing');
+const { createReferral } = require('./referral');
 const cloudSync = require('./cloud');
 const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require('./background');
 const { loadCapes, CUSTOM: CUSTOM_CAPE } = require('./capes');
@@ -157,6 +158,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const games = new GameManager(launchFn ? { launchFn } : {});
   // „Gra teraz” on the Discord server: a random id per game session tells the website a game runs here (playing.js).
   const playingNow = createPlaying({ games, shop });
+  // „Zaproś znajomego”: a Microsoft sign-in on this launcher is told to the website (referral.js).
+  const referralSync = createReferral({ file: path.join(root, 'welcome.json'), accounts, shop, website: config.website, now });
   const community = createCommunity({ config, fetchFn });
   const busy = new Set(); // instances being prepared
   let longTasks = 0; // tasks with a progress bar that are running now (withProgress / withSteps)
@@ -1256,6 +1259,21 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
 
   return {
     playingNow,
+    /**
+     * „Zaproś znajomego”: signedIn(id) right after a Microsoft sign-in, retry() at start, and for the Hammer+ card
+     * status() / confirm() / check() of the selected account – see referral.js. Nothing here throws or blocks.
+     */
+    referral: {
+      signedIn: (id) => referralSync.signedIn(id),
+      retry: () => referralSync.retry(allAccounts().map((a) => a.id)),
+      status: () => (selectedAccount() ? referralSync.status(selectedAccount().id) : { confirm: false }),
+      confirm: () => (selectedAccount() ? referralSync.confirm(selectedAccount().id) : null),
+      check: async () => {
+        const account = selectedAccount();
+        if (account) await referralSync.check(account.id);
+        return account ? referralSync.status(account.id) : { confirm: false };
+      },
+    },
     paths,
     settings,
     instances: {

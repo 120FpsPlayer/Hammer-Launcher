@@ -762,6 +762,12 @@ function mock() {
         return { installed: [...added, 'Fabric API'], skipped: [], warnings: [], missing: b.mods.filter((m) => m[2] === 0).map((m) => m[0]) };
       },
     },
+    // „Zaproś znajomego”: the card's „Potwierdź” (a sign-in from another network than the download) – shown in the preview.
+    referral: {
+      status: async () => ({ confirm: true, opened: Boolean(window.__refOpened) }),
+      confirm: async () => ((window.__refOpened = true), 'https://hammerclient.com/launcher/polecaj?potwierdz=podglad'),
+      check: async () => (await wait(300), { confirm: true, opened: true }),
+    },
     plus: {
       status: async () => plusStatus(),
       activate: async (code) => {

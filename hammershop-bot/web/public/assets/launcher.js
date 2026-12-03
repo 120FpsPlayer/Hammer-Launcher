@@ -623,7 +623,7 @@
       }
       $('ref-link').value = new URL(r.link, location.origin).href;
       var st = r.stats;
-      [['invited', pl(st.invited, 'osoba', 'osoby', 'osób') + ' z Twojego linku'], ['downloaded', pl(st.downloaded, 'pobrała', 'pobrały', 'pobrało') + ' launcher'], ['bought', pl(st.bought, 'kupiła', 'kupiły', 'kupiło') + ' Hammer+'], ['earned', pl(st.earned, 'dzień zdobyty', 'dni zdobyte', 'dni zdobytych')]].forEach(function (x) {
+      [['invited', pl(st.invited, 'osoba', 'osoby', 'osób') + ' z Twojego linku'], ['downloaded', pl(st.downloaded, 'pobrała', 'pobrały', 'pobrało') + ' launcher'], ['joined', pl(st.joined, 'zalogowała', 'zalogowały', 'zalogowało') + ' się w launcherze'], ['earned', pl(st.earned, 'dzień zdobyty', 'dni zdobyte', 'dni zdobytych')]].forEach(function (x) {
         $('ref-' + x[0]).textContent = String(st[x[0]]);
         $('ref-' + x[0] + '-l').textContent = x[1];
       });
@@ -635,6 +635,41 @@
       if (r.latest && r.latest.code) box.appendChild(rewardCard(r.latest, false));
       box.hidden = !box.children.length;
     }).catch(function () { /* the card stays as it is */ });
+  }
+  /*
+   * „Potwierdź” from Hammer Launcher: /polecaj?potwierdz=<ticket> – the friend says the launcher is theirs, so their
+   * sign-in in it counts for whoever invited them. The ticket waits in the tab (sessionStorage) through a Discord sign-in.
+   */
+  var CONFIRM_KEY = 'hs_ref_confirm';
+  function confirmTicket() {
+    try {
+      var fromLink = params.get('potwierdz');
+      if (fromLink) sessionStorage.setItem(CONFIRM_KEY, fromLink);
+      return sessionStorage.getItem(CONFIRM_KEY);
+    } catch (e) {
+      return params.get('potwierdz'); // private mode: only while the address still has it
+    }
+  }
+  function confirmLauncher(signedIn) {
+    var ticket = confirmTicket();
+    var box = $('ref-confirm');
+    if (!ticket || !box) return null;
+    var say = function (kind, text) { box.className = 'notice ' + kind; box.textContent = text; box.hidden = false; };
+    if (!signedIn) {
+      say('', 'Zaloguj się przez Discord tym samym kontem, którym pobrałeś launcher – wtedy potwierdzimy, że to Twój Hammer Launcher, a znajomy dostanie swój dzień Hammer+.');
+      return null;
+    }
+    say('', 'Potwierdzam…');
+    var done = function () { try { sessionStorage.removeItem(CONFIRM_KEY); } catch (e) { /* private mode */ } };
+    return post('/api/shop/referrals/confirm', { ticket: ticket })
+      .then(function (r) {
+        done();
+        say('ok', 'Gotowe! Twoje logowanie w Hammer Launcherze' + (r.nick ? ' (konto ' + r.nick + ')' : '') + ' się liczy – znajomy, który Cię zaprosił, dostał +' + r.rewardDays + ' ' + dayWord(r.rewardDays) + ' Hammer+. Dzięki!');
+      })
+      .catch(function (err) {
+        if (err.status !== 429) done();
+        say('bad', err.message);
+      });
   }
   function referralForm() {
     $('ref-copy').addEventListener('click', function () {
@@ -788,7 +823,8 @@
   if (params.get('download') === 'none') toast('Launcher nie jest jeszcze dostępny do pobrania – już wkrótce!');
   if (params.get('invited') && $('invited')) $('invited').hidden = false;
   // (?download=1 stays until the download has started – downloadAfterSignIn; ?payment=… until afterPayment has read it)
-  var dealtWith = ['auth', 'connected', 'joined', 'invited'].concat(params.get('download') === 'none' ? ['download'] : []).filter(function (n) { return params.has(n); });
+  if ($('ref-out')) confirmTicket(); // ?potwierdz=… is kept in the tab before the address is cleaned
+  var dealtWith = ['auth', 'connected', 'joined', 'invited', 'potwierdz'].concat(params.get('download') === 'none' ? ['download'] : []).filter(function (n) { return params.has(n); });
   if (dealtWith.length && params.get('download') !== '1') cleanAddress(dealtWith);
 
   if ($('plans')) { plusForm(); codesFold(); }
@@ -826,7 +862,10 @@
     showRelease();
     downloadAfterSignIn();
     contactName();
-    if ($('ref-out')) showReferrals();
+    if ($('ref-out')) {
+      showReferrals();
+      confirmLauncher(Boolean(session.user));
+    }
     if (!$('plans')) return;
     plus = r[2];
     showPlans();

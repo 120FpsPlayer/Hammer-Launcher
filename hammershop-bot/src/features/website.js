@@ -399,7 +399,7 @@ async function onPaid(order) {
   try {
     if (current.kind === 'plus') {
       await deliverPlus(current);
-      await require('./referrals').onPurchase(webStore.getOrder(order.id) ?? current); // „Zaproś znajomego”: +7 days for whoever referred the buyer
+      await require('./referrals').onPurchase(webStore.getOrder(order.id) ?? current); // „Zaproś znajomego”: the friend's first Hammer+, for the panel's numbers
     } else await handOver(current);
   } finally {
     // Whatever happened above: the buyer gets the confirmation, then the owner hears about the money. Not awaited – the
@@ -780,6 +780,8 @@ const panelPlus = {
  * contact address hears about it, like about a purchase (never the code itself).
  */
 const panelReferrals = {
+  /** A referred friend signed in in Hammer Launcher: +1 day of Hammer+ for whoever referred them. */
+  reward: (referrerId, friendId, account) => require('./referrals').onLauncherSignIn(referrerId, friendId, account),
   claim: async (user, nick) => {
     const granted = await require('./referrals').claim(user, nick);
     if (mail.ready()) {

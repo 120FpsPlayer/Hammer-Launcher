@@ -145,6 +145,11 @@ const api = {
     applyOutfit: (id) => call('skins:outfit-apply', id),
     removeOutfit: (id) => call('skins:outfit-remove', id),
   },
+  referral: {
+    status: () => call('referral:status'),
+    confirm: () => call('referral:confirm'),
+    check: () => call('referral:check'),
+  },
   plus: {
     status: () => call('plus:status'),
     renew: () => call('plus:renew'),
