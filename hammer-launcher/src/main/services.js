@@ -166,6 +166,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const hammerClient = () => loadHammerClient({ dir: clientDir, jar: clientJar });
   const worldTasks = new Set(); // instances with a world backup or restore in progress
   const contentTasks = new Set(); // instances whose mods are being updated or put back
+  const optimizing = new Set(); // instances „Zoptymalizuj wszystko” / „Zainstaluj” is working on
+  const presetsWaiting = new Map(); // instance id → the graphics preset chosen while its game was running
   const benchRuns = new Map(); // instance id → the FPS test running there: { startedAt, seconds, world, worldName, snapshot }
   let lastSummary = null; // „Podsumowanie gry” of the last session, until it is dismissed or a game starts
   const updates = createUpdates({ content, modrinth });
@@ -248,6 +250,16 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     benchRuns.delete(e.instanceId);
     const instance = instances.get(e.instanceId);
     if (!instance) return;
+    // The graphics preset picked while this game was running: now that the game has written its options for the last time.
+    const preset = presetsWaiting.get(e.instanceId);
+    presetsWaiting.delete(e.instanceId);
+    if (preset) {
+      try {
+        writeOptionsPreset(instance.dir, preset);
+      } catch {
+        // options.txt cannot be written this moment – the tab offers the preset again
+      }
+    }
     if (e.benchmark || bench) {
       if (bench) finishBenchmark(instance, bench, e);
       return;
@@ -574,7 +586,17 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * summary: { mods, memoryMb, memoryAuto, jvmPreset, javaMajor, optionsPreset, priority, turbo, shaders } – the
    * "Gotowe" window after "Zoptymalizuj wszystko" is built from it.
    */
-  async function applyOptimization(instanceId, { mods = true, turbo = false, shaders = false, optionsPreset = null, memoryMb, jvmPreset } = {}) {
+  async function applyOptimization(instanceId, options = {}) {
+    // One at a time per instance: two runs download the same files to the same places and trip over each other.
+    if (optimizing.has(instanceId) || contentTasks.has(instanceId)) throw new Error('Poczekaj, aż skończy się poprzednia instalacja modów.');
+    optimizing.add(instanceId);
+    try {
+      return await optimize(instanceId, options);
+    } finally {
+      optimizing.delete(instanceId);
+    }
+  }
+  async function optimize(instanceId, { mods = true, turbo = false, shaders = false, optionsPreset = null, memoryMb, jvmPreset } = {}) {
     let instance = need(instanceId);
     const patch = {};
     if (memoryMb !== undefined) patch.memoryMb = memoryMb;
@@ -589,7 +611,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // The newest builds of some Turbo mods ask for a current mod loader.
       if (turbo && instance.loaderVersion) result.warnings.push('Dodatki Turbo mogą wymagać najnowszego loadera – jeśli gra zgłosi niezgodne mody, ustaw w instancji wersję loadera „Najnowsza zalecana”.');
     }
-    if (optionsPreset) writeOptionsPreset(instance.dir, optionsPreset);
+    // Minecraft writes options.txt again when it closes: while the game runs the preset waits for that (see the
+    // 'state' listener) instead of being silently lost.
+    const presetLater = Boolean(optionsPreset) && games.isRunning(instance.id);
+    if (presetLater) {
+      if (!OPTION_PRESETS[optionsPreset]) throw new Error('Nieznany preset grafiki.');
+      presetsWaiting.set(instance.id, optionsPreset);
+    } else if (optionsPreset) writeOptionsPreset(instance.dir, optionsPreset);
     const s = settings.get();
     const java = javaOf(instance, s);
     const modCount = countMods(instance.dir);
@@ -600,7 +628,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       memoryAuto: instance.memoryMb == null && s.memoryMb == null,
       jvmPreset: effectivePreset(preset, java.major),
       javaMajor: java.major,
-      optionsPreset: optionsPreset ? { key: optionsPreset, label: OPTION_PRESETS[optionsPreset].label } : null,
+      optionsPreset: optionsPreset ? { key: optionsPreset, label: OPTION_PRESETS[optionsPreset].label, later: presetLater } : null,
       priority: priorityFor(instance, s),
       turbo: withMods && turbo,
       shaders: withMods && shaders,
@@ -1106,7 +1134,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       cloud.remember(mc, { capeSent: sent });
       return { shared: true, note: ownNote };
     } catch (err) {
-      return { shared: false, note: err?.offline ? 'Inni gracze zobaczą ją, gdy sklep HammerShop będzie online.' : String(err?.message ?? err) };
+      return { shared: false, note: err?.offline ? 'Inni gracze zobaczą ją, gdy serwer Hammer Launcher będzie dostępny.' : String(err?.message ?? err) };
     }
   }
 

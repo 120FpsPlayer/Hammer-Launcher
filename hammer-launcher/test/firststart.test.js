@@ -64,7 +64,7 @@ function launcher() {
     await new Promise((r) => setTimeout(r, 20));
     return seen;
   };
-  return { services, instance, net, toasts, play, mods };
+  return { services, instance, net, toasts, play, mods, games };
 }
 
 test('first start: a library that could not be downloaded keeps its mod out too (the game would not start with it) – the next start gets both', async () => {
@@ -137,4 +137,46 @@ test('„Wyślij logi”: the Windows user name in paths does not leave the comp
   assert.match(out, /C:\\Users\\<user>\\AppData\\Roaming/);
   assert.match(out, /\/home\/<user>\/\.hammer-launcher/);
   assert.match(out, /Loading Minecraft 26\.3 with Fabric Loader/, 'the rest of the log is untouched');
+});
+
+test('removing an installed mod answers "done" – the list takes the row away (it used to look as if nothing happened)', async () => {
+  const { services, instance, play } = launcher();
+  await play();
+  const file = services.content.list(instance, 'mod').find((m) => m.file === 'sodium.jar');
+  assert.ok(file, 'sodium is installed');
+  assert.equal(services.content.remove(instance, 'mod', 'sodium.jar'), true);
+  assert.equal(fs.existsSync(path.join(instance.dir, 'mods', 'sodium.jar')), false);
+  assert.equal(services.content.list(instance, 'mod').some((m) => m.file === 'sodium.jar'), false);
+});
+
+test('„Zoptymalizuj wszystko” pressed again while it works is refused – two installs never write the same files at once', async () => {
+  const { services, instance } = launcher();
+  const first = services.applyOptimization(instance.id, { mods: true });
+  await assert.rejects(services.applyOptimization(instance.id, { mods: true }), /Poczekaj, aż skończy się poprzednia instalacja modów\./);
+  const done = await first;
+  assert.ok(done.installed.length >= 1, 'the first run did its work');
+  // …and when it is done, the next one is welcome (also after a run that failed).
+  assert.ok(await services.applyOptimization(instance.id, { mods: true }));
+  await assert.rejects(services.applyOptimization(instance.id, { mods: false, optionsPreset: 'kosmos' }), /Nieznany preset/);
+  assert.ok(await services.applyOptimization(instance.id, { mods: false, optionsPreset: 'low' }));
+});
+
+test('a graphics preset chosen while the game runs is saved when the game closes (the game writes its options on exit)', async () => {
+  const { services, instance, games } = launcher();
+  const options = path.join(instance.dir, 'options.txt');
+  await services.launch(instance.id);
+  fs.writeFileSync(options, 'renderDistance:32\nkey_key.jump:key.keyboard.space\n');
+  const res = await services.applyOptimization(instance.id, { mods: false, optionsPreset: 'low' });
+  assert.equal(res.summary.optionsPreset.later, true, 'the window says it waits for the game to close');
+  assert.match(fs.readFileSync(options, 'utf8'), /^renderDistance:32$/m, 'not touched while the game runs');
+  await assert.rejects(services.applyOptimization(instance.id, { mods: false, optionsPreset: 'kosmos' }), /Nieznany preset/);
+  // The game closes and writes its own options one last time – then the preset goes in.
+  fs.writeFileSync(options, 'renderDistance:32\nkey_key.jump:key.keyboard.space\n');
+  games.at(-1).emit('exit', 0, null);
+  await new Promise((r) => setTimeout(r, 30));
+  if (/^renderDistance:32$/m.test(fs.readFileSync(options, 'utf8'))) assert.fail('the preset was not written after the game closed');
+  assert.match(fs.readFileSync(options, 'utf8'), /^key_key\.jump:key\.keyboard\.space$/m, 'the keys stay');
+  // With the game closed it is written at once.
+  const now = await services.applyOptimization(instance.id, { mods: false, optionsPreset: 'quality' });
+  assert.equal(now.summary.optionsPreset.later, false);
 });

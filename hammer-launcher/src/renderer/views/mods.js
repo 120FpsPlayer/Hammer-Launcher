@@ -303,6 +303,7 @@
         for (const w of res.warnings ?? []) HS.toast('warning', w, 7000);
         ui.installed.add(p.project_id ?? p.id);
         p._row?._setInstalled();
+        return true; // installed – the details window may close
       });
     }
 
@@ -345,7 +346,7 @@
                 'div.installed-row',
                 h('div.grow', h('b.ellipsis', v.version_number), h('small', `${(v.loaders ?? []).map((l) => LOADERS[l]?.name ?? l).join(', ')} · ${fmt.ago(v.date_published)}`)),
                 HS.chip(...TYPE_PL[v.version_type] ?? [v.version_type]),
-                h('button.btn.sm', { onclick: (e) => install(p, e.currentTarget, v.id).then(() => ui.type !== 'modpack' && m.close()) }, icon('download')),
+                h('button.btn.sm', { onclick: (e) => install(p, e.currentTarget, v.id).then((done) => done && ui.type !== 'modpack' && m.close()) }, icon('download')),
               ),
             ),
           );
@@ -448,7 +449,9 @@
         clear(list, [1, 2, 3].map(() => h('div.skeleton', { style: { height: '58px' } })));
         try {
           // What the last check found (also the quiet one in the background) and the way back, if there is one.
-          [items, ui.updates, points] = await Promise.all([api.content.list(i.id, ui.type), api.updates.list(i.id).catch(() => []), api.updates.points(i.id).catch(() => [])]);
+          const got = await Promise.all([api.content.list(i.id, ui.type), api.updates.list(i.id).catch(() => []), api.updates.points(i.id).catch(() => [])]);
+          if (inst()?.id !== i.id) return; // another instance was picked meanwhile – its own list must not get this one's update chips
+          [items, ui.updates, points] = got;
           draw();
           // Files added by hand: look them up on Modrinth once (name, icon, updates).
           if (items.some((x) => !x.projectId)) {

@@ -273,11 +273,11 @@
     { icon: 'archive', title: 'Kopie światów i powrót do wczoraj', text: 'Po każdej grze launcher sam pakuje światy, a wczorajszą wersję świata przywracasz jednym kliknięciem – z możliwością cofnięcia.', go: ['worlds', 'Kopie zapasowe'] },
     { icon: 'shirt', title: 'Biblioteka na 200 skórek', text: 'Bez Hammer+ launcher pamięta 24 ostatnie skórki.', go: ['skin', 'Twoje skórki'] },
     { icon: 'outfit', title: 'Zestawy', text: 'Skórka, model postaci i peleryna pod jedną nazwą – zakładasz wszystko jednym kliknięciem.', go: ['skin', 'Zestawy'] },
-    { icon: 'crown', title: 'Peleryny Hammer+', text: `${capeCount ? `${fmt.count(capeCount, 'peleryna', 'peleryny', 'peleryn')} do wyboru` : 'Peleryny do wyboru'}. Widzą je gracze z Hammer Client – w zwykłym Minecrafcie ich nie widać.`, go: ['skin', 'Peleryny'] },
-    { icon: 'sparkles', title: 'Ruchome peleryny i dodatki', text: 'Ruchome peleryny Płomień, Iskry i Fale, a do tego skrzydła, aureola i czapki. Widzą je gracze z Hammer Client.', go: ['skin', 'Dodatki'] },
+    { icon: 'crown', title: 'Peleryny Hammer+', text: `${capeCount ? `${fmt.count(capeCount, 'peleryna', 'peleryny', 'peleryn')} do wyboru` : 'Peleryny do wyboru'}. Widzą je gracze z Hammer Client na serwerach premium – w zwykłym Minecrafcie i na serwerach non-premium ich nie widać.`, go: ['skin', 'Peleryny'] },
+    { icon: 'sparkles', title: 'Ruchome peleryny i dodatki', text: 'Ruchome peleryny Płomień, Iskry i Fale, a do tego skrzydła, aureola i czapki. Widzą je gracze z Hammer Client na serwerach premium.', go: ['skin', 'Dodatki'] },
     { icon: 'discord', title: 'Ranga na Discordzie', text: 'Ranga 💎 Hammer+ na naszym serwerze Discord – dopóki masz Hammer+.', go: null },
-    { icon: 'star', title: 'Znaczek Hammer+ w grze', text: 'Na liście graczy (Tab) przed Twoim nickiem widać młotek z plusem zamiast zwykłego młotka. Widzą go gracze z Hammer Client.', go: null },
-    { icon: 'cloud', title: 'Chmura', text: 'Wygląd launchera i postaci, listy serwerów i układ HUD na każdym Twoim komputerze. Zacznie działać, gdy sklep HammerShop będzie online.', go: null },
+    { icon: 'star', title: 'Znaczek Hammer+ w grze', text: 'Na liście graczy (Tab) przed Twoim nickiem widać młotek z plusem zamiast zwykłego młotka. Widzą go gracze z Hammer Client na serwerach premium.', go: null },
+    { icon: 'cloud', title: 'Chmura', text: 'Wygląd launchera i postaci, listy serwerów i układ HUD na każdym Twoim komputerze.', go: null },
   ];
 
   function render(root) {
@@ -297,7 +297,7 @@
     const activate = h('button.btn.primary', { type: 'button', disabled: !st.configured }, icon('check'), 'Aktywuj');
     activate.onclick = () =>
       HS.busy(activate, async () => {
-        if (!input.value.trim()) return void HS.toast('warning', 'Wklej kod, który dostałeś od bota HammerShop.');
+        if (!input.value.trim()) return void HS.toast('warning', 'Wklej kod Hammer+, który dostałeś po zakupie.');
         const res = await attempt(() => api.plus.activate(input.value));
         if (!res) return;
         HS.toast(res.active ? 'ok' : 'warning', res.active ? `Hammer+ jest aktywny ${until(res)}. Miłej zabawy!` : res.text, res.active ? 5000 : 9000);
@@ -313,7 +313,7 @@
         onclick: async () => {
           const text = await attempt(() => api.plus.paste());
           if (text === undefined) return;
-          if (!text) return void HS.toast('info', 'Schowek jest pusty – skopiuj kod z wiadomości bota.');
+          if (!text) return void HS.toast('info', 'Schowek jest pusty – skopiuj kod z e-maila albo z wiadomości bota.');
           input.value = text;
           input.focus();
         },
@@ -339,7 +339,7 @@
     const codeCard = h(
       'section.card',
       h('div.card-head', icon('key'), h('h2.grow', 'Mam kod'), remove),
-      h('p.muted', { style: { fontSize: '12.5px', marginBottom: '12px' } }, on ? 'Masz nowy kod, np. po przedłużeniu? Wklej go tutaj.' : 'Kod wysyła bot HammerShop na Discordzie po zakupie. Jest przypisany do Twojego konta Minecraft, a launcher sprawdza go sam – bez internetu.'),
+      h('p.muted', { style: { fontSize: '12.5px', marginBottom: '12px' } }, on ? 'Masz nowy kod, np. po przedłużeniu? Wklej go tutaj.' : 'Kod dostajesz po zakupie na stronie: e-mailem i w wiadomości od bota na Discordzie. Jest przypisany do Twojego konta Minecraft, a launcher sprawdza go sam – bez internetu.'),
       h('div.code-row', input, paste, activate),
       st.configured ? null : h('p.cloud-note', icon('warning'), st.text),
       st.hasCode && st.account ? h('p.hint', { style: { marginTop: '10px' } }, on ? `Zapisany kod: konto ${st.account.name}, ważny ${until(st)}.` : `Zapisany kod jest dla konta ${st.account.name ?? 'innego niż wybrane'}.`) : null,
@@ -368,7 +368,7 @@
     }
 
     const headline = on ? 'Hammer+ jest aktywny' : st.reason === 'none' ? 'Więcej wyglądu i wygody' : 'Hammer+ nie jest teraz aktywny';
-    const lead = on ? 'Dziękujemy, że wspierasz HammerShop! Wszystko poniżej jest odblokowane.' : st.reason === 'none' ? 'Własne kolory i tła, automatyczne kopie światów, zestawy skórek, peleryny i chmura. Tylko wygląd i wygoda – nic, co daje przewagę w grze.' : st.text;
+    const lead = on ? 'Dziękujemy, że wspierasz Hammer Launcher! Wszystko poniżej jest odblokowane.' : st.reason === 'none' ? 'Własne kolory i tła, automatyczne kopie światów, zestawy skórek, peleryny i chmura. Tylko wygląd i wygoda – nic, co daje przewagę w grze.' : st.text;
 
     clear(
       root,

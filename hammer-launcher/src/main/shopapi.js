@@ -22,7 +22,7 @@
 
 const { userAgent } = require('./net');
 
-const OFFLINE_NOTE = 'Chmura zadziała, gdy sklep HammerShop będzie online.';
+const OFFLINE_NOTE = 'Chmura zadziała, gdy serwer Hammer Launcher będzie dostępny.';
 const MAX_BODY = 256 * 1024; // what PUT /cloud accepts
 const MAX_ANSWER = 1024 * 1024; // more than any answer of this API – a bigger one is not this API
 

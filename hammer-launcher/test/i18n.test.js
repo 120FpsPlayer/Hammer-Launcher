@@ -195,7 +195,7 @@ test('relative times, dates and numbers read naturally in English', () => {
 test('texts put together from parts: " · ", sentences, a name with a dash, quotation marks, optional parts', () => {
   assert.equal(en.t('Minecraft 1.21.1 · ostatnia gra: 2 dni temu · 297.5 MB · folder: New World'), 'Minecraft 1.21.1 · last played: 2 days ago · 297.5 MB · folder: New World');
   assert.equal(en.t('Zainstalowano 39 dodatków. 2 dodatków nie udało się dodać – reszta działa.'), 'Installed 39 add-ons. 2 add-ons could not be added – the rest works.');
-  assert.equal(en.t('Sodium – Nowy silnik renderowania – zwykle 2–3× więcej FPS.'), 'Sodium – A new rendering engine – usually 2–3× more FPS.');
+  assert.equal(en.t('Sodium – Nowy silnik renderowania – zwykle wyraźnie więcej FPS.'), 'Sodium – A new rendering engine – usually clearly more FPS.');
   assert.equal(en.t('Zorza – powoli falujące światła'), 'Aurora – slowly waving lights');
   assert.equal(en.t('Uruchamiam grę (4 GB RAM).'), 'Launching the game (4 GB RAM).');
   assert.equal(en.t('Uruchamiam grę i łączę z mc.hammershop.pl (4 GB RAM).'), 'Launching the game and connecting to mc.hammershop.pl (4 GB RAM).');

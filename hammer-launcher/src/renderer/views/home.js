@@ -64,7 +64,7 @@
         playArea,
         h(
           'div.play-bar',
-          h('button.instance-pick', { onclick: (e) => pickInstance(e.currentTarget), title: 'Zmień instancję' }, i ? tile(i, 40) : null, h('div', i ? HS.raw(h('b', i.name)) : h('b', 'Brak instancji'), h('small', instanceLine(i))), icon('chevron-down')),
+          h('button.instance-pick', { onclick: (e) => pickInstance(e.currentTarget), title: 'Zmień instancję' }, i ? tile(i, 40) : null, h('div', i ? HS.raw(h('b', i.name)) : h('b', 'Brak instancji'), h('small', i ? instanceLine(i) : 'Utwórz pierwszą instancję, aby zagrać.')), icon('chevron-down')),
           btn,
         ),
       );

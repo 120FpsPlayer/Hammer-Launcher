@@ -90,7 +90,7 @@ Kod, kolory, tła, automatyczne kopie, biblioteka skórek i zestawy działają *
 - **Chmura** – kopia leży na stronie sklepu (`<shopApi albo website>/api/launcher/cloud`),
 - **pokazanie Twojej peleryny Hammer (i dodatków) innym graczom** (`…/api/launcher/cape`) – z Hammer+ potwierdza ją kod, a darmową (Hammer, Żar) Twoje logowanie Minecraft (strona sprawdza je w Mojang i go nie zapisuje). Ty widzisz swoją pelerynę od razu – wybór idzie do gry w pliku moda.
 
-Dopóki strona nie odpowiada, launcher mówi po prostu „Chmura zadziała, gdy sklep HammerShop będzie online.” Nie blokuje to ani launchera, ani startu gry, a wybraną pelerynę launcher wyśle sam przy następnym starcie gry.
+Dopóki strona nie odpowiada, launcher mówi po prostu „Chmura zadziała, gdy serwer Hammer Launcher będzie dostępny.” Nie blokuje to ani launchera, ani startu gry, a wybraną pelerynę launcher wyśle sam przy następnym starcie gry.
 
 ### Dla deweloperów
 

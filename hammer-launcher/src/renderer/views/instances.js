@@ -143,7 +143,7 @@
           { style: { gap: '10px' } },
           data.loader === 'vanilla'
             ? h('div.hint', 'Mody wydajnościowe wymagają loadera (np. Fabric). W Vanilli launcher nadal dobierze RAM i flagi Javy.')
-            : h('div.row', { style: optBox }, icon('bolt'), h('div.grow', h('b', 'Optymalizacja HammerShop'), h('div.hint', 'Przy pierwszym uruchomieniu doda Sodium, Lithium, FerriteCore i inne mody na więcej FPS.')), HS.toggle(data.optimized, (v) => (data.optimized = v))),
+            : h('div.row', { style: optBox }, icon('bolt'), h('div.grow', h('b', 'Optymalizacja Hammer'), h('div.hint', 'Przy pierwszym uruchomieniu doda Sodium, Lithium, FerriteCore i inne mody na więcej FPS.')), HS.toggle(data.optimized, (v) => (data.optimized = v))),
           hcOk
             ? h('div.row', { style: optBox }, icon('hammer'), h('div.grow', h('b', 'Hammer Client – menu w grze'), h('div.hint', 'Własne menu główne, panel modułów (prawy Shift), HUD: FPS, CPS, klawisze, pancerz… i zoom pod C.')), HS.toggle(data.hammerClient, (v) => (data.hammerClient = v)))
             : hcRange
@@ -211,9 +211,13 @@
         const payload = { ...data, name: data.name.trim() || `${LOADERS[data.loader].name} ${data.mcVersion}` };
         const res = await attempt(() => (isNew ? api.instances.create(payload) : api.instances.update(instance.id, payload)), isNew ? 'Instancja utworzona – kliknij GRAJ, aby ją pobrać.' : 'Zapisano zmiany.');
         if (!res) return;
-        await state.refreshInstances();
-        if (isNew) await state.selectInstance(res.id);
+        // Saved: the window goes now. A list that cannot be refreshed this moment must not leave „Utwórz” on screen –
+        // a second press would make a second instance.
         m.close();
+        await attempt(async () => {
+          await state.refreshInstances();
+          if (isNew) await state.selectInstance(res.id);
+        });
         // A new instance starts with the launcher's own settings – one quiet offer to bring the player's over.
         if (isNew) HS.officialUi.offerOptions(res);
       });

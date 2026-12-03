@@ -194,17 +194,22 @@
       pingMissing();
     }
 
+    let loaded = false; // the list on screen is this instance's list (not the skeleton, not an error)
     async function load({ fresh = false } = {}) {
       const instance = inst();
       run += 1;
       if (fresh) status.clear();
       if (!instance) return draw();
       clear(body, h('div.rows', [1, 2, 3].map(() => h('div.skeleton', { style: { height: '74px' } }))));
+      loaded = false;
       try {
         const list = await api.servers.list(instance.id);
-        if (inst()?.id === instance.id) show(list);
+        if (inst()?.id !== instance.id) return;
+        loaded = true;
+        show(list);
       } catch (err) {
-        clear(body, h('div.card', HS.empty('warning', 'Nie udało się wczytać listy serwerów', err.message)));
+        if (inst()?.id !== instance.id) return;
+        clear(body, h('div.card', HS.empty('warning', 'Nie udało się wczytać listy serwerów', err.message, h('button.btn', { onclick: () => load() }, icon('refresh'), 'Spróbuj ponownie'))));
       }
     }
 
@@ -234,7 +239,8 @@
       .then((o) => {
         official = Boolean(o?.available);
         importBtn.hidden = !official;
-        if (!servers.length && inst()) draw();
+        // (only over a list that has loaded: not over „wczytuję” or the error that says why it did not)
+        if (loaded && !servers.length && inst()) draw();
       })
       .catch(() => null);
 

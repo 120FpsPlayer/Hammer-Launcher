@@ -530,6 +530,19 @@
     }
   }
 
+  // A click whose work failed with nobody listening (picking an instance or an account while settings.json cannot be
+  // written, a list refreshed after a save…) must not look like a dead button: the launcher's own message is shown.
+  // Only its messages – a plain Error from the main process; a bug in the page stays in the console.
+  let lastSilent = ['', 0];
+  window.addEventListener('unhandledrejection', (e) => {
+    const err = e.reason;
+    if (!(err instanceof Error) || err.constructor !== Error || !err.message) return;
+    e.preventDefault();
+    if (lastSilent[0] === err.message && Date.now() - lastSilent[1] < 3000) return; // one toast for a burst of the same failure
+    lastSilent = [err.message, Date.now()];
+    toast('err', err.message, 6500);
+  });
+
   /** Disables a button and shows a spinner while the promise runs. */
   async function busy(btn, fn) {
     if (!btn) return fn();
@@ -548,10 +561,14 @@
   function modal({ title, icon: ic, body, foot, wide = false, onClose } = {}) {
     const root = document.getElementById('modal-root');
     let overlay;
+    const opener = document.activeElement; // the keyboard goes back there when the window closes
     const close = () => {
       document.removeEventListener('keydown', onKey);
+      const inside = overlay.contains(document.activeElement) || document.activeElement === document.body;
       overlay.remove();
       onClose?.();
+      // …unless closing opened something else, or the button is gone with a redrawn page.
+      if (inside && opener?.isConnected && opener !== document.body && !root.lastElementChild) opener.focus?.({ preventScroll: true });
     };
     const onKey = (e) => {
       // Only the window on top answers: Escape on a question asked over another window must not close both.

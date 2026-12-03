@@ -76,7 +76,9 @@
           : null,
         line('memory', `Pamięć RAM: ${fmt.mb(s.memoryMb)}`, s.memoryAuto ? 'Dobierana automatycznie do komputera i liczby modów przy każdym starcie.' : 'Ustawiona ręcznie – launcher jej nie zmienia.'),
         line('java', `Flagi Javy: ${jvmTitle(s.jvmPreset)}`, `Dobrane do Javy ${s.javaMajor}, na której działa ta instancja.`),
-        s.optionsPreset ? line('palette', `Grafika: ${s.optionsPreset.label}`, 'Zapisana w ustawieniach gry tej instancji – klawisze i reszta ustawień zostały bez zmian.') : null,
+        s.optionsPreset
+          ? line('palette', `Grafika: ${s.optionsPreset.label}`, s.optionsPreset.later ? 'Launcher zapisze ją, gdy zamkniesz grę – włączona gra nadpisałaby ustawienia przy wyjściu.' : 'Zapisana w ustawieniach gry tej instancji – klawisze i reszta ustawień zostały bez zmian.')
+          : null,
         line('gauge', `Priorytet gry: ${priorityLabel(s.priority)}`, 'System daje grze pierwszeństwo przed programami w tle.'),
         (res.warnings ?? []).map((w) => h('div.why-item', h('span.why-icon.warn', icon('warning')), h('div', h('p', w)))),
         h('p.hint', { style: { marginTop: '4px' } }, state.running.has(instance.id) ? 'Gra jest teraz włączona – zmiany zobaczysz po jej ponownym uruchomieniu.' : 'Zmiany zadziałają przy następnym uruchomieniu gry.'),
@@ -124,15 +126,28 @@
     let gfx = null;
     let turbo = false;
     let shaders = false;
+    let working = false; // an install is running – everything that could start another one waits (also after a redraw)
 
     const inst = () => state.instance;
+    const starters = () => root.querySelectorAll('[data-install]');
+    /** „Zoptymalizuj wszystko” and „Zainstaluj”: one at a time – the other button and the two checkboxes wait. */
+    function install(btn, work) {
+      if (working) return null;
+      working = true;
+      for (const el of starters()) el.disabled = true;
+      return HS.busy(btn, work).finally(() => {
+        working = false;
+        for (const el of starters()) el.disabled = el.dataset.install === 'none';
+      });
+    }
 
     async function load() {
       bench.load();
       try {
         info = await api.optimizer.info(inst().id);
       } catch (err) {
-        HS.toast('err', err.message);
+        // Not four grey tiles for ever: what went wrong and a way to try again.
+        clear(sysBox, h('div.card', { style: { gridColumn: '1 / -1' } }, HS.empty('warning', 'Nie udało się wczytać danych o komputerze', err.message, h('button.btn', { onclick: () => (clear(sysBox, [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '70px' } }))), load()) }, icon('refresh'), 'Spróbuj ponownie'))));
         return;
       }
       gfx = info.recommendation.optionsPreset;
@@ -157,9 +172,9 @@
       const i = inst();
       const r = info.recommendation;
       const modded = i.loader !== 'vanilla';
-      const btn = h('button.btn.primary.big', {}, icon('magic'), 'Zoptymalizuj wszystko');
+      const btn = h('button.btn.primary.big', { 'data-install': 'all', disabled: working }, icon('magic'), 'Zoptymalizuj wszystko');
       btn.onclick = () =>
-        HS.busy(btn, async () => {
+        install(btn, async () => {
           const res = await attempt(() => api.optimizer.apply(i.id, { mods: modded, turbo, shaders, optionsPreset: r.optionsPreset, memoryMb: null, jvmPreset: r.jvmPreset }));
           if (!res) return;
           await state.refreshInstances();
@@ -311,11 +326,11 @@
       const mine = ++planRun;
       const head = h('div.card-head', icon('bolt'), h('h2.grow', 'Mody wydajnościowe'));
       if (i.loader === 'vanilla') {
-        return clear(modsCard, head, HS.empty('puzzle', 'Instancja bez loadera', 'Mody wydajnościowe (Sodium, Lithium…) działają z Fabric, Quilt, Forge i NeoForge. Zmień loader, aby je dodać – zwykle to +100% FPS.', h('button.btn.primary', { onclick: () => HS.editInstance(i) }, icon('pen'), 'Zmień loader')));
+        return clear(modsCard, head, HS.empty('puzzle', 'Instancja bez loadera', 'Mody wydajnościowe (Sodium, Lithium…) działają z Fabric, Quilt, Forge i NeoForge. Zmień loader, aby je dodać – zwykle to wyraźnie więcej FPS.', h('button.btn.primary', { onclick: () => HS.editInstance(i) }, icon('pen'), 'Zmień loader')));
       }
       const list = h('div.rows', [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '50px' } })));
-      const btn = h('button.btn.primary', { disabled: true }, icon('download'), 'Zainstaluj');
-      const check = (label, on, set, title) => h('label.check', { title }, h('input', { type: 'checkbox', checked: on, onchange: (e) => (set(e.target.checked), drawAuto(), drawMods()) }), label);
+      const btn = h('button.btn.primary', { 'data-install': 'none', disabled: true }, icon('download'), 'Zainstaluj');
+      const check = (label, on, set, title) => h('label.check', { title }, h('input', { type: 'checkbox', 'data-install': 'check', checked: on, disabled: working, onchange: (e) => (set(e.target.checked), drawAuto(), drawMods()) }), label);
       head.append(btn);
       clear(
         modsCard,
@@ -338,10 +353,11 @@
       }
       if (mine !== planRun) return undefined;
       const missing = plan.mods.filter((m) => m.available && !m.installed);
-      btn.disabled = !missing.length;
+      btn.dataset.install = missing.length ? 'mods' : 'none';
+      btn.disabled = working || !missing.length;
       btn.lastChild.textContent = missing.length ? `Zainstaluj (${missing.length})` : 'Komplet';
       btn.onclick = () =>
-        HS.busy(btn, async () => {
+        install(btn, async () => {
           const res = await attempt(() => api.optimizer.apply(i.id, { mods: true, turbo, shaders }));
           if (!res) return;
           HS.toast('ok', `Zainstalowano: ${res.installed.join(', ') || 'nic nowego'}.`);

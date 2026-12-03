@@ -456,7 +456,8 @@
   // Ctrl+1…9 switches tabs, Ctrl+0 opens the tenth.
   document.addEventListener('keydown', (e) => {
     const tab = /^[0-9]$/.test(e.key) ? NAV[(Number(e.key) + 9) % 10] : null;
-    if ((e.ctrlKey || e.metaKey) && tab) {
+    // Not under an open window (a dialog, the required update): the page behind it would change unseen.
+    if ((e.ctrlKey || e.metaKey) && tab && !document.querySelector('.overlay')) {
       e.preventDefault();
       go(tab);
     }

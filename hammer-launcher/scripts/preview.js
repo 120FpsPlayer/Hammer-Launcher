@@ -231,7 +231,7 @@ function mock() {
   const plus = { active: false, why: null, cape: 'gold', capeOn: true, lastMojang: '', customCape: null, menuUrl: null, bgUrl: null, cloud: 'offline', last: null };
   const UNTIL = Math.floor(new Date(2026, 11, 11, 12).getTime() / 1000);
   const WHY = {
-    none: 'Nie masz jeszcze Hammer+. Kod dostaniesz od bota HammerShop na Discordzie po zakupie w sklepie.',
+    none: 'Nie masz jeszcze Hammer+. Kod dostaniesz po zakupie na stronie – e-mailem i w wiadomości od bota na Discordzie.',
     expired: 'Twój Hammer+ wygasł 3 listopada 2026. Przedłuż go w sklepie – bot wyśle Ci nowy kod.',
     'wrong-account': 'Twój kod Hammer+ jest dla konta Kowal, a teraz wybrane jest konto HammerGracz. Przełącz konto (lewy dolny róg), żeby korzystać z Hammer+.',
   };
@@ -253,7 +253,7 @@ function mock() {
   const cosmeticState = () => ({ items: (window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...(plus.active ? plus.look : NO_LOOK), plus: plus.active });
   const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || (plus.active && (id !== 'custom' || Boolean(plus.customCape)));
   const capeState = () => ({ capes: CAPES.map((c) => ({ ...c })), selected: capeOk(plus.cape) ? plus.cape : '', on: plus.capeOn, lastMojang: plus.lastMojang, custom: plus.customCape, plus: plus.active });
-  const NOTE = 'Chmura zadziała, gdy sklep HammerShop będzie online.';
+  const NOTE = 'Chmura zadziała, gdy serwer Hammer Launcher będzie dostępny.';
   const cloudAnswer = (direction) => {
     if (plus.cloud === 'offline') return { offline: true, note: NOTE };
     if (plus.cloud === 'conflict') return { conflict: true, updatedAt: 1794300000, at: now - 26 * 3600e3, cloud: { instances: 3, servers: 9 }, local: { instances: 4, servers: 5 } };
@@ -530,7 +530,7 @@ function mock() {
     },
     modrinth: {
       search: async ({ type }) => (await wait(80), type === 'modpack' ? { hits: [hit(['Fabulously Optimized', 'robotkoer', 'Najlepsza paczka na FPS – wygląda jak vanilla, działa dużo szybciej.', 9.1e6, 3100, 'FO', '#6dd3ff', '#2563eb', ['optimization']], 0), hit(['Cobblemon Official', 'Cobblemon', 'Oficjalna paczka Cobblemon z kompletem modów.', 4.2e6, 2500, 'Co', '#ff9fb2', '#c2185b', ['adventure']], 1)], total_hits: 2 } : { hits: MODS.map(hit), total_hits: 18432 }),
-      project: async (id) => ({ id, body: '## Co robi?\nTen mod znacząco poprawia wydajność gry – zwykle 2–3× więcej FPS.\n\n## Funkcje\n- szybszy rendering chunków\n- mniej zużytej pamięci\n- działa z Iris (shadery)\n\nDziała z większością innych modów i nie zmienia wyglądu gry.', gallery: [] }),
+      project: async (id) => ({ id, body: '## Co robi?\nTen mod znacząco poprawia wydajność gry – zwykle wyraźnie więcej FPS.\n\n## Funkcje\n- szybszy rendering chunków\n- mniej zużytej pamięci\n- działa z Iris (shadery)\n\nDziała z większością innych modów i nie zmienia wyglądu gry.', gallery: [] }),
       versions: async () => [
         { id: 'v1', version_number: 'mc1.21.4-0.6.5', version_type: 'release', loaders: ['fabric', 'quilt'], date_published: new Date(now - 4 * 864e5).toISOString() },
         { id: 'v2', version_number: 'mc1.21.4-0.6.4', version_type: 'release', loaders: ['fabric'], date_published: new Date(now - 19 * 864e5).toISOString() },
@@ -587,9 +587,9 @@ function mock() {
         };
       },
       plan: async (id, opts) => (await wait(), { supported: true, mods: [
-        { slug: 'sodium', name: 'Sodium', why: 'Nowy silnik renderowania – zwykle 2–3× więcej FPS.', tier: 'core', available: true, installed: true, version: { number: '0.6.5' } },
+        { slug: 'sodium', name: 'Sodium', why: 'Nowy silnik renderowania – zwykle wyraźnie więcej FPS.', tier: 'core', available: true, installed: true, version: { number: '0.6.5' } },
         { slug: 'lithium', name: 'Lithium', why: 'Szybsza logika gry: moby, fizyka, redstone.', tier: 'core', available: true, installed: true, version: { number: '0.14.3' } },
-        { slug: 'ferrite-core', name: 'FerriteCore', why: 'Gra zużywa nawet o połowę mniej pamięci RAM.', tier: 'core', available: true, installed: true, version: { number: '7.1.1' } },
+        { slug: 'ferrite-core', name: 'FerriteCore', why: 'Gra zużywa mniej pamięci RAM.', tier: 'core', available: true, installed: true, version: { number: '7.1.1' } },
         { slug: 'modernfix', name: 'ModernFix', why: 'Szybsze uruchamianie i mniej zużytej pamięci.', tier: 'core', available: true, installed: false, version: { number: '5.20.2' } },
         { slug: 'entityculling', name: 'Entity Culling', why: 'Nie rysuje mobów i skrzyń, których nie widać.', tier: 'core', available: true, installed: false, version: { number: '1.7.3' } },
         { slug: 'immediatelyfast', name: 'ImmediatelyFast', why: 'Szybsze rysowanie tekstu, map i interfejsu.', tier: 'core', available: true, installed: false, version: { number: '1.3.4' } },
@@ -765,14 +765,14 @@ function mock() {
     plus: {
       status: async () => plusStatus(),
       activate: async (code) => {
-        if (!/^HP1\./.test(String(code).trim())) throw new Error('To nie wygląda na kod Hammer+. Kod zaczyna się od „HP1.” – skopiuj go w całości z wiadomości bota.');
+        if (!/^HP1\./.test(String(code).trim())) throw new Error('To nie wygląda na kod Hammer+. Kod zaczyna się od „HP1.” – skopiuj go w całości z e-maila albo z wiadomości bota.');
         Object.assign(plus, { active: true, why: null });
         return plusStatus();
       },
       remove: async () => (Object.assign(plus, { active: false, why: null }), plusStatus()),
       paste: async () => 'HP1.eyJpZCI6ImExYjJjM2Q0ZTVmNjA3MTgiLCJtYyI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwiZXhwIjoxNzk3MDczMjAwLCJpYXQiOjE3OTQ0ODEyMDB9.pX9mK2vQ7LwT4zRb8NcY1sHd6EfJ3uGa0oIhVtWqBnMxCkDlSyUjZeFrPgAi5T-_w8Q2',
       capes: async () => capeState(),
-      setCape: async (id) => (await wait(150), (plus.cape = id ?? ''), id && (plus.capeOn = true), { ...capeState(), shared: false, note: 'Inni gracze zobaczą ją, gdy sklep HammerShop będzie online.' }),
+      setCape: async (id) => (await wait(150), (plus.cape = id ?? ''), id && (plus.capeOn = true), { ...capeState(), shared: false, note: 'Inni gracze zobaczą ją, gdy serwer Hammer Launcher będzie dostępny.' }),
       setCapeOn: async (on, last) => (await wait(120), (plus.capeOn = Boolean(on)), typeof last === 'string' && (plus.lastMojang = last), { ...capeState(), shared: true, note: null }),
       pickCape: async () => (await wait(150), (plus.customCape = capeArt('#1d4ed8', '#93c5fd')), (plus.cape = 'custom'), (plus.capeOn = true), { ...capeState(), shared: true, note: 'Własną pelerynę widzisz tylko Ty – inni gracze z Hammer Client nie widzą wtedy żadnej peleryny Hammer.' }),
       removeCape: async () => (await wait(120), (plus.customCape = null), plus.cape === 'custom' && (plus.cape = ''), { ...capeState(), shared: true, note: null }),

@@ -148,6 +148,7 @@ function createContent({ modrinth, fetchFn }) {
     const idx = loadIndex(instance);
     delete idx[type][name];
     saveIndex(instance, idx);
+    return true; // the list takes the row away on an answer – "nothing" reads there as "it failed"
   }
 
   /**

@@ -98,14 +98,14 @@ test('shop API: cloud copy and cape with the code as the Bearer token', async ()
 test('shop API: a shop that is not online fails softly, always with the same friendly note', async () => {
   const shop = fakeShop({ codes: ['c'] });
   const api = createShopApi({ config: { website: 'https://hammershop.pl' }, fetchFn: shop.fetch });
-  const soft = (e) => e instanceof ShopError && e.offline === true && e.message === 'Chmura zadziała, gdy sklep HammerShop będzie online.';
+  const soft = (e) => e instanceof ShopError && e.offline === true && e.message === 'Chmura zadziała, gdy serwer Hammer Launcher będzie dostępny.';
   for (const mode of ['down', 'html', 'error', 'gone']) {
     shop.mode = mode;
     await assert.rejects(api.getCloud('c'), soft, `GET, ${mode}`);
     await assert.rejects(api.putCloud('c', { data: {} }), soft, `PUT, ${mode}`);
     await assert.rejects(api.putCape('c', 'gold'), soft, `cape, ${mode}`);
   }
-  assert.equal(OFFLINE_NOTE, 'Chmura zadziała, gdy sklep HammerShop będzie online.');
+  assert.equal(OFFLINE_NOTE, 'Chmura zadziała, gdy serwer Hammer Launcher będzie dostępny.');
   // No address in the config, or no code: nothing is even sent.
   shop.mode = 'ok';
   const n = shop.calls.length;
@@ -378,7 +378,7 @@ function services(shop, keys = plusKeys()) {
   };
   return { s, events, code, instance, hudFile, play, keys };
 }
-const NOTE = 'Chmura zadziała, gdy sklep HammerShop będzie online.';
+const NOTE = 'Chmura zadziała, gdy serwer Hammer Launcher będzie dostępny.';
 
 test('services: Wyślij / Pobierz with the account\'s code; the shop being offline is an answer, not an error', async () => {
   const shop = fakeShop();
@@ -562,7 +562,7 @@ test('services: the Hammer+ cape is stored in the launcher and shared with the s
   });
   await assert.rejects(s.plus.setCape('dragon'), /Nie ma takiej peleryny/);
   shop.mode = 'down';
-  assert.deepEqual(said(await s.plus.setCape('gold')), { selected: 'gold', shared: false, note: 'Inni gracze zobaczą ją, gdy sklep HammerShop będzie online.' });
+  assert.deepEqual(said(await s.plus.setCape('gold')), { selected: 'gold', shared: false, note: 'Inni gracze zobaczą ją, gdy serwer Hammer Launcher będzie dostępny.' });
   assert.equal(s.settings.get().hammerCape, 'gold', 'the choice is kept although the shop did not hear it');
   assert.equal(s.plus.capes().selected, 'gold');
   shop.mode = 'ok';

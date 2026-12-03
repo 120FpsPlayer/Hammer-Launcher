@@ -258,6 +258,7 @@
     const el = h('div');
     let servers = [];
     const status = new Map();
+    const joining = new Set(); // servers whose „Graj” is working
     let alive = true;
 
     function tile(s) {
@@ -290,7 +291,25 @@
               icon(listed ? 'check' : 'plus'),
               listed ? 'Na liście' : 'Dodaj',
             ),
-            h('button.btn.sm.primary', { type: 'button', title: 'Wybierz instancję i wejdź na ten serwer', onclick: (e) => HS.busy(e.currentTarget, () => fromLink({ featured: s.id })) }, icon('play'), 'Graj'),
+            // (the tiles are redrawn with every ping answer: the button of a server being joined stays off across that)
+            h(
+              'button.btn.sm.primary',
+              {
+                type: 'button',
+                title: 'Wybierz instancję i wejdź na ten serwer',
+                disabled: joining.has(s.id),
+                onclick: (e) => {
+                  if (joining.has(s.id)) return;
+                  joining.add(s.id);
+                  HS.busy(e.currentTarget, () => fromLink({ featured: s.id })).finally(() => {
+                    joining.delete(s.id);
+                    if (alive) draw();
+                  });
+                },
+              },
+              icon('play'),
+              'Graj',
+            ),
           ),
         ),
       );

@@ -331,7 +331,7 @@ test('services: "Zoptymalizuj wszystko" does the work and says what it did', asy
   const s = res.summary;
   assert.deepEqual(s.mods.installed, res.installed);
   assert.ok(s.mods.installed.includes('sodium'));
-  assert.deepEqual([s.memoryAuto, s.jvmPreset, s.javaMajor, s.optionsPreset, s.priority, s.turbo, s.shaders], [true, 'zgc', 21, { key: 'balanced', label: 'Zrównoważony' }, 'above_normal', false, false]);
+  assert.deepEqual([s.memoryAuto, s.jvmPreset, s.javaMajor, s.optionsPreset, s.priority, s.turbo, s.shaders], [true, 'zgc', 21, { key: 'balanced', label: 'Zrównoważony', later: false }, 'above_normal', false, false]);
   assert.ok(s.memoryMb >= 1024 && s.memoryMb < 8192, 'memory back on automatic');
   const saved = services.instances.get(instance.id);
   assert.deepEqual([saved.memoryMb, saved.jvmPreset, saved.optimized, saved.optimizedFor], [null, 'zgc', true, '1.21.1|fabric']);

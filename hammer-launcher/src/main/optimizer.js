@@ -27,12 +27,12 @@ const GB = 1024 ** 3;
  *   legacy     made for older game versions only – not listed at all where it does not exist
  */
 const PERFORMANCE_MODS = [
-  { slug: 'sodium', name: 'Sodium', why: 'Nowy silnik renderowania – zwykle 2–3× więcej FPS.', tier: 'core' },
+  { slug: 'sodium', name: 'Sodium', why: 'Nowy silnik renderowania – zwykle wyraźnie więcej FPS.', tier: 'core' },
   { slug: 'embeddium', name: 'Embeddium', why: 'Sodium dla Forge – szybsze renderowanie.', tier: 'core', insteadOf: ['sodium'] },
   { slug: 'lithium', name: 'Lithium', why: 'Szybsza logika gry: moby, fizyka, redstone.', tier: 'core' },
   { slug: 'radium', name: 'Radium', why: 'Lithium dla Forge – szybsza logika gry.', tier: 'core', insteadOf: ['lithium'] },
   { slug: 'canary', name: 'Canary', why: 'Odpowiednik Lithium dla starszych wersji Forge.', tier: 'core', insteadOf: ['lithium', 'radium'] },
-  { slug: 'ferrite-core', name: 'FerriteCore', why: 'Gra zużywa nawet o połowę mniej pamięci RAM.', tier: 'core' },
+  { slug: 'ferrite-core', name: 'FerriteCore', why: 'Gra zużywa mniej pamięci RAM.', tier: 'core' },
   { slug: 'modernfix', name: 'ModernFix', why: 'Szybsze uruchamianie i mniej zużytej pamięci.', tier: 'core' },
   { slug: 'modernfix-mvus', name: 'ModernFix (mVUS)', why: 'ModernFix dla najnowszych wersji gry – szybszy start, mniej pamięci.', tier: 'core', insteadOf: ['modernfix'] },
   { slug: 'entityculling', name: 'Entity Culling', why: 'Nie rysuje mobów i skrzyń, których nie widać.', tier: 'core' },

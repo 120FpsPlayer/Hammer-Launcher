@@ -89,7 +89,7 @@ function verifyCode(text, { key, now = Date.now() } = {}) {
   return { ok: true, reason: 'ok', code };
 }
 
-const HOW = 'Kod dostaniesz od bota HammerShop na Discordzie po zakupie w sklepie.';
+const HOW = 'Kod dostaniesz po zakupie na stronie – e-mailem i w wiadomości od bota na Discordzie.';
 
 /**
  * @param {object} o
@@ -160,7 +160,7 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
   function activate(text) {
     if (!key) throw new Error(status().text);
     const code = parseCode(text);
-    if (!code) throw new Error('To nie wygląda na kod Hammer+. Kod zaczyna się od „HP1.” – skopiuj go w całości z wiadomości bota.');
+    if (!code) throw new Error('To nie wygląda na kod Hammer+. Kod zaczyna się od „HP1.” – skopiuj go w całości z e-maila albo z wiadomości bota.');
     if (!signedBy(code, key)) throw new Error('Ten kod jest nieprawidłowy. Mógł zostać ucięty przy kopiowaniu – skopiuj go jeszcze raz w całości.');
     if (expired(code, now())) throw new Error(`Ten kod wygasł ${day(code.exp)}. Przedłuż Hammer+ w sklepie – bot wyśle Ci nowy kod.`);
     const me = selected();
