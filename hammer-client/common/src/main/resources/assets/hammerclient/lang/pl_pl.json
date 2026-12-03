@@ -310,7 +310,7 @@
   "hammerclient.module.chat.note": "Kliknij godzinę przy wiadomości, żeby skopiować jej treść.",
   "hammerclient.module.crosshair.note": "Opcje z plusem (+) są dla Hammer+.",
   "hammerclient.module.reach.note": "Odległość liczona po Twojej stronie w chwili ciosu.",
-  "hammerclient.module.tabbadge.note": "Mod pyta serwer Hammer o graczy z listy (same identyfikatory kont) i zgłasza, że grasz na Hammer Client.",
+  "hammerclient.module.tabbadge.note": "Mod pyta serwer Hammer o graczy z listy (same identyfikatory kont) i zgłasza, że grasz na Hammer Client. Działa na serwerach premium (z logowaniem Microsoft).",
   "hammerclient.module.players.note": "Graczy Hammer liczy moduł „Znaczek Hammer w Tab”.",
   "hammerclient.module.fullbright.note": "Zmienia tylko jasność obrazu – jak bardzo wysoka „Jasność” w ustawieniach.",
   "hammerclient.setting.scale": "Rozmiar",

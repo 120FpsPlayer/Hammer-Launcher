@@ -158,15 +158,27 @@ public final class FabricPlatform implements Platform, Game {
 
     // Our keys are read from the keyboard itself. The game hands a key press to only one binding, so a key that is
     // also bound to something else (C is "save hotbar" in creative mode) might never reach ours otherwise.
-    private static final Map<String, boolean[]> KEY_STATE = new HashMap<>(); // id → {down, pressed and not yet used}
+    private static final Map<String, int[]> KEY_STATE = new HashMap<>(); // id → {down (0/1), ticks a press still waits to be used}
+    /** A press nobody asked about is forgotten after this many ticks – it must not fire minutes later (freelook switched to "toggle"). */
+    private static final int PRESS_TICKS = 2;
+    private static final int KEY_F3 = 292; // GLFW_KEY_F3
 
     private static void pollKeys() {
-        boolean free = screen() == null;
-        for (String id : KEYS.keySet()) {
-            boolean down = rawKeyDown(id);
-            boolean[] state = KEY_STATE.computeIfAbsent(id, k -> new boolean[2]);
-            if (down && !state[0] && free) state[1] = true;
-            state[0] = down;
+        // With F3 held the next key is one of the game's own shortcuts (F3+B hitboxes, F3+C coordinates, F3+G chunk
+        // borders…) – not ours.
+        boolean free = screen() == null && !physicalDown(KEY_F3);
+        for (Map.Entry<String, KeyMapping> e : KEYS.entrySet()) {
+            KeyMapping m = e.getValue();
+            boolean down = rawKeyDown(e.getKey());
+            int[] state = KEY_STATE.computeIfAbsent(e.getKey(), k -> new int[2]);
+            if (state[1] > 0) state[1]--;
+            // Both ways count as one press: the keyboard itself (a key shared with another binding reaches only one of
+            // them through the game) and the game's own click (a tap shorter than a tick is never seen held down).
+            boolean clicked = false;
+            while (m.consumeClick()) clicked = true;
+            boolean typed = onKeyboard(m) && down && state[0] == 0;
+            if ((clicked || typed) && free) state[1] = PRESS_TICKS;
+            state[0] = down ? 1 : 0;
         }
     }
 
@@ -530,12 +542,17 @@ public final class FabricPlatform implements Platform, Game {
         if (mapping == null || mapping.isUnbound()) return false;
         InputConstants.Key key = InputConstants.getKey(mapping.saveString());
         if (key.getType() != InputConstants.Type.KEYSYM || key.getValue() < 0) return false;
+        return physicalDown(key.getValue());
+    }
+
+    /** Physical state of a keyboard key (its GLFW code). */
+    private static boolean physicalDown(int code) {
         //#if MC >= 26.3
-        return InputConstants.isKeyDown(key.getValue());
+        return InputConstants.isKeyDown(code);
         //#elif MC >= 1.21.9
-        return InputConstants.isKeyDown(mc().getWindow(), key.getValue());
+        return InputConstants.isKeyDown(mc().getWindow(), code);
         //#else
-        return InputConstants.isKeyDown(mc().getWindow().getWindow(), key.getValue());
+        return InputConstants.isKeyDown(mc().getWindow().getWindow(), code);
         //#endif
     }
 
@@ -621,21 +638,17 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public boolean keyHeld(String id) {
         KeyMapping m = KEYS.get(id);
-        return m != null && (m.isDown() || (screen() == null && rawKeyDown(id)));
+        // (F3 held: the key belongs to the game's debug shortcuts – F3+C must not zoom)
+        return m != null && (m.isDown() || (screen() == null && !physicalDown(KEY_F3) && rawKeyDown(id)));
     }
 
     @Override
     public boolean keyPressed(String id) {
-        KeyMapping m = KEYS.get(id);
-        if (m == null) return false;
-        boolean clicked = false;
-        while (m.consumeClick()) clicked = true;
-        boolean[] state = KEY_STATE.get(id);
-        boolean typed = state != null && state[1];
-        if (state != null) state[1] = false;
-        // Both ways count as one press: the keyboard itself (a key shared with another binding reaches only one of them
-        // through the game) and the game's own click (a tap shorter than a frame is never seen held down).
-        return onKeyboard(m) ? typed || clicked : clicked;
+        // What pollKeys saw this tick or the one before (see there) – used once.
+        int[] state = KEY_STATE.get(id);
+        if (state == null || state[1] <= 0) return false;
+        state[1] = 0;
+        return true;
     }
 
     @Override

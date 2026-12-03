@@ -1562,6 +1562,7 @@
   "patterns": [
     { "re": "^Hammer\\+ przedłużony – działa do (.*?)\\.$", "en": "Hammer+ renewed – it runs until $1." },
     { "re": "^nie udało się pobrać Fabric API \\((.*?)\\) – gra uruchomi się bez Hammer Client$", "en": "Fabric API could not be downloaded ($1) – the game will start without Hammer Client" },
+    { "re": "^nie udało się zapisać ustawień Hammer Client \\((.*?)\\) – gra uruchomi się bez Hammer Client$", "en": "Hammer Client's settings could not be saved ($1) – the game will start without Hammer Client" },
     { "re": "^Sesja konta (.*?) wygasła – zaloguj się ponownie w zakładce Konta\\.$", "en": "The session of the account $1 expired – sign in again in the Accounts tab." },
     { "re": "^Na dysku zabrakło miejsca – nie da się zapisać pliku (.*?)\\. Zwolnij trochę miejsca i spróbuj ponownie\\.$", "en": "The disk is full – the file $1 cannot be saved. Free up some space and try again." },
     { "re": "^Nie da się zapisać pliku (.*?) – używa go inny program \\(np\\. antywirus\\)\\. Spróbuj ponownie za chwilę\\.$", "en": "The file $1 cannot be saved – another program (e.g. an antivirus) is using it. Try again in a moment." },

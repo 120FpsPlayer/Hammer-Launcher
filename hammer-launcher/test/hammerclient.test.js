@@ -304,3 +304,39 @@ test('the mod\'s Hammer+ button („Zobacz w sklepie”) is sent to Hammer+ on t
   assert.notEqual(plusPage(config), '');
   assert.ok(!plusPage(config).startsWith(config.shopUrl));
 });
+
+test('a launcher file that cannot be written never leaves yesterday\'s Hammer+ for the mod to read', async () => {
+  const { instances, client, content } = setup();
+  const i = instances.create({ name: 'A', mcVersion: '1.21.1', loader: 'fabric' });
+  const file = path.join(i.dir, 'config', 'hammerclient-launcher.json');
+  await syncHammerClient({ instance: i, client, content, plus: { active: true, until: 0 }, cape: 'ember' });
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).plus.active, true);
+
+  // Hammer+ has ended and the file cannot be written this time (a full disk): the old file goes, the mod runs with defaults.
+  const { writeFileSync, rmSync } = fs;
+  fs.writeFileSync = (target, ...rest) => {
+    if (String(target) === file) throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+    return writeFileSync(target, ...rest);
+  };
+  try {
+    assert.deepEqual(await syncHammerClient({ instance: i, client, content, plus: { active: false, until: 0 } }), { active: true });
+    assert.equal(fs.existsSync(file), false, 'the stale file is gone');
+    assert.equal(fs.existsSync(modJar(i)), true, 'the mod still starts – with its defaults');
+
+    // Not even that (the file is locked): the game starts without Hammer Client, and the player is told why.
+    writeFileSync(file, JSON.stringify({ plus: { active: true, until: 0 } }));
+    fs.rmSync = (target, ...rest) => {
+      if (String(target) === file) throw Object.assign(new Error('resource busy or locked'), { code: 'EBUSY' });
+      return rmSync(target, ...rest);
+    };
+    await assert.rejects(syncHammerClient({ instance: i, client, content, plus: { active: false, until: 0 } }), /nie udało się zapisać ustawień Hammer Client \(ENOSPC\) – gra uruchomi się bez Hammer Client/);
+    assert.equal(fs.existsSync(modJar(i)), false, 'no mod next to a file that says Hammer+ is on');
+  } finally {
+    fs.writeFileSync = writeFileSync;
+    fs.rmSync = rmSync;
+  }
+  // The disk is fine again: everything back in place.
+  assert.deepEqual(await syncHammerClient({ instance: i, client, content, plus: { active: false, until: 0 } }), { active: true });
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).plus.active, false);
+  assert.equal(fs.existsSync(modJar(i)), true);
+});

@@ -157,11 +157,23 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
       throw new Error(`nie udało się pobrać Fabric API (${err?.message ?? err}) – gra uruchomi się bez Hammer Client`, { cause: err });
     }
   }
-  if (!fs.existsSync(target) || sha1File(target) !== sha1File(jar)) fs.copyFileSync(jar, target);
-
+  // The launcher's file before the jar: the mod must never start with a file left from an earlier session (a Hammer+
+  // that has ended since, a cape taken off). When it cannot be written the old one goes; when even that fails, the
+  // game starts without Hammer Client rather than with yesterday's Hammer+.
   const configDir = path.join(instance.dir, 'config');
-  fs.mkdirSync(configDir, { recursive: true });
-  fs.writeFileSync(path.join(configDir, 'hammerclient-launcher.json'), JSON.stringify(launcherFile({ links, plus, cape, api, cosmetics }), null, 2));
+  const file = path.join(configDir, 'hammerclient-launcher.json');
+  try {
+    fs.mkdirSync(configDir, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, api, cosmetics }), null, 2));
+  } catch (err) {
+    try {
+      fs.rmSync(file, { force: true });
+    } catch {
+      fs.rmSync(target, { force: true });
+      throw new Error(`nie udało się zapisać ustawień Hammer Client (${err?.code ?? err?.message ?? err}) – gra uruchomi się bez Hammer Client`, { cause: err });
+    }
+  }
+  if (!fs.existsSync(target) || sha1File(target) !== sha1File(jar)) fs.copyFileSync(jar, target);
   return { active: true };
 }
 

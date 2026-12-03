@@ -6,10 +6,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * config/hammerclient.json – what the player chose: profiles (each with its modules, HUD layout and settings),
@@ -73,23 +76,41 @@ public final class Config {
     private transient Path dir;
     private transient boolean dirty;
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    // (a number that is not a number – a position worked out on a window of no size – must never stop the file from being written)
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeSpecialFloatingPointValues().create();
 
     public static Config load(Path dir) {
         Config c = null;
         Path file = dir.resolve("hammerclient.json");
         try {
-            if (Files.exists(file)) c = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), Config.class);
+            if (Files.exists(file)) c = tidy(GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), Config.class));
         } catch (Exception e) {
+            // A file cut off or edited by hand into something else: the game starts with the default settings, and
+            // the file is kept aside – the first save would otherwise replace it for good.
             Log.warn("Nie udało się wczytać ustawień – używam domyślnych", e);
+            c = null;
+            try {
+                Files.copy(file, dir.resolve("hammerclient.json.broken"), StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception ignored) {
+                // nothing to keep
+            }
         }
-        if (c == null) c = new Config();
+        if (c == null) c = tidy(new Config());
         c.dir = dir;
+        c.readLauncher();
+        return c;
+    }
+
+    /** What a file may leave out or get wrong (an older version, a hand edit) is filled in; null for an empty file. */
+    private static Config tidy(Config c) {
+        if (c == null) return null;
         if (c.profiles == null) c.profiles = new LinkedHashMap<>();
+        c.profiles.values().removeIf(Objects::isNull);
         if (c.accent == null) c.accent = "orange";
         if (c.hudFont == null) c.hudFont = "minecraft";
         if (c.hudStyle == null) c.hudStyle = "classic";
         if (c.menuBackground == null) c.menuBackground = "default";
+        if (!Float.isFinite(c.hudScale)) c.hudScale = 1f;
         if (c.profile == null || !c.profiles.containsKey(c.profile)) {
             if (c.profiles.isEmpty()) {
                 Profile p = new Profile();
@@ -99,10 +120,15 @@ public final class Config {
             c.profile = c.profiles.keySet().iterator().next();
         }
         for (Profile p : c.profiles.values()) {
+            if (p.name == null) p.name = "";
             if (p.modules == null) p.modules = new LinkedHashMap<>();
-            for (ModuleData m : p.modules.values()) if (m.values == null) m.values = new LinkedHashMap<>();
+            p.modules.values().removeIf(Objects::isNull);
+            for (ModuleData m : p.modules.values()) {
+                if (m.values == null) m.values = new LinkedHashMap<>();
+                if (!Float.isFinite(m.x)) m.x = -1f;
+                if (!Float.isFinite(m.y)) m.y = -1f;
+            }
         }
-        c.readLauncher();
         return c;
     }
 
@@ -221,7 +247,22 @@ public final class Config {
         if (dir == null) return;
         try {
             Files.createDirectories(dir);
-            Files.writeString(dir.resolve("hammerclient.json"), GSON.toJson(this), StandardCharsets.UTF_8);
+            for (Profile p : profiles.values()) {
+                for (ModuleData m : p.modules.values()) {
+                    if (!Float.isFinite(m.x)) m.x = -1f;
+                    if (!Float.isFinite(m.y)) m.y = -1f;
+                }
+            }
+            // Written next to the file and moved over it: a game closed (or crashed) in the middle of a write leaves
+            // the old settings, not half a file.
+            Path file = dir.resolve("hammerclient.json");
+            Path tmp = dir.resolve("hammerclient.json.tmp");
+            Files.writeString(tmp, GSON.toJson(this), StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (Exception e) {
             Log.warn("Nie udało się zapisać ustawień", e);
         }

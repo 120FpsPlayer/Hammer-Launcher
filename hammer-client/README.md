@@ -41,6 +41,8 @@ Jak zbudowane są dodatki: `tools/gen_cosmetics.py` (Python + Pillow) rysuje tek
 
 Znaczek na liście graczy działa podobnie: na serwerze (nie w grze jednoosobowej) mod co półtorej minuty zgłasza serwerowi sklepu „to konto gra teraz na Hammer Client” i pyta o konta z listy graczy – wysyła same identyfikatory kont, paczkami, w tle. Serwer trzyma tę informację tylko w pamięci, przez 5 minut, i niczego nie zapisuje. Młotek z plusem dostaje konto, które ma aktywny Hammer+ według serwera sklepu. Moduł **Znaczek Hammer w Tab** (Wygląd) ma dwa przełączniki: „Pokazuj innym, że gram na Hammer Client” i „Znaczek przy moim nicku”; wyłączenie całego modułu wyłącza też te zapytania. Znaczki to dwa znaki własnej czcionki gry (`assets/hammerclient/font/badge.json`): pixel art 8 pikseli wysokości, piksel tekstury na piksel GUI jak litery gry obok, więc są ostre w każdej skali.
 
+Peleryny, dodatki i znaczek **innych graczy** widać tylko na serwerach premium (online-mode). Na serwerach non-premium konta mają lokalne identyfikatory, których serwer Hammer nie zna – tam każdy widzi tylko własną pelerynę i własne dodatki.
+
 Uwaga dla właściciela: kod moda jest publiczny, więc blokady po stronie gracza da się obejść przeróbką moda. Naprawdę chronione jest tylko to, co sprawdza serwer sklepu – czyli peleryna widoczna u innych graczy (i funkcje launchera korzystające z serwera).
 
 ## Test FPS
