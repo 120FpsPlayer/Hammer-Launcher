@@ -4,9 +4,11 @@
    before – so a test before and after „Zoptymalizuj wszystko” shows what the optimisation gave. */
 
 (() => {
-  const { api, h, clear, icon, fmt, bus, state } = HS;
+  const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
 
   const picked = new Map(); // instance id → { world, seconds } chosen last time
+  const sent = new Map(); // instance id → { at (the run's), res } – the result sent to Ranking FPS (social.js)
+  let cardCompare = null; // { at, value } – how players with this computer's graphics card do (public, asked once a few minutes)
   let showNext = false; // HS.benchUi.show(): the next card that is drawn scrolls itself into view
 
   const modsText = (n) => (n == null ? null : fmt.count(n, 'mod', 'mody', 'modów'));
@@ -152,6 +154,65 @@
       return h('div.bench-advice', h('h4', 'Co dalej?'), list.map((a) => h(`div.bench-tip.kind-${a.kind}`, icon(ADVICE_ICONS[a.kind] ?? 'info'), h('p.grow', a.text), button(a))));
     }
 
+    /** Ranking FPS: this card's players next to the result – „Wyślij do rankingu” with what goes public, then the place. */
+    function rankingBox(i, last) {
+      const website = String(state.info?.config?.website ?? '').replace(/\/+$/, '');
+      const page = /^https:\/\/[^\s/]+/.test(website) ? h('button.btn.ghost.sm', { type: 'button', onclick: () => HS.open(`${website}/launcher/ranking`) }, icon('external'), 'Ranking na stronie') : null;
+      const mine = sent.get(i.id);
+      if (mine && mine.at === last.at) {
+        const c = mine.res.compare?.sameGpu ?? {};
+        const best = mine.res.best?.avg ?? last.avg;
+        const remove = h('button.btn.ghost.sm', { type: 'button', title: 'Usuń wszystkie moje wyniki z rankingu na stronie' }, icon('trash'), 'Usuń moje wyniki');
+        remove.onclick = async () => {
+          if (!(await HS.confirmDialog({ title: 'Usunąć Twoje wyniki z rankingu?', text: 'Wszystkie Twoje wyniki znikną z rankingu FPS na stronie. Możesz potem wysłać nowy.', confirm: 'Usuń', danger: true }))) return;
+          if (await HS.busy(remove, () => attempt(() => api.social.rankingRemove(), 'Usunięto Twoje wyniki z rankingu.'))) {
+            sent.delete(i.id);
+            draw();
+          }
+        };
+        const place = c.players > 1 ? `${c.rank}. miejsce z ${fmt.count(c.players, 'gracza', 'graczy', 'graczy')} z tą kartą${c.betterThan != null ? ` – lepiej niż ${c.betterThan}% z nich` : ''}.` : 'Jesteś pierwszy z tą kartą graficzną – kolejni gracze pojawią się obok Ciebie.';
+        return h(
+          'div.bench-rank.done',
+          icon('star'),
+          h('div.grow', h('b', mine.res.saved ? `W rankingu: ${fmt.fps(best)} FPS` : `Twój najlepszy wynik w rankingu to nadal ${fmt.fps(best)} FPS`), h('small', place, c.median ? ` Średnio gracze z tą kartą mają ${fmt.fps(c.median)} FPS.` : '')),
+          page,
+          remove,
+        );
+      }
+      const same = cardCompare?.value?.sameGpu;
+      const send = h('button.btn.sm.primary', { type: 'button' }, icon('upload'), 'Wyślij do rankingu');
+      send.onclick = async () => {
+        const res = await HS.busy(send, () => attempt(() => api.social.rankingSubmit(i.id)));
+        if (!res) return;
+        sent.set(i.id, { at: last.at, res });
+        cardCompare = null;
+        draw();
+      };
+      return h(
+        'div.bench-rank',
+        icon('star'),
+        h(
+          'div.grow',
+          h('b', 'Ranking FPS'),
+          h('small', same?.players ? `Gracze z Twoją kartą graficzną mają średnio ${fmt.fps(same.median)} FPS (${fmt.count(same.players, 'wynik', 'wyniki', 'wyników')}). ` : 'Porównaj się z graczami, którzy mają tę samą kartę graficzną. ', 'Na stronie pojawi się Twój nick Minecraft, karta graficzna, procesor i wynik.'),
+        ),
+        page,
+        send,
+      );
+    }
+    /** The public comparison for this computer's card – once every few minutes, quietly (no website: no line). */
+    function askCompare() {
+      if (cardCompare && Date.now() - cardCompare.at < 5 * 60_000) return;
+      cardCompare = { at: Date.now(), value: null };
+      api.social.rankingCompare().then(
+        (value) => {
+          cardCompare = { at: Date.now(), value };
+          if (alive && value?.sameGpu?.players) draw();
+        },
+        () => null,
+      );
+    }
+
     function result(i) {
       const [last, before] = info.history;
       if (!last) return null;
@@ -170,6 +231,7 @@
         h('p.hint.bench-with', ranWith(last) ? `Test z: ${ranWith(last)}.` : null, before ? ` Poprzedni test: ${fmt.dateTime(before.at)}${ranWith(before) ? ` (${ranWith(before)})` : ''}.` : ' To pierwszy test tej instancji – uruchom go ponownie po zmianach, a zobaczysz różnicę.'),
         c && !c.sameWorld ? h('p.hint.warn', `Poprzedni test był w innym świecie${before?.worldName ? ` („${before.worldName}”)` : ''} – różnica może wynikać z miejsca, a nie z ustawień.`) : null,
         adviceBox(),
+        rankingBox(i, last),
         info.history.length > 1
           ? h(
               'details.bench-history',
@@ -196,6 +258,7 @@
         return clear(el, head, h('p.cloud-note', icon('info'), h('span.grow', info.note), info.reason === 'off' ? h('button.btn.sm', { type: 'button', onclick: () => HS.editInstance(i) }, icon('pen'), 'Ustaw instancję') : null));
       }
       const testing = state.benchmarks.has(i.id) && state.running.has(i.id);
+      if (info.history.length) askCompare();
       const last = state.benchResults.get(i.id);
       return clear(el, head, intro, testing ? running(i) : form(i), !testing && last && !last.ok ? failure(i, last) : null, result(i));
     }

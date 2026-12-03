@@ -110,6 +110,7 @@
           'div.toolbar',
           h('div.search', { style: { width: '200px' } }, icon('search'), search),
           h('span.grow'),
+          h('button.btn', { title: 'Wyślij zgłoszenie z logami do zespołu – na Discordzie dostaniesz ticket', onclick: () => HS.reportUi.open({ instanceId: inst()?.id, kind: state.crashes.has(inst()?.id) ? 'crash' : 'bug' }) }, icon('bullhorn'), 'Zgłoś błąd'),
           h('button.btn', { title: 'Wyślij log na mclo.gs i skopiuj link, np. na Discorda', onclick: (e) => shareLogs(e.currentTarget) }, icon('upload'), 'Wyślij logi'),
           h(
             'button.btn',

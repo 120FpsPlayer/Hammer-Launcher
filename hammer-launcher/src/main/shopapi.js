@@ -14,6 +14,11 @@
  *   PUT  <base>/playing { session, playing } → { ok }   a game runs here (playing.js) – only a random id, no account
  *   POST <base>/welcome  (X-Minecraft-Token)  → { counted, ticket? }   a Minecraft sign-in, for „Zaproś znajomego” (referral.js)
  *
+ * and the community (social.js) – a session for a Minecraft account, then that session in X-Hammer-Session:
+ *
+ *   POST <base>/session  (X-Minecraft-Token)  → { session, mc, name, until }
+ *   GET|PUT|POST <base>/friends · GET|POST|DELETE <base>/ranking · POST <base>/report · GET|POST|DELETE <base>/gallery
+ *
  * base = <shopApi or website from launcher.config.json>/api/launcher. Errors come as { error: "<Polish text>" }.
  * The shop may not be online (yet): no answer, a server error or a page that is not this API all end in one
  * friendly ShopError with `offline: true` – callers show its text and carry on, nothing here ever blocks a start.
@@ -54,7 +59,7 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
    * `missing` is what a 404 with a JSON body means for this call: true = "nothing there yet", a normal answer.
    * `open` marks a public route: it is asked without a code (and no code is ever sent to it).
    */
-  async function call(method, pathname, code, json, { missing = false, open = false, headers = {} } = {}) {
+  async function call(method, pathname, code, json, { missing = false, open = false, headers = {}, timeout = timeoutMs } = {}) {
     const root = base();
     if (!root || (!code && !open)) throw offline();
     let res;
@@ -64,7 +69,7 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
         method,
         headers: { ...(open ? {} : { authorization: `Bearer ${code}` }), accept: 'application/json', 'user-agent': agent, ...(json ? { 'content-type': 'application/json' } : {}), ...headers },
         body: json ? JSON.stringify(json) : undefined,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(timeout),
       });
       const text = await res.text();
       const parsed = text.length <= MAX_ANSWER ? JSON.parse(text) : null;
@@ -181,7 +186,35 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
     return { counted: body.counted === true, ticket: typeof body.ticket === 'string' && body.ticket.length <= 600 ? body.ticket : null };
   }
 
-  return { base, getCloud, putCloud, putCape, putFreeCape, getFeatured, getNews, freshPlus, putPlaying, welcome };
+  /**
+   * The community's session for a Minecraft account – its own sign-in proves which (the website asks Mojang and
+   * forgets the token). → { session, mc, name, until }.
+   */
+  async function communitySession(minecraftToken) {
+    const { status, body } = await call('POST', '/session', null, {}, { open: true, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
+    if (status !== 200 || typeof body.session !== 'string' || !/^HL1\.[\w-]+\.[\w-]+$/.test(body.session)) throw refusal(status, body, 'Nie udało się zalogować do społeczności Hammer Launchera');
+    return { session: body.session.slice(0, 1000), mc: String(body.mc ?? ''), name: typeof body.name === 'string' ? body.name.slice(0, 16) : '', until: Number.isFinite(body.until) ? body.until : 0 };
+  }
+
+  /**
+   * One community call with its session → { status, body } – a refusal (4xx with the website's text) is the
+   * caller's to explain with communityError; a 401 means: a new session. `timeoutMs` for the longer uploads.
+   */
+  async function community(method, pathname, session, json, { timeoutMs: timeout } = {}) {
+    return call(method, pathname, null, json ?? null, { open: true, missing: true, headers: { 'x-hammer-session': String(session ?? '') }, ...(timeout ? { timeout } : {}) });
+  }
+
+  /** A public community call (the ranking's comparison) → the answer's body. */
+  async function communityPublic(pathname) {
+    const { status, body } = await call('GET', pathname, null, null, { open: true });
+    if (status !== 200) throw refusal(status, body, 'Strona nie odpowiedziała');
+    return body;
+  }
+
+  /** A refused community call as the error to show – the website's own text when it sent one. */
+  const communityError = (status, body) => refusal(status, body, 'Strona Hammer Launchera nie przyjęła tego');
+
+  return { base, getCloud, putCloud, putCape, putFreeCape, getFeatured, getNews, freshPlus, putPlaying, welcome, communitySession, community, communityPublic, communityError };
 }
 
 module.exports = { createShopApi, apiBase, ShopError, OFFLINE_NOTE, MAX_BODY };

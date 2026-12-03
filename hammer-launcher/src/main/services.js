@@ -34,7 +34,8 @@ const { loadHammerClient, syncHammerClient, plusPage } = require('./hammerclient
 const serverList = require('./servers');
 const worldSaves = require('./worlds');
 const diskCleanup = require('./cleanup');
-const { shareLog } = require('./logshare');
+const { shareLog, redact, tail } = require('./logshare');
+const { createSocial } = require('./social');
 const { createBundles } = require('./bundles');
 const { createSkins, MAX_LIBRARY, PLUS_LIBRARY } = require('./skins');
 const { createPlus, cleanUuid } = require('./plus');
@@ -161,6 +162,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   // „Zaproś znajomego”: a Microsoft sign-in on this launcher is told to the website (referral.js).
   const referralSync = createReferral({ file: path.join(root, 'welcome.json'), accounts, shop, website: config.website, now });
   const community = createCommunity({ config, fetchFn });
+  // Znajomi, Ranking FPS, Zgłoś błąd, Galeria graczy – the website's community (social.js).
+  const gameServers = new Map(); // instance id → the server a game was started into (friends see „gra na …”)
+  const social = createSocial({ shop, accounts, account: () => selectedAccount(), settings: store, emit, now, activity: () => socialActivity() });
   const busy = new Set(); // instances being prepared
   let longTasks = 0; // tasks with a progress bar that are running now (withProgress / withSteps)
   const making = new Map(); // instance id → 'copy' | 'modpack': still being copied or installed – on the list, not usable yet
@@ -256,6 +260,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   games.on('log', (e) => emit('game:log', e));
   games.on('state', (e) => emit('game:state', e));
   games.on('state', () => selfUpdate.refresh()); // „Uruchom ponownie i zaktualizuj” is off while a game runs
+  // Friends see „w grze” / „w launcherze” at once, not a minute later.
+  games.on('state', (e) => {
+    if (e.state === 'exited' || e.state === 'crashed') gameServers.delete(e.instanceId);
+    if (e.state === 'running' || e.state === 'exited' || e.state === 'crashed') social.friends.beat();
+  });
   // A game ended. An FPS test is not a game session: it leaves its result and nothing else. After every real
   // session – also one that crashed – the play time is counted and the automatic world backups and the cloud
   // copy (Hammer+) run; one that ended normally gets its summary on the start screen.
@@ -447,6 +456,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         throw err;
       }
       if (benchmark) return { ok: true, memoryMb: options.maxMemory, versionId: prepared.versionId, worldOpened: true, benchmark: true };
+      if (joinAddress) gameServers.set(instance.id, joinAddress);
+      else gameServers.delete(instance.id);
       const invite = await community.inviteSoon(300).catch(() => null); // the game runs already – Discord's card does not wait for the site
       const buttons = [invite && { label: 'Dołącz do Discorda', url: `https://discord.gg/${invite}` }, config.shopUrl && { label: `Sklep ${config.brand ?? 'HammerShop'}`.slice(0, 32), url: config.shopUrl }].filter(Boolean);
       presence?.set({
@@ -1293,8 +1304,75 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
 
   const stamp = (v) => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 64) ? v : undefined;
 
+  /* ── Społeczność (social.js) ── */
+  /** A world this computer opened for friends right now ({ domain, mc, loader, name }) – set by „Graj ze znajomymi”. */
+  let hostingNow = () => null;
+  /** What friends may see of this computer: a game runs (an FPS test does not count), the server it was started into, the world it hosts. */
+  function socialActivity() {
+    const ids = [...games.running.keys()].filter((id) => !benchRuns.has(id));
+    if (!ids.length) return { playing: false };
+    const id = ids.find((i) => gameServers.has(i)) ?? ids[0];
+    return { playing: true, server: gameServers.get(id) ?? '', hosting: hostingNow() ?? null };
+  }
+  /** The newest FPS test of an instance as the ranking takes it – with this computer's card, processor and memory. */
+  function rankingResult(instance) {
+    const run = fpsTest.history(instance)[0];
+    if (!run) throw new Error('Najpierw zrób test FPS w tej instancji.');
+    const sys = systemInfo(gpuInfo(), display());
+    return { avg: run.avg, low1: run.low1, seconds: run.seconds ?? fpsTest.DEFAULT_SECONDS, gpu: sys.gpu ?? '', cpu: sys.cpuModel, ramGb: Math.round(sys.totalMem / 1024 ** 3), version: run.mc ?? instance.mcVersion, loader: run.loader || instance.loader, renderDistance: run.graphics?.renderDistance ?? null, preset: '' };
+  }
+  const PLATFORM_NAMES = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
+  /** The computer, for „Zgłoś błąd” – nothing that names the player. */
+  function reportSystem() {
+    const sys = systemInfo(gpuInfo(), display());
+    const s = settings.get();
+    return { system: `${PLATFORM_NAMES[sys.platform] ?? sys.platform} ${sys.osRelease} (${sys.arch})`, cpu: `${sys.cpuModel} · ${sys.cpuCores} wątków`, ram: `${Math.round(sys.totalMem / 1024 ** 3)} GB`, gpu: sys.gpu || 'nieznana', memory: s.memoryMb ? `${s.memoryMb} MB` : 'automatycznie', java: s.javaPath ? 'własna' : 'z Mojang' };
+  }
+  /** The newest part of the launcher's own log (its updates) – '' when there is none. */
+  function launcherLog() {
+    try {
+      return fs.readFileSync(path.join(paths.logs, 'launcher-update.log'), 'utf8');
+    } catch {
+      return '';
+    }
+  }
+  async function sendReport(input = {}) {
+    const discord = String(input.discord ?? '').trim();
+    if (discord !== (store.get().reportDiscord || '')) store.set({ reportDiscord: discord });
+    const instance = input.instanceId ? instances.get(String(input.instanceId)) : null;
+    const logs = input.logs ? { launcher: tail(redact(launcherLog()), 120 * 1024), game: instance ? tail(redact(currentLog(instance) ?? ''), 360 * 1024) : '' } : null;
+    const game = instance ? `${instance.name} – Minecraft ${instance.mcVersion}${instance.loader !== 'vanilla' ? ` ${LOADER_NAMES[instance.loader] ?? instance.loader}` : ''}` : '';
+    return social.report({ text: input.text, kind: input.kind, discord: store.get().reportDiscord, version: appVersion, game, system: reportSystem(), logs });
+  }
+  /** A screenshot for Galeria graczy: made a JPEG of at most 2560×1440 (a PNG from a 4K screen is too big) and sent. */
+  async function uploadPicture(instanceId, file, opts = {}) {
+    let bytes = fs.readFileSync(screenshotPath(need(instanceId), file));
+    if (convertImage) bytes = Buffer.from(await convertImage(bytes, { maxWidth: 2560, maxHeight: 1440, format: 'jpeg', quality: 88 }));
+    return social.gallery.upload(bytes, { title: opts.title, world: opts.world });
+  }
+
   return {
     playingNow,
+    /** Znajomi, Ranking FPS, Zgłoś błąd, Galeria graczy – the website's community (social.js). */
+    social: {
+      status: () => social.status(),
+      friends: () => social.friends.list(),
+      enableFriends: () => social.friends.enable(),
+      invite: (name) => social.friends.invite(name),
+      answer: (action, mc) => social.friends.act(action, mc),
+      privacy: (opts) => social.friends.privacy(opts ?? {}),
+      start: () => social.friends.start(),
+      stop: () => social.friends.stop(),
+      /** The world this computer hosts for friends – „Graj ze znajomymi” hands its getter over. */
+      setHosting: (fn) => (hostingNow = typeof fn === 'function' ? fn : () => null),
+      rankingCompare: async () => social.ranking.compare(systemInfo(gpuInfo(), display()).gpu),
+      rankingSubmit: async (instanceId) => social.ranking.submit(rankingResult(need(instanceId))),
+      rankingRemove: () => social.ranking.remove(),
+      report: (input) => sendReport(input ?? {}),
+      galleryMine: () => social.gallery.mine(),
+      galleryUpload: (instanceId, file, opts) => uploadPicture(instanceId, file, opts ?? {}),
+      galleryRemove: (id) => social.gallery.remove(id),
+    },
     /**
      * „Zaproś znajomego”: signedIn(id) right after a Microsoft sign-in, retry() at start, and for the Hammer+ card
      * status() / confirm() / check() of the selected account – see referral.js. Nothing here throws or blocks.

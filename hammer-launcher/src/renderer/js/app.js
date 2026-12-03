@@ -4,7 +4,7 @@
 (() => {
   const { api, h, clear, icon, bus, state, toast, attempt } = HS;
 
-  const NAV = ['home', 'instances', 'mods', 'servers', 'worlds', 'optimize', 'skin', 'gallery', 'console', 'settings'];
+  const NAV = ['home', 'instances', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'gallery', 'console', 'settings'];
   let current = null;
   let cleanup = null;
 
@@ -46,6 +46,7 @@
           icon(v.icon),
           v.title,
           id === 'console' && running ? h('span.nav-badge', { title: 'Gra działa' }, String(running)) : null,
+          id === 'friends' && state.friendsIncoming ? h('span.nav-badge', { title: 'Zaproszenia do znajomych' }, String(state.friendsIncoming)) : null,
         );
       }),
     );
@@ -82,7 +83,7 @@
         ),
         icon('chevron-down'),
       ),
-      h('div.version-tag', `Hammer Launcher v${state.info?.version ?? ''}`, HS.betaPill()),
+      h('div.version-tag', `Hammer Launcher v${state.info?.version ?? ''}`, HS.betaPill(), h('button.report-link', { type: 'button', title: 'Coś nie działa? Wyślij zgłoszenie do zespołu', onclick: () => HS.reportUi.open() }, icon('bullhorn'), 'Zgłoś błąd')),
     );
   }
   function accountMenu(anchor) {
@@ -229,7 +230,8 @@
       state.benchmarks.delete(e.instanceId);
       if (e.state === 'crashed' && e.crash) {
         state.crashes.set(e.instanceId, e.crash);
-        toast('err', `Gra się wyłączyła: ${e.crash.title}. Szczegóły w zakładce Konsola.`, 9000);
+        const crashed = e.instanceId;
+        toast('err', `Gra się wyłączyła: ${e.crash.title}. Szczegóły w zakładce Konsola.`, 9000, { label: 'Zgłoś błąd', onClick: () => HS.reportUi.open({ instanceId: crashed, kind: 'crash' }) });
         // Konsola shows the selected instance – the explanation and the log belong to the one that crashed.
         if (state.instance?.id !== e.instanceId && state.instances.some((i) => i.id === e.instanceId)) await state.selectInstance(e.instanceId).catch(() => {});
         if (current !== 'console') go('console');
@@ -366,6 +368,7 @@
 
   api.on('cloud:conflict', (c) => HS.plusUi.cloudConflict(c));
   api.on('cloud:synced', () => bus.emit('cloud'));
+  bus.on('friends', () => drawNav()); // Znajomi: the badge with the invitations waiting (views/friends.js)
 
   bus.on('accounts', drawFoot);
   bus.on('settings', drawFoot);

@@ -770,6 +770,59 @@ function mock() {
         return { installed: [...added, 'Fabric API'], skipped: [], warnings: [], missing: b.mods.filter((m) => m[2] === 0).map((m) => m[0]) };
       },
     },
+    // Społeczność (social.js): friends in every state, the ranking, „Zgłoś błąd” and the players' gallery.
+    social: (() => {
+      const ago = (min) => Date.now() - min * 60_000;
+      const mc = (c) => c.repeat(32);
+      const social = {
+        friendsOn: true,
+        visible: true,
+        shareServer: true,
+        list: {
+          me: { mc: mc('0'), name: 'HammerGracz' },
+          friends: [
+            { mc: mc('a'), name: 'Ala_Buduje', status: 'playing', server: '', hosting: { domain: 'zielony-lis.lon.e4mc.link', mc: '1.21.1', loader: 'fabric', name: 'Wyspa' }, since: ago(9000), seen: ago(1) },
+            { mc: mc('b'), name: 'Bartek2010', status: 'playing', server: 'mc.hypixel.net', hosting: null, since: ago(20000), seen: ago(1) },
+            { mc: mc('c'), name: 'CelinaPL', status: 'online', server: '', hosting: null, since: ago(4000), seen: ago(1) },
+            { mc: mc('d'), name: 'Dawid_Kopie', status: 'offline', server: '', hosting: null, since: ago(30000), seen: ago(140) },
+          ],
+          incoming: [{ mc: mc('e'), name: 'EwaGra', at: ago(25) }],
+          outgoing: [{ mc: mc('f'), name: 'Filip_MC', at: ago(300) }],
+        },
+        pictures: [
+          { id: 'g_0000000000a1', title: 'Zamek na górze', world: 'Survival z ekipą', state: 'approved', at: ago(3000), url: '/galeria/img/g_0000000000a1.jpg', note: null },
+          { id: 'g_0000000000a2', title: 'Wioska nocą', world: '', state: 'pending', at: ago(40), url: null, note: null },
+        ],
+      };
+      const view = () => structuredClone(social.list);
+      return {
+        status: async () => ({ signedIn: true, account: { id: mc('0'), name: 'HammerGracz' }, friendsOn: social.friendsOn, visible: social.visible, shareServer: social.shareServer, incoming: social.list.incoming.length, reportDiscord: '' }),
+        friends: async () => (await wait(120), view()),
+        enableFriends: async () => ((social.friendsOn = true), view()),
+        invite: async (name) => {
+          await wait(200);
+          if (!/^\w{3,16}$/.test(String(name))) throw new Error('Wpisz nick Minecraft znajomego (3–16 liter, cyfr albo _).');
+          social.list.outgoing.unshift({ mc: mc('9'), name, at: Date.now() });
+          return { state: 'sent', name, list: view() };
+        },
+        answer: async (action, who) => {
+          await wait(150);
+          const inc = social.list.incoming.find((p) => p.mc === who);
+          if (action === 'accept' && inc) social.list.friends.push({ ...inc, status: 'online', server: '', hosting: null, since: Date.now(), seen: Date.now() });
+          for (const key of ['incoming', 'outgoing']) social.list[key] = social.list[key].filter((p) => p.mc !== who);
+          if (action === 'remove') social.list.friends = social.list.friends.filter((f) => f.mc !== who);
+          return view();
+        },
+        privacy: async (opts) => (Object.assign(social, opts.visible === undefined ? {} : { visible: opts.visible }, opts.shareServer === undefined ? {} : { shareServer: opts.shareServer }), { visible: social.visible, shareServer: social.shareServer }),
+        rankingCompare: async () => ({ gpu: 'rtx 3060', sameGpu: { players: 37, median: 164, best: 291, top: [] }, all: { players: 812, median: 121 } }),
+        rankingSubmit: async () => (await wait(250), { saved: true, best: { avg: 187, low1: 104, at: Date.now() }, compare: { gpu: 'rtx 3060', sameGpu: { players: 38, rank: 12, betterThan: 70, median: 164, best: 291, top: [] }, all: { players: 813, median: 121 } } }),
+        rankingRemove: async () => ({ removed: 1 }),
+        report: async () => (await wait(400), { id: 'HL-4821A7', state: 'ticket', url: 'https://discord.com/channels/1/2' }),
+        galleryMine: async () => (await wait(150), structuredClone(social.pictures)),
+        galleryUpload: async (id, file, opts) => (await wait(300), social.pictures.unshift({ id: 'g_0000000000a3', title: opts.title, world: opts.world, state: 'pending', at: Date.now(), url: null, note: null }), { id: 'g_0000000000a3', state: 'pending' }),
+        galleryRemove: async (id) => ((social.pictures = social.pictures.filter((p) => p.id !== id)), { removed: true }),
+      };
+    })(),
     // „Zaproś znajomego”: the card's „Potwierdź” (a sign-in from another network than the download) – shown in the preview.
     referral: {
       status: async () => ({ confirm: true, opened: Boolean(window.__refOpened) }),

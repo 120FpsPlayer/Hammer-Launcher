@@ -41,6 +41,11 @@ const DEFAULT_SETTINGS = Object.freeze({
   season: null, // the seasonal look the shop named last ('christmas' | null) – the festive look is there from the first frame
   seasonTheme: true, // „Motyw świąteczny”: the player's own switch – off = the normal look also while the season is on
   newsSeenAt: 0, // the time (`at`) of the newest news item the home screen has shown – newer ones get the „nowe” dot
+  // Znajomi (social.js): off until the player opens the tab – only then does the launcher say „I am here” every minute
+  friendsOn: false,
+  friendsVisible: true, // off = invisible: friends see the player offline, nothing about them is sent
+  friendsShareServer: true, // friends see the server the player is on (off = only „w grze”)
+  reportDiscord: '', // „Zgłoś błąd”: the Discord name the player gave last time
   // Hammer+ (the values below only work while Hammer+ is active – see PLUS_ONLY)
   accentColor: '', // "#rrggbb" for accent: 'custom'
   background: '', // the player's own background picture: a file name in <launcher folder>/theme/
@@ -132,6 +137,8 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if ('season' in patch) out.season = patch.season === 'christmas' ? 'christmas' : null;
   if ('seasonTheme' in patch) out.seasonTheme = Boolean(patch.seasonTheme);
   if ('newsSeenAt' in patch) out.newsSeenAt = clampInt(patch.newsSeenAt, 0, 1e14, base.newsSeenAt);
+  for (const key of ['friendsOn', 'friendsVisible', 'friendsShareServer']) if (key in patch) out[key] = Boolean(patch[key]);
+  if (typeof patch.reportDiscord === 'string') out.reportDiscord = patch.reportDiscord.replace(/[^\w.@-]/g, '').slice(0, 40);
   if ('concurrentDownloads' in patch) out.concurrentDownloads = clampInt(patch.concurrentDownloads, 1, 64, base.concurrentDownloads);
   for (const key of ['selectedInstance', 'selectedAccount']) if (key in patch) out[key] = patch[key] ? String(patch[key]) : null;
   // Motywy launchera

@@ -352,12 +352,13 @@ if (!app.requestSingleInstanceLock()) {
         return res.canceled ? null : res.filePath || null;
       },
       // Tło menu w grze: any picture → PNG that fits the given size, proportions kept (Hammer Client takes 1920×1080).
-      convertImage: (data, { maxWidth, maxHeight }) => {
+      convertImage: (data, { maxWidth, maxHeight, format = 'png', quality = 88 }) => {
         const image = nativeImage.createFromBuffer(data);
         if (image.isEmpty()) throw new Error('Nie udało się wczytać tego obrazu. Wybierz plik PNG albo JPG.');
         const { width, height } = image.getSize();
         const scale = Math.min(1, maxWidth / width, maxHeight / height);
-        return (scale < 1 ? image.resize({ width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)), quality: 'best' }) : image).toPNG();
+        const fitted = scale < 1 ? image.resize({ width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)), quality: 'best' }) : image;
+        return format === 'jpeg' ? fitted.toJPEG(quality) : fitted.toPNG(); // JPEG: Galeria graczy (a screenshot of at most a few hundred KB)
       },
     });
     services.accounts = accounts;
@@ -606,6 +607,21 @@ if (!app.requestSingleInstanceLock()) {
 
     handle('logs:share', (id) => s().shareLog(id));
 
+    // Społeczność: Znajomi, Ranking FPS, Zgłoś błąd, Galeria graczy (social.js).
+    handle('social:status', () => s().social.status());
+    handle('social:friends', () => s().social.friends());
+    handle('social:enable-friends', () => s().social.enableFriends());
+    handle('social:invite', (name) => s().social.invite(str(name)));
+    handle('social:answer', (action, mc) => s().social.answer(str(action), str(mc)));
+    handle('social:privacy', (opts) => s().social.privacy({ visible: typeof opts?.visible === 'boolean' ? opts.visible : undefined, shareServer: typeof opts?.shareServer === 'boolean' ? opts.shareServer : undefined }));
+    handle('social:ranking-compare', () => s().social.rankingCompare());
+    handle('social:ranking-submit', (id) => s().social.rankingSubmit(str(id)));
+    handle('social:ranking-remove', () => s().social.rankingRemove());
+    handle('social:report', (input) => s().social.report({ text: str(input?.text), kind: str(input?.kind), discord: str(input?.discord), logs: input?.logs === true, instanceId: str(input?.instanceId) || null }));
+    handle('social:gallery-mine', () => s().social.galleryMine());
+    handle('social:gallery-upload', (id, file, opts) => s().social.galleryUpload(str(id), str(file), { title: str(opts?.title), world: str(opts?.world) }));
+    handle('social:gallery-remove', (id) => s().social.galleryRemove(str(id)));
+
     handle('bundles:list', () => s().bundles.list());
     handle('bundles:plan', (id, bundleId) => s().bundles.plan(id, bundleId));
     handle('bundles:install', (id, bundleId) => s().bundles.install(id, bundleId));
@@ -730,6 +746,7 @@ if (!app.requestSingleInstanceLock()) {
     services.news.start(); // the shop's news and messages: a quiet look every ten minutes
     // „Zaproś znajomego”: a sign-in the website did not hear of (offline then) is told now – a little after the start.
     setTimeout(() => services.referral.retry().catch(() => null), 20_000).unref?.();
+    services.social.start(); // Znajomi: „jestem w launcherze” every minute – only once the player switched friends on
   });
 
   // „Zamknij launcher” (tray), Cmd+Q, the last window closed: a world backup still being packed is finished first – at

@@ -81,6 +81,80 @@
     linkDialog(res);
   }
 
+  /* ── Galeria graczy: a screenshot sent to the website's gallery (the team looks at it first – social.js) ── */
+  const website = () => {
+    const w = String(state.info?.config?.website ?? '').replace(/\/+$/, '');
+    return /^https:\/\/[^\s/]+/.test(w) ? w : '';
+  };
+  const STATES = { pending: ['Czeka na zespół', 'warn', 'clock'], approved: ['W galerii', 'ok', 'check'], rejected: ['Odrzucony', 'err', 'x-circle'] };
+
+  function uploadDialog(shot) {
+    const title = h('input.input', { maxLength: 80, placeholder: 'np. Zamek na górze o zachodzie słońca', 'aria-label': 'Tytuł' });
+    const world = h('input.input', { maxLength: 60, placeholder: 'np. Survival z ekipą', 'aria-label': 'Świat albo serwer' });
+    const problem = h('div.hint.warn', { hidden: true });
+    const send = h('button.btn.primary', { type: 'button' }, icon('upload'), 'Wyślij do galerii');
+    const point = (ic, head, text) => h('div.why-item', h('span.why-icon', icon(ic)), h('div', h('b', head), h('p', text)));
+    const m = HS.modal({
+      title: 'Wyślij do galerii graczy',
+      icon: 'images',
+      wide: true,
+      body: h(
+        'div.form',
+        h('img.upload-preview', { src: shot.url, alt: '' }),
+        HS.field('Tytuł', title),
+        HS.field('Świat albo serwer (nieobowiązkowo)', world),
+        h('div.why', point('eye', 'Zespół najpierw go obejrzy', 'Zrzut pojawi się na stronie Hammer Launchera, gdy zespół go zatwierdzi. Zobaczy go wtedy każdy – razem z Twoim nickiem Minecraft.'), point('trash', 'Możesz go usunąć', 'W każdej chwili – przycisk ze zdjęciami obok „Odśwież” na tej stronie.')),
+        problem,
+      ),
+      foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Anuluj'), send],
+    });
+    send.onclick = async () => {
+      problem.hidden = true;
+      if (title.value.trim().length < 2) {
+        problem.textContent = 'Nadaj zrzutowi krótki tytuł.';
+        problem.hidden = false;
+        return title.focus();
+      }
+      const res = await HS.busy(send, () => attempt(() => api.social.galleryUpload(shot.instanceId, shot.file, { title: title.value, world: world.value }), 'Wysłano – zrzut pojawi się w galerii, gdy zespół go zatwierdzi.'));
+      if (res) m.close();
+    };
+  }
+
+  /** „Moje zrzuty w galerii”: what was sent, in what state, and deleting. Asks the website only when opened. */
+  async function mineDialog(btn) {
+    const list = await HS.busy(btn, () => attempt(() => api.social.galleryMine()));
+    if (!list) return;
+    const box = h('div.my-pictures');
+    const draw = () =>
+      clear(
+        box,
+        list.length
+          ? list.map((p) =>
+              h(
+                'div.my-picture',
+                h('div.grow', { style: { minWidth: 0 } }, HS.raw(h('b.ellipsis', p.title)), h('small', [p.world, p.at ? fmt.ago(p.at) : null].filter(Boolean).join(' · ')), p.state === 'rejected' && p.note ? h('small.dim', p.note) : null),
+                HS.chip(...STATES[p.state]),
+                p.url && website() ? h('button.btn.ghost.sm.icon', { type: 'button', title: 'Zobacz na stronie', 'aria-label': 'Zobacz na stronie', onclick: () => HS.open(`${website()}/launcher/galeria`) }, icon('external')) : null,
+                h('button.btn.ghost.sm.icon', {
+                  type: 'button',
+                  title: 'Usuń z galerii',
+                  'aria-label': 'Usuń z galerii',
+                  onclick: async (e) => {
+                    if (!(await HS.confirmDialog({ title: 'Usunąć zrzut z galerii graczy?', text: `„${p.title}” zniknie ze strony. Plik na Twoim komputerze zostaje.`, confirm: 'Usuń', danger: true }))) return;
+                    if (await HS.busy(e.currentTarget, () => attempt(() => api.social.galleryRemove(p.id), 'Usunięto zrzut z galerii graczy.'))) {
+                      list.splice(list.indexOf(p), 1);
+                      draw();
+                    }
+                  },
+                }, icon('trash')),
+              ),
+            )
+          : HS.empty('images', 'Nie wysłano jeszcze żadnego zrzutu', 'Otwórz zrzut ekranu i kliknij „Do galerii graczy”.'),
+      );
+    draw();
+    const m = HS.modal({ title: 'Moje zrzuty w galerii graczy', icon: 'images', body: box, foot: [website() ? h('button.btn.ghost', { type: 'button', onclick: () => HS.open(`${website()}/launcher/galeria`) }, icon('external'), 'Galeria na stronie') : null, h('button.btn', { type: 'button', onclick: () => m.close() }, 'Gotowe')] });
+  }
+
   function viewer(shots, start, onDelete) {
     let i = start;
     const img = h('img', { alt: '' });
@@ -114,6 +188,7 @@
         h('div.grow.ellipsis', title, ' ', sub),
         // Only when a host is configured (launcher.config.json → screenshotShare.url).
         shareInfo?.available ? h('button.btn.sm', { title: 'Wyślij zrzut do zewnętrznego serwisu i skopiuj link', onclick: (e) => shareLink(s(), e.currentTarget) }, icon('link'), 'Udostępnij link') : null,
+        h('button.btn.sm', { title: 'Wyślij zrzut do galerii graczy na stronie Hammer Launchera', onclick: () => uploadDialog(s()) }, icon('images'), 'Do galerii graczy'),
         h('button.btn.sm', { onclick: () => attempt(() => api.gallery.copy(s().instanceId, s().file), 'Skopiowano obraz do schowka.') }, icon('copy'), 'Kopiuj'),
         h('button.btn.sm', { onclick: () => attempt(() => api.gallery.show(s().instanceId, s().file)) }, icon('folder'), 'Pokaż w folderze'),
         h(
@@ -198,7 +273,7 @@
       root,
       h(
         'div.page',
-        h('div.page-head', h('div', h('h1', 'Galeria'), h('p', 'Twoje zrzuty ekranu ze wszystkich instancji. Kliknij, aby powiększyć, skopiować albo usunąć.')), h('div.actions', count, sel, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież', onclick: load }, icon('refresh')))),
+        h('div.page-head', h('div', h('h1', 'Galeria'), h('p', 'Twoje zrzuty ekranu ze wszystkich instancji. Kliknij, aby powiększyć, skopiować albo usunąć.')), h('div.actions', count, h('button.btn.icon', { type: 'button', title: 'Moje zrzuty w galerii', 'aria-label': 'Moje zrzuty w galerii', onclick: (e) => mineDialog(e.currentTarget) }, icon('images')), sel, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież', onclick: load }, icon('refresh')))),
         grid,
       ),
     );
