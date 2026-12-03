@@ -83,7 +83,7 @@
         ),
         icon('chevron-down'),
       ),
-      h('div.version-tag', `Hammer Launcher v${state.info?.version ?? ''}`, HS.betaPill(), h('button.report-link', { type: 'button', title: 'Coś nie działa? Wyślij zgłoszenie do zespołu', onclick: () => HS.reportUi.open() }, icon('bullhorn'), 'Zgłoś błąd')),
+      h('div.version-tag', `Hammer Launcher v${state.info?.version ?? ''}`, HS.betaPill(), h('button.report-link', { type: 'button', title: 'Coś nie działa? Wyślij zgłoszenie do zespołu', 'aria-label': 'Zgłoś błąd', onclick: () => HS.reportUi.open() }, icon('bullhorn'), h('span', 'Zgłoś błąd'))),
     );
   }
   function accountMenu(anchor) {

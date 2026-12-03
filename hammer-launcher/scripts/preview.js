@@ -2703,6 +2703,85 @@ async function main() {
   await shot('181-hammerplus-aktywny-zapros-znajomego');
   await page.evaluate(() => window.__plus(false));
 
+  /* ── Społeczność: Znajomi, „Zgłoś błąd”, the FPS ranking and the players' gallery (src/main/social.js) ── */
+  await noToasts();
+  await nav('Znajomi');
+  await page.waitForTimeout(600);
+  await count('.friends .friend', 4);
+  await count('.friend .btn:has-text("Akceptuj")', 1);
+  await count('.friends .btn:has-text("Dołącz")', 2);
+  await count('.fdot.playing', 2);
+  await shot('200-znajomi');
+  await fits('Znajomi');
+  await small('200b-znajomi-male-okno', () => fits('Znajomi, małe okno'));
+  await page.locator('.friend-add input').fill('NowyKolega');
+  await page.locator('.friend-add button[type="submit"]').click();
+  await page.waitForTimeout(400);
+  await count('.friend:has-text("NowyKolega")', 1);
+  await page.locator('.friend .btn:has-text("Akceptuj")').click();
+  await page.waitForTimeout(400);
+  await count('.friends .friend', 5);
+  await noToasts();
+  await page.locator('.friends .btn:has-text("Dołącz")').first().click();
+  await page.waitForTimeout(500);
+  await count('.modal', 1);
+  await shot('201-znajomi-dolacz');
+  await closeModal();
+  await page.waitForTimeout(300);
+
+  // „Zgłoś błąd” under the menu: the window, then the ticket on Discord.
+  await page.locator('.report-link').click();
+  await page.waitForTimeout(400);
+  await count('.modal textarea', 1);
+  await shot('202-zglos-blad');
+  await small('202b-zglos-blad-male-okno');
+  await page.locator('.modal textarea').fill('Gra wyłącza się po wejściu do Netheru, za każdym razem.');
+  await page.locator('.modal .btn.primary').click();
+  await page.waitForTimeout(700);
+  await count('.report-id', 1);
+  await shot('203-zglos-blad-ticket');
+  await closeModal();
+  await page.waitForTimeout(300);
+
+  // Ranking FPS next to the last test: what goes public, then the place among players with the same card.
+  await nav('Optymalizacja');
+  await page.waitForTimeout(600);
+  await count('.bench-rank', 1);
+  await cardTop('.bench-rank');
+  await shot('204-ranking-fps');
+  await page.locator('.bench-rank .btn.primary').click();
+  await page.waitForTimeout(600);
+  await count('.bench-rank.done', 1);
+  await cardTop('.bench-rank');
+  await shot('205-ranking-fps-wyslany');
+  await small('205b-ranking-fps-wyslany-male-okno', async () => {
+    await cardTop('.bench-rank');
+    await fits('Ranking FPS, małe okno');
+  });
+  await noToasts();
+
+  // Galeria → „Do galerii graczy” and „Moje zrzuty w galerii”.
+  await nav('Galeria');
+  await page.waitForTimeout(400);
+  await page.locator('.shot').first().click();
+  await page.waitForTimeout(300);
+  await page.locator('button:has-text("Do galerii graczy")').click();
+  await page.waitForTimeout(400);
+  await count('.upload-preview', 1);
+  await page.locator('.modal input').first().fill('Zachód słońca nad wioską');
+  await shot('206-galeria-wyslij');
+  await page.locator('.modal .btn.primary').click();
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await noToasts();
+  await page.locator('.page-head button[title="Moje zrzuty w galerii"]').click();
+  await page.waitForTimeout(500);
+  await count('.my-picture', 3);
+  await shot('207-galeria-moje-zrzuty');
+  await closeModal();
+  await page.waitForTimeout(300);
+
   /* ── Ustawienia → Język / Language: the other language applies at once; back again, every text is as it was ── */
   await nav('Ustawienia');
   await page.waitForTimeout(300);

@@ -57,13 +57,15 @@ Działają tylko na koncie autora ticketu – nie da się nimi nic zrobić dla i
 # Wiedza
 Hammer Launcher
 - Nasz własny launcher Minecraft: Java Edition. Wersja beta, za darmo, Windows 10 i 11 (64-bit). Nie jesteśmy powiązani z Mojang ani Microsoft.
-- Menu po lewej: Graj, Instancje, Mody, Serwery, Światy, Optymalizacja, Skórka, Galeria, Konsola, Ustawienia. Na górnym pasku złoty przycisk Hammer+. Wersja launchera jest w lewym dolnym rogu okna („Hammer Launcher v…”).
+- Menu po lewej: Graj, Instancje, Mody, Serwery, Znajomi, Światy, Optymalizacja, Skórka, Galeria, Konsola, Ustawienia. Na górnym pasku złoty przycisk Hammer+. Wersja launchera jest w lewym dolnym rogu okna („Hammer Launcher v…”).
 - Instancje: każda ma własną wersję gry, loader (Vanilla, Fabric, Quilt, Forge, NeoForge), mody, światy i ustawienia. Nowa: Instancje → Nowa instancja. Zmiana wersji gry albo loadera: menu instancji → Edytuj (Wersja Minecrafta, Wersja loadera). Javę i loader launcher pobiera sam.
 - Menu instancji ma też: Udostępnij (instancja jako kod albo plik – znajomy wczytuje ją w Instancje → Z kodu lub pliku) i Napraw instancję (przy następnym starcie instaluje loader od nowa i sprawdza pliki gry; światy, mody i ustawienia zostają).
 - FPS boost: zakładka Optymalizacja → Zoptymalizuj wszystko (launcher sam dobiera pamięć, ustawienia Javy i mody wydajnościowe, na koniec pokazuje, co zrobił). Są też presety grafiki (Słaby komputer, Maks. FPS, Zrównoważony, Jakość; limit FPS launcher dobiera do odświeżania monitora). Wynik pokazuje Test FPS, a pod nim „Co dalej?” podpowiada następny krok (np. lżejszy preset jednym kliknięciem).
 - Zakładka Mody: mody, paczki tekstur, shadery i paczki modów z Modrinth; zależności instalują się same, zainstalowane można wyłączać, aktualizację moda da się cofnąć. Mody → Zestawy: gotowe zestawy (PvP, Survival+, Budowanie, Shadery…).
 - Światy i ustawienia ze zwykłego Minecrafta: Światy → Z Minecrafta (kopiuje, oryginałów nie rusza) i menu instancji → Przenieś ustawienia z Minecrafta.
 - Skórka: wgranie skórki, peleryny (Hammer i Żar za darmo, reszta z Hammer+).
+- Od wersji 2.13 (konto Microsoft z Minecraftem): Znajomi – zaproszenia po nicku Minecraft (najpierw „Włącz znajomych”; znajomy też musi je włączyć), widać, kto gra i gdzie, „Dołącz” jednym kliknięciem; widoczność i serwer można ukryć w „Prywatność”. Pod wynikiem Testu FPS „Wyślij do rankingu” (ranking na stronie /ranking, porównanie z tą samą kartą graficzną). W Galerii, w podglądzie zrzutu, „Do galerii graczy” – zrzut trafia na stronę /galeria po zatwierdzeniu przez zespół.
+- Zgłoś błąd (link pod menu po lewej, przycisk w Konsoli i w komunikacie po crashu): opis z danymi komputera i logami (bez danych logowania) idzie do zespołu; z kontem powiązanym albo po potwierdzeniu w DM na Discordzie otwiera się ticket, inaczej gracz dostaje numer HL-… do podania.
 - Konsola: logi gry na żywo; gdy gra się wyłączy, launcher wyjaśnia po polsku, co się stało i co zrobić. Przycisk Wyślij logi daje link (mclo.gs) do wklejenia w tickecie.
 - Aktualizuje się sam w tle (instaluje przy zamknięciu albo następnym uruchomieniu). Ręcznie: Ustawienia → Aktualizacje launchera → Sprawdź teraz. Ustawienia → Miejsce na dysku sprząta stare pliki.
 

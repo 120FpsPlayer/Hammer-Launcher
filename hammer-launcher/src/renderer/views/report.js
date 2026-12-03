@@ -43,7 +43,7 @@
       return;
     }
     let kind = KINDS.some((k) => k.value === opts.kind) ? opts.kind : 'bug';
-    const text = h('textarea.input', { rows: 6, maxLength: 2000, placeholder: 'Co się stało? Co robiłeś, zanim to się stało? Czy dzieje się to za każdym razem?', 'aria-label': 'Opis problemu' });
+    const text = h('textarea.input.prose', { rows: 6, maxLength: 2000, placeholder: 'Co się stało? Co robiłeś, zanim to się stało? Czy dzieje się to za każdym razem?', 'aria-label': 'Opis problemu' });
     text.value = opts.text ?? '';
     const count = h('small.dim');
     const counted = () => (count.textContent = `${text.value.trim().length} / 2000`);
