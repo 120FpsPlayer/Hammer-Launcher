@@ -25,23 +25,32 @@ const cdn = (kind, id, hash, size) => (id && hash ? `https://cdn.discordapp.com/
 
 function createCommunity({ config, fetchFn = (...a) => fetch(...a), now = () => Date.now() }) {
   const cache = new Map();
+  const asking = new Map(); // key → the request that is on its way
 
   /**
    * Cached for a few minutes; when a refresh fails the last good value is kept – except after a 404: that is an
    * answer (a dead Discord invite), not a hiccup, and the old card must not stay „live”.
    */
-  async function cached(key, fn, ttl = TTL) {
+  function cached(key, fn, ttl = TTL) {
     const hit = cache.get(key);
-    if (hit && now() - hit.at < ttl) return hit.value;
-    try {
-      const value = await fn();
-      cache.set(key, { at: now(), value });
-      return value;
-    } catch (err) {
-      if (err?.status === 404) cache.delete(key);
-      else if (hit) return hit.value;
-      throw err;
-    }
+    if (hit && now() - hit.at < ttl) return Promise.resolve(hit.value);
+    // One question at a time: whoever asks while it is on its way gets the same answer.
+    if (asking.has(key)) return asking.get(key);
+    const run = (async () => {
+      try {
+        const value = await fn();
+        cache.set(key, { at: now(), value });
+        return value;
+      } catch (err) {
+        if (err?.status === 404) cache.delete(key);
+        else if (hit) return hit.value;
+        throw err;
+      } finally {
+        asking.delete(key);
+      }
+    })();
+    asking.set(key, run);
+    return run;
   }
 
   async function getJson(url) {
@@ -66,6 +75,29 @@ function createCommunity({ config, fetchFn = (...a) => fetch(...a), now = () => 
       return inviteCode((await store())?.discordUrl);
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * The invite for a game that is starting: what is known right now. The website is waited for only `waitMs` (it
+   * goes on being asked in the background, for next time) – a slow or dead site must never hold a game back.
+   */
+  async function inviteSoon(waitMs = 1200) {
+    const own = inviteCode(config.discordInvite);
+    if (own) return own;
+    const known = cache.get('store');
+    if (known) {
+      store().catch(() => null); // older than a few minutes → refreshed for the next start, not waited for
+      return inviteCode(known.value?.discordUrl);
+    }
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = setTimeout(resolve, waitMs, null);
+    });
+    try {
+      return await Promise.race([invite(), late]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -128,7 +160,7 @@ function createCommunity({ config, fetchFn = (...a) => fetch(...a), now = () => 
     return { url, currency: typeof s?.currency === 'string' ? s.currency.toUpperCase() : null, products };
   }
 
-  return { discord, shop, invite };
+  return { discord, shop, invite, inviteSoon };
 }
 
 module.exports = { createCommunity, inviteCode };

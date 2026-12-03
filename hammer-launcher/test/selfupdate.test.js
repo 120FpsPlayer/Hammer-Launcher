@@ -103,7 +103,7 @@ function setup(options = {}) {
   const updater = options.updater === undefined ? fakeUpdater() : options.updater;
   const states = [];
   const logs = [];
-  const world = { game: false, auto: true };
+  const world = { game: false, auto: true, work: false };
   const timers = fakeTimers();
   const self = createSelfUpdate({
     updater,
@@ -111,6 +111,7 @@ function setup(options = {}) {
     feedUrl: 'https://hammershop.pl/updates',
     support: SUPPORTED,
     gameRunning: () => world.game,
+    working: () => world.work,
     autoUpdate: () => world.auto,
     onChange: (s) => states.push(s),
     log: (l) => logs.push(l),
@@ -742,6 +743,10 @@ test('in the background: the update installs quietly and the launcher starts aga
   world.auto = false;
   assert.equal(self.installQuietly(), false, 'automatic updates are off: the player decides');
   world.auto = true;
+  world.work = true;
+  assert.equal(self.installQuietly(), false, 'a modpack is being installed: a restart would throw it away');
+  assert.throws(() => self.install(), /Poczekaj, aż launcher skończy instalację albo kopię/, '„Uruchom ponownie i zaktualizuj” waits for it too');
+  world.work = false;
   assert.deepEqual(updater.quits, []);
   assert.equal(self.installQuietly(), true);
   assert.deepEqual(updater.quits, [[true, true]], 'quietly, and the launcher starts again');

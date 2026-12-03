@@ -159,6 +159,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const playingNow = createPlaying({ games, shop });
   const community = createCommunity({ config, fetchFn });
   const busy = new Set(); // instances being prepared
+  let longTasks = 0; // tasks with a progress bar that are running now (withProgress / withSteps)
   const making = new Map(); // instance id → 'copy' | 'modpack': still being copied or installed – on the list, not usable yet
   const copying = new Set(); // instances a copy is being made of („Duplikuj”) – one copy of each at a time
   // Read again each time it is needed – the index is tiny, and a rebuilt mod is picked up without a restart.
@@ -206,6 +207,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     support: updateSupport,
     publicKey: config.updatePublicKey,
     gameRunning: () => games.running.size > 0 || busy.size > 0,
+    // …and never in the middle of an install, a copy, a world backup or a mod update: a restart would throw it away.
+    working: () => making.size > 0 || copying.size > 0 || worldTasks.size > 0 || contentTasks.size > 0 || longTasks > 0,
     autoUpdate: () => store.get().autoUpdate !== false,
     onChange: (state) => {
       // „Co nowego” of a downloaded update is kept: after it installs it is shown once, even when the shop is offline then.
@@ -411,7 +414,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         throw err;
       }
       if (benchmark) return { ok: true, memoryMb: options.maxMemory, versionId: prepared.versionId, worldOpened: true, benchmark: true };
-      const invite = await community.invite().catch(() => null);
+      const invite = await community.inviteSoon(300).catch(() => null); // the game runs already – Discord's card does not wait for the site
       const buttons = [invite && { label: 'Dołącz do Discorda', url: `https://discord.gg/${invite}` }, config.shopUrl && { label: `Sklep ${config.brand ?? 'HammerShop'}`.slice(0, 32), url: config.shopUrl }].filter(Boolean);
       presence?.set({
         details: `Minecraft ${instance.mcVersion}${instance.loader !== 'vanilla' ? ` · ${LOADER_NAMES[instance.loader]}` : ''}`,
@@ -434,7 +437,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * the launcher takes its picture back.
    */
   async function syncClient(instance) {
-    const invite = await community.invite().catch(() => null);
+    const invite = await community.inviteSoon().catch(() => null); // never holds the start back for a slow site
     const st = plus.status();
     const cape = wornCape();
     const res = await syncHammerClient({ instance, client: hammerClient(), content, links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, api: shop.base(), cosmetics: wornCosmetics() });
@@ -697,9 +700,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       last = now;
       emit('task:progress', { ...extra, label, done, total });
     };
+    longTasks += 1;
     try {
       return await fn(update);
     } finally {
+      longTasks -= 1;
       if (last) emit('task:progress', { ...extra, label, done: 1, total: 1 });
     }
   }
@@ -707,12 +712,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /** A task that reports its own steps ({ label, done, total }) to the same bar; the bar always ends at 100 % too. */
   async function withSteps(scope, fn) {
     let label = null;
+    longTasks += 1;
     try {
       return await fn((p) => {
         label = p.label ?? label;
         emit('task:progress', { scope, ...p });
       });
     } finally {
+      longTasks -= 1;
       if (label != null) emit('task:progress', { scope, label, done: 1, total: 1 });
     }
   }
@@ -1087,7 +1094,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         .catch(() => null);
       if (!auth?.accessToken || !auth?.id) return { shared: false, note: null };
       const mc = cleanUuid(auth.id);
-      if (cloud.state(mc).capeSent === sent) return { shared: true, note: ownNote };
+      // (nothing was ever said and there is no cape: nothing to say – the sign-in token stays on this computer)
+      if ((cloud.state(mc).capeSent ?? '') === sent) return { shared: true, note: ownNote };
       await shop.putFreeCape(auth.accessToken, sent || null);
       cloud.remember(mc, { capeSent: sent });
       return { shared: true, note: ownNote };

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { download } = require('@xmcl/file-transfer');
-const { createDispatcher, describeError, validVersionJson } = require('../src/main/installer');
+const { createDispatcher, describeError, validVersionJson, gameJarOk } = require('../src/main/installer');
 const versions = require('../src/main/versions');
 const { fetchRuntimeManifest, runtimePlatform } = require('../src/main/java');
 const { tmpDir, mockFetch } = require('./helpers');
@@ -45,6 +45,25 @@ test('describeError turns an empty AggregateError into Polish reasons with hosts
   assert.match(describeError(new AggregateError([Object.assign(new Error('x'), { name: 'ChecksumNotMatchError', url: 'https://libraries.minecraft.net/a.jar' })])), /Pobrany plik jest uszkodzony \(libraries\.minecraft\.net\)/);
   assert.equal(describeError(new AggregateError([])), 'Nieznany błąd pobierania');
   assert.match(describeError(Object.assign(new Error('x'), { code: 'ENOSPC' })), /Brak miejsca na dysku/);
+});
+
+test('a game jar that is missing or cut off counts as not installed, so the next start downloads it again', () => {
+  const root = tmpDir();
+  const paths = { root, versions: path.join(root, 'versions') };
+  const dir = path.join(paths.versions, '1.21.1');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '1.21.1.json'), JSON.stringify({ id: '1.21.1', downloads: { client: { size: 10 } } }));
+  assert.equal(gameJarOk(paths, '1.21.1'), false, 'no jar at all');
+  fs.writeFileSync(path.join(dir, '1.21.1.jar'), 'abcd');
+  assert.equal(gameJarOk(paths, '1.21.1'), false, 'a jar cut off after 4 bytes');
+  fs.writeFileSync(path.join(dir, '1.21.1.jar'), '0123456789');
+  assert.equal(gameJarOk(paths, '1.21.1'), true);
+  // an old version file without sizes: any jar that is not empty passes
+  fs.writeFileSync(path.join(dir, '1.21.1.json'), JSON.stringify({ id: '1.21.1' }));
+  assert.equal(gameJarOk(paths, '1.21.1'), true);
+  fs.writeFileSync(path.join(dir, '1.21.1.jar'), '');
+  assert.equal(gameJarOk(paths, '1.21.1'), false);
+  assert.equal(gameJarOk(paths, 'missing'), false);
 });
 
 test('validVersionJson removes an empty / cut-off version file so it is downloaded again', () => {

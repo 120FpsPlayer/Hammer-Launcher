@@ -139,3 +139,29 @@ test('an invite that dies after a good card: Discord\'s 404 is said (not the old
   t = 10 * 60 * 1000;
   assert.equal((await offline.discord()).live, true);
 });
+
+test('a game that starts never waits for a slow website: the invite is whatever is known now', async () => {
+  const asked = [];
+  let answer = null;
+  // The website connects and stays silent until the test lets it answer.
+  const fetchFn = (url) => {
+    asked.push(String(url));
+    return new Promise((resolve) => {
+      answer = () => resolve({ ok: true, status: 200, json: async () => ({ discordUrl: 'https://discord.gg/hammer', products: [] }) });
+    });
+  };
+  const c = createCommunity({ config: { discordInvite: '', website: 'https://hammerclient.com' }, fetchFn });
+  const started = Date.now();
+  const [a, b] = await Promise.all([c.inviteSoon(40), c.inviteSoon(40)]);
+  assert.deepEqual([a, b], [null, null], 'nothing is known yet – the game starts without the link');
+  assert.ok(Date.now() - started < 1000, 'and it did not wait for the site');
+  assert.equal(asked.length, 1, 'two questions at once are one request');
+  answer();
+  assert.equal(await c.invite(), 'hammer', 'the answer that arrives later is kept…');
+  assert.equal(await c.inviteSoon(40), 'hammer', '…and the next start has it at once');
+  assert.equal(asked.length, 1);
+  // an invite set in the launcher's own config never asks the website
+  const own = createCommunity({ config: { discordInvite: 'discord.gg/swoj', website: 'https://hammerclient.com' }, fetchFn });
+  assert.equal(await own.inviteSoon(), 'swoj');
+  assert.equal(asked.length, 1);
+});

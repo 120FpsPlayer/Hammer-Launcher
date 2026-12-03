@@ -87,13 +87,28 @@ function describeError(err) {
 const versionJsonPath = (paths, id) => path.join(paths.versions, id, `${id}.json`);
 
 /**
+ * The game's own jar is there and as long as Mojang says. The version file is written first and the jar (30–40 MB)
+ * after it, so a download cut off in between – Wi-Fi gone, the PC put to sleep, an antivirus taking the file away –
+ * leaves a version that looks installed and can never start.
+ */
+function gameJarOk(paths, id) {
+  try {
+    const size = JSON.parse(fs.readFileSync(versionJsonPath(paths, id), 'utf8'))?.downloads?.client?.size;
+    const real = fs.statSync(path.join(paths.versions, id, `${id}.jar`)).size;
+    return Number.isFinite(size) ? real === size : real > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Vanilla Minecraft: version JSON + jar + libraries + assets.
  * `full` (after "Napraw instancję") checks everything against Mojang's checksums again, the game jar included.
  */
 async function ensureMinecraft(paths, mcVersion, { progress, dispatcher, full = false } = {}) {
   const resolvedPath = versionJsonPath(paths, mcVersion);
   progress?.stage('minecraft', full ? 'Sprawdzanie wszystkich plików gry' : undefined);
-  if (full || !validVersionJson(resolvedPath)) {
+  if (full || !validVersionJson(resolvedPath) || !gameJarOk(paths, mcVersion)) {
     const list = await installer.getVersionList({ dispatcher });
     const meta = list.versions.find((v) => v.id === mcVersion);
     if (!meta) throw new Error(`Nie ma takiej wersji Minecrafta: ${mcVersion}`);
@@ -173,4 +188,4 @@ async function prepareInstance({ paths, instance, settings, progress, instances 
   }
 }
 
-module.exports = { prepareInstance, ensureMinecraft, ensureLoader, createDispatcher, describeError, validVersionJson, LOADER_NAMES, versionJsonPath };
+module.exports = { prepareInstance, ensureMinecraft, ensureLoader, createDispatcher, describeError, validVersionJson, gameJarOk, LOADER_NAMES, versionJsonPath };

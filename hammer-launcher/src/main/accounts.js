@@ -41,6 +41,18 @@ function loginError(err) {
   return `Logowanie nie powiodło się${err?.message ? `: ${err.message}` : '.'}`;
 }
 
+/**
+ * Microsoft's sign-in calls have no time limit of their own: a server that takes the connection and never answers
+ * would leave „Przygotowanie…” on the screen for good. After `ms` it counts as no connection – the stored sign-in stays.
+ */
+function inTime(promise, ms) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error('Microsoft: ETIMEDOUT'), { code: 'ETIMEDOUT' })), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 // Mojang hands out http:// skin links; textures.minecraft.net also serves them over https.
 const httpsUrl = (url) => (typeof url === 'string' ? url.replace(/^http:\/\//, 'https://') : null);
 const activeSkin = (profile) => (profile?.skins ?? []).find((s) => s.state === 'ACTIVE') ?? profile?.skins?.[0] ?? null;
@@ -52,7 +64,7 @@ const activeSkin = (profile) => (profile?.skins ?? []).find((s) => s.state === '
  * @param {object} o.config launcher.config.json (microsoft.clientId for your own Azure app)
  * @param {Function} [o.AuthClass] msmc Auth (injected in tests)
  */
-function createAccounts({ file, crypt, config = {}, AuthClass, windowProperties }) {
+function createAccounts({ file, crypt, config = {}, AuthClass, windowProperties, timeoutMs = 45_000 }) {
   const Auth = AuthClass ?? require('msmc').Auth;
   // (A file that is JSON but not a list of accounts – cut off, edited by hand – counts as "nobody signed in":
   // without this the launcher would not even start.)
@@ -96,8 +108,8 @@ function createAccounts({ file, crypt, config = {}, AuthClass, windowProperties 
     /** Opens the Microsoft login window; resolves with the new account or throws a Polish message. */
     async login() {
       try {
-        const xbox = await makeAuth().launch('electron', windowProperties);
-        const mc = await xbox.getMinecraft();
+        const xbox = await makeAuth().launch('electron', windowProperties); // (the player's own time in the sign-in window)
+        const mc = await inTime(xbox.getMinecraft(), timeoutMs);
         return store(mc, xbox.save());
       } catch (err) {
         if (err instanceof Error && Object.values(ERRORS).includes(err.message)) throw new Error(err.message);
@@ -147,8 +159,8 @@ function createAccounts({ file, crypt, config = {}, AuthClass, windowProperties 
         throw new Error(`Sesja konta ${account.name} wygasła – zaloguj się ponownie w zakładce Konta.`, { cause: err });
       }
       try {
-        const xbox = await makeAuth().refresh(refresh);
-        const mc = await xbox.getMinecraft();
+        const xbox = await inTime(makeAuth().refresh(refresh), timeoutMs);
+        const mc = await inTime(xbox.getMinecraft(), timeoutMs);
         const info = store(mc, xbox.save());
         return { id: info.id, name: info.name, accessToken: mc.mcToken };
       } catch (err) {

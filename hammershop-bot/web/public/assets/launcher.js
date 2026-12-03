@@ -42,6 +42,14 @@
   };
   var megabytes = function (bytes) { return Math.round(bytes / 1024 / 1024) + ' MB'; };
   var httpsOnly = function (url) { return typeof url === 'string' && /^https:\/\//.test(url) ? url : null; };
+  /** Copies a text; `byHand` runs where the browser has no clipboard (an old one, a page that is not https) or refuses. */
+  var copyText = function (text, done, byHand) {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, byHand);
+    else byHand();
+  };
+  // A phone or a tablet: the launcher is a Windows program – the installer is of no use there (an iPad calls itself a Mac).
+  var ua = navigator.userAgent || '';
+  var phone = /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
   /** Polish plural: 1 osoba, 2 osoby, 5 osób. */
   var pl = function (n, one, few, many) { return n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many; };
   var dayWord = function (n) { return n === 1 ? 'dzień' : 'dni'; };
@@ -86,26 +94,55 @@
   // the download. #download is the start page's own button; [data-download] are the ones on the other pages.
   var mainDownload = $('download');
   var downloads = (mainDownload ? [mainDownload] : []).concat(all('[data-download]'));
+  var feedFailed = false; // the feed did not answer: nobody knows which version there is – downloading still works
+  var onPhone = function () { return phone && Boolean(release || feedFailed); };
   function showRelease() {
-    if (release === undefined) return;
+    if (release === undefined && !feedFailed) return;
     var meta = $('download-meta');
-    if (!release) {
+    if (onPhone()) {
+      // A phone: the button hands the link over to the computer instead of fetching a Windows installer.
+      downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = navigator.share ? 'Wyślij link na komputer' : 'Skopiuj link na komputer'; });
+      if (meta) meta.textContent = 'Hammer Launcher działa na komputerach z Windows 10 i 11. Otwórz ' + location.host + ' na komputerze, żeby go pobrać.';
+      if (!release) return;
+    } else if (feedFailed) {
+      // One call that failed (a weak connection, a busy server) must not switch downloading off: the link works, and
+      // the server decides at the click – the sign-in, the file, or „not yet”.
+      downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = 'Pobierz na Windows'; });
+      if (meta) meta.textContent = 'Nie udało się sprawdzić najnowszej wersji – kliknij, aby pobrać launcher.';
+      return;
+    } else if (!release) {
       downloads.forEach(function (b) { b.textContent = 'Już wkrótce'; b.setAttribute('aria-disabled', 'true'); });
       if (meta) meta.textContent = 'Launcher jest w przygotowaniu – wersja beta pojawi się tutaj. Zajrzyj na naszego Discorda, damy znać.';
       return;
+    } else {
+      var label = signedKnown && !session.user && site.authReady ? 'Zaloguj przez Discord i pobierz' : 'Pobierz na Windows';
+      downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = label; });
+      if (meta) meta.textContent = 'Wersja ' + release.version + ' (beta) · ' + megabytes(release.size) + ' · ' + new Date(release.date).toLocaleDateString('pl-PL');
     }
-    var label = signedKnown && !session.user && site.authReady ? 'Zaloguj przez Discord i pobierz' : 'Pobierz na Windows';
-    downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = label; });
-    if (meta) meta.textContent = 'Wersja ' + release.version + ' (beta) · ' + megabytes(release.size) + ' · ' + new Date(release.date).toLocaleDateString('pl-PL');
     // The version in the hero's badge and in the facts strip – both stay hidden while there is no release.
     if ($('hero-version')) { $('hero-version').textContent = 'wersja ' + release.version; $('hero-version').hidden = false; }
     if ($('fact-version')) { $('fact-version-v').textContent = release.version; $('fact-version').hidden = false; }
     if ($('go-news')) $('go-news').textContent = 'Wersja ' + release.version + ' (beta) – zobacz, co nowego.';
   }
   var downloadsNow = function () { return Boolean(release && signedKnown && (session.user || !site.authReady)); };
+  /** A phone: the address goes to the share sheet (or the clipboard), so it can be opened on the computer. */
+  function sendToComputer() {
+    var url = location.origin + '/';
+    var byHand = function () { toast('Otwórz ' + location.host + ' na komputerze z Windows, żeby pobrać launcher.'); };
+    if (navigator.share) {
+      navigator.share({ title: 'Hammer Launcher', text: 'Hammer Launcher – pobierz na komputerze z Windows', url: url }).catch(function () { /* closed without sharing */ });
+      return;
+    }
+    copyText(url, function () { toast('Link skopiowany – wyślij go sobie i otwórz na komputerze z Windows.'); }, byHand);
+  }
   // Signed in (or no sign-in on this site): the click downloads right away – the page says it started.
   downloads.forEach(function (b) {
-    b.addEventListener('click', function () {
+    b.addEventListener('click', function (event) {
+      if (phone) {
+        event.preventDefault();
+        sendToComputer();
+        return;
+      }
       if (!downloadsNow()) return;
       if (b === mainDownload) $('download-started').hidden = false;
       else toast('Pobieranie się zaczęło… Nic się nie dzieje? Kliknij jeszcze raz.');
@@ -122,6 +159,10 @@
       return clean();
     }
     if (!release || (!session.user && site.authReady)) return clean();
+    if (phone) {
+      toast('Zalogowano. Launcher pobierzesz na komputerze z Windows – otwórz tam ' + location.host + '.');
+      return clean();
+    }
     $('download-started').hidden = false;
     clean();
     location.href = '/download';
@@ -216,9 +257,18 @@
     chosen = plan;
     $('nick-plan').textContent = plan.name + ' – ' + money(plan.price, plus.currency);
     $('nick-error').hidden = true;
+    payReady();
     $('nick-dialog').showModal();
     $('nick').focus();
   }
+  /** The pay button as it starts: a page that comes back from Stripe with „Wstecz” must not keep „Sprawdzam nick…”. */
+  function payReady() {
+    var pay = $('nick-pay');
+    if (!pay) return;
+    pay.disabled = false;
+    pay.textContent = 'Przejdź do płatności';
+  }
+  window.addEventListener('pageshow', function (event) { if (event.persisted) payReady(); });
   function plusForm() {
     $('nick-cancel').addEventListener('click', function () { $('nick-dialog').close(); });
     $('nick-form').addEventListener('submit', function (event) {
@@ -270,7 +320,7 @@
     var until = p.until === 0 ? 'na zawsze' : p.until ? 'do ' + new Date(p.until).toLocaleDateString('pl-PL') : '';
     var copy = el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod' });
     copy.addEventListener('click', function () {
-      navigator.clipboard.writeText(p.code).then(function () { toast('Kod skopiowany. Wklej go w launcherze: Hammer+ → „Mam kod”.'); }, function () { toast('Zaznacz kod i skopiuj go ręcznie (Ctrl+C).', true); });
+      copyText(p.code, function () { toast('Kod skopiowany. Wklej go w launcherze: Hammer+ → „Mam kod”.'); }, function () { toast('Zaznacz kod i skopiuj go ręcznie (Ctrl+C).', true); });
     });
     return el('div', { class: 'code-card' }, [
       el('div', { class: 'row' }, [el('b', { text: (fresh ? 'Gotowe! ' : '') + 'Konto ' + (p.nick || '') }), until ? el('span', { class: 'pill gold', text: until }) : null, p.code ? copy : null]),
@@ -505,12 +555,20 @@
    * checked: „Twoje kody” then comes with the answer, so the fresh code is never listed twice.
    */
   function afterPayment() {
-    var sessionId = params.get('session_id');
+    var sessionId = params.get('payment') === 'return' ? params.get('session_id') : null;
+    // A payment the bank had not confirmed yet is remembered for this tab: a refresh („odśwież stronę za chwilę”) asks again.
+    var waiting = {
+      get: function () { try { return sessionStorage.getItem('hs_pay'); } catch (e) { return null; } },
+      set: function (id) { try { if (id) sessionStorage.setItem('hs_pay', id); else sessionStorage.removeItem('hs_pay'); } catch (e) { /* private mode */ } },
+    };
     if (params.get('payment') === 'cancelled') {
       thanksCancelled();
+      waiting.set(null);
       cleanAddress(['payment']);
     }
-    if (params.get('payment') !== 'return' || !sessionId) return false;
+    if (!sessionId) sessionId = waiting.get();
+    if (!sessionId) return false;
+    waiting.set(sessionId);
     var box = $('plus-result');
     box.textContent = '';
     box.appendChild(el('p', { class: 'notice', text: 'Sprawdzam płatność…' }));
@@ -519,9 +577,10 @@
     var tries = 0;
     var check = function () {
       post('/api/shop/verify', { sessionId: sessionId }).then(function (r) {
-        if (r.paid) return showCodes(r.order).then(function (fresh) { if (!fresh) thanksPaidLater(); });
+        if (r.paid) { waiting.set(null); return showCodes(r.order).then(function (fresh) { if (!fresh) thanksPaidLater(); }); }
         if (r.status === 'pending' && ++tries < 8) return setTimeout(check, 2000);
         box.textContent = '';
+        if (r.status !== 'pending') waiting.set(null);
         if (r.status === 'pending') {
           box.appendChild(el('p', { class: 'notice warn', text: 'Płatność nie została jeszcze potwierdzona. Jeśli zapłaciłeś, odśwież stronę za chwilę – kod pojawi się tutaj i na Discordzie.' }));
           thanksPending(function () { tries = 0; thanksWaiting(); check(); });
@@ -531,6 +590,8 @@
         }
         return showCodes(null);
       }).catch(function (err) {
+        // (a session that is not this visitor's, or is unknown: asking again after a refresh would only repeat the error)
+        waiting.set(null);
         box.textContent = '';
         box.appendChild(el('p', { class: 'notice bad', text: err.message }));
         thanksFailed(err.message);
@@ -575,7 +636,7 @@
   function referralForm() {
     $('ref-copy').addEventListener('click', function () {
       var link = $('ref-link').value;
-      navigator.clipboard.writeText(link).then(function () { toast('Link skopiowany – wyślij go znajomemu.'); }, function () { $('ref-link').select(); toast('Zaznaczyliśmy link – skopiuj go (Ctrl+C).', true); });
+      copyText(link, function () { toast('Link skopiowany – wyślij go znajomemu.'); }, function () { $('ref-link').select(); toast('Zaznaczyliśmy link – skopiuj go (Ctrl+C).', true); });
     });
     $('ref-claim').addEventListener('submit', function (event) {
       event.preventDefault();
@@ -706,6 +767,17 @@
     who.textContent = '';
     if (session.user.avatar) who.appendChild(el('img', { src: session.user.avatar, alt: '', referrerpolicy: 'no-referrer' }));
     who.appendChild(el('span', { text: session.user.name || session.user.username || '' }));
+    // The name is also the way out – on a shared computer the codes and the referral link must not stay open for a month.
+    who.setAttribute('role', 'button');
+    who.setAttribute('tabindex', '0');
+    who.setAttribute('title', 'Kliknij, aby się wylogować');
+    who.style.cursor = 'pointer';
+    var signOut = function () {
+      if (!window.confirm('Wylogować się z ' + location.host + '?')) return;
+      post('/api/shop/logout', {}).then(function () { location.reload(); }, function () { toast('Nie udało się wylogować. Spróbuj ponownie.', true); });
+    };
+    who.addEventListener('click', signOut);
+    who.addEventListener('keydown', function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); signOut(); } });
   }
   if (params.get('auth') === 'failed') toast('Logowanie przez Discord nie powiodło się. Spróbuj ponownie.', true);
   if (params.get('auth') === 'unavailable') toast('Logowanie przez Discord nie jest jeszcze uruchomione.', true);
@@ -729,7 +801,7 @@
       downloadAfterSignIn();
       showNews(feed);
     }).catch(function () {
-      release = null;
+      feedFailed = true;
       showRelease();
       showNews({ release: null, news: [] });
     });

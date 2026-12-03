@@ -123,6 +123,16 @@ test('accounts: login stores encrypted tokens, the game token is reused and refr
   FakeAuth.refreshFail = { ts: 'error.auth.xboxLive' };
   await assert.rejects(expired.launchAuth('uuid-1'), /Nie udało się połączyć z Xbox Live/);
   assert.equal(expired.list()[0].needsLogin, false);
+  // Microsoft takes the connection and never answers: after the time limit it is „no connection”, not a wait for ever.
+  FakeAuth.refreshFail = null;
+  const real = FakeAuth.prototype.refresh;
+  FakeAuth.prototype.refresh = () => new Promise(() => {});
+  const stalled = createAccounts({ file, crypt, AuthClass: FakeAuth, timeoutMs: 30 });
+  const asked = Date.now();
+  await assert.rejects(stalled.launchAuth('uuid-1'), /sprawdź internet/);
+  assert.ok(Date.now() - asked < 2000);
+  assert.equal(stalled.list()[0].needsLogin, false, 'the stored sign-in is kept');
+  FakeAuth.prototype.refresh = real;
   // Microsoft refuses the stored login (it was revoked, the password changed): only then a new sign-in.
   FakeAuth.refreshFail = { ts: 'error.auth.microsoft' };
   await assert.rejects(expired.launchAuth('uuid-1'), /wygasła – zaloguj się ponownie/);

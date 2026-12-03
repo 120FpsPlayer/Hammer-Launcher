@@ -594,6 +594,7 @@ function siteOrigin(req) {
 }
 
 function serveStatic(req, res, pathname) {
+  const versioned = pathname !== unstamp(pathname); // asked for under its stamp – every page names its files that way
   pathname = unstamp(pathname); // /assets/_v/<stamp>/… is the same file – the stamp only makes a changed file a new address
   if (ADMIN.includes(pathname.replace(/\/+$/, ''))) return sendPage(req, res, 200, pageHtml('admin.html'), { 'x-robots-tag': 'noindex' });
   // Hammer Launcher's own site tells search engines which pages it has – and that the panel and the API are not for them.
@@ -620,7 +621,11 @@ function serveStatic(req, res, pathname) {
     return serveStatic(req, res, '/');
   }
   const ext = path.extname(file);
-  const cache = ['.html', '.js', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=604800, immutable'; // pages and their code are always fresh, pictures keep
+  // Pages are always fresh, pictures keep. The pages' code and styles keep too when asked for under their stamp: that
+  // address changes with the file, so browsers and Cloudflare need not fetch 160 KB again on every page view. A
+  // stylesheet only for an hour – it names pictures by their stamps, and one of those can change while its own text does not.
+  const kept = { '.js': 'public, max-age=31536000, immutable', '.css': 'public, max-age=3600' };
+  const cache = ext === '.html' || (!versioned && kept[ext]) ? 'no-cache' : (kept[ext] ?? 'public, max-age=604800, immutable');
   if (ext === '.css' || ext === '.html') {
     // A stylesheet (url(/assets/…)) or a plain page names pictures and fonts – they get their stamps like on the pages.
     res.writeHead(200, { ...HEADERS, 'content-type': TYPES[ext], 'cache-control': cache });

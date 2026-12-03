@@ -304,7 +304,7 @@
       r.files.forEach(function (f) {
         files.appendChild(el('div', { class: 'item' }, [el('div', { class: 'row' }, [
           el('span', { class: 'mono small grow', text: f.name }), el('span', { class: 'muted small', text: megabytes(f.size) }),
-          el('button', { class: 'btn small danger', type: 'button', text: 'Usuń plik', onclick: function () { api('DELETE', 'releases/file?name=' + encodeURIComponent(f.name)).then(loaders.wersje).catch(oops); } }),
+          el('button', { class: 'btn small danger', type: 'button', text: 'Usuń plik', onclick: function () { confirmBox('Usunąć plik?', f.name + ' zniknie z serwera – trzeba będzie wgrać go od nowa.', 'Usuń').then(function (yes) { if (yes) api('DELETE', 'releases/file?name=' + encodeURIComponent(f.name)).then(loaders.wersje).catch(oops); }); } }),
         ])]));
         if (/\.exe$/.test(f.name)) exe.appendChild(option(f.name, f.name));
         else map.appendChild(option(f.name, f.name));
@@ -1546,6 +1546,22 @@
     if (r.user.avatar) who.appendChild(el('img', { src: r.user.avatar, alt: '', referrerpolicy: 'no-referrer' }));
     who.appendChild(el('span', { text: r.user.name }));
     who.appendChild(el('span', { class: 'pill ' + (r.level === 'owner' ? 'gold' : ''), text: r.level === 'owner' ? 'Właściciel' : 'Administrator' }));
+    // The name is also the way out (no extra button: the bar is full on a phone) – the panel must not stay open for a
+    // month on a computer that is not one's own.
+    var signOut = function () {
+      confirmBox('Wylogować się?', 'Panel zamknie się na tym urządzeniu – wrócisz do niego po zalogowaniu przez Discord.', 'Wyloguj').then(function (yes) {
+        if (!yes) return;
+        fetch('/api/shop/logout', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: '{}' })
+          .then(function (res) { if (!res.ok) throw new Error('Nie udało się wylogować. Spróbuj ponownie.'); location.reload(); })
+          .catch(oops);
+      });
+    };
+    who.setAttribute('role', 'button');
+    who.setAttribute('tabindex', '0');
+    who.setAttribute('title', 'Kliknij, aby się wylogować');
+    who.style.cursor = 'pointer';
+    who.addEventListener('click', signOut);
+    who.addEventListener('keydown', function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); signOut(); } });
     $('gate').hidden = true;
     $('panel').hidden = false;
     var wanted = location.hash.slice(1);

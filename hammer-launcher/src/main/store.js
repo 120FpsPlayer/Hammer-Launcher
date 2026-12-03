@@ -1,6 +1,9 @@
 'use strict';
 
-/** Small JSON files, written atomically (temp file + rename), so a crash never leaves half a file behind. */
+/**
+ * Small JSON files, written atomically (temp file + rename), so a crash never leaves half a file behind – and
+ * flushed to the disk before the rename, so a power cut right after it does not leave an empty one either.
+ */
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -35,7 +38,17 @@ function writeJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   try {
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+    const fd = fs.openSync(tmp, 'w');
+    try {
+      fs.writeSync(fd, JSON.stringify(data, null, 2));
+      try {
+        fs.fsyncSync(fd);
+      } catch {
+        // a disk that cannot flush (some network folders) – the file is written all the same
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
     replace(tmp, file);
   } catch (err) {
     // The file stays as it was – and no temp file is left next to it for every try that failed.

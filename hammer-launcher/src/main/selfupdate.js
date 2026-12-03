@@ -182,6 +182,7 @@ const TEXT = {
   install: 'Nie udało się uruchomić instalatora aktualizacji. Spróbuj ponownie albo pobierz launcher ze strony.',
   missing: 'Na serwerze nie ma jeszcze plików tej aktualizacji. Spróbuj ponownie za chwilę.',
   game: 'Najpierw zamknij grę – aktualizacja uruchamia launcher ponownie.',
+  work: 'Poczekaj, aż launcher skończy instalację albo kopię, którą teraz robi – aktualizacja uruchamia go ponownie.',
   here: 'Ta wersja launchera nie aktualizuje się sama.',
   nothing: 'Nie ma teraz aktualizacji do pobrania – kliknij „Sprawdź teraz”.',
   notReady: 'Aktualizacja nie jest jeszcze pobrana.',
@@ -205,6 +206,8 @@ function notesOf(info) {
  * @param {{supported: boolean, reason: string|null}} o.support   updateSupport(…)
  * @param {string} [o.publicKey]      launcher.config.json → updatePublicKey ('' = signatures are not enforced)
  * @param {() => boolean} [o.gameRunning]   a game started by the launcher is running (or being started)
+ * @param {() => boolean} [o.working]       the launcher is in the middle of something long – an instance being installed or
+ *                                    copied, a world backup, mods being updated: a restart now would throw that work away
  * @param {() => boolean} [o.autoUpdate]    the setting „Aktualizuj automatycznie”
  * @param {(state: object) => void} [o.onChange]   the state changed (see status())
  * @param {(line: string) => void} [o.log]
@@ -219,6 +222,7 @@ function createSelfUpdate({
   support = { supported: false, reason: 'dev' },
   publicKey: keyText = '',
   gameRunning = () => false,
+  working = () => false,
   autoUpdate = () => true,
   onChange = () => {},
   log = () => {},
@@ -297,6 +301,13 @@ function createSelfUpdate({
   const playing = () => {
     try {
       return Boolean(gameRunning());
+    } catch {
+      return false;
+    }
+  };
+  const midWork = () => {
+    try {
+      return Boolean(working());
     } catch {
       return false;
     }
@@ -552,6 +563,7 @@ function createSelfUpdate({
     if (!active()) throw new Error(TEXT.here);
     if (status !== 'ready') throw new Error(TEXT.notReady);
     if (playing()) throw new Error(TEXT.game);
+    if (midWork()) throw new Error(TEXT.work);
     installing = true;
     log(`installing ${latest} (restart)`);
     attempting();
@@ -607,7 +619,7 @@ function createSelfUpdate({
    * game started by the launcher runs, never with automatic updates switched off. false = not now.
    */
   function installQuietly() {
-    if (!active() || status !== 'ready' || installing || playing() || !auto()) return false;
+    if (!active() || status !== 'ready' || installing || playing() || midWork() || !auto()) return false;
     installing = true;
     log(`installing ${latest} in the background (no window, no game)`);
     attempting();

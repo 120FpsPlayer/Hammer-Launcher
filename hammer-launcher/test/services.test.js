@@ -272,3 +272,38 @@ test('services: a copy or modpack install cut off by closing the launcher is rem
   assert.deepEqual(next.instances.list().map((i) => i.id), [instance.id]);
   assert.ok(!fs.existsSync(half.dir) && !fs.existsSync(pack.dir), 'nothing of them is left on the disk');
 });
+
+test('capes: a player without Hammer+ and without a cape never sends the sign-in token to the website', async () => {
+  const { loadCapes } = require('../src/main/capes');
+  const free = loadCapes().find((c) => c.free)?.id;
+  assert.ok(free, 'the launcher ships at least one free cape');
+  const calls = [];
+  const fetchFn = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? 'GET', token: new Headers(init.headers ?? {}).get('x-minecraft-token'), body: init.body ? JSON.parse(init.body) : null });
+    return new Response(JSON.stringify({ cape: null }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const account = 'a'.repeat(32);
+  const { services } = setup({
+    config: { brand: 'HammerShop', website: 'https://hammerclient.com', shopApi: 'https://hammerclient.com', server: { address: '' } },
+    accounts: { launchAuth: async () => ({ id: account, name: 'Gracz', accessToken: 'sekret-logowania' }) },
+    fetchFn,
+  });
+  const capeCalls = () => calls.filter((c) => /\/api\/launcher\/cape$/.test(c.url));
+
+  // A fresh install, nothing worn: the switch moves, a game starts – there is nothing to tell anyone.
+  await services.plus.setCapeOn(true);
+  await services.plus.setCape('');
+  assert.deepEqual(capeCalls(), [], 'no request, so no token leaves the computer');
+
+  // A free cape is put on: now other players have to hear about it, and the sign-in proves whose cape it is.
+  await services.plus.setCape(free);
+  assert.equal(capeCalls().length, 1);
+  assert.deepEqual([capeCalls()[0].method, capeCalls()[0].token, capeCalls()[0].body], ['PUT', 'sekret-logowania', { cape: free }]);
+  await services.plus.setCape(free);
+  assert.equal(capeCalls().length, 1, 'the same cape is said once');
+
+  // …and taking it off is said too, so nobody keeps seeing it.
+  await services.plus.setCape('');
+  assert.equal(capeCalls().length, 2);
+  assert.deepEqual(capeCalls()[1].body, { cape: null });
+});

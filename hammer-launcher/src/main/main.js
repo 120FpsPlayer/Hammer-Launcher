@@ -63,8 +63,17 @@ if (!app.requestSingleInstanceLock()) {
   let quitWaited = false; // quitting has waited for a world backup once – the app.quit() after it (or a second „Zamknij launcher”) goes through
   let sessionEnding = false; // Windows is shutting down or logging off: nothing may hold the launcher back then
 
+  let ready = false; // the services and the window's channels are up (the end of app.whenReady below)
+  let windowWanted = false; // someone asked for the window before that – it opens as soon as the launcher is ready
+
   /** Brings the launcher in front – it opens a new window when the old one was closed to the tray. */
   function showWindow() {
+    // Still starting (a second click on the icon, or a hammer:// link, within the first second): a window opened
+    // now would have nothing to talk to. The start itself opens it.
+    if (!ready) {
+      windowWanted = true;
+      return;
+    }
     if (!win || win.isDestroyed()) {
       createWindow();
       return;
@@ -413,7 +422,7 @@ if (!app.requestSingleInstanceLock()) {
     }));
     handle('app:open-external', (url) => openExternal(url));
     handle('app:open-folder', (instanceId, sub) => {
-      const base = instanceId ? s().instances.dir(instanceId) : s().paths.root;
+      const base = instanceId ? inst(instanceId).dir : s().paths.root; // (a known instance – never a path made of the id)
       const dir = sub ? path.join(base, safeName(sub)) : base;
       fs.mkdirSync(dir, { recursive: true });
       return shell.openPath(dir);
@@ -679,16 +688,21 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
-    try {
-      const info = await app.getGPUInfo('complete');
-      // Every graphics card of the computer: on a laptop the launcher window may use the weak one, the game the fast one.
-      const VENDORS = { 0x10de: 'NVIDIA', 0x1002: 'AMD', 0x8086: 'Intel' };
-      const name = (d) => `${d.vendorString || VENDORS[d.vendorId] || ''} ${d.deviceString ?? ''}`.trim();
-      const device = info?.gpuDevice?.find((d) => d.active) ?? info?.gpuDevice?.[0];
-      gpu = { name: info?.auxAttributes?.glRenderer || (device ? name(device) : '') || null, devices: (info?.gpuDevice ?? []).map(name).filter(Boolean) };
-    } catch {
-      gpu = null;
-    }
+    const gpuAsked = app
+      .getGPUInfo('complete')
+      .then((info) => {
+        // Every graphics card of the computer: on a laptop the launcher window may use the weak one, the game the fast one.
+        const VENDORS = { 0x10de: 'NVIDIA', 0x1002: 'AMD', 0x8086: 'Intel' };
+        const name = (d) => `${d.vendorString || VENDORS[d.vendorId] || ''} ${d.deviceString ?? ''}`.trim();
+        const device = info?.gpuDevice?.find((d) => d.active) ?? info?.gpuDevice?.[0];
+        gpu = { name: info?.auxAttributes?.glRenderer || (device ? name(device) : '') || null, devices: (info?.gpuDevice ?? []).map(name).filter(Boolean) };
+      })
+      .catch(() => {
+        gpu = null;
+      });
+    // The window never waits long for the graphics driver: with one that answers late (or never) the launcher opens
+    // all the same, and the card's name arrives when it arrives.
+    await Promise.race([gpuAsked, new Promise((resolve) => setTimeout(resolve, 2500))]);
     registerProtocol();
     setupServices();
     registerIpc();
@@ -696,7 +710,8 @@ if (!app.requestSingleInstanceLock()) {
     // Started with Windows (--background) or by a quiet update: only the tray. A click on the icon opens the window.
     const afterQuietUpdate = takeHiddenNote(); // (always read, so an old note never lingers)
     const hidden = TRAY_OS && residentTray() && (process.argv.includes('--background') || afterQuietUpdate);
-    if (!hidden) createWindow();
+    ready = true;
+    if (!hidden || windowWanted) createWindow();
     syncTray();
     services.selfUpdate.start(); // the launcher's own update: a first look a few seconds from now, then every hour
     services.updates.start(); // mod updates: a quiet look shortly after the start, then every six hours
@@ -743,6 +758,6 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (ready && BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 }
