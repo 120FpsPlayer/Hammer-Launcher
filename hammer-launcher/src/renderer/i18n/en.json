@@ -2083,6 +2083,7 @@
     { "re": "^wersja (\\S+)$", "en": "version $1" },
     { "re": "^Paczka (\\S+)$", "en": "Modpack $1" },
     { "re": "^Zwolniono (.+)\\.$", "en": "Freed $1." },
+    { "re": "^Dołącz do serwera (.+)$", "en": "Join the server $1" },
     { "re": "^Dołącz do (.*?)$", "en": "Join $1" },
     { "re": "^Gra przez (.*?)$", "en": "Playing via $1" },
     { "re": "^Szukaj: (.+)…$", "en": "Search: $1…", "as": { "1": "t" } },
@@ -2160,7 +2161,6 @@
     { "re": "^W rankingu: (.+?) FPS$", "en": "In the ranking: $1 FPS" },
     { "re": "^Wysłano zaproszenie do (.*?)\\. Zobaczy je w swoim launcherze\\.$", "en": "Invitation sent to $1. They will see it in their launcher." },
     { "re": "^(\\d+) z (\\d+) online$", "en": "$1 of $2 online" },
-    { "re": "^Dołącz do serwera (.+)$", "en": "Join the server $1" },
     { "re": "^zaprasza Cię (.+)$", "en": "invited you $1", "as": {"1": "t"} },
     { "re": "^świat dla znajomych „(.*?)”$", "en": "a world for friends “$1”" },
     { "re": "^Świat: (.*)$", "en": "World: $1" }
