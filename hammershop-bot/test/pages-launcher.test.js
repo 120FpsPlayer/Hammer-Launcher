@@ -46,6 +46,7 @@ const SITE = [
   ['/kontakt', 'Kontakt – Hammer Launcher', /Napisz do nas/],
   ['/hammershop', 'HammerShop – współtwórca Hammer Launchera', /HammerShop – współtwórca Hammer Launchera/],
   ['/partnerzy', 'Partnerzy – Hammer Launcher', /Partnerzy/],
+  ['/status', 'Status usług – Hammer Launcher', /Status usług/],
 ];
 
 let fakes;

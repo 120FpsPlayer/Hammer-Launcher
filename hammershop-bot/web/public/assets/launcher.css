@@ -1024,3 +1024,73 @@ dialog.thanks::backdrop { background: rgba(5, 3, 2, .78); backdrop-filter: blur(
   .rank-layout { grid-template-columns: minmax(0, 1fr); }
   .rank-table .opt { display: none; }
 }
+/* „Status usług” (/status – launcher.js statusPage, the data from GET /api/status): the overall state on top, one card
+   per service with its last 7 days as 168 hour cells (newest on the right), the recent outages, where to go next.
+   The colours are site.css's --ok / --warn / --bad; an hour without data stays an empty cell. A phone shows the last
+   3 days only – 168 cells would be thinner than a hairline there. */
+.status-page { display: grid; gap: 16px; width: min(var(--max), 100% - 2 * var(--gutter), 920px); }
+.status-now { --tone: var(--muted); display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: var(--r3); border: 1px solid var(--line-2); background: linear-gradient(180deg, #1a130e, #120d0a); }
+.status-now[data-state="ok"] { --tone: var(--ok); border-color: #5fd08a55; background: radial-gradient(60% 140% at 0% 0%, rgba(95, 208, 138, .12), transparent 60%), linear-gradient(180deg, #1a130e, #120d0a); }
+.status-now[data-state="degraded"] { --tone: var(--warn); border-color: #f2b84b66; background: radial-gradient(60% 140% at 0% 0%, rgba(242, 184, 75, .13), transparent 60%), linear-gradient(180deg, #1a130e, #120d0a); }
+.status-now[data-state="down"], .status-now[data-state="error"] { --tone: var(--bad); border-color: #ff6b5e66; background: radial-gradient(60% 140% at 0% 0%, rgba(255, 107, 94, .14), transparent 60%), linear-gradient(180deg, #1a130e, #120d0a); }
+.status-dot { position: relative; flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 5px color-mix(in srgb, var(--tone) 18%, transparent); }
+.status-now[data-state="loading"] .status-dot { animation: status-wait 1.2s ease-in-out infinite; }
+.status-now[data-state="down"] .status-dot::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--tone); animation: status-ping 1.8s ease-out infinite; }
+@keyframes status-wait { 50% { opacity: .35; } }
+@keyframes status-ping { from { transform: scale(.8); opacity: .9; } to { transform: scale(2); opacity: 0; } }
+.status-now-text { min-width: 0; }
+.section .status-now h2 { margin: 0; font-size: clamp(18px, 1.7vw, 22px); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.status-now p { margin-top: 3px; color: var(--soft); font-size: 13.5px; }
+.status-list { display: grid; gap: 10px; }
+.status-item { display: grid; gap: 10px; padding: 16px 18px 12px; border-radius: var(--r3); border: 1px solid var(--line); background: linear-gradient(180deg, #17110d, #120d0a); }
+.status-item[data-state="down"] { border-color: #ff6b5e55; }
+.status-item[data-state="degraded"] { border-color: #f2b84b44; }
+.status-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.status-item-text { min-width: 0; }
+.status-item h3 { margin: 0; font-size: 15.5px; font-weight: 800; line-height: 1.3; }
+.status-item p { margin-top: 2px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.status-pill { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.status-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.status-item[data-state="ok"] .status-pill { color: var(--ok); border-color: #5fd08a55; }
+.status-item[data-state="degraded"] .status-pill { color: var(--warn); border-color: #f2b84b55; }
+.status-item[data-state="down"] .status-pill, .incident.ongoing .status-pill { color: var(--bad); border-color: #ff6b5e55; }
+.incident .status-pill { color: var(--ok); border-color: #5fd08a44; }
+.uptime { display: grid; grid-template-columns: repeat(168, minmax(0, 1fr)); gap: 1px; height: 30px; }
+.uptime i { border-radius: 1.5px; background: rgba(255, 255, 255, .07); transition: filter .15s; }
+.uptime i.ok { background: var(--ok); opacity: .85; }
+.uptime i.slow, .uptime i.part { background: var(--warn); }
+.uptime i.bad { background: var(--bad); }
+.uptime i:hover { filter: brightness(1.35); opacity: 1; }
+.uptime-foot { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.uptime-foot .narrow { display: none; }
+.uptime-pct { color: var(--soft); }
+.status-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.status-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.status-legend i { width: 10px; height: 10px; border-radius: 2px; background: rgba(255, 255, 255, .07); }
+.status-legend i.ok { background: var(--ok); }
+.status-legend i.slow { background: var(--warn); }
+.status-legend i.bad { background: var(--bad); }
+.status-incidents { display: grid; gap: 10px; margin-top: 10px; }
+.section .status-incidents h2 { font-size: clamp(18px, 1.7vw, 22px); letter-spacing: -0.02em; }
+.incident-list { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.incident { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 11px 14px; border-radius: var(--r2); border: 1px solid var(--line); background: rgba(255, 255, 255, .02); font-size: 13.5px; }
+.incident.ongoing { border-color: #ff6b5e55; background: rgba(255, 107, 94, .05); }
+.incident b { font-weight: 700; }
+.incident-when { margin-left: auto; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.status-empty { color: var(--muted); font-size: 14px; }
+.status-help { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 10px; margin-top: 10px; }
+.status-help .go-card { grid-column: auto; }
+@media (max-width: 560px) {
+  .status-now { align-items: flex-start; padding: 16px; }
+  .status-dot { margin-top: 5px; }
+  .status-item { padding: 14px 14px 10px; }
+  .status-item-head { flex-direction: column; gap: 8px; }
+  .uptime { grid-template-columns: repeat(72, minmax(0, 1fr)); height: 26px; }
+  .uptime i:nth-child(-n+96) { display: none; }
+  .uptime-foot .wide { display: none; }
+  .uptime-foot .narrow { display: inline; }
+  .incident-when { margin-left: 0; flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-now[data-state="loading"] .status-dot, .status-now[data-state="down"] .status-dot::after { animation: none; }
+}

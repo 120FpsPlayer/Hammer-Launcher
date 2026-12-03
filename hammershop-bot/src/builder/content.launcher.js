@@ -62,6 +62,7 @@ function information(x, build) {
         `> ${x.ch('launcher')} – pobierz launcher\n> ${x.ch('updates')} – nowe wersje i lista zmian\n> ${x.ch('news')} – aktualności, które widać też w launcherze\n` +
         (x.url('roadmap') ? `> ${x.ch('roadmap')} – nad czym pracujemy i co będzie dalej\n` : '') +
         `> ${x.ch('plus')} – Hammer+: co daje i jak go zdobyć\n> ${x.ch('faq')} – szybkie odpowiedzi\n` +
+        (x.url('status') ? `> ${x.ch('status')} – czy logowanie i pobieranie teraz działają\n` : '') +
         `### ${x.E('cart')} HammerShop\n> ${x.ch('hammershop')} – HammerShop, nasz współtwórca\n` +
         (x.url('partnerships') ? `### ${x.E('group')} Partnerstwa\n> ${x.ch('partnerships')} – nasi partnerzy i jak zostać jednym z nich\n` : '') +
         `### ${x.E('ticket')} Pomoc\n` +
@@ -206,6 +207,36 @@ function faq(x) {
   header(c, `# ${x.E('question')} Najczęściej zadawane pytania\nNie ma tu Twojego pytania? Otwórz ticket na ${x.ch('tickets')}.`, x.icon);
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(text(qa.map(([q, a]) => `**${x.E('arrow_right')} ${q}**\n> ${a}`).join('\n\n')));
+  return card(c);
+}
+
+/**
+ * #📶 status: what the channel is for. The messages themselves come from the bot when something stops working
+ * (src/features/statusalarm.js) – this card stays on top and explains them.
+ */
+function status(x) {
+  const c = container(COLORS.brand);
+  header(
+    c,
+    `# 📶 Status usług\nHammer Launcher loguje Cię przez **Microsoft**, pobiera Minecrafta i Javę od **Mojang**, a mody z **Modrinth** i **Fabric**. ` +
+      'Sprawdzamy te usługi co 2–3 minuty – gdy któraś przestanie działać, bot napisze o tym **tutaj, sam**.',
+    x.icon,
+  );
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(
+    text(
+      `### ${x.E('info')} Co znaczą wiadomości na tym kanale\n` +
+        '> 🔴 **Nie działa** – awaria po stronie Microsoftu, Mojang, Modrinth albo Fabric, nie Twojego komputera. Piszemy, od kiedy trwa i co możesz zrobić.\n' +
+        '> ✅ **Naprawione** – ta sama wiadomość zmienia się, gdy wszystko znowu działa, a bot dopisuje pod nią krótką odpowiedź.\n' +
+        `### ${x.E('question')} Nie możesz się zalogować albo nic się nie pobiera?\n` +
+        '> **1.** Zajrzyj tutaj albo na stronę statusu – przy awarii nie reinstaluj launchera, tylko poczekaj\n' +
+        '> **2.** Wszystko działa, a u Ciebie nie? Sprawdź internet i antywirus, a potem uruchom launcher ponownie\n' +
+        `> **3.** Dalej nic? Otwórz ticket **Pomoc z launcherem** na ${x.ch('tickets')}\n` +
+        '-# Tutaj pisze tylko bot – pytania zadawaj na czacie albo w tickecie.',
+    ),
+  );
+  const links = [site() ? linkBtn(`${site()}/status`, 'Status na stronie', '📶') : null, open(x, 'support', 'Pomoc z launcherem', 'question')].filter(Boolean);
+  if (links.length) c.addActionRowComponents(row(...links));
   return card(c);
 }
 
@@ -388,6 +419,8 @@ function postsFor(key, x, build) {
       return [{ banner: 'plus' }, plus(x)];
     case 'faq':
       return [{ banner: 'faq' }, faq(x)];
+    case 'status':
+      return [status(x)];
     case 'bugs':
       return [{ banner: 'bugs' }, bugs(x)];
     case 'suggestions':

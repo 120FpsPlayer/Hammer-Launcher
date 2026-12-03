@@ -74,6 +74,10 @@ const CATEGORIES = [
       text('roadmap', '🗺️ plany', { profile: 'readonly', topic: 'Nad czym teraz pracujemy i co pojawi się w kolejnych wersjach.', post: 'roadmap' }),
       text('plus', '⭐ hammer-plus', { profile: 'readonly', topic: 'Hammer+ – co daje i jak go zdobyć.', post: 'plus' }),
       text('faq', '❓ faq', { profile: 'readonly', topic: 'Najczęściej zadawane pytania o launcher.', post: 'faq' }),
+      // „Status usług”: when Microsoft's sign-in, Mojang's downloads, Modrinth or Fabric stop working, the bot posts it
+      // here by itself (src/features/statusalarm.js) – and edits it to „Naprawione” when it works again. A server built
+      // before this channel existed gets it with /zbuduj tylko:update; until then the alarm only reaches the team's log.
+      text('status', '📶 status', { profile: 'readonly', topic: 'Czy logowanie Microsoft i pobieranie Minecrafta teraz działają – bot pisze tu sam przy awarii.', post: 'status' }),
     ],
   },
   {

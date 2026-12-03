@@ -118,7 +118,7 @@ async function playing(n) {
 test('layout: „Gra teraz” is the last stat channel, #🗺️ plany comes right after #aktualności, read-only for members', () => {
   assert.deepEqual(CATEGORIES.find((c) => c.key === 'catStats').channels.map((c) => c.key), ['statMembers', 'statVersion', 'statDownloads', 'statPlaying']);
   assert.deepEqual(order(guild, 'catStats'), ['statMembers', 'statVersion', 'statDownloads', 'statPlaying']);
-  assert.deepEqual(order(guild, 'catLauncher'), ['launcher', 'updates', 'news', 'roadmap', 'plus', 'faq']);
+  assert.deepEqual(order(guild, 'catLauncher'), ['launcher', 'updates', 'news', 'roadmap', 'plus', 'faq', 'status']);
   const stat = channel('statPlaying');
   assert.equal(stat.type, ChannelType.GuildVoice);
   assert.equal(bareName(stat.name), bareName(stats.STAT_NAMES.statPlaying(0)));
@@ -462,7 +462,7 @@ test('/zbuduj tylko:update on a server built before them: the stat channel and #
   assert.match(out, /🕹️/);
   assert.match(out, /🗺/);
   assert.deepEqual(order(old, 'catStats'), ['statMembers', 'statVersion', 'statDownloads', 'statPlaying']);
-  assert.deepEqual(order(old, 'catLauncher'), ['launcher', 'updates', 'news', 'roadmap', 'plus', 'faq']);
+  assert.deepEqual(order(old, 'catLauncher'), ['launcher', 'updates', 'news', 'roadmap', 'plus', 'faq', 'status']);
   assert.equal(channel('statPlaying', old).type, ChannelType.GuildVoice);
   const plany = channel('roadmap', old);
   assert.equal(plany.messageList.length, 1, 'the card is there');

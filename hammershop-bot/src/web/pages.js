@@ -16,6 +16,9 @@
  *   hammershop     /hammershop     HammerShop, the co-creator (Hammer Launcher's own site only)
  *   partnerzy      /partnerzy      the servers we have a partnership with – from the admin panel's „Partnerstwa” tab
  *                                  (Hammer Launcher's own site only; the cards are drawn here, see `partnerCards`)
+ *   status         /status         „Status usług”: do Microsoft's sign-in, Mojang's downloads and Java, Modrinth and
+ *                                  Fabric work now, 7 days of history, recent outages (Hammer Launcher's own site only –
+ *                                  the checks run there, src/web/status.js; launcher.js draws it from GET /api/status)
  *
  * On Hammer Launcher's own site (BOT_PROFILE=launcher) they are the site itself; on HammerShop's site the same pages
  * live under /launcher (/launcher/hammer-plus …) – BASE below is the only difference.
@@ -77,12 +80,12 @@ const PAGES = [
     description: 'Co nowego w Hammer Launcherze: aktualna wersja, lista zmian i ogłoszenia.',
   },
   {
-    id: 'ranking', slug: 'ranking', file: 'ranking.html',
+    id: 'ranking', slug: 'ranking', file: 'ranking.html', only: 'launcher',
     title: `Ranking FPS – ${BRAND}`,
     description: 'Wyniki testu FPS z Hammer Launchera, wysłane przez graczy. Sprawdź, ile klatek Minecraft ma na Twojej karcie graficznej i porównaj się z innymi.',
   },
   {
-    id: 'galeria', slug: 'galeria', file: 'galeria.html',
+    id: 'galeria', slug: 'galeria', file: 'galeria.html', only: 'launcher',
     title: `Galeria graczy – ${BRAND}`,
     description: 'Zrzuty ekranu z Minecrafta wysłane przez graczy Hammer Launchera – prosto z launchera, po sprawdzeniu przez nasz zespół.',
   },
@@ -105,6 +108,11 @@ const PAGES = [
     id: 'partnerzy', slug: 'partnerzy', file: 'partnerzy.html', only: 'launcher',
     title: `Partnerzy – ${BRAND}`,
     description: 'Serwery Discord i Minecraft, z którymi współpracuje Hammer Launcher. Dołącz do ich Discorda albo skopiuj adres serwera i graj – także prosto z launchera.',
+  },
+  {
+    id: 'status', slug: 'status', file: 'status.html', only: 'launcher',
+    title: `Status usług – ${BRAND}`,
+    description: 'Czy działa logowanie Microsoft, pobieranie Minecrafta i Javy, mody z Modrinth i Fabric? Sprawdzamy to co 2–3 minuty – z historią z ostatnich 7 dni i listą awarii.',
   },
 ].filter((p) => !p.only || p.only === profile.name);
 

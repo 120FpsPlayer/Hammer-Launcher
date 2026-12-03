@@ -117,6 +117,12 @@
       stat(money(o.orders.revenue30, currency), 'ze strony w 30 dni', o.orders.paid30 + ' zamówień · 7 dni: ' + money(o.orders.revenue7, currency));
       stat(o.accounts.users, 'kont na stronie', 'chmura: ' + o.accounts.cloud + ' · peleryny: ' + o.accounts.capes);
       stat(o.news, 'aktualności', (o.alert ? 'komunikat: włączony' : 'komunikat: brak') + (o.season === 'christmas' ? ' · 🎄 motyw świąteczny' : ''));
+      // „Status usług” (Hammer Launcher only): what the launcher depends on – the same as the site's /status page.
+      if (o.status) {
+        var broken = o.status.down.length ? o.status.down : o.status.degraded;
+        var statusWord = !o.status.updatedAt ? '…' : o.status.overall === 'down' ? '🔴 awaria' : o.status.overall === 'degraded' ? '🟡 wolno' : '🟢 działa';
+        stat(statusWord, 'status usług', !o.status.updatedAt ? 'pierwsze sprawdzenie za chwilę' : broken.length ? broken.join(', ') : 'Microsoft, Mojang, Modrinth i Fabric – szczegóły na /status');
+      }
       chart('chart-launches', o.launches.days);
       chart('chart-downloads', o.downloads.days);
       var versions = $('versions');
