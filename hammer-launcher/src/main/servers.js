@@ -34,11 +34,21 @@ function cleanName(name, fallback) {
 
 const isHidden = (entry) => Boolean(number(get(entry, 'hidden')));
 
-/** servers.dat as tags: { root, entries } – a new empty list when the file is missing or unreadable (like the game). */
-function load(instance) {
+/**
+ * servers.dat as tags: { root, entries } – a new empty list when the file is missing or damaged (like the game).
+ * A file that is there but cannot be read right now (held by another program, no permission) is not "empty": saving
+ * a change then would replace the player's whole list with one entry, so that is an error – unless `lenient` (reading only).
+ */
+function load(instance, { lenient = false } = {}) {
   let root = null;
+  let bytes = null;
   try {
-    root = readNbt(fs.readFileSync(path.join(instance.dir, FILE)));
+    bytes = fs.readFileSync(path.join(instance.dir, FILE));
+  } catch (err) {
+    if (err.code !== 'ENOENT' && !lenient) throw new Error('Nie udało się odczytać listy serwerów – plik servers.dat jest teraz zajęty przez inny program. Spróbuj ponownie za chwilę.', { cause: err });
+  }
+  try {
+    root = bytes ? readNbt(bytes) : null;
   } catch {
     root = null;
   }
@@ -96,7 +106,7 @@ const shownOf = (list) => list.value.filter((e) => !isHidden(e));
 
 /** [{ index, name, address, icon (data URL or null), acceptTextures (true / false / null = ask) }] */
 function list(instance) {
-  return shownOf(load(instance).list).map(describe);
+  return shownOf(load(instance, { lenient: true }).list).map(describe);
 }
 
 /** The entry at `index` of the shown servers; `expected` (its address) guards against a list changed by the game. */

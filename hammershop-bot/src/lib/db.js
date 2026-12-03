@@ -16,16 +16,52 @@ const FILE = path.join(DATA_DIR, 'db.json');
 let state = { guilds: {}, tickets: {} };
 let saveTimer = null;
 
+/** A parsed db.json must be an object – "null" or a list is a damaged file too. */
+function parse(text) {
+  const data = JSON.parse(text);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('to nie jest obiekt JSON');
+  return data;
+}
+
+// The file as it last was when it could be read (at the start, then refreshed once an hour while saving): what load()
+// falls back to when db.json is damaged – cut off by a full disk or the hosting's crash.
+const SPARE = `${FILE}.bak`;
+const SPARE_EVERY = 3_600_000;
+let diskGood = false; // db.json on disk is known to be whole (read at the start, or written by this process)
+let spareAt = 0;
+function keepSpare() {
+  try {
+    fs.copyFileSync(FILE, SPARE);
+    spareAt = Date.now();
+  } catch {
+    // no spare copy this time
+  }
+}
+
 function load() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  diskGood = false;
   if (fs.existsSync(FILE)) {
     try {
-      state = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+      state = parse(fs.readFileSync(FILE, 'utf8'));
+      diskGood = true;
+      keepSpare();
     } catch (err) {
       const backup = `${FILE}.broken-${Date.now()}`;
       fs.copyFileSync(FILE, backup);
-      console.error(`[db] Plik data/db.json był uszkodzony – zapisano jego kopię jako ${path.basename(backup)} i zaczęto od nowa.`, err.message);
-      state = {};
+      let spare = null;
+      try {
+        spare = parse(fs.readFileSync(SPARE, 'utf8'));
+      } catch {
+        // no copy from an earlier start
+      }
+      console.error(
+        `[db] Plik data/db.json (ustawienia serwera, tickety, kody Hammer+) jest uszkodzony: ${err.message}. Jego kopia: data/${path.basename(backup)}. ` +
+          (spare
+            ? 'Bot startuje z ostatniej dobrej kopii (data/db.json.bak) – sprawdź, czy niczego nie brakuje z ostatniej godziny.'
+            : 'Nie ma wcześniejszej kopii – bot startuje PUSTY: nie zna kanałów ani ról serwera. Zatrzymaj go i przywróć data/db.json z kopii zapasowej (kanał z kopiami na Discordzie), potem uruchom ponownie.'),
+      );
+      state = spare ?? {};
     }
   }
   state.guilds ??= {};
@@ -39,8 +75,22 @@ function flush() {
   }
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const tmp = `${FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+  // Onto the disk for real before it takes the old file's place: after the hosting's crash a file that was only "written"
+  // can come back empty or cut off.
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeFileSync(fd, JSON.stringify(state, null, 2));
+    try {
+      fs.fsyncSync(fd);
+    } catch {
+      // a file system without fsync – the write itself is done
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (diskGood && Date.now() - spareAt > SPARE_EVERY) keepSpare(); // the whole file that is being replaced
   fs.renameSync(tmp, FILE);
+  diskGood = true;
 }
 
 function save() {
@@ -118,6 +168,8 @@ module.exports = {
   load,
   flush,
   save,
+  /** db.json as it is on the disk now → db.json.bak (after „Start od zera”: the spare copy without the tests' data). */
+  freshSpare: keepSpare,
   guild,
   allGuildIds: () => Object.keys(state.guilds),
   /** For tests. */

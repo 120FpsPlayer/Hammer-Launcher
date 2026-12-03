@@ -76,7 +76,7 @@ test('a damaged web.json does not keep the site from starting: it is put aside a
   try {
     store.load();
     assert.ok(store.siteUserExists('700000000000000002'), 'the accounts from the last good start are back');
-    assert.match(said.join('\n'), /web\.json .* jest uszkodzony.*startuje z kopii z poprzedniego uruchomienia/s);
+    assert.match(said.join('\n'), /web\.json .* jest uszkodzony.*startuje z ostatniej dobrej kopii/s);
     const aside = fs.readdirSync(db.dataDir).filter((f) => f.startsWith('web.json.broken-'));
     assert.equal(aside.length, 1, 'the damaged file is kept for a look');
 

@@ -20,6 +20,7 @@ const TYPES = ['end', 'byte', 'short', 'int', 'long', 'float', 'double', 'byteAr
 const ID = Object.fromEntries(TYPES.map((t, i) => [t, i]));
 const MAX_DEPTH = 512; // the same limit as the game
 const MAX_INFLATED = 256 * 1024 * 1024;
+const MAX_TAGS = 500_000; // a real level.dat or servers.dat has thousands
 
 /** Java's "modified UTF-8": every UTF-16 unit on its own (surrogates take 3 bytes each), U+0000 as C0 80. */
 function decodeString(buf, start, end) {
@@ -80,7 +81,13 @@ function createReader(buf) {
     pos += n;
     return pos - n;
   };
+  let tags = 0;
   const r = {
+    /** Every tag read counts: a made-up file (a tiny level.dat that unpacks into millions of list elements) would take gigabytes of memory. */
+    tag: () => {
+      tags += 1;
+      if (tags > MAX_TAGS) throw new RangeError('NBT: too many tags');
+    },
     u8: () => buf[take(1)],
     i8: () => buf.readInt8(take(1)),
     i16: () => buf.readInt16BE(take(2)),
@@ -108,6 +115,7 @@ function createReader(buf) {
 
 function readPayload(r, id, depth) {
   if (depth > MAX_DEPTH) throw new RangeError('NBT: tags are nested too deep');
+  r.tag();
   switch (id) {
     case 1:
       return { type: 'byte', value: r.i8() };
@@ -130,8 +138,6 @@ function readPayload(r, id, depth) {
       const count = Math.max(0, r.i32());
       if (elementId > 12) throw new RangeError(`NBT: unknown tag type ${elementId}`);
       if (elementId === 0 && count > 0) throw new RangeError('NBT: a list without an element type');
-      // A file that announces millions of elements it does not hold (a made-up level.dat) would take gigabytes of memory.
-      if (count > r.left()) throw new RangeError('NBT: a list longer than the file');
       const value = [];
       for (let i = 0; i < count; i++) value.push(readPayload(r, elementId, depth + 1));
       return { type: 'list', elementType: TYPES[elementId], value };

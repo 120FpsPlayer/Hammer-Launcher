@@ -261,3 +261,43 @@ test('restoring: the unzipped backup works as data/db.json', async () => {
   assert.equal(db.getTicket(open.channelId).answers[0].value, 'restore');
   assert.equal(db.channelId(guild.id, 'backups'), backupChannel(guild).id);
 });
+
+test('backup: the website\'s data (accounts, paid orders, versions) goes along as a second file – without the sign-in sessions', async () => {
+  const { env } = require('../src/env');
+  const webStore = require('../src/web/store');
+  const guild = await newGuild();
+  fill(guild, 'web');
+  const before = env.web.enabled;
+  env.web.enabled = true;
+  try {
+    webStore.load();
+    const user = webStore.upsertUser({ id: '700000000000000077', username: 'kupujacy', global_name: 'Kupujący', avatar: null });
+    const token = webStore.createSession(user.id);
+    const order = webStore.createOrder({ userId: user.id, kind: 'plus', items: [{ id: 'plus:p30', name: 'Hammer+ na 30 dni – Steve', price: 1499, quantity: 1 }], amount: 1499, currency: 'pln', requestId: 'r-kopia', plus: { plan: 'p30', days: 30, mc: '8667ba71b85a4004af54457a9734eed7', nick: 'Steve' } });
+    webStore.markPaid(order.id, { payment_intent: 'pi_1', email: 'kupujacy@example.com' });
+
+    const { message, backup } = await backups.backupNow(guild, { now: at('2026-12-06T10:00:00Z') });
+    assert.equal(message.files.length, 2);
+    assert.match(message.files[1].name, /-backup-2026-12-06-\d{4}-strona\.json\.gz$/);
+    const web = JSON.parse(zlib.gunzipSync(message.files[1].attachment).toString('utf8'));
+    assert.equal(web.orders[order.id].status, 'paid');
+    assert.ok(web.users[user.id]);
+    assert.deepEqual(web.sessions, {}, 'sessions are keys to accounts – they stay on the server');
+    assert.ok(!JSON.stringify(web).includes(token));
+    assert.deepEqual([backup.web.accounts, backup.web.orders, backup.web.withoutCloud], [1, 1, false]);
+    const card = textOf(message);
+    assert.match(card, /Dane strony/);
+    assert.match(card, /konta: 1 · opłacone zamówienia: 1/);
+    assert.match(card, /nazwij `web\.json` i wrzuć do `data\/`/);
+
+    // Restoring: the unzipped file works as data/web.json.
+    fs.writeFileSync(path.join(db.dataDir, 'web.json'), JSON.stringify(web));
+    webStore.load();
+    assert.equal(webStore.getOrder(order.id).email, 'kupujacy@example.com');
+    assert.equal(webStore.sessionUser(token), null);
+  } finally {
+    env.web.enabled = before;
+    for (const f of fs.readdirSync(db.dataDir)) if (f.startsWith('web.json')) fs.rmSync(path.join(db.dataDir, f), { force: true });
+    webStore.load();
+  }
+});

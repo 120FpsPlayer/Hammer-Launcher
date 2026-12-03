@@ -9,17 +9,18 @@
  *   CONTAINS – anywhere in a word (long slurs only, they show up glued to other words)
  * SAFE words are never blocked even when they start with / contain an entry.
  * Add your own in config.json → chatFilter.extraWords ("word" or "stem*"), exceptions in chatFilter.allowedWords.
- * Left out on purpose (normal words somewhere): fan, con, pic, negro, anjing, babi, lund, cholera, damn, hell.
+ * Left out on purpose (normal words somewhere): fan, con, pic, negro, anjing, babi, lund, cholera, damn, hell – and
+ * ordinary Polish: paki (texture packs), ukrop (boiling water), buzi (a kiss).
  */
 
 const SLUR = {
   word: [
     'nigga', 'niggas', 'niggaz', 'niggah', 'nigguh', 'nibba', 'niga', 'chink', 'chinks', 'gook', 'gooks', 'spic', 'spics', 'spick',
-    'kike', 'kikes', 'paki', 'pakis', 'coon', 'coons', 'wetback', 'beaner', 'beaners', 'raghead', 'towelhead', 'jigaboo',
+    'kike', 'kikes', 'coon', 'coons', 'wetback', 'beaner', 'beaners', 'raghead', 'towelhead', 'jigaboo',
     'zipperhead', 'golliwog', 'honky', 'tranny', 'trannies', 'fag', 'fags', 'dyke', 'dykes', 'retard', 'retards', 'retarded',
-    'pedzio', 'pedziu', 'ciota', 'cioty', 'ciote', 'ciotom', 'kacap', 'kacapy', 'ukrop', 'ukropy',
+    'pedzio', 'pedziu', 'ciota', 'cioty', 'ciote', 'ciotom', 'kacap', 'kacapy',
     'szwab', 'szwaby', 'zydek', 'zydki', 'zydy', 'neger', 'negern', 'negrer', 'blatte', 'blattar', 'maricon', 'maricones', 'sudaca',
-    'frocio', 'froci', 'viado', 'viados', 'buzi', 'buzik', 'peder', 'pederi', 'pidor', 'pidar', 'pidoras', 'pidaras', 'pedik',
+    'frocio', 'froci', 'viado', 'viados', 'buzik', 'peder', 'pederi', 'pidor', 'pidar', 'pidoras', 'pidaras', 'pedik',
     'cigan', 'cigani', 'zhid', 'zhidy', 'khokhol', 'hohol', 'chernomazy', 'kanake', 'kanaken', 'schwuchtel', 'bougnoule',
     'youpin', 'negre', 'negres', 'bamboula', 'mongoloid', 'spast', 'spasti',
   ],
@@ -33,7 +34,7 @@ const PROFANITY = {
     'shit', 'shits', 'shitty', 'bullshit', 'shithead', 'ass', 'asshole', 'assholes', 'arse', 'arsehole', 'dick', 'dicks', 'dickhead',
     'cock', 'cocks', 'cocksucker', 'cunt', 'cunts', 'pussy', 'pussies', 'whore', 'whores', 'slut', 'sluts', 'bastard', 'bastards',
     'wanker', 'wankers', 'twat', 'twats', 'prick', 'pricks', 'cum', 'jizz', 'bollocks', 'motherfucker', 'motherfuckers', 'mf', 'stfu',     // Polish
-    'dupa', 'dupy', 'dupek', 'dupku', 'ciul', 'cipa', 'cipy', 'cipe', 'chuj', 'chuja', 'chujowy', 'huj', 'huja', 'kutas',
+    'dupa', 'dupy', 'dupek', 'dupku', 'ciul', 'cipa', 'cipy', 'cipe', 'chuj', 'chuja', 'chuju', 'chuje', 'chujem', 'chujowy', 'huj', 'huja', 'kutas',
     'kutasy', 'fiut', 'fiuta', 'dziwka', 'dziwki', 'szmata', 'szmaty', 'pizda', 'pizdy', 'cwel', 'cwele', 'kurwa',     'jebac', 'jebany', 'jebana', 'jebane', 'jebie', 'jebal', 'jebnij', 'chujnia', 'hujnia', 'ruchac', 'pierdol', 'pierdole',
     // Swedish / Norwegian / Danish
     'fitta', 'fittan', 'kuk', 'kuken', 'hora', 'horan', 'javla', 'javlar', 'faen', 'fitte', 'pikk', 'kuksugare', 'knulla', 'knull',

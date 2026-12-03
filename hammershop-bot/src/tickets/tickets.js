@@ -52,6 +52,21 @@ const AS_MEMBER = { type: OverwriteType.Member };
 const CATEGORY_LIMIT = 50;
 const childCount = (guild, categoryId) => guild.channels.cache.filter((c) => c.parentId === categoryId).size;
 
+const FULL = 'System ticketów jest teraz pełny – spróbuj ponownie za kilka minut albo skontaktuj się z zespołem.';
+
+/**
+ * One piece of work at a time per server. Two tickets opened in the same second both saw "one place left" in the
+ * category – the second was refused by Discord – or both made an overflow category.
+ */
+const turns = new Map();
+function inTurn(guildId, work) {
+  const run = (turns.get(guildId) ?? Promise.resolve()).then(work);
+  const tail = run.catch(() => null);
+  turns.set(guildId, tail);
+  tail.then(() => turns.get(guildId) === tail && turns.delete(guildId));
+  return run;
+}
+
 /**
  * A category with room for one more ticket. Discord allows 50 channels per category, so when
  * the open-tickets category is full an overflow category ("〔 🎫 TICKETS 2 〕") is created next to it.
@@ -186,23 +201,32 @@ async function openTicket(member, type, answers = [], extra = {}, { force = fals
   try {
     const settings = db.settings(guild.id);
     const staffRoles = staffRoleIds(guild.id, type).filter((id) => guild.roles.cache.has(id));
-    const parent = await openCategoryWithRoom(guild);
-    if (!parent) throw new UserError('System ticketów jest teraz pełny – spróbuj ponownie za kilka minut albo skontaktuj się z zespołem.');
-    const number = db.nextTicketNumber(guild.id);
-    const draft = { number, priority: 'normal', ownerName: member.user.username };
-
-    const channel = await guild.channels.create({
-      name: channelName(draft, type),
-      type: ChannelType.GuildText,
-      parent,
-      topic: `${type.emoji ?? '🎫'} ${type.label} · #${pad(number)} · ${member.user.tag ?? member.user.username} (${member.id})`,
-      permissionOverwrites: [
-        { id: guild.roles.everyone.id, deny: ['ViewChannel'] },
-        { id: guild.members.me.id, allow: BOT_PERMS },
-        { id: member.id, allow: OWNER_PERMS },
-        ...staffRoles.map((id) => ({ id, allow: STAFF_PERMS })),
-      ],
-      reason: `Ticket #${number} otwarty przez ${member.user.tag ?? member.user.username}`,
+    // One at a time per server (inTurn): the place in the category is taken before the next ticket looks for one.
+    const { channel, number } = await inTurn(guild.id, async () => {
+      const parent = await openCategoryWithRoom(guild);
+      if (!parent) throw new UserError(FULL);
+      const number = db.nextTicketNumber(guild.id);
+      const draft = { number, priority: 'normal', ownerName: member.user.username };
+      const channel = await guild.channels
+        .create({
+          name: channelName(draft, type),
+          type: ChannelType.GuildText,
+          parent,
+          topic: `${type.emoji ?? '🎫'} ${type.label} · #${pad(number)} · ${member.user.tag ?? member.user.username} (${member.id})`,
+          permissionOverwrites: [
+            { id: guild.roles.everyone.id, deny: ['ViewChannel'] },
+            { id: guild.members.me.id, allow: BOT_PERMS },
+            { id: member.id, allow: OWNER_PERMS },
+            ...staffRoles.map((id) => ({ id, allow: STAFF_PERMS })),
+          ],
+          reason: `Ticket #${number} otwarty przez ${member.user.tag ?? member.user.username}`,
+        })
+        .catch((err) => {
+          // Discord's own limits (50 channels in a category, 500 on a server) are not a matter of the bot's permissions.
+          if (err?.code === 30013 || /maximum number of (?:guild )?channels/i.test(err?.message ?? '')) throw new UserError(FULL);
+          throw err;
+        });
+      return { channel, number };
     });
 
     const now = Date.now();
@@ -525,7 +549,8 @@ async function answerCloseRequest(channel, member, accepted, message) {
   const by = ticket.closeRequest.by;
   db.updateTicket(channel.id, { closeRequest: null });
   if (accepted) {
-    await closeTicket(channel, member, 'Sprawa załatwiona – potwierdzone przez autora');
+    // Said as it was: the team may press „Tak, zamknij” too – that is not the author's word.
+    await closeTicket(channel, member, member.id === ticket.ownerId ? 'Sprawa załatwiona – potwierdzone przez autora' : 'Sprawa załatwiona – zamknięte przez zespół (autor nie odpowiedział na prośbę)');
   } else {
     db.updateTicket(channel.id, { lastMessageBy: 'owner', lastActivity: Date.now(), warned: false, ...(ticket.lastMessageBy === 'staff' && { waitingSince: Date.now() }) });
     await channel.send(ui.notice(COLORS.warning, `🔔 <@${by}>, autor nadal potrzebuje pomocy.`, { mentions: { users: [by] } }));

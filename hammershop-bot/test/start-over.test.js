@@ -203,6 +203,7 @@ test('„Start od zera”: only the owner, from the panel itself, after typing P
   const { copyFileSync } = fs;
   let copied = 0;
   fs.copyFileSync = (...args) => {
+    if (String(args[1]).endsWith('.bak')) return copyFileSync(...args); // the stores' own hourly spare copies are not this copy
     if ((copied += 1) === 2) throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
     return copyFileSync(...args);
   };

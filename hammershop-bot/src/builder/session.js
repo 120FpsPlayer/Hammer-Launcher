@@ -326,8 +326,9 @@ async function run(interaction, mode) {
     });
   };
 
-  await interaction.update(progressCard(guild, { done: 0, total: 1, phase: 'Przygotowanie', label: '', elapsed: 0 }));
   try {
+    // Inside the try: when Discord refuses this first card (the 3 seconds ran out), the server must not stay "being built" until a restart.
+    await interaction.update(progressCard(guild, { done: 0, total: 1, phase: 'Przygotowanie', label: '', elapsed: 0 }));
     const R = await buildServer({
       guild,
       mode,

@@ -48,7 +48,13 @@ function base(text) {
 /** The words of a message, each in every way it can be read. */
 function tokens(text) {
   const out = new Set();
-  const plain = base(text);
+  const plain = base(text)
+    // Mentions and server emojis are IDs, not words: <@455…> would read as "ass…" once digits become letters.
+    .replace(/<a?:\w+:\d+>|<[@#][!&]?\d+>/g, ' ')
+    // So are numbers and model names with at most one letter: "455 fps", "4.5.5", "a55", "5v5".
+    .replace(/(?<![a-z0-9@$€])[a-z]?\d+(?:[.,:]\d+)*[a-z]?(?![a-z0-9@$€])/g, ' ')
+    // "!" is an "i" inside a word (sh!t) – at the end of one it is an exclamation mark ("pak!").
+    .replace(/!(?![a-z0-9@$€!])/g, ' ');
   for (const map of [TRANSLIT, LOOKALIKE]) {
     const s = plain.replace(/[Ѐ-ӿͰ-Ͽ]/g, (c) => map[c] ?? c).replace(/[0-9@$!€]/g, (c) => LEET[c] ?? c);
     const words = s.split(/[^a-z]+/).filter(Boolean);
@@ -94,9 +100,12 @@ function lists() {
 
 function hit(list, t) {
   const c = collapse(t);
-  const same = (w) => t === w || (collapse(w).length >= 4 && c === collapse(w));
+  // Stretched letters are read as one ("kurrrwa", "fuuuck") – only when the word was stretched at all: an ordinary word
+  // must not turn into a listed one by losing a letter it never had ("pora" is not "porra", "cons" is not "coons").
+  const stretched = c !== t;
+  const same = (w) => t === w || (stretched && collapse(w).length >= 4 && c === collapse(w));
   for (const w of list.word) if (same(w)) return w;
-  for (const w of list.prefix) if (t.startsWith(w) || (collapse(w).length >= 4 && c.startsWith(collapse(w)))) return w;
+  for (const w of list.prefix) if (t.startsWith(w) || (stretched && collapse(w).length >= 4 && c.startsWith(collapse(w)))) return w;
   for (const w of list.contains) if (t.includes(w) || c.includes(collapse(w))) return w;
   return null;
 }
@@ -120,7 +129,9 @@ const LINK_PATTERNS = [
   /\b(?:h[tx]{2}ps?|ftp):\/\//i, // http://, hxxp://
   /\bwww\s*\.\s*[a-z0-9-]/i,
   /(?:discord(?:app)?\s*\.\s*com\s*\/\s*invite|discord\s*\.\s*(?:gg|io|me|li)|dsc\s*\.\s*gg)\s*\/\s*\w/i,
-  new RegExp(`\\b[a-z0-9][a-z0-9-]*\\.(?:${TLDS})\\b(?![.-]\\w)`, 'i'), // example.com
+  // example.com – a name of three letters or more; a shorter one only with a path ("t.co/x"): "ok.gg" and "no.to" are
+  // sentences with a missing space far more often than addresses.
+  new RegExp(`\\b(?:[a-z0-9][a-z0-9-]{2,}\\.(?:${TLDS})\\b(?![.-]\\w)|[a-z0-9]{1,2}\\.(?:${TLDS})\\/\\S)`, 'i'),
   new RegExp(`\\b[a-z0-9][a-z0-9-]*(?:\\s+\\.\\s*|\\s*\\(dot\\)\\s*|\\s*\\[dot\\]\\s*|\\s+dot\\s+)(?:${TLDS})\\b`, 'i'), // example . com, example(dot)com
   /\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\//, // 1.2.3.4/…
 ];
@@ -139,6 +150,12 @@ function findLink(text, { allowGifs = true, allowedDomains = [] } = {}) {
     if (m) return m[0];
   }
   return null;
+}
+
+/** Addresses that are never "a link": config.json → chatFilter.allowedDomains, and the project's own site (PUBLIC_URL) – members send each other there. */
+function allowedDomains() {
+  const own = String(require('../env').env.web?.publicUrl ?? '').replace(/^https?:\/\//, '').replace(/[:/].*$/, '').replace(/^www\./, '');
+  return [...(settings().allowedDomains ?? []), ...(own && own.includes('.') && !/^\d+(\.\d+){3}$/.test(own) ? [own] : [])];
 }
 
 // ── Messages ──
@@ -171,7 +188,7 @@ function verdict(message) {
   const text = [message.content, ...(message.embeds ?? []).filter((e) => !e.data?.type || e.data.type === 'rich').map((e) => `${e.title ?? ''} ${e.description ?? ''}`)].join(' ');
   if (!text.trim()) return null;
   if (noLinkChannel(channel)) {
-    const link = findLink(message.content ?? '', { allowGifs: cfg.allowGifs !== false, allowedDomains: cfg.allowedDomains ?? [] });
+    const link = findLink(message.content ?? '', { allowGifs: cfg.allowGifs !== false, allowedDomains: allowedDomains() });
     if (link) return { reason: 'Link', notice: `linki nie są dozwolone na <#${channel.id}>.`, detail: link };
   }
   const kinds = [];
@@ -229,4 +246,4 @@ hooks.on('messageUpdate', async (before, after) => {
   if (message) await check(message).catch((err) => console.warn('[chatfilter]', err.message));
 });
 
-module.exports = { base, tokens, findBadWord, findLink, verdict, check, isPublic };
+module.exports = { base, tokens, findBadWord, findLink, allowedDomains, verdict, check, isPublic };

@@ -138,7 +138,8 @@ async function addMissing(guild, { reason = `Aktualizacja ${config.brand.name}` 
     }
     // New channels are created at the bottom of their category – put them where layout.js has them.
     if (added.length) {
-      const order = cat.channels.map((ch) => channels[ch.key]).filter((id) => guild.channels.cache.has(id));
+      // …only the ones that are in this category: a channel someone moved elsewhere on purpose stays where they put it.
+      const order = cat.channels.map((ch) => channels[ch.key]).filter((id) => guild.channels.cache.get(id)?.parentId === categories[cat.key]);
       await attempt(`Kolejność kanałów w ${style.categoryName(cat.name)}`, () =>
         guild.channels.setPositions(order.map((id, position) => ({ channel: id, position, parent: categories[cat.key] }))),
       );

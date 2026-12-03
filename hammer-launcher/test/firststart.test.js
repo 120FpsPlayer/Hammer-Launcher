@@ -1,0 +1,140 @@
+'use strict';
+
+// The first press of „GRAJ” on an optimised instance: the performance mods come from Modrinth right then, on the
+// player's own connection. A download that fails must never leave the game unable to start – and is tried again.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { EventEmitter } = require('node:events');
+const { createServices } = require('../src/main/services');
+const { createOptimizer, visibleMods } = require('../src/main/optimizer');
+const { readNbt } = require('../src/main/nbt');
+const { redact } = require('../src/main/logshare');
+const { tmpDir, fabricJar, mrVersion } = require('./helpers');
+
+const GRACZ = { id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz' };
+const jar = (id) => fabricJar({ id, name: id, version: '1.0.0' });
+const FILES = { 'sodium.jar': jar('sodium'), 'moreculling.jar': jar('moreculling'), 'cloth-config.jar': jar('cloth-config') };
+const SODIUM = mrVersion({ id: 'sod1', projectId: 'Psodium', file: { name: 'sodium.jar', body: FILES['sodium.jar'] } });
+const CLOTH = mrVersion({ id: 'cloth1', projectId: 'Pcloth', file: { name: 'cloth-config.jar', body: FILES['cloth-config.jar'] } });
+const CULLING = mrVersion({ id: 'more1', projectId: 'Pmore', deps: [{ project_id: 'Pcloth', dependency_type: 'required' }], file: { name: 'moreculling.jar', body: FILES['moreculling.jar'] } });
+const VERSIONS = { sodium: [SODIUM], moreculling: [CULLING], Pcloth: [CLOTH] };
+const PROJECTS = { Psodium: { id: 'Psodium', slug: 'sodium', title: 'Sodium' }, Pmore: { id: 'Pmore', slug: 'moreculling', title: 'More Culling' }, Pcloth: { id: 'Pcloth', slug: 'cloth-config', title: 'Cloth Config API' } };
+
+/** A launcher whose Modrinth knows Sodium and More Culling (which needs Cloth Config). `net.clothDown`: that download fails. */
+function launcher() {
+  const net = { clothDown: false };
+  const toasts = [];
+  const games = [];
+  const fetchFn = async (url) => {
+    const u = String(url);
+    const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (/cdn\.modrinth\.com\/data\//.test(u)) {
+      const name = u.split('/').pop();
+      if (name === 'cloth-config.jar' && net.clothDown) return new Response('busy', { status: 503 });
+      return new Response(FILES[name], { status: 200, headers: { 'content-length': String(FILES[name].length) } });
+    }
+    if (/\/project\/[^/]+\/version/.test(u)) return json(VERSIONS[decodeURIComponent(u.split('/project/')[1].split('/')[0])] ?? []);
+    if (/\/project\/[^/?]+$/.test(u)) return json(PROJECTS[decodeURIComponent(u.split('/project/')[1])] ?? null);
+    if (/\/version\/[^/]+$/.test(u)) return json([SODIUM, CLOTH, CULLING].find((v) => v.id === u.split('/version/')[1]) ?? null);
+    return Promise.reject(new Error('offline')); // the shop, the news – not part of this
+  };
+  const services = createServices({
+    root: tmpDir(),
+    config: { server: { address: '' } },
+    accounts: { list: () => [GRACZ], launchAuth: async () => ({ ...GRACZ, accessToken: 'token' }) },
+    emit: (channel, payload) => channel === 'toast' && toasts.push(payload.text),
+    fetchFn,
+    prepareFn: async () => ({ versionId: 'fabric-loader-0.16.10-1.21.1', javaPath: '/java/bin/java', javaMajor: 21 }),
+    launchFn: async () => {
+      const child = new EventEmitter();
+      child.kill = () => child.emit('exit', 0, null);
+      games.push(child);
+      return child;
+    },
+  });
+  const instance = services.instances.create({ name: 'Hammer', mcVersion: '1.21.1', loader: 'fabric', optimized: true });
+  const mods = () => (fs.existsSync(path.join(instance.dir, 'mods')) ? fs.readdirSync(path.join(instance.dir, 'mods')).sort() : []);
+  /** One game session: start, look, quit. */
+  const play = async () => {
+    await services.launch(instance.id);
+    const seen = { mods: mods(), saved: services.instances.get(instance.id) };
+    games.at(-1).emit('exit', 0, null);
+    await new Promise((r) => setTimeout(r, 20));
+    return seen;
+  };
+  return { services, instance, net, toasts, play, mods };
+}
+
+test('first start: a library that could not be downloaded keeps its mod out too (the game would not start with it) – the next start gets both', async () => {
+  const { net, toasts, play } = launcher();
+  net.clothDown = true;
+  const first = await play();
+  assert.deepEqual(first.mods, ['sodium.jar'], 'More Culling is not left behind without Cloth Config');
+  assert.equal(first.saved.optimizedFor ?? null, null, 'not marked as done');
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /^Nie udało się pobrać modów wydajnościowych: More Culling\. Launcher spróbuje ponownie przy następnym starcie gry\.$/);
+
+  net.clothDown = false;
+  const second = await play();
+  assert.deepEqual(second.mods, ['cloth-config.jar', 'moreculling.jar', 'sodium.jar']);
+  assert.equal(second.saved.optimizedFor, '1.21.1|fabric');
+  assert.equal(toasts.length, 1, 'nothing more to say');
+});
+
+test('first start: a mod that keeps failing is tried on three starts, then left to the Optymalizacja tab', async () => {
+  const { net, toasts, play } = launcher();
+  net.clothDown = true;
+  assert.equal((await play()).saved.optimizedFor ?? null, null);
+  assert.equal((await play()).saved.optimizedFor ?? null, null);
+  const third = await play();
+  assert.equal(third.saved.optimizedFor, '1.21.1|fabric', 'no fourth try – every start would wait for it');
+  assert.deepEqual(third.mods, ['sodium.jar']);
+  assert.match(toasts.at(-1), /Dodasz je w zakładce Optymalizacja\.$/);
+  assert.equal(toasts.length, 3);
+  await play();
+  assert.equal(toasts.length, 3);
+});
+
+test('optimiser: a mod whose lookup failed may exist – its stand-in is not offered next to it, and it counts as "try again"', async () => {
+  const pick = (list) => visibleMods(list).map((m) => m.slug);
+  // Sodium could not be looked up: Embeddium (for when Sodium does not exist) stays out – both together crash the game.
+  assert.deepEqual(pick([{ slug: 'sodium', available: false, error: true }, { slug: 'embeddium', available: true, insteadOf: ['sodium'] }]), ['sodium']);
+  assert.deepEqual(pick([{ slug: 'sodium', available: false }, { slug: 'embeddium', available: true, insteadOf: ['sodium'] }]), ['embeddium'], 'really missing: the stand-in is used');
+
+  const content = { installedProjects: () => new Map(), install: async (i, w) => (w.projectId === 'b' ? Promise.reject(new Error('HTTP 503')) : { installed: [w.projectId], skipped: [], warnings: [] }) };
+  const { installMods } = createOptimizer({ modrinth: {}, content });
+  const res = await installMods({}, { mods: [
+    { name: 'A', available: true, installed: false, version: { projectId: 'a', id: 'a1' } },
+    { name: 'B', available: true, installed: false, version: { projectId: 'b', id: 'b1' } },
+    { name: 'C', available: false, error: true },
+    { name: 'D', available: false },
+  ] });
+  assert.deepEqual([res.installed, res.failed.sort(), res.missing], [['a'], ['B', 'C'], ['D']]);
+});
+
+test('a made-up level.dat that unpacks into millions of tags is refused instead of taking the launcher\'s memory', () => {
+  const zlib = require('node:zlib');
+  const n = 20_000_000;
+  const head = Buffer.from([10, 0, 0, 9, 0, 1, 0x61, 1, (n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+  const file = zlib.gzipSync(Buffer.concat([head, Buffer.alloc(n), Buffer.from([0])]));
+  assert.ok(file.length < 64 * 1024, 'a small file on disk');
+  assert.throws(() => readNbt(file), /too many tags/);
+});
+
+test('„Wyślij logi”: the Windows user name in paths does not leave the computer', () => {
+  const log = [
+    '[main/INFO]: Loading Minecraft 26.3 with Fabric Loader',
+    'Source=file:/C:/Users/Jan%20Kowalski/AppData/Roaming/.hammer-launcher/instances/hammer/mods/sodium.jar',
+    'at C:\\Users\\jkowa\\AppData\\Roaming\\.hammer-launcher\\instances\\hammer\\mods\\x.jar',
+    'Game dir: /home/ania/.hammer-launcher/instances/hammer and /Users/Ola Nowak/Library/Application Support/x',
+    '--accessToken eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc',
+  ].join('\n');
+  const out = redact(log);
+  for (const name of ['Jan%20Kowalski', 'Jan Kowalski', 'jkowa', 'ania', 'Ola Nowak', 'eyJhbGci']) assert.ok(!out.includes(name), `${name} is still there:\n${out}`);
+  assert.match(out, /C:\/Users\/<user>\/AppData\/Roaming\/\.hammer-launcher\/instances\/hammer\/mods\/sodium\.jar/);
+  assert.match(out, /C:\\Users\\<user>\\AppData\\Roaming/);
+  assert.match(out, /\/home\/<user>\/\.hammer-launcher/);
+  assert.match(out, /Loading Minecraft 26\.3 with Fabric Loader/, 'the rest of the log is untouched');
+});

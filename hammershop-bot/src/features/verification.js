@@ -61,10 +61,21 @@ function reply(interaction, color, description) {
   return interaction.reply({ embeds: [embed(color).setDescription(description)], flags: MessageFlags.Ephemeral });
 }
 
+const REFUSAL_LOG_MS = 10 * 60_000;
+const refused = new Map(); // "guild:user" → when their last refusal was logged
 async function log(interaction, { ok, reason }) {
   const { user, guild } = interaction;
   const channelId = db.channelId(guild.id, 'verifyLogs');
   if (!channelId) return;
+  if (!ok) {
+    // Someone clicking again and again (an account that is too new, wrong answers) is logged once per 10 minutes: every
+    // click as a message would fill the channel and hold back the lines about people who did get in.
+    const key = `${guild.id}:${user.id}`;
+    const now = Date.now();
+    if (now - (refused.get(key) ?? 0) < REFUSAL_LOG_MS) return;
+    if (refused.size > 5000) refused.clear();
+    refused.set(key, now);
+  }
   const ageDays = Math.floor((Date.now() - user.createdTimestamp) / DAY);
   const e1 = embed(ok ? COLORS.success : COLORS.warning)
     .setAuthor({ name: user.tag ?? user.username, iconURL: user.displayAvatarURL?.() })
@@ -110,8 +121,11 @@ async function grant(interaction, role) {
   } finally {
     // The role is given at this point – log it and run the 'verified' features (invite credit, welcome code)
     // even when Discord refused a late reply. Logging comes after the reply: Discord needs an answer within 3 seconds.
-    await log(interaction, { ok: true }).catch((err) => console.warn('[verify] Nie udało się zapisać logu:', err.message));
+    // (The log line is not waited for: its channel takes a few messages per 5 seconds, and in a burst of joins the invite
+    // credit and the welcome would queue up behind it.)
+    const logged = log(interaction, { ok: true }).catch((err) => console.warn('[verify] Nie udało się zapisać logu:', err.message));
     await hooks.emit('verified', interaction.member);
+    await logged;
   }
 }
 

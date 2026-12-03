@@ -506,6 +506,9 @@ async function api(req, res, url, h) {
     }
     const web = store.startOver();
     const { closedChannels, ...bot } = db.startOver();
+    // The spare copies (web.json.bak, db.json.bak – what a damaged file falls back to) must not bring the tests back.
+    store.freshSpare();
+    db.freshSpare();
     const before = { ...web, ...bot };
     const orders = count(before.orders, 'zamówienie', 'zamówienia', 'zamówień');
     const accounts = `${count(before.users, 'konto', 'konta', 'kont')} na stronie`;

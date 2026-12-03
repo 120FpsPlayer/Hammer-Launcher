@@ -11,6 +11,7 @@ const { USER_AGENT } = require('./net');
 const API = 'https://api.mclo.gs/1/log';
 const MAX_BYTES = 10 * 1024 * 1024; // the limit of mclo.gs
 const HIDDEN = '<ukryty token>';
+const USER = '<user>';
 
 /** Removes Minecraft access tokens: the --accessToken argument, the old "Session ID" line and anything shaped like a JWT. */
 function redact(log) {
@@ -18,7 +19,11 @@ function redact(log) {
     .replace(/(--accessToken)(\s+|=)\S+/g, `$1$2${HIDDEN}`)
     .replace(/\(Session ID is [^)\r\n]*\)/g, `(Session ID is ${HIDDEN})`)
     .replace(/\btoken:[^\s:]+:[0-9a-fA-F-]+/g, HIDDEN)
-    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(\.[A-Za-z0-9_-]*)?/g, HIDDEN);
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(\.[A-Za-z0-9_-]*)?/g, HIDDEN)
+    // The Windows / macOS / Linux user name in paths (C:\Users\Jan Kowalski\…, file:/C:/Users/Jan%20Kowalski/…,
+    // /home/jan/…): logs are pasted on public help channels, and that name is often a real first and last name. A
+    // name ends at the next slash – the launcher's own folders (AppData, .hammer-launcher …) follow it.
+    .replace(/((?:^|[\s"'=(:/\\])(?:[A-Za-z]:)?[\\/]+(?:Users|home)[\\/]+)[^\\/\r\n"'<>|:*?]+(?=[\\/])/gm, `$1${USER}`);
 }
 
 /** The newest part of a log that fits in `maxBytes` (cut at a line break) – a crash is always at the end. */

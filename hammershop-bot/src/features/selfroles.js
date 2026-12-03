@@ -72,9 +72,15 @@ async function handleButton(interaction) {
   const def = SELF_ROLES.find((s) => s.key === key);
   const roleId = def ? db.roleId(interaction.guild.id, key) : null;
   const role = roleId ? interaction.guild.roles.cache.get(roleId) : null;
-  const say = (color, msg) => interaction.reply({ embeds: [embed(color).setDescription(msg)], flags: MessageFlags.Ephemeral });
+  const say = (color, msg) => {
+    const answer = { embeds: [embed(color).setDescription(msg)] };
+    return interaction.deferred ? interaction.editReply(answer) : interaction.reply({ ...answer, flags: MessageFlags.Ephemeral });
+  };
   if (!role) return say(COLORS.danger, '❌ Ta rola już nie istnieje. Daj znać zespołowi.');
   if (!isSafeSelfRole(role)) return say(COLORS.danger, '❌ Nie mogę nadać tej roli. Daj znać zespołowi.');
+  // Discord gets its answer first: when many people join at once the role changes wait in one queue, and an answer
+  // after 3 seconds fails („Ta interakcja nie powiodła się”) – the role is changed anyway, so a second click undoes it.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => null);
   if (interaction.member.roles.cache.has(role.id)) {
     await interaction.member.roles.remove(role, 'Usunięto rolę z powiadomieniami');
     return say(COLORS.muted, `🔕 Zdjęto rolę ${role} – pingi **${def.label}** wyłączone.`);

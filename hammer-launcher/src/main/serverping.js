@@ -51,10 +51,13 @@ function motdText(d) {
   return `${motdText(d.text ?? '')}${(d.extra ?? []).map(motdText).join('')}`.replace(/§[0-9a-fk-or]/gi, '');
 }
 
+const MAX_ANSWER = 1024 * 1024; // a status with a favicon is tens of kilobytes
+
 async function resolveTarget(address) {
   const m = /^\s*([^:\s]+)(?::(\d{1,5}))?\s*$/.exec(String(address ?? ''));
   if (!m) throw new Error('Nieprawidłowy adres serwera.');
   const host = m[1];
+  if (m[2] && !(Number(m[2]) >= 1 && Number(m[2]) <= 65535)) throw new Error('Nieprawidłowy adres serwera.');
   if (m[2]) return { host, port: Number(m[2]), shownHost: host };
   try {
     const [srv] = await dns.resolveSrv(`_minecraft._tcp.${host}`);
@@ -82,6 +85,9 @@ async function ping(address, { timeout = 5000, protocol = 767 } = {}) {
       resolve(result);
     };
     socket.setTimeout(timeout, () => done({ online: false, error: 'Serwer nie odpowiada.' }));
+    // A server that answers a byte at a time never goes quiet: the whole ping has its own limit, and so has the answer.
+    const whole = setTimeout(() => done({ online: false, error: 'Serwer nie odpowiada.' }), timeout * 3);
+    socket.once('close', () => clearTimeout(whole));
     socket.on('error', () => done({ online: false, error: 'Serwer jest offline.' }));
     socket.on('connect', () => {
       const port = Buffer.alloc(2);
@@ -91,6 +97,7 @@ async function ping(address, { timeout = 5000, protocol = 767 } = {}) {
     });
     socket.on('data', (chunk) => {
       data = Buffer.concat([data, chunk]);
+      if (data.length > MAX_ANSWER) return done({ online: false, error: 'Serwer nie odpowiada.' });
       try {
         const len = readVarInt(data);
         if (!len || data.length < len.size + len.value) return;

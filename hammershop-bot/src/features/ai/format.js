@@ -43,7 +43,9 @@ function strip(content) {
 const GREETING = /^(?:cześć|czesc|hej(?:ka|o)?|siema(?:nko)?|witaj(?:cie)?|witam|dzień dobry|dzien dobry|elo|hello|hi|yo)(?:\s+[\p{L}\d_]{2,32})?\s*[!,.:;]+[ \t]*(?:\p{Extended_Pictographic}\uFE0F?[ \t]*)*\n*|^(?:cześć|czesc|hej|siema|witaj|witam)[ \t]*(?:\p{Extended_Pictographic}\uFE0F?[ \t]*)+\n*/iu;
 const SELF = /^(?:jestem|tu|tutaj|z tej strony|nazywam się|mówi)\s[^.!?\n]{0,60}?\basystent\w*\b[^.!?\n]{0,80}[.!?]+[ \t]*\n*/iu;
 // A sign-off on the last line: „Pozdrawiam”, „— Asystent AI”, „🤖 Asystent AI Hammera”, a "-#" line.
-const SIGN_OFF = /^(?:(?:[-—–]+|\p{Extended_Pictographic}\uFE0F?)\s*)*(?:pozdrawiam(?:y)?[,!.]?\s*)?(?:(?:tw[oó]j|wasz)\s+)?(?:asystent(?:\s+AI)?(?:\s+(?:zespołu\s+)?Hammer\w*(?:\s+Launchera)?)?)?\s*[.!]?$/iu;
+// (The dashes, spaces and emojis before it are one flat class: nested repeats there took minutes to give up on a line
+// like "---------------------------------------- KONIEC", and the whole bot – site and payments included – stood still.)
+const SIGN_OFF = /^(?:[-—–\s]|\p{Extended_Pictographic}\uFE0F?)*(?:pozdrawiam(?:y)?[,!.]?\s*)?(?:(?:tw[oó]j|wasz)\s+)?(?:asystent(?:\s+AI)?(?:\s+(?:zespołu\s+)?Hammer\w*(?:\s+Launchera)?)?)?\s*[.!]?$/iu;
 
 /** The model's text → what is posted: without its own greeting, introduction or sign-off (the bot adds those). */
 function tidy(text) {
@@ -56,7 +58,7 @@ function tidy(text) {
   const lines = t.split('\n');
   while (lines.length > 1) {
     const last = lines[lines.length - 1].trim();
-    if (last && !last.startsWith('-#') && !(SIGN_OFF.test(last) && /pozdrawiam|asystent/i.test(last))) break;
+    if (last && !last.startsWith('-#') && !(last.length <= 160 && /pozdrawiam|asystent/i.test(last) && SIGN_OFF.test(last))) break;
     lines.pop();
   }
   t = lines.join('\n').trim();

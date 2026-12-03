@@ -27,7 +27,12 @@ const ASK =
   '(?:chce|chcialbym|chcialabym|wolalbym|wolalabym|potrzebuje|potrzebny|potrzebna|potrzebujemy|poprosze|prosze o|prosze|daj|dajcie|zawolaj\\w*|zawolac|wezwij\\w*|wezwac|wolam|wolac|szukam|' +
   'niech|gdzie jest|gdzie sa|czy jest|czy sa|jest tu|jest ktos|rozmawiac z|porozmawiac z|pogadac z|gadac z|pisac z|napisac do|napisze do|kontakt z|kontaktu z|przekaz\\w*|polacz\\w* z|polaczyc z)';
 /** Whom they may ask for (any case of the word). */
-const ROLE = '(?:admin\\w*|administrac\\w*|administrator\\w*|moderator\\w*|moderac\\w*|moda|modow|wlasciciel\\w*|ceo|owner\\w*|staff\\w*|zespol\\w*|support\\w*|obslug\\w*|ekip\\w*)';
+// Not „moda” / „modów”: on a Minecraft server those are mods („brak modów”, „poproszę moda na minimapę”), not moderators.
+const PEOPLE = '(?:admin\\w*|administrac\\w*|administrator\\w*|moderator\\w*|moderac\\w*|wlasciciel\\w*|ceo|owner\\w*|staff\\w*|zespol\\w*)';
+// „Support”, „obsługa”, „ekipa” are people only when nothing follows that they would be the support *of*
+// („czy jest support forge”, „potrzebuję obsługi shaderów” are questions about the launcher).
+const VAGUE = '(?:support\\w*|obslug\\w*|ekip\\w*)(?=$| ,| bo\\b| pls\\b| plis\\b| prosze\\b| tu\\b| tutaj\\b| online\\b| dostepn| aktywn| dzis\\b| teraz\\b| klienta\\b| technicznego\\b)';
+const ROLE = `(?:${PEOPLE}|${VAGUE})`;
 /** „Admin mi pomoże?”, „niech ktoś z zespołu odpisze” – the role first, then what they should do. */
 const ACT = '(?:pomoze|pomozecie|pomozcie|pomoz|odpisze|odpiszcie|odezwie|odezwijcie|przyjdzie|zajrzy|sprawdzi|zobaczy)';
 

@@ -250,11 +250,26 @@ async function checkInvite(guild, { force = false } = {}) {
  * OAuth2 token (scope guilds.join) and the role in one step. Already a member without the role: it's given.
  * Returns { added, member } – never throws for Discord errors (banned, server full, missing permissions…).
  */
+/**
+ * Is this Discord account younger than the verification asks for (config.json → verification.minAccountAgeDays)?
+ * Its age is in its ID. The rule on #weryfikacja holds for the website's sign-in too: such an account is let onto the
+ * server, but gets the Member role by verifying there once it is old enough – not around the rule, through the site.
+ */
+function tooYoung(userId, now = Date.now()) {
+  const minDays = Number(config.verification?.minAccountAgeDays) || 0;
+  if (minDays <= 0) return false;
+  try {
+    return now - Number((BigInt(userId) >> 22n) + 1420070400000n) < minDays * 86_400_000;
+  } catch {
+    return false;
+  }
+}
+
 async function onLogin(user, accessToken) {
   const guild = guildOf();
   if (!guild || !user?.id) return { added: false, member: null };
   const role = require('./verification').memberRole(guild);
-  const roleOk = role && isSafeSelfRole(role);
+  const roleOk = role && isSafeSelfRole(role) && !tooYoung(user.id);
   let member = await guild.members.fetch(user.id).catch(() => null);
   if (member) {
     if (roleOk && !member.roles.cache.has(role.id)) {
@@ -1011,7 +1026,7 @@ hooks.on('inviteDelete', (invite) => {
 });
 
 module.exports = {
-  catalog, featuredServers, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
+  catalog, featuredServers, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, tooYoung, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
   deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
   panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelRoadmap, panelPartners,
 };

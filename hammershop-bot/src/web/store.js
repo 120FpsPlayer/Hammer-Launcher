@@ -46,23 +46,35 @@ const empty = () => ({ users: {}, sessions: {}, orders: {}, cloud: {}, capes: {}
 let state = empty();
 let timer = null;
 
-/** The file as it was at the last start that could read it – what load() falls back to when web.json is damaged. */
+/**
+ * The file as it last was when it could be read – at the start, then refreshed once an hour while saving: what load()
+ * falls back to when web.json is damaged.
+ */
 const SPARE = () => `${FILE()}.bak`;
+const SPARE_EVERY = 3_600_000;
+let diskGood = false; // web.json on disk is known to be whole (read at the start, or written by this process)
+let spareAt = 0;
+function keepSpare() {
+  try {
+    fs.copyFileSync(FILE(), SPARE());
+    spareAt = Date.now();
+  } catch {
+    // no spare copy this time – the file itself is fine
+  }
+}
 /**
  * web.json → what it holds. A damaged file (cut off by a full disk or a power cut) must not keep the site from
  * starting: it is put aside as web.json.broken-<time> and the copy from the last good start is used; without one the
  * site starts empty. The console says which, in plain words. → the parsed file | null (no file, or nothing readable)
  */
 function readFile() {
+  diskGood = false;
   if (!fs.existsSync(FILE())) return null;
   try {
     const raw = JSON.parse(fs.readFileSync(FILE(), 'utf8'));
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('to nie jest obiekt JSON');
-    try {
-      fs.copyFileSync(FILE(), SPARE());
-    } catch {
-      // no spare copy this time – the file itself is fine
-    }
+    diskGood = true;
+    keepSpare();
     return raw;
   } catch (err) {
     const aside = `${FILE()}.broken-${Date.now()}`;
@@ -79,7 +91,7 @@ function readFile() {
     }
     console.error(
       `💾 Plik data/web.json (konta, zamówienia, wersje launchera, aktualności) jest uszkodzony: ${err.message}. Jego kopia: data/${path.basename(aside)}. ` +
-        (spare ? 'Strona startuje z kopii z poprzedniego uruchomienia (data/web.json.bak) – sprawdź w panelu ostatnie zamówienia i wersję launchera.' : 'Nie ma wcześniejszej kopii – strona startuje pusta. Przywróć plik z kopii zapasowej albo wgraj wersję launchera ponownie w panelu.'),
+        (spare ? 'Strona startuje z ostatniej dobrej kopii (data/web.json.bak, najwyżej sprzed godziny) – sprawdź w panelu ostatnie zamówienia i wersję launchera.' : 'Nie ma wcześniejszej kopii – strona startuje pusta. Przywróć plik z kopii zapasowej albo wgraj wersję launchera ponownie w panelu.'),
     );
     return spare && typeof spare === 'object' && !Array.isArray(spare) ? spare : null;
   }
@@ -118,8 +130,20 @@ function flush() {
   const tmp = `${FILE()}.${process.pid}.tmp`;
   // One line, no indentation: with thousands of accounts the file is several megabytes and writing it stops every
   // request for as long as it takes – half the size is half the wait.
-  fs.writeFileSync(tmp, JSON.stringify(state));
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeFileSync(fd, JSON.stringify(state));
+    try {
+      fs.fsyncSync(fd); // onto the disk for real before it takes the old file's place (the hosting's crash, a power cut)
+    } catch {
+      // a file system without fsync – the write itself is done
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (diskGood && Date.now() - spareAt > SPARE_EVERY) keepSpare(); // the whole file that is being replaced
   fs.renameSync(tmp, FILE());
+  diskGood = true;
   lastWriteMs = Date.now() - started;
 }
 let failures = 0;
@@ -659,7 +683,7 @@ function startOver() {
   flushSoon();
   return before;
 }
-Object.assign(module.exports, { BACKUP_PREFIX, backupBeforeStart, startOver });
+Object.assign(module.exports, { BACKUP_PREFIX, backupBeforeStart, startOver, freshSpare: keepSpare });
 
 Object.assign(module.exports, { siteUserExists, referralCode, referrerOf, referralOf, addReferral, countUserDownload, referralStats, referralPurchase, addReferralDays, takeReferralBalance, addReferralReward, referralOverview });
 
