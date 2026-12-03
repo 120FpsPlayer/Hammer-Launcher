@@ -56,8 +56,10 @@ public class ModMenuScreen extends UiScreen {
         Draw d = ui.d;
         boolean inWorld = Hammer.game().inWorld();
         float in = ui.enter(0f, 0.3f);
-        if (inWorld) Backdrop.dim(ui, 0.62f * in);
-        else Backdrop.menu(ui, false);
+        if (inWorld) {
+            Backdrop.dim(ui, 0.62f * in);
+            if (Christmas.on()) Christmas.snow(ui, in);
+        } else Backdrop.menu(ui, false);
 
         float pw = Math.min(790, ui.w - 32);
         float ph = Math.min(460, ui.h - 28);

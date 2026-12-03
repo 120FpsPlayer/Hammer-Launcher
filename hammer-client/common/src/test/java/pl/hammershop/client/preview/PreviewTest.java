@@ -58,6 +58,41 @@ class PreviewTest {
     }
 
     @Test
+    void christmas() throws Exception {
+        var cfg = Hammer.config();
+        assertTrue(pl.hammershop.client.core.Lang.has("christmas.greeting"));
+        platform.inWorld = false;
+        try {
+            // without the season (the usual look, also after the holidays) nothing of Christmas is drawn
+            Java2DGfx g = shot("02-menu-720p", new MainMenuScreen(), 1280, 720, 2, false, 0, 0);
+            assertTrue(g.used.contains("background") && !g.used.contains("christmas_background") && !g.used.contains("christmas_hat"), g.used.toString());
+
+            cfg.season = pl.hammershop.client.core.Config.CHRISTMAS;
+            g = shot("26-menu-christmas", new MainMenuScreen(), 1920, 1080, 4, false, 300, 150);
+            assertTrue(g.used.contains("christmas_background") && g.used.contains("christmas_hat") && !g.used.contains("background"), g.used.toString());
+            shot("26b-menu-christmas-720p", new MainMenuScreen(), 1280, 720, 2, false, 0, 0);
+            shot("26c-menu-christmas-480p", new MainMenuScreen(), 854, 480, 2, false, 0, 0);
+
+            // the player's own Hammer+ background stays: only the snow and the hat come on top of it
+            cfg.plusActive = true;
+            cfg.menuBackground = "aurora";
+            g = shot("27-menu-christmas-plus-aurora", new MainMenuScreen(), 1280, 720, 2, false, 0, 0);
+            assertTrue(g.used.contains("background_mono") && g.used.contains("christmas_hat") && !g.used.contains("christmas_background"), g.used.toString());
+            cfg.plusActive = false;
+            cfg.menuBackground = "default";
+
+            platform.inWorld = true;
+            shot("28-mods-christmas", new ModMenuScreen(), 1920, 1080, 3, true, 280, 150);
+        } finally {
+            cfg.season = "";
+            cfg.plusActive = false;
+            cfg.menuBackground = "default";
+            platform.inWorld = true;
+        }
+        assertEquals(0, Hammer.problemCount());
+    }
+
+    @Test
     void modMenu() throws Exception {
         shot("04-mods", new ModMenuScreen(), 1920, 1080, 3, true, 280, 150);
         Module keystrokes = Modules.byId("keystrokes");

@@ -73,6 +73,11 @@ public final class Config {
     public transient String hat = "";
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
     public transient String api = "";
+    /**
+     * A season's look of the menus, sent by the launcher while that season is on and the player has not turned it off
+     * there: "christmas", or "" for the usual look (also for anything the client does not know).
+     */
+    public transient String season = "";
     private transient Path dir;
     private transient boolean dirty;
 
@@ -137,6 +142,7 @@ public final class Config {
         if (!Files.exists(file)) return;
         try {
             JsonObject o = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
+            season = season(o.get("season")); // first: a broken value further on must not take the season away
             discordUrl = httpsOrEmpty(o.get("discordUrl"));
             shopUrl = httpsOrEmpty(o.get("shopUrl"));
             plusUrl = httpsOrEmpty(o.get("plusUrl"));
@@ -164,6 +170,18 @@ public final class Config {
     /** The page the Hammer+ button opens: Hammer+ on the website – the shop only when the launcher did not say. */
     public String plusShopUrl() {
         return plusUrl.isEmpty() ? shopUrl : plusUrl;
+    }
+
+    public static final String CHRISTMAS = "christmas";
+
+    /** The Christmas look of the menus is on (the launcher's "season": "christmas"). */
+    public boolean christmas() {
+        return CHRISTMAS.equals(season);
+    }
+
+    private static String season(JsonElement e) {
+        if (e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isString()) return "";
+        return CHRISTMAS.equals(e.getAsString().trim().toLowerCase(java.util.Locale.ROOT)) ? CHRISTMAS : "";
     }
 
     private static String id(JsonElement e) {

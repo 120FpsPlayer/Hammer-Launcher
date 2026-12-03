@@ -32,6 +32,8 @@ public final class Java2DGfx implements Gfx {
     private final Deque<AffineTransform> stack = new ArrayDeque<>();
     private final Deque<int[]> clips = new ArrayDeque<>();
     private final Font mcFont = new Font(Font.MONOSPACED, Font.BOLD, 8);
+    /** The names of the textures drawn into this image. */
+    public final java.util.Set<String> used = new java.util.HashSet<>();
 
     public Java2DGfx(int realW, int realH, double guiScale) {
         image = new BufferedImage(realW, realH, BufferedImage.TYPE_INT_ARGB);
@@ -124,6 +126,7 @@ public final class Java2DGfx implements Gfx {
 
     @Override
     public void image(String texture, int x, int y, int w, int h, float u, float v, int uw, int vh, int texW, int texH, int argb) {
+        used.add(texture);
         BufferedImage tex = tinted(texture, argb);
         if (tex.getWidth() != texW || tex.getHeight() != texH) throw new IllegalStateException(texture + " is " + tex.getWidth() + "x" + tex.getHeight() + ", not " + texW + "x" + texH);
         float alpha = ((argb >>> 24) & 0xFF) / 255f;

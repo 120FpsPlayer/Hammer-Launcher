@@ -73,6 +73,49 @@ class ConfigTest {
         assertEquals(1.25f, back.hudScale);
     }
 
+    private static Path launcherFile(String json) throws Exception {
+        Path dir = dirWith(null);
+        if (json != null) Files.writeString(dir.resolve("hammerclient-launcher.json"), json);
+        return dir;
+    }
+
+    private static Config withLauncherFile(String json) throws Exception {
+        return Config.load(launcherFile(json));
+    }
+
+    @Test
+    void theLauncherTurnsTheChristmasLookOn() throws Exception {
+        Path dir = launcherFile("{\"shopUrl\":\"https://hammershop.pl\",\"season\":\"christmas\"}");
+        Config c = Config.load(dir);
+        assertTrue(c.christmas());
+        assertEquals("christmas", c.season);
+        assertEquals("https://hammershop.pl", c.shopUrl, "the rest of the file is read as before");
+        assertTrue(withLauncherFile("{\"season\":\" Christmas \"}").christmas(), "written a little differently");
+        // the season is the launcher's: never written into the player's own file
+        c.save();
+        assertFalse(Files.readString(dir.resolve("hammerclient.json")).contains("season"));
+    }
+
+    @Test
+    void withoutTheSeasonTheMenusLookAsAlways() throws Exception {
+        String[] files = {
+                null, "{}", "{\"shopUrl\":\"https://hammershop.pl\"}", "{\"season\":null}", "{\"season\":\"\"}", "{\"season\":\"easter\"}",
+                "{\"season\":\"christmas2\"}", "{\"season\":\"x-christmas\"}", "{\"season\":1}", "{\"season\":true}", "{\"season\":[\"christmas\"]}",
+                "{\"season\":{\"name\":\"christmas\"}}", "{\"season\":\"christmas\"", "[\"christmas\"]", "season=christmas", "",
+        };
+        for (String json : files) {
+            Config c = withLauncherFile(json);
+            assertFalse(c.christmas(), String.valueOf(json));
+            assertEquals("", c.season, String.valueOf(json));
+        }
+    }
+
+    @Test
+    void aBrokenValueElsewhereInTheLauncherFileKeepsTheSeason() throws Exception {
+        Config c = withLauncherFile("{\"plus\":{\"active\":true,\"until\":\"soon\"},\"season\":\"christmas\"}");
+        assertTrue(c.christmas());
+    }
+
     @Test
     void savingReplacesTheFileInOneStep() throws Exception {
         Path dir = dirWith(null);

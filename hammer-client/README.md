@@ -45,6 +45,19 @@ Peleryny, dodatki i znaczek **innych graczy** widać tylko na serwerach premium 
 
 Uwaga dla właściciela: kod moda jest publiczny, więc blokady po stronie gracza da się obejść przeróbką moda. Naprawdę chronione jest tylko to, co sprawdza serwer sklepu – czyli peleryna widoczna u innych graczy (i funkcje launchera korzystające z serwera).
 
+## Święta
+
+Na święta menu mogą wyglądać świątecznie. Włącza to launcher: zapisuje w `config/hammerclient-launcher.json` klucz `"season": "christmas"` – tylko wtedy, gdy trwa okres świąteczny i gracz nie wyłączył świątecznego wyglądu w launcherze. Bez tego klucza (albo z inną wartością) wszystko wygląda jak zwykle, więc po świętach wystarczy, że launcher przestanie go zapisywać. Mod nie ma własnego przełącznika.
+
+Co się wtedy zmienia:
+
+- **padający śnieg** w menu głównym i w panelu modułów (w grze też – za panelem) zamiast unoszących się iskier,
+- **czapka Mikołaja** na logo – z tych samych wokseli co młotek, naciągnięta na jego górny koniec,
+- **„Wesołych Świąt!”** pod nazwą w menu głównym (w angielskiej wersji gry „Merry Christmas!”),
+- **zimowa noc** zamiast zwykłego tła (Zachód słońca): ośnieżone wzgórza, świerki, choinka z lampkami, księżyc, gwiazdy i ciepłe światło w oknach chatek. Tło z Hammer+ (Noc, Zorza, Lawa, Złoto, własny obraz) zostaje takie, jakie gracz wybrał – dochodzą tylko śnieg i czapka.
+
+Śnieg to 110 płatków: na starcie zawsze te same (stałe ziarno losowania), przesuwane o czas, który minął, a nie o klatki – pada tak samo przy 30 i przy 300 FPS i nie tworzy niczego nowego w trakcie rysowania. Przy wyłączonych animacjach stoi w miejscu. Grafiki (czapkę w każdym rozmiarze logo i zimowe tło) rysuje `tools/gen_christmas.py`.
+
 ## Test FPS
 
 Launcher może uruchomić grę z pomiarem płynności: `-Dhammerclient.benchmark=<sekundy>` (od 5 do 180) i opcjonalnie `-Dhammerclient.benchmark.quit=true`. Mod czeka kilka sekund na wczytanie świata, mierzy każdą klatkę (w grze jednoosobowej powoli obraca kamerę), zapisuje wynik w `config/hammerclient/benchmark.json` i – jeśli tak ustawiono – zamyka grę:
@@ -61,7 +74,7 @@ common/              kod wspólny dla wszystkich wersji gry – bez żadnej klas
 versions/src/main/   warstwa gry: Platform i Game dla Minecrafta, rysowanie, ekran-most, mixiny
 versions/targets.json  lista wersji: z czym się kompiluje i dla jakich wydań jest dany jar
 versions/renames.txt   nazwy, które Mojang zmienił między wersjami
-tools/               generatory grafik (logo, czcionka, ikony, peleryny, dodatki) i plików językowych
+tools/               generatory grafik (logo, czcionka, ikony, peleryny, dodatki, wygląd świąteczny) i plików językowych
 ```
 
 Warstwa gry jest napisana **raz**. Różnice między wersjami Minecrafta są oznaczone w kodzie:
@@ -103,7 +116,7 @@ W GitHub Actions mod buduje się sam, a każda wspierana wersja gry jest urucham
 ## Pliki ustawień w instancji
 
 - `config/hammerclient.json` – wybory gracza (moduły, układ HUD, profile, wygląd).
-- `config/hammerclient-launcher.json` – zapisuje go launcher: link do Discorda, sklep, nazwa marki, Hammer+ (`plus.active`, `plus.until`), wybrana peleryna (`cape`: id peleryny Hammer albo `custom`), dodatki (`cosmetics: { wings, halo, hat }`, tylko gdy coś jest założone), adres API sklepu (`api`) i stronę, na której kupuje się Hammer+ (`plusUrl` – przycisk „Zobacz w sklepie” w ustawieniach Hammer+; bez niego, ze starszego launchera, otwiera się `shopUrl`).
+- `config/hammerclient-launcher.json` – zapisuje go launcher: link do Discorda, sklep, nazwa marki, Hammer+ (`plus.active`, `plus.until`), wybrana peleryna (`cape`: id peleryny Hammer albo `custom`), dodatki (`cosmetics: { wings, halo, hat }`, tylko gdy coś jest założone), adres API sklepu (`api`), stronę, na której kupuje się Hammer+ (`plusUrl` – przycisk „Zobacz w sklepie” w ustawieniach Hammer+; bez niego, ze starszego launchera, otwiera się `shopUrl`) i – w święta – `season: "christmas"` (zob. [Święta](#święta)).
 - `config/hammerclient/waypoints.json` – waypointy gracza.
 - `config/hammerclient/menu.png` – własne tło menu (kopiuje je launcher, Hammer+).
 - `config/hammerclient/benchmark.json` – wynik ostatniego testu FPS.

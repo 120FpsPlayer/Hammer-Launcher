@@ -26,25 +26,30 @@ public class MainMenuScreen extends UiScreen {
         Config cfg = Hammer.config();
         Platform p = Hammer.platform();
         Backdrop.menu(ui, true);
+        boolean christmas = Christmas.on();
+        float greeting = christmas ? 16 : 0; // room for the Christmas greeting under the name
 
         float in = ui.enter(0f, 0.55f);
         float left = Math.max(36, ui.w * 0.075f) - (1 - in) * 24;
         float menuW = 232;
         float itemH = 36;
         float gap = 8;
-        float blockH = 78 + 4 * (itemH + gap) + 30;
+        float blockH = 78 + greeting + 4 * (itemH + gap) + 30;
         float top = Math.max(18, (ui.h - blockH) / 2f - 6);
         int fade = Math.round(in * 255);
 
         // Logo and name.
         d.glow(left + 30, top + 30, 62, Draw.alpha(Theme.accent(), 0.22f * in));
+        if (christmas) Christmas.hat(d, left, top, 60, (fade << 24) | 0xFFFFFF);
         d.logo(left, top, 60, (fade << 24) | 0xFFFFFF);
         d.text("HAMMER", left + 72, top + 6, 30, Draw.alpha(Theme.TEXT, in), Font.BOLD);
         d.text("CLIENT", left + 73, top + 37, 15, Draw.alpha(Theme.accent(), in), Font.BOLD);
         float cw = d.textWidth("CLIENT", 15, Font.BOLD);
         d.text(Hammer.t("title.by", cfg.brand), left + 73 + cw + 8, top + 41.5f, 8.5f, Draw.alpha(Theme.MUTED, in), Font.MEDIUM);
 
-        float y = top + 78;
+        if (christmas) Christmas.greeting(d, left + 2, top + 68, in);
+
+        float y = top + 78 + greeting;
         if (item(ui, "single", "user", Hammer.t("title.singleplayer"), Hammer.t("title.singleplayer.sub"), left, y, menuW, itemH, true, 0.05f)) p.showVanilla(Platform.Vanilla.SINGLEPLAYER, this);
         y += itemH + gap;
         if (item(ui, "multi", "users", Hammer.t("title.multiplayer"), Hammer.t("title.multiplayer.sub"), left, y, menuW, itemH, false, 0.10f)) p.showVanilla(Platform.Vanilla.MULTIPLAYER, this);

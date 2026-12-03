@@ -44,7 +44,7 @@ public final class Draw {
     }
 
     // The logo (tools/gen_logo.py): smooth renderings {size, u, v} smallest first, and pixel-art hammers {grid, u, v, w, h}.
-    private static final float PIXEL_LOGO_BELOW = 36; // real pixels: smaller than this, the pixel-art hammer reads better
+    public static final float PIXEL_LOGO_BELOW = 36; // real pixels: smaller than this, the pixel-art hammer reads better
     private static final int[][] LOGO;
     private static final int[][] LOGO_PIXEL;
     private static final int[] LOGO_TEX = new int[4]; // logo.png width, height; logo_pixel.png width, height

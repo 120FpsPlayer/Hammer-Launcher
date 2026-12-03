@@ -31,6 +31,7 @@ T = {
     'title.mods': ('Hammer Mody', 'Hammer Mods'), 'title.mods.sub': ('Moduły, HUD i profile · %s', 'Modules, HUD and profiles · %s'),
     'title.options': ('Ustawienia gry', 'Game options'), 'title.options.sub': ('Grafika, dźwięk, sterowanie', 'Video, sound, controls'),
     'title.shop': ('Sklep', 'Shop'), 'title.quit': ('Wyjdź', 'Quit'),
+    'christmas.greeting': ('Wesołych Świąt!', 'Merry Christmas!'),
     'welcome.title': ('Witaj w Hammer Client!', 'Welcome to Hammer Client!'),
     'welcome.text': ('Naciśnij %s, aby otworzyć panel modułów i ustawić swój HUD.', 'Press %s to open the module panel and set up your HUD.'),
     'news.title': ('Co nowego', "What's new"),
@@ -211,7 +212,7 @@ NOTES = {
     'chat': ('Kliknij godzinę przy wiadomości, żeby skopiować jej treść.', 'Click the time next to a message to copy its text.'),
     'crosshair': ('Opcje z plusem (+) są dla Hammer+.', 'Options marked with a plus (+) are for Hammer+.'),
     'reach': ('Odległość liczona po Twojej stronie w chwili ciosu.', 'Distance measured on your side at the moment of the hit.'),
-    'tabbadge': ('Mod pyta serwer Hammer o graczy z listy (same identyfikatory kont) i zgłasza, że grasz na Hammer Client.', 'The client asks the Hammer server about the players on the list (account ids only) and tells it that you play on Hammer Client.'),
+    'tabbadge': ('Mod pyta serwer Hammer o graczy z listy (same identyfikatory kont) i zgłasza, że grasz na Hammer Client. Działa na serwerach premium (z logowaniem Microsoft).', 'The client asks the Hammer server about the players on the list (account ids only) and tells it that you play on Hammer Client. Works on premium (online-mode) servers.'),
     'players': ('Graczy Hammer liczy moduł „Znaczek Hammer w Tab”.', 'Hammer players are counted by the "Hammer badge in Tab" module.'),
     'fullbright': ('Zmienia tylko jasność obrazu – jak bardzo wysoka „Jasność” w ustawieniach.', 'Only changes brightness – like a very high "Brightness" option.'),
 }

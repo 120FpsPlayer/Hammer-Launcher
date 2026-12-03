@@ -25,14 +25,17 @@ public final class Backdrop {
         float pan = (float) Math.sin(t * 0.05f) * 0.6f;
         d.fill(0, 0, ui.w, ui.h, Theme.BG);
         String id = Hammer.config().menuBackgroundInUse();
+        boolean christmas = Christmas.on();
         Object[] theme = null;
         for (Object[] th : THEMES) if (th[0].equals(id)) theme = th;
         int[] own = "custom".equals(id) ? custom() : null;
         if (own != null) {
             d.cover("custom_menu", own[0], own[1], 0, 0, ui.w, ui.h, 1.04f, pan, 0f, 0xFFFFFFFF);
             d.fill(0, 0, ui.w, ui.h, 0x33080503); // a light shade so the buttons stay readable on any picture
-        } else if (theme == null) d.cover("background", 1280, 720, 0, 0, ui.w, ui.h, 1.08f, pan, 0.2f, 0xFFFFFFFF);
-        else {
+        } else if (theme == null) {
+            // the free background; at Christmas the same kind of hills on a winter night
+            d.cover(christmas ? "christmas_background" : "background", 1280, 720, 0, 0, ui.w, ui.h, 1.08f, pan, 0.2f, 0xFFFFFFFF);
+        } else {
             d.cover("background_mono", 1280, 720, 0, 0, ui.w, ui.h, 1.08f, pan, 0.2f, (Integer) theme[1]);
             // the sun of the scene sits to the right of the middle, a little below it
             float pulse = Hammer.animations() ? 0.85f + 0.15f * (float) Math.sin(t * 0.8f) : 1f;
@@ -42,7 +45,9 @@ public final class Backdrop {
         d.gradient(0, 0, ui.w, ui.h * 0.4f, 0x99080503, 0x00080503);
         d.gradient(0, ui.h * 0.55f, ui.w, ui.h * 0.45f, 0x00080503, 0xD9080503);
         if (shade) d.fade(0, 0, ui.w * 0.62f, ui.h, 0xE6080503, false);
-        embers(ui);
+        if (christmas && own == null && theme == null) Christmas.moon(d, ui.w, ui.h, 1.08f, pan, 0.2f); // the crop above
+        if (christmas) Christmas.snow(ui, 1f); // snow instead of the rising sparks, over any background
+        else embers(ui);
     }
 
     private static int[] customSize;
