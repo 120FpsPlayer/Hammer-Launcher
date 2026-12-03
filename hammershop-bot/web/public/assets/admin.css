@@ -6,9 +6,12 @@ main.wrap { padding: 28px 0 10px; }
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--soft); font: inherit; font-weight: 600; font-size: 14px; padding: 10px 14px; cursor: pointer; margin-bottom: -1px; }
 .tabs button:hover { color: var(--text); }
 .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
-/* Hammer Launcher's panel has 11 tabs – a little less room around each keeps them on one line at 1366 px */
+/* Hammer Launcher's panel has 11–12 tabs – a little less room around each keeps them on one line at 1366 px */
 .tabs:has(> button:nth-child(11)) { gap: 2px; }
 .tabs:has(> button:nth-child(11)) button { padding-inline: 9px; }
+/* … and with „Społeczność” there are 12 */
+.tabs:has(> button:nth-child(12)) { gap: 0; }
+.tabs:has(> button:nth-child(12)) button { padding-inline: 8px; font-size: 13.5px; }
 /* minmax(0, …): a long file name or a wide table scrolls inside its card instead of widening the page (a phone would zoom out) */
 .tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
@@ -223,3 +226,13 @@ code.partner-ip { font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas
   .start-lists { grid-template-columns: 1fr; }
   #start-dialog { padding: 20px 18px; }
 }
+
+/* Społeczność: the gallery's pictures as a grid of cards */
+.community-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.picture { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #0f0b0866; display: grid; }
+.picture img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
+.picture figcaption { display: grid; gap: 6px; padding: 10px 12px 12px; }
+.picture figcaption b { overflow-wrap: anywhere; }
+.seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.seg .btn[aria-pressed="true"] { border-color: var(--accent, #ff9a3c); color: var(--text, #fff); }

@@ -43,6 +43,7 @@
       <button role="tab" data-tab="plus">Hammer+</button>
       <button role="tab" data-tab="serwery">Polecane serwery</button>
       <!--launcher--><button role="tab" data-tab="partnerstwa">Partnerstwa</button><!--/launcher-->
+      <button role="tab" data-tab="spolecznosc">Społeczność<span class="count" id="community-count" hidden></span></button>
       <button role="tab" data-tab="zamowienia">Zamówienia</button>
       <button role="tab" data-tab="wiadomosci">Wiadomości<span class="count" id="msg-count" hidden></span></button>
     </nav>
@@ -352,6 +353,33 @@
     <!--/launcher-->
 
     <!-- Zamówienia -->
+    <!-- Społeczność: the launcher's gallery (waiting pictures to approve), the FPS ranking, accounts shut out -->
+    <section class="tab" id="tab-spolecznosc" role="tabpanel" hidden>
+      <div class="card">
+        <div class="row"><h2 class="grow">Galeria graczy</h2><div class="seg" id="gallery-states" role="group" aria-label="Które zrzuty">
+          <button type="button" class="btn small" data-state="pending" aria-pressed="true">Czekają</button>
+          <button type="button" class="btn small" data-state="approved" aria-pressed="false">Na stronie</button>
+          <button type="button" class="btn small" data-state="rejected" aria-pressed="false">Odrzucone</button>
+        </div></div>
+        <p class="muted small">Zrzuty ekranu wysłane z launchera. Na stronie (/galeria) widać tylko zatwierdzone. Odrzuć wszystko, co nie jest zrzutem z gry albo łamie zasady serwera – a konto, które wysyła takie rzeczy, zablokuj.</p>
+        <div class="community-stats" id="community-stats"></div>
+        <div class="pictures" id="gallery-list"></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Ranking FPS</h2>
+          <p class="muted small">Najlepszy wynik gracza na każdej karcie graficznej. Usuń wynik, który wygląda na oszustwo.</p>
+          <label>Szukaj (nick albo karta)<input type="search" id="ranking-q" maxlength="60" placeholder="np. rtx 3060"></label>
+          <div class="list" id="ranking-list"></div>
+        </div>
+        <div class="card">
+          <h2>Zablokowane konta</h2>
+          <p class="muted small">Zablokowane konto dalej gra i widzi znajomych, ale nie wyśle zrzutu, zgłoszenia ani zaproszenia, a jego wyniki i zrzuty znikają ze strony.</p>
+          <div class="list" id="blocked-list"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="tab" id="tab-zamowienia" role="tabpanel" hidden>
       <div class="card"><h2>Zamówienia ze strony</h2><p class="muted small">Ostatnie 100 płatności przez Stripe. Zamówienia z Discorda prowadzisz jak dotąd – w ticketach.</p><div class="table-wrap"><table><thead><tr><th>Numer</th><th>Kto</th><th>Co</th><th>Kwota</th><th>Status</th><th>Kiedy</th><th></th></tr></thead><tbody id="orders-list"></tbody></table></div></div>
     </section>

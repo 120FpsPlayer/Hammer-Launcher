@@ -63,6 +63,13 @@
  *                                mail account to the sender, Reply-To the contact address, their message quoted under
  *                                it) → { ok: true, item, to } | 502 / 503 { error (the real reason), item } – every
  *                                attempt is kept on the message (replies), a sent one marks it read
+ *   GET    community?state=&q=   → „Społeczność”: { overview, gallery { counts, pictures }, ranking, blocked }
+ *   GET    community/picture/<id>  a gallery picture (any state – the panel looks at the waiting ones)
+ *   PUT    community/picture/<id>  { state: 'approved' | 'rejected', note? } → the list again
+ *   DELETE community/picture/<id>  → the list again (the file goes too)
+ *   DELETE community/ranking/<id>  a result out of the FPS ranking
+ *   PUT    community/blocked/<mc>  { blocked: true | false, reason? } – shut an account out of uploads, reports and
+ *                                invitations (or let it back in)
  *
  * Every change must come from the panel itself (the Origin header is required and must be this site), and each one is
  * written to the bot's log channel with who did it (a message marked as read keeps that on itself: readBy, readAt).
@@ -77,6 +84,7 @@ const plusLib = require('../lib/plus');
 const mail = require('../lib/mail');
 const roadmap = require('../lib/roadmap');
 const season = require('../lib/season');
+const community = require('./community');
 const contact = () => require('./contact'); // (it uses line / block from this file)
 
 const PREFIX = '/api/admin/';
@@ -279,8 +287,15 @@ function overview(h) {
     news: store.newsList().length,
     alert: publicAlert(store.getAlert(now)),
     season: season.current(store.getSeason().mode, now),
+    community: community.overview(),
     setup: { auth: h.authReady(), payments: h.paymentsReady(), paymentsTest: Boolean(h.paymentsReady() && h.paymentsTest?.()), webhook: h.webhookReady(), unknownProxy: h.unknownProxy?.() ?? null, publicUrl: h.publicUrl(), invitesPaused: Boolean(h.invitesPaused?.()), inviteFailing: Boolean(h.ownInviteFailing?.()) },
   };
+}
+
+/** „Społeczność” as the panel shows it – ?state= picks the gallery's list, ?q= searches the ranking. */
+function communityJson(url) {
+  const state = ['pending', 'approved', 'rejected'].includes(url.searchParams.get('state')) ? url.searchParams.get('state') : 'pending';
+  return { overview: community.overview(), gallery: { state, ...community.adminGallery(state) }, ranking: community.adminRanking(url.searchParams.get('q') ?? ''), blocked: community.blockedList() };
 }
 
 /** „Motyw sezonowy” as the panel shows it. */
@@ -424,6 +439,13 @@ async function api(req, res, url, h) {
       const r = store.roadmap();
       const by = r.by ? { id: r.by, name: store._state().users[r.by]?.name ?? null } : null;
       return h.send(res, 200, { items: r.items.map(roadmapRow), sections: roadmap.SECTIONS, limits: roadmap.LIMITS, updatedAt: r.updatedAt, by, discord: h.roadmap.info() });
+    }
+    if (route === 'community') return h.send(res, 200, communityJson(url));
+    const pictureOf = /^community\/picture\/(g_[0-9a-f]{12})$/.exec(route);
+    if (pictureOf) {
+      const file = community.pictureFile(pictureOf[1]);
+      if (!file) return h.fail(res, 404, 'Nie znaleziono');
+      return h.send(res, 200, require('node:fs').readFileSync(file), { 'content-type': file.endsWith('.png') ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=3600' });
     }
     const bannerOf = /^announcements\/banner\/([a-z]{1,24})$/.exec(route);
     if (bannerOf) {
@@ -576,6 +598,35 @@ async function api(req, res, url, h) {
   }
 
   // ── „Motyw sezonowy” ──
+  // „Społeczność”: the gallery's pictures, the FPS ranking, accounts shut out (src/web/community.js).
+  if (head === 'community') {
+    const [kind, id] = String(arg ?? '').split('/');
+    const input = Object(body); // read above
+    if (kind === 'picture' && /^g_[0-9a-f]{12}$/.test(String(id))) {
+      const picture = community.getPicture(id);
+      if (!picture) return h.fail(res, 404, 'Nie ma takiego zrzutu.');
+      if (method === 'DELETE') {
+        community.removePicture(id);
+        await log(`🖼️ Usunięto zrzut z galerii: „${picture.title}” (${picture.name || '?'})`);
+      } else if (method === 'PUT' && ['approved', 'rejected'].includes(input.state)) {
+        community.setPictureState(id, input.state, { by: user.id, note: input.note });
+        await log(`🖼️ Galeria: „${picture.title}” (${picture.name || '?'}) – ${input.state === 'approved' ? 'zatwierdzony, widać go na stronie' : 'odrzucony'}`);
+      } else return h.fail(res, 400, 'Wybierz: zatwierdź albo odrzuć.');
+      return h.send(res, 200, communityJson(url));
+    }
+    if (kind === 'ranking' && id && method === 'DELETE') {
+      if (!community.removeRanking(id)) return h.fail(res, 404, 'Tego wyniku już nie ma.');
+      await log(`📊 Usunięto wynik z rankingu FPS (${id.split(':').slice(1).join(':') || id})`);
+      return h.send(res, 200, communityJson(url));
+    }
+    if (kind === 'blocked' && /^[0-9a-f]{32}$/.test(String(id)) && method === 'PUT') {
+      community.setBlocked(id, input.blocked === true, { by: user.id, reason: input.reason });
+      await log(`${input.blocked === true ? '⛔ Zablokowano' : '✅ Odblokowano'} konto w społeczności launchera: ${id}`);
+      return h.send(res, 200, communityJson(url));
+    }
+    return h.fail(res, 404, 'Nie znaleziono');
+  }
+
   if (route === 'season' && method === 'PUT') {
     if (!season.MODES.includes(body.mode)) return h.fail(res, 400, 'Wybierz: automatycznie, świąteczny albo zwykły.');
     const before = season.current(store.getSeason().mode);

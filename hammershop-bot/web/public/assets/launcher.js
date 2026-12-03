@@ -1,7 +1,7 @@
 /* One script for all the launcher's pages (web/pages/, put together by src/web/pages.js). Every part starts only when
    the page has its elements: the header (who is signed in, the menu on small screens), the download buttons (after a
    Discord sign-in), the news, Hammer+ bought by card and „Twoje kody”, „Zaproś znajomego”, the contact form, the
-   partners' „Kopiuj IP”. At the end: the look (scroll reveal, the feature tabs and clips, the three parts of the
+   partners' „Kopiuj IP”, the FPS ranking and the players' gallery. At the end: the look (scroll reveal, the feature tabs and clips, the three parts of the
    Funkcje page, 3D, the theme deck). */
 (function () {
   'use strict';
@@ -1157,6 +1157,91 @@
     };
     all('.tile, .client-list li, .step, .cosm-card, .collab-cards .card, .go-card, .plus-how li, .shop-list li').forEach(function (node) { tiltOn(node, 9); });
     all('.tabpanel .shot, .live-card .shot, .client-shot').forEach(function (node) { tiltOn(node, 5); });
+  }
+
+  // ── Ranking FPS (/ranking): the cards with the most results, and the best players of one card (src/web/community.js) ──
+  var rankBox = $('ranking');
+  if (rankBox) {
+    var rankSelect = $('rank-gpu');
+    var fps = function (n) { return n == null ? '–' : String(n); };
+    var drawRanking = function (data) {
+      var stats = $('rank-stats');
+      stats.textContent = '';
+      [['Graczy', data.players], ['Wyników', data.results], ['Kart graficznych', data.cards.length]].forEach(function (s) {
+        stats.appendChild(el('span', {}, [s[0] + ': ', el('b', { text: String(s[1]) })]));
+      });
+      var list = $('rank-card-list');
+      list.textContent = '';
+      if (rankSelect.options.length <= 1) data.cards.forEach(function (c) { rankSelect.appendChild(el('option', { value: c.key, text: c.label })); });
+      data.cards.slice(0, 15).forEach(function (c) {
+        var b = el('button', { type: 'button', 'aria-pressed': String(c.key === data.gpu) }, [
+          el('span', { class: 'gpu', text: c.label }),
+          el('span', { class: 'fps', text: fps(c.median) + ' FPS' }),
+          el('small', { text: c.players + (c.players === 1 ? ' wynik' : c.players % 10 >= 2 && c.players % 10 <= 4 && (c.players % 100 < 12 || c.players % 100 > 14) ? ' wyniki' : ' wyników') + ' · najlepszy ' + fps(c.best) + ' FPS' }),
+        ]);
+        b.addEventListener('click', function () { rankSelect.value = c.key === data.gpu ? '' : c.key; loadRanking(); });
+        list.appendChild(el('li', {}, [b]));
+      });
+      var body = $('rank-body');
+      body.textContent = '';
+      data.entries.forEach(function (e, i) {
+        body.appendChild(el('tr', {}, [
+          el('td', { class: 'pos', text: String(i + 1) }),
+          el('td', { class: 'who', text: e.name || '—' }),
+          el('td', { class: 'gpu', text: e.gpu }),
+          el('td', { class: 'num' }, [el('b', { text: fps(e.avg) })]),
+          el('td', { class: 'num', text: fps(e.low1) }),
+          el('td', { class: 'opt', text: e.version || '–' }),
+          el('td', { class: 'opt', text: e.renderDistance ? e.renderDistance + ' ch.' : '–' }),
+        ]));
+      });
+      $('rank-table').hidden = !data.entries.length;
+      $('rank-empty').hidden = data.entries.length > 0 || Boolean(data.gpu);
+    };
+    var loadRanking = function () {
+      api('/api/community/ranking?gpu=' + encodeURIComponent(rankSelect.value)).then(drawRanking, function (err) { toast(err.message, true); });
+    };
+    rankSelect.addEventListener('change', loadRanking);
+    loadRanking();
+  }
+
+  // ── Galeria graczy (/galeria): approved screenshots, 24 at a time, a click opens one big ──
+  var galleryBox = $('gallery');
+  if (galleryBox) {
+    var galleryMore = $('gallery-more');
+    var galleryView = $('gallery-view');
+    var galleryLast = null;
+    var galleryWhen = function (at) { try { return new Date(at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
+    var openPicture = function (p) {
+      $('gallery-view-img').src = p.url;
+      $('gallery-view-img').alt = p.title;
+      var cap = $('gallery-view-cap');
+      cap.textContent = '';
+      cap.appendChild(el('b', { text: p.title }));
+      cap.appendChild(document.createTextNode(' · ' + (p.name || 'gracz') + (p.world ? ' · ' + p.world : '') + ' · ' + galleryWhen(p.at)));
+      if (galleryView.showModal) galleryView.showModal();
+    };
+    $('gallery-close').addEventListener('click', function () { galleryView.close(); });
+    galleryView.addEventListener('click', function (e) { if (e.target === galleryView) galleryView.close(); });
+    var loadGallery = function () {
+      galleryMore.disabled = true;
+      api('/api/community/gallery' + (galleryLast ? '?before=' + galleryLast : '')).then(function (data) {
+        data.pictures.forEach(function (p) {
+          var item = el('button', { type: 'button', class: 'gallery-item', 'aria-label': p.title + ' – ' + (p.name || 'gracz') }, [
+            el('img', { src: p.url, alt: '', loading: 'lazy', width: String(p.width), height: String(p.height) }),
+            el('span', {}, [el('b', { text: p.title }), el('small', { text: (p.name || 'gracz') + (p.world ? ' · ' + p.world : '') + ' · ' + galleryWhen(p.at) })]),
+          ]);
+          item.addEventListener('click', function () { openPicture(p); });
+          galleryBox.appendChild(item);
+          galleryLast = p.at;
+        });
+        galleryMore.hidden = !data.galleryMore;
+        galleryMore.disabled = false;
+        $('gallery-empty').hidden = galleryBox.children.length > 0;
+      }, function (err) { galleryMore.disabled = false; toast(err.message, true); });
+    };
+    galleryMore.addEventListener('click', loadGallery);
+    loadGallery();
   }
 
   // ── „Wygląd po Twojemu”: a 3D deck of the launcher's themes – the chosen one in front, the rest turned away ──

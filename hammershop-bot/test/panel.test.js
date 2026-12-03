@@ -147,7 +147,7 @@ test('„Start od zera (przed premierą)” is Hammer Launcher\'s – the shop\'
 });
 
 test('news: written in the panel, shown in the launcher (pinned first), posted on Discord when asked', async () => {
-  assert.deepEqual(await feed(), { news: [], alert: null, release: null });
+  assert.deepEqual(await feed(), { news: [], alert: null, release: null, season: require('../src/lib/season').current('auto') }); // „Motyw sezonowy” on auto: Christmas in December
   const first = await admin('POST', 'news', { who: 'admin', body: { title: '  Nowy   sezon ', body: 'Startujemy w piątek.\r\n\r\n\r\n\r\nZapraszamy!', tag: 'Serwer', url: 'https://hammershop.pl/sezon' } });
   assert.equal(first.status, 200, JSON.stringify(first.body));
   assert.deepEqual([first.body.item.title, first.body.item.body, first.body.item.tag, first.body.item.pinned], ['Nowy sezon', 'Startujemy w piątek.\n\nZapraszamy!', 'Serwer', false]);

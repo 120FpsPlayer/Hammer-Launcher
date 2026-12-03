@@ -40,6 +40,8 @@ const SITE = [
   ['/hammer-plus', 'Hammer+ – Hammer Launcher', /Launcher po Twojemu/],
   ['/polecaj', 'Zaproś znajomego – Hammer Launcher', /\+1 dzień Hammer\+/],
   ['/aktualnosci', 'Aktualności – Hammer Launcher', /Aktualności/],
+  ['/ranking', 'Ranking FPS – Hammer Launcher', /Ranking FPS/],
+  ['/galeria', 'Galeria graczy – Hammer Launcher', /Galeria graczy/],
   ['/pomoc', 'Pomoc i częste pytania – Hammer Launcher', /Częste pytania/],
   ['/kontakt', 'Kontakt – Hammer Launcher', /Napisz do nas/],
   ['/hammershop', 'HammerShop – współtwórca Hammer Launchera', /HammerShop – współtwórca Hammer Launchera/],

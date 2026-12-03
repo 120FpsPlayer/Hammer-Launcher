@@ -40,6 +40,8 @@
  *                         – a friend who downloaded the launcher from a referral link signed in in it now. `ticket` is
  *                         for the friend's „Potwierdź” when the sign-in came from another address than the download.
  *
+ * And the community – session, friends, ranking, report, gallery: see src/web/community.js.
+ *
  * Bearer = a Hammer+ code (src/lib/plus.js) in "Authorization: Bearer HP1.…": its signature and expiry are checked with
  * the configured key, and the account is the Minecraft UUID inside it. Without a key those endpoints answer 503.
  * Errors are { error: "<Polish message>" } with 400 / 401 / 404 / 409 / 413 / 429.
@@ -57,6 +59,7 @@ const { stampAssets } = require('./stamp');
 const admin = require('./admin');
 const releases = require('./releases');
 const season = require('../lib/season');
+const community = require('./community');
 
 const PREFIX = '/api/launcher/';
 const CAPES = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson'];
@@ -334,15 +337,17 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, welcome = () => ({ counted: false }) }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
   res.setHeader('access-control-allow-origin', '*');
   if (method === 'OPTIONS') {
-    return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, POST, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token', 'access-control-max-age': '86400' });
+    return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token, x-hammer-session', 'access-control-max-age': '86400' });
   }
   if (limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
+  // Friends, the FPS ranking, „Zgłoś błąd” and the gallery – with the launcher's session (src/web/community.js).
+  if (await community.api(route, req, res, url, method, { send, fail, limited, jsonBody, minecraftProfile, bugReport, galleryAdded })) return;
   if (!Object.hasOwn(ROUTES, route)) return fail(res, 404, 'Nie znaleziono');
   if (!ROUTES[route].includes(method)) return fail(res, 405, 'Niedozwolona metoda');
 

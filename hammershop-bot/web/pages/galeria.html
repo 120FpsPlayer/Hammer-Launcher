@@ -1,0 +1,25 @@
+  <section class="page-top" aria-labelledby="page-h">
+    <div class="page-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow">Społeczność</p>
+      <h1 id="page-h">Galeria graczy</h1>
+      <p class="sub">Zrzuty ekranu z&nbsp;Minecrafta wysłane przez graczy prosto z&nbsp;Hammer Launchera. Każdy zrzut ogląda nasz zespół, zanim się tu pojawi. Swój wyślesz w&nbsp;launcherze: Galeria → „Wyślij do galerii graczy”.</p>
+    </div>
+  </section>
+
+  <section class="section first" aria-label="Zrzuty ekranu graczy">
+    <div class="wrap gallery-page">
+      <div class="gallery-grid" id="gallery" aria-live="polite"></div>
+      <div class="cta center"><button class="btn ghost" type="button" id="gallery-more" hidden>Pokaż więcej</button></div>
+      <div class="empty-card" id="gallery-empty" hidden>
+        <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg></span>
+        <h2>Galeria czeka na pierwsze zrzuty</h2>
+        <p>Zrób zrzut w&nbsp;grze (F2), otwórz w&nbsp;Hammer Launcherze zakładkę Galeria i&nbsp;kliknij „Wyślij do galerii graczy”. Po sprawdzeniu przez zespół pojawi się tutaj.</p>
+        <div class="cta center"><a class="btn primary" href="{{home}}">Pobierz Hammer Launcher</a></div>
+      </div>
+      <dialog class="gallery-view" id="gallery-view" aria-label="Zrzut ekranu">
+        <figure><img id="gallery-view-img" alt=""><figcaption id="gallery-view-cap"></figcaption></figure>
+        <button class="gallery-close" type="button" id="gallery-close" aria-label="Zamknij">×</button>
+      </dialog>
+    </div>
+  </section>

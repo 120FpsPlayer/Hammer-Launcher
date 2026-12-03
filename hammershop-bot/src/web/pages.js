@@ -9,6 +9,8 @@
  *   hammer-plus    /hammer-plus    what Hammer+ gives, the plans, „Twoje kody”
  *   polecaj        /polecaj        „Zaproś znajomego”
  *   aktualnosci    /aktualnosci    the current version and the news
+ *   ranking        /ranking        the FPS ranking: results of the launcher's FPS test that players sent (src/web/community.js)
+ *   galeria        /galeria        players' screenshots sent from the launcher and approved by the team (src/web/community.js)
  *   pomoc          /pomoc          frequent questions, where to get help
  *   kontakt        /kontakt        the contact form
  *   hammershop     /hammershop     HammerShop, the co-creator (Hammer Launcher's own site only)
@@ -73,6 +75,16 @@ const PAGES = [
     id: 'aktualnosci', slug: 'aktualnosci', file: 'aktualnosci.html',
     title: `Aktualności – ${BRAND}`,
     description: 'Co nowego w Hammer Launcherze: aktualna wersja, lista zmian i ogłoszenia.',
+  },
+  {
+    id: 'ranking', slug: 'ranking', file: 'ranking.html',
+    title: `Ranking FPS – ${BRAND}`,
+    description: 'Wyniki testu FPS z Hammer Launchera, wysłane przez graczy. Sprawdź, ile klatek Minecraft ma na Twojej karcie graficznej i porównaj się z innymi.',
+  },
+  {
+    id: 'galeria', slug: 'galeria', file: 'galeria.html',
+    title: `Galeria graczy – ${BRAND}`,
+    description: 'Zrzuty ekranu z Minecrafta wysłane przez graczy Hammer Launchera – prosto z launchera, po sprawdzeniu przez nasz zespół.',
   },
   {
     id: 'pomoc', slug: 'pomoc', file: 'pomoc.html',

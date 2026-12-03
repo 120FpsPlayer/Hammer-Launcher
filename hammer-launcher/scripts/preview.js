@@ -1542,11 +1542,11 @@ async function main() {
      everyone, a theme the player picked stays on top, „Motyw świąteczny” turns it off, the end of the season brings
      the normal look back ── */
   const seasonRow = () => page.locator('.set-row', { has: page.locator('.txt > b', { hasText: 'Motyw świąteczny' }) });
-  await count('.set-row:has(.txt > b:text-is("Motyw świąteczny"))', 0);
+  await count('.set-row:has(.txt > b:has-text("Motyw świąteczny"))', 0);
   await page.evaluate(() => window.__feed({ season: 'christmas' }));
   await count('html[data-theme="christmas"]', 1);
   await count('#theme-bg canvas', 1);
-  await count('.set-row:has(.txt > b:text-is("Motyw świąteczny"))', 1);
+  await count('.set-row:has(.txt > b:has-text("Motyw świąteczny"))', 1);
   await count('.theme-tile.on[data-theme="default"]', 1);
   await count('.swatches.theme-off', 1);
   await viewTop('h2', 'Wygląd');
@@ -1571,7 +1571,7 @@ async function main() {
   await page.evaluate(() => window.__feed({ season: null })); // „Zwykły” in the panel, or 6 January
   await count('html[data-theme]', 0);
   await count('#theme-bg', 0);
-  await count('.set-row:has(.txt > b:text-is("Motyw świąteczny"))', 0);
+  await count('.set-row:has(.txt > b:has-text("Motyw świąteczny"))', 0);
   await noToasts();
 
   // Automatic world backups and the cloud in Ustawienia and Światy.

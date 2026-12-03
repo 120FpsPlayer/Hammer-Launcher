@@ -1,0 +1,40 @@
+  <section class="page-top" aria-labelledby="page-h">
+    <div class="page-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow">Społeczność</p>
+      <h1 id="page-h">Ranking FPS</h1>
+      <p class="sub">Wyniki testu FPS z&nbsp;Hammer Launchera, wysłane przez graczy. Sprawdź, ile klatek ma Minecraft na Twojej karcie graficznej – test zrobisz w&nbsp;launcherze: Optymalizacja → Test FPS → „Wyślij do rankingu”.</p>
+    </div>
+  </section>
+
+  <section class="section first" aria-label="Ranking FPS">
+    <div class="wrap rank-page" id="ranking">
+      <div class="rank-stats" id="rank-stats" aria-live="polite"></div>
+      <div class="rank-layout">
+        <aside class="rank-cards reveal" aria-labelledby="rank-cards-h">
+          <h2 id="rank-cards-h"><svg class="ico" aria-hidden="true"><use href="#i-gauge"/></svg>Karty graficzne</h2>
+          <p class="muted small">Najczęściej testowane – mediana FPS wszystkich wyników na danej karcie. Kliknij kartę, żeby zobaczyć jej graczy.</p>
+          <ol class="rank-card-list" id="rank-card-list"></ol>
+        </aside>
+        <div class="rank-main reveal">
+          <div class="rank-tools">
+            <label for="rank-gpu">Karta</label>
+            <select id="rank-gpu"><option value="">Wszystkie karty</option></select>
+          </div>
+          <div class="rank-table-wrap">
+            <table class="rank-table" id="rank-table">
+              <thead><tr><th scope="col">#</th><th scope="col">Gracz</th><th scope="col">Karta graficzna</th><th scope="col" class="num">Średnio FPS</th><th scope="col" class="num">1% low</th><th scope="col" class="opt">Minecraft</th><th scope="col" class="opt">Render</th></tr></thead>
+              <tbody id="rank-body"></tbody>
+            </table>
+          </div>
+          <div class="empty-card" id="rank-empty" hidden>
+            <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-gauge"/></svg></span>
+            <h2>Jeszcze nikt nie wysłał wyniku</h2>
+            <p>Bądź pierwszy: w&nbsp;Hammer Launcherze otwórz Optymalizacja → Test FPS, a&nbsp;po teście kliknij „Wyślij do rankingu”.</p>
+            <div class="cta center"><a class="btn primary" href="{{home}}">Pobierz Hammer Launcher</a></div>
+          </div>
+        </div>
+      </div>
+      <p class="rank-note"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>Wyniki wysyłają sami gracze z&nbsp;launchera – każdy w&nbsp;swoim świecie, na swoich ustawieniach i&nbsp;wersji Minecrafta. Traktuj ranking jako orientację, nie pomiar laboratoryjny. Liczy się najlepszy wynik gracza na danej karcie; widoczny jest nick Minecraft, karta i&nbsp;FPS.</p>
+    </div>
+  </section>

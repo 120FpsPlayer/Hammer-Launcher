@@ -243,7 +243,7 @@ test('„Start od zera”: a copy first, then every trace of the tests goes – 
   assert.equal(done.status, 200, JSON.stringify(done.body));
   assert.match(done.body.folder, /^kopia-przed-startem-\d{4}-\d{2}-\d{2}-\d{4}$/);
   assert.deepEqual(backups(), [done.body.folder]);
-  assert.deepEqual(done.body.before, { downloads: 3, launches: 1, releases: 3, people: 1, orders: 1, users: Object.keys(web.users).length, sessions: Object.keys(web.sessions).length, referrals: 2, messages: 1, cloud: 1, capes: 1, cosmetics: 1, tickets: 3, invites: 1, plusCodes: 1, giveaways: 1, activity: 1 });
+  assert.deepEqual(done.body.before, { downloads: 3, launches: 1, releases: 3, people: 1, orders: 1, users: Object.keys(web.users).length, sessions: Object.keys(web.sessions).length, referrals: 2, messages: 1, cloud: 1, capes: 1, cosmetics: 1, tickets: 3, invites: 1, plusCodes: 1, giveaways: 1, activity: 1, players: 0, friends: 0, ranking: 0, reports: 0, gallery: 0 });
 
   // The copy: both files exactly as they were (byte for byte) – putting them back undoes everything.
   const dir = path.join(db.dataDir, done.body.folder);

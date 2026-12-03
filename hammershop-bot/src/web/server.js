@@ -52,6 +52,7 @@ const store = require('./store');
 const stripe = require('./stripe');
 const discord = require('./discord');
 const launcher = require('./launcher');
+const community = require('./community');
 const admin = require('./admin');
 const releases = require('./releases');
 const referrals = require('./referrals');
@@ -760,7 +761,7 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://local');
   const p = url.pathname;
   // Hammer Launcher: featured servers, Hammer+ cloud sync and capes (src/web/launcher.js).
-  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, welcome: launcherWelcome });
+  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, welcome: launcherWelcome, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture) });
   // The admin panel (src/web/admin.js).
   if (p.startsWith(admin.PREFIX)) {
     return admin.api(req, res, url, {
@@ -775,6 +776,19 @@ async function handle(req, res) {
   if (!p.startsWith('/api/shop/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Niedozwolona metoda');
     if (p === '/join' || p === '/join/') return launcher.join(req, res, url, { send }); // "join this server" links → the launcher
+    // The launcher's community on the website: the FPS ranking and the gallery (src/web/community.js) – public.
+    if (p === '/api/community/ranking' || p === '/api/community/gallery') {
+      if (limited(req, 'community', 120)) return fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');
+      const body = p.endsWith('ranking') ? community.publicRanking(url.searchParams.get('gpu') ?? '') : community.publicGallery(url.searchParams.get('before'));
+      return send(res, 200, body, { 'cache-control': 'public, max-age=60' });
+    }
+    if (p.startsWith('/galeria/img/')) {
+      const file = community.publicPictureFile(p.slice('/galeria/img/'.length));
+      if (!file) return fail(res, 404, 'Nie znaleziono');
+      res.writeHead(200, { ...HEADERS, 'content-type': TYPES[path.extname(file)], 'cache-control': 'public, max-age=86400', 'content-length': fs.statSync(file).size, 'content-security-policy': "default-src 'none'" });
+      if (req.method === 'HEAD') return res.end();
+      return sendFile(res, file);
+    }
     // Hammer Launcher's installer: the download button, and the feed its own updater reads (src/web/releases.js).
     if (p === '/download' || p === '/download/') return download(req, res);
     // „Zaproś znajomego”: a personal link (src/web/referrals.js).

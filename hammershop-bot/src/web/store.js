@@ -116,6 +116,7 @@ function load() {
     if (Array.isArray(raw.messages)) state.messages = raw.messages; // the contact form's messages – see their block below
     if (Array.isArray(raw.roadmap?.items)) state.roadmap = raw.roadmap; // the panel's „Plany” – see its block below
     if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
+    if (raw.community && typeof raw.community === 'object') state.community = raw.community; // the launcher's community – see its block below
   }
   // Old sessions out.
   const now = Date.now();
@@ -745,8 +746,8 @@ function backupBeforeStart(now = Date.now()) {
 /**
  * The website's part of „Start od zera”: what the test weeks left goes – every statistic (as „Wyzeruj statystyki”),
  * the orders, „Zaproś znajomego” (links, who referred whom, rewards, balances), the contact form's messages, the
- * Hammer+ cloud copies, the capes and cosmetics, and every account and session (everybody signs in again – the owner
- * too). What the owner set up stays: news, the alert bar, the releases and their files, the Hammer+ price list, the
+ * Hammer+ cloud copies, the capes and cosmetics, the launcher's community (friends, the FPS ranking, bug reports, the
+ * gallery and its pictures' entries), and every account and session (everybody signs in again – the owner too). What the owner set up stays: news, the alert bar, the releases and their files, the Hammer+ price list, the
  * roadmap, the announcements' history. Written to the disk at once. → how many of each there were.
  */
 function startOver() {
@@ -758,9 +759,13 @@ function startOver() {
     referrals: count(state.referrals?.people), messages: (state.messages ?? []).length,
     cloud: count(state.cloud), capes: count(state.capes), cosmetics: count(state.cosmetics),
   };
+  const people = state.community ?? {};
+  Object.assign(before, { players: count(people.players), friends: count(people.friends), ranking: count(people.ranking), reports: (people.reports ?? []).length, gallery: (people.gallery ?? []).length });
   Object.assign(state, { users: {}, sessions: {}, orders: {}, cloud: {}, capes: {}, referrals: null });
   delete state.cosmetics;
   delete state.messages;
+  // the launcher's community starts empty too – only its signing secret stays (the launchers' sessions keep working)
+  if (state.community) state.community = { secret: state.community.secret };
   flushSoon();
   return before;
 }
@@ -844,3 +849,32 @@ function setRoadmap(items, by) {
 }
 const roadmapId = () => newId('plan');
 Object.assign(module.exports, { roadmap, setRoadmap, roadmapId });
+
+// ── Hammer Launcher's community (src/web/community.js): sessions, friends, the FPS ranking, bug reports, the gallery ──
+/*
+ * community = {
+ *   secret     signs the launcher's sessions (src/web/launcherSession.js) – made once, kept by „Start od zera”
+ *   players    { mc: { name, seen (ms) } } – Minecraft accounts that signed in to the community from a launcher
+ *   friends    { mc: { friends: { mc: since }, incoming: { mc: at }, outgoing: { mc: at }, hidden? } }
+ *   ranking    { "<mc>:<gpu key>": { mc, name, gpu, gpuKey, cpu, ramGb, mc version, loader, preset, avg, low1, at } }
+ *   reports    [{ id, mc, name, text, … }] – „Zgłoś błąd”, newest first
+ *   links      { mc: discordUserId } – who confirmed on Discord that a launcher account is theirs (bug reports)
+ *   gallery    [{ id, mc, name, title, file, width, height, state ('pending'|'approved'|'rejected'), at, … }]
+ *   blocked    { mc: { at, by, reason } } – accounts the team shut out of the community (uploads, reports, invites)
+ * } – the key is there once anybody used any of it. Pictures of the gallery are files in data/gallery/.
+ */
+const community = () => (state.community ??= {});
+function communitySecret() {
+  const c = community();
+  if (typeof c.secret !== 'string' || c.secret.length < 32) {
+    c.secret = crypto.randomBytes(32).toString('hex');
+    save();
+  }
+  return c.secret;
+}
+/** One part of the community (created empty the first time): community.<key>. */
+const communityPart = (key, empty) => (community()[key] ??= empty());
+/** Written soon (a change somebody asked for) / a bit later (counters, „last seen”). */
+const communitySave = () => save();
+const communitySaveLater = () => saveLater();
+Object.assign(module.exports, { communitySecret, communityPart, communitySave, communitySaveLater });

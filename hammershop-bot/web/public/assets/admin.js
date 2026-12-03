@@ -1,4 +1,4 @@
-/* The admin panel: news, Discord announcements, the #plany card, the alert bar, launcher releases, Hammer+, featured servers, partnerships, orders, contact messages, the resets – over /api/admin/. */
+/* The admin panel: news, Discord announcements, the #plany card, the alert bar, launcher releases, Hammer+, featured servers, partnerships, the launcher's community, orders, contact messages, the resets – over /api/admin/. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -882,6 +882,90 @@
     var cls = m.state === 'sent' ? 'ok' : m.state === 'pending' ? '' : 'bad';
     return el('div', { class: 'mail-line small ' + cls, title: m.reason || '', text: (who === 'buyer' ? 'e-mail do kupującego: ' : 'e-mail do Ciebie: ') + text });
   }
+  // ── Społeczność: the launcher's gallery (approve / reject the waiting pictures), the FPS ranking, blocked accounts ──
+  (function () {
+    if (!$('tab-spolecznosc')) return;
+    var view = { state: 'pending', q: '' };
+    var when = function (at) { return new Date(at).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
+    var query = function () { return 'community?state=' + view.state + '&q=' + encodeURIComponent(view.q); };
+    var block = function (mc, name, on) {
+      var go = function () { return api('PUT', 'community/blocked/' + mc, { blocked: on }).then(draw).then(function () { toast(on ? 'Konto zablokowane.' : 'Konto odblokowane.'); }).catch(oops); };
+      if (!on) return go();
+      confirmBox('Zablokować ' + (name || 'to konto') + '?', 'Nie wyśle już zrzutu, zgłoszenia ani zaproszenia, a jego wyniki i zrzuty znikną ze strony. Możesz to cofnąć.').then(function (yes) { if (yes) go(); });
+    };
+    function draw(r) {
+      var stats = $('community-stats');
+      stats.textContent = '';
+      var o = r.overview;
+      [['Graczy w społeczności', o.players], ['Teraz w launcherze', o.online], ['Par znajomych', o.friendships], ['Wyników w rankingu', o.ranking], ['Zgłoszeń błędów', o.reports]].forEach(function (x) {
+        stats.appendChild(el('span', { class: 'pill' }, [x[0] + ': ', el('b', { text: String(x[1]) })]));
+      });
+      var count = $('community-count');
+      count.textContent = String(r.gallery.counts.pending || '');
+      count.hidden = !r.gallery.counts.pending;
+      Array.prototype.forEach.call(document.querySelectorAll('#gallery-states button'), function (b) {
+        var n = r.gallery.counts[b.getAttribute('data-state')] || 0;
+        b.setAttribute('aria-pressed', String(b.getAttribute('data-state') === view.state));
+        b.textContent = b.textContent.replace(/ \(\d+\)$/, '') + ' (' + n + ')';
+      });
+      var list = $('gallery-list');
+      list.textContent = '';
+      r.gallery.pictures.forEach(function (p) {
+        var decide = function (state) { return function () { api('PUT', 'community/picture/' + p.id, { state: state }).then(draw).then(function () { toast(state === 'approved' ? 'Zrzut jest na stronie.' : 'Zrzut odrzucony.'); }).catch(oops); }; };
+        var img = el('img', { src: '/api/admin/community/picture/' + p.id, alt: p.title, loading: 'lazy' });
+        list.appendChild(el('figure', { class: 'picture' }, [
+          el('a', { href: '/api/admin/community/picture/' + p.id, target: '_blank', rel: 'noopener' }, [img]),
+          el('figcaption', {}, [
+            el('b', { text: p.title }),
+            el('span', { class: 'small soft', text: (p.name || '?') + (p.world ? ' · ' + p.world : '') + ' · ' + p.width + '×' + p.height + ' · ' + when(p.at) }),
+            p.blocked ? el('span', { class: 'pill', text: 'konto zablokowane' }) : null,
+            el('div', { class: 'row' }, [
+              p.state !== 'approved' ? el('button', { class: 'btn small primary', type: 'button', text: 'Zatwierdź', onclick: decide('approved') }) : null,
+              p.state !== 'rejected' ? el('button', { class: 'btn small', type: 'button', text: 'Odrzuć', onclick: decide('rejected') }) : null,
+              el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
+                confirmBox('Usunąć ten zrzut?', '„' + p.title + '” zniknie na dobre – razem z plikiem.').then(function (yes) { if (yes) api('DELETE', 'community/picture/' + p.id).then(draw).catch(oops); });
+              } }),
+              p.blocked ? null : el('button', { class: 'btn small danger', type: 'button', text: 'Zablokuj konto', onclick: function () { block(p.mc, p.name, true); } }),
+            ]),
+          ]),
+        ]));
+      });
+      if (!r.gallery.pictures.length) list.appendChild(el('p', { class: 'empty', text: view.state === 'pending' ? 'Nic nie czeka na sprawdzenie.' : 'Pusto.' }));
+      var ranking = $('ranking-list');
+      ranking.textContent = '';
+      r.ranking.slice(0, 60).forEach(function (e) {
+        ranking.appendChild(el('div', { class: 'item' }, [
+          el('div', { class: 'row' }, [el('span', { class: 'title grow', text: (e.name || '?') + ' · ' + e.avg + ' FPS' }), el('span', { class: 'small soft', text: '1% low ' + e.low1 })]),
+          el('div', { class: 'body', text: e.gpu + (e.version ? ' · Minecraft ' + e.version : '') + (e.renderDistance ? ' · render ' + e.renderDistance : '') + ' · ' + when(e.at) }),
+          el('div', { class: 'row' }, [
+            el('button', { class: 'btn small danger', type: 'button', text: 'Usuń wynik', onclick: function () { api('DELETE', 'community/ranking/' + encodeURIComponent(e.id)).then(draw).catch(oops); } }),
+            e.blocked ? null : el('button', { class: 'btn small', type: 'button', text: 'Zablokuj konto', onclick: function () { block(e.mc, e.name, true); } }),
+          ]),
+        ]));
+      });
+      if (!r.ranking.length) ranking.appendChild(el('p', { class: 'empty', text: view.q ? 'Nic nie pasuje.' : 'Nikt jeszcze nie wysłał wyniku.' }));
+      var blocked = $('blocked-list');
+      blocked.textContent = '';
+      r.blocked.forEach(function (b) {
+        blocked.appendChild(el('div', { class: 'item' }, [
+          el('div', { class: 'row' }, [el('span', { class: 'title grow', text: b.name || b.mc }), el('span', { class: 'small soft', text: when(b.at) })]),
+          b.reason ? el('div', { class: 'body', text: b.reason }) : null,
+          el('div', { class: 'row' }, [el('button', { class: 'btn small', type: 'button', text: 'Odblokuj', onclick: function () { block(b.mc, b.name, false); } })]),
+        ]));
+      });
+      if (!r.blocked.length) blocked.appendChild(el('p', { class: 'empty', text: 'Nikt nie jest zablokowany.' }));
+    }
+    loaders.spolecznosc = function () { return api('GET', query()).then(draw); };
+    Array.prototype.forEach.call(document.querySelectorAll('#gallery-states button'), function (b) {
+      b.addEventListener('click', function () { view.state = b.getAttribute('data-state'); loaders.spolecznosc().catch(oops); });
+    });
+    var searchTimer = null;
+    $('ranking-q').addEventListener('input', function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { view.q = $('ranking-q').value.trim(); loaders.spolecznosc().catch(oops); }, 300);
+    });
+  })();
+
   loaders.zamowienia = function () {
     return api('GET', 'orders').then(function (r) {
       var list = $('orders-list');
