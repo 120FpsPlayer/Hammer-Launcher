@@ -43,6 +43,7 @@ function information(x, build) {
         `> ${x.E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer\n` +
         `> ${x.E('box')} **Ponad tysiąc modów** – mody, paczki, tekstury i shadery z Modrinth\n` +
         `> ${x.E('sparkles')} **Hammer Client w grze** – własne menu, edytor HUD, waypointy i zoom\n` +
+        `> ${x.E('group')} **Znajomi i wspólna gra** – widać, kto gra, a do jego świata dołączasz jednym kliknięciem, bez serwera\n` +
         `> ${x.E('refresh')} **Aktualizuje się sam** – nowe wersje ogłaszamy na ${x.ch('updates')}\n` +
         '-# Wersja beta · za darmo · Windows 10 i 11 · potrzebny oryginalny Minecraft: Java Edition',
     ),
@@ -246,7 +247,9 @@ function bugs(x) {
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
-      '### Co nam najbardziej pomaga\n' +
+      '### Najszybciej: z launchera\n' +
+        '> Kliknij **Zgłoś błąd** pod menu po lewej (albo w **Konsoli**, albo w komunikacie po crashu gry). Launcher sam dołączy wersje, dane komputera i logi bez danych logowania, a my otworzymy Ci ticket – jeśli podasz swoją nazwę na Discordzie, bot najpierw zapyta Cię w DM, czy to Ty.\n' +
+        '### Piszesz tutaj? Co nam najbardziej pomaga\n' +
         '> **1.** Wersja launchera (lewy dolny róg okna) oraz wersja Minecrafta i loader instancji\n' +
         '> **2.** Co robisz **krok po kroku** i co się wtedy dzieje\n' +
         '> **3.** Log: w launcherze **Konsola → Wyślij logi** – wklej link, który dostaniesz\n' +
