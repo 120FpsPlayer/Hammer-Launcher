@@ -630,6 +630,53 @@ function mock() {
         summary: { mods: opts?.mods ? { installed: ['ModernFix', 'Entity Culling', 'ImmediatelyFast', 'Dynamic FPS', ...(opts.turbo ? ['C2ME', 'ScalableLux'] : [])], already: 3, missing: ['Krypton'] } : null, memoryMb: 4096, memoryAuto: true, jvmPreset: 'recommended', javaMajor: 21, optionsPreset: opts?.optionsPreset ? { key: opts.optionsPreset, label: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' }[opts.optionsPreset], maxFps: { low: 120, fps: 260, balanced: 144, quality: 260 }[opts.optionsPreset], vsync: opts.optionsPreset === 'quality', refreshHz: 144 } : null, priority: 'above_normal', turbo: Boolean(opts?.turbo), shaders: Boolean(opts?.shaders) },
       }),
     },
+    // „Shadery dopasowane do komputera”: the RTX 3060 of the preview → Complementary Reimagined (src/main/shaders.js).
+    shaders: (() => {
+      const packs = [
+        { slug: 'makeup-ultra-fast-shaders', name: 'MakeUp – Ultra Fast', tier: 'light', why: 'Najlżejsza z tych paczek – każdy efekt (cienie, chmury, odbicia) można wyłączyć.', version: '9.4c', file: 'MakeUp-UltraFast-9.4c.zip' },
+        { slug: 'complementary-reimagined', name: 'Complementary Reimagined', tier: 'medium', why: 'Najpopularniejsza paczka: wygląda jak Minecraft, tylko ładniej. Ma profile od „Potato” do „Ultra”.', version: 'r5.5.1', file: 'ComplementaryReimagined_r5.5.1.zip' },
+        { slug: 'bsl-shaders', name: 'BSL Shaders', tier: 'medium', why: 'Klasyka: jasne, kolorowe światło i miękkie cienie.', version: 'v10.0', file: 'BSL_v10.0.zip' },
+        { slug: 'photon-shader', name: 'Photon', tier: 'heavy', why: 'Półrealistyczne niebo, chmury, mgła i światło.', version: 'v1.2a', file: 'photon_v1.2a.zip' },
+        { slug: 'solas-shader', name: 'Solas', tier: 'heavy', why: 'Baśniowy styl z kolorowym światłem.', version: 'v3.4', file: 'Solas_v3.4.zip' },
+      ];
+      const set = {}; // instance id → { slug, enabled }
+      const have = new Set(); // packs in shaderpacks/
+      let iris = false;
+      const current = (id) => {
+        const p = packs.find((x) => x.slug === set[id]?.slug);
+        return p ? { file: p.file, title: p.name, slug: p.slug, enabled: set[id].enabled, present: true, removable: true } : null;
+      };
+      const loaderNote = { vanilla: 'Shadery potrzebują moda Iris, a on działa z loaderem Fabric, Quilt albo NeoForge. Zmień loader instancji, żeby je włączyć.', forge: 'Iris nie działa z Forge – shadery jednym kliknięciem działają w instancjach Fabric, Quilt i NeoForge. Na Forge shadery daje mod Oculus (Mody → Zestawy → Shadery), a paczkę wybiera się wtedy w grze.' };
+      return {
+        info: async (id) => {
+          await wait(120);
+          const i = instances.find((x) => x.id === id) ?? instances[0];
+          const base = { suggestion: { tier: 'medium', pack: 'complementary-reimagined', card: 'NVIDIA GeForce RTX 3060', kind: 'highend', apple: false, why: 'Karta dedykowana – to dobry poziom na popularne, dobrze zoptymalizowane paczki.' }, tiers: [{ key: 'light', label: 'Lekkie' }, { key: 'medium', label: 'Średnie' }, { key: 'heavy', label: 'Ciężkie' }], packs: [], iris: null, current: null };
+          if (loaderNote[i.loader]) return { ...base, supported: false, reason: 'loader', note: loaderNote[i.loader] };
+          return { ...base, supported: true, reason: null, note: null, iris: { installed: iris, version: '1.8.8+1.21.1' }, packs: packs.map(({ file, ...p }) => ({ ...p, available: true, error: false, installed: have.has(p.slug), blocked: null })), current: current(id) };
+        },
+        apply: async (id, opts) => {
+          await wait(300);
+          const p = packs.find((x) => x.slug === opts?.slug);
+          const installed = iris ? [] : ['Iris Shaders', 'Sodium'];
+          iris = true;
+          have.add(p.slug);
+          set[id] = { slug: p.slug, enabled: true };
+          return { pack: { slug: p.slug, name: p.name, file: p.file, version: p.version }, installed, skipped: [], warnings: [] };
+        },
+        enable: async (id, on) => {
+          if (on && !set[id]) throw new Error('Najpierw wybierz paczkę shaderów i kliknij „Zainstaluj i włącz”.');
+          if (set[id]) set[id].enabled = Boolean(on);
+          return current(id);
+        },
+        remove: async (id) => {
+          const c = current(id);
+          have.delete(c.slug);
+          delete set[id];
+          return { title: c.title, file: c.file };
+        },
+      };
+    })(),
     servers: {
       list: async (id) => (await wait(), serverList(id)),
       official: async () => ({ available: true }),
@@ -1201,6 +1248,56 @@ async function main() {
   await page.waitForTimeout(400);
   await viewTop('h2', 'Flagi Javy');
   await shot('26-optymalizacja-java8');
+  // Shadery dopasowane do komputera: why there are none on vanilla and Forge; the card with the pack proposed for the
+  // RTX 3060; another pack installed and switched on; switched off; removed; the small window.
+  const shaderTop = () => viewTop('h2', 'Shadery dopasowane do komputera');
+  const shaderBottom = () =>
+    page.locator('.shader-card').evaluate((el) => {
+      const view = document.getElementById('view');
+      view.style.scrollBehavior = 'auto';
+      view.scrollTop += el.getBoundingClientRect().bottom - view.getBoundingClientRect().bottom + 16;
+      view.style.scrollBehavior = '';
+    });
+  await shaderTop();
+  await count('.shader-card .cloud-note .btn', 1);
+  await shot('26b-shadery-vanilla');
+  await page.evaluate(() => HS.state.selectInstance('survival'));
+  await page.waitForTimeout(400);
+  await shaderTop();
+  await count('.shader-card .cloud-note .btn', 1);
+  await shot('26c-shadery-forge');
+  await page.evaluate(() => HS.state.selectInstance('hammershop'));
+  await page.waitForTimeout(400);
+  await noToasts();
+  await shaderTop();
+  await count('.shader-packs .preset', 5);
+  await count('.shader-packs .preset.on', 1);
+  await count('.shader-now.off', 1);
+  await shot('26d-shadery');
+  await page.locator('.shader-packs .preset', { hasText: 'BSL Shaders' }).click();
+  await page.locator('.shader-acts .btn.primary').click();
+  await page.waitForTimeout(700);
+  await shaderBottom();
+  await count('.shader-now:not(.off)', 1);
+  await count('.shader-acts .btn', 3);
+  await shot('26e-shadery-wlaczone');
+  await noToasts();
+  await page.locator('.shader-acts .btn', { hasText: 'Wyłącz shadery' }).click();
+  await page.waitForTimeout(400);
+  await shaderBottom();
+  await count('.shader-now.off', 1);
+  await shot('26f-shadery-wylaczone');
+  await noToasts();
+  await page.locator('.shader-acts .btn', { hasText: 'Usuń paczkę' }).click();
+  await shot('26g-shadery-usun-pytanie');
+  await confirm();
+  await page.waitForTimeout(400);
+  await count('.shader-acts .btn', 1);
+  await page.setViewportSize({ width: 1040, height: 660 });
+  await shaderTop();
+  await shot('26h-shadery-male-okno');
+  await page.setViewportSize({ width: 1240, height: 780 });
+  await noToasts();
   await page.evaluate(() => HS.state.selectInstance('hammershop'));
 
   /* ── Mody → Zestawy ── */

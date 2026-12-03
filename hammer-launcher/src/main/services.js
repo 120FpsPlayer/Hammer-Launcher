@@ -19,6 +19,7 @@ const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
 const { createModpacks } = require('./modpacks');
 const { createOptimizer, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, OPTION_PRESETS } = require('./optimizer');
+const { createShaders } = require('./shaders');
 const { createProgress } = require('./progress');
 const { ping } = require('./serverping');
 const { createNewsFeed, alertVisible, closeAlert, newestAt } = require('./news');
@@ -155,6 +156,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const content = createContent({ modrinth, fetchFn });
   const modpacks = createModpacks({ modrinth, instances, fetchFn });
   const optimizer = createOptimizer({ modrinth, content });
+  const shaders = createShaders({ modrinth, content });
   const bundles = createBundles({ modrinth, content });
   const skinStore = createSkins({ dir: path.join(root, 'skins'), fetchFn, t, limit: () => (plus.status().active ? PLUS_LIBRARY : MAX_LIBRARY) });
   const games = new GameManager(launchFn ? { launchFn } : {});
@@ -688,6 +690,21 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       shaders: withMods && shaders,
     };
     return { ...result, summary };
+  }
+
+  /**
+   * „Shadery dopasowane do komputera” changes iris.properties and may install Iris and Sodium: never under a running
+   * game (Iris reads its settings when the game starts), and – like „Zoptymalizuj wszystko” – one install per instance.
+   */
+  async function shaderTask(instanceId, fn) {
+    const instance = idle(instanceId, 'Iris czyta ustawienia shaderów przy starcie gry');
+    if (optimizing.has(instance.id) || contentTasks.has(instance.id)) throw new Error('Poczekaj, aż skończy się poprzednia instalacja modów.');
+    optimizing.add(instance.id);
+    try {
+      return await fn(instance);
+    } finally {
+      optimizing.delete(instance.id);
+    }
   }
 
   /** Changes that the running game would overwrite or trip over wait until it is closed. */
@@ -1433,6 +1450,19 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     launch,
     optimizerInfo,
     applyOptimization,
+    /** „Shadery dopasowane do komputera” (Optymalizacja) – a pack picked for the graphics card, see shaders.js. */
+    shaders: {
+      info: async (id) => shaders.info(need(id), systemInfo(gpuInfo(), display())),
+      apply: (id, opts) => shaderTask(id, (instance) => shaders.apply(instance, { slug: opts?.slug, system: systemInfo(gpuInfo(), display()), onProgress: (p) => emit('task:progress', { instanceId: instance.id, ...p }) })),
+      setEnabled: (id, enabled) => shaderTask(id, async (instance) => shaders.setEnabled(instance, Boolean(enabled))),
+      remove: (id) =>
+        shaderTask(id, async (instance) => {
+          const res = shaders.remove(instance);
+          const left = updateWatch.items(instance.id).filter((u) => !(u.type === 'shader' && u.file === res.file)); // nothing to update any more
+          if (left.length !== updateWatch.items(instance.id).length) updateWatch.set(instance.id, left);
+          return res;
+        }),
+    },
     ping: (address) => ping(address),
     /** Aktualności and the message bar – from the shop's /news (or newsUrl), else the built-in tips. Nothing here throws. */
     news: {

@@ -194,14 +194,15 @@ async function mapLimit(items, limit, fn) {
 /**
  * Looks a list of catalogue entries up on Modrinth for one instance:
  * [{ ...entry, available, installed, version: { id, projectId, number } | null, error? }].
- * `type` of an entry (mod by default; shader, resourcepack) decides which loaders are asked for.
+ * `type` of an entry (mod by default; shader, resourcepack) decides which loaders are asked for – or its own
+ * `loaders`, when it needs fewer (the shader packs of shaders.js: builds for Iris only).
  * Throws only when not a single lookup worked (no connection) – one mod failing never hides the rest.
  */
 async function resolveMods({ modrinth, content, instance, items }) {
   const have = content.installedProjects(instance);
   let lastError = null;
   const found = await mapLimit(items, 4, async (m) => {
-    const loaders = loadersFor(m.type ?? 'mod', instance.loader);
+    const loaders = m.loaders ?? loadersFor(m.type ?? 'mod', instance.loader);
     try {
       const version = pickVersion(await modrinth.versions(m.slug, { loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders });
       return { ...m, available: Boolean(version), version: version ? { id: version.id, projectId: version.project_id, number: version.version_number } : null, installed: Boolean(version && have.has(version.project_id)) };

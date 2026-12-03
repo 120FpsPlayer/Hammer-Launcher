@@ -163,7 +163,7 @@ function createPreviewLanguage({ lang = 'pl', collect = false, compare = null, o
   /** The English text of a Polish text (the first reading) – for the checks of the steps. */
   const T = (text) => variants(text)[0];
 
-  /** Translates the Polish texts inside the selectors of the steps (hasText, :has-text(), [title="…"]…). */
+  /** Translates the Polish texts inside the selectors of the steps (hasText, :has-text(), :text-is(), [title="…"]…). */
   function patch(page) {
     if (!english) return;
     const selector = (sel) =>
@@ -174,8 +174,8 @@ function createPreviewLanguage({ lang = 'pl', collect = false, compare = null, o
               const v = variants(value).map((x) => `[${attr}="${x}"]`);
               return v.length > 1 ? `:is(${v.join(',')})` : v[0];
             })
-            .replace(/:has-text\("([^"]*)"\)/g, (m, value) => {
-              const v = variants(value).map((x) => `:has-text("${x}")`);
+            .replace(/:(has-text|text-is)\("([^"]*)"\)/g, (m, fn, value) => {
+              const v = variants(value).map((x) => `:${fn}("${x}")`);
               return v.length > 1 ? `:is(${v.join(',')})` : v[0];
             });
     const options = (o) => {
