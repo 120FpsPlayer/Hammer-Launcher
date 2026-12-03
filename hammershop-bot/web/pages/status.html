@@ -1,0 +1,47 @@
+  <section class="page-top" aria-labelledby="page-h">
+    <div class="page-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg>Status</p>
+      <h1 id="page-h">Status usług</h1>
+      <p class="sub">Hammer Launcher loguje Cię przez Microsoft, pobiera Minecrafta i&nbsp;Javę od Mojang, a&nbsp;mody z&nbsp;Modrinth. Tutaj widzisz, czy te usługi teraz działają – sprawdzamy je co 2–3 minuty.</p>
+    </div>
+  </section>
+
+  <section class="section first" aria-label="Stan usług">
+    <div class="wrap status-page">
+      <div class="status-now" id="status-now" data-state="loading" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span>
+        <div class="status-now-text">
+          <h2 id="status-title">Sprawdzamy…</h2>
+          <p id="status-note">Wczytujemy aktualny stan usług.</p>
+        </div>
+      </div>
+      <noscript><p class="notice">Włącz JavaScript, żeby zobaczyć aktualny stan usług.</p></noscript>
+      <div class="status-list" id="status-list"></div>
+      <p class="status-legend" aria-hidden="true"><span><i class="ok"></i>działa</span><span><i class="slow"></i>wolno albo krótkie przerwy</span><span><i class="bad"></i>awaria</span><span><i></i>brak danych</span></p>
+
+      <section class="status-incidents" aria-labelledby="incidents-h">
+        <h2 id="incidents-h">Ostatnie awarie</h2>
+        <ol class="incident-list" id="status-incidents"></ol>
+        <p class="status-empty" id="status-no-incidents" hidden>Nie było żadnej awarii – wszystko działało bez przerw.</p>
+      </section>
+
+      <div class="status-help">
+        <a class="go-card" href="{{base}}/pomoc">
+          <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg></span>
+          <span class="go-text"><b>Tu wszystko działa, a&nbsp;launcher nie?</b><span>Problem jest najpewniej po Twojej stronie – zajrzyj do częstych pytań.</span></span>
+          <span class="go-arrow" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+        </a>
+        <a class="go-card" href="#" data-discord target="_blank" rel="noopener" hidden>
+          <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg></span>
+          <span class="go-text"><b>Discord</b><span>Przy awarii bot sam pisze na kanale #status – i&nbsp;znowu, gdy wszystko działa.</span></span>
+          <span class="go-arrow" aria-hidden="true"><svg class="ico"><use href="#i-external"/></svg></span>
+        </a>
+        <a class="go-card" href="{{base}}/kontakt">
+          <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg></span>
+          <span class="go-text"><b>Kontakt</b><span>Napisz do nas – odpiszemy na Twój e-mail.</span></span>
+          <span class="go-arrow" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+        </a>
+      </div>
+    </div>
+  </section>

@@ -40,6 +40,9 @@
  *
  * The admin panel is /admin (web/public/admin.html) with its API under /api/admin/ – see src/web/admin.js. The partners'
  * logos it uploads (Hammer Launcher's site) are served from /partnerzy/logo/<name> (src/lib/partnerLogo.js).
+ *
+ * GET /api/status (Hammer Launcher's site): „Status usług” – are Microsoft's sign-in, Mojang's downloads, Modrinth and
+ * Fabric working, with 7 days of history; the /status page draws it (src/web/status.js).
  */
 
 const http = require('node:http');
@@ -57,6 +60,7 @@ const releases = require('./releases');
 const referrals = require('./referrals');
 const contact = require('./contact');
 const pages = require('./pages');
+const serviceStatus = require('./status');
 const plusLib = require('../lib/plus');
 const profile = require('../lib/profile');
 const config = require('../lib/config');
@@ -775,6 +779,8 @@ async function handle(req, res) {
   if (!p.startsWith('/api/shop/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Niedozwolona metoda');
     if (p === '/join' || p === '/join/') return launcher.join(req, res, url, { send }); // "join this server" links → the launcher
+    // „Status usług”: what Hammer Launcher depends on (src/web/status.js) – the /status page asks here. Its own site only.
+    if (profile.launcher && (p === '/api/status' || p === '/api/status/')) return serviceStatus.api(req, res, { send, fail, limited });
     // Hammer Launcher's installer: the download button, and the feed its own updater reads (src/web/releases.js).
     if (p === '/download' || p === '/download/') return download(req, res);
     // „Zaproś znajomego”: a personal link (src/web/referrals.js).

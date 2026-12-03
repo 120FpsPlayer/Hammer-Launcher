@@ -1008,6 +1008,15 @@ function start(c) {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
     server = null;
   });
+  // „Status usług” (src/web/status.js): Hammer Launcher's site checks Microsoft, Mojang, Modrinth and Fabric every 2–3
+  // minutes for its /status page and the Discord alarm (src/features/statusalarm.js). Started here and nowhere else:
+  // only now is web.json loaded – a round before that would save an empty status over the stored week. It stops with
+  // the server (a test that closes the site leaves no timer behind; the timers never keep the process alive anyway).
+  if (require('../lib/profile').launcher) {
+    const serviceStatus = require('../web/status');
+    serviceStatus.start();
+    server.on('close', () => serviceStatus.stop());
+  }
   server.listen(env.web.port, '0.0.0.0', () => {
     console.log(`🌐 Strona na porcie ${env.web.port}${env.web.publicUrl ? ` – ${env.web.publicUrl}` : ''}`);
     if (!env.web.publicUrl) console.warn('🌐 Strona: ustaw PUBLIC_URL w .env (adres, który otwierają ludzie) – bez niego logowanie przez Discord i płatności są wyłączone.');

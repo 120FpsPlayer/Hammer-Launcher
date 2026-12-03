@@ -114,6 +114,7 @@ function load() {
     if (raw.cosmetics) state.cosmetics = raw.cosmetics; // Dodatki – see setCosmetics
     if (Array.isArray(raw.announcements)) state.announcements = raw.announcements; // the panel's „Ogłoszenia” – see its block below
     if (Array.isArray(raw.messages)) state.messages = raw.messages; // the contact form's messages – see their block below
+    if (raw.status && typeof raw.status === 'object') state.status = raw.status; // „Status usług” – see its block below
     if (Array.isArray(raw.roadmap?.items)) state.roadmap = raw.roadmap; // the panel's „Plany” – see its block below
     if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
   }
@@ -844,3 +845,17 @@ function setRoadmap(items, by) {
 }
 const roadmapId = () => newId('plan');
 Object.assign(module.exports, { roadmap, setRoadmap, roadmapId });
+
+// ── „Status usług” (src/web/status.js): the outside services Hammer Launcher depends on, checked every few minutes ──
+/*
+ * status = { updatedAt (ms – the last counted round),
+ *            components { id: { state ('ok'|'degraded'|'down'|'unknown'), since (ms), latencyMs, checkedAt,
+ *                               history [[hour (ms / 3 600 000), ok, fail, slow]] – one bucket per hour, the last 7 days } },
+ *            incidents [{ id, component, start (ms), end (ms | null while it goes on) }] – newest first, the last 30 }
+ * – the key is there once the checks have run (Hammer Launcher's own site). „Start od zera” keeps it: it is about
+ * Microsoft's, Mojang's, Modrinth's and Fabric's servers, not about anything people did during the test weeks – and an
+ * outage that is still on keeps its Discord message (src/features/statusalarm.js).
+ */
+const statusData = () => (state.status ??= { updatedAt: null, components: {}, incidents: [] });
+/** Written soon (an outage started or ended) / within half a minute (an ordinary round). */
+Object.assign(module.exports, { statusData, statusSave: () => save(), statusSaveLater: () => saveLater() });

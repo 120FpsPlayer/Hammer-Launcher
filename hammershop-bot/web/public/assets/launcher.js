@@ -1,7 +1,7 @@
 /* One script for all the launcher's pages (web/pages/, put together by src/web/pages.js). Every part starts only when
    the page has its elements: the header (who is signed in, the menu on small screens), the download buttons (after a
    Discord sign-in), the news, Hammer+ bought by card and „Twoje kody”, „Zaproś znajomego”, the contact form, the
-   partners' „Kopiuj IP”. At the end: the look (scroll reveal, the feature tabs and clips, the three parts of the
+   partners' „Kopiuj IP”, „Status usług” (/status). At the end: the look (scroll reveal, the feature tabs and clips, the three parts of the
    Funkcje page, 3D, the theme deck). */
 (function () {
   'use strict';
@@ -795,6 +795,126 @@
     if (input && session.user && !input.value) input.value = String(session.user.name || session.user.username || '').slice(0, 60);
   }
 
+  // ── Status usług: GET /api/status (src/web/status.js – the server checks Microsoft, Mojang, Modrinth and Fabric every
+  // 2–3 minutes). The overall state on top, one card per service with its last 7 days hour by hour, the recent
+  // outages under them. Asked again every minute while the tab is in front – and right away when it comes back. ──
+  var HOUR_MS = 3600000;
+  var STATE_TEXT = { ok: 'Działa', degraded: 'Wolno', down: 'Nie działa', unknown: 'Brak danych' };
+  var clock = function (ms, withDay) {
+    var options = withDay ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' };
+    try { return new Intl.DateTimeFormat('pl-PL', options).format(new Date(ms)); } catch (e) { return new Date(ms).toLocaleString(); }
+  };
+  var sameDay = function (a, b) { return new Date(a).toDateString() === new Date(b).toDateString(); };
+  /** 3 min · 1 godz. 35 min · 2 dni 4 godz. */
+  var lasted = function (ms) {
+    var minutes = Math.max(1, Math.round(ms / 60000));
+    var days = Math.floor(minutes / 1440);
+    var hours = Math.floor((minutes % 1440) / 60);
+    var rest = minutes % 60;
+    if (days) return days + ' ' + dayWord(days) + (hours ? ' ' + hours + ' godz.' : '');
+    if (hours) return hours + ' godz.' + (rest ? ' ' + rest + ' min' : '');
+    return rest + ' min';
+  };
+  var percent = function (value) {
+    if (typeof value !== 'number') return '–';
+    try { return value.toLocaleString('pl-PL', { maximumFractionDigits: 2 }) + '%'; } catch (e) { return value + '%'; }
+  };
+  /** One hour of the bar: what it was like and its colour (no data, ok, slow, short breaks, outage). */
+  function hourCell(b) {
+    var checks = b ? b.ok + b.fail : 0;
+    if (!checks) return { cls: '', text: 'brak danych' };
+    if (b.fail * 2 >= checks) return { cls: 'bad', text: 'awaria (' + b.fail + ' z ' + checks + ' sprawdzeń bez odpowiedzi)' };
+    if (b.fail) return { cls: 'part', text: 'krótkie przerwy (' + b.fail + ' z ' + checks + ' sprawdzeń bez odpowiedzi)' };
+    if (b.slow >= 2) return { cls: 'slow', text: 'działało wolniej niż zwykle' };
+    return { cls: 'ok', text: 'działało' };
+  }
+  function statusItem(c, now) {
+    var state = STATE_TEXT[c.state] ? c.state : 'unknown';
+    var byHour = {};
+    (Array.isArray(c.history) ? c.history : []).forEach(function (b) { byHour[Math.floor(b.t / HOUR_MS)] = b; });
+    var last = Math.floor(now / HOUR_MS);
+    var bar = el('div', { class: 'uptime', role: 'img', 'aria-label': 'Ostatnie 7 dni: ' + (typeof c.uptime7d === 'number' ? percent(c.uptime7d) + ' sprawdzeń bez awarii' : 'brak danych') });
+    for (var h = last - 167; h <= last; h++) {
+      var cell = hourCell(byHour[h]);
+      var props = { title: clock(h * HOUR_MS, true) + ' – ' + cell.text };
+      if (cell.cls) props.class = cell.cls;
+      bar.appendChild(el('i', props));
+    }
+    var pill = STATE_TEXT[state] + (state === 'down' && c.since ? ' od ' + (sameDay(c.since, now) ? clock(c.since) : clock(c.since, true)) : '');
+    return el('article', { class: 'status-item', 'data-state': state }, [
+      el('div', { class: 'status-item-head' }, [
+        el('div', { class: 'status-item-text' }, [el('h3', { text: String(c.label || '') }), el('p', { text: String(c.about || '') + (c.owner ? ' · ' + c.owner : '') })]),
+        el('span', { class: 'status-pill', text: pill }),
+      ]),
+      bar,
+      el('div', { class: 'uptime-foot' }, [
+        el('span', { class: 'wide', text: '7 dni temu' }),
+        el('span', { class: 'narrow', text: '3 dni temu' }),
+        el('span', { class: 'uptime-pct', text: '24 h: ' + percent(c.uptime24h) + ' · 7 dni: ' + percent(c.uptime7d) }),
+        el('span', { text: 'teraz' }),
+      ]),
+    ]);
+  }
+  function showStatus(s) {
+    var box = $('status-now');
+    var now = Math.max(Date.now(), s.updatedAt || 0); // (a computer whose clock is behind still sees the last hour)
+    var components = Array.isArray(s.components) ? s.components : [];
+    var named = function (state) { return components.filter(function (c) { return c.state === state; }).map(function (c) { return c.label; }); };
+    var checked = s.updatedAt ? 'Ostatnie sprawdzenie: ' + clock(s.updatedAt) + ' (' + (now - s.updatedAt < 90000 ? 'przed chwilą' : lasted(now - s.updatedAt) + ' temu') + ').' : '';
+    var stale = s.updatedAt && now - s.updatedAt > 3 * (s.everyMs || 150000);
+    var state = !s.updatedAt ? 'unknown' : STATE_TEXT[s.overall] ? s.overall : 'ok';
+    var title = { ok: 'Wszystko działa', degraded: 'Niektóre usługi działają wolniej', down: 'Awaria: ' + named('down').join(', '), unknown: 'Jeszcze nie mamy danych' }[state];
+    var note = {
+      ok: 'Logowanie, pobieranie Minecrafta i Javy, mody i Fabric działają normalnie. ' + checked,
+      degraded: named('degraded').join(', ') + ' – odpowiada wolniej niż zwykle, pobieranie może potrwać dłużej. ' + checked,
+      down: 'To awaria po stronie ' + (named('down').length === 1 ? 'tej usługi' : 'tych usług') + ', nie Twojego komputera – nie reinstaluj launchera, tylko poczekaj, aż zadziała. ' + checked,
+      unknown: 'Pierwsze sprawdzenie zaraz się odbędzie – zajrzyj tu za kilka minut.',
+    }[state];
+    if (stale) note = 'Nie mamy świeżych danych – ostatnie sprawdzenie było ' + lasted(now - s.updatedAt) + ' temu, więc stan poniżej może być nieaktualny.';
+    box.setAttribute('data-state', stale ? 'unknown' : state);
+    $('status-title').textContent = title;
+    $('status-note').textContent = note;
+
+    var list = $('status-list');
+    list.textContent = '';
+    components.forEach(function (c) { list.appendChild(statusItem(c, now)); });
+
+    var incidents = Array.isArray(s.incidents) ? s.incidents : [];
+    var ol = $('status-incidents');
+    ol.textContent = '';
+    incidents.forEach(function (i) {
+      var span = i.ongoing
+        ? 'od ' + clock(i.start, true) + ' · trwa ' + lasted(i.durationMs)
+        : clock(i.start, true) + ' – ' + (sameDay(i.start, i.end) ? clock(i.end) : clock(i.end, true)) + ' · ' + lasted(i.durationMs);
+      ol.appendChild(el('li', { class: 'incident' + (i.ongoing ? ' ongoing' : '') }, [
+        el('span', { class: 'status-pill', text: i.ongoing ? 'Trwa' : 'Naprawione' }),
+        el('b', { text: String(i.label || '') }),
+        el('span', { class: 'incident-when', text: span }),
+      ]));
+    });
+    ol.hidden = !incidents.length;
+    $('status-no-incidents').hidden = Boolean(incidents.length);
+  }
+  function statusPage() {
+    var shown = false;
+    var asked = 0;
+    var load = function () {
+      asked = Date.now();
+      api('/api/status').then(function (s) {
+        shown = true;
+        showStatus(s);
+      }, function (err) {
+        if (shown) return; // (what is on the screen stays – the next minute asks again)
+        $('status-now').setAttribute('data-state', 'error');
+        $('status-title').textContent = 'Nie udało się sprawdzić stanu usług';
+        $('status-note').textContent = err.status === 429 ? 'Za dużo odświeżeń naraz – spróbuj ponownie za minutę.' : err.message;
+      });
+    };
+    load();
+    setInterval(function () { if (document.visibilityState !== 'hidden') load(); }, 60000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - asked > 30000) load(); });
+  }
+
   // ── Start ──
   function showUser() {
     var who = $('who');
@@ -830,6 +950,7 @@
   if ($('plans')) { plusForm(); codesFold(); }
   if ($('ref-out')) referralForm();
   if ($('contact-form')) contactForm();
+  if ($('status-list')) statusPage();
 
   // The installer and the news: only where a page shows them (a download button, the news, the version).
   if (downloads.length || $('news')) {

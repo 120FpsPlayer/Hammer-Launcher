@@ -279,6 +279,8 @@ function overview(h) {
     news: store.newsList().length,
     alert: publicAlert(store.getAlert(now)),
     season: season.current(store.getSeason().mode, now),
+    // „Status usług” (src/web/status.js) – Microsoft, Mojang, Modrinth, Fabric: is anything down right now? (launcher only)
+    status: profile.launcher ? require('./status').overview(now) : null,
     setup: { auth: h.authReady(), payments: h.paymentsReady(), paymentsTest: Boolean(h.paymentsReady() && h.paymentsTest?.()), webhook: h.webhookReady(), unknownProxy: h.unknownProxy?.() ?? null, publicUrl: h.publicUrl(), invitesPaused: Boolean(h.invitesPaused?.()), inviteFailing: Boolean(h.ownInviteFailing?.()) },
   };
 }

@@ -79,6 +79,7 @@ Najczęstsze problemy
 - Szkoła albo firma („brak internetu” w launcherze): launcher korzysta z systemowego proxy (HTTPS_PROXY), jeśli jest ustawione.
 - Słabe FPS: Zoptymalizuj wszystko, potem Test FPS; zamknij ciężkie programy, laptop podłącz do zasilania.
 - Nie da się zalogować do Minecrafta: czy konto Microsoft ma kupioną Java Edition i czy to właściwe konto.
+- Logowanie albo pobieranie nagle nie działa u wielu osób: może to być awaria Microsoftu, Mojang, Modrinth albo Fabric – stan widać na stronie launchera /status (hammerclient.com/status) i na kanale #📶 status, gdzie bot sam pisze przy awarii. Wtedy nie reinstalować, tylko poczekać.
 - Linków, logów i obrazków nie otworzysz – powiedz, że zespół je obejrzy, i pomóż na podstawie opisu.
 
 Hammer Client

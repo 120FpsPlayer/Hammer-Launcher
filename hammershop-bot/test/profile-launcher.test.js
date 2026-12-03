@@ -97,11 +97,11 @@ test('the profile: its own name, logo, rules and ticket types laid over the shop
 test('/build makes the Hammer Launcher server: its name, its mark as the icon, its own channels and roles – no shop', () => {
   assert.equal(guild.name, 'Hammer Launcher');
   assert.equal(path.basename(guild.iconSet), 'logo-launcher.png');
-  for (const key of ['verify', 'rules', 'welcome', 'information', 'announcements', 'roles', 'launcher', 'updates', 'news', 'roadmap', 'plus', 'faq', 'hammershop', 'partnerships', 'tickets', 'bugs', 'suggestions', 'chat', 'servers', 'giveaways', 'leaderboard', 'boosters', 'statMembers', 'statVersion', 'statDownloads', 'statPlaying', 'ticketLogs', 'backups']) {
+  for (const key of ['verify', 'rules', 'welcome', 'information', 'announcements', 'roles', 'launcher', 'updates', 'news', 'roadmap', 'plus', 'faq', 'status', 'hammershop', 'partnerships', 'tickets', 'bugs', 'suggestions', 'chat', 'servers', 'giveaways', 'leaderboard', 'boosters', 'statMembers', 'statVersion', 'statDownloads', 'statPlaying', 'ticketLogs', 'backups']) {
     assert.ok(channel(key), `#${key}`);
   }
   for (const key of ['shop', 'howToBuy', 'payments', 'restocks', 'vouches', 'proofs', 'sales', 'statShop', 'statVouches']) assert.equal(db.channelId(guild.id, key), null, `no #${key}`);
-  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 36); // + 🕹️ Gra teraz, 🗺️ plany, 📋 współpraca
+  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 37); // + 🕹️ Gra teraz, 🗺️ plany, 📋 współpraca, 📶 status
   // No #zrzuty-ekranu; the download channel has the 📥 tray; #czat and #serwery are for talking – no bot cards there.
   assert.equal(db.channelId(guild.id, 'screenshots'), null, 'no #zrzuty-ekranu');
   assert.match(channel('launcher').name, /📥/);
@@ -136,6 +136,7 @@ test('every card is the launcher\'s: its own banners, download, Hammer+, bug rep
   assert.match(channelText('plus'), /Hammer\+[\s\S]*Nie daje żadnej przewagi w grze[\s\S]*„Mam kod”/);
   assert.match(channelText('bugs'), /Zgłoś błąd[\s\S]*Konsola → Wyślij logi/);
   assert.match(channelText('faq'), /Skąd pobrać launcher\?[\s\S]*SmartScreen[\s\S]*Java Edition/);
+  assert.match(channelText('status'), /Status usług[\s\S]*Microsoft[\s\S]*Naprawione/); // (the bot posts the outages there itself – src/features/statusalarm.js)
   assert.match(channelText('updates'), /każdą nową wersję/);
   assert.match(channelText('rules'), /Regulamin Hammer Launcher[\s\S]*§4 · Hammer\+[\s\S]*§7 · Prywatność/);
   assert.match(channelText('information'), /O Hammer Launcher[\s\S]*Przewodnik po kanałach[\s\S]*tworzy launcher i Hammer Client/);
