@@ -432,7 +432,7 @@ function staffHandbook(x) {
         `> **Zwroty** – dostarczonych produktów nie można zwrócić, a salda sklepu nie zwracamy ani nie wypłacamy. Produkt nie działa? Najpierw go napraw lub wymień – dopiero gdy to niemożliwe, manager oddaje pieniądze (zasady: ${x.ch('rules')} §6)\n` +
         `> Nowe produkty i dostawy są ogłaszane na ${x.ch('restocks')} automatycznie\n` +
         `### ${x.E('gift')} Społeczność\n> \`${slash('giveaway start')}\` (opcjonalnie: tylko klienci, minimum zaproszeń) · \`${slash('giveaway end')}\` · \`${slash('giveaway reroll')}\`\n> \`${slash('announce')}\` – ładne ogłoszenie z opcjonalnym banerem i pingiem\n` +
-        `### ${x.E('refresh')} Zmiana tekstów\n> Edytuj \`config.json\` (teksty, płatności), zrestartuj bota i użyj \`${slash('build')} tylko:panels\` – każda karta zaktualizuje się na miejscu · nowy styl nazw → \`${slash('build')} tylko:names\`\n` +
+        `### ${x.E('refresh')} Zmiana tekstów\n> Edytuj \`config.json\` (teksty, płatności), zrestartuj bota – zmienione karty zaktualizują się same na miejscu (usuniętą kartę wyśle znów \`${slash('build')} tylko:panels\`) · nowy styl nazw → \`${slash('build')} tylko:names\`\n` +
         `### ${x.E('warning')} Złote zasady\n> Nigdy nie proś o płatność poza ticketem · zachowuj kulturę · w razie wątpliwości zapytaj kogoś z rolą ${x.role('manager', 'Manager')}`,
     ),
   );

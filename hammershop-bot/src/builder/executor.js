@@ -28,6 +28,7 @@ require('../tickets/tickets');
 require('../features/shop');
 require('../features/vouches');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const fs = require('node:fs');
 const { ROLES, CATEGORIES, WELCOME_SCREEN } = require('./layout');
@@ -319,6 +320,7 @@ async function buildServer({ guild, mode = 'add', invokerId, keepChannelIds = []
     created: { roles: 0, categories: 0, channels: 0, messages: 0, automod: 0, emojis: 0 },
     deleted: { channels: 0, roles: 0, automod: 0 },
     posts: {},
+    prints: {},
     warnings: [],
     errors: [],
     phases: [],
@@ -599,11 +601,12 @@ async function buildServer({ guild, mode = 'add', invokerId, keepChannelIds = []
         if (sent) {
           R.created.messages += sent.length;
           R.posts[ch.key] = sent;
+          R.prints[ch.key] = fingerprint(contentItems(ch.post, guild));
         }
         tick(`#${channel.name}`);
       }
     }
-    saveBuild({ posts: { ...R.posts } });
+    saveBuild({ posts: { ...R.posts }, prints: { ...R.prints } });
 
     // ───────────── AutoMod ─────────────
     startPhase('AutoMod');
@@ -718,6 +721,26 @@ async function publish(channel, postKey) {
   return posted.filter(Boolean);
 }
 
+/** What /build posts in a channel – banners without a picture (yet) are skipped. */
+const contentItems = (postKey, guild) => postsFor(postKey, guild).filter((item) => !item.banner || hasBanner(item.banner));
+
+/**
+ * The content of a channel's /build messages in one short hash: banners by name and picture, cards by their whole
+ * content, live panels only by kind (they keep themselves up to date). Kept next to the posts, so the bot sees at
+ * start which cards a bot update changed. Discord timestamps (e.g. „Ostatnia aktualizacja: <t:…:D>”) don't count –
+ * they would change at every start.
+ */
+function fingerprint(items) {
+  const parts = items.map((item) => {
+    if (item.banner) return `banner:${item.banner}:${bannerArt(item.banner) ?? ''}`;
+    if (item.panel) return `panel:${item.panel}`;
+    const { files, ...rest } = item.payload ?? {};
+    const names = (files ?? []).map((f) => f?.name ?? f?.data?.name ?? '').join(',');
+    return `card:${JSON.stringify(rest).replace(/<t:-?\d+(?::[a-zA-Z])?>/g, '<t>')}:${names}`;
+  });
+  return crypto.createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 24);
+}
+
 /** Sends one content item and describes it. */
 async function sendItem(channel, item) {
   if (item.banner) {
@@ -743,4 +766,4 @@ async function ensureRoleOrder(guild, ids) {
   return true;
 }
 
-module.exports = { buildServer, publish, sendItem, describeError, discordLocale, BuildAborted, mergeOverwrites, channelOverwrites, everyoneCanRead, automodRules, brandAutomod, plannedSteps, logoPath, createRole, roleOptions, overwriteResolver, channelOptions, channelWanted, ensureRoleOrder };
+module.exports = { buildServer, publish, sendItem, contentItems, fingerprint, describeError, discordLocale, BuildAborted, mergeOverwrites, channelOverwrites, everyoneCanRead, automodRules, brandAutomod, plannedSteps, logoPath, createRole, roleOptions, overwriteResolver, channelOptions, channelWanted, ensureRoleOrder };

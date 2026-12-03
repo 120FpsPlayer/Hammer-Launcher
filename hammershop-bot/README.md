@@ -619,7 +619,7 @@ Trzymaj rolę integracji bota na samej górze w Ustawieniach serwera → Role �
 | `/zbuduj tylko:update` | **Po aktualizacji bota:** dodaje nowe kategorie, kanały i role (nową kategorię stawia tam, gdzie jest w układzie), stosuje styl nazw, podmienia emotki ze zmienionym obrazkiem i odświeża każdy panel – Twoich własnych kanałów i ról nie rusza | Właściciel, admini |
 | `/zbuduj tylko:emojis` | Wgrywa emotki, które się jeszcze nie zmieściły (np. po boostach) | Właściciel, admini |
 | `/zbuduj tylko:ikona` | Ustawia aktualne logo jako ikonę serwera (i baner przy boostach), potem odświeża wszystkie karty – ich miniaturki w rogu to ikona serwera, więc po nowym logo trzeba to zrobić raz. `tylko:update` celowo nie zmienia ikony | Właściciel, admini |
-| `/zbuduj tylko:panels` | Odświeża wszystkie banery i karty **w miejscu** po edycji `config.json` (opinii, giveawayów i ogłoszeń nigdy nie rusza) | Właściciel, admini |
+| `/zbuduj tylko:panels` | Odświeża wszystkie banery i karty **w miejscu** po edycji `config.json` (opinii, giveawayów i ogłoszeń nigdy nie rusza) i wysyła karty, które ktoś usunął. Zwykle niepotrzebne: zmienione karty bot poprawia sam przy starcie | Właściciel, admini |
 | `/zbuduj tylko:names` | Zmienia nazwy wszystkich kanałów i kategorii na styl z `config.json` (np. po aktualizacji) – nic innego się nie zmienia | Właściciel, admini |
 | `/wylacz-platnosc metoda [powod]` · `/wlacz-platnosc metoda` | Wyłącza na chwilę metodę płatności (np. na czas naprawy PayPala) i włącza ją z powrotem – znika z formularzy zamówienia, koszyka i doładowania, a #płatności, FAQ i panel sklepu pokazują „chwilowo niedostępna”. Złożone już zamówienia działają dalej | Admini, sprzedawcy |
 | `/produkt dodaj / edytuj / stan / warianty / dostawa / usun / lista` | Zarządzanie sklepem (kategorie, obrazki, warianty, licznik sztuk, pliki, które dostaje kupujący) – panel na #sklep odświeża się sam | Admini, sprzedawcy |
@@ -700,8 +700,12 @@ Po edycji:
 ```bash
 npm run check          # sprawdza config.json pod kątem limitów Discorda
 ```
-potem **uruchom bota ponownie** i wpisz **`/zbuduj tylko:panels`** – każdy baner i każda karta zostaną odświeżone w miejscu
-(nic się nie przesuwa, a Twoich opinii, giveawayów i ogłoszeń bot nigdy nie rusza).
+potem **uruchom bota ponownie** – ok. 20 sekund po starcie bot sam edytuje w miejscu karty, których treść się zmieniła
+(nic się nie przesuwa, a Twoich opinii, giveawayów i ogłoszeń bot nigdy nie rusza). To samo dzieje się po wgraniu nowej wersji bota:
+zmienione teksty (np. nowe zasady *Zaproś znajomego* na #hammer-plus i #faq) poprawiają się na Discordzie same, a na kanale logów
+pojawia się „🔄 Karty zaktualizowane” z listą kanałów. Przy starcie bot niczego nie wysyła od nowa i niczego nie usuwa – kanał,
+w którym ktoś skasował kartę albo w nowej wersji doszła nowa karta, czeka na **`/zbuduj tylko:panels`** (odświeża wszystko
+i wysyła brakujące karty) albo `/zbuduj tylko:update`.
 
 **Metody płatności** – każda pozycja ma `name`, `details`, `emoji`
 (`paysafecard`, `crypto`, `paypal`, `card`, `wallet`, `blik`, `coin`, `currency_eur`…) i `type` – `paysafecard`,
