@@ -79,6 +79,10 @@ async function openTicketFor(member, report, file) {
 
 /** Where a report goes – see the top of the file. → { state, url? } for the launcher. */
 async function deliver(guild, report, file) {
+  // The owner's Claude agent counts it (anonymised – src/web/agent.js); never in the way of the report itself.
+  Promise.resolve()
+    .then(() => require('./agentwatch').fromReport(guild, report))
+    .catch(() => null);
   if (!guild) return { state: 'saved' };
   const linked = community.linkOf(report.mc);
   const member = linked ? await guild.members.fetch(linked).catch(() => null) : null;

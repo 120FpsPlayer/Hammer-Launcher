@@ -795,6 +795,8 @@ async function handle(req, res) {
     }
     // „Status usług”: what Hammer Launcher depends on (src/web/status.js) – the /status page asks here. Its own site only.
     if (profile.launcher && (p === '/api/status' || p === '/api/status/')) return serviceStatus.api(req, res, { send, fail, limited });
+    // The owner's Claude agent reads what players reported (src/web/agent.js) – only with AGENT_INBOX_TOKEN.
+    if (profile.launcher && p === '/api/agent/inbox') return require('./agent').api(req, res, { send, fail, limited });
     // Hammer Launcher's installer: the download button, and the feed its own updater reads (src/web/releases.js).
     if (p === '/download' || p === '/download/') return download(req, res);
     // „Zaproś znajomego”: a personal link (src/web/referrals.js).

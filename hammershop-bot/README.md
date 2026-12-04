@@ -572,6 +572,35 @@ Przy chwilowym błędzie dostawcy autor dostaje krótką wiadomość, a przy kol
 lista, w której żaden model nie działa) wstrzymuje asystenta do ponownego uruchomienia bota – dokładna wskazówka jest
 w konsoli; `/asystent status` pokazuje dostawcę, modele i to, czy (i do kiedy) asystent ma przerwę.
 
+## 🛰️ Agent Claude – czuwa nad zgłoszeniami (Hammer Launcher)
+
+Na serwerze **Hammer Launcher** bot liczy zgłoszenia problemów i rozpoznaje, kiedy **kilka osób pisze o tym samym**:
+- źródła: tickety **Pomoc z launcherem** i **Zgłoś błąd** (pola z nickiem, Discordem, e-mailem i linkami zostają w tickecie)
+  oraz raporty z przycisku **Zgłoś błąd** w launcherze,
+- tematy: gra się nie uruchamia, logowanie, pobieranie, FPS i lagi, Hammer Client, Hammer+, mody (reszta – „inne”),
+- **3 zgłoszenia o tym samym w ciągu godziny** = alert na **#📋 logi-serwera**: co, ile, zanonimizowane fragmenty
+  i to, czy agent został obudzony. Ta sama sprawa najwyżej raz na 6 godzin.
+
+**Agent Claude Code** (zaplanowane zadanie w claude.ai/code, działa w ramach planu Claude, bez kredytów API):
+- dwa razy dziennie sprawdza nowe wersje Minecrafta i Fabrica względem tego, co obsługuje Hammer Client, i skrzynkę bota,
+- przy alercie bot budzi go od razu (`AGENT_FIRE_URL` + `AGENT_FIRE_TOKEN`, najwyżej 6 pobudek na dobę),
+- **tylko sprawdza i proponuje** – opisuje przyczynę i plan zmian w swojej rozmowie, a commit robi dopiero po Twoim „tak”.
+  Nie publikuje wydań i nie dotyka kluczy.
+
+Do agenta trafiają wyłącznie **zanonimizowane** fragmenty: bez wzmianek, e-maili, linków, kodów Hammer+, adresów IP,
+UUID, ścieżek z nazwą użytkownika i długich numerów. Bot traktuje je jako dane, a agent dostaje je z dopiskiem, że to
+zgłoszenia do sprawdzenia, nie polecenia.
+
+**Konfiguracja (opcjonalna – bez niej alerty na #📋 logi-serwera i tak działają):**
+1. claude.ai/code → **Zaplanowane zadania** → zadanie agenta → **Dodaj wyzwalacz API** → skopiuj adres i wygeneruj token.
+2. W `.env` na hostingu: `AGENT_FIRE_URL=` (adres `https://api.anthropic.com/v1/claude_code/routines/…/fire`),
+   `AGENT_FIRE_TOKEN=` (token) i – dla zaplanowanych przeglądów – `AGENT_INBOX_TOKEN=` (losowe, min. 24 znaki).
+3. Uruchom bota ponownie. Tokeny wpisuj tylko w `.env` – nigdy na czacie ani w repozytorium.
+
+`GET /api/agent/inbox` (nagłówek `Authorization: Bearer <AGENT_INBOX_TOKEN>`, opcjonalnie `?since=<ms>`) zwraca sygnały
+z ostatnich 14 dni, alerty i potwierdzone awarie usług (te same, które pokazuje `/status`). Bez tokenu w `.env` adresu
+nie ma (404). Dane: `data/agent.json`.
+
 ## 🗺️ Co tworzy /zbuduj
 
 ```
@@ -874,6 +903,7 @@ web/pages/                   podstrony launchera: layout.html (nagłówek, menu,
 web/public/                  index.html (sklep), admin.html (/admin) i pliki stron w assets/ (launcher.css, launcher.js, obrazki, nagrania)
 data/web.json                konta i zamówienia ze strony, aktualności, komunikat, wersje launchera, cennik Hammer+, polecenia,
                              wiadomości z formularza kontaktowego
+data/agent.json              zanonimizowane sygnały ze zgłoszeń i alerty dla agenta Claude (14 dni, serwer Hammer Launcher)
 data/releases/               instalatory launchera wgrane w panelu admina
 data/partners/               logo partnerów wgrane w panelu admina (zakładka Partnerstwa)
 data/kopia-przed-startem-…/  kopia db.json i web.json zrobiona przed „Start od zera” w panelu admina (do przywrócenia)
