@@ -56,6 +56,7 @@ const { createFeatured } = require('./featured');
 const fpsTest = require('./benchmark');
 const playSummary = require('./playsummary');
 const { createUpdates, createUpdateWatch } = require('./updates');
+const versionMove = require('./versionmove');
 const { createScreenshotShare } = require('./screenshare');
 
 /**
@@ -325,23 +326,28 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * First start: one ready-to-play instance – Fabric with optimisation on, on the newest Minecraft release the
    * bundled Hammer Client has a jar for (custom menu, HUD). Without the mod: the configured version, else the newest.
    */
+  /**
+   * The newest Minecraft release the bundled Hammer Client has a jar for and `loader` has a build for – null without
+   * the mod (or without a connection). `list`: Mojang's releases, newest first (asked for when not given).
+   */
+  async function newestForHammer(loader, list) {
+    const client = hammerClient();
+    if (!client.available || !['fabric', 'quilt'].includes(loader)) return null;
+    list ??= await versionsApi.minecraftVersions();
+    for (const id of [...client.versions].reverse()) {
+      const release = list.find((v) => v.id === id && v.type === 'release');
+      if (release && (await versionsApi.loaderVersions(loader, id).catch(() => [])).length) return release;
+    }
+    return null;
+  }
+
   async function ensureDefaultInstance() {
     if (instances.list().length) return null;
     const def = config.defaultInstance ?? {};
     const list = await versionsApi.minecraftVersions();
     let loader = def.loader ?? 'fabric';
     const hasLoader = async (id) => (await versionsApi.loaderVersions(loader, id).catch(() => [])).length > 0;
-    let mc = null;
-    const client = hammerClient();
-    if (client.available && ['fabric', 'quilt'].includes(loader)) {
-      for (const id of [...client.versions].reverse()) {
-        const release = list.find((v) => v.id === id && v.type === 'release');
-        if (release && (await hasLoader(id))) {
-          mc = release;
-          break;
-        }
-      }
-    }
+    let mc = await newestForHammer(loader, list);
     if (!mc) {
       mc = (def.mcVersion && list.find((v) => v.id === def.mcVersion)) || list[0];
       if (loader !== 'vanilla' && !(await hasLoader(mc.id))) loader = 'vanilla';
@@ -403,6 +409,22 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         throw new Error(`Nie udało się przygotować gry: ${describeError(err)}. Sprawdź internet i spróbuj ponownie.`, { cause: err });
       }
       instance = seedServers(need(instance.id));
+      // A new game version or loader in this instance: its mods are matched to it first (versionmove.js) – the old
+      // builds would stop the game from starting. Without Modrinth the start waits: the next one tries again.
+      if (versionMove.needsMatching(instance)) {
+        progress.stage('mods', `Dopasowanie modów do Minecrafta ${instance.mcVersion}`);
+        let moved;
+        try {
+          moved = await versionMove.matchMods({ content, modrinth, updates, instance, now: new Date(now()), onProgress: (p) => progress.update('mods', p.done, p.total, p.label) });
+        } catch (err) {
+          throw new Error(`Nie udało się dopasować modów do Minecrafta ${instance.mcVersion}: ${describeError(err)}. Sprawdź internet i spróbuj ponownie – mody dla poprzedniej wersji nie uruchomią się w nowej.`, { cause: err });
+        }
+        instance = instances.patchInternal(instance.id, { contentFrom: null }) ?? instance;
+        const line = versionMove.summary(moved, instance.mcVersion);
+        if (line) emit('toast', { kind: moved.disabled.length ? 'warning' : 'ok', text: line });
+        updateWatch.set(instance.id, []); // what the check found was for the old version
+        if (moved.updated.length || moved.disabled.length) emit('instances:changed', { instanceId: instance.id });
+      }
       // Optimised instance: performance mods for this game version (once per version / loader).
       const optKey = `${instance.mcVersion}|${instance.loader}`;
       if (instance.optimized && instance.optimizedFor !== optKey && instance.loader !== 'vanilla') {
@@ -763,6 +785,53 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         emit('instances:changed', { instanceId: copyId });
       }
     }
+  }
+
+  /**
+   * „Nowy Minecraft”: { current, newest } when `id` is a Fabric / Quilt instance with Hammer Client on an older
+   * release than the newest one the bundled mod supports (newestForHammer) – null otherwise: a snapshot or a version
+   * newer than that, a modpack (its mods are pinned to its version), the mod switched off, the offer closed for this
+   * version (dismissNewer), or no connection.
+   */
+  async function newerMinecraft(id) {
+    const instance = need(id);
+    if (!['fabric', 'quilt'].includes(instance.loader) || instance.hammerClient === false || instance.modpack || making.has(instance.id)) return null;
+    const list = await versionsApi.minecraftVersions().catch(() => null);
+    if (!list) return null;
+    const newest = await newestForHammer(instance.loader, list);
+    if (!newest || newest.id === instance.mcVersion || instance.newerDismissed === newest.id) return null;
+    const current = list.find((v) => v.id === instance.mcVersion); // releases only: a snapshot is not offered a "newer" release
+    if (!current || Date.parse(current.releaseTime) >= Date.parse(newest.releaseTime)) return null;
+    return { current: instance.mcVersion, newest: newest.id };
+  }
+
+  /**
+   * „Przenieś na …”: the instance goes to the newest release newerMinecraft offers. With `backup`, every world is backed
+   * up first (Kopie zapasowe in the Światy tab) – Minecraft converts a world when the new version opens it, and the
+   * old one cannot open it any more. The mods are matched at the next start (versionmove.js), Hammer Client's jar is
+   * swapped there too. Returns { instance, from, to, backups }.
+   */
+  async function moveToNewest(id, { backup = true } = {}) {
+    const offer = await newerMinecraft(id);
+    if (!offer) throw new Error('Ta instancja ma już najnowszą wersję Minecrafta, którą wspiera Hammer Client.');
+    let instance = idle(id, 'gra używa plików tej instancji');
+    if (optimizing.has(instance.id) || contentTasks.has(instance.id)) throw new Error('Poczekaj, aż skończy się instalacja albo aktualizacja modów.');
+    let backups = 0;
+    if (backup) {
+      const worlds = (await worldSaves.list(instance)).filter((w) => !w.broken);
+      if (worlds.length) {
+        await worldTask(instance, `Kopia światów przed Minecraftem ${offer.newest}`, async (onProgress) => {
+          for (const [i, w] of worlds.entries()) {
+            await worldSaves.backup(instance, w.folder, { now: new Date(now()), onProgress: (p) => onProgress({ done: i * 100 + Math.round((100 * (p.done ?? 0)) / Math.max(1, p.total ?? 1)), total: worlds.length * 100 }) });
+            backups += 1;
+          }
+        });
+        emit('worlds:backups', { instanceId: instance.id });
+      }
+    }
+    instance = instances.update(instance.id, { mcVersion: offer.newest });
+    emit('instances:changed', { instanceId: instance.id });
+    return { instance, from: offer.current, to: offer.newest, backups };
   }
 
   /**
@@ -1436,6 +1505,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       remove: (id) => instances.remove(complete(need(id)).id),
       /** „Duplikuj” – see duplicateInstance. Asynchronous: resolves with the finished copy. */
       duplicate: (id) => duplicateInstance(id),
+      /** „Nowy Minecraft” on the start screen – see newerMinecraft / moveToNewest. */
+      newer: (id) => newerMinecraft(id),
+      moveToNewest: (id, opts) => moveToNewest(id, { backup: opts?.backup !== false }),
+      dismissNewer: (id, version) => {
+        const instance = need(id);
+        if (typeof version === 'string' && /^[\w.\-+]{1,40}$/.test(version)) instances.patchInternal(instance.id, { newerDismissed: version });
+        return true;
+      },
     },
     /** A change that the game – running, or still being prepared – or a world backup would trip over is refused. */
     whenIdle: (id, what) => idle(id, what),

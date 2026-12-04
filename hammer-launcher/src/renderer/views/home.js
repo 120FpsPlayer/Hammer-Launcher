@@ -217,6 +217,57 @@
       );
     }
 
+    /* ── a newer Minecraft for the selected instance: the newest release Hammer Client supports ── */
+    const newerBox = h('div');
+    let newerAsked = '';
+    async function drawNewer() {
+      const i = state.instance;
+      if (!i || i.pending) return clear(newerBox);
+      const asked = (newerAsked = `${i.id}|${i.mcVersion}|${i.loader}|${i.newerDismissed ?? ''}`);
+      const offer = await api.instances.newer(i.id).catch(() => null);
+      if (asked !== newerAsked) return; // another instance was picked in the meantime
+      if (!offer) return clear(newerBox);
+      return clear(
+        newerBox,
+        h(
+          'section.card.newer-line',
+          icon('arrow-up'),
+          h('b.grow.ellipsis', `Nowy Minecraft ${offer.newest} – Twoja instancja ma ${offer.current}`),
+          h('button.btn.sm.primary', { type: 'button', onclick: () => moveToNewest(i, offer) }, `Przenieś na ${offer.newest}`),
+          h('button.btn.ghost.sm.icon', { type: 'button', title: 'Nie teraz', 'aria-label': 'Nie teraz', onclick: () => api.instances.dismissNewer(i.id, offer.newest).then(() => clear(newerBox), () => clear(newerBox)) }, icon('close')),
+        ),
+      );
+    }
+    function moveToNewest(i, offer) {
+      let backup = true;
+      const m = HS.modal({
+        title: `Minecraft ${offer.newest}`,
+        icon: 'arrow-up',
+        body: h(
+          'div',
+          { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+          h('p.muted', `Instancja przejdzie z Minecrafta ${offer.current} na ${offer.newest}. Przy następnym „Graj” launcher pobierze nową wersję, podmieni Hammer Client i dopasuje mody – te, które nie mają jeszcze wersji na ${offer.newest}, wyłączy (nic nie usuwa).`),
+          h('p.muted', 'Światy: nowa wersja gry zamienia świat przy pierwszym otwarciu – potem starsza wersja już go nie otworzy.'),
+          h('div.row', { style: { gap: '10px', alignItems: 'center' } }, HS.toggle(true, (v) => (backup = v)), h('span', 'Najpierw zrób kopię zapasową światów (zalecane)')),
+        ),
+        foot: [
+          h('button.btn.ghost', { onclick: () => m.close() }, 'Anuluj'),
+          h('button.btn.primary', {
+            onclick: async (e) => {
+              e.currentTarget.disabled = true;
+              m.close();
+              try {
+                const res = await api.instances.moveToNewest(i.id, { backup });
+                HS.toast('ok', res.backups ? `Gotowe: instancja jest na Minecrafcie ${res.to}. Kopie światów: ${res.backups} (zakładka Światy → Kopie zapasowe).` : `Gotowe: instancja jest na Minecrafcie ${res.to}. Kliknij Graj.`, 9000);
+              } catch (err) {
+                HS.toast('error', err.message);
+              }
+            },
+          }, `Przenieś na ${offer.newest}`),
+        ],
+      });
+    }
+
     const info = state.info?.config ?? {};
     const loginCta = state.accounts.length
       ? null
@@ -281,7 +332,7 @@
         'div.page',
         loginCta,
         hero,
-        h('div.home-notes', selfUpdate.el, lanCard.el, summaryBox, updatesBox),
+        h('div.home-notes', selfUpdate.el, lanCard.el, newerBox, summaryBox, updatesBox),
         h(
           'div.home-grid',
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } }, h('section.card', h('div.card-head', icon('book'), h('h2', 'Aktualności')), newsList), h('section.card', h('div.card-head', icon('cube'), h('h2', 'Wybrana instancja')), statsBody)),
@@ -326,6 +377,7 @@
     drawPlay();
     drawSummary();
     drawUpdates();
+    drawNewer();
     drawNews();
 
     async function ping() {
@@ -351,7 +403,7 @@
     ping();
     const timer = setInterval(ping, 60000);
 
-    const offs = [bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', drawSummary), bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('feed', drawNews), bus.on('lan', drawPlay)];
+    const offs = [bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', drawSummary), bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('instances', drawNewer), bus.on('settings', drawNewer), bus.on('feed', drawNews), bus.on('lan', drawPlay)];
     return () => {
       clearInterval(timer);
       featured.stop();

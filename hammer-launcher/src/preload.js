@@ -66,6 +66,9 @@ const api = {
     duplicate: (id) => call('instances:duplicate', id),
     repair: (id) => call('instances:repair', id),
     select: (id) => call('instances:select', id),
+    newer: (id) => call('instances:newer', id),
+    moveToNewest: (id, opts) => call('instances:move-to-newest', id, opts),
+    dismissNewer: (id, version) => call('instances:dismiss-newer', id, version),
   },
   game: { launch: (id, opts) => call('game:launch', id, opts), stop: (id) => call('game:stop', id), logs: (id) => call('game:logs', id), running: () => call('game:running') },
   content: {

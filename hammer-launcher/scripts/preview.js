@@ -497,7 +497,7 @@ function mock() {
       minecraft: async () => ['26.3', '26.2', '26.1.2', '26.1.1', '26.1', '1.21.11', '1.21.10', '1.21.8', '1.21.4', '1.21.3', '1.21.1', '1.21', '1.20.6', '1.20.4', '1.20.1', '1.19.4', '1.18.2', '1.16.5', '1.12.2', '1.8.9'].map((id) => ({ id, type: 'release' })),
       loaders: async (l) => (l === 'vanilla' ? [] : [{ version: '0.16.10', stable: true }, { version: '0.16.9', stable: true }, { version: '0.16.8', stable: true }]),
     },
-    instances: { list: async () => instances.map((i) => ({ ...i })), ensureDefault: async () => null, create: async (d) => (instances.push({ id: `nowa-${instances.length}`, playTimeMs: 0, lastPlayed: null, createdAt: Date.now(), ...d }), { ...instances.at(-1) }), update: async (id, p) => Object.assign(instances.find((i) => i.id === id), p), remove: async () => true, duplicate: async () => ({}), repair: async () => ({}), select: async () => true },
+    instances: { list: async () => instances.map((i) => ({ ...i })), ensureDefault: async () => null, create: async (d) => (instances.push({ id: `nowa-${instances.length}`, playTimeMs: 0, lastPlayed: null, createdAt: Date.now(), ...d }), { ...instances.at(-1) }), update: async (id, p) => Object.assign(instances.find((i) => i.id === id), p), remove: async () => true, duplicate: async () => ({}), repair: async () => ({}), select: async () => true, newer: async (id) => (id === instances[0]?.id && instances[0].mcVersion !== '26.3' && !instances[0].newerDismissed ? { current: instances[0].mcVersion, newest: '26.3' } : null), moveToNewest: async (id) => (Object.assign(instances.find((i) => i.id === id), { mcVersion: '26.3' }), { to: '26.3', from: '1.21.1', backups: 1 }), dismissNewer: async (id, v) => (Object.assign(instances.find((i) => i.id === id), { newerDismissed: v }), true) },
     game: { launch: async () => new Promise(() => {}), stop: async (id) => (benchNow?.id === id && window.__benchDone(false), true), logs: async () => LOG.map((line) => ({ line })), running: async () => [] },
     content: {
       list: async (id, type) => (type === 'mod' ? installed.map((x) => ({ ...x })) : []),
@@ -1005,6 +1005,13 @@ async function main() {
   await page.locator('.view').evaluate((v) => (v.scrollTop = v.scrollHeight));
   await shot('01b-graj-sklep');
   await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
+  // „Nowy Minecraft 26.3” – the card above (the instance is on 1.21.1) and the question it opens.
+  if ((await page.locator('.newer-line').count()) !== 1) errors.push('Graj: brak karty „Nowy Minecraft”');
+  await page.locator('.newer-line .btn.primary').click();
+  await page.waitForSelector('.modal');
+  await shot('01e-graj-nowy-minecraft');
+  await closeModal();
+  await page.waitForTimeout(250);
   await page.evaluate(() => {
     HS.state.running.set('hammershop', 'preparing');
     HS.bus.emit('game'); // (as HS.play does: the button says PRZYGOTOWANIE; progress alone only moves the bar)

@@ -110,6 +110,12 @@ function createInstances(paths, { t = (text) => text, lang = () => 'pl_pl' } = {
       next.versionId = null;
       next.installedFor = null;
     }
+    // Another game version or loader: the mods in the folder were made for the old one – the next start matches them
+    // (versionmove.js). Back to where the files came from before any start: nothing to match.
+    if (next.mcVersion !== current.mcVersion || next.loader !== current.loader) {
+      const from = current.contentFrom || `${current.mcVersion}|${current.loader}`;
+      next.contentFrom = from === `${next.mcVersion}|${next.loader}` ? null : from;
+    }
     return save(next);
   }
 

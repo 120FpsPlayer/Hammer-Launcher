@@ -20,7 +20,18 @@ public abstract class MouseMixin {
         if (Hammer.platform() != null && Hammer.platform().inGameFocus() && Hammer.zoomScroll(scrollY)) ci.cancel();
     }
 
-    //#if MC >= 1.21.9
+    //#if MC >= 26.4
+    @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
+    private void hammer$button(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
+        if (action == InputConstants.PRESS && info.button() == InputConstants.MOUSE_BUTTON_LEFT && FabricPlatform.pauseClick()) {
+            ci.cancel();
+            return;
+        }
+        // (26.4 keeps no "button held" flags of its own – the keystrokes HUD and CPS read these)
+        if (action == InputConstants.PRESS) FabricPlatform.mouseButton(info.button(), true);
+        else if (action == InputConstants.RELEASE) FabricPlatform.mouseButton(info.button(), false);
+    }
+    //#elif MC >= 1.21.9
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void hammer$button(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
         if (action == InputConstants.PRESS && info.button() == InputConstants.MOUSE_BUTTON_LEFT && FabricPlatform.pauseClick()) ci.cancel();

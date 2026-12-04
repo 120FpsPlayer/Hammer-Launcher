@@ -82,7 +82,18 @@ public final class BridgeScreen extends Screen {
         //#endif
     }
 
-    //#if MC >= 26.1
+    //#if MC >= 26.4
+    // 26.4 passes only the graphics; the mouse comes from Hammer.input() and the partial tick is not needed here.
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        draw(g);
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g) {
+        background(g, 0F);
+    }
+    //#elif MC >= 26.1
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         draw(g);

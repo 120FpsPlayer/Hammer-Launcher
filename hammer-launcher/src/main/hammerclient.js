@@ -22,9 +22,13 @@ const FILE = 'hammer-client.jar';
 const LEGACY_VERSIONS = ['1.21', '1.21.1'];
 const NONE = Object.freeze({ version: null, versions: Object.freeze([]), available: false, jarFor: () => null });
 
+/** Test builds of one release, oldest first: snapshots, then pre-releases, then release candidates. */
+const stage = (rest) => (/snapshot/i.test(rest) ? 0 : /pre/i.test(rest) ? 1 : /rc/i.test(rest) ? 2 : 1);
+
 /**
  * Orders Minecraft versions the way players read them: 1.21.9 < 1.21.10 < 26.1 (numbers, not text).
- * Anything after the numbers ("-pre1", "-rc1", "-snapshot-7") makes a version older than its release.
+ * Anything after the numbers ("-pre1", "-rc1", "-snapshot-7") makes a version older than its release, and among
+ * those 26.4-snapshot-10 < 26.4-pre-3 < 26.4-rc-1.
  */
 function compareVersions(a, b) {
   const parse = (v) => {
@@ -38,7 +42,7 @@ function compareVersions(a, b) {
     if (d) return d;
   }
   if (Boolean(x.rest) !== Boolean(y.rest)) return x.rest ? -1 : 1;
-  return x.rest.localeCompare(y.rest, 'en', { numeric: true });
+  return stage(x.rest) - stage(y.rest) || x.rest.localeCompare(y.rest, 'en', { numeric: true });
 }
 
 /** A jar name from the index must be a plain file name – never a path out of the folder. */

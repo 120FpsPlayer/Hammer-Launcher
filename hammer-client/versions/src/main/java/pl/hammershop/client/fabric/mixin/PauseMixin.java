@@ -17,6 +17,12 @@ public abstract class PauseMixin {
     @Final
     private boolean showPauseMenu;
 
+    //#if MC >= 26.4
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void hammer$pause(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        if (showPauseMenu) FabricPlatform.pauseOverlay(graphics);
+    }
+    //#else
     //#if MC >= 26.1
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     //#else
@@ -25,4 +31,5 @@ public abstract class PauseMixin {
     private void hammer$pause(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         if (showPauseMenu) FabricPlatform.pauseOverlay(graphics);
     }
+    //#endif
 }

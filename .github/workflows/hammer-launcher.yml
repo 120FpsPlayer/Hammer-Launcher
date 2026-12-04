@@ -136,6 +136,9 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       LIBGL_ALWAYS_SOFTWARE: '1'
+      # Minecraft 26.4+ pomija karty Vulkan, które są procesorem (lavapipe), chyba że ta właściwość jest ustawiona –
+      # bez niej gra nie ma czym rysować na maszynie bez karty graficznej. Starsze wersje jej nie czytają.
+      JAVA_TOOL_OPTIONS: -Drenderpearl.vulkan.allowcpudevice=true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

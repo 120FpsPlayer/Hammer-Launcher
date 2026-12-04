@@ -18,6 +18,18 @@ import pl.hammershop.client.fabric.FabricPlatform;
 @Mixin(net.minecraft.client.gui.Gui.class)
 //#endif
 public abstract class HudMixin {
+    //#if MC >= 26.4
+    // 26.4: the HUD and the crosshair are extracted without the DeltaTracker.
+    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("TAIL"))
+    private void hammer$hud(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        FabricPlatform.hud(graphics);
+    }
+
+    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+    private void hammer$crosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        if (Hammer.hideVanillaCrosshair()) ci.cancel();
+    }
+    //#else
     //#if MC >= 26.1
     @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("TAIL"))
     //#else
@@ -35,6 +47,7 @@ public abstract class HudMixin {
     private void hammer$crosshair(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
         if (Hammer.hideVanillaCrosshair()) ci.cancel();
     }
+    //#endif
 
     //#if MC >= 26.1
     @Inject(method = "extractTextureOverlay", at = @At("HEAD"), cancellable = true)

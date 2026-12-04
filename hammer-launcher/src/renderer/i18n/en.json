@@ -384,6 +384,11 @@
     "Kopie po każdej grze i powrót do wczorajszej wersji jednym kliknięciem odblokujesz z Hammer+.": "Backups after every game and going back to yesterday's version in one click come with Hammer+.",
     "Kopie światów i chmura": "World backups & cloud",
     "Kopie zapasowe": "Backups",
+    "Nie teraz": "Not now",
+    "Najpierw zrób kopię zapasową światów (zalecane)": "Back up the worlds first (recommended)",
+    "Światy: nowa wersja gry zamienia świat przy pierwszym otwarciu – potem starsza wersja już go nie otworzy.": "Worlds: the new game version converts a world the first time it opens it – an older version cannot open it after that.",
+    "Ta instancja ma już najnowszą wersję Minecrafta, którą wspiera Hammer Client.": "This instance already has the newest Minecraft version Hammer Client supports.",
+    "Poczekaj, aż skończy się instalacja albo aktualizacja modów.": "Wait until the mod install or update has finished.",
     "Kopiowanie, wypełnianie i zamiana tysięcy bloków naraz.": "Copy, fill and replace thousands of blocks at once.",
     "Kopiuj": "Copy",
     "Kopiuj kod": "Copy code",
@@ -2224,6 +2229,17 @@
     { "re": "^(\\d+) z (\\d+) online$", "en": "$1 of $2 online" },
     { "re": "^zaprasza Cię (.+)$", "en": "invited you $1", "as": {"1": "t"} },
     { "re": "^świat dla znajomych „(.*?)”$", "en": "a world for friends “$1”" },
-    { "re": "^Świat: (.*)$", "en": "World: $1" }
+    { "re": "^Świat: (.*)$", "en": "World: $1" },
+    { "re": "^Nowy Minecraft (.*?) – Twoja instancja ma (.*?)$", "en": "New Minecraft $1 – your instance is on $2" },
+    { "re": "^Przenieś na (.*?)$", "en": "Move to $1" },
+    { "re": "^Instancja przejdzie z Minecrafta (.*?) na (.*?)\\. Przy następnym „Graj” launcher pobierze nową wersję, podmieni Hammer Client i dopasuje mody – te, które nie mają jeszcze wersji na (.*?), wyłączy \\(nic nie usuwa\\)\\.$", "en": "The instance moves from Minecraft $1 to $2. On the next “Play” the launcher downloads the new version, swaps Hammer Client and matches the mods – the ones without a version for $3 yet are switched off (nothing is deleted)." },
+    { "re": "^Gotowe: instancja jest na Minecrafcie (.*?)\\. Kopie światów: (.*?) \\(zakładka Światy → Kopie zapasowe\\)\\.$", "en": "Done: the instance is on Minecraft $1. World backups: $2 (Worlds tab → Backups)." },
+    { "re": "^Gotowe: instancja jest na Minecrafcie (.*?)\\. Kliknij Graj\\.$", "en": "Done: the instance is on Minecraft $1. Click Play." },
+    { "re": "^Kopia światów przed Minecraftem (.*?)$", "en": "World backup before Minecraft $1" },
+    { "re": "^Dopasowanie modów do Minecrafta (.*?)$", "en": "Matching the mods to Minecraft $1" },
+    { "re": "^Nie udało się dopasować modów do Minecrafta (.*?): (.*?)\\. Sprawdź internet i spróbuj ponownie – mody dla poprzedniej wersji nie uruchomią się w nowej\\.$", "en": "The mods could not be matched to Minecraft $1: $2. Check the internet and try again – mods for the previous version will not run in the new one." },
+    { "re": "^Mody dopasowane do Minecrafta (.*?): zaktualizowano (\\d+) (?:mod|mody|modów)\\.$", "en": "Mods matched to Minecraft $1: $2 updated." },
+    { "re": "^Mody dopasowane do Minecrafta (.*?): wyłączono (.*?) – nie mają wersji na Minecrafta (.*?) \\(włączysz je w zakładce Mody, gdy się pojawią\\)\\.$", "en": "Mods matched to Minecraft $1: switched off $2 – they have no version for Minecraft $3 (switch them on in the Mods tab once they do)." },
+    { "re": "^Mody dopasowane do Minecrafta (.*?): zaktualizowano (\\d+) (?:mod|mody|modów); wyłączono (.*?) – nie mają wersji na Minecrafta (.*?) \\(włączysz je w zakładce Mody, gdy się pojawią\\)\\.$", "en": "Mods matched to Minecraft $1: $2 updated; switched off $3 – they have no version for Minecraft $4 (switch them on in the Mods tab once they do)." }
   ]
 }

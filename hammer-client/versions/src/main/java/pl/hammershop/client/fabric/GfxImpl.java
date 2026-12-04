@@ -8,7 +8,9 @@ import pl.hammershop.client.api.Gfx;
 
 import java.util.HashMap;
 import java.util.Map;
-//#if MC >= 1.21.6
+//#if MC >= 26.4
+import net.minecraft.client.gui.GuiPipeline;
+//#elif MC >= 1.21.6
 import net.minecraft.client.renderer.RenderPipelines;
 //#elif MC >= 1.21.2
 import net.minecraft.client.renderer.RenderType;
@@ -79,7 +81,9 @@ final class GfxImpl implements Gfx {
 
     @Override
     public void image(String texture, int x, int y, int w, int h, float u, float v, int uw, int vh, int texW, int texH, int argb) {
-        //#if MC >= 1.21.6
+        //#if MC >= 26.4
+        g.blit(GuiPipeline.TEXTURED, id(texture), x, y, u, v, w, h, uw, vh, texW, texH, argb);
+        //#elif MC >= 1.21.6
         g.blit(RenderPipelines.GUI_TEXTURED, id(texture), x, y, u, v, w, h, uw, vh, texW, texH, argb);
         //#else
         g.blit(RenderType::guiTextured, id(texture), x, y, u, v, w, h, uw, vh, texW, texH, argb);

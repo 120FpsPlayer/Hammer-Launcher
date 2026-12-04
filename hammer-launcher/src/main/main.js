@@ -520,6 +520,9 @@ if (!app.requestSingleInstanceLock()) {
     handle('instances:duplicate', (id) => s().instances.duplicate(id));
     handle('instances:repair', (id) => s().repairInstance(id));
     handle('instances:select', (id) => s().settings.set({ selectedInstance: id }));
+    handle('instances:newer', (id) => s().instances.newer(id));
+    handle('instances:move-to-newest', (id, opts) => s().instances.moveToNewest(id, { backup: opts?.backup !== false }));
+    handle('instances:dismiss-newer', (id, version) => s().instances.dismissNewer(id, version));
 
     const str = (v) => (typeof v === 'string' && v ? v : undefined);
     handle('game:launch', (id, opts) => s().launch(id, { join: Boolean(opts?.join), server: str(opts?.server), world: str(opts?.world) }));

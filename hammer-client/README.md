@@ -2,7 +2,7 @@
 
 Mod do Minecrafta (Fabric) od HammerShop: własne menu, panel modułów i HUD w grze – w stylu Lunar Client i Feather Client. **Hammer Launcher** instaluje go sam w instancjach Fabric i Quilt.
 
-Działa na Minecrafcie **od 1.21 do 26.3** (wszystkie wydania pomiędzy).
+Działa na Minecrafcie **od 1.21 do 26.3** (wszystkie wydania pomiędzy) oraz na **26.4-rc-1** – wersji testowej (release candidate) nadchodzącego 26.4.
 
 ## Co jest w środku
 
@@ -90,6 +90,10 @@ g.pose().pushPose();
 Przed kompilacją mały preprocesor (w `build.gradle`) zostawia właściwe linie dla każdej wersji. Dzięki temu poprawka trafia od razu do wszystkich wersji.
 
 Dodanie nowej wersji gry: wpis w `versions/targets.json`, kompilacja, poprawienie miejsc, które kompilator wskaże (nowy warunek `//#if`).
+
+**Wersja testowa** (snapshot, pre-release, release candidate) to zwykły wpis w `targets.json` z jej nazwą od Mojanga, np. `"minecraft": "26.4-rc-1"`, `"supports": ["26.4-rc-1"]`, zakres `">=26.4- <26.5-"` (myślnik na końcu obejmuje też wersje testowe). W warunkach `//#if` liczy się jak wydanie, do którego prowadzi: `26.4-rc-1` = `26.4`, więc piszemy `//#if MC >= 26.4`. Jar jest tylko dla tej jednej wersji testowej – launcher daje go wyłącznie instancjom z dokładnie tą wersją gry. Gdy Mojang wyda 26.4, wpis zmienia się na `"minecraft": "26.4"` z Fabric API dla wydania (warunki `//#if` zostają), a jeśli wydanie nic nie zmieniło, można zostawić w `supports` obie wersje.
+
+26.4 zmieniło więcej niż nazwy: tekstury z obrazów robi się przez `TextureResources` + `ExternalTextureProvider` (nie ma już `DynamicTexture`), ekrany i HUD dostają przy rysowaniu tylko `GuiGraphicsExtractor` (bez myszy i `DeltaTracker`), a `MouseHandler` nie mówi już, czy przycisk myszy jest wciśnięty (śledzi to `MouseMixin`). Na komputerze bez karty graficznej (np. test w GitHub Actions z lavapipe) 26.4 rysuje przez procesorowy Vulkan dopiero z `-Drenderpearl.vulkan.allowcpudevice=true`.
 
 Logo (wokselowy młotek z iskrami) rysuje `tools/gen_logo.py` z `tools/brand/mark.svg`: ikonę moda, logo w kilku rozmiarach (`textures/logo.png` + `logo.json` – klient bierze rozmiar najbliższy prawdziwym pikselom, więc logo nigdy nie jest mocno pomniejszane i rozmyte), młotek w pixel arcie do małych rozmiarów i HUD (`textures/logo_pixel.png`, każdy piksel to całe piksele ekranu) i znaczki listy graczy. Peleryny (`gen_capes.py`, `gen_cosmetics.py`) biorą logo stamtąd.
 

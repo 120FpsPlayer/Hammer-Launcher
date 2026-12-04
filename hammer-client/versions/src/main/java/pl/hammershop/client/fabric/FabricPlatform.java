@@ -401,12 +401,16 @@ public final class FabricPlatform implements Platform, Game {
                     com.mojang.blaze3d.platform.NativeImage frame = new com.mojang.blaze3d.platform.NativeImage(w, h, false);
                     strip.copyRect(frame, 0, f * h, 0, 0, w, h, false, false);
                     String name = "capes/" + cape.id() + "/" + f;
+                    //#if MC >= 26.4
+                    ownTexture(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png"), "hammerclient " + name, frame);
+                    //#else
                     //#if MC >= 1.21.5
                     net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "hammerclient " + name, frame);
                     //#else
                     net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(frame);
                     //#endif
                     mc().getTextureManager().register(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png"), texture);
+                    //#endif
                 }
                 ok = true;
             } finally {
@@ -418,6 +422,27 @@ public final class FabricPlatform implements Platform, Game {
         MOVING.put(cape.id(), ok);
         return ok;
     }
+
+    //#if MC >= 26.4
+    /** Our textures made at run time (26.4+): the game only borrows them, so they are closed here when replaced. */
+    private static final Map<Identifier, net.minecraft.client.renderer.texture.TextureResources> OWN_TEXTURES = new HashMap<>();
+
+    /**
+     * An image as texture `id` (26.4 has no DynamicTexture any more: the pixels go to the GPU once, the image is
+     * closed). A texture made earlier under the same id is let go – like TextureManager.register did before.
+     */
+    private static void ownTexture(Identifier id, String label, com.mojang.blaze3d.platform.NativeImage image) {
+        net.minecraft.client.renderer.texture.TextureResources texture;
+        try {
+            texture = net.minecraft.client.renderer.texture.TextureResources.from2dImage(() -> label, image);
+        } finally {
+            image.close();
+        }
+        mc().getTextureManager().registerProvider(id, new net.minecraft.client.renderer.texture.ExternalTextureProvider(texture));
+        net.minecraft.client.renderer.texture.TextureResources old = OWN_TEXTURES.put(id, texture);
+        if (old != null) old.close();
+    }
+    //#endif
 
     // ───────────── cosmetics (Dodatki) ─────────────
 
@@ -512,13 +537,32 @@ public final class FabricPlatform implements Platform, Game {
 
     private static float mouseX(Minecraft mc) {
         Window w = mc.getWindow();
+        //#if MC >= 26.4
+        return (float) mc.mouseHandler.getScaledXPos(w);
+        //#else
         return (float) (mc.mouseHandler.xpos() * w.getGuiScaledWidth() / Math.max(1, w.getScreenWidth()));
+        //#endif
     }
 
     private static float mouseY(Minecraft mc) {
         Window w = mc.getWindow();
+        //#if MC >= 26.4
+        return (float) mc.mouseHandler.getScaledYPos(w);
+        //#else
         return (float) (mc.mouseHandler.ypos() * w.getGuiScaledHeight() / Math.max(1, w.getScreenHeight()));
+        //#endif
     }
+
+    //#if MC >= 26.4
+    // 26.4 no longer tells which mouse buttons are held: MouseMixin passes the presses and releases the game took.
+    private static boolean leftHeld;
+    private static boolean rightHeld;
+
+    public static void mouseButton(int button, boolean down) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) leftHeld = down;
+        else if (button == InputConstants.MOUSE_BUTTON_RIGHT) rightHeld = down;
+    }
+    //#endif
 
     static Screen screen() {
         //#if MC >= 26.2
@@ -621,7 +665,11 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public void clickSound() {
+        //#if MC >= 26.4
+        mc().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK)); // pitch 1, volume 0.25 – as before
+        //#else
         mc().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        //#endif
     }
 
     @Override
@@ -684,7 +732,11 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public boolean mouseHeld(int button) {
+        //#if MC >= 26.4
+        return button == 0 ? leftHeld : rightHeld;
+        //#else
         return button == 0 ? mc().mouseHandler.isLeftPressed() : mc().mouseHandler.isRightPressed();
+        //#endif
     }
 
     @Override
@@ -810,12 +862,16 @@ public final class FabricPlatform implements Platform, Game {
                 image.close();
                 return null;
             }
+            //#if MC >= 26.4
+            ownTexture(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png"), "hammerclient " + name, image);
+            //#else
             //#if MC >= 1.21.5
             net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "hammerclient " + name, image);
             //#else
             net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(image);
             //#endif
             mc().getTextureManager().register(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png"), texture);
+            //#endif
             return new int[] {w, h};
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać obrazu " + file.getFileName(), e);

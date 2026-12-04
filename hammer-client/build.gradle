@@ -99,8 +99,9 @@ tasks.register('dist', Copy) {
  * game versions (e.g. Identifier was ResourceLocation before 1.21.11).
  */
 class HammerPreprocessor {
+    /** 1.21.6 → 12106; a test build counts as the release it leads to: 26.4-rc-1, 26.4-pre-2, 26.4-snapshot-3 → 26.4. */
     static int number(String v) {
-        def p = v.trim().tokenize('.').collect { it as int }
+        def p = v.trim().replaceFirst(/-.*$/, '').tokenize('.').collect { it as int }
         while (p.size() < 3) p << 0
         return p[0] * 10000 + p[1] * 100 + p[2]
     }

@@ -41,6 +41,8 @@ test('versions are ordered as numbers: 1.21.9 < 1.21.10 < 26.1, a pre-release be
   assert.deepEqual(sorted, ['1.8.9', '1.20.6', '1.21', '1.21.1', '1.21.9', '1.21.10', '26.1-pre1', '26.1', '26.1.2', '26.3']);
   assert.equal(compareVersions('1.21', '1.21.0'), 0);
   assert.ok(compareVersions('26.4-snapshot-7', '26.3') > 0 && compareVersions('26.4-snapshot-7', '26.4') < 0);
+  const builds = ['26.4', '26.4-rc-1', '26.4-pre-3', '26.4-snapshot-10', '26.4-pre-1', '26.4-snapshot-2', '26.3'].sort(compareVersions);
+  assert.deepEqual(builds, ['26.3', '26.4-snapshot-2', '26.4-snapshot-10', '26.4-pre-1', '26.4-pre-3', '26.4-rc-1', '26.4'], 'snapshots, pre-releases, release candidates, the release');
 });
 
 test('the index lists every supported Minecraft version, oldest first, with the jar for each', () => {
