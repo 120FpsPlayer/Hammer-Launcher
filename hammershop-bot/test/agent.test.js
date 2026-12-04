@@ -131,6 +131,7 @@ test('the agent is woken only through Anthropic\'s address, at most a few times 
   agent._reset();
   agent.setFetch(async () => new Response('nope', { status: 401 }));
   assert.deepEqual(await agent.fire(alert()), { fired: false, reason: 'error', status: 401 });
+  agent._reset(); // (a fresh alert: the same topic stays quiet for hours after one)
   agent.setFetch(async () => {
     throw new Error('offline');
   });

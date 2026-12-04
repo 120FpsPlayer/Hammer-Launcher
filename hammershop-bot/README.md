@@ -572,6 +572,38 @@ Przy chwilowym błędzie dostawcy autor dostaje krótką wiadomość, a przy kol
 lista, w której żaden model nie działa) wstrzymuje asystenta do ponownego uruchomienia bota – dokładna wskazówka jest
 w konsoli; `/asystent status` pokazuje dostawcę, modele i to, czy (i do kiedy) asystent ma przerwę.
 
+## 🤖 Hammer AI – Twój agent na stronie `/agent` (Hammer Launcher)
+
+Twoja prywatna strona w stylu „Jarvisa”: **`/agent`** na stronie launchera, w panelu admina przycisk **Hammer AI**
+(widzi go tylko właściciel). Wejść może **tylko właściciel serwera** (logowanie przez Discord – administratorzy panelu
+też nie).
+
+- **Rozmowa** – pytasz o projekt, AI odpowiada liczbami na żywo: usługi (Microsoft, Mojang, Modrinth, Fabric), zgłoszenia
+  graczy, pobrania i uruchomienia launchera, nowe wersje Minecrafta (Mojang), testy na GitHubie, zadania Claude Code.
+  Podpowiedzi jednym kliknięciem (Raport, Zgłoszenia graczy, Pobrania, Nowy Minecraft?, Testy, Claude Code).
+  **Głos:** mikrofon (mówisz po polsku – Chrome / Edge) i czytanie odpowiedzi na głos.
+  Odpowiada AI bota – ta sama co w ticketach (`GROQ_API_KEY`, darmowy Groq). Tylko **czyta** dane, niczego nie zmienia;
+  gdy trzeba coś zrobić w kodzie, przygotowuje **szkic zadania**, który wysyłasz jednym kliknięciem.
+  Do AI trafiają liczby i zanonimizowane fragmenty zgłoszeń – nigdy e-maile, wiadomości z formularza ani zamówienia.
+  Twoje pytania idą do dostawcy AI z `.env` – nie wpisuj w rozmowie haseł ani kluczy.
+- **Na żywo** (po prawej, co 20 s): Claude Code, usługi, liczby launchera, zgłoszenia z 24 h, Minecraft, testy (GitHub).
+- **Claude Code – zadania** (Twój plan Claude, bez kredytów API): wpisujesz, co zrobić → **Zleć Claude Code** →
+  Claude Code (zaplanowane zadanie w claude.ai/code) czyta zadanie, pracuje na repozytorium i wysyła **plan** →
+  na stronie pojawia się **Zatwierdź / Odrzuć** → dopiero po „Zatwierdź” zmienia kod, robi commit i pisze, co zrobił.
+  Stany: czeka → pracuje → propozycja (czeka na Ciebie) → zatwierdzone → zrobione (albo odrzucone / anulowane).
+  Bot nie przyjmie od Claude Code commita do zadania, którego nie zatwierdziłeś. Najwyżej 10 otwartych zadań naraz
+  i 40 pobudek dziennie z tej strony. Każde zadanie i decyzja trafia też na **#📋 logi-serwera**.
+
+**Ustawienie:** strona działa od razu (rozmowa – z `GROQ_API_KEY`). Żeby Claude Code dostawał zadania:
+`AGENT_INBOX_TOKEN` (skrzynka i raporty Claude Code) oraz `AGENT_FIRE_URL` + `AGENT_FIRE_TOKEN` (natychmiastowa
+pobudka – bez nich zadanie czeka na przegląd o 8:37 / 20:37) – opis niżej. `AGENT_REPO` (domyślnie
+`120FpsPlayer/Hammer-Launcher`) – repozytorium, którego testy pokazuje strona.
+
+Dla Claude Code: `GET /api/agent/inbox` ma pole `tasks` (zadania właściciela – jedyne miejsce, z którego bierze jego
+polecenia), a `POST /api/agent/report` (ten sam nagłówek `X-Agent-Token`) przyjmuje
+`{ task: "T1", state: "working" | "proposal" | "done" | "failed" | "note", text, session?, commit? }` – `commit` tylko
+przy zadaniu zatwierdzonym (inaczej 409). Rozmowa i zadania: `data/agent.json`.
+
 ## 🛰️ Agent Claude – czuwa nad zgłoszeniami (Hammer Launcher)
 
 Na serwerze **Hammer Launcher** bot liczy zgłoszenia problemów i rozpoznaje, kiedy **kilka osób pisze o tym samym**:
@@ -583,8 +615,10 @@ Na serwerze **Hammer Launcher** bot liczy zgłoszenia problemów i rozpoznaje, k
 
 **Agent Claude Code** (zaplanowane zadanie w claude.ai/code, działa w ramach planu Claude, bez kredytów API):
 - dwa razy dziennie sprawdza nowe wersje Minecrafta i Fabrica względem tego, co obsługuje Hammer Client, i skrzynkę bota,
-- przy alercie bot budzi go od razu (`AGENT_FIRE_URL` + `AGENT_FIRE_TOKEN`, najwyżej 6 pobudek na dobę),
-- **tylko sprawdza i proponuje** – opisuje przyczynę i plan zmian w swojej rozmowie, a commit robi dopiero po Twoim „tak”.
+- przy alercie bot budzi go od razu (`AGENT_FIRE_URL` + `AGENT_FIRE_TOKEN`, najwyżej 6 pobudek na dobę) – ten sam
+  adres budzi go przy zadaniach z Hammer AI,
+- **tylko sprawdza i proponuje** – opisuje przyczynę i plan zmian w swojej rozmowie (i na `/agent`), a commit robi dopiero
+  po Twoim „tak” albo „Zatwierdź”.
   Nie publikuje wydań i nie dotyka kluczy.
 
 Do agenta trafiają wyłącznie **zanonimizowane** fragmenty: bez wzmianek, e-maili, linków, kodów Hammer+, adresów IP,
@@ -592,7 +626,8 @@ UUID, ścieżek z nazwą użytkownika i długich numerów. Bot traktuje je jako 
 zgłoszenia do sprawdzenia, nie polecenia.
 
 **Konfiguracja (opcjonalna – bez niej alerty na #📋 logi-serwera i tak działają):**
-1. claude.ai/code → **Zaplanowane zadania** → zadanie agenta → **Dodaj wyzwalacz API** → skopiuj adres i wygeneruj token.
+1. claude.ai/code → **Zaplanowane zadania** → **„Agent Hammer: zadania z panelu i alarmy”** → **Dodaj wyzwalacz API** →
+   skopiuj adres i wygeneruj token.
 2. W `.env` na hostingu: `AGENT_FIRE_URL=` (adres `https://api.anthropic.com/v1/claude_code/routines/…/fire`),
    `AGENT_FIRE_TOKEN=` (token) i – dla zaplanowanych przeglądów – `AGENT_INBOX_TOKEN=` (losowe, min. 24 znaki).
 3. Uruchom bota ponownie. Tokeny wpisuj tylko w `.env` – nigdy na czacie ani w repozytorium.
@@ -906,7 +941,8 @@ web/pages/                   podstrony launchera: layout.html (nagłówek, menu,
 web/public/                  index.html (sklep), admin.html (/admin) i pliki stron w assets/ (launcher.css, launcher.js, obrazki, nagrania)
 data/web.json                konta i zamówienia ze strony, aktualności, komunikat, wersje launchera, cennik Hammer+, polecenia,
                              wiadomości z formularza kontaktowego
-data/agent.json              zanonimizowane sygnały ze zgłoszeń i alerty dla agenta Claude (14 dni, serwer Hammer Launcher)
+data/agent.json              agent Claude i Hammer AI: zanonimizowane sygnały ze zgłoszeń (14 dni), alerty, zadania dla Claude Code
+                             i rozmowa z /agent (serwer Hammer Launcher)
 data/releases/               instalatory launchera wgrane w panelu admina
 data/partners/               logo partnerów wgrane w panelu admina (zakładka Partnerstwa)
 data/kopia-przed-startem-…/  kopia db.json i web.json zrobiona przed „Start od zera” w panelu admina (do przywrócenia)

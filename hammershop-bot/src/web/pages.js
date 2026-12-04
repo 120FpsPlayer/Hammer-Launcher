@@ -322,8 +322,8 @@ function render(page, origin = '', { now = Date.now(), partners = [] } = {}) {
   return page.id === 'partnerzy' ? html.replace(PLACE, () => partnerCards(partners)) : html;
 }
 
-/** robots.txt of the launcher's own site: everything but the admin panel and the API. */
-const robots = (origin) => `User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /join\nDisallow: /r/\n\nSitemap: ${origin}/sitemap.xml\n`;
+/** robots.txt of the launcher's own site: everything but the admin panel, Hammer AI and the API. */
+const robots = (origin) => `User-agent: *\nDisallow: /admin\nDisallow: /agent\nDisallow: /api/\nDisallow: /join\nDisallow: /r/\n\nSitemap: ${origin}/sitemap.xml\n`;
 
 /** sitemap.xml: the pages, with whole addresses. */
 function sitemap(origin) {

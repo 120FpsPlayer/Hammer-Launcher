@@ -236,3 +236,17 @@ code.partner-ip { font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas
 .picture figcaption b { overflow-wrap: anywhere; }
 .seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .seg .btn[aria-pressed="true"] { border-color: var(--accent, #ff9a3c); color: var(--text, #fff); }
+
+/* Hammer AI – the owner's way to /agent, in the header. */
+.nav a.agent-link { color: var(--gold); border: 1px solid #ffd16655; background: #ffd1660d; }
+.nav a.agent-link::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1df, var(--accent) 60%, #c8642a); box-shadow: 0 0 8px var(--accent); vertical-align: 1px; }
+.nav a.agent-link:hover { color: #fff; background: #ffd1661f; }
+@media (max-width: 760px) {
+  /* (the header's links are hidden on a phone – Hammer AI stays, as its glowing dot only: the bar is full) */
+  .nav:has(> .agent-link:not([hidden])) { display: flex; margin-left: 0; flex: none; }
+  .nav:has(> .agent-link:not([hidden])) > a:not(.agent-link) { display: none; }
+  .nav a.agent-link { font-size: 0; width: 32px; height: 32px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; }
+  .nav a.agent-link::before { width: 12px; height: 12px; margin: 0; }
+  /* the dot itself says „owner” – the „Właściciel” pill makes room for it */
+  .top .wrap:has(.agent-link:not([hidden])) .who > .pill { display: none; }
+}

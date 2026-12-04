@@ -1672,6 +1672,8 @@
     who.style.cursor = 'pointer';
     who.addEventListener('click', signOut);
     who.addEventListener('keydown', function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); signOut(); } });
+    // Hammer AI (/agent) – the owner's own page on Hammer Launcher's site.
+    if ($('agent-link') && r.level === 'owner') $('agent-link').hidden = false;
     $('gate').hidden = true;
     $('panel').hidden = false;
     var wanted = location.hash.slice(1);

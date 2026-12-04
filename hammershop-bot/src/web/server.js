@@ -57,6 +57,7 @@ const discord = require('./discord');
 const launcher = require('./launcher');
 const community = require('./community');
 const admin = require('./admin');
+const agentPanel = require('./agentpanel');
 const releases = require('./releases');
 const referrals = require('./referrals');
 const contact = require('./contact');
@@ -575,7 +576,7 @@ async function recheckPending(now = Date.now()) {
  * admin panel and the launcher's pages, each under its own id (hammer-plus, polecaj, kontakt …), so the visitor lands
  * on the page the button was on. launcher: the start page; download: the start page, which then starts the download.
  */
-const NEXT = { admin: '/admin', ...pages.signInTargets() };
+const NEXT = { admin: '/admin', ...(profile.launcher && { agent: '/agent' }), ...pages.signInTargets() };
 /** "/polecaj#karta" + "connected=1" → "/polecaj?connected=1#karta" (and & when there is a query already). */
 function withQuery(target, query) {
   const [pathAndQuery, hash] = target.split('#');
@@ -678,6 +679,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg'
 const PAGE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 /** The admin panel – also under its file name: never the raw file, which has both sites' parts and no CSP. */
 const ADMIN = ['/admin', '/admin.html'];
+/** Hammer AI, the owner's page (Hammer Launcher's site only – src/web/agentpanel.js). */
+const AGENT_PAGE = ['/agent', '/agent.html'];
 const INDEX = path.join(PUBLIC, 'index.html'); // the shop's own page
 /**
  * The admin panel's page as this site shows it. The same file serves both sites: what is between <!--shop--> …
@@ -711,6 +714,7 @@ function serveStatic(req, res, pathname) {
   const versioned = pathname !== unstamp(pathname); // asked for under its stamp – every page names its files that way
   pathname = unstamp(pathname); // /assets/_v/<stamp>/… is the same file – the stamp only makes a changed file a new address
   if (ADMIN.includes(pathname.replace(/\/+$/, ''))) return sendPage(req, res, 200, pageHtml('admin.html'), { 'x-robots-tag': 'noindex' });
+  if (profile.launcher && AGENT_PAGE.includes(pathname.replace(/\/+$/, ''))) return sendPage(req, res, 200, pageHtml('agent.html'), { 'x-robots-tag': 'noindex' });
   // Hammer Launcher's own site tells search engines which pages it has – and that the panel and the API are not for them.
   if (profile.launcher && (pathname === '/robots.txt' || pathname === '/sitemap.xml')) {
     const ext = path.extname(pathname);
@@ -777,6 +781,13 @@ async function handle(req, res) {
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,
     });
   }
+  // Hammer AI – the owner's /agent page, and its Claude agent's inbox and reports (src/web/agentpanel.js, src/web/agent.js).
+  if (profile.launcher && p.startsWith(agentPanel.PREFIX)) {
+    return agentPanel.api(req, res, url, {
+      send, fail, jsonBody, userOf, limited, originOk,
+      level: (id) => hooks.level(id), log: (t) => hooks.log(t), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null,
+    });
+  }
   if (!p.startsWith('/api/shop/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Niedozwolona metoda');
     if (p === '/join' || p === '/join/') return launcher.join(req, res, url, { send }); // "join this server" links → the launcher
@@ -795,8 +806,6 @@ async function handle(req, res) {
     }
     // „Status usług”: what Hammer Launcher depends on (src/web/status.js) – the /status page asks here. Its own site only.
     if (profile.launcher && (p === '/api/status' || p === '/api/status/')) return serviceStatus.api(req, res, { send, fail, limited });
-    // The owner's Claude agent reads what players reported (src/web/agent.js) – only with AGENT_INBOX_TOKEN.
-    if (profile.launcher && p === '/api/agent/inbox') return require('./agent').api(req, res, { send, fail, limited });
     // Hammer Launcher's installer: the download button, and the feed its own updater reads (src/web/releases.js).
     if (p === '/download' || p === '/download/') return download(req, res);
     // „Zaproś znajomego”: a personal link (src/web/referrals.js).

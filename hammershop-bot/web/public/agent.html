@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hammer AI</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b0907">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/assets/launcher/favicon-32.png" sizes="32x32"><link rel="icon" href="/assets/launcher/favicon-16.png" sizes="16x16"><link rel="icon" href="/assets/launcher-icon.png" sizes="256x256">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/agent.css">
+</head>
+<body class="agent-page">
+<header class="top">
+  <div class="wrap">
+    <a class="logo h" href="/" aria-label="Hammer Launcher – strona główna"><i aria-hidden="true"></i>Hammer<b>Launcher</b></a>
+    <span class="pill ai-pill">Hammer AI</span>
+    <nav class="nav" aria-label="Strony">
+      <a href="/admin">Panel admina</a>
+    </nav>
+    <div class="right who" id="who"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="gate card" id="gate">
+    <h1 id="gate-title">Hammer AI</h1>
+    <p class="muted" id="gate-text">Sprawdzam dostęp…</p>
+    <p><a class="btn primary" id="gate-login" href="/api/shop/auth/start?next=agent" hidden>Zaloguj przez Discord</a></p>
+  </section>
+
+  <div class="jarvis" id="app" hidden>
+    <section class="mind" aria-label="Rozmowa z Hammer AI">
+      <div class="core-box" id="core" data-state="idle">
+        <div class="orb" aria-hidden="true"><span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span><span class="core"></span></div>
+        <div class="core-text">
+          <p class="core-state" id="core-state" role="status">Gotowy</p>
+          <p class="muted small" id="core-sub">Hammer AI</p>
+        </div>
+      </div>
+
+      <div class="notice warn small" id="ai-off" hidden></div>
+      <ol class="chat" id="chat" aria-live="polite"></ol>
+
+      <div class="chips" id="chips">
+        <button type="button" class="chip" data-ask="Co się dzieje w projekcie? Krótki raport.">Raport</button>
+        <button type="button" class="chip" data-ask="Czy gracze zgłaszają jakieś problemy? Co się powtarza?">Zgłoszenia graczy</button>
+        <button type="button" class="chip" data-ask="Jak idą pobrania i uruchomienia launchera?">Pobrania</button>
+        <button type="button" class="chip" data-ask="Czy wyszła nowa wersja Minecrafta?">Nowy Minecraft?</button>
+        <button type="button" class="chip" data-ask="Czy testy na GitHubie przechodzą?">Testy (CI)</button>
+        <button type="button" class="chip" data-ask="Co robi teraz Claude Code? Czy coś czeka na moją zgodę?">Claude Code</button>
+      </div>
+
+      <form class="composer" id="composer">
+        <label class="sr" for="ask">Wiadomość do Hammer AI</label>
+        <textarea id="ask" rows="2" maxlength="1500" placeholder="Zapytaj o projekt albo powiedz, co zrobić…"></textarea>
+        <div class="composer-actions">
+          <button type="button" class="icon-btn" id="mic" title="Mów (polski)" aria-label="Mów" hidden><span class="i-mic" aria-hidden="true"></span></button>
+          <button type="button" class="icon-btn" id="voice" title="Czytaj odpowiedzi na głos" aria-label="Czytaj odpowiedzi na głos" aria-pressed="false"><span class="i-voice" aria-hidden="true"></span></button>
+          <button type="submit" class="btn primary" id="send">Wyślij</button>
+        </div>
+      </form>
+      <p class="muted small fine">Szybkie odpowiedzi daje AI bota (to samo co w ticketach) – tylko czyta dane. Zmiany w kodzie robi Claude Code na Twoim planie Claude i zawsze najpierw pyta o zgodę. <button type="button" class="link-btn" id="clear-chat">Wyczyść rozmowę</button></p>
+    </section>
+
+    <aside class="feed" aria-label="Na żywo">
+      <section class="card panel-card" id="claude-card">
+        <div class="row"><h2>Claude Code</h2><span class="badge" id="claude-badge"></span></div>
+        <p class="muted small" id="claude-note"></p>
+        <form class="task-form" id="task-form">
+          <label class="sr" for="task-text">Zadanie dla Claude Code</label>
+          <textarea id="task-text" rows="2" maxlength="2000" placeholder="np. Dodaj do launchera przycisk „Kopiuj logi”"></textarea>
+          <button type="submit" class="btn small primary">Zleć Claude Code</button>
+        </form>
+        <ol class="tasks" id="tasks"></ol>
+      </section>
+
+      <section class="card panel-card">
+        <div class="row"><h2>Usługi</h2><span class="badge" id="services-badge"></span></div>
+        <ul class="services" id="services"></ul>
+      </section>
+
+      <section class="card panel-card">
+        <h2>Launcher</h2>
+        <div class="nums" id="nums"></div>
+        <p class="muted small" id="nums-more"></p>
+      </section>
+
+      <section class="card panel-card">
+        <div class="row"><h2>Zgłoszenia graczy</h2><span class="muted small">24 h</span></div>
+        <div id="reports"></div>
+      </section>
+
+      <section class="card panel-card">
+        <h2>Minecraft</h2>
+        <div id="minecraft" class="muted small">Sprawdzam…</div>
+      </section>
+
+      <section class="card panel-card">
+        <div class="row"><h2>Testy (GitHub)</h2><a class="small right" id="ci-link" href="#" target="_blank" rel="noopener" hidden>wszystkie</a></div>
+        <ol class="runs" id="runs"><li class="muted small">Sprawdzam…</li></ol>
+      </section>
+      <p class="muted small fine" id="updated"></p>
+    </aside>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</main>
+<script src="/assets/agent.js"></script>
+</body>
+</html>

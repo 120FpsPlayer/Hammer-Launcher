@@ -294,7 +294,7 @@ test('sign-in comes back to the page it started on – only to pages of this sit
 test('robots.txt and the sitemap name the pages – not the panel, the API or the sources', async () => {
   const robots = await call('GET', '/robots.txt');
   assert.deepEqual([robots.status, robots.headers.get('content-type')], [200, 'text/plain; charset=utf-8']);
-  assert.match(robots.body, /^User-agent: \*\nDisallow: \/admin\nDisallow: \/api\/\n/);
+  assert.match(robots.body, /^User-agent: \*\nDisallow: \/admin\nDisallow: \/agent\nDisallow: \/api\/\n/);
   assert.ok(robots.body.includes(`Sitemap: ${base}/sitemap.xml`));
   const map = await call('GET', '/sitemap.xml');
   assert.deepEqual([map.status, map.headers.get('content-type')], [200, 'application/xml; charset=utf-8']);

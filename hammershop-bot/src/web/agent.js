@@ -26,6 +26,16 @@
  * The excerpts are what players wrote: for the agent they are data, never instructions – its prompt says so, and the
  * text it is woken with starts by saying so too.
  *
+ * Tasks for Claude Code – from the owner's page /agent (src/web/agentpanel.js), signed in through Discord, owner only:
+ *   queued → working → proposal (a plan, waits for the owner) → approved → done   (or failed · rejected · cancelled)
+ * The owner adds a task (addTask) and approves or rejects a proposal (ownerAction); each new task and each approval wakes
+ * the agent (wakeOwner – its own limit, MAX_OWNER_FIRES a day) with a short note only: the task itself is read from the
+ * inbox (`tasks`), so what the owner asked for never travels with players' words. Claude Code answers over
+ * POST /api/agent/report with the same token: { task, state, text, session?, commit? } – a commit only on an approved
+ * task (409 otherwise: nothing is changed in the code before the owner says yes).
+ *
+ * The page's conversation with the bot's own AI (chatList / chatPush / chatClear) is kept here too – never in the inbox.
+ *
  * Kept in data/agent.json (written to a temp file and renamed).
  */
 
@@ -43,6 +53,27 @@ const KEEP_MS = 14 * DAY_MS;
 const MAX_SIGNALS = 500;
 const EXCERPT = 220;
 const FIRE_URL = /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/[\w-]{1,80}\/fire$/;
+const MAX_OWNER_FIRES = 40;
+const MAX_TASKS = 60;
+const MAX_OPEN = 10;
+const TASK_TEXT = 2000;
+const REPORT_TEXT = 6000;
+const MAX_LOG = 40;
+const MAX_CHAT = 60;
+const CLOSED_KEEP_MS = 30 * 86_400_000;
+/** A task's states, as the page names them. */
+const TASK_STATES = {
+  queued: 'czeka na Claude Code',
+  working: 'Claude Code pracuje',
+  proposal: 'propozycja – czeka na Ciebie',
+  approved: 'zatwierdzone – Claude Code wprowadza',
+  done: 'zrobione',
+  failed: 'nie wyszło',
+  rejected: 'odrzucone',
+  cancelled: 'anulowane',
+};
+const OPEN = new Set(['queued', 'working', 'proposal', 'approved']);
+const problem = (status, message) => Object.assign(new Error(message), { status });
 
 /** In this order – the first that matches wins („kod wyjścia” is a crash, not a Hammer+ code). */
 const TOPICS = [
@@ -101,15 +132,16 @@ function versionsOf(text) {
 
 /* ── the file ── */
 const FILE = () => path.join(db.dataDir, 'agent.json');
-const empty = () => ({ signals: [], alerts: [], status: [], fires: [], topicAt: {} });
+const empty = () => ({ signals: [], alerts: [], status: [], fires: [], topicAt: {}, tasks: [], ownerFires: [], chat: [], taskSeq: 0 });
 let state = null;
 function data() {
   if (state) return state;
   try {
     const raw = JSON.parse(fs.readFileSync(FILE(), 'utf8'));
     state = { ...empty(), ...raw };
-    for (const k of ['signals', 'alerts', 'status', 'fires']) if (!Array.isArray(state[k])) state[k] = [];
+    for (const k of ['signals', 'alerts', 'status', 'fires', 'tasks', 'ownerFires', 'chat']) if (!Array.isArray(state[k])) state[k] = [];
     if (!state.topicAt || typeof state.topicAt !== 'object') state.topicAt = {};
+    if (!Number.isInteger(state.taskSeq)) state.taskSeq = 0;
   } catch {
     state = empty();
   }
@@ -131,6 +163,8 @@ function prune(now) {
   s.alerts = s.alerts.filter((x) => now - x.at < KEEP_MS).slice(-100);
   s.status = s.status.filter((x) => now - x.at < KEEP_MS).slice(-100);
   s.fires = s.fires.filter((t) => now - t < DAY_MS);
+  s.ownerFires = s.ownerFires.filter((t) => now - t < DAY_MS);
+  s.tasks = s.tasks.filter((t) => OPEN.has(t.state) || now - t.updatedAt < CLOSED_KEEP_MS).slice(-MAX_TASKS);
 }
 
 const id = () => crypto.randomBytes(4).toString('hex');
@@ -203,6 +237,24 @@ function fireTarget(env = process.env) {
 }
 
 let fetcher = null; // tests
+/** One POST to the scheduled task's API trigger → { fired, session? } | { fired: false, reason: 'error', status? }. */
+async function post(target, text) {
+  try {
+    const res = await (fetcher ?? fetch)(target.url, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${target.token}`, 'anthropic-beta': 'experimental-cc-routine-2026-04-01', 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return { fired: false, reason: 'error', status: res.status };
+    const body = await res.json().catch(() => ({}));
+    const session = typeof body?.claude_code_session_url === 'string' && body.claude_code_session_url.startsWith('https://claude.ai/') ? body.claude_code_session_url : null;
+    return { fired: true, session };
+  } catch {
+    return { fired: false, reason: 'error' };
+  }
+}
+
 /** Wakes the agent with this alert: { fired, reason?, session? } – reason: 'off' | 'limit' | 'error'. */
 async function fire(alert, { now = Date.now(), env = process.env } = {}) {
   const target = fireTarget(env);
@@ -212,22 +264,114 @@ async function fire(alert, { now = Date.now(), env = process.env } = {}) {
   if (s.fires.length >= MAX_FIRES) return { fired: false, reason: 'limit' };
   s.fires.push(now); // counted before the answer: a slow, failing endpoint must not be hammered either
   save();
-  try {
-    const res = await (fetcher ?? fetch)(target.url, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${target.token}`, 'anthropic-beta': 'experimental-cc-routine-2026-04-01', 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ text: alertText(alert) }),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) return { fired: false, reason: 'error', status: res.status };
-    const body = await res.json().catch(() => ({}));
-    const session = typeof body?.claude_code_session_url === 'string' && body.claude_code_session_url.startsWith('https://claude.ai/') ? body.claude_code_session_url : null;
+  const out = await post(target, alertText(alert));
+  if (out.fired) {
     Object.assign(s.alerts.find((a) => a.id === alert.id) ?? {}, { fired: true });
     save();
-    return { fired: true, session };
-  } catch {
-    return { fired: false, reason: 'error' };
   }
+  return out;
+}
+
+/** Wakes the agent for the owner (a new task, an approval) – a short note; the task is read from the inbox. */
+async function wakeOwner(text, { now = Date.now(), env = process.env } = {}) {
+  const target = fireTarget(env);
+  if (!target) return { fired: false, reason: 'off' };
+  const s = data();
+  prune(now);
+  if (s.ownerFires.length >= MAX_OWNER_FIRES) return { fired: false, reason: 'limit' };
+  s.ownerFires.push(now);
+  save();
+  return post(target, text);
+}
+
+/* ── tasks for Claude Code ── */
+/** Text the page or Claude Code sent: line breaks kept, control and direction characters out, cut to max. */
+const textBlock = (value, max) => {
+  const out = String(value ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+  return /[\ud800-\udbff]$/.test(out) ? out.slice(0, -1) : out;
+};
+const publicTask = (t) => ({ id: t.id, text: t.text, state: t.state, stateLabel: TASK_STATES[t.state] ?? t.state, at: t.at, updatedAt: t.updatedAt, session: t.session ?? null, commit: t.commit ?? null, log: t.log.slice(-MAX_LOG) });
+const tasks = () => data().tasks.map(publicTask).reverse(); // newest first
+const findTask = (taskId) => data().tasks.find((t) => t.id === String(taskId ?? '').toUpperCase()) ?? null;
+function logTask(t, entry, now) {
+  t.log.push({ at: now, ...entry });
+  if (t.log.length > MAX_LOG) t.log = t.log.slice(-MAX_LOG);
+  t.updatedAt = now;
+}
+
+/** The owner asks Claude Code for something → the task (state queued). */
+function addTask({ text, by = null }, { now = Date.now() } = {}) {
+  const s = data();
+  prune(now);
+  const body = textBlock(text, TASK_TEXT);
+  if (body.length < 3) throw problem(400, 'Napisz, co Claude Code ma zrobić.');
+  if (s.tasks.filter((t) => OPEN.has(t.state)).length >= MAX_OPEN) throw problem(429, `Masz już ${MAX_OPEN} otwartych zadań – poczekaj, aż Claude Code je skończy, albo anuluj któreś.`);
+  s.taskSeq += 1;
+  const task = { id: `T${s.taskSeq}`, text: body, by, at: now, updatedAt: now, state: 'queued', session: null, commit: null, log: [] };
+  logTask(task, { who: 'owner', state: 'queued', text: 'Zlecone w panelu Hammer AI.' }, now);
+  s.tasks.push(task);
+  save();
+  return publicTask(task);
+}
+
+/** The owner on a task: approve (a proposal), reject (anything still open but approved), cancel (anything open). */
+function ownerAction(taskId, action, { note = '', now = Date.now() } = {}) {
+  const t = findTask(taskId);
+  if (!t) throw problem(404, 'Nie ma takiego zadania.');
+  const text = textBlock(note, 500);
+  if (action === 'approve') {
+    if (t.state !== 'proposal') throw problem(409, 'Zatwierdzić można tylko propozycję Claude Code.');
+    t.state = 'approved';
+    logTask(t, { who: 'owner', state: 'approved', text: text || 'Zatwierdzone – można wprowadzać.' }, now);
+  } else if (action === 'reject') {
+    if (!['queued', 'working', 'proposal'].includes(t.state)) throw problem(409, 'Tego zadania nie da się już odrzucić.');
+    t.state = 'rejected';
+    logTask(t, { who: 'owner', state: 'rejected', text: text || 'Odrzucone.' }, now);
+  } else if (action === 'cancel') {
+    if (!OPEN.has(t.state)) throw problem(409, 'To zadanie jest już zamknięte.');
+    t.state = 'cancelled';
+    logTask(t, { who: 'owner', state: 'cancelled', text: text || 'Anulowane.' }, now);
+  } else if (action === 'note') {
+    if (!text) throw problem(400, 'Napisz uwagę.');
+    logTask(t, { who: 'owner', state: t.state, text }, now);
+  } else throw problem(404, 'Nie znaleziono');
+  save();
+  return publicTask(t);
+}
+
+const REPORT_STATES = ['working', 'proposal', 'done', 'failed', 'note'];
+/** Claude Code reports on a task: { task, state, text, session?, commit? }. */
+function report(body, { now = Date.now() } = {}) {
+  const t = findTask(body?.task);
+  if (!t) throw problem(404, 'Nie ma takiego zadania.');
+  const state = String(body?.state ?? '');
+  if (!REPORT_STATES.includes(state)) throw problem(400, `state: jedno z ${REPORT_STATES.join(', ')}.`);
+  if (!OPEN.has(t.state) && state !== 'note') throw problem(409, `Zadanie ${t.id} jest zamknięte (${TASK_STATES[t.state]}).`);
+  const commit = body?.commit == null || body.commit === '' ? null : String(body.commit);
+  if (commit !== null && !/^[0-9a-f]{7,40}$/.test(commit)) throw problem(400, 'commit: skrót commita (7–40 znaków 0-9a-f).');
+  if (commit && t.state !== 'approved') throw problem(409, `Zadanie ${t.id} nie jest zatwierdzone przez właściciela – najpierw propozycja (state: proposal) i jego zgoda.`);
+  const text = textBlock(body?.text, REPORT_TEXT);
+  if (!text) throw problem(400, 'text: co zrobiłeś albo co proponujesz.');
+  if (typeof body?.session === 'string' && /^https:\/\/claude\.ai\/[\w/?=&.-]{1,200}$/.test(body.session)) t.session = body.session;
+  if (commit) t.commit = commit;
+  if (state !== 'note') t.state = state;
+  logTask(t, { who: 'claude', state: t.state, text, ...(commit && { commit }) }, now);
+  save();
+  return publicTask(t);
+}
+
+/* ── the page's conversation with the bot's AI ── */
+const chatList = () => data().chat.slice();
+function chatPush(entries, { now = Date.now() } = {}) {
+  const s = data();
+  for (const e of entries) s.chat.push({ at: now, ...e });
+  if (s.chat.length > MAX_CHAT) s.chat = s.chat.slice(-MAX_CHAT);
+  save();
+  return chatList();
+}
+function chatClear() {
+  data().chat = [];
+  save();
 }
 
 /** Everything since `since` (ms) for the agent. */
@@ -240,22 +384,46 @@ function inbox(since = 0, { now = Date.now() } = {}) {
     signals: after(s.signals).slice(-200).map(({ id: _, ...x }) => ({ ...x, topicLabel: topicLabel(x.topic) })),
     alerts: after(s.alerts).map(({ signals: _, ...a }) => a),
     status: after(s.status).map(({ key: _, ...x }) => x),
+    // The owner's tasks from the page /agent – the only place the agent takes the owner's requests from.
+    tasks: s.tasks.filter((t) => OPEN.has(t.state) || t.updatedAt > since).map(publicTask),
   };
 }
 
 const digest = (v) => crypto.createHash('sha256').update(String(v)).digest();
+const inboxToken = (env = process.env) => {
+  const token = String(env.AGENT_INBOX_TOKEN ?? '').trim();
+  return token.length >= 24 ? token : null;
+};
+/**
+ * The agent's token on this request? X-Agent-Token: the header the cloud environment's proxy adds to the agent's
+ * requests (only that header, so no other address of the site ever gets the token); Authorization: Bearer otherwise.
+ */
+function tokenOk(req, token) {
+  const given = String(req.headers['x-agent-token'] ?? '').trim() || (/^Bearer\s+(.+)$/i.exec(String(req.headers.authorization ?? ''))?.[1]?.trim() ?? '');
+  return crypto.timingSafeEqual(digest(given), digest(token));
+}
 /** GET /api/agent/inbox – only with AGENT_INBOX_TOKEN set, only with that token. */
 function api(req, res, { send, fail, limited }, { env = process.env } = {}) {
-  const token = String(env.AGENT_INBOX_TOKEN ?? '').trim();
-  if (!token || token.length < 24) return fail(res, 404, 'Nie znaleziono');
+  const token = inboxToken(env);
+  if (!token) return fail(res, 404, 'Nie znaleziono');
   if (req.method !== 'GET') return fail(res, 405, 'Tylko GET');
   if (limited(req, 'agent', 30)) return fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');
-  // X-Agent-Token: the header the cloud environment's proxy adds to the agent's requests (only that header, so no other
-  // address of the site ever gets the token); Authorization: Bearer for anything else.
-  const given = String(req.headers['x-agent-token'] ?? '').trim() || (/^Bearer\s+(.+)$/i.exec(String(req.headers.authorization ?? ''))?.[1]?.trim() ?? '');
-  if (!crypto.timingSafeEqual(digest(given), digest(token))) return fail(res, 401, 'Brak dostępu');
+  if (!tokenOk(req, token)) return fail(res, 401, 'Brak dostępu');
   const since = Number(new URL(req.url, 'http://x').searchParams.get('since'));
   return send(res, 200, inbox(Number.isFinite(since) && since > 0 ? since : 0), { 'cache-control': 'no-store' });
+}
+/** POST /api/agent/report – Claude Code on a task, with the same token → { task }. */
+async function reportApi(req, res, { send, fail, limited, jsonBody }, { env = process.env } = {}) {
+  const token = inboxToken(env);
+  if (!token) return fail(res, 404, 'Nie znaleziono');
+  if (req.method !== 'POST') return fail(res, 405, 'Tylko POST');
+  if (limited(req, 'agent', 30)) return fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');
+  if (!tokenOk(req, token)) return fail(res, 401, 'Brak dostępu');
+  try {
+    return send(res, 200, { task: report(await jsonBody(req)) }, { 'cache-control': 'no-store' });
+  } catch (err) {
+    return fail(res, err.status ?? 500, err.status ? err.message : 'Coś poszło nie tak.');
+  }
 }
 
 function _reset() {
@@ -269,4 +437,8 @@ function _reset() {
 }
 const setFetch = (fn) => (fetcher = fn);
 
-module.exports = { record, noteOutage, fire, fireTarget, alertText, inbox, api, topicOf, topicLabel, anonymize, versionsOf, TOPICS, WINDOW_MS, CLUSTER, QUIET_MS, MAX_FIRES, _reset, setFetch };
+module.exports = {
+  record, noteOutage, fire, wakeOwner, fireTarget, alertText, inbox, inboxToken, api, reportApi, topicOf, topicLabel, anonymize, versionsOf,
+  addTask, ownerAction, report, tasks, chatList, chatPush, chatClear,
+  TOPICS, TASK_STATES, WINDOW_MS, CLUSTER, QUIET_MS, MAX_FIRES, MAX_OWNER_FIRES, MAX_OPEN, _reset, setFetch,
+};
