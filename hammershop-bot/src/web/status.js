@@ -10,7 +10,8 @@
  *
  *   - the state of each group of services (COMPONENTS – named for players, not by host): 'ok', 'degraded' (it answers,
  *     but slowly) or 'down'. One failed check is not an outage yet – a component goes down only after DOWN_AFTER failed
- *     checks in a row (no flapping on a single lost packet) and comes back after one good check. Slow works the same
+ *     checks in a row (NET_DOWN_AFTER when it never answered at all – see below; no flapping on a single lost packet)
+ *     and comes back after one good check. Slow works the same
  *     way (SLOW_AFTER slow checks in a row). Before the first check a component is 'unknown'.
  *   - per component, one bucket per hour for HISTORY_HOURS (7 days): how many checks were good, failed and slow – the
  *     7-day bar and the uptime of the /status page. The first failed check of an outage counts as failed once the
@@ -24,8 +25,15 @@
  * alarm on its first look.
  *
  * No false alarms from the bot's own connection:
+ *   - the checks do not use fetch but their own small client (`transport`): names are resolved with the DNS protocol
+ *     itself (c-ares – not getaddrinfo, whose few worker threads a slow resolver of the host clogs: with 14 addresses at
+ *     once the last ones timed out before they were even looked up), IPv4 first, the last good answer kept when the
+ *     host's resolver does not answer;
  *   - an address that fails is asked once more RETRY_MS later in the same round – only a second failure counts (a lost
  *     packet or a dropped connection of the bot's host never even makes a failed check);
+ *   - a check that got no answer at all (no connection, no name, a timeout) can be the bot's own network just as well
+ *     as the service: a component whose failures are only of that kind goes down after NET_DOWN_AFTER rounds (about
+ *     8 minutes); one that answers „broken” (502, 503, a missing file…) after DOWN_AFTER;
  *   - a round in which nothing at all answered, or the services of OWN_NET_OWNERS different companies failed at once,
  *     is not counted – that is the bot's own connection (its host, its DNS), not Microsoft, Mojang, Modrinth and
  *     Fabric breaking in the same minute. `lastRound()` tells the Discord board that the last check did not count.
@@ -34,7 +42,7 @@
  * of an endpoint that needs no credentials (Modrinth's API answers HEAD with 404, so it gets a GET of an 85-byte list;
  * the sign-in services are asked without any token – they answer 401/405, which is fine: they answered). No body is
  * read. Every address is asked once per round even when several components use it. EVERY_MS apart, TIMEOUT_MS each.
- * The bot has no proxy settings of its own – plain fetch, like everything else it asks the internet.
+ * The bot has no proxy settings of its own – a plain connection, like everything else it asks the internet.
  *
  * Who uses it: GET /api/status (src/web/server.js → `api`) and the /status page (web/pages/status.html, drawn by
  * web/public/assets/launcher.js); the Discord alarm (src/features/statusalarm.js) reads the open incidents and #📶 status's
@@ -44,13 +52,15 @@
  * host – only the components' names, states, times and numbers.
  */
 
+const dns = require('node:dns');
 const store = require('./store');
 
 const EVERY_MS = 150_000; // a round every 2.5 minutes
 const FIRST_MS = 20_000; // the first round a moment after the start
 const TIMEOUT_MS = 8000; // per address
 const SLOW_MS = 3000; // an answer slower than this counts as slow
-const DOWN_AFTER = 2; // failed checks in a row before a component is down
+const DOWN_AFTER = 2; // failed checks in a row before a component is down (it answered: broken)
+const NET_DOWN_AFTER = 4; // … when it did not answer at all (no connection / timeout – maybe the bot's network)
 const SLOW_AFTER = 2; // slow checks in a row before a component is degraded
 const RETRY_MS = 3000; // a failed address is asked once more this much later, in the same round
 const OWN_NET_OWNERS = 3; // failures at this many different companies at once: the bot's own connection
@@ -160,7 +170,7 @@ let last = null; // the last round asked: { at, counted }
 let ownOutageSaid = false;
 const listeners = [];
 const live = (id) => {
-  if (!runtime.has(id)) runtime.set(id, { fails: 0, slows: 0, firstFailAt: null, pending: [], problems: [] });
+  if (!runtime.has(id)) runtime.set(id, { fails: 0, slows: 0, firstFailAt: null, answered: false, pending: [], problems: [] });
   return runtime.get(id);
 };
 
@@ -185,7 +195,52 @@ function judge(want, status) {
   return (status >= 200 && status < 400) || status === 429 || status === 405 || status === 501;
 }
 
-/** → { ok, ms (to the answer's headers), reason (for the team's log only) } */
+// ── The client the checks use (fetch-like: transport(url, { method, headers, signal }) → { status, body: { cancel } }) ──
+const DNS_KEEP_MS = 6 * 3_600_000; // the last good answer for a name, used while the host's resolver does not answer
+const dnsCache = new Map(); // name → { list: [{ address, family }], at }
+let resolver = null;
+/** A name's addresses, IPv4 first: the DNS protocol (c-ares), else the last good answer, else the system's resolver. */
+async function addressesOf(host, { r = (resolver ??= new dns.promises.Resolver({ timeout: 3000, tries: 2 })), system = dns.promises.lookup, now = Date.now() } = {}) {
+  const [v4, v6] = await Promise.all([r.resolve4(host).catch(() => []), r.resolve6(host).catch(() => [])]);
+  const list = [...v4.map((address) => ({ address, family: 4 })), ...v6.map((address) => ({ address, family: 6 }))];
+  if (list.length) {
+    dnsCache.set(host, { list, at: now });
+    return list;
+  }
+  const old = dnsCache.get(host);
+  if (old && now - old.at < DNS_KEEP_MS) return old.list;
+  const sys = await system(host, { all: true }); // a name only the hosts file knows (and the tests' localhost)
+  return sys.map((a) => ({ address: a.address, family: a.family })).sort((a, z) => a.family - z.family);
+}
+function lookup(host, options, callback) {
+  addressesOf(host).then(
+    (all) => {
+      const list = options?.family === 4 || options?.family === 6 ? all.filter((a) => a.family === options.family) : all;
+      if (!list.length) return callback(Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: 'ENOTFOUND', hostname: host }));
+      if (options?.all) return callback(null, list);
+      return callback(null, list[0].address, list[0].family);
+    },
+    (err) => callback(err),
+  );
+}
+/** One request without following redirects and without reading the body – what a check needs, nothing more. */
+function transport(url, { method = 'GET', headers = {}, signal } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const mod = u.protocol === 'http:' ? require('node:http') : require('node:https');
+    const req = mod.request(u, { method, headers, lookup, autoSelectFamily: false, agent: false }, (res) => {
+      resolve({ status: res.statusCode, body: { cancel: async () => res.destroy() } });
+    });
+    req.on('error', reject);
+    if (signal) {
+      if (signal.aborted) return req.destroy(signal.reason);
+      signal.addEventListener('abort', () => req.destroy(signal.reason), { once: true });
+    }
+    req.end();
+  });
+}
+
+/** → { ok, ms (to the answer's headers), reason (for the team's log only), net (no answer at all) } */
 async function probe(p, fetchFn, timeoutMs) {
   const started = performance.now();
   try {
@@ -197,11 +252,11 @@ async function probe(p, fetchFn, timeoutMs) {
       // already closed
     }
     const ok = judge(p.want, res.status);
-    return { ok, ms, reason: ok ? null : `HTTP ${res.status}` };
+    return { ok, ms, reason: ok ? null : `HTTP ${res.status}`, net: false };
   } catch (err) {
     const code = err?.cause?.code ?? err?.code ?? null;
     const late = err?.name === 'TimeoutError' || err?.name === 'AbortError';
-    return { ok: false, ms: null, reason: late ? `brak odpowiedzi w ${Math.round(timeoutMs / 1000)} s` : `błąd połączenia${code ? ` (${code})` : ''}` };
+    return { ok: false, ms: null, reason: late ? `brak odpowiedzi w ${Math.round(timeoutMs / 1000)} s` : `błąd połączenia${code ? ` (${code})` : ''}`, net: true };
   }
 }
 
@@ -259,7 +314,7 @@ const ownersOf = (ids) => new Set(COMPONENTS.filter((c) => c.probes.some((id) =>
  * counted: false when nothing at all answered or OWN_NET_OWNERS companies failed at once (the bot's own connection –
  * the round is left out). Options for tests: now, fetchFn, slowMs, timeoutMs, retryMs.
  */
-async function check({ now = Date.now(), fetchFn = fetcher ?? globalThis.fetch, slowMs = SLOW_MS, timeoutMs = TIMEOUT_MS, retryMs = retryDelay } = {}) {
+async function check({ now = Date.now(), fetchFn = fetcher ?? transport, slowMs = SLOW_MS, timeoutMs = TIMEOUT_MS, retryMs = retryDelay } = {}) {
   const ids = [...new Set(COMPONENTS.flatMap((c) => c.probes))];
   const results = new Map(await Promise.all(ids.map(async (id) => [id, await probe(PROBES[id], fetchFn, timeoutMs)])));
   const again = ids.filter((id) => !results.get(id).ok);
@@ -294,10 +349,11 @@ async function check({ now = Date.now(), fetchFn = fetcher ?? globalThis.fetch, 
       rt.fails += 1;
       rt.slows = 0;
       rt.problems = failed.map(([id, r]) => ({ host: new URL(PROBES[id].url).host, reason: r.reason }));
-      if (rt.fails === 1) rt.firstFailAt = now;
+      if (rt.fails === 1) Object.assign(rt, { firstFailAt: now, answered: false });
+      rt.answered ||= failed.some(([, r]) => !r.net); // it said „broken” at least once – not just silence
       comp.latencyMs = null;
       if (from === 'down') count(comp, now, 'fail');
-      else if (rt.fails >= DOWN_AFTER) {
+      else if (rt.fails >= (rt.answered ? DOWN_AFTER : NET_DOWN_AFTER)) {
         count(comp, now, 'fail');
         reclassify(comp, rt.pending);
         rt.pending = [];
@@ -453,6 +509,6 @@ function _reset() {
 }
 
 module.exports = {
-  COMPONENTS, PROBES, EVERY_MS, DOWN_AFTER, SLOW_AFTER, SLOW_MS, TIMEOUT_MS, RETRY_MS, OWN_NET_OWNERS, HISTORY_HOURS, MAX_INCIDENTS, HOUR,
-  check, json, api, overview, start, stop, running, setFetch, setRetry, onChange, freshRounds, lastRound, openIncidents, incident, component, problems, uptime, judge, _reset,
+  COMPONENTS, PROBES, EVERY_MS, DOWN_AFTER, NET_DOWN_AFTER, SLOW_AFTER, SLOW_MS, TIMEOUT_MS, RETRY_MS, OWN_NET_OWNERS, HISTORY_HOURS, MAX_INCIDENTS, HOUR,
+  check, transport, addressesOf, json, api, overview, start, stop, running, setFetch, setRetry, onChange, freshRounds, lastRound, openIncidents, incident, component, problems, uptime, judge, _reset,
 };

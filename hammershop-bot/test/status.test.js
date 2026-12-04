@@ -241,10 +241,84 @@ test('no false alarms: a failed address is asked again in the same round; failur
   assert.deepEqual(status.lastRound(), { at: T0 + 9 * STEP, counted: true });
 });
 
+test('no answer at all (no connection, no name, a timeout) needs NET_DOWN_AFTER rounds – it can be the bot\'s own network; one „broken” answer makes it DOWN_AFTER', async () => {
+  fresh();
+  await status.check({ now: T0 });
+  // The real case: meta.fabricmc.net did not connect from the bot's host while maven.fabricmc.net (the same Cloudflare
+  // addresses) answered – nothing was wrong with Fabric.
+  breakHosts(['meta.fabricmc.net'], 'refused');
+  for (let i = 1; i < status.NET_DOWN_AFTER; i++) assert.deepEqual((await status.check({ now: T0 + i * STEP })).changes, [], `round ${i}`);
+  assert.deepEqual(status.problems('fabric'), [{ host: 'meta.fabricmc.net', reason: 'błąd połączenia (ECONNREFUSED)' }]);
+  heal();
+  await status.check({ now: T0 + status.NET_DOWN_AFTER * STEP });
+  assert.deepEqual(status.openIncidents(), [], 'it came back before it was ever an outage');
+  assert.equal(comp(status.json(T0 + 5 * STEP), 'fabric').uptime24h, 100);
+
+  // Silence for long enough is an outage, from its first failed round.
+  breakHosts(['meta.fabricmc.net'], 'refused');
+  const from = T0 + 10 * STEP;
+  const r = await rounds(from, status.NET_DOWN_AFTER);
+  assert.equal(status.openIncidents().length, 1);
+  assert.equal(comp(status.json(r), 'fabric').since, from);
+
+  // A failure that answered (HTTP 503) in the streak: down after DOWN_AFTER, like before.
+  fresh();
+  await status.check({ now: T0 });
+  breakHosts(['meta.fabricmc.net'], 'refused');
+  await status.check({ now: T0 + STEP });
+  breakHosts(['meta.fabricmc.net'], 503);
+  const changes = (await status.check({ now: T0 + 2 * STEP })).changes;
+  assert.deepEqual(changes.map((c) => [c.component, c.to]), [['fabric', 'down']]);
+  assert.equal(comp(status.json(T0 + 2 * STEP), 'fabric').since, T0 + STEP);
+});
+
+test('the checks\' own client: one request, the status, no redirect followed, no body read; a timeout and a refused connection are errors', async () => {
+  const http = require('node:http');
+  const seen = [];
+  const srv = http.createServer((req, res) => {
+    seen.push([req.method, req.url, req.headers['user-agent']]);
+    if (req.url === '/hang') return; // never answers
+    if (req.url === '/moved') return res.writeHead(302, { location: '/elsewhere' }).end();
+    res.writeHead(req.url === '/missing' ? 404 : 200, { 'content-type': 'text/plain' }).end('x'.repeat(100_000));
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const at = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    let res = await status.transport(`${at}/ok`, { method: 'HEAD', headers: { 'user-agent': 'test-ua' }, signal: AbortSignal.timeout(2000) });
+    assert.equal(res.status, 200);
+    await res.body.cancel();
+    assert.equal((await status.transport(`${at}/missing`, { signal: AbortSignal.timeout(2000) })).status, 404);
+    assert.equal((await status.transport(`${at}/moved`, { signal: AbortSignal.timeout(2000) })).status, 302, 'not followed');
+    assert.deepEqual(seen.map((s) => s.slice(0, 2)), [['HEAD', '/ok'], ['GET', '/missing'], ['GET', '/moved']]);
+    assert.equal(seen[0][2], 'test-ua');
+    await assert.rejects(status.transport(`${at}/hang`, { signal: AbortSignal.timeout(50) }), (err) => err.name === 'TimeoutError');
+    const closed = http.createServer();
+    await new Promise((r) => closed.listen(0, '127.0.0.1', r));
+    const port = closed.address().port;
+    await new Promise((r) => closed.close(r));
+    await assert.rejects(status.transport(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) }), (err) => err.code === 'ECONNREFUSED');
+  } finally {
+    srv.closeAllConnections?.();
+    srv.close();
+  }
+  // Names: the DNS protocol first, the last good answer when the resolver is silent, the system's resolver last; IPv4 first.
+  const answers = { resolve4: async () => ['104.21.33.240'], resolve6: async () => ['2606:4700::1'] };
+  assert.deepEqual(await status.addressesOf('cache.example', { r: answers, now: 0 }), [{ address: '104.21.33.240', family: 4 }, { address: '2606:4700::1', family: 6 }]);
+  const silent = { resolve4: async () => { throw Object.assign(new Error('timeout'), { code: 'ETIMEOUT' }); }, resolve6: async () => { throw new Error('x'); } };
+  let asked = 0;
+  const system = async () => (asked++, [{ address: '::1', family: 6 }, { address: '127.0.0.1', family: 4 }]);
+  assert.deepEqual(await status.addressesOf('cache.example', { r: silent, system, now: 60_000 }), [{ address: '104.21.33.240', family: 4 }, { address: '2606:4700::1', family: 6 }], 'the last good answer');
+  assert.equal(asked, 0);
+  assert.deepEqual(await status.addressesOf('only-hosts.example', { r: silent, system, now: 60_000 }), [{ address: '127.0.0.1', family: 4 }, { address: '::1', family: 6 }]);
+  assert.equal(asked, 1);
+  // The checks use it by default (a fake fetch only in tests).
+  assert.match(require('node:fs').readFileSync(require.resolve('../src/web/status'), 'utf8'), /fetchFn = fetcher \?\? transport/);
+});
+
 test('GET /api/status: the public picture – its shape, short caching, and not a word about hosts or errors', async () => {
   fresh();
   await status.check({ now: T0 });
-  breakHosts(['cdn.modrinth.com'], 'refused');
+  breakHosts(['cdn.modrinth.com'], 503);
   await status.check({ now: T0 + STEP });
   await status.check({ now: T0 + 2 * STEP });
   heal();
@@ -325,6 +399,10 @@ test('the alarm: one message on #📶 status per outage – whose side, what to 
   breakHosts(['piston-meta.mojang.com'], 503); // Mojang's file server: the downloads and Java at once
   breakHosts(['login.live.com'], 'refused');
   let now = await rounds(T0 + STEP, 2);
+  // Mojang answered „broken” (503): down after 2 rounds. Login never answered – that could be the bot's own network
+  // as well, so it needs NET_DOWN_AFTER rounds.
+  assert.deepEqual(status.openIncidents().map((i) => i.component).sort(), ['java', 'minecraft']);
+  now = await rounds(T0 + STEP, status.NET_DOWN_AFTER);
   assert.deepEqual(status.openIncidents().map((i) => i.component).sort(), ['java', 'login', 'minecraft']);
   const logsBefore = logMessages().length;
   assert.deepEqual(await alarm.sync(guild, now), { posted: 1, edited: 0, closed: 0 });
@@ -457,7 +535,7 @@ test('the board: #📶 status\'s card shows what works right now – each servic
 
   // An outage: the alarm is posted, the board goes under it and turns red – since when, how much of the day worked.
   const before = boardId();
-  breakHosts(['cdn.modrinth.com'], 'refused');
+  breakHosts(['cdn.modrinth.com'], 503);
   const now = await rounds(N + STEP, 2);
   assert.deepEqual(await alarm.sync(guild, now), { posted: 1, edited: 0, closed: 0 });
   assert.notEqual(boardId(), before, 'sent again at the bottom');
