@@ -178,5 +178,7 @@ test('GET /api/agent/inbox: only with AGENT_INBOX_TOKEN, only that token; outage
   assert.ok(!('id' in body.signals[0]));
   const later = await (await fetch(`${base}/api/agent/inbox?since=${body.now}`, { headers: { authorization: `Bearer ${'a'.repeat(40)}` } })).json();
   assert.deepEqual([later.signals, later.alerts, later.status], [[], [], []]);
+  assert.equal((await fetch(`${base}/api/agent/inbox`, { headers: { 'x-agent-token': 'a'.repeat(40) } })).status, 200, 'the header the cloud proxy adds');
+  assert.equal((await fetch(`${base}/api/agent/inbox`, { headers: { 'x-agent-token': 'b'.repeat(40) } })).status, 401);
   assert.equal((await fetch(`${base}/api/agent/inbox`, { method: 'POST', headers: { authorization: `Bearer ${'a'.repeat(40)}` } })).status, 405);
 });

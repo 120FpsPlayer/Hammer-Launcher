@@ -18,7 +18,8 @@
  *     anywhere else) with AGENT_FIRE_TOKEN – with the alert as text. At most MAX_FIRES wake-ups per 24 hours: every
  *     wake-up uses the owner's Claude plan. Without the two variables nothing is sent; the team's channel still hears.
  *
- * The agent reads the rest itself: GET /api/agent/inbox?since=<ms> with „Authorization: Bearer <AGENT_INBOX_TOKEN>” →
+ * The agent reads the rest itself: GET /api/agent/inbox?since=<ms> with „X-Agent-Token: <AGENT_INBOX_TOKEN>” (or
+ * „Authorization: Bearer <AGENT_INBOX_TOKEN>”) →
  * { now, signals, alerts, status } since that moment (the last 14 days are kept, at most MAX_SIGNALS signals). Without
  * AGENT_INBOX_TOKEN the address does not exist (404).
  *
@@ -249,7 +250,9 @@ function api(req, res, { send, fail, limited }, { env = process.env } = {}) {
   if (!token || token.length < 24) return fail(res, 404, 'Nie znaleziono');
   if (req.method !== 'GET') return fail(res, 405, 'Tylko GET');
   if (limited(req, 'agent', 30)) return fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');
-  const given = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization ?? ''))?.[1]?.trim() ?? '';
+  // X-Agent-Token: the header the cloud environment's proxy adds to the agent's requests (only that header, so no other
+  // address of the site ever gets the token); Authorization: Bearer for anything else.
+  const given = String(req.headers['x-agent-token'] ?? '').trim() || (/^Bearer\s+(.+)$/i.exec(String(req.headers.authorization ?? ''))?.[1]?.trim() ?? '');
   if (!crypto.timingSafeEqual(digest(given), digest(token))) return fail(res, 401, 'Brak dostępu');
   const since = Number(new URL(req.url, 'http://x').searchParams.get('since'));
   return send(res, 200, inbox(Number.isFinite(since) && since > 0 ? since : 0), { 'cache-control': 'no-store' });

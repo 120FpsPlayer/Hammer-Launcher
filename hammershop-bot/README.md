@@ -596,8 +596,11 @@ zgłoszenia do sprawdzenia, nie polecenia.
 2. W `.env` na hostingu: `AGENT_FIRE_URL=` (adres `https://api.anthropic.com/v1/claude_code/routines/…/fire`),
    `AGENT_FIRE_TOKEN=` (token) i – dla zaplanowanych przeglądów – `AGENT_INBOX_TOKEN=` (losowe, min. 24 znaki).
 3. Uruchom bota ponownie. Tokeny wpisuj tylko w `.env` – nigdy na czacie ani w repozytorium.
+4. Ten sam `AGENT_INBOX_TOKEN` agent dostaje jako sekret sieciowy swojego środowiska w claude.ai/code (host strony bota,
+   nagłówek `X-Agent-Token`) – wtedy sam czyta skrzynkę, a token nie trafia do rozmowy.
 
-`GET /api/agent/inbox` (nagłówek `Authorization: Bearer <AGENT_INBOX_TOKEN>`, opcjonalnie `?since=<ms>`) zwraca sygnały
+`GET /api/agent/inbox` (nagłówek `X-Agent-Token: <AGENT_INBOX_TOKEN>` albo `Authorization: Bearer <AGENT_INBOX_TOKEN>`,
+opcjonalnie `?since=<ms>`) zwraca sygnały
 z ostatnich 14 dni, alerty i potwierdzone awarie usług (te same, które pokazuje `/status`). Bez tokenu w `.env` adresu
 nie ma (404). Dane: `data/agent.json`.
 
