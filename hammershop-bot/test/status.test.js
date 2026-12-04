@@ -3,8 +3,9 @@
 // „Status usług”: Hammer Launcher's site checks the services the launcher depends on (Microsoft's sign-in, Mojang's
 // downloads and Java, Modrinth, Fabric – src/web/status.js), shows them on /status (GET /api/status) and the bot posts
 // an outage on #📶 status (src/features/statusalarm.js) – once, edited to „Naprawione” when it works again. The checks
-// run against a fake fetch at fixed times: 2 failed rounds make an outage, 1 good round ends it, the hours of the
-// last 7 days and the uptime follow. The page and the API over real HTTP against a local copy of the website; the
+// run against a fake fetch at fixed times: 2 failed rounds make an outage (each failed address asked twice in its round),
+// 1 good round ends it, the hours of the last 7 days and the uptime follow. #📶 status's card is a live board that stays
+// the newest message of the channel. The page and the API over real HTTP against a local copy of the website; the
 // alarm against a fake Discord server built by /build.
 process.env.HS_TEST_PROFILE = 'launcher';
 
@@ -38,8 +39,9 @@ async function fakeFetch(url, options = {}) {
   calls.push({ host, method: options.method, redirect: options.redirect });
   const what = broken.get(host) ?? broken.get('*');
   if (what === 'refused') throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
+  if (what === 'once') broken.delete(host); // fails this time only (the retry in the same round gets an answer)
   if (what === 'hang') return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason)));
-  const code = typeof what === 'number' ? what : LOGIN_HOSTS.includes(host) ? 401 : 200;
+  const code = typeof what === 'number' ? what : what === 'once' ? 503 : LOGIN_HOSTS.includes(host) ? 401 : 200;
   return { status: code, body: { cancel: async () => {} } };
 }
 const breakHosts = (hosts, what) => hosts.forEach((h) => broken.set(h, what));
@@ -62,6 +64,7 @@ const T0 = Math.floor(Date.now() / HOUR) * HOUR - 6 * HOUR;
 test.before(async () => {
   webStore.load();
   status.setFetch(fakeFetch);
+  status.setRetry(0); // (3 s in production)
   site = createWebServer({ catalog: () => [], info: () => ({ invite: 'https://discord.gg/hammerlauncher' }), currency: () => 'eur', level: async () => null, log: () => null });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref();
@@ -72,6 +75,7 @@ test.before(async () => {
 test.after(() => {
   status.stop();
   status.setFetch(null);
+  status.setRetry(null);
   site?.close();
 });
 
@@ -199,6 +203,44 @@ test('a round where nothing at all answers is the bot\'s own connection – it i
   assert.equal(j.overall, 'ok');
 });
 
+test('no false alarms: a failed address is asked again in the same round; failures at 3 companies at once are the bot\'s own connection', async (t) => {
+  fresh();
+  await status.check({ now: T0 });
+  // A lost answer that the retry gets: not even a failed check – twice in a row is still no outage.
+  for (let i = 1; i <= 3; i++) {
+    breakHosts(['login.live.com', 'api.modrinth.com'], 'once');
+    calls.length = 0;
+    assert.deepEqual(await status.check({ now: T0 + i * STEP }), { counted: true, changes: [] });
+    assert.equal(calls.filter((c) => c.host === 'login.live.com').length, 2, 'asked twice');
+    assert.equal(calls.length, Object.keys(status.PROBES).length + 2, 'only the failed ones again');
+    assert.deepEqual(status.problems('login'), []);
+  }
+  assert.deepEqual(comp(status.json(T0 + 3 * STEP), 'login').history, [{ t: T0, ok: 4, fail: 0, slow: 0 }]);
+  assert.deepEqual(status.openIncidents(), []);
+  // The retry waits RETRY_MS (3 s in production) before it asks again.
+  breakHosts(['meta.fabricmc.net'], 'once');
+  const started = Date.now();
+  await status.check({ now: T0 + 4 * STEP, retryMs: 40 });
+  assert.ok(Date.now() - started >= 35, 'waited before asking again');
+  assert.equal(status.RETRY_MS, 3000);
+
+  // Microsoft, Mojang and Modrinth all failing in the same minute: the bot's host, not them – not counted, said once.
+  const warn = t.mock.method(console, 'warn', () => {});
+  breakHosts(['login.live.com', 'piston-meta.mojang.com', 'cdn.modrinth.com'], 503);
+  for (let i = 5; i <= 7; i++) assert.deepEqual(await status.check({ now: T0 + i * STEP }), { counted: false, changes: [] });
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /Microsoft, Mojang, Modrinth naraz[\s\S]*internetem na serwerze bota/);
+  assert.deepEqual(status.lastRound(), { at: T0 + 7 * STEP, counted: false });
+  assert.deepEqual(status.openIncidents(), []);
+  assert.equal(status.json(T0 + 7 * STEP).overall, 'ok');
+  // Two companies at once can be a real outage (Mojang's file server takes Minecraft and Java with it): counted.
+  broken.delete('cdn.modrinth.com');
+  await status.check({ now: T0 + 8 * STEP });
+  const r = await status.check({ now: T0 + 9 * STEP });
+  assert.deepEqual(r.changes.map((c) => c.component).sort(), ['java', 'login', 'minecraft']);
+  assert.deepEqual(status.lastRound(), { at: T0 + 9 * STEP, counted: true });
+});
+
 test('GET /api/status: the public picture – its shape, short caching, and not a word about hosts or errors', async () => {
   fresh();
   await status.check({ now: T0 });
@@ -254,6 +296,9 @@ test('/status: the page is served with the site\'s look and CSP, in the sitemap,
 const statusMessages = () => guild.channels.cache.get(db.channelId(guild.id, 'status')).messageList;
 const logMessages = () => guild.channels.cache.get(db.channelId(guild.id, 'serverLogs')).messageList;
 const lastEmbed = (list) => list.at(-1).embeds[0];
+/** The board: #📶 status's card, as tracked by /build. */
+const boardId = (g = guild) => db.build(g.id).posts.status[0].id;
+const alarmPosts = () => statusMessages().filter((m) => m.embeds?.length);
 /** Rounds of checks from `from`, one STEP apart; → the time of the last one. */
 async function rounds(from, n) {
   let now = from;
@@ -283,14 +328,18 @@ test('the alarm: one message on #📶 status per outage – whose side, what to 
   assert.deepEqual(status.openIncidents().map((i) => i.component).sort(), ['java', 'login', 'minecraft']);
   const logsBefore = logMessages().length;
   assert.deepEqual(await alarm.sync(guild, now), { posted: 1, edited: 0, closed: 0 });
-  assert.equal(statusMessages().length, card + 1, 'one message for everything that went down together');
-  const post = statusMessages().at(-1);
+  assert.equal(statusMessages().length, card + 1, 'one message for everything that went down together (the board moved under it)');
+  assert.equal(alarmPosts().length, 1);
+  const post = alarmPosts()[0];
+  assert.equal(statusMessages().at(-1).id, boardId(), 'the board is the newest message again');
+  assert.equal(statusMessages().at(-2), post);
   const e = post.embeds[0];
   assert.match(e.title, /^🔴 Nie działają: /);
   for (const label of ['Logowanie Microsoft / Xbox / Minecraft', 'Pobieranie Minecrafta', 'Java']) assert.ok(e.title.includes(label), label);
   assert.match(e.description, /To awaria po stronie Microsoftu/);
   assert.match(e.description, /To awaria po stronie Mojang/);
   assert.match(e.description, /Co możesz zrobić\?[\s\S]*Nie reinstaluj launchera/);
+  assert.match(e.description, /To potwierdzona awaria/);
   assert.match(e.description, new RegExp(`<t:${Math.floor((T0 + STEP) / 1000)}:t>`), 'since when');
   assert.equal(e.url, 'https://hammerclient.example/status');
   assert.equal(post.components[0].components[0].url, 'https://hammerclient.example/status', 'the page as a button');
@@ -304,11 +353,13 @@ test('the alarm: one message on #📶 status per outage – whose side, what to 
   assert.ok(log.description.includes(post.url));
   assert.doesNotMatch(e.description, /mojang\.com|live\.com|HTTP 503/);
 
-  // The next minute, the next round: nothing new – nothing posted, nothing edited.
+  // The next minute, the next round: nothing new – nothing posted, nothing edited (only the board shows the new round, in place).
+  const board = boardId();
   now = await rounds(now + STEP, 1);
   assert.deepEqual(await alarm.sync(guild, now), { posted: 0, edited: 0, closed: 0 });
   assert.equal(statusMessages().length, card + 1);
   assert.equal(post.edits ?? 0, 0);
+  assert.equal(boardId(), board, 'the newest already – not moved');
   // Saved in db.json: a restart never posts it again.
   assert.deepEqual(db.guild(guild.id).statusAlarm.posts.map((p) => [p.messageId, Object.keys(p.parts).sort()]), [[post.id, ['java', 'login', 'minecraft']]]);
   status._reset(); // „a restart”: no round counted yet – quiet
@@ -346,8 +397,9 @@ test('the alarm: one message on #📶 status per outage – whose side, what to 
   assert.match(post.embeds[0].title, /^✅ Naprawione: /);
   assert.equal(post.embeds[0].color, require('../src/lib/theme').COLORS.success);
   assert.match(post.embeds[0].description, /✅ Logowanie Microsoft \/ Xbox \/ Minecraft\*\* – nie działało od/);
-  const reply = statusMessages().at(-1);
+  const reply = statusMessages().at(-2);
   assert.equal(statusMessages().length, card + 2);
+  assert.equal(statusMessages().at(-1).id, boardId(), 'the board under the reply');
   assert.match(reply.content, /✅ \*\*.*Logowanie Microsoft.*\*\* działają znowu – awaria trwała \*\*/);
   assert.deepEqual(reply.body.reply, { messageReference: post.id, failIfNotExists: false });
   assert.deepEqual(reply.body.allowedMentions, { parse: [], repliedUser: false });
@@ -377,6 +429,75 @@ test('the alarm without #📶 status (a server built before it existed): only th
   const fixedAt = await rounds(now + STEP, 1);
   assert.deepEqual(await alarm.sync(guild, fixedAt + alarm.QUIET_MS), { posted: 0, edited: 0, closed: 1 });
   assert.match(lastEmbed(logMessages()).title, /naprawione/);
+});
+
+test('the board: #📶 status\'s card shows what works right now – each service, how fast, its last 24 hours, the last check – and stays the newest message', async (t) => {
+  const { textOf } = require('./helpers/fakeInteraction');
+  const { COLORS } = require('../src/lib/theme');
+  const accent = (m) => (m.body.components[0].toJSON?.() ?? m.body.components[0]).accent_color;
+  const board = () => statusMessages().find((m) => m.id === boardId());
+  const at = (ms) => `<t:${Math.floor(ms / 1000)}:R>`;
+  t.after(() => (db.guild(guild.id).statusAlarm = { posts: [] }));
+  fresh();
+  db.guild(guild.id).statusAlarm = { posts: [] };
+  const N = Date.now() - 3 * STEP; // (the board says „dawno nie sprawdzaliśmy” about checks older than 10 minutes)
+
+  // Everything works: green, each service with its answer time and 24 hours, when it was checked.
+  await status.check({ now: N });
+  assert.equal(await alarm.keepBoard(guild), 'edited', 'the newest message already – edited in place');
+  let text = textOf(board().body);
+  assert.match(text, /### ✅ Wszystko działa/);
+  for (const c of status.COMPONENTS) assert.match(text, new RegExp(`✅ \\*\\*${c.label.replace(/[()/]/g, '\\$&')}\\*\\* – działa · odpowiada w \\d+ ms · 24 h: 100%`), c.id);
+  assert.ok(text.includes(`Ostatnie sprawdzenie: ${at(N)}`), 'the proof the checks run');
+  assert.match(text, /bot napisze o tym \*\*tutaj, sam\*\*[\s\S]*Ta karta\*\* – zawsze na samym dole kanału/);
+  assert.equal(accent(board()), COLORS.success);
+  const edits = board().edits;
+  assert.equal(await alarm.keepBoard(guild), null, 'nothing new – not edited again');
+  assert.equal(board().edits, edits);
+
+  // An outage: the alarm is posted, the board goes under it and turns red – since when, how much of the day worked.
+  const before = boardId();
+  breakHosts(['cdn.modrinth.com'], 'refused');
+  const now = await rounds(N + STEP, 2);
+  assert.deepEqual(await alarm.sync(guild, now), { posted: 1, edited: 0, closed: 0 });
+  assert.notEqual(boardId(), before, 'sent again at the bottom');
+  assert.ok(!statusMessages().some((m) => m.id === before), 'the old one is gone');
+  assert.equal(statusMessages().at(-1).id, boardId());
+  assert.match(statusMessages().at(-2).embeds[0].title, /Nie działa: Mody \(Modrinth\)/);
+  text = textOf(board().body);
+  assert.match(text, /### 🔴 Nie działa: Mody \(Modrinth\)\n-# Co możesz zrobić – w wiadomości bota nad tą kartą/);
+  assert.ok(text.includes(`🔴 **Mody (Modrinth)** – nie działa od ${at(N + STEP)} · 24 h: 33,33%`));
+  assert.match(text, /✅ \*\*Fabric\*\* – działa/);
+  assert.equal(accent(board()), COLORS.danger);
+
+  // Somebody deleted it: back at once, and /zbuduj tylko:update keeps editing the right one.
+  await board().delete();
+  assert.equal(await alarm.keepBoard(guild), 'moved');
+  assert.equal(statusMessages().at(-1).id, boardId());
+
+  // Slow answers: yellow.
+  heal();
+  await status.check({ now: now + STEP, slowMs: -1 });
+  await status.check({ now: now + 2 * STEP, slowMs: -1 });
+  assert.equal(await alarm.keepBoard(guild), 'edited');
+  text = textOf(board().body);
+  assert.match(text, /### 🟡 Działa, ale wolniej: /);
+  assert.match(text, /🟡 \*\*Java\*\* – działa, ale wolno \(odpowiada w \d+ ms\)/);
+  assert.equal(accent(board()), COLORS.warning);
+
+  // A round that did not count (the bot's own connection) is said – the services may well work.
+  t.mock.method(console, 'warn', () => {});
+  breakHosts(['*'], 'refused');
+  await status.check({ now: now + 3 * STEP });
+  await alarm.keepBoard(guild);
+  assert.ok(textOf(board().body).includes(`⚠️ Sprawdzenie ${at(now + 3 * STEP)} się nie liczy – zawiódł internet po naszej stronie`));
+
+  // Checks that stopped long ago: never „Wszystko działa” from old data.
+  fresh();
+  await status.check({ now: T0 });
+  await alarm.keepBoard(guild);
+  assert.match(textOf(board().body), /### ⏳ Dawno nie sprawdzaliśmy/);
+  assert.equal(accent(board()), COLORS.brand);
 });
 
 test('/zbuduj tylko:update on a server built before #📶 status: the channel and its card appear after #faq, read-only', async () => {

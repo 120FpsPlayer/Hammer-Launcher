@@ -215,8 +215,55 @@ function faq(x) {
  * #📶 status: what the channel is for. The messages themselves come from the bot when something stops working
  * (src/features/statusalarm.js) – this card stays on top and explains them.
  */
+const plNum = (n) => String(n).replace('.', ',');
+const speed = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${plNum((ms / 1000).toFixed(1))} s`);
+const STATE_COLOR = { down: COLORS.danger, degraded: COLORS.warning, ok: COLORS.success };
+
+/**
+ * What works right now (src/web/status.js) – the live part of #📶 status's card. src/features/statusalarm.js keeps the
+ * card the newest message of the channel and edits it after every round of checks. → { overall, text }
+ */
+function statusNow() {
+  const monitor = require('../web/status');
+  const j = monitor.json();
+  const last = monitor.lastRound();
+  const names = (state) => j.components.filter((c) => c.state === state).map((c) => c.label);
+  const down = names('down');
+  const slow = names('degraded');
+  const stale = j.updatedAt && Date.now() - j.updatedAt > 4 * j.everyMs; // the checks have not run for a while
+  const head = !j.updatedAt
+    ? '### ⏳ Pierwsze sprawdzenie za chwilę'
+    : stale
+      ? '### ⏳ Dawno nie sprawdzaliśmy – to, co niżej, może być nieaktualne'
+      : down.length
+        ? `### 🔴 ${down.length === 1 ? 'Nie działa' : 'Nie działają'}: ${down.join(', ')}\n-# Co możesz zrobić – w wiadomości bota nad tą kartą.`
+        : slow.length
+          ? `### 🟡 Działa, ale wolniej: ${slow.join(', ')}`
+          : '### ✅ Wszystko działa';
+  const lines = j.components.map((c) => {
+    const day = c.uptime24h == null ? '' : ` · 24 h: ${plNum(c.uptime24h)}%`;
+    const answers = c.latencyMs == null ? '' : `odpowiada w ${speed(c.latencyMs)}`;
+    if (c.state === 'down') return `🔴 **${c.label}** – nie działa${c.since ? ` od ${ts(c.since, 'R')}` : ''}${day}`;
+    if (c.state === 'degraded') return `🟡 **${c.label}** – działa, ale wolno${answers ? ` (${answers})` : ''}${day}`;
+    if (c.state === 'ok') return `✅ **${c.label}** – działa${answers ? ` · ${answers}` : ''}${day}`;
+    return `⚪ **${c.label}** – jeszcze nie sprawdzone`;
+  });
+  const foot = [
+    j.updatedAt ? `-# Ostatnie sprawdzenie: ${ts(j.updatedAt, 'R')} · awarię zgłaszamy dopiero, gdy potwierdzi się kilka razy z rzędu.` : null,
+    last && !last.counted ? `-# ⚠️ Sprawdzenie ${ts(last.at, 'R')} się nie liczy – zawiódł internet po naszej stronie, nie usługi. Kolejne za 2–3 minuty.` : null,
+    j.updatedAt ? '-# Czas – jak szybko odpowiada serwer usługi · 24 h – ile sprawdzeń z ostatniej doby się udało.' : null,
+  ].filter(Boolean);
+  return { overall: !j.updatedAt || stale ? 'unknown' : j.overall, text: [head, lines.join('\n'), ...foot].join('\n') };
+}
+
 function status(x) {
-  const c = container(COLORS.brand);
+  let now = null;
+  try {
+    now = statusNow();
+  } catch (err) {
+    console.warn('[status] karta:', err?.message ?? err); // the card without the live part rather than no card
+  }
+  const c = container(STATE_COLOR[now?.overall] ?? COLORS.brand);
   header(
     c,
     `# 📶 Status usług\nHammer Launcher loguje Cię przez **Microsoft**, pobiera Minecrafta i Javę od **Mojang**, a mody z **Modrinth** i **Fabric**. ` +
@@ -224,13 +271,18 @@ function status(x) {
     x.icon,
   );
   c.addSeparatorComponents(divider());
+  if (now) {
+    c.addTextDisplayComponents(text(now.text));
+    c.addSeparatorComponents(divider());
+  }
   c.addTextDisplayComponents(
     text(
       `### ${x.E('info')} Co znaczą wiadomości na tym kanale\n` +
+        '> 📶 **Ta karta** – zawsze na samym dole kanału, odświeża się sama po każdym sprawdzeniu.\n' +
         '> 🔴 **Nie działa** – awaria po stronie Microsoftu, Mojang, Modrinth albo Fabric, nie Twojego komputera. Piszemy, od kiedy trwa i co możesz zrobić.\n' +
         '> ✅ **Naprawione** – ta sama wiadomość zmienia się, gdy wszystko znowu działa, a bot dopisuje pod nią krótką odpowiedź.\n' +
         `### ${x.E('question')} Nie możesz się zalogować albo nic się nie pobiera?\n` +
-        '> **1.** Zajrzyj tutaj albo na stronę statusu – przy awarii nie reinstaluj launchera, tylko poczekaj\n' +
+        '> **1.** Spójrz na tę kartę albo na stronę statusu – przy awarii nie reinstaluj launchera, tylko poczekaj\n' +
         '> **2.** Wszystko działa, a u Ciebie nie? Sprawdź internet i antywirus, a potem uruchom launcher ponownie\n' +
         `> **3.** Dalej nic? Otwórz ticket **Pomoc z launcherem** na ${x.ch('tickets')}\n` +
         '-# Tutaj pisze tylko bot – pytania zadawaj na czacie albo w tickecie.',

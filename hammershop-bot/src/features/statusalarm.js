@@ -17,6 +17,12 @@
  *     restart never posts it again; the check that runs right after a start stays quiet – the alarm waits for the
  *     first fresh round of checks (a stale outage from before the restart that has ended meanwhile is only marked fixed).
  *
+ * The board: #📶 status's card (/build's – src/builder/content.launcher.js) shows what works right now – each service,
+ * how fast it answers, its last 24 hours and when it was last checked. `keepBoard` keeps it the NEWEST message of the
+ * channel – after an alarm or a „naprawione” reply it is sent again under them and the old one goes (build.posts.status
+ * follows, so /zbuduj tylko:update keeps editing the right one) – and edits it when what it shows changes (once per
+ * round of checks: the time of the last check is the proof the checks run).
+ *
  * Where: #📶 status (the channel key 'status' of the Hammer Launcher layout – src/builder/layout.launcher.js; a server
  * built before it existed gets it with /zbuduj tylko:update). Until then only the team's log hears about it, with that
  * hint. Hammer Launcher's server only (BOT_PROFILE=launcher) – the checks run there.
@@ -85,7 +91,7 @@ function render(post) {
   const what = ['Nie reinstaluj launchera ani Minecrafta – to nic nie da, problem nie jest u Ciebie.', ...tips].map((t) => `> ${t}`).join('\n');
   const e = embed(COLORS.danger)
     .setTitle(truncate(`🔴 ${open.length === 1 ? 'Nie działa' : 'Nie działają'}: ${labels(open)}`, 256))
-    .setDescription(truncate(`${[...down, ...back].join('\n\n')}\n\n**Co możesz zrobić?**\n${what}\n\n-# Sprawdzamy to co 2–3 minuty – gdy znowu zadziała, napiszemy tutaj.`, 4000));
+    .setDescription(truncate(`${[...down, ...back].join('\n\n')}\n\n**Co możesz zrobić?**\n${what}\n\n-# To potwierdzona awaria: zanim napisaliśmy, usługa kilka razy z rzędu nie odpowiedziała. Sprawdzamy dalej co 2–3 minuty – gdy znowu zadziała, napiszemy tutaj.`, 4000));
   if (url) e.setURL(url);
   return { embeds: [e], components: url ? [row(linkBtn(url, 'Status na stronie', '📶'))] : [] };
 }
@@ -140,6 +146,41 @@ async function close(guild, post) {
   await sendLog(guild, { embeds: [logEmbed(COLORS.success, '✅ Status usług: naprawione').setDescription(truncate(`${lines.join('\n')}${message ? `\n\nWiadomość dla graczy: ${message.url}` : ''}`, 4000))] }).catch(() => null);
 }
 
+const boards = new Map(); // server → what its board shows now (the payload as JSON) – the same is never edited again
+
+/**
+ * The board (#📶 status's card) as the newest message of the channel, showing the latest checks. A board that is not the
+ * newest is sent again at the bottom and the old one deleted. → 'moved' | 'edited' | null (nothing to do / no channel)
+ */
+async function keepBoard(guild) {
+  const channel = statusChannel(guild);
+  const build = db.build(guild.id);
+  if (!channel?.messages || !build) return null;
+  const item = require('../builder/content').postsFor('status', guild).find((i) => i.payload);
+  if (!item) return null;
+  const shows = JSON.stringify(item.payload);
+  const entry = (build.posts?.status ?? []).find((e) => e.type === 'card');
+  const board = entry ? await channel.messages.fetch(entry.id).catch(() => null) : null;
+  if (board) {
+    const newest = await channel.messages.fetch({ limit: 1 }).catch(() => null);
+    // (Discord did not say which is the newest: better an edit in place than a board sent twice)
+    if (!newest?.size || newest.first().id === board.id) {
+      if (boards.get(guild.id) === shows) return null;
+      const ok = await board.edit(item.payload).then(() => true, (err) => console.warn('[status] tablica:', err.message));
+      if (!ok) return null;
+      boards.set(guild.id, shows);
+      return 'edited';
+    }
+  }
+  const sent = await channel.send({ ...item.payload, allowedMentions: { parse: [] } }).catch((err) => console.warn('[status] tablica na Discordzie:', err.message));
+  if (!sent) return null;
+  boards.set(guild.id, shows);
+  const now = db.build(guild.id) ?? build;
+  db.setBuild(guild.id, { ...now, posts: { ...(now.posts ?? {}), status: [{ type: 'card', id: sent.id }] } });
+  if (board) await board.delete().catch(() => null);
+  return 'moved';
+}
+
 const busy = new Set(); // servers being synced right now (a slow Discord never makes two runs overlap)
 
 /**
@@ -192,18 +233,27 @@ async function sync(guild, now = Date.now()) {
         done.edited += 1;
       }
     }
+    // Last: the board goes under whatever was just posted and shows this round.
+    await keepBoard(guild).catch((err) => console.warn('[status] tablica:', err.message));
     return done;
   } finally {
     busy.delete(guild.id);
   }
 }
 
+let bot = null; // the client the timer gave – for the sync right after a round
+
 /** Every server the bot built (Hammer Launcher's has one). */
 async function syncAll(client, now = Date.now()) {
+  bot = client ?? bot;
   if (!profile.launcher || !status.freshRounds()) return;
   for (const guild of client?.guilds?.cache?.values?.() ?? []) await sync(guild, now).catch((err) => console.warn('[status] alarm:', err.message));
 }
 
 hooks.every('statusAlarm', SYNC_MS, (client) => syncAll(client), 45_000);
+// Right after every round too, not up to a minute later: an outage is posted at once and the board shows the round.
+status.onChange(() => {
+  if (bot) syncAll(bot).catch(() => null);
+});
 
-module.exports = { sync, syncAll, render, statusChannel, QUIET_MS };
+module.exports = { sync, syncAll, render, keepBoard, statusChannel, QUIET_MS };

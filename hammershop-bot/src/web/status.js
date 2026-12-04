@@ -21,8 +21,14 @@
  * Everything is kept in the website's database (web.json – src/web/store.js `status`), so the history and an outage that
  * is still on survive a restart. The counters of failed checks in a row are not: after a start, an outage needs
  * DOWN_AFTER fresh failed checks again, so a bot that has just started (its network still coming up) never raises an
- * alarm on its first look. A round in which nothing at all answered is not counted – that is the bot's own connection,
- * not Microsoft, Mojang, Modrinth and Fabric all at once.
+ * alarm on its first look.
+ *
+ * No false alarms from the bot's own connection:
+ *   - an address that fails is asked once more RETRY_MS later in the same round – only a second failure counts (a lost
+ *     packet or a dropped connection of the bot's host never even makes a failed check);
+ *   - a round in which nothing at all answered, or the services of OWN_NET_OWNERS different companies failed at once,
+ *     is not counted – that is the bot's own connection (its host, its DNS), not Microsoft, Mojang, Modrinth and
+ *     Fabric breaking in the same minute. `lastRound()` tells the Discord board that the last check did not count.
  *
  * The checks are cheap: HEAD of a small file that must exist (a Mojang library of 1 KB, Mojang's version list), or a GET
  * of an endpoint that needs no credentials (Modrinth's API answers HEAD with 404, so it gets a GET of an 85-byte list;
@@ -31,7 +37,8 @@
  * The bot has no proxy settings of its own – plain fetch, like everything else it asks the internet.
  *
  * Who uses it: GET /api/status (src/web/server.js → `api`) and the /status page (web/pages/status.html, drawn by
- * web/public/assets/launcher.js); the Discord alarm (src/features/statusalarm.js) reads the open incidents; the admin
+ * web/public/assets/launcher.js); the Discord alarm (src/features/statusalarm.js) reads the open incidents and #📶 status's
+ * card shows `json()` live (src/builder/content.launcher.js); the admin
  * panel's dashboard shows `overview()`. src/features/website.js starts the checks (`start`) once the website's database
  * is loaded – only on Hammer Launcher's own site (BOT_PROFILE=launcher). The public JSON never carries an error or a
  * host – only the components' names, states, times and numbers.
@@ -45,6 +52,8 @@ const TIMEOUT_MS = 8000; // per address
 const SLOW_MS = 3000; // an answer slower than this counts as slow
 const DOWN_AFTER = 2; // failed checks in a row before a component is down
 const SLOW_AFTER = 2; // slow checks in a row before a component is degraded
+const RETRY_MS = 3000; // a failed address is asked once more this much later, in the same round
+const OWN_NET_OWNERS = 3; // failures at this many different companies at once: the bot's own connection
 const HOUR = 3_600_000;
 const HISTORY_HOURS = 7 * 24;
 const MAX_INCIDENTS = 30;
@@ -140,10 +149,14 @@ const byId = new Map(COMPONENTS.map((c) => [c.id, c]));
 let fetcher = null;
 /** Tests put a fake fetch here (null: the real one). */
 const setFetch = (fn) => (fetcher = fn ?? null);
+let retryDelay = RETRY_MS;
+/** Tests ask again at once (null: RETRY_MS). */
+const setRetry = (ms) => (retryDelay = ms ?? RETRY_MS);
 
 // ── What this process knows and web.json does not: failed / slow checks in a row, what the last failure was ──
 let runtime = new Map(); // id → { fails, slows, firstFailAt, pending: [hour…], problems: [{ host, reason }] }
 let rounds = 0; // rounds counted since the start – the alarm waits for the first one
+let last = null; // the last round asked: { at, counted }
 let ownOutageSaid = false;
 const listeners = [];
 const live = (id) => {
@@ -237,20 +250,37 @@ function openIncident(d, c, start) {
 const openOf = (d, id) => d.incidents.find((i) => i.component === id && i.end == null) ?? null;
 
 // ── A round ──
+/** The companies whose services these addresses belong to. */
+const ownersOf = (ids) => new Set(COMPONENTS.filter((c) => c.probes.some((id) => ids.includes(id))).map((c) => c.owner));
+
 /**
- * Asks every address once and moves each component on. → { counted, changes: [{ component, from, to, at, incident }] }
- * counted: false when nothing at all answered (the bot's own connection – the round is left out).
- * Options for tests: now, fetchFn, slowMs, timeoutMs.
+ * Asks every address once (a failed one twice – RETRY_MS apart) and moves each component on.
+ * → { counted, changes: [{ component, from, to, at, incident }] }
+ * counted: false when nothing at all answered or OWN_NET_OWNERS companies failed at once (the bot's own connection –
+ * the round is left out). Options for tests: now, fetchFn, slowMs, timeoutMs, retryMs.
  */
-async function check({ now = Date.now(), fetchFn = fetcher ?? globalThis.fetch, slowMs = SLOW_MS, timeoutMs = TIMEOUT_MS } = {}) {
+async function check({ now = Date.now(), fetchFn = fetcher ?? globalThis.fetch, slowMs = SLOW_MS, timeoutMs = TIMEOUT_MS, retryMs = retryDelay } = {}) {
   const ids = [...new Set(COMPONENTS.flatMap((c) => c.probes))];
   const results = new Map(await Promise.all(ids.map(async (id) => [id, await probe(PROBES[id], fetchFn, timeoutMs)])));
-  if (ids.every((id) => !results.get(id).ok)) {
-    if (!ownOutageSaid) console.warn('🌐 Status usług: żadna usługa nie odpowiada – to raczej brak internetu na serwerze bota niż awaria wszystkich naraz. Ta runda się nie liczy.');
+  const again = ids.filter((id) => !results.get(id).ok);
+  if (again.length) {
+    if (retryMs > 0) await new Promise((r) => setTimeout(r, retryMs));
+    for (const [id, r] of await Promise.all(again.map(async (id) => [id, await probe(PROBES[id], fetchFn, timeoutMs)]))) results.set(id, r);
+  }
+  const failing = ids.filter((id) => !results.get(id).ok);
+  if (failing.length === ids.length || ownersOf(failing).size >= OWN_NET_OWNERS) {
+    if (!ownOutageSaid) {
+      console.warn(
+        `🌐 Status usług: ${failing.length === ids.length ? 'żadna usługa nie odpowiada' : `nie odpowiadają usługi ${[...ownersOf(failing)].join(', ')} naraz`} – ` +
+          'to raczej problem z internetem na serwerze bota niż awaria u nich wszystkich. Ta runda się nie liczy.',
+      );
+    }
     ownOutageSaid = true;
+    last = { at: now, counted: false };
     return { counted: false, changes: [] };
   }
   ownOutageSaid = false;
+  last = { at: now, counted: true };
   const d = data();
   const changes = [];
   for (const c of COMPONENTS) {
@@ -326,6 +356,8 @@ const openIncidents = () => data().incidents.filter((i) => i.end == null && byId
 const problems = (id) => [...(runtime.get(id)?.problems ?? [])];
 /** Rounds counted since this process started. */
 const freshRounds = () => rounds;
+/** The last round this process asked – { at, counted } (counted: false – the bot's own connection), null before the first. */
+const lastRound = () => (last ? { ...last } : null);
 /** Called after every counted round with its changes. */
 const onChange = (fn) => listeners.push(fn);
 
@@ -415,11 +447,12 @@ const running = () => Boolean(timer);
 function _reset() {
   runtime = new Map();
   rounds = 0;
+  last = null;
   cached = null;
   ownOutageSaid = false;
 }
 
 module.exports = {
-  COMPONENTS, PROBES, EVERY_MS, DOWN_AFTER, SLOW_AFTER, SLOW_MS, TIMEOUT_MS, HISTORY_HOURS, MAX_INCIDENTS, HOUR,
-  check, json, api, overview, start, stop, running, setFetch, onChange, freshRounds, openIncidents, incident, component, problems, uptime, judge, _reset,
+  COMPONENTS, PROBES, EVERY_MS, DOWN_AFTER, SLOW_AFTER, SLOW_MS, TIMEOUT_MS, RETRY_MS, OWN_NET_OWNERS, HISTORY_HOURS, MAX_INCIDENTS, HOUR,
+  check, json, api, overview, start, stop, running, setFetch, setRetry, onChange, freshRounds, lastRound, openIncidents, incident, component, problems, uptime, judge, _reset,
 };
