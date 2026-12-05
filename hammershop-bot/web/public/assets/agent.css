@@ -134,6 +134,38 @@ textarea:focus { outline: none; border-color: #ffa94d99; box-shadow: 0 0 0 3px #
 .toast.ok { border-color: #5fd08a66; }
 .toast.bad { border-color: #ff6b5e66; color: #ffc9c3; }
 
+/* „Premiera” – the launch-day card, its checklist and the start form */
+.premiere-card { border-color: #ffd16640; background: radial-gradient(120% 90% at 100% 0%, #ffd16614, transparent 60%), var(--card); }
+.premiere-title { font-size: 20px; font-weight: 800; letter-spacing: -.01em; margin: 6px 0 2px; color: var(--text); }
+.checklist { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 6px; }
+.checklist li { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.4; }
+.checklist .grow { display: grid; gap: 2px; min-width: 0; }
+.checklist .hint { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.checklist .mark { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; border: 1px solid var(--line-2); color: var(--muted); }
+.checklist .check-true .mark { color: #0f1a12; background: var(--ok); border-color: var(--ok); }
+.checklist .check-false .mark { color: #1d0d0b; background: var(--bad); border-color: var(--bad); }
+.start-form { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.start-form .check { gap: 8px; align-items: center; cursor: pointer; }
+.start-form input[type="text"], .start-form textarea, .start-form select { width: 100%; }
+.start-form .row select { width: auto; flex: 1; }
+.ann-fields { display: grid; gap: 8px; }
+.ann-fields[hidden] { display: none; }
+.launch-btn { width: 100%; justify-content: center; font-size: 16px; padding: 13px 18px; background: linear-gradient(110deg, #ffd58f, var(--accent) 55%, #ec7f3c); color: #241304; box-shadow: 0 10px 30px #ffa94d33, inset 0 1px 0 #fff6; }
+.launch-btn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+.draft.action { border-style: solid; border-color: #ffd16655; background: linear-gradient(180deg, #ffd16612, #ffd16606); }
+.chip.gold { color: var(--gold); border-color: #ffd16666; background: #ffd16612; font-weight: 600; }
+.chip.gold:hover { background: #ffd16626; color: #fff3cf; }
+/* the moment of the premiere */
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: .95; animation: fall 3.6s cubic-bezier(.2,.6,.4,1) forwards; }
+.confetti .c0 { background: var(--accent); } .confetti .c1 { background: var(--gold); } .confetti .c2 { background: #fff1df; } .confetti .c3 { background: var(--ok); } .confetti .c4 { background: #ff8a5c; }
+.confetti .x0 { left: 4%; } .confetti .x1 { left: 14%; } .confetti .x2 { left: 24%; } .confetti .x3 { left: 34%; } .confetti .x4 { left: 45%; }
+.confetti .x5 { left: 55%; } .confetti .x6 { left: 66%; } .confetti .x7 { left: 76%; } .confetti .x8 { left: 86%; } .confetti .x9 { left: 95%; }
+.confetti .d0 { animation-delay: 0s; } .confetti .d1 { animation-delay: .25s; } .confetti .d2 { animation-delay: .5s; } .confetti .d3 { animation-delay: .75s; }
+.confetti .d4 { animation-delay: 1s; } .confetti .d5 { animation-delay: 1.3s; } .confetti .d6 { animation-delay: 1.6s; }
+@keyframes fall { 0% { transform: translate3d(0, 0, 0) rotate(0); } 100% { transform: translate3d(40px, 105vh, 0) rotate(540deg); opacity: .8; } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
 @media (max-width: 960px) {
   .jarvis { grid-template-columns: minmax(0, 1fr); }
   .feed { position: static; max-height: none; overflow: visible; }
@@ -148,3 +180,8 @@ textarea:focus { outline: none; border-color: #ffa94d99; box-shadow: 0 0 0 3px #
   .msg { max-width: 96%; }
   .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* the empty conversation: a short report */
+.msg.welcome { max-width: 100%; background: linear-gradient(160deg, #241a12, #1a140f); border-color: #ffd16633; }
+.msg.welcome p { margin: 0 0 6px; }
+.msg.welcome p:last-child { margin: 8px 0 0; }
+.msg.welcome strong { font-size: 16px; color: var(--text); }

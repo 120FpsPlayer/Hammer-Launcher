@@ -44,6 +44,7 @@
       <ol class="chat" id="chat" aria-live="polite"></ol>
 
       <div class="chips" id="chips">
+        <button type="button" class="chip gold" data-ask="Czy jesteśmy gotowi na premierę? Sprawdź listę gotowości i powiedz, czego brakuje.">🚀 Premiera</button>
         <button type="button" class="chip" data-ask="Co się dzieje w projekcie? Krótki raport.">Raport</button>
         <button type="button" class="chip" data-ask="Czy gracze zgłaszają jakieś problemy? Co się powtarza?">Zgłoszenia graczy</button>
         <button type="button" class="chip" data-ask="Jak idą pobrania i uruchomienia launchera?">Pobrania</button>
@@ -65,6 +66,14 @@
     </section>
 
     <aside class="feed" aria-label="Na żywo">
+      <section class="card panel-card premiere-card" id="premiere-card" hidden>
+        <div class="row"><h2>Premiera</h2><span class="badge" id="premiere-badge"></span></div>
+        <p class="premiere-title" id="premiere-title"></p>
+        <p class="muted small" id="premiere-note"></p>
+        <ul class="checklist" id="checklist"></ul>
+        <div id="premiere-actions"></div>
+      </section>
+
       <section class="card panel-card" id="claude-card">
         <div class="row"><h2>Claude Code</h2><span class="badge" id="claude-badge"></span></div>
         <p class="muted small" id="claude-note"></p>

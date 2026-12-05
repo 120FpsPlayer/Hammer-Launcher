@@ -117,6 +117,7 @@ function load() {
     if (raw.status && typeof raw.status === 'object') state.status = raw.status; // „Status usług” – see its block below
     if (Array.isArray(raw.roadmap?.items)) state.roadmap = raw.roadmap; // the panel's „Plany” – see its block below
     if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
+    if (raw.premiere && typeof raw.premiere === 'object') state.premiere = raw.premiere; // „Premiera” – see getPremiere
     if (raw.community && typeof raw.community === 'object') state.community = raw.community; // the launcher's community – see its block below
   }
   // Old sessions out.
@@ -386,6 +387,18 @@ function setSeason(mode, by = null) {
   state.season = { mode: require('../lib/season').cleanMode(mode), by, at: Date.now() };
   save();
   return getSeason();
+}
+
+/**
+ * „Premiera” (src/web/premiere.js): { locked, lockedAt, lockedBy, openedAt, openedBy } – while locked, the website's
+ * download button waits for the premiere (the team can still download; installed launchers still update).
+ */
+const getPremiere = () => ({ locked: Boolean(state.premiere?.locked), lockedAt: state.premiere?.lockedAt ?? null, lockedBy: state.premiere?.lockedBy ?? null, openedAt: state.premiere?.openedAt ?? null, openedBy: state.premiere?.openedBy ?? null });
+function setPremiere(locked, by = null, now = Date.now()) {
+  const was = getPremiere();
+  state.premiere = locked ? { ...was, locked: true, lockedAt: now, lockedBy: by } : { ...was, locked: false, openedAt: now, openedBy: by };
+  save();
+  return getPremiere();
 }
 
 const releases = () => [...state.releases.list].sort((a, b) => b.at - a.at);
@@ -850,6 +863,7 @@ function setRoadmap(items, by) {
 }
 const roadmapId = () => newId('plan');
 Object.assign(module.exports, { roadmap, setRoadmap, roadmapId });
+Object.assign(module.exports, { getPremiere, setPremiere });
 
 // ── Hammer Launcher's community (src/web/community.js): sessions, friends, the FPS ranking, bug reports, the gallery ──
 /*

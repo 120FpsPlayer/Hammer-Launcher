@@ -104,7 +104,31 @@
       box.appendChild(el('div', { class: 'bar', title: d.day + ': ' + d.value }, [el('em', { text: d.value ? String(d.value) : '' }), el('div', { class: 'col' }, [bar]), el('span', { text: d.day.slice(8) })]));
     });
   }
+  // „Premiera” (owner, Hammer Launcher's site): the switch and the launch checklist – the start itself is in Hammer AI.
+  function premierePulpit() {
+    var card = $('premiere-pulpit');
+    if (!card || !me || me.level !== 'owner') return;
+    fetch('/api/agent/premiere', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (v) {
+        if (!v || !v.premiere) return;
+        var p = v.premiere;
+        card.hidden = false;
+        card.classList.toggle('locked', Boolean(p.locked));
+        $('pp-badge').className = 'pill ' + (p.locked ? 'warn' : p.openedAt ? 'ok' : '');
+        $('pp-badge').textContent = p.locked ? 'pobieranie czeka na start' : p.openedAt ? 'wystartowało' : 'pobieranie otwarte';
+        $('pp-title').textContent = p.label ? 'Premiera: ' + p.label + (p.locked ? ' – powiedz Hammer AI „startujemy”, a pobieranie ruszy dla wszystkich.' : p.openedAt ? ' – pobieranie otwarte od ' + new Date(p.openedAt).toLocaleString('pl-PL') + '.' : '') : 'Data premiery nie jest ustawiona.';
+        $('pp-go').textContent = p.locked ? 'Start w Hammer AI' : 'Otwórz Hammer AI';
+        var list = $('pp-list');
+        list.textContent = '';
+        (v.checklist || []).forEach(function (c) {
+          list.appendChild(el('li', { class: 'pp-' + String(c.ok) }, [el('span', { class: 'pp-mark', text: c.ok === true ? '✓' : c.ok === false ? '✕' : '•' }), el('span', { text: c.label })]));
+        });
+      })
+      .catch(function () { /* the card just stays hidden */ });
+  }
   loaders.pulpit = function () {
+    premierePulpit();
     return api('GET', 'overview').then(function (o) {
       currency = o.orders.currency;
       var stats = $('stats');

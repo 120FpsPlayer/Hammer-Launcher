@@ -87,6 +87,7 @@
   var plus = { ready: false, plans: [], currency: 'eur', authReady: false };
   var chosen = null;
   var release; // the current installer: undefined until the feed answers, null when there is none yet
+  var premiere = null; // „Premiera”: { locked, label } – while locked, the button waits for the premiere day
 
   // ── The download buttons ──
   // Downloading from the website needs a Discord sign-in (where the site has it set up) – the buttons say so; the
@@ -114,6 +115,10 @@
       downloads.forEach(function (b) { b.textContent = 'Już wkrótce'; b.setAttribute('aria-disabled', 'true'); });
       if (meta) meta.textContent = 'Launcher jest w przygotowaniu – wersja beta pojawi się tutaj. Zajrzyj na naszego Discorda, damy znać.';
       return;
+    } else if (premiere && premiere.locked) {
+      // The installer is ready, the premiere is not: the button says when (the team still downloads through it).
+      downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = premiere.label ? 'Do pobrania od ' + premiere.label.replace(/ \d{4}$/, '') : 'Już wkrótce'; });
+      if (meta) meta.textContent = 'Premiera' + (premiere.label ? ' ' + premiere.label : '') + ' – wtedy ruszy pobieranie. Wersja ' + release.version + ' (beta) jest gotowa.';
     } else {
       var label = signedKnown && !session.user && site.authReady ? 'Zaloguj przez Discord i pobierz' : 'Pobierz na Windows';
       downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = label; });
@@ -124,7 +129,7 @@
     if ($('fact-version')) { $('fact-version-v').textContent = release.version; $('fact-version').hidden = false; }
     if ($('go-news')) $('go-news').textContent = 'Wersja ' + release.version + ' (beta) – zobacz, co nowego.';
   }
-  var downloadsNow = function () { return Boolean(release && signedKnown && (session.user || !site.authReady)); };
+  var downloadsNow = function () { return Boolean(release && !(premiere && premiere.locked) && signedKnown && (session.user || !site.authReady)); };
   /** A phone: the address goes to the share sheet (or the clipboard), so it can be opened on the computer. */
   function sendToComputer() {
     var url = location.origin + '/';
@@ -941,10 +946,11 @@
   if (params.get('auth') === 'unavailable') toast('Logowanie przez Discord nie jest jeszcze uruchomione.', true);
   if (params.get('auth') === 'cancelled' && params.get('download') !== '1') toast('Logowanie przez Discord anulowane.', true);
   if (params.get('download') === 'none') toast('Launcher nie jest jeszcze dostępny do pobrania – już wkrótce!');
+  if (params.get('download') === 'soon') toast('Pobieranie ruszy w dniu premiery – zajrzyj wtedy tutaj albo na naszego Discorda!');
   if (params.get('invited') && $('invited')) $('invited').hidden = false;
   // (?download=1 stays until the download has started – downloadAfterSignIn; ?payment=… until afterPayment has read it)
   if ($('ref-out')) confirmTicket(); // ?potwierdz=… is kept in the tab before the address is cleaned
-  var dealtWith = ['auth', 'connected', 'joined', 'invited', 'potwierdz'].concat(params.get('download') === 'none' ? ['download'] : []).filter(function (n) { return params.has(n); });
+  var dealtWith = ['auth', 'connected', 'joined', 'invited', 'potwierdz'].concat(params.get('download') === 'none' || params.get('download') === 'soon' ? ['download'] : []).filter(function (n) { return params.has(n); });
   if (dealtWith.length && params.get('download') !== '1') cleanAddress(dealtWith);
 
   if ($('plans')) { plusForm(); codesFold(); }
@@ -957,6 +963,7 @@
     var loadFeed = function () { return api('/api/launcher/news'); };
     ($('news') ? loadFeed() : remembered('hs_feed', 3, loadFeed)).then(function (feed) {
       release = feed.release || null;
+      premiere = feed.premiere || null;
       showRelease();
       downloadAfterSignIn();
       showNews(feed);

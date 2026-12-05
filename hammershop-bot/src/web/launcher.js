@@ -330,6 +330,7 @@ function feed(publicUrl, now = Date.now()) {
     alert: admin.publicAlert(store.getAlert(now)),
     release: releases.publicInfo(publicUrl),
     season: season.current(store.getSeason().mode, now), // 'christmas' | null – the panel's „Motyw sezonowy”
+    premiere: require('./premiere').publicInfo(), // { locked, label } – the download button waits for the premiere
   };
 }
 

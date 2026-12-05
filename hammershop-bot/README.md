@@ -579,6 +579,21 @@ Przy chwilowym błędzie dostawcy autor dostaje krótką wiadomość, a przy kol
 lista, w której żaden model nie działa) wstrzymuje asystenta do ponownego uruchomienia bota – dokładna wskazówka jest
 w konsoli; `/asystent status` pokazuje dostawcę, modele i to, czy (i do kiedy) asystent ma przerwę.
 
+## 🚀 Premiera – blokada pobierania i start jednym kliknięciem (Hammer Launcher)
+
+- **Zablokuj do premiery:** w Hammer AI (`/agent`) powiedz „zablokuj pobieranie do premiery” albo kliknij przycisk w karcie
+  *Premiera*. Strona pokazuje wtedy „Do pobrania od 6 grudnia” (data z `config.launcher.json` → `launch`), a `/download`
+  odsyła odwiedzających z `?download=soon` – bez logowania przez Discorda. **Właściciel i admini pobierają normalnie**
+  (test prawdziwego instalatora), a zainstalowane launchery **dalej się aktualizują** (`/updates/` działa bez zmian).
+- **Startujemy:** w dniu premiery powiedz Hammer AI „startujemy” – pod odpowiedzią pojawi się przycisk z gotowym
+  ogłoszeniem na Discord (tytuł, treść i ping do poprawienia albo wyłączenia). Pobieranie otwiera się **dopiero po
+  kliknięciu i potwierdzeniu** – AI nigdy nie przełącza niczego sama. To samo jest w karcie *Premiera* po prawej, a na
+  Pulpicie panelu admina właściciel widzi stan i listę gotowości.
+- **Lista gotowości:** wgrany instalator, blokada, data premiery, logowanie Discord, płatności (także tryb testowy
+  `sk_test_…`), webhook Stripe, klucz Hammer+, bot na Discordzie, kanał ogłoszeń, zaproszenia, status usług – każdy brak
+  z podpowiedzią, co zrobić.
+- Stan zapisuje się w `data/web.json` (`premiere`), więc restart bota go nie zmienia.
+
 ## 🤖 Hammer AI – Twój agent na stronie `/agent` (Hammer Launcher)
 
 Twoja prywatna strona w stylu „Jarvisa”: **`/agent`** na stronie launchera, w panelu admina przycisk **Hammer AI**

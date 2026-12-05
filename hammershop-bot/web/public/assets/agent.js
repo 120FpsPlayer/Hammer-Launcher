@@ -185,13 +185,34 @@
     const card = el('div', { class: 'draft' }, [el('b', { text: 'Szkic zadania dla Claude Code' }), area, el('div', { class: 'row' }, [send, el('span', { class: 'muted small', text: 'Możesz go najpierw poprawić.' })])]);
     return card;
   }
+  let meName = '';
+  /** An empty conversation: a short morning report instead of a blank box. */
+  function welcome() {
+    const hour = new Date().getHours();
+    const hello = (hour < 5 ? 'Dobranoc' : hour < 18 ? 'Dzień dobry' : 'Dobry wieczór') + (meName ? ', ' + meName.split(' ')[0] : '') + '.';
+    const lines = [];
+    const live = lastLive;
+    if (live && live.premiere) {
+      const p = live.premiere;
+      const when = countdown(p);
+      if (p.locked) lines.push('Premiera ' + (when || p.label || '') + ' – pobieranie czeka na start. Gdy będziesz gotowy, napisz „startujemy”.');
+      else if (p.openedAt) lines.push('Premiera wystartowała ' + fmtTime(p.openedAt) + ' – pobieranie jest otwarte.');
+      const missing = (live.checklist || []).filter((c) => c.ok === false).map((c) => c.label);
+      if (missing.length) lines.push('Do zrobienia: ' + missing.join('; ') + '.');
+    }
+    if (live && live.services) lines.push(live.services.overall === 'ok' ? 'Usługi działają.' : live.services.overall === 'down' ? 'Uwaga: któraś usługa ma awarię.' : 'Status usług: ' + (live.services.overall || 'sprawdzam') + '.');
+    if (live && live.reports) lines.push(live.reports.total ? 'Zgłoszenia graczy (24 h): ' + live.reports.total + '.' : 'Gracze nic nie zgłaszali przez ostatnią dobę.');
+    return el('li', { class: 'msg ai welcome' }, [el('p', {}, [el('strong', { text: hello })]), ...lines.map((t) => el('p', { text: t })), el('p', { class: 'muted small', text: 'Zapytaj o cokolwiek w projekcie albo wybierz temat poniżej. Klawisz / ustawia kursor w polu.' })]);
+  }
   function renderChat() {
     const list = $('chat');
     list.replaceChildren();
+    if (!messages.length && !busy) list.appendChild(welcome());
     messages.forEach((m) => {
       const li = el('li', { class: 'msg ' + (m.role === 'owner' ? 'owner' : 'ai') + (m.error ? ' error' : '') }, [rich(m.text)]);
       if (m.at) li.appendChild(el('span', { class: 'meta', text: fmtTime(m.at) }));
       (m.drafts || []).forEach((d) => li.appendChild(draftCard(d)));
+      (m.actions || []).forEach((a) => li.appendChild(actionCard(a)));
       list.appendChild(li);
     });
     if (busy) list.appendChild(el('li', { class: 'msg ai' }, [el('span', { class: 'typing', 'aria-label': 'Hammer AI pisze' }, [el('i'), el('i'), el('i')])]));
@@ -224,6 +245,140 @@
       .finally(() => {
         $('send').disabled = false;
       });
+  }
+
+  /* ── „Premiera”: the switch for launch day – the AI only prepares the button, the owner clicks and confirms ── */
+  let lastLive = null;
+  const CHECK = { true: '✓', false: '✕', null: '•' };
+  function daysTo(date) {
+    if (!date) return null;
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const [y, m, d] = date.split('-').map(Number);
+    return Math.round((Date.UTC(y, m - 1, d) - today) / 86400000);
+  }
+  function countdown(p) {
+    const days = daysTo(p.date);
+    if (days === null) return '';
+    if (days > 1) return 'za ' + days + ' dni';
+    if (days === 1) return 'jutro';
+    if (days === 0) return 'dziś';
+    return '';
+  }
+  /** The form for „Startujemy”: the announcement (editable, can be switched off) and the big button. */
+  function startForm(onDone) {
+    const live = lastLive || {};
+    const d = live.draft || { title: '', text: '', buttonLabel: '', buttonUrl: '' };
+    const p = live.premiere || {};
+    const on = el('input', { type: 'checkbox', id: 'ann-on-' + Math.random().toString(36).slice(2) });
+    on.checked = true;
+    const title = el('input', { type: 'text', maxlength: '120', 'aria-label': 'Tytuł ogłoszenia' });
+    title.value = d.title;
+    const text = el('textarea', { rows: '7', maxlength: '3500', 'aria-label': 'Treść ogłoszenia' });
+    text.value = d.text;
+    const ping = el('select', { 'aria-label': 'Kogo powiadomić' }, [
+      el('option', { value: 'everyone', text: '@everyone' + (live.members ? ' (' + live.members + ' osób)' : '') }),
+      el('option', { value: 'role', text: 'rola 📢 Ogłoszenia' }),
+      el('option', { value: 'none', text: 'bez pingu' }),
+    ]);
+    const fields = el('div', { class: 'ann-fields' }, [title, text, el('label', { class: 'small row' }, [el('span', { text: 'Powiadom:' }), ping])]);
+    on.addEventListener('change', () => (fields.hidden = !on.checked));
+    const go = el('button', { type: 'button', class: 'btn primary launch-btn', text: '🚀 Startujemy – otwórz pobieranie' });
+    go.addEventListener('click', () => {
+      const announce = on.checked ? { title: title.value, text: text.value, buttonLabel: d.buttonLabel, buttonUrl: d.buttonUrl, ping: ping.value, confirmEveryone: ping.value === 'everyone' } : null;
+      const sure = 'Startujemy? Pobieranie Hammer Launchera ' + (p.release ? p.release.version + ' ' : '') + 'otworzy się dla wszystkich' + (announce ? ', a na Discordzie pojawi się ogłoszenie' + (announce.ping === 'everyone' ? ' z @everyone' : '') : '') + '.';
+      if (!confirm(sure)) return;
+      go.disabled = true;
+      core('thinking');
+      api('POST', 'premiere/open', { announce })
+        .then((data) => {
+          celebrate();
+          const msg = 'Startujemy! Pobieranie jest otwarte dla wszystkich.' + (data.announced ? ' Ogłoszenie jest na Discordzie.' : '');
+          toast('ok', msg + (data.announceError ? ' Ogłoszenie nie wyszło: ' + data.announceError : ''), 10000);
+          speak(msg);
+          if (onDone) onDone(data);
+          refresh();
+        })
+        .catch((err) => {
+          go.disabled = false;
+          core('error');
+          setTimeout(() => core('idle'), 4000);
+          toast('bad', err.message, 8000);
+        });
+    });
+    return el('div', { class: 'start-form' }, [el('label', { class: 'small row check' }, [on, el('span', { text: 'Wyślij ogłoszenie na Discordzie' })]), fields, go]);
+  }
+  function lockButton(onDone) {
+    const b = el('button', { type: 'button', class: 'btn small', text: '🔒 Zablokuj pobieranie do premiery' });
+    b.addEventListener('click', () => {
+      if (!confirm('Zablokować pobieranie do premiery? Strona pokaże datę premiery zamiast pobierania. Ty i admini dalej pobieracie, a zainstalowane launchery dalej się aktualizują.')) return;
+      b.disabled = true;
+      api('POST', 'premiere/lock', {})
+        .then(() => {
+          toast('ok', 'Zablokowane – pobieranie ruszy, gdy powiesz „startujemy”.', 7000);
+          if (onDone) onDone();
+          refresh();
+        })
+        .catch((err) => {
+          b.disabled = false;
+          toast('bad', err.message);
+        });
+    });
+    return b;
+  }
+  /** A button the AI prepared under its answer. */
+  function actionCard(a) {
+    const p = (lastLive && lastLive.premiere) || {};
+    const card = el('div', { class: 'draft action' });
+    const done = (text) => card.replaceChildren(el('b', { text }));
+    if (a.kind === 'open') {
+      if (p.locked === false && p.openedAt) return el('div', { class: 'draft action' }, [el('b', { text: '🚀 Premiera wystartowała ' + fmtTime(p.openedAt) })]);
+      card.append(el('b', { text: '🚀 Start premiery' }), el('p', { class: 'small muted', text: 'Sprawdź ogłoszenie – możesz je poprawić albo wyłączyć.' }), startForm(() => done('🚀 Wystartowało – pobieranie otwarte.')));
+    } else {
+      if (p.locked) return el('div', { class: 'draft action' }, [el('b', { text: '🔒 Pobieranie jest zablokowane do premiery' })]);
+      card.append(el('b', { text: '🔒 Blokada do premiery' }), lockButton(() => done('🔒 Zablokowane do premiery.')));
+    }
+    return card;
+  }
+  function celebrate() {
+    core('speaking', 'Premiera! 🚀');
+    const layer = el('div', { class: 'confetti', 'aria-hidden': 'true' });
+    for (let i = 0; i < 80; i += 1) layer.appendChild(el('i', { class: 'c' + (i % 5) + ' d' + (i % 7) + ' x' + (i % 10) }));
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 4200);
+    setTimeout(() => core('idle', subtitle), 4500);
+  }
+  function renderPremiere(live) {
+    const p = live.premiere;
+    const card = $('premiere-card');
+    if (!p) return (card.hidden = true);
+    card.hidden = false;
+    const when = countdown(p);
+    const badge = $('premiere-badge');
+    badge.className = 'badge ' + (p.locked ? 'warn' : p.openedAt ? 'ok' : '');
+    badge.textContent = p.locked ? 'zablokowane do startu' : p.openedAt ? 'wystartowało' : 'pobieranie otwarte';
+    $('premiere-title').textContent = p.label ? p.label + (when ? ' · ' + when : '') : 'Data premiery nie jest ustawiona';
+    $('premiere-note').textContent = p.locked
+      ? 'Strona pokazuje datę premiery zamiast pobierania. Ty i admini pobieracie normalnie. Powiedz mi „startujemy” albo kliknij poniżej.'
+      : p.openedAt
+        ? 'Pobieranie otwarte od ' + fmtTime(p.openedAt) + '. Gratulacje! 🎉'
+        : 'Pobieranie nie ma blokady – kto wejdzie na stronę, może pobrać launcher' + (p.release ? '' : ' (gdy wgrasz wersję)') + '.';
+    const items = live.checklist || [];
+    $('checklist').replaceChildren(
+      ...items.map((c) =>
+        el('li', { class: 'check-' + String(c.ok) }, [el('span', { class: 'mark', 'aria-hidden': 'true', text: CHECK[String(c.ok)] }), el('span', { class: 'grow' }, [el('span', { text: c.label }), c.hint && c.ok !== true ? el('span', { class: 'hint', text: c.hint }) : null])]),
+      ),
+    );
+    const box = $('premiere-actions');
+    const key = [p.locked, Boolean(p.release), Boolean(p.openedAt)].join('/');
+    if (box.dataset.key === key) return; // the same state: the form (and what the owner typed in it) stays
+    box.dataset.key = key;
+    if (p.locked && p.release) box.replaceChildren(startForm());
+    else if (p.locked) box.replaceChildren(el('p', { class: 'muted small', text: 'Najpierw wgraj instalator w Panelu admina → Wersje launchera – potem możesz wystartować.' }));
+    else if (!p.openedAt) box.replaceChildren(lockButton());
+    else box.replaceChildren();
+    const sub = p.locked ? 'Premiera ' + (when || p.label || '') : p.openedAt ? 'Po premierze 🚀' : null;
+    if (sub && $('core').dataset.state === 'idle') $('core-sub').textContent = subtitle + ' · ' + sub;
   }
 
   /* ── tasks for Claude Code ── */
@@ -294,6 +449,10 @@
   /* ── the project live ── */
   const SERVICE = { ok: 'działa', degraded: 'wolno', down: 'awaria', unknown: 'brak danych' };
   function render(live) {
+    const first = !lastLive;
+    lastLive = live;
+    renderPremiere(live);
+    if (first && (!messages.length || messages.some((m) => m.actions && m.actions.length))) renderChat(); // the welcome and the AI's buttons need the live data
     // Claude Code
     const c = live.claude || {};
     const proposals = (live.tasks || []).filter((t) => t.state === 'proposal').length;
@@ -387,6 +546,7 @@
       $('gate').hidden = true;
       $('app').hidden = false;
       $('who').replaceChildren(...[me.user.avatar ? el('img', { src: me.user.avatar, alt: '' }) : null, el('span', { text: me.user.name })].filter(Boolean));
+      meName = me.user.name || '';
       subtitle = me.ai.ready ? 'Hammer AI · ' + me.ai.label : 'Hammer AI';
       core('idle', subtitle);
       if (!me.ai.ready) {
@@ -410,6 +570,13 @@
       else gate('Hammer AI', err.message, false);
     });
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    e.preventDefault();
+    $('ask').focus();
+  });
   $('composer').addEventListener('submit', (e) => {
     e.preventDefault();
     ask($('ask').value);

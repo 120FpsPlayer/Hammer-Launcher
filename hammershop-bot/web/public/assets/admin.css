@@ -250,3 +250,14 @@ code.partner-ip { font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas
   /* the dot itself says „owner” – the „Właściciel” pill makes room for it */
   .top .wrap:has(.agent-link:not([hidden])) .who > .pill { display: none; }
 }
+
+/* „Premiera” on the Pulpit (owner): the switch and the launch checklist */
+.premiere-pulpit { border-color: #ffd16640; background: radial-gradient(120% 120% at 100% 0%, #ffd16612, transparent 60%), var(--card); }
+.premiere-pulpit.locked { box-shadow: 0 0 0 1px #ffd16633, 0 18px 50px #ffa94d14; }
+.premiere-pulpit .row { gap: 10px; flex-wrap: wrap; }
+.pp-title { margin: 8px 0 10px; color: var(--soft); }
+.pp-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; }
+.pp-list li { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--soft); min-width: 0; }
+.pp-mark { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; border: 1px solid var(--line-2); color: var(--muted); }
+.pp-true .pp-mark { background: var(--ok); border-color: var(--ok); color: #0f1a12; }
+.pp-false .pp-mark { background: var(--bad); border-color: var(--bad); color: #1d0d0b; }

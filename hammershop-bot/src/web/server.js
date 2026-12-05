@@ -58,6 +58,7 @@ const launcher = require('./launcher');
 const community = require('./community');
 const admin = require('./admin');
 const agentPanel = require('./agentpanel');
+const premiere = require('./premiere');
 const releases = require('./releases');
 const referrals = require('./referrals');
 const contact = require('./contact');
@@ -658,10 +659,12 @@ const hasDownloadPass = (req) => (passes.get(cookies(req).hs_dl) ?? 0) > Date.no
  * The download button. Signed in (or no Discord sign-in set up on this server) → the installer, counted – also for the
  * signed-in account (the referral card shows how many of your friends downloaded it). Not signed in → Discord first.
  */
-function download(req, res) {
+async function download(req, res) {
   const release = store.currentRelease();
   if (!release) return redirect(res, `${pages.HOME}?download=none`);
   const user = userOf(req);
+  // „Premiera”: until the owner opens it, the button waits for the premiere – the team (owner, admins) still downloads.
+  if (store.getPremiere().locked && premiere.blocks(user ? await hooks.level(user.id) : null)) return redirect(res, `${pages.HOME}?download=soon`);
   if (!user && authReady() && !hasDownloadPass(req)) return authStart(req, res, new URL('/?next=download', 'http://local'));
   if (req.method === 'GET' && !limited(req, 'download', 20)) {
     store.countDownload(release.version);
@@ -811,7 +814,7 @@ async function handle(req, res) {
   if (profile.launcher && p.startsWith(agentPanel.PREFIX)) {
     return agentPanel.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk,
-      level: (id) => hooks.level(id), log: (t) => hooks.log(t), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null,
+      level: (id) => hooks.level(id), log: (t) => hooks.log(t), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements,
     });
   }
   if (!p.startsWith('/api/shop/')) {

@@ -891,4 +891,4 @@ async function api(req, res, url, h) {
   return h.fail(res, 404, 'Nie znaleziono');
 }
 
-module.exports = { api, PREFIX, publicNews, publicAlert, plDate, line, block, httpsUrl };
+module.exports = { api, PREFIX, publicNews, publicAlert, plDate, line, block, httpsUrl, announcementFields, announcementRow, ANN_PING_TEXT };
