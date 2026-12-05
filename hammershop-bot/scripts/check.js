@@ -5,6 +5,7 @@
  * Discord's limits (no token needed). Run it after editing config.json.
  */
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -45,7 +46,27 @@ try {
 const launcher = require('../src/lib/profile').launcher;
 if (launcher) console.log('ℹ Profil: Hammer Launcher (BOT_PROFILE=launcher) – config.json + config.launcher.json.');
 const tests = launcher ? ['test/profile-launcher.test.js'] : ['test/payloads.test.js', 'test/build.test.js'];
-const res = spawnSync(process.execPath, ['--test', ...tests], { stdio: 'pipe', encoding: 'utf8' });
+// The checks run on their own test server, not with this computer's .env: on the bot's server GUILD_ID, OWNER_IDS…
+// would point them at the real Discord server (403 instead of 200), and secrets have no business in a test.
+function testEnv() {
+  const keys = new Set(['NODE_TEST_CONTEXT']);
+  for (const file of ['.env.example', '.env']) {
+    let text = '';
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const line of text.split(/\r?\n/)) {
+      const m = /^\s*#?\s*(?:export\s+)?([A-Z][A-Z0-9_]{2,})\s*=/.exec(line);
+      if (m) keys.add(m[1]);
+    }
+  }
+  const out = { ...process.env, HS_NO_DOTENV: '1' };
+  for (const key of keys) delete out[key];
+  return out;
+}
+const res = spawnSync(process.execPath, ['--test', ...tests], { stdio: 'pipe', encoding: 'utf8', env: testEnv() });
 const out = `${res.stdout}${res.stderr}`;
 const failed = out.split('\n').filter((l) => l.startsWith('not ok'));
 for (const line of out.split('\n').filter((l) => /^(not )?ok /.test(l))) console.log(line.startsWith('ok') ? `✔ ${line.replace(/^ok \d+ - /, '')}` : `✖ ${line.replace(/^not ok \d+ - /, '')}`);

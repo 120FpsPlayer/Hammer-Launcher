@@ -35,6 +35,7 @@ const get = (url, init = {}) => (fetcher ?? fetch)(url, { ...init, headers: { 'u
 
 const REPO = () => String(process.env.AGENT_REPO ?? '120FpsPlayer/Hammer-Launcher').trim();
 const BRANCH = () => String(process.env.DEPLOY_BRANCH ?? 'claude/zen-volta-dkj3ze').trim();
+const CHECK_ENV = /^(PATH|Path|HOME|USERPROFILE|TMPDIR|TEMP|TMP|SystemRoot|SYSTEMROOT|windir|ComSpec|PATHEXT|LANG|LC_ALL|TZ|BOT_PROFILE)$/;
 const SUBDIR = 'hammershop-bot/';
 const MAX_BYTES = 400 * 1024 * 1024; // what may be unpacked in all (the bot is ~40 MB)
 const REQUIRED = ['index.js', 'package.json', 'src/env.js', 'src/web/server.js', 'src/web/deploy.js'];
@@ -294,7 +295,10 @@ async function smoke(dir) {
   const scratch = file('check-data');
   fs.rmSync(scratch, { recursive: true, force: true });
   fs.mkdirSync(scratch, { recursive: true });
-  const r = await run(process.execPath, ['scripts/check.js'], { cwd: dir, env: { ...process.env, HS_DATA_DIR: scratch, NOX_DATA_DIR: '' }, timeout: 180_000 });
+  // Only what node needs and the profile to check – never the bot's .env (tokens, GUILD_ID…): the check renders
+  // config.json against its own test server.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => CHECK_ENV.test(k)));
+  const r = await run(process.execPath, ['scripts/check.js'], { cwd: dir, env: { ...env, HS_DATA_DIR: scratch, HS_NO_DOTENV: '1' }, timeout: 180_000 });
   fs.rmSync(scratch, { recursive: true, force: true });
   return { ok: r.code === 0, out: r.out };
 }

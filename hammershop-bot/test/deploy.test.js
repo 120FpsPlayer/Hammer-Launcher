@@ -158,6 +158,34 @@ test('a broken version never reaches the running bot: a .js that does not parse,
   await assert.rejects(deploy.deploy({ sha: 'nie-sha' }), /którą wersję/);
 });
 
+test('the check never sees the bot\'s .env: no tokens, no GUILD_ID (it renders against its own test server) – only the profile', async () => {
+  const saved = { GUILD_ID: process.env.GUILD_ID, BOT_PROFILE: process.env.BOT_PROFILE, STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY };
+  Object.assign(process.env, { GUILD_ID: '1570462098696314943', BOT_PROFILE: 'launcher', STRIPE_SECRET_KEY: 'sk_live_secret' });
+  try {
+    const check =
+      "const leak = ['GUILD_ID', 'DISCORD_TOKEN', 'STRIPE_SECRET_KEY'].filter((k) => process.env[k]);\n" +
+      "if (leak.length || process.env.BOT_PROFILE !== 'launcher' || process.env.HS_NO_DOTENV !== '1') { console.error('✖ widzę: ' + leak.join(',') + ' / ' + process.env.BOT_PROFILE); process.exit(1); }\n";
+    archive = tarball(Object.fromEntries(Object.entries({ ...BOT, 'scripts/check.js': check }).map(([k, v]) => [`hammershop-bot/${k}`, v])));
+    assert.equal((await deploy.deploy({ sha: SHA })).commit, SHA);
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
+test('npm run check on the bot\'s server: its .env (GUILD_ID of the real Discord server, tokens) does not break the checks', () => {
+  const { spawnSync } = require('node:child_process');
+  const env = { ...process.env, BOT_PROFILE: 'launcher', GUILD_ID: '1570462098696314943', OWNER_IDS: '731478953222602822', PUBLIC_URL: 'https://hammerclient.com', DISCORD_TOKEN: 'real.looking.token', HS_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'hs-check-')) };
+  delete env.HS_TEST_PROFILE;
+  const r = spawnSync(process.execPath, ['scripts/check.js'], { cwd: path.join(__dirname, '..'), env, encoding: 'utf8', timeout: 240_000 });
+  fs.rmSync(env.HS_DATA_DIR, { recursive: true, force: true });
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`.slice(-3000));
+  assert.match(r.stdout, /All good/);
+  assert.match(r.stdout, /✔ the admin panel posts where the launcher server expects it/);
+});
+
 test('restart: through WispByte\'s API when PANEL_* is set, otherwise the process ends (after the answer) for the panel to start it', async () => {
   let exited = null;
   deploy._setup({ exit: (code) => (exited = code) });

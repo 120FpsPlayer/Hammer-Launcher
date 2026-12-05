@@ -31,7 +31,9 @@ function loadEnvFile(file) {
 // Look for .env next to index.js and in the working directory (hosting panels run from /home/container).
 const PROJECT_DIR = path.join(__dirname, '..');
 const ENV_CANDIDATES = [...new Set([path.join(PROJECT_DIR, '.env'), path.join(process.cwd(), '.env')])];
-const loadedEnvFiles = ENV_CANDIDATES.filter((file) => loadEnvFile(file));
+// HS_NO_DOTENV=1: no .env at all – `npm run check` runs its tests that way, so the server's real settings (GUILD_ID…)
+// and secrets never reach them.
+const loadedEnvFiles = process.env.HS_NO_DOTENV === '1' ? [] : ENV_CANDIDATES.filter((file) => loadEnvFile(file));
 
 /** All 17–20 digit IDs from a variable (commas, spaces, mentions – anything works). */
 function ids(name) {
