@@ -87,6 +87,10 @@
   var loaders = {};
   function show(tab) {
     document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
+    // On a phone the tabs scroll sideways in their own strip: the open one moves to its middle (the strip only, never the page).
+    var strip = document.querySelector('.tabs');
+    var chosen = strip && strip.querySelector('[aria-selected="true"]');
+    if (chosen && strip.scrollWidth > strip.clientWidth) strip.scrollLeft += chosen.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - chosen.offsetWidth) / 2;
     document.querySelectorAll('.tab').forEach(function (s) { s.hidden = s.id !== 'tab-' + tab; });
     try { history.replaceState(null, '', '#' + tab); } catch (e) { /* fine */ }
     if (loaders[tab]) loaders[tab]().catch(oops);
