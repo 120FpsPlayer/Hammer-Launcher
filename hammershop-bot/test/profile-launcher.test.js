@@ -206,7 +206,7 @@ test('the website: the front page is the launcher\'s, with its mark and the name
     const html = await res.text();
     assert.equal(res.status, 200, page);
     assert.match(html, /class="logo h"[^>]*>.*Hammer<b>Launcher<\/b>/, page);
-    assert.match(html, /launcher-icon\.png/);
+    assert.match(html, /launcher-icon(-xmas)?\.png/);
     // Nothing of the shop's own page – HammerShop appears only as the co-creator (× HammerShop next to the logo).
     assert.doesNotMatch(html, /<!--|Nowość od HammerShop|© HammerShop|aria-label="HammerShop – strona główna"|>Sklep<|href="\/launcher/, page);
     assert.match(html, /class="collab"[^>]*>.*Hammer<b>Shop<\/b>/, page);
@@ -232,7 +232,7 @@ test('the website: the front page is the launcher\'s, with its mark and the name
   // „Join this server” links go out to people: the launcher's own name and mark there too.
   const join = await (await fetch(`${base}/join?server=mc.example.pl&name=Serwer`)).text();
   assert.match(join, /class="logo h"[^>]*>.*Hammer<b>Launcher<\/b>/);
-  assert.match(join, /launcher-icon\.png/);
+  assert.match(join, /launcher-icon(-xmas)?\.png/);
   assert.doesNotMatch(join, /HammerShop|Hammer<b>Shop/);
   assert.equal((await fetch(`${base}/assets/launcher-mark.png`)).status, 200);
   assert.equal((await fetch(`${base}/assets/nie-ma.png`)).status, 404);
@@ -272,12 +272,21 @@ test('„Motyw sezonowy”: the panel switch → the launcher feed and the Disco
   assert.equal(guild.name, `🎄 ${name}`);
   assert.match(guild.iconSet, /logo-launcher-christmas\.png$/);
   assert.equal((await admin('GET', 'season')).body.discord.festive, true);
+  // The public pages go festive (snow, lights, the hammer in the Santa hat); the admin panel and Hammer AI keep their look.
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /<html [^>]*data-season="christmas"/);
+  assert.match(home, /favicon-32-xmas\.png/);
+  assert.match(home, /launcher-icon-xmas\.png/);
+  assert.doesNotMatch(await (await fetch(`${base}/admin`)).text(), /data-season|-xmas\./);
 
   const off = await admin('PUT', 'season', { mode: 'normal' });
   assert.deepEqual([off.body.mode, off.body.current], ['normal', null]);
   assert.equal((await (await fetch(`${base}/api/launcher/news`)).json()).season, null);
   assert.equal(guild.name, name);
   assert.doesNotMatch(guild.iconSet, /christmas/);
+  const plain = await (await fetch(`${base}/`)).text();
+  assert.doesNotMatch(plain, /data-season|-xmas\./);
+  assert.match(plain, /favicon-32\.png/);
   assert.equal((await admin('PUT', 'season', { mode: 'zima' })).status, 400);
   await admin('PUT', 'season', { mode: 'auto' });
 });

@@ -100,6 +100,7 @@
   function showRelease() {
     if (release === undefined && !feedFailed) return;
     var meta = $('download-meta');
+    if (meta) meta.hidden = false;
     if (onPhone()) {
       // A phone: the button hands the link over to the computer instead of fetching a Windows installer.
       downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = navigator.share ? 'Wyślij link na komputer' : 'Skopiuj link na komputer'; });
@@ -120,7 +121,8 @@
       var at = premiere.time ? ' o ' + premiere.time : '';
       var soon = premiere.when && /^dziś/.test(premiere.when) ? 'Dziś' + at : premiere.label ? 'Do pobrania od ' + premiere.label.replace(/ \d{4}$/, '') + (premiere.time ? ', ' + premiere.time : '') : 'Już wkrótce';
       downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = premiere.today ? 'Już dziś – za chwilę!' : soon; });
-      if (meta) meta.textContent = premiere.today ? 'Premiera dziś – pobieranie ruszy lada moment. Wersja ' + release.version + ' (beta) jest gotowa.' : 'Premiera' + (premiere.label ? ' ' + premiere.label : '') + at + ' – wtedy ruszy pobieranie. Wersja ' + release.version + ' (beta) jest gotowa.';
+      // No line under the button until the premiere: the button itself says when.
+      if (meta) { meta.textContent = ''; meta.hidden = true; }
     } else {
       var label = signedKnown && !session.user && site.authReady ? 'Zaloguj przez Discord i pobierz' : 'Pobierz na Windows';
       downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = label; });

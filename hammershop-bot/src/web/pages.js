@@ -291,8 +291,18 @@ function partnerCards(list = []) {
  * page's link marked and every /assets/… address stamped. page: one of PAGES or NOT_FOUND. partners: the „Partnerzy”
  * page's list.
  */
-function render(page, origin = '', { now = Date.now(), partners = [] } = {}) {
+/** „Motyw sezonowy” (panel → Komunikat): 'christmas' or null – the public pages follow it, the panel and Hammer AI don't. */
+function seasonNow(now = Date.now()) {
+  try {
+    return require('../lib/season').current(require('./store').getSeason().mode, now);
+  } catch {
+    return null;
+  }
+}
+
+function render(page, origin = '', { now = Date.now(), partners = [], season = seasonNow(now) } = {}) {
   const read = (file) => fs.readFileSync(path.join(DIR, file), 'utf8');
+  const festive = season === 'christmas';
   const partner = config.partner ?? {};
   const contact = String(config.contact?.email ?? '').trim();
   const values = {
@@ -312,6 +322,9 @@ function render(page, origin = '', { now = Date.now(), partners = [] } = {}) {
     partner_discord: esc(https(partner.discord)),
     launch: page.id === 'start' ? launchStrip(config.launch, now) : '', // „Oficjalny start” (only the start page has the place for it)
     partners: page.id === 'partnerzy' ? PLACE : '',
+    // Christmas: the hammer in the Santa hat (logo, tab icon), snow and the lights under the header (launcher.css)
+    season: festive ? ' data-season="christmas"' : '',
+    xmas: festive ? '-xmas' : '',
   };
   let html = read('layout.html').replace('{{main}}', () => read(page.file));
   html = blocks(forProfile(html), { contact: Boolean(contact), 'partner-discord': Boolean(values.partner_discord) });

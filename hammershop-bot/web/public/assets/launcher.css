@@ -1094,3 +1094,63 @@ dialog.thanks::backdrop { background: rgba(5, 3, 2, .78); backdrop-filter: blur(
 @media (prefers-reduced-motion: reduce) {
   .status-now[data-state="loading"] .status-dot, .status-now[data-state="down"] .status-dot::after { animation: none; }
 }
+
+/* ───────────── Święta ─────────────
+   „Motyw sezonowy” in the admin panel (automatically 1 December – 6 January): the server puts data-season="christmas" on
+   the public pages – the hammer wears the Santa hat (logo, tab icon), snow falls and the lights hang under the header.
+   The admin panel and Hammer AI keep their own look. Only transforms and opacity move (no repaint of the page). */
+html[data-season="christmas"] {
+  --logo: url(/assets/launcher/logo-mark-xmas.png);
+  --logo-big: url(/assets/launcher/logo-mark-big-xmas.webp);
+  --logo-app: url(/assets/launcher/logo-app-xmas.png);
+}
+/* Snow: two layers (small and slow, bigger and a little faster), each a tile that moves down by exactly its own height. */
+html[data-season="christmas"]::before, html[data-season="christmas"] body::after {
+  content: ""; position: fixed; left: 0; right: 0; top: -480px; height: calc(100vh + 480px); z-index: 15; pointer-events: none;
+  background-repeat: repeat; will-change: transform;
+}
+html[data-season="christmas"] body::after {
+  opacity: .55;
+  background-image:
+    radial-gradient(circle at 18px 34px, #fff 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 96px 120px, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 150px 60px, #fff 0 1.4px, transparent 2px),
+    radial-gradient(circle at 210px 200px, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 60px 210px, #fff 0 1.3px, transparent 1.9px);
+  background-size: 240px 240px;
+  animation: hl-snow 34s linear infinite;
+}
+html[data-season="christmas"]::before {
+  opacity: .4;
+  background-image:
+    radial-gradient(circle at 70px 90px, #fff 0 2px, transparent 2.8px),
+    radial-gradient(circle at 300px 260px, #fff 0 2.3px, transparent 3.1px),
+    radial-gradient(circle at 400px 40px, #fff 0 1.8px, transparent 2.6px),
+    radial-gradient(circle at 180px 380px, #fff 0 2px, transparent 2.8px);
+  background-size: 480px 480px;
+  animation: hl-snow 22s linear infinite;
+}
+@keyframes hl-snow { to { transform: translate3d(24px, 480px, 0); } }
+/* The lights under the header: a dark green wire sagging between hooks, a bulb hanging from each sag (::before, still).
+   Over them the glow (::after): red and gold light up and fade, then green and blue – the two swap at the dark moment. */
+html[data-season="christmas"] .top {
+  --lights-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='26' viewBox='0 0 160 26'%3E%3Cdefs%3E%3CradialGradient id='r'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='.3' stop-color='%23ff4d4d' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%23ff4d4d' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='.3' stop-color='%23ffd24d' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%23ffd24d' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='b'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='.3' stop-color='%233ed36a' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%233ed36a' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='l'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='.3' stop-color='%2359b4ff' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%2359b4ff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='20' cy='13.2' r='10' fill='url(%23r)'/%3E%3Ccircle cx='100' cy='13.2' r='10' fill='url(%23g)'/%3E%3C/svg%3E");
+  --lights-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='26' viewBox='0 0 160 26'%3E%3Cdefs%3E%3CradialGradient id='b'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='.3' stop-color='%233ed36a' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%233ed36a' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='l'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='.3' stop-color='%2359b4ff' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%2359b4ff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='60' cy='13.2' r='10' fill='url(%23b)'/%3E%3Ccircle cx='140' cy='13.2' r='10' fill='url(%23l)'/%3E%3C/svg%3E");
+}
+html[data-season="christmas"] .top::before, html[data-season="christmas"] .top::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -25px; height: 26px; pointer-events: none;
+  background-repeat: repeat-x; background-size: 160px 26px;
+}
+html[data-season="christmas"] .top::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='26' viewBox='0 0 160 26'%3E%3Cpath d='M0 2Q20 12 40 2T80 2T120 2T160 2' fill='none' stroke='%23356f3f' stroke-width='1.8'/%3E%3Crect x='17.8' y='6' width='4.4' height='3' rx='.8' fill='%234a4a42'/%3E%3Cellipse cx='20' cy='13.2' rx='3.3' ry='4.6' fill='%23ff4d4d'/%3E%3Cellipse cx='18.9' cy='11.6' rx='.9' ry='1.5' fill='%23fff' fill-opacity='.55'/%3E%3Crect x='57.8' y='6' width='4.4' height='3' rx='.8' fill='%234a4a42'/%3E%3Cellipse cx='60' cy='13.2' rx='3.3' ry='4.6' fill='%233ed36a'/%3E%3Cellipse cx='58.9' cy='11.6' rx='.9' ry='1.5' fill='%23fff' fill-opacity='.55'/%3E%3Crect x='97.8' y='6' width='4.4' height='3' rx='.8' fill='%234a4a42'/%3E%3Cellipse cx='100' cy='13.2' rx='3.3' ry='4.6' fill='%23ffd24d'/%3E%3Cellipse cx='98.9' cy='11.6' rx='.9' ry='1.5' fill='%23fff' fill-opacity='.55'/%3E%3Crect x='137.8' y='6' width='4.4' height='3' rx='.8' fill='%234a4a42'/%3E%3Cellipse cx='140' cy='13.2' rx='3.3' ry='4.6' fill='%2359b4ff'/%3E%3Cellipse cx='138.9' cy='11.6' rx='.9' ry='1.5' fill='%23fff' fill-opacity='.55'/%3E%3C/svg%3E"); }
+html[data-season="christmas"] .top::after { background-image: var(--lights-a); animation: hl-lights 4s ease-in-out infinite; }
+@keyframes hl-lights {
+  0%, 100% { background-image: var(--lights-a); opacity: 1; }
+  24.9% { background-image: var(--lights-a); opacity: .05; }
+  25% { background-image: var(--lights-b); opacity: .05; }
+  50% { background-image: var(--lights-b); opacity: 1; }
+  74.9% { background-image: var(--lights-b); opacity: .05; }
+  75% { background-image: var(--lights-a); opacity: .05; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season="christmas"]::before, html[data-season="christmas"] body::after, html[data-season="christmas"] .top::before, html[data-season="christmas"] .top::after { animation: none; }
+}
