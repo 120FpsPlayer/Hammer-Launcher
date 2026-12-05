@@ -613,8 +613,24 @@ też nie).
   launchera”, „wrzuć aktualność o premierze”, „ogłoszenie na Discorda”, „komunikat o przerwie technicznej na 2 godziny”,
   „daj kod Hammer+ na 30 dni dla Steve”. Pod odpowiedzią pojawia się **karta z polami** (możesz je poprawić) i przycisk
   **Zrób to** – zmiana dzieje się dopiero po kliknięciu i potwierdzeniu, przez API panelu admina (te same sprawdzenia
-  i wpis w logach). Po użyciu karta zamienia się w „✓ Zrobione”. Jarvis **nie wgrywa plików**: instalator wgrywasz w
-  *Panel admina → Wersje launchera*, potem Jarvis może go opublikować (numer wersji sam odczyta z nazwy pliku).
+  i wpis w logach). Po użyciu karta zamienia się w „✓ Zrobione”. Instalator możesz wgrać w *Panel admina → Wersje
+  launchera* albo kazać Jarvisowi **pobrać go z GitHuba** (niżej) – potem Jarvis go publikuje (numer wersji sam odczyta
+  z nazwy pliku).
+- **Bot aktualizuje się sam** – karta **🔄 Bot** po prawej i w rozmowie („wdróż nową wersję bota”, „zrestartuj bota”,
+  „cofnij aktualizację”, „pobierz instalator”):
+  - **Wdróż** – bot pobiera z GitHuba gałąź `DEPLOY_BRANCH` (folder `hammershop-bot/`, dokładnie ten commit, który
+    widzisz na karcie), **najpierw ją sprawdza** (wymagane pliki, składnia każdego `.js`, `npm run check` nowej wersji
+    na kopii danych) i dopiero wtedy podmienia pliki – `.env`, `data/` i `node_modules/` nigdy nie są ruszane. Gdy coś
+    jest nie tak, nic się nie zmienia i bot działa dalej jak był. Zmienione zależności → sam robi `npm install`.
+    Potem restart i strona sama czeka, aż bot wróci.
+  - **Cofnij** – przywraca pliki sprzed ostatniego wdrożenia (kopia w `data/deploy/backup/`) i restartuje.
+  - **Restart** – przez API panelu WispByte (`PANEL_URL` + `PANEL_API_KEY`); bez nich bot kończy proces, a WispByte
+    uruchamia go ponownie (gdyby nie – kliknij *Start* w panelu).
+  - **Pobierz instalator** – najnowszy `Hammer-Launcher-Setup-x.y.z.exe` (+ `.blockmap`) zbudowany przez GitHub Actions
+    trafia prosto do *Wersji launchera*, a pod nim karta publikacji (z blokadą do premiery). Wymaga `GITHUB_TOKEN`.
+  Pełna pętla: *Zleć Claude Code* → zatwierdzasz plan → commit na GitHubie → **Wdróż** → restart. Każde wdrożenie,
+  cofnięcie i restart trafia na **#📋 logi-serwera**. Pierwsza wersja wgrana ZIP-em pokazuje się jako „nieznana” –
+  po pierwszym wdrożeniu z Jarvisa bot zna już swój commit.
   Do AI trafiają liczby i zanonimizowane fragmenty zgłoszeń – nigdy e-maile, wiadomości z formularza ani zamówienia.
   Twoje pytania idą do dostawcy AI z `.env` – nie wpisuj w rozmowie haseł ani kluczy.
 - **Na żywo** (po prawej, co 20 s): Claude Code, usługi, liczby launchera, zgłoszenia z 24 h, Minecraft, testy (GitHub).
@@ -628,7 +644,16 @@ też nie).
 **Ustawienie:** strona działa od razu (rozmowa – z `GROQ_API_KEY`). Żeby Claude Code dostawał zadania:
 `AGENT_INBOX_TOKEN` (skrzynka i raporty Claude Code) oraz `AGENT_FIRE_URL` + `AGENT_FIRE_TOKEN` (natychmiastowa
 pobudka – bez nich zadanie czeka na przegląd o 8:37 / 20:37) – opis niżej. `AGENT_REPO` (domyślnie
-`120FpsPlayer/Hammer-Launcher`) – repozytorium, którego testy pokazuje strona.
+`120FpsPlayer/Hammer-Launcher`) – repozytorium, którego testy pokazuje strona i z którego bot się aktualizuje.
+
+Aktualizacje bota (wszystko w `.env` na WispByte – **nigdy** w rozmowie ani w repozytorium):
+- `DEPLOY_BRANCH` – gałąź, z której bot się aktualizuje (domyślnie `claude/zen-volta-dkj3ze`).
+- `GITHUB_TOKEN` – potrzebny tylko do „Pobierz instalator” (GitHub daje pliki z Actions wyłącznie z tokenem). GitHub →
+  Settings → Developer settings → *Fine-grained tokens* → tylko repozytorium `Hammer-Launcher`, uprawnienie
+  **Actions: Read-only** (nic więcej). Wdrażanie kodu działa bez niego.
+- `PANEL_URL` + `PANEL_API_KEY` – restart przez panel: adres panelu WispByte (`https://…`) i klucz z *Account →
+  API Credentials* (zaczyna się od `ptlc_`). `PANEL_SERVER_ID` – identyfikator serwera z adresu w panelu; zwykle
+  niepotrzebny, bo WispByte podaje go botowi sam (`P_SERVER_UUID`).
 
 Dla Claude Code: `GET /api/agent/inbox` ma pole `tasks` (zadania właściciela – jedyne miejsce, z którego bierze jego
 polecenia), a `POST /api/agent/report` (ten sam nagłówek `X-Agent-Token`) przyjmuje

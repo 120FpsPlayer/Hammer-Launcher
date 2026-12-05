@@ -51,6 +51,7 @@
         <button type="button" class="chip" data-ask="Czy wyszła nowa wersja Minecrafta?">Nowy Minecraft?</button>
         <button type="button" class="chip" data-ask="Czy testy na GitHubie przechodzą?">Testy (CI)</button>
         <button type="button" class="chip" data-ask="Co robi teraz Claude Code? Czy coś czeka na moją zgodę?">Claude Code</button>
+        <button type="button" class="chip" data-ask="Czy jest nowa wersja bota na GitHubie? Jeśli tak, przygotuj wdrożenie.">🔄 Aktualizacja bota</button>
       </div>
 
       <form class="composer" id="composer">
@@ -72,6 +73,17 @@
         <p class="muted small" id="premiere-note"></p>
         <ul class="checklist" id="checklist"></ul>
         <div id="premiere-actions"></div>
+      </section>
+
+      <section class="card panel-card" id="bot-card">
+        <div class="row"><h2>Bot na serwerze</h2><span class="badge" id="bot-badge"></span></div>
+        <p class="muted small" id="bot-note"></p>
+        <div class="row bot-buttons">
+          <button type="button" class="btn small primary" id="bot-check">Sprawdź aktualizacje</button>
+          <button type="button" class="btn small" id="bot-restart">Restart</button>
+          <button type="button" class="btn small" id="bot-installer" hidden>Instalator z GitHuba</button>
+        </div>
+        <div id="bot-slot"></div>
       </section>
 
       <section class="card panel-card" id="claude-card">

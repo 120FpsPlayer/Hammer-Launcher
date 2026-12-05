@@ -373,7 +373,7 @@ function chatPush(entries, { now = Date.now() } = {}) {
 function chatMark(id, index, note, { now = Date.now() } = {}) {
   const m = data().chat.find((x) => x.id === id);
   const a = m?.actions?.[index];
-  if (!a || a.kind !== 'panel' || a.done) return null;
+  if (!a || !['panel', 'bot'].includes(a.kind) || a.done) return null;
   a.done = { at: now, note: String(note ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || 'Zrobione' };
   save();
   return chatList();

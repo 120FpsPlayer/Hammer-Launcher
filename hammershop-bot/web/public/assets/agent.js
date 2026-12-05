@@ -212,7 +212,7 @@
       const li = el('li', { class: 'msg ' + (m.role === 'owner' ? 'owner' : 'ai') + (m.error ? ' error' : '') }, [rich(m.text)]);
       if (m.at) li.appendChild(el('span', { class: 'meta', text: fmtTime(m.at) }));
       (m.drafts || []).forEach((d) => li.appendChild(draftCard(d)));
-      (m.actions || []).forEach((a, i) => li.appendChild(a.kind === 'panel' ? panelCard(a, m.id, i) : actionCard(a)));
+      (m.actions || []).forEach((a, i) => li.appendChild(a.kind === 'panel' ? panelCard(a, m.id, i) : a.kind === 'bot' ? botCard(a, m.id, i) : actionCard(a)));
       list.appendChild(li);
     });
     if (busy) list.appendChild(el('li', { class: 'msg ai' }, [el('span', { class: 'typing', 'aria-label': 'Hammer AI pisze' }, [el('i'), el('i'), el('i')])]));
@@ -480,7 +480,7 @@
     if (a.done) return el('div', { class: 'draft action done' }, [head, el('p', { class: 'small', text: '✓ ' + a.done.note + ' · ' + fmtTime(a.done.at) })]);
     const form = panelForm(a);
     if (!form) return el('div');
-    const card = el('div', { class: 'draft action panel-card' });
+    const card = el('div', { class: 'draft action pcard' });
     const error = el('p', { class: 'small bad-text', role: 'alert', hidden: '' });
     const go = el('button', { type: 'button', class: 'btn primary', text: '✓ Zrób to' });
     go.addEventListener('click', () => {
@@ -514,6 +514,171 @@
     });
     card.append(head, ...form.body.filter(Boolean), error, el('div', { class: 'row' }, [go, el('span', { class: 'muted small', text: 'Możesz najpierw poprawić pola.' })]));
     return card;
+  }
+  /* ── The bot itself: deploy a new version from GitHub, restart, roll back, the installer from GitHub Actions ── */
+  /** Waits until the bot answers again after a restart → onBack(); gives up after 3 minutes → onLost(). */
+  function waitForReturn(onBack, onLost) {
+    const t0 = Date.now();
+    let sawDown = false;
+    const tick = () =>
+      fetch('/api/agent/me', { credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } })
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json();
+        })
+        .then(() => {
+          if (sawDown || Date.now() - t0 > 25000) onBack();
+          else setTimeout(tick, 2000);
+        })
+        .catch(() => {
+          sawDown = true;
+          if (Date.now() - t0 > 180000) onLost();
+          else setTimeout(tick, 2500);
+        });
+    setTimeout(tick, 3500);
+  }
+  /** Follows a background job (deploy / installer) → resolves with its result, rejects with its error. */
+  function followJob(name, onStep) {
+    return new Promise((resolve, reject) => {
+      const tick = () =>
+        api('GET', 'bot/job')
+          .then((j) => {
+            const job = j[name];
+            if (!job) return reject(new Error('Zadanie zniknęło – odśwież stronę.'));
+            if (job.state === 'running') {
+              onStep(job.step);
+              return setTimeout(tick, 1500);
+            }
+            return job.state === 'done' ? resolve(job.result) : reject(new Error(job.error || 'Nie udało się.'));
+          })
+          .catch(() => setTimeout(tick, 3000)); // a restart in between – try again
+      setTimeout(tick, 800);
+    });
+  }
+  const RESTART_NOTE = { panel: 'Restart przez panel WispByte.', exit: 'Bot zakończy proces, a panel WispByte uruchomi go ponownie (gdyby nie wrócił w ciągu minuty – kliknij „Start” w panelu).' };
+  /** A card for the bot – in the conversation (id, index: to keep „done”) or in the side card (no id). */
+  function botCard(a, id, index) {
+    const titles = { deploy: '🔄 Nowa wersja bota', restart: '🔁 Restart bota', rollback: '↩️ Cofnij ostatnie wdrożenie', installer: '📥 Instalator launchera z GitHuba' };
+    const head = el('b', { text: titles[a.op] || 'Bot' });
+    if (a.done) return el('div', { class: 'draft action done' }, [head, el('p', { class: 'small', text: '✓ ' + a.done.note + ' · ' + fmtTime(a.done.at) })]);
+    const card = el('div', { class: 'draft action pcard bot-action' });
+    const status = el('p', { class: 'small muted step', hidden: '' });
+    const error = el('pre', { class: 'small bad-text err-box', role: 'alert', hidden: '' });
+    const body = [];
+    let label = '';
+    let sure = '';
+    if (a.op === 'deploy') {
+      body.push(el('p', { class: 'small', text: (a.unknown ? 'Wersja na serwerze nie jest znana (wgrana z ZIP-a) – najnowsze zmiany:' : 'Co przyjdzie:') }));
+      body.push(el('ul', { class: 'commits' }, (a.pending || []).map((c) => el('li', {}, [el('code', { text: c.short }), ' ' + c.message]))));
+      body.push(el('p', { class: 'small muted', text: 'Przed podmianą bot sprawdzi nową wersję (npm run check) – gdy coś jest nie tak, nic się nie zmieni. ' + (RESTART_NOTE[a.restart] || '') }));
+      label = '🔄 Wdróż i zrestartuj';
+      sure = 'Wdrożyć wersję ' + a.short + ' i zrestartować bota? Strona i bot Discord znikną na kilkanaście sekund.';
+    } else if (a.op === 'restart') {
+      body.push(el('p', { class: 'small muted', text: 'Bot i strona znikną na kilkanaście sekund. ' + (RESTART_NOTE[a.restart] || '') }));
+      label = '🔁 Zrestartuj';
+      sure = 'Zrestartować bota? Strona i bot Discord znikną na kilkanaście sekund.';
+    } else if (a.op === 'rollback') {
+      body.push(el('p', { class: 'small muted', text: 'Pliki sprzed ostatniego wdrożenia wrócą, potem restart.' }));
+      label = '↩️ Cofnij i zrestartuj';
+      sure = 'Cofnąć ostatnie wdrożenie i zrestartować bota?';
+    } else if (a.op === 'installer') {
+      const f = a.artifact || {};
+      body.push(el('p', { class: 'small', text: 'Zbudowany ' + fmtTime(f.at) + ' z commita ' + (f.sha || '?') + (f.size ? ' · ' + Math.round(f.size / 1048576) + ' MB (paczka)' : '') + '.' }));
+      body.push(el('p', { class: 'small muted', text: 'Bot pobierze go z GitHub Actions prosto na serwer. Potem pojawi się karta publikacji wersji.' }));
+      label = '📥 Pobierz na serwer';
+      sure = 'Pobrać instalator z GitHuba na serwer? (Opublikujesz go osobnym kliknięciem.)';
+    }
+    const go = el('button', { type: 'button', class: 'btn primary', text: label });
+    const finish = (note) => {
+      card.replaceChildren(head, el('p', { class: 'small', text: '✓ ' + note }));
+      card.classList.add('done');
+      if (id) api('POST', 'actions/done', { id, index, note }).catch(() => null);
+    };
+    const failed = (err) => {
+      go.disabled = false;
+      status.hidden = true;
+      core('error');
+      setTimeout(() => core('idle', subtitle), 3000);
+      error.textContent = err.message;
+      error.hidden = false;
+    };
+    const comeBack = (doneNote) => {
+      status.textContent = '⏳ Bot się restartuje – czekam, aż wróci…';
+      status.hidden = false;
+      core('thinking', 'Restart…');
+      waitForReturn(
+        () => {
+          core('idle', subtitle);
+          if (!$('bot-slot').contains(card)) $('bot-slot').replaceChildren(); // a side card opened before is out of date now
+          api('GET', 'bot')
+            .then((b) => finish(doneNote + (b.current ? ' – działa wersja ' + b.current.short : '')))
+            .catch(() => finish(doneNote));
+          toast('ok', 'Bot wrócił po restarcie.', 6000);
+          refresh();
+        },
+        () => failed(new Error('Bot nie wrócił w ciągu 3 minut. Zajrzyj do konsoli w panelu WispByte – ewentualnie kliknij „Start”.')),
+      );
+    };
+    go.addEventListener('click', () => {
+      if (!confirm(sure)) return;
+      go.disabled = true;
+      error.hidden = true;
+      status.hidden = false;
+      status.textContent = '⏳ Zaczynam…';
+      core('thinking');
+      if (a.op === 'deploy') {
+        api('POST', 'bot/deploy', { sha: a.sha })
+          .then(() => followJob('deploy', (step) => (status.textContent = '⏳ ' + step)))
+          .then((r) => comeBack('Wdrożono ' + r.short + ' (' + r.changed + ' zmienionych, ' + r.added + ' nowych plików)' + (r.warn ? ' – ' + r.warn : '')))
+          .catch(failed);
+      } else if (a.op === 'restart') {
+        api('POST', 'bot/restart').then(() => comeBack('Bot zrestartowany')).catch(failed);
+      } else if (a.op === 'rollback') {
+        api('POST', 'bot/rollback').then((r) => comeBack('Cofnięto wdrożenie ' + String(r.undone).slice(0, 7))).catch(failed);
+      } else if (a.op === 'installer') {
+        api('POST', 'bot/installer', { id: a.artifact && a.artifact.id })
+          .then(() => followJob('installer', (step) => (status.textContent = '⏳ ' + step)))
+          .then((r) => {
+            core('idle', subtitle);
+            finish('Na serwerze: ' + r.files.join(', '));
+            if (r.action) card.after(panelCard(r.action, null, 0));
+            else if (r.note) toast('bad', r.note, 9000);
+          })
+          .catch(failed);
+      }
+    });
+    card.append(head, ...body, status, error, el('div', { class: 'row' }, [go]));
+    return card;
+  }
+  /** The side card „Bot na serwerze”: the version, and the buttons that work without the AI. */
+  function renderBot(bot) {
+    if (!bot) return;
+    $('bot-badge').className = 'badge ' + (bot.current ? 'ok' : '');
+    $('bot-badge').textContent = bot.current ? bot.current.short : 'wersja z ZIP-a';
+    $('bot-note').textContent = bot.current ? bot.current.message + ' · wdrożona ' + fmtTime(bot.current.at) : 'Wersja nieznana – wgrana ręcznie. Pierwsze wdrożenie z tej strony ją zapamięta.';
+    $('bot-installer').hidden = !bot.installer;
+  }
+  function sideCard(build) {
+    const slot = $('bot-slot');
+    slot.replaceChildren(el('p', { class: 'small muted', text: 'Sprawdzam…' }));
+    build()
+      .then((card) => slot.replaceChildren(card))
+      .catch((err) => slot.replaceChildren(el('p', { class: 'small bad-text', text: err.message })));
+  }
+  function wireBot() {
+    $('bot-check').addEventListener('click', () =>
+      sideCard(() =>
+        api('GET', 'bot?fresh=1').then((b) => {
+          const g = b.github || {};
+          if (g.error) throw new Error(g.error);
+          if (g.upToDate) return el('p', { class: 'small', text: '✓ Bot działa na najnowszej wersji (' + g.latest.short + ').' });
+          if (!g.latest) return el('p', { class: 'small muted', text: 'Na GitHubie nie ma zmian bota.' });
+          return botCard({ kind: 'bot', op: 'deploy', sha: g.latest.sha, short: g.latest.short, pending: g.pending, unknown: g.unknown, restart: g.restart });
+        }),
+      ),
+    );
+    $('bot-restart').addEventListener('click', () => sideCard(() => Promise.resolve(botCard({ kind: 'bot', op: 'restart', restart: (lastLive && lastLive.bot && lastLive.bot.restart) || 'exit' }))));
+    $('bot-installer').addEventListener('click', () => ask('Pobierz najnowszy instalator launchera z GitHuba na serwer.'));
   }
   /** A button the AI prepared under its answer. */
   function actionCard(a) {
@@ -641,6 +806,7 @@
     const first = !lastLive;
     lastLive = live;
     renderPremiere(live);
+    renderBot(live.bot);
     if (first && (!messages.length || messages.some((m) => m.actions && m.actions.length))) renderChat(); // the welcome and the AI's buttons need the live data
     // Claude Code
     const c = live.claude || {};
@@ -794,6 +960,7 @@
       })
       .catch((err) => toast('bad', err.message));
   });
+  wireBot();
   $('task-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const text = $('task-text').value.trim();

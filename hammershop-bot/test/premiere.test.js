@@ -343,3 +343,148 @@ test('Hammer AI prepares panel changes – a Hammer+ plan, publishing an uploade
   ai.setClient(null);
   webStore.setPlusPlans([]);
 });
+
+test('Hammer AI and the bot itself: what runs and what waits on GitHub, „wdróż” (checked, in the background), restart, „cofnij”, the installer from GitHub Actions', async () => {
+  const os = require('node:os');
+  const path = require('node:path');
+  const zlib = require('node:zlib');
+  const deploy = require('../src/web/deploy');
+  const artifacts = require('../src/web/artifacts');
+  const SHA = 'd'.repeat(40);
+  // a bot folder of its own (never the real one) and GitHub's archive of the new version
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-bot-'));
+  const files = { 'index.js': '1;\n', 'package.json': '{"name":"bot"}', 'src/env.js': '1;\n', 'src/web/server.js': 'module.exports = 1;\n', 'src/web/deploy.js': '1;\n' };
+  for (const [rel, c] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), c);
+  }
+  const tarEntry = (name, content) => {
+    const body = Buffer.from(content);
+    const h = Buffer.alloc(512);
+    h.write(name, 0);
+    h.write(`${body.length.toString(8).padStart(11, '0')}\0`, 124);
+    h.write('0', 156);
+    h.write('ustar\0', 257);
+    return Buffer.concat([h, body, Buffer.alloc((512 - (body.length % 512)) % 512)]);
+  };
+  const tgz = zlib.gzipSync(Buffer.concat([...Object.entries({ ...files, 'src/web/server.js': 'module.exports = 2;\n' }).map(([rel, c]) => tarEntry(`Hammer-Launcher-x/hammershop-bot/${rel}`, c)), Buffer.alloc(1024)]));
+  // the installer GitHub Actions built: a .zip (stored entries) with the .exe and its .blockmap
+  const zipOf = (entries) => {
+    const locals = [];
+    const centrals = [];
+    let offset = 0;
+    for (const [name, data] of entries) {
+      const n = Buffer.from(name);
+      const l = Buffer.alloc(30);
+      l.writeUInt32LE(0x04034b50, 0);
+      l.writeUInt32LE(data.length, 18);
+      l.writeUInt32LE(data.length, 22);
+      l.writeUInt16LE(n.length, 26);
+      locals.push(l, n, data);
+      const c = Buffer.alloc(46);
+      c.writeUInt32LE(0x02014b50, 0);
+      c.writeUInt32LE(data.length, 20);
+      c.writeUInt32LE(data.length, 24);
+      c.writeUInt16LE(n.length, 28);
+      c.writeUInt32LE(offset, 42);
+      centrals.push(c, n);
+      offset += 30 + n.length + data.length;
+    }
+    const cd = Buffer.concat(centrals);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(entries.length, 8);
+    end.writeUInt16LE(entries.length, 10);
+    end.writeUInt32LE(cd.length, 12);
+    end.writeUInt32LE(offset, 16);
+    return Buffer.concat([...locals, cd, end]);
+  };
+  const exe = crypto.randomBytes(5000);
+  const zip = zipOf([['Hammer-Launcher-Setup-1.0.2.exe', exe], ['Hammer-Launcher-Setup-1.0.2.exe.blockmap', Buffer.from('map')], ['latest.yml', Buffer.from('x')]]);
+  const gh = [];
+  const fake = (url, init = {}) => {
+    gh.push({ url: String(url), auth: init.headers?.authorization ?? null });
+    if (String(url).includes('/commits?')) return Promise.resolve(new Response(JSON.stringify([{ sha: SHA, commit: { message: 'Poprawka na premierę', committer: { date: '2026-12-06T12:00:00Z' } } }]), { status: 200 }));
+    if (String(url).startsWith('https://codeload.github.com/')) return Promise.resolve(new Response(tgz, { status: 200 }));
+    if (String(url).includes('/actions/artifacts?')) return Promise.resolve(new Response(JSON.stringify({ artifacts: [{ id: 77, size_in_bytes: zip.length, created_at: '2026-12-06T11:00:00Z', expired: false, workflow_run: { id: 5, head_branch: 'claude/zen-volta-dkj3ze', head_sha: SHA } }] }), { status: 200 }));
+    if (String(url).includes('/actions/artifacts/77/zip')) return Promise.resolve(new Response(zip, { status: 200 }));
+    return Promise.resolve(new Response('?', { status: 404 }));
+  };
+  let exited = 0;
+  deploy._setup({ root, data: path.join(root, 'data'), fetch: fake, exit: () => (exited += 1) });
+  artifacts._setup({ fetch: fake });
+  delete process.env.GITHUB_TOKEN;
+  agent._reset();
+  panel._reset();
+  try {
+    assert.equal((await call('GET', '/api/agent/bot', { who: 'admin' })).status, 403);
+    const before = await call('GET', '/api/agent/bot');
+    assert.equal(before.status, 200);
+    assert.equal(before.body.current, null, 'uploaded from a ZIP – not known');
+    assert.equal(before.body.github.latest.sha, SHA);
+    assert.equal(before.body.restart, 'exit');
+    assert.equal(before.body.installer, false, 'no GITHUB_TOKEN');
+    assert.equal((await call('GET', '/api/agent/live')).body.bot.current, null);
+
+    // the AI prepares the card; nothing runs by itself
+    const replies = [
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'b1', name: 'wersja_bota', input: {} }, { type: 'tool_use', id: 'b2', name: 'akcja_bota', input: { akcja: 'wdroz' } }, { type: 'tool_use', id: 'b3', name: 'akcja_bota', input: { akcja: 'instalator' } }] },
+      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Jest nowa wersja – kliknij **Wdróż**.' }] },
+    ];
+    const asked = [];
+    ai.setClient({ beta: { messages: { create: async (params) => (asked.push(structuredClone(params)), { model: 'fake', usage: {}, ...replies.shift() }) } } }, { provider: 'groq' });
+    const chat = await call('POST', '/api/agent/chat', { body: { text: 'Wdróż nową wersję bota i pobierz instalator' } });
+    assert.equal(chat.status, 200, JSON.stringify(chat.body));
+    const [card] = chat.body.answer.actions;
+    assert.deepEqual({ kind: card.kind, op: card.op, sha: card.sha, pending: card.pending }, { kind: 'bot', op: 'deploy', sha: SHA, pending: [{ short: SHA.slice(0, 7), message: 'Poprawka na premierę' }] });
+    assert.equal(chat.body.answer.actions.length, 1, 'no installer card without GITHUB_TOKEN');
+    assert.match(asked[1].messages.at(-1).content[2].content, /GITHUB_TOKEN/);
+    assert.equal(fs.readFileSync(path.join(root, 'src/web/server.js'), 'utf8'), 'module.exports = 1;\n', 'nothing deployed by the AI');
+
+    // the click: in the background, then the job says how it went
+    const started = await call('POST', '/api/agent/bot/deploy', { body: { sha: SHA, restart: false } });
+    assert.equal(started.status, 202);
+    let job;
+    for (let i = 0; i < 50; i += 1) {
+      job = (await call('GET', '/api/agent/bot/job')).body.deploy;
+      if (job.state !== 'running') break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(job.state, 'done', job.error ?? '');
+    assert.equal(job.result.short, SHA.slice(0, 7));
+    assert.equal(fs.readFileSync(path.join(root, 'src/web/server.js'), 'utf8'), 'module.exports = 2;\n');
+    assert.match(logText(), /wdrożono nową wersję bota \*\*ddddddd\*\* – Poprawka na premierę/);
+    assert.equal((await call('GET', '/api/agent/live')).body.bot.current.short, SHA.slice(0, 7));
+    assert.equal((await call('GET', '/api/agent/bot')).body.canRollback, true);
+
+    // restart (the process would end a moment after the answer) and „cofnij”
+    const rs = await call('POST', '/api/agent/bot/restart', { body: {} });
+    assert.deepEqual(rs.body, { method: 'exit' });
+    const rb = await call('POST', '/api/agent/bot/rollback', { body: {} });
+    assert.equal(rb.status, 200);
+    assert.equal(fs.readFileSync(path.join(root, 'src/web/server.js'), 'utf8'), 'module.exports = 1;\n');
+    await new Promise((r) => setTimeout(r, 3300));
+    assert.ok(exited >= 1, 'restarted');
+
+    // with GITHUB_TOKEN: the installer straight from GitHub Actions → data/releases, then the release card
+    process.env.GITHUB_TOKEN = 'github_pat_test';
+    const inst = await call('POST', '/api/agent/bot/installer', { body: { id: 77 } });
+    assert.equal(inst.status, 202, JSON.stringify(inst.body));
+    for (let i = 0; i < 50; i += 1) {
+      job = (await call('GET', '/api/agent/bot/job')).body.installer;
+      if (job.state !== 'running') break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(job.state, 'done', job.error ?? '');
+    assert.deepEqual(job.result.files, ['Hammer-Launcher-Setup-1.0.2.exe', 'Hammer-Launcher-Setup-1.0.2.exe.blockmap']);
+    assert.ok(fs.readFileSync(releases.fileOf('Hammer-Launcher-Setup-1.0.2.exe')).equals(exe), 'the exact bytes');
+    assert.equal(job.result.action.type, 'release');
+    assert.equal(job.result.action.fields.version, '1.0.2');
+    assert.equal(job.result.action.fields.blockmap, 'Hammer-Launcher-Setup-1.0.2.exe.blockmap');
+    assert.equal(gh.find((g) => g.url.includes('/artifacts/77/zip')).auth, 'Bearer github_pat_test');
+  } finally {
+    delete process.env.GITHUB_TOKEN;
+    ai.setClient(null);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

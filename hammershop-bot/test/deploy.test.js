@@ -1,0 +1,183 @@
+'use strict';
+
+// „Wdróż nową wersję bota”: the branch's .tar.gz from GitHub → only hammershop-bot/ (never data/, .env, node_modules),
+// checked (required files, every .js parses, the new code's own `npm run check`) before the running files change,
+// a backup for „Cofnij”, and the restart through WispByte's API (or the process ending for the panel to start it).
+require('./helpers/setup');
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const zlib = require('node:zlib');
+const deploy = require('../src/web/deploy');
+
+const SHA = 'a'.repeat(40);
+const OLD = 'b'.repeat(40);
+const TOP = `Hammer-Launcher-${SHA.slice(0, 7)}`;
+
+/** One tar entry (ustar), with a pax „path” record first when the name is long. */
+function entry(name, content = '', type = '0') {
+  const body = Buffer.from(content);
+  const header = (n, size, t) => {
+    const h = Buffer.alloc(512);
+    h.write(n.slice(0, 100), 0);
+    h.write('0000644\0', 100);
+    h.write('0000000\0', 108);
+    h.write('0000000\0', 116);
+    h.write(`${size.toString(8).padStart(11, '0')}\0`, 124);
+    h.write(`${Math.floor(Date.now() / 1000).toString(8).padStart(11, '0')}\0`, 136);
+    h.write('        ', 148);
+    h.write(t, 156);
+    h.write('ustar\0', 257);
+    h.write('00', 263);
+    let sum = 0;
+    for (const b of h) sum += b;
+    h.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+    return h;
+  };
+  const pad = (b) => Buffer.concat([b, Buffer.alloc((512 - (b.length % 512)) % 512)]);
+  const parts = [];
+  if (name.length > 100) {
+    const rec = (k, v) => {
+      let line = ` ${k}=${v}\n`;
+      let len = line.length;
+      while (`${len}${line}`.length !== len) len = `${len}${line}`.length;
+      return `${len}${line}`;
+    };
+    const pax = Buffer.from(rec('path', name));
+    parts.push(header('PaxHeader', pax.length, 'x'), pad(pax));
+  }
+  parts.push(header(name, body.length, type), pad(body));
+  return Buffer.concat(parts);
+}
+const tarball = (files) => zlib.gzipSync(Buffer.concat([entry(`${TOP}/`, '', '5'), ...Object.entries(files).map(([n, c]) => entry(`${TOP}/${n}`, c)), Buffer.alloc(1024)]));
+
+const BOT = {
+  'index.js': "require('./src/env');\n",
+  'package.json': JSON.stringify({ name: 'bot', dependencies: { 'discord.js': '^14' } }),
+  'src/env.js': 'module.exports = {};\n',
+  'src/web/server.js': 'module.exports = { v: 2 };\n',
+  'src/web/deploy.js': 'module.exports = {};\n',
+  'scripts/check.js': "console.log('All good ✅');\n",
+};
+
+let root;
+let data;
+let archive;
+let commits;
+const asked = [];
+function fakeFetch(url, init = {}) {
+  asked.push({ url: String(url), init });
+  if (String(url).startsWith('https://api.github.com/')) return Promise.resolve(new Response(JSON.stringify(commits), { status: 200 }));
+  if (String(url).startsWith('https://codeload.github.com/')) return Promise.resolve(new Response(archive, { status: 200 }));
+  if (String(url).startsWith('https://panel.example.com/')) return Promise.resolve(new Response(null, { status: 204 }));
+  return Promise.resolve(new Response('nope', { status: 404 }));
+}
+const live = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+test.beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-deploy-root-'));
+  data = path.join(root, 'data');
+  for (const [rel, c] of Object.entries({ ...BOT, 'src/web/server.js': 'module.exports = { v: 1 };\n', 'src/old.js': '// stays\n', '.env': 'DISCORD_TOKEN=secret\n', 'data/db.json': '{"keep":true}' })) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), c);
+  }
+  commits = [
+    { sha: SHA, commit: { message: 'Nowa wersja\n\nopis', committer: { date: '2026-12-05T20:00:00Z' } } },
+    { sha: OLD, commit: { message: 'Poprzednia', committer: { date: '2026-12-05T10:00:00Z' } } },
+  ];
+  asked.length = 0;
+  deploy._setup({ root, data, fetch: fakeFetch, exit: () => {} });
+  for (const k of ['PANEL_URL', 'PANEL_API_KEY', 'PANEL_SERVER_ID', 'P_SERVER_UUID']) delete process.env[k];
+});
+test.afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+test('a good version: only hammershop-bot/ is applied (data, .env, node_modules and escapes stay out), with a backup; „Cofnij” brings the old files back', async () => {
+  fs.mkdirSync(data, { recursive: true });
+  fs.writeFileSync(path.join(data, 'deploy.json'), JSON.stringify({ commit: OLD, message: 'Poprzednia' }));
+  const long = `src/${'bardzo-dluga-nazwa-'.repeat(6)}plik.js`;
+  archive = tarball({
+    ...Object.fromEntries(Object.entries(BOT).map(([k, v]) => [`hammershop-bot/${k}`, v])),
+    [`hammershop-bot/${long}`]: 'module.exports = 1;\n',
+    'hammershop-bot/data/db.json': '{"keep":false}',
+    'hammershop-bot/.env': 'DISCORD_TOKEN=evil\n',
+    'hammershop-bot/node_modules/x/index.js': 'evil',
+    'hammershop-bot/../../escape.js': 'evil',
+    'hammer-launcher/package.json': '{}',
+  });
+  const st = await deploy.status({ force: true });
+  assert.equal(st.current.short, OLD.slice(0, 7));
+  assert.deepEqual(st.pending.map((c) => c.short), [SHA.slice(0, 7)], 'what a deploy brings');
+  assert.equal(st.pending[0].message, 'Nowa wersja');
+  assert.equal(st.upToDate, false);
+  assert.equal(st.restart, 'exit');
+
+  const steps = [];
+  const r = await deploy.deploy({ sha: SHA, by: '1', onStep: (s) => steps.push(s) });
+  assert.equal(r.commit, SHA);
+  assert.equal(r.changed, 1, 'server.js');
+  assert.equal(r.added, 1, 'the long-named file');
+  assert.ok(steps.some((s) => /Sprawdzam/.test(s)));
+  assert.equal(live('src/web/server.js'), 'module.exports = { v: 2 };\n');
+  assert.equal(live(long), 'module.exports = 1;\n', 'a pax long name');
+  assert.equal(live('.env'), 'DISCORD_TOKEN=secret\n', '.env is never touched');
+  assert.equal(live('data/db.json'), '{"keep":true}', 'data/ is never touched');
+  assert.equal(live('src/old.js'), '// stays\n', 'files GitHub no longer has are left alone');
+  assert.ok(!fs.existsSync(path.join(root, 'node_modules')));
+  assert.ok(!fs.existsSync(path.join(root, '..', 'escape.js')));
+  assert.ok(!fs.existsSync(path.join(data, 'deploy', 'stage')), 'the staging folder is cleaned up');
+  assert.equal(deploy.current().commit, SHA);
+  assert.equal(deploy.canRollback(), true);
+  assert.equal((await deploy.status({ force: true })).upToDate, true);
+  assert.match(asked.find((a) => a.url.includes('codeload')).url, new RegExp(`/tar.gz/${SHA}$`), 'the exact commit the owner saw');
+
+  const back = deploy.rollback({ by: '1' });
+  assert.equal(back.commit, OLD);
+  assert.equal(live('src/web/server.js'), 'module.exports = { v: 1 };\n');
+  assert.ok(!fs.existsSync(path.join(root, long)), 'what the deploy added is gone');
+  assert.equal(deploy.current().commit, OLD);
+  assert.equal(deploy.canRollback(), false);
+  assert.throws(() => deploy.rollback(), /Nie ma czego cofać/);
+});
+
+test('a broken version never reaches the running bot: a .js that does not parse, a missing file, a failing „npm run check”', async () => {
+  for (const [what, files, pattern] of [
+    ['syntax', { ...BOT, 'src/web/server.js': 'module.exports = {;\n' }, /server\.js/],
+    ['missing', Object.fromEntries(Object.entries(BOT).filter(([k]) => k !== 'src/web/server.js')), /brak pliku src\/web\/server\.js/],
+    ['check', { ...BOT, 'scripts/check.js': "console.error('✖ config.json: zły kanał'); process.exit(1);\n" }, /npm run check.*\n[\s\S]*zły kanał/],
+  ]) {
+    archive = tarball(Object.fromEntries(Object.entries(files).map(([k, v]) => [`hammershop-bot/${k}`, v])));
+    await assert.rejects(deploy.deploy({ sha: SHA }), (err) => err.status === 422 && pattern.test(err.message), what);
+    assert.equal(live('src/web/server.js'), 'module.exports = { v: 1 };\n', `${what}: the running bot is untouched`);
+    assert.equal(deploy.current(), null, what);
+    assert.equal(deploy.canRollback(), false, what);
+  }
+  await assert.rejects(deploy.deploy({ sha: 'c'.repeat(40) }), /Tej wersji nie ma już na gałęzi/);
+  await assert.rejects(deploy.deploy({ sha: 'nie-sha' }), /którą wersję/);
+});
+
+test('restart: through WispByte\'s API when PANEL_* is set, otherwise the process ends (after the answer) for the panel to start it', async () => {
+  let exited = null;
+  deploy._setup({ exit: (code) => (exited = code) });
+  const r = await deploy.restart();
+  assert.equal(r.method, 'exit');
+  assert.equal(exited, null, 'not before the answer has gone');
+  for (let waited = 0; exited === null && waited < 8000; waited += 100) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(exited, 0);
+
+  Object.assign(process.env, { PANEL_URL: 'https://panel.example.com/', PANEL_API_KEY: 'ptlc_test', P_SERVER_UUID: '1a2b3c4d-0000-1111-2222-333344445555' });
+  assert.equal(deploy.restartMethod(), 'panel');
+  exited = null;
+  assert.deepEqual(await deploy.restart(), { method: 'panel' });
+  const call = asked.at(-1);
+  assert.equal(call.url, 'https://panel.example.com/api/client/servers/1a2b3c4d-0000-1111-2222-333344445555/power');
+  assert.equal(call.init.method, 'POST');
+  assert.equal(call.init.headers.authorization, 'Bearer ptlc_test');
+  assert.deepEqual(JSON.parse(call.init.body), { signal: 'restart' });
+  await new Promise((resolve) => setTimeout(resolve, 1700));
+  assert.equal(exited, null, 'the panel restarts it – the bot does not end itself');
+  process.env.PANEL_URL = 'http://not-https.example.com';
+  assert.equal(deploy.restartMethod(), 'exit', 'only https');
+});
