@@ -185,3 +185,18 @@ textarea:focus { outline: none; border-color: #ffa94d99; box-shadow: 0 0 0 3px #
 .msg.welcome p { margin: 0 0 6px; }
 .msg.welcome p:last-child { margin: 8px 0 0; }
 .msg.welcome strong { font-size: 16px; color: var(--text); }
+
+/* Panel cards – a change the AI prepared, the owner clicks „Zrób to” */
+.panel-card { gap: 10px; }
+.pf { display: grid; gap: 4px; font-size: 13px; }
+.pf-label { color: var(--soft); font-size: 12px; }
+.pf input, .pf textarea, .pf select { width: 100%; }
+.pf .hint { color: var(--muted, var(--soft)); font-size: 12px; }
+.pf-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.panel-card .check { display: flex; flex-wrap: nowrap; gap: 8px; align-items: flex-start; cursor: pointer; }
+.panel-card .check input { flex: none; margin-top: 2px; }
+.bad-text { color: var(--bad); margin: 0; }
+.bad-text[hidden] { display: none; }
+.draft.action.done { border-style: solid; border-color: #5fd08a55; background: #5fd08a0d; }
+.draft.action.done b { color: var(--ok); }
+.code-box { display: block; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: #0006; font-size: 12px; word-break: break-all; user-select: all; }

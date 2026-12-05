@@ -212,7 +212,7 @@
       const li = el('li', { class: 'msg ' + (m.role === 'owner' ? 'owner' : 'ai') + (m.error ? ' error' : '') }, [rich(m.text)]);
       if (m.at) li.appendChild(el('span', { class: 'meta', text: fmtTime(m.at) }));
       (m.drafts || []).forEach((d) => li.appendChild(draftCard(d)));
-      (m.actions || []).forEach((a) => li.appendChild(actionCard(a)));
+      (m.actions || []).forEach((a, i) => li.appendChild(a.kind === 'panel' ? panelCard(a, m.id, i) : actionCard(a)));
       list.appendChild(li);
     });
     if (busy) list.appendChild(el('li', { class: 'msg ai' }, [el('span', { class: 'typing', 'aria-label': 'Hammer AI pisze' }, [el('i'), el('i'), el('i')])]));
@@ -325,6 +325,194 @@
         });
     });
     return b;
+  }
+  /* ── Panel cards: a change the AI prepared – the owner corrects the fields and clicks „Zrób to”. The page sends it to
+     the admin panel's own API (/api/admin/…), with the panel's checks and log line; then the card turns into a note. ── */
+  function adminApi(method, route, body) {
+    const options = { method, credentials: 'same-origin', headers: { accept: 'application/json' } };
+    if (body !== undefined) {
+      options.headers['content-type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    return fetch('/api/admin/' + route, options).then((res) =>
+      res
+        .json()
+        .catch(() => ({}))
+        .then((data) => {
+          if (!res.ok) throw Object.assign(new Error(data.error || 'Coś poszło nie tak. Spróbuj ponownie.'), { status: res.status });
+          return data;
+        }),
+    );
+  }
+  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+' };
+  const ANN_KIND_LABEL = { ogloszenie: 'Ogłoszenie', aktualizacja: 'Aktualizacja', wydarzenie: 'Wydarzenie', wazne: 'Ważne' };
+  const LEVEL_LABEL = { info: 'Informacja', warning: 'Ostrzeżenie', critical: 'Ważne' };
+  const money = (amount, currency) => {
+    try {
+      return new Intl.NumberFormat('pl-PL', { style: 'currency', currency: String(currency || 'eur').toUpperCase() }).format(amount);
+    } catch (e) {
+      return Number(amount).toFixed(2) + ' ' + String(currency || '').toUpperCase();
+    }
+  };
+  function field(label, input, hint) {
+    return el('label', { class: 'pf' }, [el('span', { class: 'pf-label', text: label }), input, hint ? el('span', { class: 'hint', text: hint }) : null]);
+  }
+  function input(type, value, props) {
+    const node = el(type === 'textarea' ? 'textarea' : 'input', Object.assign(type === 'textarea' ? { rows: '4' } : { type }, props || {}));
+    node.value = value === undefined || value === null ? '' : String(value);
+    return node;
+  }
+  function checkbox(label, checked) {
+    const box = el('input', { type: 'checkbox' });
+    box.checked = Boolean(checked);
+    return { box, row: el('label', { class: 'small row check' }, [box, el('span', { text: label })]) };
+  }
+  function select(options, value) {
+    const node = el('select', {}, Object.keys(options).map((k) => el('option', { value: k, text: options[k] })));
+    node.value = value;
+    return node;
+  }
+  /** → { body: [nodes], summary(), run() → Promise<{ note, extra? }> } for one kind of card. */
+  function panelForm(a) {
+    const f = a.fields || {};
+    if (a.type === 'plan') {
+      if (a.op === 'remove') {
+        return {
+          body: [el('p', { class: 'small', text: 'Plan „' + f.name + '” (' + (f.days ? f.days + ' dni' : 'na zawsze') + ', ' + money(f.price, a.currency) + ') zniknie ze strony – nikt go już nie kupi. Kupione wcześniej kody działają dalej.' })],
+          summary: () => 'Usunąć plan „' + f.name + '” z cennika Hammer+?',
+          run: () =>
+            adminApi('GET', 'plus').then((r) => {
+              const plans = r.plans.filter((p) => p.id !== f.id).map((p) => ({ id: p.id, name: p.name, days: p.days, price: p.price }));
+              return adminApi('PUT', 'plus/plans', { plans }).then(() => ({ note: 'Usunięto plan „' + f.name + '”' }));
+            }),
+        };
+      }
+      const name = input('text', f.name, { maxlength: '60' });
+      const days = input('number', f.days, { min: '0', max: '36500', step: '1' });
+      const price = input('number', f.price, { min: '0.5', step: '0.01' });
+      const plan = () => ({ name: name.value.trim(), days: Number(days.value), price: Math.round(Number(String(price.value).replace(',', '.')) * 100) });
+      return {
+        body: [el('div', { class: 'pf-grid' }, [field('Nazwa', name), field('Dni (0 = na zawsze)', days), field('Cena (' + String(a.currency || '').toUpperCase() + ')', price)])],
+        summary: () => (a.op === 'add' ? 'Dodać plan „' : 'Zapisać plan „') + name.value.trim() + '” – ' + (Number(days.value) ? days.value + ' dni' : 'na zawsze') + ' za ' + money(Number(price.value), a.currency) + '? Pojawi się na stronie od razu.',
+        run: () =>
+          adminApi('GET', 'plus').then((r) => {
+            const plans = r.plans.map((p) => ({ id: p.id, name: p.name, days: p.days, price: p.price }));
+            const next = plan();
+            if (a.op === 'add') plans.push(next);
+            else {
+              const i = plans.findIndex((p) => p.id === f.id);
+              if (i < 0) throw new Error('Tego planu już nie ma w cenniku – odśwież panel.');
+              plans[i] = Object.assign(plans[i], next);
+            }
+            return adminApi('PUT', 'plus/plans', { plans }).then(() => ({ note: (a.op === 'add' ? 'Dodano plan „' : 'Zmieniono plan „') + next.name + '” – ' + money(next.price / 100, a.currency) }));
+          }),
+      };
+    }
+    if (a.type === 'release') {
+      const version = input('text', f.version, { maxlength: '40' });
+      const notes = input('textarea', f.notes, { maxlength: '2000', placeholder: '– Nowa zakładka…' });
+      const discord = checkbox(f.locked ? 'Ogłoś na Discordzie (poczeka na premierę)' : 'Ogłoś nową wersję na Discordzie', f.discord);
+      const lock = f.premiereLock ? checkbox('Zablokuj pobieranie do premiery – zespół pobiera od razu, wszyscy po „Startujemy”', true) : null;
+      return {
+        body: [
+          el('p', { class: 'small muted', text: 'Plik: ' + f.file + (f.blockmap ? ' (+ .blockmap)' : '') }),
+          el('div', { class: 'pf-grid' }, [field('Wersja', version)]),
+          field('Co nowego (pokaże się w launcherze)', notes),
+          discord.row,
+          lock ? lock.row : null,
+          f.locked ? el('p', { class: 'small muted', text: '🔒 Pobieranie czeka na premierę: wersja trafi od razu do zespołu i zainstalowanych launcherów.' }) : null,
+        ],
+        summary: () => 'Opublikować wersję ' + version.value.trim() + '? Zainstalowane launchery pobiorą ten plik i zaktualizują się do niego – upewnij się, że to przetestowany instalator.',
+        run: () =>
+          adminApi('POST', 'releases', { version: version.value.trim(), file: f.file, blockmap: f.blockmap || '', notes: notes.value, discord: discord.box.checked, premiereLock: Boolean(lock && lock.box.checked) }).then((r) => ({
+            note: 'Opublikowano wersję ' + version.value.trim() + (r.announceHeld ? ' – ogłoszenie na Discordzie poczeka na premierę' : discord.box.checked ? ' i ogłoszono ją na Discordzie' : ''),
+          })),
+      };
+    }
+    if (a.type === 'news') {
+      const title = input('text', f.title, { maxlength: '120' });
+      const body = input('textarea', f.body, { maxlength: '600' });
+      const discord = checkbox('Opublikuj też na Discordzie', f.discord);
+      return {
+        body: [field('Tytuł', title), field('Treść', body), discord.row],
+        summary: () => 'Opublikować aktualność „' + title.value.trim() + '” w launcherze' + (discord.box.checked ? ' i na Discordzie' : '') + '?',
+        run: () => adminApi('POST', 'news', { title: title.value, body: body.value, discord: discord.box.checked }).then((r) => ({ note: 'Aktualność „' + r.item.title + '” jest w launcherze' + (r.discord ? ' i na Discordzie' : '') })),
+      };
+    }
+    if (a.type === 'announcement') {
+      const title = input('text', f.title, { maxlength: '120' });
+      const text = input('textarea', f.text, { maxlength: '3500', rows: '6' });
+      const kind = select(ANN_KIND_LABEL, f.kind || 'ogloszenie');
+      const ping = select({ none: 'bez pingu', role: 'rola 📢 Ogłoszenia', everyone: '@everyone' + (lastLive && lastLive.members ? ' (' + lastLive.members + ' osób)' : '') }, f.ping || 'none');
+      return {
+        body: [field('Tytuł', title), field('Treść', text), el('div', { class: 'pf-grid' }, [field('Rodzaj', kind), field('Powiadom', ping)])],
+        summary: () => 'Wysłać ogłoszenie „' + title.value.trim() + '” na Discordzie' + (ping.value === 'everyone' ? ' z @everyone' : ping.value === 'role' ? ' z pingiem roli' : '') + '?',
+        run: () => adminApi('POST', 'announcements', { title: title.value, text: text.value, kind: kind.value, ping: ping.value, confirmEveryone: ping.value === 'everyone' }).then((r) => ({ note: 'Ogłoszenie „' + title.value.trim() + '” jest na Discordzie', url: r.url })),
+      };
+    }
+    if (a.type === 'alert') {
+      if (a.op === 'off') {
+        return { body: [el('p', { class: 'small', text: 'Pasek komunikatu zniknie z launchera.' })], summary: () => 'Wyłączyć komunikat w launcherze?', run: () => adminApi('DELETE', 'alert').then(() => ({ note: 'Komunikat w launcherze wyłączony' })) };
+      }
+      const text = input('text', f.text, { maxlength: '240' });
+      const level = select(LEVEL_LABEL, f.level || 'info');
+      const hours = input('number', f.hours || '', { min: '0', max: '1440', step: '1', placeholder: 'do odwołania' });
+      return {
+        body: [field('Treść', text), el('div', { class: 'pf-grid' }, [field('Rodzaj', level), field('Ile godzin (puste = do odwołania)', hours)])],
+        summary: () => 'Pokazać w launcherze komunikat: „' + text.value.trim() + '”?',
+        run: () => adminApi('PUT', 'alert', { text: text.value, level: level.value, hours: Number(hours.value) > 0 ? Number(hours.value) : null }).then(() => ({ note: 'Komunikat w launcherze: „' + text.value.trim() + '”' })),
+      };
+    }
+    if (a.type === 'grant') {
+      const nick = input('text', f.nick, { maxlength: '16', autocomplete: 'off', spellcheck: 'false' });
+      const days = input('number', f.days, { min: '0', max: '36500', step: '1' });
+      return {
+        body: [el('div', { class: 'pf-grid' }, [field('Nick Minecraft', nick), field('Dni (0 = na zawsze)', days)])],
+        summary: () => 'Wystawić kod Hammer+ dla konta ' + nick.value.trim() + ' (' + (Number(days.value) ? days.value + ' dni' : 'na zawsze') + ')?',
+        run: () => adminApi('POST', 'plus/grant', { nick: nick.value.trim(), days: Number(days.value) }).then((r) => ({ note: 'Kod Hammer+ dla ' + r.record.nick + ' wystawiony (' + (Number(days.value) ? days.value + ' dni' : 'na zawsze') + ')', code: r.code })),
+      };
+    }
+    return null;
+  }
+  function panelCard(a, id, index) {
+    const head = el('b', { text: PANEL_TITLE[a.type] || 'Zmiana w panelu' });
+    if (a.done) return el('div', { class: 'draft action done' }, [head, el('p', { class: 'small', text: '✓ ' + a.done.note + ' · ' + fmtTime(a.done.at) })]);
+    const form = panelForm(a);
+    if (!form) return el('div');
+    const card = el('div', { class: 'draft action panel-card' });
+    const error = el('p', { class: 'small bad-text', role: 'alert', hidden: '' });
+    const go = el('button', { type: 'button', class: 'btn primary', text: '✓ Zrób to' });
+    go.addEventListener('click', () => {
+      if (!confirm(form.summary())) return;
+      go.disabled = true;
+      error.hidden = true;
+      core('thinking');
+      form
+        .run()
+        .then((r) => {
+          core('idle', subtitle);
+          toast('ok', r.note + '.', 7000);
+          const after = [head, el('p', { class: 'small', text: '✓ ' + r.note })];
+          if (r.code) {
+            const copy = el('button', { type: 'button', class: 'btn small', text: 'Kopiuj kod' });
+            copy.addEventListener('click', () => navigator.clipboard.writeText(r.code).then(() => toast('ok', 'Skopiowano.'), () => toast('bad', 'Zaznacz kod i skopiuj ręcznie.')));
+            after.push(el('p', { class: 'small muted', text: 'Wyślij go graczowi – wpisuje go w launcherze: Hammer+ → „Mam kod”. Kod widzisz tylko teraz.' }), el('code', { class: 'code-box', text: r.code }), el('div', { class: 'row' }, [copy]));
+          }
+          card.replaceChildren(...after);
+          card.classList.add('done');
+          if (id) api('POST', 'actions/done', { id, index, note: r.note }).catch(() => null);
+          refresh();
+        })
+        .catch((err) => {
+          go.disabled = false;
+          core('error');
+          setTimeout(() => core('idle', subtitle), 3000);
+          error.textContent = err.message;
+          error.hidden = false;
+        });
+    });
+    card.append(head, ...form.body.filter(Boolean), error, el('div', { class: 'row' }, [go, el('span', { class: 'muted small', text: 'Możesz najpierw poprawić pola.' })]));
+    return card;
   }
   /** A button the AI prepared under its answer. */
   function actionCard(a) {

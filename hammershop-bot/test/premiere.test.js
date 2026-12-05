@@ -275,3 +275,66 @@ test('a version published before the premiere: „Zablokuj do premiery” locks 
     webStore.setPremiere(false, OWNER.id);
   }
 });
+
+test('Hammer AI prepares panel changes – a Hammer+ plan, publishing an uploaded installer; the click goes through the admin API and the card says „done”', async () => {
+  agent._reset();
+  panel._reset();
+  webStore.setPlusPlans([]);
+  const replies = [
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'a1', name: 'stan_panelu', input: {} }, { type: 'tool_use', id: 'a2', name: 'plan_hammer_plus', input: { operacja: 'dodaj', plan: '', nazwa: 'Hammer+ na 30 dni', dni: 30, cena: 30 } }] },
+    { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Przygotowałem plan – kliknij **Zrób to**.' }] },
+  ];
+  const asked = [];
+  ai.setClient({ beta: { messages: { create: async (params) => (asked.push(structuredClone(params)), { model: 'fake', usage: {}, ...replies.shift() }) } } }, { provider: 'groq' });
+  const res = await call('POST', '/api/agent/chat', { body: { text: 'Dodaj plan Hammer+ na 30 dni za 30 zł' } });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const [card] = res.body.answer.actions;
+  assert.deepEqual(card, { kind: 'panel', type: 'plan', op: 'add', currency: 'eur', fields: { id: '', name: 'Hammer+ na 30 dni', days: 30, price: 30 } });
+  assert.deepEqual(webStore.plusPlans(), [], 'nothing changed by the AI itself');
+  const state = JSON.parse(asked[1].messages.at(-1).content[0].content);
+  assert.equal(state.waluta, 'EUR');
+  assert.ok(Array.isArray(state.plany_hammer_plus));
+  const msg = res.body.messages.at(-1);
+  assert.match(msg.id, /^[0-9a-f]{12}$/);
+
+  // the click: what the page sends (the admin panel's API), then „done” on the card
+  const saved = await call('PUT', '/api/admin/plus/plans', { body: { plans: [{ name: card.fields.name, days: card.fields.days, price: Math.round(card.fields.price * 100) }] } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(webStore.plusPlans().map((p) => [p.name, p.days, p.price]), [['Hammer+ na 30 dni', 30, 3000]]);
+  const done = await call('POST', '/api/agent/actions/done', { body: { id: msg.id, index: 0, note: 'Dodano plan „Hammer+ na 30 dni”' } });
+  assert.equal(done.status, 200);
+  assert.match(done.body.messages.at(-1).actions[0].done.note, /Dodano plan/);
+  assert.equal((await call('POST', '/api/agent/actions/done', { body: { id: msg.id, index: 0 } })).status, 404, 'once only');
+  assert.equal((await call('POST', '/api/agent/actions/done', { who: 'admin', body: { id: msg.id, index: 0 } })).status, 403);
+
+  // changing and removing find the plan by its name
+  replies.push({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'a3', name: 'plan_hammer_plus', input: { operacja: 'zmien', plan: 'Hammer+ na 30 dni', nazwa: '', dni: 30, cena: 25 } }] }, { stop_reason: 'end_turn', content: [{ type: 'text', text: 'OK.' }] });
+  const edit = await call('POST', '/api/agent/chat', { body: { text: 'Obniż go do 25' } });
+  assert.deepEqual(edit.body.answer.actions[0].fields, { id: webStore.plusPlans()[0].id, name: 'Hammer+ na 30 dni', days: 30, price: 25 });
+  assert.equal(edit.body.answer.actions[0].op, 'edit');
+
+  // publishing: nothing uploaded → the AI is told to have it uploaded first; uploaded → a card with the version from the name
+  replies.push({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'a4', name: 'opublikuj_wersje', input: { plik: '', wersja: '', co_nowego: '', ogloszenie_discord: true } }] }, { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Najpierw wgraj plik.' }] });
+  const none = await call('POST', '/api/agent/chat', { body: { text: 'Opublikuj nową wersję' } });
+  assert.deepEqual(none.body.answer.actions, []);
+  const told = asked.at(-1).messages.at(-1).content[0].content;
+  assert.match(told, /Wgraj instalator/);
+
+  const exe = 'Hammer-Launcher-Setup-1.0.1.exe';
+  fs.writeFileSync(releases.fileOf(exe), crypto.randomBytes(1024));
+  fs.writeFileSync(releases.fileOf(`${exe}.blockmap`), crypto.randomBytes(64));
+  replies.push({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'a5', name: 'opublikuj_wersje', input: { plik: '', wersja: '', co_nowego: '– Premiera!', ogloszenie_discord: false } }] }, { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Gotowe do publikacji.' }] });
+  const rel = await call('POST', '/api/agent/chat', { body: { text: 'Opublikuj wersję launchera' } });
+  const r = rel.body.answer.actions[0];
+  assert.equal(r.type, 'release');
+  assert.deepEqual({ file: r.fields.file, version: r.fields.version, blockmap: r.fields.blockmap, notes: r.fields.notes }, { file: exe, version: '1.0.1', blockmap: `${exe}.blockmap`, notes: '– Premiera!' });
+  const pub = await call('POST', '/api/admin/releases', { body: { version: r.fields.version, file: r.fields.file, blockmap: r.fields.blockmap, notes: r.fields.notes, discord: false, premiereLock: false } });
+  assert.equal(pub.status, 200, JSON.stringify(pub.body));
+  assert.equal(webStore.currentRelease().version, '1.0.1');
+
+  // a Hammer+ code: a nick that is not one is refused before any card
+  replies.push({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'a6', name: 'kod_hammer_plus', input: { nick: 'zły nick!', dni: 30 } }] }, { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Podaj nick.' }] });
+  assert.deepEqual((await call('POST', '/api/agent/chat', { body: { text: 'Daj kod' } })).body.answer.actions, []);
+  ai.setClient(null);
+  webStore.setPlusPlans([]);
+});

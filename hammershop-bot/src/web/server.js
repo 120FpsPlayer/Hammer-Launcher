@@ -814,7 +814,7 @@ async function handle(req, res) {
   if (profile.launcher && p.startsWith(agentPanel.PREFIX)) {
     return agentPanel.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk,
-      level: (id) => hooks.level(id), log: (t) => hooks.log(t), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements,
+      level: (id) => hooks.level(id), log: (t) => hooks.log(t), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
     });
   }
   if (!p.startsWith('/api/shop/')) {

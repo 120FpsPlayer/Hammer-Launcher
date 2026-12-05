@@ -607,8 +607,14 @@ też nie).
   graczy, pobrania i uruchomienia launchera, nowe wersje Minecrafta (Mojang), testy na GitHubie, zadania Claude Code.
   Podpowiedzi jednym kliknięciem (Raport, Zgłoszenia graczy, Pobrania, Nowy Minecraft?, Testy, Claude Code).
   **Głos:** mikrofon (mówisz po polsku – Chrome / Edge) i czytanie odpowiedzi na głos.
-  Odpowiada AI bota – ta sama co w ticketach (`GROQ_API_KEY`, darmowy Groq). Tylko **czyta** dane, niczego nie zmienia;
+  Odpowiada AI bota – ta sama co w ticketach (`GROQ_API_KEY`, darmowy Groq). Sama niczego nie przełącza;
   gdy trzeba coś zrobić w kodzie, przygotowuje **szkic zadania**, który wysyłasz jednym kliknięciem.
+- **Zmiany w panelu prosto z rozmowy** – powiedz np. „dodaj plan Hammer+ na 30 dni za 30 zł”, „opublikuj nową wersję
+  launchera”, „wrzuć aktualność o premierze”, „ogłoszenie na Discorda”, „komunikat o przerwie technicznej na 2 godziny”,
+  „daj kod Hammer+ na 30 dni dla Steve”. Pod odpowiedzią pojawia się **karta z polami** (możesz je poprawić) i przycisk
+  **Zrób to** – zmiana dzieje się dopiero po kliknięciu i potwierdzeniu, przez API panelu admina (te same sprawdzenia
+  i wpis w logach). Po użyciu karta zamienia się w „✓ Zrobione”. Jarvis **nie wgrywa plików**: instalator wgrywasz w
+  *Panel admina → Wersje launchera*, potem Jarvis może go opublikować (numer wersji sam odczyta z nazwy pliku).
   Do AI trafiają liczby i zanonimizowane fragmenty zgłoszeń – nigdy e-maile, wiadomości z formularza ani zamówienia.
   Twoje pytania idą do dostawcy AI z `.env` – nie wpisuj w rozmowie haseł ani kluczy.
 - **Na żywo** (po prawej, co 20 s): Claude Code, usługi, liczby launchera, zgłoszenia z 24 h, Minecraft, testy (GitHub).

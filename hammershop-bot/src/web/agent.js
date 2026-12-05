@@ -369,6 +369,15 @@ function chatPush(entries, { now = Date.now() } = {}) {
   save();
   return chatList();
 }
+/** A panel card the owner used (src/web/agentactions.js): the note stays in the conversation, the button does not. */
+function chatMark(id, index, note, { now = Date.now() } = {}) {
+  const m = data().chat.find((x) => x.id === id);
+  const a = m?.actions?.[index];
+  if (!a || a.kind !== 'panel' || a.done) return null;
+  a.done = { at: now, note: String(note ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || 'Zrobione' };
+  save();
+  return chatList();
+}
 function chatClear() {
   data().chat = [];
   save();
@@ -439,6 +448,6 @@ const setFetch = (fn) => (fetcher = fn);
 
 module.exports = {
   record, noteOutage, fire, wakeOwner, fireTarget, alertText, inbox, inboxToken, api, reportApi, topicOf, topicLabel, anonymize, versionsOf,
-  addTask, ownerAction, report, tasks, chatList, chatPush, chatClear,
+  addTask, ownerAction, report, tasks, chatList, chatPush, chatMark, chatClear,
   TOPICS, TASK_STATES, WINDOW_MS, CLUSTER, QUIET_MS, MAX_FIRES, MAX_OWNER_FIRES, MAX_OPEN, _reset, setFetch,
 };
