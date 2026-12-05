@@ -42,9 +42,16 @@ function info() {
 }
 
 /** What the website's feed says to the start page: { locked, label } – the label is the day („6 grudnia 2026”) or null. */
-const publicInfo = () => {
+const publicInfo = (now = Date.now()) => {
   const p = store.getPremiere();
-  return { locked: p.locked, label: p.locked ? (day()?.label ?? null) : null };
+  if (!p.locked) return { locked: false, label: null };
+  let today = false;
+  try {
+    today = Boolean(require('./pages').launchState(undefined, now)?.today);
+  } catch {
+    today = false;
+  }
+  return { locked: true, label: day()?.label ?? null, today }; // today: the premiere day has come – any moment now
 };
 
 /** Does the switch keep this person from downloading? level: 'owner' | 'admin' | null (the team always may). */
