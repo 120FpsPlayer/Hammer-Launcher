@@ -146,6 +146,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (!saved.modUpdateCheck && before.modUpdateCheck) updateWatch.clear();
       // „Aktualizuj automatycznie” switched on: an update that was only announced is fetched now.
       if (saved.autoUpdate !== before.autoUpdate) selfUpdate.refresh();
+      // „Motyw świąteczny” switched: the window's icon follows at once (the hat on or off).
+      if (saved.seasonTheme !== before.seasonTheme) emit('look:festive', seasonForGame() === 'christmas');
       return saved;
     },
   };
@@ -223,6 +225,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       selfUpdate.setRelease(s.release, s.ok); // a newer version, and whether this one is still supported
       if (s.ok && s.season !== store.get().season) store.set({ season: s.season });
       emit('news:update', feedView(s));
+      emit('look:festive', (store.get().seasonTheme !== false ? s.season : null) === 'christmas'); // the window's icon (main.js)
     },
   });
   /** „Motyw sezonowy” as the game gets it: the shop's season, unless the player turned „Motyw świąteczny” off. */
@@ -1460,6 +1463,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
 
   return {
     playingNow,
+    /** Whether the window wears the festive icon now: the shop's „Motyw sezonowy” and the player's „Motyw świąteczny”. */
+    festive: () => seasonForGame() === 'christmas',
     /** Znajomi, Ranking FPS, Zgłoś błąd, Galeria graczy – the website's community (social.js). */
     social: {
       status: () => social.status(),

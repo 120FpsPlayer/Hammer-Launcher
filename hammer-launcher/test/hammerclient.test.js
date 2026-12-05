@@ -324,6 +324,28 @@ test('services: the shop\'s seasonal look (Święta) reaches the mod\'s menu –
   assert.equal(read().season, 'christmas');
 });
 
+test('services: the window\'s festive icon (the hammer in a Santa hat) follows the season and „Motyw świąteczny”', async () => {
+  const root = tmpDir();
+  const looks = [];
+  const make = (fetchFn) => createServices({ root, config: { brand: 'HammerShop', website: 'https://hammershop.pl' }, accounts: { list: () => [] }, fetchFn, emit: (channel, payload) => channel === 'look:festive' && looks.push(payload) });
+  const shop = (season) => async (url) => (String(url).endsWith('/api/launcher/news') ? new Response(JSON.stringify({ news: [], alert: null, release: null, season })) : Promise.reject(new TypeError('offline')));
+  const s = make(shop('christmas'));
+  assert.equal(s.festive(), false, 'the first start knows no season yet');
+  await s.news.refresh({ force: true });
+  assert.equal(s.festive(), true);
+  assert.equal(looks.at(-1), true, 'main.js puts the festive icon on the window');
+  s.settings.set({ seasonTheme: false });
+  assert.deepEqual([s.festive(), looks.at(-1)], [false, false], '„Motyw świąteczny” off: the plain icon at once');
+  s.settings.set({ seasonTheme: true });
+  assert.deepEqual([s.festive(), looks.at(-1)], [true, true]);
+  // The next start remembers the season (the window opens festive before the shop answers); the season ends → plain.
+  const next = make(shop(null));
+  assert.equal(next.festive(), true);
+  await next.news.refresh({ force: true });
+  assert.deepEqual([next.festive(), looks.at(-1)], [false, false]);
+  for (const file of ['icon-christmas.ico', 'icon-christmas.png']) assert.ok(fs.statSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', file)).size > 1000, file);
+});
+
 test('the mod\'s Hammer+ button („Zobacz w sklepie”) is sent to Hammer+ on the website – the shop (shopUrl) sells plugins', () => {
   assert.equal(plusPage({ website: 'https://hammerclient.com' }), 'https://hammerclient.com/launcher#plus');
   assert.equal(plusPage({ website: 'https://hammerclient.com/' }), 'https://hammerclient.com/launcher#plus');

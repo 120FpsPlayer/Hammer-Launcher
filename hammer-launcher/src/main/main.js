@@ -37,6 +37,21 @@ if (!app.requestSingleInstanceLock()) {
   // so the taskbar and Alt+Tab stay sharp instead of a blurred 256 px picture.
   const ASSETS = path.join(__dirname, '..', 'renderer', 'assets');
   const ICON = path.join(ASSETS, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+  // „Motyw sezonowy” (Święta): the hammer in a Santa hat on the window and the taskbar while the shop has the season on and
+  // the player kept „Motyw świąteczny”. The tray keeps the plain hammer (there is no room for a hat at 16 px), and so does
+  // the shortcut on the desktop (Windows takes that one from the .exe).
+  const ICON_XMAS = path.join(ASSETS, process.platform === 'win32' ? 'icon-christmas.ico' : 'icon-christmas.png');
+  let festive = false;
+  const appIcon = () => (festive && fs.existsSync(ICON_XMAS) ? ICON_XMAS : ICON);
+  const setFestive = (on) => {
+    if (Boolean(on) === festive) return;
+    festive = Boolean(on);
+    try {
+      if (win && !win.isDestroyed()) win.setIcon(nativeImage.createFromPath(appIcon()));
+    } catch {
+      /* the plain icon stays */
+    }
+  };
   // The tray: the hammer alone, pixel art. tray.ico on Windows; elsewhere tray.png + tray@1.5x/@2x.png (Electron picks by scale).
   const TRAY_ICON = path.join(ASSETS, process.platform === 'win32' ? 'tray.ico' : 'tray.png');
   // „BETA” next to the name (launcher.config.json → channel); the product itself keeps its name.
@@ -119,7 +134,7 @@ if (!app.requestSingleInstanceLock()) {
     const content = T(`Twój świat jest otwarty dla znajomych: ${state.domain}`);
     try {
       if (tray && process.platform === 'win32') tray.displayBalloon({ title: config.name, content, iconType: 'info' });
-      else if (Notification.isSupported()) new Notification({ title: config.name, body: content, icon: ICON, silent: true }).show();
+      else if (Notification.isSupported()) new Notification({ title: config.name, body: content, icon: appIcon(), silent: true }).show();
     } catch {
       // no note on this system – the tray menu and the window still have the address
     }
@@ -231,7 +246,7 @@ if (!app.requestSingleInstanceLock()) {
       backgroundColor: '#0e0b09',
       show: false,
       title: windowTitle,
-      icon: ICON,
+      icon: appIcon(),
       webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
     });
     Menu.setApplicationMenu(null);
@@ -317,7 +332,9 @@ if (!app.requestSingleInstanceLock()) {
         get title() {
           return T('Logowanie Microsoft');
         },
-        icon: ICON,
+        get icon() {
+          return appIcon();
+        },
         get parent() {
           return win && !win.isDestroyed() ? win : undefined;
         },
@@ -340,6 +357,7 @@ if (!app.requestSingleInstanceLock()) {
         send(channel, payload);
         if (channel === 'selfupdate:state' && payload?.status === 'ready') quietInstall();
         if (channel === 'lan:state') lanChanged(payload);
+        if (channel === 'look:festive') setFestive(payload);
       },
       t: T, // the names the launcher makes up itself (a copied instance, a skin taken from the account)
       gameLanguage: () => (language() === 'en' ? 'en_us' : 'pl_pl'), // the language a new instance starts the game in
@@ -381,6 +399,7 @@ if (!app.requestSingleInstanceLock()) {
         return format === 'jpeg' ? fitted.toJPEG(quality) : fitted.toPNG(); // JPEG: Galeria graczy (a screenshot of at most a few hundred KB)
       },
     });
+    setFestive(services.festive()); // the season the launcher remembers from last time – the shop confirms it a moment later
     services.accounts = accounts;
 
     // The launcher window steps aside while the game runs and comes back when it closes.
@@ -794,7 +813,7 @@ if (!app.requestSingleInstanceLock()) {
       const content = T('Kończę kopię zapasową świata – launcher zamknie się sam, gdy skończy.');
       try {
         if (tray && process.platform === 'win32') tray.displayBalloon({ title: config.name, content, iconType: 'info' });
-        else if (Notification.isSupported()) new Notification({ title: config.name, body: content, icon: ICON, silent: true }).show();
+        else if (Notification.isSupported()) new Notification({ title: config.name, body: content, icon: appIcon(), silent: true }).show();
       } catch {
         // no note on this system – the launcher still closes by itself
       }
