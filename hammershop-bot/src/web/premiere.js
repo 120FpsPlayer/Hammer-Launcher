@@ -41,17 +41,21 @@ function info() {
   };
 }
 
-/** What the website's feed says to the start page: { locked, label } – the label is the day („6 grudnia 2026”) or null. */
+/**
+ * What the website's feed says to the start page: { locked, label } – the label is the day („6 grudnia 2026”) or null.
+ * While locked also { time: '20:00' | '', today, when }: today – the premiere's hour has come (any moment now); when –
+ * „dziś o 20:00”, „jutro o 20:00”, „za 3 dni” before it.
+ */
 const publicInfo = (now = Date.now()) => {
   const p = store.getPremiere();
   if (!p.locked) return { locked: false, label: null };
-  let today = false;
+  let state = null;
   try {
-    today = Boolean(require('./pages').launchState(undefined, now)?.today);
+    state = require('./pages').launchState(undefined, now);
   } catch {
-    today = false;
+    state = null;
   }
-  return { locked: true, label: day()?.label ?? null, today }; // today: the premiere day has come – any moment now
+  return { locked: true, label: day()?.label ?? null, time: day()?.time ?? '', today: Boolean(state?.today), when: state && !state.today ? state.when : null };
 };
 
 /** Does the switch keep this person from downloading? level: 'owner' | 'admin' | null (the team always may). */

@@ -261,8 +261,9 @@
     const days = daysTo(p.date);
     if (days === null) return '';
     if (days > 1) return 'za ' + days + ' dni';
-    if (days === 1) return 'jutro';
-    if (days === 0) return 'dziś';
+    const at = p.time ? ' o ' + p.time : '';
+    if (days === 1) return 'jutro' + at;
+    if (days === 0) return 'dziś' + at;
     return '';
   }
   /** The form for „Startujemy”: the announcement (editable, can be switched off) and the big button. */

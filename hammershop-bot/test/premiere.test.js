@@ -230,8 +230,13 @@ test('premiere.blocks: only while locked, never the team', () => {
   const config = require('../src/lib/config');
   const saved = config.launch;
   config.launch = { date: '2026-12-06', time: '' };
-  assert.deepEqual(premiere.publicInfo(Date.parse('2026-12-06T10:00:00+01:00')), { locked: true, label: '6 grudnia 2026', today: true });
-  assert.deepEqual(premiere.publicInfo(Date.parse('2026-12-05T10:00:00+01:00')), { locked: true, label: '6 grudnia 2026', today: false });
+  assert.deepEqual(premiere.publicInfo(Date.parse('2026-12-06T10:00:00+01:00')), { locked: true, label: '6 grudnia 2026', time: '', today: true, when: null });
+  assert.deepEqual(premiere.publicInfo(Date.parse('2026-12-05T10:00:00+01:00')), { locked: true, label: '6 grudnia 2026', time: '', today: false, when: 'jutro' });
+  // with an hour: the day itself waits for it
+  config.launch = { date: '2026-12-06', time: '20:00' };
+  assert.deepEqual(premiere.publicInfo(Date.parse('2026-12-06T10:00:00+01:00')), { locked: true, label: '6 grudnia 2026', time: '20:00', today: false, when: 'dziś o 20:00' });
+  assert.deepEqual(premiere.publicInfo(Date.parse('2026-12-06T20:01:00+01:00')), { locked: true, label: '6 grudnia 2026', time: '20:00', today: true, when: null });
+  assert.deepEqual(premiere.publicInfo(Date.parse('2026-12-05T21:00:00+01:00')), { locked: true, label: '6 grudnia 2026', time: '20:00', today: false, when: 'jutro o 20:00' });
   config.launch = saved;
   assert.equal(premiere.blocks('admin'), false);
   assert.equal(premiere.blocks('owner'), false);

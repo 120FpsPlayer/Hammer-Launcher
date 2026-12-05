@@ -117,8 +117,10 @@
       return;
     } else if (premiere && premiere.locked) {
       // The installer is ready, the premiere is not: the button says when (the team still downloads through it).
-      downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = premiere.today ? 'Już dziś – za chwilę!' : premiere.label ? 'Do pobrania od ' + premiere.label.replace(/ \d{4}$/, '') : 'Już wkrótce'; });
-      if (meta) meta.textContent = premiere.today ? 'Premiera dziś – pobieranie ruszy lada moment. Wersja ' + release.version + ' (beta) jest gotowa.' : 'Premiera' + (premiere.label ? ' ' + premiere.label : '') + ' – wtedy ruszy pobieranie. Wersja ' + release.version + ' (beta) jest gotowa.';
+      var at = premiere.time ? ' o ' + premiere.time : '';
+      var soon = premiere.when && /^dziś/.test(premiere.when) ? 'Dziś' + at : premiere.label ? 'Do pobrania od ' + premiere.label.replace(/ \d{4}$/, '') + (premiere.time ? ', ' + premiere.time : '') : 'Już wkrótce';
+      downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = premiere.today ? 'Już dziś – za chwilę!' : soon; });
+      if (meta) meta.textContent = premiere.today ? 'Premiera dziś – pobieranie ruszy lada moment. Wersja ' + release.version + ' (beta) jest gotowa.' : 'Premiera' + (premiere.label ? ' ' + premiere.label : '') + at + ' – wtedy ruszy pobieranie. Wersja ' + release.version + ' (beta) jest gotowa.';
     } else {
       var label = signedKnown && !session.user && site.authReady ? 'Zaloguj przez Discord i pobierz' : 'Pobierz na Windows';
       downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = label; });
