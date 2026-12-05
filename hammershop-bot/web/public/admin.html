@@ -246,6 +246,8 @@
           </div>
           <label>Podpis wydania (opcjonalnie)<input type="text" id="release-signature" class="mono" maxlength="120" placeholder="zawartość pliku .sig"><span class="hint">Gdy launcher ma ustawiony klucz <span class="mono">updatePublicKey</span>, przyjmie tylko podpisane wydania.</span></label>
           <label class="check"><input type="checkbox" id="release-discord" checked> Ogłoś nową wersję na Discordzie</label>
+          <label class="check" id="release-premiere-row" hidden><input type="checkbox" id="release-premiere" checked> <span id="release-premiere-text">Zablokuj pobieranie do premiery</span></label>
+          <p class="muted small" id="release-premiere-note" hidden></p>
           <div class="row"><button class="btn primary" type="submit" id="release-publish">Opublikuj wersję</button></div>
         </form>
       </div>

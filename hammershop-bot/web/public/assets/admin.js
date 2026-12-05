@@ -338,8 +338,21 @@
 
   // ── Wersje launchera ──
   function option(value, label) { return el('option', { value: value, text: label }); }
+  // The premiere on the release form: before the day, offer to lock the downloads with this publish; while locked, say that
+  // the version reaches the team and installed launchers now and the Discord post waits for the start.
+  function releasePremiere(p) {
+    var row = $('release-premiere-row');
+    var note = $('release-premiere-note');
+    if (!row || !note) return;
+    var offer = Boolean(p && !p.locked && !p.opened && p.ahead);
+    row.hidden = !offer;
+    if (offer) $('release-premiere-text').textContent = 'Zablokuj pobieranie do premiery' + (p.label ? ' (' + p.label + ')' : '') + ' – zespół pobiera od razu, wszyscy po „Startujemy” w Hammer AI';
+    note.hidden = !(p && p.locked);
+    note.textContent = p && p.locked ? '🔒 Pobieranie czeka na premierę' + (p.label ? ' (' + p.label + ')' : '') + ': nowa wersja trafi od razu do zespołu i zainstalowanych launcherów, a ogłoszenie na Discordzie wyjdzie dopiero razem ze startem.' : '';
+  }
   loaders.wersje = function () {
     return api('GET', 'releases').then(function (r) {
+      releasePremiere(r.premiere);
       $('releases-readonly').hidden = r.canEdit;
       $('releases-edit').hidden = !r.canEdit;
       $('max-mb').textContent = String(r.maxMb);
@@ -546,7 +559,8 @@
       return busy(event.target, api('POST', 'releases', {
         version: version, file: $('release-file').value, blockmap: $('release-blockmap').value, notes: $('release-notes').value,
         minVersion: $('release-min').value.trim(), signature: $('release-signature').value.trim(), discord: $('release-discord').checked,
-      })).then(function () { toast('Wersja ' + version + ' jest opublikowana.'); event.target.reset(); return loaders.wersje(); });
+        premiereLock: !$('release-premiere-row').hidden && $('release-premiere').checked,
+      })).then(function (r) { toast('Wersja ' + version + ' jest opublikowana' + (r && r.announceHeld ? ' – ogłoszenie na Discordzie poczeka na premierę.' : '.')); event.target.reset(); return loaders.wersje(); });
     }).catch(oops);
   });
 

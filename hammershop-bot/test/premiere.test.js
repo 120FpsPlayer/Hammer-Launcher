@@ -238,3 +238,40 @@ test('premiere.blocks: only while locked, never the team', () => {
   webStore.setPremiere(false, OWNER.id);
   assert.equal(premiere.blocks(null), false);
 });
+
+test('a version published before the premiere: „Zablokuj do premiery” locks with it, and the Discord post waits for the start', async () => {
+  const config = require('../src/lib/config');
+  const saved = config.launch;
+  config.launch = { date: '2099-01-01', time: '' };
+  try {
+    webStore.setPremiere(false, OWNER.id);
+    const form = (await call('GET', '/api/admin/releases')).body.premiere;
+    assert.deepEqual({ locked: form.locked, label: form.label, ahead: form.ahead }, { locked: false, label: '1 stycznia 2099', ahead: true }, 'the form offers the lock before the day');
+
+    const posts = () => ['updates', 'launcher', 'announcements', 'news'].reduce((n, k) => n + (ch(k)?.messageList.length ?? 0), 0);
+    const before = posts();
+    const early = 'Hammer-Launcher-Setup-2.14.1.exe';
+    fs.writeFileSync(releases.fileOf(early), crypto.randomBytes(1024));
+    const pub = await call('POST', '/api/admin/releases', { body: { version: '2.14.1', file: early, notes: 'Przed premierą', discord: true, premiereLock: true } });
+    assert.equal(pub.status, 200, JSON.stringify(pub.body));
+    assert.equal(pub.body.announceHeld, true);
+    assert.equal(pub.body.premiere.locked, true);
+    assert.equal(webStore.getPremiere().locked, true, 'locked together with the publish');
+    assert.equal(posts(), before, 'no „already downloadable” on Discord before the premiere');
+    assert.match(logText(), /zablokowane razem z publikacją/);
+    assert.match(logText(), /2\.14\.1.*ogłoszenie na Discordzie poczeka na premierę/);
+    assert.equal((await call('GET', '/download', { who: null })).location, '/?download=soon');
+
+    // after the start a new version is announced as always
+    webStore.setPremiere(false, OWNER.id);
+    const next = 'Hammer-Launcher-Setup-2.14.2.exe';
+    fs.writeFileSync(releases.fileOf(next), crypto.randomBytes(1024));
+    const pub2 = await call('POST', '/api/admin/releases', { body: { version: '2.14.2', file: next, discord: true } });
+    assert.equal(pub2.status, 200, JSON.stringify(pub2.body));
+    assert.equal(pub2.body.announceHeld, false);
+    assert.equal(posts(), before + 1, 'announced on Discord');
+  } finally {
+    config.launch = saved;
+    webStore.setPremiere(false, OWNER.id);
+  }
+});

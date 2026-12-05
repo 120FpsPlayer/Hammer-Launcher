@@ -22,10 +22,10 @@
  *   GET    season                → „Motyw sezonowy”: { mode, current, labels, by, at, discord }
  *   PUT    season                { mode: 'auto' | 'christmas' | 'normal' } → the same – the launcher (news feed), Hammer
  *                                Client (through the launcher) and the Discord server follow it (src/lib/season.js)
- *   GET    releases              → { current, list, files (in data/releases/, not published), maxMb }
+ *   GET    releases              → { current, list, files (in data/releases/, not published), maxMb, premiere: { locked, opened, label, ahead } }
  *   PUT    releases/file?name=   (owner) the request body is the installer / .blockmap → { name, size }
  *   DELETE releases/file?name=   (owner) an uploaded file that is not part of a release
- *   POST   releases              (owner) { version, file, blockmap?, notes?, minVersion?, signature?, discord? }
+ *   POST   releases              (owner) { version, file, blockmap?, notes?, minVersion?, signature?, discord?, premiereLock? } → { release, announceHeld, premiere } – while the premiere is locked the Discord post waits for the premiere
  *   POST   releases/current      (owner) { version | null } – switch back to an older release, or hide the download
  *   DELETE releases/<version>    (owner)
  *   GET    plus                  → { ready, publicKey, plans, grants }
@@ -80,6 +80,7 @@ const db = require('../lib/db');
 const profile = require('../lib/profile');
 const store = require('./store');
 const releases = require('./releases');
+const premiere = require('./premiere');
 const plusLib = require('../lib/plus');
 const mail = require('../lib/mail');
 const roadmap = require('../lib/roadmap');
@@ -125,6 +126,20 @@ const plDate = (ms) => require('../lib/intl').dateText(ms, 'pl-PL', { day: '2-di
 
 /** A news item as the launcher and the launcher page get it. */
 const publicNews = (n) => ({ id: n.id, title: n.title, body: n.body, tag: n.tag ?? null, date: plDate(n.at), at: n.at, url: n.url ?? null, image: n.image ?? null, pinned: Boolean(n.pinned) });
+/** The premiere as the „Wersje launchera” form needs it: locked, the day, and whether that day is still ahead. */
+function premiereOfReleases(now = Date.now()) {
+  const p = store.getPremiere();
+  let ahead = false;
+  let label = null;
+  try {
+    const state = require('./pages').launchState(undefined, now);
+    ahead = Boolean(state && !state.today);
+    label = state?.label ?? null;
+  } catch {
+    ahead = false;
+  }
+  return { locked: p.locked, opened: Boolean(p.openedAt), label, ahead };
+}
 const publicAlert = (a) => (a ? { id: a.id, level: a.level, text: a.text, url: a.url ?? null, until: a.until ?? null } : null);
 
 function newsFields(body, { partial = false } = {}) {
@@ -422,7 +437,7 @@ async function api(req, res, url, h) {
       const current = store.currentRelease()?.version ?? null;
       const list = store.releases();
       const used = new Set(list.flatMap((r) => [r.file, r.blockmap]).filter(Boolean));
-      return h.send(res, 200, { current, list: list.map((r) => releaseJson(r, current)), files: releases.filesOnDisk().filter((f) => !used.has(f.name)).map((f) => ({ name: f.name, size: f.size })), maxMb: Number(process.env.RELEASE_MAX_MB) || 700, diskFree: releases.diskFree(), canEdit: owner });
+      return h.send(res, 200, { current, list: list.map((r) => releaseJson(r, current)), files: releases.filesOnDisk().filter((f) => !used.has(f.name)).map((f) => ({ name: f.name, size: f.size })), maxMb: Number(process.env.RELEASE_MAX_MB) || 700, diskFree: releases.diskFree(), canEdit: owner, premiere: premiereOfReleases() });
     }
     // Where an upload that broke off goes on (the same file chosen again in the panel).
     if (route === 'releases/file') {
@@ -649,11 +664,19 @@ async function api(req, res, url, h) {
         version: line(body.version, 40), file: line(body.file, 160), blockmap: line(body.blockmap, 160) || null, notes,
         minVersion: line(body.minVersion, 40) || null, signature: line(body.signature, 120) || null, by: user.id,
       });
-      if (body.discord) {
+      // „Zablokuj do premiery” ticked on the form: the website's button waits from this very publish (the team still downloads)
+      if (body.premiereLock && !store.getPremiere().locked) {
+        premiere.lock(user.id);
+        await log('🔒 Premiera: pobieranie launchera czeka na start (zespół nadal pobiera) – zablokowane razem z publikacją');
+      }
+      // While the premiere is locked, „already downloadable” on Discord would be a day early – the premiere's own
+      // announcement goes out when the downloads open (Hammer AI „Startujemy”).
+      const announceHeld = Boolean(body.discord) && store.getPremiere().locked;
+      if (body.discord && !announceHeld) {
         await Promise.resolve(h.announce({ kind: 'release', title: `Hammer Launcher ${release.version}`, body: release.notes, url: `${h.publicUrl()}/launcher`, version: release.version })).catch(() => null);
       }
-      await log(`🚀 Opublikowano Hammer Launcher **${release.version}** (\`${release.file}\`${release.signature ? ', podpisany' : ''}${release.minVersion ? `, wymagana co najmniej ${release.minVersion}` : ''})`);
-      return h.send(res, 200, { release: releaseJson(release, store.currentRelease()?.version ?? null) });
+      await log(`🚀 Opublikowano Hammer Launcher **${release.version}** (\`${release.file}\`${release.signature ? ', podpisany' : ''}${release.minVersion ? `, wymagana co najmniej ${release.minVersion}` : ''})${announceHeld ? ' – ogłoszenie na Discordzie poczeka na premierę' : ''}`);
+      return h.send(res, 200, { release: releaseJson(release, store.currentRelease()?.version ?? null), announceHeld, premiere: premiereOfReleases() });
     }
     if (method === 'POST' && arg === 'current') {
       const version = body.version == null ? null : line(body.version, 40);

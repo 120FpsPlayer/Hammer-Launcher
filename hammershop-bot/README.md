@@ -585,6 +585,9 @@ w konsoli; `/asystent status` pokazuje dostawcę, modele i to, czy (i do kiedy) 
   *Premiera*. Strona pokazuje wtedy „Do pobrania od 6 grudnia” (data z `config.launcher.json` → `launch`), a `/download`
   odsyła odwiedzających z `?download=soon` – bez logowania przez Discorda. **Właściciel i admini pobierają normalnie**
   (test prawdziwego instalatora), a zainstalowane launchery **dalej się aktualizują** (`/updates/` działa bez zmian).
+- **Wgrywasz wersję przed premierą?** Formularz *Wersje launchera → Opublikuj wersję* sam proponuje „Zablokuj pobieranie
+  do premiery” (zaznaczone) – blokada włącza się razem z publikacją. Dopóki pobieranie czeka na premierę, ogłoszenie
+  „nowa wersja do pobrania” na Discordzie **nie wychodzi** (wyszłoby dzień za wcześnie) – zastępuje je ogłoszenie premiery.
 - **Startujemy:** w dniu premiery powiedz Hammer AI „startujemy” – pod odpowiedzią pojawi się przycisk z gotowym
   ogłoszeniem na Discord (tytuł, treść i ping do poprawienia albo wyłączenia). Pobieranie otwiera się **dopiero po
   kliknięciu i potwierdzeniu** – AI nigdy nie przełącza niczego sama. To samo jest w karcie *Premiera* po prawej, a na
