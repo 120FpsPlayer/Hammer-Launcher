@@ -298,6 +298,13 @@ Bot prowadzi też stronę internetową Twojego sklepu HammerShop – w tym samym
 1. `.env`: ustaw `PUBLIC_URL` (adres, który otwierają ludzie) i `DISCORD_CLIENT_SECRET` (Developer Portal → OAuth2). W sekcji Redirects dodaj `<PUBLIC_URL>/api/shop/auth/callback`.
 2. Opcjonalnie: ustaw `STRIPE_WEBHOOK_SECRET` (Stripe → Webhooks → `<PUBLIC_URL>/api/shop/stripe/webhook`).
 3. Port to `WEB_PORT`. Na panelu hostingowym (Pterodactyl i podobne) zostaw go pustym: bot użyje portu, który przydzieli mu panel.
+4. **Własna domena przez Cloudflare** (np. `hammerclient.com` → serwer `144.217.75.212:9629`): w DNS rekord **A** domeny na IP
+   serwera z pomarańczową chmurką; **Rules → Origin Rules** → reguła „Hostname równa się `hammerclient.com`” → *Destination
+   Port* = port serwera (np. `9629`); **SSL/TLS** w trybie *Flexible* (bot mówi zwykłym HTTP). Bez reguły portu Cloudflare
+   łączy się na port 80/443 i pokazuje błąd **521**.
+5. Strona odpowiada tylko pod swoją domeną: przy `PUBLIC_URL` z `https://` każdy inny adres (subdomena hostingu, gołe
+   `IP:port`, `www.`) dostaje przekierowanie 308 na `PUBLIC_URL` z tą samą ścieżką (POST zostaje POST-em). `localhost` jest
+   obsługiwany normalnie. Gdyby serwer stał za proxy, które podmienia nazwę hosta, ustaw `WEB_ANY_HOST=1`.
 
 Dopóki logowanie przez Discorda i Stripe nie są skonfigurowane, strona pokazuje wyraźnie oznaczony podgląd offline. Wygląd HammerShop (jasny pomarańcz, logo z młotkiem, nazwa i obrazki) pochodzi z `scripts/website-theme.js` – `node scripts/build-website.js design.html` sam nakłada go na nowy eksport z ChatGPT, a `npm run render-assets -- web` rysuje obrazki od nowa. Konta i zamówienia ze strony są zapisywane w `data/web.json`.
 

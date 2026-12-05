@@ -765,8 +765,34 @@ function serveStatic(req, res, pathname) {
 }
 
 // ───────────── Router ─────────────
+/**
+ * The site lives on PUBLIC_URL's domain only: asked under another name – the hosting's own subdomain, the bare
+ * IP:port, www. – it answers with a redirect there (308 keeps the method, so a POST stays a POST). The server itself
+ * (localhost), a plain-http PUBLIC_URL and WEB_ANY_HOST=1 are left alone.
+ */
+function elsewhere(req) {
+  const pub = web().publicUrl;
+  if (web().anyHost || !/^https:\/\//i.test(pub ?? '')) return null;
+  let home;
+  try {
+    home = new URL(pub);
+  } catch {
+    return null;
+  }
+  const host = String(req.headers.host ?? '').trim().toLowerCase();
+  if (!host) return null;
+  const name = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.replace(/:\d+$/, '');
+  if (name === home.hostname.toLowerCase() || ['localhost', '127.0.0.1', '[::1]'].includes(name)) return null;
+  return `${home.origin}${String(req.url ?? '/').startsWith('/') ? req.url : '/'}`;
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://local');
+  const away = elsewhere(req);
+  if (away) {
+    res.writeHead(308, { location: away, 'cache-control': 'public, max-age=3600', 'content-type': 'text/plain; charset=utf-8' });
+    return res.end(`Hammer Launcher jest pod ${away}`);
+  }
   const p = url.pathname;
   // Hammer Launcher: featured servers, Hammer+ cloud sync and capes (src/web/launcher.js).
   if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, welcome: launcherWelcome, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture) });

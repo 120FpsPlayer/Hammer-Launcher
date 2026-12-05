@@ -110,6 +110,9 @@ function webSettings() {
     port,
     /** The address people open, e.g. https://hammershop.pl (for Discord sign-in and the Stripe return links). */
     publicUrl: (str('PUBLIC_URL') || guessed).replace(/\/+$/, ''),
+    /** WEB_ANY_HOST=1: answer on any address. By default, with an https PUBLIC_URL, other addresses (the hosting's own
+     *  subdomain, the bare IP:port, www.) are sent to PUBLIC_URL – the site works on its own domain only. */
+    anyHost: bool('WEB_ANY_HOST', false),
     /** OAuth2 → Client Secret of the bot's application (Discord sign-in). The client ID is the bot's own. */
     clientId: str('DISCORD_CLIENT_ID'),
     clientSecret: str('DISCORD_CLIENT_SECRET'),
