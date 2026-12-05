@@ -636,7 +636,16 @@ też nie).
   po pierwszym wdrożeniu z Jarvisa bot zna już swój commit.
   Do AI trafiają liczby i zanonimizowane fragmenty zgłoszeń – nigdy e-maile, wiadomości z formularza ani zamówienia.
   Twoje pytania idą do dostawcy AI z `.env` – nie wpisuj w rozmowie haseł ani kluczy.
-- **Na żywo** (po prawej, co 20 s): Claude Code, usługi, liczby launchera, zgłoszenia z 24 h, Minecraft, testy (GitHub).
+- **Na żywo** (po prawej, co 20 s): pasek u góry (usługi, premiera, launcher, zgłoszenia, bot, co czeka na Ciebie) i
+  zakładki: **Przegląd** (premiera, liczby z wykresami 14 dni, usługi), **Claude Code** (zadania krok po kroku: zlecone →
+  plan → zatwierdzone → zrobione, z linkiem do commita), **Gracze** (tematy, alarmy i anonimowe fragmenty z 24 h / 7 dni),
+  **Panel admina** (co panel ma teraz ustawione + dziennik zmian) i **Bot i GitHub** (wdrożenie, restart, instalator).
+- **Jedna sterownia z panelem admina** – panel i Hammer AI mają wspólny **„Dziennik zmian”**: każda zmiana z panelu,
+  z Hammer AI i każdy raport Claude Code trafia na jedną listę (kto, kiedy, skąd). Obie strony sprawdzają ją co kilka
+  sekund – zmienisz komunikat w panelu, a Hammer AI pokaże go od razu; zrobisz coś kartą w Hammer AI, a otwarta zakładka
+  panelu sama się odświeży (gdy akurat coś w niej wpisujesz – pokaże „Odśwież” zamiast kasować Twój tekst). Na Pulpicie
+  panelu właściciel widzi kartę **Hammer AI** (bot, zadania czekające na zgodę, zgłoszenia, usługi), a w *Wersje
+  launchera* przycisk **Z GitHuba → Pobierz na serwer** (ten sam co w Hammer AI). Zadania Claude Code widzi tylko właściciel.
 - **Claude Code – zadania** (Twój plan Claude, bez kredytów API): wpisujesz, co zrobić → **Zleć Claude Code** →
   Claude Code (zaplanowane zadanie w claude.ai/code) czyta zadanie, pracuje na repozytorium i wysyła **plan** →
   na stronie pojawia się **Zatwierdź / Odrzuć** → dopiero po „Zatwierdź” zmienia kod, robi commit i pisze, co zrobił.

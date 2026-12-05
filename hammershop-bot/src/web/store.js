@@ -119,6 +119,7 @@ function load() {
     if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
     if (raw.premiere && typeof raw.premiere === 'object') state.premiere = raw.premiere; // „Premiera” – see getPremiere
     if (raw.community && typeof raw.community === 'object') state.community = raw.community; // the launcher's community – see its block below
+    if (raw.activity && Array.isArray(raw.activity.items)) state.activity = { rev: Number(raw.activity.rev) || 0, items: raw.activity.items }; // „Dziennik zmian” – see its block below
   }
   // Old sessions out.
   const now = Date.now();
@@ -780,6 +781,9 @@ function startOver() {
   delete state.messages;
   // the launcher's community starts empty too – only its signing secret stays (the launchers' sessions keep working)
   if (state.community) state.community = { secret: state.community.secret };
+  // „Dziennik zmian” starts empty (the team's log channel on Discord keeps the history); its revision keeps counting, so
+  // an open panel / Hammer AI page simply sees nothing new
+  if (state.activity) state.activity.items = [];
   flushSoon();
   return before;
 }
@@ -906,3 +910,23 @@ Object.assign(module.exports, { communitySecret, communityPart, communitySave, c
 const statusData = () => (state.status ??= { updatedAt: null, components: {}, incidents: [] });
 /** Written soon (an outage started or ended) / within half a minute (an ordinary round). */
 Object.assign(module.exports, { statusData, statusSave: () => save(), statusSaveLater: () => saveLater() });
+
+// ── „Dziennik zmian”: every change made through the admin panel, Hammer AI (/agent) and Claude Code – one list both
+// pages show, and the revision they watch to refresh each other (src/web/activity.js) ──
+/*
+ * activity = { rev, items: [{ rev, at, text, source ('panel'|'agent'|'claude'|'bot'), area, by (Discord user ID | null),
+ *              tab (the browser tab that made it | null) }] } – the newest MAX_ACTIVITY, newest first; rev only grows
+ */
+const MAX_ACTIVITY = 200;
+const activityState = () => (state.activity ??= { rev: 0, items: [] });
+function addActivity(fields) {
+  const a = activityState();
+  a.rev += 1;
+  const item = { ...fields, rev: a.rev, at: Date.now() };
+  a.items = [item, ...a.items].slice(0, MAX_ACTIVITY);
+  save();
+  return item;
+}
+const activityRev = () => activityState().rev;
+const activityList = () => activityState().items;
+Object.assign(module.exports, { MAX_ACTIVITY, addActivity, activityRev, activityList });

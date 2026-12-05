@@ -458,6 +458,8 @@ async function api(req, res, url, h) {
       return h.send(res, 200, { items: r.items.map(roadmapRow), sections: roadmap.SECTIONS, limits: roadmap.LIMITS, updatedAt: r.updatedAt, by, discord: h.roadmap.info() });
     }
     if (route === 'community') return h.send(res, 200, communityJson(url));
+    // „Dziennik zmian” (src/web/activity.js): what changed since the page's revision – the panel and Hammer AI poll it
+    if (route === 'activity') return h.send(res, 200, require('./activity').since(url.searchParams.get('since'), { owner, limit: Number(url.searchParams.get('limit')) || 50 }), { 'cache-control': 'no-store' });
     const pictureOf = /^community\/picture\/(g_[0-9a-f]{12})$/.exec(route);
     if (pictureOf) {
       const file = community.pictureFile(pictureOf[1]);
@@ -914,4 +916,5 @@ async function api(req, res, url, h) {
   return h.fail(res, 404, 'Nie znaleziono');
 }
 
-module.exports = { api, PREFIX, publicNews, publicAlert, plDate, line, block, httpsUrl, announcementFields, announcementRow, ANN_PING_TEXT };
+module.exports = {
+  series, api, PREFIX, publicNews, publicAlert, plDate, line, block, httpsUrl, announcementFields, announcementRow, ANN_PING_TEXT };

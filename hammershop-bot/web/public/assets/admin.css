@@ -423,3 +423,47 @@ code.partner-ip { font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas
 .pp-mark { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; border: 1px solid var(--line-2); color: var(--muted); }
 .pp-true .pp-mark { background: var(--ok); border-color: var(--ok); color: #0f1a12; }
 .pp-false .pp-mark { background: var(--bad); border-color: var(--bad); color: #1d0d0b; }
+
+/* ── One control room with Hammer AI: „Ostatnie zmiany”, the Hammer AI card, a change made elsewhere ── */
+.pulpit-live:not(:has(> .ai-pulpit:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+.ai-pulpit { border-color: #ffd16633; background: radial-gradient(120% 120% at 100% 0%, #ffd1660f, transparent 60%), var(--card); }
+.ai-pulpit .row, .journal-card .row { gap: 10px; flex-wrap: wrap; }
+.ai-facts { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.ai-facts li { display: grid; grid-template-columns: minmax(130px, 0.75fr) minmax(0, 1.25fr) auto; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.ai-facts li:last-child { border-bottom: 0; }
+.ai-facts span { color: var(--muted); white-space: pre; }
+.ai-facts b { font-weight: 600; overflow-wrap: anywhere; }
+.ai-facts a { color: var(--accent); text-decoration: none; }
+.ai-facts .f-ok b { color: var(--ok); }
+.ai-facts .f-warn b { color: var(--warn); }
+.ai-facts .f-bad b { color: var(--bad); }
+.journal { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 0; max-height: 420px; overflow: auto; }
+.journal li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.journal li:last-child { border-bottom: 0; }
+.journal li.empty { display: block; }
+.j-body { display: grid; gap: 2px; min-width: 0; }
+.j-text { overflow-wrap: anywhere; line-height: 1.45; }
+.journal a, .journal .link { color: var(--accent); text-decoration: none; white-space: nowrap; }
+button.link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+button.link:hover, .journal a:hover { text-decoration: underline; }
+.src { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--soft); white-space: nowrap; margin-top: 1px; }
+.src-panel { color: #9fc7ff; border-color: #9fc7ff44; }
+.src-agent { color: var(--gold); border-color: #ffd16655; }
+.src-claude { color: #d9a8ff; border-color: #d9a8ff44; }
+.src-bot { color: var(--ok); border-color: #5fd08a44; }
+.notice.changed { position: sticky; top: 72px; z-index: 5; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border: 1px solid #ffd16655; background: #1f1810f2; box-shadow: 0 12px 30px -18px #000; }
+.notice.changed[hidden] { display: none; }
+.notice.changed > span { flex: 1 1 260px; }
+/* „Z GitHuba” in Wersje launchera: the installer GitHub Actions built, straight onto the server */
+.gh-box { display: grid; gap: 6px; padding: 10px 12px; border: 1px dashed #ffd16655; border-radius: var(--radius-m); background: #ffd16608; }
+.gh-box .row { gap: 10px; flex-wrap: wrap; align-items: center; }
+.gh-box .grow { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.gh-box p { margin: 0; }
+@media (max-width: 560px) {
+  .journal-card .row > .muted { display: none; }
+  .ai-facts li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ai-facts li > b { grid-column: 1; }
+  .ai-facts li > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .journal li { grid-template-columns: auto minmax(0, 1fr); }
+  .journal li > :nth-child(3) { grid-column: 2; justify-self: start; }
+}

@@ -13,13 +13,17 @@
     (children || []).forEach(function (c) { if (c) node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return node;
   }
+  // One control room with Hammer AI (/agent): every request says which browser tab sent it – the shared „Dziennik zmian”
+  // (src/web/activity.js) then knows this tab made the change and does not refresh it twice.
+  var TAB = 'p' + Math.random().toString(36).slice(2, 12);
   function api(method, route, body) {
-    var options = { method: method, credentials: 'same-origin', headers: { accept: 'application/json' } };
+    var options = { method: method, credentials: 'same-origin', headers: { accept: 'application/json', 'x-hs-tab': TAB, 'x-hs-from': 'panel' } };
     if (body !== undefined) { options.headers['content-type'] = 'application/json'; options.body = JSON.stringify(body); }
     return fetch('/api/admin/' + route, options).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.status === 401) signedOut();
         if (!res.ok) throw Object.assign(new Error(data.error || 'Coś poszło nie tak. Spróbuj ponownie.'), { status: res.status, data: data });
+        if (method !== 'GET' && typeof dirty === 'object') dirty[current] = false; // saved – what was typed is on the server now
         return data;
       });
     });
@@ -85,7 +89,12 @@
 
   // ── Tabs ──
   var loaders = {};
+  var current = 'pulpit';
+  var dirty = {}; // a tab whose form someone is filling in – a change made elsewhere does not wipe it, it asks first
   function show(tab) {
+    current = tab;
+    dirty[tab] = false;
+    $('changed').hidden = true;
     document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
     // On a phone the tabs scroll sideways in their own strip: the open one moves to its middle (the strip only, never the page).
     var strip = document.querySelector('.tabs');
@@ -96,6 +105,76 @@
     if (loaders[tab]) loaders[tab]().catch(oops);
   }
   document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.tab); }); });
+  document.querySelectorAll('.tab').forEach(function (section) {
+    section.addEventListener('input', function () { dirty[section.id.slice(4)] = true; });
+  });
+
+  // ── „Dziennik zmian”: the panel and Hammer AI are one – a change made elsewhere (Hammer AI, another admin, Claude Code)
+  // shows up here within seconds: a short note, the list on the Pulpit, and the open tab it touched loads again ──
+  var SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
+  var AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', roadmap: 'plany', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
+  var journalRev = null;
+  var journalItems = [];
+  function bold(text, parent) {
+    String(text).split(/(\*\*[^*]+\*\*)/g).forEach(function (part) {
+      if (/^\*\*[^*]+\*\*$/.test(part)) parent.appendChild(el('b', { text: part.slice(2, -2) }));
+      else if (part) parent.appendChild(document.createTextNode(part));
+    });
+    return parent;
+  }
+  function renderJournal() {
+    var list = $('journal');
+    if (!list) return;
+    list.textContent = '';
+    journalItems.slice(0, 12).forEach(function (i) {
+      var tab = AREA_TAB[i.area];
+      var go = i.area === 'tasks' ? el('a', { class: 'small', href: '/agent#claude', text: 'Hammer AI →' }) : i.area === 'bot' ? el('a', { class: 'small', href: '/agent#bot', text: 'Hammer AI →' }) : tab && tab !== 'pulpit' ? el('button', { class: 'link small', type: 'button', text: 'otwórz →', onclick: function () { show(tab); } }) : null;
+      list.appendChild(el('li', { class: 'j-' + i.source }, [
+        el('span', { class: 'src src-' + i.source, text: SOURCE_LABEL[i.source] || i.source }),
+        el('div', { class: 'j-body' }, [bold(i.text, el('div', { class: 'j-text' })), el('span', { class: 'muted small', text: [i.by && i.by.name, when(i.at)].filter(Boolean).join(' · ') })]),
+        go,
+      ]));
+    });
+    if (!journalItems.length) list.appendChild(el('li', { class: 'muted small empty', text: 'Jeszcze nic się nie zmieniło – tu pojawi się każda zmiana z panelu i z Hammer AI.' }));
+  }
+  /** A change made elsewhere touched the open tab: load it again – unless someone is typing there, then ask. */
+  function touched(tab, item) {
+    if (tab !== current || !loaders[tab]) return;
+    var section = $('tab-' + tab);
+    var typing = dirty[tab] || (section && section.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+    if (typing || document.querySelector('dialog[open]')) {
+      $('changed-text').textContent = (SOURCE_LABEL[item.source] || 'Ktoś') + (item.by && item.by.name ? ' (' + item.by.name + ')' : '') + ': nowa zmiana w tej zakładce. Twoje wpisane dane zostały – odśwież, gdy skończysz.';
+      $('changed').hidden = false;
+      return;
+    }
+    loaders[tab]().catch(oops);
+  }
+  function watchJournal() {
+    api('GET', 'activity' + (journalRev === null ? '?limit=12' : '?since=' + journalRev + '&limit=20')).then(function (a) {
+      var first = journalRev === null;
+      journalRev = a.rev;
+      if (first || a.reset) {
+        journalItems = a.items;
+        renderJournal();
+        return;
+      }
+      if (!a.items.length) return;
+      journalItems = a.items.concat(journalItems).slice(0, 30);
+      renderJournal();
+      var fresh = a.items.filter(function (i) { return i.tab !== TAB; });
+      if (!fresh.length) return;
+      toast((SOURCE_LABEL[fresh[0].source] || 'Panel') + (fresh[0].by && fresh[0].by.name ? ' (' + fresh[0].by.name + ')' : '') + ': ' + fresh[0].text.replace(/\*\*/g, ''));
+      var tabs = {};
+      fresh.forEach(function (i) { if (AREA_TAB[i.area]) tabs[AREA_TAB[i.area]] = i; });
+      Object.keys(tabs).forEach(function (tab) { touched(tab, tabs[tab]); });
+      if (tabs.messages || tabs.wiadomosci || fresh.some(function (i) { return i.area === 'messages' || i.area === 'community'; })) pollUnread();
+    }).catch(function () { /* the next tick tries again */ });
+  }
+  $('changed-reload').addEventListener('click', function () {
+    $('changed').hidden = true;
+    dirty[current] = false;
+    if (loaders[current]) loaders[current]().catch(oops);
+  });
 
   // ── Pulpit ──
   function chart(id, days) {
@@ -131,8 +210,41 @@
       })
       .catch(function () { /* the card just stays hidden */ });
   }
+  // „Hammer AI” on the Pulpit (owner, Hammer Launcher's site): the bot, Claude Code's tasks, players' reports – one look
+  function aiPulpit() {
+    var card = $('ai-pulpit');
+    if (!card || !me || me.level !== 'owner') return;
+    fetch('/api/agent/live', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (v) {
+        if (!v) return;
+        card.hidden = false;
+        var tasks = v.tasks || [];
+        var proposals = tasks.filter(function (t) { return t.state === 'proposal'; });
+        var open = tasks.filter(function (t) { return ['queued', 'working', 'proposal', 'approved'].indexOf(t.state) >= 0; });
+        var r = v.reports || {};
+        var bot = v.bot || {};
+        $('ai-badge').className = 'pill ' + (proposals.length ? 'warn' : 'ok');
+        $('ai-badge').textContent = proposals.length ? proposals.length + ' czeka na Twoją zgodę' : 'nic nie czeka';
+        var list = $('ai-facts');
+        list.textContent = '';
+        var fact = function (label, value, href, state) {
+          list.appendChild(el('li', { class: state ? 'f-' + state : '' }, [el('span', { text: label }), el('b', { text: value }), href ? el('a', { class: 'small', href: href, text: '→' }) : el('span')]));
+        };
+        fact('Bot na serwerze', bot.current ? bot.current.short + ' – ' + bot.current.message : 'wersja nieznana (wgrana z ZIP-a)', '/agent#bot', '');
+        fact('Claude Code', open.length ? open.length + ' otwarte · ' + proposals.length + ' z planem do zatwierdzenia' : 'brak otwartych zadań', '/agent#claude', proposals.length ? 'warn' : '');
+        proposals.slice(0, 3).forEach(function (t) { fact('  ' + t.id, t.text.split('\n')[0].slice(0, 90), '/agent#claude', 'warn'); });
+        fact('Zgłoszenia graczy (24 h)', (r.total || 0) + (r.alerts && r.alerts.length ? ' · ⚠ ' + r.alerts.length + ' alarm(y)' : '') + (r.topics && r.topics[0] ? ' · najczęściej: ' + r.topics[0].label : ''), '/agent#gracze', r.alerts && r.alerts.length ? 'warn' : '');
+        var svc = (v.services && v.services.list) || [];
+        var down = svc.filter(function (x) { return x.state === 'down' || x.state === 'degraded'; });
+        var known = svc.some(function (x) { return x.state === 'ok' || x.state === 'down' || x.state === 'degraded'; });
+        fact('Usługi', down.length ? down.map(function (x) { return x.label; }).join(', ') : known ? 'działają' : 'pierwsze sprawdzenie za chwilę', '/status', down.length ? 'bad' : known ? 'ok' : '');
+      })
+      .catch(function () { /* the card stays hidden */ });
+  }
   loaders.pulpit = function () {
     premierePulpit();
+    aiPulpit();
     return api('GET', 'overview').then(function (o) {
       currency = o.orders.currency;
       var stats = $('stats');
@@ -402,8 +514,64 @@
         if (rel.notes) list.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'muted small' }, [el('div', { class: 'body', text: rel.notes })])]));
       });
       if (!r.list.length) list.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'empty', text: 'Nie opublikowano jeszcze żadnej wersji – przycisk „Pobierz” na stronie jest wyłączony.' })]));
+      if (r.canEdit) ghBox();
     });
   };
+  // ── „Z GitHuba” (owner, Hammer Launcher's site): the installer GitHub Actions built goes straight onto the server –
+  // the same job as Hammer AI's „Instalator z GitHuba” (/api/agent/bot/installer), the panel only shows how far it is ──
+  function agentApi(method, route, body) {
+    var options = { method: method, credentials: 'same-origin', headers: { accept: 'application/json', 'x-hs-tab': TAB, 'x-hs-from': 'panel' } };
+    if (body !== undefined) { options.headers['content-type'] = 'application/json'; options.body = JSON.stringify(body); }
+    return fetch('/api/agent/' + route, options).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error(data.error || 'Błąd ' + res.status);
+        return data;
+      });
+    });
+  }
+  var ghBuilt = null;
+  var ghBusy = false;
+  function ghBox() {
+    var box = $('gh-box');
+    if (!box || !me || me.level !== 'owner' || ghBusy) return;
+    agentApi('GET', 'bot').then(function (b) {
+      box.hidden = false;
+      ghBuilt = b.built && !b.built.error ? b.built : null;
+      var info = $('gh-info');
+      if (!b.installer) info.textContent = 'wymaga GITHUB_TOKEN w .env bota (token tylko do odczytu „Actions”) – do tego czasu wgraj plik z komputera.';
+      else if (b.built && b.built.error) info.textContent = 'GitHub: ' + b.built.error;
+      else if (ghBuilt) info.textContent = 'zbudowany instalator: commit ' + ghBuilt.sha + ' · ' + when(ghBuilt.at) + (ghBuilt.size ? ' · ' + megabytes(ghBuilt.size) : '') + (b.release ? ' · na stronie: ' + b.release.version : '');
+      else info.textContent = 'GitHub nie ma jeszcze instalatora dla tej gałęzi (albo wygasł po 90 dniach).';
+      $('gh-fetch').hidden = !ghBuilt;
+      if (b.installerJob && b.installerJob.state === 'running') follow(); // started in Hammer AI or another tab
+    }).catch(function () { box.hidden = true; });
+  }
+  function follow() {
+    ghBusy = true;
+    $('gh-fetch').disabled = true;
+    var step = $('gh-step');
+    step.hidden = false;
+    var tick = function () {
+      agentApi('GET', 'bot/job').then(function (j) {
+        var job = j.installer;
+        if (job && job.state === 'running') { step.textContent = '⏳ ' + job.step; return setTimeout(tick, 1500); }
+        ghBusy = false;
+        $('gh-fetch').disabled = false;
+        if (!job || job.state !== 'done') { step.textContent = '✗ ' + ((job && job.error) || 'Nie udało się.'); return; }
+        var exe = (job.result.files || []).filter(function (f) { return /\.exe$/.test(f); })[0];
+        step.textContent = '✓ Na serwerze: ' + job.result.files.join(', ') + ' – wybierz go niżej w „2. Opublikuj wersję”.';
+        loaders.wersje().then(function () {
+          if (exe) { $('release-file').value = exe; $('release-version').value = ''; guessVersion(); }
+          ghBox();
+        }).catch(oops);
+      }).catch(function () { setTimeout(tick, 3000); });
+    };
+    setTimeout(tick, 800);
+  }
+  if ($('gh-fetch')) $('gh-fetch').addEventListener('click', function () { // (the shop's site has no such box)
+    if (!ghBuilt || ghBusy) return;
+    agentApi('POST', 'bot/installer', { id: ghBuilt.id }).then(follow).catch(oops);
+  });
   function guessVersion() {
     var m = /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+?)?)\.exe$/.exec($('release-file').value || '');
     if (m && !$('release-version').value) $('release-version').value = m[1];
@@ -1722,6 +1890,9 @@
     show(loaders[wanted] ? wanted : 'pulpit');
     pollUnread();
     setInterval(pollUnread, 60000);
+    watchJournal();
+    setInterval(function () { if (!document.hidden) watchJournal(); }, 6000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) watchJournal(); });
   }).catch(function (err) {
     $('gate-text').textContent = err.status === 401 ? 'Zaloguj się kontem Discord, które jest właścicielem albo administratorem naszego serwera Discord.' : err.message;
     $('gate-login').hidden = err.status !== 401;

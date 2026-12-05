@@ -7,7 +7,13 @@
  *
  *   /api/agent/inbox, /api/agent/report      the agent's (Claude Code's) side – its own token (src/web/agent.js)
  *   GET    me          → { user, ai { ready, label, problem }, claude { wake, inbox }, site }
- *   GET    live        → the dashboard: services, players' reports (24 h), launcher numbers, Minecraft, CI, tasks
+ *   GET    live        → the dashboard: services, players' reports (24 h), launcher numbers (+ 14 days), Minecraft, CI,
+ *                         tasks, repo, panel (what the admin panel holds now: alert, season, news, release, Hammer+…)
+ *                         and activity (the shared „Dziennik zmian”, src/web/activity.js)
+ *   GET    reports?hours=24|168 → players' reports: topics, alerts and the newest anonymised excerpts
+ *   GET    bot         → the bot on the server, GitHub (new commits), the installer GitHub built, the site's version
+ *   GET    bot/job     → how far a deploy / the installer is;  POST bot/deploy | bot/rollback | bot/restart | bot/installer
+ *   GET    premiere    → the premiere switch;  POST premiere/lock | premiere/open
  *   GET    chat        → { messages }
  *   POST   chat        { text } → the bot's AI answers with live data → { messages, answer { text, drafts } }
  *   DELETE chat        → { messages: [] }
@@ -20,6 +26,10 @@
  *     it drafts a task (przygotuj_zadanie), and the owner sends the draft with one click.
  *   - Claude Code (minutes, on the owner's Claude plan): works on the repository – a plan first, a change only after
  *     the owner's „Zatwierdź” (the task's states: src/web/agent.js).
+ *
+ * One control room with the admin panel: Hammer AI's page uses the panel's own API for the panel's work (cards in the
+ * conversation, the premiere), both pages send X-HS-Tab / X-HS-From, and every change lands in the shared „Dziennik
+ * zmian” both of them poll – a change made in one shows up in the other within seconds (src/web/activity.js).
  *
  * What players wrote (the anonymised excerpts) is data for both: the quick AI's prompt says so, and the only thing it
  * can do is a draft the owner reads before sending. Contact messages, e-mails, names and orders never reach the AI –
@@ -227,16 +237,55 @@ function numbers(now, h) {
     plusActive: h.plusActive?.() ?? null,
     unreadMessages: store.unreadMessages(),
     galleryWaiting: community.overview().pending,
+    // the last 14 days, day by day (the panel's Pulpit has the same charts)
+    days: { downloads: require('./admin').series(st.downloads, 14, undefined, now), starts: require('./admin').series(st.launches, 14, (v) => v?.unique ?? 0, now) },
   };
 }
 
-const claudeInfo = () => ({ wake: Boolean(agent.fireTarget()), inbox: Boolean(agent.inboxToken()) });
+/**
+ * The admin panel at a glance (the same data the panel's tabs show): the alert bar, the seasonal look, news, the
+ * release, the Hammer+ price list, the last Discord announcement, what waits (messages, pictures) – each with its tab.
+ */
+function panelSummary(h, now = Date.now()) {
+  const alert = store.getAlert(now);
+  const saved = store.getSeason();
+  const news = store.newsList();
+  const rel = store.currentRelease();
+  const ann = store.announcementList().find((a) => !a.deletedAt) ?? null;
+  const count = (fn) => {
+    try {
+      const list = fn();
+      return Array.isArray(list) ? list.length : null;
+    } catch {
+      return null;
+    }
+  };
+  return {
+    alert: alert ? { text: alert.text, level: alert.level, until: alert.until ?? null, at: alert.at ?? null } : null,
+    season: { mode: saved.mode, current: require('../lib/season').current(saved.mode, now), at: saved.at },
+    news: { count: news.length, latest: news[0] ? { title: news[0].title, at: news[0].at } : null },
+    release: rel ? { version: rel.version, at: rel.at, downloads: rel.downloads ?? 0, count: store.releases().length } : null,
+    plus: { plans: store.plusPlans().map((p) => ({ name: p.name, days: p.days, price: p.price })), currency: h.currency?.() ?? 'eur', active: h.plusActive?.() ?? null },
+    announcement: ann ? { title: ann.title, at: ann.at, url: ann.url ?? null } : null,
+    messages: store.unreadMessages(),
+    gallery: community.overview().pending,
+    featured: count(() => h.featured?.list?.()),
+    partners: count(() => h.partners?.list?.()),
+  };
+}
+
+const claudeInfo = () => ({ wake: Boolean(agent.fireTarget()), inbox: Boolean(agent.inboxToken()), budget: agent.wakeBudget() });
 const aiInfo = () => ({ ready: ai.configured(), label: ai.label(), problem: ai.problem() });
 
 function live(h, now = Date.now()) {
   const r = reports(now);
   delete r.signals;
-  return { at: now, services: services(now), reports: r, launcher: numbers(now, h), minecraft: minecraft.peek(), ci: ci.peek(), tasks: agent.tasks(), claude: claudeInfo(), ai: aiInfo(), bot: botInfo(), ...premiereView(h) };
+  return {
+    at: now, services: services(now), reports: r, launcher: numbers(now, h), minecraft: minecraft.peek(), ci: ci.peek(), tasks: agent.tasks(), claude: claudeInfo(), ai: aiInfo(), bot: botInfo(), ...premiereView(h),
+    repo: REPO(),
+    panel: panelSummary(h, now), // the admin panel at a glance
+    activity: require('./activity').since(null, { owner: true, limit: 40 }), // „Dziennik zmian” – shared with the panel
+  };
 }
 
 /* ── the quick AI ── */
@@ -536,6 +585,13 @@ async function api(req, res, url, h) {
       return ok({ user: { id: user.id, name: user.name ?? user.username, avatar: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=64` : null }, ai: aiInfo(), claude: claudeInfo(), site: site || null });
     }
     if (method === 'GET' && route === 'live') return ok(live(h));
+    // the players' reports in detail (the page's „Gracze” tab): topics, alerts, outages and the excerpts, newest first
+    if (method === 'GET' && route === 'reports') {
+      const hours = Math.min(336, Math.max(1, Math.round(Number(url.searchParams.get('hours')) || 24)));
+      const r = reports(Date.now(), hours);
+      r.signals = [...r.signals].sort((a, b) => b.at - a.at).slice(0, 80).map((x) => ({ at: x.at, source: x.source, topic: x.topicLabel, excerpt: x.excerpt ?? null, launcher: x.launcher ?? null, game: x.game ?? null, os: x.os ?? null }));
+      return ok(r);
+    }
     if (route === 'chat') {
       if (method === 'GET') return ok({ messages: agent.chatList() });
       if (method === 'DELETE') {
@@ -567,7 +623,15 @@ async function api(req, res, url, h) {
       } catch (err) {
         github = { error: err.message };
       }
-      return ok({ ...botInfo(), github, installerJob: jobView('installer') });
+      let built = null;
+      if (artifacts.ready()) {
+        try {
+          built = await artifacts.latest();
+        } catch (err) {
+          built = { error: err.message };
+        }
+      }
+      return ok({ ...botInfo(), github, installerJob: jobView('installer'), built, release: store.currentRelease() ? { version: store.currentRelease().version, at: store.currentRelease().at } : null });
     }
     if (route === 'bot/job' && method === 'GET') return ok({ deploy: jobView('deploy'), installer: jobView('installer') });
     if (method === 'POST' && route === 'bot/deploy') {

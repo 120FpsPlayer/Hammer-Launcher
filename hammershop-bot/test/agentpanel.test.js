@@ -146,7 +146,8 @@ test('only the owner gets in: the page, its API, and a change only from the page
   const me = await page('GET', 'me');
   assert.equal(me.status, 200);
   assert.equal(me.headers.get('cache-control'), 'no-store');
-  assert.deepEqual([me.body.user.name, me.body.ai.ready, me.body.claude], ['Szef', false, { wake: true, inbox: true }]);
+  assert.deepEqual([me.body.user.name, me.body.ai.ready, me.body.claude.wake, me.body.claude.inbox], ['Szef', false, true, true]);
+  assert.deepEqual(me.body.claude.budget, { owner: { used: 0, max: 40 }, alerts: { used: 0, max: 6 } }, 'how many wake-ups are left today');
   // A change without the page's own Origin is refused – also for the owner.
   assert.equal((await page('POST', 'tasks', { body: { text: 'Zrób coś' }, origin: null })).status, 403);
   assert.equal((await page('POST', 'tasks', { body: { text: 'Zrób coś' }, origin: 'https://evil.example' })).status, 403);
@@ -291,5 +292,65 @@ test('without the token Claude Code\'s side does not exist; without the wake-up 
   const made = await page('POST', 'tasks', { body: { text: 'Popraw literówkę na stronie' } });
   assert.deepEqual([made.body.task.state, made.body.wake], ['queued', { fired: false, reason: 'off', session: null }]);
   assert.equal(fires.length, 0);
-  assert.deepEqual((await page('GET', 'me')).body.claude, { wake: false, inbox: false });
+  const off = (await page('GET', 'me')).body.claude;
+  assert.deepEqual([off.wake, off.inbox], [false, false]);
+});
+
+test('one control room: a change in the panel shows in Hammer AI and back – the shared „Dziennik zmian”', async () => {
+  fresh();
+  const admin = (method, route, opts) => call(method, `/api/admin/${route}`, opts);
+  const start = (await admin('GET', 'activity')).body;
+  assert.equal(typeof start.rev, 'number');
+  // The panel (its own browser tab) turns the alert on → the journal says who, where, from which tab.
+  const panelTab = { 'x-hs-tab': 'pTab12345678', 'x-hs-from': 'panel' };
+  assert.equal((await admin('PUT', 'alert', { body: { level: 'info', text: 'Premiera jutro o 20:00' }, headers: panelTab })).status, 200);
+  const one = (await admin('GET', `activity?since=${start.rev}`)).body;
+  assert.equal(one.rev, start.rev + 1);
+  assert.equal(one.items.length, 1);
+  assert.deepEqual([one.items[0].area, one.items[0].source, one.items[0].tab, one.items[0].by.id, one.items[0].by.name], ['alert', 'panel', 'pTab12345678', OWNER.id, 'Szef']);
+  assert.ok(!one.items[0].text.includes('<@'), 'the mention became `by`');
+  // Hammer AI's page sees the same state and the same journal at once.
+  const live = (await page('GET', 'live')).body;
+  assert.equal(live.panel.alert.text, 'Premiera jutro o 20:00');
+  assert.equal(live.activity.rev, one.rev);
+  assert.equal(live.activity.items[0].area, 'alert');
+  assert.equal(live.repo, '120FpsPlayer/Hammer-Launcher');
+  assert.ok(Array.isArray(live.launcher.days.downloads), 'the 14 days for the charts');
+  // Hammer AI changes the same thing through the panel's API → „Hammer AI” in the panel's journal.
+  await admin('DELETE', 'alert', { headers: { 'x-hs-tab': 'aTab12345678', 'x-hs-from': 'agent' } });
+  const two = (await admin('GET', `activity?since=${one.rev}`)).body;
+  assert.deepEqual([two.items[0].source, two.items[0].area, two.items[0].tab], ['agent', 'alert', 'aTab12345678']);
+  assert.equal((await page('GET', 'live')).body.panel.alert, null);
+  // Claude Code's report lands there too – the owner sees it, the panel's admins do not (the owner's own work).
+  const task = (await page('POST', 'tasks', { body: { text: 'Popraw literówkę w stopce' } })).body.task;
+  assert.equal((await claude('POST', 'report', { task: task.id, state: 'proposal', text: 'Plan: jedna linijka w layout.html' })).status, 200);
+  const three = (await admin('GET', `activity?since=${two.rev}`)).body;
+  const report = three.items.find((i) => i.source === 'claude');
+  assert.ok(report, 'Claude Code in the journal');
+  assert.equal(report.area, 'tasks');
+  assert.match(report.text, new RegExp(task.id));
+  const theirs = (await admin('GET', `activity?since=${two.rev}`, { who: 'admin' })).body;
+  assert.equal(theirs.items.filter((i) => i.area === 'tasks').length, 0, 'the admins do not see the owner\'s tasks');
+  assert.ok(theirs.rev >= three.rev);
+  // A revision from another data folder → the newest items and reset; nobody outside the panel reads it.
+  const ahead = (await admin('GET', 'activity?since=999999&limit=2')).body;
+  assert.equal(ahead.reset, true);
+  assert.equal(ahead.items.length, 2);
+  assert.equal((await admin('GET', 'activity', { who: 'member' })).status, 403);
+  assert.equal((await admin('GET', 'activity', { who: null })).status, 401);
+});
+
+test('players\' reports in detail: topics, alerts and the newest excerpts – nothing personal', async () => {
+  fresh();
+  const now = Date.now();
+  agent.record({ source: 'ticket', text: 'Launcher się nie włącza, pisz na gracz@poczta.pl' }, { now: now - 2 * 3_600_000 });
+  agent.record({ source: 'report', kind: 'bug', text: 'Crash po wejściu na serwer', launcher: '1.0.1', game: '26.3', os: 'Windows 11' });
+  const day = await page('GET', 'reports?hours=24');
+  assert.equal(day.status, 200);
+  assert.equal(day.body.total, 2);
+  assert.equal(day.body.signals.length, 2);
+  assert.deepEqual([day.body.signals[0].launcher, day.body.signals[0].game, day.body.signals[0].os], ['1.0.1', '26.3', 'Windows 11'], 'newest first');
+  assert.ok(!JSON.stringify(day.body).includes('poczta.pl'));
+  assert.equal((await page('GET', 'reports?hours=1')).body.total, 1);
+  assert.equal((await page('GET', 'reports', { who: 'admin' })).status, 403);
 });

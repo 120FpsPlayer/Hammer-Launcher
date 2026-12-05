@@ -15,8 +15,12 @@
     });
     return node;
   }
+  /* One control room with the admin panel: every request says which browser tab sent it (X-HS-Tab) and that it is
+     Hammer AI (X-HS-From) – the shared „Dziennik zmian” then reads „Hammer AI”, and this tab does not refresh twice. */
+  const TAB = 'a' + Math.random().toString(36).slice(2, 12);
+  const HEADERS = () => ({ accept: 'application/json', 'x-hs-tab': TAB, 'x-hs-from': 'agent' });
   function api(method, route, body) {
-    const options = { method, credentials: 'same-origin', headers: { accept: 'application/json' } };
+    const options = { method, credentials: 'same-origin', headers: HEADERS() };
     if (body !== undefined) {
       options.headers['content-type'] = 'application/json';
       options.body = JSON.stringify(body);
@@ -330,7 +334,7 @@
   /* ── Panel cards: a change the AI prepared – the owner corrects the fields and clicks „Zrób to”. The page sends it to
      the admin panel's own API (/api/admin/…), with the panel's checks and log line; then the card turns into a note. ── */
   function adminApi(method, route, body) {
-    const options = { method, credentials: 'same-origin', headers: { accept: 'application/json' } };
+    const options = { method, credentials: 'same-origin', headers: HEADERS() };
     if (body !== undefined) {
       options.headers['content-type'] = 'application/json';
       options.body = JSON.stringify(body);
@@ -650,14 +654,6 @@
     card.append(head, ...body, status, error, el('div', { class: 'row' }, [go]));
     return card;
   }
-  /** The side card „Bot na serwerze”: the version, and the buttons that work without the AI. */
-  function renderBot(bot) {
-    if (!bot) return;
-    $('bot-badge').className = 'badge ' + (bot.current ? 'ok' : '');
-    $('bot-badge').textContent = bot.current ? bot.current.short : 'wersja z ZIP-a';
-    $('bot-note').textContent = bot.current ? bot.current.message + ' · wdrożona ' + fmtTime(bot.current.at) : 'Wersja nieznana – wgrana ręcznie. Pierwsze wdrożenie z tej strony ją zapamięta.';
-    $('bot-installer').hidden = !bot.installer;
-  }
   function sideCard(build) {
     const slot = $('bot-slot');
     slot.replaceChildren(el('p', { class: 'small muted', text: 'Sprawdzam…' }));
@@ -666,19 +662,8 @@
       .catch((err) => slot.replaceChildren(el('p', { class: 'small bad-text', text: err.message })));
   }
   function wireBot() {
-    $('bot-check').addEventListener('click', () =>
-      sideCard(() =>
-        api('GET', 'bot?fresh=1').then((b) => {
-          const g = b.github || {};
-          if (g.error) throw new Error(g.error);
-          if (g.upToDate) return el('p', { class: 'small', text: '✓ Bot działa na najnowszej wersji (' + g.latest.short + ').' });
-          if (!g.latest) return el('p', { class: 'small muted', text: 'Na GitHubie nie ma zmian bota.' });
-          return botCard({ kind: 'bot', op: 'deploy', sha: g.latest.sha, short: g.latest.short, pending: g.pending, unknown: g.unknown, restart: g.restart });
-        }),
-      ),
-    );
+    $('bot-check').addEventListener('click', checkBot);
     $('bot-restart').addEventListener('click', () => sideCard(() => Promise.resolve(botCard({ kind: 'bot', op: 'restart', restart: (lastLive && lastLive.bot && lastLive.bot.restart) || 'exit' }))));
-    $('bot-installer').addEventListener('click', () => ask('Pobierz najnowszy instalator launchera z GitHuba na serwer.'));
   }
   /** A button the AI prepared under its answer. */
   function actionCard(a) {
@@ -728,7 +713,7 @@
     if (box.dataset.key === key) return; // the same state: the form (and what the owner typed in it) stays
     box.dataset.key = key;
     if (p.locked && p.release) box.replaceChildren(startForm());
-    else if (p.locked) box.replaceChildren(el('p', { class: 'muted small', text: 'Najpierw wgraj instalator w Panelu admina → Wersje launchera – potem możesz wystartować.' }));
+    else if (p.locked) box.replaceChildren(el('p', { class: 'muted small', text: 'Najpierw instalator na stronę: zakładka „Bot i GitHub” → „Instalator z GitHuba” (albo Panel admina → Wersje launchera, także plik z komputera) – potem możesz wystartować.' }));
     else if (!p.openedAt) box.replaceChildren(lockButton());
     else box.replaceChildren();
     const sub = p.locked ? 'Premiera ' + (when || p.label || '') : p.openedAt ? 'Po premierze 🚀' : null;
@@ -741,6 +726,7 @@
       .then((data) => {
         const w = data.wake || {};
         toast('ok', w.fired ? 'Zadanie ' + data.task.id + ' wysłane – Claude Code już nad nim siedzi.' : 'Zadanie ' + data.task.id + ' zapisane. ' + wakeWhy(w.reason), 7000);
+        openDeck('claude');
         refresh();
         return data;
       })
@@ -765,14 +751,50 @@
       .catch((err) => toast('bad', err.message));
   }
   const WHO = { owner: 'Ty', claude: 'Claude Code' };
+  const STATE_WORD = { queued: 'zlecone', working: 'pracuje', proposal: 'plan', approved: 'zatwierdzone', done: 'zrobione', failed: 'nie wyszło', rejected: 'odrzucone', cancelled: 'anulowane' };
+  const OPEN_STATES = ['queued', 'working', 'proposal', 'approved'];
+  const STEPS = ['Zlecone', 'Plan', 'Zatwierdzone', 'Zrobione'];
+  let taskFilter = store.get('tasks') === 'all' ? 'all' : 'open';
+  const repoUrl = () => 'https://github.com/' + ((lastLive && lastLive.repo) || '120FpsPlayer/Hammer-Launcher');
+  /** How far the task got: 0 zlecone · 1 plan · 2 zatwierdzone · 3 zrobione (a closed one stops where it was). */
+  function stepOf(t) {
+    const was = (state) => t.log.some((l) => l.state === state);
+    if (t.state === 'done') return 3;
+    if (t.state === 'approved' || was('approved')) return 2;
+    if (t.state === 'proposal' || was('proposal')) return 1;
+    return 0;
+  }
+  function stepper(t) {
+    const at = stepOf(t);
+    const ended = ['failed', 'rejected', 'cancelled'].includes(t.state);
+    return el(
+      'ol',
+      { class: 'stepper' + (ended ? ' ended' : ''), 'aria-label': 'Postęp zadania' },
+      STEPS.map((label, i) => el('li', { class: i < at ? 'past' : i === at ? (ended ? 'stop' : t.state === 'done' ? 'past' : 'now') : '' }, [el('span', { text: label })])),
+    );
+  }
+  function nowLine(t) {
+    const c = (lastLive && lastLive.claude) || {};
+    if (t.state === 'queued') return 'Czeka na Claude Code – ' + (c.wake ? 'pobudka poszła, zaraz przyjdzie plan.' : 'weźmie je przy najbliższym przeglądzie (8:37 / 20:37).');
+    if (t.state === 'working') return 'Claude Code nad tym pracuje…';
+    if (t.state === 'proposal') return 'Plan jest gotowy – przeczytaj go i kliknij „Zatwierdź” albo „Odrzuć”.';
+    if (t.state === 'approved') return 'Zatwierdzone – Claude Code wprowadza zmiany, testuje i wysyła commit.';
+    if (t.state === 'done') return t.commit ? 'Zrobione – commit ' + t.commit.slice(0, 7) + '. Zmiany bota działają po wdrożeniu (Bot i GitHub → Sprawdź aktualizacje); launcher – po nowym instalatorze.' : 'Zrobione.';
+    if (t.state === 'failed') return 'Nie wyszło – powód w ostatnim wpisie Claude Code.';
+    if (t.state === 'rejected') return 'Odrzuciłeś propozycję.';
+    if (t.state === 'cancelled') return 'Anulowane.';
+    return t.stateLabel || t.state;
+  }
   function renderTasks(tasks) {
     const list = $('tasks');
+    const open = tasks.filter((t) => OPEN_STATES.includes(t.state));
+    const shown = taskFilter === 'all' ? tasks : open;
     list.replaceChildren();
-    if (!tasks.length) {
-      list.appendChild(el('li', { class: 'muted small', text: 'Brak zadań. Napisz wyżej, co zrobić – albo poproś Hammer AI o szkic.' }));
+    if (!shown.length) {
+      list.appendChild(el('li', { class: 'muted small empty-note', text: tasks.length ? 'Nic otwartego – wszystkie zadania są zamknięte (przełącz na „Wszystkie”).' : 'Brak zadań. Napisz wyżej, co zrobić – albo poproś Hammer AI o szkic.' }));
       return;
     }
-    tasks.slice(0, 12).forEach((t) => {
+    shown.slice(0, 20).forEach((t) => {
       const last = [...t.log].reverse().find((l) => l.who === 'claude');
       const actions = [];
       if (t.state === 'proposal') {
@@ -781,70 +803,313 @@
       } else if (['queued', 'working'].includes(t.state)) {
         actions.push(el('button', { type: 'button', class: 'btn small', text: 'Anuluj', onclick: () => taskAction(t, 'cancel') }));
       }
+      if (t.state === 'done' && t.commit) actions.push(el('button', { type: 'button', class: 'btn small primary', text: '🔄 Sprawdź wdrożenie bota', onclick: () => (openDeck('bot'), checkBot()) }));
+      if (t.commit) actions.push(el('a', { class: 'btn small', href: repoUrl() + '/commit/' + t.commit, target: '_blank', rel: 'noopener', text: 'Commit ' + t.commit.slice(0, 7) }));
       if (t.session) actions.push(el('a', { class: 'btn small', href: t.session, target: '_blank', rel: 'noopener', text: 'Rozmowa Claude Code' }));
+      const isOpen = OPEN_STATES.includes(t.state);
       list.appendChild(
         el('li', { class: 'task ' + t.state }, [
-          el('div', { class: 'head' }, [el('span', { class: 'id', text: t.id }), el('span', { class: 'state ' + t.state, text: t.stateLabel }), el('span', { class: 'muted right', text: ago(t.updatedAt) })]),
+          el('div', { class: 'head' }, [el('span', { class: 'id', text: t.id }), el('span', { class: 'state ' + t.state, text: t.stateLabel }), el('span', { class: 'muted', text: 'zlecone ' + fmtTime(t.at) }), el('span', { class: 'muted right', text: ago(t.updatedAt) })]),
+          stepper(t),
           el('div', { class: 'text', text: t.text }),
-          last ? el('div', { class: 'last' }, [el('b', { text: 'Claude Code: ' }), rich(last.text)]) : null,
-          t.commit ? el('div', { class: 'small muted', text: 'Commit ' + t.commit }) : null,
+          el('p', { class: 'now-line small' }, [el('b', { text: 'Teraz: ' }), nowLine(t)]),
+          last ? el('div', { class: 'last' }, [el('p', { class: 'last-head', text: (t.state === 'proposal' ? 'Plan Claude Code' : t.state === 'done' ? 'Wynik' : 'Claude Code') + ' · ' + fmtTime(last.at) }), rich(last.text)]) : null,
           actions.length ? el('div', { class: 'actions' }, actions) : null,
           t.log.length > 1
-            ? el('details', {}, [
-                el('summary', { text: 'Historia (' + t.log.length + ')' }),
-                el('ol', { class: 'log' }, t.log.map((l) => el('li', { class: l.who }, [el('b', { text: (WHO[l.who] || l.who) + ' · ' + fmtTime(l.at) + ': ' }), l.text]))),
+            ? el('details', isOpen ? { open: '' } : {}, [
+                el('summary', { text: 'Przebieg (' + t.log.length + ' wpisów)' }),
+                el(
+                  'ol',
+                  { class: 'log' },
+                  t.log.map((l) => el('li', { class: l.who }, [el('span', { class: 'log-head', text: (WHO[l.who] || l.who) + ' · ' + fmtTime(l.at) + (l.state ? ' · ' + (STATE_WORD[l.state] || l.state) : '') + (l.commit ? ' · ' + String(l.commit).slice(0, 7) : '') }), el('div', {}, [rich(l.text)])])),
+                ),
               ])
             : null,
         ]),
       );
     });
+    if (shown.length > 20) list.appendChild(el('li', { class: 'muted small empty-note', text: '… i ' + (shown.length - 20) + ' starszych.' }));
+  }
+  function renderClaude(live) {
+    const c = live.claude || {};
+    const tasks = live.tasks || [];
+    const proposals = tasks.filter((t) => t.state === 'proposal').length;
+    const open = tasks.filter((t) => OPEN_STATES.includes(t.state)).length;
+    $('claude-badge').className = 'badge ' + (proposals ? 'warn' : c.wake ? 'ok' : '');
+    $('claude-badge').textContent = proposals ? proposals + ' czeka na Ciebie' : c.wake ? 'połączony' : 'przeglądy 2× dziennie';
+    $('claude-note').textContent = c.wake
+      ? 'Zadanie od razu budzi Claude Code (Twój plan Claude). Najpierw dostajesz plan – kod zmienia się dopiero po „Zatwierdź”, a potem wdrażasz go w zakładce Bot i GitHub.'
+      : 'Pobudka nie jest ustawiona (AGENT_FIRE_URL / AGENT_FIRE_TOKEN w .env) – zadania Claude Code weźmie przy przeglądzie o 8:37 i 20:37.';
+    const b = c.budget || {};
+    const facts = [
+      ['Pobudka od razu', c.wake ? 'tak' : 'nie – tylko przeglądy', c.wake ? 'ok' : 'warn'],
+      ['Skrzynka (AGENT_INBOX_TOKEN)', c.inbox ? 'jest' : 'brak – Claude Code nie zobaczy zadań', c.inbox ? 'ok' : 'bad'],
+      ['Pobudki dziś (Twoje / alarmy)', b.owner ? b.owner.used + ' z ' + b.owner.max + ' · ' + b.alerts.used + ' z ' + b.alerts.max : '–', b.owner && b.owner.used >= b.owner.max ? 'warn' : ''],
+      ['Przeglądy automatyczne', 'codziennie 8:37 i 20:37', ''],
+      ['Zadania otwarte / czeka na Ciebie', open + ' / ' + proposals, proposals ? 'warn' : ''],
+    ];
+    $('claude-facts').replaceChildren(...facts.map((f) => el('li', { class: f[2] ? 'f-' + f[2] : '' }, [el('span', { text: f[0] }), el('b', { text: f[1] })])));
+    renderTasks(tasks);
+    setCount('count-claude', proposals, true);
+  }
+  function setCount(id, n, hot) {
+    const node = $(id);
+    if (!node) return;
+    node.hidden = !n;
+    node.textContent = n ? String(n) : '';
+    node.classList.toggle('hot', Boolean(hot && n));
+  }
+
+  /* ── the deck: Przegląd · Claude Code · Gracze · Panel admina · Bot i GitHub ── */
+  const DECKS = ['przeglad', 'claude', 'gracze', 'panel', 'bot'];
+  let deck = 'przeglad';
+  function openDeck(name, { focus = false } = {}) {
+    if (!DECKS.includes(name)) name = 'przeglad';
+    deck = name;
+    document.querySelectorAll('.deck-tabs [data-deck]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.deck === name)));
+    DECKS.forEach((d) => ($('deck-' + d).hidden = d !== name));
+    store.set('deck', name);
+    try {
+      history.replaceState(null, '', '#' + name);
+    } catch (e) {
+      /* fine */
+    }
+    if (name === 'gracze') loadReports();
+    if (name === 'bot') loadBot();
+    if (focus) {
+      const tab = document.querySelector('.deck-tabs [data-deck="' + name + '"]');
+      if (tab) tab.focus();
+    }
+  }
+
+  /* ── the strip: the six things that matter right now – each opens its part ── */
+  const SERVICE = { ok: 'działa', degraded: 'wolno', down: 'awaria', unknown: 'brak danych' };
+  function tile(label, value, sub, state, target) {
+    return el('button', { type: 'button', class: 'tile ' + (state || ''), onclick: () => openDeck(target, { focus: true }) }, [el('span', { class: 'tile-label', text: label }), el('b', { text: value }), el('span', { class: 'tile-sub', text: sub || '' })]);
+  }
+  function renderStrip(live) {
+    const s = live.services || { list: [] };
+    const down = s.list.filter((x) => x.state === 'down').map((x) => x.label);
+    const slow = s.list.filter((x) => x.state === 'degraded').map((x) => x.label);
+    const known = s.list.some((x) => x.state !== 'unknown');
+    const p = live.premiere || {};
+    const n = live.launcher || {};
+    const r = live.reports || {};
+    const tasks = live.tasks || [];
+    const proposals = tasks.filter((t) => t.state === 'proposal').length;
+    const panel = live.panel || {};
+    const waiting = proposals + (panel.messages || 0) + (panel.gallery || 0);
+    const bot = live.bot || {};
+    const when = countdown(p);
+    $('strip').replaceChildren(
+      tile('Usługi', !known ? '…' : down.length ? 'awaria' : slow.length ? 'utrudnienia' : 'działają', down.concat(slow).join(', ') || 'Microsoft · Mojang · Modrinth · Fabric', !known ? '' : down.length ? 'bad' : slow.length ? 'warn' : 'ok', 'przeglad'),
+      tile('Premiera', p.locked ? when || p.label || 'zablokowane' : p.openedAt ? 'wystartowała' : 'otwarte', p.locked ? 'pobieranie czeka na start' : p.openedAt ? 'od ' + fmtTime(p.openedAt) : 'bez blokady', p.locked ? 'warn' : p.openedAt ? 'ok' : '', 'przeglad'),
+      tile('Launcher', n.release ? n.release : 'brak wersji', (n.downloadsToday || 0) + ' pobrań dziś · ' + (n.playing || 0) + ' w grze', n.release ? '' : 'bad', 'panel'),
+      tile('Zgłoszenia 24 h', String(r.total || 0), r.alerts && r.alerts.length ? '⚠ ' + r.alerts.length + ' alarm(y)' : r.topics && r.topics[0] ? 'najczęściej: ' + r.topics[0].label : 'cisza', r.alerts && r.alerts.length ? 'warn' : '', 'gracze'),
+      tile('Bot', bot.current ? bot.current.short : 'z ZIP-a', bot.current ? 'wdrożony ' + ago(bot.current.at) : 'wersja nieznana', '', 'bot'),
+      tile('Czeka na Ciebie', String(waiting), [proposals ? proposals + ' plan(y)' : '', panel.messages ? panel.messages + ' wiad.' : '', panel.gallery ? panel.gallery + ' zdjęć' : ''].filter(Boolean).join(' · ') || 'nic', waiting ? 'warn' : 'ok', proposals ? 'claude' : 'panel'),
+    );
+  }
+
+  /* ── Przegląd ── */
+  function miniChart(id, days) {
+    const box = $(id);
+    if (!box) return;
+    const list = days || [];
+    const max = Math.max(1, ...list.map((d) => d.value || 0));
+    box.replaceChildren(
+      ...list.map((d) => {
+        const bar = el('i');
+        bar.style.height = Math.max(2, Math.round(((d.value || 0) / max) * 100)) + '%';
+        return el('div', { class: 'mc-bar', title: d.day + ': ' + (d.value || 0) }, [bar]);
+      }),
+    );
+  }
+  function renderOverview(live) {
+    const s = live.services || { list: [] };
+    const overall = s.list.length && s.list.every((x) => x.state === 'unknown') ? 'unknown' : s.overall; // (before the first checks)
+    $('services-badge').className = 'badge ' + (overall === 'ok' ? 'ok' : overall === 'down' ? 'bad' : overall === 'degraded' ? 'warn' : '');
+    $('services-badge').textContent = overall === 'ok' ? 'wszystko działa' : overall === 'down' ? 'awaria' : overall === 'degraded' ? 'utrudnienia' : 'brak danych';
+    $('services').replaceChildren(...s.list.map((x) => el('li', {}, [el('span', { class: 'dot ' + x.state }), el('span', { class: 'grow', text: x.label }), el('span', { class: 'muted small', text: (SERVICE[x.state] || x.state) + (x.since && x.state !== 'ok' ? ' od ' + fmtTime(x.since) : '') })])));
+    const n = live.launcher || {};
+    const num = (value, label) => el('div', { class: 'num' }, [el('b', { text: value === null || value === undefined ? '–' : String(value) }), el('span', { text: label })]);
+    $('nums').replaceChildren(num(n.downloadsToday, 'pobrania dziś'), num(n.downloads7, 'pobrania 7 dni'), num(n.playing, 'teraz w grze'), num(n.startsToday, 'uruchomienia dziś'), num(n.starts7, 'uruch. 7 dni'), num(n.plusActive, 'Hammer+ aktywne'));
+    miniChart('chart-downloads', n.days && n.days.downloads);
+    miniChart('chart-starts', n.days && n.days.starts);
+    $('nums-more').textContent = ['Wersja na stronie: ' + (n.release || '–'), 'konta na stronie: ' + (n.accounts ?? '–')].join(' · ');
+    renderJournal($('journal-short'), ((live.activity && live.activity.items) || []).slice(0, 6), true);
+  }
+
+  /* ── Gracze ── */
+  let reportHours = Number(store.get('hours')) === 168 ? 168 : 24;
+  let reportsAt = 0;
+  function loadReports(force) {
+    if (!force && Date.now() - reportsAt < 15000) return;
+    reportsAt = Date.now();
+    api('GET', 'reports?hours=' + reportHours)
+      .then(renderReports)
+      .catch((err) => $('excerpts').replaceChildren(el('li', { class: 'small bad-text', text: err.message })));
+  }
+  const barOf = (share) => {
+    const i = el('i');
+    i.style.width = Math.max(3, Math.round(share * 100)) + '%';
+    return i;
+  };
+  const SOURCE_WORD = { ticket: 'ticket', report: 'launcher', launcher: 'launcher', status: 'status' };
+  function renderReports(r) {
+    $('reports-total').textContent = r.total ? r.total + ' zgłoszeń · ' + (r.hours === 168 ? '7 dni' : '24 h') : 'Tematy';
+    const box = $('reports');
+    box.replaceChildren();
+    if (!r.total) box.appendChild(el('p', { class: 'muted small', text: 'Cisza – nikt nie zgłaszał problemów w tym czasie.' }));
+    else {
+      const max = Math.max(1, ...r.topics.map((t) => t.count));
+      box.appendChild(el('ul', { class: 'topics bars' }, r.topics.map((t) => el('li', {}, [el('span', { class: 'grow', text: t.label }), el('span', { class: 'bar-track' }, [barOf(t.count / max)]), el('b', { text: String(t.count) })]))));
+    }
+    if (r.alerts && r.alerts.length) box.appendChild(el('ul', { class: 'alerts' }, r.alerts.map((a) => el('li', { text: '⚠ ' + a.label + ' – ' + a.count + ' zgłoszeń w ' + a.minutes + ' min · ' + fmtTime(a.at) + (a.fired ? ' · Claude Code obudzony' : '') }))));
+    if (r.outages && r.outages.length) box.appendChild(el('p', { class: 'muted small', text: 'Awarie usług w tym czasie: ' + r.outages.map((o) => o.label + ' (' + fmtTime(o.at) + ')').join(', ') }));
+    const list = $('excerpts');
+    const items = r.signals || [];
+    list.replaceChildren(
+      ...(items.length
+        ? items.map((x) =>
+            el('li', {}, [
+              el('div', { class: 'ex-head' }, [el('b', { text: x.topic || 'inne' }), el('span', { class: 'muted', text: [SOURCE_WORD[x.source] || x.source, x.launcher ? 'launcher ' + x.launcher : '', x.game ? 'MC ' + x.game : '', x.os || ''].filter(Boolean).join(' · ') }), el('span', { class: 'muted right', text: fmtTime(x.at) })]),
+              x.excerpt ? el('q', { text: x.excerpt }) : el('span', { class: 'muted small', text: '(bez fragmentu)' }),
+            ]),
+          )
+        : [el('li', { class: 'muted small', text: 'Brak zgłoszeń z treścią.' })]),
+    );
+    setCount('count-gracze', (r.alerts || []).length, true);
+  }
+
+  /* ── Panel admina: its state now and the shared „Dziennik zmian” ── */
+  const LEVEL_WORD = { info: 'informacja', warning: 'ostrzeżenie', critical: 'ważne' };
+  const SEASON_WORD = { auto: 'automatycznie (1 XII – 6 I)', christmas: 'świąteczny – włączony na stałe', normal: 'zwykły' };
+  function stateRow(label, value, sub, tab, state) {
+    return el('div', { class: 'ps-row' + (state ? ' ps-' + state : '') }, [
+      el('dt', { text: label }),
+      el('dd', {}, [el('b', { text: value }), sub ? el('span', { class: 'muted small', text: sub }) : null]),
+      el('a', { class: 'small ps-go', href: '/admin#' + tab, text: 'zmień →' }),
+    ]);
+  }
+  function renderPanel(live) {
+    const p = live.panel || {};
+    const rows = [];
+    rows.push(stateRow('Komunikat w launcherze', p.alert ? '„' + p.alert.text + '”' : 'brak', p.alert ? (LEVEL_WORD[p.alert.level] || p.alert.level) + (p.alert.until ? ' · do ' + fmtTime(p.alert.until) : ' · do odwołania') : 'pasek na górze launchera jest schowany', 'komunikat', p.alert ? 'warn' : ''));
+    if (p.season) rows.push(stateRow('Motyw sezonowy', p.season.current === 'christmas' ? '🎄 świąteczny' : 'zwykły', SEASON_WORD[p.season.mode] || p.season.mode, 'komunikat'));
+    rows.push(stateRow('Wersja launchera', p.release ? p.release.version : 'brak', p.release ? 'opublikowana ' + fmtTime(p.release.at) + ' · ' + p.release.downloads + ' pobrań · wersji na liście: ' + p.release.count : 'przycisk „Pobierz” na stronie jest wyłączony', 'wersje', p.release ? '' : 'bad'));
+    rows.push(stateRow('Aktualności', String((p.news && p.news.count) || 0), p.news && p.news.latest ? 'ostatnia: „' + p.news.latest.title + '” · ' + fmtTime(p.news.latest.at) : 'brak', 'aktualnosci'));
+    const plans = (p.plus && p.plus.plans) || [];
+    rows.push(stateRow('Hammer+ – cennik', plans.length ? plans.length + ' plan(y)' : 'sprzedaż wyłączona', plans.map((x) => x.name + ' ' + money(x.price / 100, p.plus.currency)).join(' · ') + (p.plus && p.plus.active !== null && p.plus.active !== undefined ? (plans.length ? ' · ' : '') + 'aktywne konta: ' + p.plus.active : ''), 'plus'));
+    rows.push(stateRow('Ostatnie ogłoszenie (Discord)', p.announcement ? '„' + p.announcement.title + '”' : 'brak', p.announcement ? fmtTime(p.announcement.at) : '', 'ogloszenia'));
+    rows.push(stateRow('Wiadomości ze strony', p.messages ? p.messages + ' nieprzeczytane' : 'wszystko przeczytane', '', 'wiadomosci', p.messages ? 'warn' : ''));
+    rows.push(stateRow('Galeria graczy', p.gallery ? p.gallery + ' do sprawdzenia' : 'nic nie czeka', '', 'spolecznosc', p.gallery ? 'warn' : ''));
+    if (p.featured !== null && p.featured !== undefined) rows.push(stateRow('Polecane serwery', String(p.featured), '', 'serwery'));
+    if (p.partners !== null && p.partners !== undefined) rows.push(stateRow('Partnerzy', String(p.partners), '', 'partnerstwa'));
+    $('panel-state').replaceChildren(...rows);
+    setCount('count-panel', (p.messages || 0) + (p.gallery || 0));
+    renderJournal($('journal'), ((live.activity && live.activity.items) || []).filter((i) => !journalSource || i.source === journalSource));
+  }
+  const SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
+  const AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', roadmap: 'plany', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit' };
+  let journalSource = '';
+  function renderJournal(list, items, short) {
+    if (!list) return;
+    list.replaceChildren(
+      ...(items.length
+        ? items.map((i) => {
+            const go = i.area === 'tasks' ? el('button', { type: 'button', class: 'link-btn small', text: 'zadania →', onclick: () => openDeck('claude') }) : i.area === 'bot' ? el('button', { type: 'button', class: 'link-btn small', text: 'bot →', onclick: () => openDeck('bot') }) : AREA_TAB[i.area] ? el('a', { class: 'small', href: '/admin#' + AREA_TAB[i.area], text: 'w panelu →' }) : null;
+            return el('li', { class: 'j-' + i.source }, [
+              el('span', { class: 'src src-' + i.source, text: SOURCE_LABEL[i.source] || i.source }),
+              el('div', { class: 'j-body' }, [el('div', { class: 'j-text' }, [inline(i.text)]), el('span', { class: 'muted small', text: [i.by && i.by.name, fmtTime(i.at)].filter(Boolean).join(' · ') })]),
+              short ? null : go,
+            ]);
+          })
+        : [el('li', { class: 'muted small empty-note', text: 'Jeszcze nic się nie zmieniło – tu pojawi się każda zmiana z panelu, Hammer AI i od Claude Code.' })]),
+    );
+  }
+
+  /* ── Bot i GitHub ── */
+  function renderBot(bot) {
+    if (!bot) return;
+    $('bot-badge').className = 'badge ' + (bot.current ? 'ok' : '');
+    $('bot-badge').textContent = bot.current ? bot.current.short : 'wersja z ZIP-a';
+    $('bot-note').textContent = bot.current ? bot.current.message + ' · wdrożona ' + fmtTime(bot.current.at) : 'Wersja nieznana – wgrana ręcznie. Pierwsze wdrożenie z tej strony ją zapamięta.';
+    $('bot-installer').hidden = !bot.installer;
+  }
+  let botAt = 0;
+  function loadBot(force) {
+    if (!force && Date.now() - botAt < 30000) return Promise.resolve(null);
+    botAt = Date.now();
+    return api('GET', 'bot' + (force ? '?fresh=1' : ''))
+      .then((b) => {
+        renderBotDetail(b);
+        return b;
+      })
+      .catch((err) => {
+        $('bot-facts').replaceChildren(el('li', { class: 'f-bad' }, [el('span', { text: 'GitHub' }), el('b', { text: err.message })]));
+        return null;
+      });
+  }
+  function renderBotDetail(b) {
+    renderBot(b);
+    const g = b.github || {};
+    const facts = [
+      ['Działa', b.current ? b.current.short + ' – ' + b.current.message : 'nieznana wersja (z ZIP-a)', b.current ? 'ok' : ''],
+      ['Na GitHubie', g.error ? 'nie udało się sprawdzić: ' + g.error : g.upToDate ? 'nic nowego – bot jest aktualny' : g.latest ? (g.pending || []).length + ' zmian(y) czeka – najnowsza ' + g.latest.short : 'brak zmian bota', g.error ? 'bad' : g.upToDate ? 'ok' : g.latest ? 'warn' : ''],
+      ['Restart', b.restart === 'panel' ? 'przez API panelu WispByte' : 'proces się kończy, WispByte uruchamia go ponownie', ''],
+      ['Cofnięcie wdrożenia', b.canRollback ? 'możliwe (pliki sprzed ostatniego wdrożenia są zapisane)' : 'nie ma czego cofać', ''],
+    ];
+    $('bot-facts').replaceChildren(...facts.map((f) => el('li', { class: f[2] ? 'f-' + f[2] : '' }, [el('span', { text: f[0] }), el('b', { text: f[1] })])));
+    const slot = $('bot-slot');
+    if (!slot.querySelector('.bot-action:not(.done)')) {
+      if (!g.error && g.latest && !g.upToDate) slot.replaceChildren(botCard({ kind: 'bot', op: 'deploy', sha: g.latest.sha, short: g.latest.short, pending: g.pending, unknown: g.unknown, restart: g.restart }));
+      else if (b.canRollback) slot.replaceChildren(el('div', { class: 'row' }, [el('button', { type: 'button', class: 'btn small', text: '↩️ Cofnij ostatnie wdrożenie', onclick: () => slot.replaceChildren(botCard({ kind: 'bot', op: 'rollback', restart: b.restart })) })]));
+      else slot.replaceChildren();
+    }
+    // the installer: what GitHub built vs what the site gives
+    const info = $('installer-info');
+    const built = b.built;
+    const rel = b.release;
+    const lines = [];
+    lines.push(el('p', {}, [el('span', { text: 'Na stronie: ' }), el('b', { text: rel ? rel.version + ' (opublikowana ' + fmtTime(rel.at) + ')' : 'brak opublikowanej wersji' })]));
+    if (!b.installer) lines.push(el('p', { class: 'muted', text: 'Pobieranie z GitHuba wymaga GITHUB_TOKEN w .env bota (token tylko do odczytu „Actions”). Bez niego wgrywasz plik w Panelu admina → Wersje launchera.' }));
+    else if (built && built.error) lines.push(el('p', { class: 'bad-text', text: 'GitHub: ' + built.error }));
+    else if (built) lines.push(el('p', {}, [el('span', { text: 'GitHub zbudował: ' }), el('b', { text: 'commit ' + built.sha + ' · ' + fmtTime(built.at) }), built.size ? el('span', { class: 'muted', text: ' · ' + Math.round(built.size / 1048576) + ' MB' }) : null]));
+    else lines.push(el('p', { class: 'muted', text: 'GitHub nie ma jeszcze zbudowanego instalatora dla gałęzi (albo wygasł po 90 dniach).' }));
+    info.replaceChildren(...lines);
+    $('bot-installer').hidden = !(b.installer && built && !built.error);
+    $('bot-installer').onclick = () => $('installer-slot').replaceChildren(botCard({ kind: 'bot', op: 'installer', artifact: built }));
+  }
+  function checkBot() {
+    sideCard(() =>
+      api('GET', 'bot?fresh=1').then((b) => {
+        botAt = Date.now();
+        renderBotDetail(b);
+        const g = b.github || {};
+        if (g.error) throw new Error(g.error);
+        if (g.upToDate) return el('p', { class: 'small', text: '✓ Bot działa na najnowszej wersji (' + g.latest.short + ').' });
+        if (!g.latest) return el('p', { class: 'small muted', text: 'Na GitHubie nie ma zmian bota.' });
+        return botCard({ kind: 'bot', op: 'deploy', sha: g.latest.sha, short: g.latest.short, pending: g.pending, unknown: g.unknown, restart: g.restart });
+      }),
+    );
   }
 
   /* ── the project live ── */
-  const SERVICE = { ok: 'działa', degraded: 'wolno', down: 'awaria', unknown: 'brak danych' };
   function render(live) {
     const first = !lastLive;
     lastLive = live;
     renderPremiere(live);
     renderBot(live.bot);
     if (first && (!messages.length || messages.some((m) => m.actions && m.actions.length))) renderChat(); // the welcome and the AI's buttons need the live data
-    // Claude Code
-    const c = live.claude || {};
-    const proposals = (live.tasks || []).filter((t) => t.state === 'proposal').length;
-    $('claude-badge').className = 'badge ' + (proposals ? 'warn' : c.wake ? 'ok' : '');
-    $('claude-badge').textContent = proposals ? proposals + ' czeka na Ciebie' : c.wake ? 'połączony' : 'przeglądy 2× dziennie';
-    $('claude-note').textContent = c.wake
-      ? 'Zadanie od razu budzi Claude Code (Twój plan Claude). Najpierw dostajesz plan – kod zmienia się dopiero po „Zatwierdź”.'
-      : 'Pobudka nie jest ustawiona (AGENT_FIRE_URL / AGENT_FIRE_TOKEN w .env) – zadania Claude Code weźmie przy przeglądzie o 8:37 i 20:37.' + (c.inbox ? '' : ' Brakuje też AGENT_INBOX_TOKEN – bez niego Claude Code nie zobaczy zadań.');
-    renderTasks(live.tasks || []);
-
-    // services
-    const s = live.services || { list: [] };
-    const overall = s.list.length && s.list.every((x) => x.state === 'unknown') ? 'unknown' : s.overall; // (before the first checks)
-    $('services-badge').className = 'badge ' + (overall === 'ok' ? 'ok' : overall === 'down' ? 'bad' : overall === 'degraded' ? 'warn' : '');
-    $('services-badge').textContent = overall === 'ok' ? 'wszystko działa' : overall === 'down' ? 'awaria' : overall === 'degraded' ? 'utrudnienia' : 'brak danych';
-    $('services').replaceChildren(...s.list.map((x) => el('li', {}, [el('span', { class: 'dot ' + x.state }), el('span', { class: 'grow', text: x.label }), el('span', { class: 'muted small', text: SERVICE[x.state] || x.state })])));
-
-    // launcher
-    const n = live.launcher || {};
-    const num = (value, label) => el('div', { class: 'num' }, [el('b', { text: value === null || value === undefined ? '–' : String(value) }), el('span', { text: label })]);
-    $('nums').replaceChildren(num(n.downloadsToday, 'pobrania dziś'), num(n.downloads7, 'pobrania 7 dni'), num(n.playing, 'teraz w grze'), num(n.startsToday, 'uruchomienia dziś'), num(n.starts7, 'uruch. 7 dni'), num(n.plusActive, 'Hammer+ aktywne'));
-    const more = ['Wersja: ' + (n.release || '–'), 'konta: ' + (n.accounts ?? '–')];
-    if (n.unreadMessages) more.push('nieprzeczytane wiadomości: ' + n.unreadMessages);
-    if (n.galleryWaiting) more.push('zdjęcia do sprawdzenia: ' + n.galleryWaiting);
-    $('nums-more').textContent = more.join(' · ');
-
-    // players' reports
-    const r = live.reports || { topics: [], alerts: [] };
-    const box = $('reports');
-    box.replaceChildren();
-    if (!r.total) box.appendChild(el('p', { class: 'muted small', text: 'Cisza – nikt nie zgłaszał problemów.' }));
-    else {
-      box.appendChild(el('p', { class: 'small', text: r.total + ' zgłoszeń' }));
-      box.appendChild(el('ul', { class: 'topics' }, r.topics.map((t) => el('li', {}, [el('span', { text: t.label }), el('b', { text: String(t.count) })]))));
-    }
-    if (r.alerts.length) box.appendChild(el('ul', { class: 'alerts' }, r.alerts.map((a) => el('li', { text: '⚠ ' + a.label + ' – ' + a.count + ' w ' + a.minutes + ' min · ' + fmtTime(a.at) }))));
-    if (r.outages && r.outages.length) box.appendChild(el('p', { class: 'muted small', text: 'Awarie usług: ' + r.outages.map((o) => o.label).join(', ') }));
+    renderStrip(live);
+    renderOverview(live);
+    renderClaude(live);
+    renderPanel(live);
+    if (live.activity) journalRev = Math.max(journalRev, live.activity.rev || 0);
+    if (!$('deck-gracze').hidden) loadReports();
+    // players' reports: the count on the tab even before it is opened
+    setCount('count-gracze', ((live.reports && live.reports.alerts) || []).length, true);
 
     // Minecraft
     const mc = live.minecraft;
@@ -864,16 +1129,17 @@
       $('ci-link').href = 'https://github.com/' + ci.repo + '/actions';
       ci.runs.forEach((x) => {
         const state = x.status !== 'completed' ? 'degraded' : x.conclusion === 'success' ? 'ok' : x.conclusion === 'skipped' || x.conclusion === 'cancelled' ? 'unknown' : 'down';
+        const word = x.status !== 'completed' ? 'w toku' : x.conclusion === 'success' ? 'przeszło' : x.conclusion === 'cancelled' ? 'przerwane' : x.conclusion === 'skipped' ? 'pominięte' : 'błąd';
         runs.appendChild(
           el('li', {}, [
-            el('span', { class: 'dot ' + state, title: x.status !== 'completed' ? 'w toku' : x.conclusion || '' }),
+            el('span', { class: 'dot ' + state, title: word }),
             x.url ? el('a', { href: x.url, target: '_blank', rel: 'noopener', text: x.title || x.name }) : el('span', { text: x.title || x.name }),
-            el('span', { class: 'sub', text: x.name + ' · ' + x.branch + ' · ' + ago(x.at) }),
+            el('span', { class: 'sub', text: word + ' · ' + x.name + ' · ' + x.branch + ' · ' + x.sha + ' · ' + ago(x.at) }),
           ]),
         );
       });
     }
-    $('updated').textContent = 'Odświeżone ' + fmtTime(live.at) + ' · co 20 s';
+    $('updated').textContent = 'Odświeżone ' + fmtTime(live.at) + ' · zmiany z panelu admina widać po kilku sekundach';
   }
   let timer = null;
   function refresh() {
@@ -881,6 +1147,7 @@
       .then(render)
       .catch((err) => {
         if (err.status === 401 || err.status === 403) location.reload();
+        else if (!err.status) console.error(err); // a mistake on the page itself – visible in the console, not swallowed
       });
   }
   function poll() {
@@ -888,6 +1155,31 @@
     timer = setInterval(() => {
       if (!document.hidden) refresh();
     }, 20000);
+  }
+  /* „Dziennik zmian”: every 6 s – a change made in the admin panel (or by Claude Code) refreshes this page at once */
+  let journalRev = 0;
+  let watching = false;
+  function watch() {
+    if (watching) return;
+    watching = true;
+    const tick = () => {
+      if (document.hidden) return setTimeout(tick, 6000);
+      adminApi('GET', 'activity?since=' + journalRev + '&limit=20')
+        .then((a) => {
+          const fresh = (a.items || []).filter((i) => i.tab !== TAB);
+          const moved = a.rev !== journalRev;
+          journalRev = a.rev;
+          if (fresh.length && !a.reset) {
+            const i = fresh[0];
+            toast('ok', (SOURCE_LABEL[i.source] || 'Panel') + (i.by && i.by.name ? ' (' + i.by.name + ')' : '') + ': ' + i.text.replace(/\*\*/g, ''), 6000);
+            if (i.area === 'bot') botAt = 0;
+          }
+          if (moved) refresh();
+        })
+        .catch(() => null)
+        .then(() => setTimeout(tick, 6000));
+    };
+    setTimeout(tick, 6000);
   }
 
   /* ── start ── */
@@ -918,6 +1210,7 @@
         .catch(() => null);
       refresh();
       poll();
+      watch();
     })
     .catch((err) => {
       if (err.status === 401) gate('Hammer AI', 'Zaloguj się przez Discord – Hammer AI jest tylko dla właściciela serwera.', true);
@@ -961,6 +1254,47 @@
       .catch((err) => toast('bad', err.message));
   });
   wireBot();
+  // the deck's tabs (arrow keys move between them) – the address keeps the open one (/agent#claude), the panel links there
+  document.querySelectorAll('.deck-tabs [data-deck]').forEach((b) => b.addEventListener('click', () => openDeck(b.dataset.deck)));
+  document.querySelector('.deck-tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = DECKS.indexOf(deck);
+    openDeck(DECKS[(i + (e.key === 'ArrowRight' ? 1 : DECKS.length - 1)) % DECKS.length], { focus: true });
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-open]');
+    if (b) openDeck(b.dataset.open);
+  });
+  window.addEventListener('hashchange', () => {
+    const h = location.hash.slice(1);
+    if (DECKS.includes(h) && h !== deck) openDeck(h);
+  });
+  openDeck(DECKS.includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('deck') || 'przeglad');
+  const seg = (id, attr, onPick) =>
+    $(id).addEventListener('click', (e) => {
+      const b = e.target.closest('button[' + attr + ']');
+      if (!b) return;
+      $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      onPick(b.getAttribute(attr));
+    });
+  const pressed = (id, attr, value) => $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.getAttribute(attr) === String(value))));
+  pressed('task-filter', 'data-filter', taskFilter);
+  pressed('reports-range', 'data-hours', reportHours);
+  seg('task-filter', 'data-filter', (v) => {
+    taskFilter = v;
+    store.set('tasks', v);
+    if (lastLive) renderTasks(lastLive.tasks || []);
+  });
+  seg('reports-range', 'data-hours', (v) => {
+    reportHours = Number(v) === 168 ? 168 : 24;
+    store.set('hours', String(reportHours));
+    loadReports(true);
+  });
+  seg('journal-filter', 'data-source', (v) => {
+    journalSource = v;
+    if (lastLive) renderPanel(lastLive);
+  });
+  $('reports-ask').addEventListener('click', () => ask('Przeanalizuj zgłoszenia graczy z ostatnich ' + (reportHours === 168 ? '7 dni' : '24 godzin') + ': co się powtarza, jaka może być przyczyna i czy przygotować zadanie dla Claude Code?'));
   $('task-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const text = $('task-text').value.trim();

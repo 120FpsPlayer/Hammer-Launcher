@@ -58,6 +58,7 @@ const launcher = require('./launcher');
 const community = require('./community');
 const admin = require('./admin');
 const agentPanel = require('./agentpanel');
+const activity = require('./activity'); // „Dziennik zmian” – the panel and Hammer AI refresh each other
 const premiere = require('./premiere');
 const releases = require('./releases');
 const referrals = require('./referrals');
@@ -803,7 +804,7 @@ async function handle(req, res) {
   if (p.startsWith(admin.PREFIX)) {
     return admin.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk,
-      level: (id) => hooks.level(id), announce: (a) => hooks.announce(a), log: (t) => hooks.log(t),
+      level: (id) => hooks.level(id), announce: (a) => hooks.announce(a), log: (t) => (activity.record(t, { source: 'panel', req }), hooks.log(t)),
       plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, roadmap: hooks.roadmap, partners: hooks.partners,
       publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
@@ -814,7 +815,8 @@ async function handle(req, res) {
   if (profile.launcher && p.startsWith(agentPanel.PREFIX)) {
     return agentPanel.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk,
-      level: (id) => hooks.level(id), log: (t) => hooks.log(t), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
+      level: (id) => hooks.level(id), log: (t) => (activity.record(t, { source: 'agent', req }), hooks.log(t)), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
+      featured: hooks.featuredAdmin, partners: hooks.partners,
     });
   }
   if (!p.startsWith('/api/shop/')) {

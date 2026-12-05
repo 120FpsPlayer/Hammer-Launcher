@@ -34,6 +34,7 @@
   </section>
 
   <div class="panel" id="panel" hidden>
+    <div class="notice changed" id="changed" role="status" hidden><span id="changed-text"></span> <button class="btn small" type="button" id="changed-reload">Odśwież</button></div>
     <nav class="tabs" role="tablist" aria-label="Sekcje panelu">
       <button role="tab" data-tab="pulpit" aria-selected="true">Pulpit</button>
       <button role="tab" data-tab="aktualnosci">Aktualności</button>
@@ -58,6 +59,18 @@
         <ul class="pp-list" id="pp-list"></ul>
       </div><!--/launcher-->
       <div class="stats" id="stats"></div>
+      <div class="grid-2 pulpit-live">
+        <!--launcher--><div class="card ai-pulpit" id="ai-pulpit" hidden>
+          <div class="row"><h2>🤖 Hammer AI</h2><span class="pill" id="ai-badge"></span><a class="btn small right" href="/agent">Otwórz Hammer AI</a></div>
+          <p class="muted small">Ten sam stan, co w Hammer AI: bot na serwerze, zadania dla Claude Code i zgłoszenia graczy.</p>
+          <ul class="ai-facts" id="ai-facts"></ul>
+        </div><!--/launcher-->
+        <div class="card journal-card">
+          <div class="row"><h2>Ostatnie zmiany</h2><span class="muted small right">panel · Hammer AI · Claude Code</span></div>
+          <p class="muted small">Każda zmiana z panelu i z Hammer AI – kto i kiedy. Zmiana zrobiona gdzie indziej odświeża też otwartą zakładkę.</p>
+          <ol class="journal" id="journal"></ol>
+        </div>
+      </div>
       <div class="grid-2">
         <div class="card"><h2>Uruchomienia launchera</h2><p class="muted small">Różne komputery dziennie, ostatnie 14 dni. Liczymy tylko liczby – bez adresów i kont.</p><div class="chart" id="chart-launches"></div></div>
         <div class="card"><h2>Pobrania instalatora</h2><p class="muted small">Kliknięcia „Pobierz” dziennie, ostatnie 14 dni.</p><div class="chart" id="chart-downloads"></div></div>
@@ -226,6 +239,10 @@
       <div class="grid-2 wide-left" id="releases-edit">
         <div class="card fields">
           <div><h2>1. Wgraj instalator</h2><p class="muted small">Plik <span class="mono">Hammer-Launcher-Setup-x.y.z.exe</span> z GitHub Actions (artefakt <span class="mono">Hammer-Launcher-Windows</span>). Opcjonalnie także plik <span class="mono">.blockmap</span> – dzięki niemu gracze pobierają tylko to, co się zmieniło.</p></div>
+          <!--launcher--><div class="gh-box" id="gh-box" hidden>
+            <div class="row"><b>Z GitHuba</b><span class="muted small grow" id="gh-info">Sprawdzam…</span><button class="btn small primary" type="button" id="gh-fetch" hidden>Pobierz na serwer</button></div>
+            <p class="muted small" id="gh-step" hidden></p>
+          </div><!--/launcher-->
           <label>Pliki z komputera<input type="file" id="release-files" multiple accept=".exe,.blockmap"></label>
           <div class="progress" id="upload-progress" hidden><div id="upload-bar"></div><span id="upload-text"></span></div>
           <p class="notice warn small" id="upload-note" role="status" hidden></p>

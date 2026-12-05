@@ -30,7 +30,9 @@
     <p><a class="btn primary" id="gate-login" href="/api/shop/auth/start?next=agent" hidden>Zaloguj przez Discord</a></p>
   </section>
 
-  <div class="jarvis" id="app" hidden>
+  <div class="jarvis-wrap" id="app" hidden>
+    <section class="strip" id="strip" aria-label="Najważniejsze teraz"></section>
+  <div class="jarvis">
     <section class="mind" aria-label="Rozmowa z Hammer AI">
       <div class="core-box" id="core" data-state="idle">
         <div class="orb" aria-hidden="true"><span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span><span class="core"></span></div>
@@ -66,64 +68,134 @@
       <p class="muted small fine">Szybkie odpowiedzi daje AI bota (to samo co w ticketach) – tylko czyta dane. Zmiany w kodzie robi Claude Code na Twoim planie Claude i zawsze najpierw pyta o zgodę. <button type="button" class="link-btn" id="clear-chat">Wyczyść rozmowę</button></p>
     </section>
 
-    <aside class="feed" aria-label="Na żywo">
-      <section class="card panel-card premiere-card" id="premiere-card" hidden>
-        <div class="row"><h2>Premiera</h2><span class="badge" id="premiere-badge"></span></div>
-        <p class="premiere-title" id="premiere-title"></p>
-        <p class="muted small" id="premiere-note"></p>
-        <ul class="checklist" id="checklist"></ul>
-        <div id="premiere-actions"></div>
-      </section>
+    <section class="deck" aria-label="Projekt na żywo">
+      <nav class="deck-tabs" role="tablist" aria-label="Sekcje">
+        <button type="button" role="tab" data-deck="przeglad" aria-selected="true">Przegląd</button>
+        <button type="button" role="tab" data-deck="claude">Claude Code<span class="count" id="count-claude" hidden></span></button>
+        <button type="button" role="tab" data-deck="gracze">Gracze<span class="count" id="count-gracze" hidden></span></button>
+        <button type="button" role="tab" data-deck="panel">Panel admina<span class="count" id="count-panel" hidden></span></button>
+        <button type="button" role="tab" data-deck="bot">Bot i GitHub</button>
+      </nav>
 
-      <section class="card panel-card" id="bot-card">
-        <div class="row"><h2>Bot na serwerze</h2><span class="badge" id="bot-badge"></span></div>
-        <p class="muted small" id="bot-note"></p>
-        <div class="row bot-buttons">
-          <button type="button" class="btn small primary" id="bot-check">Sprawdź aktualizacje</button>
-          <button type="button" class="btn small" id="bot-restart">Restart</button>
-          <button type="button" class="btn small" id="bot-installer" hidden>Instalator z GitHuba</button>
+      <!-- Przegląd -->
+      <div class="deck-panel" id="deck-przeglad" role="tabpanel">
+        <section class="card panel-card premiere-card" id="premiere-card" hidden>
+          <div class="row"><h2>Premiera</h2><span class="badge" id="premiere-badge"></span></div>
+          <p class="premiere-title" id="premiere-title"></p>
+          <p class="muted small" id="premiere-note"></p>
+          <ul class="checklist" id="checklist"></ul>
+          <div id="premiere-actions"></div>
+        </section>
+        <section class="card panel-card">
+          <div class="row"><h2>Launcher</h2><a class="small right" href="/admin#pulpit">Pulpit panelu →</a></div>
+          <div class="nums" id="nums"></div>
+          <div class="charts">
+            <div><p class="chart-title">Pobrania instalatora · 14 dni</p><div class="mini-chart" id="chart-downloads"></div></div>
+            <div><p class="chart-title">Uruchomienia (różne komputery) · 14 dni</p><div class="mini-chart" id="chart-starts"></div></div>
+          </div>
+          <p class="muted small" id="nums-more"></p>
+        </section>
+        <section class="card panel-card">
+          <div class="row"><h2>Usługi</h2><span class="badge" id="services-badge"></span><a class="small" href="/status" target="_blank" rel="noopener">/status</a></div>
+          <ul class="services" id="services"></ul>
+        </section>
+        <section class="card panel-card">
+          <div class="row"><h2>Ostatnie zmiany</h2><button type="button" class="link-btn small" data-open="panel">cały dziennik →</button></div>
+          <ol class="journal" id="journal-short"></ol>
+        </section>
+      </div>
+
+      <!-- Claude Code -->
+      <div class="deck-panel" id="deck-claude" role="tabpanel" hidden>
+        <section class="card panel-card" id="claude-card">
+          <div class="row"><h2>Claude Code</h2><span class="badge" id="claude-badge"></span></div>
+          <p class="muted small" id="claude-note"></p>
+          <ul class="facts" id="claude-facts"></ul>
+          <form class="task-form" id="task-form">
+            <label class="sr" for="task-text">Zadanie dla Claude Code</label>
+            <textarea id="task-text" rows="3" maxlength="2000" placeholder="np. Dodaj do launchera przycisk „Kopiuj logi” w zakładce Konsola"></textarea>
+            <div class="row"><span class="muted small grow">Najpierw dostaniesz plan – kod zmieni się dopiero po „Zatwierdź”.</span><button type="submit" class="btn small primary">Zleć Claude Code</button></div>
+          </form>
+        </section>
+        <div class="row deck-tools">
+          <h2 class="grow">Zadania</h2>
+          <div class="seg" id="task-filter" role="group" aria-label="Które zadania">
+            <button type="button" data-filter="open" aria-pressed="true">Otwarte</button>
+            <button type="button" data-filter="all" aria-pressed="false">Wszystkie</button>
+          </div>
         </div>
-        <div id="bot-slot"></div>
-      </section>
-
-      <section class="card panel-card" id="claude-card">
-        <div class="row"><h2>Claude Code</h2><span class="badge" id="claude-badge"></span></div>
-        <p class="muted small" id="claude-note"></p>
-        <form class="task-form" id="task-form">
-          <label class="sr" for="task-text">Zadanie dla Claude Code</label>
-          <textarea id="task-text" rows="2" maxlength="2000" placeholder="np. Dodaj do launchera przycisk „Kopiuj logi”"></textarea>
-          <button type="submit" class="btn small primary">Zleć Claude Code</button>
-        </form>
         <ol class="tasks" id="tasks"></ol>
-      </section>
+      </div>
 
-      <section class="card panel-card">
-        <div class="row"><h2>Usługi</h2><span class="badge" id="services-badge"></span></div>
-        <ul class="services" id="services"></ul>
-      </section>
+      <!-- Gracze -->
+      <div class="deck-panel" id="deck-gracze" role="tabpanel" hidden>
+        <div class="row deck-tools">
+          <h2 class="grow">Zgłoszenia graczy</h2>
+          <div class="seg" id="reports-range" role="group" aria-label="Z ilu godzin">
+            <button type="button" data-hours="24" aria-pressed="true">24 h</button>
+            <button type="button" data-hours="168" aria-pressed="false">7 dni</button>
+          </div>
+        </div>
+        <section class="card panel-card">
+          <div class="row"><h2 id="reports-total">Tematy</h2><button type="button" class="btn small" id="reports-ask">Poproś Hammer AI o analizę</button></div>
+          <div id="reports"></div>
+        </section>
+        <section class="card panel-card">
+          <div class="row"><h2>Co piszą</h2><span class="muted small">anonimowe fragmenty z ticketów i „Zgłoś błąd” w launcherze</span></div>
+          <ol class="excerpts" id="excerpts"><li class="muted small">Sprawdzam…</li></ol>
+        </section>
+      </div>
 
-      <section class="card panel-card">
-        <h2>Launcher</h2>
-        <div class="nums" id="nums"></div>
-        <p class="muted small" id="nums-more"></p>
-      </section>
+      <!-- Panel admina -->
+      <div class="deck-panel" id="deck-panel" role="tabpanel" hidden>
+        <section class="card panel-card">
+          <div class="row"><h2>Panel admina teraz</h2><a class="btn small right" href="/admin">Otwórz panel</a></div>
+          <p class="muted small">To samo, co widać w panelu – zmiana tutaj (kartą Hammer AI) albo tam pokazuje się w obu miejscach po kilku sekundach.</p>
+          <dl class="panel-state" id="panel-state"></dl>
+        </section>
+        <section class="card panel-card">
+          <div class="row"><h2>Dziennik zmian</h2>
+            <div class="seg" id="journal-filter" role="group" aria-label="Skąd">
+              <button type="button" data-source="" aria-pressed="true">Wszystko</button>
+              <button type="button" data-source="panel" aria-pressed="false">Panel</button>
+              <button type="button" data-source="agent" aria-pressed="false">Hammer AI</button>
+              <button type="button" data-source="claude" aria-pressed="false">Claude Code</button>
+            </div>
+          </div>
+          <ol class="journal" id="journal"></ol>
+        </section>
+      </div>
 
-      <section class="card panel-card">
-        <div class="row"><h2>Zgłoszenia graczy</h2><span class="muted small">24 h</span></div>
-        <div id="reports"></div>
-      </section>
-
-      <section class="card panel-card">
-        <h2>Minecraft</h2>
-        <div id="minecraft" class="muted small">Sprawdzam…</div>
-      </section>
-
-      <section class="card panel-card">
-        <div class="row"><h2>Testy (GitHub)</h2><a class="small right" id="ci-link" href="#" target="_blank" rel="noopener" hidden>wszystkie</a></div>
-        <ol class="runs" id="runs"><li class="muted small">Sprawdzam…</li></ol>
-      </section>
+      <!-- Bot i GitHub -->
+      <div class="deck-panel" id="deck-bot" role="tabpanel" hidden>
+        <section class="card panel-card" id="bot-card">
+          <div class="row"><h2>Bot na serwerze (WispByte)</h2><span class="badge" id="bot-badge"></span></div>
+          <p class="muted small" id="bot-note"></p>
+          <ul class="facts" id="bot-facts"></ul>
+          <div class="row bot-buttons">
+            <button type="button" class="btn small primary" id="bot-check">Sprawdź aktualizacje</button>
+            <button type="button" class="btn small" id="bot-restart">Restart</button>
+          </div>
+          <div id="bot-slot"></div>
+        </section>
+        <section class="card panel-card" id="installer-card">
+          <div class="row"><h2>Instalator launchera</h2><a class="small right" href="/admin#wersje">Wersje w panelu →</a></div>
+          <div id="installer-info" class="muted small">Sprawdzam…</div>
+          <div class="row bot-buttons"><button type="button" class="btn small" id="bot-installer" hidden>Pobierz z GitHuba na serwer</button></div>
+          <div id="installer-slot"></div>
+        </section>
+        <section class="card panel-card">
+          <div class="row"><h2>Testy i budowanie (GitHub Actions)</h2><a class="small right" id="ci-link" href="#" target="_blank" rel="noopener" hidden>wszystkie</a></div>
+          <ol class="runs" id="runs"><li class="muted small">Sprawdzam…</li></ol>
+        </section>
+        <section class="card panel-card">
+          <h2>Minecraft</h2>
+          <div id="minecraft" class="muted small">Sprawdzam…</div>
+        </section>
+      </div>
       <p class="muted small fine" id="updated"></p>
-    </aside>
+    </section>
+  </div>
   </div>
   <div class="toasts" id="toasts" aria-live="polite"></div>
 </main>

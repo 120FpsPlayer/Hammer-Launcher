@@ -272,6 +272,13 @@ async function fire(alert, { now = Date.now(), env = process.env } = {}) {
   return out;
 }
 
+/** How many wake-ups are left today: { owner: { used, max }, alerts: { used, max } } – for the owner's page. */
+function wakeBudget(now = Date.now()) {
+  const s = data();
+  prune(now);
+  return { owner: { used: s.ownerFires.length, max: MAX_OWNER_FIRES }, alerts: { used: s.fires.length, max: MAX_FIRES } };
+}
+
 /** Wakes the agent for the owner (a new task, an approval) – a short note; the task is read from the inbox. */
 async function wakeOwner(text, { now = Date.now(), env = process.env } = {}) {
   const target = fireTarget(env);
@@ -429,7 +436,11 @@ async function reportApi(req, res, { send, fail, limited, jsonBody }, { env = pr
   if (limited(req, 'agent', 30)) return fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');
   if (!tokenOk(req, token)) return fail(res, 401, 'Brak dostępu');
   try {
-    return send(res, 200, { task: report(await jsonBody(req)) }, { 'cache-control': 'no-store' });
+    const task = report(await jsonBody(req));
+    // „Dziennik zmian” (src/web/activity.js): the panel and Hammer AI see Claude Code's answer at once
+    const last = task.log.at(-1);
+    require('./activity').record(`🤖 Claude Code: zadanie ${task.id} – ${last?.state === 'note' || !last ? 'notatka' : task.stateLabel}${task.commit && last?.commit ? ` (commit ${task.commit.slice(0, 7)})` : ''}`, { source: 'claude' });
+    return send(res, 200, { task }, { 'cache-control': 'no-store' });
   } catch (err) {
     return fail(res, err.status ?? 500, err.status ? err.message : 'Coś poszło nie tak.');
   }
@@ -447,7 +458,7 @@ function _reset() {
 const setFetch = (fn) => (fetcher = fn);
 
 module.exports = {
-  record, noteOutage, fire, wakeOwner, fireTarget, alertText, inbox, inboxToken, api, reportApi, topicOf, topicLabel, anonymize, versionsOf,
+  record, noteOutage, fire, wakeOwner, wakeBudget, fireTarget, alertText, inbox, inboxToken, api, reportApi, topicOf, topicLabel, anonymize, versionsOf,
   addTask, ownerAction, report, tasks, chatList, chatPush, chatMark, chatClear,
   TOPICS, TASK_STATES, WINDOW_MS, CLUSTER, QUIET_MS, MAX_FIRES, MAX_OWNER_FIRES, MAX_OPEN, _reset, setFetch,
 };

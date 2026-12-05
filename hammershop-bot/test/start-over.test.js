@@ -255,8 +255,18 @@ test('„Start od zera”: a copy first, then every trace of the tests goes – 
   delete expectWeb.cosmetics;
   delete expectWeb.messages;
   for (const r of expectWeb.releases.list) r.downloads = 0;
-  assert.deepEqual(webStore._state(), expectWeb);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(db.dataDir, 'web.json'), 'utf8')), expectWeb, 'on the disk at once');
+  delete expectWeb.activity;
+  // „Dziennik zmian” starts again with just this: the panel's own line about the reset
+  const withoutJournal = ({ activity, ...rest }) => {
+    assert.deepEqual(activity.items.map((i) => [i.area, i.source, i.by]), [['stats', 'panel', OWNER.id]], 'the journal: only the reset itself');
+    assert.equal(activity.rev, (web.activity?.rev ?? 0) + 1, 'its revision keeps counting');
+    return rest;
+  };
+  assert.deepEqual(withoutJournal(clone(webStore._state())), expectWeb);
+  // (on the disk the journal's line may still be on its way – it is saved with the next write; the reset itself is there at once)
+  const { activity: diskJournal, ...onDisk } = JSON.parse(fs.readFileSync(path.join(db.dataDir, 'web.json'), 'utf8'));
+  assert.deepEqual(onDisk, expectWeb, 'on the disk at once');
+  assert.ok(!diskJournal || diskJournal.items.every((i) => i.area === 'stats'), 'no test-time journal on the disk');
   assert.ok(webStore.newsList().length && webStore.getAlert() && webStore.plusPlans().length && webStore.roadmap().items.length && webStore.announcementList().length && webStore.currentRelease());
   assert.ok(fs.existsSync(releases.fileOf('Hammer-Launcher-Setup-2.11.4.exe')), 'the installer stays');
 
