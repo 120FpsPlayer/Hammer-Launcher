@@ -506,8 +506,11 @@ dziennie na model** (dokładne liczby dla Twojego konta: console.groq.com → **
   (jedno zapytanie to zwykle ok. 2–3 tys. tokenów),
 - **sam przełącza się między kilkoma darmowymi modelami**: gdy jednemu skończy się limit, to samo pytanie od razu trafia
   do następnego – w tickecie nic nie widać. Domyślna kolejka: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`,
-  `llama-3.3-70b-versatile`, `meta-llama/llama-4-scout-17b-16e-instruct`, `qwen/qwen3-32b`. Model, którego Groq już nie ma,
-  bot pomija (jedno ostrzeżenie w konsoli).
+  `llama-3.3-70b-versatile`, `meta-llama/llama-4-scout-17b-16e-instruct`, `qwen/qwen3-32b`. Bot sprawdza listę modeli
+  Twojego konta Groq: modele, których Groq już nie ma, pomija bez ostrzeżeń, a gdy nie ustawiłeś `AI_MODEL`, dokłada na
+  koniec do 3 innych modeli czatu z Twojego konta jako zapasowe (linia w konsoli przy starcie pokazuje, które).
+  Model wyłączony w ustawieniach projektu Groq („blocked at the project level”) włączysz w console.groq.com → Settings →
+  Project → Limits.
 
 Dopiero gdy limit skończy się **wszystkim** modelom, bot pisze w tickecie, że asystent ma przerwę, i w tej samej wiadomości
 woła zespół. Do odnowienia limitu (najwyżej godzina, potem próbuje znowu) działa bez AI – nagrody przyciskami – a po przerwie

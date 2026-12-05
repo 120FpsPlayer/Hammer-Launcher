@@ -106,6 +106,35 @@ function models() {
   return p === 'claude' ? chain.slice(0, 1) : chain;
 }
 
+/** Chat models of a provider's own list worth trying as a last resort (no safety filters, speech or agent systems). */
+const SPARE = /(gpt-oss|llama|qwen|kimi|deepseek|mistral|gemma|glm)/i;
+const MAX_SPARE = 3;
+
+/**
+ * Groq: the chain as this account really has it – Groq retires models and a project can block some. Asks Groq's model
+ * list once (6 h), leaves out what the account doesn't have, and – when AI_MODEL is not set – adds up to 3 other chat
+ * models the account has as spares at the end. → { models, missing, spare, checked }
+ */
+async function available() {
+  const chain = models();
+  const same = { models: chain, missing: [], spare: [], checked: false };
+  if (provider() !== 'groq' || injected) return same;
+  const list = await openai.catalog(GROQ_URL, str('GROQ_API_KEY'));
+  if (!list) return same;
+  const have = new Set(list.map((m) => m.id));
+  const kept = chain.filter((m) => have.has(m));
+  const missing = chain.filter((m) => !have.has(m));
+  const spare = str('AI_MODEL')
+    ? []
+    : list
+        .filter((m) => SPARE.test(m.id) && !NOT_CHAT.test(m.id) && !/compound|vision|audio/i.test(m.id) && !chain.includes(m.id))
+        .sort((a, b) => b.context - a.context)
+        .slice(0, MAX_SPARE)
+        .map((m) => m.id);
+  const all = [...kept, ...spare];
+  return all.length ? { models: all, missing, spare, checked: true } : same;
+}
+
 /** The first model of the chain – the one normally answering. */
 const model = () => models()[0] ?? '';
 
@@ -144,7 +173,7 @@ function client() {
     }
     return real;
   }
-  if (p === 'groq') return openai.createClient({ provider: 'groq', baseURL: GROQ_URL, apiKey: str('GROQ_API_KEY'), models: models() });
+  if (p === 'groq') return openai.createClient({ provider: 'groq', baseURL: GROQ_URL, apiKey: str('GROQ_API_KEY'), models: models(), resolve: () => available().then((a) => a.models) });
   return openai.createClient({ provider: 'openai', baseURL: str('AI_BASE_URL'), apiKey: str('AI_API_KEY'), models: models() });
 }
 
@@ -180,4 +209,4 @@ const budget = () =>
     ? { history: 6, messageChars: 400, formChars: 1600, knowledgeChars: 2000, maxTokens: 1500 }
     : { history: 30, messageChars: 1500, formChars: 3000, knowledgeChars: 6000, maxTokens: 8000 };
 
-module.exports = { DEFAULT_MODELS, DEFAULT_CHAINS, KEY_VARS, GROQ_URL, NOT_CHAT, provider, model, models, compact, client, configured, problem, label, budget, setClient, Anthropic };
+module.exports = { DEFAULT_MODELS, DEFAULT_CHAINS, KEY_VARS, GROQ_URL, NOT_CHAT, provider, model, models, available, compact, client, configured, problem, label, budget, setClient, Anthropic };

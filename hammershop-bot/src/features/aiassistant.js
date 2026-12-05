@@ -1070,7 +1070,18 @@ hooks.on('ready', () => {
     console.warn('🤖 Asystent AI: brak klucza w .env – asystent w ticketach jest wyłączony. Nagrody z giveawayów odbiera się przyciskami, a „człowiek” woła zespół. Darmowy klucz: GROQ_API_KEY z console.groq.com (README → „Asystent AI w ticketach”).');
   } else if (p) console.warn(`🤖 Asystent AI jest wyłączony: ${PROBLEMS[p].replace(/`/g, '')}`);
   else if (ai.provider() === 'claude') console.log(`🤖 Asystent AI w ticketach: ${ai.label()} · model ${ai.model()} · odmowy obsługuje model zapasowy.`);
-  else console.log(`🤖 Asystent AI w ticketach: ${ai.label()} · modele po kolei (gdy jednemu skończy się limit, odpowiada następny): ${ai.models().join(', ')}.`);
+  else {
+    // Groq: what this account really has (its model list) – models Groq retired or doesn't give this account are left out.
+    ai.available()
+      .then((a) =>
+        console.log(
+          `🤖 Asystent AI w ticketach: ${ai.label()} · modele po kolei (gdy jednemu skończy się limit, odpowiada następny): ${a.models.join(', ')}.` +
+            (a.missing.length ? ` Pomijam modele, których Groq nie ma na tym koncie: ${a.missing.join(', ')}.` : '') +
+            (a.spare.length ? ` Zapasowe z konta Groq: ${a.spare.join(', ')}.` : ''),
+        ),
+      )
+      .catch(() => {});
+  }
 });
 
 // ───────────── Tests ─────────────

@@ -251,7 +251,34 @@ function exhausted(chain, provider, limitedNow, now = Date.now()) {
  * A client with the same surface as the Anthropic SDK's beta.messages.create (only what the assistant uses).
  * provider: 'groq' | 'openai' – for messages; baseURL without /chat/completions; models: the chain to rotate through.
  */
-function createClient({ provider, baseURL, apiKey, models: chain = [] }) {
+/**
+ * The models the account really has (GET /models of an OpenAI-compatible API) → [{ id, context }] | null when it could
+ * not be asked. Asked once and kept for 6 hours (a failed look is tried again after 10 minutes).
+ */
+const catalogs = new Map(); // `${base}|${key}` → { at, ok, promise }
+function catalog(baseURL, apiKey, now = Date.now()) {
+  const base = String(baseURL).replace(/\/+$/, '');
+  const k = `${base}|${apiKey}`;
+  const known = catalogs.get(k);
+  if (known && now - known.at < (known.ok === false ? 10 * 60_000 : 6 * 3600_000)) return known.promise;
+  const entry = { at: now, ok: null, promise: null };
+  entry.promise = (async () => {
+    try {
+      const res = await (fetcher ?? globalThis.fetch)(`${base}/models`, { headers: { authorization: `Bearer ${apiKey}`, accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
+      const json = res.ok ? await res.json() : null;
+      const list = (Array.isArray(json?.data) ? json.data : []).filter((m) => m && typeof m.id === 'string' && m.active !== false).map((m) => ({ id: m.id, context: Number(m.context_window) || 0 }));
+      entry.ok = list.length > 0;
+      return entry.ok ? list : null;
+    } catch {
+      entry.ok = false;
+      return null;
+    }
+  })();
+  catalogs.set(k, entry);
+  return entry.promise;
+}
+
+function createClient({ provider, baseURL, apiKey, models: chain = [], resolve = null }) {
   const url = `${String(baseURL).replace(/\/+$/, '')}/chat/completions`;
 
   /** One model, one request – with one more try after a network error or a 5xx. */
@@ -288,7 +315,9 @@ function createClient({ provider, baseURL, apiKey, models: chain = [] }) {
   }
 
   async function create(params) {
-    const list = chain.length ? chain : [params.model].filter(Boolean);
+    // resolve: the chain as the account really has it (models it doesn't have are left out without a word)
+    const resolved = resolve ? await Promise.resolve(resolve()).catch(() => null) : null;
+    const list = resolved?.length ? resolved : chain.length ? chain : [params.model].filter(Boolean);
     let skipped = null; // a request this model can't take (400/413, a broken tool call twice) – the next one may
     let waited = false;
     const limitedNow = new Set(); // models that answered 429 during this request
@@ -330,4 +359,4 @@ function createClient({ provider, baseURL, apiKey, models: chain = [] }) {
   return { provider, url, models: chain, beta: { messages: { create } } };
 }
 
-module.exports = { createClient, ProviderError, toChat, fromChat, parseArguments, parseDuration, retryAfter, setFetch, setRetryDelay, setShortWait, MAX_OUTPUT };
+module.exports = { createClient, catalog, ProviderError, toChat, fromChat, parseArguments, parseDuration, retryAfter, setFetch, setRetryDelay, setShortWait, MAX_OUTPUT };
