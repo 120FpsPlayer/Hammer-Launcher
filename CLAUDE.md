@@ -11,7 +11,9 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub)
-- `hammer-launcher/` – the Electron launcher for Windows (version stays **1.0.1** unless he asks).
+- `hammer-launcher/` – the Electron launcher for Windows (version stays **1.0.1** unless he asks). He wants new
+  launcher versions rarely (about once a week, not every day): launcher fixes wait on the branch for the next version.
+  Already waiting: the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8).
 - `hammer-client/` – the Fabric mod in the game, many Minecraft versions (`versions/targets.json`).
 - `hammershop-bot/` – the Discord bot **and** the website hammerclient.com (`web/pages`, `web/public`), the admin
   panel `/admin` and the owner's AI panel `/agent` („Hammer AI”, „Jarvis”). The launcher server runs it with
