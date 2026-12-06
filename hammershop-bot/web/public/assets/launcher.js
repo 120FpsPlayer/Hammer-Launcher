@@ -101,6 +101,9 @@
     if (release === undefined && !feedFailed) return;
     var meta = $('download-meta');
     if (meta) meta.hidden = false;
+    // „Premiera” locked and not signed in: the team's way to the real installer (owner, admins) – after the Discord
+    // sign-in the download starts by itself; a player who signs in is told when, as before
+    if ($('team-sign')) $('team-sign').hidden = !(release && premiere && premiere.locked && signedKnown && !session.user && site.authReady && !onPhone());
     if (onPhone()) {
       // A phone: the button hands the link over to the computer instead of fetching a Windows installer.
       downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = navigator.share ? 'Wyślij link na komputer' : 'Skopiuj link na komputer'; });
