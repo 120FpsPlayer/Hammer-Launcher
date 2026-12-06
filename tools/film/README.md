@@ -209,3 +209,26 @@ python3 phone-sheet.py hammer-launcher-tiktok-6-telefon.jpg work/frames6/f00080.
 The grid constants of `render/film6.js` and `audio6.py` (BEAT = 24 frames, the gift bursts at frame 24, the
 friends pop at `POPS`, the drop at 576, the big hit at 864, the loop from 1218) must match.
 
+
+
+# TikTok #7 – „KONIEC NUDY” (the launcher promo of #4/#5 again, harder)
+14 bars of 84 frames (171.43 BPM, the grid of #4) = 1176 frames = 19.6 s. No game footage: the launcher takes of
+`rec-launcher.js` (`graj opt mody skorka motywy`, recorded fresh), Hammer Client's own menu (the website's
+`klient.jpg`, copied to `takes/launcher/stills7/`), the hammer, the glass, kinetic type.
+```
+render/film7.js, film7.html   THE FILM: glass „NUDNY LAUNCHER?” → the hammer breaks it (frame 21) → „KONIEC NUDY.”,
+                              montage bars 1–6, the recap bar 7 (a word every half beat), build-up bar 8, title hit
+                              bar 9 (frame 756), end card bars 10–13, the loop from frame 1146
+audio7.py                     #4's drum & bass blocks re-arranged for this grid, in G minor → work/audio/track7.wav
+                              (click times: work/clicks7.json = [1.5167, 4.4, 6.31, 7.0, 7.35, 7.7, 8.05])
+```
+Privacy: every launcher picture is cropped below the title bar and right of the sidebar (`UICROP`); the instance's
+game version and the „Nowy Minecraft …” banner are blurred (`masked()`); klient.jpg without the name and version line.
+```
+python3 audio7.py && python3 audio-check.py work/audio/track7.wav 1.4
+node render.js --film=7                         # ≈4.5 min; --frames=… → work/stills7
+./review.sh work/frames7 1176 work/review7
+./build.sh hammer-launcher-tiktok-7 work/frames7 work/audio/track7.wav "Hammer Launcher – koniec nudy"
+node render.js --film=7 --cover && python3 cover-check.py hammer-launcher-tiktok-7 work/cover7.png
+python3 phone-sheet.py hammer-launcher-tiktok-7-telefon.jpg work/frames7/f00060.jpg …
+```

@@ -5,6 +5,7 @@ takes/
 work/*
 !work/build-mod.sh
 !work/clicks.json
+!work/clicks7.json
 !work/audio5-stems.py
 !work/lsheet.py
 !work/hammerclient-tiktok4.json
