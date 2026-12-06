@@ -660,12 +660,24 @@ const hasDownloadPass = (req) => (passes.get(cookies(req).hs_dl) ?? 0) > Date.no
  * The download button. Signed in (or no Discord sign-in set up on this server) → the installer, counted – also for the
  * signed-in account (the referral card shows how many of your friends downloaded it). Not signed in → Discord first.
  */
+/**
+ * „Premiera” locked: may this request have the installer before everybody else? The team (the owner and the admins,
+ * signed in on this site) – they test the real installer – and installed Hammer Launchers' own updater (it says who it
+ * is in its User-Agent; before the premiere only the team has a launcher at all).
+ */
+async function earlyAccess(req) {
+  if (/^Hammer-Launcher\//.test(String(req.headers['user-agent'] ?? ''))) return true;
+  const user = userOf(req);
+  return Boolean(user) && !premiere.blocks(await hooks.level(user.id));
+}
+
 async function download(req, res) {
   const release = store.currentRelease();
   if (!release) return redirect(res, `${pages.HOME}?download=none`);
   const user = userOf(req);
+  const locked = store.getPremiere().locked;
   // „Premiera”: until the owner opens it, the button waits for the premiere – the team (owner, admins) still downloads.
-  if (store.getPremiere().locked && premiere.blocks(user ? await hooks.level(user.id) : null)) return redirect(res, `${pages.HOME}?download=soon`);
+  if (locked && premiere.blocks(user ? await hooks.level(user.id) : null)) return redirect(res, `${pages.HOME}?download=soon`);
   if (!user && authReady() && !hasDownloadPass(req)) return authStart(req, res, new URL('/?next=download', 'http://local'));
   if (req.method === 'GET' && !limited(req, 'download', 20)) {
     store.countDownload(release.version);
@@ -674,7 +686,9 @@ async function download(req, res) {
       referrals.onDownload(user, clientIp(req)); // a referred friend: their launcher sign-in from here will count
     }
   }
-  return redirect(res, releases.downloadPath(release)); // the address Cloudflare may keep (src/web/releases.js)
+  // Before the premiere the team gets the plain address (never kept by Cloudflare – nobody else may have the file yet);
+  // from the premiere on, the address Cloudflare may keep (src/web/releases.js)
+  return redirect(res, locked ? `/updates/${encodeURIComponent(release.file)}` : releases.downloadPath(release));
 }
 
 // ───────────── Pages and static files ─────────────
@@ -861,7 +875,11 @@ async function handle(req, res) {
       } catch {
         return fail(res, 404, 'Nie znaleziono'); // a broken %-escape is not a file name
       }
-      return releases.serve(req, res, name, { send, fail, headers: HEADERS });
+      // „Premiera” locked: the installer itself only for the team and installed launchers – a link passed around (the file's
+      // name is in latest.yml) leads to the start page, which says when; nothing is kept by Cloudflare until then
+      const locked = store.getPremiere().locked && /\.exe$/i.test(name);
+      if (locked && !(await earlyAccess(req))) return redirect(res, `${pages.HOME}?download=soon`);
+      return releases.serve(req, res, name, { send, fail, headers: HEADERS, private: locked });
     }
     return serveStatic(req, res, p);
   }
@@ -883,7 +901,12 @@ async function handle(req, res) {
         currency: hooks.currency(), // prices are in the smallest unit (cents / grosze)
       });
     }
-    if (route === 'session') return send(res, 200, sessionJson(userOf(req)));
+    if (route === 'session') {
+      const user = userOf(req);
+      // „Premiera” locked: the team's start page offers the real download (everybody else sees the premiere's hour)
+      const team = Boolean(user) && store.getPremiere().locked && !premiere.blocks(await hooks.level(user.id));
+      return send(res, 200, { ...sessionJson(user), premiereTeam: team });
+    }
     if (route === 'plus') return send(res, 200, { ready: plusOnSale(), plans: plusOnSale() ? store.plusPlans() : [], currency: hooks.currency(), authReady: authReady() });
     if (route === 'referrals') return send(res, 200, { ...referrals.pageJson(userOf(req), web().publicUrl), authReady: authReady() });
     if (route === 'contact') return contact.get(res, { send });

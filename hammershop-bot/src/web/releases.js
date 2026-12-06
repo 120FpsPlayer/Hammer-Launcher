@@ -460,9 +460,10 @@ async function sendRanges(req, res, name, ranges, size, base) {
 
 /**
  * GET /updates/<name> – only latest.yml and the files of published releases are ever served.
- * h: { send, fail, headers } (the website's own helpers and security headers).
+ * h: { send, fail, headers } (the website's own helpers and security headers); private: true – before the premiere,
+ * the installer goes to the team / a launcher only (src/web/server.js), so nothing in between may keep it.
  */
-function serve(req, res, name, { send, fail, headers }) {
+function serve(req, res, name, { send, fail, headers, private: personal = false }) {
   if (name === 'latest.yml') {
     const yml = latestYml();
     return yml ? send(res, 200, yml, { 'content-type': TYPES['.yml'], 'cache-control': 'no-cache' }) : fail(res, 404, 'Nie opublikowano jeszcze żadnej wersji.');
@@ -478,8 +479,10 @@ function serve(req, res, name, { send, fail, headers }) {
   // starts from zero otherwise) – and If-Range makes sure the rest it gets is the rest of the very same file.
   const etag = release && stampOf(release).length === 16 ? `"${stampOf(release)}"` : null;
   const modified = mtime.toUTCString();
+  // personal: before the premiere – only for this one (the team, a launcher); no cache in between keeps a copy
+  const caching = personal ? 'private, no-store' : pinned ? 'public, max-age=31536000, immutable' : 'no-cache';
   if (sameVersion(req.headers['if-none-match'], etag, null)) {
-    res.writeHead(304, { ...headers, etag, 'last-modified': modified, 'cache-control': pinned ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    res.writeHead(304, { ...headers, etag, 'last-modified': modified, 'cache-control': caching });
     return res.end();
   }
   const ifRange = req.headers['if-range'];
@@ -493,7 +496,7 @@ function serve(req, res, name, { send, fail, headers }) {
     // /updates/<file> is always checked with this server: a build uploaded again under the same name must never come
     // from a cache with its old bytes (the updater compares the file with the checksum in latest.yml). The pinned
     // address names the bytes themselves, so any cache may keep it.
-    'cache-control': pinned ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'cache-control': caching,
     'last-modified': modified,
     ...(etag && { etag }),
     ...(name.endsWith('.exe') && { 'content-disposition': `attachment; filename="${name}"` }),

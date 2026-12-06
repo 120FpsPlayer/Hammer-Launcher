@@ -116,6 +116,10 @@
       downloads.forEach(function (b) { b.textContent = 'Już wkrótce'; b.setAttribute('aria-disabled', 'true'); });
       if (meta) meta.textContent = 'Launcher jest w przygotowaniu – wersja beta pojawi się tutaj. Zajrzyj na naszego Discorda, damy znać.';
       return;
+    } else if (premiere && premiere.locked && session.premiereTeam) {
+      // The team (owner, admins – signed in) tests the real installer before the premiere; everybody else sees the hour.
+      downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = 'Pobierz – dla zespołu'; });
+      if (meta) meta.textContent = 'Wersja ' + release.version + ' · ' + megabytes(release.size) + ' · przed premierą tylko dla zespołu – gracze pobiorą ' + (premiere.when || 'w dniu premiery') + '.';
     } else if (premiere && premiere.locked) {
       // The installer is ready, the premiere is not: the button says when (the team still downloads through it).
       var at = premiere.time ? ' o ' + premiere.time : '';
@@ -133,7 +137,7 @@
     if ($('fact-version')) { $('fact-version-v').textContent = release.version; $('fact-version').hidden = false; }
     if ($('go-news')) $('go-news').textContent = 'Wersja ' + release.version + ' (beta) – zobacz, co nowego.';
   }
-  var downloadsNow = function () { return Boolean(release && !(premiere && premiere.locked) && signedKnown && (session.user || !site.authReady)); };
+  var downloadsNow = function () { return Boolean(release && (!(premiere && premiere.locked) || session.premiereTeam) && signedKnown && (session.user || !site.authReady)); };
   /** A phone: the address goes to the share sheet (or the clipboard), so it can be opened on the computer. */
   function sendToComputer() {
     var url = location.origin + '/';

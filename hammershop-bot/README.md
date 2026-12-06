@@ -586,8 +586,11 @@ w konsoli; `/asystent status` pokazuje dostawcę, modele i to, czy (i do kiedy) 
 
 - **Zablokuj do premiery:** w Hammer AI (`/agent`) powiedz „zablokuj pobieranie do premiery” albo kliknij przycisk w karcie
   *Premiera*. Strona pokazuje wtedy „Do pobrania od 6 grudnia” (data z `config.launcher.json` → `launch`), a `/download`
-  odsyła odwiedzających z `?download=soon` – bez logowania przez Discorda. **Właściciel i admini pobierają normalnie**
-  (test prawdziwego instalatora), a zainstalowane launchery **dalej się aktualizują** (`/updates/` działa bez zmian).
+  odsyła odwiedzających z `?download=soon` – bez logowania przez Discorda. **Właściciel i admini pobierają normalnie**:
+  zalogowani na stronie widzą przycisk **„Pobierz – dla zespołu”** (test prawdziwego instalatora), a zainstalowane
+  launchery **dalej się aktualizują** (`latest.yml` jest otwarty, a plik dostaje updater launchera – rozpoznany po swoim
+  User-Agent). Bezpośredni link do instalatora (`/updates/…exe`) prowadzi wszystkich innych na stronę z godziną premiery,
+  a do startu plik idzie z `cache-control: private, no-store` – Cloudflare nie trzyma jego kopii przed premierą.
 - **Wgrywasz wersję przed premierą?** Formularz *Wersje launchera → Opublikuj wersję* sam proponuje „Zablokuj pobieranie
   do premiery” (zaznaczone) – blokada włącza się razem z publikacją. Dopóki pobieranie czeka na premierę, ogłoszenie
   „nowa wersja do pobrania” na Discordzie **nie wychodzi** (wyszłoby dzień za wcześnie) – zastępuje je ogłoszenie premiery.

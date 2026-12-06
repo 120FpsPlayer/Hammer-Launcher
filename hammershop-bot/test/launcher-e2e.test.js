@@ -66,10 +66,15 @@ test('published + locked for the premiere: the launcher sees the version, instal
   const sha512 = crypto.createHash('sha512').update(bytes).digest('base64');
   assert.ok(yml.includes(`sha512: ${sha512}`), 'the hash the updater checks is the installer\'s');
   assert.match(yml, new RegExp(`url: ${FILE.replace(/\./g, '\\.')}`));
-  // the installer itself, whole and resumed (Range) – while the premiere is locked
-  const whole = Buffer.from(await (await fetch(`${base}/updates/${FILE}`)).arrayBuffer());
+  // the installer itself, whole and resumed (Range) – while the premiere is locked: for the launcher's own updater (the
+  // very User-Agent selfupdate.js sends) – a link passed around goes to the start page until the premiere
+  const { userAgent } = require(path.join(LAUNCHER, 'src', 'main', 'net.js'));
+  const updater = { 'user-agent': userAgent('2.13.0') };
+  const whole = Buffer.from(await (await fetch(`${base}/updates/${FILE}`, { headers: updater })).arrayBuffer());
   assert.ok(whole.equals(bytes), 'the bytes the hash names');
-  const part = await fetch(`${base}/updates/${FILE}`, { headers: { range: 'bytes=1000-1999' } });
+  const passedAround = await fetch(`${base}/updates/${FILE}`, { redirect: 'manual' });
+  assert.equal(passedAround.headers.get('location'), '/?download=soon', 'not the file before the premiere');
+  const part = await fetch(`${base}/updates/${FILE}`, { headers: { ...updater, range: 'bytes=1000-1999' } });
   assert.equal(part.status, 206);
   assert.ok(Buffer.from(await part.arrayBuffer()).equals(bytes.subarray(1000, 2000)));
   // the website's button waits, the launcher's update does not
@@ -80,4 +85,5 @@ test('published + locked for the premiere: the launcher sees the version, instal
   assert.equal((await shop.getNews()).premiere.locked, false);
   const open = await fetch(`${base}/download`, { redirect: 'manual' });
   assert.notEqual(open.headers.get('location'), '/?download=soon');
+  assert.ok(Buffer.from(await (await fetch(`${base}/updates/${FILE}`)).arrayBuffer()).equals(bytes), 'after the premiere: for everybody');
 });

@@ -154,12 +154,28 @@ test('locked: visitors and players wait (?download=soon, no Discord detour), the
   for (const who of ['owner', 'admin']) {
     const r = await call('GET', '/download', { who });
     assert.equal(r.status, 302, who);
-    assert.match(r.location, /^\/updates\/_v\/[0-9a-f]{16}\/Hammer-Launcher-Setup-2\.14\.0\.exe$/, `${who} tests the real installer`);
+    assert.equal(r.location, `/updates/${FILE}`, `${who} tests the real installer – at the plain address, which Cloudflare never keeps`);
   }
   assert.equal(webStore.currentRelease().downloads, before + 2, 'only the real downloads are counted');
   const yml = await call('GET', '/updates/latest.yml', { who: null });
   assert.equal(yml.status, 200, 'installed launchers keep updating');
   assert.match(yml.body, /version: 2\.14\.0/);
+  // The start page knows who is the team: the owner's and the admins' button downloads, everybody else's says when.
+  for (const [who, team] of [['owner', true], ['admin', true], ['player', false], [null, false]]) assert.equal((await call('GET', '/api/shop/session', { who })).body.premiereTeam, team, String(who));
+  // The installer's own address (its name is in latest.yml): the team and installed launchers – nobody else before the start.
+  const fileGet = async (pathname, { who = null, ua } = {}) => fetch(base + pathname, { redirect: 'manual', headers: { 'x-forwarded-for': `10.89.0.${++ip % 250}`, ...(who && { cookie: sids[who] }), ...(ua && { 'user-agent': ua }) } });
+  const pinnedPath = releases.downloadPath(webStore.currentRelease());
+  for (const [label, path, opts] of [['a visitor', `/updates/${FILE}`, {}], ['a player', `/updates/${FILE}`, { who: 'player' }], ['the pinned address', pinnedPath, {}], ['a browser pretending', `/updates/${FILE}`, { ua: 'Mozilla/5.0 Hammer-Launcher/1.0.1' }]]) {
+    const r = await fileGet(path, opts);
+    assert.equal(r.status, 302, label);
+    assert.equal(r.headers.get('location'), '/?download=soon', label);
+  }
+  for (const [label, opts] of [['the owner', { who: 'owner' }], ['an admin', { who: 'admin' }], ['an installed launcher', { ua: 'Hammer-Launcher/1.0.0 (hammershop.pl)' }]]) {
+    const r = await fileGet(`/updates/${FILE}`, opts);
+    assert.equal(r.status, 200, label);
+    assert.equal(r.headers.get('cache-control'), 'private, no-store', `${label}: nothing in between keeps a copy before the premiere`);
+    assert.equal((await r.arrayBuffer()).byteLength, 2048);
+  }
 
   // „Startujemy” with the announcement – @everyone needs no second question here: the owner confirmed on the page
   const posts = ch('announcements').messageList.length;
@@ -183,6 +199,10 @@ test('locked: visitors and players wait (?download=soon, no Discord detour), the
   // open: a player downloads (signed in), a visitor goes through Discord's sign-in as before
   const player = await call('GET', '/download', { who: 'player' });
   assert.match(player.location, /^\/updates\/_v\//);
+  const opened = await fetch(base + player.location, { redirect: 'manual' });
+  assert.equal(opened.status, 200, 'the installer for everybody now');
+  assert.equal(opened.headers.get('cache-control'), 'public, max-age=31536000, immutable', 'Cloudflare may keep it for the rush');
+  assert.equal((await call('GET', '/api/shop/session', { who: 'owner' })).body.premiereTeam, false, 'no team button after the start');
   const visitor = await call('GET', '/download', { who: null });
   assert.doesNotMatch(visitor.location, /download=soon/);
   assert.equal((await call('GET', '/api/launcher/news', { who: null })).body.premiere.locked, false);
