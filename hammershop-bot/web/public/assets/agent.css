@@ -321,3 +321,43 @@ textarea:focus { outline: none; border-color: #ffa94d99; box-shadow: 0 0 0 3px #
 .step[hidden] { display: none; }
 .err-box { white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; padding: 8px 10px; border-radius: 8px; border: 1px solid #ff6b5e44; background: #ff6b5e0d; font-family: inherit; }
 .err-box[hidden] { display: none; }
+
+/* TikTok: the official account, the queue, the publish form (assets/agent-tiktok.js) */
+.tt-account { display: grid; gap: 10px; }
+.tt-who { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+.tt-who > div { display: grid; gap: 1px; min-width: 0; }
+.tt-who b { overflow-wrap: anywhere; }
+.tt-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line-2); flex: none; background: #ffffff0d; }
+.tt-publish .tt-avatar { width: 36px; height: 36px; }
+.tt-upload { display: grid; gap: 10px; margin-top: 10px; }
+.tt-upload progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.tt-upload progress[hidden] { display: none; }
+.tt-posts { list-style: none; display: grid; gap: 12px; }
+.tt-post { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: start; }
+.tt-preview { width: 112px; aspect-ratio: 9 / 16; border-radius: 10px; background: #000; object-fit: cover; border: 1px solid var(--line); display: block; }
+.tt-nofile { display: grid; place-items: center; color: var(--muted); font-size: 12px; text-align: center; padding: 8px; background: #ffffff06; }
+.tt-body { display: grid; gap: 8px; min-width: 0; }
+.tt-body p { margin: 0; }
+.tt-caption { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.tt-when { color: var(--warn); }
+.tt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge.ai { color: var(--gold); border-color: #ffd16655; }
+.tt-panel { grid-column: 1 / -1; display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.tt-panel fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; margin: 0; min-width: 0; }
+.tt-panel legend { padding: 0 6px; font-size: 12px; color: var(--soft); }
+.tt-panel .check { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; font-size: 13.5px; line-height: 1.45; }
+.tt-panel .check input { flex: none; margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; }
+.tt-panel .check.off { opacity: .5; cursor: not-allowed; }
+.tt-panel input[type="datetime-local"] { width: 100%; background: #0f0b08; border: 1px solid #ffffff1c; border-radius: var(--radius-s); color: var(--text); font: inherit; padding: 9px 12px; min-height: 40px; color-scheme: dark; }
+.tt-panel input[type="datetime-local"]:disabled { opacity: .5; }
+.tt-direct { display: grid; gap: 12px; }
+.tt-sub { display: grid; gap: 8px; padding-left: 25px; }
+.tt-direct[hidden], .tt-sub[hidden], .tt-panel p[hidden] { display: none; }
+.tt-label-note { font-size: 12.5px; color: var(--gold); }
+.tt-declare { font-size: 12.5px; color: var(--soft); }
+.tt-declare a { color: #f6be94; }
+@media (max-width: 560px) {
+  .tt-post { grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
+  .tt-preview { width: 84px; }
+  .tt-sub { padding-left: 12px; }
+}

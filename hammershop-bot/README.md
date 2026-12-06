@@ -643,7 +643,8 @@ też nie).
 - **Na żywo** (po prawej, co 20 s): pasek u góry (usługi, premiera, launcher, zgłoszenia, bot, co czeka na Ciebie) i
   zakładki: **Przegląd** (premiera, liczby z wykresami 14 dni, usługi), **Claude Code** (zadania krok po kroku: zlecone →
   plan → zatwierdzone → zrobione, z linkiem do commita), **Gracze** (tematy, alarmy i anonimowe fragmenty z 24 h / 7 dni),
-  **Panel admina** (co panel ma teraz ustawione + dziennik zmian) i **Bot i GitHub** (wdrożenie, restart, instalator).
+  **Panel admina** (co panel ma teraz ustawione + dziennik zmian), **Bot i GitHub** (wdrożenie, restart, instalator)
+  i **TikTok** (filmy na oficjalne konto – opis niżej).
 - **Jedna sterownia z panelem admina** – panel i Hammer AI mają wspólny **„Dziennik zmian”**: każda zmiana z panelu,
   z Hammer AI i każdy raport Claude Code trafia na jedną listę (kto, kiedy, skąd). Obie strony sprawdzają ją co kilka
   sekund – zmienisz komunikat w panelu, a Hammer AI pokaże go od razu; zrobisz coś kartą w Hammer AI, a otwarta zakładka
@@ -675,6 +676,30 @@ Dla Claude Code: `GET /api/agent/inbox` ma pole `tasks` (zadania właściciela �
 polecenia), a `POST /api/agent/report` (ten sam nagłówek `X-Agent-Token`) przyjmuje
 `{ task: "T1", state: "working" | "proposal" | "done" | "failed" | "note", text, session?, commit? }` – `commit` tylko
 przy zadaniu zatwierdzonym (inaczej 409). Rozmowa i zadania: `data/agent.json`.
+
+### 🎵 TikTok w Hammer AI – filmy na oficjalne konto launchera
+
+Zakładka **TikTok** na `/agent` (tylko właściciel) publikuje filmy na koncie TikTok Hammer Launchera przez naszą aplikację
+w TikTok for Developers (Login Kit + Content Posting API):
+- **Połącz z TikTokiem** – logujesz się w TikToku i zgadzasz na `user.info.basic`, `video.publish`, `video.upload`.
+  Token zostaje na serwerze (`data/tiktok.json`), strona widzi tylko nazwę i zdjęcie konta. **Rozłącz** unieważnia token.
+- **Nowy film** – MP4/MOV (pionowy 9:16) i opis; plik idzie na serwer kawałkami po 16 MB (wznawia się po zerwaniu).
+- **Publikuj…** – formularz TikToka: na jakie konto, **kto może oglądać** (bez domyślnej wartości – lista prosto z TikToka),
+  komentarze / Duet / Stitch (domyślnie wyłączone, zablokowane, jeśli konto je wyłączyło), **ujawnienie treści
+  komercyjnych** („Twoja marka” → *Treść promocyjna*, „Treści sponsorowane” → *Płatna współpraca*, nigdy „Tylko ja”),
+  oznaczenie AI i oświadczenia TikToka (Music Usage Confirmation, Branded Content Policy). Potem **teraz** albo **o wybranej
+  godzinie** (wysyła serwer – API TikToka nie ma planowania) – albo **szkic do aplikacji TikTok** (`video.upload`:
+  film czeka w skrzynce aplikacji, ustawienia wybierasz tam). Strona pokazuje stan: wysyłanie → TikTok przetwarza →
+  opublikowany / w skrzynce / błąd (z powodem po polsku).
+- Opublikowanego filmu API TikToka nie pozwala zmienić ani usunąć – to robi się w aplikacji TikTok.
+- **Claude Code** może przygotować film i wrzucić go do kolejki jako szkic (`POST /api/agent/tiktok/drafts` + `PUT
+  /api/agent/tiktok/drafts/<id>/video?offset=&total=`, nagłówek `X-Agent-Token`) – **opublikować może tylko właściciel**.
+
+**Ustawienie:** w TikTok for Developers aplikacja z *Login Kit* (Web, Redirect URI
+`https://hammerclient.com/api/agent/tiktok/callback`) i *Content Posting API* (włączony Direct Post), zakresy jak wyżej,
+zweryfikowana domena. W `.env`: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` (w Sandboxie – klucze Sandboxa, a konto
+dodane jako *Target user*), restart bota. Dopóki TikTok nie zatwierdzi aplikacji, konto musi być **prywatne**, a filmy
+**„Tylko ja”**; po zatwierdzeniu `TIKTOK_AUDITED=1`.
 
 ## 🛰️ Agent Claude – czuwa nad zgłoszeniami (Hammer Launcher)
 
@@ -1015,6 +1040,7 @@ data/web.json                konta i zamówienia ze strony, aktualności, komuni
                              wiadomości z formularza kontaktowego
 data/agent.json              agent Claude i Hammer AI: zanonimizowane sygnały ze zgłoszeń (14 dni), alerty, zadania dla Claude Code
                              i rozmowa z /agent (serwer Hammer Launcher)
+data/tiktok.json, data/tiktok/  zakładka TikTok w Hammer AI: połączone konto (token – tylko na serwerze) i kolejka filmów
 data/releases/               instalatory launchera wgrane w panelu admina
 data/partners/               logo partnerów wgrane w panelu admina (zakładka Partnerstwa)
 data/kopia-przed-startem-…/  kopia db.json i web.json zrobiona przed „Start od zera” w panelu admina (do przywrócenia)

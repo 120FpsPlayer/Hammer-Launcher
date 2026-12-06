@@ -1019,6 +1019,10 @@ function start(c) {
     const serviceStatus = require('../web/status');
     serviceStatus.start();
     server.on('close', () => serviceStatus.stop());
+    // TikTok (Hammer AI): planned posts go out on time, posts TikTok works on are checked (src/web/tiktok.js)
+    const tiktok = require('../web/tiktok');
+    tiktok.start();
+    server.on('close', () => tiktok.stop());
   }
   server.listen(env.web.port, '0.0.0.0', () => {
     console.log(`🌐 Strona na porcie ${env.web.port}${env.web.publicUrl ? ` – ${env.web.publicUrl}` : ''}`);

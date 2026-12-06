@@ -75,6 +75,7 @@
         <button type="button" role="tab" data-deck="gracze">Gracze<span class="count" id="count-gracze" hidden></span></button>
         <button type="button" role="tab" data-deck="panel">Panel admina<span class="count" id="count-panel" hidden></span></button>
         <button type="button" role="tab" data-deck="bot">Bot i GitHub</button>
+        <button type="button" role="tab" data-deck="tiktok">TikTok<span class="count" id="count-tiktok" hidden></span></button>
       </nav>
 
       <!-- Przegląd -->
@@ -193,6 +194,25 @@
           <div id="minecraft" class="muted small">Sprawdzam…</div>
         </section>
       </div>
+
+      <!-- TikTok (assets/agent-tiktok.js) -->
+      <div class="deck-panel" id="deck-tiktok" role="tabpanel" hidden>
+        <section class="card panel-card" id="tt-account">
+          <div class="row"><h2>Konto TikTok</h2><span class="badge" id="tt-badge"></span></div>
+          <div id="tt-account-body" class="muted small">Sprawdzam…</div>
+        </section>
+        <section class="card panel-card" id="tt-new" hidden>
+          <h2>Nowy film</h2>
+          <form class="tt-upload" id="tt-upload-form">
+            <label class="pf"><span class="pf-label">Plik filmu (MP4 albo MOV, pionowy 9:16)</span><input type="file" id="tt-file" accept="video/mp4,video/quicktime,.mp4,.mov" required></label>
+            <label class="pf"><span class="pf-label">Opis <span class="muted" id="tt-caption-count"></span></span><textarea id="tt-caption" rows="3" maxlength="2200" placeholder="Opis filmu, #hashtagi, @wzmianki"></textarea></label>
+            <progress id="tt-progress" max="100" value="0" hidden></progress>
+            <div class="row"><span class="muted small grow" id="tt-upload-note">Film trafi do kolejki – opublikujesz go dopiero po wybraniu ustawień.</span><button type="submit" class="btn small primary" id="tt-upload-btn">Dodaj do kolejki</button></div>
+          </form>
+        </section>
+        <div class="row deck-tools" id="tt-queue-head" hidden><h2 class="grow">Kolejka</h2><button type="button" class="btn small" id="tt-refresh">Odśwież</button></div>
+        <ol class="tt-posts" id="tt-posts"></ol>
+      </div>
       <p class="muted small fine" id="updated"></p>
     </section>
   </div>
@@ -200,5 +220,6 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 </main>
 <script src="/assets/agent.js"></script>
+<script src="/assets/agent-tiktok.js"></script>
 </body>
 </html>

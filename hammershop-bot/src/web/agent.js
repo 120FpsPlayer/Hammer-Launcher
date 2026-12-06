@@ -458,7 +458,7 @@ function _reset() {
 const setFetch = (fn) => (fetcher = fn);
 
 module.exports = {
-  record, noteOutage, fire, wakeOwner, wakeBudget, fireTarget, alertText, inbox, inboxToken, api, reportApi, topicOf, topicLabel, anonymize, versionsOf,
+  record, noteOutage, fire, wakeOwner, wakeBudget, fireTarget, alertText, inbox, inboxToken, tokenOk, api, reportApi, topicOf, topicLabel, anonymize, versionsOf,
   addTask, ownerAction, report, tasks, chatList, chatPush, chatMark, chatClear,
   TOPICS, TASK_STATES, WINDOW_MS, CLUSTER, QUIET_MS, MAX_FIRES, MAX_OWNER_FIRES, MAX_OPEN, _reset, setFetch,
 };

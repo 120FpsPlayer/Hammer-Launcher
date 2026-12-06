@@ -828,7 +828,7 @@ async function handle(req, res) {
   // Hammer AI – the owner's /agent page, and its Claude agent's inbox and reports (src/web/agentpanel.js, src/web/agent.js).
   if (profile.launcher && p.startsWith(agentPanel.PREFIX)) {
     return agentPanel.api(req, res, url, {
-      send, fail, jsonBody, userOf, limited, originOk,
+      send, fail, jsonBody, userOf, limited, originOk, headers: HEADERS,
       level: (id) => hooks.level(id), log: (t) => (activity.record(t, { source: 'agent', req }), hooks.log(t)), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
       featured: hooks.featuredAdmin, partners: hooks.partners,
     });

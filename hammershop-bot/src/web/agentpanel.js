@@ -19,6 +19,8 @@
  *   DELETE chat        → { messages: [] }
  *   POST   tasks       { text } → a task for Claude Code, the agent woken → { task, wake }
  *   POST   tasks/<id>/approve | reject | cancel | note   { note? } → { task, wake } (only an approval wakes the agent)
+ *   …      tiktok…     the „TikTok” tab: the official account, the queue, publishing (src/web/tiktok.js); Claude Code
+ *                       puts drafts there over tiktok/drafts with its own token – only the owner publishes
  *
  * Two minds:
  *   - quick (seconds): the bot's own AI – the one that answers in tickets (src/features/ai/client.js: free Groq unless
@@ -42,6 +44,7 @@ const premiere = require('./premiere');
 const panelActions = require('./agentactions');
 const deploy = require('./deploy');
 const artifacts = require('./artifacts');
+const tiktok = require('./tiktok');
 
 /* ── long work in the background (a deploy, fetching the installer): the page asks how far it is ── */
 const jobs = new Map();
@@ -571,6 +574,7 @@ async function api(req, res, url, h) {
   const route = url.pathname.slice(PREFIX.length).replace(/\/+$/, '');
   if (route === 'inbox') return agent.api(req, res, h);
   if (route === 'report') return agent.reportApi(req, res, h);
+  if (route === 'tiktok/drafts' || route.startsWith('tiktok/drafts/')) return tiktok.claudeApi(req, res, url, route, h); // Claude Code's drafts – its own token
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   if (h.limited(req, 'agent-page', 120)) return h.fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');
   const user = h.userOf(req);
@@ -585,6 +589,8 @@ async function api(req, res, url, h) {
       return ok({ user: { id: user.id, name: user.name ?? user.username, avatar: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=64` : null }, ai: aiInfo(), claude: claudeInfo(), site: site || null });
     }
     if (method === 'GET' && route === 'live') return ok(live(h));
+    // „TikTok”: the official account, the queue, the publish form (src/web/tiktok.js)
+    if (route === 'tiktok' || route.startsWith('tiktok/')) return await tiktok.ownerApi(req, res, url, route, h, user, log);
     // the players' reports in detail (the page's „Gracze” tab): topics, alerts, outages and the excerpts, newest first
     if (method === 'GET' && route === 'reports') {
       const hours = Math.min(336, Math.max(1, Math.round(Number(url.searchParams.get('hours')) || 24)));
