@@ -490,7 +490,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (joinAddress) gameServers.set(instance.id, joinAddress);
       else gameServers.delete(instance.id);
       const invite = await community.inviteSoon(300).catch(() => null); // the game runs already – Discord's card does not wait for the site
-      const buttons = [invite && { label: 'Dołącz do Discorda', url: `https://discord.gg/${invite}` }, config.shopUrl && { label: `Sklep ${config.brand ?? 'HammerShop'}`.slice(0, 32), url: config.shopUrl }].filter(Boolean);
+      // Discord's card: our Discord and the launcher's website (hammerclient.com); the shop only when there is no website.
+      const site = /^https:\/\//.test(config.website ?? '') ? { label: 'Strona HammerClient', url: config.website } : config.shopUrl && { label: `Sklep ${config.brand ?? 'HammerShop'}`.slice(0, 32), url: config.shopUrl };
+      const buttons = [invite && { label: 'Dołącz do Discorda', url: `https://discord.gg/${invite}` }, site].filter(Boolean);
       presence?.set({
         details: `Minecraft ${instance.mcVersion}${instance.loader !== 'vanilla' ? ` · ${LOADER_NAMES[instance.loader]}` : ''}`,
         state: `Gra przez ${config.name ?? 'Hammer Launcher'}`,

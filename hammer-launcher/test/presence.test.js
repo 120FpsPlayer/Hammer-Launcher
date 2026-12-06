@@ -44,6 +44,14 @@ test('Discord status: without a website the picture uploaded to the Discord appl
   assert.equal(activity.assets.large_image, 'logo');
 });
 
+test('Discord status: the button under the card opens the launcher\'s website (hammerclient.com), not the shop', async () => {
+  const [activity] = await startWith({ name: 'Hammer Launcher', brand: 'HammerShop', website: 'https://hammerclient.com', shopUrl: 'https://hammershop.pl' });
+  assert.deepEqual(activity.buttons, [{ label: 'Strona HammerClient', url: 'https://hammerclient.com' }]);
+  // no website → the shop, as before
+  const [old] = await startWith({ brand: 'HammerShop', website: '', shopUrl: 'https://hammershop.pl' });
+  assert.deepEqual(old.buttons, [{ label: 'Sklep HammerShop', url: 'https://hammershop.pl' }]);
+});
+
 test('launcher.config.json: the Discord application ID is a real one (otherwise Discord only shows "Minecraft")', () => {
   const config = require('../launcher.config.json');
   assert.match(config.discordClientId, /^\d{17,20}$/);

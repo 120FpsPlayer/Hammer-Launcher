@@ -45,7 +45,7 @@ Launcher Minecrafta: Java Edition od **HammerShop**. Interfejs jest po polsku, a
 - **Zasobnik.** Podczas gry launcher chowa się do zasobnika obok zegara. Stamtąd możesz go przywrócić albo zatrzymać grę.
 - **Kolor launchera** (w *Ustawieniach*): pomarańczowy, złoty, czerwony, niebieski, zielony albo fioletowy.
 - **Hammer+** (złoty przycisk na górnym pasku): płatny dodatek – własne kolory i tła, automatyczne kopie światów, zestawy skórek, peleryny i chmura. Sam wygląd i wygoda, nic, co zmienia rozgrywkę. Szczegóły w sekcji [Hammer+](#hammer).
-- Aktualności, status w Discordzie (z przyciskami *Dołącz do Discorda* i *Sklep*) oraz opcjonalnie status serwera Minecraft z przyciskiem **Dołącz**, jeśli kiedyś będziecie mieli własny serwer.
+- Aktualności, status w Discordzie (z przyciskami *Dołącz do Discorda* i *Strona HammerClient*) oraz opcjonalnie status serwera Minecraft z przyciskiem **Dołącz**, jeśli kiedyś będziecie mieli własny serwer.
 
 > Do gry potrzebne jest konto Microsoft z kupionym Minecraftem: Java Edition. Launcher **nie ma** kont offline / „non-premium”, i to celowo.
 
@@ -372,7 +372,7 @@ Pliki nie są podpisane certyfikatem, więc Windows SmartScreen pokaże ostrzeż
 | Pole | Co robi |
 |---|---|
 | `name`, `brand` | Nazwa launchera i marki (okno, Discord, instancja startowa). |
-| `website`, `shopUrl` | Przyciski *Strona* i *Sklep HammerShop* na ekranie głównym. Gdy `website` jest adresem https, zaproszenia tworzone w launcherze mają postać `<website>/join?…` (bez niego: `hammer://join?…`). |
+| `website`, `shopUrl` | Przyciski *Strona* i *Sklep HammerShop* na ekranie głównym. Pod statusem w Discordzie: *Dołącz do Discorda* i *Strona HammerClient* (`website`; bez niego *Sklep* z `shopUrl`). Gdy `website` jest adresem https, zaproszenia tworzone w launcherze mają postać `<website>/join?…` (bez niego: `hammer://join?…`). |
 | `discordInvite` | Link zaproszenia na Discorda, np. `https://discord.gg/abc`. **Puste = launcher bierze zaproszenie ze strony bota** (to, które bot utworzył przy `/zbuduj`). Najlepiej wpisać stałe zaproszenie (bez wygasania). |
 | `shopApi` | Adres strony bota HammerShop, jeśli jest inny niż `website` (np. `https://sklep.hammershop.pl`). Stąd launcher bierze produkty, zaproszenie na Discorda i listę polecanych serwerów (`/api/launcher/featured`), tu też trafia chmura Hammer+ (`/api/launcher`, tylko https). |
 | `server.name`, `server.address` | Opcjonalnie: serwer Minecraft na ekranie głównym (status, liczba graczy, przycisk **Dołącz**). Puste = karta się nie pokazuje. |
