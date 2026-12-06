@@ -14,6 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const path = require('node:path');
 const { FakeGuild } = require('./helpers/fakeDiscord');
 const { textOf } = require('./helpers/fakeInteraction');
 const { startFakes, useFakes } = require('./helpers/webFakes');
@@ -241,6 +242,26 @@ test('Hammer AI: „startujemy” – the AI prepares the button, nothing flips 
   const again = await call('POST', '/api/agent/chat', { body: { text: 'Zablokuj pobieranie' } });
   assert.deepEqual(again.body.answer.actions, []);
   webStore.setPremiere(false, OWNER.id);
+});
+
+test('after „Startujemy” the premiere is history: `finished` for the pages (they hide its cards), no premiere tools for the AI', async () => {
+  webStore.setPremiere(true, OWNER.id);
+  assert.equal((await call('GET', '/api/agent/live')).body.premiere.finished, false, 'locked – the start button stays');
+  webStore.setPremiere(false, OWNER.id);
+  assert.equal((await call('GET', '/api/agent/live')).body.premiere.finished, true);
+  assert.equal((await call('GET', '/api/agent/premiere')).body.premiere.finished, true, 'the admin panel’s Pulpit reads this one');
+  agent._reset();
+  panel._reset();
+  const asked = [];
+  ai.setClient({ beta: { messages: { create: async (params) => (asked.push(structuredClone(params)), { model: 'fake', usage: {}, stop_reason: 'end_turn', content: [{ type: 'text', text: 'Wszystko działa.' }] }) } } }, { provider: 'groq' });
+  assert.equal((await call('POST', '/api/agent/chat', { body: { text: 'Jak idzie?' } })).status, 200);
+  assert.ok(!asked[0].tools.some((t) => /premiery/.test(t.name)), 'nothing left to switch');
+  assert.match(asked[0].system[0].text, /Premiera launchera już się odbyła/);
+  assert.doesNotMatch(asked[0].system[0].text, /akcja_premiery/);
+  // the pages: Hammer AI and the panel hide the premiere's card, tile, chat chip and „Start od zera”
+  const js = fs.readFileSync(path.join(__dirname, '..', 'web', 'public', 'assets', 'agent.js'), 'utf8');
+  assert.match(js, /p\.finished \? null : tile\('Premiera'/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'web', 'public', 'assets', 'admin.js'), 'utf8'), /startBox\.hidden = Boolean\(p\.finished\)/);
 });
 
 test('premiere.blocks: only while locked, never the team', () => {
@@ -472,6 +493,7 @@ test('Hammer AI and the bot itself: what runs and what waits on GitHub, „wdró
     }
     assert.equal(job.state, 'done', job.error ?? '');
     assert.equal(job.result.short, SHA.slice(0, 7));
+    assert.equal(job.result.needsRestart, true, 'server code changed');
     assert.equal(fs.readFileSync(path.join(root, 'src/web/server.js'), 'utf8'), 'module.exports = 2;\n');
     assert.match(logText(), /wdrożono nową wersję bota \*\*ddddddd\*\* – Poprawka na premierę/);
     assert.equal((await call('GET', '/api/agent/live')).body.bot.current.short, SHA.slice(0, 7));
@@ -482,6 +504,7 @@ test('Hammer AI and the bot itself: what runs and what waits on GitHub, „wdró
     assert.deepEqual(rs.body, { method: 'exit' });
     const rb = await call('POST', '/api/agent/bot/rollback', { body: {} });
     assert.equal(rb.status, 200);
+    assert.equal(rb.body.restarting, true, 'the code goes back → restart');
     assert.equal(fs.readFileSync(path.join(root, 'src/web/server.js'), 'utf8'), 'module.exports = 1;\n');
     await new Promise((r) => setTimeout(r, 3300));
     assert.ok(exited >= 1, 'restarted');

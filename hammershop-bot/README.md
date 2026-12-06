@@ -260,6 +260,12 @@ Konsola wypisze **link z zaproszeniem** – otwórz go i dodaj bota na swój ser
 **Na hostingu (Wispbyte, Pterodactyl, …):** wgraj pliki tak, żeby `index.js` i `package.json` były w głównym folderze,
 utwórz tam `.env`, ustaw **plik startowy na `index.js`** i kliknij Start. Zależności zainstalują się same przy pierwszym uruchomieniu.
 
+**Zmiany bez restartu:** zapisany `.env` bot wczytuje sam w kilka sekund (klucze AI, TikToka, Stripe, PayPal, poczty,
+Hammer+, `OWNER_IDS`, role, `PUBLIC_URL`, `GITHUB_TOKEN`… – konsola pisze „.env: wczytano zmiany bez restartu”). Restartu
+wymagają tylko `DISCORD_TOKEN`, `GUILD_ID`, `WEB_PORT`, `WEB_ENABLED`, `BOT_PROFILE`, `HS_DATA_DIR`, `TRUSTED_PROXIES`
+i `AUTO_DEPLOY_COMMANDS` – konsola je wymieni. „Wdróż” w Hammer AI restartuje bota tylko wtedy, gdy zmienił się jego kod;
+same zmiany strony, panelu i Hammer AI (`web/`) działają od razu.
+
 ### 4. Zbuduj serwer
 1. **Ustawienia serwera → Role:** przeciągnij rolę bota na **samą górę**.
 2. Wpisz **`/zbuduj`** i kliknij:

@@ -399,7 +399,9 @@ test('planned: kept until its time, the timer sends it then; cancelled or edited
   assert.equal((await page('PATCH', `tiktok/posts/${id}`, { body: { caption: 'Nowy opis', at: at + 60_000 } })).body.post.caption, 'Nowy opis');
   await tiktok.tick(Date.now());
   assert.equal(callsTo('/v2/post/publish/video/init/').length, 0, 'not yet');
-  await tiktok.tick(at + 61_000);
+  await tiktok.tick(at + 60_000 - 90_000);
+  assert.equal(callsTo('/v2/post/publish/video/init/').length, 0, 'a minute and a half early – not yet');
+  await tiktok.tick(at + 60_000 - 45_000);
   assert.equal(callsTo('/v2/post/publish/video/init/').length, 1, 'its time came');
   assert.equal(callsTo('/v2/post/publish/video/init/')[0].json.post_info.title, 'Nowy opis');
   assert.equal(tiktok._state().posts.find((p) => p.id === id).state, 'processing');
@@ -509,6 +511,28 @@ test('the page: the TikTok tab is there, with its script', async () => {
   assert.match(js.text, /Music Usage Confirmation|music-usage-confirmation/);
 });
 
+/** The day in Poland ('YYYY-MM-DD') and a Polish wall-clock time → ms – what the page computes. */
+const WALL = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+const wallOf = (ms) => Object.fromEntries(WALL.formatToParts(new Date(ms)).filter((x) => x.type !== 'literal').map((x) => [x.type, Number(x.value)]));
+const polishDay = (ms) => {
+  const w = wallOf(ms);
+  return `${w.year}-${String(w.month).padStart(2, '0')}-${String(w.day).padStart(2, '0')}`;
+};
+function polishTime(day, hour, minute) {
+  const [y, m, d] = day.split('-').map(Number);
+  const target = Date.UTC(y, m - 1, d, hour, minute);
+  let ms = target;
+  for (let i = 0; i < 3; i++) {
+    const w = wallOf(ms);
+    ms = target - (Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute) - ms);
+  }
+  return ms;
+}
+test('Polish time: 20:00 in Poland is 19:00 UTC in winter and 18:00 UTC in summer', () => {
+  assert.equal(new Date(polishTime('2026-12-07', 20, 0)).toISOString(), '2026-12-07T19:00:00.000Z');
+  assert.equal(new Date(polishTime('2027-07-07', 20, 0)).toISOString(), '2027-07-07T18:00:00.000Z');
+});
+
 function playwright() {
   for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright', '/usr/local/lib/node_modules/playwright', '/usr/lib/node_modules/playwright']) {
     try {
@@ -526,6 +550,9 @@ test('the tab in a real browser: connected account shown, the publish form start
   require('../src/web/agentpanel').setFetch(async () => new Response('{}', { status: 404 })); // no GitHub / Mojang from the other tabs
   await connect();
   const { id } = await queued({ caption: 'Hammer Launcher już jest! Pobierz na hammerclient.com #minecraft' });
+  // the premiere is over („Startujemy” clicked) – Hammer AI shows nothing about it any more
+  webStore.setPremiere(true, OWNER.id);
+  webStore.setPremiere(false, OWNER.id);
   const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
   const shots = process.env.HS_SHOTS;
   try {
@@ -546,6 +573,11 @@ test('the tab in a real browser: connected account shown, the publish form start
       assert.equal(await tab.locator('#tt-badge').textContent(), 'połączone');
       assert.match(await tab.locator('#toasts').textContent(), /Połączono konto TikTok/);
       assert.equal(new URL(tab.url()).search, '', 'the ?tiktok= is gone from the address');
+      await tab.locator('#strip .tile').first().waitFor();
+      assert.doesNotMatch(await tab.locator('#strip').textContent(), /Premiera/, 'no premiere tile after the premiere');
+      assert.equal(await tab.locator('#strip .tile').count(), 5);
+      assert.equal(await tab.locator('#premiere-card').isHidden(), true);
+      assert.equal(await tab.locator('#chip-premiere').isHidden(), true);
       const item = tab.locator(`#tt-post-${id}`);
       await item.waitFor();
       assert.match(await item.textContent(), /W kolejce/);
@@ -601,6 +633,31 @@ test('the tab in a real browser: connected account shown, the publish form start
         // put it back for the phone round
         const post = tiktok._state().posts.find((p) => p.id === id);
         Object.assign(post, { state: 'draft', publishId: null, settings: null });
+      } else {
+        // planned: a quick pick sets the day and the hour (Polish time), the form says when and how long until then
+        const tomorrow = polishDay(Date.now() + 86_400_000);
+        await form.locator('select[name="privacy"]').selectOption('SELF_ONLY');
+        await form.getByRole('button', { name: 'Jutro 20:00' }).click();
+        assert.equal(await form.getByLabel(/Zaplanuj/).isChecked(), true);
+        assert.equal(await form.locator('select[name="day"]').inputValue(), tomorrow);
+        assert.equal(await form.locator('select[name="hour"]').inputValue(), '20');
+        assert.match(await form.locator('.tt-when-note').textContent(), /^Film wyjdzie: jutro – \S+, \d+ \S+ o 20:00 \(za \d+ godz\./);
+        // or any day and minute by hand
+        await form.locator('select[name="minute"]').selectOption('35');
+        assert.match(await form.locator('.tt-when-note').textContent(), /o 20:35/);
+        await form.locator('select[name="minute"]').selectOption('0');
+        if (shots) await tab.screenshot({ path: path.join(shots, 'tiktok-plan-390.png'), fullPage: true });
+        await form.getByRole('button', { name: 'Zaplanuj na 20:00' }).click();
+        await item.locator('.badge', { hasText: 'Zaplanowany' }).waitFor();
+        const post = tiktok._state().posts.find((p) => p.id === id);
+        assert.equal(post.state, 'scheduled');
+        assert.equal(post.at, polishTime(tomorrow, 20, 0), 'tomorrow 20:00 in Poland, whatever the computer’s zone');
+        assert.match(await item.textContent(), /Wyjdzie jutro – .+ o 20:00/);
+        // „Zmień godzinę…” opens with the planned time
+        await item.getByRole('button', { name: 'Zmień godzinę…' }).click();
+        await item.locator('form.tt-publish select[name="hour"]').waitFor();
+        assert.equal(await item.locator('form.tt-publish select[name="hour"]').inputValue(), '20');
+        assert.equal(await item.locator('form.tt-publish select[name="day"]').inputValue(), tomorrow);
       }
       assert.deepEqual(problems, []);
       await context.close();

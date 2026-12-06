@@ -1060,6 +1060,11 @@ hooks.route('ai', {
   },
 });
 
+// A new AI key or model saved in .env (read again without a restart – src/env.js): a break over the old key ends.
+hooks.on('envReload', ({ applied = [] } = {}) => {
+  if (pause && ['auth', 'model', 'config', 'billing'].includes(pause.reason) && applied.some((k) => /^(AI_|GROQ_|ANTHROPIC_)/.test(k))) pause = null;
+});
+
 hooks.on('ready', () => {
   if (!profile.launcher) return;
   // The team's questions and answers come from /wiedza; the file is an optional extra – an empty one on the first start

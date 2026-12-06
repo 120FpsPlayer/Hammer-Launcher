@@ -16,6 +16,7 @@
   let timer = null;
   let uploading = false;
   let panel = null; // { id, kind: 'publish' | 'edit', node } – survives the list being drawn again
+  let justAdded = null; // the video just uploaded – its publish form opens by itself
 
   /* ── loading ── */
   function load(light) {
@@ -78,7 +79,7 @@
     const redirect = data.redirect ? el('code', { class: 'code-box', text: data.redirect }) : el('b', { text: 'ustaw PUBLIC_URL w .env' });
     if (!data.ready) {
       badge('brak kluczy', 'warn');
-      box.appendChild(el('p', { class: 'muted small', text: 'Wpisz w .env bota TIKTOK_CLIENT_KEY i TIKTOK_CLIENT_SECRET (Client key i Client secret aplikacji z TikTok for Developers – Sandbox ma osobne klucze) i zrestartuj bota.' }));
+      box.appendChild(el('p', { class: 'muted small', text: 'Wpisz w .env bota TIKTOK_CLIENT_KEY i TIKTOK_CLIENT_SECRET (Client key i Client secret aplikacji z TikTok for Developers – Sandbox ma osobne klucze) i zapisz plik – bot wczyta je sam w kilka sekund, potem kliknij „Odśwież”.' }));
       box.appendChild(el('ul', { class: 'facts' }, [fact('Redirect URI (Login Kit)', redirect), fact('Zakresy', data.scopes.join(', '))]));
       return;
     }
@@ -187,7 +188,7 @@
     body.appendChild(el('p', { class: 'tt-caption', text: p.caption || '(bez opisu)' }));
     if (p.note) body.appendChild(el('p', { class: 'muted small', text: 'Notatka Claude Code: ' + p.note }));
     const line = (text, cls) => body.appendChild(el('p', { class: cls || 'muted small', text }));
-    if (p.state === 'scheduled') line('Wyjdzie ' + fmtTime(p.at) + ' (wyśle go serwer – TikTok nie ma planowania w API).', 'tt-when small');
+    if (p.state === 'scheduled') line('Wyjdzie ' + whenText(p.at) + ' (' + inText(p.at) + ')', 'tt-when small');
     if (p.state === 'sending') line('Wysyłam film do TikToka…');
     if (p.state === 'processing') line('TikTok przetwarza film – na profilu pojawi się za kilka minut.');
     if (p.state === 'inbox') line('Film czeka w skrzynce aplikacji TikTok – otwórz powiadomienie w TikToku i dokończ publikację.');
@@ -201,7 +202,7 @@
 
     const actions = el('div', { class: 'tt-actions' });
     const canPublish = ['draft', 'scheduled', 'failed'].includes(p.state);
-    if (canPublish) actions.appendChild(button(p.state === 'scheduled' ? 'Zmień ustawienia…' : p.state === 'failed' ? 'Spróbuj ponownie…' : 'Publikuj…', 'primary', (b) => openPublish(p, b)));
+    if (canPublish) actions.appendChild(button(p.state === 'scheduled' ? 'Zmień godzinę…' : p.state === 'failed' ? 'Spróbuj ponownie…' : 'Publikuj…', 'primary', (b) => openPublish(p, b)));
     if (p.editable && p.state !== 'upload') actions.appendChild(button('Edytuj opis', '', () => openEdit(p)));
     if (p.state === 'scheduled') actions.appendChild(button('Anuluj plan', '', (b) => act(b, api('POST', 'tiktok/posts/' + p.id + '/cancel'), 'Plan anulowany – film wrócił do kolejki.')));
     if (p.state === 'processing') actions.appendChild(button('Sprawdź teraz', '', (b) => act(b, api('POST', 'tiktok/refresh'))));
@@ -272,8 +273,57 @@
   function link(href, text) {
     return el('a', { href, target: '_blank', rel: 'noopener', text });
   }
+  /* ── Polish time: a plan is a day and an hour in Poland, whatever zone the computer's clock is in ── */
   const pad = (n) => String(n).padStart(2, '0');
-  const localValue = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const WALL = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const DAY_NAME = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+  /** ms → { year, month, day, hour, minute } on a Polish clock */
+  function wall(ms) {
+    const o = {};
+    WALL.formatToParts(new Date(ms)).forEach((x) => {
+      if (x.type !== 'literal') o[x.type] = Number(x.value);
+    });
+    return o;
+  }
+  const dayKey = (ms) => {
+    const w = wall(ms);
+    return w.year + '-' + pad(w.month) + '-' + pad(w.day);
+  };
+  const addDays = (key, n) => {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  };
+  /** 'YYYY-MM-DD' + hour + minute in Poland → ms (summer and winter time included) */
+  function polish(key, hour, minute) {
+    const [y, m, d] = key.split('-').map(Number);
+    const target = Date.UTC(y, m - 1, d, hour, minute);
+    let ms = target;
+    for (let i = 0; i < 3; i++) {
+      const w = wall(ms);
+      ms = target - (Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute) - ms);
+    }
+    return ms;
+  }
+  function dayLabel(key) {
+    const today = dayKey(Date.now());
+    const [y, m, d] = key.split('-').map(Number);
+    const name = DAY_NAME.format(new Date(Date.UTC(y, m - 1, d)));
+    return key === today ? 'dziś – ' + name : key === addDays(today, 1) ? 'jutro – ' + name : name;
+  }
+  /** „jutro – niedziela, 7 grudnia o 20:00” */
+  function whenText(ms) {
+    const w = wall(ms);
+    return dayLabel(dayKey(ms)) + ' o ' + pad(w.hour) + ':' + pad(w.minute);
+  }
+  /** „za 23 godz. 52 min” */
+  function inText(ms) {
+    const min = Math.max(0, Math.round((ms - Date.now()) / 60000));
+    if (min < 1) return 'za chwilę';
+    if (min < 60) return 'za ' + min + ' min';
+    const h = Math.floor(min / 60);
+    if (h < 48) return 'za ' + h + ' godz.' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
+    return 'za ' + Math.round(h / 24) + ' dni';
+  }
 
   function publishForm(p) {
     const c = data.creator;
@@ -297,6 +347,58 @@
     const direct = radio('tt-mode-' + id, 'direct', [el('b', { text: 'Opublikuj na profilu' }), el('span', { class: 'muted small', text: ' – od razu albo o wybranej godzinie' })], true);
     const inbox = radio('tt-mode-' + id, 'inbox', [el('b', { text: 'Wyślij jako szkic do aplikacji TikTok' }), el('span', { class: 'muted small', text: ' – dokończysz publikację w aplikacji' })]);
     form.appendChild(el('fieldset', {}, [el('legend', { text: 'Jak' }), direct.node, inbox.node]));
+
+    // when: now, or a day and an hour in Polish time – quick picks for the usual hours
+    const now = radio('tt-when-' + id, 'now', [el('b', { text: 'Teraz' }), el('span', { class: 'muted small', text: ' – zaraz po kliknięciu' })], !p.at);
+    const later = radio('tt-when-' + id, 'later', [el('b', { text: 'Zaplanuj' }), el('span', { class: 'muted small', text: ' – wybierz dzień i godzinę (czas polski)' })], Boolean(p.at));
+    const daySel = el('select', { name: 'day', 'aria-label': 'Dzień' });
+    const today = dayKey(Date.now());
+    for (let i = 0; i <= 60; i++) {
+      const key = addDays(today, i);
+      daySel.appendChild(el('option', { value: key, text: dayLabel(key) }));
+    }
+    const hourSel = el('select', { name: 'hour', 'aria-label': 'Godzina' });
+    for (let h = 0; h < 24; h++) hourSel.appendChild(el('option', { value: String(h), text: pad(h) }));
+    const minSel = el('select', { name: 'minute', 'aria-label': 'Minuta' });
+    for (let m = 0; m < 60; m += 5) minSel.appendChild(el('option', { value: String(m), text: pad(m) }));
+    function setWhen(ms) {
+      const w = wall(ms);
+      const key = dayKey(ms);
+      if (!Array.prototype.some.call(daySel.options, (o) => o.value === key)) daySel.appendChild(el('option', { value: key, text: dayLabel(key) }));
+      daySel.value = key;
+      hourSel.value = String(w.hour);
+      if (!Array.prototype.some.call(minSel.options, (o) => o.value === String(w.minute))) minSel.appendChild(el('option', { value: String(w.minute), text: pad(w.minute) }));
+      minSel.value = String(w.minute);
+    }
+    // the next full hour (at least half an hour away), or the planned time
+    const soon = Date.now() + 90 * 60000;
+    setWhen(p.at || polish(dayKey(soon), wall(soon).hour, 0));
+    const picks = el('div', { class: 'tt-picks', role: 'group', 'aria-label': 'Szybki wybór godziny' });
+    const pick = (label, ms) => {
+      if (!(ms > Date.now() + 2 * 60000)) return;
+      const b = el('button', { type: 'button', class: 'chip', text: label });
+      b.addEventListener('click', () => {
+        later.input.checked = true;
+        setWhen(ms);
+        sync();
+      });
+      picks.appendChild(b);
+    };
+    const hourOn = (key, h) => polish(key, h, 0);
+    const inHour = Date.now() + 60 * 60000;
+    pick('Za godzinę', inHour - (inHour % (5 * 60000)) + 5 * 60000);
+    pick('Dziś 18:00', hourOn(today, 18));
+    pick('Dziś 20:00', hourOn(today, 20));
+    pick('Jutro 16:00', hourOn(addDays(today, 1), 16));
+    pick('Jutro 18:00', hourOn(addDays(today, 1), 18));
+    pick('Jutro 20:00', hourOn(addDays(today, 1), 20));
+    const whenNote = el('p', { class: 'tt-when-note' });
+    const laterBox = el('div', { class: 'tt-later' }, [
+      el('div', { class: 'tt-when-row' }, [el('label', { class: 'pf tt-day' }, [el('span', { class: 'pf-label', text: 'Dzień' }), daySel]), el('label', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Godzina' }), el('span', { class: 'tt-clock' }, [hourSel, el('b', { text: ':' }), minSel])])]),
+      whenNote,
+    ]);
+    laterBox.addEventListener('change', () => (later.input.checked = true));
+    form.appendChild(el('fieldset', { class: 'tt-when' }, [el('legend', { text: 'Kiedy' }), now.node, later.node, picks, laterBox]));
 
     // who can watch – no default: the owner picks
     const privacy = el('select', { name: 'privacy', required: '' });
@@ -329,17 +431,6 @@
     const directBox = el('div', { class: 'tt-direct' }, [privacyBox, interactions, commercial, el('fieldset', {}, [el('legend', { text: 'Oznaczenia' }), aigc.node])]);
     form.appendChild(directBox);
 
-    // when
-    const now = radio('tt-when-' + id, 'now', 'Teraz', !p.at);
-    const later = radio('tt-when-' + id, 'later', 'O wybranej godzinie', Boolean(p.at));
-    const at = el('input', { type: 'datetime-local', name: 'at', 'aria-label': 'Data i godzina publikacji' });
-    const soon = new Date(Date.now() + 60 * 60000);
-    soon.setMinutes(0, 0, 0);
-    at.value = localValue(p.at ? new Date(p.at) : soon);
-    at.min = localValue(new Date(Date.now() + 2 * 60000));
-    const whenBox = el('fieldset', {}, [el('legend', { text: 'Kiedy' }), now.node, later.node, at]);
-    form.appendChild(whenBox);
-
     const inboxNote = el('p', { class: 'muted small', text: 'Film trafi do skrzynki w aplikacji TikTok (przyjdzie powiadomienie) – tam wybierzesz ustawienia i opublikujesz.' });
     const declare = el('p', { class: 'tt-declare' });
     const error = el('p', { class: 'bad-text small', role: 'alert' });
@@ -360,7 +451,7 @@
         self.disabled = isBranded;
         self.textContent = isBranded ? 'Tylko ja (niedostępne dla treści sponsorowanych)' : PRIVACY.SELF_ONLY;
       }
-      const whenAt = later.input.checked ? new Date(at.value).getTime() : null;
+      const whenAt = later.input.checked ? polish(daySel.value, Number(hourSel.value), Number(minSel.value)) : null;
       let problem = '';
       if (tooLong) problem = 'Film jest za długi dla tego konta.';
       else if (mode === 'direct' && !privacy.value) problem = 'Wybierz, kto może oglądać film.';
@@ -375,7 +466,8 @@
       directBox.hidden = s.mode === 'inbox';
       inboxNote.hidden = s.mode !== 'inbox';
       sub.hidden = !disclose.input.checked;
-      at.disabled = !later.input.checked;
+      laterBox.hidden = !later.input.checked;
+      whenNote.textContent = s.whenAt ? (s.mode === 'inbox' ? 'Szkic trafi do aplikacji: ' : 'Film wyjdzie: ') + whenText(s.whenAt) + ' (' + inText(s.whenAt) + ').' + (s.mode === 'inbox' ? '' : ' Serwer zaczyna wysyłać minutę wcześniej, żeby TikTok zdążył go przetworzyć.') : '';
       labelNote.textContent = s.isBranded ? 'Film dostanie oznaczenie „Płatna współpraca” (Paid partnership).' : s.isOwn ? 'Film dostanie oznaczenie „Treść promocyjna” (Promotional content).' : '';
       labelNote.hidden = !labelNote.textContent;
       discloseHint.textContent = disclose.input.checked && !s.isOwn && !s.isBranded ? 'Zaznacz, czy film promuje Ciebie, kogoś innego, czy oba.' : '';
@@ -391,7 +483,8 @@
         declare.appendChild(document.createTextNode(' TikToka.'));
       }
       declare.hidden = s.mode !== 'direct';
-      submit.textContent = s.mode === 'inbox' ? (later.input.checked ? 'Zaplanuj wysłanie do aplikacji' : 'Wyślij do aplikacji TikTok') : later.input.checked ? 'Zaplanuj' : 'Publikuj';
+      const hm = s.whenAt ? pad(wall(s.whenAt).hour) + ':' + pad(wall(s.whenAt).minute) : '';
+      submit.textContent = s.mode === 'inbox' ? (later.input.checked ? 'Zaplanuj wysłanie do aplikacji' : 'Wyślij do aplikacji TikTok') : later.input.checked ? 'Zaplanuj na ' + hm : 'Publikuj';
       submit.disabled = Boolean(s.problem);
       submit.title = s.problem;
       return s;
@@ -431,7 +524,7 @@
           toast(
             'ok',
             post.state === 'scheduled'
-              ? 'Zaplanowano na ' + fmtTime(post.at) + '.'
+              ? 'Zaplanowano: ' + whenText(post.at) + ' (' + inText(post.at) + ').'
               : s.mode === 'inbox'
                 ? 'Wysyłam do aplikacji TikTok – za chwilę przyjdzie powiadomienie w TikToku, tam dokończysz publikację.'
                 : 'Wysyłam do TikToka – przetworzenie filmu może potrwać kilka minut, zanim pojawi się na profilu.',
@@ -520,7 +613,8 @@
         .then(() => {
           form.reset();
           count();
-          toast('ok', 'Film jest w kolejce – kliknij „Publikuj…”, kiedy zechcesz.', 6000);
+          toast('ok', 'Film jest w kolejce – wybierz, kiedy ma wyjść.', 6000);
+          justAdded = id;
         })
         .catch((err) => {
           toast('bad', err.message, 9000);
@@ -531,7 +625,13 @@
           $('tt-upload-btn').disabled = false;
           $('tt-progress').hidden = true;
           $('tt-upload-note').textContent = 'Film trafi do kolejki – opublikujesz go dopiero po wybraniu ustawień.';
-          load(true).catch(() => null);
+          load(true)
+            .then(() => {
+              const post = justAdded && data.posts.find((x) => x.id === justAdded);
+              justAdded = null;
+              if (post && post.state === 'draft' && data.account) openPublish(post, { disabled: false }); // straight to „Kiedy”
+            })
+            .catch(() => null);
         });
     });
     $('tt-refresh').addEventListener('click', (e) => {

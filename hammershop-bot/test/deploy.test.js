@@ -117,6 +117,7 @@ test('a good version: only hammershop-bot/ is applied (data, .env, node_modules 
   const steps = [];
   const r = await deploy.deploy({ sha: SHA, by: '1', onStep: (s) => steps.push(s) });
   assert.equal(r.commit, SHA);
+  assert.equal(r.needsRestart, true, 'server code changed → restart');
   assert.equal(r.changed, 1, 'server.js');
   assert.equal(r.added, 1, 'the long-named file');
   assert.ok(steps.some((s) => /Sprawdzam/.test(s)));
@@ -135,11 +136,31 @@ test('a good version: only hammershop-bot/ is applied (data, .env, node_modules 
 
   const back = deploy.rollback({ by: '1' });
   assert.equal(back.commit, OLD);
+  assert.equal(back.needsRestart, true);
   assert.equal(live('src/web/server.js'), 'module.exports = { v: 1 };\n');
   assert.ok(!fs.existsSync(path.join(root, long)), 'what the deploy added is gone');
   assert.equal(deploy.current().commit, OLD);
   assert.equal(deploy.canRollback(), false);
   assert.throws(() => deploy.rollback(), /Nie ma czego cofać/);
+});
+
+test('only the site changed (pages, styles, scripts, pictures – read from disk on every request): no restart needed; code, package.json or config: restart', async () => {
+  assert.equal(deploy.needsRestart(['web/public/assets/agent.js', 'web/public/agent.html', 'web/pages/layout.html', 'web/public/assets/launcher/logo.png', 'test/x.test.js', 'docs/a.md', 'README.md']), false);
+  for (const rel of ['src/web/server.js', 'index.js', 'package.json', 'config.json', 'scripts/check.js', 'web/other.js']) assert.equal(deploy.needsRestart(['web/public/a.js', rel]), true, rel);
+
+  // a whole deploy that only touches the site, then its rollback – neither restarts
+  const site = { ...BOT, 'src/web/server.js': 'module.exports = { v: 1 };\n' };
+  for (const [rel, c] of Object.entries({ 'web/public/agent.html': '<p>stara</p>\n' })) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), c);
+  }
+  archive = tarball(Object.fromEntries(Object.entries({ ...site, 'web/public/agent.html': '<p>nowa</p>\n', 'web/public/assets/new.js': '1;\n' }).map(([k, v]) => [`hammershop-bot/${k}`, v])));
+  const r = await deploy.deploy({ sha: SHA, by: '1' });
+  assert.deepEqual([r.changed, r.added, r.needsRestart], [1, 1, false]);
+  assert.equal(live('web/public/agent.html'), '<p>nowa</p>\n');
+  const back = deploy.rollback({ by: '1' });
+  assert.equal(back.needsRestart, false);
+  assert.equal(live('web/public/agent.html'), '<p>stara</p>\n');
 });
 
 test('a broken version never reaches the running bot: a .js that does not parse, a missing file, a failing „npm run check”', async () => {

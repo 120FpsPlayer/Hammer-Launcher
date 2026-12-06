@@ -3,14 +3,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-/**
- * Minimal .env loader (no dependencies). Supports comments, quotes and "=" inside values.
- * Variables already set in the environment win. A Windows BOM is stripped.
- */
-function loadEnvFile(file) {
-  if (!fs.existsSync(file)) return false;
-  const lines = fs.readFileSync(file, 'utf8').replace(/^﻿/, '').split(/\r?\n/);
-  for (const raw of lines) {
+/** key → value pairs of a .env text. Supports comments, quotes, "export" and "=" inside values; a Windows BOM is stripped. */
+function parseEnv(text) {
+  const pairs = [];
+  for (const raw of String(text).replace(/^\uFEFF/, '').split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
     const eq = line.indexOf('=');
@@ -23,7 +19,23 @@ function loadEnvFile(file) {
       const hash = value.indexOf(' #');
       if (hash !== -1) value = value.slice(0, hash).trim();
     }
-    if (!process.env[key]) process.env[key] = value;
+    pairs.push([key, value]);
+  }
+  return pairs;
+}
+
+/** What this process took from .env files: key → value. The hosting's own variables are never in it (they win). */
+const fromFile = new Map();
+
+/**
+ * Minimal .env loader (no dependencies). Variables already set in the environment win.
+ */
+function loadEnvFile(file) {
+  if (!fs.existsSync(file)) return false;
+  for (const [key, value] of parseEnv(fs.readFileSync(file, 'utf8'))) {
+    if (process.env[key]) continue;
+    process.env[key] = value;
+    fromFile.set(key, value);
   }
   return true;
 }
@@ -33,7 +45,8 @@ const PROJECT_DIR = path.join(__dirname, '..');
 const ENV_CANDIDATES = [...new Set([path.join(PROJECT_DIR, '.env'), path.join(process.cwd(), '.env')])];
 // HS_NO_DOTENV=1: no .env at all – `npm run check` runs its tests that way, so the server's real settings (GUILD_ID…)
 // and secrets never reach them.
-const loadedEnvFiles = process.env.HS_NO_DOTENV === '1' ? [] : ENV_CANDIDATES.filter((file) => loadEnvFile(file));
+const noDotenv = process.env.HS_NO_DOTENV === '1';
+const loadedEnvFiles = noDotenv ? [] : ENV_CANDIDATES.filter((file) => loadEnvFile(file));
 
 /** All 17–20 digit IDs from a variable (commas, spaces, mentions – anything works). */
 function ids(name) {
@@ -132,6 +145,109 @@ function webSettings() {
   };
 }
 
+/* ── .env changes without a restart ──
+ * Nearly every setting is read when it is used (AI and TikTok keys, Stripe, PayPal, mail, Hammer+, owners and roles,
+ * PUBLIC_URL, GITHUB_TOKEN, the panel's keys…), so a saved .env can simply be read again. Only what the process set up
+ * at its start needs a restart: the Discord login, the slash commands' server, the site's port, the data folder, the
+ * profile and the trusted proxies (parsed once). Those are left as they run and named in the answer instead.
+ */
+const RESTART_ONLY = new Set(['DISCORD_TOKEN', 'GUILD_ID', 'AUTO_DEPLOY_COMMANDS', 'WEB_PORT', 'SERVER_PORT', 'PORT', 'SERVER_IP', 'WEB_ENABLED', 'BOT_PROFILE', 'HS_DATA_DIR', 'NOX_DATA_DIR', 'HS_NO_DOTENV', 'TRUSTED_PROXIES']);
+let lastReload = null; // { at, applied: [keys], needRestart: [keys] } – names only, never values
+
+/** The settings object again from process.env – in place, so every module holding `env` sees the new values. */
+function refreshEnv() {
+  Object.assign(env, {
+    ownerIds: ids('OWNER_IDS'),
+    adminRoleIds: ids('ADMIN_ROLE_IDS'),
+    supportRoleIds: ids('SUPPORT_ROLE_IDS'),
+    openRoleIds: ids('OPEN_ROLE_IDS'),
+    blockedRoleIds: ids('BLOCKED_ROLE_IDS'),
+    discordAdminsAreAdmins: bool('DISCORD_ADMINS_ARE_ADMINS', true),
+    staffCanDelete: bool('STAFF_CAN_DELETE', true),
+    ownerCanClose: bool('OWNER_CAN_CLOSE', true),
+    stripeKey: (process.env.STRIPE_SECRET_KEY || '').trim(),
+    paypalClientId: (process.env.PAYPAL_CLIENT_ID || '').trim(),
+    paypalSecret: (process.env.PAYPAL_CLIENT_SECRET || '').trim(),
+    paypalSandbox: bool('PAYPAL_SANDBOX', false),
+    plusPrivateKey: (process.env.HAMMER_PLUS_PRIVATE_KEY || '').trim(),
+  });
+  // The site keeps its port, its on/off and its proxies – those were set up at the start.
+  const { port, enabled, trustedProxies } = env.web;
+  Object.assign(env.web, webSettings(), { port, enabled, trustedProxies });
+  Object.assign(env.mail, mailSettings());
+}
+
+/**
+ * Read the .env files again → { applied, needRestart } (key names). A key the hosting itself sets stays as it is (as at
+ * the start); a key deleted from .env is removed; RESTART_ONLY keys are reported, not changed.
+ */
+function reloadEnv({ now = Date.now(), files = null } = {}) {
+  if (!files && noDotenv) return { applied: [], needRestart: [] };
+  const next = new Map();
+  for (const file of files ?? ENV_CANDIDATES) {
+    let text;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const [key, value] of parseEnv(text)) if (!next.get(key)) next.set(key, value); // the first non-empty wins, as at the start
+  }
+  const applied = [];
+  const needRestart = [];
+  const change = (key, value) => {
+    if (RESTART_ONLY.has(key)) return needRestart.push(key);
+    if (value === undefined) {
+      delete process.env[key];
+      fromFile.delete(key);
+    } else {
+      process.env[key] = value;
+      fromFile.set(key, value);
+    }
+    applied.push(key);
+  };
+  for (const [key, value] of next) {
+    const ours = fromFile.has(key) || !process.env[key];
+    if (ours && (process.env[key] ?? '') !== value) change(key, value);
+  }
+  for (const key of [...fromFile.keys()]) if (!next.has(key) && process.env[key] === fromFile.get(key)) change(key, undefined);
+  if (applied.length) refreshEnv();
+  if (applied.length || needRestart.length) lastReload = { at: now, applied, needRestart };
+  return { applied, needRestart };
+}
+
+/**
+ * Watch the .env files (checked every few seconds – works on hosting panels' file managers too) and read them again
+ * after a save. onReload gets { applied, needRestart } when something changed. Started by the bot (src/index.js),
+ * never by tests.
+ */
+let watching = false;
+function watchEnv({ interval = 4000, onReload = () => {} } = {}) {
+  if (watching || noDotenv) return false;
+  watching = true;
+  let timer = null;
+  for (const file of ENV_CANDIDATES) {
+    fs.watchFile(file, { interval, persistent: false }, (cur, prev) => {
+      if (cur.mtimeMs === prev.mtimeMs && cur.size === prev.size) return;
+      clearTimeout(timer);
+      // an editor may save in two writes – read once it has settled
+      timer = setTimeout(() => {
+        try {
+          const r = reloadEnv();
+          if (r.applied.length || r.needRestart.length) onReload(r);
+        } catch (err) {
+          console.warn(`[.env] Nie udało się wczytać zmian: ${err.message}`);
+        }
+      }, 1000);
+      timer.unref?.();
+    });
+  }
+  return true;
+}
+
+/** The last reload ({ at, applied, needRestart } – names only) or null. */
+const envReloadInfo = () => lastReload;
+
 function validateEnv() {
   const problems = [];
   if (!env.token || env.token === 'YOUR_BOT_TOKEN') {
@@ -144,4 +260,4 @@ function validateEnv() {
   return problems;
 }
 
-module.exports = { env, validateEnv, loadEnvFile, loadedEnvFiles, mailSettings };
+module.exports = { env, validateEnv, loadEnvFile, loadedEnvFiles, mailSettings, parseEnv, reloadEnv, watchEnv, envReloadInfo, RESTART_ONLY };

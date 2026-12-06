@@ -51,7 +51,8 @@ const MAX_MB = () => Math.max(10, Number(process.env.TIKTOK_MAX_MB) || 500);
 const PIECE = 16 * 1024 * 1024; // the most one browser request may carry (Cloudflare takes up to 100 MB)
 const CHUNK = 16 * 1024 * 1024; // TikTok: 5–64 MB a chunk, the last one up to 128 MB; a video ≤ 64 MB goes whole
 const STATE_TTL = 10 * 60_000;
-const TICK_MS = 30_000;
+const TICK_MS = 15_000;
+const LEAD_MS = 60_000; // a planned video starts its upload a minute early – TikTok needs a moment to process it
 const WATCH_MS = 2 * 3_600_000; // asking TikTok how a post is going stops after this long
 const PRIVACY = { PUBLIC_TO_EVERYONE: 'Wszyscy', MUTUAL_FOLLOW_FRIENDS: 'Znajomi (wzajemnie obserwujący)', FOLLOWER_OF_CREATOR: 'Obserwujący', SELF_ONLY: 'Tylko ja' };
 const STATES = {
@@ -129,7 +130,7 @@ const redirectUri = (site) => `${String(site || '').replace(/\/+$/, '')}/api/age
 /** The address TikTok's sign-in starts at; `state` ties the answer to this owner and these 10 minutes. */
 function connectUrl(site, by, now = Date.now()) {
   const k = keys();
-  if (!k) throw problem(409, 'Brak TIKTOK_CLIENT_KEY i TIKTOK_CLIENT_SECRET w .env bota – wpisz klucze aplikacji z TikTok for Developers (z Sandboxa) i zrestartuj bota.');
+  if (!k) throw problem(409, 'Brak TIKTOK_CLIENT_KEY i TIKTOK_CLIENT_SECRET w .env bota – wpisz klucze aplikacji z TikTok for Developers (z Sandboxa) i zapisz plik; bot wczyta je sam w kilka sekund.');
   if (!site) throw problem(409, 'Ustaw PUBLIC_URL w .env – bez adresu strony TikTok nie odeśle Cię z powrotem.');
   const st = crypto.randomBytes(18).toString('base64url');
   load().oauth = { state: st, by, at: now };
@@ -599,12 +600,12 @@ async function check(p, now = Date.now()) {
   return p;
 }
 
-/** Every TICK_MS: planned posts whose time has come go out; posts TikTok is working on are checked. */
+/** Every TICK_MS: planned posts whose time has come (a minute early – LEAD_MS) go out; posts TikTok is working on are checked. */
 async function tick(now = Date.now()) {
   if (ticking || !ready()) return;
   ticking = true;
   try {
-    for (const p of load().posts.filter((x) => x.state === 'scheduled' && x.at && x.at <= now)) {
+    for (const p of load().posts.filter((x) => x.state === 'scheduled' && x.at && x.at - LEAD_MS <= now)) {
       await track(send(p, now));
     }
     for (const p of load().posts.filter((x) => x.state === 'processing')) {

@@ -1,7 +1,7 @@
 'use strict';
 
 const { ActivityType, Client, Events, GatewayIntentBits, OAuth2Scopes, Partials, PermissionFlagsBits } = require('discord.js');
-const { env, validateEnv } = require('./env');
+const { env, validateEnv, watchEnv } = require('./env');
 
 const problems = validateEnv();
 if (problems.length) {
@@ -9,6 +9,15 @@ if (problems.length) {
   console.error('   Instrukcja konfiguracji: README.md');
   process.exit(1);
 }
+
+// A saved .env is read again by itself (no restart) – only the login, the port and a few other start-up settings wait for one.
+watchEnv({
+  onReload: ({ applied, needRestart }) => {
+    if (applied.length) console.log(`🔧 .env: wczytano zmiany bez restartu – ${applied.join(', ')}`);
+    if (needRestart.length) console.log(`🔧 .env: te ustawienia zadziałają dopiero po restarcie bota – ${needRestart.join(', ')}`);
+    if (applied.length) require('./lib/hooks').emit('envReload', { applied, needRestart }).catch(() => null);
+  },
+});
 
 const config = require('./lib/config');
 const { localizeCommand, slash } = require('./lib/commandsPl');

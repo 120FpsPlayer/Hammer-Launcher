@@ -11,7 +11,8 @@
  * never flips it) or on the admin panel's Pulpit. Opening can also put the premiere announcement on Discord.
  *
  * readiness() is the launch checklist both places show: a published installer, the switch, Discord sign-in, payments,
- * the announcements channel, the bot on Discord, the status of the services.
+ * the announcements channel, the bot on Discord, the status of the services. Once „Startujemy” has been clicked
+ * (finished()), the panel and Hammer AI hide all of it – and the AI loses its premiere tools.
  */
 
 const store = require('./store');
@@ -38,8 +39,12 @@ function info() {
     release: release ? { version: release.version, at: release.at ?? null } : null,
     // what a visitor gets on the download button right now
     public: !release ? 'none' : p.locked ? 'soon' : 'open',
+    // „Startujemy” has been clicked: the premiere is over – the panel and Hammer AI stop showing its cards and buttons
+    finished: finished(p),
   };
 }
+/** The premiere is over: the downloads were opened with „Startujemy” and are not locked again. */
+const finished = (p = store.getPremiere()) => !p.locked && Boolean(p.openedAt);
 
 /**
  * What the website's feed says to the start page: { locked, label } – the label is the day („6 grudnia 2026”) or null.
@@ -118,4 +123,4 @@ function open(by) {
   return store.setPremiere(false, by);
 }
 
-module.exports = { info, publicInfo, blocks, readiness, lock, open, announcementDraft };
+module.exports = { info, finished, publicInfo, blocks, readiness, lock, open, announcementDraft };

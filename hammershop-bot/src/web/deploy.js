@@ -12,8 +12,9 @@
  *      bot's node_modules and a throwaway data folder. A failed check leaves the running bot exactly as it was.
  *   4. Applied: every file that changes is first copied to data/deploy/backup/ (one step back – „Cofnij wdrożenie”),
  *      then the new files are written. When package.json's dependencies changed, `npm install --omit=dev` runs.
- *   5. Restart: with PANEL_URL + PANEL_API_KEY (a Pterodactyl / WispByte client API key) the panel restarts the server;
- *      without them the bot ends its process and the panel's crash detection starts it again (if it is off there:
+ *   5. Restart – only when something the process loaded at its start changed (needsRestart): a deploy of the site's
+ *      pages, styles and scripts alone works at once. With PANEL_URL + PANEL_API_KEY (a Pterodactyl / WispByte client
+ *      API key) the panel restarts the server; without them the bot ends its process and the panel's crash detection starts it again (if it is off there:
  *      the „Start” button on WispByte).
  *
  * data/deploy.json remembers the commit that runs ({ commit, message, at, by }); a bot uploaded from a ZIP has none.
@@ -41,6 +42,13 @@ const MAX_BYTES = 400 * 1024 * 1024; // what may be unpacked in all (the bot is 
 const REQUIRED = ['index.js', 'package.json', 'src/env.js', 'src/web/server.js', 'src/web/deploy.js'];
 const SKIP = (rel) => rel === '.env' || rel.startsWith('data/') || rel.startsWith('node_modules/') || rel.startsWith('.git/') || rel === 'data';
 const SHA = /^[0-9a-f]{40}$/;
+/**
+ * Files the running process never keeps in memory: the site's pages, styles, scripts and pictures (web/public, and the
+ * page sources in web/pages – read from disk on every request) and tests and docs. A deploy that changes only those
+ * works at once – no restart. Anything else (src/, index.js, package.json, config…) is loaded at the start: restart.
+ */
+const LIVE = (rel) => /^(web\/public|web\/pages|test|docs)\//.test(rel) || /\.md$/i.test(rel);
+const needsRestart = (files) => files.some((rel) => !LIVE(rel));
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const file = (...p) => path.join(DATA(), 'deploy', ...p);
@@ -379,7 +387,7 @@ async function deploy({ sha, by = null, now = Date.now(), onStep = () => {} } = 
     fs.rmSync(stage, { recursive: true, force: true });
     fs.writeFileSync(stateFile(), JSON.stringify({ commit: sha, message: commit.message, at: now, by }, null, 2));
     cache = null;
-    return { commit: sha, short: sha.slice(0, 7), message: commit.message, changed: changed.length, added: added.length, installed, warn };
+    return { commit: sha, short: sha.slice(0, 7), message: commit.message, changed: changed.length, added: added.length, installed, warn, needsRestart: installed || needsRestart([...changed, ...added]) };
   } finally {
     busy = false;
   }
@@ -400,7 +408,7 @@ function rollback({ by = null, now = Date.now() } = {}) {
   else fs.rmSync(stateFile(), { force: true });
   fs.rmSync(backup, { recursive: true, force: true });
   cache = null;
-  return { commit: manifest.from ?? null, undone: manifest.to };
+  return { commit: manifest.from ?? null, undone: manifest.to, needsRestart: needsRestart([...(manifest.changed ?? []), ...(manifest.added ?? [])]) };
 }
 const canRollback = () => fs.existsSync(path.join(file('backup'), 'manifest.json'));
 
@@ -438,4 +446,4 @@ function _setup({ root, data, fetch: f, exit } = {}) {
   busy = false;
 }
 
-module.exports = { status, deploy, rollback, canRollback, restart, restartMethod, exitSoon, current, untar, verify, _setup };
+module.exports = { status, deploy, rollback, canRollback, restart, restartMethod, exitSoon, current, untar, verify, needsRestart, _setup };

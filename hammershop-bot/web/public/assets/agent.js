@@ -201,7 +201,9 @@
     if (live && live.premiere) {
       const p = live.premiere;
       const when = countdown(p);
-      if (p.locked) lines.push('Premiera ' + (when || p.label || '') + ' – pobieranie czeka na start. Gdy będziesz gotowy, napisz „startujemy”.');
+      if (p.finished) {
+        /* after the premiere: nothing about it any more */
+      } else if (p.locked) lines.push('Premiera ' + (when || p.label || '') + ' – pobieranie czeka na start. Gdy będziesz gotowy, napisz „startujemy”.');
       else if (p.openedAt) lines.push('Premiera wystartowała ' + fmtTime(p.openedAt) + ' – pobieranie jest otwarte.');
       const missing = (live.checklist || []).filter((c) => c.ok === false).map((c) => c.label);
       if (missing.length) lines.push('Do zrobienia: ' + missing.join('; ') + '.');
@@ -576,17 +578,17 @@
     if (a.op === 'deploy') {
       body.push(el('p', { class: 'small', text: (a.unknown ? 'Wersja na serwerze nie jest znana (wgrana z ZIP-a) – najnowsze zmiany:' : 'Co przyjdzie:') }));
       body.push(el('ul', { class: 'commits' }, (a.pending || []).map((c) => el('li', {}, [el('code', { text: c.short }), ' ' + c.message]))));
-      body.push(el('p', { class: 'small muted', text: 'Przed podmianą bot sprawdzi nową wersję (npm run check) – gdy coś jest nie tak, nic się nie zmieni. ' + (RESTART_NOTE[a.restart] || '') }));
-      label = '🔄 Wdróż i zrestartuj';
-      sure = 'Wdrożyć wersję ' + a.short + ' i zrestartować bota? Strona i bot Discord znikną na kilkanaście sekund.';
+      body.push(el('p', { class: 'small muted', text: 'Przed podmianą bot sprawdzi nową wersję (npm run check) – gdy coś jest nie tak, nic się nie zmieni. Restart tylko wtedy, gdy zmienił się kod bota – same zmiany strony i panelu działają od razu. ' + (RESTART_NOTE[a.restart] || '') }));
+      label = '🔄 Wdróż';
+      sure = 'Wdrożyć wersję ' + a.short + '? Gdy zmienił się kod bota, strona i bot Discord znikną na kilkanaście sekund (restart).';
     } else if (a.op === 'restart') {
-      body.push(el('p', { class: 'small muted', text: 'Bot i strona znikną na kilkanaście sekund. ' + (RESTART_NOTE[a.restart] || '') }));
+      body.push(el('p', { class: 'small muted', text: 'Bot i strona znikną na kilkanaście sekund. Po zmianie .env restart zwykle nie jest potrzebny – zapisany plik bot wczytuje sam (poza DISCORD_TOKEN, GUILD_ID, WEB_PORT). ' + (RESTART_NOTE[a.restart] || '') }));
       label = '🔁 Zrestartuj';
       sure = 'Zrestartować bota? Strona i bot Discord znikną na kilkanaście sekund.';
     } else if (a.op === 'rollback') {
-      body.push(el('p', { class: 'small muted', text: 'Pliki sprzed ostatniego wdrożenia wrócą, potem restart.' }));
-      label = '↩️ Cofnij i zrestartuj';
-      sure = 'Cofnąć ostatnie wdrożenie i zrestartować bota?';
+      body.push(el('p', { class: 'small muted', text: 'Pliki sprzed ostatniego wdrożenia wrócą – restart tylko, gdy zmienił się kod bota.' }));
+      label = '↩️ Cofnij wdrożenie';
+      sure = 'Cofnąć ostatnie wdrożenie?';
     } else if (a.op === 'installer') {
       const f = a.artifact || {};
       body.push(el('p', { class: 'small', text: 'Zbudowany ' + fmtTime(f.at) + ' z commita ' + (f.sha || '?') + (f.size ? ' · ' + Math.round(f.size / 1048576) + ' MB (paczka)' : '') + '.' }));
@@ -607,6 +609,13 @@
       setTimeout(() => core('idle', subtitle), 3000);
       error.textContent = err.message;
       error.hidden = false;
+    };
+    /** No restart was needed (only the site's files changed): they work already – the page reloads itself to show them. */
+    const liveNow = (doneNote) => {
+      core('idle', subtitle);
+      finish(doneNote + ' – bez restartu, działa od razu');
+      toast('ok', 'Wdrożono bez restartu – odświeżam stronę za chwilę…', 4000);
+      setTimeout(() => location.reload(), 3500);
     };
     const comeBack = (doneNote) => {
       status.textContent = '⏳ Bot się restartuje – czekam, aż wróci…';
@@ -635,12 +644,12 @@
       if (a.op === 'deploy') {
         api('POST', 'bot/deploy', { sha: a.sha })
           .then(() => followJob('deploy', (step) => (status.textContent = '⏳ ' + step)))
-          .then((r) => comeBack('Wdrożono ' + r.short + ' (' + r.changed + ' zmienionych, ' + r.added + ' nowych plików)' + (r.warn ? ' – ' + r.warn : '')))
+          .then((r) => (r.restarting === false ? liveNow : comeBack)('Wdrożono ' + r.short + ' (' + r.changed + ' zmienionych, ' + r.added + ' nowych plików)' + (r.warn ? ' – ' + r.warn : '')))
           .catch(failed);
       } else if (a.op === 'restart') {
         api('POST', 'bot/restart').then(() => comeBack('Bot zrestartowany')).catch(failed);
       } else if (a.op === 'rollback') {
-        api('POST', 'bot/rollback').then((r) => comeBack('Cofnięto wdrożenie ' + String(r.undone).slice(0, 7))).catch(failed);
+        api('POST', 'bot/rollback').then((r) => (r.restarting === false ? liveNow : comeBack)('Cofnięto wdrożenie ' + String(r.undone).slice(0, 7))).catch(failed);
       } else if (a.op === 'installer') {
         api('POST', 'bot/installer', { id: a.artifact && a.artifact.id })
           .then(() => followJob('installer', (step) => (status.textContent = '⏳ ' + step)))
@@ -692,7 +701,9 @@
   function renderPremiere(live) {
     const p = live.premiere;
     const card = $('premiere-card');
-    if (!p) return (card.hidden = true);
+    // after „Startujemy” the premiere is history: its card, its tile and its chat chip go away
+    $('chip-premiere').hidden = Boolean(p && p.finished);
+    if (!p || p.finished) return (card.hidden = true);
     card.hidden = false;
     const when = countdown(p);
     const badge = $('premiere-badge');
@@ -904,14 +915,16 @@
     const waiting = proposals + (panel.messages || 0) + (panel.gallery || 0);
     const bot = live.bot || {};
     const when = countdown(p);
-    $('strip').replaceChildren(
+    const tiles = [
       tile('Usługi', !known ? '…' : down.length ? 'awaria' : slow.length ? 'utrudnienia' : 'działają', down.concat(slow).join(', ') || 'Microsoft · Mojang · Modrinth · Fabric', !known ? '' : down.length ? 'bad' : slow.length ? 'warn' : 'ok', 'przeglad'),
-      tile('Premiera', p.locked ? when || p.label || 'zablokowane' : p.openedAt ? 'wystartowała' : 'otwarte', p.locked ? 'pobieranie czeka na start' : p.openedAt ? 'od ' + fmtTime(p.openedAt) : 'bez blokady', p.locked ? 'warn' : p.openedAt ? 'ok' : '', 'przeglad'),
+      p.finished ? null : tile('Premiera', p.locked ? when || p.label || 'zablokowane' : p.openedAt ? 'wystartowała' : 'otwarte', p.locked ? 'pobieranie czeka na start' : p.openedAt ? 'od ' + fmtTime(p.openedAt) : 'bez blokady', p.locked ? 'warn' : p.openedAt ? 'ok' : '', 'przeglad'),
       tile('Launcher', n.release ? n.release : 'brak wersji', (n.downloadsToday || 0) + ' pobrań dziś · ' + (n.playing || 0) + ' w grze', n.release ? '' : 'bad', 'panel'),
       tile('Zgłoszenia 24 h', String(r.total || 0), r.alerts && r.alerts.length ? '⚠ ' + r.alerts.length + ' alarm(y)' : r.topics && r.topics[0] ? 'najczęściej: ' + r.topics[0].label : 'cisza', r.alerts && r.alerts.length ? 'warn' : '', 'gracze'),
       tile('Bot', bot.current ? bot.current.short : 'z ZIP-a', bot.current ? 'wdrożony ' + ago(bot.current.at) : 'wersja nieznana', '', 'bot'),
       tile('Czeka na Ciebie', String(waiting), [proposals ? proposals + ' plan(y)' : '', panel.messages ? panel.messages + ' wiad.' : '', panel.gallery ? panel.gallery + ' zdjęć' : ''].filter(Boolean).join(' · ') || 'nic', waiting ? 'warn' : 'ok', proposals ? 'claude' : 'panel'),
-    );
+    ].filter(Boolean);
+    $('strip').style.setProperty('--tiles', String(tiles.length));
+    $('strip').replaceChildren(...tiles);
   }
 
   /* ── Przegląd ── */
@@ -1201,7 +1214,7 @@
       core('idle', subtitle);
       if (!me.ai.ready) {
         $('ai-off').hidden = false;
-        $('ai-off').textContent = 'Rozmowa potrzebuje modelu AI bota: wpisz GROQ_API_KEY w .env (darmowy klucz z console.groq.com) i uruchom bota ponownie. Panel na żywo i zadania dla Claude Code działają już teraz.';
+        $('ai-off').textContent = 'Rozmowa potrzebuje modelu AI bota: wpisz GROQ_API_KEY w .env (darmowy klucz z console.groq.com) i zapisz plik – bot wczyta go sam w kilka sekund, bez restartu. Panel na żywo i zadania dla Claude Code działają już teraz.';
       }
       if (Recognition) $('mic').hidden = false;
       setVoice(voiceOn);

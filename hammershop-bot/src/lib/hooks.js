@@ -17,6 +17,7 @@
  *   orderCompleted({ guild, ticket, member, staff, sale })   a purchase was marked as completed
  *   orderStatus({ guild, ticket, status, staff })  an order's status changed (staff: null when the customer sent a payment)
  *   productRestocked({ guild, product })           a sold-out product is buyable again
+ *   envReload({ applied, needRestart })            a saved .env was read again without a restart (key names – src/env.js)
  */
 
 const listeners = new Map();

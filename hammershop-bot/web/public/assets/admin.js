@@ -196,6 +196,10 @@
       .then(function (v) {
         if (!v || !v.premiere) return;
         var p = v.premiere;
+        // after „Startujemy” the premiere is history: no card, and no „Start od zera” – it would wipe real data now
+        var startBox = $('start-box');
+        if (startBox) startBox.hidden = Boolean(p.finished);
+        if (p.finished) { card.hidden = true; return; }
         card.hidden = false;
         card.classList.toggle('locked', Boolean(p.locked));
         $('pp-badge').className = 'pill ' + (p.locked ? 'warn' : p.openedAt ? 'ok' : '');
