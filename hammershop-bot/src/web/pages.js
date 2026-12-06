@@ -19,6 +19,9 @@
  *   status         /status         „Status usług”: do Microsoft's sign-in, Mojang's downloads and Java, Modrinth and
  *                                  Fabric work now, 7 days of history, recent outages (Hammer Launcher's own site only –
  *                                  the checks run there, src/web/status.js; launcher.js draws it from GET /api/status)
+ *   regulamin      /regulamin      the terms of service – the launcher, the site, the Discord, Hammer+ (Hammer Launcher's
+ *                                  own site only; the TikTok app and the stores link to it, so the address stays)
+ *   prywatnosc     /prywatnosc     the privacy policy – what each part collects, why, with whom, for how long (the same)
  *
  * On Hammer Launcher's own site (BOT_PROFILE=launcher) they are the site itself; on HammerShop's site the same pages
  * live under /launcher (/launcher/hammer-plus …) – BASE below is the only difference.
@@ -113,6 +116,16 @@ const PAGES = [
     id: 'status', slug: 'status', file: 'status.html', only: 'launcher',
     title: `Status usług – ${BRAND}`,
     description: 'Czy działa logowanie Microsoft, pobieranie Minecrafta i Javy, mody z Modrinth i Fabric? Sprawdzamy to co 2–3 minuty – z historią z ostatnich 7 dni i listą awarii.',
+  },
+  {
+    id: 'regulamin', slug: 'regulamin', file: 'regulamin.html', only: 'launcher',
+    title: `Regulamin – ${BRAND}`,
+    description: 'Regulamin Hammer Launchera, strony hammerclient.com, naszego Discorda i Hammer+: zasady korzystania, zakupy, odstąpienie od umowy, reklamacje i treści od graczy.',
+  },
+  {
+    id: 'prywatnosc', slug: 'prywatnosc', file: 'prywatnosc.html', only: 'launcher',
+    title: `Polityka prywatności – ${BRAND}`,
+    description: 'Jakie dane zbiera Hammer Launcher, strona hammerclient.com i nasz bot na Discordzie, po co, komu je powierzamy, jak długo je trzymamy i jakie masz prawa.',
   },
 ].filter((p) => !p.only || p.only === profile.name);
 

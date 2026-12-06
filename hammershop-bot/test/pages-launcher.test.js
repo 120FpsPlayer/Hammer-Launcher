@@ -47,6 +47,8 @@ const SITE = [
   ['/hammershop', 'HammerShop – współtwórca Hammer Launchera', /HammerShop – współtwórca Hammer Launchera/],
   ['/partnerzy', 'Partnerzy – Hammer Launcher', /Partnerzy/],
   ['/status', 'Status usług – Hammer Launcher', /Status usług/],
+  ['/regulamin', 'Regulamin – Hammer Launcher', /Regulamin/],
+  ['/prywatnosc', 'Polityka prywatności – Hammer Launcher', /Polityka prywatności/],
 ];
 
 let fakes;
@@ -372,8 +374,12 @@ test('the real pages in a browser: the menu, old #links, „Twoje kody” withou
       for (const [address, title] of SITE.slice(1)) {
         if (w < 1240) await tab.locator('#nav-toggle').click();
         const link = tab.locator(`#nav a[href="${address}"]`);
-        if (!(await link.isVisible())) await tab.locator(`footer a[href="${address}"]`).first().click(); // a page that is only in the footer on wide screens
-        else await link.click();
+        if (await link.isVisible()) await link.click();
+        else {
+          // a page that is only in the footer (on wide screens, or always – Regulamin, Polityka prywatności): the menu closes first
+          if (w < 1240) await tab.keyboard.press('Escape');
+          await tab.locator(`footer a[href="${address}"]`).first().click();
+        }
         await tab.waitForURL(base + address);
         assert.equal(await tab.title(), title);
         assert.equal(await fits(), true, `${address} at ${w}: no sideways scrolling`);
