@@ -34,6 +34,7 @@
  *   {{launch}}             the start page's „Oficjalny start” strip (config.launch – `launchStrip`), '' when there is none
  *   <!--shop-->…<!--/shop-->, <!--launcher-->…<!--/launcher-->   only on that site
  *   <!--contact-->…<!--/contact-->                               only when a contact address is set (config.contact.email)
+ *   <!--tiktok-->…<!--/tiktok-->, {{tiktok}} {{tiktok_handle}}  only when config.brand.tiktok is a TikTok profile address
  *   data-nav="<page>"      on links: the current page's link gets aria-current="page"
  *
  * Addresses the one long page had (/launcher, /#plus, ?payment=return …) still work, and so do /hammer-client and
@@ -186,6 +187,14 @@ function signInTargets() {
 const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const https = (url) => (/^https:\/\/[^\s"<>]+$/.test(String(url ?? '')) ? String(url) : '');
 
+/** The TikTok profile from config.brand.tiktok – only a https://www.tiktok.com/@name address counts ('' otherwise). */
+const tiktokUrl = () => {
+  const url = https(config.brand?.tiktok).replace(/\/+$/, '');
+  return /^https:\/\/(www\.)?tiktok\.com\/@[\w.]{2,24}$/.test(url) ? url : '';
+};
+/** „@hammerlauncherclient” – the name on the profile's links. */
+const tiktokHandle = () => (tiktokUrl().match(/@[\w.]+$/) ?? [''])[0];
+
 /** <!--name-->…<!--/name-->: kept (without the markers) when on, cut out when off. */
 function blocks(html, on) {
   for (const [name, keep] of Object.entries(on)) {
@@ -333,6 +342,9 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
     contact: esc(contact),
     partner_url: esc(https(partner.url) || 'https://hammershop.pl'),
     partner_discord: esc(https(partner.discord)),
+    // config.brand.tiktok – the official TikTok profile: header menu, footer, contact and news pages
+    tiktok: esc(tiktokUrl()),
+    tiktok_handle: esc(tiktokHandle()),
     launch: page.id === 'start' ? launchStrip(config.launch, now) : '', // „Oficjalny start” (only the start page has the place for it)
     partners: page.id === 'partnerzy' ? PLACE : '',
     // Christmas: the hammer in the Santa hat (logo, tab icon), snow and the lights under the header (launcher.css)
@@ -340,7 +352,7 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
     xmas: festive ? '-xmas' : '',
   };
   let html = read('layout.html').replace('{{main}}', () => read(page.file));
-  html = blocks(forProfile(html), { contact: Boolean(contact), 'partner-discord': Boolean(values.partner_discord) });
+  html = blocks(forProfile(html), { contact: Boolean(contact), 'partner-discord': Boolean(values.partner_discord), tiktok: Boolean(values.tiktok) });
   html = html.replace(/\{\{([a-z_]+)\}\}/g, (token, name) => (name in values ? values[name] : token));
   html = html.replace(/ data-nav="([a-z0-9-]+)"/g, (attr, id) => (id === page.id ? ' aria-current="page"' : ''));
   html = html.replace(ASSET_REF, (url) => stampAssets(url));

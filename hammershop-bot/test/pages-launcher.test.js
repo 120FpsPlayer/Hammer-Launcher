@@ -165,6 +165,37 @@ test('every page answers with its own title, description and address – and mar
   assert.equal(pages.pathOf('kontakt'), '/kontakt');
 });
 
+test('TikTok (config.brand.tiktok): the phone menu, the footer, the contact and news pages link to the profile in a new tab; another address is ignored', async () => {
+  const TT = 'https://www.tiktok.com/@hammerlauncherclient';
+  assert.equal(config.brand.tiktok, TT, 'the launcher\'s own profile is set');
+  const links = (html) => [...html.matchAll(/<a [^>]*href="https:\/\/www\.tiktok\.com\/@hammerlauncherclient"[^>]*>/g)].map((m) => m[0]);
+  for (const [address] of SITE) {
+    const html = (await call('GET', address)).body;
+    const found = links(html);
+    assert.ok(found.length >= 3, `${address}: menu, footer handle and footer link – ${found.length}`);
+    assert.ok(found.every((a) => /target="_blank"/.test(a) && /rel="noopener"/.test(a)), `${address}: a new tab, without access to this page`);
+    assert.ok(html.includes('class="menu-only nav-tiktok"'), address);
+    assert.ok(html.includes('@hammerlauncherclient na TikToku'), `${address}: the handle in the footer`);
+    assert.ok(html.includes('<symbol id="i-tiktok"'), address);
+  }
+  assert.match((await call('GET', '/kontakt')).body, /<b>TikTok<\/b><span>Filmiki, nowości i&nbsp;poradniki – obserwuj @hammerlauncherclient\.<\/span>/);
+  assert.match((await call('GET', '/aktualnosci')).body, /Krótkie filmiki z&nbsp;nowościami wrzucamy na <a href="https:\/\/www\.tiktok\.com\/@hammerlauncherclient"/);
+
+  // not a TikTok profile (or nothing): no TikTok link anywhere and nothing of the markers left
+  for (const other of ['https://evil.example.com/@x', 'javascript:alert(1)', '']) {
+    config.brand.tiktok = other;
+    try {
+      for (const address of ['/', '/kontakt', '/aktualnosci']) {
+        const html = (await call('GET', address)).body;
+        assert.doesNotMatch(html, /tiktok\.com|nav-tiktok|foot-tiktok|na TikToku|evil\.example|javascript:/, `${address} with ${other || 'nothing'}`);
+        assert.doesNotMatch(html, /\{\{|<!--/, address);
+      }
+    } finally {
+      config.brand.tiktok = TT;
+    }
+  }
+});
+
 test('the page sources cannot be fetched raw; an address that is nothing gets a real 404 page', async () => {
   assert.ok(fs.existsSync(path.join(pages.DIR, 'layout.html')) && !pages.DIR.includes(`${path.sep}public`), 'the sources live outside web/public');
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'web', 'public', 'launcher.html')), false, 'the one long page is gone');

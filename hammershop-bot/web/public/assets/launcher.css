@@ -80,7 +80,7 @@ a:hover { color: var(--gold); }
 .nav a:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
 .nav a[aria-current="page"] { color: var(--text); background: rgba(255, 154, 60, .13); box-shadow: inset 0 0 0 1px rgba(255, 154, 60, .22); }
 .nav .menu-only { display: none; } /* pages that are in the footer on wide screens – listed in the menu on small ones */
-.nav .nav-discord .ico { font-size: 15px; }
+.nav .nav-discord .ico, .nav .nav-tiktok .ico { font-size: 15px; }
 .top .who.right { margin-left: 6px; }
 .who { gap: 8px; font-size: 13.5px; font-weight: 600; }
 .who:has(> span) { padding: 3px 12px 3px 3px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, .03); color: var(--text); }
@@ -693,6 +693,8 @@ footer.foot .foot-grid { display: grid; grid-template-columns: minmax(0, 2.2fr) 
 .foot-mail { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--soft); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .foot-mail .ico { font-size: 16px; color: var(--accent); }
 .foot-mail:hover { color: var(--text); }
+.foot-brand .foot-mail { display: flex; width: fit-content; }
+.foot-mail + .foot-mail { margin-top: 8px; }
 .foot-links { display: grid; gap: 7px; }
 .foot-links h2 { margin-bottom: 3px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text); }
 .foot-links a { color: var(--muted); text-decoration: none; font-weight: 600; width: max-content; }
