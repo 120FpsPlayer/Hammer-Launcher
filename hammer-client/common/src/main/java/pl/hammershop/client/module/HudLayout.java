@@ -19,7 +19,7 @@ public final class HudLayout {
     public static void arrange(List<HudModule> modules, float sw, float sh, float topRightOffset, boolean editor) {
         for (HudModule.Anchor anchor : HudModule.Anchor.values()) {
             List<HudModule> stack = new ArrayList<>();
-            for (HudModule m : modules) if (m.anchor == anchor && m.enabled() && !m.placed() && (m.w > 0 || editor)) stack.add(m);
+            for (HudModule m : modules) if (m.anchor == anchor && m.stacked() && m.enabled() && !m.placed() && (m.w > 0 || editor)) stack.add(m);
             stack.sort(Comparator.comparingInt(m -> m.order));
             float cursor = switch (anchor) {
                 case TOP_LEFT, TOP_CENTER -> MARGIN;

@@ -47,6 +47,11 @@ public abstract class HudModule extends Module {
         return Float.isNaN(v) ? 0f : Math.max(0f, Math.min(1f, v));
     }
 
+    /** Sits in one of the corner / centre stacks until placed by hand (the game's own HUD parts keep their own place). */
+    public boolean stacked() {
+        return true;
+    }
+
     /** The player placed it by hand. */
     public boolean placed() {
         return data().x >= 0 && data().y >= 0;

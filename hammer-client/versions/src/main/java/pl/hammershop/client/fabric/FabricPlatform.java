@@ -152,7 +152,7 @@ public final class FabricPlatform implements Platform, Game {
     public static void tick() {
         if (!ok()) return;
         ticks++;
-        pollKeys();
+        pollKeys(true);
         Hammer.tick();
     }
 
@@ -163,7 +163,12 @@ public final class FabricPlatform implements Platform, Game {
     private static final int PRESS_TICKS = 2;
     private static final int KEY_F3 = 292; // GLFW_KEY_F3
 
-    private static void pollKeys() {
+    /**
+     * Looks at our keys. Called every tick and every frame (a tap between two ticks is still seen), but only a tick
+     * counts the waiting press down: at 144 fps the frames alone used up the window before the tick could read the
+     * press, so right Shift sometimes did nothing.
+     */
+    private static void pollKeys(boolean tick) {
         // With F3 held the next key is one of the game's own shortcuts (F3+B hitboxes, F3+C coordinates, F3+G chunk
         // borders…) – not ours.
         boolean free = screen() == null && !physicalDown(KEY_F3);
@@ -171,7 +176,7 @@ public final class FabricPlatform implements Platform, Game {
             KeyMapping m = e.getValue();
             boolean down = rawKeyDown(e.getKey());
             int[] state = KEY_STATE.computeIfAbsent(e.getKey(), k -> new int[2]);
-            if (state[1] > 0) state[1]--;
+            if (tick && state[1] > 0) state[1]--;
             // Both ways count as one press: the keyboard itself (a key shared with another binding reaches only one of
             // them through the game) and the game's own click (a tap shorter than a tick is never seen held down).
             boolean clicked = false;
@@ -201,7 +206,7 @@ public final class FabricPlatform implements Platform, Game {
 
     public static void hud(GuiGraphicsExtractor g) {
         if (!ok()) return;
-        pollKeys();
+        pollKeys(false);
         Minecraft mc = mc();
         //#if MC >= 26.2
         if (mc.gui.hud.isHidden()) return;

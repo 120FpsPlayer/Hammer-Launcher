@@ -23,6 +23,7 @@ import pl.hammershop.client.module.hud.Keystrokes;
 import pl.hammershop.client.module.hud.MoreHuds;
 import pl.hammershop.client.module.hud.Potions;
 import pl.hammershop.client.module.hud.TargetHud;
+import pl.hammershop.client.module.hud.VanillaHud;
 import pl.hammershop.client.module.hud.Watermark;
 
 import java.util.ArrayList;
@@ -43,6 +44,9 @@ public final class Modules {
     public static TabBadge tabBadge;
     public static ChatTweaks chat;
     public static Overlays overlays;
+    /** The game's own scoreboard and boss bar, moved / resized in the HUD editor. */
+    public static VanillaHud scoreboard;
+    public static VanillaHud bossBar;
 
     private Modules() {
     }
@@ -61,6 +65,8 @@ public final class Modules {
         tabBadge = null;
         chat = null;
         overlays = null;
+        scoreboard = null;
+        bossBar = null;
         // HUD
         add(new InfoHuds.Fps());
         add(new InfoHuds.Cps());
@@ -102,6 +108,8 @@ public final class Modules {
         add(new MoreHuds.Portal());
         add(new MoreHuds.Chunk());
         add(new Watermark());
+        add(scoreboard = new VanillaHud.Scoreboard());
+        add(bossBar = new VanillaHud.BossBar());
         // gameplay
         if (p.supports(Feature.ZOOM)) add(zoom = new Zoom());
         if (p.supports(Feature.FREELOOK)) add(freelook = new Freelook());
