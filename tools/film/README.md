@@ -1,0 +1,211 @@
+# Film pipeline – Hammer Launcher TikTok #4 „HAMMER DROP”, #5 „WŁĄCZ HAMMER CLIENT” and #6 „+1 DZIEŃ ZA ZNAJOMEGO”
+
+The first part describes #4; everything #5 adds is in the section „TikTok #5”, everything #6 adds in „TikTok #6” at
+the end. The films build from this folder side by side: each has its own timeline, soundtrack, takes and output
+folders and changes nothing of the others.
+
+The scripts live here (tools/film/ in the repo); a film is made in a COPY of this folder outside the repo or in place – work/, takes/ and the outputs are git-ignored and never committed. Copies of `hammer-launcher` and
+`hammer-client` are in `work/src/` (builds and `npm ci` happen there, never in the repo).
+
+```
+briefs/tiktok-4.md        the brief
+render/film.js            THE FILM: timeline (13 bars of 84 frames, 171.43 BPM), every shot, texts, cuts, the cover
+render/engine.js          drawing engine: 3D voxel hammer, glass shards, floating windows (three.js), kinetic type,
+                          sparks / embers / speed lines (2D canvas), finishing shader (shake, zoom, split, blur, bloom)
+render/film.html          the page the frames are rendered in
+render.js                 renders frames with headless Chromium (4 in parallel)        → work/frames/
+audio.py                  the whole soundtrack, synthesised in code                    → work/audio/track.wav
+audio-check.py            loudness, true peak, level and balance per bar, spectrum picture
+build.sh                  frames + sound → the mp4
+review.sh, sheet.py       contact sheets of the whole film, one frame every 0.25 s     → work/review/
+phone-sheet.py            frames with the TikTok interface drawn on top (safe-area check)
+cover-check.py            cover JPG + the grid / phone check sheet
+rec-launcher.js           records the launcher interface frame by frame                → takes/launcher/<clip>/
+mc.js, mc-start.sh        installs / starts real Minecraft + Hammer Client through the launcher's own services
+mcdrive.py, mc-takes.py   drives the game (keys, mouse, commands) and films the slow-motion takes → takes/raw/
+mc-panel-take.py          the real-time take of Hammer Client's menu and module panel
+mcx.sh                    shell helpers for scouting by hand (source mcx.sh; mc_cmd "time set 1000"; mc_shot x.png)
+mc-hud-config.py          Hammer Client's HUD placed inside TikTok's safe area, no FPS counter
+mc-convert.sh             slow-motion takes → 60 fps frames                            → takes/clips/<name>/
+world-server.sh, worldmap.py, flightplan.py   the film world: generated once, height maps, flight paths
+takes/                    raw recordings (raw/), game clips as frames (clips/), launcher clips (launcher/)
+```
+
+## One-time setup (a fresh machine)
+```
+apt-get install -y openjdk-25-jdk-headless xdotool x11-utils     # Loom needs Java 25 to build the mod
+pip install numpy scipy Pillow nbtlib python-xlib pyloudnorm
+npm i                                                            # three, @fontsource/montserrat (fonts → assets/fonts)
+cp -r ../../hammer-client ../../hammer-launcher work/src/      # from tools/film/
+(cd work/src/hammer-launcher && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci)
+work/build-mod.sh 1.21.1          # ./gradlew dist for one game version; Maven Central answers 429 at times – it retries
+OPTIMIZED=1 node mc.js prepare    # downloads the game, Fabric, the launcher's performance mods, Hammer Client → work/mc
+```
+Playwright with Chromium is preinstalled (`require('playwright')`); never install it.
+
+## The launcher (real interface, fake backend)
+`node rec-launcher.js [graj opt mody skorka motywy]` – runs `work/src/hammer-launcher/src/renderer` in Chromium with
+the mock of `scripts/preview.js`, patched like the website's recorder: the real version number, no „wystartował”
+news, no member counts, no FPS test results; on Optymalizacja the row with processor / graphics card names is
+scrolled away and the one „2–3×” figure is blurred. Recording is in **virtual time**: Playwright's clock drives
+timers / requestAnimationFrame and every CSS animation is stepped by hand, 1/60 s per screenshot → 60 fps, sharp,
+2560×1600 (the skin page 3840×3300). `marks.json` next to the frames says at which frame each click happened.
+
+## The game (real Minecraft 1.21.1 + Hammer Client, software OpenGL)
+1. World, once: `./world-server.sh` (Mojang server jar, seed 6122026) → `locate`, `forceload` to pre-generate →
+   copy `work/server/world` to `<instance>/saves/Film`, set `allowCommands` (nbtlib). `worldmap.py` reads the height
+   maps from the region files, `flightplan.py` simulates the flying physics to get a yaw schedule for a path.
+2. `python3 mc-hud-config.py <instance>/config/hammerclient.json`, then `./mc-start.sh Film` (Xvfb :77, 720×1280
+   window; `mc-start.sh ""` = main menu). `options.txt`: `mouseSensitivity:0.0`, `fov:1.0`, `pauseOnLostFocus:false`.
+   The launcher's Dynamic FPS mod is moved to `work/mods-off/` (it stops rendering in an unfocused window).
+3. Slow motion: `DISPLAY=:77 python3 mc-takes.py canyon cherry village sunset` – `/tick rate 1` (the world runs 20×
+   slower), the screen is recorded at 15 fps and `./mc-convert.sh <name>` averages every 5 frames into one →
+   smooth 60 fps with natural motion blur. Mouse turns are replayed 20× slower. **The smooth picture comes from
+   this trick, not from the machine – the film therefore shows no FPS numbers at all.**
+4. Real time: `DISPLAY=:77 python3 mc-panel-take.py` in the main menu (≈45 fps there) – Hammer Client's menu and
+   module panel; the mouse path is logged and the film draws the cursor.
+Cosmetics in the game need a signed Hammer+ code (the key is not here and must not be replaced): they are shown in
+the launcher's own 3D preview („Skórka”), with the word „Hammer+” on the shot.
+
+## Render and mix
+```
+python3 audio.py && python3 audio-check.py      # track.wav, about -14 LUFS, true peak below -1 dBTP
+node render.js                                  # all 1092 frames (≈3 min); --frames=0,21,672 or --every=15 for stills
+./review.sh                                     # look at work/review/sheet-*.jpg
+./build.sh                                      # hammer-launcher-tiktok-4.mp4
+node render.js --cover && python3 cover-check.py
+python3 phone-sheet.py hammer-launcher-tiktok-4-telefon.jpg work/frames/f00048.jpg …
+```
+A new film = a new `render/film.js` (shots are small functions of the frame number) and a new arrangement in
+`audio.py`; the grid constants (BEAT = 21 frames, hits, cuts) must match in both. Click sounds: `work/clicks.json`.
+Safe area: text inside x 130–950, y 230–1230; below y 780 nothing wider than x 130–810.
+
+# TikTok #5 – „WŁĄCZ HAMMER CLIENT” (Hammer Client's modules, filmed in the game)
+
+```
+briefs/tiktok-5.md        the brief
+render/film5.js           THE FILM #5: 12 bars of 112 frames (BEAT = 28 frames, 128.57 BPM) = 1344 frames = 22.4 s;
+                          every shot, the 3D switch of the hook, the HUD fly-in, texts, cuts, the cover
+render/film5.html         its page; render/engine.js is shared with #4 and unchanged
+render.js --film=5        renders #5: frames → work/frames5/, stills → work/stills5/, cover → work/cover5.png
+audio5.py                 the soundtrack of #5 (Brazilian-phonk style; imports the building blocks of audio.py)
+                          → work/audio/track5.wav;  work/audio5-stems.py prints the level of every stem per band
+mc.js --clock=0.04        starts the game with its whole clock slowed 25× (libfaketime), see below
+mc5.py                    the driver of the slow-clock takes: keys, mouse, commands, screen recording, mouse log
+mc5-takes.py              the takes: cave zoom hook freelook waypoints daytime editor (one function each)
+mc5-panel-take.py         the module panel take (1920×1080 window)
+mc-convert5.sh            slow-clock recordings → 60 fps frames (average of 5 grabs; PICK=1 = one sharp grab)
+mc-hud-config5.py         nine HUD profiles in one config (Domyślny, Czysty, Zwiad, Ciemno, Jasno, four times of day)
+mc-waypoints5.py          the four waypoints of the „WAYPOINTY” shot
+strip.py, scout.sh        strips of take frames / scouting screenshots → work/probe/
+```
+`build.sh`, `review.sh`, `cover-check.py` and `audio-check.py` take the film's files as arguments; without arguments
+they still build #4.
+
+## How a module shot is recorded (the slow clock)
+The machine renders the game in software, far too slowly for 60 fps – and `/tick rate` (used for #4) slows only the
+world, not the mod's own animations (zoom easing, the panel's switches, the HUD editor). So for #5 the **whole
+game process** runs on a slowed clock: `apt-get install -y faketime`, and `mc.js --clock=0.04` starts Java with
+`LD_PRELOAD=libfaketime` and `FAKETIME="+0 x0.04"` (25× slower). World, mod animations, menus – everything is in
+the same slow motion and stays in sync.
+1. Config (only while the game is stopped): `python3 mc-hud-config5.py <instance>/config/hammerclient.json` and
+   `python3 mc-waypoints5.py <instance>/config/hammerclient/waypoints.json` (the mod reads both at start).
+   No FPS counter, FPS graph, RAM, TPS or ping module in any profile; Hammer+ is never switched on.
+2. `./mc-start.sh Film 1080 1920 0.04` (world, window width, height, clock; about two minutes to load;
+   `pkill -f "Xvfb :77"` first when the window size changes – the panel take needs `1920 1080`).
+3. `DISPLAY=:77 python3 mc5-takes.py <take> …` – a take is a small script in **game seconds**: `mc.play(until,
+   yaw_rate, pitch_rate, events=[(t, action), …])` holds keys, turns the mouse and fires events at exact game
+   times; `mc5.py` stretches everything by 25. Profiles are switched in the mod's own panel (`mc.profile(i)`),
+   the field of view in the game's options (`fov()`), the HUD with the mod's own key (`set_hud()` looks at the
+   screen first). The screen is grabbed at 12 fps real time = 300 grabs per game second, lossless.
+   X key auto-repeat is switched off (a long hold must stay one key press), the chat is cleared before each take.
+4. `./mc-convert5.sh <take>` – every five grabs are averaged into one frame → 60 fps with natural motion blur →
+   `takes/clips/<take>/0001.jpg …`. For the panel take `PICK=1 ./mc-convert5.sh panel5` (scrolling text must
+   stay sharp). `python3 strip.py <take> <first> <step> <count>` makes a strip to find the frame numbers.
+5. The mouse pointer is not in the recordings (`-draw_mouse 0`): `takes/raw/<take>-mouse.json` logs it in game
+   seconds and the film draws the pointer and the click rings itself (editor and panel shots).
+Stop the game with Esc (it saves), then `kill -9` the Java process – a normal exit takes minutes on the slow clock.
+**As in #4: the smooth picture comes from this trick, so the film shows no FPS numbers.**
+
+Takes used by the film: `hook` (HUD hidden with the mod's key → H → run, jump, elytra, rocket), `zoom`, `freelook`
+(profile „Czysty”, field of view 70°), `waypoints` (70°), `editor`, `panel5`, `cave-dark` / `cave-bright`,
+`time-noon` / `time-sunrise` / `time-night`. `freelook-hud` (the same flight with the whole HUD) is the cover's
+picture. Not used: `time-sunset` (looks like noon).
+
+## What is real and what is drawn in #5
+Every game picture is a recording of the real game with the real mod. Drawn on top: headlines, captions, key caps,
+the hammer, the big switch, sparks, the frames of the two floating windows, the mouse pointer. In the hook the HUD
+modules that fly in are cut-outs of the recording itself (the same take, a second later) and land exactly where
+they really are; from frame 84 on it is the untouched recording. The counter in the „55 MODUŁÓW” shot is the
+panel's own line „Włączone: N z 55”, enlarged and brightened.
+
+## Render and mix #5
+```
+python3 audio5.py && python3 audio-check.py work/audio/track5.wav 1.866667
+node render.js --film=5                         # all 1344 frames (≈3 min); --frames=… / --every=15 → work/stills5
+./review.sh work/frames5 1344 work/review5      # look at work/review5/sheet-*.jpg
+./build.sh hammer-launcher-tiktok-5 work/frames5 work/audio/track5.wav "Hammer Client – start 6 grudnia"
+node render.js --film=5 --cover && python3 cover-check.py hammer-launcher-tiktok-5 work/cover5.png
+python3 phone-sheet.py hammer-launcher-tiktok-5-telefon.jpg work/frames5/f00010.jpg …
+```
+The grid constants of `render/film5.js` and `audio5.py` (BEAT = 28 frames, the hit at frame 28, the landings on the
+16ths, the title hit at 896) must match.
+
+
+# TikTok #6 – „+1 DZIEŃ HAMMER+ ZA ZNAJOMEGO” (the referral programme)
+Brief: `briefs/tiktok-6.md`. 13 bars of 96 frames (150 BPM, hardstyle) = 1248 frames = 20.8 s. No new game footage:
+the „how it works” beats are real recordings of the website's /polecaj page and of the launcher, the rest is motion
+graphics plus the launcher takes of #4 (`skorka`, `motywy`).
+
+```
+render/film6.js, film6.html   THE FILM: timeline, shots, the voxel gift (an InstancedMesh that bursts), the drawn
+                              friends (generic 8×8 voxel heads, nobody real), snow, confetti, the notification card
+audio6.py                     the soundtrack (hardstyle in G minor, sleigh bells, glockenspiel)  → work/audio/track6.wav
+rec-launcher6.js              launcher takes for #6 (a copy of rec-launcher.js, see below)    → takes/launcher/zaloguj, plus6, stills6
+rec-site6.js                  the website's /polecaj page, frame by frame                   → takes/launcher/polecaj
+work/src6/hammer-launcher,    fresh copies of the repo's launcher and bot (the repo is only read); the website runs
+work/src6/hammershop-bot      in-process from the copy with its own empty data folder work/site6-data, no network
+work/lsheet.py                landscape contact sheets for the launcher / website takes
+```
+
+## The new recordings
+* `node rec-site6.js` – starts the bot's web server from `work/src6/hammershop-bot` on a free local port (dummy
+  Discord token, `fetch` stubbed out, mail off) and records `/polecaj` at 1280×800 ×2 on the virtual clock (as
+  rec-launcher.js). Playwright answers the three visitor calls itself: `/api/shop/session` (signed in, empty name),
+  `/api/shop/store`, `/api/shop/referrals` (the example link `https://hammerclient.com/r/TWOJKOD`, every number 0).
+  The signed-in name (`#who`) and the footer (it carries the contact address) are hidden. The pointer moves to
+  „Kopiuj” and clicks at take frame 28; the page's own toast „Link skopiowany – wyślij go znajomemu.” follows.
+  `--stills` → `work/probe/s6-polecaj*.png`.
+* `node rec-launcher6.js <clip>` – the launcher from `work/src6/hammer-launcher` with the mock backend of
+  rec-launcher.js, clock 4 Dec 2026 18:30. Changes: the version tag is hidden; Hammer+ (when on) ends on
+  5 Dec 2026 18:30 – one day, as one friend gives; the referral status asks nothing; `zaloguj` starts with no account
+  (the banner „Zaloguj się kontem Microsoft”, click at take frame 24, signed in about frame 30); `plus6` is the
+  Hammer+ page with the „Zaproś znajomego” card, Hammer+ comes on at take frame 52 (frame 52 is the page
+  re-rendering, empty – the film jumps over it). `node rec-launcher6.js --stills` → `work/probe/l6-*.png`; two of them
+  were copied to `takes/launcher/stills6/` (`l6-plus-off.png`, `l6-plus-on-karta.png`: the perk rows of the Hammer+
+  page used in the „what you get” word hits).
+* Nothing personal or versioned in the picture: launcher crops start below the title bar (it carries a developer's
+  handle) and right of the sidebar (account, launcher version); the game version in the instance picker
+  („Minecraft 1.x · Fabric”) is blurred in the frame itself (`masked()` in film6.js). No code is ever readable: the
+  notification card shows blurred bars.
+
+## What is real and what is drawn in #6
+Real: the /polecaj page and its „Kopiuj” click + toast (step 1), the launcher's sign-in banner and the click on
+„Zaloguj się” (step 2), the launcher's Hammer+ page going from „Zaproś znajomego” to „Hammer+ jest aktywny ·
+Aktywny do 5 grudnia 2026” (step 3), the skins / capes / wings / halo (#4's `skorka`), the moving themes (#4's
+`motywy`), the perk rows „Kopie światów…”, „Chmura”, „Znaczek Hammer+ w grze”. Drawn: the gift, the hammer, the
+friends' heads, the link chip, the download bar, the notification card (our own design, not any app's interface),
+counters, headlines, captions, stickers, the end card.
+
+## Render and mix #6
+```
+python3 audio6.py && python3 audio-check.py work/audio/track6.wav 1.6     # pictures: spectrum6.png, wave6.png
+node render.js --film=6                         # all 1248 frames (≈11 min); --frames=… / --every=15 → work/stills6
+./review.sh work/frames6 1248 work/review6      # look at work/review6/sheet-*.jpg
+./build.sh hammer-launcher-tiktok-6 work/frames6 work/audio/track6.wav "Hammer+ za znajomego – od dziś"
+node render.js --film=6 --cover && python3 cover-check.py hammer-launcher-tiktok-6 work/cover6.png
+python3 phone-sheet.py hammer-launcher-tiktok-6-telefon.jpg work/frames6/f00080.jpg …
+```
+The grid constants of `render/film6.js` and `audio6.py` (BEAT = 24 frames, the gift bursts at frame 24, the
+friends pop at `POPS`, the drop at 576, the big hit at 864, the loop from 1218) must match.
+

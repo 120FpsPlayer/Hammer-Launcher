@@ -1,0 +1,321 @@
+{
+  "version": 2,
+  "customMenu": true,
+  "pauseButtons": true,
+  "animations": true,
+  "hudVisible": true,
+  "welcomed": true,
+  "accent": "orange",
+  "hudFont": "minecraft",
+  "profile": "default",
+  "profiles": {
+    "default": {
+      "name": "Domyślny",
+      "modules": {
+        "compass": {
+          "enabled": true,
+          "x": 0.5,
+          "y": 0.1303,
+          "values": {}
+        },
+        "watermark": {
+          "enabled": true,
+          "x": 0.1418,
+          "y": 0.1795,
+          "values": {}
+        },
+        "coords": {
+          "enabled": true,
+          "x": 0.1577,
+          "y": 0.2175,
+          "values": {}
+        },
+        "speed": {
+          "enabled": true,
+          "x": 0.1496,
+          "y": 0.2679,
+          "values": {}
+        },
+        "keystrokes": {
+          "enabled": true,
+          "x": 0.1284,
+          "y": 0.3235,
+          "values": {}
+        },
+        "potions": {
+          "enabled": true,
+          "x": 0.8261,
+          "y": 0.1786,
+          "values": {}
+        },
+        "armor": {
+          "enabled": true,
+          "x": 0.8616,
+          "y": 0.2727,
+          "values": {}
+        },
+        "zoom": {
+          "enabled": true,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "waypoints": {
+          "enabled": true,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "tabping": {
+          "enabled": true,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "tabbadge": {
+          "enabled": true,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "durability": {
+          "enabled": true,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "fps": {
+          "enabled": false,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "cps": {
+          "enabled": false,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "ping": {
+          "enabled": true,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "clock": {
+          "enabled": true,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "fpsgraph": {
+          "enabled": false,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "tps": {
+          "enabled": false,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "memory": {
+          "enabled": false,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "session": {
+          "enabled": false,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "stopwatch": {
+          "enabled": false,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "inventory": {
+          "enabled": true,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "items": {
+          "enabled": true,
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "combo": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "reach": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "target": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "health": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "blockinfo": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "saturation": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "server": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "day": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "light": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "kills": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "helditem": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "xp": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "air": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "attack": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "players": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "worldtime": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "weatherhud": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "rotation": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "portal": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "chunk": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "freelook": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "chat": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "togglesprint": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "togglesneak": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "lowhealth": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "crosshair": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "fullbright": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "timechanger": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "weather": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "overlays": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "nohurtcam": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        },
+        "staticfov": {
+          "x": -1.0,
+          "y": -1.0,
+          "values": {}
+        }
+      }
+    }
+  },
+  "hudScale": 1.0,
+  "hudStyle": "classic",
+  "menuBackground": "default",
+  "otherCapes": true,
+  "otherCosmetics": true
+}

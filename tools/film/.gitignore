@@ -1,0 +1,15 @@
+# a film's working files are big and machine-made – only the scripts are kept
+node_modules/
+__pycache__/
+takes/
+work/*
+!work/build-mod.sh
+!work/clicks.json
+!work/audio5-stems.py
+!work/lsheet.py
+!work/hammerclient-tiktok4.json
+!work/options-tiktok4.txt
+*.mp4
+*.wav
+*-okladka*.jpg
+*-telefon.jpg
