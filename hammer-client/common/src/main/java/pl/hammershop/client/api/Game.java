@@ -107,6 +107,11 @@ public interface Game {
     /** Account ids (32 hex digits) of the players on the server's list (Tab); empty outside a server. */
     List<String> onlinePlayers();
 
+    /** Names of the players on the server's list (Tab); empty outside a server. */
+    default List<String> onlinePlayerNames() {
+        return List.of();
+    }
+
     /** How far the next hit is charged, 0–1 (1 = full strength). */
     float attackCharge();
 

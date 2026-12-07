@@ -7,3 +7,4 @@ MC < 1.21.11 : net.minecraft.util.Util -> net.minecraft.Util
 MC < 26.1 : GuiGraphicsExtractor -> GuiGraphics
 MC < 26.1 : net.minecraft.client.gui.GuiGraphicsExtractor -> net.minecraft.client.gui.GuiGraphics
 MC >= 26.3 : InputConstants.Type.KEYSYM -> InputConstants.Type.KEYBOARD
+MC < 26.1 : net.minecraft.client.multiplayer.chat.GuiMessage -> net.minecraft.client.GuiMessage

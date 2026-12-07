@@ -1,6 +1,7 @@
 package pl.hammershop.client.fabric.mixin;
 
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,8 +14,8 @@ import pl.hammershop.client.Hammer;
 import pl.hammershop.client.fabric.FabricPlatform;
 
 /**
- * Chat: the time in front of every new message, the same message again as one with "(x3)", your nick lit up, and room
- * for far more than the last 100 messages.
+ * Chat: the time in front of every new message, the same message again as one with "(x3)", your nick lit up, room
+ * for far more than the last 100 messages, and only the messages of the chosen chat tab.
  */
 @Mixin(ChatComponent.class)
 public abstract class ChatMixin {
@@ -34,6 +35,11 @@ public abstract class ChatMixin {
     //#endif
     private void hammer$added(CallbackInfo ci) {
         FabricPlatform.chatAdded((ChatAccessor) (Object) this);
+    }
+
+    @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"), cancellable = true)
+    private void hammer$tab(GuiMessage message, CallbackInfo ci) {
+        if (!FabricPlatform.chatShows(message.content())) ci.cancel();
     }
 
     @ModifyConstant(method = {"addMessageToDisplayQueue", "addMessageToQueue", "addRecentChat"}, constant = @Constant(intValue = 100))

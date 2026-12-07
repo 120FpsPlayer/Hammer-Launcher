@@ -94,6 +94,14 @@ public interface Platform {
      */
     int[] loadImage(String name, Path file);
 
+    /** Sends a chat message as the player (nothing when not in a world). */
+    default void sendChat(String text) {
+    }
+
+    /** A line in the player's own chat that only they see. */
+    default void localChat(String text) {
+    }
+
     /** Features that need hooks a game version may lack; modules for unsupported ones are hidden. */
     default boolean supports(Feature feature) {
         return true;

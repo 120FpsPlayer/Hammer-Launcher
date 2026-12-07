@@ -41,6 +41,7 @@ import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
 import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
+import pl.hammershop.client.core.ChatWaypoints;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.fabric.mixin.OptionAccessor;
 import pl.hammershop.client.screens.HudEditorScreen;
@@ -157,6 +158,11 @@ public final class FabricPlatform implements Platform, Game {
         pollKeys(true);
         Hammer.tick();
         HitTint.refresh();
+        // the chat was closed with a tab chosen: everything again
+        if (Hammer.chatFiltered() && !(screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
+            Hammer.chatTabReset();
+            refilterChat();
+        }
     }
 
     // Our keys are read from the keyboard itself. The game hands a key press to only one binding, so a key that is
@@ -320,8 +326,19 @@ public final class FabricPlatform implements Platform, Game {
             Component shown = message;
             int[] at = Hammer.chatMentions(plain, mc().getUser().getName());
             if (at.length > 0) {
-                shown = highlight(message, at);
+                shown = restyle(shown, at, k -> s -> s.withColor(net.minecraft.ChatFormatting.YELLOW).withBold(true));
                 if (count == 1 && Hammer.chatMentionSound()) mentionSound();
+            }
+            if (Hammer.chatWaypoints()) {
+                java.util.List<ChatWaypoints.Found> found = ChatWaypoints.find(plain);
+                if (!found.isEmpty()) {
+                    int[] spans = new int[found.size() * 2];
+                    for (int k = 0; k < found.size(); k++) {
+                        spans[2 * k] = found.get(k).start();
+                        spans[2 * k + 1] = found.get(k).end();
+                    }
+                    shown = restyle(shown, spans, k -> s -> waypointLink(s, found.get(k)));
+                }
             }
             if (count > 1) shown = Component.empty().append(shown).append(Component.literal(" (x" + count + ")").withStyle(net.minecraft.ChatFormatting.GRAY));
             String prefix = Hammer.chatPrefix();
@@ -353,14 +370,28 @@ public final class FabricPlatform implements Platform, Game {
         }
     }
 
-    /** The message again, piece by piece in its own styles, with the parts at {start, end} in yellow and bold. */
-    private static Component highlight(Component message, int[] at) {
+    /** Coordinates in chat: underlined, and a click adds them as a waypoint (the client runs the command itself). */
+    private static net.minecraft.network.chat.Style waypointLink(net.minecraft.network.chat.Style style, ChatWaypoints.Found f) {
+        String where = f.x() + " " + f.y() + " " + f.z();
+        Component hint = Component.literal(Hammer.t("waypoints.chat_hint") + "\n" + (f.name() == null ? where : f.name() + " – " + where));
+        String command = "/" + f.command();
+        style = style.withColor(net.minecraft.ChatFormatting.AQUA).withUnderlined(true);
+        //#if MC >= 1.21.5
+        return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(command)).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(hint));
+        //#else
+        return style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, command))
+                .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, hint));
+        //#endif
+    }
+
+    /** The message again, piece by piece in its own styles; the k-th part at {start, end} gets `look.apply(k)`. */
+    private static Component restyle(Component message, int[] at, java.util.function.IntFunction<java.util.function.UnaryOperator<net.minecraft.network.chat.Style>> look) {
         net.minecraft.network.chat.MutableComponent out = Component.empty();
         int[] pos = {0};
         //#if MC >= 26.4
-        message.<Object>visitUnbounded((style, text) -> {
+        message.<Object>visitUnbounded((st, text) -> {
         //#else
-        message.<Object>visit((style, text) -> {
+        message.<Object>visit((st, text) -> {
         //#endif
             int s0 = pos[0];
             int e0 = s0 + text.length();
@@ -369,11 +400,11 @@ public final class FabricPlatform implements Platform, Game {
                 int a = Math.max(at[k], s0);
                 int b = Math.min(at[k + 1], e0);
                 if (a >= b) continue;
-                if (a - s0 > cur) out.append(Component.literal(text.substring(cur, a - s0)).withStyle(style));
-                out.append(Component.literal(text.substring(a - s0, b - s0)).withStyle(style.withColor(net.minecraft.ChatFormatting.YELLOW).withBold(true)));
+                if (a - s0 > cur) out.append(Component.literal(text.substring(cur, a - s0)).withStyle(st));
+                out.append(Component.literal(text.substring(a - s0, b - s0)).withStyle(look.apply(k / 2).apply(st)));
                 cur = b - s0;
             }
-            if (cur < text.length()) out.append(Component.literal(text.substring(cur)).withStyle(style));
+            if (cur < text.length()) out.append(Component.literal(text.substring(cur)).withStyle(st));
             pos[0] = e0;
             return java.util.Optional.empty();
         }, net.minecraft.network.chat.Style.EMPTY);
@@ -608,8 +639,51 @@ public final class FabricPlatform implements Platform, Game {
         pauseDrawn = System.nanoTime();
     }
 
+    private static long chatTabsDrawn;
+
+    /** The open chat is drawn: our tabs over it. */
+    public static void chatOverlay(GuiGraphicsExtractor g) {
+        if (!ok() || !Hammer.chatTabs()) return;
+        Minecraft mc = mc();
+        GFX.begin(g);
+        try {
+            Hammer.renderChatTabs(GFX, mouseX(mc), mouseY(mc));
+        } finally {
+            GFX.end();
+        }
+        chatTabsDrawn = System.nanoTime();
+    }
+
+    /** Whether the chat shows this message under the chosen tab. */
+    public static boolean chatShows(Component message) {
+        if (!ready || message == null || !Hammer.chatFiltered()) return true;
+        try {
+            return Hammer.chatShows(message.getString(), mc().getUser().getName(), INSTANCE.onlinePlayerNames());
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    /** The chat's lines again from all its messages (another tab was chosen). */
+    private static void refilterChat() {
+        Minecraft mc = mc();
+        //#if MC >= 26.2
+        Object chat = mc.gui.hud.getChat();
+        //#else
+        Object chat = mc.gui.getChat();
+        //#endif
+        ((ChatAccessor) chat).hammerRefreshTrimmed();
+    }
+
     /** A left click while the pause menu (with our buttons) is showing; true = one of our buttons took it. */
     public static boolean pauseClick() {
+        if (ready && screen() instanceof net.minecraft.client.gui.screens.ChatScreen) {
+            if (System.nanoTime() - chatTabsDrawn > 500_000_000L) return false;
+            Minecraft mc = mc();
+            int r = Hammer.chatTabClick(mouseX(mc), mouseY(mc));
+            if (r > 0) refilterChat();
+            return r >= 0;
+        }
         if (!ready || System.nanoTime() - pauseDrawn > 500_000_000L || !(screen() instanceof PauseScreen)) return false;
         Minecraft mc = mc();
         return Hammer.pauseClick(mouseX(mc), mouseY(mc));
@@ -652,7 +726,7 @@ public final class FabricPlatform implements Platform, Game {
         //#endif
     }
 
-    static void setScreen(Screen screen) {
+    public static void setScreen(Screen screen) {
         //#if MC >= 26.2
         mc().gui.setScreen(screen);
         //#else
@@ -771,6 +845,28 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public void setClipboard(String text) {
         mc().keyboardHandler.setClipboard(text);
+    }
+
+    @Override
+    public void sendChat(String text) {
+        Minecraft mc = mc();
+        if (mc.player == null || text == null || text.isBlank()) return;
+        mc.player.connection.sendChat(text);
+    }
+
+    @Override
+    public void localChat(String text) {
+        Minecraft mc = mc();
+        if (mc.player == null || text == null) return;
+        Component line = Component.literal("Hammer » ").withStyle(net.minecraft.ChatFormatting.GOLD)
+                .append(Component.literal(text).withStyle(net.minecraft.ChatFormatting.GRAY));
+        //#if MC >= 26.2
+        mc.gui.hud.getChat().addClientSystemMessage(line);
+        //#elif MC >= 26.1
+        mc.gui.getChat().addClientSystemMessage(line);
+        //#else
+        mc.gui.getChat().addMessage(line);
+        //#endif
     }
 
     @Override
@@ -1305,6 +1401,29 @@ public final class FabricPlatform implements Platform, Game {
 
     private List<String> online = List.of();
     private int onlineTick = -100;
+
+    private List<String> onlineNames = List.of();
+    private int onlineNamesTick = -100;
+
+    @Override
+    public List<String> onlinePlayerNames() {
+        Minecraft mc = mc();
+        if (player() == null || mc.getConnection() == null) return List.of();
+        if (ticks - onlineNamesTick >= 20 || ticks < onlineNamesTick) {
+            onlineNamesTick = ticks;
+            List<String> out = new ArrayList<>();
+            for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
+                //#if MC >= 1.21.9
+                String name = info.getProfile().name();
+                //#else
+                String name = info.getProfile().getName();
+                //#endif
+                if (name != null && !name.isEmpty()) out.add(name);
+            }
+            onlineNames = out;
+        }
+        return onlineNames;
+    }
 
     @Override
     public List<String> onlinePlayers() {

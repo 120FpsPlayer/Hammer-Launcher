@@ -27,7 +27,7 @@ const ICONS = {
   palette: 'palette', hidden: 'eye-slash', move: 'up-down-left-right', menu: 'bars', home: 'house', gamepad: 'gamepad',
   magic: 'wand-magic-sparkles', star: 'star', info: 'circle-info', lock: 'lock', grid: 'table-cells', bell: 'bell', cube: 'cube',
   puzzle: 'puzzle-piece', users: 'users', quit: 'right-from-bracket', back: 'arrow-left', image: 'image', save: 'floppy-disk',
-  copy: 'copy', sky: 'cloud-sun', target: 'bullseye', maximize: 'maximize', video: 'video', list: 'list', hud: 'border-all',
+  copy: 'copy', share: 'share-nodes', sky: 'cloud-sun', target: 'bullseye', maximize: 'maximize', video: 'video', list: 'list', hud: 'border-all',
   drop: 'droplet', contrast: 'circle-half-stroke', font: 'font', refresh: 'arrows-rotate', ok: 'circle-check', error: 'circle-xmark',
   heart: 'heart', pin: 'location-pin', crown: 'crown', skull: 'skull', chat: 'comment-dots', tab: 'table-list',
   badge: 'certificate', xp: 'award', air: 'lungs', worldtime: 'cloud-moon', hand: 'hand', rotation: 'arrows-spin', portal: 'dungeon',

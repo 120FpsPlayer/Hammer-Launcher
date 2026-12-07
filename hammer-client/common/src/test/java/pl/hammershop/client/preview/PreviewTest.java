@@ -233,7 +233,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(64, Modules.ALL.size());
+        assertEquals(65, Modules.ALL.size());
     }
 
     @Test
@@ -977,6 +977,79 @@ class PreviewTest {
         assertArrayEquals(new int[] {0, 11, 20, 31}, at.apply("HammerGracz wygrał, HammerGracz!", "HammerGracz"), "not a sender (no separator) – both lit");
         assertArrayEquals(new int[0], at.apply("Hej Ab", "Ab"), "too short to mean anyone");
         assertArrayEquals(new int[0], at.apply(null, "HammerGracz"));
+    }
+
+    @Test
+    void chatTabs() {
+        java.util.List<String> online = java.util.List.of("Ala", "Bartek_99");
+        java.util.function.Function<String, Integer> kind = t -> pl.hammershop.client.screens.ChatTabsOverlay.kind(t, "HammerGracz", online);
+        int player = pl.hammershop.client.screens.ChatTabsOverlay.PLAYER;
+        int mention = pl.hammershop.client.screens.ChatTabsOverlay.MENTION;
+        assertEquals(player, kind.apply("<Ala> siema"), "the game's own chat");
+        assertEquals(player, kind.apply("[12:30] <Kto> siema"), "after our time, a name not on the list");
+        assertEquals(player, kind.apply("[VIP] Bartek_99 » hej"), "a server's format with a name from the list");
+        assertEquals(player, kind.apply("[Gracz] HammerGracz: moja wiadomość"), "your own message, no mention");
+        assertEquals(player | mention, kind.apply("<Ala> HammerGracz chodź tu"));
+        assertEquals(0, kind.apply("[Server] Serwer startuje"));
+        assertEquals(0, kind.apply("[Ogłoszenie] Wygrałeś: nagrodę dnia"), "no player before the colon");
+        assertEquals(mention, kind.apply("Gracz HammerGracz dołączył do drużyny"));
+        assertEquals(0, kind.apply("Ala dołączyła do gry"), "no separator: the server talks about a player");
+        assertEquals(0, kind.apply(null));
+
+        var tabs = new pl.hammershop.client.screens.ChatTabsOverlay();
+        assertTrue(tabs.shows(0) && tabs.shows(player), "everything at first");
+    }
+
+    @Test
+    void chatWaypoints() {
+        java.util.function.Function<String, String> one = text -> {
+            var f = pl.hammershop.client.core.ChatWaypoints.find(text);
+            return f.isEmpty() ? null : f.get(0).command() + " @" + f.get(0).start() + "-" + f.get(0).end();
+        };
+        assertEquals("hammerwp 120 64 -340 - @8-19", one.apply("baza na 120 64 -340, chodź"));
+        assertEquals("hammerwp 120 64 -340 - @7-27", one.apply("jestem x: 120 y: 64 z: -340"));
+        assertEquals("hammerwp 120 64 -340 - @0-16", one.apply("X120, Y64, Z-340"));
+        assertEquals("hammerwp 5 70 -12 - @0-10", one.apply("5, 70, -12"));
+        assertEquals("hammerwp 120 64 -340 minecraft:overworld Baza @6-36",
+            one.apply("<Ala> [Waypoint] Baza: 120, 64, -340"), "shared from the list");
+        assertEquals("hammerwp 12 70 -40 minecraft:the_nether Portal domu @0-44",
+            one.apply("[Waypoint] Portal domu: 12, 70, -40 (Nether)"));
+        assertNull(one.apply("mam 1 2 3 diamenty"), "three small numbers are not a place");
+        assertNull(one.apply("120 500 -340"), "above the world");
+        assertNull(one.apply("wersja 1.21.8 i 26.3"), "versions are not coordinates");
+        assertNull(one.apply("100 200 300%"));
+        assertNull(one.apply("o 12:30 albo 14:45"));
+        assertEquals(2, pl.hammershop.client.core.ChatWaypoints.find("dom 100 64 200, portal 5 70 -12").size());
+
+        var p = new pl.hammershop.client.core.Waypoints.Point();
+        p.name = "Baza: główna";
+        p.x = 120;
+        p.y = 64;
+        p.z = -340;
+        p.dim = "minecraft:the_end";
+        String msg = pl.hammershop.client.core.ChatWaypoints.share(p);
+        assertEquals("[Waypoint] Baza główna: 120, 64, -340 (End)", msg);
+        var back = pl.hammershop.client.core.ChatWaypoints.find("<Gracz> " + msg).get(0);
+        assertArrayEquals(new String[] {"120", "64", "-340", "minecraft:the_end", "Baza główna"},
+            pl.hammershop.client.core.ChatWaypoints.parse("/" + back.command()), "what we share comes back the same");
+        assertNull(pl.hammershop.client.core.ChatWaypoints.parse("/tp 1 2 3"));
+        assertNull(pl.hammershop.client.core.ChatWaypoints.parse("hammerwp a b c -"));
+        assertArrayEquals(new String[] {"1", "2", "3", "-", ""}, pl.hammershop.client.core.ChatWaypoints.parse("hammerwp 1 2 3 -"));
+    }
+
+    @Test
+    void itemPreview() {
+        var m = Modules.itemPreview;
+        assertNotNull(m, "on every version");
+        assertTrue(m.enabled(), "on by default");
+        assertTrue(m.shulkers() && m.maps());
+        assertEquals(3, pl.hammershop.client.module.feature.ItemPreview.rows(0), "one item: still the box's 3 rows");
+        assertEquals(3, pl.hammershop.client.module.feature.ItemPreview.rows(26));
+        assertEquals(4, pl.hammershop.client.module.feature.ItemPreview.rows(27));
+        assertEquals(6, pl.hammershop.client.module.feature.ItemPreview.rows(53));
+        assertEquals(6, pl.hammershop.client.module.feature.ItemPreview.rows(200), "never taller than a double chest");
+        assertEquals(0xB02E26, m.boxColor(14), "a red box");
+        assertEquals(0x8E5F8E, m.boxColor(-1), "an undyed box");
     }
 
     @Test

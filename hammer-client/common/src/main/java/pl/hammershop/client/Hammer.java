@@ -402,6 +402,102 @@ public final class Hammer {
         return m != null && config != null && m.enabled() ? m.limit(vanilla, focused) : vanilla;
     }
 
+    private static final pl.hammershop.client.screens.ChatTabsOverlay CHAT_TABS = new pl.hammershop.client.screens.ChatTabsOverlay();
+    private static boolean chatTabsBroken;
+
+    /** The tabs above the chat input are on. */
+    public static boolean chatTabs() {
+        var m = Modules.chat;
+        return m != null && config != null && m.enabled() && m.tabs() && !chatTabsBroken;
+    }
+
+    public static void renderChatTabs(Gfx g, float mouseX, float mouseY) {
+        if (!chatTabs()) return;
+        try {
+            CHAT_TABS.render(g, mouseX, mouseY);
+        } catch (RuntimeException e) {
+            chatTabsBroken = true;
+            CHAT_TABS.reset();
+            Log.warn("Zakładki czatu nie narysowały się – wyłączam je do końca gry", e);
+        }
+    }
+
+    /** A click on the open chat: -1 = not on a tab, 0 = the tab that is on, 1 = another tab (filter the chat again). */
+    public static int chatTabClick(float mouseX, float mouseY) {
+        return chatTabs() ? CHAT_TABS.click(mouseX, mouseY) : -1;
+    }
+
+    /** A tab other than "everything" is chosen. */
+    public static boolean chatFiltered() {
+        return CHAT_TABS.tab() != pl.hammershop.client.screens.ChatTabsOverlay.ALL;
+    }
+
+    public static void chatTabReset() {
+        CHAT_TABS.reset();
+    }
+
+    /** The chat shows this message under the chosen tab. */
+    public static boolean chatShows(String plain, String self, java.util.Collection<String> players) {
+        if (!chatFiltered()) return true;
+        return CHAT_TABS.shows(pl.hammershop.client.screens.ChatTabsOverlay.kind(plain, self, players));
+    }
+
+    /** Coordinates in chat can be clicked to become a waypoint. */
+    public static boolean chatWaypoints() {
+        var m = Modules.waypoints;
+        return m != null && config != null && m.enabled() && m.chatLinks();
+    }
+
+    /**
+     * A command the client runs itself instead of sending it to the server – a click on coordinates in chat adds them
+     * as a waypoint. True = it was ours (do not send it).
+     */
+    public static boolean localCommand(String command) {
+        String[] p = pl.hammershop.client.core.ChatWaypoints.parse(command);
+        if (p == null) return false;
+        if (platform == null || config == null) return true;
+        Game g = platform.game();
+        String key = g.worldKey();
+        if (key.isEmpty()) return true;
+        Waypoints.Point w = new Waypoints.Point();
+        w.x = Integer.parseInt(p[0]);
+        w.y = Integer.parseInt(p[1]);
+        w.z = Integer.parseInt(p[2]);
+        w.dim = p[3].equals("-") ? g.dimension() : p[3];
+        w.name = p[4].isEmpty() ? t("waypoints.from_chat") : p[4];
+        for (Waypoints.Point o : Waypoints.of(key)) {
+            if (o.x == w.x && o.y == w.y && o.z == w.z && o.dim.equals(w.dim)) {
+                platform.localChat(t("waypoints.chat_have", o.name));
+                return true;
+            }
+        }
+        if (!Waypoints.add(key, w)) {
+            platform.localChat(t("waypoints.chat_full", Waypoints.LIMIT));
+            return true;
+        }
+        Waypoints.save();
+        platform.localChat(t("waypoints.chat_added", w.name, platform.keyName(pl.hammershop.client.api.Keys.WAYPOINTS.id)));
+        return true;
+    }
+
+    /** The shulker box preview in tooltips is on. */
+    public static boolean shulkerPreview() {
+        var m = Modules.itemPreview;
+        return m != null && config != null && m.shulkers();
+    }
+
+    /** The colour (RGB) behind a shulker box's slots, for dye id `dye` (-1 = undyed). */
+    public static int shulkerColor(int dye) {
+        var m = Modules.itemPreview;
+        return m == null ? 0 : m.boxColor(dye);
+    }
+
+    /** The map picture in tooltips is on. */
+    public static boolean mapPreview() {
+        var m = Modules.itemPreview;
+        return m != null && config != null && m.maps();
+    }
+
     public static boolean hidePumpkin() {
         return Modules.overlays != null && Modules.overlays.enabled() && Modules.overlays.noPumpkin();
     }

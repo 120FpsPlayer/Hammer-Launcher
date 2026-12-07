@@ -8,7 +8,8 @@ import java.time.format.DateTimeFormatter;
 
 /**
  * Chat helpers: the time in front of every message (click it to copy the message), a much longer history, the same
- * message again shown once with "(x3)", and your own nick lit up (with a short sound) when somebody writes it.
+ * message again shown once with "(x3)", your own nick lit up (with a short sound) when somebody writes it, and tabs
+ * that show only what players wrote, only the server, or only messages with your nick.
  */
 public final class ChatTweaks extends Module {
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("HH:mm");
@@ -21,6 +22,7 @@ public final class ChatTweaks extends Module {
     private final Setting.Bool stack = bool("stack_duplicates", true);
     private final Setting.Bool mention = bool("mention_highlight", true);
     private final Setting.Bool mentionSound = bool("mention_sound", true);
+    private final Setting.Bool tabs = bool("tabs", true);
 
     public ChatTweaks() {
         super("chat", "chat", Category.GAMEPLAY, false);
@@ -46,6 +48,11 @@ public final class ChatTweaks extends Module {
 
     public boolean highlightMentions() {
         return mention.on();
+    }
+
+    /** Tabs above the chat input: everything / players / server / mentions of you. */
+    public boolean tabs() {
+        return tabs.on();
     }
 
     public boolean mentionSound() {

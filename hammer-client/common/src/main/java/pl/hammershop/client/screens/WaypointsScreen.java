@@ -2,6 +2,7 @@ package pl.hammershop.client.screens;
 
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
+import pl.hammershop.client.core.ChatWaypoints;
 import pl.hammershop.client.core.Waypoints;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
@@ -12,7 +13,7 @@ import pl.hammershop.client.ui.UiScreen;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The waypoint list of the current world: add one where you stand, hide, delete, copy the coordinates. */
+/** The waypoint list of the current world: add one where you stand, hide, delete, copy the coordinates, send to chat. */
 public class WaypointsScreen extends UiScreen {
     private static final int[] COLORS = {0xFFFF9F43, 0xFFFFC83D, 0xFFFF6B6B, 0xFFFF7EB6, 0xFFB18CFF, 0xFF5CA8FF, 0xFF4DD9E6, 0xFF5EE08D};
 
@@ -121,12 +122,12 @@ public class WaypointsScreen extends UiScreen {
         d.circle(x + 14, y + h / 2f, 5, Draw.alpha(p.color | 0xFF000000, fade));
         if (p.death) d.icon("skull", x + 10.5f, y + h / 2f - 3.5f, 7, Draw.alpha(Theme.INK, fade));
         float tx = x + 28;
-        float nameW = Math.max(60, w - 300);
+        float nameW = Math.max(60, w - 324);
         d.textIn(d.ellipsis(p.name.isEmpty() ? "—" : p.name, nameW, 9, Font.BOLD), tx, y, h, 9, Draw.alpha(Theme.TEXT, fade), Font.BOLD);
         String coords = p.x + ", " + p.y + ", " + p.z;
         d.textIn(coords, tx + nameW + 8, y, h, 8, Draw.alpha(Theme.MUTED, fade), Font.MEDIUM);
         float right = x + w - 8;
-        // delete · copy · show/hide
+        // delete · copy · send to chat · show/hide
         String id = "wp." + System.identityHashCode(p);
         if (ui.iconButton(id + ".del", "trash", right - 20, y + 3, 20, Hammer.t("waypoints.delete"))) {
             Waypoints.remove(world, p);
@@ -137,13 +138,17 @@ public class WaypointsScreen extends UiScreen {
             Hammer.platform().setClipboard(p.x + " " + p.y + " " + p.z);
             say(ui, Hammer.t("waypoints.copied", coords));
         }
-        if (ui.iconButton(id + ".eye", p.visible ? "freelook" : "hidden", right - 68, y + 3, 20, Hammer.t(p.visible ? "waypoints.hide" : "waypoints.show"))) {
+        if (ui.iconButton(id + ".share", "share", right - 68, y + 3, 20, Hammer.t("waypoints.share"))) {
+            Hammer.platform().sendChat(ChatWaypoints.share(p));
+            say(ui, Hammer.t("waypoints.shared", p.name));
+        }
+        if (ui.iconButton(id + ".eye", p.visible ? "freelook" : "hidden", right - 92, y + 3, 20, Hammer.t(p.visible ? "waypoints.hide" : "waypoints.show"))) {
             p.visible = !p.visible;
             Waypoints.changed();
         }
         String tag = here ? Waypoints.distanceText(Waypoints.distance(g, p)) : Waypoints.dimensionName(p.dim);
         float tw = d.textWidth(tag, 7.5f, Font.BOLD) + 12;
-        float tagX = right - 76 - tw;
+        float tagX = right - 100 - tw;
         d.rrect(tagX, y + (h - 14) / 2f, tw, 14, 7, here ? Draw.alpha(Theme.accent(), 0.16f) : 0x1FFFFFFF);
         d.textIn(tag, tagX + 6, y + (h - 14) / 2f, 14, 7.5f, here ? Theme.accentLight() : Theme.MUTED, Font.BOLD);
     }

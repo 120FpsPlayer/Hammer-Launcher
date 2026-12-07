@@ -5,6 +5,7 @@ import pl.hammershop.client.api.Platform.Feature;
 import pl.hammershop.client.module.feature.ChatTweaks;
 import pl.hammershop.client.module.feature.Crosshair;
 import pl.hammershop.client.module.feature.Freelook;
+import pl.hammershop.client.module.feature.ItemPreview;
 import pl.hammershop.client.module.feature.Overlays;
 import pl.hammershop.client.module.feature.TabBadge;
 import pl.hammershop.client.module.feature.TabPing;
@@ -50,6 +51,7 @@ public final class Modules {
     public static Visuals.Hands hands;
     public static Visuals.Particles particles;
     public static Visuals.BackgroundFps backgroundFps;
+    public static ItemPreview itemPreview;
     /** The game's own scoreboard and boss bar, moved / resized in the HUD editor. */
     public static VanillaHud.Scoreboard scoreboard;
     public static VanillaHud bossBar;
@@ -78,6 +80,7 @@ public final class Modules {
         hands = null;
         particles = null;
         backgroundFps = null;
+        itemPreview = null;
         scoreboard = null;
         bossBar = null;
         title = null;
@@ -150,6 +153,7 @@ public final class Modules {
             add(hands = new Visuals.Hands());
             add(particles = new Visuals.Particles());
             add(backgroundFps = new Visuals.BackgroundFps());
+            add(itemPreview = new ItemPreview());
         }
         add(new Tweaks.NoHurtCam());
         add(new Tweaks.StaticFov());
