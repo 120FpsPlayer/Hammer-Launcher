@@ -868,7 +868,7 @@ async function handle(req, res) {
   }
   // Player profiles and the screenshot contest (src/web/profiles.js, src/web/contests.js) – Hammer Launcher's own site.
   if (profile.launcher && p.startsWith(profiles.PREFIX)) {
-    return profiles.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk, plusUntil, changed: profileChanged });
+    return profiles.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk, plusUntil, changed: profileChanged, ip: clientIp });
   }
   if (profile.launcher && (p === '/api/contest' || p.startsWith('/api/contest/'))) return contests.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk });
   if (!p.startsWith('/api/shop/')) {

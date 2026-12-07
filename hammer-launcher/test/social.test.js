@@ -273,7 +273,7 @@ test('services: a world opened with „Graj ze znajomymi” (e4mc) reaches frien
   assert.deepEqual(beats().at(-1).body, { me: { state: 'online' } });
 });
 
-test('Profil gracza: „Połącz z Discordem” gives the website\'s own link only; the state and unlink are checked', async () => {
+test('Profil gracza: „Zobacz swój profil” gives the website\'s own link only; the state and unlink are checked', async () => {
   const { site, social: s } = social();
   assert.deepEqual(await s.profile.state(), { linked: false, discord: null });
   const link = await s.profile.start();

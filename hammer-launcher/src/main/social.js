@@ -12,8 +12,9 @@
  *   - Zgłoś błąd: what is wrong, the computer and – when the player agrees – the logs, without sign-in tokens. On
  *     Discord it becomes a ticket of its author;
  *   - Galeria graczy: a screenshot for the website's gallery – the team looks at it first;
- *   - Profil gracza: „Połącz z Discordem” gives a one-time code; the player confirms it on the website signed in with
- *     Discord, and the account's profile (play time, FPS, gallery) shows there. Only a linked account sends its play
+ *   - Profil gracza: „Zobacz swój profil” on an account that is not linked yet gives a one-time code; the website links
+ *     it to the Discord account signed in there (by itself on the same computer, else with one click) and shows the
+ *     account's profile (play time, FPS, gallery). Only a linked account sends its play
  *     time after a game (whole minutes, nothing else). The screenshot contest's banner is public (GET /contest).
  *
  * Sign-in: the launcher proves once which Minecraft account it plays with – its own Minecraft sign-in, which the website

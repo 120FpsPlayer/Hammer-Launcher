@@ -7,7 +7,7 @@
         <p class="notice" id="link-wait" role="status">Sprawdzam link…</p>
 
         <div class="stack link-state" id="link-out" hidden>
-          <p class="soft">Żeby połączyć konto Minecraft z&nbsp;Hammer Launchera, zaloguj się przez Discord. Potem wrócisz tutaj i&nbsp;potwierdzisz połączenie.</p>
+          <p class="soft">Żeby zobaczyć swój profil, zaloguj się przez Discord – tym samym kontem, którym pobierałeś launcher. Potem konto Minecraft z&nbsp;Hammer Launchera połączy się z&nbsp;Twoim profilem.</p>
           <div class="link-actions"><a class="btn primary big" id="link-login" href="/api/shop/auth/start?next=polacz"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg>Zaloguj się przez Discord</a></div>
         </div>
 
@@ -28,15 +28,9 @@
           <p class="muted small">Inni gracze nie zobaczą Twojego Discorda, dopóki sam na to nie pozwolisz w&nbsp;„Mój profil”.</p>
         </div>
 
-        <div class="stack link-state" id="link-done" hidden>
-          <p class="notice ok" id="link-done-text" role="status">Gotowe! Konto jest połączone z&nbsp;Twoim Discordem.</p>
-          <p class="soft">Możesz wrócić do Hammer Launchera – zobaczy połączenie po odświeżeniu.</p>
-          <div class="link-actions"><a class="btn primary big" href="/profil">Zobacz mój profil</a></div>
-        </div>
-
         <div class="stack link-state" id="link-bad" hidden>
           <p class="notice bad" id="link-bad-text" role="alert">Ten link do połączenia nie działa.</p>
-          <p class="soft">W&nbsp;Hammer Launcherze kliknij jeszcze raz „Połącz z&nbsp;Discordem” – dostaniesz nowy link.</p>
+          <p class="soft">W&nbsp;Hammer Launcherze (Ustawienia) kliknij jeszcze raz „Zobacz swój profil” – dostaniesz nowy link.</p>
           <div class="link-actions"><a class="btn ghost big" href="/profil">Przejdź do „Mój profil”</a></div>
         </div>
       </div>

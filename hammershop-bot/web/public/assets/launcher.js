@@ -1427,6 +1427,12 @@
   var profileBox = $('profile-page');
   if (profileBox) {
     var profileData = null;
+    // Back from /profil/polacz: say what was linked, once (the address loses it, so a refresh does not say it again)
+    var justLinked = String(params.get('polaczono') || '').replace(/[^\w]/g, '').slice(0, 16);
+    if (params.has('polaczono')) {
+      try { history.replaceState(null, '', '/profil'); } catch (e) { /* an old browser keeps the address */ }
+      toast(justLinked ? 'Połączono konto ' + justLinked + ' z Twoim Discordem.' : 'Konto jest połączone z Twoim Discordem.');
+    }
     var aboutBox = $('profile-about');
     var aboutLeft = function () {
       var max = (profileData && profileData.limits && profileData.limits.about) || 200;
@@ -1564,7 +1570,7 @@
     var linkCode = String(params.get('kod') || '').trim().toLowerCase();
     var codeOk = /^[a-hjkmnp-z2-9]{12}$/.test(linkCode);
     var linkStep = function (which) {
-      ['link-wait', 'link-out', 'link-ask', 'link-done', 'link-bad'].forEach(function (id) { $(id).hidden = id !== which; });
+      ['link-wait', 'link-out', 'link-ask', 'link-bad'].forEach(function (id) { $(id).hidden = id !== which; });
     };
     var linkBad = function (message) {
       $('link-bad-text').textContent = message;
@@ -1584,14 +1590,21 @@
       tick();
       linkTimer = setInterval(tick, 15000);
     };
-    if (!codeOk) linkBad('W tym adresie nie ma kodu połączenia albo jest niepełny. W Hammer Launcherze kliknij „Połącz z Discordem” – otworzy się właściwy link.');
+    // Linked (now or before) → straight on to the profile; the profile page says what was linked.
+    var toProfile = function (name) { location.replace('/profil' + (name ? '?polaczono=' + encodeURIComponent(name) : '')); };
+    if (!codeOk) linkBad('W tym adresie nie ma kodu połączenia albo jest niepełny. W Hammer Launcherze kliknij „Zobacz swój profil” – otworzy się właściwy link.');
     else {
       api('/api/profile/link?kod=' + linkCode).then(function (data) {
         if (!data.signedIn) return linkStep('link-out');
         if (data.state !== 'ok') return linkBad(data.message || 'Ten link do połączenia nie działa.');
-        if (data.already) {
-          $('link-done-text').textContent = 'Konto ' + data.account.name + ' jest już połączone z Twoim Discordem.';
-          return linkStep('link-done');
+        if (data.already) return toProfile('');
+        // The same computer as the launcher and nothing to move: linked without asking (src/web/profiles.js)
+        if (data.auto) {
+          $('link-wait').textContent = 'Łączę konto ' + (data.account.name || 'Minecraft') + ' z Twoim Discordem…';
+          return post('/api/profile/link', { kod: linkCode }).then(function (done) { toProfile(done.linked.name || data.account.name); }, function (err) {
+            if (err.status === 410) return linkBad(err.message);
+            linkBad(err.message || 'Nie udało się połączyć konta. Spróbuj jeszcze raz z Hammer Launchera.');
+          });
         }
         var headBox = $('link-mc-head');
         headBox.textContent = '';
@@ -1611,8 +1624,7 @@
         yes.disabled = true;
         post('/api/profile/link', { kod: linkCode }).then(function (done) {
           clearInterval(linkTimer);
-          $('link-done-text').textContent = 'Gotowe! Konto ' + done.linked.name + ' jest połączone z Twoim Discordem' + (done.moved ? ' (przenieśliśmy je z innego Discorda).' : '.');
-          linkStep('link-done');
+          toProfile(done.linked.name);
         }, function (err) {
           yes.disabled = false;
           if (err.status === 410) return linkBad(err.message);
@@ -1684,7 +1696,7 @@
         return;
       }
       if (!me.linked) {
-        say('Żeby głosować i zgłosić zrzut, połącz swoje konto Minecraft z Discordem: w Hammer Launcherze kliknij „Połącz z Discordem” i potwierdź na stronie.');
+        say('Żeby głosować i zgłosić zrzut, połącz swoje konto Minecraft z Discordem: w Hammer Launcherze (Ustawienia) kliknij „Zobacz swój profil”.');
         box.appendChild(el('div', {}, [el('a', { class: 'btn ghost', href: '/profil' }, ['Przejdź do „Mój profil”'])]));
         return;
       }

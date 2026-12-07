@@ -101,8 +101,8 @@ async function signIn(user, query = '') {
 /** A launcher signed in with the Minecraft account `name` → its HL1 session. */
 const launcherOf = (name) => sessions.issue({ mc: mcOf(name), name });
 /** The launcher starts a link → the code. */
-async function linkCode(name) {
-  const res = await call('POST', '/api/launcher/link/start', { session: launcherOf(name).session });
+async function linkCode(name, headers = {}) {
+  const res = await call('POST', '/api/launcher/link/start', { session: launcherOf(name).session, headers });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.code;
 }
@@ -228,6 +228,33 @@ test('one Minecraft account – one Discord account (a fresh code moves it); at 
   const codes = [];
   for (let i = 0; i < 4; i++) codes.push(profiles.issueCode({ mc: mcOf('Many'), name: 'Many' }).code);
   assert.deepEqual(codes.map((c) => profiles.codeState(c).state), ['unknown', 'ok', 'ok', 'ok']);
+});
+
+test('opened from the launcher\'s own network the page may link without asking; another network or a move still asks', async () => {
+  // (their own people: the tests after this one count Cela's and Bolek's accounts)
+  const fela = await signIn(person('200000000000000051', 'Fela'));
+  const home = { 'x-forwarded-for': '198.51.100.23' };
+  const what = async (code, headers = {}, sid = fela) => (await call('GET', `/api/profile/link?kod=${code}`, { sid, headers })).body;
+  const same = await linkCode('Siec1', home);
+  assert.equal((await what(same, home)).auto, true);
+  assert.equal((await what(same, { 'x-forwarded-for': '198.51.100.24' })).auto, false, 'another address is another home');
+  assert.equal((await call('GET', `/api/profile/link?kod=${same}`, { headers: home })).body.auto, undefined, 'nothing for somebody signed out');
+  // IPv6: one home is one /64 (the rest of the address changes by itself)
+  const v6 = await linkCode('Siec2', { 'x-forwarded-for': '2001:db8:1:2::10' });
+  assert.equal((await what(v6, { 'x-forwarded-for': '2001:db8:1:2:abcd::99' })).auto, true);
+  assert.equal((await what(v6, { 'x-forwarded-for': '2001:db8:1:3::10' })).auto, false);
+  // linked to somebody else: moving it always asks, even from the same network
+  assert.equal((await call('POST', '/api/profile/link', { sid: fela, body: { kod: same } })).status, 200);
+  const gucio = await signIn(person('200000000000000052', 'Gucio'));
+  const moving = await what(await linkCode('Siec1', home), home, gucio);
+  assert.deepEqual([moving.moving, moving.auto], [true, false]);
+  // already yours: nothing to do (the page goes straight on to the profile)
+  const mine = await what(await linkCode('Siec1', home), home);
+  assert.deepEqual([mine.already, mine.auto], [true, false]);
+  // the network is kept as a salted hash only, never the address
+  const kept = profiles.codeState(await linkCode('Siec3', home));
+  assert.match(kept.net, /^[\w-]{22}$/);
+  assert.equal(kept.net.includes('198.51'), false);
 });
 
 test('play time: 1–720 minutes a call, at most 30 calls an hour per account count, at most 24 h a day', async () => {
@@ -502,6 +529,9 @@ test('the profile, link and contest pages in a browser – both widths, no error
   await call('POST', '/api/contest/vote', { sid: ewa, body: { contest: running.id, entry: entryOf(running, pics.noc) } });
   await call('POST', '/api/contest/vote', { sid: dawid, body: { contest: running.id, entry: entryOf(running, pics.ogrod) } });
   const linkFor = await linkCode('NowyGracz');
+  // made from the address the browser comes from below: the launcher on the same computer
+  const laptop = { 'x-forwarded-for': '10.31.0.7' };
+  const sameComputer = await linkCode('EwaNaLaptopie', laptop);
 
   const sidValue = (cookie) => cookie.split('=').slice(1).join('=');
   const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
@@ -583,13 +613,29 @@ test('the profile, link and contest pages in a browser – both widths, no error
       assert.equal(await fits(v.tab), true, `/profil/polacz at ${w}`);
       await shot(v.tab, 'profil-polacz');
       if (w === 390) {
+        // confirmed: straight on to the profile, which says what was linked (once – the address loses it)
         await v.tab.locator('#link-yes').click();
-        await v.tab.locator('#link-done').waitFor();
-        assert.match(await v.tab.locator('#link-done-text').textContent(), /NowyGracz/);
+        await v.tab.waitForURL(`${base}/profil`);
+        await v.tab.waitForFunction(() => document.getElementById('toast').textContent === 'Połączono konto NowyGracz z Twoim Discordem.');
+        await v.tab.locator('.profile-account b', { hasText: 'NowyGracz' }).waitFor();
         await shot(v.tab, 'profil-polacz-gotowe');
       }
       assert.deepEqual(v.problems, [], `/profil/polacz at ${w}`);
       await v.context.close();
+      // the launcher's „Zobacz swój profil” on the same computer: linked without a click, then the profile
+      if (w === 1366) {
+        v = await open(ewa);
+        await v.context.setExtraHTTPHeaders(laptop);
+        await v.tab.goto(`${base}/profil/polacz?kod=${sameComputer}`);
+        await v.tab.waitForURL(`${base}/profil`);
+        await v.tab.waitForFunction(() => document.getElementById('toast').textContent === 'Połączono konto EwaNaLaptopie z Twoim Discordem.');
+        assert.equal(profiles.linkOf(mcOf('EwaNaLaptopie')), EWA.id);
+        // the same link again (already linked): the profile at once, nothing said
+        await v.tab.goto(`${base}/profil/polacz?kod=${await linkCode('EwaNaLaptopie', laptop)}`);
+        await v.tab.waitForURL(`${base}/profil`);
+        assert.deepEqual(v.problems, [], `/profil/polacz (same computer) at ${w}`);
+        await v.context.close();
+      }
       // signed out with a code: the sign-in button keeps the code
       v = await open(null);
       await v.tab.goto(`${base}/profil/polacz?kod=${linkFor}`);

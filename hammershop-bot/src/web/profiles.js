@@ -11,6 +11,12 @@
  * Discord there and confirms. A Minecraft account belongs to one Discord account; linking it again (a fresh code from
  * the launcher) moves it. One Discord account holds at most MAX_ACCOUNTS of them.
  *
+ * Without a click when it is plainly the same person: the code remembers the network the launcher asked from (a salted
+ * hash of it, src/web/referrals.js network – memory only, like the code). Opened from that same network by somebody
+ * already signed in with Discord (they had to be, to download the launcher), with nothing to move or over the limit,
+ * the page links it at once and goes on to /profil – the launcher's „Zobacz swój profil” just shows the profile.
+ * Anything else (another network, an account linked to another Discord) still asks „Tak, połącz”.
+ *
  * The launcher (X-Hammer-Session header, like the rest of the community – src/web/community.js):
  *
  *   POST   /api/launcher/link/start   → { code, url, until } – the code holds 10 minutes and works once
@@ -28,7 +34,8 @@
  *   PUT    /api/profile/me              { about?, public?, showDiscord? } → the same
  *   DELETE /api/profile/accounts/<mc>   → the same, without that account
  *   GET    /api/profile/link?kod=…      → what the code would link: { state: 'ok', account, you, already, moving,
- *                                         full, until } | { state: 'expired' | 'used' | 'unknown' }
+ *                                         full, auto, until } | { state: 'expired' | 'used' | 'unknown' } – auto: link
+ *                                         it without asking (the same network as the launcher, see above)
  *   POST   /api/profile/link            { kod } → { linked: { mc, name }, moved, already } – uses the code up
  *   GET    /api/profile/skin/<mc>       the account's skin through this site (PNG; a drawn face when there is none) –
  *                                       the page's CSS cuts the face out of it
@@ -53,6 +60,7 @@ const community = require('./community');
 const plusLib = require('../lib/plus');
 
 const contests = () => require('./contests');
+const referrals = () => require('./referrals');
 
 const MAX_ACCOUNTS = 3;
 const CODE_MS = 10 * 60_000;
@@ -110,7 +118,13 @@ const siteUser = (discordId) => own(store._state().users ?? {}, String(discordId
 const displayName = (user) => String(user?.name || user?.username || '');
 
 // ───────────── The one-time codes ─────────────
-const codes = new Map(); // code → { mc, name, until, used }
+const codes = new Map(); // code → { mc, name, until, used, net }
+
+/** One home's network (an IPv4 address, an IPv6 /64), salted – never the address itself. '' without one. */
+function netKey(ip) {
+  const n = referrals().network(ip);
+  return n ? crypto.createHmac('sha256', store.communitySecret()).update(`net:${n}`).digest('base64url').slice(0, 22) : '';
+}
 const CODE_TEXT = {
   unknown: 'Ten link do połączenia jest nieprawidłowy albo dawno wygasł. Wygeneruj nowy w Hammer Launcherze.',
   expired: 'Ten link do połączenia wygasł (działa 10 minut). Wygeneruj nowy w Hammer Launcherze.',
@@ -121,8 +135,8 @@ function sweepCodes(now) {
   for (const [code, c] of codes) if (c.until + CODE_KEEP_MS <= now) codes.delete(code);
 }
 
-/** A new code for the launcher's account → { code, until (ms) }. */
-function issueCode(who, now = Date.now()) {
+/** A new code for the launcher's account, asked for from ip → { code, until (ms) }. */
+function issueCode(who, now = Date.now(), ip = null) {
   sweepCodes(now);
   if (codes.size >= MAX_CODES) throw problem(503, 'Za dużo próśb o połączenie naraz – spróbuj ponownie za kilka minut.');
   const mine = [...codes].filter(([, c]) => c.mc === who.mc && !c.used && c.until > now).sort((a, b) => a[1].until - b[1].until);
@@ -130,18 +144,18 @@ function issueCode(who, now = Date.now()) {
   let code;
   do code = Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]).join('');
   while (codes.has(code));
-  codes.set(code, { mc: who.mc, name: who.name || nameOf(who.mc), until: now + CODE_MS, used: false });
+  codes.set(code, { mc: who.mc, name: who.name || nameOf(who.mc), until: now + CODE_MS, used: false, net: netKey(ip) });
   return { code, until: now + CODE_MS };
 }
 
-/** What a code is now → { state: 'ok', key, mc, name, until } | { state: 'unknown' | 'expired' | 'used' }. */
+/** What a code is now → { state: 'ok', key, mc, name, until, net } | { state: 'unknown' | 'expired' | 'used' }. */
 function codeState(code, now = Date.now()) {
   const key = String(code ?? '').trim().toLowerCase();
   const c = CODE.test(key) ? codes.get(key) : null;
   if (!c) return { state: 'unknown' };
   if (c.used) return { state: 'used' };
   if (c.until <= now) return { state: 'expired' };
-  return { state: 'ok', key, mc: c.mc, name: c.name, until: c.until };
+  return { state: 'ok', key, mc: c.mc, name: c.name, until: c.until, net: c.net ?? '' };
 }
 const isCode = (code) => CODE.test(String(code ?? ''));
 
@@ -509,14 +523,18 @@ async function api(req, res, url, ctx) {
       const c = codeState(url.searchParams.get('kod'));
       if (c.state !== 'ok') return ctx.send(res, 200, { signedIn: true, state: c.state, message: CODE_TEXT[c.state] }, noStore);
       const before = linkOf(c.mc);
+      const moving = Boolean(before) && before !== String(user.id);
+      const full = before !== String(user.id) && accountsOf(user.id).length >= MAX_ACCOUNTS;
       return ctx.send(res, 200, {
         signedIn: true,
         state: 'ok',
         account: { mc: c.mc, name: c.name || nameOf(c.mc) },
         you: { name: displayName(user), avatar: avatarOf(user) },
         already: before === String(user.id),
-        moving: Boolean(before) && before !== String(user.id),
-        full: before !== String(user.id) && accountsOf(user.id).length >= MAX_ACCOUNTS,
+        moving,
+        full,
+        // the same network the launcher asked from, nothing to move: the page links it without asking (see the top)
+        auto: !before && !full && Boolean(c.net) && c.net === netKey(ctx.ip?.(req)),
         max: MAX_ACCOUNTS,
         until: c.until,
       }, noStore);
@@ -544,7 +562,7 @@ function launcherAccount(req) {
 
 /**
  * The paths above under /api/launcher/ (src/web/launcher.js asks here after the community). ctx: { send, fail, limited,
- * jsonBody, publicUrl, profileChanged }. → true when the path was one of these.
+ * jsonBody, publicUrl, profileChanged, ip }. → true when the path was one of these.
  */
 async function launcherApi(route, req, res, url, method, ctx) {
   if (!Object.hasOwn(LAUNCHER_ROUTES, route)) return false;
@@ -553,7 +571,7 @@ async function launcherApi(route, req, res, url, method, ctx) {
   const noStore = { 'cache-control': 'no-store' };
   if (route === 'link/start') {
     if (ctx.limited(req, 'launcher-link', 10)) return ctx.fail(res, 429, SLOW_DOWN), true;
-    const { code, until } = issueCode(who);
+    const { code, until } = issueCode(who, Date.now(), ctx.ip?.(req));
     return ctx.send(res, 200, { code, url: `${ctx.publicUrl?.() ?? ''}/profil/polacz?kod=${code}`, until }, noStore), true;
   }
   if (route === 'link') {
@@ -577,6 +595,6 @@ async function launcherApi(route, req, res, url, method, ctx) {
 module.exports = {
   PREFIX, MAX_ACCOUNTS, CODE_MS, ABOUT_MAX, PLAY_MAX, PLAY_DAY, PLAY_CALLS, LAUNCHER_ROUTES,
   api, launcherApi, playerPage, publicOf, linkOf, nameOf, accountsOf, allLinks, settingsOf, statsOf, meJson, saveSettings, cleanAbout,
-  issueCode, codeState, useCode, unlink, isCode, addPlaytime, playtimeOf, skinOf, setSkinFetch, hours, head, esc,
+  issueCode, codeState, useCode, unlink, isCode, netKey, addPlaytime, playtimeOf, skinOf, setSkinFetch, hours, head, esc,
   _codes: codes, _playCalls: playCalls, _skins: skins, _avatars: avatars,
 };

@@ -1151,6 +1151,12 @@ async function main() {
 
   await nav('Ustawienia');
   await shot('11-ustawienia');
+  // „Zobacz swój profil”: the website links the account (the mock at once); back in the window the card asks again
+  await page.locator('.link-box button', { hasText: 'Zobacz swój profil' }).click();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.locator('.link-box', { hasText: 'Połączone z Discordem' }).waitFor();
+  await shot('11b-ustawienia-profil-polaczony');
   await page.waitForTimeout(300);
   const diskTop = () => page.locator('.card', { hasText: 'Miejsce na dysku' }).evaluate((card) => (document.getElementById('view').scrollTop = card.offsetTop - 16));
   await diskTop();

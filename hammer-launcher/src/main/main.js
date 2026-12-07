@@ -680,7 +680,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('social:link-state', () => s().social.linkState());
     handle('social:link-start', async () => {
       const link = await s().social.linkStart();
-      await openExternal(link.url); // the website's confirmation page – the player signs in with Discord there
+      await openExternal(link.url); // the website links it to the Discord account signed in there, then shows the profile
       return { until: link.until };
     });
     handle('social:unlink', () => s().social.unlink());

@@ -11,9 +11,11 @@
   const row = (title, text, ctl) => h('div.set-row', h('div.txt', h('b', title), text ? h('small', text) : null), h('div.ctl', ctl));
 
   /**
-   * Profil gracza: the active account linked to a Discord account on the website. „Połącz z Discordem” opens the
-   * website with a one-time code (the player signs in with Discord there); back in the launcher the state is asked
-   * again when the window gets focus. Linked: the Discord name and „Odłącz”.
+   * Profil gracza: the active account's profile on the website. „Zobacz swój profil” opens it – linked: /profil
+   * straight away; not linked yet: the website's one-time link, which on this same computer links the account by
+   * itself to the Discord account signed in there (the one the launcher was downloaded with) and goes on to the
+   * profile. Back in the launcher the state is asked again when the window gets focus. Linked: the Discord name and
+   * „Odłącz”.
    */
   function linkBox(account) {
     const box = h('div.installed-row.link-box');
@@ -21,17 +23,13 @@
     let busy = false;
     const site = String(state.info?.config?.website ?? '').replace(/\/+$/, '');
     const paint = () => {
-      const text = busy ? 'Chwilka…' : !st ? 'Sprawdzam połączenie…' : st.error ? st.error : st.linked ? `Połączone z Discordem: ${st.discord?.name ?? 'Discord'}. Twój profil i czas gry są na stronie.` : 'Połącz konto z Discordem – na stronie zobaczysz swój profil: czas gry, wynik FPS i zrzuty.';
+      const text = busy ? 'Chwilka…' : !st ? 'Sprawdzam profil…' : st.error ? st.error : st.linked ? `Połączone z Discordem: ${st.discord?.name ?? 'Discord'}. Na stronie masz czas gry, wynik FPS i zrzuty.` : 'Na stronie masz swój profil: czas gry, wynik FPS i zrzuty. Konto połączy się z Discordem, którym logujesz się na stronie.';
       clear(
         box,
         h('div.link-icon', st?.linked && st.discord?.avatar ? h('img', { src: st.discord.avatar, alt: '' }) : icon('discord')),
         h('div.grow', h('b', `Profil gracza – ${account.name}`), h('small', text)),
-        st?.linked
-          ? [
-              site ? h('button.btn.sm', { disabled: busy, onclick: () => HS.open(`${site}/profil`) }, 'Mój profil') : null,
-              h('button.btn.ghost.sm', { disabled: busy, onclick: unlink }, 'Odłącz'),
-            ]
-          : h('button.btn.primary.sm', { disabled: busy || !st || Boolean(st.error && st.offline), onclick: link }, icon('discord'), 'Połącz z Discordem'),
+        st?.linked ? h('button.btn.ghost.sm', { disabled: busy, onclick: unlink }, 'Odłącz') : null,
+        h('button.btn.primary.sm', { disabled: busy || !st || Boolean(st.error && st.offline) || (st.linked && !site), onclick: st?.linked ? () => HS.open(`${site}/profil`) : link }, icon('user'), 'Zobacz swój profil'),
       );
     };
     const load = async () => {
@@ -47,7 +45,7 @@
       paint();
       const ok = await attempt(() => api.social.linkStart());
       busy = false;
-      if (ok) HS.toast('ok', 'Otworzyliśmy stronę – zaloguj się tam Discordem i potwierdź. Link działa 10 minut.', 8000);
+      if (ok) HS.toast('ok', 'Otworzyliśmy Twój profil w przeglądarce.', 5000);
       paint();
       if (!ok) return;
       // Back from the browser: the window gets focus again → ask once more.

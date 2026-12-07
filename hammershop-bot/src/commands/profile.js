@@ -52,7 +52,7 @@ module.exports = {
 
     if (own) {
       const c = container(COLORS.brand);
-      header(c, `## 👤 Twój profil w Hammer Launcherze\n${accounts.length ? `Połączone konta Minecraft: **${accounts.length} z ${webProfiles().MAX_ACCOUNTS}**` : 'Nie masz jeszcze połączonego konta Minecraft. W Hammer Launcherze kliknij **„Połącz z Discordem”** i potwierdź na stronie – link działa 10 minut.'}`, target.displayAvatarURL?.({ size: 128 }));
+      header(c, `## 👤 Twój profil w Hammer Launcherze\n${accounts.length ? `Połączone konta Minecraft: **${accounts.length} z ${webProfiles().MAX_ACCOUNTS}**` : 'Nie masz jeszcze połączonego konta Minecraft. W Hammer Launcherze (Ustawienia) kliknij **„Zobacz swój profil”** – konto połączy się na stronie.'}`, target.displayAvatarURL?.({ size: 128 }));
       for (const a of accounts) {
         c.addSeparatorComponents(divider());
         c.addTextDisplayComponents(text(accountLines(interaction.guildId, a) + (community().blocked(a.mc) ? '\n⛔ Konto zablokowane w społeczności launchera' : '')));

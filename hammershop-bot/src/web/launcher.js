@@ -363,7 +363,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   if (await community.api(route, req, res, url, method, { send, fail, limited, jsonBody, minecraftProfile, bugReport, galleryAdded })) return;
   // Linking to Discord, play time and the screenshot contest (Hammer Launcher's own site – src/web/profiles.js, contests.js).
   if (profile.launcher) {
-    if (await profiles.launcherApi(route, req, res, url, method, { send, fail, limited, jsonBody, publicUrl, profileChanged })) return;
+    if (await profiles.launcherApi(route, req, res, url, method, { send, fail, limited, jsonBody, publicUrl, profileChanged, ip })) return;
     if (route === 'contest') {
       if (method !== 'GET') return fail(res, 405, 'Niedozwolona metoda');
       const contest = contests.launcherSummary(publicUrl());
