@@ -770,6 +770,78 @@ class PreviewTest {
         cfg.api = "";
     }
 
+    private static pl.hammershop.client.api.Platform.KeyBind bind(String id) {
+        return platform.keyBinds().stream().filter(b -> b.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void everyKeyCanBeChangedInThePanel() throws Exception {
+        platform.bound.clear();
+        platform.capturing = null;
+        try {
+            // our keys in the client settings are buttons; the panel has a way out without Esc
+            ModMenuScreen scrolled = settingsTab();
+            shot("50-client-settings-keys", scrolled, 1920, 1080, 3, true, 0, 0); // (learns how long the page is)
+            for (String field : new String[] {"scroll", "scrollTarget"}) {
+                java.lang.reflect.Field f = pl.hammershop.client.ui.UiState.class.getDeclaredField(field);
+                f.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                java.util.Map<String, Float> m = (java.util.Map<String, Float>) f.get(scrolled.state);
+                m.put("client", 2000f);
+            }
+            platform.bound.put("key.hammerclient.hud", "H");
+            Java2DGfx g = shot("50-client-settings-keys", scrolled, 1920, 1080, 3, true, 0, 0);
+            assertTrue(g.used.contains("icons"), g.used.toString());
+
+            // the list of every key; a click on a key waits for the new one
+            var keys = new pl.hammershop.client.screens.KeysScreen();
+            shot("51-keys", keys, 1920, 1080, 3, true, 0, 0);
+            pl.hammershop.client.Hammer.input().mouseDown(0);
+            // 1920×1080 at GUI scale 3: 960×540 UI units, 2/3 of a GUI pixel each; the first key ("W") sits at 694–764 × 170–190
+            assertTrue(Hammer.renderScreen(keys, new Java2DGfx(1920, 1080, 3), 729 * 2 / 3f, 180 * 2 / 3f));
+            pl.hammershop.client.Hammer.input().mouseUp(0);
+            assertEquals("key.forward", platform.capturingKey(), "a click on the key waits for a new one");
+            shot("52-keys-waiting", keys, 1920, 1080, 3, true, 0, 0);
+            platform.pressKey("Z");
+            assertEquals("Z", bind("key.forward").key());
+            assertFalse(bind("key.forward").isDefault());
+            shot("53-keys-changed", keys, 1920, 1080, 3, true, 0, 0);
+
+            // a key used twice is marked on both – but, as in the game's Controls, not keys that share their
+            // defaults (our zoom on C reads the keyboard itself and works next to "save toolbar")
+            assertNull(bind("key.hammerclient.zoom").conflict());
+            platform.captureKey("key.jump");
+            platform.pressKey("Z");
+            assertEquals("Skok", bind("key.forward").conflict());
+            assertEquals("Idź do przodu", bind("key.jump").conflict());
+            platform.captureKey("key.saveToolbarActivator");
+            platform.pressKey("B");
+            assertEquals("Waypointy", bind("key.saveToolbarActivator").conflict());
+            assertEquals("Zapisz pasek", bind("key.hammerclient.waypoints").conflict());
+            shot("53b-keys-conflict", keys, 1920, 1080, 3, true, 0, 0);
+            // Backspace leaves a binding without a key – never a conflict
+            platform.captureKey("key.jump");
+            platform.pressKey("");
+            assertTrue(bind("key.jump").unbound());
+            assertNull(bind("key.forward").conflict());
+            // the search finds actions, keys and categories
+            assertEquals(java.util.List.of("key.inventory", "key.drop"), pl.hammershop.client.screens.KeysScreen.filter(platform.keyBinds(), "ekwip").stream().map(b -> b.id()).toList());
+            shot("54-keys-480p", new pl.hammershop.client.screens.KeysScreen(), 854, 480, 2, true, 0, 0);
+            // one key or all of them back to the defaults
+            platform.resetKey("key.forward");
+            assertTrue(bind("key.forward").isDefault());
+            platform.resetKey(null);
+            for (var b : platform.keyBinds()) assertTrue(b.isDefault(), b.id());
+            // closing the screen stops waiting
+            platform.captureKey("key.jump");
+            keys.closed();
+            assertNull(platform.capturingKey());
+        } finally {
+            platform.bound.clear();
+            platform.capturing = null;
+        }
+    }
+
     private static ModMenuScreen settingsTab() throws Exception {
         ModMenuScreen settings = new ModMenuScreen();
         java.lang.reflect.Field tab = ModMenuScreen.class.getDeclaredField("tab");

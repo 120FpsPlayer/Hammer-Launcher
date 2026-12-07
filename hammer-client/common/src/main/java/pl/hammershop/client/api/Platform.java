@@ -137,6 +137,34 @@ public interface Platform {
         return "";
     }
 
+    /**
+     * One key binding of the game – Minecraft's, ours or another mod's – as the key list shows it. `conflict` names
+     * another binding on the same key (null when there is none).
+     */
+    record KeyBind(String id, String name, String category, String key, boolean unbound, boolean isDefault, String conflict) {
+    }
+
+    /** Every key binding, grouped by category in the game's order; empty where keys cannot be changed here. */
+    default java.util.List<KeyBind> keyBinds() {
+        return java.util.List.of();
+    }
+
+    /**
+     * Waits for the next key or mouse button (other than left and right) for this binding; null stops waiting. Esc
+     * cancels, Backspace leaves the binding without a key, a left or right click cancels.
+     */
+    default void captureKey(String id) {
+    }
+
+    /** The binding that waits for a key, or null. */
+    default String capturingKey() {
+        return null;
+    }
+
+    /** Puts a binding back on its default key; null = every binding. */
+    default void resetKey(String id) {
+    }
+
     /** Leaves the current world or server (as the pause menu does) and connects to `address`. */
     default void joinServer(String address) {
     }

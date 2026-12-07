@@ -23,6 +23,8 @@ public final class BridgeScreen extends Screen {
     private boolean menuKeyWasDown = true;
     /** The game was told that a text field of ours has the keyboard. */
     private boolean textInput;
+    /** A key press just went to a key being changed – the letter it types must not land in a text field. */
+    private boolean swallowChar;
 
     public BridgeScreen(UiScreen ui) {
         super(Component.literal("Hammer Client"));
@@ -39,6 +41,7 @@ public final class BridgeScreen extends Screen {
 
     @Override
     public void removed() {
+        FabricPlatform.INSTANCE.captureKey(null);
         textInput(false);
         ui.closed();
     }
@@ -75,7 +78,12 @@ public final class BridgeScreen extends Screen {
     private void draw(GuiGraphicsExtractor g) {
         // The panel key closes the panel again. Polled, because key events of a held key repeat.
         boolean down = FabricPlatform.rawKeyDown("menu");
-        if (!down) menuKeyArmed = true;
+        swallowChar = false;
+        // while a key is being changed, and right after, a press is not the panel key (it may have just become it)
+        if (FabricPlatform.capturing() || FabricPlatform.keysChanged) {
+            FabricPlatform.keysChanged = false;
+            menuKeyArmed = false;
+        } else if (!down) menuKeyArmed = true;
         else if (menuKeyArmed && !menuKeyWasDown && ui instanceof ModMenuScreen && !ui.state.typing()) {
             Hammer.back(ui);
             return;
@@ -157,6 +165,20 @@ public final class BridgeScreen extends Screen {
         return -1;
     }
 
+    /** The press goes to a key being changed (true) instead of our UI. */
+    private boolean capture(int gameKey, InputConstants.Key key) {
+        if (!FabricPlatform.capturing()) return false;
+        FabricPlatform.captured(gameKey, key);
+        swallowChar = true;
+        return true;
+    }
+
+    private boolean captureMouse(int button) {
+        if (!FabricPlatform.capturing()) return false;
+        FabricPlatform.capturedMouse(button);
+        return true;
+    }
+
     private boolean key(int gameKey, int gameMods) {
         int key = neutralKey(gameKey);
         if (key == Input.KEY_ESCAPE) Hammer.escape(ui);
@@ -167,6 +189,7 @@ public final class BridgeScreen extends Screen {
     //#if MC >= 1.21.9
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (captureMouse(event.button())) return true;
         Hammer.input().mouseDown(neutralButton(event.button()));
         return true;
     }
@@ -179,17 +202,19 @@ public final class BridgeScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (capture(event.key(), InputConstants.getKey(event))) return true;
         return key(event.key(), event.modifiers());
     }
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        Hammer.input().typed(event.codepoint());
+        if (!swallowChar) Hammer.input().typed(event.codepoint());
         return true;
     }
     //#else
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (captureMouse(button)) return true;
         Hammer.input().mouseDown(neutralButton(button));
         return true;
     }
@@ -202,12 +227,13 @@ public final class BridgeScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scanCode, int mods) {
+        if (capture(key, InputConstants.getKey(key, scanCode))) return true;
         return key(key, mods);
     }
 
     @Override
     public boolean charTyped(char c, int mods) {
-        Hammer.input().typed(c);
+        if (!swallowChar) Hammer.input().typed(c);
         return true;
     }
     //#endif

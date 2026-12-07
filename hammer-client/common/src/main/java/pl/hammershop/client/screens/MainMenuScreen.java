@@ -4,6 +4,7 @@ import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.Config;
+import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
 import pl.hammershop.client.ui.Theme;
@@ -38,14 +39,13 @@ public class MainMenuScreen extends UiScreen {
         float top = Math.max(18, (ui.h - blockH) / 2f - 6);
         int fade = Math.round(in * 255);
 
-        // Logo and name.
-        d.glow(left + 30, top + 30, 62, Draw.alpha(Theme.accent(), 0.22f * in));
-        if (christmas) Christmas.hat(d, left, top, 60, (fade << 24) | 0xFFFFFF);
-        d.logo(left, top, 60, (fade << 24) | 0xFFFFFF);
+        // Logo and name; the logo floats a little in its halo.
+        Aura.halo(ui, left + 30, top + 30, 62, in, true);
+        float bob = Hammer.animations() ? (float) Math.sin(ui.time * 1.4f) * 2.2f : 0f;
+        if (christmas) Christmas.hat(d, left, top + bob, 60, (fade << 24) | 0xFFFFFF);
+        d.logo(left, top + bob, 60, (fade << 24) | 0xFFFFFF);
         d.text("HAMMER", left + 72, top + 6, 30, Draw.alpha(Theme.TEXT, in), Font.BOLD);
         d.text("CLIENT", left + 73, top + 37, 15, Draw.alpha(Theme.accent(), in), Font.BOLD);
-        float cw = d.textWidth("CLIENT", 15, Font.BOLD);
-        d.text(Hammer.t("title.by", cfg.brand), left + 73 + cw + 8, top + 41.5f, 8.5f, Draw.alpha(Theme.MUTED, in), Font.MEDIUM);
 
         if (christmas) Christmas.greeting(d, left + 2, top + 68, in);
 
@@ -63,15 +63,13 @@ public class MainMenuScreen extends UiScreen {
         if (item(ui, "options", "gear", Hammer.t("title.options"), Hammer.t("title.options.sub"), left, y, menuW, itemH, false, 0.20f)) p.showVanilla(Platform.Vanilla.OPTIONS, this);
         y += itemH + gap + 2;
 
-        // Discord · shop · quit
-        float third = (menuW - 12) / 3f;
+        // Discord · quit
+        float half = (menuW - 6) / 2f;
         float a = ui.enter(0.25f, 0.5f);
         if (a > 0.02f) {
             boolean hasDiscord = !cfg.discordUrl.isEmpty();
-            boolean hasShop = !cfg.shopUrl.isEmpty();
-            if (ui.button("discord", "Discord", "discord", left, y, third, 24, Ui.Style.DISCORD, hasDiscord)) p.openUrl(cfg.discordUrl);
-            if (ui.button("shop", Hammer.t("title.shop"), "store", left + third + 6, y, third, 24, Ui.Style.SECONDARY, hasShop)) p.openUrl(cfg.shopUrl);
-            if (ui.button("quit", Hammer.t("title.quit"), "quit", left + (third + 6) * 2, y, third, 24, Ui.Style.DANGER)) p.quit();
+            if (ui.button("discord", "Discord", "discord", left, y, half, 24, Ui.Style.DISCORD, hasDiscord)) p.openUrl(cfg.discordUrl);
+            if (ui.button("quit", Hammer.t("title.quit"), "quit", left + half + 6, y, half, 24, Ui.Style.DANGER)) p.quit();
         }
 
         // Right column: what's new + tip.
@@ -101,7 +99,9 @@ public class MainMenuScreen extends UiScreen {
                 int tip = (int) ((System.currentTimeMillis() / 9000L) % TIPS);
                 d.panel(cx, ty, cardW, 40, 10, Draw.alpha(0xFF140E08, 0.7f * cin), Draw.alpha(Theme.LINE, cin));
                 d.icon("info", cx + 14, ty + 13.5f, 13, Draw.alpha(Theme.accentLight(), cin));
-                java.util.List<String> lines = d.wrap(Hammer.t("tip." + tip), cardW - 50, 8f, Font.MEDIUM, 2);
+                // tips that name a key show the one the player has now (keys can be changed in the panel)
+                Keys key = tip == 1 ? Keys.ZOOM : tip == 5 ? Keys.WAYPOINTS : Keys.MENU;
+                java.util.List<String> lines = d.wrap(Hammer.t("tip." + tip, p.keyName(key.id)), cardW - 50, 8f, Font.MEDIUM, 2);
                 float ly = ty + (40 - lines.size() * 11) / 2f;
                 for (String line : lines) {
                     d.text(line, cx + 36, ly, 8f, Draw.alpha(Theme.MUTED, cin), Font.MEDIUM);
@@ -137,8 +137,10 @@ public class MainMenuScreen extends UiScreen {
         int textColor;
         int subColor;
         if (primary) {
-            d.shadow(x, y + 2, w + grow, h, 8 + 6 * a, Draw.alpha(Theme.accent(), (0.28f + 0.22f * a) * in));
+            float breathe = Hammer.animations() ? 0.5f + 0.5f * (float) Math.sin(ui.time * 1.6f) : 0.5f;
+            d.shadow(x, y + 2, w + grow, h, 8 + 6 * a + 3 * breathe, Draw.alpha(Theme.accent(), (0.24f + 0.1f * breathe + 0.22f * a) * in));
             d.rgradient(x, y, w + grow, h, 9, Draw.alpha(Draw.mix(Theme.accentLight(), 0xFFFFFFFF, 0.2f * a), in), Draw.alpha(Draw.mix(Theme.accentDark(), Theme.accent(), a), in));
+            Aura.sheen(ui, x, y, w + grow, h, 9, 0.8f, in);
             textColor = Draw.alpha(Theme.INK, in);
             subColor = Draw.alpha(0xFF5A2E0C, in);
         } else {

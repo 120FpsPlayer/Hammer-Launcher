@@ -38,6 +38,45 @@ public final class FakePlatform implements Platform, Game {
     public boolean keyHeld(String id) { return false; }
     public boolean keyPressed(String id) { return false; }
     public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; default -> "—"; }; }
+
+    /** A few of the game's keys and all of ours: {id, name, category, default key}; the keys now are in `bound`. */
+    public static final String[][] BINDS = {
+        {"key.forward", "Idź do przodu", "Ruch", "W"}, {"key.back", "Idź do tyłu", "Ruch", "S"}, {"key.jump", "Skok", "Ruch", "Spacja"},
+        {"key.sprint", "Bieg", "Ruch", "Lewy Ctrl"}, {"key.inventory", "Ekwipunek", "Ekwipunek", "E"}, {"key.drop", "Wyrzuć przedmiot", "Ekwipunek", "Q"},
+        {"key.chat", "Czat", "Wieloosobowa", "T"}, {"key.saveToolbarActivator", "Zapisz pasek", "Tryb kreatywny", "C"},
+        {"key.hammerclient.menu", "Panel modułów", "Hammer Client", "Prawy Shift"}, {"key.hammerclient.zoom", "Przybliżenie", "Hammer Client", "C"},
+        {"key.hammerclient.freelook", "Swobodna kamera", "Hammer Client", "Lewy Alt"}, {"key.hammerclient.stopwatch", "Stoper: start / stop", "Hammer Client", ""},
+        {"key.hammerclient.hud", "Pokaż / ukryj HUD", "Hammer Client", ""}, {"key.hammerclient.waypoints", "Waypointy", "Hammer Client", "B"},
+        {"key.hammerclient.friends", "Znajomi", "Hammer Client", ""},
+    };
+    public final Map<String, String> bound = new HashMap<>();
+    public String capturing;
+
+    public List<KeyBind> keyBinds() {
+        List<KeyBind> list = new ArrayList<>();
+        for (String[] b : BINDS) {
+            String key = bound.getOrDefault(b[0], b[3]);
+            String conflict = null;
+            if (!key.isEmpty()) {
+                for (String[] o : BINDS) {
+                    String other = bound.getOrDefault(o[0], o[3]);
+                    boolean harmless = key.equals(b[3]) && other.equals(o[3]); // both on their defaults, as in the game
+                    if (o != b && key.equals(other) && !harmless) { conflict = o[1]; break; }
+                }
+            }
+            list.add(new KeyBind(b[0], b[1], b[2], key.isEmpty() ? "" : key, key.isEmpty(), key.equals(b[3]), conflict));
+        }
+        return list;
+    }
+    public void captureKey(String id) { capturing = id; }
+    public String capturingKey() { return capturing; }
+    public void resetKey(String id) { if (id == null) bound.clear(); else bound.remove(id); }
+    /** What the game does when a key is pressed while one is awaited ("" = Backspace, no key). */
+    public void pressKey(String name) {
+        if (capturing == null) return;
+        bound.put(capturing, name);
+        capturing = null;
+    }
     public boolean moveKey(Move key) { return key == Move.FORWARD || key == Move.ATTACK; }
     public String moveKeyName(Move key) { return switch (key) { case FORWARD -> "W"; case BACK -> "S"; case LEFT -> "A"; case RIGHT -> "D"; default -> "?"; }; }
     public boolean mouseHeld(int button) { return false; }

@@ -159,7 +159,9 @@ public final class Ui {
     // ───────────── widgets ─────────────
 
     public enum Style {
-        PRIMARY, SECONDARY, GHOST, DISCORD, DANGER
+        PRIMARY, SECONDARY, GHOST, DISCORD, DANGER,
+        /** PRIMARY with a shine that sweeps over it now and then – for the one main action of a screen. */
+        HERO
     }
 
     public boolean button(String id, String label, String icon, float x, float y, float w, float h, Style style) {
@@ -173,9 +175,10 @@ public final class Ui {
         float r = Math.min(7, h / 2f);
         int text;
         switch (style) {
-            case PRIMARY -> {
+            case PRIMARY, HERO -> {
                 if (enabled) d.shadow(x, y + 2, w, h, 5 + 4 * a, Draw.alpha(Theme.accent(), 0.25f + 0.25f * a));
                 d.rgradient(x, y, w, h, r, Draw.mix(Theme.accentLight(), 0xFFFFFFFF, 0.25f * a), Draw.mix(Theme.accentDark(), Theme.accent(), a));
+                if (style == Style.HERO && enabled) Aura.sheen(this, x, y, w, h, r, 1.6f, 1f);
                 text = Theme.INK;
             }
             case DISCORD -> {

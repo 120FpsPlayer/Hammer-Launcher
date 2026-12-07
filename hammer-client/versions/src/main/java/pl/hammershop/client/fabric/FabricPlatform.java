@@ -963,6 +963,108 @@ public final class FabricPlatform implements Platform, Game {
         return m == null ? "?" : m.getTranslatedKeyMessage().getString();
     }
 
+    // ───────────── changing keys in our panel ─────────────
+
+    /** The binding that waits for a key (its name, e.g. "key.jump"), or null. */
+    private static String capturing;
+    /** A key was just changed – the open screen must not take that same press for the panel key. */
+    static boolean keysChanged;
+
+    @Override
+    public List<KeyBind> keyBinds() {
+        KeyMapping[] all = mc().options.keyMappings.clone();
+        java.util.Arrays.sort(all); // by category, as the game's own Controls list
+        List<KeyBind> list = new ArrayList<>(all.length);
+        for (KeyMapping m : all) {
+            String conflict = null;
+            if (!m.isUnbound()) {
+                for (KeyMapping o : all) {
+                    // As in the game's own Controls: keys that share their defaults are meant to (our C next to "save
+                    // hotbar" – ours read the keyboard themselves), so only a changed key counts. The F3 shortcuts
+                    // (F3+S, F3+V…) only work with F3 held, so a key shared with one of them is no conflict either.
+                    boolean harmless = (m.isDefault() && o.isDefault()) || debug(m) || debug(o);
+                    if (o != m && m.same(o) && !harmless) {
+                        conflict = Component.translatable(o.getName()).getString();
+                        break;
+                    }
+                }
+            }
+            list.add(new KeyBind(m.getName(), Component.translatable(m.getName()).getString(), categoryName(m), m.getTranslatedKeyMessage().getString(),
+                m.isUnbound(), m.isDefault(), conflict));
+        }
+        return list;
+    }
+
+    private static boolean debug(KeyMapping m) {
+        return m.getName().startsWith("key.debug.");
+    }
+
+    private static String categoryName(KeyMapping m) {
+        //#if MC >= 1.21.9
+        return m.getCategory().label().getString();
+        //#else
+        return Component.translatable(m.getCategory()).getString();
+        //#endif
+    }
+
+    private static KeyMapping binding(String name) {
+        if (name == null) return null;
+        for (KeyMapping m : mc().options.keyMappings) if (m.getName().equals(name)) return m;
+        return null;
+    }
+
+    @Override
+    public void captureKey(String id) {
+        capturing = binding(id) == null ? null : id;
+    }
+
+    @Override
+    public String capturingKey() {
+        return capturing;
+    }
+
+    @Override
+    public void resetKey(String id) {
+        if (id == null) for (KeyMapping m : mc().options.keyMappings) m.setKey(m.getDefaultKey());
+        else {
+            KeyMapping m = binding(id);
+            if (m == null) return;
+            m.setKey(m.getDefaultKey());
+        }
+        saveKeys();
+    }
+
+    private static void saveKeys() {
+        KeyMapping.resetMapping();
+        mc().options.save();
+        keysChanged = true;
+    }
+
+    static boolean capturing() {
+        return capturing != null;
+    }
+
+    /** A key was pressed while one is awaited: Esc cancels, Backspace or Delete leave the binding without a key. */
+    static void captured(int gameKey, InputConstants.Key key) {
+        KeyMapping m = binding(capturing);
+        capturing = null;
+        keysChanged = true;
+        if (m == null || gameKey == InputConstants.KEY_ESCAPE) return;
+        if (gameKey == InputConstants.KEY_BACKSPACE || gameKey == InputConstants.KEY_DELETE) key = InputConstants.UNKNOWN;
+        m.setKey(key);
+        saveKeys();
+    }
+
+    /** A mouse button was pressed while a key is awaited: left and right cancel (they are how you click), the others are bound. */
+    static void capturedMouse(int button) {
+        KeyMapping m = binding(capturing);
+        capturing = null;
+        keysChanged = true;
+        if (m == null || button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT) return;
+        m.setKey(InputConstants.Type.MOUSE.getOrCreate(button));
+        saveKeys();
+    }
+
     private static KeyMapping move(Move key) {
         Options o = mc().options;
         return switch (key) {

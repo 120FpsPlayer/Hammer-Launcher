@@ -18,7 +18,9 @@ AI panel („Jarvis”) begins with nothing else.
   „Zobacz swój profil”, play time on the profile, the contest banner (db63d70, 040e267); a game that fails to start no
   longer counts as playing („Gra teraz”, the play button); Hammer Client 2.5.2 – right Shift, scoreboard / boss bar /
   title in the HUD editor, block outline, hit colour, hands, particles, crosshair editor, chat tabs and stacking,
-  shulker / map preview, chat waypoints, profile per server, minimap, friends in the game, text fields on 26.3; more
+  shulker / map preview, chat waypoints, profile per server, minimap, friends in the game, text fields on 26.3, every
+  key changeable in the panel (Ustawienia → Klawisze, „Wszystkie klawisze gry”), an X that closes the panel, no Shop
+  and no „od HammerShop” in the main menu (Discord + Wyjdź only), aura in the menu and panel; more
   „aura” on the Graj screen (a light running round the banner, a halo behind the floating hammer, a shine on GRAJ, warm
   light behind the pages).
 - Look: the owner likes the rich, detailed look with „aura” – glows, embers, gradients, the gold credit. A flat,

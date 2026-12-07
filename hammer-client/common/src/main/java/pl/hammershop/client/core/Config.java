@@ -17,7 +17,7 @@ import java.util.Objects;
 /**
  * config/hammerclient.json – what the player chose: profiles (each with its modules, HUD layout and settings),
  * accent colour, menus. The launcher writes its own file, config/hammerclient-launcher.json (Discord invite, shop
- * link, brand), which is only read here, so the launcher never overwrites the player's layout.
+ * link), which is only read here, so the launcher never overwrites the player's layout.
  */
 public final class Config {
     public static final class ModuleData {
@@ -69,7 +69,6 @@ public final class Config {
     public transient String shopUrl = "";
     /** Where Hammer+ is bought (the launcher's website); "" from an older launcher – then the shop is used. */
     public transient String plusUrl = "";
-    public transient String brand = "HammerShop";
     /** Hammer+ (the launcher checked the player's code): active, until when (unix seconds, 0 = no end), chosen cape. */
     public transient boolean plusActive;
     public transient long plusUntil;
@@ -161,8 +160,6 @@ public final class Config {
             discordUrl = httpsOrEmpty(o.get("discordUrl"));
             shopUrl = httpsOrEmpty(o.get("shopUrl"));
             plusUrl = httpsOrEmpty(o.get("plusUrl"));
-            JsonElement b = o.get("brand");
-            if (b != null && b.isJsonPrimitive() && !b.getAsString().isBlank()) brand = b.getAsString().trim();
             JsonElement plus = o.get("plus");
             if (plus != null && plus.isJsonObject()) {
                 JsonObject po = plus.getAsJsonObject();

@@ -1,6 +1,6 @@
 package pl.hammershop.client.api;
 
-/** Key bindings of Hammer Client (players can rebind them in the game's Controls). GLFW key codes. */
+/** Key bindings of Hammer Client (players change them in the panel or in the game's Controls). GLFW key codes. */
 public enum Keys {
     MENU("menu", 344),       // right Shift
     ZOOM("zoom", 67),        // C
@@ -16,5 +16,10 @@ public enum Keys {
     Keys(String id, int defaultKey) {
         this.id = id;
         this.defaultKey = defaultKey;
+    }
+
+    /** The binding's id in {@link Platform#keyBinds()}. */
+    public String binding() {
+        return "key.hammerclient." + id;
     }
 }

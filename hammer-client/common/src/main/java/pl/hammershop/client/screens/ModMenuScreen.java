@@ -8,6 +8,7 @@ import pl.hammershop.client.module.HudModule;
 import pl.hammershop.client.module.Module;
 import pl.hammershop.client.module.Modules;
 import pl.hammershop.client.module.Setting;
+import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
 import pl.hammershop.client.ui.Theme;
@@ -44,11 +45,21 @@ public class ModMenuScreen extends UiScreen {
 
     @Override
     public boolean escape() {
+        Platform p = Hammer.platform();
+        if (p.capturingKey() != null) {
+            p.captureKey(null);
+            return false;
+        }
         if (editing != null) {
             editing = null;
             return false;
         }
         return true;
+    }
+
+    @Override
+    public void closed() {
+        Hammer.platform().captureKey(null);
     }
 
     @Override
@@ -68,6 +79,7 @@ public class ModMenuScreen extends UiScreen {
         float side = 170;
 
         d.shadow(px, py, pw, ph, 22, 0x99000000);
+        Aura.panel(ui, px, py, pw, ph, 14, in);
         d.panel(px, py, pw, ph, 14, Theme.PANEL, Theme.LINE_STRONG);
         // sidebar plate
         d.rrect(px + 1, py + 1, side, ph - 2, 13, 0xFF120D08);
@@ -81,6 +93,13 @@ public class ModMenuScreen extends UiScreen {
         if ("settings".equals(tab)) clientSettings(ui, cx, py, cw, ph);
         else if (editing != null) moduleSettings(ui, cx, py, cw, ph);
         else grid(ui, cx, py, cw, ph);
+
+        Aura.edge(ui, px, py, pw, ph, 14, in);
+        // the way out without Esc
+        if (ui.iconButton("close", "close", px + pw - 40, py + 15, 24, Hammer.t("menu.close"))) {
+            Hammer.back(this);
+            return;
+        }
 
         // "this needs Hammer+" – shown for a moment after a locked option was clicked
         float age = ui.time - plusHintAt;
@@ -107,6 +126,7 @@ public class ModMenuScreen extends UiScreen {
     private void sidebar(Ui ui, float px, float py, float side, float ph) {
         Draw d = ui.d;
         Config cfg = Hammer.config();
+        Aura.halo(ui, px + 28, py + 28, 30, 1f, false);
         d.logo(px + 14, py + 14, 28, 0xFFFFFFFF);
         d.text("Hammer Client", px + 48, py + 15, 10.5f, Theme.TEXT, Font.BOLD);
         float vx = px + 48;
@@ -124,6 +144,7 @@ public class ModMenuScreen extends UiScreen {
             boolean hot = ui.hover(px + 8, y, side - 16, 26);
             float a = ui.hoverAnim("tab." + id, hot || sel);
             if (sel) {
+                d.glow(px + 10, y + 13, 22, Draw.alpha(Theme.accent(), 0.30f));
                 d.rrect(px + 8, y, side - 16, 26, 8, Draw.alpha(Theme.accent(), 0.16f));
                 d.rrect(px + 8, y + 6, 2.5f, 14, 1.2f, Theme.accent());
             } else d.rrect(px + 8, y, side - 16, 26, 8, Draw.alpha(0xFFFFFFFF, 0.05f * a));
@@ -150,7 +171,7 @@ public class ModMenuScreen extends UiScreen {
         int cur = Math.max(0, keys.indexOf(cfg.profile));
         int chosen = ui.choice("profile", names, cur, px + 12, by + 13, side - 24, 24);
         if (chosen != cur) switchProfile(keys.get(chosen));
-        if (ui.button("edit_hud", Hammer.t("menu.edit_hud"), "move", px + 12, py + ph - 44, side - 24, 30, Ui.Style.PRIMARY)) {
+        if (ui.button("edit_hud", Hammer.t("menu.edit_hud"), "move", px + 12, py + ph - 44, side - 24, 30, Ui.Style.HERO)) {
             HudEditorScreen s = new HudEditorScreen();
             s.parent = this;
             Hammer.open(s);
@@ -209,7 +230,7 @@ public class ModMenuScreen extends UiScreen {
         d.text(Hammer.t("menu.enabled_count", on, list.size()), x, py + 35, 8, Theme.DIM, Font.MEDIUM);
         float fieldW = Math.min(190, w * 0.36f);
         String before = search;
-        search = ui.textField("search", search, Hammer.t("menu.search"), "search", x + w - fieldW, py + 16, fieldW, 26);
+        search = ui.textField("search", search, Hammer.t("menu.search"), "search", x + w - fieldW - 32, py + 16, fieldW, 26);
         if (!before.equals(search)) ui.resetScroll("grid");
 
         float top = py + 56;
@@ -269,8 +290,8 @@ public class ModMenuScreen extends UiScreen {
         d.rrect(x + 36, py + 15, 26, 26, 8, on ? Theme.accent() : Draw.alpha(Theme.accent(), 0.13f));
         d.icon(m.icon, x + 42.5f, py + 21.5f, 13, on ? Theme.INK : Theme.accent());
         d.text(m.name(), x + 70, py + 15, 13, Theme.TEXT, Font.BOLD);
-        d.text(d.ellipsis(m.description(), w - 130, 8, Font.MEDIUM), x + 70, py + 31, 8, Theme.DIM, Font.MEDIUM);
-        boolean now = ui.toggle("toggle." + m.id, on, x + w - Ui.TOGGLE_W, py + 20);
+        d.text(d.ellipsis(m.description(), w - 164, 8, Font.MEDIUM), x + 70, py + 31, 8, Theme.DIM, Font.MEDIUM);
+        boolean now = ui.toggle("toggle." + m.id, on, x + w - Ui.TOGGLE_W - 34, py + 20);
         if (now != on) m.setEnabled(now);
 
         float top = py + 56;
@@ -468,18 +489,30 @@ public class ModMenuScreen extends UiScreen {
         }
 
         y = section(d, Hammer.t("settings.keys"), x, y + 6);
+        java.util.Map<String, Platform.KeyBind> binds = new java.util.HashMap<>();
+        for (Platform.KeyBind b : p.keyBinds()) binds.put(b.id(), b);
         for (Keys k : Keys.values()) {
             if (k == Keys.FREELOOK && Modules.freelook == null) continue;
             if (k == Keys.ZOOM && Modules.zoom == null) continue;
             if (k == Keys.WAYPOINTS && Modules.waypoints == null) continue;
             row(ui, Hammer.t("key." + k.id), x, y, w, rowH - 4);
-            String name = p.keyName(k.id);
-            float kw = Math.max(34, d.textWidth(name, 8, Font.BOLD) + 16);
-            d.panel(x + w - 12 - kw, y + 5, kw, rowH - 14, 6, 0xFF2A2017, Theme.LINE_STRONG);
-            d.textCentered(name, x + w - 12 - kw / 2f, y + 5 + (rowH - 14 - d.lineHeight(8, Font.BOLD)) / 2f, 8, Theme.TEXT, Font.BOLD);
+            Platform.KeyBind b = binds.get(k.binding());
+            if (b != null) KeysScreen.chip(ui, b, x + w - 12, y + 3, rowH - 10);
+            else {
+                String name = p.keyName(k.id);
+                float kw = Math.max(34, d.textWidth(name, 8, Font.BOLD) + 16);
+                d.panel(x + w - 12 - kw, y + 5, kw, rowH - 14, 6, 0xFF2A2017, Theme.LINE_STRONG);
+                d.textCentered(name, x + w - 12 - kw / 2f, y + 5 + (rowH - 14 - d.lineHeight(8, Font.BOLD)) / 2f, 8, Theme.TEXT, Font.BOLD);
+            }
             y += rowH;
         }
-        if (ui.button("controls", Hammer.t("settings.change_keys"), "keystrokes", x, y + 2, 200, 26, Ui.Style.SECONDARY)) p.showVanilla(Platform.Vanilla.CONTROLS, this);
+        if (binds.isEmpty()) {
+            if (ui.button("controls", Hammer.t("settings.change_keys"), "keystrokes", x, y + 2, 200, 26, Ui.Style.SECONDARY)) p.showVanilla(Platform.Vanilla.CONTROLS, this);
+        } else if (ui.button("allkeys", Hammer.t("settings.change_keys"), "keystrokes", x, y + 2, 200, 26, Ui.Style.SECONDARY)) {
+            KeysScreen s = new KeysScreen();
+            s.parent = this;
+            Hammer.open(s);
+        }
         if (!cfg.discordUrl.isEmpty() && ui.button("s.discord", Hammer.t("pause.discord"), "discord", x + w - 150, y + 2, 150, 26, Ui.Style.DISCORD)) p.openUrl(cfg.discordUrl);
         clientHeight = y + 36 - top;
         ui.endScroll();
