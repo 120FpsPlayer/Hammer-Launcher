@@ -596,7 +596,7 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       await page.goto(`${base}/api/shop/auth/start?next=admin`);
       await page.goto(`${base}/admin#partnerstwa`);
       await page.locator('#partner-list .empty').waitFor();
-      if (w > 1000) assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, 'all 11 tabs on one line');
+      if (w > 1000) assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, 'all the tabs on one line');
       // The chips: Discord shows the invite, Minecraft the server fields, both – both.
       assert.deepEqual([await page.locator('#partner-discord').isVisible(), await page.locator('#partner-minecraft').isVisible()], [true, false]);
       await page.locator('.ann-kind', { hasText: /^Minecraft$/ }).click();
