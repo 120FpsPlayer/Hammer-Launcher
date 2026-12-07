@@ -13,9 +13,12 @@ AI panel („Jarvis”) begins with nothing else.
 ## What is in this repository (PUBLIC on GitHub)
 - `hammer-launcher/` – the Electron launcher for Windows (version stays **1.0.1** unless he asks). He wants new
   launcher versions rarely (about once a week, not every day): launcher fixes wait on the branch for the next version.
-  Already waiting: the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); Hammer
-  Client 2.5.2 – right Shift no longer misses presses, the game's scoreboard and boss bar can be moved and resized in the
-  HUD editor.
+  Already waiting: the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
+  Discord status stays on Hammer Launcher over Medal, referrals count by themselves (fbb7f1f); the player profile card
+  „Zobacz swój profil”, play time on the profile, the contest banner (db63d70, 040e267); a game that fails to start no
+  longer counts as playing („Gra teraz”, the play button); Hammer Client 2.5.2 – right Shift, scoreboard / boss bar /
+  title in the HUD editor, block outline, hit colour, hands, particles, crosshair editor, chat tabs and stacking,
+  shulker / map preview, chat waypoints, profile per server, minimap, friends in the game, text fields on 26.3.
 - `hammer-client/` – the Fabric mod in the game, many Minecraft versions (`versions/targets.json`).
 - `hammershop-bot/` – the Discord bot **and** the website hammerclient.com (`web/pages`, `web/public`), the admin
   panel `/admin` and the owner's AI panel `/agent` („Hammer AI”, „Jarvis”). The launcher server runs it with

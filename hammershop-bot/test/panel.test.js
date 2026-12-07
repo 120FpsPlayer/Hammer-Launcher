@@ -496,7 +496,7 @@ test('Hammer+ bought by card: the nick is checked first, the code comes right af
 test('who plays on Hammer Client right now: the mod says "me", asks about the player list and gets H or H+ per player', async () => {
   const v4 = () => { const u = crypto.randomBytes(16).toString('hex'); return `${u.slice(0, 12)}4${u.slice(13)}`; };
   const dashed = (mc) => `${mc.slice(0, 8)}-${mc.slice(8, 12)}-${mc.slice(12, 16)}-${mc.slice(16, 20)}-${mc.slice(20)}`;
-  const presence = (body, headers = {}) => call('PUT', '/api/launcher/presence', { body, origin: null, headers });
+  const presence = (body, headers = {}) => call('PUT', '/api/launcher/presence', { body, origin: null, headers: { 'user-agent': 'HammerClient/2.5.2', ...headers } });
   const before = (await admin('GET', 'overview')).body.playing;
   const a = v4();
   const b = v4();

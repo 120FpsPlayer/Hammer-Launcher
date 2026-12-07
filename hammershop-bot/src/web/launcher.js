@@ -33,7 +33,9 @@
  *   PUT playing           { session: "<random id>", playing: true | false } → { ok } – public. A launcher (2.11.3+) says
  *                         "a game is running here" every two minutes while one runs, and false when it ends. `session`
  *                         is a random id made for that one game session – no account, no name. Kept in memory for five
- *                         minutes, never written down: the „Gra teraz” stat channel on Discord counts them.
+ *                         minutes, never written down: the „Gra teraz” stat channel on Discord counts them – at most 3
+ *                         per home (onlineNow). Only with the launcher's own User-Agent (Hammer-Launcher/<version>); a
+ *                         session id belongs to the home that reported it first.
  *   POST welcome          header X-Minecraft-Token = the account's own Minecraft sign-in (checked with Mojang, never
  *                         stored) → { counted: true } | { counted: false, ticket } – a launcher (2.12+) says it right
  *                         after a Microsoft sign-in, once per account: „Zaproś znajomego” (src/web/referrals.js welcome)
@@ -252,15 +254,21 @@ async function minecraftProfile(token) {
 /** Which methods each path under /api/launcher/ takes. */
 const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET'], welcome: ['POST'] };
 
-// ── Who plays on Hammer Client right now: account → until when. Only in memory – gone with a restart, back within a minute. ──
+// ── Who plays on Hammer Client right now: account → { until, home }. Only in memory – gone with a restart, back within a minute. ──
 const present = new Map();
-const announced = new Map(); // address (hashed) → Map(account → until): one address cannot mark a crowd as Hammer players
+const announced = new Map(); // home → Map(account → until): one home cannot mark a crowd as Hammer players
 let presenceSwept = 0;
+
+/**
+ * One home: an IPv4 address, or an IPv6 /64 network (a computer makes new IPv6 addresses inside it by itself, so one
+ * computer must not look like many), salted – never the address itself.
+ */
+const homeOf = (address) => visitorKey(require('./referrals').network(address) || String(address ?? ''));
 
 function sweepPresence(now) {
   if (now - presenceSwept < 60_000 && present.size < MAX_PRESENT) return;
   presenceSwept = now;
-  for (const [mc, until] of present) if (until <= now) present.delete(mc);
+  for (const [mc, p] of present) if (p.until <= now) present.delete(mc);
   for (const [key, list] of announced) {
     for (const [mc, until] of list) if (until <= now) list.delete(mc);
     if (!list.size) announced.delete(key);
@@ -268,64 +276,80 @@ function sweepPresence(now) {
   if (present.size >= MAX_PRESENT) present.clear(); // flooded: forget, real players are back with their next call
 }
 
-/** Marks the account as playing now; false when this address already speaks for too many accounts. */
+/** Marks the account as playing now; false when this home already speaks for too many accounts. */
 function announce(mc, address, now = Date.now()) {
   sweepPresence(now);
-  const key = visitorKey(address);
+  const key = homeOf(address);
   const mine = announced.get(key) ?? new Map();
   for (const [other, until] of mine) if (until <= now) mine.delete(other);
   if (!mine.has(mc) && mine.size >= MAX_ANNOUNCED) return false;
   mine.set(mc, now + PRESENCE_MS);
   announced.set(key, mine);
-  present.set(mc, now + PRESENCE_MS);
+  present.set(mc, { until: now + PRESENCE_MS, home: key });
   return true;
 }
 
-const isPresent = (mc, now = Date.now()) => (present.get(mc) ?? 0) > now;
+const isPresent = (mc, now = Date.now()) => (present.get(mc)?.until ?? 0) > now;
 
-// ── Games running through the launcher right now: session id → until when (PUT playing). Only in memory. ──
+// ── Games running through the launcher right now: session id → { until, home } (PUT playing). Only in memory. ──
 const sessions = new Map();
-const sessionsOf = new Map(); // address (hashed) → Set(session): one address cannot report a crowd
+const sessionsOf = new Map(); // home → Set(session): one home cannot report a crowd
 const SESSION_ID = /^[A-Za-z0-9_-]{16,64}$/;
 const MAX_SESSIONS = 200_000;
+// One game session longer than this stops counting: launchers up to 1.0.1 kept saying „a game runs” after a game that
+// never started, for as long as the launcher sat in the tray – days, sometimes.
+const SESSION_MAX_MS = 12 * 60 * 60_000;
 
-/** A launcher says a game runs (or ended) there. false when the id is no session id or the address reports too many. */
+/** A launcher says a game runs (or ended) there. false when the id is no session id or the home reports too many. */
 function reportPlaying(id, playing, address, now = Date.now()) {
   if (typeof id !== 'string' || !SESSION_ID.test(id)) return false;
-  const key = visitorKey(address);
+  const key = homeOf(address);
   const mine = sessionsOf.get(key) ?? new Set();
-  for (const other of mine) if ((sessions.get(other) ?? 0) <= now) mine.delete(other);
+  for (const other of mine) if ((sessions.get(other)?.until ?? 0) <= now) mine.delete(other);
   if (!playing) {
-    sessions.delete(id);
+    // only the home that reported a game may end it (a guessed id from elsewhere changes nothing)
+    if (sessions.get(id)?.home === key) sessions.delete(id);
     mine.delete(id);
     if (mine.size) sessionsOf.set(key, mine);
     else sessionsOf.delete(key);
     return true;
   }
+  const known = sessions.get(id);
+  if (known && known.until > now && known.home !== key) return false; // somebody else's session id
+  const since = known && known.until > now ? known.since : now;
+  if (now - since > SESSION_MAX_MS) return true; // heard, but no longer counted (see SESSION_MAX_MS)
   if (!mine.has(id) && mine.size >= MAX_ANNOUNCED) return false;
   if (sessions.size >= MAX_SESSIONS) {
-    for (const [other, until] of sessions) if (until <= now) sessions.delete(other);
+    for (const [other, p] of sessions) if (p.until <= now) sessions.delete(other);
     if (sessions.size >= MAX_SESSIONS) sessions.clear(); // flooded: forget, real launchers are back within two minutes
   }
   mine.add(id);
   sessionsOf.set(key, mine);
-  sessions.set(id, now + PRESENCE_MS);
+  sessions.set(id, { until: now + PRESENCE_MS, home: key, since });
   return true;
 }
 
-const alive = (map, now) => {
-  let n = 0;
-  for (const until of map.values()) if (until > now) n += 1;
-  return n;
-};
+/** Live entries per home: Map(home → count). */
+function perHome(map, now) {
+  const homes = new Map();
+  for (const p of map.values()) if (p.until > now) homes.set(p.home, (homes.get(p.home) ?? 0) + 1);
+  return homes;
+}
 
 /**
- * How many people play right now: the games launchers report (PUT playing), or – while older launchers that don't
- * report yet are still around – the Hammer Client players on servers (PUT presence), whichever is more. The two can't
- * be added up: a Hammer Client player is also a launcher session. For the admin panel and the „Gra teraz” channel.
+ * How many people play right now, home by home: the games its launchers report (PUT playing) or – while older
+ * launchers that don't report yet are still around – its Hammer Client players on servers (PUT presence), whichever
+ * is more (the two can't be added up: a Hammer Client player is also a launcher session), and at most HOUSEHOLD from
+ * one home. So one computer – or somebody sending made-up reports – adds a few at most, never a crowd: the endpoints
+ * are public, the number on Discord has to stay true. For the admin panel and the „Gra teraz” channel.
  */
+const HOUSEHOLD = 3;
 function onlineNow(now = Date.now()) {
-  return Math.max(alive(sessions, now), alive(present, now));
+  const games = perHome(sessions, now);
+  const clients = perHome(present, now);
+  let n = 0;
+  for (const home of new Set([...games.keys(), ...clients.keys()])) n += Math.min(HOUSEHOLD, Math.max(games.get(home) ?? 0, clients.get(home) ?? 0));
+  return n;
 }
 const MAX_NEWS = 12;
 // Who started the launcher today is only ever kept as a salted hash, in memory, until midnight – enough to count
@@ -405,7 +429,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (asked.length > MAX_UUIDS) return fail(res, 400, `Najwyżej ${MAX_UUIDS} kont w jednym zapytaniu.`);
     // Only real (online-mode) accounts play on Hammer Launcher: their ids are version 4.
     const me = body.me == null ? null : plus.normalizeUuid(body.me);
-    if (me && me[12] === '4') announce(me, ip(req));
+    // „I am playing” counts only from Hammer Client itself (it names itself in the User-Agent)
+    if (me && me[12] === '4' && /^HammerClient\/\d/.test(String(req.headers['user-agent'] ?? ''))) announce(me, ip(req));
     const players = {};
     for (const uuid of asked) {
       const mc = plus.normalizeUuid(uuid);
@@ -416,6 +441,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
 
   if (route === 'playing') {
     if (limited(req, 'launcher-playing', 20)) return fail(res, 429, SLOW_DOWN);
+    // only Hammer Launcher reports games (it names itself and its version in the User-Agent)
+    if (!launcherVersion(req.headers['user-agent'])) return fail(res, 400, 'Nieprawidłowe zgłoszenie gry.');
     const body = await jsonBody(req, PRESENCE_LIMIT);
     if (!reportPlaying(body.session, body.playing !== false, ip(req))) return fail(res, 400, 'Nieprawidłowe zgłoszenie gry.');
     return send(res, 200, { ok: true }, { 'cache-control': 'no-store' });

@@ -281,6 +281,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   // copy (Hammer+) run; one that ended normally gets its summary on the start screen.
   games.on('state', (e) => {
     if (e.state !== 'exited' && e.state !== 'crashed') return;
+    if (e.failed) return; // it never started: nothing was played (the caller of start() shows the error)
     const bench = benchRuns.get(e.instanceId);
     benchRuns.delete(e.instanceId);
     const instance = instances.get(e.instanceId);

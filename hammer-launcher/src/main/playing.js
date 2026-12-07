@@ -20,11 +20,18 @@ function createPlaying({ games, shop, every = EVERY, timers = { setInterval, cle
 
   const tell = (id, on) => Promise.resolve(shop.putPlaying?.(id, on)).catch(() => null); // offline: the next beat tries again
 
+  /** Every beat checks first that a game really still runs here – a game whose end was missed is not counted for hours. */
+  function beat() {
+    if (typeof games.isRunning === 'function') for (const id of [...playing]) if (!games.isRunning(id)) playing.delete(id);
+    if (!playing.size) return stop();
+    tell(session, true);
+  }
+
   function start() {
     if (session) return;
     session = newId();
     tell(session, true);
-    timer = timers.setInterval(() => tell(session, true), every);
+    timer = timers.setInterval(beat, every);
     timer?.unref?.();
   }
 

@@ -120,6 +120,17 @@ test('the game manager streams the log, reports running/exited and explains a cr
   assert.ok(games.logs('hs').length >= 3, 'the log stays readable after the game closed');
 });
 
+test('a game that never starts (Java cannot be run) is over at once: „exited” with failed, the error to the caller', async () => {
+  const games = new GameManager({ launchFn: async () => { throw new Error('spawn java ENOENT'); } });
+  const states = [];
+  games.on('state', (s) => states.push(s));
+  await assert.rejects(games.start({ instance: { id: 'hs', dir: tmpDir() }, options: {} }), /ENOENT/);
+  assert.deepEqual(states.map((s) => s.state), ['starting', 'exited']);
+  assert.equal(states[1].failed, true);
+  assert.equal(states[1].playedMs, 0);
+  assert.equal(games.isRunning('hs'), false);
+});
+
 test('ZATRZYMAJ: a game the player stopped ends normally – no crash, also with Windows\' exit code 1 for a killed process', async () => {
   for (const kill of [(c) => c.emit('exit', null, 'SIGTERM'), (c) => c.emit('exit', 1, null)]) {
     const child = fakeChild();

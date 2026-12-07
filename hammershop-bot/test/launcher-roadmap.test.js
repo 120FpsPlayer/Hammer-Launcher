@@ -110,7 +110,7 @@ const uuid4 = () => crypto.randomUUID().replace(/-/g, '');
 /** n accounts say "I am playing on a server with Hammer Client" – like the in-game client every 90 s. */
 async function playing(n) {
   for (let i = 0; i < n; i += 1) {
-    const res = await fetch(`${base}/api/launcher/presence`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.99.0.${++ip % 250}` }, body: JSON.stringify({ me: uuid4(), uuids: [] }) });
+    const res = await fetch(`${base}/api/launcher/presence`, { method: 'PUT', headers: { 'content-type': 'application/json', 'user-agent': 'HammerClient/2.5.2', 'x-forwarded-for': `10.99.0.${++ip % 250}` }, body: JSON.stringify({ me: uuid4(), uuids: [] }) });
     assert.equal(res.status, 200);
   }
 }
@@ -206,8 +206,8 @@ test('„Gra teraz” counts who the game reports as playing, renames only on a 
 });
 
 /** A launcher says a game runs (or ended) – PUT playing with its random session id. */
-async function report(session, playing = true, from = `10.98.0.${++ip % 250}`) {
-  return fetch(`${base}/api/launcher/playing`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-forwarded-for': from }, body: JSON.stringify({ session, playing }) });
+async function report(session, playing = true, from = `10.98.0.${++ip % 250}`, agent = 'Hammer-Launcher/1.0.1 (hammershop.pl)') {
+  return fetch(`${base}/api/launcher/playing`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-forwarded-for': from, ...(agent && { 'user-agent': agent }) }, body: JSON.stringify({ session, playing }) });
 }
 
 test('„Gra teraz” counts the games launchers report – singleplayer and vanilla too – and Hammer Client players from older launchers, never both twice', async (t) => {
@@ -215,28 +215,80 @@ test('„Gra teraz” counts the games launchers report – singleplayer and van
   assert.equal(stats.playingNow(), 0);
   const a = crypto.randomUUID();
   const b = crypto.randomUUID();
-  assert.equal((await report(a)).status, 200);
-  assert.equal((await report(b)).status, 200);
-  assert.equal((await report(a)).status, 200, 'the same game again (every two minutes) – still one');
+  const homeA = '10.98.1.1'; // each launcher reports from its own home, every two minutes from the same one
+  const homeB = '10.98.1.2';
+  assert.equal((await report(a, true, homeA)).status, 200);
+  assert.equal((await report(b, true, homeB)).status, 200);
+  assert.equal((await report(a, true, homeA)).status, 200, 'the same game again (every two minutes) – still one');
   assert.equal(stats.playingNow(), 2);
   // Two Hammer Client players on a server: they are launcher games too – the larger number counts, not the sum.
   await playing(2);
-  assert.equal(stats.playingNow(), 2);
-  await playing(1); // one more on an older launcher that doesn't report its game
-  assert.equal(stats.playingNow(), 3);
+  assert.equal(stats.playingNow(), 4, 'from two other homes here (the test sends each from its own address)');
+  t.mock.timers.tick(5 * 60_000 + 1000);
+  await report(a, true, homeA);
+  await report(b, true, homeB);
+  await fetch(`${base}/api/launcher/presence`, { method: 'PUT', headers: { 'content-type': 'application/json', 'user-agent': 'HammerClient/2.5.2', 'x-forwarded-for': homeA }, body: JSON.stringify({ me: uuid4(), uuids: [] }) });
+  assert.equal(stats.playingNow(), 2, 'a Hammer Client player in a home whose launcher reports the game: one, not two');
   // A game ends: the launcher says so at once.
-  t.mock.timers.tick(5 * 60_000 + 1000); // (the Hammer Client players stopped saying "I am playing")
+  t.mock.timers.tick(5 * 60_000 + 1000);
   assert.equal(stats.playingNow(), 0, 'nobody said anything for 5 minutes');
-  await report(a);
-  await report(b);
+  await report(a, true, homeA);
+  await report(b, true, homeB);
   assert.equal(stats.playingNow(), 2);
-  assert.equal((await report(b, false)).status, 200);
+  assert.equal((await report(b, false, homeB)).status, 200);
   assert.equal(stats.playingNow(), 1);
   // Only a random id goes in – nothing else is accepted, and one address cannot report a crowd.
   for (const bad of ['', 'krótkie', 'a'.repeat(65), 'zła spacja w środku ok', null, 12]) assert.equal((await report(bad)).status, 400, String(bad));
   const many = [];
   for (let i = 0; i < 9; i += 1) many.push((await report(crypto.randomUUID(), true, '10.97.0.1')).status);
   assert.deepEqual(many, [200, 200, 200, 200, 200, 200, 200, 200, 400]);
+});
+
+test('„Gra teraz” stays true: one home adds 3 at most, IPv6 addresses of one computer are one home, only the launcher and the mod report', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 3 * 60 * 60_000 }); // everybody from the tests above is gone
+  assert.equal(stats.playingNow(), 0);
+  // eight made-up games from one address: 3 (a household), not 8
+  for (let i = 0; i < 8; i += 1) assert.equal((await report(crypto.randomUUID(), true, '10.96.0.1')).status, 200);
+  assert.equal(stats.playingNow(), 3);
+  // a computer's IPv6 addresses change by themselves inside its /64: still one home – 3 at most, 8 accepted at most
+  const v6 = [];
+  for (let i = 1; i <= 9; i += 1) v6.push((await report(crypto.randomUUID(), true, `2001:db8:5:6::${i.toString(16)}`)).status);
+  assert.deepEqual(v6, [200, 200, 200, 200, 200, 200, 200, 200, 400]);
+  assert.equal(stats.playingNow(), 6);
+  // Hammer Client players from that same home don't add on top of its games (the larger number, still at most 3)
+  for (let i = 0; i < 5; i += 1) {
+    const res = await fetch(`${base}/api/launcher/presence`, { method: 'PUT', headers: { 'content-type': 'application/json', 'user-agent': 'HammerClient/2.5.2', 'x-forwarded-for': '10.96.0.1' }, body: JSON.stringify({ me: uuid4(), uuids: [] }) });
+    assert.equal(res.status, 200);
+  }
+  assert.equal(stats.playingNow(), 6);
+  // without the launcher's own User-Agent there is no game; „me” without Hammer Client's is not counted
+  assert.equal((await report(crypto.randomUUID(), true, '10.96.0.2', '')).status, 400);
+  assert.equal((await report(crypto.randomUUID(), true, '10.96.0.2', 'curl/8.5.0')).status, 400);
+  const curl = await fetch(`${base}/api/launcher/presence`, { method: 'PUT', headers: { 'content-type': 'application/json', 'user-agent': 'curl/8.5.0', 'x-forwarded-for': '10.96.0.3' }, body: JSON.stringify({ me: uuid4(), uuids: [] }) });
+  assert.equal(curl.status, 200);
+  assert.equal(stats.playingNow(), 6);
+  // somebody else's game cannot be ended or taken over from another home
+  const mine = crypto.randomUUID();
+  await report(mine, true, '10.96.0.4');
+  assert.equal(stats.playingNow(), 7);
+  assert.equal((await report(mine, false, '10.96.0.5')).status, 200);
+  assert.equal(stats.playingNow(), 7, 'a guessed id from elsewhere ends nothing');
+  assert.equal((await report(mine, true, '10.96.0.5')).status, 400);
+  assert.equal((await report(mine, false, '10.96.0.4')).status, 200);
+  assert.equal(stats.playingNow(), 6);
+  // a „game” that has been running for more than 12 hours without a break stops counting (a launcher that missed its end)
+  const stuck = crypto.randomUUID();
+  await report(stuck, true, '10.96.0.9');
+  assert.equal(stats.playingNow(), 7);
+  for (let h = 0; h < 12 * 30; h += 1) {
+    t.mock.timers.tick(2 * 60_000); // its beat every two minutes (the others stop)
+    await report(stuck, true, '10.96.0.9');
+  }
+  assert.equal(stats.playingNow(), 1, 'the others went quiet; this one still counts at 12 hours');
+  t.mock.timers.tick(2 * 60_000);
+  assert.equal((await report(stuck, true, '10.96.0.9')).status, 200);
+  t.mock.timers.tick(4 * 60_000);
+  assert.equal(stats.playingNow(), 0, 'past 12 hours its beats are not counted any more');
 });
 
 test('the „Plany” tab: only for the panel\'s people, every change from the panel itself, every field checked', async () => {

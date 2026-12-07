@@ -32,7 +32,8 @@ const STAT_NAMES = {
 /**
  * How many people play right now: the launcher (2.11.3+) says "a game runs here" every two minutes while one runs and
  * "it ended" when it ends; older launchers are counted through Hammer Client on servers (it says "I am playing" every
- * 90 s in a multiplayer world). The website keeps both for 5 minutes, in memory only (src/web/launcher.js onlineNow).
+ * 90 s in a multiplayer world). The website keeps both for 5 minutes, in memory only, and counts at most 3 from one
+ * home – one computer or made-up reports never add a crowd (src/web/launcher.js onlineNow).
  */
 function playingNow() {
   try {

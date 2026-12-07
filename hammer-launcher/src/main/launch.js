@@ -160,8 +160,10 @@ function newestCrashReport(dir, since) {
 /**
  * Keeps track of running games. Events:
  *   log    { instanceId, line, stream }
- *   state  { instanceId, state: 'starting' | 'running' | 'exited' | 'crashed', crash?, code?, playedMs?, benchmark?, stopped? }
- *          (stopped: true – the player closed the game with ZATRZYMAJ; that is an ordinary end, not a crash)
+ *   state  { instanceId, state: 'starting' | 'running' | 'exited' | 'crashed', crash?, code?, playedMs?, benchmark?, stopped?, failed? }
+ *          (stopped: true – the player closed the game with ZATRZYMAJ; that is an ordinary end, not a crash.
+ *          failed: true – the game never started (Java could not be run…): 'exited' right after 'starting', and the
+ *          error goes to the caller of start())
  */
 class GameManager extends EventEmitter {
   constructor({ launchFn = launch, setPriority = os.setPriority } = {}) {
@@ -196,7 +198,15 @@ class GameManager extends EventEmitter {
       }
     };
     this.emit('state', { instanceId: instance.id, state: 'starting', ...mark });
-    const child = await this.launchFn(options);
+    let child;
+    try {
+      child = await this.launchFn(options);
+    } catch (err) {
+      // Everybody who heard „starting” hears it is over – else „Gra teraz” on Discord, the play button and friends'
+      // „w grze” would think a game runs here until the launcher is closed.
+      this.emit('state', { instanceId: instance.id, state: 'exited', code: null, playedMs: 0, failed: true, ...mark });
+      throw err;
+    }
     this.running.set(instance.id, { process: child, startedAt, logs });
     raisePriority(child.pid, priority, { setPriority: this.setPriority }); // not allowed on this system → the game still runs
     for (const [stream, src] of [['stdout', child.stdout], ['stderr', child.stderr]]) {
