@@ -1011,7 +1011,7 @@ async function main() {
   await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
   // „Nowy Minecraft 26.3” – the card above (the instance is on 1.21.1) and the question it opens.
   if ((await page.locator('.newer-line').count()) !== 1) errors.push('Graj: brak karty „Nowy Minecraft”');
-  await page.locator('.newer-line .btn.primary').click();
+  await page.locator('.newer-line .btn:not(.icon)').click();
   await page.waitForSelector('.modal');
   await shot('01e-graj-nowy-minecraft');
   await closeModal();
@@ -2558,9 +2558,8 @@ async function main() {
   await page.evaluate(() => window.hs.settings.set({ newsSeenAt: Date.now() - 30 * 3600e3 }).then((saved) => (HS.state.settings = saved)));
   await nav('Graj');
   await page.waitForTimeout(300);
-  // „BETA” right after the name: title bar, start screen, sidebar – and in the window's title.
+  // „BETA” right after the name: title bar, sidebar – and in the window's title.
   await count('.tb-brand .beta-pill', 1);
-  await count('.hero .eyebrow .beta-pill', 1);
   await count('.version-tag .beta-pill', 1);
   if ((await page.title()) !== 'Hammer Launcher (beta)') errors.push(`BETA: tytuł okna to „${await page.title()}”`);
   const nameBox = await page.locator('.tb-brand span').first().boundingBox();

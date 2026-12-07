@@ -92,7 +92,7 @@
         choice.world,
         (v) => (choice.world = v),
       );
-      const start = h('button.btn.primary', { type: 'button', disabled: Boolean(run), title: run ? 'Najpierw zamknij grę tej instancji' : 'Gra uruchomi się w wybranym świecie, zmierzy FPS i zamknie się sama' }, icon('play'), 'Uruchom test');
+      const start = h('button.btn', { type: 'button', disabled: Boolean(run), title: run ? 'Najpierw zamknij grę tej instancji' : 'Gra uruchomi się w wybranym świecie, zmierzy FPS i zamknie się sama' }, icon('play'), 'Uruchom test');
       start.onclick = () => {
         const world = info.worlds.find((w) => w.folder === choice.world);
         HS.play(i.id, { world: choice.world, worldName: world?.name ?? choice.world, benchmark: { seconds: choice.seconds } });

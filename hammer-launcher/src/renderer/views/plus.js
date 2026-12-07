@@ -404,7 +404,7 @@
         .catch(() => {});
     }
 
-    const headline = on ? 'Hammer+ jest aktywny' : st.reason === 'none' ? 'Więcej wyglądu i wygody' : 'Hammer+ nie jest teraz aktywny';
+    const headline = on ? 'Hammer+ jest aktywny' : st.reason === 'none' ? 'Hammer+ – więcej wyglądu i wygody' : 'Hammer+ nie jest teraz aktywny';
     const lead = on ? 'Dziękujemy, że wspierasz Hammer Launcher! Wszystko poniżej jest odblokowane.' : st.reason === 'none' ? 'Własne kolory i tła, automatyczne kopie światów, zestawy skórek, peleryny i chmura. Tylko wygląd i wygoda – nic, co daje przewagę w grze.' : st.text;
 
     clear(
@@ -416,7 +416,6 @@
           h('div.plus-mark', icon('crown')),
           h(
             'div.grow',
-            h('div.eyebrow', 'Hammer+'),
             h('h1', headline),
             h(`p${!on && st.reason !== 'none' ? '.warn' : ''}`, lead),
             on ? h('div.chips', HS.chip(`Aktywny ${until(st)}`, 'gold', 'check'), HS.raw(HS.chip(st.account.name, null, 'user'))) : null,

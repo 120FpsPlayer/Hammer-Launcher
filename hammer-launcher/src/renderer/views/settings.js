@@ -76,7 +76,7 @@
       const active = state.accounts.find((a) => a.id === sel && !a.needsLogin);
       clear(
         card,
-        h('div.card-head', icon('users'), h('h2.grow', 'Konta Microsoft'), h('button.btn.primary.sm', { onclick: () => HS.login() }, icon('user-plus'), 'Dodaj konto')),
+        h('div.card-head', icon('users'), h('h2.grow', 'Konta Microsoft'), h('button.btn.sm', { onclick: () => HS.login() }, icon('user-plus'), 'Dodaj konto')),
         state.accounts.length
           ? h(
               'div',

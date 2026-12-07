@@ -211,7 +211,7 @@
           h('div.auto-icon', icon('rocket')),
           h(
             'div.grow',
-            h('h2', 'Jedno kliknięcie – więcej FPS'),
+            h('h2', 'Zalecane ustawienia'),
             h('p.muted', { style: { marginTop: '2px' } }, `Dla Twojego komputera: ${fmt.mb(r.memoryMb)} RAM, flagi „${jvmTitle(r.jvmPreset)}”, grafika „${gfxTitle(r.optionsPreset)}”${modded ? ` i mody wydajnościowe${turbo ? ' z dodatkami Turbo' : ''}` : ''}.`),
           ),
           h('button.btn.ghost', { onclick: () => whyDialog(info) }, icon('info'), 'Dlaczego?'),

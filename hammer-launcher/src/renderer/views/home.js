@@ -115,7 +115,7 @@
         ),
       );
     }
-    const stat = (ic, label, value) => h('div.row', { style: { gap: '10px', padding: '10px', borderRadius: '10px', background: 'var(--bg2)', border: '1px solid var(--line)' } }, h('span', { style: { color: 'var(--accent)', display: 'grid' } }, icon(ic)), h('div', h('small.dim', { style: { display: 'block', fontSize: '11px' } }, label), h('b', { style: { fontSize: '13px' } }, value)));
+    const stat = (ic, label, value) => h('div.row', { style: { gap: '10px', padding: '2px 0' } }, h('span', { style: { color: 'var(--dim)', display: 'grid' } }, icon(ic)), h('div', h('small.dim', { style: { display: 'block', fontSize: '11.5px' } }, label), h('b', { style: { fontSize: '13px' } }, value)));
 
     /* ── „Podsumowanie gry”: the session that just ended – until it is dismissed or the next game starts ── */
     const summaryBox = h('div');
@@ -171,7 +171,6 @@
           h(
             `div.news-item${n.url ? '.clickable' : ''}${n.pinned ? '.pinned' : ''}`,
             { onclick: n.url ? () => open(n.url) : null, style: n.url ? { cursor: 'pointer' } : null },
-            h('div.bar'),
             h(
               'div.grow',
               h(
@@ -236,7 +235,7 @@
           icon('crown'),
           h('div.grow', HS.raw(h('b.ellipsis', `Konkurs: ${c.title}`)), h('small.ellipsis', sub)),
           h('button.btn.sm', { type: 'button', onclick: () => HS.go('gallery') }, icon('images'), 'Moje zrzuty'),
-          h('button.btn.sm.primary', { type: 'button', onclick: () => open(c.url) }, 'Zobacz konkurs', icon('external')),
+          h('button.btn.sm', { type: 'button', onclick: () => open(c.url) }, 'Zobacz konkurs', icon('external')),
           h('button.btn.ghost.sm.icon', { type: 'button', title: 'Zamknij', 'aria-label': 'Zamknij', onclick: () => state.setSettings({ closedContest: c.id }).then(() => clear(contestBox), () => clear(contestBox)) }, icon('close')),
         ),
       );
@@ -258,7 +257,7 @@
           'section.card.newer-line',
           icon('arrow-up'),
           h('b.grow.ellipsis', `Nowy Minecraft ${offer.newest} – Twoja instancja ma ${offer.current}`),
-          h('button.btn.sm.primary', { type: 'button', onclick: () => moveToNewest(i, offer) }, `Przenieś na ${offer.newest}`),
+          h('button.btn.sm', { type: 'button', onclick: () => moveToNewest(i, offer) }, `Przenieś na ${offer.newest}`),
           h('button.btn.ghost.sm.icon', { type: 'button', title: 'Nie teraz', 'aria-label': 'Nie teraz', onclick: () => api.instances.dismissNewer(i.id, offer.newest).then(() => clear(newerBox), () => clear(newerBox)) }, icon('close')),
         ),
       );
@@ -341,12 +340,9 @@
     const hero = h(
       'section.hero',
       HS.fxLayer(), // the animated background picked in Ustawienia → Wygląd (Hammer+); empty for the classic look
-      h('canvas.embers', { 'aria-hidden': 'true' }),
-      h('div.grid-bg'),
       h('img.mark', { src: 'assets/hammer-mark.png', alt: '' }),
-      h('div.eyebrow', icon('hammer'), 'Hammer Launcher', HS.betaPill()),
-      h('h1', 'Minecraft, który ', h('span', 'po prostu działa'), '.'),
-      h('p', 'Więcej FPS, mody w jednym kliknięciu i zero kombinowania z Javą. Wybierz instancję i graj.'),
+      // a greeting with the player's name instead of a slogan – the instance and GRAJ below say the rest
+      h('h1', state.account ? `Cześć, ${state.account.name}` : 'Cześć!'),
       playArea,
       progressArea,
     );
@@ -374,7 +370,6 @@
         shopBox,
       ),
     );
-    const stopEmbers = HS.embers(hero.querySelector('canvas'));
 
     HS.community.discord().then((d) => d && clear(discordBox, HS.discordCard(d)));
     HS.community.shop().then((shop) => {
@@ -435,7 +430,6 @@
       featured.stop();
       selfUpdate.stop();
       lanCard.stop();
-      stopEmbers();
       offs.forEach((f) => f());
     };
   }
