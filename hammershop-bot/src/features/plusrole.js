@@ -5,7 +5,9 @@
  *
  * Who is who: a Hammer+ bought on the website remembers the buyer's Discord account (you sign in with Discord before
  * you can buy), and /hammerplus grant can name one (option "user"). A Discord account counts for as long as its
- * Minecraft account has Hammer+ running – also when the time was added later by someone else.
+ * Minecraft account has Hammer+ running – also when the time was added later by someone else. And a Minecraft account
+ * linked to a Discord account on the website's profile (src/web/profiles.js – proven in the launcher, confirmed with the
+ * Discord sign-in) counts for that Discord account, however its Hammer+ was bought.
  *
  * The role is given right after the purchase, when the buyer joins the server later, when they sign in on the
  * website, and by a sweep every 30 minutes – which also takes it away from those whose Hammer+ ended. /build creates
@@ -22,12 +24,17 @@ const SWEEP_MS = 30 * 60_000;
 
 const hp = () => require('./hammerplus');
 const siteGuild = () => require('./website').guildOf?.() ?? null;
+/** The profile links (Hammer Launcher's site only): [{ mc, discord }]. */
+const links = () => (require('../lib/profile').launcher ? require('../web/profiles').allLinks() : []);
 
 /** Discord user IDs whose Hammer+ is running now. */
 function activeUsers(guildId, now = Date.now()) {
   const out = new Set();
   for (const c of hp().codes(guildId)) {
     if (c.discordId && !out.has(c.discordId) && hp().runningUntil(guildId, c.mc, now) !== null) out.add(c.discordId);
+  }
+  for (const l of links()) {
+    if (l.discord && !out.has(l.discord) && hp().runningUntil(guildId, l.mc, now) !== null) out.add(l.discord);
   }
   return out;
 }
@@ -106,7 +113,7 @@ let timer = null;
 hooks.on('ready', () => {
   const run = () => {
     const guild = siteGuild();
-    if (guild && hp().codes(guild.id).some((c) => c.discordId)) syncAll(guild).catch((err) => console.warn('💎 Hammer+: rangi:', err.message));
+    if (guild && (hp().codes(guild.id).some((c) => c.discordId) || links().length)) syncAll(guild).catch((err) => console.warn('💎 Hammer+: rangi:', err.message));
   };
   setTimeout(run, 15_000).unref?.();
   timer ??= setInterval(run, SWEEP_MS);

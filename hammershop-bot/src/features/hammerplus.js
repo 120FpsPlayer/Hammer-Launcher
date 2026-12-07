@@ -191,6 +191,7 @@ function line(record, now = Date.now()) {
   const from =
     record.source === 'website' ? `kupiony na stronie${record.by ? ` przez <@${record.by}>` : ''}`
       : record.source === 'referral' ? `nagroda za polecenie${record.discordId ? ` dla <@${record.discordId}>` : ''}` // „Zaproś znajomego”
+        : record.source === 'contest' ? `nagroda w konkursie${record.discordId ? ` dla <@${record.discordId}>` : ''}` // the screenshot contest (/konkurs)
         : `wystawiony przez ${record.by ? `<@${record.by}>` : 'bota'}`;
   return `${gone ? '⌛' : '🟢'} \`${truncate(record.nick, 20)}\` · ${gone ? `wygasł ${ts(record.exp * 1000, 'R')}` : validity(record.exp)} · ${from} · ${ts(record.at, 'R')}`;
 }

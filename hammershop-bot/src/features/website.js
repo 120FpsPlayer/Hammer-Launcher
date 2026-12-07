@@ -794,6 +794,12 @@ const panelReferrals = {
   },
 };
 
+/** Player profiles and the screenshot contest on Hammer Launcher's site (src/features/profiles.js). */
+const panelProfiles = {
+  changed: (ids) => require('./profiles').changed(ids),
+  prize: (prize) => require('./profiles').contestPrize(prize),
+};
+
 /** „Wyzeruj statystyki” in the admin panel: the Discord „📥 Pobrania” channel shows the 0 right away, not at the next round. */
 const statsReset = () => (client ? require('./stats').updateStatChannels(client, { keys: ['statDownloads'] }) : null);
 /** „Motyw sezonowy” changed in the panel: the Discord server's icon and name follow at once (src/features/season.js). */
@@ -1006,7 +1012,7 @@ function start(c) {
       console.warn('💾 Nie udało się zapisać bazy strony przy zamykaniu:', err.message);
     }
   });
-  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, announcements: panelAnnouncements, roadmap: panelRoadmap, partners: panelPartners, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded });
+  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, roadmap: panelRoadmap, partners: panelPartners, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded });
   server.on('error', (err) => {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
     server = null;
@@ -1048,6 +1054,6 @@ hooks.on('inviteDelete', (invite) => {
 
 module.exports = {
   catalog, featuredServers, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, tooYoung, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
-  deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
+  deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, panelProfiles, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
   panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelRoadmap, panelPartners, seasonChanged, seasonDiscord, bugReport, galleryAdded,
 };

@@ -22,6 +22,7 @@ function launcherHelp(interaction, cmd) {
       name: '👤 Wszyscy',
       value: [
         `${cmd('launcher')} – aktualna wersja launchera, lista zmian i link do pobrania`,
+        `${cmd('profile')} – Twój profil gracza: połączone konta Minecraft, Hammer+, czas gry i rekord FPS`,
         config.invites.enabled === false ? null : `${cmd('invites stats', 'invites top')} – Twoje zaproszenia i ranking zapraszających`,
         `${cmd('ticket info', 'ticket close')} – w Twoim tickecie`,
         '🔔 **Wezwij pomoc** – przycisk w Twoim tickecie, gdy czekasz już dłuższą chwilę',

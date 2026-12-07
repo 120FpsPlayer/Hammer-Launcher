@@ -5,8 +5,9 @@ const path = require('node:path');
 
 /** The shop's own commands – the Hammer Launcher server (BOT_PROFILE=launcher) sells nothing on Discord, so it has none of them. */
 const SHOP_ONLY = new Set(['affiliate', 'balance', 'customer', 'disable', 'enable', 'product', 'promo', 'sale', 'sales', 'shop', 'vouch']);
-/** Commands only the Hammer Launcher server has – /wiedza feeds the AI assistant, which only runs there. */
-const LAUNCHER_ONLY = new Set(['knowledge']);
+/** Commands only the Hammer Launcher server has – /wiedza feeds the AI assistant, which only runs there; /profil shows
+ * the player profiles of Hammer Launcher's site (src/web/profiles.js). */
+const LAUNCHER_ONLY = new Set(['knowledge', 'profile']);
 
 module.exports = function loadCommands() {
   const launcher = require('../lib/profile').launcher;

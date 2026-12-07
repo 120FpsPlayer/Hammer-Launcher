@@ -99,6 +99,8 @@ const MAP = {
   }),
   enable: C('wlacz-platnosc', 'Włącz z powrotem metodę płatności (admini i sprzedawcy)', { method: C('metoda', 'Metoda płatności') }),
   launcher: C('launcher', 'Hammer Launcher: co to jest, aktualna wersja i skąd go pobrać'),
+  // Player profiles of Hammer Launcher's site – src/commands/profile.js (only on the Hammer Launcher server)
+  profile: C('profil', 'Profil gracza z Hammer Launchera: konta Minecraft, Hammer+, czas gry, rekord FPS', { user: user('Czyj profil – zostaw puste, żeby zobaczyć swój') }),
   featured: C('polecane', 'Polecane serwery w Hammer Launcherze (admini i sprzedawcy)', {
     add: C('dodaj', 'Dodaj serwer do polecanych w launcherze', {
       name: C('nazwa', 'Nazwa serwera'),
