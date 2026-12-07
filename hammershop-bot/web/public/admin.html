@@ -46,6 +46,7 @@
       <button role="tab" data-tab="serwery">Polecane serwery</button>
       <!--launcher--><button role="tab" data-tab="partnerstwa">Partnerstwa</button><!--/launcher-->
       <button role="tab" data-tab="spolecznosc">Społeczność<span class="count" id="community-count" hidden></span></button>
+      <!--launcher--><button role="tab" data-tab="konkursy">Konkursy</button><!--/launcher-->
       <button role="tab" data-tab="zamowienia">Zamówienia</button>
       <button role="tab" data-tab="wiadomosci">Wiadomości<span class="count" id="msg-count" hidden></span></button>
     </nav>
@@ -404,6 +405,37 @@
         </div>
       </div>
     </section>
+
+    <!--launcher-->
+    <!-- Konkursy: the screenshot contest on /konkurs (src/web/contests.js) – entries are players' approved gallery pictures -->
+    <section class="tab" id="tab-konkursy" role="tabpanel" hidden>
+      <div class="grid-2 wide-left">
+        <form class="card fields" id="contest-form" novalidate>
+          <div><h2 id="contest-form-title">Nowy konkurs na zrzut ekranu</h2><p class="muted small">Gracze zgłaszają swoje zatwierdzone zrzuty z galerii (jedno konto Minecraft – jeden zrzut) i głosują na stronie <a href="/konkurs" target="_blank" rel="noopener">/konkurs</a> – jeden głos na konto Discord z połączonym kontem Minecraft. Po końcu zatwierdzasz zwycięzców: nagrody trafiają na konta Minecraft zwycięskich zgłoszeń jako kody Hammer+ (jak w /hammerplus nadaj) i idą do zwycięzców w wiadomości prywatnej.</p></div>
+          <label>Tytuł<input type="text" id="contest-title" maxlength="60" placeholder="np. Najpiękniejszy zachód słońca" autocomplete="off"></label>
+          <label>Opis – temat i zasady<textarea id="contest-description" maxlength="300" rows="3" placeholder="Co ma być na zrzucie, do kiedy można się zgłaszać, co jeszcze warto wiedzieć."></textarea></label>
+          <div class="fields two">
+            <label>Początek (puste = od razu)<input type="datetime-local" id="contest-start"></label>
+            <label>Koniec głosowania<input type="datetime-local" id="contest-end"></label>
+          </div>
+          <fieldset><legend>Nagrody – dni Hammer+ (0 = bez nagrody)</legend>
+            <div class="fields three">
+              <label>1. miejsce<input type="number" id="contest-prize-1" min="0" max="365" step="1" value="30"></label>
+              <label>2. miejsce<input type="number" id="contest-prize-2" min="0" max="365" step="1" value="14"></label>
+              <label>3. miejsce<input type="number" id="contest-prize-3" min="0" max="365" step="1" value="7"></label>
+            </div>
+          </fieldset>
+          <label class="check" id="contest-announce-row"><input type="checkbox" id="contest-announce"> Ogłoś konkurs na Discordzie (kanał #aktualności)</label>
+          <p class="notice bad small" id="contest-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="contest-save">Ogłoś konkurs</button><button class="btn" type="button" id="contest-cancel" hidden>Anuluj edycję</button></div>
+        </form>
+        <div class="card stack">
+          <div class="row"><h2>Konkursy</h2><a class="small right" href="/konkurs" target="_blank" rel="noopener">Strona konkursu</a></div>
+          <div class="list" id="contest-list"></div>
+        </div>
+      </div>
+    </section>
+    <!--/launcher-->
 
     <section class="tab" id="tab-zamowienia" role="tabpanel" hidden>
       <div class="card"><h2>Zamówienia ze strony</h2><p class="muted small">Ostatnie 100 płatności przez Stripe. Zamówienia z Discorda prowadzisz jak dotąd – w ticketach.</p><div class="table-wrap"><table><thead><tr><th>Numer</th><th>Kto</th><th>Co</th><th>Kwota</th><th>Status</th><th>Kiedy</th><th></th></tr></thead><tbody id="orders-list"></tbody></table></div></div>

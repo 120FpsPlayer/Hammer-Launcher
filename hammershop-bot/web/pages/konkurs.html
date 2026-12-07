@@ -1,0 +1,67 @@
+  <section class="page-top" aria-labelledby="page-h">
+    <div class="page-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow gold"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg>Społeczność</p>
+      <h1 id="page-h">Konkurs na zrzut ekranu</h1>
+      <p class="sub">Zgłoś swój najlepszy zrzut z&nbsp;galerii graczy, głosuj na zrzuty innych i&nbsp;zgarnij dni Hammer+. Wygrywają zrzuty z&nbsp;największą liczbą głosów.</p>
+    </div>
+  </section>
+
+  <section class="section first" aria-label="Konkurs">
+    <div class="wrap contest-page" id="contest-page">
+      <p class="notice" id="contest-wait" role="status">Wczytuję konkurs…</p>
+
+      <div class="contest-now" id="contest-now" hidden>
+        <div class="contest-head">
+          <div class="contest-copy">
+            <p><span class="pill" id="contest-state">Trwa</span></p>
+            <h2 id="contest-title">Konkurs</h2>
+            <p class="contest-desc" id="contest-desc"></p>
+          </div>
+          <div class="contest-side">
+            <div class="contest-clock"><span id="contest-clock-label">Do końca</span><b id="contest-clock">—</b></div>
+            <ul class="contest-prizes" id="contest-prizes" aria-label="Nagrody"></ul>
+          </div>
+        </div>
+
+        <div class="contest-me" id="contest-me" aria-live="polite"></div>
+
+        <div class="contest-winners-box" id="contest-winners" hidden>
+          <h2>Zwycięzcy</h2>
+          <ol class="contest-winners" id="contest-winner-list"></ol>
+        </div>
+
+        <div class="contest-entries-box">
+          <h2 id="contest-entries-title">Zgłoszone zrzuty</h2>
+          <div class="contest-grid" id="contest-entries"></div>
+          <p class="empty-card contest-empty" id="contest-noentries" hidden>Nie ma jeszcze zgłoszeń – Twój zrzut może być pierwszy!</p>
+        </div>
+      </div>
+
+      <div class="empty-card" id="contest-none" hidden>
+        <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg></span>
+        <h2>Teraz nie ma konkursu</h2>
+        <p>Następny konkurs ogłosimy na naszym Discordzie i&nbsp;tutaj. Już teraz możesz wysyłać zrzuty do galerii graczy – przydadzą się do zgłoszenia.</p>
+        <div class="cta center"><a class="btn ghost" href="{{base}}/galeria">Zobacz galerię graczy</a></div>
+      </div>
+
+      <div class="contest-past" id="contest-past" hidden>
+        <h2>Poprzednie konkursy</h2>
+        <div class="contest-past-list" id="contest-past-list"></div>
+      </div>
+
+      <div class="contest-rules">
+        <h2>Jak to działa</h2>
+        <ol class="ref-steps">
+          <li><b>Wyślij zrzut do galerii</b><span>Zrób zrzut w&nbsp;grze (F2), w&nbsp;Hammer Launcherze otwórz Galerię i&nbsp;kliknij „Wyślij do galerii graczy”. Zespół go sprawdzi.</span></li>
+          <li><b>Połącz konto i&nbsp;zgłoś zrzut</b><span>Połącz konto Minecraft z&nbsp;Discordem w&nbsp;launcherze, zaloguj się tutaj i&nbsp;wybierz swój zrzut. Jedno konto – jeden zrzut.</span></li>
+          <li><b>Głosuj i&nbsp;wygrywaj</b><span>Każdy Discord z&nbsp;połączonym kontem ma jeden głos (można go zmienić do końca konkursu). Na swój zrzut głosować nie można.</span></li>
+        </ol>
+      </div>
+
+      <dialog class="gallery-view" id="contest-view" aria-label="Zrzut ekranu">
+        <figure><img id="contest-view-img" alt=""><figcaption id="contest-view-cap"></figcaption></figure>
+        <button class="gallery-close" type="button" id="contest-close" aria-label="Zamknij">×</button>
+      </dialog>
+    </div>
+  </section>

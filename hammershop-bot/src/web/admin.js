@@ -70,6 +70,15 @@
  *   DELETE community/ranking/<id>  a result out of the FPS ranking
  *   PUT    community/blocked/<mc>  { blocked: true | false, reason? } – shut an account out of uploads, reports and
  *                                invitations (or let it back in)
+ *   GET    contests              → „Konkursy” (Hammer Launcher's site – src/web/contests.js): { contests, places, maxDays, limits }
+ *   POST   contests              { title, description, start (ms | null = now), end (ms), prizes [days 1st, 2nd, 3rd], announce? }
+ *   PUT    contests/<id>         { title?, description?, start?, end?, prizes? } – not once the winners are confirmed
+ *   POST   contests/<id>/close   the voting ends now
+ *   POST   contests/<id>/winners { announce? } – the winners confirmed: the prizes go onto the winning entries' Minecraft
+ *                                accounts as Hammer+ codes (like /hammerplus grant, the code by DM); announce: the
+ *                                results posted on Discord
+ *   DELETE contests/<id>/entries/<entryId>   an entry out (its votes go with it)
+ *   DELETE contests/<id>          a contest that gave no prizes
  *
  * Every change must come from the panel itself (the Origin header is required and must be this site), and each one is
  * written to the bot's log channel with who did it (a message marked as read keeps that on itself: readBy, readAt).
@@ -86,6 +95,7 @@ const mail = require('../lib/mail');
 const roadmap = require('../lib/roadmap');
 const season = require('../lib/season');
 const community = require('./community');
+const contests = require('./contests');
 const contact = () => require('./contact'); // (it uses line / block from this file)
 
 const PREFIX = '/api/admin/';
@@ -310,6 +320,29 @@ function overview(h) {
 }
 
 /** „Społeczność” as the panel shows it – ?state= picks the gallery's list, ?q= searches the ranking. */
+// ───────────── „Konkursy” ─────────────
+const contestsJson = () => ({ contests: contests.adminList(), places: contests.PLACES, maxDays: contests.MAX_PRIZE_DAYS, limits: contests.LIMITS });
+const plDay = (ms) => {
+  const p = require('../lib/intl').dateParts(ms, 'en-GB', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+};
+const daysText = (n) => `${n} ${n === 1 ? 'dzień' : 'dni'}`;
+const prizeText = (prizes) => prizes.map((d, i) => (d ? `${i + 1}. miejsce ${daysText(d)}` : null)).filter(Boolean).join(', ') || 'bez nagród';
+/** The Discord post of a new contest (Polish – players read it). */
+const contestNews = (c) =>
+  [
+    c.description,
+    `**Nagrody:** ${c.prizes.map((d, i) => (d ? `${i + 1}. miejsce – ${daysText(d)} Hammer+` : null)).filter(Boolean).join(' · ') || 'chwała i miejsce w historii'}`,
+    `**Do kiedy:** ${plDay(c.end)}`,
+    'Zgłoś swój zrzut z galerii graczy i głosuj na stronie konkursu. Potrzebujesz konta Minecraft połączonego z Discordem w Hammer Launcherze.',
+  ].filter(Boolean).join('\n\n');
+/** The Discord post of the results. */
+const resultsNews = (c) =>
+  [
+    c.winners.map((w) => `**${w.place}. miejsce:** ${w.name || 'gracz'} – ${w.votes} ${w.votes === 1 ? 'głos' : w.votes % 10 >= 2 && w.votes % 10 <= 4 && (w.votes % 100 < 12 || w.votes % 100 > 14) ? 'głosy' : 'głosów'}${w.days ? ` · ${daysText(w.days)} Hammer+` : ''}`).join('\n'),
+    'Gratulacje! Nagrody są już na kontach Minecraft zwycięzców. Dziękujemy wszystkim za zrzuty i głosy.',
+  ].join('\n\n');
+
 function communityJson(url) {
   const state = ['pending', 'approved', 'rejected'].includes(url.searchParams.get('state')) ? url.searchParams.get('state') : 'pending';
   return { overview: community.overview(), gallery: { state, ...community.adminGallery(state) }, ranking: community.adminRanking(url.searchParams.get('q') ?? ''), blocked: community.blockedList() };
@@ -458,6 +491,7 @@ async function api(req, res, url, h) {
       return h.send(res, 200, { items: r.items.map(roadmapRow), sections: roadmap.SECTIONS, limits: roadmap.LIMITS, updatedAt: r.updatedAt, by, discord: h.roadmap.info() });
     }
     if (route === 'community') return h.send(res, 200, communityJson(url));
+    if (route === 'contests' && profile.launcher) return h.send(res, 200, contestsJson());
     // „Dziennik zmian” (src/web/activity.js): what changed since the page's revision – the panel and Hammer AI poll it
     if (route === 'activity') return h.send(res, 200, require('./activity').since(url.searchParams.get('since'), { owner, limit: Number(url.searchParams.get('limit')) || 50 }), { 'cache-control': 'no-store' });
     const pictureOf = /^community\/picture\/(g_[0-9a-f]{12})$/.exec(route);
@@ -642,6 +676,60 @@ async function api(req, res, url, h) {
       community.setBlocked(id, input.blocked === true, { by: user.id, reason: input.reason });
       await log(`${input.blocked === true ? '⛔ Zablokowano' : '✅ Odblokowano'} konto w społeczności launchera: ${id}`);
       return h.send(res, 200, communityJson(url));
+    }
+    return h.fail(res, 404, 'Nie znaleziono');
+  }
+
+  // „Konkursy”: the screenshot contest on /konkurs (src/web/contests.js).
+  if (head === 'contests' && profile.launcher) {
+    const [id, action, entryId] = String(arg ?? '').split('/');
+    const input = Object(body);
+    if (!id && method === 'POST') {
+      const c = contests.create(input, user.id);
+      await log(`🏆 Nowy konkurs na zrzut ekranu: **${c.title}** (${plDay(c.start)} – ${plDay(c.end)}, nagrody: ${prizeText(c.prizes)})`);
+      if (input.announce === true) {
+        const posted = await Promise.resolve(h.announce({ kind: 'news', title: `Konkurs na zrzut ekranu: ${c.title}`, body: contestNews(c), url: `${h.publicUrl()}/konkurs` })).catch(() => null);
+        if (posted?.url) {
+          c.announced = posted.url;
+          store.communitySave();
+        }
+      }
+      return h.send(res, 200, contestsJson());
+    }
+    const c = id ? contests.get(id) : null;
+    if (!c) return h.fail(res, 404, 'Nie ma takiego konkursu.');
+    if (!action && method === 'PUT') {
+      contests.update(id, input);
+      await log(`🏆 Zmieniono konkurs: **${c.title}**`);
+      return h.send(res, 200, contestsJson());
+    }
+    if (!action && method === 'DELETE') {
+      contests.remove(id);
+      await log(`🏆 Usunięto konkurs: **${c.title}**`);
+      return h.send(res, 200, contestsJson());
+    }
+    if (action === 'close' && method === 'POST') {
+      contests.close(id);
+      await log(`🏆 Zakończono głosowanie w konkursie **${c.title}**`);
+      return h.send(res, 200, contestsJson());
+    }
+    if (action === 'entries' && entryId && method === 'DELETE') {
+      const entry = contests.removeEntry(id, entryId);
+      await log(`🏆 Usunięto zgłoszenie z konkursu **${c.title}** (${require('./profiles').nameOf(entry.mc) || '?'})`);
+      return h.send(res, 200, contestsJson());
+    }
+    if (action === 'winners' && method === 'POST') {
+      const settled = await contests.settle(id, { by: user.id, grant: (prize) => h.contestPrize(prize) });
+      const lines = settled.winners.map((w) => `${w.place}. ${w.name || '?'} – ${w.votes} gł.${w.days ? (w.granted ? `, +${w.days} dni Hammer+` : `, nagroda NIE wydana: ${w.error ?? 'błąd'}`) : ''}`);
+      await log(`🏆 Wyniki konkursu **${settled.title}**${lines.length ? `:\n${lines.join('\n')}` : ': nikt nie dostał głosu'}`);
+      if (input.announce === true && settled.winners.length) {
+        const posted = await Promise.resolve(h.announce({ kind: 'news', title: `Wyniki konkursu: ${settled.title}`, body: resultsNews(settled), url: `${h.publicUrl()}/konkurs` })).catch(() => null);
+        if (posted?.url) {
+          settled.announced = posted.url;
+          store.communitySave();
+        }
+      }
+      return h.send(res, 200, contestsJson());
     }
     return h.fail(res, 404, 'Nie znaleziono');
   }

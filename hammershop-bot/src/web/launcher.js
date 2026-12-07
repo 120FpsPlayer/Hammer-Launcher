@@ -42,7 +42,15 @@
  *                         copy is Hammer-Launcher-Setup-<v>-hl<key>.exe) – with it, it counts from any network. `ticket`
  *                         is for the friend's „Potwierdź” when neither the key nor the download's address matched.
  *
- * And the community – session, friends, ranking, report, gallery: see src/web/community.js.
+ * And the community – session, friends, ranking, report, gallery: see src/web/community.js. Hammer Launcher's own site
+ * also has (with the same X-Hammer-Session header):
+ *
+ *   POST link/start       → { code, url, until } – linking the account to a Discord account on the website (the code
+ *                         works once, for 10 minutes); GET link → { linked, discord? }; DELETE link; POST playtime
+ *                         { minutes } – see src/web/profiles.js
+ *   GET contest           { active: false } | { active: true, id, title, description, start, ends, state, prize { first,
+ *                         second, third }, entries, url } – the screenshot contest that runs (or starts next) for the
+ *                         launcher's banner; public, no session – see src/web/contests.js
  *
  * Bearer = a Hammer+ code (src/lib/plus.js) in "Authorization: Bearer HP1.…": its signature and expiry are checked with
  * the configured key, and the account is the Minecraft UUID inside it. Without a key those endpoints answer 503.
@@ -60,6 +68,8 @@ const store = require('./store');
 const { stampAssets } = require('./stamp');
 const admin = require('./admin');
 const releases = require('./releases');
+const profiles = require('./profiles');
+const contests = require('./contests');
 const season = require('../lib/season');
 const community = require('./community');
 
@@ -340,7 +350,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, profileChanged = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -351,6 +361,15 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   if (limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
   // Friends, the FPS ranking, „Zgłoś błąd” and the gallery – with the launcher's session (src/web/community.js).
   if (await community.api(route, req, res, url, method, { send, fail, limited, jsonBody, minecraftProfile, bugReport, galleryAdded })) return;
+  // Linking to Discord, play time and the screenshot contest (Hammer Launcher's own site – src/web/profiles.js, contests.js).
+  if (profile.launcher) {
+    if (await profiles.launcherApi(route, req, res, url, method, { send, fail, limited, jsonBody, publicUrl, profileChanged })) return;
+    if (route === 'contest') {
+      if (method !== 'GET') return fail(res, 405, 'Niedozwolona metoda');
+      const contest = contests.launcherSummary(publicUrl());
+      return send(res, 200, contest ? { active: true, ...contest } : { active: false }, { 'cache-control': 'public, max-age=60' });
+    }
+  }
   if (!Object.hasOwn(ROUTES, route)) return fail(res, 404, 'Nie znaleziono');
   if (!ROUTES[route].includes(method)) return fail(res, 405, 'Niedozwolona metoda');
 

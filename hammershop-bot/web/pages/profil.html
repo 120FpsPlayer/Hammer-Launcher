@@ -1,0 +1,84 @@
+  <section class="page-top" aria-labelledby="page-h">
+    <div class="page-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Profil gracza</p>
+      <h1 id="page-h">Mój profil</h1>
+      <p class="sub">Twoje konta Minecraft, czas gry, wyniki testu FPS i&nbsp;zrzuty z&nbsp;galerii – w&nbsp;jednym miejscu. Inni gracze widzą tylko to, na co pozwolisz.</p>
+    </div>
+  </section>
+
+  <section class="section first" aria-label="Twój profil">
+    <div class="wrap profile-page" id="profile-page">
+      <p class="notice" id="profile-wait" role="status">Wczytuję Twój profil…</p>
+
+      <div class="empty-card" id="profile-out" hidden>
+        <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></span>
+        <h2>Zaloguj się, żeby zobaczyć swój profil</h2>
+        <p>Profil należy do Twojego konta Discord. Po zalogowaniu połączysz z&nbsp;nim swoje konta Minecraft – prosto z&nbsp;Hammer Launchera.</p>
+        <div class="cta center"><a class="btn primary" href="/api/shop/auth/start?next=profil"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg>Zaloguj się przez Discord</a></div>
+      </div>
+
+      <div class="profile-page" id="profile-in" hidden>
+        <div class="profile-me">
+          <span class="profile-avatar" id="profile-avatar" aria-hidden="true"></span>
+          <div class="profile-me-text">
+            <h2 id="profile-name">Gracz</h2>
+            <p class="profile-pills" id="profile-badges"></p>
+          </div>
+          <button class="btn small ghost" type="button" id="profile-logout">Wyloguj się</button>
+        </div>
+
+        <div class="profile-stats" aria-label="Twoje statystyki">
+          <div class="profile-stat"><span>Czas gry w&nbsp;launcherze</span><b id="profile-time">—</b></div>
+          <div class="profile-stat"><span>Najlepszy wynik FPS</span><b id="profile-fps">—</b><small id="profile-gpu"></small></div>
+          <div class="profile-stat"><span>Zrzuty w&nbsp;galerii</span><b id="profile-pics">0</b></div>
+          <div class="profile-stat"><span>Znajomi w&nbsp;launcherze</span><b id="profile-friends">0</b></div>
+        </div>
+
+        <div class="profile-grid">
+          <div class="profile-card">
+            <div class="profile-card-head"><h2>Połączone konta Minecraft</h2><span class="muted small" id="profile-count"></span></div>
+            <ul class="profile-accounts" id="profile-accounts"></ul>
+            <div class="profile-how" id="profile-how">
+              <p><b id="profile-how-title">Połącz swoje konto Minecraft</b></p>
+              <ol>
+                <li>Otwórz Hammer Launcher i&nbsp;zaloguj się kontem Minecraft.</li>
+                <li>W&nbsp;ustawieniach konta kliknij „Połącz z&nbsp;Discordem” – otworzy się nasza strona.</li>
+                <li>Zaloguj się tym samym Discordem i&nbsp;potwierdź. Link działa 10 minut.</li>
+              </ol>
+              <p class="muted small">Do jednego Discorda połączysz najwyżej 3 konta Minecraft. Konto Minecraft może mieć tylko jeden Discord.</p>
+            </div>
+          </div>
+
+          <form class="profile-card profile-form" id="profile-form" novalidate>
+            <h2>O&nbsp;mnie i&nbsp;prywatność</h2>
+            <label class="stack tight" for="profile-about">
+              <span class="soft small">O&nbsp;mnie – kilka słów dla innych graczy (bez linków)</span>
+              <textarea id="profile-about" maxlength="200" rows="3" placeholder="Np. gram głównie na survivalu, szukam ekipy na budowanie."></textarea>
+            </label>
+            <p class="profile-left" id="profile-about-left" aria-live="polite">200 znaków zostało</p>
+            <label class="switch-row" for="profile-public">
+              <input type="checkbox" id="profile-public" role="switch">
+              <span><b>Profil publiczny</b><small>Inni zobaczą Twój profil pod adresem z&nbsp;nickiem Minecraft.</small></span>
+            </label>
+            <label class="switch-row" for="profile-discord">
+              <input type="checkbox" id="profile-discord" role="switch">
+              <span><b>Pokaż mój Discord publicznie</b><small>Na profilu pojawi się Twoja nazwa z&nbsp;Discorda.</small></span>
+            </label>
+            <p class="notice bad" id="profile-error" role="alert" hidden></p>
+            <div><button class="btn primary" type="submit" id="profile-save">Zapisz</button></div>
+          </form>
+        </div>
+
+        <div class="profile-card" id="profile-prizes" hidden>
+          <h2>Nagrody z&nbsp;konkursów</h2>
+          <ul class="profile-prize-list" id="profile-prize-list"></ul>
+        </div>
+
+        <div class="profile-shots" id="profile-shots" hidden>
+          <h2>Twoje zrzuty w&nbsp;galerii</h2>
+          <div class="profile-shot-grid" id="profile-shot-grid"></div>
+        </div>
+      </div>
+    </div>
+  </section>

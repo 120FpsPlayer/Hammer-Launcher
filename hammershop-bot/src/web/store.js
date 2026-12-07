@@ -791,7 +791,7 @@ function backupBeforeStart(now = Date.now()) {
  * The website's part of „Start od zera”: what the test weeks left goes – every statistic (as „Wyzeruj statystyki”),
  * the orders, „Zaproś znajomego” (links, who referred whom, rewards, balances), the contact form's messages, the
  * Hammer+ cloud copies, the capes and cosmetics, the launcher's community (friends, the FPS ranking, bug reports, the
- * gallery and its pictures' entries), and every account and session (everybody signs in again – the owner too). What the owner set up stays: news, the alert bar, the releases and their files, the Hammer+ price list, the
+ * gallery and its pictures' entries, the profiles' links, play time and the screenshot contests), and every account and session (everybody signs in again – the owner too). What the owner set up stays: news, the alert bar, the releases and their files, the Hammer+ price list, the
  * roadmap, the announcements' history. Written to the disk at once. → how many of each there were.
  */
 function startOver() {
@@ -909,6 +909,11 @@ Object.assign(module.exports, { getPremiere, setPremiere });
  *   links      { mc: discordUserId } – who confirmed on Discord that a launcher account is theirs (bug reports)
  *   gallery    [{ id, mc, name, title, file, width, height, state ('pending'|'approved'|'rejected'), at, … }]
  *   blocked    { mc: { at, by, reason } } – accounts the team shut out of the community (uploads, reports, invites)
+ *   accounts   { mc: { discord, name, at } } – the player profiles' links: a Minecraft account proven in the launcher,
+ *              confirmed with the website's Discord sign-in (src/web/profiles.js – up to 3 per Discord account)
+ *   profiles   { discordUserId: { about, public, showDiscord, updatedAt } } – „O mnie” and the profile's switches
+ *   playtime   { mc: { total, day, today } } – minutes of play the launcher reported (today: on that UTC day)
+ *   contests   [{ id, title, …, entries, votes, winners }] – „Konkurs na zrzut ekranu” (src/web/contests.js)
  * } – the key is there once anybody used any of it. Pictures of the gallery are files in data/gallery/.
  */
 const community = () => (state.community ??= {});
@@ -922,10 +927,12 @@ function communitySecret() {
 }
 /** One part of the community (created empty the first time): community.<key>. */
 const communityPart = (key, empty) => (community()[key] ??= empty());
+/** One part of the community, only read: community.<key> | null – nothing is created. */
+const communityPeek = (key) => state.community?.[key] ?? null;
 /** Written soon (a change somebody asked for) / a bit later (counters, „last seen”). */
 const communitySave = () => save();
 const communitySaveLater = () => saveLater();
-Object.assign(module.exports, { communitySecret, communityPart, communitySave, communitySaveLater });
+Object.assign(module.exports, { communitySecret, communityPart, communityPeek, communitySave, communitySaveLater });
 // ── „Status usług” (src/web/status.js): the outside services Hammer Launcher depends on, checked every few minutes ──
 /*
  * status = { updatedAt (ms – the last counted round),

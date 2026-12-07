@@ -1,7 +1,8 @@
 /* One script for all the launcher's pages (web/pages/, put together by src/web/pages.js). Every part starts only when
    the page has its elements: the header (who is signed in, the menu on small screens), the download buttons (after a
    Discord sign-in), the news, Hammer+ bought by card and „Twoje kody”, „Zaproś znajomego”, the contact form, the
-   partners' „Kopiuj IP”, the FPS ranking, the players' gallery and „Status usług” (/status). At the end: the look (scroll reveal, the feature tabs and clips, the three parts of the
+   partners' „Kopiuj IP”, the FPS ranking, the players' gallery, „Status usług” (/status), the player profiles (/profil,
+   /profil/polacz) and the screenshot contest (/konkurs). At the end: the look (scroll reveal, the feature tabs and clips, the three parts of the
    Funkcje page, 3D, the theme deck). */
 (function () {
   'use strict';
@@ -941,6 +942,19 @@
     who.textContent = '';
     if (session.user.avatar) who.appendChild(el('img', { src: session.user.avatar, alt: '', referrerpolicy: 'no-referrer' }));
     who.appendChild(el('span', { text: session.user.name || session.user.username || '' }));
+    // Hammer Launcher's own site: the name leads to „Mój profil” (signing out is a button there).
+    var profileLink = document.querySelector('a.nav-profile');
+    if (profileLink) {
+      var openProfile = function () { location.href = profileLink.getAttribute('href'); };
+      who.setAttribute('role', 'link');
+      who.setAttribute('tabindex', '0');
+      who.setAttribute('title', 'Mój profil');
+      who.classList.add('who-link');
+      if (PAGE === 'profil') who.setAttribute('aria-current', 'page');
+      who.addEventListener('click', openProfile);
+      who.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); openProfile(); } });
+      return;
+    }
     // The name is also the way out – on a shared computer the codes and the referral link must not stay open for a month.
     who.setAttribute('role', 'button');
     who.setAttribute('tabindex', '0');
@@ -1381,6 +1395,414 @@
     };
     galleryMore.addEventListener('click', loadGallery);
     loadGallery();
+  }
+
+  // ── Player profiles: „Mój profil” (/profil), linking an account (/profil/polacz) – src/web/profiles.js ──
+  var hoursText = function (minutes) {
+    if (!minutes) return '—';
+    if (minutes < 60) return minutes + ' min';
+    return Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + (minutes % 60) + ' min' : '');
+  };
+  var dayText = function (ms) { try { return new Date(ms).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
+  /** The Minecraft head: the skin twice (the face and the hat layer), cut out by .mc-head's CSS. */
+  var mcHead = function (mc, big) {
+    var src = '/api/profile/skin/' + mc;
+    return el('span', { class: 'mc-head' + (big ? ' big' : ''), 'aria-hidden': 'true' }, [el('img', { src: src, alt: '', decoding: 'async' }), el('img', { class: 'hat', src: src, alt: '', decoding: 'async' })]);
+  };
+  var avatarInto = function (box, url) {
+    box.textContent = '';
+    if (httpsOnly(url)) box.appendChild(el('img', { src: url, alt: '', referrerpolicy: 'no-referrer' }));
+    else box.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>';
+  };
+  var pill = function (text, kind, icon) {
+    var node = el('span', { class: 'pill' + (kind ? ' ' + kind : '') });
+    if (icon) node.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-' + icon + '"/></svg>';
+    node.appendChild(document.createTextNode(text));
+    return node;
+  };
+  var signOut = function () {
+    post('/api/shop/logout', {}).then(function () { location.href = '/'; }, function () { toast('Nie udało się wylogować. Spróbuj ponownie.', true); });
+  };
+
+  var profileBox = $('profile-page');
+  if (profileBox) {
+    var profileData = null;
+    var aboutBox = $('profile-about');
+    var aboutLeft = function () {
+      var max = (profileData && profileData.limits && profileData.limits.about) || 200;
+      var left = max - aboutBox.value.length;
+      $('profile-about-left').textContent = left >= 0 ? left + ' ' + pl(left, 'znak został', 'znaki zostały', 'znaków zostało') : 'Za długo o ' + -left + ' ' + pl(-left, 'znak', 'znaki', 'znaków');
+      $('profile-about-left').classList.toggle('bad', left < 0);
+    };
+    var showProfile = function (data, keepForm) {
+      profileData = data;
+      $('profile-wait').hidden = true;
+      $('profile-out').hidden = true;
+      $('profile-in').hidden = false;
+      avatarInto($('profile-avatar'), data.user.avatar);
+      $('profile-name').textContent = data.user.name || 'Gracz';
+      var badges = $('profile-badges');
+      badges.textContent = '';
+      var plusOn = data.accounts.some(function (a) { return a.plus; });
+      if (plusOn) badges.appendChild(pill('Hammer+', 'gold', 'crown'));
+      if (data.totals.wins) badges.appendChild(pill(data.totals.wins === 1 ? 'Zwycięzca konkursu' : 'Zwycięstwa w konkursach: ' + data.totals.wins, '', 'spark'));
+      if (data.totals.fps) badges.appendChild(pill('W rankingu FPS', '', 'gauge'));
+      if (!data.accounts.length) badges.appendChild(pill('Bez połączonego konta', ''));
+      badges.hidden = !badges.children.length;
+      // the numbers of all the linked accounts together
+      $('profile-time').textContent = hoursText(data.totals.playtime);
+      $('profile-fps').textContent = data.totals.fps ? data.totals.fps.avg + ' FPS' : '—';
+      $('profile-gpu').textContent = data.totals.fps ? data.totals.fps.gpu || '' : '';
+      $('profile-pics').textContent = String(data.totals.pictures);
+      $('profile-friends').textContent = String(data.totals.friends);
+      // the accounts
+      var list = $('profile-accounts');
+      list.textContent = '';
+      data.accounts.forEach(function (a) {
+        var info = el('div', { class: 'profile-account-text' }, [el('b', { text: a.name || 'gracz' })]);
+        var line = [];
+        if (a.plus) line.push(a.plus.until ? 'Hammer+ do ' + dayText(a.plus.until) : 'Hammer+ na zawsze');
+        line.push('czas gry: ' + hoursText(a.stats.playtime));
+        if (a.stats.fps) line.push('FPS: ' + a.stats.fps.avg);
+        info.appendChild(el('small', { text: line.join(' · ') }));
+        if (a.blocked) info.appendChild(el('small', { class: 'bad', text: 'Konto zablokowane w społeczności – nie ma profilu publicznego.' }));
+        var acts = el('div', { class: 'acts' });
+        if (data.settings.public && !a.blocked) acts.appendChild(el('a', { class: 'btn small ghost', href: '/u/' + encodeURIComponent(a.name) }, ['Profil publiczny']));
+        var off = el('button', { class: 'btn small ghost', type: 'button' }, ['Odłącz']);
+        off.addEventListener('click', function () {
+          if (!window.confirm('Odłączyć konto ' + a.name + ' od Twojego Discorda? Połączysz je znowu z Hammer Launchera.')) return;
+          off.disabled = true;
+          api('/api/profile/accounts/' + a.mc, { method: 'DELETE', headers: { accept: 'application/json' } }).then(function (next) {
+            toast('Odłączono konto ' + a.name + '.');
+            showProfile(next, true);
+          }, function (err) { off.disabled = false; toast(err.message, true); });
+        });
+        acts.appendChild(off);
+        list.appendChild(el('li', { class: 'profile-account' }, [mcHead(a.mc), info, acts]));
+      });
+      $('profile-count').textContent = data.accounts.length + ' z ' + data.max;
+      $('profile-how').hidden = data.accounts.length >= data.max;
+      $('profile-how-title').textContent = data.accounts.length ? 'Masz jeszcze jedno konto? Połącz je tak samo' : 'Połącz swoje konto Minecraft';
+      // the form – not when only the accounts changed (what is being typed stays)
+      if (!keepForm) {
+        aboutBox.value = data.settings.about || '';
+        $('profile-public').checked = data.settings.public;
+        $('profile-discord').checked = data.settings.showDiscord;
+        aboutLeft();
+      }
+      // contest prizes
+      var prizes = $('profile-prize-list');
+      prizes.textContent = '';
+      (data.prizes || []).forEach(function (p) {
+        var item = el('li', { class: 'profile-prize' }, [
+          el('b', { text: p.place + '. miejsce – ' + p.title }),
+          el('small', { text: '+' + p.days + ' ' + dayWord(p.days) + ' Hammer+ na koncie ' + (p.name || 'Minecraft') + (p.until === 0 ? ' · Hammer+ na zawsze' : p.until ? ' · ważny do ' + dayText(p.until) : !p.granted ? ' · nagroda czeka na wydanie' : ' · wygasł') }),
+        ]);
+        if (p.code) {
+          var codeBox = el('div', { class: 'ref-link' }, [el('input', { type: 'text', readonly: 'readonly', value: p.code, 'aria-label': 'Kod Hammer+', spellcheck: 'false' })]);
+          var copy = el('button', { class: 'btn small gold', type: 'button' }, ['Kopiuj kod']);
+          copy.addEventListener('click', function () {
+            var input = codeBox.querySelector('input');
+            copyText(p.code, function () { toast('Kod skopiowany. Wklej go w Hammer Launcherze: Hammer+ → „Mam kod”.'); }, function () { input.select(); toast('Zaznaczyłem kod – skopiuj go (Ctrl+C).'); });
+          });
+          codeBox.appendChild(copy);
+          item.appendChild(codeBox);
+        }
+        prizes.appendChild(item);
+      });
+      $('profile-prizes').hidden = !prizes.children.length;
+      // screenshots
+      var grid = $('profile-shot-grid');
+      grid.textContent = '';
+      (data.pictures || []).forEach(function (p) {
+        grid.appendChild(el('a', { class: 'profile-shot', href: p.url, target: '_blank', rel: 'noopener' }, [
+          el('img', { src: p.url, alt: p.title, loading: 'lazy', width: String(p.width || 16), height: String(p.height || 9) }),
+          el('span', { text: p.title + (data.accounts.length > 1 ? ' · ' + p.name : '') }),
+        ]));
+      });
+      $('profile-shots').hidden = !grid.children.length;
+    };
+    api('/api/profile/me').then(function (data) {
+      if (data.user) return showProfile(data);
+      $('profile-wait').hidden = true;
+      $('profile-out').hidden = false;
+    }, function (err) {
+      $('profile-wait').hidden = true;
+      if (err.status === 401) $('profile-out').hidden = false;
+      else {
+        $('profile-wait').hidden = false;
+        $('profile-wait').className = 'notice bad';
+        $('profile-wait').textContent = err.message;
+      }
+    });
+    aboutBox.addEventListener('input', aboutLeft);
+    $('profile-logout').addEventListener('click', function () { if (window.confirm('Wylogować się z ' + location.host + '?')) signOut(); });
+    $('profile-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var save = $('profile-save');
+      var error = $('profile-error');
+      error.hidden = true;
+      save.disabled = true;
+      api('/api/profile/me', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ about: aboutBox.value, public: $('profile-public').checked, showDiscord: $('profile-discord').checked }),
+      }).then(function (data) {
+        save.disabled = false;
+        showProfile(data);
+        toast('Zapisano profil.');
+      }, function (err) {
+        save.disabled = false;
+        error.textContent = err.message;
+        error.hidden = false;
+      });
+    });
+  }
+
+  var linkBox = $('link-page');
+  if (linkBox) {
+    var linkCode = String(params.get('kod') || '').trim().toLowerCase();
+    var codeOk = /^[a-hjkmnp-z2-9]{12}$/.test(linkCode);
+    var linkStep = function (which) {
+      ['link-wait', 'link-out', 'link-ask', 'link-done', 'link-bad'].forEach(function (id) { $(id).hidden = id !== which; });
+    };
+    var linkBad = function (message) {
+      $('link-bad-text').textContent = message;
+      linkStep('link-bad');
+    };
+    // Signing in comes back to this page – with the code (the server checks it: src/web/server.js authStart).
+    var signInHref = '/api/shop/auth/start?next=polacz' + (codeOk ? '&kod=' + linkCode : '');
+    $('link-login').href = signInHref;
+    if ($('login')) $('login').href = signInHref;
+    var linkTimer = null;
+    var showLeft = function (until) {
+      clearInterval(linkTimer);
+      var tick = function () {
+        var left = Math.max(0, Math.round((until - Date.now()) / 60000));
+        $('link-left').textContent = left > 0 ? left + ' min' : 'chwilę';
+      };
+      tick();
+      linkTimer = setInterval(tick, 15000);
+    };
+    if (!codeOk) linkBad('W tym adresie nie ma kodu połączenia albo jest niepełny. W Hammer Launcherze kliknij „Połącz z Discordem” – otworzy się właściwy link.');
+    else {
+      api('/api/profile/link?kod=' + linkCode).then(function (data) {
+        if (!data.signedIn) return linkStep('link-out');
+        if (data.state !== 'ok') return linkBad(data.message || 'Ten link do połączenia nie działa.');
+        if (data.already) {
+          $('link-done-text').textContent = 'Konto ' + data.account.name + ' jest już połączone z Twoim Discordem.';
+          return linkStep('link-done');
+        }
+        var headBox = $('link-mc-head');
+        headBox.textContent = '';
+        headBox.appendChild(mcHead(data.account.mc, true));
+        avatarInto($('link-avatar'), data.you.avatar);
+        $('link-mc').textContent = data.account.name || 'gracz';
+        $('link-you').textContent = data.you.name || 'Discord';
+        $('link-moving').hidden = !data.moving;
+        $('link-full').hidden = !data.full;
+        showLeft(data.until);
+        linkStep('link-ask');
+      }, function (err) { linkBad(err.message); });
+      $('link-yes').addEventListener('click', function () {
+        var yes = $('link-yes');
+        var error = $('link-error');
+        error.hidden = true;
+        yes.disabled = true;
+        post('/api/profile/link', { kod: linkCode }).then(function (done) {
+          clearInterval(linkTimer);
+          $('link-done-text').textContent = 'Gotowe! Konto ' + done.linked.name + ' jest połączone z Twoim Discordem' + (done.moved ? ' (przenieśliśmy je z innego Discorda).' : '.');
+          linkStep('link-done');
+        }, function (err) {
+          yes.disabled = false;
+          if (err.status === 410) return linkBad(err.message);
+          error.textContent = err.message;
+          error.hidden = false;
+        });
+      });
+    }
+  }
+
+  // ── „Konkurs na zrzut ekranu” (/konkurs) – src/web/contests.js ──
+  var contestBox = $('contest-page');
+  if (contestBox) {
+    var contestNow = null;
+    var contestClock = null;
+    var contestView = $('contest-view');
+    var votesText = function (n) { return n + ' ' + pl(n, 'głos', 'głosy', 'głosów'); };
+    var leftText = function (ms) {
+      var s = Math.max(0, Math.floor(ms / 1000));
+      var d = Math.floor(s / 86400);
+      var h = Math.floor((s % 86400) / 3600);
+      var m = Math.floor((s % 3600) / 60);
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+      return (d ? d + ' ' + dayWord(d) + ' ' : '') + pad(h) + ':' + pad(m) + ':' + pad(s % 60);
+    };
+    var whenText = function (ms) { try { return new Date(ms).toLocaleString('pl-PL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+    var zoom = function (e) {
+      $('contest-view-img').src = e.url;
+      $('contest-view-img').alt = e.title;
+      $('contest-view-cap').textContent = '';
+      $('contest-view-cap').appendChild(el('b', { text: e.title }));
+      $('contest-view-cap').appendChild(document.createTextNode(' · ' + (e.name || 'gracz') + (typeof e.votes === 'number' ? ' · ' + votesText(e.votes) : '')));
+      if (contestView.showModal) contestView.showModal();
+    };
+    $('contest-close').addEventListener('click', function () { contestView.close(); });
+    contestView.addEventListener('click', function (event) { if (event.target === contestView) contestView.close(); });
+
+    var contestSend = function (request, done) {
+      return request.then(function (data) { if (done) toast(done); showContest(data); }, function (err) { toast(err.message, true); loadContest(); });
+    };
+    var vote = function (c, entry) { return contestSend(post('/api/contest/vote', { contest: c.id, entry: entry ? entry.id : null }), entry ? 'Oddano głos na „' + entry.title + '”.' : 'Cofnięto głos.'); };
+
+    var tick = function () {
+      var c = contestNow;
+      if (!c) return;
+      var target = c.state === 'upcoming' ? c.start : c.end;
+      if (c.state === 'running' || c.state === 'upcoming') {
+        var left = target - Date.now();
+        $('contest-clock-label').textContent = c.state === 'upcoming' ? 'Start za' : 'Do końca głosowania';
+        $('contest-clock').textContent = leftText(left);
+        if (left <= 0) { clearInterval(contestClock); contestClock = null; setTimeout(loadContest, 1500); }
+      } else {
+        $('contest-clock-label').textContent = 'Zakończony';
+        $('contest-clock').textContent = whenText(c.end);
+      }
+    };
+
+    var showMe = function (c, me) {
+      var box = $('contest-me');
+      box.textContent = '';
+      var say = function (text, cls) { box.appendChild(el('p', { class: cls || 'soft', text: text })); };
+      if (c.state === 'settled' || c.state === 'ended') {
+        say(c.state === 'settled' ? 'Konkurs rozstrzygnięty – dzięki za wszystkie zrzuty i głosy!' : 'Głosowanie zakończone. Zwycięzców ogłosimy wkrótce.');
+        return;
+      }
+      if (!me) {
+        say(c.state === 'upcoming' ? 'Zaloguj się przez Discord – gdy konkurs ruszy, zgłosisz swój zrzut i zagłosujesz.' : 'Zaloguj się przez Discord, żeby zgłosić swój zrzut i głosować.');
+        box.appendChild(el('div', {}, [el('a', { class: 'btn primary', href: '/api/shop/auth/start?next=konkurs' }, ['Zaloguj się przez Discord'])]));
+        return;
+      }
+      if (!me.linked) {
+        say('Żeby głosować i zgłosić zrzut, połącz swoje konto Minecraft z Discordem: w Hammer Launcherze kliknij „Połącz z Discordem” i potwierdź na stronie.');
+        box.appendChild(el('div', {}, [el('a', { class: 'btn ghost', href: '/profil' }, ['Przejdź do „Mój profil”'])]));
+        return;
+      }
+      if (c.state === 'upcoming') { say('Konkurs jeszcze się nie zaczął – wróć, gdy ruszy, i zgłoś swój najlepszy zrzut.'); return; }
+      if (me.entered.length) say('Twoje zgłoszenie: ' + me.entered.join(', ') + '. Powodzenia!', 'notice ok');
+      if (me.pictures.length) {
+        box.appendChild(el('h3', { text: me.entered.length ? 'Zgłoś zrzut z innego konta' : 'Wybierz swój zrzut do konkursu' }));
+        var picks = el('div', { class: 'contest-picks' });
+        me.pictures.forEach(function (p) {
+          var b = el('button', { type: 'button', class: 'contest-pick', 'aria-label': 'Zgłoś „' + p.title + '”' }, [
+            el('img', { src: p.url, alt: '', loading: 'lazy' }),
+            el('span', {}, [el('b', { text: p.title }), el('small', { text: p.name })]),
+          ]);
+          b.addEventListener('click', function () {
+            if (!window.confirm('Zgłosić „' + p.title + '” (konto ' + p.name + ') do konkursu? Jedno konto może mieć jedno zgłoszenie.')) return;
+            b.disabled = true;
+            contestSend(post('/api/contest/entry', { contest: c.id, picture: p.id }), 'Zgłoszono „' + p.title + '”. Powodzenia!');
+          });
+          picks.appendChild(b);
+        });
+        box.appendChild(picks);
+      } else if (!me.entered.length) {
+        say('Nie masz jeszcze zatwierdzonych zrzutów w galerii. W Hammer Launcherze otwórz Galerię i kliknij „Wyślij do galerii graczy” – gdy zespół go zatwierdzi, zgłosisz go tutaj.');
+      }
+      say(me.vote ? 'Twój głos jest oddany – możesz go zmienić do końca konkursu.' : 'Masz jeden głos – kliknij „Głosuj” pod zrzutem, który podoba Ci się najbardziej.', 'muted small');
+    };
+
+    var showContest = function (data) {
+      $('contest-wait').hidden = true;
+      var c = data.current;
+      contestNow = c;
+      $('contest-now').hidden = !c;
+      $('contest-none').hidden = Boolean(c);
+      if (c) {
+        var labels = { running: ['Trwa', 'ok'], upcoming: ['Wkrótce', 'gold'], ended: ['Głosowanie zakończone', 'warn'], settled: ['Wyniki', 'gold'] };
+        $('contest-state').textContent = labels[c.state][0];
+        $('contest-state').className = 'pill ' + labels[c.state][1];
+        $('contest-title').textContent = c.title;
+        $('contest-desc').textContent = c.description || '';
+        var prizes = $('contest-prizes');
+        prizes.textContent = '';
+        [c.prize.first, c.prize.second, c.prize.third].forEach(function (d, i) {
+          if (d) prizes.appendChild(el('li', {}, [el('span', { class: 'contest-place p' + (i + 1), text: String(i + 1) }), el('span', {}, [el('b', { text: '+' + d + ' ' + dayWord(d) }), ' Hammer+'])]));
+        });
+        prizes.hidden = !prizes.children.length;
+        showMe(c, data.me);
+        // the winners
+        var winners = $('contest-winner-list');
+        winners.textContent = '';
+        c.winners.forEach(function (w) {
+          var card = el('li', { class: 'contest-winner p' + w.place }, [el('span', { class: 'contest-place p' + w.place, text: String(w.place) })]);
+          if (w.url) {
+            var pic = el('button', { type: 'button', class: 'contest-zoom', 'aria-label': 'Powiększ „' + (w.title || 'zrzut') + '”' }, [el('img', { src: w.url, alt: w.title || '', loading: 'lazy' })]);
+            pic.addEventListener('click', function () { zoom({ url: w.url, title: w.title || 'Zrzut', name: w.name, votes: w.votes }); });
+            card.appendChild(pic);
+          }
+          card.appendChild(el('div', { class: 'contest-winner-text' }, [el('b', { text: w.name }), el('small', { text: (w.title ? '„' + w.title + '” · ' : '') + votesText(w.votes) + (w.days ? ' · +' + w.days + ' ' + dayWord(w.days) + ' Hammer+' : '') })]));
+          winners.appendChild(card);
+        });
+        $('contest-winners').hidden = !winners.children.length;
+        // the entries
+        var grid = $('contest-entries');
+        grid.textContent = '';
+        var canVote = c.state === 'running' && data.me && data.me.canVote;
+        c.entries.forEach(function (e) {
+          var pic = el('button', { type: 'button', class: 'contest-zoom', 'aria-label': 'Powiększ „' + e.title + '”' }, [el('img', { src: e.url, alt: e.title, loading: 'lazy', width: String(e.width || 16), height: String(e.height || 9) })]);
+          pic.addEventListener('click', function () { zoom(e); });
+          var side = el('div', { class: 'contest-entry-act' });
+          if (e.mine) {
+            side.appendChild(el('span', { class: 'pill', text: 'Twój zrzut' }));
+            if (c.state === 'running') {
+              var out = el('button', { type: 'button', class: 'btn small ghost' }, ['Wycofaj']);
+              out.addEventListener('click', function () {
+                if (!window.confirm('Wycofać „' + e.title + '” z konkursu? Głosy na ten zrzut przepadną.')) return;
+                out.disabled = true;
+                contestSend(api('/api/contest/entry?contest=' + encodeURIComponent(c.id) + '&entry=' + encodeURIComponent(e.id), { method: 'DELETE', headers: { accept: 'application/json' } }), 'Wycofano zgłoszenie.');
+              });
+              side.appendChild(out);
+            }
+          } else if (canVote) {
+            var b = el('button', { type: 'button', class: 'btn small ' + (e.voted ? 'gold' : 'ghost'), 'aria-pressed': e.voted ? 'true' : 'false' }, [e.voted ? 'Twój głos ✓' : 'Głosuj']);
+            if (e.voted) b.setAttribute('title', 'Kliknij, żeby cofnąć głos');
+            b.addEventListener('click', function () { b.disabled = true; vote(c, e.voted ? null : e); });
+            side.appendChild(b);
+          }
+          grid.appendChild(el('article', { class: 'contest-entry' + (e.voted ? ' voted' : '') }, [
+            pic,
+            el('div', { class: 'contest-entry-body' }, [
+              el('div', { class: 'contest-entry-text' }, [el('b', { text: e.title }), el('small', { text: e.name + ' · ' + votesText(e.votes) })]),
+              side,
+            ]),
+          ]));
+        });
+        $('contest-entries-title').textContent = c.state === 'settled' ? 'Wszystkie zgłoszenia' : 'Zgłoszone zrzuty';
+        var none = $('contest-noentries');
+        none.textContent = c.state === 'upcoming' ? 'Zgłoszenia ruszą razem z konkursem.' : c.state === 'running' ? 'Nie ma jeszcze zgłoszeń – Twój zrzut może być pierwszy!' : 'W tym konkursie nie było zgłoszeń.';
+        none.hidden = c.entries.length > 0;
+        tick();
+        if (!contestClock && (c.state === 'running' || c.state === 'upcoming')) contestClock = setInterval(tick, 1000);
+      }
+      // past contests
+      var past = $('contest-past-list');
+      past.textContent = '';
+      data.past.forEach(function (x) {
+        var names = x.winners.map(function (w) { return w.place + '. ' + w.name + ' (' + votesText(w.votes) + ')'; }).join(' · ');
+        past.appendChild(el('div', { class: 'contest-past-item' }, [el('b', { text: x.title }), el('small', { text: 'Zakończony ' + dayText(x.end) + (names ? ' · ' + names : ' · bez zwycięzców') })]));
+      });
+      $('contest-past').hidden = !past.children.length;
+    };
+    var loadContest = function () {
+      return api('/api/contest').then(showContest, function (err) {
+        $('contest-wait').className = 'notice bad';
+        $('contest-wait').textContent = err.message;
+        $('contest-wait').hidden = false;
+      });
+    };
+    loadContest();
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && contestNow && contestNow.state === 'running') loadContest(); });
   }
 
   // ── „Wygląd po Twojemu”: a 3D deck of the launcher's themes – the chosen one in front, the rest turned away ──

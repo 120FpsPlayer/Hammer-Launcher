@@ -1,0 +1,44 @@
+  <section class="section first" aria-labelledby="page-h">
+    <div class="wrap">
+      <div class="link-box" id="link-page">
+        <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Połącz konta</p>
+        <h1 id="page-h">Połącz konto Minecraft z&nbsp;Discordem</h1>
+
+        <p class="notice" id="link-wait" role="status">Sprawdzam link…</p>
+
+        <div class="stack link-state" id="link-out" hidden>
+          <p class="soft">Żeby połączyć konto Minecraft z&nbsp;Hammer Launchera, zaloguj się przez Discord. Potem wrócisz tutaj i&nbsp;potwierdzisz połączenie.</p>
+          <div class="link-actions"><a class="btn primary big" id="link-login" href="/api/shop/auth/start?next=polacz"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg>Zaloguj się przez Discord</a></div>
+        </div>
+
+        <div class="stack link-state" id="link-ask" hidden>
+          <div class="link-pair">
+            <span id="link-mc-head"></span>
+            <span class="link-plus" aria-hidden="true">+</span>
+            <span class="profile-avatar big" id="link-avatar" aria-hidden="true"></span>
+          </div>
+          <p class="link-question">Połączyć konto Minecraft <b id="link-mc">gracz</b> z&nbsp;Twoim Discordem <b id="link-you">Discord</b>?</p>
+          <p class="notice warn" id="link-moving" hidden>To konto Minecraft jest teraz połączone z&nbsp;innym Discordem. Po potwierdzeniu przeniesiemy je na Twój.</p>
+          <p class="notice warn" id="link-full" hidden>Masz już 3 połączone konta Minecraft – to limit. Odłącz jedno w&nbsp;<a href="/profil" target="_blank" rel="noopener">Mój profil</a> i&nbsp;wróć tutaj (link działa jeszcze <span id="link-left">kilka minut</span>).</p>
+          <p class="notice bad" id="link-error" role="alert" hidden></p>
+          <div class="link-actions">
+            <button class="btn primary big" type="button" id="link-yes">Tak, połącz</button>
+            <a class="btn ghost big" href="/profil">Anuluj</a>
+          </div>
+          <p class="muted small">Inni gracze nie zobaczą Twojego Discorda, dopóki sam na to nie pozwolisz w&nbsp;„Mój profil”.</p>
+        </div>
+
+        <div class="stack link-state" id="link-done" hidden>
+          <p class="notice ok" id="link-done-text" role="status">Gotowe! Konto jest połączone z&nbsp;Twoim Discordem.</p>
+          <p class="soft">Możesz wrócić do Hammer Launchera – zobaczy połączenie po odświeżeniu.</p>
+          <div class="link-actions"><a class="btn primary big" href="/profil">Zobacz mój profil</a></div>
+        </div>
+
+        <div class="stack link-state" id="link-bad" hidden>
+          <p class="notice bad" id="link-bad-text" role="alert">Ten link do połączenia nie działa.</p>
+          <p class="soft">W&nbsp;Hammer Launcherze kliknij jeszcze raz „Połącz z&nbsp;Discordem” – dostaniesz nowy link.</p>
+          <div class="link-actions"><a class="btn ghost big" href="/profil">Przejdź do „Mój profil”</a></div>
+        </div>
+      </div>
+    </div>
+  </section>

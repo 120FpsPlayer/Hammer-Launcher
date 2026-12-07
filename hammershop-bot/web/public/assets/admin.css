@@ -1,7 +1,7 @@
 /* The admin panel only – the shared look is in site.css. This file is loaded by /admin alone, so what it changes in the
    shared pieces (cards, buttons, fields, tables…) changes them here and nowhere else. */
 :root {
-  --max: 1240px; /* a little wider than the public pages: twelve tabs on one line from 1280 px, roomier forms */
+  --max: 1280px; /* a little wider than the public pages: all thirteen tabs on one line at 1366 px, roomier forms */
   --panel-sheen: linear-gradient(180deg, #ffffff06, #ffffff00 140px);
   --panel-depth: inset 0 1px 0 #ffffff07, 0 16px 36px -24px #000000f0;
   --panel-ring: 0 0 0 3px #ffa94d33;
@@ -32,7 +32,7 @@ main.wrap { padding: 28px 0 56px; }
 
 /* ── Tabs: one track, the open section lit like a key ── */
 .tabs { display: flex; flex-wrap: wrap; gap: 1px; padding: 4px; margin-bottom: 22px; background: linear-gradient(180deg, #ffffff07, #ffffff03); border: 1px solid var(--line); border-radius: 13px; box-shadow: inset 0 1px 0 #ffffff06, 0 10px 30px -22px #000; }
-.tabs button { position: relative; flex: none; display: inline-flex; align-items: center; background: none; border: 0; border-radius: 9px; color: var(--soft); font: inherit; font-weight: 600; font-size: 13.5px; line-height: 1.25; padding: 8px 10px; cursor: pointer; white-space: nowrap; transition: color .15s, background-color .15s, box-shadow .15s; }
+.tabs button { position: relative; flex: none; display: inline-flex; align-items: center; background: none; border: 0; border-radius: 9px; color: var(--soft); font: inherit; font-weight: 600; font-size: 13.5px; line-height: 1.25; padding: 8px 9px; cursor: pointer; white-space: nowrap; transition: color .15s, background-color .15s, box-shadow .15s; }
 @media (hover: hover) { .tabs button:hover { color: var(--text); background: #ffffff0a; } } /* a phone keeps no „hover” on a tab it tapped */
 .tabs button[aria-selected="true"] { color: #fff6ee; background: linear-gradient(180deg, #ffa94d33, #ffa94d17); box-shadow: inset 0 0 0 1px #ffa94d59, inset 0 1px 0 #ffd9b833, 0 6px 18px -10px #ffa94d99; }
 /* the lit key's little underline */
@@ -467,3 +467,9 @@ button.link:hover, .journal a:hover { text-decoration: underline; }
   .journal li { grid-template-columns: auto minmax(0, 1fr); }
   .journal li > :nth-child(3) { grid-column: 2; justify-self: start; }
 }
+
+/* Konkursy: a contest's entries, folded under it */
+.contest-entries summary { cursor: pointer; color: var(--soft); font-size: 13px; }
+.contest-entries .row { gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.contest-entries .row > span { min-width: 0; overflow-wrap: anywhere; }
+.item .small.bad { color: var(--bad); }

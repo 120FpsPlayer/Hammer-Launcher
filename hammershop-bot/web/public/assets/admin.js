@@ -1,4 +1,4 @@
-/* The admin panel: news, Discord announcements, the #plany card, the alert bar, launcher releases, Hammer+, featured servers, partnerships, the launcher's community, orders, contact messages, the resets – over /api/admin/. */
+/* The admin panel: news, Discord announcements, the #plany card, the alert bar, launcher releases, Hammer+, featured servers, partnerships, the launcher's community, the screenshot contests, orders, contact messages, the resets – over /api/admin/. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -112,7 +112,7 @@
   // ── „Dziennik zmian”: the panel and Hammer AI are one – a change made elsewhere (Hammer AI, another admin, Claude Code)
   // shows up here within seconds: a short note, the list on the Pulpit, and the open tab it touched loads again ──
   var SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
-  var AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', roadmap: 'plany', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
+  var AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', roadmap: 'plany', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
   var journalRev = null;
   var journalItems = [];
   function bold(text, parent) {
@@ -1184,6 +1184,132 @@
       clearTimeout(searchTimer);
       searchTimer = setTimeout(function () { view.q = $('ranking-q').value.trim(); loaders.spolecznosc().catch(oops); }, 300);
     });
+  })();
+
+  // ── Konkursy: the screenshot contest on /konkurs – create, edit, close, entries and votes, confirm the winners ──
+  (function () {
+    if (!$('tab-konkursy')) return;
+    var editing = null; // the contest being edited (its id) – null: a new one
+    var original = null; // …and what it was (only the dates that were changed are sent)
+    var STATE = { upcoming: ['czeka na start', ''], running: ['trwa', 'ok'], ended: ['głosowanie zakończone – zatwierdź zwycięzców', 'warn'], settled: ['rozstrzygnięty', 'gold'] };
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    /** ms → the value of <input type="datetime-local"> (local time). */
+    var localValue = function (ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+    var fromLocal = function (value) { if (!value) return null; var t = new Date(value).getTime(); return isNaN(t) ? NaN : t; };
+    var daysText = function (n) { return n + ' ' + (n === 1 ? 'dzień' : 'dni'); };
+    var votesText = function (n) { return n + ' ' + (n === 1 ? 'głos' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'głosy' : 'głosów'); };
+    function resetForm() {
+      editing = null;
+      original = null;
+      $('contest-form').reset();
+      $('contest-form-title').textContent = 'Nowy konkurs na zrzut ekranu';
+      $('contest-save').textContent = 'Ogłoś konkurs';
+      $('contest-cancel').hidden = true;
+      $('contest-announce-row').hidden = false;
+      $('contest-error').hidden = true;
+      var end = new Date(Date.now() + 7 * 86400000);
+      end.setHours(20, 0, 0, 0);
+      $('contest-end').value = localValue(end.getTime());
+    }
+    function edit(c) {
+      editing = c.id;
+      original = c;
+      $('contest-form-title').textContent = 'Zmień konkurs';
+      $('contest-save').textContent = 'Zapisz zmiany';
+      $('contest-cancel').hidden = false;
+      $('contest-announce-row').hidden = true;
+      $('contest-error').hidden = true;
+      $('contest-title').value = c.title;
+      $('contest-description').value = c.description || '';
+      $('contest-start').value = localValue(c.start);
+      $('contest-end').value = localValue(c.end);
+      [1, 2, 3].forEach(function (i) { $('contest-prize-' + i).value = String(c.prizes[i - 1] || 0); });
+      $('contest-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function draw(r) {
+      var list = $('contest-list');
+      list.textContent = '';
+      r.contests.forEach(function (c) {
+        var state = STATE[c.state] || [c.state, ''];
+        var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
+        var item = el('div', { class: 'item' }, [
+          el('div', { class: 'row' }, [el('span', { class: 'title grow', text: c.title }), el('span', { class: 'pill ' + state[1], text: state[0] })]),
+          el('div', { class: 'body', text: when(c.start) + ' – ' + when(c.closedAt && c.closedAt < c.end ? c.closedAt : c.end) + ' · nagrody: ' + (c.prizes.map(function (d, i) { return d ? (i + 1) + '. ' + daysText(d) : null; }).filter(Boolean).join(', ') || 'brak') + ' · ' + c.entries.length + ' zgłoszeń · głosujących: ' + c.voters }),
+        ]);
+        if (c.winners.length) {
+          item.appendChild(el('div', { class: 'body' }, c.winners.map(function (w) {
+            return el('div', { class: 'small ' + (w.error ? 'bad' : ''), text: w.place + '. ' + (w.name || '?') + ' – ' + votesText(w.votes) + (w.days ? (w.granted ? ' · +' + daysText(w.days) + ' Hammer+ wydane' + (w.exp === 0 ? ' (ma Hammer+ na zawsze)' : '') + (w.dm === false ? ' · wiadomość prywatna nie doszła (kod jest w „Mój profil”)' : '') : ' · NAGRODA NIE WYDANA: ' + (w.error || '?')) : '') });
+          })));
+        } else if (c.state === 'settled') item.appendChild(el('div', { class: 'body small soft', text: 'Nikt nie dostał głosu – bez zwycięzców.' }));
+        // the entries, with their votes
+        if (c.entries.length) {
+          var entries = el('details', { class: 'contest-entries' }, [el('summary', { text: 'Zgłoszenia (' + c.entries.length + ')' })]);
+          c.entries.forEach(function (e) {
+            entries.appendChild(el('div', { class: 'row small' }, [
+              e.picture ? el('a', { href: '/api/admin/community/picture/' + e.picture.id, target: '_blank', rel: 'noopener', text: '„' + e.picture.title + '”' }) : el('span', { class: 'soft', text: 'zrzut usunięty z galerii' }),
+              el('span', { class: 'grow soft', text: (e.name || '?') + (e.who ? ' (Discord: ' + e.who + ')' : '') + ' · ' + votesText(e.votes) + (e.counts ? '' : ' · nie liczy się – zrzutu nie ma już w galerii') }),
+              c.state === 'settled' ? null : act('Usuń', 'danger', function () {
+                confirmBox('Usunąć to zgłoszenie?', '„' + (e.picture ? e.picture.title : 'zrzut') + '” (' + (e.name || '?') + ') wypadnie z konkursu razem z głosami.').then(function (yes) { if (yes) api('DELETE', 'contests/' + c.id + '/entries/' + e.id).then(draw).then(function () { toast('Zgłoszenie usunięte.'); }).catch(oops); });
+              }),
+            ]));
+          });
+          item.appendChild(entries);
+        }
+        var buttons = el('div', { class: 'row' });
+        if (c.state !== 'settled') buttons.appendChild(act('Zmień', '', function () { edit(c); }));
+        if (c.state === 'running' || c.state === 'upcoming') {
+          buttons.appendChild(act('Zakończ głosowanie', '', function () {
+            confirmBox('Zakończyć głosowanie teraz?', 'Konkurs „' + c.title + '” przestanie przyjmować zgłoszenia i głosy. Zwycięzców zatwierdzisz osobno.', 'Zakończ').then(function (yes) { if (yes) api('POST', 'contests/' + c.id + '/close', {}).then(draw).then(function () { toast('Głosowanie zakończone.'); }).catch(oops); });
+          }));
+        }
+        if (c.state === 'ended') {
+          var announceBox = el('input', { type: 'checkbox', checked: 'checked' });
+          buttons.appendChild(act('Zatwierdź zwycięzców', 'primary', function () {
+            var announce = announceBox.checked;
+            confirmBox('Zatwierdzić zwycięzców?', 'Trzy zgłoszenia z największą liczbą głosów (co najmniej 1 głos) wygrywają. Nagrody Hammer+ od razu trafią na ich konta Minecraft – tego nie da się cofnąć.', 'Zatwierdź').then(function (yes) {
+              if (yes) api('POST', 'contests/' + c.id + '/winners', { announce: announce }).then(draw).then(function () { toast('Zwycięzcy zatwierdzeni.'); }).catch(oops);
+            });
+          }));
+          buttons.appendChild(el('label', { class: 'check small' }, [announceBox, ' Ogłoś wyniki na Discordzie']));
+        }
+        if (!c.winners.some(function (w) { return w.granted; })) {
+          buttons.appendChild(act('Usuń konkurs', 'danger', function () {
+            confirmBox('Usunąć konkurs?', '„' + c.title + '” zniknie razem ze zgłoszeniami i głosami.').then(function (yes) { if (yes) api('DELETE', 'contests/' + c.id).then(draw).then(function () { if (editing === c.id) resetForm(); toast('Konkurs usunięty.'); }).catch(oops); });
+          }));
+        }
+        if (c.announced) buttons.appendChild(el('a', { class: 'small right', href: c.announced, target: '_blank', rel: 'noopener', text: 'Post na Discordzie' }));
+        item.appendChild(buttons);
+        list.appendChild(item);
+      });
+      if (!r.contests.length) list.appendChild(el('p', { class: 'empty', text: 'Nie było jeszcze żadnego konkursu.' }));
+      return r;
+    }
+    loaders.konkursy = function () { return api('GET', 'contests').then(draw); };
+    $('contest-cancel').addEventListener('click', resetForm);
+    $('contest-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var error = $('contest-error');
+      error.hidden = true;
+      var start = fromLocal($('contest-start').value);
+      var end = fromLocal($('contest-end').value);
+      var body = {
+        title: $('contest-title').value,
+        description: $('contest-description').value,
+        start: start,
+        end: end,
+        prizes: [1, 2, 3].map(function (i) { return Number($('contest-prize-' + i).value || 0); }),
+      };
+      if (!editing) body.announce = $('contest-announce').checked;
+      // an edit sends the dates only when they were changed (a contest that has ended can still get a better title)
+      if (editing && original && $('contest-start').value === localValue(original.start)) delete body.start;
+      if (editing && original && $('contest-end').value === localValue(original.end)) delete body.end;
+      var request = editing ? api('PUT', 'contests/' + editing, body) : api('POST', 'contests', body);
+      busy(event.target, request).then(draw).then(function () {
+        toast(editing ? 'Zapisano zmiany.' : 'Konkurs ogłoszony – jest na stronie /konkurs.');
+        resetForm();
+      }).catch(function (err) { error.textContent = err.message; error.hidden = false; });
+    });
+    resetForm();
   })();
 
   loaders.zamowienia = function () {

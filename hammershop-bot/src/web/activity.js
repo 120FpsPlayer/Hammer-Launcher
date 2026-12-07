@@ -28,6 +28,7 @@ const AREAS = [
   [/^🤝/, 'partners'],
   [/^⭐/, 'featured'],
   [/^🖼️|^📊|^⛔|^✅/, 'community'],
+  [/^🏆/, 'contests'],
   [/^🧹/, 'stats'],
   [/^🔄|^↩️|^🔁|^📥|^⚠️ Restart/, 'bot'],
   [/^🤖/, 'tasks'],

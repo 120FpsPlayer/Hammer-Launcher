@@ -11,6 +11,8 @@
  *   aktualnosci    /aktualnosci    the current version and the news
  *   ranking        /ranking        the FPS ranking: results of the launcher's FPS test that players sent (src/web/community.js)
  *   galeria        /galeria        players' screenshots sent from the launcher and approved by the team (src/web/community.js)
+ *   konkurs        /konkurs        „Konkurs na zrzut ekranu”: the contest that runs, its entries and votes, past winners
+ *                                  (Hammer Launcher's own site only – src/web/contests.js)
  *   pomoc          /pomoc          frequent questions, where to get help
  *   kontakt        /kontakt        the contact form
  *   hammershop     /hammershop     HammerShop, the co-creator (Hammer Launcher's own site only)
@@ -22,6 +24,13 @@
  *   regulamin      /regulamin      the terms of service – the launcher, the site, the Discord, Hammer+ (Hammer Launcher's
  *                                  own site only; the TikTok app and the stores link to it, so the address stays)
  *   prywatnosc     /prywatnosc     the privacy policy – what each part collects, why, with whom, for how long (the same)
+ *
+ * Hammer Launcher's own site also has pages for one signed-in player, never in the sitemap and never indexed
+ * (PERSONAL – src/web/profiles.js):
+ *
+ *   profil         /profil         „Mój profil”: the linked Minecraft accounts, their numbers, „O mnie”, the switches
+ *   polacz         /profil/polacz  confirming a link the launcher started (?kod=<one-time code>)
+ *   gracz          /u/<nick>       a player's public profile – drawn by src/web/profiles.js (playerPage), 404 when private
  *
  * On Hammer Launcher's own site (BOT_PROFILE=launcher) they are the site itself; on HammerShop's site the same pages
  * live under /launcher (/launcher/hammer-plus …) – BASE below is the only difference.
@@ -94,6 +103,11 @@ const PAGES = [
     description: 'Zrzuty ekranu z Minecrafta wysłane przez graczy Hammer Launchera – prosto z launchera, po sprawdzeniu przez nasz zespół.',
   },
   {
+    id: 'konkurs', slug: 'konkurs', file: 'konkurs.html', only: 'launcher',
+    title: `Konkurs na zrzut ekranu – ${BRAND}`,
+    description: 'Konkurs na najlepszy zrzut ekranu z Minecrafta: zgłoś swój zrzut z galerii graczy, głosuj na innych i wygraj dni Hammer+.',
+  },
+  {
     id: 'pomoc', slug: 'pomoc', file: 'pomoc.html',
     title: `Pomoc i częste pytania – ${BRAND}`,
     description: 'Odpowiedzi na częste pytania o Hammer Launcher: pobieranie, instalacja, konto Microsoft, aktualizacje i Hammer+. Nie ma Twojego pytania? Napisz do nas.',
@@ -133,8 +147,18 @@ const PAGES = [
 /** What an address that is no page gets (status 404). */
 const NOT_FOUND = { id: 'nie-ma', slug: null, file: '404.html', title: `Nie ma takiej strony – ${BRAND}`, description: 'Pod tym adresem nic nie ma. Wróć na stronę główną Hammer Launchera.', missing: true };
 
-const byId = new Map(PAGES.map((p) => [p.id, p]));
-const bySlug = new Map(PAGES.map((p) => [p.slug, p]));
+/** The signed-in player's own pages (Hammer Launcher's own site only): not in the sitemap, never indexed. */
+const PERSONAL = profile.launcher
+  ? [
+      { id: 'profil', slug: 'profil', file: 'profil.html', personal: true, title: `Mój profil – ${BRAND}`, description: 'Twój profil gracza w Hammer Launcherze: połączone konta Minecraft, czas gry, wyniki FPS, zrzuty ekranu i Hammer+.' },
+      { id: 'polacz', slug: 'profil/polacz', file: 'polacz.html', personal: true, title: `Połącz konto Minecraft – ${BRAND}`, description: 'Połącz swoje konto Minecraft z Discordem – link z Hammer Launchera działa 10 minut.' },
+    ]
+  : [];
+/** A player's public profile (/u/<nick>): a Minecraft nick, as Mojang allows them. */
+const PLAYER = /^\/u\/([A-Za-z0-9_]{1,16})$/;
+
+const byId = new Map([...PAGES, ...PERSONAL].map((p) => [p.id, p]));
+const bySlug = new Map([...PAGES, ...PERSONAL].map((p) => [p.slug, p]));
 /** Addresses that were pages of their own and are parts of a page now: the old address → [the page, its part]. */
 const MOVED = new Map([['hammer-client', ['funkcje', 'hammer-client']], ['wyglad', ['funkcje', 'wyglad']]]);
 
@@ -147,8 +171,8 @@ const pathOf = (id) => {
 /**
  * Which page an address is: { page } – one of PAGES, or NOT_FOUND for an address in the launcher's part of the site
  * that is nothing; { redirect, hash } – an old address and where it lives now (hash: the part of that page, when it
- * is one); null – not the launcher's (the shop's own page, a file …). On the launcher's own site every address that
- * is no file belongs to it.
+ * is one); { player: nick } – a public profile (/u/<nick>, the server asks src/web/profiles.js); null – not the
+ * launcher's (the shop's own page, a file …). On the launcher's own site every address that is no file belongs to it.
  */
 function resolve(pathname) {
   const clean = String(pathname).replace(/\/+$/, '') || '/';
@@ -168,6 +192,9 @@ function resolve(pathname) {
       return hit.page && !hit.page.missing ? { redirect: pathOf(hit.page.id) } : hit;
     }
     if (clean.startsWith('/assets/')) return null;
+    if (clean === '/profil/polacz') return { page: byId.get('polacz') };
+    const player = PLAYER.exec(clean);
+    if (player) return { player: player[1] };
     return /^\/[a-z0-9-]+$/.test(clean) ? bySlugOrMoved(clean.slice(1)) : { page: NOT_FOUND };
   }
   if (clean === BASE) return { page: byId.get('start') };
@@ -181,7 +208,7 @@ function resolve(pathname) {
  * download (the start page, which then starts the download itself). A fixed list – never an address from outside.
  */
 function signInTargets() {
-  return { ...Object.fromEntries(PAGES.map((p) => [p.id, pathOf(p.id)])), launcher: HOME, download: `${HOME}?download=1` };
+  return { ...Object.fromEntries([...PAGES, ...PERSONAL].map((p) => [p.id, pathOf(p.id)])), launcher: HOME, download: `${HOME}?download=1` };
 }
 
 const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -270,6 +297,7 @@ function launchStrip(launch = config.launch, now = Date.now()) {
 
 // ── „Partnerzy”: one card per partner (src/features/partners.js publicList) – plain HTML, no inline style (the CSP) ──
 const PLACE = '\u0000partners\u0000'; // where the cards go – put in last, after the page's own replacements
+const PLAYER_PLACE = '\u0000player\u0000'; // the same for a public profile's card (src/web/profiles.js playerPage)
 
 /** A picture address a card may show: the site's own logo files (/partnerzy/logo/…) or https. */
 const picture = (url) => (/^\/partnerzy\/logo\/[a-z0-9-]+\.(png|jpg|gif|webp)$/.test(String(url ?? '')) ? String(url) : https(url));
@@ -310,8 +338,8 @@ function partnerCards(list = []) {
 /**
  * A page as the browser gets it: the layout around the page's own part, for this site, with its title, description
  * and address (origin: the site's public address – canonical and the link preview want whole addresses), the current
- * page's link marked and every /assets/… address stamped. page: one of PAGES or NOT_FOUND. partners: the „Partnerzy”
- * page's list.
+ * page's link marked and every /assets/… address stamped. page: one of PAGES, PERSONAL or NOT_FOUND – or a public
+ * profile's page (path: its address; card: its HTML, already escaped). partners: the „Partnerzy” page's list.
  */
 /** „Motyw sezonowy” (panel → Komunikat): 'christmas' or null – the public pages follow it, the panel and Hammer AI don't. */
 function seasonNow(now = Date.now()) {
@@ -322,7 +350,7 @@ function seasonNow(now = Date.now()) {
   }
 }
 
-function render(page, origin = '', { now = Date.now(), partners = [], season = seasonNow(now) } = {}) {
+function render(page, origin = '', { now = Date.now(), partners = [], season = seasonNow(now), card = '' } = {}) {
   const read = (file) => fs.readFileSync(path.join(DIR, file), 'utf8');
   const festive = season === 'christmas';
   const partner = config.partner ?? {};
@@ -331,12 +359,12 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
     title: esc(page.title),
     og_title: esc(page.ogTitle ?? page.title),
     description: esc(page.description),
-    canonical: esc(`${origin}${page.missing ? HOME : pathOf(page.id)}`),
+    canonical: esc(`${origin}${page.missing ? HOME : page.path ?? pathOf(page.id)}`),
     origin: esc(origin),
-    robots: page.missing ? '<meta name="robots" content="noindex">' : '',
+    robots: page.missing || page.personal ? '<meta name="robots" content="noindex">' : '',
     head: page.head ?? '',
     page: page.id,
-    next: page.missing ? 'start' : page.id, // where "Zaloguj przez Discord" in the header comes back to
+    next: page.missing ? 'start' : page.next ?? page.id, // where "Zaloguj przez Discord" in the header comes back to
     base: BASE,
     home: HOME,
     contact: esc(contact),
@@ -347,6 +375,7 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
     tiktok_handle: esc(tiktokHandle()),
     launch: page.id === 'start' ? launchStrip(config.launch, now) : '', // „Oficjalny start” (only the start page has the place for it)
     partners: page.id === 'partnerzy' ? PLACE : '',
+    player: page.id === 'gracz' ? PLAYER_PLACE : '',
     // Christmas: the hammer in the Santa hat (logo, tab icon), snow and the lights under the header (launcher.css)
     season: festive ? ' data-season="christmas"' : '',
     xmas: festive ? '-xmas' : '',
@@ -357,11 +386,12 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
   html = html.replace(/ data-nav="([a-z0-9-]+)"/g, (attr, id) => (id === page.id ? ' aria-current="page"' : ''));
   html = html.replace(ASSET_REF, (url) => stampAssets(url));
   // What people typed in the panel goes in last: nothing in it is taken for a page marker or an /assets/ address.
+  if (page.id === 'gracz') return html.replace(PLAYER_PLACE, () => card);
   return page.id === 'partnerzy' ? html.replace(PLACE, () => partnerCards(partners)) : html;
 }
 
-/** robots.txt of the launcher's own site: everything but the admin panel, Hammer AI and the API. */
-const robots = (origin) => `User-agent: *\nDisallow: /admin\nDisallow: /agent\nDisallow: /api/\nDisallow: /join\nDisallow: /r/\n\nSitemap: ${origin}/sitemap.xml\n`;
+/** robots.txt of the launcher's own site: everything but the admin panel, Hammer AI, the API and the players' own pages. */
+const robots = (origin) => `User-agent: *\nDisallow: /admin\nDisallow: /agent\nDisallow: /api/\nDisallow: /join\nDisallow: /r/\nDisallow: /profil\nDisallow: /u/\n\nSitemap: ${origin}/sitemap.xml\n`;
 
 /** sitemap.xml: the pages, with whole addresses. */
 function sitemap(origin) {
@@ -369,4 +399,4 @@ function sitemap(origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
-module.exports = { PAGES, NOT_FOUND, BASE, HOME, DIR, pathOf, resolve, signInTargets, render, forProfile, robots, sitemap, launchDay, launchState, launchStrip, partnerCards };
+module.exports = { PAGES, PERSONAL, NOT_FOUND, BASE, HOME, DIR, pathOf, resolve, signInTargets, render, forProfile, robots, sitemap, launchDay, launchState, launchStrip, partnerCards };

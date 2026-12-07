@@ -536,6 +536,24 @@ function setBlocked(mc, on, { by = null, reason = '' } = {}) {
 }
 const blockedList = () => Object.entries(store.communityPart('blocked', () => ({}))).map(([mc, b]) => ({ mc, ...b, name: b.name || nameOf(mc) }));
 
+// ───────────── What a player profile shows (src/web/profiles.js) ─────────────
+/** The account's best FPS test result on any card → { avg, low1, gpu, at } | null (none for a blocked account). */
+function bestResult(mc) {
+  if (blocked(mc)) return null;
+  let best = null;
+  for (const e of Object.values(rankingAll())) if (e.mc === mc && (!best || e.avg > best.avg)) best = e;
+  return best && { avg: best.avg, low1: best.low1, gpu: best.gpu, at: best.at };
+}
+/** The account's approved gallery pictures, newest first, as the gallery page shows them (none for a blocked account). */
+function picturesOf(mc) {
+  if (blocked(mc)) return [];
+  return galleryAll()
+    .filter((p) => p.mc === mc && p.state === 'approved')
+    .map((p) => ({ id: p.id, title: p.title, world: p.world, at: p.at, width: p.width, height: p.height, url: pictureUrl(p) }));
+}
+/** How many friends the account has in the launcher. */
+const friendCount = (mc) => Object.keys(own(store.communityPart('friends', () => ({})), mc)?.friends ?? {}).length;
+
 /** Numbers for the panel's overview. */
 function overview() {
   const c = store._state().community ?? {};
@@ -574,5 +592,6 @@ async function api(route, req, res, url, method, ctx) {
 module.exports = {
   ROUTES, SESSION_HEADER, api, gpuKey, compare, publicRanking, adminRanking, removeRanking, publicGallery, publicPictureFile, pictureFile, pictureInfo,
   adminGallery, setPictureState, removePicture, getPicture, setBlocked, blockedList, blocked, overview, getReport, updateReport, reportPath, reportList, linkOf, setLink, scrub, friendsList,
+  bestResult, picturesOf, friendCount, pictureUrl, line, block,
   _activity: activity,
 };

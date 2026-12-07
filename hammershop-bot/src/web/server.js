@@ -64,6 +64,8 @@ const releases = require('./releases');
 const referrals = require('./referrals');
 const contact = require('./contact');
 const pages = require('./pages');
+const profiles = require('./profiles');
+const contests = require('./contests');
 const serviceStatus = require('./status');
 const plusLib = require('../lib/plus');
 const profile = require('../lib/profile');
@@ -110,6 +112,9 @@ let hooks = {
   roadmap: { info: () => ({ channel: null, url: null }), publish: notConnected },
   // The panel's „Partnerstwa” tab and the „Partnerzy” page (src/features/website.js panelPartners → src/features/partners.js).
   partners: { info: () => null, list: () => [], publicList: () => [], add: notConnected, update: notConnected, row: (p) => p, announce: notConnected, remove: notConnected, dropLogo: () => null },
+  // Player profiles and the screenshot contest (src/features/profiles.js): changed(discordIds) – links changed, the 💎
+  // Hammer+ role follows; prize({ mc, name, days, discordId, contest, place }) → { codeId, codeDays, from, exp, dm }.
+  profiles: { changed: async () => null, prize: notConnected },
 };
 const products = () => hooks.catalog();
 const publicProduct = (p) => ({ id: p.id, name: p.name, category: p.category, description: p.description, price: p.price, art: p.art, image: p.image ?? null, eta: p.eta ?? null, instant: Boolean(p.instant), published: true });
@@ -585,16 +590,23 @@ function withQuery(target, query) {
   return `${pathAndQuery}${pathAndQuery.includes('?') ? '&' : '?'}${query}${hash ? `#${hash}` : ''}`;
 }
 
+/** /profil/polacz?kod=<one-time code> – the only sign-in target with a query of its own (the code is checked, not copied). */
+const CONNECT_BACK = /^\/profil\/polacz\?kod=[a-hjkmnp-z2-9]{12}$/;
+
 function authStart(req, res, url) {
   const name = url.searchParams.get('next') ?? '';
-  const next = Object.hasOwn(NEXT, name) ? NEXT[name] : null; // (not "constructor" and the like, which every object has)
+  let next = Object.hasOwn(NEXT, name) ? NEXT[name] : null; // (not "constructor" and the like, which every object has)
+  // Linking a Minecraft account (src/web/profiles.js): back to the page with the launcher's code.
+  const kod = String(url.searchParams.get('kod') ?? '').toLowerCase();
+  if (name === 'polacz' && next && profiles.isCode(kod)) next = `${next}?kod=${kod}`;
   if (!authReady()) return redirect(res, withQuery(next ?? '/', 'auth=unavailable'));
   const state = crypto.randomBytes(16).toString('base64url');
   return redirect(res, discord.authorizeUrl(state), [cookie('hs_oauth', state, 600), cookie('hs_next', next ?? '', next ? 600 : 0)]);
 }
 
 async function authCallback(req, res, url) {
-  const back = Object.values(NEXT).includes(cookies(req).hs_next) ? cookies(req).hs_next : '/';
+  const asked = cookies(req).hs_next;
+  const back = Object.values(NEXT).includes(asked) || (profile.launcher && CONNECT_BACK.test(String(asked ?? ''))) ? asked : '/';
   const clear = [cookie('hs_oauth', '', 0), cookie('hs_next', '', 0)];
   if (url.searchParams.get('error')) return redirect(res, withQuery(back, 'auth=cancelled'), clear);
   const state = url.searchParams.get('state');
@@ -747,6 +759,14 @@ function serveStatic(req, res, pathname) {
   const hit = pages.resolve(pathname);
   const query = new URL(req.url, 'http://local').search;
   if (hit?.redirect) return redirect(res, hit.redirect + query + (hit.hash ? `#${hit.hash}` : '')); // (/wyglad → /funkcje#wyglad)
+  if (hit?.player) {
+    // /u/<nick>: a player's public profile (src/web/profiles.js) – a plain 404 when there is none (private, not linked …)
+    if (limited(req, 'profile-page', 120)) return fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');
+    const shown = profiles.playerPage(hit.player, { plusUntil });
+    if (!shown) return sendPage(req, res, 404, pages.render(pages.NOT_FOUND, web().publicUrl), { 'x-robots-tag': 'noindex' });
+    return sendPage(req, res, 200, pages.render(shown.page, web().publicUrl, { card: shown.card }), { 'x-robots-tag': 'noindex' });
+  }
+  if (hit?.page?.personal) return sendPage(req, res, 200, pages.render(hit.page, web().publicUrl), { 'x-robots-tag': 'noindex' });
   if (hit && !hit.page.missing) {
     // Back from Stripe to an address made before Hammer+ had its own page (a payment page stays open for an hour).
     if (hit.page.id === 'start' && /[?&]payment=/.test(query)) return redirect(res, pages.pathOf('hammer-plus') + query);
@@ -808,6 +828,14 @@ function elsewhere(req) {
   return `${home.origin}${String(req.url ?? '/').startsWith('/') ? req.url : '/'}`;
 }
 
+/** When an account's Hammer+ ends: unix seconds, 0 = never, null = none running (the bot's codes – src/features/hammerplus.js). */
+const plusUntil = (mc) => hooks.plus?.until?.(mc) ?? null;
+/** Links changed: the 💎 Hammer+ role of these Discord accounts follows – in the background, never failing the answer. */
+const profileChanged = (ids) =>
+  Promise.resolve()
+    .then(() => hooks.profiles?.changed?.([...new Set(ids.filter(Boolean).map(String))]))
+    .catch((err) => console.warn('[web] rola Hammer+ po zmianie połączeń:', err.message));
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://local');
   const away = elsewhere(req);
@@ -817,7 +845,7 @@ async function handle(req, res) {
   }
   const p = url.pathname;
   // Hammer Launcher: featured servers, Hammer+ cloud sync and capes (src/web/launcher.js).
-  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, welcome: launcherWelcome, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture) });
+  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, welcome: launcherWelcome, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture), profileChanged });
   // The admin panel (src/web/admin.js).
   if (p.startsWith(admin.PREFIX)) {
     return admin.api(req, res, url, {
@@ -827,6 +855,7 @@ async function handle(req, res) {
       publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,
+      contestPrize: (prize) => hooks.profiles.prize(prize),
     });
   }
   // Hammer AI – the owner's /agent page, and its Claude agent's inbox and reports (src/web/agentpanel.js, src/web/agent.js).
@@ -837,6 +866,11 @@ async function handle(req, res) {
       featured: hooks.featuredAdmin, partners: hooks.partners,
     });
   }
+  // Player profiles and the screenshot contest (src/web/profiles.js, src/web/contests.js) – Hammer Launcher's own site.
+  if (profile.launcher && p.startsWith(profiles.PREFIX)) {
+    return profiles.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk, plusUntil, changed: profileChanged });
+  }
+  if (profile.launcher && (p === '/api/contest' || p.startsWith('/api/contest/'))) return contests.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk });
   if (!p.startsWith('/api/shop/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Niedozwolona metoda');
     if (p === '/join' || p === '/join/') return launcher.join(req, res, url, { send }); // "join this server" links → the launcher
