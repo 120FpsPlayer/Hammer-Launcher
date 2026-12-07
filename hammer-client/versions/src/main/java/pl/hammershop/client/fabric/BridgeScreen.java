@@ -21,6 +21,8 @@ public final class BridgeScreen extends Screen {
     private boolean opened;
     private boolean menuKeyArmed;
     private boolean menuKeyWasDown = true;
+    /** The game was told that a text field of ours has the keyboard. */
+    private boolean textInput;
 
     public BridgeScreen(UiScreen ui) {
         super(Component.literal("Hammer Client"));
@@ -37,7 +39,20 @@ public final class BridgeScreen extends Screen {
 
     @Override
     public void removed() {
+        textInput(false);
         ui.closed();
+    }
+
+    /**
+     * Since 26.3 (SDL) the game delivers typed characters only while a text field says it has the keyboard – as the
+     * game's own edit boxes do. Ours tell it whenever one of them gets or loses the keyboard.
+     */
+    private void textInput(boolean on) {
+        if (on == textInput) return;
+        textInput = on;
+        //#if MC >= 26.3
+        Minecraft.getInstance().onTextInputFocusChange(this, on);
+        //#endif
     }
 
     @Override
@@ -67,6 +82,7 @@ public final class BridgeScreen extends Screen {
         }
         menuKeyWasDown = down;
         FabricPlatform.drawScreen(g, ui);
+        textInput(ui.state.typing());
     }
 
     private void background(GuiGraphicsExtractor g, float partialTick) {

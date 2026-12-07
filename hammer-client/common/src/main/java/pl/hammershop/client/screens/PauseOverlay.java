@@ -9,12 +9,13 @@ import pl.hammershop.client.ui.Theme;
 import pl.hammershop.client.ui.Ui;
 import pl.hammershop.client.ui.UiState;
 
-/** Our buttons on top of the vanilla pause menu (bottom-left corner): the module panel and Discord. */
+/** Our buttons on top of the vanilla pause menu (bottom-left corner): friends, the module panel and Discord. */
 public final class PauseOverlay {
     private final UiState state = new UiState();
     private final Input noInput = new Input();
     private float[] mods;     // rectangles in GUI pixels, from the last frame
     private float[] discord;
+    private float[] friends;
 
     public void render(Gfx g, float mouseX, float mouseY) {
         Ui ui = new Ui(g, state, noInput, mouseX, mouseY);
@@ -32,6 +33,11 @@ public final class PauseOverlay {
             } else discord = null;
             ui.button("mods", Hammer.t("pause.mods"), "puzzle", x, y, w, 28, Ui.Style.PRIMARY);
             mods = new float[] {x * s, y * s, w * s, 28 * s};
+            if (pl.hammershop.client.core.Friends.available()) {
+                y -= 34;
+                ui.button("friends", Hammer.t("pause.friends"), "users", x, y, w, 28, Ui.Style.SECONDARY);
+                friends = new float[] {x * s, y * s, w * s, 28 * s};
+            } else friends = null;
             float end = ui.d.text("Hammer Client " + Hammer.version(), x + 2, y - 14, 7.5f, Theme.MUTED, Font.MEDIUM);
             if (Hammer.plus()) PlusBadge.draw(ui.d, end + 6, y - 15.5f, 10, 1f);
             ui.end();
@@ -49,6 +55,11 @@ public final class PauseOverlay {
         if (in(mods, mouseX, mouseY)) {
             Hammer.platform().clickSound();
             Hammer.open(new ModMenuScreen());
+            return true;
+        }
+        if (in(friends, mouseX, mouseY)) {
+            Hammer.platform().clickSound();
+            Hammer.open(new FriendsScreen());
             return true;
         }
         if (in(discord, mouseX, mouseY)) {

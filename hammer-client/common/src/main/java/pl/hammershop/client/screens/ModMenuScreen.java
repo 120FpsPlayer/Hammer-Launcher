@@ -158,14 +158,22 @@ public class ModMenuScreen extends UiScreen {
     }
 
     private static void switchProfile(String key) {
-        Config cfg = Hammer.config();
-        for (Module m : Modules.ALL) if (m.enabled()) m.onDisable();
-        cfg.profile = key;
-        cfg.markDirty();
-        Modules.apply(true);
+        Hammer.switchProfile(key);
     }
 
-    private static String tabLabel(String id) {
+    /** The first servers of a list and how many more ("a, b, c +2"). */
+    private static String serverList(List<String> servers) {
+        int shown = Math.min(3, servers.size());
+        String s = String.join(", ", servers.subList(0, shown));
+        return servers.size() > shown ? s + " +" + (servers.size() - shown) : s;
+    }
+
+    /** A long server address shortened for a settings row. */
+    private static String ellipsisHost(String host) {
+        return host.length() > 32 ? host.substring(0, 31) + "…" : host;
+    }
+
+        private static String tabLabel(String id) {
         return switch (id) {
             case "all" -> Hammer.t("menu.all");
             case "settings" -> Hammer.t("menu.settings");
@@ -440,6 +448,24 @@ public class ModMenuScreen extends UiScreen {
             Modules.apply(true);
         }
         y += rowH;
+        // the profile turns on by itself on a server
+        String server = Config.serverKey(p.game().inWorld() ? p.game().worldKey() : "");
+        if (!server.isEmpty()) {
+            String here = server;
+            y = toggleRow(ui, "p.server", Hammer.t("settings.profile_server", ellipsisHost(here)), cfg.active().servers.contains(here), x, y, w, rowH,
+                v -> cfg.bindServer(cfg.profile, here, v));
+        }
+        if (!cfg.active().servers.isEmpty()) {
+            row(ui, Hammer.t("settings.profile_servers", serverList(cfg.active().servers)), x, y, w, rowH - 4);
+            if (ui.button("p.clear", Hammer.t("settings.profile_servers_clear"), "eraser", x + w - 12 - 100, y + 3, 100, rowH - 10, Ui.Style.SECONDARY)) {
+                cfg.active().servers.clear();
+                cfg.markDirty();
+            }
+            y += rowH;
+        } else if (server.isEmpty()) {
+            row(ui, Hammer.t("settings.profile_server_hint"), x, y, w, rowH - 4);
+            y += rowH;
+        }
 
         y = section(d, Hammer.t("settings.keys"), x, y + 6);
         for (Keys k : Keys.values()) {

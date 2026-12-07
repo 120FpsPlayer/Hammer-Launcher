@@ -142,6 +142,38 @@ test('friends: invite by nickname, accept, see each other online (and the e4mc w
   assert.equal((await call('POST', '/api/launcher/friends', { session: a.session, body: { action: 'nope', mc: b.mc } })).status, 400);
 });
 
+test('friends: „come and play with me” – only to a friend, a server address only, ten minutes, dismissed, gone with the friendship', async () => {
+  const a = await signIn('Dawid');
+  const b = await signIn('Ewa');
+  const c = await signIn('Franek');
+  await call('POST', '/api/launcher/friends', { session: a.session, body: { name: 'Ewa' } });
+  await call('POST', '/api/launcher/friends', { session: b.session, body: { action: 'accept', mc: a.mc } });
+  // not a friend, not a server
+  const stranger = await call('POST', '/api/launcher/friends', { session: c.session, body: { action: 'call', mc: b.mc, server: 'mc.example.com' } });
+  assert.equal(stranger.status, 404);
+  for (const server of ['', '<b>x</b>', 'a b', 'x'.repeat(130), 42]) {
+    const bad = await call('POST', '/api/launcher/friends', { session: a.session, body: { action: 'call', mc: b.mc, server } });
+    assert.equal(bad.status, 400, String(server));
+  }
+  const sent = await call('POST', '/api/launcher/friends', { session: a.session, body: { action: 'call', mc: b.mc, server: 'Play.Example.com:25566' } });
+  assert.deepEqual(sent.body, { state: 'called', name: 'Ewa' });
+  let listB = (await call('GET', '/api/launcher/friends', { session: b.session })).body;
+  assert.deepEqual(listB.calls.map((x) => [x.name, x.server]), [['Dawid', 'play.example.com:25566']]);
+  assert.deepEqual((await call('GET', '/api/launcher/friends', { session: a.session })).body.calls, [], 'only the one asked sees it');
+  // asking again replaces it; dismissed: gone
+  await call('POST', '/api/launcher/friends', { session: a.session, body: { action: 'call', mc: b.mc, server: 'mc.hypixel.net' } });
+  listB = (await call('GET', '/api/launcher/friends', { session: b.session })).body;
+  assert.deepEqual(listB.calls.map((x) => x.server), ['mc.hypixel.net']);
+  listB = (await call('POST', '/api/launcher/friends', { session: b.session, body: { action: 'dismiss', mc: a.mc } })).body;
+  assert.deepEqual(listB.calls, []);
+  // ten minutes later it is gone by itself
+  await call('POST', '/api/launcher/friends', { session: a.session, body: { action: 'call', mc: b.mc, server: 'mc.hypixel.net' } });
+  assert.equal(community.friendsList(b.mc, Date.now() + 11 * 60_000).calls.length, 0);
+  // no longer friends: gone
+  await call('POST', '/api/launcher/friends', { session: a.session, body: { action: 'remove', mc: b.mc } });
+  assert.deepEqual((await call('GET', '/api/launcher/friends', { session: b.session })).body.calls, []);
+});
+
 test('ranking: the best result per card is kept, compared with the same card; believable values only; public page data; delete', async () => {
   assert.equal(community.gpuKey('NVIDIA GeForce RTX 3060 Laptop GPU'), 'rtx 3060 laptop');
   assert.equal(community.gpuKey('AMD Radeon RX 6600'), 'radeon rx 6600');

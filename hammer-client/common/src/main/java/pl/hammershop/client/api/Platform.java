@@ -94,12 +94,51 @@ public interface Platform {
      */
     int[] loadImage(String name, Path file);
 
+    /**
+     * What the minimap shows at column (x, z): the first block with a map colour going down from the top of the world
+     * (fromY = {@link Integer#MAX_VALUE}) or from height fromY (caves). Packed as {@code (long) height << 32 | low}
+     * where low = map colour RGB (bits 0–23), water flag (bit 24) and water depth 0–63 (bits 25–30).
+     * {@link Long#MIN_VALUE} when that chunk is not loaded. Call it from the render thread.
+     */
+    default long surface(int x, int z, int fromY) {
+        return Long.MIN_VALUE;
+    }
+
+    /**
+     * Puts pixels (ARGB, row by row) into the texture `name` (usable with {@link Gfx#image}), made or replaced as
+     * needed; false when it could not. Call it from the render thread.
+     */
+    default boolean setImage(String name, int[] argb, int w, int h) {
+        return false;
+    }
+
     /** Sends a chat message as the player (nothing when not in a world). */
     default void sendChat(String text) {
     }
 
     /** A line in the player's own chat that only they see. */
     default void localChat(String text) {
+    }
+
+    /** The short "somebody wants you" sound (as for your nick in chat). */
+    default void pingSound() {
+    }
+
+    /** A line in the player's own chat with a clickable "[action]" after it that runs the client command `command`. */
+    default void localChatAction(String text, String action, String command, String hover) {
+        localChat(text);
+    }
+
+    /**
+     * The game's Minecraft sign-in token – only for the friends sign-in on Hammer's website, which checks it with
+     * Mojang once and forgets it (the launcher signs in the same way). "" when unknown.
+     */
+    default String accessToken() {
+        return "";
+    }
+
+    /** Leaves the current world or server (as the pause menu does) and connects to `address`. */
+    default void joinServer(String address) {
     }
 
     /** Features that need hooks a game version may lack; modules for unsupported ones are hidden. */

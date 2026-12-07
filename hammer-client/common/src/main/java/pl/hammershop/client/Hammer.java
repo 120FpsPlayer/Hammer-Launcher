@@ -125,6 +125,8 @@ public final class Hammer {
         STATS.tick(platform);
         Capes.tick();
         Presence.tick();
+        pl.hammershop.client.core.Friends.tick();
+        if (platform.keyPressed(Keys.FRIENDS.id) && platform.inGameFocus()) open(new pl.hammershop.client.screens.FriendsScreen());
         if (platform.keyPressed(Keys.WAYPOINTS.id) && inWorld && platform.inGameFocus() && Modules.waypoints != null && Modules.waypoints.enabled()) open(new WaypointsScreen());
         if (platform.keyPressed(Keys.MENU.id) && inWorld && platform.inGameFocus()) open(new ModMenuScreen());
         if (platform.keyPressed(Keys.HUD.id)) {
@@ -132,6 +134,11 @@ public final class Hammer {
             config.markDirty();
         }
         if (platform.keyPressed(Keys.STOPWATCH.id)) STATS.stopwatchPress();
+        String world = inWorld ? g.worldKey() : "";
+        if (!world.equals(lastWorld)) {
+            lastWorld = world;
+            if (!world.isEmpty()) serverProfile(world);
+        }
         Modules.tick();
         if (++ticks % 100 == 0) {
             config.saveIfDirty();
@@ -442,6 +449,42 @@ public final class Hammer {
         return CHAT_TABS.shows(pl.hammershop.client.screens.ChatTabsOverlay.kind(plain, self, players));
     }
 
+    private static String lastWorld = "";
+    /** The profile that was on before a server's own profile turned on by itself; it comes back on other servers. */
+    private static String profileBefore;
+
+    /** The player chose a profile: its modules, layout and settings from now on. */
+    public static void switchProfile(String key) {
+        profileBefore = null; // the player's own choice stays
+        useProfile(key);
+    }
+
+    private static void useProfile(String key) {
+        if (config == null || !config.profiles.containsKey(key)) return;
+        for (pl.hammershop.client.module.Module m : Modules.ALL) if (m.enabled()) m.onDisable();
+        config.profile = key;
+        config.markDirty();
+        Modules.apply(true);
+    }
+
+    /** Joined a world: a server with its own profile turns it on; elsewhere the profile from before comes back. */
+    private static void serverProfile(String world) {
+        String want = config.profileFor(world);
+        if (want != null) {
+            if (want.equals(config.profile)) return;
+            if (profileBefore == null) profileBefore = config.profile;
+            useProfile(want);
+            platform.localChat(t("profile.auto", config.active().name));
+        } else if (profileBefore != null) {
+            String back = profileBefore;
+            profileBefore = null;
+            if (config.profiles.containsKey(back) && !back.equals(config.profile)) {
+                useProfile(back);
+                platform.localChat(t("profile.back", config.active().name));
+            }
+        }
+    }
+
     /** Coordinates in chat can be clicked to become a waypoint. */
     public static boolean chatWaypoints() {
         var m = Modules.waypoints;
@@ -453,6 +496,15 @@ public final class Hammer {
      * as a waypoint. True = it was ours (do not send it).
      */
     public static boolean localCommand(String command) {
+        String[] f = pl.hammershop.client.core.Friends.parse(command);
+        if (f != null) {
+            if (platform == null) return true;
+            if (f[0].equals("join")) {
+                pl.hammershop.client.core.Friends.act("dismiss", f[1]);
+                platform.joinServer(f[2]);
+            } else open(new pl.hammershop.client.screens.FriendsScreen());
+            return true;
+        }
         String[] p = pl.hammershop.client.core.ChatWaypoints.parse(command);
         if (p == null) return false;
         if (platform == null || config == null) return true;

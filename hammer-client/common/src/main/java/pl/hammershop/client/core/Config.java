@@ -31,7 +31,12 @@ public final class Config {
     public static final class Profile {
         public String name = "";
         public Map<String, ModuleData> modules = new LinkedHashMap<>();
+        /** Server addresses (as typed, lower case) on which this profile turns on by itself. */
+        public java.util.List<String> servers = new java.util.ArrayList<>();
     }
+
+    /** At most this many servers per profile. */
+    public static final int PROFILE_SERVERS = 20;
 
     public int version = 2;
     public boolean customMenu = true;
@@ -56,6 +61,8 @@ public final class Config {
     public boolean otherCapes = true;
     /** Show the wings, halos and hats of other players (asked together with their capes). */
     public boolean otherCosmetics = true;
+    /** The launcher's friends in the game (switched on by the player on the friends screen – see Friends). */
+    public boolean friends = false;
 
     // From the launcher – read on start, never saved here.
     public transient String discordUrl = "";
@@ -128,6 +135,14 @@ public final class Config {
             if (p.name == null) p.name = "";
             if (p.modules == null) p.modules = new LinkedHashMap<>();
             p.modules.values().removeIf(Objects::isNull);
+            java.util.List<String> servers = new java.util.ArrayList<>();
+            if (p.servers != null) {
+                for (String sv : p.servers) {
+                    String k = serverKey(sv);
+                    if (!k.isEmpty() && !servers.contains(k) && servers.size() < PROFILE_SERVERS) servers.add(k);
+                }
+            }
+            p.servers = servers;
             for (ModuleData m : p.modules.values()) {
                 if (m.values == null) m.values = new LinkedHashMap<>();
                 if (!Float.isFinite(m.x)) m.x = -1f;
@@ -240,6 +255,7 @@ public final class Config {
         String key = "p" + Long.toString(System.currentTimeMillis(), 36);
         Profile p = copy ? GSON.fromJson(GSON.toJson(active()), Profile.class) : new Profile();
         p.name = name;
+        p.servers = new java.util.ArrayList<>(); // a server turns on one profile
         profiles.put(key, p);
         markDirty();
         return key;
@@ -249,6 +265,30 @@ public final class Config {
         if (profiles.size() <= 1 || !profiles.containsKey(key)) return;
         profiles.remove(key);
         if (key.equals(profile)) profile = profiles.keySet().iterator().next();
+        markDirty();
+    }
+
+    /** A server address as the profiles keep it: trimmed, lower case ("" for nothing or a singleplayer world). */
+    public static String serverKey(String address) {
+        if (address == null || address.startsWith("sp:")) return "";
+        return address.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** The key of the profile that turns on by itself on this server, or null. */
+    public String profileFor(String server) {
+        String k = serverKey(server);
+        if (k.isEmpty()) return null;
+        for (Map.Entry<String, Profile> e : profiles.entrySet()) if (e.getValue().servers.contains(k)) return e.getKey();
+        return null;
+    }
+
+    /** Profile `key` turns on by itself on this server (on), or not any more (off). A server has one such profile. */
+    public void bindServer(String key, String server, boolean on) {
+        String k = serverKey(server);
+        Profile p = profiles.get(key);
+        if (k.isEmpty() || p == null) return;
+        for (Profile other : profiles.values()) other.servers.remove(k);
+        if (on && p.servers.size() < PROFILE_SERVERS) p.servers.add(k);
         markDirty();
     }
 

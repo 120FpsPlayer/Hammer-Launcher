@@ -155,6 +155,11 @@ public final class FabricPlatform implements Platform, Game {
     public static void tick() {
         if (!ok()) return;
         ticks++;
+        String join = pendingJoin;
+        if (join != null) {
+            pendingJoin = null;
+            connect(join);
+        }
         pollKeys(true);
         Hammer.tick();
         HitTint.refresh();
@@ -860,6 +865,28 @@ public final class FabricPlatform implements Platform, Game {
         if (mc.player == null || text == null) return;
         Component line = Component.literal("Hammer » ").withStyle(net.minecraft.ChatFormatting.GOLD)
                 .append(Component.literal(text).withStyle(net.minecraft.ChatFormatting.GRAY));
+        addLocal(mc, line);
+    }
+
+    @Override
+    public void localChatAction(String text, String action, String command, String hover) {
+        Minecraft mc = mc();
+        if (mc.player == null || text == null) return;
+        net.minecraft.network.chat.Style style = net.minecraft.network.chat.Style.EMPTY.withColor(net.minecraft.ChatFormatting.AQUA).withUnderlined(true);
+        Component hint = Component.literal(hover == null ? action : hover);
+        //#if MC >= 1.21.5
+        style = style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/" + command)).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(hint));
+        //#else
+        style = style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/" + command))
+                .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, hint));
+        //#endif
+        Component line = Component.literal("Hammer » ").withStyle(net.minecraft.ChatFormatting.GOLD)
+                .append(Component.literal(text + " ").withStyle(net.minecraft.ChatFormatting.GRAY))
+                .append(Component.literal("[" + action + "]").withStyle(style));
+        addLocal(mc, line);
+    }
+
+    private static void addLocal(Minecraft mc, Component line) {
         //#if MC >= 26.2
         mc.gui.hud.getChat().addClientSystemMessage(line);
         //#elif MC >= 26.1
@@ -867,6 +894,51 @@ public final class FabricPlatform implements Platform, Game {
         //#else
         mc.gui.getChat().addMessage(line);
         //#endif
+    }
+
+    @Override
+    public void pingSound() {
+        mentionSound();
+    }
+
+    @Override
+    public String accessToken() {
+        try {
+            String token = mc().getUser().getAccessToken();
+            return token == null ? "" : token;
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    @Override
+    public void joinServer(String address) {
+        // Not now: a click in our screens is handled while the frame is being drawn, and leaving the world in the
+        // middle of a frame crashes the game (the rest of the frame still draws the hand). The next tick does it.
+        if (address != null && !address.isBlank()) pendingJoin = address.trim();
+    }
+
+    /** The server {@link #joinServer} will connect to on the next tick. */
+    private static volatile String pendingJoin;
+
+    private static void connect(String host) {
+        Minecraft mc = mc();
+        if (mc.level != null) {
+            // leave the way the pause menu's "Disconnect" does (a singleplayer world is saved first)
+            boolean local = mc.isLocalServer();
+            //#if MC >= 1.21.6
+            mc.level.disconnect(Component.translatable("multiplayer.status.quitting"));
+            if (local) mc.disconnectWithSavingScreen();
+            else mc.disconnectWithProgressScreen();
+            //#else
+            mc.level.disconnect();
+            if (local) mc.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.translatable("menu.savingLevel")));
+            else mc.disconnect();
+            //#endif
+        }
+        net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new JoinMultiplayerScreen(new TitleScreen()), mc,
+                net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(host),
+                new net.minecraft.client.multiplayer.ServerData(host, host, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
     }
 
     @Override
@@ -1062,6 +1134,103 @@ public final class FabricPlatform implements Platform, Game {
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać obrazu " + file.getFileName(), e);
             return null;
+        }
+    }
+
+    /** Blocks the minimap looks down through before it gives up on a column (glass towers, deep caves). */
+    private static final int SURFACE_DEPTH = 96;
+    private final net.minecraft.core.BlockPos.MutableBlockPos surfacePos = new net.minecraft.core.BlockPos.MutableBlockPos();
+
+    @Override
+    public long surface(int x, int z, int fromY) {
+        ClientLevel level = mc().level;
+        if (level == null || !level.hasChunk(x >> 4, z >> 4)) return Long.MIN_VALUE;
+        net.minecraft.core.BlockPos.MutableBlockPos pos = surfacePos;
+        // grass, flowers and torches do not count (they would only speckle the map); water and leaves do
+        int y = fromY == Integer.MAX_VALUE ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1 : fromY;
+        int bottom = y - SURFACE_DEPTH;
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos.set(x, y, z));
+        net.minecraft.world.level.material.MapColor color = state.getMapColor(level, pos);
+        while (color == net.minecraft.world.level.material.MapColor.NONE && y > bottom) {
+            state = level.getBlockState(pos.set(x, --y, z));
+            color = state.getMapColor(level, pos);
+        }
+        int low;
+        if (!state.getFluidState().isEmpty()) {
+            // a waterlogged block shows the water, like on a map
+            net.minecraft.world.level.material.MapColor fluid = state.getFluidState().createLegacyBlock().getMapColor(level, pos);
+            if (fluid != net.minecraft.world.level.material.MapColor.NONE) color = fluid;
+        }
+        if (color == net.minecraft.world.level.material.MapColor.WATER) {
+            int depth = 0;
+            while (depth < 63 && !level.getBlockState(pos.set(x, y - depth - 1, z)).getFluidState().isEmpty()) depth++;
+            low = (color.col & 0xFFFFFF) | 1 << 24 | depth << 25;
+        } else low = color == net.minecraft.world.level.material.MapColor.NONE ? 0 : color.col & 0xFFFFFF;
+        return (long) y << 32 | (low & 0xFFFFFFFFL);
+    }
+
+    //#if MC >= 26.4
+    /** Sizes of the textures made by {@link #setImage}, so a picture of the same size only goes to the GPU again. */
+    private static final Map<String, int[]> IMAGE_SIZES = new HashMap<>();
+    //#else
+    private static final Map<String, net.minecraft.client.renderer.texture.DynamicTexture> IMAGES = new HashMap<>();
+    //#endif
+
+    @Override
+    public boolean setImage(String name, int[] argb, int w, int h) {
+        if (w < 1 || h < 1 || argb.length < w * h) return false;
+        try {
+            Identifier id = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
+            //#if MC >= 26.4
+            int[] size = IMAGE_SIZES.get(name);
+            net.minecraft.client.renderer.texture.TextureResources old = OWN_TEXTURES.get(id);
+            com.mojang.blaze3d.platform.NativeImage image = new com.mojang.blaze3d.platform.NativeImage(w, h, false);
+            fill(image, argb, w, h);
+            if (old != null && size != null && size[0] == w && size[1] == h) {
+                try {
+                    image.writeToGpuTexture(com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder(), old.texture());
+                } finally {
+                    image.close();
+                }
+            } else {
+                ownTexture(id, "hammerclient " + name, image);
+                IMAGE_SIZES.put(name, new int[] {w, h});
+            }
+            //#else
+            net.minecraft.client.renderer.texture.DynamicTexture texture = IMAGES.get(name);
+            com.mojang.blaze3d.platform.NativeImage pixels = texture == null ? null : texture.getPixels();
+            if (pixels != null && pixels.getWidth() == w && pixels.getHeight() == h) {
+                fill(pixels, argb, w, h);
+                texture.upload();
+            } else {
+                com.mojang.blaze3d.platform.NativeImage image = new com.mojang.blaze3d.platform.NativeImage(w, h, false);
+                fill(image, argb, w, h);
+                //#if MC >= 1.21.5
+                texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "hammerclient " + name, image);
+                //#else
+                texture = new net.minecraft.client.renderer.texture.DynamicTexture(image);
+                //#endif
+                mc().getTextureManager().register(id, texture); // closes the one it replaces
+                IMAGES.put(name, texture);
+            }
+            //#endif
+            return true;
+        } catch (Exception e) {
+            Log.warn("Nie udało się zrobić obrazu " + name, e);
+            return false;
+        }
+    }
+
+    private static void fill(com.mojang.blaze3d.platform.NativeImage image, int[] argb, int w, int h) {
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int c = argb[y * w + x];
+                //#if MC >= 1.21.2
+                image.setPixel(x, y, c);
+                //#else
+                image.setPixelRGBA(x, y, (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16)); // ABGR
+                //#endif
+            }
         }
     }
 

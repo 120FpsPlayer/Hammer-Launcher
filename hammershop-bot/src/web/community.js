@@ -12,7 +12,9 @@
  *                         offline. What it says is kept in memory for three minutes, never written down.
  *   POST   friends        { name } → { state: 'sent'|'friends'|'already' } – an invitation by Minecraft nickname (only
  *                         players who signed in from a launcher can be found); { action: 'accept'|'decline'|'remove'|
- *                         'cancel', mc } → the list
+ *                         'cancel', mc } → the list; { action: 'call', mc, server } → { state: 'called', name } – „come
+ *                         and play with me on <server>” to a friend (Hammer Client in the game); the list's `calls`
+ *                         carries it for ten minutes, in memory only; { action: 'dismiss', mc } → the list without it
  *   GET    ranking?gpu=…  → the comparison for a graphics card, without sending anything
  *   POST   ranking        { avg, low1, seconds, version, loader, gpu, cpu, ramGb, renderDistance, preset } → { saved,
  *                         best, compare } – the player's best result per graphics card stays (public: nick, card, FPS)
@@ -72,6 +74,10 @@ const MAX_OUTGOING = 50;
 const MAX_INCOMING = 100;
 const ACTIVITY_MS = 3 * 60_000; // a heartbeat holds this long (the launcher sends one every minute)
 const activity = new Map(); // mc → { state, server, hosting, until }
+const CALL_MS = 10 * 60_000; // „come and play with me” holds this long
+const MAX_CALLS = 10; // per player: the newest ones
+const calls = new Map(); // mc (who is asked) → Map(mc who asks → { server, at })
+const SERVER = /^[\w.-]{1,100}(:\d{1,5})?$/;
 
 const friendsOf = (mc) => {
   const all = store.communityPart('friends', () => ({}));
@@ -93,7 +99,7 @@ function cleanActivity(me) {
     domain && /^[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/.test(domain)
       ? { domain, mc: /^\d{1,2}\.\d{1,3}(?:\.\d{1,3})?$/.test(String(h.mc)) ? String(h.mc) : '', loader: ['fabric', 'quilt', 'forge', 'neoforge', 'vanilla'].includes(h.loader) ? h.loader : '', name: line(h.name, 60) }
       : null;
-  return { state, server: state === 'playing' && /^[\w.-]{1,100}(:\d{1,5})?$/.test(server) ? server : '', hosting: state === 'playing' ? hosting : null };
+  return { state, server: state === 'playing' && SERVER.test(server) ? server : '', hosting: state === 'playing' ? hosting : null };
 }
 
 function statusOf(mc, now) {
@@ -109,7 +115,34 @@ function friendsList(mc, now = Date.now()) {
     .map(([other, since]) => ({ ...person(other, { since }), ...statusOf(other, now), seen: sessions.player(other)?.seen ?? null }))
     .sort((a, b) => rankStatus(b) - rankStatus(a) || a.name.localeCompare(b.name, 'pl'));
   const pending = (map) => Object.entries(map).map(([other, at]) => person(other, { at })).sort((a, b) => b.at - a.at);
-  return { me: { mc, name: nameOf(mc) }, friends, incoming: pending(me.incoming), outgoing: pending(me.outgoing) };
+  const asked = [...(calls.get(mc) ?? new Map())]
+    .filter(([other, c]) => c.at + CALL_MS > now && Object.hasOwn(me.friends, other))
+    .map(([other, c]) => person(other, { server: c.server, at: c.at }))
+    .sort((a, b) => b.at - a.at);
+  return { me: { mc, name: nameOf(mc) }, friends, incoming: pending(me.incoming), outgoing: pending(me.outgoing), calls: asked };
+}
+
+/** „Come and play with me on <server>” to a friend: { state, name }. */
+function call(who, other, server, now = Date.now()) {
+  if (blocked(who.mc)) throw problem(403, BLOCKED);
+  if (!Object.hasOwn(friendsOf(who.mc).friends, other)) throw problem(404, 'Tego gracza nie ma na Twojej liście znajomych.');
+  const address = line(server, 106).toLowerCase();
+  if (!SERVER.test(address)) throw problem(400, 'Zaprosić można tylko na serwer (adres jak mc.przyklad.pl).');
+  sweepCalls(now);
+  const theirs = calls.get(other) ?? new Map();
+  theirs.delete(who.mc); // the newest one goes last
+  theirs.set(who.mc, { server: address, at: now });
+  for (const key of [...theirs.keys()].slice(0, Math.max(0, theirs.size - MAX_CALLS))) theirs.delete(key);
+  calls.set(other, theirs);
+  return { state: 'called', name: nameOf(other) };
+}
+
+function sweepCalls(now) {
+  if (calls.size < 10_000) return;
+  for (const [mc, theirs] of calls) {
+    for (const [other, c] of theirs) if (c.at + CALL_MS <= now) theirs.delete(other);
+    if (!theirs.size) calls.delete(mc);
+  }
 }
 const rankStatus = (f) => ({ playing: 2, online: 1 })[f.status] ?? 0;
 
@@ -162,6 +195,8 @@ function drop(who, other) {
   const them = friendsOf(other);
   for (const key of ['friends', 'incoming', 'outgoing']) delete me[key][other];
   for (const key of ['friends', 'incoming', 'outgoing']) delete them[key][who.mc];
+  calls.get(who.mc)?.delete(other);
+  calls.get(other)?.delete(who.mc);
   store.communitySave();
 }
 
@@ -186,7 +221,12 @@ async function friendsRoute(req, res, method, ctx) {
   }
   const other = String(body.mc ?? '').toLowerCase();
   if (!MC.test(other)) return ctx.fail(res, 400, 'Nieprawidłowe konto.');
+  if (body.action === 'call') {
+    if (ctx.limited(req, 'launcher-call', 20)) return ctx.fail(res, 429, SLOW_DOWN);
+    return ctx.send(res, 200, call(who, other, body.server, now));
+  }
   if (body.action === 'accept') accept(who, other, now);
+  else if (body.action === 'dismiss') calls.get(who.mc)?.delete(other);
   else if (['decline', 'remove', 'cancel'].includes(body.action)) drop(who, other);
   else return ctx.fail(res, 400, 'Nieznana akcja.');
   return ctx.send(res, 200, friendsList(who.mc, now), { 'cache-control': 'no-store' });

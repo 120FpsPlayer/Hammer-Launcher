@@ -22,6 +22,7 @@ import pl.hammershop.client.module.hud.InfoHuds;
 import pl.hammershop.client.module.hud.InventoryHud;
 import pl.hammershop.client.module.hud.ItemCounter;
 import pl.hammershop.client.module.hud.Keystrokes;
+import pl.hammershop.client.module.hud.Minimap;
 import pl.hammershop.client.module.hud.MoreHuds;
 import pl.hammershop.client.module.hud.Potions;
 import pl.hammershop.client.module.hud.TargetHud;
@@ -91,6 +92,7 @@ public final class Modules {
         add(new Keystrokes());
         add(new InfoHuds.Coords());
         add(new Compass());
+        add(new Minimap());
         add(new Armor());
         add(new Potions());
         add(new InfoHuds.Ping());

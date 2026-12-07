@@ -233,7 +233,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(65, Modules.ALL.size());
+        assertEquals(66, Modules.ALL.size());
     }
 
     @Test
@@ -977,6 +977,67 @@ class PreviewTest {
         assertArrayEquals(new int[] {0, 11, 20, 31}, at.apply("HammerGracz wygrał, HammerGracz!", "HammerGracz"), "not a sender (no separator) – both lit");
         assertArrayEquals(new int[0], at.apply("Hej Ab", "Ab"), "too short to mean anyone");
         assertArrayEquals(new int[0], at.apply(null, "HammerGracz"));
+    }
+
+    @Test
+    void friendsAnswer() {
+        var o = com.google.gson.JsonParser.parseString("""
+            {"friends": [
+              {"mc": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "Ala", "status": "playing", "server": "mc.hypixel.net", "seen": 5},
+              {"mc": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "name": "Bartek", "status": "playing", "server": "<b>zły</b>", "hosting": {"domain": "Ab-Cd.e4mc.link"}},
+              {"mc": "cccccccccccccccccccccccccccccccc", "name": "\u00a7cCelina", "status": "weird", "server": "mc.x.pl"},
+              {"mc": "nie-uuid", "name": "Zły"}, 7, null],
+             "incoming": [{"mc": "dddddddddddddddddddddddddddddddd", "name": "Darek", "at": 10}],
+             "outgoing": [{"mc": "x", "name": "Nikt"}],
+             "calls": [{"mc": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "Ala", "server": "play.example.com:25566", "at": 20},
+                       {"mc": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "Ala", "server": "zły adres"}]}
+            """).getAsJsonObject();
+        var l = pl.hammershop.client.core.Friends.read(o);
+        assertEquals(3, l.friends().size(), "only real account ids");
+        assertEquals("mc.hypixel.net", l.friends().get(0).server());
+        assertEquals("", l.friends().get(1).server(), "no junk address");
+        assertEquals("ab-cd.e4mc.link", l.friends().get(1).hosting());
+        assertEquals("Celina", l.friends().get(2).name(), "colour codes out");
+        assertEquals("offline", l.friends().get(2).status());
+        assertEquals("", l.friends().get(2).server(), "an offline friend shows no server");
+        assertEquals(1, l.incoming().size());
+        assertEquals(0, l.outgoing().size());
+        assertEquals(1, l.calls().size());
+        assertEquals("play.example.com:25566", l.calls().get(0).server());
+        // the chat command a click runs
+        assertArrayEquals(new String[] {"join", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "play.example.com"},
+            pl.hammershop.client.core.Friends.parse("/hammerfriend join aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa play.example.com"));
+        assertArrayEquals(new String[] {"open"}, pl.hammershop.client.core.Friends.parse("hammerfriend open"));
+        assertArrayEquals(new String[] {"open"}, pl.hammershop.client.core.Friends.parse("hammerfriend join x y; rm"), "junk only opens the list");
+        assertNull(pl.hammershop.client.core.Friends.parse("hammerwp 1 2 3 -"));
+        assertNull(pl.hammershop.client.core.Friends.parse("hammerfriendly"));
+        // servers a friend can be asked to
+        assertTrue(pl.hammershop.client.core.Friends.callable("mc.hypixel.net"));
+        assertTrue(pl.hammershop.client.core.Friends.callable("play.example.com:25566"));
+        for (String no : new String[] {"", "sp:Świat", "127.0.0.1:25565", "localhost", "192.168.1.5", "10.0.0.2", "a b"}) {
+            assertFalse(pl.hammershop.client.core.Friends.callable(no), no);
+        }
+    }
+
+    @Test
+    void serverProfiles() {
+        var cfg = new pl.hammershop.client.core.Config();
+        var first = new pl.hammershop.client.core.Config.Profile();
+        first.name = "Domyślny";
+        cfg.profiles.put("default", first);
+        cfg.profile = "default";
+        String pvp = cfg.addProfile("PvP", true);
+        assertTrue(cfg.profiles.get(pvp).servers.isEmpty(), "a copy does not take the servers");
+        cfg.bindServer(pvp, " Mc.Example.PL ", true);
+        assertEquals(pvp, cfg.profileFor("mc.example.pl"), "any letter case and spaces");
+        assertNull(cfg.profileFor("inny.pl"));
+        assertNull(cfg.profileFor("sp:Nowy świat"), "never in singleplayer");
+        cfg.bindServer("default", "mc.example.pl", true);
+        assertEquals("default", cfg.profileFor("mc.example.pl"), "a server has one profile");
+        assertTrue(cfg.profiles.get(pvp).servers.isEmpty());
+        cfg.bindServer("default", "mc.example.pl", false);
+        assertNull(cfg.profileFor("mc.example.pl"));
+        assertEquals("", pl.hammershop.client.core.Config.serverKey("sp:Świat"));
     }
 
     @Test
