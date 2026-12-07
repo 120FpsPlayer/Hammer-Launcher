@@ -18,6 +18,8 @@ const ROLES = [
   // A small team: no Manager / Administrator / Moderator / Stażysta here (/build only:update removes the ones it made).
   { key: 'support', name: '🎧 Support', color: 0xf97d1f, perms: 'support', hoist: true, icon: '🎧', staff: true },
   SEPARATOR('sepSpecial', 'SPOŁECZNOŚĆ'),
+  // Given and taken by the bot while someone boosts the server (src/features/boosterrole.js) – the reward #boosterzy promises.
+  { key: 'booster', name: '🚀 Booster', color: 0xf47fff, perms: 'none', hoist: true, icon: '🚀' },
   { key: 'tester', name: '🧪 Tester', color: 0xffad66, perms: 'none', hoist: true, icon: '🧪' },
   // Given and taken by the bot while someone's Hammer+ runs (src/features/plusrole.js) – nobody hands it out by hand.
   { key: 'hammerPlus', name: '💎 Hammer+', color: 0xffd166, perms: 'none', hoist: true, icon: '💎' },

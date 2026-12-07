@@ -344,7 +344,7 @@ function boosters(x) {
     text(
       `# ${x.E('diamond')} Boosterzy serwera\nBoost dla ${x.brand} odblokowuje lepszy serwer dla wszystkich – dziękujemy! 🧡\n` +
         `### ${x.E('gift')} Nagrody dla boosterów\n` +
-        '> 💎 Specjalna rola na górze listy członków\n> 🧡 Nasza dozgonna wdzięczność\n' +
+        '> 🚀 Ranga **Booster** na górze listy członków – bot daje ją sam, zaraz po boostcie\n> 🧡 Nasza dozgonna wdzięczność\n' +
         '-# Ogłoszenia o boostach pojawiają się na tym kanale.',
     ),
   );

@@ -38,6 +38,8 @@ const ROLES = [
   { key: 'trialSupport', name: '🌱 Stażysta', color: 0xe46a12, perms: 'trial', hoist: true, icon: '🌱', staff: true, was: ['🌱 Trial Support'] },
   { key: 'seller', name: '💼 Sprzedawca', color: 0xffc785, perms: 'seller', hoist: true, icon: '💼', staff: true, was: ['💼 Seller'] },
   SEPARATOR('sepSpecial', 'KLIENCI', 'CUSTOMERS'),
+  // Given and taken by the bot while someone boosts the server (src/features/boosterrole.js) – the reward #boosterzy promises.
+  { key: 'booster', name: '🚀 Booster', color: 0xf47fff, perms: 'none', hoist: true, icon: '🚀' },
   { key: 'loyal', name: '🧡 Stały Klient', color: 0xffad66, perms: 'none', hoist: true, icon: '🧡', was: ['💜 Loyal Customer', '🧡 Loyal Customer'] },
   { key: 'customer', name: '🛍️ Klient', color: 0xffdcb8, perms: 'none', hoist: true, icon: '🛍️', was: ['🛍️ Customer'] },
   SEPARATOR('sepMembers', 'CZŁONKOWIE', 'MEMBERS'),
