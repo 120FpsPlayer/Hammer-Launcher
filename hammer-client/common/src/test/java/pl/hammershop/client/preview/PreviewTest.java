@@ -2,6 +2,10 @@ package pl.hammershop.client.preview;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.module.Module;
 import pl.hammershop.client.module.Modules;
@@ -229,7 +233,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(57, Modules.ALL.size());
+        assertEquals(64, Modules.ALL.size());
     }
 
     @Test
@@ -904,5 +908,110 @@ class PreviewTest {
         cfg.hudStyle = "classic";
         cfg.menuBackground = "default";
         assertEquals(0, Hammer.problemCount());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> pl.hammershop.client.module.Setting<T> setting(pl.hammershop.client.module.Module m, String id) {
+        return (pl.hammershop.client.module.Setting<T>) m.settings.stream().filter(x -> x.id.equals(id)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void visuals() {
+        var outline = Modules.outline;
+        var hit = Modules.hitColor;
+        var hands = Modules.hands;
+        var particles = Modules.particles;
+        assertNotNull(outline);
+        // Off: the game draws everything as it always does.
+        assertEquals(0x66000000, Hammer.outlineColor(0x66000000));
+        assertEquals(2f, Hammer.outlineWidth(2f));
+        assertEquals(0xB2FF0000, Hammer.hitTint(0xB2FF0000));
+        assertNull(Hammer.hand(true));
+        assertTrue(Hammer.particle(pl.hammershop.client.module.feature.Visuals.Particles.BLOCK));
+        try {
+            outline.setEnabled(true);
+            setValue(outline, "color", 0xFFFF0000);
+            setValue(outline, "outline_width", 2f);
+            assertEquals(0xFFFF0000, Hammer.outlineColor(0x66000000));
+            assertEquals(3f, Hammer.outlineWidth(1.5f), 1e-6);
+
+            hit.setEnabled(true);
+            setValue(hit, "color", 0xFF00FF00);
+            setValue(hit, "strength", 0.5f);
+            assertEquals((127 << 24) | 0x00FF00, Hammer.hitTint(0xB2FF0000), "green at half strength");
+            setValue(hit, "strength", 0.3f);
+            setValue(hit, "color", 0xFFFF0000);
+            assertEquals(0xB2FF0000, Hammer.hitTint(0), "0.3 of red = the game's own");
+
+            hands.setEnabled(true);
+            setValue(hands, "hand_size", 0.6f);
+            setValue(hands, "offhand_down", 0.2f);
+            assertArrayEquals(new float[] {0.6f, 0f, 0f}, Hammer.hand(true), 1e-6f);
+            assertArrayEquals(new float[] {0.6f, 0f, -0.2f}, Hammer.hand(false), 1e-6f, "the other hand sits lower");
+
+            particles.setEnabled(true);
+            setValue(particles, "particle_blocks", false);
+            assertFalse(Hammer.particle(pl.hammershop.client.module.feature.Visuals.Particles.BLOCK));
+            assertTrue(Hammer.particle(pl.hammershop.client.module.feature.Visuals.Particles.HIT));
+            setValue(particles, "particle_amount", 0f);
+            assertFalse(Hammer.particle(pl.hammershop.client.module.feature.Visuals.Particles.OTHER), "none at all");
+        } finally {
+            for (var m : new pl.hammershop.client.module.Module[] {outline, hit, hands, particles}) {
+                m.resetSettings();
+                m.setEnabled(false);
+            }
+        }
+    }
+
+    @Test
+    void chatMentions() {
+        java.util.function.BiFunction<String, String, int[]> at = pl.hammershop.client.module.feature.ChatTweaks::mentions;
+        assertArrayEquals(new int[] {4, 15}, at.apply("Hej HammerGracz, chodź", "HammerGracz"));
+        assertArrayEquals(new int[] {6, 17}, at.apply("<Ala> hammergracz?", "HammerGracz"), "any letter case");
+        assertArrayEquals(new int[0], at.apply("<HammerGracz> siema", "HammerGracz"), "my own message");
+        assertArrayEquals(new int[0], at.apply("[VIP] HammerGracz: siema", "HammerGracz"), "my own message with a rank");
+        assertArrayEquals(new int[0], at.apply("HammerGracz » hej", "HammerGracz"));
+        assertArrayEquals(new int[0], at.apply("HammerGraczPL wbił na serwer", "HammerGracz"), "a longer nick is someone else");
+        assertArrayEquals(new int[0], at.apply("xHammerGracz", "HammerGracz"));
+        assertArrayEquals(new int[] {13, 24}, at.apply("[Gracz] Ala: HammerGracz", "HammerGracz"), "after someone else's name");
+        assertArrayEquals(new int[] {0, 11, 20, 31}, at.apply("HammerGracz wygrał, HammerGracz!", "HammerGracz"), "not a sender (no separator) – both lit");
+        assertArrayEquals(new int[0], at.apply("Hej Ab", "Ab"), "too short to mean anyone");
+        assertArrayEquals(new int[0], at.apply(null, "HammerGracz"));
+    }
+
+    @Test
+    void backgroundFpsAndScoreboard() {
+        var fps = Modules.backgroundFps;
+        assertTrue(fps.enabled(), "on by default");
+        assertEquals(240, Hammer.framerateLimit(240, true), "the active window keeps its frames");
+        assertEquals(30, Hammer.framerateLimit(240, false), "30 in the background");
+        assertEquals(10, Hammer.framerateLimit(10, false), "a lower limit of the game (minimised) stays");
+        setValue(fps, "background_fps", 60f);
+        assertEquals(60, Hammer.framerateLimit(260, false));
+        fps.setEnabled(false);
+        assertEquals(240, Hammer.framerateLimit(240, false), "off: as in the game");
+        fps.resetSettings();
+        fps.setEnabled(true);
+
+        var board = Modules.scoreboard;
+        assertFalse(board.hideNumbers());
+        assertEquals(0x4C000000, board.background(0x4C000000), "off: the game's background");
+        try {
+            board.setEnabled(true);
+            assertEquals(0x4C000000, board.background(0x4C000000), "on, untouched: still the game's");
+            setValue(board, "hide_numbers", true);
+            assertTrue(board.hideNumbers());
+            setValue(board, "background_opacity", 0.5f);
+            assertEquals(0x26000000, board.background(0x4C000000), "half as dark");
+            setValue(board, "background_opacity", 0f);
+            assertEquals(0x00000000, board.background(0x66000000), "no background");
+        } finally {
+            board.resetSettings();
+            board.setEnabled(false);
+        }
+    }
+
+    private static <T> void setValue(pl.hammershop.client.module.Module m, String id, T value) {
+        PreviewTest.<T>setting(m, id).set(value);
     }
 }

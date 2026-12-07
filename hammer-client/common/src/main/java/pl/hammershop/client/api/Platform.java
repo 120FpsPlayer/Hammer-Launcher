@@ -100,7 +100,11 @@ public interface Platform {
     }
 
     enum Feature {
-        ZOOM, FREELOOK, CROSSHAIR, TIME_CHANGER, WEATHER, COMBO, TPS, FULLBRIGHT, WAYPOINTS, CHAT, TAB_PING, OVERLAYS, CAPES, TAB_BADGE
+        ZOOM, FREELOOK, CROSSHAIR, TIME_CHANGER, WEATHER, COMBO, TPS, FULLBRIGHT, WAYPOINTS, CHAT, TAB_PING, OVERLAYS, CAPES, TAB_BADGE,
+        /** The visuals of Visuals.*: outline colour, hit colour, hands, particles. */
+        VISUALS,
+        /** The block outline can be drawn thicker (the game passes a line width). */
+        OUTLINE_WIDTH
     }
 
     enum Vanilla {

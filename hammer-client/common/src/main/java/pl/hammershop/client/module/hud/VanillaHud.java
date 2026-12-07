@@ -3,6 +3,7 @@ package pl.hammershop.client.module.hud;
 import pl.hammershop.client.core.Lang;
 import pl.hammershop.client.module.HudCanvas;
 import pl.hammershop.client.module.HudModule;
+import pl.hammershop.client.module.Setting;
 
 /**
  * One of the game's own HUD parts (the scoreboard on the right, the boss bar at the top) that the HUD editor can move
@@ -141,25 +142,45 @@ public abstract class VanillaHud extends HudModule {
 
     /** The scoreboard ("sidebar") on the right edge, in the middle of the screen. */
     public static final class Scoreboard extends VanillaHud {
+        /** The red numbers on the right: most servers use them only to keep the lines in order. */
+        private final Setting.Bool hideNumbers = bool("hide_numbers", false);
+        /** How much of the game's dark background stays: 1 = as in the game, 0 = none. */
+        private final Setting.Slider background = slider("background_opacity", 1f, 0f, 1f, 0.05f, "%");
+
         public Scoreboard() {
             super("scoreboard", "list");
+        }
+
+        /** The numbers are left out (the board gets narrower, as the game does for an empty number). */
+        public boolean hideNumbers() {
+            return enabled() && hideNumbers.on();
+        }
+
+        /** One of the game's background colours (ARGB) with the alpha the player chose. */
+        public int background(int argb) {
+            float k = background.value();
+            if (!enabled() || k >= 0.999f) return argb;
+            int a = Math.round(((argb >>> 24) & 0xFF) * Math.max(0f, k));
+            return (a << 24) | (argb & 0xFFFFFF);
         }
 
         @Override
         protected void sample(HudCanvas c) {
             String title = Lang.t("hud.sample_scoreboard");
             String[] lines = {Lang.t("hud.sample_line", 1), Lang.t("hud.sample_line", 2), Lang.t("hud.sample_line", 3)};
+            boolean numbers = !hideNumbers();
             float inner = c.d.g.mcTextWidth(title);
-            for (String l : lines) inner = Math.max(inner, c.d.g.mcTextWidth(l + ": 3"));
+            for (String l : lines) inner = Math.max(inner, c.d.g.mcTextWidth(numbers ? l + ": 3" : l));
             float w = inner + 4;
             float h = lines.length * 9 + 10;
             // the game's own look: a darker title row over the lines
-            c.d.fill(0, 0, w, 10, 0x66000000);
-            c.d.fill(0, 10, w, h - 10, 0x4C000000);
+            c.d.fill(0, 0, w, 10, background(0x66000000));
+            c.d.fill(0, 10, w, h - 10, background(0x4C000000));
             mcText(c, title, 2 + (inner - c.d.g.mcTextWidth(title)) / 2f, 1, 0xFFFFFFFF);
             for (int i = 0; i < lines.length; i++) {
                 float y = 10 + i * 9;
                 mcText(c, lines[i], 2, y, 0xFFFFFFFF);
+                if (!numbers) continue;
                 String score = String.valueOf(lines.length - i);
                 mcText(c, score, w - 1 - c.d.g.mcTextWidth(score), y, 0xFFFF5555);
             }
@@ -227,5 +248,91 @@ public abstract class VanillaHud extends HudModule {
         protected float pivotY(float sh, float y, float h) {
             return y; // and at the top
         }
+    }
+
+    /** The big text in the middle of the screen (a server's title and subtitle). */
+    public static final class Title extends VanillaHud {
+        /** The title is drawn 4× and the subtitle 2× the font; the subtitle's top is this far below the title's. */
+        public static final float SUB_GAP = 50;
+
+        public Title() {
+            super("title", "title");
+        }
+
+        @Override
+        protected void sample(HudCanvas c) {
+            String title = Lang.t("hud.sample_title");
+            String sub = Lang.t("hud.sample_subtitle");
+            float tw = c.d.g.mcTextWidth(title) * 4f;
+            float sw = c.d.g.mcTextWidth(sub) * 2f;
+            float w = Math.max(tw, sw);
+            scaledText(c, title, (w - tw) / 2f, 0, 4f);
+            scaledText(c, sub, (w - sw) / 2f, SUB_GAP, 2f);
+            c.size(w, SUB_GAP + 18);
+        }
+
+        @Override
+        protected float defaultX(float sw, float w) {
+            return (sw - w) / 2f;
+        }
+
+        @Override
+        protected float defaultY(float sh, float h) {
+            return sh / 2f - 40; // the game: 4 × (−10) above the middle
+        }
+
+        @Override
+        protected float pivotX(float sw, float x, float w) {
+            return x + w / 2f;
+        }
+
+        @Override
+        protected float pivotY(float sh, float y, float h) {
+            return y + 40; // the middle of the screen stays where it is
+        }
+    }
+
+    /** The line above the hotbar (a server's action bar: money, cooldowns, "you can't sleep now"). */
+    public static final class ActionBar extends VanillaHud {
+        public ActionBar() {
+            super("actionbar", "message");
+        }
+
+        @Override
+        protected void sample(HudCanvas c) {
+            String text = Lang.t("hud.sample_actionbar");
+            float w = c.d.g.mcTextWidth(text);
+            mcText(c, text, 0, 0, 0xFFFFFFFF);
+            c.size(w, 9);
+        }
+
+        @Override
+        protected float defaultX(float sw, float w) {
+            return (sw - w) / 2f;
+        }
+
+        @Override
+        protected float defaultY(float sh, float h) {
+            return sh - 72; // the game: 68 above the bottom, the text 4 higher
+        }
+
+        @Override
+        protected float pivotX(float sw, float x, float w) {
+            return x + w / 2f;
+        }
+
+        @Override
+        protected float pivotY(float sh, float y, float h) {
+            return y + h; // it grows upwards, away from the hotbar
+        }
+    }
+
+    /** Text `k` times the game's font size, with the game's shadow. */
+    static void scaledText(HudCanvas c, String text, float x, float y, float k) {
+        c.d.g.push();
+        c.d.g.translate(x, y);
+        c.d.g.scale(k, k);
+        c.d.g.mcText(text, 0, 0, 0xFFFFFFFF, true);
+        c.d.g.pop();
     }
 }

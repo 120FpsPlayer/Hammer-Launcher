@@ -147,6 +147,8 @@ public abstract class Setting<T> {
 
     public static final class Color extends Setting<Integer> {
         public final boolean allowChroma;
+        /** The rainbow needs Hammer+ (the colour itself does not). */
+        public boolean chromaPremium;
 
         public Color(Module m, String id, int def, boolean allowChroma) {
             super(m, id, def);
@@ -162,7 +164,12 @@ public abstract class Setting<T> {
         }
 
         public boolean chroma() {
-            return allowChroma && values().get(id + ".chroma") instanceof Boolean b && b;
+            return chromaAllowed() && values().get(id + ".chroma") instanceof Boolean b && b;
+        }
+
+        /** Whether the rainbow can be switched on right now. */
+        public boolean chromaAllowed() {
+            return allowChroma && (!chromaPremium || Hammer.plus());
         }
 
         public void setChroma(boolean on) {

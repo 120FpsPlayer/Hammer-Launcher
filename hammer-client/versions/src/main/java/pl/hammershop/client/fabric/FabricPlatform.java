@@ -1,5 +1,7 @@
 package pl.hammershop.client.fabric;
 
+import pl.hammershop.client.fabric.mixin.ChatAccessor;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.loader.api.FabricLoader;
@@ -154,6 +156,7 @@ public final class FabricPlatform implements Platform, Game {
         ticks++;
         pollKeys(true);
         Hammer.tick();
+        HitTint.refresh();
     }
 
     // Our keys are read from the keyboard itself. The game hands a key press to only one binding, so a key that is
@@ -289,15 +292,42 @@ public final class FabricPlatform implements Platform, Game {
         }
     }
 
-    /** A chat message is about to be added: the time goes in front of it (clicking it copies the message). */
-    public static Component chat(Component message) {
+    /** The last chat message (as text, before our additions), how many times in a row it came, and its entry in the chat. */
+    private static String chatLast;
+    private static int chatCount;
+    private static Object chatEntry;
+
+    /**
+     * A chat message is about to be added: the same message again replaces the one before with "(x2)", "(x3)"…, your
+     * nick written by somebody else is lit up (with a short sound), and the time goes in front (clicking it copies the
+     * message).
+     */
+    public static Component chat(Component message, ChatAccessor chat) {
         if (!ready || message == null) return message;
         try {
+            String plain = message.getString();
+            int count = 1;
+            if (Hammer.chatStack() && chat != null && !plain.isBlank() && plain.equals(chatLast)) {
+                java.util.List<Object> all = chat.hammerAllMessages();
+                if (!all.isEmpty() && all.get(0) == chatEntry) {
+                    all.remove(0);
+                    chat.hammerRefreshTrimmed();
+                    count = chatCount + 1;
+                }
+            }
+            chatLast = plain;
+            chatCount = count;
+            Component shown = message;
+            int[] at = Hammer.chatMentions(plain, mc().getUser().getName());
+            if (at.length > 0) {
+                shown = highlight(message, at);
+                if (count == 1 && Hammer.chatMentionSound()) mentionSound();
+            }
+            if (count > 1) shown = Component.empty().append(shown).append(Component.literal(" (x" + count + ")").withStyle(net.minecraft.ChatFormatting.GRAY));
             String prefix = Hammer.chatPrefix();
-            if (prefix == null) return message;
+            if (prefix == null) return shown;
             net.minecraft.network.chat.Style style = net.minecraft.network.chat.Style.EMPTY.withColor(net.minecraft.ChatFormatting.GRAY);
             if (Hammer.chatCopy()) {
-                String plain = message.getString();
                 Component hint = Component.literal(Hammer.t("chat.copy_hint"));
                 //#if MC >= 1.21.5
                 style = style.withClickEvent(new net.minecraft.network.chat.ClickEvent.CopyToClipboard(plain)).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(hint));
@@ -307,10 +337,55 @@ public final class FabricPlatform implements Platform, Game {
                 //#endif
             }
             // An empty parent, so the message keeps its own colours and is not clickable itself.
-            return Component.empty().append(Component.literal(prefix).withStyle(style)).append(message);
+            return Component.empty().append(Component.literal(prefix).withStyle(style)).append(shown);
         } catch (RuntimeException e) {
             return message;
         }
+    }
+
+    /** The message was added: its entry, so the same message next time can take its place. */
+    public static void chatAdded(ChatAccessor chat) {
+        try {
+            java.util.List<Object> all = chat.hammerAllMessages();
+            chatEntry = all.isEmpty() ? null : all.get(0);
+        } catch (RuntimeException e) {
+            chatEntry = null;
+        }
+    }
+
+    /** The message again, piece by piece in its own styles, with the parts at {start, end} in yellow and bold. */
+    private static Component highlight(Component message, int[] at) {
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        int[] pos = {0};
+        //#if MC >= 26.4
+        message.<Object>visitUnbounded((style, text) -> {
+        //#else
+        message.<Object>visit((style, text) -> {
+        //#endif
+            int s0 = pos[0];
+            int e0 = s0 + text.length();
+            int cur = 0;
+            for (int k = 0; k + 1 < at.length; k += 2) {
+                int a = Math.max(at[k], s0);
+                int b = Math.min(at[k + 1], e0);
+                if (a >= b) continue;
+                if (a - s0 > cur) out.append(Component.literal(text.substring(cur, a - s0)).withStyle(style));
+                out.append(Component.literal(text.substring(a - s0, b - s0)).withStyle(style.withColor(net.minecraft.ChatFormatting.YELLOW).withBold(true)));
+                cur = b - s0;
+            }
+            if (cur < text.length()) out.append(Component.literal(text.substring(cur)).withStyle(style));
+            pos[0] = e0;
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return out;
+    }
+
+    private static void mentionSound() {
+        //#if MC >= 26.4
+        mc().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6F, 0.6F));
+        //#else
+        mc().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6F));
+        //#endif
     }
 
     // ───────────── capes ─────────────
@@ -606,6 +681,16 @@ public final class FabricPlatform implements Platform, Game {
     }
 
     // ───────────── Platform ─────────────
+
+    @Override
+    public boolean supports(Feature feature) {
+        // the block outline's thickness is a setting of the game's own drawing only from 1.21.11 on (OutlineMixin)
+        //#if MC >= 1.21.11
+        return true;
+        //#else
+        return feature != Feature.OUTLINE_WIDTH;
+        //#endif
+    }
 
     @Override
     public String minecraftVersion() {

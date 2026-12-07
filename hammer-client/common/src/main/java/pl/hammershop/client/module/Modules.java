@@ -9,6 +9,7 @@ import pl.hammershop.client.module.feature.Overlays;
 import pl.hammershop.client.module.feature.TabBadge;
 import pl.hammershop.client.module.feature.TabPing;
 import pl.hammershop.client.module.feature.Tweaks;
+import pl.hammershop.client.module.feature.Visuals;
 import pl.hammershop.client.module.feature.WaypointsModule;
 import pl.hammershop.client.module.feature.Zoom;
 import pl.hammershop.client.module.hud.Armor;
@@ -44,9 +45,16 @@ public final class Modules {
     public static TabBadge tabBadge;
     public static ChatTweaks chat;
     public static Overlays overlays;
+    public static Visuals.BlockOutline outline;
+    public static Visuals.HitColor hitColor;
+    public static Visuals.Hands hands;
+    public static Visuals.Particles particles;
+    public static Visuals.BackgroundFps backgroundFps;
     /** The game's own scoreboard and boss bar, moved / resized in the HUD editor. */
-    public static VanillaHud scoreboard;
+    public static VanillaHud.Scoreboard scoreboard;
     public static VanillaHud bossBar;
+    public static VanillaHud title;
+    public static VanillaHud actionBar;
 
     private Modules() {
     }
@@ -65,8 +73,15 @@ public final class Modules {
         tabBadge = null;
         chat = null;
         overlays = null;
+        outline = null;
+        hitColor = null;
+        hands = null;
+        particles = null;
+        backgroundFps = null;
         scoreboard = null;
         bossBar = null;
+        title = null;
+        actionBar = null;
         // HUD
         add(new InfoHuds.Fps());
         add(new InfoHuds.Cps());
@@ -110,6 +125,8 @@ public final class Modules {
         add(new Watermark());
         add(scoreboard = new VanillaHud.Scoreboard());
         add(bossBar = new VanillaHud.BossBar());
+        add(title = new VanillaHud.Title());
+        add(actionBar = new VanillaHud.ActionBar());
         // gameplay
         if (p.supports(Feature.ZOOM)) add(zoom = new Zoom());
         if (p.supports(Feature.FREELOOK)) add(freelook = new Freelook());
@@ -127,6 +144,13 @@ public final class Modules {
         if (p.supports(Feature.TAB_PING)) add(tabPing = new TabPing());
         if (p.supports(Feature.TAB_BADGE)) add(tabBadge = new TabBadge());
         if (p.supports(Feature.OVERLAYS)) add(overlays = new Overlays());
+        if (p.supports(Feature.VISUALS)) {
+            add(outline = new Visuals.BlockOutline(p.supports(Feature.OUTLINE_WIDTH)));
+            add(hitColor = new Visuals.HitColor());
+            add(hands = new Visuals.Hands());
+            add(particles = new Visuals.Particles());
+            add(backgroundFps = new Visuals.BackgroundFps());
+        }
         add(new Tweaks.NoHurtCam());
         add(new Tweaks.StaticFov());
     }

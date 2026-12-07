@@ -340,6 +340,21 @@ public final class Hammer {
         return Modules.chat != null && Modules.chat.enabled() && Modules.chat.clickToCopy();
     }
 
+    /** The same message again is shown once, with "(x3)". */
+    public static boolean chatStack() {
+        return Modules.chat != null && Modules.chat.enabled() && Modules.chat.stackDuplicates();
+    }
+
+    /** Where your nick is written in a message by somebody else ({start, end} pairs) – empty when off or none. */
+    public static int[] chatMentions(String plain, String self) {
+        if (Modules.chat == null || !Modules.chat.enabled() || !Modules.chat.highlightMentions()) return new int[0];
+        return pl.hammershop.client.module.feature.ChatTweaks.mentions(plain, self);
+    }
+
+    public static boolean chatMentionSound() {
+        return Modules.chat != null && Modules.chat.enabled() && Modules.chat.mentionSound();
+    }
+
     /** How many chat messages the game keeps (vanilla: 100). */
     public static int chatHistory(int vanilla) {
         return Modules.chat != null && Modules.chat.enabled() && Modules.chat.longHistory() ? 16384 : vanilla;
@@ -348,6 +363,43 @@ public final class Hammer {
     /** How far the fire on your screen is pushed down (0 = vanilla), in the game's overlay units. */
     public static float lowFire() {
         return Modules.overlays != null && Modules.overlays.enabled() ? Modules.overlays.fireOffset() : 0f;
+    }
+
+    // ───────────── Visuals (called by the platform's mixins; cheap and never throwing) ─────────────
+
+    /** The block outline colour (ARGB) instead of the game's, or `vanilla` when the module is off. */
+    public static int outlineColor(int vanilla) {
+        var m = Modules.outline;
+        return m != null && config != null && m.enabled() ? m.color() : vanilla;
+    }
+
+    public static float outlineWidth(float vanilla) {
+        var m = Modules.outline;
+        return m != null && config != null && m.enabled() ? m.width(vanilla) : vanilla;
+    }
+
+    /** The hit tint the overlay texture should hold (ARGB), or `vanilla` when the module is off. */
+    public static int hitTint(int vanilla) {
+        var m = Modules.hitColor;
+        return m != null && config != null && m.enabled() ? m.tint() : vanilla;
+    }
+
+    /** {scale, sideways, up} for a first-person hand, or null to leave it as the game draws it. */
+    public static float[] hand(boolean mainHand) {
+        var m = Modules.hands;
+        return m != null && config != null && m.enabled() ? m.transform(mainHand) : null;
+    }
+
+    /** Whether one particle of this kind (Visuals.Particles.EXPLOSION …) is shown. */
+    public static boolean particle(String kind) {
+        var m = Modules.particles;
+        return m == null || config == null || !m.enabled() || m.keep(kind);
+    }
+
+    /** The frame limit while the window is (not) the active one – lower in the background when the module is on. */
+    public static int framerateLimit(int vanilla, boolean focused) {
+        var m = Modules.backgroundFps;
+        return m != null && config != null && m.enabled() ? m.limit(vanilla, focused) : vanilla;
     }
 
     public static boolean hidePumpkin() {

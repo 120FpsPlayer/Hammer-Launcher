@@ -335,7 +335,7 @@ public class ModMenuScreen extends UiScreen {
                 else c.set(v);
             }
         } else if (s instanceof Setting.Color c) {
-            int[] v = ui.color(id, c.get(), c.chroma(), c.allowChroma, right - 30, y + (h - 16) / 2f);
+            int[] v = ui.color(id, c.get(), c.chroma(), c.chromaAllowed(), right - 30, y + (h - 16) / 2f);
             if (v[0] != c.get()) c.set(v[0]);
             if ((v[1] != 0) != c.chroma()) c.setChroma(v[1] != 0);
         }
