@@ -896,6 +896,10 @@ function mock() {
         galleryMine: async () => (await wait(150), structuredClone(social.pictures)),
         galleryUpload: async (id, file, opts) => (await wait(300), social.pictures.unshift({ id: 'g_0000000000a3', title: opts.title, world: opts.world, state: 'pending', at: Date.now(), url: null, note: null }), { id: 'g_0000000000a3', state: 'pending' }),
         galleryRemove: async (id) => ((social.pictures = social.pictures.filter((p) => p.id !== id)), { removed: true }),
+        linkState: async () => (await wait(150), social.linked ? { linked: true, discord: { name: 'HammerGracz', avatar: null } } : { linked: false, discord: null }),
+        linkStart: async () => (await wait(200), (social.linked = true), { until: Date.now() + 600_000 }),
+        unlink: async () => ((social.linked = false), { linked: false, discord: null }),
+        contest: async () => ({ id: 'c_podglad', title: 'Najpiękniejsza budowla', description: '', state: 'running', start: Date.now() - 86_400_000, ends: Date.now() + 9 * 86_400_000, prize: { first: 30, second: 14, third: 7 }, entries: 0, url: 'https://hammerclient.com/konkurs' }),
       };
     })(),
     // „Zaproś znajomego”: the card's „Potwierdź” (a sign-in from another network than the download) – shown in the preview.

@@ -311,6 +311,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     }
     afterSession(after, playedMs);
     summarizeSession(after, e.state, playedMs);
+    social.profile.playtime(playedMs); // the player profile on the website – a linked account only, never throws
   });
 
   const need = (id) => {
@@ -1505,6 +1506,12 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       galleryMine: () => social.gallery.mine(),
       galleryUpload: (instanceId, file, opts) => uploadPicture(instanceId, file, opts ?? {}),
       galleryRemove: (id) => social.gallery.remove(id),
+      /** Profil gracza: is the account linked to Discord, a one-time link for the website, unlink. */
+      linkState: () => social.profile.state(),
+      linkStart: () => social.profile.start(),
+      unlink: () => social.profile.unlink(),
+      /** The screenshot contest for the banner – null when none runs. */
+      contest: () => social.contest(),
     },
     /**
      * „Zaproś znajomego”: signedIn(id) right after a Microsoft sign-in, retry() at start, and for the Hammer+ card

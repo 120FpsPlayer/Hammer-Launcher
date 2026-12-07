@@ -10,10 +10,72 @@
 
   const row = (title, text, ctl) => h('div.set-row', h('div.txt', h('b', title), text ? h('small', text) : null), h('div.ctl', ctl));
 
+  /**
+   * Profil gracza: the active account linked to a Discord account on the website. „Połącz z Discordem” opens the
+   * website with a one-time code (the player signs in with Discord there); back in the launcher the state is asked
+   * again when the window gets focus. Linked: the Discord name and „Odłącz”.
+   */
+  function linkBox(account) {
+    const box = h('div.installed-row.link-box');
+    let st = null; // { linked, discord } | { error }
+    let busy = false;
+    const site = String(state.info?.config?.website ?? '').replace(/\/+$/, '');
+    const paint = () => {
+      const text = busy ? 'Chwilka…' : !st ? 'Sprawdzam połączenie…' : st.error ? st.error : st.linked ? `Połączone z Discordem: ${st.discord?.name ?? 'Discord'}. Twój profil i czas gry są na stronie.` : 'Połącz konto z Discordem – na stronie zobaczysz swój profil: czas gry, wynik FPS i zrzuty.';
+      clear(
+        box,
+        h('div.link-icon', st?.linked && st.discord?.avatar ? h('img', { src: st.discord.avatar, alt: '' }) : icon('discord')),
+        h('div.grow', h('b', `Profil gracza – ${account.name}`), h('small', text)),
+        st?.linked
+          ? [
+              site ? h('button.btn.sm', { disabled: busy, onclick: () => HS.open(`${site}/profil`) }, 'Mój profil') : null,
+              h('button.btn.ghost.sm', { disabled: busy, onclick: unlink }, 'Odłącz'),
+            ]
+          : h('button.btn.primary.sm', { disabled: busy || !st || Boolean(st.error && st.offline), onclick: link }, icon('discord'), 'Połącz z Discordem'),
+      );
+    };
+    const load = async () => {
+      try {
+        st = await api.social.linkState();
+      } catch (err) {
+        st = { error: err?.message || 'Strona Hammer Launchera nie odpowiada.', offline: true };
+      }
+      if (box.isConnected || !st) paint();
+    };
+    async function link() {
+      busy = true;
+      paint();
+      const ok = await attempt(() => api.social.linkStart());
+      busy = false;
+      if (ok) HS.toast('ok', 'Otworzyliśmy stronę – zaloguj się tam Discordem i potwierdź. Link działa 10 minut.', 8000);
+      paint();
+      if (!ok) return;
+      // Back from the browser: the window gets focus again → ask once more.
+      const again = () => {
+        window.removeEventListener('focus', again);
+        if (box.isConnected) load();
+      };
+      window.addEventListener('focus', again);
+    }
+    async function unlink() {
+      if (!(await HS.confirmDialog({ title: 'Odłączyć Discorda?', text: `Konto ${account.name} zniknie z Twojego profilu na stronie. Możesz je potem połączyć ponownie.`, confirm: 'Odłącz', danger: true }))) return;
+      busy = true;
+      paint();
+      const res = await attempt(() => api.social.unlink(), 'Odłączono.');
+      busy = false;
+      if (res) st = res;
+      paint();
+    }
+    paint();
+    load();
+    return box;
+  }
+
   function accountsCard() {
     const card = h('section.card');
     const draw = () => {
       const sel = state.account?.id;
+      const active = state.accounts.find((a) => a.id === sel && !a.needsLogin);
       clear(
         card,
         h('div.card-head', icon('users'), h('h2.grow', 'Konta Microsoft'), h('button.btn.primary.sm', { onclick: () => HS.login() }, icon('user-plus'), 'Dodaj konto')),
@@ -44,6 +106,7 @@
               ),
             )
           : HS.empty('user', 'Brak kont', 'Zaloguj się kontem Microsoft z kupionym Minecraftem: Java Edition.'),
+        active ? linkBox(active) : null,
         h('p.hint', { style: { marginTop: '12px' } }, state.info?.secureStorage ? 'Tokeny logowania są zaszyfrowane przez system (Windows DPAPI / pęk kluczy). Launcher nigdy nie widzi Twojego hasła.' : 'Tokeny logowania są zaszyfrowane kluczem launchera. Launcher nigdy nie widzi Twojego hasła.'),
       );
     };

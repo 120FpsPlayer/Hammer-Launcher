@@ -165,6 +165,10 @@ const api = {
     galleryMine: () => call('social:gallery-mine'),
     galleryUpload: (id, file, opts) => call('social:gallery-upload', id, file, opts),
     galleryRemove: (id) => call('social:gallery-remove', id),
+    linkState: () => call('social:link-state'),
+    linkStart: () => call('social:link-start'),
+    unlink: () => call('social:unlink'),
+    contest: () => call('social:contest'),
   },
   referral: {
     status: () => call('referral:status'),

@@ -677,6 +677,14 @@ if (!app.requestSingleInstanceLock()) {
     handle('social:gallery-mine', () => s().social.galleryMine());
     handle('social:gallery-upload', (id, file, opts) => s().social.galleryUpload(str(id), str(file), { title: str(opts?.title), world: str(opts?.world) }));
     handle('social:gallery-remove', (id) => s().social.galleryRemove(str(id)));
+    handle('social:link-state', () => s().social.linkState());
+    handle('social:link-start', async () => {
+      const link = await s().social.linkStart();
+      await openExternal(link.url); // the website's confirmation page – the player signs in with Discord there
+      return { until: link.until };
+    });
+    handle('social:unlink', () => s().social.unlink());
+    handle('social:contest', () => s().social.contest());
 
     handle('bundles:list', () => s().bundles.list());
     handle('bundles:plan', (id, bundleId) => s().bundles.plan(id, bundleId));

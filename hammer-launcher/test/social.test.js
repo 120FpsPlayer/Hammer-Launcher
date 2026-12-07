@@ -54,6 +54,13 @@ function fakeSite({ offline = false } = {}) {
       if (init.method === 'DELETE') return json(200, { removed: true });
       return json(200, { pictures: [{ id: 'g_0123456789ab', title: 'Zamek', world: '', state: 'approved', at: NOW, url: '/galeria/img/g_0123456789ab.jpg' }, { id: 'zly', title: 'x' }] });
     }
+    if (route === '/link/start') return json(200, { code: 'abcdefghjkmn', url: site.linkUrl ?? 'https://hammerclient.com/profil/polacz?kod=abcdefghjkmn', until: NOW + 600_000 });
+    if (route === '/link') {
+      if (init.method === 'DELETE') site.linked = false;
+      return json(200, site.linked ? { linked: true, discord: { name: 'Ala#discord', avatar: site.avatar ?? 'https://hammerclient.com/api/profile/avatar/t0k3n' } } : { linked: false });
+    }
+    if (route === '/playtime') return json(200, { added: body.minutes, today: body.minutes, total: 100 + body.minutes });
+    if (route === '/contest') return json(200, site.contest ?? { active: false });
     return json(404, { error: 'Nie znaleziono' });
   };
   return site;
@@ -264,4 +271,56 @@ test('services: a world opened with „Graj ze znajomymi” (e4mc) reaches frien
   await settle();
   await settle();
   assert.deepEqual(beats().at(-1).body, { me: { state: 'online' } });
+});
+
+test('Profil gracza: „Połącz z Discordem” gives the website\'s own link only; the state and unlink are checked', async () => {
+  const { site, social: s } = social();
+  assert.deepEqual(await s.profile.state(), { linked: false, discord: null });
+  const link = await s.profile.start();
+  assert.equal(link.url, 'https://hammerclient.com/profil/polacz?kod=abcdefghjkmn');
+  assert.equal(link.until, NOW + 600_000);
+  site.linkUrl = 'https://evil.example/profil/polacz?kod=abcdefghjkmn';
+  await assert.rejects(s.profile.start(), /nieprawidłowy link/, 'a link to anywhere else is never opened');
+  site.linked = true;
+  assert.deepEqual(await s.profile.state(), { linked: true, discord: { name: 'Ala#discord', avatar: 'https://hammerclient.com/api/profile/avatar/t0k3n' } });
+  site.avatar = 'https://cdn.discordapp.com/avatars/123/abc.png';
+  assert.equal((await s.profile.state()).discord.avatar, null, 'an avatar only through our own site (no Discord ID in the launcher)');
+  assert.deepEqual(await s.profile.unlink(), { linked: false, discord: null });
+  assert.ok(site.calls.every((c) => c.route === '/session' || (c.session && !c.token)), 'only the session goes with these calls');
+});
+
+test('Profil gracza: play time goes after a game only for a linked account, in whole minutes, and never throws', async () => {
+  const { site, social: s } = social();
+  assert.equal(await s.profile.playtime(30 * 60_000), null, 'not linked → nothing is sent');
+  assert.equal(site.calls.filter((c) => c.route === '/playtime').length, 0);
+  site.linked = true;
+  await s.profile.state(); // the settings card asked: the launcher knows it is linked now
+  assert.equal(await s.profile.playtime(59_000), null, 'less than a minute');
+  assert.deepEqual(await s.profile.playtime(95.5 * 60_000), { added: 95, total: 195 });
+  assert.deepEqual(await s.profile.playtime(20 * 3_600_000), { added: 720, total: 820 }, 'at most 12 hours from one session');
+  assert.deepEqual(site.calls.filter((c) => c.route === '/playtime').map((c) => c.body), [{ minutes: 95 }, { minutes: 720 }]);
+  site.refuse = { status: 429, error: 'Za szybko.' };
+  assert.equal(await s.profile.playtime(10 * 60_000), null, 'a refusal is swallowed – a game\'s end never waits on the website');
+  const offline = social({ site: fakeSite({ offline: true }) }).social;
+  assert.equal(await offline.profile.playtime(10 * 60_000), null);
+  const nobody = social({ account: null });
+  assert.equal(await nobody.social.profile.playtime(10 * 60_000), null, 'nobody signed in');
+  assert.equal(nobody.site.calls.length, 0);
+});
+
+test('Konkurs: the banner shows a running or upcoming contest, every field checked; none when it is over or offline', async () => {
+  const { site, social: s } = social();
+  assert.equal(await s.contest(), null);
+  const fresh = social();
+  fresh.site.contest = { active: true, id: 'c_1', title: 'Najpiękniejsza budowla', description: 'Pokaż zamek', start: NOW - 1000, ends: NOW + 86_400_000, state: 'running', prize: { first: 30, second: 14, third: -5 }, entries: 7, url: 'https://hammerclient.com/konkurs' };
+  const c = await fresh.social.contest();
+  assert.deepEqual(c, { id: 'c_1', title: 'Najpiękniejsza budowla', description: 'Pokaż zamek', state: 'running', start: NOW - 1000, ends: NOW + 86_400_000, prize: { first: 30, second: 14, third: 0 }, entries: 7, url: 'https://hammerclient.com/konkurs' });
+  const evil = social();
+  evil.site.contest = { ...fresh.site.contest, url: 'https://evil.example/konkurs' };
+  assert.equal((await evil.social.contest()).url, 'https://hammerclient.com/konkurs', 'a link elsewhere → our own contest page');
+  const over = social();
+  over.site.contest = { ...fresh.site.contest, ends: NOW - 1 };
+  assert.equal(await over.social.contest(), null);
+  assert.equal(await social({ site: fakeSite({ offline: true }) }).social.contest(), null);
+  assert.ok(site.calls.every((c) => !c.session && !c.token), 'the contest is public – no session, no sign-in');
 });

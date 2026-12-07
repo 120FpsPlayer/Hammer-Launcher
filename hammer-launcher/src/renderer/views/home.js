@@ -217,6 +217,31 @@
       );
     }
 
+    /* ── the screenshot contest on the website: one line while it runs (or is about to), until it is closed ── */
+    const contestBox = h('div');
+    async function drawContest() {
+      const c = await Promise.resolve().then(() => api.social.contest()).catch(() => null);
+      if (!c || !c.id || state.settings.closedContest === c.id) return clear(contestBox);
+      const day = (ms) => new Date(ms).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
+      const n = c.prize?.first ?? 0;
+      const soon = c.state === 'upcoming' && c.start;
+      // whole sentences (the dictionary translates them as they are)
+      let sub = soon ? `Zgłoś swój zrzut z Galerii graczy – startuje ${day(c.start)}` : `Zgłoś swój zrzut z Galerii graczy – do ${day(c.ends)}`;
+      if (n === 1) sub = soon ? `Zgłoś swój zrzut z Galerii graczy – startuje ${day(c.start)} · 1. miejsce: 1 dzień Hammer+` : `Zgłoś swój zrzut z Galerii graczy – do ${day(c.ends)} · 1. miejsce: 1 dzień Hammer+`;
+      else if (n > 1) sub = soon ? `Zgłoś swój zrzut z Galerii graczy – startuje ${day(c.start)} · 1. miejsce: ${n} dni Hammer+` : `Zgłoś swój zrzut z Galerii graczy – do ${day(c.ends)} · 1. miejsce: ${n} dni Hammer+`;
+      return clear(
+        contestBox,
+        h(
+          'section.card.contest-line',
+          icon('crown'),
+          h('div.grow', HS.raw(h('b.ellipsis', `Konkurs: ${c.title}`)), h('small.ellipsis', sub)),
+          h('button.btn.sm', { type: 'button', onclick: () => HS.go('gallery') }, icon('images'), 'Moje zrzuty'),
+          h('button.btn.sm.primary', { type: 'button', onclick: () => open(c.url) }, 'Zobacz konkurs', icon('external')),
+          h('button.btn.ghost.sm.icon', { type: 'button', title: 'Zamknij', 'aria-label': 'Zamknij', onclick: () => state.setSettings({ closedContest: c.id }).then(() => clear(contestBox), () => clear(contestBox)) }, icon('close')),
+        ),
+      );
+    }
+
     /* ── a newer Minecraft for the selected instance: the newest release Hammer Client supports ── */
     const newerBox = h('div');
     let newerAsked = '';
@@ -332,7 +357,7 @@
         'div.page',
         loginCta,
         hero,
-        h('div.home-notes', selfUpdate.el, lanCard.el, newerBox, summaryBox, updatesBox),
+        h('div.home-notes', selfUpdate.el, lanCard.el, newerBox, summaryBox, updatesBox, contestBox),
         h(
           'div.home-grid',
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } }, h('section.card', h('div.card-head', icon('book'), h('h2', 'Aktualności')), newsList), h('section.card', h('div.card-head', icon('cube'), h('h2', 'Wybrana instancja')), statsBody)),
@@ -378,6 +403,7 @@
     drawSummary();
     drawUpdates();
     drawNewer();
+    drawContest();
     drawNews();
 
     async function ping() {

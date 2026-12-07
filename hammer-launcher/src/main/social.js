@@ -11,7 +11,10 @@
  *     per card counts; the website shows the nickname, the card and the numbers);
  *   - Zgłoś błąd: what is wrong, the computer and – when the player agrees – the logs, without sign-in tokens. On
  *     Discord it becomes a ticket of its author;
- *   - Galeria graczy: a screenshot for the website's gallery – the team looks at it first.
+ *   - Galeria graczy: a screenshot for the website's gallery – the team looks at it first;
+ *   - Profil gracza: „Połącz z Discordem” gives a one-time code; the player confirms it on the website signed in with
+ *     Discord, and the account's profile (play time, FPS, gallery) shows there. Only a linked account sends its play
+ *     time after a game (whole minutes, nothing else). The screenshot contest's banner is public (GET /contest).
  *
  * Sign-in: the launcher proves once which Minecraft account it plays with – its own Minecraft sign-in, which the website
  * checks with Mojang and forgets – and gets a session for 7 days (POST /session). Only that session goes with the other
@@ -275,6 +278,81 @@ function createSocial({ shop, accounts, account, settings, activity = () => ({ p
     return call('DELETE', `/gallery?id=${id}`);
   };
 
+  /* ── Profil gracza (połączenie z Discordem) ── */
+  const linked = new Map(); // account id → { linked, at } – known link state, so a game's end asks once at most
+  const LINK_TTL = 10 * 60_000;
+  const site = () => shop.base().replace(/\/api\/launcher$/, '');
+  /** The website's answer about the link, every field checked → { linked, discord: { name, avatar } | null }. */
+  function cleanLink(body) {
+    if (body?.linked !== true) return { linked: false, discord: null };
+    const avatar = typeof body.discord?.avatar === 'string' && body.discord.avatar.startsWith(`${site()}/api/profile/avatar/`) ? body.discord.avatar.slice(0, 300) : null;
+    return { linked: true, discord: { name: line(body.discord?.name, 40) || 'Discord', avatar } };
+  }
+  function rememberLink(state) {
+    const a = account();
+    if (a?.id) linked.set(clean(a.id), { linked: state.linked, at: now() });
+    return state;
+  }
+  /** Is this account linked to a Discord account → { linked, discord }. */
+  const linkState = async () => rememberLink(cleanLink(await call('GET', '/link')));
+  /** A one-time code for the website (10 minutes) → { url, until } – the url opens the website's confirmation page. */
+  async function linkStart() {
+    const res = await call('POST', '/link/start');
+    const url = String(res.url ?? '');
+    if (!url.startsWith(`${site()}/profil/polacz?kod=`) || url.length > 300) throw new SocialError('Strona Hammer Launchera dała nieprawidłowy link. Spróbuj ponownie za chwilę.');
+    linked.delete(clean(account()?.id)); // asked again after the player comes back
+    return { url, until: Number.isFinite(res.until) ? res.until : now() + 10 * 60_000 };
+  }
+  /** This account off its Discord account → { linked: false, discord: null }. */
+  const unlink = async () => rememberLink(cleanLink(await call('DELETE', '/link')));
+
+  /**
+   * A game session ended: its whole minutes onto the profile – only when this account is linked (the website shows
+   * play time on linked profiles only). Never throws; nothing for less than a minute.
+   */
+  async function playtime(playedMs) {
+    const minutes = Math.min(720, Math.floor(Number(playedMs) / 60_000));
+    if (!(minutes >= 1) || !account()?.id) return null;
+    try {
+      const known = linked.get(clean(account().id));
+      const isLinked = known && now() - known.at < LINK_TTL ? known.linked : (await linkState()).linked;
+      if (!isLinked) return null;
+      const res = await call('POST', '/playtime', { minutes });
+      return { added: Number.isInteger(res.added) ? res.added : 0, total: Number.isInteger(res.total) ? res.total : null };
+    } catch {
+      return null; // play time is a nicety – a game's end never waits on the website
+    }
+  }
+
+  /* ── Konkurs na zrzut ekranu ── */
+  let contestCache = null; // { at, value }
+  /** The running or upcoming contest for the banner (public, cached 5 minutes) → { title, … } | null. Never throws. */
+  async function contest() {
+    if (contestCache && now() - contestCache.at < 5 * 60_000) return contestCache.value;
+    let value = null;
+    try {
+      const c = await shop.communityPublic('/contest');
+      if (c?.active === true && ['upcoming', 'running'].includes(c.state) && Number.isFinite(c.ends) && c.ends > now()) {
+        const days = (v) => (Number.isInteger(v) && v > 0 && v <= 3650 ? v : 0);
+        value = {
+          id: line(c.id, 40),
+          title: line(c.title, 80) || 'Konkurs na zrzut ekranu',
+          description: line(c.description, 300),
+          state: c.state,
+          start: Number.isFinite(c.start) ? c.start : null,
+          ends: c.ends,
+          prize: { first: days(c.prize?.first), second: days(c.prize?.second), third: days(c.prize?.third) },
+          entries: Number.isInteger(c.entries) && c.entries >= 0 ? c.entries : 0,
+          url: typeof c.url === 'string' && c.url.startsWith(`${site()}/`) && c.url.length <= 300 ? c.url : `${site()}/konkurs`,
+        };
+      }
+    } catch {
+      return contestCache?.value ?? null; // the website does not answer: the last known banner, or none
+    }
+    contestCache = { at: now(), value };
+    return value;
+  }
+
   /** What the window needs to know before it asks anything. */
   function status() {
     const s = settings.get();
@@ -288,6 +366,8 @@ function createSocial({ shop, accounts, account, settings, activity = () => ({ p
     ranking: { compare, submit, remove: removeRanking },
     report,
     gallery: { upload, mine, remove: removePicture },
+    profile: { state: linkState, start: linkStart, unlink, playtime },
+    contest,
     _session: session,
   };
 }
