@@ -96,8 +96,9 @@ function supports(instance, client = NONE) {
  *   cape: the Hammer cape the player wears ("" = none) – the services decide what is allowed: the free capes for
  *         everybody, the others and "custom" (config/hammerclient/cape.png) with Hammer+ (the mod checks again),
  *   api:  the shop API the mod asks about other players' capes ("" = none),
- *   cosmetics: { wings, halo, hat } – Dodatki na postać (Hammer+, the services decide; the mod checks Hammer+ again).
- *         Only there when something is worn, so the file stays as it was for everybody else.
+ *   cosmetics: { wings, halo, hat, pet } – Dodatki na postać (Hammer+, the services decide; the mod checks Hammer+
+ *         again); pet: the little friend by the right shoulder ("" = none). Only there when something is worn, so
+ *         the file stays as it was for everybody else.
  *   season: "christmas" – the festive main menu (Hammer Client 2.5+: snow, the hat on the logo). Only there while the
  *         shop's „Motyw sezonowy” is on and the player has not turned „Motyw świąteczny” off in the launcher.
  */
@@ -124,11 +125,11 @@ function plusPage(config = {}) {
   return /^https:\/\/[^\s/]+$/.test(site) ? `${site}/launcher#plus` : '';
 }
 
-/** { cosmetics: { wings, halo, hat } } when anything is worn – plain ids only – otherwise nothing. */
+/** { cosmetics: { wings, halo, hat, pet } } when anything is worn – plain ids only – otherwise nothing. */
 function lookOf(look) {
   const id = (v) => (typeof v === 'string' && /^[a-z0-9_-]{1,32}$/.test(v) ? v : '');
-  const clean = { wings: id(look?.wings), halo: look?.halo === true, hat: id(look?.hat) };
-  return clean.wings || clean.halo || clean.hat ? { cosmetics: clean } : {};
+  const clean = { wings: id(look?.wings), halo: look?.halo === true, hat: id(look?.hat), pet: id(look?.pet) };
+  return clean.wings || clean.halo || clean.hat || clean.pet ? { cosmetics: clean } : {};
 }
 
 /**

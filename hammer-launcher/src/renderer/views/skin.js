@@ -2,7 +2,8 @@
 /* Skórka – the skin of the signed-in Microsoft account, a library of skins used before, Zestawy (Hammer+: a skin +
    model + cape under one name) and Peleryny: one grid with the account's Mojang capes, the Hammer capes (two for
    everybody, the rest – the moving ones too – with Hammer+: dark, with a lock) and one's own cape (Hammer+), plus the
-   on/off switch. Right under it Dodatki (Hammer+): wings, a halo and a hat Hammer Client draws on the player. */
+   on/off switch. Right under it Dodatki (Hammer+): wings, a halo, a hat and a pet Hammer Client draws on and beside
+   the player. */
 
 (() => {
   const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
@@ -12,6 +13,8 @@
     { value: 'slim', label: 'Smukły', hint: 'wąskie ręce (Alex)' },
   ];
   const modelName = (v) => (v === 'slim' ? 'Smukły (wąskie ręce)' : 'Klasyczny (szerokie ręce)');
+  /** On-screen pixels the two skin pictures share in a .skin-stage.wide (styles.css: the 372 px column of .skin-page). */
+  const STAGE_FIT = 312;
 
   /** Loads a picture and says whether it can be a skin: 64×64, or 64×32 in the old format. */
   function loadSkin(dataUrl) {
@@ -131,7 +134,7 @@
     let data = null;
     let hammer = { capes: [], selected: '', on: true, lastMojang: '', custom: null, plus: false }; // Peleryny (api.plus.capes)
     let capeNote = null; // why the picked cape is not visible to other players (yet)
-    let looks = { items: [], wings: '', halo: false, hat: '', plus: false }; // Dodatki (api.plus.cosmetics)
+    let looks = { items: [], wings: '', halo: false, hat: '', pet: '', plus: false }; // Dodatki (api.plus.cosmetics)
     let lookNote = null; // why the cosmetics are not visible to other players (yet)
     let run = 0;
     let alive = true;
@@ -165,11 +168,18 @@
           if (res) show(res);
         });
       };
+      const front = lookFor('front');
+      const back = lookFor('back');
+      // A pet floats beside the figure – left of it from the front, right of it from behind – so both pictures get
+      // wider: the figures are drawn a little smaller (in whole skin pixels, still sharp) to keep the pair in the card.
+      const cols = [front, back].map(HS.lookRoom).reduce((n, room) => n + 18 + room.left + room.right, 0);
+      const wide = cols > 36;
+      const unit = wide ? Math.max(4, Math.min(8, Math.floor(STAGE_FIT / cols))) : 8;
       return h(
         'section.card.skin-card',
         h('div.card-head', icon('shirt'), h('h2.grow', 'Twoja skórka'), HS.raw(HS.chip(data.account.name, 'accent', 'user'))),
         src
-          ? h('div.skin-stage', HS.skinView(src, { slim, height: 272, look: lookFor('front') }), HS.skinView(src, { slim, back: true, height: 272, cape: worn()?.src ?? null, capeFrames: worn()?.frames ?? 1, capeFps: worn()?.fps ?? 10, look: lookFor('back') }))
+          ? h(`div.skin-stage${wide ? '.wide' : ''}`, HS.skinView(src, { slim, height: unit * 34, look: front }), HS.skinView(src, { slim, back: true, height: unit * 34, cape: worn()?.src ?? null, capeFrames: worn()?.frames ?? 1, capeFps: worn()?.fps ?? 10, look: back }))
           : h('div.skin-stage.none', icon('user'), h('p', 'Masz domyślną skórkę Minecrafta.')),
         h('div.skin-meta', src ? HS.chip(modelName(skin.variant), null, 'user') : null, worn() ? HS.chip(worn().name, 'gold', 'crown') : null, h('span.dim', 'przód i tył')),
         h('div.skin-acts', upload, reset),
@@ -396,10 +406,12 @@
       );
     }
 
-    /* ── Dodatki (Hammer+): wings, a halo and a hat – tiles like the capes, one choice per row ── */
+    /* ── Dodatki (Hammer+): wings, a halo, a hat and a pet – tiles like the capes, one choice per row ── */
+    /** What is worn now: the ids of every slot (the halo's id is 'halo'). */
+    const wornIds = () => [looks.wings, looks.halo ? 'halo' : '', looks.hat, looks.pet].filter(Boolean);
     /** The flat pictures of what is worn, for one side of the skin preview: [{ src, x, y, w, h, under }]. */
     function lookFor(view) {
-      const worn = [looks.wings, looks.halo ? 'halo' : '', looks.hat].filter(Boolean);
+      const worn = wornIds();
       const out = looks.items.filter((c) => worn.includes(c.id) && c[view]).map((c) => ({ id: c.id, slot: c.slot, src: `assets/cosmetics/${c.id}-${view}.png`, ...c[view] }));
       // Like in the game, the halo floats above the hat (its ring is the middle of its picture).
       const hat = out.find((o) => o.slot === 'hat');
@@ -407,7 +419,7 @@
       if (hat && halo) halo.y = Math.min(halo.y, hat.y - 0.5 - halo.h * 0.75);
       return out;
     }
-    /** What a cosmetic is called on its own: wings get their noun („Anielskie skrzydła”). */
+    /** What a cosmetic is called on its own: wings get their noun („Anielskie skrzydła”); a pet is just its name. */
     const fullName = (c) => (c.slot === 'wings' ? `${c.name} skrzydła` : c.name);
 
     function cosmeticsCard() {
@@ -419,8 +431,8 @@
         if (okText) HS.toast('ok', okText);
         draw();
       };
-      const PUT_ON = { wings: 'Założono skrzydła.', halo: 'Założono aureolę.', hat: 'Założono czapkę.' };
-      const TAKE_OFF = { wings: 'Zdjęto skrzydła.', halo: 'Zdjęto aureolę.', hat: 'Zdjęto czapkę.' };
+      const PUT_ON = { wings: 'Założono skrzydła.', halo: 'Założono aureolę.', hat: 'Założono czapkę.', pet: 'Zwierzak jest przy Tobie.' };
+      const TAKE_OFF = { wings: 'Zdjęto skrzydła.', halo: 'Zdjęto aureolę.', hat: 'Zdjęto czapkę.', pet: 'Zwierzak odesłany.' };
       const wear = (el, slot, value) => HS.busy(el, async () => after(await attempt(() => api.plus.setCosmetic(slot, value)), value ? PUT_ON[slot] : TAKE_OFF[slot]));
       const tile = ({ key, pic, name, sub, active, locked = false, title, onClick }) => {
         const el = h(
@@ -434,21 +446,21 @@
       };
       const row = (slot, title, noneLabel) => {
         const current = slot === 'halo' ? (looks.halo ? 'halo' : '') : looks[slot];
-        const none = tile({ key: `${slot}:none`, pic: h('div.hcos-pic.none', icon('close')), name: noneLabel, sub: 'Zdejmij', active: !current, title: noneLabel, onClick: (el) => current && wear(el, slot, slot === 'halo' ? false : '') });
+        const none = tile({ key: `${slot}:none`, pic: h('div.hcos-pic.none', icon('close')), name: noneLabel, sub: slot === 'pet' ? 'Odeślij' : 'Zdejmij', active: !current, title: noneLabel, onClick: (el) => current && wear(el, slot, slot === 'halo' ? false : '') });
         const items = looks.items
           .filter((c) => c.slot === slot)
           .map((c) => {
             const active = current === c.id;
             const locked = !plus;
             return tile({
-              key: c.id, pic: h('div.hcos-pic', h('img', { src: `assets/cosmetics/${c.id}-${slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' })), name: c.name, sub: 'Załóż', active, locked,
-              title: locked ? 'Dodatek Hammer+ – kliknij, żeby zobaczyć Hammer+' : active ? 'Masz to na sobie' : 'Kliknij, żeby założyć',
+              key: c.id, pic: h(`div.hcos-pic${slot === 'pet' ? '.pet' : ''}`, h('img', { src: `assets/cosmetics/${c.id}-${slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' })), name: c.name, sub: slot === 'pet' ? 'Przywołaj' : 'Załóż', active, locked,
+              title: locked ? 'Dodatek Hammer+ – kliknij, żeby zobaczyć Hammer+' : slot === 'pet' ? (active ? 'Ten zwierzak jest przy Tobie' : 'Kliknij, żeby przywołać zwierzaka') : active ? 'Masz to na sobie' : 'Kliknij, żeby założyć',
               onClick: (el) => (locked ? HS.go('plus') : !active && wear(el, slot, slot === 'halo' ? true : c.id)),
             });
           });
-        return h('div.hcos-row', h('h3.hcos-title', title), h('div.hcos-grid', none, items));
+        return h(`div.hcos-row${slot === 'pet' ? '.pets' : ''}`, h('h3.hcos-title', title), h('div.hcos-grid', none, items));
       };
-      const wornNames = looks.items.filter((c) => [looks.wings, looks.halo ? 'halo' : '', looks.hat].includes(c.id)).map(fullName);
+      const wornNames = looks.items.filter((c) => wornIds().includes(c.id)).map(fullName);
       return h(
         'section.card.cosmetics-card',
         h(
@@ -461,8 +473,9 @@
         row('wings', 'Skrzydła', 'Bez skrzydeł'),
         row('halo', 'Aureola', 'Bez aureoli'),
         row('hat', 'Czapka', 'Bez czapki'),
+        row('pet', 'Zwierzak', 'Bez zwierzaka'),
         lookNote ? h('p.cloud-note', icon('info'), lookNote) : null,
-        h('p.hint', { style: { marginTop: '12px' } }, plus ? 'Skrzydła, aureolę i czapkę rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Skrzydła machają, a w locie biją szybciej.' : 'Skrzydła, aureolę i czapkę rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Dodatki odblokujesz z Hammer+.'),
+        h('p.hint', { style: { marginTop: '12px' } }, plus ? 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Skrzydła machają, a zwierzak unosi się przy Twoim prawym ramieniu.' : 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Dodatki odblokujesz z Hammer+.'),
       );
     }
 

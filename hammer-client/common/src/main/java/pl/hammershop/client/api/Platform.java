@@ -38,6 +38,11 @@ public interface Platform {
 
     String keyName(String id);
 
+    /** Is the key of this binding physically held right now – also while one of our screens is open (the emote wheel)? */
+    default boolean keyDownNow(String id) {
+        return keyHeld(id);
+    }
+
     /** Raw key state by GLFW key code (for the keystrokes HUD use {@link #moveKey}). */
     boolean moveKey(Move key);
 
@@ -179,7 +184,9 @@ public interface Platform {
         /** The visuals of Visuals.*: outline colour, hit colour, hands, particles. */
         VISUALS,
         /** The block outline can be drawn thicker (the game passes a line width). */
-        OUTLINE_WIDTH
+        OUTLINE_WIDTH,
+        /** Emotes: the player model can be posed (and the emote wheel is shown). */
+        EMOTES
     }
 
     enum Vanilla {

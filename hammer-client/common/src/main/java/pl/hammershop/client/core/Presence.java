@@ -46,6 +46,8 @@ public final class Presence {
     private static volatile boolean busy;
     private static volatile long nextAt;
     private static volatile long lastBeat;
+    /** When something other than the player list last asked who has Hammer+ (the emotes): the asking goes on a while. */
+    private static volatile long wantedAt;
     private static int ticks;
     private static HttpClient http;
 
@@ -69,6 +71,19 @@ public final class Presence {
         return e == null ? NONE : e.badge;
     }
 
+    /**
+     * Does this player (account id as 32 hex digits) have Hammer+ running, as far as the website said lately? For the
+     * emotes – it asks the same way the badge does, even with the badge in Tab switched off. Never waits.
+     */
+    public static boolean plus(String uuid) {
+        Config c = Hammer.config();
+        if (c == null || uuid == null || c.api.isEmpty() || uuid.length() != 32 || uuid.charAt(12) != '4') return false;
+        wantedAt = System.currentTimeMillis();
+        Entry e = CACHE.get(uuid);
+        if ((e == null || System.currentTimeMillis() - e.at > KEEP_MS) && QUEUE.size() < 600 && !PENDING.contains(uuid)) QUEUE.add(uuid);
+        return e != null && e.badge == PLUS;
+    }
+
     /** How many of these accounts are known to play on Hammer Client (the player counts as one). */
     public static int count(List<String> uuids, String self) {
         int n = 0;
@@ -81,13 +96,14 @@ public final class Presence {
         if (++ticks % 40 != 0 || busy) return;
         Config c = Hammer.config();
         Game game = Hammer.game();
-        if (c == null || c.api.isEmpty() || !on() || !game.inWorld() || game.singleplayer()) {
+        long now = System.currentTimeMillis();
+        boolean wanted = now - wantedAt < 10_000L;
+        if (c == null || c.api.isEmpty() || !(on() || wanted) || !game.inWorld() || game.singleplayer()) {
             QUEUE.clear();
             return;
         }
-        long now = System.currentTimeMillis();
         if (now < nextAt) return;
-        String me = Modules.tabBadge.announce() ? game.playerUuid() : "";
+        String me = on() && Modules.tabBadge.announce() ? game.playerUuid() : "";
         boolean beat = !me.isEmpty() && now - lastBeat > BEAT_MS;
         if (QUEUE.isEmpty() && !beat) return;
         List<String> ask = new ArrayList<>();
@@ -162,5 +178,6 @@ public final class Presence {
         PENDING.clear();
         lastBeat = 0;
         nextAt = 0;
+        wantedAt = 0;
     }
 }

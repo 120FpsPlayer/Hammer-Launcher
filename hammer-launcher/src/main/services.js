@@ -1361,23 +1361,23 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { ...capeState(), ...(await shareCape()) };
   }
 
-  /* ── Dodatki na postać: wings, a halo and a hat Hammer Client draws on the player (Hammer+), next to the capes ── */
+  /* ── Dodatki na postać: wings, a halo, a hat and a pet Hammer Client draws on / by the player (Hammer+), next to the capes ── */
   const cosmeticList = loadCosmetics();
-  const NO_LOOK = Object.freeze({ wings: '', halo: false, hat: '' });
+  const NO_LOOK = Object.freeze({ wings: '', halo: false, hat: '', pet: '' });
   /** What the player picked – kept while Hammer+ is off, so it comes back with Hammer+. */
   function pickedCosmetics() {
     const s = settings.get();
-    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo, hat: s.cosmeticHat }, cosmeticList);
+    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo, hat: s.cosmeticHat, pet: s.cosmeticPet }, cosmeticList);
   }
   /** What the game draws and other players see: the pick while Hammer+ is active, nothing without it. */
   function wornCosmetics() {
     return plus.status().active ? pickedCosmetics() : { ...NO_LOOK };
   }
-  /** Everything the Dodatki card shows: { items: [{ id, slot, name }], wings, halo, hat, plus }. */
+  /** Everything the Dodatki card shows: { items: [{ id, slot, name }], wings, halo, hat, pet, plus }. */
   function cosmeticState() {
     return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active };
   }
-  /** Puts one on or takes it off: slot 'wings' / 'hat' with an id ('' or null = none), or 'halo' with true / false. */
+  /** Puts one on or takes it off: slot 'wings' / 'hat' / 'pet' with an id ('' or null = none), or 'halo' with true / false. */
   async function setCosmetic(slot, value) {
     if (!COSMETIC_SLOTS.includes(slot)) throw new Error('Nie ma takiego miejsca na dodatek.');
     let next = value === true;

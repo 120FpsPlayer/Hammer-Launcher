@@ -175,11 +175,12 @@
    * arm and leg of their own – those mirror the right ones. cape: a loaded cape picture – seen from behind it hangs
    * from the shoulders over the back (10×16 pixels of the cape's outer side), under the head; capeFrame: the picture
    * of a moving cape's strip to show. look: Dodatki – [{ img, x, y, w, h, under }] in skin pixels of the figure (the
-   * head is x 4–12, y 0–8), drawn over it (under: behind it); top: skin pixels of room above the figure for them.
+   * head is x 4–12, y 0–8), drawn over it (under: behind it); top: skin pixels of room above the figure for them,
+   * left: room on its left (a pet floats beside it – the canvas is wider by left + the room on the right).
    */
-  function paintSkin(canvas, img, { slim = false, back = false, cape = null, capeFrame = 0, look = [], top = 0 } = {}) {
+  function paintSkin(canvas, img, { slim = false, back = false, cape = null, capeFrame = 0, look = [], top = 0, left = 0 } = {}) {
     const g = canvas.getContext('2d');
-    const u = canvas.width / 18; // the figure is 16×32 skin pixels, plus one pixel of room around for the second layer
+    const u = canvas.height / (34 + top); // the figure is 16×32 skin pixels, plus one pixel of room around for the second layer
     const legacy = img.naturalHeight === 32;
     const arm = slim && !legacy ? 3 : 4;
     const side = back ? 'back' : 'front';
@@ -197,7 +198,7 @@
       // Slim arms are one pixel narrower, so the back of the arm starts one pixel earlier in the file.
       if (part.arm && back && arm === 3) sx -= 1;
       const grow = layer ? part.grow : 0;
-      const x = (1 + place[name][0] - grow) * u;
+      const x = (1 + left + place[name][0] - grow) * u;
       const y = (1 + top + place[name][1] - grow) * u;
       const dw = (w + grow * 2) * u;
       const dh = (part.size[1] + grow * 2) * u;
@@ -212,7 +213,7 @@
     const order = ['rightLeg', 'leftLeg', 'body', 'rightArm', 'leftArm', 'head'];
     // Dodatki: wings peek out from behind the figure (front view), everything else is drawn over it.
     const extras = (under) => {
-      for (const o of look) if (Boolean(o.under) === under && o.img) g.drawImage(o.img, (1 + o.x) * u, (1 + top + o.y) * u, o.w * u, o.h * u);
+      for (const o of look) if (Boolean(o.under) === under && o.img) g.drawImage(o.img, (1 + left + o.x) * u, (1 + top + o.y) * u, o.w * u, o.h * u);
     };
     extras(true);
     if (back && cape) {
@@ -220,7 +221,7 @@
       for (const name of limbs) draw(name, false);
       if (!legacy) for (const name of limbs) draw(name, true);
       const k = cape.naturalWidth / 64; // high-resolution capes keep the same layout; a moving one is a strip of them
-      g.drawImage(cape, k, k + capeFrame * 32 * k, 10 * k, 16 * k, (1 + 3) * u, (1 + top + 8) * u, 10 * u, 16 * u);
+      g.drawImage(cape, k, k + capeFrame * 32 * k, 10 * k, 16 * k, (1 + left + 3) * u, (1 + top + 8) * u, 10 * u, 16 * u);
       draw('head', false);
       draw('head', true);
       extras(false);
@@ -274,24 +275,40 @@
     });
 
   /**
+   * The room Dodatki need around the figure, in skin pixels: { top, left, right }. The figure with its one pixel of
+   * room around is 18×34; with anything worn there are 8 pixels above the head (more for a tall hat with a halo over
+   * it), and a pet beside the figure makes the canvas wider on its side (left from the front, right from behind).
+   */
+  function lookRoom(look) {
+    const extras = (look ?? []).filter((o) => o && LOOK_SRC.test(o.src ?? ''));
+    if (!extras.length) return { top: 0, left: 0, right: 0 };
+    const num = (v) => Number(v) || 0;
+    return {
+      top: Math.min(14, Math.max(8, Math.ceil(-Math.min(...extras.map((o) => num(o.y)))))),
+      left: Math.min(14, Math.max(0, Math.ceil(-1 - Math.min(...extras.map((o) => num(o.x)))))),
+      right: Math.min(14, Math.max(0, Math.ceil(Math.max(...extras.map((o) => num(o.x) + num(o.w))) - 17))),
+    };
+  }
+
+  /**
    * A canvas with the player drawn from a skin (https or data URL). height = pixels on screen. cape: the cape worn
    * (seen from behind); capeFrames / capeFps: a moving cape (a strip of pictures) – it moves on the preview too.
    * look: Dodatki for this side – [{ src: assets/cosmetics/<id>-front|back.png, x, y, w, h, under }]; with any, the
-   * canvas gets room above the head for them (8 skin pixels, more for a tall hat with a halo over it) – it grows
-   * upwards, the figure keeps its size.
+   * canvas gets room around the figure for them (lookRoom) – it grows upwards and to the side of a pet, the figure
+   * keeps its size.
    */
   function skinView(src, { slim = false, back = false, height = 256, cape = null, capeFrames = 1, capeFps = 10, look = [] } = {}) {
     const unit = Math.max(1, Math.round(height / 34));
     const extras = (look ?? []).filter((o) => o && LOOK_SRC.test(o.src ?? ''));
-    const top = extras.length ? Math.min(14, Math.max(8, Math.ceil(-Math.min(...extras.map((o) => Number(o.y) || 0))))) : 0;
+    const { top, left, right } = lookRoom(extras);
     const label = back ? (cape ? 'Skórka od tyłu, z peleryną' : 'Skórka od tyłu') : 'Skórka od przodu';
-    const canvas = h('canvas.skin-view', { width: 18 * unit, height: (34 + top) * unit, role: 'img', 'aria-label': extras.length ? `${label} – z dodatkami` : label });
+    const canvas = h('canvas.skin-view', { width: (18 + left + right) * unit, height: (34 + top) * unit, role: 'img', 'aria-label': extras.length ? `${label} – z dodatkami` : label });
     if (!src || !/^(https:\/\/|data:image\/png)/.test(src)) return canvas;
     const withCape = back && cape && CAPE_SRC.test(cape);
     Promise.all([loadImg(src), withCape ? loadImg(cape).catch(() => null) : null, Promise.all(extras.map((o) => loadImg(o.src).catch(() => null)))])
       .then(([img, capeImg, imgs]) => {
         const lookImgs = extras.map((o, i) => ({ ...o, img: imgs[i] }));
-        const paint = (n) => paintSkin(canvas, img, { slim, back, cape: capeImg, capeFrame: capeFrames > 1 ? n % capeFrames : 0, look: lookImgs, top });
+        const paint = (n) => paintSkin(canvas, img, { slim, back, cape: capeImg, capeFrame: capeFrames > 1 ? n % capeFrames : 0, look: lookImgs, top, left });
         if (capeImg && capeFrames > 1) animate(canvas, capeFps, paint);
         else paint(0);
       })
@@ -846,6 +863,6 @@
     return { el, draw };
   }
 
-  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
+  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
   Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look
 })();

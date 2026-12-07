@@ -107,6 +107,11 @@ public interface Game {
     /** Account ids (32 hex digits) of the players on the server's list (Tab); empty outside a server. */
     List<String> onlinePlayers();
 
+    /** Account ids (32 hex digits) of the players drawn within `radius` blocks, nearest first (yourself not included). */
+    default List<String> nearbyPlayers(double radius) {
+        return List.of();
+    }
+
     /** Names of the players on the server's list (Tab); empty outside a server. */
     default List<String> onlinePlayerNames() {
         return List.of();

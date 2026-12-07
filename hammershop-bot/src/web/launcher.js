@@ -15,14 +15,15 @@
  *   GET cloud             Bearer → { updatedAt, data }; 404 when nothing is stored for the account
  *   PUT cloud             Bearer, { data: {…}, baseUpdatedAt? }, at most 256 KB → { updatedAt };
  *                         409 { error, updatedAt, data } (the stored copy) when baseUpdatedAt is older than what is stored
- *   GET capes?uuids=a,b   { capes: { "<uuid>": "<capeId>" }, looks?: { "<uuid>": { cape?, wings?, halo?, hat? } } } – public,
+ *   GET capes?uuids=a,b   { capes: { "<uuid>": "<capeId>" }, looks?: { "<uuid>": { cape?, wings?, halo?, hat?, pet? } } } – public,
  *                         at most 100 accounts; only accounts whose Hammer+ was running when they picked the cape (and
  *                         the cosmetics) and still is. `capes` is what older Hammer Clients read: only still capes – a
  *                         moving one is answered with its still look-alike (MOVING_CAPES). `looks` – sent only when an
  *                         account in the answer has a moving cape or cosmetics – tells newer clients everything
- *   PUT cape              Bearer, { cape: "<capeId>" | null, cosmetics?: { wings, halo, hat } | null } → { cape, cosmetics? }
- *                         – cosmetics (Hammer+): wings / hat ids (COSMETICS) or null, halo true / false; left out
- *                         (older launchers) = no change, null = none. Or, for the capes everybody may wear (FREE_CAPES),
+ *   PUT cape              Bearer, { cape: "<capeId>" | null, cosmetics?: { wings, halo, hat, pet } | null } → { cape,
+ *                         cosmetics? } – cosmetics (Hammer+): wings / hat / pet ids (COSMETICS) or null, halo true /
+ *                         false; a slot left out of it = none (a launcher older than the pets sends no `pet`); cosmetics
+ *                         left out (older launchers) = no change, null = none. Or, for the capes everybody may wear (FREE_CAPES),
  *                         without Hammer+: header X-Minecraft-Token = the account's own Minecraft sign-in, checked with
  *                         Mojang (never stored) – cosmetics can only be taken off that way
  *   PUT presence          { me: "<uuid>" | null, uuids: ["<uuid>", …] } → { players: { "<uuid>": "h" | "p" } } – public,
@@ -30,6 +31,17 @@
  *                         memory for five minutes, never written down); the answer names those of `uuids` who play on
  *                         Hammer Client now: "h", or "p" when their Hammer+ is running. The mod draws the H / H+ badge
  *                         in front of their names in the player list (Tab) from it.
+ *   POST emote            header X-Hammer-Session (the community session, src/web/launcherSession.js), { emote: "<id>" |
+ *                         null } → { ok: true } – Emotki (Hammer+): the player of that account starts an emote (EMOTES)
+ *                         in Hammer Client, or stops it (null). Starting one needs the account's Hammer+ running (403
+ *                         otherwise – the same check as the "p" of PUT presence), stopping always works; 401 without a
+ *                         valid session, 400 for an unknown id, 429 for more than one change (a start or a stop) per
+ *                         EMOTE_GAP_MS per account, or 120 a minute per address. Sending one again starts it again.
+ *                         Kept in memory only, for EMOTE_MS – never written down.
+ *   GET emotes?uuids=a,b  { now, emotes: { "<uuid>": { emote, ago } } } – public, at most 100 accounts (with or without
+ *                         dashes – answered under the spelling asked for); only accounts whose emote started at most
+ *                         EMOTE_MS ago, `ago` = milliseconds since it started. Hammer Client asks about once a second
+ *                         while a Hammer+ player is near: not counted in the general limit, 300 a minute per address.
  *   PUT playing           { session: "<random id>", playing: true | false } → { ok } – public. A launcher (2.11.3+) says
  *                         "a game is running here" every two minutes while one runs, and false when it ends. `session`
  *                         is a random id made for that one game session – no account, no name. Kept in memory for five
@@ -56,7 +68,7 @@
  *
  * Bearer = a Hammer+ code (src/lib/plus.js) in "Authorization: Bearer HP1.…": its signature and expiry are checked with
  * the configured key, and the account is the Minecraft UUID inside it. Without a key those endpoints answer 503.
- * Errors are { error: "<Polish message>" } with 400 / 401 / 404 / 409 / 413 / 429.
+ * Errors are { error: "<Polish message>" } with 400 / 401 / 403 / 404 / 409 / 413 / 429.
  *
  * And the page behind "join this server" links:  GET /join?server=…&name=…&mc=…&loader=…&pack=…&icon=…  opens
  * hammer://join?<the same query> in the launcher and shows a button for it.
@@ -74,6 +86,7 @@ const profiles = require('./profiles');
 const contests = require('./contests');
 const season = require('../lib/season');
 const community = require('./community');
+const launcherSession = require('./launcherSession');
 
 const PREFIX = '/api/launcher/';
 const CAPES = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson'];
@@ -82,8 +95,8 @@ const FREE_CAPES = ['hammer', 'ember']; // for everybody – the launcher's cape
 /** The moving capes and the still cape Hammer Clients older than 2.4 are told instead (they know only the still ones). */
 const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost' });
 const ALL_CAPES = [...CAPES, ...Object.keys(MOVING_CAPES)];
-/** What each slot of the cosmetics may hold (and halo: true / false). */
-const COSMETICS = Object.freeze({ wings: ['angel', 'dragon'], hat: ['crown', 'tophat', 'santa'] });
+/** What each slot of the cosmetics may hold (and halo: true / false). pet: the little friend by the right shoulder. */
+const COSMETICS = Object.freeze({ wings: ['angel', 'dragon'], hat: ['crown', 'tophat', 'santa'], pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'] });
 const MOJANG_PROFILE = 'https://api.minecraftservices.com/minecraft/profile';
 const CLOUD_LIMIT = 256 * 1024;
 const CAPE_LIMIT = 4 * 1024;
@@ -105,11 +118,11 @@ function capeBody(cape) {
   return cape;
 }
 
-/** body.cosmetics → { wings, halo, hat } (null / false = none); undefined when it was not sent (older launchers). */
+/** body.cosmetics → { wings, halo, hat, pet } (null / false = none); undefined when it was not sent (older launchers). */
 function cosmeticsBody(value) {
   if (value === undefined) return undefined;
-  if (value === null) return { wings: null, halo: false, hat: null };
-  if (!isObject(value)) throw problem(400, 'Pole „cosmetics” musi być obiektem { wings, halo, hat } – albo null, żeby zdjąć dodatki.');
+  if (value === null) return { wings: null, halo: false, hat: null, pet: null };
+  if (!isObject(value)) throw problem(400, 'Pole „cosmetics” musi być obiektem { wings, halo, hat, pet } – albo null, żeby zdjąć dodatki.');
   const slot = (name) => {
     const id = value[name] ?? null;
     if (id === null || id === '') return null;
@@ -118,9 +131,9 @@ function cosmeticsBody(value) {
   };
   const halo = value.halo ?? false;
   if (typeof halo !== 'boolean') throw problem(400, 'Pole „halo” to true albo false.');
-  return { wings: slot('wings'), halo, hat: slot('hat') };
+  return { wings: slot('wings'), halo, hat: slot('hat'), pet: slot('pet') };
 }
-const wearsCosmetics = (look) => Boolean(look && (look.wings || look.halo || look.hat));
+const wearsCosmetics = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet));
 
 /** Nested deeper than the database can write back (a 256 KB body of "[[[[…" parses, but can't be saved). */
 function tooDeep(value, max = MAX_DEPTH) {
@@ -252,7 +265,7 @@ async function minecraftProfile(token) {
 }
 
 /** Which methods each path under /api/launcher/ takes. */
-const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET'], welcome: ['POST'] };
+const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'] };
 
 // ── Who plays on Hammer Client right now: account → { until, home }. Only in memory – gone with a restart, back within a minute. ──
 const present = new Map();
@@ -290,6 +303,75 @@ function announce(mc, address, now = Date.now()) {
 }
 
 const isPresent = (mc, now = Date.now()) => (present.get(mc)?.until ?? 0) > now;
+
+// ── Emotki (Hammer+): the emote each account's player shows right now – account → { emote, at }. Only in memory. ──
+/** The emotes Hammer Client has (its emote wheel says the same). */
+const EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab']);
+const EMOTE_MS = 10_000; // an emote is shown to others for at most this long after it started
+const EMOTE_GAP_MS = 1200; // one change (start or stop) per account this often
+const EMOTE_LIMIT = 1024;
+const MAX_EMOTING = 100_000;
+const emoting = new Map(); // mc → { emote: id | null (stopped – kept for EMOTE_GAP_MS), at }
+let emotesSwept = 0;
+
+/** Forgets what is over – every half a minute, and at once when the map is full. */
+function sweepEmotes(now) {
+  if (now - emotesSwept < 30_000 && emoting.size < MAX_EMOTING) return;
+  emotesSwept = now;
+  for (const [mc, e] of emoting) if (now - e.at > (e.emote ? EMOTE_MS : EMOTE_GAP_MS)) emoting.delete(mc);
+  if (emoting.size >= MAX_EMOTING) emoting.clear(); // flooded: forget, an emote lasts seconds anyway
+}
+
+/** The account's player starts an emote (null: stops it). false when the account changed it less than EMOTE_GAP_MS ago. */
+function setEmote(mc, emote, now = Date.now()) {
+  sweepEmotes(now);
+  const before = emoting.get(mc);
+  if (before && now - before.at < EMOTE_GAP_MS) return false;
+  if (emote || (before?.emote && now - before.at < EMOTE_MS)) emoting.set(mc, { emote, at: now });
+  else emoting.delete(mc); // stopping what is over already changes nothing
+  return true;
+}
+
+/** { emote, ago } of an account whose emote started at most EMOTE_MS ago – null otherwise. */
+function emoteOf(mc, now = Date.now()) {
+  const e = emoting.get(mc);
+  const ago = e ? now - e.at : Infinity;
+  return e?.emote && ago >= 0 && ago <= EMOTE_MS ? { emote: e.emote, ago } : null;
+}
+
+/**
+ * POST emote / GET emotes. Before the general per-address limit: Hammer Client asks about once a second while a
+ * Hammer+ player is near, and two players at home share an address – these two have their own limits.
+ */
+async function emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf }) {
+  if (!ROUTES[route].includes(method)) return fail(res, 405, 'Niedozwolona metoda');
+  if (route === 'emotes') {
+    if (limited(req, 'launcher-emotes', 300)) return fail(res, 429, SLOW_DOWN);
+    const asked = String(url.searchParams.get('uuids') ?? '').split(',').map((u) => u.trim()).filter(Boolean);
+    if (asked.length > MAX_UUIDS) return fail(res, 400, `Najwyżej ${MAX_UUIDS} kont w jednym zapytaniu.`);
+    const now = Date.now();
+    sweepEmotes(now);
+    const emotes = {};
+    for (const uuid of asked) {
+      // Answered under the spelling that was asked for (with or without dashes), like GET capes.
+      const mc = plus.normalizeUuid(uuid);
+      const e = mc && emoteOf(mc, now);
+      if (e) emotes[uuid] = e;
+    }
+    return send(res, 200, { now, emotes }, { 'cache-control': 'no-store' });
+  }
+  if (limited(req, 'launcher-emote', 120)) return fail(res, 429, SLOW_DOWN);
+  const who = launcherSession.verify(req.headers[community.SESSION_HEADER]);
+  if (!who) return fail(res, 401, 'Sesja launchera wygasła – zaloguj się ponownie.');
+  const body = await jsonBody(req, EMOTE_LIMIT);
+  if (!Object.hasOwn(body, 'emote')) return fail(res, 400, 'Brakuje pola „emote” – id emotki albo null, żeby ją zatrzymać.');
+  const emote = body.emote;
+  if (emote !== null && !EMOTES.includes(emote)) return fail(res, 400, `Nieznana emotka. Do wyboru: ${EMOTES.join(', ')} – albo null, żeby ją zatrzymać.`);
+  // Stopping is always allowed (Hammer+ may have run out in the middle of one); starting one needs Hammer+ running.
+  if (emote !== null && !plusOf(who.mc)) return fail(res, 403, 'Emotki są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+  if (!setEmote(who.mc, emote)) return fail(res, 429, SLOW_DOWN);
+  return send(res, 200, { ok: true }, { 'cache-control': 'no-store' });
+}
 
 // ── Games running through the launcher right now: session id → { until, home } (PUT playing). Only in memory. ──
 const sessions = new Map();
@@ -382,6 +464,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   if (method === 'OPTIONS') {
     return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token, x-hammer-session, x-hammer-download', 'access-control-max-age': '86400' });
   }
+  // Emotki: their own limits instead of the general one (see emoteRoute).
+  if (route === 'emote' || route === 'emotes') return emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf });
   if (limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
   // Friends, the FPS ranking, „Zgłoś błąd” and the gallery – with the launcher's session (src/web/community.js).
   if (await community.api(route, req, res, url, method, { send, fail, limited, jsonBody, minecraftProfile, bugReport, galleryAdded })) return;
@@ -467,7 +551,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const cape = capeBody(body.cape);
     const look = cosmeticsBody(body.cosmetics);
     if (cape !== null && !FREE_CAPES.includes(cape)) return fail(res, 403, 'Ta peleryna jest częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
-    if (wearsCosmetics(look)) return fail(res, 403, 'Dodatki (skrzydła, aureola, czapki) są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+    if (wearsCosmetics(look)) return fail(res, 403, 'Dodatki (skrzydła, aureola, czapki, zwierzaki) są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
     const mc = await minecraftAccount(minecraftToken);
     return send(res, 200, { cape: store.setCape(mc, cape, 0, { free: true }), ...(look && { cosmetics: store.setCosmetics(mc, null, 0) }) });
   }
@@ -592,4 +676,4 @@ function join(req, res, url, { send }) {
   return send(res, 200, joinHtml(url), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': joinCsp() });
 }
 
-module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };
+module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, EMOTES, EMOTE_MS, EMOTE_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };

@@ -7,9 +7,10 @@ const { freeCapes } = require('./capes');
 /** Capes everybody may wear – picking one of them needs no Hammer+ (capes.json → free). */
 const FREE_CAPES = freeCapes();
 const { idsOf } = require('./cosmetics');
-/** Dodatki na postać: the wings and hats that exist (cosmetics.json). */
+/** Dodatki na postać: the wings, hats and pets that exist (cosmetics.json). */
 const WINGS = idsOf('wings');
 const HATS = idsOf('hat');
+const PETS = idsOf('pet');
 
 const DEFAULT_SETTINGS = Object.freeze({
   memoryMb: null, // null = picked automatically from the computer's RAM and the number of mods
@@ -60,6 +61,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticWings: '', // Dodatki na postać (Hammer Client): wings from cosmetics.json ('' = none)
   cosmeticHalo: false, // … the halo
   cosmeticHat: '', // … a hat ('' = none)
+  cosmeticPet: '', // … a pet floating by the right shoulder ('' = none)
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
   // Motywy launchera: the colours of the whole window and a moving background behind it (src/renderer/js/themes.js)
   theme: 'default', // default (the look above: accent + heroStyle) | nether | end | ocean | cherry | deepdark – Hammer+
@@ -87,6 +89,7 @@ const PLUS_ONLY = {
   cosmeticWings: [(v) => !v, 'Dodatki na postać'],
   cosmeticHalo: [(v) => !v, 'Dodatki na postać'],
   cosmeticHat: [(v) => !v, 'Dodatki na postać'],
+  cosmeticPet: [(v) => !v, 'Dodatki na postać'],
   cloudAuto: [(v) => !v, 'Automatyczna synchronizacja z chmurą'],
   theme: [(v) => v === 'default', 'Motywy launchera'],
 };
@@ -123,6 +126,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   // Dodatki na postać: only the ids that exist
   if (typeof patch.cosmeticWings === 'string' && (!patch.cosmeticWings || WINGS.has(patch.cosmeticWings))) out.cosmeticWings = patch.cosmeticWings;
   if (typeof patch.cosmeticHat === 'string' && (!patch.cosmeticHat || HATS.has(patch.cosmeticHat))) out.cosmeticHat = patch.cosmeticHat;
+  if (typeof patch.cosmeticPet === 'string' && (!patch.cosmeticPet || PETS.has(patch.cosmeticPet))) out.cosmeticPet = patch.cosmeticPet;
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
   for (const key of ['showSnapshots', 'discordRpc', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
   if (typeof patch.seenVersion === 'string' && /^(\d{1,9}\.\d{1,9}\.\d{1,9}(-[0-9A-Za-z.-]{1,40})?)?$/.test(patch.seenVersion)) out.seenVersion = patch.seenVersion;

@@ -11,6 +11,9 @@ public final class Input {
     public static final int KEY_DELETE = 261;
     public static final int KEY_A = 65;
     public static final int KEY_V = 86;
+    /** 1 … 9 on the main keyboard are KEY_1 … KEY_1 + 8, on the number pad KEY_PAD_1 … KEY_PAD_1 + 8. */
+    public static final int KEY_1 = 49;
+    public static final int KEY_PAD_1 = 321;
     public static final int MOD_CTRL = 2;
 
     private final boolean[] down = new boolean[3];

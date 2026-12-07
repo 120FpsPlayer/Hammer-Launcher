@@ -552,6 +552,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 html[lang="en"] .skin-page.dragging:after{content:"Drop a PNG skin file"}
 .skin-stage{display:flex;justify-content:center;align-items:flex-end;gap:22px;padding:22px 12px 18px;border-radius:var(--r2);background:radial-gradient(ellipse 70% 55% at 50% 100%,rgba(var(--glow),.18),transparent 70%),var(--bg2);border:1px solid var(--line)}
 .skin-stage.sm{padding:14px 10px 12px;gap:12px;flex:none}
+/* with a pet the two pictures are wider (the pet floats beside the figure): less room between them, a wider glow */
+.skin-stage.wide{padding-left:6px;padding-right:6px;gap:8px;background:radial-gradient(ellipse 85% 55% at 50% 100%,rgba(var(--glow),.2),transparent 72%),var(--bg2)}
 .skin-stage.none{flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:240px;color:var(--muted);font-size:13px}
 .skin-stage.none svg.i{width:44px;height:44px;color:var(--dim)}
 .skin-view{image-rendering:pixelated;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45));flex:none}
@@ -822,7 +824,7 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .hcape.off:not(.locked) .hcape-pic>:first-child{filter:saturate(.6) brightness(.8)}
 .cape-switch{display:inline-flex;align-items:center;gap:8px;margin-left:10px;font-size:12.5px;color:var(--dim);font-weight:600}
 .cape-own-acts{margin-top:10px;gap:8px}
-/* Dodatki (skin view): wings, halo and hat – tiles in the look of the cape grid, one row per slot */
+/* Dodatki (skin view): wings, halo, hat and pet – tiles in the look of the cape grid, one row per slot */
 .hcos-row{margin-top:14px}
 .card-head + .hcos-row{margin-top:2px}
 .hcos-title{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
@@ -841,6 +843,14 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .hcos-pic{width:64px;height:54px;display:grid;place-items:center}
 .hcos-pic img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
 .hcos-pic.none{width:46px;border-radius:6px;border:1px dashed var(--line2);color:var(--dim)}
+/* Zwierzak: a pet hovers over a soft glow and bobs gently – the one at your side, and the one under the mouse */
+.hcos-pic.pet{position:relative}
+.hcos-pic.pet:before{content:"";position:absolute;left:16%;right:16%;bottom:1px;height:9px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.34),transparent);pointer-events:none}
+.hcos-pic.pet img{position:relative;width:54px;height:46px}
+.hcos.on .hcos-pic.pet img,.hcos:not(.locked):hover .hcos-pic.pet img{animation:pet-bob 2.8s ease-in-out infinite}
+.hcos.on .hcos-pic.pet:before{background:radial-gradient(closest-side,rgba(var(--gold-glow),.5),transparent)}
+@keyframes pet-bob{0%,100%{transform:translateY(1px)}50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.hcos.on .hcos-pic.pet img,.hcos:not(.locked):hover .hcos-pic.pet img{animation:none}}
 .hcos-worn{font-size:12.5px;max-width:52%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cosmetics-card .card-head .chip{margin-left:10px}
 

@@ -138,6 +138,23 @@ public final class Draw {
         return (float) (g.guiScale() * scale);
     }
 
+    /**
+     * Pushes a space of whole screen pixels – one unit is one real pixel and the origin sits on a pixel corner – near
+     * the point (x, y) of the current space, and returns where that point is in it. Close it with {@link #pop}.
+     */
+    public float[] pushRealPixels(float x, float y) {
+        float gs = (float) g.guiScale();
+        float rx = (tx + x * scale) * gs;
+        float ry = (ty + y * scale) * gs;
+        float ox = (float) Math.floor(rx);
+        float oy = (float) Math.floor(ry);
+        float unit = unit();
+        push();
+        translate((ox / gs - tx) / scale, (oy / gs - ty) / scale);
+        scale(1 / unit);
+        return new float[] {rx - ox, ry - oy};
+    }
+
     /** Clips to a rectangle of the current space (nested clips intersect). */
     public void clip(float x, float y, float w, float h) {
         int x1 = (int) Math.floor(x * scale + tx);

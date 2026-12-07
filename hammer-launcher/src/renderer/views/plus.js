@@ -312,6 +312,8 @@
     { icon: 'outfit', title: 'Zestawy', text: 'Skórka, model postaci i peleryna pod jedną nazwą – zakładasz wszystko jednym kliknięciem.', go: ['skin', 'Zestawy'] },
     { icon: 'crown', title: 'Peleryny Hammer+', text: `${capeCount ? `${fmt.count(capeCount, 'peleryna', 'peleryny', 'peleryn')} do wyboru` : 'Peleryny do wyboru'}. Widzą je gracze z Hammer Client na serwerach premium – w zwykłym Minecrafcie i na serwerach non-premium ich nie widać.`, go: ['skin', 'Peleryny'] },
     { icon: 'sparkles', title: 'Ruchome peleryny i dodatki', text: 'Ruchome peleryny Płomień, Iskry i Fale, a do tego skrzydła, aureola i czapki. Widzą je gracze z Hammer Client na serwerach premium.', go: ['skin', 'Dodatki'] },
+    { icon: 'paw', title: 'Zwierzak u boku', text: 'Lisek, Smoczek, Duszek, Pszczółka albo Młotek unosi się przy Twoim ramieniu. Widzą go gracze z Hammer Client na serwerach premium.', go: ['skin', 'Dodatki'] },
+    { icon: 'smile', title: 'Emotki w grze', text: 'Machanie, taniec, oklaski i więcej – odpalasz je w Hammer Client, a gracze z Hammer Client wokół Ciebie widzą je na żywo.', go: null },
     { icon: 'discord', title: 'Ranga na Discordzie', text: 'Ranga 💎 Hammer+ na naszym serwerze Discord – dopóki masz Hammer+.', go: null },
     { icon: 'star', title: 'Znaczek Hammer+ w grze', text: 'Na liście graczy (Tab) przed Twoim nickiem widać młotek z plusem zamiast zwykłego młotka. Widzą go gracze z Hammer Client na serwerach premium.', go: null },
     { icon: 'cloud', title: 'Chmura', text: 'Wygląd launchera i postaci, listy serwerów i układ HUD na każdym Twoim komputerze.', go: null },

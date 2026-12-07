@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.Items;
 import org.joml.Matrix4f;
 import pl.hammershop.client.core.Cosmetics;
@@ -36,7 +37,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 //#endif
 
 /**
- * Dodatki (Hammer+) on the player model: wings on the back, a halo above the head, a hat on it. A layer of the
+ * Dodatki (Hammer+) on the player model: wings on the back, a halo above the head, a hat on it, a pet floating beside
+ * the shoulder (it turns with the body; it stays away while swimming, gliding or sleeping). A layer of the
  * player renderer like the cape, so everything follows the bones – sneaking, looking up and down, the inventory
  * preview. Not drawn for invisible players (and the game draws no player layers in first person or for spectators);
  * the hat stays off while a helmet is worn, the wings while an elytra is. The boxes come ready from {@link Cosmetics};
@@ -105,6 +107,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             if (hat != null) item(pose, out, light, model, hat, ticks, 0, 0);
             // the halo floats above the hat
             if (look.halo()) item(pose, out, light, model, Cosmetics.item(Cosmetics.HALO), ticks, 0, Cosmetics.haloLift(hat));
+            if (look.pet() != null && petFits(player)) item(pose, out, light, model, Cosmetics.item(look.pet()), ticks, 0, 0);
         } catch (RuntimeException e) {
             // a cosmetic must never take the game down: they are switched off for this session instead
             failed = true;
@@ -122,7 +125,8 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         int l = item.glow ? FULL_BRIGHT : light;
         for (Cosmetics.Part part : item.parts) {
             pose.pushPose();
-            (part.bone == Cosmetics.Bone.HEAD ? model.head : model.body).translateAndRotate(pose);
+            if (part.bone == Cosmetics.Bone.HEAD) model.head.translateAndRotate(pose);
+            else if (part.bone == Cosmetics.Bone.BODY) model.body.translateAndRotate(pose);
             Cosmetics.animate(part, ticks, flight, MOVE);
             TURN.identity().translate(part.px + MOVE[0], part.py + MOVE[1] + lift, part.pz + MOVE[2]).rotateZYX(MOVE[5], MOVE[4], MOVE[3]);
             pose.mulPose(TURN);
@@ -134,6 +138,12 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             //#endif
             pose.popPose();
         }
+    }
+
+    /** A pet floats beside a standing (walking, sneaking, riding) player – not beside one lying in the water, gliding or asleep. */
+    private static boolean petFits(AbstractClientPlayer player) {
+        Pose p = player.getPose();
+        return p != Pose.SWIMMING && p != Pose.FALL_FLYING && p != Pose.SLEEPING && p != Pose.SPIN_ATTACK;
     }
 
     private static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light) {

@@ -220,7 +220,7 @@ test('taking a copy: the newer look settings – theme, moving background, cape,
   const settings = createSettings(path.join(tmpDir(), 'settings.json'));
   settings.set({ theme: 'ocean', themeMotion: false, hammerCape: 'gold', cosmeticWings: 'angel', cosmeticHalo: true });
   // This computer's copy carries them.
-  assert.deepEqual(cloudSync.collect({ settings: settings.get(), instances: [] }).launcher, { accent: 'orange', accentColor: '', heroStyle: 'classic', theme: 'ocean', themeMotion: false, hammerCape: 'gold', capeOn: true, lastMojangCape: '', cosmeticWings: 'angel', cosmeticHalo: true, cosmeticHat: '' });
+  assert.deepEqual(cloudSync.collect({ settings: settings.get(), instances: [] }).launcher, { accent: 'orange', accentColor: '', heroStyle: 'classic', theme: 'ocean', themeMotion: false, hammerCape: 'gold', capeOn: true, lastMojangCape: '', cosmeticWings: 'angel', cosmeticHalo: true, cosmeticHat: '', cosmeticPet: '' });
   const look = () => {
     const s = settings.get();
     return [s.accent, s.theme, s.themeMotion, s.hammerCape, s.capeOn, s.cosmeticWings, s.cosmeticHalo, s.cosmeticHat];
@@ -397,7 +397,7 @@ test('services: Wyślij / Pobierz with the account\'s code; the shop being offli
   const sent = await home.s.cloud.push();
   assert.equal(sent.ok, true);
   assert.equal(shop.calls.at(-1).code, home.code, 'the Hammer+ code is the Bearer token');
-  const look = { accent: 'custom', accentColor: '#3366ff', heroStyle: 'forge', theme: 'default', themeMotion: true, hammerCape: '', capeOn: true, lastMojangCape: '', cosmeticWings: '', cosmeticHalo: false, cosmeticHat: '' };
+  const look = { accent: 'custom', accentColor: '#3366ff', heroStyle: 'forge', theme: 'default', themeMotion: true, hammerCape: '', capeOn: true, lastMojangCape: '', cosmeticWings: '', cosmeticHalo: false, cosmeticHat: '', cosmeticPet: '' };
   assert.deepEqual(shop.copies.get(home.code).data, { v: 1, launcher: look, instances: { Hammer: { servers: [{ name: 'HammerShop', address: 'mc.hammershop.pl' }], hud: { hud: { fps: { x: 4 } } } } } });
   assert.deepEqual(home.s.cloud.status(), { active: true, auto: false, last: { at: sent.at, direction: 'push', updatedAt: sent.updatedAt }, note: null });
 
@@ -447,6 +447,7 @@ test('services: the theme, its moving background, the cape and the cosmetics go 
   home.s.settings.set({ theme: 'cherry', themeMotion: false });
   await home.s.plus.setCape('frost');
   await home.s.plus.setCosmetic('wings', 'dragon');
+  await home.s.plus.setCosmetic('pet', 'ghost');
   assert.equal((await home.s.cloud.push()).ok, true);
   const taken = await laptop.s.cloud.pull();
   assert.deepEqual([taken.ok, taken.look], [true, true]);
@@ -457,6 +458,7 @@ test('services: the theme, its moving background, the cape and the cosmetics go 
   assert.deepEqual(look(laptop), ['cherry', false, 'frost', 'dragon']);
   assert.equal(laptop.s.plus.capes().selected, 'frost', 'the Peleryny card shows it');
   assert.equal(laptop.s.plus.cosmetics().wings, 'dragon');
+  assert.equal(laptop.s.plus.cosmetics().pet, 'ghost', 'the pet comes along');
   laptop.s.settings.set({ cloudAuto: true });
   assert.deepEqual(await laptop.s.cloud.startup(), { upToDate: true }, 'nothing left to take');
   // A copy an older launcher sent (it knows only the colour and the animated background) keeps the theme here.

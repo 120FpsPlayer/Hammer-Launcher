@@ -118,7 +118,7 @@ test('#hammer-plus names the same perks as the website: animated themes, wings /
   const guild = await built();
   const { textOf } = require('./helpers/fakeInteraction');
   const card = guild.channels.cache.get(db.channelId(guild.id, 'plus')).messageList.map((m) => textOf(m.body)).join('\n');
-  for (const perk of [/ruchomym tłem/, /skrzydła, aureola i czapki/, /Ranga \*\*💎 Hammer\+\*\* na naszym Discordzie/, /wczorajszą wersję/, /Chmura/, /200 skórek/, /Znaczek Hammer\+/]) {
+  for (const perk of [/ruchomym tłem/, /skrzydła, aureola i czapki/, /Zwierzak u boku – Lisek, Smoczek, Duszek, Pszczółka, Młotek/, /Emotki w grze/, /Ranga \*\*💎 Hammer\+\*\* na naszym Discordzie/, /wczorajszą wersję/, /Chmura/, /200 skórek/, /Znaczek Hammer\+/]) {
     assert.match(card, perk);
   }
 });

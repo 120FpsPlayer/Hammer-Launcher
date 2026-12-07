@@ -155,6 +155,8 @@ public final class BridgeScreen extends Screen {
         if (key == InputConstants.KEY_DELETE) return Input.KEY_DELETE;
         if (key == InputConstants.KEY_A) return Input.KEY_A;
         if (key == InputConstants.KEY_V) return Input.KEY_V;
+        if (key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9) return Input.KEY_1 + (key - InputConstants.KEY_1);
+        if (key >= InputConstants.KEY_NUMPAD1 && key <= InputConstants.KEY_NUMPAD9) return Input.KEY_PAD_1 + (key - InputConstants.KEY_NUMPAD1);
         return -1;
     }
 

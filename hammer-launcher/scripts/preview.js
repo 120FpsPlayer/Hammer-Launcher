@@ -248,7 +248,7 @@ function mock() {
   // Ruchome peleryny (Hammer+): strips of 16 pictures, 10 per second – the real files from assets/capes.
   CAPES.push(...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })));
   // Dodatki na postać (Hammer+): the real list (cosmetics.json, put on the page by the preview script before this).
-  const NO_LOOK = { wings: '', halo: false, hat: '' };
+  const NO_LOOK = { wings: '', halo: false, hat: '', pet: '' };
   plus.look = { ...NO_LOOK };
   const cosmeticState = () => ({ items: (window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...(plus.active ? plus.look : NO_LOOK), plus: plus.active });
   const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || (plus.active && (id !== 'custom' || Boolean(plus.customCape)));
@@ -1467,7 +1467,7 @@ async function main() {
   await noToasts();
   await plusPill();
   await count('.tb-plus.on', 0);
-  await count('.perk', 10);
+  await count('.perk', 12);
   await shot('40-hammerplus-wylaczony');
   await fits('Hammer+ wyłączony');
   await small('40b-hammerplus-wylaczony-male-okno', () => fits('Hammer+ wyłączony, małe okno'));
@@ -1531,11 +1531,11 @@ async function main() {
   await shot('48-skorka-peleryny-bez-hammerplus');
   await page.locator('.hcape.locked').first().click();
   await count('.plus-page', 1);
-  // Dodatki without Hammer+: „Bez …” is on in every row, the wings, halo and hats are dark with a lock.
+  // Dodatki without Hammer+: „Bez …” is on in every row, the wings, halo, hats and pets are dark with a lock.
   await nav('Skórka');
   await page.waitForTimeout(600);
-  await count('.hcos.locked', 6);
-  await count('.hcos.on', 3);
+  await count('.hcos.locked', 11);
+  await count('.hcos.on', 4);
   await viewTop('h2', 'Dodatki');
   await shot('48b-skorka-dodatki-bez-hammerplus');
   await page.locator('.hcos.locked').first().click();
@@ -1853,16 +1853,44 @@ async function main() {
   await page.locator('.hcos[data-cosmetic="dragon"]').click();
   await page.locator('.hcos[data-cosmetic="tophat"]').click();
   await page.waitForTimeout(500);
-  await count('.hcos.on', 3);
+  await count('.hcos.on', 4);
   await noToasts();
   await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
   await shot('68e-skorka-smocze-cylinder');
   await small('68f-skorka-dodatki-male-okno', () => viewTop('h2', 'Dodatki'));
-  for (const slot of ['wings', 'halo', 'hat']) {
+  // Zwierzak (Hammer+): a pet floats beside the figure – left of it from the front, right of it from behind.
+  await page.locator('.hcos[data-cosmetic="fox"]').click();
+  await page.waitForTimeout(400);
+  await count('.hcos.on[data-cosmetic="fox"]', 1);
+  await count('.skin-stage.wide', 1);
+  await noToasts();
+  // (the pet row is the last of the card: scrolled so it and the hint under it end at the bottom of the window)
+  await page.locator('.hcos-row.pets').evaluate((el) => {
+    const view = document.getElementById('view');
+    view.style.scrollBehavior = 'auto';
+    view.scrollTop += el.getBoundingClientRect().bottom - view.getBoundingClientRect().bottom + 110;
+    view.style.scrollBehavior = '';
+  });
+  await shot('68g-skorka-zwierzak');
+  await top();
+  await shot('68h-skorka-podglad-ze-zwierzakiem');
+  await fits('Skórka ze zwierzakiem');
+  await page.locator('.hcos[data-cosmetic="babydragon"]').click();
+  await page.waitForTimeout(400);
+  await count('.hcos.on[data-cosmetic="babydragon"]', 1);
+  await noToasts();
+  await top();
+  await shot('68i-skorka-smoczek');
+  await small('68j-skorka-zwierzak-male-okno', async () => {
+    await top();
+    await fits('Skórka ze zwierzakiem, małe okno');
+  });
+  for (const slot of ['wings', 'halo', 'hat', 'pet']) {
     await page.locator(`.hcos[data-cosmetic="${slot}:none"]`).click();
     await page.waitForTimeout(250);
   }
-  await count('.hcos.on', 3);
+  await count('.hcos.on', 4);
+  await count('.skin-stage.wide', 0);
   await noToasts();
   await fits('Skórka z Hammer+');
   await small('68b-peleryny-hammerplus-male-okno', async () => {

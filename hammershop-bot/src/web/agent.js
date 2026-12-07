@@ -82,7 +82,7 @@ const TOPICS = [
   { id: 'download', label: 'pobieranie, instalacja albo aktualizacja', re: /(pobier|pobra|instal|download|aktualiz|update|antywirus|defender|smartscreen)/ },
   { id: 'performance', label: 'FPS i lagi', re: /(fps|lag|przycina|klatk|zacina|spadki|wolno dziala)/ },
   { id: 'hammerclient', label: 'Hammer Client w grze (menu, HUD, moduły)', re: /(hammer client|\bhud\b|modul|zoom|freelook|menu w grze|waypoint)/ },
-  { id: 'plus', label: 'Hammer+, kody i płatności', re: /(hammer ?\+|hammer plus|hammerplus|\bkod|platn|zaplac|peleryn|skrzydl|aureol)/ },
+  { id: 'plus', label: 'Hammer+, kody i płatności', re: /(hammer ?\+|hammer plus|hammerplus|\bkod|platn|zaplac|peleryn|skrzydl|aureol|zwierzak|emotk)/ },
   { id: 'mods', label: 'mody i shadery', re: /(\bmod|sodium|iris|shader|fabric|forge|quilt|optifine|paczk)/ },
 ];
 const OTHER = { id: 'other', label: 'inne' };

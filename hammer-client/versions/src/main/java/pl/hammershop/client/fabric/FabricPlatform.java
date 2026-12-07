@@ -106,6 +106,7 @@ public final class FabricPlatform implements Platform, Game {
             case ZOOM -> InputConstants.KEY_C;
             case FREELOOK -> InputConstants.KEY_LALT;
             case WAYPOINTS -> InputConstants.KEY_B;
+            case EMOTES -> InputConstants.KEY_H;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }
@@ -582,6 +583,93 @@ public final class FabricPlatform implements Platform, Game {
         return new Worn(look, e.flight);
     }
 
+    // ───────────── emotes ─────────────
+
+    private static final float[] EMOTE = new float[pl.hammershop.client.core.Emotes.SIZE];
+    private static boolean emoteFailed;
+
+    /** After the player model was posed by the game (EmoteMixin): the emote of that player, if one plays, on top. */
+    public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, int entityId) {
+        var level = mc().level;
+        if (level != null && level.getEntity(entityId) instanceof net.minecraft.client.player.AbstractClientPlayer player) emotePose(model, player);
+    }
+
+    public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, net.minecraft.client.player.AbstractClientPlayer player) {
+        //#if MC < 1.21.2
+        // the game does not put these back each frame on this version, and the model is shared by every player
+        model.head.z = 0;
+        model.body.z = 0;
+        //#endif
+        if (ready && !emoteFailed) {
+            try {
+                boolean self = player == mc().player;
+                // another player who walks off stops their emote at once (they tell the website too, a moment later)
+                boolean walking = !self && Math.abs(player.getX() - player.xo) + Math.abs(player.getZ() - player.zo) > 0.06;
+                if (!walking && pl.hammershop.client.core.Emotes.poseOf(self ? null : hex(player.getUUID()), self, EMOTE)) applyEmote(model, EMOTE);
+            } catch (RuntimeException e) {
+                emoteFailed = true;
+                Log.warn("Nie udało się pokazać emotki – wyłączam je do końca gry", e);
+            }
+        }
+        //#if MC < 1.21.2
+        // here the second skin layer is a copy of the first one, made before us: copy it again
+        model.hat.copyFrom(model.head);
+        if (model instanceof net.minecraft.client.model.PlayerModel<?> pm) {
+            pm.jacket.copyFrom(model.body);
+            pm.leftSleeve.copyFrom(model.leftArm);
+            pm.rightSleeve.copyFrom(model.rightArm);
+            pm.leftPants.copyFrom(model.leftLeg);
+            pm.rightPants.copyFrom(model.rightLeg);
+        }
+        //#endif
+    }
+
+    /** Lays an emote's pose (Emotes.pose) over the game's: each rotation eased in by the weight, a bend at the hips. */
+    static void applyEmote(net.minecraft.client.model.HumanoidModel<?> m, float[] o) {
+        float w = o[pl.hammershop.client.core.Emotes.WEIGHT];
+        if (!(w > 0)) return;
+        turn(m.head, o, pl.hammershop.client.core.Emotes.HEAD, w);
+        turn(m.body, o, pl.hammershop.client.core.Emotes.BODY, w);
+        turn(m.rightArm, o, pl.hammershop.client.core.Emotes.RIGHT_ARM, w);
+        turn(m.leftArm, o, pl.hammershop.client.core.Emotes.LEFT_ARM, w);
+        turn(m.rightLeg, o, pl.hammershop.client.core.Emotes.RIGHT_LEG, w);
+        turn(m.leftLeg, o, pl.hammershop.client.core.Emotes.LEFT_LEG, w);
+        float yaw = o[pl.hammershop.client.core.Emotes.BODY + 1];
+        if (!Float.isNaN(yaw) && yaw != 0) {
+            // the shoulders go round with the body, as when the game swings an arm
+            float b = m.body.yRot;
+            m.rightArm.z = (float) Math.sin(b) * 5;
+            m.rightArm.x = (float) -Math.cos(b) * 5;
+            m.leftArm.z = (float) -Math.sin(b) * 5;
+            m.leftArm.x = (float) Math.cos(b) * 5;
+            m.rightArm.yRot += b;
+            m.leftArm.yRot += b;
+        }
+        float bend = o[pl.hammershop.client.core.Emotes.BEND] * w;
+        if (bend != 0) {
+            // the upper body turns round the hips (12 pixels below the neck): the neck and the shoulders move forward and down
+            float c = (float) Math.cos(bend);
+            float s = (float) Math.sin(bend);
+            m.body.xRot += bend;
+            m.body.y += 12 - 12 * c;
+            m.body.z -= 12 * s;
+            m.head.xRot += bend;
+            m.head.y += 12 - 12 * c;
+            m.head.z -= 12 * s;
+            for (net.minecraft.client.model.geom.ModelPart arm : new net.minecraft.client.model.geom.ModelPart[] {m.rightArm, m.leftArm}) {
+                arm.xRot += bend;
+                arm.y += 10 - 10 * c;
+                arm.z -= 10 * s;
+            }
+        }
+    }
+
+    private static void turn(net.minecraft.client.model.geom.ModelPart part, float[] o, int at, float w) {
+        if (!Float.isNaN(o[at])) part.xRot += (o[at] - part.xRot) * w;
+        if (!Float.isNaN(o[at + 1])) part.yRot += (o[at + 1] - part.yRot) * w;
+        if (!Float.isNaN(o[at + 2])) part.zRot += (o[at + 2] - part.zRot) * w;
+    }
+
     /** Called by the player renderer's constructor (PlayerLayersMixin): one more layer for the cosmetics. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void addCosmeticsLayer(Object renderer) {
@@ -946,6 +1034,12 @@ public final class FabricPlatform implements Platform, Game {
         KeyMapping m = KEYS.get(id);
         // (F3 held: the key belongs to the game's debug shortcuts – F3+C must not zoom)
         return m != null && (m.isDown() || (screen() == null && !physicalDown(KEY_F3) && rawKeyDown(id)));
+    }
+
+    @Override
+    public boolean keyDownNow(String id) {
+        KeyMapping m = KEYS.get(id);
+        return m != null && (m.isDown() || rawKeyDown(id));
     }
 
     @Override
@@ -1711,6 +1805,19 @@ public final class FabricPlatform implements Platform, Game {
             online = out;
         }
         return online;
+    }
+
+    @Override
+    public List<String> nearbyPlayers(double radius) {
+        Minecraft mc = mc();
+        LocalPlayer me = player();
+        if (me == null || mc.level == null) return List.of();
+        List<net.minecraft.client.player.AbstractClientPlayer> found = new ArrayList<>();
+        for (net.minecraft.client.player.AbstractClientPlayer p : mc.level.players()) if (p != me && p.distanceToSqr(me) <= radius * radius) found.add(p);
+        found.sort(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(me)));
+        List<String> out = new ArrayList<>(found.size());
+        for (net.minecraft.client.player.AbstractClientPlayer p : found) out.add(hex(p.getUUID()));
+        return out;
     }
 
     @Override

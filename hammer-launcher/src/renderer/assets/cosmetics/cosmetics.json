@@ -108,5 +108,95 @@
       "w": 9.4,
       "h": 8.2
     }
+  },
+  {
+    "id": "fox",
+    "slot": "pet",
+    "name": "Lisek",
+    "nameEn": "Fox",
+    "front": {
+      "x": -5.5,
+      "y": -2.5,
+      "w": 4.0,
+      "h": 7.5
+    },
+    "back": {
+      "x": 17.5,
+      "y": -2.5,
+      "w": 4.0,
+      "h": 7.5
+    }
+  },
+  {
+    "id": "babydragon",
+    "slot": "pet",
+    "name": "Smoczek",
+    "nameEn": "Baby dragon",
+    "front": {
+      "x": -8.5,
+      "y": -3.0,
+      "w": 10.0,
+      "h": 8.0
+    },
+    "back": {
+      "x": 14.5,
+      "y": -3.0,
+      "w": 10.0,
+      "h": 8.0
+    }
+  },
+  {
+    "id": "ghost",
+    "slot": "pet",
+    "name": "Duszek",
+    "nameEn": "Ghost",
+    "front": {
+      "x": -6.5,
+      "y": 0.0,
+      "w": 6.0,
+      "h": 4.5
+    },
+    "back": {
+      "x": 16.5,
+      "y": 0.0,
+      "w": 6.0,
+      "h": 4.5
+    }
+  },
+  {
+    "id": "bee",
+    "slot": "pet",
+    "name": "Pszczółka",
+    "nameEn": "Bee",
+    "front": {
+      "x": -7.0,
+      "y": -0.5,
+      "w": 7.0,
+      "h": 5.5
+    },
+    "back": {
+      "x": 16.0,
+      "y": -0.5,
+      "w": 7.0,
+      "h": 5.5
+    }
+  },
+  {
+    "id": "minihammer",
+    "slot": "pet",
+    "name": "Młotek",
+    "nameEn": "Little hammer",
+    "front": {
+      "x": -6.0,
+      "y": 0.0,
+      "w": 5.0,
+      "h": 7.5
+    },
+    "back": {
+      "x": 17.0,
+      "y": 0.0,
+      "w": 5.0,
+      "h": 7.5
+    }
   }
 ]

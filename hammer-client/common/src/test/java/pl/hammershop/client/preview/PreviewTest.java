@@ -3,6 +3,7 @@ package pl.hammershop.client.preview;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -233,7 +234,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(66, Modules.ALL.size());
+        assertEquals(67, Modules.ALL.size());
     }
 
     @Test
@@ -602,9 +603,9 @@ class PreviewTest {
 
     @Test
     void cosmeticsAreBuiltFromTheirFile() throws Exception {
-        // every cosmetic of the file: quads with texture coordinates inside its texture, on the head or the body
+        // every cosmetic of the file: quads with texture coordinates inside its texture, on the head, the body or (a pet) the root
         var items = pl.hammershop.client.core.Cosmetics.items();
-        assertEquals(java.util.List.of("angel", "dragon", "halo", "crown", "tophat", "santa"), items.stream().map(i -> i.id).toList());
+        assertEquals(java.util.List.of("angel", "dragon", "halo", "crown", "tophat", "santa", "fox", "babydragon", "ghost", "bee", "minihammer"), items.stream().map(i -> i.id).toList());
         for (var item : items) {
             assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture()) != null, item.id + " has a texture");
             for (var part : item.parts) {
@@ -717,25 +718,42 @@ class PreviewTest {
         String other = "abababababab4abababababababababa";
         String old = "acacacacacac4acacacacacacacacaca";
         // your own: from the launcher's file, only with Hammer+
-        Files.writeString(platform.dir.resolve("hammerclient-launcher.json"), "{\"plus\":{\"active\":true,\"until\":0},\"cape\":\"flame\",\"cosmetics\":{\"wings\":\"angel\",\"halo\":true,\"hat\":\"<b>\"}}");
+        Files.writeString(platform.dir.resolve("hammerclient-launcher.json"), "{\"plus\":{\"active\":true,\"until\":0},\"cape\":\"flame\",\"cosmetics\":{\"wings\":\"angel\",\"halo\":true,\"hat\":\"<b>\",\"pet\":\"fox\"}}");
         var fresh = pl.hammershop.client.core.Config.load(platform.dir);
         assertEquals("angel", fresh.wings);
         assertTrue(fresh.halo);
         assertEquals("", fresh.hat, "not an id");
+        assertEquals("fox", fresh.pet);
         Files.writeString(platform.dir.resolve("hammerclient-launcher.json"), "{\"discordUrl\":\"https://discord.gg/gRqFb6MmWX\",\"shopUrl\":\"https://hammershop.pl\",\"brand\":\"HammerShop\"}");
         cfg.wings = "dragon";
         cfg.halo = true;
         cfg.hat = "crown";
+        cfg.pet = "babydragon";
         cfg.cape = "flame";
         cfg.plusActive = false;
         assertEquals(null, Hammer.look(me, true), "cosmetics are Hammer+");
         assertEquals(null, Hammer.cape(me, true), "and so are moving capes");
         cfg.plusActive = true;
         cfg.plusUntil = 0;
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, "dragon", true, "crown"), Hammer.look(me, true));
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, "dragon", true, "crown", "babydragon"), Hammer.look(me, true));
         assertEquals("flame", Hammer.cape(me, true));
         cfg.hat = "angel";
         assertEquals(null, Hammer.look(me, true).hat(), "wings are not a hat");
+        cfg.pet = "crown";
+        assertEquals(null, Hammer.look(me, true).pet(), "a hat is not a pet");
+        cfg.pet = "babydragon";
+        // every pet is in the catalogue: on the model's root (beside the shoulder), floating
+        for (String pet : new String[] {"fox", "babydragon", "ghost", "bee", "minihammer"}) {
+            var item = pl.hammershop.client.core.Cosmetics.item(pet);
+            assertNotNull(item, pet);
+            assertEquals(pl.hammershop.client.core.Cosmetics.PET, item.slot);
+            for (var part : item.parts) assertEquals(pl.hammershop.client.core.Cosmetics.Bone.ROOT, part.bone, pet);
+            float[] a = new float[6];
+            float[] b = new float[6];
+            pl.hammershop.client.core.Cosmetics.animate(item.parts.get(0), 0, 0, a);
+            pl.hammershop.client.core.Cosmetics.animate(item.parts.get(0), 13, 0, b);
+            assertNotEquals(a[1], b[1], pet + " floats up and down");
+        }
         ModMenuScreen scrolled = settingsTab();
         for (String field : new String[] {"scroll", "scrollTarget"}) {
             java.lang.reflect.Field f = pl.hammershop.client.ui.UiState.class.getDeclaredField(field);
@@ -748,6 +766,7 @@ class PreviewTest {
         cfg.wings = "";
         cfg.halo = false;
         cfg.hat = "";
+        cfg.pet = "";
         cfg.cape = "";
         cfg.plusActive = false;
 
@@ -756,18 +775,91 @@ class PreviewTest {
         cfg.otherCapes = true;
         cfg.otherCosmetics = true;
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other, old), "{\"capes\":{\"" + other + "\":\"ember\",\"" + old + "\":\"gold\"},\"looks\":{\"" + other
-                + "\":{\"cape\":\"flame\",\"wings\":\"angel\",\"halo\":true,\"hat\":\"tophat\"}}}");
+                + "\":{\"cape\":\"flame\",\"wings\":\"angel\",\"halo\":true,\"hat\":\"tophat\",\"pet\":\"ghost\"}}}");
         assertEquals("flame", Hammer.cape(other, false), "the moving cape, not the still one older clients get");
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look("flame", "angel", true, "tophat"), Hammer.look(other, false));
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look("flame", "angel", true, "tophat", "ghost"), Hammer.look(other, false));
         assertEquals("gold", Hammer.cape(old, false), "not in looks: the cape list counts");
         assertEquals(null, Hammer.look(old, false));
-        pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"cape\":\"<x>\",\"wings\":\"tophat\",\"halo\":\"yes\",\"hat\":\"santa\"}}}");
+        pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"cape\":\"<x>\",\"wings\":\"tophat\",\"halo\":\"yes\",\"hat\":\"santa\",\"pet\":\"angel\"}}}");
         assertEquals(null, Hammer.cape(other, false), "unknown ids are dropped");
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, false, "santa"), Hammer.look(other, false));
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, false, "santa", null), Hammer.look(other, false));
+        pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"pet\":\"bee\"}}}");
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, false, null, "bee"), Hammer.look(other, false), "a pet alone is worn too");
         cfg.otherCosmetics = false;
         assertEquals(null, Hammer.look(other, false), "the player turned them off");
         cfg.otherCosmetics = true;
         cfg.api = "";
+    }
+
+    @Test
+    void emotesWheelAndPoses() throws Exception {
+        var cfg = Hammer.config();
+        boolean wasInWorld = platform.inWorld;
+        platform.inWorld = true;
+        pl.hammershop.client.core.Emotes.clear();
+        try {
+            // every emote eases in from the game's pose, plays and eases out; the wheel's figures use the same poses
+            float[] pose = new float[pl.hammershop.client.core.Emotes.SIZE];
+            int weight = pl.hammershop.client.core.Emotes.WEIGHT;
+            for (String id : pl.hammershop.client.core.Emotes.IDS) {
+                float len = pl.hammershop.client.core.Emotes.length(id) / 1000f;
+                pl.hammershop.client.core.Emotes.pose(id, 0, pose);
+                assertEquals(0f, pose[weight], 1e-4f, id + " starts from the game's pose");
+                pl.hammershop.client.core.Emotes.pose(id, len / 2, pose);
+                assertEquals(1f, pose[weight], 1e-3f, id);
+                boolean moves = pose[pl.hammershop.client.core.Emotes.BEND] != 0;
+                for (int i = 0; i < pl.hammershop.client.core.Emotes.BEND; i++) if (!Float.isNaN(pose[i])) moves = true;
+                assertTrue(moves, id + " moves something");
+                pl.hammershop.client.core.Emotes.pose(id, len + 0.1f, pose);
+                assertEquals(0f, pose[weight], id + " is over");
+                assertNotEquals("emote." + id, Hammer.t("emote." + id), id + " has a name");
+            }
+
+            // without Hammer+: the figures dance behind a lock, the way to Hammer+ in the middle
+            cfg.plusActive = false;
+            shot("60-emotes-locked", new pl.hammershop.client.screens.EmotesScreen(), 1920, 1080, 3, true, 320, 184);
+            pl.hammershop.client.core.Emotes.play("wave");
+            assertNull(pl.hammershop.client.core.Emotes.own(), "emotes are Hammer+");
+
+            // with Hammer+: the wheel; pointing at an emote shows it in the middle (1920×1080 at GUI scale 3: "dance" is up and right)
+            cfg.plusActive = true;
+            cfg.plusUntil = 0;
+            shot("61-emotes", new pl.hammershop.client.screens.EmotesScreen(), 1920, 1080, 3, true, 320, 184);
+            shot("62-emotes-dance", new pl.hammershop.client.screens.EmotesScreen(), 1920, 1080, 3, true, 378, 125);
+            shot("62b-emotes-720p", new pl.hammershop.client.screens.EmotesScreen(), 1280, 720, 2, true, 320, 90);
+
+            // picking one plays it and turns the camera to the front – and back when it stops
+            platform.camera = 0;
+            pl.hammershop.client.core.Emotes.play("dance");
+            assertEquals("dance", pl.hammershop.client.core.Emotes.own().id());
+            assertEquals(2, platform.camera, "the camera looks at you");
+            assertTrue(pl.hammershop.client.core.Emotes.poseOf(null, true, pose) || pose[weight] == 0);
+            shot("63-emotes-playing", new pl.hammershop.client.screens.EmotesScreen(), 1920, 1080, 3, true, 320, 184);
+            pl.hammershop.client.core.Emotes.stop();
+            assertNull(pl.hammershop.client.core.Emotes.own());
+            assertEquals(0, platform.camera, "and back to first person");
+
+            // other players' emotes come from the website: an unknown id or one that is over plays nothing
+            String other = "abababababab4abababababababababa";
+            String quiet = "cdcdcdcdcdcd4cdcdcdcdcdcdcdcdcdc";
+            long now = System.currentTimeMillis();
+            pl.hammershop.client.core.Emotes.accept(java.util.List.of(other, quiet), "{\"emotes\":{\"" + other + "\":{\"emote\":\"clap\",\"ago\":500}}}", now);
+            assertEquals("clap", pl.hammershop.client.core.Emotes.of(other, false).id());
+            assertNull(pl.hammershop.client.core.Emotes.of(quiet, false));
+            assertTrue(pl.hammershop.client.core.Emotes.poseOf(other, false, pose));
+            pl.hammershop.client.core.Emotes.accept(java.util.List.of(other), "{\"emotes\":{\"" + other + "\":{\"emote\":\"<x>\"}}}", now);
+            assertNull(pl.hammershop.client.core.Emotes.of(other, false), "unknown emote");
+            pl.hammershop.client.core.Emotes.accept(java.util.List.of(other), "{\"emotes\":{\"" + other + "\":{\"emote\":\"bow\",\"ago\":9000}}}", now);
+            assertNull(pl.hammershop.client.core.Emotes.of(other, false), "already over");
+            pl.hammershop.client.core.Emotes.accept(java.util.List.of(other), "{\"emotes\":{\"" + other + "\":{\"emote\":\"dab\",\"ago\":100}}}", now);
+            Modules.emotes.setEnabled(false);
+            assertNull(pl.hammershop.client.core.Emotes.of(other, false), "the player turned the emotes off");
+            Modules.emotes.setEnabled(true);
+        } finally {
+            cfg.plusActive = false;
+            platform.inWorld = wasInWorld;
+            pl.hammershop.client.core.Emotes.clear();
+        }
     }
 
     private static pl.hammershop.client.api.Platform.KeyBind bind(String id) {

@@ -241,6 +241,22 @@ public final class Friends {
         }
     }
 
+    /**
+     * The website session for other things that need to say who the player is (the emotes): signs in the same way when
+     * there is none yet (or it runs out soon). Blocking – call it off the game's thread. Throws when it cannot.
+     */
+    static String session() throws Exception {
+        Config c = Hammer.config();
+        if (c == null || c.api.isEmpty()) throw new IllegalStateException("no website");
+        if (session.isEmpty() || System.currentTimeMillis() > sessionUntil - 3_600_000L) signIn(c);
+        return session;
+    }
+
+    /** The website did not take the session (401): the next {@link #session()} signs in again. */
+    static void forgetSession() {
+        session = "";
+    }
+
     private static void signIn(Config c) throws Exception {
         String token = Hammer.platform().accessToken();
         // an offline (cracked or dev) account has no real sign-in to prove who it is

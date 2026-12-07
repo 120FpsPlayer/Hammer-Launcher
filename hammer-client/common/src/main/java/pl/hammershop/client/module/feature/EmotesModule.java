@@ -1,0 +1,27 @@
+package pl.hammershop.client.module.feature;
+
+import pl.hammershop.client.module.Module;
+import pl.hammershop.client.module.Setting;
+
+/**
+ * Emotki (Hammer+): hold the emote key (H) for the wheel, point at an emote, let go – the player waves, dances, claps…
+ * Players with Hammer Client around see it too. The camera turns to the front for the emote (and back after it).
+ */
+public final class EmotesModule extends Module {
+    private final Setting.Bool camera = bool("camera", true);
+    private final Setting.Bool others = bool("others", true);
+
+    public EmotesModule() {
+        super("emotes", "emote", Category.GAMEPLAY, true);
+    }
+
+    /** Turn the camera to the front while your emote plays (when it was in first person). */
+    public boolean camera() {
+        return enabled() && camera.on();
+    }
+
+    /** Show the emotes of other players. */
+    public boolean others() {
+        return enabled() && others.on();
+    }
+}

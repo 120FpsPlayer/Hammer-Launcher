@@ -17,6 +17,7 @@ RAW = {
     'key.hammerclient.hud': ('Pokaż / ukryj HUD Hammer', 'Show / hide the Hammer HUD'),
     'key.hammerclient.waypoints': ('Waypointy Hammer', 'Hammer waypoints'),
     'key.hammerclient.friends': ('Znajomi Hammer', 'Hammer friends'),
+    'key.hammerclient.emotes': ('Koło emotek (Hammer+)', 'Emote wheel (Hammer+)'),
     'category.hammerclient': ('Hammer Client', 'Hammer Client'),
     'key.category.hammerclient.main': ('Hammer Client', 'Hammer Client'),
 }
@@ -26,27 +27,26 @@ T = {
     'ui.hue': ('Kolor', 'Colour'), 'ui.opacity': ('Krycie', 'Opacity'), 'ui.chroma': ('Tęcza (RGB)', 'Rainbow (RGB)'),
 
     # main menu
-    'title.by': ('od %s', 'by %s'),
     'title.singleplayer': ('Jeden gracz', 'Singleplayer'), 'title.singleplayer.sub': ('Twoje światy', 'Your worlds'),
     'title.multiplayer': ('Wiele graczy', 'Multiplayer'), 'title.multiplayer.sub': ('Serwery i znajomi', 'Servers and friends'),
     'title.mods': ('Hammer Mody', 'Hammer Mods'), 'title.mods.sub': ('Moduły, HUD i profile · %s', 'Modules, HUD and profiles · %s'),
     'title.options': ('Ustawienia gry', 'Game options'), 'title.options.sub': ('Grafika, dźwięk, sterowanie', 'Video, sound, controls'),
-    'title.shop': ('Sklep', 'Shop'), 'title.quit': ('Wyjdź', 'Quit'),
+    'title.quit': ('Wyjdź', 'Quit'),
     'christmas.greeting': ('Wesołych Świąt!', 'Merry Christmas!'),
     'welcome.title': ('Witaj w Hammer Client!', 'Welcome to Hammer Client!'),
     'welcome.text': ('Naciśnij %s, aby otworzyć panel modułów i ustawić swój HUD.', 'Press %s to open the module panel and set up your HUD.'),
     'news.title': ('Co nowego', "What's new"),
-    'news.0': ('Nowe logo: młotek z wokseli, też w Tab przed nickiem', 'New logo: a voxel hammer, also in Tab before names'),
+    'news.0': ('Każdy klawisz zmienisz w panelu: Ustawienia → Klawisze', 'Change any key in the panel: Settings → Keys'),
     'news.1': ('11 nowych modułów HUD: wykres FPS, XP, portal…', '11 new HUD modules: FPS graph, XP, portal…'),
     'news.2': ('Waypointy, ping w liczbach w Tab, godzina na czacie', 'Waypoints, ping numbers in Tab, the time in chat'),
     'news.3': ('Hammer+: ruchome peleryny, skrzydła, aureola, czapki', 'Hammer+: moving capes, wings, a halo, hats'),
     'news.4': ('Działa od Minecrafta 1.21 do 26.4 RC', 'Works from Minecraft 1.21 to 26.4 RC'),
-    'tip.0': ('Prawy Shift otwiera panel modułów Hammer.', 'Right Shift opens the Hammer module panel.'),
-    'tip.1': ('Przytrzymaj C, aby przybliżyć. Kółko myszy zmienia zoom.', 'Hold C to zoom in. The mouse wheel changes the zoom.'),
+    'tip.0': ('%s otwiera panel modułów Hammer.', '%s opens the Hammer module panel.'),
+    'tip.1': ('Przytrzymaj %s, aby przybliżyć. Kółko myszy zmienia zoom.', 'Hold %s to zoom in. The mouse wheel changes the zoom.'),
     'tip.2': ('W edytorze HUD kliknij moduł – każdy ma własny rozmiar (- / +).', 'In the HUD editor click a module – each one has its own size (- / +).'),
     'tip.3': ('Dołącz do naszego Discorda – giveawaye, pomoc i nowości.', 'Join our Discord – giveaways, help and news.'),
     'tip.4': ('F2 robi zrzut ekranu – znajdziesz go w Galerii launchera.', "F2 takes a screenshot – it shows up in the launcher's Gallery."),
-    'tip.5': ('Naciśnij B, aby dodać waypoint tam, gdzie stoisz.', 'Press B to add a waypoint where you stand.'),
+    'tip.5': ('Naciśnij %s, aby dodać waypoint tam, gdzie stoisz.', 'Press %s to add a waypoint where you stand.'),
 
     # pause menu
     'pause.mods': ('Hammer Mody', 'Hammer Mods'), 'pause.discord': ('Nasz Discord', 'Our Discord'),
@@ -76,7 +76,7 @@ T = {
     'settings.profile_server_hint': ('Wejdź na serwer, a ten profil może się na nim włączać sam.', 'Join a server and this profile can turn on there by itself.'),
     'profile.auto': ('Profil „%s” włączył się sam na tym serwerze', 'Profile "%s" turned on by itself on this server'),
     'profile.back': ('Wrócił profil „%s”', 'Back to profile "%s"'),
-    'settings.keys': ('Klawisze', 'Keys'), 'settings.change_keys': ('Zmień w sterowaniu', 'Change in Controls'),
+    'settings.keys': ('Klawisze', 'Keys'), 'settings.change_keys': ('Wszystkie klawisze gry', 'All game keys'),
     'key.menu': ('Panel modułów', 'Module panel'), 'key.zoom': ('Przybliżenie', 'Zoom'), 'key.freelook': ('Swobodna kamera', 'Freelook'),
     'key.stopwatch': ('Stoper: start / stop', 'Stopwatch: start / stop'), 'key.hud': ('Pokaż / ukryj HUD', 'Show / hide HUD'),
     'key.waypoints': ('Waypointy', 'Waypoints'),
@@ -84,7 +84,7 @@ T = {
     'settings.menu_background': ('Tło menu', 'Menu background'), 'settings.hud_style': ('Styl HUD', 'HUD style'),
     'settings.hud_scale': ('Rozmiar całego HUD', 'Size of the whole HUD'),
     'settings.other_capes': ('Pokazuj peleryny Hammer innych graczy', "Show other players' Hammer capes"),
-    'settings.other_cosmetics': ('Pokazuj dodatki innych graczy (skrzydła, aureole, czapki)', "Show other players' cosmetics (wings, halos, hats)"),
+    'settings.other_cosmetics': ('Pokazuj dodatki innych graczy (skrzydła, aureole, czapki, zwierzaki)', "Show other players' cosmetics (wings, halos, hats, pets)"),
 
     # Hammer+
     'plus.locked': ('To opcja Hammer+ – kod wpiszesz w Hammer Launcherze', 'This is a Hammer+ option – enter your code in Hammer Launcher'),
@@ -102,6 +102,35 @@ T = {
     'cosmetic.angel': ('Anielskie skrzydła', 'Angel wings'), 'cosmetic.dragon': ('Smocze skrzydła', 'Dragon wings'),
     'cosmetic.halo': ('Aureola', 'Halo'), 'cosmetic.crown': ('Korona', 'Crown'), 'cosmetic.tophat': ('Cylinder', 'Top hat'),
     'cosmetic.santa': ('Czapka Mikołaja', 'Santa hat'),
+    'cosmetic.fox': ('Lisek', 'Fox'), 'cosmetic.babydragon': ('Smoczek', 'Baby dragon'), 'cosmetic.ghost': ('Duszek', 'Ghost'),
+    'cosmetic.bee': ('Pszczółka', 'Bee'), 'cosmetic.minihammer': ('Młotek', 'Little hammer'),
+
+    # the list of every key (Ustawienia → Klawisze → Wszystkie klawisze gry)
+    'menu.close': ('Zamknij', 'Close'),
+    'keys.title': ('Klawisze', 'Keys'),
+    'keys.sub': ('Kliknij klawisz i naciśnij nowy  ·  Esc – anuluj  ·  Backspace – bez klawisza', 'Click a key and press a new one  ·  Esc cancels  ·  Backspace clears it'),
+    'keys.search': ('Szukaj akcji lub klawisza…', 'Search actions or keys…'),
+    'keys.reset_all': ('Przywróć wszystkie', 'Reset all'),
+    'keys.reset_done': ('Wszystkie klawisze wróciły do domyślnych', 'All keys are back to their defaults'),
+    'keys.reset': ('Przywróć domyślny', 'Back to default'),
+    'keys.none': ('Brak', 'None'),
+    'keys.press': ('Naciśnij klawisz…', 'Press a key…'),
+    'keys.waiting': ('Naciśnij nowy klawisz: %s  ·  Esc – anuluj  ·  Backspace – bez klawisza', 'Press the new key: %s  ·  Esc cancels  ·  Backspace clears it'),
+    'keys.done': ('Zapisano: %s → %s', 'Saved: %s → %s'),
+    'keys.hint': ('Kliknij klawisz, żeby go zmienić. Działa też boczny przycisk myszy.', 'Click a key to change it. Side mouse buttons work too.'),
+    'keys.nothing': ('Nie ma takiego klawisza', 'No key like that'),
+    'keys.conflicts': ('Ten sam klawisz w kilku miejscach: %s', 'Keys used twice: %s'),
+    'keys.conflict': ('Ten sam klawisz co: %s', 'Same key as: %s'),
+
+    # emotes (Hammer+): the wheel
+    'emotes.title': ('Emotki', 'Emotes'),
+    'emotes.hint': ('Wskaż emotkę myszką albo wciśnij 1–8', 'Point at an emote or press 1–8'),
+    'emotes.release': ('Puść %s, żeby zagrać', 'Let go of %s to play it'),
+    'emotes.click': ('Kliknij, żeby zagrać', 'Click to play it'),
+    'emotes.stop': ('Zatrzymaj', 'Stop'),
+    'emotes.locked': ('Emotki są w Hammer+', 'Emotes come with Hammer+'),
+    'emote.wave': ('Machanie', 'Wave'), 'emote.dance': ('Taniec', 'Dance'), 'emote.clap': ('Oklaski', 'Clap'), 'emote.cheer': ('Radość', 'Cheer'),
+    'emote.bow': ('Ukłon', 'Bow'), 'emote.facepalm': ('Facepalm', 'Facepalm'), 'emote.point': ('Tam!', 'Point'), 'emote.dab': ('Dab', 'Dab'),
 
     # waypoints
     'crosshair.draw': ('Narysuj celownik', 'Draw a crosshair'),
@@ -260,6 +289,8 @@ MODULES = {
     'rotation': ('Obrót', 'Kąt patrzenia: w poziomie i w pionie.', 'Rotation', 'Where you look: yaw and pitch.'),
     'portal': ('Kalkulator portalu', 'Koordynaty tego miejsca w Netherze (albo w zwykłym świecie).', 'Portal calculator', 'The coordinates of this spot in the Nether (or in the Overworld).'),
     'chunk': ('Chunk', 'W którym chunku stoisz i w którym jego miejscu.', 'Chunk', 'Which chunk you stand in and where inside it.'),
+    'emotes': ('Emotki', 'Przytrzymaj klawisz emotek (domyślnie H) i wybierz: machanie, taniec, oklaski, ukłon… Widzą je inni gracze z Hammer Client.',
+               'Emotes', 'Hold the emote key (H by default) and pick one: wave, dance, clap, bow… Other Hammer Client players see them.'),
     'tabbadge': ('Znaczek Hammer w Tab', 'Młotek z logo przed nickiem graczy Hammer Client na liście graczy, a młotek z plusem dla Hammer+.', 'Hammer badge in Tab', 'The logo\'s hammer in front of Hammer Client players in the player list, with a plus for Hammer+.'),
     'watermark': ('Logo Hammer', 'Małe logo Hammer Client w rogu ekranu.', 'Hammer logo', 'A small Hammer Client logo in a corner.'),
     'title': ('Tytuł na ekranie', 'Duży napis na środku ekranu, który pokazują serwery (np. „Wygrałeś!”). W edytorze HUD przesuniesz go i zmniejszysz. Wyłączony = jak w grze.', 'On-screen title', 'The big text servers show in the middle of the screen (e.g. “You won!”). Move it and make it smaller in the HUD editor. Off = as in the game.'),
@@ -295,6 +326,7 @@ MODULES = {
 }
 
 NOTES = {
+    'emotes': ('Grasz je z Hammer+ – oglądać może każdy z Hammer Client. Ruch albo skok kończy emotkę.', 'Playing them needs Hammer+ – anyone with Hammer Client sees them. Moving or jumping ends an emote.'),
     'zoom': ('Przytrzymaj %s. Klawisz zmienisz w sterowaniu gry.', 'Hold %s. Change the key in the game controls.'),
     'freelook': ('Klawisz: %s. Na niektórych serwerach PvP freelook jest zabroniony – sprawdź regulamin.', 'Key: %s. Some PvP servers forbid freelook – check their rules.'),
     'stopwatch': ('Start / stop: %s (ustaw klawisz w sterowaniu gry).', 'Start / stop: %s (set the key in the game controls).'),
@@ -312,6 +344,8 @@ NOTES = {
 }
 
 SETTINGS = {
+    'emotes.camera': ('Kamera z przodu podczas emotki', 'Camera in front during an emote'),
+    'emotes.others': ('Pokazuj emotki innych graczy', "Show other players' emotes"),
     'scale': ('Rozmiar', 'Size'), 'format': ('Format tekstu', 'Text format'), 'text_color': ('Kolor tekstu', 'Text colour'),
     'label_color': ('Kolor etykiety', 'Label colour'), 'background': ('Tło', 'Background'), 'background_color': ('Kolor tła', 'Background colour'),
     'shadow': ('Cień tekstu', 'Text shadow'), 'right_button': ('Prawy przycisk myszy', 'Right mouse button'), 'layout': ('Układ', 'Layout'),

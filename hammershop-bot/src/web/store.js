@@ -15,8 +15,9 @@
  * cloud[mc]         = { updatedAt (ms), data {…} } – a Hammer+ account's synced launcher data (mc: Minecraft UUID, 32 hex)
  * capes[mc]         = { cape, exp, updatedAt } – the cape a Hammer+ account picked; exp: when its Hammer+ ends (unix
  *                       seconds, 0 = never) – the cape is shown to others only until then
- * cosmetics[mc]     = { wings, halo, hat, exp, updatedAt } – the cosmetics (Dodatki) a Hammer+ account wears, shown like
- *                       its cape until exp; the key is there only once somebody has worn any
+ * cosmetics[mc]     = { wings, halo, hat, pet?, exp, updatedAt } – the cosmetics (Dodatki) a Hammer+ account wears,
+ *                       shown like its cape until exp (pet only when one is worn); the key is there only once somebody
+ *                       has worn any
  *
  * What the admin panel (src/web/admin.js) manages – Hammer Launcher shows it:
  * news[]            = { id, title, body, tag, url, image, pinned, at (ms), by (Discord user ID), discord (message link) }
@@ -321,27 +322,28 @@ function capeOf(mc, now = Date.now()) {
 }
 
 /**
- * Dodatki: the account wears these cosmetics – { wings, halo, hat } (ids already checked; null / nothing takes them
- * off). exp: when the Hammer+ code they were set with ends (0 = never) – a longer code seen earlier still counts.
- * → what is stored: { wings, halo, hat }.
+ * Dodatki: the account wears these cosmetics – { wings, halo, hat, pet } (ids already checked; null / nothing takes
+ * them off). exp: when the Hammer+ code they were set with ends (0 = never) – a longer code seen earlier still counts.
+ * → what is stored: { wings, halo, hat, pet }.
  */
 function setCosmetics(mc, look, exp) {
   const before = state.cosmetics ? own(state.cosmetics, mc) : null;
   const wings = look?.wings || null;
   const hat = look?.hat || null;
+  const pet = look?.pet || null;
   const halo = look?.halo === true;
-  if (!wings && !halo && !hat) {
+  if (!wings && !halo && !hat && !pet) {
     if (before) delete state.cosmetics[mc];
-  } else (state.cosmetics ??= {})[mc] = { wings, halo, hat, exp: before && outlasts(before.exp, exp) ? before.exp : exp, updatedAt: Date.now() };
+  } else (state.cosmetics ??= {})[mc] = { wings, halo, hat, ...(pet && { pet }), exp: before && outlasts(before.exp, exp) ? before.exp : exp, updatedAt: Date.now() };
   save();
-  return { wings, halo, hat };
+  return { wings, halo, hat, pet };
 }
 
-/** The cosmetics others see on this account – { wings?, halo?, hat? } with only what it wears; null without any or once its Hammer+ has run out. */
+/** The cosmetics others see on this account – { wings?, halo?, hat?, pet? } with only what it wears; null without any or once its Hammer+ has run out. */
 function cosmeticsOf(mc, now = Date.now()) {
   const entry = state.cosmetics ? own(state.cosmetics, mc) : null;
   if (!entry || !running(entry.exp, now)) return null;
-  return { ...(entry.wings && { wings: entry.wings }), ...(entry.halo && { halo: true }), ...(entry.hat && { hat: entry.hat }) };
+  return { ...(entry.wings && { wings: entry.wings }), ...(entry.halo && { halo: true }), ...(entry.hat && { hat: entry.hat }), ...(entry.pet && { pet: entry.pet }) };
 }
 
 // ── The admin panel's content: news, the alert bar, launcher releases, Hammer+ plans ──

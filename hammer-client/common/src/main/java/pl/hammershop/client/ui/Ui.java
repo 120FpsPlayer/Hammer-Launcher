@@ -311,6 +311,12 @@ public final class Ui {
         return value;
     }
 
+    /** Whether a key (its GLFW code) was pressed since the last frame. */
+    public boolean keyPressed(int key) {
+        for (int[] k : keys) if (k[0] == key) return true;
+        return false;
+    }
+
     public boolean focused(String id) {
         return id.equals(st.focus);
     }

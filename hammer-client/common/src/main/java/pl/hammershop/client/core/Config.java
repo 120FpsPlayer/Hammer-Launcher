@@ -73,10 +73,11 @@ public final class Config {
     public transient boolean plusActive;
     public transient long plusUntil;
     public transient String cape = "";
-    /** Cosmetics picked in the launcher (Hammer+): wings and hat ids ("" = none) and the halo – see Cosmetics.own. */
+    /** Cosmetics picked in the launcher (Hammer+): wings, hat and pet ids ("" = none) and the halo – see Cosmetics.own. */
     public transient String wings = "";
     public transient boolean halo;
     public transient String hat = "";
+    public transient String pet = "";
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
     public transient String api = "";
     /**
@@ -173,6 +174,7 @@ public final class Config {
                 wings = id(look.get("wings"));
                 hat = id(look.get("hat"));
                 halo = look.get("halo") instanceof JsonElement h && h.isJsonPrimitive() && h.getAsJsonPrimitive().isBoolean() && h.getAsBoolean();
+                pet = id(look.get("pet"));
             }
         } catch (Exception e) {
             Log.warn("Nieprawidłowy plik od launchera", e);

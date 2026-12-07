@@ -7,7 +7,8 @@
  *   { v: 1,
  *     launcher:  { accent, accentColor, heroStyle, theme, themeMotion,  the launcher's look,
  *                  hammerCape, capeOn, lastMojangCape,                  the cape
- *                  cosmeticWings, cosmeticHalo, cosmeticHat },          and the cosmetics Hammer Client draws
+ *                  cosmeticWings, cosmeticHalo, cosmeticHat,            and the cosmetics Hammer Client draws
+ *                  cosmeticPet },
  *     instances: { "<instance name>": { servers: [{ name, address }],  the server list
  *                                       hud: { … } } } }               config/hammerclient.json (the mod's HUD layout)
  *
@@ -35,7 +36,7 @@ const HUD_FILE = path.join('config', 'hammerclient.json');
 // that is not in a copy is left as it is here, so an older launcher's copy never resets the rest. The cape and
 // the cosmetics are launcher settings (the shop only gets a copy of them to show other players), so a second computer
 // wears the same instead of telling the shop "none" at its next start.
-const LOOK = { accent: 'string', accentColor: 'string', heroStyle: 'string', theme: 'string', themeMotion: 'boolean', hammerCape: 'string', capeOn: 'boolean', lastMojangCape: 'string', cosmeticWings: 'string', cosmeticHalo: 'boolean', cosmeticHat: 'string' };
+const LOOK = { accent: 'string', accentColor: 'string', heroStyle: 'string', theme: 'string', themeMotion: 'boolean', hammerCape: 'string', capeOn: 'boolean', lastMojangCape: 'string', cosmeticWings: 'string', cosmeticHalo: 'boolean', cosmeticHat: 'string', cosmeticPet: 'string' };
 const LOOK_KEYS = Object.keys(LOOK);
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);

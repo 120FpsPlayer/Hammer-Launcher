@@ -16,9 +16,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Dodatki (Hammer+): wings, a halo and hats Hammer Client draws on players, and the moving capes. What they look like
+ * Dodatki (Hammer+): wings, a halo, hats and a pet Hammer Client draws on players, and the moving capes. What they look like
  * comes from assets/hammerclient/cosmetics.json (written by tools/gen_cosmetics.py together with the textures): boxes
- * on the head or the body, built exactly like Minecraft builds its own models. They are turned into ready quads once;
+ * on the head or the body – or, for a pet, beside the shoulder – built exactly like Minecraft builds its own models. They are turned into ready quads once;
  * the game version only moves them with the player's bones and draws them. Your own come from the launcher (only
  * while Hammer+ is active), other players' from the shop's server together with their capes ({@link Capes}).
  */
@@ -26,20 +26,22 @@ public final class Cosmetics {
     public static final String WINGS = "wings";
     public static final String HALO = "halo";
     public static final String HAT = "hat";
+    public static final String PET = "pet";
 
-    /** What a player wears: a cape (null = none), wings and a hat (ids, null = none) and the halo. */
-    public record Look(String cape, String wings, boolean halo, String hat) {
-        public static final Look NONE = new Look(null, null, false, null);
+    /** What a player wears: a cape (null = none), wings, a hat and a pet (ids, null = none) and the halo. */
+    public record Look(String cape, String wings, boolean halo, String hat, String pet) {
+        public static final Look NONE = new Look(null, null, false, null, null);
 
-        /** No wings, halo or hat (a cape may still be there). */
+        /** No wings, halo, hat or pet (a cape may still be there). */
         public boolean bare() {
-            return wings == null && !halo && hat == null;
+            return wings == null && !halo && hat == null && pet == null;
         }
     }
 
-    public enum Bone { HEAD, BODY }
+    /** Where a part hangs: on the head, on the body, or on the model's root (a pet: it turns with the body only). */
+    public enum Bone { HEAD, BODY, ROOT }
 
-    public enum Anim { NONE, FLAP_LEFT, FLAP_RIGHT, BOB }
+    public enum Anim { NONE, FLAP_LEFT, FLAP_RIGHT, BOB, LOOK, WAG, BEAT_LEFT, BEAT_RIGHT, BUZZ_LEFT, BUZZ_RIGHT }
 
     /** One piece on a bone: quads in its own space, hung at the pivot (block units) and moved by its animation. */
     public static final class Part {
@@ -163,16 +165,16 @@ public final class Cosmetics {
     /** Your own cosmetics (from the launcher): only while Hammer+ is active. The cape is left to {@link Capes#own}. */
     public static Look own(Config c) {
         if (c == null || !Hammer.plus()) return Look.NONE;
-        return new Look(null, valid(WINGS, c.wings), c.halo && item(HALO) != null, valid(HAT, c.hat));
+        return new Look(null, valid(WINGS, c.wings), c.halo && item(HALO) != null, valid(HAT, c.hat), valid(PET, c.pet));
     }
 
-    /** What the shop's server says one player wears: {"cape":…, "wings":…, "halo":true, "hat":…} – unknown ids are dropped. */
+    /** What the shop's server says one player wears: {"cape":…, "wings":…, "halo":true, "hat":…, "pet":…} – unknown ids are dropped. */
     public static Look parseLook(JsonElement e) {
         if (e == null || !e.isJsonObject()) return Look.NONE;
         JsonObject o = e.getAsJsonObject();
         String cape = text(o, "cape");
         return new Look(cape != null && Capes.known(cape) ? cape : null, valid(WINGS, text(o, "wings")), o.get(HALO) instanceof JsonElement h && h.isJsonPrimitive() && h.getAsJsonPrimitive().isBoolean() && h.getAsBoolean() && item(HALO) != null,
-                valid(HAT, text(o, "hat")));
+                valid(HAT, text(o, "hat")), valid(PET, text(o, "pet")));
     }
 
     private static String text(JsonObject o, String key) {
@@ -209,8 +211,29 @@ public final class Cosmetics {
                 out[5] = (float) Math.toRadians(beat * sign);
             }
             case BOB -> out[1] = (float) (Math.sin(ticks * 2 * Math.PI / 64) * 0.7 / 16);
+            // a pet's head (or the whole pet) looks around: a slow turn left and right, now and then a nod
+            case LOOK -> {
+                out[4] = (float) Math.toRadians(22 * Math.sin(ticks * 2 * Math.PI / 150) + 8 * Math.sin(ticks * 2 * Math.PI / 41));
+                out[3] = (float) Math.toRadians(7 * Math.sin(ticks * 2 * Math.PI / 97));
+            }
+            case WAG -> out[4] = (float) Math.toRadians(26 * Math.sin(ticks * 2 * Math.PI / 16));
+            case BEAT_LEFT, BEAT_RIGHT -> {
+                float sign = p.anim == Anim.BEAT_LEFT ? 1 : -1;
+                out[4] = (float) Math.toRadians(-18 * sign);
+                out[5] = (float) Math.toRadians((12 + 30 * Math.sin(ticks * 2 * Math.PI / 11)) * -sign);
+            }
+            case BUZZ_LEFT, BUZZ_RIGHT -> {
+                float sign = p.anim == Anim.BUZZ_LEFT ? 1 : -1;
+                out[5] = (float) Math.toRadians((14 + 22 * Math.sin(ticks * 2 * Math.PI / 2.6)) * -sign);
+            }
             default -> {
             }
+        }
+        if (p.bone == Bone.ROOT) {
+            // a pet floats: every part of it bobs and drifts the same way, so it stays in one piece
+            out[0] += (float) (Math.sin(ticks * 2 * Math.PI / 133) * 0.8 / 16);
+            out[1] += (float) (Math.sin(ticks * 2 * Math.PI / 52) * 1.3 / 16);
+            out[2] += (float) (Math.cos(ticks * 2 * Math.PI / 91) * 0.6 / 16);
         }
     }
 
@@ -263,6 +286,12 @@ public final class Cosmetics {
             case "flapL" -> Anim.FLAP_LEFT;
             case "flapR" -> Anim.FLAP_RIGHT;
             case "bob" -> Anim.BOB;
+            case "look" -> Anim.LOOK;
+            case "wag" -> Anim.WAG;
+            case "beatL" -> Anim.BEAT_LEFT;
+            case "beatR" -> Anim.BEAT_RIGHT;
+            case "buzzL" -> Anim.BUZZ_LEFT;
+            case "buzzR" -> Anim.BUZZ_RIGHT;
             default -> Anim.NONE;
         };
         List<float[]> quads = new ArrayList<>();
@@ -291,7 +320,11 @@ public final class Cosmetics {
                 data[i++] = n[2];
             }
         }
-        Bone bone = "head".equals(o.get("bone").getAsString()) ? Bone.HEAD : Bone.BODY;
+        Bone bone = switch (o.get("bone").getAsString()) {
+            case "head" -> Bone.HEAD;
+            case "root" -> Bone.ROOT;
+            default -> Bone.BODY;
+        };
         return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, data);
     }
 

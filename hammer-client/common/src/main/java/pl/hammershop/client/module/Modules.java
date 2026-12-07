@@ -45,6 +45,7 @@ public final class Modules {
     public static WaypointsModule waypoints;
     public static TabPing tabPing;
     public static TabBadge tabBadge;
+    public static pl.hammershop.client.module.feature.EmotesModule emotes;
     public static ChatTweaks chat;
     public static Overlays overlays;
     public static Visuals.BlockOutline outline;
@@ -74,6 +75,7 @@ public final class Modules {
         waypoints = null;
         tabPing = null;
         tabBadge = null;
+        emotes = null;
         chat = null;
         overlays = null;
         outline = null;
@@ -137,6 +139,7 @@ public final class Modules {
         if (p.supports(Feature.FREELOOK)) add(freelook = new Freelook());
         if (p.supports(Feature.WAYPOINTS)) add(waypoints = new WaypointsModule());
         if (p.supports(Feature.CHAT)) add(chat = new ChatTweaks());
+        if (p.supports(Feature.EMOTES)) add(emotes = new pl.hammershop.client.module.feature.EmotesModule());
         add(new Tweaks.ToggleSprint());
         add(new Tweaks.ToggleSneak());
         add(new DurabilityWarning());

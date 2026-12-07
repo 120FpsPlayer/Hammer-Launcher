@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the moving Hammer+ capes and the cosmetics Hammer Client puts on players (wings, a halo, hats).
+"""Draws the moving Hammer+ capes and the cosmetics Hammer Client puts on players (wings, a halo, hats, pets).
 
     python3 tools/gen_cosmetics.py [--mod-only]
 
@@ -391,6 +391,177 @@ ITEMS = {
 }
 
 
+# ───────────── pets (Hammer+): a little friend floating next to the player's shoulder ─────────────
+# A pet hangs on the model's root (bone "root": it turns with the body, not with the head) and floats up and down by
+# itself (every root part gets the same hover in the mod, so the parts stay together). Its parts are given in pet
+# pixels – half a model pixel, finer than the player – around the pet's middle PET; each part turns at its joint:
+#   look          – the head (or the whole pet) looks around now and then
+#   wag           – a tail wags
+#   beatL / beatR – small wings beat (a dragon's)
+#   buzzL / buzzR – tiny wings buzz very fast (a bee's)
+PET = (-11.5, -5.5, 2.5)  # beside the right shoulder, at head height, a little behind
+PS = 0.5
+
+
+def pet_part(joint, boxes, anim='', rot=None):
+    part = {'bone': 'root', 'pivot': [round(PET[i] + joint[i] * PS, 4) for i in range(3)], 'scale': PS, 'anim': anim, 'boxes': boxes}
+    if rot:
+        part['rot'] = rot
+    return part
+
+
+def legs(y, front, back, size=(2, 2, 2), tex='leg'):
+    return [box((x, y, z), size, tex) for z in (front, back) for x in (-3, 3 - size[0])]
+
+
+PETS = {
+    'fox': {'name': 'Lisek', 'nameEn': 'Fox', 'parts': [
+        pet_part((0, 0, 0), [box((-3, -2, -4), (6, 5, 8), 'body')] + legs(3, -4, 2)),
+        pet_part((0, -1, -4), [box((-4, -6, -5), (8, 7, 6), 'head'), box((-2, -2, -7), (4, 2, 2), 'snout'),
+                                box((-4, -9, -3), (2, 3, 1), 'ear'), box((2, -9, -3), (2, 3, 1), 'ear')], 'look'),
+        pet_part((0, -1, 4), [box((-2, -2, 0), (4, 4, 5), 'tail'), box((-2, -2, 5), (4, 4, 2), 'tailtip')], 'wag', rot=[24, 0, 0]),
+    ]},
+    'babydragon': {'name': 'Smoczek', 'nameEn': 'Baby dragon', 'parts': [
+        pet_part((0, 0, 0), [box((-3, -3, -3), (6, 6, 7), 'body'), box((-0.5, -4, -1), (1, 1, 1), 'spike'), box((-0.5, -4, 1.5), (1, 1, 1), 'spike')] + legs(3, -3, 2)),
+        pet_part((0, -2, -3), [box((-3, -6, -5), (6, 5, 5), 'head'), box((-2, -4, -8), (4, 3, 3), 'snout'),
+                                box((-3, -9, -2), (1, 3, 1), 'horn'), box((2, -9, -2), (1, 3, 1), 'horn')], 'look'),
+        pet_part((3, -2, 0), [box((0, -6, 0), (7, 6, 0), 'wing')], 'beatL'),
+        pet_part((-3, -2, 0), [box((-7, -6, 0), (7, 6, 0), 'wing', mirror=True)], 'beatR'),
+        pet_part((0, 1, 4), [box((-1.5, -1.5, 0), (3, 3, 5), 'tail'), box((-1, -1, 5), (2, 2, 2), 'spike')], 'wag', rot=[18, 0, 0]),
+    ]},
+    'ghost': {'name': 'Duszek', 'nameEn': 'Ghost', 'glow': True, 'parts': [
+        pet_part((0, 0, 0), [box((-4, -5, -4), (8, 9, 8), 'body'), box((-6, 0, -1), (2, 2, 2), 'arm'), box((4, 0, -1), (2, 2, 2), 'arm')], 'look'),
+    ]},
+    'bee': {'name': 'Pszczółka', 'nameEn': 'Bee', 'parts': [
+        pet_part((0, 0, 0), [box((-3, -3, -4), (6, 6, 8), 'body'), box((-0.5, 0, 4), (1, 1, 2), 'sting'),
+                              box((-2, -6, -4), (1, 3, 1), 'feeler'), box((1, -6, -4), (1, 3, 1), 'feeler')] + legs(3, -2, 1, (1, 2, 1))),
+        pet_part((1, -3, 0), [box((0, 0, -2), (6, 0, 4), 'wing')], 'buzzL'),
+        pet_part((-1, -3, 0), [box((-6, 0, -2), (6, 0, 4), 'wing', mirror=True)], 'buzzR'),
+    ]},
+    'minihammer': {'name': 'Młotek', 'nameEn': 'Little hammer', 'parts': [
+        pet_part((0, 0, 0), [box((-5, -5, -3), (10, 6, 6), 'head'), box((-1.5, 1, -1.5), (3, 1, 3), 'collar'),
+                              box((-1, 2, -1), (2, 6, 2), 'handle'), box((-1.5, 7, -1.5), (3, 3, 3), 'grip')], 'look'),
+    ]},
+}
+for _pid, _pet in PETS.items():
+    ITEMS[_pid] = {'slot': 'pet', 'density': 1, **_pet}
+
+
+def paint_pet(pid, px, areas, k, rnd):
+    """The textures of the pets: our own pixel art – big eyes on the front face, light from above."""
+    def solid(c):
+        return lambda x, y, w, h: c
+
+    def eyes(base, at, eye=(28, 22, 30), shine=(255, 255, 255), size=2):
+        """A front face with two eyes (top-left pixel of each in `at`) that have a shine in their top corner."""
+        def fn(x, y, w, h):
+            for ex, ey in at:
+                if ex <= x < ex + size and ey <= y < ey + size:
+                    return shine if (x, y) == (ex, ey) else eye
+            return base(x, y, w, h) if callable(base) else base
+        return fn
+
+    if pid == 'fox':
+        orange, light, dark, white, cream, black, brown = (232, 118, 40), (248, 152, 70), (184, 84, 28), (252, 248, 240), (236, 226, 210), (40, 30, 30), (74, 44, 32)
+
+        def head_front(x, y, w, h):
+            if y >= 4 and (x < 2 or x >= w - 2):
+                return white
+            return light if y == 0 else orange
+
+        paint_box(px, areas['body'], k, {'top': lambda x, y, w, h: dark if x in (2, 3) and y % 3 == 1 else orange, 'bottom': solid(cream),
+                                         'front': lambda x, y, w, h: white if 1 <= x < w - 1 and y >= 1 else orange,
+                                         'side': lambda x, y, w, h: light if y == 0 else cream if y == h - 1 else orange})
+        paint_box(px, areas['head'], k, {'front': eyes(head_front, [(1, 2), (5, 2)]), 'top': lambda x, y, w, h: light if (x + y) % 4 else orange,
+                                         'bottom': solid(white), 'side': lambda x, y, w, h: white if y >= h - 2 else light if y == 0 else orange})
+        paint_box(px, areas['snout'], k, {'front': lambda x, y, w, h: black if y == 0 and 1 <= x <= 2 else white, 'top': solid(light), 'all': solid(white)})
+        paint_box(px, areas['ear'], k, {'front': lambda x, y, w, h: black if y == 0 else (255, 196, 186) if y == 2 else orange, 'all': lambda x, y, w, h: black if y == 0 else dark})
+        paint_box(px, areas['leg'], k, {'all': solid(brown), 'top': solid(dark)})
+        paint_box(px, areas['tail'], k, {'top': solid(light), 'bottom': solid(dark), 'all': lambda x, y, w, h: light if y == 0 else orange})
+        paint_box(px, areas['tailtip'], k, {'all': lambda x, y, w, h: white if (x + y) % 3 else cream})
+    elif pid == 'babydragon':
+        red, light, dark, belly, horn, wing, vein, gold = (202, 52, 42), (236, 96, 64), (138, 30, 32), (250, 192, 84), (242, 230, 204), (246, 136, 54), (176, 64, 36), (255, 226, 96)
+
+        def scales(x, y, w, h):
+            return light if y == 0 else dark if (x + 2 * y) % 5 == 0 else red
+
+        paint_box(px, areas['body'], k, {'front': lambda x, y, w, h: belly if 1 <= x < w - 1 and y >= 1 else red, 'bottom': solid(belly), 'all': scales})
+        paint_box(px, areas['head'], k, {'front': eyes(lambda x, y, w, h: light if y == 0 else red, [(1, 1), (4, 1)], eye=(40, 18, 10), shine=gold, size=1),
+                                         'all': scales})
+        paint_box(px, areas['snout'], k, {'front': lambda x, y, w, h: dark if y == 0 and x in (0, 3) else belly if y == h - 1 else red, 'top': solid(light), 'all': scales})
+        paint_box(px, areas['horn'], k, {'all': lambda x, y, w, h: horn if y < h - 1 else (200, 186, 160)})
+        paint_box(px, areas['spike'], k, {'all': solid(gold)})
+        paint_box(px, areas['leg'], k, {'all': solid(dark), 'bottom': solid(horn)})
+        paint_box(px, areas['tail'], k, {'all': scales})
+        a = areas['wing']
+        f = faces(*a['uv'], a['size'], k)
+        for name in ('front', 'back'):
+            x0, y0, x1, y1 = (round(v) for v in f[name])
+            w, h = x1 - x0, y1 - y0
+            for y in range(h):
+                for x in range(w):
+                    t = x / (w - 1) if name == 'back' else 1 - x / (w - 1)  # 0 at the root, 1 at the tip
+                    edge = h * (0.35 + 0.65 * (1 - t) ** 0.7)  # the membrane gets shorter towards the tip
+                    scallop = y > edge - (1 if x % 3 == 1 else 0)
+                    if y == 0:
+                        px[x0 + x, y0 + y] = (*dark, 255)
+                    elif not scallop:
+                        px[x0 + x, y0 + y] = (*(vein if x % 3 == 0 else wing), 255)
+    elif pid == 'ghost':
+        white, shade, deep, eye, cheek = (246, 249, 255, 225), (222, 230, 248, 215), (196, 208, 236, 205), (36, 36, 62, 255), (255, 168, 190, 235)
+
+        def face(x, y, w, h):
+            if y in (3, 4) and x in (1, 2, 5, 6):
+                return (255, 255, 255, 255) if (x, y) in ((1, 3), (5, 3)) else eye
+            if y == 6 and 3 <= x <= 4:
+                return eye
+            if y == 5 and x in (0, 7):
+                return cheek
+            return hem(x, y, w, h)
+
+        def hem(x, y, w, h):
+            if y == h - 1:
+                return None if x % 3 == 1 else deep  # a wavy hem
+            return white if y < h // 2 else shade
+
+        paint_box(px, areas['body'], k, {'front': face, 'top': solid(white), 'bottom': solid(deep), 'all': hem})
+        paint_box(px, areas['arm'], k, {'all': solid(shade), 'top': solid(white)})
+    elif pid == 'bee':
+        yellow, light, black, wing, rim = (250, 200, 46), (255, 226, 110), (44, 34, 30), (228, 242, 255), (170, 200, 232)
+        stripes = {1, 2, 5, 6}
+
+        def side(x, y, w, h):
+            return black if x in stripes else light if y == 0 else yellow
+
+        paint_box(px, areas['body'], k, {'front': eyes(lambda x, y, w, h: light if y == 0 else yellow, [(0, 1), (4, 1)], eye=black),
+                                         'back': solid(yellow), 'top': lambda x, y, w, h: black if y in stripes else light,
+                                         'bottom': lambda x, y, w, h: black if y in stripes else yellow, 'side': side})
+        paint_box(px, areas['sting'], k, {'all': solid(black)})
+        paint_box(px, areas['feeler'], k, {'all': solid(black)})
+        paint_box(px, areas['leg'], k, {'all': solid(black)})
+        paint_box(px, areas['wing'], k, {'all': lambda x, y, w, h: rim if x in (0, w - 1) or y in (0, h - 1) else wing})
+    elif pid == 'minihammer':
+        gold, light, dark, steel, steel_l, steel_d = (246, 178, 58), (255, 216, 112), (194, 122, 28), (176, 186, 200), (222, 230, 240), (120, 130, 146)
+        wood, wood_d, grip, grip_d, mouth, blush = (156, 98, 52), (118, 70, 36), (214, 96, 32), (160, 64, 20), (92, 46, 18), (255, 140, 96)
+
+        def face(x, y, w, h):
+            if y in (2, 3) and x in (2, 3, 6, 7):
+                return (28, 20, 18) if (x, y) in ((3, 3), (7, 3)) else (255, 255, 255)  # big eyes looking down a little
+            if y == 4 and 4 <= x <= 5:
+                return mouth
+            if y == 4 and x in (1, 8):
+                return blush
+            return light if y == 0 else dark if y == h - 1 else gold
+
+        paint_box(px, areas['head'], k, {'front': face, 'back': lambda x, y, w, h: light if y == 0 else dark if y == h - 1 else gold,
+                                         'top': lambda x, y, w, h: light if y in (0, h - 1) or x in (0, w - 1) else gold, 'bottom': solid(dark),
+                                         'right': lambda x, y, w, h: steel_l if x == 0 or y == 0 else steel_d if y == h - 1 else steel,
+                                         'left': lambda x, y, w, h: steel_l if x == 0 or y == 0 else steel_d if y == h - 1 else steel})
+        paint_box(px, areas['collar'], k, {'all': lambda x, y, w, h: light if y == 0 else gold})
+        paint_box(px, areas['handle'], k, {'all': lambda x, y, w, h: wood_d if (x + y) % 4 == 0 else wood})
+        paint_box(px, areas['grip'], k, {'all': lambda x, y, w, h: grip_d if y % 2 else grip, 'bottom': solid(grip_d)})
+
+
 def unfold(size, density):
     """The unfolded area of a box in texture pixels: (width, height) – Minecraft's layout."""
     w, h, d = size
@@ -526,6 +697,8 @@ def paint_item(iid, item):
         f = faces(*a['uv'], a['size'], k)
         im.alpha_composite(pic, (round(f['front'][0]), round(f['front'][1])))
         im.alpha_composite(pic.transpose(Image.FLIP_LEFT_RIGHT), (round(f['back'][0]), round(f['back'][1])))
+    elif item['slot'] == 'pet':
+        paint_pet(iid, px, areas, k, rnd)
     elif iid == 'halo':
         gold = [(255, 244, 170), (255, 222, 90), (240, 180, 40)]
         paint_box(px, areas['ring'], k, {'top': lambda x, y, w, h: gold[0], 'bottom': lambda x, y, w, h: gold[2],
@@ -626,6 +799,46 @@ def project_hat(item, tex, areas, view):
     return out, place
 
 
+def project_pet(item, tex, areas, view):
+    """A pet seen straight from the front or from behind, where it floats next to the figure (its parts at rest)."""
+    k = item['density']
+    boxes = []
+    for part in item['parts']:
+        s = part['scale']
+        px_, py_, pz_ = part['pivot']
+        for b in part['boxes']:
+            (ox, oy, oz), (w, h, d), g = b['origin'], b['size'], b['inflate']
+            corners = [(x, y, z) for x in (ox - g, ox + w + g) for y in (oy - g, oy + h + g) for z in (oz - g, oz + d + g)]
+            if part.get('rot'):
+                rx = math.radians(part['rot'][0])
+                corners = [(x, y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)) for x, y, z in corners]
+            xs, ys, zs = zip(*[(px_ + x * s, py_ + y * s, pz_ + z * s) for x, y, z in corners])
+            boxes.append((min(xs), min(ys), min(zs), max(xs), max(ys), max(zs), b))
+    x0 = min(b[0] for b in boxes)
+    x1 = max(b[3] for b in boxes)
+    y0 = min(b[1] for b in boxes)
+    y1 = max(b[4] for b in boxes)
+    out = Image.new('RGBA', (math.ceil((x1 - x0) * PX), math.ceil((y1 - y0) * PX)), (0, 0, 0, 0))
+    order = sorted(boxes, key=lambda b: -b[2] if view == 'front' else b[5])
+    for bx0, by0, bz0, bx1, by1, bz1, b in order:
+        f = faces(*areas[b['tex']]['uv'], b['size'], k)['front' if view == 'front' else 'back']
+        face = tex.crop(tuple(round(v) for v in f))
+        w, h = round((bx1 - bx0) * PX), round((by1 - by0) * PX)
+        if face.width == 0 or face.height == 0:
+            if b['size'][1] == 0:  # a flat wing lying down: seen edge-on, a thin line
+                face = tex.crop(tuple(round(v) for v in faces(*areas[b['tex']]['uv'], b['size'], k)['top']))
+                h = max(1, PX // 2)
+            else:
+                continue
+        face = face.resize((max(1, w), max(1, h)), Image.NEAREST)
+        if b['mirror']:
+            face = face.transpose(Image.FLIP_LEFT_RIGHT)
+        left = bx0 - x0 if view == 'front' else x1 - bx1
+        out.alpha_composite(face, (round(left * PX), round((by0 - y0) * PX)))
+    place = {'x': round(8 + (x0 if view == 'front' else -x1), 3), 'y': round(8 + y0, 3), 'w': round(x1 - x0, 3), 'h': round(y1 - y0, 3)}
+    return out, place
+
+
 def halo_picture():
     w, h = 11, 4
     out = Image.new('RGBA', (w * PX, h * PX), (0, 0, 0, 0))
@@ -697,6 +910,11 @@ def main():
         if item['slot'] == 'hat':
             for view in ('front', 'back'):
                 pic, place = project_hat(item, tex, areas, view)
+                pic.save(os.path.join(ui_dir, f'{iid}-{view}.png'), optimize=True)
+                entry[view] = place
+        elif item['slot'] == 'pet':
+            for view in ('front', 'back'):
+                pic, place = project_pet(item, tex, areas, view)
                 pic.save(os.path.join(ui_dir, f'{iid}-{view}.png'), optimize=True)
                 entry[view] = place
         elif item['slot'] == 'halo':
