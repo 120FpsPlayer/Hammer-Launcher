@@ -735,11 +735,10 @@
       .toUpperCase();
     return h(
       'section.card.discord-card',
-      // the server's own banner when it has one – no made-up gradient in its place
-      d.bannerUrl ? h('div.banner', h('img', { src: d.bannerUrl, alt: '' })) : null,
+      h('div.banner', d.bannerUrl ? h('img', { src: d.bannerUrl, alt: '' }) : null, icon('discord')),
       h(
         'div.body',
-        h('div.guild', h('div.guild-icon', d.iconUrl ? h('img', { src: d.iconUrl, alt: '' }) : initials), h('div', { style: { minWidth: 0 } }, raw(h('b.ellipsis', d.name)), h('small', icon('discord'), 'Discord'))),
+        h('div.guild', h('div.guild-icon', d.iconUrl ? h('img', { src: d.iconUrl, alt: '' }) : initials), h('div', { style: { minWidth: 0, paddingBottom: '2px' } }, h('small', 'Nasz Discord'), raw(h('b.ellipsis', d.name)))),
         d.live && (d.online != null || d.members != null)
           ? h(
               'div.counts',
@@ -749,10 +748,68 @@
           : d.invalid
             ? h('p.warn', { style: { fontSize: '12.5px', marginBottom: '12px' } }, 'Zaproszenie na Discorda chwilowo nie działa – zajrzyj tu za kilka minut.')
             : null,
-        d.description ? raw(h('p.muted', { style: { fontSize: '12.5px', marginBottom: '14px' } }, d.description)) : h('p.muted', { style: { fontSize: '12.5px', marginBottom: '14px' } }, 'Pomoc, tickety, giveawaye i promocje.'),
+        d.description ? raw(h('p.muted', { style: { fontSize: '12.5px', marginBottom: '12px' } }, d.description)) : null,
+        h('div.perks', chip('Pomoc i tickety', null, 'heart'), chip('Giveawaye', null, 'star'), chip('Nowości i promocje', null, 'bolt')),
         d.invalid ? null : h('button.btn.discord', { onclick: () => open(d.url) }, icon('discord'), 'Dołącz do Discorda'),
       ),
     );
+  }
+
+  /** Slow, warm sparks rising in the hero. Light on CPU (≈30 fps, pauses when hidden) and off for reduced motion. */
+  function embers(canvas) {
+    if (!canvas?.getContext) return () => {};
+    const ctx = canvas.getContext('2d');
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let w = 0;
+    let hgt = 0;
+    let raf = 0;
+    let last = 0;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const resize = () => {
+      w = canvas.clientWidth;
+      hgt = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(hgt * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    const spawn = (anywhere) => ({ x: Math.random() * w, y: anywhere ? Math.random() * hgt : hgt + 10, r: 0.6 + Math.random() * 1.8, vy: 0.15 + Math.random() * 0.45, vx: -0.15 + Math.random() * 0.3, a: 0.25 + Math.random() * 0.6, t: Math.random() * 6.28 });
+    resize();
+    const parts = Array.from({ length: reduced ? 14 : 42 }, () => spawn(true));
+    const draw = () => {
+      ctx.clearRect(0, 0, w, hgt);
+      // The sparks are warm by default and take the launcher's colour when another one is chosen.
+      const tint = document.documentElement.dataset.accent ? getComputedStyle(document.documentElement).getPropertyValue('--glow').trim() : '';
+      for (const p of parts) {
+        const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4);
+        glow.addColorStop(0, `rgba(${tint || '255,190,120'},${p.a})`);
+        glow.addColorStop(1, `rgba(${tint || '255,140,40'},0)`);
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 4, 0, 6.283);
+        ctx.fill();
+      }
+    };
+    const tick = (now) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < 33 || document.hidden || !w) return; // !w: hidden by CSS (a theme or the stars draw their own)
+      last = now;
+      for (const p of parts) {
+        p.t += 0.03;
+        p.y -= p.vy;
+        p.x += p.vx + Math.sin(p.t) * 0.2;
+        p.a -= 0.0012;
+        if (p.y < -10 || p.a <= 0.05) Object.assign(p, spawn(false));
+      }
+      draw();
+    };
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+    if (reduced) draw();
+    else raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }
 
   /* ── Hammer Client: the Minecraft versions the bundled mod has a jar for (oldest → newest) ── */
@@ -789,6 +846,6 @@
     return { el, draw };
   }
 
-  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, chip, debounce, open, instancePicker, community, money, discordCard, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
+  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
   Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look
 })();

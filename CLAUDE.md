@@ -18,11 +18,12 @@ AI panel („Jarvis”) begins with nothing else.
   „Zobacz swój profil”, play time on the profile, the contest banner (db63d70, 040e267); a game that fails to start no
   longer counts as playing („Gra teraz”, the play button); Hammer Client 2.5.2 – right Shift, scoreboard / boss bar /
   title in the HUD editor, block outline, hit colour, hands, particles, crosshair editor, chat tabs and stacking,
-  shulker / map preview, chat waypoints, profile per server, minimap, friends in the game, text fields on 26.3; the
-  calmer look that does not read as AI-made (flat buttons, orange only on GRAJ and the active place, no glows, gradient
-  text or letter-spaced capitals, „Cześć, <nick>” instead of the slogan, plain Discord card and news list).
-- Design rule for the launcher, the client and the site: keep it plain – solid surfaces, one accent per screen for the
-  main action, no glow, no gradient text, no eyebrow labels in spaced capitals, no slogans; real content over decoration.
+  shulker / map preview, chat waypoints, profile per server, minimap, friends in the game, text fields on 26.3; more
+  „aura” on the Graj screen (a light running round the banner, a halo behind the floating hammer, a shine on GRAJ, warm
+  light behind the pages).
+- Look: the owner likes the rich, detailed look with „aura” – glows, embers, gradients, the gold credit. A flat,
+  stripped-down redesign was tried and he rejected it („wcześniej te detale były lepsze”). Never remove details to make
+  something look less AI-made; add polish instead.
 - `hammer-client/` – the Fabric mod in the game, many Minecraft versions (`versions/targets.json`).
 - `hammershop-bot/` – the Discord bot **and** the website hammerclient.com (`web/pages`, `web/public`), the admin
   panel `/admin` and the owner's AI panel `/agent` („Hammer AI”, „Jarvis”). The launcher server runs it with

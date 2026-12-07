@@ -490,7 +490,7 @@ ui('„Duplikuj”: says what stays with the original, then the copy is on the l
     const copy = page.locator('.inst-card.making');
     await copy.waitFor();
     assert.match(await copy.innerText(), /Hammer \(kopia\)[\s\S]*Kopiowanie…/);
-    assert.equal(await copy.locator('.foot .btn.inst-play').isDisabled(), true, 'Graj waits for the copy');
+    assert.equal(await copy.locator('.foot .btn.primary').isDisabled(), true, 'Graj waits for the copy');
     assert.equal(await copy.locator('.making-bar .progress.indeterminate').count(), 1, 'the files are still being counted');
     // The bar follows the launcher – and only the bar changes (the card under the mouse stays the same element).
     const card = await copy.elementHandle();
@@ -537,7 +537,7 @@ ui('a modpack being installed: „Instalowanie…” on its card and in the Graj
     await nav('Instancje');
     const card = page.locator('.inst-card.making');
     assert.match(await card.innerText(), /Cobblemon Official[\s\S]*Instalowanie…/);
-    assert.equal(await card.locator('.foot .btn.inst-play').isDisabled(), true);
+    assert.equal(await card.locator('.foot .btn.primary').isDisabled(), true);
     await page.evaluate(() => window.__emit('task:progress', { scope: 'modpack', instanceId: 'cobblemon', label: 'Pobieranie plików paczki (61/148)', done: 61, total: 148 }));
     assert.equal((await card.locator('.making-bar span').innerText()).trim(), '41%');
     await card.locator('.more').click();

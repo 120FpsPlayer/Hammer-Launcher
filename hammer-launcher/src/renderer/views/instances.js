@@ -318,10 +318,10 @@
               'div.chips',
               // (first in the row, not in the corner: a long name would run under it)
               making ? h('span.chip.accent', h('span.spinner'), making) : null,
-              HS.chip(LOADERS[i.loader]?.name ?? i.loader),
-              i.optimized && i.loader !== 'vanilla' ? HS.chip('Zoptymalizowana', 'ok') : null,
-              HS.hammerClientOn(i) ? HS.chip('Hammer Client') : null,
-              i.modpack ? HS.chip(i.modpack.version ? `Paczka ${i.modpack.version}` : 'Paczka modów') : null,
+              HS.chip(LOADERS[i.loader]?.name ?? i.loader, i.loader === 'vanilla' ? null : 'accent', i.loader === 'vanilla' ? 'cube' : 'puzzle'),
+              i.optimized && i.loader !== 'vanilla' ? HS.chip('Zoptymalizowana', 'ok', 'bolt') : null,
+              HS.hammerClientOn(i) ? HS.chip('Hammer Client', 'accent', 'hammer') : null,
+              i.modpack ? HS.chip(i.modpack.version ? `Paczka ${i.modpack.version}` : 'Paczka modów', null, 'box') : null,
               news
                 ? h('button.chip.accent.update-badge', { type: 'button', title: 'Zobacz, co można zaktualizować', onclick: (e) => (e.stopPropagation(), HS.openUpdates(i.id)), ondblclick: (e) => e.stopPropagation() }, icon('arrow-up'), fmt.count(news, 'aktualizacja', 'aktualizacje', 'aktualizacji'))
                 : null,
@@ -330,7 +330,7 @@
               'div.foot',
               making ? paintBar(h('div.making-bar', { dataset: { making: i.id } }), madeSoFar.get(i.id) ?? null) : [icon('clock'), h('span', i.playTimeMs ? fmt.duration(i.playTimeMs) : 'jeszcze nie grano')],
               h('button.btn.sm.icon.ghost.more', { title: 'Więcej', 'aria-label': 'Więcej opcji', onclick: (e) => (e.stopPropagation(), actions(i, e.currentTarget)) }, icon('ellipsis')),
-              h('button.btn.sm.inst-play', { style: { marginLeft: 0 }, disabled: Boolean(run || making), title: making ? waitText(i) : null, onclick: (e) => (e.stopPropagation(), HS.play(i.id)) }, icon('play'), 'Graj'),
+              h('button.btn.sm.primary', { style: { marginLeft: 0 }, disabled: Boolean(run || making), title: making ? waitText(i) : null, onclick: (e) => (e.stopPropagation(), HS.play(i.id)) }, icon('play'), 'Graj'),
             ),
           );
         }),
