@@ -26,6 +26,8 @@ public final class Ui {
     public boolean pressed;
     public final boolean released;
     public boolean rightPressed;
+    /** The right button is held (drawing tools erase with it). */
+    public final boolean rightDown;
     public float scroll;
     private String typed;
     private final List<int[]> keys;
@@ -61,6 +63,7 @@ public final class Ui {
         this.pressed = f.pressed()[0];
         this.released = f.released()[0];
         this.rightPressed = f.pressed()[1];
+        this.rightDown = f.down()[1];
         this.scroll = f.scroll();
         this.typed = f.typed();
         this.keys = f.keys();

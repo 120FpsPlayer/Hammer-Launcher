@@ -297,6 +297,18 @@ public class ModMenuScreen extends UiScreen {
             s.parent = this;
             Hammer.open(s);
         }
+        if (m instanceof pl.hammershop.client.module.feature.Crosshair ch) {
+            float bw = 170;
+            boolean plus = Hammer.plus();
+            if (ui.button("draw", Hammer.t("crosshair.draw"), plus ? "brush" : "lock", x + w - bw, by, bw, 28, Ui.Style.PRIMARY)) {
+                if (!plus) plusHint(ui);
+                else {
+                    CrosshairEditorScreen s = new CrosshairEditorScreen(ch);
+                    s.parent = this;
+                    Hammer.open(s);
+                }
+            }
+        }
     }
 
     private void settingRow(Ui ui, Setting<?> s, float x, float y, float w, float h) {

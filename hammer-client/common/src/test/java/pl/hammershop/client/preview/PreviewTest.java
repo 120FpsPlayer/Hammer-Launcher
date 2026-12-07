@@ -107,6 +107,37 @@ class PreviewTest {
     }
 
     @Test
+    void crosshairEditor() throws Exception {
+        var cfg = Hammer.config();
+        boolean plus = cfg.plusActive;
+        cfg.plusActive = true;
+        try {
+            var ch = Modules.crosshair;
+            shot("40-crosshair-settings", new ModMenuScreen(ch), 1920, 1080, 3, true, 0, 0);
+            var editor = new pl.hammershop.client.screens.CrosshairEditorScreen(ch);
+            shot("41-crosshair-editor", editor, 1920, 1080, 3, true, 600, 400);
+            shot("41b-crosshair-editor-480p", new pl.hammershop.client.screens.CrosshairEditorScreen(ch), 854, 480, 2, true, 0, 0);
+            // the drawing is saved as you go and the crosshair can switch to it
+            assertTrue(!ch.pixels().empty());
+            ch.useCustom();
+            ch.setEnabled(true);
+            assertTrue(ch.custom());
+            Java2DGfx g = new Java2DGfx(1920, 1080, 3);
+            fakeWorld(g);
+            Hammer.renderHud(g);
+            g.save(new File(out, "42-crosshair-custom-in-game.png"));
+            // without Hammer+ the drawn style is locked and the default shape is used
+            cfg.plusActive = false;
+            assertTrue(!ch.custom());
+        } finally {
+            cfg.plusActive = plus;
+            Modules.crosshair.resetSettings();
+            Modules.crosshair.data().enabled = null;
+        }
+        assertEquals(0, Hammer.problemCount(), "the crosshair editor failed while drawing (see the log)");
+    }
+
+    @Test
     void hud() throws Exception {
         for (Module m : Modules.ALL) m.setEnabled(true);
         Java2DGfx g = new Java2DGfx(1920, 1080, 3);

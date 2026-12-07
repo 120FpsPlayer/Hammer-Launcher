@@ -32,6 +32,9 @@ const ICONS = {
   heart: 'heart', pin: 'location-pin', crown: 'crown', skull: 'skull', chat: 'comment-dots', tab: 'table-list',
   badge: 'certificate', xp: 'award', air: 'lungs', worldtime: 'cloud-moon', hand: 'hand', rotation: 'arrows-spin', portal: 'dungeon',
   chunk: 'draw-polygon', graph: 'chart-line', attack: 'hand-fist',
+  eraser: 'eraser', paste: 'paste', mirror: 'arrows-left-right', map: 'map', outline: 'square', particles: 'burst',
+  pet: 'paw', emote: 'face-smile', title: 'heading', box: 'box', invite: 'user-plus', share: 'share-nodes',
+  battery: 'battery-half', message: 'message', brush: 'paintbrush',
   discord: 'brands/discord',
 };
 
