@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createServices } = require('../src/main/services');
-const { createReferral, ticketEnd } = require('../src/main/referral');
+const { createReferral, ticketEnd, findDownloadKey, keyOfName } = require('../src/main/referral');
 const { createShopApi } = require('../src/main/shopapi');
 const { tmpDir } = require('./helpers');
 
@@ -150,4 +150,52 @@ test('the shop API: POST /welcome with the token in X-Minecraft-Token; a refusal
   await assert.rejects(shop.welcome('zly'), /Mojang nie przyjął logowania/);
   assert.equal(ticketEnd(ticketOf(123)), 123_000);
   assert.equal(ticketEnd('nie-bilet'), null);
+});
+
+test('on its own: the key in the installer\'s name goes with the first sign-in only – from the installer\'s note, else Downloads', async () => {
+  const root = tmpDir();
+  const downloads = path.join(root, 'Pobrane');
+  fs.mkdirSync(downloads);
+  // The names a browser saves: the website's, a second copy, an older one; anything else is not ours.
+  assert.equal(keyOfName('Hammer-Launcher-Setup-1.0.1-hlabc123def456.exe'), 'abc123def456');
+  assert.equal(keyOfName('C:\\Users\\x\\Downloads\\Hammer-Launcher-Setup-1.0.1-hlABC123DEF456 (1).exe'), 'abc123def456');
+  for (const other of ['Hammer-Launcher-Setup-1.0.1.exe', 'Hammer-Launcher-Setup-1.0.1-hlabc.exe', 'inny-hlabc123def456.exe', '']) assert.equal(keyOfName(other), null, other);
+  assert.equal(findDownloadKey({ note: path.join(root, 'installer.txt'), downloads }), null, 'nothing yet');
+  fs.writeFileSync(path.join(downloads, 'Hammer-Launcher-Setup-1.0.1-hlaaaaaaaaaaaa.exe'), 'MZ');
+  fs.utimesSync(path.join(downloads, 'Hammer-Launcher-Setup-1.0.1-hlaaaaaaaaaaaa.exe'), new Date(Date.now() - 5 * DAY_MS), new Date(Date.now() - 5 * DAY_MS));
+  fs.writeFileSync(path.join(downloads, 'Hammer-Launcher-Setup-1.0.1-hlbbbbbbbbbbbb (1).exe'), 'MZ');
+  fs.writeFileSync(path.join(downloads, 'Hammer-Launcher-Setup-1.0.1.exe'), 'MZ');
+  assert.equal(findDownloadKey({ note: path.join(root, 'installer.txt'), downloads }), 'bbbbbbbbbbbb', 'the newest one in Downloads');
+  fs.writeFileSync(path.join(root, 'installer.txt'), 'Hammer-Launcher-Setup-1.0.1-hlcccccccccccc.exe');
+  assert.equal(findDownloadKey({ note: path.join(root, 'installer.txt'), downloads }), 'cccccccccccc', 'the installer\'s own note first');
+  assert.equal(findDownloadKey({ note: path.join(root, 'nie-ma.txt'), downloads: path.join(root, 'nie-ma') }), null, 'never throws');
+
+  // The first answer gets the key; a ticket's „Sprawdź” later does not need it.
+  const sent = [];
+  let answer = { counted: false, ticket: ticketOf() };
+  const shop = { welcome: async (token, key) => (sent.push([token, key]), answer) };
+  const accounts = { launchAuth: async (id) => ({ id, accessToken: 'tok' }) };
+  const r = createReferral({ file: path.join(root, 'welcome.json'), accounts, shop, website: 'https://hammerclient.com', now: () => NOW, downloadKey: () => 'cccccccccccc' });
+  assert.equal(await r.signedIn(GRACZ.id), 'ticket');
+  r.confirm(GRACZ.id);
+  answer = { counted: true };
+  assert.equal(await r.check(GRACZ.id), 'counted');
+  assert.deepEqual(sent, [['tok', 'cccccccccccc'], ['tok', null]]);
+  // A lookup that breaks never stops the sign-in from being told.
+  const broken = createReferral({ file: path.join(root, 'w3.json'), accounts, shop, website: 'https://hammerclient.com', now: () => NOW, downloadKey: () => { throw new Error('dysk'); } });
+  assert.equal(await broken.signedIn(DRUGI.id), 'counted');
+  assert.deepEqual(sent.at(-1), ['tok', null]);
+});
+
+test('the shop API sends the download key in X-Hammer-Download – only a real key, never a path', async () => {
+  const seen = [];
+  const shop = createShopApi({
+    config: { website: 'https://hammerclient.com' },
+    version: '2.13.0',
+    fetchFn: async (url, init) => (seen.push(init.headers['x-hammer-download'] ?? null), new Response(JSON.stringify({ counted: true }), { status: 200 })),
+  });
+  assert.deepEqual(await shop.welcome('tok', 'abc123def456'), { counted: true, ticket: null });
+  await shop.welcome('tok', 'C:\\Users\\x\\Downloads\\Hammer-Launcher-Setup-1.0.1-hlabc123def456.exe');
+  await shop.welcome('tok');
+  assert.deepEqual(seen, ['abc123def456', null, null]);
 });

@@ -636,8 +636,8 @@ function rewardReferrer(referrer, friend, account) {
 }
 
 /** POST /api/launcher/welcome (src/web/launcher.js): a Minecraft sign-in in the launcher → { counted, ticket? } (src/web/referrals.js). */
-function launcherWelcome(account, ip) {
-  const result = referrals.welcome(account, ip);
+function launcherWelcome(account, ip, download = null) {
+  const result = referrals.welcome(account, ip, Date.now(), download);
   if (result.referrer) rewardReferrer(result.referrer, result.friend, account);
   return result.counted ? { counted: true } : { counted: false, ticket: result.ticket };
 }
@@ -688,7 +688,11 @@ async function download(req, res) {
   }
   // Before the premiere the team gets the plain address (never kept by Cloudflare – nobody else may have the file yet);
   // from the premiere on, the address Cloudflare may keep (src/web/releases.js)
-  return redirect(res, locked ? `/updates/${encodeURIComponent(release.file)}` : releases.downloadPath(release));
+  const target = locked ? `/updates/${encodeURIComponent(release.file)}` : releases.downloadPath(release);
+  // A referred friend: their installer's name carries their download key, so their first sign-in in the launcher counts
+  // by itself, from any network (src/web/referrals.js fileName)
+  const { key } = referrals.fileName(user, release.file);
+  return redirect(res, key ? `${target}?k=${key}` : target);
 }
 
 // ───────────── Pages and static files ─────────────
@@ -879,7 +883,10 @@ async function handle(req, res) {
       // name is in latest.yml) leads to the start page, which says when; nothing is kept by Cloudflare until then
       const locked = store.getPremiere().locked && /\.exe$/i.test(name);
       if (locked && !(await earlyAccess(req))) return redirect(res, `${pages.HOME}?download=soon`);
-      return releases.serve(req, res, name, { send, fail, headers: HEADERS, private: locked });
+      // ?k=<download key>: a referred friend's own copy – the key goes into the file's name (src/web/referrals.js)
+      const key = /\.exe$/i.test(name) ? referrals.keyOf(url.searchParams.get('k')) : null;
+      const downloadKey = key && store.friendOfDownloadKey(key) ? key : null;
+      return releases.serve(req, res, name, { send, fail, headers: HEADERS, private: locked, downloadKey });
     }
     return serveStatic(req, res, p);
   }

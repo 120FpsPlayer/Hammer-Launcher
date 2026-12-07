@@ -601,6 +601,35 @@ function addPendingDownload(userId, ip, now = Date.now()) {
   return true;
 }
 
+/**
+ * The download key of a referred friend whose launcher sign-in has not counted yet: 12 letters/digits that go into the
+ * installer's file name (Hammer-Launcher-Setup-1.0.1-hl<key>.exe). The launcher finds the file and sends the key with
+ * its first sign-in, so it counts from any network – nobody has to confirm anything. One key per friend, kept until it
+ * counts. → the key, or null for somebody who is not a waiting referred friend.
+ */
+function downloadKey(userId, now = Date.now()) {
+  const friend = referralOf(userId);
+  if (!friend?.by || friend.launcherAt) return null;
+  if (!/^[a-z0-9]{12}$/.test(friend.dlKey ?? '')) {
+    let key;
+    do key = Array.from(crypto.randomBytes(12), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+    while (refs().keys?.[key]);
+    friend.dlKey = key;
+    friend.dlKeyAt = now;
+    (refs().keys ??= {})[key] = String(userId);
+    save();
+  }
+  return friend.dlKey;
+}
+
+/** The referred friend a download key belongs to (Discord ID) while their launcher sign-in has not counted – else null. */
+function friendOfDownloadKey(key) {
+  if (!/^[a-z0-9]{12}$/.test(String(key ?? ''))) return null;
+  const id = refs().keys?.[key];
+  const friend = id ? referralOf(id) : null;
+  return friend?.by && !friend.launcherAt && friend.dlKey === key ? id : null;
+}
+
 /** The newest download from `ip` (a hash) of a friend whose launcher sign-in has not counted yet – their Discord ID, or null. */
 function pendingDownloadAt(ip, now = Date.now()) {
   if (!ip) return null;
@@ -789,7 +818,7 @@ function startOver() {
 }
 Object.assign(module.exports, { BACKUP_PREFIX, backupBeforeStart, startOver, freshSpare: keepSpare });
 
-Object.assign(module.exports, { siteUserExists, referralCode, referrerOf, referralOf, addReferral, countUserDownload, referralStats, hasDownloaded, referralSecret, launcherCounted, addPendingDownload, pendingDownloadAt, countLauncher, referralPurchase, addReferralDays, takeReferralBalance, addReferralReward, referralOverview });
+Object.assign(module.exports, { siteUserExists, referralCode, referrerOf, referralOf, addReferral, countUserDownload, referralStats, hasDownloaded, referralSecret, launcherCounted, addPendingDownload, pendingDownloadAt, downloadKey, friendOfDownloadKey, countLauncher, referralPurchase, addReferralDays, takeReferralBalance, addReferralReward, referralOverview });
 
 // ── The admin panel's „Ogłoszenia” tab: what it posted on Discord (#📢 ogłoszenia) ──
 /*

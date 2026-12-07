@@ -39,8 +39,9 @@ const SECOND = person('200000000000000014', 'Bezplusa');
 const FRIEND2 = person('200000000000000015', 'Kolega');
 const FRIEND3 = person('200000000000000016', 'Trzeci');
 const FRIEND4 = person('200000000000000017', 'Czwarty');
+const FRIEND5 = person('200000000000000018', 'Piaty');
 const FRIEND_HOME = '10.9.0.1';
-const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Dinnerbone: '61699b2ed3274a019f1e0ea8c3f06bc6' };
+const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Dinnerbone: '61699b2ed3274a019f1e0ea8c3f06bc6', Grumm: 'e6b5c088068044df9e1b9bf11792291b' };
 
 let fakes;
 let site;
@@ -52,7 +53,7 @@ test.before(async () => {
   fakes = await startFakes();
   guild = new FakeGuild({ ownerId: OWNER.id });
   db.guild(guild.id);
-  for (const u of [REFERRER, FRIEND, OLD, SECOND, FRIEND2, FRIEND3, FRIEND4]) guild.addMember(u.id);
+  for (const u of [REFERRER, FRIEND, OLD, SECOND, FRIEND2, FRIEND3, FRIEND4, FRIEND5]) guild.addMember(u.id);
   // Mojang's answer to a Minecraft sign-in token: tok-<nick> is that account's, anything else is refused.
   launcherApi.setProfileFetch(async (url, opts) => {
     const nick = /^Bearer tok-(\w+)$/.exec(opts?.headers?.authorization ?? '')?.[1];
@@ -506,4 +507,43 @@ test('the real page: signed out it asks for Discord to download; signed in it do
   } finally {
     await browser.close();
   }
+});
+
+test('on its own: a referred friend\'s installer carries a download key in its name – the launcher\'s first sign-in counts from any network', async () => {
+  sids.friend5 = await signIn(FRIEND5, { ref: `hs_ref=${webStore.referralCode(REFERRER.id)}` });
+  const dl = await call('GET', '/download', { sid: sids.friend5, headers: { 'x-forwarded-for': '10.40.0.1' } });
+  assert.equal(dl.status, 302);
+  const where = dl.headers.get('location');
+  const key = /\?k=([a-z0-9]{12})$/.exec(where)?.[1];
+  assert.ok(key, `a download key in ${where}`);
+  // The same key on every download until it counts.
+  assert.equal((await call('GET', '/download', { sid: sids.friend5 })).headers.get('location'), where);
+  // The installer is saved under a name with the key – and as a name for one person, no cache keeps it.
+  const file = await call('GET', where);
+  assert.equal(file.status, 200);
+  assert.equal(file.headers.get('content-disposition'), `attachment; filename="Hammer-Launcher-Setup-2.9.0-hl${key}.exe"`);
+  assert.equal(file.headers.get('cache-control'), 'private, no-store');
+  // A made-up key, or none: the release's own name, the address Cloudflare may keep.
+  for (const other of [where.replace(/\?k=.*$/, '?k=zzzzzzzzzzzz'), where.replace(/\?k=.*$/, '?k=<script>'), where.replace(/\?k=.*$/, '')]) {
+    const plain = await call('GET', other);
+    assert.equal(plain.headers.get('content-disposition'), 'attachment; filename="Hammer-Launcher-Setup-2.9.0.exe"', other);
+    assert.match(plain.headers.get('cache-control'), /immutable/);
+  }
+  // Somebody nobody invited gets the plain address.
+  assert.doesNotMatch((await call('GET', '/download', { sid: sids.owner })).headers.get('location'), /\?k=/);
+
+  // The launcher sends the name of the installer it found (a second copy: „ (1)”), from a network the download never
+  // came from – it counts right away, no „Potwierdź”.
+  const earned = webStore.referralStats(REFERRER.id).earned;
+  const hi = await call('POST', '/api/launcher/welcome', { origin: '', headers: { 'x-forwarded-for': '172.16.5.5', 'user-agent': 'Hammer-Launcher/2.13.0', 'x-minecraft-token': 'tok-grumm', 'x-hammer-download': `Hammer-Launcher-Setup-2.9.0-hl${key} (1).exe` } });
+  assert.deepEqual([hi.status, hi.body], [200, { counted: true }]);
+  assert.equal(webStore.referralOf(FRIEND5.id).launcherMc, MC.Grumm);
+  await until(() => webStore.referralStats(REFERRER.id).earned === earned + 1);
+  // Used: the key is gone – no new name, no second count with another account.
+  assert.equal(webStore.friendOfDownloadKey(key), null);
+  assert.doesNotMatch((await call('GET', '/download', { sid: sids.friend5 })).headers.get('location'), /\?k=/);
+  const again = await call('POST', '/api/launcher/welcome', { origin: '', headers: { 'x-forwarded-for': '172.16.5.6', 'x-minecraft-token': 'tok-notch', 'x-hammer-download': key } });
+  assert.equal(again.body.counted, false);
+  // Reading the key: the file's name, a copy's name, the bare key – nothing else.
+  assert.deepEqual(['Hammer-Launcher-Setup-1.0.1-hlabcdefabcdef.exe', 'Hammer-Launcher-Setup-1.0.1-hlabcdefabcdef (2).exe', 'ABCDEFABCDEF', 'Hammer-Launcher-Setup-1.0.1.exe', 'hl../../etc', ''].map(referrals.keyOf), ['abcdefabcdef', 'abcdefabcdef', 'abcdefabcdef', null, null, null]);
 });

@@ -18,3 +18,19 @@
 !macro customInstallMode
   StrCpy $isForceCurrentInstall "1"
 !macroend
+
+; Installing: the installer's own file name goes to installer.txt in the launcher's folder. A friend invited with a
+; referral link downloads Hammer-Launcher-Setup-<version>-hl<key>.exe (the website names it so) – the launcher sends
+; that key with its first sign-in, so the friend who invited them gets their day of Hammer+ by itself, from any network
+; (src/main/referral.js). Not during an update: the launcher's updater runs an installer without a key.
+!macro customInstall
+  ${ifNot} ${isUpdated}
+    CreateDirectory "$APPDATA\.hammer-launcher"
+    ClearErrors
+    FileOpen $0 "$APPDATA\.hammer-launcher\installer.txt" w
+    ${ifNot} ${Errors}
+      FileWrite $0 "$EXEFILE"
+      FileClose $0
+    ${endIf}
+  ${endIf}
+!macroend

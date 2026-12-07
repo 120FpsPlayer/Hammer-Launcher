@@ -17,13 +17,16 @@
  * later); the friend's Discord account is at least 30 days old (read from its ID); one referrer per friend, for good.
  *
  * When it counts: the friend downloads the installer while signed in (downloading always needs the Discord sign-in)
- * and then signs in in Hammer Launcher. The launcher has no Discord account, so the two are joined like this:
- *   1. the download is remembered for 7 days with a salted hash of the address it came from (onDownload);
- *   2. after a Minecraft sign-in the launcher sends that sign-in (checked at Mojang, never stored) – from the same
- *      address within 7 days, it is the friend's: it counts (welcome);
- *   3. from another address (a different network, IPv4 vs IPv6) the launcher gets a signed ticket instead. Its
- *      „Zaproś znajomego” card then offers „Potwierdź”, which opens /polecaj?potwierdz=<ticket> in the browser, where
- *      the friend is signed in with Discord: one click and it counts (confirm).
+ * and then signs in in Hammer Launcher. The launcher has no Discord account, so the two are joined like this – on its
+ * own, without anybody confirming anything:
+ *   1. the friend's installer carries a download key in its file name (Hammer-Launcher-Setup-1.0.1-hl<key>.exe,
+ *      fileName); the launcher finds that file and sends the key with its first Minecraft sign-in (checked at Mojang,
+ *      never stored) – the key names the friend: it counts, from any network (welcome);
+ *   2. without a key (an older launcher, the installer renamed or deleted) the download is matched by a salted hash of
+ *      the address it came from, kept 7 days (onDownload): the same address → it counts;
+ *   3. only when both fail does the launcher get a signed ticket. Its „Zaproś znajomego” card then offers „Potwierdź”,
+ *      which opens /polecaj?potwierdz=<ticket> in the browser, where the friend is signed in with Discord: one click
+ *      and it counts (confirm).
  * Each friend counts once and each Minecraft account counts once, for good – a reward always needs a real, bought
  * Minecraft account.
  */
@@ -90,6 +93,23 @@ function onDownload(user, ip, now = Date.now()) {
   return user ? store.addPendingDownload(user.id, addressKey(ip), now) : false;
 }
 
+/**
+ * The installer's file name for this download: with the friend's download key while their launcher sign-in has not
+ * counted yet (see above), else the release's own name. → { name, key } (key: null without one).
+ */
+function fileName(user, file, now = Date.now()) {
+  const key = user ? store.downloadKey(user.id, now) : null;
+  const name = String(file ?? '');
+  if (!key || !/\.exe$/i.test(name)) return { name, key: null };
+  return { name: name.replace(/\.exe$/i, `-hl${key}.exe`), key };
+}
+
+/** The download key in a file name a launcher sent (a second copy's „ (1)” too) or the bare key → the key, or null. */
+function keyOf(text) {
+  const m = /(?:^|-hl)([a-z0-9]{12})(?: ?\(\d+\))?(?:\.exe)?$/.exec(String(text ?? '').trim().toLowerCase());
+  return m ? m[1] : null;
+}
+
 /** A ticket for the friend's „Potwierdź”: the Minecraft account it is for, signed with the programme's secret, 7 days. */
 function makeTicket({ mc, name }, now = Date.now()) {
   const body = Buffer.from(JSON.stringify({ mc, n: String(name ?? '').slice(0, 16), e: Math.floor(now / 1000) + WINDOW_DAYS * 86_400 })).toString('base64url');
@@ -113,15 +133,17 @@ function readTicket(ticket, now = Date.now()) {
 }
 
 /**
- * The launcher signed in with a Minecraft account (account: { mc, name }, checked at Mojang) from ip.
+ * The launcher signed in with a Minecraft account (account: { mc, name }, checked at Mojang) from ip, with the download
+ * key it found in its installer's file name (or null).
  * → { counted: true, referrer, friend } when it counted now – the caller rewards the referrer;
  *   { counted: true } when that Minecraft account counted before (nothing more to do);
  *   { counted: false, ticket } otherwise – the launcher keeps the ticket for its „Potwierdź”.
  */
-function welcome(account, ip, now = Date.now()) {
+function welcome(account, ip, now = Date.now(), downloadKey = null) {
   if (store.launcherCounted(account.mc)) return { counted: true };
-  const friend = store.pendingDownloadAt(addressKey(ip), now);
-  if (friend) {
+  // the key from the installer's name first (any network), then the address of the download
+  for (const friend of [store.friendOfDownloadKey(keyOf(downloadKey)), store.pendingDownloadAt(addressKey(ip), now)]) {
+    if (!friend) continue;
     const result = store.countLauncher(friend, account.mc, now);
     if (result.referrer) return { counted: true, referrer: result.referrer, friend };
   }
@@ -200,4 +222,4 @@ async function claim(req, res, user, h) {
   return h.send(res, 200, { ...granted, stats: store.referralStats(user.id) });
 }
 
-module.exports = { COOKIE, REWARD_DAYS, MIN_ACCOUNT_DAYS, WINDOW_DAYS, accountCreatedAt, onFirstSignIn, network, onDownload, welcome, makeTicket, readTicket, confirm, visit, pageJson, claim, rewardCode };
+module.exports = { COOKIE, REWARD_DAYS, MIN_ACCOUNT_DAYS, WINDOW_DAYS, accountCreatedAt, onFirstSignIn, network, onDownload, fileName, keyOf, welcome, makeTicket, readTicket, confirm, visit, pageJson, claim, rewardCode };

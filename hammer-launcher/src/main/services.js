@@ -43,6 +43,7 @@ const { createPlus, cleanUuid } = require('./plus');
 const { createShopApi } = require('./shopapi');
 const { createPlaying } = require('./playing');
 const { createReferral } = require('./referral');
+const { TIP: MEDAL_TIP } = require('./medal');
 const { createLan } = require('./lan');
 const cloudSync = require('./cloud');
 const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require('./background');
@@ -74,7 +75,7 @@ const { createScreenshotShare } = require('./screenshare');
  * the updater only where it can; `updateLog(line)` writes the updater's log. Without them the launcher only
  * tells that a newer version exists.
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {} }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -169,7 +170,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   // (a world opened or closed is told to friends at once, not with the next minute's heartbeat)
   const lan = createLan({ games, modrinth, content, emit: (channel, payload) => (emit(channel, payload), channel === 'lan:state' && social.friends.beat()), instanceOf: (id) => instances.get(id), player: () => selectedAccount()?.name ?? null, website: config.website, now });
   // „Zaproś znajomego”: a Microsoft sign-in on this launcher is told to the website (referral.js).
-  const referralSync = createReferral({ file: path.join(root, 'welcome.json'), accounts, shop, website: config.website, now });
+  const referralSync = createReferral({ file: path.join(root, 'welcome.json'), accounts, shop, website: config.website, now, downloadKey });
   const community = createCommunity({ config, fetchFn });
   // Znajomi, Ranking FPS, Zgłoś błąd, Galeria graczy – the website's community (social.js).
   const gameServers = new Map(); // instance id → the server a game was started into (friends see „gra na …”)
@@ -387,6 +388,22 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * `benchmark` ({ seconds, worldName }, only from startBenchmark below) makes this start an FPS test: the two
    * arguments for Hammer Client are added to this one start – nothing of it is stored in the instance.
    */
+  /**
+   * Medal (a clip recorder) puts its own „Minecraft with Medal” on Discord, which may hide the launcher's status: once,
+   * when a game starts while it runs, the player is told where Medal turns that off (medal.js). Never throws.
+   */
+  function medalTip() {
+    if (!store.get().discordRpc || store.get().medalTipShown) return;
+    Promise.resolve()
+      .then(() => medalRunning())
+      .then((running) => {
+        if (!running || store.get().medalTipShown) return;
+        store.set({ medalTipShown: true });
+        emit('toast', { kind: 'info', text: MEDAL_TIP, ms: 20_000 });
+      })
+      .catch(() => null);
+  }
+
   async function launch(instanceId, { join, server, world, benchmark = null } = {}) {
     let instance = complete(need(instanceId));
     // „Wymagana aktualizacja”: the shop no longer supports this version – only what it said just now counts.
@@ -480,8 +497,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         lastSummary = null;
         emit('play:summary', null);
       }
+      let child = null;
       try {
-        await games.start({ instance, options, priority: priorityFor(instance, s), benchmark: Boolean(benchmark), onExit: () => presence?.clear() });
+        child = await games.start({ instance, options, priority: priorityFor(instance, s), benchmark: Boolean(benchmark), onExit: () => presence?.clear() });
       } catch (err) {
         benchRuns.delete(instance.id);
         throw err;
@@ -500,7 +518,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         // The launcher icon straight from the website – nothing has to be uploaded to the Discord application.
         assets: { large_image: /^https:\/\//.test(config.website ?? '') ? `${config.website.replace(/\/+$/, '')}/assets/launcher-icon.png` : 'logo', large_text: config.name ?? 'Hammer Launcher' },
         ...(buttons.length ? { buttons } : {}),
-      });
+        // the game's own process: the status belongs to the running game, above other programs' (discordrpc.js)
+      }, { pid: Number.isInteger(child?.pid) ? child.pid : null });
+      medalTip();
       return { ok: true, memoryMb: options.maxMemory, versionId: prepared.versionId, worldOpened: openWorld ? Boolean(options.quickPlaySingleplayer) : undefined };
     } finally {
       busy.delete(instance.id);

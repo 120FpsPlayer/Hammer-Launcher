@@ -284,7 +284,7 @@
       clear(
         confirmBox,
         h('b', 'Pobrałeś launcher z linku znajomego?'),
-        h('small', st.opened ? 'Na stronie zaloguj się przez Discord tym samym kontem, którym pobierałeś launcher, i potwierdź. Potem kliknij „Sprawdź”.' : 'Potwierdź to na stronie – znajomy dostanie za Ciebie 1 dzień Hammer+. Wystarczy zalogować się przez Discord tym samym kontem, którym pobierałeś launcher.'),
+        h('small', st.opened ? 'Na stronie zaloguj się przez Discord tym samym kontem, którym pobierałeś launcher. Potem kliknij „Sprawdź”.' : 'Zwykle liczy się to samo. Tym razem launcher nie znalazł swojego instalatora, więc kliknij „Potwierdź” – znajomy dostanie za Ciebie 1 dzień Hammer+.'),
         h('div.row', go, check),
       );
     }

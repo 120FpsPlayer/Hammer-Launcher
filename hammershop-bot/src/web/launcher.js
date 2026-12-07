@@ -37,8 +37,10 @@
  *   POST welcome          header X-Minecraft-Token = the account's own Minecraft sign-in (checked with Mojang, never
  *                         stored) → { counted: true } | { counted: false, ticket } – a launcher (2.12+) says it right
  *                         after a Microsoft sign-in, once per account: „Zaproś znajomego” (src/web/referrals.js welcome)
- *                         – a friend who downloaded the launcher from a referral link signed in in it now. `ticket` is
- *                         for the friend's „Potwierdź” when the sign-in came from another address than the download.
+ *                         – a friend who downloaded the launcher from a referral link signed in in it now. Optional
+ *                         header X-Hammer-Download = the installer's file name the launcher found (a referred friend's
+ *                         copy is Hammer-Launcher-Setup-<v>-hl<key>.exe) – with it, it counts from any network. `ticket`
+ *                         is for the friend's „Potwierdź” when neither the key nor the download's address matched.
  *
  * And the community – session, friends, ranking, report, gallery: see src/web/community.js.
  *
@@ -344,7 +346,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
   res.setHeader('access-control-allow-origin', '*');
   if (method === 'OPTIONS') {
-    return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token, x-hammer-session', 'access-control-max-age': '86400' });
+    return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token, x-hammer-session, x-hammer-download', 'access-control-max-age': '86400' });
   }
   if (limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
   // Friends, the FPS ranking, „Zgłoś błąd” and the gallery – with the launcher's session (src/web/community.js).
@@ -408,7 +410,9 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (limited(req, 'launcher-welcome', 10)) return fail(res, 429, SLOW_DOWN);
     if (!minecraftToken || minecraftToken.length > 4096) return fail(res, 400, 'Brakuje logowania Minecraft (nagłówek X-Minecraft-Token).');
     const account = await minecraftProfile(minecraftToken);
-    return send(res, 200, await welcome(account, ip(req)), { 'cache-control': 'no-store' });
+    // the installer's file name (or just its download key) the launcher found – a friend's sign-in counts from any network
+    const download = String(req.headers['x-hammer-download'] ?? '').trim().slice(0, 200);
+    return send(res, 200, await welcome(account, ip(req), download || null), { 'cache-control': 'no-store' });
   }
   if (route === 'cape' && minecraftToken && !req.headers.authorization) {
     if (limited(req, 'launcher-write', 30)) return fail(res, 429, SLOW_DOWN);

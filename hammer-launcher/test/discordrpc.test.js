@@ -59,3 +59,29 @@ test('Discord status: an application Discord refuses, no ID or no Discord at all
     process.env.XDG_RUNTIME_DIR = before;
   }
 });
+
+test('Discord status: it belongs to the game\'s process, is sent again every minute while the game runs and is cleared for that process', { skip: process.platform === 'win32' }, async () => {
+  const discord = await fakeDiscord();
+  try {
+    const presence = createPresence('1570806668910927972', { refreshMs: 40 });
+    assert.equal(await presence.set({ details: 'Gra' }, { pid: 4242 }), true);
+    await wait(130);
+    const sets = discord.got.filter((g) => g.data?.cmd === 'SET_ACTIVITY');
+    assert.ok(sets.length >= 3, `sent again while the game runs (${sets.length})`);
+    assert.ok(sets.every((g) => g.data.args.pid === 4242 && g.data.args.activity?.details === 'Gra'), 'always for the game\'s process');
+    // Another game (a new process): the old process's status goes first – only one of ours at a time.
+    await presence.set({ details: 'Druga' }, { pid: 4343 });
+    await wait(10);
+    const tail = discord.got.slice(-2).map((g) => g.data.args);
+    assert.deepEqual(tail, [{ pid: 4242 }, { pid: 4343, activity: { details: 'Druga' } }]);
+    await presence.clear();
+    await wait(100);
+    const after = discord.got.length;
+    assert.deepEqual(discord.got.at(-1).data.args, { pid: 4343 }, 'cleared for the process it was shown for');
+    await wait(100);
+    assert.equal(discord.got.length, after, 'nothing is sent again after it was cleared');
+    presence.close();
+  } finally {
+    discord.close();
+  }
+});

@@ -462,8 +462,10 @@ async function sendRanges(req, res, name, ranges, size, base) {
  * GET /updates/<name> – only latest.yml and the files of published releases are ever served.
  * h: { send, fail, headers } (the website's own helpers and security headers); private: true – before the premiere,
  * the installer goes to the team / a launcher only (src/web/server.js), so nothing in between may keep it.
+ * downloadKey: a referred friend's download key (checked by the caller) – the installer is saved as
+ * Hammer-Launcher-Setup-<version>-hl<key>.exe, and as a name for one person, it is never kept by a cache either.
  */
-function serve(req, res, name, { send, fail, headers, private: personal = false }) {
+function serve(req, res, name, { send, fail, headers, private: personal = false, downloadKey = null }) {
   if (name === 'latest.yml') {
     const yml = latestYml();
     return yml ? send(res, 200, yml, { 'content-type': TYPES['.yml'], 'cache-control': 'no-cache' }) : fail(res, 404, 'Nie opublikowano jeszcze żadnej wersji.');
@@ -480,7 +482,9 @@ function serve(req, res, name, { send, fail, headers, private: personal = false 
   const etag = release && stampOf(release).length === 16 ? `"${stampOf(release)}"` : null;
   const modified = mtime.toUTCString();
   // personal: before the premiere – only for this one (the team, a launcher); no cache in between keeps a copy
-  const caching = personal ? 'private, no-store' : pinned ? 'public, max-age=31536000, immutable' : 'no-cache';
+  const keyed = Boolean(downloadKey) && Boolean(release) && name.endsWith('.exe');
+  const caching = personal || keyed ? 'private, no-store' : pinned ? 'public, max-age=31536000, immutable' : 'no-cache';
+  const saveAs = keyed ? name.replace(/\.exe$/, `-hl${downloadKey}.exe`) : name;
   if (sameVersion(req.headers['if-none-match'], etag, null)) {
     res.writeHead(304, { ...headers, etag, 'last-modified': modified, 'cache-control': caching });
     return res.end();
@@ -499,7 +503,7 @@ function serve(req, res, name, { send, fail, headers, private: personal = false 
     'cache-control': caching,
     'last-modified': modified,
     ...(etag && { etag }),
-    ...(name.endsWith('.exe') && { 'content-disposition': `attachment; filename="${name}"` }),
+    ...(name.endsWith('.exe') && { 'content-disposition': `attachment; filename="${saveAs}"` }),
   };
   if (many) return sendRanges(req, res, name, many, size, base);
   if (range === false) {

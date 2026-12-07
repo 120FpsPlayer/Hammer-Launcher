@@ -10,6 +10,8 @@ const path = require('node:path');
 const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, clipboard, ClipboardItem, Notification, screen } = require('electron');
 const { loadConfig } = require('./config');
 const { defaultRoot } = require('./paths');
+const { findDownloadKey } = require('./referral');
+const { medalRunning } = require('./medal');
 const { createAccounts, createCrypt } = require('./accounts');
 const { createServices } = require('./services');
 const { createPresence } = require('./discordrpc');
@@ -366,8 +368,20 @@ if (!app.requestSingleInstanceLock()) {
       updater,
       updateSupport: updateBuild,
       updateLog,
+      // „Zaproś znajomego”: the download key in the name of the installer this launcher came from – the installer writes
+      // its name down (build/installer.nsh), else the Downloads folder is looked through (referral.js findDownloadKey)
+      downloadKey: () => {
+        let downloads = null;
+        try {
+          downloads = app.getPath('downloads');
+        } catch {
+          downloads = null;
+        }
+        return findDownloadKey({ note: path.join(root, 'installer.txt'), downloads });
+      },
       // What friends see in Discord follows the launcher's language as well.
-      presence: { set: (a) => (services?.settings.get().discordRpc ? presence.set({ ...a, state: T(a.state), ...(a.buttons ? { buttons: a.buttons.map((b) => ({ ...b, label: T(b.label).slice(0, 32) })) } : {}) }) : null), clear: () => presence.clear() },
+      presence: { set: (a, opts) => (services?.settings.get().discordRpc ? presence.set({ ...a, state: T(a.state), ...(a.buttons ? { buttons: a.buttons.map((b) => ({ ...b, label: T(b.label).slice(0, 32) })) } : {}) }, opts) : null), clear: () => presence.clear() },
+      medalRunning: () => medalRunning(),
       gpuInfo: () => gpu,
       // The main monitor (the game opens there): the graphics presets' frame limit follows its refresh rate.
       display: () => {
