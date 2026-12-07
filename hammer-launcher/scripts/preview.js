@@ -1858,7 +1858,7 @@ async function main() {
   await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
   await shot('68e-skorka-smocze-cylinder');
   await small('68f-skorka-dodatki-male-okno', () => viewTop('h2', 'Dodatki'));
-  // Zwierzak (Hammer+): a pet floats beside the figure – left of it from the front, right of it from behind.
+  // Zwierzak (Hammer+): a pet beside the figure (the fox by its foot, a flyer by its shoulder) – left of it from the front, right of it from behind.
   await page.locator('.hcos[data-cosmetic="fox"]').click();
   await page.waitForTimeout(400);
   await count('.hcos.on[data-cosmetic="fox"]', 1);

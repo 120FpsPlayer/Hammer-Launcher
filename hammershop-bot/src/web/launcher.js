@@ -95,7 +95,7 @@ const FREE_CAPES = ['hammer', 'ember']; // for everybody – the launcher's cape
 /** The moving capes and the still cape Hammer Clients older than 2.4 are told instead (they know only the still ones). */
 const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost' });
 const ALL_CAPES = [...CAPES, ...Object.keys(MOVING_CAPES)];
-/** What each slot of the cosmetics may hold (and halo: true / false). pet: the little friend by the right shoulder. */
+/** What each slot of the cosmetics may hold (and halo: true / false). pet: the little friend that follows the player. */
 const COSMETICS = Object.freeze({ wings: ['angel', 'dragon'], hat: ['crown', 'tophat', 'santa'], pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'] });
 const MOJANG_PROFILE = 'https://api.minecraftservices.com/minecraft/profile';
 const CLOUD_LIMIT = 256 * 1024;

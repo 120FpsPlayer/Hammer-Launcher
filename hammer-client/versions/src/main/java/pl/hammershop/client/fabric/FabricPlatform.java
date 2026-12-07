@@ -164,6 +164,7 @@ public final class FabricPlatform implements Platform, Game {
         pollKeys(true);
         Hammer.tick();
         HitTint.refresh();
+        pets();
         // the chat was closed with a tab chosen: everything again
         if (Hammer.chatFiltered() && !(screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
             Hammer.chatTabReset();
@@ -581,6 +582,61 @@ public final class FabricPlatform implements Platform, Game {
         e.flight += ((air ? 1 : 0) - e.flight) * Math.min(1, dt * 0.15f);
         e.flightAt = ticks;
         return new Worn(look, e.flight);
+    }
+
+    // ───────────── pets ─────────────
+
+    private static boolean petsFailed;
+    private static final net.minecraft.core.BlockPos.MutableBlockPos FLOOR_AT = new net.minecraft.core.BlockPos.MutableBlockPos();
+    /** The ground for the pets: the first block with a collision shape (or a liquid) looking down a column. */
+    private static final pl.hammershop.client.core.Pets.Floor FLOOR = (x, z, from, to, water) -> {
+        water[0] = false;
+        ClientLevel level = mc().level;
+        if (level == null) return Double.NaN;
+        int bx = net.minecraft.util.Mth.floor(x);
+        int bz = net.minecraft.util.Mth.floor(z);
+        int bottom = net.minecraft.util.Mth.floor(to);
+        for (int by = net.minecraft.util.Mth.floor(from); by >= bottom; by--) {
+            FLOOR_AT.set(bx, by, bz);
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(FLOOR_AT);
+            net.minecraft.world.level.material.FluidState fluid = state.getFluidState();
+            if (!fluid.isEmpty()) {
+                water[0] = true;
+                return by + fluid.getHeight(level, FLOOR_AT);
+            }
+            net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(level, FLOOR_AT);
+            if (!shape.isEmpty()) {
+                double top = by + shape.max(net.minecraft.core.Direction.Axis.Y);
+                return top >= to ? top : Double.NaN;
+            }
+        }
+        return Double.NaN;
+    };
+
+    /** Every tick: the pets of the players around walk or fly after them ({@link pl.hammershop.client.core.Pets}). */
+    private static void pets() {
+        ClientLevel level = mc().level;
+        if (level == null || !ready || petsFailed) {
+            pl.hammershop.client.core.Pets.clear();
+            return;
+        }
+        try {
+            pl.hammershop.client.core.Pets.begin();
+            for (net.minecraft.client.player.AbstractClientPlayer player : level.players()) {
+                boolean self = player == mc().player;
+                String uuid = entry(player).uuid;
+                pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(uuid, self);
+                if (look == null || look.pet() == null) continue;
+                boolean shown = !player.isInvisible() && !player.isSpectator() && !player.isSleeping() && player.isAlive();
+                pl.hammershop.client.core.Pets.follow(uuid, look.pet(), player.getX(), player.getY(), player.getZ(), player.yBodyRot, shown, FLOOR);
+            }
+            pl.hammershop.client.core.Pets.end();
+        } catch (RuntimeException e) {
+            // a pet must never take the game down: they are switched off for this session instead
+            petsFailed = true;
+            pl.hammershop.client.core.Pets.clear();
+            Log.warn("Nie udało się poprowadzić zwierzaków – wyłączam je do końca gry", e);
+        }
     }
 
     // ───────────── emotes ─────────────
@@ -1440,7 +1496,7 @@ public final class FabricPlatform implements Platform, Game {
         //#endif
     }
 
-    private static net.minecraft.world.phys.Vec3 cameraPosition() {
+    static net.minecraft.world.phys.Vec3 cameraPosition() {
         //#if MC >= 1.21.11
         return camera().position();
         //#else

@@ -425,7 +425,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   }
 });
 
-test('the pet (Hammer+): one of five floats by the shoulder – stored, shown to others, taken off, gone with the code', async () => {
+test('the pet (Hammer+): one of five follows the player – stored, shown to others, taken off, gone with the code', async () => {
   reset();
   const mc = account();
   const code = plus.issue({ mc, days: 30 });

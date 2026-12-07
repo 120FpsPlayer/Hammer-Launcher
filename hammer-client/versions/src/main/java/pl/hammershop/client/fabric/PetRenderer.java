@@ -1,0 +1,122 @@
+package pl.hammershop.client.fabric;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import pl.hammershop.client.core.Cosmetics;
+import pl.hammershop.client.core.Log;
+import pl.hammershop.client.core.Pets;
+
+import java.util.HashMap;
+import java.util.Map;
+//#if MC >= 1.21.11
+import net.minecraft.client.renderer.rendertype.RenderType;
+//#else
+import net.minecraft.client.renderer.RenderType;
+//#endif
+//#if MC >= 26.1
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+//#elif MC >= 1.21.9
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+//#else
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.renderer.MultiBufferSource;
+//#endif
+
+/**
+ * Draws the Hammer+ pets where {@link Pets} has walked or flown them: in the world itself, together with the
+ * entities, so a pet is seen from every side – also your own in first person, when you look round at it. The boxes come
+ * ready from {@link Cosmetics}; each frame only moves them (one matrix per part) and writes their vertices, lit by the
+ * light at the pet's place.
+ */
+public final class PetRenderer {
+    private static final int FULL_BRIGHT = 0xF000F0;
+    /** Pets further from the camera than this (blocks) are not drawn. */
+    private static final double RANGE = 96;
+    /** Only touched on the render thread. */
+    private static final Pets.View VIEW = new Pets.View();
+    private static final float[] PART = new float[16];
+    private static final float[] SCRATCH = new float[6];
+    private static final Matrix4f TURN = new Matrix4f();
+    private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
+    private static final Map<String, RenderType> TYPES = new HashMap<>();
+    private static boolean failed;
+
+    private PetRenderer() {
+    }
+
+    /** Hooks the drawing into the game's world drawing (each version names that moment differently). */
+    static void register() {
+        //#if MC >= 26.1
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> draw(context.poseStack(), context.submitNodeCollector()));
+        //#elif MC >= 1.21.9
+        WorldRenderEvents.BEFORE_ENTITIES.register(context -> draw(context.matrices(), context.commandQueue()));
+        //#else
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> draw(context.matrixStack(), context.consumers()));
+        //#endif
+    }
+
+    //#if MC >= 1.21.9
+    private static void draw(PoseStack pose, SubmitNodeCollector out) {
+    //#else
+    private static void draw(PoseStack pose, MultiBufferSource out) {
+    //#endif
+        if (failed || pose == null || out == null || Pets.all().isEmpty()) return;
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return;
+        try {
+            Vec3 camera = FabricPlatform.cameraPosition();
+            float partial = Pets.partial();
+            for (Pets.Pet pet : Pets.all()) {
+                if (pet.hidden()) continue;
+                Cosmetics.Item item = pet.item();
+                Pets.View v = pet.view(partial, VIEW);
+                double dx = v.x - camera.x;
+                double dy = v.y - camera.y;
+                double dz = v.z - camera.z;
+                if (dx * dx + dy * dy + dz * dz > RANGE * RANGE) continue;
+                int light = item.glow ? FULL_BRIGHT : light(level, v.x, v.y + (item.walks ? 0.3 : 0), v.z);
+                RenderType type = TYPES.computeIfAbsent(item.id, id -> CosmeticsLayer.renderType(item));
+                pose.pushPose();
+                // like the game's own mobs: turned to where it looks, the model upside down and mirrored (y grows downwards)
+                pose.translate(dx, dy, dz);
+                pose.mulPose(TURN.rotationY((float) Math.toRadians(180 - v.yaw)));
+                pose.scale(-1, -1, 1);
+                for (int i = 0; i < item.parts.size(); i++) {
+                    Cosmetics.petMatrix(item, i, v, PART, SCRATCH);
+                    pose.pushPose();
+                    pose.mulPose(TURN.set(PART));
+                    float[] quads = item.parts.get(i).quads;
+                    //#if MC >= 1.21.9
+                    out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light));
+                    //#else
+                    CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light);
+                    //#endif
+                    pose.popPose();
+                }
+                pose.popPose();
+            }
+        } catch (RuntimeException e) {
+            // a pet must never take the game down: they are switched off for this session instead
+            failed = true;
+            Log.warn("Nie udało się narysować zwierzaków – wyłączam je do końca gry", e);
+        }
+    }
+
+    /** The block and sky light at a point, packed the way the game's shaders read it. */
+    private static int light(ClientLevel level, double x, double y, double z) {
+        AT.set(net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(y), net.minecraft.util.Mth.floor(z));
+        //#if MC >= 26.2
+        return net.minecraft.util.LightCoordsUtil.getLightCoords(level, AT);
+        //#elif MC >= 26.1
+        return net.minecraft.client.renderer.LevelRenderer.getLightCoords(level, AT);
+        //#else
+        return net.minecraft.client.renderer.LevelRenderer.getLightColor(level, AT);
+        //#endif
+    }
+}

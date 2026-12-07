@@ -18,9 +18,10 @@ import java.util.Map;
 /**
  * Dodatki (Hammer+): wings, a halo, hats and a pet Hammer Client draws on players, and the moving capes. What they look like
  * comes from assets/hammerclient/cosmetics.json (written by tools/gen_cosmetics.py together with the textures): boxes
- * on the head or the body – or, for a pet, beside the shoulder – built exactly like Minecraft builds its own models. They are turned into ready quads once;
- * the game version only moves them with the player's bones and draws them. Your own come from the launcher (only
- * while Hammer+ is active), other players' from the shop's server together with their capes ({@link Capes}).
+ * on the head or the body – or, for a pet, in its own frame – built exactly like Minecraft builds its own models. They
+ * are turned into ready quads once; the game version only moves them with the player's bones (a pet: where
+ * {@link Pets} walks or flies it) and draws them. Your own come from the launcher (only while Hammer+ is active), other
+ * players' from the shop's server together with their capes ({@link Capes}).
  */
 public final class Cosmetics {
     public static final String WINGS = "wings";
@@ -38,10 +39,14 @@ public final class Cosmetics {
         }
     }
 
-    /** Where a part hangs: on the head, on the body, or on the model's root (a pet: it turns with the body only). */
-    public enum Bone { HEAD, BODY, ROOT }
+    /** Where a part hangs: on the player's head or body, or in a pet's own frame (a pet goes its own way). */
+    public enum Bone { HEAD, BODY, PET }
 
-    public enum Anim { NONE, FLAP_LEFT, FLAP_RIGHT, BOB, LOOK, WAG, BEAT_LEFT, BEAT_RIGHT, BUZZ_LEFT, BUZZ_RIGHT }
+    public enum Anim {
+        NONE, FLAP_LEFT, FLAP_RIGHT, BOB,
+        // a pet's parts
+        BODY, HEAD, TAIL, LEG_FL, LEG_FR, LEG_BL, LEG_BR, BEAT_LEFT, BEAT_RIGHT, BUZZ_LEFT, BUZZ_RIGHT
+    }
 
     /** One piece on a bone: quads in its own space, hung at the pivot (block units) and moved by its animation. */
     public static final class Part {
@@ -50,15 +55,18 @@ public final class Cosmetics {
         public final float py;
         public final float pz;
         public final Anim anim;
+        /** A pet's part that hangs on another one (a leg on the body): that part's index, or -1. */
+        public final int parent;
         /** Per vertex: x, y, z (blocks), u, v (0–1), normal x, y, z – four vertices per quad. */
         public final float[] quads;
 
-        Part(Bone bone, float px, float py, float pz, Anim anim, float[] quads) {
+        Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads) {
             this.bone = bone;
             this.px = px;
             this.py = py;
             this.pz = pz;
             this.anim = anim;
+            this.parent = parent;
             this.quads = quads;
         }
 
@@ -74,16 +82,22 @@ public final class Cosmetics {
         /** Drawn at full brightness and see-through where the texture is (the halo's glow). */
         public final boolean glow;
         public final List<Part> parts;
+        /** A pet that walks on the ground (the fox); the others fly. */
+        public final boolean walks;
+        /** How high a flying pet keeps above its player's feet (blocks). */
+        public final float hover;
 
         /** The highest and the lowest point (blocks on its bone, y grows downwards). */
         public final float top;
         public final float bottom;
 
-        Item(String id, String slot, boolean glow, List<Part> parts) {
+        Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover) {
             this.id = id;
             this.slot = slot;
             this.glow = glow;
             this.parts = parts;
+            this.walks = walks;
+            this.hover = hover;
             float t = Float.MAX_VALUE;
             float b = -Float.MAX_VALUE;
             for (Part p : parts) {
@@ -211,29 +225,152 @@ public final class Cosmetics {
                 out[5] = (float) Math.toRadians(beat * sign);
             }
             case BOB -> out[1] = (float) (Math.sin(ticks * 2 * Math.PI / 64) * 0.7 / 16);
-            // a pet's head (or the whole pet) looks around: a slow turn left and right, now and then a nod
-            case LOOK -> {
-                out[4] = (float) Math.toRadians(22 * Math.sin(ticks * 2 * Math.PI / 150) + 8 * Math.sin(ticks * 2 * Math.PI / 41));
-                out[3] = (float) Math.toRadians(7 * Math.sin(ticks * 2 * Math.PI / 97));
+            default -> {
             }
-            case WAG -> out[4] = (float) Math.toRadians(26 * Math.sin(ticks * 2 * Math.PI / 16));
+        }
+    }
+
+    // ───────────── pets ─────────────
+
+    private static final double TAU = 2 * Math.PI;
+
+    /**
+     * Moves a pet's part for this moment, like {@link #animate} (out: dx, dy, dz in blocks, rx, ry, rz in radians, on
+     * top of the part's joint – for a part with a parent, in the parent's frame). The fox trots (the diagonal legs
+     * together, the body bobbing, the tail up and wagging fast), tucks its legs up in a jump, paddles in water and sits
+     * down with its hind legs folded; a flyer leans into fast flight with its legs trailing and its wings beating faster.
+     */
+    public static void animatePet(Item item, Part p, Pets.View v, float[] out) {
+        out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = 0;
+        float t = v.ticks;
+        float a = v.amount;
+        // looking round now and then while standing still: a slow turn left and right, a nod
+        double lookYaw = (0.42 * Math.sin(t * TAU / 150) + 0.16 * Math.sin(t * TAU / 41)) * v.look;
+        double lookPitch = 0.13 * Math.sin(t * TAU / 97) * v.look;
+        if (item.walks) {
+            float ground = 1 - v.air;
+            switch (p.anim) {
+                case BODY -> {
+                    out[1] = (float) (-Math.abs(Math.sin(v.phase)) * 0.02 * a * ground * (1 - v.swim) + Math.sin(t * 0.09) * 0.003 * (1 - a));
+                    // sitting: the hind end goes down to the ground (the body turns round the front legs)
+                    out[3] = -0.52f * v.sit + v.lean;
+                }
+                case HEAD -> {
+                    // stays level when the body leans or sits, looks up a little while sitting, nods with the steps
+                    out[3] = (float) (0.52 * v.sit - 0.2 * v.sit - v.lean * 0.8 + Math.sin(v.phase * 2) * 0.05 * a + lookPitch - 0.25 * v.swim);
+                    out[4] = (float) lookYaw;
+                }
+                case TAIL -> {
+                    double period = 22 - 13 * a;
+                    out[4] = (float) (Math.sin(t * TAU / period) * (0.2 + 0.22 * a) * (1 - 0.7 * v.sit));
+                    // (a positive turn lifts it) held out while trotting, lying on the ground behind it while
+                    // sitting, flat on the water while swimming
+                    out[3] = (float) (0.06 * a - 0.12 * v.sit - 0.24 * v.swim);
+                }
+                case LEG_FL, LEG_FR, LEG_BL, LEG_BR -> {
+                    boolean front = p.anim == Anim.LEG_FL || p.anim == Anim.LEG_FR;
+                    double off = p.anim == Anim.LEG_FL || p.anim == Anim.LEG_BR ? 0 : Math.PI;
+                    double trot = Math.sin(v.phase + off) * 0.85 * a * ground;
+                    double tuck = v.air * (front ? -0.75 : 0.75);
+                    double paddle = Math.sin(t * 0.85 + off) * 0.65;
+                    // sitting: the front legs stay straight up, the hind legs fold forward under the body
+                    double sit = front ? 0.52 * v.sit : -1.0 * v.sit;
+                    out[3] = (float) ((trot + tuck) * (1 - v.swim) + paddle * v.swim + sit);
+                }
+                default -> {
+                }
+            }
+            return;
+        }
+        switch (p.anim) {
+            case BODY -> {
+                out[1] = (float) (Math.sin(t * TAU / 46) * 0.035);
+                out[3] = v.lean;
+                switch (item.id) {
+                    // the ghost sways and looks round with its whole self, the little hammer rocks, the bee wobbles
+                    case "ghost" -> {
+                        out[5] = (float) (Math.sin(t * TAU / 70) * 0.09);
+                        out[4] = (float) lookYaw;
+                        out[3] = v.lean * 0.6f + (float) lookPitch;
+                    }
+                    case "minihammer" -> {
+                        out[5] = (float) (Math.sin(t * TAU / 58) * 0.14 * (1 - a));
+                        out[4] = (float) lookYaw;
+                        out[3] = v.lean * 1.1f + (float) lookPitch;
+                    }
+                    case "bee" -> {
+                        out[5] = (float) (Math.sin(t * TAU / 17) * 0.07);
+                        out[1] += (float) (Math.sin(t * TAU / 9) * 0.012);
+                    }
+                    default -> {
+                    }
+                }
+            }
+            case HEAD -> {
+                out[3] = (float) (-v.lean * 0.7 + lookPitch);
+                out[4] = (float) lookYaw;
+            }
+            case TAIL -> {
+                out[4] = (float) (Math.sin(t * TAU / (32 - 14 * a)) * 0.28);
+                out[3] = (float) (-0.25 * a - v.lean * 0.4);
+            }
+            case LEG_FL, LEG_FR, LEG_BL, LEG_BR -> {
+                // hanging down, trailing behind in fast flight, swinging a little
+                boolean front = p.anim == Anim.LEG_FL || p.anim == Anim.LEG_FR;
+                out[3] = (float) (0.55 * a + Math.sin(t * 0.11 + (front ? 0 : 1.3)) * 0.08 - v.lean * 0.5);
+            }
             case BEAT_LEFT, BEAT_RIGHT -> {
                 float sign = p.anim == Anim.BEAT_LEFT ? 1 : -1;
                 out[4] = (float) Math.toRadians(-18 * sign);
-                out[5] = (float) Math.toRadians((12 + 30 * Math.sin(ticks * 2 * Math.PI / 11)) * -sign);
+                out[5] = (float) Math.toRadians((12 + (24 + 14 * a) * Math.sin(v.flap)) * -sign);
             }
             case BUZZ_LEFT, BUZZ_RIGHT -> {
                 float sign = p.anim == Anim.BUZZ_LEFT ? 1 : -1;
-                out[5] = (float) Math.toRadians((14 + 22 * Math.sin(ticks * 2 * Math.PI / 2.6)) * -sign);
+                out[5] = (float) Math.toRadians((14 + 22 * Math.sin(t * TAU / 2.6)) * -sign);
             }
             default -> {
             }
         }
-        if (p.bone == Bone.ROOT) {
-            // a pet floats: every part of it bobs and drifts the same way, so it stays in one piece
-            out[0] += (float) (Math.sin(ticks * 2 * Math.PI / 133) * 0.8 / 16);
-            out[1] += (float) (Math.sin(ticks * 2 * Math.PI / 52) * 1.3 / 16);
-            out[2] += (float) (Math.cos(ticks * 2 * Math.PI / 91) * 0.6 / 16);
+    }
+
+    /**
+     * The matrix (column after column, like JOML's) of part `index` of a pet in the pet's frame for this moment: its
+     * joint and animation, on top of its parent's. scratch: 6 floats.
+     */
+    public static void petMatrix(Item item, int index, Pets.View v, float[] out, float[] scratch) {
+        Part p = item.parts.get(index);
+        identity(out);
+        if (p.parent >= 0 && p.parent < index) {
+            Part q = item.parts.get(p.parent);
+            animatePet(item, q, v, scratch);
+            translate(out, q.px + scratch[0], q.py + scratch[1], q.pz + scratch[2]);
+            rotate(out, scratch[3], scratch[4], scratch[5]);
+            animatePet(item, p, v, scratch);
+            translate(out, p.px - q.px + scratch[0], p.py - q.py + scratch[1], p.pz - q.pz + scratch[2]);
+        } else {
+            animatePet(item, p, v, scratch);
+            translate(out, p.px + scratch[0], p.py + scratch[1], p.pz + scratch[2]);
+        }
+        rotate(out, scratch[3], scratch[4], scratch[5]);
+    }
+
+    private static void identity(float[] m) {
+        java.util.Arrays.fill(m, 0);
+        m[0] = m[5] = m[10] = m[15] = 1;
+    }
+
+    /** m = m · translation. */
+    private static void translate(float[] m, float x, float y, float z) {
+        for (int r = 0; r < 4; r++) m[12 + r] += m[r] * x + m[4 + r] * y + m[8 + r] * z;
+    }
+
+    /** m = m · Rz · Ry · Rx (the order of the game's model parts). */
+    private static void rotate(float[] m, float rx, float ry, float rz) {
+        if (rx == 0 && ry == 0 && rz == 0) return;
+        float[][] cols = {turn(1, 0, 0, rx, ry, rz), turn(0, 1, 0, rx, ry, rz), turn(0, 0, 1, rx, ry, rz)};
+        float[] old = java.util.Arrays.copyOf(m, 12);
+        for (int j = 0; j < 3; j++) {
+            for (int r = 0; r < 4; r++) m[j * 4 + r] = old[r] * cols[j][0] + old[4 + r] * cols[j][1] + old[8 + r] * cols[j][2];
         }
     }
 
@@ -265,15 +402,18 @@ public final class Cosmetics {
             for (JsonElement pe : o.getAsJsonArray("parts")) {
                 Part part = part(pe.getAsJsonObject(), density, tw, th);
                 Part last = parts.isEmpty() ? null : parts.get(parts.size() - 1);
-                // parts that hang at the same place and move together become one (the halo's ring is one draw, not twelve)
-                if (last != null && last.bone == part.bone && last.anim == part.anim && last.px == part.px && last.py == part.py && last.pz == part.pz) {
+                // parts that hang at the same place and move together become one (the halo's ring is one draw, not
+                // twelve) – not a pet's: their parents are counted by place in the list
+                if (last != null && part.bone != Bone.PET && last.bone == part.bone && last.anim == part.anim && last.px == part.px && last.py == part.py && last.pz == part.pz) {
                     float[] both = java.util.Arrays.copyOf(last.quads, last.quads.length + part.quads.length);
                     System.arraycopy(part.quads, 0, both, last.quads.length, part.quads.length);
-                    parts.set(parts.size() - 1, new Part(part.bone, part.px, part.py, part.pz, part.anim, both));
+                    parts.set(parts.size() - 1, new Part(part.bone, part.px, part.py, part.pz, part.anim, -1, both));
                 } else parts.add(part);
             }
             String id = o.get("id").getAsString();
-            items.put(id, new Item(id, o.get("slot").getAsString(), o.has("glow") && o.get("glow").getAsBoolean(), Collections.unmodifiableList(parts)));
+            boolean walks = "walk".equals(text(o, "move"));
+            float hover = o.has("hover") ? o.get("hover").getAsFloat() : 1.5f;
+            items.put(id, new Item(id, o.get("slot").getAsString(), o.has("glow") && o.get("glow").getAsBoolean(), Collections.unmodifiableList(parts), walks, hover));
         }
         return new Catalog(Collections.unmodifiableMap(items), Collections.unmodifiableMap(capes));
     }
@@ -286,8 +426,13 @@ public final class Cosmetics {
             case "flapL" -> Anim.FLAP_LEFT;
             case "flapR" -> Anim.FLAP_RIGHT;
             case "bob" -> Anim.BOB;
-            case "look" -> Anim.LOOK;
-            case "wag" -> Anim.WAG;
+            case "body" -> Anim.BODY;
+            case "head" -> Anim.HEAD;
+            case "tail" -> Anim.TAIL;
+            case "legFL" -> Anim.LEG_FL;
+            case "legFR" -> Anim.LEG_FR;
+            case "legBL" -> Anim.LEG_BL;
+            case "legBR" -> Anim.LEG_BR;
             case "beatL" -> Anim.BEAT_LEFT;
             case "beatR" -> Anim.BEAT_RIGHT;
             case "buzzL" -> Anim.BUZZ_LEFT;
@@ -322,10 +467,11 @@ public final class Cosmetics {
         }
         Bone bone = switch (o.get("bone").getAsString()) {
             case "head" -> Bone.HEAD;
-            case "root" -> Bone.ROOT;
+            case "pet" -> Bone.PET;
             default -> Bone.BODY;
         };
-        return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, data);
+        int parent = o.has("parent") ? o.get("parent").getAsInt() : -1;
+        return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, parent, data);
     }
 
     /** Rotates like Minecraft's model parts: x first, then y, then z (R = Rz·Ry·Rx). */

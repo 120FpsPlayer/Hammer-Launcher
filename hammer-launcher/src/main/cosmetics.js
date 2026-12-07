@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Dodatki na postać (Hammer+) – wings, a halo, hats and a pet (a small voxel friend floating by the right shoulder)
+ * Dodatki na postać (Hammer+) – wings, a halo, hats and a pet (a small voxel friend that follows the player in the game)
  * Hammer Client draws on and next to the player model. The list and the flat pictures for the tiles and the skin
  * preview ship with the launcher (src/renderer/assets/cosmetics: cosmetics.json = [{ id, slot, name, nameEn, front,
  * back }] and <id>-front.png / <id>-back.png, drawn by hammer-client/tools/gen_cosmetics.py together with the mod's
@@ -19,7 +19,7 @@ const KEYS = { wings: 'cosmeticWings', halo: 'cosmeticHalo', hat: 'cosmeticHat',
 
 /**
  * Where a flat picture goes on the skin preview: { x, y, w, h (skin pixels), under } – null when it is not usable. The
- * figure is x 0–16; a pet floats beside it (left of it from the front, right of it from behind), so x reaches -12…26.
+ * figure is x 0–16; a pet stands or floats beside it (left of it from the front, right of it from behind), so x reaches -12…26.
  */
 function place(p) {
   const ok = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;

@@ -97,7 +97,7 @@ function supports(instance, client = NONE) {
  *         everybody, the others and "custom" (config/hammerclient/cape.png) with Hammer+ (the mod checks again),
  *   api:  the shop API the mod asks about other players' capes ("" = none),
  *   cosmetics: { wings, halo, hat, pet } – Dodatki na postać (Hammer+, the services decide; the mod checks Hammer+
- *         again); pet: the little friend by the right shoulder ("" = none). Only there when something is worn, so
+ *         again); pet: the little friend that follows the player ("" = none). Only there when something is worn, so
  *         the file stays as it was for everybody else.
  *   season: "christmas" – the festive main menu (Hammer Client 2.5+: snow, the hat on the logo). Only there while the
  *         shop's „Motyw sezonowy” is on and the player has not turned „Motyw świąteczny” off in the launcher.

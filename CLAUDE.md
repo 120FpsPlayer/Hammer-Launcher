@@ -20,8 +20,9 @@ AI panel („Jarvis”) begins with nothing else.
   title in the HUD editor, block outline, hit colour, hands, particles, crosshair editor, chat tabs and stacking,
   shulker / map preview, chat waypoints, profile per server, minimap, friends in the game, text fields on 26.3, every
   key changeable in the panel (Ustawienia → Klawisze, „Wszystkie klawisze gry”), an X that closes the panel, no Shop
-  and no „od HammerShop” in the main menu (Discord + Wyjdź only), aura in the menu and panel, Hammer+ pets beside
-  the shoulder (Lisek, Smoczek, Duszek, Pszczółka, Młotek – picked on the launcher's Skórka page) and Hammer+ emotes
+  and no „od HammerShop” in the main menu (Discord + Wyjdź only), aura in the menu and panel, Hammer+ pets that
+  follow the player through the world (Lisek walks on the ground – trots, hops onto blocks, swims, sits; Smoczek,
+  Duszek, Pszczółka, Młotek fly by the head; picked on the launcher's Skórka page) and Hammer+ emotes
   (the emote wheel under H or 1–8: 8 emotes with 3D figures, seen by other Hammer Client players); more
   „aura” on the Graj screen (a light running round the banner, a halo behind the floating hammer, a shine on GRAJ, warm
   light behind the pages).

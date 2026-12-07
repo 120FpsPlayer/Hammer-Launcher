@@ -170,8 +170,9 @@
       };
       const front = lookFor('front');
       const back = lookFor('back');
-      // A pet floats beside the figure – left of it from the front, right of it from behind – so both pictures get
-      // wider: the figures are drawn a little smaller (in whole skin pixels, still sharp) to keep the pair in the card.
+      // A pet goes beside the figure (the fox by its foot, a flyer by its shoulder) – left of it from the front, right
+      // of it from behind – so both pictures get wider: the figures are drawn a little smaller (in whole skin pixels,
+      // still sharp) to keep the pair in the card.
       const cols = [front, back].map(HS.lookRoom).reduce((n, room) => n + 18 + room.left + room.right, 0);
       const wide = cols > 36;
       const unit = wide ? Math.max(4, Math.min(8, Math.floor(STAGE_FIT / cols))) : 8;
@@ -475,7 +476,7 @@
         row('hat', 'Czapka', 'Bez czapki'),
         row('pet', 'Zwierzak', 'Bez zwierzaka'),
         lookNote ? h('p.cloud-note', icon('info'), lookNote) : null,
-        h('p.hint', { style: { marginTop: '12px' } }, plus ? 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Skrzydła machają, a zwierzak unosi się przy Twoim prawym ramieniu.' : 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Dodatki odblokujesz z Hammer+.'),
+        h('p.hint', { style: { marginTop: '12px' } }, plus ? 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Skrzydła machają, Lisek chodzi za Tobą po ziemi, a pozostałe zwierzaki latają przy Twojej głowie.' : 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Dodatki odblokujesz z Hammer+.'),
       );
     }
 

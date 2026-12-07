@@ -61,7 +61,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticWings: '', // Dodatki na postać (Hammer Client): wings from cosmetics.json ('' = none)
   cosmeticHalo: false, // … the halo
   cosmeticHat: '', // … a hat ('' = none)
-  cosmeticPet: '', // … a pet floating by the right shoulder ('' = none)
+  cosmeticPet: '', // … a pet that follows the player – the fox walks, the others fly ('' = none)
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
   // Motywy launchera: the colours of the whole window and a moving background behind it (src/renderer/js/themes.js)
   theme: 'default', // default (the look above: accent + heroStyle) | nether | end | ocean | cherry | deepdark – Hammer+

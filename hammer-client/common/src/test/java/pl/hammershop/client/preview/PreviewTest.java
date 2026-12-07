@@ -742,17 +742,27 @@ class PreviewTest {
         cfg.pet = "crown";
         assertEquals(null, Hammer.look(me, true).pet(), "a hat is not a pet");
         cfg.pet = "babydragon";
-        // every pet is in the catalogue: on the model's root (beside the shoulder), floating
+        // every pet is in the catalogue, in its own frame: the fox walks (its legs hang on its body), the rest fly
         for (String pet : new String[] {"fox", "babydragon", "ghost", "bee", "minihammer"}) {
             var item = pl.hammershop.client.core.Cosmetics.item(pet);
             assertNotNull(item, pet);
             assertEquals(pl.hammershop.client.core.Cosmetics.PET, item.slot);
-            for (var part : item.parts) assertEquals(pl.hammershop.client.core.Cosmetics.Bone.ROOT, part.bone, pet);
+            assertEquals(pet.equals("fox"), item.walks, pet);
+            for (int i = 0; i < item.parts.size(); i++) {
+                var part = item.parts.get(i);
+                assertEquals(pl.hammershop.client.core.Cosmetics.Bone.PET, part.bone, pet);
+                assertTrue(part.parent < i, pet + ": a parent comes first");
+            }
+            var still = new pl.hammershop.client.core.Pets.View();
+            var later = new pl.hammershop.client.core.Pets.View();
+            later.ticks = 13.7f;
+            later.phase = 1.3f;
+            later.amount = 1;
             float[] a = new float[6];
             float[] b = new float[6];
-            pl.hammershop.client.core.Cosmetics.animate(item.parts.get(0), 0, 0, a);
-            pl.hammershop.client.core.Cosmetics.animate(item.parts.get(0), 13, 0, b);
-            assertNotEquals(a[1], b[1], pet + " floats up and down");
+            pl.hammershop.client.core.Cosmetics.animatePet(item, item.parts.get(item.parts.size() - 1), still, a);
+            pl.hammershop.client.core.Cosmetics.animatePet(item, item.parts.get(item.parts.size() - 1), later, b);
+            assertFalse(java.util.Arrays.equals(a, b), pet + " moves");
         }
         ModMenuScreen scrolled = settingsTab();
         for (String field : new String[] {"scroll", "scrollTarget"}) {

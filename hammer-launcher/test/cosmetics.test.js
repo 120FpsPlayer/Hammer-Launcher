@@ -81,10 +81,11 @@ test('the list: wings, a halo, hats and pets from cosmetics.json – the picture
       const place = c[view];
       assert.ok(place && [place.x, place.y, place.w, place.h].every(Number.isFinite), `${c.id} ${view}: where it goes on the figure`);
       if (c.slot === 'pet') {
-        // a pet floats beside the right shoulder: left of the figure from the front, right of it from behind – the
-        // preview widens on that side (at most 14 skin pixels)
-        assert.ok(view === 'front' ? place.x >= -15 && place.x + place.w <= 4 : place.x >= 12 && place.x + place.w <= 31, `${c.id} ${view} floats beside the figure`);
-        assert.ok(place.y >= -9 && place.y + place.h <= 20, `${c.id} ${view}: by the shoulder`);
+        // a pet goes beside the figure on its right: left of it from the front, right of it from behind – the preview
+        // widens on that side (at most 14 skin pixels); the fox stands by the foot, the others fly by the shoulder
+        assert.ok(view === 'front' ? place.x >= -15 && place.x + place.w <= 4 : place.x >= 12 && place.x + place.w <= 31, `${c.id} ${view} beside the figure`);
+        if (c.id === 'fox') assert.ok(place.y >= 14 && Math.abs(place.y + place.h - 32) < 0.01, `${c.id} ${view}: on the ground by the foot`);
+        else assert.ok(place.y >= -9 && place.y + place.h <= 20, `${c.id} ${view}: by the shoulder`);
       } else {
         // the skin preview has 8 skin pixels of room above the head and one on each side
         assert.ok(place.x >= -1 && place.x + place.w <= 17 && place.y >= -9, `${c.id} ${view} fits the preview`);
@@ -183,7 +184,7 @@ test('when Hammer+ ends the cosmetics and the moving cape count as none – the 
   assert.deepEqual([launcherFile().cape, launcherFile().cosmetics], ['sparks', { wings: 'dragon', halo: false, hat: 'santa', pet: '' }]);
 });
 
-test('the pet (Hammer+): one of five floats by the shoulder – the game gets cosmetics.pet, the shop shows it to others', async () => {
+test('the pet (Hammer+): one of five follows the player – the game gets cosmetics.pet, the shop shows it to others', async () => {
   const { s, shop, play, launcherFile } = setup({ plus: true });
   // A pet alone is enough for the shop and the game to hear about the cosmetics.
   let res = await s.plus.setCosmetic('pet', 'fox');

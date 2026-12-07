@@ -391,58 +391,83 @@ ITEMS = {
 }
 
 
-# ───────────── pets (Hammer+): a little friend floating next to the player's shoulder ─────────────
-# A pet hangs on the model's root (bone "root": it turns with the body, not with the head) and floats up and down by
-# itself (every root part gets the same hover in the mod, so the parts stay together). Its parts are given in pet
-# pixels – half a model pixel, finer than the player – around the pet's middle PET; each part turns at its joint:
-#   look          – the head (or the whole pet) looks around now and then
-#   wag           – a tail wags
-#   beatL / beatR – small wings beat (a dragon's)
-#   buzzL / buzzR – tiny wings buzz very fast (a bee's)
-PET = (-11.5, -5.5, 2.5)  # beside the right shoulder, at head height, a little behind
+# ───────────── pets (Hammer+): a little friend that follows its player through the world ─────────────
+# A pet lives in its own frame (bone "pet"): the mod moves it through the world by itself (Pets.java) – the fox walks
+# on the ground beside its player, the others fly next to the player's head. The frame's origin is the ground under the
+# pet's middle for a walker and the pet's middle for a flyer; y grows downwards and the pet looks towards -z, like
+# Minecraft's own models. Parts are given in pet pixels (PS model pixels) at their joints, all in the pet's frame; a part
+# with a parent (the index of an earlier part) hangs on it – legs, head, tail and wings on the body – and moves with it.
+# What each part does (anim):
+#   body                         – bobs while walking, sits down, leans into a jump or into fast flight
+#   head                         – looks around while the pet stands still, stays level when the body leans
+#   tail                         – wags (faster while walking), lies down while the pet sits
+#   legFL / legFR / legBL / legBR – a trot (the diagonal pairs together), tucked up in a jump, folded while sitting,
+#                                  paddling in water; a flyer's legs hang down and trail behind in fast flight
+#   beatL / beatR                – wings that beat faster the faster the pet flies (a dragon's)
+#   buzzL / buzzR                – tiny wings that buzz all the time (a bee's)
 PS = 0.5
+# where the launcher's pictures put a pet next to the figure (player model pixels: the root is at the neck, the feet
+# at y 24): a walker on the ground by the right foot, a flyer by the right shoulder at head height
+PICTURE_WALK = (-14, 24, 4)
+PICTURE_FLY = (-11.5, -5.5, 2.5)
 
 
-def pet_part(joint, boxes, anim='', rot=None):
-    part = {'bone': 'root', 'pivot': [round(PET[i] + joint[i] * PS, 4) for i in range(3)], 'scale': PS, 'anim': anim, 'boxes': boxes}
+def pet_part(joint, boxes, anim, parent=-1, rot=None):
+    part = {'bone': 'pet', 'pivot': [round(j * PS, 4) for j in joint], 'scale': PS, 'anim': anim, 'parent': parent, 'boxes': boxes}
     if rot:
         part['rot'] = rot
     return part
 
 
-def legs(y, front, back, size=(2, 2, 2), tex='leg'):
-    return [box((x, y, z), size, tex) for z in (front, back) for x in (-3, 3 - size[0])]
+def leg(joint, anim, size=(2, 4, 2), tex='leg'):
+    return pet_part(joint, [box((-size[0] / 2, 0, -size[2] / 2), size, tex)], anim, 0)
 
 
 PETS = {
-    'fox': {'name': 'Lisek', 'nameEn': 'Fox', 'parts': [
-        pet_part((0, 0, 0), [box((-3, -2, -4), (6, 5, 8), 'body')] + legs(3, -4, 2)),
-        pet_part((0, -1, -4), [box((-4, -6, -5), (8, 7, 6), 'head'), box((-2, -2, -7), (4, 2, 2), 'snout'),
-                                box((-4, -9, -3), (2, 3, 1), 'ear'), box((2, -9, -3), (2, 3, 1), 'ear')], 'look'),
-        pet_part((0, -1, 4), [box((-2, -2, 0), (4, 4, 5), 'tail'), box((-2, -2, 5), (4, 4, 2), 'tailtip')], 'wag', rot=[24, 0, 0]),
+    # the fox trots on the ground: legs 4 pet pixels long under a body 5 high; it sits down when its player stands still
+    'fox': {'name': 'Lisek', 'nameEn': 'Fox', 'move': 'walk', 'parts': [
+        pet_part((0, -5, -3.5), [box((-3, -4, -1.5), (6, 5, 9), 'body')], 'body'),
+        pet_part((0, -8, -4.5), [box((-4, -5.5, -5.5), (8, 7, 6), 'head'), box((-2, -1.5, -7.5), (4, 2, 2), 'snout'),
+                                 box((-4, -8.5, -3.5), (2, 3, 1), 'ear'), box((2, -8.5, -3.5), (2, 3, 1), 'ear')], 'head', 0),
+        pet_part((0, -7.5, 4), [box((-2, -2, 0), (4, 4, 6), 'tail'), box((-2, -2, 6), (4, 4, 2), 'tailtip')], 'tail', 0, rot=[14, 0, 0]),
+        leg((2, -4, -3.5), 'legFL'), leg((-2, -4, -3.5), 'legFR'), leg((2, -4, 2.5), 'legBL'), leg((-2, -4, 2.5), 'legBR'),
     ]},
-    'babydragon': {'name': 'Smoczek', 'nameEn': 'Baby dragon', 'parts': [
-        pet_part((0, 0, 0), [box((-3, -3, -3), (6, 6, 7), 'body'), box((-0.5, -4, -1), (1, 1, 1), 'spike'), box((-0.5, -4, 1.5), (1, 1, 1), 'spike')] + legs(3, -3, 2)),
-        pet_part((0, -2, -3), [box((-3, -6, -5), (6, 5, 5), 'head'), box((-2, -4, -8), (4, 3, 3), 'snout'),
-                                box((-3, -9, -2), (1, 3, 1), 'horn'), box((2, -9, -2), (1, 3, 1), 'horn')], 'look'),
-        pet_part((3, -2, 0), [box((0, -6, 0), (7, 6, 0), 'wing')], 'beatL'),
-        pet_part((-3, -2, 0), [box((-7, -6, 0), (7, 6, 0), 'wing', mirror=True)], 'beatR'),
-        pet_part((0, 1, 4), [box((-1.5, -1.5, 0), (3, 3, 5), 'tail'), box((-1, -1, 5), (2, 2, 2), 'spike')], 'wag', rot=[18, 0, 0]),
+    'babydragon': {'name': 'Smoczek', 'nameEn': 'Baby dragon', 'move': 'fly', 'hover': 1.5, 'parts': [
+        pet_part((0, 0, 0), [box((-3, -3, -3), (6, 6, 7), 'body'), box((-0.5, -4, -1), (1, 1, 1), 'spike'), box((-0.5, -4, 1.5), (1, 1, 1), 'spike')], 'body'),
+        pet_part((0, -2, -3), [box((-3, -5, -4), (6, 5, 5), 'head'), box((-2, -3, -7), (4, 3, 3), 'snout'),
+                               box((-3, -8, -1), (1, 3, 1), 'horn'), box((2, -8, -1), (1, 3, 1), 'horn')], 'head', 0),
+        pet_part((3, -2, 0), [box((0, -6, 0), (7, 6, 0), 'wing')], 'beatL', 0),
+        pet_part((-3, -2, 0), [box((-7, -6, 0), (7, 6, 0), 'wing', mirror=True)], 'beatR', 0),
+        pet_part((0, 1, 4), [box((-1.5, -1.5, 0), (3, 3, 5), 'tail'), box((-1, -1, 5), (2, 2, 2), 'spike')], 'tail', 0, rot=[18, 0, 0]),
+        leg((2, 3, -2), 'legFL', (2, 2, 2)), leg((-2, 3, -2), 'legFR', (2, 2, 2)), leg((2, 3, 3), 'legBL', (2, 2, 2)), leg((-2, 3, 3), 'legBR', (2, 2, 2)),
     ]},
-    'ghost': {'name': 'Duszek', 'nameEn': 'Ghost', 'glow': True, 'parts': [
-        pet_part((0, 0, 0), [box((-4, -5, -4), (8, 9, 8), 'body'), box((-6, 0, -1), (2, 2, 2), 'arm'), box((4, 0, -1), (2, 2, 2), 'arm')], 'look'),
+    'ghost': {'name': 'Duszek', 'nameEn': 'Ghost', 'move': 'fly', 'hover': 1.55, 'glow': True, 'parts': [
+        pet_part((0, 0, 0), [box((-4, -5, -4), (8, 9, 8), 'body'), box((-6, 0, -1), (2, 2, 2), 'arm'), box((4, 0, -1), (2, 2, 2), 'arm')], 'body'),
     ]},
-    'bee': {'name': 'Pszczółka', 'nameEn': 'Bee', 'parts': [
+    'bee': {'name': 'Pszczółka', 'nameEn': 'Bee', 'move': 'fly', 'hover': 1.4, 'parts': [
         pet_part((0, 0, 0), [box((-3, -3, -4), (6, 6, 8), 'body'), box((-0.5, 0, 4), (1, 1, 2), 'sting'),
-                              box((-2, -6, -4), (1, 3, 1), 'feeler'), box((1, -6, -4), (1, 3, 1), 'feeler')] + legs(3, -2, 1, (1, 2, 1))),
-        pet_part((1, -3, 0), [box((0, 0, -2), (6, 0, 4), 'wing')], 'buzzL'),
-        pet_part((-1, -3, 0), [box((-6, 0, -2), (6, 0, 4), 'wing', mirror=True)], 'buzzR'),
+                             box((-2, -6, -4), (1, 3, 1), 'feeler'), box((1, -6, -4), (1, 3, 1), 'feeler')]
+                 + [box((x, 3, z), (1, 2, 1), 'leg') for z in (-2, 1) for x in (-3, 2)], 'body'),
+        pet_part((1, -3, 0), [box((0, 0, -2), (6, 0, 4), 'wing')], 'buzzL', 0),
+        pet_part((-1, -3, 0), [box((-6, 0, -2), (6, 0, 4), 'wing', mirror=True)], 'buzzR', 0),
     ]},
-    'minihammer': {'name': 'Młotek', 'nameEn': 'Little hammer', 'parts': [
+    'minihammer': {'name': 'Młotek', 'nameEn': 'Little hammer', 'move': 'fly', 'hover': 1.45, 'parts': [
         pet_part((0, 0, 0), [box((-5, -5, -3), (10, 6, 6), 'head'), box((-1.5, 1, -1.5), (3, 1, 3), 'collar'),
-                              box((-1, 2, -1), (2, 6, 2), 'handle'), box((-1.5, 7, -1.5), (3, 3, 3), 'grip')], 'look'),
+                             box((-1, 2, -1), (2, 6, 2), 'handle'), box((-1.5, 7, -1.5), (3, 3, 3), 'grip')], 'body'),
     ]},
 }
+
+
+def scaled(pet, k):
+    """The same pet k times bigger (joints and boxes together)."""
+    for part in pet['parts']:
+        part['pivot'] = [round(v * k, 4) for v in part['pivot']]
+        part['scale'] = round(part['scale'] * k, 4)
+    return pet
+
+
+# the fox on the ground next to a player looked too small at the flyers' size: up to the knee now
+scaled(PETS['fox'], 1.2)
 for _pid, _pet in PETS.items():
     ITEMS[_pid] = {'slot': 'pet', 'density': 1, **_pet}
 
@@ -800,12 +825,13 @@ def project_hat(item, tex, areas, view):
 
 
 def project_pet(item, tex, areas, view):
-    """A pet seen straight from the front or from behind, where it floats next to the figure (its parts at rest)."""
+    """A pet seen straight from the front or from behind next to the figure (its parts at rest): a walker by the foot, a flyer by the shoulder."""
     k = item['density']
+    anchor = PICTURE_WALK if item.get('move') == 'walk' else PICTURE_FLY
     boxes = []
     for part in item['parts']:
         s = part['scale']
-        px_, py_, pz_ = part['pivot']
+        px_, py_, pz_ = (part['pivot'][i] + anchor[i] for i in range(3))
         for b in part['boxes']:
             (ox, oy, oz), (w, h, d), g = b['origin'], b['size'], b['inflate']
             corners = [(x, y, z) for x in (ox - g, ox + w + g) for y in (oy - g, oy + h + g) for z in (oz - g, oz + d + g)]
@@ -904,8 +930,16 @@ def main():
             for b in p['boxes']:
                 u, v = areas[b['tex']]['uv']
                 boxes.append({'origin': [round(c, 4) for c in b['origin']], 'size': b['size'], 'uv': [u, v], 'inflate': b['inflate'], 'mirror': b['mirror']})
-            parts.append({'bone': p['bone'], 'pivot': p['pivot'], 'rot': p.get('rot', [0, 0, 0]), 'scale': p.get('scale', 1), 'anim': p.get('anim', ''), 'boxes': boxes})
-        mod_items.append({'id': iid, 'slot': item['slot'], 'texture': [tw, th], 'density': item['density'], 'glow': item.get('glow', False), 'parts': parts})
+            part = {'bone': p['bone'], 'pivot': p['pivot'], 'rot': p.get('rot', [0, 0, 0]), 'scale': p.get('scale', 1), 'anim': p.get('anim', ''), 'boxes': boxes}
+            if p.get('parent', -1) >= 0:
+                part['parent'] = p['parent']
+            parts.append(part)
+        entry = {'id': iid, 'slot': item['slot'], 'texture': [tw, th], 'density': item['density'], 'glow': item.get('glow', False), 'parts': parts}
+        if item['slot'] == 'pet':
+            entry['move'] = item['move']
+            if item['move'] == 'fly':
+                entry['hover'] = item['hover']
+        mod_items.append(entry)
         entry = {'id': iid, 'slot': item['slot'], 'name': item['name'], 'nameEn': item['nameEn']}
         if item['slot'] == 'hat':
             for view in ('front', 'back'):
