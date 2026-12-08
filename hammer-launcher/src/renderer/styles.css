@@ -654,9 +654,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .plus-page .set-row{flex-direction:column;align-items:flex-start;gap:10px}
 .plus-page .set-row .ctl{justify-content:flex-start}
 .code-row{display:flex;gap:8px}
-.plus-role{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:9px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--discord) 40%,transparent);background:linear-gradient(120deg,color-mix(in srgb,var(--discord) 16%,transparent),transparent 70%);box-shadow:0 0 18px color-mix(in srgb,var(--discord) 14%,transparent)}
-.plus-role>.i{width:18px;height:18px;color:var(--discord2);flex:none;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--discord) 60%,transparent))}
-.plus-role p{margin:0;font-size:12.5px;line-height:1.45;min-width:0}
 .input.code{flex:1;min-width:0;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
 .cloud-note{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:9px 11px;border-radius:var(--r2);background:rgba(124,196,255,.07);border:1px solid rgba(124,196,255,.22);color:var(--muted);font-size:12.5px}
 .cloud-note svg.i{color:var(--info);margin-top:3px}

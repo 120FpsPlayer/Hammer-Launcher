@@ -712,7 +712,6 @@ if (!app.requestSingleInstanceLock()) {
     handle('plus:renew', () => s().plus.renew());
     handle('plus:activate', (code) => s().plus.activate(code));
     handle('plus:remove', () => s().plus.remove());
-    handle('plus:role', (check) => s().plus.role(check === true));
     // (await: readText answers at once in older Electron and with a promise in newer ones)
     handle('plus:paste', async () => String((await clipboard.readText()) ?? '').trim().slice(0, 2000));
     handle('plus:capes', () => s().plus.capes());

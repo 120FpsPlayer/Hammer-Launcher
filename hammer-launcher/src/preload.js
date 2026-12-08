@@ -180,7 +180,6 @@ const api = {
     renew: () => call('plus:renew'),
     activate: (code) => call('plus:activate', code),
     remove: () => call('plus:remove'),
-    role: (check) => call('plus:role', check === true),
     paste: () => call('plus:paste'),
     capes: () => call('plus:capes'),
     setCape: (id) => call('plus:cape', id),

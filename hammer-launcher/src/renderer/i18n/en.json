@@ -785,12 +785,6 @@
     "Ruchome peleryny Płomień, Iskry, Fale, Zorza i Galaktyka, a do tego skrzydła, aureole i czapki. Widzą je gracze z Hammer Client na serwerach premium.": "The moving capes Flame, Sparks, Waves, Aurora and Galaxy, plus wings, halos and hats. Players with Hammer Client see them on premium (online-mode) servers.",
     "Zaprojektuj własną pelerynę: wzór, dowolne kolory, znak (młotek, korona, płomień…) i obszycie. Widzą ją gracze z Hammer Client na serwerach premium.": "Design your own cape: a pattern, any colours, an emblem (hammer, crown, flame…) and a trim. Players with Hammer Client see it on premium (online-mode) servers.",
     "Ranga na Discordzie": "Discord role",
-    "Masz rangę 💎 Hammer+ na naszym Discordzie. Zostaje, dopóki działa Twój kod.": "You have the 💎 Hammer+ role on our Discord. It stays for as long as your code works.",
-    "Dołącz do naszego Discorda – ranga 💎 Hammer+ czeka na Ciebie, dostaniesz ją zaraz po wejściu.": "Join our Discord – the 💎 Hammer+ role is waiting for you, you get it right after you join.",
-    "Nie udało się pobrać zaproszenia na Discorda. Spróbuj za chwilę.": "Could not get the Discord invite. Try again in a moment.",
-    "Sprawdź ponownie": "Check again",
-    "Nadal nie widzimy aplikacji Discord – uruchom ją, zaloguj się i spróbuj jeszcze raz.": "We still cannot see the Discord app – start it, sign in and try again.",
-    "Włącz aplikację Discord na tym komputerze, a dostaniesz rangę 💎 Hammer+ na naszym serwerze.": "Start the Discord app on this computer and you get the 💎 Hammer+ role on our server.",
     "Ranga 💎 Hammer+ na naszym serwerze Discord – dopóki masz Hammer+.": "The 💎 Hammer+ role on our Discord server – for as long as you have Hammer+.",
     "Dodatki na postać": "Player cosmetics",
     "Bez dodatków": "No cosmetics",
@@ -1949,7 +1943,6 @@
     "niedziela": "Sunday"
   },
   "patterns": [
-    { "re": "^Masz rangę 💎 Hammer\\+ na naszym Discordzie \\(konto (.+)\\)\\. Zostaje, dopóki działa Twój kod\\.$", "en": "You have the 💎 Hammer+ role on our Discord (account $1). It stays for as long as your code works." },
     { "re": "^Kolor #(.+)$", "en": "Colour #$1" },
     { "re": "^Dowolny kolor – teraz #(.+)$", "en": "Any colour – now #$1" },
     { "re": "^Konkurs: (.*)$", "en": "Contest: $1" },

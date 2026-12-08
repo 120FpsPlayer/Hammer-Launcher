@@ -136,11 +136,6 @@
   }
   HS.setPlus = setPlus;
   api.on('plus:status', setPlus);
-  // The 💎 Hammer+ role on our Discord – what the shop answered last (services.js reportPlus); the Hammer+ page shows it.
-  api.on('plus:role', (r) => {
-    state.plusRole = r;
-    if (current === 'plus') HS.refreshView();
-  });
   /** A longer Hammer+ code (a renewal or a referral reward) is picked up from the shop by itself. */
   async function refreshPlus() {
     const res = await api.plus.renew?.().catch(() => null);
