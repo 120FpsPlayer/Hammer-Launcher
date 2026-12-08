@@ -906,7 +906,7 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .cdz-tile.on small{color:var(--gold2)}
 .cdz-tiles+.cdz-colors{margin-top:12px}
 .cdz-colors{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:9px 10px}
-.cdz-lbl{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.cdz-lbl{font-size:12px;font-weight:700;line-height:1.2;color:var(--muted)}
 .cdz-swatches{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .cdz-swatch{width:22px;height:22px;border-radius:7px;background:var(--c);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px rgba(255,255,255,.28),inset 0 -2px rgba(0,0,0,.25),0 2px 5px rgba(0,0,0,.3);transition:transform .12s,box-shadow .12s}
 .cdz-swatch:hover{transform:scale(1.13)}

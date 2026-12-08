@@ -1826,7 +1826,8 @@
   "contexts": [
     { "in": ".skin-page", "strings": { "Zestawy": "Outfits" } },
     { "in": ".plus-page", "strings": { "Zestawy": "Outfits" } },
-    { "in": ".discord-mini", "strings": { "Dołącz do Discorda": "Join our Discord" } }
+    { "in": ".discord-mini", "strings": { "Dołącz do Discorda": "Join our Discord" } },
+    { "in": ".cdz", "strings": { "Młotek": "Hammer" } }
   ],
   "plurals": [
     { "pl": ["mod", "mody", "modów"], "en": ["mod", "mods"] },
@@ -2044,6 +2045,7 @@
     { "re": "^Ta wersja launchera \\((.*?)\\) nie jest już wspierana\\.$", "en": "This version of the launcher ($1) is no longer supported." },
     { "re": "^Nie udało się utworzyć instancji startowej: (.*?)$", "en": "Could not create the starter instance: $1", "as": { "1": "t" } },
     { "re": "^(\\d+) (?:peleryna|peleryny|peleryn) do wyboru$", "en": "$1 capes to choose from" },
+    { "re": "^(\\d+) do wyboru$", "en": "$1 to choose from" },
     { "re": "^Hammer\\+ jest aktywny bezterminowo na koncie (.+)\\.$", "en": "Hammer+ is active with no end date on the account $1." },
     { "re": "^Launcher pamięta (.*?) ostatnio noszonych skórek$", "en": "The launcher remembers the $1 most recently worn skins" },
     { "re": "^Nie udało się dodać modów wydajnościowych: (.*?)$", "en": "Could not add the performance mods: $1", "as": { "1": "t" } },
