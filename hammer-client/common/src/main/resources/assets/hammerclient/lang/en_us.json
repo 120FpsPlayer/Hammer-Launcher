@@ -85,6 +85,7 @@
   "hammerclient.key.hud": "Show / hide HUD",
   "hammerclient.key.waypoints": "Waypoints",
   "hammerclient.key.friends": "Friends",
+  "hammerclient.key.emotes": "Emotes",
   "hammerclient.settings.menu_background": "Menu background",
   "hammerclient.settings.hud_style": "HUD style",
   "hammerclient.settings.hud_scale": "Size of the whole HUD",

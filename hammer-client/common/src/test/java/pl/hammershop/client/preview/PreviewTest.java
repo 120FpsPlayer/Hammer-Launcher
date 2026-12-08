@@ -299,6 +299,23 @@ class PreviewTest {
         for (String id : pl.hammershop.client.core.Capes.KNOWN) assertTrue(pl.hammershop.client.core.Lang.has("cape." + id), id);
     }
 
+    /** Raw keys such as „key.emotes” in the panel: every Hammer key needs its text in both languages, and both files the same entries. */
+    @Test
+    void everyKeyHasATextInBothLanguages() throws Exception {
+        java.util.Map<String, java.util.Set<String>> files = new java.util.HashMap<>();
+        for (String lang : new String[] {"en_us", "pl_pl"}) {
+            try (var in = PreviewTest.class.getResourceAsStream("/assets/hammerclient/lang/" + lang + ".json")) {
+                assertNotNull(in, lang);
+                files.put(lang, com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().keySet());
+            }
+        }
+        assertEquals(files.get("en_us"), files.get("pl_pl"), "en_us.json and pl_pl.json have the same entries");
+        for (pl.hammershop.client.api.Keys k : pl.hammershop.client.api.Keys.values()) {
+            assertTrue(files.get("en_us").contains("hammerclient.key." + k.id), "the panel's text of key " + k.id);
+            assertTrue(files.get("en_us").contains(k.binding()), "the game's Controls text of key " + k.id);
+        }
+    }
+
     @Test
     void waypoints() throws Exception {
         var W = pl.hammershop.client.core.Waypoints.class;
