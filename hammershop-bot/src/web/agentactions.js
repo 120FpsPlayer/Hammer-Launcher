@@ -196,8 +196,13 @@ function prepare(name, input, ctx) {
       } catch {
         ahead = false;
       }
-      push(ctx, { type: 'release', fields: { file, version, notes: clip(input.co_nowego, 2000), blockmap, discord: Boolean(input.ogloszenie_discord), premiereLock: !p.locked && !p.openedAt && ahead, locked: p.locked } });
-      return READY(`Opublikuj wersję ${version}`) + (p.locked ? ' Pobieranie jest zablokowane do premiery – wersja trafi do zespołu i zainstalowanych launcherów, ogłoszenie na Discordzie poczeka na start.' : '');
+      const signed = Boolean(releases.signatureOf(file));
+      push(ctx, { type: 'release', fields: { file, version, notes: clip(input.co_nowego, 2000), blockmap, signed, discord: Boolean(input.ogloszenie_discord), premiereLock: !p.locked && !p.openedAt && ahead, locked: p.locked } });
+      return (
+        READY(`Opublikuj wersję ${version}`) +
+        (p.locked ? ' Pobieranie jest zablokowane do premiery – wersja trafi do zespołu i zainstalowanych launcherów, ogłoszenie na Discordzie poczeka na start.' : '') +
+        (!signed && releases.updateKey() ? ' Uwaga: ten instalator nie ma podpisu (.sig z GitHuba) – launchery, które sprawdzają podpis (od 1.0.2), nie zaktualizują się do niego. Podpisany instalator daje „Pobierz instalator z GitHuba”, gdy na GitHubie jest sekret UPDATE_SIGNING_KEY.' : '')
+      );
     }
 
     case 'aktualnosc': {

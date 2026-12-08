@@ -264,10 +264,11 @@ test('settings and config: the new keys have defaults and only take proper value
   assert.equal(sanitize({ newsSeenAt: 1762941000000 }).newsSeenAt, 1762941000000);
   assert.equal(sanitize({ newsSeenAt: -5 }).newsSeenAt, 0);
   assert.equal(sanitize({ newsSeenAt: 'kiedyś' }, { ...DEFAULT_SETTINGS, newsSeenAt: 7 }).newsSeenAt, 7);
-  // launcher.config.json: "beta" by default, the update keys empty.
+  // launcher.config.json: "beta" by default, the update keys empty; the shipped file carries the owner's update key.
   assert.deepEqual([DEFAULTS.channel, DEFAULTS.updateUrl, DEFAULTS.updatePublicKey], ['beta', '', '']);
   const shipped = loadConfig();
-  assert.deepEqual([shipped.channel, shipped.updateUrl, shipped.updatePublicKey], ['beta', '', '']);
+  assert.deepEqual([shipped.channel, shipped.updateUrl], ['beta', '']);
+  assert.equal(Buffer.from(shipped.updatePublicKey, 'base64').length, 32, 'an Ed25519 public key: only signed updates install');
   assert.equal(loadConfig('/nie/ma/takiego/pliku.json').channel, 'beta');
   assert.equal(newestAt([ITEM, OLD, { title: 'bez czasu' }, null]), ITEM.at);
   assert.equal(newestAt([]), 0);

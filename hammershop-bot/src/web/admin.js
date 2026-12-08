@@ -539,6 +539,8 @@ async function api(req, res, url, h) {
       if (saved.repeated) return h.send(res, 200, { name: saved.name, size: saved.size, done: true, republished: null });
       uploadSaid.delete(name);
       say(`gotowe (${mb(saved.size)})`);
+      // A .sig GitHub made for an earlier build of this name does not fit the uploaded one.
+      if (saved.name.endsWith('.exe')) require('node:fs').rmSync(releases.fileOf(`${saved.name}.sig`), { force: true });
       // A new build under the name of a published release: its record follows the file (an old signature no longer fits).
       const stale = store.releases().find((r) => r.file === saved.name);
       if (stale) await releases.publish({ ...stale, signature: null, makeCurrent: false });
@@ -548,7 +550,7 @@ async function api(req, res, url, h) {
     if (method === 'DELETE') {
       if (!releases.isFileName(name)) return h.fail(res, 400, 'Nieprawidłowa nazwa pliku.');
       if (store.releases().some((r) => r.file === name || r.blockmap === name)) return h.fail(res, 409, 'Ten plik należy do opublikowanej wersji – usuń wersję.');
-      require('node:fs').rmSync(releases.fileOf(name), { force: true });
+      releases.removeFile(name);
       return h.send(res, 200, { ok: true });
     }
     return h.fail(res, 405, 'Niedozwolona metoda');
@@ -752,7 +754,8 @@ async function api(req, res, url, h) {
       if (notes.length > MAX_NOTES) return h.fail(res, 400, `„Co nowego” może mieć najwyżej ${MAX_NOTES} znaków – tyle pokaże launcher (teraz ${notes.length}).`);
       const release = await releases.publish({
         version: line(body.version, 40), file: line(body.file, 160), blockmap: line(body.blockmap, 160) || null, notes,
-        minVersion: line(body.minVersion, 40) || null, signature: line(body.signature, 120) || null, by: user.id,
+        // no signature typed in: the one GitHub Actions made for this installer (brought by „Pobierz instalator z GitHuba”)
+        minVersion: line(body.minVersion, 40) || null, signature: line(body.signature, 120) || releases.signatureOf(line(body.file, 160)) || null, by: user.id,
       });
       // „Zablokuj do premiery” ticked on the form: the website's button waits from this very publish (the team still downloads)
       if (body.premiereLock && !store.getPremiere().locked) {

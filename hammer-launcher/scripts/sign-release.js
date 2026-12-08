@@ -4,7 +4,7 @@
  * Signs a launcher update, so that launchers with `updatePublicKey` in launcher.config.json install only what
  * the owner released (src/main/selfupdate.js checks it):
  *
- *   node scripts/sign-release.js <installer.exe> [--key <file>] [--version <x.y.z>] [--yml]
+ *   node scripts/sign-release.js <installer.exe> [--key <file>] [--version <x.y.z>] [--yml] [--check]
  *   node scripts/sign-release.js --new-key
  *
  * The signature is the base64 Ed25519 signature of the text "<version>\n<sha512>", where sha512 is the base64
@@ -122,7 +122,7 @@ function configuredPublicKey() {
   }
 }
 
-async function main(argv = process.argv.slice(2), { env = process.env, out = console.log } = {}) {
+async function main(argv = process.argv.slice(2), { env = process.env, out = console.log, configKey = configuredPublicKey } = {}) {
   const flag = (name) => argv.includes(name);
   const value = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null);
   if (flag('--new-key')) {
@@ -141,7 +141,7 @@ async function main(argv = process.argv.slice(2), { env = process.env, out = con
   }
   const files = argv.filter((a, i) => !a.startsWith('--') && !['--key', '--version'].includes(argv[i - 1]));
   if (files.length !== 1) {
-    out('Użycie:\n  node scripts/sign-release.js <instalator.exe> [--key <plik>] [--version <x.y.z>] [--yml]\n  node scripts/sign-release.js --new-key');
+    out('Użycie:\n  node scripts/sign-release.js <instalator.exe> [--key <plik>] [--version <x.y.z>] [--yml] [--check]\n  node scripts/sign-release.js --new-key');
     return 2;
   }
   const keyFile = value('--key');
@@ -159,8 +159,14 @@ async function main(argv = process.argv.slice(2), { env = process.env, out = con
     out(`SHA-512:   ${res.sha512}${res.yml?.matches ? '  (taka sama jak w latest.yml)' : ''}`);
     out(`Podpis:    ${res.signature}`);
     out(`Zapisano:  ${res.sigFile}${res.yml?.written ? ` oraz pole „signature” w ${res.yml.file}` : ''}`);
-    const configured = configuredPublicKey();
+    const configured = configKey();
     out(`Klucz publiczny tej pary: ${res.publicKey}${configured ? (configured === res.publicKey ? '  (ten sam co w launcher.config.json)' : '\nUWAGA: w launcher.config.json jest INNY updatePublicKey – launchery odrzucą ten podpis.') : '\n(w launcher.config.json updatePublicKey jest pusty – launcher nie sprawdza jeszcze podpisów)'}`);
+    // --check (CI): a signature the launchers would refuse is an error, and its .sig must not reach the artifact
+    if (flag('--check') && configured && configured !== res.publicKey) {
+      fs.rmSync(res.sigFile, { force: true });
+      out('Błąd: klucz prywatny nie pasuje do updatePublicKey z launcher.config.json – usunięto plik .sig. Wpisz w sekret UPDATE_SIGNING_KEY klucz prywatny z tej samej pary.');
+      return 1;
+    }
     return 0;
   } catch (err) {
     if (!(err instanceof SignError)) throw err;

@@ -288,12 +288,21 @@ test('a newer release with a signature and a required version; switching back; d
   const map = Buffer.from('blockmap-bytes');
   await admin('PUT', 'releases/file?name=Hammer-Launcher-Setup-2.6.1.exe', { raw: v2 });
   await admin('PUT', 'releases/file?name=Hammer-Launcher-Setup-2.6.1.exe.blockmap', { raw: map });
-  const signature = crypto.randomBytes(64).toString('base64');
+  // The owner's signing key (a test pair here): only a signature of this very file and version is accepted.
+  const owner = crypto.generateKeyPairSync('ed25519');
+  process.env.UPDATE_PUBLIC_KEY = owner.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
+  const signature = crypto.sign(null, Buffer.from(`2.6.1\n${sha512(v2)}`), owner.privateKey).toString('base64');
   assert.match((await admin('POST', 'releases', { body: { version: '2.6.1', file: 'Hammer-Launcher-Setup-2.6.1.exe', signature: 'krótki' } })).body.error, /Podpis/);
+  const stranger = crypto.randomBytes(64).toString('base64');
+  assert.match((await admin('POST', 'releases', { body: { version: '2.6.1', file: 'Hammer-Launcher-Setup-2.6.1.exe', signature: stranger } })).body.error, /Podpis nie pasuje/);
+  const otherFile = crypto.sign(null, Buffer.from(`2.6.1\n${sha512(Buffer.from('inny plik'))}`), owner.privateKey).toString('base64');
+  assert.match((await admin('POST', 'releases', { body: { version: '2.6.1', file: 'Hammer-Launcher-Setup-2.6.1.exe', signature: otherFile } })).body.error, /Podpis nie pasuje/, 'the owner\'s signature of another build');
   // A file of another release cannot be published under a second version.
   assert.match((await admin('POST', 'releases', { body: { version: '2.7.0', file: 'Hammer-Launcher-Setup-2.6.0.exe' } })).body.error, /należy już do wersji 2\.6\.0/);
   const pub = await admin('POST', 'releases', { body: { version: '2.6.1', file: 'Hammer-Launcher-Setup-2.6.1.exe', blockmap: 'Hammer-Launcher-Setup-2.6.1.exe.blockmap', minVersion: '2.6.0', signature, notes: "Poprawki. It's better." } });
   assert.equal(pub.status, 200, JSON.stringify(pub.body));
+  assert.equal(pub.body.release.signed, true);
+  delete process.env.UPDATE_PUBLIC_KEY;
   const yml = (await call('GET', '/updates/latest.yml')).body;
   assert.match(yml, /^version: 2\.6\.1\n/);
   assert.ok(yml.includes(`sha512: ${sha512(v2)}`));
@@ -604,4 +613,10 @@ test('the launcher page and the panel are their own pages; sign-in brings people
   assert.equal(signIn.landed, '/admin?connected=1');
   await signIn(MEMBER, 'https://evil.example');
   assert.equal(signIn.landed, '/?connected=1');
+});
+
+test('the bot checks release signatures with the same public key the launcher ships', () => {
+  const launcherConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'launcher.config.json'), 'utf8'));
+  assert.equal(releases.UPDATE_KEY, launcherConfig.updatePublicKey);
+  assert.ok(releases.updateKey(), 'a valid Ed25519 key');
 });

@@ -265,15 +265,21 @@ jobs:
             echo "::error::Spakowany launcher zakończył się zaraz po starcie."
             exit 1
           fi
-      # Signed releases (optional): with the secret UPDATE_SIGNING_KEY the installer gets a .sig next to it – its
-      # content goes into "Podpis wydania" in the website's admin panel (hammer-launcher/README.md → Aktualizacje launchera).
-      - name: Podpis wydania (jeśli ustawiono UPDATE_SIGNING_KEY)
+      # Signed releases: with the secret UPDATE_SIGNING_KEY the installer gets a .sig next to it. Hammer AI („Pobierz
+      # instalator z GitHuba”) brings it along and publishing puts it into latest.yml (hammer-launcher/README.md →
+      # Aktualizacje launchera). Once launcher.config.json has updatePublicKey, the launchers install only signed updates –
+      # so then a missing secret or a key of another pair stops the build instead of making an installer nobody gets.
+      - name: Podpis wydania (UPDATE_SIGNING_KEY)
         shell: bash
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          if [ -z "$UPDATE_SIGNING_KEY" ]; then echo "Brak sekretu UPDATE_SIGNING_KEY – wydanie bez podpisu."; exit 0; fi
-          for f in dist/Hammer-Launcher-Setup-*.exe; do node scripts/sign-release.js "$f" > /dev/null; ls -la "$f.sig"; done
+          KEY=$(node -p "require('./launcher.config.json').updatePublicKey || ''")
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            if [ -n "$KEY" ]; then echo "::error::Brak sekretu UPDATE_SIGNING_KEY, a launcher przyjmuje tylko podpisane aktualizacje. Dodaj go: Settings → Secrets and variables → Actions → New repository secret."; exit 1; fi
+            echo "Brak sekretu UPDATE_SIGNING_KEY – wydanie bez podpisu."; exit 0
+          fi
+          for f in dist/Hammer-Launcher-Setup-*.exe; do node scripts/sign-release.js "$f" --check || exit 1; ls -la "$f.sig"; done
       # What goes to the website (admin panel → Wersje launchera): the installer, its .blockmap and .sig – nothing else.
       # The portable exe is a separate artifact: uploaded by mistake it would replace the installer for new players, and
       # installed launchers would "update" into a copy that cannot install itself.

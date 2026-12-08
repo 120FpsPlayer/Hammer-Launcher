@@ -8,8 +8,9 @@
  * GitHub gives artifacts only with a token, even for a public repository: GITHUB_TOKEN in .env – a fine-grained token
  * with read-only access to this one repository's „Actions”. Without it the installer is uploaded in the panel as before.
  *
- * The artifact is a .zip: it is saved to data/deploy/, and only Hammer-Launcher-Setup-x.y.z.exe and its .blockmap are
- * taken out of it (the central directory is read, each entry inflated on its own – no dependency).
+ * The artifact is a .zip: it is saved to data/deploy/, and only Hammer-Launcher-Setup-x.y.z.exe, its .blockmap and its
+ * .sig (the owner's signature, when the repository has the secret UPDATE_SIGNING_KEY) are taken out of it (the central
+ * directory is read, each entry inflated on its own – no dependency). Publishing reads the signature from that .sig.
  */
 
 const fs = require('node:fs');
@@ -25,7 +26,7 @@ let fetcher = null; // tests
 const REPO = () => String(process.env.AGENT_REPO ?? '120FpsPlayer/Hammer-Launcher').trim();
 const BRANCH = () => String(process.env.DEPLOY_BRANCH ?? 'claude/zen-volta-dkj3ze').trim();
 const NAME = 'Hammer-Launcher-Windows';
-const WANTED = /(^|\/)(Hammer-Launcher-Setup-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.exe(?:\.blockmap)?)$/;
+const WANTED = /(^|\/)(Hammer-Launcher-Setup-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.exe(?:\.blockmap|\.sig)?)$/;
 const MAX_ZIP = 900 * 1024 * 1024;
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
@@ -138,7 +139,7 @@ async function extract(file, e, target) {
 }
 
 /**
- * Downloads artifact `id` and puts the installer (+ .blockmap) into data/releases/ → { files: [names], version }.
+ * Downloads artifact `id` and puts the installer (+ .blockmap, .sig) into data/releases/ → { files: [names], version }.
  * onStep(text) tells the page how far it is.
  */
 async function fetchInstaller({ id, onStep = () => {} } = {}) {
@@ -169,6 +170,8 @@ async function fetchInstaller({ id, onStep = () => {} } = {}) {
     const exe = wanted.find((e) => /\.exe$/.test(e.name));
     if (!exe) throw problem(502, 'W paczce z GitHuba nie ma pliku Hammer-Launcher-Setup-x.y.z.exe.');
     fs.mkdirSync(releases.DIR(), { recursive: true });
+    // the signature of an earlier build of the same name would not fit this one
+    fs.rmSync(releases.fileOf(`${WANTED.exec(exe.name)[2]}.sig`), { force: true });
     const files = [];
     for (const e of wanted) {
       const name = WANTED.exec(e.name)[2];

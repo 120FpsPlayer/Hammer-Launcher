@@ -424,7 +424,7 @@
       const lock = f.premiereLock ? checkbox('Zablokuj pobieranie do premiery – zespół pobiera od razu, wszyscy po „Startujemy”', true) : null;
       return {
         body: [
-          el('p', { class: 'small muted', text: 'Plik: ' + f.file + (f.blockmap ? ' (+ .blockmap)' : '') }),
+          el('p', { class: 'small muted', text: 'Plik: ' + f.file + (f.blockmap ? ' (+ .blockmap)' : '') + (f.signed ? ' · podpisany ✔' : ' · bez podpisu') }),
           el('div', { class: 'pf-grid' }, [field('Wersja', version)]),
           field('Co nowego (pokaże się w launcherze)', notes),
           discord.row,
@@ -434,7 +434,7 @@
         summary: () => 'Opublikować wersję ' + version.value.trim() + '? Zainstalowane launchery pobiorą ten plik i zaktualizują się do niego – upewnij się, że to przetestowany instalator.',
         run: () =>
           adminApi('POST', 'releases', { version: version.value.trim(), file: f.file, blockmap: f.blockmap || '', notes: notes.value, discord: discord.box.checked, premiereLock: Boolean(lock && lock.box.checked) }).then((r) => ({
-            note: 'Opublikowano wersję ' + version.value.trim() + (r.announceHeld ? ' – ogłoszenie na Discordzie poczeka na premierę' : discord.box.checked ? ' i ogłoszono ją na Discordzie' : ''),
+            note: 'Opublikowano wersję ' + version.value.trim() + (r.release && r.release.signed ? ' (podpisaną)' : '') + (r.announceHeld ? ' – ogłoszenie na Discordzie poczeka na premierę' : discord.box.checked ? ' i ogłoszono ją na Discordzie' : ''),
           })),
       };
     }

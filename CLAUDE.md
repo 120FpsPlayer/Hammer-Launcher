@@ -14,7 +14,8 @@ AI panel („Jarvis”) begins with nothing else.
 - `hammer-launcher/` – the Electron launcher for Windows (version stays **1.0.2** unless he asks; the BETA badge comes
   from `launcher.config.json` `channel: beta`, the version number itself stays plain). He wants new launcher versions
   rarely (about once a week, not every day): launcher fixes wait on the branch for the next version. Waiting for the
-  next version: nothing yet. In **1.0.2 BETA** (8 December, after 1.0.1 of the 6 December premiere): the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
+  next version: nothing yet. In **1.0.2 BETA** (8 December, after 1.0.1 of the 6 December premiere): signed updates
+  (below); the installer names the author 120FpsPlayer with help and contact at hammerclient.com; the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
   Discord status stays on Hammer Launcher over Medal, referrals count by themselves (fbb7f1f); the player profile card
   „Zobacz swój profil”, play time on the profile, the contest banner (db63d70, 040e267); a game that fails to start no
   longer counts as playing („Gra teraz”, the play button); Hammer Client 2.5.2 – right Shift, scoreboard / boss bar /
@@ -35,6 +36,13 @@ AI panel („Jarvis”) begins with nothing else.
   panel `/admin` and the owner's AI panel `/agent` („Hammer AI”, „Jarvis”). The launcher server runs it with
   `BOT_PROFILE=launcher`; HammerShop is the other profile.
 - `tools/film/` – the TikTok / trailer pipeline the owner's best videos were made with (see „Videos” below).
+
+- **Signed updates** (from 1.0.2): `launcher.config.json` → `updatePublicKey` is the owner's Ed25519 public key; launchers
+  install only updates signed with the matching private key. That private key lives only in the GitHub secret
+  `UPDATE_SIGNING_KEY` and the owner's own backup – never ask for it, print it or make a new pair (installed launchers know
+  only this key). CI signs the installer (`scripts/sign-release.js --check`, a `.sig` in the artifact) and stops without
+  the secret; Hammer AI's „Pobierz instalator z GitHuba” brings the `.sig` along and publishing checks it with the same key
+  (`hammershop-bot/src/web/releases.js` → `UPDATE_KEY`, kept equal by a test).
 
 ## Rules – always
 - Work only on branch **`claude/zen-volta-dkj3ze`**; push there only; no pull requests unless asked; **no GitHub

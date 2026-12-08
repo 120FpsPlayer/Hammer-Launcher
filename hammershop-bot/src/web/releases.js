@@ -15,6 +15,11 @@
  * A release is published from the admin panel: the installer is uploaded (or copied into data/releases/ by hand), this
  * module hashes it and writes the release into the website's database (src/web/store.js). latest.yml is made here,
  * from that record – the file electron-builder wrote is not needed.
+ *
+ * Signed releases: GitHub Actions signs the installer with the owner's private key (secret UPDATE_SIGNING_KEY) and puts
+ * <installer>.sig next to it; Hammer AI's „Pobierz instalator z GitHuba” brings that file along. Publishing takes the
+ * signature from it (or from the admin panel's field) and checks it against UPDATE_KEY first: a signature that does
+ * not fit would be refused by every launcher, so it never reaches latest.yml.
  */
 
 const fs = require('node:fs');
@@ -33,6 +38,50 @@ const problem = (status, message) => Object.assign(new Error(message), { status 
 const isVersion = (v) => typeof v === 'string' && VERSION.test(v);
 const isFileName = (n) => typeof n === 'string' && FILE_NAME.test(n) && !n.includes('..');
 const fileOf = (name) => path.join(DIR(), name);
+
+/**
+ * The public half of the owner's update-signing key: base64 of the raw 32-byte Ed25519 key – the same text as
+ * hammer-launcher/launcher.config.json → updatePublicKey (a test keeps the two equal). UPDATE_PUBLIC_KEY in .env
+ * replaces it; empty there = signatures are not checked.
+ */
+const UPDATE_KEY = 'G8f44QuVXMDuZIZeNsmLYHGekHhF6yRxSkwwNeawewU=';
+const SIGNATURE = /^[A-Za-z0-9+/]{86}==$/;
+/** The key that checks signatures – a KeyObject, or null when none is set (or it is not an Ed25519 key). */
+function updateKey() {
+  const text = String(process.env.UPDATE_PUBLIC_KEY ?? UPDATE_KEY).trim();
+  const raw = /^[A-Za-z0-9+/]{43}=$/.test(text) ? Buffer.from(text, 'base64') : null;
+  if (!raw || raw.length !== 32) return null;
+  try {
+    return crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), raw]), format: 'der', type: 'spki' });
+  } catch {
+    return null;
+  }
+}
+/** Whether `signature` is the owner's signature of "<version>\n<sha512>" – what the launcher checks. true without a key. */
+function signatureFits(version, sha512, signature) {
+  const key = updateKey();
+  if (!key) return true;
+  try {
+    return crypto.verify(null, Buffer.from(`${version}\n${sha512}`, 'utf8'), key, Buffer.from(signature, 'base64'));
+  } catch {
+    return false;
+  }
+}
+/** The signature GitHub Actions wrote next to an installer (<installer>.sig, brought by Hammer AI) – or null. */
+function signatureOf(file) {
+  if (!isFileName(file) || !file.endsWith('.exe')) return null;
+  try {
+    const text = fs.readFileSync(fileOf(`${file}.sig`), 'utf8').trim();
+    return SIGNATURE.test(text) ? text : null;
+  } catch {
+    return null;
+  }
+}
+/** Deletes a file of data/releases/ – an installer together with its .sig. */
+function removeFile(name) {
+  fs.rmSync(fileOf(name), { force: true });
+  if (name.endsWith('.exe')) fs.rmSync(fileOf(`${name}.sig`), { force: true });
+}
 
 /** "2.10.0" is newer than "2.9.3": numbers compare as numbers; a pre-release ("-beta.1") is older than its release. */
 function compareVersions(a, b) {
@@ -300,7 +349,7 @@ async function publish({ version, file, blockmap = null, notes = '', minVersion 
   if (blockmap !== null && (!isFileName(blockmap) || !blockmap.endsWith('.blockmap') || !fs.existsSync(fileOf(blockmap)))) throw problem(400, 'Nie ma takiego pliku .blockmap na serwerze.');
   if (minVersion !== null && !isVersion(minVersion)) throw problem(400, 'Najstarsza wspierana wersja ma postać 2.5.0 – albo zostaw to pole puste.');
   if (minVersion !== null && compareVersions(minVersion, version) > 0) throw problem(400, 'Najstarsza wspierana wersja nie może być nowsza niż publikowana.');
-  if (signature !== null && !/^[A-Za-z0-9+/]{86}==$/.test(signature)) throw problem(400, 'Podpis to 88 znaków base64 – wklej zawartość pliku .sig.');
+  if (signature !== null && !SIGNATURE.test(signature)) throw problem(400, 'Podpis to 88 znaków base64 – wklej zawartość pliku .sig.');
   const taken = store.releases().find((r) => r.version !== version && (r.file === file || (blockmap && r.blockmap === blockmap)));
   if (taken) throw problem(409, `Ten plik należy już do wersji ${taken.version}.`);
   // The installer's name carries its version (Hammer-Launcher-Setup-2.11.4.exe). Published under another number, every
@@ -308,6 +357,7 @@ async function publish({ version, file, blockmap = null, notes = '', minVersion 
   const named = /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\.exe$/.exec(file)?.[1];
   if (named && named !== version) throw problem(400, `Ten instalator to wersja ${named}, a wpisałeś ${version}. Wpisz wersję z nazwy pliku – inaczej launchery graczy w kółko „aktualizowałyby się” do tego samego pliku.`);
   const { sha512, size } = await hashFile(file);
+  if (signature !== null && !signatureFits(version, sha512, signature)) throw problem(400, `Podpis nie pasuje do tego instalatora (wersja ${version}) – launchery graczy odrzuciłyby tę aktualizację. Zbuduj instalator jeszcze raz na GitHubie (z sekretem UPDATE_SIGNING_KEY) i pobierz go ponownie.`);
   const before = store.getRelease(version);
   const { release, dropped } = store.saveRelease({
     version, file, blockmap, size, sha512, signature,
@@ -316,7 +366,7 @@ async function publish({ version, file, blockmap = null, notes = '', minVersion 
   });
   // The files of a release that was replaced or pushed out of the list are not needed any more.
   const inUse = new Set(store.releases().flatMap((r) => [r.file, r.blockmap]).filter(Boolean));
-  for (const old of [before, ...dropped].filter(Boolean)) for (const name of [old.file, old.blockmap]) if (name && !inUse.has(name)) fs.rmSync(fileOf(name), { force: true });
+  for (const old of [before, ...dropped].filter(Boolean)) for (const name of [old.file, old.blockmap]) if (name && !inUse.has(name)) removeFile(name);
   if (makeCurrent) store.setCurrentRelease(version);
   return release;
 }
@@ -326,7 +376,7 @@ function remove(version) {
   const release = store.removeRelease(version);
   if (!release) return null;
   const inUse = new Set(store.releases().flatMap((r) => [r.file, r.blockmap]).filter(Boolean));
-  for (const name of [release.file, release.blockmap]) if (name && !inUse.has(name)) fs.rmSync(fileOf(name), { force: true });
+  for (const name of [release.file, release.blockmap]) if (name && !inUse.has(name)) removeFile(name);
   return release;
 }
 
@@ -519,4 +569,4 @@ function serve(req, res, name, { send, fail, headers, private: personal = false,
   return stream.pipe(res);
 }
 
-module.exports = { DIR, compareVersions, isVersion, isFileName, filesOnDisk, hashFile, receive, resumeAt, diskFree, publish, remove, latestYml, publicInfo, downloadPath, parseRange, parseRanges, serve, fileOf };
+module.exports = { DIR, compareVersions, isVersion, isFileName, filesOnDisk, hashFile, receive, resumeAt, diskFree, publish, remove, latestYml, publicInfo, downloadPath, parseRange, parseRanges, serve, fileOf, removeFile, signatureOf, signatureFits, updateKey, UPDATE_KEY };

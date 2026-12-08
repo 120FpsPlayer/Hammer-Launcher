@@ -496,6 +496,13 @@ test('sign-release.js: the same sha512 as latest.yml, a .sig next to the install
   assert.equal(await signMain([installer], { env: {}, out }), 1);
   assert.match(lines.join('\n'), /Brak klucza prywatnego/);
   assert.equal(await signMain([installer, '--version', '2.6.1'], { env: { UPDATE_SIGNING_KEY: owner.privateKey }, out }), 0);
+  // --check (what CI runs): the key must belong to launcher.config.json's updatePublicKey, else no .sig at all
+  assert.equal(await signMain([installer, '--version', '2.6.1', '--check'], { env: { UPDATE_SIGNING_KEY: owner.privateKey }, out, configKey: () => owner.publicKey }), 0);
+  assert.ok(fs.existsSync(`${installer}.sig`));
+  assert.equal(await signMain([installer, '--version', '2.6.1', '--check'], { env: { UPDATE_SIGNING_KEY: owner.privateKey }, out, configKey: () => newKeyPair().publicKey }), 1);
+  assert.equal(fs.existsSync(`${installer}.sig`), false, 'a signature the launchers would refuse is not left behind');
+  assert.match(lines.join('\n'), /nie pasuje do updatePublicKey/);
+  assert.equal(await signMain([installer, '--version', '2.6.1', '--check'], { env: { UPDATE_SIGNING_KEY: owner.privateKey }, out, configKey: () => '' }), 0, 'no key in the config: nothing to compare with');
   fs.writeFileSync(path.join(dir, 'klucz.txt'), `${owner.privateKey}\n`);
   assert.equal(await signMain([installer, '--key', path.join(dir, 'klucz.txt'), '--version', '2.6.1'], { env: {}, out }), 0);
   assert.equal(await signMain([installer, '--key', path.join(dir, 'nie-ma.txt')], { env: {}, out }), 1);

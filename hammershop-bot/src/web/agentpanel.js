@@ -44,6 +44,7 @@ const premiere = require('./premiere');
 const panelActions = require('./agentactions');
 const deploy = require('./deploy');
 const artifacts = require('./artifacts');
+const releases = require('./releases');
 const tiktok = require('./tiktok');
 const { envReloadInfo } = require('../env');
 
@@ -684,6 +685,13 @@ async function api(req, res, url, h) {
         const r = await artifacts.fetchInstaller({ id, onStep: step });
         await log(`📥 Hammer AI: instalator z GitHuba na serwerze – ${r.files.join(', ')}`);
         const exe = r.files.find((f) => /\.exe$/.test(f));
+        // A new build under the name of a published release (same version number): its record follows the file, with
+        // this build's signature – as after an upload in the admin panel. Otherwise latest.yml would keep the old checksum.
+        const stale = store.releases().find((x) => x.file === exe);
+        if (stale) {
+          await releases.publish({ ...stale, signature: releases.signatureOf(exe), makeCurrent: false });
+          await log(`🔁 Wersja ${stale.version} ma teraz nowy plik z GitHuba${releases.signatureOf(exe) ? ' (podpisany)' : ''}`);
+        }
         const holder = [];
         const note = panelActions.prepare('opublikuj_wersje', { plik: exe, wersja: '', co_nowego: '', ogloszenie_discord: true }, { actions: holder, currency: () => h.currency?.() ?? 'eur' });
         return { ...r, action: holder[0] ?? null, note: holder[0] ? null : note };

@@ -441,14 +441,20 @@ test('Hammer AI and the bot itself: what runs and what waits on GitHub, „wdró
     return Buffer.concat([...locals, cd, end]);
   };
   const exe = crypto.randomBytes(5000);
-  const zip = zipOf([['Hammer-Launcher-Setup-1.0.2.exe', exe], ['Hammer-Launcher-Setup-1.0.2.exe.blockmap', Buffer.from('map')], ['latest.yml', Buffer.from('x')]]);
+  // signed in CI with the owner's key (a test pair here): the .sig travels in the artifact next to the installer
+  const owner = crypto.generateKeyPairSync('ed25519');
+  const sha = (buf) => crypto.createHash('sha512').update(buf).digest('base64');
+  const sig = crypto.sign(null, Buffer.from(`1.0.2\n${sha(exe)}`), owner.privateKey).toString('base64');
+  const zip = zipOf([['Hammer-Launcher-Setup-1.0.2.exe', exe], ['Hammer-Launcher-Setup-1.0.2.exe.blockmap', Buffer.from('map')], ['Hammer-Launcher-Setup-1.0.2.exe.sig', Buffer.from(`${sig}\n`)], ['latest.yml', Buffer.from('x')]]);
   const gh = [];
+  let zip2 = null;
   const fake = (url, init = {}) => {
     gh.push({ url: String(url), auth: init.headers?.authorization ?? null });
     if (String(url).includes('/commits?')) return Promise.resolve(new Response(JSON.stringify([{ sha: SHA, commit: { message: 'Poprawka na premierę', committer: { date: '2026-12-06T12:00:00Z' } } }]), { status: 200 }));
     if (String(url).startsWith('https://codeload.github.com/')) return Promise.resolve(new Response(tgz, { status: 200 }));
     if (String(url).includes('/actions/artifacts?')) return Promise.resolve(new Response(JSON.stringify({ artifacts: [{ id: 77, size_in_bytes: zip.length, created_at: '2026-12-06T11:00:00Z', expired: false, workflow_run: { id: 5, head_branch: 'claude/zen-volta-dkj3ze', head_sha: SHA } }] }), { status: 200 }));
     if (String(url).includes('/actions/artifacts/77/zip')) return Promise.resolve(new Response(zip, { status: 200 }));
+    if (String(url).includes('/actions/artifacts/78/zip')) return Promise.resolve(new Response(zip2, { status: 200 }));
     return Promise.resolve(new Response('?', { status: 404 }));
   };
   let exited = 0;
@@ -511,6 +517,8 @@ test('Hammer AI and the bot itself: what runs and what waits on GitHub, „wdró
 
     // with GITHUB_TOKEN: the installer straight from GitHub Actions → data/releases, then the release card
     process.env.GITHUB_TOKEN = 'github_pat_test';
+    process.env.UPDATE_PUBLIC_KEY = owner.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
+    fs.writeFileSync(releases.fileOf('Hammer-Launcher-Setup-1.0.2.exe.sig'), 'stary podpis innego pliku\n'); // left over from an earlier build
     const inst = await call('POST', '/api/agent/bot/installer', { body: { id: 77 } });
     assert.equal(inst.status, 202, JSON.stringify(inst.body));
     for (let i = 0; i < 50; i += 1) {
@@ -519,14 +527,55 @@ test('Hammer AI and the bot itself: what runs and what waits on GitHub, „wdró
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.equal(job.state, 'done', job.error ?? '');
-    assert.deepEqual(job.result.files, ['Hammer-Launcher-Setup-1.0.2.exe', 'Hammer-Launcher-Setup-1.0.2.exe.blockmap']);
+    assert.deepEqual(job.result.files, ['Hammer-Launcher-Setup-1.0.2.exe', 'Hammer-Launcher-Setup-1.0.2.exe.blockmap', 'Hammer-Launcher-Setup-1.0.2.exe.sig']);
     assert.ok(fs.readFileSync(releases.fileOf('Hammer-Launcher-Setup-1.0.2.exe')).equals(exe), 'the exact bytes');
     assert.equal(job.result.action.type, 'release');
     assert.equal(job.result.action.fields.version, '1.0.2');
     assert.equal(job.result.action.fields.blockmap, 'Hammer-Launcher-Setup-1.0.2.exe.blockmap');
+    assert.equal(job.result.action.fields.signed, true, 'the card says the installer is signed');
     assert.equal(gh.find((g) => g.url.includes('/artifacts/77/zip')).auth, 'Bearer github_pat_test');
+
+    // publishing the card (it sends no signature): the one from the .sig goes into latest.yml – checked first
+    const f = job.result.action.fields;
+    const pub = await call('POST', '/api/admin/releases', { body: { version: f.version, file: f.file, blockmap: f.blockmap, notes: '', discord: false, premiereLock: false } });
+    assert.equal(pub.status, 200, JSON.stringify(pub.body));
+    assert.equal(pub.body.release.signed, true);
+    assert.equal(webStore.getRelease('1.0.2').signature, sig);
+    assert.ok(releases.latestYml().endsWith(`signature: '${sig}'\n`));
+
+    // the same version built again and fetched again: the published release follows the new file and its signature
+    const exe2 = crypto.randomBytes(5000);
+    const sig2 = crypto.sign(null, Buffer.from(`1.0.2\n${sha(exe2)}`), owner.privateKey).toString('base64');
+    zip2 = zipOf([['Hammer-Launcher-Setup-1.0.2.exe', exe2], ['Hammer-Launcher-Setup-1.0.2.exe.sig', Buffer.from(sig2)]]);
+    assert.equal((await call('POST', '/api/agent/bot/installer', { body: { id: 78 } })).status, 202);
+    for (let i = 0; i < 50; i += 1) {
+      job = (await call('GET', '/api/agent/bot/job')).body.installer;
+      if (job.state !== 'running') break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(job.state, 'done', job.error ?? '');
+    assert.deepEqual([webStore.getRelease('1.0.2').sha512, webStore.getRelease('1.0.2').signature], [sha(exe2), sig2]);
+    assert.ok(releases.latestYml().includes(`sha512: ${sha(exe2)}`));
+
+    // a .sig that does not fit the installer is refused before it reaches the launchers
+    zip2 = zipOf([['Hammer-Launcher-Setup-1.0.3.exe', exe2], ['Hammer-Launcher-Setup-1.0.3.exe.sig', Buffer.from(sig2)]]);
+    assert.equal((await call('POST', '/api/agent/bot/installer', { body: { id: 78 } })).status, 202);
+    for (let i = 0; i < 50; i += 1) {
+      job = (await call('GET', '/api/agent/bot/job')).body.installer;
+      if (job.state !== 'running') break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(job.state, 'done', job.error ?? '');
+    const bad = await call('POST', '/api/admin/releases', { body: { version: '1.0.3', file: 'Hammer-Launcher-Setup-1.0.3.exe', discord: false } });
+    assert.equal(bad.status, 400);
+    assert.match(bad.body.error, /Podpis nie pasuje/);
+    assert.equal(webStore.getRelease('1.0.3'), null);
+    // deleting a waiting installer takes its .sig along
+    assert.equal((await call('DELETE', '/api/admin/releases/file?name=Hammer-Launcher-Setup-1.0.3.exe')).status, 200);
+    assert.equal(fs.existsSync(releases.fileOf('Hammer-Launcher-Setup-1.0.3.exe.sig')), false);
   } finally {
     delete process.env.GITHUB_TOKEN;
+    delete process.env.UPDATE_PUBLIC_KEY;
     ai.setClient(null);
     fs.rmSync(root, { recursive: true, force: true });
   }
