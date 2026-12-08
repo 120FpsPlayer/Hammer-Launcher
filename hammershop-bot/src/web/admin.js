@@ -948,7 +948,7 @@ async function api(req, res, url, h) {
     if (!profile.launcher) return h.fail(res, 404, 'Nie znaleziono');
     if (h.limited(req, 'partners', 20)) return h.fail(res, 429, 'Za dużo zmian naraz – odczekaj minutę.');
     const fields = (b) => ({
-      name: line(b.name, 200), kind: b.kind, description: line(b.description, 1000), icon: line(b.icon, 1000) || null, invite: line(b.invite, 1000) || null,
+      name: line(b.name, 200), kind: b.kind, description: block(b.description, 4000), icon: line(b.icon, 1000) || null, invite: line(b.invite, 1000) || null,
       address: line(b.address, 200) || null, mc: line(b.mc, 40) || null, loader: line(b.loader, 40) || null, pack: line(b.pack, 300) || null, tags: line(b.tags, 300) || null,
     });
     /** A card on #📢 ogłoszenia (kept in the „Ogłoszenia” tab's history) → { ok, url } | { ok: false, error } – never fails the change itself. */

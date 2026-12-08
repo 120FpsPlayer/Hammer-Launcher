@@ -347,6 +347,7 @@ legend { font-size: 13px; color: var(--soft); font-weight: 500; margin-bottom: 8
 .partner-block { display: grid; gap: 12px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 10px; background: #0f0b0855; }
 .partner-block legend { padding: 0 6px; margin-bottom: 0; font-weight: 600; color: var(--text); }
 .partner-item { gap: 8px; }
+.partner-item .body { white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; } /* a long description: its start; „Edytuj” shows all of it */
 .partner-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .partner-thumb { flex: none; width: 48px; height: 48px; border-radius: 12px; object-fit: cover; background: #0f0b08; border: 1px solid var(--line); }
 .partner-thumb.none { display: grid; place-items: center; font-weight: 800; font-size: 20px; color: var(--accent); }

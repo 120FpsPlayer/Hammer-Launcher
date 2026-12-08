@@ -36,13 +36,22 @@ const featured = require('./featured');
 const KINDS = ['discord', 'minecraft', 'both'];
 const KIND_LABELS = { discord: 'Discord', minecraft: 'Minecraft', both: 'Discord + Minecraft' };
 const MAX_PARTNERS = 45; // a Discord category holds 50 channels – #współpraca and some room left
-const LIMITS = { name: 40, description: 200, invite: 200, tags: featured.MAX_TAGS - 1 }; // name and description fit the launcher's featured card
+// The name fits the launcher's featured card; the description may be long (lines kept) – the launcher gets a short one.
+const LIMITS = { name: 40, description: 2000, invite: 200, tags: featured.MAX_TAGS - 1 };
+/** How much of the (escaped) description a Discord message shows – a message holds 4000 characters with everything else. */
+const CARD_DESCRIPTION = 3200;
+const ANNOUNCED_DESCRIPTION = 3000;
 const CATEGORY = 'catPartnerships';
 const PARTNER_TAG = 'partner';
 const REASON = `${config.brand.name} – partnerstwa (panel admina)`;
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+/** Text with lines: spaces squeezed in each line, at most one empty line in a row. */
+const cleanLines = (value) =>
+  String(value ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+/** The description on one line, cut to what the launcher's featured card holds. */
+const shortDescription = (value) => truncate(clean(value), featured.LIMITS.description);
 const hasDiscord = (kind) => kind === 'discord' || kind === 'both';
 const hasMinecraft = (kind) => kind === 'minecraft' || kind === 'both';
 const list = (guildId) => db.guild(guildId).partners;
@@ -101,7 +110,7 @@ function fieldsOf(body) {
   if (!name) throw new UserError('Wpisz nazwę partnera.');
   if (name.length > LIMITS.name) throw new UserError(`Nazwa może mieć najwyżej ${LIMITS.name} znaków (teraz ${name.length}).`);
   if (!KINDS.includes(body.kind)) throw new UserError('Wybierz rodzaj współpracy: Discord, Minecraft albo Discord + Minecraft.');
-  const description = clean(body.description);
+  const description = cleanLines(body.description);
   if (!description) throw new UserError('Napisz kilka słów o partnerze – opis pokaże się na karcie.');
   if (description.length > LIMITS.description) throw new UserError(`Opis może mieć najwyżej ${LIMITS.description} znaków (teraz ${description.length}).`);
   const icon = featured.parseIcon(body.icon);
@@ -118,7 +127,7 @@ function fieldsOf(body) {
 
 /** The partner's entry on the launcher's featured list – no picture: partner logos stay on the website and Discord. */
 const featuredFields = (f, invite, by) => ({
-  name: f.name, address: f.minecraft.address, description: f.description, tags: [PARTNER_TAG, ...f.minecraft.tags].join(','),
+  name: f.name, address: f.minecraft.address, description: shortDescription(f.description), tags: [PARTNER_TAG, ...f.minecraft.tags].join(','),
   icon: null, mc: f.minecraft.mc, loader: f.minecraft.loader, pack: f.minecraft.pack, addedBy: by,
 });
 
@@ -175,7 +184,7 @@ function channelName(name) {
   const label = name.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'partner';
   return require('../builder/style').channelName(`🤝 ${label}`);
 }
-const topicOf = (p) => truncate(`Partner ${config.brand.name} – ${p.description}`, 1024);
+const topicOf = (p) => truncate(`Partner ${config.brand.name} – ${clean(p.description)}`, 1024);
 
 /** The picture next to the name: the uploaded logo (uploaded with the message), the icon address, the Discord server's icon. */
 function picture(p) {
@@ -192,7 +201,7 @@ function picture(p) {
 function card(guild, p) {
   const c = container(COLORS.brand);
   const pic = picture(p);
-  header(c, `# 🤝 ${plain(p.name)}\n${plain(p.description)}`, pic?.url ?? null);
+  header(c, `# 🤝 ${plain(p.name)}\n${truncate(plain(p.description), CARD_DESCRIPTION)}`, pic?.url ?? null);
   const facts = [];
   if (p.discord?.memberCount) facts.push(`> ${e(guild, 'group')} **${people(p.discord.memberCount)}** na serwerze Discord`);
   if (p.minecraft) {
@@ -378,7 +387,7 @@ async function announce(guild, p, what, by) {
     lines.push(`Niestety nasze partnerstwo z **${name}** dobiegło końca. Dziękujemy za wspólny czas i życzymy powodzenia! 🧡`);
   } else {
     title = `🤝 Nowe partnerstwo: ${p.name}`;
-    lines.push(`Z radością ogłaszamy, że **${name}** zostaje naszym partnerem! 🧡`, `> ${plain(p.description)}`, '');
+    lines.push(`Z radością ogłaszamy, że **${name}** zostaje naszym partnerem! 🧡`, truncate(plain(p.description), ANNOUNCED_DESCRIPTION).split('\n').map((l) => `> ${l}`).join('\n'), '');
     const channelId = p.discord?.channelId && guild.channels.cache.has(p.discord.channelId) ? p.discord.channelId : null;
     if (channelId) lines.push(`> ${e(guild, 'group')} Ich serwer Discord: <#${channelId}>`);
     if (p.minecraft) lines.push(`> 🎮 Serwer Minecraft: \`${p.minecraft.address}\` – znajdziesz go też w launcherze, w „Polecanych serwerach”`);

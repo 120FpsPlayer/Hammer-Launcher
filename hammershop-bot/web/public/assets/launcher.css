@@ -594,7 +594,10 @@ html[data-part="launcher"] #launcher, html[data-part="hammer-client"] #hammer-cl
 .partner-title { display: grid; gap: 6px; min-width: 0; }
 .section .partner-title h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .partner-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
-.partner-desc { color: var(--soft); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.partner-desc { color: var(--soft); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-line; }
+.partner-desc.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
+.partner-more { justify-self: start; margin-top: -6px; padding: 0; border: 0; background: none; color: var(--orange-soft); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.partner-more:hover, .partner-more:focus-visible { text-decoration: underline; }
 .partner-join { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .partner-members { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .partner-ip { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }

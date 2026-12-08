@@ -311,6 +311,20 @@
     });
   }
 
+  // ── Partnerzy: a long description folded to six lines, „Pokaż cały opis” opens it (without the script it is all there) ──
+  all('.partner-desc.long').forEach(function (desc) {
+    var more = desc.nextElementSibling;
+    if (!more || !more.classList.contains('partner-more')) return;
+    desc.classList.add('clamped');
+    if (desc.scrollHeight <= desc.clientHeight + 2) { desc.classList.remove('clamped'); return; } // fits in six lines after all
+    more.hidden = false;
+    more.addEventListener('click', function () {
+      var open = desc.classList.toggle('clamped') === false;
+      more.textContent = open ? 'Zwiń opis' : 'Pokaż cały opis';
+      more.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+
   // ── Partnerzy: „Kopiuj IP” next to a partner's Minecraft address ──
   all('[data-copy]').forEach(function (button) {
     var label = button.textContent;

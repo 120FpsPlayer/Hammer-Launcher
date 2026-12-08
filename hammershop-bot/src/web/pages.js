@@ -305,6 +305,9 @@ const picture = (url) => (/^\/partnerzy\/logo\/[a-z0-9-]+\.(png|jpg|gif|webp)$/.
 /** "1 osoba", "3 osoby", "1250 osób" on the Discord button's line. */
 const people = (n) => `${require('../lib/intl').numberFormat('pl-PL').format(n)} ${n === 1 ? 'osoba' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'osoby' : 'osób'}`;
 
+/** A partner description long enough to fold on the page (the site script folds it to six lines with „Pokaż cały opis”). */
+const long = (text) => String(text).length > 280 || String(text).split('\n').length > 5;
+
 /** The cards, or – before the first partnership – a friendly word about how to become one. */
 function partnerCards(list = []) {
   if (!list.length) {
@@ -330,7 +333,7 @@ function partnerCards(list = []) {
     const ip = p.address
       ? `<div class="partner-ip"><span class="partner-ip-label">Adres serwera${version ? ` · ${esc(version)}` : ''}</span><div class="partner-ip-row"><code>${esc(p.address)}</code><button class="btn small" type="button" data-copy="${esc(p.address)}" aria-label="Kopiuj adres serwera ${esc(p.address)}">Kopiuj IP</button></div></div>`
       : '';
-    return `<article class="partner-card reveal"><div class="partner-head">${logo}<div class="partner-title"><h2>${esc(p.name)}</h2><p class="partner-kinds">${kinds}</p></div></div><p class="partner-desc">${esc(p.description)}</p>${join ? `<div class="partner-join">${join}</div>` : ''}${ip}</article>`;
+    return `<article class="partner-card reveal"><div class="partner-head">${logo}<div class="partner-title"><h2>${esc(p.name)}</h2><p class="partner-kinds">${kinds}</p></div></div><p class="partner-desc${long(p.description) ? ' long' : ''}">${esc(p.description)}</p>${long(p.description) ? '<button type="button" class="partner-more" aria-expanded="false" hidden>Pokaż cały opis</button>' : ''}${join ? `<div class="partner-join">${join}</div>` : ''}${ip}</article>`;
   });
   return `<div class="partners">${cards.join('')}</div><p class="partners-apply reveal">Prowadzisz serwer i&nbsp;chcesz zostać naszym partnerem? <a href="${BASE}/kontakt">Napisz do nas</a> – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`;
 }

@@ -220,7 +220,7 @@ test('who may manage partners: the owner and admins, only from the panel – mem
   await wrong({ name: 'x'.repeat(41) }, 'Nazwa może mieć najwyżej 40 znaków (teraz 41).');
   await wrong({ kind: 'facebook' }, 'Wybierz rodzaj współpracy: Discord, Minecraft albo Discord + Minecraft.');
   await wrong({ description: '' }, 'Napisz kilka słów o partnerze – opis pokaże się na karcie.');
-  await wrong({ description: 'x'.repeat(201) }, 'Opis może mieć najwyżej 200 znaków (teraz 201).');
+  await wrong({ description: 'x'.repeat(2001) }, 'Opis może mieć najwyżej 2000 znaków (teraz 2001).');
   await wrong({ address: '' }, 'Wpisz adres serwera Minecraft partnera, np. mc.partner.pl.');
   await wrong({ address: 'https://blokowo.pl' }, 'Podaj adres serwera jako host albo host:port, np. mc.hammershop.pl albo mc.hammershop.pl:25566 – bez https:// i bez spacji.');
   await wrong({ tags: 'a, b, c, d, e, f' }, 'Podaj najwyżej 5 tagów – szósty, „partner”, bot dodaje sam.');
@@ -231,6 +231,52 @@ test('who may manage partners: the owner and admins, only from the panel – mem
   const ok = await add(form, { who: 'admin' });
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   assert.deepEqual(ok.body.partner.addedBy, { id: ADMIN.id, name: 'Adminka' });
+  await cleanUp();
+});
+
+const LONG = [
+  '✦ BOTY DISCORD • GOTOWE ROZWIĄZANIA • STRONY WWW ✦',
+  '',
+  'Szukasz bota na serwer albo nowoczesnej strony internetowej? Ogarniemy to szybko i solidnie!',
+  '',
+  '► Boty Discord na zamówienie (ekonomia, tickety, weryfikacja)',
+  '► Strony internetowe dla serwerów',
+  '',
+  'Zapraszamy na nasz serwer. '.repeat(64).trim(),
+].join('\n');
+
+test('a long description – up to 2000 characters, in lines: whole on the channel card and in the announcement, one line in the topic, its start in the launcher, folded on the page', async () => {
+  assert.ok(LONG.length > 1800 && LONG.length <= 2000, String(LONG.length));
+  const news = channel('announcements');
+  const messy = `${LONG.replace('nowoczesnej strony', 'nowoczesnej   strony').replace(/\n/g, '\r\n')}\r\n\r\n\r\n\r\n`;
+  const res = await add({ ...discordPartner({ name: 'Długi Opis' }), ...mcPartner({ name: 'Długi Opis', kind: 'both', address: 'mc.dlugi.pl' }), description: messy.replace('\r\n\r\n► Boty', '\r\n\r\n\r\n\r\n► Boty'), announce: true });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const p = partners.find(guild.id, 'dlugi-opis');
+  assert.equal(p.description, LONG, 'the lines kept – Windows line ends, doubled spaces and a pile of empty lines tidied');
+  assert.equal(res.body.partner.description, LONG, 'the panel gets all of it');
+  // The partner's channel: the whole description under the name; the topic is one line.
+  const ch = guild.channels.cache.get(p.discord.channelId);
+  const card = textOf(ch.messageList[0].body);
+  assert.ok(card.startsWith(`# 🤝 Długi Opis\n${LONG}`), card.slice(0, 300));
+  assert.ok(!ch.topic.includes('\n') && ch.topic.length <= 1024 && ch.topic.startsWith('Partner Hammer Launcher – ✦ BOTY DISCORD • GOTOWE ROZWIĄZANIA • STRONY WWW ✦ Szukasz bota'), ch.topic);
+  // #ogłoszenia: every line of the description in the quote.
+  const post = textOf(news.messageList.at(-1).body);
+  assert.ok(post.includes(`zostaje naszym partnerem! 🧡\n${LONG.split('\n').map((l) => `> ${l}`).join('\n')}`), post.slice(0, 400));
+  // The launcher's featured card holds 200 characters on one line: the start of the description.
+  const server = featured.find(guild.id, p.minecraft.featuredId);
+  assert.ok(server.description.length <= 200 && !server.description.includes('\n'), server.description);
+  assert.match(server.description, /^✦ BOTY DISCORD • GOTOWE ROZWIĄZANIA • STRONY WWW ✦ Szukasz bota na serwer albo nowoczesnej strony internetowej\? .*…$/);
+  // The website: the lines as typed, folded by the site script with „Pokaż cały opis”; a short description is not.
+  await add(mcPartner({ name: 'Krótki', address: 'mc.krotki.pl' }));
+  const html = (await call('GET', '/partnerzy', { who: null })).body;
+  assert.ok(html.includes(`<p class="partner-desc long">✦ BOTY DISCORD • GOTOWE ROZWIĄZANIA • STRONY WWW ✦\n\nSzukasz bota`), 'the lines on the page');
+  assert.equal((html.match(/<button type="button" class="partner-more" aria-expanded="false" hidden>Pokaż cały opis<\/button>/g) ?? []).length, 1, 'only the long one folds');
+  assert.match(html, /<p class="partner-desc">Skyblock z ekonomią i działkami\.<\/p>/);
+  // Edited back to a short one: the card, the topic and the launcher follow.
+  const edit = await api('PUT', `partners/${p.id}`, { body: { ...discordPartner({ name: 'Długi Opis' }), ...mcPartner({ name: 'Długi Opis', kind: 'both', address: 'mc.dlugi.pl', description: 'Teraz krótko.' }), invite: p.discord.invite } });
+  assert.equal(edit.status, 200, JSON.stringify(edit.body));
+  assert.equal(featured.find(guild.id, partners.find(guild.id, p.id).minecraft.featuredId).description, 'Teraz krótko.');
+  assert.match(textOf(ch.messageList[0].body), /^# 🤝 Długi Opis\nTeraz krótko\./);
   await cleanUp();
 });
 
@@ -692,7 +738,7 @@ test('the „Partnerzy” page in a real browser at 1366 and 390 px: no console 
     const logo = await api('PUT', 'partners/logo', { raw: ICON, type: 'image/png' });
     await add({ ...discordPartner({ name: 'Kraina Craftu' }), ...mcPartner({ name: 'Kraina Craftu', kind: 'both', address: 'mc.kraina-craftu.pl', description: 'Przyjazny serwer survival z eventami co tydzień i własnymi questami.' }), logo: logo.body.upload });
     await add(mcPartner({ name: 'Blokowo', address: 'play.blokowo.pl', icon: 'https://cdn.discordapp.com/icons/2/blokowo.png' }));
-    await add(discordPartner({ name: 'Ekipa Budowniczych', description: 'Discord dla wszystkich, którzy lubią budować – konkursy, porady i wspólne projekty.' }));
+    await add(discordPartner({ name: 'Ekipa Budowniczych', description: LONG }));
     for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
       const w = viewport.width;
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(w < 500 && { isMobile: true, hasTouch: true }) });
@@ -713,6 +759,22 @@ test('the „Partnerzy” page in a real browser at 1366 and 390 px: no console 
       await page.waitForFunction(() => document.querySelector('[data-copy="mc.kraina-craftu.pl"]').textContent === 'Skopiowano!');
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'mc.kraina-craftu.pl');
       assert.match(await page.locator('#toast').textContent(), /Adres mc\.kraina-craftu\.pl skopiowany/);
+      // The long description: six lines and „Pokaż cały opis”, which opens it and folds it back.
+      const long = page.locator('.partner-card', { hasText: 'Ekipa Budowniczych' });
+      const desc = long.locator('.partner-desc');
+      const more = long.locator('.partner-more');
+      const lineHeight = await desc.evaluate((d) => parseFloat(getComputedStyle(d).lineHeight));
+      const folded = await desc.evaluate((d) => d.clientHeight);
+      assert.ok(folded <= lineHeight * 6 + 2, `${w}: folded to six lines (${folded}px)`);
+      assert.equal(await more.isVisible(), true);
+      assert.equal(await page.locator('.partner-more:visible').count(), 1, 'the short ones have no button');
+      await more.click();
+      assert.ok((await desc.evaluate((d) => d.clientHeight)) > folded * 2, `${w}: opened`);
+      assert.deepEqual([await more.textContent(), await more.getAttribute('aria-expanded')], ['Zwiń opis', 'true']);
+      if (shots) await page.screenshot({ path: `${shots}/strona-partnerzy-dlugi-opis-${w}.png`, fullPage: true });
+      await more.click();
+      assert.equal(await desc.evaluate((d) => d.clientHeight), folded);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: no sideways scrolling`);
       assert.deepEqual(problems, []);
       await context.close();
     }
