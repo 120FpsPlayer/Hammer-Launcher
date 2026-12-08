@@ -232,3 +232,68 @@ node render.js --film=7                         # ≈4.5 min; --frames=… → w
 node render.js --film=7 --cover && python3 cover-check.py hammer-launcher-tiktok-7 work/cover7.png
 python3 phone-sheet.py hammer-launcher-tiktok-7-telefon.jpg work/frames7/f00060.jpg …
 ```
+
+# TikTok #8 – „GIVEAWAY: 10× HAMMER+ NA ZAWSZE” (the giveaway and its two goals)
+Brief: `briefs/tiktok-8.md`. 14 bars of 100 frames (144 BPM, jersey club) = 1400 frames = 23.3 s. The hammer smashes
+the gift („10× HAMMER+ NA ZAWSZE ∞”), ten crowns pop („10 ZWYCIĘZCÓW”), a montage of real Hammer+ footage (Lisek,
+Smoczek, the emote wheel, capes and wings, moving themes), the tape stops into „ALE NAJPIERW…”: chains snap round the
+gift and two voxel padlocks slam on – „CEL 1: 100 OSÓB NA DISCORDZIE”, „CEL 2: 80 POBRAŃ HAMMER LAUNCHERA”, the
+checklist with two empty boxes, „OBA CELE = START GIVEAWAYA!”; the drop „ZAPRASZAJ ZNAJOMYCH” (real launcher +
+website), „+1 DZIEŃ HAMMER+ ZA KAŻDĄ OSOBĘ” (1 / 5 / 10 friends), the big hit and the end card, the loop.
+The goals are only goals: no current numbers, nothing filled, no counts.
+
+```
+render/film8.js, film8.html   THE FILM. The helpers it shares with #6 (gift, snow, confetti, heads, stickers, windows,
+                              link chip, finishing) are copied in, so film6.js stays as it is; new: the padlocks and
+                              chains (one InstancedMesh in the gift's units), the drawn ∞ (Montserrat has no glyph), the
+                              pixel crowns, the checklist, the Discord / download marks, a drawn „→”
+audio8.py                     the soundtrack (jersey club in D minor: bouncing kick X...X...X..X..X., claps, a spring
+                              squeak, chopped „vowel” supersaw stabs – formant filters, no voices –, a clipped 808,
+                              sleigh bells and glockenspiel; padlock clanks, a tape stop)    → work/audio/track8.wav
+rec-launcher8.js              launcher takes for #8 (a copy of rec-launcher6.js)  → takes/launcher/plus8, skorka8, motywy8
+rec-site8.js                  the website's /polecaj page (a copy of rec-site6.js) → takes/launcher/polecaj8
+work/src8/hammer-launcher,    fresh copies of the repo's launcher and bot (the repo is only read), data in
+work/src8/hammershop-bot      work/site8-data
+takes/pets8/<clip>/00000.jpg  frames of the real game clips in takes/pets (Minecraft + Hammer Client, 1366×768):
+                              for n in raw-fox raw-fox26 raw-dragon26 raw-emotki; do d=takes/pets8/${n#raw-};
+                              mkdir -p $d; ffmpeg -v error -y -i takes/pets/$n.mp4 -q:v 2 -start_number 0 $d/%05d.jpg; done
+work/psheet.py                numbered contact sheets of those frames (to pick moments and crops)
+```
+
+## The recordings of #8
+* Both recorders now also call `page.clock.pauseAt(…)` right after `clock.install`: without it the page's own
+  timers ran on in real time between the slow screenshots and the website's toast (5 s) was gone before it was filmed.
+* `node rec-launcher8.js <clip>` (clock 8 Dec 2026 18:30, Hammer+ off, referral status asks nothing, opening a link
+  does nothing): `plus8` – the Hammer+ page, the pointer goes to „Mój link polecający” on the „Zaproś znajomego” card
+  and clicks at take frame 36 (90 frames); `skorka8` (3840×3300) – flame cape 18, angel wings 43, halo 68, Lisek 95,
+  Smoczek 142; `motywy8` – themes nether 25, ocean 50, cherry 75, end 100, deep dark 125. `--stills` → `work/probe/l8-*.png`.
+* `node rec-site8.js` – `/launcher/polecaj` (the path the launcher's button opens; it lands on /polecaj), link
+  `https://hammerclient.com/r/TWOJKOD`, every number 0, the signed-in name and the footer hidden; „Kopiuj” at take
+  frame 28, the page's toast „Link skopiowany – wyślij go znajomemu.” from frame ≈30 (101 frames).
+* The game clips: Lisek `fox26` 330–355 (trots beside the player), Smoczek `dragon26` 152–177, the emote wheel
+  `emotki` 38–62 („Taniec” picked) and the dance 92–104. No HUD in the pet clips; the emote crop
+  `[383, 72, 600, 610]` leaves out the HUD (top left), the minimap (top right) and the hotbar.
+* Privacy: launcher crops below the title bar (it carries a developer's handle) and right of the sidebar (account,
+  version); in `motywy8` the instance's game version is blurred (`masked()`) and the „Nowy Minecraft …” banner is
+  left out; the skin preview crop leaves out the account chip.
+
+## What is real and what is drawn in #8
+Real: Lisek and Smoczek following the player, the emote wheel and the dance (Minecraft + Hammer Client), the
+launcher's skin preview with the flame cape and the angel wings, the moving themes, the launcher's Hammer+ page with
+the „Zaproś znajomego” card and the click on „Mój link polecający”, the website's /polecaj card with the „Kopiuj”
+click and its toast. Drawn: the gift, the hammer, the chains and padlocks, the crowns, the ∞, the friends' heads
+(generic voxel heads, nobody real), the link chip, the checklist, headlines, captions, stickers, the end card.
+
+## Render and mix #8
+```
+python3 audio8.py && python3 audio-check.py work/audio/track8.wav 1.666667   # limiter at -2.6 dB: the AAC of the film stays below -1 dBTP
+node render.js --film=8                         # all 1400 frames (≈5 min); --frames=… / --every=15 → work/stills8
+./review.sh work/frames8 1400 work/review8      # look at work/review8/sheet-*.jpg
+./build.sh hammer-launcher-tiktok-8 work/frames8 work/audio/track8.wav "Giveaway – 10× Hammer+ na zawsze"
+node render.js --film=8 --cover && python3 cover-check.py hammer-launcher-tiktok-8 work/cover8.png
+python3 phone-sheet.py hammer-launcher-tiktok-8-telefon.jpg work/frames8/f00070.jpg …
+```
+The grid constants of `render/film8.js` and `audio8.py` must match: BEAT = 25 frames, the gift bursts at 25, „NA
+ZAWSZE” 50 and the ∞ 62, the crowns at `POPS` (16ths of bar 1), the bars `S` (pets 200, more 300, „ALE NAJPIERW…”
+400, goals 500 / 600, checklist 700, drop 800, website 900, days 1000, end 1100, loop 1370), the padlocks 450 / 475,
+the clicks 850 / 925, the friends `FRIENDS`, the day groups `DAYS`, „DNI SIĘ SUMUJĄ” 1062.
