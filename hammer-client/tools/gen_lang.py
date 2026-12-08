@@ -17,7 +17,7 @@ RAW = {
     'key.hammerclient.hud': ('Pokaż / ukryj HUD Hammer', 'Show / hide the Hammer HUD'),
     'key.hammerclient.waypoints': ('Waypointy Hammer', 'Hammer waypoints'),
     'key.hammerclient.friends': ('Znajomi Hammer', 'Hammer friends'),
-    'key.hammerclient.emotes': ('Koło emotek (Hammer+)', 'Emote wheel (Hammer+)'),
+    'key.hammerclient.emotes': ('Koło emotek', 'Emote wheel'),
     'category.hammerclient': ('Hammer Client', 'Hammer Client'),
     'key.category.hammerclient.main': ('Hammer Client', 'Hammer Client'),
 }
@@ -133,15 +133,24 @@ T = {
     'keys.conflicts': ('Ten sam klawisz w kilku miejscach: %s', 'Keys used twice: %s'),
     'keys.conflict': ('Ten sam klawisz co: %s', 'Same key as: %s'),
 
-    # emotes (Hammer+): the wheel
+    # emotes: the wheel (pages of eight; the first ones free, the rest Hammer+)
     'emotes.title': ('Emotki', 'Emotes'),
     'emotes.hint': ('Wskaż emotkę myszką albo wciśnij 1–8', 'Point at an emote or press 1–8'),
+    'emotes.pages': ('Kółko myszy, Q / E albo strzałki – następna strona', 'Mouse wheel, Q / E or the arrow keys – next page'),
     'emotes.release': ('Puść %s, żeby zagrać', 'Let go of %s to play it'),
     'emotes.click': ('Kliknij, żeby zagrać', 'Click to play it'),
     'emotes.stop': ('Zatrzymaj', 'Stop'),
-    'emotes.locked': ('Emotki są w Hammer+', 'Emotes come with Hammer+'),
+    'emotes.locked': ('Ta emotka jest w Hammer+', 'This emote comes with Hammer+'),
+    'emotes.more': ('odblokuje wszystkie emotki', 'unlocks every emote'),
+    # free for everyone
+    'emote.nod': ('Tak', 'Yes'), 'emote.headshake': ('Nie', 'No'), 'emote.shrug': ('Nie wiem', 'Dunno'),
+    # Hammer+
     'emote.wave': ('Machanie', 'Wave'), 'emote.dance': ('Taniec', 'Dance'), 'emote.clap': ('Oklaski', 'Clap'), 'emote.cheer': ('Radość', 'Cheer'),
     'emote.bow': ('Ukłon', 'Bow'), 'emote.facepalm': ('Facepalm', 'Facepalm'), 'emote.point': ('Tam!', 'Point'), 'emote.dab': ('Dab', 'Dab'),
+    'emote.floss': ('Floss', 'Floss'), 'emote.robot': ('Robot', 'Robot'), 'emote.guitar': ('Gitara', 'Air guitar'),
+    'emote.zombie': ('Zombie', 'Zombie'), 'emote.salute': ('Salut', 'Salute'), 'emote.tpose': ('T-pose', 'T-pose'),
+    'emote.laugh': ('Beka', 'Laugh'), 'emote.cry': ('Płacz', 'Cry'), 'emote.kick': ('Kopniak', 'Kick'), 'emote.think': ('Hmm…', 'Hmm…'),
+    'emote.boxing': ('Boks', 'Boxing'), 'emote.jacks': ('Pajacyki', 'Jumping jacks'), 'emote.chicken': ('Kurczak', 'Chicken dance'),
 
     # waypoints
     'crosshair.draw': ('Narysuj celownik', 'Draw a crosshair'),
@@ -300,8 +309,8 @@ MODULES = {
     'rotation': ('Obrót', 'Kąt patrzenia: w poziomie i w pionie.', 'Rotation', 'Where you look: yaw and pitch.'),
     'portal': ('Kalkulator portalu', 'Koordynaty tego miejsca w Netherze (albo w zwykłym świecie).', 'Portal calculator', 'The coordinates of this spot in the Nether (or in the Overworld).'),
     'chunk': ('Chunk', 'W którym chunku stoisz i w którym jego miejscu.', 'Chunk', 'Which chunk you stand in and where inside it.'),
-    'emotes': ('Emotki', 'Przytrzymaj klawisz emotek (domyślnie H) i wybierz: machanie, taniec, oklaski, ukłon… Widzą je inni gracze z Hammer Client.',
-               'Emotes', 'Hold the emote key (H by default) and pick one: wave, dance, clap, bow… Other Hammer Client players see them.'),
+    'emotes': ('Emotki', 'Przytrzymaj klawisz emotek (domyślnie H) i wybierz: tak, nie, machanie, taniec, floss, robot… Kółko myszy zmienia stronę koła. Widzą je inni gracze z Hammer Client.',
+               'Emotes', 'Hold the emote key (H by default) and pick one: yes, no, wave, dance, floss, robot… The mouse wheel turns the page of the wheel. Other Hammer Client players see them.'),
     'tabbadge': ('Znaczek Hammer w Tab', 'Młotek z logo przed nickiem graczy Hammer Client na liście graczy, a młotek z plusem dla Hammer+.', 'Hammer badge in Tab', 'The logo\'s hammer in front of Hammer Client players in the player list, with a plus for Hammer+.'),
     'watermark': ('Logo Hammer', 'Małe logo Hammer Client w rogu ekranu.', 'Hammer logo', 'A small Hammer Client logo in a corner.'),
     'title': ('Tytuł na ekranie', 'Duży napis na środku ekranu, który pokazują serwery (np. „Wygrałeś!”). W edytorze HUD przesuniesz go i zmniejszysz. Wyłączony = jak w grze.', 'On-screen title', 'The big text servers show in the middle of the screen (e.g. “You won!”). Move it and make it smaller in the HUD editor. Off = as in the game.'),
@@ -337,7 +346,7 @@ MODULES = {
 }
 
 NOTES = {
-    'emotes': ('Grasz je z Hammer+ – oglądać może każdy z Hammer Client. Ruch albo skok kończy emotkę.', 'Playing them needs Hammer+ – anyone with Hammer Client sees them. Moving or jumping ends an emote.'),
+    'emotes': ('„Tak”, „Nie” i „Nie wiem” są za darmo, resztę grasz z Hammer+ – oglądać może każdy z Hammer Client. Ruch albo skok kończy emotkę.', '“Yes”, “No” and “Dunno” are free, the rest need Hammer+ – anyone with Hammer Client sees them. Moving or jumping ends an emote.'),
     'zoom': ('Przytrzymaj %s. Klawisz zmienisz w sterowaniu gry.', 'Hold %s. Change the key in the game controls.'),
     'freelook': ('Klawisz: %s. Na niektórych serwerach PvP freelook jest zabroniony – sprawdź regulamin.', 'Key: %s. Some PvP servers forbid freelook – check their rules.'),
     'stopwatch': ('Start / stop: %s (ustaw klawisz w sterowaniu gry).', 'Start / stop: %s (set the key in the game controls).'),

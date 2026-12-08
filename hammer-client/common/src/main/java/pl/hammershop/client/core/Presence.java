@@ -46,7 +46,7 @@ public final class Presence {
     private static volatile boolean busy;
     private static volatile long nextAt;
     private static volatile long lastBeat;
-    /** When something other than the player list last asked who has Hammer+ (the emotes): the asking goes on a while. */
+    /** When something other than the player list last asked who plays on Hammer Client (the emotes): the asking goes on a while. */
     private static volatile long wantedAt;
     private static int ticks;
     private static HttpClient http;
@@ -72,16 +72,29 @@ public final class Presence {
     }
 
     /**
-     * Does this player (account id as 32 hex digits) have Hammer+ running, as far as the website said lately? For the
-     * emotes – it asks the same way the badge does, even with the badge in Tab switched off. Never waits.
+     * Does this player (account id as 32 hex digits) have Hammer+ running, as far as the website said lately? It asks
+     * the same way the badge does, even with the badge in Tab switched off. Never waits.
      */
     public static boolean plus(String uuid) {
+        return wanted(uuid) == PLUS;
+    }
+
+    /**
+     * Does this player (account id as 32 hex digits) play on Hammer Client, with or without Hammer+, as far as the
+     * website said lately? For the emotes (the free ones are played without Hammer+) – asked like {@link #plus}. Never waits.
+     */
+    public static boolean hammer(String uuid) {
+        return wanted(uuid) != NONE;
+    }
+
+    /** The badge of a player asked about by something other than the player list: the asking goes on a while. */
+    private static int wanted(String uuid) {
         Config c = Hammer.config();
-        if (c == null || uuid == null || c.api.isEmpty() || uuid.length() != 32 || uuid.charAt(12) != '4') return false;
+        if (c == null || uuid == null || c.api.isEmpty() || uuid.length() != 32 || uuid.charAt(12) != '4') return NONE;
         wantedAt = System.currentTimeMillis();
         Entry e = CACHE.get(uuid);
         if ((e == null || System.currentTimeMillis() - e.at > KEEP_MS) && QUEUE.size() < 600 && !PENDING.contains(uuid)) QUEUE.add(uuid);
-        return e != null && e.badge == PLUS;
+        return e == null ? NONE : e.badge;
     }
 
     /** How many of these accounts are known to play on Hammer Client (the player counts as one). */

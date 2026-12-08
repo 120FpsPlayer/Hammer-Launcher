@@ -19,22 +19,60 @@ import pl.hammershop.client.ui.UiScreen;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 
 /**
- * The emote wheel (Hammer+): a ring of eight slices around the Hammer logo, each with a little 3D figure that shows the
- * moves and its number. Hold the emote key, point at a slice, let go – or tap the key and click, or press 1–8. The slice
- * pointed at lights up and its figure dances; its name is under the wheel. While an emote plays, „Zatrzymaj” waits in
- * the middle. Without Hammer+ the figures still dance, behind a lock, with the way to Hammer+ under the wheel.
+ * The emote wheel: a ring of eight slices around the Hammer logo, each with a little 3D figure that shows the moves and
+ * its number – one page of {@link Emotes#PAGE} emotes. The mouse wheel, Q / E or the arrow keys (or the arrows and dots
+ * on the bottom of the ring) turn to the next page; the figures swing in from that side. Hold the emote key, point at a
+ * slice, let go – or tap the key and click, or press 1–8 for the slices of the page shown. The slice pointed at lights
+ * up and its figure dances; its name is under the wheel. While an emote plays, „Zatrzymaj” waits in the middle.
+ *
+ * <p>The free emotes come first and play for everyone. Without Hammer+ the others are darker, behind a lock with a
+ * „Hammer+” mark: picking one only says it is a Hammer+ emote (the slice flashes gold) – the way to Hammer+ is under the
+ * wheel.
  */
 public class EmotesScreen extends UiScreen {
     private static final int STOP = -2;
     private static final EmoteFigure.Look PLUS_LOOK = new EmoteFigure.Look(0xFFF2DCC2, 0xFFE8892F, 0xFF4E3726, 0xFF20150D, PlusBadge.GOLD);
     private static final EmoteFigure.Look LOCKED_LOOK = new EmoteFigure.Look(0xFFA59C93, 0xFF7A7067, 0xFF4D4640, 0xFF26211D, 0xFF8F8478);
+    /** How long the "this one comes with Hammer+" note stays (seconds). */
+    private static final float NOTE_S = 2.2f;
+    /** The page shown last: the wheel opens on it again (until the game is closed). */
+    private static int lastPage;
+
     private final long openedAt = System.currentTimeMillis();
     /** The key was let go once: from then on an emote is picked with a click. */
     private boolean released;
     private final float[] pose = new float[Emotes.SIZE];
+    private int page;
+    /** When the page last turned (ui.time) and which way (1 = on, -1 = back): the figures swing in from that side. */
+    private float turnedAt = -10;
+    private int turnedBy;
+    /** The mouse wheel's turning, gathered until it makes a whole notch (touchpads send bits of one). */
+    private float wheel;
+    /** The Hammer+ emote picked without Hammer+ and when (ui.time): a short note instead of playing it. */
+    private String note;
+    private float noteAt = -10;
+
+    /** Opens on the page shown last time. */
+    public EmotesScreen() {
+        this(lastPage);
+    }
+
+    /** Opens on page `page` (0 = the first, with the free emotes). */
+    public EmotesScreen(int page) {
+        this.page = Math.max(0, Math.min(Emotes.pages() - 1, page));
+    }
+
+    /** The page shown now (0 = the first). */
+    public int page() {
+        return page;
+    }
+
+    /** The Hammer+ emote whose "comes with Hammer+" note was shown last (picked without Hammer+), or null. */
+    public String note() {
+        return note;
+    }
 
     @Override
     public boolean pausesGame() {
@@ -50,104 +88,144 @@ public class EmotesScreen extends UiScreen {
     public void render(Ui ui) {
         Draw d = ui.d;
         Platform p = Hammer.platform();
-        boolean plus = Emotes.available();
+        boolean plus = Hammer.plus();
         boolean anim = Hammer.animations();
         float in = ui.enter(0f, 0.22f);
         if (Hammer.game().inWorld()) Backdrop.dim(ui, 0.36f * in);
         else Backdrop.menu(ui, false);
 
-        List<String> ids = Emotes.IDS;
-        int n = ids.size();
+        int pages = Emotes.pages();
+        int n = Emotes.PAGE;
         float step = (float) (2 * Math.PI / n);
-        // the title above, the ring, the name under it – all above the hotbar and the hearts when in the game
+        // the title above, the ring with its page dots, the name under it (and the way to Hammer+ without it) – all above
+        // the hotbar and the hearts when in the game
         float reserve = Hammer.game().inWorld() ? 46 / Math.max(0.01f, d.scale()) : 0;
+        float under = plus ? 66 : 92;
         float room = ui.h - reserve - 10;
-        float size = Math.max(60, Math.min(Math.min(190, ui.h * 0.335f), (room - 32 - 46) / 2f));
+        float size = Math.max(60, Math.min(Math.min(190, ui.h * 0.335f), (room - 32 - under) / 2f));
         float cx = ui.w / 2f;
-        float cy = 6 + Math.max(0, (room - (32 + 2 * size + 46)) / 2f) + 32 + size;
+        float cy = 6 + Math.max(0, (room - (32 + 2 * size + under)) / 2f) + 32 + size;
         float outer = size * (0.9f + 0.1f * in);
         float inner = outer * Art.INNER;
+
+        // the page dots sit on the bottom of the rim, mostly below it: ‹ ● ○ ○ ›
+        float ph = 18;
+        float pw = pages > 1 ? pagerWidth(pages, ph) : 0;
+        float px = cx - pw / 2f;
+        float py = cy + outer - 6;
+        boolean onPager = pages > 1 && ui.hover(px - 4, py - 4, pw + 8, ph + 8);
+
+        // turning the page: the mouse wheel (up = back), Q / E, the arrow keys
+        int by = 0;
+        wheel += ui.scroll;
+        ui.scroll = 0;
+        if (wheel >= 0.99f) by = -1;
+        else if (wheel <= -0.99f) by = 1;
+        if (by != 0) wheel = 0;
+        if (ui.keyPressed(Input.KEY_Q) || ui.keyPressed(Input.KEY_LEFT)) by = -1;
+        if (ui.keyPressed(Input.KEY_E) || ui.keyPressed(Input.KEY_RIGHT)) by = 1;
+        if (by != 0 && pages > 1) turn(ui, Emotes.turn(page, by), by);
+
         float dx = ui.mx - cx;
         float dy = ui.my - cy;
         float dist = (float) Math.hypot(dx, dy);
         boolean playing = Emotes.own() != null;
         int hovered = -1;
-        if (dist > inner * 0.86f && (plus || dist < outer + 6)) {
+        // with Hammer+ anywhere around the ring points at a slice; without it only the ring does (the way to Hammer+ is below)
+        if (!onPager && dist > inner * 0.86f && (plus || dist < outer + 6)) {
             double a = Math.atan2(dy, dx) + Math.PI / 2;
             if (a < 0) a += 2 * Math.PI;
-            hovered = (int) Math.round(a / step) % n;
-        } else if (playing && plus && dist <= inner * 0.86f) hovered = STOP;
+            int k = (int) Math.round(a / step) % n;
+            if (Emotes.at(page, k) != null) hovered = k;
+        } else if (playing && dist <= inner * 0.86f) hovered = STOP;
 
-        // 1–8 on the keyboard (or the number pad) plays that slice at once
-        for (int k = 0; k < Math.min(9, n); k++) {
+        // 1–8 on the keyboard (or the number pad) plays that slice of the page at once
+        for (int k = 0; k < n; k++) {
             if (ui.keyPressed(Input.KEY_1 + k) || ui.keyPressed(Input.KEY_PAD_1 + k)) {
-                pick(ids.get(k));
-                return;
+                String id = Emotes.at(page, k);
+                if (id != null && pick(ui, id)) return;
             }
         }
 
-        // the ring: shade and a warm glow behind it, the slice pointed at lit in the accent colour, sparks on its rim
+        float since = ui.time - noteAt;
+        boolean noting = note != null && since < NOTE_S;
+
+        // the ring: shade and a warm glow behind it, the slice pointed at lit in the accent colour (gold for a locked
+        // one), sparks on its rim
         d.glow(cx, cy, outer * 1.5f, Draw.alpha(0xFF000000, 0.55f * in));
         d.glow(cx, cy, outer * 1.22f, Draw.alpha(Theme.accent(), 0.07f * in));
         Art.ring(d, cx, cy, outer, in);
         float[] lit = new float[n];
         for (int k = 0; k < n; k++) {
-            lit[k] = ui.hoverAnim("emote." + ids.get(k), hovered == k);
-            if (lit[k] > 0.01f) Art.slice(d, k, cx, cy, outer, Draw.alpha(Theme.accent(), lit[k] * in));
+            String id = Emotes.at(page, k);
+            boolean locked = id != null && locked(id, plus);
+            lit[k] = ui.hoverAnim("emote.slot" + k, hovered == k);
+            if (lit[k] > 0.01f) Art.slice(d, k, cx, cy, outer, Draw.alpha(locked ? PlusBadge.GOLD : Theme.accent(), lit[k] * in * (locked ? 0.75f : 1)));
+            // the Hammer+ emote just picked without it: its slice flashes gold
+            if (noting && id != null && id.equals(note) && since < 0.7f) Art.slice(d, k, cx, cy, outer, Draw.alpha(PlusBadge.GOLD, 0.8f * (1 - since / 0.7f) * in));
         }
-        if (hovered >= 0 && anim) embers(ui, cx, cy, outer, -Math.PI / 2 + hovered * step, step, in);
+        if (hovered >= 0 && anim) {
+            int spark = locked(Emotes.at(page, hovered), plus) ? PlusBadge.GOLD_LIGHT : Theme.accentLight();
+            embers(ui, cx, cy, outer, -Math.PI / 2 + hovered * step, step, spark, in);
+        }
         orbit(ui, cx, cy, outer + 6, in);
 
-        // the figures and their numbers
+        // the figures and their numbers; after a page turn they swing in from the side it turned to
+        float swing = anim ? ease((ui.time - turnedAt) / 0.32f) : 1;
         float mid = (outer + inner) / 2f + outer * 0.015f;
         for (int k = 0; k < n; k++) {
-            String id = ids.get(k);
-            boolean hot = hovered == k;
+            String id = Emotes.at(page, k);
             float h = lit[k];
             double a = -Math.PI / 2 + k * step;
-            float sx = cx + (float) Math.cos(a) * mid;
-            float sy = cy + (float) Math.sin(a) * mid;
+            if (id == null) {
+                // an empty slot on the last page: a faint spark where a figure would stand
+                float ex = cx + (float) Math.cos(a) * mid;
+                float ey = cy + (float) Math.sin(a) * mid;
+                d.glow(ex, ey, 7, Draw.alpha(Theme.accentLight(), 0.12f * in * swing));
+                d.circle(ex, ey, 1.4f, Draw.alpha(Theme.DIM, 0.6f * in * swing));
+                continue;
+            }
+            boolean locked = locked(id, plus);
+            boolean hot = hovered == k;
+            double fa = a - turnedBy * (1 - swing) * step * 0.55;
+            float fade = in * (0.3f + 0.7f * swing);
+            float sx = cx + (float) Math.cos(fa) * mid;
+            float sy = cy + (float) Math.sin(fa) * mid;
+            if (noting && id.equals(note) && since < 0.45f && anim) sx += (float) Math.sin(since * 55) * 2.4f * (1 - since / 0.45f);
             // the figure pointed at plays its emote, the others hold their most telling moment
             float len = Emotes.length(id) / 1000f;
             float t = hot ? (ui.time % len) : len * 0.42f + (anim ? (float) Math.sin(ui.time * 1.3 + k) * 0.12f : 0);
             Emotes.pose(id, t, pose);
             if (!hot) pose[Emotes.WEIGHT] = 1;
-            if (h > 0.01f) d.glow(sx, sy, (outer - inner) * 0.55f, Draw.alpha(Theme.accentLight(), 0.2f * h * in));
+            if (h > 0.01f) d.glow(sx, sy, (outer - inner) * 0.55f, Draw.alpha(locked ? PlusBadge.GOLD : Theme.accentLight(), (locked ? 0.14f : 0.2f) * h * fade));
             float yaw = -0.45f + (hot && anim ? 0.28f * (float) Math.sin(ui.time * 1.5f) : 0);
             float tall = (outer - inner) * 0.68f * (1 + 0.07f * h);
-            EmoteFigure.draw(d, pose, sx, sy, tall, yaw, plus ? PLUS_LOOK : LOCKED_LOOK, (0.8f + 0.2f * h) * in);
-            if (!plus) {
-                float lx = sx + tall * 0.3f;
-                float ly = sy + tall * 0.34f;
-                d.circle(lx, ly, 7.5f, Draw.alpha(0xFF241A08, in));
-                d.icon("lock", lx - 4, ly - 4, 8, Draw.alpha(PlusBadge.GOLD, in));
-            }
+            // a locked figure stands a little higher: its „Hammer+” mark goes at its feet, clear of the rim and the page dots
+            EmoteFigure.draw(d, pose, sx, sy - (locked ? tall * 0.1f : 0), tall, yaw, locked ? LOCKED_LOOK : PLUS_LOOK, (0.8f + 0.2f * h) * fade * (locked ? 0.88f : 1));
+            if (locked) lockMark(d, sx, sy + tall * 0.35f, Math.max(0.6f, Math.min(1.1f, tall / 62f)), fade);
             double na = a - step * 0.36;
             float nr = outer - Math.max(10, outer * 0.08f);
             d.textCentered(String.valueOf(k + 1), cx + (float) Math.cos(na) * nr, cy + (float) Math.sin(na) * nr - 4.5f, 8.5f,
-                Draw.alpha(Draw.mix(Theme.DIM, Theme.accentLight(), h), in), Font.BOLD);
+                Draw.alpha(Draw.mix(Theme.DIM, locked ? PlusBadge.GOLD : Theme.accentLight(), h), in), Font.BOLD);
         }
 
         // the middle: the Hammer logo floating in its halo; while an emote plays, the stop button under it
         float bob = anim ? (float) Math.sin(ui.time * 1.6) * outer * 0.012f : 0;
         Aura.halo(ui, cx, cy, inner * 0.95f, in, true);
-        float logo = inner * (playing && plus ? 0.9f : 1.2f);
-        float logoY = cy - logo / 2f + bob - (playing && plus ? inner * 0.24f : 0);
+        float logo = inner * (playing ? 0.9f : 1.2f);
+        float logoY = cy - logo / 2f + bob - (playing ? inner * 0.24f : 0);
         d.logo(cx - logo / 2f, logoY, logo, Draw.alpha(0xFFFFFFFF, in));
-        if (!plus) {
-            d.circle(cx + logo * 0.3f, cy + logo * 0.3f, 9, Draw.alpha(0xFF241A08, in));
-            d.icon("lock", cx + logo * 0.3f - 5, cy + logo * 0.3f - 5, 10, Draw.alpha(PlusBadge.GOLD, in));
-        } else if (playing) {
+        if (playing) {
             float hs = ui.hoverAnim("emote.stop", hovered == STOP);
             String label = Hammer.t("emotes.stop");
             float bw = d.textWidth(label, 8, Font.BOLD) + 32;
             float bh = 20;
             float bx = cx - bw / 2f;
-            float by = cy + inner * 0.22f;
-            if (hs > 0.01f) d.shadow(bx, by, bw, bh, 6, Draw.alpha(Theme.ERR, 0.3f * hs * in));
-            d.panel(bx, by, bw, bh, bh / 2f, Draw.alpha(Draw.mix(0xFF2A1712, 0xFF5A2018, hs), in), Draw.alpha(Draw.mix(Theme.LINE_STRONG, Theme.ERR, hs), in));
-            d.icon("close", bx + 10, by + 6, 8, Draw.alpha(Draw.mix(Theme.MUTED, 0xFFFFC9C9, hs), in));
-            d.textIn(label, bx + 22, by, bh, 8, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+            float bty = cy + inner * 0.22f;
+            if (hs > 0.01f) d.shadow(bx, bty, bw, bh, 6, Draw.alpha(Theme.ERR, 0.3f * hs * in));
+            d.panel(bx, bty, bw, bh, bh / 2f, Draw.alpha(Draw.mix(0xFF2A1712, 0xFF5A2018, hs), in), Draw.alpha(Draw.mix(Theme.LINE_STRONG, Theme.ERR, hs), in));
+            d.icon("close", bx + 10, bty + 6, 8, Draw.alpha(Draw.mix(Theme.MUTED, 0xFFFFC9C9, hs), in));
+            d.textIn(label, bx + 22, bty, bh, 8, Draw.alpha(Theme.TEXT, in), Font.BOLD);
             if (hovered == STOP && ui.click(0, 0, ui.w, ui.h)) {
                 Emotes.stop();
                 Hammer.back(this);
@@ -155,84 +233,194 @@ public class EmotesScreen extends UiScreen {
             }
         }
 
+        // the page dots over the bottom of the rim; a click on an arrow or a dot turns the page
+        if (pages > 1) {
+            int to = pager(ui, px, py, pw, ph, in);
+            if (to >= 0 && to != page) turn(ui, to, to > page ? 1 : -1);
+        }
+
         // above the wheel: what this is and its key
         String title = Hammer.t("emotes.title");
         String key = p.keyName(Keys.EMOTES.id);
         float kw = Math.max(16, d.textWidth(key, 7.5f, Font.BOLD) + 10);
-        float pw = d.textWidth(title, 9, Font.BOLD) + kw + 44;
-        float px = cx - pw / 2f;
-        float py = cy - outer - 32;
-        d.shadow(px, py, pw, 22, 8, Draw.alpha(0xFF000000, 0.35f * in));
-        d.panel(px, py, pw, 22, 11, Draw.alpha(Theme.PANEL_SOLID, 0.92f * in), Draw.alpha(Theme.LINE_STRONG, in));
-        d.icon("emote", px + 10, py + 6, 10, Draw.alpha(Theme.accent(), in));
-        d.textIn(title, px + 25, py, 22, 9, Draw.alpha(Theme.TEXT, in), Font.BOLD);
-        float kx = px + pw - kw - 8;
-        d.panel(kx, py + 4, kw, 14, 4, Draw.alpha(0xFF2A2017, in), Draw.alpha(Theme.LINE_STRONG, in));
-        d.textCentered(key, kx + kw / 2f, py + 4 + (14 - d.lineHeight(7.5f, Font.BOLD)) / 2f, 7.5f, Draw.alpha(Theme.MUTED, in), Font.BOLD);
+        float tw = d.textWidth(title, 9, Font.BOLD) + kw + 44;
+        float tx = cx - tw / 2f;
+        float ty = cy - outer - 32;
+        d.shadow(tx, ty, tw, 22, 8, Draw.alpha(0xFF000000, 0.35f * in));
+        d.panel(tx, ty, tw, 22, 11, Draw.alpha(Theme.PANEL_SOLID, 0.92f * in), Draw.alpha(Theme.LINE_STRONG, in));
+        d.icon("emote", tx + 10, ty + 6, 10, Draw.alpha(Theme.accent(), in));
+        d.textIn(title, tx + 25, ty, 22, 9, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+        float kx = tx + tw - kw - 8;
+        d.panel(kx, ty + 4, kw, 14, 4, Draw.alpha(0xFF2A2017, in), Draw.alpha(Theme.LINE_STRONG, in));
+        d.textCentered(key, kx + kw / 2f, ty + 4 + (14 - d.lineHeight(7.5f, Font.BOLD)) / 2f, 7.5f, Draw.alpha(Theme.MUTED, in), Font.BOLD);
 
-        // under the wheel: the name of the emote pointed at, or the way to Hammer+
-        float below = cy + outer + 12;
+        // under the wheel: the name of the emote pointed at (or just picked without Hammer+), or how to use the wheel
+        float below = cy + outer + ph + 2;
+        if (noting) {
+            float k = Math.min(1, since / 0.12f) * Math.min(1, (NOTE_S - since) / 0.3f);
+            float shake = anim && since < 0.4f ? (float) Math.sin(since * 50) * 3 * (1 - since / 0.4f) : 0;
+            d.textCentered(Hammer.t("emote." + note), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+            lockLine(d, cx + shake, below + 24, Hammer.t("emotes.locked"), k * in);
+        } else if (hovered >= 0) {
+            String id = Emotes.at(page, hovered);
+            d.textCentered(Hammer.t("emote." + id), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+            if (locked(id, plus)) lockLine(d, cx, below + 24, Hammer.t("emotes.locked"), in);
+            else d.textCentered(Hammer.t(released ? "emotes.click" : "emotes.release", key), cx, below + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
+        } else if (hovered == STOP) {
+            d.textCentered(Hammer.t("emotes.stop"), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+        } else {
+            d.textCentered(Hammer.t("emotes.hint"), cx, below + 3, 8, Draw.alpha(Theme.MUTED, in), Font.MEDIUM);
+            if (pages > 1) d.textCentered(Hammer.t("emotes.pages"), cx, below + 19, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
+        }
+
+        // without Hammer+: the way to it, always at the bottom
         if (!plus) {
-            String text = Hammer.t("emotes.locked");
-            float bw = PlusBadge.width(d, 14);
-            float tw = d.textWidth(text, 9.5f, Font.BOLD);
-            float rx = cx - (bw + 8 + tw) / 2f;
-            PlusBadge.draw(d, rx, below, 14, in);
-            d.textIn(text, rx + bw + 8, below, 14, 9.5f, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+            String text = Hammer.t("emotes.more");
             Config c = Hammer.config();
-            if (c != null && !c.plusShopUrl().isEmpty() && ui.button("emotes.plus", Hammer.t("plus.get"), "crown", cx - 60, below + 22, 120, 24, Ui.Style.HERO)) {
+            boolean shop = c != null && !c.plusShopUrl().isEmpty();
+            String label = Hammer.t("plus.get");
+            float bh = 22;
+            float bw = shop ? d.textWidth(label, 8.5f, Font.BOLD) + 40 : 0;
+            float badge = PlusBadge.width(d, 14);
+            float textW = d.textWidth(text, 8.5f, Font.BOLD);
+            float rowW = badge + 7 + textW + (shop ? 12 + bw : 0);
+            float rx = cx - rowW / 2f;
+            float ry = below + 46;
+            PlusBadge.draw(d, rx, ry + (bh - 14) / 2f, 14, in);
+            d.textIn(text, rx + badge + 7, ry, bh, 8.5f, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+            if (shop && ui.button("emotes.plus", label, "crown", rx + rowW - bw, ry, bw, bh, Ui.Style.HERO)) {
                 p.openUrl(c.plusShopUrl());
                 Hammer.back(this);
                 return;
             }
-        } else if (hovered >= 0) {
-            d.textCentered(Hammer.t("emote." + ids.get(hovered)), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
-            d.textCentered(Hammer.t(released ? "emotes.click" : "emotes.release", key), cx, below + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
-        } else if (hovered == STOP) {
-            d.textCentered(Hammer.t("emotes.stop"), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
-        } else {
-            d.textCentered(Hammer.t("emotes.hint"), cx, below + 4, 8, Draw.alpha(Theme.MUTED, in), Font.MEDIUM);
         }
 
-        // a click on a slice plays it (without Hammer+: the way to it)
+        // a click on a slice plays it (a locked one without Hammer+: the note)
         if (hovered >= 0 && ui.click(0, 0, ui.w, ui.h)) {
-            pick(ids.get(hovered));
-            return;
+            if (pick(ui, Emotes.at(page, hovered))) return;
         }
 
         // let go of the key on an emote → it plays; a quick tap leaves the wheel open for a click
         if (!released && !p.keyDownNow(Keys.EMOTES.id)) {
             released = true;
             if (System.currentTimeMillis() - openedAt > 230) {
-                if (hovered >= 0 && plus) {
-                    pick(ids.get(hovered));
-                    return;
-                }
-                if (hovered == STOP) {
+                if (hovered >= 0) {
+                    if (pick(ui, Emotes.at(page, hovered))) return;
+                } else if (hovered == STOP) {
                     Emotes.stop();
                     Hammer.back(this);
                     return;
+                } else if (plus || dist <= inner * 0.86f) {
+                    Hammer.back(this); // held and let go in the middle: nothing picked (without Hammer+ the way to it below stays)
                 }
-                if (plus) Hammer.back(this); // held and let go in the middle: nothing picked
             }
         }
     }
 
-    private void pick(String id) {
-        Platform p = Hammer.platform();
+    /** A Hammer+ emote the player cannot play (no Hammer+ running). */
+    private static boolean locked(String id, boolean plus) {
+        return !plus && !Emotes.free(id);
+    }
+
+    /** Plays an emote and closes the wheel – true. A Hammer+ one without Hammer+ only shows the note and stays – false. */
+    private boolean pick(Ui ui, String id) {
         if (!Emotes.available()) {
-            Config c = Hammer.config();
-            if (c != null && !c.plusShopUrl().isEmpty()) p.openUrl(c.plusShopUrl());
             Hammer.back(this);
-            return;
+            return true;
         }
-        p.clickSound();
+        if (!Emotes.unlocked(id)) {
+            note = id;
+            noteAt = ui.time;
+            released = true; // from now on the wheel waits for a click
+            return false;
+        }
+        Hammer.platform().clickSound();
         Emotes.play(id);
         Hammer.back(this);
+        return true;
+    }
+
+    private void turn(Ui ui, int to, int by) {
+        if (to == page) return;
+        page = to;
+        lastPage = to;
+        turnedAt = ui.time;
+        turnedBy = by;
+        note = null;
+        Hammer.platform().clickSound();
+    }
+
+    private static float ease(float t) {
+        t = Math.max(0, Math.min(1, t));
+        return 1 - (1 - t) * (1 - t) * (1 - t);
+    }
+
+    private static float pagerWidth(int pages, float h) {
+        float arrow = h - 4;
+        return 2 * (arrow + 2) + 12 + pages * 5 + 9 + (pages - 1) * 5;
+    }
+
+    /**
+     * The page dots on the rim: a pill with an arrow at each end and a dot per page, the page shown a longer glowing
+     * one. Returns the page a click picked (an arrow: the one before or after, going round), or -1.
+     */
+    private int pager(Ui ui, float x, float y, float w, float h, float in) {
+        Draw d = ui.d;
+        int pages = Emotes.pages();
+        d.glow(x + w / 2f, y + h / 2f, w * 0.75f, Draw.alpha(Theme.accent(), 0.12f * in));
+        d.shadow(x, y, w, h, 7, Draw.alpha(0xFF000000, 0.5f * in));
+        d.panel(x, y, w, h, h / 2f, Draw.alpha(Theme.PANEL_SOLID, 0.97f * in), Draw.alpha(Draw.mix(Theme.LINE_STRONG, Theme.accent(), 0.35f), in));
+        int clicked = -1;
+        float as = h - 4;
+        for (int side = 0; side < 2; side++) {
+            float ax = side == 0 ? x + 2 : x + w - 2 - as;
+            float ay = y + 2;
+            float hv = ui.hoverAnim("emote.arrow" + side, ui.hover(ax, ay, as, as));
+            if (hv > 0.01f) {
+                d.glow(ax + as / 2f, ay + as / 2f, as * 0.9f, Draw.alpha(Theme.accentLight(), 0.25f * hv * in));
+                d.circle(ax + as / 2f, ay + as / 2f, as / 2f, Draw.alpha(Theme.accent(), 0.3f * hv * in));
+            }
+            d.icon(side == 0 ? "left" : "right", ax + (as - 8) / 2f, ay + (as - 8) / 2f, 8, Draw.alpha(Draw.mix(Theme.MUTED, 0xFFFFFFFF, hv), in));
+            if (ui.click(ax, ay, as, as)) clicked = Emotes.turn(page, side == 0 ? -1 : 1);
+        }
+        float dx = x + 2 + as + 6;
+        for (int i = 0; i < pages; i++) {
+            float on = ui.anim("emote.dot" + i, i == page ? 1 : 0, 14);
+            float dw = 5 + 9 * on;
+            float dcy = y + h / 2f;
+            if (on > 0.02f) d.glow(dx + dw / 2f, dcy, 5 + 5 * on, Draw.alpha(Theme.accentLight(), 0.4f * on * in));
+            boolean hv = i != page && ui.hover(dx - 2, y, dw + 4, h);
+            d.rrect(dx, dcy - 2.5f, dw, 5, 2.5f, Draw.alpha(Draw.mix(hv ? Theme.MUTED : Theme.DIM, Theme.accent(), on), in));
+            if (i != page && ui.click(dx - 2, y, dw + 4, h)) clicked = i;
+            dx += dw + 5;
+        }
+        return clicked;
+    }
+
+    /** The „🔒 Hammer+” mark under a locked emote's figure, centred on cx, its top at y (`s`: its size, 1 = normal). */
+    private static void lockMark(Draw d, float cx, float y, float s, float alpha) {
+        float text = 6.5f * s;
+        float h = 12 * s;
+        float w = d.textWidth("Hammer+", text, Font.BOLD) + 19 * s;
+        float x = cx - w / 2f;
+        d.shadow(x, y, w, h, 4 * s, Draw.alpha(0xFF000000, 0.45f * alpha));
+        d.panel(x, y, w, h, h / 2f, Draw.alpha(0xFF241A08, 0.94f * alpha), Draw.alpha(PlusBadge.GOLD, 0.6f * alpha));
+        d.icon("lock", x + 5 * s, y + 2.5f * s, 7 * s, Draw.alpha(PlusBadge.GOLD, alpha));
+        d.textIn("Hammer+", x + 14 * s, y, h, text, Draw.alpha(PlusBadge.GOLD_LIGHT, alpha), Font.BOLD);
+    }
+
+    /** A lock and a gold line of text, centred on cx (under the name of a locked emote). */
+    private static void lockLine(Draw d, float cx, float y, String text, float alpha) {
+        if (alpha <= 0.01f) return;
+        float w = d.textWidth(text, 8, Font.BOLD) + 13;
+        float x = cx - w / 2f;
+        d.glow(cx, y + 5, w * 0.55f, Draw.alpha(PlusBadge.GOLD, 0.08f * alpha));
+        d.icon("lock", x, y + 0.5f, 8, Draw.alpha(PlusBadge.GOLD, alpha));
+        d.text(text, x + 13, y, 8, Draw.alpha(PlusBadge.GOLD_LIGHT, alpha), Font.BOLD);
     }
 
     /** Sparks drifting along the lit slice's rim, from one side to the other, and a few rising off it. */
-    private static void embers(Ui ui, float cx, float cy, float r, double centre, float step, float in) {
+    private static void embers(Ui ui, float cx, float cy, float r, double centre, float step, int color, float in) {
         Draw d = ui.d;
         for (int j = 0; j < 6; j++) {
             float f = (float) ((ui.time * 0.45 + j / 6.0) % 1.0);
@@ -241,7 +429,7 @@ public class EmotesScreen extends UiScreen {
             float k = (float) Math.sin(Math.PI * f);
             float x = cx + (float) Math.cos(a) * (r - 2 + lift);
             float y = cy + (float) Math.sin(a) * (r - 2 + lift);
-            d.glow(x, y, 3 + 4 * k, Draw.alpha(Theme.accentLight(), 0.5f * k * in));
+            d.glow(x, y, 3 + 4 * k, Draw.alpha(color, 0.5f * k * in));
             d.circle(x, y, 0.9f, Draw.alpha(0xFFFFF1DC, 0.8f * k * in));
         }
     }

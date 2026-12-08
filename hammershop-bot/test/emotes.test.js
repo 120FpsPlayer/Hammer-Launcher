@@ -1,8 +1,8 @@
 'use strict';
 
-// Emotki (Hammer+) – POST /api/launcher/emote and GET /api/launcher/emotes (src/web/launcher.js): Hammer Client says
-// which emote its player shows, other Hammer Clients nearby ask about once a second. Over real HTTP (a local server),
-// so keep the real fetch the test setup replaces.
+// Emotki – POST /api/launcher/emote and GET /api/launcher/emotes (src/web/launcher.js): Hammer Client says which emote
+// its player shows (a few free for everyone, the rest Hammer+), other Hammer Clients nearby ask about once a second.
+// Over real HTTP (a local server), so keep the real fetch the test setup replaces.
 const realFetch = global.fetch;
 require('./helpers/setup');
 global.fetch = realFetch;
@@ -10,6 +10,8 @@ global.fetch = realFetch;
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const webStore = require('../src/web/store');
 const launcher = require('../src/web/launcher');
 const sessions = require('../src/web/launcherSession');
@@ -79,9 +81,55 @@ async function later(ms, fn) {
   }
 }
 
+const OLD_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab']; // all an older Hammer Client knows
+
+test('the emote lists: the free ones first, the first eight Hammer+ ones as they were – and the same as in Hammer Client', () => {
+  assert.deepEqual(launcher.FREE_EMOTES, ['nod', 'headshake', 'shrug']);
+  assert.ok(Object.isFrozen(launcher.FREE_EMOTES) && Object.isFrozen(launcher.EMOTES));
+  assert.deepEqual(launcher.EMOTES.slice(0, launcher.FREE_EMOTES.length), launcher.FREE_EMOTES, 'free first, as on the wheel');
+  assert.deepEqual(launcher.EMOTES.slice(3, 11), OLD_EMOTES, 'older clients keep working');
+  assert.equal(new Set(launcher.EMOTES).size, launcher.EMOTES.length, 'no emote twice');
+  assert.equal(launcher.EMOTES.length, 24, '3 free + 21 Hammer+ – three full pages of the wheel');
+  for (const id of launcher.EMOTES) assert.match(id, /^[a-z]{2,16}$/);
+  // The mod's own lists (hammer-client/…/core/Emotes.java: FREE and IDS) – a new emote needs both sides.
+  const mod = path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Emotes.java');
+  if (fs.existsSync(mod)) {
+    const src = fs.readFileSync(mod, 'utf8');
+    const list = (name) => [...src.match(new RegExp(`List<String> ${name} = List\\.of\\(([^)]*)\\)`))[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(list('FREE'), launcher.FREE_EMOTES);
+    assert.deepEqual(list('IDS'), launcher.EMOTES);
+  }
+});
+
+test('POST emote: a free emote needs only the session – without Hammer+ too; a Hammer+ one needs Hammer+, an unknown one is refused', async () => {
+  reset();
+  const free = player({ plus: false });
+  const other = player({ plus: false });
+  for (const [n, id] of launcher.FREE_EMOTES.entries()) {
+    await later(n * 1300, async () => {
+      const res = await free.emote(id);
+      assert.equal(res.status, 200, id);
+      assert.deepEqual(res.body, { ok: true });
+      assert.equal((await emotes(free.mc, other.mc)).body.emotes[free.mc].emote, id, 'others see it');
+    });
+  }
+  await later(4000, async () => {
+    isError(await other.emote('floss'), 403, /Emotki są częścią Hammer\+/);
+    isError(await other.emote('wave'), 403, /Emotki są częścią Hammer\+/);
+    assert.deepEqual((await emotes(other.mc)).body.emotes, {}, 'a refused one is not shown');
+    isError(await other.emote('moonwalk'), 400, /Nieznana emotka/);
+    assert.equal((await other.emote('shrug')).status, 200, 'a free one right after a refused one');
+    isError(await call('POST', '/api/launcher/emote', { body: { emote: 'nod' } }), 401, /Sesja launchera wygasła/);
+  });
+  // With Hammer+ the new ones play too.
+  const plusPlayer = player();
+  for (const [n, id] of ['floss', 'robot', 'chicken', 'nod'].entries()) {
+    await later(n * 1300, async () => assert.equal((await plusPlayer.emote(id)).status, 200, id));
+  }
+});
+
 test('POST emote: a Hammer+ player starts one, others see it with how long ago it started, null stops it', async () => {
   reset();
-  assert.deepEqual(launcher.EMOTES, ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab']);
   const a = player();
   const b = player();
   const before = Date.now();
@@ -150,7 +198,7 @@ test('POST emote: 401 without a session, 403 without Hammer+ (stopping still wor
 
   const a = player();
   for (const emote of ['taniec', 'WAVE', '', 5, true, ['wave'], { id: 'wave' }, '__proto__', 'constructor']) {
-    isError(await a.emote(emote), 400, /Nieznana emotka\. Do wyboru: wave, dance, clap, cheer, bow, facepalm, point, dab/);
+    isError(await a.emote(emote), 400, new RegExp(`Nieznana emotka\\. Do wyboru: ${launcher.EMOTES.join(', ')} – albo null`));
   }
   isError(await call('POST', '/api/launcher/emote', { session: a.session, body: {} }), 400, /Brakuje pola „emote”/);
   isError(await call('POST', '/api/launcher/emote', { session: a.session, body: ['wave'] }), 400, /obiekt JSON/);
