@@ -1,12 +1,18 @@
 package pl.hammershop.client.fabric;
 
 import net.fabricmc.api.ClientModInitializer;
+import pl.hammershop.client.core.Log;
 
 /** Fabric entry point. The game is still starting here, so only the key bindings and the pets' drawing are registered; the rest waits. */
 public final class HammerClientMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         FabricPlatform.registerKeys();
-        PetRenderer.register();
+        try {
+            PetRenderer.register();
+        } catch (LinkageError e) {
+            // a Fabric API without the drawing events the pets need must never stop the game from starting
+            Log.warn("Zwierzaki Hammer+ wyłączone – brak potrzebnej części Fabric API", e);
+        }
     }
 }

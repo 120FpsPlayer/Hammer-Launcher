@@ -50,15 +50,24 @@ public final class PetRenderer {
     private PetRenderer() {
     }
 
-    /** Hooks the drawing into the game's world drawing (each version names that moment differently). */
+    /**
+     * Hooks the drawing into the game's world drawing (each version names that moment differently). Fabric API for
+     * Minecraft 1.21.9 has no world drawing events at all (they came back with 1.21.10, and this jar serves both): there
+     * the pets are simply not drawn, and the game starts as always.
+     */
     static void register() {
-        //#if MC >= 26.1
-        LevelRenderEvents.COLLECT_SUBMITS.register(context -> draw(context.poseStack(), context.submitNodeCollector()));
-        //#elif MC >= 1.21.9
-        WorldRenderEvents.BEFORE_ENTITIES.register(context -> draw(context.matrices(), context.commandQueue()));
-        //#else
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> draw(context.matrixStack(), context.consumers()));
-        //#endif
+        try {
+            //#if MC >= 26.1
+            LevelRenderEvents.COLLECT_SUBMITS.register(context -> draw(context.poseStack(), context.submitNodeCollector()));
+            //#elif MC >= 1.21.9
+            WorldRenderEvents.BEFORE_ENTITIES.register(context -> draw(context.matrices(), context.commandQueue()));
+            //#else
+            WorldRenderEvents.AFTER_ENTITIES.register(context -> draw(context.matrixStack(), context.consumers()));
+            //#endif
+        } catch (LinkageError e) {
+            failed = true;
+            Log.warn("Ta wersja Fabric API nie pozwala rysować zwierzaków Hammer+ – gra działa bez nich", e);
+        }
     }
 
     //#if MC >= 1.21.9

@@ -222,7 +222,7 @@
     async function drawContest() {
       const c = await Promise.resolve().then(() => api.social.contest()).catch(() => null);
       if (!c || !c.id || state.settings.closedContest === c.id) return clear(contestBox);
-      const day = (ms) => new Date(ms).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
+      const day = fmt.day;
       const n = c.prize?.first ?? 0;
       const soon = c.state === 'upcoming' && c.start;
       // whole sentences (the dictionary translates them as they are)

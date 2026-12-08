@@ -106,6 +106,8 @@
       return new Date(ts).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
     },
     date: (ts) => new Date(ts).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }),
+    /** "16 grudnia" / "December 16" – a day this year, in the window's language. */
+    day: (ts) => new Date(ts).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }),
     /** "11 lis, 14:05" – for lists (test history, restore points). */
     dateTime: (ts) => new Date(ts).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
     /** Frames per second: whole numbers from 100 up, one decimal below ("240", "58,4"). */

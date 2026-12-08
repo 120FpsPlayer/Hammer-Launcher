@@ -1155,7 +1155,8 @@ async function main() {
   await page.locator('.link-box button', { hasText: 'Zobacz swój profil' }).click();
   await page.waitForTimeout(400);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await page.locator('.link-box', { hasText: 'Połączone z Discordem' }).waitFor();
+  // the sentence carries the Discord name, so the dictionary has it as a pattern – the start is looked for in each language
+  await page.locator('.link-box', { hasText: LANG === 'en' ? 'Linked to Discord' : 'Połączone z Discordem' }).waitFor();
   await shot('11b-ustawienia-profil-polaczony');
   await page.waitForTimeout(300);
   const diskTop = () => page.locator('.card', { hasText: 'Miejsce na dysku' }).evaluate((card) => (document.getElementById('view').scrollTop = card.offsetTop - 16));
