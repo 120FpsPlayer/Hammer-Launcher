@@ -132,7 +132,7 @@
   function render(root) {
     const body = h('div');
     let data = null;
-    let hammer = { capes: [], selected: '', on: true, lastMojang: '', custom: null, plus: false }; // Peleryny (api.plus.capes)
+    let hammer = { capes: [], selected: '', on: true, lastMojang: '', custom: null, design: '', plus: false }; // Peleryny (api.plus.capes)
     let capeNote = null; // why the picked cape is not visible to other players (yet)
     let looks = { items: [], wings: '', halo: '', hat: '', pet: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
     let lookNote = null; // why the cosmetics are not visible to other players (yet)
@@ -331,6 +331,7 @@
     function worn() {
       if (!data || !hammer.on) return null;
       if (hammer.selected === 'custom' && hammer.custom) return { kind: 'custom', src: hammer.custom, name: 'Własna peleryna' };
+      if (hammer.selected === 'design' && hammer.design) return { kind: 'hammer', id: 'design', src: HS.capeDesign.designUrl(hammer.design), name: 'Twój projekt' };
       const own = hammer.selected && hammer.capes.find((c) => c.id === hammer.selected);
       if (own) return { kind: 'hammer', id: own.id, src: `assets/capes/${own.id}.png`, name: own.name, frames: own.frames ?? 1, fps: own.fps ?? 10 };
       const mojang = data.capes.find((c) => c.active);
@@ -409,6 +410,28 @@
           });
         }),
       ];
+      // Kreator peleryny: anyone can design one (and try it on the preview); wearing it needs Hammer+.
+      const designActive = now?.kind === 'hammer' && now.id === 'design';
+      const openDesigner = () =>
+        HS.capeDesigner({
+          code: hammer.design,
+          plus,
+          skin: data.skin?.dataUrl ?? data.skin?.url ?? null,
+          slim: data.skin?.variant === 'slim',
+          onSave: async (code) => {
+            const res = await attempt(() => api.plus.saveDesign(code));
+            if (res) after(res, 'Twoja peleryna z kreatora jest założona.');
+            return Boolean(res);
+          },
+        });
+      const designer = tile({ key: 'designer', pic: h('div.none.cdz-new', icon('brush'), h('span.cdz-spark', { 'aria-hidden': 'true' })), name: 'Kreator', sub: 'Zaprojektuj', active: false, title: 'Zaprojektuj własną pelerynę – wzór, kolory, znak i obszycie', onClick: openDesigner });
+      const design = hammer.design
+        ? tile({
+            key: 'design', pic: HS.capeDesign.faceCanvas(hammer.design, '.tile'), name: 'Twój projekt', sub: 'Z kreatora', locked: !plus, active: designActive,
+            title: !plus ? 'Twój projekt z kreatora – założysz go z Hammer+' : designActive ? 'Nosisz swój projekt z kreatora' : 'Załóż swój projekt z kreatora',
+            onClick: (el) => (!plus ? HS.go('plus') : designActive ? openDesigner() : wearHammer(el, 'design', 'Założono Twój projekt z kreatora.')),
+          })
+        : null;
       // One's own cape (Hammer+): a PNG in the cape layout – worn at once.
       const ownActive = now?.kind === 'custom';
       const own = !plus
@@ -434,9 +457,10 @@
           icon('crown'),
           h('h2.grow', 'Peleryny'),
           h('span.dim', { style: { fontSize: '12.5px' } }, on ? (now ? `Nosisz: ${now.name}` : 'Bez peleryny') : 'Wyłączona'),
+          h('button.btn.sm.cdz-open', { type: 'button', title: 'Zaprojektuj własną pelerynę', onclick: openDesigner }, icon('brush'), 'Kreator'),
           h('label.cape-switch', h('span', on ? 'Wł.' : 'Wył.'), sw),
         ),
-        scrollCol('capes', h('div.hcape-grid', tiles, own)),
+        scrollCol('capes', h('div.hcape-grid', tiles.slice(0, data.capes.length), designer, design, tiles.slice(data.capes.length), own)),
         ownActs,
         capeNote ? h('p.cloud-note', icon('info'), capeNote) : null,
         h('p.hint', { style: { marginTop: '12px' } }, 'Peleryny Hammer rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Peleryny od Mojang widać też w zwykłym Minecrafcie. Ciemne z kłódką odblokujesz z Hammer+.'),

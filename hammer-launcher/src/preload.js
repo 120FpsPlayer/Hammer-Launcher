@@ -186,6 +186,7 @@ const api = {
     setCapeOn: (on, lastMojang) => call('plus:cape-on', on, lastMojang),
     pickCape: () => call('plus:cape-pick'),
     removeCape: () => call('plus:cape-remove'),
+    saveDesign: (code) => call('plus:cape-design', code),
     cosmetics: () => call('plus:cosmetics'),
     setCosmetic: (slot, value) => call('plus:cosmetic', slot, value),
   },

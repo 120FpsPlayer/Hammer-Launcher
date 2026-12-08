@@ -220,7 +220,7 @@ test('taking a copy: the newer look settings – theme, moving background, cape,
   const settings = createSettings(path.join(tmpDir(), 'settings.json'));
   settings.set({ theme: 'ocean', themeMotion: false, hammerCape: 'gold', cosmeticWings: 'angel', cosmeticHalo: true });
   // This computer's copy carries them.
-  assert.deepEqual(cloudSync.collect({ settings: settings.get(), instances: [] }).launcher, { accent: 'orange', accentColor: '', heroStyle: 'classic', theme: 'ocean', themeMotion: false, hammerCape: 'gold', capeOn: true, lastMojangCape: '', cosmeticWings: 'angel', cosmeticHalo: true, cosmeticHaloStyle: '', cosmeticHat: '', cosmeticPet: '' });
+  assert.deepEqual(cloudSync.collect({ settings: settings.get(), instances: [] }).launcher, { accent: 'orange', accentColor: '', heroStyle: 'classic', theme: 'ocean', themeMotion: false, hammerCape: 'gold', capeDesign: '', capeOn: true, lastMojangCape: '', cosmeticWings: 'angel', cosmeticHalo: true, cosmeticHaloStyle: '', cosmeticHat: '', cosmeticPet: '' });
   const look = () => {
     const s = settings.get();
     return [s.accent, s.theme, s.themeMotion, s.hammerCape, s.capeOn, s.cosmeticWings, s.cosmeticHalo, s.cosmeticHat];
@@ -397,7 +397,7 @@ test('services: Wyślij / Pobierz with the account\'s code; the shop being offli
   const sent = await home.s.cloud.push();
   assert.equal(sent.ok, true);
   assert.equal(shop.calls.at(-1).code, home.code, 'the Hammer+ code is the Bearer token');
-  const look = { accent: 'custom', accentColor: '#3366ff', heroStyle: 'forge', theme: 'default', themeMotion: true, hammerCape: '', capeOn: true, lastMojangCape: '', cosmeticWings: '', cosmeticHalo: false, cosmeticHaloStyle: '', cosmeticHat: '', cosmeticPet: '' };
+  const look = { accent: 'custom', accentColor: '#3366ff', heroStyle: 'forge', theme: 'default', themeMotion: true, hammerCape: '', capeDesign: '', capeOn: true, lastMojangCape: '', cosmeticWings: '', cosmeticHalo: false, cosmeticHaloStyle: '', cosmeticHat: '', cosmeticPet: '' };
   assert.deepEqual(shop.copies.get(home.code).data, { v: 1, launcher: look, instances: { Hammer: { servers: [{ name: 'HammerShop', address: 'mc.hammershop.pl' }], hud: { hud: { fps: { x: 4 } } } } } });
   assert.deepEqual(home.s.cloud.status(), { active: true, auto: false, last: { at: sent.at, direction: 'push', updatedAt: sent.updatedAt }, note: null });
 
@@ -560,7 +560,7 @@ test('services: the Hammer+ cape is stored in the launcher and shared with the s
   assert.deepEqual(s.plus.capes(), {
     capes: [{ id: 'hammer', name: 'Hammer', free: true }, { id: 'gold', name: 'Złota', free: false }, { id: 'ember', name: 'Żar', free: true }, { id: 'royal', name: 'Królewska', free: false }, { id: 'frost', name: 'Mróz', free: false }, { id: 'crimson', name: 'Karmazyn', free: false },
       { id: 'flame', name: 'Płomień', free: false, frames: 16, fps: 10 }, { id: 'sparks', name: 'Iskry', free: false, frames: 16, fps: 10 }, { id: 'waves', name: 'Fale', free: false, frames: 16, fps: 10 }, { id: 'aurora', name: 'Zorza', free: false, frames: 16, fps: 10 }, { id: 'galaxy', name: 'Galaktyka', free: false, frames: 16, fps: 10 }],
-    selected: '', on: true, lastMojang: '', custom: null, plus: true,
+    selected: '', on: true, lastMojang: '', custom: null, design: '', plus: true,
   });
   await assert.rejects(s.plus.setCape('dragon'), /Nie ma takiej peleryny/);
   shop.mode = 'down';
@@ -584,4 +584,19 @@ test('services: the Hammer+ cape is stored in the launcher and shared with the s
   await s.plus.setCape('ember');
   s.plus.remove();
   assert.equal(s.plus.capes().selected, 'ember', 'Żar is free');
+  // Kreator peleryny (Hammer+): the design is saved, worn at once and told to the shop with its code.
+  await assert.rejects(s.plus.saveDesign('stripes-1b2a4a-ffbd78-hammer-ffd166-gold'), /Hammer\+/);
+  s.plus.activate(code);
+  await assert.rejects(s.plus.setCape('design'), /Najpierw zaprojektuj/);
+  await assert.rejects(s.plus.saveDesign('stripes-1b2a4a-ffbd78-creeper-ffd166-gold'), /uszkodzony/);
+  const worn = await s.plus.saveDesign('stripes-1b2a4a-ffbd78-hammer-ffd166-gold');
+  assert.deepEqual([worn.selected, worn.design, worn.shared], ['design', 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold', true]);
+  assert.deepEqual(shop.calls.at(-1).body, { cape: 'design', design: 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold' });
+  const told = shop.calls.length;
+  await s.plus.saveDesign('stars-3b1f7a-ffd166-moon-ffd166-silver');
+  assert.equal(shop.calls.length, told + 1, 'a new design is told again');
+  assert.deepEqual(shop.calls.at(-1).body, { cape: 'design', design: 'stars-3b1f7a-ffd166-moon-ffd166-silver' });
+  s.plus.remove();
+  assert.equal(s.plus.capes().selected, '', 'without Hammer+ the design is not worn');
+  assert.equal(s.plus.capes().design, 'stars-3b1f7a-ffd166-moon-ffd166-silver', '…but it is kept for later');
 });

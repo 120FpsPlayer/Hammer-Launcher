@@ -116,13 +116,14 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
 
   /**
    * Tells the shop which Hammer+ cape the player wears (null = none), so other players' games can show it – and,
-   * when given, the cosmetics (Dodatki na postać: { wings, halo, hat, pet }, ids or null; null = none).
+   * when given, the cosmetics (Dodatki na postać: { wings, halo, hat, pet }, ids or null; null = none). A designed cape
+   * (Kreator peleryny) is cape 'design' with its code in `design`.
    */
-  async function putCape(code, cape, cosmetics) {
+  async function putCape(code, cape, cosmetics, design) {
     // the halo: on / off (what the server always understood) and which one (haloStyle – a server before it ignores it)
     const halo = cosmetics?.halo === true ? 'halo' : typeof cosmetics?.halo === 'string' ? cosmetics.halo : '';
     const look = cosmetics === undefined ? {} : { cosmetics: cosmetics ? { wings: cosmetics.wings || null, halo: Boolean(halo), haloStyle: halo || null, hat: cosmetics.hat || null, pet: cosmetics.pet || null } : null };
-    const { status, body } = await call('PUT', '/cape', code, { cape: cape || null, ...look });
+    const { status, body } = await call('PUT', '/cape', code, { cape: cape || null, ...(cape === 'design' && { design }), ...look });
     if (status !== 200 && status !== 201) throw refusal(status, body, 'Nie udało się zapisać peleryny w sklepie');
     return { cape: typeof body.cape === 'string' ? body.cape : null };
   }

@@ -251,8 +251,8 @@ function mock() {
   const NO_LOOK = { wings: '', halo: '', hat: '', pet: '' };
   plus.look = { ...NO_LOOK };
   const cosmeticState = () => ({ items: (window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...(plus.active ? plus.look : NO_LOOK), plus: plus.active });
-  const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || (plus.active && (id !== 'custom' || Boolean(plus.customCape)));
-  const capeState = () => ({ capes: CAPES.map((c) => ({ ...c })), selected: capeOk(plus.cape) ? plus.cape : '', on: plus.capeOn, lastMojang: plus.lastMojang, custom: plus.customCape, plus: plus.active });
+  const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || (plus.active && (id === 'custom' ? Boolean(plus.customCape) : id === 'design' ? Boolean(plus.capeDesign) : true));
+  const capeState = () => ({ capes: CAPES.map((c) => ({ ...c })), selected: capeOk(plus.cape) ? plus.cape : '', on: plus.capeOn, lastMojang: plus.lastMojang, custom: plus.customCape, design: plus.capeDesign ?? '', plus: plus.active });
   const NOTE = 'Chmura zadziała, gdy serwer Hammer Launcher będzie dostępny.';
   const cloudAnswer = (direction) => {
     if (plus.cloud === 'offline') return { offline: true, note: NOTE };
@@ -922,6 +922,8 @@ function mock() {
       setCapeOn: async (on, last) => (await wait(120), (plus.capeOn = Boolean(on)), typeof last === 'string' && (plus.lastMojang = last), { ...capeState(), shared: true, note: null }),
       pickCape: async () => (await wait(150), (plus.customCape = capeArt('#1d4ed8', '#93c5fd')), (plus.cape = 'custom'), (plus.capeOn = true), { ...capeState(), shared: true, note: 'Własną pelerynę widzisz tylko Ty – inni gracze z Hammer Client nie widzą wtedy żadnej peleryny Hammer.' }),
       removeCape: async () => (await wait(120), (plus.customCape = null), plus.cape === 'custom' && (plus.cape = ''), { ...capeState(), shared: true, note: null }),
+      // Kreator peleryny: the design is a short code – the launcher checks it with js/capedesign.js.
+      saveDesign: async (code) => (await wait(150), window.HS_CAPE_DESIGN.parse(code) ? Object.assign(plus, { capeDesign: code, cape: 'design', capeOn: true }) : null, { ...capeState(), shared: true, note: null }),
       cosmetics: async () => cosmeticState(),
       setCosmetic: async (slot, value) => {
         await wait(120);
@@ -1468,7 +1470,7 @@ async function main() {
   await noToasts();
   await plusPill();
   await count('.tb-plus.on', 0);
-  await count('.perk', 12);
+  await count('.perk', 13);
   await shot('40-hammerplus-wylaczony');
   await fits('Hammer+ wyłączony');
   await small('40b-hammerplus-wylaczony-male-okno', () => fits('Hammer+ wyłączony, małe okno'));
@@ -1522,8 +1524,10 @@ async function main() {
   await viewTop('h2', 'Zestawy');
   await shot('47-skorka-zestawy-bez-hammerplus');
   await bottom();
-  // Without Hammer+: the two free Hammer capes can be worn, the other four, the three moving ones and one's own are dark with a lock.
-  await count('.hcape.locked', 8);
+  // Without Hammer+: the two free Hammer capes can be worn, the other four, the five moving ones and one's own are dark with a lock
+  // (the designer opens for everyone – trying designs is free).
+  await count('.hcape.locked', 10);
+  await count('.hcape[data-cape="designer"]:not(.locked)', 1);
   await page.locator('.hcape[data-cape="ember"]').click();
   await page.waitForTimeout(400);
   await count('.hcape.on[data-cape="ember"]', 1);
@@ -1535,7 +1539,7 @@ async function main() {
   // Dodatki without Hammer+: „Bez …” is on in every row, the wings, halo, hats and pets are dark with a lock.
   await nav('Skórka');
   await page.waitForTimeout(600);
-  await count('.hcos.locked', 11);
+  await count('.hcos.locked', 26);
   await count('.hcos.on', 4);
   await viewTop('h2', 'Dodatki');
   await shot('48b-skorka-dodatki-bez-hammerplus');
@@ -1859,6 +1863,26 @@ async function main() {
   await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
   await shot('68e-skorka-smocze-cylinder');
   await small('68f-skorka-dodatki-male-okno', () => viewTop('h2', 'Dodatki'));
+  // Kreator peleryny (Hammer+): a pattern, two colours, an emblem and a trim, seen on the cape and the figure – saved, it goes on at once.
+  await viewTop('h2', 'Peleryny');
+  await page.locator('.hcape[data-cape="designer"]').click();
+  await page.waitForTimeout(500);
+  await count('.cdz-tile.on', 2);
+  await count('.cdz-figure canvas', 1);
+  await shot('68f2-kreator-peleryny');
+  await page.locator('.cdz-tile[data-id="stars"]').click();
+  await page.locator('.cdz-swatch[title="#3b1f7a"]').first().click();
+  await page.locator('.cdz-tile[data-id="moon"]').click();
+  await page.locator('.cdz .seg button').nth(2).click();
+  await page.waitForTimeout(400);
+  await count('.cdz-tile.on[data-id="moon"]', 1);
+  await shot('68f3-kreator-peleryny-projekt');
+  await page.locator('.modal-foot .btn.primary').click();
+  await page.waitForTimeout(500);
+  await count('.modal', 0);
+  await count('.hcape.on[data-cape="design"]', 1);
+  await viewTop('h2', 'Peleryny');
+  await shot('68f4-peleryna-z-kreatora');
   // Zwierzak (Hammer+): a pet beside the figure (the fox by its foot, a flyer by its shoulder) – left of it from the front, right of it from behind.
   await page.locator('.hcos[data-cosmetic="fox"]').click();
   await page.waitForTimeout(400);

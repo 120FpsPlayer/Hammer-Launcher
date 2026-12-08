@@ -47,7 +47,8 @@ const { TIP: MEDAL_TIP } = require('./medal');
 const { createLan } = require('./lan');
 const cloudSync = require('./cloud');
 const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require('./background');
-const { loadCapes, CUSTOM: CUSTOM_CAPE } = require('./capes');
+const { loadCapes, CUSTOM: CUSTOM_CAPE, DESIGN: DESIGN_CAPE } = require('./capes');
+const capeDesigns = require('../renderer/js/capedesign');
 const { loadCosmetics, cleanLook, wearsAny, SLOTS: COSMETIC_SLOTS, KEYS: COSMETIC_KEYS } = require('./cosmetics');
 const autoBackup = require('./autobackup');
 const officialGame = require('./official');
@@ -539,7 +540,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const invite = await community.inviteSoon().catch(() => null); // never holds the start back for a slow site
     const st = plus.status();
     const cape = wornCape();
-    const res = await syncHammerClient({ instance, client: hammerClient(), content, links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame() });
+    const res = await syncHammerClient({ instance, client: hammerClient(), content, links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame() });
     try {
       deliverCustomCape(instance, cape === CUSTOM_CAPE && res.active);
     } catch (err) {
@@ -1229,11 +1230,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const CUSTOM_MAX = 512 * 1024;
   const hasCustomCape = () => fs.existsSync(CUSTOM_FILE);
   const capeInfo = (id) => capes.find((c) => c.id === id) ?? null;
-  /** May this cape be worn right now? Free capes always; the others and one's own picture while Hammer+ runs. */
+  /** The player's designed cape (Kreator peleryny): its code, '' when there is none (or it is broken). */
+  const savedDesign = () => capeDesigns.clean(settings.get().capeDesign);
+  /** May this cape be worn right now? Free capes always; the others, one's own picture and one's design while Hammer+ runs. */
   function capeAllowed(id) {
     if (!id) return true;
     if (capeInfo(id)?.free) return true;
     if (!plus.status().active) return false;
+    if (id === DESIGN_CAPE) return Boolean(savedDesign());
     return id === CUSTOM_CAPE ? hasCustomCape() : Boolean(capeInfo(id));
   }
   /** The Hammer cape the game draws: '' when the switch is off or the cape is not allowed (any more). */
@@ -1272,6 +1276,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       on: s.capeOn !== false,
       lastMojang: s.lastMojangCape || '',
       custom: customDataUrl(),
+      design: savedDesign(),
       plus: plus.status().active,
     };
   }
@@ -1285,6 +1290,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   async function shareCape() {
     const cape = wornCape();
     const sent = cape === CUSTOM_CAPE ? '' : cape;
+    const design = cape === DESIGN_CAPE ? savedDesign() : '';
+    const sentKey = design ? `${DESIGN_CAPE}:${design}` : sent; // a new design is a change, like another cape
     const ownNote = cape === CUSTOM_CAPE ? 'Własną pelerynę widzisz tylko Ty – inni gracze z Hammer Client nie widzą wtedy żadnej peleryny Hammer.' : null;
     const st = plus.status();
     const code = st.active ? plus.token() : null;
@@ -1296,9 +1303,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         const look = wornCosmetics();
         const lookSent = wearsAny(look) ? JSON.stringify([look, st.until ?? 0]) : '';
         const before = cloud.state(mc);
-        if (before.capeSent !== sent || (before.lookSent ?? '') !== lookSent) {
-          await shop.putCape(code, sent || null, lookSent ? look : before.lookSent ? null : undefined);
-          cloud.remember(mc, { capeSent: sent, lookSent });
+        if (before.capeSent !== sentKey || (before.lookSent ?? '') !== lookSent) {
+          await shop.putCape(code, sent || null, lookSent ? look : before.lookSent ? null : undefined, design || undefined);
+          cloud.remember(mc, { capeSent: sentKey, lookSent });
         }
         return { shared: true, note: ownNote };
       }
@@ -1324,8 +1331,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const cape = id == null ? '' : String(id);
     if (cape && !capeAllowed(cape)) {
       if (cape === CUSTOM_CAPE && !hasCustomCape() && plus.status().active) throw new Error('Najpierw wgraj własną pelerynę.');
-      if (cape !== CUSTOM_CAPE && !capeInfo(cape)) throw new Error('Nie ma takiej peleryny – odśwież zakładkę.');
-      plus.need(cape === CUSTOM_CAPE ? 'Własna peleryna' : 'Peleryny Hammer+');
+      if (cape === DESIGN_CAPE && !savedDesign() && plus.status().active) throw new Error('Najpierw zaprojektuj pelerynę w kreatorze.');
+      if (cape !== CUSTOM_CAPE && cape !== DESIGN_CAPE && !capeInfo(cape)) throw new Error('Nie ma takiej peleryny – odśwież zakładkę.');
+      plus.need(cape === CUSTOM_CAPE ? 'Własna peleryna' : cape === DESIGN_CAPE ? 'Kreator peleryny' : 'Peleryny Hammer+');
     }
     settings.set({ hammerCape: cape, ...(cape ? { capeOn: true } : {}) });
     return { ...capeState(), ...(await shareCape()) };
@@ -1351,6 +1359,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     fs.mkdirSync(path.dirname(CUSTOM_FILE), { recursive: true });
     fs.writeFileSync(CUSTOM_FILE, buf);
     settings.set({ hammerCape: CUSTOM_CAPE, capeOn: true });
+    return { ...capeState(), ...(await shareCape()) };
+  }
+
+  /** Kreator peleryny (Hammer+): saves the design (a code – renderer/js/capedesign.js) and puts it on at once. */
+  async function saveCapeDesign(code) {
+    plus.need('Kreator peleryny');
+    if (!capeDesigns.parse(code)) throw new Error('Ten projekt peleryny jest uszkodzony – zaprojektuj ją jeszcze raz.');
+    settings.set({ capeDesign: code, hammerCape: DESIGN_CAPE, capeOn: true });
     return { ...capeState(), ...(await shareCape()) };
   }
 
@@ -1881,6 +1897,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       setCapeOn: (on, lastMojang) => setCapeOn(on, lastMojang),
       pickCape: () => pickCustomCape(),
       removeCape: () => removeCustomCape(),
+      saveDesign: (code) => saveCapeDesign(code),
       /** Dodatki na postać: { items: [{ id, slot, name }], wings, halo, hat, plus } – setCosmetic answers the same (+ shared, note). */
       cosmetics: () => cosmeticState(),
       setCosmetic: (slot, value) => setCosmetic(slot, value),

@@ -621,7 +621,7 @@
     // The button that opened the window would keep the keyboard: Enter or Space would press it again and put the
     // same window on top once more.
     document.activeElement?.blur?.();
-    setTimeout(() => box.querySelector('input:not([type=checkbox]):not([type=radio]),select,textarea,.btn.primary')?.focus(), 30);
+    setTimeout(() => box.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea,.btn.primary')?.focus(), 30);
     return { close, box };
   }
 

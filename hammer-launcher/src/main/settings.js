@@ -4,6 +4,7 @@
 
 const { readJson, writeJson } = require('./store');
 const { freeCapes } = require('./capes');
+const capeDesign = require('../renderer/js/capedesign');
 /** Capes everybody may wear – picking one of them needs no Hammer+ (capes.json → free). */
 const FREE_CAPES = freeCapes();
 const { idsOf } = require('./cosmetics');
@@ -56,7 +57,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   heroStyle: 'classic', // classic | aurora | forge | stars – the animated background
   autoBackup: true, // back up the worlds played after each game session – on by default since 2.10 (see migrate)
   autoBackupKeep: 5, // automatic backups kept per world (1–20)
-  hammerCape: '', // the cape Hammer Client draws: an id from capes.json, or 'custom' (Hammer+: the player's own picture)
+  hammerCape: '', // the cape Hammer Client draws: an id from capes.json, 'custom' (Hammer+: the player's own picture) or 'design' (Hammer+: capeDesign)
+  capeDesign: '', // Kreator peleryny (Hammer+): the player's design, a code like "stripes-1b2a4a-ffbd78-hammer-ffd166-gold" ('' = none yet)
   capeOn: true, // the cape switch: off = no cape at all (neither Hammer nor Mojang)
   lastMojangCape: '', // the Mojang cape that was on when the switch went off – it comes back when it goes on
   cosmeticWings: '', // Dodatki na postać (Hammer Client): wings from cosmetics.json ('' = none)
@@ -124,6 +126,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (HERO_STYLES.includes(patch.heroStyle)) out.heroStyle = patch.heroStyle;
   if ('autoBackupKeep' in patch) out.autoBackupKeep = clampInt(patch.autoBackupKeep, 1, 20, base.autoBackupKeep);
   if (typeof patch.hammerCape === 'string' && /^[a-z0-9_-]{0,32}$/.test(patch.hammerCape)) out.hammerCape = patch.hammerCape;
+  if (typeof patch.capeDesign === 'string' && (!patch.capeDesign || capeDesign.parse(patch.capeDesign))) out.capeDesign = patch.capeDesign;
   if (typeof patch.lastMojangCape === 'string' && /^[A-Za-z0-9_-]{0,64}$/.test(patch.lastMojangCape)) out.lastMojangCape = patch.lastMojangCape;
   // Dodatki na postać: only the ids that exist
   if (typeof patch.cosmeticWings === 'string' && (!patch.cosmeticWings || WINGS.has(patch.cosmeticWings))) out.cosmeticWings = patch.cosmeticWings;

@@ -719,6 +719,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('plus:cape-on', (on, lastMojang) => s().plus.setCapeOn(Boolean(on), typeof lastMojang === 'string' ? lastMojang : undefined));
     handle('plus:cape-pick', () => s().plus.pickCape());
     handle('plus:cape-remove', () => s().plus.removeCape());
+    handle('plus:cape-design', (code) => s().plus.saveDesign(typeof code === 'string' ? code.slice(0, 64) : ''));
     handle('plus:cosmetics', () => s().plus.cosmetics());
     handle('plus:cosmetic', (slot, value) => s().plus.setCosmetic(typeof slot === 'string' ? slot : '', typeof value === 'string' || typeof value === 'boolean' ? value : null));
     handle('theme:background', () => s().theme.background());

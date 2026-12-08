@@ -40,4 +40,5 @@ function loadCapes(file = FILE) {
 /** The ids everybody may wear without Hammer+. */
 const freeCapes = (list = loadCapes()) => new Set(list.filter((c) => c.free).map((c) => c.id));
 
-module.exports = { loadCapes, freeCapes, FILE, CUSTOM: 'custom' };
+/** A designed cape (Kreator peleryny, Hammer+): the design itself is the setting capeDesign – see renderer/js/capedesign.js. */
+module.exports = { loadCapes, freeCapes, FILE, CUSTOM: 'custom', DESIGN: 'design' };

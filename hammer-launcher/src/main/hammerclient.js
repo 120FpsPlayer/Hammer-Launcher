@@ -95,6 +95,7 @@ function supports(instance, client = NONE) {
  *   plus: { active, until (unix seconds, 0 = never or not active) },
  *   cape: the Hammer cape the player wears ("" = none) – the services decide what is allowed: the free capes for
  *         everybody, the others and "custom" (config/hammerclient/cape.png) with Hammer+ (the mod checks again),
+ *   capeDesign: with cape "design" (Kreator peleryny, Hammer+): the design's code – the mod draws the cape from it,
  *   api:  the shop API the mod asks about other players' capes ("" = none),
  *   cosmetics: { wings, halo, hat, pet } – Dodatki na postać (Hammer+, the services decide; the mod checks Hammer+
  *         again); pet: the little friend that follows the player ("" = none). Only there when something is worn, so
@@ -102,7 +103,7 @@ function supports(instance, client = NONE) {
  *   season: "christmas" – the festive main menu (Hammer Client 2.5+: snow, the hat on the logo). Only there while the
  *         shop's „Motyw sezonowy” is on and the player has not turned „Motyw świąteczny” off in the launcher.
  */
-function launcherFile({ links = {}, plus = null, cape = '', api = '', cosmetics = null, season = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -112,6 +113,7 @@ function launcherFile({ links = {}, plus = null, cape = '', api = '', cosmetics 
     brand: links.brand || 'HammerShop',
     plus: { active, until },
     cape: typeof cape === 'string' && /^[a-z0-9_-]{1,32}$/.test(cape) ? cape : '',
+    ...(cape === 'design' && typeof capeDesign === 'string' && /^[a-z0-9-]{1,64}$/.test(capeDesign) && { capeDesign }),
     api: typeof api === 'string' && /^https?:\/\//.test(api) ? api : '',
     ...(https(links.plusUrl) && { plusUrl: https(links.plusUrl) }), // only with a website – the file stays as it was otherwise
     ...lookOf(cosmetics),
@@ -141,7 +143,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', api = '', cosmetics = null, season = null }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -176,7 +178,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, api, cosmetics, season }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });
