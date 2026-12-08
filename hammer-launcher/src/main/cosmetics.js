@@ -5,7 +5,7 @@
  * Hammer Client draws on and next to the player model. The list and the flat pictures for the tiles and the skin
  * preview ship with the launcher (src/renderer/assets/cosmetics: cosmetics.json = [{ id, slot, name, nameEn, front,
  * back }] and <id>-front.png / <id>-back.png, drawn by hammer-client/tools/gen_cosmetics.py together with the mod's
- * own models). A player wears at most one per slot: wings, halo (on / off), hat, pet. The launcher only stores what
+ * own models). A player wears at most one per slot: wings, a halo, a hat, a pet. The launcher only stores what
  * was picked; the mod draws it and the shop tells other players' games.
  */
 
@@ -50,10 +50,15 @@ function loadCosmetics(file = FILE) {
 /** The ids of one slot ('wings' | 'hat' | 'pet'), as a Set. */
 const idsOf = (slot, list = loadCosmetics()) => new Set(list.filter((c) => c.slot === slot).map((c) => c.id));
 
-/** What a player wears, cleaned: { wings: id | '', halo: boolean, hat: id | '', pet: id | '' } – unknown ids count as none. */
+/**
+ * What a player wears, cleaned: { wings, halo, hat, pet } – ids, '' = none; unknown ids count as none. `halo: true` (what
+ * launchers before 1.0.3 kept – there was one halo then) is the golden one, 'halo'.
+ */
 function cleanLook(look, list = loadCosmetics()) {
-  const pick = (slot) => (typeof look?.[slot] === 'string' && list.some((c) => c.slot === slot && c.id === look[slot]) ? look[slot] : '');
-  return { wings: pick('wings'), halo: look?.halo === true && list.some((c) => c.slot === 'halo'), hat: pick('hat'), pet: pick('pet') };
+  const known = (slot, id) => typeof id === 'string' && list.some((c) => c.slot === slot && c.id === id);
+  const pick = (slot) => (known(slot, look?.[slot]) ? look[slot] : '');
+  const halo = look?.halo === true ? 'halo' : look?.halo;
+  return { wings: pick('wings'), halo: known('halo', halo) ? halo : '', hat: pick('hat'), pet: pick('pet') };
 }
 
 /** Is anything worn? */

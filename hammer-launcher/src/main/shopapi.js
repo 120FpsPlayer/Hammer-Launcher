@@ -119,7 +119,9 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
    * when given, the cosmetics (Dodatki na postać: { wings, halo, hat, pet }, ids or null; null = none).
    */
   async function putCape(code, cape, cosmetics) {
-    const look = cosmetics === undefined ? {} : { cosmetics: cosmetics ? { wings: cosmetics.wings || null, halo: cosmetics.halo === true, hat: cosmetics.hat || null, pet: cosmetics.pet || null } : null };
+    // the halo: on / off (what the server always understood) and which one (haloStyle – a server before it ignores it)
+    const halo = cosmetics?.halo === true ? 'halo' : typeof cosmetics?.halo === 'string' ? cosmetics.halo : '';
+    const look = cosmetics === undefined ? {} : { cosmetics: cosmetics ? { wings: cosmetics.wings || null, halo: Boolean(halo), haloStyle: halo || null, hat: cosmetics.hat || null, pet: cosmetics.pet || null } : null };
     const { status, body } = await call('PUT', '/cape', code, { cape: cape || null, ...look });
     if (status !== 200 && status !== 201) throw refusal(status, body, 'Nie udało się zapisać peleryny w sklepie');
     return { cape: typeof body.cape === 'string' ? body.cape : null };

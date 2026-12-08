@@ -471,6 +471,7 @@ public final class FabricPlatform implements Platform, Game {
             if (id == null) return null;
             pl.hammershop.client.core.Cosmetics.MovingCape moving = pl.hammershop.client.core.Cosmetics.movingCape(id);
             if (moving != null && !movingCape(moving)) return null;
+            if (id.startsWith(pl.hammershop.client.core.CapeDesign.PREFIX) && !designCape(id)) return null;
             int frame = moving != null ? moving.frameAt(System.currentTimeMillis()) : 0;
             if (e.skin != skin || !id.equals(e.cape)) {
                 e.skin = skin;
@@ -495,6 +496,32 @@ public final class FabricPlatform implements Platform, Game {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** Designed capes (Kreator peleryny) whose texture is made already (true) or could not be made (false). */
+    private static final Map<String, Boolean> DESIGNS = new HashMap<>();
+    /** At most this many different designs get a texture (32 KB each) – a crowded server cannot fill the memory. */
+    private static final int MAX_DESIGNS = 512;
+
+    /**
+     * Draws a designed cape ("design/&lt;code&gt;") into the texture hammerclient:textures/capes/design/&lt;code&gt;.png –
+     * once per design, on the render thread. The pixels come from the code (CapeDesign), the same as in the launcher.
+     */
+    private static boolean designCape(String id) {
+        Boolean known = DESIGNS.get(id);
+        if (known != null) return known;
+        if (DESIGNS.size() >= MAX_DESIGNS) return false;
+        boolean ok = false;
+        pl.hammershop.client.core.CapeDesign.Design design = pl.hammershop.client.core.CapeDesign.parse(id.substring(pl.hammershop.client.core.CapeDesign.PREFIX.length()));
+        if (design != null) {
+            try {
+                ok = image("capes/" + id, new java.io.ByteArrayInputStream(pl.hammershop.client.core.CapeDesign.png(design))) != null;
+            } catch (Exception e) {
+                Log.warn("Nie udało się narysować peleryny z kreatora", e);
+            }
+        }
+        DESIGNS.put(id, ok);
+        return ok;
     }
 
     /** Moving capes whose frames are textures already (true) or could not be made (false). */
@@ -1362,31 +1389,35 @@ public final class FabricPlatform implements Platform, Game {
     public int[] loadImage(String name, Path file) {
         try {
             if (java.nio.file.Files.size(file) > 24L * 1024 * 1024) return null;
-            com.mojang.blaze3d.platform.NativeImage image;
             try (java.io.InputStream in = java.nio.file.Files.newInputStream(file)) {
-                image = com.mojang.blaze3d.platform.NativeImage.read(in);
+                return image(name, in);
             }
-            int w = image.getWidth();
-            int h = image.getHeight();
-            if (w < 1 || h < 1 || w > 8192 || h > 8192) {
-                image.close();
-                return null;
-            }
-            //#if MC >= 26.4
-            ownTexture(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png"), "hammerclient " + name, image);
-            //#else
-            //#if MC >= 1.21.5
-            net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "hammerclient " + name, image);
-            //#else
-            net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(image);
-            //#endif
-            mc().getTextureManager().register(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png"), texture);
-            //#endif
-            return new int[] {w, h};
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać obrazu " + file.getFileName(), e);
             return null;
         }
+    }
+
+    /** A PNG as the texture hammerclient:textures/&lt;name&gt;.png → {width, height}, or null when it is no usable picture. */
+    private static int[] image(String name, java.io.InputStream in) throws java.io.IOException {
+        com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in);
+        int w = image.getWidth();
+        int h = image.getHeight();
+        if (w < 1 || h < 1 || w > 8192 || h > 8192) {
+            image.close();
+            return null;
+        }
+        //#if MC >= 26.4
+        ownTexture(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png"), "hammerclient " + name, image);
+        //#else
+        //#if MC >= 1.21.5
+        net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "hammerclient " + name, image);
+        //#else
+        net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(image);
+        //#endif
+        mc().getTextureManager().register(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png"), texture);
+        //#endif
+        return new int[] {w, h};
     }
 
     /** Blocks the minimap looks down through before it gives up on a column (glass towers, deep caves). */

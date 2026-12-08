@@ -104,7 +104,8 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(look.hat()) : null;
             if (hat != null) item(pose, out, light, model, hat, ticks, 0, 0);
             // the halo floats above the hat
-            if (look.halo()) item(pose, out, light, model, Cosmetics.item(Cosmetics.HALO), ticks, 0, Cosmetics.haloLift(hat));
+            Cosmetics.Item halo = Cosmetics.item(look.halo());
+            if (halo != null) item(pose, out, light, model, halo, ticks, 0, Cosmetics.haloLift(halo, hat));
         } catch (RuntimeException e) {
             // a cosmetic must never take the game down: they are switched off for this session instead
             failed = true;

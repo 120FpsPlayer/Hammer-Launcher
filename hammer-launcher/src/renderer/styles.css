@@ -808,7 +808,7 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 
 /* Zestawy and Peleryny Hammer+ (Skórka) */
 .hcape-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
-.hcape{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px 10px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);text-align:center;min-width:0;transition:border-color .15s,background .15s}
+.hcape{--tile-h:158px;height:var(--tile-h);display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px 10px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);text-align:center;min-width:0;transition:border-color .15s,background .15s}
 .hcape:hover{border-color:var(--line2)}
 .hcape.on{border-color:rgba(var(--gold-glow),.6);background:rgba(var(--gold-glow),.06)}
 .hcape .cape-view{width:50px;height:80px;border-radius:4px;box-shadow:0 6px 12px rgba(0,0,0,.4)}
@@ -824,12 +824,31 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .hcape.off:not(.locked) .hcape-pic>:first-child{filter:saturate(.6) brightness(.8)}
 .cape-switch{display:inline-flex;align-items:center;gap:8px;margin-left:10px;font-size:12.5px;color:var(--dim);font-weight:600}
 .cape-own-acts{margin-top:10px;gap:8px}
-/* Dodatki (skin view): wings, halo, hat and pet – tiles in the look of the cape grid, one row per slot */
-.hcos-row{margin-top:14px}
-.card-head + .hcos-row{margin-top:2px}
-.hcos-title{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.hcos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
-.hcos{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px 10px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);text-align:center;min-width:0;transition:border-color .15s,background .15s}
+/* A column of tiles that shows about two rows and scrolls the rest inside itself (the capes, every Dodatki slot), so a
+   long list never makes the page longer. A thin gold scrollbar; soft edges where more tiles are hidden. */
+.col-scroll{--rows-h:calc(2 * 158px + 10px);position:relative;max-height:calc(var(--rows-h) + 26px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;margin:-3px -10px -3px -3px;padding:3px 8px 3px 3px;scrollbar-gutter:stable}
+.col-scroll::-webkit-scrollbar{width:6px}
+.col-scroll::-webkit-scrollbar-track{background:rgba(255,255,255,.035);border-radius:6px;margin:4px 0}
+.col-scroll::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--accent2),var(--accent3));border-radius:6px;box-shadow:0 0 6px rgba(var(--glow),.5)}
+.col-scroll::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--accent-hi),var(--accent))}
+.col-scroll.more-up,.col-scroll.more-down{-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:calc(100% - 9px) 100%,9px 100%;mask-size:calc(100% - 9px) 100%,9px 100%;-webkit-mask-position:0 0,100% 0;mask-position:0 0,100% 0}
+.col-scroll.more-down{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 34px),transparent),linear-gradient(#000,#000);mask-image:linear-gradient(180deg,#000 calc(100% - 34px),transparent),linear-gradient(#000,#000)}
+.col-scroll.more-up{-webkit-mask-image:linear-gradient(180deg,transparent,#000 22px),linear-gradient(#000,#000);mask-image:linear-gradient(180deg,transparent,#000 22px),linear-gradient(#000,#000)}
+.col-scroll.more-up.more-down{-webkit-mask-image:linear-gradient(180deg,transparent,#000 22px,#000 calc(100% - 34px),transparent),linear-gradient(#000,#000);mask-image:linear-gradient(180deg,transparent,#000 22px,#000 calc(100% - 34px),transparent),linear-gradient(#000,#000)}
+/* Dodatki (skin view): wings, halo, hat and pet – a column per slot, two tiles side by side, about two rows in sight */
+.hcos-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.hcos-row{position:relative;min-width:0;padding:11px 11px 11px 12px;border-radius:var(--r2);border:1px solid var(--line);background:radial-gradient(120% 70px at 0 0,rgba(var(--glow),.09),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.02),transparent 90px),var(--bg2);box-shadow:inset 0 1px rgba(255,255,255,.03)}
+.hcos-row:before{content:"";position:absolute;left:14px;right:40%;top:-1px;height:1px;background:linear-gradient(90deg,rgba(var(--glow),.7),transparent);pointer-events:none}
+.hcos-head{display:flex;align-items:center;gap:8px}
+.hcos-ico{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--accent2);background:linear-gradient(180deg,rgba(var(--glow),.2),rgba(var(--glow),.07));border:1px solid rgba(var(--glow),.22);box-shadow:0 0 12px rgba(var(--glow),.18)}
+.hcos-ico svg{width:13px;height:13px}
+.hcos-title{margin:0;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.hcos-count{flex:none;min-width:24px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:800;text-align:center;color:var(--accent2);background:rgba(var(--glow),.1);border:1px solid rgba(var(--glow),.2)}
+.hcos-now{margin:3px 0 10px 34px;font-size:12px;color:var(--dim)}
+.hcos-now.on{color:#ffd98a}
+.hcos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hcos-row .col-scroll{--rows-h:calc(2 * 138px + 10px)}
+.hcos{height:138px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px 10px;border-radius:var(--r2);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012)),var(--panel);border:1px solid var(--line);text-align:center;min-width:0;transition:border-color .15s,background .15s}
 .hcos:hover{border-color:var(--line2)}
 .hcos.on{border-color:rgba(var(--gold-glow),.6);background:rgba(var(--gold-glow),.06)}
 .hcos b{font-size:12.5px;margin-top:3px;max-width:100%}
@@ -840,13 +859,13 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .hcos.locked b{color:var(--dim)}
 .hcos-lock{position:absolute;inset:0;display:grid;place-items:center;color:#ffd166;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
 .hcos-lock svg{width:22px;height:22px}
-.hcos-pic{width:64px;height:54px;display:grid;place-items:center}
+.hcos-pic{width:76px;height:58px;display:flex;align-items:center;justify-content:center}
 .hcos-pic img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
 .hcos-pic.none{width:46px;border-radius:6px;border:1px dashed var(--line2);color:var(--dim)}
 /* Zwierzak: a pet hovers over a soft glow and bobs gently – the one at your side, and the one under the mouse */
 .hcos-pic.pet{position:relative}
 .hcos-pic.pet:before{content:"";position:absolute;left:16%;right:16%;bottom:1px;height:9px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.34),transparent);pointer-events:none}
-.hcos-pic.pet img{position:relative;width:54px;height:46px}
+.hcos-pic.pet img{position:relative;width:58px;height:50px}
 .hcos.on .hcos-pic.pet img,.hcos:not(.locked):hover .hcos-pic.pet img{animation:pet-bob 2.8s ease-in-out infinite}
 .hcos.on .hcos-pic.pet:before{background:radial-gradient(closest-side,rgba(var(--gold-glow),.5),transparent)}
 @keyframes pet-bob{0%,100%{transform:translateY(1px)}50%{transform:translateY(-4px)}}

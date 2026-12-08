@@ -622,7 +622,10 @@ class PreviewTest {
     void cosmeticsAreBuiltFromTheirFile() throws Exception {
         // every cosmetic of the file: quads with texture coordinates inside its texture, on the head, the body or (a pet) the root
         var items = pl.hammershop.client.core.Cosmetics.items();
-        assertEquals(java.util.List.of("angel", "dragon", "halo", "crown", "tophat", "santa", "fox", "babydragon", "ghost", "bee", "minihammer"), items.stream().map(i -> i.id).toList());
+        assertEquals(java.util.List.of("angel", "dragon", "butterfly", "phoenix", "icewings", "halo", "halofrost", "halofire", "halorainbow", "halovoid",
+                "crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat", "cap", "flowercrown",
+                "fox", "babydragon", "ghost", "bee", "minihammer"), items.stream().map(i -> i.id).toList());
+        for (var item : items) assertFalse(Hammer.t("cosmetic." + item.id).startsWith("cosmetic."), item.id + " has a name in the game");
         for (var item : items) {
             assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture()) != null, item.id + " has a texture");
             for (var part : item.parts) {
@@ -641,31 +644,39 @@ class PreviewTest {
         assertEquals(2, angel.parts.size());
         assertEquals(8, angel.parts.get(0).vertices());
         assertEquals(pl.hammershop.client.core.Cosmetics.Bone.BODY, angel.parts.get(0).bone);
-        // the halo: a closed golden ring above the head that glows
+        // the halos: a closed ring above the head that glows – golden, frost, fire, rainbow and the dark one (with spikes)
+        String[] halos = {"halo", "halofrost", "halofire", "halorainbow", "halovoid"};
         var halo = pl.hammershop.client.core.Cosmetics.item("halo");
-        assertTrue(halo.glow);
-        float minX = 9, maxX = -9, minZ = 9, maxZ = -9;
-        for (var part : halo.parts) {
-            assertEquals(pl.hammershop.client.core.Cosmetics.Bone.HEAD, part.bone);
-            assertTrue(part.py < -0.7f, "above the head (the head's top is at -0.5)");
-            for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) {
-                minX = Math.min(minX, part.quads[i]);
-                maxX = Math.max(maxX, part.quads[i]);
-                minZ = Math.min(minZ, part.quads[i + 2]);
-                maxZ = Math.max(maxZ, part.quads[i + 2]);
+        for (String id : halos) {
+            var h = pl.hammershop.client.core.Cosmetics.item(id);
+            assertEquals("halo", h.slot, id);
+            assertTrue(h.glow, id);
+            float minX = 9, maxX = -9, minZ = 9, maxZ = -9;
+            for (var part : h.parts) {
+                assertEquals(pl.hammershop.client.core.Cosmetics.Bone.HEAD, part.bone);
+                assertTrue(part.py < -0.7f, id + " above the head (the head's top is at -0.5)");
+                for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) {
+                    minX = Math.min(minX, part.quads[i]);
+                    maxX = Math.max(maxX, part.quads[i]);
+                    minZ = Math.min(minZ, part.quads[i + 2]);
+                    maxZ = Math.max(maxZ, part.quads[i + 2]);
+                }
             }
+            assertEquals(minX, -maxX, 0.02f, id + " round");
+            assertEquals(minZ, -maxZ, 0.02f, id + " round");
         }
-        assertEquals(minX, -maxX, 0.01f, "round");
-        assertEquals(minZ, -maxZ, 0.01f, "round");
         // hats sit on the head, outside the second skin layer (which is 0.5 pixel bigger than the head)
-        for (String id : new String[] {"crown", "tophat", "santa"}) {
+        for (String id : new String[] {"crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat", "cap", "flowercrown"}) {
             var hat = pl.hammershop.client.core.Cosmetics.item(id);
             assertEquals("hat", hat.slot);
             float lowest = -9;
             for (var part : hat.parts) for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) lowest = Math.max(lowest, part.quads[i + 1]);
             assertTrue(lowest <= 0, id + " stays on the head");
-            float lift = pl.hammershop.client.core.Cosmetics.haloLift(hat);
-            assertTrue(halo.bottom + lift + 0.7f / 16 < hat.top, "the halo floats above the " + id + " (even when it bobs down)");
+            for (String hid : halos) {
+                var h = pl.hammershop.client.core.Cosmetics.item(hid);
+                float lift = pl.hammershop.client.core.Cosmetics.haloLift(h, hat);
+                assertTrue(h.bottom + lift + 0.7f / 16 < hat.top, "the " + hid + " floats above the " + id + " (even when it bobs down)");
+            }
         }
         assertEquals(0f, pl.hammershop.client.core.Cosmetics.haloLift(null), "without a hat the halo stays where it is");
         // the same box layout as Minecraft's: a 8×8×8 head box at texture 0,0 has its face at 8,8–16,16 (64×64)
@@ -738,12 +749,20 @@ class PreviewTest {
         Files.writeString(platform.dir.resolve("hammerclient-launcher.json"), "{\"plus\":{\"active\":true,\"until\":0},\"cape\":\"flame\",\"cosmetics\":{\"wings\":\"angel\",\"halo\":true,\"hat\":\"<b>\",\"pet\":\"fox\"}}");
         var fresh = pl.hammershop.client.core.Config.load(platform.dir);
         assertEquals("angel", fresh.wings);
-        assertTrue(fresh.halo);
+        assertEquals("halo", fresh.halo, "a launcher before 1.0.3 says only \"halo\": true – the golden one");
         assertEquals("", fresh.hat, "not an id");
         assertEquals("fox", fresh.pet);
         Files.writeString(platform.dir.resolve("hammerclient-launcher.json"), "{\"discordUrl\":\"https://discord.gg/gRqFb6MmWX\",\"shopUrl\":\"https://hammershop.pl\",\"brand\":\"HammerShop\"}");
+        // the launcher 1.0.3 says which halo; a style this client does not know is the golden one
+        Files.writeString(platform.dir.resolve("hammerclient-launcher.json"), "{\"cosmetics\":{\"halo\":true,\"haloStyle\":\"halofire\"}}");
+        assertEquals("halofire", pl.hammershop.client.core.Config.load(platform.dir).halo);
+        Files.writeString(platform.dir.resolve("hammerclient-launcher.json"), "{\"cosmetics\":{\"halo\":true,\"haloStyle\":\"crown\"}}");
+        assertEquals("halo", pl.hammershop.client.core.Config.load(platform.dir).halo, "a hat is no halo");
+        Files.writeString(platform.dir.resolve("hammerclient-launcher.json"), "{\"cosmetics\":{\"halo\":false,\"haloStyle\":\"halofire\"}}");
+        assertEquals("", pl.hammershop.client.core.Config.load(platform.dir).halo, "halo off");
+        Files.writeString(platform.dir.resolve("hammerclient-launcher.json"), "{\"discordUrl\":\"https://discord.gg/gRqFb6MmWX\",\"shopUrl\":\"https://hammershop.pl\",\"brand\":\"HammerShop\"}");
         cfg.wings = "dragon";
-        cfg.halo = true;
+        cfg.halo = "halorainbow";
         cfg.hat = "crown";
         cfg.pet = "babydragon";
         cfg.cape = "flame";
@@ -752,7 +771,7 @@ class PreviewTest {
         assertEquals(null, Hammer.cape(me, true), "and so are moving capes");
         cfg.plusActive = true;
         cfg.plusUntil = 0;
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, "dragon", true, "crown", "babydragon"), Hammer.look(me, true));
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, "dragon", "halorainbow", "crown", "babydragon"), Hammer.look(me, true));
         assertEquals("flame", Hammer.cape(me, true));
         cfg.hat = "angel";
         assertEquals(null, Hammer.look(me, true).hat(), "wings are not a hat");
@@ -791,7 +810,7 @@ class PreviewTest {
         }
         shot("06b-client-settings-cosmetics", scrolled, 1920, 1080, 3, true, 0, 0);
         cfg.wings = "";
-        cfg.halo = false;
+        cfg.halo = "";
         cfg.hat = "";
         cfg.pet = "";
         cfg.cape = "";
@@ -804,14 +823,16 @@ class PreviewTest {
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other, old), "{\"capes\":{\"" + other + "\":\"ember\",\"" + old + "\":\"gold\"},\"looks\":{\"" + other
                 + "\":{\"cape\":\"flame\",\"wings\":\"angel\",\"halo\":true,\"hat\":\"tophat\",\"pet\":\"ghost\"}}}");
         assertEquals("flame", Hammer.cape(other, false), "the moving cape, not the still one older clients get");
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look("flame", "angel", true, "tophat", "ghost"), Hammer.look(other, false));
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look("flame", "angel", "halo", "tophat", "ghost"), Hammer.look(other, false));
         assertEquals("gold", Hammer.cape(old, false), "not in looks: the cape list counts");
         assertEquals(null, Hammer.look(old, false));
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"cape\":\"<x>\",\"wings\":\"tophat\",\"halo\":\"yes\",\"hat\":\"santa\",\"pet\":\"angel\"}}}");
         assertEquals(null, Hammer.cape(other, false), "unknown ids are dropped");
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, false, "santa", null), Hammer.look(other, false));
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, null, "santa", null), Hammer.look(other, false));
+        pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"halo\":true,\"haloStyle\":\"halovoid\",\"hat\":\"wizard\"}}}");
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, "halovoid", "wizard", null), Hammer.look(other, false), "the halo's style");
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"pet\":\"bee\"}}}");
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, false, null, "bee"), Hammer.look(other, false), "a pet alone is worn too");
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, null, null, "bee"), Hammer.look(other, false), "a pet alone is worn too");
         cfg.otherCosmetics = false;
         assertEquals(null, Hammer.look(other, false), "the player turned them off");
         cfg.otherCosmetics = true;

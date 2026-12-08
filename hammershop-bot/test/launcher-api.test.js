@@ -383,14 +383,18 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const mc = account();
   const plain = account();
   const code = plus.issue({ mc, days: 30 });
-  assert.deepEqual(launcher.MOVING_CAPES, { flame: 'ember', sparks: 'royal', waves: 'frost' });
-  assert.deepEqual(launcher.COSMETICS, { wings: ['angel', 'dragon'], hat: ['crown', 'tophat', 'santa'], pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'] });
+  assert.deepEqual(launcher.MOVING_CAPES, { flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal' });
+  // the same ids, slot by slot, as Hammer Client's own list (hammer-client/tools/gen_cosmetics.py writes it)
+  const mod = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/cosmetics.json'), 'utf8'));
+  const ids = (slot) => mod.items.filter((i) => i.slot === slot).map((i) => i.id);
+  assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo') });
+  assert.deepEqual(Object.keys(launcher.MOVING_CAPES), mod.capes.map((c) => c.id));
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
 
   // A moving cape and all three cosmetics at once.
   const set = await call('PUT', '/api/launcher/cape', { code, body: { cape: 'flame', cosmetics: { wings: 'angel', halo: true, hat: 'crown' } } });
   assert.equal(set.status, 200);
-  assert.deepEqual(set.body, { cape: 'flame', cosmetics: { wings: 'angel', halo: true, hat: 'crown', pet: null } }, 'a launcher older than the pets sends no pet: none');
+  assert.deepEqual(set.body, { cape: 'flame', cosmetics: { wings: 'angel', halo: true, haloStyle: 'halo', hat: 'crown', pet: null } }, 'a launcher older than the pets sends no pet: none – and no halo style: the golden one');
   await call('PUT', '/api/launcher/cape', { code: plus.issue({ mc: plain, days: 0 }), body: { cape: 'gold' } });
   assert.deepEqual(await lookup(mc, plain), { capes: { [mc]: 'ember', [plain]: 'gold' }, looks: { [mc]: { cape: 'flame', wings: 'angel', halo: true, hat: 'crown' } } }, 'older clients read capes: the still look-alike');
   assert.deepEqual(await lookup(plain), { capes: { [plain]: 'gold' } }, 'no looks when nobody in the answer needs them');
@@ -400,15 +404,15 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   }
 
   // Only what the slots may hold – anything else is a 400 and nothing changes (not even the cape).
-  for (const cosmetics of [{ wings: 'bat' }, { hat: 'angel' }, { wings: ['angel'] }, { halo: 'yes' }, { halo: 1 }, { pet: 'crown' }, { pet: 'wolf' }, { pet: true }, 'angel', [1], 5, true]) {
+  for (const cosmetics of [{ wings: 'bat' }, { hat: 'angel' }, { wings: ['angel'] }, { halo: 'yes' }, { halo: 1 }, { pet: 'crown' }, { pet: 'wolf' }, { pet: true }, { halo: true, haloStyle: 'crown' }, { halo: true, haloStyle: 7 }, 'angel', [1], 5, true]) {
     isError(await call('PUT', '/api/launcher/cape', { code, body: { cape: 'gold', cosmetics } }), 400, /dodat|Pole „halo”|cosmetics/i);
   }
-  isError(await call('PUT', '/api/launcher/cape', { code, body: { cape: 'smok', cosmetics: { wings: 'angel' } } }), 400, /Nieznana peleryna\. Do wyboru: hammer, gold, ember, royal, frost, crimson, flame, sparks, waves/);
-  assert.equal(webStore.capeOf(mc), 'waves');
+  isError(await call('PUT', '/api/launcher/cape', { code, body: { cape: 'smok', cosmetics: { wings: 'angel' } } }), 400, /Nieznana peleryna\. Do wyboru: hammer, gold, ember, royal, frost, crimson, flame, sparks, waves, aurora, galaxy/);
+  assert.equal(webStore.capeOf(mc), 'galaxy', 'the last moving cape is still on');
   // Part of them, then none: an empty slot is null (or left out), halo false.
-  assert.deepEqual((await call('PUT', '/api/launcher/cape', { code, body: { cape: null, cosmetics: { wings: null, hat: 'santa' } } })).body, { cape: null, cosmetics: { wings: null, halo: false, hat: 'santa', pet: null } });
+  assert.deepEqual((await call('PUT', '/api/launcher/cape', { code, body: { cape: null, cosmetics: { wings: null, hat: 'santa' } } })).body, { cape: null, cosmetics: { wings: null, halo: false, haloStyle: null, hat: 'santa', pet: null } });
   assert.deepEqual(await lookup(mc), { capes: {}, looks: { [mc]: { hat: 'santa' } } }, 'cosmetics without a cape');
-  assert.deepEqual((await call('PUT', '/api/launcher/cape', { code, body: { cape: 'hammer', cosmetics: null } })).body, { cape: 'hammer', cosmetics: { wings: null, halo: false, hat: null, pet: null } });
+  assert.deepEqual((await call('PUT', '/api/launcher/cape', { code, body: { cape: 'hammer', cosmetics: null } })).body, { cape: 'hammer', cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null } });
   assert.deepEqual(await lookup(mc), { capes: { [mc]: 'hammer' } });
 
   // Like a Hammer+ cape they end with the code – and come back with a renewed one.
@@ -432,13 +436,25 @@ test('the pet (Hammer+): one of five follows the player – stored, shown to oth
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
   for (const pet of launcher.COSMETICS.pet) {
     const set = await call('PUT', '/api/launcher/cape', { code, body: { cape: null, cosmetics: { wings: null, halo: false, hat: null, pet } } });
-    assert.deepEqual(set.body, { cape: null, cosmetics: { wings: null, halo: false, hat: null, pet } });
+    assert.deepEqual(set.body, { cape: null, cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet } });
     assert.deepEqual(await lookup(mc), { capes: {}, looks: { [mc]: { pet } } }, `${pet}: a pet alone is a look too`);
   }
   // With everything else, under the spelling asked for.
   await call('PUT', '/api/launcher/cape', { code, body: { cape: 'flame', cosmetics: { wings: 'dragon', halo: true, hat: 'crown', pet: 'babydragon' } } });
   assert.deepEqual(await lookup(dashed(mc)), { capes: { [dashed(mc)]: 'ember' }, looks: { [dashed(mc)]: { cape: 'flame', wings: 'dragon', halo: true, hat: 'crown', pet: 'babydragon' } } });
   assert.deepEqual(webStore.cosmeticsOf(mc), { wings: 'dragon', halo: true, hat: 'crown', pet: 'babydragon' });
+  // The newer cosmetics, and which halo: every client is told „halo: true” (older ones show the golden one), newer ones
+  // read the style.
+  const fancy = await call('PUT', '/api/launcher/cape', { code, body: { cape: 'aurora', cosmetics: { wings: 'phoenix', halo: true, haloStyle: 'halofire', hat: 'wizard', pet: 'fox' } } });
+  assert.deepEqual(fancy.body, { cape: 'aurora', cosmetics: { wings: 'phoenix', halo: true, haloStyle: 'halofire', hat: 'wizard', pet: 'fox' } });
+  assert.deepEqual(await lookup(mc), { capes: { [mc]: 'frost' }, looks: { [mc]: { cape: 'aurora', wings: 'phoenix', halo: true, haloStyle: 'halofire', hat: 'wizard', pet: 'fox' } } });
+  // the style goes with the halo: off, and no style is told
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'galaxy', cosmetics: { halo: false, haloStyle: 'halovoid', hat: 'catears' } } });
+  assert.deepEqual(webStore.cosmeticsOf(mc), { hat: 'catears' });
+  for (const id of [...launcher.COSMETICS.wings, ...launcher.COSMETICS.hat, ...launcher.COSMETICS.haloStyle]) {
+    assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../../hammer-launcher/src/renderer/assets/cosmetics', `${id}-front.png`)), `${id}: the launcher has its picture`);
+  }
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'flame', cosmetics: { wings: 'dragon', halo: true, hat: 'crown', pet: 'babydragon' } } });
   // A cape change without cosmetics keeps the pet; an older launcher's cosmetics (no pet) take it off.
   await call('PUT', '/api/launcher/cape', { code, body: { cape: 'gold' } });
   assert.equal(webStore.cosmeticsOf(mc).pet, 'babydragon');
@@ -462,6 +478,46 @@ test('the pet (Hammer+): one of five follows the player – stored, shown to oth
   assert.deepEqual(await lookup(mc), { capes: {}, looks: { [mc]: { pet: 'bee' } } });
 });
 
+test('designed capes (Kreator peleryny, Hammer+): the code is stored and told to newer clients – older ones get the Hammer cape', async () => {
+  reset();
+  const mc = account();
+  const code = plus.issue({ mc, days: 30 });
+  const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
+  // the same building blocks as Hammer Client's (hammer-client/tools/gen_capedesign.py writes them)
+  const mod = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/capedesign.json'), 'utf8'));
+  assert.deepEqual(launcher.CAPE_DESIGN, { patterns: mod.patterns.map((p) => p.id), emblems: mod.emblems.map((e) => e.id), trims: mod.trims.map((t) => t.id) });
+  assert.ok(launcher.validDesign(mod.default));
+
+  const design = 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold';
+  const set = await call('PUT', '/api/launcher/cape', { code, body: { cape: 'design', design, cosmetics: { wings: 'angel', halo: true, haloStyle: 'halofrost' } } });
+  assert.equal(set.status, 200);
+  assert.deepEqual(set.body, { cape: 'design', design, cosmetics: { wings: 'angel', halo: true, haloStyle: 'halofrost', hat: null, pet: null } });
+  assert.equal(webStore.capeDesignOf(mc), design);
+  assert.deepEqual(await lookup(mc), { capes: { [mc]: 'hammer' }, looks: { [mc]: { cape: 'design', capeDesign: design, wings: 'angel', halo: true, haloStyle: 'halofrost' } } });
+  // a new design replaces the old one; another cape forgets it
+  const other = 'stars-3b1f7a-ffd166-moon-ffd166-silver';
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'design', design: other } });
+  assert.equal((await lookup(mc)).looks[mc].capeDesign, other);
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'gold' } });
+  assert.equal(webStore.capeDesignOf(mc), null);
+  assert.deepEqual(await lookup(mc), { capes: { [mc]: 'gold' }, looks: { [mc]: { cape: 'gold', wings: 'angel', halo: true, haloStyle: 'halofrost' } } });
+
+  // only a valid code – anything else is a 400 and nothing changes
+  for (const bad of [undefined, null, '', 'plaid-1b2a4a-ffbd78-hammer-ffd166-gold', 'stripes-1b2a4a-ffbd78-creeper-ffd166-gold', 'stripes-1b2a4a-ffbd78-hammer-ffd166-glitter', 'stripes-1B2A4A-ffbd78-hammer-ffd166-gold', 'stripes-1b2a4a-ffbd78-hammer-ffd166', `${design}-x`, 42, { design }]) {
+    isError(await call('PUT', '/api/launcher/cape', { code, body: { cape: 'design', design: bad } }), 400, /projektu/);
+  }
+  assert.equal(webStore.capeOf(mc), 'gold');
+  // like every Hammer+ cape it ends with the code
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'design', design } });
+  const clock = Date.now;
+  try {
+    Date.now = () => clock() + 31 * DAY;
+    assert.deepEqual(await lookup(mc), { capes: {} });
+  } finally {
+    Date.now = clock;
+  }
+});
+
 test('without Hammer+ (the Minecraft sign-in) moving capes and cosmetics are refused – taking cosmetics off works', async () => {
   reset();
   const mc = account();
@@ -469,11 +525,12 @@ test('without Hammer+ (the Minecraft sign-in) moving capes and cosmetics are ref
   try {
     const put = (body) => call('PUT', '/api/launcher/cape', { body, headers: { 'x-minecraft-token': `token-${mc}` } }); // a token of its own: known tokens are remembered
     isError(await put({ cape: 'flame' }), 403, /częścią Hammer\+/);
+    isError(await put({ cape: 'design', design: 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold' }), 403, /częścią Hammer\+/);
     isError(await put({ cape: 'ember', cosmetics: { halo: true } }), 403, /Dodatki .* częścią Hammer\+/);
     isError(await put({ cape: 'ember', cosmetics: { pet: 'fox' } }), 403, /Dodatki .*zwierzaki.* częścią Hammer\+/);
     isError(await put({ cape: 'ember', cosmetics: { wings: 'smok' } }), 400, /Nieznany dodatek/);
-    assert.deepEqual((await put({ cape: 'ember', cosmetics: null })).body, { cape: 'ember', cosmetics: { wings: null, halo: false, hat: null, pet: null } });
-    assert.deepEqual((await put({ cape: 'ember', cosmetics: { pet: null } })).body, { cape: 'ember', cosmetics: { wings: null, halo: false, hat: null, pet: null } });
+    assert.deepEqual((await put({ cape: 'ember', cosmetics: null })).body, { cape: 'ember', cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null } });
+    assert.deepEqual((await put({ cape: 'ember', cosmetics: { pet: null } })).body, { cape: 'ember', cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null } });
     assert.deepEqual((await put({ cape: 'hammer' })).body, { cape: 'hammer' });
     assert.deepEqual((await call('GET', `/api/launcher/capes?uuids=${mc}`)).body, { capes: { [mc]: 'hammer' } });
   } finally {

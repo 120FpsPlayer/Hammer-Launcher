@@ -1,0 +1,42 @@
+{
+ "about": "Pixel hashes (FNV-1a over the RGBA bytes) of designed capes – js/capedesign.js (launcher) and CapeDesign.java (mod) must both give these.",
+ "valid": {
+  "gradient-1b2a4a-ff9f43-hammer-ffd166-gold": "1274640b",
+  "solid-16110c-ff9f43-none-2a2a33-none": "1d5a6790",
+  "gradient-2a2a33-ff6fae-hammer-ff6fae-gold": "e1f746f5",
+  "stripes-f2ece4-5ad1ff-star-9be564-silver": "c17ee8ea",
+  "vstripes-ff9f43-f2ece4-heart-e0402f-accent": "5f8f1c4c",
+  "split-ffd166-9b1d2a-sword-5ad1ff-dark": "379eb609",
+  "diagonal-f5c542-2f7de0-crown-ffd166-none": "2d7d3449",
+  "checker-e0402f-2a2a33-diamond-1b2a4a-gold": "db211405",
+  "chevron-9b1d2a-e0402f-bolt-f2ece4-silver": "61fad346",
+  "dots-ff6fae-1b2a4a-skull-8e44ff-accent": "09719259",
+  "stars-8e44ff-16110c-flame-16110c-dark": "cae801d7",
+  "solid-3b1f7a-f5c542-moon-9b1d2a-none": "ac9d5926",
+  "gradient-1b2a4a-3b1f7a-none-23a85e-gold": "ca72ded7",
+  "stripes-2f7de0-9be564-hammer-f5c542-silver": "77ba9309",
+  "vstripes-5ad1ff-ffd166-star-2f7de0-accent": "65f0db8c",
+  "split-23a85e-8e44ff-heart-ff9f43-dark": "4d8023e8",
+  "diagonal-9be564-23a85e-sword-3b1f7a-none": "0d611280",
+  "checker-16110c-ff9f43-crown-2a2a33-gold": "a2b0e3eb",
+  "chevron-2a2a33-ff6fae-diamond-ff6fae-silver": "b5c8c63b",
+  "dots-f2ece4-5ad1ff-bolt-9be564-accent": "dc3d7c05",
+  "stars-ff9f43-f2ece4-skull-e0402f-dark": "18beb1b0",
+  "solid-ffd166-9b1d2a-flame-5ad1ff-none": "a6e1904b",
+  "gradient-f5c542-2f7de0-moon-ffd166-gold": "162671a7",
+  "solid-000000-ffffff-none-000000-none": "4512dca9",
+  "stars-ffffff-000000-skull-ffffff-accent": "dc3207d8"
+ },
+ "invalid": [
+  "",
+  "gradient-1b2a4a-ff9f43-hammer-ffd166",
+  "Gradient-1b2a4a-ff9f43-hammer-ffd166-gold",
+  "gradient-1B2A4A-ff9f43-hammer-ffd166-gold",
+  "plaid-1b2a4a-ff9f43-hammer-ffd166-gold",
+  "gradient-1b2a4a-ff9f43-creeper-ffd166-gold",
+  "gradient-1b2a4a-ff9f43-hammer-ffd166-rainbow",
+  "gradient-1b2a4a-ff9f43-hammer-ffd16-gold",
+  "gradient-1b2a4a-ff9f43-hammer-ffd166-gold-x",
+  " gradient-1b2a4a-ff9f43-hammer-ffd166-gold"
+ ]
+}

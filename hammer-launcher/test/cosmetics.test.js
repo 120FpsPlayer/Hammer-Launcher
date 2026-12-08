@@ -14,7 +14,7 @@ const { tmpDir, plusKeys } = require('./helpers');
 
 const GRACZ = { id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz' };
 const BASE = 'https://hammerclient.com/api/launcher';
-const NONE = { wings: '', halo: false, hat: '', pet: '' };
+const NONE = { wings: '', halo: '', hat: '', pet: '' };
 
 function fakeChild() {
   const child = new EventEmitter();
@@ -67,11 +67,16 @@ function setup({ plus = false } = {}) {
 
 const look = (state) => ({ wings: state.wings, halo: state.halo, hat: state.hat, pet: state.pet });
 const PETS = ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'];
+const WINGS = ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings'];
+const HALOS = ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'];
+const HATS = ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'];
 
 test('the list: wings, a halo, hats and pets from cosmetics.json – the pictures for the tiles and the skin preview are there', () => {
   const list = loadCosmetics();
-  assert.deepEqual(list.map((c) => [c.id, c.slot]), [['angel', 'wings'], ['dragon', 'wings'], ['halo', 'halo'], ['crown', 'hat'], ['tophat', 'hat'], ['santa', 'hat'], ...PETS.map((id) => [id, 'pet'])]);
-  assert.deepEqual(list.map((c) => c.name), ['Anielskie', 'Smocze', 'Aureola', 'Korona', 'Cylinder', 'Czapka Mikołaja', 'Lisek', 'Smoczek', 'Duszek', 'Pszczółka', 'Młotek']);
+  assert.deepEqual(list.map((c) => [c.id, c.slot]), [...WINGS.map((id) => [id, 'wings']), ...HALOS.map((id) => [id, 'halo']), ...HATS.map((id) => [id, 'hat']), ...PETS.map((id) => [id, 'pet'])]);
+  assert.deepEqual(list.map((c) => c.name), ['Anielskie', 'Smocze', 'Motyle', 'Ogniste', 'Lodowe', 'Złota', 'Lodowa', 'Ognista', 'Tęczowa', 'Mroczna',
+    'Korona', 'Cylinder', 'Czapka Mikołaja', 'Kapelusz czarodzieja', 'Hełm wikinga', 'Słuchawki', 'Kocie uszy', 'Diabelskie rogi', 'Imprezowa czapka', 'Czapka z daszkiem', 'Wianek',
+    'Lisek', 'Smoczek', 'Duszek', 'Pszczółka', 'Młotek']);
   assert.ok(list.every((c) => c.front && c.back), 'every placement is usable (pets beside the figure too)');
   const dir = path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics');
   const raw = JSON.parse(fs.readFileSync(path.join(dir, 'cosmetics.json'), 'utf8'));
@@ -87,19 +92,22 @@ test('the list: wings, a halo, hats and pets from cosmetics.json – the picture
         if (c.id === 'fox') assert.ok(place.y >= 14 && Math.abs(place.y + place.h - 32) < 0.01, `${c.id} ${view}: on the ground by the foot`);
         else assert.ok(place.y >= -9 && place.y + place.h <= 20, `${c.id} ${view}: by the shoulder`);
       } else {
-        // the skin preview has 8 skin pixels of room above the head and one on each side
-        assert.ok(place.x >= -1 && place.x + place.w <= 17 && place.y >= -9, `${c.id} ${view} fits the preview`);
+        // the skin preview has one skin pixel of room on each side and 8 above the head – up to 14 for a tall hat
+        // (core.js lookRoom), with a halo floating over it
+        assert.ok(place.x >= -1 && place.x + place.w <= 17 && place.y >= -11, `${c.id} ${view} fits the preview`);
       }
     }
   }
-  assert.deepEqual([...idsOf('hat')], ['crown', 'tophat', 'santa']);
+  assert.deepEqual([...idsOf('hat')], HATS);
   assert.deepEqual([...idsOf('pet')], PETS);
-  assert.deepEqual(cleanLook({ wings: 'crown', halo: 'yes', hat: 'santa', pet: 'angel' }), { wings: '', halo: false, hat: 'santa', pet: '' }, 'only ids of the right slot');
-  assert.deepEqual(cleanLook({ pet: 'ghost' }), { wings: '', halo: false, hat: '', pet: 'ghost' });
+  assert.deepEqual(cleanLook({ wings: 'crown', halo: 'yes', hat: 'santa', pet: 'angel' }), { wings: '', halo: '', hat: 'santa', pet: '' }, 'only ids of the right slot');
+  assert.deepEqual(cleanLook({ pet: 'ghost' }), { wings: '', halo: '', hat: '', pet: 'ghost' });
+  assert.deepEqual(cleanLook({ halo: true }), { wings: '', halo: 'halo', hat: '', pet: '' }, 'true (launchers before 1.0.3) is the golden halo');
+  assert.deepEqual(cleanLook({ halo: 'halofire', hat: 'halofire' }), { wings: '', halo: 'halofire', hat: '', pet: '' });
   assert.deepEqual(loadCosmetics(path.join(dir, 'nie-ma.json')), []);
   // The moving capes are in the cape list – strips of 16 frames, 10 per second, Hammer+.
   const moving = loadCapes().filter((c) => c.frames);
-  assert.deepEqual(moving, [{ id: 'flame', name: 'Płomień', free: false, frames: 16, fps: 10 }, { id: 'sparks', name: 'Iskry', free: false, frames: 16, fps: 10 }, { id: 'waves', name: 'Fale', free: false, frames: 16, fps: 10 }]);
+  assert.deepEqual(moving, [{ id: 'flame', name: 'Płomień', free: false, frames: 16, fps: 10 }, { id: 'sparks', name: 'Iskry', free: false, frames: 16, fps: 10 }, { id: 'waves', name: 'Fale', free: false, frames: 16, fps: 10 }, { id: 'aurora', name: 'Zorza', free: false, frames: 16, fps: 10 }, { id: 'galaxy', name: 'Galaktyka', free: false, frames: 16, fps: 10 }]);
 });
 
 test('settings: the cosmetics are Hammer+ (only switching them on) and only ids that exist are kept', () => {
@@ -119,7 +127,7 @@ test('without Hammer+: the Dodatki are visible but locked – putting one on is 
   const { s, shop, play, launcherFile } = setup();
   const state = s.plus.cosmetics();
   assert.equal(state.plus, false);
-  assert.equal(state.items.length, 11);
+  assert.equal(state.items.length, 26);
   assert.deepEqual(look(state), NONE);
   await assert.rejects(s.plus.setCosmetic('wings', 'angel'), /Dodatki na postać/);
   await assert.rejects(s.plus.setCosmetic('halo', true), /Dodatki na postać/);
@@ -139,22 +147,30 @@ test('with Hammer+: one per slot – the game draws them, the shop shows them to
   assert.equal(shop.last().code, `Bearer ${code}`);
 
   let res = await s.plus.setCosmetic('wings', 'angel');
-  assert.deepEqual([look(res), res.plus, res.shared], [{ wings: 'angel', halo: false, hat: '', pet: '' }, true, true]);
-  assert.deepEqual(shop.last().body, { cape: 'flame', cosmetics: { wings: 'angel', halo: false, hat: null, pet: null } });
+  assert.deepEqual([look(res), res.plus, res.shared], [{ wings: 'angel', halo: '', hat: '', pet: '' }, true, true]);
+  assert.deepEqual(shop.last().body, { cape: 'flame', cosmetics: { wings: 'angel', halo: false, haloStyle: null, hat: null, pet: null } });
   await s.plus.setCosmetic('halo', true);
   await s.plus.setCosmetic('hat', 'crown');
   res = await s.plus.setCosmetic('hat', 'tophat');
-  assert.deepEqual(look(res), { wings: 'angel', halo: true, hat: 'tophat', pet: '' }, 'a new hat replaces the old one');
-  assert.deepEqual(shop.last().body, { cape: 'flame', cosmetics: { wings: 'angel', halo: true, hat: 'tophat', pet: null } });
+  assert.deepEqual(look(res), { wings: 'angel', halo: 'halo', hat: 'tophat', pet: '' }, 'a new hat replaces the old one; true is the golden halo');
+  assert.deepEqual(shop.last().body, { cape: 'flame', cosmetics: { wings: 'angel', halo: true, haloStyle: 'halo', hat: 'tophat', pet: null } });
   const n = shop.capeCalls().length;
   await s.plus.setCosmetic('hat', 'tophat');
   assert.equal(shop.capeCalls().length, n, 'the shop is not told twice');
 
   await assert.rejects(s.plus.setCosmetic('hat', 'angel'), /Nie ma takiego dodatku/);
+  await assert.rejects(s.plus.setCosmetic('halo', 'crown'), /Nie ma takiego dodatku/);
   await assert.rejects(s.plus.setCosmetic('cape', 'flame'), /Nie ma takiego miejsca/);
   await play();
-  assert.deepEqual(launcherFile().cosmetics, { wings: 'angel', halo: true, hat: 'tophat', pet: '' });
+  assert.deepEqual(launcherFile().cosmetics, { wings: 'angel', halo: true, haloStyle: 'halo', hat: 'tophat', pet: '' });
   assert.equal(launcherFile().cape, 'flame');
+  // Which halo: the game and the shop hear „halo: true” (older ones show the golden one) and its style.
+  res = await s.plus.setCosmetic('halo', 'halorainbow');
+  assert.equal(res.halo, 'halorainbow');
+  assert.deepEqual(shop.last().body.cosmetics, { wings: 'angel', halo: true, haloStyle: 'halorainbow', hat: 'tophat', pet: null });
+  assert.deepEqual([s.settings.get().cosmeticHalo, s.settings.get().cosmeticHaloStyle], [true, 'halorainbow']);
+  await play();
+  assert.deepEqual(launcherFile().cosmetics, { wings: 'angel', halo: true, haloStyle: 'halorainbow', hat: 'tophat', pet: '' });
 
   // All off: the shop is told once (null), then the request is the old one again.
   await s.plus.setCosmetic('wings', null);
@@ -179,7 +195,7 @@ test('when Hammer+ ends the cosmetics and the moving cape count as none – the 
   assert.deepEqual([launcherFile().cape, launcherFile().cosmetics], ['', undefined]);
   assert.deepEqual([s.settings.get().cosmeticWings, s.settings.get().cosmeticHat], ['dragon', 'santa'], 'kept for later');
   s.plus.activate(code);
-  assert.deepEqual(look(s.plus.cosmetics()), { wings: 'dragon', halo: false, hat: 'santa', pet: '' });
+  assert.deepEqual(look(s.plus.cosmetics()), { wings: 'dragon', halo: '', hat: 'santa', pet: '' });
   await play();
   assert.deepEqual([launcherFile().cape, launcherFile().cosmetics], ['sparks', { wings: 'dragon', halo: false, hat: 'santa', pet: '' }]);
 });
@@ -188,8 +204,8 @@ test('the pet (Hammer+): one of five follows the player – the game gets cosmet
   const { s, shop, play, launcherFile } = setup({ plus: true });
   // A pet alone is enough for the shop and the game to hear about the cosmetics.
   let res = await s.plus.setCosmetic('pet', 'fox');
-  assert.deepEqual([look(res), res.shared], [{ wings: '', halo: false, hat: '', pet: 'fox' }, true]);
-  assert.deepEqual(shop.last().body, { cape: null, cosmetics: { wings: null, halo: false, hat: null, pet: 'fox' } });
+  assert.deepEqual([look(res), res.shared], [{ wings: '', halo: '', hat: '', pet: 'fox' }, true]);
+  assert.deepEqual(shop.last().body, { cape: null, cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: 'fox' } });
   assert.equal(s.settings.get().cosmeticPet, 'fox');
   await play();
   assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: 'fox' });
@@ -207,7 +223,7 @@ test('the pet (Hammer+): one of five follows the player – the game gets cosmet
   // Sent away – with the hat off too the shop hears null once and the file has no cosmetics again.
   res = await s.plus.setCosmetic('pet', '');
   assert.equal(res.pet, '');
-  assert.deepEqual(shop.last().body.cosmetics, { wings: null, halo: false, hat: 'crown', pet: null });
+  assert.deepEqual(shop.last().body.cosmetics, { wings: null, halo: false, haloStyle: null, hat: 'crown', pet: null });
   await s.plus.setCosmetic('hat', null);
   assert.deepEqual(shop.last().body, { cape: null, cosmetics: null });
   await play();

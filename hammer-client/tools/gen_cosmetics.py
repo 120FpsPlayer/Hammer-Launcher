@@ -43,6 +43,8 @@ ANIMATED = {
     'flame': ('Płomień', 'Flame', 'ember'),
     'sparks': ('Iskry', 'Sparks', 'royal'),
     'waves': ('Fale', 'Waves', 'frost'),
+    'aurora': ('Zorza', 'Aurora', 'frost'),
+    'galaxy': ('Galaktyka', 'Galaxy', 'royal'),
 }
 
 
@@ -276,8 +278,100 @@ class Waves:
             im.alpha_composite(self.mark, (gx, y0 + 3))
 
 
-EFFECTS = {'flame': Flame, 'sparks': Sparks, 'waves': Waves}
-TRIM = {'flame': (255, 150, 40), 'sparks': (255, 214, 110), 'waves': (226, 250, 255)}
+class Aurora:
+    """Northern lights: two curtains of green and violet light ripple over a starry night sky."""
+    curtains = (((150, 255, 196), (36, 196, 132), 0.36, 0.09, 0.0), ((214, 150, 255), (112, 58, 214), 0.6, 0.07, 2.1))
+
+    def __init__(self):
+        rnd = random.Random('aurora')
+        self.stars = [(rnd.randrange(1, 39), rnd.randrange(1, 63), rnd.random()) for _ in range(30)]
+        self.mark = outline(logo_mark(24, (226, 255, 240), (18, 64, 70)), (18, 64, 70))
+
+    def light(self, cx, cy, t, base):
+        """The colour of the sky at (cx, cy) – fractions of the picture – with the curtains of light over it."""
+        loop = 2 * math.pi * t
+        c = lerp((5, 9, 28), (14, 28, 56), cy)
+        for top, bottom, off, amp, ph in self.curtains:
+            centre = off + amp * math.sin(loop + cx * 5.0 + ph) + 0.035 * math.sin(2 * loop + cx * 11.0 + ph)
+            d = cy - centre
+            # a curtain: a sharp bright edge on top, light that fades out below it
+            v = max(0.0, 1 - d / 0.24) if d >= 0 else max(0.0, 1 + d / 0.05)
+            v *= (0.72 + 0.28 * math.sin(cx * 38 + loop * 2 + ph)) * base
+            if v > 0.1:
+                v = round(v * 4) / 4  # in steps, like pixel art
+                c = lerp(c, lerp(bottom, top, min(1.0, v)), min(1.0, v))
+        return c
+
+    def paint(self, im, x0, y0, w, h, t, base=1.0, logo=True):
+        px = im.load()
+        for y in range(0, h, 2):
+            for x in range(0, w, 2):
+                c = self.light((x + 1) / w, (y + 1) / h, t, base)
+                for dy in (0, 1):
+                    for dx in (0, 1):
+                        if x + dx < w and y + dy < h:
+                            px[x0 + x + dx, y0 + y + dy] = (*c, 255)
+        for sx, sy, phase in self.stars:
+            x, y = int(sx * w / 40), int(sy * h / 64)
+            if sum(px[x0 + x, y0 + y][:3]) > 200:
+                continue  # no stars in the light
+            p = (t + phase) % 1.0
+            px[x0 + x, y0 + y] = (255, 255, 255, 255) if p < 0.25 else (150, 170, 210, 255)
+        if logo:
+            gx = x0 + (w - self.mark.width) // 2
+            im.alpha_composite(self.mark, (gx, y0 + 5))
+
+
+class Galaxy:
+    """Deep space: a spiral galaxy turning slowly below the logo, clouds of nebula and twinkling stars."""
+    stops = [(0.0, None), (0.18, (58, 22, 104)), (0.34, (110, 40, 170)), (0.5, (196, 74, 200)), (0.66, (255, 128, 196)), (0.82, (255, 206, 236)), (0.94, (255, 250, 255))]
+
+    def __init__(self):
+        rnd = random.Random('galaxy')
+        self.stars = [(rnd.randrange(1, 39), rnd.randrange(1, 63), rnd.random(), rnd.choice([(255, 255, 255), (190, 220, 255), (255, 220, 250)])) for _ in range(34)]
+        self.n = Noise('galaxy-cloud', 8, 12)
+        self.mark = outline(logo_mark(24, (255, 236, 255), (66, 18, 92)), (66, 18, 92))
+
+    def paint(self, im, x0, y0, w, h, t, base=1.0, logo=True):
+        px = im.load()
+        loop = 2 * math.pi * t
+        for y in range(0, h, 2):
+            for x in range(0, w, 2):
+                cx, cy = (x + 1) / w, (y + 1) / h
+                neb = self.n.at(cx * 6, cy * 9)
+                c = lerp((6, 6, 22), (20, 12, 44), cy)
+                if neb > 0.6:
+                    c = lerp(c, (60, 24, 96), 0.5)
+                elif neb > 0.5:
+                    c = lerp(c, (40, 18, 74), 0.4)
+                # the galaxy: two arms that turn half a circle per loop (so the loop is seamless), a bright core
+                dx, dy = (cx - 0.5) * 1.0, (cy - 0.64) * 1.6
+                r = math.hypot(dx, dy)
+                ang = math.atan2(dy, dx)
+                arms = (0.5 + 0.5 * math.cos(2 * ang - r * 14 - loop)) ** 3 * math.exp(-r * 3.2)
+                core = math.exp(-(r * r) * 60)
+                v = (arms * 1.15 + core) * base
+                g = palette(self.stops, v)
+                if g:
+                    c = g
+                for ddy in (0, 1):
+                    for ddx in (0, 1):
+                        if x + ddx < w and y + ddy < h:
+                            px[x0 + x + ddx, y0 + y + ddy] = (*c, 255)
+        for sx, sy, phase, col in self.stars:
+            x, y = int(sx * w / 40), int(sy * h / 64)
+            p = (t + phase) % 1.0
+            if p < 0.15 and 0 < x < w - 1 and 0 < y < h - 1:
+                for ddx, ddy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    px[x0 + x + ddx, y0 + y + ddy] = (*lerp(col, (40, 20, 80), 0.4), 255)
+            px[x0 + x, y0 + y] = (*col, 255) if p < 0.6 else (*lerp(col, (40, 20, 80), 0.5), 255)
+        if logo:
+            gx = x0 + (w - self.mark.width) // 2
+            im.alpha_composite(self.mark, (gx, y0 + 5))
+
+
+EFFECTS = {'flame': Flame, 'sparks': Sparks, 'waves': Waves, 'aurora': Aurora, 'galaxy': Galaxy}
+TRIM = {'flame': (255, 150, 40), 'sparks': (255, 214, 110), 'waves': (226, 250, 255), 'aurora': (150, 255, 200), 'galaxy': (232, 168, 255)}
 
 
 def darker(im, box, amount):
@@ -352,21 +446,61 @@ HALO_R = 4.2
 HALO_SEG = 0.5
 
 
-def halo_parts():
+def halo_parts(rainbow=False, spikes=0):
+    """The ring of twelve segments and the glow under it. rainbow: each segment has its own texture (its own colour);
+    spikes: that many little spikes stand up on the ring (the dark halo)."""
     parts = []
     n = 12
     seg = 2 * math.pi * HALO_R / n / HALO_SEG + 0.6  # a little longer than the gap, so the ring is closed
     for i in range(n):
         parts.append({'bone': 'head', 'pivot': [0, HALO_Y, 0], 'rot': [0, i * 360 / n, 0], 'scale': HALO_SEG, 'anim': 'bob',
-                      'boxes': [box((-seg / 2, -1, HALO_R / HALO_SEG - 1), (round(seg), 2, 2), 'ring')]})
+                      'boxes': [box((-seg / 2, -1, HALO_R / HALO_SEG - 1), (round(seg), 2, 2), f'ring{i}' if rainbow else 'ring')]})
+    for i in range(spikes):
+        parts.append({'bone': 'head', 'pivot': [0, HALO_Y, 0], 'rot': [0, 15 + i * 360 / spikes, 0], 'scale': HALO_SEG, 'anim': 'bob',
+                      'boxes': [box((-1, -4, HALO_R / HALO_SEG - 1), (2, 3, 2), 'spike')]})
     parts.append({'bone': 'head', 'pivot': [0, HALO_Y, 0], 'scale': 0.8, 'anim': 'bob', 'boxes': [box((-8, 0.25, -8), (16, 0, 16), 'glow')]})
     return parts
+
+
+# The halos: (light, middle, dark) colours of the ring and the colour of the glow under it; None = the rainbow.
+HALOS = {
+    'halo': ((255, 244, 170), (255, 222, 90), (240, 180, 40), (255, 226, 120)),
+    'halofrost': ((244, 253, 255), (176, 230, 255), (104, 176, 238), (170, 226, 255)),
+    'halofire': ((255, 238, 150), (255, 150, 40), (214, 58, 18), (255, 132, 44)),
+    'halorainbow': None,
+    'halovoid': ((206, 150, 255), (124, 52, 206), (58, 14, 108), (150, 64, 236)),
+}
+RAINBOW_GLOW = (255, 236, 250)
+
+
+def rainbow(i, n=12, light=0.0):
+    import colorsys
+    sat, val = (0.78 - light * 0.5, 1.0) if light >= 0 else (0.9, 0.8)  # light > 0: paler; light < 0: darker
+    r, g, b = colorsys.hsv_to_rgb(i / n, sat, val)
+    return round(r * 255), round(g * 255), round(b * 255)
+
+
+def hat(*boxes):
+    return [{'bone': 'head', 'pivot': [0, 0, 0], 'boxes': list(boxes)}]
+
+
+def pair(left, mirror=True):
+    """Boxes on the left of the head and the same boxes mirrored to the right (ears, horns…)."""
+    right = [box((-(b['origin'][0] + b['size'][0]), b['origin'][1], b['origin'][2]), b['size'], b['tex'], b['inflate'], mirror) for b in left]
+    return left + right
 
 
 ITEMS = {
     'angel': {'slot': 'wings', 'name': 'Anielskie', 'nameEn': 'Angel', 'density': 2, 'parts': wing_parts()},
     'dragon': {'slot': 'wings', 'name': 'Smocze', 'nameEn': 'Dragon', 'density': 2, 'parts': wing_parts(16, 20, -6)},
-    'halo': {'slot': 'halo', 'name': 'Aureola', 'nameEn': 'Halo', 'density': 1, 'glow': True, 'parts': halo_parts()},
+    'butterfly': {'slot': 'wings', 'name': 'Motyle', 'nameEn': 'Butterfly', 'density': 2, 'parts': wing_parts(15, 18, -4)},
+    'phoenix': {'slot': 'wings', 'name': 'Ogniste', 'nameEn': 'Phoenix', 'density': 2, 'parts': wing_parts()},
+    'icewings': {'slot': 'wings', 'name': 'Lodowe', 'nameEn': 'Frost', 'density': 2, 'parts': wing_parts(16, 20, -6)},
+    'halo': {'slot': 'halo', 'name': 'Złota', 'nameEn': 'Golden', 'density': 1, 'glow': True, 'parts': halo_parts()},
+    'halofrost': {'slot': 'halo', 'name': 'Lodowa', 'nameEn': 'Frost', 'density': 1, 'glow': True, 'parts': halo_parts()},
+    'halofire': {'slot': 'halo', 'name': 'Ognista', 'nameEn': 'Fire', 'density': 1, 'glow': True, 'parts': halo_parts()},
+    'halorainbow': {'slot': 'halo', 'name': 'Tęczowa', 'nameEn': 'Rainbow', 'density': 1, 'glow': True, 'parts': halo_parts(rainbow=True)},
+    'halovoid': {'slot': 'halo', 'name': 'Mroczna', 'nameEn': 'Dark', 'density': 1, 'glow': True, 'parts': halo_parts(spikes=6)},
     'crown': {'slot': 'hat', 'name': 'Korona', 'nameEn': 'Crown', 'density': 1, 'parts': [
         {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -10.5, -4), (8, 3, 8), 'band', inflate=0.62)]
          + [box((x - 0.5, -13.6, z - 0.5), (1, 3, 1), 'spike', inflate=0.12) for x, z in ((-4.1, -4.1), (0, -4.1), (4.1, -4.1), (4.1, 0), (4.1, 4.1), (0, 4.1), (-4.1, 4.1), (-4.1, 0))]},
@@ -388,6 +522,45 @@ ITEMS = {
             box((-1.5, -14.5, 5), (3, 3, 3), 'pompom'),
         ]},
     ]},
+    'wizard': {'slot': 'hat', 'name': 'Kapelusz czarodzieja', 'nameEn': 'Wizard hat', 'density': 1, 'parts': hat(
+        box((-6.5, -9.6, -6.5), (13, 1, 13), 'brim'),
+        box((-4, -12.6, -4), (8, 3, 8), 'cone1'),
+        box((-3, -14.6, -2.6), (6, 2, 6), 'cone2'),
+        box((-2, -16.6, -0.9), (4, 2, 4), 'cone3'),
+        box((-1, -18.3, 1.2), (2, 2, 2), 'tip'),
+    )},
+    'viking': {'slot': 'hat', 'name': 'Hełm wikinga', 'nameEn': 'Viking helmet', 'density': 1, 'parts': hat(
+        box((-4.5, -9.4, -4.5), (9, 2, 9), 'band'),
+        box((-4, -11.4, -4), (8, 2, 8), 'dome1'),
+        box((-3, -12.4, -3), (6, 1, 6), 'dome2'),
+        box((-0.5, -9.4, -5.1), (1, 4, 1), 'nasal'),
+        *pair([box((4.4, -11.2, -1), (2, 2, 2), 'horn1'), box((5.9, -13.1, -0.5), (1, 2, 1), 'horn2'), box((6.5, -14.8, -0.5), (1, 2, 1), 'horn3')]),
+    )},
+    'headphones': {'slot': 'hat', 'name': 'Słuchawki', 'nameEn': 'Headphones', 'density': 1, 'parts': hat(
+        box((-5.5, -9.7, -0.5), (11, 1, 1), 'band'),
+        *pair([box((4.5, -9.1, -0.5), (1, 3, 1), 'side'), box((4.4, -6.4, -2), (2, 4, 4), 'cup')]),
+    )},
+    'catears': {'slot': 'hat', 'name': 'Kocie uszy', 'nameEn': 'Cat ears', 'density': 1, 'parts': hat(
+        *pair([box((1, -10.6, -1.5), (3, 2, 1), 'ear1'), box((1.5, -11.6, -1.5), (2, 1, 1), 'ear2'), box((2, -12.6, -1.5), (1, 1, 1), 'ear3')]),
+    )},
+    'devilhorns': {'slot': 'hat', 'name': 'Diabelskie rogi', 'nameEn': 'Devil horns', 'density': 1, 'parts': hat(
+        *pair([box((1.4, -10.4, -2), (2, 2, 2), 'horn1'), box((3.0, -12.2, -1.5), (1, 2, 1), 'horn2'), box((3.6, -13.5, -1.5), (1, 1, 1), 'horn3')]),
+    )},
+    'partyhat': {'slot': 'hat', 'name': 'Imprezowa czapka', 'nameEn': 'Party hat', 'density': 1, 'parts': hat(
+        box((-2, -11, -3), (6, 2, 6), 'cone1'),
+        box((-1, -13, -2), (4, 2, 4), 'cone2'),
+        box((0, -15, -1), (2, 2, 2), 'cone3'),
+        box((-0.5, -17, -1.5), (3, 2, 3), 'ball'),
+    )},
+    'cap': {'slot': 'hat', 'name': 'Czapka z daszkiem', 'nameEn': 'Cap', 'density': 1, 'parts': hat(
+        box((-4, -10.6, -4), (8, 3, 8), 'crown', inflate=0.55),
+        box((-4, -7.9, -8.6), (8, 1, 4), 'visor'),
+    )},
+    'flowercrown': {'slot': 'hat', 'name': 'Wianek', 'nameEn': 'Flower crown', 'density': 1, 'parts': hat(
+        box((-4, -9.2, -4), (8, 1, 8), 'leaves', inflate=0.58),
+        *[box((x - 0.5, -10.1, z - 0.5), (1, 1, 1), ('rose', 'daisy', 'violet')[i % 3], inflate=0.22)
+          for i, (x, z) in enumerate(((-2.4, -4.6), (2.4, -4.6), (4.6, -1.6), (4.6, 2.4), (1.4, 4.6), (-2.6, 4.6), (-4.6, 1.6), (-4.6, -2.4)))],
+    )},
 }
 
 
@@ -659,8 +832,14 @@ def wing_shape(kind, w, h):
     d = ImageDraw.Draw(im)
     X = lambda f: f * (w - 1)  # noqa: E731 – fractions of the picture
     Y = lambda f: f * (h - 1)  # noqa: E731
-    if kind == 'angel':
+    if kind == 'butterfly':
+        return butterfly_wing(w, h)
+    if kind == 'icewings':
+        return ice_wing(w, h)
+    if kind in ('angel', 'phoenix'):
         white, light, mid, shadow, line = (255, 255, 255), (240, 244, 252), (214, 222, 238), (178, 190, 214), (140, 152, 184)
+        if kind == 'phoenix':  # fire: golden near the body, red at the tips
+            white, light, mid, shadow, line = (255, 214, 92), (255, 176, 58), (255, 150, 46), (196, 62, 18), (120, 26, 8)
         # long flight feathers, from the tip inwards so the inner ones lie on top; they get longer towards the tip
         n = 9
         for i in range(n - 1, -1, -1):
@@ -670,6 +849,8 @@ def wing_shape(kind, w, h):
             bottom = Y(0.55 + f * 0.43)
             lean = 1.5 + f * 2.5  # tips lean outwards
             col = white if i % 2 else light
+            if kind == 'phoenix':
+                col = lerp((255, 206, 80), (226, 48, 22), f) if i % 2 else lerp((255, 184, 60), (196, 30, 16), f)
             d.polygon([(x - 2.2, top), (x + 2.2, top), (x + 2.4 + lean, bottom - 3), (x + 1 + lean, bottom), (x - 1.6 + lean * 0.6, bottom - 3)], fill=(*col, 255), outline=(*line, 255))
             d.line([(x, top + 2), (x + lean * 0.7, bottom - 3)], fill=(*shadow, 255))
         # the arm of the wing: rises from the root to the wrist, then falls to the tip – covered in small feathers
@@ -709,6 +890,178 @@ def wing_shape(kind, w, h):
     return im
 
 
+def wing_mask_colours(mask, colour_at, border):
+    """Colours every pixel inside `mask` (an L picture) by colour_at(x, y) and draws a one-pixel border around it."""
+    w, h = mask.size
+    m = mask.load()
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    px = im.load()
+    for y in range(h):
+        for x in range(w):
+            if m[x, y] < 128:
+                continue
+            edge = any(not (0 <= x + dx < w and 0 <= y + dy < h) or m[x + dx, y + dy] < 128 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            px[x, y] = (*(border if edge else colour_at(x, y)), 255)
+    return im
+
+
+def butterfly_wing(w, h):
+    """A butterfly wing seen from behind, root on the left: a big upper lobe and a smaller lower one, blue to violet
+    with black veins and white spots along the edge."""
+    X = lambda f: f * (w - 1)  # noqa: E731
+    Y = lambda f: f * (h - 1)  # noqa: E731
+    mask = Image.new('L', (w, h), 0)
+    d = ImageDraw.Draw(mask)
+    d.polygon([(0, Y(0.3)), (X(0.3), Y(0.02)), (X(0.72), 0), (w - 1, Y(0.1)), (X(0.92), Y(0.42)), (X(0.55), Y(0.56)), (0, Y(0.5))], fill=255)
+    d.polygon([(0, Y(0.46)), (X(0.55), Y(0.52)), (X(0.74), Y(0.74)), (X(0.6), Y(0.96)), (X(0.3), Y(0.92)), (0, Y(0.66))], fill=255)
+    stops = [(0.0, (36, 22, 96)), (0.3, (52, 84, 220)), (0.55, (64, 170, 255)), (0.78, (150, 110, 255)), (0.92, (210, 120, 240))]
+
+    def colour(x, y):
+        r = math.hypot(x / w, (y - h * 0.48) / h * 1.2)
+        return palette(stops, r)
+
+    im = wing_mask_colours(mask, colour, (18, 12, 40))
+    dr = ImageDraw.Draw(im)
+    root = (0, Y(0.48))
+    for tip in ((X(0.3), Y(0.06)), (X(0.66), Y(0.06)), (X(0.9), Y(0.2)), (X(0.8), Y(0.44)), (X(0.62), Y(0.8)), (X(0.4), Y(0.88))):
+        dr.line([root, tip], fill=(18, 12, 40, 255))
+    for fx, fy in ((0.86, 0.16), (0.76, 0.08), (0.88, 0.32), (0.56, 0.86), (0.66, 0.74)):
+        x, y = round(X(fx)), round(Y(fy))
+        if im.getpixel((x, y))[3]:
+            dr.rectangle((x - 1, y - 1, x, y), fill=(250, 250, 255, 255))
+    return im
+
+
+def ice_wing(w, h):
+    """A wing of ice crystals seen from behind, root on the left: sharp shards fanning out, pale blue with white edges."""
+    X = lambda f: f * (w - 1)  # noqa: E731
+    Y = lambda f: f * (h - 1)  # noqa: E731
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    root = (0, Y(0.28))
+    shards = [((X(0.98), Y(0.04)), 0.07), ((X(0.95), Y(0.3)), 0.08), ((X(0.82), Y(0.58)), 0.08), ((X(0.62), Y(0.84)), 0.07), ((X(0.36), Y(0.98)), 0.06), ((X(0.14), Y(0.82)), 0.05)]
+    cols = [(206, 242, 255), (168, 222, 252), (132, 198, 246), (176, 228, 255), (150, 210, 250), (196, 236, 255)]
+    for (tip, width), col in zip(reversed(shards), reversed(cols)):
+        ang = math.atan2(tip[1] - root[1], tip[0] - root[0])
+        nx, ny = -math.sin(ang) * width * w, math.cos(ang) * width * w
+        mid = (root[0] + (tip[0] - root[0]) * 0.55, root[1] + (tip[1] - root[1]) * 0.55)
+        poly = [root, (mid[0] + nx, mid[1] + ny), tip, (mid[0] - nx, mid[1] - ny)]
+        d.polygon(poly, fill=(*col, 255), outline=(78, 140, 206, 255))
+        d.line([(root[0] + 2, root[1]), (tip[0] - (tip[0] - root[0]) * 0.1, tip[1] - (tip[1] - root[1]) * 0.1)], fill=(246, 252, 255, 255))
+    # the arm: a frosted bar along the top
+    d.line([root, (X(0.5), Y(0.06)), (X(0.98), Y(0.04))], fill=(232, 248, 255, 255), width=2)
+    return im
+
+
+def paint_halo(iid, px, areas, k):
+    """A halo: the ring in its colours (the rainbow one segment by segment), spikes on the dark one, the glow under it."""
+    style = HALOS[iid]
+    rings = sorted(key for key in areas if key.startswith('ring'))
+    for key in rings:
+        if style is None:
+            i = int(key[4:] or 0)
+            gold = [rainbow(i, light=0.6), rainbow(i), rainbow(i, light=-1)]
+        else:
+            gold = list(style[:3])
+        paint_box(px, areas[key], k, {'top': lambda x, y, w, h, g=gold: g[0], 'bottom': lambda x, y, w, h, g=gold: g[2],
+                                       'all': lambda x, y, w, h, g=gold: g[1] if y == 0 else g[2]})
+    if 'spike' in areas:
+        light, mid, dark = style[:3]
+        paint_box(px, areas['spike'], k, {'top': lambda x, y, w, h: light, 'side': lambda x, y, w, h: mid if y < h - 1 else dark, 'bottom': lambda x, y, w, h: dark})
+    glow = RAINBOW_GLOW if style is None else style[3]
+    g = faces(*areas['glow']['uv'], areas['glow']['size'], k)
+    for name in ('top', 'bottom'):
+        x0, y0, x1, y1 = (round(v) for v in g[name])
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                dx, dy = x - (x0 + x1 - 1) / 2, y - (y0 + y1 - 1) / 2
+                r = math.hypot(dx, dy) / ((x1 - x0) / 2)
+                ring = 1 - abs(r - 0.66) / 0.3
+                if ring > 0:
+                    alpha = (0, 40, 70, 100)[min(3, int(ring * 4))]
+                    if alpha:
+                        c = rainbow(round((math.atan2(dy, dx) / (2 * math.pi)) * 12) % 12, light=0.3) if style is None else glow
+                        px[x, y] = (*c, alpha)
+
+
+def edged(base, light, dark):
+    """A side face: a light top row, a dark bottom row, the colour between."""
+    return lambda x, y, w, h: light if y == 0 else dark if y == h - 1 else base
+
+
+def framed(base, edge):
+    """A top face with a border."""
+    return lambda x, y, w, h: edge if x in (0, w - 1) or y in (0, h - 1) else base
+
+
+def paint_hat(iid, px, areas, k, rnd):
+    """The hats added after the first three: each box painted face by face."""
+    P = lambda key, fns: paint_box(px, areas[key], k, fns)  # noqa: E731
+    clear = lambda x, y, w, h: None  # noqa: E731
+    if iid == 'wizard':
+        purple, purple_l, purple_d, star, gold = (78, 44, 150), (118, 78, 200), (44, 22, 96), (255, 232, 112), (246, 192, 60)
+
+        def cloth(x, y, w, h, seed):
+            if (x * 7 + y * 5 + seed) % 11 == 0:
+                return star
+            return purple_l if x == 0 else purple_d if x == w - 1 else purple
+        P('brim', {'top': framed(purple, purple_l), 'bottom': lambda x, y, w, h: purple_d, 'side': lambda x, y, w, h: purple_l})
+        P('cone1', {'side': lambda x, y, w, h: gold if y == h - 1 else cloth(x, y, w, h, 1), 'top': lambda x, y, w, h: purple, 'bottom': lambda x, y, w, h: purple_d})
+        P('cone2', {'side': lambda x, y, w, h: cloth(x, y, w, h, 3), 'top': lambda x, y, w, h: purple, 'bottom': lambda x, y, w, h: purple_d})
+        P('cone3', {'side': lambda x, y, w, h: cloth(x, y, w, h, 5), 'top': lambda x, y, w, h: purple, 'bottom': lambda x, y, w, h: purple_d})
+        P('tip', {'all': lambda x, y, w, h: star if y == 0 else purple_l})
+    elif iid == 'viking':
+        steel, steel_l, steel_d, rivet = (146, 152, 166), (198, 204, 214), (92, 96, 110), (236, 238, 242)
+        bone, bone_d, tip = (238, 228, 202), (204, 190, 156), (150, 132, 100)
+        P('band', {'side': lambda x, y, w, h: rivet if y == 0 and x % 3 == 1 else steel_d if y == h - 1 else steel, 'top': lambda x, y, w, h: steel, 'bottom': lambda x, y, w, h: steel_d})
+        P('dome1', {'side': edged(steel, steel_l, steel_d), 'top': framed(steel_l, steel), 'bottom': lambda x, y, w, h: steel_d})
+        P('dome2', {'all': lambda x, y, w, h: steel_l})
+        P('nasal', {'all': lambda x, y, w, h: steel_l if y == 0 else steel})
+        P('horn1', {'all': lambda x, y, w, h: bone if (x + y) % 3 else bone_d})
+        P('horn2', {'all': lambda x, y, w, h: bone_d if y == h - 1 else bone})
+        P('horn3', {'all': lambda x, y, w, h: tip if y == 0 else bone_d})
+    elif iid == 'headphones':
+        black, grey, glow, gold = (28, 28, 34), (62, 62, 74), (70, 230, 255), (246, 192, 60)
+        P('band', {'top': lambda x, y, w, h: gold if x == w // 2 else grey, 'all': lambda x, y, w, h: black})
+        P('side', {'all': lambda x, y, w, h: grey})
+        light = (120, 120, 138)
+        # the outer side: a glowing ring round a dark middle; front and back: grey with a light top, so the cups show
+        # from every side
+        P('cup', {'side': lambda x, y, w, h: (glow if x in (0, w - 1) or y in (0, h - 1) else black) if w > 2 else light if y == 0 else grey,
+                  'top': lambda x, y, w, h: light, 'bottom': lambda x, y, w, h: black})
+    elif iid == 'catears':
+        fur, fur_l, fur_d, pink = (238, 236, 240), (255, 255, 255), (196, 192, 204), (255, 158, 196)
+        for key in ('ear1', 'ear2', 'ear3'):
+            P(key, {'front': lambda x, y, w, h: pink if 0 < x < w - 1 or w == 1 else fur, 'top': lambda x, y, w, h: fur_l,
+                    'side': lambda x, y, w, h: fur if (x + y) % 3 else fur_d, 'bottom': lambda x, y, w, h: fur_d})
+    elif iid == 'devilhorns':
+        red, red_l, red_d, tip = (198, 28, 30), (240, 82, 62), (128, 14, 20), (80, 6, 10)
+        P('horn1', {'all': lambda x, y, w, h: red_l if y == 0 else red if (x + y) % 3 else red_d})
+        P('horn2', {'all': lambda x, y, w, h: red_l if x == 0 else red})
+        P('horn3', {'all': lambda x, y, w, h: tip})
+    elif iid == 'partyhat':
+        stripes = [(255, 92, 144), (92, 200, 255), (255, 222, 84), (140, 230, 120)]
+        for key in ('cone1', 'cone2', 'cone3'):
+            P(key, {'all': lambda x, y, w, h: stripes[(x + y) % 4]})
+        P('ball', {'all': lambda x, y, w, h: (255, 255, 255) if (x * 3 + y + rnd.randrange(2)) % 4 else (255, 236, 150)})
+    elif iid == 'cap':
+        cloth, cloth_l, cloth_d, gold, gold_d = (34, 36, 46), (58, 60, 74), (20, 20, 28), (246, 192, 60), (196, 140, 30)
+        # a little golden hammer on the front: the head on top, the handle under it
+        hammer = {(2, 0), (3, 0), (4, 0), (5, 0), (3, 1), (4, 1), (4, 2)}
+        P('crown', {'front': lambda x, y, w, h: gold if (x, y) in hammer else cloth_l if y == 0 else cloth, 'side': lambda x, y, w, h: cloth_l if y == 0 else cloth,
+                    'top': lambda x, y, w, h: gold if (x, y) in ((w // 2 - 1, h // 2 - 1), (w // 2, h // 2 - 1), (w // 2 - 1, h // 2), (w // 2, h // 2)) else framed(cloth, cloth_l)(x, y, w, h),
+                    'bottom': lambda x, y, w, h: cloth_d})
+        P('visor', {'top': lambda x, y, w, h: gold if y == 0 else cloth_l, 'bottom': lambda x, y, w, h: gold_d if y == 0 else cloth_d,
+                    'side': lambda x, y, w, h: gold})
+    elif iid == 'flowercrown':
+        leaf, leaf_l, leaf_d = (70, 160, 70), (120, 206, 96), (40, 110, 50)
+        P('leaves', {'side': lambda x, y, w, h: leaf_l if (x * 5 + rnd.randrange(3)) % 4 == 0 else leaf if x % 2 else leaf_d, 'top': clear, 'bottom': clear})
+        petals = {'rose': ((255, 120, 170), (255, 206, 226)), 'daisy': ((255, 255, 250), (255, 214, 70)), 'violet': ((170, 120, 255), (236, 220, 255))}
+        for key, (petal, centre) in petals.items():
+            if key in areas:
+                P(key, {'top': lambda x, y, w, h, c=centre: c, 'all': lambda x, y, w, h, p=petal: p})
+
+
 def paint_item(iid, item):
     areas, tw, th = pack(item)
     k = item['density']
@@ -724,22 +1077,10 @@ def paint_item(iid, item):
         im.alpha_composite(pic.transpose(Image.FLIP_LEFT_RIGHT), (round(f['back'][0]), round(f['back'][1])))
     elif item['slot'] == 'pet':
         paint_pet(iid, px, areas, k, rnd)
-    elif iid == 'halo':
-        gold = [(255, 244, 170), (255, 222, 90), (240, 180, 40)]
-        paint_box(px, areas['ring'], k, {'top': lambda x, y, w, h: gold[0], 'bottom': lambda x, y, w, h: gold[2],
-                                          'all': lambda x, y, w, h: gold[1] if y == 0 else gold[2]})
-        g = faces(*areas['glow']['uv'], areas['glow']['size'], k)
-        for name in ('top', 'bottom'):
-            x0, y0, x1, y1 = (round(v) for v in g[name])
-            for y in range(y0, y1):
-                for x in range(x0, x1):
-                    dx, dy = x - (x0 + x1 - 1) / 2, y - (y0 + y1 - 1) / 2
-                    r = math.hypot(dx, dy) / ((x1 - x0) / 2)
-                    ring = 1 - abs(r - 0.66) / 0.3
-                    if ring > 0:
-                        alpha = (0, 40, 70, 100)[min(3, int(ring * 4))]
-                        if alpha:
-                            px[x, y] = (255, 226, 120, alpha)
+    elif item['slot'] == 'halo':
+        paint_halo(iid, px, areas, k)
+    elif iid in ('wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'):
+        paint_hat(iid, px, areas, k, rnd)
     elif iid == 'crown':
         gold, gold_l, gold_d, velvet, velvet_d = (246, 196, 52), (255, 236, 130), (186, 128, 20), (170, 24, 40), (120, 14, 28)
         gems = [(220, 30, 50), (40, 120, 230), (40, 190, 90)]
@@ -865,16 +1206,33 @@ def project_pet(item, tex, areas, view):
     return out, place
 
 
-def halo_picture():
+def halo_picture(iid='halo'):
+    style = HALOS[iid]
     w, h = 11, 4
-    out = Image.new('RGBA', (w * PX, h * PX), (0, 0, 0, 0))
+    top = 2 if 'spike' in str(ITEMS[iid]['parts']) else 0  # room for the spikes above the ring
+    out = Image.new('RGBA', (w * PX, (h + top) * PX), (0, 0, 0, 0))
     d = ImageDraw.Draw(out)
+    oy = top * PX
+    ring = (3, 3 + oy, w * PX - 4, h * PX - 4 + oy)
     glow = Image.new('RGBA', out.size, (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((2, 2, w * PX - 3, h * PX - 3), outline=(255, 220, 110, 150), width=5)
+    gc = RAINBOW_GLOW if style is None else style[3]
+    ImageDraw.Draw(glow).ellipse((2, 2 + oy, w * PX - 3, h * PX - 3 + oy), outline=(*gc, 150), width=5)
     out.alpha_composite(glow.filter(ImageFilter.GaussianBlur(2)))
-    d.ellipse((3, 3, w * PX - 4, h * PX - 4), outline=(255, 214, 80, 255), width=3)
-    d.arc((3, 3, w * PX - 4, h * PX - 4), 190, 350, fill=(255, 246, 190, 255), width=2)
-    place = {'x': 8 - w / 2, 'y': round(8 + HALO_Y - h / 2, 3), 'w': w, 'h': h}
+    if style is None:
+        for i in range(12):
+            d.arc(ring, i * 30, i * 30 + 31, fill=(*rainbow(i), 255), width=3)
+        d.arc(ring, 190, 350, fill=(255, 255, 255, 140), width=1)
+    else:
+        light, mid, dark = style[:3]
+        d.ellipse(ring, outline=(*mid, 255), width=3)
+        d.arc(ring, 190, 350, fill=(*light, 255), width=2)
+        if top:
+            cx, cy, rx = w * PX / 2, oy + h * PX / 2, w * PX / 2 - 4
+            for fx in (-0.8, -0.35, 0.35, 0.8):
+                x = cx + fx * rx
+                y = cy - math.sqrt(max(0.0, 1 - fx * fx)) * (h * PX / 2 - 4)
+                d.polygon([(x - 3, y), (x + 3, y), (x, y - top * PX - 1)], fill=(*mid, 255), outline=(*dark, 255))
+    place = {'x': 8 - w / 2, 'y': round(8 + HALO_Y - h / 2 - top, 3), 'w': w, 'h': h + top}
     return out, place
 
 
@@ -952,7 +1310,7 @@ def main():
                 pic.save(os.path.join(ui_dir, f'{iid}-{view}.png'), optimize=True)
                 entry[view] = place
         elif item['slot'] == 'halo':
-            pic, place = halo_picture()
+            pic, place = halo_picture(iid)
             pic.save(os.path.join(ui_dir, f'{iid}-front.png'), optimize=True)
             pic.save(os.path.join(ui_dir, f'{iid}-back.png'), optimize=True)
             entry['front'] = place

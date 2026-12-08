@@ -30,6 +30,7 @@ const ICONS = {
   lock: 'solid/lock', cloud: 'solid/cloud', 'cloud-down': 'solid/cloud-arrow-down', key: 'solid/key', paste: 'solid/paste', images: 'solid/images',
   save: 'solid/floppy-disk', outfit: 'solid/vest', share: 'solid/share-nodes', invite: 'solid/envelope-open-text', send: 'solid/paper-plane',
   export: 'solid/file-export', pin: 'solid/thumbtack', bullhorn: 'solid/bullhorn', smile: 'solid/face-smile-beam',
+  feather: 'solid/feather-pointed', 'hat-wizard': 'solid/hat-wizard', ring: 'solid/ring', brush: 'solid/paintbrush', dice: 'solid/dice',
 };
 
 const out = {};

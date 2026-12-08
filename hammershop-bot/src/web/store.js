@@ -15,7 +15,7 @@
  * cloud[mc]         = { updatedAt (ms), data {…} } – a Hammer+ account's synced launcher data (mc: Minecraft UUID, 32 hex)
  * capes[mc]         = { cape, exp, updatedAt } – the cape a Hammer+ account picked; exp: when its Hammer+ ends (unix
  *                       seconds, 0 = never) – the cape is shown to others only until then
- * cosmetics[mc]     = { wings, halo, hat, pet?, exp, updatedAt } – the cosmetics (Dodatki) a Hammer+ account wears,
+ * cosmetics[mc]     = { wings, halo, haloStyle?, hat, pet?, exp, updatedAt } – the cosmetics (Dodatki) a Hammer+ account wears,
  *                       shown like its cape until exp (pet only when one is worn); the key is there only once somebody
  *                       has worn any
  *
@@ -288,13 +288,14 @@ function saveCloud(mc, data) {
 
 /**
  * The account picks a cape (null takes it off). exp: when the Hammer+ code it was set with ends (0 = never).
- * free: one of the capes for everybody – shown for as long as it is picked, Hammer+ or not.
+ * free: one of the capes for everybody – shown for as long as it is picked, Hammer+ or not. design: the code of a
+ * designed cape (cape 'design', Kreator peleryny – checked by the caller).
  */
-function setCape(mc, cape, exp, { free = false } = {}) {
+function setCape(mc, cape, exp, { free = false, design = null } = {}) {
   const before = own(state.capes, mc);
   if (cape == null) delete state.capes[mc];
   else if (free) state.capes[mc] = { cape, exp: 0, free: true, updatedAt: Date.now() };
-  else state.capes[mc] = { cape, exp: before && !before.free && outlasts(before.exp, exp) ? before.exp : exp, updatedAt: Date.now() }; // a longer code seen earlier still counts
+  else state.capes[mc] = { cape, ...(design && { design }), exp: before && !before.free && outlasts(before.exp, exp) ? before.exp : exp, updatedAt: Date.now() }; // a longer code seen earlier still counts
   save();
   return cape ?? null;
 }
@@ -321,10 +322,16 @@ function capeOf(mc, now = Date.now()) {
   return entry && running(entry.exp, now) ? entry.cape : null;
 }
 
+/** The code of the account's designed cape (Kreator peleryny) – null without one or once its Hammer+ has run out. */
+function capeDesignOf(mc, now = Date.now()) {
+  const entry = own(state.capes, mc);
+  return entry && entry.cape === 'design' && typeof entry.design === 'string' && running(entry.exp, now) ? entry.design : null;
+}
+
 /**
- * Dodatki: the account wears these cosmetics – { wings, halo, hat, pet } (ids already checked; null / nothing takes
- * them off). exp: when the Hammer+ code they were set with ends (0 = never) – a longer code seen earlier still counts.
- * → what is stored: { wings, halo, hat, pet }.
+ * Dodatki: the account wears these cosmetics – { wings, halo, haloStyle, hat, pet } (ids already checked; null / nothing
+ * takes them off; haloStyle: which halo – the golden 'halo' when left out). exp: when the Hammer+ code they were set with
+ * ends (0 = never) – a longer code seen earlier still counts. → what is stored: { wings, halo, haloStyle, hat, pet }.
  */
 function setCosmetics(mc, look, exp) {
   const before = state.cosmetics ? own(state.cosmetics, mc) : null;
@@ -332,18 +339,31 @@ function setCosmetics(mc, look, exp) {
   const hat = look?.hat || null;
   const pet = look?.pet || null;
   const halo = look?.halo === true;
+  const haloStyle = halo ? look?.haloStyle || 'halo' : null;
   if (!wings && !halo && !hat && !pet) {
     if (before) delete state.cosmetics[mc];
-  } else (state.cosmetics ??= {})[mc] = { wings, halo, hat, ...(pet && { pet }), exp: before && outlasts(before.exp, exp) ? before.exp : exp, updatedAt: Date.now() };
+  } else {
+    (state.cosmetics ??= {})[mc] = { wings, halo, ...(haloStyle && haloStyle !== 'halo' && { haloStyle }), hat, ...(pet && { pet }), exp: before && outlasts(before.exp, exp) ? before.exp : exp, updatedAt: Date.now() };
+  }
   save();
-  return { wings, halo, hat, pet };
+  return { wings, halo, haloStyle, hat, pet };
 }
 
-/** The cosmetics others see on this account – { wings?, halo?, hat?, pet? } with only what it wears; null without any or once its Hammer+ has run out. */
+/**
+ * The cosmetics others see on this account – { wings?, halo?, haloStyle?, hat?, pet? } with only what it wears; null
+ * without any or once its Hammer+ has run out. A halo is always `halo: true` (all Hammer Clients show one) and its style
+ * when it is not the golden one (newer clients show that one).
+ */
 function cosmeticsOf(mc, now = Date.now()) {
   const entry = state.cosmetics ? own(state.cosmetics, mc) : null;
   if (!entry || !running(entry.exp, now)) return null;
-  return { ...(entry.wings && { wings: entry.wings }), ...(entry.halo && { halo: true }), ...(entry.hat && { hat: entry.hat }), ...(entry.pet && { pet: entry.pet }) };
+  return {
+    ...(entry.wings && { wings: entry.wings }),
+    ...(entry.halo && { halo: true }),
+    ...(entry.halo && entry.haloStyle && { haloStyle: entry.haloStyle }),
+    ...(entry.hat && { hat: entry.hat }),
+    ...(entry.pet && { pet: entry.pet }),
+  };
 }
 
 // ── The admin panel's content: news, the alert bar, launcher releases, Hammer+ plans ──
@@ -715,7 +735,7 @@ function referralOverview(limit = 10) {
 
 module.exports = {
   load, flush, upsertUser, createSession, sessionUser, endSession, createOrder, getOrder, orderByStripe, orderByRequest, ordersOf, updateOrder, markPaid,
-  cloudOf, saveCloud, setCape, seenPlus, capeOf, setCosmetics, cosmeticsOf,
+  cloudOf, saveCloud, setCape, seenPlus, capeOf, capeDesignOf, setCosmetics, cosmeticsOf,
   newsList, getNews, addNews, updateNews, removeNews, getAlert, setAlert, getSeason, setSeason,
   releases, getRelease, currentRelease, saveRelease, setCurrentRelease, removeRelease,
   plusPlans, setPlusPlans, countDownload, countLaunch, stats, allOrders, dayOf,

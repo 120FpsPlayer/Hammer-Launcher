@@ -51,5 +51,19 @@
     "nameEn": "Waves",
     "frames": 16,
     "fps": 10
+  },
+  {
+    "id": "aurora",
+    "name": "Zorza",
+    "nameEn": "Aurora",
+    "frames": 16,
+    "fps": 10
+  },
+  {
+    "id": "galaxy",
+    "name": "Galaktyka",
+    "nameEn": "Galaxy",
+    "frames": 16,
+    "fps": 10
   }
 ]

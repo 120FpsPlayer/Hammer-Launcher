@@ -246,9 +246,9 @@ function mock() {
   window.__cloud = (mode) => (plus.cloud = mode);
   const CAPES = [['hammer', 'Hammer', true], ['gold', 'Złota'], ['ember', 'Żar', true], ['royal', 'Królewska'], ['frost', 'Mróz'], ['crimson', 'Karmazyn']].map(([id, name, free]) => ({ id, name, free: Boolean(free) }));
   // Ruchome peleryny (Hammer+): strips of 16 pictures, 10 per second – the real files from assets/capes.
-  CAPES.push(...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })));
+  CAPES.push(...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })));
   // Dodatki na postać (Hammer+): the real list (cosmetics.json, put on the page by the preview script before this).
-  const NO_LOOK = { wings: '', halo: false, hat: '', pet: '' };
+  const NO_LOOK = { wings: '', halo: '', hat: '', pet: '' };
   plus.look = { ...NO_LOOK };
   const cosmeticState = () => ({ items: (window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...(plus.active ? plus.look : NO_LOOK), plus: plus.active });
   const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || (plus.active && (id !== 'custom' || Boolean(plus.customCape)));
@@ -926,7 +926,7 @@ function mock() {
       setCosmetic: async (slot, value) => {
         await wait(120);
         if (!plus.active && value) throw new Error('Dodatki na postać to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
-        plus.look[slot] = slot === 'halo' ? value === true : value || '';
+        plus.look[slot] = slot === 'halo' && typeof value === 'boolean' ? (value ? 'halo' : '') : value || '';
         return { ...cosmeticState(), shared: true, note: null };
       },
     },

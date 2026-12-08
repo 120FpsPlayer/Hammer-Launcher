@@ -38,10 +38,67 @@
     }
   },
   {
+    "id": "butterfly",
+    "slot": "wings",
+    "name": "Motyle",
+    "nameEn": "Butterfly",
+    "back": {
+      "x": -1,
+      "y": 2.85,
+      "w": 18,
+      "h": 12.75
+    },
+    "front": {
+      "x": -1,
+      "y": 2.85,
+      "w": 18,
+      "h": 12.75,
+      "under": true
+    }
+  },
+  {
+    "id": "phoenix",
+    "slot": "wings",
+    "name": "Ogniste",
+    "nameEn": "Phoenix",
+    "back": {
+      "x": -1,
+      "y": 2.55,
+      "w": 18,
+      "h": 13.25
+    },
+    "front": {
+      "x": -1,
+      "y": 2.55,
+      "w": 18,
+      "h": 13.25,
+      "under": true
+    }
+  },
+  {
+    "id": "icewings",
+    "slot": "wings",
+    "name": "Lodowe",
+    "nameEn": "Frost",
+    "back": {
+      "x": -1,
+      "y": 2.55,
+      "w": 18,
+      "h": 13.25
+    },
+    "front": {
+      "x": -1,
+      "y": 2.55,
+      "w": 18,
+      "h": 13.25,
+      "under": true
+    }
+  },
+  {
     "id": "halo",
     "slot": "halo",
-    "name": "Aureola",
-    "nameEn": "Halo",
+    "name": "Złota",
+    "nameEn": "Golden",
     "front": {
       "x": 2.5,
       "y": -6.5,
@@ -53,6 +110,78 @@
       "y": -6.5,
       "w": 11,
       "h": 4
+    }
+  },
+  {
+    "id": "halofrost",
+    "slot": "halo",
+    "name": "Lodowa",
+    "nameEn": "Frost",
+    "front": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    },
+    "back": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    }
+  },
+  {
+    "id": "halofire",
+    "slot": "halo",
+    "name": "Ognista",
+    "nameEn": "Fire",
+    "front": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    },
+    "back": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    }
+  },
+  {
+    "id": "halorainbow",
+    "slot": "halo",
+    "name": "Tęczowa",
+    "nameEn": "Rainbow",
+    "front": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    },
+    "back": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    }
+  },
+  {
+    "id": "halovoid",
+    "slot": "halo",
+    "name": "Mroczna",
+    "nameEn": "Dark",
+    "front": {
+      "x": 2.5,
+      "y": -8.5,
+      "w": 11,
+      "h": 6
+    },
+    "back": {
+      "x": 2.5,
+      "y": -8.5,
+      "w": 11,
+      "h": 6
     }
   },
   {
@@ -107,6 +236,150 @@
       "y": -8.0,
       "w": 9.4,
       "h": 8.2
+    }
+  },
+  {
+    "id": "wizard",
+    "slot": "hat",
+    "name": "Kapelusz czarodzieja",
+    "nameEn": "Wizard hat",
+    "front": {
+      "x": 1.5,
+      "y": -10.3,
+      "w": 13.0,
+      "h": 9.7
+    },
+    "back": {
+      "x": 1.5,
+      "y": -10.3,
+      "w": 13.0,
+      "h": 9.7
+    }
+  },
+  {
+    "id": "viking",
+    "slot": "hat",
+    "name": "Hełm wikinga",
+    "nameEn": "Viking helmet",
+    "front": {
+      "x": 0.5,
+      "y": -6.8,
+      "w": 15.0,
+      "h": 9.4
+    },
+    "back": {
+      "x": 0.5,
+      "y": -6.8,
+      "w": 15.0,
+      "h": 9.4
+    }
+  },
+  {
+    "id": "headphones",
+    "slot": "hat",
+    "name": "Słuchawki",
+    "nameEn": "Headphones",
+    "front": {
+      "x": 1.6,
+      "y": -1.7,
+      "w": 12.8,
+      "h": 7.3
+    },
+    "back": {
+      "x": 1.6,
+      "y": -1.7,
+      "w": 12.8,
+      "h": 7.3
+    }
+  },
+  {
+    "id": "catears",
+    "slot": "hat",
+    "name": "Kocie uszy",
+    "nameEn": "Cat ears",
+    "front": {
+      "x": 4.0,
+      "y": -4.6,
+      "w": 8.0,
+      "h": 4.0
+    },
+    "back": {
+      "x": 4.0,
+      "y": -4.6,
+      "w": 8.0,
+      "h": 4.0
+    }
+  },
+  {
+    "id": "devilhorns",
+    "slot": "hat",
+    "name": "Diabelskie rogi",
+    "nameEn": "Devil horns",
+    "front": {
+      "x": 3.4,
+      "y": -5.5,
+      "w": 9.2,
+      "h": 5.1
+    },
+    "back": {
+      "x": 3.4,
+      "y": -5.5,
+      "w": 9.2,
+      "h": 5.1
+    }
+  },
+  {
+    "id": "partyhat",
+    "slot": "hat",
+    "name": "Imprezowa czapka",
+    "nameEn": "Party hat",
+    "front": {
+      "x": 6.0,
+      "y": -9.0,
+      "w": 6.0,
+      "h": 8.0
+    },
+    "back": {
+      "x": 4.0,
+      "y": -9.0,
+      "w": 6.0,
+      "h": 8.0
+    }
+  },
+  {
+    "id": "cap",
+    "slot": "hat",
+    "name": "Czapka z daszkiem",
+    "nameEn": "Cap",
+    "front": {
+      "x": 3.45,
+      "y": -3.15,
+      "w": 9.1,
+      "h": 4.25
+    },
+    "back": {
+      "x": 3.45,
+      "y": -3.15,
+      "w": 9.1,
+      "h": 4.25
+    }
+  },
+  {
+    "id": "flowercrown",
+    "slot": "hat",
+    "name": "Wianek",
+    "nameEn": "Flower crown",
+    "front": {
+      "x": 2.68,
+      "y": -2.32,
+      "w": 10.64,
+      "h": 2.7
+    },
+    "back": {
+      "x": 2.68,
+      "y": -2.32,
+      "w": 10.64,
+      "h": 2.7
     }
   },
   {

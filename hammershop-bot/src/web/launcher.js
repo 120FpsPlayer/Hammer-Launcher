@@ -15,17 +15,21 @@
  *   GET cloud             Bearer → { updatedAt, data }; 404 when nothing is stored for the account
  *   PUT cloud             Bearer, { data: {…}, baseUpdatedAt? }, at most 256 KB → { updatedAt };
  *                         409 { error, updatedAt, data } (the stored copy) when baseUpdatedAt is older than what is stored
- *   GET capes?uuids=a,b   { capes: { "<uuid>": "<capeId>" }, looks?: { "<uuid>": { cape?, wings?, halo?, hat?, pet? } } } – public,
+ *   GET capes?uuids=a,b   { capes: { "<uuid>": "<capeId>" }, looks?: { "<uuid>": { cape?, capeDesign?, wings?, halo?, haloStyle?, hat?, pet? } } } – public,
  *                         at most 100 accounts; only accounts whose Hammer+ was running when they picked the cape (and
  *                         the cosmetics) and still is. `capes` is what older Hammer Clients read: only still capes – a
- *                         moving one is answered with its still look-alike (MOVING_CAPES). `looks` – sent only when an
- *                         account in the answer has a moving cape or cosmetics – tells newer clients everything
- *   PUT cape              Bearer, { cape: "<capeId>" | null, cosmetics?: { wings, halo, hat, pet } | null } → { cape,
+ *                         moving one is answered with its still look-alike (MOVING_CAPES), a designed one with the Hammer
+ *                         cape. `looks` – sent only when an account in the answer has a moving or designed cape or
+ *                         cosmetics – tells newer clients everything; a designed cape is cape "design" + its capeDesign code
+ *   PUT cape              Bearer, { cape: "<capeId>" | "design" | null, design?: "<code>", cosmetics?: { wings, halo, haloStyle, hat, pet } | null } → { cape,
  *                         cosmetics? } – cosmetics (Hammer+): wings / hat / pet ids (COSMETICS) or null, halo true /
- *                         false; a slot left out of it = none (a launcher older than the pets sends no `pet`); cosmetics
+ *                         false and which one (haloStyle; left out = the golden one); a slot left out of it = none (a
+ *                         launcher older than the pets sends no `pet`); cosmetics
  *                         left out (older launchers) = no change, null = none. Or, for the capes everybody may wear (FREE_CAPES),
  *                         without Hammer+: header X-Minecraft-Token = the account's own Minecraft sign-in, checked with
- *                         Mojang (never stored) – cosmetics can only be taken off that way
+ *                         Mojang (never stored) – cosmetics can only be taken off that way. cape "design" (Kreator
+ *                         peleryny, Hammer+) needs `design`: a code like "stripes-1b2a4a-ffbd78-hammer-ffd166-gold"
+ *                         (CAPE_DESIGN – every Hammer Client draws the same cape from it, no picture is uploaded)
  *   PUT presence          { me: "<uuid>" | null, uuids: ["<uuid>", …] } → { players: { "<uuid>": "h" | "p" } } – public,
  *                         at most 100 accounts. `me` says "this account is playing on Hammer Client right now" (kept in
  *                         memory for five minutes, never written down); the answer names those of `uuids` who play on
@@ -93,10 +97,36 @@ const CAPES = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson'];
 const FREE_CAPES = ['hammer', 'ember']; // for everybody – the launcher's capes.json says the same
 // ── Ruchome peleryny i dodatki (Hammer+) – the launcher's capes.json / cosmetics.json and the mod's cosmetics.json say the same ──
 /** The moving capes and the still cape Hammer Clients older than 2.4 are told instead (they know only the still ones). */
-const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost' });
-const ALL_CAPES = [...CAPES, ...Object.keys(MOVING_CAPES)];
-/** What each slot of the cosmetics may hold (and halo: true / false). pet: the little friend that follows the player. */
-const COSMETICS = Object.freeze({ wings: ['angel', 'dragon'], hat: ['crown', 'tophat', 'santa'], pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'] });
+const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal' });
+/**
+ * Kreator peleryny (Hammer+): a designed cape is a code – pattern-base-accent-emblem-emblemColour-trim – the mod and the
+ * launcher draw from (hammer-client/tools/gen_capedesign.py; a test compares these lists with the mod's capedesign.json).
+ * Older Hammer Clients are told the Hammer cape instead.
+ */
+const CAPE_DESIGN = Object.freeze({
+  patterns: ['solid', 'gradient', 'stripes', 'vstripes', 'split', 'diagonal', 'checker', 'chevron', 'dots', 'stars'],
+  emblems: ['none', 'hammer', 'star', 'heart', 'sword', 'crown', 'diamond', 'bolt', 'skull', 'flame', 'moon'],
+  trims: ['none', 'gold', 'silver', 'accent', 'dark'],
+});
+const DESIGN_CAPE = 'design';
+const DESIGN_FALLBACK = 'hammer';
+const DESIGN_CODE = /^([a-z]+)-[0-9a-f]{6}-[0-9a-f]{6}-([a-z]+)-[0-9a-f]{6}-([a-z]+)$/;
+/** Is this a design code the Hammer Clients can draw? */
+function validDesign(code) {
+  const m = typeof code === 'string' && code.length <= 64 ? DESIGN_CODE.exec(code) : null;
+  return Boolean(m) && CAPE_DESIGN.patterns.includes(m[1]) && CAPE_DESIGN.emblems.includes(m[2]) && CAPE_DESIGN.trims.includes(m[3]);
+}
+const ALL_CAPES = [...CAPES, ...Object.keys(MOVING_CAPES), DESIGN_CAPE];
+/**
+ * What each slot of the cosmetics may hold. pet: the little friend that follows the player. halo: true / false plus
+ * which one – haloStyle (a Hammer Client before 1.0.3's launcher knows only the golden one, `halo`, and shows that).
+ */
+const COSMETICS = Object.freeze({
+  wings: ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings'],
+  hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'],
+  pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
+  haloStyle: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'],
+});
 const MOJANG_PROFILE = 'https://api.minecraftservices.com/minecraft/profile';
 const CLOUD_LIMIT = 256 * 1024;
 const CAPE_LIMIT = 4 * 1024;
@@ -118,10 +148,17 @@ function capeBody(cape) {
   return cape;
 }
 
-/** body.cosmetics → { wings, halo, hat, pet } (null / false = none); undefined when it was not sent (older launchers). */
+/** body.design: the code of a designed cape – needed (and only allowed) with cape "design". */
+function designBody(cape, design) {
+  if (cape !== DESIGN_CAPE) return null;
+  if (!validDesign(design)) throw problem(400, 'Peleryna z kreatora potrzebuje poprawnego projektu (pole „design”) – zapisz ją ponownie w Hammer Launcherze.');
+  return design;
+}
+
+/** body.cosmetics → { wings, halo, haloStyle, hat, pet } (null / false = none); undefined when it was not sent (older launchers). */
 function cosmeticsBody(value) {
   if (value === undefined) return undefined;
-  if (value === null) return { wings: null, halo: false, hat: null, pet: null };
+  if (value === null) return { wings: null, halo: false, haloStyle: null, hat: null, pet: null };
   if (!isObject(value)) throw problem(400, 'Pole „cosmetics” musi być obiektem { wings, halo, hat, pet } – albo null, żeby zdjąć dodatki.');
   const slot = (name) => {
     const id = value[name] ?? null;
@@ -131,7 +168,9 @@ function cosmeticsBody(value) {
   };
   const halo = value.halo ?? false;
   if (typeof halo !== 'boolean') throw problem(400, 'Pole „halo” to true albo false.');
-  return { wings: slot('wings'), halo, hat: slot('hat'), pet: slot('pet') };
+  // which halo: launchers before 1.0.3 send none – the golden one
+  const style = slot('haloStyle');
+  return { wings: slot('wings'), halo, haloStyle: halo ? style ?? 'halo' : null, hat: slot('hat'), pet: slot('pet') };
 }
 const wearsCosmetics = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet));
 
@@ -501,8 +540,10 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
       const cape = store.capeOf(mc);
       const look = store.cosmeticsOf(mc);
       const moving = Boolean(cape) && Object.hasOwn(MOVING_CAPES, cape);
-      if (cape) capes[uuid] = moving ? MOVING_CAPES[cape] : cape; // older Hammer Clients only know the still capes
-      if (moving || look) looks[uuid] = { ...(cape && { cape }), ...look };
+      const design = cape === DESIGN_CAPE ? store.capeDesignOf(mc) : null;
+      if (cape === DESIGN_CAPE && !design) continue; // (a design that went missing: no cape)
+      if (cape) capes[uuid] = moving ? MOVING_CAPES[cape] : design ? DESIGN_FALLBACK : cape; // older Hammer Clients only know the still capes
+      if (moving || design || look) looks[uuid] = { ...(cape && { cape }), ...(design && { capeDesign: design }), ...look };
     }
     return send(res, 200, Object.keys(looks).length ? { capes, looks } : { capes });
   }
@@ -573,8 +614,9 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   if (route === 'cape') {
     const body = await jsonBody(req, CAPE_LIMIT);
     const cape = capeBody(body.cape);
+    const design = designBody(cape, body.design);
     const look = cosmeticsBody(body.cosmetics); // checked before anything is stored
-    return send(res, 200, { cape: store.setCape(who.mc, cape, who.exp, { free: FREE_CAPES.includes(cape) }), ...(look && { cosmetics: store.setCosmetics(who.mc, look, who.exp) }) });
+    return send(res, 200, { cape: store.setCape(who.mc, cape, who.exp, { free: FREE_CAPES.includes(cape), design }), ...(design && { design }), ...(look && { cosmetics: store.setCosmetics(who.mc, look, who.exp) }) });
   }
 
   const body = await jsonBody(req, CLOUD_LIMIT);
@@ -676,4 +718,4 @@ function join(req, res, url, { send }) {
   return send(res, 200, joinHtml(url), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': joinCsp() });
 }
 
-module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, EMOTES, EMOTE_MS, EMOTE_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };
+module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, CAPE_DESIGN, validDesign, EMOTES, EMOTE_MS, EMOTE_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };

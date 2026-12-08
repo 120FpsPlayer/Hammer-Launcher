@@ -73,9 +73,11 @@ public final class Config {
     public transient boolean plusActive;
     public transient long plusUntil;
     public transient String cape = "";
-    /** Cosmetics picked in the launcher (Hammer+): wings, hat and pet ids ("" = none) and the halo – see Cosmetics.own. */
+    /** The player's designed cape (Kreator peleryny, Hammer+) when `cape` is "design": its code – see CapeDesign. "" = none. */
+    public transient String capeDesign = "";
+    /** Cosmetics picked in the launcher (Hammer+): wings, halo, hat and pet ids ("" = none) – see Cosmetics.own. */
     public transient String wings = "";
-    public transient boolean halo;
+    public transient String halo = "";
     public transient String hat = "";
     public transient String pet = "";
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
@@ -169,11 +171,15 @@ public final class Config {
             }
             JsonElement c = o.get("cape");
             if (c != null && c.isJsonPrimitive() && c.getAsString().matches("[a-z0-9_-]{1,32}")) cape = c.getAsString();
+            JsonElement design = o.get("capeDesign");
+            if (design != null && design.isJsonPrimitive() && CapeDesign.valid(design.getAsString())) capeDesign = design.getAsString();
             api = httpsOrEmpty(o.get("api")).replaceAll("/+$", "");
             if (o.get("cosmetics") instanceof JsonObject look) {
                 wings = id(look.get("wings"));
                 hat = id(look.get("hat"));
-                halo = look.get("halo") instanceof JsonElement h && h.isJsonPrimitive() && h.getAsJsonPrimitive().isBoolean() && h.getAsBoolean();
+                // "halo": true and the style ("haloStyle": "halofire"); a launcher before 1.0.3 says only "halo": true – the golden one
+                String style = Cosmetics.haloOf(look);
+                halo = style == null ? "" : style;
                 pet = id(look.get("pet"));
             }
         } catch (Exception e) {

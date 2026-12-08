@@ -125,10 +125,14 @@ function plusPage(config = {}) {
   return /^https:\/\/[^\s/]+$/.test(site) ? `${site}/launcher#plus` : '';
 }
 
-/** { cosmetics: { wings, halo, hat, pet } } when anything is worn – plain ids only – otherwise nothing. */
+/**
+ * { cosmetics: { wings, halo, haloStyle?, hat, pet } } when anything is worn – plain ids only – otherwise nothing. The
+ * halo is `halo: true` (what Hammer Clients before this launcher read – they show the golden one) and which one.
+ */
 function lookOf(look) {
   const id = (v) => (typeof v === 'string' && /^[a-z0-9_-]{1,32}$/.test(v) ? v : '');
-  const clean = { wings: id(look?.wings), halo: look?.halo === true, hat: id(look?.hat), pet: id(look?.pet) };
+  const halo = id(look?.halo === true ? 'halo' : look?.halo);
+  const clean = { wings: id(look?.wings), halo: Boolean(halo), ...(halo && { haloStyle: halo }), hat: id(look?.hat), pet: id(look?.pet) };
   return clean.wings || clean.halo || clean.hat || clean.pet ? { cosmetics: clean } : {};
 }
 

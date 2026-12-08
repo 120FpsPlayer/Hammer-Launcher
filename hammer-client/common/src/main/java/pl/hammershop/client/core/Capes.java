@@ -31,6 +31,8 @@ public final class Capes {
     public static final Set<String> FREE = Set.of("hammer", "ember");
     /** The player's own picture (Hammer+), drawn as the texture textures/capes/custom.png. */
     public static final String CUSTOM = "custom";
+    /** A designed cape (Kreator peleryny, Hammer+): its code comes along ({@link CapeDesign}) – everybody with Hammer Client sees it. */
+    public static final String DESIGN = "design";
 
     private static int[] customSize;
     private static boolean customTried;
@@ -85,18 +87,21 @@ public final class Capes {
         return e;
     }
 
-    /** A cape the client can draw: one of the still ones or a moving one. */
+    /** A cape the client can draw: one of the still ones, a moving one or a design ("design/&lt;code&gt;"). */
     public static boolean known(String id) {
+        if (id == null) return false;
+        if (id.startsWith(CapeDesign.PREFIX)) return CapeDesign.valid(id.substring(CapeDesign.PREFIX.length()));
         return KNOWN.contains(id) || Cosmetics.movingCape(id) != null;
     }
 
-    /** Your own cape: a free one always, the others and your own picture only while Hammer+ is active. null = none. */
+    /** Your own cape: a free one always, the others, your own picture and your design only while Hammer+ is active. null = none. */
     public static String own(Config c) {
         String id = c.cape;
         if (id == null || id.isEmpty()) return null;
         if (FREE.contains(id)) return id;
         if (!Hammer.plus()) return null;
         if (CUSTOM.equals(id)) return customReady() ? CUSTOM : null;
+        if (DESIGN.equals(id)) return CapeDesign.valid(c.capeDesign) ? CapeDesign.PREFIX + c.capeDesign : null;
         return known(id) ? id : null;
     }
 
@@ -182,12 +187,10 @@ public final class Capes {
         for (String id : asked) {
             boolean full = looks != null && looks.has(id);
             Cosmetics.Look look = full ? Cosmetics.parseLook(looks.get(id)) : Cosmetics.Look.NONE;
-            String cape;
-            if (full) cape = look.cape() != null ? look.cape() : "";
-            else {
-                JsonElement v = capes.get(id);
-                cape = v != null && v.isJsonPrimitive() && KNOWN.contains(v.getAsString()) ? v.getAsString() : "";
-            }
+            JsonElement v = capes.get(id);
+            String still = v != null && v.isJsonPrimitive() && KNOWN.contains(v.getAsString()) ? v.getAsString() : "";
+            // a moving cape this version does not know yet (a newer one): its still look-alike from "capes"
+            String cape = full && look.cape() != null ? look.cape() : still;
             CACHE.put(id, new Entry(cape, look, now));
         }
     }

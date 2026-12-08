@@ -1363,11 +1363,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
 
   /* ── Dodatki na postać: wings, a halo, a hat and a pet Hammer Client draws on / by the player (Hammer+), next to the capes ── */
   const cosmeticList = loadCosmetics();
-  const NO_LOOK = Object.freeze({ wings: '', halo: false, hat: '', pet: '' });
-  /** What the player picked – kept while Hammer+ is off, so it comes back with Hammer+. */
+  const NO_LOOK = Object.freeze({ wings: '', halo: '', hat: '', pet: '' });
+  /** What the player picked – kept while Hammer+ is off, so it comes back with Hammer+. The halo: on / off and which one. */
   function pickedCosmetics() {
     const s = settings.get();
-    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo, hat: s.cosmeticHat, pet: s.cosmeticPet }, cosmeticList);
+    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo ? s.cosmeticHaloStyle || 'halo' : '', hat: s.cosmeticHat, pet: s.cosmeticPet }, cosmeticList);
   }
   /** What the game draws and other players see: the pick while Hammer+ is active, nothing without it. */
   function wornCosmetics() {
@@ -1377,15 +1377,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function cosmeticState() {
     return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active };
   }
-  /** Puts one on or takes it off: slot 'wings' / 'hat' / 'pet' with an id ('' or null = none), or 'halo' with true / false. */
+  /** Puts one on or takes it off: a slot ('wings' / 'halo' / 'hat' / 'pet') with an id ('' or null = none; for the halo also true / false – the golden one). */
   async function setCosmetic(slot, value) {
     if (!COSMETIC_SLOTS.includes(slot)) throw new Error('Nie ma takiego miejsca na dodatek.');
-    let next = value === true;
-    if (slot !== 'halo') {
-      next = value == null ? '' : String(value);
-      if (next && !cosmeticList.some((c) => c.slot === slot && c.id === next)) throw new Error('Nie ma takiego dodatku – odśwież zakładkę.');
-    }
-    settings.set({ [COSMETIC_KEYS[slot]]: next }); // putting one on needs Hammer+ (PLUS_ONLY), taking it off never does
+    const next = slot === 'halo' && typeof value === 'boolean' ? (value ? 'halo' : '') : value == null ? '' : String(value);
+    if (next && !cosmeticList.some((c) => c.slot === slot && c.id === next)) throw new Error('Nie ma takiego dodatku – odśwież zakładkę.');
+    // putting one on needs Hammer+ (PLUS_ONLY), taking it off never does; the halo keeps on / off and which one apart
+    settings.set(slot === 'halo' ? { cosmeticHalo: Boolean(next), ...(next && { cosmeticHaloStyle: next }) } : { [COSMETIC_KEYS[slot]]: next });
     return { ...cosmeticState(), ...(await shareCape()) };
   }
 

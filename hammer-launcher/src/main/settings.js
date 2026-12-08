@@ -11,6 +11,7 @@ const { idsOf } = require('./cosmetics');
 const WINGS = idsOf('wings');
 const HATS = idsOf('hat');
 const PETS = idsOf('pet');
+const HALOS = idsOf('halo');
 
 const DEFAULT_SETTINGS = Object.freeze({
   memoryMb: null, // null = picked automatically from the computer's RAM and the number of mods
@@ -59,7 +60,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   capeOn: true, // the cape switch: off = no cape at all (neither Hammer nor Mojang)
   lastMojangCape: '', // the Mojang cape that was on when the switch went off – it comes back when it goes on
   cosmeticWings: '', // Dodatki na postać (Hammer Client): wings from cosmetics.json ('' = none)
-  cosmeticHalo: false, // … the halo
+  cosmeticHalo: false, // … the halo (on / off)
+  cosmeticHaloStyle: '', // … which halo – an id from cosmetics.json ('' = the golden one, 'halo')
   cosmeticHat: '', // … a hat ('' = none)
   cosmeticPet: '', // … a pet that follows the player – the fox walks, the others fly ('' = none)
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
@@ -128,6 +130,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (typeof patch.cosmeticHat === 'string' && (!patch.cosmeticHat || HATS.has(patch.cosmeticHat))) out.cosmeticHat = patch.cosmeticHat;
   if (typeof patch.cosmeticPet === 'string' && (!patch.cosmeticPet || PETS.has(patch.cosmeticPet))) out.cosmeticPet = patch.cosmeticPet;
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
+  if (typeof patch.cosmeticHaloStyle === 'string' && (!patch.cosmeticHaloStyle || HALOS.has(patch.cosmeticHaloStyle))) out.cosmeticHaloStyle = patch.cosmeticHaloStyle;
   for (const key of ['showSnapshots', 'discordRpc', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
   if (typeof patch.seenVersion === 'string' && /^(\d{1,9}\.\d{1,9}\.\d{1,9}(-[0-9A-Za-z.-]{1,40})?)?$/.test(patch.seenVersion)) out.seenVersion = patch.seenVersion;
   if ('updateNotes' in patch) {

@@ -134,10 +134,46 @@
     let data = null;
     let hammer = { capes: [], selected: '', on: true, lastMojang: '', custom: null, plus: false }; // Peleryny (api.plus.capes)
     let capeNote = null; // why the picked cape is not visible to other players (yet)
-    let looks = { items: [], wings: '', halo: false, hat: '', pet: '', plus: false }; // Dodatki (api.plus.cosmetics)
+    let looks = { items: [], wings: '', halo: '', hat: '', pet: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
     let lookNote = null; // why the cosmetics are not visible to other players (yet)
     let run = 0;
     let alive = true;
+    /** How far each column (the capes, every Dodatki slot) was scrolled – a redraw after a click keeps the place. */
+    const colScroll = new Map();
+
+    /**
+     * A column that shows about two rows of tiles and scrolls the rest inside itself, so a long list never makes the
+     * page longer; soft edges show where more is hidden. A redraw keeps the column where it was; the first time, a
+     * worn tile further down is scrolled into sight.
+     */
+    function scrollCol(key, ...content) {
+      const box = h('div.col-scroll', { 'data-col': key }, ...content);
+      let placed = false;
+      const edges = () => {
+        box.classList.toggle('more-up', box.scrollTop > 2);
+        box.classList.toggle('more-down', box.scrollTop + box.clientHeight < box.scrollHeight - 2);
+      };
+      box.addEventListener(
+        'scroll',
+        () => {
+          if (placed) colScroll.set(key, box.scrollTop);
+          edges();
+        },
+        { passive: true },
+      );
+      new ResizeObserver(() => {
+        if (!placed && box.clientHeight) {
+          placed = true;
+          if (colScroll.has(key)) box.scrollTop = colScroll.get(key);
+          else {
+            const on = box.querySelector('[aria-pressed="true"]');
+            if (on && on.offsetTop + on.offsetHeight > box.clientHeight) box.scrollTop = on.offsetTop - 6;
+          }
+        }
+        edges();
+      }).observe(box);
+      return box;
+    }
 
     const needLogin = (title, text) =>
       clear(body, h('div.card', HS.empty('shirt', title, text, h('button.btn.primary', { onclick: () => HS.login() }, icon('user-plus'), 'Zaloguj się kontem Microsoft'))));
@@ -400,7 +436,7 @@
           h('span.dim', { style: { fontSize: '12.5px' } }, on ? (now ? `Nosisz: ${now.name}` : 'Bez peleryny') : 'Wyłączona'),
           h('label.cape-switch', h('span', on ? 'Wł.' : 'Wył.'), sw),
         ),
-        h('div.hcape-grid', tiles, own),
+        scrollCol('capes', h('div.hcape-grid', tiles, own)),
         ownActs,
         capeNote ? h('p.cloud-note', icon('info'), capeNote) : null,
         h('p.hint', { style: { marginTop: '12px' } }, 'Peleryny Hammer rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Peleryny od Mojang widać też w zwykłym Minecrafcie. Ciemne z kłódką odblokujesz z Hammer+.'),
@@ -408,8 +444,8 @@
     }
 
     /* ── Dodatki (Hammer+): wings, a halo, a hat and a pet – tiles like the capes, one choice per row ── */
-    /** What is worn now: the ids of every slot (the halo's id is 'halo'). */
-    const wornIds = () => [looks.wings, looks.halo ? 'halo' : '', looks.hat, looks.pet].filter(Boolean);
+    /** What is worn now: the ids of every slot. */
+    const wornIds = () => [looks.wings, looks.halo, looks.hat, looks.pet].filter(Boolean);
     /** The flat pictures of what is worn, for one side of the skin preview: [{ src, x, y, w, h, under }]. */
     function lookFor(view) {
       const worn = wornIds();
@@ -420,8 +456,8 @@
       if (hat && halo) halo.y = Math.min(halo.y, hat.y - 0.5 - halo.h * 0.75);
       return out;
     }
-    /** What a cosmetic is called on its own: wings get their noun („Anielskie skrzydła”); a pet is just its name. */
-    const fullName = (c) => (c.slot === 'wings' ? `${c.name} skrzydła` : c.name);
+    /** What a cosmetic is called on its own: wings and halos get their noun („Anielskie skrzydła”, „Lodowa aureola”); a hat or a pet is just its name. */
+    const fullName = (c) => (c.slot === 'wings' ? `${c.name} skrzydła` : c.slot === 'halo' ? `${c.name} aureola` : c.name);
 
     function cosmeticsCard() {
       const plus = looks.plus;
@@ -445,21 +481,29 @@
         );
         return el;
       };
-      const row = (slot, title, noneLabel) => {
-        const current = slot === 'halo' ? (looks.halo ? 'halo' : '') : looks[slot];
-        const none = tile({ key: `${slot}:none`, pic: h('div.hcos-pic.none', icon('close')), name: noneLabel, sub: slot === 'pet' ? 'Odeślij' : 'Zdejmij', active: !current, title: noneLabel, onClick: (el) => current && wear(el, slot, slot === 'halo' ? false : '') });
-        const items = looks.items
-          .filter((c) => c.slot === slot)
+      // Each slot is a column of its own: two tiles side by side, about two rows in sight, the rest scrolls inside it.
+      const row = (slot, title, noneLabel, ico) => {
+        const current = looks[slot] || '';
+        const none = tile({ key: `${slot}:none`, pic: h('div.hcos-pic.none', icon('close')), name: noneLabel, sub: slot === 'pet' ? 'Odeślij' : 'Zdejmij', active: !current, title: noneLabel, onClick: (el) => current && wear(el, slot, '') });
+        const list = looks.items.filter((c) => c.slot === slot);
+        const items = list
           .map((c) => {
             const active = current === c.id;
             const locked = !plus;
             return tile({
               key: c.id, pic: h(`div.hcos-pic${slot === 'pet' ? '.pet' : ''}`, h('img', { src: `assets/cosmetics/${c.id}-${slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' })), name: c.name, sub: slot === 'pet' ? 'Przywołaj' : 'Załóż', active, locked,
               title: locked ? 'Dodatek Hammer+ – kliknij, żeby zobaczyć Hammer+' : slot === 'pet' ? (active ? 'Ten zwierzak jest przy Tobie' : 'Kliknij, żeby przywołać zwierzaka') : active ? 'Masz to na sobie' : 'Kliknij, żeby założyć',
-              onClick: (el) => (locked ? HS.go('plus') : !active && wear(el, slot, slot === 'halo' ? true : c.id)),
+              onClick: (el) => (locked ? HS.go('plus') : !active && wear(el, slot, c.id)),
             });
           });
-        return h(`div.hcos-row${slot === 'pet' ? '.pets' : ''}`, h('h3.hcos-title', title), h('div.hcos-grid', none, items));
+        const worn = list.find((c) => c.id === current);
+        return h(
+          `div.hcos-row${slot === 'pet' ? '.pets' : ''}`,
+          { 'data-slot': slot },
+          h('div.hcos-head', h('span.hcos-ico', icon(ico)), h('h3.hcos-title.grow', title), h('span.hcos-count', { title: `${list.length} do wyboru` }, String(list.length))),
+          h(`div.hcos-now.ellipsis${worn ? '.on' : ''}`, worn ? fullName(worn) : noneLabel),
+          scrollCol(slot, h('div.hcos-grid', none, items)),
+        );
       };
       const wornNames = looks.items.filter((c) => wornIds().includes(c.id)).map(fullName);
       return h(
@@ -471,10 +515,7 @@
           h('span.dim.hcos-worn', ...(wornNames.length ? wornNames.flatMap((n, i) => [i ? ' · ' : null, h('span', n)]) : ['Bez dodatków'])),
           plus ? null : HS.chip('Hammer+', 'gold', 'lock'),
         ),
-        row('wings', 'Skrzydła', 'Bez skrzydeł'),
-        row('halo', 'Aureola', 'Bez aureoli'),
-        row('hat', 'Czapka', 'Bez czapki'),
-        row('pet', 'Zwierzak', 'Bez zwierzaka'),
+        h('div.hcos-cols', row('wings', 'Skrzydła', 'Bez skrzydeł', 'feather'), row('halo', 'Aureola', 'Bez aureoli', 'ring'), row('hat', 'Czapka', 'Bez czapki', 'hat-wizard'), row('pet', 'Zwierzak', 'Bez zwierzaka', 'paw')),
         lookNote ? h('p.cloud-note', icon('info'), lookNote) : null,
         h('p.hint', { style: { marginTop: '12px' } }, plus ? 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Skrzydła machają, Lisek chodzi za Tobą po ziemi, a pozostałe zwierzaki latają przy Twojej głowie.' : 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Dodatki odblokujesz z Hammer+.'),
       );

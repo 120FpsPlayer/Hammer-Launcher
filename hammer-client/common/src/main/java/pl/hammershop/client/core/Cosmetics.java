@@ -29,13 +29,13 @@ public final class Cosmetics {
     public static final String HAT = "hat";
     public static final String PET = "pet";
 
-    /** What a player wears: a cape (null = none), wings, a hat and a pet (ids, null = none) and the halo. */
-    public record Look(String cape, String wings, boolean halo, String hat, String pet) {
-        public static final Look NONE = new Look(null, null, false, null, null);
+    /** What a player wears: a cape (null = none), wings, a halo, a hat and a pet (ids, null = none). */
+    public record Look(String cape, String wings, String halo, String hat, String pet) {
+        public static final Look NONE = new Look(null, null, null, null, null);
 
         /** No wings, halo, hat or pet (a cape may still be there). */
         public boolean bare() {
-            return wings == null && !halo && hat == null && pet == null;
+            return wings == null && halo == null && hat == null && pet == null;
         }
     }
 
@@ -179,16 +179,34 @@ public final class Cosmetics {
     /** Your own cosmetics (from the launcher): only while Hammer+ is active. The cape is left to {@link Capes#own}. */
     public static Look own(Config c) {
         if (c == null || !Hammer.plus()) return Look.NONE;
-        return new Look(null, valid(WINGS, c.wings), c.halo && item(HALO) != null, valid(HAT, c.hat), valid(PET, c.pet));
+        return new Look(null, valid(WINGS, c.wings), valid(HALO, c.halo), valid(HAT, c.hat), valid(PET, c.pet));
     }
 
-    /** What the shop's server says one player wears: {"cape":…, "wings":…, "halo":true, "hat":…, "pet":…} – unknown ids are dropped. */
+    /**
+     * Which halo `{"halo": true, "haloStyle": "halofire"}` means: the style when this client knows it, else the golden
+     * one (a style from a newer version); null without a halo. Older launchers and the website say only "halo": true.
+     */
+    public static String haloOf(JsonObject o) {
+        if (!(o.get(HALO) instanceof JsonElement h && h.isJsonPrimitive() && h.getAsJsonPrimitive().isBoolean() && h.getAsBoolean())) return null;
+        String style = valid(HALO, text(o, "haloStyle"));
+        return style != null ? style : valid(HALO, HALO);
+    }
+
+    /**
+     * What the shop's server says one player wears: {"cape":…, "capeDesign":…, "wings":…, "halo":true, "haloStyle":…,
+     * "hat":…, "pet":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign".
+     */
     public static Look parseLook(JsonElement e) {
         if (e == null || !e.isJsonObject()) return Look.NONE;
         JsonObject o = e.getAsJsonObject();
         String cape = text(o, "cape");
-        return new Look(cape != null && Capes.known(cape) ? cape : null, valid(WINGS, text(o, "wings")), o.get(HALO) instanceof JsonElement h && h.isJsonPrimitive() && h.getAsJsonPrimitive().isBoolean() && h.getAsBoolean() && item(HALO) != null,
-                valid(HAT, text(o, "hat")), valid(PET, text(o, "pet")));
+        if (Capes.DESIGN.equals(cape)) {
+            String code = text(o, "capeDesign");
+            cape = CapeDesign.valid(code) ? CapeDesign.PREFIX + code : null;
+        } else if (cape != null && (cape.startsWith(CapeDesign.PREFIX) || !Capes.known(cape))) {
+            cape = null;
+        }
+        return new Look(cape, valid(WINGS, text(o, "wings")), haloOf(o), valid(HAT, text(o, "hat")), valid(PET, text(o, "pet")));
     }
 
     private static String text(JsonObject o, String key) {
@@ -196,9 +214,13 @@ public final class Cosmetics {
         return v != null && v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() ? v.getAsString() : null;
     }
 
-    /** How far the halo goes up (blocks, negative = up) to float a pixel and a half above this hat; 0 = it is high enough. */
+    /** How far the golden halo goes up to float above this hat – see {@link #haloLift(Item, Item)}. */
     public static float haloLift(Item hat) {
-        Item halo = item(HALO);
+        return haloLift(item(HALO), hat);
+    }
+
+    /** How far a halo goes up (blocks, negative = up) to float a pixel and a half above this hat; 0 = it is high enough. */
+    public static float haloLift(Item halo, Item hat) {
         if (hat == null || halo == null) return 0;
         return Math.min(0, hat.top - 1.5f / 16 - halo.bottom);
     }
