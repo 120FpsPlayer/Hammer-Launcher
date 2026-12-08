@@ -11,9 +11,10 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub)
-- `hammer-launcher/` – the Electron launcher for Windows (version stays **1.0.1** unless he asks). He wants new
-  launcher versions rarely (about once a week, not every day): launcher fixes wait on the branch for the next version.
-  Already waiting: the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
+- `hammer-launcher/` – the Electron launcher for Windows (version stays **1.0.2** unless he asks; the BETA badge comes
+  from `launcher.config.json` `channel: beta`, the version number itself stays plain). He wants new launcher versions
+  rarely (about once a week, not every day): launcher fixes wait on the branch for the next version. Waiting for the
+  next version: nothing yet. In **1.0.2 BETA** (8 December, after 1.0.1 of the 6 December premiere): the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
   Discord status stays on Hammer Launcher over Medal, referrals count by themselves (fbb7f1f); the player profile card
   „Zobacz swój profil”, play time on the profile, the contest banner (db63d70, 040e267); a game that fails to start no
   longer counts as playing („Gra teraz”, the play button); Hammer Client 2.5.2 – right Shift, scoreboard / boss bar /
