@@ -297,3 +297,76 @@ The grid constants of `render/film8.js` and `audio8.py` must match: BEAT = 25 fr
 ZAWSZE” 50 and the ∞ 62, the crowns at `POPS` (16ths of bar 1), the bars `S` (pets 200, more 300, „ALE NAJPIERW…”
 400, goals 500 / 600, checklist 700, drop 800, website 900, days 1000, end 1100, loop 1370), the padlocks 450 / 475,
 the clicks 850 / 925, the friends `FRIENDS`, the day groups `DAYS`, „DNI SIĘ SUMUJĄ” 1062.
+
+# TikTok #9 – „TWÓJ SERWER. WSZĘDZIE.” (partnerships: one server, three places)
+Brief: `briefs/tiktok-9.md`. 13 bars of 108 frames (133.33 BPM, bass house) = 1404 frames = 23.4 s. „MASZ SERWER?”
+over a blurred launcher, the hammer smashes the glass: „ROBIMY PARTNERSTWA 🤝 / TWÓJ SERWER / W LAUNCHERZE · NA
+DISCORDZIE · I NA STRONIE”. Then the three places one by one: ① the launcher (the Graj screen's „Polecane serwery”
+strip, the click on „Graj” and the real invitation; the Serwery page's tile with the name and description framed, the
+click on „Dodaj” → „Na liście”), ② Discord (the partner's own channel appears under 〔 🤝 PARTNERSTWA 〕, the card
+builds up, the announcement on #📢┃ᴏɢᴌᴏꜱᴢᴇɴɪᴀ, the role 🤝 Partner), ③ the website (hammerclient.com/partnerzy on a
+desktop, then on a phone with the click on „Kopiuj IP”). The drop locks the three together („JEDNO PARTNERSTWO / TRZY
+MIEJSCA”), the big hit and the end card „ZOSTAŃ PARTNEREM 🤝 / TWÓJ SERWER. WSZĘDZIE.” with how to apply (ticket
+„🤝 Partnerstwo” on Discord – link w bio, or hammerclient.com → Kontakt → Współpraca), the loop.
+The partner is only the placeholder „Twój Serwer” (mc.twojserwer.pl): no real partners, no counts, no prices or
+conditions; the placeholder invite is never readable.
+
+```
+render/film9.js, film9.html   THE FILM. Helpers copied from film8.js (stickers, windows, step badges, rings, Discord
+                              mark …); new: the drawn Discord window (two canvases taking turns, one more for the
+                              recap), the hand-drawn arrow, the role pill, the URL pill, the orange frame drawn into
+                              the Serwery take round the tile's name and description (it moves with the footage)
+audio9.py                     the soundtrack (bass house in F minor: four-on-the-floor kick with a pump, claps, swung
+                              hats and shakers, a „yoy” growl bass, organ stabs a few cents apart per side,
+                              glockenspiel; glass smash, real clicks, lock clanks, snare-roll builds) → work/audio/track9.wav
+rec-launcher9.js              launcher takes for #9 (a copy of rec-launcher8.js) → takes/launcher/graj9, serwery9
+rec-site9.js                  the website's /partnerzy page (a copy of rec-site8.js) → takes/launcher/partnerzy9, partnerzy9m
+assets/img9/                  banner-announcements.png (the bot's real „OGŁOSZENIA” banner, from
+                              hammershop-bot/assets/banners-launcher) and avatar.png (the launcher's logo, 256 px)
+work/src9/hammer-launcher,    fresh copies of the repo's launcher and bot (the repo is only read), data in
+work/src9/hammershop-bot      work/site9-data
+```
+
+## The recordings of #9
+* `node rec-launcher9.js [graj9 serwery9]` (clock 8 Dec 2026 18:30, paused between pictures; ONE featured server – the
+  example partner, tags partner / survival / eventy, no version, no loader, no picture; the mock's ping never answers
+  that address, so no invented player count): `graj9` (2560×2600, the window 1300 px tall) – the pointer goes to the
+  strip and clicks „Graj” at take frame 43, the real „Zaproszenie na serwer” follows (126 frames); `serwery9` – the
+  Serwery page at „Polecane serwery”, the pointer goes over the tile and clicks „Dodaj” at take frame 69, the button
+  turns into „Na liście” and the toast comes (162 frames). `--stills` → `work/probe/l9-*.png`.
+* `node rec-site9.js` – `/partnerzy` from the copied bot with its own empty data folder, no network: desktop
+  `partnerzy9` (2560×1600) and phone `partnerzy9m` (390×844 at 3× → 1170×2532), „Kopiuj IP” at take frame 37 in both,
+  the page's „Skopiowano!” and its toast (120 frames each). The visitor is not signed in; the footer is never filmed.
+* Privacy: launcher crops below the title bar (a developer's handle) and right of the sidebar (account, version); the
+  Serwery crop starts below the server list (the mock's servers show versions and invented player counts); the hook's
+  picture behind the glass is blurred 11 px; the announcement's footer leaves out the author.
+
+## What is real and what is drawn in #9
+Real: the launcher's Graj screen with the „Polecane serwery” strip, the click on „Graj” and its invitation; the
+Serwery page's tile with the click on „Dodaj” and „Na liście”; the website's /partnerzy page on a desktop and a phone
+with the click on „Kopiuj IP” and its toast. Drawn: the Discord part – a dark glass window in the film's own style
+(not a copy of Discord's app), written from the bot's real texts: the channel names (`style.channelName`, the small
+caps), the categories, the partner card (`partners.js` card(): „# 🤝 Twój Serwer”, the description, „🎮 Serwer
+Minecraft”, „Ten serwer Minecraft znajdziesz też w Hammer Launcherze…”, the button „Dołącz do serwera”), the
+announcement (`partners.js` + `announce.js`, with the real banner), the read-only line and the role „🤝 Partner”. Also
+drawn: the hammer, the glass, headlines, stickers, arrows, the frame round the tile's text, the pills, the end card.
+
+## Render and mix #9
+```
+python3 audio9.py && python3 audio-check.py work/audio/track9.wav 1.8          # limiter at -2.6 dB (AAC overshoot)
+node render.js --film=9                         # all 1404 frames (≈6 min); --frames=… / --every=15 → work/stills9
+./review.sh work/frames9 1404 work/review9      # look at work/review9/sheet-*.jpg
+CRF=19 ./build.sh hammer-launcher-tiktok-9 work/frames9 work/audio/track9.wav "Twój serwer. Wszędzie."   # ≈31 MB
+node render.js --film=9 --cover && python3 cover-check.py hammer-launcher-tiktok-9 work/cover9.png
+python3 phone-sheet.py hammer-launcher-tiktok-9-telefon.jpg work/frames9/f00060.jpg …
+```
+The grid constants of `render/film9.js` and `audio9.py` must match: BEAT = 27 frames, BAR = 108, the glass breaks at
+27, the hook's rows `ROWS` 34 / 41 / 47, the bars `S` (launcher 108, serwery 270, discord 432, announce 648, site 756,
+phone 810, recap 972, build 1053, end 1080, loop 1374), the clicks 216 / 351 / 864, the new channel 459, the card
+`CARD`, the button 594, the announcement `ANN`, the role 702, the URL 783, the locks 972 / 999 / 1026, the end lines
+1107 / 1134 / 1161.
+The two big hits (the glass at 27, the end card at 1080) flash warm orange-white (`hitGlow()` + a warm `flashColor`),
+about Y 160 at their brightest – no pure white frame on a phone. The placeholder description says nothing about
+clicks: „Tu będzie opis Twojego serwera: tryby, eventy, społeczność i to, czym się wyróżnia.” (the same text in
+film9.js, rec-launcher9.js and rec-site9.js); the launcher's „Graj” on a partner opens the invitation (pick an instance,
+„Dodaj serwer”), so the film says „GRACZE DODAJĄ GO / W DWA KLIKNIĘCIA”.

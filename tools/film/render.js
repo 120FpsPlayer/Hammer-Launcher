@@ -13,6 +13,7 @@
  *   node render.js --film=6 …          TikTok #6: render/film6.html, 1248 frames → work/frames6, work/stills6, work/cover6.png
  *   node render.js --film=7 …          TikTok #7 „KONIEC NUDY”: render/film7.html, 1176 frames → work/frames7, work/stills7, work/cover7.png
  *   node render.js --film=8 …          TikTok #8 „GIVEAWAY”: render/film8.html, 1400 frames → work/frames8, work/stills8, work/cover8.png
+ *   node render.js --film=9 …          TikTok #9 „TWÓJ SERWER. WSZĘDZIE.”: render/film9.html, 1404 frames → work/frames9, work/stills9, work/cover9.png
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,7 +24,7 @@ const FILM = __dirname;
 const arg = (name, fallback) => (process.argv.slice(2).find((a) => a.startsWith(`--${name}=`)) ?? `=${fallback}`).split('=').slice(1).join('=');
 // which film: '' = TikTok #4 (render/film.html, work/frames …), '5' = TikTok #5 (render/film5.html, work/frames5 …), '6' = TikTok #6
 const WHICH = arg('film', '');
-const TOTAL = { '': 1092, 5: 1344, 6: 1248, 7: 1176, 8: 1400 }[WHICH];
+const TOTAL = { '': 1092, 5: 1344, 6: 1248, 7: 1176, 8: 1400, 9: 1404 }[WHICH];
 const PAGE = `/render/film${WHICH}.html`;
 const WORKERS = Number(arg('workers', 4));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
