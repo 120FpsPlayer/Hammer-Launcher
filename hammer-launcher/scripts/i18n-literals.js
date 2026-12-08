@@ -20,7 +20,7 @@ const path = require('node:path');
 const POLISH = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
 // Literals that look like text but are not: key and event names, folder names, names of fields in files, and
 // texts that read the same in both languages.
-const NOT_TEXT = new Set(['Files', 'Escape', 'Enter', 'Contents', 'Home', 'Message', 'Throwable', 'Intel', 'Roaming', 'Library', 'Application Support', 'Data', 'Version', 'Name', 'Unknown token format']);
+const NOT_TEXT = new Set(['Files', 'Escape', 'Enter', 'Tab', 'Contents', 'Home', 'Message', 'Throwable', 'Intel', 'Roaming', 'Library', 'Application Support', 'Data', 'Version', 'Name', 'Unknown token format']);
 const NOT_TEXT_TEMPLATE = /^(Minecraft |Java |Bearer |Modrinth: HTTP |Forge: HTTP |Mod: |Online: |Hammer Launcher v)/;
 const ESCAPES = { n: '\n', t: '\t', r: '\r', b: '\b', f: '\f', v: '\v', 0: '\0' };
 

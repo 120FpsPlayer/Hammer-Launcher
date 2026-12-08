@@ -2,6 +2,7 @@ node_modules/
 dist/
 preview/
 preview-en/
+preview-tour/
 *.log
 .DS_Store
 resources/*.jar
