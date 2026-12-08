@@ -16,7 +16,7 @@ const ROLE_NAME = '🚀 Booster';
 const ROLE_COLOR = 0xf47fff; // Discord's own boost pink
 const SWEEP_MS = 30 * 60_000;
 /** Roles the booster role goes above, if the server has them (the highest one found wins). */
-const ABOVE = ['tester', 'hammerPlus', 'loyal', 'customer'];
+const ABOVE = ['tester', 'partner', 'hammerPlus', 'loyal', 'customer'];
 
 const boosting = (member) => Boolean(member?.premiumSince ?? member?.premiumSinceTimestamp);
 

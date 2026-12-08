@@ -115,11 +115,45 @@ test('/build makes the Hammer Launcher server: its name, its mark as the icon, i
   for (const name of ['🔨 HammerShop', '💼 Sprzedawca', '🛍️ Klient', '🧡 Stały Klient', '📦 Dostawy']) assert.ok(!names.includes(name), `no ${name}`);
   // A small team: the bot, CEO, Co-CEO, Developer and Support – then Tester, Hammer+, Boty, Członek and the three pings.
   for (const name of ['🔥 Manager', '🛡️ Administrator', '⚔️ Moderator', '🌱 Stażysta']) assert.ok(!names.includes(name), `no ${name}`);
-  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Giveawaye']);
+  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Giveawaye']);
   assert.equal(ROLES[0].key, 'brand');
   // A developer is one of the bot's admins.
   const dev = guild.addMember('300000000000000001', [db.roleId(guild.id, 'developer')]);
   assert.equal(require('../src/lib/permissions').isAdmin(dev), true);
+});
+
+test('🤝 Partner: no permissions of its own, listed above 💎 Hammer+ – and made when the bot starts on a server built before it', async () => {
+  const id = (key) => db.roleId(guild.id, key);
+  const partner = guild.roles.cache.get(id('partner'));
+  assert.ok(partner, '/build makes it');
+  assert.equal(partner.permissions.bitfield, 0n, 'a member like everyone else');
+  assert.equal(partner.hoist, true);
+  const pos = (key) => guild.roles.cache.get(id(key)).position;
+  assert.ok(pos('tester') > pos('partner') && pos('partner') > pos('hammerPlus') && pos('hammerPlus') > pos('member'), 'between 🧪 Tester and 💎 Hammer+');
+  assert.match(channelText('roles'), new RegExp(`<@&${partner.id}> – osoby z serwerów, z którymi współpracujemy – nadaje ją zespół`));
+  assert.match(channelText('partnerships'), new RegExp(`a Ty dostaniesz rangę <@&${partner.id}>`));
+
+  // A server built before the role existed: the bot makes it once, right above 💎 Hammer+, and remembers it.
+  const partnerRole = require('../src/features/partnerrole');
+  const old = new FakeGuild();
+  const plus = await old.roles.create({ name: '💎 Hammer+', permissions: 0n });
+  plus.position = 5;
+  db.guild(old.id).build = { roles: { hammerPlus: plus.id } };
+  const made = await partnerRole.role(old);
+  assert.equal(made.name, '🤝 Partner');
+  assert.equal(made.permissions.bitfield, 0n);
+  assert.equal(made.position, plus.position + 1, 'right above 💎 Hammer+');
+  assert.equal(db.roleId(old.id, 'partner'), made.id);
+  // renamed by the team: still found by its ID, never a second one
+  made.name = 'Partnerzy';
+  assert.equal((await partnerRole.role(old)).id, made.id);
+  assert.equal(old.roles.cache.filter((r) => /Partner/.test(r.name)).size, 1);
+  // with role icons the emoji is the icon, so a role named just „Partner” is the same role
+  const iconic = new FakeGuild({ features: ['ROLE_ICONS'] });
+  db.guild(iconic.id);
+  const r = await partnerRole.role(iconic);
+  assert.equal(r.name, 'Partner');
+  assert.equal((await partnerRole.role(iconic)).id, r.id);
 });
 
 test('every card is the launcher\'s: its own banners, download, Hammer+, bug reports – and not a word about a shop', () => {

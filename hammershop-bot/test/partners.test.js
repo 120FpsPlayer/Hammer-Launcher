@@ -159,7 +159,7 @@ test('/build: 🤝 PARTNERSTWA right after 🛒 HAMMERSHOP and before 🎧 POMOC
   assert.match(text(info), new RegExp(`^# 🤝 Partnerstwa\\nWspółpracujemy z serwerami, które lubimy[\\s\\S]*Jak zostać partnerem\\?\\n> \\*\\*1\\.\\*\\* Napisz do nas – ticketem \\*\\*🤝 Partnerstwo\\*\\* na <#${channel('tickets').id}>[\\s\\S]*ogłaszamy na <#${channel('announcements').id}>`));
   // With the website's address set: the contact form (topic „Współpraca”) and the „Partnerzy” page too.
   const { postsFor } = require('../src/builder/content.launcher');
-  const x = { guild, ch: (k) => `<#${db.channelId(guild.id, k)}>`, link: () => null, url: () => null, E: () => '•', icon: null, brand: 'Hammer Launcher' };
+  const x = { guild, ch: (k) => `<#${db.channelId(guild.id, k)}>`, link: () => null, url: () => null, role: (k, fallback) => fallback, E: () => '•', icon: null, brand: 'Hammer Launcher' };
   const withSite = postsFor('partnerships', x, null)[0].payload;
   assert.match(textOf(withSite), /przez formularz kontaktowy na stronie \(temat \*\*Współpraca\*\*\) albo ticketem/);
   assert.ok(JSON.stringify(withSite.components.map((c) => c.toJSON())).includes(`"url":"${base}/partnerzy"`));

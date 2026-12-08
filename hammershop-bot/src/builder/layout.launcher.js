@@ -21,6 +21,9 @@ const ROLES = [
   // Given and taken by the bot while someone boosts the server (src/features/boosterrole.js) – the reward #boosterzy promises.
   { key: 'booster', name: '🚀 Booster', color: 0xf47fff, perms: 'none', hoist: true, icon: '🚀' },
   { key: 'tester', name: '🧪 Tester', color: 0xffad66, perms: 'none', hoist: true, icon: '🧪' },
+  // The people behind our partner servers – handed out by the team. No permissions of its own (a member like everyone
+  // else), only listed above 💎 Hammer+; src/features/partnerrole.js makes it when the bot starts.
+  { key: 'partner', name: '🤝 Partner', color: 0x4ade80, perms: 'none', hoist: true, icon: '🤝' },
   // Given and taken by the bot while someone's Hammer+ runs (src/features/plusrole.js) – nobody hands it out by hand.
   { key: 'hammerPlus', name: '💎 Hammer+', color: 0xffd166, perms: 'none', hoist: true, icon: '💎' },
   SEPARATOR('sepMembers', 'CZŁONKOWIE'),
