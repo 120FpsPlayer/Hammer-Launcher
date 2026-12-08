@@ -15,7 +15,12 @@ AI panel („Jarvis”) begins with nothing else.
   publishes it himself in a few days, after more changes; the version stays 1.0.3 until then; the BETA badge comes
   from `launcher.config.json` `channel: beta`, the version number itself stays plain). He wants new launcher versions
   rarely (about once a week, not every day): launcher fixes wait on the branch for the next version. Waiting in
-  **1.0.3**: the emote key reads „Emotki” / „Emotes” in the Hammer panel instead of „key.emotes” (132145f). Published
+  **1.0.3**: the emote key reads „Emotki” / „Emotes” in the Hammer panel instead of „key.emotes” (132145f); more
+  Hammer+ cosmetics (11 hats, 5 wings, 5 halo styles, 5 pets) in columns of two tiles that scroll inside themselves on
+  the Skórka page; emotes – 3 free for everyone (Tak, Nie, Nie wiem) and 21 for Hammer+ on a paged wheel; the cape
+  designer „Kreator peleryny” (Hammer+: pattern, colours, emblem, trim – a short code every Hammer Client draws the same
+  way, `js/capedesign.js` = `core/CapeDesign.java`, kept equal by a pixel fixture); a tutorial for every player who has
+  not finished it yet (`tutorialDone`). They need a new Hammer Client build and „Wdróż” for the bot. Published
   **1.0.2 BETA** (8 December, after 1.0.1 of the 6 December premiere): signed updates
   (below); the installer names the author 120FpsPlayer with help and contact at hammerclient.com; the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
   Discord status stays on Hammer Launcher over Medal, referrals count by themselves (fbb7f1f); the player profile card
