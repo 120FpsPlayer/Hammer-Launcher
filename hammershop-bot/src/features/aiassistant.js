@@ -103,7 +103,8 @@ const globallyOn = (guildId) => db.guild(guildId).aiAssistant?.enabled !== false
 /** The assistant can run on this bot at all: launcher server, a configured AI (or a test's client), no break. */
 const available = () => profile.launcher && ai.configured() && !paused();
 const activeIn = (guildId) => available() && globallyOn(guildId);
-const eligible = (type) => Boolean(type) && !type.shopOnly && type.id !== 'order';
+/** Ticket kinds the assistant answers in: not orders, and not the ones config turns it off for („ai”: false – partnerships). */
+const eligible = (type) => Boolean(type) && !type.shopOnly && type.id !== 'order' && type.ai !== false;
 
 function setGlobal(guild, enabled, actor) {
   const g = db.guild(guild.id);
@@ -167,7 +168,7 @@ const staffHave = (t) => ['staff', 'manual'].includes(t?.ai?.stopped) || humanTo
 /** The ticket as it is now, if the assistant may still post its own answer there – else null (closed, staff took over). */
 function stillAnswering(channel) {
   const t = db.getTicket(channel.id);
-  if (!t || t.status !== 'open') return null;
+  if (!t || t.status !== 'open' || !eligible(config.getType(t.typeId))) return null; // e.g. moved to „Partnerstwo”
   if (humanTookOver(t) && !['staff', 'manual'].includes(t.ai?.stopped)) stop(channel, 'staff');
   return t.ai?.active && !staffHave(t) ? db.getTicket(channel.id) : null;
 }
@@ -998,6 +999,8 @@ async function onMessage(message) {
   if (!message.guild || !message.author || message.author.bot) return;
   const ticket = db.getTicket(message.channel?.id);
   if (!ticket?.ai || ticket.status !== 'open') return;
+  // a ticket kind without the assistant (partnerships) – also one opened before it was turned off there, or moved there
+  if (!eligible(config.getType(ticket.typeId))) return;
   // stopped: a human took over, the team was called or staff switched it off – the bot stays out of it. Only a break
   // ('break') ends by itself.
   const stopped = ticket.ai.stopped;

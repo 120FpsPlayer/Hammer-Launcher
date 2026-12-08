@@ -126,6 +126,7 @@
       "icon": "group",
       "description": "Masz serwer Discord albo Minecraft? Zaproponuj współpracę",
       "channelPrefix": "partnerstwo",
+      "ai": false,
       "staffRoles": [],
       "questions": [
         { "id": "name", "label": "Nazwa Twojego serwera albo projektu", "style": "short", "placeholder": "Np. Kraina Craftu", "required": true, "maxLength": 100 },

@@ -25,6 +25,8 @@ const { bareName } = require('../src/builder/style');
 const { CATEGORIES } = require('../src/builder/layout');
 const { env } = require('../src/env');
 const stats = require('../src/features/stats');
+/** Who plays right now – the admin panel's number (src/web/launcher.js), no longer a Discord stat. */
+const playingNow = () => require('../src/web/launcher').onlineNow();
 const roadmap = require('../src/lib/roadmap');
 const website = require('../src/features/website');
 const webStore = require('../src/web/store');
@@ -115,22 +117,17 @@ async function playing(n) {
   }
 }
 
-test('layout: „Gra teraz” is the last stat channel, #🗺️ plany comes right after #aktualności, read-only for members', () => {
-  assert.deepEqual(CATEGORIES.find((c) => c.key === 'catStats').channels.map((c) => c.key), ['statMembers', 'statVersion', 'statDownloads', 'statPlaying']);
-  assert.deepEqual(order(guild, 'catStats'), ['statMembers', 'statVersion', 'statDownloads', 'statPlaying']);
+test('layout: no „Gra teraz” among the stats any more, #🗺️ plany comes right after #aktualności, read-only for members', () => {
+  assert.deepEqual(CATEGORIES.find((c) => c.key === 'catStats').channels.map((c) => c.key), ['statMembers', 'statVersion', 'statDownloads']);
+  assert.deepEqual(order(guild, 'catStats'), ['statMembers', 'statVersion', 'statDownloads']);
+  assert.equal(stats.STAT_NAMES.statPlaying, undefined);
   assert.deepEqual(order(guild, 'catLauncher'), ['launcher', 'updates', 'news', 'roadmap', 'plus', 'faq', 'status']);
-  const stat = channel('statPlaying');
-  assert.equal(stat.type, ChannelType.GuildVoice);
-  assert.equal(bareName(stat.name), bareName(stats.STAT_NAMES.statPlaying(0)));
-  assert.match(stat.name, /^🕹️/);
   const plany = channel('roadmap');
   assert.equal(plany.type, ChannelType.GuildText);
   assert.match(plany.name, /^🗺/);
   assert.match(plany.topic, /pracujemy/);
-  const visitor = guild.addMember('300000000000000590', []);
   const member = guild.members.cache.get(MEMBER.id);
   const can = (m, key, perm) => channel(key).permissionsFor(m).has(perm);
-  assert.ok(can(visitor, 'statPlaying', P.ViewChannel) && !can(visitor, 'statPlaying', P.Connect), 'visible, nobody can join');
   assert.ok(can(member, 'roadmap', P.ViewChannel) && !can(member, 'roadmap', P.SendMessages), '#plany is read-only for members');
   // /zbuduj posted the card: one live panel, remembered as the channel's /build post – with the friendly empty state.
   assert.equal(plany.messageList.length, 1);
@@ -160,49 +157,27 @@ test('the shop server gets neither channel, no „Plany” tab and no chat hints
   assert.deepEqual([shop.tab, shop.section, shop.hints], [false, false, false]);
 });
 
-test('„Gra teraz” counts who the game reports as playing, renames only on a change and never over Discord\'s limit', async (t) => {
-  const stat = channel('statPlaying');
-  const shown = () => bareName(stat.name);
-  const wanted = (n) => bareName(stats.STAT_NAMES.statPlaying(n));
-  // Right after a restart the list of players is empty for a moment – the channel keeps its number meanwhile.
-  stats._setStartedAt(Date.now());
-  await playing(2);
-  assert.equal(stats.playingNow(), 2);
+test('„Gra teraz” is gone: the channel the bot made for it is deleted at the next start, once – nothing else is touched', async () => {
+  const cat = guild.channels.cache.get(db.build(guild.id).categories.catStats);
+  const old = await guild.channels.create({ name: '🕹️・Gra teraz: 7', type: ChannelType.GuildVoice, parent: cat.id });
+  const mine = await guild.channels.create({ name: '🕹️・Gra teraz: 7', type: ChannelType.GuildVoice, parent: cat.id }); // the owner's own copy
+  db.setBuild(guild.id, { ...db.build(guild.id), channels: { ...db.build(guild.id).channels, statPlaying: old.id } });
+  const before = guild.channels.cache.size;
+  await stats.removeRetiredStats(guild.client);
+  assert.equal(guild.channels.cache.has(old.id), false, 'deleted');
+  assert.equal(guild.channels.cache.has(mine.id), true, 'a channel the bot does not remember stays');
+  assert.equal(guild.channels.cache.size, before - 1);
+  assert.equal(db.channelId(guild.id, 'statPlaying'), null, 'forgotten');
+  assert.ok(db.channelId(guild.id, 'statDownloads'), 'the other stats stay');
+  // Already deleted by hand: only forgotten. The next start finds nothing to do.
+  db.setBuild(guild.id, { ...db.build(guild.id), channels: { ...db.build(guild.id).channels, statPlaying: '999999999999999999' } });
+  await stats.removeRetiredStats(guild.client);
+  assert.equal(db.channelId(guild.id, 'statPlaying'), null);
+  await stats.removeRetiredStats(guild.client);
+  assert.equal(guild.channels.cache.size, before - 1);
+  await mine.delete();
+  // The stat names have no „Gra teraz” – the 10-minute update never brings it back.
   assert.equal(stats.statNames(guild).statPlaying, undefined);
-  await stats.updateStatChannels(guild.client);
-  assert.equal(stat.renames, 0);
-  stats._setStartedAt(0); // the bot has been running for a while
-
-  await playing(1);
-  assert.equal(stats.statNames(guild).statPlaying, stats.STAT_NAMES.statPlaying(3));
-  await stats.updateStatChannels(guild.client, { keys: ['statPlaying'] });
-  assert.equal(shown(), wanted(3));
-  assert.equal(stat.renames, 1);
-  await stats.updateStatChannels(guild.client);
-  assert.equal(stat.renames, 1, 'the same number – no rename');
-  // The other stat channels keep their names (nothing changed there).
-  assert.equal(channel('statDownloads').renames, 0);
-
-  await playing(2);
-  await stats.updateStatChannels(guild.client, { keys: ['statPlaying'] });
-  assert.equal(shown(), wanted(5));
-  assert.equal(stat.renames, 2);
-  // A third change within 10 minutes: Discord would refuse it – the bot doesn't even try, and nothing throws.
-  await playing(1);
-  await stats.updateStatChannels(guild.client, { keys: ['statPlaying'] });
-  assert.equal(shown(), wanted(5));
-  assert.equal(stat.renames, 2);
-  assert.equal(stat.renameTimes.length, 2, 'Discord never saw a third rename');
-
-  // Ten minutes later: everybody who stopped saying "I am playing" is gone after 5 minutes, and the rename goes through.
-  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
-  t.mock.timers.tick(5 * 60_000 + 1000);
-  assert.equal(stats.playingNow(), 0, 'the website forgets a player 5 minutes after the last "I am playing"');
-  t.mock.timers.tick(5 * 60_000);
-  await playing(4);
-  await stats.updateStatChannels(guild.client, { keys: ['statPlaying'] });
-  assert.equal(shown(), wanted(4));
-  assert.equal(stat.renames, 3);
 });
 
 /** A launcher says a game runs (or ended) – PUT playing with its random session id. */
@@ -210,9 +185,9 @@ async function report(session, playing = true, from = `10.98.0.${++ip % 250}`, a
   return fetch(`${base}/api/launcher/playing`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-forwarded-for': from, ...(agent && { 'user-agent': agent }) }, body: JSON.stringify({ session, playing }) });
 }
 
-test('„Gra teraz” counts the games launchers report – singleplayer and vanilla too – and Hammer Client players from older launchers, never both twice', async (t) => {
+test('the players-now number counts the games launchers report – singleplayer and vanilla too – and Hammer Client players from older launchers, never both twice', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 60 * 60_000 }); // everybody from the test above is gone
-  assert.equal(stats.playingNow(), 0);
+  assert.equal(playingNow(), 0);
   const a = crypto.randomUUID();
   const b = crypto.randomUUID();
   const homeA = '10.98.1.1'; // each launcher reports from its own home, every two minutes from the same one
@@ -220,23 +195,23 @@ test('„Gra teraz” counts the games launchers report – singleplayer and van
   assert.equal((await report(a, true, homeA)).status, 200);
   assert.equal((await report(b, true, homeB)).status, 200);
   assert.equal((await report(a, true, homeA)).status, 200, 'the same game again (every two minutes) – still one');
-  assert.equal(stats.playingNow(), 2);
+  assert.equal(playingNow(), 2);
   // Two Hammer Client players on a server: they are launcher games too – the larger number counts, not the sum.
   await playing(2);
-  assert.equal(stats.playingNow(), 4, 'from two other homes here (the test sends each from its own address)');
+  assert.equal(playingNow(), 4, 'from two other homes here (the test sends each from its own address)');
   t.mock.timers.tick(5 * 60_000 + 1000);
   await report(a, true, homeA);
   await report(b, true, homeB);
   await fetch(`${base}/api/launcher/presence`, { method: 'PUT', headers: { 'content-type': 'application/json', 'user-agent': 'HammerClient/2.5.2', 'x-forwarded-for': homeA }, body: JSON.stringify({ me: uuid4(), uuids: [] }) });
-  assert.equal(stats.playingNow(), 2, 'a Hammer Client player in a home whose launcher reports the game: one, not two');
+  assert.equal(playingNow(), 2, 'a Hammer Client player in a home whose launcher reports the game: one, not two');
   // A game ends: the launcher says so at once.
   t.mock.timers.tick(5 * 60_000 + 1000);
-  assert.equal(stats.playingNow(), 0, 'nobody said anything for 5 minutes');
+  assert.equal(playingNow(), 0, 'nobody said anything for 5 minutes');
   await report(a, true, homeA);
   await report(b, true, homeB);
-  assert.equal(stats.playingNow(), 2);
+  assert.equal(playingNow(), 2);
   assert.equal((await report(b, false, homeB)).status, 200);
-  assert.equal(stats.playingNow(), 1);
+  assert.equal(playingNow(), 1);
   // Only a random id goes in – nothing else is accepted, and one address cannot report a crowd.
   for (const bad of ['', 'krótkie', 'a'.repeat(65), 'zła spacja w środku ok', null, 12]) assert.equal((await report(bad)).status, 400, String(bad));
   const many = [];
@@ -244,51 +219,51 @@ test('„Gra teraz” counts the games launchers report – singleplayer and van
   assert.deepEqual(many, [200, 200, 200, 200, 200, 200, 200, 200, 400]);
 });
 
-test('„Gra teraz” stays true: one home adds 3 at most, IPv6 addresses of one computer are one home, only the launcher and the mod report', async (t) => {
+test('the players-now number stays true: one home adds 3 at most, IPv6 addresses of one computer are one home, only the launcher and the mod report', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 3 * 60 * 60_000 }); // everybody from the tests above is gone
-  assert.equal(stats.playingNow(), 0);
+  assert.equal(playingNow(), 0);
   // eight made-up games from one address: 3 (a household), not 8
   for (let i = 0; i < 8; i += 1) assert.equal((await report(crypto.randomUUID(), true, '10.96.0.1')).status, 200);
-  assert.equal(stats.playingNow(), 3);
+  assert.equal(playingNow(), 3);
   // a computer's IPv6 addresses change by themselves inside its /64: still one home – 3 at most, 8 accepted at most
   const v6 = [];
   for (let i = 1; i <= 9; i += 1) v6.push((await report(crypto.randomUUID(), true, `2001:db8:5:6::${i.toString(16)}`)).status);
   assert.deepEqual(v6, [200, 200, 200, 200, 200, 200, 200, 200, 400]);
-  assert.equal(stats.playingNow(), 6);
+  assert.equal(playingNow(), 6);
   // Hammer Client players from that same home don't add on top of its games (the larger number, still at most 3)
   for (let i = 0; i < 5; i += 1) {
     const res = await fetch(`${base}/api/launcher/presence`, { method: 'PUT', headers: { 'content-type': 'application/json', 'user-agent': 'HammerClient/2.5.2', 'x-forwarded-for': '10.96.0.1' }, body: JSON.stringify({ me: uuid4(), uuids: [] }) });
     assert.equal(res.status, 200);
   }
-  assert.equal(stats.playingNow(), 6);
+  assert.equal(playingNow(), 6);
   // without the launcher's own User-Agent there is no game; „me” without Hammer Client's is not counted
   assert.equal((await report(crypto.randomUUID(), true, '10.96.0.2', '')).status, 400);
   assert.equal((await report(crypto.randomUUID(), true, '10.96.0.2', 'curl/8.5.0')).status, 400);
   const curl = await fetch(`${base}/api/launcher/presence`, { method: 'PUT', headers: { 'content-type': 'application/json', 'user-agent': 'curl/8.5.0', 'x-forwarded-for': '10.96.0.3' }, body: JSON.stringify({ me: uuid4(), uuids: [] }) });
   assert.equal(curl.status, 200);
-  assert.equal(stats.playingNow(), 6);
+  assert.equal(playingNow(), 6);
   // somebody else's game cannot be ended or taken over from another home
   const mine = crypto.randomUUID();
   await report(mine, true, '10.96.0.4');
-  assert.equal(stats.playingNow(), 7);
+  assert.equal(playingNow(), 7);
   assert.equal((await report(mine, false, '10.96.0.5')).status, 200);
-  assert.equal(stats.playingNow(), 7, 'a guessed id from elsewhere ends nothing');
+  assert.equal(playingNow(), 7, 'a guessed id from elsewhere ends nothing');
   assert.equal((await report(mine, true, '10.96.0.5')).status, 400);
   assert.equal((await report(mine, false, '10.96.0.4')).status, 200);
-  assert.equal(stats.playingNow(), 6);
+  assert.equal(playingNow(), 6);
   // a „game” that has been running for more than 12 hours without a break stops counting (a launcher that missed its end)
   const stuck = crypto.randomUUID();
   await report(stuck, true, '10.96.0.9');
-  assert.equal(stats.playingNow(), 7);
+  assert.equal(playingNow(), 7);
   for (let h = 0; h < 12 * 30; h += 1) {
     t.mock.timers.tick(2 * 60_000); // its beat every two minutes (the others stop)
     await report(stuck, true, '10.96.0.9');
   }
-  assert.equal(stats.playingNow(), 1, 'the others went quiet; this one still counts at 12 hours');
+  assert.equal(playingNow(), 1, 'the others went quiet; this one still counts at 12 hours');
   t.mock.timers.tick(2 * 60_000);
   assert.equal((await report(stuck, true, '10.96.0.9')).status, 200);
   t.mock.timers.tick(4 * 60_000);
-  assert.equal(stats.playingNow(), 0, 'past 12 hours its beats are not counted any more');
+  assert.equal(playingNow(), 0, 'past 12 hours its beats are not counted any more');
 });
 
 test('the „Plany” tab: only for the panel\'s people, every change from the panel itself, every field checked', async () => {
@@ -495,14 +470,16 @@ test('without the channel the change is still saved – the tab and the answer s
   assert.match(cardText(), /Zapisane mimo wszystko/);
 });
 
-test('/zbuduj tylko:update on a server built before them: the stat channel and #🗺️ plany with its card appear in their places', async () => {
+test('/zbuduj tylko:update on a server built before them: #🗺️ plany with its card appears in its place, „Gra teraz” goes', async () => {
   const old = new FakeGuild({ ownerId: '1' });
   await buildServer({ guild: old, mode: 'add', invokerId: old.ownerId });
-  // The server as it was: no „Gra teraz”, no #plany, no card.
+  // The server as it was: „Gra teraz” among the stats, no #plany, no card.
+  const stat = await old.channels.create({ name: '🕹️・Gra teraz: 3', type: ChannelType.GuildVoice, parent: db.build(old.id).categories.catStats });
+  db.setBuild(old.id, { ...db.build(old.id), channels: { ...db.build(old.id).channels, statPlaying: stat.id } });
   const b = db.build(old.id);
-  for (const key of ['statPlaying', 'roadmap']) await channel(key, old).delete();
+  for (const key of ['roadmap']) await channel(key, old).delete();
   for (const p of db.panels(old.id, 'roadmap')) db.removePanel(old.id, p.messageId);
-  const { statPlaying: _s, roadmap: _r, ...channels } = b.channels;
+  const { roadmap: _r, ...channels } = b.channels;
   const { roadmap: _p, ...posts } = b.posts;
   db.setBuild(old.id, { ...b, channels, posts });
   assert.equal(db.channelId(old.id, 'roadmap'), null);
@@ -511,11 +488,10 @@ test('/zbuduj tylko:update on a server built before them: the stat channel and #
   await handle(i, commands);
   const out = textOf(lastResponse(i));
   assert.match(out, /Serwer zaktualizowany/, out);
-  assert.match(out, /🕹️/);
   assert.match(out, /🗺/);
-  assert.deepEqual(order(old, 'catStats'), ['statMembers', 'statVersion', 'statDownloads', 'statPlaying']);
+  assert.deepEqual(order(old, 'catStats'), ['statMembers', 'statVersion', 'statDownloads']);
+  assert.equal(old.channels.cache.has(stat.id), false, '„Gra teraz” removed');
   assert.deepEqual(order(old, 'catLauncher'), ['launcher', 'updates', 'news', 'roadmap', 'plus', 'faq', 'status']);
-  assert.equal(channel('statPlaying', old).type, ChannelType.GuildVoice);
   const plany = channel('roadmap', old);
   assert.equal(plany.messageList.length, 1, 'the card is there');
   assert.deepEqual(db.panels(old.id, 'roadmap').map((p) => p.messageId), [plany.messageList[0].id]);
@@ -525,6 +501,5 @@ test('/zbuduj tylko:update on a server built before them: the stat channel and #
   const j = createInteraction({ guild: old, member: old.members.cache.get(old.ownerId), kind: 'command', commandName: 'build', options: { only: 'update' } });
   await handle(j, commands);
   assert.equal(old.channels.cache.filter((c) => c.name === channel('roadmap', old).name).size, 1);
-  assert.equal(old.channels.cache.filter((c) => c.name === channel('statPlaying', old).name).size, 1);
   assert.equal(channel('roadmap', old).messageList.length, 1);
 });

@@ -45,8 +45,7 @@ const CATEGORIES = [
       voice('statMembers', '👥 Członkowie: 0', { profile: 'stats' }),
       voice('statVersion', '🚀 Wersja: beta', { profile: 'stats' }), // the newest published launcher – src/features/stats.js
       voice('statDownloads', '📥 Pobrania: 0', { profile: 'stats' }),
-      // Who plays on a server with Hammer Client right now (what the game reports, the last few minutes) – src/features/stats.js
-      voice('statPlaying', '🕹️ Gra teraz: 0', { profile: 'stats' }),
+      // „Gra teraz” was here until its number proved unreliable – src/features/stats.js deletes the old channel.
     ],
   },
   {

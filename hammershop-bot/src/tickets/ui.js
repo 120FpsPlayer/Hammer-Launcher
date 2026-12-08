@@ -145,6 +145,23 @@ function paymentSection(ticket) {
   return buttonSection(content, btn('pay:open', 'Zapłać', '💳', ButtonStyle.Success));
 }
 
+/**
+ * How many characters of each form answer fit on the ticket card (a message holds 4000 in all, the rest of the card
+ * included). Short answers take only what they need and leave the rest to the long ones, so a long description is
+ * cut only when the answers together really don't fit – never at an even share per question.
+ */
+const ANSWERS_ROOM = 2800;
+function answerRoom(values, total = ANSWERS_ROOM) {
+  const room = values.map(() => 0);
+  let left = total;
+  const order = values.map((v, i) => i).sort((a, b) => values[a].length - values[b].length);
+  order.forEach((i, n) => {
+    room[i] = Math.min(values[i].length, Math.floor(left / (order.length - n)));
+    left -= room[i];
+  });
+  return room;
+}
+
 function ticketCard(ticket, type, { guild, ownerUser, ownerMember, pingRoles = [], previousCount = 0 } = {}) {
   const p = PRIORITIES[ticket.priority] ?? PRIORITIES.normal;
   const c = container(p.color);
@@ -167,10 +184,11 @@ function ticketCard(ticket, type, { guild, ownerUser, ownerMember, pingRoles = [
   const picture = product ? productImages.attachment(product) : null;
   if (ticket.answers?.length) {
     c.addSeparatorComponents(divider());
-    const budget = Math.floor(2200 / ticket.answers.length);
+    const room = answerRoom(ticket.answers.map((a) => a.value || '*brak odpowiedzi*'));
     const answers = ticket.answers
-      .map((a) => {
-        const value = (a.value || '*brak odpowiedzi*').slice(0, budget) + ((a.value?.length ?? 0) > budget ? '…' : '');
+      .map((a, i) => {
+        const full = a.value || '*brak odpowiedzi*';
+        const value = full.length > room[i] ? `${full.slice(0, room[i])}…` : full;
         return `**${a.label}**\n${value.split('\n').map((l) => `> ${l}`).join('\n')}`;
       })
       .join('\n');
@@ -382,6 +400,7 @@ module.exports = {
   takesPins,
   acceptsPayment,
   ticketCard,
+  answerRoom,
   closedCard,
   closeRequestCard,
   inactivityWarning,

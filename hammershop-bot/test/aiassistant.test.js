@@ -565,3 +565,45 @@ test('after a refusal fallback the blocks before the switch are not sent back �
   const plain = [{ type: 'text', text: 'x' }];
   assert.equal(assistant.echoable(plain), plain);
 });
+
+test('partnerships: the assistant stays out – no answer to the form, none later, not even in a ticket it answered before; the card shows the whole offer', async () => {
+  await server();
+  const client = fakeClient(say('To nie powinno się pojawić.'));
+  assistant.setClient(client);
+  assert.equal(config.getType('partner').ai, false);
+  const offer = `${'Robimy strony WWW w PHP, boty Discord w Pythonie i serwery pod zamówienie. '.repeat(12)}Czekam na kontakt i opinie na temat tej propozycji – koniec.`;
+  assert.ok(offer.length > 900 && offer.length <= 1000);
+  const { channel, author } = await open('partner', [
+    ['Nazwa Twojego serwera albo projektu', 'Kraina Kodu'],
+    ['Jaka współpraca?', 'Discord'],
+    ['Zaproszenie na Discorda i/lub adres serwera', 'discord.gg/przyklad'],
+    ['Ile osób macie?', 'Około 8–9, to nowy serwer.'],
+    ['Co proponujesz?', offer],
+  ]);
+  assert.equal(client.calls.length, 0, 'the form is not sent to the model');
+  assert.equal(aiOf(channel)?.active ?? false, false);
+  const card = textOf(channel.messageList[0].body);
+  assert.ok(card.includes('Czekam na kontakt i opinie na temat tej propozycji – koniec.'), 'the end of the offer is on the card');
+  assert.doesNotMatch(card, /…/, 'nothing cut');
+  await write(channel, author, 'Halo, jest ktoś?');
+  assert.equal(client.calls.length, 0);
+  assert.equal(botTexts(channel).length, 1, 'only the ticket card');
+  // A partnership ticket opened before the switch, with the assistant already on: it goes quiet from now on.
+  db.updateTicket(channel.id, { ai: { mode: 'ai', active: true, stopped: null, replies: 1, msgIds: [], failures: 0, greeted: true } });
+  await write(channel, author, 'Dodam jeszcze, że mamy 10 osób.');
+  assert.equal(client.calls.length, 0);
+  assert.equal(botTexts(channel).length, 1);
+  // The other kinds of tickets still get it.
+  const { channel: support } = await open('support', [['Temat', 'Czarny ekran'], ['Wersja launchera i Minecrafta', '1.0.1'], ['Opisz dokładnie, co się dzieje', 'Nie startuje']]);
+  assert.equal(client.calls.length, 1);
+  assert.ok(botTexts(support).some((t) => /To nie powinno się pojawić/.test(t)));
+});
+
+test('the ticket card: short answers leave their room to a long one; only answers that really cannot fit are cut', () => {
+  const { answerRoom } = require('../src/tickets/ui');
+  assert.deepEqual(answerRoom(['a'.repeat(10), 'b'.repeat(1000), 'c'.repeat(300)]), [10, 1000, 300]);
+  const room = answerRoom(['a'.repeat(1000), 'b'.repeat(1000), 'c'.repeat(1000), 'd'.repeat(20)], 2800);
+  assert.equal(room[3], 20);
+  assert.ok(room.slice(0, 3).every((r) => r >= 926 && r <= 927), String(room));
+  assert.ok(room.reduce((x, y) => x + y, 0) <= 2800);
+});

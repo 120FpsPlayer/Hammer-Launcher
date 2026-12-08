@@ -133,6 +133,9 @@ function load(raw = read()) {
     type.staffRoles ??= [];
     type.channelPrefix ??= type.id;
     type.shopOnly = Boolean(type.shopOnly); // only through Buy in #shop – the ticket panel links to the shop instead
+    // „ai”: false – the Hammer AI assistant stays out of this kind of ticket. Partnerships are people's own offers for
+    // the team to read: off there unless the config says otherwise.
+    type.ai = typeof type.ai === 'boolean' ? type.ai : type.id !== 'partner';
     if (type.questions.length > 5) throw new Error(`config.json: typ ticketu "${type.id}" ma więcej niż 5 pytań (limit formularza na Discordzie).`);
     for (const q of type.questions) {
       if (!q.id || !q.label) throw new Error(`config.json: każde pytanie w "${type.id}" musi mieć "id" i "label".`);

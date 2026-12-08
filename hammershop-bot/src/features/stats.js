@@ -5,7 +5,7 @@ const db = require('../lib/db');
 const hooks = require('../lib/hooks');
 const panels = require('../lib/panels');
 const { e, COLORS } = require('../lib/theme');
-const { ts, plural, safeRename } = require('../lib/utils');
+const { ts, plural } = require('../lib/utils');
 const { container, text, divider, header, v2 } = require('../lib/v2');
 const { channelName, sameChannelName } = require('../builder/style');
 
@@ -25,27 +25,34 @@ const STAT_NAMES = {
   // The Hammer Launcher server: the newest published launcher and how often its installer was downloaded.
   statVersion: (v) => channelName(`🚀 Wersja: ${v ?? 'beta'}`),
   statDownloads: (n) => channelName(`📥 Pobrania: ${n.toLocaleString('en-US')}`),
-  // Players in a multiplayer world with Hammer Client right now (playingNow) – singleplayer doesn't report itself.
-  statPlaying: (n) => channelName(`🕹️ Gra teraz: ${n.toLocaleString('en-US')}`),
 };
 
 /**
- * How many people play right now: the launcher (2.11.3+) says "a game runs here" every two minutes while one runs and
- * "it ended" when it ends; older launchers are counted through Hammer Client on servers (it says "I am playing" every
- * 90 s in a multiplayer world). The website keeps both for 5 minutes, in memory only, and counts at most 3 from one
- * home – one computer or made-up reports never add a crowd (src/web/launcher.js onlineNow).
+ * „Gra teraz” (statPlaying) is no longer a stat: the number of players it showed was not reliable. The channel the bot
+ * made for it is deleted at the next start, once, and forgotten – nothing else of the server is touched.
  */
-function playingNow() {
-  try {
-    return require('../web/launcher').onlineNow();
-  } catch {
-    return 0;
+const RETIRED_STATS = ['statPlaying'];
+async function removeRetiredStats(client) {
+  for (const guildId of db.allGuildIds()) {
+    const guild = client.guilds.cache.get(guildId);
+    const build = db.build(guildId);
+    if (!guild || !build?.channels) continue;
+    const channels = { ...build.channels };
+    let changed = false;
+    for (const key of RETIRED_STATS) {
+      const id = channels[key];
+      if (!id) continue;
+      const channel = guild.channels.cache.get(id) ?? (await guild.channels.fetch(id).catch(() => null));
+      // 10003 = Discord has no such channel any more: only forget it then
+      const gone = !channel || (await channel.delete('Statystyka „Gra teraz” usunięta').then(() => true, (err) => err?.code === 10003));
+      if (!gone) continue; // no permission right now – the next start tries again
+      delete channels[key];
+      changed = true;
+    }
+    if (changed) db.setBuild(guildId, { ...db.build(guildId), channels });
   }
 }
-// The presence list starts empty with every restart and fills up again with the clients' next "I am playing" – until
-// then the channel keeps its old number instead of dropping to 0 for a moment (and using up a rename on it).
-const PRESENCE_WARMUP_MS = 3 * 60_000;
-let startedAt = Date.now();
+hooks.on('ready', (client) => removeRetiredStats(client).catch((err) => console.warn('[statystyki]', err.message)));
 
 function trackMessage(message) {
   if (!message.guild || message.author.bot) return;
@@ -100,7 +107,6 @@ function statNames(guild) {
     names.statVersion = STAT_NAMES.statVersion(launcher.version);
     names.statDownloads = STAT_NAMES.statDownloads(launcher.downloads);
   }
-  if (db.channelId(guild.id, 'statPlaying') && Date.now() - startedAt >= PRESENCE_WARMUP_MS) names.statPlaying = STAT_NAMES.statPlaying(playingNow());
   return names;
 }
 
@@ -114,7 +120,7 @@ function launcherNumbers() {
   }
 }
 
-/** Renames the stat channels whose number changed. keys: only these channels (e.g. ['statPlaying']). */
+/** Renames the stat channels whose number changed. keys: only these channels (e.g. ['statDownloads']). */
 async function updateStatChannels(client, { keys = null } = {}) {
   for (const guildId of db.allGuildIds()) {
     const guild = client.guilds.cache.get(guildId);
@@ -123,18 +129,10 @@ async function updateStatChannels(client, { keys = null } = {}) {
       if (keys && !keys.includes(key)) continue;
       const channel = guild.channels.cache.get(db.channelId(guildId, key) ?? '');
       if (!channel || sameChannelName(channel.name, name)) continue;
-      // Discord allows 2 renames per 10 minutes per channel. This runs every 10 minutes (and after /build); the
-      // players' channel also every 5 – safeRename counts its renames and skips one over the limit (the next round has it).
-      if (key === 'statPlaying') await safeRename(channel, name).catch(() => null);
-      else await channel.setName(name, 'Aktualizacja statystyk').catch(() => null);
+      // Discord allows 2 renames per 10 minutes per channel; this runs every 10 minutes (and after /build).
+      await channel.setName(name, 'Aktualizacja statystyk').catch(() => null);
     }
   }
 }
 
-// The players' number moves more than the others: checked every 5 minutes (the first time once the presence list is warm).
-hooks.every('statPlaying', 5 * 60_000, (client) => updateStatChannels(client, { keys: ['statPlaying'] }), PRESENCE_WARMUP_MS + 30_000);
-
-module.exports = {
-  weekKey, STAT_NAMES, statNames, trackMessage, leaderboardPanel, updateStatChannels, top, playingNow, PRESENCE_WARMUP_MS,
-  _setStartedAt: (ms) => (startedAt = ms), // tests: pretend the bot has been running for a while
-};
+module.exports = { weekKey, STAT_NAMES, statNames, trackMessage, leaderboardPanel, updateStatChannels, removeRetiredStats, top };
