@@ -23,23 +23,38 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Emotki (Hammer+): the player waves, dances, claps… for a few seconds – picked on the emote wheel. Your own plays at
- * once; Hammer's website passes it on, so the players with Hammer Client around you see it too.
+ * Emotki: the player nods, waves, dances, flosses… for a few seconds – picked on the emote wheel. A few of them
+ * ({@link #FREE}) every Hammer Client player can play; the rest come with Hammer+. Your own plays at once; Hammer's
+ * website passes it on, so the players with Hammer Client around you see it too.
  *
  * <p>Sync: starting (or stopping) an emote is sent to the website with the same sign-in the friends use (the game's
  * Minecraft sign-in goes there once, is checked with Mojang and forgotten). Other players' emotes are asked about once a
- * second – only while a player with Hammer+ is close by ({@link Presence#plus}), so a server full of players without
- * it costs nothing. The website keeps them in memory for ten seconds. Nothing here can stall or break the game.
+ * second – only while a player with Hammer Client is close by ({@link Presence#hammer}), so a server full of players
+ * without it costs nothing. The website keeps them in memory for ten seconds. Nothing here can stall or break the game.
  *
  * <p>Poses: {@link #pose} says how the body moves at a moment of an emote – rotations of the head, body, arms and legs
  * (radians, the game's model axes; NaN = as the game has it), a bend at the hips and how much of it is shown (eased in
  * and out). The game version only lays that over the model.
  */
 public final class Emotes {
-    /** The emotes in the order of the wheel (clockwise from the top). */
-    public static final List<String> IDS = List.of("wave", "dance", "clap", "cheer", "bow", "facepalm", "point", "dab");
-    private static final Map<String, Integer> LENGTH_MS = Map.of("wave", 2600, "dance", 5600, "clap", 2600, "cheer", 2600, "bow", 2400,
-            "facepalm", 2800, "point", 2600, "dab", 1900);
+    /** The emotes every Hammer Client player can play (no Hammer+ needed) – first on the wheel. The website has the same list. */
+    public static final List<String> FREE = List.of("nod", "headshake", "shrug");
+    /**
+     * Every emote in the order of the wheel: the free ones, then the Hammer+ ones (the first eight as they always were,
+     * then the newer). The wheel shows them {@link #PAGE} at a time, clockwise from the top.
+     */
+    public static final List<String> IDS = List.of("nod", "headshake", "shrug",
+            "wave", "dance", "clap", "cheer", "bow", "facepalm", "point", "dab",
+            "floss", "robot", "guitar", "zombie", "salute", "tpose", "laugh", "cry", "kick", "think", "boxing", "jacks", "chicken");
+    /** Emotes on one page of the wheel (its eight slices). */
+    public static final int PAGE = 8;
+    private static final Map<String, Integer> LENGTH_MS = Map.ofEntries(
+            Map.entry("nod", 1800), Map.entry("headshake", 1800), Map.entry("shrug", 2200),
+            Map.entry("wave", 2600), Map.entry("dance", 5600), Map.entry("clap", 2600), Map.entry("cheer", 2600), Map.entry("bow", 2400),
+            Map.entry("facepalm", 2800), Map.entry("point", 2600), Map.entry("dab", 1900),
+            Map.entry("floss", 4200), Map.entry("robot", 4800), Map.entry("guitar", 4000), Map.entry("zombie", 4000), Map.entry("salute", 2400),
+            Map.entry("tpose", 3000), Map.entry("laugh", 3200), Map.entry("cry", 3400), Map.entry("kick", 2600), Map.entry("think", 3400),
+            Map.entry("boxing", 3000), Map.entry("jacks", 3200), Map.entry("chicken", 3800));
 
     public static final int HEAD = 0;
     public static final int BODY = 3;
@@ -93,9 +108,36 @@ public final class Emotes {
         return ms == null ? 2000 : ms;
     }
 
-    /** Emotes need Hammer+ (and a game version that can pose the model). */
+    /** A free emote: every Hammer Client player may play it. */
+    public static boolean free(String id) {
+        return FREE.contains(id);
+    }
+
+    /** This game version can pose the model (so emotes can be played at all). */
     public static boolean available() {
-        return Hammer.plus() && Hammer.platform() != null && Hammer.platform().supports(Platform.Feature.EMOTES);
+        return Hammer.platform() != null && Hammer.platform().supports(Platform.Feature.EMOTES);
+    }
+
+    /** The player may play this emote now: a free one always, the others with Hammer+ running. */
+    public static boolean unlocked(String id) {
+        return known(id) && available() && (free(id) || Hammer.plus());
+    }
+
+    /** How many pages of {@link #PAGE} the wheel has. */
+    public static int pages() {
+        return (IDS.size() + PAGE - 1) / PAGE;
+    }
+
+    /** The emote in slot `slot` (0 … PAGE - 1, clockwise from the top) of page `page`, or null for an empty slot. */
+    public static String at(int page, int slot) {
+        int i = page * PAGE + slot;
+        return page < 0 || slot < 0 || slot >= PAGE || i >= IDS.size() ? null : IDS.get(i);
+    }
+
+    /** Page `page` moved by `by`, going round (after the last page comes the first). */
+    public static int turn(int page, int by) {
+        int n = pages();
+        return ((page + by) % n + n) % n;
     }
 
     private static boolean showOthers() {
@@ -104,9 +146,9 @@ public final class Emotes {
 
     // ───────────── your own ─────────────
 
-    /** Starts an emote (from the wheel); another one that plays stops. */
+    /** Starts an emote (from the wheel); another one that plays stops. A Hammer+ one does nothing without Hammer+. */
     public static void play(String id) {
-        if (!known(id) || !available()) return;
+        if (!unlocked(id)) return;
         own = new Playing(id, System.currentTimeMillis());
         wasMoving = true; // keys still held from before do not stop it – only a new move does
         Platform p = Hammer.platform();
@@ -226,7 +268,7 @@ public final class Emotes {
         });
     }
 
-    /** Once a second while a player with Hammer+ is near: what are they playing? */
+    /** Once a second while a player with Hammer Client is near: what are they playing? */
     private static void poll(Game g, long now) {
         if (busyPoll || now < nextPoll) return;
         Config c = Hammer.config();
@@ -239,7 +281,8 @@ public final class Emotes {
         List<String> ask = new ArrayList<>();
         for (String id : g.nearbyPlayers(48)) {
             if (ask.size() >= 40) break;
-            if (!id.equals(me) && Presence.plus(id)) ask.add(id);
+            // the free emotes are played without Hammer+ too: everyone with Hammer Client is worth asking about
+            if (!id.equals(me) && Presence.hammer(id)) ask.add(id);
         }
         if (ask.isEmpty()) {
             OTHERS.clear();
@@ -316,8 +359,22 @@ public final class Emotes {
 
     private static final float PI = (float) Math.PI;
 
+    /** The robot's poses, one after another: right arm x, z, left arm x, z, head turn, body turn. */
+    private static final float[][] ROBOT = {
+        {-1.57f, 0, 0, -0.04f, 0, 0},
+        {-1.57f, 0, -1.57f, 0, 0.55f, 0},
+        {-1.57f, 0, -1.57f, 0, 0.2f, 0.35f},
+        {0, 1.57f, -1.57f, 0, 0.3f, 0.35f},
+        {0, 1.57f, 0, -1.57f, 0, 0},
+        {-1.57f, 0, 0, -1.57f, -0.3f, -0.35f},
+        {-2.9f, 0, 0, -0.04f, -0.55f, 0}};
+
     private static float sin(double v) {
         return (float) Math.sin(v);
+    }
+
+    private static float cos(double v) {
+        return (float) Math.cos(v);
     }
 
     private static float smooth(float t) {
@@ -399,6 +456,198 @@ public final class Emotes {
                 arm(pose, LEFT_ARM, -0.6f * in, 0, 2.3f * in);
                 pose[HEAD] = 0.55f * in;
                 pose[HEAD + 1] = 0.5f * in;
+            }
+            case "nod" -> {
+                // "yes": the head nods three times, the upper body joins in a little
+                float n = 0.5f - 0.5f * cos(t * 2 * PI * 1.7);
+                pose[HEAD] = -0.08f + 0.5f * n;
+                pose[HEAD + 1] = 0;
+                pose[HEAD + 2] = 0;
+                pose[BEND] = 0.07f * n;
+            }
+            case "headshake" -> {
+                // "no": the head turns left and right, the shoulders a little against it
+                float s = sin(t * 2 * PI * 2.2);
+                pose[HEAD] = 0.12f;
+                pose[HEAD + 1] = 0.6f * s;
+                pose[HEAD + 2] = 0;
+                pose[BODY + 1] = -0.07f * s;
+            }
+            case "shrug" -> {
+                // "dunno": both hands out to the sides, palms up, with a little lift; the head tilted to one side
+                float pop = smooth((t - 0.05f) / 0.3f);
+                float lift = 0.12f * Math.max(0, sin((t - 0.35f) * 2 * PI * 1.1)) * pop;
+                arm(pose, RIGHT_ARM, -0.78f * pop, 0.4f * pop, (0.42f + lift) * pop);
+                arm(pose, LEFT_ARM, -0.78f * pop, -0.4f * pop, -(0.42f + lift) * pop);
+                pose[HEAD] = -0.06f;
+                pose[HEAD + 1] = 0;
+                pose[HEAD + 2] = 0.26f * pop;
+                pose[BEND] = -0.05f * pop;
+            }
+            case "floss" -> {
+                // the floss: both arms swing together from side to side, in front of the body and behind it in turn,
+                // and the hips go the other way
+                float s = sin(t * 2 * PI * 1.15);
+                arm(pose, RIGHT_ARM, -0.55f * s, 0, 0.72f * s);
+                arm(pose, LEFT_ARM, 0.55f * s, 0, 0.72f * s);
+                pose[RIGHT_LEG + 2] = -0.22f * s;
+                pose[LEFT_LEG + 2] = -0.22f * s;
+                pose[BODY + 1] = 0.12f * s;
+                pose[HEAD] = 0.06f * Math.abs(s);
+                pose[HEAD + 1] = -0.1f * s;
+            }
+            case "robot" -> {
+                // the robot: stiff moves that snap from one pose to the next, the head turning in steps
+                float f = t * 2.1f;
+                int k = (int) f;
+                float snap = smooth((f - k) / 0.28f);
+                float[] a = ROBOT[k % ROBOT.length];
+                float[] b = ROBOT[(k + 1) % ROBOT.length];
+                float[] m = new float[6];
+                for (int i = 0; i < 6; i++) m[i] = a[i] + (b[i] - a[i]) * snap;
+                arm(pose, RIGHT_ARM, m[0], 0, m[1]);
+                arm(pose, LEFT_ARM, m[2], 0, m[3]);
+                pose[BODY + 1] = m[5];
+                pose[HEAD] = 0;
+                pose[HEAD + 1] = m[4] + m[5];
+                pose[HEAD + 2] = 0;
+                pose[RIGHT_LEG] = 0;
+                pose[LEFT_LEG] = 0;
+            }
+            case "guitar" -> {
+                // air guitar: the left hand holds the neck out in front, the right one strums, the head bangs
+                float strum = sin(t * 2 * PI * 3.4);
+                float bang = Math.abs(sin(t * 2 * PI * 1.7));
+                arm(pose, LEFT_ARM, -1.15f, -0.6f, -0.12f);
+                arm(pose, RIGHT_ARM, -0.72f + 0.24f * strum, -0.62f, 0.12f);
+                pose[HEAD] = 0.02f + 0.4f * bang;
+                pose[HEAD + 1] = 0.12f;
+                pose[BEND] = -0.12f + 0.16f * bang;
+                pose[RIGHT_LEG] = -0.18f;
+                pose[LEFT_LEG] = 0.16f;
+            }
+            case "zombie" -> {
+                // a zombie: the arms stretched out in front, the head lolling to the side, shuffling on the spot
+                float step = sin(t * 2 * PI * 0.9);
+                float sway = sin(t * 2 * PI * 0.45);
+                arm(pose, RIGHT_ARM, -1.52f + 0.07f * step, 0.08f, 0.03f);
+                arm(pose, LEFT_ARM, -1.52f - 0.07f * step, -0.08f, -0.03f);
+                pose[HEAD] = 0.16f;
+                pose[HEAD + 1] = 0.18f * sway;
+                pose[HEAD + 2] = 0.3f + 0.06f * sway;
+                pose[BODY + 1] = 0.1f * sway;
+                pose[RIGHT_LEG] = 0.32f * step;
+                pose[LEFT_LEG] = -0.32f * step;
+                pose[BEND] = 0.08f;
+            }
+            case "salute" -> {
+                // a salute: the right hand snaps to the forehead and holds there, standing straight
+                float in = smooth(t / 0.28f);
+                arm(pose, RIGHT_ARM, -2.72f * in, -0.12f * in, -0.08f * in);
+                arm(pose, LEFT_ARM, 0, 0, -0.03f);
+                pose[HEAD] = (-0.08f + 0.04f * sin(t * 2 * PI * 0.8)) * in;
+                pose[HEAD + 1] = 0;
+                pose[HEAD + 2] = 0;
+                pose[RIGHT_LEG] = 0;
+                pose[LEFT_LEG] = 0;
+                pose[BEND] = -0.04f * in;
+            }
+            case "tpose" -> {
+                // the T-pose: the arms snap straight out to the sides, then the whole stiff figure turns slowly
+                float in = smooth(t / 0.2f);
+                float turn = 0.45f * sin((t - 0.3f) * 2 * PI * 0.33) * smooth((t - 0.3f) / 0.5f);
+                arm(pose, RIGHT_ARM, 0, 0, 1.5708f * in);
+                arm(pose, LEFT_ARM, 0, 0, -1.5708f * in);
+                pose[BODY + 1] = turn;
+                pose[HEAD] = 0;
+                pose[HEAD + 1] = turn;
+                pose[HEAD + 2] = 0;
+                pose[RIGHT_LEG] = 0;
+                pose[LEFT_LEG] = 0;
+            }
+            case "laugh" -> {
+                // laughing hard: leaning back with the hands on the belly, then bent over slapping the thigh – shaking
+                float shake = sin(t * 2 * PI * 6.5);
+                float fold = smooth((t - 1.25f) / 0.35f);
+                float slap = Math.abs(sin(t * 2 * PI * 2.4)) * fold;
+                pose[BEND] = -0.2f * (1 - fold) + 0.42f * fold + 0.035f * shake;
+                pose[HEAD] = -0.5f * (1 - fold) - 0.05f * fold + 0.07f * shake;
+                pose[HEAD + 1] = 0;
+                arm(pose, RIGHT_ARM, -0.55f * (1 - fold) + (0.1f - 0.45f * slap) * fold, -0.65f * (1 - fold) - 0.1f * fold, 0.1f);
+                arm(pose, LEFT_ARM, -0.55f, 0.65f, -0.1f);
+            }
+            case "cry" -> {
+                // crying: both hands over the eyes, the head down, the shoulders shaking with every sob
+                float sob = sin(t * 2 * PI * 3.4);
+                arm(pose, RIGHT_ARM, -2.1f + 0.07f * sob, -0.52f, 0);
+                arm(pose, LEFT_ARM, -2.1f + 0.07f * sob, 0.52f, 0);
+                pose[HEAD] = 0.42f + 0.05f * sob;
+                pose[HEAD + 1] = 0;
+                pose[HEAD + 2] = 0.06f * sin(t * 2 * PI * 0.7);
+                pose[BEND] = 0.16f + 0.03f * sob;
+            }
+            case "kick" -> {
+                // a karate kick: the fists up in a guard, the right leg kicks out high – twice
+                float k = t < 0.35f ? 0 : (float) Math.pow(Math.max(0, sin((t - 0.35f) * 2 * PI * 0.9)), 0.7);
+                float guard = smooth(t / 0.25f);
+                arm(pose, RIGHT_ARM, -1.25f * guard, -0.5f * guard, 0.08f);
+                arm(pose, LEFT_ARM, -1.35f * guard, 0.45f * guard, -0.08f);
+                pose[RIGHT_LEG] = -1.2f * k;
+                pose[RIGHT_LEG + 2] = 0.75f * k;
+                pose[LEFT_LEG] = 0;
+                pose[BODY + 1] = 0.22f * guard;
+                pose[BEND] = -0.22f * k;
+                pose[HEAD] = 0.2f * k;
+                pose[HEAD + 1] = -0.15f * guard;
+            }
+            case "think" -> {
+                // "hmm…": the right hand at the chin, the left arm across under it, the head tilted, a finger tapping
+                float tap = 0.05f * Math.max(0, sin(t * 2 * PI * 2.2));
+                arm(pose, RIGHT_ARM, -1.96f - tap, -0.72f, 0);
+                arm(pose, LEFT_ARM, -0.9f, 0.82f, 0);
+                pose[HEAD] = -0.14f;
+                pose[HEAD + 1] = -0.18f + 0.06f * sin(t * 2 * PI * 0.4);
+                pose[HEAD + 2] = 0.2f;
+            }
+            case "boxing" -> {
+                // boxing: the fists up by the chin, jabbing straight ahead in turn, the shoulders turning into each punch
+                float s = sin(t * 2 * PI * 1.3);
+                float right = s > 0 ? s * s : 0;
+                float left = s < 0 ? s * s : 0;
+                float guard = smooth(t / 0.25f);
+                arm(pose, RIGHT_ARM, (-1.3f - 0.32f * right) * guard, -0.5f * (1 - right) * guard, 0.08f);
+                arm(pose, LEFT_ARM, (-1.3f - 0.32f * left) * guard, 0.5f * (1 - left) * guard, -0.08f);
+                pose[BODY + 1] = 0.3f * (left - right);
+                pose[HEAD] = 0.12f;
+                pose[HEAD + 1] = 0.3f * (left - right);
+                pose[RIGHT_LEG] = 0.22f;
+                pose[LEFT_LEG] = -0.18f;
+                pose[BEND] = 0.06f + 0.03f * sin(t * 2 * PI * 2.6);
+            }
+            case "jacks" -> {
+                // jumping jacks: the arms swing from the sides up over the head while the legs open and close
+                float s = 0.5f - 0.5f * cos(t * 2 * PI * 1.4);
+                arm(pose, RIGHT_ARM, 0, 0, 0.12f + 2.75f * s);
+                arm(pose, LEFT_ARM, 0, 0, -(0.12f + 2.75f * s));
+                pose[RIGHT_LEG] = 0;
+                pose[LEFT_LEG] = 0;
+                pose[RIGHT_LEG + 2] = 0.34f * s;
+                pose[LEFT_LEG + 2] = -0.34f * s;
+                pose[HEAD] = -0.12f * s;
+                pose[HEAD + 1] = 0;
+            }
+            case "chicken" -> {
+                // the chicken dance: the hands tucked under the arms flapping like wings, the head pecking, the feet stepping
+                float flap = Math.max(0, sin(t * 2 * PI * 2.6));
+                float peck = Math.abs(sin(t * 2 * PI * 1.3));
+                float step = sin(t * 2 * PI * 1.3);
+                arm(pose, RIGHT_ARM, -0.25f, 0.2f, 0.25f + 0.6f * flap);
+                arm(pose, LEFT_ARM, -0.25f, -0.2f, -(0.25f + 0.6f * flap));
+                pose[HEAD] = -0.15f + 0.45f * peck;
+                pose[HEAD + 1] = 0;
+                pose[BEND] = 0.2f;
+                pose[RIGHT_LEG] = 0.25f * step;
+                pose[LEFT_LEG] = -0.25f * step;
             }
             default -> pose[WEIGHT] = 0;
         }

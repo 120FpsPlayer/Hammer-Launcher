@@ -9,7 +9,7 @@ public enum Keys {
     HUD("hud", -1),
     WAYPOINTS("waypoints", 66), // B
     FRIENDS("friends", -1),
-    EMOTES("emotes", 72); // H – hold for the emote wheel (Hammer+); G is the game's own quick actions since 1.21.6
+    EMOTES("emotes", 72); // H – hold for the emote wheel; G is the game's own quick actions since 1.21.6
 
     public final String id;
     public final int defaultKey;

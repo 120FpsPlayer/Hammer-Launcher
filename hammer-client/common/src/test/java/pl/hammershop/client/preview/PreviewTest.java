@@ -314,6 +314,9 @@ class PreviewTest {
             assertTrue(files.get("en_us").contains("hammerclient.key." + k.id), "the panel's text of key " + k.id);
             assertTrue(files.get("en_us").contains(k.binding()), "the game's Controls text of key " + k.id);
         }
+        // every emote has its name on the wheel, in both languages
+        for (String id : pl.hammershop.client.core.Emotes.IDS) assertTrue(files.get("en_us").contains("hammerclient.emote." + id), "the name of emote " + id);
+        for (String k : new String[] {"title", "hint", "pages", "release", "click", "stop", "locked", "more"}) assertTrue(files.get("en_us").contains("hammerclient.emotes." + k), k);
     }
 
     @Test
@@ -842,18 +845,83 @@ class PreviewTest {
                 assertNotEquals("emote." + id, Hammer.t("emote." + id), id + " has a name");
             }
 
-            // without Hammer+: the figures dance behind a lock, the way to Hammer+ in the middle
+            // without Hammer+: the free emotes play, the Hammer+ ones are darker, locked, marked „Hammer+”; the way to it below
+            // (1920×1080 at GUI scale 3: the middle of the wheel is about (320, 139), the slice at the bottom about (320, 221))
             cfg.plusActive = false;
-            shot("60-emotes-locked", new pl.hammershop.client.screens.EmotesScreen(), 1920, 1080, 3, true, 320, 184);
+            shot("60-emotes-locked", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 320, 139);
+            shot("60b-emotes-locked-hover", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 320, 221);
+            shot("60c-emotes-locked-page2", new pl.hammershop.client.screens.EmotesScreen(1), 1920, 1080, 3, true, 320, 139);
+            shot("60d-emotes-locked-free-hover", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 320, 57);
             pl.hammershop.client.core.Emotes.play("wave");
-            assertNull(pl.hammershop.client.core.Emotes.own(), "emotes are Hammer+");
+            assertNull(pl.hammershop.client.core.Emotes.own(), "a Hammer+ emote needs Hammer+");
+            for (String id : pl.hammershop.client.core.Emotes.FREE) {
+                pl.hammershop.client.core.Emotes.play(id);
+                assertEquals(id, pl.hammershop.client.core.Emotes.own().id(), "a free emote plays without Hammer+");
+                pl.hammershop.client.core.Emotes.stop();
+            }
+            platform.camera = 0;
+            // picking a Hammer+ one on the wheel (key 4: "wave" on the first page) only shows a note – the wheel stays open
+            var wheel = new pl.hammershop.client.screens.EmotesScreen(0);
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1 + 3, 0);
+            shot("60e-emotes-locked-note", wheel, 1920, 1080, 3, true, 320, 139);
+            assertEquals("wave", wheel.note());
+            assertNull(pl.hammershop.client.core.Emotes.own(), "nothing plays");
+            // key 1 plays the first free one ("nod") at once
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1, 0);
+            frame(wheel, 320, 139);
+            assertEquals("nod", pl.hammershop.client.core.Emotes.own().id());
+            pl.hammershop.client.core.Emotes.stop();
+            platform.camera = 0;
 
-            // with Hammer+: the wheel; pointing at an emote shows it in the middle (1920×1080 at GUI scale 3: "dance" is up and right)
+            // the pages: Q / E, the arrow keys and the mouse wheel (a whole notch – a touchpad's bits add up), going round
+            int pages = pl.hammershop.client.core.Emotes.pages();
+            var turning = new pl.hammershop.client.screens.EmotesScreen(0);
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_E, 0);
+            frame(turning, 320, 139);
+            assertEquals(1, turning.page());
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_LEFT, 0);
+            frame(turning, 320, 139);
+            assertEquals(0, turning.page());
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_Q, 0);
+            frame(turning, 320, 139);
+            assertEquals(pages - 1, turning.page(), "back from the first page: the last one");
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_RIGHT, 0);
+            frame(turning, 320, 139);
+            assertEquals(0, turning.page(), "on from the last page: the first one");
+            Hammer.input().scroll(-0.5);
+            frame(turning, 320, 139);
+            assertEquals(0, turning.page(), "half a notch does nothing yet");
+            Hammer.input().scroll(-0.5);
+            frame(turning, 320, 139);
+            assertEquals(1, turning.page(), "wheel down: the next page");
+            Hammer.input().scroll(1);
+            frame(turning, 320, 139);
+            assertEquals(0, turning.page(), "wheel up: the page before");
+            Hammer.input().scroll(-1);
+            frame(turning, 320, 139);
+            assertEquals(1, new pl.hammershop.client.screens.EmotesScreen().page(), "the wheel opens on the page shown last");
+            // keys 1–8 pick on the page shown: key 1 on the second page is its first emote (a Hammer+ one: the note)
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1, 0);
+            frame(turning, 320, 139);
+            assertEquals(pl.hammershop.client.core.Emotes.at(1, 0), turning.note());
+            assertNull(pl.hammershop.client.core.Emotes.own());
+
+            // with Hammer+: every emote plays; pointing at one lights its slice and its figure dances (the middle of the wheel
+            // is about (320, 148) here, the bottom slice about (320, 235), the one down and right about (381, 209))
             cfg.plusActive = true;
             cfg.plusUntil = 0;
-            shot("61-emotes", new pl.hammershop.client.screens.EmotesScreen(), 1920, 1080, 3, true, 320, 184);
-            shot("62-emotes-dance", new pl.hammershop.client.screens.EmotesScreen(), 1920, 1080, 3, true, 378, 125);
-            shot("62b-emotes-720p", new pl.hammershop.client.screens.EmotesScreen(), 1280, 720, 2, true, 320, 90);
+            shot("61-emotes", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 320, 148);
+            shot("62-emotes-dance", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 320, 235);
+            shot("62a-emotes-page2-floss", new pl.hammershop.client.screens.EmotesScreen(1), 1920, 1080, 3, true, 381, 209);
+            shot("62c-emotes-page3", new pl.hammershop.client.screens.EmotesScreen(2), 1920, 1080, 3, true, 381, 209);
+            shot("62b-emotes-720p", new pl.hammershop.client.screens.EmotesScreen(0), 1280, 720, 2, true, 320, 90);
+            shot("62d-emotes-480p", new pl.hammershop.client.screens.EmotesScreen(1), 854, 480, 2, true, 213, 60);
+            for (String id : pl.hammershop.client.core.Emotes.IDS) {
+                pl.hammershop.client.core.Emotes.play(id);
+                assertEquals(id, pl.hammershop.client.core.Emotes.own().id(), id + " plays with Hammer+");
+            }
+            pl.hammershop.client.core.Emotes.stop();
+            platform.camera = 0;
 
             // picking one plays it and turns the camera to the front – and back when it stops
             platform.camera = 0;
@@ -861,7 +929,7 @@ class PreviewTest {
             assertEquals("dance", pl.hammershop.client.core.Emotes.own().id());
             assertEquals(2, platform.camera, "the camera looks at you");
             assertTrue(pl.hammershop.client.core.Emotes.poseOf(null, true, pose) || pose[weight] == 0);
-            shot("63-emotes-playing", new pl.hammershop.client.screens.EmotesScreen(), 1920, 1080, 3, true, 320, 184);
+            shot("63-emotes-playing", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 320, 148);
             pl.hammershop.client.core.Emotes.stop();
             assertNull(pl.hammershop.client.core.Emotes.own());
             assertEquals(0, platform.camera, "and back to first person");
@@ -882,11 +950,33 @@ class PreviewTest {
             Modules.emotes.setEnabled(false);
             assertNull(pl.hammershop.client.core.Emotes.of(other, false), "the player turned the emotes off");
             Modules.emotes.setEnabled(true);
+            // the newer emotes (free and Hammer+) come through too
+            pl.hammershop.client.core.Emotes.accept(java.util.List.of(other, quiet), "{\"emotes\":{\"" + other + "\":{\"emote\":\"shrug\",\"ago\":100},\"" + quiet + "\":{\"emote\":\"floss\",\"ago\":100}}}", now);
+            assertEquals("shrug", pl.hammershop.client.core.Emotes.of(other, false).id());
+            assertEquals("floss", pl.hammershop.client.core.Emotes.of(quiet, false).id());
+
+            // whom the wheel asks about: everyone with Hammer Client ("h"), not only those with Hammer+ ("p")
+            cfg.api = "https://hammer.invalid/api/launcher";
+            pl.hammershop.client.core.Presence.clear();
+            String plain = "efefefefefef4efefefefefefefefefe";
+            pl.hammershop.client.core.Presence.accept(java.util.List.of(other, quiet, plain), "{\"players\":{\"" + other + "\":\"h\",\"" + quiet + "\":\"p\"}}");
+            assertTrue(pl.hammershop.client.core.Presence.hammer(other) && !pl.hammershop.client.core.Presence.plus(other), "Hammer Client without Hammer+");
+            assertTrue(pl.hammershop.client.core.Presence.hammer(quiet) && pl.hammershop.client.core.Presence.plus(quiet), "with Hammer+");
+            assertFalse(pl.hammershop.client.core.Presence.hammer(plain), "no Hammer Client");
+            assertFalse(pl.hammershop.client.core.Presence.hammer("abababababab1abababababababababa"), "not a real (online) account");
         } finally {
             cfg.plusActive = false;
+            cfg.api = "";
             platform.inWorld = wasInWorld;
             pl.hammershop.client.core.Emotes.clear();
+            pl.hammershop.client.core.Presence.clear();
         }
+    }
+
+    /** One frame of a screen (its keys and clicks are handled), nothing saved. */
+    static void frame(UiScreen screen, float mouseX, float mouseY) {
+        Java2DGfx g = new Java2DGfx(1920, 1080, 3);
+        assertTrue(Hammer.renderScreen(screen, g, mouseX, mouseY));
     }
 
     private static pl.hammershop.client.api.Platform.KeyBind bind(String id) {

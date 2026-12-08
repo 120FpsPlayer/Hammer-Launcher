@@ -32,16 +32,17 @@
  *                         Hammer Client now: "h", or "p" when their Hammer+ is running. The mod draws the H / H+ badge
  *                         in front of their names in the player list (Tab) from it.
  *   POST emote            header X-Hammer-Session (the community session, src/web/launcherSession.js), { emote: "<id>" |
- *                         null } → { ok: true } – Emotki (Hammer+): the player of that account starts an emote (EMOTES)
- *                         in Hammer Client, or stops it (null). Starting one needs the account's Hammer+ running (403
- *                         otherwise – the same check as the "p" of PUT presence), stopping always works; 401 without a
- *                         valid session, 400 for an unknown id, 429 for more than one change (a start or a stop) per
- *                         EMOTE_GAP_MS per account, or 120 a minute per address. Sending one again starts it again.
- *                         Kept in memory only, for EMOTE_MS – never written down.
+ *                         null } → { ok: true } – Emotki: the player of that account starts an emote (EMOTES) in Hammer
+ *                         Client, or stops it (null). A free one (FREE_EMOTES) needs only the valid session; any other
+ *                         needs the account's Hammer+ running (403 otherwise – the same check as the "p" of PUT
+ *                         presence); stopping always works. 401 without a valid session, 400 for an unknown id, 429 for
+ *                         more than one change (a start or a stop) per EMOTE_GAP_MS per account, or 120 a minute per
+ *                         address. Sending one again starts it again. Kept in memory only, for EMOTE_MS – never written down.
  *   GET emotes?uuids=a,b  { now, emotes: { "<uuid>": { emote, ago } } } – public, at most 100 accounts (with or without
  *                         dashes – answered under the spelling asked for); only accounts whose emote started at most
  *                         EMOTE_MS ago, `ago` = milliseconds since it started. Hammer Client asks about once a second
- *                         while a Hammer+ player is near: not counted in the general limit, 300 a minute per address.
+ *                         while a Hammer Client player is near: not counted in the general limit, 300 a minute per
+ *                         address. An older Hammer Client skips the ids it does not know.
  *   PUT playing           { session: "<random id>", playing: true | false } → { ok } – public. A launcher (2.11.3+) says
  *                         "a game is running here" every two minutes while one runs, and false when it ends. `session`
  *                         is a random id made for that one game session – no account, no name. Kept in memory for five
@@ -304,9 +305,18 @@ function announce(mc, address, now = Date.now()) {
 
 const isPresent = (mc, now = Date.now()) => (present.get(mc)?.until ?? 0) > now;
 
-// ── Emotki (Hammer+): the emote each account's player shows right now – account → { emote, at }. Only in memory. ──
-/** The emotes Hammer Client has (its emote wheel says the same). */
-const EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab']);
+// ── Emotki: the emote each account's player shows right now – account → { emote, at }. Only in memory. ──
+/** The emotes every Hammer Client player may start – no Hammer+ needed (Emotes.FREE in the mod says the same). */
+const FREE_EMOTES = Object.freeze(['nod', 'headshake', 'shrug']);
+/**
+ * Every emote Hammer Client has, in the order of its wheel (Emotes.IDS in the mod): the free ones, the first eight of
+ * Hammer+ (all an older Hammer Client knows), then the newer Hammer+ ones.
+ */
+const EMOTES = Object.freeze([
+  ...FREE_EMOTES,
+  'wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab',
+  'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken',
+]);
 const EMOTE_MS = 10_000; // an emote is shown to others for at most this long after it started
 const EMOTE_GAP_MS = 1200; // one change (start or stop) per account this often
 const EMOTE_LIMIT = 1024;
@@ -341,7 +351,7 @@ function emoteOf(mc, now = Date.now()) {
 
 /**
  * POST emote / GET emotes. Before the general per-address limit: Hammer Client asks about once a second while a
- * Hammer+ player is near, and two players at home share an address – these two have their own limits.
+ * Hammer Client player is near, and two players at home share an address – these two have their own limits.
  */
 async function emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf }) {
   if (!ROUTES[route].includes(method)) return fail(res, 405, 'Niedozwolona metoda');
@@ -367,8 +377,9 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
   if (!Object.hasOwn(body, 'emote')) return fail(res, 400, 'Brakuje pola „emote” – id emotki albo null, żeby ją zatrzymać.');
   const emote = body.emote;
   if (emote !== null && !EMOTES.includes(emote)) return fail(res, 400, `Nieznana emotka. Do wyboru: ${EMOTES.join(', ')} – albo null, żeby ją zatrzymać.`);
-  // Stopping is always allowed (Hammer+ may have run out in the middle of one); starting one needs Hammer+ running.
-  if (emote !== null && !plusOf(who.mc)) return fail(res, 403, 'Emotki są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+  // Stopping is always allowed (Hammer+ may have run out in the middle of one); a free emote needs only the session,
+  // any other one Hammer+ running.
+  if (emote !== null && !FREE_EMOTES.includes(emote) && !plusOf(who.mc)) return fail(res, 403, 'Emotki są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
   if (!setEmote(who.mc, emote)) return fail(res, 429, SLOW_DOWN);
   return send(res, 200, { ok: true }, { 'cache-control': 'no-store' });
 }
@@ -676,4 +687,4 @@ function join(req, res, url, { send }) {
   return send(res, 200, joinHtml(url), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': joinCsp() });
 }
 
-module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, EMOTES, EMOTE_MS, EMOTE_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };
+module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, EMOTES, FREE_EMOTES, EMOTE_MS, EMOTE_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };

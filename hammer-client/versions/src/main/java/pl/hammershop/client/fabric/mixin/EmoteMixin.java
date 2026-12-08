@@ -19,7 +19,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.LivingEntity;
 //#endif
 
-/** Emotki (Hammer+): once the game has posed a player's model, the emote that player plays goes on top. */
+/** Emotki: once the game has posed a player's model, the emote that player plays goes on top. */
 @Mixin(PlayerModel.class)
 public abstract class EmoteMixin {
     //#if MC >= 1.21.9

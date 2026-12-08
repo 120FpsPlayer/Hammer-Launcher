@@ -4,7 +4,8 @@ import pl.hammershop.client.module.Module;
 import pl.hammershop.client.module.Setting;
 
 /**
- * Emotki (Hammer+): hold the emote key (H) for the wheel, point at an emote, let go – the player waves, dances, claps…
+ * Emotki: hold the emote key (H) for the wheel, point at an emote, let go – the player nods, waves, dances, flosses… (a few
+ * for everyone, the rest with Hammer+; the mouse wheel turns the pages).
  * Players with Hammer Client around see it too. The camera turns to the front for the emote (and back after it).
  */
 public final class EmotesModule extends Module {
