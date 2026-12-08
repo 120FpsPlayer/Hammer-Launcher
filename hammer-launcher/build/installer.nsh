@@ -24,6 +24,9 @@
 ; that key with its first sign-in, so the friend who invited them gets their day of Hammer+ by itself, from any network
 ; (src/main/referral.js). Not during an update: the launcher's updater runs an installer without a key.
 !macro customInstall
+  ; Ustawienia → Aplikacje / Programy i funkcje: who to ask (the author, help, links come from package.json) – on every
+  ; install and update, since an update writes the uninstall entry afresh
+  WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "Contact" "120FpsPlayer – hammerclient.com/kontakt"
   ${ifNot} ${isUpdated}
     CreateDirectory "$APPDATA\.hammer-launcher"
     ClearErrors

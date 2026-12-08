@@ -2,9 +2,13 @@
   "name": "hammer-launcher",
   "productName": "Hammer Launcher",
   "version": "1.0.2",
-  "description": "Launcher Minecrafta od HammerShop – instancje, mody z Modrinth, optymalizacja i logowanie Microsoft.",
+  "description": "Hammer Launcher – launcher Minecrafta z Hammer Client. Pomoc i kontakt: hammerclient.com",
   "main": "src/main/main.js",
-  "author": "HammerShop",
+  "author": {
+    "name": "120FpsPlayer",
+    "url": "https://hammerclient.com"
+  },
+  "homepage": "https://hammerclient.com",
   "license": "MIT",
   "private": true,
   "scripts": {
@@ -37,7 +41,7 @@
   "build": {
     "appId": "pl.hammershop.launcher",
     "productName": "Hammer Launcher",
-    "copyright": "HammerShop",
+    "copyright": "© 2026 120FpsPlayer · hammerclient.com",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -90,7 +94,11 @@
       "installerLanguages": [
         "pl_PL"
       ],
-      "artifactName": "Hammer-Launcher-Setup-${version}.${ext}"
+      "artifactName": "Hammer-Launcher-Setup-${version}.${ext}",
+      "uninstallUrlHelp": "https://hammerclient.com/pomoc",
+      "uninstallUrlInfoAbout": "https://hammerclient.com",
+      "uninstallUrlUpdateInfo": "https://hammerclient.com/aktualnosci",
+      "uninstallUrlReadme": "https://hammerclient.com/funkcje"
     },
     "linux": {
       "icon": "build/icon.png",
