@@ -6,7 +6,10 @@
  *
  *   node tools/render-partner-banners.js [out dir]   → data/partner-banners/hammer-launcher-banner-<size>[@2x].png
  *
- * Sizes: 728×90, 468×60, 300×250, 970×250, each also at 2× for sharp screens. The texts are the website's own claims
+ * Sizes: 728×90, 468×60, 300×250, 970×250, each also at 2× for sharp screens – and the universal 1600×600
+ * (hammer-launcher-banner-uniwersalny-1600x600.png) for sites that crop the picture to their own card (CSS
+ * object-fit: cover): everything that matters sits in the middle (SAFE), the glow and embers run to the edges, so any
+ * card from 16:9 to 4:1 shows all of it; the top-right corner stays clear of text for a site's own badge. The texts are the website's own claims
  * (web/pages/start.html). It prints OVERFLOW / OVERLAP when a text leaves the banner or runs into another one.
  * Needs Playwright (Chromium) like render-promo-banner.js; the hammer is assets/brand/logo-launcher-mark.png.
  * Icons: Font Awesome Free (CC BY 4.0). Font: Montserrat (OFL).
@@ -82,6 +85,8 @@ html,body{background:transparent}
 .chip{display:inline-flex;align-items:center;gap:6px;font-weight:800;white-space:nowrap;color:#ffe6c2;border-radius:999px;
   background:rgba(255,160,70,.10);box-shadow:inset 0 0 0 1px rgba(255,180,100,.35)}
 .chip i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#ffb04a;box-shadow:0 0 6px #ff9a2a}
+.b.full{border-radius:0;box-shadow:none}
+.b.full::after{display:none}
 .free{position:absolute;font-weight:900;text-transform:uppercase;color:#2a1404;letter-spacing:.06em;border-radius:6px;
   background:linear-gradient(180deg,#fff0c8,#ffc46a);box-shadow:0 0 12px rgba(255,170,60,.6);transform:rotate(-6deg)}
 `;
@@ -142,22 +147,37 @@ const LAYOUTS = {
       <div class="url" style="font-size:15px">hammer<span>client</span>.com</div>
       <div style="font-weight:700;font-size:10.5px;color:#c99a6a;letter-spacing:.08em">WINDOWS 10 I 11</div>
     </div>`,
+  // 1600×600 universal: the content in SAFE (x 267–1333, y 100–500), the card crops the rest
+  '1600x600': (w, h) => `
+    <div class="halo" style="${at({ left: 285, top: 110, width: 380, height: 380 })}"></div>
+    <img class="hammer" src="file://${MARK}" style="${at({ left: 290, top: 112, width: 370, height: 370 })}">
+    <div style="${at({ position: 'absolute', left: 676, top: 124 })}">
+      <div class="tag" style="font-size:19px;letter-spacing:.26em;margin-bottom:22px">Darmowy launcher Minecrafta</div>
+      <div class="wm" style="font-size:104px;line-height:.9"><span class="w">HAMMER</span><br><span class="og"><span class="o">LAUNCHER</span></span></div>
+      <div style="display:flex;align-items:center;gap:18px;margin-top:24px">
+        <div class="cta" style="font-size:22px;height:58px;padding:0 28px">${DOWNLOAD}Pobierz za darmo</div>
+        <div class="url" style="font-size:24px">hammer<span>client</span>.com</div>
+      </div>
+    </div>`,
 };
 
-const GLOW_X = { '728x90': '9%', '468x60': '8%', '300x250': '50%', '970x250': '17%' };
-const RAD = { '728x90': 10, '468x60': 8, '300x250': 14, '970x250': 16 };
+const GLOW_X = { '728x90': '9%', '468x60': '8%', '300x250': '50%', '970x250': '17%', '1600x600': '30%' };
+const RAD = { '728x90': 10, '468x60': 8, '300x250': 14, '970x250': 16, '1600x600': 0 };
+/** The universal banner: what any card from 16:9 to 4:1 keeps (CSS object-fit: cover), and a corner left for a site's badge. */
+const SAFE = { '1600x600': { left: 267, right: 1333, top: 100, bottom: 500, corner: { left: 1240, bottom: 200 } } };
+const fileName = (name) => (SAFE[name] ? `hammer-launcher-banner-uniwersalny-${name}` : `hammer-launcher-banner-${name}`);
 
 (async () => {
   const browser = await chromium.launch();
   for (const [name, layout] of Object.entries(LAYOUTS)) {
     const [w, h] = name.split('x').map(Number);
     const html = `<!doctype html><html><head><meta charset="utf-8"><style>${BASE}</style></head><body>
-      <div class="b" style="width:${w}px;height:${h}px;--gx:${GLOW_X[name]};--rad:${RAD[name]}px">
-        <div class="rays"></div>${embers(w, h, Math.round((w * h) / 900) + 12, w * 7 + h)}${layout(w, h)}
+      <div class="b${SAFE[name] ? ' full' : ''}" style="width:${w}px;height:${h}px;--gx:${GLOW_X[name]};--rad:${RAD[name]}px">
+        <div class="rays"></div>${embers(w, h, Math.min(Math.round((w * h) / 900) + 12, 320), w * 7 + h)}${layout(w, h)}
       </div></body></html>`;
     const file = path.join(OUT, `page-${name}.html`);
     fs.writeFileSync(file, html);
-    for (const scale of [1, 2]) {
+    for (const scale of SAFE[name] ? [1] : [1, 2]) {
       const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
       await page.goto('file://' + file);
       await page.evaluate(() => document.fonts.ready);
@@ -167,7 +187,18 @@ const RAD = { '728x90': 10, '468x60': 8, '300x250': 14, '970x250': 16 };
       if (over.length) console.log(name, 'OVERFLOW', over);
       const hits = await page.evaluate(() => { const els = [...document.querySelectorAll('.wm,.tag,.cta,.url,.chip,.free')]; const box = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); }; const out = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { if (els[i].contains(els[j]) || els[j].contains(els[i])) continue; const a = box(els[i]), b = box(els[j]); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(els[i].textContent.trim().slice(0, 18) + ' × ' + els[j].textContent.trim().slice(0, 18)); } return out; });
       if (hits.length) console.log(name, 'OVERLAP', hits);
-      await page.locator('.b').screenshot({ path: path.join(OUT, `hammer-launcher-banner-${name}${scale === 2 ? '@2x' : ''}.png`), omitBackground: true });
+      if (SAFE[name]) {
+        const out = await page.evaluate((safe) => [...document.querySelectorAll('.wm,.tag,.cta,.url,img.hammer')].map((e) => {
+          const g = document.createRange();
+          g.selectNodeContents(e);
+          // a text: each of its lines on its own (the wide second line may pass under the corner, the first may not)
+          const rects = e.tagName === 'IMG' ? [e.getBoundingClientRect()] : [...g.getClientRects()].filter((r) => r.width > 1);
+          const bad = rects.find((r) => r.left < safe.left || r.right > safe.right || r.top < safe.top || r.bottom > safe.bottom || (e.tagName !== 'IMG' && r.right > safe.corner.left && r.top < safe.corner.bottom));
+          return bad ? `${(e.textContent || 'młotek').trim().slice(0, 20)} ${Math.round(bad.left)},${Math.round(bad.top)}–${Math.round(bad.right)},${Math.round(bad.bottom)}` : null;
+        }).filter(Boolean), SAFE[name]);
+        if (out.length) console.log(name, 'OUTSIDE SAFE', out);
+      }
+      await page.locator('.b').screenshot({ path: path.join(OUT, `${fileName(name)}${scale === 2 ? '@2x' : ''}.png`), omitBackground: true });
       await page.close();
     }
     fs.rmSync(file);
