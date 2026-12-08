@@ -2,7 +2,7 @@
 
 Mod do Minecrafta (Fabric) od HammerShop: własne menu, panel modułów i HUD w grze – w stylu Lunar Client i Feather Client. **Hammer Launcher** instaluje go sam w instancjach Fabric i Quilt.
 
-Działa na Minecrafcie **od 1.21 do 26.3** (wszystkie wydania pomiędzy) oraz na **26.4-rc-1** – wersji testowej (release candidate) nadchodzącego 26.4.
+Działa na Minecrafcie **od 1.21 do 26.4** (wszystkie wydania pomiędzy).
 
 ## Co jest w środku
 
@@ -91,7 +91,7 @@ Przed kompilacją mały preprocesor (w `build.gradle`) zostawia właściwe linie
 
 Dodanie nowej wersji gry: wpis w `versions/targets.json`, kompilacja, poprawienie miejsc, które kompilator wskaże (nowy warunek `//#if`).
 
-**Wersja testowa** (snapshot, pre-release, release candidate) to zwykły wpis w `targets.json` z jej nazwą od Mojanga, np. `"minecraft": "26.4-rc-1"`, `"supports": ["26.4-rc-1"]`, zakres `">=26.4- <26.5-"` (myślnik na końcu obejmuje też wersje testowe). W warunkach `//#if` liczy się jak wydanie, do którego prowadzi: `26.4-rc-1` = `26.4`, więc piszemy `//#if MC >= 26.4`. Jar jest tylko dla tej jednej wersji testowej – launcher daje go wyłącznie instancjom z dokładnie tą wersją gry. Gdy Mojang wyda 26.4, wpis zmienia się na `"minecraft": "26.4"` z Fabric API dla wydania (warunki `//#if` zostają), a jeśli wydanie nic nie zmieniło, można zostawić w `supports` obie wersje.
+**Wersja testowa** (snapshot, pre-release, release candidate) to zwykły wpis w `targets.json` z jej nazwą od Mojanga, np. `"minecraft": "26.4-rc-1"`, `"supports": ["26.4-rc-1"]`, zakres `">=26.4- <26.5-"` (myślnik na końcu obejmuje też wersje testowe). W warunkach `//#if` liczy się jak wydanie, do którego prowadzi: `26.4-rc-1` = `26.4`, więc piszemy `//#if MC >= 26.4`. Jar jest tylko dla tej jednej wersji testowej – launcher daje go wyłącznie instancjom z dokładnie tą wersją gry. Gdy Mojang wyda wersję, wpis zmienia się na wydanie z Fabric API dla wydania (warunki `//#if` zostają) – tak było z 26.4: `26.4-rc-1` → `26.4` z Fabric API `0.169.2+26.4`, bez zmian w kodzie.
 
 26.4 zmieniło więcej niż nazwy: tekstury z obrazów robi się przez `TextureResources` + `ExternalTextureProvider` (nie ma już `DynamicTexture`), ekrany i HUD dostają przy rysowaniu tylko `GuiGraphicsExtractor` (bez myszy i `DeltaTracker`), a `MouseHandler` nie mówi już, czy przycisk myszy jest wciśnięty (śledzi to `MouseMixin`). Na komputerze bez karty graficznej (np. test w GitHub Actions z lavapipe) 26.4 rysuje przez procesorowy Vulkan dopiero z `-Drenderpearl.vulkan.allowcpudevice=true`.
 

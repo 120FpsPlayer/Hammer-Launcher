@@ -40,7 +40,7 @@ T = {
     'news.1': ('11 nowych modułów HUD: wykres FPS, XP, portal…', '11 new HUD modules: FPS graph, XP, portal…'),
     'news.2': ('Waypointy, ping w liczbach w Tab, godzina na czacie', 'Waypoints, ping numbers in Tab, the time in chat'),
     'news.3': ('Hammer+: ruchome peleryny, skrzydła, aureola, czapki', 'Hammer+: moving capes, wings, a halo, hats'),
-    'news.4': ('Działa od Minecrafta 1.21 do 26.4 RC', 'Works from Minecraft 1.21 to 26.4 RC'),
+    'news.4': ('Działa od Minecrafta 1.21 do 26.4', 'Works from Minecraft 1.21 to 26.4'),
     'tip.0': ('%s otwiera panel modułów Hammer.', '%s opens the Hammer module panel.'),
     'tip.1': ('Przytrzymaj %s, aby przybliżyć. Kółko myszy zmienia zoom.', 'Hold %s to zoom in. The mouse wheel changes the zoom.'),
     'tip.2': ('W edytorze HUD kliknij moduł – każdy ma własny rozmiar (- / +).', 'In the HUD editor click a module – each one has its own size (- / +).'),

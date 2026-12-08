@@ -80,7 +80,7 @@ jobs:
           fi
 
   mod:
-    name: Hammer Client (mod Fabric, Minecraft 1.21 – 26.3)
+    name: Hammer Client (mod Fabric, Minecraft 1.21 – 26.4)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:

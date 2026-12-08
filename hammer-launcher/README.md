@@ -26,7 +26,7 @@ Launcher Minecrafta: Java Edition od **HammerShop**. Interfejs jest po polsku, a
 - **Napraw instancję** (menu instancji): przy następnym starcie launcher instaluje loader od nowa i sprawdza wszystkie pliki gry. Światy, mody i ustawienia zostają.
 - **Sieci z serwerem proxy.** Gdy system ma ustawione `HTTPS_PROXY` / `HTTP_PROXY` (szkoła, firma), launcher pobiera przez proxy – bez tego wyglądałby na „brak internetu”.
 - **Konta Microsoft.** Logowanie przez oficjalne okno Microsoftu. Tokeny są szyfrowane przez system (Windows DPAPI / pęk kluczy), a hasła launcher nigdy nie widzi.
-- **Hammer Client – menu w grze jak w Lunar Client.** W instancjach Fabric i Quilt launcher sam dodaje nasz mod – dla każdej wersji Minecrafta od 1.21 do 26.3 oraz dla wersji testowej 26.4-rc-1 (widać ją po zaznaczeniu *pokaż snapshoty*) ma osobny plik i wybiera właściwy (zmienisz wersję gry w instancji – launcher podmieni mod i dopasuje pozostałe, patrz [Nowa wersja Minecrafta w instancji](#nowa-wersja-minecrafta-w-instancji)):
+- **Hammer Client – menu w grze jak w Lunar Client.** W instancjach Fabric i Quilt launcher sam dodaje nasz mod – dla każdej wersji Minecrafta od 1.21 do 26.4 ma osobny plik i wybiera właściwy (zmienisz wersję gry w instancji – launcher podmieni mod i dopasuje pozostałe, patrz [Nowa wersja Minecrafta w instancji](#nowa-wersja-minecrafta-w-instancji)):
   - własne menu główne,
   - panel modułów pod prawym Shiftem: 65 modułów z własnymi ustawieniami, profile, kolor akcentu,
   - HUD z edytorem (FPS i wykres FPS, CPS, klawisze, koordynaty, kompas, pancerz, efekty, cel z paskiem życia, licznik przedmiotów, przedmiot w ręce, doświadczenie, ping, TPS, gracze online…) – w edytorze przesuniesz i zmniejszysz też scoreboard i pasek bossa z gry,
