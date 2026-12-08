@@ -24,7 +24,8 @@ function grantReply(code, record) {
       `\`\`\`\n${code}\n\`\`\`\n` +
       '**Wiadomość dla klienta** (skopiuj razem z kodem):\n' +
       '> Wpisz ten kod w Hammer Launcherze: **Hammer+** → **„Mam kod”**.\n' +
-      `> Kod działa tylko na koncie Minecraft \`${record.nick}\`.`,
+      `> Kod działa tylko na koncie Minecraft \`${record.nick}\`.\n` +
+      `> Ranga 💎 Hammer+ na naszym Discordzie przyjdzie sama, ${record.exp === 0 ? 'na zawsze' : 'na czas działania kodu'} – wystarczy, że przy wklejaniu kodu aplikacja Discord jest włączona na komputerze (Hammer Launcher 1.0.3 lub nowszy).`,
     embeds: [
       embed(COLORS.success)
         .addFields(

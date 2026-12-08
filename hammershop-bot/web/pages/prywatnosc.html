@@ -80,6 +80,7 @@
           <li><b>Chmura Hammer+</b> (domyślnie wyłączona): zapisuje wygląd launchera, pelerynę, kosmetyki, nazwy instancji, listy serwerów i&nbsp;układ HUD – tylko to, co sam do niej wyślesz.</li>
           <li><b>Zgłoszenie błędu</b>: treść, rodzaj, opcjonalnie nazwa z&nbsp;Discorda, wersja launchera, instancja (wersja Minecrafta i&nbsp;loader), nick i&nbsp;UUID Minecraft oraz dane systemu (wersja Windows, procesor, RAM, karta graficzna, ustawienie pamięci, rodzaj Javy). <b>Logi</b> tylko wtedy, gdy zaznaczysz to pole – tokeny usuwamy z&nbsp;nich automatycznie. Zgłoszenie trafia do ticketu na naszym Discordzie.</li>
           <li><b>Discord Rich Presence</b> (możesz wyłączyć w&nbsp;ustawieniach): pokazuje na Twoim profilu Discord, w&nbsp;jaką wersję grasz – bez nicku i&nbsp;serwera. Działa lokalnie, przez aplikację Discord.</li>
+          <li><b>Ranga 💎 Hammer+ na Discordzie</b>: gdy w&nbsp;launcherze jest działający kod Hammer+, launcher pyta aplikację Discord na Twoim komputerze o&nbsp;ID zalogowanego konta i&nbsp;wysyła je nam razem z&nbsp;kodem – po wklejeniu kodu, przy starcie i&nbsp;co kilka godzin. Zapisujemy identyfikator kodu, UUID Minecraft, datę ważności kodu, ID Discorda i&nbsp;datę ostatniego zgłoszenia, żeby dać Ci rangę na czas działania kodu. Gdy usuniesz kod z&nbsp;launchera, ranga znika; znika też, gdy launcher nie zgłosi kodu przez 30 dni (wraca przy następnym uruchomieniu).</li>
           <li><b>Usługi, z&nbsp;których launcher korzysta bezpośrednio</b>: Microsoft i&nbsp;Mojang (logowanie, pliki gry, skiny), Modrinth (mody), Fabric, Forge i&nbsp;NeoForge (loadery). Gdy sam wybierzesz „Wyślij logi” albo „Udostępnij zrzut”, plik trafia do mclo.gs albo Litterbox (catbox.moe – link działa 72 godziny).</li>
         </ul>
         <p>Podstawa prawna: umowa (art. 6 ust. 1 lit. b RODO), a&nbsp;przy funkcjach, które włączasz sam – Twoja zgoda (lit. a), którą możesz wycofać, wyłączając funkcję.</p>
@@ -148,6 +149,7 @@
           <li>Konto na stronie (dane z&nbsp;Discorda) – do czasu, aż poprosisz o&nbsp;usunięcie. Sesja – 30 dni.</li>
           <li>Zamówienia Hammer+ – przez czas potrzebny do obsługi reklamacji i&nbsp;rozliczeń, co najmniej tyle, ile wymagają przepisy podatkowe (5 lat od końca roku zakupu).</li>
           <li>Wiadomości z&nbsp;formularza – do 300 ostatnich; zgłoszenia błędów – do 500 ostatnich.</li>
+          <li>Kody Hammer+ zgłoszone przez launcher (dla rangi na Discordzie) – do końca ważności kodu, usunięcia go z&nbsp;launchera albo 30 dni bez zgłoszenia.</li>
           <li>Wyniki FPS, zrzuty, peleryny, chmura Hammer+, znajomi, połączenia kont Minecraft z&nbsp;Discordem i&nbsp;profil (z&nbsp;czasem gry) – dopóki ich nie usuniesz albo nie poprosisz o&nbsp;usunięcie. Konkursy (zgłoszenia, głosy, zwycięzcy) – do 50 ostatnich.</li>
           <li>Adresy IP – najdłużej 24 godziny w&nbsp;pamięci; skróty IP przy zaproszeniach – 7 dni.</li>
           <li>Kopie zapasowe danych strony nadpisujemy na bieżąco; kopie sprzed większych zmian usuwamy, gdy nie są już potrzebne.</li>
@@ -175,6 +177,7 @@
           <li><b>Discord sign-in</b> (scopes identify and guilds.join): Discord ID, username, display name, avatar and sign-in dates. We never get your e-mail or password.</li>
           <li><b>Hammer+ purchases</b>: payments by Stripe (we never see card data); we keep the order, the e-mail entered at Stripe, and the Minecraft nickname and UUID the code is for.</li>
           <li><b>Launcher</b>: Microsoft sign-in tokens stay encrypted on your computer. No automatic telemetry. FPS results, screenshots and logs are sent only when you choose to, and you can delete them.</li>
+          <li><b>💎 Hammer+ role on Discord</b>: while a Hammer+ code is in the launcher, the launcher asks the Discord app on your computer for the signed-in account's ID and sends it to us with the code, so that account gets the role for as long as the code runs. Removing the code from the launcher removes the role.</li>
           <li><b>TikTok</b>: our TikTok developer app is used only to publish videos to the official Hammer Launcher TikTok account, which we own. We store that account's access token, basic profile (name, avatar) and our own posts' details. We do not log in players with TikTok and do not collect data about other TikTok users.</li>
           <li><b>Processors</b>: WispByte (hosting), Cloudflare, Discord, Stripe, Google (Gmail), Microsoft/Mojang, AI model providers (Groq, Anthropic) for the ticket assistant, and TikTok.</li>
           <li><b>Cookies</b>: only strictly necessary ones (session, sign-in, referral, download).</li>

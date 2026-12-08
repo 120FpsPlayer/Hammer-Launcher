@@ -380,7 +380,7 @@ if (!app.requestSingleInstanceLock()) {
         return findDownloadKey({ note: path.join(root, 'installer.txt'), downloads });
       },
       // What friends see in Discord follows the launcher's language as well.
-      presence: { set: (a, opts) => (services?.settings.get().discordRpc ? presence.set({ ...a, state: T(a.state), ...(a.buttons ? { buttons: a.buttons.map((b) => ({ ...b, label: T(b.label).slice(0, 32) })) } : {}) }, opts) : null), clear: () => presence.clear() },
+      presence: { set: (a, opts) => (services?.settings.get().discordRpc ? presence.set({ ...a, state: T(a.state), ...(a.buttons ? { buttons: a.buttons.map((b) => ({ ...b, label: T(b.label).slice(0, 32) })) } : {}) }, opts) : null), clear: () => presence.clear(), whoami: () => presence.whoami() },
       medalRunning: () => medalRunning(),
       gpuInfo: () => gpu,
       // The main monitor (the game opens there): the graphics presets' frame limit follows its refresh rate.
@@ -712,6 +712,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('plus:renew', () => s().plus.renew());
     handle('plus:activate', (code) => s().plus.activate(code));
     handle('plus:remove', () => s().plus.remove());
+    handle('plus:role', (check) => s().plus.role(check === true));
     // (await: readText answers at once in older Electron and with a promise in newer ones)
     handle('plus:paste', async () => String((await clipboard.readText()) ?? '').trim().slice(0, 2000));
     handle('plus:capes', () => s().plus.capes());

@@ -20,7 +20,10 @@ AI panel („Jarvis”) begins with nothing else.
   the Skórka page; emotes – 3 free for everyone (Tak, Nie, Nie wiem) and 21 for Hammer+ on a paged wheel; the cape
   designer „Kreator peleryny” (Hammer+: pattern, colours, emblem, trim – a short code every Hammer Client draws the same
   way, `js/capedesign.js` = `core/CapeDesign.java`, kept equal by a pixel fixture); a tutorial for every player who has
-  not finished it yet (`tutorialDone`); **Hammer Client 2.6.0** (was 2.5.2) on the Minecraft 26.4 release (was
+  not finished it yet (`tutorialDone`); the 💎 Hammer+ Discord role follows the code in the launcher (the launcher reports
+  the code with the Discord app's account – `PUT /api/launcher/plus/holder`, removed → `DELETE /api/launcher/plus`; the
+  bot gives the role for as long as the code runs, forever for a forever code, and takes it away when the code is
+  removed or not reported for 30 days – the bot side works after „Wdróż”, the launcher side comes with 1.0.3); **Hammer Client 2.6.0** (was 2.5.2) on the Minecraft 26.4 release (was
   26.4-rc-1; Fabric API 0.169.2+26.4, no code changes), its „Co nowego” lists the designer, emotes, hats / halos and
   26.4. They need a new Hammer Client build and „Wdróż” for the bot. Published
   **1.0.2 BETA** (8 December, after 1.0.1 of the 6 December premiere): signed updates

@@ -11,6 +11,10 @@
  *     back after Discord was restarted or started after the game, and is the newest status again.
  * Discord does not document how it orders statuses of different programs, so this is the best a launcher can do;
  * Medal itself can stop sending its own (services.js tells the player where, once).
+ *
+ * Who is signed in to that Discord app: Discord's READY answer names the user – `whoami()` gives { id, name }, which
+ * the launcher sends to the shop with a Hammer+ code it holds, for the 💎 Hammer+ role on our Discord (services.js
+ * reportPlus). Nothing else is read from Discord.
  */
 
 const net = require('node:net');
@@ -64,6 +68,7 @@ function createPresence(clientId, { waitMs = 5000, refreshMs = 60_000 } = {}) {
   let lastPid = process.pid; // the process the newest activity belongs to
   let shownPid = null; // the process Discord has a status of ours for – clearing must name the same one
   let timer = null;
+  let me = null; // { id, name } of the Discord user READY named
 
   function open(p) {
     return new Promise((resolve) => {
@@ -90,6 +95,7 @@ function createPresence(clientId, { waitMs = 5000, refreshMs = 60_000 } = {}) {
         s.on('data', reader((op, data) => {
           if (op === 1 && data?.evt === 'READY') {
             clearTimeout(timer);
+            me = userOf(data?.data?.user);
             resolve(true);
           } else if (op === 2) {
             clearTimeout(timer);
@@ -166,7 +172,20 @@ function createPresence(clientId, { waitMs = 5000, refreshMs = 60_000 } = {}) {
       socket?.destroy();
       socket = null;
     },
+    /** The Discord account of the Discord app on this computer → { id, name } | null (no Discord, or it did not say). */
+    async whoami() {
+      if (!(await connect().catch(() => false))) return null;
+      return me;
+    },
   };
 }
 
-module.exports = { createPresence, frame, socketPaths, reader };
+/** READY's user → { id (a Discord user ID), name (the display name, else the username) } | null. */
+function userOf(user) {
+  const id = String(user?.id ?? '');
+  if (!/^\d{17,20}$/.test(id)) return null;
+  const name = [user.global_name, user.username].find((n) => typeof n === 'string' && n.trim())?.trim().slice(0, 64) ?? null;
+  return { id, name };
+}
+
+module.exports = { createPresence, frame, socketPaths, reader, userOf };

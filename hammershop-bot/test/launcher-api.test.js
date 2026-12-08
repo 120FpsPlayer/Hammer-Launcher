@@ -732,6 +732,34 @@ test('/join in a real browser: styled, its script runs under the page\'s own sec
   }
 });
 
+test('PUT plus/holder and DELETE plus: the launcher says which code it holds – the 💎 Hammer+ role follows it', async () => {
+  reset();
+  const hammerplus = require('../src/features/hammerplus');
+  const plusrole = require('../src/features/plusrole');
+  const user = '300000000000000099';
+  guild.addMember(user);
+  const roleOf = () => guild.roles.cache.find((r) => r.name === '💎 Hammer+');
+  const has = () => Boolean(roleOf() && guild.members.cache.get(user)?.roles.cache.has(roleOf().id));
+  const { code, record } = hammerplus.grantKnown(guild.id, { mc: account(), nick: 'Trzymajacy', days: 30, by: '1' });
+  const hold = (c, discord) => call('PUT', '/api/launcher/plus/holder', { code: c, body: { discord } });
+  assert.deepEqual((await hold(code, user)).body, { role: 'added', until: record.exp });
+  assert.ok(has());
+  assert.deepEqual((await hold(code, null)).body, { role: 'no-discord', until: record.exp }, 'no Discord app on that computer');
+  assert.equal((await hold(code, 'ktos#1234')).status, 400);
+  assert.equal((await hold(`${code.slice(0, -4)}AAAA`, user)).status, 401);
+  assert.equal((await call('PUT', '/api/launcher/plus/holder', { body: { discord: user } })).status, 401);
+  assert.equal((await call('POST', '/api/launcher/plus', { code })).status, 405);
+  // Removed from the launcher: the role goes.
+  await hold(code, user);
+  assert.deepEqual((await call('DELETE', '/api/launcher/plus', { code })).body, { removed: true });
+  assert.equal(has(), false);
+  assert.equal(plusrole.hasPlus(guild.id, user), false);
+  // An expired code can still be removed (it proves the account), but gives no role.
+  const old = plus.issue({ mc: account(), days: 1, now: Date.now() - 3 * DAY });
+  assert.equal((await hold(old, user)).status, 403);
+  assert.equal((await call('DELETE', '/api/launcher/plus', { code: old })).status, 200);
+});
+
 test('GET plus: the launcher picks up a longer code of its account by itself – the very code from the DM, also with an expired one', async () => {
   reset();
   const hammerplus = require('../src/features/hammerplus');

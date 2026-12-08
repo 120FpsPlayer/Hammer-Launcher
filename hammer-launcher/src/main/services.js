@@ -132,7 +132,42 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       const res = await shop.freshPlus(code).catch(() => null);
       if (res?.code && plus.adopt(res.code)) renewed = true;
     }
+    await reportPlus(); // the codes held now – also a renewal just picked up – for the Discord role
     return { renewed, status: plusChanged() };
+  }
+  /**
+   * The 💎 Hammer+ role on our Discord follows the code in this launcher: the shop is told which running codes are here
+   * and which Discord account the Discord app on this computer is signed in to (discordrpc.js whoami – nothing else is
+   * read) – after a code is pasted, with refreshPlus (start, every six hours, the Hammer+ page) – and that a code was
+   * removed (plus.remove). The shop gives the role for as long as the code runs, and takes it away when it ends or
+   * goes. → { role, name, at } – what the shop answered for the selected account's code (the Hammer+ page shows it),
+   * role null when nothing was asked; told to the window as 'plus:role'.
+   */
+  let plusRole = { role: null, name: null, at: 0 };
+  async function reportPlus() {
+    const running = plus.held().filter((code) => plus.runs(code)).slice(0, 5);
+    if (!running.length) return plusRole;
+    const me = (await presence?.whoami?.().catch(() => null)) ?? null;
+    const mine = plus.token();
+    let answer = null;
+    for (const code of running) {
+      const res = await shop.plusHolder(code, me?.id ?? null).catch(() => null);
+      if (res && (code === mine || !answer)) answer = res;
+    }
+    if (answer) {
+      plusRole = { role: answer.role, name: me?.name ?? null, at: now() };
+      emit('plus:role', plusRole);
+    }
+    return plusRole;
+  }
+  /** A code (or every code of an account) left the launcher: the shop hears it, so the Discord role goes too. */
+  function releasePlus(before) {
+    const still = new Set(plus.held());
+    for (const code of before) if (!still.has(code)) shop.plusRelease(code).catch(() => null);
+    if (!plus.token()) {
+      plusRole = { role: null, name: null, at: now() };
+      emit('plus:role', plusRole);
+    }
   }
   /** The settings with the Hammer+ gate in front: a change that switches a paid feature on needs Hammer+. */
   const settings = {
@@ -1885,10 +1920,17 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     plus: {
       /** { active, until, account, reason, text, … } – see plus.js. */
       status: () => plus.status(),
-      activate: (code) => (plus.activate(code), plusChanged()),
+      activate: (code) => (plus.activate(code), reportPlus().catch(() => null), plusChanged()),
       /** A longer code of the account picked up from the shop – see refreshPlus. */
       renew: () => refreshPlus(),
-      remove: () => (plus.remove(), plusChanged()),
+      remove: () => {
+        const before = plus.held();
+        plus.remove();
+        releasePlus(before);
+        return plusChanged();
+      },
+      /** The 💎 Hammer+ role on Discord as the shop answered last: { role, name, at } – see reportPlus. check: ask again now. */
+      role: (check = false) => (check ? reportPlus() : plusRole),
       /** Looks again (an account was added or removed) and tells the window when something changed. */
       refresh: () => plusChanged(),
       /** Peleryny: { capes: [{ id, name, free }], selected, on, lastMojang, custom (data URL | null), plus }. */

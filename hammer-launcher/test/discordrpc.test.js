@@ -4,17 +4,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
 const path = require('node:path');
-const { createPresence, frame, reader } = require('../src/main/discordrpc');
+const { createPresence, frame, reader, userOf } = require('../src/main/discordrpc');
 const { tmpDir } = require('./helpers');
 
 /** A stand-in Discord on discord-ipc-0: answers the hello with READY (or refuses it) and keeps every command. */
-async function fakeDiscord({ refuse = false } = {}) {
+async function fakeDiscord({ refuse = false, user = undefined } = {}) {
   const dir = tmpDir('ipc');
   const got = [];
   const server = net.createServer((c) => {
     c.on('data', reader((op, data) => {
       got.push({ op, data });
-      if (op === 0) c.write(refuse ? frame(2, { code: 4000, message: 'Invalid Client ID' }) : frame(1, { cmd: 'DISPATCH', evt: 'READY', data: { v: 1 } }));
+      if (op === 0) c.write(refuse ? frame(2, { code: 4000, message: 'Invalid Client ID' }) : frame(1, { cmd: 'DISPATCH', evt: 'READY', data: { v: 1, ...(user && { user }) } }));
     }));
   });
   await new Promise((resolve) => server.listen(path.join(dir, 'discord-ipc-0'), resolve));
@@ -84,4 +84,27 @@ test('Discord status: it belongs to the game\'s process, is sent again every min
   } finally {
     discord.close();
   }
+});
+
+test('whoami: the Discord account READY names – for the 💎 Hammer+ role; nothing without Discord', { skip: process.platform === 'win32' }, async () => {
+  const discord = await fakeDiscord({ user: { id: '300000000000000042', username: 'kowal', global_name: 'Kowal ⚒', avatar: null } });
+  try {
+    const presence = createPresence('1570806668910927972');
+    assert.deepEqual(await presence.whoami(), { id: '300000000000000042', name: 'Kowal ⚒' });
+    assert.equal(discord.got.filter((g) => g.data?.cmd === 'SET_ACTIVITY').length, 0, 'asking sets no status');
+    presence.close();
+  } finally {
+    discord.close();
+  }
+  const quiet = await fakeDiscord();
+  try {
+    const presence = createPresence('1570806668910927972');
+    assert.equal(await presence.whoami(), null, 'READY without a user');
+    presence.close();
+  } finally {
+    quiet.close();
+  }
+  assert.equal(await createPresence('').whoami(), null);
+  assert.deepEqual(userOf({ id: '300000000000000043', username: 'gracz' }), { id: '300000000000000043', name: 'gracz' });
+  assert.equal(userOf({ id: '12', username: 'x' }), null);
 });

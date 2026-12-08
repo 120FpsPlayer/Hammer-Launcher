@@ -773,6 +773,10 @@ const panelPlus = {
     const guild = guildOf();
     return guild ? require('./hammerplus').freshCode(guild.id, mc, exp) : null;
   },
+  /** A launcher holds this code, with this Discord account on its computer → the 💎 Hammer+ role's state (plusrole.held). */
+  hold: (payload, discord) => require('./plusrole').held(payload, discord),
+  /** The account's code was removed from a launcher: the role goes (plusrole.released). */
+  release: (payload) => require('./plusrole').released(payload),
 };
 
 /**

@@ -320,6 +320,34 @@
     { icon: 'cloud', title: 'Chmura', text: 'Wygląd launchera i postaci, listy serwerów i układ HUD na każdym Twoim komputerze.', go: null },
   ];
 
+  /**
+   * The 💎 Hammer+ role on our Discord as the shop answered last (services.js reportPlus: the code in this launcher +
+   * the account of the Discord app on this computer) – null when there is nothing to say yet.
+   */
+  function roleLine(r) {
+    if (!r?.role) return null;
+    const line = (...parts) => h('div.plus-role', icon('discord'), ...parts);
+    if (r.role === 'added' || r.role === 'kept') {
+      return line(h('p.grow', r.name ? `Masz rangę 💎 Hammer+ na naszym Discordzie (konto ${r.name}). Zostaje, dopóki działa Twój kod.` : 'Masz rangę 💎 Hammer+ na naszym Discordzie. Zostaje, dopóki działa Twój kod.'));
+    }
+    if (r.role === 'not-member') {
+      return line(
+        h('p.grow', 'Dołącz do naszego Discorda – ranga 💎 Hammer+ czeka na Ciebie, dostaniesz ją zaraz po wejściu.'),
+        h('button.btn.sm', { type: 'button', onclick: async () => { const d = await HS.community.discord().catch(() => null); if (d?.url) HS.open(d.url); else HS.toast('warning', 'Nie udało się pobrać zaproszenia na Discorda. Spróbuj za chwilę.'); } }, 'Dołącz'),
+      );
+    }
+    if (r.role === 'no-discord') {
+      const again = h('button.btn.sm', { type: 'button' }, 'Sprawdź ponownie');
+      again.onclick = () =>
+        HS.busy(again, async () => {
+          const res = await attempt(() => api.plus.role(true));
+          if (res?.role === 'no-discord') HS.toast('info', 'Nadal nie widzimy aplikacji Discord – uruchom ją, zaloguj się i spróbuj jeszcze raz.');
+        });
+      return line(h('p.grow', 'Włącz aplikację Discord na tym komputerze, a dostaniesz rangę 💎 Hammer+ na naszym serwerze.'), again);
+    }
+    return null;
+  }
+
   function render(root) {
     HS.refreshPlus?.(); // a renewal or a referral reward bought since is picked up (at most every ten minutes)
     const st = state.plus ?? { active: false, reason: 'none', text: '', configured: true, hasCode: false };
@@ -383,6 +411,7 @@
       h('div.code-row', input, paste, activate),
       st.configured ? null : h('p.cloud-note', icon('warning'), st.text),
       st.hasCode && st.account ? h('p.hint', { style: { marginTop: '10px' } }, on ? `Zapisany kod: konto ${st.account.name}, ważny ${until(st)}.` : `Zapisany kod jest dla konta ${st.account.name ?? 'innego niż wybrane'}.`) : null,
+      on ? roleLine(state.plusRole) : null,
     );
 
     /* what it gives */

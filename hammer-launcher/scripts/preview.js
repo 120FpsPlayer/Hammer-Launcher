@@ -913,9 +913,12 @@ function mock() {
       activate: async (code) => {
         if (!/^HP1\./.test(String(code).trim())) throw new Error('To nie wygląda na kod Hammer+. Kod zaczyna się od „HP1.” – skopiuj go w całości z e-maila albo z wiadomości bota.');
         Object.assign(plus, { active: true, why: null });
+        // The 💎 Hammer+ role on Discord: the launcher reports the code with the Discord app's account (services.js reportPlus).
+        setTimeout(() => window.__emit('plus:role', { role: 'added', name: 'Kowal', at: Date.now() }), 100);
         return plusStatus();
       },
-      remove: async () => (Object.assign(plus, { active: false, why: null }), plusStatus()),
+      remove: async () => (Object.assign(plus, { active: false, why: null }), setTimeout(() => window.__emit('plus:role', { role: null, name: null, at: Date.now() }), 50), plusStatus()),
+      role: async () => ({ role: plus.active ? 'added' : null, name: plus.active ? 'Kowal' : null, at: Date.now() }),
       paste: async () => 'HP1.eyJpZCI6ImExYjJjM2Q0ZTVmNjA3MTgiLCJtYyI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwiZXhwIjoxNzk3MDczMjAwLCJpYXQiOjE3OTQ0ODEyMDB9.pX9mK2vQ7LwT4zRb8NcY1sHd6EfJ3uGa0oIhVtWqBnMxCkDlSyUjZeFrPgAi5T-_w8Q2',
       capes: async () => capeState(),
       setCape: async (id) => (await wait(150), (plus.cape = id ?? ''), id && (plus.capeOn = true), { ...capeState(), shared: false, note: 'Inni gracze zobaczą ją, gdy serwer Hammer Launcher będzie dostępny.' }),
@@ -1554,6 +1557,7 @@ async function main() {
   await count('.tb-plus.on', 1);
   await count('.plus-badge', 1);
   await count('.plus-hero.on', 1);
+  await count('.plus-role', 1); // „Masz rangę 💎 Hammer+ na naszym Discordzie (konto …)”
   await shot('50-hammerplus-aktywny');
   await fits('Hammer+ aktywny');
   await noToasts();

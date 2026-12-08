@@ -104,3 +104,93 @@ test('/hammerplus grant can name the Discord account – that account counts for
     hammerplus.setFetch(null);
   }
 });
+
+// ── A code pasted in the launcher (1.0.3+): the launcher reports it with the Discord account of the Discord app ──
+const plusLib = require('../src/lib/plus');
+const payloadOf = (code, now = Date.now()) => plusLib.verify(code, { now });
+
+test('a code from the team without a Discord account: the launcher reports it → the role for exactly as long as it runs', async () => {
+  const guild = new FakeGuild();
+  website._setClient(guild.client);
+  const now = Date.now();
+  const user = '300000000000000011';
+  guild.addMember(user);
+  const { code } = hammerplus.grantKnown(guild.id, { mc: mc(), nick: 'OdZespolu', days: 30, now, by: '1' }); // /hammerplus nadaj without "user"
+  assert.equal(plusrole.hasPlus(guild.id, user, now), false, 'nobody knows whose Discord it is yet');
+  assert.equal(await plusrole.held(payloadOf(code, now), user, now), 'added');
+  assert.ok(has(guild, user));
+  assert.equal(await plusrole.held(payloadOf(code, now), user, now + DAY), 'kept', 'reported again: nothing changes');
+  // The 30 days are over: the sweep takes it away.
+  assert.equal(await plusrole.sync(guild, user, now + 31 * DAY), 'removed');
+  // No Discord app on the computer: the code is remembered, nobody gets the role from it.
+  const other = hammerplus.grantKnown(guild.id, { mc: mc(), nick: 'BezDiscorda', days: 30, now });
+  assert.equal(await plusrole.held(payloadOf(other.code, now), null, now), 'no-discord');
+});
+
+test('a code „na zawsze”: the role stays forever – while the code is in a launcher', async () => {
+  const guild = new FakeGuild();
+  website._setClient(guild.client);
+  const now = Date.now();
+  const user = '300000000000000012';
+  guild.addMember(user);
+  const { code } = hammerplus.grantKnown(guild.id, { mc: mc(), nick: 'NaZawsze', days: 0, now });
+  assert.equal(await plusrole.held(payloadOf(code, now), user, now), 'added');
+  // Two years later, the launcher still reporting it every few hours.
+  const later = now + 730 * DAY;
+  await plusrole.held(payloadOf(code, later), user, later);
+  assert.equal(await plusrole.sync(guild, user, later), 'kept');
+});
+
+test('removed from the launcher → the role goes (the buyer’s too); pasted again → it is back', async () => {
+  const guild = new FakeGuild();
+  website._setClient(guild.client);
+  const now = Date.now();
+  const [buyer, pc] = ['300000000000000013', '300000000000000014'];
+  guild.addMember(buyer);
+  guild.addMember(pc);
+  const account = mc();
+  const { code } = hammerplus.grantKnown(guild.id, { mc: account, nick: 'Kupujacy', days: 90, now, discordId: buyer });
+  assert.equal(await plusrole.sync(guild, buyer, now), 'added', 'bought: the role at once');
+  assert.equal(await plusrole.held(payloadOf(code, now), pc, now), 'added');
+  assert.equal(await plusrole.released(payloadOf(code, now), now), 2, 'both lose it');
+  assert.deepEqual([has(guild, buyer), has(guild, pc)], [false, false]);
+  assert.deepEqual(await plusrole.syncAll(guild, now), { added: 0, removed: 0 }, 'the sweep does not bring it back');
+  assert.equal(await plusrole.held(payloadOf(code, now + DAY), pc, now + DAY), 'added', 'pasted again');
+  assert.equal(await plusrole.sync(guild, buyer, now + DAY), 'added');
+  // A new code for the account (a renewal) after a removal gives the role again by itself.
+  await plusrole.released(payloadOf(code, now + 2 * DAY), now + 2 * DAY);
+  hammerplus.grantKnown(guild.id, { mc: account, nick: 'Kupujacy', days: 120, now: now + 3 * DAY, discordId: buyer });
+  assert.equal(await plusrole.sync(guild, buyer, now + 3 * DAY), 'added');
+});
+
+test('another Discord app on that computer takes the role over; a code not reported for 30 days stops counting', async () => {
+  const guild = new FakeGuild();
+  website._setClient(guild.client);
+  const now = Date.now();
+  const [first, second] = ['300000000000000015', '300000000000000016'];
+  guild.addMember(first);
+  guild.addMember(second);
+  const { code } = hammerplus.grantKnown(guild.id, { mc: mc(), nick: 'Przesiadka', days: 0, now });
+  await plusrole.held(payloadOf(code, now), first, now);
+  assert.equal(await plusrole.held(payloadOf(code, now), second, now), 'added');
+  assert.deepEqual([has(guild, first), has(guild, second)], [false, true], 'one code, one Discord account');
+  // The launcher was uninstalled: 31 days without a word.
+  assert.equal(await plusrole.sync(guild, second, now + 31 * DAY), 'removed');
+  assert.equal(hammerplus.nextRoleChange(guild.id, now), now + hammerplus.HELD_STALE_MS, 'the sweep wakes up for it');
+  // Opened again: back.
+  assert.equal(await plusrole.held(payloadOf(code, now + 32 * DAY), second, now + 32 * DAY), 'added');
+});
+
+test('a code this server never wrote down (same key, issued elsewhere) still gives the role when a launcher holds it', async () => {
+  const guild = new FakeGuild();
+  website._setClient(guild.client);
+  const now = Date.now();
+  const user = '300000000000000017';
+  guild.addMember(user);
+  const code = plusLib.issue({ mc: mc(), days: 10, now });
+  assert.equal(hammerplus.find(guild.id, payloadOf(code, now).id), null);
+  assert.equal(await plusrole.held(payloadOf(code, now), user, now), 'added');
+  assert.equal(hammerplus.nextRoleChange(guild.id, now), payloadOf(code, now).exp * 1000, 'it ends in 10 days');
+  assert.equal(await plusrole.sync(guild, user, now + 11 * DAY), 'removed');
+  assert.throws(() => hammerplus.hold(guild.id, { id: 'x', mc: 'nie', exp: 0 }, user), /Nieprawidłowy kod/);
+});

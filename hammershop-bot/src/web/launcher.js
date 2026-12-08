@@ -71,6 +71,16 @@
  *                         second, third }, entries, url } – the screenshot contest that runs (or starts next) for the
  *                         launcher's banner; public, no session – see src/web/contests.js
  *
+ * Hammer+ and the 💎 Hammer+ role on Discord (src/features/plusrole.js) – a launcher 1.0.3+ says what it holds:
+ *
+ *   PUT plus/holder       Bearer (a running code), { discord: "<Discord user ID>" | null } – this code is in the launcher
+ *                         and the Discord app on that computer is signed in to that account (null: no Discord app
+ *                         found). When the code is pasted, at start and every few hours. → { role, until } – role:
+ *                         'added' | 'kept' | 'not-member' | 'none' | 'failed' | 'no-discord' | 'offline'; until: the
+ *                         code's end (unix s, 0 = never). The role stays for as long as the code runs.
+ *   DELETE plus           Bearer (the code, also an expired one – it still proves the account) – the code was removed
+ *                         from the launcher: the account's Hammer+ gives nobody the role any more. → { removed: true }
+ *
  * Bearer = a Hammer+ code (src/lib/plus.js) in "Authorization: Bearer HP1.…": its signature and expiry are checked with
  * the configured key, and the account is the Minecraft UUID inside it. Without a key those endpoints answer 503.
  * Errors are { error: "<Polish message>" } with 400 / 401 / 403 / 404 / 409 / 413 / 429.
@@ -278,6 +288,39 @@ function plusRefresh(req, res, { send, fail, limited, freshCode }) {
   return send(res, 200, { code: fresh?.code ?? null, until: fresh?.until ?? null }, { 'cache-control': 'no-store' });
 }
 
+const DISCORD_USER = /^\d{17,20}$/;
+const HOLDER_LIMIT = 1024;
+/**
+ * PUT plus/holder and DELETE plus – the code the launcher holds, for the 💎 Hammer+ role (see the list at the top).
+ * hold(payload, discord) → the role's state; release(payload) → anything (src/features/plusrole.js held / released).
+ */
+async function plusHolder(req, res, method, { send, fail, limited, hold, release }) {
+  if (limited(req, 'launcher-plus-holder', 20)) return fail(res, 429, SLOW_DOWN);
+  if (!plus.ready()) return fail(res, 503, `Hammer+ nie jest jeszcze uruchomiony po stronie ${config.brand.name}. Spróbuj ponownie później.`);
+  const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? '').trim());
+  if (!m) return fail(res, 401, 'Brak kodu Hammer+.');
+  let payload;
+  let running = true;
+  try {
+    payload = plus.verify(m[1]);
+  } catch (err) {
+    if (!(err instanceof plus.PlusError)) throw err;
+    if (err.reason !== 'expired' || !err.payload) return fail(res, 401, err.message);
+    payload = err.payload; // expired, but genuine: it may still be removed
+    running = false;
+  }
+  if (method === 'DELETE') {
+    await release?.(payload);
+    return send(res, 200, { removed: true }, { 'cache-control': 'no-store' });
+  }
+  if (!running) return fail(res, 403, 'Ten kod Hammer+ wygasł – ranga 💎 Hammer+ jest tylko dla działającego Hammer+.');
+  const body = await jsonBody(req, HOLDER_LIMIT);
+  const discord = body?.discord == null ? null : String(body.discord);
+  if (discord !== null && !DISCORD_USER.test(discord)) return fail(res, 400, 'Nieprawidłowe konto Discord.');
+  const role = hold ? await hold(payload, discord) : 'offline';
+  return send(res, 200, { role: typeof role === 'string' ? role : 'failed', until: payload.exp }, { 'cache-control': 'no-store' });
+}
+
 // ── Free capes without Hammer+, „Zaproś znajomego”: whose Minecraft sign-in is it? Asked at Mojang; only a hash of the token is kept, for a while. ──
 const signedIn = new Map(); // sha256(token) → { mc, name, until }
 let profileFetch = (...a) => fetch(...a);
@@ -305,7 +348,7 @@ async function minecraftProfile(token) {
 }
 
 /** Which methods each path under /api/launcher/ takes. */
-const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'] };
+const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET', 'DELETE'], 'plus/holder': ['PUT'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'] };
 
 // ── Who plays on Hammer Client right now: account → { until, home }. Only in memory – gone with a restart, back within a minute. ──
 const present = new Map();
@@ -506,7 +549,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, profileChanged = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, profileChanged = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -609,7 +652,9 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   }
 
   // The launcher asks for a longer code of its account (a renewal or a referral reward was issued since) – see plusRefresh.
-  if (route === 'plus') return plusRefresh(req, res, { send, fail, limited, freshCode });
+  if (route === 'plus' && method === 'GET') return plusRefresh(req, res, { send, fail, limited, freshCode });
+  // The code the launcher holds (or just removed) – the 💎 Hammer+ role on Discord follows it.
+  if (route === 'plus' || route === 'plus/holder') return plusHolder(req, res, method, { send, fail, limited, hold: plusHold, release: plusRelease });
 
   // Everything below belongs to one Hammer+ account.
   const who = account(req, res);

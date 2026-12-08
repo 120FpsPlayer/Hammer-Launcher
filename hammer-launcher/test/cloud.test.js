@@ -30,6 +30,11 @@ function fakeShop({ codes = [] } = {}) {
       shop.beats = (shop.beats ?? 0) + 1;
       return json(200, { ok: true });
     }
+    // The 💎 Hammer+ role on Discord (services.js reportPlus) – the code in the launcher, not the cloud: counted apart.
+    if (String(url) === `${BASE}/plus/holder`) {
+      shop.holders = (shop.holders ?? 0) + 1;
+      return json(200, { role: 'no-discord', until: 0 });
+    }
     shop.calls.push({ method, url: String(url), code, ...(minecraft ? { minecraft } : {}), body: init.body ? JSON.parse(init.body) : undefined });
     if (shop.mode === 'down') throw new TypeError('fetch failed');
     if (shop.mode === 'html') return new Response('<html><body>Domena zaparkowana</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });

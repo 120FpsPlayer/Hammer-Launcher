@@ -202,6 +202,12 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
     throw new Error(`${what} to funkcja Hammer+. ${why}`);
   }
 
+  /** Whether a stored code (text) is genuine and still running – the ones the launcher reports for the Discord role. */
+  function runs(text) {
+    const code = parseCode(text);
+    return Boolean(code) && signedBy(code, key) && !expired(code, now());
+  }
+
   /** The longest stored code of every account (also expired ones) – what the launcher asks the shop to renew. */
   function held() {
     const seen = new Set();
@@ -222,7 +228,7 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
     return true;
   }
 
-  return { status, activate, remove, token, need, held, adopt, configured: Boolean(key) };
+  return { status, activate, remove, token, need, held, adopt, runs, configured: Boolean(key) };
 }
 
 module.exports = { createPlus, parseCode, verifyCode, publicKey, cleanUuid, PREFIX };

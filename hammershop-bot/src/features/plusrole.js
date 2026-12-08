@@ -5,13 +5,19 @@
  *
  * Who is who: a Hammer+ bought on the website remembers the buyer's Discord account (you sign in with Discord before
  * you can buy), and /hammerplus grant can name one (option "user"). A Discord account counts for as long as its
- * Minecraft account has Hammer+ running – also when the time was added later by someone else. And a Minecraft account
+ * Minecraft account has Hammer+ running – also when the time was added later by someone else. A Minecraft account
  * linked to a Discord account on the website's profile (src/web/profiles.js – proven in the launcher, confirmed with the
- * Discord sign-in) counts for that Discord account, however its Hammer+ was bought.
+ * Discord sign-in) counts for that Discord account, however its Hammer+ was bought. And a code pasted in a launcher
+ * (1.0.3+) counts for the Discord account of the Discord app on that computer – the launcher reports the code it holds
+ * (hammerplus.hold), so a code from the team gives the role too, for exactly as long as it runs (0 = forever).
  *
- * The role is given right after the purchase, when the buyer joins the server later, when they sign in on the
- * website, and by a sweep every 30 minutes – which also takes it away from those whose Hammer+ ended. /build creates
- * the role (layout.launcher.js); a server built earlier gets it made here the first time somebody needs it.
+ * Removed from the launcher (hammerplus.release) → that account's Hammer+ gives nobody the role any more, until a code
+ * of it is in a launcher again. A held code no launcher reported for 30 days stops counting the same way.
+ *
+ * The role is given right after the purchase, when a launcher reports a code, when the buyer joins the server later,
+ * when they sign in on the website, and by a sweep every 30 minutes (sooner when a code ends before that) – which also
+ * takes it away from those whose Hammer+ ended. /build creates the role (layout.launcher.js); a server built earlier
+ * gets it made here the first time somebody needs it.
  */
 
 const db = require('../lib/db');
@@ -27,15 +33,17 @@ const siteGuild = () => require('./website').guildOf?.() ?? null;
 /** The profile links (Hammer Launcher's site only): [{ mc, discord }]. */
 const links = () => (require('../lib/profile').launcher ? require('../web/profiles').allLinks() : []);
 
-/** Discord user IDs whose Hammer+ is running now. */
+/**
+ * Discord user IDs whose Hammer+ is running now: the buyer / named account of a running code, the Discord account a
+ * launcher holding a running code reported, and the profile links of an account with a running code – the time added
+ * later by someone else counts for all of them. Nothing of an account whose code was removed from a launcher.
+ */
 function activeUsers(guildId, now = Date.now()) {
-  const out = new Set();
-  for (const c of hp().codes(guildId)) {
-    if (c.discordId && !out.has(c.discordId) && hp().runningUntil(guildId, c.mc, now) !== null) out.add(c.discordId);
-  }
-  for (const l of links()) {
-    if (l.discord && !out.has(l.discord) && hp().runningUntil(guildId, l.mc, now) !== null) out.add(l.discord);
-  }
+  const { discord, accounts } = hp().roleHolders(guildId, now);
+  const out = new Set(discord);
+  // The buyer of an earlier code of the account keeps the role while a later one (by anybody) runs.
+  for (const c of hp().codes(guildId)) if (c.discordId && !c.removedAt && accounts.has(c.mc)) out.add(c.discordId);
+  for (const l of links()) if (l.discord && accounts.has(l.mc)) out.add(l.discord);
   return out;
 }
 
@@ -110,15 +118,55 @@ async function syncAll(guild, now = Date.now()) {
 }
 
 let timer = null;
+let soon = null;
+/** The sweep: everyone at once, then a wake-up for the next code that ends before the next sweep would come. */
+function sweep() {
+  const guild = siteGuild();
+  if (!guild || !(hp().anyRoleSource(guild.id) || links().length)) return;
+  syncAll(guild)
+    .catch((err) => console.warn('💎 Hammer+: rangi:', err.message))
+    .finally(() => plan(guild.id));
+}
+function plan(guildId, now = Date.now()) {
+  clearTimeout(soon);
+  soon = null;
+  const at = hp().nextRoleChange(guildId, now);
+  if (at === null) return;
+  const wait = Math.max(at - now + 5_000, 60_000);
+  if (wait >= SWEEP_MS) return; // the regular sweep comes first
+  soon = setTimeout(sweep, wait);
+  soon.unref?.();
+}
 hooks.on('ready', () => {
-  const run = () => {
-    const guild = siteGuild();
-    if (guild && (hp().codes(guild.id).some((c) => c.discordId) || links().length)) syncAll(guild).catch((err) => console.warn('💎 Hammer+: rangi:', err.message));
-  };
-  setTimeout(run, 15_000).unref?.();
-  timer ??= setInterval(run, SWEEP_MS);
+  setTimeout(sweep, 15_000).unref?.();
+  timer ??= setInterval(sweep, SWEEP_MS);
   timer.unref?.();
 });
+
+/**
+ * A launcher reported the code it holds (src/web/launcher.js → PUT plus/holder): the role for that Discord account now,
+ * and off the one this code gave it to before (another Discord app on that computer). → the sync answer for `discord`
+ * ('added' | 'kept' | 'not-member' | 'none' | 'failed'), 'no-discord' without one, 'offline' without the server.
+ */
+async function held(payload, discord, now = Date.now()) {
+  const guild = siteGuild();
+  if (!guild) return 'offline';
+  const { previous, discord: who } = hp().hold(guild.id, payload, discord, now);
+  if (previous) await sync(guild, previous, now).catch(() => null);
+  plan(guild.id, now);
+  return who ? sync(guild, who, now) : 'no-discord';
+}
+
+/** The account's code was removed from a launcher (DELETE plus): the role goes from everyone it came from that account. */
+async function released(payload, now = Date.now()) {
+  const guild = siteGuild();
+  if (!guild) return 0;
+  const ids = new Set(hp().release(guild.id, payload, now));
+  for (const l of links()) if (l.mc === payload.mc && l.discord) ids.add(l.discord);
+  let removed = 0;
+  for (const id of ids) if ((await sync(guild, id, now).catch(() => 'failed')) === 'removed') removed += 1;
+  return removed;
+}
 
 // Joined the server after buying (or came back): the role straight away.
 hooks.on('memberAdd', (member) => {
@@ -126,4 +174,4 @@ hooks.on('memberAdd', (member) => {
   if (hasPlus(member.guild.id, member.id)) sync(member.guild, member.id).catch(() => null);
 });
 
-module.exports = { ROLE_KEY, ROLE_NAME, activeUsers, hasPlus, role, sync, syncAll };
+module.exports = { ROLE_KEY, ROLE_NAME, activeUsers, hasPlus, role, sync, syncAll, held, released, sweep };

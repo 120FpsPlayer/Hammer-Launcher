@@ -6,6 +6,9 @@
  *   GET  <base>/cloud                      → { updatedAt, data }        404 = nothing stored yet
  *   PUT  <base>/cloud  { data, baseUpdatedAt? }  → { updatedAt }        409 → { error, updatedAt, data } (a newer copy)
  *   PUT  <base>/cape   { cape: "<id>" | null, cosmetics?: { wings, halo, hat, pet } }   → { cape, cosmetics? }
+ *   GET  <base>/plus                       → { code, until }   a longer code of the account (a renewal, a referral reward)
+ *   PUT  <base>/plus/holder { discord }    → { role, until }   this code is in the launcher – the 💎 Hammer+ role on Discord
+ *   DELETE <base>/plus                     → { removed }        the code was removed from the launcher – the role goes
  *
  * and for everybody, without a code:
  *
@@ -170,6 +173,23 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
   }
 
   /**
+   * The 💎 Hammer+ role on our Discord: this running code is in the launcher, and `discord` (a user ID, or null) is the
+   * account of the Discord app on this computer. → { role: 'added' | 'kept' | 'not-member' | 'none' | 'failed' |
+   * 'no-discord' | 'offline', until } | null (refused: an old shop without the route, a code it does not take).
+   */
+  async function plusHolder(code, discord) {
+    const { status, body } = await call('PUT', '/plus/holder', code, { discord: discord ?? null }, { missing: true });
+    if (status !== 200 || typeof body.role !== 'string') return null;
+    return { role: body.role.slice(0, 20), until: Number.isInteger(body.until) ? body.until : null };
+  }
+
+  /** The code was removed from the launcher: the role goes. → true when the shop took it. */
+  async function plusRelease(code) {
+    const { status, body } = await call('DELETE', '/plus', code, null, { missing: true });
+    return status === 200 && body.removed === true;
+  }
+
+  /**
    * „Gra teraz” on the Discord server: a game runs here (playing true, every two minutes) or it has ended (false).
    * `session` is a random id made for this one game session – nothing about the player goes with it.
    */
@@ -220,7 +240,7 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
   /** A refused community call as the error to show – the website's own text when it sent one. */
   const communityError = (status, body) => refusal(status, body, 'Strona Hammer Launchera nie przyjęła tego');
 
-  return { base, getCloud, putCloud, putCape, putFreeCape, getFeatured, getNews, freshPlus, putPlaying, welcome, communitySession, community, communityPublic, communityError };
+  return { base, getCloud, putCloud, putCape, putFreeCape, getFeatured, getNews, freshPlus, plusHolder, plusRelease, putPlaying, welcome, communitySession, community, communityPublic, communityError };
 }
 
 module.exports = { createShopApi, apiBase, ShopError, OFFLINE_NOTE, MAX_BODY };

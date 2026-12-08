@@ -182,6 +182,108 @@ function freshCode(guildId, mc, haveExp, now = Date.now()) {
   }
 }
 
+// ───────────── Codes held in a launcher – what the 💎 Hammer+ role follows (src/features/plusrole.js) ─────────────
+/**
+ * A launcher (1.0.3+) tells the bot which code it holds and which Discord account the Discord app on that computer is
+ * signed in to (src/web/launcher.js → PUT plus/holder): when the code is pasted, at start and every few hours. And it
+ * says when the code is removed (DELETE plus). So the role is there for as long as the code runs and stays in the
+ * launcher – also for a code handed out by the team without a Discord account, and for one this server did not write
+ * down (issued elsewhere with the same key: the launcher's report carries the signed code).
+ *
+ *   db.guild(id).plusHeld = { "<code id>": { mc, exp (unix s, 0 = never), discord (user ID | null), at, seen (ms) } }
+ *   a record of plusCodes gets removedAt (ms) when its account's code was removed from a launcher – that account's
+ *   Hammer+ then gives nobody the role (the buyer's and the profile link's either) until a code of it is reported held
+ *   again, or a new one is issued for it.
+ *
+ * A held code that no launcher has reported for HELD_STALE_MS (the launcher was uninstalled, the computer is gone…)
+ * stops giving the role; the next report brings it back.
+ */
+const HELD_STALE_MS = 30 * 86_400_000;
+const HELD_MAX = 5000;
+const DISCORD_ID = /^\d{17,20}$/;
+const held = (guildId) => {
+  const g = db.guild(guildId);
+  if (!g.plusHeld || typeof g.plusHeld !== 'object' || Array.isArray(g.plusHeld)) g.plusHeld = {};
+  return g.plusHeld;
+};
+const stale = (h, now = Date.now()) => !Number.isFinite(h?.seen) || now - h.seen > HELD_STALE_MS;
+
+/**
+ * A launcher holds this code (payload of a verified, running code: { id, mc, exp }) and the Discord app on its computer
+ * is signed in to `discord` (a user ID, or null – no Discord app found). → { previous (the Discord ID this code gave the
+ * role to before, when another one), discord }. Clears removedAt of the account's records: Hammer+ is back in a launcher.
+ */
+function hold(guildId, { id, mc, exp }, discord, now = Date.now()) {
+  if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(String(mc)) || !Number.isInteger(exp)) throw new UserError('Nieprawidłowy kod Hammer+.');
+  const who = DISCORD_ID.test(String(discord ?? '')) ? String(discord) : null;
+  const list = held(guildId);
+  const before = list[id] ?? null;
+  // Pruned here, not by a timer: ended codes, then the longest unseen, when there are too many.
+  for (const [key, h] of Object.entries(list)) if (expired(h.exp, now)) delete list[key];
+  list[id] = { mc, exp, discord: who, at: before?.at ?? now, seen: now };
+  const keys = Object.keys(list);
+  if (keys.length > HELD_MAX) keys.sort((a, b) => list[a].seen - list[b].seen).slice(0, keys.length - HELD_MAX).forEach((k) => delete list[k]);
+  for (const c of codes(guildId)) if (c.mc === mc && c.removedAt) delete c.removedAt;
+  db.save();
+  return { previous: before?.discord && before.discord !== who ? before.discord : null, discord: who };
+}
+
+/**
+ * The account's code was removed from a launcher (payload of a genuine code, also an expired one): none of the
+ * account's codes gives the role any more. → the Discord IDs that may lose it (to sync).
+ */
+function release(guildId, { mc }, now = Date.now()) {
+  const ids = new Set();
+  const list = held(guildId);
+  for (const [key, h] of Object.entries(list)) {
+    if (h.mc !== mc) continue;
+    if (h.discord) ids.add(h.discord);
+    delete list[key];
+  }
+  for (const c of codes(guildId)) {
+    if (c.mc !== mc || expired(c.exp, now)) continue;
+    c.removedAt = now;
+    if (c.discordId) ids.add(c.discordId);
+  }
+  db.save();
+  return [...ids];
+}
+
+/**
+ * Who has Hammer+ that gives the role now → { discord: Set of user IDs, accounts: Set of Minecraft UUIDs } – the
+ * accounts for the profile links. Running, not removed from a launcher; held codes also not stale.
+ */
+function roleHolders(guildId, now = Date.now()) {
+  const discord = new Set();
+  const accounts = new Set();
+  for (const c of codes(guildId)) {
+    if (expired(c.exp, now) || c.removedAt) continue;
+    accounts.add(c.mc);
+    if (c.discordId) discord.add(c.discordId);
+  }
+  for (const h of Object.values(held(guildId))) {
+    if (expired(h.exp, now) || stale(h, now)) continue;
+    accounts.add(h.mc);
+    if (h.discord) discord.add(h.discord);
+  }
+  return { discord, accounts };
+}
+
+/** The next moment the role may have to go from somebody (a code ends, a held code goes stale): ms, or null. */
+function nextRoleChange(guildId, now = Date.now()) {
+  const times = [];
+  for (const c of codes(guildId)) if (c.exp && !expired(c.exp, now) && !c.removedAt) times.push(c.exp * 1000);
+  for (const h of Object.values(held(guildId))) {
+    if (expired(h.exp, now) || stale(h, now)) continue;
+    if (h.exp) times.push(h.exp * 1000);
+    times.push(h.seen + HELD_STALE_MS);
+  }
+  return times.length ? Math.min(...times) : null;
+}
+
+/** Whether anything at all can give the role (so the sweep can skip a server that sells no Hammer+ yet). */
+const anyRoleSource = (guildId) => codes(guildId).some((c) => c.discordId) || Object.keys(held(guildId)).length > 0;
+
 /** How many Minecraft accounts have Hammer+ running right now. */
 const activeAccounts = (guildId, now = Date.now()) => new Set(codes(guildId).filter((c) => !expired(c.exp, now)).map((c) => c.mc)).size;
 
@@ -212,4 +314,4 @@ hooks.on('ready', () => {
   if (warning) console.warn(warning);
 });
 
-module.exports = { lookup, grant, grantKnown, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept };
+module.exports = { lookup, grant, grantKnown, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept, hold, release, roleHolders, nextRoleChange, anyRoleSource, held, HELD_STALE_MS };
