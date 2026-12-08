@@ -74,6 +74,23 @@ test('settings keep only valid values and survive a restart', () => {
   assert.equal(DEFAULT_SETTINGS.jvmPreset, 'recommended');
 });
 
+test('settings: the tutorial plays once – also for an install from before it existed – and stays seen after a restart', () => {
+  assert.equal(DEFAULT_SETTINGS.tutorialDone, false);
+  // a settings file written by an older launcher has no such key: that player gets the tour too
+  const file = path.join(tmpDir(), 'settings.json');
+  fs.writeFileSync(file, JSON.stringify({ settingsVersion: 2, memoryMb: 4096, newsSeenAt: 5 }));
+  const s = createSettings(file);
+  assert.equal(s.get().tutorialDone, false);
+  assert.equal(s.set({ tutorialDone: true }).tutorialDone, true); // finished or skipped
+  assert.equal(createSettings(file).get().tutorialDone, true);
+  assert.equal(createSettings(file).get().memoryMb, 4096);
+  // „Pokaż samouczek” sets it back; anything else is read as a plain yes / no
+  assert.equal(createSettings(file).set({ tutorialDone: false }).tutorialDone, false);
+  assert.equal(sanitize({ tutorialDone: 'tak' }).tutorialDone, true);
+  assert.equal(sanitize({ tutorialDone: 0 }, { ...DEFAULT_SETTINGS, tutorialDone: true }).tutorialDone, false);
+  assert.equal(sanitize({ memoryMb: 2048 }, { ...DEFAULT_SETTINGS, tutorialDone: true }).tutorialDone, true);
+});
+
 class FakeAuth {
   constructor(prompt) {
     this.prompt = prompt;

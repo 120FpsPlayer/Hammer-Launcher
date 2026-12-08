@@ -164,6 +164,7 @@
     }
   }
   HS.login = login;
+  HS.loggingIn = () => loggingIn; // (the tutorial waits while the Microsoft sign-in window is open)
 
   /* ── play / stop ── */
   /**
@@ -432,6 +433,7 @@
       .pending()
       .then((link) => link && HS.inviteUi.fromLink(link))
       .catch(() => {});
+    HS.tourUi.auto(); // Samouczek: once for a player who has not seen it, when no dialog is open (views/tour.js)
   })();
 
   // An invitation clicked while the launcher is open: the window is in front already – ask the player.

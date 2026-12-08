@@ -602,6 +602,80 @@ ui('Hammer+: „Kup Hammer+” and, with Hammer+ on, „Przedłuż Hammer+” op
   });
 });
 
+/* Samouczek (views/tour.js): the number of the step on the card, e.g. 4 for „4 / 19” – 0 while there is none. */
+const tourStep = () => Number(/^(\d+) \//.exec(document.querySelector('.tour-count')?.textContent ?? '')?.[1] ?? 0);
+
+ui('Samouczek: once for a player who has not seen it – Enter / arrows go through it, a click beside the card changes nothing, Esc skips it for good', async () => {
+  const patch = () => window.hs.settings.set({ tutorialDone: false });
+  await withLauncher({ patch }, async ({ page, until }) => {
+    const step = (n) => until((k) => window.__tourStep() === k, n);
+    await page.evaluate(`window.__tourStep = ${tourStep}`);
+    await step(1);
+    assert.equal(await page.locator('.tour-title').textContent(), 'Witaj w Hammer Launcherze!');
+    assert.equal(await page.locator('.tour-count').textContent(), `1 / ${await page.evaluate(() => HS.tourUi.steps())}`);
+    await page.keyboard.press('Enter');
+    await step(2); // the account: cut out of the dim layer, with the ring around it
+    await until(() => document.querySelectorAll('.tour-ring').length === 1 && document.querySelectorAll('.tour-dim mask g rect').length === 1);
+    await page.keyboard.press('ArrowRight');
+    await step(3);
+    await page.keyboard.press('ArrowLeft');
+    await step(2);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await step(4); // Instancje: the tour opened the tab
+    await until(() => document.querySelector('.nav-item.active')?.textContent.includes('Instancje'));
+    // the page behind does not take clicks while the tour is open – the card glows instead
+    const tab = await page.locator('.nav-item', { hasText: 'Galeria' }).boundingBox();
+    await page.mouse.click(tab.x + 30, tab.y + tab.height / 2);
+    await until(() => document.querySelector('.tour-card.nudge') !== null);
+    assert.match(await page.locator('.nav-item.active').textContent(), /Instancje/);
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.tour'));
+    assert.equal(await page.evaluate(() => window.hs.settings.get().then((s) => s.tutorialDone)), true, 'skipped = seen');
+    await until(() => document.querySelector('.nav-item.active')?.textContent.includes('Graj')); // back where it started
+  });
+});
+
+ui('Samouczek: „Pokaż samouczek” in Ustawienia plays it again, all the way to „Zaczynamy!”', async () => {
+  await withLauncher({ width: 1040, height: 660 }, async ({ page, nav, until }) => {
+    await page.evaluate(`window.__tourStep = ${tourStep}`);
+    assert.equal(await page.locator('.tour').count(), 0, 'seen before: no tour at the start');
+    await nav('Ustawienia');
+    await page.locator('button', { hasText: 'Pokaż samouczek' }).click();
+    await until(() => window.__tourStep() === 1);
+    const total = await page.evaluate(() => HS.tourUi.steps());
+    for (let n = 1; n < total; ) {
+      await page.keyboard.press('Enter');
+      n = await until((k) => window.__tourStep() > k && window.__tourStep(), n);
+    }
+    assert.equal(await page.locator('.tour-title').textContent(), 'Gotowe – czas grać!');
+    // the card stands inside the window, below the title bar – where it is going, at the smallest window
+    const box = await page.evaluate(() => {
+      const card = document.querySelector('.tour-card');
+      return { x: parseFloat(card.style.left), y: parseFloat(card.style.top), w: card.offsetWidth, h: card.offsetHeight };
+    });
+    assert.ok(box.x >= 0 && box.y >= 38 && box.x + box.w <= 1040 && box.y + box.h <= 660, JSON.stringify(box));
+    await page.locator('.tour-next', { hasText: 'Zaczynamy!' }).click();
+    await until(() => !document.querySelector('.tour'));
+    assert.equal(await page.evaluate(() => window.hs.settings.get().then((s) => s.tutorialDone)), true);
+    await until(() => document.querySelector('.nav-item.active')?.textContent.includes('Graj'));
+  });
+});
+
+ui('Samouczek waits for the window on top („Co nowego” after an update) and starts once it is closed', async () => {
+  const patch = () => {
+    window.hs.settings.set({ tutorialDone: false });
+    window.__whatsNew = { version: '2.6.1', from: '2.6.0', notes: 'Poprawki.' };
+  };
+  await withLauncher({ patch }, async ({ page, until }) => {
+    await until(() => document.querySelector('.modal h2')?.textContent.includes('Co nowego'));
+    await page.waitForTimeout(1600); // (the tour looks for a calm moment every 0.4 s)
+    assert.equal(await page.locator('.tour').count(), 0, 'no tour over the dialog');
+    await page.locator('.modal .btn.primary', { hasText: 'Super, gramy!' }).click();
+    await until(() => document.querySelector('.tour-count')?.textContent.startsWith('1 /'));
+  });
+});
+
 /* One Chromium for the whole file; every test has a window (and a fake launcher) of its own. */
 test.describe('the interface in Chromium', { concurrency: 4 }, () => {
   test.before(async () => {

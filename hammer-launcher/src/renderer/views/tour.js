@@ -1,0 +1,495 @@
+'use strict';
+/* Samouczek – the guided tour of the launcher. It starts by itself once (settings → tutorialDone: false – also for
+   everybody who installed the launcher before it existed), after the window shows its first page and no dialog is
+   open; finishing or skipping it saves tutorialDone: true. Ustawienia → O launcherze → „Pokaż samouczek” plays it
+   again. Each step opens its tab, dims the window and cuts out what it explains (an SVG mask with a glowing ring),
+   with a card beside it. The dim layer below the title bar takes the clicks – the page behind cannot be used while
+   the tour is open – but the title bar keeps working (drag, minimise, close). Keyboard: Enter / → next, ← back,
+   Esc skip. A step whose element is not on the page is passed over. */
+
+(() => {
+  const { h, clear, icon, bus, state } = HS;
+
+  const NAV_PAGES = new Set(['home', 'instances', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'gallery', 'console', 'settings']);
+  const TITLEBAR = 38; // the card never covers the title bar
+  const MARGIN = 14; // the card's distance from the window's edges
+  const GAP = 16; // …and from what it explains
+  const WAIT_MS = 1600; // how long a step waits for its element (a tab that loads its content)
+  const reduced = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+  /* ── where the steps point ── */
+  /** The card of a tab whose heading starts with `title` (also as the English page shows it). */
+  const cardTitled = (title) => () => {
+    const names = [title, ...window.HS_I18N.readings(title)];
+    return [...document.querySelectorAll('#view .card-head h2')].find((el) => names.some((n) => el.textContent.trim().startsWith(n)))?.closest('.card') ?? null;
+  };
+  /** The row of an element in a settings card. */
+  const rowOf = (selector) => () => document.querySelector(selector)?.closest('.set-row') ?? null;
+  /** For `upto`: the last item of the first `n` rows of a grid – null when the grid has no more rows than that. */
+  const rows = (n) => (grid) => {
+    const top = (el) => Math.round(el.getBoundingClientRect().top);
+    const items = [...grid.children];
+    const next = [...new Set(items.map(top))].sort((a, b) => a - b)[n];
+    return next == null ? null : items.filter((el) => top(el) < next).pop();
+  };
+
+  /*
+   * The steps. view: the tab it opens (null = stays where it is). spot: what is cut out – the first one is the main
+   * spot the card stands next to; each is a selector, a function that finds the element, a list of them (one spot
+   * around all), or { find, all, clip, upto } (all: every element the selector finds; clip: at most this many pixels
+   * from the top; upto: a function that gets the element and returns the one inside it where the spot ends). fallback:
+   * the spot when the main one is not on the page. Without spot the card stands in the middle.
+   */
+  const STEPS = [
+    { icon: 'hammer', title: 'Witaj w Hammer Launcherze!', text: 'W minutę pokażę Ci, gdzie co jest: granie, mody, więcej FPS, skórki i Hammer+. Możesz pominąć w każdej chwili – samouczek wróci w Ustawieniach.', view: 'home', hero: true, keys: true },
+    { icon: 'microsoft', title: 'Twoje konto', text: 'Do gry potrzebujesz konta Microsoft z kupionym Minecraftem: Java Edition. Kliknij tutaj, żeby się zalogować, dodać drugie konto albo przełączyć konta.', view: 'home', spot: ['.account-chip'] },
+    { icon: 'play', title: 'Graj jednym kliknięciem', text: 'Wybierz instancję i kliknij GRAJ – launcher sam pobierze Minecrafta, Javę i mody. „Graj ze znajomymi” otworzy Twój świat dla kumpli, bez serwera.', view: 'home', spot: [{ find: '#view .play-bar > *', all: true }], fallback: '#view .hero' },
+    { icon: 'cubes', title: 'Instancje', text: 'Instancja to osobny Minecraft: własna wersja gry, loader (np. Fabric), mody i światy – nic się nie miesza. Kolejną zrobisz przyciskiem „Nowa instancja”.', view: 'instances', spot: ['#view .inst-card', '#view .page-head .btn.primary'], fallback: '#view .page-head' },
+    { icon: 'puzzle', title: 'Mody i dodatki', text: 'Szukaj modów, paczek tekstur i shaderów z Modrinth i klikaj Zainstaluj – potrzebne dodatki doinstalują się same. W „Zainstalowane” zaktualizujesz albo wyłączysz mody.', view: 'mods', spot: [['#view .page > .toolbar', '#view .toolbar .search']], fallback: '#view .page-head' },
+    { icon: 'server', title: 'Serwery', text: 'Twoja lista serwerów – ta sama co w grze – z pingiem i liczbą graczy na żywo. Dodaj serwer albo wklej zaproszenie od znajomego i dołączaj jednym kliknięciem.', view: 'servers', spot: [{ find: '#view .server-row', clip: 72 }, '#view .page-head .actions'], fallback: '#view .page-head' },
+    { icon: 'users', title: 'Znajomi', text: 'Dodaj znajomych po nicku z Minecrafta i zobacz, kto gra i na jakim serwerze. Do ich świata dołączysz jednym kliknięciem, a Ty decydujesz, co widzą o Tobie.', view: 'friends', spot: [cardTitled('Dodaj znajomego'), cardTitled('Prywatność')], fallback: '#view .page-head' },
+    { icon: 'globe', title: 'Światy', text: 'Światy z wybranej instancji: wejdź prosto do świata, zmień nazwę albo zrób kopię zapasową. Z Hammer+ launcher sam robi kopie po każdej grze.', view: 'worlds', spot: ['#view .world-row'], fallback: '#view .page-head' },
+    { icon: 'gauge', title: 'Więcej FPS', text: '„Zoptymalizuj wszystko” dobiera RAM, flagi Javy, grafikę i mody wydajnościowe (Sodium, Lithium…) pod Twój komputer. Potem zrób Test FPS i zobacz, ile zyskałeś.', view: 'optimize', spot: ['#view .auto', () => document.querySelector('#view .bench .btn.primary') ?? document.querySelector('#view .bench .card-head')], fallback: '#view .page-head' },
+    { icon: 'shirt', title: 'Skórka i dodatki', text: 'Wgraj skórkę (plik PNG) – zmieni się na Twoim koncie i zobaczą ją wszyscy. Niżej wybierzesz pelerynę, a z Hammer+ także skrzydła, aureolę, czapkę i zwierzaka.', view: 'skin', spot: ['#view .skin-card'], fallback: '#view .page-head' },
+    { icon: 'image', title: 'Galeria', text: 'Tu lądują zrzuty ekranu z gry (klawisz F2) ze wszystkich instancji. Kliknij zrzut, żeby go powiększyć, skopiować albo udostępnić.', view: 'gallery', spot: [{ find: '#view .shots', upto: rows(1) }], fallback: '#view .page-head' },
+    { icon: 'terminal', title: 'Konsola', text: 'Logi gry na żywo. Gdy gra się wysypie, launcher wyjaśni prostymi słowami, co się stało.', view: 'console', spot: [{ find: '#view .console', clip: 220 }], fallback: '#view .page-head' },
+    { icon: 'memory', title: 'Pamięć RAM i gra', text: 'W Ustawieniach zmienisz pamięć RAM dla gry, rozdzielczość okna i konta. Zostaw „auto”, a launcher sam dobierze RAM do komputera i modów.', view: 'settings', spot: [{ find: cardTitled('Java i pamięć'), upto: (card) => card.querySelector('.set-row') }], fallback: '#view .page-head' },
+    { icon: 'palette', title: 'Wygląd i język', text: 'Wybierz kolor launchera i język: polski albo angielski. Motywy z ruchomym tłem i własne tła są w Hammer+.', view: 'settings', spot: [rowOf('#view .swatches'), rowOf('#view select:has(option[value="auto"])')], fallback: cardTitled('Wygląd') },
+    { icon: 'arrow-up', title: 'Aktualizacje', text: 'Launcher aktualizuje się sam: pobiera nową wersję w tle i instaluje ją, gdy nie grasz – nigdy w trakcie gry. Gotową wersję wgrasz od razu przyciskiem „Zaktualizuj teraz” na ekranie Graj.', view: 'settings', spot: [{ find: cardTitled('Aktualizacje launchera'), upto: (card) => card.querySelectorAll('.set-row')[1] ?? null }] },
+    { icon: 'crown', title: 'Hammer+', text: 'Hammer+ to więcej wyglądu i wygody: motywy, peleryny, skrzydła, zwierzaki, emotki, kopie światów i chmura. Zero przewagi w grze – co darmowe, zostaje darmowe.', view: 'plus', spot: ['#tb-plus'], gold: true },
+    { icon: 'store', title: 'Jak kupić Hammer+', text: 'Kliknij „Kup Hammer+” – kupisz go na stronie hammerclient.com. Kod przyjdzie e-mailem i od bota na Discordzie: wklej go w „Mam kod” i kliknij Aktywuj.', view: 'plus', spot: ['#view .plus-acts', '#view .code-row'], fallback: '#view .plus-hero', gold: true },
+    { icon: 'discord', title: 'Pomoc', text: 'Utknąłeś? Na naszym Discordzie chętnie pomożemy – wejdziesz tu, na dole. Coś nie działa? Kliknij „Zgłoś błąd” i opisz problem.', view: 'home', spot: ['#sidebar-foot'] },
+    { icon: 'rocket', title: 'Gotowe – czas grać!', text: 'Teraz już wiesz, gdzie co jest. Kliknij GRAJ i baw się dobrze! Samouczek obejrzysz ponownie w Ustawieniach → O launcherze.', view: 'home', hero: true, last: true },
+  ];
+
+  let view = null; // the tab that is open (the router says it on the bus)
+  bus.on('view', (id) => (view = id));
+
+  /* ── geometry ── */
+  const blank = (r) => !r || r.width < 1 || r.height < 1;
+  const rectOf = (el) => (el && el.isConnected ? el.getBoundingClientRect() : null);
+  function findAll(spec) {
+    if (typeof spec === 'function') return [spec()].filter(Boolean);
+    if (typeof spec === 'string') return [document.querySelector(spec)].filter(Boolean);
+    if (Array.isArray(spec)) return spec.flatMap(findAll);
+    if (spec?.all) return [...document.querySelectorAll(spec.find)];
+    return spec?.find ? findAll(spec.find) : [];
+  }
+  /** The box around a spec's elements (clip and upto applied, the page's scrolling not): { el, x1, y1, x2, y2 } or null. */
+  function boundsOf(spec) {
+    const els = findAll(spec).filter((el) => !blank(rectOf(el)));
+    if (!els.length) return null;
+    const rects = els.map(rectOf);
+    const y1 = Math.min(...rects.map((r) => r.top));
+    let y2 = Math.max(...rects.map((r) => r.bottom));
+    if (spec?.clip) y2 = Math.min(y2, y1 + spec.clip);
+    const end = spec?.upto?.(els[0]); // (the card's head and its first rows, the first rows of a grid…)
+    if (end) y2 = Math.min(y2, end.getBoundingClientRect().bottom);
+    return { el: els[0], x1: Math.min(...rects.map((r) => r.left)), y1, x2: Math.max(...rects.map((r) => r.right)), y2 };
+  }
+  /** One spot on the screen: { x, y, w, h, r, el } (with room around it) – or null when its element is not there. */
+  function spotOf(spec) {
+    const b = boundsOf(spec);
+    if (!b) return null;
+    // inside the scrolling page: only the part that can be seen
+    const host = b.el.closest('#view');
+    const box = host ? host.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    const x1 = Math.max(b.x1, box.left);
+    const y1 = Math.max(b.y1, box.top);
+    const right = Math.min(b.x2, box.right);
+    const bottom = Math.min(b.y2, box.bottom);
+    if (right - x1 < 4 || bottom - y1 < 4) return null;
+    const pad = b.el.closest('.sidebar, .titlebar') ? 4 : 7;
+    const radius = parseFloat(getComputedStyle(b.el).borderTopLeftRadius) || 10;
+    return { x: x1 - pad, y: y1 - pad, w: right - x1 + pad * 2, h: bottom - y1 + pad * 2, r: Math.min(22, Math.max(8, radius + pad)), el: b.el };
+  }
+  /** What the step points at: its main spot, or the fallback when that is not on the page – null when neither is. */
+  function mainOf(step) {
+    const there = (spec) => spec && findAll(spec).some((el) => !blank(rectOf(el)));
+    return there(step.spot?.[0]) ? step.spot[0] : there(step.fallback) ? step.fallback : null;
+  }
+  /** The spots of a step: the main one first (or the fallback) – [] for a card in the middle, null when it is missing. */
+  function spotsOf(step) {
+    if (!step.spot) return [];
+    const spec = mainOf(step);
+    const main = spec ? spotOf(spec) : null; // (null also while it is scrolled out of sight)
+    if (!main) return null;
+    const more = step.spot.slice(1).map(spotOf).filter(Boolean);
+    // the tab the step opened, in the menu on the left
+    if (NAV_PAGES.has(step.view) && !main.el.closest('.sidebar')) {
+      const tab = spotOf('.nav-item.active');
+      if (tab) more.push(tab);
+    }
+    return [main, ...more];
+  }
+
+  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  /**
+   * Where the card goes next to a spot: right, below, left or above – the first that fits and leaves the step's other
+   * spots (`avoid`) uncovered, else the first that fits; else a corner that covers none of them (or the bottom right).
+   * `covers`: the card stands over one of the spots.
+   */
+  function placeCard(spot, cw, ch, avoid = []) {
+    const W = innerWidth;
+    const H = innerHeight;
+    const top = TITLEBAR + 8;
+    const clampX = (x) => Math.min(Math.max(x, MARGIN), W - MARGIN - cw);
+    const clampY = (y) => Math.min(Math.max(y, top), H - MARGIN - ch);
+    if (!spot) return { x: (W - cw) / 2, y: Math.max(top, (H - ch) / 2 + TITLEBAR / 2), side: null };
+    const cx = spot.x + spot.w / 2;
+    const cy = spot.y + spot.h / 2;
+    const tries = [
+      { side: 'right', x: spot.x + spot.w + GAP, y: clampY(cy - ch / 2), ok: () => spot.x + spot.w + GAP + cw <= W - MARGIN },
+      { side: 'bottom', x: clampX(cx - cw / 2), y: spot.y + spot.h + GAP, ok: () => spot.y + spot.h + GAP + ch <= H - MARGIN },
+      { side: 'left', x: spot.x - GAP - cw, y: clampY(cy - ch / 2), ok: () => spot.x - GAP - cw >= MARGIN },
+      { side: 'top', x: clampX(cx - cw / 2), y: spot.y - GAP - ch, ok: () => spot.y - GAP - ch >= top },
+    ];
+    const free = (at) => ![spot, ...avoid].some((s) => overlaps({ x: at.x, y: at.y, w: cw, h: ch }, s));
+    const fits = tries.filter((t) => t.ok());
+    const fit = fits.find(free) ?? fits[0];
+    if (fit) return { ...fit, covers: !free(fit) };
+    const corners = [
+      { x: W - MARGIN - cw, y: H - MARGIN - ch },
+      { x: W - MARGIN - cw, y: top },
+      { x: (document.getElementById('view')?.getBoundingClientRect().left ?? 0) + MARGIN, y: H - MARGIN - ch },
+    ].map((at) => ({ ...at, side: null }));
+    const corner = corners.find(free);
+    return corner ? { ...corner, covers: false } : { ...corners[0], covers: true };
+  }
+
+  /* ── the tour on the screen ── */
+  let tour = null;
+  let made = 0; // (each tour has its own ids in the SVG – a closing one may still be on the page for a moment)
+
+  function build() {
+    made += 1;
+    const ids = { mask: `tour-mask-${made}`, halo: `tour-halo-${made}` };
+    const SVG = 'http://www.w3.org/2000/svg';
+    const svg = (tag, attrs = {}) => {
+      const el = document.createElementNS(SVG, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    };
+    const holes = svg('g');
+    const mask = svg('mask', { id: ids.mask, maskUnits: 'userSpaceOnUse', x: '0', y: '0', width: '100%', height: '100%' });
+    mask.append(svg('rect', { x: '0', y: '0', width: '100%', height: '100%', fill: '#fff' }), holes);
+    const halo = svg('radialGradient', { id: ids.halo });
+    halo.append(svg('stop', { offset: '0', class: 'tour-halo-in' }), svg('stop', { offset: '1', class: 'tour-halo-out' }));
+    const defs = svg('defs');
+    defs.append(mask, halo);
+    const glow = svg('ellipse', { class: 'tour-glow', fill: `url(#${ids.halo})`, mask: `url(#${ids.mask})`, rx: '0', ry: '0' });
+    const dim = svg('svg', { class: 'tour-dim', 'aria-hidden': 'true' });
+    dim.append(defs, svg('rect', { class: 'tour-shade', x: '0', y: '0', width: '100%', height: '100%', mask: `url(#${ids.mask})` }), glow);
+
+    const card = h('div.tour-card', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Samouczek' });
+    const block = h('div.tour-block', { onmousedown: (e) => (e.preventDefault(), nudge()) });
+    const rings = h('div.tour-rings', { 'aria-hidden': 'true' });
+    const root = h('div.tour', block, rings, card);
+    root.prepend(dim);
+    return { root, dim, holes, glow, rings, card, svg };
+  }
+
+  /** A click beside the card: the card glows for a moment, so it is clear where to click. */
+  function nudge() {
+    if (!tour) return;
+    tour.card.classList.remove('nudge');
+    void tour.card.offsetWidth; // (the animation starts again)
+    tour.card.classList.add('nudge');
+  }
+
+  /* drawing the spots: the holes in the dim layer, the glowing rings and the warm halo around the main spot */
+  function paint(spots) {
+    const t = tour;
+    t.shown = spots; // (a glide that is cut short by a new one goes on from where the spots are now)
+    while (t.holes.children.length > spots.length) t.holes.lastChild.remove();
+    while (t.holes.children.length < spots.length) t.holes.append(t.svg('rect', { fill: '#000' }));
+    while (t.rings.children.length > spots.length) t.rings.lastChild.remove();
+    while (t.rings.children.length < spots.length) t.rings.append(h(`div.tour-ring${t.rings.children.length ? '.sub' : ''}`, t.rings.children.length ? null : h('i.tour-ring-edge')));
+    spots.forEach((s, i) => {
+      const hole = t.holes.children[i];
+      for (const [k, v] of Object.entries({ x: s.x, y: s.y, width: Math.max(0, s.w), height: Math.max(0, s.h), rx: s.r, ry: s.r })) hole.setAttribute(k, String(Math.round(v * 10) / 10));
+      const ring = t.rings.children[i];
+      ring.style.transform = `translate(${s.x}px, ${s.y}px)`;
+      ring.style.width = `${Math.max(0, s.w)}px`;
+      ring.style.height = `${Math.max(0, s.h)}px`;
+      ring.style.borderRadius = `${s.r}px`;
+      ring.style.opacity = s.w < 2 ? '0' : '';
+    });
+    const main = spots[0];
+    if (main) {
+      t.glow.setAttribute('cx', String(main.x + main.w / 2));
+      t.glow.setAttribute('cy', String(main.y + main.h / 2));
+      t.glow.setAttribute('rx', String(main.w / 2 + 120));
+      t.glow.setAttribute('ry', String(main.h / 2 + 90));
+    } else {
+      t.glow.setAttribute('cx', String(innerWidth / 2));
+      t.glow.setAttribute('cy', String(innerHeight / 2 + TITLEBAR / 2));
+      t.glow.setAttribute('rx', String(Math.min(520, innerWidth * 0.42)));
+      t.glow.setAttribute('ry', String(Math.min(380, innerHeight * 0.5)));
+    }
+  }
+
+  const ease = (k) => 1 - (1 - k) ** 3;
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const shrink = (s) => ({ ...s, x: s.x + s.w / 2, y: s.y + s.h / 2, w: 0, h: 0 });
+  /** Moves the spots to where they belong now – a short glide, or at once (less motion, a resize). */
+  function moveSpots(next, animate) {
+    const t = tour;
+    cancelAnimationFrame(t.frame);
+    const from = t.shown;
+    if (!animate || reduced()) return paint(next);
+    const n = Math.max(from.length, next.length);
+    const pairs = Array.from({ length: n }, (_, i) => [from[i] ?? shrink(next[i]), next[i] ?? shrink(from[i])]);
+    const began = performance.now();
+    const step = (now) => {
+      if (tour !== t) return;
+      const k = ease(Math.min(1, Math.max(0, (now - began) / 340))); // (a frame's time can be a bit before `began`)
+      const mid = pairs.map(([a, b]) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k), r: lerp(a.r, b.r, k) }));
+      if (k < 1) {
+        paint(mid);
+        t.frame = requestAnimationFrame(step);
+      } else paint(next);
+    };
+    t.frame = requestAnimationFrame(step);
+  }
+  const same = (a, b) => a.length === b.length && a.every((s, i) => Math.abs(s.x - b[i].x) < 1.5 && Math.abs(s.y - b[i].y) < 1.5 && Math.abs(s.w - b[i].w) < 1.5 && Math.abs(s.h - b[i].h) < 1.5);
+
+  /** Puts the card next to the main spot, with its little arrow pointing at it. */
+  function layoutCard(spots) {
+    const t = tour;
+    const card = t.card;
+    const cw = card.offsetWidth;
+    const ch = card.offsetHeight;
+    const spot = spots[0] ?? null;
+    const at = placeCard(spot, cw, ch, spots.slice(1));
+    const first = !t.placed; // (the first card stands where it belongs at once – it does not glide in from the corner)
+    t.placed = true;
+    if (first) card.style.transition = 'none';
+    card.style.left = `${Math.round(at.x)}px`;
+    card.style.top = `${Math.round(at.y)}px`;
+    if (first) {
+      void card.offsetWidth;
+      card.style.transition = '';
+    }
+    card.dataset.side = at.side ?? 'none';
+    const arrow = card.querySelector('.tour-arrow');
+    if (arrow && spot && at.side) {
+      const along = at.side === 'left' || at.side === 'right' ? spot.y + spot.h / 2 - at.y : spot.x + spot.w / 2 - at.x;
+      const max = at.side === 'left' || at.side === 'right' ? ch : cw;
+      arrow.style.setProperty('--at', `${Math.round(Math.min(max - 22, Math.max(22, along)))}px`);
+    }
+  }
+
+  /** The spots of the open step as they stand now (a list redraws itself, the window changes size…). */
+  function follow(animate = false) {
+    const t = tour;
+    if (!t || t.waiting) return;
+    const step = STEPS[t.index];
+    scrollTo(step); // (the page grew or shrank above it – a card that finished loading)
+    const spots = spotsOf(step) ?? []; // (an element that went away: the card stands in the middle until it is back)
+    if (same(spots, t.target)) return;
+    t.target = spots;
+    moveSpots(spots, animate);
+    layoutCard(spots);
+  }
+
+  /**
+   * Spots inside the page that cannot be seen whole, or leave no room for the card: the page scrolls – so that all the
+   * step's spots and the card fit when they can, else to the main spot.
+   */
+  function scrollTo(step) {
+    const spec = step.spot ? mainOf(step) : null;
+    const main = spec ? boundsOf(spec) : null;
+    const page = document.getElementById('view');
+    if (!main || !page || !main.el.closest('#view')) return;
+    const box = page.getBoundingClientRect();
+    const all = [main, ...step.spot.slice(1).map(boundsOf).filter((b) => b?.el.closest('#view'))];
+    const cw = tour.card.offsetWidth;
+    const ch = tour.card.offsetHeight;
+    // (the page scrolled down by dy: everything on it stands dy higher)
+    const moved = (b, dy) => ({ x: b.x1 - 7, y: b.y1 - dy - 7, w: b.x2 - b.x1 + 14, h: b.y2 - b.y1 + 14 });
+    /** After scrolling by `dy`: are these spots seen whole, with the card beside the first one, over none of them? */
+    const good = (list, dy) => {
+      if (!list.every((b) => b.y1 - dy >= box.top + 10 && b.y2 - dy <= box.bottom - 4)) return false; // (10: the ring stays below the title bar)
+      const at = placeCard(moved(list[0], dy), cw, ch, list.slice(1).map((b) => moved(b, dy)));
+      return at.side != null && !at.covers;
+    };
+    /** How far the page moves to bring `y` 12 px below its top (as far as it can scroll). */
+    const shift = (y) => Math.min(Math.max(page.scrollTop + y - box.top - 12, 0), page.scrollHeight - page.clientHeight) - page.scrollTop;
+    // at once, not smoothly: the spots then glide to where they belong in one go
+    const move = (dy) => dy && page.scrollTo({ top: page.scrollTop + dy, behavior: 'instant' });
+    if (good(all, 0)) return;
+    const up = shift(Math.min(...all.map((b) => b.y1)));
+    if (good(all, up)) return move(up);
+    if (good([main], 0)) return;
+    move(shift(main.y1));
+  }
+
+  /* ── the card ── */
+  function drawCard(step, index) {
+    const t = tour;
+    const total = STEPS.length;
+    const pct = ((index + 1) / total) * 100;
+    const from = t.pct ?? 0; // (the bar grows from where the last step left it)
+    t.pct = pct;
+    const back = h('button.btn.ghost.tour-back', { type: 'button', hidden: index === 0, onclick: () => go(-1) }, icon('chevron-right', 'flip'), h('span', 'Wstecz'));
+    const next = h(`button.btn${step.gold ? '.gold' : '.primary'}.tour-next`, { type: 'button', onclick: () => go(1) }, h('span', step.last ? 'Zaczynamy!' : 'Dalej'), icon(step.last ? 'rocket' : 'chevron-right'));
+    const kbd = (k) => h('kbd.kbd', k);
+    clear(
+      t.card,
+      h('i.tour-card-edge', { 'aria-hidden': 'true' }),
+      h('i.tour-card-aura', { 'aria-hidden': 'true' }),
+      h('i.tour-arrow', { 'aria-hidden': 'true' }),
+      step.hero ? h('div.tour-hero', { 'aria-hidden': 'true' }, h('i.tour-hero-aura'), h('i.tour-hero-rays'), h('img', { src: 'assets/hammer-mark.png', alt: '' })) : null,
+      h(
+        'div.tour-top',
+        h(`div.tour-badge${step.gold ? '.gold' : ''}`, icon(step.icon)),
+        h('div.tour-eyebrow', h('span', 'Samouczek'), h('b.tour-count', `${index + 1} / ${total}`)),
+      ),
+      h('h3.tour-title', step.title),
+      h('p.tour-text', step.text),
+      step.keys ? h('div.tour-keys', kbd('Enter'), kbd('→'), h('span', 'dalej'), kbd('←'), h('span', 'wstecz'), kbd('Esc'), h('span', 'pomiń')) : null,
+      h('div.tour-progress', { role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(total), 'aria-valuenow': String(index + 1) }, h('i', { style: { '--w': `${pct}%`, '--from': `${from}%` } })),
+      h('div.tour-foot', step.last ? null : h('button.btn.ghost.sm.tour-skip', { type: 'button', onclick: () => close(false) }, 'Pomiń samouczek'), h('span.grow'), back, next),
+    );
+    t.card.setAttribute('aria-label', step.title);
+    t.card.classList.toggle('hero', Boolean(step.hero));
+    t.root.classList.toggle('gold', Boolean(step.gold)); // Hammer+: the ring, the badge and the button in gold
+    window.HS_I18N?.flush?.(); // the English text is in place before the card is measured
+    // the card comes in anew with each step
+    t.card.classList.remove('enter');
+    void t.card.offsetWidth;
+    t.card.classList.add('enter');
+    next.focus({ preventScroll: true });
+  }
+
+  /** Opens step `index`; `dir` (+1 / -1) is the way to go on when its element is not on the page. */
+  async function show(index, dir = 1) {
+    const t = tour;
+    if (!t) return;
+    const step = STEPS[index];
+    if (!step) return dir > 0 ? close(true) : undefined;
+    const token = (t.token += 1);
+    t.index = index;
+    if (step.view && view !== step.view) {
+      HS.go(step.view);
+      document.getElementById('view')?.scrollTo({ top: 0, behavior: 'instant' }); // (the router's own scroll to the top glides)
+    }
+    // the tab may draw its content a moment later (lists, the optimiser's advice): wait for the step's element
+    let found = !step.spot || mainOf(step);
+    if (!found) {
+      t.waiting = true;
+      const until = Date.now() + WAIT_MS;
+      while (!found && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 80));
+        if (tour !== t || token !== t.token) return;
+        found = mainOf(step);
+      }
+      t.waiting = false;
+      if (!found) return show(index + dir, dir); // not on this page (for this player) – the next step
+    }
+    drawCard(step, index);
+    scrollTo(step);
+    t.target = spotsOf(step) ?? [];
+    moveSpots(t.target, true);
+    layoutCard(t.target);
+  }
+
+  function go(dir) {
+    if (!tour) return;
+    const next = tour.index + dir;
+    if (next < 0) return;
+    if (next >= STEPS.length) return close(true);
+    show(next, dir);
+  }
+
+  function onKey(e) {
+    if (!tour || document.querySelector('#modal-root > *')) return; // a dialog over the tour has the keyboard
+    const inCard = tour.card.contains(e.target);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      return close(false);
+    }
+    if (e.key === 'ArrowRight' || (e.key === 'Enter' && !(inCard && e.target.closest('button')))) {
+      e.preventDefault();
+      e.stopPropagation();
+      return go(1);
+    }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      e.stopPropagation();
+      return go(-1);
+    }
+    if (e.key === 'Tab') {
+      // the keyboard stays in the card
+      const items = [...tour.card.querySelectorAll('button:not(:disabled):not([hidden])')];
+      if (!items.length) return;
+      const at = items.indexOf(document.activeElement);
+      e.preventDefault();
+      items[(at + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && /^[0-9]$/.test(e.key)) {
+      e.preventDefault(); // (Ctrl+1…9 would change the tab behind the tour)
+      e.stopPropagation();
+    }
+  }
+  const onResize = () => follow(false);
+
+  /** Starts the tour (once at a time). */
+  function start() {
+    if (tour) return;
+    const parts = build();
+    tour = { ...parts, index: 0, token: 0, shown: [], target: [], frame: 0, waiting: false, from: view ?? 'home' };
+    document.getElementById('app').append(parts.root);
+    document.activeElement?.blur?.();
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', onResize);
+    tour.timer = setInterval(() => follow(true), 160);
+    show(0);
+  }
+
+  /** Ends the tour – finished (`done`) or skipped – and remembers that it was seen. */
+  function close(done) {
+    const t = tour;
+    if (!t) return;
+    tour = null;
+    clearInterval(t.timer);
+    cancelAnimationFrame(t.frame);
+    document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('resize', onResize);
+    t.root.classList.add('out');
+    setTimeout(() => t.root.remove(), reduced() ? 0 : 220);
+    state.setSettings({ tutorialDone: true }).catch(() => {});
+    const back = done ? 'home' : t.from;
+    if (view !== back) HS.go(back);
+  }
+
+  /**
+   * At the start of the window: the tour, if this player has not seen it – once the first page is up, the window can
+   * be seen and nothing else asks for attention (a dialog, the sign-in window, a game being started) for a moment.
+   */
+  function auto() {
+    if (state.settings?.tutorialDone !== false) return;
+    let calm = 0;
+    const timer = setInterval(() => {
+      if (tour || state.settings?.tutorialDone !== false) return clearInterval(timer);
+      const quiet = !document.getElementById('app')?.classList.contains('booting') && document.visibilityState === 'visible' && !document.querySelector('#modal-root > *, .menu, .lightbox') && !state.running.size && !HS.loggingIn?.();
+      calm = quiet ? calm + 1 : 0;
+      if (calm >= 3) {
+        clearInterval(timer);
+        start();
+      }
+    }, 400);
+  }
+
+  /** Ustawienia → „Pokaż samouczek”: forgets that it was seen and plays it again. */
+  async function replay() {
+    if (tour) return;
+    await state.setSettings({ tutorialDone: false }).catch(() => {});
+    start();
+  }
+
+  HS.tourUi = { auto, start, replay, close: () => close(false), active: () => Boolean(tour), steps: () => STEPS.length };
+})();

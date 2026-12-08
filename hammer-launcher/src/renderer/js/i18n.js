@@ -262,6 +262,7 @@
 
   /** One pass over everything that changed since the last one. */
   function flush() {
+    if (observer) onMutations(observer.takeRecords()); // (what changed just now, before the observer has said so – else it is dropped below)
     cancelAnimationFrame(frame);
     clearTimeout(timer);
     frame = timer = 0;
