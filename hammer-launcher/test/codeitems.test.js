@@ -1,0 +1,197 @@
+'use strict';
+
+/* Przedmioty na kod („Mam kod” on the Skórka page): what the shop answers is checked and kept per account
+   (src/main/codeitems.js), worn without Hammer+ through the services (capes, cosmetics, the Hammer+ gate) and written
+   for Hammer Client (hammerclient.js → "unlocked"). */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { tmpDir } = require('./helpers');
+const { createCodeItems, cleanItem, unlockedOf, isItemCape, itemOfCape } = require('../src/main/codeitems');
+const { launcherFile } = require('../src/main/hammerclient');
+const { createServices } = require('../src/main/services');
+const { sanitize, plusOnly, DEFAULT_SETTINGS } = require('../src/main/settings');
+const { EventEmitter } = require('node:events');
+
+function fakeChild() {
+  const child = new EventEmitter();
+  child.kill = () => child.emit('exit', 0, null);
+  return child;
+}
+
+const MC = '0123456789abcdef0123456789abcdef';
+const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.from([0, 0, 0, 64, 0, 0, 0, 32]), Buffer.alloc(40)]);
+const CAPE = { id: 'a1b2c3d4e5', name: 'Smocza peleryna', description: 'Tylko 50 sztuk', type: 'cape', og: true, plusOnly: false, total: 50, n: 7, until: null, at: 1, cape: 'item/a1b2c3d4e5f6a7b8', picture: '/api/launcher/items/a1b2c3d4e5f6a7b8.png' };
+const CROWN = { id: 'b2c3d4e5f6', name: 'Korona z konkursu', type: 'cosmetic', og: false, plusOnly: false, n: 3, until: null, at: 1, slot: 'hat', ref: 'crown' };
+const GOLD = { id: 'c3d4e5f6a7', name: 'Złota z kodu', type: 'cosmetic', og: false, plusOnly: false, n: 1, until: null, at: 1, slot: 'cape', ref: 'gold' };
+const WAVE = { id: 'd4e5f6a7b8', name: 'Machanie', type: 'emote', og: false, plusOnly: false, n: 1, until: null, at: 1, emote: 'wave' };
+
+/** The shop's part for items on a code: GET /items, POST /items/redeem, the pictures, PUT /cape with a Minecraft sign-in. */
+function fakeShop(start = []) {
+  const shop = { held: [...start], calls: [], mode: 'ok', codes: { TEST2026: CAPE, KORONA: CROWN, ZLOTA: GOLD, MACHAJ: WAVE } };
+  const answer = (status, body) => ({ status, text: async () => JSON.stringify(body), arrayBuffer: async () => new ArrayBuffer(0) });
+  shop.fetch = async (url, opts = {}) => {
+    const u = new URL(url);
+    const body = opts.body ? JSON.parse(opts.body) : null;
+    shop.calls.push({ method: opts.method ?? 'GET', path: u.pathname, token: opts.headers?.['x-minecraft-token'] ?? null, auth: opts.headers?.authorization ?? null, body });
+    if (shop.mode === 'down') throw new Error('ECONNREFUSED');
+    if (/^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/.test(u.pathname)) return { status: 200, arrayBuffer: async () => PNG.buffer.slice(PNG.byteOffset, PNG.byteOffset + PNG.length) };
+    if (u.pathname === '/api/launcher/items') return answer(200, { items: shop.held, unlocked: {} });
+    if (u.pathname === '/api/launcher/items/redeem') {
+      const item = shop.codes[String(body.code).toUpperCase()];
+      if (!item) return answer(404, { error: 'Nie ma takiego kodu – sprawdź, czy dobrze go przepisałeś.' });
+      const already = shop.held.some((i) => i.id === item.id);
+      if (!already) shop.held.unshift(item);
+      return answer(200, { item, already, items: shop.held, unlocked: {} });
+    }
+    if (u.pathname === '/api/launcher/cape') return answer(200, { cape: body.cape, ...(body.cosmetics && { cosmetics: body.cosmetics }) });
+    return answer(404, { error: 'Nie ma takiej strony.' });
+  };
+  return shop;
+}
+
+test('codeitems: an answer is checked field by field; capes are matched by their item, not their picture', () => {
+  assert.deepEqual(cleanItem(CAPE), { id: 'a1b2c3d4e5', name: 'Smocza peleryna', description: 'Tylko 50 sztuk', type: 'cape', og: true, plusOnly: false, n: 7, until: null, at: 1, total: 50, cape: 'item/a1b2c3d4e5f6a7b8', picture: '/api/launcher/items/a1b2c3d4e5f6a7b8.png' });
+  assert.equal(cleanItem({ ...CAPE, cape: 'item/ffffffffffffffff' }), null, 'a cape of another item');
+  assert.equal(cleanItem({ ...CAPE, picture: 'https://evil.example/x.png' }), null);
+  assert.equal(cleanItem({ ...CROWN, slot: 'boots' }), null);
+  assert.equal(cleanItem({ ...WAVE, emote: '../x' }), null);
+  assert.equal(cleanItem({ ...CROWN, id: 'nope' }), null);
+  assert.equal(cleanItem({ ...CROWN, name: '\u0000' }).name, 'Przedmiot z kodu');
+  assert.deepEqual(unlockedOf([CAPE, CROWN, GOLD, WAVE].map(cleanItem)), { capes: ['item/a1b2c3d4e5f6a7b8', 'gold'], wings: [], halo: [], hat: ['crown'], pet: [], emotes: ['wave'] });
+  assert.ok(isItemCape('item/a1b2c3d4e5f6a7b8') && !isItemCape('item/abc') && !isItemCape('gold'));
+  assert.equal(itemOfCape('item/a1b2c3d4e5f6a7b8'), 'a1b2c3d4e5');
+});
+
+test('codeitems: redeem and refresh keep the answer per account, the pictures come along, a copy works offline', async () => {
+  const dir = tmpDir();
+  const shop = fakeShop();
+  let t = 1_000_000;
+  const { createShopApi } = require('../src/main/shopapi');
+  const api = createShopApi({ config: { website: 'https://hammershop.pl' }, fetchFn: shop.fetch, version: '1.0.3' });
+  const items = createCodeItems({ dir, shop: api, auth: async () => ({ id: MC, accessToken: 'mc-token' }), account: () => ({ id: MC }), now: () => t });
+
+  await assert.rejects(items.redeem('x'), /4 do 24 znaków/);
+  await assert.rejects(items.redeem('NIEMA'), /Nie ma takiego kodu/);
+  const got = await items.redeem(' test2026 ');
+  assert.equal(shop.calls.find((c) => c.path === '/api/launcher/items/redeem' && c.body.code === 'TEST2026').token, 'mc-token', 'the account proves itself with its Minecraft sign-in');
+  assert.equal(got.already, false);
+  assert.equal(got.item.name, 'Smocza peleryna');
+  assert.match(got.item.image, /^data:image\/png;base64,/, 'the picture is fetched and stored');
+  assert.ok(fs.existsSync(path.join(dir, 'a1b2c3d4e5f6a7b8.png')));
+  assert.deepEqual(got.unlocked.capes, ['item/a1b2c3d4e5f6a7b8']);
+  assert.equal((await items.redeem('TEST2026')).already, true);
+  assert.equal(items.capeItem('item/a1b2c3d4e5ffffff').cape, 'item/a1b2c3d4e5f6a7b8', 'an older picture of the same item still counts');
+
+  // The crown for 30 days: after them it is left out without asking the shop.
+  shop.codes.KORONA = { ...CROWN, until: t + 30 * 86400e3 };
+  await items.redeem('KORONA');
+  assert.deepEqual(items.unlocked().hat, ['crown']);
+  t += 31 * 86400e3;
+  assert.deepEqual(items.unlocked().hat, []);
+  assert.equal(items.held().length, 1);
+
+  // Offline: refresh answers with the stored copy; the redeem says the server is away.
+  shop.mode = 'down';
+  assert.equal((await items.refresh()).items.length, 1);
+  await assert.rejects(items.redeem('ZLOTA'), /niedostępny/);
+  // A fresh start reads the copy from the disk.
+  const again = createCodeItems({ dir, shop: api, auth: async () => null, account: () => ({ id: MC }), now: () => t });
+  assert.deepEqual(again.unlocked().capes, ['item/a1b2c3d4e5f6a7b8']);
+  assert.deepEqual(again.state({ id: 'someone-else' }.id).items, [], 'another account holds nothing');
+  await assert.rejects(again.redeem('ZLOTA'), /Zaloguj się/);
+  // The owner took the item back: the next answer of the shop removes it here too.
+  shop.mode = 'ok';
+  shop.held = [];
+  assert.deepEqual((await items.refresh()).items, []);
+});
+
+test('Hammer Client gets "unlocked" only when something is held – and may wear an item cape', () => {
+  const plain = launcherFile({ plus: { active: false } });
+  assert.ok(!('unlocked' in plain));
+  const file = launcherFile({ plus: { active: false }, cape: 'item/a1b2c3d4e5f6a7b8', unlocked: { capes: ['item/a1b2c3d4e5f6a7b8', 'gold', 'item/bad', 'gold'], wings: [], halo: ['halofrost'], hat: ['crown', '../x'], pet: [], emotes: ['wave'] } });
+  assert.equal(file.cape, 'item/a1b2c3d4e5f6a7b8');
+  assert.deepEqual(file.unlocked, { capes: ['item/a1b2c3d4e5f6a7b8', 'gold'], halo: ['halofrost'], hat: ['crown'], emotes: ['wave'] });
+  assert.equal(launcherFile({ cape: 'item/../../x' }).cape, '');
+});
+
+test('settings: item capes are stored; the Hammer+ gate lets through what a code gives', () => {
+  assert.equal(sanitize({ hammerCape: 'item/a1b2c3d4e5f6a7b8' }).hammerCape, 'item/a1b2c3d4e5f6a7b8');
+  assert.equal(sanitize({ hammerCape: 'item/../x' }).hammerCape, '');
+  const next = sanitize({ hammerCape: 'gold', cosmeticHat: 'crown' }, DEFAULT_SETTINGS);
+  assert.deepEqual(plusOnly(DEFAULT_SETTINGS, next), ['Peleryny Hammer+', 'Dodatki na postać']);
+  assert.deepEqual(plusOnly(DEFAULT_SETTINGS, next, (key, value) => key === 'cosmeticHat' && value === 'crown'), ['Peleryny Hammer+']);
+});
+
+test('services without Hammer+: a code gives the cape and the crown – worn, told to the shop with the sign-in, written for the game', async () => {
+  const shop = fakeShop();
+  const root = tmpDir();
+  const account = { id: MC, name: 'Gracz', addedAt: 1 };
+  const clientDir = tmpDir('hc');
+  fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '2.6.0', jars: [{ file: 'hammer-client-1.21.1.jar', minecraft: ['1.21.1'] }] }));
+  fs.writeFileSync(path.join(clientDir, 'hammer-client-1.21.1.jar'), 'jar');
+  let child = null;
+  const s = createServices({
+    root,
+    config: { brand: 'HammerShop', website: 'https://hammershop.pl', server: { address: '' } },
+    accounts: { list: () => [account], launchAuth: async () => ({ id: MC, name: 'Gracz', accessToken: 'mc-token' }) },
+    fetchFn: shop.fetch,
+    emit: () => {},
+    clientDir,
+    prepareFn: async () => ({ versionId: 'fabric-loader-0.16.10-1.21.1', javaPath: '/java/bin/java', javaMajor: 21 }),
+    launchFn: async () => (child = fakeChild()),
+  });
+  s.settings.set({ selectedAccount: MC });
+
+  // Nothing held: the item cape and the crown are refused like any Hammer+ thing.
+  await assert.rejects(s.plus.setCape('item/a1b2c3d4e5f6a7b8'), /z kodu już nie masz/);
+  await assert.rejects(s.plus.setCosmetic('hat', 'crown'), /Hammer\+/);
+
+  const got = await s.codes.redeem('TEST2026');
+  assert.equal(got.item.og, true);
+  const worn = await s.codes.wear(got.item.id);
+  assert.equal(worn.kind, 'cape');
+  assert.equal(worn.res.selected, 'item/a1b2c3d4e5f6a7b8');
+  assert.equal(s.settings.get().hammerCape, 'item/a1b2c3d4e5f6a7b8');
+  const put = shop.calls.filter((c) => c.path === '/api/launcher/cape').at(-1);
+  assert.deepEqual([put.token, put.auth, put.body], ['mc-token', null, { cape: 'item/a1b2c3d4e5f6a7b8' }], 'without Hammer+ the sign-in proves the account');
+  assert.equal(s.plus.capes().items.length, 1);
+
+  await s.codes.redeem('KORONA');
+  const crown = await s.codes.wear(CROWN.id);
+  assert.equal(crown.res.hat, 'crown');
+  assert.deepEqual(s.plus.cosmetics().owned.hat, ['crown']);
+  assert.deepEqual(shop.calls.filter((c) => c.path === '/api/launcher/cape').at(-1).body, { cape: 'item/a1b2c3d4e5f6a7b8', cosmetics: { wings: null, halo: false, haloStyle: null, hat: 'crown', pet: null } });
+  // A hat the code did not give stays locked.
+  await assert.rejects(s.plus.setCosmetic('hat', 'tophat'), /Hammer\+/);
+
+  // A Hammer+ cape handed out with a code is worn without Hammer+ too.
+  await s.codes.redeem('ZLOTA');
+  assert.equal((await s.codes.wear(GOLD.id)).res.selected, 'gold');
+  assert.deepEqual(s.plus.capes().owned, ['gold']);
+
+  // The game: the cape, the crown and everything unlocked go into hammerclient-launcher.json (Hammer Client 2.6+).
+  await s.codes.redeem('MACHAJ');
+  const instance = s.instances.create({ name: 'Hammer', mcVersion: '1.21.1', loader: 'fabric' });
+  fs.writeFileSync(path.join(instance.dir, 'mods', 'fabric-api-0.110.jar'), 'api');
+  await s.launch(instance.id);
+  child.emit('exit', 0, null);
+  await s.afterSessions();
+  const file = JSON.parse(fs.readFileSync(path.join(instance.dir, 'config', 'hammerclient-launcher.json'), 'utf8'));
+  assert.deepEqual([file.plus.active, file.cape, file.cosmetics.hat], [false, 'gold', 'crown']);
+  assert.deepEqual(file.unlocked, { capes: ['gold', 'item/a1b2c3d4e5f6a7b8'], hat: ['crown'], emotes: ['wave'] });
+
+  // The owner takes the gold cape and the crown back: after the next answer they are off (the item cape stays).
+  shop.held = shop.held.filter((i) => i.id === CAPE.id);
+  await s.codes.refresh();
+  assert.equal(s.plus.capes().selected, '', 'the gold cape is no longer held');
+  assert.equal(s.plus.cosmetics().hat, '');
+  await s.plus.setCape('item/a1b2c3d4e5f6a7b8');
+  assert.equal(s.plus.capes().selected, 'item/a1b2c3d4e5f6a7b8');
+  // The item got a new picture: the same item, so the cape stays on with the new key.
+  shop.held = [{ ...CAPE, cape: 'item/a1b2c3d4e5000111', picture: '/api/launcher/items/a1b2c3d4e5000111.png' }];
+  await s.codes.refresh();
+  assert.equal(s.plus.capes().selected, 'item/a1b2c3d4e5000111');
+});

@@ -28,8 +28,10 @@
  * and Hammer+ bought by card:
  *
  *   GET  plus             { ready, plans [{ id, name, days, price }], currency } – the price list from the admin panel
- *   POST checkout         { kind: 'plus', plan, nick, requestId } → { url } – the nick is checked at Mojang first; once
- *                         paid, the bot issues the code for that Minecraft account (onPaid) and the order shows it
+ *   POST checkout         { kind: 'plus', plan, nick, requestId, promo? } → { url } – the nick is checked at Mojang first;
+ *                         once paid, the bot issues the code for that Minecraft account (onPaid) and the order shows it
+ *   POST plus/promo       { code, plan } → { code, label, discount, total, creator?, note? } – a promo / creator code's
+ *                         new price for the window (src/web/codes.js); checkout charges the same
  *
  * Downloading the launcher from the website needs a Discord sign-in, like buying Hammer+: /download without a session
  * goes through Discord and back to the start page with ?download=1, where the page starts the download itself (the
@@ -67,6 +69,7 @@ const pages = require('./pages');
 const profiles = require('./profiles');
 const contests = require('./contests');
 const serviceStatus = require('./status');
+const codes = require('./codes'); // „Kody” – promo / creator codes and items on a code
 const plusLib = require('../lib/plus');
 const profile = require('../lib/profile');
 const config = require('../lib/config');
@@ -416,6 +419,10 @@ async function settle(order, session, { fresh = false } = {}) {
     }
     if (first) {
       console.log(`[web] zamówienie ${paid.id} opłacone – ${paid.kind} – ${(paid.amount / 100).toFixed(2)} ${paid.currency}`);
+      if (paid.promo) {
+        const used = codes.recordUse(paid);
+        if (used?.kind === 'creator') Promise.resolve().then(() => hooks.log(`🎬 Kod twórcy **${used.code}** (${used.creator?.name ?? '?'}) – zakup Hammer+ za ${codes.money(paid.amount, paid.currency)} (<@${paid.userId}>, użyć: ${used.uses.length}).`)).catch(() => null);
+      }
       // The code of a Hammer+ order is ready before the bot's first Discord call; the role, the DM and the log line may take longer.
       const handed = Promise.resolve().then(() => hooks.onPaid(paid, store._state().users[paid.userId])).catch((err) => console.warn(`[web] przekazanie ${paid.id} do bota:`, err.message));
       await atMost(handed, hooks.waits?.paid ?? PAID_WAIT_MS);
@@ -486,6 +493,14 @@ async function checkoutPlus(res, user, body, requestId) {
   // Hammer+ forever already: another plan would add nothing – nobody pays for that.
   if (hooks.plus.until?.(account.mc) === 0) return fail(res, 409, `Konto ${account.nick} ma już Hammer+ na zawsze – nie musisz go kupować ponownie. Nic nie zostało pobrane.`);
   const currency = hooks.currency();
+  // A promo / creator code: checked again here (the window's price is only a preview) – the same rules as plus/promo.
+  let promo = null;
+  if (String(body.promo ?? '').trim()) {
+    const q = codes.quote(body.promo, plan, user.id, { currency });
+    if (q.error) return fail(res, 409, `${q.error} Nic nie zostało pobrane.`);
+    promo = { code: q.code, discount: q.discount, kind: q.promo.kind, label: q.label, ...(q.creator && { creator: q.creator }) };
+  }
+  const amount = plan.price - (promo?.discount ?? 0);
   // What Stripe's page shows above and under the price – config.launcher.json → checkout (plusName, plusDescription), with
   // {plan} (the plan's name from the admin panel), {nick}, {time} („30 dni” / „na zawsze”) and {days}.
   const fill = (template, fallback) => {
@@ -495,12 +510,13 @@ async function checkoutPlus(res, user, body, requestId) {
   };
   const name = fill(config.checkout?.plusName, `${plan.name} – ${account.nick}`).slice(0, 200);
   const description = fill(config.checkout?.plusDescription, '').slice(0, 500);
-  const items = [{ id: `plus:${plan.id}`, name, price: plan.price, quantity: 1, productId: null, variant: null, eta: 'Kod od razu po płatności' }];
-  const order = store.createOrder({ userId: user.id, kind: 'plus', items, amount: plan.price, currency, requestId, plus: { plan: plan.id, days: plan.days, mc: account.mc, nick: account.nick } });
+  const items = [{ id: `plus:${plan.id}`, name, price: amount, quantity: 1, productId: null, variant: null, eta: 'Kod od razu po płatności' }];
+  const order = store.createOrder({ userId: user.id, kind: 'plus', items, amount, currency, requestId, plus: { plan: plan.id, days: plan.days, mc: account.mc, nick: account.nick }, promo });
+  const promoLine = promo ? `Kod ${promo.code}: ${promo.label} (cena bez kodu ${codes.money(plan.price, currency)})` : '';
   try {
     const session = await stripe.createCheckout({
       order, user, currency, idempotencyKey: `hs-${order.id}`, returnPath: pages.pathOf('hammer-plus'),
-      lines: [{ name, amount: plan.price, quantity: 1, ...(description && { description }) }],
+      lines: [{ name, amount, quantity: 1, ...((description || promoLine) && { description: [promoLine, description].filter(Boolean).join(' · ').slice(0, 500) }) }],
       // The line under Stripe's Pay button – config.launcher.json → checkout.plusMessage (Stripe takes up to 1200 characters).
       message: String(config.checkout?.plusMessage ?? '').trim().slice(0, 1200), // '' = no line
     });
@@ -511,6 +527,17 @@ async function checkoutPlus(res, user, body, requestId) {
     console.warn(`[web] płatność ${order.id}:`, err.message);
     return fail(res, 502, err.status === 401 ? `Płatności nie są jeszcze poprawnie skonfigurowane – skontaktuj się z ${config.brand.name}.` : 'Nie udało się otworzyć strony płatności. Spróbuj ponownie.');
   }
+}
+
+/** The Hammer+ window's „Kod promocyjny”: the new price for one plan (the same rules checkout uses). */
+async function plusPromo(req, res, user) {
+  if (limited(req, 'promo', 20)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
+  const body = await jsonBody(req);
+  const plan = store.plusPlans().find((p) => p.id === String(body.plan ?? ''));
+  if (!plan) return fail(res, 400, 'Nie ma już takiego planu Hammer+ – odśwież stronę i wybierz ponownie.');
+  const q = codes.quote(body.code, plan, user.id, { currency: hooks.currency() });
+  if (q.error) return fail(res, 409, q.error);
+  return send(res, 200, { code: q.code, label: q.label, price: plan.price, discount: q.discount, total: q.total, creator: q.creator, ...(q.note && { note: q.note }) });
 }
 
 async function verify(req, res, user) {
@@ -979,6 +1006,7 @@ async function handle(req, res) {
     const user = userOf(req);
     if (!user) return fail(res, 401, 'Najpierw zaloguj się przez Discord.');
     if (route === 'checkout') return checkout(req, res, user);
+    if (route === 'plus/promo') return plusPromo(req, res, user);
     if (route === 'verify') return verify(req, res, user);
     if (route === 'referrals/claim') return referrals.claim(req, res, user, { send, fail, jsonBody, limited, claim: (u, nick) => hooks.referrals.claim(u, nick) });
     if (route === 'referrals/confirm') return referrals.confirm(req, res, user, { send, fail, jsonBody, limited, reward: rewardReferrer });

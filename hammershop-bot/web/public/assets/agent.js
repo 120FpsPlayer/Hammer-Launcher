@@ -353,7 +353,7 @@
         }),
     );
   }
-  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+' };
+  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', promo: '🏷️ Kod z rabatem na Hammer+', codeitem: '🎁 Przedmiot na kod' };
   const ANN_KIND_LABEL = { ogloszenie: 'Ogłoszenie', aktualizacja: 'Aktualizacja', wydarzenie: 'Wydarzenie', wazne: 'Ważne' };
   const LEVEL_LABEL = { info: 'Informacja', warning: 'Ostrzeżenie', critical: 'Ważne' };
   const money = (amount, currency) => {
@@ -481,6 +481,71 @@
         run: () => adminApi('POST', 'plus/grant', { nick: nick.value.trim(), days: Number(days.value) }).then((r) => ({ note: 'Kod Hammer+ dla ' + r.record.nick + ' wystawiony (' + (Number(days.value) ? days.value + ' dni' : 'na zawsze') + ')', code: r.code })),
       };
     }
+    if (a.type === 'promo') {
+      const code = input('text', f.code, { maxlength: '24', autocomplete: 'off', spellcheck: 'false', class: 'mono' });
+      const kind = select({ promo: 'Kod promocyjny', creator: 'Kod twórcy' }, f.kind);
+      const value = input('number', f.value, { min: '0.01', step: '0.01' });
+      const unit = select({ amount: String(a.currency || '').toUpperCase() === 'PLN' ? 'zł' : String(a.currency || '').toUpperCase(), percent: '%' }, f.unit);
+      const max = input('number', f.maxUses, { min: '1', step: '1', placeholder: 'bez limitu' });
+      const days = input('number', f.days, { min: '1', step: '1', placeholder: 'bez końca' });
+      const creator = input('text', f.creatorName, { maxlength: '40' });
+      const creatorDiscord = input('text', f.creatorDiscord, { maxlength: '20', inputmode: 'numeric', placeholder: 'opcjonalnie' });
+      const once = checkbox('Raz na osobę', f.oncePerPerson);
+      const first = checkbox('Tylko przy pierwszym zakupie Hammer+', f.firstOnly);
+      const plans = (a.plans || []).map((p) => Object.assign(checkbox(p.name, (f.plans || []).indexOf(p.id) !== -1), { id: p.id }));
+      const creatorRow = el('div', { class: 'pf-grid' }, [field('Twórca', creator), field('Discord twórcy (ID)', creatorDiscord)]);
+      const sync = () => { creatorRow.hidden = kind.value !== 'creator'; };
+      kind.addEventListener('change', sync);
+      sync();
+      const label = () => (unit.value === 'percent' ? '−' + value.value + '%' : '−' + money(Number(String(value.value).replace(',', '.')), a.currency));
+      return {
+        body: [
+          el('div', { class: 'pf-grid' }, [field('Kod', code), field('Rodzaj', kind), field('Rabat', value), field('W', unit)]),
+          creatorRow,
+          el('div', { class: 'pf-grid' }, [field('Limit użyć', max), field('Ile dni działa', days)]),
+          plans.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które plany (nic = każdy)' })].concat(plans.map((p) => p.row))) : null,
+          once.row,
+          first.row,
+        ],
+        summary: () => 'Dodać ' + (kind.value === 'creator' ? 'kod twórcy ' : 'kod promocyjny ') + code.value.trim().toUpperCase() + ' (' + label() + ' na Hammer+)? Zacznie działać od razu.',
+        run: () => {
+          const body = {
+            code: code.value.trim(), kind: kind.value, discountType: unit.value, maxUses: max.value, expiresAt: Number(days.value) > 0 ? Date.now() + Number(days.value) * 86400000 : '',
+            plans: plans.filter((p) => p.box.checked).map((p) => p.id), oncePerPerson: once.box.checked, firstOnly: first.box.checked, creatorName: creator.value.trim(), creatorDiscord: creatorDiscord.value.trim(),
+          };
+          body[unit.value === 'percent' ? 'percent' : 'amount'] = Number(String(value.value).replace(',', '.'));
+          return adminApi('POST', 'codes/promos', body).then((r) => ({
+            note: (r.promo.kind === 'creator' ? 'Kod twórcy ' : 'Kod promocyjny ') + r.promo.code + ' działa (' + label() + ')',
+            copy: location.origin + '/hammer-plus?kod=' + encodeURIComponent(r.promo.code),
+            copyHint: 'Link do zakupu z wpisanym kodem – do wysłania twórcy albo wrzucenia w opis filmu:',
+          }));
+        },
+      };
+    }
+    if (a.type === 'codeitem') {
+      const name = input('text', f.name, { maxlength: '40' });
+      const code = input('text', f.code, { maxlength: '24', autocomplete: 'off', spellcheck: 'false', class: 'mono' });
+      const max = input('number', f.maxPeople, { min: '1', step: '1', placeholder: 'bez limitu' });
+      const days = input('number', f.days, { min: '1', step: '1', placeholder: 'na zawsze' });
+      const og = checkbox('Odznaka OG w launcherze', f.og);
+      const plusOnly = checkbox('Tylko dla graczy z Hammer+', f.plusOnly);
+      const nicks = input('text', f.nicks, { maxlength: '2000', placeholder: 'puste = dla każdego' });
+      return {
+        body: [
+          el('p', { class: 'small muted', text: f.label + ' – gracz wpisuje kod w launcherze: Skórka → „Mam kod”.' }),
+          el('div', { class: 'pf-grid' }, [field('Nazwa', name), field('Kod', code)]),
+          el('div', { class: 'pf-grid' }, [field('Ile osób może go dostać', max), field('Na ile dni', days)]),
+          og.row, plusOnly.row, field('Tylko dla tych kont Minecraft', nicks),
+        ],
+        summary: () => 'Dodać przedmiot „' + name.value.trim() + '” na kod ' + code.value.trim().toUpperCase() + '?',
+        run: () => {
+          const body = { type: f.slot === 'emote' ? 'emote' : 'cosmetic', name: name.value.trim(), code: code.value.trim(), maxPeople: max.value, days: days.value, og: og.box.checked, plusOnly: plusOnly.box.checked, nicks: nicks.value };
+          if (f.slot === 'emote') body.emote = f.id;
+          else { body.slot = f.slot; body.ref = f.id; }
+          return adminApi('POST', 'codes/items', body).then((r) => ({ note: 'Przedmiot „' + r.item.name + '” na kod ' + r.item.code + ' działa', copy: r.item.code, copyHint: 'Kod do wysłania graczom – wpisują go w launcherze: Skórka → „Mam kod”:' }));
+        },
+      };
+    }
     return null;
   }
   function panelCard(a, id, index) {
@@ -506,6 +571,11 @@
             const copy = el('button', { type: 'button', class: 'btn small', text: 'Kopiuj kod' });
             copy.addEventListener('click', () => navigator.clipboard.writeText(r.code).then(() => toast('ok', 'Skopiowano.'), () => toast('bad', 'Zaznacz kod i skopiuj ręcznie.')));
             after.push(el('p', { class: 'small muted', text: 'Wyślij go graczowi – wpisuje go w launcherze: Hammer+ → „Mam kod”. Kod widzisz tylko teraz.' }), el('code', { class: 'code-box', text: r.code }), el('div', { class: 'row' }, [copy]));
+          }
+          if (r.copy) {
+            const copyIt = el('button', { type: 'button', class: 'btn small', text: 'Kopiuj' });
+            copyIt.addEventListener('click', () => navigator.clipboard.writeText(r.copy).then(() => toast('ok', 'Skopiowano.'), () => toast('bad', 'Zaznacz i skopiuj ręcznie.')));
+            after.push(el('p', { class: 'small muted', text: r.copyHint || '' }), el('code', { class: 'code-box', text: r.copy }), el('div', { class: 'row' }, [copyIt]));
           }
           card.replaceChildren(...after);
           card.classList.add('done');

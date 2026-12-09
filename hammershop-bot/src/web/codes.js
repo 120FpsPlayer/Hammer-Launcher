@@ -1,0 +1,507 @@
+'use strict';
+
+/**
+ * „Kody” (Hammer Launcher's site) – two kinds of codes the owner makes in the admin panel (tab „Kody”) or with Hammer AI:
+ *
+ * 1. Kody promocyjne and kody twórców – a discount on Hammer+ bought on the website. The buyer types the code in the
+ *    „Dla którego konta Minecraft?” window, the page shows the new total (POST /api/shop/plus/promo) and the payment page
+ *    charges it (POST /api/shop/checkout { kind: 'plus', …, promo }). A creator code is the same thing given to one
+ *    creator (name, Discord ID): the panel shows how many bought with it and for how much.
+ *
+ *    promo = { code, kind ('promo' | 'creator'), percent | null, amount | null (smallest currency unit – one of the two),
+ *      maxUses | null, oncePerPerson, firstOnly (only a first Hammer+ bought on the site), expiresAt (ms) | null,
+ *      plans [plan ids – empty: every plan], creator { name, discordId | null } | null, note, active,
+ *      uses [{ userId, orderId, at, amount (paid), discount }], createdAt, createdBy }
+ *
+ *    A use is written when the order is paid (recordUse); until then an open payment page (a pending order younger than
+ *    HOLD_MS) holds its code, so two buyers cannot both take its last use.
+ *
+ * 2. Przedmioty na kod – cosmetics a player gets by typing a code in Hammer Launcher (Skórka → „Mam kod”): a cape made
+ *    from a picture (Hammer Client downloads it: GET /api/launcher/items/<key>.png), a skin (it goes into the launcher's
+ *    skin library), or one of the Hammer+ cosmetics / emotes unlocked without Hammer+ – with limits on who and how many.
+ *
+ *    item = { id (10 hex), code, name, description, type ('cape' | 'skin' | 'cosmetic' | 'emote'),
+ *      picture { file, hash, width, height } (cape, skin), variant ('classic' | 'slim', skin),
+ *      ref { slot ('cape' | 'wings' | 'halo' | 'hat' | 'pet'), id } (cosmetic), emote (id, emote),
+ *      og (an „OG” badge), maxPeople | null, plusOnly, nicks [only these Minecraft accounts, lower case] , expiresAt (ms:
+ *      the code works until then) | null, days (how long the item stays after redeeming) | null = forever, active,
+ *      owners [{ mc, nick, at, n (the serial number), until (ms) | null }], createdAt, createdBy }
+ *
+ * The codes of both kinds share one namespace (a code means one thing). The pictures are files in data/items/.
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const db = require('../lib/db');
+const store = require('./store');
+
+const CODE = /^[A-Z0-9_-]{4,24}$/;
+const PROMO_KINDS = ['promo', 'creator'];
+const ITEM_TYPES = ['cape', 'skin', 'cosmetic', 'emote'];
+const MAX_PROMOS = 300;
+const MAX_ITEMS = 200;
+const MAX_OWNERS = 100_000;
+const HOLD_MS = 3 * 3600_000; // as long as the site still asks Stripe about an open payment page (server.js recheckPending)
+const MAX_DAYS = 36_500;
+const PICTURE_LIMIT = 256 * 1024;
+const DAY = 86_400_000;
+/** Item ids + the start of the picture's hash: a new picture is a new address, so it can be cached for good. */
+const KEY = /^([0-9a-f]{10})([0-9a-f]{6})$/;
+
+/** What a code may unlock – the same lists as the launcher API (src/web/launcher.js) and the mod. */
+const UNLOCKS = Object.freeze({
+  cape: ['gold', 'royal', 'frost', 'crimson', 'flame', 'sparks', 'waves', 'aurora', 'galaxy'],
+  wings: ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings'],
+  halo: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'],
+  hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'],
+  pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
+});
+const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken']);
+const SLOT_NAMES = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak' };
+/** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
+const NAMES = Object.freeze({
+  cape: { gold: 'Złota', royal: 'Królewska', frost: 'Mróz', crimson: 'Karmazyn', flame: 'Płomień', sparks: 'Iskry', waves: 'Fale', aurora: 'Zorza', galaxy: 'Galaktyka' },
+  wings: { angel: 'Anielskie', dragon: 'Smocze', butterfly: 'Motyle', phoenix: 'Ogniste', icewings: 'Lodowe' },
+  halo: { halo: 'Złota', halofrost: 'Lodowa', halofire: 'Ognista', halorainbow: 'Tęczowa', halovoid: 'Mroczna' },
+  hat: { crown: 'Korona', tophat: 'Cylinder', santa: 'Czapka Mikołaja', wizard: 'Kapelusz czarodzieja', viking: 'Hełm wikinga', headphones: 'Słuchawki', catears: 'Kocie uszy', devilhorns: 'Diabelskie rogi', partyhat: 'Imprezowa czapka', cap: 'Czapka z daszkiem', flowercrown: 'Wianek' },
+  pet: { fox: 'Lisek', babydragon: 'Smoczek', ghost: 'Duszek', bee: 'Pszczółka', minihammer: 'Młotek' },
+  emote: { wave: 'Machanie', dance: 'Taniec', clap: 'Oklaski', cheer: 'Radość', bow: 'Ukłon', facepalm: 'Facepalm', point: 'Tam!', dab: 'Dab', floss: 'Floss', robot: 'Robot', guitar: 'Gitara', zombie: 'Zombie', salute: 'Salut', tpose: 'T-pose', laugh: 'Beka', cry: 'Płacz', kick: 'Kopniak', think: 'Hmm…', boxing: 'Boks', jacks: 'Pajacyki', chicken: 'Kurczak' },
+});
+const TYPE_NAMES = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Dodatek z Hammer+', emote: 'Emotka z Hammer+' };
+
+const problem = (status, message) => Object.assign(new Error(message), { status });
+const normalize = (code) => String(code ?? '').trim().toUpperCase();
+const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const data = (create = false) => {
+  const c = store.codes(create);
+  c.promos ??= [];
+  c.items ??= [];
+  return c;
+};
+const dir = () => path.join(db.dataDir, 'items');
+
+// ───────────── Kody promocyjne i kody twórców ─────────────
+const promos = () => data().promos;
+const findPromo = (code) => promos().find((p) => p.code === normalize(code)) ?? null;
+const items = () => data().items;
+const findItem = (id) => items().find((i) => i.id === id) ?? null;
+const itemByCode = (code) => items().find((i) => i.code === normalize(code)) ?? null;
+const taken = (code, except = null) => {
+  const c = normalize(code);
+  return promos().some((p) => p.code === c && p !== except) || items().some((i) => i.code === c && i !== except);
+};
+
+/** Stripe's smallest charge in this currency, in its smallest unit (2,00 zł in PLN). */
+function minimum(currency) {
+  const { MINIMUM, DECIMALS } = require('../features/stripe');
+  const cur = String(currency ?? '').toLowerCase();
+  return Math.round((MINIMUM[cur] ?? 0.5) * 10 ** (DECIMALS[cur] ?? 2));
+}
+const money = (units, currency) => `${(units / 100).toFixed(2).replace('.', ',')} ${String(currency || '').toLowerCase() === 'pln' ? 'zł' : String(currency || '').toUpperCase()}`.trim();
+const date = (ms) => new Date(ms).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' });
+
+/** „−2,00 zł” / „−10%” */
+const promoLabel = (p, currency) => (p.percent != null ? `−${p.percent}%` : `−${money(p.amount, currency)}`);
+
+/** The panel's fields (or Hammer AI's card) → a clean promo, checked; Polish sentences for what is wrong. */
+function promoFields(body, { currency, plans = store.plusPlans(), existing = null } = {}) {
+  const code = normalize(body.code ?? existing?.code);
+  if (!CODE.test(code)) throw problem(400, 'Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_” (np. ZIMA10).');
+  if (taken(code, existing)) throw problem(409, `Kod ${code} już jest – wymyśl inny.`);
+  const kind = PROMO_KINDS.includes(body.kind) ? body.kind : existing?.kind ?? 'promo';
+  const type = body.discountType === 'percent' || (body.discountType == null && body.percent != null && body.percent !== '') ? 'percent' : 'amount';
+  let percent = null;
+  let amount = null;
+  if (type === 'percent') {
+    percent = Number(body.percent ?? body.value);
+    if (!Number.isInteger(percent) || percent < 1 || percent > 90) throw problem(400, 'Rabat w procentach: liczba całkowita od 1 do 90.');
+  } else {
+    const value = Number(String(body.amount ?? body.value ?? '').replace(',', '.'));
+    amount = Math.round(value * 100);
+    if (!(amount >= 1) || amount > 100_000) throw problem(400, `Rabat w złotych: kwota większa od zera, np. 2 albo 2,50${currency && String(currency).toLowerCase() !== 'pln' ? ` (${String(currency).toUpperCase()})` : ''}.`);
+  }
+  const maxUses = body.maxUses === '' || body.maxUses == null ? null : Number(body.maxUses);
+  if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1_000_000)) throw problem(400, 'Limit użyć: liczba całkowita od 1 (albo puste – bez limitu).');
+  const expiresAt = body.expiresAt === '' || body.expiresAt == null ? null : Number(body.expiresAt);
+  if (expiresAt !== null && !(Number.isFinite(expiresAt) && expiresAt > Date.now())) throw problem(400, 'Data ważności musi być w przyszłości (albo puste – bez końca).');
+  const known = new Set(plans.map((p) => p.id));
+  const chosen = Array.isArray(body.plans) ? [...new Set(body.plans.map(String))].filter((id) => known.has(id)) : [];
+  let creator = null;
+  if (kind === 'creator') {
+    const name = line(body.creatorName ?? body.creator?.name, 40);
+    if (!name) throw problem(400, 'Kod twórcy potrzebuje nazwy twórcy (np. jego nicku z TikToka albo YouTube).');
+    const discordId = String(body.creatorDiscord ?? body.creator?.discordId ?? '').trim();
+    if (discordId && !/^\d{17,20}$/.test(discordId)) throw problem(400, 'Discord twórcy: ID konta (same cyfry, 17–20) – albo puste.');
+    creator = { name, discordId: discordId || null };
+  }
+  return {
+    code, kind, percent, amount, maxUses, expiresAt, plans: chosen, creator,
+    oncePerPerson: body.oncePerPerson === undefined ? existing?.oncePerPerson ?? true : body.oncePerPerson !== false,
+    firstOnly: body.firstOnly === undefined ? existing?.firstOnly ?? false : body.firstOnly === true,
+    note: line(body.note ?? existing?.note, 140),
+  };
+}
+
+function addPromo(body, by, ctx) {
+  if (promos().length >= MAX_PROMOS) throw problem(409, `Jest już ${MAX_PROMOS} kodów – usuń stare, zanim dodasz nowe.`);
+  const p = { ...promoFields(body, ctx), active: true, uses: [], createdAt: Date.now(), createdBy: by ?? null };
+  data(true).promos.unshift(p);
+  store.saveCodes();
+  return p;
+}
+
+/** Changes a promo: { active } alone switches it on / off; anything else goes through promoFields. */
+function updatePromo(code, body, ctx) {
+  const p = findPromo(code);
+  if (!p) throw problem(404, 'Nie ma takiego kodu.');
+  if (Object.keys(body).length === 1 && body.active !== undefined) p.active = body.active !== false;
+  else {
+    const fields = promoFields({ ...body, code: p.code }, { ...ctx, existing: p });
+    Object.assign(p, fields, { active: body.active === undefined ? p.active : body.active !== false });
+  }
+  store.saveCodes();
+  return p;
+}
+
+function removePromo(code) {
+  const c = data();
+  const before = c.promos.length;
+  c.promos = c.promos.filter((p) => p.code !== normalize(code));
+  store.saveCodes();
+  return c.promos.length < before;
+}
+
+/** Open payment pages that hold this code: [{ userId, orderId }]. */
+function heldBy(code, now = Date.now()) {
+  return store
+    .allOrders()
+    .filter((o) => o.status === 'pending' && o.promo?.code === code && now - o.created * 1000 < HOLD_MS)
+    .map((o) => ({ userId: o.userId, orderId: o.id }));
+}
+
+/**
+ * The price of a Hammer+ plan with a code for this Discord account → { promo, code, discount, total, label, note? } or
+ * { error } (a Polish sentence for the window). The total never goes below Stripe's smallest charge.
+ */
+function quote(codeRaw, plan, userId, { currency, now = Date.now() } = {}) {
+  const code = normalize(codeRaw);
+  if (!code) return { error: 'Wpisz kod promocyjny.' };
+  const p = findPromo(code);
+  if (!p) {
+    if (itemByCode(code)) return { error: 'To kod na przedmiot, nie rabat – wpisz go w Hammer Launcherze: Skórka → „Mam kod”.' };
+    return { error: 'Nie ma takiego kodu – sprawdź pisownię.' };
+  }
+  if (!p.active) return { error: 'Ten kod już nie działa.' };
+  if (p.expiresAt && now > p.expiresAt) return { error: 'Ten kod wygasł.' };
+  if (p.plans?.length && !p.plans.includes(plan.id)) {
+    const names = store.plusPlans().filter((x) => p.plans.includes(x.id)).map((x) => x.name);
+    return { error: `Ten kod działa tylko na: ${names.join(', ') || 'inne plany'}.` };
+  }
+  if (p.creator?.discordId && p.creator.discordId === userId) return { error: 'To Twój kod twórcy – jest dla Twoich widzów, sam nie możesz go użyć.' };
+  if (p.oncePerPerson && p.uses.some((u) => u.userId === userId)) return { error: 'Ten kod został już przez Ciebie wykorzystany.' };
+  if (p.maxUses != null && p.uses.length >= p.maxUses) return { error: 'Ten kod został już wykorzystany – skończył się limit użyć.' };
+  const others = heldBy(code, now).filter((h) => h.userId !== userId).length;
+  if (p.maxUses != null && p.uses.length + others >= p.maxUses) return { error: 'Ostatnie użycia tego kodu czekają na płatność innych osób – spróbuj ponownie za jakiś czas.' };
+  if (p.firstOnly && store.allOrders().some((o) => o.userId === userId && o.kind === 'plus' && o.status === 'paid')) return { error: 'Ten kod działa tylko przy pierwszym zakupie Hammer+.' };
+  const least = minimum(currency);
+  let discount = p.percent != null ? Math.round((plan.price * p.percent) / 100) : Math.min(p.amount, plan.price);
+  let note = null;
+  if (plan.price - discount < least) {
+    discount = Math.max(0, plan.price - least);
+    note = `Najmniejsza płatność kartą to ${money(least, currency)} – tyle zostaje do zapłaty.`;
+  }
+  if (discount <= 0) return { error: `Ten plan kosztuje już najmniej, ile da się zapłacić kartą (${money(least, currency)}) – kod nic tu nie zmieni.` };
+  return { promo: p, code, discount, total: plan.price - discount, label: promoLabel(p, currency), creator: p.creator?.name ?? null, ...(note && { note }) };
+}
+
+/** A paid order with a code: one use written down (never twice for the same order). → the promo | null */
+function recordUse(order) {
+  const p = order?.promo?.code ? findPromo(order.promo.code) : null;
+  if (!p || p.uses.some((u) => u.orderId === order.id)) return null;
+  p.uses.push({ userId: order.userId, orderId: order.id, at: Date.now(), amount: order.amount, discount: order.promo.discount ?? 0 });
+  store.saveCodes();
+  return p;
+}
+
+/** A promo as the panel lists it. */
+function promoRow(p, now = Date.now()) {
+  const revenue = p.uses.reduce((s, u) => s + (u.amount ?? 0), 0);
+  const given = p.uses.reduce((s, u) => s + (u.discount ?? 0), 0);
+  const state = !p.active ? 'off' : p.expiresAt && now > p.expiresAt ? 'expired' : p.maxUses != null && p.uses.length >= p.maxUses ? 'used' : 'on';
+  return {
+    code: p.code, kind: p.kind, percent: p.percent, amount: p.amount, maxUses: p.maxUses, oncePerPerson: p.oncePerPerson, firstOnly: p.firstOnly,
+    expiresAt: p.expiresAt, plans: p.plans, creator: p.creator, note: p.note, active: p.active, state,
+    uses: p.uses.length, held: heldBy(p.code, now).length, revenue, given, lastUse: p.uses.at(-1)?.at ?? null, createdAt: p.createdAt, createdBy: p.createdBy,
+  };
+}
+
+// ───────────── Przedmioty na kod ─────────────
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/** { width, height } of a PNG (signature + IHDR) – null for anything else. */
+function pngSize(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 33 || !buffer.subarray(0, 8).equals(PNG)) return null;
+  if (buffer.readUInt32BE(8) !== 13 || buffer.toString('latin1', 12, 16) !== 'IHDR') return null;
+  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+}
+
+/** Is this picture usable as a cape (2:1, 64×32 … 1024×512) or a skin (64×64, or the old 64×32)? → its size, or a 400. */
+function checkPicture(buffer, type) {
+  const size = pngSize(buffer);
+  if (!size) throw problem(400, 'To nie jest obrazek PNG.');
+  if (buffer.length > PICTURE_LIMIT) throw problem(413, 'Obrazek może mieć najwyżej 256 KB.');
+  const { width: w, height: h } = size;
+  if (type === 'cape' && !(w === h * 2 && w >= 64 && w <= 1024 && w % 64 === 0)) throw problem(400, `Peleryna musi mieć układ 2:1 – 64×32, 128×64 … do 1024×512 (ten obrazek ma ${w}×${h}).`);
+  if (type === 'skin' && !(w === 64 && (h === 64 || h === 32))) throw problem(400, `Skin musi mieć 64×64 (albo stary układ 64×32) – ten obrazek ma ${w}×${h}.`);
+  return size;
+}
+
+// Pictures sent before the item is saved (the panel uploads first, then saves the form): token → { buffer, type, size, at }.
+const uploads = new Map();
+const UPLOAD_TTL_MS = 60 * 60_000;
+function stagePicture(buffer, type) {
+  if (!['cape', 'skin'].includes(type)) throw problem(400, 'Obrazek jest dla peleryny albo skina.');
+  const size = checkPicture(buffer, type);
+  const now = Date.now();
+  for (const [token, u] of uploads) if (now - u.at > UPLOAD_TTL_MS) uploads.delete(token);
+  while (uploads.size >= 16) uploads.delete(uploads.keys().next().value);
+  const token = crypto.randomBytes(12).toString('hex');
+  uploads.set(token, { buffer, type, size, at: now });
+  return { upload: token, ...size };
+}
+
+function savePicture(id, upload) {
+  fs.mkdirSync(dir(), { recursive: true });
+  const hash = crypto.createHash('sha256').update(upload.buffer).digest('hex');
+  const file = `${id}-${hash.slice(0, 16)}.png`;
+  fs.writeFileSync(path.join(dir(), file), upload.buffer);
+  return { file, hash: hash.slice(0, 16), width: upload.size.width, height: upload.size.height };
+}
+function dropPicture(picture) {
+  if (!picture?.file || !/^[0-9a-f]{10}-[0-9a-f]{16}\.png$/.test(picture.file)) return;
+  fs.rmSync(path.join(dir(), picture.file), { force: true });
+}
+
+const keyOf = (item) => (item.picture ? `${item.id}${item.picture.hash.slice(0, 6)}` : null);
+const capeId = (item) => (item.type === 'cape' && item.picture ? `item/${keyOf(item)}` : null);
+
+/** The panel's fields → a clean item (without the picture, which comes as an upload token). */
+function itemFields(body, { existing = null } = {}) {
+  const code = normalize(body.code ?? existing?.code);
+  if (!CODE.test(code)) throw problem(400, 'Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_” (np. TEST2026).');
+  if (taken(code, existing)) throw problem(409, `Kod ${code} już jest – wymyśl inny.`);
+  const name = line(body.name ?? existing?.name, 40);
+  if (!name) throw problem(400, 'Nazwij przedmiot – tak zobaczą go gracze w launcherze (np. „Peleryna Zima 2026”).');
+  const type = existing?.type ?? body.type;
+  if (!ITEM_TYPES.includes(type)) throw problem(400, 'Wybierz rodzaj: peleryna z obrazka, skin, dodatek albo emotka.');
+  const out = { code, name, type, description: line(body.description ?? existing?.description, 140) };
+  if (type === 'skin') out.variant = (body.variant ?? existing?.variant) === 'slim' ? 'slim' : 'classic';
+  if (type === 'cosmetic') {
+    const slot = body.slot ?? existing?.ref?.slot;
+    const id = body.ref ?? body.id ?? existing?.ref?.id;
+    if (!UNLOCKS[slot]?.includes(id)) throw problem(400, 'Wybierz dodatek, który kod ma odblokować.');
+    out.ref = { slot, id };
+  }
+  if (type === 'emote') {
+    const id = body.emote ?? existing?.emote;
+    if (!UNLOCK_EMOTES.includes(id)) throw problem(400, 'Wybierz emotkę, którą kod ma odblokować.');
+    out.emote = id;
+  }
+  const num = (value, fallback) => (value === undefined ? fallback : value === '' || value === null ? null : Number(value));
+  out.maxPeople = num(body.maxPeople, existing?.maxPeople ?? null);
+  if (out.maxPeople !== null && (!Number.isInteger(out.maxPeople) || out.maxPeople < 1 || out.maxPeople > MAX_OWNERS)) throw problem(400, 'Ile osób może go dostać: liczba od 1 (albo puste – bez limitu).');
+  if (existing && out.maxPeople !== null && out.maxPeople < existing.owners.length) throw problem(400, `Ma go już ${existing.owners.length} osób – limit nie może być mniejszy.`);
+  out.days = num(body.days, existing?.days ?? null);
+  if (out.days !== null && (!Number.isInteger(out.days) || out.days < 1 || out.days > MAX_DAYS)) throw problem(400, 'Na ile dni: liczba od 1 (albo puste – na zawsze).');
+  out.expiresAt = num(body.expiresAt, existing?.expiresAt ?? null);
+  if (out.expiresAt !== null && !(Number.isFinite(out.expiresAt) && (out.expiresAt > Date.now() || out.expiresAt === existing?.expiresAt))) throw problem(400, 'Kod działa do: data w przyszłości (albo puste – bez końca).');
+  out.og = body.og === undefined ? existing?.og ?? false : body.og === true;
+  out.plusOnly = body.plusOnly === undefined ? existing?.plusOnly ?? false : body.plusOnly === true;
+  const nicks = body.nicks === undefined ? existing?.nicks ?? [] : String(Array.isArray(body.nicks) ? body.nicks.join(',') : body.nicks ?? '').split(/[\s,;]+/).filter(Boolean);
+  if (nicks.some((n) => !/^\w{3,16}$/.test(n))) throw problem(400, 'Tylko dla kont: nicki Minecraft oddzielone przecinkami (3–16 znaków: litery, cyfry, _).');
+  out.nicks = [...new Set(nicks.map((n) => n.toLowerCase()))].slice(0, 200);
+  return out;
+}
+
+function pictureOf(token, type) {
+  const u = typeof token === 'string' ? uploads.get(token) : null;
+  if (!u) throw problem(400, 'Wybierz obrazek jeszcze raz – od jego wgrania minęło za dużo czasu (albo bot był w międzyczasie uruchamiany ponownie).');
+  if (u.type !== type) throw problem(400, type === 'cape' ? 'Ten obrazek był przygotowany jako skin – wgraj go jako pelerynę.' : 'Ten obrazek był przygotowany jako peleryna – wgraj go jako skin.');
+  return u;
+}
+
+function addItem(body, by) {
+  if (items().length >= MAX_ITEMS) throw problem(409, `Jest już ${MAX_ITEMS} przedmiotów – usuń stare, zanim dodasz nowe.`);
+  const fields = itemFields(body);
+  const needsPicture = fields.type === 'cape' || fields.type === 'skin';
+  const upload = needsPicture ? pictureOf(body.picture, fields.type) : null;
+  let id;
+  do id = crypto.randomBytes(5).toString('hex');
+  while (findItem(id));
+  const item = { id, ...fields, ...(upload && { picture: savePicture(id, upload) }), active: true, owners: [], createdAt: Date.now(), createdBy: by ?? null };
+  if (upload) uploads.delete(body.picture);
+  data(true).items.unshift(item);
+  store.saveCodes();
+  return item;
+}
+
+function updateItem(id, body) {
+  const item = findItem(id);
+  if (!item) throw problem(404, 'Nie ma takiego przedmiotu.');
+  if (Object.keys(body).length === 1 && body.active !== undefined) item.active = body.active !== false;
+  else {
+    const fields = itemFields(body, { existing: item });
+    if (body.picture && (item.type === 'cape' || item.type === 'skin')) {
+      const upload = pictureOf(body.picture, item.type);
+      const old = item.picture;
+      item.picture = savePicture(item.id, upload);
+      uploads.delete(body.picture);
+      if (old?.file !== item.picture.file) dropPicture(old);
+    }
+    Object.assign(item, fields, { active: body.active === undefined ? item.active : body.active !== false });
+  }
+  store.saveCodes();
+  return item;
+}
+
+function removeItem(id) {
+  const item = findItem(id);
+  if (!item) return null;
+  data().items = items().filter((i) => i !== item);
+  dropPicture(item.picture);
+  store.saveCodes();
+  return item;
+}
+
+/** Takes an item back from one player (the panel's list of who has it). */
+function takeBack(id, mc) {
+  const item = findItem(id);
+  if (!item) throw problem(404, 'Nie ma takiego przedmiotu.');
+  const before = item.owners.length;
+  item.owners = item.owners.filter((o) => o.mc !== mc);
+  store.saveCodes();
+  return item.owners.length < before;
+}
+
+const holds = (owner, now) => owner && (owner.until == null || owner.until > now);
+
+/**
+ * A player types a code in the launcher. account: { mc, name } (checked with Mojang); plus: their Hammer+ runs.
+ * → { item, owner, already } – or a problem with a Polish sentence.
+ */
+function redeem(codeRaw, account, { plus = false, now = Date.now() } = {}) {
+  const code = normalize(codeRaw);
+  if (!code) throw problem(400, 'Wpisz kod.');
+  const item = itemByCode(code);
+  if (!item) {
+    if (findPromo(code)) throw problem(404, 'To kod promocyjny – wpisz go na stronie przy kupnie Hammer+, w okienku „Dla którego konta Minecraft?”.');
+    throw problem(404, 'Nie ma takiego kodu – sprawdź pisownię.');
+  }
+  const mine = item.owners.find((o) => o.mc === account.mc);
+  if (holds(mine, now)) return { item, owner: mine, already: true };
+  if (!item.active) throw problem(410, 'Ten kod już nie działa.');
+  if (item.expiresAt && now > item.expiresAt) throw problem(410, `Ten kod działał do ${date(item.expiresAt)}.`);
+  if (item.nicks?.length && !item.nicks.includes(String(account.name ?? '').toLowerCase())) throw problem(403, 'Ten kod jest przypisany do innego konta Minecraft.');
+  if (item.plusOnly && !plus) throw problem(403, 'Ten przedmiot jest tylko dla graczy z Hammer+ – wpisz najpierw swój kod Hammer+ (Hammer+ → „Mam kod”).');
+  if (item.maxPeople != null && item.owners.filter((o) => o !== mine).length >= item.maxPeople) throw problem(410, `Wszystkie sztuki są już rozdane (${item.maxPeople} z ${item.maxPeople}).`);
+  // the piece's number (OG #n): never given twice – a piece taken back („Zabierz”) keeps its number used (item.issued)
+  const n = mine?.n ?? Math.max(item.issued ?? 0, ...item.owners.map((o) => o.n ?? 0)) + 1;
+  const owner = { mc: account.mc, nick: line(account.name, 16), at: now, n, until: item.days ? now + item.days * DAY : null };
+  if (mine) Object.assign(mine, owner);
+  else {
+    item.owners.push(owner);
+    item.issued = n;
+  }
+  store.saveCodes();
+  return { item, owner, already: false };
+}
+
+/** The items this account holds now (not run out): [{ item, owner }]. */
+function ownedBy(mc, now = Date.now()) {
+  const out = [];
+  for (const item of items()) {
+    const owner = item.owners.find((o) => o.mc === mc);
+    if (holds(owner, now)) out.push({ item, owner });
+  }
+  return out;
+}
+
+/** For how long the account may use this: ms, 0 = for good – null when it does not hold it through a code. */
+function untilOf(found) {
+  if (!found.length) return null;
+  return found.reduce((best, { owner }) => (best === 0 || owner.until == null ? 0 : Math.max(best, owner.until)), -1);
+}
+/** The item behind an item cape – by its id, so a cape worn before the picture changed is still that item. */
+function itemOfCape(cape) {
+  const m = typeof cape === 'string' ? /^item\/([0-9a-f]{10})[0-9a-f]{6}$/.exec(cape) : null;
+  const item = m ? findItem(m[1]) : null;
+  return item?.type === 'cape' && item.picture ? item : null;
+}
+/** A cape through a code: 'item/<key>' (a picture) or one of the Hammer+ capes unlocked. → until (ms, 0 = for good) | null */
+function capeUntil(mc, cape, now = Date.now()) {
+  const picture = itemOfCape(cape);
+  return untilOf(ownedBy(mc, now).filter(({ item }) => (picture && item === picture) || (item.type === 'cosmetic' && item.ref.slot === 'cape' && item.ref.id === cape)));
+}
+/** What an item cape is called now (its picture may have changed since it was picked) – other capes as they are. */
+const currentCape = (cape) => (isItemCape(cape) ? (itemOfCape(cape) ? capeId(itemOfCape(cape)) : null) : cape);
+const cosmeticUntil = (mc, slot, id, now = Date.now()) => untilOf(ownedBy(mc, now).filter(({ item }) => item.type === 'cosmetic' && item.ref.slot === slot && item.ref.id === id));
+const emoteUntil = (mc, emote, now = Date.now()) => untilOf(ownedBy(mc, now).filter(({ item }) => item.type === 'emote' && item.emote === emote));
+/** An item cape by its key (GET /api/launcher/items/<key>.png) → the file | null */
+function pictureFile(key) {
+  const m = KEY.exec(String(key ?? ''));
+  const item = m ? findItem(m[1]) : null;
+  if (!item?.picture || keyOf(item) !== key) return null;
+  const file = path.join(dir(), item.picture.file);
+  return fs.existsSync(file) ? file : null;
+}
+const isItemCape = (cape) => typeof cape === 'string' && /^item\/[0-9a-f]{16}$/.test(cape);
+/** Is there an item behind this 'item/<key>' cape? */
+const itemCapeExists = (cape) => isItemCape(cape) && Boolean(itemOfCape(cape));
+
+/** An item as the launcher shows it (owner: what this account has of it). */
+function publicItem(item, owner = null) {
+  const key = keyOf(item);
+  return {
+    id: item.id, name: item.name, description: item.description || '', type: item.type, og: Boolean(item.og), plusOnly: Boolean(item.plusOnly),
+    ...(item.maxPeople != null && { total: item.maxPeople }),
+    ...(owner && { n: owner.n, until: owner.until ?? null, at: owner.at }),
+    ...(item.type === 'cape' && key && { cape: capeId(item), picture: `/api/launcher/items/${key}.png` }),
+    ...(item.type === 'skin' && key && { picture: `/api/launcher/items/${key}.png`, variant: item.variant ?? 'classic' }),
+    ...(item.type === 'cosmetic' && { slot: item.ref.slot, ref: item.ref.id }),
+    ...(item.type === 'emote' && { emote: item.emote }),
+  };
+}
+
+/** What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, emotes }. */
+function unlocked(mc, now = Date.now()) {
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], emotes: [] };
+  for (const { item } of ownedBy(mc, now)) {
+    if (item.type === 'cape' && capeId(item)) out.capes.push(capeId(item));
+    if (item.type === 'cosmetic') (item.ref.slot === 'cape' ? out.capes : out[item.ref.slot]).push(item.ref.id);
+    if (item.type === 'emote') out.emotes.push(item.emote);
+  }
+  for (const k of Object.keys(out)) out[k] = [...new Set(out[k])];
+  return out;
+}
+
+/** An item as the panel lists it. */
+function itemRow(item, now = Date.now()) {
+  const holding = item.owners.filter((o) => holds(o, now));
+  const state = !item.active ? 'off' : item.expiresAt && now > item.expiresAt ? 'expired' : item.maxPeople != null && item.owners.length >= item.maxPeople ? 'gone' : 'on';
+  return {
+    id: item.id, code: item.code, name: item.name, description: item.description, type: item.type, typeName: TYPE_NAMES[item.type],
+    variant: item.variant ?? null, ref: item.ref ?? null, refName: item.ref ? `${SLOT_NAMES[item.ref.slot]}: ${NAMES[item.ref.slot]?.[item.ref.id] ?? item.ref.id}` : item.emote ? `Emotka: ${NAMES.emote[item.emote] ?? item.emote}` : null, emote: item.emote ?? null,
+    og: item.og, maxPeople: item.maxPeople, plusOnly: item.plusOnly, nicks: item.nicks ?? [], expiresAt: item.expiresAt, days: item.days, active: item.active, state,
+    picture: keyOf(item) ? `/api/launcher/items/${keyOf(item)}.png` : null, size: item.picture ? `${item.picture.width}×${item.picture.height}` : null,
+    owners: item.owners.length, holding: holding.length,
+    recent: item.owners.slice(-30).reverse().map((o) => ({ mc: o.mc, nick: o.nick, n: o.n, at: o.at, until: o.until ?? null, holds: holds(o, now) })),
+    createdAt: item.createdAt, createdBy: item.createdBy,
+  };
+}
+
+module.exports = {
+  CODE, PROMO_KINDS, ITEM_TYPES, UNLOCKS, UNLOCK_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
+  normalize, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, heldBy, minimum, money,
+  items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, ownedBy,
+  capeUntil, cosmeticUntil, emoteUntil, pictureFile, isItemCape, itemCapeExists, currentCape, itemOfCape, publicItem, unlocked, itemRow, keyOf, capeId,
+};

@@ -58,7 +58,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   heroStyle: 'classic', // classic | aurora | forge | stars – the animated background
   autoBackup: true, // back up the worlds played after each game session – on by default since 2.10 (see migrate)
   autoBackupKeep: 5, // automatic backups kept per world (1–20)
-  hammerCape: '', // the cape Hammer Client draws: an id from capes.json, 'custom' (Hammer+: the player's own picture) or 'design' (Hammer+: capeDesign)
+  hammerCape: '', // the cape Hammer Client draws: an id from capes.json, 'custom' (Hammer+: the player's own picture), 'design' (Hammer+: capeDesign) or 'item/<key>' (a cape on a code – codeitems.js)
   capeDesign: '', // Kreator peleryny (Hammer+): the player's design, a code like "stripes-1b2a4a-ffbd78-hammer-ffd166-gold" ('' = none yet)
   capeOn: true, // the cape switch: off = no cape at all (neither Hammer nor Mojang)
   lastMojangCape: '', // the Mojang cape that was on when the switch went off – it comes back when it goes on
@@ -126,7 +126,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (typeof patch.background === 'string' && /^(background-[0-9a-f]{8}\.(png|jpg|webp))?$/.test(patch.background)) out.background = patch.background;
   if (HERO_STYLES.includes(patch.heroStyle)) out.heroStyle = patch.heroStyle;
   if ('autoBackupKeep' in patch) out.autoBackupKeep = clampInt(patch.autoBackupKeep, 1, 20, base.autoBackupKeep);
-  if (typeof patch.hammerCape === 'string' && /^[a-z0-9_-]{0,32}$/.test(patch.hammerCape)) out.hammerCape = patch.hammerCape;
+  if (typeof patch.hammerCape === 'string' && (/^[a-z0-9_-]{0,32}$/.test(patch.hammerCape) || /^item\/[0-9a-f]{16}$/.test(patch.hammerCape))) out.hammerCape = patch.hammerCape;
   if (typeof patch.capeDesign === 'string' && (!patch.capeDesign || capeDesign.parse(patch.capeDesign))) out.capeDesign = patch.capeDesign;
   if (typeof patch.lastMojangCape === 'string' && /^[A-Za-z0-9_-]{0,64}$/.test(patch.lastMojangCape)) out.lastMojangCape = patch.lastMojangCape;
   // Dodatki na postać: only the ids that exist
@@ -162,10 +162,13 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   return out;
 }
 
-/** The Hammer+ features a change would switch on: the names of the settings that go from `before` to a paid value. */
-function plusOnly(before, next) {
+/**
+ * The Hammer+ features a change would switch on: the names of the settings that go from `before` to a paid value.
+ * held(key, value, next): the account holds that value through a code (Przedmioty na kod) – then it is not paid for here.
+ */
+function plusOnly(before, next, held = () => false) {
   return Object.entries(PLUS_ONLY)
-    .filter(([key, [free]]) => next[key] !== before[key] && !free(next[key]))
+    .filter(([key, [free]]) => next[key] !== before[key] && !free(next[key]) && !held(key, next[key], next))
     .map(([, [, label]]) => label);
 }
 

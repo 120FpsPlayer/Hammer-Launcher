@@ -280,6 +280,85 @@
     payReady();
     $('nick-dialog').showModal();
     $('nick').focus();
+    // A code from a creator's link (?kod=…) or typed before: the price for this plan is worked out again.
+    var code = promoInput() ? promoInput().value.trim() : '';
+    promoClear();
+    if (code) applyPromo(code);
+  }
+  // ── „Kod promocyjny” in the Hammer+ window: the server says what is left to pay; checkout charges the same ──
+  var promo = null; // { code, label, price, discount, total, creator, note } – the code that works for the chosen plan
+  var promoInput = function () { return $('promo'); };
+  function promoMessage(text, ok) {
+    var msg = $('promo-msg');
+    if (!msg) return;
+    msg.textContent = text || '';
+    msg.className = 'promo-msg' + (ok ? ' ok' : '');
+    msg.hidden = !text;
+  }
+  function promoClear() {
+    promo = null;
+    if (!$('promo-sum')) return;
+    $('promo-sum').hidden = true;
+    promoInput().parentNode.classList.remove('applied');
+    $('promo-apply').textContent = 'Użyj';
+    promoMessage('');
+  }
+  function applyPromo(code) {
+    if (!chosen) return;
+    var button = $('promo-apply');
+    button.disabled = true;
+    post('/api/shop/plus/promo', { code: code, plan: chosen.id })
+      .then(function (r) {
+        promo = r;
+        promoInput().value = r.code;
+        promoInput().parentNode.classList.add('applied');
+        button.textContent = 'Usuń';
+        $('promo-was').textContent = money(r.price, plus.currency);
+        $('promo-what').textContent = 'Kod ' + r.code + (/%$/.test(r.label || '') ? ' (' + r.label + ')' : '');
+        $('promo-off').textContent = '−' + money(r.discount, plus.currency);
+        $('promo-total').textContent = money(r.total, plus.currency);
+        $('promo-sum').hidden = false;
+        promoMessage(r.note || (r.creator ? 'Kod twórcy ' + r.creator + ' – dzięki, że go wspierasz!' : 'Kod działa – rabat jest już w cenie.'), true);
+      })
+      .catch(function (err) {
+        promo = null;
+        $('promo-sum').hidden = true;
+        promoInput().parentNode.classList.remove('applied');
+        button.textContent = 'Użyj';
+        promoMessage(err.message);
+      })
+      .then(function () { button.disabled = false; });
+  }
+  function promoForm() {
+    var input = promoInput();
+    if (!input) return;
+    // ?kod=TWÓRCA in the address (a creator's link): kept until the purchase, also through the Discord sign-in.
+    var fromLink = (params.get('kod') || params.get('code') || '').trim().toUpperCase().slice(0, 24);
+    try {
+      if (fromLink) sessionStorage.setItem('hs_promo', fromLink);
+      input.value = fromLink || sessionStorage.getItem('hs_promo') || '';
+    } catch (e) { input.value = fromLink; }
+    $('promo-apply').addEventListener('click', function () {
+      if (promo) {
+        promoClear();
+        input.value = '';
+        try { sessionStorage.removeItem('hs_promo'); } catch (e) { /* private mode */ }
+        input.focus();
+        return;
+      }
+      var code = input.value.trim();
+      if (!code) { promoMessage('Wpisz kod promocyjny.'); input.focus(); return; }
+      applyPromo(code);
+    });
+    input.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter') return;
+      event.preventDefault(); // Enter here checks the code – it does not go to the payment yet
+      if (!promo) $('promo-apply').click();
+    });
+    input.addEventListener('input', function () {
+      try { sessionStorage.setItem('hs_promo', input.value.trim().toUpperCase()); } catch (e) { /* private mode */ }
+      if (promo && input.value.trim().toUpperCase() !== promo.code) promoClear();
+    });
   }
   /** The pay button as it starts: a page that comes back from Stripe with „Wstecz” must not keep „Sprawdzam nick…”. */
   function payReady() {
@@ -290,6 +369,7 @@
   }
   window.addEventListener('pageshow', function (event) { if (event.persisted) payReady(); });
   function plusForm() {
+    promoForm();
     $('nick-cancel').addEventListener('click', function () { $('nick-dialog').close(); });
     $('nick-form').addEventListener('submit', function (event) {
       event.preventDefault();
@@ -300,7 +380,9 @@
       pay.textContent = 'Sprawdzam nick…';
       error.hidden = true;
       var requestId = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
-      post('/api/shop/checkout', { kind: 'plus', plan: chosen.id, nick: $('nick').value.trim(), requestId: requestId })
+      // A code typed but not checked yet goes along too: the server checks it and says plainly if it does not work.
+      var code = promo ? promo.code : (promoInput() ? promoInput().value.trim() : '');
+      post('/api/shop/checkout', { kind: 'plus', plan: chosen.id, nick: $('nick').value.trim(), requestId: requestId, promo: code || undefined })
         .then(function (r) { location.href = r.url; })
         .catch(function (err) {
           error.textContent = err.message;

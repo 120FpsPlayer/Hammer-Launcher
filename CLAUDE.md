@@ -25,7 +25,11 @@ AI panel („Jarvis”) begins with nothing else.
   bot gives the role for as long as the code runs, forever for a forever code, and takes it away when the code is
   removed or not reported for 30 days – the bot side works after „Wdróż”, the launcher side comes with 1.0.3); **Hammer Client 2.6.0** (was 2.5.2) on the Minecraft 26.4 release (was
   26.4-rc-1; Fabric API 0.169.2+26.4, no code changes), its „Co nowego” lists the designer, emotes, hats / halos and
-  26.4. They need a new Hammer Client build and „Wdróż” for the bot. Published
+  26.4; **„Mam kod” – Przedmioty na kod** on the Skórka page (`src/main/codeitems.js`): a cape from a picture, a skin,
+  a Hammer+ cosmetic, cape or emote the owner makes in /admin → „Kody” or with Hammer AI (`przedmiot_na_kod`) and hands
+  out with a code (how many people, until when, for how many days, OG with a number, Hammer+ only, a nick list); worn
+  without Hammer+, written for the game as `unlocked` / cape `item/<key>` – Hammer Client 2.6.0 draws them (its „Co
+  nowego” says so). They need a new Hammer Client build and „Wdróż” for the bot. Published
   **1.0.2 BETA** (8 December, after 1.0.1 of the 6 December premiere): signed updates
   (below); the installer names the author 120FpsPlayer with help and contact at hammerclient.com; the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
   Discord status stays on Hammer Launcher over Medal, referrals count by themselves (fbb7f1f); the player profile card
@@ -40,6 +44,9 @@ AI panel („Jarvis”) begins with nothing else.
   (the emote wheel under H or 1–8: 8 emotes with 3D figures, seen by other Hammer Client players); more
   „aura” on the Graj screen (a light running round the banner, a halo behind the floating hammer, a shine on GRAJ, warm
   light behind the pages).
+- Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
+  in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
+  „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).
 - Look: the owner likes the rich, detailed look with „aura” – glows, embers, gradients, the gold credit. A flat,
   stripped-down redesign was tried and he rejected it („wcześniej te detale były lepsze”). Never remove details to make
   something look less AI-made; add polish instead.

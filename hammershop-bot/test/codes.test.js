@@ -1,0 +1,489 @@
+'use strict';
+
+// „Kody” on Hammer Launcher's site (src/web/codes.js): promo and creator codes for Hammer+ bought on the website (the
+// window's new price, the payment page charges the same, the use counts once it is paid, the limits), and items on a
+// code a player types in the launcher (Skórka → „Mam kod”): a cape from a picture, Hammer+ cosmetics and emotes
+// without Hammer+ – with how many people, which nicks, Hammer+ only and until when. Over real HTTP against a local copy
+// of the website, with fake Discord, Stripe and Mojang.
+process.env.HS_TEST_PROFILE = 'launcher';
+
+const realFetch = global.fetch;
+const { db } = require('./helpers/setup');
+global.fetch = realFetch;
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const { FakeGuild } = require('./helpers/fakeDiscord');
+const { startFakes, useFakes } = require('./helpers/webFakes');
+const { env } = require('../src/env');
+const hammerplus = require('../src/features/hammerplus');
+const website = require('../src/features/website');
+const webStore = require('../src/web/store');
+const webAuth = require('../src/web/discord');
+const launcher = require('../src/web/launcher');
+const sessions = require('../src/web/launcherSession');
+const codes = require('../src/web/codes');
+const { createWebServer } = require('../src/web/server');
+
+const person = (id, name) => ({ id, username: name.toLowerCase(), global_name: name, avatar: null });
+const OWNER = person('1', 'Szef');
+const BUYER = person('200000000000000031', 'Kupujacy');
+const OTHER = person('200000000000000032', 'Drugi');
+const CREATOR = person('200000000000000033', 'Tworca');
+const FRESH = person('200000000000000034', 'Nowy');
+const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Dinnerbone: '61699b2ed3274a019f1e0ea8c3f06bc6' };
+const plusRunning = new Set();
+
+let fakes;
+let site;
+let base;
+let ip = 0;
+const sids = {};
+
+test.before(async () => {
+  fakes = await startFakes();
+  const guild = new FakeGuild({ ownerId: OWNER.id });
+  db.guild(guild.id);
+  for (const u of [BUYER, OTHER, CREATOR, FRESH]) guild.addMember(u.id);
+  env.plusPrivateKey = crypto.generateKeyPairSync('ed25519').privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
+  if (!env.ownerIds.includes(OWNER.id)) env.ownerIds.push(OWNER.id);
+  hammerplus.setFetch(async (url) => {
+    const nick = decodeURIComponent(String(url).split('/').pop());
+    const hit = Object.keys(MC).find((n) => n.toLowerCase() === nick.toLowerCase());
+    return hit ? { ok: true, status: 200, json: async () => ({ id: MC[hit], name: hit }) } : { ok: false, status: 404, json: async () => ({}) };
+  });
+  // X-Minecraft-Token "token-<Nick>" is that account's sign-in at Mojang.
+  launcher.setProfileFetch(async (url, { headers }) => {
+    const nick = String(headers.authorization).replace('Bearer token-', '');
+    return MC[nick] ? { ok: true, status: 200, json: async () => ({ id: MC[nick], name: nick }) } : { ok: false, status: 401, json: async () => ({}) };
+  });
+  website._setClient(guild.client);
+  webAuth.setClientId('123');
+  webStore.load();
+  site = createWebServer({
+    catalog: website.catalog, info: () => ({ invite: 'https://discord.gg/hammerlauncher' }), onPaid: website.onPaid, onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln',
+    level: website.panelLevel, log: async () => {}, plus: { ...website.panelPlus, running: (mc) => plusRunning.has(mc) }, featuredAdmin: website.panelFeatured, referrals: website.panelReferrals,
+  });
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  site.unref();
+  base = `http://127.0.0.1:${site.address().port}`;
+  fakes.state.siteBase = base;
+  useFakes(env, fakes.base, base);
+  webStore.setPlusPlans([{ id: 'p7', name: 'Hammer+ na 7 dni', days: 7, price: 800 }, { id: 'p30', name: 'Hammer+ na 30 dni', days: 30, price: 1500 }, { id: 'pinf', name: 'Hammer+ na zawsze', days: 0, price: 7900 }]);
+  for (const u of [OWNER, BUYER, OTHER, CREATOR, FRESH]) sids[u.id] = await signIn(u);
+});
+test.after(() => {
+  site?.close();
+  fakes?.server.close();
+  launcher.setProfileFetch(null);
+});
+
+const cookieOf = (res, name) => (res.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0].trim()).find((c) => c.startsWith(`${name}=`)) ?? '';
+async function call(method, pathname, { who, body, raw, headers = {} } = {}) {
+  const res = await fetch(base + pathname, {
+    method,
+    redirect: 'manual',
+    headers: { 'x-forwarded-for': `10.9.${Math.floor(++ip / 250)}.${ip % 250}`, ...(who && { cookie: sids[who.id] }), ...(method !== 'GET' && { origin: base }), ...(body !== undefined && !raw && { 'content-type': 'application/json' }), ...headers },
+    ...(body !== undefined && { body: raw ? body : JSON.stringify(body) }),
+  });
+  const buffer = Buffer.from(await res.arrayBuffer());
+  let parsed = buffer;
+  try {
+    parsed = JSON.parse(buffer.toString('utf8'));
+  } catch {
+    // a picture
+  }
+  return { status: res.status, body: parsed, headers: res.headers };
+}
+async function signIn(user) {
+  fakes.state.user = user;
+  const first = await fetch(`${base}/api/shop/auth/start`, { redirect: 'manual' });
+  const state = new URL(first.headers.get('location')).searchParams.get('state');
+  const back = await fetch(`${base}/api/shop/auth/callback?code=good&state=${state}`, { headers: { cookie: cookieOf(first, 'hs_oauth') }, redirect: 'manual' });
+  return cookieOf(back, 'hs_sid');
+}
+const ok = (res) => {
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  return res.body;
+};
+const refused = (res, status, pattern) => {
+  assert.equal(res.status, status, JSON.stringify(res.body));
+  assert.match(res.body.error, pattern);
+};
+const quote = (who, code, plan = 'p30') => call('POST', '/api/shop/plus/promo', { who, body: { code, plan } });
+const checkout = (who, nick, plan, promo) => call('POST', '/api/shop/checkout', { who, body: { kind: 'plus', plan, nick, promo, requestId: crypto.randomUUID() } });
+async function pay(who, opened) {
+  const id = opened.url.split('/').pop();
+  fakes.pay(id);
+  return ok(await call('POST', '/api/shop/verify', { who, body: { sessionId: id } }));
+}
+const promoOf = (code) => call('GET', '/api/admin/codes', { who: OWNER }).then((r) => r.body.promos.find((p) => p.code === code));
+const itemOf = (code) => call('GET', '/api/admin/codes', { who: OWNER }).then((r) => r.body.items.find((i) => i.code === code));
+const mcToken = (nick) => ({ 'x-minecraft-token': `token-${nick}` });
+const redeem = (nick, code) => call('POST', '/api/launcher/items/redeem', { body: { code }, headers: mcToken(nick) });
+const wear = (nick, body) => call('PUT', '/api/launcher/cape', { body, headers: mcToken(nick) });
+const capesOf = (...nicks) => call('GET', `/api/launcher/capes?uuids=${nicks.map((n) => MC[n]).join(',')}`).then(ok);
+
+/** A real PNG, w×h, filled with one colour. */
+function png(w, h, rgba = [200, 60, 30, 255]) {
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: w }, () => Buffer.from(rgba)))]);
+  const raw = Buffer.concat(Array.from({ length: h }, () => row));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+const upload = (picture, type) => call('PUT', `/api/admin/codes/picture?type=${type}`, { who: OWNER, body: picture, raw: true, headers: { 'content-type': 'image/png' } });
+
+test('a promo code: the window shows the new price, the payment page charges it, the use counts once it is paid', async () => {
+  // Made in the panel (the owner): the code is written in capitals, a code is one thing only.
+  const made = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'zima10', discountType: 'percent', percent: 10, note: 'Zima' } })).promo;
+  assert.deepEqual([made.code, made.kind, made.percent, made.amount, made.oncePerPerson, made.state, made.uses], ['ZIMA10', 'promo', 10, null, true, 'on', 0]);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZIMA10', amount: 2 } }), 409, /już jest/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ab', amount: 2 } }), 400, /od 4 do 24 znaków/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZERO', amount: 0 } }), 400, /większa od zera/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'DUZO', discountType: 'percent', percent: 95 } }), 400, /od 1 do 90/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: BUYER, body: { code: 'MOJKOD', amount: 5 } }), 403, /nie ma dostępu/);
+
+  // The window: lower case is fine, the answer says what is left to pay.
+  refused(await call('POST', '/api/shop/plus/promo', { body: { code: 'ZIMA10', plan: 'p30' } }), 401, /zaloguj/i);
+  assert.deepEqual(ok(await quote(BUYER, ' zima10 ')), { code: 'ZIMA10', label: '−10%', price: 1500, discount: 150, total: 1350, creator: null });
+  refused(await quote(BUYER, 'NIEMA'), 409, /Nie ma takiego kodu/);
+  refused(await quote(BUYER, ''), 409, /Wpisz kod/);
+
+  // The payment page charges the price with the code (the fake Stripe answers paid only for that amount).
+  const opened = ok(await checkout(BUYER, 'Steve', 'p30', 'zima10'));
+  const order = webStore.getOrder(opened.order);
+  assert.equal(order.amount, 1350);
+  assert.deepEqual(order.promo, { code: 'ZIMA10', discount: 150, kind: 'promo', label: '−10%' });
+  assert.equal((await promoOf('ZIMA10')).held, 1, 'an open payment page holds a use');
+  assert.equal((await pay(BUYER, opened)).paid, true);
+  const after = await promoOf('ZIMA10');
+  assert.deepEqual([after.uses, after.held, after.revenue, after.given], [1, 0, 1350, 150]);
+  // Paid twice (the webhook and the page): still one use.
+  await call('POST', '/api/shop/verify', { who: BUYER, body: { sessionId: opened.url.split('/').pop() } });
+  assert.equal((await promoOf('ZIMA10')).uses, 1);
+
+  // Once per person (the default); somebody else may.
+  refused(await quote(BUYER, 'ZIMA10'), 409, /już przez Ciebie wykorzystany/);
+  refused(await checkout(BUYER, 'Alex', 'p30', 'ZIMA10'), 409, /wykorzystany.*Nic nie zostało pobrane/);
+  assert.equal(ok(await quote(OTHER, 'ZIMA10', 'pinf')).total, 7110);
+  // A code that is not there stops the payment before Stripe – nothing is charged, no order waits.
+  const before = webStore.allOrders().length;
+  refused(await checkout(OTHER, 'Alex', 'p30', 'NIEMA'), 409, /Nie ma takiego kodu.*Nic nie zostało pobrane/);
+  assert.equal(webStore.allOrders().length, before);
+  // Without a code: the plan's own price, as always.
+  assert.equal(webStore.getOrder(ok(await checkout(OTHER, 'Alex', 'p30')).order).amount, 1500);
+});
+
+test('the limits: uses held by open payment pages, plans, the smallest card payment, first purchase only, a creator and their own code, switched off, deleted', async () => {
+  // A creator code: 5 zł off the 7-day plan, one use.
+  const made = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NICK', kind: 'creator', amount: '5', maxUses: 1, plans: ['p7'], creatorName: 'NickGra', creatorDiscord: CREATOR.id } })).promo;
+  assert.deepEqual([made.kind, made.amount, made.maxUses, made.plans, made.creator], ['creator', 500, 1, ['p7'], { name: 'NickGra', discordId: CREATOR.id }]);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'BEZNAZWY', kind: 'creator', amount: 2 } }), 400, /nazwy twórcy/);
+  refused(await quote(OTHER, 'NICK', 'p30'), 409, /tylko na: Hammer\+ na 7 dni/);
+  refused(await quote(CREATOR, 'NICK', 'p7'), 409, /Twój kod twórcy/);
+  // 8,00 zł − 5,00 zł = 3,00 zł; the creator's name is in the answer.
+  assert.deepEqual(ok(await quote(OTHER, 'NICK', 'p7')), { code: 'NICK', label: '−5,00 zł', price: 800, discount: 500, total: 300, creator: 'NickGra' });
+  // The last use waits for OTHER's payment page – nobody else can take it meanwhile.
+  const opened = ok(await checkout(OTHER, 'Notch', 'p7', 'NICK'));
+  refused(await quote(FRESH, 'NICK', 'p7'), 409, /czekają na płatność innych/);
+  assert.equal(ok(await quote(OTHER, 'NICK', 'p7')).total, 300, 'the one who holds it may go on');
+  await pay(OTHER, opened);
+  refused(await quote(FRESH, 'NICK', 'p7'), 409, /skończył się limit/);
+  const row = await promoOf('NICK');
+  assert.deepEqual([row.uses, row.state, row.revenue], [1, 'used', 300]);
+
+  // Never below the smallest card payment (2,00 zł in PLN): the window says why.
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'PREZENT', amount: 7, oncePerPerson: false } }));
+  const small = ok(await quote(FRESH, 'PREZENT', 'p7'));
+  assert.deepEqual([small.discount, small.total], [600, 200]);
+  assert.match(small.note, /Najmniejsza płatność kartą to 2,00 zł/);
+
+  // First purchase only: BUYER bought Hammer+ before, FRESH never did.
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NOWY5', amount: 5, firstOnly: true } }));
+  refused(await quote(BUYER, 'NOWY5', 'p30'), 409, /tylko przy pierwszym zakupie/);
+  assert.equal(ok(await quote(FRESH, 'NOWY5', 'p30')).total, 1000);
+
+  // Until a date; switched off; deleted.
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'KROTKO', amount: 1, expiresAt: Date.now() + 60_000 } }));
+  codes.findPromo('KROTKO').expiresAt = Date.now() - 1;
+  refused(await quote(FRESH, 'KROTKO'), 409, /wygasł/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'WCZORAJ', amount: 1, expiresAt: Date.now() - 1000 } }), 400, /w przyszłości/);
+  assert.equal(ok(await call('PUT', '/api/admin/codes/promos/PREZENT', { who: OWNER, body: { active: false } })).promo.state, 'off');
+  refused(await quote(FRESH, 'PREZENT', 'p7'), 409, /już nie działa/);
+  ok(await call('PUT', '/api/admin/codes/promos/prezent', { who: OWNER, body: { active: true } }));
+  // Changed: 3 zł instead of 7 zł – the code stays the same.
+  const changed = ok(await call('PUT', '/api/admin/codes/promos/PREZENT', { who: OWNER, body: { amount: 3, oncePerPerson: false } })).promo;
+  assert.deepEqual([changed.code, changed.amount, changed.active], ['PREZENT', 300, true]);
+  ok(await call('DELETE', '/api/admin/codes/promos/PREZENT', { who: OWNER }));
+  refused(await quote(FRESH, 'PREZENT', 'p7'), 409, /Nie ma takiego kodu/);
+  refused(await call('DELETE', '/api/admin/codes/promos/PREZENT', { who: OWNER }), 404, /Nie ma takiego kodu/);
+});
+
+test('a cape from a picture on a code: the picture is checked, the code has its limits, the launcher lists it, others see it, it can be taken back', async () => {
+  // Pictures: a cape is 2:1, a skin 64×64 – anything else is said plainly.
+  refused(await upload(png(64, 64), 'cape'), 400, /układ 2:1.*64×64/);
+  refused(await upload(png(128, 64), 'skin'), 400, /64×64/);
+  refused(await upload(Buffer.from('nie obrazek'), 'cape'), 400, /nie jest obrazek PNG/);
+  refused(await upload(png(64, 32), 'hat'), 400, /peleryny albo skina/);
+  const picture = png(128, 64);
+  const staged = ok(await upload(picture, 'cape'));
+  assert.deepEqual([staged.width, staged.height, typeof staged.upload], [128, 64, 'string']);
+  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'TEST2026', name: 'Peleryna', type: 'cape', picture: 'zly-token' } }), 400, /Wybierz obrazek jeszcze raz/);
+  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZIMA10', name: 'Peleryna', type: 'cape', picture: staged.upload } }), 409, /już jest/);
+  const item = ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'test2026', name: 'Peleryna Zima 2026', description: 'Z obrazka', type: 'cape', picture: staged.upload, og: true, maxPeople: 2 } })).item;
+  assert.deepEqual([item.code, item.type, item.og, item.maxPeople, item.owners, item.size], ['TEST2026', 'cape', true, 2, 0, '128×64']);
+  assert.match(item.picture, /^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/);
+
+  // The picture: public, cached for good (a new picture gets a new address).
+  const file = await call('GET', item.picture);
+  assert.equal(file.status, 200);
+  assert.equal(file.headers.get('content-type'), 'image/png');
+  assert.match(file.headers.get('cache-control'), /immutable/);
+  assert.ok(file.body.equals(picture));
+  assert.equal((await call('GET', '/api/launcher/items/0000000000000000.png')).status, 404);
+
+  // The launcher: the Minecraft sign-in says whose; a promo code there is pointed back to the website.
+  refused(await call('POST', '/api/launcher/items/redeem', { body: { code: 'TEST2026' } }), 401, /Zaloguj się kontem Minecraft/);
+  refused(await redeem('Steve', 'ZIMA10'), 404, /To kod promocyjny – wpisz go na stronie/);
+  refused(await redeem('Steve', 'NIEMA'), 404, /Nie ma takiego kodu/);
+  const got = ok(await redeem('Steve', 'test2026'));
+  assert.equal(got.already, false);
+  assert.deepEqual([got.item.name, got.item.og, got.item.n, got.item.total, got.item.until], ['Peleryna Zima 2026', true, 1, 2, null]);
+  assert.match(got.item.cape, /^item\/[0-9a-f]{16}$/);
+  assert.equal(got.item.picture, item.picture);
+  assert.deepEqual(got.unlocked.capes, [got.item.cape]);
+  assert.equal(ok(await redeem('Steve', 'TEST2026')).already, true, 'typed again – nothing changes, no piece is used');
+  assert.equal(ok(await redeem('Alex', 'TEST2026')).item.n, 2);
+  refused(await redeem('Notch', 'TEST2026'), 410, /Wszystkie sztuki są już rozdane \(2 z 2\)/);
+  assert.equal(ok(await call('GET', '/api/launcher/items', { headers: mcToken('Steve') })).items.length, 1);
+  assert.deepEqual(ok(await call('GET', '/api/launcher/items', { headers: mcToken('Notch') })).items, []);
+
+  // Worn without Hammer+: older Hammer Clients see the Hammer cape, newer ones the picture.
+  const cape = got.item.cape;
+  assert.equal(ok(await wear('Steve', { cape })).cape, cape);
+  refused(await wear('Notch', { cape }), 403, /częścią Hammer\+/);
+  refused(await wear('Steve', { cape: 'item/0123456789abcdef' }), 410, /już nie ma/);
+  let seen = await capesOf('Steve', 'Notch');
+  assert.deepEqual(seen.capes, { [MC.Steve]: 'hammer' });
+  assert.deepEqual(seen.looks, { [MC.Steve]: { cape } });
+
+  // A new picture: a new address; the cape Steve wears follows it.
+  const next = ok(await upload(png(64, 32, [20, 90, 220, 255]), 'cape'));
+  const changed = ok(await call('PUT', `/api/admin/codes/items/${item.id}`, { who: OWNER, body: { picture: next.upload } })).item;
+  assert.notEqual(changed.picture, item.picture);
+  assert.equal((await call('GET', item.picture)).status, 404, 'the old file is gone');
+  seen = await capesOf('Steve');
+  assert.deepEqual(seen.looks[MC.Steve], { cape: `item/${changed.picture.slice(-20, -4)}` });
+  refused(await call('PUT', `/api/admin/codes/items/${item.id}`, { who: OWNER, body: { maxPeople: 1 } }), 400, /Ma go już 2 osób/);
+
+  // Taken back from Steve: nobody sees it on him any more; Notch can get the free piece.
+  const back = ok(await call('DELETE', `/api/admin/codes/items/${item.id}/owners/${MC.Steve}`, { who: OWNER })).item;
+  assert.equal(back.owners, 1);
+  assert.deepEqual((await capesOf('Steve')).capes, {});
+  assert.equal(ok(await redeem('Notch', 'TEST2026')).item.n, 3, 'a number is never given twice – Alex keeps #2, Steve\'s #1 stays used');
+  refused(await wear('Steve', { cape }), 403, /częścią Hammer\+/);
+});
+
+test('who may get an item: only some nicks, Hammer+ only, until a date, for some days – and a switched-off code', async () => {
+  const staged = ok(await upload(png(64, 32), 'cape'));
+  ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'DLAJEBA', name: 'Tylko dla Jeba', type: 'cape', picture: staged.upload, nicks: 'jeb, Dinnerbone' } }));
+  refused(await redeem('Alex', 'DLAJEBA'), 403, /innego konta Minecraft/);
+  assert.equal(ok(await redeem('Jeb', 'DLAJEBA')).item.name, 'Tylko dla Jeba');
+
+  ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'PLUSOWY', name: 'Korona', type: 'cosmetic', slot: 'hat', ref: 'crown', plusOnly: true } }));
+  refused(await redeem('Alex', 'PLUSOWY'), 403, /tylko dla graczy z Hammer\+/);
+  plusRunning.add(MC.Alex);
+  assert.equal(ok(await redeem('Alex', 'PLUSOWY')).item.ref, 'crown');
+  plusRunning.delete(MC.Alex);
+
+  // For 3 days from redeeming; the code itself works until a date.
+  ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'NA3DNI', name: 'Emotka na próbę', type: 'emote', emote: 'dance', days: 3, expiresAt: Date.now() + 3600_000 } }));
+  const trial = ok(await redeem('Alex', 'NA3DNI')).item;
+  assert.ok(Math.abs(trial.until - (Date.now() + 3 * 86_400_000)) < 60_000);
+  codes.itemByCode('NA3DNI').expiresAt = Date.now() - 1;
+  refused(await redeem('Dinnerbone', 'NA3DNI'), 410, /Ten kod działał do/);
+  assert.equal(ok(await redeem('Alex', 'NA3DNI')).already, true, 'whoever has it keeps it');
+  // Its days are over: it is gone from the account (and may be redeemed again only while the code works).
+  codes.itemByCode('NA3DNI').owners[0].until = Date.now() - 1;
+  assert.deepEqual(ok(await call('GET', '/api/launcher/items', { headers: mcToken('Alex') })).unlocked.emotes, []);
+
+  const off = ok(await call('PUT', `/api/admin/codes/items/${codes.itemByCode('DLAJEBA').id}`, { who: OWNER, body: { active: false } })).item;
+  assert.equal(off.state, 'off');
+  refused(await redeem('Dinnerbone', 'DLAJEBA'), 410, /już nie działa/);
+  // The panel's checks.
+  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLYDODATEK', name: 'X', type: 'cosmetic', slot: 'hat', ref: 'nieznany' } }), 400, /Wybierz dodatek/);
+  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'BEZNAZWY2', type: 'emote', emote: 'dance' } }), 400, /Nazwij przedmiot/);
+  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLENICKI', name: 'X', type: 'emote', emote: 'dance', nicks: 'a b' } }), 400, /nicki Minecraft/);
+  // A typo in the shop's window: the item code is pointed to the launcher.
+  refused(await quote(FRESH, 'DLAJEBA'), 409, /To kod na przedmiot.*Mam kod/);
+});
+
+test('cosmetics and emotes on a code are worn without Hammer+ – only those, and only while they are held', async () => {
+  ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'SKRZYDLA', name: 'Skrzydła anioła', type: 'cosmetic', slot: 'wings', ref: 'angel' } }));
+  ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'TANIEC', name: 'Taniec', type: 'emote', emote: 'dance' } }));
+  ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLOTA', name: 'Złota peleryna', type: 'cosmetic', slot: 'cape', ref: 'gold' } }));
+  for (const code of ['SKRZYDLA', 'TANIEC', 'ZLOTA']) ok(await redeem('Dinnerbone', code));
+  const mine = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Dinnerbone') }));
+  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], emotes: ['dance'] });
+
+  // Worn: the wings and the gold cape it holds; a hat it does not hold is refused.
+  const worn = ok(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', halo: false, hat: null, pet: null } }));
+  assert.deepEqual([worn.cape, worn.cosmetics.wings], ['gold', 'angel']);
+  refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', hat: 'crown' } }), 403, /Dodatki/);
+  refused(await wear('Dinnerbone', { cape: 'royal' }), 403, /częścią Hammer\+/);
+  let seen = await capesOf('Dinnerbone');
+  assert.deepEqual([seen.capes[MC.Dinnerbone], seen.looks[MC.Dinnerbone].wings], ['gold', 'angel']);
+
+  // Emotes: the one it holds; another one still needs Hammer+.
+  const { session } = sessions.issue({ mc: MC.Dinnerbone, name: 'Dinnerbone' });
+  const emote = (id) => call('POST', '/api/launcher/emote', { body: { emote: id }, headers: { 'x-hammer-session': session } });
+  ok(await emote('dance'));
+  await new Promise((r) => setTimeout(r, launcher.EMOTE_GAP_MS + 50));
+  refused(await emote('wave'), 403, /Emotki są częścią Hammer\+/);
+
+  // The items go (deleted in the panel): nobody sees the wings or the cape on that account any more.
+  for (const code of ['SKRZYDLA', 'ZLOTA']) ok(await call('DELETE', `/api/admin/codes/items/${codes.itemByCode(code).id}`, { who: OWNER }));
+  seen = await capesOf('Dinnerbone');
+  assert.deepEqual(seen, { capes: {} });
+  // A Hammer+ account renewing its code does not stretch what was worn through codes.
+  assert.equal(webStore.wornThroughCodes(MC.Dinnerbone).look, true);
+});
+
+test('the panel lists the codes with what they did; only the owner touches the money', async () => {
+  const list = ok(await call('GET', '/api/admin/codes', { who: OWNER }));
+  assert.deepEqual(Object.keys(list).sort(), ['canPromo', 'currency', 'emotes', 'items', 'minimum', 'names', 'plans', 'promos', 'site', 'slots', 'unlocks']);
+  assert.equal(list.canPromo, true);
+  assert.equal(list.minimum, 200);
+  const zima = list.promos.find((p) => p.code === 'ZIMA10');
+  assert.equal(zima.createdBy.id, OWNER.id);
+  const cape = list.items.find((i) => i.code === 'TEST2026');
+  assert.deepEqual(cape.recent.map((o) => o.nick), ['Notch', 'Alex']);
+  assert.equal(cape.state, 'gone');
+  refused(await call('GET', '/api/admin/codes', { who: BUYER }), 403, /nie ma dostępu/);
+  // Saved with the rest of the site's data and read back after a restart.
+  webStore.flush();
+  webStore.load();
+  assert.equal(codes.findPromo('ZIMA10').uses.length, 1);
+  assert.equal(codes.itemByCode('TEST2026').owners.length, 2);
+});
+
+function playwright() {
+  for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright', '/usr/local/lib/node_modules/playwright', '/usr/lib/node_modules/playwright']) {
+    try {
+      return require(p);
+    } catch {
+      // next
+    }
+  }
+  return null;
+}
+const pw = playwright();
+const fs = require('node:fs');
+const path = require('node:path');
+const PHOTO = path.join(__dirname, '..', 'web', 'public', 'assets', 'hammershop-games.jpg'); // a real 1024×1024 JPEG
+
+test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and a cape from a photo; the Hammer+ window takes a creator link', { skip: !pw && 'Playwright is not installed' }, async () => {
+  const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const shots = process.env.HS_SHOTS;
+  try {
+    for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+      const w = viewport.width;
+      const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(w < 500 && { isMobile: true, hasTouch: true }) });
+      await context.setExtraHTTPHeaders({ 'x-forwarded-for': `10.97.0.${w % 250}` });
+      const page = await context.newPage();
+      const problems = [];
+      page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+      page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push(`console: ${m.text()}`));
+      fakes.state.user = OWNER;
+      await page.goto(`${base}/api/shop/auth/start?next=admin`);
+      await page.goto(`${base}/admin#kody`);
+      await page.locator('#promo-list .code-item').first().waitFor();
+      if (w > 1000) assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, `all the tabs on one line (${await page.evaluate(() => { const t = document.querySelector('.tabs'); return [...t.children].reduce((s, b) => s + b.getBoundingClientRect().width, 0) + ' / ' + t.clientWidth; })})`);
+
+      // A creator code through the form: „Losuj” makes it from the creator's name.
+      await page.locator('.ann-kind', { hasText: 'Kod twórcy' }).click();
+      assert.equal(await page.locator('#promo-creator').isVisible(), true);
+      await page.locator('#promo-save').click();
+      assert.match(await page.locator('#promo-error').textContent(), /od 4 do 24 znaków/);
+      await page.locator('#promo-creator-name').fill(`Tworca ${w}`);
+      await page.locator('#promo-random').click();
+      assert.equal(await page.locator('#promo-code').inputValue(), `TWORCA${w}`);
+      await page.locator('#promo-value').fill('2,5'.replace(',', '.'));
+      await page.locator('#promo-plans input[value="p30"]').check();
+      await page.locator('#promo-save').click();
+      await page.locator('#promo-list .code-big', { hasText: `TWORCA${w}` }).waitFor();
+      assert.equal(codes.findPromo(`TWORCA${w}`).amount, 250);
+
+      // A cape from a photo: the panel makes the texture, shows it, sends it; the item is on the list with its picture.
+      await page.locator('#item-name').fill(`Peleryna ${w}`);
+      await page.locator('#item-code').fill(`foto${w}`);
+      assert.equal(await page.locator('#item-code').inputValue(), `FOTO${w}`, 'written in capitals while typing');
+      await page.locator('#item-file').setInputFiles(PHOTO);
+      await page.waitForFunction(() => (!document.getElementById('item-texture').hidden && document.getElementById('item-texture').naturalWidth > 0) || !document.getElementById('item-error').hidden);
+      assert.equal(await page.locator('#item-error').isVisible(), false, await page.locator('#item-error').textContent());
+      await page.waitForFunction(() => !document.getElementById('item-save').disabled);
+      assert.equal(await page.evaluate(() => document.getElementById('item-texture').naturalWidth / document.getElementById('item-texture').naturalHeight), 2, 'a 2:1 cape texture');
+      await page.locator('#item-og').check();
+      await page.locator('#item-max').fill('50');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      if (shots) await page.screenshot({ path: `${shots}/kody-formularz-${w}.png`, fullPage: true });
+      await page.locator('#item-save').click();
+      await page.locator('#item-list .title', { hasText: `Peleryna ${w}` }).waitFor();
+      const made = codes.itemByCode(`FOTO${w}`);
+      assert.deepEqual([made.type, made.og, made.maxPeople, made.picture.width], ['cape', true, 50, 256]);
+      // The other kinds: a hat from Hammer+.
+      await page.locator('.ann-kind', { hasText: 'Dodatek z Hammer+' }).click();
+      assert.deepEqual([await page.locator('#item-picture-block').isVisible(), await page.locator('#item-ref-block').isVisible()], [false, true]);
+      await page.locator('#item-slot').selectOption('hat');
+      assert.match(await page.locator('#item-ref').textContent(), /Korona/);
+      // „Kto ma”: the list of owners opens.
+      await page.locator('#item-list .code-item', { hasText: 'Peleryna Zima 2026' }).getByRole('button', { name: /Kto ma/ }).click();
+      await page.locator('.code-owners').first().waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      if (shots) {
+        await page.locator('#promo-list').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${shots}/kody-lista-${w}.png`, fullPage: true });
+      }
+      assert.deepEqual(problems, [], `${w}: the panel`);
+
+      // The website: a creator's link puts the code in; choosing a plan shows the price with the code.
+      fakes.state.user = FRESH;
+      await page.goto(`${base}/api/shop/auth/start?next=hammer-plus`);
+      await page.goto(`${base}/hammer-plus?kod=nowy5`);
+      await page.locator('#plans .plan').first().waitFor();
+      await page.locator('#plans .plan', { hasText: 'Hammer+ na 30 dni' }).getByRole('button', { name: 'Kup' }).click();
+      await page.locator('#promo-sum').waitFor();
+      assert.equal(await page.locator('#promo').inputValue(), 'NOWY5');
+      assert.match(await page.locator('#promo-total').textContent(), /10,00\s?zł/);
+      assert.match(await page.locator('#promo-was').textContent(), /15,00\s?zł/);
+      assert.match(await page.locator('#promo-msg').textContent(), /Kod działa/);
+      await page.locator('#nick').fill('Steve');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      if (shots) await page.locator('#nick-dialog').screenshot({ path: `${shots}/kod-w-okienku-${w}.png` });
+      // „Usuń” takes it off; a wrong code says why, the price stays.
+      await page.locator('#promo-apply').click();
+      assert.equal(await page.locator('#promo-sum').isVisible(), false);
+      await page.locator('#promo').fill('zlykod');
+      await page.locator('#promo-apply').click();
+      await page.waitForFunction(() => /Nie ma takiego kodu/.test(document.getElementById('promo-msg').textContent));
+      if (shots) await page.locator('#nick-dialog').screenshot({ path: `${shots}/kod-zly-${w}.png` });
+      assert.deepEqual(problems, [], `${w}: the Hammer+ page`);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});

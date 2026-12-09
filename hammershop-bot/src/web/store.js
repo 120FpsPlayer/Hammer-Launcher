@@ -117,6 +117,7 @@ function load() {
     if (Array.isArray(raw.messages)) state.messages = raw.messages; // the contact form's messages – see their block below
     if (raw.status && typeof raw.status === 'object') state.status = raw.status; // „Status usług” – see its block below
     if (Array.isArray(raw.roadmap?.items)) state.roadmap = raw.roadmap; // the panel's „Plany” – see its block below
+    if (raw.codes && typeof raw.codes === 'object') state.codes = raw.codes; // „Kody” – promo codes and items on a code (src/web/codes.js)
     if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
     if (raw.premiere && typeof raw.premiere === 'object') state.premiere = raw.premiere; // „Premiera” – see getPremiere
     if (raw.community && typeof raw.community === 'object') state.community = raw.community; // the launcher's community – see its block below
@@ -240,8 +241,8 @@ function endSession(token) {
 // ── Orders ──
 const orderId = () => `HS-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
 
-function createOrder({ userId, kind, items, amount, currency, requestId, plus = null }) {
-  const order = { id: orderId(), userId, kind, items, amount, currency, status: 'pending', stripe_id: null, requestId, created: Math.floor(Date.now() / 1000), paidAt: null, ...(plus && { plus }) };
+function createOrder({ userId, kind, items, amount, currency, requestId, plus = null, promo = null }) {
+  const order = { id: orderId(), userId, kind, items, amount, currency, status: 'pending', stripe_id: null, requestId, created: Math.floor(Date.now() / 1000), paidAt: null, ...(plus && { plus }), ...(promo && { promo }) };
   state.orders[order.id] = order;
   save();
   return order;
@@ -289,12 +290,14 @@ function saveCloud(mc, data) {
 /**
  * The account picks a cape (null takes it off). exp: when the Hammer+ code it was set with ends (0 = never).
  * free: one of the capes for everybody – shown for as long as it is picked, Hammer+ or not. design: the code of a
- * designed cape (cape 'design', Kreator peleryny – checked by the caller).
+ * designed cape (cape 'design', Kreator peleryny – checked by the caller). item: a cape the account holds through a code
+ * („Mam kod”, src/web/codes.js) – exp is when that runs out, exactly; GET capes checks it is still held.
  */
-function setCape(mc, cape, exp, { free = false, design = null } = {}) {
+function setCape(mc, cape, exp, { free = false, design = null, item = false } = {}) {
   const before = own(state.capes, mc);
   if (cape == null) delete state.capes[mc];
   else if (free) state.capes[mc] = { cape, exp: 0, free: true, updatedAt: Date.now() };
+  else if (item) state.capes[mc] = { cape, exp, item: true, updatedAt: Date.now() };
   else state.capes[mc] = { cape, ...(design && { design }), exp: before && !before.free && outlasts(before.exp, exp) ? before.exp : exp, updatedAt: Date.now() }; // a longer code seen earlier still counts
   save();
   return cape ?? null;
@@ -305,11 +308,11 @@ function seenPlus(mc, exp) {
   const entry = own(state.capes, mc);
   const look = state.cosmetics ? own(state.cosmetics, mc) : null;
   let changed = false;
-  if (entry && !entry.free && outlasts(exp, entry.exp)) {
+  if (entry && !entry.free && !entry.item && outlasts(exp, entry.exp)) {
     entry.exp = exp;
     changed = true;
   }
-  if (look && outlasts(exp, look.exp)) {
+  if (look && !look.item && outlasts(exp, look.exp)) {
     look.exp = exp;
     changed = true;
   }
@@ -333,7 +336,7 @@ function capeDesignOf(mc, now = Date.now()) {
  * takes them off; haloStyle: which halo – the golden 'halo' when left out). exp: when the Hammer+ code they were set with
  * ends (0 = never) – a longer code seen earlier still counts. → what is stored: { wings, halo, haloStyle, hat, pet }.
  */
-function setCosmetics(mc, look, exp) {
+function setCosmetics(mc, look, exp, { item = false } = {}) {
   const before = state.cosmetics ? own(state.cosmetics, mc) : null;
   const wings = look?.wings || null;
   const hat = look?.hat || null;
@@ -343,7 +346,8 @@ function setCosmetics(mc, look, exp) {
   if (!wings && !halo && !hat && !pet) {
     if (before) delete state.cosmetics[mc];
   } else {
-    (state.cosmetics ??= {})[mc] = { wings, halo, ...(haloStyle && haloStyle !== 'halo' && { haloStyle }), hat, ...(pet && { pet }), exp: before && outlasts(before.exp, exp) ? before.exp : exp, updatedAt: Date.now() };
+    // item: worn without Hammer+, through codes – exp is exactly when the first of them runs out (GET capes checks them)
+    (state.cosmetics ??= {})[mc] = { wings, halo, ...(haloStyle && haloStyle !== 'halo' && { haloStyle }), hat, ...(pet && { pet }), exp: !item && before && !before.item && outlasts(before.exp, exp) ? before.exp : exp, ...(item && { item: true }), updatedAt: Date.now() };
   }
   save();
   return { wings, halo, haloStyle, hat, pet };
@@ -354,6 +358,9 @@ function setCosmetics(mc, look, exp) {
  * without any or once its Hammer+ has run out. A halo is always `halo: true` (all Hammer Clients show one) and its style
  * when it is not the golden one (newer clients show that one).
  */
+/** Were the account's cape / cosmetics picked through codes (not Hammer+)? Then GET capes checks they are still held. */
+const wornThroughCodes = (mc) => ({ cape: Boolean(own(state.capes, mc)?.item), look: Boolean(state.cosmetics && own(state.cosmetics, mc)?.item) });
+
 function cosmeticsOf(mc, now = Date.now()) {
   const entry = state.cosmetics ? own(state.cosmetics, mc) : null;
   if (!entry || !running(entry.exp, now)) return null;
@@ -735,7 +742,7 @@ function referralOverview(limit = 10) {
 
 module.exports = {
   load, flush, upsertUser, createSession, sessionUser, endSession, createOrder, getOrder, orderByStripe, orderByRequest, ordersOf, updateOrder, markPaid,
-  cloudOf, saveCloud, setCape, seenPlus, capeOf, capeDesignOf, setCosmetics, cosmeticsOf,
+  cloudOf, saveCloud, setCape, seenPlus, capeOf, capeDesignOf, setCosmetics, cosmeticsOf, wornThroughCodes,
   newsList, getNews, addNews, updateNews, removeNews, getAlert, setAlert, getSeason, setSeason,
   releases, getRelease, currentRelease, saveRelease, setCurrentRelease, removeRelease,
   plusPlans, setPlusPlans, countDownload, countLaunch, stats, allOrders, dayOf,
@@ -918,6 +925,11 @@ function setRoadmap(items, by) {
 }
 const roadmapId = () => newId('plan');
 Object.assign(module.exports, { roadmap, setRoadmap, roadmapId });
+
+// ── „Kody”: promo / creator codes for Hammer+ and items on a code – the rules live in src/web/codes.js ──
+/* codes = { promos [ … ], items [ … ] } – the key is there once somebody made a code: reading never adds it (create) */
+const codes = (create = false) => state.codes ?? (create ? (state.codes = { promos: [], items: [] }) : { promos: [], items: [] });
+Object.assign(module.exports, { codes, saveCodes: () => save() });
 Object.assign(module.exports, { getPremiere, setPremiere });
 
 // ── Hammer Launcher's community (src/web/community.js): sessions, friends, the FPS ranking, bug reports, the gallery ──

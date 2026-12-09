@@ -16,6 +16,10 @@
  *   GET  <base>/news                       → { news: [...], alert: {...} | null, release: {...} | null }   (news.js)
  *   PUT  <base>/playing { session, playing } → { ok }   a game runs here (playing.js) – only a random id, no account
  *   POST <base>/welcome  (X-Minecraft-Token)  → { counted, ticket? }   a Minecraft sign-in, for „Zaproś znajomego” (referral.js)
+ *   PUT  <base>/cape     (X-Minecraft-Token)  { cape, cosmetics? }   a free cape – or what the account holds through codes
+ *   GET  <base>/items    (X-Minecraft-Token)  → { items, unlocked }   Przedmioty na kod (codeitems.js)
+ *   POST <base>/items/redeem (X-Minecraft-Token) { code } → { item, already, items, unlocked }   „Mam kod” on the Skórka page
+ *   GET  /api/launcher/items/<key>.png        the picture of a cape or a skin on a code
  *
  * and the community (social.js) – a session for a Minecraft account, then that session in X-Hammer-Session:
  *
@@ -49,6 +53,18 @@ class ShopError extends Error {
 function apiBase(config = {}) {
   const site = String(config.shopApi || config.website || '').trim().replace(/\/+$/, '');
   return /^https:\/\/[^\s/]+/.test(site) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(site) ? `${site}/api/launcher` : '';
+}
+
+/**
+ * The cosmetics part of a PUT /cape: { wings, halo, hat, pet } (ids, '' = none) → { cosmetics } – null takes them off,
+ * undefined leaves them out. The halo: on / off (what the server always understood) and which one (haloStyle – a
+ * server before it ignores it).
+ */
+function lookBody(cosmetics) {
+  if (cosmetics === undefined) return {};
+  if (!cosmetics) return { cosmetics: null };
+  const halo = cosmetics.halo === true ? 'halo' : typeof cosmetics.halo === 'string' ? cosmetics.halo : '';
+  return { cosmetics: { wings: cosmetics.wings || null, halo: Boolean(halo), haloStyle: halo || null, hat: cosmetics.hat || null, pet: cosmetics.pet || null } };
 }
 
 function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs = 8000, version }) {
@@ -123,10 +139,7 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
    * (Kreator peleryny) is cape 'design' with its code in `design`.
    */
   async function putCape(code, cape, cosmetics, design) {
-    // the halo: on / off (what the server always understood) and which one (haloStyle – a server before it ignores it)
-    const halo = cosmetics?.halo === true ? 'halo' : typeof cosmetics?.halo === 'string' ? cosmetics.halo : '';
-    const look = cosmetics === undefined ? {} : { cosmetics: cosmetics ? { wings: cosmetics.wings || null, halo: Boolean(halo), haloStyle: halo || null, hat: cosmetics.hat || null, pet: cosmetics.pet || null } : null };
-    const { status, body } = await call('PUT', '/cape', code, { cape: cape || null, ...(cape === 'design' && { design }), ...look });
+    const { status, body } = await call('PUT', '/cape', code, { cape: cape || null, ...(cape === 'design' && { design }), ...lookBody(cosmetics) });
     if (status !== 200 && status !== 201) throw refusal(status, body, 'Nie udało się zapisać peleryny w sklepie');
     return { cape: typeof body.cape === 'string' ? body.cape : null };
   }
@@ -135,10 +148,38 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
    * The same for a free cape, without Hammer+: the account proves who it is with its own Minecraft sign-in (the
    * shop asks Mojang whose token it is and forgets the token right away).
    */
-  async function putFreeCape(minecraftToken, cape) {
-    const { status, body } = await call('PUT', '/cape', null, { cape: cape || null }, { open: true, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
+  async function putFreeCape(minecraftToken, cape, cosmetics) {
+    const { status, body } = await call('PUT', '/cape', null, { cape: cape || null, ...lookBody(cosmetics) }, { open: true, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
     if (status !== 200 && status !== 201) throw refusal(status, body, 'Nie udało się zapisać peleryny w sklepie');
     return { cape: typeof body.cape === 'string' ? body.cape : null };
+  }
+
+  /**
+   * Przedmioty na kod („Mam kod” on the Skórka page): what the account holds through codes, proven with its own
+   * Minecraft sign-in – { items: [raw], unlocked: {…} } (codeitems.js checks every field). `code` redeems one first:
+   * the answer carries it in `item` (and `already` when the account had it). A refusal comes with the shop's own text
+   * (no such code, used up, Hammer+ only, …).
+   */
+  async function codeItems(minecraftToken, code = null) {
+    const redeem = code != null;
+    const { status, body } = await call(redeem ? 'POST' : 'GET', redeem ? '/items/redeem' : '/items', null, redeem ? { code: String(code) } : null, { open: true, missing: redeem, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
+    if (status !== 200) throw refusal(status, body, redeem ? 'Nie udało się użyć kodu' : 'Nie udało się sprawdzić przedmiotów z kodów');
+    if (!Array.isArray(body.items)) throw offline(status);
+    return body;
+  }
+
+  /** The picture of an item on a code (a cape or a skin): its PNG bytes – null when it cannot be fetched. */
+  async function itemPicture(pathname) {
+    const root = base();
+    if (!root || !/^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/.test(String(pathname))) return null;
+    try {
+      const res = await fetchFn(root.replace(/\/api\/launcher$/, '') + pathname, { headers: { 'user-agent': agent }, signal: AbortSignal.timeout(timeoutMs) });
+      if (res.status !== 200) return null;
+      const bytes = Buffer.from(await res.arrayBuffer());
+      return bytes.length && bytes.length <= 512 * 1024 ? bytes : null;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -240,7 +281,7 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
   /** A refused community call as the error to show – the website's own text when it sent one. */
   const communityError = (status, body) => refusal(status, body, 'Strona Hammer Launchera nie przyjęła tego');
 
-  return { base, getCloud, putCloud, putCape, putFreeCape, getFeatured, getNews, freshPlus, plusHolder, plusRelease, putPlaying, welcome, communitySession, community, communityPublic, communityError };
+  return { base, getCloud, putCloud, putCape, putFreeCape, codeItems, itemPicture, getFeatured, getNews, freshPlus, plusHolder, plusRelease, putPlaying, welcome, communitySession, community, communityPublic, communityError };
 }
 
 module.exports = { createShopApi, apiBase, ShopError, OFFLINE_NOTE, MAX_BODY };

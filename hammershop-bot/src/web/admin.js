@@ -55,6 +55,20 @@
  *                                #📢 ogłoszenia, no ping
  *   PUT    partners/<id>         the same fields (logo: a new token, null to take it off, left out to keep it)
  *   DELETE partners/<id>[?announce=1]  ends it: the channel, the featured server, the logo; announce – a goodbye card
+ *   GET    codes                 → „Kody” (Hammer Launcher's site – src/web/codes.js): { promos, items, plans, currency,
+ *                                unlocks, emotes, canPromo }
+ *   POST   codes/promos          (owner – it is money) { code, kind: 'promo' | 'creator', discountType: 'amount' | 'percent',
+ *                                amount (zł) | percent, maxUses?, oncePerPerson, firstOnly, expiresAt?, plans?, creatorName?,
+ *                                creatorDiscord?, note? } → { promo }
+ *   PUT    codes/promos/<code>   (owner) the same fields, or { active } alone → { promo }     DELETE codes/promos/<code> (owner)
+ *   PUT    codes/picture?type=cape|skin  the request body is a PNG (cape 2:1 up to 1024×512, skin 64×64 / 64×32, ≤ 256 KB)
+ *                                → { upload (a token for the form), width, height }
+ *   POST   codes/items           { code, name, description?, type: 'cape' | 'skin' | 'cosmetic' | 'emote', picture (upload),
+ *                                variant?, slot + ref (cosmetic), emote, og, maxPeople?, plusOnly, nicks?, expiresAt?, days? }
+ *                                → { item }
+ *   PUT    codes/items/<id>      the same fields (picture: a new token to change it), or { active } alone → { item }
+ *   DELETE codes/items/<id>      the item and its picture go (whoever had it loses it)
+ *   DELETE codes/items/<id>/owners/<mc>  takes it back from one player
  *   GET    messages              → „Wiadomości”: { messages (the contact form's, newest first), unread, topics,
  *                                  mail { ready, to, from, host, port, address, last }, canDelete, canTest }
  *   GET    messages/count        → { unread, total } – the number on the tab
@@ -99,6 +113,7 @@ const season = require('../lib/season');
 const community = require('./community');
 const contests = require('./contests');
 const contact = () => require('./contact'); // (it uses line / block from this file)
+const codes = require('./codes');
 
 const PREFIX = '/api/admin/';
 const LEVELS = ['info', 'warning', 'critical'];
@@ -426,6 +441,24 @@ function readBytes(req, limit, tooBig) {
   });
 }
 
+/** „Kody” as the panel shows them. */
+function codesJson(h, owner) {
+  const named = (id) => (id ? { id, name: store._state().users[id]?.name ?? null } : null);
+  return {
+    promos: codes.promos().map((p) => ({ ...codes.promoRow(p), createdBy: named(p.createdBy) })),
+    items: codes.items().map((i) => ({ ...codes.itemRow(i), createdBy: named(i.createdBy) })),
+    plans: store.plusPlans(),
+    currency: h.currency(),
+    minimum: codes.minimum(h.currency()),
+    unlocks: codes.UNLOCKS,
+    emotes: codes.UNLOCK_EMOTES,
+    slots: codes.SLOT_NAMES,
+    names: codes.NAMES,
+    site: h.publicUrl?.() || '',
+    canPromo: owner,
+  };
+}
+
 /** A partner as the panel lists it: who added it, by name. */
 const partnerRow = (p) => (p ? { ...p, addedBy: userRef(p.addedBy) } : p);
 
@@ -487,6 +520,7 @@ async function api(req, res, url, h) {
     if (route === 'messages') return h.send(res, 200, { messages: store.messageList().map((m) => messageRow(m)), unread: store.unreadMessages(), topics: contact().TOPICS, mail: mailInfo(), max: store.MAX_MESSAGES, canDelete: owner, canTest: owner });
     if (route === 'messages/count') return h.send(res, 200, { unread: store.unreadMessages(), total: store.messageList().length });
     if (route === 'partners' && profile.launcher) return h.send(res, 200, { partners: h.partners.list().map(partnerRow), info: h.partners.info() });
+    if (route === 'codes' && profile.launcher) return h.send(res, 200, codesJson(h, owner));
     if (route === 'roadmap') {
       const r = store.roadmap();
       const by = r.by ? { id: r.by, name: store._state().users[r.by]?.name ?? null } : null;
@@ -567,6 +601,15 @@ async function api(req, res, url, h) {
     const buffer = await readBytes(req, logos.MAX_BYTES, 'Ten plik ma więcej niż 2 MB – logo może mieć najwyżej 2 MB. Zmniejsz je (np. na squoosh.app) i spróbuj ponownie.');
     const found = logos.check(buffer); // a UserError → 400 with its sentence
     return h.send(res, 200, { upload: stageLogo(buffer, found.type), type: found.type, width: found.width, height: found.height, size: found.size });
+  }
+
+  // A picture for an item on a code: the body is the PNG – checked before it waits for the form.
+  if (route === 'codes/picture') {
+    if (!profile.launcher) return h.fail(res, 404, 'Nie znaleziono');
+    if (method !== 'PUT') return h.fail(res, 405, 'Niedozwolona metoda');
+    if (h.limited(req, 'code-picture', 20)) return h.fail(res, 429, 'Za dużo plików naraz – odczekaj minutę.');
+    const buffer = await readBytes(req, codes.PICTURE_LIMIT, 'Obrazek może mieć najwyżej 256 KB – panel sam go zmniejsza, wybierz go jeszcze raz.');
+    return h.send(res, 200, codes.stagePicture(buffer, url.searchParams.get('type')));
   }
 
   const body = method === 'DELETE' ? {} : await h.jsonBody(req);
@@ -989,6 +1032,54 @@ async function api(req, res, url, h) {
       h.partners.dropLogo(partner.logo);
       await log(`🤝 Zakończono partnerstwo z **${plainName(partner.name)}**${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
       return h.send(res, 200, { ok: true, announced: news });
+    }
+  }
+
+  // ── „Kody”: promo / creator codes for Hammer+ on the website and items on a code in the launcher ──
+  if (head === 'codes' && profile.launcher) {
+    const [kind, key, sub, mc] = String(arg ?? '').split('/');
+    const ctx = { currency: h.currency() };
+    if (kind === 'promos') {
+      ownerOnly(); // a discount is the shop's money – like the Hammer+ price list
+      if (method === 'POST' && !key) {
+        const p = codes.addPromo(body, user.id, ctx);
+        const what = p.kind === 'creator' ? `Kod twórcy **${p.code}** (${p.creator.name})` : `Kod promocyjny **${p.code}**`;
+        await log(`🏷️ ${what}: ${codes.promoLabel(p, ctx.currency)} na Hammer+${p.maxUses ? ` · limit ${p.maxUses}` : ''}`);
+        return h.send(res, 200, { promo: codes.promoRow(p) });
+      }
+      if (method === 'PUT' && key) {
+        const p = codes.updatePromo(key, body, ctx);
+        await log(`🏷️ Kod **${p.code}**: ${Object.keys(body).length === 1 && body.active !== undefined ? (p.active ? 'włączony' : 'wyłączony') : 'zmieniony'}`);
+        return h.send(res, 200, { promo: codes.promoRow(p) });
+      }
+      if (method === 'DELETE' && key) {
+        if (!codes.removePromo(key)) return h.fail(res, 404, 'Nie ma takiego kodu – odśwież stronę.');
+        await log(`🏷️ Usunięto kod **${codes.normalize(key)}**`);
+        return h.send(res, 200, { ok: true });
+      }
+    }
+    if (kind === 'items') {
+      if (method === 'POST' && !key) {
+        const item = codes.addItem(body, user.id);
+        await log(`🎁 Przedmiot na kod **${item.code}**: ${item.name} (${codes.TYPE_NAMES[item.type]}${item.og ? ', OG' : ''}${item.maxPeople ? `, ${item.maxPeople} szt.` : ''})`);
+        return h.send(res, 200, { item: codes.itemRow(item) });
+      }
+      if (method === 'DELETE' && key && sub === 'owners' && mc) {
+        if (!codes.takeBack(key, mc)) return h.fail(res, 404, 'Ten gracz już go nie ma.');
+        await log(`🎁 Zabrano przedmiot **${codes.findItem(key).name}** jednemu graczowi`);
+        return h.send(res, 200, { item: codes.itemRow(codes.findItem(key)) });
+      }
+      if (method === 'PUT' && key && !sub) {
+        const item = codes.updateItem(key, body);
+        await log(`🎁 Przedmiot **${item.name}** (\`${item.code}\`): ${Object.keys(body).length === 1 && body.active !== undefined ? (item.active ? 'kod włączony' : 'kod wyłączony') : 'zmieniony'}`);
+        return h.send(res, 200, { item: codes.itemRow(item) });
+      }
+      if (method === 'DELETE' && key && !sub) {
+        const item = codes.removeItem(key);
+        if (!item) return h.fail(res, 404, 'Nie ma takiego przedmiotu – odśwież stronę.');
+        await log(`🎁 Usunięto przedmiot **${item.name}** (\`${item.code}\`)`);
+        return h.send(res, 200, { ok: true });
+      }
     }
   }
 

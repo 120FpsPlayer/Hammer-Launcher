@@ -1,4 +1,4 @@
-/* The admin panel: news, Discord announcements, the #plany card, the alert bar, launcher releases, Hammer+, featured servers, partnerships, the launcher's community, the screenshot contests, orders, contact messages, the resets – over /api/admin/. */
+/* The admin panel: news, Discord announcements, the #plany card, the alert bar, launcher releases, Hammer+, codes (promo / creator codes, items on a code), featured servers, partnerships, the launcher's community, the screenshot contests, orders, contact messages, the resets – over /api/admin/. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -112,7 +112,7 @@
   // ── „Dziennik zmian”: the panel and Hammer AI are one – a change made elsewhere (Hammer AI, another admin, Claude Code)
   // shows up here within seconds: a short note, the list on the Pulpit, and the open tab it touched loads again ──
   var SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
-  var AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', roadmap: 'plany', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
+  var AREA_TAB = { codes: 'kody', news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', roadmap: 'plany', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
   var journalRev = null;
   var journalItems = [];
   function bold(text, parent) {
@@ -1118,6 +1118,507 @@
       }).catch(oops);
     });
     reset();
+  })();
+
+  // ── Kody: promo / creator codes for Hammer+ on the website, items on a code in the launcher (src/web/codes.js) ──
+  (function () {
+    if (!$('tab-kody')) return;
+    var k = { data: null, promoEditing: null, itemEditing: null, upload: null, uploading: false, source: null, open: {} };
+    var v = function (id) { return $(id).value.trim(); };
+    var num = function (id) { var x = v(id).replace(',', '.'); return x === '' ? '' : Number(x); };
+    var checked = function (name) { var c = document.querySelector('input[name="' + name + '"]:checked'); return c ? c.value : null; };
+    var pick = function (name, value) { var c = document.querySelector('input[name="' + name + '"][value="' + value + '"]'); if (c) c.checked = true; };
+    function say(id, text) { $(id).textContent = text || ''; $(id).hidden = !text; }
+    /** ms → the value of <input type="datetime-local"> (local time) and back. */
+    function localInput(ms) {
+      if (!ms) return '';
+      var d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000);
+      return d.toISOString().slice(0, 16);
+    }
+    var fromInput = function (id) { var x = $(id).value; return x ? new Date(x).getTime() : ''; };
+    var ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I – easy to read out on a stream
+    function randomCode(prefix) {
+      var out = prefix || '';
+      var bytes = new Uint8Array(12);
+      crypto.getRandomValues(bytes);
+      for (var i = 0; out.length < (prefix ? prefix.length + 4 : 8); i++) out += ALPHABET[bytes[i] % ALPHABET.length];
+      return out;
+    }
+    var codeOnly = function (text) { return String(text || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24); };
+    function copy(text, done) {
+      navigator.clipboard.writeText(text).then(function () { toast(done || 'Skopiowano.'); }, function () { toast('Nie udało się skopiować – zaznacz i skopiuj ręcznie: ' + text, true); });
+    }
+    function plural(n, one, few, many) { var last = n % 10, tens = n % 100; return n + ' ' + (n === 1 ? one : last >= 2 && last <= 4 && (tens < 12 || tens > 14) ? few : many); }
+    var day = function (ms) { return new Date(ms).toLocaleDateString('pl-PL'); };
+    var STATE = { on: ['Działa', 'ok'], off: ['Wyłączony', ''], expired: ['Wygasł', 'warn'], used: ['Wykorzystany', 'warn'], gone: ['Rozdane', 'warn'] };
+    var statePill = function (state) { return el('span', { class: 'pill ' + (STATE[state] || ['', ''])[1], text: (STATE[state] || [state])[0] }); };
+
+    // ── Kody z rabatem ──
+    function promoKind() { return checked('promo-kind') || 'promo'; }
+    function promoBlocks() {
+      var creator = promoKind() === 'creator';
+      $('promo-creator').hidden = !creator;
+      $('promo-value-hint').textContent = $('promo-unit').value === 'percent' ? 'Procent zniżki – od 1 do 90.' : 'Kwota zniżki w złotych, np. 2 albo 2,50.';
+      $('promo-value').step = $('promo-unit').value === 'percent' ? '1' : '0.01';
+    }
+    function promoPlans(selected) {
+      var box = $('promo-plans');
+      box.textContent = '';
+      var plans = (k.data && k.data.plans) || [];
+      plans.forEach(function (p) {
+        var input = el('input', { type: 'checkbox', value: p.id });
+        input.checked = (selected || []).indexOf(p.id) !== -1;
+        box.appendChild(el('label', { class: 'check' }, [input, el('span', { text: p.name + ' – ' + money(p.price, k.data.currency) })]));
+      });
+      if (!plans.length) box.appendChild(el('span', { class: 'muted small', text: 'Nie ma planów w cenniku – dodaj je w zakładce Hammer+.' }));
+    }
+    function promoReset() {
+      k.promoEditing = null;
+      $('promo-form').reset();
+      pick('promo-kind', 'promo');
+      $('promo-code').disabled = false;
+      $('promo-form-title').textContent = 'Kod promocyjny albo kod twórcy';
+      $('promo-save').textContent = 'Dodaj kod';
+      $('promo-cancel').hidden = true;
+      promoPlans([]);
+      promoBlocks();
+      say('promo-error', '');
+    }
+    function promoEdit(p) {
+      promoReset();
+      k.promoEditing = p.code;
+      pick('promo-kind', p.kind);
+      $('promo-code').value = p.code;
+      $('promo-code').disabled = true;
+      $('promo-unit').value = p.percent != null ? 'percent' : 'amount';
+      $('promo-value').value = p.percent != null ? String(p.percent) : String(p.amount / 100);
+      $('promo-max').value = p.maxUses || '';
+      $('promo-until').value = localInput(p.expiresAt);
+      $('promo-once').checked = p.oncePerPerson;
+      $('promo-first').checked = p.firstOnly;
+      $('promo-note').value = p.note || '';
+      $('promo-creator-name').value = p.creator ? p.creator.name : '';
+      $('promo-creator-discord').value = p.creator && p.creator.discordId ? p.creator.discordId : '';
+      promoPlans(p.plans);
+      $('promo-form-title').textContent = 'Edycja kodu ' + p.code;
+      $('promo-save').textContent = 'Zapisz zmiany';
+      $('promo-cancel').hidden = false;
+      promoBlocks();
+      drawPromos();
+      $('promo-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    var shareLink = function (code) { return (k.data.site || location.origin) + '/hammer-plus?kod=' + encodeURIComponent(code); };
+    function drawPromos() {
+      var box = $('promo-list');
+      box.textContent = '';
+      var list = k.data.promos;
+      var cur = k.data.currency;
+      var can = k.data.canPromo;
+      list.forEach(function (p) {
+        var title = el('div', { class: 'row' }, [
+          el('code', { class: 'code-big', text: p.code }),
+          el('span', { class: 'pill code-kind ' + (p.kind === 'creator' ? 'kind-both' : 'kind-discord'), text: p.kind === 'creator' ? '🎬 Kod twórcy' : '🏷️ Kod promocyjny' }),
+          el('span', { class: 'pill gold', text: p.percent != null ? '−' + p.percent + '%' : '−' + money(p.amount, cur) }),
+          statePill(p.state),
+        ]);
+        var used = (p.maxUses ? p.uses + ' z ' + p.maxUses : String(p.uses)) + (p.uses === 1 ? ' zakup' : ' zakupów');
+        var facts = [used, p.held ? 'czeka na płatność: ' + p.held : '', p.uses ? 'zarobione ' + money(p.revenue, cur) : '', p.uses ? 'rabaty ' + money(p.given, cur) : ''].filter(Boolean).join(' · ');
+        var planNames = (p.plans || []).map(function (id) { var plan = k.data.plans.filter(function (x) { return x.id === id; })[0]; return plan ? plan.name : id; });
+        var rules = [p.oncePerPerson ? 'raz na osobę' : 'wiele razy na osobę', p.firstOnly ? 'tylko pierwszy zakup' : '', planNames.length ? 'plany: ' + planNames.join(', ') : 'każdy plan', p.expiresAt ? 'do ' + when(p.expiresAt) : ''].filter(Boolean).join(' · ');
+        var actions = [el('button', { class: 'btn small', type: 'button', text: 'Kopiuj link', title: shareLink(p.code), onclick: function () { copy(shareLink(p.code), 'Skopiowano link – kod wpisze się sam w okienku zakupu.'); } })];
+        if (can) {
+          actions.push(el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { promoEdit(p); } }));
+          actions.push(el('button', { class: 'btn small', type: 'button', text: p.active ? 'Wyłącz' : 'Włącz', onclick: function () {
+            api('PUT', 'codes/promos/' + encodeURIComponent(p.code), { active: !p.active }).then(function () { toast(p.active ? 'Kod wyłączony.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
+          } }));
+          actions.push(el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
+            confirmBox('Usunąć kod ' + p.code + '?', 'Kod przestanie działać od razu. Zakupy, które już z nim były, zostają' + (p.uses ? ', ale znikną jego liczby z tej listy' : '') + '.').then(function (yes) {
+              if (!yes) return;
+              api('DELETE', 'codes/promos/' + encodeURIComponent(p.code)).then(function () { toast('Kod usunięty.'); if (k.promoEditing === p.code) promoReset(); return loaders.kody(); }).catch(oops);
+            });
+          } }));
+        }
+        box.appendChild(el('div', { class: 'item code-item' + (k.promoEditing === p.code ? ' plan-editing' : '') + (p.state !== 'on' ? ' code-dim' : '') }, [
+          title,
+          p.creator ? el('div', { class: 'small code-creator', text: 'Twórca: ' + p.creator.name + (p.creator.discordId ? ' · Discord ' + p.creator.discordId : '') }) : null,
+          el('div', { class: 'small', text: facts }),
+          el('div', { class: 'muted small', text: rules + (p.note ? ' · ' + p.note : '') }),
+          el('div', { class: 'row' }, actions),
+        ]));
+      });
+      if (!list.length) box.appendChild(el('p', { class: 'empty', text: can ? 'Nie ma jeszcze kodów. Dodaj pierwszy w formularzu obok – np. ZIMA10 na −10% albo kod dla twórcy.' : 'Nie ma jeszcze kodów z rabatem.' }));
+      $('promo-count').textContent = list.length ? plural(list.length, 'kod', 'kody', 'kodów') : '';
+      var buys = list.reduce(function (s, p) { return s + p.uses; }, 0);
+      var totals = $('promo-totals');
+      totals.textContent = '';
+      [[String(buys), 'zakupów z kodem'], [money(list.reduce(function (s, p) { return s + p.revenue; }, 0), cur), 'zarobione z kodami'], [money(list.reduce(function (s, p) { return s + p.given; }, 0), cur), 'oddane w rabatach'], [String(list.filter(function (p) { return p.kind === 'creator'; }).length), 'kodów twórców']].forEach(function (s) {
+        totals.appendChild(el('div', { class: 'stat' }, [el('b', { text: s[0] }), el('span', { text: s[1] })]));
+      });
+      totals.hidden = !list.length;
+    }
+    ['promo-kind'].forEach(function (name) { document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.addEventListener('change', promoBlocks); }); });
+    $('promo-unit').addEventListener('change', promoBlocks);
+    $('promo-code').addEventListener('input', function () { var c = codeOnly($('promo-code').value); if (c !== $('promo-code').value) $('promo-code').value = c; });
+    $('promo-random').addEventListener('click', function () {
+      var name = codeOnly($('promo-creator-name').value).replace(/[-_]/g, '').slice(0, 12);
+      $('promo-code').value = promoKind() === 'creator' && name.length >= 3 ? name : randomCode();
+    });
+    $('promo-cancel').addEventListener('click', function () { promoReset(); drawPromos(); });
+    $('promo-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var unit = $('promo-unit').value;
+      var f = {
+        code: v('promo-code'), kind: promoKind(), discountType: unit, maxUses: num('promo-max'), expiresAt: fromInput('promo-until'),
+        plans: Array.prototype.map.call($('promo-plans').querySelectorAll('input:checked'), function (i) { return i.value; }),
+        oncePerPerson: $('promo-once').checked, firstOnly: $('promo-first').checked, note: v('promo-note'),
+        creatorName: v('promo-creator-name'), creatorDiscord: v('promo-creator-discord'),
+      };
+      f[unit === 'percent' ? 'percent' : 'amount'] = num('promo-value');
+      var wrong = !/^[A-Z0-9_-]{4,24}$/.test(f.code) ? ['Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_”. Możesz kliknąć „Losuj”.', 'promo-code']
+        : f.amount === '' || f.percent === '' ? ['Wpisz, ile ma wynosić rabat.', 'promo-value']
+          : f.kind === 'creator' && !f.creatorName ? ['Kod twórcy potrzebuje nazwy twórcy.', 'promo-creator-name'] : null;
+      if (wrong) { say('promo-error', wrong[0]); $(wrong[1]).focus(); return; }
+      say('promo-error', '');
+      var editing = k.promoEditing;
+      busy(event.target, editing ? api('PUT', 'codes/promos/' + encodeURIComponent(editing), f) : api('POST', 'codes/promos', f)).then(function (r) {
+        toast(editing ? 'Zapisano kod ' + r.promo.code + '.' : 'Kod ' + r.promo.code + ' działa – kupujący wpisze go w okienku zakupu Hammer+.');
+        promoReset();
+        return loaders.kody();
+      }, function (err) { say('promo-error', err.message); }).catch(oops);
+    });
+
+    // ── Przedmioty na kod ──
+    var SLOT_ICON = { cape: '🧥', wings: '🪽', halo: '😇', hat: '🎩', pet: '🦊' };
+    var TYPE_LABEL = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Dodatek z Hammer+', emote: 'Emotka z Hammer+' };
+    function itemType() { return checked('item-type') || 'cape'; }
+    function fillSelect(select, ids, names, keep) {
+      var before = keep ? select.value : null;
+      select.textContent = '';
+      ids.forEach(function (id) { select.appendChild(el('option', { value: id, text: (names && names[id]) || id })); });
+      if (before && ids.indexOf(before) !== -1) select.value = before;
+    }
+    function refOptions(keep) {
+      if (!k.data) return;
+      var slot = $('item-slot').value || 'wings';
+      fillSelect($('item-ref'), k.data.unlocks[slot] || [], k.data.names[slot], keep);
+    }
+    function itemBlocks() {
+      var t = itemType();
+      var picture = t === 'cape' || t === 'skin';
+      $('item-picture-block').hidden = !picture;
+      $('item-ref-block').hidden = t !== 'cosmetic';
+      $('item-emote-block').hidden = t !== 'emote';
+      $('item-picture-legend').textContent = t === 'skin' ? 'Skin' : 'Obrazek peleryny';
+      $('item-file-label').textContent = t === 'skin' ? 'Plik skina (PNG 64×64)' : 'Obrazek z komputera';
+      $('item-file-hint').textContent = t === 'skin' ? 'Skin z Minecrafta: PNG 64×64 (albo stary 64×32). Gracz dostanie go do swojej biblioteki skinów w launcherze.' : 'Dowolne zdjęcie albo grafika – panel sam zrobi z niego teksturę peleryny: przód z obrazka, środek przyciemniony, brzegi w jego kolorze. Skrzydła (elytra) też dostaną ten obrazek.';
+      $('item-ready-row').hidden = t !== 'cape';
+      $('item-quality-row').hidden = t !== 'cape' || $('item-ready').checked;
+      $('item-variant-row').hidden = t !== 'skin';
+      $('item-file').accept = t === 'skin' ? 'image/png' : 'image/png,image/jpeg,image/webp,image/gif';
+    }
+    function itemReset() {
+      k.itemEditing = null;
+      k.upload = null;
+      k.source = null;
+      $('item-form').reset();
+      pick('item-type', 'cape');
+      document.querySelectorAll('input[name="item-type"]').forEach(function (r) { r.disabled = false; });
+      $('item-form-title').textContent = 'Przedmiot na kod';
+      $('item-save').textContent = 'Dodaj przedmiot';
+      $('item-cancel').hidden = true;
+      if (k.data) {
+        fillSelect($('item-slot'), Object.keys(k.data.unlocks), k.data.slots);
+        $('item-slot').value = 'wings';
+        refOptions();
+        fillSelect($('item-emote'), k.data.emotes, k.data.names.emote);
+      }
+      clearPreview();
+      itemBlocks();
+      say('item-error', '');
+    }
+    function itemEdit(i) {
+      itemReset();
+      k.itemEditing = i.id;
+      pick('item-type', i.type);
+      document.querySelectorAll('input[name="item-type"]').forEach(function (r) { r.disabled = true; });
+      $('item-name').value = i.name;
+      $('item-code').value = i.code;
+      $('item-description').value = i.description || '';
+      if (i.ref) { $('item-slot').value = i.ref.slot; refOptions(); $('item-ref').value = i.ref.id; }
+      if (i.emote) $('item-emote').value = i.emote;
+      if (i.variant) $('item-variant').value = i.variant;
+      $('item-max').value = i.maxPeople || '';
+      $('item-until').value = localInput(i.expiresAt);
+      $('item-days').value = i.days || '';
+      $('item-og').checked = i.og;
+      $('item-plus').checked = i.plusOnly;
+      $('item-nicks').value = (i.nicks || []).join(', ');
+      if (i.picture) {
+        $('item-ready').checked = true;
+        loadImage(i.picture).then(function (img) { showTexture(img, i.type); }).catch(function () { /* no preview */ });
+        $('item-file-hint').textContent = 'Zostaje obecny obrazek. Wybierz nowy plik, żeby go zmienić – gracze, którzy go mają, zobaczą nowy.';
+      }
+      $('item-form-title').textContent = 'Edycja: ' + i.name;
+      $('item-save').textContent = 'Zapisz zmiany';
+      $('item-cancel').hidden = false;
+      itemBlocks();
+      drawItems();
+      $('item-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+
+    // The picture: any image → a cape texture (canvas), or a skin / ready texture as it is; then PUT codes/picture.
+    function loadImage(src) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        img.onload = function () { resolve(img); };
+        img.onerror = function () { reject(new Error('Tego pliku nie da się otworzyć jako obrazka.')); };
+        img.src = src;
+      });
+    }
+    function clearPreview() {
+      var canvas = $('item-canvas');
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      $('item-preview-empty').hidden = false;
+      $('item-texture').hidden = true;
+      $('item-texture').removeAttribute('src');
+    }
+    /** The average colour of a picture – the cape's edges. */
+    function average(img) {
+      var c = document.createElement('canvas');
+      c.width = 8; c.height = 8;
+      var g = c.getContext('2d');
+      g.drawImage(img, 0, 0, 8, 8);
+      var d = g.getImageData(0, 0, 8, 8).data;
+      var r = 0, gr = 0, b = 0;
+      for (var i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
+      var n = d.length / 4;
+      return 'rgb(' + Math.round(r / n) + ',' + Math.round(gr / n) + ',' + Math.round(b / n) + ')';
+    }
+    /** Draws img to cover the rectangle (cut to its proportions, centred). */
+    function cover(g, img, x, y, w, h) {
+      var ratio = w / h;
+      var sw = img.naturalWidth, sh = img.naturalHeight;
+      var cw = sw, ch = sw / ratio;
+      if (ch > sh) { ch = sh; cw = sh * ratio; }
+      g.drawImage(img, (sw - cw) / 2, (sh - ch) / 2, cw, ch, x, y, w, h);
+    }
+    /** A cape texture (64×32 units × s) made from any picture. */
+    function capeFrom(img, s) {
+      var c = document.createElement('canvas');
+      c.width = 64 * s; c.height = 32 * s;
+      var g = c.getContext('2d');
+      g.imageSmoothingEnabled = s > 1;
+      g.imageSmoothingQuality = 'high';
+      var edge = average(img);
+      g.fillStyle = edge;
+      g.fillRect(0, 0, 23 * s, 17 * s); // top, bottom and the sides in the picture's colour
+      cover(g, img, 1 * s, 1 * s, 10 * s, 16 * s); // the outside – what others see
+      g.save(); // the inside (against the back): the same picture, mirrored and darker
+      g.translate(22 * s, 0);
+      g.scale(-1, 1);
+      cover(g, img, 0, 1 * s, 10 * s, 16 * s);
+      g.restore();
+      g.fillStyle = 'rgba(0,0,0,.45)';
+      g.fillRect(12 * s, 1 * s, 10 * s, 16 * s);
+      cover(g, img, 22 * s, 0, 24 * s, 22 * s); // the elytra
+      return c;
+    }
+    /** The preview: a cape's outside (big, pixel-sharp) or a skin's front – and the whole texture under it. */
+    function showTexture(texture, type) {
+      var canvas = $('item-canvas');
+      var g = canvas.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      var unit = texture.width / 64;
+      if (type === 'skin') {
+        var u = texture.width / 64;
+        var old = texture.height === texture.width / 2;
+        var s = canvas.height / 32; // 16 units wide × 32 high
+        var part = function (sx, sy, sw, sh, dx, dy, mirror) {
+          g.save();
+          if (mirror) { g.translate((dx + sw) * s + (canvas.width - 16 * s) / 2, dy * s); g.scale(-1, 1); g.drawImage(texture, sx * u, sy * u, sw * u, sh * u, 0, 0, sw * s, sh * s); }
+          else g.drawImage(texture, sx * u, sy * u, sw * u, sh * u, dx * s + (canvas.width - 16 * s) / 2, dy * s, sw * s, sh * s);
+          g.restore();
+        };
+        part(8, 8, 8, 8, 4, 0); // head
+        part(40, 8, 8, 8, 4, 0); // hat layer
+        part(20, 20, 8, 12, 4, 8); // body
+        part(44, 20, 4, 12, 0, 8); // right arm
+        if (old) part(44, 20, 4, 12, 12, 8, true); else part(36, 52, 4, 12, 12, 8); // left arm
+        part(4, 20, 4, 12, 4, 20); // right leg
+        if (old) part(4, 20, 4, 12, 8, 20, true); else part(20, 52, 4, 12, 8, 20); // left leg
+      } else {
+        g.drawImage(texture, 1 * unit, 1 * unit, 10 * unit, 16 * unit, 0, 0, canvas.width, canvas.height);
+      }
+      $('item-preview-empty').hidden = true;
+      var url = texture.toDataURL ? texture.toDataURL('image/png') : texture.src;
+      $('item-texture').src = url;
+      $('item-texture').hidden = false;
+    }
+    function toPng(canvas) { return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); }); }
+    function asCanvas(img) {
+      var c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      return c;
+    }
+    /** Makes the texture from the chosen file (and the quality) and sends it; k.upload holds the server's token. */
+    function prepare() {
+      if (!k.source) return Promise.resolve();
+      var t = itemType();
+      var ready = t === 'skin' || $('item-ready').checked;
+      k.uploading = true;
+      $('item-save').disabled = true;
+      say('item-error', '');
+      var tries = ready ? [0] : [Number($('item-quality').value), 256, 128, 64].filter(function (q, i, a) { return a.indexOf(q) === i && q <= Number($('item-quality').value); });
+      function attempt(i) {
+        var canvas = ready ? asCanvas(k.source) : capeFrom(k.source, tries[i] / 64);
+        showTexture(canvas, t);
+        return toPng(canvas).then(function (blob) {
+          if (blob.size > 256 * 1024 && !ready && i + 1 < tries.length) return attempt(i + 1); // too detailed for 256 KB – a smaller texture
+          return fetch('/api/admin/codes/picture?type=' + t, { method: 'PUT', credentials: 'same-origin', headers: { accept: 'application/json', 'content-type': 'image/png', 'x-hs-tab': TAB, 'x-hs-from': 'panel' }, body: blob }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (data) {
+              if (res.status === 401) signedOut();
+              if (!res.ok) throw new Error(data.error || 'Nie udało się wgrać obrazka.');
+              k.upload = data.upload;
+              if (!ready && tries[i] !== Number($('item-quality').value)) toast('Obrazek ma dużo szczegółów – tekstura jest ' + data.width + '×' + data.height + ', żeby zmieściła się w 256 KB.');
+            });
+          });
+        });
+      }
+      return attempt(0).then(function () { k.uploading = false; $('item-save').disabled = false; }, function (err) {
+        k.uploading = false;
+        $('item-save').disabled = false;
+        k.upload = null;
+        say('item-error', err.message);
+      });
+    }
+    $('item-file').addEventListener('change', function () {
+      var file = $('item-file').files[0];
+      if (!file) return;
+      if (file.size > 20 * 1024 * 1024) { say('item-error', 'Ten plik jest za duży (ponad 20 MB) – wybierz mniejszy obrazek.'); $('item-file').value = ''; return; }
+      // read as a data: address – the page's rules (CSP) allow pictures from data:, not from blob:
+      var reader = new FileReader();
+      reader.onload = function () {
+        loadImage(reader.result).then(function (img) { k.source = img; return prepare(); }, function (err) { say('item-error', err.message); $('item-file').value = ''; });
+      };
+      reader.onerror = function () { say('item-error', 'Nie udało się odczytać pliku – spróbuj jeszcze raz.'); };
+      reader.readAsDataURL(file);
+    });
+    $('item-quality').addEventListener('change', function () { prepare(); });
+    $('item-ready').addEventListener('change', function () { itemBlocks(); prepare(); });
+    document.querySelectorAll('input[name="item-type"]').forEach(function (r) { r.addEventListener('change', function () { k.upload = null; k.source = null; $('item-file').value = ''; clearPreview(); itemBlocks(); }); });
+    $('item-slot').addEventListener('change', function () { refOptions(); });
+    $('item-code').addEventListener('input', function () { var c = codeOnly($('item-code').value); if (c !== $('item-code').value) $('item-code').value = c; });
+    $('item-random').addEventListener('click', function () { $('item-code').value = randomCode(); });
+    $('item-cancel').addEventListener('click', function () { itemReset(); drawItems(); });
+
+    function thumb(i) {
+      if (i.picture) {
+        var c = el('canvas', { class: 'item-thumb pixel', width: i.type === 'skin' ? '64' : '40', height: '64', 'aria-hidden': 'true' });
+        loadImage(i.picture).then(function (img) {
+          var g = c.getContext('2d');
+          g.imageSmoothingEnabled = false;
+          var u = img.naturalWidth / 64;
+          if (i.type === 'skin') { g.drawImage(img, 8 * u, 8 * u, 8 * u, 8 * u, 0, 0, 64, 64); g.drawImage(img, 40 * u, 8 * u, 8 * u, 8 * u, 0, 0, 64, 64); }
+          else g.drawImage(img, u, u, 10 * u, 16 * u, 0, 0, 40, 64);
+        }).catch(function () { /* the list still reads */ });
+        return c;
+      }
+      return el('span', { class: 'item-thumb icon', 'aria-hidden': 'true', text: i.type === 'emote' ? '💃' : SLOT_ICON[i.ref && i.ref.slot] || '🎁' });
+    }
+    function drawItems() {
+      var box = $('item-list');
+      box.textContent = '';
+      var list = k.data.items;
+      list.forEach(function (i) {
+        var title = el('div', { class: 'row' }, [el('span', { class: 'title', text: i.name }), i.og ? el('b', { class: 'og-badge', text: 'OG' }) : null, el('span', { class: 'pill', text: i.refName || TYPE_LABEL[i.type] }), statePill(i.state)]);
+        var facts = [
+          (i.maxPeople ? i.owners + ' z ' + i.maxPeople : String(i.owners)) + ' ' + (i.owners === 1 ? 'osoba ma' : 'osób ma'),
+          i.days ? 'na ' + plural(i.days, 'dzień', 'dni', 'dni') : 'na zawsze',
+          i.expiresAt ? 'kod do ' + when(i.expiresAt) : '',
+          i.plusOnly ? 'tylko Hammer+' : '',
+          i.nicks && i.nicks.length ? 'tylko: ' + i.nicks.join(', ') : '',
+          i.size ? 'tekstura ' + i.size : '',
+        ].filter(Boolean).join(' · ');
+        var owners = null;
+        if (k.open[i.id]) {
+          owners = el('div', { class: 'code-owners' });
+          if (!i.recent.length) owners.appendChild(el('p', { class: 'muted small', text: 'Nikt go jeszcze nie ma.' }));
+          i.recent.forEach(function (o) {
+            owners.appendChild(el('div', { class: 'row' }, [
+              el('b', { text: '#' + o.n }), el('span', { class: 'grow', text: (o.nick || o.mc.slice(0, 8)) + ' · ' + day(o.at) + (o.until ? (o.holds ? ' · do ' : ' · wygasło ') + day(o.until) : '') }),
+              o.holds ? el('button', { class: 'btn small danger', type: 'button', text: 'Zabierz', onclick: function () {
+                confirmBox('Zabrać „' + i.name + '” graczowi ' + (o.nick || o.mc) + '?', 'Przedmiot zniknie z jego konta i z gry. Jedna sztuka wróci do puli.', 'Zabierz').then(function (yes) {
+                  if (!yes) return;
+                  api('DELETE', 'codes/items/' + i.id + '/owners/' + o.mc).then(function () { toast('Zabrano.'); return loaders.kody(); }).catch(oops);
+                });
+              } }) : null,
+            ]));
+          });
+          if (i.owners > i.recent.length) owners.appendChild(el('p', { class: 'muted small', text: 'Pokazuję 30 ostatnich z ' + i.owners + '.' }));
+        }
+        box.appendChild(el('div', { class: 'item code-item' + (k.itemEditing === i.id ? ' plan-editing' : '') + (i.state !== 'on' ? ' code-dim' : '') }, [
+          el('div', { class: 'partner-row' }, [thumb(i), el('div', { class: 'grow stack-tight' }, [title, el('div', { class: 'row' }, [el('code', { class: 'code-big', text: i.code })]), el('div', { class: 'muted small', text: facts }), i.description ? el('div', { class: 'small', text: i.description }) : null])]),
+          el('div', { class: 'row' }, [
+            el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () { copy(i.code); } }),
+            el('button', { class: 'btn small', type: 'button', text: 'Kto ma (' + i.owners + ')', 'aria-expanded': String(Boolean(k.open[i.id])), onclick: function () { k.open[i.id] = !k.open[i.id]; drawItems(); } }),
+            el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { itemEdit(i); } }),
+            el('button', { class: 'btn small', type: 'button', text: i.active ? 'Wyłącz kod' : 'Włącz kod', onclick: function () {
+              api('PUT', 'codes/items/' + i.id, { active: !i.active }).then(function () { toast(i.active ? 'Kod wyłączony – kto już ma przedmiot, ten go zachowa.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
+            } }),
+            el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
+              confirmBox('Usunąć „' + i.name + '”?', 'Kod przestanie działać, a ' + (i.owners ? plural(i.owners, 'osoba straci', 'osoby stracą', 'osób straci') + ' ten przedmiot' : 'nikt go jeszcze nie ma') + '. Tego nie da się cofnąć.').then(function (yes) {
+                if (!yes) return;
+                api('DELETE', 'codes/items/' + i.id).then(function () { toast('Przedmiot usunięty.'); if (k.itemEditing === i.id) itemReset(); return loaders.kody(); }).catch(oops);
+              });
+            } }),
+          ]),
+          owners,
+        ]));
+      });
+      if (!list.length) box.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze przedmiotów na kod. Dodaj pierwszy – np. pelerynę z obrazka na kod TEST2026.' }));
+      $('item-count').textContent = list.length ? plural(list.length, 'przedmiot', 'przedmioty', 'przedmiotów') : '';
+    }
+    $('item-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (k.uploading) return;
+      var t = itemType();
+      var f = {
+        type: t, name: v('item-name'), code: v('item-code'), description: v('item-description'),
+        maxPeople: num('item-max'), expiresAt: fromInput('item-until'), days: num('item-days'),
+        og: $('item-og').checked, plusOnly: $('item-plus').checked, nicks: v('item-nicks'),
+      };
+      if (t === 'skin') f.variant = $('item-variant').value;
+      if (t === 'cosmetic') { f.slot = $('item-slot').value; f.ref = $('item-ref').value; }
+      if (t === 'emote') f.emote = $('item-emote').value;
+      if (k.upload) f.picture = k.upload;
+      var needs = (t === 'cape' || t === 'skin') && !k.itemEditing && !k.upload;
+      var wrong = !f.name ? ['Nazwij przedmiot – tak zobaczą go gracze w launcherze.', 'item-name']
+        : !/^[A-Z0-9_-]{4,24}$/.test(f.code) ? ['Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_”. Możesz kliknąć „Losuj”.', 'item-code']
+          : needs ? [t === 'skin' ? 'Wybierz plik skina (PNG 64×64).' : 'Wybierz obrazek peleryny.', 'item-file'] : null;
+      if (wrong) { say('item-error', wrong[0]); $(wrong[1]).focus(); return; }
+      say('item-error', '');
+      var editing = k.itemEditing;
+      busy(event.target, editing ? api('PUT', 'codes/items/' + editing, f) : api('POST', 'codes/items', f)).then(function (r) {
+        toast(editing ? 'Zapisano „' + r.item.name + '”.' : 'Gotowe – kod ' + r.item.code + ' działa w launcherze: Skórka → „Mam kod”.');
+        itemReset();
+        return loaders.kody();
+      }, function (err) { say('item-error', err.message); }).catch(oops);
+    });
+
+    loaders.kody = function () {
+      return api('GET', 'codes').then(function (r) {
+        var first = !k.data;
+        k.data = r;
+        $('promo-owner').hidden = r.canPromo;
+        Array.prototype.forEach.call($('promo-form').elements, function (input) { if (!r.canPromo) input.disabled = true; });
+        if (first) { promoReset(); itemReset(); }
+        else if (!k.promoEditing) promoPlans(Array.prototype.map.call($('promo-plans').querySelectorAll('input:checked'), function (i) { return i.value; }));
+        drawPromos();
+        drawItems();
+      });
+    };
   })();
 
   // ── Zamówienia ──

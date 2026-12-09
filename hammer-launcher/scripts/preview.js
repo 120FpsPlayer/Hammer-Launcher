@@ -94,6 +94,26 @@ function mock() {
     return c.toDataURL();
   }
 
+  // An item cape from a picture (Przedmioty na kod): a night-purple cape with a gold dragon-eye and a flame rim.
+  function itemCapeArt() {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 32;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 0, 17);
+    grad.addColorStop(0, '#3b1a6e');
+    grad.addColorStop(1, '#12081f');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 22, 17);
+    g.fillStyle = '#ff9d2e';
+    g.fillRect(1, 14, 10, 3), g.fillRect(2, 12, 1, 2), g.fillRect(5, 11, 1, 3), g.fillRect(8, 12, 1, 2);
+    g.fillStyle = '#ffd166';
+    g.fillRect(4, 5, 4, 3), g.fillRect(3, 6, 6, 1);
+    g.fillStyle = '#1a0b00';
+    g.fillRect(5, 5, 2, 3);
+    return c.toDataURL();
+  }
+
   const now = Date.now();
   const settings = { memoryMb: null, jvmPreset: 'recommended', customJvmArgs: '', javaPath: '', afterLaunch: 'hide', processPriority: 'above_normal', resolution: { width: 1280, height: 720, fullscreen: false }, showSnapshots: false, discordRpc: true, gpuPreference: true, concurrentDownloads: 16, selectedInstance: 'hammershop', selectedAccount: 'acc1', closeOnExit: false, language: 'auto', accent: 'orange', accentColor: '', background: '', heroStyle: 'classic', autoBackup: true, autoBackupKeep: 5, hammerCape: '', cloudAuto: false, playSummary: true, modUpdateCheck: true, screenshotShareAsk: true, autoUpdate: true, closedAlert: '', newsSeenAt: now - 30 * 3600e3, tutorialDone: true };
   const instances = [
@@ -244,15 +264,36 @@ function mock() {
     window.__emit('plus:status', plusStatus());
   };
   window.__cloud = (mode) => (plus.cloud = mode);
+  window.__clearCodes = () => {
+    plus.codeItems = [];
+    if ('capeBeforeCodes' in plus) plus.cape = plus.capeBeforeCodes;
+    plus.look = { wings: '', halo: '', hat: '', pet: '' };
+  };
   const CAPES = [['hammer', 'Hammer', true], ['gold', 'Złota'], ['ember', 'Żar', true], ['royal', 'Królewska'], ['frost', 'Mróz'], ['crimson', 'Karmazyn']].map(([id, name, free]) => ({ id, name, free: Boolean(free) }));
   // Ruchome peleryny (Hammer+): strips of 16 pictures, 10 per second – the real files from assets/capes.
   CAPES.push(...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })));
   // Dodatki na postać (Hammer+): the real list (cosmetics.json, put on the page by the preview script before this).
   const NO_LOOK = { wings: '', halo: '', hat: '', pet: '' };
   plus.look = { ...NO_LOOK };
-  const cosmeticState = () => ({ items: (window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...(plus.active ? plus.look : NO_LOOK), plus: plus.active });
-  const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || (plus.active && (id === 'custom' ? Boolean(plus.customCape) : id === 'design' ? Boolean(plus.capeDesign) : true));
-  const capeState = () => ({ capes: CAPES.map((c) => ({ ...c })), selected: capeOk(plus.cape) ? plus.cape : '', on: plus.capeOn, lastMojang: plus.lastMojang, custom: plus.customCape, design: plus.capeDesign ?? '', plus: plus.active });
+  // Przedmioty na kod („Mam kod”): TEST2026 → an OG cape from a picture (#7 of 50), KORONA → the Hammer+ crown for 30 days.
+  plus.codeItems = [];
+  const CODE_ITEMS = {
+    TEST2026: () => ({ id: 'a1b2c3d4e5', name: 'Smocza peleryna', description: 'Edycja na start kodów – tylko 50 sztuk.', type: 'cape', og: true, plusOnly: false, total: 50, n: 7, until: null, at: Date.now(), cape: 'item/a1b2c3d4e5f6a7b8', picture: '/api/launcher/items/a1b2c3d4e5f6a7b8.png', image: itemCapeArt() }),
+    KORONA: () => ({ id: 'b2c3d4e5f6', name: 'Korona z konkursu', description: '', type: 'cosmetic', og: false, plusOnly: false, n: 12, until: Date.now() + 30 * 86400e3, at: Date.now(), slot: 'hat', ref: 'crown' }),
+  };
+  const codeUnlocked = () => {
+    const out = { capes: [], wings: [], halo: [], hat: [], pet: [], emotes: [] };
+    for (const i of plus.codeItems) {
+      if (i.type === 'cape') out.capes.push(i.cape);
+      if (i.type === 'cosmetic') (i.slot === 'cape' ? out.capes : out[i.slot]).push(i.ref);
+    }
+    return out;
+  };
+  const codesState = () => ({ items: plus.codeItems.map((i) => ({ ...i })), unlocked: codeUnlocked() });
+  const wornLook = () => (plus.active ? plus.look : Object.fromEntries(Object.entries(plus.look).map(([slot, id]) => [slot, id && codeUnlocked()[slot].includes(id) ? id : ''])));
+  const cosmeticState = () => ({ items: (window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...NO_LOOK, ...wornLook(), plus: plus.active, owned: (({ wings, halo, hat, pet }) => ({ wings, halo, hat, pet }))(codeUnlocked()) });
+  const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || codeUnlocked().capes.includes(id) || (plus.active && (id === 'custom' ? Boolean(plus.customCape) : id === 'design' ? Boolean(plus.capeDesign) : true));
+  const capeState = () => ({ capes: CAPES.map((c) => ({ ...c })), selected: capeOk(plus.cape) ? plus.cape : '', on: plus.capeOn, lastMojang: plus.lastMojang, custom: plus.customCape, design: plus.capeDesign ?? '', plus: plus.active, items: plus.codeItems.filter((i) => i.type === 'cape').map((i) => ({ ...i })), owned: codeUnlocked().capes.filter((id) => !id.startsWith('item/')) });
   const NOTE = 'Chmura zadziała, gdy serwer Hammer Launcher będzie dostępny.';
   const cloudAnswer = (direction) => {
     if (plus.cloud === 'offline') return { offline: true, note: NOTE };
@@ -927,7 +968,7 @@ function mock() {
       cosmetics: async () => cosmeticState(),
       setCosmetic: async (slot, value) => {
         await wait(120);
-        if (!plus.active && value) throw new Error('Dodatki na postać to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
+        if (!plus.active && value && !codeUnlocked()[slot].includes(slot === 'halo' && value === true ? 'halo' : value)) throw new Error('Dodatki na postać to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
         plus.look[slot] = slot === 'halo' && typeof value === 'boolean' ? (value ? 'halo' : '') : value || '';
         return { ...cosmeticState(), shared: true, note: null };
       },
@@ -945,6 +986,27 @@ function mock() {
       push: async () => (await wait(200), (plus.asked = true), cloudAnswer('push')),
       pull: async () => (await wait(200), (plus.asked = true), cloudAnswer('pull')),
       startup: async () => ({ skipped: true }),
+    },
+    codes: {
+      state: async () => codesState(),
+      refresh: async () => (await wait(200), codesState()),
+      redeem: async (code) => {
+        await wait(300);
+        const make = CODE_ITEMS[String(code).trim().toUpperCase()];
+        if (!make) throw new Error('Nie ma takiego kodu – sprawdź, czy dobrze go przepisałeś.');
+        const item = make();
+        const had = plus.codeItems.find((i) => i.id === item.id);
+        if (!had) plus.codeItems.unshift(item);
+        return { item: had ?? item, already: Boolean(had), ...codesState() };
+      },
+      wear: async (id) => {
+        await wait(150);
+        const item = plus.codeItems.find((i) => i.id === id);
+        if (!('capeBeforeCodes' in plus)) plus.capeBeforeCodes = plus.cape;
+        if (item.type === 'cape') return (Object.assign(plus, { cape: item.cape, capeOn: true }), { kind: 'cape', res: { ...capeState(), shared: true, note: null } });
+        plus.look[item.slot] = item.ref;
+        return { kind: 'cosmetic', res: { ...cosmeticState(), shared: true, note: null } };
+      },
     },
     skins: {
       saveOutfit: async (d) => (outfits.unshift({ id: `bbbbbbbbbbb${outfits.length}`, name: d.name || 'Zestaw', skin: d.skin, variant: d.variant, cape: d.cape, capeName: d.capeName || null, createdAt: Date.now() }), outfitList()),
@@ -1543,6 +1605,44 @@ async function main() {
   await count('.hcos.on', 4);
   await viewTop('h2', 'Dodatki');
   await shot('48b-skorka-dodatki-bez-hammerplus');
+  await page.locator('.hcos.locked').first().click();
+  await count('.plus-page', 1);
+  // „Mam kod” without Hammer+: a wrong code says so; TEST2026 gives the OG cape from a picture (the window, then „Załóż teraz”),
+  // KORONA the Hammer+ crown – both worn without Hammer+, the crown's tile is no longer locked.
+  await nav('Skórka');
+  await page.waitForTimeout(600);
+  await count('.codes-card .code-item', 0);
+  await viewTop('h2', 'Mam kod');
+  await shot('48c-skorka-mam-kod');
+  await page.locator('.code-input').fill('zly-kod');
+  await page.locator('.code-redeem button').click();
+  await page.waitForTimeout(500);
+  await count('.toast', 1);
+  await noToasts();
+  await page.locator('.code-input').fill('test2026');
+  await page.locator('.code-redeem button').click();
+  await page.waitForTimeout(600);
+  await count('.modal .code-got-pic.og', 1);
+  await shot('48d-skorka-kod-nowy-przedmiot');
+  await page.locator('.modal button', { hasText: 'Załóż teraz' }).click();
+  await page.waitForTimeout(500);
+  await count('.modal', 0);
+  await count('.hcape.on[data-cape="item/a1b2c3d4e5f6a7b8"]', 1);
+  await count('.code-item.og.on', 1);
+  await page.locator('.code-input').fill('KORONA');
+  await page.locator('.code-redeem button').click();
+  await page.waitForTimeout(600);
+  await page.locator('.modal button', { hasText: 'Załóż teraz' }).click();
+  await page.waitForTimeout(500);
+  await count('.hcos.on[data-cosmetic="crown"]:not(.locked)', 1);
+  await count('.code-item', 2);
+  await noToasts();
+  await viewTop('h2', 'Mam kod');
+  await shot('48e-skorka-przedmioty-z-kodow');
+  await viewTop('h2', 'Peleryny');
+  await shot('48f-skorka-peleryna-z-kodu');
+  // the items go before Hammer+ is switched on below (the shots after it show Hammer+ alone)
+  await page.evaluate(() => window.__clearCodes());
   await page.locator('.hcos.locked').first().click();
   await count('.plus-page', 1);
 

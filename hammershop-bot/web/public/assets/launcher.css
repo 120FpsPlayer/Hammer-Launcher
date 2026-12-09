@@ -749,6 +749,27 @@ footer.foot .foot-grid { display: grid; grid-template-columns: minmax(0, 2.2fr) 
 dialog { border-radius: var(--r3); border-color: rgba(255, 209, 102, .3); background: linear-gradient(180deg, #1d1510, #140f0b); padding: 24px; }
 dialog h2 { font-size: 19px; font-weight: 800; }
 dialog input[type="text"] { min-height: 44px; border-radius: 11px; }
+/* Hammer+ window: „Kod promocyjny” and what is left to pay */
+.promo-field { display: grid; gap: 6px; }
+.promo-field > label { display: flex; gap: 6px; align-items: baseline; }
+.promo-row { display: flex; gap: 8px; }
+.promo-row input[type="text"] { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .06em; }
+.promo-row input[type="text"]::placeholder { text-transform: none; letter-spacing: 0; }
+.promo-row .btn { flex: none; min-height: 44px; padding-inline: 18px; }
+.promo-row.applied input[type="text"] { border-color: rgba(95, 208, 138, .55); box-shadow: 0 0 0 3px rgba(95, 208, 138, .14); }
+.promo-msg { margin: 0; font-size: 13px; line-height: 1.45; color: #ffc9c3; }
+.promo-msg.ok { color: #9fe8b8; }
+.promo-msg.ok::before { content: "✓ "; font-weight: 800; }
+.promo-sum { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; align-items: baseline; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255, 209, 102, .3); background: radial-gradient(90% 120% at 100% 100%, rgba(255, 170, 70, .16), transparent 70%), rgba(255, 209, 102, .05); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 12px 40px -20px rgba(255, 150, 50, .5); animation: promo-in .35s var(--ease); }
+.promo-sum[hidden] { display: none; }
+.promo-sum span { font-size: 13px; color: var(--soft); }
+.promo-sum s { color: var(--muted); font-size: 14px; text-align: right; }
+.promo-off { color: #9fe8b8; font-size: 14px; text-align: right; }
+.promo-line { grid-column: 1 / -1; height: 1px; margin: 4px 0 2px; background: linear-gradient(90deg, rgba(255, 209, 102, .05), rgba(255, 209, 102, .35) 50%, rgba(255, 209, 102, .05)); }
+.promo-sum .promo-pay-label { color: var(--text); font-weight: 700; }
+.promo-total { font-size: 22px; font-weight: 900; text-align: right; background: linear-gradient(180deg, #fff4d6, #ffd166 55%, #ff9a3c); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px rgba(255, 180, 70, .35)); }
+@keyframes promo-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .promo-sum { animation: none; } }
 .toast { left: 16px; right: 16px; width: fit-content; max-width: min(560px, calc(100% - 32px)); margin-inline: auto; transform: none; border-radius: 13px; padding: 12px 18px; background: rgba(36, 26, 19, .96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-weight: 600; font-size: 13.5px; text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, .7); animation: toast .3s var(--ease); }
 @keyframes toast { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .notice { border-radius: 11px; font-size: 13.5px; }

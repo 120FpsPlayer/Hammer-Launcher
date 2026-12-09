@@ -43,6 +43,7 @@
       <button role="tab" data-tab="komunikat">Komunikat</button>
       <button role="tab" data-tab="wersje">Wersje launchera</button>
       <button role="tab" data-tab="plus">Hammer+</button>
+      <!--launcher--><button role="tab" data-tab="kody">Kody</button><!--/launcher-->
       <button role="tab" data-tab="serwery">Polecane serwery</button>
       <!--launcher--><button role="tab" data-tab="partnerstwa">Partnerstwa</button><!--/launcher-->
       <button role="tab" data-tab="spolecznosc">Społeczność<span class="count" id="community-count" hidden></span></button>
@@ -300,6 +301,102 @@
       <div class="card"><h2>Ostatnio wystawione</h2><div class="table-wrap"><table><thead><tr><th>Nick</th><th>Ważny</th><th>Skąd</th><th>Kiedy</th></tr></thead><tbody id="grants-list"></tbody></table></div></div>
       <div class="card"><h2>Zaproś znajomego</h2><p class="muted small">Program poleceń na stronie launchera: polecający dostaje +1 dzień Hammer+ za każdego znajomego, który pobierze launcher z jego linku i zaloguje się w nim swoim kontem Minecraft (każdy znajomy i każde konto Minecraft liczy się raz).</p><div class="stats" id="ref-totals"></div><div class="table-wrap"><table><thead><tr><th>Kto</th><th>Poleconych</th><th>Pobrało</th><th>Zalogowało się</th><th>Dni zdobyte</th><th>Do odebrania</th></tr></thead><tbody id="ref-top"></tbody></table></div></div>
     </section>
+
+    <!--launcher-->
+    <!-- Kody: promo / creator codes for Hammer+ on the website, items a player gets with a code in the launcher (src/web/codes.js) -->
+    <section class="tab" id="tab-kody" role="tabpanel" hidden>
+      <div class="grid-2 wide-left">
+        <form class="card fields" id="promo-form" novalidate>
+          <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+ kupowany na stronie. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” i od razu widzi, ile zapłaci. <b>Kod twórcy</b> to ten sam rabat dla widzów jednego twórcy – tu widać, ile osób kupiło z jego kodem.</p></div>
+          <p class="notice warn small" id="promo-owner" hidden>Kody z rabatem dodaje i zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak działają.</p>
+          <fieldset><legend>Rodzaj</legend><div class="ann-chips">
+            <label class="ann-kind kind-discord"><input type="radio" name="promo-kind" value="promo" checked><i class="ann-dot"></i>Kod promocyjny</label>
+            <label class="ann-kind kind-both"><input type="radio" name="promo-kind" value="creator"><i class="ann-dot"></i>Kod twórcy</label>
+          </div></fieldset>
+          <div class="fields two">
+            <label>Kod<div class="code-row"><input type="text" id="promo-code" class="mono code-input" maxlength="24" placeholder="np. ZIMA10" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="promo-random">Losuj</button></div><span class="hint">4–24 znaki: litery, cyfry, „-” i „_”.</span></label>
+            <label>Rabat<div class="code-row"><input type="number" id="promo-value" min="0.01" step="0.01" placeholder="np. 2" inputmode="decimal"><select id="promo-unit" aria-label="Rabat w"><option value="amount">zł</option><option value="percent">%</option></select></div><span class="hint" id="promo-value-hint">Kwota zniżki – albo procent (1–90).</span></label>
+          </div>
+          <fieldset class="partner-block" id="promo-creator" hidden><legend>🎬 Twórca</legend>
+            <div class="fields two">
+              <label>Nazwa twórcy<input type="text" id="promo-creator-name" maxlength="40" placeholder="np. jego nick z TikToka" autocomplete="off"></label>
+              <label>Discord twórcy – ID (opcjonalnie)<input type="text" id="promo-creator-discord" maxlength="20" inputmode="numeric" placeholder="np. 123456789012345678" autocomplete="off"><span class="hint">Twórca nie może użyć własnego kodu.</span></label>
+            </div>
+          </fieldset>
+          <div class="fields two">
+            <label>Limit użyć (opcjonalnie)<input type="number" id="promo-max" min="1" step="1" placeholder="bez limitu"></label>
+            <label>Ważny do (opcjonalnie)<input type="datetime-local" id="promo-until"></label>
+          </div>
+          <fieldset><legend>Na które plany</legend><div class="code-plans" id="promo-plans"></div><span class="hint">Nic nie zaznaczone = na każdy plan.</span></fieldset>
+          <label class="check"><input type="checkbox" id="promo-once" checked> Raz na osobę (jedno konto Discord)</label>
+          <label class="check"><input type="checkbox" id="promo-first"> Tylko przy pierwszym zakupie Hammer+</label>
+          <label>Notatka dla siebie (opcjonalnie)<input type="text" id="promo-note" maxlength="140" placeholder="np. akcja świąteczna" autocomplete="off"></label>
+          <p class="notice bad small" id="promo-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="promo-save">Dodaj kod</button><button class="btn" type="button" id="promo-cancel" hidden>Anuluj edycję</button></div>
+        </form>
+        <div class="card stack">
+          <div class="row"><h2>Kody z rabatem</h2><span class="muted small" id="promo-count"></span></div>
+          <div class="stats" id="promo-totals"></div>
+          <div class="list" id="promo-list"></div>
+        </div>
+      </div>
+
+      <div class="grid-2 wide-left">
+        <form class="card fields" id="item-form" novalidate>
+          <div><h2 id="item-form-title">Przedmiot na kod</h2><p class="muted small">Gracz wpisuje kod w Hammer Launcherze: <b>Skórka → „Mam kod”</b> i dostaje przedmiot na swoje konto Minecraft – pelerynę z obrazka, skina albo dodatek / emotkę z Hammer+ bez Hammer+. Ty decydujesz, ile osób może go dostać, kto i na jak długo.</p></div>
+          <fieldset><legend>Co daje kod</legend><div class="ann-chips" id="item-types">
+            <label class="ann-kind kind-discord"><input type="radio" name="item-type" value="cape" checked><i class="ann-dot"></i>Peleryna z obrazka</label>
+            <label class="ann-kind kind-minecraft"><input type="radio" name="item-type" value="skin"><i class="ann-dot"></i>Skin</label>
+            <label class="ann-kind kind-both"><input type="radio" name="item-type" value="cosmetic"><i class="ann-dot"></i>Dodatek z Hammer+</label>
+            <label class="ann-kind kind-gold"><input type="radio" name="item-type" value="emote"><i class="ann-dot"></i>Emotka z Hammer+</label>
+          </div></fieldset>
+          <div class="fields two">
+            <label>Nazwa (widzą ją gracze)<input type="text" id="item-name" maxlength="40" placeholder="np. Peleryna Zima 2026" autocomplete="off"></label>
+            <label>Kod<div class="code-row"><input type="text" id="item-code" class="mono code-input" maxlength="24" placeholder="np. TEST2026" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="item-random">Losuj</button></div></label>
+          </div>
+          <label>Opis (opcjonalnie)<input type="text" id="item-description" maxlength="140" placeholder="np. Za udział w zimowym evencie" autocomplete="off"></label>
+          <fieldset class="partner-block" id="item-picture-block"><legend id="item-picture-legend">Obrazek</legend>
+            <div class="item-picture">
+              <div class="item-preview" id="item-preview"><canvas id="item-canvas" width="160" height="256" aria-label="Podgląd"></canvas><span id="item-preview-empty">Podgląd</span></div>
+              <div class="stack">
+                <label><span id="item-file-label">Obrazek z komputera</span><input type="file" id="item-file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+                <span class="hint" id="item-file-hint">Dowolne zdjęcie albo grafika – panel sam zrobi z niego teksturę peleryny (przód z obrazka, środek przyciemniony, brzegi w jego kolorze).</span>
+                <label class="check" id="item-ready-row"><input type="checkbox" id="item-ready"> To już gotowa tekstura peleryny (2:1, np. 64×32) – wgraj ją tak, jak jest</label>
+                <label id="item-quality-row">Jakość tekstury<select id="item-quality"><option value="64">64×32 – pikselowa</option><option value="128">128×64</option><option value="256" selected>256×128 – zalecana</option><option value="512">512×256 – HD</option></select></label>
+                <label id="item-variant-row" hidden>Model postaci<select id="item-variant"><option value="classic">Klasyczny (Steve)</option><option value="slim">Smukły (Alex)</option></select></label>
+                <img id="item-texture" class="item-texture" alt="Tekstura" hidden>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="partner-block" id="item-ref-block" hidden><legend>Dodatek</legend>
+            <div class="fields two">
+              <label>Rodzaj<select id="item-slot"></select></label>
+              <label>Który<select id="item-ref"></select></label>
+            </div>
+          </fieldset>
+          <fieldset class="partner-block" id="item-emote-block" hidden><legend>Emotka</legend>
+            <label>Która emotka<select id="item-emote"></select></label>
+          </fieldset>
+          <fieldset class="code-who"><legend>Kto i ile</legend>
+            <div class="fields three">
+              <label>Ile osób może go dostać<input type="number" id="item-max" min="1" step="1" placeholder="bez limitu"></label>
+              <label>Kod działa do<input type="datetime-local" id="item-until"></label>
+              <label>Na ile dni po wpisaniu<input type="number" id="item-days" min="1" step="1" placeholder="na zawsze"></label>
+            </div>
+            <label class="check"><input type="checkbox" id="item-og"> <span><b class="og-badge">OG</b> – odznaka OG w launcherze (z numerem sztuki, np. #3 z 50)</span></label>
+            <label class="check"><input type="checkbox" id="item-plus"> Tylko dla graczy z Hammer+</label>
+            <label>Tylko dla tych kont Minecraft (opcjonalnie)<input type="text" id="item-nicks" maxlength="2000" placeholder="np. Notch, Jeb_ – puste = dla każdego" autocomplete="off" spellcheck="false"></label>
+          </fieldset>
+          <p class="notice bad small" id="item-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="item-save">Dodaj przedmiot</button><button class="btn" type="button" id="item-cancel" hidden>Anuluj edycję</button></div>
+        </form>
+        <div class="card stack">
+          <div class="row"><h2>Przedmioty</h2><span class="muted small" id="item-count"></span></div>
+          <div class="list" id="item-list"></div>
+        </div>
+      </div>
+    </section>
+    <!--/launcher-->
 
     <!-- Polecane serwery -->
     <section class="tab" id="tab-serwery" role="tabpanel" hidden>

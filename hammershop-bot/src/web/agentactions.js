@@ -6,7 +6,9 @@
  * panel's own API (/api/admin/…, src/web/admin.js), with the same checks and the same log line as the panel.
  *
  * What it can prepare: a Hammer+ plan (add / change / remove), publishing an uploaded launcher installer, a news item in
- * the launcher (and on Discord), an announcement on Discord, the launcher's alert bar, a Hammer+ code for a player.
+ * the launcher (and on Discord), an announcement on Discord, the launcher's alert bar, a Hammer+ code for a player, a
+ * promo / creator code for Hammer+ on the website and an item on a code (a Hammer+ cosmetic or emote – a cape or a skin
+ * from a picture is made in Panel admina → Kody, where the picture is uploaded).
  * What it cannot: upload files (the installer is uploaded in Panel admina → Wersje launchera) or change code (that is
  * a task for Claude Code – przygotuj_zadanie).
  *
@@ -15,6 +17,7 @@
 
 const store = require('./store');
 const releases = require('./releases');
+const codes = require('./codes');
 
 const MAX_ACTIONS = 3;
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
@@ -29,6 +32,7 @@ const str = (description) => ({ type: 'string', description });
 const int = (description) => ({ type: 'integer', description });
 const bool = (description) => ({ type: 'boolean', description });
 const oneOf = (values, description) => ({ type: 'string', enum: values, description });
+const list = (description) => ({ type: 'array', items: { type: 'string' }, description });
 
 const CARD = 'Nic nie zmieniasz sam: pod Twoją odpowiedzią pojawi się karta z polami do poprawienia i przyciskiem – zmiana dzieje się dopiero, gdy właściciel kliknie i potwierdzi.';
 
@@ -104,6 +108,44 @@ const TOOLS = [
     strict: true,
     input_schema: object({ nick: str('Nick Minecraft gracza'), dni: int('Na ile dni (0 = na zawsze)') }),
   },
+  {
+    name: 'kod_rabatowy',
+    description:
+      `Przygotuj kod promocyjny albo kod twórcy – rabat na Hammer+ kupowany na stronie (kupujący wpisuje go w okienku „Dla którego konta Minecraft?” i widzi nową cenę). ${CARD} ` +
+      'Kod twórcy to ten sam rabat dla widzów jednego twórcy (TikTok, YouTube…): podaj jego nazwę, a panel pokaże, ile osób kupiło z jego kodem. Rabat w złotych ALBO w procentach (drugie pole 0).',
+    strict: true,
+    input_schema: object({
+      rodzaj: oneOf(['promo', 'creator'], 'promo = kod promocyjny, creator = kod twórcy'),
+      kod: str('Kod, np. ZIMA10 (4–24 znaki: litery, cyfry, - i _), albo "" = wymyśl sam'),
+      rabat_zl: { type: 'number', description: 'Rabat w walucie sklepu, np. 2 albo 2.5 (0, gdy rabat w procentach)' },
+      rabat_procent: int('Rabat w procentach 1–90 (0, gdy rabat w złotych)'),
+      limit_uzyc: int('Ile razy można go użyć łącznie (0 = bez limitu)'),
+      dni_waznosci: int('Ile dni ma działać od teraz (0 = bez końca)'),
+      plany: list('Id albo nazwy planów, na które działa (ze stan_panelu); [] = na każdy plan'),
+      tworca: str('Przy kodzie twórcy: jego nazwa (np. nick z TikToka); inaczej ""'),
+      discord_tworcy: str('ID konta Discord twórcy (same cyfry) albo "" – twórca nie użyje wtedy własnego kodu'),
+      raz_na_osobe: bool('Czy jedna osoba może go użyć tylko raz (zwykle true)'),
+      tylko_pierwszy_zakup: bool('Czy działa tylko przy pierwszym zakupie Hammer+'),
+    }),
+  },
+  {
+    name: 'przedmiot_na_kod',
+    description:
+      `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i dostaje dodatek albo emotkę z Hammer+ na swoje konto – bez Hammer+. ${CARD} ` +
+      'Pelerynę albo skina z obrazka robi się w Panel admina → Kody (tam wgrywa się obrazek) – wtedy powiedz to właścicielowi zamiast przygotowywać kartę.',
+    strict: true,
+    input_schema: object({
+      nazwa: str('Nazwa, którą zobaczą gracze, np. „Korona Zimy 2026”'),
+      kod: str('Kod, np. KORONA2026 (4–24 znaki), albo "" = wymyśl sam'),
+      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'emote'], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet albo emote'),
+      ktory: str('Id dodatku albo emotki (np. crown, angel, fox, dance) – lista w opisie błędu, gdy nie wiesz'),
+      ile_osob: int('Ile osób może go dostać (0 = bez limitu)'),
+      na_ile_dni: int('Na ile dni od wpisania kodu (0 = na zawsze)'),
+      og: bool('Odznaka OG w launcherze (z numerem sztuki)'),
+      tylko_hammer_plus: bool('Tylko dla graczy z Hammer+'),
+      nicki: str('Tylko dla tych kont Minecraft (nicki po przecinku) albo "" = dla każdego'),
+    }),
+  },
 ];
 const NAMES = new Set(TOOLS.map((t) => t.name));
 
@@ -134,6 +176,8 @@ function panelState(ctx) {
     aktualna_wersja: release?.version ?? null,
     wersje: store.releases().map((r) => r.version).slice(-8),
     ostatnie_aktualnosci: store.newsList().slice(0, 5).map((n) => n.title),
+    kody_rabatowe: codes.promos().slice(0, 15).map((p) => ({ kod: p.code, rodzaj: p.kind === 'creator' ? `kod twórcy (${p.creator?.name})` : 'kod promocyjny', rabat: codes.promoLabel(p, currency), stan: codes.promoRow(p).state, zakupy: p.uses.length })),
+    przedmioty_na_kod: codes.items().slice(0, 15).map((i) => ({ kod: i.code, nazwa: i.name, rodzaj: codes.TYPE_NAMES[i.type], ma_go: i.owners.length, limit: i.maxPeople })),
     komunikat: alert ? { tekst: alert.text, poziom: alert.level } : null,
   };
 }
@@ -239,6 +283,47 @@ function prepare(name, input, ctx) {
       const days = Number.isInteger(input.dni) && input.dni >= 0 ? Math.min(input.dni, MAX_DAYS) : 30;
       push(ctx, { type: 'grant', fields: { nick, days } });
       return READY(`Kod Hammer+ dla ${nick}`);
+    }
+
+    case 'kod_rabatowy': {
+      const currency = ctx.currency();
+      const kind = input.rodzaj === 'creator' ? 'creator' : 'promo';
+      const creator = oneLine(input.tworca, 40);
+      if (kind === 'creator' && !creator) return 'Kod twórcy potrzebuje nazwy twórcy – zapytaj właściciela, dla kogo jest.';
+      const percent = Number.isInteger(input.rabat_procent) && input.rabat_procent > 0 ? input.rabat_procent : 0;
+      const amount = !percent && Number(input.rabat_zl) > 0 ? Math.round(Number(input.rabat_zl) * 100) / 100 : 0;
+      if (percent > 90) return 'Rabat w procentach może mieć najwyżej 90%.';
+      if (!percent && !amount) return 'Podaj rabat – w złotych (np. 2) albo w procentach (np. 10).';
+      const wanted = codes.normalize(input.kod);
+      const code = wanted || (kind === 'creator' ? codes.normalize(creator).replace(/[^A-Z0-9]/g, '').slice(0, 12) : '') || `HAMMER${Math.floor(1000 + Math.random() * 9000)}`;
+      if (!codes.CODE.test(code)) return `Kod „${code}” nie pasuje: 4–24 znaki – litery, cyfry, „-” i „_”. Zaproponuj inny.`;
+      if (codes.findPromo(code) || codes.itemByCode(code)) return `Kod ${code} już jest – zaproponuj inny.`;
+      const plans = (Array.isArray(input.plany) ? input.plany : []).map((x) => findPlan(x)).filter(Boolean).map((p) => p.id);
+      const discord = String(input.discord_tworcy ?? '').trim();
+      push(ctx, {
+        type: 'promo', currency,
+        plans: store.plusPlans().map((p) => ({ id: p.id, name: p.name })),
+        fields: { code, kind, unit: percent ? 'percent' : 'amount', value: percent || amount, maxUses: input.limit_uzyc > 0 ? input.limit_uzyc : '', days: input.dni_waznosci > 0 ? Math.min(input.dni_waznosci, 3650) : '', plans, creatorName: kind === 'creator' ? creator : '', creatorDiscord: kind === 'creator' && /^\d{17,20}$/.test(discord) ? discord : '', oncePerPerson: input.raz_na_osobe !== false, firstOnly: input.tylko_pierwszy_zakup === true },
+      });
+      return READY(`${kind === 'creator' ? 'Kod twórcy' : 'Kod promocyjny'} ${code}: −${percent ? `${percent}%` : money(Math.round(amount * 100), currency)}`);
+    }
+
+    case 'przedmiot_na_kod': {
+      const name = oneLine(input.nazwa, 40);
+      if (!name) return 'Przedmiot potrzebuje nazwy, którą zobaczą gracze.';
+      const slot = input.rodzaj;
+      const id = String(input.ktory ?? '').trim().toLowerCase();
+      const allowed = slot === 'emote' ? codes.UNLOCK_EMOTES : codes.UNLOCKS[slot];
+      if (!allowed) return 'Rodzaj: cape, wings, halo, hat, pet albo emote.';
+      if (!allowed.includes(id)) return `Nie ma takiego (${slot}: „${oneLine(id, 30)}”). Do wyboru: ${allowed.map((x) => `${x} (${codes.NAMES[slot]?.[x] ?? x})`).join(', ')}.`;
+      const code = codes.normalize(input.kod) || `${id.toUpperCase().slice(0, 10)}${Math.floor(100 + Math.random() * 900)}`;
+      if (!codes.CODE.test(code)) return `Kod „${code}” nie pasuje: 4–24 znaki – litery, cyfry, „-” i „_”.`;
+      if (codes.findPromo(code) || codes.itemByCode(code)) return `Kod ${code} już jest – zaproponuj inny.`;
+      push(ctx, {
+        type: 'codeitem',
+        fields: { name, code, slot, id, label: `${slot === 'emote' ? 'Emotka' : codes.SLOT_NAMES[slot]}: ${codes.NAMES[slot]?.[id] ?? id}`, maxPeople: input.ile_osob > 0 ? input.ile_osob : '', days: input.na_ile_dni > 0 ? input.na_ile_dni : '', og: input.og === true, plusOnly: input.tylko_hammer_plus === true, nicks: oneLine(input.nicki, 400) },
+      });
+      return READY(`Przedmiot na kod ${code}: ${name}`);
     }
 
     default:

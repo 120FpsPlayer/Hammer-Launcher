@@ -1,0 +1,211 @@
+'use strict';
+
+/**
+ * Przedmioty na kod („Mam kod” on the Skórka page) – things the owner makes in the website's admin panel or in Hammer AI
+ * and hands out with a code: a cape from a picture, a skin, a Hammer+ cosmetic or emote. The shop knows who holds what
+ * (the account proves who it is with its own Minecraft sign-in – shopapi.codeItems); the launcher keeps the last answer
+ * per account in <launcher folder>/items/owned.json, so a game started without a connection still gets what the player
+ * owns, and the pictures of capes and skins as <key>.png next to it:
+ *
+ *   owned.json = { "<mc uuid without dashes>": { at, items: [item] } }
+ *   item       = { id, name, description, type: cape | skin | cosmetic | emote, og, plusOnly, total?, n, until, at,
+ *                  cape?: "item/<key>", picture?: "/api/launcher/items/<key>.png", variant?, slot?, ref?, emote? }
+ *
+ * until: when the account stops holding it (ms; null / 0 = for good). An item past its until is left out at once, also
+ * without asking the shop again. What Hammer Client gets („unlocked” in hammerclient-launcher.json) is worked out from
+ * the items here, like the shop does it (hammershop-bot/src/web/codes.js → unlocked).
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const TYPES = ['cape', 'skin', 'cosmetic', 'emote'];
+const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet'];
+const ITEM_CAPE = /^item\/([0-9a-f]{10})([0-9a-f]{6})$/;
+const ID = /^[a-z0-9_-]{1,32}$/;
+const MAX_ITEMS = 200;
+
+/** Is this an item cape id – "item/" and the 16 hex digits of its key (the item's id, then its picture's)? */
+const isItemCape = (id) => typeof id === 'string' && ITEM_CAPE.test(id);
+/** The item an item cape belongs to (its first 10 hex digits) – a new picture keeps the item, so a worn cape stays worn. */
+const itemOfCape = (id) => (isItemCape(id) ? id.match(ITEM_CAPE)[1] : null);
+const uuid = (id) => String(id ?? '').replace(/-/g, '').toLowerCase();
+
+/** One item from the shop's answer, checked field by field – null when it is not usable. */
+function cleanItem(raw) {
+  if (!raw || typeof raw !== 'object' || !/^[0-9a-f]{10}$/.test(raw.id ?? '') || !TYPES.includes(raw.type)) return null;
+  const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const int = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
+  const item = {
+    id: raw.id, name: text(raw.name, 40) || 'Przedmiot z kodu', description: text(raw.description, 200), type: raw.type,
+    og: raw.og === true, plusOnly: raw.plusOnly === true, n: int(raw.n), until: int(raw.until) || null, at: int(raw.at),
+    ...(int(raw.total) && { total: int(raw.total) }),
+  };
+  const key = (raw.picture ?? '').match(/^\/api\/launcher\/items\/([0-9a-f]{16})\.png$/)?.[1];
+  if (item.type === 'cape') {
+    if (!isItemCape(raw.cape) || !key || raw.cape !== `item/${key}` || !raw.cape.startsWith(`item/${raw.id}`)) return null;
+    Object.assign(item, { cape: raw.cape, picture: raw.picture });
+  }
+  if (item.type === 'skin') {
+    if (!key) return null;
+    Object.assign(item, { picture: raw.picture, variant: raw.variant === 'slim' ? 'slim' : 'classic' });
+  }
+  if (item.type === 'cosmetic') {
+    if (!SLOTS.includes(raw.slot) || !ID.test(raw.ref ?? '')) return null;
+    Object.assign(item, { slot: raw.slot, ref: raw.ref });
+  }
+  if (item.type === 'emote') {
+    if (!ID.test(raw.emote ?? '')) return null;
+    item.emote = raw.emote;
+  }
+  return item;
+}
+
+/** What Hammer Client may use without Hammer+: { capes, wings, halo, hat, pet, emotes } – ids, every list without repeats. */
+function unlockedOf(items) {
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], emotes: [] };
+  for (const item of items) {
+    if (item.type === 'cape') out.capes.push(item.cape);
+    if (item.type === 'cosmetic') (item.slot === 'cape' ? out.capes : out[item.slot]).push(item.ref);
+    if (item.type === 'emote') out.emotes.push(item.emote);
+  }
+  for (const k of Object.keys(out)) out[k] = [...new Set(out[k])];
+  return out;
+}
+
+/**
+ * dir: <launcher folder>/items. shop: shopapi (codeItems, itemPicture). auth(): the selected account's Minecraft sign-in
+ * { accessToken, id } (accounts.launchAuth). account(): the selected account { id } – without a sign-in.
+ */
+function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
+  const file = path.join(dir, 'owned.json');
+  let cache = null;
+  function read() {
+    if (cache) return cache;
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      cache = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    } catch {
+      cache = {};
+    }
+    return cache;
+  }
+  function write() {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = `${file}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(cache));
+      fs.renameSync(tmp, file);
+    } catch {
+      // the next answer of the shop writes it again – nothing depends on this copy but a start without a connection
+    }
+  }
+  const pictureFile = (picture) => {
+    const key = String(picture ?? '').match(/\/([0-9a-f]{16})\.png$/)?.[1];
+    return key ? path.join(dir, `${key}.png`) : null;
+  };
+
+  /** The items an account holds now – the stored answer without what has run out since. */
+  function held(mc = account()?.id) {
+    const entry = read()[uuid(mc)];
+    if (!entry || !Array.isArray(entry.items)) return [];
+    const t = now();
+    return entry.items.map(cleanItem).filter((i) => i && (!i.until || i.until > t));
+  }
+
+  /** Remembers the shop's answer for an account and fetches the pictures it does not have yet. */
+  async function keep(mc, answer) {
+    const items = (Array.isArray(answer?.items) ? answer.items : []).slice(0, MAX_ITEMS).map(cleanItem).filter(Boolean);
+    read()[uuid(mc)] = { at: now(), items };
+    write();
+    await Promise.all(
+      items
+        .filter((i) => i.picture)
+        .map(async (i) => {
+          const target = pictureFile(i.picture);
+          if (!target || fs.existsSync(target)) return;
+          const bytes = await shop.itemPicture(i.picture);
+          if (!bytes) return;
+          try {
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(target, bytes);
+          } catch {
+            // shown without its picture – the game fetches it on its own
+          }
+        }),
+    );
+    return items;
+  }
+
+  async function signIn() {
+    const who = await Promise.resolve().then(() => auth());
+    if (!who?.accessToken || !who?.id) throw new Error('Zaloguj się kontem Microsoft, żeby wpisać kod.');
+    return who;
+  }
+
+  /** Asks the shop what the selected account holds: { items, unlocked } – the stored copy when the shop does not answer. */
+  async function refresh() {
+    const who = await signIn();
+    try {
+      await keep(who.id, await shop.codeItems(who.accessToken));
+    } catch (err) {
+      if (!err?.offline) throw err;
+    }
+    return state(who.id);
+  }
+
+  /**
+   * „Mam kod”: redeems a code for the selected account → { item, already, items, unlocked }. The shop's refusals come
+   * with its own Polish text (no such code, used up, only for Hammer+ …).
+   */
+  async function redeem(code) {
+    const clean = String(code ?? '').trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{4,24}$/.test(clean)) throw new Error('Wpisz kod – 4 do 24 znaków: litery, cyfry, „-” albo „_”.');
+    const who = await signIn();
+    let answer;
+    try {
+      answer = await shop.codeItems(who.accessToken, clean);
+    } catch (err) {
+      if (err?.offline) throw new Error('Serwer Hammer Launcher jest teraz niedostępny – spróbuj za chwilę.', { cause: err });
+      throw err;
+    }
+    await keep(who.id, answer);
+    const item = cleanItem(answer.item);
+    return { item: item ? decorate(item) : null, already: answer.already === true, ...state(who.id) };
+  }
+
+  /** The picture of a cape or a skin on a code as a data URL – null when it is not here (yet). */
+  function pictureUrl(item) {
+    const target = pictureFile(item?.picture);
+    try {
+      return target && fs.existsSync(target) ? `data:image/png;base64,${fs.readFileSync(target).toString('base64')}` : null;
+    } catch {
+      return null;
+    }
+  }
+  /** The PNG bytes of a skin on a code – fetched now when it is not stored. */
+  async function pictureBytes(item) {
+    const target = pictureFile(item?.picture);
+    if (target && fs.existsSync(target)) return fs.readFileSync(target);
+    const bytes = await shop.itemPicture(item?.picture);
+    if (!bytes) throw new Error('Nie udało się pobrać obrazka – sprawdź internet i spróbuj ponownie.');
+    return bytes;
+  }
+  const decorate = (item) => ({ ...item, ...(item.picture && { image: pictureUrl(item) }) });
+
+  /** Everything the Skórka page shows: { items (with `image` – a data URL), unlocked }. */
+  function state(mc = account()?.id) {
+    const items = held(mc);
+    return { items: items.map(decorate), unlocked: unlockedOf(items) };
+  }
+
+  /** The item cape the account holds for this cape id now – matched by the item, so an older picture still counts. */
+  function capeItem(id, mc = account()?.id) {
+    const item = itemOfCape(id);
+    return item ? (held(mc).find((i) => i.type === 'cape' && itemOfCape(i.cape) === item) ?? null) : null;
+  }
+
+  return { held, state, refresh, redeem, capeItem, unlocked: (mc) => unlockedOf(held(mc)), pictureBytes, pictureUrl };
+}
+
+module.exports = { createCodeItems, cleanItem, unlockedOf, isItemCape, itemOfCape };

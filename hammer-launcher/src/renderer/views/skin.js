@@ -3,7 +3,8 @@
    model + cape under one name) and Peleryny: one grid with the account's Mojang capes, the Hammer capes (two for
    everybody, the rest – the moving ones too – with Hammer+: dark, with a lock) and one's own cape (Hammer+), plus the
    on/off switch. Right under it Dodatki (Hammer+): wings, a halo, a hat and a pet Hammer Client draws on and beside
-   the player. */
+   the player. Above the capes „Mam kod”: Przedmioty na kod – a cape from a picture, a skin, a Hammer+ cosmetic or emote
+   the owner hands out with a code (codeitems.js); what a code gives is worn without Hammer+, OG items carry their number. */
 
 (() => {
   const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
@@ -136,6 +137,7 @@
     let capeNote = null; // why the picked cape is not visible to other players (yet)
     let looks = { items: [], wings: '', halo: '', hat: '', pet: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
     let lookNote = null; // why the cosmetics are not visible to other players (yet)
+    let codes = { items: [], unlocked: { capes: [], wings: [], halo: [], hat: [], pet: [], emotes: [] } }; // „Mam kod” (api.codes)
     let run = 0;
     let alive = true;
     /** How far each column (the capes, every Dodatki slot) was scrolled – a redraw after a click keeps the place. */
@@ -334,6 +336,8 @@
       if (hammer.selected === 'design' && hammer.design) return { kind: 'hammer', id: 'design', src: HS.capeDesign.designUrl(hammer.design), name: 'Twój projekt' };
       const own = hammer.selected && hammer.capes.find((c) => c.id === hammer.selected);
       if (own) return { kind: 'hammer', id: own.id, src: `assets/capes/${own.id}.png`, name: own.name, frames: own.frames ?? 1, fps: own.fps ?? 10 };
+      const item = hammer.selected && (hammer.items ?? []).find((i) => i.cape === hammer.selected);
+      if (item) return { kind: 'hammer', id: item.cape, src: item.image, name: item.name };
       const mojang = data.capes.find((c) => c.active);
       return mojang ? { kind: 'mojang', id: mojang.id, src: mojang.url, name: mojang.name } : null;
     }
@@ -400,11 +404,20 @@
             onClick: (el) => !(now?.kind === 'mojang' && now.id === c.id) && wearMojang(el, c),
           }),
         ),
+        // Przedmioty na kod: the capes from pictures this account holds – worn without Hammer+
+        ...(hammer.items ?? []).map((item) => {
+          const active = now?.kind === 'hammer' && now.id === item.cape;
+          return tile({
+            key: item.cape, pic: item.image ? HS.capeView(item.image, 80) : h('div.none', icon('key')), name: item.name, sub: item.og ? ogLabel(item) : 'Z kodu', active,
+            title: active ? `Nosisz pelerynę „${item.name}” z kodu` : `Załóż pelerynę „${item.name}” – masz ją z kodu`,
+            onClick: (el) => !active && wearHammer(el, item.cape, `Założono pelerynę „${item.name}”.`),
+          });
+        }),
         ...hammer.capes.map((c) => {
-          const locked = !c.free && !plus;
+          const locked = !c.free && !plus && !(hammer.owned ?? []).includes(c.id);
           const active = now?.kind === 'hammer' && now.id === c.id;
           return tile({
-            key: c.id, pic: HS.capeView(`assets/capes/${c.id}.png`, 80, { frames: c.frames ?? 1, fps: c.fps ?? 10 }), name: c.name, sub: c.free ? 'Za darmo' : c.frames ? 'Ruchoma' : 'Załóż', locked, active,
+            key: c.id, pic: HS.capeView(`assets/capes/${c.id}.png`, 80, { frames: c.frames ?? 1, fps: c.fps ?? 10 }), name: c.name, sub: c.free ? 'Za darmo' : (hammer.owned ?? []).includes(c.id) && !plus ? 'Z kodu' : c.frames ? 'Ruchoma' : 'Załóż', locked, active,
             title: locked ? `„${c.name}” – peleryna Hammer+` : active ? `Nosisz pelerynę „${c.name}”` : `Załóż pelerynę „${c.name}”`,
             onClick: (el) => (locked ? HS.go('plus') : !active && wearHammer(el, c.id, `Założono pelerynę „${c.name}”.`)),
           });
@@ -513,9 +526,10 @@
         const items = list
           .map((c) => {
             const active = current === c.id;
-            const locked = !plus;
+            const byCode = (looks.owned?.[slot] ?? []).includes(c.id);
+            const locked = !plus && !byCode;
             return tile({
-              key: c.id, pic: h(`div.hcos-pic${slot === 'pet' ? '.pet' : ''}`, h('img', { src: `assets/cosmetics/${c.id}-${slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' })), name: c.name, sub: slot === 'pet' ? 'Przywołaj' : 'Załóż', active, locked,
+              key: c.id, pic: h(`div.hcos-pic${slot === 'pet' ? '.pet' : ''}`, h('img', { src: `assets/cosmetics/${c.id}-${slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' })), name: c.name, sub: byCode && !plus ? 'Z kodu' : slot === 'pet' ? 'Przywołaj' : 'Załóż', active, locked,
               title: locked ? 'Dodatek Hammer+ – kliknij, żeby zobaczyć Hammer+' : slot === 'pet' ? (active ? 'Ten zwierzak jest przy Tobie' : 'Kliknij, żeby przywołać zwierzaka') : active ? 'Masz to na sobie' : 'Kliknij, żeby założyć',
               onClick: (el) => (locked ? HS.go('plus') : !active && wear(el, slot, c.id)),
             });
@@ -545,9 +559,147 @@
       );
     }
 
+    /* ── „Mam kod”: Przedmioty na kod – what the owner hands out with a code (codeitems.js) ── */
+    const SLOT_LABEL = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak' };
+    /** „OG #3 z 50” – the number the account got (and of how many) of an OG item. */
+    function ogLabel(item) {
+      return item.n ? (item.total ? `OG #${item.n} z ${item.total}` : `OG #${item.n}`) : 'OG';
+    }
+    const untilLabel = (item) => (item.until ? `do ${fmt.date(item.until)}` : 'na zawsze');
+    /** A small picture of an item: the cape's face, the skin, the cosmetic's tile picture, a smile for an emote. */
+    function itemPic(item, size = 56) {
+      if (item.type === 'cape') return item.image ? HS.capeView(item.image, size) : h('div.none', icon('crown'));
+      if (item.type === 'skin') return item.image ? HS.skinView(item.image, { slim: item.variant === 'slim', height: size }) : h('div.none', icon('shirt'));
+      if (item.type === 'cosmetic' && item.slot === 'cape') {
+        const cape = hammer.capes.find((c) => c.id === item.ref);
+        return HS.capeView(`assets/capes/${item.ref}.png`, size, { frames: cape?.frames ?? 1, fps: cape?.fps ?? 10 });
+      }
+      if (item.type === 'cosmetic') return h(`div.code-cos${item.slot === 'pet' ? '.pet' : ''}`, h('img', { src: `assets/cosmetics/${item.ref}-${item.slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
+      return h('div.none.code-emote', icon('smile'));
+    }
+    /** What the item is: „Peleryna z obrazka”, „Skórka (smukła)”, „Dodatek: Czapka”, „Emotka”. */
+    function itemKind(item) {
+      if (item.type === 'cape') return 'Peleryna z obrazka';
+      if (item.type === 'skin') return item.variant === 'slim' ? 'Skórka – smukła' : 'Skórka';
+      if (item.type === 'cosmetic') return item.slot === 'cape' ? 'Peleryna Hammer+' : `Dodatek – ${SLOT_LABEL[item.slot] ?? ''}`.trim();
+      return 'Emotka Hammer+';
+    }
+    /** Is it on the player now? (A skin cannot be told apart once it is on the account – it always offers „Załóż”.) */
+    function itemWorn(item) {
+      if (item.type === 'cape') return hammer.on && hammer.selected === item.cape;
+      if (item.type === 'cosmetic' && item.slot === 'cape') return hammer.on && hammer.selected === item.ref;
+      if (item.type === 'cosmetic') return looks[item.slot] === item.ref;
+      return false;
+    }
+    /** Capes and cosmetics again – what a code gives changes both. */
+    async function reloadLooks() {
+      const [capes, cosmetics] = await Promise.all([api.plus.capes().catch(() => null), api.plus.cosmetics().catch(() => null)]);
+      if (capes) hammer = { ...hammer, ...capes };
+      if (cosmetics) looks = { ...looks, ...cosmetics };
+    }
+    /** Puts an item on: a cape, a cosmetic or a skin (onto the account – the page loads again). */
+    async function wearItem(item) {
+      const res = await attempt(() => api.codes.wear(item.id));
+      if (!res) return false;
+      if (res.kind === 'skin') {
+        HS.toast('ok', `Założono skórkę „${item.name}”.`);
+        await show(res.res);
+        return true;
+      }
+      if (res.kind === 'emote') {
+        HS.toast('info', 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.');
+        return true;
+      }
+      if (res.kind === 'cape') capeNote = res.res?.note ?? null;
+      if (res.kind === 'cosmetic') lookNote = res.res?.note ?? null;
+      await reloadLooks();
+      HS.toast('ok', `Założono „${item.name}”.`);
+      draw();
+      return true;
+    }
+    /** The window after a code worked: the item, big, with its OG number – and „Załóż teraz”. */
+    function gotDialog(item, already) {
+      const wearable = item.type !== 'emote';
+      const put = h('button.btn.primary', { type: 'button' }, icon(item.type === 'skin' ? 'shirt' : 'check'), item.type === 'skin' ? 'Załóż skórkę' : 'Załóż teraz');
+      const m = HS.modal({
+        title: already ? 'Ten przedmiot już masz' : 'Masz nowy przedmiot!',
+        icon: 'key',
+        body: h(
+          'div.code-got',
+          h(`div.code-got-pic${item.og ? '.og' : ''}`, h('span.code-got-glow', { 'aria-hidden': 'true' }), itemPic(item, item.type === 'skin' ? 136 : 112)),
+          h(
+            'div.code-got-text',
+            h('b.code-got-name', item.name),
+            h('div.code-got-chips', HS.chip(itemKind(item), 'accent', item.type === 'skin' ? 'shirt' : item.type === 'emote' ? 'smile' : 'sparkles'), item.og ? HS.chip(ogLabel(item), 'gold', 'gem') : null, HS.chip(untilLabel(item), null, 'clock')),
+            item.description ? h('p.code-got-desc', item.description) : null,
+            h('p.hint', item.type === 'skin' ? 'Skórka trafi na Twoje konto Microsoft i do „Twoich skórek” – zobaczą ją wszyscy gracze.' : item.type === 'emote' ? 'Emotkę odpalisz w grze klawiszem H (koło emotek) – widzą ją gracze z Hammer Client.' : 'Rysuje go Hammer Client – widzisz go Ty i gracze, którzy też mają Hammer Client. Nie potrzebujesz do tego Hammer+.'),
+          ),
+        ),
+        foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, wearable ? 'Później' : 'Super!'), wearable ? put : null],
+      });
+      put.onclick = () =>
+        HS.busy(put, async () => {
+          if (await wearItem(item)) m.close();
+        });
+    }
+
+    function codesCard() {
+      const input = h('input.input.code-input', { maxLength: 24, placeholder: 'np. TEST2026', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Kod na przedmiot' });
+      input.addEventListener('input', () => {
+        const at = input.selectionStart;
+        input.value = input.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        input.setSelectionRange(at, at);
+      });
+      const go = h('button.btn.primary', { type: 'submit' }, icon('key'), 'Odbierz');
+      const form = h('form.code-redeem', input, go);
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!input.value.trim()) return input.focus();
+        HS.busy(go, async () => {
+          const res = await attempt(() => api.codes.redeem(input.value));
+          if (!res) return;
+          codes = { items: res.items, unlocked: res.unlocked };
+          await reloadLooks();
+          draw();
+          if (res.item) gotDialog(res.item, res.already);
+        });
+        return undefined;
+      });
+      const list = codes.items;
+      return h(
+        'section.card.codes-card',
+        h('span.codes-shine', { 'aria-hidden': 'true' }),
+        h('div.card-head', icon('key'), h('h2.grow', 'Mam kod'), list.length ? h('span.dim', { style: { fontSize: '12.5px' } }, fmt.count(list.length, 'przedmiot', 'przedmioty', 'przedmiotów')) : null),
+        h(
+          'div.codes-body',
+          h('div.codes-enter', h('p.codes-lead', 'Kod od twórcy, z konkursu albo z Discorda? Wpisz go – peleryna, skórka, dodatek albo emotka trafią prosto do Ciebie.'), form),
+          list.length
+          ? h(
+              'div.code-items',
+              list.map((item) => {
+                const on = itemWorn(item);
+                const act = item.type === 'emote'
+                  ? h('span.code-key', { title: 'Koło emotek w grze' }, 'H')
+                  : on
+                    ? h('span.code-on', { title: 'Na sobie', 'aria-label': 'Na sobie' }, icon('check'))
+                    : h('button.btn.sm', { type: 'button', title: `Załóż „${item.name}”`, onclick: (e) => HS.busy(e.currentTarget, () => wearItem(item)) }, 'Załóż');
+                return h(
+                  `div.code-item${item.og ? '.og' : ''}${on ? '.on' : ''}`,
+                  { 'data-item': item.id },
+                  h('div.code-pic', itemPic(item, 44)),
+                  h('div.code-info', h('b.ellipsis', item.name), h('small.ellipsis', h('span', itemKind(item)), ' · ', h('span', untilLabel(item))), item.og ? h('span.og-badge', icon('gem'), ogLabel(item)) : null),
+                  act,
+                );
+              }),
+            )
+          : h('p.hint.codes-empty', 'Tu pojawią się przedmioty z kodów. Działają bez Hammer+ – część z nich to edycje OG z numerem.'),
+        ),
+      );
+    }
+
     function draw() {
       if (!data) return;
-      const wrap = h('div.skin-page', skinCard(), h('div.grid', capesCard(), cosmeticsCard(), libraryCard(), outfitsCard()));
+      const wrap = h('div.skin-page', skinCard(), h('div.grid', codesCard(), capesCard(), cosmeticsCard(), libraryCard(), outfitsCard()));
       // A skin file dropped anywhere on the page.
       let depth = 0;
       wrap.addEventListener('dragenter', (e) => (e.preventDefault(), depth++, wrap.classList.add('dragging')));
@@ -579,12 +731,23 @@
       if (account.needsLogin) return needLogin('Sesja wygasła', `Zaloguj się ponownie na konto ${account.name}, żeby zobaczyć i zmienić skórkę.`);
       clear(body, h('div.skin-page', h('div.skeleton', { style: { height: '470px' } }), h('div.grid', h('div.skeleton', { style: { height: '250px' } }), h('div.skeleton', { style: { height: '140px' } }))));
       try {
-        const [res, capes, cosmetics] = await Promise.all([api.skins.get(), api.plus.capes().catch(() => ({ capes: [], selected: '', on: true, lastMojang: '', custom: null, plus: false })), api.plus.cosmetics().catch(() => null)]);
+        const [res, capes, cosmetics, held] = await Promise.all([api.skins.get(), api.plus.capes().catch(() => ({ capes: [], selected: '', on: true, lastMojang: '', custom: null, plus: false })), api.plus.cosmetics().catch(() => null), api.codes.state().catch(() => null)]);
         if (my !== run || !alive) return undefined;
         data = { outfits: [], ...res };
         hammer = { ...hammer, ...capes };
         if (cosmetics) looks = { ...looks, ...cosmetics };
+        if (held) codes = held;
         draw();
+        // What the account holds through codes, asked again in the background (an item the owner took back, a new picture).
+        api.codes
+          .refresh()
+          .then(async (fresh) => {
+            if (my !== run || !alive || !fresh || JSON.stringify(fresh) === JSON.stringify(codes)) return;
+            codes = fresh;
+            await reloadLooks();
+            if (my === run && alive) draw();
+          })
+          .catch(() => {});
         // The head in the sidebar follows a skin changed somewhere else (minecraft.net, the official launcher).
         if ((account.skinUrl ?? null) !== (res.skin?.url ?? null)) state.refreshAccounts().catch(() => {});
       } catch (err) {

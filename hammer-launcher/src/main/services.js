@@ -41,6 +41,7 @@ const { createBundles } = require('./bundles');
 const { createSkins, MAX_LIBRARY, PLUS_LIBRARY } = require('./skins');
 const { createPlus, cleanUuid } = require('./plus');
 const { createShopApi } = require('./shopapi');
+const { createCodeItems, isItemCape } = require('./codeitems');
 const { createPlaying } = require('./playing');
 const { createReferral } = require('./referral');
 const { TIP: MEDAL_TIP } = require('./medal');
@@ -169,12 +170,25 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       emit('plus:role', plusRole);
     }
   }
-  /** The settings with the Hammer+ gate in front: a change that switches a paid feature on needs Hammer+. */
+  let codeItems = null; // Przedmioty na kod (codeitems.js) – made once the shop API is there (below)
+  /**
+   * What a code gives without Hammer+ (Przedmioty na kod): the selected account holds this cape (a picture on a code, or
+   * a Hammer+ cape handed out with one) or this cosmetic – the Hammer+ gate lets it through.
+   */
+  function heldByCode(key, value, next) {
+    if (!codeItems || !value) return false;
+    const open = codeItems.unlocked();
+    if (key === 'hammerCape') return isItemCape(value) ? Boolean(codeItems.capeItem(value)) : open.capes.includes(value);
+    if (key === 'cosmeticHalo') return open.halo.includes(next.cosmeticHaloStyle || 'halo');
+    const slot = { cosmeticWings: 'wings', cosmeticHat: 'hat', cosmeticPet: 'pet' }[key];
+    return Boolean(slot) && open[slot].includes(value);
+  }
+  /** The settings with the Hammer+ gate in front: a change that switches a paid feature on needs Hammer+ (or a code). */
   const settings = {
     get: store.get,
     set(patch) {
       const before = store.get();
-      const locked = plusOnly(before, sanitize(patch ?? {}, before));
+      const locked = plusOnly(before, sanitize(patch ?? {}, before), heldByCode);
       if (locked.length) plus.need(locked[0]);
       const saved = store.set(patch);
       if (saved.selectedAccount !== before.selectedAccount) plusChanged();
@@ -189,6 +203,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     },
   };
   const shop = createShopApi({ config, fetchFn, version: appVersion });
+  codeItems = createCodeItems({ dir: path.join(root, 'items'), shop, auth: () => accounts.launchAuth(settings.get().selectedAccount), account: () => selectedAccount(), now });
   const backgrounds = createBackgrounds({ dir: path.join(root, 'theme') });
   const menuBackground = createMenuBackground({ dir: path.join(root, 'theme'), convert: convertImage });
 
@@ -573,9 +588,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    */
   async function syncClient(instance) {
     const invite = await community.inviteSoon().catch(() => null); // never holds the start back for a slow site
+    // what the account holds through codes, asked again – a slow site does not hold the start back (the copy from before counts)
+    await Promise.race([codeItems.refresh().catch(() => null), new Promise((r) => setTimeout(r, 1500).unref?.())]);
     const st = plus.status();
     const cape = wornCape();
-    const res = await syncHammerClient({ instance, client: hammerClient(), content, links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame() });
+    const res = await syncHammerClient({ instance, client: hammerClient(), content, links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked() });
     try {
       deliverCustomCape(instance, cape === CUSTOM_CAPE && res.active);
     } catch (err) {
@@ -1271,6 +1288,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function capeAllowed(id) {
     if (!id) return true;
     if (capeInfo(id)?.free) return true;
+    // Przedmioty na kod: a cape from a picture, or a Hammer+ cape handed out with a code – for as long as it is held
+    if (isItemCape(id)) return Boolean(codeItems.capeItem(id));
+    if (capeInfo(id) && codeItems.unlocked().capes.includes(id)) return true;
     if (!plus.status().active) return false;
     if (id === DESIGN_CAPE) return Boolean(savedDesign());
     return id === CUSTOM_CAPE ? hasCustomCape() : Boolean(capeInfo(id));
@@ -1279,6 +1299,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function wornCape() {
     const s = settings.get();
     if (s.capeOn === false) return '';
+    // an item cape whose picture was changed since: the same item, its new picture
+    if (isItemCape(s.hammerCape)) return codeItems.capeItem(s.hammerCape)?.cape ?? '';
     return capeAllowed(s.hammerCape) ? s.hammerCape : '';
   }
   /** One's own cape goes into the instance as config/hammerclient/cape.png – and out again when it is not worn. */
@@ -1305,9 +1327,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /** Everything the Peleryny card shows. */
   function capeState() {
     const s = settings.get();
+    const held = codeItems.state();
     return {
       capes: capes.map((c) => ({ ...c })),
-      selected: capeAllowed(s.hammerCape) ? s.hammerCape : '',
+      selected: isItemCape(s.hammerCape) ? (codeItems.capeItem(s.hammerCape)?.cape ?? '') : capeAllowed(s.hammerCape) ? s.hammerCape : '',
+      // Przedmioty na kod: the capes from pictures the account holds ({ cape, name, image, og, n, total, until }) and the
+      // Hammer+ capes a code unlocked
+      items: held.items.filter((i) => i.type === 'cape'),
+      owned: held.unlocked.capes.filter((id) => !isItemCape(id)),
       on: s.capeOn !== false,
       lastMojang: s.lastMojangCape || '',
       custom: customDataUrl(),
@@ -1344,17 +1371,21 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         }
         return { shared: true, note: ownNote };
       }
-      if (sent && !capeInfo(sent)?.free) return { shared: false, note: null };
+      if (sent && !capeAllowed(sent)) return { shared: false, note: null };
       // No Hammer+: the account's own sign-in instead – without one (not signed in, no connection) nothing is said.
       const auth = await Promise.resolve()
         .then(() => accounts.launchAuth?.(settings.get().selectedAccount))
         .catch(() => null);
       if (!auth?.accessToken || !auth?.id) return { shared: false, note: null };
       const mc = cleanUuid(auth.id);
-      // (nothing was ever said and there is no cape: nothing to say – the sign-in token stays on this computer)
-      if ((cloud.state(mc).capeSent ?? '') === sent) return { shared: true, note: ownNote };
-      await shop.putFreeCape(auth.accessToken, sent || null);
-      cloud.remember(mc, { capeSent: sent });
+      // Without Hammer+ the cosmetics worn are the ones held through codes (Przedmioty na kod) – they go along too.
+      const look = wornCosmetics();
+      const lookSent = wearsAny(look) ? JSON.stringify(look) : '';
+      const before = cloud.state(mc);
+      // (nothing was ever said and nothing is worn: nothing to say – the sign-in token stays on this computer)
+      if ((before.capeSent ?? '') === sent && lookSent === (before.lookSent ?? '')) return { shared: true, note: ownNote };
+      await shop.putFreeCape(auth.accessToken, sent || null, lookSent ? look : before.lookSent ? null : undefined);
+      cloud.remember(mc, { capeSent: sent, lookSent });
       return { shared: true, note: ownNote };
     } catch (err) {
       return { shared: false, note: err?.offline ? 'Inni gracze zobaczą ją, gdy serwer Hammer Launcher będzie dostępny.' : String(err?.message ?? err) };
@@ -1367,6 +1398,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (cape && !capeAllowed(cape)) {
       if (cape === CUSTOM_CAPE && !hasCustomCape() && plus.status().active) throw new Error('Najpierw wgraj własną pelerynę.');
       if (cape === DESIGN_CAPE && !savedDesign() && plus.status().active) throw new Error('Najpierw zaprojektuj pelerynę w kreatorze.');
+      if (isItemCape(cape)) throw new Error('Tej peleryny z kodu już nie masz – odśwież zakładkę.');
       if (cape !== CUSTOM_CAPE && cape !== DESIGN_CAPE && !capeInfo(cape)) throw new Error('Nie ma takiej peleryny – odśwież zakładkę.');
       plus.need(cape === CUSTOM_CAPE ? 'Własna peleryna' : cape === DESIGN_CAPE ? 'Kreator peleryny' : 'Peleryny Hammer+');
     }
@@ -1420,13 +1452,21 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const s = settings.get();
     return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo ? s.cosmeticHaloStyle || 'halo' : '', hat: s.cosmeticHat, pet: s.cosmeticPet }, cosmeticList);
   }
-  /** What the game draws and other players see: the pick while Hammer+ is active, nothing without it. */
+  /** What the game draws and other players see: the pick while Hammer+ is active; without it what codes unlocked. */
   function wornCosmetics() {
-    return plus.status().active ? pickedCosmetics() : { ...NO_LOOK };
+    const picked = pickedCosmetics();
+    if (plus.status().active) return picked;
+    const open = codeItems.unlocked();
+    const keep = (slot) => (picked[slot] && open[slot].includes(picked[slot]) ? picked[slot] : '');
+    return { ...NO_LOOK, wings: keep('wings'), halo: keep('halo'), hat: keep('hat'), pet: keep('pet') };
   }
-  /** Everything the Dodatki card shows: { items: [{ id, slot, name }], wings, halo, hat, pet, plus }. */
+  /**
+   * Everything the Dodatki card shows: { items: [{ id, slot, name }], wings, halo, hat, pet, plus, owned } – owned: the
+   * ids a code unlocked per slot (Przedmioty na kod), worn without Hammer+.
+   */
   function cosmeticState() {
-    return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active };
+    const open = codeItems.unlocked();
+    return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active, owned: { wings: open.wings, halo: open.halo, hat: open.hat, pet: open.pet } };
   }
   /** Puts one on or takes it off: a slot ('wings' / 'halo' / 'hat' / 'pet') with an id ('' or null = none; for the halo also true / false – the golden one). */
   async function setCosmetic(slot, value) {
@@ -1436,6 +1476,23 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     // putting one on needs Hammer+ (PLUS_ONLY), taking it off never does; the halo keeps on / off and which one apart
     settings.set(slot === 'halo' ? { cosmeticHalo: Boolean(next), ...(next && { cosmeticHaloStyle: next }) } : { [COSMETIC_KEYS[slot]]: next });
     return { ...cosmeticState(), ...(await shareCape()) };
+  }
+
+  /**
+   * Puts on an item the account holds through a code: a cape (from a picture, or a Hammer+ cape), a cosmetic (its slot),
+   * a skin (onto the Microsoft account – it lands in „Twoje skórki” too). An emote is used in the game (H).
+   */
+  async function wearCodeItem(id) {
+    const item = codeItems.held().find((i) => i.id === String(id ?? ''));
+    if (!item) throw new Error('Nie masz już tego przedmiotu – odśwież zakładkę.');
+    if (item.type === 'cape') return { kind: 'cape', res: await setHammerCape(item.cape) };
+    if (item.type === 'cosmetic' && item.slot === 'cape') return { kind: 'cape', res: await setHammerCape(item.ref) };
+    if (item.type === 'cosmetic') return { kind: 'cosmetic', res: await setCosmetic(item.slot, item.ref) };
+    if (item.type === 'skin') {
+      const png = await codeItems.pictureBytes(item);
+      return { kind: 'skin', res: await withSkins((auth) => skinStore.upload(auth, { png, variant: item.variant, name: item.name })) };
+    }
+    return { kind: 'emote', res: null };
   }
 
   /**
@@ -1913,6 +1970,16 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       saveOutfit: (data) => (plus.need('Zestawy skórek'), skinStore.saveOutfit(data ?? {})),
       applyOutfit: (id) => (plus.need('Zestawy skórek'), withSkins((auth) => skinStore.applyOutfit(auth, id))),
       removeOutfit: (id) => skinStore.removeOutfit(id),
+    },
+    /**
+     * Przedmioty na kod („Mam kod” on the Skórka page – codeitems.js): { items, unlocked } of the selected account.
+     * redeem answers { item, already, items, unlocked }; wear puts an item on: { kind: 'cape' | 'cosmetic' | 'skin' | 'emote' }.
+     */
+    codes: {
+      state: () => codeItems.state(),
+      refresh: () => codeItems.refresh(),
+      redeem: (code) => codeItems.redeem(code),
+      wear: (id) => wearCodeItem(id),
     },
     afterSessions,
     quitWork,

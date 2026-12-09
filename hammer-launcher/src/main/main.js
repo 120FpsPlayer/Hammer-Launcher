@@ -706,6 +706,11 @@ if (!app.requestSingleInstanceLock()) {
     handle('skins:outfit-save', (data) => s().skins.saveOutfit({ name: data?.name, skin: data?.skin, variant: data?.variant, cape: data?.cape ?? null, capeName: data?.capeName }));
     handle('skins:outfit-apply', (id) => s().skins.applyOutfit(id));
     handle('skins:outfit-remove', (id) => s().skins.removeOutfit(id));
+    // „Mam kod”: items on a code (codeitems.js) – the shop checks the code and the account's own Minecraft sign-in.
+    handle('codes:state', () => s().codes.state());
+    handle('codes:refresh', () => s().codes.refresh());
+    handle('codes:redeem', (code) => s().codes.redeem(typeof code === 'string' ? code.slice(0, 40) : ''));
+    handle('codes:wear', (id) => s().codes.wear(typeof id === 'string' ? id.slice(0, 20) : ''));
 
     // Hammer+: the code is checked here, in the main process – and so is every feature it unlocks.
     handle('plus:status', () => s().plus.status());

@@ -67,6 +67,20 @@
         <input type="text" id="nick" name="nick" maxlength="16" autocomplete="off" spellcheck="false" placeholder="np. Notch" required pattern="[A-Za-z0-9_]{1,16}">
         <span class="hint">Kod zadziała tylko na tym koncie – sprawdź pisownię.</span>
       </label>
+      <div class="promo-field">
+        <label for="promo">Kod promocyjny <span class="hint">(opcjonalnie)</span></label>
+        <div class="promo-row">
+          <input type="text" id="promo" name="promo" maxlength="24" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="np. kod od twórcy">
+          <button class="btn" type="button" id="promo-apply">Użyj</button>
+        </div>
+        <p class="promo-msg" id="promo-msg" role="status" hidden></p>
+      </div>
+      <div class="promo-sum" id="promo-sum" hidden>
+        <span>Cena</span><s id="promo-was"></s>
+        <span id="promo-what">Rabat</span><b class="promo-off" id="promo-off"></b>
+        <i class="promo-line" aria-hidden="true"></i>
+        <span class="promo-pay-label">Do zapłaty</span><b class="promo-total" id="promo-total"></b>
+      </div>
       <p class="notice bad" id="nick-error" role="alert" hidden></p>
     </div>
     <div class="actions">

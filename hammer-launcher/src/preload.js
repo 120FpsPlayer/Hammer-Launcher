@@ -190,6 +190,13 @@ const api = {
     cosmetics: () => call('plus:cosmetics'),
     setCosmetic: (slot, value) => call('plus:cosmetic', slot, value),
   },
+  // „Mam kod” on the Skórka page: items on a code – capes from pictures, skins, cosmetics, emotes
+  codes: {
+    state: () => call('codes:state'),
+    refresh: () => call('codes:refresh'),
+    redeem: (code) => call('codes:redeem', code),
+    wear: (id) => call('codes:wear', id),
+  },
   theme: {
     background: () => call('theme:background'),
     pickBackground: () => call('theme:pick-background'),

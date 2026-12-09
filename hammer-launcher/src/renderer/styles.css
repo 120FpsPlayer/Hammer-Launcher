@@ -1275,3 +1275,52 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @keyframes tour-float{from{transform:translateY(4px) rotate(.8deg)}to{transform:translateY(-6px) rotate(-1.4deg)}}
 @keyframes tour-bar{from{width:var(--from,0%)}}
 @media (prefers-reduced-motion:reduce){.tour,.tour-card.enter,.tour-card.nudge,.tour-card-aura,.tour-ring:after,.tour-ring-edge,.tour-card-edge,.tour-progress i,.tour-hero img,.tour-hero-aura,.tour-hero-rays{animation:none}.tour-card{transition:none}.tour-ring:after{opacity:.5}}
+/* „Mam kod” – Przedmioty na kod under the skin (views/skin.js): a gold card with a moving shine, OG items with their number */
+.codes-card{position:relative;overflow:hidden;border-color:rgba(var(--gold-glow),.28);background:radial-gradient(120% 70% at 100% 0%,rgba(var(--gold-glow),.10),transparent 60%),var(--panel)}
+.codes-card>*{position:relative}
+.codes-card .card-head>svg.i{color:var(--gold);filter:drop-shadow(0 0 6px rgba(var(--gold-glow),.55))}
+.codes-shine{position:absolute!important;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(var(--gold-glow),.10) 48%,rgba(255,255,255,.06) 50%,transparent 62%);background-size:260% 100%;animation:codes-shine 7s ease-in-out infinite}
+@keyframes codes-shine{0%,55%{background-position:120% 0}100%{background-position:-60% 0}}
+.codes-lead{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
+.code-redeem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.code-input{font-family:inherit;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:center;font-size:15px;border-color:rgba(var(--gold-glow),.35)}
+.code-input::placeholder{letter-spacing:.04em;font-weight:600;text-transform:none}
+.code-input:focus{border-color:rgba(var(--gold-glow),.75);box-shadow:0 0 0 3px rgba(var(--gold-glow),.16),0 0 18px rgba(var(--gold-glow),.18)}
+.codes-card{container-type:inline-size}
+.codes-body{display:grid;grid-template-columns:minmax(200px,.8fr) minmax(0,1.2fr);gap:12px 18px;align-items:start}
+@container (max-width:520px){.codes-body{grid-template-columns:minmax(0,1fr)}}
+.codes-empty{margin:0;align-self:center;padding:12px 14px;border-radius:var(--r2);border:1px dashed rgba(var(--gold-glow),.28);background:rgba(var(--gold-glow),.04)}
+.code-items{display:grid;gap:8px;max-height:204px;overflow:auto;padding-right:2px}
+.code-item{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px 8px 8px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);min-width:0}
+.code-item.og{border-color:rgba(var(--gold-glow),.42);background:linear-gradient(100deg,rgba(var(--gold-glow),.10),transparent 70%),var(--bg2)}
+.code-item.on{border-color:rgba(var(--gold-glow),.6)}
+.code-pic{width:52px;height:52px;display:grid;place-items:center;border-radius:10px;background:radial-gradient(closest-side,rgba(var(--glow),.16),transparent);overflow:hidden}
+.code-item.og .code-pic{background:radial-gradient(closest-side,rgba(var(--gold-glow),.28),transparent)}
+.code-pic .cape-view{width:28px;height:44px;border-radius:3px;box-shadow:0 4px 8px rgba(0,0,0,.45)}
+.code-pic .none{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--gold)}
+.code-cos{width:48px;height:40px;display:flex;align-items:center;justify-content:center}
+.code-cos img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 3px 5px rgba(0,0,0,.45))}
+.code-info{display:grid;gap:2px;min-width:0}
+.code-info b{font-size:13px}
+.code-info small{color:var(--dim);font-size:11.5px}
+.og-badge{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;justify-self:start;margin-top:2px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:var(--gold-ink);background:linear-gradient(135deg,var(--gold2),var(--gold) 55%,var(--gold3));box-shadow:0 0 10px rgba(var(--gold-glow),.35)}
+.og-badge svg.i{width:11px;height:11px}
+.code-on{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--gold-ink);background:linear-gradient(135deg,var(--gold2),var(--gold) 60%,var(--gold3));box-shadow:0 0 12px rgba(var(--gold-glow),.45)}
+.code-on svg.i{width:15px;height:15px}
+.code-key{display:grid;place-items:center;min-width:30px;height:28px;padding:0 8px;border-radius:7px;border:1px solid var(--line2);border-bottom-width:3px;background:var(--bg3,var(--bg2));font-weight:800;font-size:12px;color:var(--text)}
+.code-got{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.code-got-pic{position:relative;width:150px;height:170px;display:grid;place-items:center;border-radius:16px;background:radial-gradient(circle at 50% 45%,rgba(var(--glow),.22),transparent 70%),var(--bg2);border:1px solid var(--line2)}
+.code-got-pic.og{border-color:rgba(var(--gold-glow),.55);background:radial-gradient(circle at 50% 45%,rgba(var(--gold-glow),.32),transparent 70%),var(--bg2);box-shadow:0 0 26px rgba(var(--gold-glow),.22)}
+.code-got-pic>:not(.code-got-glow){position:relative}
+.code-got-glow{position:absolute;inset:14px;border-radius:50%;background:conic-gradient(from 0deg,transparent,rgba(var(--gold-glow),.35),transparent 30%,rgba(var(--glow),.3),transparent 60%);filter:blur(14px);animation:code-spin 6s linear infinite}
+@keyframes code-spin{to{transform:rotate(1turn)}}
+.code-got-pic .cape-view{width:70px;height:112px;border-radius:5px;box-shadow:0 10px 20px rgba(0,0,0,.5)}
+.code-got-pic .code-cos{width:120px;height:100px}
+.code-got-pic .none{width:90px;height:90px;display:grid;place-items:center;color:var(--gold)}
+.code-got-pic .none svg.i{width:48px;height:48px;filter:drop-shadow(0 0 10px rgba(var(--gold-glow),.6))}
+.code-got-text{display:grid;gap:10px;min-width:0}
+.code-got-name{font-size:21px;line-height:1.2;background:linear-gradient(90deg,var(--gold2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.code-got-chips{display:flex;flex-wrap:wrap;gap:6px}
+.code-got-desc{margin:0;color:var(--muted);line-height:1.5}
+@media (max-width:620px){.code-got{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.code-got-chips{justify-content:center}}
+@media (prefers-reduced-motion:reduce){.codes-shine,.code-got-glow{animation:none}}
