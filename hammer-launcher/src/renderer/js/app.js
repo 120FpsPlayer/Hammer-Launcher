@@ -149,13 +149,12 @@
     const who = st.account?.name ?? '';
     toast('ok', st.until ? `Hammer+ wrócił z Twojego konta ${who} – działa do ${HS.fmt.date(st.until * 1000)}.` : `Hammer+ wrócił z Twojego konta ${who} – działa bezterminowo.`, 8000);
   }
-  HS.plusRestored = plusRestored;
   api.on('plus:restored', async (st) => {
     await setPlus(st);
     plusRestored(st);
   });
   HS.refreshPlus = refreshPlus;
-  setTimeout(refreshPlus, 15_000);
+  setTimeout(refreshPlus, 5000); // soon after start: on a second computer the account's Hammer+ comes back by itself
   setInterval(refreshPlus, 6 * 3600_000);
 
   /* ── login ── */

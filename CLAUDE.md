@@ -32,9 +32,10 @@ AI panel („Jarvis”) begins with nothing else.
   nowego” says so). They need a new Hammer Client build and „Wdróż” for the bot. **Hammer+ follows the Minecraft
   account** (not the computer): a launcher with no running code for the selected account asks the bot with the
   account's own Minecraft sign-in (`GET /api/launcher/plus` + `X-Minecraft-Token`) and gets the very code from the DM
-  back by itself – at start, every six hours, on sign-in / account switch, and with „Przywróć z konta” on the Hammer+
-  page; a code removed there by hand is not brought back by itself (`plus.json` `removed`). The bot side works after
-  „Wdróż”. Published
+  back by itself – nothing to click, no button or strip (the owner wants it invisible), only a short note „Hammer+
+  wrócił z Twojego konta …”: a few seconds after start, every six hours, on sign-in and account switch. A code removed
+  by hand is not brought back until that account signs in again or the code is pasted (`plus.json` `removed`). The
+  bot side works after „Wdróż”. Published
   **1.0.2 BETA** (8 December, after 1.0.1 of the 6 December premiere): signed updates
   (below); the installer names the author 120FpsPlayer with help and contact at hammerclient.com; the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
   Discord status stays on Hammer Launcher over Medal, referrals count by themselves (fbb7f1f); the player profile card

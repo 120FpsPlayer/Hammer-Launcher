@@ -178,7 +178,6 @@ const api = {
   plus: {
     status: () => call('plus:status'),
     renew: () => call('plus:renew'),
-    restore: () => call('plus:restore'),
     activate: (code) => call('plus:activate', code),
     remove: () => call('plus:remove'),
     paste: () => call('plus:paste'),

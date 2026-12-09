@@ -518,6 +518,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('accounts:list', () => s().accounts.list());
     handle('accounts:login', async () => {
       const account = await s().accounts.login();
+      s().plus.signedIn(account.id); // Hammer+ belongs to the account: it comes along by itself, also to a second computer
       s().settings.set({ selectedAccount: account.id });
       s().plus.refresh(); // Hammer+ follows the account
       s().referral.signedIn(account.id); // „Zaproś znajomego”: the website hears of the sign-in (in the background)
@@ -715,7 +716,6 @@ if (!app.requestSingleInstanceLock()) {
     // Hammer+: the code is checked here, in the main process – and so is every feature it unlocks.
     handle('plus:status', () => s().plus.status());
     handle('plus:renew', () => s().plus.renew());
-    handle('plus:restore', () => s().plus.restore());
     handle('plus:activate', (code) => s().plus.activate(code));
     handle('plus:remove', () => s().plus.remove());
     // (await: readText answers at once in older Electron and with a promise in newer ones)

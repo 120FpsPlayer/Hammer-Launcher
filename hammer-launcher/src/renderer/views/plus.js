@@ -367,7 +367,7 @@
           {
             type: 'button',
             onclick: async () => {
-              if (!(await HS.confirmDialog({ title: 'Usunąć kod Hammer+?', text: on ? 'Hammer+ wyłączy się na tym komputerze. Kod nadal jest ważny – tutaj wróci przyciskiem „Przywróć z konta”, a na innym komputerze sam, po zalogowaniu tym kontem.' : 'Launcher zapomni zapisany kod. Możesz go potem wkleić ponownie.', confirm: 'Usuń kod', danger: true }))) return;
+              if (!(await HS.confirmDialog({ title: 'Usunąć kod Hammer+?', text: on ? 'Hammer+ wyłączy się na tym komputerze. Kod nadal jest ważny – wróci sam, gdy zalogujesz się tym kontem ponownie (tutaj albo na innym komputerze), albo wklej go jeszcze raz.' : 'Launcher zapomni zapisany kod. Możesz go potem wkleić ponownie.', confirm: 'Usuń kod', danger: true }))) return;
               const res = await attempt(() => api.plus.remove());
               if (res) await HS.setPlus(res);
             },
@@ -376,30 +376,10 @@
           'Usuń kod',
         )
       : null;
-    // Hammer+ belongs to the Minecraft account: on another computer it comes back by itself – or with this button now.
-    const restore = !on && st.configured && st.selected
-      ? h(
-          'div.plus-restore',
-          h('div.plus-restore-icon', icon('user')),
-          h('div.grow', h('b', 'Masz już Hammer+ na tym koncie?'), h('p', `Hammer+ jest przypisany do konta Minecraft, nie do komputera. Launcher sam pobierze go dla konta ${st.selected.name}.`)),
-          h('button.btn.gold.sm', {
-            type: 'button',
-            onclick: (e) =>
-              HS.busy(e.currentTarget, async () => {
-                const res = await attempt(() => api.plus.restore());
-                if (!res) return;
-                if (res.restored) HS.plusRestored(res.status);
-                else HS.toast('info', res.text ?? res.status.text, 9000);
-                await HS.setPlus(res.status); // draws this page again
-              }),
-          }, icon('refresh'), 'Przywróć z konta'),
-        )
-      : null;
     const codeCard = h(
       'section.card',
       h('div.card-head', icon('key'), h('h2.grow', 'Mam kod'), remove),
       h('p.muted', { style: { fontSize: '12.5px', marginBottom: '12px' } }, on ? 'Masz nowy kod, np. po przedłużeniu? Wklej go tutaj.' : 'Kod dostajesz po zakupie na stronie: e-mailem i w wiadomości od bota na Discordzie. Jest przypisany do Twojego konta Minecraft, a launcher sprawdza go sam – bez internetu.'),
-      restore,
       h('div.code-row', input, paste, activate),
       st.configured ? null : h('p.cloud-note', icon('warning'), st.text),
       st.hasCode && st.account ? h('p.hint', { style: { marginTop: '10px' } }, on ? `Zapisany kod: konto ${st.account.name}, ważny ${until(st)}.` : `Zapisany kod jest dla konta ${st.account.name ?? 'innego niż wybrane'}.`) : null,

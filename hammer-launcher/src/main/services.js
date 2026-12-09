@@ -141,43 +141,34 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /**
    * Hammer+ belongs to the Minecraft account, not the computer: when the selected account holds no running code here (a
    * second computer, a fresh install), the shop is asked with the account's own Minecraft sign-in and hands back its
-   * running code – the very code from the DM (shopapi.accountPlus). By itself at start, every six hours, when the Hammer+
-   * page opens and when an account is signed in or picked – at most every ten minutes per account, and never for an
-   * account whose code was removed here by hand; `manual` („Przywróć z konta” on the Hammer+ page) asks anyway and
-   * throws a Polish sentence when it cannot. A code brought back by itself is told to the window as 'plus:restored' and
-   * to the shop for the Discord role (unless `quiet`: refreshPlus does both itself). → { restored, status, text }
+   * running code – the very code from the DM (shopapi.accountPlus). All by itself, nothing to click: at start, every six
+   * hours, when the Hammer+ page opens and when an account is signed in or picked – at most every ten minutes per
+   * account, and never for an account whose code was removed here by hand (until it signs in again). A code brought back
+   * is told to the window as 'plus:restored' and to the shop for the Discord role (unless `quiet`: refreshPlus does both
+   * itself). Never throws. → { restored, status }
    */
   const plusLooked = new Map(); // account → when the shop was last asked about it
-  async function restorePlus({ manual = false, quiet = false } = {}) {
+  async function restorePlus({ quiet = false } = {}) {
     const me = selectedAccount();
-    const answer = (restored, text = null) => ({ restored, status: plusChanged(), text });
-    if (!plus.configured) return answer(false);
-    if (!me) {
-      if (manual) throw new Error('Najpierw zaloguj się kontem Microsoft – Hammer+ jest przypisany do konta Minecraft.');
-      return answer(false);
-    }
-    if (plus.token()) return answer(false, manual ? `Hammer+ działa już na koncie ${me.name}.` : null);
+    const answer = (restored) => ({ restored, status: plusChanged() });
+    if (!plus.configured || !me || plus.token()) return answer(false);
     const mc = cleanUuid(me.id);
-    if (!manual && (plus.removedByHand(mc) || now() - (plusLooked.get(mc) ?? -Infinity) < 10 * 60_000)) return answer(false);
+    if (plus.removedByHand(mc) || now() - (plusLooked.get(mc) ?? -Infinity) < 10 * 60_000) return answer(false);
     plusLooked.set(mc, now()); // before the first await: a call meanwhile (sign-in → account picked → refresh) does not ask again
-    let res;
+    let res = null;
     try {
       const auth = await accounts.launchAuth(me.id);
       res = await shop.accountPlus(auth.accessToken);
-    } catch (err) {
-      if (!manual) return answer(false);
-      if (err?.offline) throw new Error('Serwer Hammer Launcher jest teraz niedostępny – spróbuj za chwilę.', { cause: err });
-      throw err;
+    } catch {
+      return answer(false); // offline, a sign-in to renew, an older shop – the next time asks again
     }
     // The account may have been switched meanwhile: restore() takes only a code of the account selected now.
-    if (!res?.code || !plus.restore(res.code, { manual })) {
-      return answer(false, manual ? `Na koncie ${me.name} nie ma działającego Hammer+. Kupisz go na stronie – albo wpisz kod, jeśli już go masz.` : null);
+    if (!res?.code || !plus.restore(res.code)) return answer(false);
+    const done = answer(true);
+    if (!quiet) {
+      reportPlus().catch(() => null); // the 💎 Hammer+ role follows the code to this computer
+      emit('plus:restored', done.status);
     }
-    if (!quiet) reportPlus().catch(() => null); // the 💎 Hammer+ role follows the code to this computer
-    const st = plus.status();
-    const until = st.until ? `działa do ${new Date(st.until * 1000).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'działa bezterminowo';
-    const done = answer(true, `Hammer+ wrócił z Twojego konta ${me.name} – ${until}.`);
-    if (!quiet) emit('plus:restored', { ...done.status, text: done.text });
     return done;
   }
   /**
@@ -2045,8 +2036,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       },
       /** The 💎 Hammer+ role on Discord as the shop answered last: { role, name, at } – see reportPlus. check: ask again now. */
       role: (check = false) => (check ? reportPlus() : plusRole),
-      /** „Przywróć z konta”: asks the shop for the selected account's Hammer+ now – see restorePlus. */
-      restore: () => restorePlus({ manual: true }),
+      /**
+       * An account signed in (accounts:login, before it is picked): its Hammer+ follows it again – also after its code
+       * was removed here by hand – and the shop is asked about it at once (restorePlus, when it is picked or refreshed).
+       */
+      signedIn: (id) => {
+        plus.signedIn(id);
+        plusLooked.delete(cleanUuid(id));
+      },
       /** Looks again (an account was added or removed) and tells the window when something changed. */
       refresh: () => {
         restorePlus().catch(() => null); // a new sign-in: the account's Hammer+ comes with it

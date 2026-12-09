@@ -259,6 +259,7 @@ function mock() {
     plus.active
       ? { active: true, until: UNTIL, account: { id: 'acc1', name: 'HammerGracz' }, reason: 'ok', text: 'Hammer+ jest aktywny do 11 grudnia 2026 na koncie HammerGracz.', configured: true, hasCode: true, codeId: 'a1b2c3d4e5f60718', selected: { id: 'acc1', name: 'HammerGracz' } }
       : { active: false, until: plus.why === 'expired' ? UNTIL - 38 * 86400 : 0, account: plus.why === 'wrong-account' ? { id: 'acc2', name: 'Kowal' } : plus.why === 'expired' ? { id: 'acc1', name: 'HammerGracz' } : null, reason: plus.why ?? 'none', text: WHY[plus.why ?? 'none'], configured: true, hasCode: Boolean(plus.why), codeId: plus.why ? 'a1b2c3d4e5f60718' : null, selected: { id: 'acc1', name: 'HammerGracz' } };
+  window.__plusStatus = () => plusStatus();
   window.__plus = (active, why = null) => {
     Object.assign(plus, { active, why });
     window.__emit('plus:status', plusStatus());
@@ -957,8 +958,6 @@ function mock() {
         return plusStatus();
       },
       remove: async () => (Object.assign(plus, { active: false, why: null }), plusStatus()),
-      // „Przywróć z konta”: Hammer+ belongs to the Minecraft account – the shop hands its code back.
-      restore: async () => (await wait(500), Object.assign(plus, { active: true, why: null }), { restored: true, status: plusStatus(), text: 'Hammer+ wrócił z Twojego konta HammerGracz – działa do 11 grudnia 2026.' }),
       paste: async () => 'HP1.eyJpZCI6ImExYjJjM2Q0ZTVmNjA3MTgiLCJtYyI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwiZXhwIjoxNzk3MDczMjAwLCJpYXQiOjE3OTQ0ODEyMDB9.pX9mK2vQ7LwT4zRb8NcY1sHd6EfJ3uGa0oIhVtWqBnMxCkDlSyUjZeFrPgAi5T-_w8Q2',
       capes: async () => capeState(),
       setCape: async (id) => (await wait(150), (plus.cape = id ?? ''), id && (plus.capeOn = true), { ...capeState(), shared: false, note: 'Inni gracze zobaczą ją, gdy serwer Hammer Launcher będzie dostępny.' }),
@@ -1517,7 +1516,7 @@ async function main() {
         const v = view.getBoundingClientRect();
         if (r.right > v.right + 1 || r.left < v.left - 1) out.push(`karta wystaje poza stronę (${el.querySelector('h2,h1')?.textContent ?? '?'})`);
       }
-      for (const el of document.querySelectorAll('#view .set-row .ctl, #view .cloud-acts, #view .code-row, #view .plus-acts, #view .plus-restore .btn')) {
+      for (const el of document.querySelectorAll('#view .set-row .ctl, #view .cloud-acts, #view .code-row, #view .plus-acts')) {
         const card = el.closest('.card, .plus-hero').getBoundingClientRect();
         const r = el.getBoundingClientRect();
         if (r.right > card.right - 4 || r.left < card.left + 4) out.push(`kontrolka wystaje poza kartę (${el.closest('.set-row')?.querySelector('b')?.firstChild?.textContent ?? el.className})`);
@@ -1549,20 +1548,16 @@ async function main() {
   await page.evaluate(() => window.__plus(false, 'expired'));
   await shot('43-hammerplus-wygasl');
   await page.evaluate(() => window.__plus(false));
-  // Hammer+ belongs to the Minecraft account: on a second computer it comes back by itself – or with „Przywróć z konta”.
-  await count('.plus-restore', 1);
-  await viewTop('h2', 'Mam kod');
-  await shot('43b-hammerplus-przywroc-z-konta');
-  await fits('Przywróć z konta');
-  await small('43c-hammerplus-przywroc-z-konta-male-okno', async () => {
-    await viewTop('h2', 'Mam kod');
-    await fits('Przywróć z konta, małe okno');
+  // Hammer+ belongs to the Minecraft account: on a second computer it comes back by itself after signing in – nothing to
+  // click, only a short note (services → restorePlus tells the window 'plus:restored').
+  await page.evaluate(() => {
+    window.__plus(true);
+    window.__emit('plus:restored', window.__plusStatus());
   });
-  await page.locator('.plus-restore button', { hasText: 'Przywróć z konta' }).click();
-  await page.waitForSelector('.tb-plus.on', { timeout: 5000 }).catch(() => null); // the shop answers after a moment
+  await page.waitForSelector('.tb-plus.on', { timeout: 5000 }).catch(() => null);
   await count('.tb-plus.on', 1);
-  await count('.plus-restore', 0);
-  await shot('43d-hammerplus-wrocil-z-konta');
+  await page.waitForTimeout(400);
+  await shot('43b-hammerplus-wrocil-sam-z-konta');
   await noToasts();
   await page.evaluate(() => window.__plus(false));
   await count('.tb-plus.on', 0);

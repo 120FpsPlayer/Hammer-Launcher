@@ -654,17 +654,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .plus-page .set-row{flex-direction:column;align-items:flex-start;gap:10px}
 .plus-page .set-row .ctl{justify-content:flex-start}
 .code-row{display:flex;gap:8px}
-/* „Przywróć z konta”: Hammer+ belongs to the Minecraft account – a warm gold strip above the code field */
-.plus-restore{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 12px;padding:12px 14px;border-radius:var(--r2);border:1px solid rgba(var(--gold-glow),.35);background:radial-gradient(120% 140% at 0% 0%,rgba(var(--gold-glow),.14),transparent 60%),var(--bg2);box-shadow:inset 0 1px rgba(255,255,255,.04),0 0 18px rgba(var(--gold-glow),.07);overflow:hidden}
-.plus-restore::after{content:"";position:absolute;inset:0 auto 0 -40%;width:40%;background:linear-gradient(100deg,transparent,rgba(var(--gold-glow),.10),transparent);animation:plusRestoreShine 5.5s ease-in-out infinite;pointer-events:none}
-.plus-restore>div{min-width:0}
-.plus-restore>.grow{flex:1 1 220px}
-.plus-restore b{display:block;font-size:13.5px;color:var(--gold2)}
-.plus-restore p{color:var(--muted);font-size:12.5px;margin-top:2px}
-.plus-restore-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--gold);background:rgba(var(--gold-glow),.14);box-shadow:0 0 12px rgba(var(--gold-glow),.22)}
-.plus-restore .btn{flex:none;white-space:nowrap}
-@keyframes plusRestoreShine{0%,55%{transform:translateX(0)}100%{transform:translateX(360%)}}
-@media (prefers-reduced-motion:reduce){.plus-restore::after{animation:none;display:none}}
 .input.code{flex:1;min-width:0;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
 .cloud-note{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:9px 11px;border-radius:var(--r2);background:rgba(124,196,255,.07);border:1px solid rgba(124,196,255,.22);color:var(--muted);font-size:12.5px}
 .cloud-note svg.i{color:var(--info);margin-top:3px}
