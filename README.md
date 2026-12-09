@@ -135,7 +135,7 @@ More at **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus)**
 
 ### Discord and Website
 
- - Our Website and Discord is for now only available in Polish. Altought the version for Launcher and Client is available for English users.
+ - Our Website and Discord is for now only available in Polish. Altought the version for Launcher and Client is available for English users!
 
 ### 📄 License
 
