@@ -53,6 +53,8 @@ AI panel („Jarvis”) begins with nothing else.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).
+  The **partners' member counts** („9 osób na serwerze Discord” on each partner's card) are asked again every two hours
+  and the card edited in place (`partners.refreshCounts`); the website's „Partnerzy” page follows.
 - Look: the owner likes the rich, detailed look with „aura” – glows, embers, gradients, the gold credit. A flat,
   stripped-down redesign was tried and he rejected it („wcześniej te detale były lepsze”). Never remove details to make
   something look less AI-made; add polish instead.

@@ -315,6 +315,38 @@ test('a Discord partnership: the invite is checked, a read-only channel under PA
   assert.equal(guild.channels.cache.has(ch.id), false);
 });
 
+test('every two hours the member count is asked again: the card is edited in place (the same message), the page follows; a dead invite changes nothing', async () => {
+  assert.equal(partners.REFRESH_MS, 2 * 3600_000);
+  const res = await add(discordPartner());
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const p = partners.list(guild.id)[0];
+  const ch = guild.channels.cache.get(p.discord.channelId);
+  const id = ch.messageList[0].id;
+  const again = (fields) => addRemoteInvite({ code: p.discord.code, guildId: p.discord.guildId, name: 'Kraina Craftu', icon: 'https://cdn.discordapp.com/icons/9/kraina.png', ...fields });
+  // Nothing changed: nothing is edited.
+  assert.deepEqual(await partners.refreshCounts(guild), { checked: 1, updated: 0 });
+  // People joined: the same card now says so.
+  again({ members: 1600 });
+  assert.deepEqual(await partners.refreshCounts(guild), { checked: 1, updated: 1 });
+  assert.equal(p.discord.memberCount, 1600);
+  assert.equal(ch.messageList.length, 1, 'no new post');
+  assert.equal(ch.messageList[0].id, id, 'the same message, edited');
+  assert.match(textOf(ch.messageList[0].body), /\*\*1600 osób\*\* na serwerze Discord/);
+  assert.equal(partners.publicList(guild.id)[0].members, 1600, 'the „Partnerzy” page reads the same number');
+  // Discord down, or the invite gone: the last number stays until the next round.
+  again({ members: 1700, fail: Object.assign(new Error('Service Unavailable'), { status: 503 }) });
+  assert.deepEqual(await partners.refreshCounts(guild), { checked: 0, updated: 0 });
+  assert.equal(p.discord.memberCount, 1600);
+  again({ members: 1700, fail: Object.assign(new Error('Unknown Invite'), { status: 404, code: 10006 }) });
+  assert.deepEqual(await partners.refreshCounts(guild), { checked: 0, updated: 0 });
+  // The card deleted by hand: the number is kept anyway (the next save in the panel puts the card back).
+  again({ members: 1800 });
+  ch.messageList.length = 0;
+  assert.deepEqual(await partners.refreshCounts(guild), { checked: 1, updated: 0 });
+  assert.equal(p.discord.memberCount, 1800);
+  await cleanUp();
+});
+
 test('a bad invite is said in Polish – and nothing is made: a link that is no invite, a dead one, a temporary one, our own, Discord down', async () => {
   const channels = guild.channels.cache.size;
   const tryInvite = (invite) => add(discordPartner({ invite }));

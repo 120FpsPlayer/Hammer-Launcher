@@ -7,7 +7,8 @@
  *
  *   discord     the invite is checked with Discord (the server's name, icon and member count come from it) and the
  *               partner gets a read-only channel of its own under 🤝 PARTNERSTWA, with a card: who they are, how many
- *               people, „Dołącz do serwera” – and, for both, the Minecraft address
+ *               people, „Dołącz do serwera” – and, for both, the Minecraft address. The member count is asked again
+ *               every two hours and the card edited in place (refreshCounts)
  *   minecraft   the server goes on the launcher's featured list (src/features/featured.js – its checks, plus the tag
  *               „partner”), so Hammer Launcher shows it under „Polecane serwery” (the website's API reads that list live)
  *   both        both of the above
@@ -38,6 +39,7 @@ const logos = require('../lib/partnerLogo');
 const { COLORS, e, ce } = require('../lib/theme');
 const { UserError, truncate, ts } = require('../lib/utils');
 const { container, text, divider, header, linkBtn, row, v2, channelUrl } = require('../lib/v2');
+const hooks = require('../lib/hooks');
 const featured = require('./featured');
 const streamers = require('./streamers');
 
@@ -497,6 +499,59 @@ const publicList = (guildId) =>
   }));
 
 /** For the tab: is the server ready, where things go, how much room there is. */
+// ───────────── Fresh numbers on the cards ─────────────
+const REFRESH_MS = 2 * 3600_000; // how often the partners' member counts are asked again
+const FIRST_REFRESH_MS = 5 * 60_000; // the first round, a while after start
+/**
+ * How many people each partner's Discord server has now – and its name and icon – asked again through its invite (people
+ * join every day: „9 osób” must not stay „9 osób” for months). A card whose numbers changed is edited in place: the same
+ * message, no new post, the channel left alone. The website's „Partnerzy” page and the panel read the same numbers. A
+ * dead invite or Discord not answering changes nothing – the last numbers stay until the next round. → { checked, updated }
+ */
+async function refreshCounts(guild) {
+  const result = { checked: 0, updated: 0 };
+  let changed = false;
+  for (const p of [...list(guild.id)]) {
+    if (!p.discord?.code) continue;
+    const invite = await resolveInvite(guild, p.discord.code).catch(() => null);
+    if (!invite || invite.guildId !== p.discord.guildId) continue; // gone, temporary now, or another server – the panel says it at the next save
+    result.checked += 1;
+    const fresh = { memberCount: invite.memberCount ?? p.discord.memberCount, guildName: invite.guildName, guildIcon: invite.guildIcon ?? p.discord.guildIcon };
+    if (fresh.memberCount === p.discord.memberCount && fresh.guildName === p.discord.guildName && fresh.guildIcon === p.discord.guildIcon) continue;
+    Object.assign(p.discord, fresh);
+    changed = true;
+    const channel = guild.channels.cache.get(p.discord.channelId ?? '');
+    const message = channel?.messages && p.discord.messageId ? await channel.messages.fetch(p.discord.messageId).catch(() => null) : null;
+    if (!message) continue; // the card was deleted by hand – the next save in the panel puts it back
+    const edited = await message.edit(panels.forEdit(card(guild, p))).then(() => true, (err) => (console.warn(`🤝 Partnerzy: nie udało się odświeżyć karty ${p.name}:`, err?.message ?? err), false));
+    if (edited) result.updated += 1;
+  }
+  if (changed) db.save();
+  return result;
+}
+
+let refreshTimer = null;
+let refreshing = false;
+async function refreshAll(client) {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    for (const guild of client?.guilds?.cache?.values?.() ?? []) {
+      if (!db.guild(guild.id).partners?.length) continue;
+      await refreshCounts(guild).catch((err) => console.warn('🤝 Partnerzy – odświeżanie liczby osób:', err?.message ?? err));
+    }
+  } finally {
+    refreshing = false;
+  }
+}
+
+hooks.on('ready', (client) => {
+  if (!require('../lib/profile').launcher || refreshTimer) return;
+  setTimeout(() => refreshAll(client), FIRST_REFRESH_MS).unref?.();
+  refreshTimer = setInterval(() => refreshAll(client), REFRESH_MS);
+  refreshTimer.unref?.();
+});
+
 function status(guild) {
   const category = guild ? guild.channels.cache.get(db.build(guild.id)?.categories?.[CATEGORY] ?? '') : null;
   return {
@@ -515,5 +570,5 @@ function status(guild) {
 module.exports = {
   KINDS, KIND_LABELS, MAX_PARTNERS, LIMITS, CATEGORY, PARTNER_TAG,
   list, find, parseInvite, resolveInvite, fieldsOf, versionRange, versionText, kindLabel, channelName, card, ensureCategory,
-  add, update, remove, announce, panelList, panelRow, publicList, status, dropLogo: (name) => logos.remove(name),
+  add, update, remove, announce, panelList, panelRow, publicList, status, refreshCounts, REFRESH_MS, dropLogo: (name) => logos.remove(name),
 };
