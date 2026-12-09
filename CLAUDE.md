@@ -65,16 +65,17 @@ AI panel („Jarvis”) begins with nothing else.
   [link](https://…), lists): it works on the card and in the announcement, the website shows the same formatting, the
   launcher and the channel topic get the words without the markers (`src/lib/discordMarkdown.js`); cards drawn before
   are drawn again once by the next refresh round (`CARD_LOOK`).
-- **License: all rights reserved** (the owner's decision, 9 December – „nie możesz w ogóle kopiować ani używać kodu”;
-  MIT was tried for a few hours and dropped). `LICENSE.md` (Polish, then English): the code is public for viewing
-  only – no copying, use, changes, builds or distribution; ideas may inspire, code may not be taken. `TRADEMARKS.md`
-  (Polish, then English): the Hammer names, the logo, impersonation, Hammer+ resale, official builds – no „what is
-  allowed” list (the owner removed it). `package.json` files say `UNLICENSED`, `fabric.mod.json` `All-Rights-Reserved`.
-  Never write „MIT” or „open source” about the project again. Not open source → SignPath Foundation is out (its
-  `/code-signing` page was removed); for a signed installer only Microsoft Store or a paid certificate remain.
-  `README.md`, `LICENSE.md` and `TRADEMARKS.md` are on `main` too; for those files the owner said „nie musisz się mnie
-  pytać” – keep them on `main` equal to this branch. Any other push to `main` needs his explicit OK. Commit titles and
-  descriptions on `main` are written „Polski / English”.
+- **License: GNU GPL v3.0 (`GPL-3.0-only`)**, the owner's choice on 9 December (after MIT and „all rights reserved”
+  were tried the same day): copying only with the author named and the whole source of the copy public under the same
+  licence, no closed copies, and SignPath Foundation stays possible. `LICENSE` is the exact official GPL-3.0 text – never
+  edit it (GitHub reads it as GPL-3.0). `LICENCJA.md` is the summary (Polish, then English). `TRADEMARKS.md` (Polish,
+  then English) holds the extra terms under GPL §7 – names, logo, impersonation, marking changed versions, Hammer+,
+  official builds; no „what is allowed” list (the owner removed it), and nothing there may forbid changing the code
+  itself (GPL §10). `package.json` files and `fabric.mod.json` say `GPL-3.0-only`. The `/code-signing` page (SignPath
+  wording) is on the site again; its Status line says the application is pending. `README.md`, `LICENSE`,
+  `LICENCJA.md` and `TRADEMARKS.md` are on `main` too; for those files the owner said „nie musisz się mnie pytać” – keep
+  them on `main` equal to this branch. Any other push to `main` needs his explicit OK. Commit titles and descriptions
+  on `main` are written „Polski / English”.
 - Look: the owner likes the rich, detailed look with „aura” – glows, embers, gradients, the gold credit. A flat,
   stripped-down redesign was tried and he rejected it („wcześniej te detale były lepsze”). Never remove details to make
   something look less AI-made; add polish instead.

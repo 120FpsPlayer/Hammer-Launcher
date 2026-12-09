@@ -50,6 +50,7 @@ const SITE = [
   ['/status', 'Status usług – Hammer Launcher', /Status usług/],
   ['/regulamin', 'Regulamin – Hammer Launcher', /Regulamin/],
   ['/prywatnosc', 'Polityka prywatności – Hammer Launcher', /Polityka prywatności/],
+  ['/code-signing', 'Code signing policy – Hammer Launcher', /Code signing policy/],
 ];
 
 let fakes;
@@ -194,6 +195,23 @@ test('TikTok (config.brand.tiktok): the phone menu, the footer, the contact and 
     } finally {
       config.brand.tiktok = TT;
     }
+  }
+});
+
+test('Code signing policy: SignPath Foundation\'s required words, the team roles and the privacy policy – linked from every page\'s footer', async () => {
+  const html = (await call('GET', '/code-signing')).body;
+  // SignPath Foundation's conditions: this exact sentence with both links, the roles with their members, a privacy policy link.
+  assert.ok(html.includes('Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>'), 'the attribution, word for word');
+  assert.match(html, /<b>Committers and reviewers:<\/b> <a href="https:\/\/github\.com\/120FpsPlayer">120FpsPlayer<\/a>/);
+  assert.match(html, /<b>Approvers:<\/b> <a href="https:\/\/github\.com\/120FpsPlayer">120FpsPlayer<\/a>/);
+  assert.match(html, /<a href="\/prywatnosc">privacy policy<\/a>/);
+  assert.match(html, /<a href="\/prywatnosc">Polityka prywatności<\/a>/);
+  assert.match(html, /href="https:\/\/github\.com\/120FpsPlayer\/Hammer-Launcher"/, 'the source repository');
+  assert.match(html, /<article class="legal-part reveal" id="en" lang="en">/, 'the English part for SignPath\'s reviewers');
+  // „Code signing policy” on the home page and the download / release pages: the footer link on every page.
+  for (const [address] of SITE) {
+    const page = (await call('GET', address)).body;
+    assert.match(page, /<a href="\/code-signing"[^>]*>Code signing policy<\/a>/, `${address}: the footer link`);
   }
 });
 
