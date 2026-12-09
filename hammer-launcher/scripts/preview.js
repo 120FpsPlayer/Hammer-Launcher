@@ -1559,6 +1559,7 @@ async function main() {
     await fits('Przywróć z konta, małe okno');
   });
   await page.locator('.plus-restore button', { hasText: 'Przywróć z konta' }).click();
+  await page.waitForSelector('.tb-plus.on', { timeout: 5000 }).catch(() => null); // the shop answers after a moment
   await count('.tb-plus.on', 1);
   await count('.plus-restore', 0);
   await shot('43d-hammerplus-wrocil-z-konta');
