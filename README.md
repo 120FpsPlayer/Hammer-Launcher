@@ -34,7 +34,7 @@
 3. Kliknij **GRAJ** – launcher sam pobierze grę, Javę i mody.
 
 > **Potrzebujesz:** Windows 10 lub 11 i konta Microsoft z **kupionym Minecraft: Java Edition**.
-> Launcher **nie ma** kont offline („non-premium”) – i to celowo.
+> Launcher **nie ma** kont offline („non-premium”) – i to celowo, nie popieramy wersji non-premium.
 
 ### ✨ Co potrafi
 
