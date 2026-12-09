@@ -161,20 +161,29 @@ function runningUntil(guildId, mc, now = Date.now()) {
 
 /**
  * The code that runs longest for the account, when it runs longer than `haveExp` (the code the launcher holds; 0 =
- * never) → { code (null: nothing longer), exp, until (runningUntil) } | null (no key). Nothing new is issued: the code is rebuilt from what was written down when it
- * was issued (same id, account, times and key give the very same code – the one from the DM), so the launcher can
- * pick up a renewal or a referral reward by itself.
+ * never; null = it holds none – a launcher on another computer signed in with the account, see src/web/launcher.js →
+ * GET plus with X-Minecraft-Token) → { code (null: nothing longer), exp, until (runningUntil) } | null (no key).
+ * Nothing new is issued: the code is rebuilt from what was written down when it was issued (same id, account, times
+ * and key give the very same code – the one from the DM), or from a code a launcher reported holding (plusHeld keeps
+ * its id and times – a code issued elsewhere with the same key), so the launcher can pick up a renewal, a referral
+ * reward or the account's Hammer+ on a new computer by itself.
  */
 function freshCode(guildId, mc, haveExp, now = Date.now()) {
-  if (!plus.ready() || typeof mc !== 'string' || !Number.isInteger(haveExp)) return null;
-  const live = codes(guildId).filter((c) => c.mc === mc && !expired(c.exp, now) && Number.isInteger(c.at));
+  const have = haveExp === null ? -1 : haveExp;
+  if (!plus.ready() || typeof mc !== 'string' || !Number.isInteger(have)) return null;
+  const issued = codes(guildId)
+    .filter((c) => c.mc === mc && !expired(c.exp, now) && Number.isInteger(c.at))
+    .map((c) => ({ id: c.id, exp: c.exp, iat: Math.floor(c.at / 1000) }));
+  const reported = Object.entries(held(guildId))
+    .filter(([id, h]) => h.mc === mc && !expired(h.exp, now) && Number.isInteger(h.iat) && /^[0-9a-f]{16}$/.test(id))
+    .map(([id, h]) => ({ id, exp: h.exp, iat: h.iat }));
+  const live = [...issued, ...reported];
   const best = live.find((c) => c.exp === 0) ?? live.sort((a, b) => b.exp - a.exp)[0];
-  const none = { code: null, exp: null, until: runningUntil(guildId, mc, now) };
-  if (!best || haveExp === 0 || (best.exp !== 0 && best.exp <= haveExp)) return none;
-  const iat = Math.floor(best.at / 1000);
-  const days = best.exp === 0 ? 0 : Math.round((best.exp - iat) / 86_400);
+  const none = { code: null, exp: null, until: runningUntil(guildId, mc, now) ?? (best ? best.exp : null) };
+  if (!best || have === 0 || (best.exp !== 0 && best.exp <= have)) return none;
+  const days = best.exp === 0 ? 0 : Math.round((best.exp - best.iat) / 86_400);
   try {
-    const code = plus.issue({ mc, days, now: best.at, id: best.id });
+    const code = plus.issue({ mc, days, now: best.iat * 1000, id: best.id });
     if (plus.verify(code, { now }).exp !== best.exp) return none; // written down differently than it was issued – never guess
     return { ...none, code, exp: best.exp };
   } catch {
@@ -190,7 +199,8 @@ function freshCode(guildId, mc, haveExp, now = Date.now()) {
  * launcher – also for a code handed out by the team without a Discord account, and for one this server did not write
  * down (issued elsewhere with the same key: the launcher's report carries the signed code).
  *
- *   db.guild(id).plusHeld = { "<code id>": { mc, exp (unix s, 0 = never), discord (user ID | null), at, seen (ms) } }
+ *   db.guild(id).plusHeld = { "<code id>": { mc, exp (unix s, 0 = never), iat (unix s – the code can be signed again
+ *   for its account on another computer, see freshCode), discord (user ID | null), at, seen (ms) } }
  *   a record of plusCodes gets removedAt (ms) when its account's code was removed from a launcher – that account's
  *   Hammer+ then gives nobody the role (the buyer's and the profile link's either) until a code of it is reported held
  *   again, or a new one is issued for it.
@@ -213,14 +223,14 @@ const stale = (h, now = Date.now()) => !Number.isFinite(h?.seen) || now - h.seen
  * is signed in to `discord` (a user ID, or null – no Discord app found). → { previous (the Discord ID this code gave the
  * role to before, when another one), discord }. Clears removedAt of the account's records: Hammer+ is back in a launcher.
  */
-function hold(guildId, { id, mc, exp }, discord, now = Date.now()) {
+function hold(guildId, { id, mc, exp, iat }, discord, now = Date.now()) {
   if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(String(mc)) || !Number.isInteger(exp)) throw new UserError('Nieprawidłowy kod Hammer+.');
   const who = DISCORD_ID.test(String(discord ?? '')) ? String(discord) : null;
   const list = held(guildId);
   const before = list[id] ?? null;
   // Pruned here, not by a timer: ended codes, then the longest unseen, when there are too many.
   for (const [key, h] of Object.entries(list)) if (expired(h.exp, now)) delete list[key];
-  list[id] = { mc, exp, discord: who, at: before?.at ?? now, seen: now };
+  list[id] = { mc, exp, ...(Number.isSafeInteger(iat) && iat >= 0 && { iat }), discord: who, at: before?.at ?? now, seen: now };
   const keys = Object.keys(list);
   if (keys.length > HELD_MAX) keys.sort((a, b) => list[a].seen - list[b].seen).slice(0, keys.length - HELD_MAX).forEach((k) => delete list[k]);
   for (const c of codes(guildId)) if (c.mc === mc && c.removedAt) delete c.removedAt;

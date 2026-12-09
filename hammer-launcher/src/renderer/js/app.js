@@ -139,10 +139,21 @@
   /** A longer Hammer+ code (a renewal or a referral reward) is picked up from the shop by itself. */
   async function refreshPlus() {
     const res = await api.plus.renew?.().catch(() => null);
-    if (!res?.renewed || !res.status?.active) return;
+    if (!(res?.renewed || res?.restored) || !res.status?.active) return;
     await setPlus(res.status);
+    if (res.restored) return void plusRestored(res.status);
     toast('ok', res.status.until ? `Hammer+ przedłużony – działa do ${HS.fmt.date(res.status.until * 1000)}.` : 'Hammer+ przedłużony – działa teraz bezterminowo.', 7000);
   }
+  /** Hammer+ belongs to the Minecraft account: on this computer it came back from the shop by itself (services → restorePlus). */
+  function plusRestored(st) {
+    const who = st.account?.name ?? '';
+    toast('ok', st.until ? `Hammer+ wrócił z Twojego konta ${who} – działa do ${HS.fmt.date(st.until * 1000)}.` : `Hammer+ wrócił z Twojego konta ${who} – działa bezterminowo.`, 8000);
+  }
+  HS.plusRestored = plusRestored;
+  api.on('plus:restored', async (st) => {
+    await setPlus(st);
+    plusRestored(st);
+  });
   HS.refreshPlus = refreshPlus;
   setTimeout(refreshPlus, 15_000);
   setInterval(refreshPlus, 6 * 3600_000);

@@ -214,6 +214,18 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
   }
 
   /**
+   * The account's Hammer+ for a launcher that holds no code for it (another computer, a fresh install): the account
+   * proves itself with its own Minecraft sign-in, and the shop answers with the code that runs longest for it – the very
+   * code from the bot's DM – or null when the account has no Hammer+. → { code, until } | null (refused).
+   */
+  async function accountPlus(minecraftToken) {
+    const { status, body } = await call('GET', '/plus', null, null, { open: true, missing: true, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
+    if (status === 401 && /^Brak kodu/.test(String(body.error ?? ''))) throw offline(status); // a shop from before this route
+    if (status !== 200) throw refusal(status, body, 'Nie udało się sprawdzić Hammer+ na koncie');
+    return { code: typeof body.code === 'string' ? body.code.slice(0, 1000) : null, until: Number.isInteger(body.until) ? body.until : null };
+  }
+
+  /**
    * The 💎 Hammer+ role on our Discord: this running code is in the launcher, and `discord` (a user ID, or null) is the
    * account of the Discord app on this computer. → { role: 'added' | 'kept' | 'not-member' | 'none' | 'failed' |
    * 'no-discord' | 'offline', until } | null (refused: an old shop without the route, a code it does not take).
@@ -281,7 +293,7 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
   /** A refused community call as the error to show – the website's own text when it sent one. */
   const communityError = (status, body) => refusal(status, body, 'Strona Hammer Launchera nie przyjęła tego');
 
-  return { base, getCloud, putCloud, putCape, putFreeCape, codeItems, itemPicture, getFeatured, getNews, freshPlus, plusHolder, plusRelease, putPlaying, welcome, communitySession, community, communityPublic, communityError };
+  return { base, getCloud, putCloud, putCape, putFreeCape, codeItems, itemPicture, getFeatured, getNews, freshPlus, accountPlus, plusHolder, plusRelease, putPlaying, welcome, communitySession, community, communityPublic, communityError };
 }
 
 module.exports = { createShopApi, apiBase, ShopError, OFFLINE_NOTE, MAX_BODY };

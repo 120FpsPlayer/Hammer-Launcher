@@ -143,7 +143,9 @@ test('activate: refusals in Polish; one code per account – the one that lasts 
   state.selected = KOWAL;
   assert.equal(plus.status().active, true);
   assert.equal(plus.remove().reason, 'none');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { codes: [] });
+  // Both accounts' codes were removed by hand: their Hammer+ is not brought back from the shop by itself (restorePlus).
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { codes: [], removed: [KOWAL.id.replace(/-/g, ''), GRACZ.id] });
+  assert.equal(plus.removedByHand(GRACZ.id), true);
 
   // Nobody signed in → the code cannot be tied to an account.
   state.selected = null;

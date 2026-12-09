@@ -11,7 +11,10 @@
  * The launcher checks a code by itself, without the network, with the public key from launcher.config.json
  * ("plusPublicKey"). A code counts when the signature is right, it has not expired and it was issued for the
  * selected Microsoft account. Codes live in plus.json in the launcher folder – one per Minecraft account, so
- * switching accounts switches Hammer+ with it. No Electron here.
+ * switching accounts switches Hammer+ with it. Hammer+ belongs to the account, not the computer: a launcher that
+ * holds no code for the selected account gets it back from the shop by itself (services → restorePlus), except for
+ * an account whose code was removed here by hand (plus.json "removed") – until it is pasted or restored again.
+ * No Electron here.
  */
 
 const crypto = require('node:crypto');
@@ -100,11 +103,17 @@ const HOW = 'Kod dostaniesz po zakupie na stronie – e-mailem i w wiadomości o
  */
 function createPlus({ file, publicKey: keyText = '', selected = () => null, accounts = () => [], now = () => Date.now() }) {
   const key = publicKey(keyText);
+  const read = () => readJson(file, {}) ?? {};
   const load = () => {
-    const list = readJson(file, {})?.codes;
+    const list = read().codes;
     return Array.isArray(list) ? list.filter((c) => typeof c === 'string').slice(0, MAX_CODES) : [];
   };
-  const save = (codes) => writeJson(file, { codes: codes.slice(0, MAX_CODES) });
+  /** The accounts whose code was removed here by hand – their Hammer+ is not brought back from the shop by itself. */
+  const removedHere = () => {
+    const list = read().removed;
+    return Array.isArray(list) ? list.filter((mc) => typeof mc === 'string' && /^[0-9a-f]{32}$/.test(mc)).slice(0, MAX_CODES) : [];
+  };
+  const save = (codes, removed = removedHere()) => writeJson(file, { codes: codes.slice(0, MAX_CODES), ...(removed.length ? { removed: removed.slice(0, MAX_CODES) } : {}) });
   const nameOf = (mc) => accounts().find((a) => cleanUuid(a.id) === mc)?.name ?? null;
 
   /** The stored codes that carry the shop's signature, the one that lasts longest first. */
@@ -171,7 +180,7 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
     // One code per account – the one that lasts longest, so pasting an older code by mistake takes nothing away.
     const codes = load();
     const best = [code, ...codes.map(parseCode).filter((c) => c?.mc === code.mc && signedBy(c, key))].sort(longestFirst)[0];
-    save([best.code, ...codes.filter((c) => parseCode(c)?.mc !== code.mc)]);
+    save([best.code, ...codes.filter((c) => parseCode(c)?.mc !== code.mc)], removedHere().filter((mc) => mc !== code.mc));
     return status();
   }
 
@@ -180,7 +189,8 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
     const st = status();
     const codes = load();
     const mc = st.account ? cleanUuid(st.account.id) : null;
-    save(st.reason === 'invalid' || !mc ? codes.filter((c) => signedBy(parseCode(c), key)) : codes.filter((c) => parseCode(c)?.mc !== mc));
+    if (st.reason === 'invalid' || !mc) save(codes.filter((c) => signedBy(parseCode(c), key)));
+    else save(codes.filter((c) => parseCode(c)?.mc !== mc), [mc, ...removedHere().filter((m) => m !== mc)]);
     return status();
   }
 
@@ -228,7 +238,29 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
     return true;
   }
 
-  return { status, activate, remove, token, need, held, adopt, runs, configured: Boolean(key) };
+  /**
+   * Takes the selected account's code the shop handed back for its Minecraft sign-in (services → restorePlus: Hammer+
+   * belongs to the account, so a launcher on another computer gets it by itself). Only a genuine, running code of the
+   * selected account that lasts longer than the one stored for it; never for an account whose code was removed here by
+   * hand, unless `manual` („Przywróć z konta”). → true when it was stored.
+   */
+  function restore(text, { manual = false } = {}) {
+    const code = parseCode(text);
+    const me = selected();
+    if (!code || !me || code.mc !== cleanUuid(me.id) || !signedBy(code, key) || expired(code, now())) return false;
+    const removed = removedHere();
+    if (!manual && removed.includes(code.mc)) return false;
+    const codes = load();
+    const mine = codes.map(parseCode).filter((c) => c?.mc === code.mc && signedBy(c, key) && !expired(c, now())).sort(longestFirst);
+    if (mine.length && longestFirst(code, mine[0]) >= 0) return false;
+    save([code.code, ...codes.filter((c) => parseCode(c)?.mc !== code.mc)], removed.filter((mc) => mc !== code.mc));
+    return true;
+  }
+
+  /** Whether the account's code was removed here by hand (its Hammer+ is not brought back by itself). */
+  const removedByHand = (id) => removedHere().includes(cleanUuid(id));
+
+  return { status, activate, remove, token, need, held, adopt, restore, removedByHand, runs, configured: Boolean(key) };
 }
 
 module.exports = { createPlus, parseCode, verifyCode, publicKey, cleanUuid, PREFIX };

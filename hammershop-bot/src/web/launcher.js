@@ -82,6 +82,11 @@
  *
  * Hammer+ and the 💎 Hammer+ role on Discord (src/features/plusrole.js) – a launcher 1.0.3+ says what it holds:
  *
+ *   GET plus              Bearer (the code the launcher holds, also an expired one) → { code, until } – a longer code of
+ *                         that account (a renewal, a referral reward), or code null. Or, with no code, header
+ *                         X-Minecraft-Token = the account's own Minecraft sign-in (checked with Mojang, never stored):
+ *                         the account's running code – Hammer+ belongs to the account, so a launcher on another computer
+ *                         gets it by itself. Both answer the very code from the DM; nothing new is issued.
  *   PUT plus/holder       Bearer (a running code), { discord: "<Discord user ID>" | null } – this code is in the launcher
  *                         and the Discord app on that computer is signed in to that account (null: no Discord app
  *                         found). When the code is pasted, at start and every few hours. → { role, until } – role:
@@ -321,6 +326,23 @@ function plusRefresh(req, res, { send, fail, limited, freshCode }) {
   if (fresh?.code) store.seenPlus(payload.mc, fresh.exp); // the account's cape and cosmetics are shown again at once
   // The code typed in by hand is the newest one already (a renewal pasted from the e-mail): the cape stays visible for as long as it runs.
   else if (running) store.seenPlus(payload.mc, payload.exp);
+  return send(res, 200, { code: fresh?.code ?? null, until: fresh?.until ?? null }, { 'cache-control': 'no-store' });
+}
+
+/**
+ * GET plus with X-Minecraft-Token (no code) – "this account has Hammer+, but this launcher holds no code": Hammer+ belongs
+ * to the Minecraft account, so a launcher on another computer signed in with it gets the account's running code by
+ * itself. The account's own sign-in, checked with Mojang (never stored), proves whose it is; the answer is the code that
+ * runs longest for it, rebuilt from what was written down (hammerplus.freshCode) – the very code from the DM, nothing new
+ * is issued. → { code: "HP1.…" | null, until (unix seconds, 0 = never, null = none running) }
+ */
+async function accountPlus(req, res, minecraftToken, { send, fail, limited, freshCode }) {
+  if (limited(req, 'launcher-plus-account', 20)) return fail(res, 429, SLOW_DOWN);
+  if (!plus.ready()) return fail(res, 503, `Hammer+ nie jest jeszcze uruchomiony po stronie ${config.brand.name}. Spróbuj ponownie później.`);
+  if (minecraftToken.length > 4096) return fail(res, 400, 'Nieprawidłowe logowanie Minecraft.');
+  const mc = await minecraftAccount(minecraftToken);
+  const fresh = freshCode(mc, null);
+  if (fresh?.code) store.seenPlus(mc, fresh.exp); // the account's cape and cosmetics are shown again at once
   return send(res, 200, { code: fresh?.code ?? null, until: fresh?.until ?? null }, { 'cache-control': 'no-store' });
 }
 
@@ -720,6 +742,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   }
 
   // The launcher asks for a longer code of its account (a renewal or a referral reward was issued since) – see plusRefresh.
+  // A launcher without a code asks for its account's Hammer+ (another computer, the same account) – see accountPlus.
+  if (route === 'plus' && method === 'GET' && minecraftToken && !req.headers.authorization) return accountPlus(req, res, minecraftToken, { send, fail, limited, freshCode });
   if (route === 'plus' && method === 'GET') return plusRefresh(req, res, { send, fail, limited, freshCode });
   // The code the launcher holds (or just removed) – the 💎 Hammer+ role on Discord follows it.
   if (route === 'plus' || route === 'plus/holder') return plusHolder(req, res, method, { send, fail, limited, hold: plusHold, release: plusRelease });

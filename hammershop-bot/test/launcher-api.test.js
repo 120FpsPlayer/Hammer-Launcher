@@ -760,6 +760,46 @@ test('PUT plus/holder and DELETE plus: the launcher says which code it holds –
   assert.equal((await call('DELETE', '/api/launcher/plus', { code: old })).status, 200);
 });
 
+test('GET plus with the Minecraft sign-in: Hammer+ belongs to the account – a launcher on another computer gets its code by itself', async () => {
+  reset();
+  const hammerplus = require('../src/features/hammerplus');
+  const mc = account();
+  const other = account();
+  const tokens = { [`token-a-${mc}`]: mc, [`token-b-${other}`]: other };
+  launcher.setProfileFetch(async (url, init) => {
+    const who = tokens[init.headers.authorization.replace(/^Bearer /, '')];
+    if (!who) return new Response('{}', { status: 401 });
+    return new Response(JSON.stringify({ id: who, name: 'Drugi' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  });
+  const ask = (token) => call('GET', '/api/launcher/plus', { headers: { 'x-minecraft-token': token } });
+  try {
+    // No Hammer+ on the account: nothing to hand out.
+    assert.deepEqual((await ask(`token-a-${mc}`)).body, { code: null, until: null });
+    // Bought (written down) → the very code from the DM, for this account only.
+    const month = hammerplus.grantKnown(guild.id, { mc, nick: 'Drugi', days: 30 });
+    assert.deepEqual((await ask(`token-a-${mc}`)).body, { code: month.code, until: month.record.exp });
+    assert.equal((await ask(`token-b-${other}`)).body.code, null, 'another account never gets it');
+    isError(await ask('zly-token'), 401, /Mojang nie przyjął/);
+    // The longest one wins: forever beats a month.
+    const forever = hammerplus.grantKnown(guild.id, { mc, nick: 'Drugi', days: 0 });
+    assert.deepEqual((await ask(`token-a-${mc}`)).body, { code: forever.code, until: 0 });
+    // A code issued elsewhere with the same key (not written down here) that a launcher reported holding comes back too.
+    const elsewhere = plus.issue({ mc: other, days: 60 });
+    assert.equal((await call('PUT', '/api/launcher/plus/holder', { code: elsewhere, body: { discord: null } })).status, 200);
+    assert.equal((await ask(`token-b-${other}`)).body.code, elsewhere, 'signed again from what the launcher reported – the same code');
+    // A code that has run out is never handed out.
+    const clock = Date.now;
+    try {
+      Date.now = () => clock() + 61 * DAY;
+      assert.equal((await ask(`token-b-${other}`)).body.code, null);
+    } finally {
+      Date.now = clock;
+    }
+  } finally {
+    launcher.setProfileFetch(null);
+  }
+});
+
 test('GET plus: the launcher picks up a longer code of its account by itself – the very code from the DM, also with an expired one', async () => {
   reset();
   const hammerplus = require('../src/features/hammerplus');
