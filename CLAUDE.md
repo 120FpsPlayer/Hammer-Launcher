@@ -10,7 +10,7 @@ AI panel („Jarvis”) begins with nothing else.
 - He judges by results he can see: a screenshot, a finished video, a working page. Show it (screenshots at 1366 px and
   390 px wide for UI), do not just describe it.
 
-## What is in this repository (PRIVATE on GitHub – see the licence note below)
+## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
 - `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.3**, not published yet – the owner
   publishes it himself in a few days, after more changes; the version stays 1.0.3 until then; the BETA badge comes
   from `launcher.config.json` `channel: beta`, the version number itself stays plain). He wants new launcher versions
@@ -65,16 +65,18 @@ AI panel („Jarvis”) begins with nothing else.
   [link](https://…), lists): it works on the card and in the announcement, the website shows the same formatting, the
   launcher and the channel topic get the words without the markers (`src/lib/discordMarkdown.js`); cards drawn before
   are drawn again once by the next refresh round (`CARD_LOOK`).
-- **Private repository, all rights reserved** (the owner's decision, 9 December, after MIT and GPL were tried the same
-  day): the GitHub repository is to be private – only the owner and Claude Code see it. No `README.md`, `LICENSE`,
-  `LICENCJA.md` or `TRADEMARKS.md` in the root (removed on his request); `package.json` files say `UNLICENSED`,
-  `fabric.mod.json` `All-Rights-Reserved`. Not open source → SignPath Foundation is out and the `/code-signing` page is
-  gone; the owner plans a **paid code-signing certificate** soon. Until then the SmartScreen warning stays – players who
-  ask get the FAQ on `/pomoc` („Windows ostrzega mnie przy instalacji…”). A private repository needs the bot's
-  `GITHUB_TOKEN` (fine-grained, this repository only, „Contents” + „Actions” read-only) for „Wdróż”, the CI view and
-  „Pobierz instalator”; without it they stop. GitHub Free limits Actions minutes and artifact storage for private
-  repositories – keep CI artifacts small and short-lived. Any push to `main` needs his explicit OK. Commit titles and
-  descriptions on `main` are written „Polski / English”.
+- **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
+  private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
+  English): the code is public for viewing only – no copying, use, changes, builds or distribution; ideas may inspire,
+  code may not be taken. `TRADEMARKS.md` (Polish, then English): the Hammer names, the logo, impersonation, Hammer+
+  resale, official builds – no „what is allowed” list (the owner removed it). `package.json` files say `UNLICENSED`,
+  `fabric.mod.json` `All-Rights-Reserved`. Never call the project „MIT” or „open source”. Not open source → SignPath
+  Foundation is out and there is no `/code-signing` page; the owner plans a **paid code-signing certificate**. Until
+  then the SmartScreen warning stays – players who ask get the FAQ on `/pomoc` („Windows ostrzega mnie przy
+  instalacji…”). „Wdróż” works without `GITHUB_TOKEN` while the repository is public (with a token it goes through the
+  API – needed only if it ever becomes private). `README.md`, `LICENSE.md` and `TRADEMARKS.md` are on `main` too; for
+  those files the owner said „nie musisz się mnie pytać” – keep them on `main` equal to this branch. Any other push to
+  `main` needs his explicit OK. Commit titles and descriptions on `main` are written „Polski / English”.
 - Look: the owner likes the rich, detailed look with „aura” – glows, embers, gradients, the gold credit. A flat,
   stripped-down redesign was tried and he rejected it („wcześniej te detale były lepsze”). Never remove details to make
   something look less AI-made; add polish instead.
