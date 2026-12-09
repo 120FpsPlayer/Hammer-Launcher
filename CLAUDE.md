@@ -10,7 +10,7 @@ AI panel („Jarvis”) begins with nothing else.
 - He judges by results he can see: a screenshot, a finished video, a working page. Show it (screenshots at 1366 px and
   390 px wide for UI), do not just describe it.
 
-## What is in this repository (PUBLIC on GitHub)
+## What is in this repository (PRIVATE on GitHub – see the licence note below)
 - `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.3**, not published yet – the owner
   publishes it himself in a few days, after more changes; the version stays 1.0.3 until then; the BETA badge comes
   from `launcher.config.json` `channel: beta`, the version number itself stays plain). He wants new launcher versions
@@ -65,20 +65,16 @@ AI panel („Jarvis”) begins with nothing else.
   [link](https://…), lists): it works on the card and in the announcement, the website shows the same formatting, the
   launcher and the channel topic get the words without the markers (`src/lib/discordMarkdown.js`); cards drawn before
   are drawn again once by the next refresh round (`CARD_LOOK`).
-- **License: GNU GPL v3.0 (`GPL-3.0-only`)**, the owner's choice on 9 December (after MIT and „all rights reserved”
-  were tried the same day): copying only with the author named and the whole source of the copy public under the same
-  licence, no closed copies, and SignPath Foundation stays possible. `LICENSE` is the exact official GPL-3.0 text – never
-  edit it (GitHub reads it as GPL-3.0). `LICENCJA.md` is the summary (Polish, then English). `TRADEMARKS.md` (Polish,
-  then English) holds the extra terms under GPL §7 – names, logo, impersonation, marking changed versions, Hammer+,
-  official builds; no „what is allowed” list (the owner removed it), and nothing there may forbid changing the code
-  itself (GPL §10). `package.json` files and `fabric.mod.json` say `GPL-3.0-only`. The `/code-signing` page (SignPath
-  wording) is on the site again; its Status line says the application is pending. SignPath is **on hold** (owner,
-  9 December: the SmartScreen warning stays for now, he will sort it out later); the application also needs the whole
-  code on `main` (only after his explicit „wrzuć kod na main”), 2FA and a privacy note with an opt-out in the
-  installer. Players asking about the warning: the FAQ on `/pomoc` („Windows ostrzega mnie przy instalacji…”). `README.md`, `LICENSE`,
-  `LICENCJA.md` and `TRADEMARKS.md` are on `main` too; for those files the owner said „nie musisz się mnie pytać” – keep
-  them on `main` equal to this branch. Any other push to `main` needs his explicit OK. Commit titles and descriptions
-  on `main` are written „Polski / English”.
+- **Private repository, all rights reserved** (the owner's decision, 9 December, after MIT and GPL were tried the same
+  day): the GitHub repository is to be private – only the owner and Claude Code see it. No `README.md`, `LICENSE`,
+  `LICENCJA.md` or `TRADEMARKS.md` in the root (removed on his request); `package.json` files say `UNLICENSED`,
+  `fabric.mod.json` `All-Rights-Reserved`. Not open source → SignPath Foundation is out and the `/code-signing` page is
+  gone; the owner plans a **paid code-signing certificate** soon. Until then the SmartScreen warning stays – players who
+  ask get the FAQ on `/pomoc` („Windows ostrzega mnie przy instalacji…”). A private repository needs the bot's
+  `GITHUB_TOKEN` (fine-grained, this repository only, „Contents” + „Actions” read-only) for „Wdróż”, the CI view and
+  „Pobierz instalator”; without it they stop. GitHub Free limits Actions minutes and artifact storage for private
+  repositories – keep CI artifacts small and short-lived. Any push to `main` needs his explicit OK. Commit titles and
+  descriptions on `main` are written „Polski / English”.
 - Look: the owner likes the rich, detailed look with „aura” – glows, embers, gradients, the gold credit. A flat,
   stripped-down redesign was tried and he rejected it („wcześniej te detale były lepsze”). Never remove details to make
   something look less AI-made; add polish instead.

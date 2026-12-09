@@ -542,7 +542,7 @@
       box.hidden = false;
       ghBuilt = b.built && !b.built.error ? b.built : null;
       var info = $('gh-info');
-      if (!b.installer) info.textContent = 'wymaga GITHUB_TOKEN w .env bota (token tylko do odczytu „Actions”) – do tego czasu wgraj plik z komputera.';
+      if (!b.installer) info.textContent = 'wymaga GITHUB_TOKEN w .env bota (token tylko do odczytu „Contents” i „Actions”) – do tego czasu wgraj plik z komputera.';
       else if (b.built && b.built.error) info.textContent = 'GitHub: ' + b.built.error;
       else if (ghBuilt) info.textContent = 'zbudowany instalator: commit ' + ghBuilt.sha + ' · ' + when(ghBuilt.at) + (ghBuilt.size ? ' · ' + megabytes(ghBuilt.size) : '') + (b.release ? ' · na stronie: ' + b.release.version : '');
       else info.textContent = 'GitHub nie ma jeszcze instalatora dla tej gałęzi (albo wygasł po 90 dniach).';

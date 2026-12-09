@@ -6,7 +6,7 @@
  * Panel admina → Wersje launchera. Publishing stays a separate click (the release card).
  *
  * GitHub gives artifacts only with a token, even for a public repository: GITHUB_TOKEN in .env – a fine-grained token
- * with read-only access to this one repository's „Actions”. Without it the installer is uploaded in the panel as before.
+ * with read-only access to this one repository's „Contents” and „Actions” (Contents: the bot's own deploy, src/web/deploy.js). Without it the installer is uploaded in the panel as before.
  *
  * The artifact is a .zip: it is saved to data/deploy/, and only Hammer-Launcher-Setup-x.y.z.exe, its .blockmap and its
  * .sig (the owner's signature, when the repository has the secret UPDATE_SIGNING_KEY) are taken out of it (the central
@@ -37,9 +37,9 @@ const gh = (url, init = {}) =>
 
 /** The newest installer GitHub built for the branch → { id, size, at, sha, run } | null. */
 async function latest() {
-  if (!ready()) throw problem(409, 'Do pobierania z GitHuba potrzebny jest GITHUB_TOKEN w .env bota (token tylko do odczytu „Actions” tego repozytorium). Bez niego wgraj instalator w Panelu admina → Wersje launchera.');
+  if (!ready()) throw problem(409, 'Do pobierania z GitHuba potrzebny jest GITHUB_TOKEN w .env bota (token tylko do odczytu „Contents” i „Actions” tego repozytorium). Bez niego wgraj instalator w Panelu admina → Wersje launchera.');
   const res = await gh(`https://api.github.com/repos/${REPO()}/actions/artifacts?name=${NAME}&per_page=30`, { signal: AbortSignal.timeout(15_000) });
-  if (res.status === 401 || res.status === 403) throw problem(502, `GitHub odrzucił GITHUB_TOKEN (HTTP ${res.status}) – sprawdź, czy token ma dostęp do „Actions” (odczyt) repozytorium ${REPO()} i czy nie wygasł.`);
+  if (res.status === 401 || res.status === 403) throw problem(502, `GitHub odrzucił GITHUB_TOKEN (HTTP ${res.status}) – sprawdź, czy token ma odczyt „Contents” i „Actions” repozytorium ${REPO()} i czy nie wygasł.`);
   if (!res.ok) throw problem(502, `GitHub nie odpowiedział (HTTP ${res.status}).`);
   const body = await res.json();
   const list = (Array.isArray(body?.artifacts) ? body.artifacts : []).filter((a) => !a.expired && a.workflow_run?.head_branch === BRANCH());

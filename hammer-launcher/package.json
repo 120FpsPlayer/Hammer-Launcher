@@ -9,7 +9,7 @@
     "url": "https://hammerclient.com"
   },
   "homepage": "https://hammerclient.com",
-  "license": "GPL-3.0-only",
+  "license": "UNLICENSED",
   "private": true,
   "scripts": {
     "start": "electron .",

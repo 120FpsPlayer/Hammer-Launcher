@@ -100,7 +100,7 @@ const problem = (status, message) => Object.assign(new Error(message), { status 
 const str = (v, max = 120) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max) : '');
 
 let fetcher = null; // tests
-const get = (url, accept = 'application/json') => (fetcher ?? fetch)(url, { headers: { 'user-agent': 'HammerLauncher-Bot/1.0 (+agent)', accept }, signal: AbortSignal.timeout(10_000) });
+const get = (url, accept = 'application/json', auth = '') => (fetcher ?? fetch)(url, { headers: { 'user-agent': 'HammerLauncher-Bot/1.0 (+agent)', accept, ...(auth && { authorization: `Bearer ${auth}` }) }, signal: AbortSignal.timeout(10_000) });
 
 /** Something fetched now and then: fresh for ttl; after a failed fetch the last good value stays and a retry waits a minute. */
 function every(ttl, load) {
@@ -148,11 +148,12 @@ const minecraft = every(30 * 60_000, async () => {
   return { release, releaseAt: when(release), snapshot, snapshotAt: when(snapshot), checkedAt: Date.now() };
 });
 
-/** The repository's latest GitHub Actions runs (a public repository – no token). */
+/** The repository's latest GitHub Actions runs (GITHUB_TOKEN when set – a private repository needs it). */
 const ci = every(3 * 60_000, async () => {
   const repo = REPO();
   if (!/^[\w.-]{1,100}\/[\w.-]{1,100}$/.test(repo)) return null;
-  const res = await get(`https://api.github.com/repos/${repo}/actions/runs?per_page=6`, 'application/vnd.github+json');
+  const auth = String(process.env.GITHUB_TOKEN ?? '').trim();
+  const res = await get(`https://api.github.com/repos/${repo}/actions/runs?per_page=6`, 'application/vnd.github+json', auth);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = await res.json();
   const runs = (Array.isArray(body?.workflow_runs) ? body.workflow_runs : []).slice(0, 6).map((r) => ({

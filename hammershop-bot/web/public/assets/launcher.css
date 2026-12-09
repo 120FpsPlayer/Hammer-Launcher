@@ -448,8 +448,6 @@ html[data-part="launcher"] #launcher, html[data-part="hammer-client"] #hammer-cl
 .step-n { position: absolute; top: 6px; right: 16px; font-size: 60px; font-weight: 800; line-height: 1; letter-spacing: -0.05em; color: transparent; -webkit-text-stroke: 1.5px rgba(255, 170, 90, .2); }
 .step h3 { margin-top: 12px; font-size: 16px; font-weight: 800; }
 .step p { margin-top: 6px; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
-.steps.steps-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.step p a { color: var(--orange-soft); }
 .start-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 
 /* Animated light running around the edge of the key cards */
@@ -733,7 +731,7 @@ footer.foot .foot-grid { display: grid; grid-template-columns: minmax(0, 2.2fr) 
 .foot-bottom a { color: var(--muted); text-decoration: none; font-weight: 600; }
 .foot-bottom a:hover { color: var(--text); }
 
-/* Regulamin, Polityka prywatności and Code signing policy: one readable column, the contents first, numbered parts */
+/* Regulamin and Polityka prywatności: one readable column, the contents first, numbered parts */
 .legal { display: grid; gap: 18px; max-width: 48rem; margin-inline: auto; }
 .legal-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 14px; font-size: 13px; color: var(--muted); }
 .legal-toc { padding: 16px 20px; border: 1px solid var(--line-2); border-radius: 16px; background: linear-gradient(180deg, #17110d, #120d0a); }
@@ -834,7 +832,7 @@ dialog input[type="text"] { min-height: 44px; border-radius: 11px; }
   .codes-grid, .shop-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   footer.foot .foot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .foot-brand { grid-column: 1 / -1; }
-  .steps, .steps.steps-4 { grid-template-columns: 1fr; max-width: 540px; margin-inline: auto; }
+  .steps { grid-template-columns: 1fr; max-width: 540px; margin-inline: auto; }
   .steps::before { left: 43px; right: auto; top: 40px; bottom: 40px; width: 2px; height: auto; background: repeating-linear-gradient(180deg, rgba(255, 154, 60, .5) 0 8px, transparent 8px 16px); -webkit-mask-image: none; mask-image: none; }
   .step { padding-left: 84px; }
   .step .ti { position: absolute; left: 22px; top: 22px; }

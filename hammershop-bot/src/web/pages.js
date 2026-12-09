@@ -24,8 +24,6 @@
  *   regulamin      /regulamin      the terms of service – the launcher, the site, the Discord, Hammer+ (Hammer Launcher's
  *                                  own site only; the TikTok app and the stores link to it, so the address stays)
  *   prywatnosc     /prywatnosc     the privacy policy – what each part collects, why, with whom, for how long (the same)
- *   code-signing   /code-signing   „Code signing policy”: how the Windows installer is signed (SignPath), the team roles and the
- *                                  privacy links – SignPath Foundation asks for exactly this page (Hammer Launcher's own site only)
  *
  * Hammer Launcher's own site also has pages for one signed-in player, never in the sitemap and never indexed
  * (PERSONAL – src/web/profiles.js):
@@ -143,11 +141,6 @@ const PAGES = [
     id: 'prywatnosc', slug: 'prywatnosc', file: 'prywatnosc.html', only: 'launcher',
     title: `Polityka prywatności – ${BRAND}`,
     description: 'Jakie dane zbiera Hammer Launcher, strona hammerclient.com i nasz bot na Discordzie, po co, komu je powierzamy, jak długo je trzymamy i jakie masz prawa.',
-  },
-  {
-    id: 'code-signing', slug: 'code-signing', file: 'code-signing.html', only: 'launcher',
-    title: `Code signing policy – ${BRAND}`,
-    description: 'Jak podpisujemy instalator Hammer Launchera na Windows: darmowy podpis od SignPath.io, certyfikat SignPath Foundation, ręczne zatwierdzanie wydań i role w zespole.',
   },
 ].filter((p) => !p.only || p.only === profile.name);
 

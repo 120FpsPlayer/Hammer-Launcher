@@ -14,7 +14,7 @@
   "engines": {
     "node": ">=18.17"
   },
-  "license": "GPL-3.0-only",
+  "license": "UNLICENSED",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
     "discord.js": "^14.27.0"

@@ -1163,7 +1163,7 @@
     const rel = b.release;
     const lines = [];
     lines.push(el('p', {}, [el('span', { text: 'Na stronie: ' }), el('b', { text: rel ? rel.version + ' (opublikowana ' + fmtTime(rel.at) + ')' : 'brak opublikowanej wersji' })]));
-    if (!b.installer) lines.push(el('p', { class: 'muted', text: 'Pobieranie z GitHuba wymaga GITHUB_TOKEN w .env bota (token tylko do odczytu „Actions”). Bez niego wgrywasz plik w Panelu admina → Wersje launchera.' }));
+    if (!b.installer) lines.push(el('p', { class: 'muted', text: 'Pobieranie z GitHuba wymaga GITHUB_TOKEN w .env bota (token tylko do odczytu „Contents” i „Actions”). Bez niego wgrywasz plik w Panelu admina → Wersje launchera.' }));
     else if (built && built.error) lines.push(el('p', { class: 'bad-text', text: 'GitHub: ' + built.error }));
     else if (built) lines.push(el('p', {}, [el('span', { text: 'GitHub zbudował: ' }), el('b', { text: 'commit ' + built.sha + ' · ' + fmtTime(built.at) }), built.size ? el('span', { class: 'muted', text: ' · ' + Math.round(built.size / 1048576) + ' MB' }) : null]));
     else lines.push(el('p', { class: 'muted', text: 'GitHub nie ma jeszcze zbudowanego instalatora dla gałęzi (albo wygasł po 90 dniach).' }));

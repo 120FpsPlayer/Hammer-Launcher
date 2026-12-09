@@ -70,6 +70,7 @@ let commits;
 const asked = [];
 function fakeFetch(url, init = {}) {
   asked.push({ url: String(url), init });
+  if (/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/tarball\//.test(String(url))) return Promise.resolve(new Response(archive, { status: 200 }));
   if (String(url).startsWith('https://api.github.com/')) return Promise.resolve(new Response(JSON.stringify(commits), { status: 200 }));
   if (String(url).startsWith('https://codeload.github.com/')) return Promise.resolve(new Response(archive, { status: 200 }));
   if (String(url).startsWith('https://panel.example.com/')) return Promise.resolve(new Response(null, { status: 204 }));
@@ -90,7 +91,7 @@ test.beforeEach(() => {
   ];
   asked.length = 0;
   deploy._setup({ root, data, fetch: fakeFetch, exit: () => {} });
-  for (const k of ['PANEL_URL', 'PANEL_API_KEY', 'PANEL_SERVER_ID', 'P_SERVER_UUID']) delete process.env[k];
+  for (const k of ['PANEL_URL', 'PANEL_API_KEY', 'PANEL_SERVER_ID', 'P_SERVER_UUID', 'GITHUB_TOKEN']) delete process.env[k];
 });
 test.afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -142,6 +143,32 @@ test('a good version: only hammershop-bot/ is applied (data, .env, node_modules 
   assert.equal(deploy.current().commit, OLD);
   assert.equal(deploy.canRollback(), false);
   assert.throws(() => deploy.rollback(), /Nie ma czego cofać/);
+});
+
+test('a private repository: with GITHUB_TOKEN the code comes through the API (token sent, never to codeload); without it a clear hint', async () => {
+  archive = tarball(Object.fromEntries(Object.entries(BOT).map(([k, v]) => [`hammershop-bot/${k}`, v])));
+  process.env.GITHUB_TOKEN = 'github_pat_test';
+  try {
+    const r = await deploy.deploy({ sha: SHA, by: '1' });
+    assert.equal(r.commit, SHA);
+    const list = asked.find((a) => a.url.includes('/commits?'));
+    assert.equal(list.init.headers.authorization, 'Bearer github_pat_test', 'the commit list asks with the token');
+    const tar = asked.find((a) => a.url.includes('/tarball/'));
+    assert.match(tar.url, new RegExp(`^https://api\\.github\\.com/repos/120FpsPlayer/Hammer-Launcher/tarball/${SHA}$`));
+    assert.equal(tar.init.headers.authorization, 'Bearer github_pat_test');
+    assert.ok(!asked.some((a) => a.url.includes('codeload')), 'the token never goes to another host');
+  } finally {
+    delete process.env.GITHUB_TOKEN;
+  }
+  // No token and GitHub hides the repository (private → 404): the owner learns what to add, nothing changes.
+  deploy._setup({ root, data, fetch: (url) => Promise.resolve(new Response('{"message":"Not Found"}', { status: 404 })), exit: () => {} });
+  await assert.rejects(deploy.status({ force: true }), /Prywatne repozytorium wymaga GITHUB_TOKEN/);
+  process.env.GITHUB_TOKEN = 'github_pat_old';
+  try {
+    await assert.rejects(deploy.status({ force: true }), /GitHub odrzucił GITHUB_TOKEN \(HTTP 404\) – token musi mieć odczyt „Contents”/);
+  } finally {
+    delete process.env.GITHUB_TOKEN;
+  }
 });
 
 test('only the site changed (pages, styles, scripts, pictures – read from disk on every request): no restart needed; code, package.json or config: restart', async () => {

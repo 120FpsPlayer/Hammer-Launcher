@@ -687,9 +687,10 @@ pobudka – bez nich zadanie czeka na przegląd o 8:37 / 20:37) – opis niżej.
 
 Aktualizacje bota (wszystko w `.env` na WispByte – **nigdy** w rozmowie ani w repozytorium):
 - `DEPLOY_BRANCH` – gałąź, z której bot się aktualizuje (domyślnie `claude/zen-volta-dkj3ze`).
-- `GITHUB_TOKEN` – potrzebny tylko do „Pobierz instalator” (GitHub daje pliki z Actions wyłącznie z tokenem). GitHub →
-  Settings → Developer settings → *Fine-grained tokens* → tylko repozytorium `Hammer-Launcher`, uprawnienie
-  **Actions: Read-only** (nic więcej). Wdrażanie kodu działa bez niego.
+- `GITHUB_TOKEN` – potrzebny do „Wdróż” i testów w Hammer AI, gdy repozytorium jest prywatne, oraz do „Pobierz
+  instalator” (GitHub daje pliki z Actions wyłącznie z tokenem). GitHub → Settings → Developer settings →
+  *Fine-grained tokens* → tylko repozytorium `Hammer-Launcher`, uprawnienia **Contents: Read-only** i
+  **Actions: Read-only** (nic więcej).
 - `PANEL_URL` + `PANEL_API_KEY` – restart przez panel: adres panelu WispByte (`https://…`) i klucz z *Account →
   API Credentials* (zaczyna się od `ptlc_`). `PANEL_SERVER_ID` – identyfikator serwera z adresu w panelu; zwykle
   niepotrzebny, bo WispByte podaje go botowi sam (`P_SERVER_UUID`).

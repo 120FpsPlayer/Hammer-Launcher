@@ -4,8 +4,9 @@
  * „Wdróż nową wersję bota” – the bot updates itself from GitHub and restarts (Hammer AI, /agent; owner only, always a
  * click and a confirmation).
  *
- *   1. The branch's code (DEPLOY_BRANCH, default claude/zen-volta-dkj3ze, of AGENT_REPO – a public repository, no token)
- *      is downloaded as one .tar.gz from codeload.github.com, at the exact commit the owner saw.
+ *   1. The branch's code (DEPLOY_BRANCH, default claude/zen-volta-dkj3ze, of AGENT_REPO) is downloaded as one .tar.gz at
+ *      the exact commit the owner saw: with GITHUB_TOKEN through the API (a private repository needs it – „Contents:
+ *      Read-only”), without it straight from codeload.github.com (works only while the repository is public).
  *   2. Only hammershop-bot/ is unpacked – into data/deploy/stage/, never data/, .env or node_modules.
  *   3. Checked before anything changes: the files the bot cannot start without, every .js parses, the JSON files read,
  *      and the new code's own `npm run check` (config + every panel and card + the profile's test) passes – with the
@@ -36,6 +37,7 @@ const get = (url, init = {}) => (fetcher ?? fetch)(url, { ...init, headers: { 'u
 
 const REPO = () => String(process.env.AGENT_REPO ?? '120FpsPlayer/Hammer-Launcher').trim();
 const BRANCH = () => String(process.env.DEPLOY_BRANCH ?? 'claude/zen-volta-dkj3ze').trim();
+const ghToken = () => String(process.env.GITHUB_TOKEN ?? '').trim();
 const CHECK_ENV = /^(PATH|Path|HOME|USERPROFILE|TMPDIR|TEMP|TMP|SystemRoot|SYSTEMROOT|windir|ComSpec|PATHEXT|LANG|LC_ALL|TZ|BOT_PROFILE)$/;
 const SUBDIR = 'hammershop-bot/';
 const MAX_BYTES = 400 * 1024 * 1024; // what may be unpacked in all (the bot is ~40 MB)
@@ -83,8 +85,11 @@ async function commits() {
   const repo = REPO();
   const branch = BRANCH();
   if (!/^[\w.-]{1,100}\/[\w.-]{1,100}$/.test(repo) || !/^[\w./-]{1,120}$/.test(branch)) throw problem(500, 'Ustawienia AGENT_REPO / DEPLOY_BRANCH w .env są niepoprawne.');
-  const auth = String(process.env.GITHUB_TOKEN ?? '').trim();
+  const auth = ghToken();
   const res = await get(`https://api.github.com/repos/${repo}/commits?sha=${encodeURIComponent(branch)}&path=hammershop-bot&per_page=30`, { headers: { accept: 'application/vnd.github+json', ...(auth && { authorization: `Bearer ${auth}` }) }, signal: AbortSignal.timeout(10_000) });
+  if (res.status === 404 || res.status === 401 || res.status === 403) throw problem(502, auth
+    ? `GitHub odrzucił GITHUB_TOKEN (HTTP ${res.status}) – token musi mieć odczyt „Contents” repozytorium ${repo} i nie może być wygasły.`
+    : `GitHub nie pokazał repozytorium ${repo} (HTTP ${res.status}). Prywatne repozytorium wymaga GITHUB_TOKEN w .env bota (odczyt „Contents” i „Actions”).`);
   if (!res.ok) throw problem(502, `GitHub nie odpowiedział (HTTP ${res.status}) – spróbuj za chwilę.`);
   const list = await res.json();
   return (Array.isArray(list) ? list : [])
@@ -338,7 +343,11 @@ async function deploy({ sha, by = null, now = Date.now(), onStep = () => {} } = 
     if (!commit) throw problem(409, 'Tej wersji nie ma już na gałęzi – odśwież stan.');
 
     onStep('Pobieram kod z GitHuba…');
-    const res = await get(`https://codeload.github.com/${REPO()}/tar.gz/${sha}`, { signal: AbortSignal.timeout(180_000) });
+    // A private repository: the API answers with a redirect to a short-lived codeload link (the token stays here).
+    const auth = ghToken();
+    const res = auth
+      ? await get(`https://api.github.com/repos/${REPO()}/tarball/${sha}`, { headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${auth}` }, redirect: 'follow', signal: AbortSignal.timeout(180_000) })
+      : await get(`https://codeload.github.com/${REPO()}/tar.gz/${sha}`, { signal: AbortSignal.timeout(180_000) });
     if (!res.ok || !res.body) throw problem(502, `Nie udało się pobrać kodu z GitHuba (HTTP ${res.status}).`);
     const stage = file('stage');
     const { files } = await unpack(res.body, stage);
