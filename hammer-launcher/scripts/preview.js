@@ -994,7 +994,7 @@ function mock() {
       redeem: async (code) => {
         await wait(300);
         const make = CODE_ITEMS[String(code).trim().toUpperCase()];
-        if (!make) throw new Error('Nie ma takiego kodu – sprawdź, czy dobrze go przepisałeś.');
+        if (!make) throw new Error('Nie ma takiego kodu – sprawdź pisownię.'); // the bot's own words (hammershop-bot/src/web/codes.js)
         const item = make();
         const had = plus.codeItems.find((i) => i.id === item.id);
         if (!had) plus.codeItems.unshift(item);

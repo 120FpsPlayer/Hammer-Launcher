@@ -47,6 +47,7 @@ const FOREIGN = [
   'nowy.example.pl', 'nowy.example.com', 'Testy 26', 'Hardcore z Kuba', '“Budowanie”', // a server address, world folders and an instance name of the sample data
   'options.txt.przed-importem', '.hammer/przywracanie', // file and folder names the launcher really uses (they are not translated)
   '-przed-przywroceniem', // the end of the name of a backup made before a world is restored in place (Kopia zapasowa światów)
+  'Smocza peleryna', 'Korona z konkursu', 'Edycja na start kodów – tylko 50 sztuk.', // items on a code („Mam kod”) – named by the owner on the website
 ];
 
 // Short Polish words no English text has – they give away a Polish text whose longer words the dictionary has never seen.
