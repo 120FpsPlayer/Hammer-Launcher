@@ -332,7 +332,7 @@
       <div class="notice warn" id="partner-setup" hidden></div>
       <div class="grid-2 wide-left">
         <form class="card fields" id="partner-form" novalidate>
-          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi kanał w kategorii <b>🤝 PARTNERSTWA</b>, z kartą i przyciskiem „Dołącz do serwera”. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p></div>
+          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi kanał w kategorii <b>🤝 PARTNERSTWA</b>, z kartą i przyciskiem „Dołącz do serwera”. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. <b>🎥 Streamer</b> – dodatek do Discorda: kanały partnera na Twitchu, YouTubie, Kicku i TikToku, a na jego kanale informacja, gdy ma live. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p></div>
           <fieldset><legend>Rodzaj współpracy</legend><div class="ann-chips" id="partner-kinds">
             <label class="ann-kind kind-discord"><input type="radio" name="partner-kind" value="discord" checked><i class="ann-dot"></i>Discord</label>
             <label class="ann-kind kind-minecraft"><input type="radio" name="partner-kind" value="minecraft"><i class="ann-dot"></i>Minecraft</label>
@@ -353,16 +353,30 @@
           </div>
           <fieldset class="partner-block" id="partner-discord"><legend>Discord</legend>
             <label>Link zaproszenia na serwer partnera<input type="url" id="partner-invite" maxlength="200" placeholder="https://discord.gg/…" autocomplete="off" spellcheck="false"><span class="hint">Bez terminu ważności („Wygasa po: Nigdy”) – bot sprawdzi je w Discordzie i weźmie z niego nazwę, ikonę i liczbę osób.</span></label>
+            <label class="check partner-streamer-row" id="partner-streamer-row"><input type="checkbox" id="partner-streamer"><span>🎥 <b>Streamer</b> – dodatek: kanały na Twitchu, YouTubie, Kicku i TikToku, a gdy partner ma live, bot wrzuca na jego kanał link do streama (i usuwa go po końcu)</span></label>
+          </fieldset>
+          <fieldset class="partner-block" id="partner-streams" hidden><legend>🎥 Streamer</legend>
+            <div class="fields two">
+              <label>Twitch<input type="text" id="partner-twitch" maxlength="200" placeholder="https://twitch.tv/nazwa albo nazwa" autocomplete="off" spellcheck="false"></label>
+              <label>YouTube<input type="text" id="partner-youtube" maxlength="200" placeholder="https://youtube.com/@nazwa albo @nazwa" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <div class="fields two">
+              <label>Kick<input type="text" id="partner-kick" maxlength="200" placeholder="https://kick.com/nazwa albo nazwa" autocomplete="off" spellcheck="false"></label>
+              <label>TikTok<input type="text" id="partner-tiktok" maxlength="200" placeholder="https://tiktok.com/@nazwa albo @nazwa" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <span class="hint">Wpisz tylko te, które partner ma – wystarczy jeden. Każdy będzie przyciskiem na karcie partnera i na stronie.</span>
+            <ul class="partner-stream-status small" id="partner-stream-status"></ul>
           </fieldset>
           <fieldset class="partner-block" id="partner-minecraft" hidden><legend>Minecraft</legend>
             <div class="fields two">
               <label>Adres serwera<input type="text" id="partner-address" maxlength="100" placeholder="mc.partner.pl" spellcheck="false" autocomplete="off"></label>
-              <label>Wersja gry (opcjonalnie)<input type="text" id="partner-mc" maxlength="12" placeholder="1.21.4" autocomplete="off"></label>
+              <label>Loader (opcjonalnie)<select id="partner-loader"><option value="">—</option><option value="fabric">Fabric</option><option value="quilt">Quilt</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="vanilla">Vanilla</option></select></label>
             </div>
             <div class="fields two">
-              <label>Loader (opcjonalnie)<select id="partner-loader"><option value="">—</option><option value="fabric">Fabric</option><option value="quilt">Quilt</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="vanilla">Vanilla</option></select></label>
-              <label>Tagi (opcjonalnie)<input type="text" id="partner-tags" maxlength="120" placeholder="survival, pvp" autocomplete="off"><span class="hint">Do 5 – tag „partner” bot dodaje sam.</span></label>
+              <label>Wersja gry – od (opcjonalnie)<input type="text" id="partner-mc" maxlength="12" placeholder="1.21.4" autocomplete="off"></label>
+              <label>Wersja gry – do (opcjonalnie)<input type="text" id="partner-mc-to" maxlength="12" placeholder="26.3" autocomplete="off"><span class="hint">Serwer na kilka wersji: od najstarszej do najnowszej. Jedna wersja – wpisz ją tylko w „od”.</span></label>
             </div>
+            <label>Tagi (opcjonalnie)<input type="text" id="partner-tags" maxlength="120" placeholder="survival, pvp" autocomplete="off"><span class="hint">Do 5 – tag „partner” bot dodaje sam.</span></label>
             <label>Paczka modów z Modrinth (opcjonalnie)<input type="text" id="partner-pack" maxlength="120" placeholder="link z Modrinth albo skrót, np. fabulously-optimized" autocomplete="off" spellcheck="false"></label>
           </fieldset>
           <label class="check" id="partner-announce-row"><input type="checkbox" id="partner-announce"> Ogłoś nowe partnerstwo na #📢 ogłoszenia (bez pingu)</label>

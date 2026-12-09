@@ -49,6 +49,7 @@ function rolesPanels(guild) {
           ['loyal', `nadawana automatycznie po ${count(config.shop.loyalAfterOrders || 5, 'zrealizowanym zamówieniu', 'zrealizowanych zamówieniach', 'zrealizowanych zamówieniach')}`],
           ['customer', 'nadawana automatycznie po pierwszym zrealizowanym zamówieniu'],
           ['partner', 'osoby z serwerów, z którymi współpracujemy – nadaje ją zespół'],
+          ['streamer', 'nasi partnerzy, którzy streamują – gdy wejdą na live, damy znać na ich kanale; nadaje ją zespół'],
           ['hammerPlus', 'nadawana automatycznie, dopóki masz Hammer+ – kupisz go na stronie launchera'],
           ['tester', 'testuje nowe wersje przed wydaniem – nadaje ją zespół'],
           ['member', 'każdy po weryfikacji'],

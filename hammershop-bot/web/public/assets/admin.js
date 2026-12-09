@@ -861,10 +861,26 @@
     function partError(text) { $('partner-error').textContent = text || ''; $('partner-error').hidden = !text; }
     function partWarning(text) { $('partner-warning').textContent = text || ''; $('partner-warning').hidden = !text; }
     function counts() { $('partner-name-count').textContent = String($('partner-name').value.length); $('partner-description-count').textContent = String($('partner-description').value.length); }
+    var STREAMS = ['twitch', 'youtube', 'kick', 'tiktok'];
     function blocks() {
       var k = kind();
       $('partner-discord').hidden = k === 'minecraft';
       $('partner-minecraft').hidden = k === 'discord';
+      $('partner-streams').hidden = k === 'minecraft' || !$('partner-streamer').checked;
+    }
+    /** Under the streamer's fields: which platforms the bot follows by itself, and what .env still needs. */
+    function streamStatus() {
+      var box = $('partner-stream-status');
+      box.textContent = '';
+      var st = (part.info && part.info.streams) || {};
+      STREAMS.forEach(function (key) {
+        var x = st[key];
+        if (!x) return;
+        var text = !x.possible ? x.label + ' – tylko przycisk z linkiem: TikTok nie pozwala botom sprawdzać, kto ma live'
+          : x.followed ? x.label + ' – bot sam sprawdza live co 2 minuty'
+            : x.label + ' – przycisk z linkiem; żeby bot sam ogłaszał live, dodaj w .env bota: ' + x.missing.join(', ');
+        box.appendChild(el('li', { class: x.followed ? 'ok' : x.possible ? 'warn' : 'muted', text: text }));
+      });
     }
     /** The square preview: the new file, the saved logo, or the icon address – else the word „Logo”. */
     function preview(src) {
@@ -909,6 +925,10 @@
       var mc = p.minecraft || {};
       $('partner-address').value = mc.address || '';
       $('partner-mc').value = mc.mc || '';
+      $('partner-mc-to').value = mc.mcTo || '';
+      var st = p.streamer || {};
+      $('partner-streamer').checked = Boolean(p.streamer);
+      STREAMS.forEach(function (key) { $('partner-' + key).value = st[key] || ''; });
       $('partner-loader').value = mc.loader || '';
       $('partner-tags').value = (mc.tags || []).join(', ');
       $('partner-pack').value = mc.pack || '';
@@ -969,6 +989,7 @@
     $('partner-name').addEventListener('input', counts);
     $('partner-description').addEventListener('input', counts);
     $('partner-kinds').addEventListener('change', function () { blocks(); partError(''); });
+    $('partner-streamer').addEventListener('change', function () { blocks(); partError(''); if ($('partner-streamer').checked && !$('partner-streams').hidden) $('partner-twitch').focus(); });
     $('partner-cancel').addEventListener('click', function () { reset(); draw(); });
 
     function badge(p) { return el('span', { class: 'pill partner-kind ' + KIND_PILL[p.kind], text: p.kindLabel }); }
@@ -982,8 +1003,14 @@
           links.push(p.discord.channel ? el('a', { class: 'btn small', href: p.discord.channel.url, target: '_blank', rel: 'noopener', text: '#' + p.discord.channel.name }) : el('span', { class: 'pill warn', title: 'Ktoś usunął kanał na Discordzie – kliknij „Edytuj” i „Zapisz zmiany”, a bot zrobi go od nowa.', text: 'kanał usunięty' }));
           links.push(el('a', { class: 'small', href: p.discord.invite, target: '_blank', rel: 'noopener', text: p.discord.invite.replace(/^https:\/\//, '') }));
         }
+        if (p.streamer) {
+          (p.streamer.links || []).forEach(function (l) {
+            var on = (p.streamer.live || []).indexOf(l.platform) !== -1;
+            links.push(el('a', { class: 'small' + (on ? ' partner-live' : ''), href: l.url, target: '_blank', rel: 'noopener', title: on ? 'Teraz na żywo – post jest na kanale partnera' : '', text: (on ? '🔴 ' : '') + l.label }));
+          });
+        }
         if (p.minecraft) {
-          links.push(el('code', { class: 'partner-ip', text: p.minecraft.address }));
+          links.push(el('code', { class: 'partner-ip', text: p.minecraft.address + (p.minecraft.version ? ' · ' + p.minecraft.version : '') }));
           if (!p.minecraft.featured) links.push(el('span', { class: 'pill warn', title: 'Ktoś usunął go z „Polecanych serwerów” – „Edytuj” i „Zapisz zmiany” doda go z powrotem.', text: 'nie ma go w polecanych' }));
         }
         var facts = [p.discord && p.discord.memberCount ? people(p.discord.memberCount) + ' na Discordzie' : '', 'dodany ' + when(p.addedAt) + (p.addedBy ? ' · ' + (p.addedBy.name || p.addedBy.id) : '')].filter(Boolean).join(' · ');
@@ -1049,6 +1076,7 @@
         announce.disabled = !info.announcements;
         $('partner-announce-row').title = info.announcements ? '' : 'Na serwerze nie ma kanału #📢 ogłoszenia.';
         if (!info.announcements) announce.checked = false;
+        streamStatus();
         draw();
       });
     };
@@ -1058,11 +1086,15 @@
       var k = kind();
       var discord = k !== 'minecraft';
       var minecraft = k !== 'discord';
-      var f = { name: v('partner-name'), kind: k, description: v('partner-description'), icon: v('partner-icon'), invite: discord ? v('partner-invite') : '', address: minecraft ? v('partner-address') : '', mc: minecraft ? v('partner-mc') : '', loader: minecraft ? $('partner-loader').value : '', tags: minecraft ? v('partner-tags') : '', pack: minecraft ? v('partner-pack') : '' };
+      var streamer = discord && $('partner-streamer').checked;
+      var f = { name: v('partner-name'), kind: k, description: v('partner-description'), icon: v('partner-icon'), invite: discord ? v('partner-invite') : '', address: minecraft ? v('partner-address') : '', mc: minecraft ? v('partner-mc') : '', mcTo: minecraft ? v('partner-mc-to') : '', loader: minecraft ? $('partner-loader').value : '', tags: minecraft ? v('partner-tags') : '', pack: minecraft ? v('partner-pack') : '', streamer: streamer };
+      STREAMS.forEach(function (key) { f[key] = streamer ? v('partner-' + key) : ''; });
       var wrong = !f.name ? ['Wpisz nazwę partnera.', 'partner-name'] : !f.description ? ['Napisz kilka słów o partnerze – opis pokaże się na karcie.', 'partner-description']
         : f.icon && !/^https:\/\//i.test(f.icon) ? ['Ikona musi być adresem obrazka zaczynającym się od https://', 'partner-icon']
           : discord && !f.invite ? ['Wklej link zaproszenia na serwer Discord partnera, np. https://discord.gg/abc123.', 'partner-invite']
-            : minecraft && !f.address ? ['Wpisz adres serwera Minecraft partnera, np. mc.partner.pl.', 'partner-address'] : null;
+            : minecraft && !f.address ? ['Wpisz adres serwera Minecraft partnera, np. mc.partner.pl.', 'partner-address']
+              : minecraft && f.mcTo && !f.mc ? ['Wpisz też wersję „od”, np. od 1.21.4 do 26.3. Gdy serwer ma jedną wersję, wpisz ją tylko w „od”.', 'partner-mc']
+                : streamer && !STREAMS.some(function (key) { return f[key]; }) ? ['Wpisz przynajmniej jeden kanał streamera: Twitch, YouTube, Kick albo TikTok.', 'partner-twitch'] : null;
       if (wrong) { partError(wrong[0]); $(wrong[1]).focus(); return; }
       if (part.uploading) return;
       partError('');

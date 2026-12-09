@@ -115,7 +115,7 @@ test('/build makes the Hammer Launcher server: its name, its mark as the icon, i
   for (const name of ['🔨 HammerShop', '💼 Sprzedawca', '🛍️ Klient', '🧡 Stały Klient', '📦 Dostawy']) assert.ok(!names.includes(name), `no ${name}`);
   // A small team: the bot, CEO, Co-CEO, Developer and Support – then Tester, Hammer+, Boty, Członek and the three pings.
   for (const name of ['🔥 Manager', '🛡️ Administrator', '⚔️ Moderator', '🌱 Stażysta']) assert.ok(!names.includes(name), `no ${name}`);
-  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Giveawaye']);
+  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎥 Streamer', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Giveawaye']);
   assert.equal(ROLES[0].key, 'brand');
   // A developer is one of the bot's admins.
   const dev = guild.addMember('300000000000000001', [db.roleId(guild.id, 'developer')]);
@@ -154,6 +154,19 @@ test('🤝 Partner: no permissions of its own, listed above 💎 Hammer+ – and
   const r = await partnerRole.role(iconic);
   assert.equal(r.name, 'Partner');
   assert.equal((await partnerRole.role(iconic)).id, r.id);
+
+  // 🎥 Streamer: the same kind of role, right under 🤝 Partner – /build makes it, and the bot on a server without it.
+  const streamer = guild.roles.cache.get(id('streamer'));
+  assert.ok(streamer, '/build makes 🎥 Streamer');
+  assert.equal(streamer.permissions.bitfield, 0n);
+  assert.ok(pos('partner') > pos('streamer') && pos('streamer') > pos('hammerPlus'), 'between 🤝 Partner and 💎 Hammer+');
+  assert.match(channelText('roles'), new RegExp(`<@&${streamer.id}> – nasi partnerzy, którzy streamują`));
+  assert.match(channelText('partnerships'), new RegExp(`🎥 \\*\\*Streamujesz\\?\\*\\*[\\s\\S]*dostaniesz rangę <@&${streamer.id}>`));
+  const s = await partnerRole.role(old, 'streamer');
+  assert.equal(s.name, '🎥 Streamer');
+  assert.equal(s.position, plus.position + 1, 'right above 💎 Hammer+ (Discord pushes 🤝 Partner, made before it, one up)');
+  assert.equal(db.roleId(old.id, 'streamer'), s.id);
+  assert.equal((await partnerRole.role(old, 'streamer')).id, s.id, 'never a second one');
 });
 
 test('every card is the launcher\'s: its own banners, download, Hammer+, bug reports – and not a word about a shop', () => {

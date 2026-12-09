@@ -309,13 +309,16 @@ const people = (n) => `${require('../lib/intl').numberFormat('pl-PL').format(n)}
 const long = (text) => String(text).length > 280 || String(text).split('\n').length > 5;
 
 /** The cards, or – before the first partnership – a friendly word about how to become one. */
+const STREAM_ICONS = { twitch: 'i-twitch', youtube: 'i-youtube', kick: 'i-kick', tiktok: 'i-tiktok' };
+const STREAM_ON = { twitch: 'na Twitchu', youtube: 'na YouTubie', kick: 'na Kicku', tiktok: 'na TikToku' };
+
 function partnerCards(list = []) {
   if (!list.length) {
     return [
       '<div class="empty-card reveal">',
       '<span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg></span>',
       '<h2>Pierwsi partnerzy już niedługo</h2>',
-      `<p>Na razie nie mamy jeszcze partnerów. Prowadzisz serwer Discord albo Minecraft i&nbsp;chcesz z&nbsp;nami współpracować? Napisz do nas – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`,
+      `<p>Na razie nie mamy jeszcze partnerów. Prowadzisz serwer Discord albo Minecraft, a&nbsp;może streamujesz, i&nbsp;chcesz z&nbsp;nami współpracować? Napisz do nas – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`,
       `<div class="cta center"><a class="btn primary" href="${BASE}/kontakt"><svg class="ico" aria-hidden="true"><use href="#i-send"/></svg>Napisz do nas</a><a class="btn ghost" href="#" data-discord target="_blank" rel="noopener" hidden><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg>Nasz Discord</a></div>`,
       '</div>',
     ].join('');
@@ -325,17 +328,25 @@ function partnerCards(list = []) {
     const logo = image
       ? `<img class="partner-logo" src="${esc(image)}" alt="" width="64" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
       : `<span class="partner-logo none" aria-hidden="true">${esc(Array.from(p.name)[0]?.toUpperCase() ?? '?')}</span>`;
-    const kinds = [p.invite ? '<span class="pill">Discord</span>' : '', p.address ? '<span class="pill gold">Minecraft</span>' : ''].join('');
+    const streams = (p.streams ?? []).filter((s) => STREAM_ICONS[s.platform] && https(s.url));
+    const kinds = [p.invite ? '<span class="pill">Discord</span>' : '', p.address ? '<span class="pill gold">Minecraft</span>' : '', streams.length ? '<span class="pill stream">Streamer</span>' : ''].join('');
     const join = https(p.invite)
       ? `<a class="btn primary small" href="${esc(https(p.invite))}" target="_blank" rel="noopener nofollow"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg>Dołącz na Discorda</a>${p.members ? `<span class="partner-members">${esc(people(p.members))} na serwerze</span>` : ''}`
       : '';
-    const version = [p.mc, p.loader ? p.loader[0].toUpperCase() + p.loader.slice(1) : null].filter(Boolean).join(' · ');
+    const version = [p.mc && p.mcTo ? `${p.mc} – ${p.mcTo}` : p.mc, p.loader ? p.loader[0].toUpperCase() + p.loader.slice(1) : null].filter(Boolean).join(' · ');
     const ip = p.address
       ? `<div class="partner-ip"><span class="partner-ip-label">Adres serwera${version ? ` · ${esc(version)}` : ''}</span><div class="partner-ip-row"><code>${esc(p.address)}</code><button class="btn small" type="button" data-copy="${esc(p.address)}" aria-label="Kopiuj adres serwera ${esc(p.address)}">Kopiuj IP</button></div></div>`
       : '';
-    return `<article class="partner-card reveal"><div class="partner-head">${logo}<div class="partner-title"><h2>${esc(p.name)}</h2><p class="partner-kinds">${kinds}</p></div></div><p class="partner-desc${long(p.description) ? ' long' : ''}">${esc(p.description)}</p>${long(p.description) ? '<button type="button" class="partner-more" aria-expanded="false" hidden>Pokaż cały opis</button>' : ''}${join ? `<div class="partner-join">${join}</div>` : ''}${ip}</article>`;
+    // 🎥 Streamer: a button per channel; one that is live now (the bot's last check, at most a few minutes old) glows.
+    const live = streams.filter((s) => s.live);
+    const watch = streams.length
+      ? `<div class="partner-streams"><span class="partner-ip-label">${live.length ? `<span class="live-dot" aria-hidden="true"></span>Na żywo ${esc(live.map((s) => STREAM_ON[s.platform]).join(' i '))}` : 'Streamy'}</span><div class="partner-stream-row">${streams
+          .map((s) => `<a class="btn small partner-stream st-${s.platform}${s.live ? ' on-air' : ''}" href="${esc(https(s.url))}" target="_blank" rel="noopener nofollow"${s.live ? ` aria-label="${esc(s.label)} – teraz na żywo"` : ''}><svg class="ico" aria-hidden="true"><use href="#${STREAM_ICONS[s.platform]}"/></svg>${esc(s.label)}${s.live ? '<span class="partner-live">na żywo</span>' : ''}</a>`)
+          .join('')}</div></div>`
+      : '';
+    return `<article class="partner-card reveal${live.length ? ' is-live' : ''}"><div class="partner-head">${logo}<div class="partner-title"><h2>${esc(p.name)}</h2><p class="partner-kinds">${kinds}</p></div></div><p class="partner-desc${long(p.description) ? ' long' : ''}">${esc(p.description)}</p>${long(p.description) ? '<button type="button" class="partner-more" aria-expanded="false" hidden>Pokaż cały opis</button>' : ''}${join ? `<div class="partner-join">${join}</div>` : ''}${watch}${ip}</article>`;
   });
-  return `<div class="partners">${cards.join('')}</div><p class="partners-apply reveal">Prowadzisz serwer i&nbsp;chcesz zostać naszym partnerem? <a href="${BASE}/kontakt">Napisz do nas</a> – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`;
+  return `<div class="partners">${cards.join('')}</div><p class="partners-apply reveal">Prowadzisz serwer albo streamujesz i&nbsp;chcesz zostać naszym partnerem? <a href="${BASE}/kontakt">Napisz do nas</a> – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`;
 }
 
 /**

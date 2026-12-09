@@ -377,6 +377,85 @@ test('„Discord + Minecraft”: both – the card shows the address too; the fe
   await cleanUp();
 });
 
+test('the Minecraft version from–to: one version or a range (1.26.3 read as 26.3); the launcher gets the newest; Polish checks', async () => {
+  assert.deepEqual(partners.versionRange('1.21.4', '1.26.3'), { mc: '1.21.4', mcTo: '26.3' });
+  assert.deepEqual(partners.versionRange('1.21.4', ''), { mc: '1.21.4', mcTo: null });
+  assert.deepEqual(partners.versionRange('26.3', '26.3'), { mc: '26.3', mcTo: null }, 'the same twice is one version');
+  assert.throws(() => partners.versionRange('26.3', '1.21.4'), /Wersja „do” \(1\.21\.4\) musi być nowsza niż „od” \(26\.3\)\./);
+  const res = await add(mcPartner({ name: 'Zakres', address: 'mc.zakres.pl', mc: '1.21.4', mcTo: '1.26.3' }));
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const p = partners.list(guild.id)[0];
+  assert.deepEqual([p.minecraft.mc, p.minecraft.mcTo], ['1.21.4', '26.3']);
+  assert.equal(featured.find(guild.id, p.minecraft.featuredId).mc, '26.3', 'a new instance from the launcher runs the newest version the server takes');
+  const row = (await api('GET', 'partners')).body.partners.find((x) => x.id === p.id);
+  assert.equal(row.minecraft.version, '1.21.4 – 26.3');
+  assert.match((await call('GET', '/partnerzy', { who: null })).body, /Adres serwera · 1\.21\.4 – 26\.3 · Fabric/);
+  const wrong = await add(mcPartner({ name: 'Zła', address: 'mc.zla.pl', mc: '26.3', mcTo: '1.20' }));
+  assert.deepEqual([wrong.status, wrong.body.error], [400, 'Wersja „do” (1.20) musi być nowsza niż „od” (26.3).']);
+  await cleanUp();
+});
+
+test('🎥 Streamer: an add-on to Discord (Discord + Streamer, Discord + Minecraft + Streamer) – buttons on the card, the page, the live state; never without Discord', async () => {
+  const before = { ...process.env };
+  process.env.TWITCH_CLIENT_ID = 'id';
+  process.env.TWITCH_CLIENT_SECRET = 'secret';
+  delete process.env.YOUTUBE_API_KEY;
+  try {
+    const res = await add(discordPartner({ name: 'Streamik', streamer: true, twitch: 'https://twitch.tv/Streamik', youtube: '@streamik', kick: '', tiktok: '@streamik' }));
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const p = partners.list(guild.id)[0];
+    assert.deepEqual([p.streamer.twitch, p.streamer.youtube, p.streamer.kick, p.streamer.tiktok], ['streamik', '@streamik', null, 'streamik']);
+    const ch = guild.channels.cache.get(p.discord.channelId);
+    const card = textOf(ch.messageList[0].body);
+    assert.match(card, /> 🎥 \*\*Streamy:\*\* \[Twitch\]\(https:\/\/www\.twitch\.tv\/streamik\) · \[YouTube\]\(https:\/\/www\.youtube\.com\/@streamik\) · \[TikTok\]\(https:\/\/www\.tiktok\.com\/@streamik\)/);
+    assert.match(card, /-# Gdy Streamik zacznie stream na Twitchu, damy znać na tym kanale\./, 'only the platforms the bot follows (Twitch has keys, YouTube not)');
+    assert.match(card, /Discord \+ Streamer · partner Hammer Launcher/);
+    const json = JSON.stringify(ch.messageList[0].body.components.map((c) => c.toJSON()));
+    for (const url of ['https://www.twitch.tv/streamik', 'https://www.youtube.com/@streamik', 'https://www.tiktok.com/@streamik']) assert.ok(json.includes(`"url":"${url}"`), url);
+    // The panel: the names, the links, what the bot follows.
+    const list = (await api('GET', 'partners')).body;
+    const row = list.partners.find((x) => x.id === p.id);
+    assert.equal(row.kindLabel, 'Discord + Streamer');
+    assert.deepEqual(row.streamer.live, []);
+    assert.equal(list.info.streams.twitch.followed, true);
+    assert.deepEqual(list.info.streams.youtube.missing, ['YOUTUBE_API_KEY']);
+    // The page: the pill and a button per channel; a live one glows.
+    p.streamer.live = { twitch: { channelId: ch.id, messageId: '1', missed: 0 } };
+    const html = (await call('GET', '/partnerzy', { who: null })).body;
+    assert.match(html, /<span class="pill stream">Streamer<\/span>/);
+    assert.match(html, /<article class="partner-card reveal is-live">/);
+    assert.match(html, /<span class="live-dot" aria-hidden="true"><\/span>Na żywo na Twitchu/);
+    assert.match(html, /<a class="btn small partner-stream st-twitch on-air" href="https:\/\/www\.twitch\.tv\/streamik"[^>]*aria-label="Twitch – teraz na żywo"><svg class="ico" aria-hidden="true"><use href="#i-twitch"\/><\/svg>Twitch<span class="partner-live">na żywo<\/span><\/a>/);
+    assert.match(html, /<a class="btn small partner-stream st-tiktok" href="https:\/\/www\.tiktok\.com\/@streamik"/);
+    assert.match(html, /<symbol id="i-twitch"/);
+    // Editing: a new Twitch name drops that live post; Discord + Minecraft + Streamer.
+    const post = await ch.send({ content: '🔴 live' });
+    p.streamer.live = { twitch: { channelId: ch.id, messageId: post.id, missed: 0 } };
+    const edit = await api('PUT', `partners/${p.id}`, { body: { ...discordPartner({ name: 'Streamik', streamer: true, twitch: 'nowykanal', tiktok: '@streamik' }), ...mcPartner({ name: 'Streamik', kind: 'both', address: 'mc.streamik.pl' }), invite: p.discord.invite } });
+    assert.equal(edit.status, 200, JSON.stringify(edit.body));
+    assert.ok(!ch.messageList.includes(post), 'the old channel\'s live post is gone');
+    const after = partners.list(guild.id)[0];
+    assert.deepEqual([after.streamer.twitch, after.streamer.youtube, after.streamer.live], ['nowykanal', null, {}]);
+    assert.equal(partners.kindLabel(after), 'Discord + Minecraft + Streamer');
+    assert.match(textOf(ch.messageList[0].body), /Discord \+ Minecraft \+ Streamer · partner Hammer Launcher/);
+    // Taking the add-on off.
+    await api('PUT', `partners/${p.id}`, { body: { ...discordPartner({ name: 'Streamik' }), invite: p.discord.invite } });
+    assert.equal(partners.list(guild.id)[0].streamer, null);
+    // Never without Discord, and never without a channel.
+    const alone = await add(mcPartner({ name: 'Sam stream', address: 'mc.sam.pl', streamer: true, twitch: 'samstream' }));
+    assert.deepEqual([alone.status, alone.body.error], [400, alone.body.error]);
+    assert.match(alone.body.error, /Streamer działa razem z Discordem/);
+    const none = await add(discordPartner({ name: 'Bez kanałów', streamer: true }));
+    assert.deepEqual([none.status, none.body.error], [400, 'Wpisz przynajmniej jeden kanał streamera: Twitch, YouTube, Kick albo TikTok.']);
+  } finally {
+    for (const k of ['TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET', 'YOUTUBE_API_KEY']) {
+      if (before[k] === undefined) delete process.env[k];
+      else process.env[k] = before[k];
+    }
+    await cleanUp();
+  }
+});
+
 test('editing: the channel is renamed and its card edited in place; switching the kind adds or takes away the channel and the featured server', async () => {
   const created = await add(discordPartner({ name: 'Zmienny' }));
   const p = partners.find(guild.id, created.body.partner.id);
@@ -647,8 +726,15 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       assert.deepEqual([await page.locator('#partner-discord').isVisible(), await page.locator('#partner-minecraft').isVisible()], [true, false]);
       await page.locator('.ann-kind', { hasText: /^Minecraft$/ }).click();
       assert.deepEqual([await page.locator('#partner-discord').isVisible(), await page.locator('#partner-minecraft').isVisible()], [false, true]);
+      assert.equal(await page.locator('#partner-streamer-row').isVisible(), false, '🎥 Streamer goes only with Discord');
       await page.locator('.ann-kind', { hasText: 'Discord + Minecraft' }).click();
       assert.deepEqual([await page.locator('#partner-discord').isVisible(), await page.locator('#partner-minecraft').isVisible()], [true, true]);
+      // 🎥 Streamer: the tick shows the four channels.
+      assert.deepEqual([await page.locator('#partner-streamer-row').isVisible(), await page.locator('#partner-streams').isVisible()], [true, false]);
+      await page.locator('#partner-streamer').check();
+      assert.equal(await page.locator('#partner-streams').isVisible(), true);
+      assert.equal(await page.locator('#partner-stream-status li').count(), 4, 'what the bot follows and what .env still needs');
+      assert.match(await page.locator('#partner-stream-status').textContent(), /TikTok – tylko przycisk z linkiem/);
       // Empty form: says what is missing.
       await page.locator('#partner-save').click();
       assert.equal(await page.locator('#partner-error').textContent(), 'Wpisz nazwę partnera.');
@@ -666,6 +752,12 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       await page.locator('#partner-invite').fill(addRemoteInvite({ name, icon: 'https://cdn.discordapp.com/icons/1/a.png', members: 87 }).url);
       await page.locator('#partner-address').fill(`mc${w}.partner.pl`);
       await page.locator('#partner-mc').fill('1.21.4');
+      await page.locator('#partner-mc-to').fill('26.3');
+      // Ticked but no channel: said before anything is sent.
+      await page.locator('#partner-save').click();
+      assert.equal(await page.locator('#partner-error').textContent(), 'Wpisz przynajmniej jeden kanał streamera: Twitch, YouTube, Kick albo TikTok.');
+      await page.locator('#partner-twitch').fill('https://twitch.tv/streamtest');
+      await page.locator('#partner-tiktok').fill('@streamtest');
       await page.locator('#partner-loader').selectOption('fabric');
       await page.locator('#partner-tags').fill('survival, eventy');
       await page.locator('#partner-announce').check();
@@ -676,10 +768,13 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       await item.waitFor();
       const p = partners.list(guild.id).find((x) => x.name === name);
       assert.ok(p.logo && p.discord.channelId && p.minecraft.featuredId);
-      assert.equal(await item.locator('.partner-kind').textContent(), 'Discord + Minecraft');
+      assert.equal(await item.locator('.partner-kind').textContent(), 'Discord + Minecraft + Streamer');
+      assert.deepEqual([p.minecraft.mc, p.minecraft.mcTo, p.streamer.twitch, p.streamer.tiktok], ['1.21.4', '26.3', 'streamtest', 'streamtest']);
+      assert.equal(await item.locator('.partner-links a', { hasText: 'Twitch' }).getAttribute('href'), 'https://www.twitch.tv/streamtest');
       assert.equal(await item.locator('img.partner-thumb').getAttribute('src'), `/partnerzy/logo/${p.logo}`);
       assert.match(await item.locator('a.btn').first().textContent(), /^#🤝┃/);
-      assert.equal(await item.locator('code.partner-ip').textContent(), `mc${w}.partner.pl`);
+      assert.equal(await item.locator('code.partner-ip').textContent(), `mc${w}.partner.pl · 1.21.4 – 26.3`);
+      assert.equal(await page.locator('#partner-streams').isVisible(), false, 'the cleared form hides the channels again');
       assert.match(await page.locator('#toast').textContent(), /Partner dodany i ogłoszony na Discordzie\./);
       assert.equal(await page.locator('#partner-name').inputValue(), '', 'the form is ready for the next one');
       assert.match(await page.locator('#partner-logo-hint').textContent(), /^PNG, JPG, WebP albo GIF/, 'the logo hint is back to its first words');
@@ -693,6 +788,8 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       assert.equal(await page.locator('#partner-form-title').textContent(), `Edycja: ${name}`);
       assert.equal(await page.locator('#partner-announce-row').isVisible(), false);
       assert.equal(await page.locator('#partner-logo-img').getAttribute('src'), `/partnerzy/logo/${p.logo}`);
+      assert.deepEqual([await page.locator('#partner-streamer').isChecked(), await page.locator('#partner-twitch').inputValue(), await page.locator('#partner-mc-to').inputValue()], [true, 'streamtest', '26.3']);
+      if (shots) await page.screenshot({ path: `${shots}/partnerstwa-edycja-${w}.png`, fullPage: true });
       await page.locator('#partner-description').fill('Nowy opis po edycji.');
       await page.locator('#partner-save').click();
       await page.waitForFunction(() => /Zapisano/.test(document.getElementById('toast').textContent));
@@ -736,7 +833,10 @@ test('the „Partnerzy” page in a real browser at 1366 and 390 px: no console 
       await context.close();
     }
     const logo = await api('PUT', 'partners/logo', { raw: ICON, type: 'image/png' });
-    await add({ ...discordPartner({ name: 'Kraina Craftu' }), ...mcPartner({ name: 'Kraina Craftu', kind: 'both', address: 'mc.kraina-craftu.pl', description: 'Przyjazny serwer survival z eventami co tydzień i własnymi questami.' }), logo: logo.body.upload });
+    await add({ ...discordPartner({ name: 'Kraina Craftu' }), ...mcPartner({ name: 'Kraina Craftu', kind: 'both', address: 'mc.kraina-craftu.pl', mcTo: '26.3', description: 'Przyjazny serwer survival z eventami co tydzień i własnymi questami.' }), logo: logo.body.upload, streamer: true, twitch: 'krainacraftu', youtube: '@krainacraftu', tiktok: '@krainacraftu' });
+    // live on Twitch right now (what the bot's last check found)
+    const kraina = partners.list(guild.id).find((x) => x.name === 'Kraina Craftu');
+    kraina.streamer.live = { twitch: { channelId: kraina.discord.channelId, messageId: '1', missed: 0 } };
     await add(mcPartner({ name: 'Blokowo', address: 'play.blokowo.pl', icon: 'https://cdn.discordapp.com/icons/2/blokowo.png' }));
     await add(discordPartner({ name: 'Ekipa Budowniczych', description: LONG }));
     for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
@@ -751,6 +851,8 @@ test('the „Partnerzy” page in a real browser at 1366 and 390 px: no console 
       await page.goto(`${base}/partnerzy`);
       await page.locator('.partner-card').first().waitFor();
       assert.equal(await page.locator('.partner-card').count(), 3);
+      assert.equal(await page.locator('.partner-card.is-live .partner-stream.on-air').textContent(), 'Twitchna żywo');
+      assert.equal(await page.locator('.partner-card.is-live .partner-stream').count(), 3, 'Twitch, YouTube, TikTok');
       await page.waitForFunction(() => [...document.querySelectorAll('img.partner-logo')].every((i) => i.complete && i.naturalWidth > 0));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: no sideways scrolling`);
       if (shots) await page.screenshot({ path: `${shots}/strona-partnerzy-${w}.png`, fullPage: true });

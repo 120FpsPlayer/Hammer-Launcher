@@ -1,12 +1,13 @@
 'use strict';
 
 /**
- * 🤝 Partner – a role for the people behind our partner servers (the 🤝 PARTNERSTWA category, src/features/partners.js).
- * It gives nothing a verified member does not already have (no permissions of its own): it only lists partners on
- * their own, above 💎 Hammer+. The team hands it out by hand. The layout has it (src/builder/layout.launcher.js), so
- * /build only:update makes it too – this makes it the moment the bot starts, so nobody has to rebuild the server for
- * one role. Only on a server whose layout has the role (the launcher's); placed once, when it is made – a role the
- * team moves later stays where they put it.
+ * 🤝 Partner and 🎥 Streamer – roles for the people behind our partner servers (the 🤝 PARTNERSTWA category,
+ * src/features/partners.js) and for the partners who stream (the 🎥 Streamer add-on, src/features/streamers.js).
+ * Neither gives anything a verified member does not already have (no permissions of their own): they only list those
+ * people on their own, above 💎 Hammer+ (🤝 Partner first, 🎥 Streamer under it). The team hands them out by hand. The
+ * layout has them (src/builder/layout.launcher.js), so /build only:update makes them too – this makes them the moment
+ * the bot starts, so nobody has to rebuild the server for one role. Only on a server whose layout has the role (the
+ * launcher's); placed once, when made – a role the team moves later stays where they put it.
  */
 
 const db = require('../lib/db');
@@ -14,19 +15,24 @@ const hooks = require('../lib/hooks');
 const config = require('../lib/config');
 
 const ROLE_KEY = 'partner';
-/** Roles the partner role goes above, if the server has them (the highest one found wins). */
+/** The roles this keeps on the server, in the order they are made: each new one goes right above 💎 Hammer+, so the one made first ends highest. */
+const KINDS = {
+  partner: { legacy: 'partnerRoleId', reason: 'Ranga dla partnerów', log: '🤝 Partner' },
+  streamer: { legacy: 'streamerRoleId', reason: 'Ranga dla streamerów – partnerów, którzy streamują', log: '🎥 Streamer' },
+};
+/** Roles these roles go above, if the server has them (the highest one found wins). */
 const ABOVE = ['hammerPlus', 'loyal', 'customer'];
 
 /** The role as the server layout describes it – null when this profile's layout has none. */
-const definition = () => require('../builder/layout').ROLES.find((r) => r.key === ROLE_KEY) ?? null;
+const definition = (key = ROLE_KEY) => require('../builder/layout').ROLES.find((r) => r.key === key) ?? null;
 
-const storedId = (guild) => db.roleId(guild.id, ROLE_KEY) ?? db.guild(guild.id).partnerRoleId ?? null;
+const storedId = (guild, key) => db.roleId(guild.id, key) ?? db.guild(guild.id)[KINDS[key].legacy] ?? null;
 
-function remember(guild, role) {
-  if (storedId(guild) === role.id) return;
+function remember(guild, key, role) {
+  if (storedId(guild, key) === role.id) return;
   const g = db.guild(guild.id);
-  if (g.build?.roles) g.build.roles[ROLE_KEY] = role.id;
-  else g.partnerRoleId = role.id;
+  if (g.build?.roles) g.build.roles[key] = role.id;
+  else g[KINDS[key].legacy] = role.id;
   db.save();
 }
 
@@ -45,11 +51,14 @@ async function place(guild, role) {
     .catch(() => false);
 }
 
-/** The 🤝 Partner role – found by its saved ID or name, made (and placed) when missing. null: not on this server's layout, or no permission. */
-async function role(guild) {
-  const def = definition();
+/**
+ * The 🤝 Partner (key 'partner') or 🎥 Streamer ('streamer') role – found by its saved ID or name, made (and placed)
+ * when missing. null: not on this server's layout, or no permission.
+ */
+async function role(guild, key = ROLE_KEY) {
+  const def = KINDS[key] ? definition(key) : null;
   if (!guild || !def) return null;
-  const id = storedId(guild);
+  const id = storedId(guild, key);
   let r = id ? guild.roles.cache.get(id) ?? (await guild.roles.fetch?.(id).catch(() => null)) ?? null : null;
   // With role icons the emoji is the icon and the name is without it (src/builder/executor.js roleOptions).
   const names = new Set([def.name, def.name.replace(/^\S+\s+/, '')]);
@@ -57,20 +66,22 @@ async function role(guild) {
   if (!r) {
     const { createRole } = require('../builder/executor');
     const roleIcons = config.server?.rolesWithIcons !== false && (guild.features ?? []).includes('ROLE_ICONS');
-    r = await createRole(guild, def, { roleIcons, reason: 'Ranga dla partnerów' }).catch(
-      (err) => (console.warn('🤝 Partner: nie udało się utworzyć rangi (bot potrzebuje uprawnienia Zarządzanie rolami):', err.message), null),
+    r = await createRole(guild, def, { roleIcons, reason: KINDS[key].reason }).catch(
+      (err) => (console.warn(`${KINDS[key].log}: nie udało się utworzyć rangi (bot potrzebuje uprawnienia Zarządzanie rolami):`, err.message), null),
     );
     if (r) await place(guild, r);
   }
-  if (r) remember(guild, r);
+  if (r) remember(guild, key, r);
   return r;
 }
 
 hooks.on('ready', (client) => {
-  if (!definition()) return;
-  setTimeout(() => {
-    for (const guild of client?.guilds?.cache?.values?.() ?? []) role(guild).catch((err) => console.warn('🤝 Partner: ranga:', err.message));
+  if (!Object.keys(KINDS).some((key) => definition(key))) return;
+  setTimeout(async () => {
+    for (const guild of client?.guilds?.cache?.values?.() ?? []) {
+      for (const key of Object.keys(KINDS)) await role(guild, key).catch((err) => console.warn(`${KINDS[key].log}: ranga:`, err.message));
+    }
   }, 25_000).unref?.();
 });
 
-module.exports = { ROLE_KEY, role };
+module.exports = { ROLE_KEY, KINDS, role };

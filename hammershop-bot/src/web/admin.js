@@ -48,9 +48,11 @@
  *   GET    partners              → „Partnerstwa” (Hammer Launcher's site): { partners (newest first), info }
  *   PUT    partners/logo         the request body is the logo (PNG / JPG / WebP / GIF, ≤ 2 MB – checked by its bytes and
  *                                its size in pixels) → { upload (a token for the form), type, width, height, size }
- *   POST   partners              { name, kind, description, icon?, invite?, address?, mc?, loader?, pack?, tags?, logo?,
- *                                announce? } → { partner, warning, announced } – the channel, the card, the featured
- *                                server (src/features/partners.js); announce: a card on #📢 ogłoszenia, no ping
+ *   POST   partners              { name, kind, description, icon?, invite?, address?, mc?, mcTo? (a range: from–to),
+ *                                loader?, pack?, tags?, streamer? (the add-on, with Discord), twitch?, youtube?, kick?,
+ *                                tiktok?, logo?, announce? } → { partner, warning, announced } – the channel, the card,
+ *                                the featured server (src/features/partners.js, streamers.js); announce: a card on
+ *                                #📢 ogłoszenia, no ping
  *   PUT    partners/<id>         the same fields (logo: a new token, null to take it off, left out to keep it)
  *   DELETE partners/<id>[?announce=1]  ends it: the channel, the featured server, the logo; announce – a goodbye card
  *   GET    messages              → „Wiadomości”: { messages (the contact form's, newest first), unread, topics,
@@ -949,7 +951,8 @@ async function api(req, res, url, h) {
     if (h.limited(req, 'partners', 20)) return h.fail(res, 429, 'Za dużo zmian naraz – odczekaj minutę.');
     const fields = (b) => ({
       name: line(b.name, 200), kind: b.kind, description: block(b.description, 4000), icon: line(b.icon, 1000) || null, invite: line(b.invite, 1000) || null,
-      address: line(b.address, 200) || null, mc: line(b.mc, 40) || null, loader: line(b.loader, 40) || null, pack: line(b.pack, 300) || null, tags: line(b.tags, 300) || null,
+      address: line(b.address, 200) || null, mc: line(b.mc, 40) || null, mcTo: line(b.mcTo, 40) || null, loader: line(b.loader, 40) || null, pack: line(b.pack, 300) || null, tags: line(b.tags, 300) || null,
+      streamer: b.streamer === true, twitch: line(b.twitch, 200) || null, youtube: line(b.youtube, 200) || null, kick: line(b.kick, 200) || null, tiktok: line(b.tiktok, 200) || null,
     });
     /** A card on #📢 ogłoszenia (kept in the „Ogłoszenia” tab's history) → { ok, url } | { ok: false, error } – never fails the change itself. */
     const announced = async (partner, what) => {

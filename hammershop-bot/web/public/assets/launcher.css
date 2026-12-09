@@ -606,6 +606,24 @@ html[data-part="launcher"] #launcher, html[data-part="hammer-client"] #hammer-cl
 .partner-ip code { flex: 1 1 auto; min-width: 0; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: #0f0b08; font: 600 14px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--gold); overflow-wrap: anywhere; }
 .partner-ip .btn { flex: none; }
 .partner-ip .btn.copied { border-color: rgba(95, 208, 138, .5); color: #a8ebc2; }
+/* 🎥 Streamer: a button per channel; a live one glows red (src/features/streamers.js says who is live) */
+.pill.stream { color: #cdb8ff; border-color: rgba(145, 70, 255, .5); background: rgba(145, 70, 255, .1); }
+.partner-card.is-live { border-color: rgba(255, 70, 70, .45); box-shadow: 0 0 0 1px rgba(255, 70, 70, .12), 0 10px 40px -18px rgba(255, 60, 60, .55); }
+.partner-streams { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.partner-streams .partner-ip-label { display: inline-flex; align-items: center; gap: 7px; }
+.partner-card.is-live .partner-streams .partner-ip-label { color: #ff9b8f; }
+.partner-stream-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.partner-stream { gap: 7px; }
+.partner-stream .ico { width: 15px; height: 15px; }
+.partner-stream.st-twitch .ico { color: #a970ff; }
+.partner-stream.st-youtube .ico { color: #ff4040; }
+.partner-stream.st-kick .ico { color: #53fc18; }
+.partner-stream.st-tiktok .ico { color: #25f4ee; }
+.partner-stream.on-air { border-color: rgba(255, 70, 70, .6); background: linear-gradient(180deg, rgba(255, 70, 70, .16), rgba(255, 70, 70, .05)); box-shadow: 0 0 18px -4px rgba(255, 60, 60, .5); }
+.partner-live { padding: 1px 7px; border-radius: 999px; background: #ff3b3b; color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.live-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 0 0 rgba(255, 59, 59, .6); animation: live-pulse 1.6s ease-out infinite; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 59, .6); } 70% { box-shadow: 0 0 0 8px rgba(255, 59, 59, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 59, 59, 0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 .partners-apply { text-align: center; color: var(--muted); font-size: 14px; }
 .partners-apply a { font-weight: 700; }
 

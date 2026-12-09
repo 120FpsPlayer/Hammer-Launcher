@@ -346,6 +346,15 @@ legend { font-size: 13px; color: var(--soft); font-weight: 500; margin-bottom: 8
 .partner-logo-pick input[type="file"] { max-width: 100%; }
 .partner-block { display: grid; gap: 12px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 10px; background: #0f0b0855; }
 .partner-block legend { padding: 0 6px; margin-bottom: 0; font-weight: 600; color: var(--text); }
+.partner-streamer-row { align-items: flex-start; }
+.partner-streamer-row input { margin-top: 3px; }
+.partner-stream-status { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.partner-stream-status li { padding-left: 18px; position: relative; color: var(--muted); }
+.partner-stream-status li::before { content: '•'; position: absolute; left: 4px; }
+.partner-stream-status li.ok { color: #a8ebc2; }
+.partner-stream-status li.ok::before { content: '✓'; left: 2px; }
+.partner-stream-status li.warn { color: #f2c46b; }
+.partner-links a.partner-live { color: #ff9b8f; font-weight: 700; }
 .partner-item { gap: 8px; }
 .partner-item .body { white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; } /* a long description: its start; „Edytuj” shows all of it */
 .partner-row { display: flex; align-items: center; gap: 12px; min-width: 0; }

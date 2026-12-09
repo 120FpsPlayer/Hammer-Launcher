@@ -24,6 +24,9 @@ const ROLES = [
   // The people behind our partner servers – handed out by the team. No permissions of its own (a member like everyone
   // else), only listed above 💎 Hammer+; src/features/partnerrole.js makes it when the bot starts.
   { key: 'partner', name: '🤝 Partner', color: 0x4ade80, perms: 'none', hoist: true, icon: '🤝' },
+  // Partners who stream (the 🎥 Streamer add-on of a partnership, src/features/streamers.js) – handed out by the team,
+  // no permissions of its own; listed right under 🤝 Partner. src/features/partnerrole.js makes it when the bot starts.
+  { key: 'streamer', name: '🎥 Streamer', color: 0x9146ff, perms: 'none', hoist: true, icon: '🎥' },
   // Given and taken by the bot while someone's Hammer+ runs (src/features/plusrole.js) – nobody hands it out by hand.
   { key: 'hammerPlus', name: '💎 Hammer+', color: 0xffd166, perms: 'none', hoist: true, icon: '💎' },
   SEPARATOR('sepMembers', 'CZŁONKOWIE'),
