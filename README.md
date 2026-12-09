@@ -1,1 +1,190 @@
+<div align="center">
 
+<img src="https://hammerclient.com/assets/launcher/logo-app.png" width="104" alt="Hammer Launcher">
+
+# Hammer Launcher
+
+### Minecraft, który po prostu działa.
+
+**Darmowy launcher Minecraft: Java Edition na Windows – z własnym klientem Hammer Client.**
+
+[![Strona](https://img.shields.io/badge/hammerclient.com-pobierz-ff8a1f?style=for-the-badge)](https://hammerclient.com)
+[![Discord](https://img.shields.io/badge/Discord-do%C5%82%C4%85cz-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/xA2NXGNBfF)
+
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21%20%E2%80%93%2026.4-62B47A)
+![Fabric](https://img.shields.io/badge/Fabric-Hammer%20Client-dbb98d)
+![Licencja](https://img.shields.io/badge/licencja-MIT-orange)
+![Status](https://img.shields.io/badge/status-beta-ffb000)
+
+**🇵🇱 Polski** · [🇬🇧 English](#-english)
+
+<img src="https://hammerclient.com/assets/launcher/graj.jpg" width="860" alt="Ekran główny Hammer Launchera">
+
+</div>
+
+---
+
+## 🇵🇱 Polski
+
+### ⬇️ Pobierz
+
+1. Wejdź na **[hammerclient.com](https://hammerclient.com)** i kliknij **Pobierz**.
+2. Zainstaluj i zaloguj się **kontem Microsoft**.
+3. Kliknij **GRAJ** – launcher sam pobierze grę, Javę i mody.
+
+> **Potrzebujesz:** Windows 10 lub 11 i konta Microsoft z **kupionym Minecraft: Java Edition**.
+> Launcher **nie ma** kont offline („non-premium”) – i to celowo.
+
+### ✨ Co potrafi
+
+- 🎮 **Graj jednym kliknięciem** – gra, właściwa **Java** i loader modów pobierają się same.
+- 🗂️ **Instancje** – każda z własnymi modami, światami i ustawieniami. **Vanilla, Fabric, Quilt, Forge i NeoForge**, dowolna wersja gry.
+- ⚡ **Optymalizacja** – RAM dobrany do komputera, flagi Javy, **mody wydajnościowe** (Sodium, Lithium, FerriteCore i inne), presety grafiki i **Test FPS**, który porówna wynik przed i po.
+- 🧩 **Mody z Modrinth** – wyszukiwarka modów, paczek tekstur, **shaderów** i paczek modów. Zależności instalują się same, a każdą aktualizację da się cofnąć.
+- 🔨 **Hammer Client** – nasz mod do gry: własne menu, panel modułów pod **prawym Shiftem**, **HUD z edytorem**, minimapa, waypointy, zoom, znajomi w grze. Działa na Minecrafcie **od 1.21 do 26.4**.
+- 👕 **Skórki i peleryny** – podgląd postaci, zmiana skórki bez wchodzenia na minecraft.net, darmowe peleryny Hammer.
+- 🌍 **Serwery, światy i znajomi** – status serwerów na żywo, kopie zapasowe światów, zaproszenia jednym linkiem i gra ze znajomymi.
+- 🩺 **Pomoc przy crashu** – gdy gra się wyłączy, launcher wyjaśni **po polsku**, co się stało i co zrobić.
+- 🔒 **Bezpieczeństwo** – logowanie przez **oficjalne okno Microsoftu**, launcher nigdy nie widzi hasła, a aktualizacje instaluje tylko z **naszym podpisem**.
+
+### 💎 Hammer+
+
+Hammer+ to **opcjonalny** płatny dodatek: dodatkowe peleryny, czapki, skrzydła, zwierzaki, emotki i własne kolory launchera.
+**Tylko wygląd i wygoda** – nic, co daje przewagę w grze. Wszystko, co jest darmowe, **zostaje darmowe**.
+Więcej na **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus)**.
+
+### 📸 Zrzuty ekranu
+
+<table>
+  <tr>
+    <td><img src="https://hammerclient.com/assets/launcher/instancje.jpg" alt="Instancje"></td>
+    <td><img src="https://hammerclient.com/assets/launcher/mody.jpg" alt="Mody z Modrinth"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Instancje</b></td>
+    <td align="center"><b>Mody z Modrinth</b></td>
+  </tr>
+</table>
+
+### 📁 Co jest w repozytorium
+
+| Folder | Co to jest |
+|---|---|
+| [`hammer-launcher/`](hammer-launcher) | **Launcher** na Windows (Electron) |
+| [`hammer-client/`](hammer-client) | **Hammer Client** – mod Fabric do gry, wiele wersji Minecrafta |
+| [`hammershop-bot/`](hammershop-bot) | Strona **hammerclient.com**, panel i **bot Discord** |
+| [`tools/film/`](tools/film) | Narzędzia do naszych filmików na TikToka |
+
+### 🛠️ Budowanie
+
+```bash
+# Launcher (Node.js 22)
+cd hammer-launcher && npm ci && npm start      # instalator: npm run dist:win
+
+# Hammer Client (Java 21 / 25)
+cd hammer-client && ./gradlew dist
+
+# Strona i bot
+cd hammershop-bot && npm install && npm test
+```
+
+Gotowe instalatory buduje **GitHub Actions** prosto z kodu w tym repozytorium.
+
+### 🤝 Pomoc i kontakt
+
+- 💬 **Discord:** [discord.gg/xA2NXGNBfF](https://discord.gg/xA2NXGNBfF)
+- ❓ **Pomoc:** [hammerclient.com/pomoc](https://hammerclient.com/pomoc) · **Status usług:** [hammerclient.com/status](https://hammerclient.com/status)
+- ✉️ **Kontakt:** [hammerclient.com/kontakt](https://hammerclient.com/kontakt)
+- 🔐 **Prywatność:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
+
+### 📄 Licencja
+
+Kod jest na licencji **MIT**. Autor: **120FpsPlayer**.
+
+<sub>Hammer Launcher nie jest oficjalnym produktem Minecraft. Nie jest zatwierdzony przez Mojang ani Microsoft i nie jest z nimi powiązany. „Minecraft” jest znakiem towarowym Mojang AB.</sub>
+
+<div align="right"><a href="#hammer-launcher">⬆️ do góry</a></div>
+
+---
+
+## 🇬🇧 English
+
+### ⬇️ Download
+
+1. Go to **[hammerclient.com](https://hammerclient.com)** and click **Download**.
+2. Install it and sign in with your **Microsoft account**.
+3. Hit **PLAY** – the launcher downloads the game, Java and mods by itself.
+
+> **You need:** Windows 10 or 11 and a Microsoft account that **owns Minecraft: Java Edition**.
+> There are **no** offline („non-premium”) accounts – on purpose.
+
+### ✨ Features
+
+- 🎮 **One-click play** – the game, the right **Java** and the mod loader are set up for you.
+- 🗂️ **Instances** – each with its own mods, worlds and settings. **Vanilla, Fabric, Quilt, Forge and NeoForge**, any game version.
+- ⚡ **Optimization** – RAM matched to your PC, tuned Java flags, **performance mods** (Sodium, Lithium, FerriteCore and more), graphics presets and an **FPS test** that compares before and after.
+- 🧩 **Mods from Modrinth** – search mods, resource packs, **shaders** and modpacks. Dependencies install themselves and every update can be rolled back.
+- 🔨 **Hammer Client** – our in-game mod: a custom menu, a module panel on **Right Shift**, a **HUD editor**, minimap, waypoints, zoom and friends in game. Works on Minecraft **1.21 to 26.4**.
+- 👕 **Skins and capes** – character preview, change your skin without visiting minecraft.net, free Hammer capes.
+- 🌍 **Servers, worlds and friends** – live server status, world backups, one-link invites and playing together.
+- 🩺 **Crash help** – when the game closes, the launcher explains what happened and what to do.
+- 🔒 **Security** – sign-in through the **official Microsoft window**, the launcher never sees your password, and it installs only updates **signed by us**.
+
+### 💎 Hammer+
+
+Hammer+ is an **optional** paid add-on: extra capes, hats, wings, pets, emotes and custom launcher colours.
+**Looks and comfort only** – nothing that gives an advantage in game. Everything free **stays free**.
+More at **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus)**.
+
+### 📸 Screenshots
+
+<table>
+  <tr>
+    <td><img src="https://hammerclient.com/assets/launcher/instancje.jpg" alt="Instances"></td>
+    <td><img src="https://hammerclient.com/assets/launcher/mody.jpg" alt="Mods from Modrinth"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Instances</b></td>
+    <td align="center"><b>Mods from Modrinth</b></td>
+  </tr>
+</table>
+
+### 📁 What is in this repository
+
+| Folder | What it is |
+|---|---|
+| [`hammer-launcher/`](hammer-launcher) | The **launcher** for Windows (Electron) |
+| [`hammer-client/`](hammer-client) | **Hammer Client** – the in-game Fabric mod, many Minecraft versions |
+| [`hammershop-bot/`](hammershop-bot) | The **hammerclient.com** website, the admin panel and the **Discord bot** |
+| [`tools/film/`](tools/film) | Tools for our TikTok videos |
+
+### 🛠️ Building
+
+```bash
+# Launcher (Node.js 22)
+cd hammer-launcher && npm ci && npm start      # installer: npm run dist:win
+
+# Hammer Client (Java 21 / 25)
+cd hammer-client && ./gradlew dist
+
+# Website and bot
+cd hammershop-bot && npm install && npm test
+```
+
+Release installers are built by **GitHub Actions** straight from the code in this repository.
+
+### 🤝 Help and contact
+
+- 💬 **Discord:** [discord.gg/xA2NXGNBfF](https://discord.gg/xA2NXGNBfF)
+- ❓ **Help:** [hammerclient.com/pomoc](https://hammerclient.com/pomoc) · **Service status:** [hammerclient.com/status](https://hammerclient.com/status)
+- ✉️ **Contact:** [hammerclient.com/kontakt](https://hammerclient.com/kontakt)
+- 🔐 **Privacy:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
+
+### 📄 License
+
+The code is **MIT**-licensed. Author: **120FpsPlayer**.
+
+<sub>Hammer Launcher is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft. “Minecraft” is a trademark of Mojang AB.</sub>
+
+<div align="right"><a href="#hammer-launcher">⬆️ back to top</a></div>
