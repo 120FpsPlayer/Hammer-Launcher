@@ -113,13 +113,12 @@ const TOOLS = [
     description:
       `Przygotuj kod promocyjny albo kod twórcy – rabat na Hammer+ kupowany na stronie (kupujący wpisuje go w okienku „Dla którego konta Minecraft?” i widzi nową cenę). ${CARD} ` +
       'Kod twórcy / streamera to ten sam rabat dla widzów jednej osoby (TikTok, Twitch, Kick, YouTube): podaj jej nazwę, a panel pokaże, ile osób kupiło z jej kodem. ' +
-      'Gdy podasz jej nick z serwera Discord, bot wyśle jej na priv szczegóły kodu i da znać o każdym zakupie. Rabat w złotych ALBO w procentach (drugie pole 0).',
+      'Gdy podasz jej nick z serwera Discord, bot wyśle jej na priv szczegóły kodu i da znać o każdym zakupie. Rabat zawsze w procentach (1–90%) – stałej kwoty w złotych nie ma.',
     strict: true,
     input_schema: object({
       rodzaj: oneOf(['promo', 'creator'], 'promo = kod promocyjny, creator = kod twórcy'),
       kod: str('Kod, np. ZIMA10 (4–24 znaki: litery, cyfry, - i _), albo "" = wymyśl sam'),
-      rabat_zl: { type: 'number', description: 'Rabat w walucie sklepu, np. 2 albo 2.5 (0, gdy rabat w procentach)' },
-      rabat_procent: int('Rabat w procentach 1–90 (0, gdy rabat w złotych)'),
+      rabat_procent: int('Rabat w procentach: 1–90'),
       limit_uzyc: int('Ile razy można go użyć łącznie (0 = bez limitu)'),
       dni_waznosci: int('Ile dni ma działać od teraz (0 = bez końca)'),
       plany: list('Id albo nazwy planów, na które działa (ze stan_panelu); [] = na każdy plan'),
@@ -296,9 +295,8 @@ function prepare(name, input, ctx) {
       const creator = oneLine(input.tworca, 40);
       if (kind === 'creator' && !creator) return 'Kod twórcy potrzebuje nazwy twórcy – zapytaj właściciela, dla kogo jest.';
       const percent = Number.isInteger(input.rabat_procent) && input.rabat_procent > 0 ? input.rabat_procent : 0;
-      const amount = !percent && Number(input.rabat_zl) > 0 ? Math.round(Number(input.rabat_zl) * 100) / 100 : 0;
       if (percent > 90) return 'Rabat w procentach może mieć najwyżej 90%.';
-      if (!percent && !amount) return 'Podaj rabat – w złotych (np. 2) albo w procentach (np. 10).';
+      if (!percent) return 'Podaj rabat w procentach (1–90, np. 10) – stałej kwoty w złotych nie ma.';
       const wanted = codes.normalize(input.kod);
       const code = wanted || (kind === 'creator' ? codes.normalize(creator).replace(/[^A-Z0-9]/g, '').slice(0, 12) : '') || `HAMMER${Math.floor(1000 + Math.random() * 9000)}`;
       if (!codes.CODE.test(code)) return `Kod „${code}” nie pasuje: 4–24 znaki – litery, cyfry, „-” i „_”. Zaproponuj inny.`;
@@ -309,9 +307,9 @@ function prepare(name, input, ctx) {
       push(ctx, {
         type: 'promo', currency,
         plans: store.plusPlans().map((p) => ({ id: p.id, name: p.name })),
-        fields: { code, kind, unit: percent ? 'percent' : 'amount', value: percent || amount, maxUses: input.limit_uzyc > 0 ? input.limit_uzyc : '', days: input.dni_waznosci > 0 ? Math.min(input.dni_waznosci, 3650) : '', plans, creatorName: kind === 'creator' ? creator : '', creatorDiscord: kind === 'creator' ? discord : '', ...channels, oncePerPerson: input.raz_na_osobe !== false, firstOnly: input.tylko_pierwszy_zakup === true },
+        fields: { code, kind, value: percent, maxUses: input.limit_uzyc > 0 ? input.limit_uzyc : '', days: input.dni_waznosci > 0 ? Math.min(input.dni_waznosci, 3650) : '', plans, creatorName: kind === 'creator' ? creator : '', creatorDiscord: kind === 'creator' ? discord : '', ...channels, oncePerPerson: input.raz_na_osobe !== false, firstOnly: input.tylko_pierwszy_zakup === true },
       });
-      return READY(`${kind === 'creator' ? 'Kod twórcy' : 'Kod promocyjny'} ${code}: −${percent ? `${percent}%` : money(Math.round(amount * 100), currency)}`);
+      return READY(`${kind === 'creator' ? 'Kod twórcy' : 'Kod promocyjny'} ${code}: −${percent}%`);
     }
 
     case 'przedmiot_na_kod': {

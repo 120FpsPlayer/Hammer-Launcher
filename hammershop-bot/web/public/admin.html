@@ -315,7 +315,7 @@
           </div></fieldset>
           <div class="fields two">
             <label>Kod<div class="code-row"><input type="text" id="promo-code" class="mono code-input" maxlength="24" placeholder="np. ZIMA10" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="promo-random">Losuj</button></div><span class="hint">4–24 znaki: litery, cyfry, „-” i „_”.</span></label>
-            <label>Rabat<div class="code-row"><input type="number" id="promo-value" min="0.01" step="0.01" placeholder="np. 2" inputmode="decimal"><select id="promo-unit" aria-label="Rabat w"><option value="amount">zł</option><option value="percent">%</option></select></div><span class="hint" id="promo-value-hint">Kwota zniżki – albo procent (1–90).</span></label>
+            <label>Rabat w procentach<div class="code-row promo-percent"><input type="number" id="promo-value" min="1" max="90" step="1" placeholder="np. 10" inputmode="numeric"><span class="promo-unit" aria-hidden="true">%</span></div><span class="hint" id="promo-value-hint">Procent zniżki od ceny planu – od 1 do 90.</span></label>
           </div>
           <fieldset class="partner-block" id="promo-creator" hidden><legend>🎬 Twórca / Streamer</legend>
             <div class="fields two">

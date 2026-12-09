@@ -1158,9 +1158,8 @@
     function promoBlocks() {
       var creator = promoKind() === 'creator';
       $('promo-creator').hidden = !creator;
-      $('promo-value-hint').textContent = $('promo-unit').value === 'percent' ? 'Procent zniżki – od 1 do 90.' : 'Kwota zniżki w złotych, np. 2 albo 2,50.';
-      $('promo-value').step = $('promo-unit').value === 'percent' ? '1' : '0.01';
     }
+    var PERCENT_HINT = 'Procent zniżki od ceny planu – od 1 do 90.';
     function promoPlans(selected) {
       var box = $('promo-plans');
       box.textContent = '';
@@ -1237,7 +1236,9 @@
 
     function promoReset() {
       k.promoEditing = null;
+      k.promoOldAmount = null;
       $('promo-form').reset();
+      $('promo-value-hint').textContent = PERCENT_HINT;
       pick('promo-kind', 'promo');
       $('promo-code').disabled = false;
       $('promo-form-title').textContent = 'Kod promocyjny albo kod twórcy';
@@ -1254,8 +1255,10 @@
       pick('promo-kind', p.kind);
       $('promo-code').value = p.code;
       $('promo-code').disabled = true;
-      $('promo-unit').value = p.percent != null ? 'percent' : 'amount';
-      $('promo-value').value = p.percent != null ? String(p.percent) : String(p.amount / 100);
+      // A code made before the discounts went percent-only keeps its fixed amount unless a percentage is typed in.
+      k.promoOldAmount = p.percent == null && p.amount != null ? p.amount : null;
+      $('promo-value').value = p.percent != null ? String(p.percent) : '';
+      $('promo-value-hint').textContent = k.promoOldAmount != null ? 'Ten kod ma stary rabat −' + money(p.amount, k.data.currency) + ' – zostaw puste, żeby tak został, albo wpisz procent (1–90).' : PERCENT_HINT;
       $('promo-max').value = p.maxUses || '';
       $('promo-until').value = localInput(p.expiresAt);
       $('promo-once').checked = p.oncePerPerson;
@@ -1327,7 +1330,6 @@
       totals.hidden = !list.length;
     }
     ['promo-kind'].forEach(function (name) { document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.addEventListener('change', promoBlocks); }); });
-    $('promo-unit').addEventListener('change', promoBlocks);
     $('promo-code').addEventListener('input', function () { var c = codeOnly($('promo-code').value); if (c !== $('promo-code').value) $('promo-code').value = c; });
     $('promo-random').addEventListener('click', function () {
       var name = codeOnly($('promo-creator-name').value).replace(/[-_]/g, '').slice(0, 12);
@@ -1336,17 +1338,18 @@
     $('promo-cancel').addEventListener('click', function () { promoReset(); drawPromos(); });
     $('promo-form').addEventListener('submit', function (event) {
       event.preventDefault();
-      var unit = $('promo-unit').value;
       var f = {
-        code: v('promo-code'), kind: promoKind(), discountType: unit, maxUses: num('promo-max'), expiresAt: fromInput('promo-until'),
+        code: v('promo-code'), kind: promoKind(), discountType: 'percent', maxUses: num('promo-max'), expiresAt: fromInput('promo-until'),
         plans: Array.prototype.map.call($('promo-plans').querySelectorAll('input:checked'), function (i) { return i.value; }),
         oncePerPerson: $('promo-once').checked, firstOnly: $('promo-first').checked, note: v('promo-note'),
         creatorName: v('promo-creator-name'), creatorDiscord: k.creatorPick ? k.creatorPick.id : v('promo-creator-search').replace(/^@/, ''), creatorDiscordName: k.creatorPick ? k.creatorPick.name : '',
       };
       CREATOR_PLATFORMS.forEach(function (x) { f['creator' + x[0].toUpperCase() + x.slice(1)] = v('promo-creator-' + x); });
-      f[unit === 'percent' ? 'percent' : 'amount'] = num('promo-value');
+      f.percent = num('promo-value');
+      if (f.percent === '' && k.promoEditing && k.promoOldAmount != null) { delete f.percent; delete f.discountType; }
       var wrong = !/^[A-Z0-9_-]{4,24}$/.test(f.code) ? ['Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_”. Możesz kliknąć „Losuj”.', 'promo-code']
-        : f.amount === '' || f.percent === '' ? ['Wpisz, ile ma wynosić rabat.', 'promo-value']
+        : f.percent === '' ? ['Wpisz rabat w procentach (1–90).', 'promo-value']
+          : f.percent !== undefined && !(Number.isInteger(Number(f.percent)) && Number(f.percent) >= 1 && Number(f.percent) <= 90) ? ['Rabat w procentach: liczba całkowita od 1 do 90.', 'promo-value']
           : f.kind === 'creator' && !f.creatorName ? ['Kod twórcy potrzebuje nazwy twórcy.', 'promo-creator-name'] : null;
       if (wrong) { say('promo-error', wrong[0]); $(wrong[1]).focus(); return; }
       say('promo-error', '');

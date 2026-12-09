@@ -484,8 +484,7 @@
     if (a.type === 'promo') {
       const code = input('text', f.code, { maxlength: '24', autocomplete: 'off', spellcheck: 'false', class: 'mono' });
       const kind = select({ promo: 'Kod promocyjny', creator: 'Kod twórcy' }, f.kind);
-      const value = input('number', f.value, { min: '0.01', step: '0.01' });
-      const unit = select({ amount: String(a.currency || '').toUpperCase() === 'PLN' ? 'zł' : String(a.currency || '').toUpperCase(), percent: '%' }, f.unit);
+      const value = input('number', f.value, { min: '1', max: '90', step: '1', placeholder: 'np. 10' });
       const max = input('number', f.maxUses, { min: '1', step: '1', placeholder: 'bez limitu' });
       const days = input('number', f.days, { min: '1', step: '1', placeholder: 'bez końca' });
       const creator = input('text', f.creatorName, { maxlength: '40' });
@@ -501,10 +500,10 @@
       const sync = () => { creatorRow.hidden = kind.value !== 'creator'; };
       kind.addEventListener('change', sync);
       sync();
-      const label = () => (unit.value === 'percent' ? '−' + value.value + '%' : '−' + money(Number(String(value.value).replace(',', '.')), a.currency));
+      const label = () => '−' + value.value + '%';
       return {
         body: [
-          el('div', { class: 'pf-grid' }, [field('Kod', code), field('Rodzaj', kind), field('Rabat', value), field('W', unit)]),
+          el('div', { class: 'pf-grid' }, [field('Kod', code), field('Rodzaj', kind), field('Rabat w % (1–90)', value)]),
           creatorRow,
           el('div', { class: 'pf-grid' }, [field('Limit użyć', max), field('Ile dni działa', days)]),
           plans.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które plany (nic = każdy)' })].concat(plans.map((p) => p.row))) : null,
@@ -514,11 +513,11 @@
         summary: () => 'Dodać ' + (kind.value === 'creator' ? 'kod twórcy ' : 'kod promocyjny ') + code.value.trim().toUpperCase() + ' (' + label() + ' na Hammer+)? Zacznie działać od razu.',
         run: () => {
           const body = {
-            code: code.value.trim(), kind: kind.value, discountType: unit.value, maxUses: max.value, expiresAt: Number(days.value) > 0 ? Date.now() + Number(days.value) * 86400000 : '',
+            code: code.value.trim(), kind: kind.value, discountType: 'percent', maxUses: max.value, expiresAt: Number(days.value) > 0 ? Date.now() + Number(days.value) * 86400000 : '',
             plans: plans.filter((p) => p.box.checked).map((p) => p.id), oncePerPerson: once.box.checked, firstOnly: first.box.checked, creatorName: creator.value.trim(), creatorDiscord: creatorDiscord.value.trim().replace(/^@/, ''),
           };
           channels.forEach((c) => { body[c.key] = c.box.value.trim(); });
-          body[unit.value === 'percent' ? 'percent' : 'amount'] = Number(String(value.value).replace(',', '.'));
+          body.percent = Number(String(value.value).replace(',', '.'));
           return adminApi('POST', 'codes/promos', body).then((r) => ({
             note: (r.promo.kind === 'creator' ? 'Kod twórcy ' : 'Kod promocyjny ') + r.promo.code + ' działa (' + label() + ')' + (r.dm === true ? ' – szczegóły poszły do twórcy na priv' : r.dm === false ? ' – wiadomość do twórcy nie doszła (zamknięte DM?)' : ''),
             copy: location.origin + '/hammer-plus?kod=' + encodeURIComponent(r.promo.code),

@@ -552,3 +552,7 @@ canvas.item-thumb.pixel[width="64"] { width: 48px; height: 48px; }
 input[type="datetime-local"] { width: 100%; min-height: 40px; padding: 9px 12px; border-radius: var(--radius-s); border: 1px solid #ffffff1c; background: #0f0b08; color: var(--text); font: inherit; color-scheme: dark; }
 input[type="datetime-local"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #ffa94d2b; }
 .code-who { display: grid; gap: 10px; }
+/* The promo discount is a percentage: the „%” sits on the field's right, like a unit. */
+.code-row.promo-percent { position: relative; }
+.code-row.promo-percent > input { padding-right: 38px; }
+.promo-unit { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--accent); pointer-events: none; }

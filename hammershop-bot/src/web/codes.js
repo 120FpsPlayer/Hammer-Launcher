@@ -10,7 +10,8 @@
  *    shows how many bought with it and for how much, and the bot sends the creator the code's details by DM – and a short
  *    note after each purchase (src/features/creatorCodes.js).
  *
- *    promo = { code, kind ('promo' | 'creator'), percent | null, amount | null (smallest currency unit – one of the two),
+ *    promo = { code, kind ('promo' | 'creator'), percent (1–90 – a new code is always a percentage), amount | null (a fixed
+ *      discount in the smallest currency unit – only codes made before; they keep working),
  *      maxUses | null, oncePerPerson, firstOnly (only a first Hammer+ bought on the site), expiresAt (ms) | null,
  *      plans [plan ids – empty: every plan], creator { name, discordId | null, discordName | null, streams { tiktok,
  *      twitch, kick, youtube – each a channel name or null }, told { at, ok } (the last details DM) | null } | null,
@@ -132,16 +133,18 @@ function promoFields(body, { currency, plans = store.plusPlans(), existing = nul
   if (!CODE.test(code)) throw problem(400, 'Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_” (np. ZIMA10).');
   if (taken(code, existing)) throw problem(409, `Kod ${code} już jest – wymyśl inny.`);
   const kind = PROMO_KINDS.includes(body.kind) ? body.kind : existing?.kind ?? 'promo';
-  const type = body.discountType === 'percent' || (body.discountType == null && body.percent != null && body.percent !== '') ? 'percent' : 'amount';
+  // The discount is a percentage (the owner's choice – no fixed amounts). An old code with a fixed amount keeps it while
+  // an edit leaves the discount alone; quote() still counts it.
+  const given = [body.percent, body.value].find((v) => v !== undefined && v !== null && v !== '');
   let percent = null;
   let amount = null;
-  if (type === 'percent') {
-    percent = Number(body.percent ?? body.value);
-    if (!Number.isInteger(percent) || percent < 1 || percent > 90) throw problem(400, 'Rabat w procentach: liczba całkowita od 1 do 90.');
+  if (given === undefined && existing && body.amount === undefined && body.discountType === undefined) {
+    percent = existing.percent;
+    amount = existing.amount;
   } else {
-    const value = Number(String(body.amount ?? body.value ?? '').replace(',', '.'));
-    amount = Math.round(value * 100);
-    if (!(amount >= 1) || amount > 100_000) throw problem(400, `Rabat w złotych: kwota większa od zera, np. 2 albo 2,50${currency && String(currency).toLowerCase() !== 'pln' ? ` (${String(currency).toUpperCase()})` : ''}.`);
+    if (body.discountType === 'amount' || (given === undefined && body.amount !== undefined)) throw problem(400, 'Rabat ustawiasz w procentach (od 1 do 90%) – stałej kwoty w złotych już nie ma.');
+    percent = Number(String(given ?? '').replace('%', '').trim() || NaN);
+    if (!Number.isInteger(percent) || percent < 1 || percent > 90) throw problem(400, 'Rabat w procentach: liczba całkowita od 1 do 90.');
   }
   const maxUses = body.maxUses === '' || body.maxUses == null ? null : Number(body.maxUses);
   if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1_000_000)) throw problem(400, 'Limit użyć: liczba całkowita od 1 (albo puste – bez limitu).');

@@ -153,11 +153,14 @@ test('a promo code: the window shows the new price, the payment page charges it,
   // Made in the panel (the owner): the code is written in capitals, a code is one thing only.
   const made = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'zima10', discountType: 'percent', percent: 10, note: 'Zima' } })).promo;
   assert.deepEqual([made.code, made.kind, made.percent, made.amount, made.oncePerPerson, made.state, made.uses], ['ZIMA10', 'promo', 10, null, true, 'on', 0]);
-  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZIMA10', amount: 2 } }), 409, /już jest/);
-  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ab', amount: 2 } }), 400, /od 4 do 24 znaków/);
-  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZERO', amount: 0 } }), 400, /większa od zera/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZIMA10', percent: 10 } }), 409, /już jest/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ab', percent: 10 } }), 400, /od 4 do 24 znaków/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZERO', percent: 0 } }), 400, /od 1 do 90/);
+  // Only percentages: a fixed amount in zł is refused, with what to do instead.
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZLOTOWKI', amount: 2 } }), 400, /w procentach.*stałej kwoty w złotych już nie ma/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZLOTOWKI', discountType: 'amount', value: 2 } }), 400, /w procentach/);
   refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'DUZO', discountType: 'percent', percent: 95 } }), 400, /od 1 do 90/);
-  refused(await call('POST', '/api/admin/codes/promos', { who: BUYER, body: { code: 'MOJKOD', amount: 5 } }), 403, /nie ma dostępu/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: BUYER, body: { code: 'MOJKOD', percent: 10 } }), 403, /nie ma dostępu/);
 
   // The window: lower case is fine, the answer says what is left to pay.
   refused(await call('POST', '/api/shop/plus/promo', { body: { code: 'ZIMA10', plan: 'p30' } }), 401, /zaloguj/i);
@@ -192,44 +195,53 @@ test('a promo code: the window shows the new price, the payment page charges it,
 
 test('the limits: uses held by open payment pages, plans, the smallest card payment, first purchase only, a creator and their own code, switched off, deleted', async () => {
   // A creator code: 5 zł off the 7-day plan, one use.
-  const made = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NICK', kind: 'creator', amount: '5', maxUses: 1, plans: ['p7'], creatorName: 'NickGra', creatorDiscord: CREATOR.id } })).promo;
-  assert.deepEqual([made.kind, made.amount, made.maxUses, made.plans, made.creator.name, made.creator.discordId], ['creator', 500, 1, ['p7'], 'NickGra', CREATOR.id]);
-  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'BEZNAZWY', kind: 'creator', amount: 2 } }), 400, /nazwy twórcy/);
+  const made = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NICK', kind: 'creator', percent: '50', maxUses: 1, plans: ['p7'], creatorName: 'NickGra', creatorDiscord: CREATOR.id } })).promo;
+  assert.deepEqual([made.kind, made.percent, made.amount, made.maxUses, made.plans, made.creator.name, made.creator.discordId], ['creator', 50, null, 1, ['p7'], 'NickGra', CREATOR.id]);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'BEZNAZWY', kind: 'creator', percent: 20 } }), 400, /nazwy twórcy/);
   refused(await quote(OTHER, 'NICK', 'p30'), 409, /tylko na: Hammer\+ na 7 dni/);
   refused(await quote(CREATOR, 'NICK', 'p7'), 409, /Twój kod twórcy/);
-  // 8,00 zł − 5,00 zł = 3,00 zł; the creator's name is in the answer.
-  assert.deepEqual(ok(await quote(OTHER, 'NICK', 'p7')), { code: 'NICK', label: '−5,00 zł', price: 800, discount: 500, total: 300, creator: 'NickGra' });
+  // 8,00 zł − 50% = 4,00 zł; the creator's name is in the answer.
+  assert.deepEqual(ok(await quote(OTHER, 'NICK', 'p7')), { code: 'NICK', label: '−50%', price: 800, discount: 400, total: 400, creator: 'NickGra' });
   // The last use waits for OTHER's payment page – nobody else can take it meanwhile.
   const opened = ok(await checkout(OTHER, 'Notch', 'p7', 'NICK'));
   refused(await quote(FRESH, 'NICK', 'p7'), 409, /czekają na płatność innych/);
-  assert.equal(ok(await quote(OTHER, 'NICK', 'p7')).total, 300, 'the one who holds it may go on');
+  assert.equal(ok(await quote(OTHER, 'NICK', 'p7')).total, 400, 'the one who holds it may go on');
   await pay(OTHER, opened);
   refused(await quote(FRESH, 'NICK', 'p7'), 409, /skończył się limit/);
   const row = await promoOf('NICK');
-  assert.deepEqual([row.uses, row.state, row.revenue], [1, 'used', 300]);
+  assert.deepEqual([row.uses, row.state, row.revenue], [1, 'used', 400]);
 
   // Never below the smallest card payment (2,00 zł in PLN): the window says why.
-  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'PREZENT', amount: 7, oncePerPerson: false } }));
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'PREZENT', percent: 90, oncePerPerson: false } }));
   const small = ok(await quote(FRESH, 'PREZENT', 'p7'));
   assert.deepEqual([small.discount, small.total], [600, 200]);
   assert.match(small.note, /Najmniejsza płatność kartą to 2,00 zł/);
 
   // First purchase only: BUYER bought Hammer+ before, FRESH never did.
-  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NOWY5', amount: 5, firstOnly: true } }));
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NOWY5', percent: 20, firstOnly: true } }));
   refused(await quote(BUYER, 'NOWY5', 'p30'), 409, /tylko przy pierwszym zakupie/);
-  assert.equal(ok(await quote(FRESH, 'NOWY5', 'p30')).total, 1000);
+  assert.equal(ok(await quote(FRESH, 'NOWY5', 'p30')).total, 1200);
 
   // Until a date; switched off; deleted.
-  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'KROTKO', amount: 1, expiresAt: Date.now() + 60_000 } }));
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'KROTKO', percent: 10, expiresAt: Date.now() + 60_000 } }));
   codes.findPromo('KROTKO').expiresAt = Date.now() - 1;
   refused(await quote(FRESH, 'KROTKO'), 409, /wygasł/);
-  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'WCZORAJ', amount: 1, expiresAt: Date.now() - 1000 } }), 400, /w przyszłości/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'WCZORAJ', percent: 10, expiresAt: Date.now() - 1000 } }), 400, /w przyszłości/);
   assert.equal(ok(await call('PUT', '/api/admin/codes/promos/PREZENT', { who: OWNER, body: { active: false } })).promo.state, 'off');
   refused(await quote(FRESH, 'PREZENT', 'p7'), 409, /już nie działa/);
   ok(await call('PUT', '/api/admin/codes/promos/prezent', { who: OWNER, body: { active: true } }));
-  // Changed: 3 zł instead of 7 zł – the code stays the same.
-  const changed = ok(await call('PUT', '/api/admin/codes/promos/PREZENT', { who: OWNER, body: { amount: 3, oncePerPerson: false } })).promo;
-  assert.deepEqual([changed.code, changed.amount, changed.active], ['PREZENT', 300, true]);
+  // Changed: 30% instead of 90% – the code stays the same.
+  const changed = ok(await call('PUT', '/api/admin/codes/promos/PREZENT', { who: OWNER, body: { percent: 30, oncePerPerson: false } })).promo;
+  assert.deepEqual([changed.code, changed.percent, changed.active], ['PREZENT', 30, true]);
+  // A code made back when fixed amounts existed keeps its zł while an edit leaves the discount alone; it still counts.
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'STARY2ZL', percent: 10 } }));
+  Object.assign(codes.findPromo('STARY2ZL'), { percent: null, amount: 200 });
+  const old = ok(await call('PUT', '/api/admin/codes/promos/STARY2ZL', { who: OWNER, body: { maxUses: 5, oncePerPerson: true } })).promo;
+  assert.deepEqual([old.percent, old.amount, old.maxUses], [null, 200, 5]);
+  assert.deepEqual([ok(await quote(FRESH, 'STARY2ZL', 'p30')).label, ok(await quote(FRESH, 'STARY2ZL', 'p30')).total], ['−2,00 zł', 1300]);
+  const now = ok(await call('PUT', '/api/admin/codes/promos/STARY2ZL', { who: OWNER, body: { percent: 15, maxUses: 5 } })).promo;
+  assert.deepEqual([now.percent, now.amount], [15, null]);
+  ok(await call('DELETE', '/api/admin/codes/promos/STARY2ZL', { who: OWNER }));
   ok(await call('DELETE', '/api/admin/codes/promos/PREZENT', { who: OWNER }));
   refused(await quote(FRESH, 'PREZENT', 'p7'), 409, /Nie ma takiego kodu/);
   refused(await call('DELETE', '/api/admin/codes/promos/PREZENT', { who: OWNER }), 404, /Nie ma takiego kodu/);
@@ -278,9 +290,9 @@ test('creator / streamer codes: the Discord account picked by nick, the details 
   assert.match(logs.at(-1), /🎬 Kod twórcy \*\*STREAM10\*\* – StreamerPL \(<@200000000000000041>\) · −10% na Hammer\+ · limit 50 · .*TikTok.*📩 szczegóły wysłane twórcy na priv/);
 
   // A nick that fits nobody, or two people: a 400 that says what to do; a bad channel name: a 400 too.
-  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NIKT1', kind: 'creator', amount: 2, creatorName: 'X', creatorDiscord: 'nieistnieje' } }), 400, /Nie ma na serwerze nikogo o nicku „nieistnieje”/);
-  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'DWOJE1', kind: 'creator', amount: 2, creatorName: 'X', creatorDiscord: 'Bliźniak' } }), 400, /kilka osób o nicku „Bliźniak”/);
-  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZLYKANAL', kind: 'creator', amount: 2, creatorName: 'X', creatorTwitch: 'a b c' } }), 400, /Kanał na Twitchu/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NIKT1', kind: 'creator', percent: 20, creatorName: 'X', creatorDiscord: 'nieistnieje' } }), 400, /Nie ma na serwerze nikogo o nicku „nieistnieje”/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'DWOJE1', kind: 'creator', percent: 20, creatorName: 'X', creatorDiscord: 'Bliźniak' } }), 400, /kilka osób o nicku „Bliźniak”/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZLYKANAL', kind: 'creator', percent: 20, creatorName: 'X', creatorTwitch: 'a b c' } }), 400, /Kanał na Twitchu/);
   assert.equal(codes.findPromo('NIKT1') ?? codes.findPromo('DWOJE1') ?? codes.findPromo('ZLYKANAL'), null);
 
   // Changed terms: the creator hears what changed; switching it off and on again: no DM; „Wyślij detale”: once more.
@@ -311,11 +323,11 @@ test('creator / streamer codes: the Discord account picked by nick, the details 
   // Closed DMs: the code is made all the same – the answer, the list and the log say the message did not arrive.
   guild.closedDms.add('200000000000000044');
   logs.length = 0;
-  const closed = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZAMKNIETY', kind: 'creator', amount: 3, creatorName: 'Zamknięty', creatorDiscord: 'zamkniety' } }));
+  const closed = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZAMKNIETY', kind: 'creator', percent: 30, creatorName: 'Zamknięty', creatorDiscord: 'zamkniety' } }));
   assert.deepEqual([closed.dm, closed.promo.creator.told.ok], [false, false]);
   assert.match(logs.at(-1), /⚠️ wiadomość do twórcy nie doszła/);
   // Without a Discord account: no DM, nothing said about one.
-  const plain = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'BEZDC', kind: 'creator', amount: 3, creatorName: 'Bez Discorda' } }));
+  const plain = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'BEZDC', kind: 'creator', percent: 30, creatorName: 'Bez Discorda' } }));
   assert.deepEqual([plain.dm, plain.promo.creator.discordId, plain.promo.creator.told], [null, null, null]);
 });
 
@@ -508,7 +520,8 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('#promo-creator-name').fill(`Tworca ${w}`);
       await page.locator('#promo-random').click();
       assert.equal(await page.locator('#promo-code').inputValue(), `TWORCA${w}`);
-      await page.locator('#promo-value').fill('2,5'.replace(',', '.'));
+      await page.locator('#promo-value').fill('25');
+      assert.equal(await page.locator('#promo-unit').count(), 0, 'no zł / % choice – always a percentage');
       await page.locator('#promo-plans input[value="p30"]').check();
       // The creator's Discord account: typed by nick, picked from the server's members; their channels.
       await page.locator('#promo-creator-search').fill('nie ma');
@@ -520,11 +533,17 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('#promo-creator-kick').fill('https://kick.com/Tworca_PL');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
       if (shots) await page.locator('#promo-creator').screenshot({ path: `${shots}/kody-tworca-${w}.png` });
+      if (shots) {
+        // (the sticky top bar would be stitched over a tall element's picture)
+        await page.evaluate(() => document.querySelector('.top')?.style.setProperty('position', 'static'));
+        await page.locator('#promo-form').screenshot({ path: `${shots}/kody-rabat-${w}.png` });
+        await page.evaluate(() => document.querySelector('.top')?.style.removeProperty('position'));
+      }
       const sent = guild.dms.length;
       await page.locator('#promo-save').click();
       await page.locator('#promo-list .code-big', { hasText: `TWORCA${w}` }).waitFor();
       const creatorCode = codes.findPromo(`TWORCA${w}`);
-      assert.deepEqual([creatorCode.amount, creatorCode.creator.discordId, creatorCode.creator.streams.tiktok, creatorCode.creator.streams.kick], [250, '200000000000000041', 'tworca.pl', 'tworca_pl']);
+      assert.deepEqual([creatorCode.percent, creatorCode.creator.discordId, creatorCode.creator.streams.tiktok, creatorCode.creator.streams.kick], [25, '200000000000000041', 'tworca.pl', 'tworca_pl']);
       assert.equal(guild.dms.length, sent + 1, 'the creator got the details by DM');
       const listed = page.locator('#promo-list .code-item', { hasText: `TWORCA${w}` });
       await listed.locator('.code-told.ok').waitFor();
@@ -571,7 +590,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('#plans .plan', { hasText: 'Hammer+ na 30 dni' }).getByRole('button', { name: 'Kup' }).click();
       await page.locator('#promo-sum').waitFor();
       assert.equal(await page.locator('#promo').inputValue(), 'NOWY5');
-      assert.match(await page.locator('#promo-total').textContent(), /10,00\s?zł/);
+      assert.match(await page.locator('#promo-total').textContent(), /12,00\s?zł/);
       assert.match(await page.locator('#promo-was').textContent(), /15,00\s?zł/);
       assert.match(await page.locator('#promo-msg').textContent(), /Kod działa/);
       await page.locator('#nick').fill('Steve');

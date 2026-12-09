@@ -53,6 +53,7 @@ AI panel („Jarvis”) begins with nothing else.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).
+  The discount is **always a percentage** (1–90%, the owner's choice – no fixed zł); old fixed-amount codes keep working.
   A **creator / streamer code** has the creator's TikTok, Twitch, Kick and YouTube and their Discord account picked by
   nick from the server's members (`GET /api/admin/codes/members?q=`, a typed nick is resolved too); the bot DMs them the
   code's details when it is made, when its terms change and on „Wyślij detale na priv”, and a short note after each
