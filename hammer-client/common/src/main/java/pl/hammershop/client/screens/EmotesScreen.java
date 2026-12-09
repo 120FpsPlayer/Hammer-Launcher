@@ -29,7 +29,7 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>The free emotes come first and play for everyone. Without Hammer+ the others are darker, behind a lock with a
  * „Hammer+” mark: picking one only says it is a Hammer+ emote (the slice flashes gold) – the way to Hammer+ is under the
- * wheel.
+ * wheel. One unlocked with a code in the launcher (Przedmioty na kod) plays without Hammer+, like a free one.
  */
 public class EmotesScreen extends UiScreen {
     private static final int STOP = -2;
@@ -317,9 +317,9 @@ public class EmotesScreen extends UiScreen {
         }
     }
 
-    /** A Hammer+ emote the player cannot play (no Hammer+ running). */
+    /** A Hammer+ emote the player cannot play (no Hammer+ running, not owned through a code). */
     private static boolean locked(String id, boolean plus) {
-        return !plus && !Emotes.free(id);
+        return !Emotes.allowed(id, plus, Hammer.config());
     }
 
     /** Plays an emote and closes the wheel – true. A Hammer+ one without Hammer+ only shows the note and stays – false. */

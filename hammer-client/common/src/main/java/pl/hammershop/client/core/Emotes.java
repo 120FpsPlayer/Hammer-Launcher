@@ -24,8 +24,9 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Emotki: the player nods, waves, dances, flosses… for a few seconds – picked on the emote wheel. A few of them
- * ({@link #FREE}) every Hammer Client player can play; the rest come with Hammer+. Your own plays at once; Hammer's
- * website passes it on, so the players with Hammer Client around you see it too.
+ * ({@link #FREE}) every Hammer Client player can play; the rest come with Hammer+ – or one by one with a code typed in
+ * the launcher (Przedmioty na kod: its "unlocked" emotes, which the website allows that account too). Your own plays at
+ * once; Hammer's website passes it on, so the players with Hammer Client around you see it too.
  *
  * <p>Sync: starting (or stopping) an emote is sent to the website with the same sign-in the friends use (the game's
  * Minecraft sign-in goes there once, is checked with Mojang and forgotten). Other players' emotes are asked about once a
@@ -118,9 +119,14 @@ public final class Emotes {
         return Hammer.platform() != null && Hammer.platform().supports(Platform.Feature.EMOTES);
     }
 
-    /** The player may play this emote now: a free one always, the others with Hammer+ running. */
+    /** The player may play this emote now: a free one always, the others with Hammer+ running or owned through a code. */
     public static boolean unlocked(String id) {
-        return known(id) && available() && (free(id) || Hammer.plus());
+        return available() && allowed(id, Hammer.plus(), Hammer.config());
+    }
+
+    /** An emote this player may play: a free one, any with Hammer+, or one the launcher says they own through a code. */
+    public static boolean allowed(String id, boolean plus, Config c) {
+        return known(id) && (free(id) || plus || (c != null && c.owns(Config.UNLOCKED_EMOTES, id)));
     }
 
     /** How many pages of {@link #PAGE} the wheel has. */
@@ -146,7 +152,7 @@ public final class Emotes {
 
     // ───────────── your own ─────────────
 
-    /** Starts an emote (from the wheel); another one that plays stops. A Hammer+ one does nothing without Hammer+. */
+    /** Starts an emote (from the wheel); another one that plays stops. A Hammer+ one does nothing without Hammer+ (unless owned through a code). */
     public static void play(String id) {
         if (!unlocked(id)) return;
         own = new Playing(id, System.currentTimeMillis());

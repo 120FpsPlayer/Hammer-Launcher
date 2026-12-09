@@ -472,6 +472,7 @@ public final class FabricPlatform implements Platform, Game {
             pl.hammershop.client.core.Cosmetics.MovingCape moving = pl.hammershop.client.core.Cosmetics.movingCape(id);
             if (moving != null && !movingCape(moving)) return null;
             if (id.startsWith(pl.hammershop.client.core.CapeDesign.PREFIX) && !designCape(id)) return null;
+            if (id.startsWith(pl.hammershop.client.core.ItemCapes.PREFIX) && !itemCape(id)) return null;
             int frame = moving != null ? moving.frameAt(System.currentTimeMillis()) : 0;
             if (e.skin != skin || !id.equals(e.cape)) {
                 e.skin = skin;
@@ -521,6 +522,30 @@ public final class FabricPlatform implements Platform, Game {
             }
         }
         DESIGNS.put(id, ok);
+        return ok;
+    }
+
+    /** Item capes (Przedmioty na kod) whose texture is made already (true) or could not be made (false). */
+    private static final Map<String, Boolean> ITEM_CAPES = new HashMap<>();
+
+    /**
+     * Makes an item cape ("item/&lt;key&gt;") the texture hammerclient:textures/capes/item/&lt;key&gt;.png once its picture
+     * is downloaded (ItemCapes, in the background) – once per cape, on the render thread. Until then: false, no cape.
+     */
+    private static boolean itemCape(String id) {
+        Boolean known = ITEM_CAPES.get(id);
+        if (known != null) return known;
+        if (ITEM_CAPES.size() >= pl.hammershop.client.core.ItemCapes.MAX) return false;
+        byte[] png = pl.hammershop.client.core.ItemCapes.bytes(id);
+        if (png == null) return false; // still on its way (or not to be had): asked again next frame
+        boolean ok = false;
+        try {
+            int[] size = image("capes/" + id, new java.io.ByteArrayInputStream(png));
+            ok = size != null && size[0] == size[1] * 2;
+        } catch (Exception e) {
+            Log.warn("Nie udało się wczytać peleryny na kod", e);
+        }
+        ITEM_CAPES.put(id, ok);
         return ok;
     }
 

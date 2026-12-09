@@ -20,8 +20,8 @@ import java.util.Map;
  * comes from assets/hammerclient/cosmetics.json (written by tools/gen_cosmetics.py together with the textures): boxes
  * on the head or the body – or, for a pet, in its own frame – built exactly like Minecraft builds its own models. They
  * are turned into ready quads once; the game version only moves them with the player's bones (a pet: where
- * {@link Pets} walks or flies it) and draws them. Your own come from the launcher (only while Hammer+ is active), other
- * players' from the shop's server together with their capes ({@link Capes}).
+ * {@link Pets} walks or flies it) and draws them. Your own come from the launcher (while Hammer+ is active, or the ones
+ * unlocked there with a code), other players' from the shop's server together with their capes ({@link Capes}).
  */
 public final class Cosmetics {
     public static final String WINGS = "wings";
@@ -176,10 +176,23 @@ public final class Cosmetics {
         return item != null && item.slot.equals(slot) ? id : null;
     }
 
-    /** Your own cosmetics (from the launcher): only while Hammer+ is active. The cape is left to {@link Capes#own}. */
+    /**
+     * Your own cosmetics (from the launcher): while Hammer+ is active – or without it, each one the launcher says the
+     * player owns through a code ("unlocked"). The cape is left to {@link Capes#own}.
+     */
     public static Look own(Config c) {
-        if (c == null || !Hammer.plus()) return Look.NONE;
-        return new Look(null, valid(WINGS, c.wings), valid(HALO, c.halo), valid(HAT, c.hat), valid(PET, c.pet));
+        return own(c, Hammer.plus());
+    }
+
+    static Look own(Config c, boolean plus) {
+        if (c == null) return Look.NONE;
+        return new Look(null, mine(c, WINGS, c.wings, plus), mine(c, HALO, c.halo, plus), mine(c, HAT, c.hat, plus), mine(c, PET, c.pet, plus));
+    }
+
+    /** A cosmetic of this slot the player may wear: with Hammer+, or owned through a code. */
+    private static String mine(Config c, String slot, String id, boolean plus) {
+        String v = valid(slot, id);
+        return v != null && (plus || c.owns(slot, v)) ? v : null;
     }
 
     /**
@@ -194,7 +207,8 @@ public final class Cosmetics {
 
     /**
      * What the shop's server says one player wears: {"cape":…, "capeDesign":…, "wings":…, "halo":true, "haloStyle":…,
-     * "hat":…, "pet":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign".
+     * "hat":…, "pet":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign"; an
+     * item cape (Przedmioty na kod) is "cape": "item/&lt;key&gt;" – its picture comes from the shop ({@link ItemCapes}).
      */
     public static Look parseLook(JsonElement e) {
         if (e == null || !e.isJsonObject()) return Look.NONE;

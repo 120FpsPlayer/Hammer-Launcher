@@ -812,6 +812,23 @@ class PreviewTest {
             m.put("client", 520f);
         }
         shot("06b-client-settings-cosmetics", scrolled, 1920, 1080, 3, true, 0, 0);
+
+        // Przedmioty na kod: without Hammer+ only what the launcher says is owned through a code is worn – an item cape
+        // ("item/<key>", its picture from the shop) and the wings here; the hat, halo and pet stay off
+        cfg.plusActive = false;
+        cfg.cape = "item/abc123def456";
+        java.lang.reflect.Field unlocked = pl.hammershop.client.core.Config.class.getDeclaredField("unlocked");
+        unlocked.setAccessible(true);
+        unlocked.set(cfg, java.util.Map.of("capes", java.util.Set.of("item/abc123def456"), "wings", java.util.Set.of(cfg.wings)));
+        try {
+            assertEquals("item/abc123def456", Hammer.cape(me, true));
+            assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, cfg.wings, null, null, null), Hammer.look(me, true));
+            assertNotEquals("cape.item", Hammer.t("cape.item"), "named in the panel");
+            shot("06c-client-settings-code-items", scrolled, 1920, 1080, 3, true, 0, 0);
+        } finally {
+            unlocked.set(cfg, java.util.Map.of());
+        }
+        assertNull(Hammer.cape(me, true), "not owned any more: no cape without Hammer+");
         cfg.wings = "";
         cfg.halo = "";
         cfg.hat = "";
@@ -834,6 +851,11 @@ class PreviewTest {
         assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, null, "santa", null), Hammer.look(other, false));
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"halo\":true,\"haloStyle\":\"halovoid\",\"hat\":\"wizard\"}}}");
         assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, "halovoid", "wizard", null), Hammer.look(other, false), "the halo's style");
+        // an item cape (Przedmioty na kod) comes in "looks"; "capes" carries a still one for older clients
+        pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{\"" + other + "\":\"gold\"},\"looks\":{\"" + other + "\":{\"cape\":\"item/abc123def456\"}}}");
+        assertEquals("item/abc123def456", Hammer.cape(other, false));
+        pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{\"" + other + "\":\"gold\"},\"looks\":{\"" + other + "\":{\"cape\":\"item/no\"}}}");
+        assertEquals("gold", Hammer.cape(other, false), "a key that is not one: the still cape");
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"pet\":\"bee\"}}}");
         assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, null, null, "bee"), Hammer.look(other, false), "a pet alone is worn too");
         cfg.otherCosmetics = false;
@@ -926,6 +948,26 @@ class PreviewTest {
             frame(turning, 320, 139);
             assertEquals(pl.hammershop.client.core.Emotes.at(1, 0), turning.note());
             assertNull(pl.hammershop.client.core.Emotes.own());
+
+            // Przedmioty na kod: an emote unlocked with a code in the launcher plays without Hammer+ – its slice is not
+            // locked, key 4 plays it at once (the slice of "wave", down and right, is about (378, 197) here)
+            java.lang.reflect.Field owned = pl.hammershop.client.core.Config.class.getDeclaredField("unlocked");
+            owned.setAccessible(true);
+            owned.set(cfg, java.util.Map.of("emotes", java.util.Set.of("wave")));
+            try {
+                shot("60f-emotes-owned-hover", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 378, 197);
+                var ownedWheel = new pl.hammershop.client.screens.EmotesScreen(0);
+                Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1 + 3, 0);
+                frame(ownedWheel, 320, 139);
+                assertNull(ownedWheel.note(), "no Hammer+ note");
+                assertEquals("wave", pl.hammershop.client.core.Emotes.own().id(), "an emote owned through a code plays without Hammer+");
+                pl.hammershop.client.core.Emotes.stop();
+                platform.camera = 0;
+                pl.hammershop.client.core.Emotes.play("dance");
+                assertNull(pl.hammershop.client.core.Emotes.own(), "only the one that is owned");
+            } finally {
+                owned.set(cfg, java.util.Map.of());
+            }
 
             // with Hammer+: every emote plays; pointing at one lights its slice and its figure dances (the middle of the wheel
             // is about (320, 148) here, the bottom slice about (320, 235), the one down and right about (381, 209))

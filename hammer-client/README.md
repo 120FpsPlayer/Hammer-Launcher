@@ -45,6 +45,12 @@ Peleryny, dodatki i znaczek **innych graczy** widać tylko na serwerach premium 
 
 Uwaga dla właściciela: kod moda jest publiczny, więc blokady po stronie gracza da się obejść przeróbką moda. Naprawdę chronione jest tylko to, co sprawdza serwer sklepu – czyli peleryna widoczna u innych graczy (i funkcje launchera korzystające z serwera).
 
+## Przedmioty na kod
+
+Właściciel może zrobić przedmiot, który gracz odblokowuje kodem w launcherze (strona Skórka): pelerynę, dodatek albo emotkę. Launcher zapisuje w `config/hammerclient-launcher.json`, co gracz ma z kodów – `"unlocked": { "capes": […], "wings": […], "halo": […], "hat": […], "pet": […], "emotes": […] }` – i te rzeczy działają w grze **bez Hammer+** (darmowe zostają darmowe, Hammer+ dalej odblokowuje wszystko, co odblokowywał). Brak pola albo zepsute pole = nic odblokowanego.
+
+**Peleryna na kod** ma id `item/<klucz>` (klucz: 6–40 małych liter i cyfr; nowy obrazek = nowy klucz). Mod pobiera jej obrazek w tle z `<api>/items/<klucz>.png` – PNG w układzie peleryny 2:1 (od 64×32 do 1024×512), najwyżej 256 KB; wszystko inne (inny rozmiar, za duży plik, nie PNG, błąd, brak odpowiedzi) to „brak peleryny”, a nieudane pobranie jest ponawiane najwcześniej po 5 minutach. Zanim obrazek przyjdzie, gracz po prostu nie ma peleryny Hammer. Mod pamięta najwyżej 128 różnych takich peleryn. Własną bierze z `cape`, innych graczy – z `looks` odpowiedzi `…/capes` (`"cape": "item/<klucz>"`); starsze wersje moda dostają w `capes` zwykłą pelerynę.
+
 ## Święta
 
 Na święta menu mogą wyglądać świątecznie. Włącza to launcher: zapisuje w `config/hammerclient-launcher.json` klucz `"season": "christmas"` – tylko wtedy, gdy trwa okres świąteczny i gracz nie wyłączył świątecznego wyglądu w launcherze. Bez tego klucza (albo z inną wartością) wszystko wygląda jak zwykle, więc po świętach wystarczy, że launcher przestanie go zapisywać. Mod nie ma własnego przełącznika.
@@ -120,7 +126,7 @@ W GitHub Actions mod buduje się sam, a każda wspierana wersja gry jest urucham
 ## Pliki ustawień w instancji
 
 - `config/hammerclient.json` – wybory gracza (moduły, układ HUD, profile, wygląd).
-- `config/hammerclient-launcher.json` – zapisuje go launcher: link do Discorda, sklep, nazwa marki, Hammer+ (`plus.active`, `plus.until`), wybrana peleryna (`cape`: id peleryny Hammer albo `custom`), dodatki (`cosmetics: { wings, halo, hat }`, tylko gdy coś jest założone), adres API sklepu (`api`), stronę, na której kupuje się Hammer+ (`plusUrl` – przycisk „Zobacz w sklepie” w ustawieniach Hammer+; bez niego, ze starszego launchera, otwiera się `shopUrl`) i – w święta – `season: "christmas"` (zob. [Święta](#święta)).
+- `config/hammerclient-launcher.json` – zapisuje go launcher: link do Discorda, sklep, nazwa marki, Hammer+ (`plus.active`, `plus.until`), wybrana peleryna (`cape`: id peleryny Hammer, `custom`, `design` albo peleryna na kod `item/<klucz>`), dodatki (`cosmetics: { wings, halo, hat }`, tylko gdy coś jest założone), przedmioty z kodów (`unlocked`, zob. [Przedmioty na kod](#przedmioty-na-kod)), adres API sklepu (`api`), stronę, na której kupuje się Hammer+ (`plusUrl` – przycisk „Zobacz w sklepie” w ustawieniach Hammer+; bez niego, ze starszego launchera, otwiera się `shopUrl`) i – w święta – `season: "christmas"` (zob. [Święta](#święta)).
 - `config/hammerclient/waypoints.json` – waypointy gracza.
 - `config/hammerclient/menu.png` – własne tło menu (kopiuje je launcher, Hammer+).
 - `config/hammerclient/benchmark.json` – wynik ostatniego testu FPS.

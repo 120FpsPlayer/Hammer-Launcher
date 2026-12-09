@@ -2,6 +2,7 @@ package pl.hammershop.client.core;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -10,9 +11,13 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * config/hammerclient.json – what the player chose: profiles (each with its modules, HUD layout and settings),
@@ -69,19 +74,27 @@ public final class Config {
     public transient String shopUrl = "";
     /** Where Hammer+ is bought (the launcher's website); "" from an older launcher – then the shop is used. */
     public transient String plusUrl = "";
-    /** Hammer+ (the launcher checked the player's code): active, until when (unix seconds, 0 = no end), chosen cape. */
+    /**
+     * Hammer+ (the launcher checked the player's code): active, until when (unix seconds, 0 = no end), chosen cape (a
+     * Hammer cape's id, "custom", "design" or an item cape "item/&lt;key&gt;" – see Capes.own).
+     */
     public transient boolean plusActive;
     public transient long plusUntil;
     public transient String cape = "";
     /** The player's designed cape (Kreator peleryny, Hammer+) when `cape` is "design": its code – see CapeDesign. "" = none. */
     public transient String capeDesign = "";
-    /** Cosmetics picked in the launcher (Hammer+): wings, halo, hat and pet ids ("" = none) – see Cosmetics.own. */
+    /** Cosmetics picked in the launcher (Hammer+ or unlocked with a code): wings, halo, hat and pet ids ("" = none) – see Cosmetics.own. */
     public transient String wings = "";
     public transient String halo = "";
     public transient String hat = "";
     public transient String pet = "";
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
     public transient String api = "";
+    /**
+     * Przedmioty na kod: what the player owns through codes typed in the launcher, per slot ({@link #UNLOCK_SLOTS}) –
+     * usable without Hammer+. Empty without the launcher's "unlocked" (or with a broken one).
+     */
+    private transient Map<String, Set<String>> unlocked = Map.of();
     /**
      * A season's look of the menus, sent by the launcher while that season is on and the player has not turned it off
      * there: "christmas", or "" for the usual look (also for anything the client does not know).
@@ -160,6 +173,7 @@ public final class Config {
         try {
             JsonObject o = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
             season = season(o.get("season")); // first: a broken value further on must not take the season away
+            unlocked = unlocked(o.get("unlocked")); // the same: what the player owns stays theirs
             discordUrl = httpsOrEmpty(o.get("discordUrl"));
             shopUrl = httpsOrEmpty(o.get("shopUrl"));
             plusUrl = httpsOrEmpty(o.get("plusUrl"));
@@ -170,7 +184,7 @@ public final class Config {
                 plusUntil = po.has("until") && po.get("until").isJsonPrimitive() ? Math.max(0, po.get("until").getAsLong()) : 0;
             }
             JsonElement c = o.get("cape");
-            if (c != null && c.isJsonPrimitive() && c.getAsString().matches("[a-z0-9_-]{1,32}")) cape = c.getAsString();
+            if (c != null && c.isJsonPrimitive() && capeId(c.getAsString())) cape = c.getAsString();
             JsonElement design = o.get("capeDesign");
             if (design != null && design.isJsonPrimitive() && CapeDesign.valid(design.getAsString())) capeDesign = design.getAsString();
             api = httpsOrEmpty(o.get("api")).replaceAll("/+$", "");
@@ -205,7 +219,53 @@ public final class Config {
     }
 
     private static String id(JsonElement e) {
-        return e != null && e.isJsonPrimitive() && e.getAsString().matches("[a-z0-9_-]{1,32}") ? e.getAsString() : "";
+        return e != null && e.isJsonPrimitive() && e.getAsString().matches(ID) ? e.getAsString() : "";
+    }
+
+    /** What the id of a Hammer cape, a cosmetic or an emote looks like. */
+    private static final String ID = "[a-z0-9_-]{1,32}";
+
+    /** A cape id from the launcher: a Hammer cape ("gold", "custom", "design" …) or an item cape ("item/&lt;key&gt;"). */
+    static boolean capeId(String id) {
+        return id != null && (id.matches(ID) || ItemCapes.valid(id));
+    }
+
+    /** The slots of "unlocked" in the launcher's file: capes, the cosmetics' own slots (see {@link Cosmetics}) and emotes. */
+    public static final String UNLOCKED_CAPES = "capes";
+    public static final String UNLOCKED_EMOTES = "emotes";
+    public static final List<String> UNLOCK_SLOTS = List.of(UNLOCKED_CAPES, Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, UNLOCKED_EMOTES);
+    /** At most this many ids per slot are read – the rest of a list that long is left out. */
+    static final int MAX_UNLOCKED = 256;
+
+    /**
+     * "unlocked": {"capes": ["item/abc123def456", "gold"], "wings": […], "halo": […], "hat": […], "pet": […],
+     * "emotes": […]} → the valid ids per slot. Anything that is not such a list – or not such an id – is left out.
+     */
+    static Map<String, Set<String>> unlocked(JsonElement e) {
+        if (!(e instanceof JsonObject o)) return Map.of();
+        Map<String, Set<String>> out = new LinkedHashMap<>();
+        for (String slot : UNLOCK_SLOTS) {
+            if (!(o.get(slot) instanceof JsonArray list)) continue;
+            Set<String> ids = new LinkedHashSet<>();
+            for (JsonElement v : list) {
+                if (ids.size() >= MAX_UNLOCKED) break;
+                String id = v != null && v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() ? v.getAsString() : null;
+                if (id != null && (UNLOCKED_CAPES.equals(slot) ? capeId(id) : id.matches(ID))) ids.add(id);
+            }
+            if (!ids.isEmpty()) out.put(slot, Collections.unmodifiableSet(ids));
+        }
+        return Collections.unmodifiableMap(out);
+    }
+
+    /** The player owns this item of this slot through a code (the launcher's "unlocked") – theirs without Hammer+. */
+    public boolean owns(String slot, String id) {
+        Set<String> ids = unlocked.get(slot);
+        return id != null && ids != null && ids.contains(id);
+    }
+
+    /** The ids the player owns through codes in this slot (empty for none). */
+    public Set<String> unlocked(String slot) {
+        return unlocked.getOrDefault(slot, Set.of());
     }
 
     private static String httpsOrEmpty(JsonElement e) {

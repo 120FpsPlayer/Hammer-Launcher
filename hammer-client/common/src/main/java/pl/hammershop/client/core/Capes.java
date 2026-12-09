@@ -19,10 +19,11 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Hammer capes. Your own comes from the launcher: Hammer and Żar for everybody, the others – the moving ones too – and
- * a picture of your own (config/hammerclient/cape.png, seen only by you) – with Hammer+. Other players' capes and
- * cosmetics ({@link Cosmetics}) are asked from the shop's server by their account id – in small batches, in the
- * background, remembered for a while – so players with Hammer Client see each other's. Nothing here can ever stall or
- * break the game: every failure just means "no cape".
+ * a picture of your own (config/hammerclient/cape.png, seen only by you) – with Hammer+; the ones unlocked with a code
+ * in the launcher (Przedmioty na kod, item capes "item/&lt;key&gt;" too – see {@link ItemCapes}) without it. Other
+ * players' capes and cosmetics ({@link Cosmetics}) are asked from the shop's server by their account id – in small
+ * batches, in the background, remembered for a while – so players with Hammer Client see each other's. Nothing here can
+ * ever stall or break the game: every failure just means "no cape".
  */
 public final class Capes {
     /** The capes that ship with the client (assets/hammerclient/textures/capes/&lt;id&gt;.png). */
@@ -87,19 +88,27 @@ public final class Capes {
         return e;
     }
 
-    /** A cape the client can draw: one of the still ones, a moving one or a design ("design/&lt;code&gt;"). */
+    /** A cape the client can draw: one of the still ones, a moving one, a design ("design/&lt;code&gt;") or an item cape ("item/&lt;key&gt;"). */
     public static boolean known(String id) {
         if (id == null) return false;
         if (id.startsWith(CapeDesign.PREFIX)) return CapeDesign.valid(id.substring(CapeDesign.PREFIX.length()));
+        if (id.startsWith(ItemCapes.PREFIX)) return ItemCapes.valid(id);
         return KNOWN.contains(id) || Cosmetics.movingCape(id) != null;
     }
 
-    /** Your own cape: a free one always, the others, your own picture and your design only while Hammer+ is active. null = none. */
+    /**
+     * Your own cape: a free one always; the others, your own picture and your design while Hammer+ is active – or
+     * without it when the launcher says the player owns that cape through a code ("unlocked"). null = none.
+     */
     public static String own(Config c) {
+        return own(c, Hammer.plus());
+    }
+
+    static String own(Config c, boolean plus) {
         String id = c.cape;
         if (id == null || id.isEmpty()) return null;
         if (FREE.contains(id)) return id;
-        if (!Hammer.plus()) return null;
+        if (!plus && !c.owns(Config.UNLOCKED_CAPES, id)) return null;
         if (CUSTOM.equals(id)) return customReady() ? CUSTOM : null;
         if (DESIGN.equals(id)) return CapeDesign.valid(c.capeDesign) ? CapeDesign.PREFIX + c.capeDesign : null;
         return known(id) ? id : null;

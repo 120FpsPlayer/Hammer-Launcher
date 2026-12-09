@@ -440,8 +440,12 @@ public class ModMenuScreen extends UiScreen {
         else if (!cfg.plusShopUrl().isEmpty() && ui.button("plus.shop", Hammer.t("plus.get"), "crown", x + w - 12 - 118, y + 3, 118, rowH - 10, Ui.Style.SECONDARY)) p.openUrl(cfg.plusShopUrl());
         y += rowH;
         if (p.supports(Platform.Feature.CAPES)) {
-            String worn = pl.hammershop.client.core.Capes.own(cfg); // Hammer and Żar for everybody, the rest with Hammer+
-            String cape = worn != null ? Hammer.t("cape." + worn) : Hammer.t("plus.cape_none");
+            // Hammer and Żar for everybody, the rest with Hammer+ (or unlocked with a code in the launcher)
+            String worn = pl.hammershop.client.core.Capes.own(cfg);
+            // a design and an item cape are named by where they come from, not by their code or key
+            String kind = worn == null ? null : worn.startsWith(pl.hammershop.client.core.ItemCapes.PREFIX) ? "item"
+                    : worn.startsWith(pl.hammershop.client.core.CapeDesign.PREFIX) ? "design" : worn;
+            String cape = kind != null ? Hammer.t("cape." + kind) : Hammer.t("plus.cape_none");
             row(ui, Hammer.t("plus.cape", cape), x, y, w, rowH - 4);
             d.textRight(Hammer.t("plus.in_launcher"), x + w - 12, y + (rowH - 4 - d.lineHeight(7.5f, Font.MEDIUM)) / 2f, 7.5f, Theme.DIM, Font.MEDIUM);
             y += rowH;
