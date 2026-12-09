@@ -6,11 +6,15 @@
  * 1. Kody promocyjne and kody twórców – a discount on Hammer+ bought on the website. The buyer types the code in the
  *    „Dla którego konta Minecraft?” window, the page shows the new total (POST /api/shop/plus/promo) and the payment page
  *    charges it (POST /api/shop/checkout { kind: 'plus', …, promo }). A creator code is the same thing given to one
- *    creator (name, Discord ID): the panel shows how many bought with it and for how much.
+ *    creator / streamer (a name, the Discord account picked by nick, their TikTok, Twitch, Kick and YouTube): the panel
+ *    shows how many bought with it and for how much, and the bot sends the creator the code's details by DM – and a short
+ *    note after each purchase (src/features/creatorCodes.js).
  *
  *    promo = { code, kind ('promo' | 'creator'), percent | null, amount | null (smallest currency unit – one of the two),
  *      maxUses | null, oncePerPerson, firstOnly (only a first Hammer+ bought on the site), expiresAt (ms) | null,
- *      plans [plan ids – empty: every plan], creator { name, discordId | null } | null, note, active,
+ *      plans [plan ids – empty: every plan], creator { name, discordId | null, discordName | null, streams { tiktok,
+ *      twitch, kick, youtube – each a channel name or null }, told { at, ok } (the last details DM) | null } | null,
+ *      note, active,
  *      uses [{ userId, orderId, at, amount (paid), discount }], createdAt, createdBy }
  *
  *    A use is written when the order is paid (recordUse); until then an open payment page (a pending order younger than
@@ -38,6 +42,8 @@ const store = require('./store');
 
 const CODE = /^[A-Z0-9_-]{4,24}$/;
 const PROMO_KINDS = ['promo', 'creator'];
+/** A creator's channels, in the order the panel shows them. */
+const CREATOR_PLATFORMS = ['tiktok', 'twitch', 'kick', 'youtube'];
 const ITEM_TYPES = ['cape', 'skin', 'cosmetic', 'emote'];
 const MAX_PROMOS = 300;
 const MAX_ITEMS = 200;
@@ -104,6 +110,22 @@ const date = (ms) => new Date(ms).toLocaleDateString('pl-PL', { timeZone: 'Europ
 /** „−2,00 zł” / „−10%” */
 const promoLabel = (p, currency) => (p.percent != null ? `−${p.percent}%` : `−${money(p.amount, currency)}`);
 
+/** The creator's channels from the panel (creatorTiktok, creatorTwitch…) → { tiktok, twitch, kick, youtube } (names | null). */
+function creatorStreams(body, previous = null) {
+  const streamers = require('../features/streamers');
+  const out = {};
+  for (const platform of CREATOR_PLATFORMS) {
+    const key = `creator${platform[0].toUpperCase()}${platform.slice(1)}`;
+    const raw = body[key] !== undefined ? body[key] : body.creator?.streams?.[platform] !== undefined ? body.creator.streams[platform] : previous?.[platform] ?? '';
+    try {
+      out[platform] = String(raw ?? '').trim() ? streamers.parse(platform, raw) : null;
+    } catch (err) {
+      throw problem(400, err.message);
+    }
+  }
+  return out;
+}
+
 /** The panel's fields (or Hammer AI's card) → a clean promo, checked; Polish sentences for what is wrong. */
 function promoFields(body, { currency, plans = store.plusPlans(), existing = null } = {}) {
   const code = normalize(body.code ?? existing?.code);
@@ -131,9 +153,12 @@ function promoFields(body, { currency, plans = store.plusPlans(), existing = nul
   if (kind === 'creator') {
     const name = line(body.creatorName ?? body.creator?.name, 40);
     if (!name) throw problem(400, 'Kod twórcy potrzebuje nazwy twórcy (np. jego nicku z TikToka albo YouTube).');
+    // (a nick from the panel is turned into the account's ID before this – src/web/admin.js, creators.resolve)
     const discordId = String(body.creatorDiscord ?? body.creator?.discordId ?? '').trim();
-    if (discordId && !/^\d{17,20}$/.test(discordId)) throw problem(400, 'Discord twórcy: ID konta (same cyfry, 17–20) – albo puste.');
-    creator = { name, discordId: discordId || null };
+    if (discordId && !/^\d{17,20}$/.test(discordId)) throw problem(400, 'Discord twórcy: wybierz osobę z listy podpowiedzi (albo wklej ID konta – same cyfry) – albo zostaw puste.');
+    const same = discordId && discordId === existing?.creator?.discordId;
+    const discordName = discordId ? line(body.creatorDiscordName, 40) || (same ? existing.creator.discordName ?? null : null) : null;
+    creator = { name, discordId: discordId || null, discordName, streams: creatorStreams(body, existing?.creator?.streams), told: same ? existing.creator.told ?? null : null };
   }
   return {
     code, kind, percent, amount, maxUses, expiresAt, plans: chosen, creator,
@@ -224,6 +249,15 @@ function recordUse(order) {
   return p;
 }
 
+/** The creator's details DM went out (ok) or did not reach them – the panel shows it under the code. → the promo | null */
+function told(code, ok, now = Date.now()) {
+  const p = findPromo(code);
+  if (!p?.creator) return null;
+  p.creator.told = { at: now, ok: Boolean(ok) };
+  store.saveCodes();
+  return p;
+}
+
 /** A promo as the panel lists it. */
 function promoRow(p, now = Date.now()) {
   const revenue = p.uses.reduce((s, u) => s + (u.amount ?? 0), 0);
@@ -231,7 +265,7 @@ function promoRow(p, now = Date.now()) {
   const state = !p.active ? 'off' : p.expiresAt && now > p.expiresAt ? 'expired' : p.maxUses != null && p.uses.length >= p.maxUses ? 'used' : 'on';
   return {
     code: p.code, kind: p.kind, percent: p.percent, amount: p.amount, maxUses: p.maxUses, oncePerPerson: p.oncePerPerson, firstOnly: p.firstOnly,
-    expiresAt: p.expiresAt, plans: p.plans, creator: p.creator, note: p.note, active: p.active, state,
+    expiresAt: p.expiresAt, plans: p.plans, creator: p.creator ? { ...p.creator, links: require('../features/streamers').links(p.creator.streams) } : null, note: p.note, active: p.active, state,
     uses: p.uses.length, held: heldBy(p.code, now).length, revenue, given, lastUse: p.uses.at(-1)?.at ?? null, createdAt: p.createdAt, createdBy: p.createdBy,
   };
 }
@@ -500,8 +534,8 @@ function itemRow(item, now = Date.now()) {
 }
 
 module.exports = {
-  CODE, PROMO_KINDS, ITEM_TYPES, UNLOCKS, UNLOCK_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
-  normalize, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, heldBy, minimum, money,
+  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, UNLOCK_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
+  normalize, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, heldBy, minimum, money,
   items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, ownedBy,
   capeUntil, cosmeticUntil, emoteUntil, pictureFile, isItemCape, itemCapeExists, currentCape, itemOfCape, publicItem, unlocked, itemRow, keyOf, capeId,
 };

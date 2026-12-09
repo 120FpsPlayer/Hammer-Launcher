@@ -307,21 +307,40 @@
     <section class="tab" id="tab-kody" role="tabpanel" hidden>
       <div class="grid-2 wide-left">
         <form class="card fields" id="promo-form" novalidate>
-          <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+ kupowany na stronie. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” i od razu widzi, ile zapłaci. <b>Kod twórcy</b> to ten sam rabat dla widzów jednego twórcy – tu widać, ile osób kupiło z jego kodem.</p></div>
+          <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+ kupowany na stronie. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” i od razu widzi, ile zapłaci. <b>Kod twórcy / streamera</b> to ten sam rabat dla widzów jednej osoby – tu widać, ile osób kupiło z jej kodem, a bot wysyła jej szczegóły kodu na priv i daje znać o każdym zakupie.</p></div>
           <p class="notice warn small" id="promo-owner" hidden>Kody z rabatem dodaje i zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak działają.</p>
           <fieldset><legend>Rodzaj</legend><div class="ann-chips">
             <label class="ann-kind kind-discord"><input type="radio" name="promo-kind" value="promo" checked><i class="ann-dot"></i>Kod promocyjny</label>
-            <label class="ann-kind kind-both"><input type="radio" name="promo-kind" value="creator"><i class="ann-dot"></i>Kod twórcy</label>
+            <label class="ann-kind kind-both"><input type="radio" name="promo-kind" value="creator"><i class="ann-dot"></i>Kod twórcy / streamera</label>
           </div></fieldset>
           <div class="fields two">
             <label>Kod<div class="code-row"><input type="text" id="promo-code" class="mono code-input" maxlength="24" placeholder="np. ZIMA10" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="promo-random">Losuj</button></div><span class="hint">4–24 znaki: litery, cyfry, „-” i „_”.</span></label>
             <label>Rabat<div class="code-row"><input type="number" id="promo-value" min="0.01" step="0.01" placeholder="np. 2" inputmode="decimal"><select id="promo-unit" aria-label="Rabat w"><option value="amount">zł</option><option value="percent">%</option></select></div><span class="hint" id="promo-value-hint">Kwota zniżki – albo procent (1–90).</span></label>
           </div>
-          <fieldset class="partner-block" id="promo-creator" hidden><legend>🎬 Twórca</legend>
+          <fieldset class="partner-block" id="promo-creator" hidden><legend>🎬 Twórca / Streamer</legend>
             <div class="fields two">
-              <label>Nazwa twórcy<input type="text" id="promo-creator-name" maxlength="40" placeholder="np. jego nick z TikToka" autocomplete="off"></label>
-              <label>Discord twórcy – ID (opcjonalnie)<input type="text" id="promo-creator-discord" maxlength="20" inputmode="numeric" placeholder="np. 123456789012345678" autocomplete="off"><span class="hint">Twórca nie może użyć własnego kodu.</span></label>
+              <label>Nazwa twórcy / streamera<input type="text" id="promo-creator-name" maxlength="40" placeholder="np. jego nick z TikToka albo Twitcha" autocomplete="off"></label>
+              <div class="creator-pick">
+                <label for="promo-creator-search">Discord – nick z serwera (opcjonalnie)</label>
+                <div class="creator-chosen" id="promo-creator-chosen" hidden>
+                  <img class="creator-avatar" id="promo-creator-avatar" alt="" width="28" height="28" referrerpolicy="no-referrer">
+                  <span class="creator-who"><b id="promo-creator-chosen-name"></b><span class="muted small" id="promo-creator-chosen-user"></span></span>
+                  <button class="btn small" type="button" id="promo-creator-clear">Zmień</button>
+                </div>
+                <div class="creator-search" id="promo-creator-searchbox">
+                  <input type="search" id="promo-creator-search" maxlength="40" placeholder="Zacznij pisać nick, np. nickgra" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="promo-creator-results" aria-autocomplete="list">
+                  <div class="creator-results" id="promo-creator-results" role="listbox" hidden></div>
+                </div>
+                <span class="hint">Bot wyśle tej osobie na priv szczegóły kodu (ile rabatu, na co, do kiedy, jak go używać) i da znać po każdym zakupie. Sama nie może użyć swojego kodu.</span>
+              </div>
             </div>
+            <div class="fields two creator-streams">
+              <label><span class="creator-label st-tiktok">TikTok</span><input type="text" id="promo-creator-tiktok" maxlength="120" placeholder="https://tiktok.com/@nazwa albo @nazwa" autocomplete="off" spellcheck="false"></label>
+              <label><span class="creator-label st-twitch">Twitch</span><input type="text" id="promo-creator-twitch" maxlength="120" placeholder="https://twitch.tv/nazwa albo nazwa" autocomplete="off" spellcheck="false"></label>
+              <label><span class="creator-label st-kick">Kick</span><input type="text" id="promo-creator-kick" maxlength="120" placeholder="https://kick.com/nazwa albo nazwa" autocomplete="off" spellcheck="false"></label>
+              <label><span class="creator-label st-youtube">YouTube</span><input type="text" id="promo-creator-youtube" maxlength="120" placeholder="https://youtube.com/@nazwa albo @nazwa" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <span class="hint">Kanały są opcjonalne – widać je w panelu przy kodzie i w logach serwera.</span>
           </fieldset>
           <div class="fields two">
             <label>Limit użyć (opcjonalnie)<input type="number" id="promo-max" min="1" step="1" placeholder="bez limitu"></label>

@@ -948,6 +948,17 @@ const panelPartners = {
   dropLogo: (name) => require('./partners').dropLogo(name),
 };
 
+/**
+ * 🎬 Kody twórców (the panel's „Kody” tab, src/features/creatorCodes.js): the creator's Discord account picked by nick,
+ * the DM with the code's details, the note after each purchase. The DMs answer true / false (delivered or not).
+ */
+const panelCreators = {
+  search: (query) => require('./creatorCodes').search(guildOf(), query),
+  resolve: (value) => require('./creatorCodes').resolve(guildOf(), value),
+  details: (promo, change) => require('./creatorCodes').details(guildOf(), promo, { currency: currency(), site: env.web.publicUrl, plans: webStore.plusPlans(), change }),
+  purchase: (promo, order) => require('./creatorCodes').purchase(guildOf(), promo, order, { plans: webStore.plusPlans() }),
+};
+
 /** The opened ticket: the "paid on the website" notice, then instant delivery – like an order paid with store balance. */
 async function onOrderPlaced({ guild, channel, ticket }) {
   if (!channel || ticket?.order?.paidWith !== 'website') return;
@@ -1016,7 +1027,7 @@ function start(c) {
       console.warn('💾 Nie udało się zapisać bazy strony przy zamykaniu:', err.message);
     }
   });
-  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, roadmap: panelRoadmap, partners: panelPartners, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded });
+  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, roadmap: panelRoadmap, partners: panelPartners, creators: panelCreators, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded });
   server.on('error', (err) => {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
     server = null;
@@ -1059,5 +1070,5 @@ hooks.on('inviteDelete', (invite) => {
 module.exports = {
   catalog, featuredServers, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, tooYoung, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
   deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, panelProfiles, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
-  panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelRoadmap, panelPartners, seasonChanged, seasonDiscord, bugReport, galleryAdded,
+  panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelRoadmap, panelPartners, panelCreators, seasonChanged, seasonDiscord, bugReport, galleryAdded,
 };

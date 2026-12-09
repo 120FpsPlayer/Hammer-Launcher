@@ -401,6 +401,6 @@ hooks.on('ready', (client) => {
 
 module.exports = {
   PLATFORMS, FOLLOWED, LABELS, ON, KEYS, POLL_MS, MISSED_TO_END,
-  fieldsOf, channelUrl, links, carry, liveCard, round, status, liveNow, dropPosts, configured, setFetch,
+  fieldsOf, channelUrl, links, carry, parse: (platform, raw) => PARSE[platform](raw), liveCard, round, status, liveNow, dropPosts, configured, setFetch,
   _reset: () => (tokens.clear(), warned.clear()),
 };

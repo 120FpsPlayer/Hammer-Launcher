@@ -489,11 +489,15 @@
       const max = input('number', f.maxUses, { min: '1', step: '1', placeholder: 'bez limitu' });
       const days = input('number', f.days, { min: '1', step: '1', placeholder: 'bez końca' });
       const creator = input('text', f.creatorName, { maxlength: '40' });
-      const creatorDiscord = input('text', f.creatorDiscord, { maxlength: '20', inputmode: 'numeric', placeholder: 'opcjonalnie' });
+      const creatorDiscord = input('text', f.creatorDiscord, { maxlength: '40', placeholder: 'nick z serwera (opcjonalnie)' });
+      const channels = ['tiktok', 'twitch', 'kick', 'youtube'].map((x) => ({ key: 'creator' + x[0].toUpperCase() + x.slice(1), label: { tiktok: 'TikTok', twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube' }[x], box: input('text', f['creator' + x[0].toUpperCase() + x.slice(1)] || '', { maxlength: '120', placeholder: 'opcjonalnie' }) }));
       const once = checkbox('Raz na osobę', f.oncePerPerson);
       const first = checkbox('Tylko przy pierwszym zakupie Hammer+', f.firstOnly);
       const plans = (a.plans || []).map((p) => Object.assign(checkbox(p.name, (f.plans || []).indexOf(p.id) !== -1), { id: p.id }));
-      const creatorRow = el('div', { class: 'pf-grid' }, [field('Twórca', creator), field('Discord twórcy (ID)', creatorDiscord)]);
+      const creatorRow = el('div', { class: 'pf' }, [
+        el('div', { class: 'pf-grid' }, [field('Twórca / streamer', creator), field('Discord – nick (dostanie szczegóły na priv)', creatorDiscord)]),
+        el('div', { class: 'pf-grid' }, channels.map((c) => field(c.label, c.box))),
+      ]);
       const sync = () => { creatorRow.hidden = kind.value !== 'creator'; };
       kind.addEventListener('change', sync);
       sync();
@@ -511,11 +515,12 @@
         run: () => {
           const body = {
             code: code.value.trim(), kind: kind.value, discountType: unit.value, maxUses: max.value, expiresAt: Number(days.value) > 0 ? Date.now() + Number(days.value) * 86400000 : '',
-            plans: plans.filter((p) => p.box.checked).map((p) => p.id), oncePerPerson: once.box.checked, firstOnly: first.box.checked, creatorName: creator.value.trim(), creatorDiscord: creatorDiscord.value.trim(),
+            plans: plans.filter((p) => p.box.checked).map((p) => p.id), oncePerPerson: once.box.checked, firstOnly: first.box.checked, creatorName: creator.value.trim(), creatorDiscord: creatorDiscord.value.trim().replace(/^@/, ''),
           };
+          channels.forEach((c) => { body[c.key] = c.box.value.trim(); });
           body[unit.value === 'percent' ? 'percent' : 'amount'] = Number(String(value.value).replace(',', '.'));
           return adminApi('POST', 'codes/promos', body).then((r) => ({
-            note: (r.promo.kind === 'creator' ? 'Kod twórcy ' : 'Kod promocyjny ') + r.promo.code + ' działa (' + label() + ')',
+            note: (r.promo.kind === 'creator' ? 'Kod twórcy ' : 'Kod promocyjny ') + r.promo.code + ' działa (' + label() + ')' + (r.dm === true ? ' – szczegóły poszły do twórcy na priv' : r.dm === false ? ' – wiadomość do twórcy nie doszła (zamknięte DM?)' : ''),
             copy: location.origin + '/hammer-plus?kod=' + encodeURIComponent(r.promo.code),
             copyHint: 'Link do zakupu z wpisanym kodem – do wysłania twórcy albo wrzucenia w opis filmu:',
           }));

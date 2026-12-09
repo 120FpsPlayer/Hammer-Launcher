@@ -501,6 +501,33 @@ button.link:hover, .journal a:hover { text-decoration: underline; }
 .code-item.code-dim { opacity: .72; }
 .code-item.code-dim::before { background: var(--line-2); }
 .code-creator { color: #ffc98a; }
+/* 🎬 the creator / streamer: the Discord account picked by nick, the channels */
+.creator-pick { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.creator-pick > label { margin: 0; }
+.creator-search { position: relative; }
+.creator-results { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); display: grid; gap: 2px; max-height: 300px; overflow-y: auto; padding: 4px; border: 1px solid var(--line-2); border-radius: var(--radius-m); background: #120e0b; box-shadow: 0 18px 40px -16px #000000f0, 0 0 0 1px #ffa94d14; }
+.creator-hit { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 9px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.creator-hit:hover, .creator-hit.on { background: #ffa94d1a; }
+.creator-hit .creator-who { min-width: 0; }
+.creator-empty { padding: 8px 10px; color: var(--muted); font-size: 13px; }
+.creator-avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #ffffff10; }
+.creator-who { display: grid; line-height: 1.25; min-width: 0; }
+.creator-who b, .creator-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creator-chosen { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 8px 7px 10px; border: 1px solid #ffa94d55; border-radius: var(--radius-m); background: linear-gradient(135deg, #ffa94d14, #ffffff03); box-shadow: 0 0 18px -10px #ffa94d; }
+.creator-chosen .creator-who { flex: 1 1 auto; }
+.creator-chosen .btn { flex: none; }
+.creator-label { display: inline-flex; align-items: center; gap: 7px; }
+.creator-label::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.creator-label.st-tiktok::before { color: #25f4ee; }
+.creator-label.st-twitch::before { color: #9146ff; }
+.creator-label.st-kick::before { color: #53fc18; }
+.creator-label.st-youtube::before { color: #ff3355; }
+.code-creator-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.code-creator-links a { color: var(--text); text-decoration: none; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-2); background: #ffffff06; }
+.code-creator-links a:hover, .code-creator-links a:focus-visible { border-color: #ffa94d77; }
+.code-told { font-size: 12px; }
+.code-told.ok { color: #7fdc9f; }
+.code-told.bad { color: #ffb35c; }
 .code-owners { display: grid; gap: 2px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: #0f0b0899; }
 .code-owners .row { gap: 8px; padding: 4px 0; border-top: 1px solid #ffffff0a; flex-wrap: nowrap; }
 .code-owners .row:first-child { border-top: 0; }

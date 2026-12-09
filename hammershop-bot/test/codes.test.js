@@ -33,20 +33,23 @@ const BUYER = person('200000000000000031', 'Kupujacy');
 const OTHER = person('200000000000000032', 'Drugi');
 const CREATOR = person('200000000000000033', 'Tworca');
 const FRESH = person('200000000000000034', 'Nowy');
+const FAN = person('200000000000000035', 'Widz');
 const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Dinnerbone: '61699b2ed3274a019f1e0ea8c3f06bc6' };
 const plusRunning = new Set();
 
 let fakes;
+let guild;
 let site;
+const logs = [];
 let base;
 let ip = 0;
 const sids = {};
 
 test.before(async () => {
   fakes = await startFakes();
-  const guild = new FakeGuild({ ownerId: OWNER.id });
+  guild = new FakeGuild({ ownerId: OWNER.id });
   db.guild(guild.id);
-  for (const u of [BUYER, OTHER, CREATOR, FRESH]) guild.addMember(u.id);
+  for (const u of [BUYER, OTHER, CREATOR, FRESH, FAN]) guild.addMember(u.id);
   env.plusPrivateKey = crypto.generateKeyPairSync('ed25519').privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
   if (!env.ownerIds.includes(OWNER.id)) env.ownerIds.push(OWNER.id);
   hammerplus.setFetch(async (url) => {
@@ -64,7 +67,7 @@ test.before(async () => {
   webStore.load();
   site = createWebServer({
     catalog: website.catalog, info: () => ({ invite: 'https://discord.gg/hammerlauncher' }), onPaid: website.onPaid, onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln',
-    level: website.panelLevel, log: async () => {}, plus: { ...website.panelPlus, running: (mc) => plusRunning.has(mc) }, featuredAdmin: website.panelFeatured, referrals: website.panelReferrals,
+    level: website.panelLevel, log: async (t) => logs.push(t), creators: website.panelCreators, plus: { ...website.panelPlus, running: (mc) => plusRunning.has(mc) }, featuredAdmin: website.panelFeatured, referrals: website.panelReferrals,
   });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref();
@@ -72,7 +75,7 @@ test.before(async () => {
   fakes.state.siteBase = base;
   useFakes(env, fakes.base, base);
   webStore.setPlusPlans([{ id: 'p7', name: 'Hammer+ na 7 dni', days: 7, price: 800 }, { id: 'p30', name: 'Hammer+ na 30 dni', days: 30, price: 1500 }, { id: 'pinf', name: 'Hammer+ na zawsze', days: 0, price: 7900 }]);
-  for (const u of [OWNER, BUYER, OTHER, CREATOR, FRESH]) sids[u.id] = await signIn(u);
+  for (const u of [OWNER, BUYER, OTHER, CREATOR, FRESH, FAN]) sids[u.id] = await signIn(u);
 });
 test.after(() => {
   site?.close();
@@ -190,7 +193,7 @@ test('a promo code: the window shows the new price, the payment page charges it,
 test('the limits: uses held by open payment pages, plans, the smallest card payment, first purchase only, a creator and their own code, switched off, deleted', async () => {
   // A creator code: 5 zł off the 7-day plan, one use.
   const made = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NICK', kind: 'creator', amount: '5', maxUses: 1, plans: ['p7'], creatorName: 'NickGra', creatorDiscord: CREATOR.id } })).promo;
-  assert.deepEqual([made.kind, made.amount, made.maxUses, made.plans, made.creator], ['creator', 500, 1, ['p7'], { name: 'NickGra', discordId: CREATOR.id }]);
+  assert.deepEqual([made.kind, made.amount, made.maxUses, made.plans, made.creator.name, made.creator.discordId], ['creator', 500, 1, ['p7'], 'NickGra', CREATOR.id]);
   refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'BEZNAZWY', kind: 'creator', amount: 2 } }), 400, /nazwy twórcy/);
   refused(await quote(OTHER, 'NICK', 'p30'), 409, /tylko na: Hammer\+ na 7 dni/);
   refused(await quote(CREATOR, 'NICK', 'p7'), 409, /Twój kod twórcy/);
@@ -230,6 +233,90 @@ test('the limits: uses held by open payment pages, plans, the smallest card paym
   ok(await call('DELETE', '/api/admin/codes/promos/PREZENT', { who: OWNER }));
   refused(await quote(FRESH, 'PREZENT', 'p7'), 409, /Nie ma takiego kodu/);
   refused(await call('DELETE', '/api/admin/codes/promos/PREZENT', { who: OWNER }), 404, /Nie ma takiego kodu/);
+});
+
+test('creator / streamer codes: the Discord account picked by nick, the details by DM, the channels, the purchase note without the buyer, the log lines', async () => {
+  const named = (id, name, username) => {
+    const m = guild.addMember(id);
+    m.displayName = name;
+    m.user.username = username;
+    m.user.globalName = name;
+    return m;
+  };
+  const STAR = named('200000000000000041', 'StreamerPL', 'streamerpl');
+  named('200000000000000042', 'Bliźniak', 'blizniak1');
+  named('200000000000000043', 'Bliźniak', 'blizniak2');
+  named('200000000000000044', 'Zamknięty', 'zamkniety');
+  guild.addMember('200000000000000045', [], { bot: true }).user.username = 'streambot';
+  const dmsTo = (id) => guild.dms.filter((d) => d.to === id);
+  const said = (dm) => JSON.stringify(dm.payload);
+  const until = async (check) => {
+    for (let i = 0; i < 100 && !check(); i += 1) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(check());
+  };
+
+  // The panel's picker: members of the server by nick – the closest first, never bots – and only for the owner.
+  const found = ok(await call('GET', '/api/admin/codes/members?q=stream', { who: OWNER })).members;
+  assert.deepEqual(found.map((m) => [m.id, m.name, m.username]), [[STAR.id, 'StreamerPL', 'streamerpl']]);
+  assert.deepEqual(ok(await call('GET', '/api/admin/codes/members?q=bli', { who: OWNER })).members.map((m) => m.username).sort(), ['blizniak1', 'blizniak2']);
+  assert.deepEqual(ok(await call('GET', '/api/admin/codes/members?q=s', { who: OWNER })).members, [], 'two letters at least');
+  refused(await call('GET', '/api/admin/codes/members?q=stream', { who: BUYER }), 403, /nie ma dostępu/);
+
+  // Made with a nick typed by hand: it becomes that member; the bot DMs the code's details; the log line says it all.
+  logs.length = 0;
+  const made = ok(await call('POST', '/api/admin/codes/promos', {
+    who: OWNER,
+    body: { code: 'STREAM10', kind: 'creator', discountType: 'percent', percent: 10, maxUses: 50, creatorName: 'StreamerPL', creatorDiscord: '@streamerpl', creatorTiktok: 'https://www.tiktok.com/@StreamerPL', creatorTwitch: 'twitch.tv/streamerpl', creatorKick: '', creatorYoutube: '@StreamerPL' },
+  }));
+  assert.equal(made.dm, true);
+  assert.deepEqual([made.promo.creator.discordId, made.promo.creator.discordName, made.promo.creator.told.ok], [STAR.id, 'StreamerPL', true]);
+  assert.deepEqual(made.promo.creator.streams, { tiktok: 'streamerpl', twitch: 'streamerpl', kick: null, youtube: '@StreamerPL' });
+  assert.deepEqual(made.promo.creator.links.map((l) => l.platform).sort(), ['tiktok', 'twitch', 'youtube']);
+  assert.equal(dmsTo(STAR.id).length, 1);
+  const card = said(dmsTo(STAR.id)[0]);
+  for (const bit of ['Twój kod twórcy', 'STREAM10', '−10%', '50 zakupów', 'zostało 50', 'hammer-plus?kod=STREAM10', 'każdy plan']) assert.ok(card.includes(bit), `the DM says ${bit}`);
+  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*STREAM10\*\* – StreamerPL \(<@200000000000000041>\) · −10% na Hammer\+ · limit 50 · .*TikTok.*📩 szczegóły wysłane twórcy na priv/);
+
+  // A nick that fits nobody, or two people: a 400 that says what to do; a bad channel name: a 400 too.
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NIKT1', kind: 'creator', amount: 2, creatorName: 'X', creatorDiscord: 'nieistnieje' } }), 400, /Nie ma na serwerze nikogo o nicku „nieistnieje”/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'DWOJE1', kind: 'creator', amount: 2, creatorName: 'X', creatorDiscord: 'Bliźniak' } }), 400, /kilka osób o nicku „Bliźniak”/);
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZLYKANAL', kind: 'creator', amount: 2, creatorName: 'X', creatorTwitch: 'a b c' } }), 400, /Kanał na Twitchu/);
+  assert.equal(codes.findPromo('NIKT1') ?? codes.findPromo('DWOJE1') ?? codes.findPromo('ZLYKANAL'), null);
+
+  // Changed terms: the creator hears what changed; switching it off and on again: no DM; „Wyślij detale”: once more.
+  logs.length = 0;
+  const changed = ok(await call('PUT', '/api/admin/codes/promos/STREAM10', { who: OWNER, body: { kind: 'creator', discountType: 'percent', percent: 15, maxUses: 50, creatorName: 'StreamerPL', creatorDiscord: STAR.id, creatorDiscordName: 'StreamerPL' } }));
+  assert.equal(changed.dm, true);
+  assert.match(said(dmsTo(STAR.id).at(-1)), /Zmiany w Twoim kodzie twórcy[\s\S]*−15%/);
+  assert.deepEqual(changed.promo.creator.streams, { tiktok: 'streamerpl', twitch: 'streamerpl', kick: null, youtube: '@StreamerPL' }, 'the channels stay when the form leaves them out');
+  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*STREAM10\*\* zmieniony – .*−15%.*📩/);
+  ok(await call('PUT', '/api/admin/codes/promos/STREAM10', { who: OWNER, body: { creatorName: 'StreamerPL Live', creatorDiscord: STAR.id, kind: 'creator', discountType: 'percent', percent: 15, maxUses: 50 } }));
+  assert.equal(dmsTo(STAR.id).length, 2, 'a new display name is not news for the creator');
+  assert.equal(ok(await call('PUT', '/api/admin/codes/promos/STREAM10', { who: OWNER, body: { active: false } })).dm, null);
+  ok(await call('PUT', '/api/admin/codes/promos/STREAM10', { who: OWNER, body: { active: true } }));
+  assert.equal(dmsTo(STAR.id).length, 2);
+  assert.equal(ok(await call('POST', '/api/admin/codes/promos/stream10/notify', { who: OWNER, body: {} })).dm, true);
+  assert.match(said(dmsTo(STAR.id).at(-1)), /Twój kod twórcy – szczegóły/);
+  refused(await call('POST', '/api/admin/codes/promos/ZIMA10/notify', { who: OWNER, body: {} }), 400, /nie ma przypisanego konta Discord/);
+
+  // A purchase with the code: the creator gets a short note – which purchase, never who bought; the log knows the buyer.
+  logs.length = 0;
+  await pay(FAN, ok(await checkout(FAN, 'Jeb', 'p30', 'STREAM10')));
+  await until(() => dmsTo(STAR.id).length === 4 && logs.some((l) => l.includes('zakup Hammer+')));
+  const note = said(dmsTo(STAR.id).at(-1));
+  assert.match(note, /Ktoś kupił Hammer\+ z Twoim kodem[\s\S]*1\.\*\* zakup \(z 50\)[\s\S]*Hammer\+ na 30 dni/);
+  assert.ok(!note.includes(FAN.id) && !note.includes('Jeb') && !note.includes('Widz'), 'nothing about the buyer');
+  assert.match(logs.find((l) => l.includes('zakup Hammer+')), new RegExp(`🎬 Kod twórcy \\*\\*STREAM10\\*\\* \\(StreamerPL Live <@${STAR.id}>\\) – zakup Hammer\\+ \\(Hammer\\+ na 30 dni\\) za 12,75 zł przez <@${FAN.id}> · to już 1\\. zakup z 50 · 📩 twórca dostał wiadomość`));
+
+  // Closed DMs: the code is made all the same – the answer, the list and the log say the message did not arrive.
+  guild.closedDms.add('200000000000000044');
+  logs.length = 0;
+  const closed = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'ZAMKNIETY', kind: 'creator', amount: 3, creatorName: 'Zamknięty', creatorDiscord: 'zamkniety' } }));
+  assert.deepEqual([closed.dm, closed.promo.creator.told.ok], [false, false]);
+  assert.match(logs.at(-1), /⚠️ wiadomość do twórcy nie doszła/);
+  // Without a Discord account: no DM, nothing said about one.
+  const plain = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'BEZDC', kind: 'creator', amount: 3, creatorName: 'Bez Discorda' } }));
+  assert.deepEqual([plain.dm, plain.promo.creator.discordId, plain.promo.creator.told], [null, null, null]);
 });
 
 test('a cape from a picture on a code: the picture is checked, the code has its limits, the launcher lists it, others see it, it can be taken back', async () => {
@@ -423,9 +510,26 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.equal(await page.locator('#promo-code').inputValue(), `TWORCA${w}`);
       await page.locator('#promo-value').fill('2,5'.replace(',', '.'));
       await page.locator('#promo-plans input[value="p30"]').check();
+      // The creator's Discord account: typed by nick, picked from the server's members; their channels.
+      await page.locator('#promo-creator-search').fill('nie ma');
+      await page.locator('#promo-creator-results .creator-empty').waitFor();
+      await page.locator('#promo-creator-search').fill('Streamer');
+      await page.locator('#promo-creator-results .creator-hit', { hasText: 'StreamerPL' }).click();
+      assert.deepEqual([await page.locator('#promo-creator-chosen').isVisible(), await page.locator('#promo-creator-chosen-user').textContent()], [true, '@streamerpl']);
+      await page.locator('#promo-creator-tiktok').fill('@tworca.pl');
+      await page.locator('#promo-creator-kick').fill('https://kick.com/Tworca_PL');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      if (shots) await page.locator('#promo-creator').screenshot({ path: `${shots}/kody-tworca-${w}.png` });
+      const sent = guild.dms.length;
       await page.locator('#promo-save').click();
       await page.locator('#promo-list .code-big', { hasText: `TWORCA${w}` }).waitFor();
-      assert.equal(codes.findPromo(`TWORCA${w}`).amount, 250);
+      const creatorCode = codes.findPromo(`TWORCA${w}`);
+      assert.deepEqual([creatorCode.amount, creatorCode.creator.discordId, creatorCode.creator.streams.tiktok, creatorCode.creator.streams.kick], [250, '200000000000000041', 'tworca.pl', 'tworca_pl']);
+      assert.equal(guild.dms.length, sent + 1, 'the creator got the details by DM');
+      const listed = page.locator('#promo-list .code-item', { hasText: `TWORCA${w}` });
+      await listed.locator('.code-told.ok').waitFor();
+      assert.deepEqual(await listed.locator('.code-creator-links a').allTextContents(), ['Kick', 'TikTok']);
+      if (shots) await listed.screenshot({ path: `${shots}/kody-tworca-lista-${w}.png` });
 
       // A cape from a photo: the panel makes the texture, shows it, sends it; the item is on the list with its picture.
       await page.locator('#item-name').fill(`Peleryna ${w}`);

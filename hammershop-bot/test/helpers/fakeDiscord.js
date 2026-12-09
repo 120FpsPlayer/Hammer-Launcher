@@ -912,6 +912,12 @@ class FakeGuild {
         }
         return this.cache.get(id);
       },
+      /** GuildMemberManager.search – members whose username or server nick starts with the text (like Discord's). */
+      async search({ query, limit = 1 } = {}) {
+        const q = String(query ?? '').toLowerCase();
+        const hits = [...this.cache.values()].filter((m) => [m.user?.username, m.nickname, m.user?.globalName].some((n) => n && String(n).toLowerCase().startsWith(q)));
+        return new Collection(hits.slice(0, limit).map((m) => [m.id, m]));
+      },
       /** OAuth2 guilds.join – the website adds a signed-in user (guild.oauthJoins records it). */
       async add(user, { accessToken, roles = [] } = {}) {
         const id = typeof user === 'string' ? user : user.id;

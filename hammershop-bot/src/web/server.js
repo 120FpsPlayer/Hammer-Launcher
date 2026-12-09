@@ -115,6 +115,10 @@ let hooks = {
   roadmap: { info: () => ({ channel: null, url: null }), publish: notConnected },
   // The panel's „Partnerstwa” tab and the „Partnerzy” page (src/features/website.js panelPartners → src/features/partners.js).
   partners: { info: () => null, list: () => [], publicList: () => [], add: notConnected, update: notConnected, row: (p) => p, announce: notConnected, remove: notConnected, dropLogo: () => null },
+  // 🎬 Creator codes (src/features/website.js panelCreators → src/features/creatorCodes.js): search(query) → members
+  // for the panel's picker, resolve(nick | id) → { id, name, onServer } | { error }, details(promo, change) and
+  // purchase(promo, order) → a DM to the creator, true when it was delivered.
+  creators: { search: async () => [], resolve: async (value) => (/^\d{17,20}$/.test(String(value ?? '').trim()) ? { id: String(value).trim(), name: null, onServer: false } : { error: 'Bot nie jest połączony z Discordem – wklej ID konta twórcy.' }), details: async () => false, purchase: async () => false },
   // Player profiles and the screenshot contest (src/features/profiles.js): changed(discordIds) – links changed, the 💎
   // Hammer+ role follows; prize({ mc, name, days, discordId, contest, place }) → { codeId, codeDays, from, exp, dm }.
   profiles: { changed: async () => null, prize: notConnected },
@@ -421,7 +425,19 @@ async function settle(order, session, { fresh = false } = {}) {
       console.log(`[web] zamówienie ${paid.id} opłacone – ${paid.kind} – ${(paid.amount / 100).toFixed(2)} ${paid.currency}`);
       if (paid.promo) {
         const used = codes.recordUse(paid);
-        if (used?.kind === 'creator') Promise.resolve().then(() => hooks.log(`🎬 Kod twórcy **${used.code}** (${used.creator?.name ?? '?'}) – zakup Hammer+ za ${codes.money(paid.amount, paid.currency)} (<@${paid.userId}>, użyć: ${used.uses.length}).`)).catch(() => null);
+        // A creator code: the creator hears about the purchase by DM (never who bought), the log line says it all.
+        if (used?.kind === 'creator') {
+          Promise.resolve()
+            .then(async () => {
+              const told = used.creator?.discordId ? await hooks.creators.purchase(used, paid).catch(() => false) : null;
+              const who = `${used.creator?.name ?? '?'}${used.creator?.discordId ? ` <@${used.creator.discordId}>` : ''}`;
+              const plan = store.plusPlans().find((x) => x.id === paid.plus?.plan)?.name;
+              const count = `to już ${used.uses.length}. zakup${used.maxUses ? ` z ${used.maxUses}` : ''}`;
+              const dm = told === true ? ' · 📩 twórca dostał wiadomość' : told === false ? ' · ⚠️ wiadomość do twórcy nie doszła (zamknięte DM?)' : '';
+              await hooks.log(`🎬 Kod twórcy **${used.code}** (${who}) – zakup Hammer+${plan ? ` (${plan})` : ''} za ${codes.money(paid.amount, paid.currency)} przez <@${paid.userId}> · ${count}${dm}`);
+            })
+            .catch(() => null);
+        }
       }
       // The code of a Hammer+ order is ready before the bot's first Discord call; the role, the DM and the log line may take longer.
       const handed = Promise.resolve().then(() => hooks.onPaid(paid, store._state().users[paid.userId])).catch((err) => console.warn(`[web] przekazanie ${paid.id} do bota:`, err.message));
@@ -878,7 +894,7 @@ async function handle(req, res) {
     return admin.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk,
       level: (id) => hooks.level(id), announce: (a) => hooks.announce(a), log: (t) => (activity.record(t, { source: 'panel', req }), hooks.log(t)),
-      plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, roadmap: hooks.roadmap, partners: hooks.partners,
+      plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, roadmap: hooks.roadmap, partners: hooks.partners, creators: hooks.creators,
       publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,

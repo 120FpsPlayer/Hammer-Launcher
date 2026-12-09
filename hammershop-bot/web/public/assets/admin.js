@@ -1172,6 +1172,69 @@
       });
       if (!plans.length) box.appendChild(el('span', { class: 'muted small', text: 'Nie ma planów w cenniku – dodaj je w zakładce Hammer+.' }));
     }
+    // 🎬 the creator's Discord account, picked by nick from the server's members
+    var CREATOR_PLATFORMS = ['tiktok', 'twitch', 'kick', 'youtube'];
+    var creatorTimer = null;
+    var creatorAsked = 0;
+    // A Discord avatar that does not load (or none at all) leaves the round placeholder, not a broken picture.
+    var NO_AVATAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    function creatorAvatar(img, url) {
+      img.addEventListener('error', function () { if (img.getAttribute('src') !== NO_AVATAR) img.src = NO_AVATAR; });
+      img.src = url || NO_AVATAR;
+      return img;
+    }
+    function creatorPick(m) {
+      k.creatorPick = m;
+      $('promo-creator-chosen').hidden = !m;
+      $('promo-creator-searchbox').hidden = Boolean(m);
+      creatorResults(null);
+      if (!m) { $('promo-creator-search').value = ''; return; }
+      $('promo-creator-chosen-name').textContent = m.name || m.id;
+      $('promo-creator-chosen-user').textContent = m.username ? '@' + m.username : 'ID ' + m.id;
+      creatorAvatar($('promo-creator-avatar'), m.avatar);
+    }
+    function creatorResults(list, query) {
+      var box = $('promo-creator-results');
+      box.textContent = '';
+      k.creatorHits = list || [];
+      k.creatorOn = -1;
+      $('promo-creator-search').setAttribute('aria-expanded', list ? 'true' : 'false');
+      box.hidden = !list;
+      if (!list) return;
+      if (!list.length) { box.appendChild(el('div', { class: 'creator-empty', text: 'Nikogo o nicku „' + query + '” na serwerze. Sprawdź pisownię – albo wklej ID konta.' })); return; }
+      list.forEach(function (m, i) {
+        var avatar = creatorAvatar(el('img', { class: 'creator-avatar', alt: '', width: '28', height: '28', referrerpolicy: 'no-referrer' }), m.avatar);
+        box.appendChild(el('button', { class: 'creator-hit', type: 'button', role: 'option', id: 'creator-hit-' + i, onclick: function () { creatorPick(m); } }, [
+          avatar, el('span', { class: 'creator-who' }, [el('b', { text: m.name || m.id }), el('span', { class: 'muted small', text: m.username ? '@' + m.username : 'ID ' + m.id })]),
+        ]));
+      });
+    }
+    function creatorMove(step) {
+      var hits = $('promo-creator-results').querySelectorAll('.creator-hit');
+      if (!hits.length) return;
+      k.creatorOn = (k.creatorOn + step + hits.length) % hits.length;
+      hits.forEach(function (h, i) { h.classList.toggle('on', i === k.creatorOn); });
+      $('promo-creator-search').setAttribute('aria-activedescendant', hits[k.creatorOn].id);
+    }
+    $('promo-creator-search').addEventListener('input', function () {
+      var q = $('promo-creator-search').value.trim().replace(/^@/, '');
+      clearTimeout(creatorTimer);
+      if (q.length < 2) { creatorResults(null); return; }
+      creatorTimer = setTimeout(function () {
+        var asked = ++creatorAsked;
+        api('GET', 'codes/members?q=' + encodeURIComponent(q)).then(function (r) {
+          if (asked === creatorAsked && $('promo-creator-search').value.trim().replace(/^@/, '') === q) creatorResults(r.members || [], q);
+        }).catch(function (err) { if (asked === creatorAsked) { creatorResults(null); toast(err.message, true); } });
+      }, 220);
+    });
+    $('promo-creator-search').addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); creatorMove(event.key === 'ArrowDown' ? 1 : -1); }
+      else if (event.key === 'Enter' && !$('promo-creator-results').hidden && k.creatorHits && k.creatorHits.length) { event.preventDefault(); creatorPick(k.creatorHits[Math.max(0, k.creatorOn)]); }
+      else if (event.key === 'Escape') creatorResults(null);
+    });
+    $('promo-creator-search').addEventListener('blur', function () { setTimeout(function () { if (!document.activeElement || !document.activeElement.classList.contains('creator-hit')) creatorResults(null); }, 150); });
+    $('promo-creator-clear').addEventListener('click', function () { creatorPick(null); $('promo-creator-search').focus(); });
+
     function promoReset() {
       k.promoEditing = null;
       $('promo-form').reset();
@@ -1181,6 +1244,7 @@
       $('promo-save').textContent = 'Dodaj kod';
       $('promo-cancel').hidden = true;
       promoPlans([]);
+      creatorPick(null);
       promoBlocks();
       say('promo-error', '');
     }
@@ -1198,7 +1262,8 @@
       $('promo-first').checked = p.firstOnly;
       $('promo-note').value = p.note || '';
       $('promo-creator-name').value = p.creator ? p.creator.name : '';
-      $('promo-creator-discord').value = p.creator && p.creator.discordId ? p.creator.discordId : '';
+      creatorPick(p.creator && p.creator.discordId ? { id: p.creator.discordId, name: p.creator.discordName || '', username: null, avatar: null } : null);
+      CREATOR_PLATFORMS.forEach(function (x) { $('promo-creator-' + x).value = (p.creator && p.creator.streams && p.creator.streams[x]) ? (x === 'tiktok' ? '@' : '') + p.creator.streams[x] : ''; });
       promoPlans(p.plans);
       $('promo-form-title').textContent = 'Edycja kodu ' + p.code;
       $('promo-save').textContent = 'Zapisz zmiany';
@@ -1228,6 +1293,9 @@
         var actions = [el('button', { class: 'btn small', type: 'button', text: 'Kopiuj link', title: shareLink(p.code), onclick: function () { copy(shareLink(p.code), 'Skopiowano link – kod wpisze się sam w okienku zakupu.'); } })];
         if (can) {
           actions.push(el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { promoEdit(p); } }));
+          if (p.creator && p.creator.discordId) actions.push(el('button', { class: 'btn small', type: 'button', text: 'Wyślij detale na priv', onclick: function (event) {
+            busy(event.target.parentNode, api('POST', 'codes/promos/' + encodeURIComponent(p.code) + '/notify', {})).then(function (r) { toast(r.dm ? 'Wysłano – ' + p.creator.name + ' ma szczegóły kodu na priv.' : 'Wiadomość nie doszła – pewnie ma zamknięte DM. Wyślij mu link sam.', !r.dm); return loaders.kody(); }).catch(oops);
+          } }));
           actions.push(el('button', { class: 'btn small', type: 'button', text: p.active ? 'Wyłącz' : 'Włącz', onclick: function () {
             api('PUT', 'codes/promos/' + encodeURIComponent(p.code), { active: !p.active }).then(function () { toast(p.active ? 'Kod wyłączony.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
           } }));
@@ -1240,7 +1308,9 @@
         }
         box.appendChild(el('div', { class: 'item code-item' + (k.promoEditing === p.code ? ' plan-editing' : '') + (p.state !== 'on' ? ' code-dim' : '') }, [
           title,
-          p.creator ? el('div', { class: 'small code-creator', text: 'Twórca: ' + p.creator.name + (p.creator.discordId ? ' · Discord ' + p.creator.discordId : '') }) : null,
+          p.creator ? el('div', { class: 'small code-creator', text: '🎬 ' + p.creator.name + (p.creator.discordId ? ' · Discord: ' + (p.creator.discordName ? '@' + p.creator.discordName : 'ID ' + p.creator.discordId) : ' · bez konta Discord') }) : null,
+          p.creator && p.creator.links && p.creator.links.length ? el('div', { class: 'code-creator-links' }, p.creator.links.map(function (l) { return el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', class: 'creator-label st-' + l.platform, text: l.label }); })) : null,
+          p.creator && p.creator.discordId ? el('div', { class: 'code-told ' + (p.creator.told ? (p.creator.told.ok ? 'ok' : 'bad') : ''), text: p.creator.told ? (p.creator.told.ok ? '📩 Szczegóły wysłane na priv ' + when(p.creator.told.at) : '⚠️ Wiadomość nie doszła (' + when(p.creator.told.at) + ') – pewnie ma zamknięte DM albo wyszedł z serwera') : 'Szczegóły jeszcze nie wysłane' }) : null,
           el('div', { class: 'small', text: facts }),
           el('div', { class: 'muted small', text: rules + (p.note ? ' · ' + p.note : '') }),
           el('div', { class: 'row' }, actions),
@@ -1271,8 +1341,9 @@
         code: v('promo-code'), kind: promoKind(), discountType: unit, maxUses: num('promo-max'), expiresAt: fromInput('promo-until'),
         plans: Array.prototype.map.call($('promo-plans').querySelectorAll('input:checked'), function (i) { return i.value; }),
         oncePerPerson: $('promo-once').checked, firstOnly: $('promo-first').checked, note: v('promo-note'),
-        creatorName: v('promo-creator-name'), creatorDiscord: v('promo-creator-discord'),
+        creatorName: v('promo-creator-name'), creatorDiscord: k.creatorPick ? k.creatorPick.id : v('promo-creator-search').replace(/^@/, ''), creatorDiscordName: k.creatorPick ? k.creatorPick.name : '',
       };
+      CREATOR_PLATFORMS.forEach(function (x) { f['creator' + x[0].toUpperCase() + x.slice(1)] = v('promo-creator-' + x); });
       f[unit === 'percent' ? 'percent' : 'amount'] = num('promo-value');
       var wrong = !/^[A-Z0-9_-]{4,24}$/.test(f.code) ? ['Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_”. Możesz kliknąć „Losuj”.', 'promo-code']
         : f.amount === '' || f.percent === '' ? ['Wpisz, ile ma wynosić rabat.', 'promo-value']
@@ -1281,7 +1352,8 @@
       say('promo-error', '');
       var editing = k.promoEditing;
       busy(event.target, editing ? api('PUT', 'codes/promos/' + encodeURIComponent(editing), f) : api('POST', 'codes/promos', f)).then(function (r) {
-        toast(editing ? 'Zapisano kod ' + r.promo.code + '.' : 'Kod ' + r.promo.code + ' działa – kupujący wpisze go w okienku zakupu Hammer+.');
+        var told = r.dm === true ? ' Szczegóły poszły do ' + ((r.promo.creator && r.promo.creator.name) || 'twórcy') + ' na priv.' : r.dm === false ? ' Wiadomość do twórcy nie doszła – pewnie ma zamknięte DM. Wyślij mu link sam.' : '';
+        toast((editing ? 'Zapisano kod ' + r.promo.code + '.' : 'Kod ' + r.promo.code + ' działa – kupujący wpisze go w okienku zakupu Hammer+.') + told, r.dm === false);
         promoReset();
         return loaders.kody();
       }, function (err) { say('promo-error', err.message); }).catch(oops);

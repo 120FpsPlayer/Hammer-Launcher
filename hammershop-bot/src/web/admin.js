@@ -59,8 +59,13 @@
  *                                unlocks, emotes, canPromo }
  *   POST   codes/promos          (owner – it is money) { code, kind: 'promo' | 'creator', discountType: 'amount' | 'percent',
  *                                amount (zł) | percent, maxUses?, oncePerPerson, firstOnly, expiresAt?, plans?, creatorName?,
- *                                creatorDiscord?, note? } → { promo }
- *   PUT    codes/promos/<code>   (owner) the same fields, or { active } alone → { promo }     DELETE codes/promos/<code> (owner)
+ *                                creatorDiscord? (an ID or a nick on the server), creatorDiscordName?, creatorTiktok?,
+ *                                creatorTwitch?, creatorKick?, creatorYoutube?, note? } → { promo, dm? } – a creator code
+ *                                with a Discord account: the bot DMs the creator the details (dm: delivered or not)
+ *   PUT    codes/promos/<code>   (owner) the same fields, or { active } alone → { promo, dm? } (a new person or changed
+ *                                terms: the creator gets the details again)     DELETE codes/promos/<code> (owner)
+ *   POST   codes/promos/<code>/notify  (owner) the details DM once more → { promo, dm }
+ *   GET    codes/members?q=      (owner) members for the creator's Discord picker → { members: [{ id, name, username, avatar }] }
  *   PUT    codes/picture?type=cape|skin  the request body is a PNG (cape 2:1 up to 1024×512, skin 64×64 / 64×32, ≤ 256 KB)
  *                                → { upload (a token for the form), width, height }
  *   POST   codes/items           { code, name, description?, type: 'cape' | 'skin' | 'cosmetic' | 'emote', picture (upload),
@@ -459,6 +464,47 @@ function codesJson(h, owner) {
   };
 }
 
+// ───────────── 🎬 Kody twórców ─────────────
+/**
+ * The creator's Discord field as the panel (or Hammer AI) sent it: a nick becomes the member's ID and name
+ * (h.creators.resolve); an ID stays. Nobody fits the nick → a 400 that says what to do.
+ */
+async function creatorAccount(h, body, existing) {
+  const creator = body.kind === 'creator' || (body.kind === undefined && existing?.kind === 'creator');
+  const raw = String(body.creatorDiscord ?? '').trim();
+  if (!creator || !raw || (raw === existing?.creator?.discordId && !body.creatorDiscordName)) return body;
+  const who = await h.creators.resolve(raw);
+  if (!who) return { ...body, creatorDiscord: '' };
+  if (who.error) throw problem(400, who.error);
+  return { ...body, creatorDiscord: who.id, creatorDiscordName: who.name ?? body.creatorDiscordName ?? '' };
+}
+
+/** What the creator is told about – a change here sends them the card again. */
+const promoTerms = (p) => JSON.stringify([p.code, p.percent, p.amount, p.maxUses, p.expiresAt, p.plans, p.oncePerPerson, p.firstOnly, p.active]);
+
+/** The details DM (change: 'new' | 'changed' | 'again') → true / false, written on the code for the panel. */
+async function tellCreator(h, p, change) {
+  if (!p?.creator?.discordId) return null;
+  const ok = await Promise.resolve(h.creators.details(p, change)).catch(() => false);
+  codes.told(p.code, ok === true);
+  return ok === true;
+}
+
+const dmNote = (dm) => (dm === true ? ' · 📩 szczegóły wysłane twórcy na priv' : dm === false ? ' · ⚠️ wiadomość do twórcy nie doszła (zamknięte DM albo nie ma go na serwerze)' : '');
+
+/** „Nick (@Nick na Discordzie) · −10% na Hammer+ · limit 100 · do 31.12.2026 · TikTok, Twitch” for the log channel. */
+function creatorLine(p, currency) {
+  const c = p.creator ?? {};
+  const channels = require('../features/streamers').links(c.streams).map((l) => l.label);
+  return [
+    `${c.name ?? '?'}${c.discordId ? ` (<@${c.discordId}>)` : ''}`,
+    `${codes.promoLabel(p, currency)} na Hammer+`,
+    p.maxUses ? `limit ${p.maxUses}` : null,
+    p.expiresAt ? `do ${new Date(p.expiresAt).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' })}` : null,
+    channels.length ? channels.join(', ') : null,
+  ].filter(Boolean).join(' · ');
+}
+
 /** A partner as the panel lists it: who added it, by name. */
 const partnerRow = (p) => (p ? { ...p, addedBy: userRef(p.addedBy) } : p);
 
@@ -521,6 +567,12 @@ async function api(req, res, url, h) {
     if (route === 'messages/count') return h.send(res, 200, { unread: store.unreadMessages(), total: store.messageList().length });
     if (route === 'partners' && profile.launcher) return h.send(res, 200, { partners: h.partners.list().map(partnerRow), info: h.partners.info() });
     if (route === 'codes' && profile.launcher) return h.send(res, 200, codesJson(h, owner));
+    // The creator code's Discord account, picked by nick: members of the server whose name matches what is typed.
+    if (route === 'codes/members' && profile.launcher) {
+      ownerOnly();
+      if (h.limited(req, 'code-members', 90)) return h.fail(res, 429, 'Za dużo wyszukiwań naraz – odczekaj chwilę.');
+      return h.send(res, 200, { members: await h.creators.search(url.searchParams.get('q') ?? '') }, { 'cache-control': 'no-store' });
+    }
     if (route === 'roadmap') {
       const r = store.roadmap();
       const by = r.by ? { id: r.by, name: store._state().users[r.by]?.name ?? null } : null;
@@ -1042,15 +1094,35 @@ async function api(req, res, url, h) {
     if (kind === 'promos') {
       ownerOnly(); // a discount is the shop's money – like the Hammer+ price list
       if (method === 'POST' && !key) {
-        const p = codes.addPromo(body, user.id, ctx);
-        const what = p.kind === 'creator' ? `Kod twórcy **${p.code}** (${p.creator.name})` : `Kod promocyjny **${p.code}**`;
-        await log(`🏷️ ${what}: ${codes.promoLabel(p, ctx.currency)} na Hammer+${p.maxUses ? ` · limit ${p.maxUses}` : ''}`);
-        return h.send(res, 200, { promo: codes.promoRow(p) });
+        const p = codes.addPromo(await creatorAccount(h, body, null), user.id, ctx);
+        if (p.kind !== 'creator') {
+          await log(`🏷️ Kod promocyjny **${p.code}**: ${codes.promoLabel(p, ctx.currency)} na Hammer+${p.maxUses ? ` · limit ${p.maxUses}` : ''}`);
+          return h.send(res, 200, { promo: codes.promoRow(p) });
+        }
+        const dm = await tellCreator(h, p, 'new');
+        await log(`🎬 Kod twórcy **${p.code}** – ${creatorLine(p, ctx.currency)}${dmNote(dm)}`);
+        return h.send(res, 200, { promo: codes.promoRow(p), dm });
+      }
+      if (method === 'POST' && key && sub === 'notify') {
+        const p = codes.findPromo(key);
+        if (!p) return h.fail(res, 404, 'Nie ma takiego kodu – odśwież stronę.');
+        if (!p.creator?.discordId) return h.fail(res, 400, 'Ten kod nie ma przypisanego konta Discord twórcy – dodaj je w edycji kodu.');
+        const dm = await tellCreator(h, p, 'again');
+        await log(`🎬 Kod twórcy **${p.code}**: szczegóły wysłane ponownie do ${p.creator.name} <@${p.creator.discordId}>${dmNote(dm)}`);
+        return h.send(res, 200, { promo: codes.promoRow(p), dm });
       }
       if (method === 'PUT' && key) {
-        const p = codes.updatePromo(key, body, ctx);
-        await log(`🏷️ Kod **${p.code}**: ${Object.keys(body).length === 1 && body.active !== undefined ? (p.active ? 'włączony' : 'wyłączony') : 'zmieniony'}`);
-        return h.send(res, 200, { promo: codes.promoRow(p) });
+        const before = codes.findPromo(key);
+        const toggle = Object.keys(body).length === 1 && body.active !== undefined;
+        const was = before ? { terms: promoTerms(before), person: before.creator?.discordId ?? null } : null;
+        const p = codes.updatePromo(key, toggle ? body : await creatorAccount(h, body, before), ctx);
+        // The creator hears about a change that matters to them: a new person gets the whole card, changed terms too.
+        const person = p.kind === 'creator' ? p.creator?.discordId ?? null : null;
+        const change = toggle || !person || !was ? null : person !== was.person ? 'new' : promoTerms(p) !== was.terms ? 'changed' : null;
+        const dm = change ? await tellCreator(h, p, change) : null;
+        const what = toggle ? (p.active ? 'włączony' : 'wyłączony') : 'zmieniony';
+        await log(p.kind === 'creator' ? `🎬 Kod twórcy **${p.code}** ${what} – ${creatorLine(p, ctx.currency)}${dmNote(dm)}` : `🏷️ Kod **${p.code}**: ${what}`);
+        return h.send(res, 200, { promo: codes.promoRow(p), dm });
       }
       if (method === 'DELETE' && key) {
         if (!codes.removePromo(key)) return h.fail(res, 404, 'Nie ma takiego kodu – odśwież stronę.');
