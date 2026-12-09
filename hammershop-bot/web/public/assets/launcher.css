@@ -595,6 +595,13 @@ html[data-part="launcher"] #launcher, html[data-part="hammer-client"] #hammer-cl
 .section .partner-title h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .partner-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
 .partner-desc { color: var(--soft); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-line; }
+/* the description's Discord markdown (src/lib/discordMarkdown.js toHtml) */
+.partner-desc strong { color: var(--text); font-weight: 700; }
+.partner-desc .md-h { display: inline-block; margin-top: 2px; font-size: 15px; }
+.partner-desc small { font-size: 12px; color: var(--muted); }
+.partner-desc code { padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line-2); background: #0f0b08; font: 600 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--gold); white-space: pre-wrap; }
+.partner-desc a { color: var(--orange-soft); text-decoration: underline; text-underline-offset: 2px; }
+.partner-desc a:hover, .partner-desc a:focus-visible { color: var(--text); }
 .partner-desc.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
 .partner-more { justify-self: start; margin-top: -6px; padding: 0; border: 0; background: none; color: var(--orange-soft); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .partner-more:hover, .partner-more:focus-visible { text-decoration: underline; }

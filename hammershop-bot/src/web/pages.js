@@ -305,7 +305,10 @@ const picture = (url) => (/^\/partnerzy\/logo\/[a-z0-9-]+\.(png|jpg|gif|webp)$/.
 /** "1 osoba", "3 osoby", "1250 osób" on the Discord button's line. */
 const people = (n) => `${require('../lib/intl').numberFormat('pl-PL').format(n)} ${n === 1 ? 'osoba' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'osoby' : 'osób'}`;
 
-/** A partner description long enough to fold on the page (the site script folds it to six lines with „Pokaż cały opis”). */
+/**
+ * A partner description long enough to fold on the page (the site script folds it to six lines with „Pokaż cały opis”).
+ * The description is written with Discord's markdown – the page shows it as the same formatting (src/lib/discordMarkdown.js).
+ */
 const long = (text) => String(text).length > 280 || String(text).split('\n').length > 5;
 
 /** The cards, or – before the first partnership – a friendly word about how to become one. */
@@ -344,7 +347,7 @@ function partnerCards(list = []) {
           .map((s) => `<a class="btn small partner-stream st-${s.platform}${s.live ? ' on-air' : ''}" href="${esc(https(s.url))}" target="_blank" rel="noopener nofollow"${s.live ? ` aria-label="${esc(s.label)} – teraz na żywo"` : ''}><svg class="ico" aria-hidden="true"><use href="#${STREAM_ICONS[s.platform]}"/></svg>${esc(s.label)}${s.live ? '<span class="partner-live">na żywo</span>' : ''}</a>`)
           .join('')}</div></div>`
       : '';
-    return `<article class="partner-card reveal${live.length ? ' is-live' : ''}"><div class="partner-head">${logo}<div class="partner-title"><h2>${esc(p.name)}</h2><p class="partner-kinds">${kinds}</p></div></div><p class="partner-desc${long(p.description) ? ' long' : ''}">${esc(p.description)}</p>${long(p.description) ? '<button type="button" class="partner-more" aria-expanded="false" hidden>Pokaż cały opis</button>' : ''}${join ? `<div class="partner-join">${join}</div>` : ''}${watch}${ip}</article>`;
+    return `<article class="partner-card reveal${live.length ? ' is-live' : ''}"><div class="partner-head">${logo}<div class="partner-title"><h2>${esc(p.name)}</h2><p class="partner-kinds">${kinds}</p></div></div><p class="partner-desc${long(p.description) ? ' long' : ''}">${require('../lib/discordMarkdown').toHtml(p.description)}</p>${long(p.description) ? '<button type="button" class="partner-more" aria-expanded="false" hidden>Pokaż cały opis</button>' : ''}${join ? `<div class="partner-join">${join}</div>` : ''}${watch}${ip}</article>`;
   });
   return `<div class="partners">${cards.join('')}</div><p class="partners-apply reveal">Prowadzisz serwer albo streamujesz i&nbsp;chcesz zostać naszym partnerem? <a href="${BASE}/kontakt">Napisz do nas</a> – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`;
 }

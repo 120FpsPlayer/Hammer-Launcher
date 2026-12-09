@@ -347,6 +347,59 @@ test('every two hours the member count is asked again: the card is edited in pla
   await cleanUp();
 });
 
+test('Discord markdown in the description works: **bold** and the rest on the card and in the announcement, the same formatting on the page, plain words in the launcher – the name stays as typed', async () => {
+  const news = channel('announcements');
+  const description = '**Promo✗** – najlepsze *serwery* i __eventy__ ~~bez lagów~~\n- [Strona](https://kraina.pl) `play.kraina.pl`';
+  const res = await add({ ...discordPartner({ name: 'Kraina *Craftu*' }), ...mcPartner({ name: 'Kraina *Craftu*', kind: 'both', address: 'mc.kraina.pl' }), description, announce: true });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const p = partners.list(guild.id)[0];
+  assert.equal(p.description, description, 'kept as typed');
+  // The channel card: the description as Discord markdown, the name still shown as typed (its stars escaped).
+  const ch = guild.channels.cache.get(p.discord.channelId);
+  const card = textOf(ch.messageList[0].body);
+  assert.ok(card.startsWith(`# 🤝 Kraina \\*Craftu\\*\n${description}\n`), card.slice(0, 300));
+  assert.equal(ch.topic, 'Partner Hammer Launcher – Promo✗ – najlepsze serwery i eventy bez lagów • Strona play.kraina.pl', 'the topic: one line, no markers');
+  // #ogłoszenia: the same markdown in the quote.
+  const post = textOf(news.messageList.at(-1).body);
+  assert.ok(post.includes(`**Kraina \\*Craftu\\*** zostaje naszym partnerem! 🧡\n> **Promo✗** – najlepsze *serwery* i __eventy__ ~~bez lagów~~\n> - [Strona](https://kraina.pl) \`play.kraina.pl\``), post.slice(0, 400));
+  // The launcher shows plain text: the words without the markers.
+  assert.equal(featured.find(guild.id, p.minecraft.featuredId).description, 'Promo✗ – najlepsze serwery i eventy bez lagów • Strona play.kraina.pl');
+  // The website: the same formatting as HTML, the name escaped as it is.
+  const html = (await call('GET', '/partnerzy', { who: null })).body;
+  assert.ok(html.includes('<h2>Kraina *Craftu*</h2>'), 'the name as typed');
+  assert.ok(html.includes('<p class="partner-desc"><strong>Promo✗</strong> – najlepsze <em>serwery</em> i <u>eventy</u> <s>bez lagów</s>\n• <a href="https://kraina.pl" target="_blank" rel="noopener nofollow ugc">Strona</a> <code>play.kraina.pl</code></p>'), html.match(/<p class="partner-desc[\s\S]*?<\/p>/)?.[0]);
+  // A code block left open does not swallow the rest of the card: it is closed right after the description.
+  const open = await api('PUT', `partners/${p.id}`, { body: { ...discordPartner({ name: 'Kraina *Craftu*' }), description: 'Adres: ```play.kraina.pl', invite: p.discord.invite } });
+  assert.equal(open.status, 200, JSON.stringify(open.body));
+  assert.ok(textOf(ch.messageList[0].body).startsWith('# 🤝 Kraina \\*Craftu\\*\nAdres: ```play.kraina.pl\n```'), textOf(ch.messageList[0].body).slice(0, 200));
+  await cleanUp();
+});
+
+test('after a deploy the cards already on Discord are drawn again once with the new layout, and launcher entries lose the markers – nobody has to save every partner', async () => {
+  const res = await add({ ...discordPartner(), ...mcPartner({ name: 'Kraina Craftu', kind: 'both', address: 'mc.kraina.pl' }), description: 'Serwer **z eventami**.' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const p = partners.list(guild.id)[0];
+  const ch = guild.channels.cache.get(p.discord.channelId);
+  const id = ch.messageList[0].id;
+  assert.deepEqual(await partners.refreshCounts(guild), { checked: 1, updated: 0 }, 'a card drawn now is not drawn again');
+  // As an older bot left them: a card with no layout mark, the launcher entry with the markers in it.
+  delete p.discord.look;
+  const entry = featured.find(guild.id, p.minecraft.featuredId);
+  entry.description = 'Serwer **z eventami**.';
+  ch.topic = 'Partner Hammer Launcher – Serwer **z eventami**.';
+  assert.deepEqual(await partners.refreshCounts(guild), { checked: 1, updated: 1 });
+  assert.equal(ch.topic, 'Partner Hammer Launcher – Serwer z eventami.');
+  assert.equal(ch.messageList.length, 1, 'no new post');
+  assert.equal(ch.messageList[0].id, id, 'the same message, edited');
+  assert.equal(entry.description, 'Serwer z eventami.');
+  assert.deepEqual(await partners.refreshCounts(guild), { checked: 1, updated: 0 }, 'once');
+  // An entry changed by hand (/featured) stays as it is.
+  entry.description = 'Opis wpisany komendą /featured.';
+  await partners.refreshCounts(guild);
+  assert.equal(entry.description, 'Opis wpisany komendą /featured.');
+  await cleanUp();
+});
+
 test('a bad invite is said in Polish – and nothing is made: a link that is no invite, a dead one, a temporary one, our own, Discord down', async () => {
   const channels = guild.channels.cache.size;
   const tryInvite = (invite) => add(discordPartner({ invite }));

@@ -26,9 +26,9 @@
  *
  *   db.guild(id).partners = [{ id, name, kind ('discord' | 'minecraft' | 'both'), description, icon (https | null),
  *     logo (a file in data/partners | null), discord: { invite, code, guildId, guildName, guildIcon, memberCount,
- *     channelId, messageId } | null, minecraft: { address, mc, mcTo (the newest version of a range | null), loader, pack,
- *     tags (without „partner”), featuredId } | null, streamer (src/features/streamers.js) | null, addedBy, addedAt,
- *     updatedBy, updatedAt }] – in the order they were added
+ *     channelId, messageId, look (the CARD_LOOK the card was drawn with) } | null, minecraft: { address, mc, mcTo (the
+ *     newest version of a range | null), loader, pack, tags (without „partner”), featuredId } | null, streamer
+ *     (src/features/streamers.js) | null, addedBy, addedAt, updatedBy, updatedAt }] – in the order they were added
  */
 
 const { ChannelType, escapeMarkdown } = require('discord.js');
@@ -40,6 +40,7 @@ const { COLORS, e, ce } = require('../lib/theme');
 const { UserError, truncate, ts } = require('../lib/utils');
 const { container, text, divider, header, linkBtn, row, v2, channelUrl } = require('../lib/v2');
 const hooks = require('../lib/hooks');
+const markdown = require('../lib/discordMarkdown');
 const featured = require('./featured');
 const streamers = require('./streamers');
 
@@ -50,9 +51,11 @@ const kindLabel = (p) => `${KIND_LABELS[p.kind] ?? p.kind}${p.streamer ? ' + Str
 const MAX_PARTNERS = 45; // a Discord category holds 50 channels – #współpraca and some room left
 // The name fits the launcher's featured card; the description may be long (lines kept) – the launcher gets a short one.
 const LIMITS = { name: 40, description: 2000, invite: 200, tags: featured.MAX_TAGS - 1 };
-/** How much of the (escaped) description a Discord message shows – a message holds 4000 characters with everything else. */
+/** How much of the description a Discord message shows – a message holds 4000 characters with everything else. */
 const CARD_DESCRIPTION = 3200;
 const ANNOUNCED_DESCRIPTION = 3000;
+/** The card's layout: a card drawn with an older one is drawn again at the next refresh round (now: markdown in the description). */
+const CARD_LOOK = 2;
 const CATEGORY = 'catPartnerships';
 const PARTNER_TAG = 'partner';
 const REASON = `${config.brand.name} – partnerstwa (panel admina)`;
@@ -62,8 +65,8 @@ const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 /** Text with lines: spaces squeezed in each line, at most one empty line in a row. */
 const cleanLines = (value) =>
   String(value ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-/** The description on one line, cut to what the launcher's featured card holds. */
-const shortDescription = (value) => truncate(clean(value), featured.LIMITS.description);
+/** The description on one line, without Discord's markdown (the launcher shows plain text), cut to what its featured card holds. */
+const shortDescription = (value) => truncate(clean(markdown.strip(value)) || clean(value), featured.LIMITS.description);
 const hasDiscord = (kind) => kind === 'discord' || kind === 'both';
 const hasMinecraft = (kind) => kind === 'minecraft' || kind === 'both';
 const list = (guildId) => db.guild(guildId).partners;
@@ -71,7 +74,10 @@ const find = (guildId, id) => list(guildId).find((p) => p.id === id) ?? null;
 /** „1 osoba”, „3 osoby”, „1 250 osób”. */
 const people = (n) => `${require('../lib/intl').numberFormat('pl-PL').format(n)} ${n === 1 ? 'osoba' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'osoby' : 'osób'}`;
 const plDate = (ms) => require('../lib/intl').dateText(ms, 'pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
-/** Text from the panel on its way into a card: shown as typed, never as Discord formatting. */
+/**
+ * The partner's name on its way into a card: shown as typed, never as Discord formatting. The description is different:
+ * the team writes it with Discord's markdown (**pogrubienie**, linki…) and it works on the cards (src/lib/discordMarkdown.js).
+ */
 const plain = (value) => escapeMarkdown(String(value ?? ''), { maskedLink: true, heading: true, bulletedList: true, numberedList: true });
 
 // ───────────── The Minecraft version ─────────────
@@ -230,7 +236,8 @@ function channelName(name) {
   const label = name.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'partner';
   return require('../builder/style').channelName(`🤝 ${label}`);
 }
-const topicOf = (p) => truncate(`Partner ${config.brand.name} – ${clean(p.description)}`, 1024);
+/** The channel's topic: one line, the description's words without the markdown markers. */
+const topicOf = (p) => truncate(`Partner ${config.brand.name} – ${clean(markdown.strip(p.description)) || clean(p.description)}`, 1024);
 
 /** The picture next to the name: the uploaded logo (uploaded with the message), the icon address, the Discord server's icon. */
 function picture(p) {
@@ -249,7 +256,7 @@ const STREAM_EMOJI = { twitch: '🟣', youtube: '▶️', kick: '🟢', tiktok: 
 function card(guild, p) {
   const c = container(COLORS.brand);
   const pic = picture(p);
-  header(c, `# 🤝 ${plain(p.name)}\n${truncate(plain(p.description), CARD_DESCRIPTION)}`, pic?.url ?? null);
+  header(c, `# 🤝 ${plain(p.name)}\n${markdown.forDiscord(truncate(p.description, CARD_DESCRIPTION))}`, pic?.url ?? null);
   const facts = [];
   if (p.discord?.memberCount) facts.push(`> ${e(guild, 'group')} **${people(p.discord.memberCount)}** na serwerze Discord`);
   if (p.minecraft) {
@@ -349,7 +356,7 @@ async function add(guild, body, by, { logo } = {}) {
       p.discord = { invite: `https://discord.gg/${invite.code}`, ...invite, channelId: null, messageId: null };
       if (f.minecraft) p.minecraft = { ...f.minecraft, featuredId: null }; // (the card shows the address)
       placed = await placeOnDiscord(guild, p, null);
-      Object.assign(p.discord, { channelId: placed.channelId, messageId: placed.messageId });
+      Object.assign(p.discord, { channelId: placed.channelId, messageId: placed.messageId, look: CARD_LOOK });
     }
     if (f.minecraft) p.minecraft = { ...f.minecraft, featuredId: featured.add(guild.id, featuredFields(f, invite, by)).id };
   } catch (err) {
@@ -389,7 +396,7 @@ async function update(guild, id, body, by, { logo } = {}) {
   try {
     if (invite) {
       const placed = await placeOnDiscord(guild, next, p.discord);
-      Object.assign(next.discord, { channelId: placed.channelId, messageId: placed.messageId });
+      Object.assign(next.discord, { channelId: placed.channelId, messageId: placed.messageId, look: CARD_LOOK });
       warning = placed.warning;
       // A channel made anew (the old one was deleted by hand): its live posts went with it – the next round posts again.
       if (next.streamer && placed.channelId !== p.discord?.channelId) next.streamer.live = {};
@@ -449,7 +456,7 @@ async function announce(guild, p, what, by) {
     lines.push(`Niestety nasze partnerstwo z **${name}** dobiegło końca. Dziękujemy za wspólny czas i życzymy powodzenia! 🧡`);
   } else {
     title = `🤝 Nowe partnerstwo: ${p.name}`;
-    lines.push(`Z radością ogłaszamy, że **${name}** zostaje naszym partnerem! 🧡`, truncate(plain(p.description), ANNOUNCED_DESCRIPTION).split('\n').map((l) => `> ${l}`).join('\n'), '');
+    lines.push(`Z radością ogłaszamy, że **${name}** zostaje naszym partnerem! 🧡`, markdown.forDiscord(truncate(p.description, ANNOUNCED_DESCRIPTION)).split('\n').map((l) => `> ${l}`).join('\n'), '');
     const channelId = p.discord?.channelId && guild.channels.cache.has(p.discord.channelId) ? p.discord.channelId : null;
     if (channelId) lines.push(`> ${e(guild, 'group')} Ich serwer Discord: <#${channelId}>`);
     if (p.minecraft) lines.push(`> 🎮 Serwer Minecraft: \`${p.minecraft.address}\`${versionText(p.minecraft) ? ` (${versionText(p.minecraft)})` : ''} – znajdziesz go też w launcherze, w „Polecanych serwerach”`);
@@ -506,25 +513,43 @@ const FIRST_REFRESH_MS = 5 * 60_000; // the first round, a while after start
  * How many people each partner's Discord server has now – and its name and icon – asked again through its invite (people
  * join every day: „9 osób” must not stay „9 osób” for months). A card whose numbers changed is edited in place: the same
  * message, no new post, the channel left alone. The website's „Partnerzy” page and the panel read the same numbers. A
- * dead invite or Discord not answering changes nothing – the last numbers stay until the next round. → { checked, updated }
+ * dead invite or Discord not answering changes nothing – the last numbers stay until the next round. A card drawn with
+ * an older layout (CARD_LOOK) is drawn again too, and a launcher entry still showing the description's markdown markers
+ * gets the plain words – so a deploy fixes what is already there, nobody has to save every partner. → { checked, updated }
  */
 async function refreshCounts(guild) {
   const result = { checked: 0, updated: 0 };
   let changed = false;
   for (const p of [...list(guild.id)]) {
+    // The launcher's entry as it was written before the markers were taken out of it (one edited by hand stays as it is).
+    const entry = p.minecraft?.featuredId ? featured.find(guild.id, p.minecraft.featuredId) : null;
+    if (entry && entry.description !== shortDescription(p.description) && entry.description === truncate(clean(p.description), featured.LIMITS.description)) {
+      entry.description = shortDescription(p.description);
+      changed = true;
+    }
     if (!p.discord?.code) continue;
     const invite = await resolveInvite(guild, p.discord.code).catch(() => null);
     if (!invite || invite.guildId !== p.discord.guildId) continue; // gone, temporary now, or another server – the panel says it at the next save
     result.checked += 1;
     const fresh = { memberCount: invite.memberCount ?? p.discord.memberCount, guildName: invite.guildName, guildIcon: invite.guildIcon ?? p.discord.guildIcon };
-    if (fresh.memberCount === p.discord.memberCount && fresh.guildName === p.discord.guildName && fresh.guildIcon === p.discord.guildIcon) continue;
-    Object.assign(p.discord, fresh);
-    changed = true;
+    const same = fresh.memberCount === p.discord.memberCount && fresh.guildName === p.discord.guildName && fresh.guildIcon === p.discord.guildIcon;
+    const oldLook = p.discord.look !== CARD_LOOK;
+    if (same && !oldLook) continue;
+    if (!same) {
+      Object.assign(p.discord, fresh);
+      changed = true;
+    }
     const channel = guild.channels.cache.get(p.discord.channelId ?? '');
+    if (oldLook && channel && channel.topic !== topicOf(p)) await channel.edit({ topic: topicOf(p), reason: REASON }).catch(() => null);
     const message = channel?.messages && p.discord.messageId ? await channel.messages.fetch(p.discord.messageId).catch(() => null) : null;
     if (!message) continue; // the card was deleted by hand – the next save in the panel puts it back
     const edited = await message.edit(panels.forEdit(card(guild, p))).then(() => true, (err) => (console.warn(`🤝 Partnerzy: nie udało się odświeżyć karty ${p.name}:`, err?.message ?? err), false));
-    if (edited) result.updated += 1;
+    if (!edited) continue;
+    result.updated += 1;
+    if (oldLook) {
+      p.discord.look = CARD_LOOK;
+      changed = true;
+    }
   }
   if (changed) db.save();
   return result;
