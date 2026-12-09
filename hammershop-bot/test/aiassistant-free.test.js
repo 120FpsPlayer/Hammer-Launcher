@@ -291,7 +291,9 @@ test('403 about the model (blocked for the account) is reported as a model probl
   groq({ status: 403, body: { error: { message: 'The model `jakis/zablokowany-model` is blocked at the organization level.', type: 'permission_error', code: 'model_permission_blocked_org' } } });
   await write(channel, author, 'hej');
   assert.equal(assistant.paused().reason, 'model');
-  assert.ok(errors.mock.calls.some((c) => /nie działa na Twoim koncie/.test(c.arguments[0]) && /AI_MODEL=/.test(c.arguments[0])));
+  const left = assistant.paused().until - Date.now();
+  assert.ok(left > 25 * 60_000 && left <= 30 * 60_000, 'a break until the models are asked again (30 minutes), not until a restart');
+  assert.ok(errors.mock.calls.some((c) => /nie działa na Twoim koncie/.test(c.arguments[0]) && /AI_MODEL=/.test(c.arguments[0]) && /Settings → Project → Limits/.test(c.arguments[0])));
   assert.ok(!errors.mock.calls.some((c) => /klucz został odrzucony/.test(c.arguments[0])));
 });
 

@@ -92,6 +92,7 @@ const PREFIX = '/api/agent/';
 const DAY = 86_400_000;
 const CHAT_TEXT = 1500;
 const HISTORY = 12; // earlier messages the quick AI sees
+const HISTORY_COMPACT = 6; // on the free providers (Groq): every request counts against a small per-minute token limit
 const MAX_STEPS = 6; // model calls per answer (tool round trips)
 const MOJANG = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const REPO = () => String(process.env.AGENT_REPO ?? '120FpsPlayer/Hammer-Launcher').trim();
@@ -507,7 +508,7 @@ const textOf = (content) =>
 /** The earlier conversation as the model gets it: alternating, starting with the owner. */
 function history() {
   const out = [];
-  for (const m of agent.chatList().slice(-HISTORY)) {
+  for (const m of agent.chatList().slice(-(ai.compact() ? HISTORY_COMPACT : HISTORY))) {
     const role = m.role === 'owner' ? 'user' : 'assistant';
     if (!m.text || (!out.length && role !== 'user')) continue;
     if (out.length && out.at(-1).role === role) out.at(-1).content += `\n\n${m.text}`;

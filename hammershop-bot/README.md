@@ -520,7 +520,9 @@ dziennie na model** (dokładne liczby dla Twojego konta: console.groq.com → **
   Twojego konta Groq: modele, których Groq już nie ma, pomija bez ostrzeżeń, a gdy nie ustawiłeś `AI_MODEL`, dokłada na
   koniec do 3 innych modeli czatu z Twojego konta jako zapasowe (linia w konsoli przy starcie pokazuje, które).
   Model wyłączony w ustawieniach projektu Groq („blocked at the project level”) włączysz w console.groq.com → Settings →
-  Project → Limits.
+  Project → Limits. Bot sprawdza takie modele ponownie co 30 minut, więc włączony model wraca sam, bez restartu.
+  **Każdy włączony model to osobny darmowy limit** – im więcej modeli działa, tym rzadziej asystent i Hammer AI mają
+  przerwę.
 
 Dopiero gdy limit skończy się **wszystkim** modelom, bot pisze w tickecie, że asystent ma przerwę, i w tej samej wiadomości
 woła zespół. Do odnowienia limitu (najwyżej godzina, potem próbuje znowu) działa bez AI – nagrody przyciskami – a po przerwie
@@ -576,7 +578,7 @@ Dlatego w ticketach nikt nie prosi o hasła ani dane karty – zespół tego nie
 **Własna lista modeli:** w `.env` wpisz modele po przecinku, w kolejności, w jakiej mają odpowiadać, np.
 `AI_MODEL=openai/gpt-oss-120b, llama-3.3-70b-versatile, qwen/qwen3-32b` (aktualne nazwy: **console.groq.com/docs/models**).
 Modele, które nie prowadzą rozmów (np. Prompt Guard, Whisper), bot pomija. Gdy żaden model z listy nie działa, bot napisze
-w konsoli, co poprawić, i do ponownego uruchomienia działa bez AI.
+w konsoli, co poprawić, i przez 30 minut działa bez AI – potem sprawdza modele ponownie.
 
 **Inny dostawca (`AI_PROVIDER` w `.env`):**
 - `auto` (domyślnie) – Groq, gdy jest `GROQ_API_KEY`; inaczej Claude, gdy jest `ANTHROPIC_API_KEY`; inaczej bez AI.
@@ -588,9 +590,9 @@ w konsoli, co poprawić, i do ponownego uruchomienia działa bez AI.
   (4 $ za milion tokenów wejścia, 20 $ za milion wyjścia; instrukcja asystenta jest zapamiętywana – *prompt caching* – więc
   typowa odpowiedź to ok. 1–2 centy). Odmowy modelu Claude API samo ponawia na modelu zapasowym (*refusal fallbacks*).
 
-Przy chwilowym błędzie dostawcy autor dostaje krótką wiadomość, a przy kolejnym bot woła zespół. Odrzucony klucz (albo
-lista, w której żaden model nie działa) wstrzymuje asystenta do ponownego uruchomienia bota – dokładna wskazówka jest
-w konsoli; `/asystent status` pokazuje dostawcę, modele i to, czy (i do kiedy) asystent ma przerwę.
+Przy chwilowym błędzie dostawcy autor dostaje krótką wiadomość, a przy kolejnym bot woła zespół. Odrzucony klucz
+wstrzymuje asystenta do ponownego uruchomienia bota, a lista, w której żaden model nie działa – na 30 minut; dokładna
+wskazówka jest w konsoli; `/asystent status` pokazuje dostawcę, modele i to, czy (i do kiedy) asystent ma przerwę.
 
 ## 🚀 Premiera – blokada pobierania i start jednym kliknięciem (Hammer Launcher)
 

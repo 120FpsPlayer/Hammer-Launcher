@@ -94,7 +94,7 @@ const forever = (p) => p?.until === Infinity;
 const PAUSE_REASONS = {
   limit: 'skończył się darmowy limit dostawcy AI',
   auth: 'klucz API został odrzucony – popraw go w .env i uruchom bota ponownie',
-  model: 'żaden model z listy nie działa na tym koncie – popraw AI_MODEL w .env i uruchom bota ponownie',
+  model: 'żaden model z listy nie działa na tym koncie – włącz je w ustawieniach Groq albo popraw AI_MODEL w .env (sprawdzam ponownie co 30 minut)',
   config: 'klucz API albo model został odrzucony – popraw .env i uruchom bota ponownie',
   billing: 'brak środków na koncie Anthropic',
 };
@@ -593,16 +593,20 @@ function announcePause(kind, err) {
     auth: `🤖 Asystent AI (${who}): klucz został odrzucony (HTTP ${err?.status ?? '?'}) – sprawdź ${keyVar} w .env i uruchom bota ponownie. Asystent wstrzymany do ${until}.`,
     model:
       ai.provider() === 'groq'
-        ? `🤖 Asystent AI (Groq): ${names} nie działa na Twoim koncie (nie istnieje, został wycofany albo jest wyłączony w ustawieniach Groq). Wybierz aktualne modele z https://console.groq.com/docs/models i wpisz je w .env jako AI_MODEL=… (kilka po przecinku), potem uruchom bota ponownie. Asystent wstrzymany do ${until}.`
-        : `🤖 Asystent AI (${who}): dostawca nie zna modelu „${ai.model()}” – popraw AI_MODEL w .env i uruchom bota ponownie. Asystent wstrzymany do ${until}.`,
+        ? `🤖 Asystent AI (Groq): ${names} nie działa na Twoim koncie (nie istnieje, został wycofany albo jest wyłączony w ustawieniach Groq). Zablokowane modele włączysz w console.groq.com → Settings → Project → Limits; inne, aktualne modele z https://console.groq.com/docs/models wpiszesz w .env jako AI_MODEL=… (kilka po przecinku). Asystent wstrzymany do ${until} – potem sprawdzi modele ponownie, bez restartu.`
+        : `🤖 Asystent AI (${who}): dostawca nie zna modelu „${ai.model()}” – popraw AI_MODEL w .env. Asystent wstrzymany do ${until} – potem spróbuje ponownie, bez restartu.`,
     config: `🤖 Asystent AI: Claude API odrzuciło klucz ANTHROPIC_API_KEY albo nie zna modelu AI_MODEL – popraw .env i uruchom bota ponownie. Asystent wstrzymany do ${until}.`,
     billing: `🤖 Asystent AI: brak środków na koncie Anthropic (console.anthropic.com → Billing) – asystent wstrzymany do ${until}.`,
   };
   console.error(lines[kind]);
 }
 
-/** How long a break lasts: a free limit as long as the provider says; a key or model only .env fixes – until a restart. */
-const breakLength = (kind, err) => (kind === 'limit' ? err?.retryAfterMs ?? 60_000 : kind === 'billing' ? KEY_PAUSE_MS : Infinity);
+/**
+ * How long a break lasts: a free limit as long as the provider says; no model working – until the models are asked again
+ * (a model turned on in the provider's settings, or a new AI_MODEL, needs no restart); a key only .env fixes – until a
+ * restart.
+ */
+const breakLength = (kind, err) => (kind === 'limit' ? err?.retryAfterMs ?? 60_000 : kind === 'billing' ? KEY_PAUSE_MS : kind === 'model' ? models.UNAVAILABLE_MS : Infinity);
 
 /**
  * What every failed request does, whichever answer it was for: classify it, start a break for every ticket when it is
