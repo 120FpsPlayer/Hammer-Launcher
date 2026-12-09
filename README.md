@@ -67,30 +67,6 @@ Więcej na **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus
   </tr>
 </table>
 
-### 📁 Co jest w repozytorium
-
-| Folder | Co to jest |
-|---|---|
-| [`hammer-launcher/`](hammer-launcher) | **Launcher** na Windows (Electron) |
-| [`hammer-client/`](hammer-client) | **Hammer Client** – mod Fabric do gry, wiele wersji Minecrafta |
-| [`hammershop-bot/`](hammershop-bot) | Strona **hammerclient.com**, panel i **bot Discord** |
-| [`tools/film/`](tools/film) | Narzędzia do naszych filmików na TikToka |
-
-### 🛠️ Budowanie
-
-```bash
-# Launcher (Node.js 22)
-cd hammer-launcher && npm ci && npm start      # instalator: npm run dist:win
-
-# Hammer Client (Java 21 / 25)
-cd hammer-client && ./gradlew dist
-
-# Strona i bot
-cd hammershop-bot && npm install && npm test
-```
-
-Gotowe instalatory buduje **GitHub Actions** prosto z kodu w tym repozytorium.
-
 ### 🤝 Pomoc i kontakt
 
 - 💬 **Discord:** [discord.gg/xA2NXGNBfF](https://discord.gg/xA2NXGNBfF)
@@ -149,30 +125,6 @@ More at **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus)**
     <td align="center"><b>Mods from Modrinth</b></td>
   </tr>
 </table>
-
-### 📁 What is in this repository
-
-| Folder | What it is |
-|---|---|
-| [`hammer-launcher/`](hammer-launcher) | The **launcher** for Windows (Electron) |
-| [`hammer-client/`](hammer-client) | **Hammer Client** – the in-game Fabric mod, many Minecraft versions |
-| [`hammershop-bot/`](hammershop-bot) | The **hammerclient.com** website, the admin panel and the **Discord bot** |
-| [`tools/film/`](tools/film) | Tools for our TikTok videos |
-
-### 🛠️ Building
-
-```bash
-# Launcher (Node.js 22)
-cd hammer-launcher && npm ci && npm start      # installer: npm run dist:win
-
-# Hammer Client (Java 21 / 25)
-cd hammer-client && ./gradlew dist
-
-# Website and bot
-cd hammershop-bot && npm install && npm test
-```
-
-Release installers are built by **GitHub Actions** straight from the code in this repository.
 
 ### 🤝 Help and contact
 
