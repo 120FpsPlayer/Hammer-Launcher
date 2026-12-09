@@ -14,7 +14,7 @@
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21%20%E2%80%93%2026.4-62B47A)
 ![Fabric](https://img.shields.io/badge/Fabric-Hammer%20Client-dbb98d)
-![Licencja](https://img.shields.io/badge/licencja-MIT-orange)
+[![Licencja](https://img.shields.io/badge/licencja-MIT-orange)](LICENSE)
 ![Status](https://img.shields.io/badge/status-beta-ffb000)
 
 **🇵🇱 Polski** · [🇬🇧 English](#-english)
@@ -74,9 +74,24 @@ Więcej na **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus
 - ✉️ **Kontakt:** [hammerclient.com/kontakt](https://hammerclient.com/kontakt)
 - 🔐 **Prywatność:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
 
+### ✍️ Code signing policy
+
+Darmowy podpis kodu zapewnia **[SignPath.io](https://about.signpath.io/)**, certyfikat wystawia **[SignPath Foundation](https://signpath.org/)**.<br>
+<sub>*Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).*</sub>
+
+- 👤 **Autorzy i recenzenci:** [120FpsPlayer](https://github.com/120FpsPlayer)
+- ✅ **Zatwierdzający wydania:** [120FpsPlayer](https://github.com/120FpsPlayer)
+- 🔐 **Prywatność:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
+
+Instalator buduje **GitHub Actions** z kodu w tym repozytorium, a każde podpisanie zatwierdzamy **ręcznie**. Podpisujemy tylko własne pliki. Szczegóły: **[hammerclient.com/code-signing](https://hammerclient.com/code-signing)**.
+
+> **Status:** zgłaszamy projekt do SignPath Foundation. Do czasu ich zgody instalator nie ma podpisu Windows, ale każdą aktualizację launcher sprawdza naszym własnym podpisem.
+
 ### 📄 Licencja
 
-Kod jest na licencji **MIT**. Autor: **120FpsPlayer**.
+Kod jest na licencji **MIT** – pełny tekst w pliku [LICENSE](LICENSE). Autor: **120FpsPlayer**.
+
+Licencja dotyczy kodu. **Nie obejmuje nazw** „Hammer Launcher”, „Hammer Client” i „Hammer+” **ani logo z młotkiem** – jeśli robisz własną wersję, nazwij ją inaczej i daj jej inne logo.
 
 <sub>Hammer Launcher nie jest oficjalnym produktem Minecraft. Nie jest zatwierdzony przez Mojang ani Microsoft i nie jest z nimi powiązany. „Minecraft” jest znakiem towarowym Mojang AB.</sub>
 
@@ -133,13 +148,23 @@ More at **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus)**
 - ✉️ **Contact:** [hammerclient.com/kontakt](https://hammerclient.com/kontakt)
 - 🔐 **Privacy:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
 
-### Discord and Website
+### ✍️ Code signing policy
 
- - Our Website and Discord is for now only available in Polish. Altought the version for Launcher and Client is available for English users!
+Free code signing provided by **[SignPath.io](https://about.signpath.io/)**, certificate by **[SignPath Foundation](https://signpath.org/)**.
+
+- 👤 **Committers and reviewers:** [120FpsPlayer](https://github.com/120FpsPlayer)
+- ✅ **Approvers:** [120FpsPlayer](https://github.com/120FpsPlayer)
+- 🔐 **Privacy policy:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
+
+The installer is built by **GitHub Actions** from the code in this repository and every signing request is approved **by hand**. We sign only our own files. Details: **[hammerclient.com/code-signing](https://hammerclient.com/code-signing)**.
+
+> **Status:** we are applying to SignPath Foundation. Until they accept, the installer has no Windows signature, but the launcher checks every update against our own signature.
 
 ### 📄 License
 
-The code is **MIT**-licensed. Author: **120FpsPlayer**.
+The code is **MIT**-licensed – full text in [LICENSE](LICENSE). Author: **120FpsPlayer**.
+
+The license covers the code. It **does not cover the names** “Hammer Launcher”, “Hammer Client” and “Hammer+” **or the hammer logo** – if you make your own version, give it a different name and logo.
 
 <sub>Hammer Launcher is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft. “Minecraft” is a trademark of Mojang AB.</sub>
 
