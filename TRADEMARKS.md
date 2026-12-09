@@ -14,7 +14,7 @@
 
 ## 🇵🇱 Polski
 
-> Nazwy **Hammer Launcher**, **Hammer Client** i **Hammer+**, **logo z młotkiem** i cały wygląd marki należą do autora projektu, **120FpsPlayer**. Kod i pliki chroni osobno [licencja](LICENSE.md) – wszelkie prawa zastrzeżone.
+> Nazwy **Hammer Launcher**, **Hammer Client** i **Hammer+**, **logo z młotkiem** i cały wygląd marki należą do autora projektu, **120FpsPlayer**. Kod jest na licencji **GNU GPL v3.0** ([LICENSE](LICENSE), streszczenie w [LICENCJA.md](LICENCJA.md)), ale ta licencja **nie daje żadnych praw do nazw i logo**. Zasady poniżej to dodatkowe warunki dozwolone przez punkt 7 licencji GPL v3.0.
 
 ### 🏷️ Nazwy i logo
 
@@ -28,17 +28,19 @@ Bez **pisemnej zgody 120FpsPlayer** nie wolno:
 
 - ❌ udawać, że jesteś zespołem Hammer Launchera, albo że Twój program, strona czy serwer są od nas, przez nas sprawdzone lub przez nas wspierane;
 - ❌ rozpowszechniać jakiekolwiek wersje pod naszą nazwą albo z naszym logo – także jako „aktualizacje”, „wersje premium”, „odblokowane” czy „cracki”;
-- ❌ podłączać cudze programy do **naszych serwerów** (hammerclient.com i jego API).
+- ❌ rozpowszechniać zmienione wersje, które **nie są wyraźnie oznaczone** jako inne niż oryginał;
+- ❌ usuwać z kodu i programu **informacji o autorze** (Copyright © 120FpsPlayer).
 
 ### 💎 Hammer+
 
 - ❌ sprzedawać, rozdawać i wymieniać **Hammer+**, kody Hammer+ i kosmetyki Hammer+ poza [hammerclient.com](https://hammerclient.com);
-- ❌ odblokowywać Hammer+ bez opłaty i udostępniać sposoby, jak to zrobić.
+- ❌ nazywać „Hammer+” czegokolwiek, co nie pochodzi z [hammerclient.com](https://hammerclient.com).
 
 ### 🛡️ Oficjalne wersje
 
 - Oficjalny Hammer Launcher pobierzesz **tylko z [hammerclient.com](https://hammerclient.com)**.
 - Launcher instaluje wyłącznie aktualizacje z **naszym podpisem** – podmienionego pliku nie zainstaluje.
+- Nasze serwery (hammerclient.com i jego API) obsługują **tylko oficjalne wersje** – licencja kodu nie daje do nich dostępu.
 - Logujesz się zawsze w **oficjalnym oknie Microsoftu**. **Nigdy nie prosimy o hasło** do Microsoftu, Discorda ani o dane karty.
 - Plik z innego źródła albo pod inną nazwą **nie jest od nas** – nie dajemy do niego pomocy i nie odpowiadamy za niego.
 
@@ -52,7 +54,7 @@ Widzisz kopię pod naszą nazwą, fałszywą stronę albo kogoś, kto się pod n
 
 ## 🇬🇧 English
 
-> The names **Hammer Launcher**, **Hammer Client** and **Hammer+**, the **hammer logo** and the whole brand look belong to the project's author, **120FpsPlayer**. The code and files are protected separately by the [license](LICENSE.md) – all rights reserved.
+> The names **Hammer Launcher**, **Hammer Client** and **Hammer+**, the **hammer logo** and the whole brand look belong to the project's author, **120FpsPlayer**. The code is licensed under the **GNU GPL v3.0** ([LICENSE](LICENSE), summary in [LICENCJA.md](LICENCJA.md)), but that license **grants no rights to the names or the logo**. The rules below are additional terms permitted by section 7 of the GPL v3.0.
 
 ### 🏷️ Names and logo
 
@@ -66,17 +68,19 @@ Without **written permission from 120FpsPlayer** you may not:
 
 - ❌ pretend to be the Hammer Launcher team, or that your program, website or server comes from us, is checked by us or is supported by us;
 - ❌ distribute any versions under our name or with our logo – including as “updates”, “premium versions”, “unlocked versions” or “cracks”;
-- ❌ connect other programs to **our servers** (hammerclient.com and its API).
+- ❌ distribute modified versions that are **not clearly marked** as different from the original;
+- ❌ remove the **author notice** (Copyright © 120FpsPlayer) from the code or the program.
 
 ### 💎 Hammer+
 
 - ❌ sell, give away or trade **Hammer+**, Hammer+ codes or Hammer+ cosmetics anywhere other than [hammerclient.com](https://hammerclient.com);
-- ❌ unlock Hammer+ without paying or share ways to do it.
+- ❌ call anything “Hammer+” that does not come from [hammerclient.com](https://hammerclient.com).
 
 ### 🛡️ Official builds
 
 - The official Hammer Launcher is available **only from [hammerclient.com](https://hammerclient.com)**.
 - The launcher installs only updates carrying **our signature** – it will not install a swapped file.
+- Our servers (hammerclient.com and its API) serve **only the official builds** – the code license grants no access to them.
 - You always sign in through the **official Microsoft window**. **We never ask for your password** for Microsoft or Discord, or for card details.
 - A file from anywhere else or under another name **is not ours** – we do not support it and are not responsible for it.
 
