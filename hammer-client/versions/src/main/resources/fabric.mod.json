@@ -6,7 +6,7 @@
   "description": "Własne menu, panel modułów, HUD, przybliżenie i dodatki od HammerShop – wbudowane w Hammer Launcher.",
   "authors": ["HammerShop"],
   "contact": { "homepage": "https://hammerclient.com" },
-  "license": "MIT",
+  "license": "All-Rights-Reserved",
   "icon": "assets/hammerclient/icon.png",
   "environment": "client",
   "entrypoints": {

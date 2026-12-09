@@ -5,8 +5,10 @@
 # Hammer Launcher
 
 ### Minecraft, który po prostu działa.
+*Minecraft that just works.*
 
-**Darmowy launcher Minecraft: Java Edition na Windows – z własnym klientem Hammer Client.**
+**Darmowy launcher Minecraft: Java Edition na Windows – z własnym klientem Hammer Client.**<br>
+<sub>Free Minecraft: Java Edition launcher for Windows – with its own Hammer Client.</sub>
 
 [![Strona](https://img.shields.io/badge/hammerclient.com-pobierz-ff8a1f?style=for-the-badge)](https://hammerclient.com)
 [![Discord](https://img.shields.io/badge/Discord-do%C5%82%C4%85cz-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/xA2NXGNBfF)
@@ -14,7 +16,7 @@
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21%20%E2%80%93%2026.4-62B47A)
 ![Fabric](https://img.shields.io/badge/Fabric-Hammer%20Client-dbb98d)
-[![Licencja](https://img.shields.io/badge/licencja-MIT-orange)](LICENSE)
+[![Licencja](https://img.shields.io/badge/licencja-wszelkie%20prawa%20zastrze%C5%BCone-c0392b)](LICENSE.md)
 ![Status](https://img.shields.io/badge/status-beta-ffb000)
 
 **🇵🇱 Polski** · [🇬🇧 English](#-english)
@@ -74,24 +76,20 @@ Więcej na **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus
 - ✉️ **Kontakt:** [hammerclient.com/kontakt](https://hammerclient.com/kontakt)
 - 🔐 **Prywatność:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
 
-### ✍️ Code signing policy
+### 🛡️ Oficjalne wersje i bezpieczeństwo
 
-Darmowy podpis kodu zapewnia **[SignPath.io](https://about.signpath.io/)**, certyfikat wystawia **[SignPath Foundation](https://signpath.org/)**.<br>
-<sub>*Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).*</sub>
+- ⬇️ Pobieraj **tylko z [hammerclient.com](https://hammerclient.com)** – plik z innego miejsca **nie jest od nas**.
+- ✍️ Launcher instaluje wyłącznie aktualizacje z **naszym podpisem** – podmienionego pliku nie zainstaluje.
+- 🔑 **Nigdy nie prosimy o hasło** do Microsoftu, Discorda ani o dane karty.
 
-- 👤 **Autorzy i recenzenci:** [120FpsPlayer](https://github.com/120FpsPlayer)
-- ✅ **Zatwierdzający wydania:** [120FpsPlayer](https://github.com/120FpsPlayer)
-- 🔐 **Prywatność:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
+### 🔒 Licencja
 
-Instalator buduje **GitHub Actions** z kodu w tym repozytorium, a każde podpisanie zatwierdzamy **ręcznie**. Podpisujemy tylko własne pliki. Szczegóły: **[hammerclient.com/code-signing](https://hammerclient.com/code-signing)**.
+**Wszelkie prawa zastrzeżone** © 2026 **120FpsPlayer**.
 
-> **Status:** zgłaszamy projekt do SignPath Foundation. Do czasu ich zgody instalator nie ma podpisu Windows, ale każdą aktualizację launcher sprawdza naszym własnym podpisem.
+> [!CAUTION]
+> **Kod jest publiczny tylko do wglądu.** Kopiowanie, używanie, zmienianie, budowanie i rozpowszechnianie kodu – w całości albo w kawałkach – jest **surowo zabronione** bez pisemnej zgody autora. To samo dotyczy grafik, logo, nazw **Hammer Launcher**, **Hammer Client** i **Hammer+** oraz kosmetyków Hammer+.
 
-### 📄 Licencja
-
-Kod jest na licencji **MIT** – pełny tekst w pliku [LICENSE](LICENSE). Autor: **120FpsPlayer**.
-
-> **Licencja dotyczy tylko kodu.** Nazw „Hammer Launcher”, „Hammer Client” i „Hammer+” ani **logo z młotkiem** nie wolno używać bez zgody, a podszywanie się pod oficjalny launcher jest **zabronione**. Własna wersja = **własna nazwa i własne logo**. Wszystkie zasady: **[TRADEMARKS.md](TRADEMARKS.md)**.
+📜 Pełna licencja: **[LICENSE.md](LICENSE.md)** · 🔨 Nazwy i logo: **[TRADEMARKS.md](TRADEMARKS.md)**
 
 <sub>Hammer Launcher nie jest oficjalnym produktem Minecraft. Nie jest zatwierdzony przez Mojang ani Microsoft i nie jest z nimi powiązany. „Minecraft” jest znakiem towarowym Mojang AB.</sub>
 
@@ -148,23 +146,20 @@ More at **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus)**
 - ✉️ **Contact:** [hammerclient.com/kontakt](https://hammerclient.com/kontakt)
 - 🔐 **Privacy:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
 
-### ✍️ Code signing policy
+### 🛡️ Official builds and security
 
-Free code signing provided by **[SignPath.io](https://about.signpath.io/)**, certificate by **[SignPath Foundation](https://signpath.org/)**.
+- ⬇️ Download **only from [hammerclient.com](https://hammerclient.com)** – a file from anywhere else **is not ours**.
+- ✍️ The launcher installs only updates carrying **our signature** – it will not install a swapped file.
+- 🔑 **We never ask for your password** for Microsoft or Discord, or for card details.
 
-- 👤 **Committers and reviewers:** [120FpsPlayer](https://github.com/120FpsPlayer)
-- ✅ **Approvers:** [120FpsPlayer](https://github.com/120FpsPlayer)
-- 🔐 **Privacy policy:** [hammerclient.com/prywatnosc](https://hammerclient.com/prywatnosc)
+### 🔒 License
 
-The installer is built by **GitHub Actions** from the code in this repository and every signing request is approved **by hand**. We sign only our own files. Details: **[hammerclient.com/code-signing](https://hammerclient.com/code-signing)**.
+**All rights reserved** © 2026 **120FpsPlayer**.
 
-> **Status:** we are applying to SignPath Foundation. Until they accept, the installer has no Windows signature, but the launcher checks every update against our own signature.
+> [!CAUTION]
+> **The code is public for viewing only.** Copying, using, modifying, building or distributing the code – in whole or in part – is **strictly prohibited** without the author's written permission. The same applies to the artwork, the logo, the names **Hammer Launcher**, **Hammer Client** and **Hammer+**, and Hammer+ cosmetics.
 
-### 📄 License
-
-The code is **MIT**-licensed – full text in [LICENSE](LICENSE). Author: **120FpsPlayer**.
-
-> **The license covers the code only.** The names “Hammer Launcher”, “Hammer Client” and “Hammer+” and the **hammer logo** may not be used without permission, and impersonating the official launcher is **not allowed**. Your own version = **your own name and logo**. Full rules: **[TRADEMARKS.md](TRADEMARKS.md)**.
+📜 Full license: **[LICENSE.md](LICENSE.md)** · 🔨 Names and logo: **[TRADEMARKS.md](TRADEMARKS.md)**
 
 <sub>Hammer Launcher is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft. “Minecraft” is a trademark of Mojang AB.</sub>
 

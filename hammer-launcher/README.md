@@ -440,6 +440,6 @@ node scripts/preview.js preview-en 1 --lang=en
 
 ## Licencje i zastrzeżenia
 
-Kod launchera: MIT. Ikony: Font Awesome Free (CC BY 4.0), font: Montserrat (SIL OFL 1.1) – szczegóły w `CREDITS.md`.
+Kod launchera: wszelkie prawa zastrzeżone – zobacz `LICENSE.md` w głównym folderze repozytorium. Ikony: Font Awesome Free (CC BY 4.0), font: Montserrat (SIL OFL 1.1) – szczegóły w `CREDITS.md`.
 Mody i paczki pochodzą z [Modrinth](https://modrinth.com) i należą do ich autorów.
 Minecraft jest znakiem towarowym Mojang Studios / Microsoft. Hammer Launcher nie jest oficjalnym produktem Minecraft ani nie jest powiązany z Mojang Studios.

@@ -9,7 +9,7 @@
     "url": "https://hammerclient.com"
   },
   "homepage": "https://hammerclient.com",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "private": true,
   "scripts": {
     "start": "electron .",

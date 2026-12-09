@@ -65,16 +65,16 @@ AI panel („Jarvis”) begins with nothing else.
   [link](https://…), lists): it works on the card and in the announcement, the website shows the same formatting, the
   launcher and the channel topic get the words without the markers (`src/lib/discordMarkdown.js`); cards drawn before
   are drawn again once by the next refresh round (`CARD_LOOK`).
-- **Open source, MIT** (the owner's choice, 9 December): `LICENSE` at the root is the exact MIT text – adding words
-  to it makes GitHub stop reading it as MIT (checked with GitHub's licensee). The rules for the names Hammer Launcher /
-  Hammer Client / Hammer+, the hammer logo and impersonation are in `TRADEMARKS.md` (Polish, then English), linked
-  from the README and `/code-signing`. `README.md`, `LICENSE` and `TRADEMARKS.md` are on `main` too; for those three
-  files the owner said „nie musisz się mnie pytać” – keep them on `main` equal to this branch. Any other push to
-  `main` needs his explicit OK. The owner is applying to **SignPath Foundation** for a free Windows code signing certificate: the
-  „Code signing policy” page `/code-signing` (`web/pages/code-signing.html`, linked in every page's footer, a section
-  in the README) carries SignPath's required sentence, the roles (120FpsPlayer in all) and the privacy links. Its
-  „Status” line says „zgłaszamy projekt” – change it once SignPath accepts. Still needed for SignPath later: the code
-  on `main`, a privacy notice with an opt-out in the installer, and CI signing before the Ed25519 `.sig` step.
+- **License: all rights reserved** (the owner's decision, 9 December – „nie możesz w ogóle kopiować ani używać kodu”;
+  MIT was tried for a few hours and dropped). `LICENSE.md` (Polish, then English): the code is public for viewing
+  only – no copying, use, changes, builds or distribution; ideas may inspire, code may not be taken. `TRADEMARKS.md`
+  (Polish, then English): the Hammer names, the logo, impersonation, Hammer+ resale, official builds – no „what is
+  allowed” list (the owner removed it). `package.json` files say `UNLICENSED`, `fabric.mod.json` `All-Rights-Reserved`.
+  Never write „MIT” or „open source” about the project again. Not open source → SignPath Foundation is out (its
+  `/code-signing` page was removed); for a signed installer only Microsoft Store or a paid certificate remain.
+  `README.md`, `LICENSE.md` and `TRADEMARKS.md` are on `main` too; for those files the owner said „nie musisz się mnie
+  pytać” – keep them on `main` equal to this branch. Any other push to `main` needs his explicit OK. Commit titles and
+  descriptions on `main` are written „Polski / English”.
 - Look: the owner likes the rich, detailed look with „aura” – glows, embers, gradients, the gold credit. A flat,
   stripped-down redesign was tried and he rejected it („wcześniej te detale były lepsze”). Never remove details to make
   something look less AI-made; add polish instead.
