@@ -1,0 +1,97 @@
+  <section class="page-top" aria-labelledby="page-h">
+    <div class="page-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow">Podpis kodu · SignPath</p>
+      <h1 id="page-h">Code signing policy</h1>
+      <p class="sub">Jak podpisujemy instalator Hammer Launchera na Windows, kto zatwierdza każde wydanie i&nbsp;co launcher robi z&nbsp;Twoimi danymi. <a href="#en" lang="en">English version below.</a></p>
+      <p class="legal-meta"><span>Wersja 1.0</span><span>Obowiązuje od 9 grudnia 2026</span></p>
+    </div>
+  </section>
+
+  <section class="section first" aria-labelledby="flow-h">
+    <div class="wrap">
+      <header class="sec-head reveal">
+        <p class="eyebrow">Od kodu do instalatora</p>
+        <h2 id="flow-h">Każde wydanie przechodzi 4&nbsp;kroki</h2>
+      </header>
+      <ol class="steps steps-4">
+        <li class="step reveal"><span class="step-n" aria-hidden="true">1</span><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-terminal"/></svg></span><h3>Otwarty kod</h3><p>Cały kod launchera jest publiczny na GitHubie, w&nbsp;repozytorium <a href="https://github.com/120FpsPlayer/Hammer-Launcher">120FpsPlayer/Hammer-Launcher</a>, na licencji MIT.</p></li>
+        <li class="step reveal" data-d="1"><span class="step-n" aria-hidden="true">2</span><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></span><h3>Build w&nbsp;GitHub Actions</h3><p>Instalator buduje się automatycznie z&nbsp;tego kodu. Nikt nie wgrywa plików z&nbsp;własnego komputera.</p></li>
+        <li class="step reveal" data-d="2"><span class="step-n" aria-hidden="true">3</span><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><h3>Ręczne zatwierdzenie</h3><p>Każde podpisanie zatwierdza ręcznie osoba z&nbsp;roli „Zatwierdzający”. Bez tego nic nie zostanie podpisane.</p></li>
+        <li class="step reveal" data-d="3"><span class="step-n" aria-hidden="true">4</span><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span><h3>Podpis SignPath</h3><p>SignPath sprawdza, że plik powstał z&nbsp;naszego kodu, i&nbsp;podpisuje go certyfikatem SignPath Foundation.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" aria-label="Treść code signing policy">
+    <div class="wrap legal">
+      <p class="legal-note reveal"><b>Status:</b> zgłaszamy projekt do SignPath Foundation. Dopóki go nie zatwierdzą, instalator nie ma podpisu Windows i&nbsp;SmartScreen może przy nim ostrzegać. Każdą aktualizację launcher i&nbsp;tak sprawdza naszym własnym podpisem – pliku bez niego nie zainstaluje.</p>
+
+      <article class="legal-part reveal" id="p1">
+        <h2>1. Kto podpisuje</h2>
+        <p><b>Darmowy podpis kodu zapewnia <a href="https://about.signpath.io/">SignPath.io</a>, certyfikat wystawia <a href="https://signpath.org/">SignPath Foundation</a>.</b> Jako wydawca w&nbsp;Windows widnieje więc „SignPath Foundation”.</p>
+        <ul>
+          <li>Podpisujemy <b>tylko nasze własne pliki</b>: instalator Hammer Launchera i&nbsp;sam launcher, zbudowane z&nbsp;naszego kodu.</li>
+          <li><b>Nie podpisujemy programów innych autorów.</b> Biblioteki z&nbsp;innych projektów open source mogą być w&nbsp;instalatorze, ale nie podpisujemy ich naszym certyfikatem.</li>
+          <li>W&nbsp;każdym podpisanym pliku nazwa produktu to „Hammer Launcher”, a&nbsp;wersja jest taka sama w&nbsp;całym wydaniu.</li>
+          <li>Launcher łatwo usuniesz: <b>Ustawienia Windows → Aplikacje → Zainstalowane aplikacje → Hammer Launcher → Odinstaluj</b>.</li>
+        </ul>
+      </article>
+
+      <article class="legal-part reveal" id="p2">
+        <h2>2. Role w&nbsp;zespole</h2>
+        <ul>
+          <li><b>Autorzy</b> – mogą zmieniać kod bez dodatkowej recenzji: <a href="https://github.com/120FpsPlayer">120FpsPlayer</a>.</li>
+          <li><b>Recenzenci</b> – sprawdzają każdą zmianę od osób spoza zespołu (np. pull request): <a href="https://github.com/120FpsPlayer">120FpsPlayer</a>.</li>
+          <li><b>Zatwierdzający</b> – decydują, czy dane wydanie można podpisać: <a href="https://github.com/120FpsPlayer">120FpsPlayer</a>.</li>
+        </ul>
+        <p>Każda osoba z&nbsp;zespołu musi mieć włączone <b>uwierzytelnianie dwuskładnikowe (2FA)</b> na GitHubie i&nbsp;w&nbsp;SignPath.</p>
+      </article>
+
+      <article class="legal-part reveal" id="p3">
+        <h2>3. Prywatność</h2>
+        <p>Co zbiera launcher, po co i&nbsp;jak długo to trzymamy, opisuje <a href="{{base}}/prywatnosc">Polityka prywatności</a>. W&nbsp;skrócie:</p>
+        <ul>
+          <li>Logujesz się w&nbsp;<b>oficjalnym oknie Microsoftu</b> – launcher nie widzi Twojego hasła, a&nbsp;tokeny zostają zaszyfrowane na Twoim komputerze.</li>
+          <li>Launcher <b>nie wysyła automatycznie</b> danych o&nbsp;sprzęcie ani raportów awarii. Wyniki testu FPS, zrzuty ekranu i&nbsp;logi trafiają do nas tylko wtedy, gdy sam je wyślesz.</li>
+          <li>Status na Discordzie wyłączysz w&nbsp;ustawieniach launchera, a&nbsp;chmura Hammer+ i&nbsp;znajomi są domyślnie wyłączone.</li>
+        </ul>
+        <h3>Usługi innych firm</h3>
+        <p>Launcher łączy się bezpośrednio z&nbsp;usługami, bez których gra by nie działała:</p>
+        <ul>
+          <li><b>Microsoft i&nbsp;Mojang</b> – logowanie, pliki gry i&nbsp;skiny (<a href="https://privacy.microsoft.com/privacystatement">zasady prywatności</a>);</li>
+          <li><b>Modrinth</b> – mody, paczki tekstur i&nbsp;shadery (<a href="https://modrinth.com/legal/privacy">zasady prywatności</a>);</li>
+          <li><b>Discord</b> – status w&nbsp;profilu i&nbsp;ranga 💎 Hammer+ (<a href="https://discord.com/privacy">zasady prywatności</a>);</li>
+          <li><b>Fabric, Quilt, Forge i&nbsp;NeoForge</b> – pobieranie loaderów modów;</li>
+          <li><b>e4mc</b> – gra ze znajomymi bez serwera; <b>mclo.gs</b> i&nbsp;<b>Litterbox</b> – tylko gdy sam udostępnisz logi albo zrzut.</li>
+        </ul>
+      </article>
+
+      <article class="legal-part reveal" id="p4">
+        <h2>4. Kod i&nbsp;licencja</h2>
+        <p>Kod jest otwarty: <a href="https://github.com/120FpsPlayer/Hammer-Launcher">github.com/120FpsPlayer/Hammer-Launcher</a>, licencja <b>MIT</b>. Licencja nie obejmuje nazw „Hammer Launcher”, „Hammer Client” i&nbsp;„Hammer+” ani logo z&nbsp;młotkiem.</p>
+        <p>Podejrzany plik albo problem z&nbsp;podpisem? Napisz przez <a href="{{base}}/kontakt?temat=other">formularz kontaktowy</a> albo w&nbsp;tickecie na naszym Discordzie.</p>
+      </article>
+
+      <article class="legal-part reveal" id="en" lang="en">
+        <h2>Code signing policy (English)</h2>
+        <p><b>Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</b></p>
+        <p><b>Status:</b> we are applying to SignPath Foundation. Until they accept, the installer has no Windows signature; the launcher still verifies every update against our own signature.</p>
+        <h3>What we sign</h3>
+        <ul>
+          <li>Only our own files: the Hammer Launcher installer and the launcher itself, built by GitHub Actions from the source code in <a href="https://github.com/120FpsPlayer/Hammer-Launcher">120FpsPlayer/Hammer-Launcher</a> (MIT license).</li>
+          <li>Every signing request is approved by hand by an approver. We never sign software made by others.</li>
+          <li>Every signed file has the product name “Hammer Launcher” and the same version within a release.</li>
+          <li>Uninstall: Windows Settings → Apps → Installed apps → Hammer Launcher → Uninstall.</li>
+        </ul>
+        <h3>Team roles</h3>
+        <ul>
+          <li><b>Committers and reviewers:</b> <a href="https://github.com/120FpsPlayer">120FpsPlayer</a></li>
+          <li><b>Approvers:</b> <a href="https://github.com/120FpsPlayer">120FpsPlayer</a></li>
+        </ul>
+        <p>Every team member must use multi-factor authentication on GitHub and SignPath.</p>
+        <h3>Privacy policy</h3>
+        <p>See our <a href="{{base}}/prywatnosc">privacy policy</a> (an English summary is at its end). The launcher sends no automatic hardware data or crash reports; FPS results, screenshots and logs are sent only when the user chooses to. It talks directly to Microsoft and Mojang (<a href="https://privacy.microsoft.com/privacystatement">privacy statement</a>), Modrinth (<a href="https://modrinth.com/legal/privacy">privacy policy</a>), Discord (<a href="https://discord.com/privacy">privacy policy</a>), the Fabric, Quilt, Forge and NeoForge mod loaders, e4mc for playing with friends, and mclo.gs or Litterbox only when the user shares a log or a screenshot.</p>
+      </article>
+    </div>
+  </section>

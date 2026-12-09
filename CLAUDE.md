@@ -65,6 +65,14 @@ AI panel („Jarvis”) begins with nothing else.
   [link](https://…), lists): it works on the card and in the announcement, the website shows the same formatting, the
   launcher and the channel topic get the words without the markers (`src/lib/discordMarkdown.js`); cards drawn before
   are drawn again once by the next refresh round (`CARD_LOOK`).
+- **Open source, MIT** (the owner's choice, 9 December): `LICENSE` at the root (holder 120FpsPlayer); the names Hammer
+  Launcher / Hammer Client / Hammer+ and the hammer logo are not covered (README says so). The root `README.md`
+  (Polish, then English) is also on `main` – the owner allowed README / LICENSE there; everything else stays on this
+  branch. The owner is applying to **SignPath Foundation** for a free Windows code signing certificate: the
+  „Code signing policy” page `/code-signing` (`web/pages/code-signing.html`, linked in every page's footer, a section
+  in the README) carries SignPath's required sentence, the roles (120FpsPlayer in all) and the privacy links. Its
+  „Status” line says „zgłaszamy projekt” – change it once SignPath accepts. Still needed for SignPath later: the code
+  on `main`, a privacy notice with an opt-out in the installer, and CI signing before the Ed25519 `.sig` step.
 - Look: the owner likes the rich, detailed look with „aura” – glows, embers, gradients, the gold credit. A flat,
   stripped-down redesign was tried and he rejected it („wcześniej te detale były lepsze”). Never remove details to make
   something look less AI-made; add polish instead.
