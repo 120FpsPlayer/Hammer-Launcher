@@ -72,7 +72,10 @@ AI panel („Jarvis”) begins with nothing else.
   then English) holds the extra terms under GPL §7 – names, logo, impersonation, marking changed versions, Hammer+,
   official builds; no „what is allowed” list (the owner removed it), and nothing there may forbid changing the code
   itself (GPL §10). `package.json` files and `fabric.mod.json` say `GPL-3.0-only`. The `/code-signing` page (SignPath
-  wording) is on the site again; its Status line says the application is pending. `README.md`, `LICENSE`,
+  wording) is on the site again; its Status line says the application is pending. SignPath is **on hold** (owner,
+  9 December: the SmartScreen warning stays for now, he will sort it out later); the application also needs the whole
+  code on `main` (only after his explicit „wrzuć kod na main”), 2FA and a privacy note with an opt-out in the
+  installer. Players asking about the warning: the FAQ on `/pomoc` („Windows ostrzega mnie przy instalacji…”). `README.md`, `LICENSE`,
   `LICENCJA.md` and `TRADEMARKS.md` are on `main` too; for those files the owner said „nie musisz się mnie pytać” – keep
   them on `main` equal to this branch. Any other push to `main` needs his explicit OK. Commit titles and descriptions
   on `main` are written „Polski / English”.
