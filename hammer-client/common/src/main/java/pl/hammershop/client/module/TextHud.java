@@ -27,6 +27,13 @@ public abstract class TextHud extends HudModule {
     /** Adds {label, value} lines (label may be ""). Add nothing to hide the module. */
     protected abstract void lines(Game game, boolean editor, List<String[]> out);
 
+    /** The lines as they would be drawn now (tests and previews). */
+    public final List<String[]> currentLines(Game game, boolean editor) {
+        List<String[]> out = new ArrayList<>();
+        lines(game, editor, out);
+        return out;
+    }
+
     protected static String[] line(String label, String value) {
         return new String[] {label, value};
     }

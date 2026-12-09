@@ -876,8 +876,42 @@ async function saveRating(client, channelId, userId, stars, comment) {
             ...(comment ? [{ name: 'Komentarz', value: `>>> ${comment.slice(0, 1000)}` }] : []),
           ),
       ],
+      // Staff answer the author by DM from right here (handlers/interactions.js → ratereply).
+      components: [ratingReplyRow(channelId)],
     });
   }
+}
+
+/** The „💬 Odpowiedz” button under a rating in the ticket log. */
+function ratingReplyRow(channelId, label = 'Odpowiedz') {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`ratereply:open:${channelId}`).setLabel(label).setEmoji('💬').setStyle(ButtonStyle.Secondary),
+  );
+}
+
+/**
+ * A staff member answers a rating: the author gets it by DM (their stars and comment quoted), the ticket keeps it
+ * (rating.replies) → { delivered }. Closed DMs are not an error – the card says the answer did not arrive.
+ */
+async function replyToRating(client, channelId, staffUser, text) {
+  const ticket = db.getTicket(channelId);
+  if (!ticket?.rating) throw new UserError('Ten ticket nie ma oceny.');
+  const body = String(text ?? '').trim().slice(0, 1500);
+  if (!body) throw new UserError('Napisz odpowiedź.');
+  const { stars, comment } = ticket.rating;
+  const guild = client.guilds.cache.get(ticket.guildId);
+  const author = await client.users.fetch(ticket.ownerId).catch(() => null);
+  const card = embed(COLORS.brand)
+    .setTitle(`💬 Odpowiedź na Twoją ocenę – ticket #${pad(ticket.number)}`)
+    .setDescription(
+      `**Twoja ocena:** ${'⭐'.repeat(stars)}${'☆'.repeat(5 - stars)}\n` +
+        (comment ? `> ${comment.slice(0, 500).replace(/\n/g, '\n> ')}\n` : '') +
+        `\n${body}\n\n— **${staffUser.globalName ?? staffUser.username}**, zespół ${guild?.name ?? config.brand.name}`,
+    );
+  const delivered = author ? await author.send({ embeds: [card] }).then(() => true).catch(() => false) : false;
+  const replies = [...(ticket.rating.replies ?? []), { by: staffUser.id, text: body, at: Date.now(), delivered }].slice(-10);
+  db.updateTicket(channelId, { rating: { ...ticket.rating, replies } });
+  return { delivered, ticket: db.getTicket(channelId) };
 }
 
 async function runInactivityCheck(client) {
@@ -944,5 +978,7 @@ module.exports = {
   completeOrder,
   archiveTranscript,
   saveRating,
+  replyToRating,
+  ratingReplyRow,
   runInactivityCheck,
 };

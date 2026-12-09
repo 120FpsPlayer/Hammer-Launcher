@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import pl.hammershop.client.Hammer;
+import pl.hammershop.client.api.Keys;
+import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.module.Module;
 import pl.hammershop.client.module.Modules;
 import pl.hammershop.client.screens.HudEditorScreen;
@@ -102,6 +104,9 @@ class PreviewTest {
         shot("04-mods", new ModMenuScreen(), 1920, 1080, 3, true, 280, 150);
         Module keystrokes = Modules.byId("keystrokes");
         shot("05-mod-settings", new ModMenuScreen(keystrokes), 1920, 1080, 3, true, 0, 0);
+        shot("05b-mod-settings-coords", new ModMenuScreen(Modules.byId("coords")), 1920, 1080, 3, true, 0, 0);
+        shot("05c-mod-settings-minimap", new ModMenuScreen(Modules.byId("minimap")), 1920, 1080, 3, true, 0, 0);
+        shot("05d-mod-settings-autowalk", new ModMenuScreen(Modules.byId("autowalk")), 1920, 1080, 3, true, 0, 0);
         ModMenuScreen settings = new ModMenuScreen();
         java.lang.reflect.Field tab = ModMenuScreen.class.getDeclaredField("tab");
         tab.setAccessible(true);
@@ -234,7 +239,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(67, Modules.ALL.size());
+        assertEquals(69, Modules.ALL.size());
     }
 
     @Test
@@ -1360,6 +1365,138 @@ class PreviewTest {
         assertTrue(pl.hammershop.client.core.Friends.callable("play.example.com:25566"));
         for (String no : new String[] {"", "sp:Świat", "127.0.0.1:25565", "localhost", "192.168.1.5", "10.0.0.2", "a b"}) {
             assertFalse(pl.hammershop.client.core.Friends.callable(no), no);
+        }
+    }
+
+    @Test
+    void everyDefaultKeyReachesTheGame() throws Exception {
+        // FabricPlatform.defaultKey() turns our keys into the game's own constants (26.3 renumbered them); a key left
+        // out there starts unbound in the game although it has a default here.
+        String src = Files.readString(java.nio.file.Path.of("..", "versions", "src", "main", "java", "pl", "hammershop", "client", "fabric", "FabricPlatform.java"));
+        for (Keys k : Keys.values()) {
+            if (k.defaultKey < 0) continue;
+            assertTrue(src.contains("case " + k.name() + " -> InputConstants.KEY_"), k.name() + " has a default key but no case in FabricPlatform.defaultKey()");
+        }
+    }
+
+    @Test
+    void coordsLinesCanBeSwitchedOff() {
+        var coords = Modules.ALL.stream().filter(m -> m.id.equals("coords")).findFirst().orElseThrow();
+        var hud = (pl.hammershop.client.module.TextHud) coords;
+        java.util.function.Function<String, pl.hammershop.client.module.Setting.Bool> bool = id -> (pl.hammershop.client.module.Setting.Bool)
+            coords.settings.stream().filter(s -> s.id.equals(id)).findFirst().orElseThrow();
+        try {
+            java.util.function.Supplier<java.util.List<String>> labels = () -> hud.currentLines(platform, false).stream().map(l -> l[0]).toList();
+            assertEquals(java.util.List.of("XYZ", "Kierunek", "Biom"), labels.get(), "all three by default");
+            bool.apply("show_xyz").set(false);
+            assertEquals(java.util.List.of("Kierunek", "Biom"), labels.get(), "without XYZ");
+            bool.apply("biome").set(false);
+            assertEquals(java.util.List.of("Kierunek"), labels.get());
+            bool.apply("direction").set(false);
+            assertTrue(labels.get().isEmpty(), "everything off: nothing in the game");
+            assertEquals(1, hud.currentLines(platform, true).size(), "but still something to grab in the HUD editor");
+            assertTrue(pl.hammershop.client.core.Lang.has("setting.show_xyz"));
+            // the minimap has its own switch for the coordinates under the map
+            var minimap = Modules.ALL.stream().filter(m -> m.id.equals("minimap")).findFirst().orElseThrow();
+            assertTrue(minimap.settings.stream().anyMatch(s -> s.id.equals("map_coords")));
+        } finally {
+            coords.resetSettings();
+        }
+    }
+
+    @Test
+    void autoWalkAndAutoSprint() {
+        var walk = Modules.autoWalk;
+        var sprint = Modules.autoSprint;
+        platform.held.clear();
+        platform.pressed.clear();
+        walk.data().enabled = null;
+        sprint.data().enabled = null;
+        try {
+            assertFalse(walk.enabled(), "off until the player turns it on");
+            assertFalse(sprint.enabled());
+            assertTrue(walk.note().contains("Y"), walk.note());
+            walk.setEnabled(true);
+            walk.tick();
+            assertFalse(walk.walking(), "on, but walking starts only with its key");
+            assertTrue(walk.currentLines(platform, false).isEmpty());
+
+            platform.pressed.add(Keys.AUTOWALK.id);
+            walk.tick();
+            assertTrue(walk.walking());
+            assertTrue(platform.held.contains(Platform.Move.FORWARD), "holds W");
+            assertFalse(platform.held.contains(Platform.Move.SPRINT), "no sprint unless asked");
+            assertEquals("Auto chodzenie", walk.currentLines(platform, false).get(0)[1], "the HUD says it walks");
+
+            // a screen lets go of the keys; walking goes on once it closes
+            platform.held.clear();
+            platform.shown = new HudEditorScreen();
+            walk.tick();
+            assertFalse(platform.held.contains(Platform.Move.FORWARD));
+            platform.shown = null;
+            walk.tick();
+            assertTrue(platform.held.contains(Platform.Move.FORWARD));
+
+            // the key again stops it
+            platform.pressed.add(Keys.AUTOWALK.id);
+            walk.tick();
+            assertFalse(walk.walking());
+            assertFalse(platform.held.contains(Platform.Move.FORWARD));
+
+            // S stops it too
+            platform.pressed.add(Keys.AUTOWALK.id);
+            walk.tick();
+            assertTrue(walk.walking());
+            platform.held.add(Platform.Move.BACK);
+            walk.tick();
+            assertFalse(walk.walking());
+            assertFalse(platform.held.contains(Platform.Move.FORWARD));
+            platform.held.remove(Platform.Move.BACK);
+
+            // with "sprint while walking" it also holds sprint – and lets go of it after
+            ((pl.hammershop.client.module.Setting.Bool) walk.settings.stream().filter(s -> s.id.equals("autowalk_sprint")).findFirst().orElseThrow()).set(true);
+            platform.pressed.add(Keys.AUTOWALK.id);
+            walk.tick();
+            assertTrue(platform.held.contains(Platform.Move.SPRINT));
+            // death stops it: no walking on by itself after a respawn
+            platform.health = 0;
+            walk.tick();
+            assertFalse(walk.walking());
+            assertFalse(platform.held.contains(Platform.Move.SPRINT));
+            platform.health = 18;
+
+            // turning the module off lets go of the key
+            platform.pressed.add(Keys.AUTOWALK.id);
+            walk.tick();
+            walk.setEnabled(false);
+            assertFalse(walk.walking());
+            assertFalse(platform.held.contains(Platform.Move.FORWARD));
+
+            // Auto sprint holds sprint only while in the game (not in a screen or the menu) and lets go when off
+            sprint.setEnabled(true);
+            platform.shown = new HudEditorScreen();
+            sprint.tick();
+            assertFalse(platform.held.contains(Platform.Move.SPRINT));
+            platform.shown = null;
+            sprint.tick();
+            assertTrue(platform.held.contains(Platform.Move.SPRINT));
+            sprint.setEnabled(false);
+            assertFalse(platform.held.contains(Platform.Move.SPRINT));
+            platform.inWorld = false;
+            sprint.setEnabled(true);
+            sprint.tick();
+            assertFalse(platform.held.contains(Platform.Move.SPRINT), "never in the main menu");
+        } finally {
+            platform.inWorld = true;
+            platform.shown = null;
+            platform.health = 18;
+            walk.setEnabled(false);
+            sprint.setEnabled(false);
+            walk.data().enabled = null;
+            sprint.data().enabled = null;
+            walk.resetSettings();
+            platform.held.clear();
+            platform.pressed.clear();
         }
     }
 

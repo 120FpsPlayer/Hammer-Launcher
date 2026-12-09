@@ -25,7 +25,11 @@ AI panel („Jarvis”) begins with nothing else.
   bot gives the role for as long as the code runs, forever for a forever code, and takes it away when the code is
   removed or not reported for 30 days – the bot side works after „Wdróż”, the launcher side comes with 1.0.3); **Hammer Client 2.6.0** (was 2.5.2) on the Minecraft 26.4 release (was
   26.4-rc-1; Fabric API 0.169.2+26.4, no code changes), its „Co nowego” lists the designer, emotes, hats / halos and
-  26.4; **„Mam kod” – Przedmioty na kod** on the Skórka page (`src/main/codeitems.js`): a cape from a picture, a skin,
+  26.4 (and „Nowe: Auto sprint i Auto chodzenie (klawisz Y)”); 2.6.0 also brings **Auto sprint** (always sprint
+  forward, no Ctrl) and **Auto chodzenie** (Y starts / stops, S stops too, optional sprint while walking, a HUD note) –
+  both hold the game's own keys (`Platform.holdMoveKey`) – and a „Koordynaty (XYZ)” switch in Koordynaty (direction
+  and biome already had switches, the minimap has „Koordynaty pod mapą”, most info HUDs have line switches behind
+  the gear); **„Mam kod” – Przedmioty na kod** on the Skórka page (`src/main/codeitems.js`): a cape from a picture, a skin,
   a Hammer+ cosmetic, cape or emote the owner makes in /admin → „Kody” or with Hammer AI (`przedmiot_na_kod`) and hands
   out with a code (how many people, until when, for how many days, OG with a number, Hammer+ only, a nick list); worn
   without Hammer+, written for the game as `unlocked` / cape `item/<key>` – Hammer Client 2.6.0 draws them (its „Co
@@ -59,6 +63,9 @@ AI panel („Jarvis”) begins with nothing else.
   code's details when it is made, when its terms change and on „Wyślij detale na priv”, and a short note after each
   purchase – never who bought (`src/features/creatorCodes.js`); the log lines name the creator, the channels, the
   purchase count and whether the DM arrived (closed DMs: „⚠️ wiadomość do twórcy nie doszła”).
+  **Replies to ticket ratings**: „💬 Odpowiedz” under each rating in the ticket log (team of that ticket type or
+  admin) → a window → the author gets the answer by DM with their stars and comment; the card shows the latest
+  answer and „✅ doszła na priv” / „⚠️ nie doszła” (`tickets.replyToRating`, kept in `rating.replies`).
   The **partners' member counts** („9 osób na serwerze Discord” on each partner's card) are asked again every two hours
   and the card edited in place (`partners.refreshCounts`); the website's „Partnerzy” page follows.
   A partner's **description takes Discord markdown** (**pogrubienie**, *kursywa*, __podkreślenie__, ~~przekreślenie~~,

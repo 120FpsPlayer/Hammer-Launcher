@@ -63,6 +63,8 @@ public final class InfoHuds {
     }
 
     public static final class Coords extends TextHud {
+        // Each line can be switched off in the module's settings (the gear on its tile): XYZ, direction, biome.
+        private final Setting.Bool xyz = bool("show_xyz", true);
         private final Setting.Choice layout = choice("layout", 0, "one_line", "three_lines");
         private final Setting.Bool direction = bool("direction", true);
         private final Setting.Bool biome = bool("biome", true);
@@ -77,14 +79,18 @@ public final class InfoHuds {
             long x = (long) Math.floor(g.x());
             long y = (long) Math.floor(g.y());
             long z = (long) Math.floor(g.z());
-            if (layout.get() == 0) out.add(line("XYZ", x + " " + y + " " + z));
-            else {
-                out.add(line("X", String.valueOf(x)));
-                out.add(line("Y", String.valueOf(y)));
-                out.add(line("Z", String.valueOf(z)));
+            if (xyz.on()) {
+                if (layout.get() == 0) out.add(line("XYZ", x + " " + y + " " + z));
+                else {
+                    out.add(line("X", String.valueOf(x)));
+                    out.add(line("Y", String.valueOf(y)));
+                    out.add(line("Z", String.valueOf(z)));
+                }
             }
             if (direction.on()) out.add(line(hud("facing"), facing(g.yaw())));
             if (biome.on() && !g.biome().isEmpty()) out.add(line(hud("biome"), g.biome()));
+            // Everything switched off: still something to grab in the HUD editor.
+            if (out.isEmpty() && editor) out.add(line("XYZ", x + " " + y + " " + z));
         }
 
         /** Minecraft yaw: 0 = south (+Z), 90 = west (−X), 180 = north (−Z), 270 = east (+X). */

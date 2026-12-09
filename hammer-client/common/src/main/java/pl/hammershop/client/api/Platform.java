@@ -46,6 +46,12 @@ public interface Platform {
     /** Raw key state by GLFW key code (for the keystrokes HUD use {@link #moveKey}). */
     boolean moveKey(Move key);
 
+    /**
+     * Holds (true) or lets go of (false) one of the game's own movement keys as if the player pressed it – Auto Walk
+     * (FORWARD) and Auto Sprint (SPRINT). The game then moves by its own rules, so servers see ordinary walking.
+     */
+    void holdMoveKey(Move key, boolean down);
+
     String moveKeyName(Move key);
 
     /** Left = 0, right = 1. */

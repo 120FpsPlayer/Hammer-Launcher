@@ -404,6 +404,31 @@ test('ticket rating works from the DM (outside the server)', async () => {
   await handle(submit, commands);
   assert.equal(db.getTicket(channel.id).rating.stars, 5);
   assert.match(textOf(lastResponse(submit)), /Dziękujemy za świetną ocenę/);
+
+  // The rating in the ticket log has „💬 Odpowiedz”: only the team may answer, the author gets it by DM.
+  const card = ch(guild, 'ticketLogs').messageList.find((m) => JSON.stringify(m.embeds).includes('Nowa ocena pomocy'));
+  assert.ok(card, 'the rating is logged');
+  assert.deepEqual(customIds(card), [`ratereply:open:${channel.id}`]);
+  const stranger = await run({ guild, member: member(guild), kind: 'button', customId: `ratereply:open:${channel.id}`, message: card });
+  assert.match(textOf(lastResponse(stranger)), /tylko zespół/);
+  const open = await run({ guild, member: support, kind: 'button', customId: `ratereply:open:${channel.id}`, message: card });
+  assert.equal(open.state.modals[0].custom_id, `ratereply:send:${channel.id}`);
+  assert.match(JSON.stringify(open.state.modals[0]), /Great help!/, 'the comment is shown while answering');
+  guild.dms.length = 0;
+  const send = await run({ guild, member: support, kind: 'modal', customId: `ratereply:send:${channel.id}`, fields: { text: 'Dzięki, cieszymy się!' }, message: card });
+  assert.match(textOf(lastResponse(send)), /wysłana graczowi na priv/);
+  const dm = guild.dms.find((d) => d.to === user.id);
+  assert.ok(dm, 'the author got the answer by DM');
+  assert.match(JSON.stringify(dm.payload), /Odpowiedź na Twoją ocenę – ticket #\d{4}/);
+  assert.match(JSON.stringify(dm.payload), /Great help![\s\S]*Dzięki, cieszymy się!/, 'their comment quoted, then the answer');
+  assert.equal(db.getTicket(channel.id).rating.replies[0].text, 'Dzięki, cieszymy się!');
+  assert.match(JSON.stringify(card.embeds), /💬 Odpowiedź \(1\)[\s\S]*doszła na priv/, 'the log card shows the answer');
+  // Closed DMs: kept, and both the card and the answer say it did not arrive.
+  guild.closedDms.add(user.id);
+  const again = await run({ guild, member: support, kind: 'modal', customId: `ratereply:send:${channel.id}`, fields: { text: 'Jeszcze raz' }, message: card });
+  assert.match(textOf(lastResponse(again)), /nie doszła/);
+  assert.match(JSON.stringify(card.embeds), /💬 Odpowiedź \(2\)[\s\S]*nie doszła/);
+  assert.equal(db.getTicket(channel.id).rating.replies.length, 2);
 });
 
 test('staff commands: /ticket info + complete, /stats, /setup show, /product list, /giveaway list', async () => {

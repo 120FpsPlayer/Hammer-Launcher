@@ -43,6 +43,8 @@ public final class Modules {
     public static Tweaks.TimeChanger timeChanger;
     public static Tweaks.ClearWeather weather;
     public static WaypointsModule waypoints;
+    public static Tweaks.AutoSprint autoSprint;
+    public static Tweaks.AutoWalk autoWalk;
     public static TabPing tabPing;
     public static TabBadge tabBadge;
     public static pl.hammershop.client.module.feature.EmotesModule emotes;
@@ -141,6 +143,8 @@ public final class Modules {
         if (p.supports(Feature.CHAT)) add(chat = new ChatTweaks());
         if (p.supports(Feature.EMOTES)) add(emotes = new pl.hammershop.client.module.feature.EmotesModule());
         add(new Tweaks.ToggleSprint());
+        add(autoSprint = new Tweaks.AutoSprint());
+        add(autoWalk = new Tweaks.AutoWalk());
         add(new Tweaks.ToggleSneak());
         add(new DurabilityWarning());
         add(new HealthWarning());

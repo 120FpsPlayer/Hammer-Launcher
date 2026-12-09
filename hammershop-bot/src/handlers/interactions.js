@@ -4,6 +4,7 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  EmbedBuilder,
   LabelBuilder,
   MessageFlags,
   ModalBuilder,
@@ -307,6 +308,50 @@ async function handleRatingSubmit(interaction, channelId, stars) {
   return reply(interaction, { embeds: [thanks] });
 }
 
+/** „💬 Odpowiedz” under a rating in the ticket log: the team writes, the author gets it by DM. */
+function ratingReplyModal(channelId, ticket) {
+  const { stars, comment } = ticket.rating;
+  return new ModalBuilder()
+    .setCustomId(`ratereply:send:${channelId}`)
+    .setTitle(`Odpowiedź – ticket #${pad(ticket.number)} (${stars}/5)`.slice(0, 45))
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel('Twoja odpowiedź (przyjdzie na priv)')
+        .setDescription(comment ? `Komentarz: ${comment}`.slice(0, 100) : 'Bez komentarza – sama ocena.')
+        .setTextInputComponent(
+          new TextInputBuilder().setCustomId('text').setPlaceholder('Np. Dzięki za ocenę! Cieszymy się, że pomogliśmy.').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1500),
+        ),
+    );
+}
+
+function ratingReplyAllowed(interaction, ticket) {
+  return Boolean(ticket && interaction.member && (isStaff(interaction.member, config.getType(ticket.typeId)) || isAdmin(interaction.member)));
+}
+
+async function handleRatingReply(interaction, action, channelId) {
+  const ticket = db.getTicket(channelId);
+  if (!ticket?.rating) return replyError(interaction, 'Ten ticket nie ma oceny.');
+  if (!ratingReplyAllowed(interaction, ticket)) return replyError(interaction, 'Na oceny odpowiada tylko zespół.');
+  if (action === 'open') return interaction.showModal(ratingReplyModal(channelId, ticket));
+  await interaction.deferReply(ephemeral);
+  const text = interaction.fields.getTextInputValue('text');
+  const { delivered, ticket: saved } = await t.replyToRating(interaction.client, channelId, interaction.user, text);
+  // The log card shows the latest answer and whether it arrived; the button stays for another one.
+  const msg = interaction.isFromMessage() ? interaction.message : null;
+  if (msg?.editable !== false && msg?.edit && msg.embeds?.[0]) {
+    const card = EmbedBuilder.from(msg.embeds[0]);
+    const fields = (card.data.fields ?? []).filter((f) => !f.name.startsWith('💬 Odpowiedź'));
+    const last = saved.rating.replies.at(-1);
+    fields.push({
+      name: `💬 Odpowiedź (${saved.rating.replies.length})`,
+      value: `${`>>> ${last.text}`.slice(0, 900)}\n— <@${last.by}> · ${delivered ? '✅ doszła na priv' : '⚠️ nie doszła – gracz ma zamknięte wiadomości prywatne'}`.slice(0, 1024),
+    });
+    card.setFields(fields);
+    await msg.edit({ embeds: [card], components: [t.ratingReplyRow(channelId, 'Odpowiedz jeszcze raz')] }).catch(() => null);
+  }
+  return reply(interaction, delivered ? '✅ Odpowiedź wysłana graczowi na priv.' : '⚠️ Odpowiedź zapisana, ale nie doszła – gracz ma zamknięte wiadomości prywatne.');
+}
+
 /** Routes buttons, menus and modals by the first part of their custom ID. */
 async function handleComponent(interaction) {
   const [scope, action, ...args] = interaction.customId.split(':');
@@ -331,6 +376,8 @@ async function handleComponent(interaction) {
         if (ticket?.rating) return replyError(interaction, 'Ten ticket ma już ocenę. Dziękujemy!');
         return interaction.showModal(ratingModal(action, Number(args[0])));
       }
+      case 'ratereply':
+        return handleRatingReply(interaction, 'open', args[0]);
       case 'verify':
         return verification.handleButton(interaction);
       case 'sr':
@@ -383,6 +430,8 @@ async function handleComponent(interaction) {
         return null;
       case 'ratemodal':
         return handleRatingSubmit(interaction, action, Number(args[0]));
+      case 'ratereply':
+        return handleRatingReply(interaction, 'send', args[0]);
       case 'verify':
         return verification.handleAnswer(interaction);
       case 'shop':

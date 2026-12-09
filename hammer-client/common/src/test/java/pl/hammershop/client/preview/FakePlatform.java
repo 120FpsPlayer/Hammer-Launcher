@@ -36,8 +36,10 @@ public final class FakePlatform implements Platform, Game {
     public String clipboard() { return "schowek"; }
     public void setClipboard(String text) { }
     public boolean keyHeld(String id) { return false; }
-    public boolean keyPressed(String id) { return false; }
-    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; default -> "—"; }; }
+    /** Keys pressed once since the last tick – each press is read once, as the game's consumeClick(). */
+    public final java.util.Set<String> pressed = new java.util.HashSet<>();
+    public boolean keyPressed(String id) { return pressed.remove(id); }
+    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; case "autowalk" -> "Y"; default -> "—"; }; }
 
     /** A few of the game's keys and all of ours: {id, name, category, default key}; the keys now are in `bound`. */
     public static final String[][] BINDS = {
@@ -47,7 +49,7 @@ public final class FakePlatform implements Platform, Game {
         {"key.hammerclient.menu", "Panel modułów", "Hammer Client", "Prawy Shift"}, {"key.hammerclient.zoom", "Przybliżenie", "Hammer Client", "C"},
         {"key.hammerclient.freelook", "Swobodna kamera", "Hammer Client", "Lewy Alt"}, {"key.hammerclient.stopwatch", "Stoper: start / stop", "Hammer Client", ""},
         {"key.hammerclient.hud", "Pokaż / ukryj HUD", "Hammer Client", ""}, {"key.hammerclient.waypoints", "Waypointy", "Hammer Client", "B"},
-        {"key.hammerclient.friends", "Znajomi", "Hammer Client", ""},
+        {"key.hammerclient.friends", "Znajomi", "Hammer Client", ""}, {"key.hammerclient.autowalk", "Auto chodzenie: start / stop", "Hammer Client", "Y"},
     };
     public final Map<String, String> bound = new HashMap<>();
     public String capturing;
@@ -77,7 +79,9 @@ public final class FakePlatform implements Platform, Game {
         bound.put(capturing, name);
         capturing = null;
     }
-    public boolean moveKey(Move key) { return key == Move.FORWARD || key == Move.ATTACK; }
+    public boolean moveKey(Move key) { return key == Move.FORWARD || key == Move.ATTACK || held.contains(key); }
+    public final java.util.Set<Move> held = java.util.EnumSet.noneOf(Move.class);
+    public void holdMoveKey(Move key, boolean down) { if (down) held.add(key); else held.remove(key); }
     public String moveKeyName(Move key) { return switch (key) { case FORWARD -> "W"; case BACK -> "S"; case LEFT -> "A"; case RIGHT -> "D"; default -> "?"; }; }
     public boolean mouseHeld(int button) { return false; }
     public boolean toggleSprint() { return Boolean.TRUE.equals(options.get("sprint")); }

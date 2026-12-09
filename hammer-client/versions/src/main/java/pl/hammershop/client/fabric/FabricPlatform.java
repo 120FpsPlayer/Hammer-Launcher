@@ -107,6 +107,7 @@ public final class FabricPlatform implements Platform, Game {
             case FREELOOK -> InputConstants.KEY_LALT;
             case WAYPOINTS -> InputConstants.KEY_B;
             case EMOTES -> InputConstants.KEY_H;
+            case AUTOWALK -> InputConstants.KEY_Y;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }
@@ -1285,6 +1286,16 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public boolean moveKey(Move key) {
         return move(key).isDown();
+    }
+
+    @Override
+    public void holdMoveKey(Move key, boolean down) {
+        if (mc().options == null) return;
+        KeyMapping k = move(key);
+        if (k.isDown() == down) return;
+        // With "Sprint: Toggle" the sprint key flips on every press (setDown(false) does nothing) – press it once.
+        if (key == Move.SPRINT && mc().options.toggleSprint().get()) k.setDown(true);
+        else k.setDown(down);
     }
 
     @Override

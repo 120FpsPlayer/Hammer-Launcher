@@ -2,8 +2,12 @@ package pl.hammershop.client.module.feature;
 
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
+import pl.hammershop.client.api.Keys;
+import pl.hammershop.client.api.Platform;
+import pl.hammershop.client.api.Platform.Move;
 import pl.hammershop.client.core.Lang;
 import pl.hammershop.client.module.Module;
+import pl.hammershop.client.module.Modules;
 import pl.hammershop.client.module.Setting;
 import pl.hammershop.client.module.TextHud;
 
@@ -37,6 +41,92 @@ public final class Tweaks {
         protected void lines(Game g, boolean editor, List<String[]> out) {
             if (!indicator.on()) return;
             if (g.sprinting() || editor) out.add(line("", Lang.t("hud.sprinting")));
+        }
+    }
+
+    /** Sprints whenever the player moves forward – no Ctrl. Holds the game's sprint key; the game decides the rest. */
+    public static final class AutoSprint extends Module {
+        public AutoSprint() {
+            super("autosprint", "sprint", Category.GAMEPLAY, false);
+        }
+
+        @Override
+        public void tick() {
+            Platform p = Hammer.platform();
+            // The player's own Ctrl press / release (or a closed screen) lets go of the key – hold it again.
+            if (p.game().inWorld() && p.inGameFocus()) p.holdMoveKey(Move.SPRINT, true);
+        }
+
+        @Override
+        public void onDisable() {
+            Hammer.platform().holdMoveKey(Move.SPRINT, false);
+        }
+    }
+
+    /**
+     * Walks forward without holding W: its key (Y) starts and stops it, S stops it too. Optional sprint while walking.
+     * Holds the game's forward key – the movement itself is the game's own.
+     */
+    public static final class AutoWalk extends TextHud {
+        private final Setting.Bool sprint = bool("autowalk_sprint", false);
+        private final Setting.Bool indicator = bool("indicator", true);
+        private boolean walking;
+
+        public AutoWalk() {
+            super("autowalk", "move", Category.GAMEPLAY, false, Anchor.TOP_LEFT);
+            order = 8;
+        }
+
+        @Override
+        public String note() {
+            return Lang.t("module.autowalk.note", Hammer.platform().keyName(Keys.AUTOWALK.id));
+        }
+
+        public boolean walking() {
+            return walking;
+        }
+
+        @Override
+        public void tick() {
+            Platform p = Hammer.platform();
+            // Out of the world or dead: never walk on by itself after a respawn.
+            if (!p.game().inWorld() || p.game().health() <= 0) {
+                stop(p);
+                return;
+            }
+            if (p.keyPressed(Keys.AUTOWALK.id) && p.inGameFocus()) {
+                if (walking) {
+                    stop(p);
+                    return;
+                }
+                walking = true;
+            }
+            if (!walking) return;
+            if (p.moveKey(Move.BACK)) {
+                stop(p);
+                return;
+            }
+            // A screen is open: the game let go of the keys – walking goes on once it closes.
+            if (!p.inGameFocus()) return;
+            p.holdMoveKey(Move.FORWARD, true);
+            if (sprint.on()) p.holdMoveKey(Move.SPRINT, true);
+        }
+
+        private void stop(Platform p) {
+            if (!walking) return;
+            walking = false;
+            p.holdMoveKey(Move.FORWARD, false);
+            if (sprint.on() && !(Modules.autoSprint != null && Modules.autoSprint.enabled())) p.holdMoveKey(Move.SPRINT, false);
+        }
+
+        @Override
+        public void onDisable() {
+            stop(Hammer.platform());
+        }
+
+        @Override
+        protected void lines(Game g, boolean editor, List<String[]> out) {
+            if (indicator.on() && (walking || editor)) out.add(line("", Lang.t("hud.autowalk")));
         }
     }
 
