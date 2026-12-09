@@ -91,7 +91,7 @@ Instalator buduje **GitHub Actions** z kodu w tym repozytorium, a każde podpisa
 
 Kod jest na licencji **MIT** – pełny tekst w pliku [LICENSE](LICENSE). Autor: **120FpsPlayer**.
 
-Licencja dotyczy kodu. **Nie obejmuje nazw** „Hammer Launcher”, „Hammer Client” i „Hammer+” **ani logo z młotkiem** – jeśli robisz własną wersję, nazwij ją inaczej i daj jej inne logo.
+> **Licencja dotyczy tylko kodu.** Nazw „Hammer Launcher”, „Hammer Client” i „Hammer+” ani **logo z młotkiem** nie wolno używać bez zgody, a podszywanie się pod oficjalny launcher jest **zabronione**. Własna wersja = **własna nazwa i własne logo**. Wszystkie zasady: **[TRADEMARKS.md](TRADEMARKS.md)**.
 
 <sub>Hammer Launcher nie jest oficjalnym produktem Minecraft. Nie jest zatwierdzony przez Mojang ani Microsoft i nie jest z nimi powiązany. „Minecraft” jest znakiem towarowym Mojang AB.</sub>
 
@@ -164,7 +164,7 @@ The installer is built by **GitHub Actions** from the code in this repository an
 
 The code is **MIT**-licensed – full text in [LICENSE](LICENSE). Author: **120FpsPlayer**.
 
-The license covers the code. It **does not cover the names** “Hammer Launcher”, “Hammer Client” and “Hammer+” **or the hammer logo** – if you make your own version, give it a different name and logo.
+> **The license covers the code only.** The names “Hammer Launcher”, “Hammer Client” and “Hammer+” and the **hammer logo** may not be used without permission, and impersonating the official launcher is **not allowed**. Your own version = **your own name and logo**. Full rules: **[TRADEMARKS.md](TRADEMARKS.md)**.
 
 <sub>Hammer Launcher is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft. “Minecraft” is a trademark of Mojang AB.</sub>
 
