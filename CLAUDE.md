@@ -68,8 +68,9 @@ AI panel („Jarvis”) begins with nothing else.
 - **Open source, MIT** (the owner's choice, 9 December): `LICENSE` at the root is the exact MIT text – adding words
   to it makes GitHub stop reading it as MIT (checked with GitHub's licensee). The rules for the names Hammer Launcher /
   Hammer Client / Hammer+, the hammer logo and impersonation are in `TRADEMARKS.md` (Polish, then English), linked
-  from the README and `/code-signing`. `README.md`, `LICENSE` and `TRADEMARKS.md` were put on `main` at the owner's
-  request; any other push to `main` needs his explicit OK for that push. The owner is applying to **SignPath Foundation** for a free Windows code signing certificate: the
+  from the README and `/code-signing`. `README.md`, `LICENSE` and `TRADEMARKS.md` are on `main` too; for those three
+  files the owner said „nie musisz się mnie pytać” – keep them on `main` equal to this branch. Any other push to
+  `main` needs his explicit OK. The owner is applying to **SignPath Foundation** for a free Windows code signing certificate: the
   „Code signing policy” page `/code-signing` (`web/pages/code-signing.html`, linked in every page's footer, a section
   in the README) carries SignPath's required sentence, the roles (120FpsPlayer in all) and the privacy links. Its
   „Status” line says „zgłaszamy projekt” – change it once SignPath accepts. Still needed for SignPath later: the code
