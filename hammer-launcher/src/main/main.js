@@ -7,7 +7,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, clipboard, ClipboardItem, Notification, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, clipboard, ClipboardItem, Notification, screen, powerMonitor } = require('electron');
 const { loadConfig } = require('./config');
 const { defaultRoot } = require('./paths');
 const { findDownloadKey } = require('./referral');
@@ -24,6 +24,9 @@ const { loginItemChange } = require('./autostart');
 const { tr, bootInfo, resolveLanguage } = require('./i18n');
 const { updateSupport, updatesBase } = require('./selfupdate');
 const { noticeText } = require('./updatenotice');
+const { shortcutFromArgs, shortcutArgs, joinArgs, launchTarget, shortcutName, jumpList } = require('./shortcuts');
+const { friendsStarted, friendNote } = require('./friendnotice');
+const { freeName } = require('./fsutil');
 
 useSystemProxy(); // networks that require a proxy (HTTPS_PROXY) – without it the launcher would look offline there
 
@@ -81,6 +84,13 @@ if (!app.requestSingleInstanceLock()) {
   let quitWaited = false; // quitting has waited for a world backup once – the app.quit() after it (or a second „Zamknij launcher”) goes through
   let sessionEnding = false; // Windows is shutting down or logging off: nothing may hold the launcher back then
 
+  let balloonAction = null; // what a click on the note shown last in the corner does besides opening the window
+  /** A note in the corner of the screen (Windows: the tray's balloon). `action` runs after the window opened on a click. */
+  function balloon({ title, content }, action = null) {
+    tray.displayBalloon({ title, content, iconType: 'info' });
+    balloonAction = action;
+  }
+
   let ready = false; // the services and the window's channels are up (the end of app.whenReady below)
   let windowWanted = false; // someone asked for the window before that – it opens as soon as the launcher is ready
 
@@ -113,6 +123,18 @@ if (!app.requestSingleInstanceLock()) {
       tray = new Tray(nativeImage.createFromPath(TRAY_ICON));
       tray.on('click', showWindow);
       tray.on('balloon-click', showWindow); // a note in the corner (a new update, a world open to friends) opens the launcher
+      // A friend's note also opens Znajomi. Every other note shown after it clears that (balloonAction belongs to the
+      // note shown last).
+      tray.on('balloon-click', () => {
+        const action = balloonAction;
+        balloonAction = null;
+        action?.();
+      });
+      const display = tray.displayBalloon.bind(tray);
+      tray.displayBalloon = (options) => {
+        balloonAction = null;
+        display(options);
+      };
     }
     tray.setToolTip(gameRunning() ? `${config.name} – ${T('gra działa')}` : config.name);
     tray.setContextMenu(
@@ -160,6 +182,111 @@ if (!app.requestSingleInstanceLock()) {
     } catch {
       // no note on this system – the window still shows the update
     }
+  }
+
+  /* ── „Znajomy wszedł do gry” (friendnotice.js): a note when a friend starts playing ── */
+  let friendsBefore = null; // the friends list before this one – null: none yet since start, or another account's
+  let friendsOf = null; // whose list that was
+  let friendsNoted = new Map(); // friend → when the last note about them was shown
+  function friendWatch(payload) {
+    const list = Array.isArray(payload?.list?.friends) ? payload.list.friends : null;
+    if (!list) return;
+    const me = payload.list.me?.mc ?? null;
+    const prev = me === friendsOf ? friendsBefore : null;
+    friendsOf = me;
+    friendsBefore = list;
+    const { started, noted } = friendsStarted(prev, list, friendsNoted);
+    friendsNoted = noted;
+    if (!started.length || services?.settings.get().friendNotify === false) return;
+    const note = friendNote(started);
+    // The player is looking at the launcher: the window shows it itself, with „Dołącz”.
+    if (win && !win.isDestroyed() && win.isFocused()) return void send('friends:started', note);
+    const title = T(note.title);
+    const body = T(note.body);
+    const open = () => openFriends(note.join);
+    try {
+      if (tray && process.platform === 'win32') balloon({ title, content: body }, open);
+      else if (Notification.isSupported()) {
+        const shown = new Notification({ title, body, icon: appIcon(), silent: true });
+        shown.on('click', () => {
+          showWindow();
+          open();
+        });
+        shown.show();
+      }
+    } catch {
+      // no note on this system – Znajomi still shows who plays
+    }
+  }
+
+  /* ── things the window does once it is up: a shortcut's game, Znajomi from a friend's note ── */
+  let windowReady = false; // the window has asked for what waits (launch:pending) and takes the rest as events
+  let pendingShortcut = shortcutFromArgs(process.argv); // „Skrót na pulpicie” / the Jump List: the game to start
+  let pendingFriends = null; // { join } – a friend's note was clicked before the window was there
+  /** A click on a friend's note: Znajomi, and the question about joining when the friend plays somewhere one can join. */
+  function openFriends(join) {
+    showWindow();
+    if (windowReady && win && !win.isDestroyed()) send('friends:open', { join: join ?? null });
+    else pendingFriends = { join: join ?? null };
+  }
+  /** A shortcut or the Jump List started the launcher (or reached the one open): its game starts in the window. */
+  function openShortcut(target) {
+    showWindow();
+    if (windowReady && win && !win.isDestroyed()) send('shortcut:play', target);
+    else pendingShortcut = target;
+  }
+
+  /* ── Skróty (shortcuts.js): the desktop shortcut and the Jump List of the taskbar icon (Windows) ── */
+  /** What a shortcut starts – the installed exe, the portable file the player keeps, or Electron in development. */
+  const shortcutTarget = () => launchTarget({ execPath: process.execPath, defaultApp: Boolean(process.defaultApp), appPath: process.argv[1] ? path.resolve(process.argv[1]) : null, portable: process.env.PORTABLE_EXECUTABLE_FILE || null });
+  let jumpTimer = null;
+  /** The Jump List follows the instances, the servers joined and the language – a moment after a change. */
+  function refreshJumpList() {
+    if (process.platform !== 'win32' || !services) return;
+    clearTimeout(jumpTimer);
+    jumpTimer = setTimeout(() => {
+      try {
+        const { target, args } = shortcutTarget();
+        const lists = new Map(); // instance id → its servers (servers.dat is read once per refresh)
+        const serverName = (instance, address) => {
+          try {
+            if (!lists.has(instance.id)) lists.set(instance.id, services.servers.list(instance.id));
+            return lists.get(instance.id).find((x) => String(x.address).toLowerCase() === address)?.name || null;
+          } catch {
+            return null;
+          }
+        };
+        const categories = jumpList({ instances: services.instances.list(), recentServers: services.settings.get().recentServers, target, baseArgs: args, icon: target, T, serverName });
+        const result = app.setJumpList(categories.length ? categories : null);
+        // „Pokazuj ostatnio otwierane elementy” switched off in Windows: own categories are refused, tasks are not.
+        if (result === 'customCategoryAccessDeniedError') app.setJumpList([{ type: 'tasks', items: categories[0]?.items ?? [] }]);
+      } catch {
+        // the taskbar menu stays as it was
+      }
+    }, 1500);
+    jumpTimer.unref?.();
+  }
+  /** „Skrót na pulpicie”: a .lnk on the desktop that starts the launcher and this instance. Returns its file name. */
+  function desktopShortcut(instance) {
+    if (process.platform !== 'win32') throw new Error('Skróty na pulpicie działają tylko w Windows.');
+    const desktop = app.getPath('desktop');
+    const name = shortcutName(instance.name, config.name);
+    const ours = shortcutArgs(instance.id)[0];
+    let file = path.join(desktop, name);
+    if (fs.existsSync(file)) {
+      let same = false;
+      try {
+        same = String(shell.readShortcutLink(file).args ?? '').split(' ').includes(ours);
+      } catch {
+        same = false;
+      }
+      // the same instance: its old shortcut is replaced; another instance of the same name keeps its own
+      if (!same) file = path.join(desktop, freeName(desktop, name.slice(0, -'.lnk'.length), '.lnk'));
+    }
+    const { target, args } = shortcutTarget();
+    const ok = shell.writeShortcutLink(file, fs.existsSync(file) ? 'replace' : 'create', { target, args: joinArgs([...args, ...shortcutArgs(instance.id)]), description: `${T('Uruchom grę')}: ${instance.name} – ${config.name}`.slice(0, 250), icon: target, iconIndex: 0 });
+    if (!ok) throw new Error('Nie udało się utworzyć skrótu na pulpicie.');
+    return { file: path.basename(file) };
   }
 
   /** Ustawienia → „Uruchamiaj razem z Windows”: the launcher starts in the tray (--background), with no window. */
@@ -258,6 +385,7 @@ if (!app.requestSingleInstanceLock()) {
 
   function createWindow() {
     windowAsked = false;
+    windowReady = false;
     win = new BrowserWindow({
       width: 1240,
       height: 780,
@@ -292,6 +420,8 @@ if (!app.requestSingleInstanceLock()) {
     win.on('session-end', () => (sessionEnding = true));
     win.on('maximize', () => send('window:state', { maximized: true }));
     win.on('unmaximize', () => send('window:state', { maximized: false }));
+    // Muzyka w launcherze pauses while nobody sees the window (minimised, hidden in the tray).
+    for (const [event, shown] of [['minimize', false], ['hide', false], ['restore', true], ['show', true]]) win.on(event, () => send('window:visible', { shown }));
     win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   }
 
@@ -381,7 +511,11 @@ if (!app.requestSingleInstanceLock()) {
         if (channel === 'lan:state') lanChanged(payload);
         if (channel === 'update:notify') updateNotify(payload);
         if (channel === 'look:festive') setFestive(payload);
+        if (channel === 'friends:update') friendWatch(payload);
+        if (channel === 'instances:changed' || (channel === 'game:state' && payload?.state === 'running')) refreshJumpList();
       },
+      // „Tryb laptopa”: a game started on battery gets lighter graphics for that session.
+      onBattery: () => powerMonitor.isOnBatteryPower(),
       t: T, // the names the launcher makes up itself (a copied instance, a skin taken from the account)
       gameLanguage: () => (language() === 'en' ? 'en_us' : 'pl_pl'), // the language a new instance starts the game in
       // The launcher's own version and updates (selfupdate.js).
@@ -519,6 +653,7 @@ if (!app.requestSingleInstanceLock()) {
       const saved = s().settings.set(patch);
       if (patch && 'startWithSystem' in patch) applyLoginItem({ asked: true });
       if (patch && ('closeToTray' in patch || 'language' in patch)) syncTray(); // (the tray menu follows the language at once)
+      if (patch && 'language' in patch) refreshJumpList();
       return saved;
     });
     handle('system:info', () => s().system());
@@ -564,13 +699,20 @@ if (!app.requestSingleInstanceLock()) {
     handle('instances:create', (data) => {
       const instance = s().instances.create(data);
       s().settings.set({ selectedInstance: instance.id });
+      refreshJumpList();
       return instance;
     });
-    handle('instances:update', (id, patch) => s().instances.update(id, patch));
+    handle('instances:update', (id, patch) => {
+      const instance = s().instances.update(id, patch);
+      refreshJumpList(); // (a new name)
+      return instance;
+    });
     handle('instances:remove', (id) => {
       // Not while the game runs or is still being prepared (its downloads would recreate the folder), nor during a world backup.
       s().whenIdle(id, 'instancja jest właśnie w użyciu');
-      return s().instances.remove(id);
+      const removed = s().instances.remove(id);
+      refreshJumpList();
+      return removed;
     });
     handle('instances:duplicate', (id) => s().instances.duplicate(id));
     handle('instances:repair', (id) => s().repairInstance(id));
@@ -804,11 +946,52 @@ if (!app.requestSingleInstanceLock()) {
     handle('shaders:apply', (id, opts) => s().shaders.apply(id, { slug: str(opts?.slug) }));
     handle('shaders:enable', (id, on) => s().shaders.setEnabled(id, on === true));
     handle('shaders:remove', (id) => s().shaders.remove(id));
+
+    // Import z innych launcherów: CurseForge and Prism in their usual folders, any folder the player picks.
+    handle('importer:scan', () => s().importer.scan());
+    handle('importer:pick', async () => {
+      const res = await dialog.showOpenDialog(win, { title: T('Wybierz folder instancji z innego launchera'), properties: ['openDirectory'] });
+      if (res.canceled || !res.filePaths[0]) return null;
+      return s().importer.read(res.filePaths[0]);
+    });
+    handle('importer:install', async (token, opts) => {
+      const res = await s().importer.install(typeof token === 'string' ? token.slice(0, 64) : '', { hammerClient: opts?.hammerClient !== false });
+      s().settings.set({ selectedInstance: res.instance.id });
+      return res;
+    });
+
+    // Skróty: the desktop shortcut of an instance (Windows), and what the window starts with (a shortcut, a friend's note).
+    handle('shortcuts:desktop', (id) => desktopShortcut(inst(id)));
+    handle('launch:pending', () => {
+      const out = { shortcut: pendingShortcut, friends: pendingFriends };
+      pendingShortcut = null;
+      pendingFriends = null;
+      windowReady = true;
+      return out;
+    });
+
+    // „Szybkie ustawienia gry”: options.txt of an instance without the game – the values are checked in gameoptions.js.
+    handle('gameoptions:read', (id) => s().gameOptions.read(id));
+    handle('gameoptions:write', (id, input) => {
+      const keys = input?.keys && typeof input.keys === 'object' ? Object.fromEntries(Object.entries(input.keys).slice(0, 64).map(([k, v]) => [String(k).slice(0, 64), String(v ?? '').slice(0, 64)])) : undefined;
+      const n = (v) => (typeof v === 'number' || typeof v === 'string' ? v : undefined);
+      return s().gameOptions.write(id, { fov: n(input?.fov), sensitivity: n(input?.sensitivity), brightness: n(input?.brightness), guiScale: n(input?.guiScale), renderDistance: n(input?.renderDistance), lang: typeof input?.lang === 'string' ? input.lang.slice(0, 16) : undefined, keys });
+    });
+
+    // Edytor zrzutów: the bytes of a screenshot for the canvas, and the edited PNG saved next to it (never over it).
+    handle('gallery:read', (id, file) => s().gallery.read(id, file));
+    handle('gallery:save-edit', (id, file, bytes) => s().gallery.saveEdit(id, file, bytes instanceof Uint8Array ? bytes : null));
   }
 
   // A second start (a click on a hammer:// link while the launcher is open, or its icon): this window comes to the front.
   // (A start with Windows while the launcher already runs changes nothing.)
-  app.on('second-instance', (_event, argv) => !argv.includes('--background') && openInvite(inviteFromArgs(argv)));
+  // „Skrót na pulpicie” or the Jump List while the launcher is open: that game starts.
+  app.on('second-instance', (_event, argv) => {
+    if (argv.includes('--background')) return;
+    const target = shortcutFromArgs(argv);
+    if (target) openShortcut(target);
+    else openInvite(inviteFromArgs(argv));
+  });
   // macOS hands a clicked link over this way – also before the window exists.
   app.on('open-url', (event, url) => {
     event.preventDefault();
@@ -839,8 +1022,9 @@ if (!app.requestSingleInstanceLock()) {
     const afterQuietUpdate = takeHiddenNote(); // (always read, so an old note never lingers)
     const hidden = TRAY_OS && residentTray() && (process.argv.includes('--background') || afterQuietUpdate);
     ready = true;
-    if (!hidden || windowWanted) createWindow();
+    if (!hidden || windowWanted || pendingShortcut) createWindow();
     syncTray();
+    refreshJumpList(); // Windows: „Graj” and „Dołącz” in the taskbar icon's menu
     services.selfUpdate.start(); // the launcher's own update: a first look a few seconds from now, then every hour
     services.updates.start(); // mod updates: a quiet look shortly after the start, then every six hours
     services.news.start(); // the shop's news and messages: a quiet look every ten minutes

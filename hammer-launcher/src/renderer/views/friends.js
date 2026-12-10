@@ -8,6 +8,7 @@
   const { api, h, clear, icon, fmt, bus, state, attempt, toast } = HS;
 
   let lastIncoming = null; // the invitations seen last time – a new one gets a toast wherever the player is
+  let lastFriends = []; // the friends of the last list – „Znajomy wszedł do gry” joins one of them by a click
 
   /** Every list the launcher gets (heartbeat or this tab): the badge in the menu and a toast for a new invitation. */
   api.on('friends:update', ({ list, incoming }) => {
@@ -17,6 +18,7 @@
       if (fresh.length) toast('info', fresh.length === 1 ? `${fresh[0].name || 'Ktoś'} zaprasza Cię do znajomych.` : `Masz ${fmt.count(fresh.length, 'nowe zaproszenie', 'nowe zaproszenia', 'nowych zaproszeń')} do znajomych.`, 7000, { label: 'Zobacz', onClick: () => HS.go('friends') });
     }
     lastIncoming = ids;
+    lastFriends = list?.friends ?? [];
     state.friendsIncoming = incoming ?? ids.size;
     bus.emit('friends', list);
   });
@@ -172,6 +174,8 @@
         h('div.card-head', icon('eye'), h('h2.grow', 'Prywatność')),
         row('Widoczny dla znajomych', 'Wyłącz, a znajomi zobaczą Cię jako offline – launcher nie wyśle wtedy nic o Tobie.', HS.toggle(status.visible, (v) => set({ visible: v }))),
         row('Pokazuj serwer, na którym grasz', 'Znajomi zobaczą adres serwera i dołączą jednym kliknięciem. Wyłączone: widzą tylko „W grze”.', HS.toggle(status.shareServer, (v) => set({ shareServer: v }))),
+        // „Znajomy wszedł do gry” – the same switch as in Ustawienia → Dźwięk i powiadomienia
+        row('Powiadamiaj, gdy znajomy zacznie grać', 'Powiadomienie w rogu ekranu z przyciskiem „Dołącz” – najwyżej raz na kilka minut o tej samej osobie.', HS.toggle(state.settings.friendNotify !== false, (v) => attempt(() => state.setSettings({ friendNotify: v })))),
       );
     }
 
@@ -219,5 +223,16 @@
     };
   }
 
+  /**
+   * A click on „… gra teraz” (the note in the corner, or the toast): the invitation window for where that friend plays –
+   * or Znajomi, when they are not somewhere one can join (any more).
+   */
+  function joinByMc(mc) {
+    const f = mc ? lastFriends.find((x) => x.mc === mc) : null;
+    if (f && f.status === 'playing' && (f.hosting || f.server)) return join(f);
+    HS.go('friends');
+  }
+
+  HS.friendsUi = { join, joinByMc };
   HS.views.friends = { title: 'Znajomi', icon: 'users', render };
 })();

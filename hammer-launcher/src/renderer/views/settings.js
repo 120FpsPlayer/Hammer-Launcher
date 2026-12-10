@@ -408,8 +408,57 @@
     return { el: card, draw: () => plan && redraw(), stop: () => (alive = false) };
   }
 
+  /**
+   * „Dźwięk i powiadomienia”: the launcher's own music (js/sound.js) – on / off and how loud –, the soft button sounds,
+   * and the note when a friend starts playing (main.js → friendWatch). Drawn again when the settings change (the
+   * speaker in the title bar mutes everything).
+   */
+  function soundCard() {
+    const set = (patch) => attempt(() => state.setSettings(patch));
+    const card = h('section.card.sound-card');
+    const volVal = h('b.go-value');
+    const vol = HS.range(h('input', { type: 'range', min: 0, max: 100, step: 5, 'aria-label': 'Głośność muzyki', style: { width: '170px' } }));
+    const saveVol = HS.debounce(() => set({ musicVolume: Number(vol.value) }), 180);
+    vol.addEventListener('input', () => {
+      volVal.textContent = `${vol.value}%`;
+      saveVol();
+    });
+    let drawn = '';
+    const draw = () => {
+      const s = state.settings;
+      const muted = s.soundMuted === true;
+      // the slider follows a change from elsewhere – not while the player drags it
+      if (document.activeElement !== vol) {
+        vol.value = s.musicVolume ?? 25;
+        volVal.textContent = `${vol.value}%`;
+        vol.style.setProperty('--p', `${vol.value}%`);
+      }
+      vol.disabled = s.musicOn === false;
+      // the rows are drawn again only when a switch changed (a redraw would drop the slider out of the player's hand)
+      const look = JSON.stringify([muted, s.musicOn, s.uiSounds, s.friendNotify]);
+      if (look === drawn) return;
+      drawn = look;
+      clear(
+        card,
+        h('div.card-head', icon('volume'), h('h2.grow', 'Dźwięk i powiadomienia'), muted ? HS.chip('Wyciszony', 'warn', 'volume-off') : null),
+        muted ? h('div.sound-muted', icon('volume-off'), h('span.grow', 'Dźwięk jest wyciszony głośnikiem na górnym pasku.'), h('button.btn.sm.primary', { type: 'button', onclick: () => set({ soundMuted: false }) }, icon('volume'), 'Włącz dźwięk')) : null,
+        row('Muzyka w launcherze', 'Spokojna muzyka zrobiona dla Hammer Launchera. Cichnie, gdy grasz, i gdy okno jest schowane.', HS.toggle(s.musicOn !== false, (v) => set({ musicOn: v }))),
+        row('Głośność muzyki', null, h('div.row', vol, volVal)),
+        row('Dźwięki przycisków', 'Ciche kliknięcia i delikatny dźwięk przy dużych przyciskach.', HS.toggle(s.uiSounds !== false, (v) => set({ uiSounds: v }))),
+        row(
+          'Znajomy wszedł do gry',
+          state.info?.platform === 'win32' ? 'Powiadomienie w rogu ekranu, gdy ktoś ze znajomych zacznie grać – najwyżej raz na kilka minut od jednej osoby.' : 'Powiadomienie systemowe, gdy ktoś ze znajomych zacznie grać – najwyżej raz na kilka minut od jednej osoby.',
+          HS.toggle(s.friendNotify !== false, (v) => set({ friendNotify: v })),
+        ),
+      );
+    };
+    draw();
+    return { el: card, draw };
+  }
+
   function render(root) {
     const acc = accountsCard();
+    const sound = soundCard();
     const look = lookCard();
     const disk = diskCard();
     const updates = HS.updateUi.settingsCard();
@@ -476,6 +525,7 @@
             row('Zamknij launcher po wyjściu z gry', null, HS.toggle(s().closeOnExit, (v) => set({ closeOnExit: v }))),
             row('Wersje snapshot', 'Pokazuj testowe wersje Minecrafta przy tworzeniu instancji.', HS.toggle(s().showSnapshots, (v) => set({ showSnapshots: v }))),
             row('Status w Discordzie', 'Pokaż znajomym, że grasz przez Hammer Launcher.', HS.toggle(s().discordRpc, (v) => set({ discordRpc: v }))),
+            row('Tryb laptopa', 'Gdy grasz na baterii, launcher na tę jedną grę ustawi lżejszą grafikę (do 60 FPS, mniejszy zasięg widzenia). Twoje ustawienia wracają, gdy zagrasz na zasilaczu.', HS.toggle(s().laptopMode !== false, (v) => set({ laptopMode: v }))),
             row('Podsumowanie po grze', 'Po wyjściu z gry ekran Graj pokazuje, ile trwała sesja, łączny czas w instancji i zrobione zrzuty ekranu.', HS.toggle(s().playSummary !== false, (v) => set({ playSummary: v }))),
           ),
           h(
@@ -496,6 +546,7 @@
             row('Własne argumenty Javy', 'Używane przy flagach „Własne”.', jvmArgs),
             row('Własna Java', 'Zostaw puste – launcher pobierze właściwą Javę dla każdej wersji.', javaInput),
           ),
+          sound.el,
           filesCard,
           look.el,
           plusCard(),
@@ -523,7 +574,7 @@
     showRam();
     let season = state.feed?.season ?? null;
     const seasonChanged = (feed) => feed?.season !== season && ((season = feed?.season ?? null), look.draw()); // the „Motyw świąteczny” row comes and goes with the shop's switch
-    const offs = [bus.on('accounts', acc.draw), bus.on('game', disk.draw), bus.on('feed', seasonChanged)];
+    const offs = [bus.on('accounts', acc.draw), bus.on('game', disk.draw), bus.on('feed', seasonChanged), bus.on('settings', sound.draw)];
     return () => {
       alive = false;
       disk.stop();

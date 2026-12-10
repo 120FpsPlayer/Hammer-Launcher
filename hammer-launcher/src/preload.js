@@ -89,6 +89,9 @@ const api = {
     show: (id, file) => call('gallery:show', id, file),
     shareInfo: () => call('gallery:share-info'),
     share: (id, file, opts) => call('gallery:share', id, file, opts),
+    // Edytor zrzutów: the screenshot's bytes (Uint8Array) and the edited PNG saved as a new file next to it
+    read: (id, file) => call('gallery:read', id, file),
+    saveEdit: (id, file, bytes) => call('gallery:save-edit', id, file, bytes),
   },
   benchmark: { info: (id) => call('benchmark:info', id), start: (id, opts) => call('benchmark:start', id, opts), running: () => call('benchmark:running') },
   play: { summary: () => call('play:summary'), dismiss: () => call('play:dismiss') },
@@ -206,6 +209,12 @@ const api = {
     clearMenuBackground: () => call('theme:clear-menu-background'),
   },
   cloud: { status: () => call('cloud:status'), push: (opts) => call('cloud:push', opts), pull: () => call('cloud:pull'), startup: () => call('cloud:startup') },
+  /** Import z innych launcherów: CurseForge / Prism found by themselves, a folder picked by hand, the import itself. */
+  importer: { scan: () => call('importer:scan'), pick: () => call('importer:pick'), install: (token, opts) => call('importer:install', token, opts) },
+  /** „Skrót na pulpicie” (Windows), and what waits for the window when it starts (a shortcut's game, Znajomi). */
+  shortcuts: { desktop: (id) => call('shortcuts:desktop', id), pending: () => call('launch:pending') },
+  /** „Szybkie ustawienia gry”: options.txt of an instance without starting the game. */
+  gameOptions: { read: (id) => call('gameoptions:read', id), write: (id, input) => call('gameoptions:write', id, input) },
 };
 
 contextBridge.exposeInMainWorld('hs', api);

@@ -115,7 +115,7 @@ function mock() {
   }
 
   const now = Date.now();
-  const settings = { memoryMb: null, jvmPreset: 'recommended', customJvmArgs: '', javaPath: '', afterLaunch: 'hide', processPriority: 'above_normal', resolution: { width: 1280, height: 720, fullscreen: false }, showSnapshots: false, discordRpc: true, gpuPreference: true, concurrentDownloads: 16, selectedInstance: 'hammershop', selectedAccount: 'acc1', closeOnExit: false, language: 'auto', accent: 'orange', accentColor: '', background: '', heroStyle: 'classic', autoBackup: true, autoBackupKeep: 5, hammerCape: '', cloudAuto: false, playSummary: true, modUpdateCheck: true, screenshotShareAsk: true, autoUpdate: true, closedAlert: '', newsSeenAt: now - 30 * 3600e3, tutorialDone: true };
+  const settings = { memoryMb: null, jvmPreset: 'recommended', customJvmArgs: '', javaPath: '', afterLaunch: 'hide', processPriority: 'above_normal', resolution: { width: 1280, height: 720, fullscreen: false }, showSnapshots: false, discordRpc: true, gpuPreference: true, concurrentDownloads: 16, selectedInstance: 'hammershop', selectedAccount: 'acc1', closeOnExit: false, language: 'auto', accent: 'orange', accentColor: '', background: '', heroStyle: 'classic', autoBackup: true, autoBackupKeep: 5, hammerCape: '', cloudAuto: false, playSummary: true, modUpdateCheck: true, screenshotShareAsk: true, autoUpdate: true, closedAlert: '', newsSeenAt: now - 30 * 3600e3, tutorialDone: true, laptopMode: true, friendNotify: true, soundMuted: false, musicOn: true, musicVolume: 25, uiSounds: true, recentServers: [] };
   const instances = [
     { id: 'hammershop', name: 'Hammer', mcVersion: '1.21.1', loader: 'fabric', icon: 'hammer', optimized: true, hammerClient: true, memoryMb: null, playTimeMs: 46 * 3600e3 + 25 * 60e3, lastPlayed: now - 3 * 3600e3, createdAt: now - 40 * 864e5 },
     { id: 'survival', name: 'Survival z ekipą', mcVersion: '1.20.1', loader: 'forge', icon: 'grass', optimized: true, memoryMb: 6144, playTimeMs: 12 * 3600e3, lastPlayed: now - 2 * 864e5, createdAt: now - 20 * 864e5 },
@@ -479,6 +479,68 @@ function mock() {
     window.__emit('lan:state', next);
   };
 
+  /* ── Edytor zrzutów: each screenshot is also real PNG bytes – the same scene drawn on a canvas – and an edited copy
+     joins the list like a new file in the screenshots folder ── */
+  const SHOTS = [
+    ['#7cc8ff', '#2f7a3f', 'Zachód słońca', 'hammershop'], ['#ffb36b', '#4a2b14', 'Nether', 'survival'], ['#9be7ff', '#e7f7ff', 'Góry', 'hammershop'], ['#b18cff', '#1c1036', 'End', 'fo'],
+    ['#ffd36b', '#2f7a3f', 'Wioska', 'survival'], ['#7cc8ff', '#1d4ed8', 'Ocean', 'hammershop'], ['#ff8f8f', '#3b1010', 'Baza', 'survival'], ['#c3f07c', '#225c2a', 'Las', 'fo'],
+  ].map(([c1, c2, label, inst], i) => ({ c1, c2, label, instanceId: inst, file: `2026-11-0${(i % 9) + 1}_18.2${i}.11.png`, takenAt: now - i * 7.3 * 3600e3 }));
+  const edited = [];
+  async function shotBytes(file) {
+    const s = SHOTS.find((x) => x.file === file) ?? SHOTS[0];
+    const c = document.createElement('canvas');
+    c.width = 1600;
+    c.height = 900;
+    const g = c.getContext('2d');
+    g.scale(2.5, 2.5); // the 640×360 scene of scene() at a screenshot's size
+    const sky = g.createLinearGradient(0, 0, 0, 360);
+    sky.addColorStop(0, s.c1);
+    sky.addColorStop(1, 'rgba(255,255,255,.6)');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 640, 360);
+    g.fillStyle = 'rgba(255,246,199,.9)';
+    g.beginPath();
+    g.arc(500, 80, 34, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = s.c2;
+    g.beginPath();
+    [[0, 250], [80, 200], [160, 230], [240, 170], [330, 220], [420, 180], [520, 230], [640, 190], [640, 360], [0, 360]].forEach(([x, y], n) => (n ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.fill();
+    g.globalAlpha = 0.7;
+    for (let i = 0; i < 16; i += 1) g.fillRect(i * 40, 290 + (i % 3) * 8, 40, 80);
+    g.globalAlpha = 1;
+    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  const pngUrl = (bytes) => new Promise((resolve) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.readAsDataURL(new Blob([bytes], { type: 'image/png' }));
+  });
+
+  /* ── Import z innych launcherów: what the launcher finds in CurseForge's and Prism's folders, and a MultiMC folder picked by hand ── */
+  const importFound = [
+    { token: 'imp1', kind: 'curseforge', source: 'CurseForge', name: 'All the Mods 9', folder: 'All the Mods 9', mc: '1.20.1', loader: 'forge', loaderName: 'Forge', loaderVersion: '47.2.0', mods: 412, worlds: 3, problem: null },
+    { token: 'imp2', kind: 'prism', source: 'Prism Launcher', name: 'Fabulous Fabric', folder: 'Fabulous Fabric', mc: '1.21.1', loader: 'fabric', loaderName: 'Fabric', loaderVersion: '0.16.9', mods: 38, worlds: 2, problem: null },
+    { token: 'imp3', kind: 'curseforge', source: 'CurseForge', name: 'Vanilla Plus', folder: 'Vanilla Plus', mc: '1.21.4', loader: 'vanilla', loaderName: null, loaderVersion: null, mods: 0, worlds: 5, problem: null },
+    { token: 'imp4', kind: 'prism', source: 'Prism Launcher', name: 'Retro 1.12', folder: 'Retro 1.12', mc: '1.12.2', loader: null, loaderName: null, loaderVersion: null, mods: 14, worlds: 1, problem: 'Hammer Launcher nie obsługuje loadera LiteLoader.' },
+  ];
+  const importPicked = [{ token: 'imp5', kind: 'multimc', source: 'MultiMC', name: 'MultiMC Survival', folder: 'MultiMC Survival', mc: '1.21.1', loader: 'quilt', loaderName: 'Quilt', loaderVersion: '0.27.1', mods: 22, worlds: 4, problem: null }];
+
+  /* ── Szybkie ustawienia gry: options.txt of each instance; window.__goRun(id, on) – that instance's game runs ── */
+  const KEYS = { 'key.forward': 'key.keyboard.w', 'key.left': 'key.keyboard.a', 'key.back': 'key.keyboard.s', 'key.right': 'key.keyboard.d', 'key.jump': 'key.keyboard.space', 'key.sneak': 'key.keyboard.left.shift', 'key.sprint': 'key.keyboard.left.control', 'key.inventory': 'key.keyboard.e', 'key.drop': 'key.keyboard.q', 'key.swapOffhand': 'key.keyboard.f', 'key.chat': 'key.keyboard.t', 'key.command': 'key.keyboard.slash', 'key.playerlist': 'key.keyboard.tab', 'key.togglePerspective': 'key.keyboard.f5', 'key.screenshot': 'key.keyboard.f2', 'key.attack': 'key.mouse.left', 'key.use': 'key.mouse.right', 'key.pickItem': 'key.mouse.middle' };
+  const quick = new Map();
+  const quickOf = (id) => {
+    if (!quick.has(id)) quick.set(id, { exists: true, fov: 90, sensitivity: 110, brightness: 65, guiScale: 3, renderDistance: 12, lang: 'pl_pl', keys: { ...KEYS, 'key.sprint': 'key.keyboard.r' }, legacyKeys: false });
+    return quick.get(id);
+  };
+  const goRunning = new Set();
+  window.__goRun = (id, on) => {
+    if (on) goRunning.add(id);
+    else goRunning.delete(id);
+    window.__emit('game:state', { instanceId: id, state: on ? 'running' : 'exited', code: 0, playedMs: 1000 });
+  };
+
   window.hs = {
     on(ch, fn) {
       if (!listeners.has(ch)) listeners.set(ch, new Set());
@@ -613,11 +675,19 @@ function mock() {
       ] }),
     },
     gallery: {
-      list: async (id) => [
-        ['#7cc8ff', '#2f7a3f', 'Zachód słońca', 'hammershop'], ['#ffb36b', '#4a2b14', 'Nether', 'survival'], ['#9be7ff', '#e7f7ff', 'Góry', 'hammershop'], ['#b18cff', '#1c1036', 'End', 'fo'],
-        ['#ffd36b', '#2f7a3f', 'Wioska', 'survival'], ['#7cc8ff', '#1d4ed8', 'Ocean', 'hammershop'], ['#ff8f8f', '#3b1010', 'Baza', 'survival'], ['#c3f07c', '#225c2a', 'Las', 'fo'],
-      ].map(([c1, c2, label, inst], i) => ({ instanceId: inst, instanceName: instances.find((x) => x.id === inst).name, file: `2026-11-0${(i % 9) + 1}_18.2${i}.11.png`, url: scene(c1, c2, label), size: 2.1e6, takenAt: now - i * 7.3 * 3600e3 })).filter((x) => !id || x.instanceId === id),
+      list: async (id) => [...edited.map((x) => ({ ...x })), ...SHOTS.map((x) => ({ instanceId: x.instanceId, instanceName: instances.find((i) => i.id === x.instanceId).name, file: x.file, url: scene(x.c1, x.c2, x.label), size: 2.1e6, takenAt: x.takenAt }))].filter((x) => !id || x.instanceId === id),
       remove: async () => true, copy: async () => true, show: async () => true,
+      read: async (id, file) => (await wait(150), shotBytes(edited.some((x) => x.file === file) ? SHOTS[0].file : file)),
+      saveEdit: async (id, file, bytes) => {
+        await wait(200);
+        const base = `${file.replace(/\.(png|jpe?g)$/i, '').replace(/-edytowany( \(\d+\))?$/, '')}-edytowany`;
+        let name = `${base}.png`;
+        for (let n = 2; edited.some((x) => x.file === name); n += 1) name = `${base} (${n}).png`;
+        const entry = { instanceId: id, instanceName: instances.find((i) => i.id === id).name, file: name, url: await pngUrl(bytes), size: bytes.length, takenAt: Date.now() };
+        edited.unshift(entry);
+        window.__savedEdit = { file: name, size: bytes.length, png: bytes[0] === 0x89 && bytes[1] === 0x50 };
+        return { ...entry };
+      },
       // „Udostępnij link”: window.__noShare = no host configured, window.__shareFails = the host does not answer.
       shareInfo: async () => (window.__noShare ? { available: false, hours: null, service: null, ask: true } : { available: true, hours: 72, service: 'litterbox.catbox.moe', ask: settings.screenshotShareAsk !== false }),
       share: async (id, file, opts) => {
@@ -1033,6 +1103,45 @@ function mock() {
       reset: async () => (await wait(250), (wardrobe.worn = null), skinState()),
       cape: async (capeId) => (await wait(200), wardrobe.capes.forEach((c) => (c.active = c.id === capeId)), skinState()),
       forget: async (id) => (skinLib.splice(skinLib.findIndex((x) => x.id === id), 1), skinLib.map((x) => ({ ...x }))),
+    },
+    importer: {
+      scan: async () => (await wait(250), structuredClone(window.__importNone ? [] : importFound)),
+      pick: async () => (await wait(150), structuredClone(window.__importPickNone ? [] : importPicked)),
+      install: async (token, opts) => {
+        const it = [...importFound, ...importPicked].find((x) => x.token === token);
+        if (!it || it.problem) throw new Error(it?.problem ?? 'Wybierz instancję jeszcze raz – lista się zmieniła.');
+        await wait(150);
+        const id = `import-${instances.length}`;
+        instances.push({ id, name: it.name, mcVersion: it.mc, loader: it.loader, icon: { curseforge: 'nether', prism: 'diamond', multimc: 'pickaxe' }[it.kind], playTimeMs: 0, lastPlayed: null, createdAt: Date.now(), optimized: false, hammerClient: opts?.hammerClient !== false && ['fabric', 'quilt'].includes(it.loader), pending: 'copy' });
+        window.__emit('instances:changed', { instanceId: id });
+        const label = `Import instancji „${it.name}”`;
+        for (let done = 0; done <= 6; done += 1) {
+          window.__emit('task:progress', { label, done: done * 120, total: 1200, scope: 'copy', instanceId: id });
+          await wait(60);
+        }
+        await gate(300); // window.__hold: the copy waits half-way for a screenshot
+        window.__emit('task:progress', { label, done: 1200, total: 1200, scope: 'copy', instanceId: id });
+        delete instances.at(-1).pending;
+        window.__emit('instances:changed', { instanceId: id });
+        return { instance: { ...instances.at(-1) }, notes: it.kind === 'curseforge' ? ['Forge 47.2.0 nie ma na liście wersji – launcher użyje najnowszej zalecanej.'] : [], files: 1200, bytes: 2.4e9 };
+      },
+    },
+    shortcuts: {
+      desktop: async (id) => (await wait(120), (window.__shortcut = id), { file: `${instances.find((i) => i.id === id).name} – Hammer Launcher.lnk` }),
+      pending: async () => ({ shortcut: null, friends: null }),
+    },
+    gameOptions: {
+      read: async (id) => (await wait(120), { ...structuredClone(quickOf(id)), running: goRunning.has(id), mcVersion: instances.find((i) => i.id === id).mcVersion }),
+      write: async (id, input) => {
+        await wait(150);
+        if (goRunning.has(id)) throw new Error('Najpierw zamknij grę – gra zapisuje swoje ustawienia przy zamknięciu i nadpisałaby te zmiany.');
+        const cur = quickOf(id);
+        let changed = 0;
+        for (const k of ['fov', 'sensitivity', 'brightness', 'guiScale', 'renderDistance', 'lang']) if (input[k] != null && input[k] !== cur[k]) ((cur[k] = input[k]), (changed += 1));
+        for (const [a, v] of Object.entries(input.keys ?? {})) if (cur.keys[a] && cur.keys[a] !== v) ((cur.keys[a] = v), (changed += 1));
+        window.__optionsWritten = { id, changed, keys: { ...cur.keys } };
+        return { ...structuredClone(cur), running: false, mcVersion: instances.find((i) => i.id === id).mcVersion, changed };
+      },
     },
   };
 }
@@ -1509,8 +1618,8 @@ async function main() {
       const bar = document.querySelector('.titlebar');
       if (bar.scrollWidth > bar.clientWidth + 1) out.push('pasek tytułu się nie mieści');
       const dev = document.querySelector('.tb-dev').getBoundingClientRect();
-      const pill = document.getElementById('tb-plus').getBoundingClientRect();
-      if (!dev.width || dev.right > pill.left - 8) out.push('„developed by 120FpsPlayer” nachodzi na przycisk Hammer+');
+      const pill = (document.getElementById('tb-sound') ?? document.getElementById('tb-plus')).getBoundingClientRect();
+      if (!dev.width || dev.right > pill.left - 8) out.push('„developed by 120FpsPlayer” nachodzi na przycisk dźwięku albo Hammer+');
       for (const el of document.querySelectorAll('#view .card, #view .plus-hero')) {
         const r = el.getBoundingClientRect();
         const v = view.getBoundingClientRect();
@@ -3168,6 +3277,195 @@ async function main() {
   await shot('207-galeria-moje-zrzuty');
   await closeModal();
   await page.waitForTimeout(300);
+
+  /* ── The seven features of 1.0.4: sound, laptop mode, import from other launchers, shortcuts, quick game settings,
+     the screenshot editor and the note when a friend starts playing – each screen at 1366×768 ── */
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await noToasts();
+  // Ustawienia → Dźwięk i powiadomienia, the speaker in the title bar, Tryb laptopa
+  await nav('Ustawienia');
+  await page.waitForTimeout(300);
+  await count('#tb-sound', 1);
+  await count('#tb-sound.off', 0);
+  await viewTop('h2', 'Dźwięk i powiadomienia');
+  await shot('300-ustawienia-dzwiek');
+  await fits('Dźwięk i powiadomienia');
+  await page.locator('#tb-sound').click();
+  await page.waitForTimeout(300);
+  await count('#tb-sound.off', 1);
+  await count('.sound-muted', 1);
+  if ((await page.evaluate(() => window.hs.settings.get())).soundMuted !== true) errors.push('Dźwięk: głośnik na pasku nie wyciszył launchera');
+  await shot('301-dzwiek-wyciszony');
+  await fits('Dźwięk wyciszony');
+  await page.locator('.sound-muted button').click();
+  await page.waitForTimeout(300);
+  await count('#tb-sound.off', 0);
+  await count('.sound-muted', 0);
+  await viewTop('h2', 'Gra');
+  await count('.set-row b:text-is("Tryb laptopa")', 1);
+  await shot('302-ustawienia-tryb-laptopa');
+  await fits('Tryb laptopa');
+  await small('302b-ustawienia-dzwiek-male-okno', async () => {
+    await viewTop('h2', 'Dźwięk i powiadomienia');
+    await fits('Dźwięk i powiadomienia, małe okno');
+  });
+  await page.setViewportSize({ width: 1366, height: 768 });
+
+  // Instancje → „Z innego launchera”: what was found, one picked, a MultiMC folder, the copy in the background
+  await nav('Instancje');
+  await page.waitForTimeout(300);
+  await top();
+  await count('.page-head button:has-text("Z innego launchera")', 1);
+  await shot('303-instancje-z-innego-launchera');
+  await fits('Instancje z importem');
+  await page.locator('.page-head button', { hasText: 'Z innego launchera' }).click();
+  await page.waitForTimeout(600);
+  await count('.import-item', 4);
+  await count('.import-item.off', 1);
+  await shot('304-import-lista');
+  await modalFits('Import z innego launchera');
+  await page.locator('.import-item', { hasText: 'Fabulous Fabric' }).click();
+  await count('.import-item.on', 1);
+  await count('.import-hc .switch', 1);
+  await shot('305-import-wybrana');
+  await modalFits('Import – wybrana instancja');
+  await page.locator('.modal-foot button', { hasText: 'Wybierz folder…' }).click();
+  await page.waitForTimeout(500);
+  await count('.import-item', 5);
+  await count('.import-item.on.mmc', 1);
+  await shot('306-import-folder-multimc');
+  await modalFits('Import – folder z MultiMC');
+  await small('306b-import-male-okno', () => modalFits('Import, małe okno'));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.locator('.import-item', { hasText: 'Fabulous Fabric' }).click();
+  await page.evaluate(() => (window.__hold = true));
+  await page.locator('.modal-foot .btn.primary').click();
+  await page.waitForTimeout(900);
+  await count('.modal', 0);
+  await count('.inst-card.making', 1);
+  await shot('307-import-kopiowanie');
+  await fits('Import – kopiowanie');
+  await release();
+  await page.waitForTimeout(900);
+  await count('.inst-card.making', 0);
+  await count('.inst-card h3:text-is("Fabulous Fabric")', 1);
+  await shot('308-import-gotowe');
+  await noToasts();
+  await page.waitForTimeout(1700); // the task card in the sidebar goes away by itself
+
+  // The instance menu: „Szybkie ustawienia gry” and „Skrót na pulpicie” (Windows)
+  await page.locator('.inst-card', { hasText: 'Hammer' }).first().locator('.more').click();
+  await count('.menu button:has-text("Szybkie ustawienia gry")', 1);
+  await count('.menu button:has-text("Skrót na pulpicie")', 1);
+  await shot('309-instancja-menu-skrot-i-ustawienia');
+  await menuItem('Skrót na pulpicie').click();
+  await page.waitForTimeout(400);
+  if (!(await page.evaluate(() => window.__shortcut))) errors.push('Skrót na pulpicie: launcher nie dostał prośby o skrót');
+  await count('#toasts .toast', 1);
+  await shot('310-skrot-na-pulpicie');
+  await noToasts();
+  await page.locator('.inst-card', { hasText: 'Hammer' }).first().locator('.more').click();
+  await menuItem('Szybkie ustawienia gry').click();
+  await page.waitForTimeout(500);
+  await count('.go-key', 18);
+  await count('.go-key.changed', 1); // Sprint on R in the sample options.txt
+  await shot('311-szybkie-ustawienia');
+  await modalFits('Szybkie ustawienia gry');
+  await page.locator('.modal .modal-body').evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.locator('.go-key').first().click();
+  await page.waitForTimeout(150);
+  await count('.go-key.listening', 1);
+  await shot('312-szybkie-ustawienia-nowy-klawisz');
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(150);
+  await count('.go-key.listening', 0);
+  await count('.go-key.changed', 2);
+  await shot('313-szybkie-ustawienia-klawisz-zmieniony');
+  await modalFits('Szybkie ustawienia gry – klawisze');
+  await small('313b-szybkie-ustawienia-male-okno', () => modalFits('Szybkie ustawienia gry, małe okno'));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.locator('.modal-foot .btn.primary').click();
+  await page.waitForTimeout(400);
+  await count('.modal', 0);
+  const written = await page.evaluate(() => window.__optionsWritten);
+  if (written?.keys?.['key.forward'] !== 'key.keyboard.up') errors.push(`Szybkie ustawienia gry: zapisany klawisz „do przodu” to ${written?.keys?.['key.forward']}`);
+  await shot('314-szybkie-ustawienia-zapisane');
+  await noToasts();
+  // …and while that instance's game runs: everything locked, with the reason
+  await page.evaluate(() => window.__goRun('hammershop', true));
+  await page.waitForTimeout(300);
+  await page.locator('.inst-card', { hasText: 'Hammer' }).first().locator('.more').click();
+  await menuItem('Szybkie ustawienia gry').click();
+  await page.waitForTimeout(500);
+  await count('.modal .cloud-note.warn', 1);
+  await count('.modal-foot .btn.primary:disabled', 1);
+  await shot('315-szybkie-ustawienia-gra-dziala');
+  await modalFits('Szybkie ustawienia gry – gra działa');
+  await closeModal();
+  await page.evaluate(() => window.__goRun('hammershop', false));
+  await page.waitForTimeout(300);
+  await noToasts();
+
+  // Galeria → a screenshot → „Edytuj”: crop, a caption, the gold frame and badge – saved as a new file
+  await nav('Galeria');
+  await page.waitForTimeout(500);
+  await page.locator('.shot').first().click();
+  await page.waitForTimeout(300);
+  await page.locator('.lb-top button', { hasText: 'Edytuj' }).click();
+  await page.waitForTimeout(900);
+  await count('.se-stage.ready', 1);
+  await shot('316-edytor-zrzutu');
+  await modalFits('Edytor zrzutów');
+  await page.locator('.se-section .seg button', { hasText: '9:16' }).click();
+  await page.locator('.se-section input.input').fill('Zamek na wyspie');
+  await page.locator('.se-section.gold .switch').first().click();
+  await page.locator('.se-section.gold .switch').last().click();
+  await page.waitForTimeout(300);
+  await shot('317-edytor-9-16-napis-ramka');
+  await page.locator('.se-section .seg button', { hasText: '1:1' }).click();
+  await page.locator('.se-section select').selectOption('pixel');
+  await page.locator('.se-swatch.gold').click();
+  await page.waitForTimeout(200);
+  // the bottom-right corner dragged in: a smaller square
+  const before = await page.locator('.se-crop').boundingBox();
+  const corner = await page.locator('.se-handle.se').boundingBox();
+  await page.mouse.move(corner.x + 8, corner.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(corner.x - 80, corner.y - 40, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const after = await page.locator('.se-crop').boundingBox();
+  if (!(after.width < before.width - 20) || Math.abs(after.width - after.height) > 3) errors.push(`Edytor zrzutów: róg kadru 1:1 nie zmniejszył kwadratu (${Math.round(before.width)} → ${Math.round(after.width)}×${Math.round(after.height)})`);
+  await page.mouse.move(after.x + after.width / 2, after.y + after.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(after.x + after.width / 2 + 60, after.y + after.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  await shot('318-edytor-kwadrat-piksele-zloty');
+  await modalFits('Edytor zrzutów – kwadrat');
+  await small('318b-edytor-male-okno', () => modalFits('Edytor zrzutów, małe okno'));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(300);
+  await page.locator('.modal-foot .btn.primary').click();
+  await page.waitForTimeout(800);
+  await count('.modal', 0);
+  const saved = await page.evaluate(() => window.__savedEdit);
+  if (!saved?.png || !/-edytowany\.png$/.test(saved.file)) errors.push(`Edytor zrzutów: zapisany plik ${JSON.stringify(saved)}`);
+  await count('.lightbox', 1);
+  await shot('319-edytor-zapisany-w-podgladzie');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  if (!/-edytowany\.png$/.test((await page.locator('.shot').first().getAttribute('title')) ?? '')) errors.push('Edytor zrzutów: nowy plik nie jest pierwszy w Galerii');
+  await shot('320-galeria-z-edytowanym');
+  await noToasts();
+
+  // „Znajomy wszedł do gry” with the launcher in front: a toast with „Dołącz”
+  await page.evaluate(() => window.__emit('friends:started', { title: 'Ola gra teraz', body: 'Gra na skyblock.example.net. Kliknij, żeby dołączyć.', join: 'Ola' }));
+  await page.waitForTimeout(300);
+  await count('#toasts .toast', 1);
+  await shot('321-znajomy-gra-teraz');
+  await noToasts();
+  await page.setViewportSize({ width: 1240, height: 780 });
 
   /* ── Ustawienia → Język / Language: the other language applies at once; back again, every text is as it was ── */
   await nav('Ustawienia');

@@ -30,7 +30,7 @@ const { majorOf, javaMajorFor, detectJavaMajor } = require('./java');
 const { jvmArgs, effectivePreset, zgcSupported, initialMemory } = require('./jvm');
 const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
-const { listScreenshots, removeScreenshot, screenshotPath } = require('./gallery');
+const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
 const { loadHammerClient, syncHammerClient, plusPage } = require('./hammerclient');
 const { updateNotice, writeGameNotice } = require('./updatenotice');
 const serverList = require('./servers');
@@ -62,6 +62,10 @@ const playSummary = require('./playsummary');
 const { createUpdates, createUpdateWatch } = require('./updates');
 const versionMove = require('./versionmove');
 const { createScreenshotShare } = require('./screenshare');
+const { createLaptop } = require('./laptop');
+const gameOptions = require('./gameoptions');
+const { createImporter } = require('./importer');
+const { rememberServer } = require('./shortcuts');
 
 /**
  * `trash(path)` moves a file or folder to the system trash (Electron's shell.trashItem in main.js). Without it –
@@ -76,9 +80,10 @@ const { createScreenshotShare } = require('./screenshare');
  * `appVersion` is the running launcher's version (app.getVersion()). `updater` is electron-updater's autoUpdater
  * and `updateSupport` says whether this build can replace itself (selfupdate.js → updateSupport) – main.js loads
  * the updater only where it can; `updateLog(line)` writes the updater's log. Without them the launcher only
- * tells that a newer version exists.
+ * tells that a newer version exists. `onBattery()` says whether the computer runs on battery now (Electron's
+ * powerMonitor – „Tryb laptopa”); `importDirs` replaces the usual folders of the other launchers (importer.js) in tests.
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -238,6 +243,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (saved.autoUpdate !== before.autoUpdate) selfUpdate.refresh();
       // „Motyw świąteczny” switched: the window's icon follows at once (the hat on or off).
       if (saved.seasonTheme !== before.seasonTheme) emit('look:festive', seasonForGame() === 'christmas');
+      // „Tryb laptopa” switched off: the player's own graphics come back now in every instance that is not running.
+      if (before.laptopMode !== false && saved.laptopMode === false) laptopOff();
       return saved;
     },
   };
@@ -505,6 +512,32 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       .catch(() => null);
   }
 
+  /* ── „Tryb laptopa” (laptop.js) ── */
+  const laptop = createLaptop({ now });
+  /**
+   * Right before a game starts: on battery the lighter graphics for this session, on mains power (or with the switch
+   * off) the player's own values back. A short note says what happened. Never in the way of the start.
+   */
+  function laptopBefore(instance, s) {
+    let battery = false;
+    try {
+      battery = Boolean(onBattery());
+    } catch {
+      battery = false; // no power information on this system: as on mains power
+    }
+    const res = laptop.before(instance, { on: s.laptopMode !== false, battery });
+    if (res.note) emit('toast', { kind: 'info', text: res.note, ms: battery ? 9000 : 6000 });
+  }
+  /** The switch was turned off: every instance that is not running gets the player's own values back. */
+  function laptopOff() {
+    let restored = 0;
+    for (const instance of instances.list()) {
+      if (games.isRunning(instance.id) || busy.has(instance.id) || making.has(instance.id) || !laptop.has(instance)) continue;
+      if (laptop.restore(instance).restored.length) restored += 1;
+    }
+    if (restored) emit('toast', { kind: 'ok', text: 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.' });
+  }
+
   async function launch(instanceId, { join, server, world, benchmark = null } = {}) {
     let instance = complete(need(instanceId));
     // „Wymagana aktualizacja”: the shop no longer supports this version – only what it said just now counts.
@@ -598,6 +631,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         lastSummary = null;
         emit('play:summary', null);
       }
+      // „Tryb laptopa”: not for an FPS test – it measures the player's own settings.
+      if (!benchmark) laptopBefore(instance, s);
       let child = null;
       try {
         child = await games.start({ instance, options, priority: priorityFor(instance, s), benchmark: Boolean(benchmark), onExit: () => presence?.clear() });
@@ -606,8 +641,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         throw err;
       }
       if (benchmark) return { ok: true, memoryMb: options.maxMemory, versionId: prepared.versionId, worldOpened: true, benchmark: true };
-      if (joinAddress) gameServers.set(instance.id, joinAddress);
-      else gameServers.delete(instance.id);
+      if (joinAddress) {
+        gameServers.set(instance.id, joinAddress);
+        // The Jump List's „Dołącz” (shortcuts.js): the servers joined last.
+        store.set({ recentServers: rememberServer(store.get().recentServers, { instance: instance.id, address: joinAddress, at: now() }) });
+      } else gameServers.delete(instance.id);
       const invite = await community.inviteSoon(300).catch(() => null); // the game runs already – Discord's card does not wait for the site
       // Discord's card: our Discord and the launcher's website (hammerclient.com); the shop only when there is no website.
       const site = /^https:\/\//.test(config.website ?? '') ? { label: 'Strona HammerClient', url: config.website } : config.shopUrl && { label: `Sklep ${config.brand ?? 'HammerShop'}`.slice(0, 32), url: config.shopUrl };
@@ -991,6 +1029,58 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     installFile: (file, opts = {}) => installModpack((hooks) => modpacks.installFile(file, { ...opts, ...hooks }), opts.onProgress),
     installFromModrinth: (what, opts = {}) => installModpack((hooks) => modpacks.installFromModrinth(what, { ...opts, ...hooks }), opts.onProgress),
   };
+
+  /* ── Import z innych launcherów (importer.js) ── */
+  const importer = createImporter({ instances, versionsApi, ...(importDirs ? { dirs: importDirs } : {}) });
+  /**
+   * An instance of CurseForge, Prism or MultiMC becomes a Hammer instance: on the list at once („Kopiowanie…”, the
+   * bar on its card and in the sidebar) like „Duplikuj”, complete when every file is in. Resolves with
+   * { instance, notes, files, bytes }.
+   */
+  async function importInstance(token, { hammerClient = true } = {}) {
+    const what = importer.peek(token);
+    const where = { scope: 'copy' }; // the new instance's id joins it once the instance exists
+    let madeId = null;
+    try {
+      return await withProgress(
+        `Import instancji „${what?.name ?? ''}”`,
+        (onProgress) =>
+          importer.install(token, {
+            hammerClient,
+            onProgress,
+            onCreated: (created) => {
+              madeId = created.id;
+              making.set(created.id, 'copy');
+              where.instanceId = created.id;
+              emit('instances:changed', { instanceId: created.id });
+              onProgress({ done: 0, total: 0 });
+            },
+          }),
+        where,
+      );
+    } finally {
+      if (madeId) {
+        making.delete(madeId);
+        emit('instances:changed', { instanceId: madeId });
+      }
+    }
+  }
+
+  /* ── „Szybkie ustawienia gry” (gameoptions.js) ── */
+  /** What the dialog shows: the game's numbers and bindings, and whether the game runs (then nothing can be saved). */
+  function readQuickOptions(id) {
+    const instance = complete(need(id));
+    const quick = gameOptions.readQuick(gameOptions.readOptionsFile(instance.dir), { mcVersion: instance.mcVersion });
+    return { ...quick, running: games.isRunning(instance.id) || busy.has(instance.id), mcVersion: instance.mcVersion };
+  }
+  /** Saves what the player changed – never under a running game: it writes its own options.txt when it closes. */
+  function writeQuickOptions(id, input) {
+    const instance = idle(id, 'gra zapisuje swoje ustawienia przy zamknięciu i nadpisałaby te zmiany');
+    const current = gameOptions.readQuick(gameOptions.readOptionsFile(instance.dir), { mcVersion: instance.mcVersion });
+    const values = gameOptions.quickValues(gameOptions.changedQuick(current, input ?? {}), { legacy: current.legacyKeys, mcVersion: instance.mcVersion });
+    if (Object.keys(values).length) gameOptions.writeOptionsFile(instance.dir, values);
+    return { ...readQuickOptions(instance.id), changed: Object.keys(values).length };
+  }
 
   /**
    * Runs a long task with a progress bar in the sidebar ('task:progress', a few events per second at most).
@@ -1707,6 +1797,12 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     },
     /** A change that the game – running, or still being prepared – or a world backup would trip over is refused. */
     whenIdle: (id, what) => idle(id, what),
+    /** Import z innych launcherów: the usual folders, a folder the player picked, and the import of one instance. */
+    importer: { scan: () => importer.scan(), read: (dir) => importer.read(dir), install: (token, opts) => importInstance(String(token ?? ''), { hammerClient: opts?.hammerClient !== false }) },
+    /** „Szybkie ustawienia gry”: options.txt of an instance without starting the game. */
+    gameOptions: { read: readQuickOptions, write: writeQuickOptions },
+    /** „Tryb laptopa”: whether an instance has the player's values put aside for a battery session. */
+    laptop: { has: (id) => laptop.has(need(id)) },
     modrinth,
     content,
     /** Modpacks: the instance being installed is marked until it is complete – see installModpack. */
@@ -1822,6 +1918,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       list: (instanceId) => listScreenshots(instances, instanceId ? [need(instanceId)] : instances.list()),
       remove: (instanceId, file) => removeScreenshot(need(instanceId), file),
       file: (instanceId, file) => screenshotPath(need(instanceId), file),
+      /** Edytor zrzutów: the bytes of a screenshot, and the edited picture saved as a new PNG next to it. */
+      read: (instanceId, file) => readScreenshot(need(instanceId), file),
+      saveEdit: (instanceId, file, bytes) => saveEdited(need(instanceId), file, bytes),
       /** „Udostępnij link”: { available, hours, service, ask } – without `available` the button is not shown. */
       shareInfo: () => screenShare.info(),
       /** Uploads one screenshot of an instance to the configured host: { url, hours, expiresAt }. Needs the player's yes. */
