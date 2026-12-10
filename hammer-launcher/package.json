@@ -1,7 +1,7 @@
 {
   "name": "hammer-launcher",
   "productName": "Hammer Launcher",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Hammer Launcher – launcher Minecrafta z Hammer Client. Pomoc i kontakt: hammerclient.com",
   "main": "src/main/main.js",
   "author": {

@@ -11,11 +11,13 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.3**, not published yet – the owner
-  publishes it himself in a few days, after more changes; the version stays 1.0.3 until then; the BETA badge comes
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.4**, not published yet – nothing new
+  in it so far; the owner publishes it himself; the version stays 1.0.4 until then; the BETA badge comes
   from `launcher.config.json` `channel: beta`, the version number itself stays plain). He wants new launcher versions
-  rarely (about once a week, not every day): launcher fixes wait on the branch for the next version. Waiting in
-  **1.0.3**: the emote key reads „Emotki” / „Emotes” in the Hammer panel instead of „key.emotes” (132145f); more
+  rarely (about once a week, not every day): launcher fixes wait on the branch for the next version. A version number
+  that is already published cannot be published again (Hammer AI then says „Na serwerze nie czeka żaden nowy
+  instalator”) – after each publication move the branch to the next number. Published **1.0.3 BETA** (10 December,
+  the eacedbd build): the emote key reads „Emotki” / „Emotes” in the Hammer panel instead of „key.emotes” (132145f); more
   Hammer+ cosmetics (11 hats, 5 wings, 5 halo styles, 5 pets) in columns of two tiles that scroll inside themselves on
   the Skórka page; emotes – 3 free for everyone (Tak, Nie, Nie wiem) and 21 for Hammer+ on a paged wheel; the cape
   designer „Kreator peleryny” (Hammer+: pattern, colours, emblem, trim – a short code every Hammer Client draws the same
@@ -23,7 +25,7 @@ AI panel („Jarvis”) begins with nothing else.
   not finished it yet (`tutorialDone`); the 💎 Hammer+ Discord role follows the code in the launcher (the launcher reports
   the code with the Discord app's account – `PUT /api/launcher/plus/holder`, removed → `DELETE /api/launcher/plus`; the
   bot gives the role for as long as the code runs, forever for a forever code, and takes it away when the code is
-  removed or not reported for 30 days – the bot side works after „Wdróż”, the launcher side comes with 1.0.3); **Hammer Client 2.6.0** (was 2.5.2) on the Minecraft 26.4 release (was
+  removed or not reported for 30 days – the bot side works after „Wdróż”, the launcher side is in 1.0.3); **Hammer Client 2.6.0** (was 2.5.2) on the Minecraft 26.4 release (was
   26.4-rc-1; Fabric API 0.169.2+26.4, no code changes), its „Co nowego” lists the designer, emotes, hats / halos and
   26.4 (and „Nowe: Hitboxy, Auto sprint i Auto chodzenie (Y)”); 2.6.0 also brings **Auto sprint** (always sprint
   forward, no Ctrl) and **Auto chodzenie** (Y starts / stops, S stops too, optional sprint while walking, a HUD note) –
