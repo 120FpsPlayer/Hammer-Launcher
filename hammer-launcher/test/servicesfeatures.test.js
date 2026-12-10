@@ -15,7 +15,7 @@ const { tmpDir } = require('./helpers');
 
 const GRACZ = { id: 'acc', name: 'Gracz', uuid: '0123456789abcdef0123456789abcdef' };
 
-function launcher({ battery = false, importDirs = [] } = {}) {
+function launcher({ battery = false, importDirs = [], onEmit = null } = {}) {
   const power = { battery };
   const events = [];
   const games = [];
@@ -23,7 +23,10 @@ function launcher({ battery = false, importDirs = [] } = {}) {
     root: tmpDir(),
     config: { server: { address: '' } },
     accounts: { list: () => [GRACZ], launchAuth: async () => ({ ...GRACZ, accessToken: 'token' }) },
-    emit: (channel, payload) => events.push({ channel, payload }),
+    emit: (channel, payload) => {
+      events.push({ channel, payload });
+      onEmit?.(channel, payload);
+    },
     fetchFn: async () => Promise.reject(new Error('offline')),
     prepareFn: async () => ({ versionId: '1.21.1', javaPath: '/java/bin/java', javaMajor: 21 }),
     launchFn: async () => {
@@ -115,15 +118,19 @@ test('Import z innych launcherów: the new instance is on the list at once, mark
   fs.writeFileSync(path.join(prism, 'instance.cfg'), '[General]\nname=Fabric z Prisma\n');
   fs.writeFileSync(path.join(prism, 'mmc-pack.json'), JSON.stringify({ components: [{ uid: 'net.minecraft', version: '1.21.1' }, { uid: 'net.fabricmc.fabric-loader', version: '0.16.9' }] }));
   fs.writeFileSync(path.join(prism, '.minecraft', 'mods', 'sodium.jar'), 'jar');
-  const { services, events } = launcher({ importDirs: [{ kind: 'prism', dir: path.join(dir, 'instances') }] });
+  // the instance exists (marked) while its files are copied – looked at the moment the window hears about it
+  let seenPending = null;
+  let look = () => null;
+  const { services, events } = launcher({
+    importDirs: [{ kind: 'prism', dir: path.join(dir, 'instances') }],
+    onEmit: (channel) => {
+      if (channel === 'instances:changed' && seenPending === null) seenPending = look();
+    },
+  });
+  look = () => services.instances.list().find((i) => i.name === 'Fabric z Prisma')?.pending ?? null;
   const [found] = await services.importer.scan();
   assert.equal(found.name, 'Fabric z Prisma');
-  let seenPending = null;
-  const pending = services.importer.install(found.token);
-  // the instance exists (marked) while its files are copied
-  await new Promise((r) => setTimeout(r, 0));
-  seenPending = services.instances.list().find((i) => i.name === 'Fabric z Prisma')?.pending ?? null;
-  const res = await pending;
+  const res = await services.importer.install(found.token);
   assert.equal(seenPending, 'copy');
   assert.equal(res.instance.loader, 'fabric');
   assert.equal(services.instances.list().find((i) => i.id === res.instance.id).pending, undefined);
