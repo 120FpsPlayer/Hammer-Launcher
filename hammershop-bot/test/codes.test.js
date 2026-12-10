@@ -494,6 +494,30 @@ const fs = require('node:fs');
 const path = require('node:path');
 const PHOTO = path.join(__dirname, '..', 'web', 'public', 'assets', 'hammershop-games.jpg'); // a real 1024×1024 JPEG
 
+/** A PNG written here (zlib, no filters): { w, h, depth, color, palette?, row(y) → the row's bytes }. */
+function makePng({ w, h, depth, color, palette, row }) {
+  const zlib = require('node:zlib');
+  const table = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = table[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc(body), body.length + 4);
+    return out;
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = depth; ihdr[9] = color;
+  const rows = Array.from({ length: h }, (_, y) => Buffer.concat([Buffer.from([0]), row(y)]));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), ...(palette ? [chunk('PLTE', Buffer.from(palette))] : []),
+    chunk('IDAT', zlib.deflateSync(Buffer.concat(rows), { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
+// A ready 1024×512 cape texture that is tiny as a file (4 colours, 2 bits a pixel) but several hundred KB once a
+// browser writes it again as RGBA – the panel must send the file itself.
+let seed = 7;
+const READY_SMALL = makePng({ w: 1024, h: 512, depth: 2, color: 3, palette: [20, 12, 6, 255, 196, 0, 120, 40, 10, 250, 240, 200], row: () => Buffer.from(Array.from({ length: 256 }, () => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24)) });
+// …and one that is over 256 KB either way (noise) – it goes at a smaller size with the same layout.
+const READY_NOISE = makePng({ w: 1024, h: 512, depth: 8, color: 6, row: () => { const b = require('node:crypto').randomBytes(4096); for (let i = 3; i < b.length; i += 4) b[i] = 255; return b; } });
+
 test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and a cape from a photo; the Hammer+ window takes a creator link', { skip: !pw && 'Playwright is not installed' }, async () => {
   const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
   const shots = process.env.HS_SHOTS;
@@ -567,6 +591,22 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('#item-list .title', { hasText: `Peleryna ${w}` }).waitFor();
       const made = codes.itemByCode(`FOTO${w}`);
       assert.deepEqual([made.type, made.og, made.maxPeople, made.picture.width], ['cape', true, 50, 256]);
+      // A ready cape texture („To już gotowa tekstura”): sent as the very file when the browser would write it bigger
+      // than 256 KB; one too detailed either way goes at a smaller size – it is never refused.
+      for (const [name, buffer, check] of [
+        ['Gotowa', READY_SMALL, (item) => assert.deepEqual([item.picture.width, item.picture.hash], [1024, require('node:crypto').createHash('sha256').update(READY_SMALL).digest('hex').slice(0, 16)], 'the file as it is')],
+        ['Szum', READY_NOISE, (item) => assert.ok(item.picture.width < 1024 && item.picture.width % 64 === 0 && item.picture.width === item.picture.height * 2, `a smaller texture with the layout kept (${item.picture.width}×${item.picture.height})`)],
+      ]) {
+        await page.locator('#item-name').fill(`${name} ${w}`);
+        await page.locator('#item-code').fill(`${name.toUpperCase()}${w}`);
+        await page.locator('#item-ready').check();
+        await page.locator('#item-file').setInputFiles({ name: `${name}.png`, mimeType: 'image/png', buffer });
+        await page.waitForFunction(() => (!document.getElementById('item-texture').hidden && !document.getElementById('item-save').disabled) || !document.getElementById('item-error').hidden);
+        assert.equal(await page.locator('#item-error').isVisible(), false, await page.locator('#item-error').textContent());
+        await page.locator('#item-save').click();
+        await page.locator('#item-list .title', { hasText: `${name} ${w}` }).waitFor();
+        check(codes.itemByCode(`${name.toUpperCase()}${w}`));
+      }
       // The other kinds: a hat from Hammer+.
       await page.locator('.ann-kind', { hasText: 'Dodatek z Hammer+' }).click();
       assert.deepEqual([await page.locator('#item-picture-block').isVisible(), await page.locator('#item-ref-block').isVisible()], [false, true]);

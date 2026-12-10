@@ -1395,6 +1395,7 @@
       k.itemEditing = null;
       k.upload = null;
       k.source = null;
+      k.sourceFile = null;
       $('item-form').reset();
       pick('item-type', 'cape');
       document.querySelectorAll('input[name="item-type"]').forEach(function (r) { r.disabled = false; });
@@ -1537,6 +1538,42 @@
       c.getContext('2d').drawImage(img, 0, 0);
       return c;
     }
+    var PICTURE_LIMIT = 256 * 1024; // what the server takes (src/web/codes.js – PICTURE_LIMIT)
+    /**
+     * A ready texture (a cape texture or a skin) within the limit: the browser's own PNG of it first (it drops what the
+     * file carried besides the picture); when that is bigger than the file itself – the browser packs PNGs looser than
+     * most programs – the file as it is; a cape still too big goes at a smaller size with the same layout (512×256 …),
+     * so it is never refused. → { blob, canvas, shrunk }
+     */
+    function readyTexture(t) {
+      var canvas = asCanvas(k.source);
+      return toPng(canvas).then(function (blob) {
+        if (blob.size <= PICTURE_LIMIT) return { blob: blob, canvas: canvas };
+        var file = k.sourceFile;
+        if (file && file.size <= PICTURE_LIMIT && file.type === 'image/png') return { blob: file, canvas: canvas };
+        return t === 'cape' ? smaller(canvas) : { blob: blob, canvas: canvas }; // a skin is 64×64 – the server says what is wrong
+      });
+      function smaller(src) {
+        var w = [512, 256, 128, 64].filter(function (x) { return x < src.width; })[0];
+        if (!w) return toPng(src).then(function (b) { return { blob: b, canvas: src, shrunk: true }; });
+        var c = document.createElement('canvas');
+        c.width = w; c.height = w / 2;
+        var g = c.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(src, 0, 0, c.width, c.height);
+        return toPng(c).then(function (b) { return b.size <= PICTURE_LIMIT || w <= 64 ? { blob: b, canvas: c, shrunk: true } : smaller(c); });
+      }
+    }
+    function sendPicture(t, blob) {
+      return fetch('/api/admin/codes/picture?type=' + t, { method: 'PUT', credentials: 'same-origin', headers: { accept: 'application/json', 'content-type': 'image/png', 'x-hs-tab': TAB, 'x-hs-from': 'panel' }, body: blob }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (res.status === 401) signedOut();
+          if (!res.ok) throw new Error(data.error || 'Nie udało się wgrać obrazka.');
+          k.upload = data.upload;
+          return data;
+        });
+      });
+    }
     /** Makes the texture from the chosen file (and the quality) and sends it; k.upload holds the server's token. */
     function prepare() {
       if (!k.source) return Promise.resolve();
@@ -1545,23 +1582,26 @@
       k.uploading = true;
       $('item-save').disabled = true;
       say('item-error', '');
-      var tries = ready ? [0] : [Number($('item-quality').value), 256, 128, 64].filter(function (q, i, a) { return a.indexOf(q) === i && q <= Number($('item-quality').value); });
+      var tries = [Number($('item-quality').value), 256, 128, 64].filter(function (q, i, a) { return a.indexOf(q) === i && q <= Number($('item-quality').value); });
       function attempt(i) {
-        var canvas = ready ? asCanvas(k.source) : capeFrom(k.source, tries[i] / 64);
+        var canvas = capeFrom(k.source, tries[i] / 64);
         showTexture(canvas, t);
         return toPng(canvas).then(function (blob) {
-          if (blob.size > 256 * 1024 && !ready && i + 1 < tries.length) return attempt(i + 1); // too detailed for 256 KB – a smaller texture
-          return fetch('/api/admin/codes/picture?type=' + t, { method: 'PUT', credentials: 'same-origin', headers: { accept: 'application/json', 'content-type': 'image/png', 'x-hs-tab': TAB, 'x-hs-from': 'panel' }, body: blob }).then(function (res) {
-            return res.json().catch(function () { return {}; }).then(function (data) {
-              if (res.status === 401) signedOut();
-              if (!res.ok) throw new Error(data.error || 'Nie udało się wgrać obrazka.');
-              k.upload = data.upload;
-              if (!ready && tries[i] !== Number($('item-quality').value)) toast('Obrazek ma dużo szczegółów – tekstura jest ' + data.width + '×' + data.height + ', żeby zmieściła się w 256 KB.');
-            });
+          if (blob.size > PICTURE_LIMIT && i + 1 < tries.length) return attempt(i + 1); // too detailed for 256 KB – a smaller texture
+          return sendPicture(t, blob).then(function (data) {
+            if (tries[i] !== Number($('item-quality').value)) toast('Obrazek ma dużo szczegółów – tekstura jest ' + data.width + '×' + data.height + ', żeby zmieściła się w 256 KB.');
           });
         });
       }
-      return attempt(0).then(function () { k.uploading = false; $('item-save').disabled = false; }, function (err) {
+      var job = ready
+        ? readyTexture(t).then(function (r) {
+          showTexture(r.canvas, t);
+          return sendPicture(t, r.blob).then(function (data) {
+            if (r.shrunk) toast('Tekstura ma dużo szczegółów – wgrana jako ' + data.width + '×' + data.height + ', żeby zmieściła się w 256 KB.');
+          });
+        })
+        : attempt(0);
+      return job.then(function () { k.uploading = false; $('item-save').disabled = false; }, function (err) {
         k.uploading = false;
         $('item-save').disabled = false;
         k.upload = null;
@@ -1575,14 +1615,14 @@
       // read as a data: address – the page's rules (CSP) allow pictures from data:, not from blob:
       var reader = new FileReader();
       reader.onload = function () {
-        loadImage(reader.result).then(function (img) { k.source = img; return prepare(); }, function (err) { say('item-error', err.message); $('item-file').value = ''; });
+        loadImage(reader.result).then(function (img) { k.source = img; k.sourceFile = file; return prepare(); }, function (err) { say('item-error', err.message); $('item-file').value = ''; });
       };
       reader.onerror = function () { say('item-error', 'Nie udało się odczytać pliku – spróbuj jeszcze raz.'); };
       reader.readAsDataURL(file);
     });
     $('item-quality').addEventListener('change', function () { prepare(); });
     $('item-ready').addEventListener('change', function () { itemBlocks(); prepare(); });
-    document.querySelectorAll('input[name="item-type"]').forEach(function (r) { r.addEventListener('change', function () { k.upload = null; k.source = null; $('item-file').value = ''; clearPreview(); itemBlocks(); }); });
+    document.querySelectorAll('input[name="item-type"]').forEach(function (r) { r.addEventListener('change', function () { k.upload = null; k.source = null; k.sourceFile = null; $('item-file').value = ''; clearPreview(); itemBlocks(); }); });
     $('item-slot').addEventListener('change', function () { refOptions(); });
     $('item-code').addEventListener('input', function () { var c = codeOnly($('item-code').value); if (c !== $('item-code').value) $('item-code').value = c; });
     $('item-random').addEventListener('click', function () { $('item-code').value = randomCode(); });
