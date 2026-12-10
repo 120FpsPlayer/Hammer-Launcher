@@ -28,6 +28,8 @@ function fakeShop() {
   shop.fetch = async (url, init = {}) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
     shop.calls.push({ url: String(url), method: init.method ?? 'GET', code: init.headers?.authorization ?? null, body });
+    if (String(url) === `${BASE}/session`) return new Response(JSON.stringify({ session: `HL1.${Buffer.from(JSON.stringify({ mc: GRACZ.id, n: 1 })).toString('base64url')}.${'s'.repeat(43)}`, mc: GRACZ.id, name: GRACZ.name, until: Date.now() + 86_400_000 }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (String(url) === `${BASE}/gallery`) return new Response(JSON.stringify({ id: 'g_0123456789ab' }), { status: 200, headers: { 'content-type': 'application/json' } });
     if (String(url) === `${BASE}/cape`) return new Response(JSON.stringify({ cape: body.cape, ...(body.cosmetics !== undefined && { cosmetics: body.cosmetics }) }), { status: 200, headers: { 'content-type': 'application/json' } });
     return new Response(JSON.stringify({ error: 'nie ma' }), { status: 404, headers: { 'content-type': 'application/json' } });
   };
@@ -36,7 +38,7 @@ function fakeShop() {
   return shop;
 }
 
-function setup({ plus = false } = {}) {
+function setup({ plus = false, copyImage = null } = {}) {
   const keys = plusKeys();
   const shop = fakeShop();
   const clientDir = tmpDir('hc');
@@ -51,6 +53,7 @@ function setup({ plus = false } = {}) {
     clientDir,
     prepareFn: async () => ({ versionId: 'fabric-loader-0.16.10-1.21.1', javaPath: '/java/bin/java', javaMajor: 21 }),
     launchFn: async () => (child = fakeChild()),
+    copyImage,
   });
   const code = keys.code({ mc: GRACZ.id });
   if (plus) s.plus.activate(code);
@@ -62,7 +65,7 @@ function setup({ plus = false } = {}) {
     child.emit('exit', 0, null);
     await s.afterSessions();
   };
-  return { s, shop, code, launcherFile, play };
+  return { s, shop, code, launcherFile, play, instance, child: () => child };
 }
 
 const look = (state) => ({ wings: state.wings, halo: state.halo, hat: state.hat, pet: state.pet });
@@ -128,6 +131,14 @@ test('settings: the cosmetics are Hammer+ (only switching them on) and only ids 
   assert.deepEqual([wrong.cosmeticWings, wrong.cosmeticHalo, wrong.cosmeticHat, wrong.cosmeticPet], ['dragon', false, 'tophat', 'bee']);
   assert.equal(sanitize({ cosmeticPet: 5 }, next).cosmeticPet, 'bee');
   assert.equal(sanitize({ cosmeticPet: '' }, next).cosmeticPet, '');
+  // the trail: Hammer+, only the five that exist
+  assert.equal(base.cosmeticTrail, '');
+  const trail = sanitize({ cosmeticTrail: 'rainbow' }, base);
+  assert.equal(trail.cosmeticTrail, 'rainbow');
+  assert.deepEqual(plusOnly(base, trail), ['Dodatki na postać']);
+  assert.deepEqual(plusOnly(trail, base), []);
+  assert.equal(sanitize({ cosmeticTrail: 'fox' }, trail).cosmeticTrail, 'rainbow');
+  assert.equal(sanitize({ cosmeticTrail: '' }, trail).cosmeticTrail, '');
 });
 
 test('without Hammer+: the Dodatki are visible but locked – putting one on is refused, nothing reaches the game or the shop', async () => {
@@ -235,4 +246,60 @@ test('the pet (Hammer+): one of five follows the player – the game gets cosmet
   assert.deepEqual(shop.last().body, { cape: null, cosmetics: null });
   await play();
   assert.equal(launcherFile().cosmetics, undefined);
+});
+
+test('the trail (Hammer+): particles behind the walking player – the game gets cosmetics.trail, the shop shows it to others', async () => {
+  const locked = setup();
+  await assert.rejects(locked.s.plus.setCosmetic('trail', 'rainbow'), /Dodatki na postać/, 'no trail without Hammer+');
+  assert.equal(locked.s.plus.cosmetics().trail, '');
+
+  const { s, shop, play, launcherFile } = setup({ plus: true });
+  let res = await s.plus.setCosmetic('trail', 'rainbow');
+  assert.deepEqual([res.trail, res.shared], ['rainbow', true]);
+  assert.deepEqual(shop.last().body, { cape: null, cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: 'rainbow' } });
+  assert.equal(s.settings.get().cosmeticTrail, 'rainbow');
+  await play();
+  assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', trail: 'rainbow' });
+  for (const trail of TRAILS) assert.equal((await s.plus.setCosmetic('trail', trail)).trail, trail);
+  await assert.rejects(s.plus.setCosmetic('trail', 'fox'), /Nie ma takiego dodatku/);
+  await assert.rejects(s.plus.setCosmetic('pet', 'rainbow'), /Nie ma takiego dodatku/);
+  // Hammer+ ends: no trail in the game, the pick is kept for the next code
+  s.plus.remove();
+  assert.equal(s.plus.cosmetics().trail, '');
+  await play();
+  assert.equal(launcherFile().cosmetics, undefined);
+  assert.equal(s.settings.get().cosmeticTrail, 'rainbow');
+  res = await s.plus.setCosmetic('trail', '');
+  assert.equal(res.trail, '', 'taking it off always works');
+});
+
+test('„Kopiuj obrazek” in the game\'s chat: while the game runs the launcher copies the screenshot, after it closes nobody answers', async () => {
+  const copied = [];
+  const { s, shop, instance, child } = setup({ copyImage: async (file) => copied.push(file) });
+  await s.launch(instance.id);
+  const shots = path.join(instance.dir, 'screenshots');
+  fs.mkdirSync(shots, { recursive: true });
+  fs.writeFileSync(path.join(shots, '2026-12-10_12.00.00.png'), 'png');
+  const request = path.join(instance.dir, 'config', 'hammerclient-share.json');
+  const answer = path.join(instance.dir, 'config', 'hammerclient-share-done.json');
+  fs.writeFileSync(request, JSON.stringify({ id: 'a1', action: 'copy', file: path.join(shots, '2026-12-10_12.00.00.png'), at: Date.now() }));
+  const deadline = Date.now() + 4000;
+  while (!fs.existsSync(answer) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(JSON.parse(fs.readFileSync(answer, 'utf8')), { id: 'a1', ok: true });
+  assert.deepEqual(copied, [path.join(shots, '2026-12-10_12.00.00.png')]);
+  // „Wyślij do galerii”: the picture goes to Galeria graczy under a plain title
+  fs.rmSync(answer);
+  fs.writeFileSync(request, JSON.stringify({ id: 'b2', action: 'gallery', file: path.join(shots, '2026-12-10_12.00.00.png'), at: Date.now() }));
+  while (!fs.existsSync(answer) && Date.now() < deadline + 4000) await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(JSON.parse(fs.readFileSync(answer, 'utf8')), { id: 'b2', ok: true });
+  const sent = shop.calls.find((c) => c.url === `${BASE}/gallery`);
+  assert.deepEqual([sent.method, sent.body.title, Buffer.from(sent.body.image, 'base64').toString()], ['POST', 'Zrzut z gry', 'png']);
+
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+  fs.rmSync(answer);
+  fs.writeFileSync(request, JSON.stringify({ id: 'a2', action: 'copy', file: path.join(shots, '2026-12-10_12.00.00.png'), at: Date.now() }));
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(fs.existsSync(answer), false, 'the game is closed – the launcher stopped looking');
+  assert.equal(copied.length, 1);
 });

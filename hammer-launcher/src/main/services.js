@@ -33,6 +33,7 @@ const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
 const { loadHammerClient, syncHammerClient, plusPage } = require('./hammerclient');
 const { updateNotice, writeGameNotice } = require('./updatenotice');
+const gameShare = require('./gameshare');
 const serverList = require('./servers');
 const worldSaves = require('./worlds');
 const diskCleanup = require('./cleanup');
@@ -83,7 +84,7 @@ const { rememberServer } = require('./shortcuts');
  * tells that a newer version exists. `onBattery()` says whether the computer runs on battery now (Electron's
  * powerMonitor – „Tryb laptopa”); `importDirs` replaces the usual folders of the other launchers (importer.js) in tests.
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -379,7 +380,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   games.on('state', () => selfUpdate.refresh()); // „Uruchom ponownie i zaktualizuj” is off while a game runs
   // Friends see „w grze” / „w launcherze” at once, not a minute later.
   games.on('state', (e) => {
-    if (e.state === 'exited' || e.state === 'crashed') gameServers.delete(e.instanceId);
+    if (e.state === 'exited' || e.state === 'crashed') {
+      gameServers.delete(e.instanceId);
+      stopShare(e.instanceId);
+    }
     if (e.state === 'running' || e.state === 'exited' || e.state === 'crashed') social.friends.beat();
   });
   // A game ended. An FPS test is not a game session: it leaves its result and nothing else. After every real
@@ -641,6 +645,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         throw err;
       }
       if (benchmark) return { ok: true, memoryMb: options.maxMemory, versionId: prepared.versionId, worldOpened: true, benchmark: true };
+      if (clientActive) startShare(instance);
       if (joinAddress) {
         gameServers.set(instance.id, joinAddress);
         // The Jump List's „Dołącz” (shortcuts.js): the servers joined last.
@@ -1584,31 +1589,32 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { ...capeState(), ...(await shareCape()) };
   }
 
-  /* ── Dodatki na postać: wings, a halo, a hat and a pet Hammer Client draws on / by the player (Hammer+), next to the capes ── */
+  /* ── Dodatki na postać: wings, a halo, a hat, a pet and a trail Hammer Client draws on / by the player (Hammer+), next to the capes ── */
   const cosmeticList = loadCosmetics();
-  const NO_LOOK = Object.freeze({ wings: '', halo: '', hat: '', pet: '' });
+  const NO_LOOK = Object.freeze({ wings: '', halo: '', hat: '', pet: '', trail: '' });
   /** What the player picked – kept while Hammer+ is off, so it comes back with Hammer+. The halo: on / off and which one. */
   function pickedCosmetics() {
     const s = settings.get();
-    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo ? s.cosmeticHaloStyle || 'halo' : '', hat: s.cosmeticHat, pet: s.cosmeticPet }, cosmeticList);
+    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo ? s.cosmeticHaloStyle || 'halo' : '', hat: s.cosmeticHat, pet: s.cosmeticPet, trail: s.cosmeticTrail }, cosmeticList);
   }
   /** What the game draws and other players see: the pick while Hammer+ is active; without it what codes unlocked. */
   function wornCosmetics() {
     const picked = pickedCosmetics();
     if (plus.status().active) return picked;
     const open = codeItems.unlocked();
-    const keep = (slot) => (picked[slot] && open[slot].includes(picked[slot]) ? picked[slot] : '');
+    // a trail is Hammer+ only – no code hands one out
+    const keep = (slot) => (picked[slot] && (open[slot] ?? []).includes(picked[slot]) ? picked[slot] : '');
     return { ...NO_LOOK, wings: keep('wings'), halo: keep('halo'), hat: keep('hat'), pet: keep('pet') };
   }
   /**
-   * Everything the Dodatki card shows: { items: [{ id, slot, name }], wings, halo, hat, pet, plus, owned } – owned: the
+   * Everything the Dodatki card shows: { items: [{ id, slot, name }], wings, halo, hat, pet, trail, plus, owned } – owned: the
    * ids a code unlocked per slot (Przedmioty na kod), worn without Hammer+.
    */
   function cosmeticState() {
     const open = codeItems.unlocked();
     return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active, owned: { wings: open.wings, halo: open.halo, hat: open.hat, pet: open.pet } };
   }
-  /** Puts one on or takes it off: a slot ('wings' / 'halo' / 'hat' / 'pet') with an id ('' or null = none; for the halo also true / false – the golden one). */
+  /** Puts one on or takes it off: a slot ('wings' / 'halo' / 'hat' / 'pet' / 'trail') with an id ('' or null = none; for the halo also true / false – the golden one). */
   async function setCosmetic(slot, value) {
     if (!COSMETIC_SLOTS.includes(slot)) throw new Error('Nie ma takiego miejsca na dodatek.');
     const next = slot === 'halo' && typeof value === 'boolean' ? (value ? 'halo' : '') : value == null ? '' : String(value);
@@ -1724,6 +1730,28 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const game = instance ? `${instance.name} – Minecraft ${instance.mcVersion}${instance.loader !== 'vanilla' ? ` ${LOADER_NAMES[instance.loader] ?? instance.loader}` : ''}` : '';
     return social.report({ text: input.text, kind: input.kind, discord: store.get().reportDiscord, version: appVersion, game, system: reportSystem(), logs });
   }
+  /*
+   * „Zrzut → link w grze” (gameshare.js): while a game with Hammer Client runs, its chat buttons under „Zrzut zapisany”
+   * copy the picture to the clipboard or send it to Galeria graczy – the same jobs as the launcher's Galeria tab.
+   */
+  const shareWatchers = new Map();
+  function startShare(instance) {
+    stopShare(instance.id);
+    const copy = async (file) => {
+      if (!copyImage) throw new Error('kopiowanie obrazków nie działa w tej wersji launchera');
+      await copyImage(file);
+    };
+    // the gallery wants a title: a plain one – the player can see the picture in the Galeria tab, the moderators approve it
+    const upload = async (name) => {
+      await uploadPicture(instance.id, name, { title: 'Zrzut z gry' });
+    };
+    shareWatchers.set(instance.id, gameShare.watch(instance.dir, { copy, upload }));
+  }
+  function stopShare(instanceId) {
+    shareWatchers.get(instanceId)?.();
+    shareWatchers.delete(instanceId);
+  }
+
   /** A screenshot for Galeria graczy: made a JPEG of at most 2560×1440 (a PNG from a 4K screen is too big) and sent. */
   async function uploadPicture(instanceId, file, opts = {}) {
     let bytes = fs.readFileSync(screenshotPath(need(instanceId), file));

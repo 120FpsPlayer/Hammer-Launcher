@@ -558,6 +558,8 @@ if (!app.requestSingleInstanceLock()) {
         const res = await dialog.showSaveDialog(win, { title: T(title), defaultPath: path.join(app.getPath('documents'), defaultName), filters: filtersIn(filters) });
         return res.canceled ? null : res.filePath || null;
       },
+      // „Kopiuj obrazek” under a screenshot in the game's chat (gameshare.js) – the same copy as the Galeria tab's.
+      copyImage: (file) => copyImageFile(file),
       // Tło menu w grze: any picture → PNG that fits the given size, proportions kept (Hammer Client takes 1920×1080).
       convertImage: (data, { maxWidth, maxHeight, format = 'png', quality = 88 }) => {
         const image = nativeImage.createFromBuffer(data);
@@ -600,6 +602,15 @@ if (!app.requestSingleInstanceLock()) {
       if (win.isMinimized()) win.restore();
       if (closeAfter && !gameRunning()) services.afterSessions().finally(() => !gameRunning() && app.quit());
     });
+  }
+
+  /** A picture file onto the system clipboard (Galeria's „Kopiuj” and „Kopiuj obrazek” in the game's chat). */
+  async function copyImageFile(file) {
+    const image = nativeImage.createFromPath(file);
+    if (image.isEmpty()) throw new Error('Nie udało się wczytać obrazu.');
+    // Newer Electron has the promise-based clipboard (write + ClipboardItem), older ones writeImage.
+    if (typeof clipboard.writeImage === 'function') clipboard.writeImage(image);
+    else await clipboard.write([new ClipboardItem({ 'image/png': new Blob([image.toPNG()], { type: 'image/png' }) })]);
   }
 
   /** ipcMain.handle with one answer shape: { ok, data } or { ok: false, error } (Polish message). */
@@ -777,11 +788,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('gallery:list', (id) => s().gallery.list(id || null));
     handle('gallery:remove', (id, file) => s().gallery.remove(id, file));
     handle('gallery:copy', async (id, file) => {
-      const image = nativeImage.createFromPath(s().gallery.file(id, file));
-      if (image.isEmpty()) throw new Error('Nie udało się wczytać obrazu.');
-      // Newer Electron has the promise-based clipboard (write + ClipboardItem), older ones writeImage.
-      if (typeof clipboard.writeImage === 'function') clipboard.writeImage(image);
-      else await clipboard.write([new ClipboardItem({ 'image/png': new Blob([image.toPNG()], { type: 'image/png' }) })]);
+      await copyImageFile(s().gallery.file(id, file));
       return true;
     });
     handle('gallery:show', (id, file) => shell.showItemInFolder(s().gallery.file(id, file)));

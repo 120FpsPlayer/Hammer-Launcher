@@ -11,9 +11,19 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.4**, not published yet – nothing new
-  in it so far; the owner publishes it himself; the version stays 1.0.4 until then; the BETA badge comes
-  from `launcher.config.json` `channel: beta`, the version number itself stays plain). He wants new launcher versions
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.4**, not published yet; the owner
+  publishes it himself; the version stays 1.0.4 until then). **Waiting in 1.0.4** (from the owner's „Plany” list, 10
+  December): import of instances from CurseForge / Prism / MultiMC (`importer.js`), a desktop shortcut per instance and
+  the Windows Jump List (`shortcuts.js`), „Tryb laptopa” on battery (`laptop.js`), a toast when a friend starts playing
+  (`friendnotice.js`), „Szybkie ustawienia” of the game (`gameoptions.js`), a screenshot editor in Galeria, own music and
+  UI sounds (`js/sound.js`), the Hammer+ **trail** picker („Smuga” on the Skórka page, `cosmeticTrail`) and „Kopiuj
+  obrazek” / „Wyślij do galerii” under a screenshot in the game's chat (`gameshare.js`); with **Hammer Client 2.7.0**
+  (was 2.6.0, 79 modules): world map under M, chunk borders, streamer mode, chat mentions, own volume per sound kind,
+  1.7 animations, item physics, motion blur, a break reminder (map, volumes, 1.7 animations and item physics are
+  switches in the settings), the Hammer+ glint colour and the Hammer+ trails (Iskierki, Ogień, Serduszka, Śnieżynki,
+  Tęcza – other players see them after „Wdróż” for the bot). Windows-only parts (.lnk, Jump List, battery) were not
+  run on Windows yet. The BETA badge comes
+  from `launcher.config.json` `channel: beta`, the version number itself stays plain. He wants new launcher versions
   rarely (about once a week, not every day): launcher fixes wait on the branch for the next version. A version number
   that is already published cannot be published again (Hammer AI then says „Na serwerze nie czeka żaden nowy
   instalator”) – after each publication move the branch to the next number. Published **1.0.3 BETA** (10 December,

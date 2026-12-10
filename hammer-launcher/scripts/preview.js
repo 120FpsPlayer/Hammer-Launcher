@@ -274,7 +274,7 @@ function mock() {
   // Ruchome peleryny (Hammer+): strips of 16 pictures, 10 per second – the real files from assets/capes.
   CAPES.push(...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })));
   // Dodatki na postać (Hammer+): the real list (cosmetics.json, put on the page by the preview script before this).
-  const NO_LOOK = { wings: '', halo: '', hat: '', pet: '' };
+  const NO_LOOK = { wings: '', halo: '', hat: '', pet: '', trail: '' };
   plus.look = { ...NO_LOOK };
   // Przedmioty na kod („Mam kod”): TEST2026 → an OG cape from a picture (#7 of 50), KORONA → the Hammer+ crown for 30 days.
   plus.codeItems = [];
@@ -291,7 +291,7 @@ function mock() {
     return out;
   };
   const codesState = () => ({ items: plus.codeItems.map((i) => ({ ...i })), unlocked: codeUnlocked() });
-  const wornLook = () => (plus.active ? plus.look : Object.fromEntries(Object.entries(plus.look).map(([slot, id]) => [slot, id && codeUnlocked()[slot].includes(id) ? id : ''])));
+  const wornLook = () => (plus.active ? plus.look : Object.fromEntries(Object.entries(plus.look).map(([slot, id]) => [slot, id && (codeUnlocked()[slot] ?? []).includes(id) ? id : ''])));
   const cosmeticState = () => ({ items: (window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...NO_LOOK, ...wornLook(), plus: plus.active, owned: (({ wings, halo, hat, pet }) => ({ wings, halo, hat, pet }))(codeUnlocked()) });
   const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || codeUnlocked().capes.includes(id) || (plus.active && (id === 'custom' ? Boolean(plus.customCape) : id === 'design' ? Boolean(plus.capeDesign) : true));
   const capeState = () => ({ capes: CAPES.map((c) => ({ ...c })), selected: capeOk(plus.cape) ? plus.cape : '', on: plus.capeOn, lastMojang: plus.lastMojang, custom: plus.customCape, design: plus.capeDesign ?? '', plus: plus.active, items: plus.codeItems.filter((i) => i.type === 'cape').map((i) => ({ ...i })), owned: codeUnlocked().capes.filter((id) => !id.startsWith('item/')) });
@@ -1039,7 +1039,7 @@ function mock() {
       cosmetics: async () => cosmeticState(),
       setCosmetic: async (slot, value) => {
         await wait(120);
-        if (!plus.active && value && !codeUnlocked()[slot].includes(slot === 'halo' && value === true ? 'halo' : value)) throw new Error('Dodatki na postać to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
+        if (!plus.active && value && !(codeUnlocked()[slot] ?? []).includes(slot === 'halo' && value === true ? 'halo' : value)) throw new Error('Dodatki na postać to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
         plus.look[slot] = slot === 'halo' && typeof value === 'boolean' ? (value ? 'halo' : '') : value || '';
         return { ...cosmeticState(), shared: true, note: null };
       },
@@ -1724,8 +1724,8 @@ async function main() {
   // Dodatki without Hammer+: „Bez …” is on in every row, the wings, halo, hats and pets are dark with a lock.
   await nav('Skórka');
   await page.waitForTimeout(600);
-  await count('.hcos.locked', 26);
-  await count('.hcos.on', 4);
+  await count('.hcos.locked', 31);
+  await count('.hcos.on', 5);
   await viewTop('h2', 'Dodatki');
   await shot('48b-skorka-dodatki-bez-hammerplus');
   await page.locator('.hcos.locked').first().click();
@@ -2082,7 +2082,7 @@ async function main() {
   await page.locator('.hcos[data-cosmetic="dragon"]').click();
   await page.locator('.hcos[data-cosmetic="tophat"]').click();
   await page.waitForTimeout(500);
-  await count('.hcos.on', 4);
+  await count('.hcos.on', 5);
   await noToasts();
   await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
   await shot('68e-skorka-smocze-cylinder');
@@ -2134,11 +2134,22 @@ async function main() {
     await top();
     await fits('Skórka ze zwierzakiem, małe okno');
   });
-  for (const slot of ['wings', 'halo', 'hat', 'pet']) {
+  // The trail (Hammer+): particles behind the walking player – on the figure it lies at the feet.
+  await page.locator('.hcos[data-cosmetic="rainbow"]').click();
+  await page.waitForTimeout(400);
+  await count('.hcos.on[data-cosmetic="rainbow"]', 1);
+  await noToasts();
+  await page.locator('.hcos[data-cosmetic="rainbow"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  await shot('68k-skorka-smuga-tecza');
+  await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
+  await page.waitForTimeout(300);
+  await shot('68l-skorka-podglad-ze-smuga');
+  for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail']) {
     await page.locator(`.hcos[data-cosmetic="${slot}:none"]`).click();
     await page.waitForTimeout(250);
   }
-  await count('.hcos.on', 4);
+  await count('.hcos.on', 5);
   await count('.skin-stage.wide', 0);
   await noToasts();
   await fits('Skórka z Hammer+');

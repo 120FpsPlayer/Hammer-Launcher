@@ -12,6 +12,7 @@ const { idsOf } = require('./cosmetics');
 const WINGS = idsOf('wings');
 const HATS = idsOf('hat');
 const PETS = idsOf('pet');
+const TRAILS = idsOf('trail');
 const HALOS = idsOf('halo');
 
 const DEFAULT_SETTINGS = Object.freeze({
@@ -68,6 +69,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticHaloStyle: '', // … which halo – an id from cosmetics.json ('' = the golden one, 'halo')
   cosmeticHat: '', // … a hat ('' = none)
   cosmeticPet: '', // … a pet that follows the player – the fox walks, the others fly ('' = none)
+  cosmeticTrail: '', // … a trail of particles behind the walking player (Hammer Client 2.7, '' = none)
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
   // Motywy launchera: the colours of the whole window and a moving background behind it (src/renderer/js/themes.js)
   theme: 'default', // default (the look above: accent + heroStyle) | nether | end | ocean | cherry | deepdark – Hammer+
@@ -107,6 +109,7 @@ const PLUS_ONLY = {
   cosmeticHalo: [(v) => !v, 'Dodatki na postać'],
   cosmeticHat: [(v) => !v, 'Dodatki na postać'],
   cosmeticPet: [(v) => !v, 'Dodatki na postać'],
+  cosmeticTrail: [(v) => !v, 'Dodatki na postać'],
   cloudAuto: [(v) => !v, 'Automatyczna synchronizacja z chmurą'],
   theme: [(v) => v === 'default', 'Motywy launchera'],
 };
@@ -145,6 +148,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (typeof patch.cosmeticWings === 'string' && (!patch.cosmeticWings || WINGS.has(patch.cosmeticWings))) out.cosmeticWings = patch.cosmeticWings;
   if (typeof patch.cosmeticHat === 'string' && (!patch.cosmeticHat || HATS.has(patch.cosmeticHat))) out.cosmeticHat = patch.cosmeticHat;
   if (typeof patch.cosmeticPet === 'string' && (!patch.cosmeticPet || PETS.has(patch.cosmeticPet))) out.cosmeticPet = patch.cosmeticPet;
+  if (typeof patch.cosmeticTrail === 'string' && (!patch.cosmeticTrail || TRAILS.has(patch.cosmeticTrail))) out.cosmeticTrail = patch.cosmeticTrail;
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
   if (typeof patch.cosmeticHaloStyle === 'string' && (!patch.cosmeticHaloStyle || HALOS.has(patch.cosmeticHaloStyle))) out.cosmeticHaloStyle = patch.cosmeticHaloStyle;
   for (const key of ['showSnapshots', 'discordRpc', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
