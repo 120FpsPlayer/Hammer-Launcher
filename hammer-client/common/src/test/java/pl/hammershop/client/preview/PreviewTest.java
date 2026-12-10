@@ -239,7 +239,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(70, Modules.ALL.size());
+        assertEquals(79, Modules.ALL.size());
     }
 
     @Test
@@ -779,7 +779,7 @@ class PreviewTest {
         assertEquals(null, Hammer.cape(me, true), "and so are moving capes");
         cfg.plusActive = true;
         cfg.plusUntil = 0;
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, "dragon", "halorainbow", "crown", "babydragon"), Hammer.look(me, true));
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, "dragon", "halorainbow", "crown", "babydragon", null), Hammer.look(me, true));
         assertEquals("flame", Hammer.cape(me, true));
         cfg.hat = "angel";
         assertEquals(null, Hammer.look(me, true).hat(), "wings are not a hat");
@@ -827,7 +827,7 @@ class PreviewTest {
         unlocked.set(cfg, java.util.Map.of("capes", java.util.Set.of("item/abc123def456"), "wings", java.util.Set.of(cfg.wings)));
         try {
             assertEquals("item/abc123def456", Hammer.cape(me, true));
-            assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, cfg.wings, null, null, null), Hammer.look(me, true));
+            assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, cfg.wings, null, null, null, null), Hammer.look(me, true));
             assertNotEquals("cape.item", Hammer.t("cape.item"), "named in the panel");
             shot("06c-client-settings-code-items", scrolled, 1920, 1080, 3, true, 0, 0);
         } finally {
@@ -848,21 +848,21 @@ class PreviewTest {
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other, old), "{\"capes\":{\"" + other + "\":\"ember\",\"" + old + "\":\"gold\"},\"looks\":{\"" + other
                 + "\":{\"cape\":\"flame\",\"wings\":\"angel\",\"halo\":true,\"hat\":\"tophat\",\"pet\":\"ghost\"}}}");
         assertEquals("flame", Hammer.cape(other, false), "the moving cape, not the still one older clients get");
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look("flame", "angel", "halo", "tophat", "ghost"), Hammer.look(other, false));
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look("flame", "angel", "halo", "tophat", "ghost", null), Hammer.look(other, false));
         assertEquals("gold", Hammer.cape(old, false), "not in looks: the cape list counts");
         assertEquals(null, Hammer.look(old, false));
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"cape\":\"<x>\",\"wings\":\"tophat\",\"halo\":\"yes\",\"hat\":\"santa\",\"pet\":\"angel\"}}}");
         assertEquals(null, Hammer.cape(other, false), "unknown ids are dropped");
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, null, "santa", null), Hammer.look(other, false));
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, null, "santa", null, null), Hammer.look(other, false));
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"halo\":true,\"haloStyle\":\"halovoid\",\"hat\":\"wizard\"}}}");
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, "halovoid", "wizard", null), Hammer.look(other, false), "the halo's style");
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, "halovoid", "wizard", null, null), Hammer.look(other, false), "the halo's style");
         // an item cape (Przedmioty na kod) comes in "looks"; "capes" carries a still one for older clients
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{\"" + other + "\":\"gold\"},\"looks\":{\"" + other + "\":{\"cape\":\"item/abc123def456\"}}}");
         assertEquals("item/abc123def456", Hammer.cape(other, false));
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{\"" + other + "\":\"gold\"},\"looks\":{\"" + other + "\":{\"cape\":\"item/no\"}}}");
         assertEquals("gold", Hammer.cape(other, false), "a key that is not one: the still cape");
         pl.hammershop.client.core.Capes.accept(java.util.List.of(other), "{\"capes\":{},\"looks\":{\"" + other + "\":{\"pet\":\"bee\"}}}");
-        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, null, null, "bee"), Hammer.look(other, false), "a pet alone is worn too");
+        assertEquals(new pl.hammershop.client.core.Cosmetics.Look(null, null, null, null, "bee", null), Hammer.look(other, false), "a pet alone is worn too");
         cfg.otherCosmetics = false;
         assertEquals(null, Hammer.look(other, false), "the player turned them off");
         cfg.otherCosmetics = true;

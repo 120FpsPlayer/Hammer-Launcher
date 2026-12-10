@@ -36,7 +36,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 /**
  * Draws the Hitboxes module's boxes ({@link Visuals.Hitboxes}) in the world, with the entities: the game's own line
  * drawing, so they hide behind blocks exactly like F3+B. Like the game, nothing for invisible entities, none at all where
- * the server asks for reduced debug info, and your own box only when the camera is outside you.
+ * the server asks for reduced debug info, and your own box only when the camera is outside you. The Chunk borders
+ * module ({@link Visuals.ChunkBorders}) draws its lines through the same hook.
  */
 public final class HitboxRenderer {
     /** Lines of one box (corners: 24) plus the eye-height ring (4) and the look line (1). */
@@ -46,12 +47,17 @@ public final class HitboxRenderer {
     private static float[] lines = new float[BOX_LINES * 6 * 32];
     private static int[] colors = new int[BOX_LINES * 32];
     private static int count;
+    private static float[] chunkLines = new float[0];
+    private static int[] chunkColors = new int[0];
     private static boolean failed;
 
     private HitboxRenderer() {
     }
 
-    /** Hooked into the game's world drawing the same way as the pets (PetRenderer); 1.21.9's Fabric API has no hook – no boxes there. */
+    /**
+     * Hooked into the game's world drawing the same way as the pets (PetRenderer); 1.21.9's Fabric API has no hook – no
+     * lines there. The Chunk borders module's lines are drawn here too.
+     */
     static void register() {
         try {
             //#if MC >= 26.1
@@ -74,31 +80,75 @@ public final class HitboxRenderer {
     //#endif
         if (failed || pose == null || out == null) return;
         Visuals.Hitboxes m = Hammer.hitboxes();
-        if (m == null) return;
+        Visuals.ChunkBorders chunks = Hammer.chunkBorders();
+        if (m == null && chunks == null) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (level == null || mc.player == null || mc.showOnlyReducedInfo()) return;
+        if (level == null || mc.player == null) return;
         try {
-            collect(m, mc, level);
+            count = 0;
+            if (m != null && !FabricPlatform.reducedInfoByGame()) collect(m, mc, level);
+            int boxes = count;
+            if (chunks != null) chunks(chunks, mc, level);
             if (count == 0) return;
-            float width = lineWidth(m, mc);
-            //#if MC >= 1.21.9
-            float[] l = Arrays.copyOf(lines, count * 6); // drawn later in the frame: the numbers are kept as they are now
-            int[] c = Arrays.copyOf(colors, count);
-            int n = count;
             //#if MC >= 1.21.11
-            out.submitCustomGeometry(pose, RenderTypes.lines(), (p, vc) -> write(p, vc, l, c, n, width));
+            float vanilla = mc.getWindow().getAppropriateLineWidth();
             //#else
-            out.submitCustomGeometry(pose, RenderType.lines(), (p, vc) -> write(p, vc, l, c, n, width));
+            float vanilla = 1f; // older versions draw every line as thick as the game says
             //#endif
-            //#else
-            write(pose.last(), out.getBuffer(RenderType.lines()), lines, colors, count, width);
-            //#endif
+            if (boxes > 0) submit(pose, out, 0, boxes, m.width(vanilla));
+            if (count > boxes) submit(pose, out, boxes, count, chunks.width(vanilla));
         } catch (RuntimeException e) {
-            // boxes must never take the game down: off for this session instead
+            // lines must never take the game down: off for this session instead
             failed = true;
-            Log.warn("Nie udało się narysować hitboxów – wyłączam je do końca gry", e);
+            Log.warn("Nie udało się narysować linii w świecie (hitboxy, granice chunków) – wyłączam je do końca gry", e);
         }
+    }
+
+    /** Lines [from, to) of this frame with one width. */
+    //#if MC >= 1.21.9
+    private static void submit(PoseStack pose, SubmitNodeCollector out, int from, int to, float width) {
+        float[] l = Arrays.copyOfRange(lines, from * 6, to * 6); // drawn later in the frame: the numbers are kept as they are now
+        int[] c = Arrays.copyOfRange(colors, from, to);
+        int n = to - from;
+        //#if MC >= 1.21.11
+        out.submitCustomGeometry(pose, RenderTypes.lines(), (p, vc) -> write(p, vc, l, c, 0, n, width));
+        //#else
+        out.submitCustomGeometry(pose, RenderType.lines(), (p, vc) -> write(p, vc, l, c, 0, n, width));
+        //#endif
+    }
+    //#else
+    private static void submit(PoseStack pose, MultiBufferSource out, int from, int to, float width) {
+        write(pose.last(), out.getBuffer(RenderType.lines()), lines, colors, from, to, width);
+    }
+    //#endif
+
+    /** The Chunk borders module's lines around the chunk you stand in. */
+    private static void chunks(Visuals.ChunkBorders m, Minecraft mc, ClientLevel level) {
+        Vec3 camera = FabricPlatform.cameraPosition();
+        //#if MC >= 1.21.2
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        int minY = level.getMinY();
+        int maxY = level.getMaxY();
+        //#else
+        float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
+        int minY = level.getMinBuildHeight();
+        int maxY = level.getMaxBuildHeight();
+        //#endif
+        Vec3 at = mc.player.getPosition(partial);
+        int room = Visuals.ChunkBorders.maxLines(minY, maxY);
+        while ((count + room) * 6 > lines.length || count + room > colors.length) {
+            lines = Arrays.copyOf(lines, lines.length * 2);
+            colors = Arrays.copyOf(colors, colors.length * 2);
+        }
+        if (chunkColors.length < room) {
+            chunkLines = new float[room * 6];
+            chunkColors = new int[room];
+        }
+        int n = m.lines(camera.x, camera.y, camera.z, at.x, at.y, at.z, minY, maxY, chunkLines, chunkColors);
+        System.arraycopy(chunkLines, 0, lines, count * 6, n * 6);
+        System.arraycopy(chunkColors, 0, colors, count, n);
+        count += n;
     }
 
     /** Every line to draw this frame, relative to the camera, into `lines` / `colors`. */
@@ -188,17 +238,9 @@ public final class HitboxRenderer {
         colors[count++] = color;
     }
 
-    private static float lineWidth(Visuals.Hitboxes m, Minecraft mc) {
-        //#if MC >= 1.21.11
-        return m.width(mc.getWindow().getAppropriateLineWidth());
-        //#else
-        return 1f; // older versions draw every line as thick as the game says
-        //#endif
-    }
-
     /** The lines as the game's line vertices: two per line, the direction as the normal. */
-    private static void write(PoseStack.Pose pose, VertexConsumer vc, float[] l, int[] c, int n, float width) {
-        for (int i = 0; i < n; i++) {
+    private static void write(PoseStack.Pose pose, VertexConsumer vc, float[] l, int[] c, int from, int to, float width) {
+        for (int i = from; i < to; i++) {
             int o = i * 6;
             float nx = l[o + 3] - l[o], ny = l[o + 4] - l[o + 1], nz = l[o + 5] - l[o + 2];
             float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);

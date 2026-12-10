@@ -64,6 +64,20 @@ subprojects { sub ->
         filesMatching(['fabric.mod.json', '*.mixins.json']) {
             expand props
         }
+        // Post effects (motion blur) use the game's own screen vertex shader and GLSL dialect, which changed over time.
+        def mc = HammerPreprocessor.number(mcVersion)
+        def shader = [
+            vertex: mc >= HammerPreprocessor.number('26.4') ? 'minecraft:core/screentriangle'
+                : mc >= HammerPreprocessor.number('1.21.9') ? 'minecraft:core/screenquad' : 'minecraft:post/blit',
+            head: mc >= HammerPreprocessor.number('26.3') ? '#version 330\n#extension GL_ARB_separate_shader_objects : require'
+                : mc >= HammerPreprocessor.number('1.21.9') ? '#version 330' : '#version 150',
+            loc: mc >= HammerPreprocessor.number('26.3') ? 'layout(location = 0) ' : ''
+        ]
+        inputs.properties shader
+        if (mc < HammerPreprocessor.number('1.21.8')) exclude 'assets/hammerclient/post_effect/**', 'assets/hammerclient/shaders/post/**'
+        filesMatching(['assets/hammerclient/post_effect/*.json', 'assets/hammerclient/shaders/post/*.fsh']) {
+            expand shader
+        }
     }
 
     tasks.withType(JavaCompile).configureEach {

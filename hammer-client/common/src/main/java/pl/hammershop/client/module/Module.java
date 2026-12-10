@@ -113,6 +113,13 @@ public abstract class Module {
         return s;
     }
 
+    /** A text option; `placeholder` is a lang key ("setting.&lt;key&gt;") shown while the field is empty. */
+    protected Setting.Text text(String id, String def, String placeholder) {
+        Setting.Text s = new Setting.Text(this, id, def, placeholder);
+        settings.add(s);
+        return s;
+    }
+
     protected Setting.Color color(String id, int def, boolean chroma) {
         Setting.Color s = new Setting.Color(this, id, def, chroma);
         settings.add(s);

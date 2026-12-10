@@ -367,6 +367,10 @@ public class ModMenuScreen extends UiScreen {
             int[] v = ui.color(id, c.get(), c.chroma(), c.chromaAllowed(), right - 30, y + (h - 16) / 2f);
             if (v[0] != c.get()) c.set(v[0]);
             if ((v[1] != 0) != c.chroma()) c.setChroma(v[1] != 0);
+        } else if (s instanceof Setting.Text t) {
+            float fw = Math.min(220, w * 0.5f);
+            String v = ui.textField(id, t.get(), Hammer.t("setting." + t.placeholder), "pen", right - fw, y + 3, fw, h - 6);
+            if (!v.equals(t.get())) t.set(v);
         }
     }
 
@@ -452,7 +456,7 @@ public class ModMenuScreen extends UiScreen {
             // Dodatki (Hammer+): wings, halo, hat and pet – picked in the launcher, next to the capes
             pl.hammershop.client.core.Cosmetics.Look look = pl.hammershop.client.core.Cosmetics.own(cfg);
             java.util.List<String> extras = new java.util.ArrayList<>();
-            for (String id : new String[] {look.wings(), look.halo(), look.hat(), look.pet()}) if (id != null) extras.add(Hammer.t("cosmetic." + id));
+            for (String id : new String[] {look.wings(), look.halo(), look.hat(), look.pet(), look.trail()}) if (id != null) extras.add(Hammer.t("cosmetic." + id));
             row(ui, Hammer.t("plus.cosmetics", extras.isEmpty() ? Hammer.t("plus.cape_none") : String.join(", ", extras)), x, y, w, rowH - 4);
             d.textRight(Hammer.t("plus.in_launcher"), x + w - 12, y + (rowH - 4 - d.lineHeight(7.5f, Font.MEDIUM)) / 2f, 7.5f, Theme.DIM, Font.MEDIUM);
             y += rowH;

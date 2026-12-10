@@ -1260,6 +1260,69 @@ def wings_picture(iid, tex, areas, item, under):
     return out, place
 
 
+# Hammer+ trails: particles Hammer Client leaves behind a walking player (no model – just a list for the mod and a
+# small picture for the launcher's tile). particles: what the game spawns – type (end_rod, flame, small_flame, heart,
+# snowflake, dust), every = once in how many ticks of walking, count = how many at a time, colors = dust colours (in turn).
+TRAILS = {
+    'sparkle': {'name': 'Iskierki', 'nameEn': 'Sparkles', 'particles': [
+        {'type': 'dust', 'every': 1, 'count': 2, 'size': 0.9, 'colors': [0xFFD54A, 0xFFF3B0, 0xFFB300]},
+        {'type': 'end_rod', 'every': 7}]},
+    'flame': {'name': 'Ogień', 'nameEn': 'Flames', 'particles': [
+        {'type': 'flame', 'every': 2}, {'type': 'small_flame', 'every': 3}]},
+    'hearts': {'name': 'Serduszka', 'nameEn': 'Hearts', 'particles': [
+        {'type': 'heart', 'every': 7}, {'type': 'dust', 'every': 1, 'size': 0.8, 'colors': [0xFF5C8A, 0xFF9EC0]}]},
+    'snow': {'name': 'Śnieżynki', 'nameEn': 'Snowflakes', 'particles': [
+        {'type': 'snowflake', 'every': 2}, {'type': 'dust', 'every': 1, 'size': 0.8, 'colors': [0xFFFFFF, 0xCFEFFF]}]},
+    'rainbow': {'name': 'Tęcza', 'nameEn': 'Rainbow', 'particles': [
+        {'type': 'dust', 'every': 1, 'count': 2, 'size': 1.2, 'colors': [(lambda c: c[0] << 16 | c[1] << 8 | c[2])(rainbow(i)) for i in range(12)]}]},
+}
+
+
+def trail_picture(tid):
+    """The trail on the launcher's tile and at the figure's feet: its own particles strewn on the ground and rising a little."""
+    import random
+    style = TRAILS[tid]
+    rnd = random.Random(tid)
+    w, h = 18, 7
+    out = Image.new('RGBA', (w * PX, h * PX), (0, 0, 0, 0))
+    glow = Image.new('RGBA', out.size, (0, 0, 0, 0))
+    d, gd = ImageDraw.Draw(out), ImageDraw.Draw(glow)
+
+    def colour_of(n):
+        dust = next((p for p in style['particles'] if p['type'] == 'dust'), None)
+        fixed = {'flame': [(255, 170, 40), (255, 230, 120), (240, 90, 20)], 'snow': [(255, 255, 255), (200, 236, 255)],
+                 'hearts': [(255, 70, 110), (255, 150, 185)], 'sparkle': [(255, 214, 74), (255, 246, 190)]}.get(tid)
+        if fixed:
+            return fixed[n % len(fixed)]
+        c = dust['colors'][n % len(dust['colors'])]
+        return (c >> 16 & 255, c >> 8 & 255, c & 255)
+
+    n = 0
+    for i in range(26):
+        t = i / 25
+        x = 1 + t * (w - 2) * PX + rnd.uniform(-2, 2)
+        y = h * PX - 3 - (1 - (2 * t - 1) ** 2) * 3 * PX * rnd.uniform(0.4, 1.0) - rnd.uniform(0, 4)
+        c = rainbow(int(t * 11.99)) if tid == 'rainbow' else colour_of(n)  # the rainbow in order along the arc
+        n += 1
+        s = rnd.choice((2, 2, 3, 3, 4))
+        gd.ellipse((x - s - 2, y - s - 2, x + s + 2, y + s + 2), fill=(*c, 120))
+        if tid == 'hearts' and s >= 3:
+            d.polygon([(x - s, y - 1), (x, y + s), (x + s, y - 1), (x + s / 2, y - s), (x, y - s / 2), (x - s / 2, y - s)], fill=(*c, 255))
+        elif tid == 'snow' and s >= 3:
+            d.line((x - s, y, x + s, y), fill=(*c, 255), width=1)
+            d.line((x, y - s, x, y + s), fill=(*c, 255), width=1)
+            d.line((x - s + 1, y - s + 1, x + s - 1, y + s - 1), fill=(*c, 230), width=1)
+            d.line((x - s + 1, y + s - 1, x + s - 1, y - s + 1), fill=(*c, 230), width=1)
+        elif tid == 'sparkle' and s >= 4:  # a four-pointed glint
+            d.polygon([(x, y - s - 1), (x + 1, y - 1), (x + s + 1, y), (x + 1, y + 1), (x, y + s + 1), (x - 1, y + 1), (x - s - 1, y), (x - 1, y - 1)], fill=(255, 250, 220, 255))
+        elif tid == 'flame':
+            d.polygon([(x - s / 2, y + s / 2), (x + s / 2, y + s / 2), (x, y - s * 1.3)], fill=(*c, 255))
+        else:
+            d.rectangle((x - s / 2, y - s / 2, x + s / 2, y + s / 2), fill=(*c, 255))
+    out = Image.alpha_composite(glow.filter(ImageFilter.GaussianBlur(2)), out)
+    return out, {'x': -1, 'y': 33 - h, 'w': w, 'h': h}
+
+
 def main():
     # moving capes
     cape_dirs = [os.path.join(MOD, 'textures', 'capes')] + ([] if MOD_ONLY else [os.path.join(LAUNCHER, 'capes')])
@@ -1323,9 +1386,17 @@ def main():
             pic.save(os.path.join(ui_dir, f'{iid}-front.png'), optimize=True)
             entry['front'] = {**place, 'under': True}
         ui_items.append(entry)
+    # trails: the mod gets the particles, the launcher a picture (behind the legs from the front, in front of them from behind)
+    mod_trails = []
+    for tid, trail in TRAILS.items():
+        mod_trails.append({'id': tid, 'particles': trail['particles']})
+        pic, place = trail_picture(tid)
+        pic.save(os.path.join(ui_dir, f'{tid}-front.png'), optimize=True)
+        pic.save(os.path.join(ui_dir, f'{tid}-back.png'), optimize=True)
+        ui_items.append({'id': tid, 'slot': 'trail', 'name': trail['name'], 'nameEn': trail['nameEn'], 'front': {**place, 'under': True}, 'back': place})
     capes = [{'id': cid, 'frames': FRAMES, 'fps': FPS, 'fallback': fallback} for cid, (_, _, fallback) in ANIMATED.items()]
     with open(os.path.join(MOD, 'cosmetics.json'), 'w', encoding='utf-8') as f:
-        json.dump({'version': 1, 'capes': capes, 'items': mod_items}, f, ensure_ascii=False, indent=1)
+        json.dump({'version': 1, 'capes': capes, 'items': mod_items, 'trails': mod_trails}, f, ensure_ascii=False, indent=1)
         f.write('\n')
     with open(os.path.join(ui_dir, 'cosmetics.json'), 'w', encoding='utf-8') as f:
         json.dump(ui_items, f, ensure_ascii=False, indent=2)
@@ -1333,7 +1404,7 @@ def main():
     if MOD_ONLY:
         import shutil
         shutil.rmtree(ui_dir)
-    print(f'{len(ANIMATED)} moving capes ({FRAMES} frames, {FPS} fps), {len(ITEMS)} cosmetics → mod' + ('' if MOD_ONLY else ' and launcher'))
+    print(f'{len(ANIMATED)} moving capes ({FRAMES} frames, {FPS} fps), {len(ITEMS)} cosmetics, {len(TRAILS)} trails → mod' + ('' if MOD_ONLY else ' and launcher'))
 
     # the cape lists (still and moving) for the mod and the launcher
     sys.dont_write_bytecode = True  # the two generators import each other – no __pycache__ in the repository

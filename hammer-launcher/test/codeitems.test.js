@@ -163,7 +163,7 @@ test('services without Hammer+: a code gives the cape and the crown – worn, to
   const crown = await s.codes.wear(CROWN.id);
   assert.equal(crown.res.hat, 'crown');
   assert.deepEqual(s.plus.cosmetics().owned.hat, ['crown']);
-  assert.deepEqual(shop.calls.filter((c) => c.path === '/api/launcher/cape').at(-1).body, { cape: 'item/a1b2c3d4e5f6a7b8', cosmetics: { wings: null, halo: false, haloStyle: null, hat: 'crown', pet: null } });
+  assert.deepEqual(shop.calls.filter((c) => c.path === '/api/launcher/cape').at(-1).body, { cape: 'item/a1b2c3d4e5f6a7b8', cosmetics: { wings: null, halo: false, haloStyle: null, hat: 'crown', pet: null, trail: null } });
   // A hat the code did not give stays locked.
   await assert.rejects(s.plus.setCosmetic('hat', 'tophat'), /Hammer\+/);
 

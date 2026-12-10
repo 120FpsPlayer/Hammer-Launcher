@@ -62,6 +62,7 @@ public final class Hammer {
         Lang.load(p.language());
         Fmt.comma = p.language() != null && p.language().toLowerCase().startsWith("pl");
         Waypoints.load(p.configDir());
+        pl.hammershop.client.core.WorldMap.init(p.configDir());
         Modules.init(p);
         Modules.apply(true);
         Log.info("Gotowe – wersja " + version + " dla Minecrafta " + p.minecraftVersion() + ", " + Modules.ALL.size() + " modułów, panel: " + p.keyName(Keys.MENU.id));
@@ -119,7 +120,10 @@ public final class Hammer {
     private static void tickNow() {
         Game g = platform.game();
         boolean inWorld = g.inWorld();
-        if (wasInWorld && !inWorld) STATS.leftWorld();
+        if (wasInWorld && !inWorld) {
+            STATS.leftWorld();
+            pl.hammershop.client.core.WorldMap.flush();
+        }
         wasInWorld = inWorld;
         Lang.load(platform.language());
         STATS.tick(platform);
@@ -128,15 +132,19 @@ public final class Hammer {
         pl.hammershop.client.core.Friends.tick();
         pl.hammershop.client.core.Emotes.tick();
         pl.hammershop.client.core.UpdateNotice.tick(platform);
+        pl.hammershop.client.core.ScreenshotShare.tick(platform);
         if (platform.keyPressed(Keys.EMOTES.id) && inWorld && platform.inGameFocus() && Modules.emotes != null && Modules.emotes.enabled()) open(new pl.hammershop.client.screens.EmotesScreen());
         if (platform.keyPressed(Keys.FRIENDS.id) && platform.inGameFocus()) open(new pl.hammershop.client.screens.FriendsScreen());
         if (platform.keyPressed(Keys.WAYPOINTS.id) && inWorld && platform.inGameFocus() && Modules.waypoints != null && Modules.waypoints.enabled()) open(new WaypointsScreen());
         if (platform.keyPressed(Keys.MENU.id) && inWorld && platform.inGameFocus()) open(new ModMenuScreen());
+        if (platform.keyPressed(Keys.MAP.id) && inWorld && platform.inGameFocus() && Modules.worldMap != null && Modules.worldMap.enabled()) open(new pl.hammershop.client.screens.WorldMapScreen());
         if (platform.keyPressed(Keys.HUD.id)) {
             config.hudVisible = !config.hudVisible;
             config.markDirty();
         }
         if (platform.keyPressed(Keys.STOPWATCH.id)) STATS.stopwatchPress();
+        if (platform.keyPressed(Keys.CHUNKS.id) && inWorld && Modules.chunkBorders != null) switchModule(Modules.chunkBorders);
+        if (platform.keyPressed(Keys.STREAMER.id) && Modules.streamer != null) switchModule(Modules.streamer);
         String world = inWorld ? g.worldKey() : "";
         if (!world.equals(lastWorld)) {
             lastWorld = world;
@@ -149,12 +157,67 @@ public final class Hammer {
         }
     }
 
+    /** A module switched with its key: on / off, with a short line over the hotbar saying which. */
+    private static void switchModule(pl.hammershop.client.module.Module m) {
+        m.toggle();
+        platform.actionBar(m.name() + ": " + t(m.enabled() ? "on" : "off"));
+    }
+
+    /** The 1.7 animations that are on (bits, see Visuals.OldAnimations), 0 when the module is off. */
+    public static int oldAnimations() {
+        var m = Modules.oldAnimations;
+        return m != null && config != null && m.enabled() ? m.mode() : 0;
+    }
+
+    /** Item physics (bits, see Visuals.ItemPhysics), 0 when the module is off. */
+    public static int itemPhysics() {
+        var m = Modules.itemPhysics;
+        return m != null && config != null && m.enabled() ? m.mode() : 0;
+    }
+
+    /** Hammer+ glint colour (RGB) for this moment, 0 = the game's own. */
+    public static int glintColor() {
+        var m = Modules.glintColor;
+        return m != null && config != null && m.enabled() ? m.tint() : 0;
+    }
+
+    /** Motion blur strength step 0–4, -1 when the module is off. */
+    public static int motionBlur() {
+        var m = Modules.motionBlur;
+        return m != null && config != null && m.enabled() ? m.level() : -1;
+    }
+
+    /** The Sounds module's volume for this sound, 1 when off. */
+    public static float soundVolume(String path, String source) {
+        var m = Modules.sounds;
+        return m != null && config != null && m.enabled() ? m.volume(path, source) : 1f;
+    }
+
+    /** Streamer mode when it is on, else null. */
+    public static pl.hammershop.client.module.feature.StreamerMode streamer() {
+        var m = Modules.streamer;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** Streamer mode hides your coordinates (the Hammer HUD and F3). */
+    public static boolean streamerCoords() {
+        var m = streamer();
+        return m != null && m.hideCoords();
+    }
+
+    /** Streamer mode hides the server address. */
+    public static boolean streamerServer() {
+        var m = streamer();
+        return m != null && m.hideServer();
+    }
+
     /** Draws the HUD modules (and the custom crosshair) over the game. A failure never reaches the game. */
     public static void renderHud(Gfx g) {
         if (platform == null || !platform.game().inWorld()) return;
         Draw d = new Draw(g);
         try {
             STATS.frame(platform);
+            if (Modules.worldMap != null && Modules.worldMap.enabled()) Modules.worldMap.frame();
             WelcomeHint.render(d);
             if (config.hudVisible) {
                 if (Modules.waypoints != null && Modules.waypoints.enabled()) Waypoints.render(d, platform.game());
@@ -355,10 +418,18 @@ public final class Hammer {
         return Modules.chat != null && Modules.chat.enabled() && Modules.chat.stackDuplicates();
     }
 
-    /** Where your nick is written in a message by somebody else ({start, end} pairs) – empty when off or none. */
+    /**
+     * Where your nick or one of your mention words is written in a message by somebody else ({start, end} pairs) –
+     * empty when off or none.
+     */
     public static int[] chatMentions(String plain, String self) {
         if (Modules.chat == null || !Modules.chat.enabled() || !Modules.chat.highlightMentions()) return new int[0];
-        return pl.hammershop.client.module.feature.ChatTweaks.mentions(plain, self);
+        return pl.hammershop.client.module.feature.ChatTweaks.highlights(plain, self, Modules.chat.mentionWords());
+    }
+
+    /** The colour mentions are lit up with (RGB). */
+    public static int chatMentionColor() {
+        return Modules.chat != null ? Modules.chat.mentionColor() : 0xFFFF55;
     }
 
     public static boolean chatMentionSound() {
@@ -389,6 +460,12 @@ public final class Hammer {
     }
 
     /** The Hitboxes module when it is on (the platform draws the boxes), else null. */
+    /** The Chunk borders module when it is on, else null (called while the world is drawn). */
+    public static pl.hammershop.client.module.feature.Visuals.ChunkBorders chunkBorders() {
+        var m = Modules.chunkBorders;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
     public static pl.hammershop.client.module.feature.Visuals.Hitboxes hitboxes() {
         var m = Modules.hitboxes;
         return m != null && config != null && m.enabled() ? m : null;
@@ -505,6 +582,7 @@ public final class Hammer {
      * as a waypoint. True = it was ours (do not send it).
      */
     public static boolean localCommand(String command) {
+        if (pl.hammershop.client.core.ScreenshotShare.command(platform, command)) return true;
         String[] f = pl.hammershop.client.core.Friends.parse(command);
         if (f != null) {
             if (platform == null) return true;
@@ -603,5 +681,6 @@ public final class Hammer {
     public static void shutdown() {
         if (config != null) config.save();
         Waypoints.save();
+        pl.hammershop.client.core.WorldMap.shutdown();
     }
 }

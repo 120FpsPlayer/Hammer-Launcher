@@ -56,15 +56,15 @@ function apiBase(config = {}) {
 }
 
 /**
- * The cosmetics part of a PUT /cape: { wings, halo, hat, pet } (ids, '' = none) → { cosmetics } – null takes them off,
- * undefined leaves them out. The halo: on / off (what the server always understood) and which one (haloStyle – a
- * server before it ignores it).
+ * The cosmetics part of a PUT /cape: { wings, halo, hat, pet, trail } (ids, '' = none) → { cosmetics } – null takes them
+ * off, undefined leaves them out. The halo: on / off (what the server always understood) and which one (haloStyle – a
+ * server before it ignores it); trail: a server before trails ignores it.
  */
 function lookBody(cosmetics) {
   if (cosmetics === undefined) return {};
   if (!cosmetics) return { cosmetics: null };
   const halo = cosmetics.halo === true ? 'halo' : typeof cosmetics.halo === 'string' ? cosmetics.halo : '';
-  return { cosmetics: { wings: cosmetics.wings || null, halo: Boolean(halo), haloStyle: halo || null, hat: cosmetics.hat || null, pet: cosmetics.pet || null } };
+  return { cosmetics: { wings: cosmetics.wings || null, halo: Boolean(halo), haloStyle: halo || null, hat: cosmetics.hat || null, pet: cosmetics.pet || null, trail: cosmetics.trail || null } };
 }
 
 function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs = 8000, version }) {

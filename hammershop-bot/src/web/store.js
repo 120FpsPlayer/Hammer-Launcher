@@ -332,7 +332,7 @@ function capeDesignOf(mc, now = Date.now()) {
 }
 
 /**
- * Dodatki: the account wears these cosmetics – { wings, halo, haloStyle, hat, pet } (ids already checked; null / nothing
+ * Dodatki: the account wears these cosmetics – { wings, halo, haloStyle, hat, pet, trail } (ids already checked; null / nothing
  * takes them off; haloStyle: which halo – the golden 'halo' when left out). exp: when the Hammer+ code they were set with
  * ends (0 = never) – a longer code seen earlier still counts. → what is stored: { wings, halo, haloStyle, hat, pet }.
  */
@@ -341,16 +341,17 @@ function setCosmetics(mc, look, exp, { item = false } = {}) {
   const wings = look?.wings || null;
   const hat = look?.hat || null;
   const pet = look?.pet || null;
+  const trail = look?.trail || null;
   const halo = look?.halo === true;
   const haloStyle = halo ? look?.haloStyle || 'halo' : null;
-  if (!wings && !halo && !hat && !pet) {
+  if (!wings && !halo && !hat && !pet && !trail) {
     if (before) delete state.cosmetics[mc];
   } else {
     // item: worn without Hammer+, through codes – exp is exactly when the first of them runs out (GET capes checks them)
-    (state.cosmetics ??= {})[mc] = { wings, halo, ...(haloStyle && haloStyle !== 'halo' && { haloStyle }), hat, ...(pet && { pet }), exp: !item && before && !before.item && outlasts(before.exp, exp) ? before.exp : exp, ...(item && { item: true }), updatedAt: Date.now() };
+    (state.cosmetics ??= {})[mc] = { wings, halo, ...(haloStyle && haloStyle !== 'halo' && { haloStyle }), hat, ...(pet && { pet }), ...(trail && { trail }), exp: !item && before && !before.item && outlasts(before.exp, exp) ? before.exp : exp, ...(item && { item: true }), updatedAt: Date.now() };
   }
   save();
-  return { wings, halo, haloStyle, hat, pet };
+  return { wings, halo, haloStyle, hat, pet, ...(trail && { trail }) };
 }
 
 /**
@@ -370,6 +371,7 @@ function cosmeticsOf(mc, now = Date.now()) {
     ...(entry.halo && entry.haloStyle && { haloStyle: entry.haloStyle }),
     ...(entry.hat && { hat: entry.hat }),
     ...(entry.pet && { pet: entry.pet }),
+    ...(entry.trail && { trail: entry.trail }),
   };
 }
 

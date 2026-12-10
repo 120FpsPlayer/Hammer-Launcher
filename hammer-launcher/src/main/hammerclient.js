@@ -98,12 +98,15 @@ function supports(instance, client = NONE) {
  *   capeDesign: with cape "design" (Kreator peleryny, Hammer+): the design's code – the mod draws the cape from it,
  *   api:  the shop API the mod asks about other players' capes ("" = none),
  *   cosmetics: { wings, halo, hat, pet } – Dodatki na postać (Hammer+, the services decide; the mod checks Hammer+
- *         again); pet: the little friend that follows the player ("" = none). Only there when something is worn, so
+ *         again); pet: the little friend that follows the player ("" = none); trail: the particles behind a walking
+ *         player (Hammer Client 2.7, only there when one is worn). Only there when something is worn, so
  *         the file stays as it was for everybody else.
  *   unlocked: { capes, wings, halo, hat, pet, emotes } – what the player owns through codes (Przedmioty na kod) and may
  *         use without Hammer+; cape may then be an item cape "item/<key>" (its picture comes from the shop, api).
  *   season: "christmas" – the festive main menu (Hammer Client 2.5+: snow, the hat on the logo). Only there while the
  *         shop's „Motyw sezonowy” is on and the player has not turned „Motyw świąteczny” off in the launcher.
+ *   share: true – this launcher copies screenshots and sends them to the gallery when the game asks (Hammer Client 2.7:
+ *         „[Kopiuj obrazek]” / „[Wyślij do galerii]” under „Zrzut zapisany” in chat – gameshare.js).
  */
 function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
@@ -121,6 +124,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     ...lookOf(cosmetics),
     ...(season === 'christmas' && { season: 'christmas' }),
     ...unlockedOf(unlocked),
+    share: true,
   };
 }
 
@@ -145,14 +149,15 @@ function plusPage(config = {}) {
 }
 
 /**
- * { cosmetics: { wings, halo, haloStyle?, hat, pet } } when anything is worn – plain ids only – otherwise nothing. The
+ * { cosmetics: { wings, halo, haloStyle?, hat, pet, trail? } } when anything is worn – plain ids only – otherwise nothing. The
  * halo is `halo: true` (what Hammer Clients before this launcher read – they show the golden one) and which one.
  */
 function lookOf(look) {
   const id = (v) => (typeof v === 'string' && /^[a-z0-9_-]{1,32}$/.test(v) ? v : '');
   const halo = id(look?.halo === true ? 'halo' : look?.halo);
-  const clean = { wings: id(look?.wings), halo: Boolean(halo), ...(halo && { haloStyle: halo }), hat: id(look?.hat), pet: id(look?.pet) };
-  return clean.wings || clean.halo || clean.hat || clean.pet ? { cosmetics: clean } : {};
+  const trail = id(look?.trail);
+  const clean = { wings: id(look?.wings), halo: Boolean(halo), ...(halo && { haloStyle: halo }), hat: id(look?.hat), pet: id(look?.pet), ...(trail && { trail }) };
+  return clean.wings || clean.halo || clean.hat || clean.pet || trail ? { cosmetics: clean } : {};
 }
 
 /**

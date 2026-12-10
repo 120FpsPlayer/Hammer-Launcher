@@ -79,7 +79,8 @@ public final class InfoHuds {
             long x = (long) Math.floor(g.x());
             long y = (long) Math.floor(g.y());
             long z = (long) Math.floor(g.z());
-            if (xyz.on()) {
+            if (xyz.on() && Hammer.streamerCoords()) out.add(line("XYZ", Lang.t("streamer.hidden")));
+            else if (xyz.on()) {
                 if (layout.get() == 0) out.add(line("XYZ", x + " " + y + " " + z));
                 else {
                     out.add(line("X", String.valueOf(x)));
@@ -130,7 +131,7 @@ public final class InfoHuds {
         protected void lines(Game g, boolean editor, List<String[]> out) {
             String s = g.server();
             if (s.isEmpty() && !editor) return;
-            out.add(line("IP", s.isEmpty() ? "mc.hammershop.pl" : s));
+            out.add(line("IP", Hammer.streamerServer() ? Lang.t("streamer.hidden") : s.isEmpty() ? "mc.hammershop.pl" : s));
         }
     }
 

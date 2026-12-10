@@ -132,7 +132,7 @@ test('sync puts the jar for the instance version and Fabric API in place and wri
   assert.equal(fs.readFileSync(modJar(i), 'utf8'), 'jar for 1.21,1.21.1');
   assert.deepEqual(fs.readdirSync(path.join(i.dir, 'mods')).sort(), ['fabric-api-0.116.0+1.21.1.jar', 'hammer-client.jar'], 'always under the same name');
   assert.deepEqual(installs, ['fabric-api']);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(i.dir, 'config', 'hammerclient-launcher.json'), 'utf8')), { discordUrl: 'https://discord.gg/x', shopUrl: '', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: '' });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(i.dir, 'config', 'hammerclient-launcher.json'), 'utf8')), { discordUrl: 'https://discord.gg/x', shopUrl: '', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: '', share: true });
 
   // A newer launcher ships a newer mod → replaced; Fabric API is not installed twice.
   fs.writeFileSync(path.join(dir, 'hammer-client-1.21.1-2.0.0.jar'), 'jar-v2');
@@ -161,8 +161,8 @@ test('the launcher file tells the mod about Hammer+: active until when, the cape
   const read = () => JSON.parse(fs.readFileSync(path.join(i.dir, 'config', 'hammerclient-launcher.json'), 'utf8'));
   const links = { discordUrl: 'https://discord.gg/x', shopUrl: 'https://hammershop.pl', brand: 'HammerShop' };
   await syncHammerClient({ instance: i, client, content, links, plus: { active: true, until: 1765000000 }, cape: 'gold', api: 'https://hammershop.pl/api/launcher' });
-  assert.deepEqual(read(), { discordUrl: 'https://discord.gg/x', shopUrl: 'https://hammershop.pl', brand: 'HammerShop', plus: { active: true, until: 1765000000 }, cape: 'gold', api: 'https://hammershop.pl/api/launcher' });
-  assert.deepEqual(Object.keys(read()), ['discordUrl', 'shopUrl', 'brand', 'plus', 'cape', 'api'], 'the old fields first, as before');
+  assert.deepEqual(read(), { discordUrl: 'https://discord.gg/x', shopUrl: 'https://hammershop.pl', brand: 'HammerShop', plus: { active: true, until: 1765000000 }, cape: 'gold', api: 'https://hammershop.pl/api/launcher', share: true });
+  assert.deepEqual(Object.keys(read()), ['discordUrl', 'shopUrl', 'brand', 'plus', 'cape', 'api', 'share'], 'the old fields first, as before');
   // A code that never ends: until 0. No cape picked: "".
   await syncHammerClient({ instance: i, client, content, links, plus: { active: true, until: 0 }, cape: '', api: 'https://hammershop.pl/api/launcher' });
   assert.deepEqual([read().plus, read().cape], [{ active: true, until: 0 }, '']);
@@ -171,8 +171,8 @@ test('the launcher file tells the mod about Hammer+: active until when, the cape
   await syncHammerClient({ instance: i, client, content, links, plus: { active: false, until: 1765000000 }, cape: 'ember', api: 'https://hammershop.pl/api/launcher' });
   assert.deepEqual([read().plus, read().cape, read().api], [{ active: false, until: 0 }, 'ember', 'https://hammershop.pl/api/launcher']);
   // Whatever arrives is checked: only a plain cape id, a whole number, a web address.
-  assert.deepEqual(launcherFile({ plus: { active: 'yes', until: '2030' }, cape: '../../x', api: 'file:///etc/passwd' }), { discordUrl: '', shopUrl: '', brand: 'HammerShop', plus: { active: true, until: 0 }, cape: '', api: '' });
-  assert.deepEqual(launcherFile(), { discordUrl: '', shopUrl: '', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: '' });
+  assert.deepEqual(launcherFile({ plus: { active: 'yes', until: '2030' }, cape: '../../x', api: 'file:///etc/passwd' }), { discordUrl: '', shopUrl: '', brand: 'HammerShop', plus: { active: true, until: 0 }, cape: '', api: '', share: true });
+  assert.deepEqual(launcherFile(), { discordUrl: '', shopUrl: '', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: '', share: true });
   // The seasonal look (Święta) for the mod's menu: only while it is on – an old file without it is the normal menu.
   await syncHammerClient({ instance: i, client, content, links, plus: { active: false }, cape: '', api: '', season: 'christmas' });
   assert.equal(read().season, 'christmas');
@@ -282,7 +282,7 @@ test('services: every start writes Hammer+ of the playing account into the mod\'
   const read = () => JSON.parse(fs.readFileSync(path.join(i.dir, 'config', 'hammerclient-launcher.json'), 'utf8'));
 
   assert.deepEqual(await s.hammerClient.sync(i.id), { active: true });
-  assert.deepEqual(read(), { discordUrl: 'https://discord.gg/hammer', shopUrl: 'https://hammershop.pl/sklep', plusUrl: 'https://hammershop.pl/launcher#plus', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: 'https://hammershop.pl/api/launcher' });
+  assert.deepEqual(read(), { discordUrl: 'https://discord.gg/hammer', shopUrl: 'https://hammershop.pl/sklep', plusUrl: 'https://hammershop.pl/launcher#plus', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: 'https://hammershop.pl/api/launcher', share: true });
 
   const until = Math.floor(Date.now() / 1000) + 30 * 86400;
   s.plus.activate(keys.code({ mc: gracz.id, exp: until }));

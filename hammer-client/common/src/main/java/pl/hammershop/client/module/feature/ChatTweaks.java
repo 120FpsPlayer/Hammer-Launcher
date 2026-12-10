@@ -22,6 +22,9 @@ public final class ChatTweaks extends Module {
     private final Setting.Bool stack = bool("stack_duplicates", true);
     private final Setting.Bool mention = bool("mention_highlight", true);
     private final Setting.Bool mentionSound = bool("mention_sound", true);
+    /** Other words that count as a mention (your clan, "event", a friend's nick …), comma-separated. */
+    private final Setting.Text mentionWords = text("mention_words", "", "mention_words_hint");
+    private final Setting.Color mentionColor = color("mention_color", 0xFFFFE14D, true);
     private final Setting.Bool tabs = bool("tabs", true);
 
     public ChatTweaks() {
@@ -57,6 +60,67 @@ public final class ChatTweaks extends Module {
 
     public boolean mentionSound() {
         return mention.on() && mentionSound.on();
+    }
+
+    /** The words from the settings that also count as a mention. */
+    public java.util.List<String> mentionWords() {
+        return mentionWords.words();
+    }
+
+    /** The colour mentions are lit up with (RGB, the rainbow moves with time). */
+    public int mentionColor() {
+        return mentionColor.argb() & 0xFFFFFF;
+    }
+
+    /**
+     * What to light up in a message: your nick ({@link #mentions}) and every word that starts with one of `words` (so
+     * "event" also finds "eventu", "eventy"). {start, end} pairs in order, or an empty array; a message you wrote
+     * yourself mentions nobody.
+     */
+    public static int[] highlights(String plain, String self, java.util.List<String> words) {
+        if (plain == null) return new int[0];
+        if (self != null && self.length() >= 3 && ownMessage(plain, self)) return new int[0];
+        int[] nick = mentions(plain, self);
+        if (words == null || words.isEmpty()) return nick;
+        String low = plain.toLowerCase(java.util.Locale.ROOT);
+        java.util.List<int[]> spans = new java.util.ArrayList<>();
+        for (int k = 0; k + 1 < nick.length; k += 2) spans.add(new int[] {nick[k], nick[k + 1]});
+        for (String w : words) {
+            String word = w.toLowerCase(java.util.Locale.ROOT).trim();
+            if (word.length() < 2) continue;
+            int from = 0;
+            while (spans.size() < 16) {
+                int i = low.indexOf(word, from);
+                if (i < 0) break;
+                from = i + word.length();
+                if (!boundary(low, i - 1)) continue;
+                int stop = from;
+                while (stop < low.length() && !boundary(low, stop)) stop++; // the rest of the word: "eventu"
+                int a = i;
+                int end = stop;
+                if (spans.stream().noneMatch(sp -> sp[0] < end && a < sp[1])) spans.add(new int[] {a, end});
+                from = end;
+            }
+        }
+        spans.sort(java.util.Comparator.comparingInt(sp -> sp[0]));
+        int[] out = new int[spans.size() * 2];
+        for (int k = 0; k < spans.size(); k++) {
+            out[2 * k] = spans.get(k)[0];
+            out[2 * k + 1] = spans.get(k)[1];
+        }
+        return out;
+    }
+
+    /** The message was written by you: your nick stands where the author's name goes ("<Nick> …", "Nick: …"). */
+    private static boolean ownMessage(String plain, String self) {
+        String low = plain.toLowerCase(java.util.Locale.ROOT);
+        int i = low.indexOf(self.toLowerCase(java.util.Locale.ROOT));
+        while (i >= 0) {
+            int end = i + self.length();
+            if (boundary(low, i - 1) && boundary(low, end)) return sender(plain, i, end);
+            i = low.indexOf(self.toLowerCase(java.util.Locale.ROOT), end);
+        }
+        return false;
     }
 
     /**

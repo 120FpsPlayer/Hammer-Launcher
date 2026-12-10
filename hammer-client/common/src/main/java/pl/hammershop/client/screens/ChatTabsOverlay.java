@@ -70,7 +70,7 @@ public final class ChatTabsOverlay {
     public static int kind(String plain, String self, Collection<String> players) {
         if (plain == null) return 0;
         String s = TIME.matcher(plain).replaceFirst("");
-        int kind = ChatTweaks.mentions(s, self).length > 0 ? MENTION : 0;
+        int kind = ChatTweaks.highlights(s, self, pl.hammershop.client.module.Modules.chat != null ? pl.hammershop.client.module.Modules.chat.mentionWords() : null).length > 0 ? MENTION : 0;
         if (VANILLA.matcher(s).find()) return kind | PLAYER;
         int end = separator(s);
         if (end <= 0 || end > SENDER_MAX) return kind;

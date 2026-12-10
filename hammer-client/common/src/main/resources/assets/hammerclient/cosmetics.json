@@ -5693,5 +5693,101 @@
    "move": "fly",
    "hover": 1.45
   }
+ ],
+ "trails": [
+  {
+   "id": "sparkle",
+   "particles": [
+    {
+     "type": "dust",
+     "every": 1,
+     "count": 2,
+     "size": 0.9,
+     "colors": [
+      16766282,
+      16774064,
+      16757504
+     ]
+    },
+    {
+     "type": "end_rod",
+     "every": 7
+    }
+   ]
+  },
+  {
+   "id": "flame",
+   "particles": [
+    {
+     "type": "flame",
+     "every": 2
+    },
+    {
+     "type": "small_flame",
+     "every": 3
+    }
+   ]
+  },
+  {
+   "id": "hearts",
+   "particles": [
+    {
+     "type": "heart",
+     "every": 7
+    },
+    {
+     "type": "dust",
+     "every": 1,
+     "size": 0.8,
+     "colors": [
+      16735370,
+      16752320
+     ]
+    }
+   ]
+  },
+  {
+   "id": "snow",
+   "particles": [
+    {
+     "type": "snowflake",
+     "every": 2
+    },
+    {
+     "type": "dust",
+     "every": 1,
+     "size": 0.8,
+     "colors": [
+      16777215,
+      13627391
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rainbow",
+   "particles": [
+    {
+     "type": "dust",
+     "every": 1,
+     "count": 2,
+     "size": 1.2,
+     "colors": [
+      16726072,
+      16751672,
+      16777016,
+      10288952,
+      3735352,
+      3735452,
+      3735551,
+      3710207,
+      3684607,
+      10238207,
+      16726271,
+      16726172
+     ]
+    }
+   ]
+  }
  ]
 }

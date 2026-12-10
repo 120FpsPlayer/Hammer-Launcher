@@ -1,5 +1,6 @@
 package pl.hammershop.client.module.feature;
 
+import pl.hammershop.client.Hammer;
 import pl.hammershop.client.module.Module;
 import pl.hammershop.client.module.Setting;
 
@@ -174,6 +175,197 @@ public final class Visuals {
             out[i + 4] = by;
             out[i + 5] = bz;
             return n + 1;
+        }
+    }
+
+    /**
+     * Chunk borders – the game's F3+G made nicer: posts at the corners of your chunk, a grid on its walls every two
+     * blocks, the chunks around yours, and section lines every 16 blocks up when you want them. Your own colours.
+     */
+    public static final class ChunkBorders extends Module {
+        /** Grid lines every this many blocks (like the game). */
+        static final int STEP = 2;
+
+        private final Setting.Color color = color("chunk_color", 0xFFFFC23D, true);
+        private final Setting.Bool grid = bool("chunk_grid", true);
+        private final Setting.Color gridColor = color("chunk_grid_color", 0x8CFFE3A0, true);
+        private final Setting.Bool neighbours = bool("chunk_neighbours", true);
+        private final Setting.Color neighbourColor = color("chunk_neighbour_color", 0xFFFF5A5A, true);
+        private final Setting.Bool sections = bool("chunk_sections", false);
+        private final Setting.Choice height = choice("chunk_height", 0, "chunk_near", "chunk_world");
+        private final Setting.Slider width;
+
+        /** `width`: this game version lets lines be drawn thicker (1.21.11 and newer). */
+        public ChunkBorders(boolean width) {
+            super("chunkborders", "grid", Category.VISUAL, false);
+            for (Setting<?> s : settings) if (s instanceof Setting.Color c) c.chromaPremium = true;
+            this.width = width ? slider("chunk_width", 1f, 0.5f, 3f, 0.25f, "x") : null;
+        }
+
+        public float width(float vanilla) {
+            return width == null ? vanilla : vanilla * width.value();
+        }
+
+        /**
+         * The lines around the chunk the player (px, py, pz) stands in, relative to the camera (cx, cy, cz), into `out`
+         * ({x0, y0, z0, x1, y1, z1} each) and their colours into `colors`; minY / maxY are the world's height limits.
+         * Returns how many lines were written (never more than `colors` has room for).
+         */
+        public int lines(double camX, double camY, double camZ, double px, double py, double pz, int minY, int maxY, float[] out, int[] colors) {
+            int cx = (int) Math.floor(px) >> 4;
+            int cz = (int) Math.floor(pz) >> 4;
+            double y0;
+            double y1;
+            if (height.get() == 1) {
+                y0 = minY;
+                y1 = maxY;
+            } else {
+                y0 = Math.max(minY, Math.floor(py) - 24);
+                y1 = Math.min(maxY, Math.floor(py) + 24);
+            }
+            if (y1 <= y0) return 0;
+            Lines l = new Lines(out, colors, camX, camY, camZ);
+            int own = color.argb();
+            double x0 = cx * 16.0;
+            double z0 = cz * 16.0;
+            if (neighbours.on()) {
+                int c = neighbourColor.argb(0.3f);
+                for (int i = -1; i <= 2; i++) {
+                    for (int j = -1; j <= 2; j++) {
+                        if ((i == 0 || i == 1) && (j == 0 || j == 1)) continue; // your own corners come below
+                        l.add(x0 + i * 16, y0, z0 + j * 16, x0 + i * 16, y1, z0 + j * 16, c);
+                    }
+                }
+            }
+            if (grid.on()) {
+                int c = gridColor.argb(0.15f);
+                for (int k = STEP; k < 16; k += STEP) {
+                    l.add(x0 + k, y0, z0, x0 + k, y1, z0, c);
+                    l.add(x0 + k, y0, z0 + 16, x0 + k, y1, z0 + 16, c);
+                    l.add(x0, y0, z0 + k, x0, y1, z0 + k, c);
+                    l.add(x0 + 16, y0, z0 + k, x0 + 16, y1, z0 + k, c);
+                }
+                for (double y = Math.ceil(y0 / STEP) * STEP; y <= y1; y += STEP) {
+                    if (sections.on() && Math.floorMod((long) y, 16) == 0) continue; // drawn brighter below
+                    l.ring(x0, y, z0, c);
+                }
+            }
+            if (sections.on()) {
+                for (double y = Math.ceil(y0 / 16) * 16; y <= y1; y += 16) l.ring(x0, y, z0, own);
+            }
+            l.add(x0, y0, z0, x0, y1, z0, own);
+            l.add(x0 + 16, y0, z0, x0 + 16, y1, z0, own);
+            l.add(x0, y0, z0 + 16, x0, y1, z0 + 16, own);
+            l.add(x0 + 16, y0, z0 + 16, x0 + 16, y1, z0 + 16, own);
+            return l.n;
+        }
+
+        /** How many lines {@link #lines} can write at most, for a world this high. */
+        public static int maxLines(int minY, int maxY) {
+            int levels = (maxY - minY) / STEP + 2;
+            return 12 + 28 + levels * 4 + ((maxY - minY) / 16 + 2) * 4 + 4;
+        }
+
+        /** Writes lines relative to the camera, stopping when there is no room left. */
+        private static final class Lines {
+            final float[] out;
+            final int[] colors;
+            final double cx;
+            final double cy;
+            final double cz;
+            int n;
+
+            Lines(float[] out, int[] colors, double cx, double cy, double cz) {
+                this.out = out;
+                this.colors = colors;
+                this.cx = cx;
+                this.cy = cy;
+                this.cz = cz;
+            }
+
+            void add(double ax, double ay, double az, double bx, double by, double bz, int color) {
+                if (n >= colors.length || (n + 1) * 6 > out.length) return;
+                int i = n * 6;
+                out[i] = (float) (ax - cx);
+                out[i + 1] = (float) (ay - cy);
+                out[i + 2] = (float) (az - cz);
+                out[i + 3] = (float) (bx - cx);
+                out[i + 4] = (float) (by - cy);
+                out[i + 5] = (float) (bz - cz);
+                colors[n++] = color;
+            }
+
+            /** The four walls of the chunk at height y. */
+            void ring(double x0, double y, double z0, int color) {
+                add(x0, y, z0, x0 + 16, y, z0, color);
+                add(x0 + 16, y, z0, x0 + 16, y, z0 + 16, color);
+                add(x0 + 16, y, z0 + 16, x0, y, z0 + 16, color);
+                add(x0, y, z0 + 16, x0, y, z0, color);
+            }
+        }
+    }
+
+    /**
+     * 1.7 animations, each one switchable: the hand does not dip after a hit (no attack cooldown animation), a new item
+     * is in the hand at once, and sneaking moves the camera down at once instead of gliding.
+     */
+    public static final class OldAnimations extends Module {
+        private final Setting.Bool noDip = bool("anim_no_dip", true);
+        private final Setting.Bool instantSwitch = bool("anim_instant_switch", false);
+        private final Setting.Bool sneak = bool("anim_sneak", true);
+
+        public OldAnimations() {
+            super("oldanimations", "rotation", Category.VISUAL, false);
+        }
+
+        /** Bits: 1 = no dip, 2 = instant switch, 4 = 1.7 sneaking. */
+        public int mode() {
+            return (noDip.on() ? 1 : 0) | (instantSwitch.on() ? 2 : 0) | (sneak.on() ? 4 : 0);
+        }
+    }
+
+    /** Hammer+: the enchantment glint in your own colour (or a rainbow) – on items, in the hand and on armour. */
+    public static final class GlintColor extends Module {
+        private final Setting.Color color = plus(color("glint_color", 0xFF38D8FF, true));
+
+        public GlintColor() {
+            super("glintcolor", "wand", Category.VISUAL, false);
+        }
+
+        /** The colour (RGB) to paint the glint with now; 0 = the game's own (or no Hammer+). */
+        public int tint() {
+            if (!Hammer.plus()) return 0;
+            int rgb = color.argb(0) & 0xFFFFFF;
+            return rgb == 0 ? 0x010101 : rgb; // black would read as "off"
+        }
+    }
+
+    /** Motion blur: every frame is mixed with the ones before it, so fast turns leave a soft trail. */
+    public static final class MotionBlur extends Module {
+        private final Setting.Slider strength = slider("blur_strength", 0.5f, 0.2f, 0.8f, 0.15f, "%");
+
+        public MotionBlur() {
+            super("motionblur", "wind", Category.VISUAL, false);
+        }
+
+        /** The strength step 0–4 (the game's post effects motion_blur_1 … motion_blur_5). */
+        public int level() {
+            return Math.max(0, Math.min(4, Math.round((strength.value() - 0.2f) / 0.15f)));
+        }
+    }
+
+    /** Item physics: dropped items keep still on the ground (no bobbing, no turning) and flat ones lie down. */
+    public static final class ItemPhysics extends Module {
+        private final Setting.Bool still = bool("physics_still", true);
+        private final Setting.Bool flat = bool("physics_flat", true);
+
+        public ItemPhysics() {
+            super("itemphysics", "items", Category.VISUAL, false);
+        }
+
+        /** Bits: 1 = still, 2 = flat items lie down. */
+        public int mode() {
+            return (still.on() ? 1 : 0) | (flat.on() ? 2 : 0);
         }
     }
 

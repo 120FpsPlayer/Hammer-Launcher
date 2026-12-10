@@ -28,15 +28,27 @@ public final class Cosmetics {
     public static final String HALO = "halo";
     public static final String HAT = "hat";
     public static final String PET = "pet";
+    public static final String TRAIL = "trail";
 
-    /** What a player wears: a cape (null = none), wings, a halo, a hat and a pet (ids, null = none). */
-    public record Look(String cape, String wings, String halo, String hat, String pet) {
-        public static final Look NONE = new Look(null, null, null, null, null);
+    /** What a player wears: a cape (null = none), wings, a halo, a hat, a pet and a trail (ids, null = none). */
+    public record Look(String cape, String wings, String halo, String hat, String pet, String trail) {
+        public static final Look NONE = new Look(null, null, null, null, null, null);
 
-        /** No wings, halo, hat or pet (a cape may still be there). */
+        /** No wings, halo, hat, pet or trail (a cape may still be there). */
         public boolean bare() {
-            return wings == null && halo == null && hat == null && pet == null;
+            return wings == null && halo == null && hat == null && pet == null && trail == null;
         }
+    }
+
+    /**
+     * A Hammer+ trail: particles left behind a walking player. type: end_rod, flame, small_flame, heart, snowflake or
+     * dust; every: once in how many ticks of walking; count: how many at a time; size and colors (0xRRGGBB, used in
+     * turn): for dust only.
+     */
+    public record TrailParticle(String type, int every, int count, float size, int[] colors) {
+    }
+
+    public record Trail(String id, List<TrailParticle> particles) {
     }
 
     /** Where a part hangs: on the player's head or body, or in a pet's own frame (a pet goes its own way). */
@@ -128,7 +140,7 @@ public final class Cosmetics {
 
     private static volatile Catalog catalog;
 
-    private record Catalog(Map<String, Item> items, Map<String, MovingCape> capes) {
+    private record Catalog(Map<String, Item> items, Map<String, MovingCape> capes, Map<String, Trail> trails) {
     }
 
     private Cosmetics() {
@@ -151,7 +163,7 @@ public final class Cosmetics {
             return parse(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać dodatków (cosmetics.json)", e);
-            return new Catalog(Map.of(), Map.of());
+            return new Catalog(Map.of(), Map.of(), Map.of());
         }
     }
 
@@ -170,8 +182,19 @@ public final class Cosmetics {
         return id == null ? null : catalog().capes.get(id);
     }
 
+    /** The trail with this id, or null. */
+    public static Trail trail(String id) {
+        return id == null ? null : catalog().trails.get(id);
+    }
+
+    /** Every trail, in the order of the file. */
+    public static List<Trail> trails() {
+        return List.copyOf(catalog().trails.values());
+    }
+
     /** An id of a cosmetic of this slot – anything else is null. */
     public static String valid(String slot, String id) {
+        if (TRAIL.equals(slot)) return trail(id) != null ? id : null;
         Item item = item(id);
         return item != null && item.slot.equals(slot) ? id : null;
     }
@@ -186,7 +209,7 @@ public final class Cosmetics {
 
     static Look own(Config c, boolean plus) {
         if (c == null) return Look.NONE;
-        return new Look(null, mine(c, WINGS, c.wings, plus), mine(c, HALO, c.halo, plus), mine(c, HAT, c.hat, plus), mine(c, PET, c.pet, plus));
+        return new Look(null, mine(c, WINGS, c.wings, plus), mine(c, HALO, c.halo, plus), mine(c, HAT, c.hat, plus), mine(c, PET, c.pet, plus), mine(c, TRAIL, c.trail, plus));
     }
 
     /** A cosmetic of this slot the player may wear: with Hammer+, or owned through a code. */
@@ -207,7 +230,7 @@ public final class Cosmetics {
 
     /**
      * What the shop's server says one player wears: {"cape":…, "capeDesign":…, "wings":…, "halo":true, "haloStyle":…,
-     * "hat":…, "pet":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign"; an
+     * "hat":…, "pet":…, "trail":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign"; an
      * item cape (Przedmioty na kod) is "cape": "item/&lt;key&gt;" – its picture comes from the shop ({@link ItemCapes}).
      */
     public static Look parseLook(JsonElement e) {
@@ -220,7 +243,7 @@ public final class Cosmetics {
         } else if (cape != null && (cape.startsWith(CapeDesign.PREFIX) || !Capes.known(cape))) {
             cape = null;
         }
-        return new Look(cape, valid(WINGS, text(o, "wings")), haloOf(o), valid(HAT, text(o, "hat")), valid(PET, text(o, "pet")));
+        return new Look(cape, valid(WINGS, text(o, "wings")), haloOf(o), valid(HAT, text(o, "hat")), valid(PET, text(o, "pet")), valid(TRAIL, text(o, "trail")));
     }
 
     private static String text(JsonObject o, String key) {
@@ -451,7 +474,24 @@ public final class Cosmetics {
             float hover = o.has("hover") ? o.get("hover").getAsFloat() : 1.5f;
             items.put(id, new Item(id, o.get("slot").getAsString(), o.has("glow") && o.get("glow").getAsBoolean(), Collections.unmodifiableList(parts), walks, hover));
         }
-        return new Catalog(Collections.unmodifiableMap(items), Collections.unmodifiableMap(capes));
+        Map<String, Trail> trails = new LinkedHashMap<>();
+        if (root.get("trails") instanceof JsonArray list) {
+            for (JsonElement e : list) {
+                JsonObject o = e.getAsJsonObject();
+                List<TrailParticle> particles = new ArrayList<>();
+                for (JsonElement pe : o.getAsJsonArray("particles")) {
+                    JsonObject po = pe.getAsJsonObject();
+                    int[] colors = po.get("colors") instanceof JsonArray cl ? new int[cl.size()] : new int[0];
+                    for (int i = 0; i < colors.length; i++) colors[i] = po.getAsJsonArray("colors").get(i).getAsInt() & 0xFFFFFF;
+                    float size = po.has("size") ? Math.max(0.1f, Math.min(4f, po.get("size").getAsFloat())) : 1f;
+                    int count = po.has("count") ? Math.max(1, Math.min(4, po.get("count").getAsInt())) : 1;
+                    particles.add(new TrailParticle(po.get("type").getAsString(), Math.max(1, po.get("every").getAsInt()), count, size, colors));
+                }
+                String id = o.get("id").getAsString();
+                trails.put(id, new Trail(id, List.copyOf(particles)));
+            }
+        }
+        return new Catalog(Collections.unmodifiableMap(items), Collections.unmodifiableMap(capes), Collections.unmodifiableMap(trails));
     }
 
     private static Part part(JsonObject o, float density, float tw, float th) {

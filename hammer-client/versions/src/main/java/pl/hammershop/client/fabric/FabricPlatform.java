@@ -108,6 +108,7 @@ public final class FabricPlatform implements Platform, Game {
             case WAYPOINTS -> InputConstants.KEY_B;
             case EMOTES -> InputConstants.KEY_H;
             case AUTOWALK -> InputConstants.KEY_Y;
+            case MAP -> InputConstants.KEY_M;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }
@@ -154,6 +155,116 @@ public final class FabricPlatform implements Platform, Game {
 
     // ───────────── hooks (called by the mixins) ─────────────
 
+    // ───────────── 1.7 animations, item physics, sound volumes ─────────────
+
+    public static final int OLD_NO_DIP = 1, OLD_SWITCH = 2, OLD_SNEAK = 4;
+    private static final org.joml.Matrix4f PHYSICS = new org.joml.Matrix4f();
+
+    /** Which 1.7 animations are on (bits {@link #OLD_NO_DIP}, {@link #OLD_SWITCH}, {@link #OLD_SNEAK}); 0 = none. */
+    public static int oldHands() {
+        return ready ? Hammer.oldAnimations() : 0;
+    }
+
+    /**
+     * Item physics: places a dropped item before the game draws it – still (no bobbing, no turning; `seed` picks its
+     * own direction) and, when `flat` (an item drawn as a flat picture), lying on the ground.
+     */
+    public static void itemPhysics(com.mojang.blaze3d.vertex.PoseStack pose, boolean flat, float seed) {
+        if (!ready) return;
+        int mode = Hammer.itemPhysics();
+        if (mode == 0) return;
+        boolean lie = flat && (mode & 2) != 0;
+        if ((mode & 1) == 0 && !lie) return;
+        pose.popPose(); // back to where the game started this item, before its bobbing and turning
+        pose.pushPose();
+        pose.mulPose(PHYSICS.identity().rotationY(seed));
+        if (lie) {
+            pose.translate(0f, 0.02f, 0f);
+            pose.mulPose(PHYSICS.identity().rotationX((float) (-Math.PI / 2)));
+        } else {
+            pose.translate(0f, flat ? 0.125f : -0.0625f, 0f); // its lowest point on the ground
+        }
+    }
+
+    //#if MC >= 1.21.8
+    private static net.minecraft.client.renderer.PostChain blurChain;
+    private static boolean blurFailed;
+    //#endif
+
+    /**
+     * Motion blur, called right after the game drew the world and the hand (before the HUD): our post effect mixes this
+     * frame with the earlier ones it keeps in a persistent target. One effect file per strength step.
+     */
+    public static void motionBlur() {
+        //#if MC >= 1.21.8
+        Minecraft mc = Minecraft.getInstance();
+        int level = ready && mc.level != null ? Hammer.motionBlur() : -1;
+        if (level < 0 || blurFailed) {
+            if (blurChain != null) forgetFrames(blurChain); // so turning it on again starts clean
+            blurChain = null;
+            return;
+        }
+        net.minecraft.client.renderer.PostChain chain = mc.getShaderManager().getPostChain(
+                Identifier.fromNamespaceAndPath("hammerclient", "motion_blur_" + (level + 1)), net.minecraft.client.renderer.LevelTargetBundle.MAIN_TARGETS);
+        if (chain == null) {
+            blurFailed = true; // the game logged why; the effect stays off until the next start
+            return;
+        }
+        if (chain != blurChain && blurChain != null) forgetFrames(blurChain);
+        blurChain = chain;
+        //#if MC >= 26.2
+        com.mojang.blaze3d.pipeline.RenderTarget main = mc.gameRenderer.mainRenderTarget();
+        //#else
+        com.mojang.blaze3d.pipeline.RenderTarget main = mc.getMainRenderTarget();
+        //#endif
+        try {
+            chain.process(main, ((pl.hammershop.client.fabric.mixin.GameRendererAccessor) mc.gameRenderer).hammer$resourcePool());
+        } catch (RuntimeException e) {
+            blurFailed = true;
+            org.slf4j.LoggerFactory.getLogger("hammerclient").warn("Motion blur turned off: {}", e.toString());
+        }
+        //#endif
+    }
+
+    //#if MC >= 1.21.8
+    /** Drops the frames a post effect kept, so it starts again from the next frame. */
+    private static void forgetFrames(net.minecraft.client.renderer.PostChain chain) {
+        //#if MC >= 26.3
+        chain.closePersistentTargets();
+        //#else
+        var kept = ((pl.hammershop.client.fabric.mixin.PostChainAccessor) chain).hammer$persistentTargets();
+        kept.values().forEach(com.mojang.blaze3d.pipeline.RenderTarget::destroyBuffers);
+        kept.clear();
+        //#endif
+    }
+    //#endif
+
+    /** How loud this sound is played compared with the game (the Sounds module), 1 = as the game says. */
+    public static float soundVolume(net.minecraft.client.resources.sounds.SoundInstance sound) {
+        if (!ready || sound == null) return 1f;
+        try {
+            //#if MC >= 1.21.11
+            String path = sound.getIdentifier().getPath();
+            //#else
+            String path = sound.getLocation().getPath();
+            //#endif
+            return Hammer.soundVolume(path, sound.getSource().getName());
+        } catch (RuntimeException e) {
+            return 1f;
+        }
+    }
+
+    /** Streamer mode hides coordinates: F3 then shows as little as with the server's reduced debug info. */
+    public static boolean streamerHidesCoords() {
+        return ready && Hammer.streamerCoords();
+    }
+
+    /** Reduced debug info as the server or the game's option asks – without streamer mode (hitboxes follow only this). */
+    public static boolean reducedInfoByGame() {
+        Minecraft mc = mc();
+        return mc.player != null && mc.player.isReducedDebugInfo() || mc.options.reducedDebugInfo().get();
+    }
+
     public static void tick() {
         if (!ok()) return;
         ticks++;
@@ -165,7 +276,9 @@ public final class FabricPlatform implements Platform, Game {
         pollKeys(true);
         Hammer.tick();
         HitTint.refresh();
+        GlintTint.refresh();
         pets();
+        trails();
         // the chat was closed with a tab chosen: everything again
         if (Hammer.chatFiltered() && !(screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
             Hammer.chatTabReset();
@@ -297,10 +410,14 @@ public final class FabricPlatform implements Platform, Game {
         try {
             java.util.UUID id = profileId(info);
             if (id == null) return null;
-            int kind = Hammer.tabBadge(hex(id), id.equals(mc().getUser().getProfileId()));
-            if (kind != 1 && kind != 2) return null;
+            boolean self = id.equals(mc().getUser().getProfileId());
+            Component shown = name;
+            var streamer = Hammer.streamer();
+            if (streamer != null && streamer.hideNick()) shown = hideNick(name, streamer.alias());
+            int kind = Hammer.tabBadge(hex(id), self);
+            if (kind != 1 && kind != 2) return shown == name ? null : shown;
             // An empty parent, so the name keeps its own colours and the badge its own font.
-            return Component.empty().append(badge(kind)).append(name);
+            return Component.empty().append(badge(kind)).append(shown);
         } catch (RuntimeException e) {
             return null;
         }
@@ -331,13 +448,19 @@ public final class FabricPlatform implements Platform, Game {
             }
             chatLast = plain;
             chatCount = count;
+            if ("screenshot.success".equals(translationKey(message)) && message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc
+                    && tc.getArgs().length > 0 && tc.getArgs()[0] instanceof Component name) shotTaken = name.getString();
             Component shown = message;
-            int[] at = Hammer.chatMentions(plain, mc().getUser().getName());
+            var streamer = Hammer.streamer();
+            boolean hidden = streamer != null && streamer.hideMessages() && pl.hammershop.client.module.feature.StreamerMode.privateMessage(plain, translationKey(message));
+            if (hidden) shown = Component.literal("✉ " + Hammer.t("streamer.private")).withStyle(net.minecraft.ChatFormatting.DARK_GRAY, net.minecraft.ChatFormatting.ITALIC);
+            int[] at = hidden ? new int[0] : Hammer.chatMentions(plain, mc().getUser().getName());
             if (at.length > 0) {
-                shown = restyle(shown, at, k -> s -> s.withColor(net.minecraft.ChatFormatting.YELLOW).withBold(true));
+                int lit = Hammer.chatMentionColor();
+                shown = restyle(shown, at, k -> s -> s.withColor(net.minecraft.network.chat.TextColor.fromRgb(lit)).withBold(true));
                 if (count == 1 && Hammer.chatMentionSound()) mentionSound();
             }
-            if (Hammer.chatWaypoints()) {
+            if (Hammer.chatWaypoints() && !hidden) {
                 java.util.List<ChatWaypoints.Found> found = ChatWaypoints.find(plain);
                 if (!found.isEmpty()) {
                     int[] spans = new int[found.size() * 2];
@@ -348,6 +471,7 @@ public final class FabricPlatform implements Platform, Game {
                     shown = restyle(shown, spans, k -> s -> waypointLink(s, found.get(k)));
                 }
             }
+            if (streamer != null && streamer.hideNick()) shown = hideNick(shown, streamer.alias());
             if (count > 1) shown = Component.empty().append(shown).append(Component.literal(" (x" + count + ")").withStyle(net.minecraft.ChatFormatting.GRAY));
             String prefix = Hammer.chatPrefix();
             if (prefix == null) return shown;
@@ -368,6 +492,9 @@ public final class FabricPlatform implements Platform, Game {
         }
     }
 
+    /** A screenshot was just saved as this file (the game's "Saved screenshot as …" line); null = none. */
+    private static String shotTaken;
+
     /** The message was added: its entry, so the same message next time can take its place. */
     public static void chatAdded(ChatAccessor chat) {
         try {
@@ -376,6 +503,9 @@ public final class FabricPlatform implements Platform, Game {
         } catch (RuntimeException e) {
             chatEntry = null;
         }
+        String shot = shotTaken;
+        shotTaken = null;
+        if (shot != null && ready) pl.hammershop.client.core.ScreenshotShare.taken(Hammer.platform(), shot); // its actions right under it
     }
 
     /** Coordinates in chat: underlined, and a click adds them as a waypoint (the client runs the command itself). */
@@ -390,6 +520,29 @@ public final class FabricPlatform implements Platform, Game {
         return style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, command))
                 .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, hint));
         //#endif
+    }
+
+    /** The translation key of a chat line ("commands.message.display.incoming" for a whisper), or null. */
+    private static String translationKey(Component message) {
+        if (message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t) return t.getKey();
+        return null;
+    }
+
+    /** The text again with your nick (whole word, any case) replaced by `alias` in every piece, styles kept. */
+    static Component hideNick(Component message, String alias) {
+        String nick = mc().getUser().getName();
+        String plain = message.getString();
+        if (pl.hammershop.client.module.feature.StreamerMode.replaceNick(plain, nick, alias).equals(plain)) return message;
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        //#if MC >= 26.4
+        message.<Object>visitUnbounded((st, text) -> {
+        //#else
+        message.<Object>visit((st, text) -> {
+        //#endif
+            out.append(Component.literal(pl.hammershop.client.module.feature.StreamerMode.replaceNick(text, nick, alias)).withStyle(st));
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return out;
     }
 
     /** The message again, piece by piece in its own styles; the k-th part at {start, end} gets `look.apply(k)`. */
@@ -692,6 +845,51 @@ public final class FabricPlatform implements Platform, Game {
         }
     }
 
+    // ───────────── trails ─────────────
+
+    private static boolean trailsFailed;
+    private static final java.util.Random TRAIL_RANDOM = new java.util.Random();
+
+    /** Every tick: the Hammer+ trails of the players around who are walking ({@link pl.hammershop.client.core.Trails}). */
+    private static void trails() {
+        ClientLevel level = mc().level;
+        if (level == null || !ready || trailsFailed) return;
+        try {
+            long time = level.getGameTime();
+            for (net.minecraft.client.player.AbstractClientPlayer player : level.players()) {
+                if (player.isInvisible() || player.isSpectator() || player.isSleeping() || !player.isAlive()) continue;
+                pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(entry(player).uuid, player == mc().player);
+                if (look == null || look.trail() == null) continue;
+                pl.hammershop.client.core.Trails.tick(pl.hammershop.client.core.Cosmetics.trail(look.trail()), time, player.getX(), player.getY(), player.getZ(), player.xo, player.zo, TRAIL_RANDOM,
+                        (type, x, y, z, color, size, vx, vy, vz) -> {
+                            net.minecraft.core.particles.ParticleOptions particle = trailParticle(type, color, size);
+                            // like any other particle: fewer with "Cząsteczki: mniej", none with "minimum"
+                            if (particle != null) level.addParticle(particle, x, y, z, vx, vy, vz);
+                        });
+            }
+        } catch (RuntimeException e) {
+            // a trail must never take the game down: they are switched off for this session instead
+            trailsFailed = true;
+            Log.warn("Nie udało się narysować smug – wyłączam je do końca gry", e);
+        }
+    }
+
+    private static net.minecraft.core.particles.ParticleOptions trailParticle(String type, int color, float size) {
+        return switch (type) {
+            case "end_rod" -> net.minecraft.core.particles.ParticleTypes.END_ROD;
+            case "flame" -> net.minecraft.core.particles.ParticleTypes.FLAME;
+            case "small_flame" -> net.minecraft.core.particles.ParticleTypes.SMALL_FLAME;
+            case "heart" -> net.minecraft.core.particles.ParticleTypes.HEART;
+            case "snowflake" -> net.minecraft.core.particles.ParticleTypes.SNOWFLAKE;
+            //#if MC >= 1.21.3
+            case "dust" -> new net.minecraft.core.particles.DustParticleOptions(color, size);
+            //#else
+            case "dust" -> new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f), size);
+            //#endif
+            default -> null;
+        };
+    }
+
     // ───────────── emotes ─────────────
 
     private static final float[] EMOTE = new float[pl.hammershop.client.core.Emotes.SIZE];
@@ -961,6 +1159,10 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public boolean supports(Feature feature) {
         // the block outline's thickness is a setting of the game's own drawing only from 1.21.11 on (OutlineMixin)
+        // motion blur needs post effects whose targets live from frame to frame (1.21.6 on)
+        //#if MC < 1.21.8
+        if (feature == Feature.MOTION_BLUR) return false;
+        //#endif
         //#if MC >= 1.21.11
         return true;
         //#else
@@ -1067,19 +1269,27 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public void localChatAction(String text, String action, String command, String hover) {
+        localChatActions(text, java.util.List.<String[]>of(new String[]{action, command, hover}));
+    }
+
+    @Override
+    public void localChatActions(String text, java.util.List<String[]> actions) {
         Minecraft mc = mc();
         if (mc.player == null || text == null) return;
-        net.minecraft.network.chat.Style style = net.minecraft.network.chat.Style.EMPTY.withColor(net.minecraft.ChatFormatting.AQUA).withUnderlined(true);
-        Component hint = Component.literal(hover == null ? action : hover);
-        //#if MC >= 1.21.5
-        style = style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/" + command)).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(hint));
-        //#else
-        style = style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/" + command))
-                .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, hint));
-        //#endif
-        Component line = Component.literal("Hammer » ").withStyle(net.minecraft.ChatFormatting.GOLD)
-                .append(Component.literal(text + " ").withStyle(net.minecraft.ChatFormatting.GRAY))
-                .append(Component.literal("[" + action + "]").withStyle(style));
+        net.minecraft.network.chat.MutableComponent line = Component.literal("Hammer » ").withStyle(net.minecraft.ChatFormatting.GOLD)
+                .append(Component.literal(text).withStyle(net.minecraft.ChatFormatting.GRAY));
+        for (String[] a : actions) {
+            net.minecraft.network.chat.Style style = net.minecraft.network.chat.Style.EMPTY.withColor(net.minecraft.ChatFormatting.AQUA).withUnderlined(true);
+            Component hint = Component.literal(a[2] == null ? a[0] : a[2]);
+            //#if MC >= 1.21.5
+            style = style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/" + a[1])).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(hint));
+            //#else
+            style = style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/" + a[1]))
+                    .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, hint));
+            //#endif
+            line.append(Component.literal(" "));
+            line.append(Component.literal("[" + a[0] + "]").withStyle(style));
+        }
         addLocal(mc, line);
     }
 
@@ -1091,6 +1301,20 @@ public final class FabricPlatform implements Platform, Game {
         //#else
         mc.gui.getChat().addMessage(line);
         //#endif
+    }
+
+    @Override
+    public void actionBar(String text) {
+        if (!ready || mc().player == null) return;
+        try {
+            //#if MC >= 26.2
+            mc().player.sendOverlayMessage(Component.literal(text));
+            //#else
+            mc().gui.setOverlayMessage(Component.literal(text), false);
+            //#endif
+        } catch (RuntimeException e) {
+            localChat(text);
+        }
     }
 
     @Override

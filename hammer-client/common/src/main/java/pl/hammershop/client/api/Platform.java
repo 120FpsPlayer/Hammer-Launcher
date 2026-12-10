@@ -131,8 +131,19 @@ public interface Platform {
     default void localChat(String text) {
     }
 
+    /** A short line over the hotbar (as the game shows "Now playing" or a bed message); falls back to the chat. */
+    default void actionBar(String text) {
+        localChat(text);
+    }
+
     /** The short "somebody wants you" sound (as for your nick in chat). */
     default void pingSound() {
+    }
+
+    /** A line in the player's own chat with clickable "[action]"s after it: each {label, client command, hover text}. */
+    default void localChatActions(String text, java.util.List<String[]> actions) {
+        if (actions.isEmpty()) localChat(text);
+        else localChatAction(text, actions.get(0)[0], actions.get(0)[1], actions.get(0)[2]);
     }
 
     /** A line in the player's own chat with a clickable "[action]" after it that runs the client command `command`. */
@@ -192,7 +203,9 @@ public interface Platform {
         /** The block outline can be drawn thicker (the game passes a line width). */
         OUTLINE_WIDTH,
         /** Emotes: the player model can be posed (and the emote wheel is shown). */
-        EMOTES
+        EMOTES,
+        /** Motion blur: post effects with a target kept from frame to frame (1.21.6 on). */
+        MOTION_BLUR
     }
 
     enum Vanilla {

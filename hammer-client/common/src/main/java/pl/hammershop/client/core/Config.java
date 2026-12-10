@@ -88,6 +88,10 @@ public final class Config {
     public transient String halo = "";
     public transient String hat = "";
     public transient String pet = "";
+    /** The Hammer+ trail picked in the launcher ("" = none). */
+    public transient String trail = "";
+    /** The launcher copies screenshots and sends them to the gallery for the game (its "share": true, 1.0.4 on) – see ScreenshotShare. */
+    public transient boolean share;
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
     public transient String api = "";
     /**
@@ -183,6 +187,7 @@ public final class Config {
                 plusActive = po.has("active") && po.get("active").isJsonPrimitive() && po.get("active").getAsBoolean();
                 plusUntil = po.has("until") && po.get("until").isJsonPrimitive() ? Math.max(0, po.get("until").getAsLong()) : 0;
             }
+            share = o.get("share") instanceof JsonElement sh && sh.isJsonPrimitive() && sh.getAsJsonPrimitive().isBoolean() && sh.getAsBoolean();
             JsonElement c = o.get("cape");
             if (c != null && c.isJsonPrimitive() && capeId(c.getAsString())) cape = c.getAsString();
             JsonElement design = o.get("capeDesign");
@@ -195,6 +200,7 @@ public final class Config {
                 String style = Cosmetics.haloOf(look);
                 halo = style == null ? "" : style;
                 pet = id(look.get("pet"));
+                trail = id(look.get("trail"));
             }
         } catch (Exception e) {
             Log.warn("Nieprawidłowy plik od launchera", e);

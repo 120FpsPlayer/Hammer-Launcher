@@ -100,7 +100,7 @@ public final class Minimap extends HudModule {
         arrow(c, s / 2f, s / 2f, live ? c.game.yaw() : 180f);
         float h = s;
         if (coords.on()) {
-            String text = live ? (int) Math.floor(c.game.x()) + ", " + (int) Math.floor(c.game.y()) + ", " + (int) Math.floor(c.game.z()) : "120, 64, -340";
+            String text = live && pl.hammershop.client.Hammer.streamerCoords() ? pl.hammershop.client.core.Lang.t("streamer.hidden") : live ? (int) Math.floor(c.game.x()) + ", " + (int) Math.floor(c.game.y()) + ", " + (int) Math.floor(c.game.z()) : "120, 64, -340";
             float tw = c.textWidth(text);
             c.d.push();
             c.d.translate(0, s + 2);

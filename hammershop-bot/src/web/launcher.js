@@ -145,13 +145,15 @@ function validDesign(code) {
 }
 const ALL_CAPES = [...CAPES, ...Object.keys(MOVING_CAPES), DESIGN_CAPE];
 /**
- * What each slot of the cosmetics may hold. pet: the little friend that follows the player. halo: true / false plus
+ * What each slot of the cosmetics may hold. pet: the little friend that follows the player. trail: the particles
+ * behind a moving player (Hammer Client 2.7; older ones ignore it). halo: true / false plus
  * which one – haloStyle (a Hammer Client before 1.0.3's launcher knows only the golden one, `halo`, and shows that).
  */
 const COSMETICS = Object.freeze({
   wings: ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings'],
   hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'],
   pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
+  trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow'],
   haloStyle: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'],
 });
 const MOJANG_PROFILE = 'https://api.minecraftservices.com/minecraft/profile';
@@ -182,7 +184,7 @@ function capeBody(cape) {
 const expOf = (until) => (until === 0 ? 0 : Math.floor(until / 1000));
 /** The slots of a look the account holds through codes: { slot: until } – null when one of them is not held. */
 function lookThroughCodes(mc, look) {
-  const worn = [['wings', look.wings], ['hat', look.hat], ['pet', look.pet], ['halo', look.halo ? look.haloStyle ?? 'halo' : null]].filter(([, id]) => id);
+  const worn = [['wings', look.wings], ['hat', look.hat], ['pet', look.pet], ['trail', look.trail], ['halo', look.halo ? look.haloStyle ?? 'halo' : null]].filter(([, id]) => id);
   const untils = worn.map(([slot, id]) => codes.cosmeticUntil(mc, slot, id));
   if (untils.some((u) => u === null)) return null;
   const ends = untils.filter((u) => u !== 0);
@@ -192,7 +194,7 @@ function lookThroughCodes(mc, look) {
 function heldLook(mc, look) {
   if (!look) return null;
   const out = { ...look };
-  for (const slot of ['wings', 'hat', 'pet']) if (out[slot] && codes.cosmeticUntil(mc, slot, out[slot]) === null) delete out[slot];
+  for (const slot of ['wings', 'hat', 'pet', 'trail']) if (out[slot] && codes.cosmeticUntil(mc, slot, out[slot]) === null) delete out[slot];
   if (out.halo && codes.cosmeticUntil(mc, 'halo', out.haloStyle ?? 'halo') === null) {
     delete out.halo;
     delete out.haloStyle;
@@ -207,10 +209,10 @@ function designBody(cape, design) {
   return design;
 }
 
-/** body.cosmetics → { wings, halo, haloStyle, hat, pet } (null / false = none); undefined when it was not sent (older launchers). */
+/** body.cosmetics → { wings, halo, haloStyle, hat, pet, trail } (null / false = none); undefined when it was not sent (older launchers). */
 function cosmeticsBody(value) {
   if (value === undefined) return undefined;
-  if (value === null) return { wings: null, halo: false, haloStyle: null, hat: null, pet: null };
+  if (value === null) return { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: null };
   if (!isObject(value)) throw problem(400, 'Pole „cosmetics” musi być obiektem { wings, halo, hat, pet } – albo null, żeby zdjąć dodatki.');
   const slot = (name) => {
     const id = value[name] ?? null;
@@ -222,9 +224,9 @@ function cosmeticsBody(value) {
   if (typeof halo !== 'boolean') throw problem(400, 'Pole „halo” to true albo false.');
   // which halo: launchers before 1.0.3 send none – the golden one
   const style = slot('haloStyle');
-  return { wings: slot('wings'), halo, haloStyle: halo ? style ?? 'halo' : null, hat: slot('hat'), pet: slot('pet') };
+  return { wings: slot('wings'), halo, haloStyle: halo ? style ?? 'halo' : null, hat: slot('hat'), pet: slot('pet'), trail: slot('trail') };
 }
-const wearsCosmetics = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet));
+const wearsCosmetics = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet || look.trail));
 
 /** Nested deeper than the database can write back (a 256 KB body of "[[[[…" parses, but can't be saved). */
 function tooDeep(value, max = MAX_DEPTH) {
@@ -723,7 +725,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const capeUntil = cape !== null && !FREE_CAPES.includes(cape) ? codes.capeUntil(mc, cape) : null;
     if (cape !== null && !FREE_CAPES.includes(cape) && capeUntil === null) return fail(res, 403, 'Ta peleryna jest częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
     const lookUntil = wearsCosmetics(look) ? lookThroughCodes(mc, look) : null;
-    if (wearsCosmetics(look) && lookUntil === null) return fail(res, 403, 'Dodatki (skrzydła, aureola, czapki, zwierzaki) są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+    if (wearsCosmetics(look) && lookUntil === null) return fail(res, 403, 'Dodatki (skrzydła, aureola, czapki, zwierzaki, smugi) są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
     const owner = mc ?? (await minecraftAccount(minecraftToken));
     const saved = capeUntil !== null ? store.setCape(owner, cape, expOf(capeUntil), { item: true }) : store.setCape(owner, cape, 0, { free: true });
     const worn = look && (lookUntil !== null ? store.setCosmetics(owner, look, expOf(lookUntil), { item: true }) : store.setCosmetics(owner, null, 0));

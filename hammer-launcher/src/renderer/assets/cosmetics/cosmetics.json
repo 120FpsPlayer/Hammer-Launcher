@@ -471,5 +471,100 @@
       "w": 5.0,
       "h": 7.5
     }
+  },
+  {
+    "id": "sparkle",
+    "slot": "trail",
+    "name": "Iskierki",
+    "nameEn": "Sparkles",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "flame",
+    "slot": "trail",
+    "name": "Ogień",
+    "nameEn": "Flames",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "hearts",
+    "slot": "trail",
+    "name": "Serduszka",
+    "nameEn": "Hearts",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "snow",
+    "slot": "trail",
+    "name": "Śnieżynki",
+    "nameEn": "Snowflakes",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "rainbow",
+    "slot": "trail",
+    "name": "Tęcza",
+    "nameEn": "Rainbow",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
   }
 ]

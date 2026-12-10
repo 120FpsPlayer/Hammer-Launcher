@@ -10,6 +10,9 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 
 # key: (polski, English). Keys without "hammerclient." are the game's own (key bindings).
 RAW = {
+    'key.hammerclient.map': ('Mapa świata', 'World map'),
+    'key.hammerclient.chunks': ('Granice chunków: wł. / wył.', 'Chunk borders: on / off'),
+    'key.hammerclient.streamer': ('Tryb streamera: wł. / wył.', 'Streamer mode: on / off'),
     'key.hammerclient.menu': ('Panel modułów Hammer', 'Hammer module panel'),
     'key.hammerclient.zoom': ('Przybliżenie (zoom)', 'Zoom'),
     'key.hammerclient.freelook': ('Swobodna kamera (freelook)', 'Freelook'),
@@ -24,6 +27,34 @@ RAW = {
 }
 
 T = {
+    # screenshot → launcher (copy to the clipboard, community gallery)
+    'shot.saved': ('Zrzut zapisany:', 'Screenshot saved:'),
+    'shot.copy': ('Kopiuj obrazek', 'Copy picture'), 'shot.copy_hint': ('Launcher skopiuje obrazek – potem wklej go Ctrl+V, np. na Discordzie.', 'The launcher copies the picture – then paste it with Ctrl+V, e.g. on Discord.'),
+    'shot.gallery': ('Wyślij do galerii', 'Send to the gallery'), 'shot.gallery_hint': ('Launcher wyśle zrzut do galerii społeczności – na stronie pojawi się po akceptacji.', 'The launcher sends the screenshot to the community gallery – it shows on the website once approved.'),
+    'shot.wait': ('Chwila – launcher zajmuje się zrzutem…', 'One moment – the launcher is on it…'),
+    'shot.copied': ('Skopiowano obrazek – wklej go Ctrl+V.', 'Picture copied – paste it with Ctrl+V.'),
+    'shot.sent': ('Wysłano do galerii – pojawi się po akceptacji.', 'Sent to the gallery – it shows once approved.'),
+    'shot.failed': ('Nie udało się: %s', 'That did not work: %s'), 'shot.unknown': ('launcher nie podał powodu', 'the launcher gave no reason'),
+    'shot.no_file': ('nie da się zapisać prośby dla launchera', 'cannot write the request for the launcher'),
+    'shot.no_answer': ('Launcher nie odpowiedział – czy jest włączony?', 'The launcher did not answer – is it running?'),
+    'shot.busy': ('Chwila – poprzedni zrzut jeszcze się wysyła.', 'One moment – the last screenshot is still on its way.'),
+    'shot.missing': ('Tego zrzutu już nie ma w folderze.', 'That screenshot is no longer in the folder.'),
+    # break reminder, streamer mode, world map
+    'break.title': ('Czas na krótką przerwę!', 'Time for a short break!'),
+    'break.text': ('Grasz już %s – wstań na chwilę i rozprostuj nogi.', "You've been playing for %s – stand up and stretch your legs."),
+    'break.tip.0': ('Napij się wody.', 'Drink some water.'),
+    'break.tip.1': ('Spójrz przez okno – oczy też potrzebują przerwy.', 'Look out of the window – your eyes need a break too.'),
+    'break.tip.2': ('Przejdź się chwilę po pokoju.', 'Walk around the room for a moment.'),
+    'break.tip.3': ('Rozluźnij dłonie i ramiona.', 'Relax your hands and shoulders.'),
+    'streamer.me': ('Ja', 'Me'), 'streamer.hidden': ('ukryte', 'hidden'),
+    'streamer.private': ('Prywatna wiadomość ukryta (tryb streamera)', 'Private message hidden (streamer mode)'),
+    'streamer.badge': ('TRYB STREAMERA', 'STREAMER MODE'),
+    'worldmap.title': ('Mapa świata', 'World map'), 'worldmap.sub': ('%s · %s', '%s · %s'),
+    'worldmap.center': ('Do mnie', 'To me'), 'worldmap.zoom_in': ('Przybliż', 'Zoom in'), 'worldmap.zoom_out': ('Oddal', 'Zoom out'),
+    'worldmap.hint': ('Przeciągnij – przesuń · kółko – zoom · PPM – waypoint', 'Drag – move · wheel – zoom · right click – waypoint'),
+    'worldmap.empty': ('Tu jeszcze nie byłeś – mapa rysuje się sama, gdy chodzisz.', 'You have not been here yet – the map draws itself as you walk.'),
+    'worldmap.point': ('Punkt z mapy %d', 'Map point %d'), 'worldmap.added': ('Dodano waypoint „%s”', 'Waypoint “%s” added'),
+    'worldmap.full': ('Masz już %d waypointów w tym świecie', 'This world already has %d waypoints'),
     'on': ('Włączony', 'Enabled'), 'off': ('Wyłączony', 'Disabled'),
     'ui.hue': ('Kolor', 'Colour'), 'ui.opacity': ('Krycie', 'Opacity'), 'ui.chroma': ('Tęcza (RGB)', 'Rainbow (RGB)'),
 
@@ -37,12 +68,12 @@ T = {
     'welcome.title': ('Witaj w Hammer Client!', 'Welcome to Hammer Client!'),
     'welcome.text': ('Naciśnij %s, aby otworzyć panel modułów i ustawić swój HUD.', 'Press %s to open the module panel and set up your HUD.'),
     'news.title': ('Co nowego', "What's new"),
-    'news.0': ('Kreator peleryny (Hammer+): Twój wzór, kolory i znak', 'Cape designer (Hammer+): your pattern, colours, emblem'),
-    'news.1': ('Emotki pod H: 3 za darmo, 21 z Hammer+', 'Emotes on H: 3 free, 21 with Hammer+'),
-    'news.2': ('Hammer+: nowe czapki i style aureoli', 'Hammer+: new hats and halo styles'),
-    'news.3': ('Przedmioty na kod z launchera widać w grze', 'Code items from the launcher show in the game'),
-    'news.4': ('Nowe: Hitboxy, Auto sprint i Auto chodzenie (Y)', 'New: Hitboxes, Auto sprint and Auto walk (Y)'),
-    'news.5': ('Działa od Minecrafta 1.21 do 26.4', 'Works from Minecraft 1.21 to 26.4'),
+    'news.0': ('Mapa świata pod M i granice chunków', 'World map on M and chunk borders'),
+    'news.1': ('Tryb streamera: ukrywa nick, IP i koordynaty', 'Streamer mode: hides your nick, IP and coords'),
+    'news.2': ('Hammer+: smugi za postacią i kolor połysku', 'Hammer+: trails behind you and glint colour'),
+    'news.3': ('Wzmianki na czacie, zrzut do galerii jednym klikiem', 'Chat mentions, screenshot to the gallery in a click'),
+    'news.4': ('Osobna głośność, animacje 1.7, fizyka przedmiotów', 'Sound volumes, 1.7 animations, item physics'),
+    'news.5': ('Motion blur i przypomnienie o przerwie', 'Motion blur and a break reminder'),
     'tip.0': ('%s otwiera panel modułów Hammer.', '%s opens the Hammer module panel.'),
     'tip.1': ('Przytrzymaj %s, aby przybliżyć. Kółko myszy zmienia zoom.', 'Hold %s to zoom in. The mouse wheel changes the zoom.'),
     'tip.2': ('W edytorze HUD kliknij moduł – każdy ma własny rozmiar (- / +).', 'In the HUD editor click a module – each one has its own size (- / +).'),
@@ -87,6 +118,7 @@ T = {
     'key.friends': ('Znajomi', 'Friends'),
     'key.emotes': ('Emotki', 'Emotes'),
     'key.autowalk': ('Auto chodzenie', 'Auto walk'),
+    'key.map': ('Mapa świata', 'World map'), 'key.chunks': ('Granice chunków', 'Chunk borders'), 'key.streamer': ('Tryb streamera', 'Streamer mode'),
     'settings.menu_background': ('Tło menu', 'Menu background'), 'settings.hud_style': ('Styl HUD', 'HUD style'),
     'settings.hud_scale': ('Rozmiar całego HUD', 'Size of the whole HUD'),
     'settings.other_capes': ('Pokazuj peleryny Hammer innych graczy', "Show other players' Hammer capes"),
@@ -121,6 +153,9 @@ T = {
     'cosmetic.flowercrown': ('Wianek', 'Flower crown'),
     'cosmetic.fox': ('Lisek', 'Fox'), 'cosmetic.babydragon': ('Smoczek', 'Baby dragon'), 'cosmetic.ghost': ('Duszek', 'Ghost'),
     'cosmetic.bee': ('Pszczółka', 'Bee'), 'cosmetic.minihammer': ('Młotek', 'Little hammer'),
+    'cosmetic.sparkle': ('Smuga: Iskierki', 'Sparkle trail'), 'cosmetic.flame': ('Smuga: Ogień', 'Flame trail'),
+    'cosmetic.hearts': ('Smuga: Serduszka', 'Heart trail'), 'cosmetic.snow': ('Smuga: Śnieżynki', 'Snowflake trail'),
+    'cosmetic.rainbow': ('Smuga: Tęcza', 'Rainbow trail'),
 
     # the list of every key (Ustawienia → Klawisze → Wszystkie klawisze gry)
     'menu.close': ('Zamknij', 'Close'),
@@ -283,6 +318,15 @@ T = {
 }
 
 MODULES = {
+    'motionblur': ('Motion blur', 'Rozmycie ruchu: przy szybkim obrocie obraz zostawia miękką smugę, jak w filmie.', 'Motion blur', 'Fast turns leave a soft trail on the picture, like in a film.'),
+    'glintcolor': ('Kolor połysku', 'Zaklęte przedmioty i zbroja błyszczą w Twoim kolorze zamiast fioletu (Hammer+).', 'Glint colour', 'Enchanted items and armour shine in your colour instead of purple (Hammer+).'),
+    'sounds': ('Osobna głośność', 'Własna głośność dla kroków, wybuchów, deszczu, graczy i muzyki – ciszej to, co przeszkadza.', 'Separate volume', 'Your own volume for steps, explosions, rain, players and music – turn down what gets in the way.'),
+    'oldanimations': ('Animacje 1.7', 'Ręka jak w 1.7: nie opada po uderzeniu, kucanie od razu, a przedmiot w ręce zmienia się bez animacji, jeśli chcesz.', '1.7 animations', 'The hand like in 1.7: no dip after a hit, instant sneaking and, if you want, an item switch with no animation.'),
+    'itemphysics': ('Fizyka przedmiotów', 'Wyrzucone przedmioty leżą spokojnie na ziemi – nie skaczą i nie kręcą się, a płaskie kładą się na bok.', 'Item physics', 'Dropped items lie still on the ground – no bobbing or spinning, and flat ones lie down.'),
+    'chunkborders': ('Granice chunków', 'Linie na granicach chunka, w którym stoisz – ładniejsze niż F3+G: siatka co 2 bloki, sąsiednie chunki i Twoje kolory.', 'Chunk borders', 'Lines on the borders of the chunk you stand in – nicer than F3+G: a grid every 2 blocks, the chunks around and your own colours.'),
+    'breakreminder': ('Przypomnienie o przerwie', 'Co jakiś czas grzecznie przypomina, żeby wstać, napić się wody i dać odpocząć oczom.', 'Break reminder', 'Every so often it kindly reminds you to stand up, drink some water and rest your eyes.'),
+    'streamer': ('Tryb streamera', 'Do nagrań i live: ukrywa Twój nick (czat, Tab), IP serwera, koordynaty (HUD i F3) i prywatne wiadomości.', 'Streamer mode', 'For videos and streams: hides your nick (chat, Tab), the server IP, your coordinates (HUD and F3) and private messages.'),
+    'worldmap': ('Mapa świata', 'Pełna mapa pod M: wszystko, co widziałeś z góry, z waypointami. Odkryte tereny zapamiętuje osobno dla każdego serwera.', 'World map', 'A full map on M: everything you have seen from above, with your waypoints. It remembers explored land for every server.'),
     'fps': ('Licznik FPS', 'Ile klatek na sekundę ma gra.', 'FPS counter', 'Frames per second.'),
     'cps': ('CPS', 'Kliknięcia na sekundę – lewy i prawy przycisk.', 'CPS', 'Clicks per second – left and right button.'),
     'keystrokes': ('Klawisze', 'Podświetla W A S D, myszkę i spację, gdy je wciskasz.', 'Keystrokes', 'Lights up W A S D, mouse buttons and space as you press them.'),
@@ -357,6 +401,10 @@ MODULES = {
 }
 
 NOTES = {
+    'motionblur': ('Działa z grafiką gry; z shaderami (Iris) może nie być widać różnicy.', 'Works with the game\'s own graphics; with shaders (Iris) you may not see a difference.'),
+    'chunkborders': ('Klawisz wł. / wył. ustawisz w Ustawienia → Klawisze.', 'Set an on / off key in Settings → Keys.'),
+    'streamer': ('Klawisz wł. / wył. ustawisz w Ustawienia → Klawisze. Napis „TRYB STREAMERA” wyłączysz niżej.', 'Set an on / off key in Settings → Keys. Switch the “STREAMER MODE” note off below.'),
+    'worldmap': ('Otwierasz: %s. Mapa czyta tylko to, co gra już wczytała wokół Ciebie.', 'Open with: %s. The map only reads what the game already loaded around you.'),
     'emotes': ('„Tak”, „Nie” i „Nie wiem” są za darmo, resztę grasz z Hammer+ – oglądać może każdy z Hammer Client. Ruch albo skok kończy emotkę.', '“Yes”, “No” and “Dunno” are free, the rest need Hammer+ – anyone with Hammer Client sees them. Moving or jumping ends an emote.'),
     'zoom': ('Przytrzymaj %s. Klawisz zmienisz w sterowaniu gry.', 'Hold %s. Change the key in the game controls.'),
     'freelook': ('Klawisz: %s. Na niektórych serwerach PvP freelook jest zabroniony – sprawdź regulamin.', 'Key: %s. Some PvP servers forbid freelook – check their rules.'),
@@ -377,6 +425,26 @@ NOTES = {
 }
 
 SETTINGS = {
+    'blur_strength': ('Siła rozmycia', 'Blur strength'),
+    'glint_color': ('Kolor połysku', 'Glint colour'),
+    'sound_steps': ('Kroki', 'Steps'), 'sound_explosions': ('Wybuchy', 'Explosions'), 'sound_rain': ('Deszcz i burza', 'Rain and thunder'),
+    'sound_players': ('Gracze (uderzenia, jedzenie…)', 'Players (hits, eating…)'), 'sound_music': ('Muzyka i płyty', 'Music and discs'),
+    'anim_no_dip': ('Ręka nie opada po uderzeniu', 'No hand dip after a hit'), 'anim_instant_switch': ('Zmiana przedmiotu bez animacji', 'Item switch with no animation'),
+    'anim_sneak': ('Kucanie od razu (jak w 1.7)', 'Instant sneaking (like 1.7)'),
+    'physics_still': ('Przedmioty leżą spokojnie', 'Items lie still'), 'physics_flat': ('Płaskie kładą się na ziemi', 'Flat ones lie on the ground'),
+    'mention_words': ('Inne słowa (po przecinku)', 'Other words (comma-separated)'), 'mention_words_hint': ('np. event, klan, drop', 'e.g. event, clan, drop'),
+    'mention_color': ('Kolor podświetlenia', 'Highlight colour'),
+    'chunk_color': ('Kolor Twojego chunka', 'Your chunk colour'), 'chunk_grid': ('Siatka co 2 bloki', 'Grid every 2 blocks'),
+    'chunk_grid_color': ('Kolor siatki', 'Grid colour'), 'chunk_neighbours': ('Sąsiednie chunki', 'Chunks around'),
+    'chunk_neighbour_color': ('Kolor sąsiednich', 'Colour of the ones around'), 'chunk_sections': ('Linie co 16 bloków w górę', 'Lines every 16 blocks up'),
+    'chunk_height': ('Wysokość linii', 'Line height'), 'chunk_width': ('Grubość linii', 'Line thickness'),
+    'break_every': ('Co ile minut', 'Every how many minutes'), 'break_sound': ('Dźwięk', 'Sound'), 'break_chat': ('Też na czacie', 'In the chat too'),
+    'streamer_nick': ('Ukryj mój nick (czat i Tab)', 'Hide my nick (chat and Tab)'), 'streamer_alias': ('Pokazuj zamiast nicku', 'Show instead of the nick'),
+    'streamer_alias_hint': ('Ja', 'Me'), 'streamer_server': ('Ukryj IP serwera', 'Hide the server IP'),
+    'streamer_coords': ('Ukryj koordynaty (HUD i F3)', 'Hide coordinates (HUD and F3)'), 'streamer_messages': ('Ukryj prywatne wiadomości', 'Hide private messages'),
+    'streamer_badge': ('Napis „TRYB STREAMERA”', 'The “STREAMER MODE” note'),
+    'worldmap_remember': ('Zapamiętuj odkryte tereny', 'Remember explored land'), 'worldmap_waypoints': ('Waypointy na mapie', 'Waypoints on the map'),
+    'worldmap_grid': ('Linie chunków po przybliżeniu', 'Chunk lines when zoomed in'), 'worldmap_caves': ('W Netherze teren pod sufitem', 'Below the roof in the Nether'),
     'emotes.camera': ('Kamera z przodu podczas emotki', 'Camera in front during an emote'),
     'emotes.others': ('Pokazuj emotki innych graczy', "Show other players' emotes"),
     'scale': ('Rozmiar', 'Size'), 'format': ('Format tekstu', 'Text format'), 'text_color': ('Kolor tekstu', 'Text colour'),
@@ -446,6 +514,7 @@ SETTINGS = {
 }
 
 OPTIONS = {
+    'chunk_near': ('Wokół Ciebie', 'Around you'), 'chunk_world': ('Cały świat', 'The whole world'),
     'label_value': ('FPS: 120', 'FPS: 120'), 'value_label': ('120 FPS', '120 FPS'), 'brackets': ('[120 FPS]', '[120 FPS]'),
     'one_line': ('W jednej linii', 'One line'), 'three_lines': ('X, Y, Z osobno', 'X, Y, Z on separate lines'),
     'blocks_s': ('Bloki na sekundę', 'Blocks per second'), 'km_h': ('km/h', 'km/h'),

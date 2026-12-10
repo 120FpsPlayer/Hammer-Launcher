@@ -170,10 +170,10 @@ class CodeItemsTest {
         assertTrue(none.bare(), "nothing without Hammer+ and without codes");
 
         Cosmetics.Look all = Cosmetics.own(launcher("{" + worn + "}"), true);
-        assertEquals(new Cosmetics.Look(null, "angel", "halofire", "crown", "fox"), all, "Hammer+ allows everything");
+        assertEquals(new Cosmetics.Look(null, "angel", "halofire", "crown", "fox", null), all, "Hammer+ allows everything");
 
         Config some = launcher("{" + worn + ",\"unlocked\":{\"wings\":[\"angel\"],\"halo\":[\"halofire\"],\"hat\":[\"tophat\"],\"pet\":[\"fox\"]}}");
-        assertEquals(new Cosmetics.Look(null, "angel", "halofire", null, "fox"), Cosmetics.own(some, false), "each one that is owned – the crown is not");
+        assertEquals(new Cosmetics.Look(null, "angel", "halofire", null, "fox", null), Cosmetics.own(some, false), "each one that is owned – the crown is not");
         assertEquals(all, Cosmetics.own(some, true));
 
         // owned in another slot does not count; the golden halo is its own item

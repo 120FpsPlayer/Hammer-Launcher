@@ -145,6 +145,38 @@ public abstract class Setting<T> {
         }
     }
 
+    /** A short text the player types (words to look for in chat, a name to show instead of the nick …). */
+    public static final class Text extends Setting<String> {
+        /** Most characters the field takes (the panel's text field stops at 64). */
+        public static final int MAX = 64;
+        /** Shown in the empty field. */
+        public final String placeholder;
+
+        public Text(Module m, String id, String def, String placeholder) {
+            super(m, id, def);
+            this.placeholder = placeholder;
+        }
+
+        public String get() {
+            return unlocked() && values().get(id) instanceof String s ? s : def;
+        }
+
+        public void set(String value) {
+            String v = value == null ? "" : value.replaceAll("[\\r\\n\\t]", " ");
+            store(v.length() > MAX ? v.substring(0, MAX) : v);
+        }
+
+        /** The comma-separated parts, trimmed, without empty ones ("pvp, event" → [pvp, event]). */
+        public java.util.List<String> words() {
+            java.util.List<String> out = new java.util.ArrayList<>();
+            for (String w : get().split(",")) {
+                String t = w.trim();
+                if (!t.isEmpty()) out.add(t);
+            }
+            return out;
+        }
+    }
+
     public static final class Color extends Setting<Integer> {
         public final boolean allowChroma;
         /** The rainbow needs Hammer+ (the colour itself does not). */

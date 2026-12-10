@@ -135,7 +135,7 @@
     let data = null;
     let hammer = { capes: [], selected: '', on: true, lastMojang: '', custom: null, design: '', plus: false }; // Peleryny (api.plus.capes)
     let capeNote = null; // why the picked cape is not visible to other players (yet)
-    let looks = { items: [], wings: '', halo: '', hat: '', pet: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
+    let looks = { items: [], wings: '', halo: '', hat: '', pet: '', trail: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
     let lookNote = null; // why the cosmetics are not visible to other players (yet)
     let codes = { items: [], unlocked: { capes: [], wings: [], halo: [], hat: [], pet: [], emotes: [] } }; // „Mam kod” (api.codes)
     let run = 0;
@@ -480,9 +480,9 @@
       );
     }
 
-    /* ── Dodatki (Hammer+): wings, a halo, a hat and a pet – tiles like the capes, one choice per row ── */
+    /* ── Dodatki (Hammer+): wings, a halo, a hat, a pet and a trail – tiles like the capes, one choice per row ── */
     /** What is worn now: the ids of every slot. */
-    const wornIds = () => [looks.wings, looks.halo, looks.hat, looks.pet].filter(Boolean);
+    const wornIds = () => [looks.wings, looks.halo, looks.hat, looks.pet, looks.trail].filter(Boolean);
     /** The flat pictures of what is worn, for one side of the skin preview: [{ src, x, y, w, h, under }]. */
     function lookFor(view) {
       const worn = wornIds();
@@ -493,8 +493,8 @@
       if (hat && halo) halo.y = Math.min(halo.y, hat.y - 0.5 - halo.h * 0.75);
       return out;
     }
-    /** What a cosmetic is called on its own: wings and halos get their noun („Anielskie skrzydła”, „Lodowa aureola”); a hat or a pet is just its name. */
-    const fullName = (c) => (c.slot === 'wings' ? `${c.name} skrzydła` : c.slot === 'halo' ? `${c.name} aureola` : c.name);
+    /** What a cosmetic is called on its own: wings, halos and trails get their noun („Anielskie skrzydła”, „Lodowa aureola”, „Smuga: Tęcza”); a hat or a pet is just its name. */
+    const fullName = (c) => (c.slot === 'wings' ? `${c.name} skrzydła` : c.slot === 'halo' ? `${c.name} aureola` : c.slot === 'trail' ? `Smuga: ${c.name}` : c.name);
 
     function cosmeticsCard() {
       const plus = looks.plus;
@@ -505,8 +505,8 @@
         if (okText) HS.toast('ok', okText);
         draw();
       };
-      const PUT_ON = { wings: 'Założono skrzydła.', halo: 'Założono aureolę.', hat: 'Założono czapkę.', pet: 'Zwierzak jest przy Tobie.' };
-      const TAKE_OFF = { wings: 'Zdjęto skrzydła.', halo: 'Zdjęto aureolę.', hat: 'Zdjęto czapkę.', pet: 'Zwierzak odesłany.' };
+      const PUT_ON = { wings: 'Założono skrzydła.', halo: 'Założono aureolę.', hat: 'Założono czapkę.', pet: 'Zwierzak jest przy Tobie.', trail: 'Smuga będzie się ciągnąć za Tobą.' };
+      const TAKE_OFF = { wings: 'Zdjęto skrzydła.', halo: 'Zdjęto aureolę.', hat: 'Zdjęto czapkę.', pet: 'Zwierzak odesłany.', trail: 'Zdjęto smugę.' };
       const wear = (el, slot, value) => HS.busy(el, async () => after(await attempt(() => api.plus.setCosmetic(slot, value)), value ? PUT_ON[slot] : TAKE_OFF[slot]));
       const tile = ({ key, pic, name, sub, active, locked = false, title, onClick }) => {
         const el = h(
@@ -529,7 +529,7 @@
             const byCode = (looks.owned?.[slot] ?? []).includes(c.id);
             const locked = !plus && !byCode;
             return tile({
-              key: c.id, pic: h(`div.hcos-pic${slot === 'pet' ? '.pet' : ''}`, h('img', { src: `assets/cosmetics/${c.id}-${slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' })), name: c.name, sub: byCode && !plus ? 'Z kodu' : slot === 'pet' ? 'Przywołaj' : 'Załóż', active, locked,
+              key: c.id, pic: h(`div.hcos-pic${slot === 'pet' ? '.pet' : slot === 'trail' ? '.trail' : ''}`, h('img', { src: `assets/cosmetics/${c.id}-${slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' })), name: c.name, sub: byCode && !plus ? 'Z kodu' : slot === 'pet' ? 'Przywołaj' : 'Załóż', active, locked,
               title: locked ? 'Dodatek Hammer+ – kliknij, żeby zobaczyć Hammer+' : slot === 'pet' ? (active ? 'Ten zwierzak jest przy Tobie' : 'Kliknij, żeby przywołać zwierzaka') : active ? 'Masz to na sobie' : 'Kliknij, żeby założyć',
               onClick: (el) => (locked ? HS.go('plus') : !active && wear(el, slot, c.id)),
             });
@@ -553,14 +553,14 @@
           h('span.dim.hcos-worn', ...(wornNames.length ? wornNames.flatMap((n, i) => [i ? ' · ' : null, h('span', n)]) : ['Bez dodatków'])),
           plus ? null : HS.chip('Hammer+', 'gold', 'lock'),
         ),
-        h('div.hcos-cols', row('wings', 'Skrzydła', 'Bez skrzydeł', 'feather'), row('halo', 'Aureola', 'Bez aureoli', 'ring'), row('hat', 'Czapka', 'Bez czapki', 'hat-wizard'), row('pet', 'Zwierzak', 'Bez zwierzaka', 'paw')),
+        h('div.hcos-cols', row('wings', 'Skrzydła', 'Bez skrzydeł', 'feather'), row('halo', 'Aureola', 'Bez aureoli', 'ring'), row('hat', 'Czapka', 'Bez czapki', 'hat-wizard'), row('pet', 'Zwierzak', 'Bez zwierzaka', 'paw'), row('trail', 'Smuga', 'Bez smugi', 'sparkles')),
         lookNote ? h('p.cloud-note', icon('info'), lookNote) : null,
-        h('p.hint', { style: { marginTop: '12px' } }, plus ? 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Skrzydła machają, Lisek chodzi za Tobą po ziemi, a pozostałe zwierzaki latają przy Twojej głowie.' : 'Skrzydła, aureolę, czapkę i zwierzaka rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Dodatki odblokujesz z Hammer+.'),
+        h('p.hint', { style: { marginTop: '12px' } }, plus ? 'Skrzydła, aureolę, czapkę, zwierzaka i smugę rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Skrzydła machają, Lisek chodzi za Tobą po ziemi, pozostałe zwierzaki latają przy Twojej głowie, a smuga ciągnie się za Tobą, kiedy idziesz (Hammer Client 2.7).' : 'Skrzydła, aureolę, czapkę, zwierzaka i smugę rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Dodatki odblokujesz z Hammer+.'),
       );
     }
 
     /* ── „Mam kod”: Przedmioty na kod – what the owner hands out with a code (codeitems.js) ── */
-    const SLOT_LABEL = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak' };
+    const SLOT_LABEL = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga' };
     /** „OG #3 z 50” – the number the account got (and of how many) of an OG item. */
     function ogLabel(item) {
       return item.n ? (item.total ? `OG #${item.n} z ${item.total}` : `OG #${item.n}`) : 'OG';
