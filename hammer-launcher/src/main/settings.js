@@ -72,6 +72,17 @@ const DEFAULT_SETTINGS = Object.freeze({
   // Motywy launchera: the colours of the whole window and a moving background behind it (src/renderer/js/themes.js)
   theme: 'default', // default (the look above: accent + heroStyle) | nether | end | ocean | cherry | deepdark – Hammer+
   themeMotion: true, // „Ruchome tło”: the theme's background moves (off = only its colours) – free, it only matters with a theme
+  // „Tryb laptopa” (laptop.js): a game started on battery gets lighter graphics for that session; mains power puts the player's back
+  laptopMode: true,
+  // „Znajomy wszedł do gry” (friendnotice.js): a note in the corner of the screen when a friend starts playing
+  friendNotify: true,
+  // Muzyka w launcherze (js/sound.js): our own calm music and soft clicks – the top bar's button mutes everything
+  soundMuted: false,
+  musicOn: true,
+  musicVolume: 25, // 0–100, low by default
+  uiSounds: true,
+  // Jump List („Dołącz: …”, shortcuts.js): the servers the player last joined from the launcher, newest first
+  recentServers: [],
 });
 
 const PRESETS = ['recommended', 'zgc', 'vanilla', 'custom'];
@@ -161,6 +172,32 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   // Motywy launchera
   if (THEMES.includes(patch.theme)) out.theme = patch.theme;
   if ('themeMotion' in patch) out.themeMotion = Boolean(patch.themeMotion);
+  // Tryb laptopa, Znajomy wszedł do gry, Muzyka w launcherze
+  for (const key of ['laptopMode', 'friendNotify', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
+  if ('musicVolume' in patch) out.musicVolume = clampInt(patch.musicVolume, 0, 100, base.musicVolume);
+  if ('recentServers' in patch) out.recentServers = cleanRecentServers(patch.recentServers);
+  return out;
+}
+
+const RECENT_SERVERS = 5;
+/**
+ * The servers the player last joined from the launcher (the Jump List's „Dołącz”): [{ instance, address, at }], newest
+ * first, at most five, one per address – an instance id and a plain host[:port], nothing else.
+ */
+function cleanRecentServers(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list.slice(0, 50)) {
+    if (!item || typeof item !== 'object') continue;
+    const instance = String(item.instance ?? '');
+    const address = String(item.address ?? '').trim().toLowerCase();
+    // (the same shape as servers.cleanAddress gives: a host of letters, digits, dots, dashes, and an optional port)
+    if (!/^[a-z0-9-]{1,48}$/.test(instance) || address.length > 260 || !/^[\p{L}\p{N}_]([\p{L}\p{N}._-]*[\p{L}\p{N}_])?(:\d{1,5})?$/u.test(address)) continue;
+    if (out.some((o) => o.address === address)) continue;
+    const at = Number(item.at);
+    out.push({ instance, address, at: Number.isFinite(at) && at > 0 ? Math.round(at) : 0 });
+    if (out.length >= RECENT_SERVERS) break;
+  }
   return out;
 }
 
@@ -199,4 +236,4 @@ function createSettings(file) {
   };
 }
 
-module.exports = { createSettings, sanitize, plusOnly, migrate, DEFAULT_SETTINGS, ACCENTS, HERO_STYLES, LANGUAGES, THEMES, PLUS_ONLY, SETTINGS_VERSION };
+module.exports = { createSettings, sanitize, plusOnly, migrate, cleanRecentServers, RECENT_SERVERS, DEFAULT_SETTINGS, ACCENTS, HERO_STYLES, LANGUAGES, THEMES, PLUS_ONLY, SETTINGS_VERSION };
