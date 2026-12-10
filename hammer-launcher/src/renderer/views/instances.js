@@ -260,6 +260,11 @@
   /** What an instance still being made waits for – the launcher refuses the same with these words. */
   const waitText = (i) => (i.pending === 'copy' ? 'Poczekaj, aż launcher skończy kopiować tę instancję.' : 'Poczekaj, aż launcher skończy instalować tę paczkę modów.');
 
+  async function desktopShortcut(i) {
+    const res = await attempt(() => api.shortcuts.desktop(i.id));
+    if (res) HS.toast('ok', 'Gotowe – skrót jest na pulpicie. Dwuklik uruchomi launcher i od razu tę grę.', 7000);
+  }
+
   function actions(i, anchor) {
     // Still being copied or installed: only its folder opens – starting, changing or removing it waits until it is done.
     const wait = i.pending ? { disabled: true, title: waitText(i) } : {};
@@ -271,7 +276,11 @@
       { icon: 'folder', label: 'Otwórz folder', onClick: () => attempt(() => api.app.openFolder(i.id)) },
       { icon: 'copy', label: 'Duplikuj', ...wait, onClick: () => duplicate(i) },
       { icon: 'share', label: 'Udostępnij', hint: 'kod albo plik', ...wait, onClick: () => HS.shareUi.exportDialog(i) },
+      // options.txt without starting the game (FOV, keys…) – the dialog itself is locked while the game runs
+      { icon: 'gamepad', label: 'Szybkie ustawienia gry', hint: 'FOV, klawisze', ...wait, onClick: () => HS.gameOptionsUi.open(i) },
       ...(hasOfficialOptions ? [{ icon: 'sliders', label: 'Przenieś ustawienia z Minecrafta', ...wait, onClick: () => HS.officialUi.importOptions(i) }] : []),
+      // a .lnk that starts the launcher straight into this instance's game (Windows only)
+      ...(state.info?.platform === 'win32' ? [{ icon: 'monitor', label: 'Skrót na pulpicie', ...wait, onClick: () => desktopShortcut(i) }] : []),
       {
         icon: 'wrench',
         label: 'Napraw instancję',
@@ -348,8 +357,9 @@
           h(
             'div.actions',
             h('button.btn', { title: 'Z kodu lub pliku – instancja, którą ktoś Ci udostępnił', onclick: () => HS.shareUi.importDialog() }, icon('share'), 'Z kodu lub pliku'),
-            h('button.btn', { title: 'Importuj paczkę modów (.mrpack)', 'aria-label': 'Importuj .mrpack', onclick: (e) => HS.importModpack(e.currentTarget) }, icon('import'), h('span.wide', 'Importuj .mrpack')),
-            h('button.btn', { title: 'Otwórz folder instancji', 'aria-label': 'Folder', onclick: () => attempt(() => api.app.openFolder(null, 'instances')) }, icon('folder'), h('span.wide', 'Folder')),
+            h('button.btn', { title: 'Z innego launchera – CurseForge, Prism Launcher, MultiMC', 'aria-label': 'Z innego launchera', onclick: () => HS.importerUi.open() }, icon('arrow-right-in'), h('span.wide', 'Z innego launchera')),
+            h('button.btn', { title: 'Importuj paczkę modów (.mrpack)', 'aria-label': 'Importuj .mrpack', onclick: (e) => HS.importModpack(e.currentTarget) }, icon('import'), h('span.wider', 'Importuj .mrpack')),
+            h('button.btn', { title: 'Otwórz folder instancji', 'aria-label': 'Folder', onclick: () => attempt(() => api.app.openFolder(null, 'instances')) }, icon('folder'), h('span.wider', 'Folder')),
             h('button.btn.primary', { onclick: () => editInstance() }, icon('plus'), 'Nowa instancja'),
           ),
         ),

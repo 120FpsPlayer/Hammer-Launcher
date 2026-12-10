@@ -155,7 +155,7 @@
     const m = HS.modal({ title: 'Moje zrzuty w galerii graczy', icon: 'images', body: box, foot: [website() ? h('button.btn.ghost', { type: 'button', onclick: () => HS.open(`${website()}/launcher/galeria`) }, icon('external'), 'Galeria na stronie') : null, h('button.btn', { type: 'button', onclick: () => m.close() }, 'Gotowe')] });
   }
 
-  function viewer(shots, start, onDelete) {
+  function viewer(shots, start, onChange) {
     let i = start;
     const img = h('img', { alt: '' });
     const title = HS.raw(h('b')); // the instance's name
@@ -189,6 +189,21 @@
         // Only when a host is configured (launcher.config.json → screenshotShare.url).
         shareInfo?.available ? h('button.btn.sm', { title: 'Wyślij zrzut do zewnętrznego serwisu i skopiuj link', onclick: (e) => shareLink(s(), e.currentTarget) }, icon('link'), 'Udostępnij link') : null,
         h('button.btn.sm', { title: 'Wyślij zrzut do galerii graczy na stronie Hammer Launchera', onclick: () => uploadDialog(s()) }, icon('images'), 'Do galerii graczy'),
+        // Edytor zrzutów: the edited copy is a new file – it joins the list and the viewer shows it
+        h(
+          'button.btn.sm',
+          {
+            title: 'Przytnij, dodaj napis albo złotą ramkę – zapisze się jako nowy plik',
+            onclick: () =>
+              HS.screenEditUi.open(s(), (entry) => {
+                shots.unshift(entry);
+                onChange(entry);
+                show(0);
+              }),
+          },
+          icon('crop'),
+          'Edytuj',
+        ),
         h('button.btn.sm', { onclick: () => attempt(() => api.gallery.copy(s().instanceId, s().file), 'Skopiowano obraz do schowka.') }, icon('copy'), 'Kopiuj'),
         h('button.btn.sm', { onclick: () => attempt(() => api.gallery.show(s().instanceId, s().file)) }, icon('folder'), 'Pokaż w folderze'),
         h(
@@ -199,7 +214,7 @@
               if (!(await HS.confirmDialog({ title: 'Usunąć zrzut ekranu?', text: `${cur.file} zostanie usunięty z dysku.`, confirm: 'Usuń', danger: true }))) return;
               if (await attempt(() => api.gallery.remove(cur.instanceId, cur.file))) {
                 shots.splice(i, 1);
-                onDelete(cur);
+                onChange(cur);
                 show(i);
               }
             },
@@ -273,7 +288,7 @@
       root,
       h(
         'div.page',
-        h('div.page-head', h('div', h('h1', 'Galeria'), h('p', 'Twoje zrzuty ekranu ze wszystkich instancji. Kliknij, aby powiększyć, skopiować albo usunąć.')), h('div.actions', count, h('button.btn.icon', { type: 'button', title: 'Moje zrzuty w galerii', 'aria-label': 'Moje zrzuty w galerii', onclick: (e) => mineDialog(e.currentTarget) }, icon('images')), sel, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież', onclick: load }, icon('refresh')))),
+        h('div.page-head', h('div', h('h1', 'Galeria'), h('p', 'Twoje zrzuty ekranu ze wszystkich instancji. Kliknij, aby powiększyć, edytować, skopiować albo usunąć.')), h('div.actions', count, h('button.btn.icon', { type: 'button', title: 'Moje zrzuty w galerii', 'aria-label': 'Moje zrzuty w galerii', onclick: (e) => mineDialog(e.currentTarget) }, icon('images')), sel, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież', onclick: load }, icon('refresh')))),
         grid,
       ),
     );

@@ -31,6 +31,18 @@
     clear(pill, icon('crown'), h('span', 'Hammer+'), on ? icon('check') : null);
   }
 
+  /* ── Muzyka w launcherze: the speaker in the title bar mutes the music and the button sounds (js/sound.js) ── */
+  const speaker = document.getElementById('tb-sound');
+  speaker.addEventListener('click', () => attempt(() => HS.sound.toggleMute()));
+  function drawSpeaker() {
+    const off = HS.sound.muted();
+    speaker.classList.toggle('off', off);
+    speaker.title = off ? 'Włącz dźwięk launchera' : 'Wycisz muzykę i dźwięki launchera';
+    speaker.setAttribute('aria-label', speaker.title);
+    speaker.setAttribute('aria-pressed', String(off));
+    clear(speaker, icon(off ? 'volume-off' : state.settings?.musicOn === false ? 'volume-low' : 'volume'));
+  }
+
   /* ── sidebar ── */
   const nav = document.getElementById('nav');
   const foot = document.getElementById('sidebar-foot');
@@ -383,6 +395,7 @@
 
   bus.on('accounts', drawFoot);
   bus.on('settings', drawFoot);
+  bus.on('settings', drawSpeaker);
   bus.on('settings', () => HS.applyTheme());
 
   /* ── start ── */
@@ -415,6 +428,8 @@
       .catch(() => {});
     drawPill();
     drawFoot();
+    drawSpeaker();
+    HS.sound.start(); // the launcher's music, quietly (Ustawienia → Dźwięk i powiadomienia)
     HS.community.discord().then(drawDiscordMini);
     setInterval(() => HS.community.discord().then(drawDiscordMini), 5 * 60_000);
     go('home');
@@ -443,11 +458,40 @@
       .pending()
       .then((link) => link && HS.inviteUi.fromLink(link))
       .catch(() => {});
+    // „Skrót na pulpicie” / the Jump List started the launcher: its game starts now. A friend's note clicked while the
+    // window was closed: Znajomi.
+    api.shortcuts
+      .pending()
+      .then((p) => {
+        if (p?.shortcut) playShortcut(p.shortcut);
+        else if (p?.friends) openFriends(p.friends);
+      })
+      .catch(() => {});
     HS.tourUi.auto(); // Samouczek: once for a player who has not seen it, when no dialog is open (views/tour.js)
   })();
 
   // An invitation clicked while the launcher is open: the window is in front already – ask the player.
   api.on('invite:link', (link) => HS.inviteUi.fromLink(link));
+
+  /* ── Skróty: a desktop shortcut or the Jump List starts its instance (and joins its server) ── */
+  async function playShortcut(target) {
+    const instance = state.instances.find((i) => i.id === target?.instanceId);
+    if (!instance) return void toast('warning', 'Tej instancji już nie ma – utwórz nowy skrót w menu instancji (Instancje → ⋯).', 9000);
+    if (state.running.has(instance.id)) return void toast('info', 'Ta instancja już działa.');
+    await play(instance.id, { server: target.server ?? null });
+  }
+  api.on('shortcut:play', playShortcut);
+
+  /* ── „Znajomy wszedł do gry”: in front of the launcher a toast, from the note in the corner Znajomi or „Dołącz” ── */
+  function openFriends({ join } = {}) {
+    if (join) HS.friendsUi.joinByMc(join);
+    else go('friends');
+  }
+  api.on('friends:open', openFriends);
+  api.on('friends:started', (note) => {
+    if (!note?.title) return;
+    toast('info', note.title, 9000, note.join ? { label: 'Dołącz', onClick: () => HS.friendsUi.joinByMc(note.join) } : { label: 'Zobacz', onClick: () => go('friends') });
+  });
 
   /* ── a .hammerpack file dropped anywhere on the window opens its preview ── */
   const droppedRecipe = (e) => [...(e.dataTransfer?.files ?? [])].find((f) => /\.hammerpack$/i.test(f.name));

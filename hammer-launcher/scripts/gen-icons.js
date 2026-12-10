@@ -31,6 +31,9 @@ const ICONS = {
   save: 'solid/floppy-disk', outfit: 'solid/vest', share: 'solid/share-nodes', invite: 'solid/envelope-open-text', send: 'solid/paper-plane',
   export: 'solid/file-export', pin: 'solid/thumbtack', bullhorn: 'solid/bullhorn', smile: 'solid/face-smile-beam',
   feather: 'solid/feather-pointed', 'hat-wizard': 'solid/hat-wizard', ring: 'solid/ring', brush: 'solid/paintbrush', dice: 'solid/dice',
+  volume: 'solid/volume-high', 'volume-low': 'solid/volume-low', 'volume-off': 'solid/volume-xmark', crop: 'solid/crop-simple', keyboard: 'solid/keyboard',
+  battery: 'solid/battery-half', laptop: 'solid/laptop', font: 'solid/font', gamepad: 'solid/gamepad', mouse: 'solid/computer-mouse', bell: 'solid/bell',
+  'arrow-right-in': 'solid/right-to-bracket', stamp: 'solid/stamp',
 };
 
 const out = {};
