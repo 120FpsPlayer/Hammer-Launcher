@@ -33,6 +33,11 @@ public final class FakePlatform implements Platform, Game {
     public void quit() { opened.add("quit"); }
     public void openUrl(String url) { opened.add(url); }
     public void clickSound() { }
+    /** Lines the player would see in their own chat, and how many pings sounded. */
+    public final List<String> chat = new ArrayList<>();
+    public int pings;
+    public void localChat(String text) { chat.add(text); }
+    public void pingSound() { pings++; }
     public String clipboard() { return "schowek"; }
     public void setClipboard(String text) { }
     public boolean keyHeld(String id) { return false; }

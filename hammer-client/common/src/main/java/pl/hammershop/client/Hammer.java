@@ -127,6 +127,7 @@ public final class Hammer {
         Presence.tick();
         pl.hammershop.client.core.Friends.tick();
         pl.hammershop.client.core.Emotes.tick();
+        pl.hammershop.client.core.UpdateNotice.tick(platform);
         if (platform.keyPressed(Keys.EMOTES.id) && inWorld && platform.inGameFocus() && Modules.emotes != null && Modules.emotes.enabled()) open(new pl.hammershop.client.screens.EmotesScreen());
         if (platform.keyPressed(Keys.FRIENDS.id) && platform.inGameFocus()) open(new pl.hammershop.client.screens.FriendsScreen());
         if (platform.keyPressed(Keys.WAYPOINTS.id) && inWorld && platform.inGameFocus() && Modules.waypoints != null && Modules.waypoints.enabled()) open(new WaypointsScreen());
@@ -385,6 +386,12 @@ public final class Hammer {
     public static float outlineWidth(float vanilla) {
         var m = Modules.outline;
         return m != null && config != null && m.enabled() ? m.width(vanilla) : vanilla;
+    }
+
+    /** The Hitboxes module when it is on (the platform draws the boxes), else null. */
+    public static pl.hammershop.client.module.feature.Visuals.Hitboxes hitboxes() {
+        var m = Modules.hitboxes;
+        return m != null && config != null && m.enabled() ? m : null;
     }
 
     /** The hit tint the overlay texture should hold (ARGB), or `vanilla` when the module is off. */

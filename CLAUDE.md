@@ -25,11 +25,17 @@ AI panel („Jarvis”) begins with nothing else.
   bot gives the role for as long as the code runs, forever for a forever code, and takes it away when the code is
   removed or not reported for 30 days – the bot side works after „Wdróż”, the launcher side comes with 1.0.3); **Hammer Client 2.6.0** (was 2.5.2) on the Minecraft 26.4 release (was
   26.4-rc-1; Fabric API 0.169.2+26.4, no code changes), its „Co nowego” lists the designer, emotes, hats / halos and
-  26.4 (and „Nowe: Auto sprint i Auto chodzenie (klawisz Y)”); 2.6.0 also brings **Auto sprint** (always sprint
+  26.4 (and „Nowe: Hitboxy, Auto sprint i Auto chodzenie (Y)”); 2.6.0 also brings **Auto sprint** (always sprint
   forward, no Ctrl) and **Auto chodzenie** (Y starts / stops, S stops too, optional sprint while walking, a HUD note) –
   both hold the game's own keys (`Platform.holdMoveKey`) – and a „Koordynaty (XYZ)” switch in Koordynaty (direction
   and biome already had switches, the minimap has „Koordynaty pod mapą”, most info HUDs have line switches behind
-  the gear); **„Mam kod” – Przedmioty na kod** on the Skórka page (`src/main/codeitems.js`): a cape from a picture, a skin,
+  the gear); 2.6.0 also has **Hitboxy** (70 modules: boxes nicer than F3+B – a colour per kind, only the kinds
+  you want, the aimed-at entity lit up, full box or corners, look line, eye height; like the game: not through walls,
+  not for invisible entities, off under reduced debug info) and the HUD editor's panel can be **dragged away or folded**
+  to a small bar so nothing stays stuck behind it; **„Jest nowa aktualizacja”** – the launcher shows a Windows
+  notification in the corner once per version (a click opens the launcher; `src/main/updatenotice.js`, `updateNotified`
+  in the settings) and writes `config/hammerclient-update.json` into the game that runs, so Hammer Client 2.6.0 says it
+  in the chat (`core/UpdateNotice.java`); **„Mam kod” – Przedmioty na kod** on the Skórka page (`src/main/codeitems.js`): a cape from a picture, a skin,
   a Hammer+ cosmetic, cape or emote the owner makes in /admin → „Kody” or with Hammer AI (`przedmiot_na_kod`) and hands
   out with a code (how many people, until when, for how many days, OG with a number, Hammer+ only, a nick list); worn
   without Hammer+, written for the game as `unlocked` / cape `item/<key>` – Hammer Client 2.6.0 draws them (its „Co

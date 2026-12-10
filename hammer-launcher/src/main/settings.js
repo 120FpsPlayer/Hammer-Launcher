@@ -41,6 +41,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   seenVersion: '', // the launcher version whose „Co nowego” the player has seen ('' = not known yet)
   updateNotes: null, // { version, notes }: „Co nowego” of the update that was downloaded – shown after it is installed
   updateTried: null, // { version, from }: the update the launcher last started installing, and the version it ran then (selfupdate.js)
+  updateNotified: '', // „ready:1.0.4” / „new:1.0.4”: the update the Windows notification has already told about (updatenotice.js)
   closedAlert: '', // the id of the shop's message the player closed – it stays closed until the shop sends another one
   closedContest: '', // the id of the screenshot contest whose home-screen banner the player closed
   season: null, // the seasonal look the shop named last ('christmas' | null) – the festive look is there from the first frame
@@ -146,6 +147,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
     const v = (x) => typeof x === 'string' && /^\d{1,9}\.\d{1,9}\.\d{1,9}(-[0-9A-Za-z.-]{1,40})?$/.test(x);
     out.updateTried = t && typeof t === 'object' && v(t.version) && v(t.from) ? { version: t.version, from: t.from } : null;
   }
+  if (typeof patch.updateNotified === 'string' && /^((ready|new):\d{1,9}\.\d{1,9}\.\d{1,9}(-[0-9A-Za-z.-]{1,40})?)?$/.test(patch.updateNotified)) out.updateNotified = patch.updateNotified;
   if (typeof patch.closedAlert === 'string' && /^[A-Za-z0-9_.:-]{0,64}$/.test(patch.closedAlert)) out.closedAlert = patch.closedAlert;
   if (typeof patch.closedContest === 'string' && /^[A-Za-z0-9_.:-]{0,64}$/.test(patch.closedContest)) out.closedContest = patch.closedContest;
   if ('season' in patch) out.season = patch.season === 'christmas' ? 'christmas' : null;

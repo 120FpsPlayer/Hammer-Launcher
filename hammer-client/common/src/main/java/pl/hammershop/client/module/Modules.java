@@ -52,6 +52,7 @@ public final class Modules {
     public static Overlays overlays;
     public static Visuals.BlockOutline outline;
     public static Visuals.HitColor hitColor;
+    public static Visuals.Hitboxes hitboxes;
     public static Visuals.Hands hands;
     public static Visuals.Particles particles;
     public static Visuals.BackgroundFps backgroundFps;
@@ -82,6 +83,7 @@ public final class Modules {
         overlays = null;
         outline = null;
         hitColor = null;
+        hitboxes = null;
         hands = null;
         particles = null;
         backgroundFps = null;
@@ -159,6 +161,7 @@ public final class Modules {
         if (p.supports(Feature.VISUALS)) {
             add(outline = new Visuals.BlockOutline(p.supports(Feature.OUTLINE_WIDTH)));
             add(hitColor = new Visuals.HitColor());
+            add(hitboxes = new Visuals.Hitboxes(p.supports(Feature.OUTLINE_WIDTH)));
             add(hands = new Visuals.Hands());
             add(particles = new Visuals.Particles());
             add(backgroundFps = new Visuals.BackgroundFps());

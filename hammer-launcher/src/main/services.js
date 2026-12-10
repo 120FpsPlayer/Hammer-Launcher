@@ -32,6 +32,7 @@ const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath } = require('./gallery');
 const { loadHammerClient, syncHammerClient, plusPage } = require('./hammerclient');
+const { updateNotice, writeGameNotice } = require('./updatenotice');
 const serverList = require('./servers');
 const worldSaves = require('./worlds');
 const diskCleanup = require('./cleanup');
@@ -335,6 +336,15 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // „Co nowego” of a downloaded update is kept: after it installs it is shown once, even when the shop is offline then.
       if (state.status === 'ready' && state.latest && state.notes && store.get().updateNotes?.version !== state.latest) store.set({ updateNotes: { version: state.latest, notes: state.notes } });
       emit('selfupdate:state', state);
+      // „Jest nowa aktualizacja”: a Windows notification once per version (main.js) and a line in the chat of every
+      // game that runs now (updatenotice.js → Hammer Client).
+      const notice = updateNotice(state);
+      if (!notice) return;
+      if (store.get().updateNotified !== notice.key) {
+        store.set({ updateNotified: notice.key });
+        emit('update:notify', notice);
+      }
+      for (const id of games.running.keys()) writeGameNotice(instances.get(id)?.dir, notice);
     },
     log: updateLog,
     // An update that installed and still left this version running is not installed again by itself (a loop).
@@ -630,6 +640,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     await Promise.race([codeItems.refresh().catch(() => null), new Promise((r) => setTimeout(r, 1500).unref?.())]);
     const st = plus.status();
     const cape = wornCape();
+    // a game started while an update waits hears about it in its chat; after the update the old note goes
+    writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
     const res = await syncHammerClient({ instance, client: hammerClient(), content, links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked() });
     try {
       deliverCustomCape(instance, cape === CUSTOM_CAPE && res.active);

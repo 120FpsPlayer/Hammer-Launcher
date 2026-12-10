@@ -23,6 +23,7 @@ const { inviteFromArgs } = require('./invite');
 const { loginItemChange } = require('./autostart');
 const { tr, bootInfo, resolveLanguage } = require('./i18n');
 const { updateSupport, updatesBase } = require('./selfupdate');
+const { noticeText } = require('./updatenotice');
 
 useSystemProxy(); // networks that require a proxy (HTTPS_PROXY) – without it the launcher would look offline there
 
@@ -111,6 +112,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!tray) {
       tray = new Tray(nativeImage.createFromPath(TRAY_ICON));
       tray.on('click', showWindow);
+      tray.on('balloon-click', showWindow); // a note in the corner (a new update, a world open to friends) opens the launcher
     }
     tray.setToolTip(gameRunning() ? `${config.name} – ${T('gra działa')}` : config.name);
     tray.setContextMenu(
@@ -139,6 +141,24 @@ if (!app.requestSingleInstanceLock()) {
       else if (Notification.isSupported()) new Notification({ title: config.name, body: content, icon: appIcon(), silent: true }).show();
     } catch {
       // no note on this system – the tray menu and the window still have the address
+    }
+  }
+
+  /**
+   * „Jest nowa aktualizacja” – a note in the corner of the screen, once per version (services.js and updatenotice.js
+   * decide when). A click opens the launcher, where the update waits; the game that runs hears it in its chat.
+   */
+  function updateNotify(notice) {
+    const { title, body } = noticeText(notice, language() === 'en' ? 'en' : 'pl');
+    try {
+      if (tray && process.platform === 'win32') tray.displayBalloon({ title, content: body, iconType: 'info' });
+      else if (Notification.isSupported()) {
+        const note = new Notification({ title, body, icon: appIcon() });
+        note.on('click', showWindow);
+        note.show();
+      }
+    } catch {
+      // no note on this system – the window still shows the update
     }
   }
 
@@ -359,6 +379,7 @@ if (!app.requestSingleInstanceLock()) {
         send(channel, payload);
         if (channel === 'selfupdate:state' && payload?.status === 'ready') quietInstall();
         if (channel === 'lan:state') lanChanged(payload);
+        if (channel === 'update:notify') updateNotify(payload);
         if (channel === 'look:festive') setFestive(payload);
       },
       t: T, // the names the launcher makes up itself (a copied instance, a skin taken from the account)

@@ -16,10 +16,23 @@ import java.util.List;
  * HUD editor: drag the modules where you want them. They snap to the screen edges, the centre and to each other.
  * Every module has its own size: click one to select it, then use the − / + buttons next to it, drag the handle in
  * its corner, or turn the mouse wheel over it. A right click opens its settings. Positions are kept as shares of
- * the screen, so the layout fits any window size.
+ * the screen, so the layout fits any window size. The panel in the middle can be dragged by any free spot and folded
+ * into a small bar, so a module behind it can always be reached.
  */
 public class HudEditorScreen extends UiScreen {
     private static final float SNAP = 4f;
+    private static final float FULL_W = 300;
+    private static final float FULL_H = 146;
+    private static final float FOLD_W = 176;
+    private static final float FOLD_H = 30;
+
+    /** Where the player put the panel (UI units, its top-left; NaN = the middle) and whether it is folded – kept while the game runs. */
+    private static float panelX = Float.NaN;
+    private static float panelY = Float.NaN;
+    private static boolean folded;
+    private boolean movingPanel;
+    private float panelGrabX;
+    private float panelGrabY;
 
     private HudModule dragging;
     /** Pressed but not moved yet: a plain click only selects, it must not take the module out of its stack. */
@@ -74,12 +87,23 @@ public class HudEditorScreen extends UiScreen {
         float mx = ui.mx * s;
         float my = ui.my * s;
 
-        // The centre panel (drawn last) – its place is needed first, so it can take clicks before the modules.
-        float pw = 300;
-        float ph = 134;
-        float px = (ui.w - pw) / 2f;
-        float py = Math.max(60, ui.h * 0.5f - ph / 2f); // the middle of the screen: no default HUD stack reaches it
-        boolean overPanel = dragging == null && !resizing && ui.hover(px, py, pw, ph);
+        // The centre panel (drawn last) – its place is needed first, so it can take clicks before the modules. By
+        // default in the middle of the screen (no default HUD stack reaches it); the player can move or fold it.
+        float pw = folded ? FOLD_W : FULL_W;
+        float ph = folded ? FOLD_H : FULL_H;
+        float foldShift = folded ? (FULL_W - FOLD_W) / 2f : 0; // the folded bar sits centred where the panel's top was
+        if (movingPanel) {
+            if (!ui.down) movingPanel = false;
+            else {
+                panelX = ui.mx - panelGrabX - foldShift;
+                panelY = ui.my - panelGrabY;
+            }
+        }
+        float px = (Float.isNaN(panelX) ? (ui.w - FULL_W) / 2f : panelX) + foldShift;
+        float py = Float.isNaN(panelY) ? Math.max(60, ui.h * 0.5f - FULL_H / 2f) : panelY;
+        px = Math.max(2, Math.min(ui.w - pw - 2, px));
+        py = Math.max(2, Math.min(ui.h - ph - 2, py));
+        boolean overPanel = movingPanel || dragging == null && !resizing && ui.hover(px, py, pw, ph);
 
         // The selected module: its rectangle (GUI pixels), its size buttons (UI units) and the corner handle.
         if (selected != null && (!selected.enabled() || selected.w <= 0)) selected = null;
@@ -230,48 +254,91 @@ public class HudEditorScreen extends UiScreen {
         float show = ui.anim("panel", dragging == null && !resizing ? 1f : 0f, 14f);
         if (show > 0.05f) {
             d.shadow(px, py, pw, ph, 16, Draw.alpha(0xFF000000, 0.5f * show));
-            d.panel(px, py, pw, ph, 12, Draw.alpha(Theme.PANEL_SOLID, 0.94f * show), Draw.alpha(Theme.LINE_STRONG, show));
-            d.logo(px + 14, py + 12, 24, Draw.alpha(0xFFFFFFFF, show));
-            d.text(Hammer.t("editor.title"), px + 46, py + 12, 12, Draw.alpha(Theme.TEXT, show), Font.BOLD);
-            d.text(Hammer.t("editor.hint"), px + 46, py + 28, 7.5f, Draw.alpha(Theme.MUTED, show), Font.MEDIUM);
-            List<String> more = d.wrap(Hammer.t("editor.hint2"), pw - 28, 7.5f, Font.MEDIUM, 2);
-            for (int i = 0; i < more.size(); i++) d.text(more.get(i), px + 14, py + 45 + i * 10.5f, 7.5f, Draw.alpha(Theme.DIM, show), Font.MEDIUM);
-            // size of the whole HUD
-            float sy = py + 72;
-            pl.hammershop.client.core.Config cfg = Hammer.config();
-            // one slider: the size of the selected module, or of the whole HUD when none is selected
-            d.rrect(px + 12, sy, pw - 24, 22, 7, Draw.alpha(0xFFFFFFFF, 0.04f * show));
-            boolean one = selected != null;
-            String what = one ? Hammer.t("editor.size_of", selected.name()) : Hammer.t("settings.hud_scale");
-            float value = one ? selected.scale.value() : cfg.hudScaleInUse();
-            d.textIn(d.ellipsis(what, pw - 24 - 160, 8, Font.MEDIUM), px + 21, sy, 22, 8, Draw.alpha(Theme.TEXT, show), Font.MEDIUM);
-            d.textRight(Math.round(value * 100) + "%", px + pw - 21, sy + (22 - d.lineHeight(8, Font.BOLD)) / 2f, 8, Draw.alpha(Theme.accentLight(), show), Font.BOLD);
-            if (dragging == null && !resizing) {
-                if (one) setScale(selected, ui.slider("onescale", value, selected.scale.min, selected.scale.max, 0.05f, px + pw - 21 - 34 - 100, sy + 4, 100));
-                else cfg.setHudScale(ui.slider("hudscale", value, pl.hammershop.client.core.Config.HUD_SCALE_MIN, pl.hammershop.client.core.Config.HUD_SCALE_MAX, 0.05f, px + pw - 21 - 34 - 100, sy + 4, 100));
+            d.panel(px, py, pw, ph, folded ? 9 : 12, Draw.alpha(Theme.PANEL_SOLID, 0.94f * show), Draw.alpha(movingPanel ? Theme.accent() : Theme.LINE_STRONG, show));
+            if (folded) {
+                // the folded bar: logo, name, unfold and done
+                d.logo(px + 8, py + 6, 18, Draw.alpha(0xFFFFFFFF, show));
+                d.textIn(Hammer.t("editor.title"), px + 31, py, ph, 9.5f, Draw.alpha(Theme.TEXT, show), Font.BOLD);
+                if (dragging == null && !resizing) {
+                    if (ui.iconButton("unfold", "maximize", px + pw - 50, py + 5, 20, Hammer.t("editor.unfold"))) folded = false;
+                    if (ui.iconButton("done.small", "check", px + pw - 26, py + 5, 20, Hammer.t("menu.done"))) {
+                        Hammer.back(this);
+                        return;
+                    }
+                }
+            } else {
+                d.logo(px + 14, py + 12, 24, Draw.alpha(0xFFFFFFFF, show));
+                d.text(Hammer.t("editor.title"), px + 46, py + 12, 12, Draw.alpha(Theme.TEXT, show), Font.BOLD);
+                d.text(Hammer.t("editor.hint"), px + 46, py + 28, 7.5f, Draw.alpha(Theme.MUTED, show), Font.MEDIUM);
+                if (dragging == null && !resizing && ui.iconButton("fold", "down", px + pw - 30, py + 10, 20, Hammer.t("editor.fold"))) folded = true;
+                List<String> more = d.wrap(Hammer.t("editor.hint2"), pw - 28, 7.5f, Font.MEDIUM, 2);
+                for (int i = 0; i < more.size(); i++) d.text(more.get(i), px + 14, py + 45 + i * 10.5f, 7.5f, Draw.alpha(Theme.DIM, show), Font.MEDIUM);
+                // the panel itself is in the way of a module? say how to get it out of the way
+                d.icon("move", px + 14, py + 67, 8, Draw.alpha(Theme.accentLight(), show));
+                d.text(d.ellipsis(Hammer.t("editor.move_hint"), pw - 40, 7.5f, Font.MEDIUM), px + 26, py + 67, 7.5f, Draw.alpha(Theme.accentLight(), show), Font.MEDIUM);
+                // one slider: the size of the selected module, or of the whole HUD when none is selected
+                float sy = py + 84;
+                pl.hammershop.client.core.Config cfg = Hammer.config();
+                d.rrect(px + 12, sy, pw - 24, 22, 7, Draw.alpha(0xFFFFFFFF, 0.04f * show));
+                boolean one = selected != null;
+                String what = one ? Hammer.t("editor.size_of", selected.name()) : Hammer.t("settings.hud_scale");
+                float value = one ? selected.scale.value() : cfg.hudScaleInUse();
+                d.textIn(d.ellipsis(what, pw - 24 - 160, 8, Font.MEDIUM), px + 21, sy, 22, 8, Draw.alpha(Theme.TEXT, show), Font.MEDIUM);
+                d.textRight(Math.round(value * 100) + "%", px + pw - 21, sy + (22 - d.lineHeight(8, Font.BOLD)) / 2f, 8, Draw.alpha(Theme.accentLight(), show), Font.BOLD);
+                if (dragging == null && !resizing) {
+                    if (one) setScale(selected, ui.slider("onescale", value, selected.scale.min, selected.scale.max, 0.05f, px + pw - 21 - 34 - 100, sy + 4, 100));
+                    else cfg.setHudScale(ui.slider("hudscale", value, pl.hammershop.client.core.Config.HUD_SCALE_MIN, pl.hammershop.client.core.Config.HUD_SCALE_MAX, 0.05f, px + pw - 21 - 34 - 100, sy + 4, 100));
+                }
+                if (dragging == null) {
+                    float bw = (pw - 28 - 16) / 3f;
+                    float by = py + ph - 34;
+                    if (ui.button("mods", Hammer.t("editor.mods"), "puzzle", px + 14, by, bw, 24, Ui.Style.SECONDARY)) {
+                        if (parent instanceof ModMenuScreen) Hammer.back(this);
+                        else {
+                            ModMenuScreen menu = new ModMenuScreen();
+                            menu.parent = this;
+                            Hammer.open(menu);
+                        }
+                        return;
+                    }
+                    if (ui.button("reset", Hammer.t("editor.reset"), "reset", px + 14 + bw + 8, by, bw, 24, Ui.Style.SECONDARY)) {
+                        for (HudModule m : Modules.HUD) {
+                            m.resetPosition();
+                            m.scale.reset();
+                        }
+                        Hammer.config().setHudScale(1f);
+                    }
+                    if (ui.button("done", Hammer.t("menu.done"), "check", px + 14 + (bw + 8) * 2, by, bw, 24, Ui.Style.PRIMARY)) Hammer.back(this);
+                }
             }
-            if (dragging == null) {
-                float bw = (pw - 28 - 16) / 3f;
-                float by = py + ph - 34;
-                if (ui.button("mods", Hammer.t("editor.mods"), "puzzle", px + 14, by, bw, 24, Ui.Style.SECONDARY)) {
-                    if (parent instanceof ModMenuScreen) Hammer.back(this);
-                    else {
-                        ModMenuScreen menu = new ModMenuScreen();
-                        menu.parent = this;
-                        Hammer.open(menu);
-                    }
-                    return;
-                }
-                if (ui.button("reset", Hammer.t("editor.reset"), "reset", px + 14 + bw + 8, by, bw, 24, Ui.Style.SECONDARY)) {
-                    for (HudModule m : Modules.HUD) {
-                        m.resetPosition();
-                        m.scale.reset();
-                    }
-                    Hammer.config().setHudScale(1f);
-                }
-                if (ui.button("done", Hammer.t("menu.done"), "check", px + 14 + (bw + 8) * 2, by, bw, 24, Ui.Style.PRIMARY)) Hammer.back(this);
+            // A press on a free spot of the panel (not a button or the slider) grabs the panel itself.
+            if (ui.pressed && dragging == null && !resizing && ui.hover(px, py, pw, ph)) {
+                movingPanel = true;
+                panelGrabX = ui.mx - px;
+                panelGrabY = ui.my - py;
+                ui.pressed = false;
             }
         }
+    }
+
+    /** The panel back in the middle, unfolded (tests; a new game session starts like this too). */
+    public static void resetPanel() {
+        panelX = Float.NaN;
+        panelY = Float.NaN;
+        folded = false;
+    }
+
+    /** The panel's rectangle in UI units for a screen of this size: {x, y, w, h} (tests). */
+    public static float[] panelRect(float uiW, float uiH) {
+        float pw = folded ? FOLD_W : FULL_W;
+        float ph = folded ? FOLD_H : FULL_H;
+        float px = (Float.isNaN(panelX) ? (uiW - FULL_W) / 2f : panelX) + (folded ? (FULL_W - FOLD_W) / 2f : 0);
+        float py = Float.isNaN(panelY) ? Math.max(60, uiH * 0.5f - FULL_H / 2f) : panelY;
+        return new float[] {Math.max(2, Math.min(uiW - pw - 2, px)), Math.max(2, Math.min(uiH - ph - 2, py)), pw, ph};
+    }
+
+    public static boolean folded() {
+        return folded;
     }
 
     /** Moves the dragged module to (x, y) GUI pixels, snapping to edges, the centre and other modules. */

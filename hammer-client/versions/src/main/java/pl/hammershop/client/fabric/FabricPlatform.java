@@ -1555,7 +1555,7 @@ public final class FabricPlatform implements Platform, Game {
 
     // ───────────── Game ─────────────
 
-    private static net.minecraft.client.Camera camera() {
+    static net.minecraft.client.Camera camera() {
         //#if MC >= 26.2
         return mc().gameRenderer.mainCamera();
         //#else

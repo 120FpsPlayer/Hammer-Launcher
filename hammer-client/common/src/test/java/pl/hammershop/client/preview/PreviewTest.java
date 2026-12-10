@@ -239,7 +239,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(69, Modules.ALL.size());
+        assertEquals(70, Modules.ALL.size());
     }
 
     @Test
@@ -1368,6 +1368,86 @@ class PreviewTest {
         }
     }
 
+    /** A press and release at (x, y) GUI pixels. */
+    private static void clickAt(UiScreen screen, Java2DGfx g, float x, float y) {
+        Hammer.input().mouseDown(0);
+        assertTrue(Hammer.renderScreen(screen, g, x, y));
+        Hammer.input().mouseUp(0);
+        assertTrue(Hammer.renderScreen(screen, g, x, y));
+    }
+
+    @Test
+    void hudEditorPanelMovesOutOfTheWay() throws Exception {
+        var fps = (pl.hammershop.client.module.HudModule) Modules.byId("fps");
+        fps.setEnabled(true);
+        fps.scale.reset();
+        HudEditorScreen.resetPanel();
+        Hammer.input().reset();
+        try {
+            HudEditorScreen editor = new HudEditorScreen();
+            editor.state.opened = System.nanoTime() - 4_000_000_000L;
+            Java2DGfx g = new Java2DGfx(1280, 720, 3);
+            assertTrue(Hammer.renderScreen(editor, g, 0, 0));
+            float s = pl.hammershop.client.ui.Ui.uiScale(g);
+            float uw = g.width() / s;
+            float uh = g.height() / s;
+            float[] r = HudEditorScreen.panelRect(uw, uh);
+            // a module right behind the panel (the owner's screenshot): a click there hits the panel
+            fps.moveTo((r[0] + 40) * s, (r[1] + r[3] - 30) * s, g.width(), g.height());
+            float mx = fps.left(g.width()) + fps.scaledW() / 2f;
+            float my = fps.top(g.height()) + fps.scaledH() / 2f;
+            clickAt(editor, g, mx, my);
+            assertNull(editor.selected(), "the panel is over it");
+
+            // grab the panel by a free spot (its text) and drag it into the top-left corner
+            float gx = (r[0] + 20) * s;
+            float gy = (r[1] + 57) * s;
+            Hammer.input().mouseDown(0);
+            assertTrue(Hammer.renderScreen(editor, g, gx, gy));
+            assertTrue(Hammer.renderScreen(editor, g, gx - 500 * s, gy - 400 * s));
+            Hammer.input().mouseUp(0);
+            assertTrue(Hammer.renderScreen(editor, g, gx - 500 * s, gy - 400 * s));
+            float[] moved = HudEditorScreen.panelRect(uw, uh);
+            assertEquals(2, moved[0], 0.01f, "kept on the screen");
+            assertEquals(2, moved[1], 0.01f);
+            assertFalse(fps.placed() && fps.left(g.width()) < 5, "moving the panel does not move the module");
+            g = new Java2DGfx(1280, 720, 3);
+            fakeWorld(g);
+            assertTrue(Hammer.renderScreen(editor, g, 0, 0));
+            g.save(new File(out, "25a-hud-editor-panel-moved.png"));
+            // now the module behind it can be taken
+            clickAt(editor, g, mx, my);
+            assertEquals(fps, editor.selected(), "the module is free once the panel is moved");
+
+            // or fold the panel with the arrow in its corner …
+            HudEditorScreen.resetPanel();
+            assertTrue(Hammer.renderScreen(editor, g, 0, 0));
+            r = HudEditorScreen.panelRect(uw, uh);
+            clickAt(editor, g, (r[0] + r[2] - 20) * s, (r[1] + 20) * s);
+            assertTrue(HudEditorScreen.folded(), "the arrow folds the panel");
+            float[] bar = HudEditorScreen.panelRect(uw, uh);
+            assertTrue(bar[3] < 40 && bar[2] < 200, "a small bar: " + bar[2] + "x" + bar[3]);
+            clickAt(editor, g, mx, my);
+            assertEquals(fps, editor.selected(), "the folded bar leaves the module free");
+            for (int i = 0; i < 2; i++) {
+                g = new Java2DGfx(1280, 720, 3);
+                fakeWorld(g);
+                assertTrue(Hammer.renderScreen(editor, g, 0, 0));
+            }
+            g.save(new File(out, "25b-hud-editor-folded.png"));
+            // … and unfold it again
+            clickAt(editor, g, (bar[0] + bar[2] - 40) * s, (bar[1] + 15) * s);
+            assertFalse(HudEditorScreen.folded());
+            assertEquals(0, Hammer.problemCount(), "the HUD editor failed while drawing (see the log)");
+        } finally {
+            HudEditorScreen.resetPanel();
+            fps.resetPosition();
+            fps.scale.reset();
+            fps.data().enabled = null;
+            Hammer.input().reset();
+        }
+    }
+
     @Test
     void everyDefaultKeyReachesTheGame() throws Exception {
         // FabricPlatform.defaultKey() turns our keys into the game's own constants (26.3 renumbered them); a key left
@@ -1401,6 +1481,59 @@ class PreviewTest {
             assertTrue(minimap.settings.stream().anyMatch(s -> s.id.equals("map_coords")));
         } finally {
             coords.resetSettings();
+        }
+    }
+
+    @Test
+    void hitboxesColoursAndLines() throws Exception {
+        var h = Modules.hitboxes;
+        assertNotNull(h, "Hitboxy are in the Visuals list");
+        h.data().enabled = null;
+        h.resetSettings();
+        try {
+            assertFalse(h.enabled(), "off until the player turns it on – like F3+B");
+            assertNull(Hammer.hitboxes(), "nothing is drawn while it is off");
+            h.setEnabled(true);
+            assertEquals(h, Hammer.hitboxes());
+            assertEquals(0xFF4FD8FF, h.color(pl.hammershop.client.module.feature.Visuals.Hitboxes.Kind.PLAYER, false), "players: own colour");
+            assertEquals(0xFFFF5A5A, h.color(pl.hammershop.client.module.feature.Visuals.Hitboxes.Kind.MONSTER, false));
+            assertEquals(0xFF62E27A, h.color(pl.hammershop.client.module.feature.Visuals.Hitboxes.Kind.ANIMAL, false));
+            assertEquals(0, h.color(pl.hammershop.client.module.feature.Visuals.Hitboxes.Kind.ITEM, false), "items are off at first – less clutter than F3+B");
+            assertEquals(0, h.color(pl.hammershop.client.module.feature.Visuals.Hitboxes.Kind.OTHER, false));
+            assertEquals(0xFFFFFFFF, h.color(pl.hammershop.client.module.feature.Visuals.Hitboxes.Kind.ITEM, true), "what you aim at is lit up, whatever its kind");
+            ((pl.hammershop.client.module.Setting.Bool) h.settings.stream().filter(x -> x.id.equals("hitbox_players")).findFirst().orElseThrow()).set(false);
+            assertEquals(0, h.color(pl.hammershop.client.module.feature.Visuals.Hitboxes.Kind.PLAYER, false), "players switched off");
+            ((pl.hammershop.client.module.Setting.Bool) h.settings.stream().filter(x -> x.id.equals("hitbox_target")).findFirst().orElseThrow()).set(false);
+            assertEquals(0, h.color(pl.hammershop.client.module.feature.Visuals.Hitboxes.Kind.PLAYER, true), "no target light – the kind decides");
+            assertFalse(h.corners(), "a full box at first");
+            assertTrue(h.note().contains("ściany"), h.note());
+
+            float[] out = new float[24 * 6];
+            int n = pl.hammershop.client.module.feature.Visuals.Hitboxes.lines(0, 0, 0, 0.6f, 1.8f, 0.6f, false, out);
+            assertEquals(12, n, "a box has 12 edges");
+            float total = 0;
+            for (int i = 0; i < n; i++) {
+                float dx = Math.abs(out[i * 6 + 3] - out[i * 6]), dy = Math.abs(out[i * 6 + 4] - out[i * 6 + 1]), dz = Math.abs(out[i * 6 + 5] - out[i * 6 + 2]);
+                int axes = (dx > 0 ? 1 : 0) + (dy > 0 ? 1 : 0) + (dz > 0 ? 1 : 0);
+                assertEquals(1, axes, "each edge runs along one axis");
+                total += dx + dy + dz;
+            }
+            assertEquals(4 * (0.6f + 1.8f + 0.6f), total, 1e-4f, "the edges together: 4× width, height and depth");
+            n = pl.hammershop.client.module.feature.Visuals.Hitboxes.lines(0, 0, 0, 0.6f, 1.8f, 0.6f, true, out);
+            assertEquals(24, n, "3 short pieces at each of the 8 corners");
+            float corners = 0;
+            for (int i = 0; i < n; i++) {
+                float x = out[i * 6], y = out[i * 6 + 1], z = out[i * 6 + 2];
+                assertTrue((x == 0 || x == 0.6f) && (y == 0 || y == 1.8f) && (z == 0 || z == 0.6f), "each piece starts at a corner");
+                corners += Math.abs(out[i * 6 + 3] - x) + Math.abs(out[i * 6 + 4] - y) + Math.abs(out[i * 6 + 5] - z);
+            }
+            assertEquals(total / 2, corners, 1e-4f, "a quarter of each edge from both ends = half of every edge");
+            h.resetSettings();
+            h.setEnabled(true);
+            shot("05e-mod-settings-hitboxes", new ModMenuScreen(h), 1920, 1080, 3, true, 0, 0);
+        } finally {
+            h.resetSettings();
+            h.data().enabled = null;
         }
     }
 
