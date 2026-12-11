@@ -484,7 +484,7 @@ public final class Cosmetics {
                     int[] colors = po.get("colors") instanceof JsonArray cl ? new int[cl.size()] : new int[0];
                     for (int i = 0; i < colors.length; i++) colors[i] = po.getAsJsonArray("colors").get(i).getAsInt() & 0xFFFFFF;
                     float size = po.has("size") ? Math.max(0.1f, Math.min(4f, po.get("size").getAsFloat())) : 1f;
-                    int count = po.has("count") ? Math.max(1, Math.min(4, po.get("count").getAsInt())) : 1;
+                    int count = po.has("count") ? Math.max(1, Math.min(8, po.get("count").getAsInt())) : 1; // (a handful a tick at most – every player around has one)
                     particles.add(new TrailParticle(po.get("type").getAsString(), Math.max(1, po.get("every").getAsInt()), count, size, colors));
                 }
                 String id = o.get("id").getAsString();

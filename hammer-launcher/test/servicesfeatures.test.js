@@ -81,6 +81,43 @@ test('Tryb laptopa: switched off → nothing lighter at a start, and values put 
   assert.equal(toasts().filter((t) => /Laptop/.test(t)).length, toasts().slice(0, count).filter((t) => /Laptop/.test(t)).length);
 });
 
+test('Tryb laptopa switched off during a game: the player’s values come back when that game closes', async () => {
+  const { services, instance, toasts, games } = launcher({ battery: true });
+  const file = path.join(instance.dir, 'options.txt');
+  await services.launch(instance.id);
+  assert.equal(optionValues(fs.readFileSync(file, 'utf8')).get('maxFps'), '60');
+  services.settings.set({ laptopMode: false });
+  assert.equal(toasts().at(-1), 'Tryb laptopa wyłączony – Twoje ustawienia grafiki wrócą, gdy zamkniesz grę.');
+  assert.equal(optionValues(fs.readFileSync(file, 'utf8')).get('maxFps'), '60', 'a running game is not touched');
+  // Minecraft writes its options once more as it closes – the battery values it still holds
+  fs.writeFileSync(file, 'maxFps:60\nrenderDistance:8\nfov:0.25\nsimulationDistance:6\nparticles:1\nentityShadows:false\n');
+  games.at(-1).emit('exit', 0, null);
+  await new Promise((r) => setTimeout(r, 20));
+  const after = optionValues(fs.readFileSync(file, 'utf8'));
+  assert.equal(after.get('maxFps'), '260');
+  assert.equal(after.get('renderDistance'), '16');
+  assert.equal(after.get('fov'), '0.25');
+  assert.equal(toasts().at(-1), 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.');
+  assert.equal(services.laptop.has(instance.id), false);
+});
+
+test('Tryb laptopa switched off while a game the launcher does not know of runs: the next start puts the values back again', async () => {
+  const { services, instance, play } = launcher({ battery: true });
+  const file = path.join(instance.dir, 'options.txt');
+  await play();
+  services.settings.set({ laptopMode: false });
+  assert.equal(optionValues(fs.readFileSync(file, 'utf8')).get('maxFps'), '260');
+  // that game closes and writes the battery values over the restored ones
+  fs.writeFileSync(file, 'maxFps:60\nrenderDistance:8\nfov:0.25\n');
+  const options = await play();
+  assert.equal(options.get('maxFps'), '260', 'the start checked the restore and put the values back again');
+  assert.equal(options.get('renderDistance'), '16');
+  // and with the switch on again, a battery start lowers them again – not taken for the player's own choice
+  services.settings.set({ laptopMode: true });
+  const again = await play();
+  assert.equal(again.get('maxFps'), '60');
+});
+
 test('a start into a server is remembered for the Jump List – newest first, one per address', async () => {
   const { services, instance, play } = launcher();
   await play({ server: 'MC.Example.net' });

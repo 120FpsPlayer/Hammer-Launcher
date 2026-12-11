@@ -447,7 +447,7 @@
         row('Dźwięki przycisków', 'Ciche kliknięcia i delikatny dźwięk przy dużych przyciskach.', HS.toggle(s.uiSounds !== false, (v) => set({ uiSounds: v }))),
         row(
           'Znajomy wszedł do gry',
-          state.info?.platform === 'win32' ? 'Powiadomienie w rogu ekranu, gdy ktoś ze znajomych zacznie grać – najwyżej raz na kilka minut od jednej osoby.' : 'Powiadomienie systemowe, gdy ktoś ze znajomych zacznie grać – najwyżej raz na kilka minut od jednej osoby.',
+          'Okienko w rogu ekranu z cichym dźwiękiem, gdy ktoś ze znajomych zacznie grać – także nad grą na pełnym ekranie (np. CS), bez zabierania jej myszki. Najwyżej raz na kilka minut od jednej osoby. Launcher musi działać w tle (zasobnik obok zegara).',
           HS.toggle(s.friendNotify !== false, (v) => set({ friendNotify: v })),
         ),
       );

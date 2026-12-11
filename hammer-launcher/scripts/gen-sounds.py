@@ -7,8 +7,10 @@ samples, no recordings, nothing downloaded), like the trailers' soundtracks in t
                  tail that runs past the end is laid over the start.
     click.ogg    a soft wooden tick for a click
     hover.ogg    an even quieter, higher tick for pointing at the big buttons
+    notify.ogg   a short, bright two-note chime for the note over the game („Znajomy wszedł do gry”, overlaynote.js)
 
     python3 scripts/gen-sounds.py            → src/renderer/assets/audio/*.ogg (needs numpy, scipy, pyloudnorm, ffmpeg)
+    python3 scripts/gen-sounds.py notify     → only notify.ogg (the others stay as they are)
 
 The same seed always gives the same sounds. The music is mastered quiet (about -18 LUFS, peak below -3 dBTP): the
 launcher plays it at a low volume under everything else.
@@ -283,6 +285,16 @@ def hover_sound():
     return np.stack([x * 0.95, x], axis=1)
 
 
+def notify_sound():
+    """Two music-box notes going up (B5 → E6) with a little bell under the second: friendly, short, heard over a game."""
+    out = np.zeros((int(SR * 1.3), 2))
+    place(out, musicbox(83, 1.0, 0.9), 0.0, 1.0, -0.15)
+    place(out, musicbox(88, 1.1, 1.0), 0.13, 1.0, 0.15)
+    place(out, bell(88, 1.1) * 0.25, 0.13, 1.0, 0.0)
+    fade = np.clip((len(out) - np.arange(len(out))) / (SR * 0.25), 0, 1)
+    return out * fade[:, None]
+
+
 def normalize_peak(x, db):
     return x / np.abs(x).max() * 10 ** (db / 20)
 
@@ -303,11 +315,22 @@ def to_ogg(wav, ogg, quality, mono=False):
     subprocess.run(args + ['-fflags', '+bitexact', '-flags:a', '+bitexact', ogg], check=True)
 
 
+def write_notify(tmp):
+    write_wav(os.path.join(tmp, 'notify.wav'), normalize_peak(notify_sound(), -8))
+    to_ogg(os.path.join(tmp, 'notify.wav'), os.path.join(OUT, 'notify.ogg'), 4)
+
+
 def main():
     if not shutil.which('ffmpeg'):
         sys.exit('ffmpeg is needed to write the OGG files')
     os.makedirs(OUT, exist_ok=True)
+    if sys.argv[1:] == ['notify']:
+        with tempfile.TemporaryDirectory() as tmp:
+            write_notify(tmp)
+        print(f"notify.ogg: {os.path.getsize(os.path.join(OUT, 'notify.ogg')) / 1024:.0f} KB")
+        return
     with tempfile.TemporaryDirectory() as tmp:
+        write_notify(tmp)
         music = master(build(), -18.0, -3.0)
         write_wav(os.path.join(tmp, 'ambient.wav'), music)
         to_ogg(os.path.join(tmp, 'ambient.wav'), os.path.join(OUT, 'ambient.ogg'), 1)
@@ -316,7 +339,7 @@ def main():
         write_wav(os.path.join(tmp, 'hover.wav'), normalize_peak(hover_sound(), -12))
         to_ogg(os.path.join(tmp, 'hover.wav'), os.path.join(OUT, 'hover.ogg'), 4, mono=True)
     total = 0
-    for name in ('ambient.ogg', 'click.ogg', 'hover.ogg'):
+    for name in ('ambient.ogg', 'click.ogg', 'hover.ogg', 'notify.ogg'):
         size = os.path.getsize(os.path.join(OUT, name))
         total += size
         print(f'{name}: {size / 1024:.0f} KB')

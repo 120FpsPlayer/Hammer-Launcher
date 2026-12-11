@@ -505,7 +505,7 @@
         if (okText) HS.toast('ok', okText);
         draw();
       };
-      const PUT_ON = { wings: 'Założono skrzydła.', halo: 'Założono aureolę.', hat: 'Założono czapkę.', pet: 'Zwierzak jest przy Tobie.', trail: 'Smuga będzie się ciągnąć za Tobą.' };
+      const PUT_ON = { wings: 'Założono skrzydła.', halo: 'Założono aureolę.', hat: 'Założono czapkę.', pet: 'Zwierzak jest przy Tobie.', trail: 'Smuga ciągnie się za Tobą, gdy idziesz – zobaczysz ją w widoku z tyłu (F5), a inni gracze Hammer Client też ją widzą.' };
       const TAKE_OFF = { wings: 'Zdjęto skrzydła.', halo: 'Zdjęto aureolę.', hat: 'Zdjęto czapkę.', pet: 'Zwierzak odesłany.', trail: 'Zdjęto smugę.' };
       const wear = (el, slot, value) => HS.busy(el, async () => after(await attempt(() => api.plus.setCosmetic(slot, value)), value ? PUT_ON[slot] : TAKE_OFF[slot]));
       const tile = ({ key, pic, name, sub, active, locked = false, title, onClick }) => {

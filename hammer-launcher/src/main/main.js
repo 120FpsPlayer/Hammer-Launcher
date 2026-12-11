@@ -26,6 +26,7 @@ const { updateSupport, updatesBase } = require('./selfupdate');
 const { noticeText } = require('./updatenotice');
 const { shortcutFromArgs, shortcutArgs, joinArgs, launchTarget, shortcutName, jumpList } = require('./shortcuts');
 const { friendsStarted, friendNote } = require('./friendnotice');
+const { createOverlayNotes } = require('./overlaynote');
 const { freeName } = require('./fsutil');
 
 useSystemProxy(); // networks that require a proxy (HTTPS_PROXY) – without it the launcher would look offline there
@@ -185,6 +186,9 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   /* ── „Znajomy wszedł do gry” (friendnotice.js): a note when a friend starts playing ── */
+  // The launcher's own note above the game (overlaynote.js): Windows keeps its notifications quiet while a game runs in
+  // full screen („Nie przeszkadzać”), so a friend who starts playing while you are in CS would go unnoticed.
+  const overlayNotes = createOverlayNotes({ BrowserWindow, screen, page: path.join(__dirname, '..', 'renderer', 'note.html') });
   let friendsBefore = null; // the friends list before this one – null: none yet since start, or another account's
   let friendsOf = null; // whose list that was
   let friendsNoted = new Map(); // friend → when the last note about them was shown
@@ -204,6 +208,8 @@ if (!app.requestSingleInstanceLock()) {
     const title = T(note.title);
     const body = T(note.body);
     const open = () => openFriends(note.join);
+    // above everything – also above a game in full screen; the system notification only when that note cannot be made
+    if (overlayNotes.show({ title, body, sound: services?.settings.get().soundMuted !== true, onClick: open })) return;
     try {
       if (tray && process.platform === 'win32') balloon({ title, content: body }, open);
       else if (Notification.isSupported()) {

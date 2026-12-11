@@ -11,11 +11,16 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.5**: on 11 December the owner asked
-  for 1.0.5 to publish at once and send its installer to Microsoft as a Defender false positive. **1.0.4 is already
-  published** – 10 December, notes „Hitboxy, Auto sprint i Auto chodzenie, powiadomienia o aktualizacjach”; the live
-  version is in `https://hammerclient.com/updates/latest.yml`, check it before saying what is published. The owner
-  publishes himself; once 1.0.5 is published move the branch to 1.0.6). **In 1.0.5**
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.6** with **Hammer Client 2.7.1**;
+  **1.0.5 is published** – 11 December, with Hammer Client 2.7.0; the owner also sent its installer to Microsoft as a
+  Defender false positive. The live version is in `https://hammerclient.com/updates/latest.yml`, check it before saying
+  what is published. The owner publishes himself; once 1.0.6 is published move the branch to 1.0.7). **Waiting in
+  1.0.6** (the owner's bug list, 11 December): „Tryb laptopa” switched off during a game now gives the player's graphics
+  back when that game closes (and the next start checks it once more – `laptop.js` `restored`); Hammer+ trails much
+  more visible (Hammer Client 2.7.1: more and bigger specks along the whole step, a soft glow at the feet when
+  standing; the Skórka page says to look with F5); „Znajomy wszedł do gry” is now the launcher's own note above every
+  window, also above a full-screen game such as CS (`overlaynote.js` + `renderer/note.html`, never focusable, a chime
+  `notify.ogg`), because Windows keeps its own notifications quiet while a game runs. **In 1.0.5**
   (from the owner's „Plany” list, 10
   December): import of instances from CurseForge / Prism / MultiMC (`importer.js`), a desktop shortcut per instance and
   the Windows Jump List (`shortcuts.js`), „Tryb laptopa” on battery (`laptop.js`), a toast when a friend starts playing

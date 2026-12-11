@@ -175,7 +175,7 @@
         row('Widoczny dla znajomych', 'Wyłącz, a znajomi zobaczą Cię jako offline – launcher nie wyśle wtedy nic o Tobie.', HS.toggle(status.visible, (v) => set({ visible: v }))),
         row('Pokazuj serwer, na którym grasz', 'Znajomi zobaczą adres serwera i dołączą jednym kliknięciem. Wyłączone: widzą tylko „W grze”.', HS.toggle(status.shareServer, (v) => set({ shareServer: v }))),
         // „Znajomy wszedł do gry” – the same switch as in Ustawienia → Dźwięk i powiadomienia
-        row('Powiadamiaj, gdy znajomy zacznie grać', 'Powiadomienie w rogu ekranu z przyciskiem „Dołącz” – najwyżej raz na kilka minut o tej samej osobie.', HS.toggle(state.settings.friendNotify !== false, (v) => attempt(() => state.setSettings({ friendNotify: v })))),
+        row('Powiadamiaj, gdy znajomy zacznie grać', 'Okienko w rogu ekranu – także nad inną grą na pełnym ekranie (np. CS). Kliknij je, żeby dołączyć. Najwyżej raz na kilka minut o tej samej osobie.', HS.toggle(state.settings.friendNotify !== false, (v) => attempt(() => state.setSettings({ friendNotify: v })))),
       );
     }
 

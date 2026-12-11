@@ -406,6 +406,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         // options.txt cannot be written this moment – the tab offers the preset again
       }
     }
+    laptopAfterGame(instance); // „Tryb laptopa” turned off during the game: the player's graphics back right away
     if (e.benchmark || bench) {
       if (bench) finishBenchmark(instance, bench, e);
       return;
@@ -532,14 +533,29 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const res = laptop.before(instance, { on: s.laptopMode !== false, battery });
     if (res.note) emit('toast', { kind: 'info', text: res.note, ms: battery ? 9000 : 6000 });
   }
-  /** The switch was turned off: every instance that is not running gets the player's own values back. */
+  /**
+   * The switch was turned off: every instance that is not running gets the player's own values back now (the record
+   * stays until the next start checks them – a game the launcher does not know about may still write over them); a
+   * running game gets them the moment it closes (see the game's end above), and the player hears so.
+   */
   function laptopOff() {
     let restored = 0;
+    let waiting = 0;
     for (const instance of instances.list()) {
-      if (games.isRunning(instance.id) || busy.has(instance.id) || making.has(instance.id) || !laptop.has(instance)) continue;
-      if (laptop.restore(instance).restored.length) restored += 1;
+      if (!laptop.has(instance)) continue;
+      if (games.isRunning(instance.id) || busy.has(instance.id) || making.has(instance.id)) {
+        waiting += 1;
+        continue;
+      }
+      if (laptop.restore(instance, { keep: true }).restored.length) restored += 1;
     }
-    if (restored) emit('toast', { kind: 'ok', text: 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.' });
+    if (waiting) emit('toast', { kind: 'info', text: 'Tryb laptopa wyłączony – Twoje ustawienia grafiki wrócą, gdy zamkniesz grę.', ms: 8000 });
+    else if (restored) emit('toast', { kind: 'ok', text: 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.' });
+  }
+  /** A game closed with the switch off: what it wrote last were the battery values – the player's go back now. */
+  function laptopAfterGame(instance) {
+    if (settings.get().laptopMode !== false || !laptop.kept(instance)) return;
+    if (laptop.restore(instance).restored.length) emit('toast', { kind: 'ok', text: 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.' });
   }
 
   async function launch(instanceId, { join, server, world, benchmark = null } = {}) {

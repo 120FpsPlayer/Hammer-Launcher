@@ -10,6 +10,10 @@
  * applied: { key: the battery value } }) and go back at the first start on mains power – or when the switch is
  * turned off. A value the player changed in the game in the meantime is the player's choice: it stays, and it is not
  * touched again. Only these few keys are ever written; the rest of options.txt stays as it was. No Electron here.
+ *
+ * The switch turned off with a game open: Minecraft writes its options.txt once more when it closes – with the battery
+ * values it still holds. So the values put back at that moment keep their record, marked `restored`: the next start
+ * puts back again what the closing game wrote over them, and only then the record goes.
  */
 
 const fs = require('node:fs');
@@ -59,7 +63,8 @@ function cleanRecord(raw) {
     applied[key] = raw.applied[key];
     values[key] = v;
   }
-  return Object.keys(applied).length ? { at: Number(raw.at) || 0, values, applied } : null;
+  if (!Object.keys(applied).length) return null;
+  return { at: Number(raw.at) || 0, values, applied, ...(raw.restored === true ? { restored: true } : {}) };
 }
 
 /**
@@ -80,7 +85,7 @@ function planBattery(current, record) {
       if ((current.get(key) ?? null) === value) {
         values[key] = kept.values[key];
         applied[key] = value;
-      } else own.add(key);
+      } else if (!kept.restored) own.add(key); // (after a restore a value off the battery one is the player's own again)
     }
   }
   for (const key of Object.keys(BATTERY)) {
@@ -128,13 +133,18 @@ function createLaptop({ now = () => Date.now() } = {}) {
   const recordFile = (instance) => path.join(instance.dir, RECORD);
   const load = (instance) => cleanRecord(readJson(recordFile(instance), null));
 
-  function restore(instance) {
+  /**
+   * The player's values back. keep: the game may still be open (the switch was turned off) – the record stays,
+   * marked restored, until the next start has checked that the closing game did not write the battery values back.
+   */
+  function restore(instance, { keep = false } = {}) {
     try {
       const record = load(instance);
       if (!record) return { restored: [], note: null };
       const { write, restored } = planMains(optionValues(readOptionsFile(instance.dir)), record);
       if (restored.length) writeOptionsFile(instance.dir, write);
-      fs.rmSync(recordFile(instance), { force: true });
+      if (keep) writeJson(recordFile(instance), { ...record, restored: true });
+      else fs.rmSync(recordFile(instance), { force: true });
       return { restored, note: restored.length ? 'Laptop na zasilaczu – wróciły Twoje ustawienia grafiki.' : null };
     } catch {
       return { restored: [], note: null };
@@ -159,7 +169,12 @@ function createLaptop({ now = () => Date.now() } = {}) {
     }
   }
 
-  return { before, restore, has: (instance) => Boolean(load(instance)) };
+  // has: battery values of this instance are waiting to go back (not a record kept only to check a restore)
+  const has = (instance) => {
+    const record = load(instance);
+    return Boolean(record && !record.restored);
+  };
+  return { before, restore, has, kept: (instance) => Boolean(load(instance)) };
 }
 
 module.exports = { createLaptop, planBattery, planMains, batteryNote, cleanRecord, lighter, BATTERY, GAME_DEFAULTS, RECORD };

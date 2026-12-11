@@ -1262,19 +1262,22 @@ def wings_picture(iid, tex, areas, item, under):
 
 # Hammer+ trails: particles Hammer Client leaves behind a walking player (no model – just a list for the mod and a
 # small picture for the launcher's tile). particles: what the game spawns – type (end_rod, flame, small_flame, heart,
-# snowflake, dust), every = once in how many ticks of walking, count = how many at a time, colors = dust colours (in turn).
+# snowflake, dust), every = once in how many ticks of walking, count = how many at a time, size = dust size (bigger also
+# lasts longer), colors = dust colours (in turn). The game's own particles are small and short-lived, so a trail has to
+# be generous to be seen at all: several big dust specks a tick along the whole step, and a sparkle on top now and then.
 TRAILS = {
     'sparkle': {'name': 'Iskierki', 'nameEn': 'Sparkles', 'particles': [
-        {'type': 'dust', 'every': 1, 'count': 2, 'size': 0.9, 'colors': [0xFFD54A, 0xFFF3B0, 0xFFB300]},
-        {'type': 'end_rod', 'every': 7}]},
+        {'type': 'dust', 'every': 1, 'count': 4, 'size': 1.5, 'colors': [0xFFD54A, 0xFFF3B0, 0xFFB300]},
+        {'type': 'end_rod', 'every': 2}]},
     'flame': {'name': 'Ogień', 'nameEn': 'Flames', 'particles': [
-        {'type': 'flame', 'every': 2}, {'type': 'small_flame', 'every': 3}]},
+        {'type': 'flame', 'every': 1, 'count': 2}, {'type': 'small_flame', 'every': 1, 'count': 2},
+        {'type': 'dust', 'every': 1, 'count': 2, 'size': 1.3, 'colors': [0xFF9A1F, 0xFFD24A, 0xF0501A]}]},
     'hearts': {'name': 'Serduszka', 'nameEn': 'Hearts', 'particles': [
-        {'type': 'heart', 'every': 7}, {'type': 'dust', 'every': 1, 'size': 0.8, 'colors': [0xFF5C8A, 0xFF9EC0]}]},
+        {'type': 'heart', 'every': 3}, {'type': 'dust', 'every': 1, 'count': 4, 'size': 1.4, 'colors': [0xFF5C8A, 0xFF9EC0, 0xFF2E6A]}]},
     'snow': {'name': 'Śnieżynki', 'nameEn': 'Snowflakes', 'particles': [
-        {'type': 'snowflake', 'every': 2}, {'type': 'dust', 'every': 1, 'size': 0.8, 'colors': [0xFFFFFF, 0xCFEFFF]}]},
+        {'type': 'snowflake', 'every': 1, 'count': 2}, {'type': 'dust', 'every': 1, 'count': 3, 'size': 1.4, 'colors': [0xFFFFFF, 0xCFEFFF, 0x9FDCFF]}]},
     'rainbow': {'name': 'Tęcza', 'nameEn': 'Rainbow', 'particles': [
-        {'type': 'dust', 'every': 1, 'count': 2, 'size': 1.2, 'colors': [(lambda c: c[0] << 16 | c[1] << 8 | c[2])(rainbow(i)) for i in range(12)]}]},
+        {'type': 'dust', 'every': 1, 'count': 6, 'size': 1.8, 'colors': [(lambda c: c[0] << 16 | c[1] << 8 | c[2])(rainbow(i)) for i in range(12)]}]},
 }
 
 

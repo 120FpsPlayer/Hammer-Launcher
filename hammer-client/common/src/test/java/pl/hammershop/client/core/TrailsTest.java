@@ -74,24 +74,39 @@ class TrailsTest {
     }
 
     @Test
-    void walkingLeavesParticlesBehindStandingStillNothing() {
-        assertEquals(List.of(), run("rainbow", 0, 40, 0), "standing still");
-        assertEquals(List.of(), run("rainbow", 0, 40, 0.01), "barely moving");
+    void walkingLeavesALineBehindStandingStillOnlyAGlow() {
+        // standing still: one soft speck by the feet once in IDLE_EVERY ticks, on a ring around them
+        List<Spawned> still = run("rainbow", 0, 40, 0);
+        assertEquals(40 / Trails.IDLE_EVERY, still.size(), "standing still: a glow now and then");
+        for (Spawned s : still) {
+            double r = Math.hypot(s.x(), s.z());
+            assertTrue(Math.abs(r - Trails.IDLE_RADIUS) <= 0.05 * Math.sqrt(2) + 1e-9, "on the ring around the feet: " + r);
+        }
+        assertEquals(10, run("rainbow", 0, 40, 0.01).size(), "barely moving counts as standing");
+
         List<Spawned> walk = run("rainbow", 0, 24, 0.2);
-        assertEquals(48, walk.size(), "the rainbow: two specks every tick");
-        // the colours go round the rainbow in order, and every speck lands near where the player was a tick ago
+        int per = Cosmetics.trail("rainbow").particles().get(0).count();
+        assertEquals(24 * per, walk.size(), "the rainbow: a handful of specks every tick");
+        assertTrue(per >= 5, "enough to be seen at all");
+        assertTrue(Cosmetics.trail("rainbow").particles().get(0).size() >= 1.5f, "big enough to be seen at all");
+        // the colours go round the rainbow in order, and every speck lands on the line of the step, behind the player
         int[] colors = Cosmetics.trail("rainbow").particles().get(0).colors();
         for (int i = 0; i < walk.size(); i++) {
             Spawned s = walk.get(i);
-            assertEquals(colors[(i / 2) % colors.length], s.color());
-            double behind = (i / 2) * 0.2 - 0.2;
-            assertTrue(Math.abs(s.x() - behind) <= Trails.SPREAD + 1e-9 && Math.abs(s.z()) <= Trails.SPREAD + 1e-9, "near the last place: " + s);
+            int tick = i / per;
+            assertEquals(colors[tick % colors.length], s.color());
+            double now = tick * 0.2;
+            double last = now - 0.2;
+            assertTrue(s.x() <= last + 0.2 * Trails.AHEAD + Trails.SPREAD + 1e-9 && s.x() >= last - 0.2 * Trails.BACK - Trails.SPREAD - 1e-9, "along the step: " + s);
+            assertTrue(s.x() < now + Trails.SPREAD, "never far in front of the player: " + s);
+            assertTrue(Math.abs(s.z()) <= Trails.SPREAD + 1e-9, "near the line: " + s);
             assertTrue(s.y() >= 64 && s.y() < 64.6, "at the feet: " + s.y());
         }
-        List<Spawned> hearts = run("hearts", 0, 70, 0.2);
-        assertEquals(10, hearts.stream().filter(s -> s.type().equals("heart")).count(), "a heart once in 7 ticks");
-        assertEquals(70, hearts.stream().filter(s -> s.type().equals("dust")).count());
-        assertNotNull(Cosmetics.trail("flame"));
+        List<Spawned> hearts = run("hearts", 0, 60, 0.2);
+        assertEquals(20, hearts.stream().filter(s -> s.type().equals("heart")).count(), "a heart once in 3 ticks");
+        assertEquals(240, hearts.stream().filter(s -> s.type().equals("dust")).count());
+        List<Spawned> flame = run("flame", 0, 10, 0);
+        assertTrue(!flame.isEmpty() && flame.stream().allMatch(s -> s.type().equals("dust")), "a flame trail glows with its dust when standing");
         Trails.tick(null, 0, 1, 2, 3, 0, 0, new Random(), (type, x, y, z, color, size, vx, vy, vz) -> {
             throw new AssertionError("no trail, nothing spawned");
         });
