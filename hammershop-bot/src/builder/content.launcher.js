@@ -194,6 +194,7 @@ function faq(x) {
   const qa = [
     ['Skąd pobrać launcher?', `Tylko z naszej strony – przycisk jest na ${x.ch('launcher')}. Zaloguj się przez Discorda, a pobieranie ruszy samo. Nie uruchamiaj „launchera”, którego ktoś wysłał Ci prywatnie.`],
     ['Windows ostrzega przy instalacji. Czy to bezpieczne?', 'Tak. W wersji beta instalator nie ma jeszcze płatnego certyfikatu wydawcy, dlatego SmartScreen pokazuje okno „System Windows ochronił ten komputer”. Kliknij **Więcej informacji → Uruchom mimo to**.'],
+    ['Przeglądarka albo Defender blokuje pobieranie', 'To fałszywy alarm – Windows nie zna jeszcze nowego instalatora. Przeglądarka: przy pliku **⋯ → Zachowaj → Pokaż więcej → Zachowaj mimo to**. Defender: **Zabezpieczenia Windows → Ochrona przed wirusami i zagrożeniami → Historia ochrony** → instalator Hammer Launchera → **Akcje → Zezwól**.'],
     ['Czy potrzebuję oryginalnego Minecrafta?', 'Tak – Minecraft: Java Edition na koncie Microsoft. Logujesz się oficjalną stroną Microsoftu w oknie launchera. Kont nieoryginalnych nie obsługujemy.'],
     ['Jak działają aktualizacje?', `Launcher sam pobiera nową wersję w tle i instaluje ją, gdy go zamkniesz. O każdej wersji piszemy na ${x.ch('updates')}.`],
     ['Gra nie startuje albo się wysypuje', `Otwórz w launcherze **Konsola → Wyślij logi** i wyślij nam link w tickecie **Pomoc z launcherem** na ${x.ch('tickets')}. Podaj wersję Minecrafta i listę modów.`],
