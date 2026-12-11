@@ -846,7 +846,9 @@ class FakeGuild {
         // actions: read back the way discord.js shows them (metadata.channelId …, null when unset); edit: like Discord.
         const asRead = (actions) => actions.map((x) => ({ type: x.type, metadata: { channelId: x.metadata?.channel ?? null, durationSeconds: x.metadata?.durationSeconds ?? null, customMessage: x.metadata?.customMessage ?? null } }));
         const rule = {
-          id: nextId(), name: data.name, triggerType: data.triggerType, data, actions: asRead(data.actions), exemptChannels: exemptOf(exempt),
+          id: nextId(), name: data.name, triggerType: data.triggerType, eventType: data.eventType, data, actions: asRead(data.actions), exemptChannels: exemptOf(exempt),
+          // read back the way discord.js shows it
+          triggerMetadata: { keywordFilter: tm.keywordFilter ?? [], regexPatterns: tm.regexPatterns ?? [], presets: tm.presets ?? [], allowList: tm.allowList ?? [], mentionTotalLimit: tm.mentionTotalLimit ?? null, mentionRaidProtectionEnabled: tm.mentionRaidProtectionEnabled ?? false },
           edits: 0,
           delete: async () => this.cache.delete(rule.id),
           async edit(patch) {

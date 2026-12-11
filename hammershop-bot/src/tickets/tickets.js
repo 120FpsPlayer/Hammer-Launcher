@@ -23,7 +23,7 @@ const { openDeniedReason } = require('../lib/permissions');
 const { statusOf } = require('../lib/orderStatus');
 const { numberedCategoryName } = require('../builder/style');
 const { slash } = require('../lib/commandsPl');
-const ticketAutomod = require('./automod'); // also exempts the ticket categories from AutoMod's link rules on start
+const ticketAutomod = require('./automod'); // tickets exempt from AutoMod's link, invite and spam rules (on start, open, close)
 const {
   UserError,
   COLORS,
@@ -93,7 +93,7 @@ async function openCategoryWithRoom(guild) {
     });
   if (!overflow) return null;
   db.updateSettings(guild.id, { overflowCategoryIds: [...(settings.overflowCategoryIds ?? []).filter((id) => guild.channels.cache.has(id)), overflow.id] });
-  await ticketAutomod.exemptTicketsQuietly(guild); // screenshots and links in the new category's tickets too
+  ticketAutomod.exemptTicketsSoon(guild); // screenshots and links in the new category's tickets too
   return overflow.id;
 }
 
@@ -466,6 +466,7 @@ async function reopenTicket(channel, actor) {
   });
   await refreshControlMessage(channel, ticket);
   schedulePanelRefresh(channel.guild);
+  ticketAutomod.exemptTicketsSoon(channel.guild); // its screenshots and links pass AutoMod again
 
   let text = `## 🔓 Ticket otwarty ponownie\n<@${ticket.ownerId}>, Twój ticket został ponownie otwarty przez <@${actor.id}>.`;
   if (dropped) {

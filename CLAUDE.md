@@ -108,11 +108,15 @@ AI panel („Jarvis”) begins with nothing else.
   at once, none ticked for a newcomer) or the buttons in #role (`src/features/selfroles.js`); the bot makes the role
   when it starts on a server built before and redraws the #role card once (`ensurePartnerPing`). The /pomoc FAQ (and the Discord FAQ after
   /zbuduj) tells what to do when the browser or Windows Defender blocks the installer's download.
-  **Screenshots and links in tickets – only there** (`src/tickets/automod.js`): the ticket's people have AttachFiles and
-  EmbedLinks, the chat filter never checks links in a ticket, and the bot's AutoMod rules „Filtr spamu” and
-  „Zaproszenia na Discorda” have the ticket categories (open + overflow) as exempt channels – set by /zbuduj, on start
-  for rules made before, for a new overflow category and after /setup. Scam links, slurs and mention spam stay blocked
-  in tickets; #chat keeps „no links, no files”. A rule someone made by hand in Discord is not touched.
+  **Screenshots, links and invites in tickets – only there, for everyone in the ticket** (`src/tickets/automod.js`):
+  the ticket's people have AttachFiles and EmbedLinks, the chat filter never checks links in a ticket, and AutoMod
+  rules that would block them have the ticket categories (open + overflow) **and every open ticket's own channel** as
+  exempt channels (max 50: categories, channels exempted by hand, newest tickets). Those rules: the bot's „Filtr spamu”
+  and „Zaproszenia na Discorda”, any spam rule (one per server – a server's own one too) and a hand-made keyword rule
+  about links / invites (`LINKISH`: http, www, discord.gg …); only their exempt channels change. Synced on start,
+  /zbuduj, /setup, a new overflow category, and a ticket opened / reopened / closed / deleted (one run at a time per
+  server, `exemptTicketsSoon`; the owner reported on 11 December that partners still had to send invites by DM). Scam
+  links, slurs and mention spam stay blocked in tickets; #chat keeps „no links, no files”.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
   English): the code is public for viewing only – no copying, use, changes, builds or distribution; ideas may inspire,

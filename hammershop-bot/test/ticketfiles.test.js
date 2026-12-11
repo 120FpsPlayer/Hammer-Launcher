@@ -104,10 +104,81 @@ test('rules made before: on start the ticket categories are added once, channels
 
   // 50 open tickets fill the category – the overflow category is exempt as soon as it is made
   for (let i = 0; i < 51; i += 1) await t.openTicket(guild.addMember(uid(), [role(guild, 'member')]), config.getType('support'), []);
+  await ticketAutomod.settled(guild);
   const overflow = db.settings(guild.id).overflowCategoryIds?.[0];
   assert.ok(overflow, 'an overflow category was made');
   assert.ok(exempt(invites).includes(overflow) && exempt(spam).includes(overflow));
   assert.ok(!exempt(scam).includes(overflow));
+  // the categories and the hand-picked channel first, then the newest tickets – never more than Discord's 50
+  assert.equal(exempt(invites).length, ticketAutomod.MAX_EXEMPT);
+  assert.deepEqual(exempt(invites).slice(0, 3), [settings.categoryId, overflow, media.id]);
+});
+
+test('every open ticket is exempt by its own channel too: in when opened or reopened, out when closed or deleted', async () => {
+  const guild = await builtGuild();
+  const cat = db.settings(guild.id).categoryId;
+  const invites = ruleNamed(guild, 'Zaproszenia na Discorda');
+  const spam = ruleNamed(guild, 'Filtr spamu');
+  const scam = ruleNamed(guild, 'Oszukańcze linki');
+  const swear = ruleNamed(guild, 'Wulgaryzmy, obelgi i treści seksualne');
+  const staff = guild.addMember(uid(), [role(guild, 'member'), role(guild, 'support')]);
+  const free = (id) => [invites, spam].every((r) => exempt(r).includes(id));
+
+  // two partners open their tickets at the same moment – neither run writes over the other
+  const [a, b] = await Promise.all(
+    [0, 1].map(() => t.openTicket(guild.addMember(uid(), [role(guild, 'member')]), config.getType('support'), [])),
+  );
+  await ticketAutomod.settled(guild);
+  assert.ok(free(a.id) && free(b.id), 'both new tickets are exempt');
+  assert.ok(free(cat), 'the category stays');
+  assert.deepEqual(exempt(scam), [], 'scam links stay blocked in tickets');
+  assert.deepEqual(exempt(swear), [], 'slurs stay blocked in tickets');
+
+  await t.closeTicket(a, staff);
+  await ticketAutomod.settled(guild);
+  assert.ok(!exempt(invites).includes(a.id) && !exempt(spam).includes(a.id), 'a closed ticket is taken off');
+  assert.ok(free(b.id), 'the other ticket stays');
+
+  await t.reopenTicket(a, staff);
+  await ticketAutomod.settled(guild);
+  assert.ok(free(a.id), 'reopened – exempt again');
+
+  await t.deleteTicket(b, staff);
+  await ticketAutomod.settled(guild);
+  assert.ok(!exempt(invites).includes(b.id) && !exempt(spam).includes(b.id), 'a deleted ticket is taken off');
+
+  // nothing changed → no edit
+  const edits = [invites.edits, spam.edits];
+  assert.deepEqual(await ticketAutomod.exemptTickets(guild), { updated: [], errors: [] });
+  assert.deepEqual([invites.edits, spam.edits], edits);
+});
+
+test('rules made by hand: a spam rule and a keyword rule against links or invites leave tickets alone, other hand-made rules stay as they are', async () => {
+  const guild = await builtGuild();
+  const cat = db.settings(guild.id).categoryId;
+  // the server had its own spam rule, so /zbuduj could not make the bot's (Discord allows one)
+  await ruleNamed(guild, 'Filtr spamu').delete();
+  const make = (name, triggerType, triggerMetadata = {}) =>
+    guild.autoModerationRules.create({ name, eventType: 1, triggerType, triggerMetadata, actions: [{ type: 1, metadata: {} }] });
+  const spam = await make('Block Suspected Spam Content', T.Spam);
+  const links = await make('Bez linków', T.Keyword, { keywordFilter: ['*https://*', '*www.*'] });
+  const invites = await make('Reklamy', T.Keyword, { regexPatterns: ['discord\\.gg/\\w+'] });
+  const words = await make('Brzydkie słowa', T.Keyword, { keywordFilter: ['*kurwa*', '*free nitro*'] });
+  const mentions = ruleNamed(guild, 'Spam wzmianek i raidy');
+  const author = guild.addMember(uid(), [role(guild, 'member')]);
+  const ticket = await t.openTicket(author, config.getType('support'), []);
+  await ticketAutomod.settled(guild);
+  for (const rule of [spam, links, invites]) assert.deepEqual(exempt(rule).sort(), [cat, ticket.id].sort(), rule.name);
+  for (const rule of [words, mentions]) assert.deepEqual(exempt(rule), [], `${rule.name} – not touched`);
+  assert.equal(words.edits, 0);
+});
+
+test('which hand-made words count as links or invites', () => {
+  const { LINKISH } = ticketAutomod;
+  for (const k of ['*https://*', 'http', '*www.*', '*discord.gg*', 'discord.com/invite', '*.gg/*', 'dsc.gg', '(?i)(discord\\.(gg|io|me|li)|discord(app)?\\.com/invite|dsc\\.gg)/[a-z0-9-]+']) {
+    assert.ok(LINKISH.test(k), k);
+  }
+  for (const k of ['*free nitro*', '*discordgift*', '*discord-nitro*', '*kurwa*', '*steamcommunlty*', 'gg', 'wwwa']) assert.ok(!LINKISH.test(k), k);
 });
 
 test('a server without tickets or AutoMod rules: nothing happens, no error', async () => {

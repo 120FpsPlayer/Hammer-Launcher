@@ -57,7 +57,7 @@ module.exports = {
       }
       if (!Object.keys(patch).length) return replyError(interaction, 'Nie podano żadnych ustawień do zmiany.');
       db.updateSettings(guild.id, patch);
-      if (patch.categoryId) void require('../tickets/automod').exemptTicketsQuietly(guild); // screenshots and links in tickets (in the background – the reply cannot wait)
+      if (patch.categoryId) void require('../tickets/automod').exemptTicketsSoon(guild); // screenshots and links in tickets (in the background – the reply cannot wait)
       return reply(interaction, { embeds: [summary(guild).setTitle('✅ Ustawienia zapisane')] });
     }
 
