@@ -3,7 +3,8 @@
 /**
  * Chat filter (config.chatFilter) – no links in #chat, no swearing or slurs.
  *
- *   links      blocked in the channels listed in chatFilter.noLinks (default #chat) – GIFs (tenor, giphy) are fine
+ *   links      blocked in the channels listed in chatFilter.noLinks (default #chat) – GIFs (tenor, giphy) are fine;
+ *              never in a ticket (screenshots and links are fine there – src/tickets/automod.js)
  *   slurs      racist / hateful words – blocked everywhere (chatFilter.slurs: "everywhere" | "public" | "off")
  *   profanity  swearing – blocked in public channels, not in tickets (chatFilter.profanity: same values)
  * Words come from src/lib/badwords.js (many languages) plus chatFilter.extraWords; chatFilter.allowedWords are let through.
@@ -162,10 +163,16 @@ function allowedDomains() {
 const strikes = new Map(); // "guild:user" → [timestamps]
 const handled = new Set(); // message ids already removed
 
+/** A ticket's channel (or a thread in one). */
+function inTicket(channel) {
+  const parent = channel.isThread?.() ? channel.parent : channel;
+  return Boolean(parent && db.getTicket(parent.id));
+}
+
 /** Members (the Member role, or everyone) can read it and it isn't a ticket. */
 function isPublic(channel) {
   const parent = channel.isThread?.() ? channel.parent : channel;
-  if (!parent || db.getTicket(parent.id)) return false;
+  if (!parent || inTicket(channel)) return false;
   const role = channel.guild.roles.cache.get(db.roleId(channel.guild.id, 'member')) ?? channel.guild.roles.everyone;
   return Boolean(parent.permissionsFor?.(role)?.has(PermissionFlagsBits.ViewChannel));
 }
@@ -177,6 +184,7 @@ function applies(mode, channel) {
 }
 
 function noLinkChannel(channel) {
+  if (inTicket(channel)) return false; // links to other sites are fine in a ticket
   const ids = (settings().noLinks ?? ['chat']).map((k) => db.channelId(channel.guild.id, k) ?? k);
   return ids.includes(channel.id) || (channel.isThread?.() && ids.includes(channel.parentId));
 }
@@ -246,4 +254,4 @@ hooks.on('messageUpdate', async (before, after) => {
   if (message) await check(message).catch((err) => console.warn('[chatfilter]', err.message));
 });
 
-module.exports = { base, tokens, findBadWord, findLink, allowedDomains, verdict, check, isPublic };
+module.exports = { base, tokens, findBadWord, findLink, allowedDomains, verdict, check, isPublic, inTicket };

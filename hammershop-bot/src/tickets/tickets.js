@@ -23,6 +23,7 @@ const { openDeniedReason } = require('../lib/permissions');
 const { statusOf } = require('../lib/orderStatus');
 const { numberedCategoryName } = require('../builder/style');
 const { slash } = require('../lib/commandsPl');
+const ticketAutomod = require('./automod'); // also exempts the ticket categories from AutoMod's link rules on start
 const {
   UserError,
   COLORS,
@@ -92,6 +93,7 @@ async function openCategoryWithRoom(guild) {
     });
   if (!overflow) return null;
   db.updateSettings(guild.id, { overflowCategoryIds: [...(settings.overflowCategoryIds ?? []).filter((id) => guild.channels.cache.has(id)), overflow.id] });
+  await ticketAutomod.exemptTicketsQuietly(guild); // screenshots and links in the new category's tickets too
   return overflow.id;
 }
 

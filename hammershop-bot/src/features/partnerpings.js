@@ -1,17 +1,16 @@
 'use strict';
 
 /**
- * „@everyone” on the partners' channels (the Hammer Launcher server): every 8 hours – at 00:00, 08:00 and 16:00 Polish
- * time – the bot pings everyone once on every partner's channel under 🤝 PARTNERSTWA (src/features/partners.js), so the
- * members look at the partners. Before the new ping the one before is deleted: a channel never holds more than one ping
- * and nothing piles up.
+ * „@everyone” on the partners' channels (the Hammer Launcher server): once a day, at 18:00 Polish time, the bot pings
+ * everyone once on every partner's channel under 🤝 PARTNERSTWA (src/features/partners.js), so the members look at the
+ * partners. Before the new ping the one before is deleted: a channel never holds more than one ping and nothing piles up.
  *
- * A look every minute: in the first hour of a period (00:xx, 08:xx, 16:xx) every channel not pinged in that period yet
- * gets its ping – so a bot that was restarted around the full hour (a deploy) catches up, and one that comes up later
- * waits for the next full hour instead of pinging at odd times. When the old ping cannot be deleted because Discord does
- * not answer, no new one is sent (two pings would be spam) – the next minute tries again.
+ * A look every minute: between 18:00 and 18:59 every channel not pinged that day yet gets its ping – so a bot that was
+ * restarted around 18:00 (a deploy) catches up, and one that comes up later waits for the next day's 18:00 instead of
+ * pinging at odd times. When the old ping cannot be deleted because Discord does not answer, no new one is sent (two
+ * pings would be spam) – the next minute tries again.
  *
- *   partner.discord.ping = { messageId, slot }   slot: the period it belongs to in Polish time, e.g. „2026-12-11 08”
+ *   partner.discord.ping = { messageId, slot }   slot: the day it belongs to in Polish time, e.g. „2026-12-11”
  */
 
 const { escapeMarkdown } = require('discord.js');
@@ -19,18 +18,16 @@ const config = require('../lib/config');
 const db = require('../lib/db');
 const hooks = require('../lib/hooks');
 
-const HOURS = [0, 8, 16];
+const HOUR = 18; // the one ping of the day, Polish time
 const ZONE = 'Europe/Warsaw';
 const LOOK_MS = 60_000;
 const FIRST_LOOK_MS = 20_000; // after start, once Discord's cache is filled
 
 const parts = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
-/** The period a moment belongs to, in Polish time → { slot: „2026-12-11 08”, first: whether it is the period's first hour }. */
+/** The day a moment belongs to, in Polish time → { slot: „2026-12-11”, first: whether it is the ping hour (18:xx) }. */
 function periodOf(ms) {
   const p = Object.fromEntries(parts.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  const hour = Number(p.hour);
-  const start = HOURS.filter((h) => h <= hour).at(-1);
-  return { slot: `${p.year}-${p.month}-${p.day} ${String(start).padStart(2, '0')}`, first: hour === start };
+  return { slot: `${p.year}-${p.month}-${p.day}`, first: Number(p.hour) === HOUR };
 }
 
 /** The ping: @everyone and one line about the partner – the card with „Dołącz do serwera” is above it. */
@@ -51,8 +48,8 @@ async function dropPrevious(channel, ping) {
 }
 
 /**
- * One look at the server: in the first hour of a period, pings every partner channel that has no ping of this period
- * yet (the old ping deleted first). → { pinged, skipped }
+ * One look at the server: in the ping hour (18:xx), pings every partner channel that has no ping of this day yet (the
+ * old ping deleted first). → { pinged, skipped }
  */
 async function round(guild, now = Date.now()) {
   const result = { pinged: 0, skipped: 0 };
@@ -106,4 +103,4 @@ hooks.on('ready', (client) => {
   timer.unref?.();
 });
 
-module.exports = { HOURS, periodOf, pingBody, round };
+module.exports = { HOUR, periodOf, pingBody, round };

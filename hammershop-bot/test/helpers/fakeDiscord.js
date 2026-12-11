@@ -823,6 +823,14 @@ class FakeGuild {
         if ((tm.regexPatterns || []).length > 10) throw apiError(50035, 'too many regex');
         if ((data.exemptRoles || []).length > 20) throw apiError(50035, 'too many exempt roles');
         for (const r of data.exemptRoles || []) if (!guild.roles.cache.has(r)) throw apiError(50035, 'unknown exempt role');
+        // exempt channels: at most 50, each one a channel of the server (a category exempts the channels in it)
+        const checkExempt = (ids) => {
+          if (ids.length > 50) throw apiError(50035, 'too many exempt channels');
+          for (const c of ids) if (!guild.channels.cache.has(c?.id ?? c)) throw apiError(50035, 'unknown exempt channel');
+          return ids.map((c) => c?.id ?? c);
+        };
+        const exemptOf = (ids) => new Collection(ids.map((c) => [c, guild.channels.cache.get(c)]));
+        const exempt = checkExempt(data.exemptChannels || []);
         for (const a of data.actions) {
           if (a.metadata?.customMessage && a.metadata.customMessage.length > 150) throw apiError(50035, 'custom message too long');
           if (a.type === 3 && ![1, 5].includes(data.triggerType)) throw apiError(50035, 'timeout not allowed for this trigger');
@@ -838,7 +846,8 @@ class FakeGuild {
         // actions: read back the way discord.js shows them (metadata.channelId …, null when unset); edit: like Discord.
         const asRead = (actions) => actions.map((x) => ({ type: x.type, metadata: { channelId: x.metadata?.channel ?? null, durationSeconds: x.metadata?.durationSeconds ?? null, customMessage: x.metadata?.customMessage ?? null } }));
         const rule = {
-          id: nextId(), name: data.name, triggerType: data.triggerType, data, actions: asRead(data.actions),
+          id: nextId(), name: data.name, triggerType: data.triggerType, data, actions: asRead(data.actions), exemptChannels: exemptOf(exempt),
+          edits: 0,
           delete: async () => this.cache.delete(rule.id),
           async edit(patch) {
             if (patch.name !== undefined && (!patch.name || patch.name.length > 100)) throw apiError(50035, 'rule name');
@@ -847,7 +856,13 @@ class FakeGuild {
               if (a.metadata?.customMessage && a.metadata.customMessage.length > 150) throw apiError(50035, 'custom message too long');
               if (a.type === 2 && !guild.channels.cache.has(a.metadata?.channel)) throw apiError(50035, 'unknown alert channel');
             }
+            const nextExempt = patch.exemptChannels !== undefined ? checkExempt([...patch.exemptChannels]) : null;
+            rule.edits += 1;
             if (patch.name !== undefined) rule.name = patch.name;
+            if (nextExempt) {
+              rule.data = { ...rule.data, exemptChannels: nextExempt };
+              rule.exemptChannels = exemptOf(nextExempt);
+            }
             if (patch.actions) {
               rule.data = { ...rule.data, actions: patch.actions };
               rule.actions = asRead(patch.actions);

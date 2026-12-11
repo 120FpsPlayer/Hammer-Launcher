@@ -90,11 +90,17 @@ AI panel („Jarvis”) begins with nothing else.
   [link](https://…), lists): it works on the card and in the announcement, the website shows the same formatting, the
   launcher and the channel topic get the words without the markers (`src/lib/discordMarkdown.js`); cards drawn before
   are drawn again once by the next refresh round (`CARD_LOOK`).
-  **@everyone on the partners' channels** (`src/features/partnerpings.js`): at 00:00, 08:00 and 16:00 Polish time the
-  bot pings @everyone once on every partner channel and deletes the ping before it first, so a channel holds one ping
-  at most (`discord.ping = { messageId, slot }`); a bot restarted within that hour catches up, later it waits for the
-  next full hour; when the old ping cannot be deleted, no new one is sent. The /pomoc FAQ (and the Discord FAQ after
+  **@everyone on the partners' channels** (`src/features/partnerpings.js`): once a day, at 18:00 Polish time (the
+  owner's choice, 11 December – it was 0/8/16 before), the bot pings @everyone once on every partner channel and deletes
+  the ping before it first, so a channel holds one ping at most (`discord.ping = { messageId, slot: 'YYYY-MM-DD' }`); a
+  bot restarted between 18:00 and 18:59 catches up, later it waits for the next day; when the old ping cannot be
+  deleted, no new one is sent. The /pomoc FAQ (and the Discord FAQ after
   /zbuduj) tells what to do when the browser or Windows Defender blocks the installer's download.
+  **Screenshots and links in tickets – only there** (`src/tickets/automod.js`): the ticket's people have AttachFiles and
+  EmbedLinks, the chat filter never checks links in a ticket, and the bot's AutoMod rules „Filtr spamu” and
+  „Zaproszenia na Discorda” have the ticket categories (open + overflow) as exempt channels – set by /zbuduj, on start
+  for rules made before, for a new overflow category and after /setup. Scam links, slurs and mention spam stay blocked
+  in tickets; #chat keeps „no links, no files”. A rule someone made by hand in Discord is not touched.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
   English): the code is public for viewing only – no copying, use, changes, builds or distribution; ideas may inspire,

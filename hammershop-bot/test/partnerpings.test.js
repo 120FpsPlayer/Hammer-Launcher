@@ -1,6 +1,6 @@
 'use strict';
 
-// „@everyone” on the partners' channels: at 00:00, 08:00 and 16:00 Polish time, once per channel, the ping before deleted
+// „@everyone” on the partners' channels: once a day at 18:00 Polish time, once per channel, the ping before deleted
 // first so nothing piles up. The Discord server is the fake one.
 process.env.HS_TEST_PROFILE = 'launcher';
 
@@ -28,78 +28,87 @@ test.beforeEach(() => {
   ];
 });
 
-// Polish time in December is UTC+1: 08:00 in Warsaw = 07:00 UTC.
+// Polish time in December is UTC+1: 18:00 in Warsaw = 17:00 UTC.
 const at = (iso) => Date.parse(iso);
-const pingsIn = (channel) => channel.messageList.map((m) => m.content);
 
-test('the period in Polish time: 00:00, 08:00 and 16:00 start one; only the first hour of it pings – also across the time change', () => {
-  assert.deepEqual(pings.periodOf(at('2026-12-11T07:00:30Z')), { slot: '2026-12-11 08', first: true });
-  assert.deepEqual(pings.periodOf(at('2026-12-11T07:59:00Z')), { slot: '2026-12-11 08', first: true });
-  assert.deepEqual(pings.periodOf(at('2026-12-11T08:00:00Z')), { slot: '2026-12-11 08', first: false });
-  assert.deepEqual(pings.periodOf(at('2026-12-11T14:59:00Z')), { slot: '2026-12-11 08', first: false });
-  assert.deepEqual(pings.periodOf(at('2026-12-11T15:00:00Z')), { slot: '2026-12-11 16', first: true });
-  assert.deepEqual(pings.periodOf(at('2026-12-11T23:10:00Z')), { slot: '2026-12-12 00', first: true });
-  // summer time (UTC+2): 08:00 in Warsaw = 06:00 UTC; the night of the change keeps one period for the whole night
-  assert.deepEqual(pings.periodOf(at('2026-07-01T06:05:00Z')), { slot: '2026-07-01 08', first: true });
-  assert.equal(pings.periodOf(at('2026-03-29T00:30:00Z')).slot, '2026-03-29 00');
-  assert.deepEqual(pings.periodOf(at('2026-03-29T03:30:00Z')), { slot: '2026-03-29 00', first: false });
+test('the day in Polish time; only 18:00–18:59 pings – also in summer time', () => {
+  assert.equal(pings.HOUR, 18);
+  assert.deepEqual(pings.periodOf(at('2026-12-11T17:00:30Z')), { slot: '2026-12-11', first: true });
+  assert.deepEqual(pings.periodOf(at('2026-12-11T17:59:00Z')), { slot: '2026-12-11', first: true });
+  assert.deepEqual(pings.periodOf(at('2026-12-11T18:00:00Z')), { slot: '2026-12-11', first: false });
+  assert.deepEqual(pings.periodOf(at('2026-12-11T16:59:00Z')), { slot: '2026-12-11', first: false });
+  for (const hour of ['23', '07', '15']) assert.equal(pings.periodOf(at(`2026-12-11T${hour}:00:00Z`)).first, false, `${hour}:00 UTC – not the ping hour`);
+  // the day turns at Polish midnight, not at UTC midnight
+  assert.equal(pings.periodOf(at('2026-12-11T23:10:00Z')).slot, '2026-12-12');
+  // summer time (UTC+2): 18:00 in Warsaw = 16:00 UTC
+  assert.deepEqual(pings.periodOf(at('2026-07-01T16:05:00Z')), { slot: '2026-07-01', first: true });
+  assert.equal(pings.periodOf(at('2026-07-01T17:05:00Z')).first, false);
 });
 
-test('at 08:00 every partner channel gets one @everyone ping – the same period never twice, even when the bot looks every minute', async () => {
-  const res = await pings.round(guild, at('2026-12-11T07:00:10Z'));
+test('at 18:00 every partner channel gets one @everyone ping – never twice the same day, even when the bot looks every minute', async () => {
+  const res = await pings.round(guild, at('2026-12-11T17:00:10Z'));
   assert.deepEqual(res, { pinged: 2, skipped: 0 });
   assert.equal(kraina.messageList.length, 1);
   const msg = kraina.messageList[0];
   assert.match(msg.content, /^@everyone 🤝 Poznaj partnera .+ – \*\*Kraina \\\*Craftu\\\*\*\*! Zaproszenie na ich serwer znajdziesz na karcie wyżej\.$/);
   assert.deepEqual(msg.body.allowedMentions, { parse: ['everyone'] }, 'the ping really notifies');
-  assert.deepEqual(db.guild(guild.id).partners[0].discord.ping, { messageId: msg.id, slot: '2026-12-11 08' });
-  for (const minute of ['01', '15', '59']) assert.deepEqual(await pings.round(guild, at(`2026-12-11T07:${minute}:00Z`)), { pinged: 0, skipped: 0 });
+  assert.deepEqual(db.guild(guild.id).partners[0].discord.ping, { messageId: msg.id, slot: '2026-12-11' });
+  for (const minute of ['01', '15', '59']) assert.deepEqual(await pings.round(guild, at(`2026-12-11T17:${minute}:00Z`)), { pinged: 0, skipped: 0 });
   assert.equal(kraina.messageList.length, 1);
   assert.equal(wioska.messageList.length, 1);
 });
 
-test('at 16:00 the 08:00 ping is deleted and a new one sent – one ping on the channel, no spam', async () => {
-  await pings.round(guild, at('2026-12-11T07:00:00Z'));
+test('nothing at other hours; the next day at 18:00 the old ping is deleted and a new one sent – one ping on the channel', async () => {
+  await pings.round(guild, at('2026-12-11T17:00:00Z'));
   const first = kraina.messageList[0].id;
-  // nothing between the periods' first hours
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T11:00:00Z')), { pinged: 0, skipped: 0 });
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T15:00:00Z')), { pinged: 2, skipped: 0 });
+  // no ping at 00:00, 08:00, 16:00 or any other hour of the next day
+  for (const iso of ['2026-12-11T23:00:00Z', '2026-12-12T07:00:00Z', '2026-12-12T15:00:00Z', '2026-12-12T16:30:00Z']) {
+    assert.deepEqual(await pings.round(guild, at(iso)), { pinged: 0, skipped: 0 }, iso);
+  }
+  assert.equal(kraina.messageList[0].id, first);
+  assert.deepEqual(await pings.round(guild, at('2026-12-12T17:00:00Z')), { pinged: 2, skipped: 0 });
   assert.equal(kraina.messageList.length, 1);
   assert.notEqual(kraina.messageList[0].id, first);
-  assert.equal(db.guild(guild.id).partners[0].discord.ping.slot, '2026-12-11 16');
-  await pings.round(guild, at('2026-12-11T23:00:00Z'));
-  assert.deepEqual([pingsIn(kraina).length, pingsIn(wioska).length], [1, 1]);
-  assert.equal(db.guild(guild.id).partners[1].discord.ping.slot, '2026-12-12 00');
+  assert.equal(wioska.messageList.length, 1);
+  assert.equal(db.guild(guild.id).partners[0].discord.ping.slot, '2026-12-12');
 });
 
-test('a bot restarted at 08:20 catches up; one started at 10:00 waits for 16:00', async () => {
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T09:00:00Z')), { pinged: 0, skipped: 0 }, '10:00 – not at odd hours');
+test('a ping left from the old 0/8/16 schedule is replaced at 18:00', async () => {
+  const old = await kraina.send({ content: '@everyone stary ping' });
+  db.guild(guild.id).partners[0].discord.ping = { messageId: old.id, slot: '2026-12-11 16' };
+  assert.deepEqual(await pings.round(guild, at('2026-12-11T17:00:00Z')), { pinged: 2, skipped: 0 });
+  assert.equal(kraina.messageList.length, 1);
+  assert.notEqual(kraina.messageList[0].id, old.id);
+});
+
+test('a bot restarted at 18:20 catches up; one started at 19:00 waits for the next day', async () => {
+  assert.deepEqual(await pings.round(guild, at('2026-12-11T18:00:00Z')), { pinged: 0, skipped: 0 }, '19:00 – not at odd hours');
   assert.equal(kraina.messageList.length, 0);
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T07:20:00Z')), { pinged: 2, skipped: 0 });
+  assert.deepEqual(await pings.round(guild, at('2026-12-11T17:20:00Z')), { pinged: 2, skipped: 0 });
 });
 
 test('the old ping deleted by hand, or the channel gone: no error; Discord not answering: no second ping until it can delete the old one', async () => {
-  await pings.round(guild, at('2026-12-11T07:00:00Z'));
+  await pings.round(guild, at('2026-12-11T17:00:00Z'));
   await kraina.messageList[0].delete(); // someone deleted it
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T15:00:00Z')), { pinged: 2, skipped: 0 });
+  assert.deepEqual(await pings.round(guild, at('2026-12-12T17:00:00Z')), { pinged: 2, skipped: 0 });
   assert.equal(kraina.messageList.length, 1);
 
   // Discord does not answer when the old ping is fetched – the old one stays, no new one
   const fetch = kraina.messages.fetch;
   kraina.messages.fetch = async () => Promise.reject(Object.assign(new Error('Service Unavailable'), { status: 503 }));
   try {
-    assert.deepEqual(await pings.round(guild, at('2026-12-11T23:00:00Z')), { pinged: 1, skipped: 1 });
+    assert.deepEqual(await pings.round(guild, at('2026-12-13T17:00:00Z')), { pinged: 1, skipped: 1 });
     assert.equal(kraina.messageList.length, 1);
-    assert.equal(db.guild(guild.id).partners[0].discord.ping.slot, '2026-12-11 16');
+    assert.equal(db.guild(guild.id).partners[0].discord.ping.slot, '2026-12-12');
   } finally {
     kraina.messages.fetch = fetch;
   }
   // a minute later it works
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T23:01:00Z')), { pinged: 1, skipped: 0 });
+  assert.deepEqual(await pings.round(guild, at('2026-12-13T17:01:00Z')), { pinged: 1, skipped: 0 });
   assert.equal(kraina.messageList.length, 1);
-  assert.equal(db.guild(guild.id).partners[0].discord.ping.slot, '2026-12-12 00');
+  assert.equal(db.guild(guild.id).partners[0].discord.ping.slot, '2026-12-13');
 
   // the channel deleted by hand – skipped quietly
   db.guild(guild.id).partners[1].discord.channelId = '999';
-  assert.deepEqual(await pings.round(guild, at('2026-12-12T07:00:00Z')), { pinged: 1, skipped: 0 });
+  assert.deepEqual(await pings.round(guild, at('2026-12-14T17:00:00Z')), { pinged: 1, skipped: 0 });
 });

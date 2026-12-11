@@ -147,7 +147,7 @@ function rulesCard(x) {
         '> **1.5** Zakaz reklamy i autopromocji, także w wiadomościach prywatnych do naszych członków.\n' +
         '> **1.6** Zakaz podszywania się pod zespół lub innych członków.\n' +
         '> **1.7** Zakaz przekleństw, obelg i mowy nienawiści – w każdym języku.\n' +
-        '> **1.8** Zakaz wysyłania linków na czacie (GIF-y są w porządku).',
+        '> **1.8** Zakaz wysyłania linków na czacie (GIF-y są w porządku). Screeny i linki wysyłaj w tickecie.',
     ),
   );
   c.addTextDisplayComponents(

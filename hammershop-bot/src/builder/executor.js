@@ -23,6 +23,7 @@ const { STAFF_PERMISSIONS, GROUPS, toBits, profile } = require('./permissions');
 const { syncEmojis, describeEmojiResult } = require('./emojis');
 const stats = require('../features/stats');
 const { ensureBrandRole } = require('../features/brandrole');
+const { ticketFree, MAX_EXEMPT } = require('../tickets/automod');
 // Live panels the build posts – loading these modules registers their renderers.
 require('../tickets/tickets');
 require('../features/shop');
@@ -125,15 +126,20 @@ const SCAM_KEYWORDS = [
 ];
 const INVITE_REGEX = '(?i)(discord\\.(gg|io|me|li)|discord(app)?\\.com/invite|dsc\\.gg)/[a-z0-9-]+';
 
-/** The bot's AutoMod rules – named after the server's brand, which members also see when AutoMod blocks a message. */
-function automodRules(alertChannelId, exemptRoleIds) {
+/**
+ * The bot's AutoMod rules – named after the server's brand, which members also see when AutoMod blocks a message.
+ * ticketCategoryIds: the ticket categories, exempt from the ticket-free rules (spam, invites) – screenshots and links
+ * are fine in a ticket (src/tickets/automod.js).
+ */
+function automodRules(alertChannelId, exemptRoleIds, ticketCategoryIds = []) {
   const brand = config.brand.name;
   const block = { type: AutoModerationActionType.BlockMessage, metadata: { customMessage: `Zablokowane przez AutoMod ${brand}. Przeczytaj regulamin.`.slice(0, 150) } };
   const alert = alertChannelId ? [{ type: AutoModerationActionType.SendAlertMessage, metadata: { channel: alertChannelId } }] : [];
   const msg = (extra = []) => [block, ...alert, ...extra];
   const exemptRoles = exemptRoleIds.slice(0, 20);
   const base = { eventType: AutoModerationRuleEventType.MessageSend, enabled: true, exemptRoles };
-  return [
+  const tickets = ticketCategoryIds.filter(Boolean).slice(0, MAX_EXEMPT);
+  const rules = [
     { ...base, name: `${brand} · Filtr spamu`, triggerType: AutoModerationRuleTriggerType.Spam, actions: msg() },
     {
       ...base,
@@ -174,6 +180,8 @@ function automodRules(alertChannelId, exemptRoleIds) {
       enabled: true,
     },
   ];
+  for (const rule of rules) if (tickets.length && ticketFree(rule.name)) rule.exemptChannels = tickets;
+  return rules;
 }
 
 /** Names the bot's AutoMod rules were made with before each profile had its own (the Hammer Launcher server too). */
@@ -611,7 +619,7 @@ async function buildServer({ guild, mode = 'add', invokerId, keepChannelIds = []
     const existing = [...((await guild.autoModerationRules.fetch().catch(() => null))?.values() ?? [])];
     const exempt = [...GROUPS.staff, 'bots'].map((k) => R.roles[k]).filter(Boolean);
     let keywordRules = existing.filter((r) => r.triggerType === AutoModerationRuleTriggerType.Keyword).length;
-    for (const rule of automodRules(id('automodLogs'), exempt)) {
+    for (const rule of automodRules(id('automodLogs'), exempt, [R.categories.catTickets])) {
       if (SINGLE_TRIGGERS.has(rule.triggerType) && existing.some((r) => r.triggerType === rule.triggerType)) {
         R.warnings.push(`Reguła AutoMod „${rule.name}” pominięta – serwer ma już regułę tego typu.`);
         continue;
