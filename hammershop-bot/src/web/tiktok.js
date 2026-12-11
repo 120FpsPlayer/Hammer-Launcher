@@ -26,7 +26,7 @@
  *   POST   tiktok/refresh               asks TikTok about the posts it is working on → the light overview
  * Claude Code's side (X-Agent-Token = AGENT_INBOX_TOKEN, src/web/agent.js) – drafts only, it can never publish:
  *   GET    tiktok/drafts                → { posts } (what happened to its drafts)
- *   POST   tiktok/drafts                { caption, note } → { post };   PUT tiktok/drafts/<id>/video?offset=&total=
+ *   POST   tiktok/drafts                { caption, note, coverMs? } → { post } (coverMs: the cover frame, ms into the film);   PUT tiktok/drafts/<id>/video?offset=&total=
  *
  * The video goes to TikTok from this server (FILE_UPLOAD – TikTok never fetches anything from the site), in pieces of
  * CHUNK bytes; then the server asks TikTok how far it is until it says published (or sent to the TikTok app's inbox, or
@@ -279,6 +279,7 @@ function view(p, now = Date.now()) {
     stateLabel: STATES[p.state] ?? p.state,
     caption: p.caption,
     note: p.note ?? null,
+    coverMs: p.coverMs ?? null,
     source: p.source,
     size: p.size ?? null,
     seconds: p.seconds ?? null,
@@ -294,11 +295,18 @@ function view(p, now = Date.now()) {
     due: p.state === 'scheduled' && p.at ? Math.max(0, p.at - now) : null,
   };
 }
-function addPost({ caption, note, source, by, name }, now = Date.now()) {
+/** The cover: the moment of the film (in ms) TikTok shows as its picture – null leaves it to TikTok. */
+function coverOf(ms) {
+  if (ms === undefined || ms === null || ms === '') return null;
+  const n = Math.round(Number(ms));
+  if (!Number.isFinite(n) || n < 0 || n > 10 * 60_000) throw problem(400, 'Okładka: podaj moment filmu w milisekundach.');
+  return n;
+}
+function addPost({ caption, note, source, by, name, coverMs }, now = Date.now()) {
   const s = load();
   const open = s.posts.filter((p) => !['published', 'inbox'].includes(p.state));
   if (open.length >= MAX_POSTS) throw problem(409, `W kolejce jest już ${MAX_POSTS} filmów – opublikuj albo usuń któryś.`);
-  const p = { id: `t_${crypto.randomBytes(5).toString('hex')}`, state: 'upload', caption: cleanCaption(caption), note: note ? String(note).slice(0, NOTE) : null, source: source === 'claude' ? 'claude' : 'owner', by: by ?? null, name: name ? String(name).slice(0, 120) : null, createdAt: now };
+  const p = { id: `t_${crypto.randomBytes(5).toString('hex')}`, state: 'upload', caption: cleanCaption(caption), note: note ? String(note).slice(0, NOTE) : null, source: source === 'claude' ? 'claude' : 'owner', by: by ?? null, name: name ? String(name).slice(0, 120) : null, coverMs: coverOf(coverMs), createdAt: now };
   s.posts.unshift(p);
   // the oldest finished ones go first when the list grows
   const done = s.posts.filter((x) => ['published', 'inbox'].includes(x.state));
@@ -543,6 +551,7 @@ async function send(p, now = Date.now()) {
               brand_content_toggle: s.branded,
               brand_organic_toggle: s.yourBrand,
               is_aigc: s.aigc,
+              ...(Number.isInteger(p.coverMs) && { video_cover_timestamp_ms: p.coverMs }), // the film's own cover frame
             },
             source_info,
           });
@@ -753,7 +762,7 @@ async function claudeApi(req, res, url, route, h) {
     if (route === 'tiktok/drafts' && req.method === 'GET') return ok({ posts: load().posts.filter((p) => p.source === 'claude').map((p) => view(p)) });
     if (route === 'tiktok/drafts' && req.method === 'POST') {
       const body = (await h.jsonBody(req)) ?? {};
-      const p = addPost({ caption: body.caption, note: body.note, name: body.name, source: 'claude' });
+      const p = addPost({ caption: body.caption, note: body.note, name: body.name, coverMs: body.coverMs, source: 'claude' });
       require('./activity').record(`🎵 Claude Code: nowy film do TikToka czeka w Hammer AI – ${p.caption.split('\n')[0].slice(0, 80) || 'bez opisu'}`, { source: 'claude' });
       return ok({ post: view(p) });
     }

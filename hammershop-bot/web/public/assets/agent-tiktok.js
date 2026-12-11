@@ -187,6 +187,7 @@
     );
     body.appendChild(el('p', { class: 'tt-caption', text: p.caption || '(bez opisu)' }));
     if (p.note) body.appendChild(el('p', { class: 'muted small', text: 'Notatka Claude Code: ' + p.note }));
+    if (Number.isInteger(p.coverMs)) body.appendChild(el('p', { class: 'muted small', text: '🖼️ Okładka: klatka filmu z ' + (p.coverMs / 1000).toFixed(1).replace('.', ',') + ' s – TikTok pokaże ją jako zdjęcie filmu (przy „Opublikuj od razu”; w szkicu w aplikacji wybierasz okładkę sam).' }));
     const line = (text, cls) => body.appendChild(el('p', { class: cls || 'muted small', text }));
     if (p.state === 'scheduled') line('Wyjdzie ' + whenText(p.at) + ' (' + inText(p.at) + ')', 'tt-when small');
     if (p.state === 'sending') line('Wysyłam film do TikToka…');

@@ -438,10 +438,12 @@ test('TikTok says no: its reason in Polish, the post failed and can be tried aga
 test('Claude Code: drafts in the queue over its own token – it can never publish', async () => {
   fresh();
   await connect();
-  const made = await claude('POST', 'tiktok/drafts', { body: { caption: 'Nowa aktualizacja launchera 🔥', note: 'Wersja 1.0.2 – szybszy start' } });
+  assert.match((await claude('POST', 'tiktok/drafts', { body: { caption: 'x', coverMs: 'okładka' } })).body.error, /Okładka: podaj moment filmu/);
+  const made = await claude('POST', 'tiktok/drafts', { body: { caption: 'Nowa aktualizacja launchera 🔥', note: 'Wersja 1.0.2 – szybszy start', coverMs: 0 } });
   assert.equal(made.status, 200, JSON.stringify(made.body));
   const id = made.body.post.id;
   assert.equal(made.body.post.source, 'claude');
+  assert.equal(made.body.post.coverMs, 0, 'the film’s own cover frame');
   const file = mp4(8);
   const up = await claude('PUT', `tiktok/drafts/${id}/video?offset=0&total=${file.length}`, { raw: file });
   assert.equal(up.status, 200, JSON.stringify(up.body));
@@ -461,6 +463,7 @@ test('Claude Code: drafts in the queue over its own token – it can never publi
   assert.equal((await page('POST', `tiktok/posts/${id}/publish`, { body: SELF })).status, 200);
   await tiktok._settle();
   assert.equal(callsTo('/v2/post/publish/video/init/').length, 1);
+  assert.equal(callsTo('/v2/post/publish/video/init/')[0].json.post_info.video_cover_timestamp_ms, 0, 'TikTok gets the cover frame');
 });
 
 test('the token is refreshed before it runs out; disconnecting revokes it', async () => {
