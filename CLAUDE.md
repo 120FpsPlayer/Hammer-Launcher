@@ -173,7 +173,9 @@ AI panel („Jarvis”) begins with nothing else.
 - `POST https://hammerclient.com/api/agent/report` `{ task, state: proposal|working|done|failed|note, text, session,
   commit? }` – `commit` only for an `approved` task.
 - TikTok – drafts only, the owner publishes himself in Hammer AI → TikTok:
-  `POST /api/agent/tiktok/drafts` `{ caption, note }` → `{ post }`, then
+  `POST /api/agent/tiktok/drafts` `{ caption, note, coverMs? }` → `{ post }` (`coverMs`: the frame TikTok shows as the
+  cover, ms into the film – TikTok takes only a frame of the video, so a film's cover is designed as one of its frames,
+  from #10 on frame 0; sent as `video_cover_timestamp_ms` on a direct post, needs „Wdróż” after 1a503e7), then
   `PUT /api/agent/tiktok/drafts/<post.id>/video?offset=<bytes sent>&total=<file size>` with the bytes as the body (in
   pieces of a few MB; a 409 answer carries the `offset` to continue from); `GET /api/agent/tiktok/drafts` shows them.
   Caption: Polish, a hook in the first line, `hammerclient.com`, 3–6 hashtags (#minecraft #hammerlauncher …).
