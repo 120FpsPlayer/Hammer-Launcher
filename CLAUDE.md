@@ -12,8 +12,10 @@ AI panel („Jarvis”) begins with nothing else.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
 - `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.5**: on 11 December the owner asked
-  for 1.0.5 straight away – 1.0.4 was never published – to publish it at once and send its installer to Microsoft as a
-  Defender false positive; the owner publishes it himself; once it is published move the branch to 1.0.6). **In 1.0.5**
+  for 1.0.5 to publish at once and send its installer to Microsoft as a Defender false positive. **1.0.4 is already
+  published** – 10 December, notes „Hitboxy, Auto sprint i Auto chodzenie, powiadomienia o aktualizacjach”; the live
+  version is in `https://hammerclient.com/updates/latest.yml`, check it before saying what is published. The owner
+  publishes himself; once 1.0.5 is published move the branch to 1.0.6). **In 1.0.5**
   (from the owner's „Plany” list, 10
   December): import of instances from CurseForge / Prism / MultiMC (`importer.js`), a desktop shortcut per instance and
   the Windows Jump List (`shortcuts.js`), „Tryb laptopa” on battery (`laptop.js`), a toast when a friend starts playing
