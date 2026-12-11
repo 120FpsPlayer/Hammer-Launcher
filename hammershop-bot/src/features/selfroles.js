@@ -1,8 +1,9 @@
 'use strict';
 
-const { ButtonStyle, MessageFlags } = require('discord.js');
+const { ActionRowBuilder, ButtonStyle, MessageFlags, StringSelectMenuBuilder } = require('discord.js');
 const config = require('../lib/config');
 const db = require('../lib/db');
+const hooks = require('../lib/hooks');
 const { e, ce, COLORS } = require('../lib/theme');
 const { isSafeSelfRole } = require('../lib/guards');
 const { embed, count } = require('../lib/utils');
@@ -15,7 +16,12 @@ const SELF_ROLES = [
   { key: 'pingGiveaways', label: 'Giveawaye', icon: 'gift', description: 'każdy nowy giveaway' },
   // The third one is the server's own: the shop pings for restocks, the launcher's server for new versions.
   profile.launcher ? { key: 'pingUpdates', label: 'Aktualizacje', icon: 'rocket', description: 'każda nowa wersja launchera' } : { key: 'pingRestocks', label: 'Dostawy', icon: 'box', description: 'nowe produkty i dostawy' },
+  // The launcher's server has partners: their channels get one ping a day at 18:00 – for this role, not @everyone.
+  ...(profile.launcher ? [{ key: 'pingPartners', label: 'Ping partnerski', icon: 'group', description: 'codziennie o 18:00 – nasi partnerzy i ich serwery' }] : []),
 ];
+
+/** The notification roles this server really has. */
+const available = (guild) => SELF_ROLES.filter((s) => db.roleId(guild.id, s.key));
 
 /** Who-is-who card + the notification role buttons (posted in #roles). */
 function rolesPanels(guild) {
@@ -61,10 +67,10 @@ function rolesPanels(guild) {
   pings.addTextDisplayComponents(
     text(
       `# ${e(guild, 'bell')} Powiadomienia\nWybierz, o czym chcesz dostawać pingi. Kliknij jeszcze raz, żeby zdjąć rolę.\n` +
-        SELF_ROLES.filter((s) => db.roleId(guild.id, s.key)).map((s) => `> ${e(guild, s.icon)} **${s.label}** – ${s.description}`).join('\n'),
+        available(guild).map((s) => `> ${e(guild, s.icon)} **${s.label}** – ${s.description}`).join('\n'),
     ),
   );
-  const buttons = SELF_ROLES.filter((s) => db.roleId(guild.id, s.key)).map((s) => btn(`sr:${s.key}`, s.label, ce(guild, s.icon), ButtonStyle.Secondary));
+  const buttons = available(guild).map((s) => btn(`sr:${s.key}`, s.label, ce(guild, s.icon), ButtonStyle.Secondary));
   if (buttons.length) pings.addActionRowComponents(row(...buttons));
   return [v2(guide), v2(pings)];
 }
@@ -91,4 +97,104 @@ async function handleButton(interaction) {
   return say(COLORS.success, `🔔 Dodano rolę ${role} – będziesz dostawać pingi: **${def.description}**.`);
 }
 
-module.exports = { SELF_ROLES, rolesPanels, handleButton };
+/**
+ * „Powiadomienia” right after verifying (src/features/verification.js): one list with every notification role – the
+ * member picks any of them (or none) at once. The roles they already have are ticked. null: the server has none.
+ */
+function pickerRow(guild, member = null) {
+  const list = available(guild);
+  if (!list.length) return null;
+  const has = (s) => Boolean(member?.roles?.cache?.has(db.roleId(guild.id, s.key)));
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('sr:pick')
+    .setPlaceholder('🔔 Wybierz powiadomienia – możesz kilka')
+    .setMinValues(0)
+    .setMaxValues(list.length)
+    .addOptions(list.map((s) => ({ label: s.label, value: s.key, description: s.description.slice(0, 100), emoji: ce(guild, s.icon), default: has(s) })));
+  return new ActionRowBuilder().addComponents(menu);
+}
+
+/** The list above: the ticked roles are given, the others taken away (only notification roles – nothing else). */
+async function handlePick(interaction) {
+  const guild = interaction.guild;
+  const member = interaction.member;
+  const chosen = new Set(interaction.values ?? []);
+  const say = (color, msg) => {
+    const answer = { embeds: [embed(color).setDescription(msg)] };
+    return interaction.deferred ? interaction.editReply(answer) : interaction.reply({ ...answer, flags: MessageFlags.Ephemeral });
+  };
+  // Discord gets its answer first (a burst of new members queues the role changes – see handleButton).
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => null);
+  const add = [];
+  const remove = [];
+  const broken = [];
+  for (const def of available(guild)) {
+    const role = guild.roles.cache.get(db.roleId(guild.id, def.key));
+    const want = chosen.has(def.key);
+    if (!role || !isSafeSelfRole(role)) {
+      if (want) broken.push(def.label);
+      continue;
+    }
+    const has = member.roles.cache.has(role.id);
+    if (want && !has) add.push(role);
+    if (!want && has) remove.push(role);
+  }
+  if (add.length) await member.roles.add(add, 'Wybrane powiadomienia');
+  if (remove.length) await member.roles.remove(remove, 'Wybrane powiadomienia');
+  const picked = available(guild).filter((s) => chosen.has(s.key) && !broken.includes(s.label));
+  const where = db.channelId(guild.id, 'roles') ? `\n-# Zmienisz to w każdej chwili na <#${db.channelId(guild.id, 'roles')}>.` : '';
+  const problem = broken.length ? `\n⚠️ Nie mogę nadać: **${broken.join('**, **')}** – daj znać zespołowi.` : '';
+  if (!picked.length) return say(COLORS.muted, `🔕 Bez pingów – nie dostaniesz żadnych powiadomień.${problem}${where}`);
+  return say(COLORS.success, `🔔 Zapisane! Pingi dostaniesz o: ${picked.map((s) => `**${s.label}**`).join(', ')}.${problem}${where}`);
+}
+
+/**
+ * 🤝 Ping partnerski on a server built before it existed: made the moment the bot starts (the layout has it, so
+ * /zbuduj makes it too), and the #role card is drawn again once so its button shows up. Only where the layout has it
+ * (the launcher's server). → the role, or null.
+ */
+const PARTNER_PING = 'pingPartners';
+async function ensurePartnerPing(guild) {
+  if (!guild) return null;
+  const def = require('../builder/layout').ROLES.find((r) => r.key === PARTNER_PING);
+  if (!def || !db.build(guild.id)) return null; // not built yet – /zbuduj makes it with the rest
+  const id = db.roleId(guild.id, PARTNER_PING);
+  let role = id ? guild.roles.cache.get(id) ?? null : null;
+  if (role) return role;
+  // With role icons the emoji is the icon and the name is without it (src/builder/executor.js roleOptions).
+  const names = new Set([def.name, def.name.replace(/^\S+\s+/, '')]);
+  role = guild.roles.cache.find((r) => names.has(r.name)) ?? null;
+  if (!role) {
+    const { createRole } = require('../builder/executor');
+    const roleIcons = config.server?.rolesWithIcons !== false && (guild.features ?? []).includes('ROLE_ICONS');
+    role = await createRole(guild, def, { roleIcons, reason: 'Rola do pingów o partnerach (zamiast @everyone)' }).catch(
+      (err) => (console.warn('🤝 Ping partnerski: nie udało się utworzyć roli (bot potrzebuje uprawnienia Zarządzanie rolami):', err.message), null),
+    );
+    if (!role) return null;
+    console.log('🤝 Ping partnerski: utworzono rolę – pingi o partnerach idą już tylko do osób, które ją wybiorą.');
+  }
+  db.setBuild(guild.id, { ...db.build(guild.id), roles: { ...(db.build(guild.id).roles ?? {}), [PARTNER_PING]: role.id } });
+  await redrawRolesCard(guild).catch((err) => console.warn('🤝 Ping partnerski: nie udało się odświeżyć karty na #role:', err.message));
+  return role;
+}
+
+/** The #role card again, in place – so a new notification role gets its button. */
+async function redrawRolesCard(guild) {
+  const build = db.build(guild.id);
+  const channel = guild.channels.cache.get(build?.channels?.roles ?? '');
+  if (!channel?.messages) return false;
+  const { syncPosts } = require('../builder/refresh');
+  const res = { channels: 0, edited: 0, sent: 0, removed: 0, errors: [] };
+  const posts = await syncPosts(channel, 'roles', build.posts?.roles, res);
+  db.setBuild(guild.id, { ...db.build(guild.id), posts: { ...(db.build(guild.id).posts ?? {}), roles: posts } });
+  return true;
+}
+
+hooks.on('ready', (client) => {
+  if (!profile.launcher) return;
+  setTimeout(async () => {
+    for (const guild of client?.guilds?.cache?.values?.() ?? []) await ensurePartnerPing(guild).catch((err) => console.warn('🤝 Ping partnerski:', err.message));
+  }, 30_000).unref?.();
+});
+
+module.exports = { SELF_ROLES, PARTNER_PING, available, rolesPanels, handleButton, pickerRow, handlePick, ensurePartnerPing };

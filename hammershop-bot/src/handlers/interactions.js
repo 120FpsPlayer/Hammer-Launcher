@@ -399,6 +399,7 @@ async function handleComponent(interaction) {
   if (interaction.isStringSelectMenu()) {
     if (interaction.customId === 'ticket:open') return handleOpen(interaction, interaction.values[0], 's');
     if (interaction.customId === 'ticket:manage') return handleManage(interaction);
+    if (interaction.customId === 'sr:pick') return selfroles.handlePick(interaction);
     if (interaction.customId === 'shop:select') {
       resetSelectPanel(interaction, 'shop');
       return shop.startOrder(interaction, interaction.values[0]);

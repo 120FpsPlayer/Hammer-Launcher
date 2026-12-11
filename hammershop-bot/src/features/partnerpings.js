@@ -1,9 +1,11 @@
 'use strict';
 
 /**
- * „@everyone” on the partners' channels (the Hammer Launcher server): once a day, at 18:00 Polish time, the bot pings
- * everyone once on every partner's channel under 🤝 PARTNERSTWA (src/features/partners.js), so the members look at the
- * partners. Before the new ping the one before is deleted: a channel never holds more than one ping and nothing piles up.
+ * The partner ping on the partners' channels (the Hammer Launcher server): once a day, at 18:00 Polish time, the bot
+ * pings the 🤝 Ping partnerski role (key pingPartners – members pick it in #role or right after verifying,
+ * src/features/selfroles.js) once on every partner's channel under 🤝 PARTNERSTWA (src/features/partners.js). Never
+ * @everyone: only the members who want these pings get them; with no role on the server there is no ping. Before the
+ * new ping the one before is deleted: a channel never holds more than one ping and nothing piles up.
  *
  * A look every minute: between 18:00 and 18:59 every channel not pinged that day yet gets its ping – so a bot that was
  * restarted around 18:00 (a deploy) catches up, and one that comes up later waits for the next day's 18:00 instead of
@@ -30,10 +32,14 @@ function periodOf(ms) {
   return { slot: `${p.year}-${p.month}-${p.day}`, first: Number(p.hour) === HOUR };
 }
 
-/** The ping: @everyone and one line about the partner – the card with „Dołącz do serwera” is above it. */
-const pingBody = (p) => ({
-  content: `@everyone 🤝 Poznaj partnera ${config.brand.name} – **${escapeMarkdown(String(p.name ?? ''))}**! Zaproszenie na ich serwer znajdziesz na karcie wyżej.`,
-  allowedMentions: { parse: ['everyone'] },
+const ROLE_KEY = 'pingPartners';
+
+/** The ping: the 🤝 Ping partnerski role and one line about the partner – the card with „Dołącz do serwera” is above it. */
+const pingBody = (p, roleId, rolesChannelId = null) => ({
+  content:
+    `<@&${roleId}> 🤝 Poznaj partnera ${config.brand.name} – **${escapeMarkdown(String(p.name ?? ''))}**! Zaproszenie na ich serwer znajdziesz na karcie wyżej.` +
+    (rolesChannelId ? `\n-# Nie chcesz tych pingów? Zdejmij rolę na <#${rolesChannelId}>.` : ''),
+  allowedMentions: { roles: [roleId] },
 });
 
 const gone = (err) => err?.code === 10003 || err?.code === 10008 || err?.status === 404;
@@ -55,6 +61,8 @@ async function round(guild, now = Date.now()) {
   const result = { pinged: 0, skipped: 0 };
   const { slot, first } = periodOf(now);
   if (!first) return result;
+  const roleId = db.roleId(guild.id, ROLE_KEY);
+  if (!roleId || !guild.roles?.cache?.has(roleId)) return { ...result, noRole: true }; // never @everyone instead
   let changed = false;
   for (const p of db.guild(guild.id).partners ?? []) {
     if (!p.discord?.channelId || p.discord.ping?.slot === slot) continue;
@@ -64,7 +72,7 @@ async function round(guild, now = Date.now()) {
       result.skipped += 1;
       continue;
     }
-    const sent = await channel.send(pingBody(p)).catch((err) => (console.warn(`🤝 Partnerzy: nie udało się wysłać pingu @everyone na kanał ${p.name}:`, err?.message ?? err), null));
+    const sent = await channel.send(pingBody(p, roleId, db.channelId(guild.id, 'roles'))).catch((err) => (console.warn(`🤝 Partnerzy: nie udało się wysłać pingu partnerskiego na kanał ${p.name}:`, err?.message ?? err), null));
     if (p.discord.ping) {
       delete p.discord.ping; // the old one is gone either way
       changed = true;
@@ -89,7 +97,7 @@ async function tick(client) {
   try {
     for (const guild of client?.guilds?.cache?.values?.() ?? []) {
       if (!db.guild(guild.id).partners?.length) continue;
-      await round(guild).catch((err) => console.warn('🤝 Partnerzy – ping @everyone:', err?.message ?? err));
+      await round(guild).catch((err) => console.warn('🤝 Partnerzy – ping partnerski:', err?.message ?? err));
     }
   } finally {
     busy = false;
@@ -103,4 +111,4 @@ hooks.on('ready', (client) => {
   timer.unref?.();
 });
 
-module.exports = { HOUR, periodOf, pingBody, round };
+module.exports = { HOUR, ROLE_KEY, periodOf, pingBody, round };

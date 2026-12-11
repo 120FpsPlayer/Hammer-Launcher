@@ -115,6 +115,16 @@ async function grant(interaction, role) {
     .filter(([id]) => id)
     .map(([id, label, icon]) => linkBtn(channelUrl(g.id, id), label, ce(g, icon)));
   if (links.length) c.addActionRowComponents(row(...links));
+  // „Powiadomienia”: the notification roles, picked right here (src/features/selfroles.js) – nobody gets pinged unasked.
+  const picker = require('./selfroles').pickerRow(g, interaction.member);
+  if (picker) {
+    const rolesId = db.channelId(g.id, 'roles');
+    c.addSeparatorComponents(divider());
+    c.addTextDisplayComponents(
+      text(`### ${e(g, 'bell')} Powiadomienia\nWybierz, o czym chcesz dostawać pingi – możesz kilka albo żadne.${rolesId ? ` Zmienisz to w każdej chwili na <#${rolesId}>.` : ''}`),
+    );
+    c.addActionRowComponents(picker);
+  }
   try {
     if (interaction.deferred) await interaction.editReply({ ...v2(c), flags: MessageFlags.IsComponentsV2 });
     else await interaction.reply({ ...v2(c), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });

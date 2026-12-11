@@ -94,11 +94,14 @@ AI panel („Jarvis”) begins with nothing else.
   [link](https://…), lists): it works on the card and in the announcement, the website shows the same formatting, the
   launcher and the channel topic get the words without the markers (`src/lib/discordMarkdown.js`); cards drawn before
   are drawn again once by the next refresh round (`CARD_LOOK`).
-  **@everyone on the partners' channels** (`src/features/partnerpings.js`): once a day, at 18:00 Polish time (the
-  owner's choice, 11 December – it was 0/8/16 before), the bot pings @everyone once on every partner channel and deletes
-  the ping before it first, so a channel holds one ping at most (`discord.ping = { messageId, slot: 'YYYY-MM-DD' }`); a
-  bot restarted between 18:00 and 18:59 catches up, later it waits for the next day; when the old ping cannot be
-  deleted, no new one is sent. The /pomoc FAQ (and the Discord FAQ after
+  **The partner ping** (`src/features/partnerpings.js`): once a day, at 18:00 Polish time (the owner's choice, 11
+  December – it was 0/8/16 before), the bot pings the **🤝 Ping partnerski** role (key `pingPartners`) – **never
+  @everyone**, no role → no ping – once on every partner channel and deletes the ping before it first, so a channel
+  holds one ping at most (`discord.ping = { messageId, slot: 'YYYY-MM-DD' }`); a bot restarted between 18:00 and 18:59
+  catches up, later it waits for the next day; when the old ping cannot be deleted, no new one is sent. Members pick
+  the role themselves: the „Powiadomienia” list on the card right after verifying (`sr:pick`, every notification role
+  at once, none ticked for a newcomer) or the buttons in #role (`src/features/selfroles.js`); the bot makes the role
+  when it starts on a server built before and redraws the #role card once (`ensurePartnerPing`). The /pomoc FAQ (and the Discord FAQ after
   /zbuduj) tells what to do when the browser or Windows Defender blocks the installer's download.
   **Screenshots and links in tickets – only there** (`src/tickets/automod.js`): the ticket's people have AttachFiles and
   EmbedLinks, the chat filter never checks links in a ticket, and the bot's AutoMod rules „Filtr spamu” and

@@ -1,7 +1,8 @@
 'use strict';
 
-// „@everyone” on the partners' channels: once a day at 18:00 Polish time, once per channel, the ping before deleted
-// first so nothing piles up. The Discord server is the fake one.
+// The partner ping on the partners' channels: once a day at 18:00 Polish time, once per channel, the ping before
+// deleted first so nothing piles up – for the 🤝 Ping partnerski role only, never @everyone. The Discord server is the
+// fake one.
 process.env.HS_TEST_PROFILE = 'launcher';
 
 const { db } = require('./helpers/setup');
@@ -13,10 +14,15 @@ const pings = require('../src/features/partnerpings');
 let guild;
 let kraina;
 let wioska;
+let pingRole;
+let rolesChannel;
 test.before(async () => {
   guild = new FakeGuild();
   kraina = await guild.channels.create({ name: 'kraina-craftu' });
   wioska = await guild.channels.create({ name: 'wioska' });
+  rolesChannel = await guild.channels.create({ name: 'role' });
+  pingRole = await guild.roles.create({ name: '🤝 Ping partnerski', permissions: 0n });
+  db.setBuild(guild.id, { roles: { pingPartners: pingRole.id }, channels: { roles: rolesChannel.id } });
 });
 test.beforeEach(() => {
   kraina.messageList = [];
@@ -50,8 +56,11 @@ test('at 18:00 every partner channel gets one @everyone ping – never twice the
   assert.deepEqual(res, { pinged: 2, skipped: 0 });
   assert.equal(kraina.messageList.length, 1);
   const msg = kraina.messageList[0];
-  assert.match(msg.content, /^@everyone 🤝 Poznaj partnera .+ – \*\*Kraina \\\*Craftu\\\*\*\*! Zaproszenie na ich serwer znajdziesz na karcie wyżej\.$/);
-  assert.deepEqual(msg.body.allowedMentions, { parse: ['everyone'] }, 'the ping really notifies');
+  const [line, note] = msg.content.split('\n');
+  assert.equal(line, `<@&${pingRole.id}> 🤝 Poznaj partnera ${require('../src/lib/config').brand.name} – **Kraina \\*Craftu\\***! Zaproszenie na ich serwer znajdziesz na karcie wyżej.`);
+  assert.equal(note, `-# Nie chcesz tych pingów? Zdejmij rolę na <#${rolesChannel.id}>.`);
+  assert.doesNotMatch(msg.content, /@everyone|@here/);
+  assert.deepEqual(msg.body.allowedMentions, { roles: [pingRole.id] }, 'only the role is notified – never everyone');
   assert.deepEqual(db.guild(guild.id).partners[0].discord.ping, { messageId: msg.id, slot: '2026-12-11' });
   for (const minute of ['01', '15', '59']) assert.deepEqual(await pings.round(guild, at(`2026-12-11T17:${minute}:00Z`)), { pinged: 0, skipped: 0 });
   assert.equal(kraina.messageList.length, 1);
@@ -111,4 +120,19 @@ test('the old ping deleted by hand, or the channel gone: no error; Discord not a
   // the channel deleted by hand – skipped quietly
   db.guild(guild.id).partners[1].discord.channelId = '999';
   assert.deepEqual(await pings.round(guild, at('2026-12-14T17:00:00Z')), { pinged: 1, skipped: 0 });
+});
+
+test('no 🤝 Ping partnerski role on the server: no ping at all – never @everyone instead', async () => {
+  const build = db.build(guild.id);
+  db.setBuild(guild.id, { ...build, roles: {} });
+  try {
+    assert.deepEqual(await pings.round(guild, at('2026-12-11T17:00:00Z')), { pinged: 0, skipped: 0, noRole: true });
+    assert.equal(kraina.messageList.length, 0);
+    // the role deleted by hand: the same
+    db.setBuild(guild.id, { ...build, roles: { pingPartners: '424242' } });
+    assert.equal((await pings.round(guild, at('2026-12-11T17:00:00Z'))).noRole, true);
+    assert.equal(wioska.messageList.length, 0);
+  } finally {
+    db.setBuild(guild.id, build);
+  }
 });
