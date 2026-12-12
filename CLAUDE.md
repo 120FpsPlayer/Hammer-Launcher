@@ -42,7 +42,8 @@ AI panel („Jarvis”) begins with nothing else.
   ViaBackwards – ViaFabric does not load on a 26.4 server): everyone saw everyone's cosmetics, emotes and badges.
   Also in 2.7.2 (the owner, 12 December: „te skrzydła się zjebały”, „emotki mają gitarę, specjalne efekty?”): the
   „Motyle” and „Lodowe” wings drawn anew (a real butterfly forewing + hindwing; nine icy crystal feathers like the
-  angel's – `gen_cosmetics.py` `butterfly_wing` / `ice_wing`, smooth edges from `smooth_mask`); **emote props and
+  angel's – `gen_cosmetics.py` `butterfly_wing` / `ice_wing`, smooth edges from `smooth_mask`; the launcher's
+  pictures of every wing had the two sides swapped – root outside – and now grow from the middle, `wings_picture`); **emote props and
   effects** – a guitar in the hands during „Gitara”, boxing gloves during „Boks” (items of the slot `prop` in the mod's
   `cosmetics.json` on the arm bones `rightArm` / `leftArm`, never in the launcher's list), notes from the guitar and
   over a dance, fireworks + confetti over a cheer, tears, robot sparks, hits on claps / punches / kicks, enchanting

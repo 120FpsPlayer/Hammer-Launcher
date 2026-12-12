@@ -1417,9 +1417,10 @@ def wings_picture(iid, tex, areas, item, under):
     wing = wing.rotate(-14, resample=Image.NEAREST, expand=True)
     total_w = 18 * PX
     out = Image.new('RGBA', (total_w, wing.height), (0, 0, 0, 0))
-    # seen from behind the player's left wing is on the left of the picture
-    out.alpha_composite(wing.transpose(Image.FLIP_LEFT_RIGHT), (total_w // 2 - wing.width + PX // 2, 0))
-    out.alpha_composite(wing, (total_w // 2 - PX // 2, 0))
+    # seen from behind the player's left wing is on the left of the picture – as the back face shows it, root on the
+    # right, at the body – and the right wing is its mirror: both grow from the middle out, tips raised outside
+    out.alpha_composite(wing, (total_w // 2 - wing.width + PX // 2, 0))
+    out.alpha_composite(wing.transpose(Image.FLIP_LEFT_RIGHT), (total_w // 2 - PX // 2, 0))
     if under:
         dark = Image.new('RGBA', out.size, (0, 0, 0, 0))
         dark.paste((20, 14, 24, 255), mask=out.getchannel('A'))
