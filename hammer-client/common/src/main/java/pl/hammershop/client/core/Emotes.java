@@ -203,9 +203,13 @@ public final class Emotes {
 
     /** Fills `pose` for the emote a player plays now; false (and nothing filled) when there is none. */
     public static boolean poseOf(String uuid, boolean self, float[] pose) {
-        Playing p = of(uuid, self);
+        return poseAt(of(uuid, self), System.currentTimeMillis(), pose);
+    }
+
+    /** Fills `pose` for an emote that plays (from {@link #of}) at the moment `now`; false when there is none to show. */
+    public static boolean poseAt(Playing p, long now, float[] pose) {
         if (p == null) return false;
-        pose(p.id, p.seconds(System.currentTimeMillis()), pose);
+        pose(p.id, p.seconds(now), pose);
         return pose[WEIGHT] > 0;
     }
 
@@ -237,7 +241,7 @@ public final class Emotes {
     private static void send(String id) {
         Config c = Hammer.config();
         Game g = Hammer.platform().game();
-        if (c == null || c.api.isEmpty() || !g.inWorld() || g.singleplayer()) {
+        if (c == null || c.api.isEmpty() || !g.inWorld() || g.alone()) {
             pending = null;
             return;
         }
@@ -278,7 +282,7 @@ public final class Emotes {
     private static void poll(Game g, long now) {
         if (busyPoll || now < nextPoll) return;
         Config c = Hammer.config();
-        if (c == null || c.api.isEmpty() || !g.inWorld() || g.singleplayer() || !showOthers()) {
+        if (c == null || c.api.isEmpty() || !g.inWorld() || g.alone() || !showOthers()) {
             OTHERS.clear();
             return;
         }

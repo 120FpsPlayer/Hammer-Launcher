@@ -78,4 +78,28 @@ function playerByName(name) {
   return best;
 }
 
-module.exports = { issue, verify, remember, player, playerByName, DAYS, VERSION };
+/**
+ * Many nicknames at once (any letter case) → { "<name as asked>": mc } – only accounts seen (a session or a launcher
+ * heartbeat) within `days`; a name two accounts had goes to the one seen last. One pass over the players.
+ */
+function accountsByName(names, { days = 30, now = Date.now() } = {}) {
+  const wanted = new Map();
+  for (const name of names) {
+    const key = String(name ?? '').trim().toLowerCase();
+    if (/^\w{1,16}$/.test(key)) wanted.set(key, [...(wanted.get(key) ?? []), name]);
+  }
+  const found = {};
+  if (!wanted.size) return found;
+  const since = now - days * 86_400_000;
+  const best = new Map();
+  const players = store.communityPart('players', () => ({}));
+  for (const [mc, p] of Object.entries(players)) {
+    const key = p?.name ? p.name.toLowerCase() : '';
+    if (!wanted.has(key) || !(p.seen >= since)) continue;
+    if (!best.has(key) || p.seen > best.get(key).seen) best.set(key, { mc, seen: p.seen });
+  }
+  for (const [key, { mc }] of best) for (const asked of wanted.get(key)) found[asked] = mc;
+  return found;
+}
+
+module.exports = { issue, verify, remember, player, playerByName, accountsByName, DAYS, VERSION };

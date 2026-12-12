@@ -303,7 +303,8 @@ ui('Optymalizacja: the summary names the instance that was optimised, also when 
   };
   await withLauncher({ patch }, async ({ page, nav, until }) => {
     await nav('Optymalizacja');
-    await page.locator('button', { hasText: 'Zoptymalizuj wszystko' }).click();
+    // the page's own button – the FPS test's advice below may show another one with the same words a moment later
+    await page.locator('button[data-install="all"]').click();
     await until(() => typeof window.__letGo === 'function');
     await page.evaluate(() => HS.state.selectInstance('survival'));
     await page.evaluate(() => window.__letGo());
@@ -323,7 +324,7 @@ ui('Optymalizacja without any instance: after „Nowa instancja” the page is t
     await until(() => !document.querySelector('.modal select').disabled);
     await page.locator('.modal .modal-foot .btn.primary').click();
     await page.locator('.modal').waitFor({ state: 'detached' });
-    await page.locator('button', { hasText: 'Zoptymalizuj wszystko' }).waitFor();
+    await page.locator('button[data-install="all"]', { hasText: 'Zoptymalizuj wszystko' }).waitFor();
     assert.equal(await page.locator('.empty h3', { hasText: 'Brak instancji' }).count(), 0);
   });
 });

@@ -20,7 +20,9 @@
  *                         the cosmetics) and still is. `capes` is what older Hammer Clients read: only still capes – a
  *                         moving one is answered with its still look-alike (MOVING_CAPES), a designed one with the Hammer
  *                         cape. `looks` – sent only when an account in the answer has a moving or designed cape or
- *                         cosmetics – tells newer clients everything; a designed cape is cape "design" + its capeDesign code
+ *                         cosmetics – tells newer clients everything; a designed cape is cape "design" + its capeDesign code.
+ *                         A Hammer Client older than 2.6.0 (User-Agent) gets the still look-alike in `looks` too for a
+ *                         cape it cannot draw (a design, an item cape, a moving cape newer than it) – it would draw none
  *   PUT cape              Bearer, { cape: "<capeId>" | "design" | null, design?: "<code>", cosmetics?: { wings, halo, haloStyle, hat, pet } | null } → { cape,
  *                         cosmetics? } – cosmetics (Hammer+): wings / hat / pet ids (COSMETICS) or null, halo true /
  *                         false and which one (haloStyle; left out = the golden one); a slot left out of it = none (a
@@ -39,11 +41,20 @@
  *   GET items             header X-Minecraft-Token → { items: [what the account holds], unlocked: { capes, wings, halo,
  *                         hat, pet, emotes } } – what the launcher shows on Skórka and writes for Hammer Client
  *   GET items/<key>.png   an item's picture (a cape or a skin) – public; a new picture is a new key, so it never changes
+ *   GET accounts?names=a,b  { accounts: { "<name as asked>": "<uuid>" } } – public, at most 100 nicknames, 300 calls a
+ *                         minute per address (IN_GAME_LIMITS – GET capes and PUT presence have 600 in place of the general 120): the Hammer Launcher account (32 hex digits) a nickname belongs to – any
+ *                         letter case, only accounts signed in or started within ACCOUNT_DAYS, the latest one for a name
+ *                         two accounts had. Hammer Client asks it on a server without Microsoft sign-in (offline mode),
+ *                         where players get made-up ids (version 3), so their capes, cosmetics, emotes and the Tab badge
+ *                         are found under their real account. Names nobody has are left out.
  *   PUT presence          { me: "<uuid>" | null, uuids: ["<uuid>", …] } → { players: { "<uuid>": "h" | "p" } } – public,
  *                         at most 100 accounts. `me` says "this account is playing on Hammer Client right now" (kept in
- *                         memory for five minutes, never written down); the answer names those of `uuids` who play on
+ *                         memory for five minutes, never written down; one address speaks for at most MAX_ANNOUNCED
+ *                         accounts – unless the call carries that account's own launcher session in X-Hammer-Session,
+ *                         as Hammer Client 2.7.2+ sends it: many players share one address); the answer names those of `uuids` who play on
  *                         Hammer Client now: "h", or "p" when their Hammer+ is running. The mod draws the H / H+ badge
- *                         in front of their names in the player list (Tab) from it.
+ *                         in front of their names in the player list (Tab) from it. An emote started (POST emote) says
+ *                         "playing" too.
  *   POST emote            header X-Hammer-Session (the community session, src/web/launcherSession.js), { emote: "<id>" |
  *                         null } → { ok: true } – Emotki: the player of that account starts an emote (EMOTES) in Hammer
  *                         Client, or stops it (null). A free one (FREE_EMOTES) needs only the valid session; any other
@@ -54,7 +65,7 @@
  *   GET emotes?uuids=a,b  { now, emotes: { "<uuid>": { emote, ago } } } – public, at most 100 accounts (with or without
  *                         dashes – answered under the spelling asked for); only accounts whose emote started at most
  *                         EMOTE_MS ago, `ago` = milliseconds since it started. Hammer Client asks about once a second
- *                         while a Hammer Client player is near: not counted in the general limit, 300 a minute per
+ *                         while a Hammer Client player is near: not counted in the general limit, 900 a minute per
  *                         address. An older Hammer Client skips the ids it does not know.
  *   PUT playing           { session: "<random id>", playing: true | false } → { ok } – public. A launcher (2.11.3+) says
  *                         "a game is running here" every two minutes while one runs, and false when it ends. `session`
@@ -137,6 +148,17 @@ const CAPE_DESIGN = Object.freeze({
 });
 const DESIGN_CAPE = 'design';
 const DESIGN_FALLBACK = 'hammer';
+/**
+ * The moving capes Hammer Client 2.4–2.5 knows. Those versions take the cape from `looks` once it is there and draw
+ * nothing for one they do not know (a newer moving cape, a design, an item cape) – so they are told the still
+ * look-alike from `capes` there too.
+ */
+const MOVING_BEFORE_26 = new Set(['flame', 'sparks', 'waves']);
+/** Is this a Hammer Client older than 2.6.0 (its User-Agent: HammerClient/<version>)? */
+function clientBefore26(userAgent) {
+  const m = /^HammerClient\/(\d+)\.(\d+)\./.exec(String(userAgent ?? ''));
+  return Boolean(m) && (Number(m[1]) < 2 || (Number(m[1]) === 2 && Number(m[2]) < 6));
+}
 const DESIGN_CODE = /^([a-z]+)-[0-9a-f]{6}-[0-9a-f]{6}-([a-z]+)-[0-9a-f]{6}-([a-z]+)$/;
 /** Is this a design code the Hammer Clients can draw? */
 function validDesign(code) {
@@ -161,6 +183,10 @@ const CLOUD_LIMIT = 256 * 1024;
 const CAPE_LIMIT = 4 * 1024;
 const DRAIN_LIMIT = 4 * 1024 * 1024; // how much of a too-big upload is still read (and thrown away) so the sender gets the answer
 const MAX_UUIDS = 100;
+/** Calls a minute per address for what Hammer Client asks while playing – in place of the general 120. */
+const IN_GAME_LIMITS = Object.freeze({ capes: 600, presence: 600, accounts: 300 });
+/** GET accounts: a nickname names a Hammer Launcher account seen (signed in or started) within this many days. */
+const ACCOUNT_DAYS = 30;
 const PRESENCE_LIMIT = 8 * 1024;
 const PRESENCE_MS = 5 * 60_000; // how long "I play on Hammer Client" holds without being said again
 const MAX_PRESENT = 200_000;
@@ -408,7 +434,7 @@ async function minecraftProfile(token) {
 }
 
 /** Which methods each path under /api/launcher/ takes. */
-const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET', 'DELETE'], 'plus/holder': ['PUT'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'], items: ['GET'], 'items/redeem': ['POST'] };
+const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], accounts: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET', 'DELETE'], 'plus/holder': ['PUT'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'], items: ['GET'], 'items/redeem': ['POST'] };
 
 // ── Who plays on Hammer Client right now: account → { until, home }. Only in memory – gone with a restart, back within a minute. ──
 const present = new Map();
@@ -432,10 +458,19 @@ function sweepPresence(now) {
   if (present.size >= MAX_PRESENT) present.clear(); // flooded: forget, real players are back with their next call
 }
 
-/** Marks the account as playing now; false when this home already speaks for too many accounts. */
-function announce(mc, address, now = Date.now()) {
+/**
+ * Marks the account as playing now; false when this home already speaks for too many accounts. proven: the call came
+ * with that account's own launcher session – it counts whatever the address: many players share one address (mobile
+ * networks and many home connections hand one public IPv4 to hundreds of people), and the limit is only against one
+ * address marking strangers as Hammer players.
+ */
+function announce(mc, address, { proven = false } = {}, now = Date.now()) {
   sweepPresence(now);
   const key = homeOf(address);
+  if (proven) {
+    present.set(mc, { until: now + PRESENCE_MS, home: key });
+    return true;
+  }
   const mine = announced.get(key) ?? new Map();
   for (const [other, until] of mine) if (until <= now) mine.delete(other);
   if (!mine.has(mc) && mine.size >= MAX_ANNOUNCED) return false;
@@ -495,10 +530,10 @@ function emoteOf(mc, now = Date.now()) {
  * POST emote / GET emotes. Before the general per-address limit: Hammer Client asks about once a second while a
  * Hammer Client player is near, and two players at home share an address – these two have their own limits.
  */
-async function emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf }) {
+async function emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf, ip = () => null }) {
   if (!ROUTES[route].includes(method)) return fail(res, 405, 'Niedozwolona metoda');
   if (route === 'emotes') {
-    if (limited(req, 'launcher-emotes', 300)) return fail(res, 429, SLOW_DOWN);
+    if (limited(req, 'launcher-emotes', 900)) return fail(res, 429, SLOW_DOWN);
     const asked = String(url.searchParams.get('uuids') ?? '').split(',').map((u) => u.trim()).filter(Boolean);
     if (asked.length > MAX_UUIDS) return fail(res, 400, `Najwyżej ${MAX_UUIDS} kont w jednym zapytaniu.`);
     const now = Date.now();
@@ -523,6 +558,9 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
   // any other one Hammer+ running.
   if (emote !== null && !FREE_EMOTES.includes(emote) && !plusOf(who.mc) && codes.emoteUntil(who.mc, emote) === null) return fail(res, 403, 'Emotki są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
   if (!setEmote(who.mc, emote)) return fail(res, 429, SLOW_DOWN);
+  // Playing an emote is showing it to others: the player counts as playing on Hammer Client (PUT presence), so the
+  // players around ask for it – also when their own Hammer Client never says so (the Tab badge module switched off).
+  if (emote !== null) announce(who.mc, ip(req), { proven: true });
   return send(res, 200, { ok: true }, { 'cache-control': 'no-store' });
 }
 
@@ -618,8 +656,10 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token, x-hammer-session, x-hammer-download', 'access-control-max-age': '86400' });
   }
   // Emotki: their own limits instead of the general one (see emoteRoute).
-  if (route === 'emote' || route === 'emotes') return emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf });
-  if (limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
+  if (route === 'emote' || route === 'emotes') return emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf, ip });
+  // What Hammer Client asks while playing (others' looks, the Tab badges, nicknames on non-premium servers): their own,
+  // larger limits instead of the general one – many players can share one address (a mobile network, a school).
+  if (Object.hasOwn(IN_GAME_LIMITS, route) ? limited(req, `launcher-${route}`, IN_GAME_LIMITS[route]) : limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
   // Friends, the FPS ranking, „Zgłoś błąd” and the gallery – with the launcher's session (src/web/community.js).
   if (await community.api(route, req, res, url, method, { send, fail, limited, jsonBody, minecraftProfile, bugReport, galleryAdded })) return;
   // Linking to Discord, play time and the screenshot contest (Hammer Launcher's own site – src/web/profiles.js, contests.js).
@@ -655,6 +695,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (asked.length > MAX_UUIDS) return fail(res, 400, `Najwyżej ${MAX_UUIDS} kont w jednym zapytaniu.`);
     const capes = {};
     const looks = {};
+    const before26 = clientBefore26(req.headers['user-agent']);
     for (const uuid of asked) {
       // Answered under the spelling that was asked for (with or without dashes); anything that isn't a UUID has no cape.
       const mc = plus.normalizeUuid(uuid);
@@ -670,9 +711,20 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
       const picture = codes.isItemCape(cape);
       if (cape === DESIGN_CAPE && !design) continue; // (a design that went missing: no cape)
       if (cape) capes[uuid] = moving ? MOVING_CAPES[cape] : design || picture ? DESIGN_FALLBACK : cape; // older Hammer Clients only know the still capes
+      if (before26 && cape && (design || picture || (moving && !MOVING_BEFORE_26.has(cape)))) {
+        // an older Hammer Client cannot draw it: the still look-alike, so the player still has a cape there
+        if (moving || design || picture || look) looks[uuid] = { cape: capes[uuid], ...look };
+        continue;
+      }
       if (moving || design || picture || look) looks[uuid] = { ...(cape && { cape }), ...(design && { capeDesign: design }), ...look };
     }
     return send(res, 200, Object.keys(looks).length ? { capes, looks } : { capes });
+  }
+
+  if (route === 'accounts') {
+    const asked = String(url.searchParams.get('names') ?? '').split(',').map((n) => n.trim()).filter(Boolean);
+    if (asked.length > MAX_UUIDS) return fail(res, 400, `Najwyżej ${MAX_UUIDS} nicków w jednym zapytaniu.`);
+    return send(res, 200, { accounts: launcherSession.accountsByName(asked, { days: ACCOUNT_DAYS }) }, { 'cache-control': 'no-store' });
   }
 
   if (route === 'presence') {
@@ -682,7 +734,11 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     // Only real (online-mode) accounts play on Hammer Launcher: their ids are version 4.
     const me = body.me == null ? null : plus.normalizeUuid(body.me);
     // „I am playing” counts only from Hammer Client itself (it names itself in the User-Agent)
-    if (me && me[12] === '4' && /^HammerClient\/\d/.test(String(req.headers['user-agent'] ?? ''))) announce(me, ip(req));
+    if (me && me[12] === '4' && /^HammerClient\/\d/.test(String(req.headers['user-agent'] ?? ''))) {
+      // with the player's own launcher session (Hammer Client 2.7.2+) it counts whatever the address – see announce
+      const who = req.headers[community.SESSION_HEADER] ? launcherSession.verify(req.headers[community.SESSION_HEADER]) : null;
+      announce(me, ip(req), { proven: who?.mc === me });
+    }
     const players = {};
     for (const uuid of asked) {
       const mc = plus.normalizeUuid(uuid);

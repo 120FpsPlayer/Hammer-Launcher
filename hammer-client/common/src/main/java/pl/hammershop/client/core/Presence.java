@@ -36,7 +36,22 @@ public final class Presence {
     private static final long BEAT_MS = 90_000L;
     private static final int BATCH = 80;
 
-    private record Entry(int badge, long at) {
+    /**
+     * A "no badge" answer is asked again sooner: someone who joins together with us announces themselves a moment
+     * after we first ask about them – their badge must not wait two minutes for that. 15 s, then 30 s, 1 min, 2 min.
+     */
+    private static final long MISS_MS = 15_000L;
+
+    /** An answer: the badge, when it came and how many "no badge" answers in a row (0 for a badge). */
+    private record Entry(int badge, long at, int misses) {
+        boolean stale(long now) {
+            return now - at > keep(badge, misses);
+        }
+    }
+
+    /** How long an answer holds (ms): a badge two minutes; "no badge" 15 s, then 30 s, 1 min and 2 min when it stays so. */
+    public static long keep(int badge, int misses) {
+        return badge != NONE ? KEEP_MS : Math.min(KEEP_MS, MISS_MS << Math.max(0, Math.min(misses, 3)));
     }
 
     private static final Map<String, Entry> CACHE = new ConcurrentHashMap<>();
@@ -58,6 +73,14 @@ public final class Presence {
         return Modules.tabBadge != null && Modules.tabBadge.enabled();
     }
 
+    /**
+     * Does the player let others know they play on Hammer Client ("Pokazuj innym, że gram na Hammer Client", on by
+     * default)? Also with the badges switched off on their own screen – the players around need it to see their emotes.
+     */
+    private static boolean announcing() {
+        return Modules.tabBadge != null && Modules.tabBadge.announce();
+    }
+
     /** The badge of a player (account id as 32 hex digits). Called for every name on the list – it never waits. */
     public static int of(String uuid, boolean self) {
         Config c = Hammer.config();
@@ -67,7 +90,7 @@ public final class Presence {
         // Only real (online-mode) accounts play on Hammer Launcher: their ids are version 4.
         if (uuid.length() != 32 || uuid.charAt(12) != '4') return NONE;
         Entry e = CACHE.get(uuid);
-        if ((e == null || System.currentTimeMillis() - e.at > KEEP_MS) && QUEUE.size() < 600 && !PENDING.contains(uuid)) QUEUE.add(uuid);
+        if ((e == null || e.stale(System.currentTimeMillis())) && QUEUE.size() < 600 && !PENDING.contains(uuid)) QUEUE.add(uuid);
         return e == null ? NONE : e.badge;
     }
 
@@ -93,7 +116,7 @@ public final class Presence {
         if (c == null || uuid == null || c.api.isEmpty() || uuid.length() != 32 || uuid.charAt(12) != '4') return NONE;
         wantedAt = System.currentTimeMillis();
         Entry e = CACHE.get(uuid);
-        if ((e == null || System.currentTimeMillis() - e.at > KEEP_MS) && QUEUE.size() < 600 && !PENDING.contains(uuid)) QUEUE.add(uuid);
+        if ((e == null || e.stale(System.currentTimeMillis())) && QUEUE.size() < 600 && !PENDING.contains(uuid)) QUEUE.add(uuid);
         return e == null ? NONE : e.badge;
     }
 
@@ -111,19 +134,19 @@ public final class Presence {
         Game game = Hammer.game();
         long now = System.currentTimeMillis();
         boolean wanted = now - wantedAt < 10_000L;
-        if (c == null || c.api.isEmpty() || !(on() || wanted) || !game.inWorld() || game.singleplayer()) {
+        if (c == null || c.api.isEmpty() || !(on() || wanted || announcing()) || !game.inWorld() || game.alone()) {
             QUEUE.clear();
             return;
         }
         if (now < nextAt) return;
-        String me = on() && Modules.tabBadge.announce() ? game.playerUuid() : "";
+        String me = announcing() ? game.playerUuid() : "";
         boolean beat = !me.isEmpty() && now - lastBeat > BEAT_MS;
         if (QUEUE.isEmpty() && !beat) return;
         List<String> ask = new ArrayList<>();
         for (String id : QUEUE) {
             if (ask.size() >= BATCH) break;
             Entry known = CACHE.get(id);
-            if (id.matches("[0-9a-f]{32}") && (known == null || now - known.at > KEEP_MS)) ask.add(id);
+            if (id.matches("[0-9a-f]{32}") && (known == null || known.stale(now))) ask.add(id);
             else QUEUE.remove(id);
         }
         QUEUE.removeAll(ask);
@@ -132,15 +155,28 @@ public final class Presence {
         busy = true;
         try {
             if (http == null) http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
-            HttpRequest req = HttpRequest.newBuilder(URI.create(c.api + "/presence"))
-                    .timeout(Duration.ofSeconds(8)).header("Accept", "application/json").header("Content-Type", "application/json")
-                    .header("User-Agent", "HammerClient/" + Hammer.version()).PUT(HttpRequest.BodyPublishers.ofString(request(me, ask))).build();
-            http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).orTimeout(10, TimeUnit.SECONDS).whenComplete((res, err) -> {
+            // Off the game's thread: "I am playing" goes with the player's own launcher session (signing in when there
+            // is none yet) – the website then counts it however many players share this internet address.
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
                 try {
-                    if (err != null || res.statusCode() != 200) throw new IllegalStateException(err != null ? String.valueOf(err.getMessage()) : "HTTP " + res.statusCode());
+                    String session = "";
+                    if (!me.isEmpty()) {
+                        try {
+                            session = Friends.session();
+                        } catch (Exception e) {
+                            // no sign-in (an offline account) or no website: said without it, as before
+                        }
+                    }
+                    HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(c.api + "/presence"))
+                            .timeout(Duration.ofSeconds(8)).header("Accept", "application/json").header("Content-Type", "application/json")
+                            .header("User-Agent", "HammerClient/" + Hammer.version());
+                    if (!session.isEmpty()) b.header("X-Hammer-Session", session);
+                    HttpResponse<String> res = http.sendAsync(b.PUT(HttpRequest.BodyPublishers.ofString(request(me, ask))).build(), HttpResponse.BodyHandlers.ofString())
+                            .get(10, TimeUnit.SECONDS);
+                    if (res.statusCode() != 200) throw new IllegalStateException("HTTP " + res.statusCode());
                     accept(ask, res.body());
                     if (!me.isEmpty()) lastBeat = System.currentTimeMillis();
-                } catch (RuntimeException e) {
+                } catch (Exception e) {
                     nextAt = System.currentTimeMillis() + 60_000L; // the shop is unreachable: try again in a minute
                 } finally {
                     PENDING.removeAll(ask);
@@ -180,7 +216,9 @@ public final class Presence {
         for (String id : asked) {
             JsonElement v = players.get(id);
             String kind = v != null && v.isJsonPrimitive() ? v.getAsString() : "";
-            CACHE.put(id, new Entry("p".equals(kind) ? PLUS : "h".equals(kind) ? HAMMER : NONE, now));
+            int badge = "p".equals(kind) ? PLUS : "h".equals(kind) ? HAMMER : NONE;
+            Entry before = CACHE.get(id);
+            CACHE.put(id, new Entry(badge, now, badge != NONE ? 0 : before != null && before.badge == NONE ? before.misses + 1 : 0));
         }
     }
 

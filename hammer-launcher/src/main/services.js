@@ -623,7 +623,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // Hammer Client (custom menu, module panel, HUD) for supported Fabric versions.
       let clientActive = false;
       try {
-        shareCape().catch(() => null); // not awaited: the shop being slow or offline never holds the game back
+        // not awaited: the shop being slow or offline never holds the game back; said again now and then, so a look the
+        // website lost comes back by itself
+        shareCape({ atStart: true }).catch(() => null);
         const res = await syncClient(instance);
         clientActive = res.active;
         if (!res.active && res.reason === 'missing') emit('toast', { kind: 'warning', text: `Brak pliku Hammer Client dla Minecrafta ${instance.mcVersion} w launcherze – gra uruchomi się bez własnego menu.` });
@@ -1537,7 +1539,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * with the account's own Minecraft sign-in. One's own picture is never sent (only the player sees it).
    * { shared, note } – never throws.
    */
-  async function shareCape() {
+  /** How long a look the website has is trusted: a game started later says it again (the website may have lost it). */
+  const LOOK_RESEND_MS = 6 * 60 * 60_000;
+
+  /** atStart: a game is starting – the look is said again when the last time was LOOK_RESEND_MS ago or more. */
+  async function shareCape({ atStart = false } = {}) {
     lookToGames();
     const cape = wornCape();
     const sent = cape === CUSTOM_CAPE ? '' : cape;
@@ -1554,9 +1560,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         const look = wornCosmetics();
         const lookSent = wearsAny(look) ? JSON.stringify([look, st.until ?? 0]) : '';
         const before = cloud.state(mc);
-        if (before.capeSent !== sentKey || (before.lookSent ?? '') !== lookSent) {
+        const stale = atStart && now() - (before.sentAt ?? 0) >= LOOK_RESEND_MS;
+        if (stale || before.capeSent !== sentKey || (before.lookSent ?? '') !== lookSent) {
           await shop.putCape(code, sent || null, lookSent ? look : before.lookSent ? null : undefined, design || undefined);
-          cloud.remember(mc, { capeSent: sentKey, lookSent });
+          cloud.remember(mc, { capeSent: sentKey, lookSent, sentAt: now() });
         }
         return { shared: true, note: ownNote };
       }
@@ -1571,10 +1578,12 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       const look = wornCosmetics();
       const lookSent = wearsAny(look) ? JSON.stringify(look) : '';
       const before = cloud.state(mc);
+      const same = (before.capeSent ?? '') === sent && lookSent === (before.lookSent ?? '');
+      const stale = atStart && now() - (before.sentAt ?? 0) >= LOOK_RESEND_MS && Boolean(sent || lookSent);
       // (nothing was ever said and nothing is worn: nothing to say – the sign-in token stays on this computer)
-      if ((before.capeSent ?? '') === sent && lookSent === (before.lookSent ?? '')) return { shared: true, note: ownNote };
+      if (same && !stale) return { shared: true, note: ownNote };
       await shop.putFreeCape(auth.accessToken, sent || null, lookSent ? look : before.lookSent ? null : undefined);
-      cloud.remember(mc, { capeSent: sent, lookSent });
+      cloud.remember(mc, { capeSent: sent, lookSent, sentAt: now() });
       return { shared: true, note: ownNote };
     } catch (err) {
       return { shared: false, note: err?.offline ? 'Inni gracze zobaczą ją, gdy serwer Hammer Launcher będzie dostępny.' : String(err?.message ?? err) };

@@ -385,6 +385,29 @@ public final class FabricPlatform implements Platform, Game {
         return s;
     }
 
+    /**
+     * The account a player's cape, cosmetics, emotes and Tab badge are kept under: their own id – or, on a server
+     * without Microsoft sign-in, which makes the id up from the nickname, the Hammer Launcher account that nickname
+     * belongs to (asked in the background, see Accounts).
+     */
+    private static String account(java.util.UUID id, String name) {
+        return id.version() == 4 ? hex(id) : pl.hammershop.client.core.Accounts.of(hex(id), name);
+    }
+
+    private static String nameOf(com.mojang.authlib.GameProfile profile) {
+        //#if MC >= 1.21.9
+        return profile.name();
+        //#else
+        return profile.getName();
+        //#endif
+    }
+
+    /** Is this id the player's own – the account's, or the one the server made up for it? */
+    private static boolean own(java.util.UUID id) {
+        LocalPlayer me = player();
+        return id.equals(mc().getUser().getProfileId()) || me != null && id.equals(me.getUUID());
+    }
+
     private static final Component[] BADGES = new Component[3];
 
     /** The hammer (1) or the hammer with a + (2) of the player list: a glyph of our own font, followed by a small gap. */
@@ -410,11 +433,11 @@ public final class FabricPlatform implements Platform, Game {
         try {
             java.util.UUID id = profileId(info);
             if (id == null) return null;
-            boolean self = id.equals(mc().getUser().getProfileId());
+            boolean self = own(id);
             Component shown = name;
             var streamer = Hammer.streamer();
             if (streamer != null && streamer.hideNick()) shown = hideNick(name, streamer.alias());
-            int kind = Hammer.tabBadge(hex(id), self);
+            int kind = Hammer.tabBadge(self ? hex(id) : account(id, nameOf(info.getProfile())), self);
             if (kind != 1 && kind != 2) return shown == name ? null : shown;
             // An empty parent, so the name keeps its own colours and the badge its own font.
             return Component.empty().append(badge(kind)).append(shown);
@@ -583,7 +606,11 @@ public final class FabricPlatform implements Platform, Game {
     // ───────────── capes ─────────────
 
     private static final class CapeEntry {
-        final String uuid;
+        /** The account the look is asked under (see account) – on a server that made the id up, it changes once that is known. */
+        String uuid;
+        /** The id the server gave and the nickname – kept for a made-up id, which is looked up again (null for a real one). */
+        final java.util.UUID made;
+        final String name;
         Object skin;
         String cape;
         /** The skin with the cape – one per frame for a moving cape. */
@@ -592,8 +619,10 @@ public final class FabricPlatform implements Platform, Game {
         float flight;
         float flightAt = -1;
 
-        CapeEntry(String uuid) {
-            this.uuid = uuid;
+        CapeEntry(java.util.UUID id, String name) {
+            this.uuid = hex(id);
+            this.made = id.version() == 4 ? null : id;
+            this.name = name;
         }
     }
 
@@ -602,9 +631,10 @@ public final class FabricPlatform implements Platform, Game {
     private static CapeEntry entry(net.minecraft.client.player.AbstractClientPlayer player) {
         CapeEntry e = CAPES.get(player);
         if (e == null) {
-            e = new CapeEntry(player.getUUID().toString().replace("-", ""));
+            e = new CapeEntry(player.getUUID(), nameOf(player.getGameProfile()));
             CAPES.put(player, e);
         }
+        if (e.made != null) e.uuid = account(e.made, e.name);
         return e;
     }
 
@@ -865,26 +895,20 @@ public final class FabricPlatform implements Platform, Game {
         if (level == null || !ready || trailsFailed) return;
         try {
             long time = level.getGameTime();
+            long now = System.currentTimeMillis();
             net.minecraft.world.phys.Vec3 eye = camera() == null ? null : cameraPosition();
             for (net.minecraft.client.player.AbstractClientPlayer player : level.players()) {
                 if (player.isInvisible() || player.isSpectator() || player.isSleeping() || !player.isAlive()) continue;
                 if (eye != null && eye.distanceToSqr(player.getX(), player.getY(), player.getZ()) > TRAIL_RANGE_SQ) continue;
                 pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(entry(player).uuid, player == mc.player);
-                if (look == null || look.trail() == null) continue;
-                pl.hammershop.client.core.Trails.tick(pl.hammershop.client.core.Cosmetics.trail(look.trail()), time, player.getX(), player.getY(), player.getZ(), player.xo, player.zo, TRAIL_RANDOM,
-                        (type, x, y, z, color, size, vx, vy, vz) -> {
-                            net.minecraft.core.particles.ParticleOptions particle = trailParticle(type, color, size);
-                            if (particle == null) return;
-                            // Straight to the particle engine: level.addParticle drops every particle under the game's
-                            // "Cząsteczki: Minimalne" (the launcher's „Maks. FPS” preset) and a third under "Zmniejszone",
-                            // and the trail was picked to be seen – it is only a few specks a tick.
-                            spawningTrail = true;
-                            try {
-                                mc.particleEngine.createParticle(particle, x, y, z, vx, vy, vz);
-                            } finally {
-                                spawningTrail = false;
-                            }
-                        });
+                if (look != null && look.trail() != null) {
+                    pl.hammershop.client.core.Trails.tick(pl.hammershop.client.core.Cosmetics.trail(look.trail()), time, player.getX(), player.getY(), player.getZ(), player.xo, player.zo, TRAIL_RANDOM, SPAWN);
+                }
+                // the particles of an emote (notes from a guitar, confetti over a cheer …) – for everybody who plays one
+                pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
+                if (emote != null) {
+                    pl.hammershop.client.core.EmoteEffects.tick(emote.id(), emote.seconds(now), player.getX(), player.getY(), player.getZ(), player.yBodyRot, TRAIL_RANDOM, SPAWN);
+                }
             }
         } catch (RuntimeException e) {
             // a trail must never take the game down: they are switched off for this session instead
@@ -894,6 +918,22 @@ public final class FabricPlatform implements Platform, Game {
     }
 
 
+    /**
+     * Adds a trail's or an emote's particle. Straight to the particle engine: level.addParticle drops every particle
+     * under the game's "Cząsteczki: Minimalne" (the launcher's „Maks. FPS” preset) and a third under "Zmniejszone",
+     * and a trail was picked to be seen – it is only a few specks a tick.
+     */
+    private static final pl.hammershop.client.core.Trails.Spawner SPAWN = (type, x, y, z, color, size, vx, vy, vz) -> {
+        net.minecraft.core.particles.ParticleOptions particle = trailParticle(type, color, size);
+        if (particle == null) return;
+        spawningTrail = true;
+        try {
+            mc().particleEngine.createParticle(particle, x, y, z, vx, vy, vz);
+        } finally {
+            spawningTrail = false;
+        }
+    };
+
     private static net.minecraft.core.particles.ParticleOptions trailParticle(String type, int color, float size) {
         return switch (type) {
             case "end_rod" -> net.minecraft.core.particles.ParticleTypes.END_ROD;
@@ -901,6 +941,14 @@ public final class FabricPlatform implements Platform, Game {
             case "small_flame" -> net.minecraft.core.particles.ParticleTypes.SMALL_FLAME;
             case "heart" -> net.minecraft.core.particles.ParticleTypes.HEART;
             case "snowflake" -> net.minecraft.core.particles.ParticleTypes.SNOWFLAKE;
+            // the emotes' own (EmoteEffects)
+            case "note" -> net.minecraft.core.particles.ParticleTypes.NOTE;
+            case "crit" -> net.minecraft.core.particles.ParticleTypes.CRIT;
+            case "electric_spark" -> net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK;
+            case "falling_water" -> net.minecraft.core.particles.ParticleTypes.FALLING_WATER;
+            case "enchant" -> net.minecraft.core.particles.ParticleTypes.ENCHANT;
+            case "firework" -> net.minecraft.core.particles.ParticleTypes.FIREWORK;
+            case "white_ash" -> net.minecraft.core.particles.ParticleTypes.WHITE_ASH;
             //#if MC >= 1.21.3
             case "dust" -> new net.minecraft.core.particles.DustParticleOptions(color, size);
             //#else
@@ -914,6 +962,17 @@ public final class FabricPlatform implements Platform, Game {
 
     private static final float[] EMOTE = new float[pl.hammershop.client.core.Emotes.SIZE];
     private static boolean emoteFailed;
+
+    /**
+     * The emote a player plays as it is drawn, or null: another player who walks off shows none at once (they tell
+     * the website too, a moment later) – the pose, the prop and the particles all go by this.
+     */
+    public static pl.hammershop.client.core.Emotes.Playing emoteOf(net.minecraft.client.player.AbstractClientPlayer player) {
+        if (!ready || emoteFailed || player == null) return null;
+        boolean self = player == mc().player;
+        if (!self && Math.abs(player.getX() - player.xo) + Math.abs(player.getZ() - player.zo) > 0.06) return null;
+        return pl.hammershop.client.core.Emotes.of(self ? null : entry(player).uuid, self);
+    }
 
     /** After the player model was posed by the game (EmoteMixin): the emote of that player, if one plays, on top. */
     public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, int entityId) {
@@ -929,10 +988,8 @@ public final class FabricPlatform implements Platform, Game {
         //#endif
         if (ready && !emoteFailed) {
             try {
-                boolean self = player == mc().player;
-                // another player who walks off stops their emote at once (they tell the website too, a moment later)
-                boolean walking = !self && Math.abs(player.getX() - player.xo) + Math.abs(player.getZ() - player.zo) > 0.06;
-                if (!walking && pl.hammershop.client.core.Emotes.poseOf(self ? null : hex(player.getUUID()), self, EMOTE)) applyEmote(model, EMOTE);
+                pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
+                if (emote != null && pl.hammershop.client.core.Emotes.poseAt(emote, System.currentTimeMillis(), EMOTE)) applyEmote(model, EMOTE);
             } catch (RuntimeException e) {
                 emoteFailed = true;
                 Log.warn("Nie udało się pokazać emotki – wyłączam je do końca gry", e);
@@ -1893,6 +1950,12 @@ public final class FabricPlatform implements Platform, Game {
         return mc().getSingleplayerServer() != null;
     }
 
+    @Override
+    public boolean sharedWorld() {
+        var server = mc().getSingleplayerServer();
+        return server != null && server.isPublished();
+    }
+
     private static LocalPlayer player() {
         Minecraft mc = mc();
         return mc.level == null ? null : mc.player;
@@ -2167,7 +2230,8 @@ public final class FabricPlatform implements Platform, Game {
             List<String> out = new ArrayList<>();
             for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
                 java.util.UUID id = profileId(info);
-                if (id != null) out.add(hex(id));
+                // the player's own line is their account (the server may have made up another id)
+                if (id != null) out.add(own(id) ? playerUuid() : account(id, nameOf(info.getProfile())));
             }
             online = out;
         }
@@ -2183,7 +2247,7 @@ public final class FabricPlatform implements Platform, Game {
         for (net.minecraft.client.player.AbstractClientPlayer p : mc.level.players()) if (p != me && p.distanceToSqr(me) <= radius * radius) found.add(p);
         found.sort(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(me)));
         List<String> out = new ArrayList<>(found.size());
-        for (net.minecraft.client.player.AbstractClientPlayer p : found) out.add(hex(p.getUUID()));
+        for (net.minecraft.client.player.AbstractClientPlayer p : found) out.add(entry(p).uuid);
         return out;
     }
 

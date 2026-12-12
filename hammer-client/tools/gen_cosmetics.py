@@ -645,6 +645,90 @@ for _pid, _pet in PETS.items():
     ITEMS[_pid] = {'slot': 'pet', 'density': 1, **_pet}
 
 
+# Props some emotes hold (Hammer Client's EmoteEffects.prop): drawn only while that emote plays, never worn – the mod
+# gets them, the launcher does not. Bones: body (pivot from the neck, +x the player's left, +y down, -z forward) and the
+# arms (pivot at the shoulder, the hand 10 pixels down).
+def glove(side):
+    x = -3.5 if side == 'rightArm' else -1.5
+    return {'bone': side, 'pivot': [0, 0, 0], 'boxes': [
+        box((x, 7.5, -2.5), (5, 5, 5), 'glove'),
+        box((x + 0.25, 6.0, -2.25), (4.5, 1.5, 4.5), 'cuff'),
+    ]}
+
+
+PROPS = {
+    # an electric guitar held across the belly: the body by the right hand, the neck up to the left hand (the air
+    # guitar pose of Emotes.pose "guitar")
+    'guitar': {'slot': 'prop', 'density': 2, 'parts': [{'bone': 'body', 'pivot': [-1.5, 9.5, -4.0], 'rot': [12, 0, 70], 'boxes': [
+        box((-4, -1, -1), (8, 6, 2), 'gbody'),
+        box((-3, -4, -1), (6, 3, 2), 'gtop'),
+        box((-1, -15, -0.5), (2, 11, 1), 'gneck'),
+        box((-1.5, -18, -0.75), (3, 3, 1.5), 'ghead'),
+    ]}]},
+    # red boxing gloves with white cuffs on both hands
+    'gloves': {'slot': 'prop', 'density': 2, 'parts': [glove('rightArm'), glove('leftArm')]},
+}
+
+
+def paint_prop(iid, px, areas, k):
+    """Our own pixel art for the props: a cherry-red guitar with a pickguard, pickups and strings; red gloves."""
+    if iid == 'guitar':
+        red, red_l, red_d, black, white, chrome, wood, wood_d, fret = (200, 30, 40), (240, 80, 70), (120, 14, 24), (26, 22, 26), (236, 232, 222), (190, 196, 206), (92, 58, 36), (62, 38, 24), (214, 206, 190)
+
+        def burst(x, y, w, h):
+            # sunburst: light in the middle, dark at the rim, a black binding round the edge
+            if x == 0 or y == 0 or x == w - 1 or y == h - 1:
+                return black
+            r = math.hypot((x + 0.5) / w - 0.5, (y + 0.5) / h - 0.5) * 2
+            return lerp(red_l, red_d, min(1, r * 1.1))
+
+        def body_front(x, y, w, h):
+            c = burst(x, y, w, h)
+            mid = w // 2
+            if 3 <= y <= h - 4 and abs(x + 0.5 - mid) < 3.5 and y > h * 0.3:
+                c = white  # pickguard
+            if y in (round(h * 0.4), round(h * 0.62)) and abs(x + 0.5 - mid) < 3:
+                c = black  # pickups
+            if y == round(h * 0.82) and abs(x + 0.5 - mid) < 3:
+                c = chrome  # bridge
+            if x in (mid - 1, mid) and y < round(h * 0.82):
+                c = chrome  # strings
+            return c
+
+        def top_front(x, y, w, h):
+            c = burst(x, y + h // 2, w, h * 2)
+            if x in (w // 2 - 1, w // 2):
+                c = chrome
+            return c
+
+        def neck_front(x, y, w, h):
+            if y % 4 == 3:
+                return fret
+            return chrome if x in (1, w - 2) and w > 3 else wood_d
+
+        def head(x, y, w, h):
+            if x in (0, w - 1) and y % 2 == 1:
+                return chrome  # tuners
+            return black
+
+        paint_box(px, areas['gbody'], k, {'front': body_front, 'all': lambda x, y, w, h: red_d if 0 < x < w - 1 and 0 < y < h - 1 else black})
+        paint_box(px, areas['gtop'], k, {'front': top_front, 'all': lambda x, y, w, h: red_d if 0 < x < w - 1 else black})
+        paint_box(px, areas['gneck'], k, {'front': neck_front, 'all': lambda x, y, w, h: wood})
+        paint_box(px, areas['ghead'], k, {'all': head})
+    elif iid == 'gloves':
+        red, red_l, red_d, white, white_d, lace = (206, 32, 40), (246, 92, 86), (128, 16, 26), (244, 242, 236), (200, 196, 190), (180, 176, 170)
+
+        def leather(x, y, w, h):
+            # light from above and the front, a darker rim
+            c = lerp(red_l, red, min(1, (y + 0.5) / h * 1.6))
+            if x == 0 or x == w - 1 or y == h - 1:
+                c = red_d
+            return c
+
+        paint_box(px, areas['glove'], k, {'top': lambda x, y, w, h: red_l, 'bottom': lambda x, y, w, h: red_d, 'side': leather})
+        paint_box(px, areas['cuff'], k, {'all': lambda x, y, w, h: lace if x % 3 == 1 and y == h // 2 else (white_d if y == h - 1 else white)})
+
+
 def paint_pet(pid, px, areas, k, rnd):
     """The textures of the pets: our own pixel art – big eyes on the front face, light from above."""
     def solid(c):
@@ -905,51 +989,134 @@ def wing_mask_colours(mask, colour_at, border):
     return im
 
 
+def smooth_mask(w, h, shapes, k=8, cut=112):
+    """A wing outline drawn k times bigger and shrunk back: smooth curves instead of jagged polygon steps. shapes:
+    ('poly', [(fx, fy), …]) or ('ellipse', (fx0, fy0, fx1, fy1)) in fractions of the picture."""
+    big = Image.new('L', (w * k, h * k), 0)
+    d = ImageDraw.Draw(big)
+    for kind, pts in shapes:
+        if kind == 'poly':
+            d.polygon([(fx * w * k, fy * h * k) for fx, fy in pts], fill=255)
+        else:
+            fx0, fy0, fx1, fy1 = pts
+            d.ellipse((fx0 * w * k, fy0 * h * k, fx1 * w * k, fy1 * h * k), fill=255)
+    small = big.resize((w, h), Image.BOX)
+    return small.point(lambda v: 255 if v >= cut else 0)
+
+
+def edge_distance(mask):
+    """For every pixel inside the mask: how far (in pixels) the nearest pixel outside it is (the picture's top, right and
+    bottom border count as outside; the left one is the wing's root)."""
+    w, h = mask.size
+    m = mask.load()
+    # the left border is where the wing meets the body: not an edge
+    out = [(x, y) for y in range(-1, h + 1) for x in range(0, w + 1) if not (0 <= x < w and 0 <= y < h) or m[x, y] < 128]
+    dist = {}
+    for y in range(h):
+        for x in range(w):
+            if m[x, y] >= 128:
+                dist[x, y] = min(math.hypot(x - ox, y - oy) for ox, oy in out if abs(x - ox) <= 4 and abs(y - oy) <= 4) if any(
+                    abs(x - ox) <= 4 and abs(y - oy) <= 4 for ox, oy in out) else 5.0
+    return dist
+
+
 def butterfly_wing(w, h):
-    """A butterfly wing seen from behind, root on the left: a big upper lobe and a smaller lower one, blue to violet
-    with black veins and white spots along the edge."""
-    X = lambda f: f * (w - 1)  # noqa: E731
-    Y = lambda f: f * (h - 1)  # noqa: E731
-    mask = Image.new('L', (w, h), 0)
-    d = ImageDraw.Draw(mask)
-    d.polygon([(0, Y(0.3)), (X(0.3), Y(0.02)), (X(0.72), 0), (w - 1, Y(0.1)), (X(0.92), Y(0.42)), (X(0.55), Y(0.56)), (0, Y(0.5))], fill=255)
-    d.polygon([(0, Y(0.46)), (X(0.55), Y(0.52)), (X(0.74), Y(0.74)), (X(0.6), Y(0.96)), (X(0.3), Y(0.92)), (0, Y(0.66))], fill=255)
-    stops = [(0.0, (36, 22, 96)), (0.3, (52, 84, 220)), (0.55, (64, 170, 255)), (0.78, (150, 110, 255)), (0.92, (210, 120, 240))]
-
-    def colour(x, y):
-        r = math.hypot(x / w, (y - h * 0.48) / h * 1.2)
-        return palette(stops, r)
-
-    im = wing_mask_colours(mask, colour, (18, 12, 40))
+    """A butterfly wing seen from behind, root on the left: a big pointed forewing and a rounded hindwing that meet at
+    the body, shining blue (dark at the root, bright in the middle) inside a black border with white dots, thin veins
+    and a gloss on the forewing."""
+    mask = smooth_mask(w, h, [
+        # forewing: from the root up the leading edge to a rounded tip, down the outer edge and back to the body
+        ('poly', [(0, 0.34), (0.18, 0.2), (0.45, 0.08), (0.72, 0.0), (0.9, 0.0), (0.99, 0.07), (0.98, 0.22), (0.9, 0.38),
+                  (0.76, 0.5), (0.5, 0.56), (0.2, 0.56), (0, 0.54)]),
+        ('ellipse', (0.78, -0.02, 1.0, 0.2)),
+        # hindwing: rounded, a little tail at the bottom
+        ('poly', [(0, 0.5), (0.35, 0.5), (0.62, 0.56), (0.74, 0.68), (0.72, 0.82), (0.58, 0.94), (0.42, 1.0), (0.3, 0.96),
+                  (0.14, 0.84), (0, 0.72)]),
+        ('ellipse', (0.3, 0.52, 0.76, 0.96)),
+    ])
+    dist = edge_distance(mask)
+    root = (0.0, h * 0.53)
+    stops = [(0.0, (16, 20, 74)), (0.18, (30, 60, 190)), (0.42, (44, 142, 255)), (0.62, (110, 214, 255)), (0.8, (60, 120, 240)), (1.0, (40, 60, 180))]
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    px = im.load()
+    for (x, y), dd in dist.items():
+        r = min(1.0, math.hypot(x / w, (y - root[1]) / h * 1.15) / 1.05)
+        c = palette(stops, r)
+        # gloss: a light streak across the forewing
+        g = max(0.0, 1 - abs((x / w) * 0.9 - (1 - y / (h * 0.5)) * 0.55 - 0.18) * 7) if y < h * 0.5 else 0.0
+        c = lerp(c, (200, 240, 255), 0.45 * g)
+        outer = x > w * 0.2  # the black border runs round the outside, not along the body
+        if dd <= 1.0:
+            c = (10, 8, 26)
+        elif outer and dd <= 2.6:
+            c = (18, 14, 40)
+        px[x, y] = (*[int(round(v)) for v in c], 255)
     dr = ImageDraw.Draw(im)
-    root = (0, Y(0.48))
-    for tip in ((X(0.3), Y(0.06)), (X(0.66), Y(0.06)), (X(0.9), Y(0.2)), (X(0.8), Y(0.44)), (X(0.62), Y(0.8)), (X(0.4), Y(0.88))):
-        dr.line([root, tip], fill=(18, 12, 40, 255))
-    for fx, fy in ((0.86, 0.16), (0.76, 0.08), (0.88, 0.32), (0.56, 0.86), (0.66, 0.74)):
-        x, y = round(X(fx)), round(Y(fy))
-        if im.getpixel((x, y))[3]:
-            dr.rectangle((x - 1, y - 1, x, y), fill=(250, 250, 255, 255))
+    # veins from the root to the border, drawn only over the blue
+    for fx, fy in ((0.3, 0.12), (0.58, 0.05), (0.86, 0.1), (0.92, 0.3), (0.7, 0.48), (0.66, 0.72), (0.5, 0.9), (0.28, 0.88)):
+        steps = 40
+        for i in range(steps):
+            t = i / steps
+            x, y = round(root[0] + (fx * w - root[0]) * t), round(root[1] + (fy * h - root[1]) * t)
+            if (x, y) in dist and dist[x, y] > 2.6:
+                r, g, b, _ = px[x, y]
+                px[x, y] = (int(r * 0.45), int(g * 0.45), int(b * 0.6), 255)
+    # white dots in the black border
+    for fx, fy in ((0.94, 0.12), (0.88, 0.04), (0.74, 0.03), (0.95, 0.26), (0.86, 0.4), (0.72, 0.58), (0.7, 0.76), (0.6, 0.88), (0.46, 0.95)):
+        best = None
+        for (x, y), dd in dist.items():
+            if 1.0 < dd <= 2.6 and x > w * 0.2:
+                d2 = (x - fx * w) ** 2 + (y - fy * h) ** 2
+                if best is None or d2 < best[0]:
+                    best = (d2, x, y)
+        if best:
+            px[best[1], best[2]] = (250, 250, 255, 255)
     return im
 
 
 def ice_wing(w, h):
-    """A wing of ice crystals seen from behind, root on the left: sharp shards fanning out, pale blue with white edges."""
+    """A wing of ice seen from behind, root on the left: a frosted arm along the top covered in small crystal scales
+    and long crystal feathers hanging from it – each with a light and a shaded facet – longer towards the tip, so the
+    wing is one solid icy shape with sparkles on it."""
     X = lambda f: f * (w - 1)  # noqa: E731
     Y = lambda f: f * (h - 1)  # noqa: E731
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    root = (0, Y(0.28))
-    shards = [((X(0.98), Y(0.04)), 0.07), ((X(0.95), Y(0.3)), 0.08), ((X(0.82), Y(0.58)), 0.08), ((X(0.62), Y(0.84)), 0.07), ((X(0.36), Y(0.98)), 0.06), ((X(0.14), Y(0.82)), 0.05)]
-    cols = [(206, 242, 255), (168, 222, 252), (132, 198, 246), (176, 228, 255), (150, 210, 250), (196, 236, 255)]
-    for (tip, width), col in zip(reversed(shards), reversed(cols)):
-        ang = math.atan2(tip[1] - root[1], tip[0] - root[0])
-        nx, ny = -math.sin(ang) * width * w, math.cos(ang) * width * w
-        mid = (root[0] + (tip[0] - root[0]) * 0.55, root[1] + (tip[1] - root[1]) * 0.55)
-        poly = [root, (mid[0] + nx, mid[1] + ny), tip, (mid[0] - nx, mid[1] - ny)]
-        d.polygon(poly, fill=(*col, 255), outline=(78, 140, 206, 255))
-        d.line([(root[0] + 2, root[1]), (tip[0] - (tip[0] - root[0]) * 0.1, tip[1] - (tip[1] - root[1]) * 0.1)], fill=(246, 252, 255, 255))
-    # the arm: a frosted bar along the top
-    d.line([root, (X(0.5), Y(0.06)), (X(0.98), Y(0.04))], fill=(232, 248, 255, 255), width=2)
+    line, deep, mid, light, white = (52, 104, 176), (92, 156, 226), (150, 206, 250), (204, 236, 255), (246, 252, 255)
+    n = 9
+    for i in range(n - 1, -1, -1):
+        f = i / (n - 1)
+        x = X(0.06 + f * 0.8)
+        top = Y(0.2 - f * 0.08)
+        bottom = Y(0.56 + f * 0.43)
+        lean = 1.5 + f * 2.8
+        tip = (x + 0.6 + lean, bottom)
+        left, right = (x - 2.4, top), (x + 2.4, top)
+        knee_l, knee_r = (x - 1.6 + lean * 0.6, bottom - 6), (x + 2.2 + lean, bottom - 6)
+        centre_top = (x, top)
+        # the light facet on the body's side, the shaded one outside – a crystal, not a soft feather
+        d.polygon([left, centre_top, (x + lean * 0.75, bottom - 2), tip, knee_l], fill=(*(light if i % 2 else white), 255))
+        d.polygon([centre_top, right, knee_r, tip, (x + lean * 0.75, bottom - 2)], fill=(*(mid if i % 2 else light), 255))
+        d.line([left, knee_l, tip, knee_r, right], fill=(*line, 255))
+        d.line([(x + 0.4, top + 2), (x + lean * 0.7, bottom - 3)], fill=(*deep, 255))
+    # the arm: rises from the root to the wrist and falls to the tip, frosted, with rows of small crystal scales
+    arm = [(0, Y(0.28)), (X(0.25), Y(0.09)), (X(0.6), 0), (X(0.82), Y(0.03)), (w - 1, Y(0.11)), (X(0.86), Y(0.28)), (X(0.5), Y(0.32)), (X(0.2), Y(0.4)), (0, Y(0.46))]
+    d.polygon(arm, fill=(*mid, 255))
+    for row in range(3):
+        for j in range(9 - row * 2):
+            x = X(0.03 + j * 0.105 + row * 0.06)
+            y = Y(0.1 + row * 0.1) + abs(j - 5) * 0.6 - (j * 0.5 if row == 0 else 0)
+            d.polygon([(x + 2, y), (x + 4, y + 1.6), (x + 2, y + 3.4), (x, y + 1.6)], fill=(*(white if (j + row) % 2 else light), 255), outline=(*deep, 255))
+    d.line([(0, Y(0.28)), (X(0.25), Y(0.09)), (X(0.6), 0), (X(0.82), Y(0.03)), (w - 1, Y(0.11))], fill=(*white, 255))
+    # sparkles: a few white pixels with a light cross
+    px = im.load()
+    for fx, fy in ((0.36, 0.5), (0.62, 0.66), (0.84, 0.48), (0.5, 0.2), (0.78, 0.84)):
+        x, y = round(X(fx)), round(Y(fy))
+        if px[x, y][3]:
+            px[x, y] = (255, 255, 255, 255)
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if 0 <= x + dx < w and 0 <= y + dy < h and px[x + dx, y + dy][3]:
+                    px[x + dx, y + dy] = (*white, 255)
     return im
 
 
@@ -1075,6 +1242,8 @@ def paint_item(iid, item):
         f = faces(*a['uv'], a['size'], k)
         im.alpha_composite(pic, (round(f['front'][0]), round(f['front'][1])))
         im.alpha_composite(pic.transpose(Image.FLIP_LEFT_RIGHT), (round(f['back'][0]), round(f['back'][1])))
+    elif item['slot'] == 'prop':
+        paint_prop(iid, px, areas, k)
     elif item['slot'] == 'pet':
         paint_pet(iid, px, areas, k, rnd)
     elif item['slot'] == 'halo':
@@ -1345,14 +1514,16 @@ def main():
     os.makedirs(tex_dir, exist_ok=True)
     os.makedirs(ui_dir, exist_ok=True)
     mod_items, ui_items = [], []
-    for iid, item in ITEMS.items():
+    for iid, item in {**ITEMS, **PROPS}.items():
         tex, areas, tw, th = paint_item(iid, item)
         tex.save(os.path.join(tex_dir, iid + '.png'), optimize=True)
         parts = []
         for p in item['parts']:
             boxes = []
             for b in p['boxes']:
-                u, v = areas[b['tex']]['uv']
+                # the mod reads uv in model pixels and multiplies it by the density, like the box sizes
+                u, v = (c / item['density'] for c in areas[b['tex']]['uv'])
+                u, v = (int(c) if float(c).is_integer() else c for c in (u, v))
                 boxes.append({'origin': [round(c, 4) for c in b['origin']], 'size': b['size'], 'uv': [u, v], 'inflate': b['inflate'], 'mirror': b['mirror']})
             part = {'bone': p['bone'], 'pivot': p['pivot'], 'rot': p.get('rot', [0, 0, 0]), 'scale': p.get('scale', 1), 'anim': p.get('anim', ''), 'boxes': boxes}
             if p.get('parent', -1) >= 0:
@@ -1364,6 +1535,8 @@ def main():
             if item['move'] == 'fly':
                 entry['hover'] = item['hover']
         mod_items.append(entry)
+        if item['slot'] == 'prop':
+            continue  # an emote's prop: only the game needs it
         entry = {'id': iid, 'slot': item['slot'], 'name': item['name'], 'nameEn': item['nameEn']}
         if item['slot'] == 'hat':
             for view in ('front', 'back'):
@@ -1407,7 +1580,7 @@ def main():
     if MOD_ONLY:
         import shutil
         shutil.rmtree(ui_dir)
-    print(f'{len(ANIMATED)} moving capes ({FRAMES} frames, {FPS} fps), {len(ITEMS)} cosmetics, {len(TRAILS)} trails → mod' + ('' if MOD_ONLY else ' and launcher'))
+    print(f'{len(ANIMATED)} moving capes ({FRAMES} frames, {FPS} fps), {len(ITEMS)} cosmetics, {len(PROPS)} emote props, {len(TRAILS)} trails → mod' + ('' if MOD_ONLY else ' and launcher'))
 
     # the cape lists (still and moving) for the mod and the launcher
     sys.dont_write_bytecode = True  # the two generators import each other – no __pycache__ in the repository

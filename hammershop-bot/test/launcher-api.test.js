@@ -494,6 +494,18 @@ test('designed capes (Kreator peleryny, Hammer+): the code is stored and told to
   assert.deepEqual(set.body, { cape: 'design', design, cosmetics: { wings: 'angel', halo: true, haloStyle: 'halofrost', hat: null, pet: null } });
   assert.equal(webStore.capeDesignOf(mc), design);
   assert.deepEqual(await lookup(mc), { capes: { [mc]: 'hammer' }, looks: { [mc]: { cape: 'design', capeDesign: design, wings: 'angel', halo: true, haloStyle: 'halofrost' } } });
+  // Hammer Client 2.4–2.5 takes the cape from `looks` and draws none it does not know: it is told the still one there
+  // too – a design, and a moving cape newer than it; the moving ones it knows stay moving. 2.6+ gets everything.
+  const asClient = async (version, who) => (await call('GET', `/api/launcher/capes?uuids=${who}`, { headers: { 'user-agent': `HammerClient/${version}` } })).body;
+  assert.deepEqual(await asClient('2.5.2', mc), { capes: { [mc]: 'hammer' }, looks: { [mc]: { cape: 'hammer', wings: 'angel', halo: true, haloStyle: 'halofrost' } } });
+  assert.deepEqual((await asClient('2.6.0', mc)).looks[mc].cape, 'design');
+  assert.deepEqual((await asClient('2.10.1', mc)).looks[mc].capeDesign, design);
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'galaxy' } });
+  assert.deepEqual((await asClient('2.5.2', mc)).looks[mc].cape, 'royal');
+  assert.deepEqual((await asClient('2.7.2', mc)).looks[mc].cape, 'galaxy');
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'flame' } });
+  assert.deepEqual((await asClient('2.5.2', mc)).looks[mc].cape, 'flame');
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'design', design } });
   // a new design replaces the old one; another cape forgets it
   const other = 'stars-3b1f7a-ffd166-moon-ffd166-silver';
   await call('PUT', '/api/launcher/cape', { code, body: { cape: 'design', design: other } });
@@ -565,7 +577,8 @@ test('the per-IP limits of the website apply: too many calls in a minute → 429
   const rest = await Promise.all(Array.from({ length: 89 }, () => call('GET', '/api/launcher/health')));
   assert.ok(rest.every((r) => r.status === 200));
   isError(await call('GET', '/api/launcher/health'), 429, /Zwolnij trochę/);
-  isError(await call('GET', `/api/launcher/capes?uuids=${mc}`), 429, /Zwolnij trochę/);
+  // What Hammer Client asks while playing has its own limit (IN_GAME_LIMITS): the looks still come.
+  assert.equal((await call('GET', `/api/launcher/capes?uuids=${mc}`)).status, 200);
   // Somebody else is not affected.
   from = '10.99.99.99';
   assert.equal((await call('GET', '/api/launcher/health')).status, 200);

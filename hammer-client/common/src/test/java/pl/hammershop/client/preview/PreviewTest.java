@@ -265,6 +265,10 @@ class PreviewTest {
             assertEquals(1, Hammer.tabBadge(other, false));
             assertEquals(2, Hammer.tabBadge(plus, false));
             assertEquals(0, Hammer.tabBadge(nobody, false));
+            // "No badge" is asked again soon (a player who joins with us announces himself a moment later), less often while it stays so.
+            assertEquals(java.util.List.of(15_000L, 30_000L, 60_000L, 120_000L, 120_000L), java.util.stream.IntStream.range(0, 5).mapToObj(m -> pl.hammershop.client.core.Presence.keep(0, m)).toList());
+            assertEquals(120_000L, pl.hammershop.client.core.Presence.keep(1, 0));
+            assertEquals(120_000L, pl.hammershop.client.core.Presence.keep(2, 0));
             // Offline-mode ids (not version 4) and broken ids never get one.
             assertEquals(0, Hammer.tabBadge("11111111111131118111111111111111", false));
             assertEquals(0, Hammer.tabBadge("steve", false));
@@ -289,6 +293,65 @@ class PreviewTest {
             pl.hammershop.client.core.Presence.clear();
         }
         assertTrue(P != null);
+    }
+
+    @Test
+    void offlineServerPlayersAreFoundUnderTheirAccount() {
+        var A = pl.hammershop.client.core.Accounts.class;
+        var cfg = Hammer.config();
+        // A server without Microsoft sign-in makes the id up from the nickname (version 3).
+        String lampus = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Lampus".getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString().replace("-", "");
+        String nobody = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Nikt".getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString().replace("-", "");
+        String real = "44444444444444448444444444444444";
+        assertTrue(!pl.hammershop.client.core.Accounts.real(lampus) && pl.hammershop.client.core.Accounts.real(real));
+        pl.hammershop.client.core.Accounts.clear();
+        pl.hammershop.client.core.Presence.clear();
+        try {
+            // Without the website nothing is asked: the made-up id stays.
+            assertEquals(lampus, pl.hammershop.client.core.Accounts.of(lampus, "Lampus"));
+            cfg.api = "https://example.invalid/api/launcher";
+            // A real id is used as it is; a made-up one until the website has answered.
+            assertEquals(real, pl.hammershop.client.core.Accounts.of(real, "Lampus"));
+            assertEquals(lampus, pl.hammershop.client.core.Accounts.of(lampus, "Lampus"));
+            pl.hammershop.client.core.Accounts.accept(java.util.List.of("Lampus", "Nikt", "Zly"),
+                    "{\"accounts\":{\"Lampus\":\"44444444-4444-4444-8444-444444444444\",\"Zly\":\"33333333333333338333333333333333\"}}");
+            assertEquals(real, pl.hammershop.client.core.Accounts.of(lampus, "Lampus"));
+            assertEquals(nobody, pl.hammershop.client.core.Accounts.of(nobody, "Nikt"));
+            // only a real account is taken from the answer
+            assertEquals(lampus, pl.hammershop.client.core.Accounts.of(lampus, "Zly"));
+            // names that cannot be nicknames (an NPC's coloured name) are never asked about
+            assertEquals(lampus, pl.hammershop.client.core.Accounts.of(lampus, "\u00a7aSklep"));
+            assertEquals(lampus, pl.hammershop.client.core.Accounts.of(lampus, null));
+            // …and under the account the badge (and so the emotes) and the cosmetics are found
+            pl.hammershop.client.core.Presence.accept(java.util.List.of(real), "{\"players\":{\"" + real + "\":\"p\"}}");
+            assertEquals(2, Hammer.tabBadge(pl.hammershop.client.core.Accounts.of(lampus, "Lampus"), false));
+            assertEquals(0, Hammer.tabBadge(lampus, false));
+            // A broken answer changes nothing and is reported to the caller.
+            org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> pl.hammershop.client.core.Accounts.accept(java.util.List.of("Lampus"), "<html>502</html>"));
+            org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> pl.hammershop.client.core.Accounts.accept(java.util.List.of("Lampus"), "{\"players\":{}}"));
+            assertEquals(real, pl.hammershop.client.core.Accounts.of(lampus, "Lampus"));
+        } finally {
+            cfg.api = "";
+            pl.hammershop.client.core.Accounts.clear();
+            pl.hammershop.client.core.Presence.clear();
+        }
+        assertTrue(A != null);
+    }
+
+    @Test
+    void aWorldOpenedToFriendsIsNotPlayedAlone() {
+        boolean[] state = {false, false}; // singleplayer, opened to others
+        var game = (pl.hammershop.client.api.Game) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {pl.hammershop.client.api.Game.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "singleplayer" -> state[0];
+                    case "sharedWorld" -> state[1];
+                    default -> method.isDefault() ? java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args) : null;
+                });
+        assertTrue(!game.alone());
+        state[0] = true;
+        assertTrue(game.alone());
+        state[1] = true;
+        assertTrue(!game.alone());
     }
 
     @Test
@@ -632,8 +695,10 @@ class PreviewTest {
         var items = pl.hammershop.client.core.Cosmetics.items();
         assertEquals(java.util.List.of("angel", "dragon", "butterfly", "phoenix", "icewings", "halo", "halofrost", "halofire", "halorainbow", "halovoid",
                 "crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat", "cap", "flowercrown",
-                "fox", "babydragon", "ghost", "bee", "minihammer"), items.stream().map(i -> i.id).toList());
-        for (var item : items) assertFalse(Hammer.t("cosmetic." + item.id).startsWith("cosmetic."), item.id + " has a name in the game");
+                "fox", "babydragon", "ghost", "bee", "minihammer", "guitar", "gloves"), items.stream().map(i -> i.id).toList());
+        // the props of emotes are not worn (no slot of the look takes them), so they need no name
+        for (var item : items) if (!item.slot.equals("prop")) assertFalse(Hammer.t("cosmetic." + item.id).startsWith("cosmetic."), item.id + " has a name in the game");
+        for (String slot : new String[] {"wings", "halo", "hat", "pet"}) assertEquals(null, pl.hammershop.client.core.Cosmetics.valid(slot, "guitar"), "a prop is no " + slot);
         for (var item : items) {
             assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture()) != null, item.id + " has a texture");
             for (var part : item.parts) {
@@ -714,6 +779,98 @@ class PreviewTest {
         // the cape lists name the same moving capes
         String list = new String(getClass().getResourceAsStream("/assets/hammerclient/capes.json").readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         for (String id : new String[] {"flame", "sparks", "waves"}) assertTrue(list.contains("\"id\": \"" + id + "\""), id);
+    }
+
+    @Test
+    void emotePropsSitInTheHands() {
+        // the guitar hangs in front of the body, its neck out to the left; the gloves are on the ends of both arms
+        var guitar = pl.hammershop.client.core.Cosmetics.item("guitar");
+        assertEquals("prop", guitar.slot);
+        for (var part : guitar.parts) {
+            assertEquals(pl.hammershop.client.core.Cosmetics.Bone.BODY, part.bone);
+            float front = 9;
+            float left = -9;
+            for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) {
+                front = Math.min(front, part.quads[i + 2] + part.pz);
+                left = Math.max(left, part.quads[i] + part.px);
+            }
+            assertTrue(front < -2f / 16, "in front of the body (its front is at -2 pixels)");
+            assertTrue(left > 8f / 16, "the neck reaches out to the left");
+        }
+        var gloves = pl.hammershop.client.core.Cosmetics.item("gloves");
+        assertEquals("prop", gloves.slot);
+        assertEquals(java.util.List.of(pl.hammershop.client.core.Cosmetics.Bone.RIGHT_ARM, pl.hammershop.client.core.Cosmetics.Bone.LEFT_ARM), gloves.parts.stream().map(p -> p.bone).toList());
+        for (var part : gloves.parts) {
+            float top = 9, bottom = -9, minX = 9, maxX = -9;
+            for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) {
+                top = Math.min(top, part.quads[i + 1] + part.py);
+                bottom = Math.max(bottom, part.quads[i + 1] + part.py);
+                minX = Math.min(minX, part.quads[i] + part.px);
+                maxX = Math.max(maxX, part.quads[i] + part.px);
+            }
+            // the arm is 12 pixels long from the shoulder: the glove covers its last 6 and a bit past the hand
+            assertTrue(top > 5f / 16 && bottom > 12f / 16 && bottom < 13f / 16, part.bone + " on the hand");
+            float middle = (minX + maxX) / 2 * 16;
+            assertEquals(part.bone == pl.hammershop.client.core.Cosmetics.Bone.RIGHT_ARM ? -1f : 1f, middle, 0.01f, part.bone + " round the arm");
+        }
+        // which emote holds what, and only while the arms are there
+        assertEquals("guitar", pl.hammershop.client.core.EmoteEffects.prop("guitar"));
+        assertEquals("gloves", pl.hammershop.client.core.EmoteEffects.prop("boxing"));
+        assertEquals(null, pl.hammershop.client.core.EmoteEffects.prop("wave"));
+        assertEquals(null, pl.hammershop.client.core.EmoteEffects.prop(null));
+        assertFalse(pl.hammershop.client.core.EmoteEffects.holding("guitar", 0.05f), "the arms are on their way");
+        assertTrue(pl.hammershop.client.core.EmoteEffects.holding("guitar", 2f));
+        assertFalse(pl.hammershop.client.core.EmoteEffects.holding("guitar", 3.95f), "put away just before the end");
+        assertFalse(pl.hammershop.client.core.EmoteEffects.holding("wave", 1f));
+    }
+
+    @Test
+    void emoteEffectsSpawnTheirParticles() {
+        // a whole emote, tick by tick: which particles come out, and where
+        record Spawned(String type, double x, double y, double z, int color, double vx) {
+        }
+        java.util.function.BiFunction<String, Float, java.util.List<Spawned>> run = (emote, yaw) -> {
+            var out = new java.util.ArrayList<Spawned>();
+            var rnd = new java.util.Random(7);
+            for (int tick = 0; tick * 0.05f <= pl.hammershop.client.core.Emotes.length(emote) / 1000f; tick++) {
+                pl.hammershop.client.core.EmoteEffects.tick(emote, tick * 0.05f, 100, 64, -20, yaw, rnd,
+                        (type, x, y, z, color, size, vx, vy, vz) -> out.add(new Spawned(type, x, y, z, color, vx)));
+            }
+            return out;
+        };
+        var guitar = run.apply("guitar", 0f);
+        var notes = guitar.stream().filter(s -> s.type.equals("note")).toList();
+        assertTrue(notes.size() >= 15, "notes from the guitar: " + notes.size());
+        assertTrue(guitar.stream().allMatch(s -> s.type.equals("note") || s.type.equals("dust")), "notes and sparkles");
+        assertTrue(notes.stream().allMatch(s -> s.vx >= 0 && s.vx <= 1), "a note's colour is 0–1");
+        assertTrue(notes.stream().map(s -> s.vx).distinct().count() > 5, "the notes change colour");
+        // facing +z (yaw 0): in front is +z, the player's right is -x
+        assertTrue(guitar.stream().allMatch(s -> s.z > -20 + 0.4 && Math.abs(s.x - 100) < 0.5 && s.y > 64.8), "in front of the player, from the strings");
+        assertTrue(notes.stream().anyMatch(s -> s.x < 100) && notes.stream().anyMatch(s -> s.x > 100), "a little apart");
+        var turned = run.apply("guitar", 90f);
+        assertTrue(turned.stream().allMatch(s -> s.x < 100 - 0.4), "facing -x (yaw 90) the notes are at -x");
+
+        var cheer = run.apply("cheer", 0f);
+        assertTrue(cheer.stream().filter(s -> s.type.equals("firework")).count() == 8, "one burst of sparks");
+        var confetti = cheer.stream().filter(s -> s.type.equals("dust")).toList();
+        assertTrue(confetti.size() > 60 && confetti.stream().map(Spawned::color).distinct().count() >= 5, "colourful confetti");
+        assertTrue(confetti.stream().allMatch(s -> s.y > 64 + 1.8), "over the head");
+
+        var boxing = run.apply("boxing", 0f);
+        assertTrue(boxing.stream().allMatch(s -> s.type.equals("crit")) && boxing.size() >= 5 * 6, "a hit at the end of each punch: " + boxing.size());
+        assertTrue(run.apply("clap", 0f).stream().filter(s -> s.type.equals("crit")).count() >= 4 * 5, "a flash at each clap");
+        assertTrue(run.apply("cry", 0f).stream().allMatch(s -> s.type.equals("falling_water")));
+        assertTrue(run.apply("robot", 0f).stream().anyMatch(s -> s.type.equals("electric_spark")) && run.apply("robot", 0f).stream().anyMatch(s -> s.type.equals("dust")));
+        assertTrue(run.apply("think", 0f).stream().allMatch(s -> s.type.equals("enchant")));
+        assertTrue(run.apply("chicken", 0f).stream().anyMatch(s -> s.type.equals("white_ash")));
+        var dance = run.apply("dance", 0f);
+        assertTrue(dance.stream().anyMatch(s -> s.type.equals("note")) && dance.stream().anyMatch(s -> s.type.equals("dust")));
+        // the quiet ones stay quiet, and nothing comes after the end
+        for (String id : new String[] {"nod", "headshake", "shrug", "wave", "bow"}) assertTrue(run.apply(id, 0f).isEmpty(), id);
+        var none = new java.util.ArrayList<String>();
+        pl.hammershop.client.core.EmoteEffects.tick("guitar", 4.5f, 0, 0, 0, 0, new java.util.Random(), (type, x, y, z, color, size, vx, vy, vz) -> none.add(type));
+        pl.hammershop.client.core.EmoteEffects.tick(null, 1f, 0, 0, 0, 0, new java.util.Random(), (type, x, y, z, color, size, vx, vy, vz) -> none.add(type));
+        assertTrue(none.isEmpty());
     }
 
     @Test

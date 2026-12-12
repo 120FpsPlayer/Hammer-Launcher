@@ -13,6 +13,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
 import org.joml.Matrix4f;
 import pl.hammershop.client.core.Cosmetics;
+import pl.hammershop.client.core.EmoteEffects;
+import pl.hammershop.client.core.Emotes;
 import pl.hammershop.client.core.Log;
 
 import java.util.HashMap;
@@ -37,7 +39,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 
 /**
  * Dodatki (Hammer+) on the player model: wings on the back, a halo above the head and a hat on it (the pet goes its
- * own way through the world: {@link PetRenderer}). A layer of the player renderer like the cape, so everything follows
+ * own way through the world: {@link PetRenderer}), and the prop of an emote that plays (a guitar, boxing gloves on the
+ * hands: {@link EmoteEffects}). A layer of the player renderer like the cape, so everything follows
  * the bones – sneaking, looking up and down, the inventory preview. Not drawn for invisible players (and the game draws no player layers in first person or for spectators);
  * the hat stays off while a helmet is worn, the wings while an elytra is. The boxes come ready from {@link Cosmetics};
  * each frame only moves them (one matrix per part) and writes their vertices – no textures or buffers are made here.
@@ -96,16 +99,22 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     //#endif
         if (player == null || failed) return;
         try {
-            FabricPlatform.Worn worn = FabricPlatform.worn(player, ticks);
-            if (worn == null) return;
-            Cosmetics.Look look = worn.look();
             HumanoidModel<?> model = getParentModel();
-            if (look.wings() != null && !player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) item(pose, out, light, model, Cosmetics.item(look.wings()), ticks, worn.flight(), 0);
-            Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(look.hat()) : null;
-            if (hat != null) item(pose, out, light, model, hat, ticks, 0, 0);
-            // the halo floats above the hat
-            Cosmetics.Item halo = Cosmetics.item(look.halo());
-            if (halo != null) item(pose, out, light, model, halo, ticks, 0, Cosmetics.haloLift(halo, hat));
+            FabricPlatform.Worn worn = FabricPlatform.worn(player, ticks);
+            if (worn != null) {
+                Cosmetics.Look look = worn.look();
+                if (look.wings() != null && !player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) item(pose, out, light, model, Cosmetics.item(look.wings()), ticks, worn.flight(), 0);
+                Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(look.hat()) : null;
+                if (hat != null) item(pose, out, light, model, hat, ticks, 0, 0);
+                // the halo floats above the hat
+                Cosmetics.Item halo = Cosmetics.item(look.halo());
+                if (halo != null) item(pose, out, light, model, halo, ticks, 0, Cosmetics.haloLift(halo, hat));
+            }
+            // the prop of an emote (a guitar, boxing gloves) – for everybody who plays it, Hammer+ cosmetics or not
+            Emotes.Playing emote = FabricPlatform.emoteOf(player);
+            if (emote != null && EmoteEffects.holding(emote.id(), emote.seconds(System.currentTimeMillis()))) {
+                item(pose, out, light, model, Cosmetics.item(EmoteEffects.prop(emote.id())), ticks, 0, 0);
+            }
         } catch (RuntimeException e) {
             // a cosmetic must never take the game down: they are switched off for this session instead
             failed = true;
@@ -123,8 +132,14 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         int l = item.glow ? FULL_BRIGHT : light;
         for (Cosmetics.Part part : item.parts) {
             pose.pushPose();
-            if (part.bone == Cosmetics.Bone.HEAD) model.head.translateAndRotate(pose);
-            else if (part.bone == Cosmetics.Bone.BODY) model.body.translateAndRotate(pose);
+            switch (part.bone) {
+                case HEAD -> model.head.translateAndRotate(pose);
+                case BODY -> model.body.translateAndRotate(pose);
+                case RIGHT_ARM -> model.rightArm.translateAndRotate(pose);
+                case LEFT_ARM -> model.leftArm.translateAndRotate(pose);
+                default -> {
+                }
+            }
             Cosmetics.animate(part, ticks, flight, MOVE);
             TURN.identity().translate(part.px + MOVE[0], part.py + MOVE[1] + lift, part.pz + MOVE[2]).rotateZYX(MOVE[5], MOVE[4], MOVE[3]);
             pose.mulPose(TURN);

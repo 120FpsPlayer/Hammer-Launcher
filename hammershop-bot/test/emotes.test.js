@@ -278,11 +278,11 @@ test('GET emotes: an emote is shown for 10 seconds after it started, then forgot
   assert.equal((await call('HEAD', `/api/launcher/emotes?uuids=${a.mc}`)).status, 200);
 });
 
-test('GET emotes: Hammer Client asks every second – 300 a minute per address, outside the general launcher limit', async () => {
+test('GET emotes: Hammer Client asks every second – 900 a minute per address (players near each other behind one address), outside the general launcher limit', async () => {
   reset();
   const a = player();
   assert.equal((await a.emote('dab')).status, 200);
-  const asks = await Promise.all(Array.from({ length: 300 }, () => emotes(a.mc)));
+  const asks = await Promise.all(Array.from({ length: 900 }, () => emotes(a.mc)));
   assert.ok(asks.every((r) => r.status === 200 && r.body.emotes[a.mc]?.emote === 'dab'));
   isError(await emotes(a.mc), 429, /Zwolnij trochę/);
   // The launcher's other calls from the same home still work (the general 120 a minute is untouched).

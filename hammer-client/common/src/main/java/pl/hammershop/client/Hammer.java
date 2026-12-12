@@ -130,6 +130,7 @@ public final class Hammer {
         STATS.tick(platform);
         // a look picked in the launcher while playing (a trail, wings, a cape …) shows up within two seconds
         if (config != null && ++lookTicks % 40 == 0) config.reloadLook();
+        pl.hammershop.client.core.Accounts.tick();
         Capes.tick();
         Presence.tick();
         pl.hammershop.client.core.Friends.tick();

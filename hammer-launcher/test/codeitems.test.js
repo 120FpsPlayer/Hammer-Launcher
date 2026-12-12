@@ -195,3 +195,50 @@ test('services without Hammer+: a code gives the cape and the crown – worn, to
   await s.codes.refresh();
   assert.equal(s.plus.capes().selected, 'item/a1b2c3d4e5000111');
 });
+
+test('a game started six hours or more after the look was last told to the shop tells it again (the website may have lost it)', async () => {
+  const shop = fakeShop();
+  const root = tmpDir();
+  const account = { id: MC, name: 'Gracz', addedAt: 1 };
+  const clientDir = tmpDir('hc');
+  fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '2.7.2', jars: [{ file: 'hammer-client-1.21.1.jar', minecraft: ['1.21.1'] }] }));
+  fs.writeFileSync(path.join(clientDir, 'hammer-client-1.21.1.jar'), 'jar');
+  let child = null;
+  let clock = Date.UTC(2026, 11, 12, 12);
+  const s = createServices({
+    root,
+    config: { brand: 'HammerShop', website: 'https://hammershop.pl', server: { address: '' } },
+    accounts: { list: () => [account], launchAuth: async () => ({ id: MC, name: 'Gracz', accessToken: 'mc-token' }) },
+    fetchFn: shop.fetch,
+    emit: () => {},
+    clientDir,
+    now: () => clock,
+    prepareFn: async () => ({ versionId: 'fabric-loader-0.16.10-1.21.1', javaPath: '/java/bin/java', javaMajor: 21 }),
+    launchFn: async () => (child = fakeChild()),
+  });
+  s.settings.set({ selectedAccount: MC });
+  await s.codes.redeem('KORONA');
+  await s.codes.wear(CROWN.id);
+  const puts = () => shop.calls.filter((c) => c.path === '/api/launcher/cape').length;
+  const told = puts();
+  assert.ok(told >= 1);
+  const instance = s.instances.create({ name: 'Hammer', mcVersion: '1.21.1', loader: 'fabric' });
+  fs.writeFileSync(path.join(instance.dir, 'mods', 'fabric-api-0.110.jar'), 'api');
+  const play = async () => {
+    await s.launch(instance.id);
+    await new Promise((r) => setTimeout(r, 30)); // the look goes out beside the start, not awaited
+    child.emit('exit', 0, null);
+    await s.afterSessions();
+  };
+  // Told a moment ago: a game now says nothing new.
+  await play();
+  assert.equal(puts(), told);
+  // Six hours later the same look is told once more – the website may have lost it – and then not again for a while.
+  clock += 6 * 60 * 60_000;
+  await play();
+  assert.equal(puts(), told + 1);
+  assert.deepEqual(shop.calls.filter((c) => c.path === '/api/launcher/cape').at(-1).body.cosmetics.hat, 'crown');
+  clock += 60_000;
+  await play();
+  assert.equal(puts(), told + 1);
+});

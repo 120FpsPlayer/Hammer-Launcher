@@ -23,6 +23,31 @@ AI panel („Jarvis”) begins with nothing else.
   wings, a hat, a pet, a cape, Hammer+ pasted or removed) shows up in that game within two seconds, no restart – the
   launcher writes the running game's `hammerclient-launcher.json` again (`services.lookToGames`,
   `hammerclient.rewriteLauncherFile`) and Hammer Client 2.7.2 reads the look from it again (`Config.reloadLook`).
+  Also in 1.0.7 (Lampus's question, 12 December: „on nie widzi moich kosmetyków ani emotek”, and „nie których nie widać
+  znaczka młotka w tabie”): on a **non-premium (offline-mode) server** a player gets a made-up id (version 3), so their
+  cape, cosmetics, emotes and the H / H+ badge were never found – Hammer Client 2.7.2 asks the bot which account the
+  nickname has (`core/Accounts`, `GET /api/launcher/accounts?names=`) and looks them up under it (`FabricPlatform.account`
+  at every boundary: looks, pets, emotes, Tab, the players-online HUD; checked live on 1.21.8 and 1.21.11 against an
+  offline server with a second player – 2.7.1 showed nothing, 2.7.2 everything); a world opened to friends (LAN,
+  „Graj ze znajomymi”) now sends and shows emotes and badges (`Game.sharedWorld` / `alone`); the Tab badge module
+  switched off no longer hides one's emotes from others (`Presence.announcing`); „I am playing” goes with the launcher
+  session, so the bot counts it past its 8-per-address limit (`announce` `proven` – mobile networks give hundreds of
+  players one IPv4); the launcher tells the bot the look again at a game start once six hours have passed
+  (`shareCape({ atStart })` – a look the bot lost comes back). Bot side (after „Wdróż”, also for older clients): the
+  `accounts` route, an emote started counts as „playing”, capes / presence / accounts / emotes have their own larger
+  per-address limits (`IN_GAME_LIMITS`), and Hammer Client older than 2.6 gets a still cape it can draw for a design,
+  an item cape or a newer moving cape (`clientBefore26`). A player who joins after us gets their badge within 15–30 s
+  (a „no badge” answer is asked again after 15 s, 30 s, 1 min, then every 2 min – `Presence.keep`). Checked live with
+  five players on 26.4, 1.21.1, 1.21.8, 1.21.11 and 26.3 in one offline-mode world (a 26.2 server with ViaVersion +
+  ViaBackwards – ViaFabric does not load on a 26.4 server): everyone saw everyone's cosmetics, emotes and badges.
+  Also in 2.7.2 (the owner, 12 December: „te skrzydła się zjebały”, „emotki mają gitarę, specjalne efekty?”): the
+  „Motyle” and „Lodowe” wings drawn anew (a real butterfly forewing + hindwing; nine icy crystal feathers like the
+  angel's – `gen_cosmetics.py` `butterfly_wing` / `ice_wing`, smooth edges from `smooth_mask`); **emote props and
+  effects** – a guitar in the hands during „Gitara”, boxing gloves during „Boks” (items of the slot `prop` in the mod's
+  `cosmetics.json` on the arm bones `rightArm` / `leftArm`, never in the launcher's list), notes from the guitar and
+  over a dance, fireworks + confetti over a cheer, tears, robot sparks, hits on claps / punches / kicks, enchanting
+  letters while thinking, feathers for the chicken (`core/EmoteEffects`; same on every version, nothing new on the
+  network). The generator now writes `uv` in model pixels (÷ density) as the mod reads it.
   **In 1.0.6** (the owner's bug list, 11 December): „Tryb laptopa” switched off during a game now gives the player's graphics
   back when that game closes (and the next start checks it once more – `laptop.js` `restored`); Hammer+ trails much
   more visible (Hammer Client 2.7.1: more and bigger specks along the whole step, a soft glow at the feet when

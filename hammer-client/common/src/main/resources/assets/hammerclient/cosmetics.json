@@ -5692,6 +5692,225 @@
    ],
    "move": "fly",
    "hover": 1.45
+  },
+  {
+   "id": "guitar",
+   "slot": "prop",
+   "texture": [
+    64,
+    64
+   ],
+   "density": 2,
+   "glow": false,
+   "parts": [
+    {
+     "bone": "body",
+     "pivot": [
+      -1.5,
+      9.5,
+      -4.0
+     ],
+     "rot": [
+      12,
+      0,
+      70
+     ],
+     "scale": 1,
+     "anim": "",
+     "boxes": [
+      {
+       "origin": [
+        -4,
+        -1,
+        -1
+       ],
+       "size": [
+        8,
+        6,
+        2
+       ],
+       "uv": [
+        6.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -3,
+        -4,
+        -1
+       ],
+       "size": [
+        6,
+        3,
+        2
+       ],
+       "uv": [
+        0,
+        12.5
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -1,
+        -15,
+        -0.5
+       ],
+       "size": [
+        2,
+        11,
+        1
+       ],
+       "uv": [
+        0,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -1.5,
+        -18,
+        -0.75
+       ],
+       "size": [
+        3,
+        3,
+        1.5
+       ],
+       "uv": [
+        16.5,
+        12.5
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gloves",
+   "slot": "prop",
+   "texture": [
+    64,
+    64
+   ],
+   "density": 2,
+   "glow": false,
+   "parts": [
+    {
+     "bone": "rightArm",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "",
+     "boxes": [
+      {
+       "origin": [
+        -3.5,
+        7.5,
+        -2.5
+       ],
+       "size": [
+        5,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -3.25,
+        6.0,
+        -2.25
+       ],
+       "size": [
+        4.5,
+        1.5,
+        4.5
+       ],
+       "uv": [
+        0,
+        10.5
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ]
+    },
+    {
+     "bone": "leftArm",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "",
+     "boxes": [
+      {
+       "origin": [
+        -1.5,
+        7.5,
+        -2.5
+       ],
+       "size": [
+        5,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -1.25,
+        6.0,
+        -2.25
+       ],
+       "size": [
+        4.5,
+        1.5,
+        4.5
+       ],
+       "uv": [
+        0,
+        10.5
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ]
+    }
+   ]
   }
  ],
  "trails": [

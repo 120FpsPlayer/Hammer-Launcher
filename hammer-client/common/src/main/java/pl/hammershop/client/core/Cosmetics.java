@@ -52,7 +52,8 @@ public final class Cosmetics {
     }
 
     /** Where a part hangs: on the player's head or body, or in a pet's own frame (a pet goes its own way). */
-    public enum Bone { HEAD, BODY, PET }
+    /** Where a part hangs: the head, the body, a pet's root – or an arm (the props some emotes hold, {@link EmoteEffects#prop}). */
+    public enum Bone { HEAD, BODY, PET, RIGHT_ARM, LEFT_ARM }
 
     public enum Anim {
         NONE, FLAP_LEFT, FLAP_RIGHT, BOB,
@@ -544,6 +545,8 @@ public final class Cosmetics {
         Bone bone = switch (o.get("bone").getAsString()) {
             case "head" -> Bone.HEAD;
             case "pet" -> Bone.PET;
+            case "rightArm" -> Bone.RIGHT_ARM;
+            case "leftArm" -> Bone.LEFT_ARM;
             default -> Bone.BODY;
         };
         int parent = o.has("parent") ? o.get("parent").getAsInt() : -1;

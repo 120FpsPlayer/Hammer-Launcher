@@ -88,6 +88,19 @@ public interface Game {
 
     boolean singleplayer();
 
+    /**
+     * A singleplayer world opened to other players (Open to LAN, „Graj ze znajomymi”): they are in it, so the player
+     * list, the emotes and the badges work as on a server.
+     */
+    default boolean sharedWorld() {
+        return false;
+    }
+
+    /** Alone in a singleplayer world nobody else can join: nothing to tell other players or to ask about them. */
+    default boolean alone() {
+        return singleplayer() && !sharedWorld();
+    }
+
     /** The player's account id as 32 hex digits, or "" when unknown. */
     String playerUuid();
 
