@@ -1101,7 +1101,7 @@
     renderJournal($('journal'), ((live.activity && live.activity.items) || []).filter((i) => !journalSource || i.source === journalSource));
   }
   const SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
-  const AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', roadmap: 'plany', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit' };
+  const AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit' };
   let journalSource = '';
   function renderJournal(list, items, short) {
     if (!list) return;

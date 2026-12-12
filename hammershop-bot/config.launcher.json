@@ -242,7 +242,7 @@
           " co nowego .{0,20}({launcher}|{client})"
         ],
         "not": "{othergame}|(?<![a-z])serwer[a-z]*|(?<![a-z])(windows|windowsa|sterownik[a-z]*|java|javy)(?![a-z])",
-        "text": "📋 Nad czym teraz pracujemy i co wejdzie do następnej wersji, zobaczysz na {#roadmap}. Każdą nową wersję ogłaszamy na {#updates}."
+        "text": "📋 Każdą nową wersję z listą zmian ogłaszamy na {#updates}, a nowości widać też na {#news} i w launcherze."
       },
       {
         "id": "download",

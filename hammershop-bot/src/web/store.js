@@ -116,7 +116,6 @@ function load() {
     if (Array.isArray(raw.announcements)) state.announcements = raw.announcements; // the panel's „Ogłoszenia” – see its block below
     if (Array.isArray(raw.messages)) state.messages = raw.messages; // the contact form's messages – see their block below
     if (raw.status && typeof raw.status === 'object') state.status = raw.status; // „Status usług” – see its block below
-    if (Array.isArray(raw.roadmap?.items)) state.roadmap = raw.roadmap; // the panel's „Plany” – see its block below
     if (raw.codes && typeof raw.codes === 'object') state.codes = raw.codes; // „Kody” – promo codes and items on a code (src/web/codes.js)
     if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
     if (raw.premiere && typeof raw.premiere === 'object') state.premiere = raw.premiere; // „Premiera” – see getPremiere
@@ -823,7 +822,7 @@ function backupBeforeStart(now = Date.now()) {
  * the orders, „Zaproś znajomego” (links, who referred whom, rewards, balances), the contact form's messages, the
  * Hammer+ cloud copies, the capes and cosmetics, the launcher's community (friends, the FPS ranking, bug reports, the
  * gallery and its pictures' entries, the profiles' links, play time and the screenshot contests), and every account and session (everybody signs in again – the owner too). What the owner set up stays: news, the alert bar, the releases and their files, the Hammer+ price list, the
- * roadmap, the announcements' history. Written to the disk at once. → how many of each there were.
+ * announcements' history. Written to the disk at once. → how many of each there were.
  */
 function startOver() {
   const count = (map) => Object.keys(map ?? {}).length;
@@ -912,21 +911,6 @@ function removeMessage(id) {
   return item;
 }
 Object.assign(module.exports, { MAX_MESSAGES, messageList, getMessage, unreadMessages, addMessage, updateMessage, removeMessage });
-
-// ── The admin panel's „Plany” tab: the #🗺️ plany card on the Hammer Launcher server (src/lib/roadmap.js) ──
-/*
- * roadmap = { items [{ id, section ('now'|'next'|'later'|'done'), title, note, at, by (Discord user ID) }] – in the
- *             card's order, updatedAt (ms), by (who changed it last) } – the key is there once somebody saved anything
- */
-const roadmap = () => state.roadmap ?? { items: [], updatedAt: null, by: null };
-/** The whole list at once (the panel works out the order) → the new roadmap. */
-function setRoadmap(items, by) {
-  state.roadmap = { items, updatedAt: Date.now(), by: by ?? null };
-  save();
-  return state.roadmap;
-}
-const roadmapId = () => newId('plan');
-Object.assign(module.exports, { roadmap, setRoadmap, roadmapId });
 
 // ── „Kody”: promo / creator codes for Hammer+ and items on a code – the rules live in src/web/codes.js ──
 /* codes = { promos [ … ], items [ … ] } – the key is there once somebody made a code: reading never adds it (create) */

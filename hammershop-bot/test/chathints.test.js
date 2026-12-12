@@ -142,7 +142,7 @@ test('the hint: a reply to the question that pings nobody, with the right channe
   assert.match(textOf((await ask('chat', FRIEND, 'jak wgrac mody?')).hint.body), new RegExp(`zakładce \\*\\*Mody\\*\\*[\\s\\S]*${mention('faq')}`));
   assert.match(textOf((await ask('chat', FRIEND, 'mam tylko 20 fps w grze, jak zwiekszyc?')).hint.body), /\*\*Optymalizacja\*\*/);
   assert.match(textOf((await ask('chat', FRIEND, 'czy moge grac bez premium?')).hint.body), new RegExp(`kontem Microsoft[\\s\\S]*${mention('faq')}`));
-  assert.match(textOf((await ask('chat', FRIEND, 'kiedy update?')).hint.body), new RegExp(`${mention('roadmap')}[\\s\\S]*${mention('updates')}`));
+  assert.match(textOf((await ask('chat', FRIEND, 'kiedy update?')).hint.body), new RegExp(`${mention('updates')}[\\s\\S]*${mention('news')}`));
 });
 
 test('not spammy: once per person per topic per 30 minutes, once per channel per topic per 2 minutes', async () => {

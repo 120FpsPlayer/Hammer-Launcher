@@ -152,6 +152,10 @@ AI panel („Jarvis”) begins with nothing else.
   /zbuduj, /setup, a new overflow category, and a ticket opened / reopened / closed / deleted (one run at a time per
   server, `exemptTicketsSoon`; the owner reported on 11 December that partners still had to send invites by DM). Scam
   links, slurs and mention spam stay blocked in tickets; #chat keeps „no links, no files”.
+  **No more „Plany”** (the owner, 12 December: „nie trzeba mi tego”): no #🗺️ plany channel, no card, no „Plany” tab
+  in /admin, no `/api/admin/roadmap`; after „Wdróż” the bot deletes the old channel with its card once at start
+  (`src/features/roadmap.js` `removeRetiredRoadmap`, like „Gra teraz”), `/zbuduj tylko:update` removes it too. The
+  „kiedy update?” chat hint points to #aktualizacje and #aktualności. Do not bring it back.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
   English): the code is public for viewing only – no copying, use, changes, builds or distribution; ideas may inspire,

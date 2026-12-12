@@ -50,7 +50,7 @@ test.before(async () => {
   });
   site = createWebServer({
     catalog: website.catalog, info: () => ({ invite: 'https://discord.gg/hammerlauncher' }), onLogin: website.onLogin, isMember: website.isMember, currency: () => 'eur',
-    level: website.panelLevel, announce: website.announce, log: website.panelLog, roadmap: website.panelRoadmap,
+    level: website.panelLevel, announce: website.announce, log: website.panelLog,
     galleryAdded: website.galleryAdded,
   });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));

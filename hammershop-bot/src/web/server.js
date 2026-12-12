@@ -111,8 +111,6 @@ let hooks = {
   contact: async () => null, // (message) → a card for the team on Discord (src/features/website.js contactCard)
   // The panel's „Ogłoszenia” tab: cards on #📢 ogłoszenia (src/features/website.js panelAnnouncements).
   announcements: { info: () => ({ channel: null, role: null, members: null, brand: null, bot: null, kinds: [] }), bannerFile: () => null, post: notConnected, remove: notConnected },
-  // The panel's „Plany” tab: the card on #🗺️ plany (src/features/website.js panelRoadmap → src/features/roadmap.js).
-  roadmap: { info: () => ({ channel: null, url: null }), publish: notConnected },
   // The panel's „Partnerstwa” tab and the „Partnerzy” page (src/features/website.js panelPartners → src/features/partners.js).
   partners: { info: () => null, list: () => [], publicList: () => [], add: notConnected, update: notConnected, row: (p) => p, announce: notConnected, remove: notConnected, dropLogo: () => null },
   // 🎬 Creator codes (src/features/website.js panelCreators → src/features/creatorCodes.js): search(query) → members
@@ -894,7 +892,7 @@ async function handle(req, res) {
     return admin.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk,
       level: (id) => hooks.level(id), announce: (a) => hooks.announce(a), log: (t) => (activity.record(t, { source: 'panel', req }), hooks.log(t)),
-      plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, roadmap: hooks.roadmap, partners: hooks.partners, creators: hooks.creators,
+      plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, partners: hooks.partners, creators: hooks.creators,
       publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,

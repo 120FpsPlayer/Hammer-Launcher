@@ -23,7 +23,6 @@ const AREAS = [
   [/^🚀|^📦/, 'releases'],
   [/^🔨/, 'plus'],
   [/^📢|^🗑️ Usunięto ogłoszenie/, 'announcements'],
-  [/^🗺️/, 'roadmap'],
   [/^✉️|^🗑️ Usunięto wiadomość/, 'messages'],
   [/^🤝/, 'partners'],
   [/^⭐/, 'featured'],

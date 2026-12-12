@@ -155,7 +155,6 @@ async function seed() {
   webStore.addNews({ title: 'Beta jest dostępna', body: 'Zostaje', by: OWNER.id });
   webStore.setAlert({ level: 'info', text: 'Premiera 6 grudnia', by: OWNER.id });
   webStore.setPlusPlans([{ id: 'p30', name: 'Hammer+ na 30 dni', days: 30, price: 1499 }]);
-  webStore.setRoadmap([{ id: webStore.roadmapId(), section: 'now', title: 'Premiera', note: '', at: Date.now(), by: OWNER.id }], OWNER.id);
   webStore.addAnnouncement({ title: 'Startujemy', kind: 'ogloszenie', ping: 'none', by: OWNER.id, url: 'https://discord.com/channels/1/2/3', channelId: '2', messageId: '3', crossposted: false });
 
   // ── The bot ──
@@ -267,7 +266,7 @@ test('„Start od zera”: a copy first, then every trace of the tests goes – 
   const { activity: diskJournal, ...onDisk } = JSON.parse(fs.readFileSync(path.join(db.dataDir, 'web.json'), 'utf8'));
   assert.deepEqual(onDisk, expectWeb, 'on the disk at once');
   assert.ok(!diskJournal || diskJournal.items.every((i) => i.area === 'stats'), 'no test-time journal on the disk');
-  assert.ok(webStore.newsList().length && webStore.getAlert() && webStore.plusPlans().length && webStore.roadmap().items.length && webStore.announcementList().length && webStore.currentRelease());
+  assert.ok(webStore.newsList().length && webStore.getAlert() && webStore.plusPlans().length && webStore.announcementList().length && webStore.currentRelease());
   assert.ok(fs.existsSync(releases.fileOf('Hammer-Launcher-Setup-2.11.4.exe')), 'the installer stays');
 
   // The bot: closed tickets gone, open ones identical; the counter so that no number repeats.
