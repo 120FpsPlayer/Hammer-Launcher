@@ -14,17 +14,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.hammershop.client.Hammer;
+import pl.hammershop.client.fabric.FabricPlatform;
 import pl.hammershop.client.module.feature.Visuals;
 
 /**
  * Fewer particles (Visuals.Particles): every particle the game starts goes through ParticleEngine.add – one that is
- * not kept is simply never added, so it is neither ticked nor drawn.
+ * not kept is simply never added, so it is neither ticked nor drawn. A Hammer+ trail is not thinned out: it was picked
+ * to be seen and is only a few specks a tick.
  */
 @Mixin(ParticleEngine.class)
 public abstract class ParticlesMixin {
     @Inject(method = "add", at = @At("HEAD"), cancellable = true)
     private void hammer$particle(Particle particle, CallbackInfo ci) {
-        if (particle != null && !Hammer.particle(hammer$kind(particle))) ci.cancel();
+        if (particle != null && !FabricPlatform.spawningTrail() && !Hammer.particle(hammer$kind(particle))) ci.cancel();
     }
 
     @Unique

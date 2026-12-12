@@ -97,6 +97,48 @@ class ConfigTest {
     }
 
     @Test
+    void aLookPickedWhilePlayingIsReadAgain() throws Exception {
+        Path dir = launcherFile("{\"discordUrl\":\"https://discord.gg/abc\",\"plus\":{\"active\":true,\"until\":0},\"cape\":\"gold\",\"cosmetics\":{\"wings\":\"angel\",\"halo\":false,\"hat\":\"\",\"pet\":\"\"}}");
+        Config c = Config.load(dir);
+        assertEquals("", c.trail);
+        assertFalse(c.reloadLook(), "nothing new: nothing read");
+        Path file = dir.resolve("hammerclient-launcher.json");
+        // the launcher writes its file again: a trail picked, the wings taken off, another cape
+        Files.writeString(file, "{\"discordUrl\":\"https://discord.gg/other\",\"plus\":{\"active\":true,\"until\":0},\"cape\":\"diamond\",\"cosmetics\":{\"wings\":\"\",\"halo\":false,\"hat\":\"\",\"pet\":\"\",\"trail\":\"rainbow\"}}");
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+        assertTrue(c.reloadLook());
+        assertEquals("rainbow", c.trail);
+        assertEquals("", c.wings);
+        assertEquals("diamond", c.cape);
+        assertTrue(c.plusActive);
+        assertEquals("https://discord.gg/abc", c.discordUrl, "the links stay as they were at the start");
+        assertFalse(c.reloadLook(), "read once");
+        // everything taken off (the launcher leaves "cosmetics" out) and Hammer+ removed
+        Files.writeString(file, "{\"plus\":{\"active\":false,\"until\":0},\"cape\":\"\"}");
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 10000));
+        assertTrue(c.reloadLook());
+        assertEquals("", c.trail);
+        assertEquals("", c.cape);
+        assertFalse(c.plusActive);
+    }
+
+    @Test
+    void aHalfWrittenFileIsReadOnTheNextRound() throws Exception {
+        Path dir = launcherFile("{\"plus\":{\"active\":true,\"until\":0},\"cosmetics\":{\"trail\":\"snow\"}}");
+        Config c = Config.load(dir);
+        Path file = dir.resolve("hammerclient-launcher.json");
+        Files.writeString(file, "{\"plus\":{\"active\":true,\"un");
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+        assertFalse(c.reloadLook());
+        assertEquals("snow", c.trail, "what was worn stays");
+        assertTrue(c.plusActive);
+        Files.writeString(file, "{\"plus\":{\"active\":true,\"until\":0},\"cosmetics\":{\"trail\":\"hearts\"}}");
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+        assertTrue(c.reloadLook());
+        assertEquals("hearts", c.trail);
+    }
+
+    @Test
     void withoutTheSeasonTheMenusLookAsAlways() throws Exception {
         String[] files = {
                 null, "{}", "{\"shopUrl\":\"https://hammershop.pl\"}", "{\"season\":null}", "{\"season\":\"\"}", "{\"season\":\"easter\"}",

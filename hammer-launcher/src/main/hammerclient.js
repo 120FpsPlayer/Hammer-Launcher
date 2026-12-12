@@ -213,4 +213,32 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   return { active: true };
 }
 
-module.exports = { loadHammerClient, syncHammerClient, launcherFile, plusPage, supports, compareVersions, FILE, INDEX, LEGACY_VERSIONS };
+/**
+ * Writes config/hammerclient-launcher.json again for a game that already runs: a look picked in the launcher while
+ * playing (a trail, wings, a cape …) – Hammer Client 2.7.2 reads what the player wears from it again within two
+ * seconds. Only where the file is (Hammer Client is in that game); written beside and moved over, so the game never
+ * reads half a file. Never throws – false when it could not be written.
+ */
+function rewriteLauncherFile(instanceDir, args) {
+  if (!instanceDir) return false;
+  const file = path.join(instanceDir, 'config', 'hammerclient-launcher.json');
+  if (!fs.existsSync(file)) return false;
+  const text = JSON.stringify(launcherFile(args), null, 2);
+  const tmp = `${file}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text);
+    fs.renameSync(tmp, file);
+    return true;
+  } catch {
+    fs.rmSync(tmp, { force: true });
+    try {
+      // the game held the file at that very moment (Windows will not replace an open file): straight in instead
+      fs.writeFileSync(file, text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+module.exports = { loadHammerClient, syncHammerClient, launcherFile, rewriteLauncherFile, plusPage, supports, compareVersions, FILE, INDEX, LEGACY_VERSIONS };

@@ -106,6 +106,8 @@ public final class Config {
     public transient String season = "";
     private transient Path dir;
     private transient boolean dirty;
+    /** When the launcher's file was written, as last read (ms) – a newer one is read again ({@link #reloadLook}). */
+    private transient long launcherStamp;
 
     // (a number that is not a number – a position worked out on a window of no size – must never stop the file from being written)
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeSpecialFloatingPointValues().create();
@@ -175,35 +177,75 @@ public final class Config {
         Path file = dir.resolve("hammerclient-launcher.json");
         if (!Files.exists(file)) return;
         try {
+            launcherStamp = Files.getLastModifiedTime(file).toMillis();
             JsonObject o = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
             season = season(o.get("season")); // first: a broken value further on must not take the season away
             unlocked = unlocked(o.get("unlocked")); // the same: what the player owns stays theirs
             discordUrl = httpsOrEmpty(o.get("discordUrl"));
             shopUrl = httpsOrEmpty(o.get("shopUrl"));
             plusUrl = httpsOrEmpty(o.get("plusUrl"));
-            JsonElement plus = o.get("plus");
-            if (plus != null && plus.isJsonObject()) {
-                JsonObject po = plus.getAsJsonObject();
-                plusActive = po.has("active") && po.get("active").isJsonPrimitive() && po.get("active").getAsBoolean();
-                plusUntil = po.has("until") && po.get("until").isJsonPrimitive() ? Math.max(0, po.get("until").getAsLong()) : 0;
-            }
             share = o.get("share") instanceof JsonElement sh && sh.isJsonPrimitive() && sh.getAsJsonPrimitive().isBoolean() && sh.getAsBoolean();
-            JsonElement c = o.get("cape");
-            if (c != null && c.isJsonPrimitive() && capeId(c.getAsString())) cape = c.getAsString();
-            JsonElement design = o.get("capeDesign");
-            if (design != null && design.isJsonPrimitive() && CapeDesign.valid(design.getAsString())) capeDesign = design.getAsString();
             api = httpsOrEmpty(o.get("api")).replaceAll("/+$", "");
-            if (o.get("cosmetics") instanceof JsonObject look) {
-                wings = id(look.get("wings"));
-                hat = id(look.get("hat"));
-                // "halo": true and the style ("haloStyle": "halofire"); a launcher before 1.0.3 says only "halo": true – the golden one
-                String style = Cosmetics.haloOf(look);
-                halo = style == null ? "" : style;
-                pet = id(look.get("pet"));
-                trail = id(look.get("trail"));
-            }
+            readLook(o);
         } catch (Exception e) {
             Log.warn("Nieprawidłowy plik od launchera", e);
+        }
+    }
+
+    /**
+     * What the player wears, picked in the launcher while the game runs (a trail, wings, a cape …): the launcher writes
+     * its file again (Hammer Launcher 1.0.7 on) and this reads Hammer+, the cape, the cosmetics and what codes unlocked
+     * from it once more – the links, the shop API and the season stay as they were at the start. Called every two
+     * seconds; true when the file was read again. A file caught half-written is simply read on the next round.
+     */
+    public boolean reloadLook() {
+        if (dir == null) return false;
+        Path file = dir.resolve("hammerclient-launcher.json");
+        try {
+            if (!Files.exists(file)) return false;
+            long stamp = Files.getLastModifiedTime(file).toMillis();
+            if (stamp == launcherStamp) return false;
+            JsonObject o = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
+            if (o == null) return false;
+            Map<String, Set<String>> owned = unlocked(o.get("unlocked"));
+            plusActive = false;
+            plusUntil = 0;
+            cape = "";
+            capeDesign = "";
+            wings = "";
+            hat = "";
+            halo = "";
+            pet = "";
+            trail = "";
+            unlocked = owned;
+            readLook(o);
+            launcherStamp = stamp;
+            return true;
+        } catch (Exception e) {
+            return false; // half-written or held by the launcher this very moment: the next round reads it
+        }
+    }
+
+    /** Hammer+, the cape and the cosmetics from the launcher's file (fields it leaves out keep their value). */
+    private void readLook(JsonObject o) {
+        JsonElement plus = o.get("plus");
+        if (plus != null && plus.isJsonObject()) {
+            JsonObject po = plus.getAsJsonObject();
+            plusActive = po.has("active") && po.get("active").isJsonPrimitive() && po.get("active").getAsBoolean();
+            plusUntil = po.has("until") && po.get("until").isJsonPrimitive() ? Math.max(0, po.get("until").getAsLong()) : 0;
+        }
+        JsonElement c = o.get("cape");
+        if (c != null && c.isJsonPrimitive() && capeId(c.getAsString())) cape = c.getAsString();
+        JsonElement design = o.get("capeDesign");
+        if (design != null && design.isJsonPrimitive() && CapeDesign.valid(design.getAsString())) capeDesign = design.getAsString();
+        if (o.get("cosmetics") instanceof JsonObject look) {
+            wings = id(look.get("wings"));
+            hat = id(look.get("hat"));
+            // "halo": true and the style ("haloStyle": "halofire"); a launcher before 1.0.3 says only "halo": true – the golden one
+            String style = Cosmetics.haloOf(look);
+            halo = style == null ? "" : style;
+            pet = id(look.get("pet"));
+            trail = id(look.get("trail"));
         }
     }
 

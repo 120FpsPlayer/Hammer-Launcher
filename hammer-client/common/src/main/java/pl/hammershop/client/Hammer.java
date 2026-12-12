@@ -42,6 +42,7 @@ public final class Hammer {
     private static String version = "dev";
     private static int ticks;
     private static boolean wasInWorld;
+    private static int lookTicks;
     private static boolean announcedMenu;
 
     private Hammer() {
@@ -127,6 +128,8 @@ public final class Hammer {
         wasInWorld = inWorld;
         Lang.load(platform.language());
         STATS.tick(platform);
+        // a look picked in the launcher while playing (a trail, wings, a cape …) shows up within two seconds
+        if (config != null && ++lookTicks % 40 == 0) config.reloadLook();
         Capes.tick();
         Presence.tick();
         pl.hammershop.client.core.Friends.tick();

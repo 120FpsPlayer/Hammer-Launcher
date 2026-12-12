@@ -31,7 +31,7 @@ const { jvmArgs, effectivePreset, zgcSupported, initialMemory } = require('./jvm
 const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
-const { loadHammerClient, syncHammerClient, plusPage } = require('./hammerclient');
+const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage } = require('./hammerclient');
 const { updateNotice, writeGameNotice } = require('./updatenotice');
 const gameShare = require('./gameshare');
 const serverList = require('./servers');
@@ -123,6 +123,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (plusKey(st) !== plusSeen) {
       plusSeen = plusKey(st);
       emit('plus:status', st);
+      lookToGames(); // a game that runs now gets (or loses) the Hammer+ look at once
     }
     return st;
   }
@@ -262,6 +263,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const bundles = createBundles({ modrinth, content });
   const skinStore = createSkins({ dir: path.join(root, 'skins'), fetchFn, t, limit: () => (plus.status().active ? PLUS_LIBRARY : MAX_LIBRARY) });
   const games = new GameManager(launchFn ? { launchFn } : {});
+  /** What the launcher's file of each running game was written from at its start (syncClient) – see lookToGames. */
+  const launchedWith = new Map();
   // „Gra teraz” on the Discord server: a random id per game session tells the website a game runs here (playing.js).
   const playingNow = createPlaying({ games, shop });
   // „Graj ze znajomymi”: the address e4mc gives a world opened to LAN, read from the game's output (lan.js).
@@ -701,7 +704,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const cape = wornCape();
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
-    const res = await syncHammerClient({ instance, client: hammerClient(), content, links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked() });
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked() };
+    const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
+    if (res.active) launchedWith.set(instance.id, { args, account: settings.get().selectedAccount });
+    else launchedWith.delete(instance.id);
     try {
       deliverCustomCape(instance, cape === CUSTOM_CAPE && res.active);
     } catch (err) {
@@ -1505,12 +1511,34 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   }
 
   /**
+   * A look picked while a game runs (a trail, wings, a hat, a cape, Hammer+ pasted or removed …): the launcher's file of
+   * every running game with Hammer Client is written again – Hammer Client 2.7.2 picks it up within two seconds, no
+   * restart. Only for the account that game was started with; the links, the shop API and the season stay as they
+   * were at its start. Never throws.
+   */
+  function lookToGames() {
+    try {
+      for (const id of games.running.keys()) {
+        const started = launchedWith.get(id);
+        const dir = instances.get(id)?.dir;
+        if (!started || !dir || started.account !== settings.get().selectedAccount) continue;
+        const st = plus.status();
+        const cape = wornCape();
+        rewriteLauncherFile(dir, { ...started.args, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked() });
+      }
+    } catch {
+      // the next start writes the file anyway
+    }
+  }
+
+  /**
    * Best effort: tells the shop which cape the player wears, so the games of other players can show it. With
    * Hammer+ the code proves the account – and the cosmetics (Dodatki) go along; a free cape without Hammer+ is proven
    * with the account's own Minecraft sign-in. One's own picture is never sent (only the player sees it).
    * { shared, note } – never throws.
    */
   async function shareCape() {
+    lookToGames();
     const cape = wornCape();
     const sent = cape === CUSTOM_CAPE ? '' : cape;
     const design = cape === DESIGN_CAPE ? savedDesign() : '';

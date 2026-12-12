@@ -11,11 +11,19 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.6** with **Hammer Client 2.7.1**;
-  **1.0.5 is published** – 11 December, with Hammer Client 2.7.0; the owner also sent its installer to Microsoft as a
-  Defender false positive. The live version is in `https://hammerclient.com/updates/latest.yml`, check it before saying
-  what is published. The owner publishes himself; once 1.0.6 is published move the branch to 1.0.7). **Waiting in
-  1.0.6** (the owner's bug list, 11 December): „Tryb laptopa” switched off during a game now gives the player's graphics
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.7** with **Hammer Client 2.7.2**;
+  **1.0.6 is published** – the night of 11/12 December, with Hammer Client 2.7.1; 1.0.5 (11 December, Hammer Client
+  2.7.0) was also sent to Microsoft as a Defender false positive. The live version is in
+  `https://hammerclient.com/updates/latest.yml`, check it before saying what is published. The owner publishes himself;
+  once 1.0.7 is published move the branch to 1.0.8). **Waiting in 1.0.7** (the owner, 12 December: „nie działa smuga”
+  on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
+  „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
+  goes straight to the particle engine within 32 blocks of the camera and the Hammer Client „Cząsteczki” module leaves
+  it alone (`FabricPlatform.trails`, `ParticlesMixin`); a look picked on the Skórka page while the game runs (a trail,
+  wings, a hat, a pet, a cape, Hammer+ pasted or removed) shows up in that game within two seconds, no restart – the
+  launcher writes the running game's `hammerclient-launcher.json` again (`services.lookToGames`,
+  `hammerclient.rewriteLauncherFile`) and Hammer Client 2.7.2 reads the look from it again (`Config.reloadLook`).
+  **In 1.0.6** (the owner's bug list, 11 December): „Tryb laptopa” switched off during a game now gives the player's graphics
   back when that game closes (and the next start checks it once more – `laptop.js` `restored`); Hammer+ trails much
   more visible (Hammer Client 2.7.1: more and bigger specks along the whole step, a soft glow at the feet when
   standing; the Skórka page says to look with F5); „Znajomy wszedł do gry” is now the launcher's own note above every

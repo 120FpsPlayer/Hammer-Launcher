@@ -273,6 +273,34 @@ test('the trail (Hammer+): particles behind the walking player – the game gets
   assert.equal(res.trail, '', 'taking it off always works');
 });
 
+test('picked while the game runs: the running game\'s file is written again at once (Hammer Client 2.7.2 reads it again), after it closes nothing is', async () => {
+  const { s, code, instance, launcherFile, child } = setup({ plus: true });
+  await s.plus.setCosmetic('wings', 'angel');
+  await s.launch(instance.id);
+  const started = launcherFile();
+  assert.deepEqual(started.cosmetics, { wings: 'angel', halo: false, hat: '', pet: '' });
+  // the Skórka page while playing: a trail on, the wings off, a cape – each goes into the game's file straight away
+  await s.plus.setCosmetic('trail', 'rainbow');
+  assert.deepEqual(launcherFile().cosmetics, { wings: 'angel', halo: false, hat: '', pet: '', trail: 'rainbow' });
+  await s.plus.setCosmetic('wings', '');
+  await s.plus.setCape('gold');
+  let now = launcherFile();
+  assert.deepEqual([now.cape, now.cosmetics], ['gold', { wings: '', halo: false, hat: '', pet: '', trail: 'rainbow' }]);
+  assert.deepEqual([now.discordUrl, now.api, now.plus], [started.discordUrl, started.api, started.plus], 'the rest stays as at the start');
+  assert.ok(!fs.existsSync(path.join(instance.dir, 'config', 'hammerclient-launcher.json.tmp')), 'no temporary file left');
+  // Hammer+ removed while playing: the game loses the Hammer+ look at once
+  s.plus.remove();
+  now = launcherFile();
+  assert.deepEqual([now.plus.active, now.cape, now.cosmetics], [false, '', undefined]);
+  s.plus.activate(code);
+  assert.equal(launcherFile().cosmetics.trail, 'rainbow');
+  // the game closed: its file is left alone until the next start
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+  await s.plus.setCosmetic('trail', 'snow');
+  assert.equal(launcherFile().cosmetics.trail, 'rainbow');
+});
+
 test('„Kopiuj obrazek” in the game\'s chat: while the game runs the launcher copies the screenshot, after it closes nobody answers', async () => {
   const copied = [];
   const { s, shop, instance, child } = setup({ copyImage: async (file) => copied.push(file) });

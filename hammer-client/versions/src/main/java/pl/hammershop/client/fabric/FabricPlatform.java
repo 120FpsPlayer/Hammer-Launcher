@@ -848,23 +848,42 @@ public final class FabricPlatform implements Platform, Game {
     // ───────────── trails ─────────────
 
     private static boolean trailsFailed;
+    private static boolean spawningTrail;
     private static final java.util.Random TRAIL_RANDOM = new java.util.Random();
+    /** How far from the camera a trail is drawn (blocks, squared) – the game's own range for ordinary particles. */
+    private static final double TRAIL_RANGE_SQ = 32 * 32;
+
+    /** While a trail particle is being added: the "Cząsteczki" module leaves it alone (ParticlesMixin). */
+    public static boolean spawningTrail() {
+        return spawningTrail;
+    }
 
     /** Every tick: the Hammer+ trails of the players around who are walking ({@link pl.hammershop.client.core.Trails}). */
     private static void trails() {
-        ClientLevel level = mc().level;
+        Minecraft mc = mc();
+        ClientLevel level = mc.level;
         if (level == null || !ready || trailsFailed) return;
         try {
             long time = level.getGameTime();
+            net.minecraft.world.phys.Vec3 eye = camera() == null ? null : cameraPosition();
             for (net.minecraft.client.player.AbstractClientPlayer player : level.players()) {
                 if (player.isInvisible() || player.isSpectator() || player.isSleeping() || !player.isAlive()) continue;
-                pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(entry(player).uuid, player == mc().player);
+                if (eye != null && eye.distanceToSqr(player.getX(), player.getY(), player.getZ()) > TRAIL_RANGE_SQ) continue;
+                pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(entry(player).uuid, player == mc.player);
                 if (look == null || look.trail() == null) continue;
                 pl.hammershop.client.core.Trails.tick(pl.hammershop.client.core.Cosmetics.trail(look.trail()), time, player.getX(), player.getY(), player.getZ(), player.xo, player.zo, TRAIL_RANDOM,
                         (type, x, y, z, color, size, vx, vy, vz) -> {
                             net.minecraft.core.particles.ParticleOptions particle = trailParticle(type, color, size);
-                            // like any other particle: fewer with "Cząsteczki: mniej", none with "minimum"
-                            if (particle != null) level.addParticle(particle, x, y, z, vx, vy, vz);
+                            if (particle == null) return;
+                            // Straight to the particle engine: level.addParticle drops every particle under the game's
+                            // "Cząsteczki: Minimalne" (the launcher's „Maks. FPS” preset) and a third under "Zmniejszone",
+                            // and the trail was picked to be seen – it is only a few specks a tick.
+                            spawningTrail = true;
+                            try {
+                                mc.particleEngine.createParticle(particle, x, y, z, vx, vy, vz);
+                            } finally {
+                                spawningTrail = false;
+                            }
                         });
             }
         } catch (RuntimeException e) {
@@ -873,6 +892,7 @@ public final class FabricPlatform implements Platform, Game {
             Log.warn("Nie udało się narysować smug – wyłączam je do końca gry", e);
         }
     }
+
 
     private static net.minecraft.core.particles.ParticleOptions trailParticle(String type, int color, float size) {
         return switch (type) {
