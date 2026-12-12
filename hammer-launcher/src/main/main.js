@@ -1039,6 +1039,9 @@ if (!app.requestSingleInstanceLock()) {
     syncTray();
     refreshJumpList(); // Windows: „Graj” and „Dołącz” in the taskbar icon's menu
     services.selfUpdate.start(); // the launcher's own update: a first look a few seconds from now, then every hour
+    // „Tryb laptopa”: switched off → nothing of it stays in any instance; the power cable is followed while a game runs
+    setTimeout(() => services?.laptop.start(), 5000).unref?.(); // (a little after the start: its note needs the window)
+    for (const event of ['on-ac', 'on-battery']) powerMonitor.on(event, () => services?.laptop.power());
     services.updates.start(); // mod updates: a quiet look shortly after the start, then every six hours
     services.news.start(); // the shop's news and messages: a quiet look every ten minutes
     // „Zaproś znajomego”: a sign-in the website did not hear of (offline then) is told now – a little after the start.

@@ -169,6 +169,28 @@ function readGraphics(instanceDir) {
   return { renderDistance: int('renderDistance'), maxFps: int('maxFps'), vsync: vsync === 'true' ? true : vsync === 'false' ? false : null };
 }
 
+// The keys that tell the presets apart and that nothing else of the launcher changes (the laptop mode has its own five).
+const PRESET_MARKS = ['biomeBlendRadius', 'ao', 'mipmapLevels', 'entityDistanceScaling', 'renderClouds'];
+
+/**
+ * The graphics preset an options.txt was written from (values: Map key → value), or null when it is none of them –
+ * told by the keys above, whatever the frame limit and the view distance say now. A game version writes only the keys
+ * it knows: at least three of them have to be there, and every one that is has to match.
+ */
+function presetOfOptions(values) {
+  for (const [name, preset] of Object.entries(OPTION_PRESETS)) {
+    let seen = 0;
+    let same = true;
+    for (const key of PRESET_MARKS) {
+      if (!values.has(key)) continue;
+      seen += 1;
+      if (String(values.get(key)).trim() !== preset.values[key]) same = false;
+    }
+    if (same && seen >= 3) return name;
+  }
+  return null;
+}
+
 /** Windows: run Java on the high-performance GPU (the same switch as Settings → System → Display → Graphics). */
 function setGpuPreference(javaPath, { platform = process.platform, run = execFile } = {}) {
   if (platform !== 'win32' || !javaPath) return Promise.resolve(false);
@@ -386,4 +408,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetValues, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };
+module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, presetValues, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };

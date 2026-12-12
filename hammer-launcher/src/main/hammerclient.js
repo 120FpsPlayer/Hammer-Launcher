@@ -107,8 +107,10 @@ function supports(instance, client = NONE) {
  *         shop's „Motyw sezonowy” is on and the player has not turned „Motyw świąteczny” off in the launcher.
  *   share: true – this launcher copies screenshots and sends them to the gallery when the game asks (Hammer Client 2.7:
  *         „[Kopiuj obrazek]” / „[Wyślij do galerii]” under „Zrzut zapisany” in chat – gameshare.js).
+ *   options: { id, set: { maxFps, renderDistance, … } } – only in a file written again for a running game: the
+ *         game's own video options to set now (Hammer Client 2.8.1, „Tryb laptopa” – see orderOf below).
  */
-function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, options = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -125,7 +127,22 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     ...(season === 'christmas' && { season: 'christmas' }),
     ...unlockedOf(unlocked),
     share: true,
+    ...orderOf(options),
   };
+}
+
+const ORDER_KEYS = ['maxFps', 'renderDistance', 'simulationDistance', 'particles', 'entityShadows'];
+
+/**
+ * { options: { id, set } } – „Tryb laptopa” switched (or the power cable moved) while this game runs: the game's own
+ * video options Hammer Client 2.8.1 sets at once. id: when the order was written (ms) – the mod carries each one out
+ * once, and never one written before its game started. Only there when there is an order.
+ */
+function orderOf(options) {
+  if (!options || !Number.isSafeInteger(options.id) || options.id <= 0 || !options.set || typeof options.set !== 'object') return {};
+  const set = {};
+  for (const key of ORDER_KEYS) if (typeof options.set[key] === 'string' && /^(true|false|\d{1,3})$/.test(options.set[key])) set[key] = options.set[key];
+  return Object.keys(set).length ? { options: { id: options.id, set } } : {};
 }
 
 /**

@@ -11,9 +11,26 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.8** with **Hammer Client 2.8.0** – new on
-  the branch, from the owner's „nowe rzeczy do klienta i launchera” (12 December, ideas from another client's TikToks –
-  ideas only, nothing copied): **Niebo** (24 own skies drawn by the mod – `core/Skies.java`, 6 free, the rest Hammer+;
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.9** with **Hammer Client 2.8.1**,
+  waiting for the next version: **„Tryb laptopa” – off means off** (the owner, 11 and again 12 December: „jak go
+  wyłączam to ciągle działa … jak wyłączę w launcherze to ma nie działać”). A running game with Hammer Client takes
+  the switch at once: the launcher writes an order `options: { id, set }` into that game's
+  `hammerclient-launcher.json` (`services.orderToGame`, `hammerclient.orderOf`) and Hammer Client 2.8.1 sets the game's
+  own video options and saves options.txt within two seconds (`Config.readOptions` / `takeOptions`,
+  `FabricPlatform.gameOptions`; an order counts once, and only one written after that game started) – the same when
+  the switch is turned on during a battery game and when the power cable is moved while playing (`powerMonitor`
+  on-ac / on-battery → `services.laptop.power()`, after 3 s of a steady cable); a game without Hammer Client still gets
+  its values back when it closes. With the switch off nothing may stay behind: at the launcher's start records left
+  in any instance are restored (`services.laptop.start()`), the switch is read at the moment of the start
+  (`laptopBefore`), and once (`laptopCleaned`) the leftovers of 1.0.5 are taken off – that version lost the record
+  when the switch was turned off during a game, so 60 FPS and view 8 stayed in options.txt for good:
+  `laptop.planRepair` gives the numbers of the instance's graphics preset back (`presetOfOptions`, else the preset
+  advised for the computer), only for keys that hold exactly what a battery start writes and only upwards. Checked
+  live with the real launcher services and the real game on 26.4, 1.21.11, 1.21.8 and 1.21.1 (off → the game itself
+  wrote 144 FPS / view 12 back; on, cable in, cable out followed). A player who still has 60 FPS on battery with the
+  mode off: that is Windows or the graphics driver (NVIDIA Battery Boost and the like), not the launcher.
+  **1.0.8 is published** – 12 December, the 6ba0695 build with Hammer Client 2.8.0, from the owner's „nowe rzeczy do
+  klienta i launchera” (12 December, ideas from another client's TikToks – ideas only, nothing copied): **Niebo** (24 own skies drawn by the mod – `core/Skies.java`, 6 free, the rest Hammer+;
   the game sorts see-through quads by the middle of vertices 0 and 2, so every quad is scaled to keep the writing order –
   `Skies.place`, tested), **Własna pogoda** (clear / rain / thunder / snow only for you, real weather stays for the HUD
   „Pogoda” – `Tweaks.Weather`, `PrecipitationMixin`), **Fala przy lądowaniu** (`core/Landing`), **Cząsteczki otoczenia**
@@ -30,11 +47,11 @@ AI panel („Jarvis”) begins with nothing else.
   mrozie** and **Ślady stóp** (where it snows / on soft ground, yours and others' – `core/Footprints`, drawn in
   `HitboxRenderer`) – all in `module/feature/World.java`, checked live on 26.4, 1.21.11, 1.21.8 and 1.21.1. The
   launcher's „Niebo w grze” card was removed again (no `worldSky`, no `world` in `hammerclient-launcher.json`); do not
-  bring sky or weather back to the launcher. **1.0.7 is published** – 12 December, 14:38 UTC, the d148b3e build with Hammer Client 2.7.2, everything
+  bring sky or weather back to the launcher. 1.0.7 – 12 December, 14:38 UTC, the d148b3e build with Hammer Client 2.7.2, everything
   below included; 1.0.6 – the night of 11/12 December, Hammer Client 2.7.1; 1.0.5 (11 December, Hammer Client 2.7.0)
   was also sent to Microsoft as a Defender false positive. The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 1.0.8 is published move the branch to 1.0.9,
+  the CI log of the build it came from. The owner publishes himself; once 1.0.9 is published move the branch to 1.0.10,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now

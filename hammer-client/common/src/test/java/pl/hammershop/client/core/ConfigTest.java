@@ -123,6 +123,44 @@ class ConfigTest {
     }
 
     @Test
+    void theLaunchersOrderForTheGameOptionsCountsOnce() throws Exception {
+        long before = Config.started;
+        try {
+            Config.started = 1_000_000;
+            // an order left in the file by an earlier game (written before this one started) is never carried out
+            Path dir = launcherFile("{\"options\":{\"id\":999999,\"set\":{\"maxFps\":\"260\"}}}");
+            Config c = Config.load(dir);
+            assertEquals(null, c.takeOptions(), "an old order");
+            Path file = dir.resolve("hammerclient-launcher.json");
+            // „Tryb laptopa” switched off in the launcher while this game runs
+            Files.writeString(file, "{\"options\":{\"id\":1000500,\"set\":{\"maxFps\":\"144\",\"renderDistance\":\"16\",\"simulationDistance\":\"12\",\"particles\":\"0\",\"entityShadows\":\"true\",\"gamma\":\"5\",\"fov\":\"x\"}}}");
+            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+            assertTrue(c.reloadLook());
+            assertEquals(java.util.Map.of("maxFps", "144", "renderDistance", "16", "simulationDistance", "12", "particles", "0", "entityShadows", "true"), c.takeOptions(), "only the keys of the laptop mode");
+            assertEquals(null, c.takeOptions(), "handed over once");
+            // the launcher writes the file again for a new look: the same order is not carried out twice
+            Files.writeString(file, "{\"cape\":\"gold\",\"options\":{\"id\":1000500,\"set\":{\"maxFps\":\"144\"}}}");
+            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+            assertTrue(c.reloadLook());
+            assertEquals(null, c.takeOptions());
+            // a newer order (the switch turned on again on battery); a broken value is left out
+            Files.writeString(file, "{\"options\":{\"id\":1000900,\"set\":{\"maxFps\":\"60\",\"renderDistance\":\"8 chunks\",\"entityShadows\":\"false\"}}}");
+            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+            assertTrue(c.reloadLook());
+            assertEquals(java.util.Map.of("maxFps", "60", "entityShadows", "false"), c.takeOptions());
+            // an order written while the game was still starting is carried out too
+            Path lateDir = launcherFile("{\"options\":{\"id\":1000001,\"set\":{\"renderDistance\":\"12\"}}}");
+            Config late = Config.load(lateDir);
+            assertEquals(java.util.Map.of("renderDistance", "12"), late.takeOptions());
+            // nothing of it is ever written into the player's own file
+            late.save();
+            assertFalse(Files.readString(lateDir.resolve("hammerclient.json")).contains("options"));
+        } finally {
+            Config.started = before;
+        }
+    }
+
+    @Test
     void aHalfWrittenFileIsReadOnTheNextRound() throws Exception {
         Path dir = launcherFile("{\"plus\":{\"active\":true,\"until\":0},\"cosmetics\":{\"trail\":\"snow\"}}");
         Config c = Config.load(dir);

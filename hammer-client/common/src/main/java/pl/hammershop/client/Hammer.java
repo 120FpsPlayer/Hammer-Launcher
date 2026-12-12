@@ -132,6 +132,11 @@ public final class Hammer {
         STATS.tick(platform);
         // a look picked in the launcher while playing (a trail, wings, a cape …) shows up within two seconds
         if (config != null && ++lookTicks % 40 == 0) config.reloadLook();
+        // „Tryb laptopa” switched in the launcher while playing: the game's own video options follow at once
+        if (config != null) {
+            java.util.Map<String, String> order = config.takeOptions();
+            if (order != null) platform.gameOptions(order);
+        }
         pl.hammershop.client.core.Accounts.tick();
         Capes.tick();
         Presence.tick();

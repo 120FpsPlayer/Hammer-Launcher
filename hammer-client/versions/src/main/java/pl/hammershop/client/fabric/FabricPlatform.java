@@ -1841,6 +1841,70 @@ public final class FabricPlatform implements Platform, Game {
         mc().options.fovEffectScale().set(value);
     }
 
+    /**
+     * The launcher's „Tryb laptopa” switched while this game runs: the game's own video options change now, the way the
+     * options screen would change them (the frame limiter and the chunk view follow at once), and options.txt is
+     * written – so what the game saves when it closes is already right.
+     */
+    @Override
+    public void gameOptions(java.util.Map<String, String> values) {
+        Minecraft mc = mc();
+        if (mc == null || mc.options == null || values == null || values.isEmpty()) return;
+        Options o = mc.options;
+        boolean changed = false;
+        for (java.util.Map.Entry<String, String> e : values.entrySet()) {
+            try {
+                String v = e.getValue();
+                switch (e.getKey()) {
+                    case "maxFps" -> {
+                        setNumber(o.framerateLimit(), Integer.parseInt(v), 10, 260);
+                        // the limiter itself gets the exact number too (the option's own step would make 144 a 140)
+                        int limit = o.framerateLimit().get();
+                        //#if MC >= 1.21.2
+                        mc.getFramerateLimitTracker().setFramerateLimit(limit);
+                        //#else
+                        mc.getWindow().setFramerateLimit(limit);
+                        //#endif
+                    }
+                    case "renderDistance" -> setNumber(o.renderDistance(), Integer.parseInt(v), 2, 64);
+                    case "simulationDistance" -> setNumber(o.simulationDistance(), Integer.parseInt(v), 5, 64);
+                    case "entityShadows" -> o.entityShadows().set(Boolean.parseBoolean(v));
+                    case "particles" -> setChoice(o.particles(), Integer.parseInt(v));
+                    default -> {
+                        continue;
+                    }
+                }
+                changed = true;
+            } catch (RuntimeException ex) {
+                Log.warn("Launcher: ustawienie gry „" + e.getKey() + "” nie zmieniło się", ex);
+            }
+        }
+        if (changed) o.save();
+    }
+
+    /**
+     * A whole-number option: set as the options screen would (the game follows at once). A value this game does not
+     * take (a view distance above its limit) leaves the option as it was. The frame limit lives on a grid of tens
+     * there – a value between two steps (144, 165) is then put in exactly, so the file keeps the player's own number.
+     */
+    private static void setNumber(net.minecraft.client.OptionInstance<Integer> option, int value, int min, int max) {
+        if (value < min || value > max) return;
+        int before = option.get();
+        option.set(value);
+        int now = option.get();
+        if (now == value) return;
+        boolean sameStep = now == value / 10 * 10; // (only the frame limit rounds; the others take a value or refuse it)
+        ((OptionAccessor) (Object) option).setHammerValue(sameStep ? value : before);
+    }
+
+    /** An option that is one of a few choices, by its number in options.txt (particles: 0 all, 1 decreased, 2 minimal). */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void setChoice(net.minecraft.client.OptionInstance option, int index) {
+        Object current = option.get();
+        Object[] all = current == null ? null : current.getClass().getEnumConstants();
+        if (all != null && index >= 0 && index < all.length) option.set(all[index]);
+    }
+
     @Override
     public double gamma() {
         return mc().options.gamma().get();

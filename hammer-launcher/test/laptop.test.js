@@ -7,7 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createLaptop, planBattery, planMains, batteryNote, cleanRecord, RECORD } = require('../src/main/laptop');
+const { createLaptop, planBattery, planMains, planRepair, batteryNote, cleanRecord, RECORD } = require('../src/main/laptop');
+const { presetOfOptions, presetValues } = require('../src/main/optimizer');
 const { optionValues } = require('../src/main/gameoptions');
 const { sanitize, DEFAULT_SETTINGS } = require('../src/main/settings');
 const { tmpDir } = require('./helpers');
@@ -132,4 +133,75 @@ test('never throws: a file that cannot be written leaves everything as it was', 
 test('batteryNote: names what was lightened', () => {
   assert.match(batteryNote({ maxFps: '60' }), /limit 60 FPS\. Twoje ustawienia wrócą, gdy zagrasz na zasilaczu\.$/);
   assert.match(batteryNote({ simulationDistance: '6', entityShadows: 'false' }), /symulacja 6, mniej efektów/);
+});
+
+/* ── Off means off: a running game is told at once, and leftovers with no record are taken off ── */
+
+test('liveOff / liveOn: what a running game is told – by what it holds now, not only by the file', () => {
+  const laptop = createLaptop({ now: () => 5000 });
+  const instance = instanceIn(HEAVY);
+  // the switch is turned on while the game runs on battery
+  const on = laptop.liveOn(instance);
+  assert.deepEqual(on.set, { maxFps: '60', renderDistance: '8', simulationDistance: '6', particles: '1', entityShadows: 'false' });
+  assert.equal(laptop.has(instance), true);
+  assert.equal(read(instance), HEAVY, 'the file is the game’s to write');
+  // told a second time (the cable wobbled): nothing new – the game holds the battery values already
+  assert.deepEqual(laptop.liveOn(instance, on.set).set, {});
+  assert.equal(laptop.has(instance), true);
+  // off again before the game wrote its options: the file still says the player's values, the game holds the battery ones
+  const off = laptop.liveOff(instance, on.set);
+  assert.deepEqual(off.set, { maxFps: '260', renderDistance: '16', simulationDistance: '12', particles: '0', entityShadows: 'true' });
+  assert.equal(laptop.has(instance), false);
+  assert.equal(laptop.kept(instance), true, 'kept until the game has closed and its last write was checked');
+  // and on once more: the player's values of the record are still the ones kept
+  const again = laptop.liveOn(instance, off.set);
+  assert.deepEqual(again.set, on.set);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(instance.dir, RECORD), 'utf8')).values, { maxFps: '260', renderDistance: '16', simulationDistance: '12', particles: '0', entityShadows: 'true' });
+  // a key the player changed in the game during the battery session is theirs: it is not told back
+  const played = instanceIn('maxFps:60\nrenderDistance:10\n');
+  fs.mkdirSync(path.join(played.dir, '.hammer'), { recursive: true });
+  fs.writeFileSync(path.join(played.dir, RECORD), JSON.stringify({ at: 1, values: { maxFps: null, renderDistance: '16' }, applied: { maxFps: '60', renderDistance: '8' } }));
+  assert.deepEqual(laptop.liveOff(played).set, { maxFps: '120' }, 'a line that was not there: the game’s default');
+  // no record, nothing to tell
+  assert.deepEqual(createLaptop().liveOff(instanceIn(HEAVY)).set, {});
+});
+
+test('planRepair: battery values left with no record go back to the preset’s – only what a battery start writes, only upwards', () => {
+  const balanced = presetValues('balanced', { refreshHz: 165 });
+  const stuck = optionValues('maxFps:60\nrenderDistance:8\nsimulationDistance:6\nparticles:1\nentityShadows:false\n');
+  assert.deepEqual(planRepair(stuck, balanced).write, { maxFps: '165', renderDistance: '12', simulationDistance: '8', entityShadows: 'true' });
+  // a weak computer's preset: only the frame limit was the battery's doing
+  assert.deepEqual(planRepair(stuck, presetValues('fps', {})).write, { maxFps: '260' });
+  assert.deepEqual(planRepair(stuck, presetValues('low', { refreshHz: 60 })).write, {}, 'nothing heavier to give back');
+  // values the player set lighter than the battery profile were never the battery's: they stay
+  const lighter = optionValues('maxFps:60\nrenderDistance:4\nsimulationDistance:5\nparticles:2\nentityShadows:false\n');
+  assert.deepEqual(planRepair(lighter, balanced).write, { maxFps: '165', entityShadows: 'true' });
+  // not the battery's frame limit, or something heavier than the battery profile: these are the player's settings
+  assert.deepEqual(planRepair(optionValues('maxFps:120\nrenderDistance:8\nsimulationDistance:6\nparticles:1\nentityShadows:false\n'), balanced).write, {});
+  assert.deepEqual(planRepair(optionValues('maxFps:60\nrenderDistance:16\nsimulationDistance:6\nparticles:1\nentityShadows:false\n'), balanced).write, {});
+  assert.deepEqual(planRepair(optionValues('maxFps:60\nrenderDistance:8\nsimulationDistance:6\nparticles:0\nentityShadows:false\n'), balanced).write, {});
+  assert.deepEqual(planRepair(optionValues('lang:pl_pl\n'), balanced).write, {}, 'a fresh file');
+  assert.deepEqual(planRepair(stuck, null).write, {});
+});
+
+test('repair: only without a record, and the preset is told by the keys the laptop mode never touches', () => {
+  const laptop = createLaptop();
+  const text = 'maxFps:60\nrenderDistance:8\nsimulationDistance:6\nparticles:2\nentityShadows:false\nbiomeBlendRadius:0\nao:false\nmipmapLevels:2\nentityDistanceScaling:0.75\nrenderClouds:"false"\nfov:0.25\n';
+  assert.equal(presetOfOptions(optionValues(text)), 'fps');
+  assert.equal(presetOfOptions(optionValues('biomeBlendRadius:5\nao:true\nmipmapLevels:4\n')), 'quality', 'a game version that writes fewer of the keys');
+  assert.equal(presetOfOptions(optionValues('biomeBlendRadius:2\nao:true\nmipmapLevels:4\nentityDistanceScaling:1.0\nrenderClouds:"true"\n')), null, 'the game’s own defaults are no preset');
+  assert.equal(presetOfOptions(optionValues('biomeBlendRadius:0\nao:false\n')), null, 'too little to tell');
+  const instance = instanceIn(text);
+  const baseline = (current) => presetValues(presetOfOptions(current), {});
+  assert.deepEqual(laptop.repair(instance, baseline).changed, ['maxFps']);
+  assert.equal(optionValues(read(instance)).get('maxFps'), '260');
+  assert.equal(optionValues(read(instance)).get('renderDistance'), '8');
+  assert.deepEqual(laptop.repair(instance, baseline).changed, [], 'nothing left to repair');
+  // with a record the ordinary way back is taken – repair keeps out
+  const recorded = instanceIn(HEAVY);
+  laptop.before(recorded, { on: true, battery: true });
+  let asked = 0;
+  assert.deepEqual(laptop.repair(recorded, () => (asked += 1, presetValues('quality', {}))).changed, []);
+  assert.equal(asked, 0);
+  assert.equal(optionValues(read(recorded)).get('maxFps'), '60');
 });

@@ -525,7 +525,7 @@
             row('Zamknij launcher po wyjściu z gry', null, HS.toggle(s().closeOnExit, (v) => set({ closeOnExit: v }))),
             row('Wersje snapshot', 'Pokazuj testowe wersje Minecrafta przy tworzeniu instancji.', HS.toggle(s().showSnapshots, (v) => set({ showSnapshots: v }))),
             row('Status w Discordzie', 'Pokaż znajomym, że grasz przez Hammer Launcher.', HS.toggle(s().discordRpc, (v) => set({ discordRpc: v }))),
-            row('Tryb laptopa', 'Gdy grasz na baterii, launcher na tę jedną grę ustawi lżejszą grafikę (do 60 FPS, mniejszy zasięg widzenia). Twoje ustawienia wracają, gdy zagrasz na zasilaczu.', HS.toggle(s().laptopMode !== false, (v) => set({ laptopMode: v }))),
+            row('Tryb laptopa', 'Gdy laptop działa na baterii, gra dostaje lżejszą grafikę (do 60 FPS, mniejszy zasięg widzenia), a na zasilaczu wracają Twoje ustawienia. Wyłączony: launcher niczego nie zmienia, a Twoje ustawienia wracają od razu – także w otwartej grze.', HS.toggle(s().laptopMode !== false, (v) => set({ laptopMode: v }))),
             row('Podsumowanie po grze', 'Po wyjściu z gry ekran Graj pokazuje, ile trwała sesja, łączny czas w instancji i zrobione zrzuty ekranu.', HS.toggle(s().playSummary !== false, (v) => set({ playSummary: v }))),
           ),
           h(

@@ -108,6 +108,19 @@ public final class Config {
     private transient boolean dirty;
     /** When the launcher's file was written, as last read (ms) – a newer one is read again ({@link #reloadLook}). */
     private transient long launcherStamp;
+    /** The launcher's last order for the game's own video options, and what of it still waits ({@link #takeOptions}). */
+    private transient long optionsId;
+    private transient Map<String, String> optionsWaiting;
+    /** When this game started (ms): an order the launcher wrote before that was meant for an earlier game. */
+    static long started = startTime();
+
+    private static long startTime() {
+        try {
+            return java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
+        } catch (Throwable t) {
+            return System.currentTimeMillis(); // no such information here: from the moment the mod loads
+        }
+    }
 
     // (a number that is not a number – a position worked out on a window of no size – must never stop the file from being written)
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeSpecialFloatingPointValues().create();
@@ -187,6 +200,7 @@ public final class Config {
             share = o.get("share") instanceof JsonElement sh && sh.isJsonPrimitive() && sh.getAsJsonPrimitive().isBoolean() && sh.getAsBoolean();
             api = httpsOrEmpty(o.get("api")).replaceAll("/+$", "");
             readLook(o);
+            readOptions(o.get("options"));
         } catch (Exception e) {
             Log.warn("Nieprawidłowy plik od launchera", e);
         }
@@ -219,6 +233,7 @@ public final class Config {
             trail = "";
             unlocked = owned;
             readLook(o);
+            readOptions(o.get("options"));
             launcherStamp = stamp;
             return true;
         } catch (Exception e) {
@@ -247,6 +262,40 @@ public final class Config {
             pet = id(look.get("pet"));
             trail = id(look.get("trail"));
         }
+    }
+
+    private static final java.util.List<String> OPTION_KEYS = java.util.List.of("maxFps", "renderDistance", "simulationDistance", "particles", "entityShadows");
+
+    /**
+     * The launcher's order for the game's own video options: "options": { "id": ms it was written, "set": { key:
+     * value } } – „Tryb laptopa” switched in the launcher while this game runs (Hammer Launcher 1.0.9), so the lighter
+     * graphics go (or come) at once instead of at the next start. Each order counts once, and only one written after
+     * this game started: the file of an earlier game is never carried out again. Keys: maxFps, renderDistance,
+     * simulationDistance, particles (0 all, 1 decreased, 2 minimal), entityShadows (true / false).
+     */
+    private void readOptions(JsonElement e) {
+        if (!(e instanceof JsonObject o) || !(o.get("set") instanceof JsonObject set)) return;
+        JsonElement at = o.get("id");
+        if (at == null || !at.isJsonPrimitive() || !at.getAsJsonPrimitive().isNumber()) return;
+        long id = at.getAsLong();
+        if (id <= optionsId || id < started) return;
+        optionsId = id;
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String key : OPTION_KEYS) {
+            JsonElement v = set.get(key);
+            if (v != null && v.isJsonPrimitive() && v.getAsString().matches("true|false|\\d{1,3}")) values.put(key, v.getAsString());
+        }
+        if (values.isEmpty()) return;
+        // (two orders before the game got to the first: the newer one wins key by key)
+        if (optionsWaiting == null) optionsWaiting = values;
+        else optionsWaiting.putAll(values);
+    }
+
+    /** The launcher's order that still waits to be carried out, handed over once – null when there is none. */
+    public Map<String, String> takeOptions() {
+        Map<String, String> order = optionsWaiting;
+        optionsWaiting = null;
+        return order;
     }
 
     /** The page the Hammer+ button opens: Hammer+ on the website – the shop only when the launcher did not say. */

@@ -57,6 +57,15 @@ public interface Platform {
     /** Left = 0, right = 1. */
     boolean mouseHeld(int button);
 
+    /**
+     * Sets some of the game's own video options now, as the player would in the options screen, and writes
+     * options.txt – the launcher's „Tryb laptopa” switched while this game runs. Keys: maxFps, renderDistance,
+     * simulationDistance, particles (0 all, 1 decreased, 2 minimal), entityShadows (true / false). A key or value
+     * this game does not take is skipped.
+     */
+    default void gameOptions(java.util.Map<String, String> values) {
+    }
+
     // Vanilla options our modules switch.
     boolean toggleSprint();
 

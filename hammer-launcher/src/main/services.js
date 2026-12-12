@@ -18,7 +18,7 @@ const { GameManager, buildLaunchOptions, countMods, memoryFor, priorityFor } = r
 const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
 const { createModpacks } = require('./modpacks');
-const { createOptimizer, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, OPTION_PRESETS } = require('./optimizer');
+const { createOptimizer, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, OPTION_PRESETS } = require('./optimizer');
 const { createShaders } = require('./shaders');
 const { createProgress } = require('./progress');
 const { ping } = require('./serverping');
@@ -245,8 +245,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (saved.autoUpdate !== before.autoUpdate) selfUpdate.refresh();
       // „Motyw świąteczny” switched: the window's icon follows at once (the hat on or off).
       if (saved.seasonTheme !== before.seasonTheme) emit('look:festive', seasonForGame() === 'christmas');
-      // „Tryb laptopa” switched off: the player's own graphics come back now in every instance that is not running.
+      // „Tryb laptopa” switched off: the player's own graphics come back now – in every instance, a running game with
+      // Hammer Client included. Switched on: a game that runs on battery gets the lighter graphics at once.
       if (before.laptopMode !== false && saved.laptopMode === false) laptopOff();
+      if (before.laptopMode === false && saved.laptopMode !== false) laptopOn();
       return saved;
     },
   };
@@ -522,43 +524,186 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
 
   /* ── „Tryb laptopa” (laptop.js) ── */
   const laptop = createLaptop({ now });
-  /**
-   * Right before a game starts: on battery the lighter graphics for this session, on mains power (or with the switch
-   * off) the player's own values back. A short note says what happened. Never in the way of the start.
-   */
-  function laptopBefore(instance, s) {
-    let battery = false;
+  const laptopSent = new Map(); // instance id → { key: value }: what its running game was told to set since it started
+  let orderId = 0;
+  let powerTimer = null;
+  const POWER_SETTLE_MS = 3000; // a cable that wobbles: the power source has to stay the same this long
+  const batteryNow = () => {
     try {
-      battery = Boolean(onBattery());
+      return Boolean(onBattery());
     } catch {
-      battery = false; // no power information on this system: as on mains power
+      return false; // no power information on this system: as on mains power
     }
-    const res = laptop.before(instance, { on: s.laptopMode !== false, battery });
-    if (res.note) emit('toast', { kind: 'info', text: res.note, ms: battery ? 9000 : 6000 });
+  };
+  const laptopToast = (kind, text, ms) => emit('toast', { kind, text, ...(ms ? { ms } : {}) });
+  /** A running game with Hammer Client sets its video options the moment the launcher says so (not an FPS test). */
+  const takesOrders = (instance) => games.isRunning(instance.id) && launchedWith.has(instance.id) && !benchRuns.has(instance.id);
+  /**
+   * Tells a running game to set these video options now (Hammer Client 2.8.1 reads its launcher file again within
+   * two seconds). The order carries everything this game was told since it started, so one that was never read is
+   * not lost. False when there is nothing to tell or the file could not be written.
+   */
+  function orderToGame(instance, set) {
+    if (!Object.keys(set).length || !launchedWith.has(instance.id)) return false;
+    const all = { ...(laptopSent.get(instance.id) ?? {}), ...set };
+    orderId = Math.max(now(), orderId + 1);
+    launchedWith.get(instance.id).options = { id: orderId, set: all };
+    if (!writeGameFile(instance.id)) return false;
+    laptopSent.set(instance.id, all);
+    return true;
   }
   /**
-   * The switch was turned off: every instance that is not running gets the player's own values back now (the record
-   * stays until the next start checks them – a game the launcher does not know about may still write over them); a
-   * running game gets them the moment it closes (see the game's end above), and the player hears so.
+   * Right before a game starts: on battery the lighter graphics for this session, on mains power (or with the switch
+   * off) the player's own values back. A short note says what happened. Never in the way of the start. The switch is
+   * read now – it may have been turned while the start was being prepared.
+   */
+  function laptopBefore(instance) {
+    laptopSent.delete(instance.id);
+    const battery = batteryNow();
+    const res = laptop.before(instance, { on: settings.get().laptopMode !== false, battery });
+    if (res.note) laptopToast('info', res.note, battery ? 9000 : 6000);
+  }
+  /** What an instance would have without the laptop mode: its graphics preset, else the one advised for this computer. */
+  function laptopBaseline(instance, current) {
+    const hz = refreshHz();
+    const own = presetOfOptions(current);
+    if (own) return presetValues(own, { refreshHz: hz });
+    const sys = systemInfo(gpuInfo(), display());
+    const advised = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: hz }, instance, 0);
+    return presetValues(advised.optionsPreset, { refreshHz: hz });
+  }
+  /**
+   * Once, with the switch off: battery values that stayed in an options.txt with no record (Hammer Launcher 1.0.5
+   * left them when the switch was turned off during a game) are taken off – the frame limit and the view go back
+   * to what the instance's graphics preset says. Returns the names of the instances that were put right. An instance
+   * that is busy this moment is looked at the next time (the launcher's next start, or the switch turned off again).
+   */
+  function laptopCleanup() {
+    if (settings.get().laptopMode !== false || store.get().laptopCleaned) return [];
+    const names = [];
+    let complete = true;
+    for (const instance of instances.list()) {
+      if (games.isRunning(instance.id) || busy.has(instance.id) || making.has(instance.id)) {
+        complete = false;
+        continue;
+      }
+      try {
+        if (laptop.repair(instance, (current) => laptopBaseline(instance, current)).changed.length) names.push(instance.name);
+      } catch {
+        complete = false; // options.txt held by something this moment
+      }
+    }
+    if (complete) store.set({ laptopCleaned: true });
+    return names;
+  }
+  const cleanedNote = (names) => `Tryb laptopa jest wyłączony – z instancji „${names[0]}”${names.length > 1 ? ` i ${names.length - 1} ${names.length === 2 ? 'innej' : 'innych'}` : ''} zdjęta lżejsza grafika, która po nim została (limit 60 FPS, krótszy zasięg widzenia).`;
+  /**
+   * The switch was turned off – off means off, everywhere and now:
+   *   - an instance that is not running gets the player's own values back (the record stays until the next start
+   *     checks them – a game the launcher does not know about may still write over them);
+   *   - a running game with Hammer Client is told to set them at once; any other running game gets them the moment
+   *     it closes (see the game's end above), and the player hears so;
+   *   - battery values an old version left behind with no record are taken off (laptopCleanup).
    */
   function laptopOff() {
     let restored = 0;
+    let live = 0;
     let waiting = 0;
     for (const instance of instances.list()) {
-      if (!laptop.has(instance)) continue;
-      if (games.isRunning(instance.id) || busy.has(instance.id) || making.has(instance.id)) {
-        waiting += 1;
+      if (!laptop.kept(instance)) continue;
+      if (busy.has(instance.id) || making.has(instance.id)) {
+        if (laptop.has(instance)) waiting += 1;
+        continue;
+      }
+      if (games.isRunning(instance.id)) {
+        if (!laptop.has(instance)) continue; // that game was told already
+        if (takesOrders(instance)) {
+          const { set } = laptop.liveOff(instance, laptopSent.get(instance.id));
+          if (!Object.keys(set).length) continue; // nothing of the battery profile is left in that game
+          if (orderToGame(instance, set)) live += 1;
+          else waiting += 1; // (the record is kept: the game's end puts the values back)
+        } else waiting += 1;
         continue;
       }
       if (laptop.restore(instance, { keep: true }).restored.length) restored += 1;
     }
-    if (waiting) emit('toast', { kind: 'info', text: 'Tryb laptopa wyłączony – Twoje ustawienia grafiki wrócą, gdy zamkniesz grę.', ms: 8000 });
-    else if (restored) emit('toast', { kind: 'ok', text: 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.' });
+    const cleaned = laptopCleanup();
+    if (waiting) laptopToast('info', 'Tryb laptopa wyłączony – Twoje ustawienia grafiki wrócą, gdy zamkniesz grę.', 8000);
+    else if (live) laptopToast('ok', 'Tryb laptopa wyłączony – Twoje ustawienia grafiki wróciły, także w otwartej grze.', 7000);
+    else if (restored) laptopToast('ok', 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.');
+    else if (cleaned.length) laptopToast('ok', cleanedNote(cleaned), 9000);
   }
-  /** A game closed with the switch off: what it wrote last were the battery values – the player's go back now. */
+  /** Lighter graphics for the games that run with Hammer Client, now (the laptop is on battery). Returns how many. */
+  function laptopLiveOn() {
+    let live = 0;
+    for (const instance of instances.list()) {
+      if (!takesOrders(instance)) continue;
+      const { set } = laptop.liveOn(instance, laptopSent.get(instance.id));
+      if (!Object.keys(set).length) continue;
+      if (orderToGame(instance, set)) live += 1;
+      else laptop.restore(instance, { keep: true }); // not told: nothing is lighter there, the next start decides anew
+    }
+    return live;
+  }
+  /** The switch was turned on: a game that runs on battery (with Hammer Client) gets the lighter graphics at once. */
+  function laptopOn() {
+    if (!batteryNow()) return;
+    if (laptopLiveOn()) laptopToast('info', 'Tryb laptopa włączony – laptop jest na baterii, więc otwarta gra przechodzi na lżejszą grafikę. Twoje ustawienia wrócą na zasilaczu.', 9000);
+  }
+  /**
+   * The power cable was plugged in or pulled out (main.js, powerMonitor): with the switch on, a game that runs with
+   * Hammer Client follows at once – lighter on battery, the player's own graphics on mains power. Other games follow
+   * at their next start, as before. Waits a moment first: a wobbling cable must not flip the graphics back and forth.
+   */
+  function laptopPower() {
+    if (powerTimer) clearTimeout(powerTimer);
+    powerTimer = setTimeout(() => {
+      powerTimer = null;
+      try {
+        if (settings.get().laptopMode === false) return;
+        if (batteryNow()) {
+          if (laptopLiveOn()) laptopToast('info', 'Laptop na baterii – otwarta gra przechodzi na lżejszą grafikę. Twoje ustawienia wrócą na zasilaczu.', 9000);
+          return;
+        }
+        let live = 0;
+        for (const instance of instances.list()) {
+          if (!takesOrders(instance) || !laptop.has(instance)) continue;
+          const { set } = laptop.liveOff(instance, laptopSent.get(instance.id));
+          if (orderToGame(instance, set)) live += 1;
+        }
+        if (live) laptopToast('ok', 'Laptop na zasilaczu – w otwartej grze wróciły Twoje ustawienia grafiki.', 7000);
+      } catch {
+        // the next start of the game decides anyway
+      }
+    }, POWER_SETTLE_MS);
+    powerTimer.unref?.();
+  }
+  /**
+   * The launcher started with the switch off: nothing of the laptop mode may be left anywhere. A record that is still
+   * there (the launcher was closed while a game ran, or before the game closed) gives the player's values back, and
+   * values an old version left behind are taken off once. Quiet unless something was put right.
+   */
+  function laptopStart() {
+    try {
+      if (settings.get().laptopMode !== false) return;
+      let restored = 0;
+      for (const instance of instances.list()) {
+        if (!laptop.kept(instance) || games.isRunning(instance.id) || busy.has(instance.id) || making.has(instance.id)) continue;
+        // (kept and checked once more at the next start: a game from before this launcher started may still be open)
+        if (laptop.restore(instance, { keep: true }).restored.length) restored += 1;
+      }
+      const cleaned = laptopCleanup();
+      if (cleaned.length) laptopToast('ok', cleanedNote(cleaned), 9000);
+      else if (restored) laptopToast('ok', 'Tryb laptopa jest wyłączony – wróciły Twoje ustawienia grafiki.');
+    } catch {
+      // never in the way of the launcher's start
+    }
+  }
+  /** A game closed with the switch off: what it wrote last may be the battery values – the player's go back now. */
   function laptopAfterGame(instance) {
+    laptopSent.delete(instance.id);
     if (settings.get().laptopMode !== false || !laptop.kept(instance)) return;
-    if (laptop.restore(instance).restored.length) emit('toast', { kind: 'ok', text: 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.' });
+    if (laptop.restore(instance).restored.length) laptopToast('ok', 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.');
   }
 
   async function launch(instanceId, { join, server, world, benchmark = null } = {}) {
@@ -657,7 +802,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         emit('play:summary', null);
       }
       // „Tryb laptopa”: not for an FPS test – it measures the player's own settings.
-      if (!benchmark) laptopBefore(instance, s);
+      if (!benchmark) laptopBefore(instance);
       let child = null;
       try {
         child = await games.start({ instance, options, priority: priorityFor(instance, s), benchmark: Boolean(benchmark), onExit: () => presence?.clear() });
@@ -1522,14 +1667,30 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     try {
       for (const id of games.running.keys()) {
         const started = launchedWith.get(id);
-        const dir = instances.get(id)?.dir;
-        if (!started || !dir || started.account !== settings.get().selectedAccount) continue;
+        if (!started || started.account !== settings.get().selectedAccount) continue;
         const st = plus.status();
         const cape = wornCape();
-        rewriteLauncherFile(dir, { ...started.args, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked() });
+        writeGameFile(id, { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked() });
       }
     } catch {
       // the next start writes the file anyway
+    }
+  }
+
+  /**
+   * The launcher's file of one running game, written again: with a new look (look – it stays for the writes after
+   * this one) and with the order for the game's video options, when „Tryb laptopa” gave one (orderToGame). False
+   * when that game has no Hammer Client or the file could not be written. Never throws.
+   */
+  function writeGameFile(id, look = null) {
+    try {
+      const started = launchedWith.get(id);
+      const dir = instances.get(id)?.dir;
+      if (!started || !dir) return false;
+      if (look) started.args = { ...started.args, ...look };
+      return rewriteLauncherFile(dir, { ...started.args, options: started.options ?? null });
+    } catch {
+      return false;
     }
   }
 
@@ -1882,8 +2043,12 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     importer: { scan: () => importer.scan(), read: (dir) => importer.read(dir), install: (token, opts) => importInstance(String(token ?? ''), { hammerClient: opts?.hammerClient !== false }) },
     /** „Szybkie ustawienia gry”: options.txt of an instance without starting the game. */
     gameOptions: { read: readQuickOptions, write: writeQuickOptions },
-    /** „Tryb laptopa”: whether an instance has the player's values put aside for a battery session. */
-    laptop: { has: (id) => laptop.has(need(id)) },
+    /**
+     * „Tryb laptopa”. has(id): whether an instance has the player's values put aside for a battery session.
+     * start(): the launcher has started – with the switch off nothing of the mode stays behind (laptopStart).
+     * power(): the power cable was plugged in or pulled out (main.js) – a running game follows (laptopPower).
+     */
+    laptop: { has: (id) => laptop.has(need(id)), start: laptopStart, power: laptopPower },
     modrinth,
     content,
     /** Modpacks: the instance being installed is marked until it is complete – see installModpack. */

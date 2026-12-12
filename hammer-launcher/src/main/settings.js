@@ -76,6 +76,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   themeMotion: true, // „Ruchome tło”: the theme's background moves (off = only its colours) – free, it only matters with a theme
   // „Tryb laptopa” (laptop.js): a game started on battery gets lighter graphics for that session; mains power puts the player's back
   laptopMode: true,
+  laptopCleaned: false, // battery values Hammer Launcher 1.0.5 left behind were looked for and taken off once (laptop.js planRepair)
   // „Znajomy wszedł do gry” (friendnotice.js): a note in the corner of the screen when a friend starts playing
   friendNotify: true,
   // Muzyka w launcherze (js/sound.js): our own calm music and soft clicks – the top bar's button mutes everything
@@ -177,7 +178,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (THEMES.includes(patch.theme)) out.theme = patch.theme;
   if ('themeMotion' in patch) out.themeMotion = Boolean(patch.themeMotion);
   // Tryb laptopa, Znajomy wszedł do gry, Muzyka w launcherze
-  for (const key of ['laptopMode', 'friendNotify', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
+  for (const key of ['laptopMode', 'laptopCleaned', 'friendNotify', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
   if ('musicVolume' in patch) out.musicVolume = clampInt(patch.musicVolume, 0, 100, base.musicVolume);
   if ('recentServers' in patch) out.recentServers = cleanRecentServers(patch.recentServers);
   return out;

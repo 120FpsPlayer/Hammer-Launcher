@@ -15,11 +15,18 @@ const { tmpDir } = require('./helpers');
 
 const GRACZ = { id: 'acc', name: 'Gracz', uuid: '0123456789abcdef0123456789abcdef' };
 
-function launcher({ battery = false, importDirs = [], onEmit = null } = {}) {
+/** client: a Fabric instance with Hammer Client in it (a running game then takes orders from the launcher). */
+function launcher({ battery = false, importDirs = [], onEmit = null, client = false, onPrepare = null } = {}) {
   const power = { battery };
   const events = [];
   const games = [];
+  const clientDir = client ? tmpDir('hc') : null;
+  if (client) {
+    fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '2.8.1', jars: [{ file: 'hammer-client-1.21.1.jar', minecraft: ['1.21.1'] }] }));
+    fs.writeFileSync(path.join(clientDir, 'hammer-client-1.21.1.jar'), 'jar');
+  }
   const services = createServices({
+    clientDir,
     root: tmpDir(),
     config: { server: { address: '' } },
     accounts: { list: () => [GRACZ], launchAuth: async () => ({ ...GRACZ, accessToken: 'token' }) },
@@ -28,7 +35,10 @@ function launcher({ battery = false, importDirs = [], onEmit = null } = {}) {
       onEmit?.(channel, payload);
     },
     fetchFn: async () => Promise.reject(new Error('offline')),
-    prepareFn: async () => ({ versionId: '1.21.1', javaPath: '/java/bin/java', javaMajor: 21 }),
+    prepareFn: async () => {
+      onPrepare?.(services);
+      return { versionId: client ? 'fabric-loader-0.16.10-1.21.1' : '1.21.1', javaPath: '/java/bin/java', javaMajor: 21 };
+    },
     launchFn: async () => {
       const child = new EventEmitter();
       child.kill = () => child.emit('exit', 0, null);
@@ -39,7 +49,8 @@ function launcher({ battery = false, importDirs = [], onEmit = null } = {}) {
     importDirs,
     versionsApi: { minecraftVersions: async () => [{ id: '1.21.1' }], loaderVersions: async () => [{ version: '0.16.9' }] },
   });
-  const instance = services.instances.create({ name: 'Laptop', mcVersion: '1.21.1', loader: 'vanilla' });
+  const instance = services.instances.create({ name: 'Laptop', mcVersion: '1.21.1', loader: client ? 'fabric' : 'vanilla' });
+  if (client) fs.writeFileSync(path.join(instance.dir, 'mods', 'fabric-api-0.110.jar'), 'api');
   fs.writeFileSync(path.join(instance.dir, 'options.txt'), 'maxFps:260\nrenderDistance:16\nfov:0.25\n');
   const toasts = () => events.filter((e) => e.channel === 'toast').map((e) => e.payload.text);
   const play = async (opts) => {
@@ -49,8 +60,17 @@ function launcher({ battery = false, importDirs = [], onEmit = null } = {}) {
     await new Promise((r) => setTimeout(r, 20));
     return options;
   };
-  return { services, instance, power, events, toasts, play, games };
+  /** What the launcher told the running game to set (the "options" of its hammerclient-launcher.json) – null: nothing. */
+  const order = () => JSON.parse(fs.readFileSync(path.join(instance.dir, 'config', 'hammerclient-launcher.json'), 'utf8')).options ?? null;
+  const close = async () => {
+    games.at(-1).emit('exit', 0, null);
+    await new Promise((r) => setTimeout(r, 20));
+  };
+  return { services, instance, power, events, toasts, play, games, order, close };
 }
+
+const PLAYERS = { maxFps: '260', renderDistance: '16', simulationDistance: '12', particles: '0', entityShadows: 'true' };
+const BATTERY = { maxFps: '60', renderDistance: '8', simulationDistance: '6', particles: '1', entityShadows: 'false' };
 
 test('Tryb laptopa at a start: lighter on battery with a note, the player’s values back on mains power', async () => {
   const { instance, power, toasts, play } = launcher({ battery: true });
@@ -116,6 +136,175 @@ test('Tryb laptopa switched off while a game the launcher does not know of runs:
   services.settings.set({ laptopMode: true });
   const again = await play();
   assert.equal(again.get('maxFps'), '60');
+});
+
+test('Tryb laptopa switched off during a game with Hammer Client: the game is told at once – off means off', async () => {
+  const { services, instance, toasts, order, close } = launcher({ battery: true, client: true });
+  const file = path.join(instance.dir, 'options.txt');
+  await services.launch(instance.id);
+  assert.equal(optionValues(fs.readFileSync(file, 'utf8')).get('maxFps'), '60');
+  assert.equal(order(), null, 'a start gives no order');
+  services.settings.set({ laptopMode: false });
+  assert.equal(toasts().at(-1), 'Tryb laptopa wyłączony – Twoje ustawienia grafiki wróciły, także w otwartej grze.');
+  // (the lines that were not in the file before come back as the game's own defaults – a running game needs a value)
+  assert.deepEqual(order().set, PLAYERS);
+  assert.ok(order().id > 0);
+  assert.equal(services.laptop.has(instance.id), false);
+  // Hammer Client set them and the game wrote its options: nothing is left to do when it closes
+  fs.writeFileSync(file, 'maxFps:260\nrenderDistance:16\nfov:0.25\nsimulationDistance:12\nparticles:0\nentityShadows:true\n');
+  const count = toasts().length;
+  await close();
+  assert.equal(optionValues(fs.readFileSync(file, 'utf8')).get('maxFps'), '260');
+  assert.equal(toasts().length, count, 'nothing more to say');
+  assert.ok(!fs.existsSync(path.join(instance.dir, '.hammer', 'laptop.json')), 'no record stays behind');
+  // the next start: the order of the game before is not in the file any more, and the battery changes nothing
+  await services.launch(instance.id);
+  assert.equal(order(), null);
+  assert.equal(optionValues(fs.readFileSync(file, 'utf8')).get('maxFps'), '260');
+  await close();
+});
+
+test('Tryb laptopa switched off during a game whose Hammer Client did not carry the order out: the values still come back when it closes', async () => {
+  const { services, instance, toasts, close } = launcher({ battery: true, client: true });
+  const file = path.join(instance.dir, 'options.txt');
+  await services.launch(instance.id);
+  services.settings.set({ laptopMode: false });
+  // an older Hammer Client: the game closes with the battery values it still holds
+  fs.writeFileSync(file, 'maxFps:60\nrenderDistance:8\nfov:0.25\nsimulationDistance:6\nparticles:1\nentityShadows:false\n');
+  await close();
+  const after = optionValues(fs.readFileSync(file, 'utf8'));
+  assert.equal(after.get('maxFps'), '260');
+  assert.equal(after.get('renderDistance'), '16');
+  assert.equal(toasts().at(-1), 'Tryb laptopa wyłączony – wróciły Twoje ustawienia grafiki.');
+});
+
+test('Tryb laptopa switched on during a battery game with Hammer Client: lighter at once – and off again before the game saved anything', async () => {
+  const { services, instance, toasts, order, close } = launcher({ battery: true, client: true });
+  const file = path.join(instance.dir, 'options.txt');
+  services.settings.set({ laptopMode: false });
+  await services.launch(instance.id);
+  assert.equal(optionValues(fs.readFileSync(file, 'utf8')).get('maxFps'), '260', 'off: the start changed nothing');
+  services.settings.set({ laptopMode: true });
+  assert.match(toasts().at(-1), /^Tryb laptopa włączony – laptop jest na baterii, więc otwarta gra przechodzi na lżejszą grafikę\./);
+  assert.deepEqual(order().set, BATTERY);
+  assert.equal(services.laptop.has(instance.id), true, 'the player’s values are put aside');
+  const first = order().id;
+  // off again at once: the game has not written its options yet (the file still holds the player's values) –
+  // the launcher knows what it told the game and takes it back
+  services.settings.set({ laptopMode: false });
+  assert.deepEqual(order().set, PLAYERS);
+  assert.ok(order().id > first, 'a new order');
+  assert.equal(toasts().at(-1), 'Tryb laptopa wyłączony – Twoje ustawienia grafiki wróciły, także w otwartej grze.');
+  await close();
+  assert.equal(optionValues(fs.readFileSync(file, 'utf8')).get('maxFps'), '260');
+  assert.ok(!fs.existsSync(path.join(instance.dir, '.hammer', 'laptop.json')));
+});
+
+test('Tryb laptopa follows the power cable while a game with Hammer Client runs – after the cable has settled', async (t) => {
+  const { services, instance, power, toasts, order, close } = launcher({ battery: false, client: true });
+  await services.launch(instance.id);
+  assert.equal(order(), null);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  // pulled out, in again, out again within a moment: one decision, by where the cable is in the end
+  power.battery = true;
+  services.laptop.power();
+  power.battery = false;
+  services.laptop.power();
+  power.battery = true;
+  services.laptop.power();
+  t.mock.timers.tick(2900);
+  assert.equal(order(), null, 'still settling');
+  t.mock.timers.tick(200);
+  assert.deepEqual(order().set, BATTERY);
+  assert.match(toasts().at(-1), /^Laptop na baterii – otwarta gra przechodzi na lżejszą grafikę\./);
+  // plugged in again
+  power.battery = false;
+  services.laptop.power();
+  t.mock.timers.tick(3100);
+  assert.deepEqual(order().set, PLAYERS);
+  assert.equal(toasts().at(-1), 'Laptop na zasilaczu – w otwartej grze wróciły Twoje ustawienia grafiki.');
+  // with the switch off the cable changes nothing
+  services.settings.set({ laptopMode: false });
+  const before = order().id;
+  power.battery = true;
+  services.laptop.power();
+  t.mock.timers.tick(3100);
+  assert.equal(order().id, before);
+  t.mock.timers.reset();
+  await close();
+  assert.equal(optionValues(fs.readFileSync(path.join(instance.dir, 'options.txt'), 'utf8')).get('maxFps'), '260');
+});
+
+test('Tryb laptopa: the switch turned off while a start is being prepared – that start is not made lighter', async () => {
+  const { instance, toasts, play } = launcher({ battery: true, onPrepare: (services) => services.settings.set({ laptopMode: false }) });
+  const options = await play();
+  assert.equal(options.get('maxFps'), '260');
+  assert.equal(toasts().filter((t) => /^Laptop na baterii/.test(t)).length, 0);
+  assert.ok(!fs.existsSync(path.join(instance.dir, '.hammer', 'laptop.json')));
+});
+
+test('Tryb laptopa off at the launcher’s start: a record left behind gives the player’s values back', () => {
+  const { services, instance, toasts } = launcher({ battery: true });
+  const file = path.join(instance.dir, 'options.txt');
+  services.settings.set({ laptopMode: false });
+  // the launcher was closed while a battery game ran: the record and the battery values are still there
+  fs.mkdirSync(path.join(instance.dir, '.hammer'), { recursive: true });
+  fs.writeFileSync(path.join(instance.dir, '.hammer', 'laptop.json'), JSON.stringify({ at: 1, values: { maxFps: '260', renderDistance: '16' }, applied: { maxFps: '60', renderDistance: '8' } }));
+  fs.writeFileSync(file, 'maxFps:60\nrenderDistance:8\nfov:0.25\n');
+  services.laptop.start();
+  assert.equal(fs.readFileSync(file, 'utf8'), 'maxFps:260\nrenderDistance:16\nfov:0.25\n');
+  assert.equal(toasts().at(-1), 'Tryb laptopa jest wyłączony – wróciły Twoje ustawienia grafiki.');
+  assert.equal(services.laptop.has(instance.id), false);
+  // with the switch on the start touches nothing
+  const other = launcher({ battery: true });
+  fs.mkdirSync(path.join(other.instance.dir, '.hammer'), { recursive: true });
+  fs.writeFileSync(path.join(other.instance.dir, '.hammer', 'laptop.json'), JSON.stringify({ at: 1, values: { maxFps: '260' }, applied: { maxFps: '60' } }));
+  fs.writeFileSync(path.join(other.instance.dir, 'options.txt'), 'maxFps:60\n');
+  other.services.laptop.start();
+  assert.equal(fs.readFileSync(path.join(other.instance.dir, 'options.txt'), 'utf8'), 'maxFps:60\n');
+  assert.equal(other.services.laptop.has(other.instance.id), true);
+});
+
+test('Tryb laptopa off: battery values an old version left behind with no record are taken off – once', () => {
+  const { services, instance, toasts } = launcher({ battery: true });
+  const file = path.join(instance.dir, 'options.txt');
+  // Hammer Launcher 1.0.5: the switch was turned off during a game, the closing game wrote its battery values for good
+  const stuck = 'maxFps:60\nrenderDistance:8\nsimulationDistance:6\nparticles:1\nentityShadows:false\nfov:0.25\nbiomeBlendRadius:2\nao:true\nmipmapLevels:4\nentityDistanceScaling:1.0\nrenderClouds:"fast"\n';
+  fs.writeFileSync(file, stuck);
+  // while the switch is on nothing is touched (on battery a start finds nothing to lower, either)
+  services.laptop.start();
+  assert.equal(fs.readFileSync(file, 'utf8'), stuck);
+  services.settings.set({ laptopMode: false });
+  const after = optionValues(fs.readFileSync(file, 'utf8'));
+  // the instance is on the „Zrównoważony” preset (the keys the laptop mode never touches say so): its numbers are back
+  assert.equal(after.get('maxFps'), '144');
+  assert.equal(after.get('renderDistance'), '12');
+  assert.equal(after.get('simulationDistance'), '8');
+  assert.equal(after.get('entityShadows'), 'true');
+  assert.equal(after.get('particles'), '1');
+  assert.equal(after.get('fov'), '0.25');
+  assert.equal(toasts().at(-1), 'Tryb laptopa jest wyłączony – z instancji „Laptop” zdjęta lżejsza grafika, która po nim została (limit 60 FPS, krótszy zasięg widzenia).');
+  assert.equal(services.settings.get().laptopCleaned, true);
+  // once: the same numbers set by hand later are the player's own
+  fs.writeFileSync(file, stuck);
+  services.settings.set({ laptopMode: true });
+  services.settings.set({ laptopMode: false });
+  services.laptop.start();
+  assert.equal(fs.readFileSync(file, 'utf8'), stuck);
+});
+
+test('Tryb laptopa off at the launcher’s start: leftovers in an instance on no preset get the graphics advised for this computer', () => {
+  const { services, instance } = launcher({ battery: false });
+  const file = path.join(instance.dir, 'options.txt');
+  services.settings.set({ laptopMode: false });
+  services.settings.set({ laptopCleaned: false });
+  fs.writeFileSync(file, 'maxFps:60\nrenderDistance:8\nsimulationDistance:6\nparticles:1\nentityShadows:false\nfov:0.25\n');
+  services.laptop.start();
+  const after = optionValues(fs.readFileSync(file, 'utf8'));
+  assert.ok(Number(after.get('maxFps')) >= 120, 'the 60 FPS limit is gone');
+  assert.ok(Number(after.get('renderDistance')) >= 8, 'never lighter than it was');
+  assert.equal(after.get('fov'), '0.25');
+  assert.equal(services.settings.get().laptopCleaned, true);
 });
 
 test('a start into a server is remembered for the Jump List – newest first, one per address', async () => {

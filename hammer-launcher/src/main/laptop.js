@@ -14,6 +14,14 @@
  * The switch turned off with a game open: Minecraft writes its options.txt once more when it closes – with the battery
  * values it still holds. So the values put back at that moment keep their record, marked `restored`: the next start
  * puts back again what the closing game wrote over them, and only then the record goes.
+ *
+ * Off means off (Hammer Launcher 1.0.9):
+ *   - a running game with Hammer Client 2.8.1 takes the change at once – liveOff / liveOn work out what to tell it
+ *     (the services write it into the game's hammerclient-launcher.json), so the switch and the power cable are
+ *     followed while playing, not only at the next start;
+ *   - battery values left behind with no record are taken off once (planRepair). Hammer Launcher 1.0.5 lost the
+ *     record when the switch was turned off during a game, and the closing game then wrote its battery values for
+ *     good: 60 frames and a short view stayed whatever the switch said.
  */
 
 const fs = require('node:fs');
@@ -113,6 +121,46 @@ function planMains(current, record) {
   return { write, restored: Object.keys(write) };
 }
 
+/** What the running game holds: options.txt, with what the launcher has told that game since on top. */
+function withSent(current, sent) {
+  const out = new Map(current);
+  for (const [key, value] of Object.entries(sent ?? {})) out.set(key, value);
+  return out;
+}
+
+/** Whether value a asks more of the computer than b (more frames, a longer view, more particles, shadows). */
+function heavier(key, a, b) {
+  if (key === 'entityShadows') return String(a).trim() === 'true' && String(b).trim() !== 'true';
+  const x = int(a);
+  const y = int(b);
+  if (x == null || y == null) return false;
+  return key === 'particles' ? x < y : x > y;
+}
+
+/** What a battery start writes for a key that was heavier (particles: the player had all of them). */
+const WRITTEN = { maxFps: '60', renderDistance: '8', simulationDistance: '6', particles: '1', entityShadows: 'false' };
+
+/**
+ * Battery values with no record (see the top of the file). current: options.txt now (Map), baseline: { key: value }
+ * – what this instance would have without the laptop mode (its graphics preset, else the one the launcher advises
+ * for this computer). They are there when the frame limit is the battery one and nothing is heavier than the battery
+ * profile. Only a key that holds exactly what a battery start writes is changed, and only upwards – a value the
+ * player set lighter than that stays. Returns { write: { key: value }, changed: [key] }.
+ */
+function planRepair(current, baseline) {
+  const none = { write: {}, changed: [] };
+  if (!baseline || (current.get('maxFps') ?? '').trim() !== WRITTEN.maxFps) return none;
+  for (const key of Object.keys(BATTERY)) if (lighter(key, current.has(key) ? current.get(key) : null) != null) return none;
+  const write = {};
+  for (const key of Object.keys(BATTERY)) {
+    const now = (current.get(key) ?? '').trim();
+    const want = baseline[key];
+    if (want == null || now !== WRITTEN[key] || !heavier(key, want, now)) continue;
+    write[key] = String(want);
+  }
+  return { write, changed: Object.keys(write) };
+}
+
 /** The short note for the player: what the battery start changed, in the game's numbers. */
 function batteryNote(applied) {
   const parts = [];
@@ -169,12 +217,62 @@ function createLaptop({ now = () => Date.now() } = {}) {
     }
   }
 
+  /**
+   * The switch was turned off (or the cable plugged in) while this instance's game runs with Hammer Client: what
+   * to tell the game – { set: { key: value } }, the player's value for every key the game still holds at its battery
+   * value (sent: what the launcher told this game before). The record stays, marked restored: when the game closes
+   * the services check that what it wrote last really are the player's values.
+   */
+  function liveOff(instance, sent = null) {
+    try {
+      const record = load(instance);
+      if (!record) return { set: {} };
+      const { write } = planMains(withSent(optionValues(readOptionsFile(instance.dir)), sent), record);
+      writeJson(recordFile(instance), { ...record, restored: true });
+      // (a line that was not in the file before: the game's own default – a running game needs a value)
+      return { set: Object.fromEntries(Object.entries(write).map(([key, value]) => [key, value ?? GAME_DEFAULTS[key]])) };
+    } catch {
+      return { set: {} };
+    }
+  }
+
+  /**
+   * The switch was turned on (or the cable pulled out) while this instance's game runs with Hammer Client on battery:
+   * { set: { key: value }, applied } – the battery values to tell the game; the player's own are in the record first.
+   */
+  function liveOn(instance, sent = null) {
+    try {
+      const plan = planBattery(withSent(optionValues(readOptionsFile(instance.dir)), sent), load(instance));
+      if (!plan.record) {
+        fs.rmSync(recordFile(instance), { force: true });
+        return { set: {}, applied: {} };
+      }
+      writeJson(recordFile(instance), { ...plan.record, at: plan.record.at || now() });
+      return { set: plan.write, applied: plan.record.applied };
+    } catch {
+      return { set: {}, applied: {} };
+    }
+  }
+
+  /**
+   * Battery values left behind with no record (planRepair) are taken off. baseline(current) → { key: value } | null.
+   * Only for a game that is not running. Returns { changed: [key], write } – throws when options.txt cannot be read
+   * or written this moment (the caller tries again another time).
+   */
+  function repair(instance, baseline) {
+    if (load(instance)) return { changed: [], write: {} }; // a record: restore() is the way
+    const current = optionValues(readOptionsFile(instance.dir));
+    const plan = planRepair(current, (current.get('maxFps') ?? '').trim() === WRITTEN.maxFps ? baseline(current) : null);
+    if (plan.changed.length) writeOptionsFile(instance.dir, plan.write);
+    return plan;
+  }
+
   // has: battery values of this instance are waiting to go back (not a record kept only to check a restore)
   const has = (instance) => {
     const record = load(instance);
     return Boolean(record && !record.restored);
   };
-  return { before, restore, has, kept: (instance) => Boolean(load(instance)) };
+  return { before, restore, has, kept: (instance) => Boolean(load(instance)), liveOff, liveOn, repair };
 }
 
-module.exports = { createLaptop, planBattery, planMains, batteryNote, cleanRecord, lighter, BATTERY, GAME_DEFAULTS, RECORD };
+module.exports = { createLaptop, planBattery, planMains, planRepair, batteryNote, cleanRecord, lighter, heavier, withSent, BATTERY, GAME_DEFAULTS, RECORD };
