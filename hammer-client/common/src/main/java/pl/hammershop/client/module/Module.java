@@ -12,7 +12,9 @@ public abstract class Module {
     public enum Category {
         HUD("hud", "hud"),
         GAMEPLAY("gameplay", "gamepad"),
-        VISUAL("visual", "palette");
+        VISUAL("visual", "palette"),
+        /** Świat: the sky, the weather, the clouds and the fog, particles and effects in the world around you. */
+        WORLD("world", "world");
 
         public final String id;
         public final String icon;

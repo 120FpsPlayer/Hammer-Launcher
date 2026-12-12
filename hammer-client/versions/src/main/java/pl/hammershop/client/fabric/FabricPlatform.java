@@ -960,10 +960,82 @@ public final class FabricPlatform implements Platform, Game {
                 int kind = pl.hammershop.client.core.AmbientParticles.resolve(ambience.kind(), level.dimension() == net.minecraft.world.level.Level.OVERWORLD, time >= 12800 && time < 23200, level.isRaining());
                 if (kind > 0) pl.hammershop.client.core.AmbientParticles.tick(kind, ambience.density(), p.getX(), p.getEyeY(), p.getZ(), TRAIL_RANDOM, AMBIENT);
             }
+            var breath = Hammer.breath();
+            var steps = Hammer.footprints();
+            if (breath != null || steps != null) {
+                long now = System.currentTimeMillis();
+                net.minecraft.world.phys.Vec3 eye = camera() == null ? null : cameraPosition();
+                for (net.minecraft.client.player.AbstractClientPlayer player : level.players()) {
+                    if (player.isSpectator() || !player.isAlive() || player.isInvisible()) continue;
+                    if (eye != null && eye.distanceToSqr(player.getX(), player.getY(), player.getZ()) > TRAIL_RANGE_SQ) continue;
+                    boolean self = player == p;
+                    if (steps != null && (self || steps.others())) footprint(level, player, steps.everywhere(), now);
+                    if (breath != null && (self ? breath.own() : breath.others())) breathe(level, player, self);
+                }
+            }
         } catch (RuntimeException e) {
             effectsFailed = true;
             Log.warn("Nie udało się pokazać fali przy lądowaniu lub cząsteczek otoczenia – wyłączam je do końca gry", e);
         }
+    }
+
+    /**
+     * „Ślady stóp”: a walker on the ground leaves a footprint every stride – on snow (also a thin layer of it), sand,
+     * mud, gravel, dirt … or on every block when the player wants.
+     */
+    private static void footprint(ClientLevel level, net.minecraft.client.player.AbstractClientPlayer player, boolean everywhere, long now) {
+        boolean flying = player == mc().player && player.getAbilities().flying;
+        if (!player.onGround() || flying || player.isPassenger() || player.isInWater() || player.isSwimming() || player.isFallFlying()) {
+            pl.hammershop.client.core.Footprints.lift(player.getId());
+            return;
+        }
+        double y = player.getY();
+        // a thin layer of snow at the feet (layer 1 has no collision: the player stands on the block under it)
+        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(player.getX(), y + 0.05, player.getZ());
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(at);
+        net.minecraft.core.BlockPos pos = at;
+        if (state.getBlock() instanceof net.minecraft.world.level.block.SnowLayerBlock) {
+            y = at.getY() + state.getValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS) * 0.125;
+        } else {
+            pos = net.minecraft.core.BlockPos.containing(player.getX(), y - 0.01, player.getZ());
+            state = level.getBlockState(pos);
+        }
+        int rgb = -1;
+        if (!state.isAir() && state.getFluidState().isEmpty()) {
+            String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+            if (everywhere || pl.hammershop.client.core.Footprints.soft(id)) {
+                int c = state.getMapColor(level, pos).col;
+                rgb = c == 0 ? 0x808080 : c;
+            }
+        }
+        pl.hammershop.client.core.Footprints.walk(player.getId(), player.getX(), y, player.getZ(), player.yBodyRot, rgb, now);
+    }
+
+    /** „Oddech na mrozie”: every few seconds a little cloud of breath in front of the face, where it snows. */
+    private static void breathe(ClientLevel level, net.minecraft.client.player.AbstractClientPlayer player, boolean self) {
+        // a breath every 3.2 s, each player at its own moment: three puffs over a third of a second
+        long phase = Math.floorMod(level.getGameTime() + player.getId() * 37L, 64L);
+        if (phase > 6 || phase % 3 != 0 || player.isUnderWater() || player.isSleeping()) return;
+        net.minecraft.core.BlockPos head = net.minecraft.core.BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+        if (!snowsAt(level, head)) return;
+        net.minecraft.world.phys.Vec3 look = player.getViewVector(1f);
+        // your own in first person: a puff low in the middle of the screen, past the near edge of the picture
+        boolean firstPerson = self && mc().options.getCameraType().isFirstPerson();
+        double ahead = firstPerson ? 0.6 : 0.3, below = firstPerson ? 0.32 : 0.1;
+        double x = player.getX() + look.x * ahead, y = player.getEyeY() - below + look.y * ahead * 0.5, z = player.getZ() + look.z * ahead;
+        for (int i = 0; i < 2; i++) {
+            SPAWN.spawn("breath", x + (TRAIL_RANDOM.nextDouble() - 0.5) * 0.06, y, z + (TRAIL_RANDOM.nextDouble() - 0.5) * 0.06, 0, 0,
+                    look.x * 0.035 + (TRAIL_RANDOM.nextDouble() - 0.5) * 0.01, 0.006, look.z * 0.035 + (TRAIL_RANDOM.nextDouble() - 0.5) * 0.01);
+        }
+    }
+
+    /** Snow falls here (a cold place, high up, or your own snow weather) – where breath shows in the frost. */
+    static boolean snowsAt(ClientLevel level, net.minecraft.core.BlockPos pos) {
+        //#if MC >= 1.21.2
+        return level.getBiome(pos).value().getPrecipitationAt(pos, level.getSeaLevel()) == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
+        //#else
+        return level.getBiome(pos).value().getPrecipitationAt(pos) == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
+        //#endif
     }
 
     /** The landing wave's particles: "ground" are bits of the block under that point, the rest as the trails'. */
@@ -1051,6 +1123,12 @@ public final class FabricPlatform implements Platform, Game {
             // the landing wave's and the ambient particles' own (Landing, AmbientParticles)
             case "poof" -> net.minecraft.core.particles.ParticleTypes.POOF;
             case "cherry" -> net.minecraft.core.particles.ParticleTypes.CHERRY_LEAVES;
+            // ash, spores and souls in the air (AmbientParticles), breath in the frost (worldEffects)
+            case "ash" -> net.minecraft.core.particles.ParticleTypes.ASH;
+            case "spore" -> net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR;
+            case "soul" -> net.minecraft.core.particles.ParticleTypes.SOUL;
+            case "soul_flame" -> net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME;
+            case "breath" -> net.minecraft.core.particles.ParticleTypes.WHITE_SMOKE;
             //#if MC >= 1.21.5
             case "firefly" -> net.minecraft.core.particles.ParticleTypes.FIREFLY;
             case "leaf" -> net.minecraft.core.particles.ColorParticleOption.create(net.minecraft.core.particles.ParticleTypes.TINTED_LEAVES, 0xFF000000 | color);
@@ -2342,6 +2420,26 @@ public final class FabricPlatform implements Platform, Game {
         } finally {
             readingRealWeather = false;
         }
+    }
+
+    @Override
+    public float rainOnCamera() {
+        ClientLevel level = mc().level;
+        net.minecraft.client.Camera camera = camera();
+        if (level == null || camera == null || !SkyRenderer.inAir(camera)) return 0;
+        net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(cameraPosition());
+        // raining (your own weather too), open sky above and rain – not snow – falling here
+        return level.isRainingAt(pos) ? level.getRainLevel(1f) : 0;
+    }
+
+    @Override
+    public float snowOnCamera() {
+        ClientLevel level = mc().level;
+        net.minecraft.client.Camera camera = camera();
+        if (level == null || camera == null || !level.isRaining() || !SkyRenderer.inAir(camera)) return 0;
+        net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(cameraPosition());
+        if (!level.canSeeSky(pos) || level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, pos).getY() > pos.getY()) return 0;
+        return snowsAt(level, pos) ? level.getRainLevel(1f) : 0;
     }
 
     private List<String> online = List.of();

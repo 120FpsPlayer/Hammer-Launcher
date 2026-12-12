@@ -53,7 +53,6 @@ const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require
 const { loadCapes, CUSTOM: CUSTOM_CAPE, DESIGN: DESIGN_CAPE } = require('./capes');
 const capeDesigns = require('../renderer/js/capedesign');
 const { loadCosmetics, cleanLook, wearsAny, SLOTS: COSMETIC_SLOTS, KEYS: COSMETIC_KEYS } = require('./cosmetics');
-const { SKIES, isSky } = require('./skies');
 const autoBackup = require('./autobackup');
 const officialGame = require('./official');
 const recipes = require('./recipe');
@@ -707,7 +706,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const cape = wornCape();
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
-    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), world: worldForGame() };
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked() };
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
     if (res.active) launchedWith.set(instance.id, { args, account: settings.get().selectedAccount });
     else launchedWith.delete(instance.id);
@@ -1527,7 +1526,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         if (!started || !dir || started.account !== settings.get().selectedAccount) continue;
         const st = plus.status();
         const cape = wornCape();
-        rewriteLauncherFile(dir, { ...started.args, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), world: worldForGame() });
+        rewriteLauncherFile(dir, { ...started.args, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked() });
       }
     } catch {
       // the next start writes the file anyway
@@ -1676,26 +1675,6 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     // putting one on needs Hammer+ (PLUS_ONLY), taking it off never does; the halo keeps on / off and which one apart
     settings.set(slot === 'halo' ? { cosmeticHalo: Boolean(next), ...(next && { cosmeticHaloStyle: next }) } : { [COSMETIC_KEYS[slot]]: next });
     return { ...cosmeticState(), ...(await shareCape()) };
-  }
-
-  /* ── Niebo (Hammer Client 2.8): the sky the game puts on, picked on the Skórka page ── */
-  /** { sky, at } for the game's file once a sky was picked here, else null (the game keeps its own choice). */
-  function worldForGame() {
-    const s = settings.get();
-    return s.worldSkyAt ? { sky: s.worldSky, at: s.worldSkyAt } : null;
-  }
-  /** The Niebo card: { skies: [{ id, name, free, picture }], selected (null = never picked here), plus }. */
-  function skyState() {
-    const s = settings.get();
-    return { skies: SKIES.map((x) => ({ ...x })), selected: s.worldSkyAt ? s.worldSky : null, plus: plus.status().active };
-  }
-  /** Picks a sky ('' = the game's own): a game that runs gets it within two seconds, the next start for sure. */
-  function setSky(id) {
-    const next = typeof id === 'string' ? id : '';
-    if (!isSky(next)) throw new Error('Nie ma takiego nieba – odśwież zakładkę.');
-    settings.set({ worldSky: next, worldSkyAt: now() }); // a Hammer+ sky needs Hammer+ (PLUS_ONLY)
-    lookToGames();
-    return skyState();
   }
 
   /**
@@ -2272,9 +2251,6 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       /** Dodatki na postać: { items: [{ id, slot, name }], wings, halo, hat, plus } – setCosmetic answers the same (+ shared, note). */
       cosmetics: () => cosmeticState(),
       setCosmetic: (slot, value) => setCosmetic(slot, value),
-      /** Niebo (Hammer Client 2.8): { skies, selected, plus } – setSky answers the same. */
-      skies: () => skyState(),
-      setSky: (id) => setSky(id),
     },
     theme: {
       /** The player's own background picture as a file:// address – null without one (or without Hammer+). */

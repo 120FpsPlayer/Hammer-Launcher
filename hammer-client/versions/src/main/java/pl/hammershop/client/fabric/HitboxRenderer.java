@@ -14,9 +14,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.core.BlockFx;
+import pl.hammershop.client.core.Footprints;
 import pl.hammershop.client.module.feature.Effects;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.module.feature.Visuals;
+import pl.hammershop.client.module.feature.World;
 
 import java.util.Arrays;
 //#if MC >= 1.21.11
@@ -84,13 +86,16 @@ public final class HitboxRenderer {
         Visuals.Hitboxes m = Hammer.hitboxes();
         Visuals.ChunkBorders chunks = Hammer.chunkBorders();
         Effects.BlockAnimations anims = Hammer.blockAnimations();
+        World.Footprints steps = Hammer.footprints();
         long now = System.currentTimeMillis();
         if (anims != null && !BlockFx.active(now, anims.speed())) anims = null;
-        if (m == null && chunks == null && anims == null) return;
+        if (steps != null && !Footprints.active(now, steps.seconds())) steps = null;
+        if (m == null && chunks == null && anims == null && steps == null) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) return;
         try {
+            if (steps != null) footprints(pose, out, steps, now);
             count = 0;
             if (m != null && !FabricPlatform.reducedInfoByGame()) collect(m, mc, level);
             int boxes = count;
@@ -169,6 +174,31 @@ public final class HitboxRenderer {
         System.arraycopy(FX_LINES, 0, lines, count * 6, n * 6);
         System.arraycopy(FX_COLORS, 0, colors, count, n);
         count += n;
+    }
+
+    private static final float[] STEP_XYZ = new float[480 * 8 * 3];
+    private static final int[] STEP_ARGB = new int[480 * 8];
+
+    /** „Ślady stóp” ({@link Footprints}): flat quads a hair above the ground; like the ghosts, they never write depth. */
+    //#if MC >= 1.21.9
+    private static void footprints(PoseStack pose, SubmitNodeCollector out, World.Footprints steps, long now) {
+    //#else
+    private static void footprints(PoseStack pose, MultiBufferSource out, World.Footprints steps, long now) {
+    //#endif
+        Vec3 camera = FabricPlatform.cameraPosition();
+        int v = Footprints.quads(now, steps.seconds(), camera.x, camera.y, camera.z, 48, STEP_XYZ, STEP_ARGB);
+        if (v == 0) return;
+        //#if MC >= 1.21.9
+        float[] xyz = Arrays.copyOf(STEP_XYZ, v * 3);
+        int[] argb = Arrays.copyOf(STEP_ARGB, v);
+        //#if MC >= 1.21.11
+        out.submitCustomGeometry(pose, RenderTypes.debugQuads(), (p, vc) -> quads(p, vc, xyz, argb, v));
+        //#else
+        out.submitCustomGeometry(pose, RenderType.debugStructureQuads(), (p, vc) -> quads(p, vc, xyz, argb, v));
+        //#endif
+        //#else
+        quads(pose.last(), out.getBuffer(RenderType.debugStructureQuads()), STEP_XYZ, STEP_ARGB, v);
+        //#endif
     }
 
     private static void quads(PoseStack.Pose pose, VertexConsumer vc, float[] xyz, int[] argb, int n) {

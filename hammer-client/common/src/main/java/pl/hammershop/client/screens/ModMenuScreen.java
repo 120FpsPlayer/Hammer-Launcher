@@ -26,8 +26,8 @@ import java.util.Locale;
  * settings page per module, and the client's own settings (accent colour, profiles, menus, keys).
  */
 public class ModMenuScreen extends UiScreen {
-    private static final String[] TABS = {"all", "hud", "gameplay", "visual", "settings"};
-    private static final String[] TAB_ICONS = {"grid", "hud", "gamepad", "palette", "gear"};
+    private static final String[] TABS = {"all", "hud", "gameplay", "visual", "world", "settings"};
+    private static final String[] TAB_ICONS = {"grid", "hud", "gamepad", "palette", "world", "gear"};
 
     private String tab = "all";
     private String search = "";
@@ -196,7 +196,7 @@ public class ModMenuScreen extends UiScreen {
         return host.length() > 32 ? host.substring(0, 31) + "…" : host;
     }
 
-        private static String tabLabel(String id) {
+    private static String tabLabel(String id) {
         return switch (id) {
             case "all" -> Hammer.t("menu.all");
             case "settings" -> Hammer.t("menu.settings");

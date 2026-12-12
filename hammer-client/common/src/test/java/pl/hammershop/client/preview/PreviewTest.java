@@ -108,6 +108,10 @@ class PreviewTest {
         shot("05c-mod-settings-minimap", new ModMenuScreen(Modules.byId("minimap")), 1920, 1080, 3, true, 0, 0);
         shot("05d-mod-settings-autowalk", new ModMenuScreen(Modules.byId("autowalk")), 1920, 1080, 3, true, 0, 0);
         shot("05e-mod-settings-sky", new ModMenuScreen(Modules.byId("sky")), 1920, 1080, 3, true, 0, 0);
+        shot("05f-mod-settings-clouds", new ModMenuScreen(Modules.byId("clouds")), 1920, 1080, 3, true, 0, 0);
+        shot("05g-mod-settings-fog", new ModMenuScreen(Modules.byId("fog")), 1920, 1080, 3, true, 0, 0);
+        shot("05h-mod-settings-skyfx", new ModMenuScreen(Modules.byId("skyfx")), 1920, 1080, 3, true, 0, 0);
+        shot("05i-mod-settings-footprints", new ModMenuScreen(Modules.byId("footprints")), 1920, 1080, 3, true, 0, 0);
         shot("05f-mod-settings-sky-720p", new ModMenuScreen(Modules.byId("sky")), 1280, 720, 2, true, 0, 0);
         ModMenuScreen settings = new ModMenuScreen();
         java.lang.reflect.Field tab = ModMenuScreen.class.getDeclaredField("tab");
@@ -241,7 +245,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(83, Modules.ALL.size());
+        assertEquals(89, Modules.ALL.size());
     }
 
     @Test

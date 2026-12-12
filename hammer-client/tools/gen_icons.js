@@ -37,6 +37,8 @@ const ICONS = {
   battery: 'battery-half', message: 'message', brush: 'paintbrush',
   coffee: 'mug-hot', streamer: 'video-slash', volume: 'volume-high', wind: 'wind', wand: 'wand-sparkles',
   wave: 'person-falling-burst', leaf: 'leaf', blocks: 'cubes-stacked',
+  world: 'earth-europe', cloud: 'cloud', fog: 'smog', meteor: 'meteor', rain: 'cloud-showers-heavy', snowflake: 'snowflake',
+  steps: 'shoe-prints',
   discord: 'brands/discord',
 };
 

@@ -124,13 +124,14 @@ public final class Hammer {
         if (wasInWorld && !inWorld) {
             STATS.leftWorld();
             pl.hammershop.client.core.WorldMap.flush();
+            pl.hammershop.client.core.Footprints.clear();
+            RAIN_DROPS.clear();
         }
         wasInWorld = inWorld;
         Lang.load(platform.language());
         STATS.tick(platform);
         // a look picked in the launcher while playing (a trail, wings, a cape …) shows up within two seconds
         if (config != null && ++lookTicks % 40 == 0) config.reloadLook();
-        applyLauncherSky();
         pl.hammershop.client.core.Accounts.tick();
         Capes.tick();
         Presence.tick();
@@ -224,6 +225,7 @@ public final class Hammer {
             STATS.frame(platform);
             if (Modules.worldMap != null && Modules.worldMap.enabled()) Modules.worldMap.frame();
             WelcomeHint.render(d);
+            rainDrops(d);
             if (config.hudVisible) {
                 if (Modules.waypoints != null && Modules.waypoints.enabled()) Waypoints.render(d, platform.game());
                 if (Modules.crosshair != null && Modules.crosshair.enabled() && !(Modules.crosshair.hiddenInThirdPerson() && platform.cameraMode() != 0)) {
@@ -236,6 +238,26 @@ public final class Hammer {
             d.unwind();
             problem("HUD nie narysował się", e);
         }
+    }
+
+    private static final pl.hammershop.client.screens.RainDrops RAIN_DROPS = new pl.hammershop.client.screens.RainDrops();
+
+    /** „Krople na ekranie”: under the HUD, over the world – also with the HUD hidden, like a lens. */
+    private static void rainDrops(Draw d) {
+        var m = Modules.rainScreen;
+        if (m == null || !m.enabled()) {
+            RAIN_DROPS.clear();
+            return;
+        }
+        Game game = platform.game();
+        float rain = game.rainOnCamera(), snow = m.snow() ? game.snowOnCamera() : 0f;
+        RAIN_DROPS.render(d, d.g.width() / d.scale(), d.g.height() / d.scale(), rain, snow, m.lookUp() ? lookFactor(game.cameraPitch()) : 1f, m.amount());
+    }
+
+    /** More drops looking up into the rain (2×), fewer looking down (¼). */
+    static float lookFactor(float pitch) {
+        float p = Math.max(-90f, Math.min(90f, pitch));
+        return p < 0 ? 1f - p / 90f : 1f - 0.75f * p / 90f;
     }
 
     private static long lastProblem;
@@ -471,22 +493,6 @@ public final class Hammer {
         return m != null && config != null && m.enabled() ? m : null;
     }
 
-    /**
-     * A sky picked on the launcher's Skórka page (before the start or while playing) is put on once: the Niebo module
-     * on with that sky, or off for "no sky". What the player changes in the game afterwards stays.
-     */
-    static void applyLauncherSky() {
-        var m = Modules.sky;
-        if (config == null || m == null) return;
-        long at = config.launcherSkyAt;
-        if (at <= 0 || at <= config.skyPickedAt) return;
-        if (config.launcherSky.isEmpty()) m.setEnabled(false);
-        else if (m.pick(config.launcherSky)) m.setEnabled(true);
-        else return; // a Hammer+ sky while Hammer+ is not (yet) on here: asked again next tick
-        config.skyPickedAt = at;
-        config.markDirty();
-    }
-
     /** The Niebo module when it is on, else null. */
     public static pl.hammershop.client.module.feature.SkyModule sky() {
         var m = Modules.sky;
@@ -502,6 +508,36 @@ public final class Hammer {
     /** The ambient particles module when it is on, else null. */
     public static pl.hammershop.client.module.feature.Effects.Ambience ambience() {
         var m = Modules.ambience;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** The clouds module when it is on, else null. */
+    public static pl.hammershop.client.module.feature.World.Clouds clouds() {
+        var m = Modules.clouds;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** The fog module when it is on, else null. */
+    public static pl.hammershop.client.module.feature.World.Fog fog() {
+        var m = Modules.fog;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** The sky effects module (shooting stars, rainbow, aurora) when it is on, else null. */
+    public static pl.hammershop.client.module.feature.World.SkyEffects skyEffects() {
+        var m = Modules.skyEffects;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** The breath in the frost module when it is on, else null. */
+    public static pl.hammershop.client.module.feature.World.Breath breath() {
+        var m = Modules.breath;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** The footprints module when it is on, else null. */
+    public static pl.hammershop.client.module.feature.World.Footprints footprints() {
+        var m = Modules.footprints;
         return m != null && config != null && m.enabled() ? m : null;
     }
 

@@ -213,17 +213,25 @@ public final class Tweaks {
         }
     }
 
-    /** Your own time of day – only you see it. */
+    /** Your own time of day – only you see it. „Jak na zegarku” follows the clock of your computer. */
     public static final class TimeChanger extends Module {
         private static final long[] TIMES = {1000, 6000, 12000, 13000, 18000, 23000};
-        private final Setting.Choice time = choice("time_of_day", 1, "time_morning", "time_noon", "time_sunset", "time_night", "time_midnight", "time_sunrise");
+        private static final int CLOCK = 6;
+        private final Setting.Choice time = choice("time_of_day", 1, "time_morning", "time_noon", "time_sunset", "time_night", "time_midnight", "time_sunrise", "time_clock");
 
         public TimeChanger() {
-            super("timechanger", "time", Category.VISUAL, false);
+            super("timechanger", "time", Category.WORLD, false);
         }
 
         public long time() {
-            return TIMES[time.get()];
+            int i = time.get();
+            return i == CLOCK ? clockTime(java.time.LocalTime.now()) : TIMES[Math.max(0, Math.min(TIMES.length - 1, i))];
+        }
+
+        /** The game's day time for a clock time: 6:00 is the game's 0 (sunrise), noon 6000, midnight 18000. */
+        public static long clockTime(java.time.LocalTime t) {
+            long minutes = t.getHour() * 60L + t.getMinute();
+            return Math.floorMod(Math.round((minutes - 360) * 1000 / 60.0 + t.getSecond() * 1000 / 3600.0), 24000L);
         }
     }
 
@@ -240,7 +248,7 @@ public final class Tweaks {
         private int nextFlash = 100;
 
         public Weather() {
-            super("weather", "weather", Category.VISUAL, false);
+            super("weather", "weather", Category.WORLD, false);
         }
 
         public int mode() {

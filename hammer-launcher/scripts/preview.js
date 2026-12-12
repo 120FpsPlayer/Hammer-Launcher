@@ -292,7 +292,6 @@ function mock() {
   };
   const codesState = () => ({ items: plus.codeItems.map((i) => ({ ...i })), unlocked: codeUnlocked() });
   const wornLook = () => (plus.active ? plus.look : Object.fromEntries(Object.entries(plus.look).map(([slot, id]) => [slot, id && (codeUnlocked()[slot] ?? []).includes(id) ? id : ''])));
-  const skyState = () => ({ skies: window.__skies ?? [], selected: plus.sky ?? null, plus: plus.active });
   const cosmeticState = () => ({ items: (window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...NO_LOOK, ...wornLook(), plus: plus.active, owned: (({ wings, halo, hat, pet }) => ({ wings, halo, hat, pet }))(codeUnlocked()) });
   const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || codeUnlocked().capes.includes(id) || (plus.active && (id === 'custom' ? Boolean(plus.customCape) : id === 'design' ? Boolean(plus.capeDesign) : true));
   const capeState = () => ({ capes: CAPES.map((c) => ({ ...c })), selected: capeOk(plus.cape) ? plus.cape : '', on: plus.capeOn, lastMojang: plus.lastMojang, custom: plus.customCape, design: plus.capeDesign ?? '', plus: plus.active, items: plus.codeItems.filter((i) => i.type === 'cape').map((i) => ({ ...i })), owned: codeUnlocked().capes.filter((id) => !id.startsWith('item/')) });
@@ -1038,16 +1037,6 @@ function mock() {
       // Kreator peleryny: the design is a short code – the launcher checks it with js/capedesign.js.
       saveDesign: async (code) => (await wait(150), window.HS_CAPE_DESIGN.parse(code) ? Object.assign(plus, { capeDesign: code, cape: 'design', capeOn: true }) : null, { ...capeState(), shared: true, note: null }),
       cosmetics: async () => cosmeticState(),
-      // Niebo w grze: the list of src/main/skies.js (the mod's skies), a Hammer+ sky only with Hammer+
-      skies: async () => skyState(),
-      setSky: async (id) => {
-        await wait(120);
-        const sky = (window.__skies ?? []).find((x) => x.id === id);
-        if (id && !sky) throw new Error('Nie ma takiego nieba – odśwież zakładkę.');
-        if (sky && !sky.free && !plus.active) throw new Error('Nieba Hammer+ to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
-        plus.sky = id || '';
-        return skyState();
-      },
       setCosmetic: async (slot, value) => {
         await wait(120);
         if (!plus.active && value && !(codeUnlocked()[slot] ?? []).includes(slot === 'halo' && value === true ? 'halo' : value)) throw new Error('Dodatki na postać to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
@@ -1171,7 +1160,6 @@ async function main() {
   const T = language.T;
   await page.addInitScript(language.init, language.initArg);
   await page.addInitScript((list) => (window.__cosmetics = list), JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8')));
-  await page.addInitScript((list) => (window.__skies = list), require(path.join(__dirname, '..', 'src', 'main', 'skies.js')).SKIES);
   await page.addInitScript(mock);
   language.patch(page);
   whenStepFails = async () => {

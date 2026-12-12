@@ -19,9 +19,18 @@ AI panel („Jarvis”) begins with nothing else.
   „Pogoda” – `Tweaks.Weather`, `PrecipitationMixin`), **Fala przy lądowaniu** (`core/Landing`), **Cząsteczki otoczenia**
   (fireflies at night, motes by day, leaves, snow, cherry petals… – `core/AmbientParticles`) and **Animacje bloków**
   (a placed block flashes and its outline springs out, a broken one shrinks away – `core/BlockFx`, mixins on
-  `destroyBlock` / `BlockItem.place`, drawn in `HitboxRenderer`); the launcher's **„Niebo w grze”** card on the Skórka
-  page (`src/main/skies.js`, `worldSky`, written as `world: { sky, at }` into `hammerclient-launcher.json`, the running
-  game changes the sky within two seconds); **1.0.7 is published** – 12 December, 14:38 UTC, the d148b3e build with Hammer Client 2.7.2, everything
+  `destroyBlock` / `BlockItem.place`, drawn in `HitboxRenderer`). **World things are set in the client, not the
+  launcher** (the owner, 12 December: the launcher changes only the skin, cape, wings, halo, hats, pet and trail): the
+  panel has a fifth tab **„Świat”** (`Module.Category.WORLD`) with Niebo, Własna pogoda, Pora dnia (also „Jak na
+  zegarku” – the real clock, `TimeChanger.clockTime`), Fala, Cząsteczki otoczenia (+ ash, spores, souls), Animacje
+  bloków and the new **Chmury** (off / flat / full 3D, colour, height – `CloudsMixin`, `CloudLookMixin`), **Mgła** (none /
+  lighter / thick / heavy mist, own colour, under water optional; blindness and darkness untouched – `FogDistanceMixin`,
+  `SkyFogMixin`, `WorldLook`), **Efekty na niebie** (meteors, a rainbow after rain, an aurora – `Skies.effects`, over the
+  game's sky or any Hammer sky; shower and aurora Hammer+), **Krople na ekranie** (`screens/RainDrops`), **Oddech na
+  mrozie** and **Ślady stóp** (where it snows / on soft ground, yours and others' – `core/Footprints`, drawn in
+  `HitboxRenderer`) – all in `module/feature/World.java`, checked live on 26.4, 1.21.11, 1.21.8 and 1.21.1. The
+  launcher's „Niebo w grze” card was removed again (no `worldSky`, no `world` in `hammerclient-launcher.json`); do not
+  bring sky or weather back to the launcher. **1.0.7 is published** – 12 December, 14:38 UTC, the d148b3e build with Hammer Client 2.7.2, everything
   below included; 1.0.6 – the night of 11/12 December, Hammer Client 2.7.1; 1.0.5 (11 December, Hammer Client 2.7.0)
   was also sent to Microsoft as a Defender false positive. The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in

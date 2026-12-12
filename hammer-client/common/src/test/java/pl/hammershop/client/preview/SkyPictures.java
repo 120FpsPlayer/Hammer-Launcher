@@ -13,7 +13,7 @@ import java.io.IOException;
  * own fog colour, like the far terrain in the game.
  *
  * <pre>./gradlew :common:skyPictures</pre> writes the module panel's atlas (assets/hammerclient/textures/skies.png, 6 × 4
- * tiles) and the launcher's pictures (hammer-launcher/src/renderer/assets/skies/&lt;id&gt;.jpg … .png).
+ * tiles); with a second argument, a folder, also a bigger picture of every sky into it (&lt;id&gt;.png).
  */
 public final class SkyPictures {
     /** Where each picture looks: azimuth (0 north, 90 east), pitch (degrees up) – toward what makes the sky. */
@@ -34,18 +34,18 @@ public final class SkyPictures {
 
     public static void main(String[] args) throws IOException {
         File atlas = new File(args[0]);
-        File launcher = args.length > 1 ? new File(args[1]) : null;
+        File big = args.length > 1 ? new File(args[1]) : null;
         BufferedImage all = atlas();
         atlas.getParentFile().mkdirs();
         ImageIO.write(all, "png", atlas);
         System.out.println("atlas: " + atlas);
-        if (launcher != null) {
-            launcher.mkdirs();
+        if (big != null) {
+            big.mkdirs();
             for (int i = 0; i < Skies.IDS.length; i++) {
-                File out = new File(launcher, Skies.IDS[i].substring(4) + ".png");
+                File out = new File(big, Skies.IDS[i].substring(4) + ".png");
                 ImageIO.write(render(i, 400, 225, 2), "png", out);
             }
-            System.out.println("launcher: " + launcher);
+            System.out.println("pictures: " + big);
         }
     }
 

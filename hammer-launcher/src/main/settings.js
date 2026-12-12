@@ -14,7 +14,6 @@ const HATS = idsOf('hat');
 const PETS = idsOf('pet');
 const TRAILS = idsOf('trail');
 const HALOS = idsOf('halo');
-const { isSky, isFreeSky } = require('./skies');
 
 const DEFAULT_SETTINGS = Object.freeze({
   memoryMb: null, // null = picked automatically from the computer's RAM and the number of mods
@@ -71,10 +70,6 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticHat: '', // … a hat ('' = none)
   cosmeticPet: '', // … a pet that follows the player – the fox walks, the others fly ('' = none)
   cosmeticTrail: '', // … a trail of particles behind the walking player (Hammer Client 2.7, '' = none)
-  // Niebo (Hammer Client 2.8): the sky picked on the Skórka page – the game puts it on once (and the player may change it
-  // there): an id from skies.js, '' = the game's own sky; worldSkyAt = when it was picked (0 = never: the game keeps its own)
-  worldSky: '',
-  worldSkyAt: 0,
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
   // Motywy launchera: the colours of the whole window and a moving background behind it (src/renderer/js/themes.js)
   theme: 'default', // default (the look above: accent + heroStyle) | nether | end | ocean | cherry | deepdark – Hammer+
@@ -115,7 +110,6 @@ const PLUS_ONLY = {
   cosmeticHat: [(v) => !v, 'Dodatki na postać'],
   cosmeticPet: [(v) => !v, 'Dodatki na postać'],
   cosmeticTrail: [(v) => !v, 'Dodatki na postać'],
-  worldSky: [(v) => isFreeSky(v), 'Nieba Hammer+'],
   cloudAuto: [(v) => !v, 'Automatyczna synchronizacja z chmurą'],
   theme: [(v) => v === 'default', 'Motywy launchera'],
 };
@@ -156,8 +150,6 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (typeof patch.cosmeticPet === 'string' && (!patch.cosmeticPet || PETS.has(patch.cosmeticPet))) out.cosmeticPet = patch.cosmeticPet;
   if (typeof patch.cosmeticTrail === 'string' && (!patch.cosmeticTrail || TRAILS.has(patch.cosmeticTrail))) out.cosmeticTrail = patch.cosmeticTrail;
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
-  if (isSky(patch.worldSky)) out.worldSky = patch.worldSky;
-  if ('worldSkyAt' in patch) out.worldSkyAt = Number.isSafeInteger(patch.worldSkyAt) && patch.worldSkyAt > 0 ? patch.worldSkyAt : 0;
   if (typeof patch.cosmeticHaloStyle === 'string' && (!patch.cosmeticHaloStyle || HALOS.has(patch.cosmeticHaloStyle))) out.cosmeticHaloStyle = patch.cosmeticHaloStyle;
   for (const key of ['showSnapshots', 'discordRpc', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
   if (typeof patch.seenVersion === 'string' && /^(\d{1,9}\.\d{1,9}\.\d{1,9}(-[0-9A-Za-z.-]{1,40})?)?$/.test(patch.seenVersion)) out.seenVersion = patch.seenVersion;

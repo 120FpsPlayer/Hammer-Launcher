@@ -904,8 +904,6 @@ if (!app.requestSingleInstanceLock()) {
     handle('plus:cape-design', (code) => s().plus.saveDesign(typeof code === 'string' ? code.slice(0, 64) : ''));
     handle('plus:cosmetics', () => s().plus.cosmetics());
     handle('plus:cosmetic', (slot, value) => s().plus.setCosmetic(typeof slot === 'string' ? slot : '', typeof value === 'string' || typeof value === 'boolean' ? value : null));
-    handle('plus:skies', () => s().plus.skies());
-    handle('plus:sky', (id) => s().plus.setSky(typeof id === 'string' ? id : ''));
     handle('theme:background', () => s().theme.background());
     handle('theme:pick-background', () => s().theme.pickBackground());
     handle('theme:clear-background', () => s().theme.clearBackground());

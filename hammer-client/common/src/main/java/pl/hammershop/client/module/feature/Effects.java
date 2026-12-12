@@ -16,7 +16,7 @@ public final class Effects {
         private final Setting.Slider height = slider("wave_height", 2f, 1f, 8f, 0.5f, "");
 
         public LandingWave() {
-            super("landingwave", "wave", Category.VISUAL, false);
+            super("landingwave", "wave", Category.WORLD, false);
             style.premiumFrom = Landing.FREE;
         }
 
@@ -36,7 +36,7 @@ public final class Effects {
         private final Setting.Slider density = slider("amb_density", 1f, 0.25f, 3f, 0.25f, "x");
 
         public Ambience() {
-            super("ambience", "leaf", Category.VISUAL, false);
+            super("ambience", "leaf", Category.WORLD, false);
             kind.premiumFrom = AmbientParticles.FREE;
         }
 
@@ -57,7 +57,7 @@ public final class Effects {
         private final Setting.Slider speed = slider("anim_speed", 1f, 0.5f, 2f, 0.1f, "x");
 
         public BlockAnimations() {
-            super("blockanims", "blocks", Category.VISUAL, false);
+            super("blockanims", "blocks", Category.WORLD, false);
         }
 
         public boolean onBreak() {

@@ -133,6 +133,16 @@ public interface Game {
     /** How far the next hit is charged, 0–1 (1 = full strength). */
     float attackCharge();
 
+    /** How hard it rains on the camera right now (0 … 1): 0 under a roof, under water, in snow or in dry weather. */
+    default float rainOnCamera() {
+        return 0;
+    }
+
+    /** How hard it snows on the camera right now (0 … 1). */
+    default float snowOnCamera() {
+        return 0;
+    }
+
     record Target(String name, float health, float maxHealth, double distance, boolean player) {
     }
 

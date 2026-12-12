@@ -3,17 +3,18 @@ package pl.hammershop.client.core;
 import java.util.Random;
 
 /**
- * „Cząsteczki otoczenia”: fireflies at night, specks in the sun, falling leaves, snow, cherry petals, magic or embers
- * in the air around you. Only on your screen. The game version adds each particle only where there is air (and the
+ * „Cząsteczki otoczenia”: fireflies at night, specks in the sun, falling leaves, snow, cherry petals, magic, embers,
+ * ash, spores or souls in the air around you. Only on your screen. The game version adds each particle only where there is air (and the
  * outdoor kinds only under the open sky).
  */
 public final class AmbientParticles {
     /** Kinds: the first five are free, the rest come with Hammer+. "Auto" picks by the time of day. */
-    public static final String[] MODES = {"amb_auto", "amb_fireflies", "amb_motes", "amb_leaves", "amb_snow", "amb_cherry", "amb_magic", "amb_embers"};
+    public static final String[] MODES = {"amb_auto", "amb_fireflies", "amb_motes", "amb_leaves", "amb_snow", "amb_cherry", "amb_magic", "amb_embers",
+            "amb_ash", "amb_spores", "amb_souls"};
     public static final int FREE = 5;
-    public static final int AUTO = 0, FIREFLIES = 1, MOTES = 2, LEAVES = 3, SNOW = 4, CHERRY = 5, MAGIC = 6, EMBERS = 7;
+    public static final int AUTO = 0, FIREFLIES = 1, MOTES = 2, LEAVES = 3, SNOW = 4, CHERRY = 5, MAGIC = 6, EMBERS = 7, ASH = 8, SPORES = 9, SOULS = 10;
     /** Particles per tick at density 1. */
-    private static final float[] RATE = {0, 0.8f, 2.2f, 0.9f, 3f, 1.1f, 0.9f, 0.9f};
+    private static final float[] RATE = {0, 0.8f, 2.2f, 0.9f, 3f, 1.1f, 0.9f, 0.9f, 3f, 2.4f, 0.7f};
     private static final int[] LEAF_GREENS = {0x48B518, 0x5DA82E, 0x6FBF3A, 0x3E8C1E, 0x8CB841};
 
     private AmbientParticles() {
@@ -38,7 +39,7 @@ public final class AmbientParticles {
         // specks and fireflies are small: kept closer, so they read as a glow around you and not as a far-off haze
         double r = switch (kind) {
             case MOTES -> 7;
-            case FIREFLIES, MAGIC, EMBERS -> 9;
+            case FIREFLIES, MAGIC, EMBERS, SOULS -> 9;
             default -> 12;
         };
         double px = x + (rnd.nextDouble() * 2 - 1) * r, pz = z + (rnd.nextDouble() * 2 - 1) * r;
@@ -59,6 +60,16 @@ public final class AmbientParticles {
                 double py = y - 1 + rnd.nextDouble() * 3;
                 if (rnd.nextInt(3) == 0) out.spawn("small_flame", px, py, pz, 0, 0, 0, 0.02 + rnd.nextDouble() * 0.02, 0);
                 else out.spawn("dust", px, py, pz, rnd.nextBoolean() ? 0xFF7A1A : 0xFFB23A, 0.6f, 0, 0, 0);
+            }
+            // grey flakes drifting down, as in the basalt deltas
+            case ASH -> out.spawn("ash", px, y + rnd.nextDouble() * 7 - 1, pz, 0, 0, 0, 0, 0);
+            // green specks floating in the air, as under a spore blossom
+            case SPORES -> out.spawn("spore", px, y + rnd.nextDouble() * 6 - 1.5, pz, 0, 0, 0, 0, 0);
+            // pale blue souls rising slowly, with a soul flame now and then
+            case SOULS -> {
+                double py = y - 1.2 + rnd.nextDouble() * 3;
+                if (rnd.nextInt(4) == 0) out.spawn("soul_flame", px, py, pz, 0, 0, 0, 0.01 + rnd.nextDouble() * 0.01, 0);
+                else out.spawn("soul", px, py, pz, 0, 0, (rnd.nextDouble() - 0.5) * 0.01, 0.02 + rnd.nextDouble() * 0.02, (rnd.nextDouble() - 0.5) * 0.01);
             }
             default -> {
             }

@@ -59,6 +59,12 @@ public final class Modules {
     public static pl.hammershop.client.module.feature.Effects.LandingWave landingWave;
     public static pl.hammershop.client.module.feature.Effects.Ambience ambience;
     public static pl.hammershop.client.module.feature.Effects.BlockAnimations blockAnimations;
+    public static pl.hammershop.client.module.feature.World.Clouds clouds;
+    public static pl.hammershop.client.module.feature.World.Fog fog;
+    public static pl.hammershop.client.module.feature.World.SkyEffects skyEffects;
+    public static pl.hammershop.client.module.feature.World.RainScreen rainScreen;
+    public static pl.hammershop.client.module.feature.World.Breath breath;
+    public static pl.hammershop.client.module.feature.World.Footprints footprints;
     public static Visuals.ChunkBorders chunkBorders;
     public static Visuals.OldAnimations oldAnimations;
     public static Visuals.ItemPhysics itemPhysics;
@@ -102,6 +108,12 @@ public final class Modules {
         landingWave = null;
         ambience = null;
         blockAnimations = null;
+        clouds = null;
+        fog = null;
+        skyEffects = null;
+        rainScreen = null;
+        breath = null;
+        footprints = null;
         chunkBorders = null;
         oldAnimations = null;
         itemPhysics = null;
@@ -181,8 +193,6 @@ public final class Modules {
         // visual
         if (p.supports(Feature.CROSSHAIR)) add(crosshair = new Crosshair());
         if (p.supports(Feature.FULLBRIGHT)) add(new Tweaks.Fullbright());
-        if (p.supports(Feature.TIME_CHANGER)) add(timeChanger = new Tweaks.TimeChanger());
-        if (p.supports(Feature.WEATHER)) add(weather = new Tweaks.Weather());
         if (p.supports(Feature.TAB_PING)) add(tabPing = new TabPing());
         if (p.supports(Feature.TAB_BADGE)) add(tabBadge = new TabBadge());
         if (p.supports(Feature.OVERLAYS)) add(overlays = new Overlays());
@@ -190,11 +200,7 @@ public final class Modules {
             add(outline = new Visuals.BlockOutline(p.supports(Feature.OUTLINE_WIDTH)));
             add(hitColor = new Visuals.HitColor());
             add(hitboxes = new Visuals.Hitboxes(p.supports(Feature.OUTLINE_WIDTH)));
-            if (p.supports(Feature.SKY)) add(sky = new pl.hammershop.client.module.feature.SkyModule());
             add(chunkBorders = new Visuals.ChunkBorders(p.supports(Feature.OUTLINE_WIDTH)));
-            add(blockAnimations = new pl.hammershop.client.module.feature.Effects.BlockAnimations());
-            add(landingWave = new pl.hammershop.client.module.feature.Effects.LandingWave());
-            add(ambience = new pl.hammershop.client.module.feature.Effects.Ambience());
             add(hands = new Visuals.Hands());
             add(oldAnimations = new Visuals.OldAnimations());
             add(itemPhysics = new Visuals.ItemPhysics());
@@ -206,6 +212,21 @@ public final class Modules {
         }
         add(new Tweaks.NoHurtCam());
         add(new Tweaks.StaticFov());
+        // world (the „Świat” tab)
+        if (p.supports(Feature.VISUALS) && p.supports(Feature.SKY)) add(sky = new pl.hammershop.client.module.feature.SkyModule());
+        if (p.supports(Feature.WEATHER)) add(weather = new Tweaks.Weather());
+        if (p.supports(Feature.TIME_CHANGER)) add(timeChanger = new Tweaks.TimeChanger());
+        if (p.supports(Feature.VISUALS)) {
+            add(clouds = new pl.hammershop.client.module.feature.World.Clouds());
+            add(fog = new pl.hammershop.client.module.feature.World.Fog());
+            add(skyEffects = new pl.hammershop.client.module.feature.World.SkyEffects());
+            add(ambience = new pl.hammershop.client.module.feature.Effects.Ambience());
+            add(rainScreen = new pl.hammershop.client.module.feature.World.RainScreen());
+            add(breath = new pl.hammershop.client.module.feature.World.Breath());
+            add(footprints = new pl.hammershop.client.module.feature.World.Footprints());
+            add(landingWave = new pl.hammershop.client.module.feature.Effects.LandingWave());
+            add(blockAnimations = new pl.hammershop.client.module.feature.Effects.BlockAnimations());
+        }
     }
 
     private static void add(Module m) {

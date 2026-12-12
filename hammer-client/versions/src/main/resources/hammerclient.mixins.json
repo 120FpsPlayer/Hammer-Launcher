@@ -50,7 +50,9 @@
     "WeatherMixin",
     "PrecipitationMixin",
     "BlockFxMixin",
-    "BlockPlaceFxMixin"
+    "BlockPlaceFxMixin",
+    "CloudLookMixin",
+    "FogDistanceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

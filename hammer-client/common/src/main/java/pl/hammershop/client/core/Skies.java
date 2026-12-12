@@ -114,6 +114,14 @@ public final class Skies {
     public static boolean frame(String id, double seconds, float timeOfDay, float rain, boolean darkenAtNight, Frame out) {
         int sky = index(id);
         if (sky < 0) return false;
+        Ctx c = ctx(seconds, timeOfDay, rain, darkenAtNight);
+        out.begin();
+        CACHE.dome(sky, c, out);
+        extras(sky, c, out);
+        return true;
+    }
+
+    private static Ctx ctx(double seconds, float timeOfDay, float rain, boolean darkenAtNight) {
         Ctx c = CTX;
         c.t = seconds;
         double a = timeOfDay * Math.PI * 2;
@@ -124,10 +132,55 @@ public final class Skies {
         c.day = clamp((float) Math.cos(a) * 2f + 0.5f, 0f, 1f);
         c.rain = clamp(rain, 0f, 1f);
         c.darkenAtNight = darkenAtNight;
-        out.begin();
-        CACHE.dome(sky, c, out);
-        extras(sky, c, out);
-        return true;
+        return c;
+    }
+
+    /** How many meteors „Efekty na niebie” shows: off, now and then, often, a shower. */
+    private static final double[] METEOR_PERIOD = {0, 14, 6, 2.2};
+    private static final int[] METEOR_LANES = {0, 1, 1, 3};
+
+    /**
+     * „Efekty na niebie” of one frame, written after what `out` holds (fresh: start an empty frame – over the game's
+     * own sky): shooting stars at night (meteors: 0 off … 3 a shower), a rainbow opposite the sun (rainbow 0 … 1, by
+     * day) and an aurora (aurora 0 … 1, at night). Returns false when nothing was written.
+     */
+    public static boolean effects(Frame out, boolean fresh, double seconds, float timeOfDay, float rain, int meteors, float rainbow, float aurora) {
+        Ctx c = ctx(seconds, timeOfDay, rain, true);
+        if (fresh) out.begin();
+        int before = out.vertices;
+        float night = (1f - c.day) * (1f - c.rain);
+        if (aurora > 0.01f && night > 0.02f) aurora(out, c, aurora * night * 0.85f);
+        int m = Math.max(0, Math.min(METEOR_PERIOD.length - 1, meteors));
+        if (m > 0 && night > 0.2f) {
+            for (int lane = 0; lane < METEOR_LANES[m]; lane++) meteor(out, c, METEOR_PERIOD[m], 9101 + lane * 37, lane * 0.73, night);
+        }
+        if (rainbow > 0.01f && c.day > 0.05f) {
+            // opposite the sun, low enough that the arc stands well above the horizon whatever the hour
+            double az = c.sx > 0 ? 270 : 90;
+            double sunEl = Math.toDegrees(Math.asin(clamp((float) c.sy, -1f, 1f)));
+            rainbow(out, rainbow * c.day * (1f - c.rain * 0.5f), az, -Math.max(4, Math.min(14, sunEl)));
+        }
+        return out.vertices > before;
+    }
+
+    /** A meteor with a glowing head now and then (period: seconds between two, offset: shifts the lane in time). */
+    private static void meteor(Frame f, Ctx c, double period, int seed, double offset, float bright) {
+        double t = c.t + offset * period;
+        long slot = (long) Math.floor(t / period);
+        Random r = new Random(slot * 131L + seed);
+        double start = slot * period + r.nextDouble() * Math.max(0.5, period - 1.3);
+        double length = 0.7 + r.nextDouble() * 0.5;
+        double p = (t - start) / length;
+        if (p < 0 || p > 1) return;
+        double[] a = dir(r.nextDouble() * 360, 38 + r.nextDouble() * 40);
+        double[] b = dir(Math.toDegrees(Math.atan2(a[0], -a[2])) + (r.nextBoolean() ? 1 : -1) * (22 + r.nextDouble() * 22), 12 + r.nextDouble() * 18);
+        double h0 = Math.max(0, p - 0.4), h1 = p;
+        double[] p0 = slerp(a, b, h0), p1 = slerp(a, b, h1);
+        float fade = (float) Math.sin(p * Math.PI) * bright;
+        int warm = r.nextInt(4) == 0 ? 0xFFE2B0 : 0xE8F0FF;
+        streak(f, p0, p1, 0.0045, argb(0, warm), argb(fade * 0.9f, warm));
+        billboard(f, p1[0], p1[1], p1[2], 0.006, argb(fade, 0xFFFFFF));
+        billboard(f, p1[0], p1[1], p1[2], 0.016, argb(fade * 0.25f, warm));
     }
 
     /**
@@ -1114,8 +1167,13 @@ public final class Skies {
 
     /** A rainbow opposite the sun. */
     private static void rainbow(Frame f, float alpha) {
+        rainbow(f, alpha, 90, -12); // the centre: opposite a western sun, under the horizon
+    }
+
+    /** A rainbow around the point at azimuth `az` and elevation `el` (degrees; under the horizon: an arc). */
+    private static void rainbow(Frame f, float alpha, double az, double el) {
         if (alpha <= 0.02f) return;
-        double[] anti = dir(90, -12); // the centre: opposite a western sun, under the horizon
+        double[] anti = dir(az, el);
         double[] u = new double[3], v = new double[3];
         frame(anti[0], anti[1], anti[2], u, v);
         int[] colors = {0x8A4CFF, 0x4C6BFF, 0x3FB8FF, 0x4CE07A, 0xFFE24A, 0xFF9A3A, 0xFF4A4A};

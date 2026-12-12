@@ -42,13 +42,12 @@ test {
     }
 }
 
-// The pictures of the skies (Niebo): the module panel's atlas and the launcher's – drawn from the same code as the game.
+// The pictures of the skies (Niebo): the module panel's atlas – drawn from the same code as the game.
 //   ./gradlew :common:skyPictures
 tasks.register('skyPictures', JavaExec) {
     dependsOn 'testClasses'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'pl.hammershop.client.preview.SkyPictures'
     systemProperty 'java.awt.headless', 'true'
-    args file('src/main/resources/assets/hammerclient/textures/skies.png').absolutePath,
-            rootProject.file('../hammer-launcher/src/renderer/assets/skies').absolutePath
+    args file('src/main/resources/assets/hammerclient/textures/skies.png').absolutePath
 }

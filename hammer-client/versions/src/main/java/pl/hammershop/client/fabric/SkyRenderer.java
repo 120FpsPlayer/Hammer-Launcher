@@ -13,6 +13,7 @@ import pl.hammershop.client.Hammer;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.core.Skies;
 import pl.hammershop.client.module.feature.SkyModule;
+import pl.hammershop.client.module.feature.World;
 
 import java.lang.reflect.Method;
 //#if MC >= 1.21.11
@@ -72,7 +73,8 @@ public final class SkyRenderer {
         drawn = false;
         if (failed || pose == null || out == null) return;
         SkyModule m = Hammer.sky();
-        if (m == null) return;
+        World.SkyEffects fx = Hammer.skyEffects();
+        if (m == null && fx == null) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         Camera camera = FabricPlatform.camera();
@@ -81,7 +83,19 @@ public final class SkyRenderer {
             double seconds = (System.nanoTime() - START) / 1e9;
             float time = Skies.timeOfDay(dayTime(level));
             float rain = level.getRainLevel(1f);
-            if (!Skies.frame(m.sky(), seconds, time, rain, m.darkenAtNight(), FRAME)) return;
+            boolean sky = m != null && Skies.frame(m.sky(), seconds, time, rain, m.darkenAtNight(), FRAME);
+            boolean effects = false;
+            // „Efekty na niebie” over the game's own sky or a day sky (the night and space skies have their own)
+            if (fx != null && (!sky || Skies.cloudy(m.sky()))) {
+                float rainbow = fx.rainbow() ? rainbow(rain, seconds) : 0f;
+                float aurora = switch (fx.aurora()) {
+                    case World.SkyEffects.AURORA_ALWAYS -> 1f;
+                    case World.SkyEffects.AURORA_COLD -> FabricPlatform.snowsAt(level, net.minecraft.core.BlockPos.containing(FabricPlatform.cameraPosition())) ? 1f : 0f;
+                    default -> 0f;
+                };
+                effects = Skies.effects(FRAME, !sky, seconds, time, rain, fx.meteors(), rainbow, aurora);
+            }
+            if (!sky && !effects) return;
             float r = radius(mc);
             // coloured quads that test the depth (the terrain stays in front) but never write it: the sky's own layers
             // lie almost at one distance and would cut each other into stripes – 1.21.11's debug quads write no depth,
@@ -93,7 +107,8 @@ public final class SkyRenderer {
             //#else
             write(pose.last(), out.getBuffer(RenderType.debugStructureQuads()), r);
             //#endif
-            drawn = true;
+            // the fog follows only a sky of our own, not the effects over the game's
+            drawn = sky;
             drawnAt = System.nanoTime();
         } catch (RuntimeException e) {
             // the sky must never take the game down: the game's own sky for the rest of this session instead
@@ -109,6 +124,21 @@ public final class SkyRenderer {
             int o = i * 3;
             vc.addVertex(pose, xyz[o] * r, xyz[o + 1] * r, xyz[o + 2] * r).setColor(argb[i]);
         }
+    }
+
+    private static boolean rained;
+    private static double rainbowAt = -1e9;
+
+    /** A rainbow for two and a half minutes after a rain stops (0 … 1: fading in and out). */
+    private static float rainbow(float rain, double seconds) {
+        if (rain > 0.35f) rained = true;
+        else if (rained && rain < 0.08f) {
+            rained = false;
+            rainbowAt = seconds;
+        }
+        double age = seconds - rainbowAt;
+        if (age < 0 || age > 150) return 0f;
+        return (float) Math.min(1, Math.min(age / 8, (150 - age) / 30));
     }
 
     /** Behind the farthest chunk (render distance × 16 × √2 at a corner) and before the far plane (× 4). */
@@ -128,14 +158,19 @@ public final class SkyRenderer {
     /** Where the sky can be seen at all: the Overworld, in the air, eyes open, no shader pack. */
     private static boolean shows(Minecraft mc, ClientLevel level, Camera camera) {
         if (level.dimension() != Level.OVERWORLD) return false;
+        if (!inAir(camera)) return false;
+        if (mc.player.hasEffect(MobEffects.BLINDNESS) || mc.player.hasEffect(MobEffects.DARKNESS)) return false;
+        return !shaderPack();
+    }
+
+    /** The camera is in the air – not under water, in lava or in powder snow. */
+    static boolean inAir(Camera camera) {
         //#if MC >= 26.4
         FogType fog = camera.getFogType();
         //#else
         FogType fog = camera.getFluidInCamera();
         //#endif
-        if (fog != FogType.NONE && !"ATMOSPHERIC".equals(fog.name())) return false;
-        if (mc.player.hasEffect(MobEffects.BLINDNESS) || mc.player.hasEffect(MobEffects.DARKNESS)) return false;
-        return !shaderPack();
+        return fog == FogType.NONE || "ATMOSPHERIC".equals(fog.name());
     }
 
     /**
