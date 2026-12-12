@@ -53,8 +53,8 @@ T = {
     'worldmap.center': ('Do mnie', 'To me'), 'worldmap.zoom_in': ('Przybliż', 'Zoom in'), 'worldmap.zoom_out': ('Oddal', 'Zoom out'),
     'worldmap.hint': ('Przeciągnij – przesuń · kółko – zoom · PPM – waypoint', 'Drag – move · wheel – zoom · right click – waypoint'),
     'worldmap.empty': ('Tu jeszcze nie byłeś – mapa rysuje się sama, gdy chodzisz.', 'You have not been here yet – the map draws itself as you walk.'),
-    'worldmap.point': ('Punkt z mapy %d', 'Map point %d'), 'worldmap.added': ('Dodano waypoint „%s”', 'Waypoint “%s” added'),
-    'worldmap.full': ('Masz już %d waypointów w tym świecie', 'This world already has %d waypoints'),
+    'worldmap.point': ('Punkt z mapy %s', 'Map point %s'), 'worldmap.added': ('Dodano waypoint „%s”', 'Waypoint “%s” added'),
+    'worldmap.full': ('Masz już %s waypointów w tym świecie', 'This world already has %s waypoints'),
     'on': ('Włączony', 'Enabled'), 'off': ('Wyłączony', 'Disabled'),
     'ui.hue': ('Kolor', 'Colour'), 'ui.opacity': ('Krycie', 'Opacity'), 'ui.chroma': ('Tęcza (RGB)', 'Rainbow (RGB)'),
 
@@ -70,7 +70,7 @@ T = {
     'news.title': ('Co nowego', "What's new"),
     'news.0': ('Mapa świata pod M i granice chunków', 'World map on M and chunk borders'),
     'news.1': ('Tryb streamera: ukrywa nick, IP i koordynaty', 'Streamer mode: hides your nick, IP and coords'),
-    'news.2': ('Hammer+: smugi za postacią i kolor połysku', 'Hammer+: trails behind you and glint colour'),
+    'news.2': ('Hammer+: wyraźne smugi za postacią i kolor połysku', 'Hammer+: trails behind you and glint colour'),
     'news.3': ('Wzmianki na czacie, zrzut do galerii jednym klikiem', 'Chat mentions, screenshot to the gallery in a click'),
     'news.4': ('Osobna głośność, animacje 1.7, fizyka przedmiotów', 'Sound volumes, 1.7 animations, item physics'),
     'news.5': ('Motion blur i przypomnienie o przerwie', 'Motion blur and a break reminder'),
@@ -549,6 +549,12 @@ for k, (a, b) in SETTINGS.items():
     pl['hammerclient.setting.' + k], en['hammerclient.setting.' + k] = a, b
 for k, (a, b) in OPTIONS.items():
     pl['hammerclient.option.' + k], en['hammerclient.option.' + k] = a, b
+
+# Lang.t fills only %s, so a %d or %f would show up raw in the game (a plain "100%" is fine).
+import re
+bad = [k for d in (pl, en) for k, v in d.items() if re.search(r'%(?:\d+\$)?[A-Za-rt-z]', v)]
+if bad:
+    raise SystemExit('Only %s placeholders work in the game: ' + ', '.join(sorted(set(bad))))
 
 os.makedirs(OUT, exist_ok=True)
 for name, data in (('pl_pl', pl), ('en_us', en)):
