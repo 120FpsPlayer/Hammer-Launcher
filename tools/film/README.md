@@ -370,3 +370,311 @@ about Y 160 at their brightest – no pure white frame on a phone. The placehold
 clicks: „Tu będzie opis Twojego serwera: tryby, eventy, społeczność i to, czym się wyróżnia.” (the same text in
 film9.js, rec-launcher9.js and rec-site9.js); the launcher's „Graj” on a partner opens the invitation (pick an instance,
 „Dodaj serwer”), so the film says „GRACZE DODAJĄ GO / W DWA KLIKNIĘCIA”.
+
+# TikTok #10 – „MAPA ŚWIATA POD M” (Hammer Client: world map, minimap, waypoints, chunk borders)
+Brief: `briefs/tiktok-10.md` (+ `briefs/tiktok-10-13-common.md`). 13 bars of 104 frames (138.46 BPM, epic trap in
+halftime) = 1352 frames = 22.53 s. Frame 0 is the cover: the real world map of the film's world, „ZGUBIŁEŚ / BAZĘ?” on
+an emerald ribbon, a dotted ink route from „TY” (the forest) to „DOM”, the key M („MAPA”), a compass rose and the gold
+frame of an old map. From frame 1 the camera dives into the forest on the map, the headline flies apart and the key M
+slides to the corner; the cut lands in the real forest („GDZIE JA / JESTEM…?”), M goes down on beat 3 (frame 78) and
+the forest falls into the real map of that very forest, close up; the drop (104) pulls back over everything explored
+(„MAPA ŚWIATA / POD M”), the ink route draws itself from TY to DOM. One feature per bar: dragging the map (home pulled to
+the middle, three notches in – „WSZYSTKO, CO / WIDZIAŁEŚ / ZOSTAJE NA MAPIE”, „osobno dla każdego serwera”), a right
+click on the village → a new point („PPM = WAYPOINT”), the list under B („Diamenty”, a colour, „Dodaj tutaj”, „Wyślij
+na czat”), a friend's coordinates clicked in the chat („KOORDY / OD ZIOMKA?”, „KLIK = WAYPOINT”), the minimap on the
+way home lifted out of its corner („MINIMAPA / ZE STRZAŁKĄ”, „waypointy też w świecie”), the chunk borders at home
+(„GRANICE / CHUNKÓW”, „ładniejsze niż F3+G”, „siatka co 2 bloki · Twoje kolory”), death and the „Śmierć” point
+(„ZGINĄŁEŚ?” → „PUNKT „ŚMIERĆ” / WSKAŻE DROGĘ”). The recap pins four atlas cards on the board, a word per beat (MAPA ·
+MINIMAPA · WAYPOINTY · CHUNKI), the title „HAMMER CLIENT / W HAMMER LAUNCHERZE” with the hammer as a small seal, the end
+card (hammerclient.com on parchment, „Mapa · minimapa · waypointy · chunki”, „Hammer Client w Hammer Launcherze”,
+„M i wracasz do bazy”) and the loop back into the cover.
+The look is new: deep emerald / teal and parchment gold – topographic contour lines, paper texture, ink, the compass
+rose, paper tags, gold dust (no orange embers, no glass, the hammer only as a seal).
+
+```
+render/film10.js, film10.html  THE FILM. New helpers: the parchment texture and the contour sheet (made once in the
+                               page), stage() (emerald + contours + gold dust), veil(), mapFrame() (the gold double
+                               rule), compass(), inkPath() + route() (the dotted travel route with a glowing nib),
+                               placeMark()/tag() (gold ring + paper tag), keycap() / mouseIcon() in the film's colours,
+                               gtype()/gslam()/typed() (Montserrat 900, emerald outline, gold fill), plate(), ribbon(),
+                               lens() (a part of a take shown big in a gold frame), card() (the recap's atlas cards),
+                               mapView() / mapScreen() (the map drawn from the real stills, see below)
+render/timeline10.json         the film's moments in frames – read by BOTH film10.js and audio10.py (+ the clip maps)
+audio10.py                     the soundtrack (epic trap in D minor: taiko and big toms, a sliding 808, Karplus–Strong
+                               pizzicato strings, a low string pad, brass stabs on the hits, a horn melody in the
+                               montage, trap hats with triplet / 32nd rolls, risers; the map's sounds: a page turning
+                               when the map opens, a pin knocked in per waypoint, a pen scratching along the route,
+                               key presses, typing) → work/audio/track10.wav
+mc10.py                        the game driver (a copy of mc5.py on display :91; GRAB_FPS and the clock per session)
+mc10-takes.py                  the slow-clock takes: lost, chat, mini, chunks, death (and the first tries of the rest)
+mc10-map.py                    the world-map takes at the NORMAL clock: the stills, drag, list (B), ppm
+mc10-start.sh, mc10-stop.sh    start / stop film 10's own game (Xvfb :91, work/mc, singleplayer „Survival z ziomkami”)
+mc10-config.py                 Hammer Client's settings for the takes (only the map modules on) + the two first waypoints
+run10.js                       a copy of live/run.js with film 10's own game folder (work/mc) and a placeholder nick
+gen10.sh, scout10.py           the world: Mojang's server generates seed 6122026 around x 704–1471, z -368–1551
+                               (port 25601); scout10.py draws its top view to pick the places
+explore10.py, explore10b.py    exploration flights (spectator, normal clock) so the world map is full and honest
+film10-session.sh, film10-session2.sh, film10-session3.sh, film10-map.sh
+                               the filming sessions (each inside `flock -o <SCRATCH>/mc.lock`)
+mc-convert10.sh                mc-convert5.sh under nice: raw grabs → takes/clips/<take>/%04d.jpg at 60 fps
+sheet10.py                     a quick contact sheet of any frames (for looking at takes)
+```
+
+## The world and the recordings of #10
+* The world: seed 6122026 (film #4's), generated by Mojang's server (`gen10.sh`, peaceful, chunks force-loaded in
+  blocks) and copied as a singleplayer save „Survival z ziomkami” (creative allowed, clear weather, no daylight cycle,
+  keepInventory, no mob spawning). Places (blocks): home „Dom” 1046 / 545 on the cherry-grove island (the world
+  spawn), the forest „TY” 1200 / 150, the village 1084 / 812, „Kopalnia” 1000 / 340, a second village 1430 / 272.
+* The map is filled the honest way: `explore10.py` / `explore10b.py` (three passes) fly the real game (spectator,
+  normal clock) over the land and wait at each stop while Hammer Client's world map reads the chunks the game loaded (it
+  reads only those – nothing is generated for the map). The stops look at the sky (almost nothing to draw, so the game
+  runs faster) and wait > 20 s: a chunk read while its map tile is still loading from disk is skipped for 20 s
+  (`WorldMap.RESCAN_MS`), so a fast flight leaves holes. The map remembers its tiles on disk (`worldmap_remember`, on
+  by default); `work/worldmap-backup` is the filled map, put back before the map session.
+* **Two clocks.** The game renders in software, so moving pictures of the world are taken with the slowed clock of #5
+  (×0.04, 12 grabs per real second, 5 averaged per film frame): `flock -o <SCRATCH>/mc.lock ./film10-session.sh lost
+  chat`, `./film10-session2.sh` (mini, chunks, death) and `./film10-session3.sh` (chunks again, from higher up:
+  spectator at 1048.5 121 552.5, yaw −45, pitch 34 – `CHUNKS_AT`; the borders go off again after the take).
+  mc10-config.py puts the waypoints back to „Dom” and „Kopalnia” at each start, so no map point of an earlier take
+  shows up in the world. The world map can NOT be filmed that way: with the slowed
+  clock every chunk in the client's range reads as „nothing” right after a teleport and is not read again for 20 game
+  seconds (= 8 real minutes) – the map shows a black disc around the player. So `./film10-map.sh` runs the game at its
+  normal clock (`mc10-map.py`: the view up at the sky, every motion at half speed – `MC(slow=2)` – grabbed at 30 fps =
+  60 frames per film second; the map's own animations play twice as fast in the film): three last hole stops, the
+  stills `map-open` (2 px per block, as M opens it), `map-in3` / `map-in6` (three / six wheel notches in), `map-min`
+  (the widest, 1.70457 px per block) and `cover-0` (the widest, dragged so the middle between the forest and home is
+  in the centre), then the takes `drag`, `list`, `ppm`.
+* Hammer Client's own screens use one UI unit per real pixel in a 1080×1920 window (`Ui.uiScale`: min(1920/480,
+  1080/800) = 1.35 → 1), whatever the GUI scale (2, for the game's own chat and death screen): the map's rectangle is
+  x 12–1068, y 50–1890, its centre (540, 970); the waypoint list is a 540 × 420 panel at (270, 750).
+* `./mc-convert10.sh lost chat mini chunks death` (slow takes, averaged) and `N=1 ./mc-convert10.sh drag list ppm`
+  (normal-clock takes, every grab) → 60 fps clips. At the normal clock the game draws only ≈ 12 pictures a second
+  while the map is dragged, so the `drag` clip was blended once more (`tmix=frames=3:weights='1 2 1'`) – a smooth
+  drag instead of a stutter; list and ppm are mostly still UI and stay as grabbed. The death take's two seconds of
+  „Wczytywanie terenu…” after „Odrodzenie” are cut out (`deathMap` jumps clip 47 → 53) under a short white flash,
+  and the pointer is drawn only on the death screen (in the game itself the mouse turns the view). The pointer is never in the picture – the film draws it from
+  `takes/raw/<take>-mouse.json` (log time = clip frame / 60 − lead / slow).
+* The friend in the chat is a made-up nick „Ziomek”; his line is put into the chat with `/tellraw` in the exact format
+  Hammer Client itself sends („[Waypoint] Wioska: 1430, 70, 272”), the click on it is the real thing. The player's nick
+  is the placeholder „HammerGracz”. The chunk-border key has no default – J was set for the take; the film shows no key.
+* A map point's default name was „Punkt z mapy %d” in Hammer Client 2.7.0 (`Lang.t` fills only `%s`, the lang files
+  said `%d`; fixed on the branch in 39795db, so 2.7.1 names it „Punkt z mapy 3”). The take was filmed before the fix and
+  keeps it out of sight: the list is filmed before the right click, the map's note at the top is outside the ppm framing
+  and the point's own 7.5-px label is under the film's paper tag „WIOSKA”.
+
+## What is real and what is drawn in #10
+Real (recorded from the game with Hammer Client 2.7.1 – the map features are the same as in the published 2.7.0): the
+forest, the world map with its markers, its drag and zoom; the map stills (the close-up after M and the drop's pull-back
+are drawn from five real stills of real zoom levels, each scaled between its neighbours, the finer ones over the wider
+ones; the title bar and footer are the real ones); the waypoint list, the chat link and its tip, the minimap and the
+markers in the world, the chunk borders and their note, the death screen and the „Śmierć” point. Drawn: the parchment,
+contours, compass, gold frame, the ink route and its TY / DOM / WIOSKA tags, rings, keys, the mouse, the pointer, the
+lenses that show a part of a take big (the chat, the minimap – their pictures are the takes' own pixels; the minimap
+is lifted from its corner to the middle and put back, the corner is filled dark while it is away), the gold rings that
+follow the real „Dom” and „Śmierć” markers in the world, the recap cards, headlines and the end card. The chunk
+borders' cyan colours are set in the take's settings (the default is gold) – the plate says „Twoje kolory”; the grid
+every 2 blocks is the module's own (`ChunkBorders.STEP`).
+
+## Render and mix #10
+```
+python3 audio10.py && python3 audio-check.py work/audio/track10.wav 1.733333
+nice -n 15 node render.js --film=10 --workers=3  # all 1352 frames → work/frames10; --frames=… / --every=… → work/stills10
+./review.sh work/frames10 1352 work/review10     # look at work/review10/sheet-*.jpg
+CRF=19 ./build.sh hammer-launcher-tiktok-10 work/frames10 work/audio/track10.wav "Mapa świata pod M"   # 46 MB (CRF 17: 66 MB)
+node render.js --film=10 --cover && python3 cover-check.py hammer-launcher-tiktok-10 work/cover10.png   # = frame 0
+python3 phone-sheet.py out/telefon10.jpg work/frames10/f00000.jpg …   # out/: 0 180 360 470 590 700 810 1280
+```
+The grid constants of `render/film10.js` and `audio10.py` come from `render/timeline10.json`: BEAT = 26 frames, BAR =
+104; the dive 0–20, M 78, the drop 104 (+ „POD M” 117), the route 130–190, the montage bars drag 208, ppm 312, list
+416, chat 520, mini 624, chunks 728, death 832, the recap words 936 / 962 / 988 / 1014, the title 1040 / 1053, the end
+card 1144 (lines 1170 / 1196 / 1222), the loop 1322; `words`, `pins`, `clicks`, `keys`, `typing`, `blips` are the
+sounds that follow the picture; `*Map` are the clip-frame maps of the takes.
+
+# TikTok #12 – „PRZENIEŚ SWOJE PACZKI” (import from the CurseForge App, Prism Launcher and MultiMC)
+
+A short vertical trailer about the launcher's import (Instancje → „Z innego launchera”, `src/main/importer.js`,
+`views/importer.js`), the desktop shortcut of an instance (`src/main/shortcuts.js`) and the `.mrpack` import – real
+launcher footage, voxel crates and portal doors in 3D, our own midtempo bass / breakbeat. 1080×1920, 60 fps,
+1496 frames = **24.93 s**, 11 bars of 105.88 BPM. **Frame 0 is the cover** (`coverMs: 0`) and the last half second
+winds back into it, so the loop has no seam.
+
+## Files (#12)
+| file | what it is |
+| --- | --- |
+| `render/film12.js`, `render/film12.html` | the timeline: every shot as a function of the frame number, the 3D crates / doors, the cover (= frame 0) |
+| `rec-launcher12.js` | records the launcher frame by frame (three clips: `import12`, `folder12`, `skrot12`) |
+| `audio12.py` | the soundtrack, synthesised in code (imports `audio.py`, `audio5.py`, `audio6.py`, which are not changed) |
+| `render.js` | `--film=12` → 1496 frames (entry `12: 1496` in `TOTAL`) |
+| `takes/launcher/{import12,folder12,skrot12}/` | the recorded clips (2880×1800 JPEG + `marks.json`), git-ignored |
+
+## How the launcher footage was recorded (#12)
+`node rec-launcher12.js` opens a fresh copy of the launcher (`work/src12/hammer-launcher`, without `node_modules`)
+in Chromium with the launcher's own renderer and the mock backend of `scripts/preview.js`, in a 1440×900 window drawn
+at 2× (wider than 1400 px, so the page head shows the words „Z innego launchera” and „Importuj .mrpack”). Virtual
+time: Playwright's clock drives timers and `requestAnimationFrame`, CSS animations are stepped by hand, one picture
+per 1/60 s; the cursor and its click rings are drawn on top. The mock's importer data had a real modpack's name and a
+near-real one, and its instance list a real third-party modpack – the recorder replaces them with invented instances:
+„Technika i magia” (CurseForge, Forge 1.20.1), „Wielka przygoda” (CurseForge, NeoForge 1.21.1), „Survival z ekipą”
+(Prism, Fabric 1.21.1), „Moja paczka” (Prism, Fabric 1.21.4), „Skyblock na luzie” (MultiMC, Fabric 1.21.1), plus
+„Hammer” and „PvP z kumplami” on the list. `scan`, `pick` and `install` are mocked (a short wait, a progress bar of
+48 steps), `platform` is `win32` so the card's menu shows „Skrót na pulpicie”, the version line under the account is
+hidden. Every crop in the film starts right of the sidebar (account, launcher version) and below the title bar (a
+developer's handle): `UICROP = [470, 80, 2410, 1720]` in take pixels.
+
+- `import12` (346 frames): Instancje → „Z innego launchera” (click at take frame 32) → the found list → „Survival z
+  ekipą” (109) → the chips „Launcher skopiuje” and the „Dodaj Hammer Client” switch → „Importuj” (178) → the new card
+  with its copy bar → done (302) and the launcher's toast.
+- `folder12` (131 frames): the same window → „Wybierz folder…” (32) → the MultiMC instance appears, already picked.
+- `skrot12` (177 frames): the card's „…” (29) → „Skrót na pulpicie” (84) → the toast „Gotowe – skrót jest na pulpicie.
+  Dwuklik uruchomi launcher i od razu tę grę.”
+
+## Real and drawn (#12)
+- **Real** (the launcher's renderer): the Instancje page, the import window, the list of found instances, the chips of
+  what is copied, the copy bar on the card, both toasts, „Wybierz folder…”, the card menu, the „Importuj .mrpack”
+  button. The orange / blue frames round elements are drawn into the take's pixels, so they move with the footage.
+- **Drawn**: the blueprint stage, the three portal doors, the voxel crates with shipping labels (one per thing the
+  importer copies: `mods/`, `saves/`, `options.txt`, `shaderpacks/`, `servers.dat`, `config/`, `resourcepacks/`), the
+  „ORYGINAŁ / KOPIA” scene, the stamp, and the **desktop** after the shortcut – in the film's own style (a plain
+  screen, grey placeholder icons, the Hammer icon with the `.lnk` name „Survival z ekipą – Hammer Launcher”), no
+  system's interface and no system logo. The launchers' names appear only as plain text, no logos.
+- Claims checked in the code: CurseForge and Prism are found in their usual folders, MultiMC is portable so its folder
+  is picked by hand; the copy keeps the same Minecraft version and loader; the original is only read; copied:
+  mods, config, saves, resourcepacks, shaderpacks, options.txt, servers.dat; the shortcut starts the launcher and that
+  instance's game. No speed, size, count or FPS claims; „w kilka kliknięć”, never „jednym kliknięciem”.
+
+## The grid (frames) – the same numbers in `render/film12.js` and `audio12.py` (#12)
+`BEAT = 34` (105.88 BPM), `BAR = 136`, eighth = 17, sixteenth = 8.5, `TOTAL = 1496` (11 bars).
+
+| frame | bar | what happens |
+| --- | --- | --- |
+| 0 | 0 | the cover: PRZENIEŚ SWOJE PACZKI, the label „CURSEFORGE · PRISM · MULTIMC”, three portal doors, crates streaming out, the hero crate „MODY” |
+| 34 | 0 | HIT – the hero crate bursts into voxels; MASZ MODY W: |
+| 51 · 68 · 85 | 0 | CURSEFORGE · PRISM LAUNCHER · MULTIMC (the doors flare) |
+| 102 | 0 | PRZENIEŚ JE DO + HAMMER LAUNCHER |
+| 136 / 170 / 204 | 1 | scratch cut → the launcher; click „Z innego launchera”; SAM JE ZNAJDZIE |
+| 272 / 289–391 | 2 | click „Survival z ekipą”; LAUNCHER SKOPIUJE: the seven chips light up on the eighths |
+| 408 / 442 / 510 | 3 | click „Importuj”; KOPIUJE W TLE (conveyor clicks under the bar); GOTOWE |
+| 544 / 578 / 612 / 629 | 4 | scratch cut → LAUNCHER ROBI KOPIĘ (a scan over the original); the hologram copy flies over; ORYGINAŁ ZOSTAJE; the stamp NIETKNIĘTY |
+| 680 / 714 / 748 | 5 | MULTIMC?; click „Wybierz folder…” – WSKAŻ FOLDER; ZNALAZŁ! |
+| 816 / 833 / 884 | 6 | SKRÓT NA PULPICIE; click „…”; click „Skrót na pulpicie” and the toast |
+| 918 / 935 / 952 | 6–7 | the drawn desktop; the icon lands; DWUKLIK – I GRA STARTUJE |
+| 1020 / 1054 | 7 | scratch cut → MASZ .MRPACK? – the real button; TEŻ ZAIMPORTUJESZ |
+| 1088 / 1105 / 1156 | 8 | the doors again: W KILKA KLIKNIĘĆ; BEZ PRZEPISYWANIA MODÓW; the build (riser, snare roll, faster conveyor) |
+| 1224 | 9 | THE BIG HIT – the headline lands where the cover has it |
+| 1258 / 1292 / 1326 | 9 | the label; „Instancje → Z innego launchera”; hammerclient.com |
+| 1466–1495 | 10 | the information fades, the hero crate comes out of the middle door into its cover pose → frame 0 |
+
+The loop: the blueprint sheet drifts `540 / TOTAL` px a frame and the floor lines `9000 / TOTAL`, the crate stream
+has a period of one bar, and the end card runs the doors, embers and portals on the clock of frame 0 (`f − TOTAL`).
+
+## Render and mix (#12)
+```
+node rec-launcher12.js                       # the three clips → takes/launcher/… (about 2 min)
+nice -n 15 node render.js --film=12          # 1496 frames → work/frames12 (4 browsers, ~1 s a frame each)
+node render.js --film=12 --cover             # work/cover12.png = frame 0
+nice -n 15 python3 audio12.py                # work/audio/track12.wav, -14 LUFS, ceiling -2.6 dBTP before AAC
+python3 audio-check.py work/audio/track12.wav 2.266667
+CRF=19 ./build.sh hammer-launcher-tiktok-12 work/frames12 work/audio/track12.wav "Przenieś swoje paczki"
+./review.sh work/frames12 1496 work/review12
+python3 cover-check.py hammer-launcher-tiktok-12 work/cover12.png
+```
+On a machine without a display, run `render.js` with `DISPLAY` unset (with a dead `DISPLAY` Chromium cannot make a
+WebGL context).
+
+## Sound (`audio12.py`) (#12)
+Midtempo bass / breakbeat in G minor: a chopped two-step break (kick on 0 · 6 · 10, a fat snare on 2 and 4, ghost
+snares), a reese bass that wobbles on the eighths (bars: G G E♭ D G B♭ E♭ D G G E♭), a dark pad, a tuned steel-bar
+motif, and sound design in the same grid: wooden crate thuds and a splinter burst on the hits, ratchet clicks of a
+conveyor under the copy bar and the build, a vinyl scratch made in code (a play head moving back and forth over a
+synthesised stab) on the cuts at 136, 544 and 1020, real clicks on the launcher's clicks, whooshes on the whips, the
+stamp's knock, the big hit at 1224, and the last half second winding back into the hook.
+
+# TikTok #13 – „ZNAJOMY WSZEDŁ DO GRY” (friends: the note above a full-screen game, joining a friend's world)
+Brief: `briefs/tiktok-13.md` (+ `briefs/tiktok-10-13-common.md`). 11 bars of 108 frames (133.33 BPM, UK garage /
+2-step) = 1188 frames = 19.8 s. Frame 0 is the cover: our own drawn arena game in full screen, the crosshair on a
+target, the launcher's real note in the corner and „ZNAJOMY WSZEDŁ DO GRY” – the chime rings on frame 0. The camera
+dives into the note („HAMMER DA CI ZNAĆ 🔔 / NAWET NAD GRĄ NA PEŁNYM EKRANIE”, „np. gdy grasz w inną grę”), then the
+other game in first person („GRASZ W INNĄ GRĘ… / …A ZIOMEK WŁAŚNIE ODPALA MINECRAFTA”), targets tagged on the beats.
+A whip turns the game into a monitor („GRASZ DALEJ…”); the note slides in bottom right with its real chime („DZYŃ! 🔔”,
+„NOTKA NAD GRĄ / NA PEŁNYM EKRANIE”, „NIE ZABIERA MYSZKI”, „CICHY DŹWIĘK”). Esc pauses the game („CHCESZ DO NIEGO?”),
+the pointer clicks the note ①. The launcher's real invitation opens („ZAPROSZENIE / DO JEGO ŚWIATA”, „BEZ SERWERA” on
+the e4mc line), „Dodaj serwer” ②, „Graj” ③ → a drawn island with two generic voxel heads („I GRACIE RAZEM 🤝”, „w
+świecie „Wyspa” Ziomka”, the sticker „3 KLIKNIĘCIA”). Then the real Znajomi page („ZAKŁADKA ZNAJOMI”, „WIDZISZ, KTO
+GRA / I GDZIE 👀”, the pointer on „Dołącz”), Prywatność („TY DECYDUJESZ, / CO WIDAĆ 🔒” – „Pokazuj serwer…” off and
+on, „wyłączone: znajomi widzą tylko „W grze””, „🔔 powiadomienia też wyłączysz”). Recap cards „🔔 NOTKA NAD GRĄ / 👀
+KTO GRA I GDZIE / ▶️ DOŁĄCZASZ DO ŚWIATA”, the build „EKIPA WCHODZI…”, the big hit and the end card „NIE PRZEGAPISZ, /
+GDY EKIPA / WCHODZI!” with the note, Hammer Launcher, hammerclient.com and „POBIERZ ZA DARMO”; the last half second
+winds back into the cover (a seamless loop).
+The note above the game is new in launcher **1.0.6** – post the film after 1.0.6 is published.
+
+```
+render/film13.js, film13.html  THE FILM. Helpers from film8.js / film9.js (stickers, windows, step badges, rings,
+                               pointer, arrows, pills); new: the arena game – its own three.js scene (sky shader, stars,
+                               a neon floor grid, voxel walls and crates, a gate, 7 targets with shard bursts) drawn by
+                               two renderers (1080×1920 for full screen, 1920×1080 for the monitor) with a HUD without
+                               numbers and a pause screen; the monitor; the note as a 3D plane (premultiplied alpha);
+                               the island with the two heads; the key cap; the recap cards
+audio13.py                     the soundtrack (UK garage / 2-step in C# minor: broken kick, snare + clap on 2 and 4,
+                               shuffled hats and woody rims, a sliding sine sub with a mid layer for phone speakers,
+                               minor-9 organ stabs, an e-piano pad, formant „vocal” chops without a voice; zaps and
+                               bursts on the targets, key clacks, a low-pass „pause” on Esc; the launcher's real chime
+                               and click) → work/audio/track13.wav
+rec-note13.js                  the launcher's real note (src/renderer/note.html + note.css + js/note.js, the URL that
+                               overlaynote.js noteUrl() builds, the texts of friendnotice.js friendNote()) → takes/note13
+rec-launcher13.js              launcher takes for #13 (a copy of rec-launcher9.js) → takes/launcher/zaproszenie13,
+                               znajomi13
+assets/img13/notify.ogg        the launcher's chime (from hammer-launcher/assets/audio), decoded to work/audio/notify.wav;
+                               the click is work/audio/uiclick.wav (the launcher's click.ogg)
+work/src13/hammer-launcher     a fresh copy of the repo's launcher (1.0.6 – the repo is only read)
+```
+
+## The recordings of #13
+* `node rec-note13.js` – the note window (392×108, transparent) drawn at 3× → 330 PNGs of 1176×324 with alpha, clock
+  12 Dec 2026 18:30, `sound=0` (the mix plays the real chime). The texts are the launcher's own for a friend who opened
+  a world for friends: „Ziomek_Buduje gra teraz” / „Gra w świecie „Wyspa”. Kliknij, żeby dołączyć.” Take frame 0 =
+  film frame 216 (the slide-in); frame 60 (`NOTE_REST`) is the settled note used on the cover and the end card.
+* `node rec-launcher13.js [zaproszenie13 znajomi13]` (window 1000×1200 at 2× → 2000×2400 JPEGs, clock 12 Dec 2026
+  18:30, paused between pictures; the seasonal Christmas theme is on, so the launcher's accent is red; made-up friends:
+  Ziomek_Buduje – a world „Wyspa” opened for friends, KumpelZKlasy – in a game with the server hidden, SasiadZBloku –
+  in the launcher, Kuzyn_Lisek – offline, an invitation from Ekipa_Nocna; no skins, the launcher draws letters):
+  `zaproszenie13` – `friends:open` with the friend (what a click on the note sends), the real „Zaproszenie na serwer”,
+  „Dodaj serwer” at take frame 87, „Graj” at 141 (180 frames; take frame 0 = film frame 399); `znajomi13` – Znajomi
+  with the four statuses, the pointer on „Dołącz”, Prywatność – „Pokazuj serwer, na którym grasz” off at take frame
+  135 and on at 162 (220 frames; take frame 0 = film frame 648). `marks.json` beside each take holds the clicks and the
+  boxes the film frames. `--stills` → `work/probe/l13-*.png`.
+* Privacy: the film crops below the title bar (a developer's handle) and right of the sidebar (account, version) –
+  `PAGE_CROP`; blurred in the takes: the version tag, the world's e4mc address and game version in the invitation, the
+  instance versions, the client card's line and the notification row's description on Znajomi (it names another game
+  as an example). The mock's third-party server address is replaced; no real nicks, skins or servers.
+
+## What is real and what is drawn in #13
+Real: the note above the game (the launcher's own page, its slide-in, shine, ping and time bar, its texts, its place –
+bottom right of the work area, 18 px margin – and its chime); the invitation with „Dodaj serwer” and „Graj” and their
+clicks; the Znajomi page with the statuses, „Dołącz” and the privacy switch; the launcher's click sound. Drawn: the
+other game – our own neon voxel arena (no real game, brand or HUD: a crosshair, a beam, a hit mark, a health bar and a
+compass without numbers, „PAUZA” and a made-up menu), the monitor and its bezel, the pointer in the game, the island
+with two generic voxel heads, headlines, stickers, pills, the key cap, the recap cards and the end card.
+Checked in the code: the note is not focusable and never takes the game's mouse (`overlaynote.js`), the settings say
+„Okienko w rogu ekranu z cichym dźwiękiem… także nad grą na pełnym ekranie… bez zabierania jej myszki… Launcher musi
+działać w tle”; a click on the note opens Znajomi with the invitation (`friends:open`); e4mc „bez serwera i bez
+ustawiania routera”; „Graj” in the invitation starts the game and joins; privacy off → „widzą tylko „W grze””. Joining
+takes the note (or „Dołącz”), „Dodaj serwer” and „Graj”, so the film says „3 KLIKNIĘCIA”, never „jednym kliknięciem”.
+
+## Render and mix #13
+```
+python3 audio13.py && python3 audio-check.py work/audio/track13.wav 1.8        # limiter at -2.6 dB (AAC overshoot)
+node render.js --film=13                        # all 1188 frames (≈6 min); --frames=… / --every=15 → work/stills13
+./review.sh work/frames13 1188 work/review13    # look at work/review13/sheet-*.jpg
+./build.sh hammer-launcher-tiktok-13 work/frames13 work/audio/track13.wav "Znajomy wszedł do gry"
+node render.js --film=13 --cover && python3 cover-check.py hammer-launcher-tiktok-13 work/cover13.png
+python3 phone-sheet.py out/telefon13.jpg work/frames13/f00000.jpg …
+```
+Run render.js without a `DISPLAY` of a closed X server (Chromium then fails to make a WebGL context).
+The grid constants of `render/film13.js` and `audio13.py` must match: BEAT = 27 frames, BAR = 108, TOTAL = 1188, the
+headline punch 27, the dive 54, the sticker 61, the game 108 with the targets 108 / 135 / 162 / 243, the monitor 189,
+the note 216, Esc 324, the click on the note 378, the invitation 405 (take offset 399), „Dodaj serwer” 486, „Graj”
+540, together 567 (heads 581 / 588), Znajomi 648, the statuses 675 / 682 / 689 / 695, privacy 756, off 783, on 810,
+notifications 837, the recap 864 / 891 / 918, the build 945, the end card 972 with its lines 999 / 1026 / 1053, the
+loop 1158. The chime (the real `notify.ogg`) rings at 0, 216 and 974; the real click at 486, 540, 783 and 810.
+The flashes on the hits (27, 108, 216 and the end card at 972, the strongest) are mint (`#c8ffd8` / `#d0ffe0`) – no
+pure white frame on a phone.
