@@ -42,6 +42,7 @@ import pl.hammershop.client.api.Game;
 import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.ChatWaypoints;
+import pl.hammershop.client.module.feature.Tweaks;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.fabric.mixin.OptionAccessor;
 import pl.hammershop.client.screens.HudEditorScreen;
@@ -279,6 +280,7 @@ public final class FabricPlatform implements Platform, Game {
         GlintTint.refresh();
         pets();
         trails();
+        worldEffects();
         // the chat was closed with a tab chosen: everything again
         if (Hammer.chatFiltered() && !(screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
             Hammer.chatTabReset();
@@ -934,6 +936,103 @@ public final class FabricPlatform implements Platform, Game {
         }
     };
 
+    // ───────────── landing wave, ambient particles, block animations ─────────────
+
+    private static final pl.hammershop.client.core.Landing LANDING = new pl.hammershop.client.core.Landing();
+    private static boolean effectsFailed;
+
+    /** Every tick: the landing wave and the ambient particles around your player. */
+    private static void worldEffects() {
+        Minecraft mc = mc();
+        ClientLevel level = mc.level;
+        LocalPlayer p = mc.player;
+        if (level == null || p == null || !ready || effectsFailed) return;
+        try {
+            boolean skip = p.getAbilities().flying || p.isFallFlying() || p.isInWater() || p.isInLava() || p.onClimbable() || p.isPassenger() || p.isSpectator();
+            double fall = LANDING.tick(p.onGround(), skip, p.getY());
+            var wave = Hammer.landingWave();
+            if (wave != null && fall >= wave.minFall() && !p.isInvisible()) {
+                pl.hammershop.client.core.Landing.wave(wave.style(), fall, p.getX(), p.getY(), p.getZ(), TRAIL_RANDOM, GROUND);
+            }
+            var ambience = Hammer.ambience();
+            if (ambience != null) {
+                long time = Math.floorMod(SkyRenderer.dayTime(level), 24000L);
+                int kind = pl.hammershop.client.core.AmbientParticles.resolve(ambience.kind(), level.dimension() == net.minecraft.world.level.Level.OVERWORLD, time >= 12800 && time < 23200, level.isRaining());
+                if (kind > 0) pl.hammershop.client.core.AmbientParticles.tick(kind, ambience.density(), p.getX(), p.getEyeY(), p.getZ(), TRAIL_RANDOM, AMBIENT);
+            }
+        } catch (RuntimeException e) {
+            effectsFailed = true;
+            Log.warn("Nie udało się pokazać fali przy lądowaniu lub cząsteczek otoczenia – wyłączam je do końca gry", e);
+        }
+    }
+
+    /** The landing wave's particles: "ground" are bits of the block under that point, the rest as the trails'. */
+    private static final pl.hammershop.client.core.Trails.Spawner GROUND = (type, x, y, z, color, size, vx, vy, vz) -> {
+        if (!"ground".equals(type)) {
+            SPAWN.spawn(type, x, y, z, color, size, vx, vy, vz);
+            return;
+        }
+        ClientLevel level = mc().level;
+        if (level == null) return;
+        net.minecraft.world.level.block.state.BlockState below = level.getBlockState(net.minecraft.core.BlockPos.containing(x, y - 0.6, z));
+        if (below.isAir() || !below.getFluidState().isEmpty()) return;
+        spawningTrail = true;
+        try {
+            mc().particleEngine.createParticle(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, below), x, y, z, vx, vy, vz);
+        } finally {
+            spawningTrail = false;
+        }
+    };
+
+    /** Ambient particles: only in the air, and the outdoor kinds (fireflies, leaves, snow …) only under the open sky. */
+    private static final pl.hammershop.client.core.Trails.Spawner AMBIENT = (type, x, y, z, color, size, vx, vy, vz) -> {
+        ClientLevel level = mc().level;
+        if (level == null) return;
+        net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(x, y, z);
+        if (!level.getBlockState(pos).isAir()) return;
+        if (pl.hammershop.client.core.AmbientParticles.outdoor(type)
+                && pos.getY() < level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ())) return;
+        SPAWN.spawn(type, x, y, z, color, size, vx, vy, vz);
+    };
+
+    private static net.minecraft.world.level.block.state.BlockState breaking;
+
+    /** Before the game breaks a block for you (BlockFxMixin): what is there now. */
+    public static void blockBreaking(net.minecraft.core.BlockPos pos) {
+        ClientLevel level = mc().level;
+        var m = Hammer.blockAnimations();
+        breaking = level != null && m != null && m.onBreak() ? level.getBlockState(pos) : null;
+    }
+
+    /** The block was broken: it shrinks and fades in its colour. */
+    public static void blockBroken(net.minecraft.core.BlockPos pos) {
+        net.minecraft.world.level.block.state.BlockState state = breaking;
+        breaking = null;
+        ClientLevel level = mc().level;
+        if (state == null || level == null || state.isAir()) return;
+        pl.hammershop.client.core.BlockFx.broke(pos.getX(), pos.getY(), pos.getZ(), state.getMapColor(level, pos).col, System.currentTimeMillis());
+    }
+
+    /** You placed a block (BlockFxMixin): it flashes, an outline springs out and specks in its colour fly off. */
+    public static void blockPlaced(net.minecraft.core.BlockPos pos) {
+        ClientLevel level = mc().level;
+        var m = Hammer.blockAnimations();
+        if (level == null || m == null || !m.onPlace()) return;
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        if (state.isAir()) return;
+        int color = state.getMapColor(level, pos).col;
+        pl.hammershop.client.core.BlockFx.placed(pos.getX(), pos.getY(), pos.getZ(), color, System.currentTimeMillis());
+        if (!m.specks()) return;
+        for (int i = 0; i < 10; i++) {
+            // on the block's edges, a little outside it
+            double a = TRAIL_RANDOM.nextDouble(), side = TRAIL_RANDOM.nextInt(4);
+            double x = side == 0 ? a : side == 1 ? 1 : side == 2 ? 1 - a : 0, z = side == 0 ? 0 : side == 1 ? a : side == 2 ? 1 : 1 - a;
+            x = pos.getX() + (x - 0.5) * 1.12 + 0.5;
+            z = pos.getZ() + (z - 0.5) * 1.12 + 0.5;
+            SPAWN.spawn("dust", x, pos.getY() + TRAIL_RANDOM.nextDouble(), z, color == 0 ? 0xE8E8E8 : color, 0.9f, 0, 0, 0);
+        }
+    }
+
     private static net.minecraft.core.particles.ParticleOptions trailParticle(String type, int color, float size) {
         return switch (type) {
             case "end_rod" -> net.minecraft.core.particles.ParticleTypes.END_ROD;
@@ -949,6 +1048,17 @@ public final class FabricPlatform implements Platform, Game {
             case "enchant" -> net.minecraft.core.particles.ParticleTypes.ENCHANT;
             case "firework" -> net.minecraft.core.particles.ParticleTypes.FIREWORK;
             case "white_ash" -> net.minecraft.core.particles.ParticleTypes.WHITE_ASH;
+            // the landing wave's and the ambient particles' own (Landing, AmbientParticles)
+            case "poof" -> net.minecraft.core.particles.ParticleTypes.POOF;
+            case "cherry" -> net.minecraft.core.particles.ParticleTypes.CHERRY_LEAVES;
+            //#if MC >= 1.21.5
+            case "firefly" -> net.minecraft.core.particles.ParticleTypes.FIREFLY;
+            case "leaf" -> net.minecraft.core.particles.ColorParticleOption.create(net.minecraft.core.particles.ParticleTypes.TINTED_LEAVES, 0xFF000000 | color);
+            //#else
+            // (no fireflies in the game before 1.21.5: the glow squid's glow – it shines in the dark like one)
+            case "firefly" -> net.minecraft.core.particles.ParticleTypes.GLOW;
+            case "leaf" -> new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.FALLING_DUST, net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState());
+            //#endif
             //#if MC >= 1.21.3
             case "dust" -> new net.minecraft.core.particles.DustParticleOptions(color, size);
             //#else
@@ -2177,9 +2287,49 @@ public final class FabricPlatform implements Platform, Game {
 
     private static boolean readingRealWeather;
 
-    /** The "clear sky" module hides rain and thunder – except from our own weather HUD, which shows what the world really does. */
-    public static boolean hideWeather() {
-        return !readingRealWeather && Hammer.clearWeather();
+    /**
+     * The weather module on this screen, or null to keep the world's weather: off, our own weather HUD (it shows what
+     * the world really does), or rain / thunder / snow where the sky has no weather (Nether, End).
+     */
+    private static Tweaks.Weather ownWeather() {
+        if (readingRealWeather) return null;
+        Tweaks.Weather w = Hammer.weather();
+        if (w == null || w.mode() == Tweaks.Weather.CLEAR) return w;
+        ClientLevel level = mc().level;
+        return level != null && level.dimensionType().hasSkyLight() && !level.dimensionType().hasCeiling() ? w : null;
+    }
+
+    /** Our own rain level for this screen, or -1 to keep the world's. */
+    public static float fakeRain() {
+        Tweaks.Weather w = ownWeather();
+        return w == null ? -1f : w.rain();
+    }
+
+    /** Our own thunder level for this screen, or -1 to keep the world's. */
+    public static float fakeThunder() {
+        Tweaks.Weather w = ownWeather();
+        return w == null ? -1f : w.thunder();
+    }
+
+    /**
+     * Our own weather kind for the rain / snow drawn on this screen: 2 = snow, 1 = rain also where the biome is dry
+     * (desert), 0 = the biome's own. Only for the game's render thread, never the built-in server.
+     */
+    public static int fakePrecipitation() {
+        Tweaks.Weather w = ownWeather();
+        if (w == null || w.mode() == Tweaks.Weather.CLEAR || !mc().isSameThread()) return 0;
+        return w.snow() ? 2 : 1;
+    }
+
+    @Override
+    public void weatherFlash(float where) {
+        ClientLevel level = mc().level;
+        LocalPlayer p = player();
+        if (level == null || p == null || ownWeather() == null) return;
+        level.setSkyFlashTime(2);
+        double angle = where * Math.PI * 2, far = 60 + where * 120;
+        level.playLocalSound(p.getX() + Math.cos(angle) * far, p.getY() + 30, p.getZ() + Math.sin(angle) * far,
+                SoundEvents.LIGHTNING_BOLT_THUNDER, net.minecraft.sounds.SoundSource.WEATHER, 10000f, 0.8f + where * 0.2f, false);
     }
 
     @Override

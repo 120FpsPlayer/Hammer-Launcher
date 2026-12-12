@@ -188,6 +188,10 @@ public interface Platform {
     }
 
     /** Leaves the current world or server (as the pause menu does) and connects to `address`. */
+    /** A lightning flash with distant thunder for your own storm (`where` 0–1 picks the direction). */
+    default void weatherFlash(float where) {
+    }
+
     default void joinServer(String address) {
     }
 
@@ -205,7 +209,9 @@ public interface Platform {
         /** Emotes: the player model can be posed (and the emote wheel is shown). */
         EMOTES,
         /** Motion blur: post effects with a target kept from frame to frame (1.21.6 on). */
-        MOTION_BLUR
+        MOTION_BLUR,
+        /** Niebo: our own skies drawn in the world and the fog in their colour. */
+        SKY
     }
 
     enum Vanilla {

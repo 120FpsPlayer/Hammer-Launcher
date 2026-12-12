@@ -41,7 +41,7 @@ public final class Modules {
     public static Freelook freelook;
     public static Crosshair crosshair;
     public static Tweaks.TimeChanger timeChanger;
-    public static Tweaks.ClearWeather weather;
+    public static Tweaks.Weather weather;
     public static WaypointsModule waypoints;
     public static pl.hammershop.client.module.feature.WorldMapModule worldMap;
     public static Tweaks.AutoSprint autoSprint;
@@ -55,6 +55,10 @@ public final class Modules {
     public static Visuals.BlockOutline outline;
     public static Visuals.HitColor hitColor;
     public static Visuals.Hitboxes hitboxes;
+    public static pl.hammershop.client.module.feature.SkyModule sky;
+    public static pl.hammershop.client.module.feature.Effects.LandingWave landingWave;
+    public static pl.hammershop.client.module.feature.Effects.Ambience ambience;
+    public static pl.hammershop.client.module.feature.Effects.BlockAnimations blockAnimations;
     public static Visuals.ChunkBorders chunkBorders;
     public static Visuals.OldAnimations oldAnimations;
     public static Visuals.ItemPhysics itemPhysics;
@@ -94,6 +98,10 @@ public final class Modules {
         outline = null;
         hitColor = null;
         hitboxes = null;
+        sky = null;
+        landingWave = null;
+        ambience = null;
+        blockAnimations = null;
         chunkBorders = null;
         oldAnimations = null;
         itemPhysics = null;
@@ -174,7 +182,7 @@ public final class Modules {
         if (p.supports(Feature.CROSSHAIR)) add(crosshair = new Crosshair());
         if (p.supports(Feature.FULLBRIGHT)) add(new Tweaks.Fullbright());
         if (p.supports(Feature.TIME_CHANGER)) add(timeChanger = new Tweaks.TimeChanger());
-        if (p.supports(Feature.WEATHER)) add(weather = new Tweaks.ClearWeather());
+        if (p.supports(Feature.WEATHER)) add(weather = new Tweaks.Weather());
         if (p.supports(Feature.TAB_PING)) add(tabPing = new TabPing());
         if (p.supports(Feature.TAB_BADGE)) add(tabBadge = new TabBadge());
         if (p.supports(Feature.OVERLAYS)) add(overlays = new Overlays());
@@ -182,7 +190,11 @@ public final class Modules {
             add(outline = new Visuals.BlockOutline(p.supports(Feature.OUTLINE_WIDTH)));
             add(hitColor = new Visuals.HitColor());
             add(hitboxes = new Visuals.Hitboxes(p.supports(Feature.OUTLINE_WIDTH)));
+            if (p.supports(Feature.SKY)) add(sky = new pl.hammershop.client.module.feature.SkyModule());
             add(chunkBorders = new Visuals.ChunkBorders(p.supports(Feature.OUTLINE_WIDTH)));
+            add(blockAnimations = new pl.hammershop.client.module.feature.Effects.BlockAnimations());
+            add(landingWave = new pl.hammershop.client.module.feature.Effects.LandingWave());
+            add(ambience = new pl.hammershop.client.module.feature.Effects.Ambience());
             add(hands = new Visuals.Hands());
             add(oldAnimations = new Visuals.OldAnimations());
             add(itemPhysics = new Visuals.ItemPhysics());

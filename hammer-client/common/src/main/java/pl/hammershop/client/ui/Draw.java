@@ -386,6 +386,11 @@ public final class Draw {
         g.image(texture, Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0, 0, texW, texH, texW, texH, argb);
     }
 
+    /** A part of a texture (u, v, uw × vh in texture pixels) stretched into the rectangle – one tile of an atlas. */
+    public void region(String texture, int texW, int texH, float u, float v, int uw, int vh, float x, float y, float w, float h, int argb) {
+        g.image(texture, Math.round(x), Math.round(y), Math.round(w), Math.round(h), u, v, uw, vh, texW, texH, argb);
+    }
+
     /** A texture cropped to cover the rectangle (like CSS background-size: cover), shifted by (px, py) in −1…1. */
     public void cover(String texture, int texW, int texH, float x, float y, float w, float h, float zoom, float px, float py, int argb) {
         float target = w / h;

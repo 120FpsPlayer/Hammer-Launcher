@@ -877,6 +877,32 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 @media (prefers-reduced-motion:reduce){.hcos.on .hcos-pic.pet img,.hcos:not(.locked):hover .hcos-pic.pet img{animation:none}}
 .hcos-worn{font-size:12.5px;max-width:52%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cosmetics-card .card-head .chip{margin-left:10px}
+/* Niebo w grze (Hammer Client 2.8): 16:9 pictures drawn by the mod's own sky code, a glow on the one that is set */
+.sky-card .card-head>svg.i{color:#8fd3ff;filter:drop-shadow(0 0 6px rgba(120,190,255,.55))}
+.sky-card .card-head .chip{margin-left:10px}
+.sky-card .card-head h2{white-space:nowrap}
+.sky-now{display:flex;align-items:center;gap:7px;margin:-4px 0 12px;color:var(--dim);font-size:12.5px;min-width:0}
+.sky-now svg.i{width:13px;height:13px;flex:none;opacity:.8}
+.sky-now.picked{color:#ffd98a}
+.sky-now.picked svg.i{opacity:1;filter:drop-shadow(0 0 5px rgba(var(--gold-glow),.7))}
+.sky-card .col-scroll{--rows-h:calc(2 * 132px + 10px)}
+.hsky-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.hsky{position:relative;display:flex;flex-direction:column;gap:4px;padding:6px 6px 8px;border-radius:var(--r2);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012)),var(--panel);border:1px solid var(--line);text-align:left;min-width:0;transition:border-color .15s,background .15s,transform .15s}
+.hsky:hover{border-color:var(--line2);transform:translateY(-1px)}
+.hsky.on{border-color:rgba(var(--gold-glow),.65);background:rgba(var(--gold-glow),.07);box-shadow:0 0 0 1px rgba(var(--gold-glow),.25),0 6px 22px -8px rgba(var(--gold-glow),.55)}
+.hsky-pic{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(180deg,#5d8fd8,#a9c8ef);display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.hsky-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.hsky-pic:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.10),transparent 35%);pointer-events:none}
+.hsky-none{color:rgba(255,255,255,.85);filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+.hsky-none svg{width:20px;height:20px}
+.hsky.locked .hsky-pic img{filter:brightness(.42) saturate(.55)}
+.hsky.locked b{color:var(--dim)}
+.hsky-check{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#1a1206;background:linear-gradient(180deg,#ffe29a,#ffbd4a);box-shadow:0 0 10px rgba(var(--gold-glow),.8);z-index:1}
+.hsky-check svg{width:12px;height:12px}
+.hsky b{font-size:12.5px;padding:0 3px}
+.hsky small{color:var(--dim);font-size:11px;padding:0 3px}
+.hsky.on small{color:#ffd98a}
+@media (prefers-reduced-motion:reduce){.hsky,.hsky:hover{transition:none;transform:none}}
 
 /* ── Kreator peleryny: the stage (the cape big and the figure from behind, in warm light) on the left, the choices on
    the right; the stage stays in view while the choices scroll ── */

@@ -227,10 +227,45 @@ public final class Tweaks {
         }
     }
 
-    /** Always clear skies on your screen. */
-    public static final class ClearWeather extends Module {
-        public ClearWeather() {
+    /**
+     * Your own weather on your screen: clear, rain, a thunderstorm with flashes or snow. Only you see it; the server's
+     * weather is untouched (the weather HUD still shows the real one).
+     */
+    public static final class Weather extends Module {
+        public static final int CLEAR = 0, RAIN = 1, THUNDER = 2, SNOW = 3;
+        private final Setting.Choice mode = choice("weather_mode", CLEAR, "weather_clear", "weather_rain", "weather_thunder", "weather_snow");
+        private final Setting.Slider strength = slider("weather_strength", 1f, 0.2f, 1f, 0.05f, "%");
+        private final Setting.Bool flashes = bool("weather_flashes", true);
+        private final java.util.Random random = new java.util.Random();
+        private int nextFlash = 100;
+
+        public Weather() {
             super("weather", "weather", Category.VISUAL, false);
+        }
+
+        public int mode() {
+            return Math.max(CLEAR, Math.min(SNOW, mode.get()));
+        }
+
+        /** Rain (or snow) strength on your screen, 0 for clear skies. */
+        public float rain() {
+            return mode() == CLEAR ? 0f : strength.value();
+        }
+
+        public float thunder() {
+            return mode() == THUNDER ? strength.value() : 0f;
+        }
+
+        public boolean snow() {
+            return mode() == SNOW;
+        }
+
+        @Override
+        public void tick() {
+            if (mode() != THUNDER || !flashes.on() || --nextFlash > 0) return;
+            // A flash every 8–30 s, more often in a stronger storm.
+            nextFlash = Math.round((160 + random.nextInt(440)) / (0.5f + strength.value() * 0.5f));
+            Hammer.platform().weatherFlash(random.nextFloat());
         }
     }
 }

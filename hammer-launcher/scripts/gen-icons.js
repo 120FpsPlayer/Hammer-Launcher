@@ -22,7 +22,7 @@ const ICONS = {
   magic: 'solid/wand-magic-sparkles', fire: 'solid/fire', gem: 'solid/gem', seedling: 'solid/seedling', dragon: 'solid/dragon', rocket: 'solid/rocket',
   skull: 'solid/skull', dig: 'solid/person-digging', hammer: 'solid/hammer', heart: 'solid/heart', eye: 'solid/eye', pen: 'solid/pen', filter: 'solid/filter',
   globe: 'solid/globe', link: 'solid/link', logout: 'solid/right-from-bracket', java: 'brands/java', discord: 'brands/discord', microsoft: 'brands/microsoft',
-  ellipsis: 'solid/ellipsis', sparkles: 'solid/wand-magic-sparkles', crown: 'solid/crown', mountain: 'solid/mountain-sun', flask: 'solid/flask',
+  ellipsis: 'solid/ellipsis', 'cloud-sun': 'solid/cloud-sun', sparkles: 'solid/wand-magic-sparkles', crown: 'solid/crown', mountain: 'solid/mountain-sun', flask: 'solid/flask',
   utensils: 'solid/utensils', wrench: 'solid/wrench', book: 'solid/book', map: 'solid/map', compass: 'solid/compass', paw: 'solid/paw', music: 'solid/music',
   tag: 'solid/tag', list: 'solid/list', grid: 'solid/table-cells-large', 'arrow-up': 'solid/arrow-up', sun: 'solid/sun', heartbeat: 'solid/heart-pulse',
   'arrow-down': 'solid/arrow-down', archive: 'solid/box-archive', history: 'solid/clock-rotate-left', broom: 'solid/broom', upload: 'solid/cloud-arrow-up',

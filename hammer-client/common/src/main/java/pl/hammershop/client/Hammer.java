@@ -130,6 +130,7 @@ public final class Hammer {
         STATS.tick(platform);
         // a look picked in the launcher while playing (a trail, wings, a cape …) shows up within two seconds
         if (config != null && ++lookTicks % 40 == 0) config.reloadLook();
+        applyLauncherSky();
         pl.hammershop.client.core.Accounts.tick();
         Capes.tick();
         Presence.tick();
@@ -470,6 +471,46 @@ public final class Hammer {
         return m != null && config != null && m.enabled() ? m : null;
     }
 
+    /**
+     * A sky picked on the launcher's Skórka page (before the start or while playing) is put on once: the Niebo module
+     * on with that sky, or off for "no sky". What the player changes in the game afterwards stays.
+     */
+    static void applyLauncherSky() {
+        var m = Modules.sky;
+        if (config == null || m == null) return;
+        long at = config.launcherSkyAt;
+        if (at <= 0 || at <= config.skyPickedAt) return;
+        if (config.launcherSky.isEmpty()) m.setEnabled(false);
+        else if (m.pick(config.launcherSky)) m.setEnabled(true);
+        else return; // a Hammer+ sky while Hammer+ is not (yet) on here: asked again next tick
+        config.skyPickedAt = at;
+        config.markDirty();
+    }
+
+    /** The Niebo module when it is on, else null. */
+    public static pl.hammershop.client.module.feature.SkyModule sky() {
+        var m = Modules.sky;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** The landing wave module when it is on, else null. */
+    public static pl.hammershop.client.module.feature.Effects.LandingWave landingWave() {
+        var m = Modules.landingWave;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** The ambient particles module when it is on, else null. */
+    public static pl.hammershop.client.module.feature.Effects.Ambience ambience() {
+        var m = Modules.ambience;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** The block animations module when it is on, else null. */
+    public static pl.hammershop.client.module.feature.Effects.BlockAnimations blockAnimations() {
+        var m = Modules.blockAnimations;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
     public static pl.hammershop.client.module.feature.Visuals.Hitboxes hitboxes() {
         var m = Modules.hitboxes;
         return m != null && config != null && m.enabled() ? m : null;
@@ -662,8 +703,9 @@ public final class Hammer {
         return Modules.timeChanger != null && Modules.timeChanger.enabled() ? Modules.timeChanger.time() : real;
     }
 
-    public static boolean clearWeather() {
-        return Modules.weather != null && Modules.weather.enabled();
+    /** The weather module when it is on, else null. */
+    public static pl.hammershop.client.module.feature.Tweaks.Weather weather() {
+        return Modules.weather != null && Modules.weather.enabled() ? Modules.weather : null;
     }
 
     public static boolean freelook() {

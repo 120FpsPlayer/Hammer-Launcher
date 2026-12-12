@@ -68,12 +68,12 @@ T = {
     'welcome.title': ('Witaj w Hammer Client!', 'Welcome to Hammer Client!'),
     'welcome.text': ('Naciśnij %s, aby otworzyć panel modułów i ustawić swój HUD.', 'Press %s to open the module panel and set up your HUD.'),
     'news.title': ('Co nowego', "What's new"),
-    'news.0': ('Mapa świata pod M i granice chunków', 'World map on M and chunk borders'),
-    'news.1': ('Tryb streamera: ukrywa nick, IP i koordynaty', 'Streamer mode: hides your nick, IP and coords'),
-    'news.2': ('Hammer+: wyraźne smugi za postacią i kolor połysku', 'Hammer+: trails behind you and glint colour'),
-    'news.3': ('Wzmianki na czacie, zrzut do galerii jednym klikiem', 'Chat mentions, screenshot to the gallery in a click'),
-    'news.4': ('Osobna głośność, animacje 1.7, fizyka przedmiotów', 'Sound volumes, 1.7 animations, item physics'),
-    'news.5': ('Motion blur i przypomnienie o przerwie', 'Motion blur and a break reminder'),
+    'news.0': ('Niebo: 24 rodzaje – galaktyka, zorza, czarna dziura', 'Sky: 24 kinds – galaxy, aurora, black hole'),
+    'news.1': ('Własna pogoda: słońce, deszcz, burza lub śnieg', 'Own weather: sun, rain, thunder or snow'),
+    'news.2': ('Fala kurzu, iskier lub ognia przy lądowaniu', 'A wave of dust, sparks or fire when you land'),
+    'news.3': ('Cząsteczki otoczenia: świetliki, liście, płatki wiśni', 'Ambient particles: fireflies, leaves, cherry petals'),
+    'news.4': ('Animacje stawiania i niszczenia bloków', 'Block place and break animations'),
+    'news.5': ('Niebo wybierzesz też w launcherze – strona Skórka', 'Pick your sky in the launcher too – the Skin page'),
     'tip.0': ('%s otwiera panel modułów Hammer.', '%s opens the Hammer module panel.'),
     'tip.1': ('Przytrzymaj %s, aby przybliżyć. Kółko myszy zmienia zoom.', 'Hold %s to zoom in. The mouse wheel changes the zoom.'),
     'tip.2': ('W edytorze HUD kliknij moduł – każdy ma własny rozmiar (- / +).', 'In the HUD editor click a module – each one has its own size (- / +).'),
@@ -318,6 +318,10 @@ T = {
 }
 
 MODULES = {
+    'landingwave': ('Fala przy lądowaniu', 'Gdy spadniesz z wysokości, od Twoich stóp rozchodzi się fala: kurz, śnieg, iskry, ogień albo magia.', 'Landing wave', 'Land after a fall and a wave runs out from your feet: dust, snow, sparks, fire or magic.'),
+    'ambience': ('Cząsteczki otoczenia', 'W powietrzu wokół Ciebie: świetliki nocą, pyłki w słońcu, spadające liście, śnieg, płatki wiśni, magia albo żar.', 'Ambient particles', 'In the air around you: fireflies at night, specks in the sun, falling leaves, snow, cherry petals, magic or embers.'),
+    'blockanims': ('Animacje bloków', 'Zniszczony blok kurczy się i znika w swoim kolorze, a postawiony błyska i wyskakuje z niego obrys.', 'Block animations', 'A broken block shrinks and fades in its colour; a placed one flashes and an outline springs out of it.'),
+    'sky': ('Niebo', 'Twoje własne niebo zamiast zwykłego: galaktyka, zorza, piekielny ogień, czarna dziura, zachód słońca i wiele innych. Widzisz je tylko Ty.', 'Sky', 'Your own sky instead of the usual one: a galaxy, an aurora, hellfire, a black hole, a sunset and many more. Only you see it.'),
     'motionblur': ('Motion blur', 'Rozmycie ruchu: przy szybkim obrocie obraz zostawia miękką smugę, jak w filmie.', 'Motion blur', 'Fast turns leave a soft trail on the picture, like in a film.'),
     'glintcolor': ('Kolor połysku', 'Zaklęte przedmioty i zbroja błyszczą w Twoim kolorze zamiast fioletu (Hammer+).', 'Glint colour', 'Enchanted items and armour shine in your colour instead of purple (Hammer+).'),
     'sounds': ('Osobna głośność', 'Własna głośność dla kroków, wybuchów, deszczu, graczy i muzyki – ciszej to, co przeszkadza.', 'Separate volume', 'Your own volume for steps, explosions, rain, players and music – turn down what gets in the way.'),
@@ -357,7 +361,7 @@ MODULES = {
     'attack': ('Siła ataku', 'Na ile naładowany jest następny cios – 100% to pełne obrażenia.', 'Attack charge', 'How far your next hit is charged – 100% is full damage.'),
     'players': ('Gracze online', 'Ilu graczy jest na serwerze i ilu z nich gra na Hammer Client.', 'Players online', 'How many players are on the server and how many of them use Hammer Client.'),
     'worldtime': ('Godzina w świecie', 'Zegar świata gry (wschód słońca to 6:00) i faza księżyca.', 'World time', "The world's own clock (sunrise is 6:00) and the moon phase."),
-    'weatherhud': ('Pogoda', 'Prawdziwa pogoda w świecie – także gdy masz wyłączony deszcz.', 'Weather', 'The real weather of the world – even with rain switched off.'),
+    'weatherhud': ('Pogoda', 'Prawdziwa pogoda w świecie – także gdy masz włączoną własną pogodę.', 'Weather', 'The real weather of the world – even with your own weather on.'),
     'rotation': ('Obrót', 'Kąt patrzenia: w poziomie i w pionie.', 'Rotation', 'Where you look: yaw and pitch.'),
     'portal': ('Kalkulator portalu', 'Koordynaty tego miejsca w Netherze (albo w zwykłym świecie).', 'Portal calculator', 'The coordinates of this spot in the Nether (or in the Overworld).'),
     'chunk': ('Chunk', 'W którym chunku stoisz i w którym jego miejscu.', 'Chunk', 'Which chunk you stand in and where inside it.'),
@@ -395,12 +399,16 @@ MODULES = {
     'lowhealth': ('Ostrzeżenie o życiu', 'Miga, gdy zostaje Ci mało serc.', 'Low health warning', 'Flashes when you are down to a few hearts.'),
     'fullbright': ('Fullbright', 'Jasno w jaskiniach i w nocy, bez pochodni.', 'Fullbright', 'Bright caves and nights, no torches needed.'),
     'timechanger': ('Pora dnia', 'Własna pora dnia – widzisz ją tylko Ty.', 'Time changer', 'Your own time of day – only you see it.'),
-    'weather': ('Bezchmurne niebo', 'Wyłącza deszcz i burzę na Twoim ekranie.', 'Clear weather', 'No rain or thunder on your screen.'),
+    'weather': ('Własna pogoda', 'Twoja własna pogoda: bezchmurnie, deszcz, burza z błyskami albo śnieg. Widzisz ją tylko Ty.', 'Own weather', 'Your own weather: clear skies, rain, a thunderstorm with flashes or snow. Only you see it.'),
     'nohurtcam': ('Bez trzęsienia kamery', 'Kamera nie drga, gdy dostajesz obrażenia.', 'No hurt cam', 'The camera does not shake when you take damage.'),
     'staticfov': ('Stały FOV', 'Pole widzenia nie skacze przy sprincie.', 'Static FOV', 'The field of view does not jump when sprinting.'),
 }
 
 NOTES = {
+    'landingwave': ('Kurz dla każdego, reszta z Hammer+. Widzisz ją tylko Ty.', 'Dust for everyone, the rest with Hammer+. Only you see it.'),
+    'ambience': ('Auto: świetliki nocą, pyłki w dzień. Wiśnie, magia i żar z Hammer+.', 'Auto: fireflies at night, specks by day. Cherry, magic and embers with Hammer+.'),
+    'weather': ('Serwer i inni gracze mają swoją pogodę. HUD „Pogoda” pokazuje prawdziwą.', 'The server and other players keep their weather. The Weather HUD shows the real one.'),
+    'sky': ('6 nieb dla każdego, reszta z Hammer+. Wybór także w launcherze (Skórka). Shadery Iris mają własne niebo.', 'Six skies for everyone, the rest with Hammer+. Also picked in the launcher (Skin). Iris shaders keep their own sky.'),
     'motionblur': ('Działa z grafiką gry; z shaderami (Iris) może nie być widać różnicy.', 'Works with the game\'s own graphics; with shaders (Iris) you may not see a difference.'),
     'chunkborders': ('Klawisz wł. / wył. ustawisz w Ustawienia → Klawisze.', 'Set an on / off key in Settings → Keys.'),
     'streamer': ('Klawisz wł. / wył. ustawisz w Ustawienia → Klawisze. Napis „TRYB STREAMERA” wyłączysz niżej.', 'Set an on / off key in Settings → Keys. Switch the “STREAMER MODE” note off below.'),
@@ -425,6 +433,14 @@ NOTES = {
 }
 
 SETTINGS = {
+    'wave_style': ('Wygląd fali', 'Wave look'), 'wave_height': ('Od wysokości upadku (bloki)', 'From a fall of (blocks)'),
+    'amb_kind': ('Cząsteczki', 'Particles'), 'amb_density': ('Ilość', 'Amount'),
+    'anim_break': ('Przy niszczeniu', 'When breaking'), 'anim_place': ('Przy stawianiu', 'When placing'),
+    'anim_specks': ('Drobinki przy stawianiu', 'Specks when placing'), 'anim_speed': ('Szybkość', 'Speed'),
+    'weather_mode': ('Pogoda', 'Weather'), 'weather_strength': ('Siła deszczu i śniegu', 'Rain and snow strength'),
+    'weather_flashes': ('Błyski i grzmoty w burzy', 'Lightning flashes and thunder'),
+    'sky': ('Niebo', 'Sky'), 'sky_night': ('Dzienne niebo ciemnieje w nocy', 'Day skies get dark at night'),
+    'sky_fog': ('Mgła w kolorze nieba', 'Fog in the colour of the sky'), 'sky_clouds': ('Chmury gry przy dziennym niebie', "The game's clouds over day skies"),
     'blur_strength': ('Siła rozmycia', 'Blur strength'),
     'glint_color': ('Kolor połysku', 'Glint colour'),
     'sound_steps': ('Kroki', 'Steps'), 'sound_explosions': ('Wybuchy', 'Explosions'), 'sound_rain': ('Deszcz i burza', 'Rain and thunder'),
@@ -514,6 +530,21 @@ SETTINGS = {
 }
 
 OPTIONS = {
+    'wave_dust': ('Kurz', 'Dust'), 'wave_snow': ('Śnieg', 'Snow'), 'wave_sparks': ('Iskry', 'Sparks'), 'wave_fire': ('Ogień', 'Fire'),
+    'wave_magic': ('Magia', 'Magic'),
+    'amb_auto': ('Auto (pora dnia)', 'Auto (time of day)'), 'amb_fireflies': ('Świetliki', 'Fireflies'), 'amb_motes': ('Pyłki w słońcu', 'Specks in the sun'),
+    'amb_leaves': ('Liście', 'Leaves'), 'amb_snow': ('Śnieg', 'Snow'), 'amb_cherry': ('Płatki wiśni', 'Cherry petals'),
+    'amb_magic': ('Magia', 'Magic'), 'amb_embers': ('Żar', 'Embers'),
+    'weather_clear': ('Bezchmurnie', 'Clear'), 'weather_rain': ('Deszcz', 'Rain'), 'weather_thunder': ('Burza', 'Thunderstorm'),
+    'weather_snow': ('Śnieg', 'Snow'),
+    'sky_blue': ('Błękit', 'Blue sky'), 'sky_sunset': ('Zachód słońca', 'Sunset'), 'sky_starry': ('Gwiaździsta noc', 'Starry night'),
+    'sky_galaxy': ('Galaktyka', 'Galaxy'), 'sky_aurora': ('Zorza polarna', 'Aurora'), 'sky_hellfire': ('Piekielny ogień', 'Hellfire'),
+    'sky_space': ('Kosmos', 'Outer space'), 'sky_blackhole': ('Czarna dziura', 'Black hole'), 'sky_eclipse': ('Zaćmienie', 'Eclipse'),
+    'sky_retro': ('Retro', 'Retro'), 'sky_nebula': ('Mgławica', 'Nebula'), 'sky_bloodmoon': ('Krwawy księżyc', 'Blood moon'),
+    'sky_golden': ('Złota godzina', 'Golden hour'), 'sky_dawn': ('Świt', 'Dawn'), 'sky_pastel': ('Pastele', 'Pastel'),
+    'sky_icy': ('Lodowe', 'Icy'), 'sky_storm': ('Burza', 'Storm'), 'sky_toxic': ('Toksyczne', 'Toxic'),
+    'sky_ocean': ('Głębia oceanu', 'Ocean deep'), 'sky_alien': ('Obca planeta', 'Alien planet'), 'sky_rainbow': ('Tęcza', 'Rainbow'),
+    'sky_cherry': ('Wiśniowe', 'Cherry blossom'), 'sky_amethyst': ('Ametyst', 'Amethyst'), 'sky_neon': ('Neon', 'Neon'),
     'chunk_near': ('Wokół Ciebie', 'Around you'), 'chunk_world': ('Cały świat', 'The whole world'),
     'label_value': ('FPS: 120', 'FPS: 120'), 'value_label': ('120 FPS', '120 FPS'), 'brackets': ('[120 FPS]', '[120 FPS]'),
     'one_line': ('W jednej linii', 'One line'), 'three_lines': ('X, Y, Z osobno', 'X, Y, Z on separate lines'),

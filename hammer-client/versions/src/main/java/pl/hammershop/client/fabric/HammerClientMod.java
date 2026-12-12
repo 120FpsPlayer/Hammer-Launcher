@@ -3,7 +3,7 @@ package pl.hammershop.client.fabric;
 import net.fabricmc.api.ClientModInitializer;
 import pl.hammershop.client.core.Log;
 
-/** Fabric entry point. The game is still starting here, so only the key bindings and the drawing of pets and hitboxes are registered; the rest waits. */
+/** Fabric entry point. The game is still starting here, so only the key bindings and the drawing of pets, hitboxes and the sky are registered; the rest waits. */
 public final class HammerClientMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
@@ -18,6 +18,11 @@ public final class HammerClientMod implements ClientModInitializer {
             HitboxRenderer.register();
         } catch (LinkageError e) {
             Log.warn("Hitboxy wyłączone – brak potrzebnej części Fabric API", e);
+        }
+        try {
+            SkyRenderer.register();
+        } catch (LinkageError e) {
+            Log.warn("Niebo wyłączone – brak potrzebnej części Fabric API", e);
         }
     }
 }

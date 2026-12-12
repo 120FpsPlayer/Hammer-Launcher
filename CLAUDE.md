@@ -11,8 +11,17 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.8** with **Hammer Client 2.7.2**, nothing
-  new in it yet; **1.0.7 is published** – 12 December, 14:38 UTC, the d148b3e build with Hammer Client 2.7.2, everything
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.8** with **Hammer Client 2.8.0** – new on
+  the branch, from the owner's „nowe rzeczy do klienta i launchera” (12 December, ideas from another client's TikToks –
+  ideas only, nothing copied): **Niebo** (24 own skies drawn by the mod – `core/Skies.java`, 6 free, the rest Hammer+;
+  the game sorts see-through quads by the middle of vertices 0 and 2, so every quad is scaled to keep the writing order –
+  `Skies.place`, tested), **Własna pogoda** (clear / rain / thunder / snow only for you, real weather stays for the HUD
+  „Pogoda” – `Tweaks.Weather`, `PrecipitationMixin`), **Fala przy lądowaniu** (`core/Landing`), **Cząsteczki otoczenia**
+  (fireflies at night, motes by day, leaves, snow, cherry petals… – `core/AmbientParticles`) and **Animacje bloków**
+  (a placed block flashes and its outline springs out, a broken one shrinks away – `core/BlockFx`, mixins on
+  `destroyBlock` / `BlockItem.place`, drawn in `HitboxRenderer`); the launcher's **„Niebo w grze”** card on the Skórka
+  page (`src/main/skies.js`, `worldSky`, written as `world: { sky, at }` into `hammerclient-launcher.json`, the running
+  game changes the sky within two seconds); **1.0.7 is published** – 12 December, 14:38 UTC, the d148b3e build with Hammer Client 2.7.2, everything
   below included; 1.0.6 – the night of 11/12 December, Hammer Client 2.7.1; 1.0.5 (11 December, Hammer Client 2.7.0)
   was also sent to Microsoft as a Defender false positive. The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in

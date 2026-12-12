@@ -68,6 +68,8 @@ public final class Config {
     public boolean otherCosmetics = true;
     /** The launcher's friends in the game (switched on by the player on the friends screen – see Friends). */
     public boolean friends = false;
+    /** The launcher's last sky pick already applied (its "world.at", ms) – the same or an older one is not applied again. */
+    public long skyPickedAt = 0;
 
     // From the launcher – read on start, never saved here.
     public transient String discordUrl = "";
@@ -104,6 +106,12 @@ public final class Config {
      * there: "christmas", or "" for the usual look (also for anything the client does not know).
      */
     public transient String season = "";
+    /**
+     * The sky picked on the launcher's Skórka page: an id of {@link Skies#IDS}, or "" for the Niebo module off; with
+     * when it was picked (ms, 0 = the launcher said nothing). A pick made in the game later is not undone by it.
+     */
+    public transient String launcherSky = "";
+    public transient long launcherSkyAt;
     private transient Path dir;
     private transient boolean dirty;
     /** When the launcher's file was written, as last read (ms) – a newer one is read again ({@link #reloadLook}). */
@@ -246,6 +254,14 @@ public final class Config {
             halo = style == null ? "" : style;
             pet = id(look.get("pet"));
             trail = id(look.get("trail"));
+        }
+        if (o.get("world") instanceof JsonObject world && world.get("at") instanceof JsonElement at && at.isJsonPrimitive()
+                && at.getAsJsonPrimitive().isNumber()) {
+            String sky = world.get("sky") instanceof JsonElement e && e.isJsonPrimitive() ? e.getAsString() : "";
+            if (sky.isEmpty() || Skies.index(sky) >= 0) {
+                launcherSky = sky;
+                launcherSkyAt = Math.max(0, at.getAsLong());
+            }
         }
     }
 

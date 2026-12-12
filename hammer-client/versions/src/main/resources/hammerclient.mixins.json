@@ -9,6 +9,7 @@
     "ChatAccessor",
     "ChatMixin",
     "ChatScreenMixin",
+    "CloudsMixin",
     "CommandMixin",
     "EmoteMixin",
     "EntityMixin",
@@ -39,13 +40,17 @@
     "ScoreboardMixin",
     "ScreenSwapMixin",
     "ShulkerTextMixin",
+    "SkyFogMixin",
     "SoundVolumeMixin",
     "TabMixin",
     "TimeMixin",
     "TitleMixin",
     "TooltipFactoryMixin",
     "TooltipImageMixin",
-    "WeatherMixin"
+    "WeatherMixin",
+    "PrecipitationMixin",
+    "BlockFxMixin",
+    "BlockPlaceFxMixin"
   ],
   "injectors": {
     "defaultRequire": 1

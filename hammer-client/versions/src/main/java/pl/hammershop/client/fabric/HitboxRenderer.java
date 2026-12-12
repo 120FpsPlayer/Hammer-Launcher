@@ -13,6 +13,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import pl.hammershop.client.Hammer;
+import pl.hammershop.client.core.BlockFx;
+import pl.hammershop.client.module.feature.Effects;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.module.feature.Visuals;
 
@@ -81,7 +83,10 @@ public final class HitboxRenderer {
         if (failed || pose == null || out == null) return;
         Visuals.Hitboxes m = Hammer.hitboxes();
         Visuals.ChunkBorders chunks = Hammer.chunkBorders();
-        if (m == null && chunks == null) return;
+        Effects.BlockAnimations anims = Hammer.blockAnimations();
+        long now = System.currentTimeMillis();
+        if (anims != null && !BlockFx.active(now, anims.speed())) anims = null;
+        if (m == null && chunks == null && anims == null) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) return;
@@ -90,6 +95,8 @@ public final class HitboxRenderer {
             if (m != null && !FabricPlatform.reducedInfoByGame()) collect(m, mc, level);
             int boxes = count;
             if (chunks != null) chunks(chunks, mc, level);
+            int chunkEnd = count;
+            if (anims != null) blockFx(pose, out, anims, now);
             if (count == 0) return;
             //#if MC >= 1.21.11
             float vanilla = mc.getWindow().getAppropriateLineWidth();
@@ -97,7 +104,8 @@ public final class HitboxRenderer {
             float vanilla = 1f; // older versions draw every line as thick as the game says
             //#endif
             if (boxes > 0) submit(pose, out, 0, boxes, m.width(vanilla));
-            if (count > boxes) submit(pose, out, boxes, count, chunks.width(vanilla));
+            if (chunkEnd > boxes) submit(pose, out, boxes, chunkEnd, chunks.width(vanilla));
+            if (count > chunkEnd) submit(pose, out, chunkEnd, count, vanilla * 1.5f);
         } catch (RuntimeException e) {
             // lines must never take the game down: off for this session instead
             failed = true;
@@ -122,6 +130,50 @@ public final class HitboxRenderer {
         write(pose.last(), out.getBuffer(RenderType.lines()), lines, colors, from, to, width);
     }
     //#endif
+
+    private static final int FX_MAX = 24;
+    private static final float[] FX_LINES = new float[FX_MAX * 12 * 6];
+    private static final int[] FX_COLORS = new int[FX_MAX * 12];
+    private static final float[] FX_XYZ = new float[FX_MAX * 24 * 3];
+    private static final int[] FX_ARGB = new int[FX_MAX * 24];
+
+    /**
+     * The block animations ({@link BlockFx}): their filled ghosts are drawn here at once, their outlines join this
+     * frame's lines. Like the sky, the ghosts test the depth but never write it.
+     */
+    //#if MC >= 1.21.9
+    private static void blockFx(PoseStack pose, SubmitNodeCollector out, Effects.BlockAnimations anims, long now) {
+    //#else
+    private static void blockFx(PoseStack pose, MultiBufferSource out, Effects.BlockAnimations anims, long now) {
+    //#endif
+        Vec3 camera = FabricPlatform.cameraPosition();
+        int v = BlockFx.quads(now, anims.speed(), camera.x, camera.y, camera.z, FX_XYZ, FX_ARGB);
+        if (v > 0) {
+            //#if MC >= 1.21.9
+            float[] xyz = Arrays.copyOf(FX_XYZ, v * 3);
+            int[] argb = Arrays.copyOf(FX_ARGB, v);
+            //#if MC >= 1.21.11
+            out.submitCustomGeometry(pose, RenderTypes.debugQuads(), (p, vc) -> quads(p, vc, xyz, argb, v));
+            //#else
+            out.submitCustomGeometry(pose, RenderType.debugStructureQuads(), (p, vc) -> quads(p, vc, xyz, argb, v));
+            //#endif
+            //#else
+            quads(pose.last(), out.getBuffer(RenderType.debugStructureQuads()), FX_XYZ, FX_ARGB, v);
+            //#endif
+        }
+        int n = BlockFx.lines(now, anims.speed(), camera.x, camera.y, camera.z, FX_LINES, FX_COLORS);
+        while ((count + n) * 6 > lines.length || count + n > colors.length) {
+            lines = Arrays.copyOf(lines, lines.length * 2);
+            colors = Arrays.copyOf(colors, colors.length * 2);
+        }
+        System.arraycopy(FX_LINES, 0, lines, count * 6, n * 6);
+        System.arraycopy(FX_COLORS, 0, colors, count, n);
+        count += n;
+    }
+
+    private static void quads(PoseStack.Pose pose, VertexConsumer vc, float[] xyz, int[] argb, int n) {
+        for (int i = 0; i < n; i++) vc.addVertex(pose, xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]).setColor(argb[i]);
+    }
 
     /** The Chunk borders module's lines around the chunk you stand in. */
     private static void chunks(Visuals.ChunkBorders m, Minecraft mc, ClientLevel level) {

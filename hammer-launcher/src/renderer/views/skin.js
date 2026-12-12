@@ -136,6 +136,7 @@
     let hammer = { capes: [], selected: '', on: true, lastMojang: '', custom: null, design: '', plus: false }; // Peleryny (api.plus.capes)
     let capeNote = null; // why the picked cape is not visible to other players (yet)
     let looks = { items: [], wings: '', halo: '', hat: '', pet: '', trail: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
+    let skies = { skies: [], selected: null, plus: false }; // Niebo (api.plus.skies): selected null = never picked here
     let lookNote = null; // why the cosmetics are not visible to other players (yet)
     let codes = { items: [], unlocked: { capes: [], wings: [], halo: [], hat: [], pet: [], emotes: [] } }; // „Mam kod” (api.codes)
     let run = 0;
@@ -559,6 +560,41 @@
       );
     }
 
+    /* ── Niebo w grze (Hammer Client 2.8): the sky the game puts on – pictures drawn by the mod's own sky code ── */
+    function skyCard() {
+      const plus = skies.plus;
+      const pickSky = (el, id) =>
+        HS.busy(el, async () => {
+          const res = await attempt(() => api.plus.setSky(id));
+          if (!res) return;
+          skies = res;
+          HS.toast('ok', id ? 'Niebo ustawione – zobaczysz je w grze. Jeśli gra już działa, zmieni się za chwilę.' : 'W grze wróci zwykłe niebo.');
+          draw();
+        });
+      const tile = (sky) => {
+        const id = sky ? sky.id : '';
+        const active = skies.selected === id;
+        const locked = Boolean(sky) && !sky.free && !plus;
+        const el = h(
+          `button.hsky${active ? '.on' : ''}${locked ? '.locked' : ''}`,
+          { type: 'button', 'aria-pressed': String(active), 'data-sky': id || 'none', title: locked ? 'Niebo Hammer+ – kliknij, żeby zobaczyć Hammer+' : active ? 'To niebo jest ustawione' : 'Kliknij, żeby ustawić', onclick: () => (locked ? HS.go('plus') : !active && pickSky(el, id)) },
+          h('div.hsky-pic', sky ? h('img', { src: sky.picture, alt: '', draggable: 'false', loading: 'lazy' }) : h('span.hsky-none', icon('close')), locked ? h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock')) : null, active ? h('span.hsky-check', icon('check')) : null),
+          h('b.ellipsis', sky ? sky.name : 'Zwykłe niebo'),
+          h('small', locked ? 'Hammer+' : sky && !sky.free ? 'Hammer+' : 'Za darmo'),
+        );
+        return el;
+      };
+      const now = skies.skies.find((x) => x.id === skies.selected);
+      return h(
+        'section.card.sky-card',
+        h('div.card-head', icon('cloud-sun'), h('h2.grow', 'Niebo w grze'), plus ? null : HS.chip('6 za darmo', 'gold', 'sparkles')),
+        // what the game gets now – under the title, so a narrow window never squeezes the title into three lines
+        h(`p.sky-now${now ? '.picked' : ''}`, icon(now ? 'check' : 'cloud-sun'), h('span.ellipsis', skies.selected == null ? 'Nie wybrano – gra zostawia swoje' : now ? now.name : 'Zwykłe niebo')),
+        scrollCol('sky', h('div.hsky-grid', tile(null), skies.skies.map(tile))),
+        h('p.hint', { style: { marginTop: '12px' } }, 'Niebo rysuje Hammer Client 2.8 – widzisz je tylko Ty. W grze zmienisz je też w panelu (Prawy Shift → Niebo). Shadery Iris mają własne niebo.'),
+      );
+    }
+
     /* ── „Mam kod”: Przedmioty na kod – what the owner hands out with a code (codeitems.js) ── */
     const SLOT_LABEL = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga' };
     /** „OG #3 z 50” – the number the account got (and of how many) of an OG item. */
@@ -699,7 +735,7 @@
 
     function draw() {
       if (!data) return;
-      const wrap = h('div.skin-page', skinCard(), h('div.grid', codesCard(), capesCard(), cosmeticsCard(), libraryCard(), outfitsCard()));
+      const wrap = h('div.skin-page', skinCard(), h('div.grid', codesCard(), capesCard(), cosmeticsCard(), skyCard(), libraryCard(), outfitsCard()));
       // A skin file dropped anywhere on the page.
       let depth = 0;
       wrap.addEventListener('dragenter', (e) => (e.preventDefault(), depth++, wrap.classList.add('dragging')));
@@ -731,12 +767,13 @@
       if (account.needsLogin) return needLogin('Sesja wygasła', `Zaloguj się ponownie na konto ${account.name}, żeby zobaczyć i zmienić skórkę.`);
       clear(body, h('div.skin-page', h('div.skeleton', { style: { height: '470px' } }), h('div.grid', h('div.skeleton', { style: { height: '250px' } }), h('div.skeleton', { style: { height: '140px' } }))));
       try {
-        const [res, capes, cosmetics, held] = await Promise.all([api.skins.get(), api.plus.capes().catch(() => ({ capes: [], selected: '', on: true, lastMojang: '', custom: null, plus: false })), api.plus.cosmetics().catch(() => null), api.codes.state().catch(() => null)]);
+        const [res, capes, cosmetics, held, sky] = await Promise.all([api.skins.get(), api.plus.capes().catch(() => ({ capes: [], selected: '', on: true, lastMojang: '', custom: null, plus: false })), api.plus.cosmetics().catch(() => null), api.codes.state().catch(() => null), api.plus.skies().catch(() => null)]);
         if (my !== run || !alive) return undefined;
         data = { outfits: [], ...res };
         hammer = { ...hammer, ...capes };
         if (cosmetics) looks = { ...looks, ...cosmetics };
         if (held) codes = held;
+        if (sky) skies = sky;
         draw();
         // What the account holds through codes, asked again in the background (an item the owner took back, a new picture).
         api.codes

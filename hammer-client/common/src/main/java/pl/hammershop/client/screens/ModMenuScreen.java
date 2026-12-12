@@ -4,10 +4,12 @@ import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.Config;
+import pl.hammershop.client.core.Skies;
 import pl.hammershop.client.module.HudModule;
 import pl.hammershop.client.module.Module;
 import pl.hammershop.client.module.Modules;
 import pl.hammershop.client.module.Setting;
+import pl.hammershop.client.module.feature.SkyModule;
 import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
@@ -298,7 +300,9 @@ public class ModMenuScreen extends UiScreen {
         float height = ph - 56 - 52;
         String note = m.note();
         float rowH = 32;
-        float content = m.settings.size() * rowH + (note != null ? 34 : 0) + 6;
+        SkyModule sky = m instanceof SkyModule sm ? sm : null;
+        int rows = m.settings.size() - (sky != null ? 1 : 0);
+        float content = rows * rowH + (note != null ? 34 : 0) + (sky != null ? skyGridHeight(w) + 8 : 0) + 6;
         ui.beginScroll("settings", x - 4, top, w + 8, height, content);
         float y = top + 2;
         if (note != null) {
@@ -307,7 +311,12 @@ public class ModMenuScreen extends UiScreen {
             d.textIn(d.ellipsis(note, w - 34, 8, Font.MEDIUM), x + 25, y, 26, 8, Theme.accentLight(), Font.MEDIUM);
             y += 34;
         }
+        if (sky != null) {
+            skyGrid(ui, sky, x, y, w);
+            y += skyGridHeight(w) + 8;
+        }
         for (Setting<?> s : m.settings) {
+            if (sky != null && s == sky.choice()) continue; // the pictures above are the choice
             settingRow(ui, s, x, y, w, rowH - 4);
             y += rowH;
         }
@@ -335,6 +344,61 @@ public class ModMenuScreen extends UiScreen {
                     CrosshairEditorScreen s = new CrosshairEditorScreen(ch);
                     s.parent = this;
                     Hammer.open(s);
+                }
+            }
+        }
+    }
+
+    // ───────────── Niebo: the skies as pictures ─────────────
+
+    /** The skies' atlas (textures/skies.png): {@link #SKY_COLS} tiles of 192 × 108 per row, in {@link Skies#IDS} order. */
+    private static final int SKY_TILE_W = 192, SKY_TILE_H = 108, SKY_COLS = 6;
+    private static final float SKY_GAP = 6, SKY_LABEL = 15;
+
+    private static int skyColumns(float w) {
+        return w >= 420 ? 4 : 3;
+    }
+
+    private static float skyGridHeight(float w) {
+        int cols = skyColumns(w);
+        float tileW = (w - SKY_GAP * (cols - 1)) / cols;
+        int rows = (Skies.IDS.length + cols - 1) / cols;
+        return rows * (tileW * 9f / 16f + SKY_LABEL) + (rows - 1) * SKY_GAP;
+    }
+
+    /** Every sky as a small picture: a click picks it (and switches Niebo on); Hammer+ ones carry a lock without it. */
+    private void skyGrid(Ui ui, SkyModule sky, float x, float y, float w) {
+        Draw d = ui.d;
+        Setting.Choice choice = sky.choice();
+        int cols = skyColumns(w);
+        float tileW = (w - SKY_GAP * (cols - 1)) / cols;
+        float imgH = tileW * 9f / 16f;
+        int texW = SKY_TILE_W * SKY_COLS, texH = SKY_TILE_H * ((Skies.IDS.length + SKY_COLS - 1) / SKY_COLS);
+        int picked = choice.get();
+        for (int i = 0; i < Skies.IDS.length; i++) {
+            float tx = x + (i % cols) * (tileW + SKY_GAP);
+            float ty = y + (i / cols) * (imgH + SKY_LABEL + SKY_GAP);
+            boolean hot = ui.hover(tx, ty, tileW, imgH + SKY_LABEL);
+            boolean on = i == picked;
+            boolean locked = choice.locked(i);
+            d.rrect(tx, ty, tileW, imgH + SKY_LABEL, 8, Draw.alpha(on ? Theme.accent() : 0xFFFFFFFF, on ? 0.16f : hot ? 0.07f : 0.03f));
+            d.region("skies", texW, texH, (i % SKY_COLS) * SKY_TILE_W, (i / SKY_COLS) * SKY_TILE_H, SKY_TILE_W, SKY_TILE_H,
+                    tx + 2, ty + 2, tileW - 4, imgH - 2, locked ? 0xFF8A8A8A : 0xFFFFFFFF);
+            if (hot && !locked) d.fill(tx + 2, ty + 2, tileW - 4, imgH - 2, 0x14FFFFFF);
+            if (locked) PlusBadge.lock(d, tx + tileW - 6, ty + 6, 13);
+            if (on) {
+                d.frame(tx, ty, tileW, imgH + SKY_LABEL, 8, 1.5f, Theme.accent());
+                d.glow(tx + tileW / 2f, ty + imgH / 2f, tileW * 0.55f, Draw.alpha(Theme.accent(), 0.12f));
+            }
+            String name = Hammer.t("option." + Skies.IDS[i]);
+            d.textCentered(d.ellipsis(name, tileW - 8, 7.5f, Font.MEDIUM), tx + tileW / 2f, ty + imgH + 3, 7.5f,
+                    on ? Theme.accentLight() : locked ? Theme.DIM : Theme.TEXT, Font.MEDIUM);
+            if (ui.click(tx, ty, tileW, imgH + SKY_LABEL)) {
+                if (locked) plusHint(ui);
+                else {
+                    choice.set(i);
+                    if (!sky.enabled()) sky.setEnabled(true);
+                    Hammer.platform().clickSound();
                 }
             }
         }

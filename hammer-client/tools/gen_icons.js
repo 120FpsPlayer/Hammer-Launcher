@@ -36,6 +36,7 @@ const ICONS = {
   pet: 'paw', emote: 'face-smile', title: 'heading', box: 'box', invite: 'user-plus', share: 'share-nodes',
   battery: 'battery-half', message: 'message', brush: 'paintbrush',
   coffee: 'mug-hot', streamer: 'video-slash', volume: 'volume-high', wind: 'wind', wand: 'wand-sparkles',
+  wave: 'person-falling-burst', leaf: 'leaf', blocks: 'cubes-stacked',
   discord: 'brands/discord',
 };
 

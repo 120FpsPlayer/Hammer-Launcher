@@ -1,0 +1,31 @@
+package pl.hammershop.client.fabric.mixin;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.biome.Biome;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import pl.hammershop.client.fabric.FabricPlatform;
+
+/** Pogoda: snow everywhere in the snow mode, rain also over dry biomes – only for what this screen draws. */
+@Mixin(Biome.class)
+public abstract class PrecipitationMixin {
+    //#if MC >= 1.21.2
+    @Inject(method = "getPrecipitationAt", at = @At("RETURN"), cancellable = true)
+    private void hammer$precipitation(BlockPos pos, int seaLevel, CallbackInfoReturnable<Biome.Precipitation> cir) {
+        hammer$own(cir);
+    }
+    //#else
+    @Inject(method = "getPrecipitationAt", at = @At("RETURN"), cancellable = true)
+    private void hammer$precipitation(BlockPos pos, CallbackInfoReturnable<Biome.Precipitation> cir) {
+        hammer$own(cir);
+    }
+    //#endif
+
+    private static void hammer$own(CallbackInfoReturnable<Biome.Precipitation> cir) {
+        int own = FabricPlatform.fakePrecipitation();
+        if (own == 2) cir.setReturnValue(Biome.Precipitation.SNOW);
+        else if (own == 1 && cir.getReturnValue() == Biome.Precipitation.NONE) cir.setReturnValue(Biome.Precipitation.RAIN);
+    }
+}

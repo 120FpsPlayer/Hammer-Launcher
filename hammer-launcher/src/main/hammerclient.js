@@ -105,10 +105,11 @@ function supports(instance, client = NONE) {
  *         use without Hammer+; cape may then be an item cape "item/<key>" (its picture comes from the shop, api).
  *   season: "christmas" – the festive main menu (Hammer Client 2.5+: snow, the hat on the logo). Only there while the
  *         shop's „Motyw sezonowy” is on and the player has not turned „Motyw świąteczny” off in the launcher.
+ *   world: { sky, at } – Niebo (Hammer Client 2.8): the sky picked in the launcher, put on once per pick (see worldOf).
  *   share: true – this launcher copies screenshots and sends them to the gallery when the game asks (Hammer Client 2.7:
  *         „[Kopiuj obrazek]” / „[Wyślij do galerii]” under „Zrzut zapisany” in chat – gameshare.js).
  */
-function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, world = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -124,6 +125,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     ...lookOf(cosmetics),
     ...(season === 'christmas' && { season: 'christmas' }),
     ...unlockedOf(unlocked),
+    ...worldOf(world),
     share: true,
   };
 }
@@ -140,6 +142,18 @@ function unlockedOf(unlocked) {
     if (ids.length) out[slot] = ids;
   }
   return Object.keys(out).length ? { unlocked: out } : {};
+}
+
+/**
+ * { world: { sky, at } } – the sky picked on the Skórka page (Niebo, Hammer Client 2.8): the game puts it on once per
+ * pick (`at`, ms) and the player may change it there afterwards; sky "" = the game's own sky. Only after a pick, so
+ * the file stays as it was for everybody else.
+ */
+function worldOf(world) {
+  const at = Number.isSafeInteger(world?.at) && world.at > 0 ? world.at : 0;
+  if (!at) return {};
+  const sky = typeof world.sky === 'string' && /^(sky_[a-z0-9_]{1,24})?$/.test(world.sky) ? world.sky : '';
+  return { world: { sky, at } };
 }
 
 /** Where Hammer+ is bought: its part of the website (the same address as „Kup Hammer+” in the launcher) – '' without an https site. */
@@ -165,7 +179,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, world = null }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -200,7 +214,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, world }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });

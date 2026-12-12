@@ -192,6 +192,8 @@ const api = {
     saveDesign: (code) => call('plus:cape-design', code),
     cosmetics: () => call('plus:cosmetics'),
     setCosmetic: (slot, value) => call('plus:cosmetic', slot, value),
+    skies: () => call('plus:skies'),
+    setSky: (id) => call('plus:sky', id),
   },
   // „Mam kod” on the Skórka page: items on a code – capes from pictures, skins, cosmetics, emotes
   codes: {
