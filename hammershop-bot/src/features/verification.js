@@ -115,17 +115,28 @@ async function grant(interaction, role) {
     .filter(([id]) => id)
     .map(([id, label, icon]) => linkBtn(channelUrl(g.id, id), label, ce(g, icon)));
   if (links.length) c.addActionRowComponents(row(...links));
-  // „Powiadomienia”: the notification roles, picked right here (src/features/selfroles.js) – nobody gets pinged unasked.
-  const picker = require('./selfroles').pickerRow(g, interaction.member);
-  if (picker) {
-    const rolesId = db.channelId(g.id, 'roles');
-    c.addSeparatorComponents(divider());
-    c.addTextDisplayComponents(
-      text(`### ${e(g, 'bell')} Powiadomienia\nWybierz, o czym chcesz dostawać pingi – możesz kilka albo żadne.${rolesId ? ` Zmienisz to w każdej chwili na <#${rolesId}>.` : ''}`),
-    );
-    c.addActionRowComponents(picker);
-  }
   try {
+    // „Powiadomienia”: the list of notification roles goes to the member's DMs and they pick there
+    // (src/features/selfroles.js) – nobody gets pinged unasked. Closed DMs: the list is right here instead.
+    const selfroles = require('./selfroles');
+    const picker = selfroles.pickerRow(g, interaction.member);
+    if (picker) {
+      const rolesId = db.channelId(g.id, 'roles');
+      const later = rolesId ? ` Zmienisz to w każdej chwili na <#${rolesId}>.` : '';
+      const dm = await selfroles.sendPickerDm(interaction.member);
+      c.addSeparatorComponents(divider());
+      if (dm.sent) {
+        c.addTextDisplayComponents(
+          text(`### ${e(g, 'bell')} Powiadomienia\n📬 Wysłałem Ci listę na **priv** – wybierz tam, o czym chcesz dostawać pingi (możesz kilka albo żadne).${later}`),
+        );
+        if (dm.channelId) c.addActionRowComponents(row(linkBtn(`https://discord.com/channels/@me/${dm.channelId}`, 'Otwórz priv', '📬')));
+      } else {
+        c.addTextDisplayComponents(
+          text(`### ${e(g, 'bell')} Powiadomienia\nNie mogę napisać do Ciebie na priv, więc wybierz tutaj, o czym chcesz dostawać pingi – możesz kilka albo żadne.${later}`),
+        );
+        c.addActionRowComponents(picker);
+      }
+    }
     if (interaction.deferred) await interaction.editReply({ ...v2(c), flags: MessageFlags.IsComponentsV2 });
     else await interaction.reply({ ...v2(c), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
   } finally {

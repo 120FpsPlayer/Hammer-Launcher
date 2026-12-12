@@ -1,7 +1,8 @@
 'use strict';
 
 // 🤝 Ping partnerski and „Powiadomienia” after verifying (the Hammer Launcher server): the partner ping goes to a role
-// members pick themselves – right after verifying (one list with every notification role) or with the buttons in #role.
+// members pick themselves – right after verifying (one list with every notification role, sent by DM; on the server's
+// card when DMs are closed) or with the buttons in #role.
 // A server built before gets the role when the bot starts, and its #role card gets the button. The Discord server is
 // the fake one.
 process.env.HS_TEST_PROFILE = 'launcher';
@@ -68,35 +69,110 @@ test('/zbuduj makes 🤝 Ping partnerski with the other notification roles, and 
   assert.match(ch(guild, 'roles').messageList.map((m) => textOf(m.body)).join('\n'), /Ping partnerski\*\* – codziennie o 18:00/);
 });
 
-test('after verifying: one list with every notification role, under the buttons; picking sets exactly those roles', async () => {
+/** An interaction from a DM: no guild, no member – like Discord sends it. */
+async function runDm(guild, member, args) {
+  const i = createInteraction({ guild, member, ...args });
+  Object.assign(i, { guild: null, guildId: null, member: null, channel: null, channelId: null, inGuild: () => false });
+  await handle(i, commands);
+  return i;
+}
+
+/** The DMs the bot sent to this member. */
+const dmsTo = (guild, member) => guild.dms.filter((d) => d.to === member.id);
+
+test('after verifying: the list of notification roles comes by DM; the card on the server says so', async () => {
   const guild = await builtGuild();
   const visitor = guild.addMember(uid(), []);
   const done = await verify(guild, visitor);
   const card = lastResponse(done);
   assert.match(textOf(card), /Konto zweryfikowane!/);
-  assert.match(textOf(card), /Powiadomienia/);
-  const select = selectIn(card);
-  assert.ok(select, 'the verified card has the list');
-  assert.equal(select.custom_id, 'sr:pick');
+  assert.match(textOf(card), /Wysłałem Ci listę na \*\*priv\*\*/);
+  assert.equal(selectIn(card), null, 'no list on the server – it is in the DM');
+
+  const dms = dmsTo(guild, visitor);
+  assert.equal(dms.length, 1, 'one DM');
+  const dm = dms[0].payload;
+  assert.match(textOf(dm), /Powiadomienia z /);
+  assert.match(textOf(dm), new RegExp(`weryfikację na \\*\\*${guild.name}\\*\\*`));
+  for (const label of ['Ogłoszenia', 'Giveawaye', 'Aktualizacje', 'Ping partnerski']) assert.match(textOf(dm), new RegExp(`\\*\\*${label}\\*\\*`));
+  const select = selectIn(dm);
+  assert.ok(select, 'the DM has the list');
+  assert.equal(select.custom_id, `pings:pick:${guild.id}`, 'the id carries the server – a DM has none');
   assert.equal(select.min_values, 0, 'none is fine too');
   assert.equal(select.max_values, PINGS.length);
   assert.deepEqual(select.options.map((o) => o.value), PINGS);
   assert.ok(select.options.every((o) => !o.default), 'nothing ticked for a newcomer – nobody gets pinged unasked');
-  const ids = customIds(card);
-  assert.ok(ids.indexOf('sr:pick') === ids.length - 1, 'the list comes last, under the „zacznij tutaj” buttons');
+  assert.ok(customIds(dm).length >= 1);
+});
 
-  const pick = (values) => run({ guild, member: visitor, kind: 'select', customId: 'sr:pick', values });
+test('picking in the DM sets exactly those roles on the server, and the DM card shows the answer and the ticks', async () => {
+  const guild = await builtGuild();
+  const visitor = guild.addMember(uid(), []);
+  await verify(guild, visitor);
+  const customId = selectIn(dmsTo(guild, visitor)[0].payload).custom_id;
+  const pick = (values) => runDm(guild, visitor, { kind: 'select', customId, values });
   const has = () => PINGS.filter((key) => visitor.roles.cache.has(role(guild, key)));
 
   let res = await pick(['pingAnnouncements', 'pingPartners']);
+  assert.equal(res.state.deferredAs, 'update', 'the DM card itself is updated');
   assert.deepEqual(has(), ['pingAnnouncements', 'pingPartners']);
-  assert.match(textOf(lastResponse(res)), /Zapisane! Pingi dostaniesz o: \*\*Ogłoszenia\*\*, \*\*Ping partnerski\*\*/);
-  assert.match(textOf(lastResponse(res)), new RegExp(`na <#${db.channelId(guild.id, 'roles')}>`));
+  let card = lastResponse(res);
+  assert.match(textOf(card), /Zapisane! Pingi dostaniesz o: \*\*Ogłoszenia\*\*, \*\*Ping partnerski\*\*/);
+  assert.deepEqual(selectIn(card).options.filter((o) => o.default).map((o) => o.value), ['pingAnnouncements', 'pingPartners'], 'what was picked stays ticked');
 
   res = await pick(['pingUpdates']);
   assert.deepEqual(has(), ['pingUpdates'], 'unticked ones are taken away');
   assert.ok(visitor.roles.cache.has(role(guild, 'member')), 'other roles are never touched');
 
+  res = await pick([]);
+  assert.deepEqual(has(), []);
+  card = lastResponse(res);
+  assert.match(textOf(card), /Bez pingów/);
+  assert.ok(selectIn(card).options.every((o) => !o.default));
+});
+
+test('the DM list does nothing for someone who is not verified, has left, or for a server the bot left', async () => {
+  const guild = await builtGuild();
+  const stranger = guild.addMember(uid(), []);
+  const customId = `pings:pick:${guild.id}`;
+  let res = await runDm(guild, stranger, { kind: 'select', customId, values: ['pingAnnouncements'] });
+  assert.ok(!stranger.roles.cache.has(role(guild, 'pingAnnouncements')));
+  assert.match(textOf(lastResponse(res)), /Najpierw zweryfikuj się/);
+
+  const gone = guild.addMember(uid(), [role(guild, 'member')]);
+  guild.members.cache.delete(gone.id);
+  guild.unknownMembers = new Set([gone.id]);
+  res = await runDm(guild, gone, { kind: 'select', customId, values: ['pingAnnouncements'] });
+  assert.match(textOf(lastResponse(res)), /Nie ma Cię już na serwerze/);
+
+  const member = guild.addMember(uid(), [role(guild, 'member')]);
+  res = await runDm(guild, member, { kind: 'select', customId: 'pings:pick:123', values: ['pingAnnouncements'] });
+  assert.match(textOf(lastResponse(res)), /Nie ma mnie już na tym serwerze/);
+  assert.ok(!member.roles.cache.has(role(guild, 'pingAnnouncements')));
+});
+
+test('closed DMs: the list stays in the verified card on the server, and picking there works', async () => {
+  const guild = await builtGuild();
+  const visitor = guild.addMember(uid(), []);
+  guild.closedDms.add(visitor.id);
+  const done = await verify(guild, visitor);
+  assert.ok(visitor.roles.cache.has(role(guild, 'member')), 'verified anyway');
+  const card = lastResponse(done);
+  assert.match(textOf(card), /Nie mogę napisać do Ciebie na priv/);
+  const select = selectIn(card);
+  assert.ok(select, 'the verified card has the list');
+  assert.equal(select.custom_id, 'sr:pick');
+  assert.deepEqual(select.options.map((o) => o.value), PINGS);
+  assert.ok(select.options.every((o) => !o.default));
+  const ids = customIds(card);
+  assert.ok(ids.indexOf('sr:pick') === ids.length - 1, 'the list comes last, under the „zacznij tutaj” buttons');
+
+  const pick = (values) => run({ guild, member: visitor, kind: 'select', customId: 'sr:pick', values });
+  const has = () => PINGS.filter((key) => visitor.roles.cache.has(role(guild, key)));
+  let res = await pick(['pingAnnouncements', 'pingPartners']);
+  assert.deepEqual(has(), ['pingAnnouncements', 'pingPartners']);
+  assert.match(textOf(lastResponse(res)), /Zapisane! Pingi dostaniesz o: \*\*Ogłoszenia\*\*, \*\*Ping partnerski\*\*/);
+  assert.match(textOf(lastResponse(res)), new RegExp(`na <#${db.channelId(guild.id, 'roles')}>`));
   res = await pick([]);
   assert.deepEqual(has(), []);
   assert.match(textOf(lastResponse(res)), /Bez pingów/);

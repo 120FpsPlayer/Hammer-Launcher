@@ -7,7 +7,7 @@ const hooks = require('../lib/hooks');
 const { e, ce, COLORS } = require('../lib/theme');
 const { isSafeSelfRole } = require('../lib/guards');
 const { embed, count } = require('../lib/utils');
-const { container, text, divider, btn, row, v2 } = require('../lib/v2');
+const { container, text, divider, btn, linkBtn, row, v2, channelUrl } = require('../lib/v2');
 const profile = require('../lib/profile');
 
 /** Notification roles members can toggle in #roles (button id: sr:<key>). */
@@ -99,14 +99,15 @@ async function handleButton(interaction) {
 
 /**
  * „Powiadomienia” right after verifying (src/features/verification.js): one list with every notification role – the
- * member picks any of them (or none) at once. The roles they already have are ticked. null: the server has none.
+ * member picks any of them (or none) at once. The roles they already have are ticked (or exactly `ticked`, a Set of
+ * keys – a member's role cache can lag a moment behind a change). null: the server has none.
  */
-function pickerRow(guild, member = null) {
+function pickerRow(guild, member = null, { customId = 'sr:pick', ticked = null } = {}) {
   const list = available(guild);
   if (!list.length) return null;
-  const has = (s) => Boolean(member?.roles?.cache?.has(db.roleId(guild.id, s.key)));
+  const has = (s) => (ticked ? ticked.has(s.key) : Boolean(member?.roles?.cache?.has(db.roleId(guild.id, s.key))));
   const menu = new StringSelectMenuBuilder()
-    .setCustomId('sr:pick')
+    .setCustomId(customId)
     .setPlaceholder('🔔 Wybierz powiadomienia – możesz kilka')
     .setMinValues(0)
     .setMaxValues(list.length)
@@ -114,17 +115,8 @@ function pickerRow(guild, member = null) {
   return new ActionRowBuilder().addComponents(menu);
 }
 
-/** The list above: the ticked roles are given, the others taken away (only notification roles – nothing else). */
-async function handlePick(interaction) {
-  const guild = interaction.guild;
-  const member = interaction.member;
-  const chosen = new Set(interaction.values ?? []);
-  const say = (color, msg) => {
-    const answer = { embeds: [embed(color).setDescription(msg)] };
-    return interaction.deferred ? interaction.editReply(answer) : interaction.reply({ ...answer, flags: MessageFlags.Ephemeral });
-  };
-  // Discord gets its answer first (a burst of new members queues the role changes – see handleButton).
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => null);
+/** The ticked notification roles are given, the others taken away (nothing else is touched). → { picked, broken } */
+async function applyPick(guild, member, chosen) {
   const add = [];
   const remove = [];
   const broken = [];
@@ -141,12 +133,93 @@ async function handlePick(interaction) {
   }
   if (add.length) await member.roles.add(add, 'Wybrane powiadomienia');
   if (remove.length) await member.roles.remove(remove, 'Wybrane powiadomienia');
-  const picked = available(guild).filter((s) => chosen.has(s.key) && !broken.includes(s.label));
-  const where = db.channelId(guild.id, 'roles') ? `\n-# Zmienisz to w każdej chwili na <#${db.channelId(guild.id, 'roles')}>.` : '';
-  const problem = broken.length ? `\n⚠️ Nie mogę nadać: **${broken.join('**, **')}** – daj znać zespołowi.` : '';
-  if (!picked.length) return say(COLORS.muted, `🔕 Bez pingów – nie dostaniesz żadnych powiadomień.${problem}${where}`);
-  return say(COLORS.success, `🔔 Zapisane! Pingi dostaniesz o: ${picked.map((s) => `**${s.label}**`).join(', ')}.${problem}${where}`);
+  return { picked: available(guild).filter((s) => chosen.has(s.key) && !broken.includes(s.label)), broken };
 }
+
+/** What a pick says back: the pings chosen, or none, and a role that could not be given. */
+function pickedText({ picked, broken }) {
+  const problem = broken.length ? `\n⚠️ Nie mogę nadać: **${broken.join('**, **')}** – daj znać zespołowi.` : '';
+  if (!picked.length) return `🔕 Bez pingów – nie dostaniesz żadnych powiadomień.${problem}`;
+  return `🔔 Zapisane! Pingi dostaniesz o: ${picked.map((s) => `**${s.label}**`).join(', ')}.${problem}`;
+}
+
+/** The list above: the ticked roles are given, the others taken away (only notification roles – nothing else). */
+async function handlePick(interaction) {
+  const guild = interaction.guild;
+  const chosen = new Set(interaction.values ?? []);
+  // Discord gets its answer first (a burst of new members queues the role changes – see handleButton).
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => null);
+  const result = await applyPick(guild, interaction.member, chosen);
+  const where = db.channelId(guild.id, 'roles') ? `\n-# Zmienisz to w każdej chwili na <#${db.channelId(guild.id, 'roles')}>.` : '';
+  const answer = { embeds: [embed(result.picked.length ? COLORS.success : COLORS.muted).setDescription(pickedText(result) + where)] };
+  return interaction.deferred ? interaction.editReply(answer) : interaction.reply({ ...answer, flags: MessageFlags.Ephemeral });
+}
+
+/*
+ * „Powiadomienia” by DM: right after verifying the bot sends the list to the member's DMs and they pick there
+ * (select id pings:pick:<guildId> – a DM has no server, so the id carries it). Only that member's own notification
+ * roles change, and only while they are on the server and verified. Closed DMs → the list stays in the server's card.
+ */
+const DM_SCOPE = 'pings';
+
+/** The DM card: what each ping is, the list (ticked = what they have), the latest answer, #role. */
+function dmPanel(guild, member, { ticked = null, note = null } = {}) {
+  const c = container(COLORS.brand);
+  c.addTextDisplayComponents(
+    text(
+      `# ${e(guild, 'bell')} Powiadomienia z ${config.brand.name}\n` +
+        `Dzięki za weryfikację na **${guild.name}**! Wybierz z listy, o czym mamy dawać Ci znać pingiem – możesz kilka albo żadne. ` +
+        'Bez wyboru nie dostaniesz żadnych pingów.\n' +
+        available(guild).map((s) => `> ${e(guild, s.icon)} **${s.label}** – ${s.description}`).join('\n'),
+    ),
+  );
+  c.addActionRowComponents(pickerRow(guild, member, { customId: `${DM_SCOPE}:pick:${guild.id}`, ticked }));
+  if (note) {
+    c.addSeparatorComponents(divider());
+    c.addTextDisplayComponents(text(note));
+  }
+  const rolesId = db.channelId(guild.id, 'roles');
+  c.addTextDisplayComponents(text(`-# Zmienisz to w każdej chwili – tutaj${rolesId ? ' albo na kanale z rolami na serwerze' : ''}.`));
+  if (rolesId) c.addActionRowComponents(row(linkBtn(channelUrl(guild.id, rolesId), 'Kanał z rolami', ce(guild, 'bell'))));
+  return v2(c);
+}
+
+/** The DM above to a member who has just verified. → { sent, channelId } or { sent: false } (closed DMs, no roles). */
+async function sendPickerDm(member) {
+  const guild = member.guild;
+  if (!available(guild).length) return { sent: false };
+  try {
+    const msg = await member.user.send(dmPanel(guild, member));
+    return { sent: true, channelId: msg?.channelId ?? msg?.channel?.id ?? null };
+  } catch (err) {
+    if (err?.code !== 50007) console.warn('🔔 Powiadomienia: nie udało się wysłać listy na priv:', err?.message ?? err);
+    return { sent: false };
+  }
+}
+
+/** A pick in the DM: the same rules as on the server, then the card shows the answer and the new ticks. */
+async function handleDmPick(interaction, action, [guildId] = []) {
+  if (action !== 'pick') return null;
+  const guild = interaction.client?.guilds?.cache?.get(guildId ?? '') ?? null;
+  const tell = (color, msg) => {
+    const answer = { embeds: [embed(color).setDescription(msg)], flags: MessageFlags.Ephemeral };
+    return interaction.deferred || interaction.replied ? interaction.followUp(answer) : interaction.reply(answer);
+  };
+  if (!guild) return tell(COLORS.danger, '❌ Nie ma mnie już na tym serwerze, więc nie zmienię tam ról.');
+  // Discord gets its answer first: the role changes can wait in a queue when many people join at once.
+  await interaction.deferUpdate().catch(() => null);
+  const userId = interaction.user.id;
+  const member = guild.members.cache.get(userId) ?? (await guild.members.fetch(userId).catch(() => null));
+  if (!member) return tell(COLORS.danger, `❌ Nie ma Cię już na serwerze **${guild.name}** – wróć, żeby dostawać pingi.`);
+  const verified = require('./verification').memberRole(guild);
+  if (verified && !member.roles.cache.has(verified.id)) return tell(COLORS.warning, `🛡️ Najpierw zweryfikuj się na serwerze **${guild.name}** – potem wybierzesz powiadomienia.`);
+  const chosen = new Set(interaction.values ?? []);
+  const result = await applyPick(guild, member, chosen);
+  const ticked = new Set(result.picked.map((s) => s.key));
+  return interaction.editReply(dmPanel(guild, member, { ticked, note: pickedText(result) }));
+}
+
+hooks.route(DM_SCOPE, { select: handleDmPick, dm: true });
 
 /**
  * 🤝 Ping partnerski on a server built before it existed: made the moment the bot starts (the layout has it, so
@@ -197,4 +270,4 @@ hooks.on('ready', (client) => {
   }, 30_000).unref?.();
 });
 
-module.exports = { SELF_ROLES, PARTNER_PING, available, rolesPanels, handleButton, pickerRow, handlePick, ensurePartnerPing };
+module.exports = { SELF_ROLES, PARTNER_PING, DM_SCOPE, available, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, ensurePartnerPing };

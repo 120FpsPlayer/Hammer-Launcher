@@ -104,8 +104,10 @@ AI panel („Jarvis”) begins with nothing else.
   @everyone**, no role → no ping – once on every partner channel and deletes the ping before it first, so a channel
   holds one ping at most (`discord.ping = { messageId, slot: 'YYYY-MM-DD' }`); a bot restarted between 18:00 and 18:59
   catches up, later it waits for the next day; when the old ping cannot be deleted, no new one is sent. Members pick
-  the role themselves: the „Powiadomienia” list on the card right after verifying (`sr:pick`, every notification role
-  at once, none ticked for a newcomer) or the buttons in #role (`src/features/selfroles.js`); the bot makes the role
+  the role themselves: right after verifying the bot sends the „Powiadomienia” list **by DM** (`pings:pick:<guildId>`,
+  every notification role at once, none ticked for a newcomer; only a verified member of that server, only notification
+  roles; closed DMs → the list `sr:pick` stays on the verified card – the owner's wish, 12 December) or the buttons in
+  #role (`src/features/selfroles.js`); the bot makes the role
   when it starts on a server built before and redraws the #role card once (`ensurePartnerPing`). The /pomoc FAQ (and the Discord FAQ after
   /zbuduj) tells what to do when the browser or Windows Defender blocks the installer's download.
   **Screenshots, links and invites in tickets – only there, for everyone in the ticket** (`src/tickets/automod.js`):
