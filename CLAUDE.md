@@ -11,11 +11,13 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.7** with **Hammer Client 2.7.2**;
-  **1.0.6 is published** – the night of 11/12 December, with Hammer Client 2.7.1; 1.0.5 (11 December, Hammer Client
-  2.7.0) was also sent to Microsoft as a Defender false positive. The live version is in
-  `https://hammerclient.com/updates/latest.yml`, check it before saying what is published. The owner publishes himself;
-  once 1.0.7 is published move the branch to 1.0.8). **Waiting in 1.0.7** (the owner, 12 December: „nie działa smuga”
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.8** with **Hammer Client 2.7.2**, nothing
+  new in it yet; **1.0.7 is published** – 12 December, 14:38 UTC, the d148b3e build with Hammer Client 2.7.2, everything
+  below included; 1.0.6 – the night of 11/12 December, Hammer Client 2.7.1; 1.0.5 (11 December, Hammer Client 2.7.0)
+  was also sent to Microsoft as a Defender false positive. The live version is in
+  `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
+  the CI log of the build it came from. The owner publishes himself; once 1.0.8 is published move the branch to 1.0.9,
+  and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
   goes straight to the particle engine within 32 blocks of the camera and the Hammer Client „Cząsteczki” module leaves
