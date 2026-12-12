@@ -353,7 +353,8 @@
         }),
     );
   }
-  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', promo: '🏷️ Kod z rabatem na Hammer+', codeitem: '🎁 Przedmiot na kod' };
+  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', promo: '🏷️ Kod z rabatem na Hammer+', codeitem: '🎁 Przedmiot na kod', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”' };
+  const people = (n) => (Number(n) === 1 ? 'osoby' : 'osób'); // „do 1 osoby”, „do 5 osób”
   const ANN_KIND_LABEL = { ogloszenie: 'Ogłoszenie', aktualizacja: 'Aktualizacja', wydarzenie: 'Wydarzenie', wazne: 'Ważne' };
   const LEVEL_LABEL = { info: 'Informacja', warning: 'Ostrzeżenie', critical: 'Ważne' };
   const money = (amount, currency) => {
@@ -524,6 +525,48 @@
             copyHint: 'Link do zakupu z wpisanym kodem – do wysłania twórcy albo wrzucenia w opis filmu:',
           }));
         },
+      };
+    }
+    if (a.type === 'pingsdm') {
+      if (a.op === 'stop') {
+        return {
+          body: [el('p', { class: 'small', text: 'Wysyłka do osób z rolą „' + f.roleName + '” się zatrzyma (wysłano ' + f.sent + ' z ' + f.total + '). Reszta dostanie listę, gdy wyślesz ją jeszcze raz.' })],
+          summary: () => 'Zatrzymać wysyłkę listy „Powiadomienia” na priv?',
+          run: () => adminApi('POST', 'pings/dm/stop').then((r) => ({ note: 'Wysyłka zatrzymana – wysłano ' + r.job.sent + ' z ' + r.job.total })),
+        };
+      }
+      const gap = Number(f.gapSeconds) || 3;
+      const again = checkbox('Wyślij też tym, którzy już dostali listę (' + f.already + ')', f.again);
+      const intro = input('textarea', f.text, { maxlength: '500', rows: '3', placeholder: 'puste = „Cześć! Wybierz z listy, o czym mamy dawać Ci znać pingiem…”' });
+      const count = () => (again.box.checked ? f.members : f.toSend);
+      const mins = () => Math.max(1, Math.ceil((count() * gap) / 60));
+      const info = el('p', { class: 'small muted' });
+      const sync = () => {
+        info.textContent = 'Pójdzie do ' + count() + ' ' + people(count()) + '. Bot wysyła powoli – jedna wiadomość co ok. ' + gap + ' s, żeby Discord nie uznał tego za spam – więc potrwa to ok. ' + mins() + ' min. Osoby z zamkniętym priv jej nie dostaną.';
+      };
+      again.box.addEventListener('change', sync);
+      sync();
+      return {
+        body: [el('p', { class: 'small', text: 'Rola: ' + f.roleName + ' · ' + f.members + ' zweryfikowanych, ' + f.already + ' już dostało listę.' }), info, again.row, field('Pierwsze zdanie wiadomości (opcjonalnie)', intro)],
+        summary: () => 'Wysłać listę „Powiadomienia” na priv do ' + count() + ' ' + people(count()) + ' z rolą „' + f.roleName + '”? Potrwa ok. ' + mins() + ' min.',
+        run: () =>
+          adminApi('POST', 'pings/dm', { role: f.role, again: again.box.checked, text: intro.value }).then((r) => ({
+            note: 'Wysyłka ruszyła – do ' + r.job.total + ' ' + people(r.job.total) + ' z rolą „' + r.job.roleName + '”, potrwa ok. ' + mins() + ' min; wynik przyjdzie na kanał logów',
+          })),
+      };
+    }
+    if (a.type === 'pingspanel') {
+      const names = {};
+      (a.channels || []).forEach((c) => {
+        names[c.id] = '#' + c.name + (c.category ? ' (' + c.category + ')' : '');
+      });
+      if (!names[f.channel]) names[f.channel] = '#' + f.channelName;
+      const channel = select(names, f.channel);
+      const intro = input('textarea', f.text, { maxlength: '500', rows: '3', placeholder: 'puste = „Wybierz, o czym chcesz dostawać pingi – kliknij przycisk…”' });
+      return {
+        body: [el('div', { class: 'pf-grid' }, [field('Kanał', channel)]), field('Opis nad przyciskiem (opcjonalnie)', intro), el('p', { class: 'small muted', text: 'Każdy klika „Wybierz powiadomienia” i zaznacza na swojej prywatnej liście, o czym chce dostawać pingi – to, co już ma, jest zaznaczone.' })],
+        summary: () => 'Wrzucić kartę z przyciskiem „Wybierz powiadomienia” na ' + names[channel.value] + '?',
+        run: () => adminApi('POST', 'pings/panel', { channel: channel.value, text: intro.value }).then((r) => ({ note: 'Przycisk „Wybierz powiadomienia” jest na #' + r.channelName })),
       };
     }
     if (a.type === 'codeitem') {

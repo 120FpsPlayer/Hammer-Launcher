@@ -77,6 +77,7 @@ function rolesPanels(guild) {
 
 async function handleButton(interaction) {
   const key = interaction.customId.split(':')[1];
+  if (key === 'open') return openOwnList(interaction);
   const def = SELF_ROLES.find((s) => s.key === key);
   const roleId = def ? db.roleId(interaction.guild.id, key) : null;
   const role = roleId ? interaction.guild.roles.cache.get(roleId) : null;
@@ -147,6 +148,7 @@ function pickedText({ picked, broken }) {
 async function handlePick(interaction) {
   const guild = interaction.guild;
   const chosen = new Set(interaction.values ?? []);
+  if (interaction.customId === OWN_LIST) return pickOwnList(interaction, chosen);
   // Discord gets its answer first (a burst of new members queues the role changes – see handleButton).
   await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => null);
   const result = await applyPick(guild, interaction.member, chosen);
@@ -156,24 +158,52 @@ async function handlePick(interaction) {
 }
 
 /*
+ * „Wybierz powiadomienia” – the button on a card the owner can post on any channel (src/features/pingsdm.js post):
+ * a click opens the member's own list, private, with what they have now ticked (sr:mine); a pick updates that list.
+ */
+const OWN_LIST = 'sr:mine';
+const ownListReply = (guild, member, { ticked = null, note = null } = {}) => {
+  const where = db.channelId(guild.id, 'roles') ? `\n-# Zmienisz to w każdej chwili tutaj albo na <#${db.channelId(guild.id, 'roles')}>.` : '';
+  return {
+    embeds: [embed(note ? COLORS.success : COLORS.brand).setDescription(`${note ?? `${e(guild, 'bell')} Zaznacz, o czym chcesz dostawać pingi – możesz kilka albo żadne. To, co masz teraz, jest już zaznaczone.`}${where}`)],
+    components: [pickerRow(guild, member, { customId: OWN_LIST, ticked })],
+  };
+};
+async function openOwnList(interaction) {
+  const guild = interaction.guild;
+  if (!available(guild).length) return interaction.reply({ embeds: [embed(COLORS.danger).setDescription('❌ Na serwerze nie ma ról z powiadomieniami. Daj znać zespołowi.')], flags: MessageFlags.Ephemeral });
+  const verified = require('./verification').memberRole(guild);
+  if (verified && !interaction.member.roles.cache.has(verified.id)) return interaction.reply({ embeds: [embed(COLORS.warning).setDescription('🛡️ Najpierw zweryfikuj się na serwerze – potem wybierzesz powiadomienia.')], flags: MessageFlags.Ephemeral });
+  return interaction.reply({ ...ownListReply(guild, interaction.member), flags: MessageFlags.Ephemeral });
+}
+async function pickOwnList(interaction, chosen) {
+  const guild = interaction.guild;
+  await interaction.deferUpdate().catch(() => null); // (a burst of picks queues the role changes – see handleButton)
+  const result = await applyPick(guild, interaction.member, chosen);
+  return interaction.editReply(ownListReply(guild, interaction.member, { ticked: new Set(result.picked.map((s) => s.key)), note: pickedText(result) }));
+}
+
+/*
  * „Powiadomienia” by DM: right after verifying the bot sends the list to the member's DMs and they pick there
  * (select id pings:pick:<guildId> – a DM has no server, so the id carries it). Only that member's own notification
  * roles change, and only while they are on the server and verified. Closed DMs → the list stays in the server's card.
  */
 const DM_SCOPE = 'pings';
 
-/** The DM card: what each ping is, the list (ticked = what they have), the latest answer, #role. */
-function dmPanel(guild, member, { ticked = null, note = null } = {}) {
+/**
+ * The DM card: what each ping is, the list (ticked = what they have), the latest answer, #role. broadcast: the list the
+ * owner sent to members who verified before (src/features/pingsdm.js) – no „thanks for verifying”, their own first
+ * sentence (intro) if they wrote one; the select's id ends in :b so the card stays that way after a pick.
+ */
+function dmPanel(guild, member, { ticked = null, note = null, broadcast = false, intro = '' } = {}) {
   const c = container(COLORS.brand);
-  c.addTextDisplayComponents(
-    text(
-      `# ${e(guild, 'bell')} Powiadomienia z ${config.brand.name}\n` +
-        `Dzięki za weryfikację na **${guild.name}**! Wybierz z listy, o czym mamy dawać Ci znać pingiem – możesz kilka albo żadne. ` +
-        'Bez wyboru nie dostaniesz żadnych pingów.\n' +
-        available(guild).map((s) => `> ${e(guild, s.icon)} **${s.label}** – ${s.description}`).join('\n'),
-    ),
-  );
-  c.addActionRowComponents(pickerRow(guild, member, { customId: `${DM_SCOPE}:pick:${guild.id}`, ticked }));
+  const hasAny = available(guild).some((s) => (ticked ? ticked.has(s.key) : member?.roles?.cache?.has(db.roleId(guild.id, s.key))));
+  const first = broadcast
+    ? `${String(intro ?? '').trim() || `Cześć! Wybierz z listy, o czym mamy dawać Ci znać pingiem na **${guild.name}** – możesz kilka albo żadne.`} ` +
+      (hasAny ? 'To, co masz teraz, jest już zaznaczone.\n' : 'Teraz nie dostajesz żadnych pingów.\n')
+    : `Dzięki za weryfikację na **${guild.name}**! Wybierz z listy, o czym mamy dawać Ci znać pingiem – możesz kilka albo żadne. Bez wyboru nie dostaniesz żadnych pingów.\n`;
+  c.addTextDisplayComponents(text(`# ${e(guild, 'bell')} Powiadomienia z ${config.brand.name}\n${first}` + available(guild).map((s) => `> ${e(guild, s.icon)} **${s.label}** – ${s.description}`).join('\n')));
+  c.addActionRowComponents(pickerRow(guild, member, { customId: `${DM_SCOPE}:pick:${guild.id}${broadcast ? ':b' : ''}`, ticked }));
   if (note) {
     c.addSeparatorComponents(divider());
     c.addTextDisplayComponents(text(note));
@@ -190,6 +220,7 @@ async function sendPickerDm(member) {
   if (!available(guild).length) return { sent: false };
   try {
     const msg = await member.user.send(dmPanel(guild, member));
+    require('./pingsdm').markSent(guild.id, member.id); // a later send to everyone does not repeat it
     return { sent: true, channelId: msg?.channelId ?? msg?.channel?.id ?? null };
   } catch (err) {
     if (err?.code !== 50007) console.warn('🔔 Powiadomienia: nie udało się wysłać listy na priv:', err?.message ?? err);
@@ -198,7 +229,7 @@ async function sendPickerDm(member) {
 }
 
 /** A pick in the DM: the same rules as on the server, then the card shows the answer and the new ticks. */
-async function handleDmPick(interaction, action, [guildId] = []) {
+async function handleDmPick(interaction, action, [guildId, kind] = []) {
   if (action !== 'pick') return null;
   const guild = interaction.client?.guilds?.cache?.get(guildId ?? '') ?? null;
   const tell = (color, msg) => {
@@ -216,7 +247,8 @@ async function handleDmPick(interaction, action, [guildId] = []) {
   const chosen = new Set(interaction.values ?? []);
   const result = await applyPick(guild, member, chosen);
   const ticked = new Set(result.picked.map((s) => s.key));
-  return interaction.editReply(dmPanel(guild, member, { ticked, note: pickedText(result) }));
+  const broadcast = kind === 'b' ? { broadcast: true, intro: require('./pingsdm').record(guild.id).job?.text ?? '' } : {};
+  return interaction.editReply(dmPanel(guild, member, { ticked, note: pickedText(result), ...broadcast }));
 }
 
 hooks.route(DM_SCOPE, { select: handleDmPick, dm: true });
@@ -270,4 +302,4 @@ hooks.on('ready', (client) => {
   }, 30_000).unref?.();
 });
 
-module.exports = { SELF_ROLES, PARTNER_PING, DM_SCOPE, available, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, ensurePartnerPing };
+module.exports = { SELF_ROLES, PARTNER_PING, DM_SCOPE, OWN_LIST, available, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, ensurePartnerPing };

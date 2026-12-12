@@ -7,8 +7,10 @@
  *
  * What it can prepare: a Hammer+ plan (add / change / remove), publishing an uploaded launcher installer, a news item in
  * the launcher (and on Discord), an announcement on Discord, the launcher's alert bar, a Hammer+ code for a player, a
- * promo / creator code for Hammer+ on the website and an item on a code (a Hammer+ cosmetic or emote – a cape or a skin
- * from a picture is made in Panel admina → Kody, where the picture is uploaded).
+ * promo / creator code for Hammer+ on the website, an item on a code (a Hammer+ cosmetic or emote – a cape or a skin
+ * from a picture is made in Panel admina → Kody, where the picture is uploaded), the „Powiadomienia” list by DM to every
+ * member with a role (or stopping that send) and a card with the „Wybierz powiadomienia” button on a channel
+ * (src/features/pingsdm.js – ctx.pings).
  * What it cannot: upload files (the installer is uploaded in Panel admina → Wersje launchera) or change code (that is
  * a task for Claude Code – przygotuj_zadanie).
  *
@@ -26,6 +28,7 @@ const ANN_KINDS = ['ogloszenie', 'aktualizacja', 'wydarzenie', 'wazne'];
 const ANN_PINGS = ['none', 'role', 'everyone'];
 const LEVELS = ['info', 'warning', 'critical'];
 const MAX_DAYS = 36_500;
+const GAP_MS = 3000; // src/features/pingsdm.js – one DM every 3 s
 
 const object = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false });
 const str = (description) => ({ type: 'string', description });
@@ -40,7 +43,7 @@ const TOOLS = [
   {
     name: 'stan_panelu',
     description:
-      'Panel admina teraz: plany Hammer+ (id, nazwa, dni, cena w walucie sklepu), waluta, instalatory wgrane i jeszcze nieopublikowane, aktualna wersja launchera, ostatnie aktualności, komunikat w launcherze. ' +
+      'Panel admina teraz: plany Hammer+ (id, nazwa, dni, cena w walucie sklepu), waluta, instalatory wgrane i jeszcze nieopublikowane, aktualna wersja launchera, ostatnie aktualności, komunikat w launcherze, wysyłka listy „Powiadomienia” na priv (postęp). ' +
       'Sprawdź przed przygotowaniem zmiany planu albo publikacji wersji.',
     strict: true,
     input_schema: object({}),
@@ -150,6 +153,31 @@ const TOOLS = [
       nicki: str('Tylko dla tych kont Minecraft (nicki po przecinku) albo "" = dla każdego'),
     }),
   },
+  {
+    name: 'powiadomienia_na_priv',
+    description:
+      'Przygotuj wysłanie listy „Powiadomienia” (wybór ról z pingami: Ogłoszenia, Giveawaye, Aktualizacje, Ping partnerski) na priv do każdej zweryfikowanej osoby z daną rolą na Discordzie – np. „wyślij każdemu z rolą Członek”. ' +
+      `${CARD} Bot wysyła powoli (jedna wiadomość co ok. 3 s, żeby Discord nie uznał tego za spam) i każdemu tylko raz: kto już dostał listę (też tę po weryfikacji), jest pomijany, chyba że ponownie = true. ` +
+      'Kto wybierze, dostaje role od razu. Postęp widać w stan_panelu, wynik przyjdzie na kanał logów. operacja "zatrzymaj" zatrzymuje trwającą wysyłkę.',
+    strict: true,
+    input_schema: object({
+      operacja: oneOf(['wyslij', 'zatrzymaj'], 'wyslij albo zatrzymaj'),
+      rola: str('Nazwa albo ID roli, np. „Członek”, „Partner”; "" = rola zweryfikowanych (Członek)'),
+      ponownie: bool('Czy wysłać też tym, którzy już dostali listę (zwykle false)'),
+      tekst: str('Własne pierwsze zdanie wiadomości (do 500 znaków) albo "" = domyślne („Cześć! Wybierz z listy, o czym mamy dawać Ci znać pingiem…”)'),
+    }),
+  },
+  {
+    name: 'panel_powiadomien',
+    description:
+      `Przygotuj kartę z przyciskiem „Wybierz powiadomienia” na wybranym kanale Discorda: każdy klika i zaznacza na swojej prywatnej liście, o czym chce dostawać pingi (to, co już ma, jest zaznaczone). ${CARD} ` +
+      'Na kanale z rolami przyciski już są (każdy może tam kliknąć) – ta karta przydaje się na innym kanale, np. #chat albo #ogłoszenia.',
+    strict: true,
+    input_schema: object({
+      kanal: str('Nazwa albo ID kanału, np. „chat”'),
+      tekst: str('Własny opis nad przyciskiem (do 500 znaków) albo "" = domyślny'),
+    }),
+  },
 ];
 const NAMES = new Set(TOOLS.map((t) => t.name));
 
@@ -183,7 +211,52 @@ function panelState(ctx) {
     kody_rabatowe: codes.promos().slice(0, 15).map((p) => ({ kod: p.code, rodzaj: p.kind === 'creator' ? `kod twórcy (${p.creator?.name})` : 'kod promocyjny', rabat: codes.promoLabel(p, currency), stan: codes.promoRow(p).state, zakupy: p.uses.length })),
     przedmioty_na_kod: codes.items().slice(0, 15).map((i) => ({ kod: i.code, nazwa: i.name, rodzaj: codes.TYPE_NAMES[i.type], ma_go: i.owners.length, limit: i.maxPeople })),
     komunikat: alert ? { tekst: alert.text, poziom: alert.level } : null,
+    powiadomienia_na_priv: pingsJob(ctx),
   };
+}
+
+/** The send of the „Powiadomienia” list as stan_panelu tells it. */
+function pingsJob(ctx) {
+  const job = ctx.pings?.status?.();
+  if (!job) return null;
+  const state = { running: 'trwa', done: 'skończona', stopped: 'zatrzymana', paused: 'wstrzymana (Discord: za szybko – wyślij jeszcze raz za godzinę)', failed: `przerwana błędem: ${job.error ?? ''}` }[job.running ? 'running' : job.state] ?? job.state;
+  return { rola: job.roleName, stan: state, do_wyslania: job.total, wyslano: job.sent, zamkniete_dm: job.closed, bledy: job.failed, pominieto_juz_dostali: job.skipped, zostalo_minut: job.minutesLeft || undefined, start: new Date(job.startedAt).toISOString() };
+}
+
+/** powiadomienia_na_priv → the card (async: the member list is fetched from Discord). */
+async function preparePingsDm(input, ctx) {
+  const pings = ctx.pings;
+  if (!pings) return 'Bot nie jest połączony z Discordem – spróbuj za chwilę.';
+  const job = pings.status();
+  if (input.operacja === 'zatrzymaj') {
+    if (!job?.running) return 'Teraz nic się nie wysyła – nie ma czego zatrzymywać. Powiedz to właścicielowi.';
+    push(ctx, { type: 'pingsdm', op: 'stop', fields: { roleName: job.roleName, sent: job.sent, total: job.total } });
+    return READY('Zatrzymaj wysyłkę „Powiadomienia”');
+  }
+  if (job?.running) return `Wysyłka już trwa (rola ${job.roleName}: wysłano ${job.sent} z ${job.total}, zostało ok. ${job.minutesLeft} min). Nowej nie przygotowuję – poczekaj albo ją zatrzymaj (operacja "zatrzymaj").`;
+  const p = await pings.preview(input.rola, { again: false });
+  if (!p) {
+    const roles = (await pings.roles()).slice(0, 40).map((r) => `${r.name} (${r.members})`);
+    return roles.length ? `Nie ma roli „${oneLine(input.rola, 60)}”. Role na serwerze (ile osób): ${roles.join(', ')}. Zapytaj właściciela, o którą chodzi.` : 'Nie widzę ról serwera – bot chyba nie jest połączony z Discordem.';
+  }
+  if (!p.members) return `Nikt zweryfikowany nie ma roli ${p.role.name} – nie ma do kogo wysłać.`;
+  const again = input.ponownie === true;
+  if (!p.toSend && !again) return `Wszyscy z rolą ${p.role.name} (${p.members}) już dostali listę. Jeśli właściciel chce wysłać ją jeszcze raz, przygotuj kartę z ponownie = true.`;
+  push(ctx, { type: 'pingsdm', op: 'send', fields: { role: p.role.id, roleName: p.role.name, members: p.members, toSend: p.toSend, already: p.already, again, text: clip(input.tekst, 500), gapSeconds: Math.round(GAP_MS / 1000) } });
+  const count = again ? p.members : p.toSend;
+  return `${READY(`Lista „Powiadomienia” na priv – rola ${p.role.name}`)} Pójdzie do ${count} osób (${p.already} już ją dostało${again ? ', ale dostaną ponownie' : ' – pominięci'}), potrwa ok. ${Math.max(1, Math.ceil((count * GAP_MS) / 60_000))} min. Powiedz też, że osoby z zamkniętym priv jej nie dostaną, a przyciski są zawsze na kanale z rolami.`;
+}
+
+/** panel_powiadomien → the card. */
+function preparePingsPanel(input, ctx) {
+  const pings = ctx.pings;
+  if (!pings) return 'Bot nie jest połączony z Discordem – spróbuj za chwilę.';
+  const channels = pings.channels();
+  if (!channels.length) return 'Nie widzę kanałów, na których bot może pisać – bot chyba nie jest połączony z Discordem.';
+  const found = pings.findChannel(input.kanal);
+  if (!found) return `Nie ma kanału „${oneLine(input.kanal, 60)}”, na którym bot może pisać. Kanały: ${channels.slice(0, 50).map((c) => c.name).join(', ')}. Zapytaj właściciela, o który chodzi.`;
+  push(ctx, { type: 'pingspanel', channels: channels.slice(0, 100), fields: { channel: found.id, channelName: found.name, text: clip(input.tekst, 500) } });
+  return READY(`Przycisk „Wybierz powiadomienia” na #${found.name}`);
 }
 
 function findPlan(wanted) {
@@ -329,6 +402,12 @@ function prepare(name, input, ctx) {
       });
       return READY(`Przedmiot na kod ${code}: ${name}`);
     }
+
+    case 'powiadomienia_na_priv':
+      return preparePingsDm(input, ctx);
+
+    case 'panel_powiadomien':
+      return preparePingsPanel(input, ctx);
 
     default:
       return null;

@@ -950,6 +950,22 @@ const panelCreators = {
   purchase: (promo, order) => require('./creatorCodes').purchase(guildOf(), promo, order, { plans: webStore.plusPlans() }),
 };
 
+/**
+ * „Powiadomienia” from Hammer AI (src/features/pingsdm.js): the list by DM to every member with a role (slowly, once per
+ * person) and a card with the „Wybierz powiadomienia” button on a channel.
+ */
+const panelPings = {
+  roles: async () => (guildOf() ? require('./pingsdm').roles(guildOf()) : []),
+  channels: () => (guildOf() ? require('./pingsdm').channels(guildOf()) : []),
+  findRole: (wanted) => (guildOf() ? require('./pingsdm').findRole(guildOf(), wanted) : null),
+  findChannel: (wanted) => (guildOf() ? require('./pingsdm').findChannel(guildOf(), wanted) : null),
+  preview: async (wanted, opts) => (guildOf() ? require('./pingsdm').preview(guildOf(), wanted, opts) : null),
+  status: () => (guildOf() ? require('./pingsdm').status(guildOf()) : null),
+  start: (fields) => require('./pingsdm').start(needGuild(), fields),
+  stop: () => require('./pingsdm').stop(needGuild()),
+  post: (fields) => require('./pingsdm').post(needGuild(), fields),
+};
+
 /** The opened ticket: the "paid on the website" notice, then instant delivery – like an order paid with store balance. */
 async function onOrderPlaced({ guild, channel, ticket }) {
   if (!channel || ticket?.order?.paidWith !== 'website') return;
@@ -1018,7 +1034,7 @@ function start(c) {
       console.warn('💾 Nie udało się zapisać bazy strony przy zamykaniu:', err.message);
     }
   });
-  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded });
+  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded });
   server.on('error', (err) => {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
     server = null;
@@ -1061,5 +1077,5 @@ hooks.on('inviteDelete', (invite) => {
 module.exports = {
   catalog, featuredServers, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, tooYoung, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
   deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, panelProfiles, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
-  panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelPartners, panelCreators, seasonChanged, seasonDiscord, bugReport, galleryAdded,
+  panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelPartners, panelCreators, panelPings, seasonChanged, seasonDiscord, bugReport, galleryAdded,
 };

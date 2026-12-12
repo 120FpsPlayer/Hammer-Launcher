@@ -117,6 +117,9 @@ let hooks = {
   // for the panel's picker, resolve(nick | id) → { id, name, onServer } | { error }, details(promo, change) and
   // purchase(promo, order) → a DM to the creator, true when it was delivered.
   creators: { search: async () => [], resolve: async (value) => (/^\d{17,20}$/.test(String(value ?? '').trim()) ? { id: String(value).trim(), name: null, onServer: false } : { error: 'Bot nie jest połączony z Discordem – wklej ID konta twórcy.' }), details: async () => false, purchase: async () => false },
+  // „Powiadomienia” from Hammer AI (src/features/website.js panelPings → src/features/pingsdm.js): the notification
+  // list by DM to a role, a card with the „Wybierz powiadomienia” button on a channel.
+  pings: { roles: async () => [], channels: () => [], findRole: () => null, findChannel: () => null, preview: async () => null, status: () => null, start: notConnected, stop: notConnected, post: notConnected },
   // Player profiles and the screenshot contest (src/features/profiles.js): changed(discordIds) – links changed, the 💎
   // Hammer+ role follows; prize({ mc, name, days, discordId, contest, place }) → { codeId, codeDays, from, exp, dm }.
   profiles: { changed: async () => null, prize: notConnected },
@@ -892,7 +895,7 @@ async function handle(req, res) {
     return admin.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk,
       level: (id) => hooks.level(id), announce: (a) => hooks.announce(a), log: (t) => (activity.record(t, { source: 'panel', req }), hooks.log(t)),
-      plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, partners: hooks.partners, creators: hooks.creators,
+      plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, partners: hooks.partners, creators: hooks.creators, pings: hooks.pings,
       publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,
@@ -904,7 +907,7 @@ async function handle(req, res) {
     return agentPanel.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk, headers: HEADERS,
       level: (id) => hooks.level(id), log: (t) => (activity.record(t, { source: 'agent', req }), hooks.log(t)), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
-      featured: hooks.featuredAdmin, partners: hooks.partners,
+      featured: hooks.featuredAdmin, partners: hooks.partners, pings: hooks.pings,
     });
   }
   // Player profiles and the screenshot contest (src/web/profiles.js, src/web/contests.js) – Hammer Launcher's own site.

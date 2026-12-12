@@ -162,7 +162,14 @@ AI panel („Jarvis”) begins with nothing else.
   every notification role at once, none ticked for a newcomer; only a verified member of that server, only notification
   roles; closed DMs → the list `sr:pick` stays on the verified card – the owner's wish, 12 December) or the buttons in
   #role (`src/features/selfroles.js`); the bot makes the role
-  when it starts on a server built before and redraws the #role card once (`ensurePartnerPing`). The /pomoc FAQ (and the Discord FAQ after
+  when it starts on a server built before and redraws the #role card once (`ensurePartnerPing`). **From Hammer AI**
+  (the owner, 12 December: „wyślij ten panel z rolami każdemu z rolą CZŁONEK na pv / albo przycisk, aby każdy mógł
+  wybrać”): `powiadomienia_na_priv` sends that list by DM to every verified member with a role („CZŁONEK” / "" = the
+  verified role) – one DM every ~3 s, **once per person** (who got it after verifying counts; `ponownie` sends again),
+  closed DMs counted, Discord's „too fast” (40003) waited out, then paused; it goes on after a restart and can be
+  stopped; the log channel gets the start and the result (`src/features/pingsdm.js`, admin `pings/dm`, owner only);
+  `panel_powiadomien` posts a card with one „Wybierz powiadomienia” button on any channel – a click opens the member's
+  own private list with their pings ticked (`sr:open` → `sr:mine`, admin `pings/panel`). The /pomoc FAQ (and the Discord FAQ after
   /zbuduj) tells what to do when the browser or Windows Defender blocks the installer's download.
   **Screenshots, links and invites in tickets – only there, for everyone in the ticket** (`src/tickets/automod.js`):
   the ticket's people have AttachFiles and EmbedLinks, the chat filter never checks links in a ticket, and AutoMod

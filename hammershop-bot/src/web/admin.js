@@ -49,6 +49,12 @@
  *                                #📢 ogłoszenia, no ping
  *   PUT    partners/<id>         the same fields (logo: a new token, null to take it off, left out to keep it)
  *   DELETE partners/<id>[?announce=1]  ends it: the channel, the featured server, the logo; announce – a goodbye card
+ *   GET    pings                 (owner) → „Powiadomienia” (src/features/pingsdm.js): { roles, channels, job }
+ *   POST   pings/dm              (owner) { role (id or name, "" = the verified role), again?, text? } → { job } – the
+ *                                notification list by DM to every verified member with the role, slowly, once each
+ *   POST   pings/dm/stop         (owner) → { job }
+ *   POST   pings/panel           (owner) { channel (id or name), text? } → { url, channelId, channelName } – a card with
+ *                                the „Wybierz powiadomienia” button (a click opens the member's own private list)
  *   GET    codes                 → „Kody” (Hammer Launcher's site – src/web/codes.js): { promos, items, plans, currency,
  *                                unlocks, emotes, canPromo }
  *   POST   codes/promos          (owner – it is money) { code, kind: 'promo' | 'creator', discountType: 'amount' | 'percent',
@@ -539,6 +545,10 @@ async function api(req, res, url, h) {
       if (h.limited(req, 'code-members', 90)) return h.fail(res, 429, 'Za dużo wyszukiwań naraz – odczekaj chwilę.');
       return h.send(res, 200, { members: await h.creators.search(url.searchParams.get('q') ?? '') }, { 'cache-control': 'no-store' });
     }
+    if (route === 'pings') {
+      ownerOnly();
+      return h.send(res, 200, { roles: await h.pings.roles(), channels: h.pings.channels(), job: h.pings.status() }, { 'cache-control': 'no-store' });
+    }
     if (route === 'community') return h.send(res, 200, communityJson(url));
     if (route === 'contests' && profile.launcher) return h.send(res, 200, contestsJson());
     // „Dziennik zmian” (src/web/activity.js): what changed since the page's revision – the panel and Hammer AI poll it
@@ -882,6 +892,28 @@ async function api(req, res, url, h) {
       store.updateAnnouncement(item.id, { deletedAt: Date.now(), deletedBy: user.id });
       await log(`🗑️ Usunięto ogłoszenie z Discorda: **${item.title}**${removed ? '' : ' (wiadomości już tam nie było)'}`);
       return h.send(res, 200, { item: announcementRow(store.getAnnouncement(item.id)), gone: !removed });
+    }
+  }
+
+  // ── „Powiadomienia”: the notification list by DM to a role, the „Wybierz powiadomienia” card on a channel ──
+  if (head === 'pings') {
+    ownerOnly();
+    if (method === 'POST' && arg === 'dm') {
+      if (h.limited(req, 'pings-dm', 4)) return h.fail(res, 429, 'Za dużo prób naraz – odczekaj minutę.');
+      const job = await h.pings.start({ role: line(body?.role, 100), again: body?.again === true, text: block(body?.text, 500), by: user.id });
+      await log(`🔔 Lista „Powiadomienia” na priv dla roli **${job.roleName}** – do ${job.total} ${job.total === 1 ? 'osoby' : 'osób'}${job.again ? ' (także do tych, którzy już ją dostali)' : ''}`);
+      return h.send(res, 200, { job });
+    }
+    if (method === 'POST' && arg === 'dm/stop') {
+      const job = h.pings.stop();
+      await log('🔔 Zatrzymano wysyłkę listy „Powiadomienia” na priv');
+      return h.send(res, 200, { job });
+    }
+    if (method === 'POST' && arg === 'panel') {
+      if (h.limited(req, 'pings-panel', 6)) return h.fail(res, 429, 'Za dużo prób naraz – odczekaj minutę.');
+      const posted = await h.pings.post({ channel: line(body?.channel, 100), text: block(body?.text, 500) });
+      await log(`🔔 Przycisk „Wybierz powiadomienia” na kanale <#${posted.channelId}>${posted.url ? ` – ${posted.url}` : ''}`);
+      return h.send(res, 200, posted);
     }
   }
 
