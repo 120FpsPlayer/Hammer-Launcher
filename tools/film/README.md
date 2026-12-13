@@ -776,3 +776,262 @@ notifications 837, the recap 864 / 891 / 918, the build 945, the end card 972 wi
 loop 1158. The chime (the real `notify.ogg`) rings at 0, 216 and 974; the real click at 486, 540, 783 and 810.
 The flashes on the hits (27, 108, 216 and the end card at 972, the strongest) are mint (`#c8ffd8` / `#d0ffe0`) – no
 pure white frame on a phone.
+
+# TikTok #14 – „ZMIEŃ NIEBO” (Hammer Client: the module „Niebo” – 24 own skies – and „Efekty na niebie”)
+Brief: `briefs/tiktok-14.md` (+ `briefs/tiktok-14-15-common.md`). 12 bars of 116 frames (124.14 BPM, melodic techno /
+synthwave) = 1392 frames = 23.2 s. Frame 0 is the cover: the black hole over the stone peak with a player on it, seen
+from behind, „ZMIEŃ / NIEBO” and the plate „24 NIEBA W MINECRAFCIE”. The headline whips away and the game's own sky is
+there („ZWYKŁE NIEBO? 🥱”, a thin little tune as if from a small speaker), a riser, eight frames of silence, and on beat
+3 the black hole opens in the same picture („ZMIEŃ JE!”, the tag „08/24 CZARNA DZIURA 👑 HAMMER+”). Bar 1: the same
+camera move goes on and the sky switches on every beat – Piekielny ogień, Mgławica, Toksyczne, Neon („24 NIEBA”,
+„klikasz i masz inne”). Bars 2–3: the six free skies, each in its own place („6 ZA DARMO”, „dla każdego, bez Hammer+”:
+Błękit, Zachód słońca, Gwiaździsta noc, Galaktyka, Zorza polarna, Piekielny ogień). Bars 4–5: eight Hammer+ skies, one
+per beat („JESZCZE 18” + the chip: Kosmos, Zaćmienie, Mgławica, Krwawy księżyc, Obca planeta, Ametyst, Neon, Retro),
+then the second riser and silence. Bar 6, the slow bar: „CZARNA / DZIURA” from behind the player on the peak. Bar 7:
+„EFEKTY NA NIEBIE” („nad zwykłym niebem gry”): „TĘCZA PO DESZCZU” (ZA DARMO, two beats), „DESZCZ METEORÓW” and „ZORZA
+NOCĄ” (👑 HAMMER+, a beat each). Bar 8: „WYBIERASZ W GRZE” – the real page „Niebo” of the panel as a floating window,
+three real clicks on the beats, the key cap „PRAWY SHIFT” and „→ Świat → Niebo”. Bar 9: eight more skies on the 8ths
+(Złota godzina, Świt, Pastele, Lodowe, Burza, Głębia oceanu, Tęcza, Wiśniowe) under „WIDZISZ JE / TYLKO TY” – the
+module's own words. Bars 10–11: the end card („ZMIEŃ NIEBO”, „HAMMER CLIENT / W HAMMER LAUNCHERZE”, hammerclient.com,
+„POBIERZ ZA DARMO”, the voxel hammer); the last half second winds back into frame 0 (a seamless loop). All 24 skies are
+in the film, each with its number of 24 and its name from the game; every Hammer+ sky and effect carries the „👑 HAMMER+”
+chip, the free ones „ZA DARMO”. No prices, counts beyond 24 / 6 / 18, FPS numbers, versions or nicks in the picture.
+
+```
+render/film14.js, film14.html  THE FILM. Own helpers: orbits() (thin tilted orbit lines with a travelling body), dust()
+                               (three depths of drifting dust), twinkles() / glint() (four-point stars), nameBlock()
+                               + skyTag() (NN/24, the name in the sky's own colours on one or two lines, „ZA DARMO” or
+                               the Hammer+ chip), grade() (the land takes a little of the sky's colour, soft-light),
+                               skyDress(), headline() (the cover's words – frame 0 and the loop), keyCap(), pointer(),
+                               the floating panel window (engine makeWindow), the end card with the engine's hammer
+audio14.py                     the soundtrack (melodic techno / synthwave in A minor, Am Am F G | Am Em F G | Am F/G Am
+                               Am: a rolling 16th analog bass that jumps octaves under an opening filter, shimmering
+                               pads, a gated-reverb snare, a plucked lead with ping-pong echoes, bells on the slow bar
+                               and the end card; a riser, eight frames of real silence and a deep sub hit with a
+                               reversed cymbal before each black hole; glassy twinkles on every sky switch, clicks on
+                               the panel's clicks, a reversed cymbal into the loop) → work/audio/track14.wav
+mc14.py                        the game driver on display :95 (XTest keys / mouse, server commands through the
+                               console, the 15 fps lossless grab; `play()` with yaw / pitch rates for camera moves)
+skies14.py                     picking a sky in the real panel (Right Shift → tab „Świat” → the gear of „Niebo” → the
+                               tile); panel_open() wants the orange „Edytuj HUD” button AND the panel's dark body,
+                               pause_open() knows the game's pause menu, close() presses Esc only while one of them
+                               is really on the screen
+takes14.py                     the takes: session A (the hook group + the night / space skies + the hero), session B
+                               (the day skies), session C (the effects, the sunset, the eclipse, the panel), session
+                               D (the night effects again without the game's clouds, the panel once more)
+blur14.py                      blurs the second sentence of the panel's note line in every frame of the panel take
+                               (it names a shader mod – no other names in a film); the first sentence stays
+session14.sh                   one game session under the shared lock: the world server (server14.sh, port 25605),
+                               the settings (cfg14.py), Minecraft 1.21.11 + Hammer Client through the launcher's own
+                               services with Hammer+ reported active (run-plus14.js, `--clock=0.05`), the takes, stop
+xvfb14.sh                      the virtual screen :95 (1080×1920) – started OUTSIDE the lock
+cfg14.py                       options.txt + hammerclient.json for a session (which sky / effects are on at start, FOV
+                               70, render distance 14, no HUD modules, panel animations off for the picking,
+                               `clouds=false` for the night effects)
+server14.sh, gen14.sh, loc14.sh  Mojang's 1.21.11 server with seed 14122026 (offline mode, port 25605), pre-generating
+                               x 0…1200, z −900…300, `locate` helpers
+scout14.py, horizon14.py, vantage14.py  the height map from the region files, the skyline seen from a point, the search
+                               for vantage points with a low skyline towards a direction
+ctl14.py, ctl.sh               a kept-open session for trying things by hand (the probes)
+mc-convert14.sh, convq14.sh    5 grabs averaged into one 60 fps frame → takes/clips/<take>/; the queue that converts a
+                               finished take and deletes its raw grab while the session goes on
+run14.js, run-plus14.js        live/run.js and live/run-plus.js with this film's display, port and instance
+```
+
+## The recordings of #14
+* Minecraft 1.21.11 + Hammer Client 2.8.1 (the instance of `live/`), software OpenGL, on our own server world (seed
+  14122026). The skies are drawn with the real time (`SkyRenderer` reads `System.nanoTime()`), so the WHOLE game runs on
+  a 20× slower clock (libfaketime, `CLOCK=0.05`) and the screen is grabbed 15 times a real second = 300 grabs per game
+  second; five grabs make one film frame (60 fps with natural motion blur). The game draws about 12 frames a real
+  second at 1080×1920 and render distance 14. A take's frame for its game time t: 3.6 + 60 t (the grab starts 1.2 real
+  seconds early).
+* A sky is never set in a file while the game runs (`hammerclient.json` is read at the start only): every sky of the
+  film was picked in the real panel by `skies14.pick()`, exactly as a player does it.
+* Places (found with scout14.py / vantage14.py on the height map): **ST2** (600.5, 250, −420.5), the stone spires – the
+  hook group and Piekielny ogień; **SAD** (980.5, 134, −279.5), a snowy saddle – most skies; **E1** (720.5, 177, −259.5)
+  looking east – Świt; **W2** (900.5, 151, −499.5) looking west – Zachód słońca; the summit (607.5, 255, −391.5) – the
+  player in creative, third person (`camera_distance` 14), the camera behind them: the cover, the slow bar, the end card.
+  Spectator flights at half the usual speed (`wheel(-5)`), a slow turn and tilt in every take; night skies at time
+  12700, day skies at 6000. The body of every sky is in the picture: the camera looks where `Skies` draws it (black
+  hole yaw 20° / 32° up, galaxy core −40° / 26°, eclipse −30° / 42°, retro sun 0° / 7°, …).
+* The hook group (`hook-off`, `hook-sky_blackhole`, `-hellfire`, `-nebula`, `-toxic`, `-neon`): ONE camera move
+  (yaw 26° − 3.2°/s, pitch −7° − 1.3°/s from film frame 12, no flight), recorded once per sky from its own second of
+  the move (`HOOK_T0` in film14.js: 0, 0.55, 1.55, 2.05, 2.5, 3.0 s) – so the land runs on through the switches and only
+  the sky changes. `hook-off` is the game's own sky: the module „Niebo” is off in session A's settings.
+* `sky-<id>` – one take per sky (0.8–1.6 game seconds, flying forward); `hero` – 3.7 s behind the player (yaw −3.6°/s);
+  `panel3` – the page „Niebo” with three clicks one beat apart (Zachód słońca, Kosmos, Zorza polarna – the sky behind
+  the panel changes in the take's frames 35, 64 and 93; the fourth column would sit under the app's buttons on a
+  phone); `fx-rainbow` (time 9000: rain, then clear – the arc fades in over eight seconds, opposite the afternoon sun),
+  `fx-meteors2` (5 s at time 18000 with „Deszcz meteorów”; the film uses frames 174–202: one streak leaves to the
+  right, the next one crosses the middle) and `fx-aurora2` („Zorza polarna nocą”: „Zawsze”) – all three with „Niebo”
+  switched OFF: the effects are filmed over the game's own sky. The two night takes were shot with the game's own
+  clouds off (`clouds=false`): behind the dark cloud layer the meteors and the aurora were murky.
+* The film crops the panel to the page „Niebo” (`PANEL_CROP`) – the sidebar with the client's version is not in the
+  picture – and `blur14.py` blurs the note's sentence about a shader mod. No HUD, chat or nick anywhere (F1, a
+  third-person view of one's own player has no name tag).
+* Two things that cost a session: (1) the first panel check looked only for orange pixels where the „Edytuj HUD”
+  button is – the sunset sky is orange there too, so one Esc too many opened the game's pause menu and the next takes
+  recorded it; the check now also wants the panel's dark body and knows the pause menu. (2) The game's loading overlay
+  fades on the slowed clock (20–30 real seconds after joining): the first take of a session waits for it (`sleep(30)`).
+
+## What is real and what is drawn in #14
+Real: every sky, the land under it, the camera moves, the player on the peak, the black hole, the rainbow after the
+rain, the meteors and the aurora over the game's own sky, the panel's page „Niebo” with its tiles, its highlight and
+the three clicks. Drawn: the type, the tags, the chips, the orbit lines, glints and dust, rings of light on the
+switches, the soft colour grade of the land, the pointer over the window, the key cap, the end card and its hammer.
+Checked in the code: 24 skies and the first six free (`Skies.IDS`, `Skies.FREE = 6`, `SkyModule`: `sky.premiumFrom =
+Skies.FREE`); the names are the game's own (`pl_pl.json` `hammerclient.option.sky_*`) and the numbers NN/24 are the
+order of `Skies.IDS` = the order of the tiles; „Widzisz je tylko Ty” is the module's description; „Efekty na niebie”
+(`World.SkyEffects`): „Tęcza po deszczu” is a free switch, the meteor shower (`meteors.premiumFrom = METEORS_SHOWER`)
+and the aurora (`aurora.premiumFrom = AURORA_COLD`) are Hammer+ („Deszcz meteorów i zorza z Hammer+”); the effects are
+drawn over the game's own sky and the day skies (`Skies.effects` only when `!sky || Skies.cloudy(sky)`), so the film
+shows them over the game's own sky and says „nad zwykłym niebem gry”, never „over every sky”; the sky is set in the
+game (panel under Right Shift → tab „Świat” → Niebo), never in the launcher – the film says „WYBIERASZ W GRZE”. One
+click on a tile switches the sky (seen live), so „klikasz i masz inne”; the film does not say „jednym kliknięciem z
+gry”, because the way there is Right Shift, the tab and the gear.
+
+## Render and mix #14
+```
+python3 audio14.py && python3 audio-check.py work/audio/track14.wav 1.933333
+node render.js --film=14                        # all 1392 frames (≈4 min, 3 workers); --frames=… / --every=15 → work/stills14
+./review.sh work/frames14 1392 work/review14    # look at work/review14/sheet-*.jpg
+CRF=19 ./build.sh hammer-launcher-tiktok-14 work/frames14 work/audio/track14.wav "Zmień niebo"   # 33.7 MB (CRF 18: 42 MB)
+node render.js --film=14 --cover && python3 cover-check.py hammer-launcher-tiktok-14 work/cover14.png
+python3 phone-sheet.py out/telefon14.jpg work/frames14/f00000.jpg …
+python3 blur14.py panel3                        # once, after a new panel take
+```
+The track: −14.0 LUFS integrated, LRA 2.0 LU, true peak −2.4 dBFS (the file with AAC: −14.1 LUFS, −2.7 dBFS).
+Run render.js without a `DISPLAY` of a closed X server (Chromium then fails to make a WebGL context).
+The grid constants of `render/film14.js` and `audio14.py` must match: BEAT = 29 frames, BAR = 116, TOTAL = 1392; the
+cover lets go at 12, the black hole 58 (silence 50–57), the switch run 116 / 145 / 174 / 203, the free six 232 / 290 /
+319 / 348 / 406 / 435, the Hammer+ eight 464 … 667 (a beat each), the slow bar 696 (silence 688–695), the effects 812 /
+870 / 899, the panel 928 with its clicks 957 / 986 / 1015 (`PANEL_OFF`: the take's first click = film frame 957), the
+eighths 1044 + 14.5 k, the end card 1160 with its lines 1189 / 1218 / 1247, the loop 1362.
+On a tall phone the app's buttons start at y ≈ 780 on the right: the words of the slow bar end above them („DZIURA” at
+y 786) and the yawning face of the hook sits left of them (x 644). Only the cover's „NIEBO” reaches under the first
+button – the cover is built for the 3:4 tile of the profile grid and stays 0.2 s in the film.
+The flashes on the hits (58, 696 and the end card at 1160) are warm gold (`#ffd9a0`) – no pure white frame on a phone.
+The cover is frame 0 of the film (`coverMs: 0`); `renderCover()` renders that frame.
+
+# TikTok #15 – „GITARA W MINECRAFCIE?!” (Hammer Client's emotes with props and effects, the emote wheel)
+Brief: `briefs/tiktok-15.md` (+ `briefs/tiktok-14-15-common.md`). 16 bars of 84 frames (BEAT = 21 frames, 171.43 BPM,
+pop-punk made in code) = 1344 frames = 22.4 s. Frame 0 is the cover: the character mid-strum with the guitar, notes in
+the air, the comic headline „GITARA / W MINECRAFCIE?!” with „EMOTKI · HAMMER CLIENT” in a yellow burst. On the hit
+(frame 21) the headline flies off: „TAK. / Z PRAWDZIWĄ GITARĄ.” Bars 1–4, one emote a bar with its exact name big and
+its effect small: GITARA („lecą z niej nuty”), BOKS („w rękawicach”, a punch on every beat, „ŁUP!”), RADOŚĆ („iskry i
+konfetti”), TANIEC („nuty i światła”, at night, drawn spotlights). Bars 5–6, half a bar each: PŁACZ, ROBOT, KURCZAK,
+HMM…. Bar 7: a run on the 8ths – Dab, Floss, Zombie, Salut, T-pose, Pajacyki, Kopniak, Beka. Bars 8–9: „KOŁO EMOTEK” –
+the real wheel in a comic panel: H on frame 672, the next page (E) on 714, the pointer goes to „Gitara” on 756, the
+click on 798 → „I GRASZ!”. Bar 10: the three free ones in speech bubbles on beats 1–3 („TAK!”, „NIE!”, „NIE WIEM…”,
+each with „ZA DARMO”), beat 4 and bar 11: „3 EMOTKI ZA DARMO” over the three panels (their names on the panels' top
+edges), on beat 3 „RESZTA 👑 HAMMER+” and four Hammer+ emotes playing in small panels. Bar 12: the build – „INNI GRACZE / HAMMER CLIENT / TEŻ JE WIDZĄ”. Bars
+13–15: the end card („ZAGRAJ TO! · EMOTKI W HAMMER CLIENT · HAMMER LAUNCHER · hammerclient.com · POBIERZ ZA DARMO”, the
+guitar take in a panel); the last half second (from frame 1314) winds back into frame 0.
+Every Hammer+ emote on screen carries the „👑 HAMMER+” chip; the three free ones never do. No prices, counts of players,
+FPS numbers or versions in the picture. All text stays in y 230–1230 (below y 780 inside x 130–810); under that only
+pictures.
+
+```
+render/film15.js, film15.html   THE FILM. New, all drawn on the 2D canvas: comic lettering (`comic`: Montserrat 900
+                                leaning forward, every letter a little off the line, ink outline, hard block shadow,
+                                the font's own kerning), bursts (`burst`), halftone dots (`halftone`), narration boxes
+                                (`box`), speech bubbles (`bubble`), comic panels with a gutter and a hard shadow
+                                (`panel`), focus lines on the hits (`actionLines`), the sun-ray poster background
+                                (`sunburst`), stage spotlights (`spotlights`, screen blend), the gold Hammer+ chip,
+                                a key cap, the mouse pointer. Finishing: the engine's shader (whip cuts, zoom punches,
+                                a warm yellow flash – never white)
+render/timeline15.json          per clip: the first frame used (`from`), the row the 1080×1920 picture is cut from
+                                (`y0`), the crops of the small panels (`tri`, `thumb`, `panel`), the pointer's path
+audio15.py                      the soundtrack (pop-punk / garage rock in E, E5 | B5 | C#5 | A5: two Karplus–Strong
+                                rhythm guitars hard left / right through a waveshaper and a cabinet-like filter, a
+                                lead guitar in octaves, a picked bass, a live-sounding kit, claps in the breakdown;
+                                glove thuds, a party popper, a robot blip, a chicken-like squeak from a filtered saw,
+                                key and wheel clicks) → work/audio/track15.wav
+mc15.py                         the game driver (XTest keys / mouse, chat commands, the 12 fps grab; `wheel_open`,
+                                `camera` = Hammer Client's Freelook from the front of the player)
+takes15.py                      the emote takes (table `TAKES`: emote, seconds, camera distance, yaw, pitch, drift,
+                                time of day); wheel15.py – the take of the emote wheel
+session15.sh, chain15e.sh       one game session under the shared lock (flock -o) / the sessions in a row
+post15.sh, convert15.py         raw grab → takes/clips/<take>/0001.jpg … (N grabs averaged per frame, N may be a
+                                fraction), then the raw grab is deleted
+xvfb15.sh                       the virtual screen :96 (1080×2400 for the emotes, 1920×1080 for the wheel) – started
+                                outside the lock
+cfg15.py, world15.py            options.txt + hammerclient.json (no HUD, Freelook as a toggle, emotes on, FOV 50,
+                                sensitivity 0) and the save Film15: a copy of Film11 with the data pack film15
+datapack15/stage.mcfunction     the little wooden stage (planks, a truss with banners and lanterns, „speakers”)
+run15.js, run-plus15.js         live/run.js and live/run-plus.js with this folder's paths (Hammer+ reported active,
+                                no cosmetics; `--clock=0.04` = the slowed clock)
+scout15.py                      the first look at normal speed (places, distances, the wheel)
+```
+
+## How the footage of #15 was recorded
+* Minecraft 1.21.8 + Hammer Client (the instance of `live/`), started through the launcher's own services with Hammer+
+  reported active (the 21 Hammer+ emotes play), singleplayer world Film15. In a world of one's own nothing is sent
+  (`Game.alone`), so the emotes play without any website stand-in – no mock and no server were needed.
+* **Which clock:** the emote pose and the prop follow the real clock (`Emotes.poseOf`, `CosmeticsLayer`), the effects
+  are spawned once per game tick from the emote's time (`FabricPlatform.trails` → `EmoteEffects.tick`). `/tick rate`
+  would slow the particles but not the pose, so the **whole game clock is slowed** (libfaketime ×0.04, as in #5 / #10):
+  pose, prop and particles stay in step. The screen is grabbed at 12 fps = 300 grabs per game second.
+* **Retiming to the beat:** `convert15.py` averages N grabs per film frame, N may be a fraction. N = 5 is real speed.
+  „Gitara” strums 3.4 times a second → N = 4.2017 (0.84× speed): one strum = 21 frames = one beat. „Boks” lands 2.6
+  punches a second → N = 5.494 (1.1×): one punch per beat, the clip starts on a punch (`skip=73.2`). All others N = 5.
+* The window is 1080×2400 (taller than the film): the player's eyes are always in its middle, and the film cuts its
+  1080×1920 picture from the row `y0` (timeline15.json) – head under the words, hands and prop above y ≈ 1400.
+* A take (`takes15.py`): F1, creative mode, the stage built by the data pack (then `clear @s` and
+  `kill @e[type=item]` – the banners of the stage before drop as items when it is rebuilt), the time of day, the camera
+  distance (`attribute … camera_distance`), Freelook to the front (yaw + = toward the player's left hand, pitch − = from
+  below), the emote picked on the real wheel (H, E for the page, the slice's number key), then the grab runs while the
+  camera drifts. „Gitara” turns the body to the player's left: the guitar's face shows from yaw ≈ +26 … +56 (from −24 it
+  is edge-on, hidden by the arm). Takes at night („Taniec”, „Zombie”) are filmed last: the dance's coloured dust hangs
+  in the air for a moment, so „Zombie” (no effect of its own) starts at clip frame 50, when the air is clear.
+* The wheel (`wheel15.py`, 1920×1080 so Hammer Client's interface is at scale 2, the slowed clock): H at 0.3 s, E at
+  1.0 s, the pointer glides to slice 6 of page 2 („Gitara”) at 1.7 s, the click at 2.4 s – 42 film frames apart. The
+  grab has no pointer; the film draws one along the take's own mouse path.
+
+## What is real and what is drawn in #15
+* Real: every game picture – the character, the emote moves, the guitar and the gloves, the notes, sparks, confetti,
+  tears, letters, the emote wheel with its pages and figures, the stage (built in the game with commands).
+* Drawn in film15.js: all lettering, bursts, bubbles, boxes, dots, panels and their frames, the key cap, the mouse
+  pointer, the spotlight beams over the night shots, the sun-ray backgrounds, the end card; the colour look of the game
+  picture (a little brighter, more contrast and saturation, a warm wash) and the finishing shader.
+* The sound words („ŁUP!”, „HURRA!”, „BUUU…”, „BIP-BOP”, „KO-KO!”) are comic lettering, not the game's.
+
+## The grid (frames) – the same numbers in `render/film15.js` and `audio15.py`
+```
+BEAT 21 · BAR 84 · TOTAL 1344 · HOOK_HIT 21
+S: hook 0 · guitar 84 · boxing 168 · cheer 252 · dance 336 · cry 420 · robot 462 · chicken 504 · think 546 ·
+   run 588 (a cut every 10.5 frames) · wheel 672 · free 840 (861, 882; the three panels 903) · plus 924 (966) ·
+   build 1008 (1029, 1050) · end 1092 · loop 1314
+WHEEL: key 672 · page 714 · hover 756 · pick 798          END_LINES: 1113, 1134, 1155, 1176
+```
+
+## Render and mix #15
+```
+python3 audio15.py                                   # → work/audio/track15.wav
+python3 audio-check.py work/audio/track15.wav 1.4    # LUFS, peak, per-bar levels
+node render.js --film=15                             # DISPLAY unset; → work/frames15 (1344 JPEGs)
+node render.js --film=15 --cover                     # → work/cover15.png (= frame 0)
+CRF=20.7 ./build.sh hammer-launcher-tiktok-15 work/frames15 work/audio/track15.wav "Hammer Client – emotki"   # CRF 18 = 54 MB
+./review.sh work/frames15 1344 work/review15
+python3 cover-check.py hammer-launcher-tiktok-15 work/cover15.png
+python3 phone-sheet.py telefon15.jpg work/frames15/f00000.jpg …
+```
+
+## The finished film (13 December)
+```
+out/hammer-launcher-tiktok-15.mp4   1080×1920, 60 fps, 1344 frames = 22.4 s, H.264 High + AAC 256 kb/s, +faststart, 36.4 MB
+out/cover15.jpg                     frame 0 (quality 92) – send the draft with coverMs: 0
+out/okladka-kontrola15.jpg          the cover in the profile grid (3:4) and under the phone's interface
+out/telefon15.jpg                   8 key frames under the phone's interface (frames 0, 60, 215, 300, 780, 975, 1065, 1250)
+out/review15-1.jpg … -4.jpg         contact sheets, a frame every 0.25 s
+out/caption15.txt                   the caption
+```
+* Sound in the mp4 (after AAC): −14.1 LUFS integrated, LRA 3.3 LU, true peak −4.1 dBTP, no clipped samples.
+* Clips used (takes/clips, 1080×2400, the wheel 1080×1080): guitar-a (hook, loop, end card; yaw 26 → 44), guitar-b (bar
+  1 and after the wheel's click; a shorter take of 114 frames – enough for both), boxing, cheer, dance (also the build),
+  cry, robot, chicken, think, dab, floss, zombie, salute, tpose, jacks, kick, laugh, nod, headshake, shrug, wheel.
+* What the footage did not give: the feathers of „Kurczak” (`white_ash`) are too small to see at this distance – the
+  film says „macha skrzydełkami” and shows the move only. The letters of „Hmm…” and the tears of „Płacz” are real but
+  small; the notes over „Taniec” pass partly behind the title (the coloured dust is what reads).
+* Nothing was uploaded or published; the repository was not touched.
+
