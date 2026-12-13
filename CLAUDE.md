@@ -11,8 +11,8 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.9** with **Hammer Client 2.8.1**,
-  waiting for the next version: **„Tryb laptopa” – off means off** (the owner, 11 and again 12 December: „jak go
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.10**, nothing new in it yet;
+  **1.0.9 is published** – 13 December, 10:35 UTC, with **Hammer Client 2.8.1**: **„Tryb laptopa” – off means off** (the owner, 11 and again 12 December: „jak go
   wyłączam to ciągle działa … jak wyłączę w launcherze to ma nie działać”). A running game with Hammer Client takes
   the switch at once: the launcher writes an order `options: { id, set }` into that game's
   `hammerclient-launcher.json` (`services.orderToGame`, `hammerclient.orderOf`) and Hammer Client 2.8.1 sets the game's
@@ -49,9 +49,13 @@ AI panel („Jarvis”) begins with nothing else.
   launcher's „Niebo w grze” card was removed again (no `worldSky`, no `world` in `hammerclient-launcher.json`); do not
   bring sky or weather back to the launcher. 1.0.7 – 12 December, 14:38 UTC, the d148b3e build with Hammer Client 2.7.2, everything
   below included; 1.0.6 – the night of 11/12 December, Hammer Client 2.7.1; 1.0.5 (11 December, Hammer Client 2.7.0)
-  was also sent to Microsoft as a Defender false positive. The live version is in
+  was also sent to Microsoft as a Defender false positive, and 1.0.9 too (13 December: a player's Defender showed a
+  Trojan right after install and removed `Hammer Launcher.exe`; the player's fix is Zabezpieczenia Windows → Historia
+  ochrony → Zezwól na urządzeniu, folder exclusions for `%LOCALAPPDATA%\Programs\Hammer Launcher` and
+  `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
+  as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 1.0.9 is published move the branch to 1.0.10,
+  the CI log of the build it came from. The owner publishes himself; once 1.0.10 is published move the branch to 1.0.11,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
