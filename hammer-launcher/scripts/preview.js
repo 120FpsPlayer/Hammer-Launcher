@@ -1470,9 +1470,12 @@ async function main() {
   await confirm();
   await count('.server-row', 4);
   await page.locator('.page-head .btn.primary').click();
-  await page.locator('.modal input').nth(1).fill('nowy.example.com:25570');
+  // A window puts the cursor in its first field 30 ms after it opens: typing before that would land in „Nazwa”.
+  await page.waitForSelector('.modal input:focus');
+  await page.locator('.modal .field .row input').fill('nowy.example.com:25570'); // the address field itself (it stands beside „Sprawdź”)
   await confirm();
   await count('.server-row', 5);
+  await count('.server-row small:has-text("nowy.example.com:25570")', 1); // the new server kept its address
   await page.locator('button[title="Odśwież status"]').click();
   await count('.server-row', 5);
 
