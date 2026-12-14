@@ -33,6 +33,19 @@ class NewFeaturesTest {
     }
 
     @Test
+    void streamerModeNeverPrintsTheHiddenNickOnHammersOwnScreens() {
+        // the „Twoja sesja” card: the nick – or, while it is hidden, the name picked for the stream, else no name at all
+        assertEquals("Steve", StreamerMode.ownName("Steve", false, ""));
+        assertEquals("Steve", StreamerMode.ownName(" Steve ", false, "Kowal"), "the picked name counts only while the nick is hidden");
+        assertEquals("Kowal", StreamerMode.ownName("Steve", true, " Kowal "));
+        assertEquals("", StreamerMode.ownName("Steve", true, ""), "nothing picked: no name");
+        assertEquals("", StreamerMode.ownName("Steve", true, "   "));
+        assertEquals("", StreamerMode.ownName("Steve", true, null));
+        assertEquals("", StreamerMode.ownName(null, false, null));
+        for (String alias : new String[] {"", "Kowal", null}) assertFalse(StreamerMode.ownName("Steve", true, alias).contains("Steve"), "never the nick");
+    }
+
+    @Test
     void soundsGoToTheirSlider() {
         assertEquals(Sounds.STEPS, Sounds.kind("block.stone.step", "block"));
         assertEquals(Sounds.EXPLOSIONS, Sounds.kind("entity.generic.explode", "block"));

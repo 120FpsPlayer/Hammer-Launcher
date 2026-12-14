@@ -124,6 +124,7 @@ public final class MoreHuds {
     /** The item in your hand: how many of it you carry, or how much of the tool is left. */
     public static final class HeldItem extends TextHud {
         private final Setting.Bool total = bool("total_count", true);
+        private final Setting.Bool stacks = bool("count_stacks", true);
         private final Setting.Bool durability = bool("durability", true);
 
         public HeldItem() {
@@ -149,7 +150,9 @@ public final class MoreHuds {
                 for (Game.Item i : g.inventory()) if (!i.empty() && i.id().equals(hand.id())) sum += i.count();
                 Game.Item off = worn.size() > 5 ? worn.get(5) : Game.Item.EMPTY;
                 if (!off.empty() && off.id().equals(hand.id())) sum += off.count();
-                out.add(line(hud("carried"), String.valueOf(Math.max(sum, hand.count()))));
+                int all = Math.max(sum, hand.count());
+                String inStacks = stacks.on() ? pl.hammershop.client.core.Calc.shortStacks(all) : "";
+                out.add(line(hud("carried"), all + (inStacks.isEmpty() ? "" : " (" + inStacks + ")")));
             }
         }
     }

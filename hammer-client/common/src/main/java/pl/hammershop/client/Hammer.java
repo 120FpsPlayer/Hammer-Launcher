@@ -39,6 +39,11 @@ public final class Hammer {
     private static Config config;
     private static final Input INPUT = new Input();
     private static final Stats STATS = new Stats();
+    private static final pl.hammershop.client.core.Session SESSION = new pl.hammershop.client.core.Session();
+    private static final pl.hammershop.client.core.Afk AFK = new pl.hammershop.client.core.Afk();
+    private static final pl.hammershop.client.core.PhotoMode PHOTO = new pl.hammershop.client.core.PhotoMode();
+    /** The card „Twoja sesja” waits for the main menu (the player just left a world). */
+    private static boolean sessionCardWaits;
     private static String version = "dev";
     private static int ticks;
     private static boolean wasInWorld;
@@ -63,6 +68,7 @@ public final class Hammer {
         Lang.load(p.language());
         Fmt.comma = p.language() != null && p.language().toLowerCase().startsWith("pl");
         Waypoints.load(p.configDir());
+        pl.hammershop.client.core.Todo.load(p.configDir());
         pl.hammershop.client.core.WorldMap.init(p.configDir());
         Modules.init(p);
         Modules.apply(true);
@@ -87,6 +93,19 @@ public final class Hammer {
 
     public static Stats stats() {
         return STATS;
+    }
+
+    /** What the player did since joining this world („Podsumowanie sesji”). */
+    public static pl.hammershop.client.core.Session session() {
+        return SESSION;
+    }
+
+    public static pl.hammershop.client.core.Afk afk() {
+        return AFK;
+    }
+
+    public static pl.hammershop.client.core.PhotoMode photo() {
+        return PHOTO;
     }
 
     public static String version() {
@@ -121,7 +140,14 @@ public final class Hammer {
     private static void tickNow() {
         Game g = platform.game();
         boolean inWorld = g.inWorld();
+        long now = System.currentTimeMillis();
+        if (inWorld) {
+            SESSION.tick(g.worldKey(), g.x(), g.y(), g.z(), g.flying(), now);
+            sessionCardWaits = false;
+        } else SESSION.left(now);
         if (wasInWorld && !inWorld) {
+            // the card „Twoja sesja” shows up on the main menu after a session of a minute or more
+            sessionCardWaits = Modules.summary != null && Modules.summary.enabled() && Modules.summary.onLeave() && SESSION.playedMs(now) >= 60_000;
             STATS.leftWorld();
             pl.hammershop.client.core.WorldMap.flush();
             pl.hammershop.client.core.Footprints.clear();
@@ -156,6 +182,18 @@ public final class Hammer {
         if (platform.keyPressed(Keys.STOPWATCH.id)) STATS.stopwatchPress();
         if (platform.keyPressed(Keys.CHUNKS.id) && inWorld && Modules.chunkBorders != null) switchModule(Modules.chunkBorders);
         if (platform.keyPressed(Keys.STREAMER.id) && Modules.streamer != null) switchModule(Modules.streamer);
+        if (platform.keyPressed(Keys.PHOTO.id) && inWorld && platform.inGameFocus() && Modules.photo != null && Modules.photo.enabled()) open(new pl.hammershop.client.screens.PhotoScreen());
+        if (platform.keyPressed(Keys.SESSION.id) && inWorld && platform.inGameFocus() && Modules.summary != null && Modules.summary.enabled()) open(new pl.hammershop.client.screens.SessionScreen());
+        if (platform.keyPressed(Keys.TODO.id) && inWorld && platform.inGameFocus() && Modules.todo != null && Modules.todo.enabled()) open(new pl.hammershop.client.screens.TodoScreen());
+        if (platform.keyPressed(Keys.TIMER.id) && Modules.timer != null && Modules.timer.enabled()) Modules.timer.press();
+        if (sessionCardWaits && platform.shown() instanceof MainMenuScreen menu) {
+            sessionCardWaits = false;
+            pl.hammershop.client.screens.SessionScreen card = new pl.hammershop.client.screens.SessionScreen();
+            card.parent = menu;
+            open(card);
+        }
+        PHOTO.tick(platform, Modules.photo != null ? Modules.photo.filterIndex() : 0);
+        if (platform.shown() instanceof pl.hammershop.client.screens.SessionScreen card) card.tick(platform);
         String world = inWorld ? g.worldKey() : "";
         if (!world.equals(lastWorld)) {
             lastWorld = world;
@@ -165,6 +203,7 @@ public final class Hammer {
         if (++ticks % 100 == 0) {
             config.saveIfDirty();
             Waypoints.save();
+            pl.hammershop.client.core.Todo.save();
         }
     }
 
@@ -222,6 +261,26 @@ public final class Hammer {
         return m != null && m.hideServer();
     }
 
+    /**
+     * The player's own name for Hammer's own screens (the session card): streamer mode swaps the nick for the name picked
+     * there, or leaves it out ("") when none was picked – see {@link pl.hammershop.client.module.feature.StreamerMode#ownName}.
+     */
+    public static String ownName() {
+        String nick = platform == null ? "" : platform.game().playerName();
+        var m = streamer();
+        return pl.hammershop.client.module.feature.StreamerMode.ownName(nick, m != null && m.hideNick(), m == null ? "" : m.pickedAlias());
+    }
+
+    /**
+     * A world's name for Hammer's own screens (the session card, the to-do list): the single-player world's name or the
+     * server's address – „Serwer ukryty” while streamer mode hides the address. `worldKey` as {@link Game#worldKey()}.
+     */
+    public static String worldLabel(String worldKey) {
+        if (worldKey == null || worldKey.isEmpty()) return "";
+        if (streamerServer() && !worldKey.startsWith("sp:")) return t("summary.hidden_server");
+        return pl.hammershop.client.core.Session.worldName(worldKey);
+    }
+
     /** Draws the HUD modules (and the custom crosshair) over the game. A failure never reaches the game. */
     public static void renderHud(Gfx g) {
         if (platform == null || !platform.game().inWorld()) return;
@@ -231,6 +290,7 @@ public final class Hammer {
             if (Modules.worldMap != null && Modules.worldMap.enabled()) Modules.worldMap.frame();
             WelcomeHint.render(d);
             rainDrops(d);
+            warningVignettes(d);
             if (config.hudVisible) {
                 if (Modules.waypoints != null && Modules.waypoints.enabled()) Waypoints.render(d, platform.game());
                 if (Modules.crosshair != null && Modules.crosshair.enabled() && !(Modules.crosshair.hiddenInThirdPerson() && platform.cameraMode() != 0)) {
@@ -239,10 +299,33 @@ public final class Hammer {
                 drawHud(d, false);
             }
             Benchmark.frame(d, platform); // on top of the HUD, and also when the HUD is hidden
+            afkVeil(d);
         } catch (RuntimeException e) {
             d.unwind();
             problem("HUD nie narysował się", e);
         }
+    }
+
+    /** The soft red (few hearts) and amber (hunger) edges of the screen – the warnings' vignettes. */
+    private static void warningVignettes(Draw d) {
+        Game game = platform.game();
+        float sw = d.g.width() / d.scale(), sh = d.g.height() / d.scale();
+        float pulse = 0.82f + 0.18f * (float) Math.sin(System.currentTimeMillis() / 260.0);
+        float red = Modules.lowHealth != null && Modules.lowHealth.enabled() ? Modules.lowHealth.vignette(game) : 0f;
+        if (red > 0) pl.hammershop.client.screens.Vignette.draw(d, sw, sh, 0xFFC81414, red * pulse);
+        float amber = Modules.lowFood != null && Modules.lowFood.enabled() ? Modules.lowFood.vignette(game) : 0f;
+        if (amber > 0 && red <= 0) pl.hammershop.client.screens.Vignette.draw(d, sw, sh, 0xFFC87814, amber * pulse);
+    }
+
+    /** „Tryb AFK”: away from the keyboard the screen dims, with "AFK – 12:34" in the middle. */
+    private static void afkVeil(Draw d) {
+        var m = Modules.afk;
+        if (m == null || !m.enabled() || !m.dims()) return;
+        long now = System.currentTimeMillis();
+        float a = AFK.fade(now, m.afterMs());
+        if (a <= 0) return;
+        float sw = d.g.width() / d.scale(), sh = d.g.height() / d.scale();
+        pl.hammershop.client.screens.Vignette.afk(d, sw, sh, a, Fmt.clock(AFK.awayFor(now) / 1000), t("afk.title"), t("afk.hint"));
     }
 
     private static final pl.hammershop.client.screens.RainDrops RAIN_DROPS = new pl.hammershop.client.screens.RainDrops();
@@ -337,13 +420,14 @@ public final class Hammer {
     public static void back(UiScreen screen) {
         config.saveIfDirty();
         Waypoints.save();
+        pl.hammershop.client.core.Todo.save();
         INPUT.reset();
         platform.show(screen.parent);
     }
 
     /** Esc on one of our screens; closes popups first. */
     public static void escape(UiScreen screen) {
-        if (screen.state.focusOrPopupClosed()) return;
+        if (!screen.escapeWhileTyping() && screen.state.focusOrPopupClosed()) return;
         if (screen.escape()) back(screen);
     }
 
@@ -361,7 +445,7 @@ public final class Hammer {
 
     /** Extra buttons drawn over the vanilla pause menu. */
     public static void renderPauseOverlay(Gfx g, float mouseX, float mouseY) {
-        if (config == null || !config.pauseButtons || pauseBroken) return;
+        if (config == null || !pauseOverlay() || pauseBroken) return;
         try {
             PAUSE.render(g, mouseX, mouseY);
         } catch (RuntimeException e) {
@@ -372,15 +456,26 @@ public final class Hammer {
 
     private static boolean pauseBroken;
 
+    /** Something of ours is on the pause menu: the buttons, or the „Menu pauzy Hammer” panel. */
+    private static boolean pauseOverlay() {
+        return config.pauseButtons || Modules.pauseMenu != null && Modules.pauseMenu.enabled();
+    }
+
+    /** Where a button or switch of ours is on the pause menu ({x, y, w, h} in GUI pixels), null when it is not drawn. */
+    public static float[] pauseSpot(String what) {
+        return PAUSE.spot(what);
+    }
+
     /** A click on the pause menu; true = one of our buttons took it. */
     public static boolean pauseClick(float mouseX, float mouseY) {
-        return config != null && config.pauseButtons && !pauseBroken && PAUSE.click(mouseX, mouseY);
+        return config != null && pauseOverlay() && !pauseBroken && PAUSE.click(mouseX, mouseY);
     }
 
     // ───────────── hooks called from the game (mixins) ─────────────
 
     public static double fov(double fov) {
         double out = Modules.zoom != null ? Modules.zoom.apply(fov) : fov;
+        if (PHOTO.active() && Modules.photo != null) out = Modules.photo.fov.value(); // photo mode's own lens
         lastFov = out;
         return out;
     }
@@ -578,7 +673,48 @@ public final class Hammer {
     /** The frame limit while the window is (not) the active one – lower in the background when the module is on. */
     public static int framerateLimit(int vanilla, boolean focused) {
         var m = Modules.backgroundFps;
-        return m != null && config != null && m.enabled() ? m.limit(vanilla, focused) : vanilla;
+        int limit = m != null && config != null && m.enabled() ? m.limit(vanilla, focused) : vanilla;
+        var afk = Modules.afk;
+        return afk != null && config != null && afk.enabled() ? afk.limit(limit) : limit;
+    }
+
+    /** The player pressed a key or a mouse button, turned the wheel or moved the mouse („Tryb AFK” counts from here). */
+    public static void activity() {
+        AFK.input(System.currentTimeMillis());
+    }
+
+    /** The player placed (true) or broke (false) a block – the session's counters. */
+    public static void blockChanged(boolean placed) {
+        if (placed) SESSION.placed();
+        else SESSION.broke();
+    }
+
+    /** The player picked up this many items from the ground. */
+    public static void pickedUp(int items) {
+        SESSION.picked(items);
+    }
+
+    /**
+     * A chat message the player is about to send. True = it was for us and must not be sent: „Kalkulator w czacie”
+     * answers "=64*9+3" in the player's own chat. Anything after "=" that is no sum goes to the chat as usual.
+     */
+    public static boolean ownChat(String message) {
+        var m = Modules.calculator;
+        if (platform == null || config == null || m == null || !m.enabled() || message == null || !message.startsWith("=")) return false;
+        String answer = pl.hammershop.client.core.Calc.answer(message.substring(1));
+        if (answer == null) return false;
+        platform.localChat(answer);
+        return true;
+    }
+
+    /** The third-person camera's distance from the player: photo mode's own, else the game's. */
+    public static float cameraDistance(float vanilla) {
+        return PHOTO.active() && Modules.photo != null ? Modules.photo.distance.value() : vanilla;
+    }
+
+    /** The camera's tilt to the side in radians (0 = the game's level horizon): photo mode's. */
+    public static float cameraRoll(float vanilla) {
+        return PHOTO.active() ? (float) Math.toRadians(PHOTO.roll()) : vanilla;
     }
 
     private static final pl.hammershop.client.screens.ChatTabsOverlay CHAT_TABS = new pl.hammershop.client.screens.ChatTabsOverlay();
@@ -749,25 +885,28 @@ public final class Hammer {
         return Modules.weather != null && Modules.weather.enabled() ? Modules.weather : null;
     }
 
+    /** The camera looks somewhere else than the player: freelook, or photo mode circling them. */
     public static boolean freelook() {
-        return Modules.freelook != null && Modules.freelook.active();
+        return PHOTO.active() || Modules.freelook != null && Modules.freelook.active();
     }
 
     public static void freelookTurn(double dx, double dy) {
+        if (PHOTO.active()) return; // photo mode turns with a drag on its own screen
         if (Modules.freelook != null) Modules.freelook.turn(dx, dy);
     }
 
     public static float freelookYaw() {
-        return Modules.freelook.yaw();
+        return PHOTO.active() ? PHOTO.yaw() : Modules.freelook.yaw();
     }
 
     public static float freelookPitch() {
-        return Modules.freelook.pitch();
+        return PHOTO.active() ? PHOTO.pitch() : Modules.freelook.pitch();
     }
 
     public static void shutdown() {
         if (config != null) config.save();
         Waypoints.save();
+        pl.hammershop.client.core.Todo.save();
         pl.hammershop.client.core.WorldMap.shutdown();
     }
 }

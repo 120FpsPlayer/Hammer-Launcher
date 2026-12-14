@@ -143,6 +143,11 @@ public interface Game {
         return 0;
     }
 
+    /** Flying right now: gliding on an elytra or in creative / spectator flight (the session's "flown" distance). */
+    default boolean flying() {
+        return false;
+    }
+
     record Target(String name, float health, float maxHealth, double distance, boolean player) {
     }
 

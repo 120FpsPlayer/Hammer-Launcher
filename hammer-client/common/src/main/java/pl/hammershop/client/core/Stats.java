@@ -64,13 +64,18 @@ public final class Stats {
             if (System.currentTimeMillis() - lastHit > 4000) targetId = -1;
             else if (p.entityDead(targetId)) {
                 kills++;
+                pl.hammershop.client.Hammer.session().killed();
                 targetId = -1;
             }
         }
         boolean nowAlive = g.health() > 0;
         if (alive && !nowAlive) {
             deaths++;
+            pl.hammershop.client.Hammer.session().died();
             Waypoints.died(g);
+        } else if (!alive && nowAlive) {
+            var point = pl.hammershop.client.module.Modules.deathPoint;
+            if (point != null && point.enabled()) point.respawned(p);
         }
         alive = nowAlive;
         double dx = g.x() - lastX;

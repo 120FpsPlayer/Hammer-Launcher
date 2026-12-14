@@ -29,6 +29,19 @@ public final class FakePlatform implements Platform, Game {
     public String language() { return language; }
     public Game game() { return this; }
     public void show(UiScreen screen) { shown = screen; }
+    public UiScreen shown() { return shown; }
+    /** The HUD hidden as with F1, the colour filter over the world, pictures taken and the quiet sounds played. */
+    public boolean hudHidden;
+    public int filter;
+    public int shots;
+    public final List<Integer> softSounds = new ArrayList<>();
+    public final List<String> actionBars = new ArrayList<>();
+    public boolean hudHidden() { return hudHidden; }
+    public void setHudHidden(boolean hidden) { hudHidden = hidden; }
+    public void photoFilter(int index) { filter = index; }
+    public void screenshot(java.util.function.Consumer<String> done) { shots++; done.accept("Zapisano zrzut ekranu jako 2026-12-14_18.00.00.png"); }
+    public void softSound(int kind) { softSounds.add(kind); }
+    public void actionBar(String text) { actionBars.add(text); }
     public void showVanilla(Vanilla which, UiScreen back) { opened.add("vanilla:" + which); }
     public void quit() { opened.add("quit"); }
     public void openUrl(String url) { opened.add(url); }
@@ -44,7 +57,7 @@ public final class FakePlatform implements Platform, Game {
     /** Keys pressed once since the last tick – each press is read once, as the game's consumeClick(). */
     public final java.util.Set<String> pressed = new java.util.HashSet<>();
     public boolean keyPressed(String id) { return pressed.remove(id); }
-    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; case "autowalk" -> "Y"; default -> "—"; }; }
+    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; case "autowalk" -> "Y"; case "photo" -> "F6"; case "session" -> "J"; case "todo" -> "K"; default -> "—"; }; }
 
     /** A few of the game's keys and all of ours: {id, name, category, default key}; the keys now are in `bound`. */
     public static final String[][] BINDS = {
@@ -55,6 +68,8 @@ public final class FakePlatform implements Platform, Game {
         {"key.hammerclient.freelook", "Swobodna kamera", "Hammer Client", "Lewy Alt"}, {"key.hammerclient.stopwatch", "Stoper: start / stop", "Hammer Client", ""},
         {"key.hammerclient.hud", "Pokaż / ukryj HUD", "Hammer Client", ""}, {"key.hammerclient.waypoints", "Waypointy", "Hammer Client", "B"},
         {"key.hammerclient.friends", "Znajomi", "Hammer Client", ""}, {"key.hammerclient.autowalk", "Auto chodzenie: start / stop", "Hammer Client", "Y"},
+        {"key.hammerclient.photo", "Tryb foto", "Hammer Client", "F6"}, {"key.hammerclient.session", "Twoja sesja (podsumowanie)", "Hammer Client", "J"},
+        {"key.hammerclient.todo", "Lista zadań", "Hammer Client", "K"}, {"key.hammerclient.timer", "Minutnik: start / pauza", "Hammer Client", ""},
     };
     public final Map<String, String> bound = new HashMap<>();
     public String capturing;
@@ -124,9 +139,10 @@ public final class FakePlatform implements Platform, Game {
     public boolean inWorld() { return inWorld; }
     public int fps() { return 240; }
     public String playerName() { return "HammerGracz"; }
-    public double x() { return 128.5; }
-    public double y() { return 71; }
-    public double z() { return -342.3; }
+    public double px = 128.5, py = 71, pz = -342.3;
+    public double x() { return px; }
+    public double y() { return py; }
+    public double z() { return pz; }
     public float yaw() { return 205f; }
     public float pitch() { return 10f; }
     public String biome() { return "Równiny"; }
@@ -135,7 +151,8 @@ public final class FakePlatform implements Platform, Game {
     public long dayTime() { return 24000L * 41 + 6000; }
     public float health() { return health; }
     public float maxHealth() { return 20; }
-    public int food() { return 17; }
+    public int food = 17;
+    public int food() { return food; }
     public float saturation() { return 5.2f; }
     public int hurtTime() { return 0; }
     public boolean sprinting() { return true; }
@@ -161,7 +178,8 @@ public final class FakePlatform implements Platform, Game {
     public double cameraZ() { return z(); }
     public float cameraYaw() { return yaw(); }
     public float cameraPitch() { return pitch(); }
-    public String dimension() { return "minecraft:overworld"; }
+    public String dimension = "minecraft:overworld";
+    public String dimension() { return dimension; }
     public String worldKey() { return worldKey; }
     public boolean singleplayer() { return false; }
     public String playerUuid() { return "0123456789ab4def8123456789abcdef"; }

@@ -321,6 +321,11 @@ public final class Ui {
         return id.equals(st.focus);
     }
 
+    /** Gives the keyboard to a text field without a click (a screen whose only job is typing into it). */
+    public void focus(String id) {
+        st.focus = id;
+    }
+
     /** A dropdown; returns the selected index. */
     public int choice(String id, String[] labels, int index, float x, float y, float w, float h) {
         Object result = st.results.remove(id);

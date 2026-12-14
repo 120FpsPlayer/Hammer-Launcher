@@ -13,7 +13,11 @@ public enum Keys {
     AUTOWALK("autowalk", 89), // Y – Auto Walk: start / stop (free in vanilla)
     MAP("map", 77), // M – the world map (free in vanilla)
     CHUNKS("chunks", -1), // Chunk borders on / off
-    STREAMER("streamer", -1); // Streamer mode on / off
+    STREAMER("streamer", -1), // Streamer mode on / off
+    PHOTO("photo", 295), // F6 – photo mode (free in vanilla)
+    SESSION("session", 74), // J – the card „Twoja sesja” (free in vanilla)
+    TODO("todo", 75), // K – the to-do list (free in vanilla)
+    TIMER("timer", -1); // Minutnik: start / pause
 
     public final String id;
     public final int defaultKey;

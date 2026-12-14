@@ -39,6 +39,8 @@ const ICONS = {
   wave: 'person-falling-burst', leaf: 'leaf', blocks: 'cubes-stacked',
   world: 'earth-europe', cloud: 'cloud', fog: 'smog', meteor: 'meteor', rain: 'cloud-showers-heavy', snowflake: 'snowflake',
   steps: 'shoe-prints',
+  camera: 'camera', chart: 'chart-simple', afk: 'bed', calculator: 'calculator', pause: 'circle-pause', tasks: 'list-check',
+  timer: 'hourglass-end',
   discord: 'brands/discord',
 };
 

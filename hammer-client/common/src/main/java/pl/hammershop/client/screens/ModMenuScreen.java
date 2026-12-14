@@ -277,6 +277,23 @@ public class ModMenuScreen extends UiScreen {
             editing = m;
             ui.resetScroll("settings");
         }
+        // the star: a quick switch for this module on the pause menu's Hammer panel
+        boolean fav = m.favorite();
+        float sx = x + w - 49, sy = y + h - 27;
+        boolean starHot = ui.hover(sx, sy, 19, 19);
+        float sa = ui.hoverAnim("fav." + m.id, starHot);
+        if (fav || hot) {
+            // the card's own colour first, so the end of a long description never shows through the star
+            int card = Draw.mix(Theme.CARD, Theme.CARD_HOVER, a);
+            d.rrect(sx - 3, sy - 1, 24, 21, 5.7f, card);
+            d.rrect(sx, sy, 19, 19, 5.7f, Draw.alpha(fav ? PlusBadge.GOLD : 0xFFFFFFFF, fav ? 0.14f + 0.08f * sa : 0.04f + 0.08f * sa));
+            d.icon("star", sx + 4.6f, sy + 4.6f, 9.9f, fav ? PlusBadge.GOLD : Draw.mix(Theme.DIM, Theme.TEXT, sa));
+        }
+        if (starHot) ui.tooltip(Hammer.t(fav ? "menu.unstar" : "menu.star"));
+        if (ui.click(sx, sy, 19, 19)) {
+            Hammer.platform().clickSound();
+            m.setFavorite(!fav);
+        }
     }
 
     // ───────────── one module's settings ─────────────
@@ -334,6 +351,19 @@ public class ModMenuScreen extends UiScreen {
             HudEditorScreen s = new HudEditorScreen();
             s.parent = this;
             Hammer.open(s);
+        }
+        // modules that open a screen of their own: the same button the key gives
+        String open = m == Modules.photo ? "photo.open" : m == Modules.summary ? "summary.open" : m == Modules.todo ? "todo.open" : null;
+        boolean world = Hammer.game().inWorld();
+        if (open != null) {
+            float bw = 170;
+            float bx = m instanceof HudModule ? x + 158 : x + w - bw;
+            if (m instanceof HudModule) bw = Math.max(90, w - 170 - 158 - 8);
+            if (ui.button("open", Hammer.t(open), m.icon, bx, by, bw, 28, m instanceof HudModule ? Ui.Style.SECONDARY : Ui.Style.PRIMARY, world && m.enabled())) {
+                UiScreen s = m == Modules.photo ? new PhotoScreen() : m == Modules.summary ? new SessionScreen() : new TodoScreen();
+                if (m != Modules.photo) s.parent = this; // photo mode goes straight back to the game
+                Hammer.open(s);
+            }
         }
         if (m instanceof pl.hammershop.client.module.feature.Crosshair ch) {
             float bw = 170;

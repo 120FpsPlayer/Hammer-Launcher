@@ -40,6 +40,21 @@ public final class StreamerMode extends HudModule {
         return a.isEmpty() ? Lang.t("streamer.me") : a;
     }
 
+    /** The name the player typed for the stream, "" when none (the chat and the player list then say „Ja”). */
+    public String pickedAlias() {
+        return alias.get().trim();
+    }
+
+    /**
+     * The player's own name as Hammer's own screens print it (the „Twoja sesja” card and its saved picture): the nick –
+     * or, while streamer mode hides the nick, the name picked for the stream, and nothing ("") when none was picked.
+     * Never the real nick while it is hidden.
+     */
+    public static String ownName(String nick, boolean hidden, String alias) {
+        if (hidden) return alias == null ? "" : alias.trim();
+        return nick == null ? "" : nick.trim();
+    }
+
     public boolean hideServer() {
         return server.on();
     }

@@ -80,6 +80,31 @@ class CodeItemsTest {
     // ───────────── "unlocked" ─────────────
 
     @Test
+    void skiesUnlockedWithACode() throws Exception {
+        // without a "skies" list nothing changes
+        Config none = launcher("{\"unlocked\":{\"capes\":[\"gold\"]}}");
+        assertTrue(none.unlocked(Config.UNLOCKED_SKIES).isEmpty());
+        assertFalse(none.owns(Config.UNLOCKED_SKIES, "sky_blackhole"));
+        // ids exactly as the Niebo module has them; anything else in the list is left out
+        Config c = launcher("{\"unlocked\":{\"skies\":[\"sky_blackhole\",\"sky_neon\",\"blackhole\",\"sky_nope\",\"SKY_NEON\",\"sky_neon \",7,null,[\"sky_icy\"]]}}");
+        assertEquals(Set.of("sky_blackhole", "sky_neon"), c.unlocked(Config.UNLOCKED_SKIES));
+        assertTrue(c.owns(Config.UNLOCKED_SKIES, "sky_blackhole"));
+        assertTrue(c.owns(Config.UNLOCKED_SKIES, "sky_neon"));
+        assertFalse(c.owns(Config.UNLOCKED_SKIES, "sky_eclipse"), "only the listed ones");
+        assertFalse(c.owns(Config.UNLOCKED_CAPES, "sky_blackhole"), "per slot");
+        for (String id : Skies.IDS) assertTrue(launcher("{\"unlocked\":{\"skies\":[\"" + id + "\"]}}").owns(Config.UNLOCKED_SKIES, id), id);
+        for (String json : new String[] {"{\"unlocked\":{\"skies\":\"sky_blackhole\"}}", "{\"unlocked\":{\"skies\":{\"sky_blackhole\":true}}}", "{\"unlocked\":{\"skies\":null}}",
+                "{\"unlocked\":{\"Skies\":[\"sky_blackhole\"]}}", "{\"skies\":[\"sky_blackhole\"]}"}) {
+            assertTrue(launcher(json).unlocked(Config.UNLOCKED_SKIES).isEmpty(), json);
+        }
+        // it is the launcher's: never written into the player's own file
+        Path dir = launcherDir("{\"unlocked\":{\"skies\":[\"sky_blackhole\"]}}");
+        Config saved = Config.load(dir);
+        saved.save();
+        assertFalse(Files.readString(dir.resolve("hammerclient.json")).contains("sky_blackhole"));
+    }
+
+    @Test
     void readsWhatThePlayerOwnsThroughCodes() throws Exception {
         Path dir = launcherDir("{\"shopUrl\":\"https://hammershop.pl\",\"unlocked\":{\"capes\":[\"item/abc123def456\",\"gold\"],\"wings\":[\"angel\"],"
                 + "\"halo\":[\"halofire\"],\"hat\":[\"crown\",\"tophat\"],\"pet\":[\"fox\"],\"emotes\":[\"wave\",\"dance\"]}}");
@@ -180,6 +205,53 @@ class CodeItemsTest {
         Config wrongSlot = launcher("{" + worn + ",\"unlocked\":{\"hat\":[\"angel\"],\"halo\":[\"halo\"]}}");
         assertTrue(Cosmetics.own(wrongSlot, false).bare());
         assertNull(Cosmetics.own(null, true).wings());
+    }
+
+    @Test
+    void anOwnedTrailIsWornWithoutHammerPlus() throws Exception {
+        // every trail of the mod's own list can be owned ("unlocked.trail": bought in the launcher's shop or unlocked with a code)
+        assertFalse(Cosmetics.trails().isEmpty());
+        for (Cosmetics.Trail t : Cosmetics.trails()) {
+            String worn = "\"plus\":{\"active\":false},\"cosmetics\":{\"trail\":\"" + t.id() + "\"}";
+            Config owned = launcher("{" + worn + ",\"unlocked\":{\"trail\":[\"" + t.id() + "\"]}}");
+            assertFalse(owned.plusActive);
+            assertEquals(Set.of(t.id()), owned.unlocked(Cosmetics.TRAIL));
+            assertEquals(t.id(), Cosmetics.own(owned, false).trail(), t.id());
+            assertEquals(new Cosmetics.Look(null, null, null, null, null, t.id()), Cosmetics.own(owned, false), "the trail and nothing else");
+            // without the "unlocked" entry – or without Hammer+ – it is not worn
+            assertNull(Cosmetics.own(launcher("{" + worn + "}"), false).trail(), t.id());
+            assertEquals(t.id(), Cosmetics.own(launcher("{" + worn + "}"), true).trail(), "Hammer+ allows every trail");
+        }
+        String worn = "\"plus\":{\"active\":false},\"cosmetics\":{\"trail\":\"rainbow\"}";
+        // another trail owned, the trail owned in another slot, a broken list, an id that is no trail: nothing
+        for (String unlocked : new String[] {"{\"trail\":[\"flame\"]}", "{\"wings\":[\"rainbow\"]}", "{\"trail\":\"rainbow\"}", "{\"trail\":{\"rainbow\":true}}", "{\"trail\":[\"Rainbow\",\"rainbow \",7,null]}",
+                "{\"trails\":[\"rainbow\"]}"}) {
+            assertNull(Cosmetics.own(launcher("{" + worn + ",\"unlocked\":" + unlocked + "}"), false).trail(), unlocked);
+        }
+        // an owned trail does not unlock a trail the mod does not know, and the other slots stay as they were
+        Config more = launcher("{\"plus\":{\"active\":false},\"cosmetics\":{\"wings\":\"angel\",\"trail\":\"nope\"},\"unlocked\":{\"trail\":[\"nope\",\"rainbow\"],\"wings\":[\"angel\"]}}");
+        assertEquals(new Cosmetics.Look(null, "angel", null, null, null, null), Cosmetics.own(more, false));
+
+        // picked, bought and taken off while the game runs: the launcher writes its file again and the game follows
+        Path dir = launcherDir("{" + worn + "}");
+        Config c = Config.load(dir);
+        assertNull(Cosmetics.own(c, false).trail(), "not owned yet");
+        Path file = dir.resolve("hammerclient-launcher.json");
+        Files.writeString(file, "{" + worn + ",\"unlocked\":{\"trail\":[\"rainbow\",\"hearts\"]}}");
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+        assertTrue(c.reloadLook());
+        assertEquals("rainbow", Cosmetics.own(c, false).trail(), "bought in the launcher's shop while playing");
+        Files.writeString(file, "{\"plus\":{\"active\":false},\"cosmetics\":{\"trail\":\"hearts\"},\"unlocked\":{\"trail\":[\"rainbow\",\"hearts\"]}}");
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 10000));
+        assertTrue(c.reloadLook());
+        assertEquals("hearts", Cosmetics.own(c, false).trail(), "another owned trail picked");
+        Files.writeString(file, "{\"plus\":{\"active\":false},\"cosmetics\":{\"trail\":\"hearts\"}}");
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 15000));
+        assertTrue(c.reloadLook());
+        assertNull(Cosmetics.own(c, false).trail(), "no longer in the list: no longer worn");
+        // it is the launcher's: never written into the player's own file
+        c.save();
+        assertFalse(Files.readString(dir.resolve("hammerclient.json")).contains("hearts"));
     }
 
     @Test

@@ -107,6 +107,8 @@ public abstract class Setting<T> {
         public final String[] options;
         /** Options from this index on need Hammer+ (the earlier ones are free). */
         public int premiumFrom = Integer.MAX_VALUE;
+        /** Hammer+ options the player owns anyway (unlocked with a code in the launcher) – theirs without Hammer+. */
+        public java.util.function.IntPredicate owned;
 
         public Choice(Module m, String id, int def, String... options) {
             super(m, id, def);
@@ -116,14 +118,14 @@ public abstract class Setting<T> {
         public Integer get() {
             Object v = values().get(id);
             if (unlocked() && v instanceof String s) {
-                for (int i = 0; i < options.length; i++) if (options[i].equals(s)) return i < premiumFrom || Hammer.plus() ? i : def;
+                for (int i = 0; i < options.length; i++) if (options[i].equals(s)) return !locked(i) ? i : def;
             }
             return def;
         }
 
         /** Whether option `index` needs Hammer+ that the player does not have. */
         public boolean locked(int index) {
-            return index >= premiumFrom && !Hammer.plus();
+            return index >= premiumFrom && !Hammer.plus() && !(owned != null && owned.test(index));
         }
 
         public void set(Integer value) {

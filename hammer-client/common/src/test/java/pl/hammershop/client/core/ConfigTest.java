@@ -132,7 +132,8 @@ class ConfigTest {
             Config c = Config.load(dir);
             assertEquals(null, c.takeOptions(), "an old order");
             Path file = dir.resolve("hammerclient-launcher.json");
-            // „Tryb laptopa” switched off in the launcher while this game runs
+            // „Tryb laptopa” switched off in the launcher while this game runs (each write gets a later time stamp than the
+            // one before: two writes within one millisecond would otherwise look like the same file)
             Files.writeString(file, "{\"options\":{\"id\":1000500,\"set\":{\"maxFps\":\"144\",\"renderDistance\":\"16\",\"simulationDistance\":\"12\",\"particles\":\"0\",\"entityShadows\":\"true\",\"gamma\":\"5\",\"fov\":\"x\"}}}");
             Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
             assertTrue(c.reloadLook());
@@ -140,12 +141,12 @@ class ConfigTest {
             assertEquals(null, c.takeOptions(), "handed over once");
             // the launcher writes the file again for a new look: the same order is not carried out twice
             Files.writeString(file, "{\"cape\":\"gold\",\"options\":{\"id\":1000500,\"set\":{\"maxFps\":\"144\"}}}");
-            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 10000));
             assertTrue(c.reloadLook());
             assertEquals(null, c.takeOptions());
             // a newer order (the switch turned on again on battery); a broken value is left out
             Files.writeString(file, "{\"options\":{\"id\":1000900,\"set\":{\"maxFps\":\"60\",\"renderDistance\":\"8 chunks\",\"entityShadows\":\"false\"}}}");
-            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 15000));
             assertTrue(c.reloadLook());
             assertEquals(java.util.Map.of("maxFps", "60", "entityShadows", "false"), c.takeOptions());
             // an order written while the game was still starting is carried out too

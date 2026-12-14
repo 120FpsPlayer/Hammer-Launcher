@@ -87,6 +87,20 @@ public abstract class Module {
     public void tick() {
     }
 
+    /** Starred in the module panel: it gets a quick switch on the pause menu's Hammer panel. */
+    public boolean favorite() {
+        return Boolean.TRUE.equals(data().values.get(FAVORITE));
+    }
+
+    public void setFavorite(boolean on) {
+        if (on) data().values.put(FAVORITE, true);
+        else data().values.remove(FAVORITE);
+        Hammer.config().markDirty();
+    }
+
+    /** Kept next to the module's settings in the profile (not a setting: "reset" leaves it alone). */
+    public static final String FAVORITE = "favorite";
+
     public void resetSettings() {
         for (Setting<?> s : settings) s.reset();
     }

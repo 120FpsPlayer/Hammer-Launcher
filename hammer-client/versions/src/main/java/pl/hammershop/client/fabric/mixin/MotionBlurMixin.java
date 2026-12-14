@@ -6,11 +6,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.hammershop.client.fabric.FabricPlatform;
 
-/** Motion blur: after the world and the hand are drawn, before the HUD (a no-op where the game lacks the effects). */
+/** Motion blur and photo mode's colour filter: after the world and the hand are drawn, before the HUD (a no-op where the game lacks the effects). */
 @Mixin(net.minecraft.client.renderer.GameRenderer.class)
 public abstract class MotionBlurMixin {
     @Inject(method = "renderLevel", at = @At("TAIL"))
     private void hammer$motionBlur(CallbackInfo ci) {
         FabricPlatform.motionBlur();
+        FabricPlatform.photoFilterPass(); // photo mode's colour filter, over the same picture
     }
 }

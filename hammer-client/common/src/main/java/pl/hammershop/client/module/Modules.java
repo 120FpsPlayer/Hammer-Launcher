@@ -75,6 +75,16 @@ public final class Modules {
     public static Visuals.Particles particles;
     public static Visuals.BackgroundFps backgroundFps;
     public static ItemPreview itemPreview;
+    public static pl.hammershop.client.module.feature.Extras.Photo photo;
+    public static pl.hammershop.client.module.feature.Extras.Summary summary;
+    public static pl.hammershop.client.module.feature.Extras.DeathPoint deathPoint;
+    public static pl.hammershop.client.module.feature.Extras.AfkMode afk;
+    public static pl.hammershop.client.module.feature.Extras.Calculator calculator;
+    public static pl.hammershop.client.module.feature.Extras.PauseMenu pauseMenu;
+    public static pl.hammershop.client.module.hud.ExtraHuds.TodoHud todo;
+    public static pl.hammershop.client.module.hud.ExtraHuds.TimerHud timer;
+    public static pl.hammershop.client.module.hud.ExtraHuds.HungerWarning lowFood;
+    public static HealthWarning lowHealth;
     /** The game's own scoreboard and boss bar, moved / resized in the HUD editor. */
     public static VanillaHud.Scoreboard scoreboard;
     public static VanillaHud bossBar;
@@ -124,6 +134,16 @@ public final class Modules {
         particles = null;
         backgroundFps = null;
         itemPreview = null;
+        photo = null;
+        summary = null;
+        deathPoint = null;
+        afk = null;
+        calculator = null;
+        pauseMenu = null;
+        todo = null;
+        timer = null;
+        lowFood = null;
+        lowHealth = null;
         scoreboard = null;
         bossBar = null;
         title = null;
@@ -187,11 +207,22 @@ public final class Modules {
         add(autoWalk = new Tweaks.AutoWalk());
         add(new Tweaks.ToggleSneak());
         add(new DurabilityWarning());
-        add(new HealthWarning());
+        add(lowHealth = new HealthWarning());
+        add(lowFood = new pl.hammershop.client.module.hud.ExtraHuds.HungerWarning());
+        add(new pl.hammershop.client.module.hud.ExtraHuds.InventoryWarning());
         add(new pl.hammershop.client.module.hud.BreakReminder());
+        // 2.9
+        if (p.supports(Feature.WAYPOINTS)) add(deathPoint = new pl.hammershop.client.module.feature.Extras.DeathPoint());
+        add(summary = new pl.hammershop.client.module.feature.Extras.Summary());
+        add(todo = new pl.hammershop.client.module.hud.ExtraHuds.TodoHud());
+        add(timer = new pl.hammershop.client.module.hud.ExtraHuds.TimerHud());
+        if (p.supports(Feature.CHAT)) add(calculator = new pl.hammershop.client.module.feature.Extras.Calculator());
+        add(afk = new pl.hammershop.client.module.feature.Extras.AfkMode());
+        add(pauseMenu = new pl.hammershop.client.module.feature.Extras.PauseMenu());
         add(sounds = new pl.hammershop.client.module.feature.Sounds());
         // visual
         if (p.supports(Feature.CROSSHAIR)) add(crosshair = new Crosshair());
+        if (p.supports(Feature.PHOTO)) add(photo = new pl.hammershop.client.module.feature.Extras.Photo());
         if (p.supports(Feature.FULLBRIGHT)) add(new Tweaks.Fullbright());
         if (p.supports(Feature.TAB_PING)) add(tabPing = new TabPing());
         if (p.supports(Feature.TAB_BADGE)) add(tabBadge = new TabBadge());

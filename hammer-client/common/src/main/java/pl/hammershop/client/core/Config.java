@@ -88,15 +88,15 @@ public final class Config {
     public transient String halo = "";
     public transient String hat = "";
     public transient String pet = "";
-    /** The Hammer+ trail picked in the launcher ("" = none). */
+    /** The trail picked in the launcher ("" = none): worn with Hammer+, or when it is the player's own ("unlocked.trail") – see Cosmetics.own. */
     public transient String trail = "";
     /** The launcher copies screenshots and sends them to the gallery for the game (its "share": true, 1.0.4 on) – see ScreenshotShare. */
     public transient boolean share;
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
     public transient String api = "";
     /**
-     * Przedmioty na kod: what the player owns through codes typed in the launcher, per slot ({@link #UNLOCK_SLOTS}) –
-     * usable without Hammer+. Empty without the launcher's "unlocked" (or with a broken one).
+     * What the player owns without Hammer+, per slot ({@link #UNLOCK_SLOTS}): „Przedmioty na kod” (codes typed in the
+     * launcher) and what was bought in the launcher's shop. Empty without the launcher's "unlocked" (or with a broken one).
      */
     private transient Map<String, Set<String>> unlocked = Map.of();
     /**
@@ -327,16 +327,23 @@ public final class Config {
         return id != null && (id.matches(ID) || ItemCapes.valid(id));
     }
 
-    /** The slots of "unlocked" in the launcher's file: capes, the cosmetics' own slots (see {@link Cosmetics}) and emotes. */
+    /**
+     * The slots of "unlocked" in the launcher's file: capes, the cosmetics' own slots (see {@link Cosmetics} – wings,
+     * halo, hat, pet and the trail), emotes and skies.
+     */
     public static final String UNLOCKED_CAPES = "capes";
     public static final String UNLOCKED_EMOTES = "emotes";
-    public static final List<String> UNLOCK_SLOTS = List.of(UNLOCKED_CAPES, Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, UNLOCKED_EMOTES);
+    /** Skies of the Niebo module unlocked with a code: ids exactly as {@link Skies#IDS} ("sky_blackhole" …). */
+    public static final String UNLOCKED_SKIES = "skies";
+    public static final List<String> UNLOCK_SLOTS = List.of(UNLOCKED_CAPES, Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, Cosmetics.TRAIL, UNLOCKED_EMOTES, UNLOCKED_SKIES);
     /** At most this many ids per slot are read – the rest of a list that long is left out. */
     static final int MAX_UNLOCKED = 256;
 
     /**
      * "unlocked": {"capes": ["item/abc123def456", "gold"], "wings": […], "halo": […], "hat": […], "pet": […],
-     * "emotes": […]} → the valid ids per slot. Anything that is not such a list – or not such an id – is left out.
+     * "trail": ["rainbow"], "emotes": […], "skies": ["sky_blackhole"]} → the valid ids per slot. "trail" holds the trails
+     * the player owns (bought in the launcher's shop or unlocked with a code) – ids as in cosmetics.json, read like the
+     * other cosmetic slots. Anything that is not such a list – or not such an id – is left out.
      */
     static Map<String, Set<String>> unlocked(JsonElement e) {
         if (!(e instanceof JsonObject o)) return Map.of();
@@ -347,7 +354,7 @@ public final class Config {
             for (JsonElement v : list) {
                 if (ids.size() >= MAX_UNLOCKED) break;
                 String id = v != null && v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() ? v.getAsString() : null;
-                if (id != null && (UNLOCKED_CAPES.equals(slot) ? capeId(id) : id.matches(ID))) ids.add(id);
+                if (id != null && (UNLOCKED_CAPES.equals(slot) ? capeId(id) : UNLOCKED_SKIES.equals(slot) ? Skies.index(id) >= 0 : id.matches(ID))) ids.add(id);
             }
             if (!ids.isEmpty()) out.put(slot, Collections.unmodifiableSet(ids));
         }

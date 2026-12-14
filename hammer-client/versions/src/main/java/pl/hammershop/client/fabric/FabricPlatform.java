@@ -110,6 +110,9 @@ public final class FabricPlatform implements Platform, Game {
             case EMOTES -> InputConstants.KEY_H;
             case AUTOWALK -> InputConstants.KEY_Y;
             case MAP -> InputConstants.KEY_M;
+            case PHOTO -> InputConstants.KEY_F6;
+            case SESSION -> InputConstants.KEY_J;
+            case TODO -> InputConstants.KEY_K;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }
@@ -223,6 +226,40 @@ public final class FabricPlatform implements Platform, Game {
         } catch (RuntimeException e) {
             blurFailed = true;
             org.slf4j.LoggerFactory.getLogger("hammerclient").warn("Motion blur turned off: {}", e.toString());
+        }
+        //#endif
+    }
+
+    //#if MC >= 1.21.8
+    private static int photoFilter;
+    private static boolean photoFailed;
+    //#endif
+
+    /**
+     * Photo mode's colour filter, called at the same place as motion blur (world and hand drawn, HUD and screens not
+     * yet): one small post effect per filter that runs the picture through a colour matrix (PhotoMode.look).
+     */
+    public static void photoFilterPass() {
+        //#if MC >= 1.21.8
+        Minecraft mc = Minecraft.getInstance();
+        if (!ready || photoFilter <= 0 || photoFailed || mc.level == null) return;
+        net.minecraft.client.renderer.PostChain chain = mc.getShaderManager().getPostChain(
+                Identifier.fromNamespaceAndPath("hammerclient", pl.hammershop.client.core.PhotoMode.FILTERS[photoFilter]),
+                net.minecraft.client.renderer.LevelTargetBundle.MAIN_TARGETS);
+        if (chain == null) {
+            photoFailed = true; // the game logged why; photo mode goes on without filters
+            return;
+        }
+        //#if MC >= 26.2
+        com.mojang.blaze3d.pipeline.RenderTarget main = mc.gameRenderer.mainRenderTarget();
+        //#else
+        com.mojang.blaze3d.pipeline.RenderTarget main = mc.getMainRenderTarget();
+        //#endif
+        try {
+            chain.process(main, ((pl.hammershop.client.fabric.mixin.GameRendererAccessor) mc.gameRenderer).hammer$resourcePool());
+        } catch (RuntimeException e) {
+            photoFailed = true;
+            org.slf4j.LoggerFactory.getLogger("hammerclient").warn("Photo filters turned off: {}", e.toString());
         }
         //#endif
     }
@@ -1078,6 +1115,7 @@ public final class FabricPlatform implements Platform, Game {
 
     /** The block was broken: it shrinks and fades in its colour. */
     public static void blockBroken(net.minecraft.core.BlockPos pos) {
+        if (ready) Hammer.blockChanged(false);
         net.minecraft.world.level.block.state.BlockState state = breaking;
         breaking = null;
         ClientLevel level = mc().level;
@@ -1087,6 +1125,7 @@ public final class FabricPlatform implements Platform, Game {
 
     /** You placed a block (BlockFxMixin): it flashes, an outline springs out and specks in its colour fly off. */
     public static void blockPlaced(net.minecraft.core.BlockPos pos) {
+        if (ready) Hammer.blockChanged(true);
         ClientLevel level = mc().level;
         var m = Hammer.blockAnimations();
         if (level == null || m == null || !m.onPlace()) return;
@@ -1426,7 +1465,9 @@ public final class FabricPlatform implements Platform, Game {
         // the block outline's thickness is a setting of the game's own drawing only from 1.21.11 on (OutlineMixin)
         // motion blur needs post effects whose targets live from frame to frame (1.21.6 on)
         //#if MC < 1.21.8
-        if (feature == Feature.MOTION_BLUR) return false;
+        if (feature == Feature.MOTION_BLUR || feature == Feature.PHOTO_FILTERS) return false;
+        //#else
+        if (feature == Feature.PHOTO_FILTERS) return !photoFailed;
         //#endif
         //#if MC >= 1.21.11
         return true;
@@ -1585,6 +1626,80 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public void pingSound() {
         mentionSound();
+    }
+
+    @Override
+    public void softSound(int kind) {
+        // 0 = a warning: one low, quiet note; 1 = the timer: a clear bell
+        var sound = kind == 1 ? SoundEvents.NOTE_BLOCK_BELL : SoundEvents.NOTE_BLOCK_BASS;
+        float pitch = kind == 1 ? 1.2F : 0.8F;
+        //#if MC >= 26.4
+        mc().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, kind == 1 ? 0.7F : 0.45F));
+        //#else
+        mc().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+        //#endif
+    }
+
+    @Override
+    public UiScreen shown() {
+        return screen() instanceof BridgeScreen b ? b.ui : null;
+    }
+
+    @Override
+    public boolean hudHidden() {
+        //#if MC >= 26.2
+        return mc().gui.hud.isHidden();
+        //#else
+        return mc().options.hideGui;
+        //#endif
+    }
+
+    @Override
+    public void setHudHidden(boolean hidden) {
+        //#if MC >= 26.2
+        if (mc().gui.hud.isHidden() != hidden) mc().gui.hud.toggle();
+        //#else
+        mc().options.hideGui = hidden;
+        //#endif
+    }
+
+    @Override
+    public void photoFilter(int index) {
+        //#if MC >= 1.21.8
+        photoFilter = Math.max(0, Math.min(pl.hammershop.client.core.PhotoMode.FILTERS.length - 1, index));
+        //#endif
+    }
+
+    @Override
+    public void screenshot(java.util.function.Consumer<String> done) {
+        Minecraft mc = mc();
+        //#if MC >= 26.2
+        com.mojang.blaze3d.pipeline.RenderTarget main = mc.gameRenderer.mainRenderTarget();
+        //#else
+        com.mojang.blaze3d.pipeline.RenderTarget main = mc.getMainRenderTarget();
+        //#endif
+        try {
+            // the game's own screenshot: its folder, its file name, its line in the chat (with our actions under it)
+            net.minecraft.client.Screenshot.grab(mc.gameDirectory, main, message -> mc.execute(() -> {
+                addLocal(mc, message);
+                done.accept(message.getString());
+            }));
+        } catch (RuntimeException e) {
+            done.accept(e.toString());
+        }
+    }
+
+    /** An item entity flew to a player (PacketMixin): when it was to us, the session counts what was picked up. */
+    public static void itemTaken(net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket packet) {
+        Minecraft mc = mc();
+        if (!ready || mc == null || !mc.isSameThread() || mc.level == null || mc.player == null) return;
+        //#if MC >= 26.4
+        int who = packet.playerId(), item = packet.itemId(), amount = packet.amount();
+        //#else
+        int who = packet.getPlayerId(), item = packet.getItemId(), amount = packet.getAmount();
+        //#endif
+        if (who != mc.player.getId()) return;
+        if (mc.level.getEntity(item) instanceof net.minecraft.world.entity.item.ItemEntity) Hammer.pickedUp(Math.max(1, amount));
     }
 
     @Override
@@ -2345,6 +2460,12 @@ public final class FabricPlatform implements Platform, Game {
     public boolean sprinting() {
         LocalPlayer p = player();
         return p != null && p.isSprinting();
+    }
+
+    @Override
+    public boolean flying() {
+        LocalPlayer p = player();
+        return p != null && (p.getAbilities().flying || p.isFallFlying());
     }
 
     @Override

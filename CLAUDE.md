@@ -160,7 +160,7 @@ AI panel („Jarvis”) begins with nothing else.
 - **The 1.0.10 update** – on the branch, not published (the owner, 14 December: „przerób zakładkę skórki i połącz ze
   sklepem … dodaj walutę, młotek … 1000, 2500 i 5k młotków … jak masz aktywny Hammer+ to co dzień daje ci 10 młotków
   … popraw każdą funkcję z optymalizacji … żeby launcher wyglądał jeszcze bardziej premium … w kliencie pododawaj
-  więcej modułów”). Four parts:
+  więcej modułów”). The parts:
   - **Sklep and młotki 🔨.** A wallet per Minecraft account lives on the bot (`hammershop-bot/src/web/shop.js`,
     `test/shop.test.js`; the launcher keeps no balance of its own). The catalogue: every Hammer+ cape, cosmetic, emote,
     trail and sky sold one by one and for good (79 things; default prices by kind – emote 150, sky 200, trail / halo
@@ -195,7 +195,28 @@ AI panel („Jarvis”) begins with nothing else.
     (`--mx` / `--my`, registered with `@property` so a card inside a card is not lit), a sheen across the main button
     on hover, lit tabs, switches and menus, glowing icon tiles in card heads and empty states, dialogs with a glow and
     a blurred backdrop, toasts with a coloured edge, a fine grain behind the pages (`assets/grain.png`). Nothing was
-    removed – the owner wants details added, never taken away.
+    removed – the owner wants details added, never taken away. With twelve tabs the sidebar is tight in the smallest
+    window (1040×660): `@media (max-height:680px)` keeps about 30 px spare – check it when a tab is added.
+  - **Hammer Client 2.9.0** (was 2.8.1; 99 modules, all new ones free and only on the player's own screen – nothing is
+    sent to the server and the character does nothing by itself): **Tryb foto** (F6 – the game's own third-person
+    camera circling the player, 1.5–8 blocks, never through a block; tilt, FOV, vignette, cinema bars, grid, the
+    „Hammer Client” mark, colour filters from 1.21.8 – `core/PhotoMode`, `screens/PhotoScreen`, `CameraMixin`),
+    **Podsumowanie sesji** (J – the „Twoja sesja” card with time, distance, blocks, picked-up items, mobs, deaths,
+    saved as a picture; shown on the main menu after a session of a minute or more – `core/Session`,
+    `screens/SessionScreen`), **Lista zadań** (K – a to-do list per world / server pinned on the HUD,
+    `config/hammerclient/todo.json` – `core/Todo`), **Minutnik**, **Punkt śmierci** (a chat line with place and
+    distance, a marker per dimension on the compass, minimap and map), **Kalkulator w czacie** (a chat line starting
+    with „=” that is a sum is answered locally and not sent – `core/Calc`, `CommandMixin` `sendChat`), **Tryb AFK**
+    (fewer frames and a dimmed screen after minutes without input – `core/Afk`, `ActivityMixin`), **Menu pauzy
+    Hammer** (a panel beside the pause menu: the session, quick switches of starred modules), **Ostrzeżenie o głodzie**
+    and **Pełny ekwipunek**; the compass shows waypoints, „Dzień świata” the time to night and the moon phase, module
+    tiles have favourite stars. The modules live in `module/feature/Extras.java` and `module/hud/ExtraHuds.java`.
+    **Streamer mode** also covers Hammer's own screens: the session card prints the picked alias or no name, the
+    card and the to-do header say „Serwer ukryty”, the death line leaves coordinates out (`StreamerMode.ownName`,
+    `Hammer.ownName()` / `worldLabel()`). **Bought without Hammer+**: `Config.UNLOCK_SLOTS` now has the trail too, so
+    a trail or sky from the launcher's `unlocked.trail` / `unlocked.skies` works without Hammer+ (seen live on 26.4).
+    Build of all 11 targets and 134 tests pass; checked live on 26.4, 1.21.11, 1.21.8 and 1.21.1 (the other seven
+    targets compile only). Known quirk: in photo mode at a few FPS a very fast drag can count as a click.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).

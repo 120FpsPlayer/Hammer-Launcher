@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.hammershop.client.Hammer;
@@ -13,7 +14,9 @@ import pl.hammershop.client.fabric.FabricPlatform;
 
 /**
  * Freelook: the camera looks where the freelook module says, the player keeps facing where they were. 1.7 sneaking
- * (the 1.7 animations module): the camera goes down and up at once instead of gliding.
+ * (the 1.7 animations module): the camera goes down and up at once instead of gliding. Photo mode: the game's own
+ * third-person camera at the distance picked there (the game still pulls it in front of any block in the way) and
+ * tilted to the side.
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin {
@@ -40,5 +43,17 @@ public abstract class CameraMixin {
     @ModifyVariable(method = "setRotation", at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private float hammer$pitch(float pitch) {
         return Hammer.freelook() ? Hammer.freelookPitch() : pitch;
+    }
+
+    /** The game turns the camera with rotationYXZ(yaw, pitch, 0): the last number is the tilt to the side. */
+    @ModifyArg(method = "setRotation", at = @At(value = "INVOKE", target = "Lorg/joml/Quaternionf;rotationYXZ(FFF)Lorg/joml/Quaternionf;", remap = false), index = 2)
+    private float hammer$roll(float roll) {
+        return Hammer.cameraRoll(roll);
+    }
+
+    /** How far behind the player the camera may go; the method itself then stops at the first block in the way. */
+    @ModifyVariable(method = "getMaxZoom", at = @At("HEAD"), argsOnly = true)
+    private float hammer$distance(float distance) {
+        return Hammer.cameraDistance(distance);
     }
 }

@@ -11,7 +11,6 @@ import pl.hammershop.client.module.Setting;
  * chat can be clicked to become one, and the list sends a waypoint to the chat.
  */
 public final class WaypointsModule extends Module {
-    private final Setting.Bool death = bool("death_point", true);
     private final Setting.Bool distance = bool("show_distance", true);
     private final Setting.Slider marker = slider("marker_scale", 1f, 0.6f, 2f, 0.1f, "x");
     /** Coordinates in chat can be clicked to become a waypoint. */
@@ -24,10 +23,6 @@ public final class WaypointsModule extends Module {
     @Override
     public String note() {
         return Lang.t("module.waypoints.note", Hammer.platform().keyName(Keys.WAYPOINTS.id));
-    }
-
-    public boolean deathPoint() {
-        return death.on();
     }
 
     public boolean showDistance() {

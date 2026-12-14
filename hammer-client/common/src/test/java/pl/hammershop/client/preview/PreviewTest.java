@@ -15,6 +15,7 @@ import pl.hammershop.client.module.Modules;
 import pl.hammershop.client.screens.HudEditorScreen;
 import pl.hammershop.client.screens.MainMenuScreen;
 import pl.hammershop.client.screens.ModMenuScreen;
+import pl.hammershop.client.screens.PhotoScreen;
 import pl.hammershop.client.ui.UiScreen;
 
 import java.io.File;
@@ -245,7 +246,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(89, Modules.ALL.size());
+        assertEquals(99, Modules.ALL.size());
     }
 
     @Test
@@ -1608,6 +1609,456 @@ class PreviewTest {
             fps.scale.reset();
             fps.data().enabled = null;
             Hammer.input().reset();
+        }
+    }
+
+    // ───────────── 2.9: photo mode, session card, to-do list, pause panel, warnings, sky codes ─────────────
+
+    /** The HUD drawn twice (the anchors use the sizes measured the frame before) and saved. */
+    static Java2DGfx hudShot(String name) throws Exception {
+        Java2DGfx g = null;
+        for (int frame = 0; frame < 2; frame++) {
+            g = new Java2DGfx(1920, 1080, 3);
+            fakeWorld(g);
+            Hammer.renderHud(g);
+            Thread.sleep(30);
+        }
+        if (name != null) g.save(new File(out, name + ".png"));
+        return g;
+    }
+
+    private static void launcherFile(String json, long later) throws Exception {
+        java.nio.file.Path file = platform.dir.resolve("hammerclient-launcher.json");
+        long before = Files.getLastModifiedTime(file).toMillis();
+        Files.writeString(file, json);
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(before + later));
+        assertTrue(Hammer.config().reloadLook(), "the launcher file is read again");
+    }
+
+    @Test
+    void aSkyUnlockedWithACodeNeedsNoHammerPlus() throws Exception {
+        var cfg = Hammer.config();
+        var sky = (pl.hammershop.client.module.feature.SkyModule) Modules.byId("sky");
+        String before = Files.readString(platform.dir.resolve("hammerclient-launcher.json"));
+        int hole = pl.hammershop.client.core.Skies.index("sky_blackhole"), eclipse = pl.hammershop.client.core.Skies.index("sky_eclipse");
+        String fallback = pl.hammershop.client.core.Skies.IDS[3];
+        try {
+            cfg.plusActive = false;
+            sky.resetSettings();
+            assertEquals(fallback, sky.sky());
+            assertFalse(sky.choice().locked(0), "the free skies are everyone's");
+            assertTrue(sky.choice().locked(hole), "a Hammer+ sky without Hammer+");
+            assertFalse(sky.pick("sky_blackhole"));
+            assertEquals(fallback, sky.sky());
+
+            // the launcher says the player unlocked the black hole with a code
+            launcherFile("{\"discordUrl\":\"https://discord.gg/gRqFb6MmWX\",\"unlocked\":{\"skies\":[\"sky_blackhole\"]}}", 5000);
+            assertFalse(Hammer.plus());
+            assertFalse(sky.choice().locked(hole), "theirs without Hammer+: no lock in the panel");
+            assertTrue(sky.choice().locked(eclipse), "the other Hammer+ skies stay locked");
+            assertTrue(sky.pick("sky_blackhole"));
+            assertEquals("sky_blackhole", sky.sky());
+            assertFalse(sky.pick("sky_eclipse"));
+            assertEquals("sky_blackhole", sky.sky(), "the pick stays");
+            sky.setEnabled(true);
+            shot("60-sky-unlocked-with-a-code", new ModMenuScreen(sky), 1920, 1080, 3, true, 0, 0);
+            sky.data().enabled = null;
+
+            // the code is gone (the list no longer has it): back to the default; with Hammer+ the pick is usable again
+            launcherFile(before, 10000);
+            assertTrue(sky.choice().locked(hole));
+            assertEquals(fallback, sky.sky());
+            cfg.plusActive = true;
+            assertEquals("sky_blackhole", sky.sky());
+        } finally {
+            cfg.plusActive = false;
+            sky.resetSettings();
+            sky.data().enabled = null;
+            launcherFile(before, 20000);
+        }
+        assertEquals(0, Hammer.problemCount());
+    }
+
+    @Test
+    void photoMode() throws Exception {
+        var photo = Hammer.photo();
+        var module = Modules.photo;
+        assertNotNull(module);
+        platform.camera = 0;
+        platform.hudHidden = false;
+        platform.shots = 0;
+        PhotoScreen screen = new PhotoScreen();
+        try {
+            screen.opened();
+            assertTrue(photo.active());
+            assertEquals(1, platform.camera, "the game's third-person camera");
+            assertTrue(platform.hudHidden, "the HUD is away");
+            assertTrue(Hammer.freelook(), "the camera turns without the player");
+            assertEquals(module.distance.value(), Hammer.cameraDistance(4f), 1e-6f);
+            assertTrue(Hammer.cameraDistance(4f) <= pl.hammershop.client.core.PhotoMode.MAX_DISTANCE, "never further than a few blocks");
+            assertEquals(0f, Hammer.cameraRoll(0f), 1e-6f);
+            photo.setRoll(999f);
+            assertEquals(Math.toRadians(pl.hammershop.client.core.PhotoMode.MAX_ROLL), Hammer.cameraRoll(0f), 1e-5f);
+            photo.setRoll(-12f);
+            module.vignette.set(0.5f);
+            module.bars.set(true);
+            module.grid.set(true);
+            module.filter.set(3);
+            Hammer.tick();
+            assertEquals(3, platform.filter, "the picked filter goes to the game");
+            shot("61-photo-mode", screen, 1920, 1080, 3, true, 700, 400);
+            shot("61b-photo-mode-480p", screen, 854, 480, 2, true, 0, 0);
+
+            // the picture: the panel goes, a few clean frames are drawn, then the game's own screenshot is taken
+            photo.shoot();
+            assertTrue(photo.hidingPanel());
+            Hammer.tick();
+            assertEquals(0, platform.shots, "not before clean frames were drawn");
+            shot("61c-photo-mode-clean-frame", screen, 1920, 1080, 3, true, 700, 400);
+            Hammer.tick();
+            assertEquals(1, platform.shots);
+            assertFalse(photo.hidingPanel());
+            assertTrue(photo.shotMessage().contains("Zapisano"), photo.shotMessage());
+            Hammer.tick();
+            assertEquals(1, platform.shots, "one press, one picture");
+        } finally {
+            screen.closed();
+            module.resetSettings();
+        }
+        assertFalse(photo.active());
+        assertEquals(0, platform.camera, "the camera as it was");
+        assertFalse(platform.hudHidden, "the HUD is back");
+        assertEquals(0, platform.filter, "no filter left behind");
+        assertEquals(4f, Hammer.cameraDistance(4f), "outside photo mode the game's own distance");
+        assertEquals(0f, Hammer.cameraRoll(0f));
+        assertEquals(0, Hammer.problemCount());
+    }
+
+    @Test
+    void sessionCardAndPausePanel() throws Exception {
+        var session = Hammer.session();
+        Hammer.tick(); // (in the world: the session of this world runs)
+        for (int i = 0; i < 37; i++) session.placed();
+        for (int i = 0; i < 112; i++) session.broke();
+        session.picked(259);
+        session.killed();
+        session.died();
+        platform.shots = 0;
+        var card = new pl.hammershop.client.screens.SessionScreen();
+        shot("62-session-card", card, 1920, 1080, 3, true, 0, 0);
+        var tiles = session.tiles(System.currentTimeMillis());
+        assertEquals("37", tiles.get(3)[1]);
+        assertEquals("112", tiles.get(4)[1]);
+        assertEquals("259", tiles.get(5)[1]);
+        // „Zapisz jako obrazek”: the buttons go, clean frames are drawn, the game's own screenshot is taken
+        platform.shown = card;
+        try {
+            java.lang.reflect.Field wanted = pl.hammershop.client.screens.SessionScreen.class.getDeclaredField("shotWanted");
+            wanted.setAccessible(true);
+            wanted.set(card, true);
+            Hammer.tick();
+            assertEquals(0, platform.shots, "not before clean frames were drawn");
+            shot("62d-session-card-as-saved", card, 1920, 1080, 3, true, 0, 0);
+            Hammer.tick();
+            assertEquals(1, platform.shots);
+            Hammer.tick();
+            assertEquals(1, platform.shots);
+        } finally {
+            platform.shown = null;
+        }
+        shot("62b-session-card-480p", card, 854, 480, 2, true, 0, 0);
+        shot("62c-session-card-720p", card, 1280, 720, 2, false, 0, 0);
+
+        // the Hammer panel on the pause menu: the session, quick switches, shortcuts
+        var cfg = Hammer.config();
+        boolean buttons = cfg.pauseButtons;
+        try {
+            assertTrue(Modules.pauseMenu.enabled(), "on by default");
+            Java2DGfx p = new Java2DGfx(1920, 1080, 3);
+            fakeWorld(p);
+            Hammer.renderPauseOverlay(p, 0, 0);
+            p.save(new File(out, "63-pause-panel.png"));
+            assertTrue(pl.hammershop.client.screens.PauseOverlay.fits(1920, 3));
+            assertNotNull(Hammer.pauseSpot("session"), "the session card's button");
+            assertNotNull(Hammer.pauseSpot("hud"));
+            // no stars yet: the everyday switches, and a click on one switches the module
+            assertEquals(java.util.List.of("fullbright", "minimap", "coords", "togglesprint"), pl.hammershop.client.screens.PauseOverlay.switches().stream().map(m -> m.id).toList());
+            Module bright = Modules.byId("fullbright");
+            boolean was = bright.enabled();
+            float[] sw = Hammer.pauseSpot("switch:fullbright");
+            assertNotNull(sw);
+            assertTrue(Hammer.pauseClick(sw[0] + sw[2] / 2, sw[1] + sw[3] / 2));
+            assertEquals(!was, bright.enabled());
+            bright.data().enabled = null;
+            // the card opens from there
+            float[] cardSpot = Hammer.pauseSpot("session");
+            assertTrue(Hammer.pauseClick(cardSpot[0] + cardSpot[2] / 2, cardSpot[1] + cardSpot[3] / 2));
+            assertTrue(platform.shown instanceof pl.hammershop.client.screens.SessionScreen);
+            platform.shown = null;
+            assertFalse(Hammer.pauseClick(900, 500), "a click beside the panel is the game's");
+            // a starred module takes the place of the defaults
+            Module coords = Modules.byId("coords"), fps = Modules.byId("fps");
+            fps.setFavorite(true);
+            coords.setFavorite(true);
+            assertEquals(java.util.List.of("fps", "coords"), pl.hammershop.client.screens.PauseOverlay.switches().stream().map(m -> m.id).toList());
+            p = new Java2DGfx(1920, 1080, 3);
+            fakeWorld(p);
+            Hammer.renderPauseOverlay(p, 0, 0);
+            p.save(new File(out, "63b-pause-panel-favourites.png"));
+            assertNotNull(Hammer.pauseSpot("switch:fps"));
+            assertNull(Hammer.pauseSpot("switch:fullbright"));
+            fps.setFavorite(false);
+            coords.setFavorite(false);
+            assertFalse(fps.favorite());
+            // a small window has no room beside the game's buttons: only the buttons stay
+            p = new Java2DGfx(854, 480, 3);
+            Hammer.renderPauseOverlay(p, 0, 0);
+            assertFalse(pl.hammershop.client.screens.PauseOverlay.fits(854, 3));
+            assertNull(Hammer.pauseSpot("session"), "no room on 854×480 at GUI scale 3");
+            // switched off: nothing of the panel
+            Modules.pauseMenu.setEnabled(false);
+            p = new Java2DGfx(1920, 1080, 3);
+            Hammer.renderPauseOverlay(p, 0, 0);
+            assertNull(Hammer.pauseSpot("session"));
+        } finally {
+            cfg.pauseButtons = buttons;
+            Modules.pauseMenu.data().enabled = null;
+        }
+        assertEquals(0, Hammer.problemCount());
+    }
+
+    @Test
+    void toDoListAndTimer() throws Exception {
+        String world = platform.worldKey();
+        var T = pl.hammershop.client.core.Todo.class;
+        for (var t : new java.util.ArrayList<>(pl.hammershop.client.core.Todo.of(world))) pl.hammershop.client.core.Todo.remove(world, t);
+        shot("64-todo-empty", new pl.hammershop.client.screens.TodoScreen(), 1920, 1080, 3, true, 0, 0);
+        assertNotNull(T);
+        pl.hammershop.client.core.Todo.add(world, "Zbierz 32 żelaza");
+        pl.hammershop.client.core.Todo.add(world, "Zbuduj farmę kurczaków");
+        pl.hammershop.client.core.Todo.add(world, "Znajdź wioskę");
+        pl.hammershop.client.core.Todo.toggle(pl.hammershop.client.core.Todo.of(world).get(0));
+        shot("64b-todo", new pl.hammershop.client.screens.TodoScreen(), 1920, 1080, 3, true, 0, 0);
+        shot("64c-todo-480p", new pl.hammershop.client.screens.TodoScreen(), 854, 480, 2, true, 0, 0);
+        var todo = Modules.todo;
+        var timer = Modules.timer;
+        try {
+            todo.setEnabled(true);
+            timer.setEnabled(true);
+            timer.press();
+            assertTrue(timer.countdown.running());
+            assertTrue(platform.actionBars.stream().anyMatch(t -> t.startsWith("Minutnik: start")), platform.actionBars.toString());
+            Java2DGfx h = hudShot("65-hud-todo-timer");
+            assertTrue(h.texts.stream().anyMatch(t -> t.contains("Zadania 1/3")), h.texts.toString());
+            assertTrue(h.texts.stream().anyMatch(t -> t.contains("Znajdź wioskę")));
+            timer.press();
+            assertFalse(timer.countdown.running(), "the key pauses it");
+        } finally {
+            timer.countdown.reset();
+            todo.data().enabled = null;
+            timer.data().enabled = null;
+            for (var t : new java.util.ArrayList<>(pl.hammershop.client.core.Todo.of(world))) pl.hammershop.client.core.Todo.remove(world, t);
+        }
+        assertEquals(0, Hammer.problemCount());
+    }
+
+    @Test
+    void chatCalculatorAnswersOnlyThePlayer() {
+        platform.chat.clear();
+        assertTrue(Hammer.ownChat("=64*9+3"), "a sum is ours: not sent");
+        assertEquals(java.util.List.of("64*9+3 = 579  (9 stacków + 3)"), platform.chat);
+        platform.chat.clear();
+        assertFalse(Hammer.ownChat("64*9+3"), "without = it is chat");
+        assertFalse(Hammer.ownChat("=)"), "a smile goes to the chat");
+        assertFalse(Hammer.ownChat("= super!"));
+        assertFalse(Hammer.ownChat(null));
+        assertTrue(Hammer.ownChat("=1/0"), "an error is said to the player, not sent");
+        assertEquals(1, platform.chat.size());
+        Modules.calculator.setEnabled(false);
+        try {
+            assertFalse(Hammer.ownChat("=2+2"), "switched off: everything is chat");
+        } finally {
+            Modules.calculator.data().enabled = null;
+        }
+        platform.chat.clear();
+    }
+
+    @Test
+    void warningsOfHungerInventoryAndHealth() throws Exception {
+        var food = Modules.lowFood;
+        var health = Modules.lowHealth;
+        Module inv = Modules.byId("invfull");
+        int foodBefore = platform.food;
+        float healthBefore = platform.health;
+        try {
+            food.setEnabled(true);
+            inv.setEnabled(true);
+            health.setEnabled(true);
+            platform.food = 17;
+            platform.health = 18;
+            Java2DGfx g = hudShot(null);
+            assertFalse(g.texts.stream().anyMatch(t -> t.startsWith("Głód")), "fed: no warning");
+            platform.food = 4;
+            platform.health = 3;
+            platform.softSounds.clear();
+            Hammer.tick();
+            g = hudShot("66-hud-warnings");
+            assertTrue(g.texts.stream().anyMatch(t -> t.startsWith("Głód")), g.texts.toString());
+            assertEquals(1, platform.softSounds.stream().filter(k -> k == 0).count(), "one quiet sound when hunger gets low (health's is off by default)");
+            Hammer.tick();
+            Hammer.tick();
+            assertEquals(1, platform.softSounds.size(), "not again while it stays low");
+        } finally {
+            platform.food = foodBefore;
+            platform.health = healthBefore;
+            food.data().enabled = null;
+            inv.data().enabled = null;
+            health.data().enabled = null;
+        }
+        assertEquals(0, Hammer.problemCount());
+    }
+
+    @Test
+    void streamerModeOnTheSessionCardTheToDoListAndTheDeathPoint() throws Exception {
+        var streamer = Modules.streamer;
+        String world = platform.worldKey();
+        String server = pl.hammershop.client.core.Session.worldName(world);
+        String single = pl.hammershop.client.core.Session.worldName("sp:Mój świat");
+        double x = platform.px;
+        try {
+            // streamer mode off: the nick and the server's address, as before
+            assertEquals("HammerGracz", Hammer.ownName());
+            assertEquals(server, Hammer.worldLabel(world));
+            assertFalse(server.isEmpty());
+
+            // on, nothing picked as a name: the card leaves the nick out; the address is „Serwer ukryty”
+            streamer.setEnabled(true);
+            assertEquals("", Hammer.ownName(), "no nick on the card");
+            assertEquals(Hammer.t("summary.hidden_server"), Hammer.worldLabel(world));
+            assertEquals(single, Hammer.worldLabel("sp:Mój świat"), "a single-player world keeps its name");
+            assertEquals("", Hammer.worldLabel(""));
+            // a name picked for the stream stands in for the nick
+            streamer.data().values.put("streamer_alias", " Kowal ");
+            assertEquals("Kowal", Hammer.ownName());
+            Hammer.tick();
+            shot("62e-session-card-streamer", new pl.hammershop.client.screens.SessionScreen(), 1920, 1080, 3, true, 0, 0);
+            shot("64e-todo-streamer", new pl.hammershop.client.screens.TodoScreen(), 1920, 1080, 3, true, 0, 0);
+
+            // the death point's chat line: with the coordinates hidden it says only how far (or which dimension)
+            var point = pl.hammershop.client.module.feature.Extras.DeathPoint.class;
+            assertNotNull(point);
+            String shown = pl.hammershop.client.module.feature.Extras.DeathPoint.chatText("12, 76, 6", "18 m", "Nether", false);
+            assertTrue(shown.contains("12, 76, 6") && shown.contains("18 m"), shown);
+            String hidden = pl.hammershop.client.module.feature.Extras.DeathPoint.chatText("12, 76, 6", "18 m", "Nether", true);
+            assertTrue(hidden.contains("18 m") && !hidden.contains("76") && !hidden.contains("%"), hidden);
+            String far = pl.hammershop.client.module.feature.Extras.DeathPoint.chatText("12, 76, 6", null, "Nether", false);
+            assertTrue(far.contains("12, 76, 6") && far.contains("Nether"), far);
+            String farHidden = pl.hammershop.client.module.feature.Extras.DeathPoint.chatText("12, 76, 6", null, "Nether", true);
+            assertTrue(farHidden.contains("Nether") && !farHidden.contains("76") && !farHidden.contains("%"), farHidden);
+            // … and through the module, after a real death 30 blocks away
+            for (var p : new java.util.ArrayList<>(pl.hammershop.client.core.Waypoints.of(world))) pl.hammershop.client.core.Waypoints.remove(world, p);
+            platform.chat.clear();
+            Modules.deathPoint.setEnabled(true);
+            pl.hammershop.client.core.Waypoints.died(platform);
+            Modules.deathPoint.died(platform.dimension);
+            var died = pl.hammershop.client.core.Waypoints.of(world).stream().filter(p -> p.death).findFirst().orElseThrow();
+            platform.px = x + 30;
+            Modules.deathPoint.respawned(platform);
+            assertEquals(1, platform.chat.size());
+            assertTrue(platform.chat.get(0).contains("30 m"), platform.chat.toString());
+            assertFalse(platform.chat.get(0).contains(died.x + ", " + died.y), "no coordinates on a stream: " + platform.chat);
+            streamer.data().values.put("streamer_coords", false);
+            platform.chat.clear();
+            Modules.deathPoint.respawned(platform);
+            assertTrue(platform.chat.get(0).contains(died.x + ", " + died.y + ", " + died.z), platform.chat.toString());
+
+            // each switch of streamer mode on its own
+            streamer.data().values.put("streamer_nick", false);
+            assertEquals("HammerGracz", Hammer.ownName());
+            streamer.data().values.put("streamer_server", false);
+            assertEquals(server, Hammer.worldLabel(world));
+        } finally {
+            platform.px = x;
+            platform.chat.clear();
+            for (var p : new java.util.ArrayList<>(pl.hammershop.client.core.Waypoints.of(world))) pl.hammershop.client.core.Waypoints.remove(world, p);
+            for (String key : new String[] {"streamer_alias", "streamer_nick", "streamer_server", "streamer_coords"}) streamer.data().values.remove(key);
+            streamer.data().enabled = null;
+            Modules.deathPoint.data().enabled = null;
+        }
+    }
+
+    @Test
+    void deathPointPerDimensionAndCompassMarkers() throws Exception {
+        String world = platform.worldKey();
+        var W = pl.hammershop.client.core.Waypoints.class;
+        assertNotNull(W);
+        for (var p : new java.util.ArrayList<>(pl.hammershop.client.core.Waypoints.of(world))) pl.hammershop.client.core.Waypoints.remove(world, p);
+        double x = platform.px, z = platform.pz;
+        try {
+            platform.chat.clear();
+            pl.hammershop.client.core.Waypoints.died(platform);
+            assertEquals(1, pl.hammershop.client.core.Waypoints.of(world).stream().filter(p -> p.death).count());
+            // dying again in the same dimension moves the point; another dimension gets its own
+            platform.px = x + 40;
+            pl.hammershop.client.core.Waypoints.died(platform);
+            assertEquals(1, pl.hammershop.client.core.Waypoints.of(world).stream().filter(p -> p.death).count(), "one per dimension");
+            platform.dimension = "minecraft:the_nether";
+            pl.hammershop.client.core.Waypoints.died(platform);
+            assertEquals(2, pl.hammershop.client.core.Waypoints.of(world).stream().filter(p -> p.death).count());
+            // back alive in the overworld, 30 blocks from the first point: the chat says where and how far
+            platform.dimension = "minecraft:overworld";
+            Modules.deathPoint.died("minecraft:overworld");
+            platform.px = x + 10;
+            Modules.deathPoint.respawned(platform);
+            assertEquals(1, platform.chat.size());
+            assertTrue(platform.chat.get(0).contains("Zginąłeś") && platform.chat.get(0).contains("30 m"), platform.chat.toString());
+
+            // the compass strip shows the points of this dimension, the death point as a skull
+            var compass = (pl.hammershop.client.module.hud.Compass) Modules.byId("compass");
+            var markers = compass.markers(platform, 200f, false);
+            assertEquals(1, markers.size(), markers.toString());
+            assertTrue(markers.get(0).death());
+            assertEquals(30.0, markers.get(0).distance(), 0.6);
+            compass.setEnabled(true);
+            hudShot("67-hud-compass-markers");
+            compass.data().enabled = null;
+
+            // the module off: no new death points
+            Modules.deathPoint.setEnabled(false);
+            for (var p : new java.util.ArrayList<>(pl.hammershop.client.core.Waypoints.of(world))) pl.hammershop.client.core.Waypoints.remove(world, p);
+            pl.hammershop.client.core.Waypoints.died(platform);
+            assertTrue(pl.hammershop.client.core.Waypoints.of(world).isEmpty());
+        } finally {
+            platform.px = x;
+            platform.pz = z;
+            platform.dimension = "minecraft:overworld";
+            platform.chat.clear();
+            Modules.deathPoint.data().enabled = null;
+            for (var p : new java.util.ArrayList<>(pl.hammershop.client.core.Waypoints.of(world))) pl.hammershop.client.core.Waypoints.remove(world, p);
+        }
+        assertEquals(0, Hammer.problemCount());
+    }
+
+    @Test
+    void afkModeLimitsFramesOnlyWhenAway() {
+        var afk = Modules.afk;
+        assertFalse(afk.enabled(), "off until the player wants it");
+        try {
+            Hammer.afk().input(0);
+            assertEquals(144, Hammer.framerateLimit(144, true), "off: nothing, however long the player is away");
+            afk.setEnabled(true);
+            Hammer.activity();
+            assertFalse(afk.away());
+            assertEquals(144, Hammer.framerateLimit(144, true), "at the computer: the game's own limit");
+            Hammer.afk().input(System.currentTimeMillis() - afk.afterMs() - 1000);
+            assertTrue(afk.away());
+            assertEquals(10, Hammer.framerateLimit(144, true), "away: a few frames are enough");
+            assertEquals(5, Hammer.framerateLimit(5, true), "never above the game's limit");
+            Hammer.activity();
+            assertEquals(144, Hammer.framerateLimit(144, true), "the first key brings everything back");
+        } finally {
+            afk.data().enabled = null;
+            Hammer.activity();
         }
     }
 

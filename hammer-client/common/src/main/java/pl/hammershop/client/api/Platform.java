@@ -204,6 +204,39 @@ public interface Platform {
     default void joinServer(String address) {
     }
 
+    /** The screen of ours that is open right now, or null (the game, a vanilla screen). */
+    default UiScreen shown() {
+        return null;
+    }
+
+    /** The whole HUD is hidden (F1). */
+    default boolean hudHidden() {
+        return false;
+    }
+
+    /** Hides or shows the whole HUD, as F1 does (photo mode hides it and puts it back). */
+    default void setHudHidden(boolean hidden) {
+    }
+
+    /**
+     * Photo mode's colour filter over the world (not over the HUD or our panel): 0 = none, else an index of
+     * PhotoMode.FILTERS. A small post effect of ours, run only while a filter is picked.
+     */
+    default void photoFilter(int index) {
+    }
+
+    /**
+     * Takes a screenshot now, exactly as F2 does (the game's screenshots folder, its line in the chat). `done` gets
+     * the game's message as plain text once the file is written (or the reason it could not be).
+     */
+    default void screenshot(java.util.function.Consumer<String> done) {
+    }
+
+    /** A quiet sound of ours: 0 = a warning (low durability, hunger …), 1 = the kitchen timer's bell. */
+    default void softSound(int kind) {
+        pingSound();
+    }
+
     /** Features that need hooks a game version may lack; modules for unsupported ones are hidden. */
     default boolean supports(Feature feature) {
         return true;
@@ -220,7 +253,11 @@ public interface Platform {
         /** Motion blur: post effects with a target kept from frame to frame (1.21.6 on). */
         MOTION_BLUR,
         /** Niebo: our own skies drawn in the world and the fog in their colour. */
-        SKY
+        SKY,
+        /** Tryb foto: the third-person camera can be moved closer / further and tilted. */
+        PHOTO,
+        /** Tryb foto: colour filters over the world (post effects, 1.21.6 on – like motion blur). */
+        PHOTO_FILTERS
     }
 
     enum Vanilla {

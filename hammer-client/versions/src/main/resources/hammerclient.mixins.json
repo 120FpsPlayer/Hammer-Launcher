@@ -3,6 +3,7 @@
   "package": "pl.hammershop.client.fabric.mixin",
   "compatibilityLevel": "JAVA_${java}",
   "client": [
+    "ActivityMixin",
     "BossBarMixin",
     "CameraMixin",
     "CapeMixin",

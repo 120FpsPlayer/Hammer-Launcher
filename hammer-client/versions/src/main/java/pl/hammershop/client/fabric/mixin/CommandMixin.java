@@ -15,10 +15,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Our own client commands never reach the server: a click on coordinates in chat runs "/hammerwp …", which adds
- * them as a waypoint.
+ * them as a waypoint. A chat line that starts with "=" and is a sum is answered by the chat calculator and not sent.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class CommandMixin {
+    @Inject(method = "sendChat", at = @At("HEAD"), cancellable = true)
+    private void hammer$said(String message, CallbackInfo ci) {
+        if (Hammer.ownChat(message)) ci.cancel();
+    }
+
     @Inject(method = "sendCommand", at = @At("HEAD"), cancellable = true)
     private void hammer$typed(String command, CallbackInfo ci) {
         if (Hammer.localCommand(command)) ci.cancel();

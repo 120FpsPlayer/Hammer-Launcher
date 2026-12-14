@@ -154,15 +154,46 @@ public final class InfoHuds {
         }
     }
 
+    /** „Dzień świata”: which day it is, how long until night (or morning) and the moon's phase. */
     public static final class Day extends TextHud {
+        private final Setting.Bool until = bool("day_until", true);
+        private final Setting.Bool moon = bool("moon_phase", false);
+        /** Night as the game's monsters and beds see it: from 13 000 to 23 000 of the day's 24 000 ticks. */
+        public static final long NIGHT_FROM = 13000, NIGHT_TO = 23000;
+
         public Day() {
             super("day", "day", false, Anchor.TOP_LEFT);
             order = 5;
         }
 
+        /** The day's number, the first day being 1. */
+        public static long number(long dayTime) {
+            return Math.floorDiv(dayTime, 24000L) + 1;
+        }
+
+        public static boolean night(long dayTime) {
+            long t = Math.floorMod(dayTime, 24000L);
+            return t >= NIGHT_FROM && t < NIGHT_TO;
+        }
+
+        /** Seconds of real time until the night begins – or, at night, until it ends (20 ticks a second). */
+        public static long secondsUntilChange(long dayTime) {
+            long t = Math.floorMod(dayTime, 24000L);
+            long ticks = t < NIGHT_FROM ? NIGHT_FROM - t : t < NIGHT_TO ? NIGHT_TO - t : 24000L - t + NIGHT_FROM;
+            return (ticks + 19) / 20;
+        }
+
+        /** 0 = full moon … 4 = new moon … 7, as the game counts them. */
+        public static int moonPhase(long dayTime) {
+            return (int) Math.floorMod(Math.floorDiv(dayTime, 24000L), 8L);
+        }
+
         @Override
         protected void lines(Game g, boolean editor, List<String[]> out) {
-            out.add(line(hud("day"), String.valueOf(g.dayTime() / 24000L + 1)));
+            long t = g.dayTime();
+            out.add(line(hud("day"), String.valueOf(number(t))));
+            if (until.on()) out.add(line(hud(night(t) ? "until_day" : "until_night"), Fmt.clock(secondsUntilChange(t))));
+            if (moon.on()) out.add(line(hud("moon"), Lang.t("moon." + moonPhase(t))));
         }
     }
 
@@ -254,6 +285,11 @@ public final class InfoHuds {
     }
 
     public static final class Session extends TextHud {
+        // more of the session on the HUD, each line with its own switch (the whole card: „Podsumowanie sesji”)
+        private final Setting.Bool distance = bool("session_distance", false);
+        private final Setting.Bool blocks = bool("session_blocks", false);
+        private final Setting.Bool deaths = bool("session_deaths", false);
+
         public Session() {
             super("session", "session", false, Anchor.TOP_RIGHT);
             order = 5;
@@ -262,6 +298,10 @@ public final class InfoHuds {
         @Override
         protected void lines(Game g, boolean editor, List<String[]> out) {
             out.add(line(hud("session"), Fmt.clock((System.currentTimeMillis() - Hammer.stats().sessionStart) / 1000)));
+            pl.hammershop.client.core.Session s = Hammer.session();
+            if (distance.on()) out.add(line(hud("session_distance"), pl.hammershop.client.core.Session.distance(s.walked() + s.flown())));
+            if (blocks.on()) out.add(line(hud("session_blocks"), "+" + s.placedBlocks() + " / -" + s.brokenBlocks()));
+            if (deaths.on()) out.add(line(hud("session_deaths"), String.valueOf(s.deaths())));
         }
     }
 

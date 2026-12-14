@@ -34,6 +34,8 @@ public final class Java2DGfx implements Gfx {
     private final Font mcFont = new Font(Font.MONOSPACED, Font.BOLD, 8);
     /** The names of the textures drawn into this image. */
     public final java.util.Set<String> used = new java.util.HashSet<>();
+    /** What was written in the game's font (the HUD's texts), in the order drawn. */
+    public final java.util.List<String> texts = new java.util.ArrayList<>();
 
     public Java2DGfx(int realW, int realH, double guiScale) {
         image = new BufferedImage(realW, realH, BufferedImage.TYPE_INT_ARGB);
@@ -145,6 +147,7 @@ public final class Java2DGfx implements Gfx {
 
     @Override
     public void mcText(String text, int x, int y, int argb, boolean shadow) {
+        texts.add(text);
         g.setFont(mcFont);
         float step = 5.6f;
         for (int pass = shadow ? 0 : 1; pass < 2; pass++) {

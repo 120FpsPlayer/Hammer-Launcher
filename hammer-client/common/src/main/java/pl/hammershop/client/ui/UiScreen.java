@@ -29,6 +29,11 @@ public abstract class UiScreen {
         return true;
     }
 
+    /** Esc closes the screen even while its text field has the keyboard (a screen that opens straight into typing). */
+    public boolean escapeWhileTyping() {
+        return false;
+    }
+
     /** Esc pressed: return false to keep the screen open. */
     public boolean escape() {
         return true;

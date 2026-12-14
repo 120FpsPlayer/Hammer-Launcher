@@ -126,16 +126,28 @@ public final class Waypoints {
         return p;
     }
 
-    /** The player died: remember where (replacing the previous death point of this world). */
+    /**
+     * The player died: remember where („Punkt śmierci”). One point per dimension – dying in the Nether keeps the
+     * overworld's point, a second death in the same dimension replaces the first.
+     */
     public static void died(Game g) {
-        if (Modules.waypoints == null || !Modules.waypoints.enabled() || !Modules.waypoints.deathPoint()) return;
+        if (Modules.deathPoint == null || !Modules.deathPoint.enabled()) return;
         String key = g.worldKey();
         if (key.isEmpty()) return;
+        String dim = g.dimension();
         List<Point> list = all.get(key);
-        if (list != null && list.removeIf(p -> p.death)) dirty = true;
+        if (list != null && list.removeIf(p -> p.death && p.dim.equals(dim))) dirty = true;
         Point p = here(g, Lang.t("waypoint.death"), 0xFFFF6B6B);
         p.death = true;
-        add(key, p);
+        if (list != null && list.size() >= LIMIT) {
+            // a full list must not lose the death point: the oldest death point elsewhere makes room, else nothing is kept
+            for (Point o : list) {
+                if (!o.death) continue;
+                list.remove(o);
+                break;
+            }
+        }
+        if (add(key, p)) Modules.deathPoint.died(dim);
     }
 
     /** Human name of a dimension id. */
