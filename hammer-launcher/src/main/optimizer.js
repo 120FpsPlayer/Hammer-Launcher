@@ -41,6 +41,8 @@ const PERFORMANCE_MODS = [
   { slug: 'immediatelyfast', name: 'ImmediatelyFast', why: 'Szybsze rysowanie tekstu, map i interfejsu.', tier: 'core' },
   { slug: 'moreculling', name: 'More Culling', why: 'Pomija niewidoczne ściany bloków i liście.', tier: 'core' },
   { slug: 'ebe', name: 'Enhanced Block Entities', why: 'Skrzynie, znaki, łóżka i dzwony rysowane jak zwykłe bloki – dużo więcej FPS w bazach pełnych skrzyń.', tier: 'core', legacy: true },
+  { slug: 'better-block-entities', name: 'Better Block Entities', why: 'Skrzynie, shulkery, łóżka i znaki rysowane jak zwykłe bloki – dużo więcej FPS w bazach pełnych skrzyń.', tier: 'core', insteadOf: ['ebe'] },
+  { slug: 'particle-core', name: 'Particle Core', why: 'Nie liczy i nie rysuje cząsteczek, których nie widać – mniej przycięć przy farmach, wybuchach i w walce.', tier: 'core' },
   { slug: 'clumps', name: 'Clumps', why: 'Łączy pobliskie kulki doświadczenia w jedną – mniej lagów przy farmach i walce z mobami.', tier: 'core' },
   { slug: 'dynamic-fps', name: 'Dynamic FPS', why: 'Mniej FPS w tle – laptop się nie grzeje, gdy grasz w innym oknie.', tier: 'core' },
   { slug: 'krypton', name: 'Krypton', why: 'Lżejsza obsługa sieci na serwerach.', tier: 'core' },
@@ -57,6 +59,9 @@ const PERFORMANCE_MODS = [
   { slug: 'threadtweak', name: 'ThreadTweak', why: 'Lepiej dzieli pracę gry między rdzenie procesora.', tier: 'turbo' },
   { slug: 'ksyxis', name: 'Ksyxis', why: 'Świat otwiera się szybciej – gra nie czeka na chunki wokół spawnu.', tier: 'turbo' },
   { slug: 'fast-ip-ping', name: 'Fast IP Ping', why: 'Szybsze łączenie z serwerami podanymi jako adres IP.', tier: 'turbo' },
+  { slug: 'ixeris', name: 'Ixeris', why: 'Mysz i klawiatura obsługiwane poza wątkiem rysowania – równiejsze klatki i szybsza reakcja na ruch.', tier: 'turbo' },
+  { slug: 'asyncparticles', name: 'AsyncParticles', why: 'Cząsteczki liczone na innych rdzeniach procesora – FPS nie spada przy wielkich wybuchach i farmach.', tier: 'turbo' },
+  { slug: 'fastquit', name: 'FastQuit', why: 'Wychodzisz ze świata od razu – zapis kończy się w tle.', tier: 'turbo' },
 
   { slug: 'iris', name: 'Iris Shaders', why: 'Shadery na Sodium – ładniejsza grafika, gdy masz mocny komputer.', tier: 'shaders' },
   { slug: 'oculus', name: 'Oculus', why: 'Iris dla Forge – shadery razem z Embeddium.', tier: 'shaders', insteadOf: ['iris'] },
@@ -75,18 +80,22 @@ const FANCY = { graphicsMode: '1', graphicsPreset: '"custom"', cutoutLeaves: 'tr
 
 // prioritizeChunkUpdates 0 = chunks are rebuilt on other threads (the game's default – a changed value makes every
 // placed block wait for its chunk on the main thread, a stutter each time).
+// Keys of the newest versions (read on 26.4, ignored by older games): chunkSectionFadeInTime 0 = a new chunk is drawn
+// at once instead of fading in for 0.75 s (no see-through pass over fresh terrain); textureFiltering 0 = none (the
+// cheapest); cloudRange = how far clouds are drawn, in chunks (the game's own value is 128); inactivityFpsLimit
+// "afk" = the game slows down by itself when nobody touches it, not only when it is minimised.
 const OPTION_PRESETS = {
   low: {
     label: 'Słaby komputer',
-    values: { ...FAST, renderDistance: '6', simulationDistance: '5', maxFps: '120', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '0', entityDistanceScaling: '0.5', menuBackgroundBlurriness: '0', prioritizeChunkUpdates: '0' },
+    values: { ...FAST, renderDistance: '6', simulationDistance: '5', maxFps: '120', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '0', entityDistanceScaling: '0.5', menuBackgroundBlurriness: '0', prioritizeChunkUpdates: '0', chunkSectionFadeInTime: '0.0', textureFiltering: '0', cloudRange: '32', inactivityFpsLimit: '"afk"' },
   },
   fps: {
     label: 'Maks. FPS',
-    values: { ...FAST, renderDistance: '8', simulationDistance: '6', maxFps: '260', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '2', entityDistanceScaling: '0.75', prioritizeChunkUpdates: '0' },
+    values: { ...FAST, renderDistance: '8', simulationDistance: '6', maxFps: '260', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '2', entityDistanceScaling: '0.75', prioritizeChunkUpdates: '0', chunkSectionFadeInTime: '0.0', textureFiltering: '0', cloudRange: '32' },
   },
   balanced: {
     label: 'Zrównoważony',
-    values: { ...FANCY, renderDistance: '12', simulationDistance: '8', maxFps: '144', enableVsync: 'false', entityShadows: 'true', particles: '1', biomeBlendRadius: '2', ao: 'true', renderClouds: '"fast"', mipmapLevels: '4', entityDistanceScaling: '1.0', prioritizeChunkUpdates: '0' },
+    values: { ...FANCY, renderDistance: '12', simulationDistance: '8', maxFps: '144', enableVsync: 'false', entityShadows: 'true', particles: '1', biomeBlendRadius: '2', ao: 'true', renderClouds: '"fast"', mipmapLevels: '4', entityDistanceScaling: '1.0', prioritizeChunkUpdates: '0', cloudRange: '64', inactivityFpsLimit: '"afk"' },
   },
   quality: {
     label: 'Jakość',

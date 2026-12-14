@@ -2,14 +2,16 @@
 
 /**
  * Przedmioty na kod („Mam kod” on the Skórka page) – things the owner makes in the website's admin panel or in Hammer AI
- * and hands out with a code: a cape from a picture, a skin, a Hammer+ cosmetic or emote. The shop knows who holds what
+ * and hands out with a code: a cape from a picture, a skin, a Hammer+ cosmetic or emote – and, from 1.0.10, what the
+ * player bought with młotki in „Sklep” (hammers.js; `shop: true`, also a trail or a sky). The shop knows who holds what
  * (the account proves who it is with its own Minecraft sign-in – shopapi.codeItems); the launcher keeps the last answer
  * per account in <launcher folder>/items/owned.json, so a game started without a connection still gets what the player
  * owns, and the pictures of capes and skins as <key>.png next to it:
  *
  *   owned.json = { "<mc uuid without dashes>": { at, items: [item] } }
- *   item       = { id, name, description, type: cape | skin | cosmetic | emote, og, plusOnly, total?, n, until, at,
- *                  cape?: "item/<key>", picture?: "/api/launcher/items/<key>.png", variant?, slot?, ref?, emote? }
+ *   item       = { id, name, description, type: cape | skin | cosmetic | emote | sky, og, plusOnly, total?, n, until, at,
+ *                  cape?: "item/<key>", picture?: "/api/launcher/items/<key>.png", variant?, slot?, ref?, emote?, sky?,
+ *                  shop?: true }
  *
  * until: when the account stops holding it (ms; null / 0 = for good). An item past its until is left out at once, also
  * without asking the shop again. What Hammer Client gets („unlocked” in hammerclient-launcher.json) is worked out from
@@ -19,8 +21,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const TYPES = ['cape', 'skin', 'cosmetic', 'emote'];
-const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet'];
+const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
+const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail'];
 const ITEM_CAPE = /^item\/([0-9a-f]{10})([0-9a-f]{6})$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
 const MAX_ITEMS = 200;
@@ -40,6 +42,7 @@ function cleanItem(raw) {
     id: raw.id, name: text(raw.name, 40) || 'Przedmiot z kodu', description: text(raw.description, 200), type: raw.type,
     og: raw.og === true, plusOnly: raw.plusOnly === true, n: int(raw.n), until: int(raw.until) || null, at: int(raw.at),
     ...(int(raw.total) && { total: int(raw.total) }),
+    ...(raw.shop === true && { shop: true }), // bought with młotki in „Sklep”
   };
   const key = (raw.picture ?? '').match(/^\/api\/launcher\/items\/([0-9a-f]{16})\.png$/)?.[1];
   if (item.type === 'cape') {
@@ -58,16 +61,24 @@ function cleanItem(raw) {
     if (!ID.test(raw.emote ?? '')) return null;
     item.emote = raw.emote;
   }
+  if (item.type === 'sky') {
+    if (!ID.test(raw.sky ?? '')) return null;
+    item.sky = raw.sky;
+  }
   return item;
 }
 
-/** What Hammer Client may use without Hammer+: { capes, wings, halo, hat, pet, emotes } – ids, every list without repeats. */
+/**
+ * What Hammer Client may use without Hammer+: { capes, wings, halo, hat, pet, trail, emotes, skies } – ids, every list
+ * without repeats (trail and skies: bought in „Sklep”; Hammer Client 2.9 reads skies).
+ */
 function unlockedOf(items) {
-  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], emotes: [] };
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [] };
   for (const item of items) {
     if (item.type === 'cape') out.capes.push(item.cape);
     if (item.type === 'cosmetic') (item.slot === 'cape' ? out.capes : out[item.slot]).push(item.ref);
     if (item.type === 'emote') out.emotes.push(item.emote);
+    if (item.type === 'sky') out.skies.push(item.sky);
   }
   for (const k of Object.keys(out)) out[k] = [...new Set(out[k])];
   return out;

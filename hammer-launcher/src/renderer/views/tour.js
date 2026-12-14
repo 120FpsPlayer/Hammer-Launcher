@@ -10,7 +10,7 @@
 (() => {
   const { h, clear, icon, bus, state } = HS;
 
-  const NAV_PAGES = new Set(['home', 'instances', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'gallery', 'console', 'settings']);
+  const NAV_PAGES = new Set(['home', 'instances', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'shop', 'gallery', 'console', 'settings']);
   const TITLEBAR = 38; // the card never covers the title bar
   const MARGIN = 14; // the card's distance from the window's edges
   const GAP = 16; // …and from what it explains

@@ -719,6 +719,47 @@
     return true;
   }
 
+  // ── Młotki: the price list of the launcher's shop, and the way back from Stripe (bought in the launcher – nobody is signed in here) ──
+  function hammersPage() {
+    var box = $('hammer-packs');
+    var number = function (n) { return Number(n).toLocaleString('pl-PL'); };
+    api('/api/shop/hammers').then(function (r) {
+      box.textContent = '';
+      if ($('hammers-daily')) $('hammers-daily').textContent = String(r.daily);
+      r.packs.forEach(function (p) {
+        box.appendChild(el('div', { class: 'plan pack' }, [
+          el('div', {}, [el('b', { text: number(p.hammers) + ' młotków' }), el('div', { class: 'sub', text: p.bonus ? '+' + p.bonus + '% młotków w tej paczce' : 'Na start' })]),
+          el('span', { class: 'price', text: p.text }),
+          el('span', { class: 'pack-where', text: 'w launcherze' }),
+        ]));
+      });
+      if (!r.ready) box.appendChild(el('p', { class: 'notice', text: 'Paczki nie są jeszcze w sprzedaży – już wkrótce.' }));
+    }).catch(function () { box.textContent = ''; box.appendChild(el('p', { class: 'notice', text: 'Nie udało się wczytać paczek. Odśwież stronę.' })); });
+
+    var done = function (kind, badge, title, lead) {
+      thanksShow(kind, [badge, el('h2', { id: 'thanks-h', text: title }), el('p', { id: 'thanks-lead', class: 'soft', text: lead }), thanksActions([thanksButton('primary', 'OK', thanksClose, true)])]);
+    };
+    if (params.get('payment') === 'cancelled') {
+      done('cancelled', thanksBadge(null), 'Płatność anulowana', 'Nic nie zostało pobrane. Paczkę możesz wybrać ponownie w launcherze: Sklep → Młotki.');
+      cleanAddress(['payment']);
+      return;
+    }
+    var sessionId = params.get('payment') === 'return' ? params.get('session_id') : null;
+    if (!sessionId) return;
+    cleanAddress(['payment', 'session_id']);
+    thanksShow('waiting', [el('div', { class: 'thanks-spin', 'aria-hidden': 'true' }), el('h2', { id: 'thanks-h', text: 'Płatność się przetwarza…' }), el('p', { id: 'thanks-lead', class: 'soft', text: 'Stripe potwierdza Twoją płatność – zwykle trwa to kilka sekund.' })]);
+    var tries = 0;
+    var check = function () {
+      post('/api/shop/hammers/verify', { sessionId: sessionId }).then(function (r) {
+        if (r.paid) return done('paid', thanksBadge('check'), 'Dziękujemy za zakup!', number(r.hammers) + ' młotków jest już na koncie ' + r.nick + '. Wróć do Hammer Launchera – Sklep pokaże je od razu.');
+        if (r.status === 'pending' && ++tries < 8) return setTimeout(check, 2000);
+        if (r.status === 'pending') return done('pending', thanksBadge('history'), 'Płatność jeszcze się przetwarza', 'Stripe nie potwierdził jej od razu – czasem trwa to kilka minut. Gdy tylko przejdzie, młotki same pojawią się w launcherze.');
+        return done('failed', thanksBadge(null), 'Płatność nie przeszła', 'Nic nie zostało pobrane. Możesz spróbować ponownie w launcherze: Sklep → Młotki.');
+      }).catch(function (err) { done('failed', thanksBadge(null), 'Nie udało się sprawdzić płatności', err.message + ' Jeśli zapłaciłeś, młotki pojawią się w launcherze same.'); });
+    };
+    check();
+  }
+
   // ── „Zaproś znajomego”: the personal link, the numbers, the days to claim ──
   function rewardCard(reward, fresh) {
     var card = codeCard({ plus: { nick: reward.nick, until: reward.until, code: reward.code } }, fresh);
@@ -1075,6 +1116,7 @@
   if (dealtWith.length && params.get('download') !== '1') cleanAddress(dealtWith);
 
   if ($('plans')) { plusForm(); codesFold(); }
+  if ($('hammer-packs')) hammersPage();
   if ($('ref-out')) referralForm();
   if ($('contact-form')) contactForm();
   if ($('status-list')) statusPage();

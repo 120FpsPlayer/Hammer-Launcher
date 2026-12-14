@@ -83,6 +83,11 @@ const PAGES = [
     description: 'Hammer+ to dodatek do Hammer Launchera: motywy z ruchomym tłem, ruchome peleryny, kopie światów i chmura ustawień. Kod dostajesz od razu po zakupie – tutaj i na Discordzie.',
   },
   {
+    id: 'mlotki', slug: 'mlotki', file: 'mlotki.html', only: 'launcher',
+    title: `Młotki – Sklep w launcherze – ${BRAND}`,
+    description: 'Młotki to waluta Sklepu w Hammer Launcherze: kupujesz za nie peleryny, skrzydła, czapki, zwierzaki, emotki i niebo – po jednej rzeczy, na zawsze. Gracze z Hammer+ dostają młotki codziennie.',
+  },
+  {
     id: 'polecaj', slug: 'polecaj', file: 'polecaj.html',
     title: `Zaproś znajomego – ${BRAND}`,
     description: 'Wyślij znajomemu swój link do Hammer Launchera. Za każdego, kto pobierze z niego launcher i się w nim zaloguje, dostajesz 1 dzień Hammer+ za darmo.',

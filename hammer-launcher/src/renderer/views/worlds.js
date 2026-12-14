@@ -374,7 +374,7 @@
         'div.page',
         h(
           'div.page-head',
-          h('div', h('h1', 'Światy'), h('p', 'Światy trybu jednoosobowego z tej instancji i ich kopie zapasowe.')),
+          h('div', h('h1', HS.pageMark('globe'), 'Światy'), h('p', 'Światy trybu jednoosobowego z tej instancji i ich kopie zapasowe.')),
           h(
             'div.actions',
             h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież listę światów', onclick: () => load() }, icon('refresh')),

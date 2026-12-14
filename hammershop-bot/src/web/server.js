@@ -33,6 +33,13 @@
  *   POST plus/promo       { code, plan } → { code, label, discount, total, creator?, note? } – a promo / creator code's
  *                         new price for the window (src/web/codes.js); checkout charges the same
  *
+ * Młotki 🔨 – the currency of the launcher's „Sklep” (src/web/shop.js) – are bought from the launcher itself: its
+ * session says which Minecraft account, so nobody signs in on the site (POST /api/launcher/shop/checkout →
+ * checkoutHammers; the order's kind is 'hammers' and its userId 'mc:<account>'). Stripe sends the buyer back to /mlotki:
+ *
+ *   GET  hammers          { ready, packs [{ id, hammers, price, text, bonus }], currency, daily } – the price list
+ *   POST hammers/verify   { sessionId } → { paid, status, hammers, nick } – Stripe's session id is the proof; no sign-in
+ *
  * Downloading the launcher from the website needs a Discord sign-in, like buying Hammer+: /download without a session
  * goes through Discord and back to the start page with ?download=1, where the page starts the download itself (the
  * sign-in never ends on a file – the browser would stay on Discord's page). Where sign-in is not set up, /download
@@ -70,6 +77,7 @@ const profiles = require('./profiles');
 const contests = require('./contests');
 const serviceStatus = require('./status');
 const codes = require('./codes'); // „Kody” – promo / creator codes and items on a code
+const shop = require('./shop'); // „Sklep” – młotki 🔨: the wallets, the packs, what was bought
 const plusLib = require('../lib/plus');
 const profile = require('../lib/profile');
 const config = require('../lib/config');
@@ -322,6 +330,7 @@ function orderJson(order) {
     waiting: paid && Boolean(order.waitingForMember && !order.handedOver),
     receipt: paid ? receiptJson(order) : null,
     ...(order.kind === 'plus' && { plus: plusJson(order) }),
+    ...(order.kind === 'hammers' && { hammers: { amount: order.hammers?.amount ?? 0, nick: order.hammers?.nick ?? '' } }),
   };
 }
 
@@ -410,7 +419,7 @@ async function settle(order, session, { fresh = false } = {}) {
       if (order.note !== 'amount mismatch') {
         const money = (amount, currency) => `${(Number(amount) / 100).toFixed(2)} ${String(currency).toUpperCase()}`;
         Promise.resolve()
-          .then(() => hooks.log(`⚠️ **Płatność do sprawdzenia** – zamówienie \`${order.id}\` (<@${order.userId}>): Stripe pobrał **${money(session.amount_total, session.currency)}**, a zamówienie było na **${money(order.amount, order.currency)}**. Strona nie oznaczyła go jako opłacone i nic nie wydała. Sprawdź płatność w panelu Stripe (\`${session.id ?? order.stripe_id}\`) i wydaj zamówienie ręcznie albo zwróć pieniądze. Najczęstsza przyczyna: włączone „Adaptive Pricing” (płatność w walucie kupującego) – wyłącz je w Stripe: Settings → Payments → Adaptive Pricing.`))
+          .then(() => hooks.log(`⚠️ **Płatność do sprawdzenia** – zamówienie \`${order.id}\` (${order.kind === 'hammers' ? `młotki dla konta \`${order.hammers?.nick ?? '?'}\`` : `<@${order.userId}>`}): Stripe pobrał **${money(session.amount_total, session.currency)}**, a zamówienie było na **${money(order.amount, order.currency)}**. Strona nie oznaczyła go jako opłacone i nic nie wydała. Sprawdź płatność w panelu Stripe (\`${session.id ?? order.stripe_id}\`) i wydaj zamówienie ręcznie albo zwróć pieniądze. Najczęstsza przyczyna: włączone „Adaptive Pricing” (płatność w walucie kupującego) – wyłącz je w Stripe: Settings → Payments → Adaptive Pricing.`))
           .catch(() => null);
       }
       return store.updateOrder(order.id, { status: 'failed', note: 'amount mismatch' });
@@ -424,6 +433,8 @@ async function settle(order, session, { fresh = false } = {}) {
     }
     if (first) {
       console.log(`[web] zamówienie ${paid.id} opłacone – ${paid.kind} – ${(paid.amount / 100).toFixed(2)} ${paid.currency}`);
+      // A pack of młotki: in the wallet at once – needs nothing from Discord (the bot's part is the log line and the e-mails).
+      if (paid.kind === 'hammers') shop.creditOrder(paid);
       if (paid.promo) {
         const used = codes.recordUse(paid);
         // A creator code: the creator hears about the purchase by DM (never who bought), the log line says it all.
@@ -545,6 +556,74 @@ async function checkoutPlus(res, user, body, requestId) {
     return fail(res, 502, err.status === 401 ? `Płatności nie są jeszcze poprawnie skonfigurowane – skontaktuj się z ${config.brand.name}.` : 'Nie udało się otworzyć strony płatności. Spróbuj ponownie.');
   }
 }
+
+/**
+ * A pack of młotki for the account signed in to the launcher (src/web/launcher.js → shop/checkout): who = { mc, name }
+ * from the launcher's session. → { url, order } – problems are thrown with a status and a Polish sentence.
+ */
+async function checkoutHammers(who, body = {}) {
+  const { pack, hammers } = shop.packOrder(body.pack, who);
+  const userId = `mc:${who.mc}`;
+  const requestId = String(body.requestId ?? '').slice(0, 100) || crypto.randomUUID();
+  // The same click twice → the same payment page.
+  const again = store.orderByRequest(userId, requestId);
+  if (again?.status === 'pending' && again.url) return { url: again.url, order: again.id };
+  const currency = hooks.currency();
+  const name = `${pack.hammers} młotków – ${hammers.nick}`;
+  const items = [{ id: `hammers:${pack.id}`, name, price: pack.price, quantity: 1, productId: null, variant: null, eta: 'Od razu po płatności' }];
+  const order = store.createOrder({ userId, kind: 'hammers', items, amount: pack.price, currency, requestId, hammers });
+  try {
+    const session = await stripe.createCheckout({
+      order, user: { id: userId }, currency, idempotencyKey: `hs-${order.id}`, returnPath: pages.pathOf('mlotki'),
+      lines: [{ name, amount: pack.price, quantity: 1, description: `Młotki do Sklepu w Hammer Launcherze dla konta ${hammers.nick} – na koncie od razu po płatności.` }],
+      message: 'Młotki trafią na Twoje konto w Hammer Launcherze od razu po płatności.',
+    });
+    store.updateOrder(order.id, { stripe_id: session.id, url: session.url });
+    return { url: session.url, order: order.id };
+  } catch (err) {
+    store.updateOrder(order.id, { status: 'failed', note: err.message });
+    console.warn(`[web] płatność ${order.id}:`, err.message);
+    throw Object.assign(new Error(err.status === 401 ? `Płatności nie są jeszcze poprawnie skonfigurowane – skontaktuj się z ${config.brand.name}.` : 'Nie udało się otworzyć strony płatności. Spróbuj ponownie.'), { status: 502 });
+  }
+}
+
+/** The launcher asks after a payment page was opened: the account's open pack orders (the last hour) are checked at Stripe. */
+async function recheckHammers(mc, now = Date.now()) {
+  if (!paymentsReady()) return 0;
+  const open = store.ordersOf(`mc:${mc}`).filter((o) => o.kind === 'hammers' && o.status === 'pending' && o.stripe_id && now - o.created * 1000 <= 3600_000).slice(0, 3);
+  let paid = 0;
+  for (const order of open) {
+    const session = await stripe.getCheckout(order.stripe_id).catch(() => null);
+    if (session && (await settle(store.getOrder(order.id), session, { fresh: true }))?.status === 'paid') paid += 1;
+  }
+  return paid;
+}
+
+/** Back from Stripe on /mlotki: is this payment through? The session id (only the buyer's browser has it) is the proof. */
+async function verifyHammers(req, res) {
+  if (limited(req, 'verify', 30)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
+  const { sessionId } = await jsonBody(req);
+  const order = typeof sessionId === 'string' && sessionId ? store.orderByStripe(sessionId.slice(0, 200)) : null;
+  if (!order || order.kind !== 'hammers') return fail(res, 404, 'Nie znaleziono tej płatności.');
+  const answer = (o) => send(res, 200, { paid: o.status === 'paid', status: o.status, hammers: o.hammers?.amount ?? 0, nick: o.hammers?.nick ?? '' });
+  if (order.status === 'paid') return answer(order);
+  if (!paymentsReady()) return fail(res, 503, 'Płatności są teraz niedostępne.');
+  const session = await stripe.getCheckout(order.stripe_id).catch((err) => {
+    console.warn(`[web] sprawdzanie ${order.id}:`, err.message);
+    return null;
+  });
+  if (!session) return fail(res, 502, 'Brak połączenia ze Stripe. Spróbuj ponownie za chwilę.');
+  return answer(await settle(order, session, { fresh: true }));
+}
+
+/** What the launcher's shop needs from the website's payments (src/web/launcher.js – shopRoute). */
+const shopPay = {
+  ready: () => paymentsReady(),
+  currency: () => hooks.currency(),
+  checkout: (who, body) => checkoutHammers(who, body),
+  check: (mc) => recheckHammers(mc),
+  bought: (who, bought) => hooks.shopBought?.(who, bought),
+};
 
 /** The Hammer+ window's „Kod promocyjny”: the new price for one plan (the same rules checkout uses). */
 async function plusPromo(req, res, user) {
@@ -889,7 +968,7 @@ async function handle(req, res) {
   }
   const p = url.pathname;
   // Hammer Launcher: featured servers, Hammer+ cloud sync and capes (src/web/launcher.js).
-  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, plusHold: (payload, discord) => hooks.plus?.hold?.(payload, discord) ?? 'offline', plusRelease: (payload) => hooks.plus?.release?.(payload), welcome: launcherWelcome, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture), profileChanged });
+  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, plusHold: (payload, discord) => hooks.plus?.hold?.(payload, discord) ?? 'offline', plusRelease: (payload) => hooks.plus?.release?.(payload), welcome: launcherWelcome, shopPay, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture), profileChanged });
   // The admin panel (src/web/admin.js).
   if (p.startsWith(admin.PREFIX)) {
     return admin.api(req, res, url, {
@@ -993,6 +1072,7 @@ async function handle(req, res) {
       return send(res, 200, { ...sessionJson(user), premiereTeam: team });
     }
     if (route === 'plus') return send(res, 200, { ready: plusOnSale(), plans: plusOnSale() ? store.plusPlans() : [], currency: hooks.currency(), authReady: authReady() });
+    if (route === 'hammers') return send(res, 200, { ready: paymentsReady(), packs: shop.packsJson(hooks.currency()), currency: hooks.currency(), daily: shop.dailyOf('', {}).amount }, { 'cache-control': 'public, max-age=60' });
     if (route === 'referrals') return send(res, 200, { ...referrals.pageJson(userOf(req), web().publicUrl), authReady: authReady() });
     if (route === 'contact') return contact.get(res, { send });
     if (route === 'auth/start') return authStart(req, res, url);
@@ -1020,6 +1100,8 @@ async function handle(req, res) {
     }
     // The contact form is for everybody – signed in or not (the Discord account is attached when there is one).
     if (route === 'contact') return contact.post(req, res, { send, fail, jsonBody, limited, user: userOf(req), notify: (message) => hooks.contact(message) });
+    // Back from Stripe after buying młotki in the launcher: nobody is signed in on the site – the session id is the proof.
+    if (route === 'hammers/verify') return verifyHammers(req, res);
     const user = userOf(req);
     if (!user) return fail(res, 401, 'Najpierw zaloguj się przez Discord.');
     if (route === 'checkout') return checkout(req, res, user);

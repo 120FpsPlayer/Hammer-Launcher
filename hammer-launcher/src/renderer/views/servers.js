@@ -219,7 +219,7 @@
         'div.page',
         h(
           'div.page-head',
-          h('div', h('h1', 'Serwery'), h('p', 'Twoje serwery z tej instancji – te same, które widzisz w grze.')),
+          h('div', h('h1', HS.pageMark('server'), 'Serwery'), h('p', 'Twoje serwery z tej instancji – te same, które widzisz w grze.')),
           h(
             'div.actions',
             h('button.btn.icon', { title: 'Odśwież status', 'aria-label': 'Odśwież status serwerów', onclick: () => load({ fresh: true }) }, icon('refresh')),

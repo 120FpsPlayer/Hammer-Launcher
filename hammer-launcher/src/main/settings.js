@@ -76,6 +76,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   themeMotion: true, // „Ruchome tło”: the theme's background moves (off = only its colours) – free, it only matters with a theme
   // „Tryb laptopa” (laptop.js): a game started on battery gets lighter graphics for that session; mains power puts the player's back
   laptopMode: true,
+  laptopLevel: 'light', // how strong on battery: 'light' (60 FPS) | 'saver' (40) | 'max' (30) – laptop.js PROFILES
+  // Windows: the „Wysoka wydajność” power plan while a game runs on mains power, the player's plan back afterwards (powerplan.js)
+  powerPlan: false,
   laptopCleaned: false, // battery values Hammer Launcher 1.0.5 left behind were looked for and taken off once (laptop.js planRepair)
   // „Znajomy wszedł do gry” (friendnotice.js): a note in the corner of the screen when a friend starts playing
   friendNotify: true,
@@ -178,7 +181,8 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (THEMES.includes(patch.theme)) out.theme = patch.theme;
   if ('themeMotion' in patch) out.themeMotion = Boolean(patch.themeMotion);
   // Tryb laptopa, Znajomy wszedł do gry, Muzyka w launcherze
-  for (const key of ['laptopMode', 'laptopCleaned', 'friendNotify', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
+  for (const key of ['laptopMode', 'laptopCleaned', 'powerPlan', 'friendNotify', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
+  if (['light', 'saver', 'max'].includes(patch.laptopLevel)) out.laptopLevel = patch.laptopLevel;
   if ('musicVolume' in patch) out.musicVolume = clampInt(patch.musicVolume, 0, 100, base.musicVolume);
   if ('recentServers' in patch) out.recentServers = cleanRecentServers(patch.recentServers);
   return out;

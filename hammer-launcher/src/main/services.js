@@ -39,6 +39,7 @@ const worldSaves = require('./worlds');
 const diskCleanup = require('./cleanup');
 const { shareLog, redact, tail } = require('./logshare');
 const { createSocial } = require('./social');
+const { createHammers } = require('./hammers');
 const { createBundles } = require('./bundles');
 const { createSkins, MAX_LIBRARY, PLUS_LIBRARY } = require('./skins');
 const { createPlus, cleanUuid } = require('./plus');
@@ -64,6 +65,7 @@ const { createUpdates, createUpdateWatch } = require('./updates');
 const versionMove = require('./versionmove');
 const { createScreenshotShare } = require('./screenshare');
 const { createLaptop } = require('./laptop');
+const { createPowerPlan } = require('./powerplan');
 const gameOptions = require('./gameoptions');
 const { createImporter } = require('./importer');
 const { rememberServer } = require('./shortcuts');
@@ -83,8 +85,9 @@ const { rememberServer } = require('./shortcuts');
  * the updater only where it can; `updateLog(line)` writes the updater's log. Without them the launcher only
  * tells that a newer version exists. `onBattery()` says whether the computer runs on battery now (Electron's
  * powerMonitor – „Tryb laptopa”); `importDirs` replaces the usual folders of the other launchers (importer.js) in tests.
+ * `openUrl(url)` opens an https address in the system browser (main.js) – the payment page of a pack of młotki.
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -223,8 +226,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const open = codeItems.unlocked();
     if (key === 'hammerCape') return isItemCape(value) ? Boolean(codeItems.capeItem(value)) : open.capes.includes(value);
     if (key === 'cosmeticHalo') return open.halo.includes(next.cosmeticHaloStyle || 'halo');
-    const slot = { cosmeticWings: 'wings', cosmeticHat: 'hat', cosmeticPet: 'pet' }[key];
-    return Boolean(slot) && open[slot].includes(value);
+    const slot = { cosmeticWings: 'wings', cosmeticHat: 'hat', cosmeticPet: 'pet', cosmeticTrail: 'trail' }[key];
+    return Boolean(slot) && (open[slot] ?? []).includes(value);
   }
   /** The settings with the Hammer+ gate in front: a change that switches a paid feature on needs Hammer+ (or a code). */
   const settings = {
@@ -249,6 +252,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // Hammer Client included. Switched on: a game that runs on battery gets the lighter graphics at once.
       if (before.laptopMode !== false && saved.laptopMode === false) laptopOff();
       if (before.laptopMode === false && saved.laptopMode !== false) laptopOn();
+      // Another strength of the mode: a game that runs on battery (with Hammer Client) follows at once.
+      else if (saved.laptopMode !== false && saved.laptopLevel !== before.laptopLevel) laptopLevelChanged();
+      // „Plan zasilania na czas gry” switched: off → the player's plan back now; on → a game that runs gets it now.
+      if (Boolean(saved.powerPlan) !== Boolean(before.powerPlan)) (saved.powerPlan ? powerUp() : powerDown());
       return saved;
     },
   };
@@ -278,6 +285,21 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   // Znajomi, Ranking FPS, Zgłoś błąd, Galeria graczy – the website's community (social.js).
   const gameServers = new Map(); // instance id → the server a game was started into (friends see „gra na …”)
   const social = createSocial({ shop, accounts, account: () => selectedAccount(), settings: store, emit, now, activity: () => socialActivity() });
+  // Sklep i młotki 🔨 (hammers.js): the website keeps the wallet; what was bought is held like an item on a code, so a
+  // running game hears about it at once (lookToGames).
+  const hammers = createHammers({
+    call: (...args) => social.call(...args),
+    account: () => selectedAccount(),
+    codeItems,
+    pictureOf: (pathname) => shop.itemPicture(pathname),
+    openUrl: async (url) => {
+      if (!openUrl) throw new Error('Nie udało się otworzyć przeglądarki.');
+      await openUrl(url);
+    },
+    emit,
+    onChange: () => lookToGames(),
+    now,
+  });
   const busy = new Set(); // instances being prepared
   let longTasks = 0; // tasks with a progress bar that are running now (withProgress / withSteps)
   const making = new Map(); // instance id → 'copy' | 'modpack': still being copied or installed – on the list, not usable yet
@@ -396,6 +418,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   // copy (Hammer+) run; one that ended normally gets its summary on the start screen.
   games.on('state', (e) => {
     if (e.state !== 'exited' && e.state !== 'crashed') return;
+    if (!games.running.size) powerDown(); // the last game closed: Windows gets the player's power plan back
     if (e.failed) return; // it never started: nothing was played (the caller of start() shows the error)
     const bench = benchRuns.get(e.instanceId);
     benchRuns.delete(e.instanceId);
@@ -522,6 +545,25 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       .catch(() => null);
   }
 
+  /* ── „Plan zasilania na czas gry” (powerplan.js, Windows) ── */
+  const powerPlan = createPowerPlan({ file: path.join(root, 'powerplan.json'), run: powerRun, platform: powerPlatform, now });
+  /** A game runs on mains power and the switch is on: Windows' „Wysoka wydajność” plan. Never in the way of anything. */
+  function powerUp() {
+    if (!powerPlan.supported || !settings.get().powerPlan || !games.running.size) return;
+    try {
+      if (onBattery()) return;
+    } catch {
+      // no power information: as on mains power
+    }
+    powerPlan.raise().catch(() => null);
+  }
+  /** The player's own plan back: no game runs any more, the laptop went on battery, or the switch was turned off. */
+  function powerDown() {
+    if (powerPlan.supported) powerPlan.lower().catch(() => null);
+  }
+  /** What the Optymalizacja tab shows: { supported, on, pending } – pending: the player's plan is waiting to go back. */
+  const powerInfo = () => ({ supported: powerPlan.supported, on: Boolean(settings.get().powerPlan), pending: powerPlan.pending() });
+
   /* ── „Tryb laptopa” (laptop.js) ── */
   const laptop = createLaptop({ now });
   const laptopSent = new Map(); // instance id → { key: value }: what its running game was told to set since it started
@@ -560,7 +602,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function laptopBefore(instance) {
     laptopSent.delete(instance.id);
     const battery = batteryNow();
-    const res = laptop.before(instance, { on: settings.get().laptopMode !== false, battery });
+    const res = laptop.before(instance, { on: settings.get().laptopMode !== false, battery, level: settings.get().laptopLevel });
     if (res.note) laptopToast('info', res.note, battery ? 9000 : 6000);
   }
   /** What an instance would have without the laptop mode: its graphics preset, else the one advised for this computer. */
@@ -638,7 +680,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     let live = 0;
     for (const instance of instances.list()) {
       if (!takesOrders(instance)) continue;
-      const { set } = laptop.liveOn(instance, laptopSent.get(instance.id));
+      const { set } = laptop.liveOn(instance, laptopSent.get(instance.id), settings.get().laptopLevel);
       if (!Object.keys(set).length) continue;
       if (orderToGame(instance, set)) live += 1;
       else laptop.restore(instance, { keep: true }); // not told: nothing is lighter there, the next start decides anew
@@ -650,6 +692,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (!batteryNow()) return;
     if (laptopLiveOn()) laptopToast('info', 'Tryb laptopa włączony – laptop jest na baterii, więc otwarta gra przechodzi na lżejszą grafikę. Twoje ustawienia wrócą na zasilaczu.', 9000);
   }
+  /** Another strength was picked: on battery, an open game with Hammer Client gets its values now. */
+  function laptopLevelChanged() {
+    if (!batteryNow()) return;
+    if (laptopLiveOn()) laptopToast('info', 'Tryb laptopa: nowa moc oszczędzania działa już w otwartej grze.', 7000);
+  }
   /**
    * The power cable was plugged in or pulled out (main.js, powerMonitor): with the switch on, a game that runs with
    * Hammer Client follows at once – lighter on battery, the player's own graphics on mains power. Other games follow
@@ -660,6 +707,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     powerTimer = setTimeout(() => {
       powerTimer = null;
       try {
+        // „Plan zasilania na czas gry”: never on battery, back when the cable is in again
+        if (batteryNow()) powerDown();
+        else powerUp();
         if (settings.get().laptopMode === false) return;
         if (batteryNow()) {
           if (laptopLiveOn()) laptopToast('info', 'Laptop na baterii – otwarta gra przechodzi na lżejszą grafikę. Twoje ustawienia wrócą na zasilaczu.', 9000);
@@ -806,6 +856,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       let child = null;
       try {
         child = await games.start({ instance, options, priority: priorityFor(instance, s), benchmark: Boolean(benchmark), onExit: () => presence?.clear() });
+        powerUp();
       } catch (err) {
         benchRuns.delete(instance.id);
         throw err;
@@ -1816,9 +1867,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const picked = pickedCosmetics();
     if (plus.status().active) return picked;
     const open = codeItems.unlocked();
-    // a trail is Hammer+ only – no code hands one out
+    // (a trail is never on a code – it is one bought with młotki in „Sklep”)
     const keep = (slot) => (picked[slot] && (open[slot] ?? []).includes(picked[slot]) ? picked[slot] : '');
-    return { ...NO_LOOK, wings: keep('wings'), halo: keep('halo'), hat: keep('hat'), pet: keep('pet') };
+    return { ...NO_LOOK, wings: keep('wings'), halo: keep('halo'), hat: keep('hat'), pet: keep('pet'), trail: keep('trail') };
   }
   /**
    * Everything the Dodatki card shows: { items: [{ id, slot, name }], wings, halo, hat, pet, trail, plus, owned } – owned: the
@@ -1826,7 +1877,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    */
   function cosmeticState() {
     const open = codeItems.unlocked();
-    return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active, owned: { wings: open.wings, halo: open.halo, hat: open.hat, pet: open.pet } };
+    return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active, owned: { wings: open.wings, halo: open.halo, hat: open.hat, pet: open.pet, trail: open.trail ?? [] } };
   }
   /** Puts one on or takes it off: a slot ('wings' / 'halo' / 'hat' / 'pet' / 'trail') with an id ('' or null = none; for the halo also true / false – the golden one). */
   async function setCosmetic(slot, value) {
@@ -2049,6 +2100,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
      * power(): the power cable was plugged in or pulled out (main.js) – a running game follows (laptopPower).
      */
     laptop: { has: (id) => laptop.has(need(id)), start: laptopStart, power: laptopPower },
+    /**
+     * „Plan zasilania na czas gry” (Windows). info(): { supported, on, pending }. start(): the launcher has started –
+     * a plan written down by a launcher that was closed during a game goes back now.
+     */
+    power: { info: powerInfo, start: () => (games.running.size ? null : powerDown()) },
     modrinth,
     content,
     /** Modpacks: the instance being installed is marked until it is complete – see installModpack. */
@@ -2375,6 +2431,18 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       refresh: () => codeItems.refresh(),
       redeem: (code) => codeItems.redeem(code),
       wear: (id) => wearCodeItem(id),
+    },
+    /**
+     * Sklep i młotki 🔨 (hammers.js): state() – the last answer of the website for the selected account (null before
+     * the first one); refresh({ check }) asks again (check: look at Stripe for a pack just paid); buy(key) →
+     * { bought, shop }; claim() → { claimed, shop } (the daily młotki of Hammer+); checkout(pack) opens the payment page.
+     */
+    hammers: {
+      state: () => hammers.state(),
+      refresh: (opts) => hammers.refresh({ check: opts?.check === true }),
+      buy: (key) => hammers.buy(key),
+      claim: () => hammers.claim(),
+      checkout: (pack) => hammers.checkout(pack),
     },
     afterSessions,
     quitWork,

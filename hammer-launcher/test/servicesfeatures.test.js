@@ -16,7 +16,7 @@ const { tmpDir } = require('./helpers');
 const GRACZ = { id: 'acc', name: 'Gracz', uuid: '0123456789abcdef0123456789abcdef' };
 
 /** client: a Fabric instance with Hammer Client in it (a running game then takes orders from the launcher). */
-function launcher({ battery = false, importDirs = [], onEmit = null, client = false, onPrepare = null } = {}) {
+function launcher({ battery = false, importDirs = [], onEmit = null, client = false, onPrepare = null, powerRun = null } = {}) {
   const power = { battery };
   const events = [];
   const games = [];
@@ -46,6 +46,8 @@ function launcher({ battery = false, importDirs = [], onEmit = null, client = fa
       return child;
     },
     onBattery: () => power.battery,
+    powerRun,
+    powerPlatform: powerRun ? 'win32' : 'linux',
     importDirs,
     versionsApi: { minecraftVersions: async () => [{ id: '1.21.1' }], loaderVersions: async () => [{ version: '0.16.9' }] },
   });
@@ -364,4 +366,138 @@ test('Import z innych launcherów: the new instance is on the list at once, mark
   const bars = events.filter((e) => e.channel === 'task:progress');
   assert.deepEqual(bars.at(-1).payload, { scope: 'copy', instanceId: res.instance.id, label: 'Import instancji „Fabric z Prisma”', done: 1, total: 1 });
   assert.ok(events.some((e) => e.channel === 'instances:changed' && e.payload.instanceId === res.instance.id));
+});
+
+/* ── „Moc trybu laptopa” and „Plan zasilania na czas gry” ── */
+
+const MAX_BATTERY = { maxFps: '30', renderDistance: '6', simulationDistance: '5', particles: '2', entityShadows: 'false' };
+
+test('Tryb laptopa: the strength picked in the settings is what a battery start writes', async () => {
+  const { services, toasts, play } = launcher({ battery: true });
+  services.settings.set({ laptopLevel: 'max' });
+  const during = await play();
+  assert.equal(during.get('maxFps'), '30');
+  assert.equal(during.get('renderDistance'), '6');
+  assert.match(toasts().find((t) => t.startsWith('Laptop na baterii')), /limit 30 FPS, zasięg widzenia 6/);
+});
+
+test('Tryb laptopa: another strength during a battery game with Hammer Client is followed at once – and off still means off', async () => {
+  const { services, instance, toasts, order, close } = launcher({ battery: true, client: true });
+  const file = path.join(instance.dir, 'options.txt');
+  await services.launch(instance.id);
+  assert.equal(optionValues(fs.readFileSync(file, 'utf8')).get('maxFps'), '60');
+  services.settings.set({ laptopLevel: 'max' });
+  assert.equal(toasts().at(-1), 'Tryb laptopa: nowa moc oszczędzania działa już w otwartej grze.');
+  assert.deepEqual(order().set, { maxFps: '30', renderDistance: '6', simulationDistance: '5', particles: '2' });
+  // back to „Lekki”: the game is told the gentler values (and keeps everything it was told before)
+  services.settings.set({ laptopLevel: 'light' });
+  assert.deepEqual(order().set, { maxFps: '60', renderDistance: '8', simulationDistance: '6', particles: '1' });
+  // the switch off: the player's own values, whatever strength was on
+  services.settings.set({ laptopMode: false });
+  assert.deepEqual(order().set, PLAYERS);
+  // the game closes having read none of it: its file holds „Maks. bateria” – the player's values still come back
+  fs.writeFileSync(file, `fov:0.25\n${Object.entries(MAX_BATTERY).map(([k, v]) => `${k}:${v}`).join('\n')}\n`);
+  await close();
+  const after = optionValues(fs.readFileSync(file, 'utf8'));
+  assert.equal(after.get('maxFps'), '260');
+  assert.equal(after.get('renderDistance'), '16');
+  assert.ok(!fs.existsSync(path.join(instance.dir, '.hammer', 'laptop.json')), 'no record stays behind');
+});
+
+test('Tryb laptopa: the strength changed on mains power or with the mode off tells a running game nothing', async () => {
+  const { services, instance, order, close, toasts } = launcher({ battery: false, client: true });
+  await services.launch(instance.id);
+  const count = toasts().length;
+  services.settings.set({ laptopLevel: 'max' });
+  assert.equal(order(), null);
+  assert.equal(toasts().length, count);
+  await close();
+});
+
+/** A Windows with the stock power plans – see test/powerplan.test.js. */
+function fakePowercfg() {
+  const HIGH = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c';
+  const BALANCED = '381b4222-f694-41f0-9685-ff5bb260df2e';
+  const pc = { active: BALANCED, HIGH, BALANCED, calls: [] };
+  pc.run = async (file, args) => {
+    pc.calls.push(args.join(' '));
+    if (args[0] === '/getactivescheme') return `Power Scheme GUID: ${pc.active}  (Plan)`;
+    if (args[0] === '/list') return `Power Scheme GUID: ${BALANCED}  (Balanced)\nPower Scheme GUID: ${HIGH}  (High performance)`;
+    if (args[0] === '/setactive') pc.active = args[1];
+    return '';
+  };
+  return pc;
+}
+const settle = () => new Promise((r) => setTimeout(r, 30));
+
+test('Plan zasilania na czas gry: off by default – a game start never touches Windows', async () => {
+  const pc = fakePowercfg();
+  const { services, play } = launcher({ powerRun: pc.run });
+  assert.deepEqual(services.power.info(), { supported: true, on: false, pending: false });
+  await play();
+  await settle();
+  assert.deepEqual(pc.calls, []);
+});
+
+test('Plan zasilania na czas gry: on → „Wysoka wydajność” while the game runs, the player’s plan back when it closes', async () => {
+  const pc = fakePowercfg();
+  const { services, instance, close } = launcher({ powerRun: pc.run });
+  services.settings.set({ powerPlan: true });
+  await settle();
+  assert.equal(pc.active, pc.BALANCED, 'no game: nothing yet');
+  await services.launch(instance.id);
+  await settle();
+  assert.equal(pc.active, pc.HIGH);
+  assert.equal(services.power.info().pending, true);
+  await close();
+  await settle();
+  assert.equal(pc.active, pc.BALANCED);
+  assert.equal(services.power.info().pending, false);
+});
+
+test('Plan zasilania na czas gry: never on battery; switched off during a game → the player’s plan back at once', async () => {
+  const pc = fakePowercfg();
+  const onBattery = launcher({ battery: true, powerRun: pc.run });
+  onBattery.services.settings.set({ powerPlan: true, laptopMode: false });
+  await onBattery.services.launch(onBattery.instance.id);
+  await settle();
+  assert.equal(pc.active, pc.BALANCED);
+  await onBattery.close();
+
+  const pc2 = fakePowercfg();
+  const { services, instance, close } = launcher({ powerRun: pc2.run });
+  services.settings.set({ powerPlan: true });
+  await services.launch(instance.id);
+  await settle();
+  assert.equal(pc2.active, pc2.HIGH);
+  services.settings.set({ powerPlan: false });
+  await settle();
+  assert.equal(pc2.active, pc2.BALANCED);
+  // and on again while the game still runs
+  services.settings.set({ powerPlan: true });
+  await settle();
+  assert.equal(pc2.active, pc2.HIGH);
+  await close();
+  await settle();
+  assert.equal(pc2.active, pc2.BALANCED);
+});
+
+test('Plan zasilania na czas gry: a launcher closed during a game puts the plan back at its next start; not Windows → not offered', async () => {
+  const pc = fakePowercfg();
+  const first = launcher({ powerRun: pc.run });
+  first.services.settings.set({ powerPlan: true });
+  await first.services.launch(first.instance.id);
+  await settle();
+  assert.equal(pc.active, pc.HIGH);
+  // the next launcher (the same folder is not needed for the check: the record is what matters)
+  first.services.power.start(); // (a game is running here: nothing happens)
+  await settle();
+  assert.equal(pc.active, pc.HIGH);
+  await first.close();
+  await settle();
+  assert.equal(pc.active, pc.BALANCED);
+  const linux = launcher();
+  assert.equal(linux.services.power.info().supported, false);
+  linux.services.settings.set({ powerPlan: true });
+  await linux.play();
 });

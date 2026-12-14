@@ -106,6 +106,15 @@
  *   DELETE plus           Bearer (the code, also an expired one – it still proves the account) – the code was removed
  *                         from the launcher: the account's Hammer+ gives nobody the role any more. → { removed: true }
  *
+ * „Sklep” – młotki 🔨 (src/web/shop.js), all with X-Hammer-Session (the community session says whose wallet it is):
+ *   GET  shop             → { shop } – shop = { hammers, plus, daily { amount, available, claimed, resetsIn }, payments,
+ *                         packs [{ id, hammers, price, text, bonus }], currency, deal { key, percent, endsIn } | null,
+ *                         catalogue [{ key, kind, id, name, price, owned, plus, … }], history [{ at, d, why, text }] }.
+ *                         ?check=1: open card payments of the account are asked about at Stripe first.
+ *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki
+ *   POST shop/claim       → { claimed, shop } – the daily młotki of an active Hammer+     403 without one, 409 twice a day
+ *   POST shop/checkout    { pack, requestId } → { url, order } – Stripe's page for a pack of młotki
+ *
  * Bearer = a Hammer+ code (src/lib/plus.js) in "Authorization: Bearer HP1.…": its signature and expiry are checked with
  * the configured key, and the account is the Minecraft UUID inside it. Without a key those endpoints answer 503.
  * Errors are { error: "<Polish message>" } with 400 / 401 / 403 / 404 / 409 / 413 / 429.
@@ -129,6 +138,7 @@ const season = require('../lib/season');
 const community = require('./community');
 const launcherSession = require('./launcherSession');
 const codes = require('./codes'); // „Mam kod” – items on a code (capes from a picture, skins, cosmetics, emotes)
+const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
 
 const PREFIX = '/api/launcher/';
 const CAPES = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson'];
@@ -564,6 +574,37 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
   return send(res, 200, { ok: true }, { 'cache-control': 'no-store' });
 }
 
+// ── „Sklep”: młotki 🔨 – the wallet of the account behind the launcher's session (src/web/shop.js) ──
+const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/claim': 'POST', 'shop/checkout': 'POST' };
+/**
+ * pay: the website's side of card payments (src/web/server.js) – { ready(), currency(), checkout(who, body) → { url,
+ * order }, check(mc) – asks Stripe about the account's open payments, bought(who, bought) – a line for the team's log }.
+ */
+async function shopRoute(route, req, res, url, method, { send, fail, limited, plusOf, pay }) {
+  if (!Object.hasOwn(SHOP_ROUTES, route)) return fail(res, 404, 'Nie znaleziono');
+  if (SHOP_ROUTES[route] !== method) return fail(res, 405, 'Niedozwolona metoda');
+  const session = launcherSession.verify(req.headers[community.SESSION_HEADER]);
+  if (!session) return fail(res, 401, 'Sesja launchera wygasła – zaloguj się ponownie.');
+  const who = { mc: session.mc, name: session.name };
+  const answer = (extra = {}) => send(res, 200, { ...extra, shop: shop.stateFor(who, { plus: plusOf(who.mc), currency: pay.currency?.() ?? 'pln', payments: Boolean(pay.ready?.()) }) }, { 'cache-control': 'no-store' });
+  if (route === 'shop') {
+    // The launcher after it opened a payment page: has the money arrived? (Stripe's own notice usually says so first.)
+    if (url.searchParams.get('check') === '1' && pay.check && !limited(req, 'launcher-shop-check', 20)) await Promise.resolve(pay.check(who.mc)).catch(() => null);
+    return answer();
+  }
+  if (limited(req, 'launcher-shop', 30)) return fail(res, 429, SLOW_DOWN);
+  const body = await jsonBody(req, CAPE_LIMIT);
+  if (route === 'shop/buy') {
+    const bought = shop.buy(who, body.key, { plus: plusOf(who.mc) });
+    Promise.resolve().then(() => pay.bought?.(who, bought)).catch(() => null);
+    return answer({ bought });
+  }
+  if (route === 'shop/claim') return answer({ claimed: shop.claim(who, { plus: plusOf(who.mc) }).amount });
+  if (!pay.ready?.() || !pay.checkout) return fail(res, 503, 'Płatności nie są jeszcze uruchomione. Nic nie zostało pobrane.');
+  if (limited(req, 'launcher-shop-pay', 8)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
+  return send(res, 200, await pay.checkout(who, body), { 'cache-control': 'no-store' });
+}
+
 // ── Games running through the launcher right now: session id → { until, home } (PUT playing). Only in memory. ──
 const sessions = new Map();
 const sessionsOf = new Map(); // home → Set(session): one home cannot report a crowd
@@ -647,7 +688,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, profileChanged = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, shopPay = null, profileChanged = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -679,6 +720,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (!file) return fail(res, 404, 'Nie znaleziono');
     return send(res, 200, fs.readFileSync(file), { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' });
   }
+  // „Sklep” – młotki (src/web/shop.js): the launcher's session says whose wallet it is.
+  if (route === 'shop' || route.startsWith('shop/')) return shopRoute(route, req, res, url, method, { send, fail, limited, plusOf, pay: shopPay ?? {} });
   if (!Object.hasOwn(ROUTES, route)) return fail(res, 404, 'Nie znaleziono');
   if (!ROUTES[route].includes(method)) return fail(res, 405, 'Niedozwolona metoda');
 

@@ -27,12 +27,18 @@
  *
  *    item = { id (10 hex), code, name, description, type ('cape' | 'skin' | 'cosmetic' | 'emote'),
  *      picture { file, hash, width, height } (cape, skin), variant ('classic' | 'slim', skin),
- *      ref { slot ('cape' | 'wings' | 'halo' | 'hat' | 'pet'), id } (cosmetic), emote (id, emote),
+ *      ref { slot ('cape' | 'wings' | 'halo' | 'hat' | 'pet' | 'trail'), id } (cosmetic), emote (id, emote),
  *      og (an „OG” badge), maxPeople | null, plusOnly, nicks [only these Minecraft accounts, lower case] , expiresAt (ms:
  *      the code works until then) | null, days (how long the item stays after redeeming) | null = forever, active,
- *      owners [{ mc, nick, at, n (the serial number), until (ms) | null }], createdAt, createdBy }
+ *      price (młotki 🔨 – the item is also sold in the launcher's „Sklep”, src/web/shop.js) | null = only on the code,
+ *      owners [{ mc, nick, at, n (the serial number), until (ms) | null, shop? (bought with młotki) }], createdAt,
+ *      createdBy }
  *
  * The codes of both kinds share one namespace (a code means one thing). The pictures are files in data/items/.
+ *
+ * What an account holds is always asked through ownedBy(mc): the items of the codes it redeemed, the ones it bought in
+ * „Sklep”, and whatever another part of the site adds as a source (addSource – the shop's own catalogue: single Hammer+
+ * cosmetics, emotes, trails and skies bought with młotki, as items that live in no list).
  */
 
 const fs = require('node:fs');
@@ -51,6 +57,7 @@ const MAX_ITEMS = 200;
 const MAX_OWNERS = 100_000;
 const HOLD_MS = 3 * 3600_000; // as long as the site still asks Stripe about an open payment page (server.js recheckPending)
 const MAX_DAYS = 36_500;
+const MAX_PRICE = 1_000_000; // młotki
 const PICTURE_LIMIT = 256 * 1024;
 const DAY = 86_400_000;
 /** Item ids + the start of the picture's hash: a new picture is a new address, so it can be cached for good. */
@@ -63,9 +70,10 @@ const UNLOCKS = Object.freeze({
   halo: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'],
   hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'],
   pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
+  trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow'],
 });
 const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken']);
-const SLOT_NAMES = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak' };
+const SLOT_NAMES = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga' };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
 const NAMES = Object.freeze({
   cape: { gold: 'Złota', royal: 'Królewska', frost: 'Mróz', crimson: 'Karmazyn', flame: 'Płomień', sparks: 'Iskry', waves: 'Fale', aurora: 'Zorza', galaxy: 'Galaktyka' },
@@ -73,6 +81,7 @@ const NAMES = Object.freeze({
   halo: { halo: 'Złota', halofrost: 'Lodowa', halofire: 'Ognista', halorainbow: 'Tęczowa', halovoid: 'Mroczna' },
   hat: { crown: 'Korona', tophat: 'Cylinder', santa: 'Czapka Mikołaja', wizard: 'Kapelusz czarodzieja', viking: 'Hełm wikinga', headphones: 'Słuchawki', catears: 'Kocie uszy', devilhorns: 'Diabelskie rogi', partyhat: 'Imprezowa czapka', cap: 'Czapka z daszkiem', flowercrown: 'Wianek' },
   pet: { fox: 'Lisek', babydragon: 'Smoczek', ghost: 'Duszek', bee: 'Pszczółka', minihammer: 'Młotek' },
+  trail: { sparkle: 'Iskierki', flame: 'Ogień', hearts: 'Serduszka', snow: 'Śnieżynki', rainbow: 'Tęcza' },
   emote: { wave: 'Machanie', dance: 'Taniec', clap: 'Oklaski', cheer: 'Radość', bow: 'Ukłon', facepalm: 'Facepalm', point: 'Tam!', dab: 'Dab', floss: 'Floss', robot: 'Robot', guitar: 'Gitara', zombie: 'Zombie', salute: 'Salut', tpose: 'T-pose', laugh: 'Beka', cry: 'Płacz', kick: 'Kopniak', think: 'Hmm…', boxing: 'Boks', jacks: 'Pajacyki', chicken: 'Kurczak' },
 });
 const TYPE_NAMES = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Dodatek z Hammer+', emote: 'Emotka z Hammer+' };
@@ -352,6 +361,8 @@ function itemFields(body, { existing = null } = {}) {
   if (out.days !== null && (!Number.isInteger(out.days) || out.days < 1 || out.days > MAX_DAYS)) throw problem(400, 'Na ile dni: liczba od 1 (albo puste – na zawsze).');
   out.expiresAt = num(body.expiresAt, existing?.expiresAt ?? null);
   if (out.expiresAt !== null && !(Number.isFinite(out.expiresAt) && (out.expiresAt > Date.now() || out.expiresAt === existing?.expiresAt))) throw problem(400, 'Kod działa do: data w przyszłości (albo puste – bez końca).');
+  out.price = num(body.price, existing?.price ?? null);
+  if (out.price !== null && (!Number.isInteger(out.price) || out.price < 1 || out.price > MAX_PRICE)) throw problem(400, `Cena w sklepie: liczba młotków od 1 do ${MAX_PRICE} (albo puste – przedmiot tylko na kod).`);
   out.og = body.og === undefined ? existing?.og ?? false : body.og === true;
   out.plusOnly = body.plusOnly === undefined ? existing?.plusOnly ?? false : body.plusOnly === true;
   const nicks = body.nicks === undefined ? existing?.nicks ?? [] : String(Array.isArray(body.nicks) ? body.nicks.join(',') : body.nicks ?? '').split(/[\s,;]+/).filter(Boolean);
@@ -423,6 +434,32 @@ function takeBack(id, mc) {
 const holds = (owner, now) => owner && (owner.until == null || owner.until > now);
 
 /**
+ * The item becomes the account's (a code typed in, or bought in „Sklep”): the rules of who may have it, the piece's
+ * number, how long it stays. → { item, owner, already }
+ */
+function take(item, account, { plus = false, now = Date.now(), shop = false } = {}) {
+  const mine = item.owners.find((o) => o.mc === account.mc);
+  if (holds(mine, now)) return { item, owner: mine, already: true };
+  if (!item.active) throw problem(410, shop ? 'Tego przedmiotu nie ma już w sklepie.' : 'Ten kod już nie działa.');
+  if (item.expiresAt && now > item.expiresAt) throw problem(410, shop ? `Ten przedmiot był w sklepie do ${date(item.expiresAt)}.` : `Ten kod działał do ${date(item.expiresAt)}.`);
+  if (item.nicks?.length && !item.nicks.includes(String(account.name ?? '').toLowerCase())) throw problem(403, shop ? 'Ten przedmiot jest przypisany do innego konta Minecraft.' : 'Ten kod jest przypisany do innego konta Minecraft.');
+  if (item.plusOnly && !plus) throw problem(403, 'Ten przedmiot jest tylko dla graczy z Hammer+ – wpisz najpierw swój kod Hammer+ (Hammer+ → „Mam kod”).');
+  if (item.maxPeople != null && item.owners.filter((o) => o !== mine).length >= item.maxPeople) throw problem(410, `Wszystkie sztuki są już rozdane (${item.maxPeople} z ${item.maxPeople}).`);
+  // the piece's number (OG #n): never given twice – a piece taken back („Zabierz”) keeps its number used (item.issued)
+  const n = mine?.n ?? Math.max(item.issued ?? 0, ...item.owners.map((o) => o.n ?? 0)) + 1;
+  const owner = { mc: account.mc, nick: line(account.name, 16), at: now, n, until: item.days ? now + item.days * DAY : null, ...(shop && { shop: true }) };
+  if (mine) {
+    delete mine.shop;
+    Object.assign(mine, owner);
+  } else {
+    item.owners.push(owner);
+    item.issued = n;
+  }
+  store.saveCodes();
+  return { item, owner: mine ?? owner, already: false };
+}
+
+/**
  * A player types a code in the launcher. account: { mc, name } (checked with Mojang); plus: their Hammer+ runs.
  * → { item, owner, already } – or a problem with a Polish sentence.
  */
@@ -434,24 +471,21 @@ function redeem(codeRaw, account, { plus = false, now = Date.now() } = {}) {
     if (findPromo(code)) throw problem(404, 'To kod promocyjny – wpisz go na stronie przy kupnie Hammer+, w okienku „Dla którego konta Minecraft?”.');
     throw problem(404, 'Nie ma takiego kodu – sprawdź pisownię.');
   }
-  const mine = item.owners.find((o) => o.mc === account.mc);
-  if (holds(mine, now)) return { item, owner: mine, already: true };
-  if (!item.active) throw problem(410, 'Ten kod już nie działa.');
-  if (item.expiresAt && now > item.expiresAt) throw problem(410, `Ten kod działał do ${date(item.expiresAt)}.`);
-  if (item.nicks?.length && !item.nicks.includes(String(account.name ?? '').toLowerCase())) throw problem(403, 'Ten kod jest przypisany do innego konta Minecraft.');
-  if (item.plusOnly && !plus) throw problem(403, 'Ten przedmiot jest tylko dla graczy z Hammer+ – wpisz najpierw swój kod Hammer+ (Hammer+ → „Mam kod”).');
-  if (item.maxPeople != null && item.owners.filter((o) => o !== mine).length >= item.maxPeople) throw problem(410, `Wszystkie sztuki są już rozdane (${item.maxPeople} z ${item.maxPeople}).`);
-  // the piece's number (OG #n): never given twice – a piece taken back („Zabierz”) keeps its number used (item.issued)
-  const n = mine?.n ?? Math.max(item.issued ?? 0, ...item.owners.map((o) => o.n ?? 0)) + 1;
-  const owner = { mc: account.mc, nick: line(account.name, 16), at: now, n, until: item.days ? now + item.days * DAY : null };
-  if (mine) Object.assign(mine, owner);
-  else {
-    item.owners.push(owner);
-    item.issued = n;
-  }
-  store.saveCodes();
-  return { item, owner, already: false };
+  return take(item, account, { plus, now });
 }
+
+/** Can this account still get the item (in „Sklep”)? → null, or the Polish sentence why not. */
+function unavailable(item, account, { plus = false, now = Date.now() } = {}) {
+  if (!item.active || (item.expiresAt && now > item.expiresAt)) return 'Nie ma go już w sklepie.';
+  if (item.nicks?.length && !item.nicks.includes(String(account?.name ?? '').toLowerCase())) return 'Dla wybranych kont.';
+  if (item.maxPeople != null && item.owners.length >= item.maxPeople) return 'Wyprzedane.';
+  if (item.plusOnly && !plus) return 'Tylko dla graczy z Hammer+.';
+  return null;
+}
+
+/** Other parts of the site that give accounts things (src/web/shop.js): (mc, now) → [{ item, owner }]. */
+const sources = [];
+const addSource = (fn) => (sources.includes(fn) ? null : sources.push(fn));
 
 /** The items this account holds now (not run out): [{ item, owner }]. */
 function ownedBy(mc, now = Date.now()) {
@@ -460,6 +494,7 @@ function ownedBy(mc, now = Date.now()) {
     const owner = item.owners.find((o) => o.mc === mc);
     if (holds(owner, now)) out.push({ item, owner });
   }
+  for (const source of sources) out.push(...source(mc, now));
   return out;
 }
 
@@ -506,16 +541,22 @@ function publicItem(item, owner = null) {
     ...(item.type === 'skin' && key && { picture: `/api/launcher/items/${key}.png`, variant: item.variant ?? 'classic' }),
     ...(item.type === 'cosmetic' && { slot: item.ref.slot, ref: item.ref.id }),
     ...(item.type === 'emote' && { emote: item.emote }),
+    ...(item.type === 'sky' && { sky: item.sky }),
+    ...((item.shop || owner?.shop) && { shop: true }), // bought with młotki in „Sklep”
   };
 }
 
-/** What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, emotes }. */
+/**
+ * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
+ * emotes, skies } (trail and skies: bought in „Sklep”; a launcher before 1.0.10 does not read them).
+ */
 function unlocked(mc, now = Date.now()) {
-  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], emotes: [] };
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [] };
   for (const { item } of ownedBy(mc, now)) {
     if (item.type === 'cape' && capeId(item)) out.capes.push(capeId(item));
-    if (item.type === 'cosmetic') (item.ref.slot === 'cape' ? out.capes : out[item.ref.slot]).push(item.ref.id);
+    if (item.type === 'cosmetic') (item.ref.slot === 'cape' ? out.capes : out[item.ref.slot])?.push(item.ref.id);
     if (item.type === 'emote') out.emotes.push(item.emote);
+    if (item.type === 'sky') out.skies.push(item.sky);
   }
   for (const k of Object.keys(out)) out[k] = [...new Set(out[k])];
   return out;
@@ -528,7 +569,7 @@ function itemRow(item, now = Date.now()) {
   return {
     id: item.id, code: item.code, name: item.name, description: item.description, type: item.type, typeName: TYPE_NAMES[item.type],
     variant: item.variant ?? null, ref: item.ref ?? null, refName: item.ref ? `${SLOT_NAMES[item.ref.slot]}: ${NAMES[item.ref.slot]?.[item.ref.id] ?? item.ref.id}` : item.emote ? `Emotka: ${NAMES.emote[item.emote] ?? item.emote}` : null, emote: item.emote ?? null,
-    og: item.og, maxPeople: item.maxPeople, plusOnly: item.plusOnly, nicks: item.nicks ?? [], expiresAt: item.expiresAt, days: item.days, active: item.active, state,
+    og: item.og, maxPeople: item.maxPeople, plusOnly: item.plusOnly, price: item.price ?? null, bought: item.owners.filter((o) => o.shop).length, nicks: item.nicks ?? [], expiresAt: item.expiresAt, days: item.days, active: item.active, state,
     picture: keyOf(item) ? `/api/launcher/items/${keyOf(item)}.png` : null, size: item.picture ? `${item.picture.width}×${item.picture.height}` : null,
     owners: item.owners.length, holding: holding.length,
     recent: item.owners.slice(-30).reverse().map((o) => ({ mc: o.mc, nick: o.nick, n: o.n, at: o.at, until: o.until ?? null, holds: holds(o, now) })),
@@ -539,6 +580,6 @@ function itemRow(item, now = Date.now()) {
 module.exports = {
   CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, UNLOCK_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, heldBy, minimum, money,
-  items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, ownedBy,
+  items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, take, unavailable, addSource, ownedBy, MAX_PRICE,
   capeUntil, cosmeticUntil, emoteUntil, pictureFile, isItemCape, itemCapeExists, currentCape, itemOfCape, publicItem, unlocked, itemRow, keyOf, capeId,
 };

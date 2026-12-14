@@ -7,6 +7,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
 const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, clipboard, ClipboardItem, Notification, screen, powerMonitor } = require('electron');
 const { loadConfig } = require('./config');
 const { defaultRoot } = require('./paths');
@@ -511,6 +512,7 @@ if (!app.requestSingleInstanceLock()) {
       accounts,
       clientDir,
       officialDir: officialMinecraftDir(),
+      openUrl: (url) => openExternal(url),
       emit: (channel, payload) => {
         send(channel, payload);
         if (channel === 'selfupdate:state' && payload?.status === 'ready') quietInstall();
@@ -522,6 +524,11 @@ if (!app.requestSingleInstanceLock()) {
       },
       // „Tryb laptopa”: a game started on battery gets lighter graphics for that session.
       onBattery: () => powerMonitor.isOnBatteryPower(),
+      // „Plan zasilania na czas gry” (Windows): powercfg, Windows' own tool – its answer as text.
+      powerRun:
+        process.platform === 'win32'
+          ? (file, args) => new Promise((resolve, reject) => execFile(file, args, { windowsHide: true, timeout: 8000 }, (err, stdout) => (err ? reject(err) : resolve(String(stdout)))))
+          : null,
       t: T, // the names the launcher makes up itself (a copied instance, a skin taken from the account)
       gameLanguage: () => (language() === 'en' ? 'en_us' : 'pl_pl'), // the language a new instance starts the game in
       // The launcher's own version and updates (selfupdate.js).
@@ -806,6 +813,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('benchmark:info', (id) => s().benchmark.info(id));
     handle('benchmark:start', (id, opts) => s().benchmark.start(id, { world: str(opts?.world), worldName: str(opts?.worldName), seconds: Number(opts?.seconds) }));
     handle('benchmark:running', () => s().benchmark.running());
+    handle('power:info', () => s().power.info());
     handle('play:summary', () => s().play.summary());
     handle('play:dismiss', () => s().play.dismiss());
     handle('updates:status', () => s().updates.status());
@@ -888,6 +896,12 @@ if (!app.requestSingleInstanceLock()) {
     handle('codes:refresh', () => s().codes.refresh());
     handle('codes:redeem', (code) => s().codes.redeem(typeof code === 'string' ? code.slice(0, 40) : ''));
     handle('codes:wear', (id) => s().codes.wear(typeof id === 'string' ? id.slice(0, 20) : ''));
+    // Sklep i młotki 🔨 (hammers.js): the website keeps the wallet, the launcher's session says whose it is.
+    handle('hammers:state', () => s().hammers.state());
+    handle('hammers:refresh', (opts) => s().hammers.refresh({ check: opts?.check === true }));
+    handle('hammers:buy', (key) => s().hammers.buy(typeof key === 'string' ? key.slice(0, 60) : ''));
+    handle('hammers:claim', () => s().hammers.claim());
+    handle('hammers:checkout', (pack) => s().hammers.checkout(typeof pack === 'string' ? pack.slice(0, 12) : ''));
 
     // Hammer+: the code is checked here, in the main process – and so is every feature it unlocks.
     handle('plus:status', () => s().plus.status());
@@ -1041,6 +1055,7 @@ if (!app.requestSingleInstanceLock()) {
     services.selfUpdate.start(); // the launcher's own update: a first look a few seconds from now, then every hour
     // „Tryb laptopa”: switched off → nothing of it stays in any instance; the power cable is followed while a game runs
     setTimeout(() => services?.laptop.start(), 5000).unref?.(); // (a little after the start: its note needs the window)
+    services.power.start(); // a power plan a closed launcher left switched for a game goes back
     for (const event of ['on-ac', 'on-battery']) powerMonitor.on(event, () => services?.laptop.power());
     services.updates.start(); // mod updates: a quiet look shortly after the start, then every six hours
     services.news.start(); // the shop's news and messages: a quiet look every ten minutes

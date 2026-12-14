@@ -584,7 +584,7 @@
       else drawInstalled();
     }
 
-    clear(root, h('div.page', h('div.page-head', h('div', h('h1', 'Mody i dodatki'), h('p', 'Mody, paczki tekstur, shadery i gotowe zestawy z Modrinth – zależności instalują się same.')), h('div.actions', instBtn)), h('div.toolbar', tabs, typeSeg), body));
+    clear(root, h('div.page', h('div.page-head', h('div', h('h1', HS.pageMark('puzzle'), 'Mody i dodatki'), h('p', 'Mody, paczki tekstur, shadery i gotowe zestawy z Modrinth – zależności instalują się same.')), h('div.actions', instBtn)), h('div.toolbar', tabs, typeSeg), body));
     drawHead();
     drawBody();
     // What the page shows depends on the instance, its game version and its loader – also when the same instance

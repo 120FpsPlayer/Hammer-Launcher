@@ -18,6 +18,12 @@
     { value: 'balanced', icon: 'sliders', title: 'Zrównoważony', text: 'Ładna grafika i wysoki FPS. Render 12 chunków, szybkie chmury.' },
     { value: 'quality', icon: 'sparkles', title: 'Jakość', text: 'Pełne efekty, daleki render (16 chunków) i VSync. Dla mocnych kart graficznych.' },
   ];
+  // „Tryb laptopa”: how strong on battery (main: laptop.js PROFILES – the same three, the same numbers)
+  const LAPTOP = [
+    { value: 'light', icon: 'feather', label: 'Lekki', text: 'Na baterii: do 60 FPS, zasięg widzenia 8, mniej cząsteczek, bez cieni postaci.' },
+    { value: 'saver', icon: 'seedling', label: 'Oszczędny', text: 'Na baterii: do 40 FPS, zasięg widzenia 7, bez shaderów – bateria trzyma wyraźnie dłużej.' },
+    { value: 'max', icon: 'battery', label: 'Maks. bateria', text: 'Na baterii: do 30 FPS, zasięg widzenia 6, minimum cząsteczek, bez shaderów – najdłuższa gra bez ładowarki.' },
+  ];
   const PRIORITY = [
     { value: 'normal', label: 'Normalny' },
     { value: 'above_normal', label: 'Podwyższony (zalecany)' },
@@ -128,7 +134,7 @@
   function render(root) {
     const i0 = state.instance;
     if (!i0) {
-      clear(root, h('div.page', h('div.page-head', h('div', h('h1', 'Optymalizacja'))), h('div.card', HS.empty('cube', 'Brak instancji', 'Utwórz instancję, aby ją zoptymalizować.', h('button.btn.primary', { onclick: () => HS.editInstance() }, icon('plus'), 'Nowa instancja')))));
+      clear(root, h('div.page', h('div.page-head', h('div', h('h1', HS.pageMark('gauge'), 'Optymalizacja'))), h('div.card', HS.empty('cube', 'Brak instancji', 'Utwórz instancję, aby ją zoptymalizować.', h('button.btn.primary', { onclick: () => HS.editInstance() }, icon('plus'), 'Nowa instancja')))));
       // The first instance was just made (with the button above): the page draws itself for it.
       return bus.on('instances', () => state.instance && HS.refreshView());
     }
@@ -343,6 +349,15 @@
             }),
           ),
           win ? setRow('Wydajna karta graficzna', 'Na laptopach wymusza kartę dedykowaną (NVIDIA/AMD) zamiast zintegrowanej.', HS.toggle(s.gpuPreference, (v) => state.setSettings({ gpuPreference: v }))) : null,
+          win
+            ? setRow(
+                'Plan zasilania na czas gry',
+                'Gdy grasz na zasilaczu, Windows przechodzi na plan „Wysoka wydajność” – procesor nie zwalnia między klatkami. Po wyjściu z gry wraca Twój plan. Najwięcej daje na komputerach stacjonarnych.',
+                HS.toggle(Boolean(s.powerPlan), (v) => state.setSettings({ powerPlan: v })),
+              )
+            : null,
+          setRow('Tryb laptopa', 'Na baterii gra dostaje lżejszą grafikę, na zasilaczu wracają Twoje ustawienia – także w otwartej grze. Wyłączony: launcher niczego nie zmienia.', HS.toggle(s.laptopMode !== false, (v) => state.setSettings({ laptopMode: v }))),
+          s.laptopMode !== false ? h('div.set-row.laptop-level', h('div.txt', h('b', 'Moc trybu laptopa'), h('small', (LAPTOP.find((l) => l.value === s.laptopLevel) ?? LAPTOP[0]).text)), h('div.ctl', HS.seg(LAPTOP, s.laptopLevel ?? 'light', (v) => state.setSettings({ laptopLevel: v })))) : null,
           setRow('Po uruchomieniu gry', 'Ukryty launcher nie zabiera pamięci ani procesora.', HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s.afterLaunch, (v) => state.setSettings({ afterLaunch: v }))),
         ),
       );
@@ -419,7 +434,7 @@
       root,
       h(
         'div.page',
-        h('div.page-head', h('div', h('h1', 'Optymalizacja'), h('p', 'Więcej FPS i mniej lagów – dobrane pod Twój komputer i tę instancję.')), h('div.actions', instBtn)),
+        h('div.page-head', h('div', h('h1', HS.pageMark('gauge'), 'Optymalizacja'), h('p', 'Więcej FPS i mniej lagów – dobrane pod Twój komputer i tę instancję.')), h('div.actions', instBtn)),
         sysBox,
         h('div', { style: { height: '14px' } }),
         autoCard,

@@ -101,8 +101,9 @@ function supports(instance, client = NONE) {
  *         again); pet: the little friend that follows the player ("" = none); trail: the particles behind a walking
  *         player (Hammer Client 2.7, only there when one is worn). Only there when something is worn, so
  *         the file stays as it was for everybody else.
- *   unlocked: { capes, wings, halo, hat, pet, emotes } – what the player owns through codes (Przedmioty na kod) and may
- *         use without Hammer+; cape may then be an item cape "item/<key>" (its picture comes from the shop, api).
+ *   unlocked: { capes, wings, halo, hat, pet, trail, emotes, skies } – what the player owns through codes (Przedmioty
+ *         na kod) or bought with młotki in „Sklep”, and may use without Hammer+; cape may then be an item cape
+ *         "item/<key>" (its picture comes from the shop, api). skies: sky ids of the „Niebo” module (Hammer Client 2.9).
  *   season: "christmas" – the festive main menu (Hammer Client 2.5+: snow, the hat on the logo). Only there while the
  *         shop's „Motyw sezonowy” is on and the player has not turned „Motyw świąteczny” off in the launcher.
  *   share: true – this launcher copies screenshots and sends them to the gallery when the game asks (Hammer Client 2.7:
@@ -146,13 +147,13 @@ function orderOf(options) {
 }
 
 /**
- * { unlocked: { capes, wings, halo, hat, pet, emotes } } – what the player owns through codes (Przedmioty na kod,
- * codeitems.js), usable in the game without Hammer+ – only when there is anything, so the file stays as it was for
- * everybody else. Plain ids and item capes ("item/<key>") only.
+ * { unlocked: { capes, wings, halo, hat, pet, trail, emotes, skies } } – what the player owns through codes (Przedmioty
+ * na kod, codeitems.js) or bought in „Sklep”, usable in the game without Hammer+ – only when there is anything, so the
+ * file stays as it was for everybody else. Plain ids and item capes ("item/<key>") only.
  */
 function unlockedOf(unlocked) {
   const out = {};
-  for (const slot of ['capes', 'wings', 'halo', 'hat', 'pet', 'emotes']) {
+  for (const slot of ['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies']) {
     const ids = Array.isArray(unlocked?.[slot]) ? [...new Set(unlocked[slot].filter((id) => typeof id === 'string' && (/^[a-z0-9_-]{1,32}$/.test(id) || (slot === 'capes' && /^item\/[0-9a-f]{16}$/.test(id)))))].slice(0, 100) : [];
     if (ids.length) out[slot] = ids;
   }

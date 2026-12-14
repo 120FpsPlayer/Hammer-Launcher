@@ -203,7 +203,7 @@
       clear(body, h('div.grid-friends', h('div.col', inviteForm(), pending(), friendsCard()), h('div.col', privacyCard())));
     }
 
-    clear(root, h('div.page', h('div.page-head', h('div', h('h1', 'Znajomi'), h('p', 'Zobacz, kto z Twoich znajomych gra, i dołącz do niego jednym kliknięciem.'))), body));
+    clear(root, h('div.page', h('div.page-head', h('div', h('h1', HS.pageMark('users'), 'Znajomi'), h('p', 'Zobacz, kto z Twoich znajomych gra, i dołącz do niego jednym kliknięciem.'))), body));
     draw();
     load(true);
     const offs = [

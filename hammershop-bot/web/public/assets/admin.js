@@ -1426,6 +1426,7 @@
       $('item-max').value = i.maxPeople || '';
       $('item-until').value = localInput(i.expiresAt);
       $('item-days').value = i.days || '';
+      $('item-price').value = i.price || '';
       $('item-og').checked = i.og;
       $('item-plus').checked = i.plusOnly;
       $('item-nicks').value = (i.nicks || []).join(', ');
@@ -1701,7 +1702,7 @@
       var t = itemType();
       var f = {
         type: t, name: v('item-name'), code: v('item-code'), description: v('item-description'),
-        maxPeople: num('item-max'), expiresAt: fromInput('item-until'), days: num('item-days'),
+        maxPeople: num('item-max'), expiresAt: fromInput('item-until'), days: num('item-days'), price: num('item-price'),
         og: $('item-og').checked, plusOnly: $('item-plus').checked, nicks: v('item-nicks'),
       };
       if (t === 'skin') f.variant = $('item-variant').value;
@@ -1960,6 +1961,121 @@
     resetForm();
   })();
 
+  // ── Sklep: młotki – the launcher's currency (src/web/shop.js) ──
+  (function () {
+    if (!$('tab-sklep')) return;
+    var shop = { data: null };
+    var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
+    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta' };
+    function packRow(p) {
+      var row = el('div', { class: 'plan-row' }, [
+        el('label', {}, ['Ile młotków', el('input', { type: 'number', min: '10', max: '1000000', step: '1', required: '', value: p.hammers ? String(p.hammers) : '', 'data-k': 'hammers', placeholder: 'np. 1000' })]),
+        el('label', {}, ['Cena (' + String(shop.data.currency).toUpperCase() + ')', el('input', { type: 'number', min: '0.5', step: '0.01', required: '', value: p.price ? (p.price / 100).toFixed(2) : '', 'data-k': 'price', placeholder: '10.00' })]),
+        el('span', { class: 'muted small shop-pack-bonus', text: p.bonus ? '+' + p.bonus + '% młotków' : '' }),
+        el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () { row.remove(); } }),
+      ]);
+      return row;
+    }
+    function ledgerRows(box, list, withNick) {
+      box.textContent = '';
+      list.forEach(function (l) {
+        box.appendChild(el('tr', {}, [
+          el('td', { class: 'nowrap muted small', text: when(l.at) }),
+          withNick ? el('td', { class: 'mono', text: l.nick || '—' }) : null,
+          el('td', { class: 'nowrap ' + (l.d > 0 ? 'shop-plus' : 'shop-minus'), text: (l.d > 0 ? '+' : '−') + pl(Math.abs(l.d)) + ' 🔨' }),
+          el('td', {}, [l.text || '—', el('div', { class: 'muted small', text: WHY[l.why] || l.why })]),
+        ]));
+      });
+      if (!list.length) box.appendChild(el('tr', {}, [el('td', { colspan: withNick ? '4' : '3', class: 'empty', text: 'Nic się jeszcze nie wydarzyło.' })]));
+    }
+    function showWallet(r) {
+      var box = $('shop-wallet');
+      box.textContent = '';
+      box.hidden = false;
+      if (!r.wallet) { box.appendChild(el('p', { class: 'notice small', text: r.account.nick + ' nie ma jeszcze portfela – nic nie kupił i nic nie dostał.' })); return; }
+      var w = r.wallet;
+      box.appendChild(el('p', { class: 'notice ok small', text: r.account.nick + ': ' + pl(w.hammers) + ' 🔨 · dostał łącznie ' + pl(w.got) + ' · wydał ' + pl(w.spent) + (w.owned.length ? ' · kupione: ' + w.owned.map(function (o) { return o.name; }).join(', ') : '') }));
+      var body = el('tbody');
+      ledgerRows(body, w.ledger, false);
+      box.appendChild(el('div', { class: 'table-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, [el('th', { text: 'Kiedy' }), el('th', { text: 'Młotki' }), el('th', { text: 'Co' })])]), body])]));
+    }
+    loaders.sklep = function () {
+      return api('GET', 'shop').then(function (r) {
+        shop.data = r;
+        $('shop-owner').hidden = r.canEdit;
+        var stats = $('shop-stats');
+        stats.textContent = '';
+        [[r.stats.wallets, 'portfeli graczy'], [pl(r.stats.hammers), 'młotków w portfelach'], [pl(r.stats.got), 'młotków trafiło do graczy'], [pl(r.stats.spent), 'młotków wydanych w sklepie'], [r.stats.things, 'kupionych rzeczy']].forEach(function (x) {
+          stats.appendChild(el('div', { class: 'stat' }, [el('b', { text: String(x[0]) }), el('span', { text: x[1] })]));
+        });
+        var packs = $('shop-packs');
+        packs.textContent = '';
+        r.packs.forEach(function (p) { packs.appendChild(packRow(p)); });
+        $('shop-packs-note').textContent = r.standardPacks ? 'To paczki standardowe.' : '';
+        $('shop-daily').value = r.daily;
+        $('shop-deal').value = r.deal;
+        $('shop-today').textContent = r.today ? 'Dzisiejsza okazja: ' + r.today.name + ' za ' + r.today.price + ' 🔨 zamiast ' + r.today.was + ' 🔨.' : 'Okazja dnia jest wyłączona.';
+        var kinds = $('shop-kinds');
+        kinds.textContent = '';
+        r.kinds.forEach(function (k) {
+          kinds.appendChild(el('label', {}, [k.name + ' (' + k.things + ')', el('input', { type: 'number', min: '1', max: '1000000', step: '1', required: '', value: String(k.price), 'data-kind': k.id }), el('span', { class: 'hint', text: 'standardowo ' + k.standard + ' 🔨 · ok. ' + money(k.price, r.currency) })]));
+        });
+        var things = $('shop-things');
+        things.textContent = '';
+        r.things.forEach(function (t) {
+          things.appendChild(el('label', { class: 'shop-thing' }, [el('span', { text: t.name }), el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(r.kinds.filter(function (k) { return k.id === t.kind; })[0].price), 'data-key': t.key })]));
+        });
+        var own = r.things.filter(function (t) { return t.own; }).length;
+        $('shop-things-count').textContent = own ? ' – ' + own + ' z własną ceną' : '';
+        document.querySelectorAll('#tab-sklep form input, #tab-sklep form button').forEach(function (n) { n.disabled = !r.canEdit; });
+        var top = $('shop-top');
+        top.textContent = '';
+        r.top.forEach(function (t) { top.appendChild(el('tr', {}, [el('td', { class: 'mono', text: t.nick || '—' }), el('td', { class: 'nowrap', text: pl(t.hammers) + ' 🔨' }), el('td', { text: String(t.things) }), el('td', { class: 'nowrap', text: pl(t.spent) + ' 🔨' })])); });
+        if (!r.top.length) top.appendChild(el('tr', {}, [el('td', { colspan: '4', class: 'empty', text: 'Nikt nie ma jeszcze młotków.' })]));
+        ledgerRows($('shop-recent'), r.recent, true);
+      });
+    };
+    $('shop-pack-add').addEventListener('click', function () { $('shop-packs').appendChild(packRow({})); });
+    $('shop-packs-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var packs = Array.prototype.map.call($('shop-packs').children, function (row) {
+        var get = function (key) { return row.querySelector('[data-k="' + key + '"]').value; };
+        return { hammers: Number(get('hammers')), price: Math.round(Number(get('price').replace(',', '.')) * 100) };
+      });
+      busy(event.target, api('PUT', 'shop/packs', { packs: packs })).then(function () { toast(packs.length ? 'Paczki zapisane – są już w launcherze.' : 'Wróciły paczki standardowe.'); return loaders.sklep(); }).catch(oops);
+    });
+    $('shop-gift-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      busy(event.target, api('PUT', 'shop/settings', { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value) })).then(function () { toast('Zapisane.'); return loaders.sklep(); }).catch(oops);
+    });
+    $('shop-prices-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var kinds = {};
+      var items = {};
+      document.querySelectorAll('#shop-kinds input').forEach(function (n) { kinds[n.dataset.kind] = Number(n.value); });
+      document.querySelectorAll('#shop-things input').forEach(function (n) { items[n.dataset.key] = n.value.trim() === '' ? null : Number(n.value); });
+      busy(event.target, api('PUT', 'shop/settings', { kinds: kinds, items: items })).then(function () { toast('Ceny zapisane – launcher pokaże je od razu.'); return loaders.sklep(); }).catch(oops);
+    });
+    $('shop-grant-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var nick = $('shop-grant-nick').value.trim();
+      var amount = Number($('shop-grant-amount').value);
+      confirmBox(amount < 0 ? 'Zabrać młotki?' : 'Dać młotki?', (amount < 0 ? 'Z konta ' + nick + ' zniknie ' + pl(-amount) : nick + ' dostanie ' + pl(amount)) + ' 🔨.', amount < 0 ? 'Zabierz' : 'Daj młotki').then(function (yes) {
+        if (!yes) return null;
+        return busy(event.target, api('POST', 'shop/grant', { nick: nick, amount: amount, note: $('shop-grant-note').value.trim() })).then(function (r) {
+          toast(r.amount > 0 ? r.nick + ' dostał ' + pl(r.amount) + ' 🔨.' : 'Zabrano ' + pl(-r.amount) + ' 🔨 z konta ' + r.nick + '.');
+          $('shop-grant-amount').value = '';
+          return loaders.sklep().then(function () { showWallet({ account: { nick: r.nick }, wallet: r.wallet }); });
+        });
+      }).catch(oops);
+    });
+    $('shop-wallet-check').addEventListener('click', function () {
+      var nick = $('shop-grant-nick').value.trim();
+      if (!nick) { toast('Wpisz nick Minecraft.', true); return; }
+      api('GET', 'shop/wallet?nick=' + encodeURIComponent(nick)).then(showWallet).catch(oops);
+    });
+  })();
+
   loaders.zamowienia = function () {
     return api('GET', 'orders').then(function (r) {
       var list = $('orders-list');
@@ -1968,7 +2084,7 @@
         var st = STATUS[o.status] || [o.status, ''];
         list.appendChild(el('tr', {}, [
           el('td', { class: 'mono small', text: o.id }),
-          el('td', {}, [o.user.name || '—', el('div', { class: 'muted small mono', text: o.user.id })]),
+          el('td', {}, o.kind === 'hammers' ? [o.plusNick || '—', el('div', { class: 'muted small', text: 'konto Minecraft · launcher' })] : [o.user.name || '—', el('div', { class: 'muted small mono', text: o.user.id })]),
           el('td', {}, o.items.map(function (i) { return el('div', { text: (i.quantity > 1 ? i.quantity + '× ' : '') + i.name }); })),
           el('td', { class: 'nowrap', text: money(o.amount, o.currency) }),
           el('td', { class: 'order-status' }, [el('span', { class: 'pill ' + st[1], text: st[0] }), o.status === 'paid' ? el('div', { class: 'muted small', text: o.delivered ? 'dostarczone' : 'czeka na dostawę' }) : null, o.mails ? mailLine('buyer', o.mails.buyer) : null, o.mails ? mailLine('owner', o.mails.owner) : null]),

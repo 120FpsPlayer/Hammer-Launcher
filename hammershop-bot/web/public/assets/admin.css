@@ -543,3 +543,18 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 .code-row.promo-percent { position: relative; }
 .code-row.promo-percent > input { padding-right: 38px; }
 .promo-unit { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--accent); pointer-events: none; }
+
+/* ── Sklep: młotki (the launcher's currency) ── */
+#shop-packs .plan-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 110px auto; }
+.shop-pack-bonus { align-self: center; color: var(--gold, #ffd166); white-space: nowrap; }
+.shop-things { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.shop-things summary { cursor: pointer; font-weight: 600; }
+.shop-things-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 14px; margin-top: 12px; }
+.shop-thing { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 8px; align-items: center; font-size: 13px; }
+.shop-thing span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-plus { color: #6ee7a0; font-weight: 600; }
+.shop-minus { color: #ffb38a; font-weight: 600; }
+#shop-wallet { margin-top: 4px; }
+@media (max-width: 640px) {
+  #shop-packs .plan-row { grid-template-columns: 1fr 1fr; }
+}

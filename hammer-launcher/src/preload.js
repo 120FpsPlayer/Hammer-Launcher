@@ -94,6 +94,7 @@ const api = {
     saveEdit: (id, file, bytes) => call('gallery:save-edit', id, file, bytes),
   },
   benchmark: { info: (id) => call('benchmark:info', id), start: (id, opts) => call('benchmark:start', id, opts), running: () => call('benchmark:running') },
+  power: { info: () => call('power:info') },
   play: { summary: () => call('play:summary'), dismiss: () => call('play:dismiss') },
   updates: {
     status: () => call('updates:status'),
@@ -199,6 +200,14 @@ const api = {
     refresh: () => call('codes:refresh'),
     redeem: (code) => call('codes:redeem', code),
     wear: (id) => call('codes:wear', id),
+  },
+  // Sklep i młotki 🔨: the wallet, the catalogue, buying, the daily młotki of Hammer+, a pack paid in the browser
+  hammers: {
+    state: () => call('hammers:state'),
+    refresh: (opts) => call('hammers:refresh', opts),
+    buy: (key) => call('hammers:buy', key),
+    claim: () => call('hammers:claim'),
+    checkout: (pack) => call('hammers:checkout', pack),
   },
   theme: {
     background: () => call('theme:background'),

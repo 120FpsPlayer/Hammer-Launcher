@@ -74,6 +74,12 @@
  *   PUT    codes/items/<id>      the same fields (picture: a new token to change it), or { active } alone → { item }
  *   DELETE codes/items/<id>      the item and its picture go (whoever had it loses it)
  *   DELETE codes/items/<id>/owners/<mc>  takes it back from one player
+ *   GET    shop                  → „Sklep” (Hammer Launcher's site – src/web/shop.js): { packs, standardPacks, daily, deal,
+ *                                  today, kinds, things, stats, top, recent, currency, minimum, canEdit }
+ *   GET    shop/wallet?nick=     → { wallet | null, account { mc, nick } } – one account's młotki, purchases and history
+ *   PUT    shop/packs            (owner – it is money) { packs: [{ hammers, price }] } → { packs } ([]: the standard ones)
+ *   PUT    shop/settings         (owner) { daily?, deal?, kinds? { kind: price }, items? { key: price | 0 | null } }
+ *   POST   shop/grant            (owner) { nick, amount (negative: take away), note? } → { amount, hammers, nick }
  *   GET    messages              → „Wiadomości”: { messages (the contact form's, newest first), unread, topics,
  *                                  mail { ready, to, from, host, port, address, last }, canDelete, canTest }
  *   GET    messages/count        → { unread, total } – the number on the tab
@@ -118,6 +124,7 @@ const community = require('./community');
 const contests = require('./contests');
 const contact = () => require('./contact'); // (it uses line / block from this file)
 const codes = require('./codes');
+const shop = require('./shop'); // „Sklep” – młotki
 
 const PREFIX = '/api/admin/';
 const LEVELS = ['info', 'warning', 'critical'];
@@ -357,7 +364,7 @@ function orderRow(o) {
     id: o.id, kind: o.kind, status: o.status, amount: o.amount, currency: o.currency, created: o.created * 1000, paidAt: o.paidAt ?? null,
     user: user ? { id: user.id, name: user.name ?? user.username } : { id: o.userId, name: null },
     items: o.items.map((i) => ({ name: i.name, quantity: i.quantity })),
-    ticketUrl: o.ticketUrl ?? null, delivered: Boolean(o.delivered), plusNick: o.plus?.nick ?? null,
+    ticketUrl: o.ticketUrl ?? null, delivered: Boolean(o.delivered), plusNick: o.plus?.nick ?? o.hammers?.nick ?? null,
     email: o.email ?? null, mails: o.status === 'paid' ? { buyer: mailRow(o.mails?.buyer), owner: mailRow(o.mails?.owner) } : null,
   };
 }
@@ -539,6 +546,11 @@ async function api(req, res, url, h) {
     if (route === 'messages/count') return h.send(res, 200, { unread: store.unreadMessages(), total: store.messageList().length });
     if (route === 'partners' && profile.launcher) return h.send(res, 200, { partners: h.partners.list().map(partnerRow), info: h.partners.info() });
     if (route === 'codes' && profile.launcher) return h.send(res, 200, codesJson(h, owner));
+    if (route === 'shop' && profile.launcher) return h.send(res, 200, { ...shop.adminJson(h.currency()), canEdit: owner });
+    if (route === 'shop/wallet' && profile.launcher) {
+      const account = await h.plus.lookup(line(url.searchParams.get('nick'), 20));
+      return h.send(res, 200, { account, wallet: shop.walletRow(account.mc) });
+    }
     // The creator code's Discord account, picked by nick: members of the server whose name matches what is typed.
     if (route === 'codes/members' && profile.launcher) {
       ownerOnly();
@@ -1021,6 +1033,34 @@ async function api(req, res, url, h) {
       h.partners.dropLogo(partner.logo);
       await log(`🤝 Zakończono partnerstwo z **${plainName(partner.name)}**${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
       return h.send(res, 200, { ok: true, announced: news });
+    }
+  }
+
+  // ── „Sklep”: młotki – the packs, the prices, the daily gift, „Daj młotki” (src/web/shop.js) ──
+  if (head === 'shop' && profile.launcher) {
+    ownerOnly(); // prices and młotki are money
+    const pl = (n) => Number(n).toLocaleString('pl-PL');
+    if (method === 'PUT' && arg === 'packs') {
+      const packs = shop.setPacks(body.packs, { currency: h.currency() });
+      await log(`🔨 Paczki młotków: ${packs.map((p) => `${pl(p.hammers)} 🔨 – ${p.text}`).join(' · ')}`);
+      return h.send(res, 200, { packs });
+    }
+    if (method === 'PUT' && arg === 'settings') {
+      const saved = shop.setSettings(body);
+      const parts = [
+        body.daily !== undefined ? `${saved.daily} 🔨 dziennie z Hammer+` : null,
+        body.deal !== undefined ? (saved.deal ? `okazja dnia −${saved.deal}%` : 'okazja dnia wyłączona') : null,
+        body.kinds && Object.keys(body.kinds).length ? `ceny: ${Object.keys(body.kinds).map((k) => `${shop.KINDS[k].name} ${saved.kinds.find((x) => x.id === k).price} 🔨`).join(', ')}` : null,
+        body.items && Object.keys(body.items).length ? `własne ceny ${Object.keys(body.items).length} rzeczy` : null,
+      ].filter(Boolean);
+      await log(`🔨 Sklep launchera – ${parts.join(' · ') || 'ustawienia zapisane'}`);
+      return h.send(res, 200, saved);
+    }
+    if (method === 'POST' && arg === 'grant') {
+      const account = await h.plus.lookup(line(body.nick, 20));
+      const done = shop.grant({ mc: account.mc, name: account.nick }, body.amount, { note: line(body.note, 80) });
+      await log(done.amount > 0 ? `🔨 **${pl(done.amount)} młotków** dla \`${account.nick}\` (ma teraz ${pl(done.hammers)} 🔨)` : `🔨 Zabrano **${pl(-done.amount)} młotków** z konta \`${account.nick}\` (zostało ${pl(done.hammers)} 🔨)`);
+      return h.send(res, 200, { ...done, nick: account.nick, wallet: shop.walletRow(account.mc) });
     }
   }
 

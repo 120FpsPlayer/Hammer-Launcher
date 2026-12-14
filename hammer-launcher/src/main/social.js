@@ -369,6 +369,8 @@ function createSocial({ shop, accounts, account, settings, activity = () => ({ p
     gallery: { upload, mine, remove: removePicture },
     profile: { state: linkState, start: linkStart, unlink, playtime },
     contest,
+    /** One call with the playing account's session – Sklep i młotki (hammers.js) asks the website through it. */
+    call,
     _session: session,
   };
 }

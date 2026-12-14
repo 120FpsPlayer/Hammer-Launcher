@@ -713,6 +713,38 @@
   function empty(ic, title, text, action) {
     return h('div.empty', icon(ic), h('h3', title), text ? h('p', text) : null, action ?? null);
   }
+  // The sign of a page beside its title: a lit tile with the page's own icon (the same one as in the menu).
+  const pageMark = (ic) => h('span.page-mark', { 'aria-hidden': 'true' }, icon(ic));
+  // A warm light follows the mouse over cards, tiles and rows: only two CSS variables change, the stylesheet draws it.
+  (() => {
+    const LIT = '.card,.inst-card,.project';
+    let lit = null;
+    let frame = 0;
+    let at = null;
+    const off = () => {
+      if (!lit) return;
+      lit.style.removeProperty('--mx');
+      lit.style.removeProperty('--my');
+      lit = null;
+    };
+    const draw = () => {
+      frame = 0;
+      const target = at?.target instanceof Element ? at.target.closest(LIT) : null;
+      if (target !== lit) off();
+      if (!target) return;
+      const box = target.getBoundingClientRect();
+      target.style.setProperty('--mx', `${Math.round(at.x - box.left)}px`);
+      target.style.setProperty('--my', `${Math.round(at.y - box.top)}px`);
+      lit = target;
+    };
+    document.addEventListener('pointermove', (event) => {
+      if (event.pointerType && event.pointerType !== 'mouse') return;
+      at = { target: event.target, x: event.clientX, y: event.clientY };
+      if (!frame) frame = requestAnimationFrame(draw);
+    }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', off);
+    window.addEventListener('blur', off);
+  })();
   function chip(text, kind, ic) {
     return h(`span.chip${kind ? `.${kind}` : ''}`, ic ? icon(ic) : null, text);
   }
@@ -865,6 +897,6 @@
     return { el, draw };
   }
 
-  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
+  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, pageMark, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
   Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look
 })();

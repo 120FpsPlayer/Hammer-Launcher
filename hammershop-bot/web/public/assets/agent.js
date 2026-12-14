@@ -353,7 +353,7 @@
         }),
     );
   }
-  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', promo: '🏷️ Kod z rabatem na Hammer+', codeitem: '🎁 Przedmiot na kod', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”' };
+  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', hammers: '🔨 Młotki dla gracza', promo: '🏷️ Kod z rabatem na Hammer+', codeitem: '🎁 Przedmiot na kod', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”' };
   const people = (n) => (Number(n) === 1 ? 'osoby' : 'osób'); // „do 1 osoby”, „do 5 osób”
   const ANN_KIND_LABEL = { ogloszenie: 'Ogłoszenie', aktualizacja: 'Aktualizacja', wydarzenie: 'Wydarzenie', wazne: 'Ważne' };
   const LEVEL_LABEL = { info: 'Informacja', warning: 'Ostrzeżenie', critical: 'Ważne' };
@@ -480,6 +480,17 @@
         body: [el('div', { class: 'pf-grid' }, [field('Nick Minecraft', nick), field('Dni (0 = na zawsze)', days)])],
         summary: () => 'Wystawić kod Hammer+ dla konta ' + nick.value.trim() + ' (' + (Number(days.value) ? days.value + ' dni' : 'na zawsze') + ')?',
         run: () => adminApi('POST', 'plus/grant', { nick: nick.value.trim(), days: Number(days.value) }).then((r) => ({ note: 'Kod Hammer+ dla ' + r.record.nick + ' wystawiony (' + (Number(days.value) ? days.value + ' dni' : 'na zawsze') + ')', code: r.code })),
+      };
+    }
+    if (a.type === 'hammers') {
+      const nick = input('text', f.nick, { maxlength: '16', autocomplete: 'off', spellcheck: 'false' });
+      const amount = input('number', f.amount, { min: '-1000000', max: '1000000', step: '1' });
+      const note = input('text', f.note, { maxlength: '80', placeholder: 'Prezent od Hammer Launchera' });
+      const what = () => (Number(amount.value) < 0 ? 'Zabrać ' + -Number(amount.value) + ' młotków z konta ' : 'Dopisać ' + Number(amount.value) + ' młotków na konto ') + nick.value.trim();
+      return {
+        body: [el('div', { class: 'pf-grid' }, [field('Nick Minecraft', nick), field('Ile młotków (minus = zabierz)', amount)]), field('Opis w historii portfela gracza', note)],
+        summary: () => what() + '?',
+        run: () => adminApi('POST', 'shop/grant', { nick: nick.value.trim(), amount: Number(amount.value), note: note.value.trim() }).then((r) => ({ note: (r.amount > 0 ? r.amount + ' młotków dla ' : 'Zabrano ' + -r.amount + ' młotków z konta ') + r.nick + ' – ma teraz ' + r.hammers + ' 🔨' })),
       };
     }
     if (a.type === 'promo') {

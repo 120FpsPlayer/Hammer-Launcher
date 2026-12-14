@@ -4,7 +4,7 @@
 (() => {
   const { api, h, clear, icon, bus, state, toast, attempt } = HS;
 
-  const NAV = ['home', 'instances', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'gallery', 'console', 'settings'];
+  const NAV = ['home', 'instances', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'shop', 'gallery', 'console', 'settings'];
   let current = null;
   let cleanup = null;
 
@@ -30,6 +30,15 @@
     pill.title = on ? `Hammer+ jest aktywny ${HS.plusUi.until(st)}` : 'Hammer+ – zobacz, co daje';
     clear(pill, icon('crown'), h('span', 'Hammer+'), on ? icon('check') : null);
   }
+
+  /* ── Młotki in the title bar: the wallet of the selected account, a click opens the Sklep (views/shop.js draws it) ── */
+  const wallet = document.getElementById('tb-hammers');
+  wallet.addEventListener('click', () => go('shop'));
+  /** Asks the website for the wallet quietly: at the start, on another account, when Hammer+ goes on or off. */
+  const loadWallet = (force = false) => {
+    HS.shopUi.drawPill();
+    HS.shopUi.load({ force }).catch(() => {});
+  };
 
   /* ── Muzyka w launcherze: the speaker in the title bar mutes the music and the button sounds (js/sound.js) ── */
   const speaker = document.getElementById('tb-sound');
@@ -59,6 +68,7 @@
           v.title,
           id === 'console' && running ? h('span.nav-badge', { title: 'Gra działa' }, String(running)) : null,
           id === 'friends' && state.friendsIncoming ? h('span.nav-badge', { title: 'Zaproszenia do znajomych' }, String(state.friendsIncoming)) : null,
+          id === 'shop' && HS.shopUi.current()?.plus && HS.shopUi.current().daily.available ? h('span.nav-badge.gift', { title: 'Twoje codzienne młotki czekają' }, icon('gift')) : null,
         );
       }),
     );
@@ -394,6 +404,9 @@
   bus.on('friends', () => drawNav()); // Znajomi: the badge with the invitations waiting (views/friends.js)
 
   bus.on('accounts', drawFoot);
+  bus.on('accounts', () => loadWallet(true)); // młotki belong to the Minecraft account
+  bus.on('plus', () => loadWallet(true)); // …and the daily ones come with Hammer+
+  bus.on('hammers', () => drawNav()); // Sklep: the gift badge while the day's młotki wait
   bus.on('settings', drawFoot);
   bus.on('settings', drawSpeaker);
   bus.on('settings', () => HS.applyTheme());
@@ -429,6 +442,8 @@
     drawPill();
     drawFoot();
     drawSpeaker();
+    loadWallet();
+    setInterval(() => document.hidden || loadWallet(), 30 * 60_000); // a new day: the daily młotki wait again
     HS.sound.start(); // the launcher's music, quietly (Ustawienia → Dźwięk i powiadomienia)
     HS.community.discord().then(drawDiscordMini);
     setInterval(() => HS.community.discord().then(drawDiscordMini), 5 * 60_000);

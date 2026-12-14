@@ -436,7 +436,7 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLOTA', name: 'Złota peleryna', type: 'cosmetic', slot: 'cape', ref: 'gold' } }));
   for (const code of ['SKRZYDLA', 'TANIEC', 'ZLOTA']) ok(await redeem('Dinnerbone', code));
   const mine = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Dinnerbone') }));
-  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], emotes: ['dance'] });
+  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [] });
 
   // Worn: the wings and the gold cape it holds; a hat it does not hold is refused.
   const worn = ok(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', halo: false, hat: null, pet: null } }));

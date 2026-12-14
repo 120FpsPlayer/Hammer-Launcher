@@ -38,6 +38,7 @@ const SITE = [
   ['/', 'Hammer Launcher – nasz własny launcher Minecrafta', /Graj więcej\./],
   ['/funkcje', 'Funkcje – Hammer Launcher', /Wszystko do grania/],
   ['/hammer-plus', 'Hammer+ – Hammer Launcher', /Launcher po Twojemu/],
+  ['/mlotki', 'Młotki – Sklep w launcherze – Hammer Launcher', /Młotki 🔨/],
   ['/polecaj', 'Zaproś znajomego – Hammer Launcher', /\+1 dzień Hammer\+/],
   ['/aktualnosci', 'Aktualności – Hammer Launcher', /Aktualności/],
   ['/ranking', 'Ranking FPS – Hammer Launcher', /Ranking FPS/],

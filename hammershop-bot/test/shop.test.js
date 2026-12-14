@@ -1,0 +1,376 @@
+'use strict';
+
+// „Sklep” and młotki 🔨 on Hammer Launcher's site (src/web/shop.js): the wallet of a Minecraft account, packs bought by
+// card from the launcher (no Discord sign-in – the launcher's session says whose), the daily młotki of an active
+// Hammer+, single Hammer+ things bought for good, priced items on a code (limited pieces), „Okazja dnia”, and the
+// owner's side in the admin panel. Over real HTTP against a local copy of the website, with fake Stripe and Mojang.
+process.env.HS_TEST_PROFILE = 'launcher';
+
+const realFetch = global.fetch;
+const { db } = require('./helpers/setup');
+global.fetch = realFetch;
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { FakeGuild } = require('./helpers/fakeDiscord');
+const { startFakes, useFakes } = require('./helpers/webFakes');
+const { env } = require('../src/env');
+const hammerplus = require('../src/features/hammerplus');
+const website = require('../src/features/website');
+const webStore = require('../src/web/store');
+const webAuth = require('../src/web/discord');
+const launcher = require('../src/web/launcher');
+const sessions = require('../src/web/launcherSession');
+const codes = require('../src/web/codes');
+const shop = require('../src/web/shop');
+const agentActions = require('../src/web/agentactions');
+const { createWebServer } = require('../src/web/server');
+
+const person = (id, name) => ({ id, username: name.toLowerCase(), global_name: name, avatar: null });
+const OWNER = person('1', 'Szef');
+const ADMIN = person('200000000000000041', 'Pomocnik');
+const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6' };
+const plusRunning = new Set();
+
+let fakes;
+let guild;
+let site;
+const logs = [];
+let base;
+let ip = 0;
+const sids = {};
+
+test.before(async () => {
+  fakes = await startFakes();
+  guild = new FakeGuild({ ownerId: OWNER.id });
+  db.guild(guild.id);
+  guild.addMember(ADMIN.id);
+  env.plusPrivateKey = crypto.generateKeyPairSync('ed25519').privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
+  if (!env.ownerIds.includes(OWNER.id)) env.ownerIds.push(OWNER.id);
+  hammerplus.setFetch(async (url) => {
+    const nick = decodeURIComponent(String(url).split('/').pop());
+    const hit = Object.keys(MC).find((n) => n.toLowerCase() === nick.toLowerCase());
+    return hit ? { ok: true, status: 200, json: async () => ({ id: MC[hit], name: hit }) } : { ok: false, status: 404, json: async () => ({}) };
+  });
+  launcher.setProfileFetch(async (url, { headers }) => {
+    const nick = String(headers.authorization).replace('Bearer token-', '');
+    return MC[nick] ? { ok: true, status: 200, json: async () => ({ id: MC[nick], name: nick }) } : { ok: false, status: 401, json: async () => ({}) };
+  });
+  website._setClient(guild.client);
+  webAuth.setClientId('123');
+  webStore.load();
+  site = createWebServer({
+    catalog: website.catalog, info: () => ({ invite: 'https://discord.gg/hammerlauncher' }), onPaid: website.onPaid, onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln',
+    level: async (id) => (id === OWNER.id ? 'owner' : id === ADMIN.id ? 'admin' : null), log: async (t) => logs.push(t), plus: { ...website.panelPlus, running: (mc) => plusRunning.has(mc) },
+    featuredAdmin: website.panelFeatured, referrals: website.panelReferrals, shopBought: async (who, bought) => logs.push(`bought ${who.name} ${bought.key}`),
+  });
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  site.unref();
+  base = `http://127.0.0.1:${site.address().port}`;
+  fakes.state.siteBase = base;
+  useFakes(env, fakes.base, base);
+  for (const u of [OWNER, ADMIN]) sids[u.id] = await signIn(u);
+});
+test.after(() => {
+  site?.close();
+  fakes?.server.close();
+  launcher.setProfileFetch(null);
+});
+
+const cookieOf = (res, name) => (res.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0].trim()).find((c) => c.startsWith(`${name}=`)) ?? '';
+async function call(method, pathname, { who, body, headers = {} } = {}) {
+  const res = await fetch(base + pathname, {
+    method,
+    redirect: 'manual',
+    headers: { 'x-forwarded-for': `10.7.${Math.floor(++ip / 250)}.${ip % 250}`, ...(who && { cookie: sids[who.id] }), ...(method !== 'GET' && { origin: base }), ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
+  const text = await res.text();
+  let parsed = text;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // a page
+  }
+  return { status: res.status, body: parsed, headers: res.headers };
+}
+async function signIn(user) {
+  fakes.state.user = user;
+  const first = await fetch(`${base}/api/shop/auth/start`, { redirect: 'manual' });
+  const state = new URL(first.headers.get('location')).searchParams.get('state');
+  const back = await fetch(`${base}/api/shop/auth/callback?code=good&state=${state}`, { headers: { cookie: cookieOf(first, 'hs_oauth') }, redirect: 'manual' });
+  return cookieOf(back, 'hs_sid');
+}
+const ok = (res) => {
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  return res.body;
+};
+const refused = (res, status, pattern) => {
+  assert.equal(res.status, status, JSON.stringify(res.body));
+  assert.match(res.body.error, pattern);
+};
+/** The launcher of one player: its community session in X-Hammer-Session. */
+const sessionOf = (nick) => ({ 'x-hammer-session': sessions.issue({ mc: MC[nick], name: nick }).session });
+const shopOf = (nick, query = '') => call('GET', `/api/launcher/shop${query}`, { headers: sessionOf(nick) });
+const buy = (nick, key) => call('POST', '/api/launcher/shop/buy', { body: { key }, headers: sessionOf(nick) });
+const claim = (nick) => call('POST', '/api/launcher/shop/claim', { body: {}, headers: sessionOf(nick) });
+const checkout = (nick, pack) => call('POST', '/api/launcher/shop/checkout', { body: { pack, requestId: crypto.randomUUID() }, headers: sessionOf(nick) });
+const mcToken = (nick) => ({ 'x-minecraft-token': `token-${nick}` });
+const wear = (nick, body) => call('PUT', '/api/launcher/cape', { body, headers: mcToken(nick) });
+const entry = (state, key) => state.catalogue.find((e) => e.key === key);
+const give = (nick, amount) => shop.grant({ mc: MC[nick], name: nick }, amount);
+
+test('the shop of a new account: no młotki, the three packs, the whole catalogue priced by kind', async () => {
+  refused(await call('GET', '/api/launcher/shop'), 401, /Sesja launchera/);
+  const { shop: s } = ok(await shopOf('Steve'));
+  assert.equal(s.hammers, 0);
+  assert.equal(s.plus, false);
+  assert.deepEqual(s.daily, { amount: 10, available: false, claimed: false, resetsIn: s.daily.resetsIn });
+  assert.ok(s.daily.resetsIn > 0 && s.daily.resetsIn <= 86_400_000);
+  assert.deepEqual(s.packs.map((p) => [p.id, p.hammers, p.price, p.text, p.bonus]), [['p1000', 1000, 1000, '10,00 zł', 0], ['p2500', 2500, 2200, '22,00 zł', 14], ['p5000', 5000, 4000, '40,00 zł', 25]]);
+  assert.equal(s.payments, true);
+  assert.equal(s.catalogue.length, shop.BUILT_IN.length);
+  assert.ok(s.catalogue.every((e) => e.owned === false && e.plus === true && e.price > 0));
+  // one thing is the day's deal; every other thing costs what its kind costs
+  const deals = s.catalogue.filter((e) => e.deal);
+  assert.equal(deals.length, 1);
+  assert.equal(deals[0].key, s.deal.key);
+  assert.ok(deals[0].price < deals[0].was && deals[0].price % 5 === 0);
+  const price = (key) => entry(s, key).was ?? entry(s, key).price;
+  assert.deepEqual(['emote/dance', 'sky/sky_space', 'trail/rainbow', 'halo/halofire', 'hat/crown', 'cape/gold', 'cape/galaxy', 'wings/angel', 'pet/fox'].map(price), [150, 200, 300, 300, 350, 400, 600, 700, 800]);
+  assert.equal(entry(s, 'cape/galaxy').moving, true);
+  assert.equal(entry(s, 'cape/gold').moving, undefined);
+  // Hammer+ stays the best deal: everything bought one by one costs several times a Hammer+ forever (50 zł ≈ 5000 młotków)
+  assert.ok(shop.BUILT_IN.reduce((sum, e) => sum + shop.basePrice(e), 0) > 4 * 5000);
+});
+
+test('the catalogue matches what the launcher API and Hammer Client know', () => {
+  // every thing the shop sells is something the look check accepts – and nothing Hammer+ has is missing
+  for (const slot of ['wings', 'hat', 'pet', 'trail']) assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === slot).map((e) => e.id), launcher.COSMETICS[slot], slot);
+  assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'halo').map((e) => e.id), launcher.COSMETICS.haloStyle);
+  assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'emote').map((e) => e.id), launcher.EMOTES.filter((e) => !launcher.FREE_EMOTES.includes(e)));
+  assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'cape').map((e) => e.id).sort(), [...launcher.CAPES, ...Object.keys(launcher.MOVING_CAPES)].filter((c) => !launcher.FREE_CAPES.includes(c)).sort());
+  assert.deepEqual(shop.MOVING_CAPES, Object.keys(launcher.MOVING_CAPES));
+  // the skies: the mod's own list after its free ones
+  const java = fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Skies.java'), 'utf8');
+  const ids = [...java.slice(java.indexOf('String[] IDS'), java.indexOf('};', java.indexOf('String[] IDS'))).matchAll(/"(sky_[a-z]+)"/g)].map((m) => m[1]);
+  const free = Number(/int FREE = (\d+)/.exec(java)[1]);
+  assert.deepEqual(Object.keys(shop.SKIES), ids.slice(free));
+  const pl = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'resources', 'assets', 'hammerclient', 'lang', 'pl_pl.json'), 'utf8'));
+  for (const [id, name] of Object.entries(shop.SKIES)) assert.equal(name, pl[`hammerclient.option.${id}`], id);
+  // ids of the bought things never repeat and never look like a real item's
+  const made = shop.BUILT_IN.map((e) => shop.virtualId(e.key));
+  assert.equal(new Set(made).size, made.length);
+  assert.ok(made.every((id) => /^[0-9a-f]{10}$/.test(id)));
+});
+
+test('buying a single thing: młotki go, the thing stays for good and counts everywhere a code item counts', async () => {
+  refused(await buy('Steve', 'wings/angel'), 402, /Brakuje Ci 700 🔨.*masz 0 🔨/);
+  give('Steve', 1000);
+  // before: the look check refuses the wings without Hammer+
+  refused(await wear('Steve', { cape: null, cosmetics: { wings: 'angel' } }), 403, /Hammer\+/);
+  const done = ok(await buy('Steve', 'wings/angel'));
+  assert.deepEqual(done.bought, { key: 'wings/angel', name: 'Skrzydła: Anielskie', price: 700, hammers: 300 });
+  assert.equal(done.shop.hammers, 300);
+  assert.equal(entry(done.shop, 'wings/angel').owned, true);
+  assert.deepEqual(done.shop.history.map((l) => [l.d, l.why, l.text]), [[-700, 'buy', 'Skrzydła: Anielskie'], [1000, 'gift', 'Prezent od Hammer Launchera']]);
+  refused(await buy('Steve', 'wings/angel'), 409, /Masz już/);
+  refused(await buy('Steve', 'wings/nope'), 404, /nie ma już w sklepie/);
+  refused(await buy('Steve', 'pet/fox'), 402, /Brakuje Ci 500 🔨/);
+  // worn without Hammer+, seen by other players, in Hammer Client's unlocked list
+  ok(await wear('Steve', { cape: null, cosmetics: { wings: 'angel' } }));
+  refused(await wear('Steve', { cape: null, cosmetics: { wings: 'dragon' } }), 403, /Hammer\+/);
+  const looks = ok(await call('GET', `/api/launcher/capes?uuids=${MC.Steve}`));
+  assert.equal(looks.looks[MC.Steve].wings, 'angel');
+  const items = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Steve') }));
+  assert.deepEqual(items.unlocked.wings, ['angel']);
+  // a launcher from before the shop lists it like an item on a code: a 10-hex id, type cosmetic, a slot it knows
+  const listed = items.items.find((i) => i.shop);
+  assert.deepEqual({ id: listed.id, name: listed.name, type: listed.type, slot: listed.slot, ref: listed.ref, until: listed.until }, { id: shop.virtualId('wings/angel'), name: 'Skrzydła: Anielskie', type: 'cosmetic', slot: 'wings', ref: 'angel', until: null });
+  assert.ok(logs.includes('bought Steve wings/angel'));
+  // somebody else's wallet is somebody else's
+  assert.equal(ok(await shopOf('Alex')).shop.hammers, 0);
+});
+
+test('emotes, trails and skies: bought ones work without Hammer+', async () => {
+  give('Alex', 1000);
+  const emote = (nick, id) => call('POST', '/api/launcher/emote', { body: { emote: id }, headers: sessionOf(nick) });
+  refused(await emote('Alex', 'guitar'), 403, /Hammer\+/);
+  ok(await buy('Alex', 'emote/guitar'));
+  ok(await emote('Alex', 'guitar'));
+  refused(await wear('Alex', { cape: null, cosmetics: { trail: 'rainbow' } }), 403, /Hammer\+/);
+  ok(await buy('Alex', 'trail/rainbow'));
+  ok(await wear('Alex', { cape: null, cosmetics: { trail: 'rainbow' } }));
+  ok(await buy('Alex', 'sky/sky_neon'));
+  const items = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Alex') }));
+  assert.deepEqual({ emotes: items.unlocked.emotes, trail: items.unlocked.trail, skies: items.unlocked.skies }, { emotes: ['guitar'], trail: ['rainbow'], skies: ['sky_neon'] });
+  assert.deepEqual(items.items.filter((i) => i.shop).map((i) => i.type).sort(), ['cosmetic', 'emote', 'sky']);
+  // a moving cape: the cape check takes it like one unlocked with a code
+  give('Alex', 600);
+  refused(await wear('Alex', { cape: 'galaxy' }), 403, /Hammer\+/);
+  ok(await buy('Alex', 'cape/galaxy'));
+  assert.equal(ok(await wear('Alex', { cape: 'galaxy' })).cape, 'galaxy');
+});
+
+test('the daily młotki: only with an active Hammer+, once a Polish day', async () => {
+  refused(await claim('Notch'), 403, /aktywnym Hammer\+/);
+  plusRunning.add(MC.Notch);
+  const before = ok(await shopOf('Notch')).shop;
+  assert.deepEqual([before.plus, before.daily.available, before.daily.claimed], [true, true, false]);
+  const got = ok(await claim('Notch'));
+  assert.equal(got.claimed, 10);
+  assert.deepEqual([got.shop.hammers, got.shop.daily.available, got.shop.daily.claimed], [10, false, true]);
+  refused(await claim('Notch'), 409, /już odebrane/);
+  // the next Polish day it is there again – and a day is the Polish one, not UTC's
+  const now = Date.now();
+  assert.deepEqual(shop.claim({ mc: MC.Notch, name: 'Notch' }, { plus: true, now: now + 86_400_000 }), { amount: 10, hammers: 20 });
+  assert.equal(shop.dayOf(Date.UTC(2026, 11, 14, 22, 59)), '2026-12-14');
+  assert.equal(shop.dayOf(Date.UTC(2026, 11, 14, 23, 0)), '2026-12-15'); // midnight in Poland (winter: UTC+1)
+  assert.equal(shop.untilMidnight(Date.UTC(2026, 11, 14, 22, 0)), 3600_000);
+  plusRunning.delete(MC.Notch);
+});
+
+test('a pack bought by card from the launcher: no Discord sign-in, the młotki land once', async () => {
+  refused(await checkout('Jeb', 'p999'), 400, /Nie ma już takiej paczki/);
+  const opened = ok(await checkout('Jeb', 'p2500'));
+  assert.match(opened.url, /^https:\/\/checkout\.stripe\.com\//);
+  const order = webStore.getOrder(opened.order);
+  assert.deepEqual({ kind: order.kind, userId: order.userId, amount: order.amount, hammers: order.hammers, item: order.items[0].name }, { kind: 'hammers', userId: `mc:${MC.Jeb}`, amount: 2200, hammers: { pack: 'p2500', amount: 2500, mc: MC.Jeb, nick: 'Jeb' }, item: '2500 młotków – Jeb' });
+  const id = opened.url.split('/').pop();
+  // not paid yet: nothing in the wallet, the page says „pending”
+  assert.equal(ok(await shopOf('Jeb', '?check=1')).shop.hammers, 0);
+  assert.deepEqual(ok(await call('POST', '/api/shop/hammers/verify', { body: { sessionId: id } })), { paid: false, status: 'pending', hammers: 2500, nick: 'Jeb' });
+  fakes.pay(id);
+  // the launcher asks (check=1): Stripe says paid → the młotki are there
+  const after = ok(await shopOf('Jeb', '?check=1')).shop;
+  assert.equal(after.hammers, 2500);
+  assert.deepEqual(after.history.map((l) => [l.d, l.why, l.text]), [[2500, 'pack', 'Paczka 2500 młotków']]);
+  // the page the buyer comes back to, the webhook again, another check: still one pack
+  assert.deepEqual(ok(await call('POST', '/api/shop/hammers/verify', { body: { sessionId: id } })), { paid: true, status: 'paid', hammers: 2500, nick: 'Jeb' });
+  assert.equal(shop.creditOrder(webStore.getOrder(opened.order)), null);
+  assert.equal(ok(await shopOf('Jeb', '?check=1')).shop.hammers, 2500);
+  const paid = webStore.getOrder(opened.order);
+  assert.equal(paid.status, 'paid');
+  assert.ok(paid.hammers.creditedAt);
+  // a payment that is somebody's Hammer+ is not answered here
+  refused(await call('POST', '/api/shop/hammers/verify', { body: { sessionId: 'cs_nope' } }), 404, /Nie znaleziono/);
+  // the price list for the /mlotki page
+  const list = ok(await call('GET', '/api/shop/hammers'));
+  assert.deepEqual([list.ready, list.packs.length, list.currency, list.daily], [true, 3, 'pln', 10]);
+  // the panel's order list names the Minecraft account
+  const row = ok(await call('GET', '/api/admin/orders', { who: OWNER })).orders.find((o) => o.id === opened.order);
+  assert.deepEqual([row.kind, row.plusNick, row.status], ['hammers', 'Jeb', 'paid']);
+});
+
+test('a priced item on a code is sold in the shop: limited pieces, numbered, not part of Hammer+', async () => {
+  const item = codes.addItem({ code: 'OGKORONA', name: 'Korona założycieli', type: 'cosmetic', slot: 'hat', ref: 'crown', maxPeople: 2, og: true, price: 500 }, OWNER.id);
+  const key = `item/${item.id}`;
+  plusRunning.add(MC.Jeb);
+  const listed = entry(ok(await shopOf('Jeb')).shop, key);
+  assert.deepEqual({ kind: listed.kind, name: listed.name, price: listed.price, og: listed.og, total: listed.total, left: listed.left, owned: listed.owned, plus: listed.plus }, { kind: 'exclusive', name: 'Korona założycieli', price: 500, og: true, total: 2, left: 2, owned: false, plus: false });
+  const done = ok(await buy('Jeb', key));
+  assert.equal(done.bought.hammers, 2000);
+  assert.equal(done.bought.item.n, 1);
+  assert.equal(entry(done.shop, key).owned, true);
+  assert.equal(entry(done.shop, key).left, 1);
+  // the same crown through the catalogue is „owned” now too – nobody pays twice for one thing
+  assert.equal(entry(done.shop, 'hat/crown').owned, true);
+  refused(await buy('Jeb', 'hat/crown'), 409, /Masz już/);
+  // a second buyer takes the last piece; the third hears it is gone – and keeps the młotki
+  give('Steve', 500);
+  assert.equal(ok(await buy('Steve', key)).bought.item.n, 2);
+  give('Alex', 1000);
+  const alexBefore = ok(await shopOf('Alex')).shop;
+  assert.equal(entry(alexBefore, key).locked, 'Wyprzedane.');
+  refused(await buy('Alex', key), 410, /Wszystkie sztuki/);
+  assert.equal(ok(await shopOf('Alex')).shop.hammers, alexBefore.hammers);
+  // the code still works for nobody new (the limit is one), and the panel counts what was bought
+  const row = codes.itemRow(codes.findItem(item.id));
+  assert.deepEqual([row.price, row.bought, row.owners], [500, 2, 2]);
+  // switched off: gone from the shelves for who does not have it, still there for who does
+  codes.updateItem(item.id, { active: false });
+  assert.equal(entry(ok(await shopOf('Alex')).shop, key), undefined);
+  assert.equal(entry(ok(await shopOf('Jeb')).shop, key).owned, true);
+  // an item without a price never shows
+  const plain = codes.addItem({ code: 'TYLKOKOD', name: 'Tylko na kod', type: 'emote', emote: 'dab' }, OWNER.id);
+  assert.equal(entry(ok(await shopOf('Jeb')).shop, `item/${plain.id}`), undefined);
+  refused(await buy('Jeb', `item/${plain.id}`), 404, /nie ma już w sklepie/);
+  assert.throws(() => codes.addItem({ code: 'ZLACENA', name: 'Zła cena', type: 'emote', emote: 'dab', price: 0 }, OWNER.id), /Cena w sklepie/);
+  plusRunning.delete(MC.Jeb);
+});
+
+test('the panel: packs, prices, the gift and „Daj młotki” – the owner only', async () => {
+  refused(await call('PUT', '/api/admin/shop/packs', { who: ADMIN, body: { packs: [] } }), 403, /właściciel/i);
+  refused(await call('POST', '/api/admin/shop/grant', { who: ADMIN, body: { nick: 'Steve', amount: 5 } }), 403, /właściciel/i);
+  const seen = ok(await call('GET', '/api/admin/shop', { who: ADMIN }));
+  assert.equal(seen.canEdit, false);
+  const first = ok(await call('GET', '/api/admin/shop', { who: OWNER }));
+  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 9, shop.BUILT_IN.length]);
+  assert.ok(first.stats.wallets >= 4 && first.stats.spent >= 700 && first.top.length && first.recent.length);
+
+  // packs
+  refused(await call('PUT', '/api/admin/shop/packs', { who: OWNER, body: { packs: [{ hammers: 500, price: 10 }] } }), 400, /co najmniej/);
+  refused(await call('PUT', '/api/admin/shop/packs', { who: OWNER, body: { packs: [{ hammers: 500, price: 500 }, { hammers: 500, price: 900 }] } }), 400, /Dwie paczki/);
+  const packs = ok(await call('PUT', '/api/admin/shop/packs', { who: OWNER, body: { packs: [{ hammers: 3000, price: 2500 }, { hammers: 500, price: 500 }] } })).packs;
+  assert.deepEqual(packs.map((p) => [p.id, p.hammers, p.text, p.bonus]), [['p500', 500, '5,00 zł', 0], ['p3000', 3000, '25,00 zł', 20]]);
+  assert.deepEqual(ok(await shopOf('Steve')).shop.packs.map((p) => p.id), ['p500', 'p3000']);
+  refused(await checkout('Steve', 'p1000'), 400, /Nie ma już takiej paczki/);
+  assert.equal(ok(await call('PUT', '/api/admin/shop/packs', { who: OWNER, body: { packs: [] } })).packs.length, 3);
+
+  // prices by kind, one thing's own price, a thing off the shelf, the gift, the deal off
+  refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { kinds: { boat: 5 } } }), 400, /Nieznany rodzaj/);
+  refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { daily: 5000 } }), 400, /od 0 do 1000/);
+  const saved = ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { daily: 25, deal: 0, kinds: { pet: 900 }, items: { 'pet/bee': 450, 'hat/santa': 0 } } }));
+  assert.deepEqual([saved.daily, saved.deal, saved.today, saved.kinds.find((k) => k.id === 'pet').price], [25, 0, null, 900]);
+  const s = ok(await shopOf('Notch')).shop;
+  assert.deepEqual([s.daily.amount, s.deal, entry(s, 'pet/fox').price, entry(s, 'pet/bee').price, entry(s, 'hat/santa')], [25, null, 900, 450, undefined]);
+  refused(await buy('Notch', 'hat/santa'), 404, /nie ma już w sklepie/);
+  // back to the kind's price
+  ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { deal: 30, daily: 10, kinds: { pet: 800 }, items: { 'pet/bee': null, 'hat/santa': null } } }));
+  const back = ok(await shopOf('Notch')).shop;
+  assert.equal(entry(back, 'hat/santa').was ?? entry(back, 'hat/santa').price, 350);
+  assert.ok(logs.some((l) => /Paczki młotków: 500 🔨 – 5,00 zł/.test(l)) && logs.some((l) => /25 🔨 dziennie z Hammer\+/.test(l)));
+
+  // „Daj młotki”: by nick (Mojang says which account), a minus takes – never below zero
+  refused(await call('POST', '/api/admin/shop/grant', { who: OWNER, body: { nick: 'Steve', amount: 0 } }), 400, /Ile młotków/);
+  refused(await call('POST', '/api/admin/shop/grant', { who: OWNER, body: { nick: 'NieMaTakiego', amount: 5 } }), 400, /./);
+  const balance = shop.balanceOf(MC.Steve);
+  const given = ok(await call('POST', '/api/admin/shop/grant', { who: OWNER, body: { nick: 'steve', amount: 250, note: 'Nagroda w konkursie' } }));
+  assert.deepEqual([given.amount, given.hammers, given.nick, given.wallet.ledger[0].text], [250, balance + 250, 'Steve', 'Nagroda w konkursie']);
+  const taken = ok(await call('POST', '/api/admin/shop/grant', { who: OWNER, body: { nick: 'Steve', amount: -100000 } }));
+  assert.deepEqual([taken.amount, taken.hammers], [-(balance + 250), 0]);
+  refused(await call('POST', '/api/admin/shop/grant', { who: OWNER, body: { nick: 'Steve', amount: -5 } }), 409, /nie ma żadnych młotków/);
+  const wallet = ok(await call('GET', '/api/admin/shop/wallet?nick=Steve', { who: OWNER }));
+  assert.deepEqual([wallet.account.nick, wallet.wallet.hammers, wallet.wallet.owned.some((o) => o.name === 'Skrzydła: Anielskie')], ['Steve', 0, true]);
+  assert.ok(logs.some((l) => /250 młotków\*\* dla `Steve`/.test(l)));
+});
+
+test('Hammer AI: młotki for a player as a card, the shop in the panel state', () => {
+  const ctx = { currency: () => 'pln', actions: [], pings: null };
+  assert.match(agentActions.prepare('daj_mlotki', { nick: 'x', ile: 5, powod: '' }, ctx), /nick Minecraft/);
+  assert.match(agentActions.prepare('daj_mlotki', { nick: 'Steve', ile: 0, powod: '' }, ctx), /Ile młotków/);
+  agentActions.prepare('daj_mlotki', { nick: 'Steve', ile: 500, powod: 'Nagroda w konkursie' }, ctx);
+  assert.deepEqual(ctx.actions.at(-1).fields, { nick: 'Steve', amount: 500, note: 'Nagroda w konkursie' });
+  assert.equal(ctx.actions.at(-1).type, 'hammers');
+  const state = agentActions.panelState(ctx).sklep;
+  assert.deepEqual(state.paczki_mlotkow.map((p) => [p.mlotki, p.cena]), [[1000, 10], [2500, 22], [5000, 40]]);
+  assert.equal(state.mlotki_dziennie_z_hammer_plus, 10);
+  assert.equal(state.ceny['Skrzydła'], 700);
+});
+
+test('the /mlotki page is served, and what the shop keeps survives a restart of the site', async () => {
+  const page = await call('GET', '/mlotki');
+  assert.equal(page.status, 200);
+  assert.match(page.body, /Młotki 🔨/);
+  assert.match(page.body, /id="hammer-packs"/);
+  const before = { steve: shop.walletRow(MC.Steve), jeb: shop.balanceOf(MC.Jeb) };
+  await new Promise((r) => setTimeout(r, 50));
+  webStore.flush?.();
+  webStore.load();
+  assert.equal(shop.balanceOf(MC.Jeb), before.jeb);
+  assert.deepEqual(shop.walletRow(MC.Steve).owned.map((o) => o.key), before.steve.owned.map((o) => o.key));
+  assert.equal(codes.cosmeticUntil(MC.Steve, 'wings', 'angel'), 0);
+});

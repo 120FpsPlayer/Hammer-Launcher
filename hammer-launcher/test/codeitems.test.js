@@ -60,7 +60,7 @@ test('codeitems: an answer is checked field by field; capes are matched by their
   assert.equal(cleanItem({ ...WAVE, emote: '../x' }), null);
   assert.equal(cleanItem({ ...CROWN, id: 'nope' }), null);
   assert.equal(cleanItem({ ...CROWN, name: '\u0000' }).name, 'Przedmiot z kodu');
-  assert.deepEqual(unlockedOf([CAPE, CROWN, GOLD, WAVE].map(cleanItem)), { capes: ['item/a1b2c3d4e5f6a7b8', 'gold'], wings: [], halo: [], hat: ['crown'], pet: [], emotes: ['wave'] });
+  assert.deepEqual(unlockedOf([CAPE, CROWN, GOLD, WAVE].map(cleanItem)), { capes: ['item/a1b2c3d4e5f6a7b8', 'gold'], wings: [], halo: [], hat: ['crown'], pet: [], trail: [], emotes: ['wave'], skies: [] });
   assert.ok(isItemCape('item/a1b2c3d4e5f6a7b8') && !isItemCape('item/abc') && !isItemCape('gold'));
   assert.equal(itemOfCape('item/a1b2c3d4e5f6a7b8'), 'a1b2c3d4e5');
 });

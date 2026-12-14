@@ -1389,3 +1389,7 @@ html[data-season="christmas"] .top::after { background-image: var(--lights-a); a
   .link-pair { gap: 10px; }
   .link-pair .mc-head.big, .link-pair .profile-avatar.big { width: 72px; height: 72px; }
 }
+
+/* ── /mlotki: the packs of the launcher's shop (bought in the launcher – no button here) ── */
+.plan.pack { grid-template-areas: "info price" "info where"; }
+.plan.pack > .pack-where { grid-area: where; justify-self: end; font-size: 12px; font-weight: 700; color: var(--muted); }

@@ -41,9 +41,9 @@ test('plan: two tiers – Podstawowe by default, Turbo only on request', async (
   const instance = { loader: 'fabric', mcVersion: '1.20.1' };
   const basic = await plan(instance);
   assert.ok(basic.mods.length >= 12 && basic.mods.every((m) => m.tier === 'core'), 'the default is the safe tier only');
-  for (const slug of ['sodium', 'lithium', 'ferrite-core', 'modernfix', 'entityculling', 'immediatelyfast', 'moreculling', 'ebe', 'clumps', 'dynamic-fps', 'krypton', 'badoptimizations']) assert.ok(basic.mods.some((m) => m.slug === slug), slug);
+  for (const slug of ['sodium', 'lithium', 'ferrite-core', 'modernfix', 'entityculling', 'immediatelyfast', 'moreculling', 'ebe', 'particle-core', 'clumps', 'dynamic-fps', 'krypton', 'badoptimizations']) assert.ok(basic.mods.some((m) => m.slug === slug), slug);
   const turbo = await plan(instance, { turbo: true });
-  assert.deepEqual(turbo.mods.filter((m) => m.tier === 'turbo').map((m) => m.slug), ['c2me-fabric', 'scalablelux', 'threadtweak', 'ksyxis', 'fast-ip-ping']);
+  assert.deepEqual(turbo.mods.filter((m) => m.tier === 'turbo').map((m) => m.slug), ['c2me-fabric', 'scalablelux', 'threadtweak', 'ksyxis', 'fast-ip-ping', 'ixeris', 'asyncparticles', 'fastquit']);
   assert.equal(turbo.mods.filter((m) => m.tier === 'core').length, basic.mods.length);
   const all = await plan(instance, { turbo: true, shaders: true });
   assert.deepEqual(all.mods.filter((m) => m.tier === 'shaders').map((m) => m.slug), ['iris']);
@@ -63,6 +63,9 @@ test('plan: ports and successors (insteadOf), mods for old versions only (legacy
   assert.deepEqual(slugs(await plan('fabric', ['modernfix', 'modernfix-mvus'])), ['modernfix']);
   assert.deepEqual(slugs(await plan('fabric', ['modernfix-mvus'])), ['modernfix-mvus']);
   assert.deepEqual(slugs(await plan('neoforge', ['c2me-neoforge'])), ['c2me-neoforge']);
+  // Block entities drawn as blocks: Enhanced Block Entities where it exists (up to 1.21.4), Better Block Entities on newer games.
+  assert.deepEqual(slugs(await plan('fabric', ['ebe', 'better-block-entities'])), ['ebe']);
+  assert.deepEqual(slugs(await plan('fabric', ['better-block-entities'])), ['better-block-entities']);
   // What does not exist: a plain mod is shown as missing, a port or a legacy mod is not shown at all.
   const empty = await plan('fabric', []);
   const shown = empty.mods.map((m) => m.slug);
@@ -287,6 +290,16 @@ test('graphics presets change only their keys and work for old and new video set
   assert.throws(() => writeOptionsPreset(dir, 'nope'), /Nieznany preset/);
   // Chunks are always rebuilt off the main thread.
   for (const p of Object.values(OPTION_PRESETS)) assert.equal(p.values.prioritizeChunkUpdates, '0', p.label);
+  // The newest versions' own switches (read on 26.4, ignored by older games): the light presets draw a new chunk at
+  // once and keep the cheapest texture filter; clouds reach less far the lighter the preset; „Jakość” keeps the game's own.
+  for (const key of ['low', 'fps']) {
+    assert.equal(OPTION_PRESETS[key].values.chunkSectionFadeInTime, '0.0', key);
+    assert.equal(OPTION_PRESETS[key].values.textureFiltering, '0', key);
+    assert.equal(OPTION_PRESETS[key].values.cloudRange, '32', key);
+  }
+  assert.equal(OPTION_PRESETS.balanced.values.cloudRange, '64');
+  for (const key of ['chunkSectionFadeInTime', 'textureFiltering', 'cloudRange', 'inactivityFpsLimit']) assert.ok(!(key in OPTION_PRESETS.quality.values), key);
+  assert.equal(OPTION_PRESETS.low.values.inactivityFpsLimit, '"afk"');
 });
 
 test('graphics presets: the frame limit follows the monitor – never more frames than it can show, except for PvP', () => {

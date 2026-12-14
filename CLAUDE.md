@@ -11,8 +11,9 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.10**, nothing new in it yet;
-  **1.0.9 is published** – 13 December, 10:35 UTC, with **Hammer Client 2.8.1**: **„Tryb laptopa” – off means off** (the owner, 11 and again 12 December: „jak go
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.10 – not published yet**: the owner's
+  big update of 14 December, described in „The 1.0.10 update” below; **1.0.9 is published** – 13 December, 10:35 UTC,
+  with **Hammer Client 2.8.1**: **„Tryb laptopa” – off means off** (the owner, 11 and again 12 December: „jak go
   wyłączam to ciągle działa … jak wyłączę w launcherze to ma nie działać”). A running game with Hammer Client takes
   the switch at once: the launcher writes an order `options: { id, set }` into that game's
   `hammerclient-launcher.json` (`services.orderToGame`, `hammerclient.orderOf`) and Hammer Client 2.8.1 sets the game's
@@ -156,6 +157,45 @@ AI panel („Jarvis”) begins with nothing else.
   (the emote wheel under H or 1–8: 8 emotes with 3D figures, seen by other Hammer Client players); more
   „aura” on the Graj screen (a light running round the banner, a halo behind the floating hammer, a shine on GRAJ, warm
   light behind the pages).
+- **The 1.0.10 update** – on the branch, not published (the owner, 14 December: „przerób zakładkę skórki i połącz ze
+  sklepem … dodaj walutę, młotek … 1000, 2500 i 5k młotków … jak masz aktywny Hammer+ to co dzień daje ci 10 młotków
+  … popraw każdą funkcję z optymalizacji … żeby launcher wyglądał jeszcze bardziej premium … w kliencie pododawaj
+  więcej modułów”). Four parts:
+  - **Sklep and młotki 🔨.** A wallet per Minecraft account lives on the bot (`hammershop-bot/src/web/shop.js`,
+    `test/shop.test.js`; the launcher keeps no balance of its own). The catalogue: every Hammer+ cape, cosmetic, emote,
+    trail and sky sold one by one and for good (79 things; default prices by kind – emote 150, sky 200, trail / halo
+    300, hat 350, cape 400, moving cape 600, wings 700, pet 800) plus items on a code that have a price („Tylko w
+    Sklepie” – what Hammer+ does not unlock: capes from a picture, skins, numbered „OG” pieces). 100 🔨 ≈ 1 zł, fitted
+    to the Hammer+ price list (8 / 14 / 25 / 50 zł): everything bought singly costs several times a Hammer+ forever,
+    so Hammer+ stays the best deal. Packs by card through Stripe: 1000 = 10 zł, 2500 = 22 zł, 5000 = 40 zł
+    (`POST /api/launcher/shop/checkout`, the page `/mlotki`, an order of the kind `hammers`). An active Hammer+ claims
+    **10 🔨 once a Polish day**; „Okazja dnia” makes one thing 30 % cheaper each day. Prices, packs, the gift and the
+    deal are the owner's to change in /admin → „Sklep” or with Hammer AI, which can also give młotki. What an account
+    bought counts wherever an item on a code counts (`codes.ownedBy`): wearing it, other players seeing it, the mod's
+    `unlocked` list (now also `trail` and `skies`). Launcher: `src/main/hammers.js` (`createHammers`), the page
+    `views/shop.js` (the menu's „Sklep”, the balance in the title bar with a dot when the daily gift waits). **The shop
+    sells looks only, never an advantage**, and real prices are shown before paying; regulamin section „7. Młotki i
+    Sklep w launcherze”. Needs „Wdróż”.
+  - **Skórka as a wardrobe** (`views/skin.js`): the figure with everything worn on the left (slots Peleryna, Skrzydła,
+    Aureola, Czapka, Zwierzak, Smuga), tabs Skórki / Peleryny / Dodatki / Emotki / Mam kod on the right, a „Sklep”
+    button with the balance in the page head; a locked thing shows its price and leads to the shop, a bought one is
+    worn without Hammer+. Skies and emotes are only bought in the launcher – they are still set in the client.
+  - **Optimisation.** Five more mods in `optimizer.js` (Better Block Entities where Enhanced Block Entities does not
+    exist, Particle Core; turbo: Ixeris, AsyncParticles, FastQuit), new keys in the graphics presets
+    (`chunkSectionFadeInTime`, `textureFiltering`, `cloudRange`, `inactivityFpsLimit`), **„Moc trybu laptopa”**
+    (`laptopLevel`: Lekki 60 FPS / Oszczędny 40 / Maks. bateria 30 – `laptop.js` `PROFILES`; the two stronger ones
+    also switch shaders off on battery and back on mains – `.hammer/laptop-shaders.json`; a change reaches a running
+    game at once) and **„Plan zasilania na czas gry”** (`powerplan.js`, off by default, Windows only: `powercfg` to
+    High performance while a game runs on mains, the player's plan put back afterwards – only from a stock plan, the
+    previous one kept in `powerplan.json`). Checked live through the launcher's own optimizer and FPS test on 26.4,
+    1.21.11 and 1.21.1 (every mod loads, the game starts and closes cleanly – software rendering, so no FPS numbers
+    from it). The power plan and the battery events ran only against fakes: **not run on Windows**.
+  - **Premium look** (`styles.css`, `js/core.js`): a lit sign with the page's icon beside every page title
+    (`HS.pageMark`), cards / tiles / rows with a lit edge and depth and **a warm light that follows the mouse**
+    (`--mx` / `--my`, registered with `@property` so a card inside a card is not lit), a sheen across the main button
+    on hover, lit tabs, switches and menus, glowing icon tiles in card heads and empty states, dialogs with a glow and
+    a blurred backdrop, toasts with a coloured edge, a fine grain behind the pages (`assets/grain.png`). Nothing was
+    removed – the owner wants details added, never taken away.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).

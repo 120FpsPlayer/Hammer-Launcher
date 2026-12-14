@@ -10,7 +10,8 @@
  * promo / creator code for Hammer+ on the website, an item on a code (a Hammer+ cosmetic or emote – a cape or a skin
  * from a picture is made in Panel admina → Kody, where the picture is uploaded), the „Powiadomienia” list by DM to every
  * member with a role (or stopping that send) and a card with the „Wybierz powiadomienia” button on a channel
- * (src/features/pingsdm.js – ctx.pings).
+ * (src/features/pingsdm.js – ctx.pings), and młotki for a player – the currency of the launcher's „Sklep”
+ * (daj_mlotki → POST /api/admin/shop/grant; the prices and the packs are changed in Panel admina → Sklep).
  * What it cannot: upload files (the installer is uploaded in Panel admina → Wersje launchera) or change code (that is
  * a task for Claude Code – przygotuj_zadanie).
  *
@@ -20,6 +21,7 @@
 const store = require('./store');
 const releases = require('./releases');
 const codes = require('./codes');
+const shop = require('./shop');
 
 const MAX_ACTIONS = 3;
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
@@ -112,6 +114,18 @@ const TOOLS = [
     input_schema: object({ nick: str('Nick Minecraft gracza'), dni: int('Na ile dni (0 = na zawsze)') }),
   },
   {
+    name: 'daj_mlotki',
+    description:
+      `Przygotuj dopisanie (albo zabranie) młotków 🔨 – waluty Sklepu w Hammer Launcherze – na koncie Minecraft gracza: nagroda w konkursie, przeprosiny za błąd, korekta. ${CARD} ` +
+      'Ceny w sklepie, paczki młotków i dzienny prezent z Hammer+ właściciel zmienia w Panel admina → Sklep (aktualne wartości są w stan_panelu → sklep).',
+    strict: true,
+    input_schema: object({
+      nick: str('Nick Minecraft gracza'),
+      ile: int('Ile młotków dopisać (liczba ujemna = zabrać)'),
+      powod: str('Krótki opis, który gracz zobaczy w historii portfela, np. „Nagroda w konkursie”; "" = „Prezent od Hammer Launchera”'),
+    }),
+  },
+  {
     name: 'kod_rabatowy',
     description:
       `Przygotuj kod promocyjny albo kod twórcy – rabat na Hammer+ kupowany na stronie (kupujący wpisuje go w okienku „Dla którego konta Minecraft?” i widzi nową cenę). ${CARD} ` +
@@ -196,6 +210,18 @@ function waitingInstallers() {
 /** The version in an installer's name: Hammer-Launcher-Setup-1.0.1.exe → 1.0.1. */
 const versionOf = (file) => /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.exe$/i.exec(String(file))?.[1] ?? '';
 
+/** „Sklep” for stan_panelu: the packs, the gift, the prices by kind and how many młotki are out there. */
+function shopState(currency) {
+  const a = shop.adminJson(currency);
+  return {
+    paczki_mlotkow: a.packs.map((p) => ({ mlotki: p.hammers, cena: p.price / 100, bonus_procent: p.bonus })),
+    mlotki_dziennie_z_hammer_plus: a.daily,
+    okazja_dnia: a.today ? { co: a.today.name, cena: a.today.price, zamiast: a.today.was } : null,
+    ceny: Object.fromEntries(a.kinds.map((k) => [k.name, k.price])),
+    portfele: a.stats.wallets, mlotki_w_portfelach: a.stats.hammers, wydane_mlotki: a.stats.spent,
+  };
+}
+
 /** What stan_panelu answers. */
 function panelState(ctx) {
   const currency = ctx.currency();
@@ -211,6 +237,7 @@ function panelState(ctx) {
     kody_rabatowe: codes.promos().slice(0, 15).map((p) => ({ kod: p.code, rodzaj: p.kind === 'creator' ? `kod twórcy (${p.creator?.name})` : 'kod promocyjny', rabat: codes.promoLabel(p, currency), stan: codes.promoRow(p).state, zakupy: p.uses.length })),
     przedmioty_na_kod: codes.items().slice(0, 15).map((i) => ({ kod: i.code, nazwa: i.name, rodzaj: codes.TYPE_NAMES[i.type], ma_go: i.owners.length, limit: i.maxPeople })),
     komunikat: alert ? { tekst: alert.text, poziom: alert.level } : null,
+    sklep: shopState(currency),
     powiadomienia_na_priv: pingsJob(ctx),
   };
 }
@@ -360,6 +387,15 @@ function prepare(name, input, ctx) {
       const days = Number.isInteger(input.dni) && input.dni >= 0 ? Math.min(input.dni, MAX_DAYS) : 30;
       push(ctx, { type: 'grant', fields: { nick, days } });
       return READY(`Kod Hammer+ dla ${nick}`);
+    }
+
+    case 'daj_mlotki': {
+      const nick = String(input.nick ?? '').trim();
+      if (!NICK.test(nick)) return 'To nie wygląda na nick Minecraft (3–16 znaków: litery, cyfry, _). Zapytaj właściciela o dokładny nick.';
+      const amount = Number.isInteger(input.ile) ? input.ile : 0;
+      if (!amount || Math.abs(amount) > 1_000_000) return 'Ile młotków: liczba całkowita od 1 do 1 000 000 (z minusem, żeby zabrać).';
+      push(ctx, { type: 'hammers', fields: { nick, amount, note: oneLine(input.powod, 80) } });
+      return READY(amount > 0 ? `${amount} młotków dla ${nick}` : `Zabranie ${-amount} młotków z konta ${nick}`);
     }
 
     case 'kod_rabatowy': {

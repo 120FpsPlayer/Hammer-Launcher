@@ -353,7 +353,7 @@
         'div.page',
         h(
           'div.page-head',
-          h('div', h('h1', 'Instancje'), h('p', 'Każda instancja ma własne mody, światy i ustawienia – nic się nie miesza.')),
+          h('div', h('h1', HS.pageMark('cubes'), 'Instancje'), h('p', 'Każda instancja ma własne mody, światy i ustawienia – nic się nie miesza.')),
           h(
             'div.actions',
             h('button.btn', { title: 'Z kodu lub pliku – instancja, którą ktoś Ci udostępnił', onclick: () => HS.shareUi.importDialog() }, icon('share'), 'Z kodu lub pliku'),

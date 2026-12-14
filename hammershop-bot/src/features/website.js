@@ -399,12 +399,46 @@ async function onPaid(order) {
     if (current.kind === 'plus') {
       await deliverPlus(current);
       await require('./referrals').onPurchase(webStore.getOrder(order.id) ?? current); // „Zaproś znajomego”: the friend's first Hammer+, for the panel's numbers
-    } else await handOver(current);
+    } else if (current.kind === 'hammers') await deliverHammers(current);
+    else await handOver(current);
   } finally {
     // Whatever happened above: the buyer gets the confirmation, then the owner hears about the money. Not awaited – the
     // buyer's answer on the page never waits for a mail server.
     orderMails(order.id);
   }
+}
+
+// ───────────── Młotki 🔨 – the launcher's „Sklep” (src/web/shop.js) ─────────────
+/**
+ * A paid pack of młotki: the wallet has them already (the website credits it the moment Stripe says „paid” – nothing
+ * here can lose them); the order gets its delivery line and the team's log channel hears about the money. Never throws.
+ */
+async function deliverHammers(order) {
+  if (order.kind !== 'hammers' || order.status !== 'paid' || order.delivered) return;
+  const h = order.hammers ?? {};
+  const shop = require('../web/shop');
+  shop.creditOrder(webStore.getOrder(order.id) ?? order); // (a no-op when the website did it – once per order)
+  setDelivery(order, { delivered: true, delivery: `${h.amount} młotków jest już na koncie ${h.nick} w Hammer Launcherze – otwórz Sklep.` });
+  const guild = guildOf();
+  if (!guild) return;
+  await sendLog(guild, {
+    embeds: [
+      logEmbed(COLORS.success, '🔨 Młotki kupione w launcherze', guild.client.user).addFields(
+        { name: 'Konto Minecraft', value: `\`${h.nick}\``, inline: true },
+        { name: 'Paczka', value: `${h.amount} 🔨`, inline: true },
+        { name: 'Kwota', value: money(order.amount / unit()), inline: true },
+        { name: 'W portfelu', value: `${shop.balanceOf(h.mc)} 🔨`, inline: true },
+        { name: 'Zamówienie', value: `\`${order.id}\``, inline: true },
+      ),
+    ],
+  }).catch(() => null);
+}
+
+/** Something bought with młotki in the launcher's shop: a line for the team's log channel (no money moved – no e-mail). */
+async function shopBought(who, bought) {
+  const guild = guildOf();
+  if (!guild || !bought) return;
+  await sendLog(guild, { embeds: [logEmbed(COLORS.info ?? COLORS.success, '🔨 Zakup w Sklepie launchera', guild.client.user).setDescription(`\`${who.name}\` kupuje **${bought.name}** za **${bought.price} 🔨** (zostało ${bought.hammers} 🔨).`)] }).catch(() => null);
 }
 
 // ───────────── E-mail to the contact address (src/lib/mail.js) ─────────────
@@ -416,6 +450,7 @@ const amountText = (order) => {
 };
 /** "Kuba (@kuba123) · Discord ID 123…" – the account that signed in on the site. */
 function accountText(userId) {
+  if (String(userId).startsWith('mc:')) return 'konto Minecraft z Hammer Launchera (bez logowania przez Discord)'; // młotki bought in the launcher
   const user = webStore._state().users[userId];
   return `${user?.name ?? user?.username ?? 'nieznane konto'}${user?.username ? ` (@${user.username})` : ''} · Discord ID ${userId}`;
 }
@@ -505,7 +540,7 @@ function buyerMail(order) {
     const common = { brand: config.brand.name, orderId: order.id, amount: amountText(order), paidAt: order.paidAt, help: helpFor(order.kind) };
     const content = order.kind === 'plus'
       ? receipts.plusReceipt({ ...common, plan: planName(order), nick: order.plus?.nick ?? '', until: untilText(order.plus?.exp), code: plusCode(order), problem: order.plus?.grantedAt ? null : order.delivery ?? null, pageUrl: plusPage() ? require('./launcherinfo').page('hammer-plus') : null })
-      : receipts.shopReceipt({ ...common, items: order.items ?? [], delivery: order.delivery ?? null, ticketUrl: order.ticketUrl ?? null });
+      : receipts.shopReceipt({ ...common, items: order.items ?? [], delivery: order.delivery ?? (order.kind === 'hammers' ? `Młotki są na koncie ${order.hammers?.nick ?? ''} w Hammer Launcherze – otwórz Sklep.` : null), ticketUrl: order.ticketUrl ?? null });
     return sendOnce(order, 'buyer', { ...content, to: order.email, replyTo: config.contact?.email });
   } catch (err) {
     console.warn(`[website] e-mail do kupującego ${order?.id}:`, err.message);
@@ -556,6 +591,22 @@ function purchaseMail(order) {
           p.grantedAt ? 'Kod: wystawiony – kupujący ma go na stronie i w wiadomości prywatnej na Discordzie.' : `Kod: NIE ZOSTAŁ WYSTAWIONY – wystaw go ręcznie na Discordzie: /hammerplus nadaj nick:${p.nick} dni:${p.days}`,
           ...(code ? ['', 'Kod Hammer+ (gdyby kupujący napisał, że go nie ma):', code] : []),
           ...panelLink('zamowienia'),
+        ].filter((l) => l !== null).join('\n'),
+      });
+    }
+    if (order.kind === 'hammers') {
+      const h = order.hammers ?? {};
+      return sendOnce(order, 'owner', {
+        subject: `[Zakup] ${h.amount} młotków – ${h.nick} – ${amountText(order)}`,
+        text: [
+          `Nowy zakup w Hammer Launcherze: paczka młotków.`,
+          '',
+          `Zamówienie: ${order.id}`,
+          `Co: ${h.amount} młotków (Sklep w launcherze)`,
+          `Konto Minecraft: ${h.nick}`,
+          ...who,
+          h.creditedAt ? 'Młotki: są już w portfelu tego konta.' : `Młotki: NIE ZOSTAŁY DOPISANE – dopisz je ręcznie: panel admina → Sklep → „Daj młotki” (${h.nick}, ${h.amount}).`,
+          ...panelLink('sklep'),
         ].filter((l) => l !== null).join('\n'),
       });
     }
@@ -1034,7 +1085,7 @@ function start(c) {
       console.warn('💾 Nie udało się zapisać bazy strony przy zamykaniu:', err.message);
     }
   });
-  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded });
+  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded, shopBought });
   server.on('error', (err) => {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
     server = null;

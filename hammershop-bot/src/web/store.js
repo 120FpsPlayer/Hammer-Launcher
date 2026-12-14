@@ -117,6 +117,7 @@ function load() {
     if (Array.isArray(raw.messages)) state.messages = raw.messages; // the contact form's messages – see their block below
     if (raw.status && typeof raw.status === 'object') state.status = raw.status; // „Status usług” – see its block below
     if (raw.codes && typeof raw.codes === 'object') state.codes = raw.codes; // „Kody” – promo codes and items on a code (src/web/codes.js)
+    if (raw.shop && typeof raw.shop === 'object') state.shop = raw.shop; // „Sklep” – młotki, the wallets and the price list (src/web/shop.js)
     if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
     if (raw.premiere && typeof raw.premiere === 'object') state.premiere = raw.premiere; // „Premiera” – see getPremiere
     if (raw.community && typeof raw.community === 'object') state.community = raw.community; // the launcher's community – see its block below
@@ -240,8 +241,8 @@ function endSession(token) {
 // ── Orders ──
 const orderId = () => `HS-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
 
-function createOrder({ userId, kind, items, amount, currency, requestId, plus = null, promo = null }) {
-  const order = { id: orderId(), userId, kind, items, amount, currency, status: 'pending', stripe_id: null, requestId, created: Math.floor(Date.now() / 1000), paidAt: null, ...(plus && { plus }), ...(promo && { promo }) };
+function createOrder({ userId, kind, items, amount, currency, requestId, plus = null, promo = null, hammers = null }) {
+  const order = { id: orderId(), userId, kind, items, amount, currency, status: 'pending', stripe_id: null, requestId, created: Math.floor(Date.now() / 1000), paidAt: null, ...(plus && { plus }), ...(promo && { promo }), ...(hammers && { hammers }) };
   state.orders[order.id] = order;
   save();
   return order;
@@ -916,6 +917,18 @@ Object.assign(module.exports, { MAX_MESSAGES, messageList, getMessage, unreadMes
 /* codes = { promos [ … ], items [ … ] } – the key is there once somebody made a code: reading never adds it (create) */
 const codes = (create = false) => state.codes ?? (create ? (state.codes = { promos: [], items: [] }) : { promos: [], items: [] });
 Object.assign(module.exports, { codes, saveCodes: () => save() });
+
+// ── „Sklep”: młotki 🔨 – the wallets, the packs and the prices; the rules live in src/web/shop.js ──
+/*
+ * shop = { wallets { mc: { nick, balance, owned { '<kind>/<id>': at }, day ('YYYY-MM-DD' of the last daily claim),
+ *            got (młotki ever received), spent, ledger [{ at, d, why, text }] – the newest first } },
+ *          packs [{ id, hammers, price }] (unset: the defaults), daily, deal (percent), kinds { kind: price },
+ *          items { '<kind>/<id>': price – 0 = not sold } }
+ * – the key is there once anybody used the shop: reading never adds it (create). „Start od zera” keeps it: players paid
+ * for what is in the wallets.
+ */
+const shop = (create = false) => state.shop ?? (create ? (state.shop = { wallets: {} }) : { wallets: {} });
+Object.assign(module.exports, { shop, saveShop: () => save(), saveShopLater: () => saveLater() });
 Object.assign(module.exports, { getPremiere, setPremiere });
 
 // ── Hammer Launcher's community (src/web/community.js): sessions, friends, the FPS ranking, bug reports, the gallery ──
