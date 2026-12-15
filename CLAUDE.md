@@ -255,8 +255,10 @@ AI panel („Jarvis”) begins with nothing else.
   streamer's is deleted). Changing the kind partner ↔ streamer moves the same channel to the other category and
   renames it (🤝 ↔ 🎥). Limits are counted apart: 45 partners and 45 streamers. Announcements „🎥 Nowy streamer: …”;
   the website's „Partnerzy” page has a section „Streamerzy” (`/partnerzy#streamerzy`). The old 🎥 Streamer add-on of a
-  partnership is unchanged and nothing moves by itself. Ran only against the fake Discord (`setParent`, the rename
-  limit and the 50-channel error were never seen on the real one). Needs „Wdróż”.
+  partnership is unchanged and nothing moves by itself. The 🤝 Partnerstwo ticket form asks for „Linki: Discord,
+  serwer albo Twoje streamy”, so a streamer without a server can fill it in (`config.launcher.json`). Ran only against
+  the fake Discord (`setParent`, the rename limit and the 50-channel error were never seen on the real one). Needs
+  „Wdróż”.
   The **partners' member counts** („9 osób na serwerze Discord” on each partner's card) are asked again every two hours
   and the card edited in place (`partners.refreshCounts`); the website's „Partnerzy” page follows.
   A partner's **description takes Discord markdown** (**pogrubienie**, *kursywa*, __podkreślenie__, ~~przekreślenie~~,

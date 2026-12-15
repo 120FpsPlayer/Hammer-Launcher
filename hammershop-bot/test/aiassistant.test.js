@@ -574,9 +574,9 @@ test('partnerships: the assistant stays out – no answer to the form, none late
   const offer = `${'Robimy strony WWW w PHP, boty Discord w Pythonie i serwery pod zamówienie. '.repeat(12)}Czekam na kontakt i opinie na temat tej propozycji – koniec.`;
   assert.ok(offer.length > 900 && offer.length <= 1000);
   const { channel, author } = await open('partner', [
-    ['Nazwa Twojego serwera albo projektu', 'Kraina Kodu'],
+    ['Nazwa serwera, projektu albo kanału', 'Kraina Kodu'],
     ['Jaka współpraca?', 'Discord'],
-    ['Zaproszenie na Discorda i/lub adres serwera', 'discord.gg/przyklad'],
+    ['Linki: Discord, serwer albo Twoje streamy', 'discord.gg/przyklad'],
     ['Ile osób macie?', 'Około 8–9, to nowy serwer.'],
     ['Co proponujesz?', offer],
   ]);
