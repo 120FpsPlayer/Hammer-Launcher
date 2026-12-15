@@ -243,6 +243,20 @@ AI panel („Jarvis”) begins with nothing else.
   **Replies to ticket ratings**: „💬 Odpowiedz” under each rating in the ticket log (team of that ticket type or
   admin) → a window → the author gets the answer by DM with their stars and comment; the card shows the latest
   answer and „✅ doszła na priv” / „⚠️ nie doszła” (`tickets.replyToRating`, kept in `rating.replies`).
+  **The 🎥 STREAMERZY category** (the owner, 15 December: „dodaj kategorię streamerów … własny kanał tam i tak jak
+  partnerstwo … ich dc, serwer mc i że streamer”): a fourth kind in /admin → „Partnerstwa”, **„Streamer”**
+  (`partners.js` `KINDS`, `isStreamer`). A streamer gets a read-only channel `🎥┃nick` in the category `catStreamers`
+  „🎥 STREAMERZY”, right after 🤝 PARTNERSTWA, with a card: the stream channels (at least one of Twitch / YouTube /
+  Kick / TikTok is required), then their own Discord server and Minecraft server when they have them (both optional;
+  the Minecraft server goes to the launcher's featured list with the tag **„streamer”**, a partner's keeps „partner”).
+  The category starts with `🎬 o-streamerach` (`content.launcher.js` `streamersInfo`); on a server built before, the
+  bot makes the category with the first streamer and `/zbuduj tylko:update` adds the info channel. „🔴 na żywo” posts
+  land on the streamer's channel; **the daily partner ping never goes there** (a ping left on a channel that became a
+  streamer's is deleted). Changing the kind partner ↔ streamer moves the same channel to the other category and
+  renames it (🤝 ↔ 🎥). Limits are counted apart: 45 partners and 45 streamers. Announcements „🎥 Nowy streamer: …”;
+  the website's „Partnerzy” page has a section „Streamerzy” (`/partnerzy#streamerzy`). The old 🎥 Streamer add-on of a
+  partnership is unchanged and nothing moves by itself. Ran only against the fake Discord (`setParent`, the rename
+  limit and the 50-channel error were never seen on the real one). Needs „Wdróż”.
   The **partners' member counts** („9 osób na serwerze Discord” on each partner's card) are asked again every two hours
   and the card edited in place (`partners.refreshCounts`); the website's „Partnerzy” page follows.
   A partner's **description takes Discord markdown** (**pogrubienie**, *kursywa*, __podkreślenie__, ~~przekreślenie~~,

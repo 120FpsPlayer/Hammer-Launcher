@@ -556,7 +556,7 @@
           h('span.shop-pack-unit', fmt.plural(p.hammers, 'młotek', 'młotki', 'młotków')),
           p.bonus ? h('span.shop-pack-bonus', h('b', `+${p.bonus}%`), ' ', h('span', 'młotków gratis')) : h('span.shop-pack-bonus.none', 'Na start'),
           cut ? HS.raw(h('span.shop-pack-price', h('s', p.text), ' ', h('b', cut.text))) : HS.raw(h('span.shop-pack-price', p.text)),
-          promo ? (cut ? h('span.shop-pack-code', h('span', 'z kodem'), ' ', HS.raw(h('b', promo.code))) : h('span.shop-pack-code.none', 'Kod nie działa na tę paczkę')) : null,
+          promo ? (cut ? h('span.shop-pack-code', h('span', 'z kodem'), ' ', HS.raw(h('b', promo.code))) : h('span.shop-pack-code.none', 'Kod tu nie działa')) : null,
           buy,
         );
       });
@@ -564,12 +564,13 @@
       const row = (l) => {
         const e = l.key ? st.catalogue.find((x) => x.key === l.key) : null;
         const label = WHY[l.why]?.[1];
-        // „Kod twórcy STREAM10” → the code after the label
+        // „Kod twórcy STREAM10” → the code goes on the small line, before the time (a long code never pushes the amount away)
         const code = l.why === 'creator' ? /([A-Z0-9_-]{4,24})$/.exec(l.text)?.[1] : null;
+        const when = l.at ? fmt.ago(l.at) : '';
         return h(
           `div.shop-hist-row${l.d > 0 ? '.in' : '.out'}`,
           h('span.shop-hist-ico', icon(WHY[l.why]?.[0] ?? 'receipt')),
-          h('div.grow', e ? nameEl(e, 'b.ellipsis') : label ? h('b.ellipsis', h('span', label), code ? HS.raw(h('span.shop-hist-code', code)) : null) : HS.raw(h('b.ellipsis', l.text)), h('small', l.at ? fmt.ago(l.at) : '')),
+          h('div.grow', e ? nameEl(e, 'b.ellipsis') : label ? h('b.ellipsis', label) : HS.raw(h('b.ellipsis', l.text)), code ? h('small.ellipsis', HS.raw(h('span.shop-hist-code', code)), when ? h('span.shop-hist-when', when) : null) : h('small', when)),
           h('span.shop-hist-amt', l.d > 0 ? '+' : '−', coins(Math.abs(l.d))),
         );
       };
