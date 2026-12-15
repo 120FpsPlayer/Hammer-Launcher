@@ -98,11 +98,19 @@ jobs:
       - name: Budowanie (jeden jar na wersję gry) i testy
         shell: bash
         run: |
-          # Maven Central sometimes answers 429 to CI runners – try again instead of failing the whole run.
-          for attempt in 1 2 3; do
-            ./gradlew build dist --no-daemon --stacktrace && exit 0
-            echo "::warning::Budowanie nie powiodło się (próba $attempt) – ponawiam za 30 s"
-            sleep 30
+          # Maven Central sometimes answers 429 („Too Many Requests”) to CI runners, for a few minutes at a time: three
+          # tries 30 s apart were not enough (15 December). Try up to five times with a longer wait each time (1, 2, 3,
+          # 4 min) – but only when the libraries could not be downloaded; a real build or test error fails at once.
+          log="$RUNNER_TEMP/gradle-build.log"
+          for attempt in 1 2 3 4 5; do
+            ./gradlew build dist --no-daemon --stacktrace 2>&1 | tee "$log" && exit 0
+            if ! grep -qE 'status code (429|5[0-9][0-9])|Could not (GET|HEAD) |Read timed out|Connection (reset|refused|timed out)' "$log"; then
+              exit 1
+            fi
+            if [ "$attempt" = 5 ]; then break; fi
+            wait=$((attempt * 60))
+            echo "::warning::Nie udało się pobrać bibliotek (próba $attempt z 5) – ponawiam za $wait s"
+            sleep "$wait"
           done
           exit 1
       - run: ls -la build/dist && cat build/dist/versions.json
