@@ -1200,21 +1200,32 @@
     renderJournal($('journal'), ((live.activity && live.activity.items) || []).filter((i) => !journalSource || i.source === journalSource));
   }
   const SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
-  const AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit' };
+  // (the server names each line's kind – its icon, its name and the panel's tab: src/web/activity.js LOOKS; this is the list for older answers)
+  const AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', shop: 'sklep', codes: 'kody', contests: 'konkursy', orders: 'zamowienia', discord: 'pulpit', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit' };
+  const AREA_DECK = { tasks: ['claude', 'zadania →'], bot: ['bot', 'bot →'], tiktok: ['tiktok', 'TikTok →'] };
   let journalSource = '';
   function renderJournal(list, items, short) {
     if (!list) return;
     list.replaceChildren(
       ...(items.length
         ? items.map((i) => {
-            const go = i.area === 'tasks' ? el('button', { type: 'button', class: 'link-btn small', text: 'zadania →', onclick: () => openDeck('claude') }) : i.area === 'bot' ? el('button', { type: 'button', class: 'link-btn small', text: 'bot →', onclick: () => openDeck('bot') }) : AREA_TAB[i.area] ? el('a', { class: 'small', href: '/admin#' + AREA_TAB[i.area], text: 'w panelu →' }) : null;
-            return el('li', { class: 'j-' + i.source }, [
-              el('span', { class: 'src src-' + i.source, text: SOURCE_LABEL[i.source] || i.source }),
-              el('div', { class: 'j-body' }, [el('div', { class: 'j-text' }, [inline(i.text)]), el('span', { class: 'muted small', text: [i.by && i.by.name, fmtTime(i.at)].filter(Boolean).join(' · ') })]),
+            const deck = AREA_DECK[i.area];
+            const tab = i.go === undefined ? AREA_TAB[i.area] : i.go;
+            const go = deck ? el('button', { type: 'button', class: 'link-btn small', text: deck[1], onclick: () => openDeck(deck[0]) }) : tab ? el('a', { class: 'small', href: '/admin#' + tab, text: 'w panelu →' }) : null;
+            return el('li', { class: 'j-' + i.source + ' k-' + i.area }, [
+              el('span', { class: 'j-kind', title: i.label || '', 'aria-hidden': 'true', text: i.icon || '•' }),
+              el('div', { class: 'j-body' }, [
+                el('div', { class: 'j-text' }, [inline(i.text)]),
+                el('div', { class: 'j-meta' }, [
+                  el('span', { class: 'src src-' + i.source, text: SOURCE_LABEL[i.source] || i.source }),
+                  i.label ? el('span', { class: 'j-label', text: i.label }) : null,
+                  el('span', { class: 'muted small', text: [i.by && i.by.name, fmtTime(i.at)].filter(Boolean).join(' · ') }),
+                ]),
+              ]),
               short ? null : go,
             ]);
           })
-        : [el('li', { class: 'muted small empty-note', text: 'Jeszcze nic się nie zmieniło – tu pojawi się każda zmiana z panelu, Hammer AI i od Claude Code.' })]),
+        : [el('li', { class: 'muted small empty-note', text: 'Jeszcze nic się nie zmieniło – tu pojawi się każda zmiana z panelu, Hammer AI, od Claude Code i to, co bot zrobił sam.' })]),
     );
   }
 

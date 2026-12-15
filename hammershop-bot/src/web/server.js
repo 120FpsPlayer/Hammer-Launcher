@@ -403,6 +403,27 @@ const LOGIN_WAIT_MS = 2500;
 const PAID_WAIT_MS = 6000;
 
 /**
+ * What the website does by itself (a payment that came in, a creator's reward): the same line for the team's log channel
+ * on Discord and for the shared „Dziennik zmian”, where it reads „Bot” – so the Pulpit and Hammer AI show it too.
+ */
+const botLog = (text, opts) => (activity.record(text, { source: 'bot' }), hooks.log(text, opts));
+/**
+ * A paid order in the „Dziennik zmian” only: the bot's own card for the log channel (src/features/website.js – the nick,
+ * the code, the role) is sent once the order is handed over, so nothing goes to Discord from here.
+ */
+function journalPaid(paid) {
+  const sum = codes.money(paid.amount, paid.currency);
+  const plan = store.plusPlans().find((x) => x.id === paid.plus?.plan)?.name;
+  const text =
+    paid.kind === 'hammers'
+      ? `🔨 Paczka **${paid.hammers?.amount ?? '?'} młotków** kupiona w launcherze za ${sum} (konto \`${paid.hammers?.nick ?? '?'}\`)`
+      : paid.kind === 'plus'
+        ? `💎 Hammer+ kupiony na stronie${plan ? ` – **${plan}**` : ''} za ${sum} (konto \`${paid.plus?.nick ?? '?'}\`)`
+        : `🛒 Opłacone zamówienie ze strony \`${paid.id}\` – ${sum}`;
+  activity.record(text, { source: 'bot' });
+}
+
+/**
  * Stripe says paid (verify or webhook) → the order is paid once; the team is told once. The order keeps the buyer's
  * e-mail address from the session (order.email) – their confirmation with the code goes there (src/features/website.js).
  */
@@ -420,7 +441,7 @@ async function settle(order, session, { fresh = false } = {}) {
       if (order.note !== 'amount mismatch') {
         const money = (amount, currency) => `${(Number(amount) / 100).toFixed(2)} ${String(currency).toUpperCase()}`;
         Promise.resolve()
-          .then(() => hooks.log(`⚠️ **Płatność do sprawdzenia** – zamówienie \`${order.id}\` (${order.kind === 'hammers' ? `młotki dla konta \`${order.hammers?.nick ?? '?'}\`` : `<@${order.userId}>`}): Stripe pobrał **${money(session.amount_total, session.currency)}**, a zamówienie było na **${money(order.amount, order.currency)}**. Strona nie oznaczyła go jako opłacone i nic nie wydała. Sprawdź płatność w panelu Stripe (\`${session.id ?? order.stripe_id}\`) i wydaj zamówienie ręcznie albo zwróć pieniądze. Najczęstsza przyczyna: włączone „Adaptive Pricing” (płatność w walucie kupującego) – wyłącz je w Stripe: Settings → Payments → Adaptive Pricing.`))
+          .then(() => botLog(`⚠️ **Płatność do sprawdzenia** – zamówienie \`${order.id}\` (${order.kind === 'hammers' ? `młotki dla konta \`${order.hammers?.nick ?? '?'}\`` : `<@${order.userId}>`}): Stripe pobrał **${money(session.amount_total, session.currency)}**, a zamówienie było na **${money(order.amount, order.currency)}**. Strona nie oznaczyła go jako opłacone i nic nie wydała. Sprawdź płatność w panelu Stripe (\`${session.id ?? order.stripe_id}\`) i wydaj zamówienie ręcznie albo zwróć pieniądze. Najczęstsza przyczyna: włączone „Adaptive Pricing” (płatność w walucie kupującego) – wyłącz je w Stripe: Settings → Payments → Adaptive Pricing.`))
           .catch(() => null);
       }
       return store.updateOrder(order.id, { status: 'failed', note: 'amount mismatch' });
@@ -434,6 +455,7 @@ async function settle(order, session, { fresh = false } = {}) {
     }
     if (first) {
       console.log(`[web] zamówienie ${paid.id} opłacone – ${paid.kind} – ${(paid.amount / 100).toFixed(2)} ${paid.currency}`);
+      journalPaid(paid);
       // A pack of młotki: in the wallet at once – needs nothing from Discord (the bot's part is the log line and the e-mails).
       if (paid.kind === 'hammers') shop.creditOrder(paid);
       if (paid.promo) {
@@ -452,7 +474,7 @@ async function settle(order, session, { fresh = false } = {}) {
               const count = `to już ${used.uses.length}. zakup${used.maxUses ? ` z ${used.maxUses}` : ''}`;
               const got = reward ? ` · 🔨 twórca dostał **${reward.amount}** młotków (konto \`${reward.nick || '?'}\`)` : used.reward && !used.creator?.mc ? ' · ⚠️ nagroda nie poszła – kod nie ma konta Minecraft twórcy' : '';
               const dm = told === true ? ' · 📩 twórca dostał wiadomość' : told === false ? ' · ⚠️ wiadomość do twórcy nie doszła (zamknięte DM?)' : '';
-              await hooks.log(`🎬 Kod twórcy **${used.code}** (${who}) – ${what} za ${codes.money(paid.amount, paid.currency)} przez ${buyer} · ${count}${got}${dm}`, { coin: true });
+              await botLog(`🎬 Kod twórcy **${used.code}** (${who}) – ${what} za ${codes.money(paid.amount, paid.currency)} przez ${buyer} · ${count}${got}${dm}`, { coin: true });
             })
             .catch(() => null);
         }
@@ -982,7 +1004,7 @@ async function handle(req, res) {
   if (p.startsWith(admin.PREFIX)) {
     return admin.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk,
-      level: (id) => hooks.level(id), announce: (a) => hooks.announce(a), log: (t) => (activity.record(t, { source: 'panel', req }), hooks.log(t)),
+      level: (id) => hooks.level(id), announce: (a) => hooks.announce(a), log: (t, o) => (activity.record(t, { source: 'panel', req }), hooks.log(t, o)),
       plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, partners: hooks.partners, creators: hooks.creators, pings: hooks.pings,
       publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
@@ -994,7 +1016,7 @@ async function handle(req, res) {
   if (profile.launcher && p.startsWith(agentPanel.PREFIX)) {
     return agentPanel.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk, headers: HEADERS,
-      level: (id) => hooks.level(id), log: (t) => (activity.record(t, { source: 'agent', req }), hooks.log(t)), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
+      level: (id) => hooks.level(id), log: (t, o) => (activity.record(t, { source: 'agent', req }), hooks.log(t, o)), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
       featured: hooks.featuredAdmin, partners: hooks.partners, pings: hooks.pings,
     });
   }

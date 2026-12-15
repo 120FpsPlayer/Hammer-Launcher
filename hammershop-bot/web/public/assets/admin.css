@@ -441,6 +441,13 @@ code.partner-ip { font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas
 .journal li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .journal li:last-child { border-bottom: 0; }
 .journal li.empty { display: block; }
+.j-kind { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 15px; line-height: 1; background: radial-gradient(120% 120% at 30% 0%, #ffd1661f, transparent 70%), var(--card-2); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 #ffffff12, 0 0 14px #ffa94d14; }
+.j-agent .j-kind { border-color: #ffd16655; }
+.j-bot .j-kind { border-color: #5fd08a44; box-shadow: inset 0 1px 0 #ffffff12, 0 0 14px #5fd08a14; }
+.j-claude .j-kind { border-color: #d9a8ff44; }
+.j-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.j-label { font-size: 11.5px; color: var(--soft); }
+.j-label::before { content: '· '; color: var(--muted); }
 .j-body { display: grid; gap: 2px; min-width: 0; }
 .j-text { overflow-wrap: anywhere; line-height: 1.45; }
 .journal a, .journal .link { color: var(--accent); text-decoration: none; white-space: nowrap; }

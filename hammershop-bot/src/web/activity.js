@@ -14,25 +14,75 @@
 
 const store = require('./store');
 
-/** The area of a log line, by its first emoji → which tab of the panel / which part of Hammer AI shows it. */
+/**
+ * The area of a log line, by how it starts → which tab of the panel / which part of Hammer AI shows it. The order
+ * matters: the first row that fits wins (🔨 is the shop's młotki and Hammer+, 🔔 the alert bar and the ping lists).
+ * A third entry is a finer look inside the same area (a streamer is handled in the „Partnerstwa” tab, but reads as its own kind).
+ */
 const AREAS = [
   [/^🚀 \*\*Premiera|^🔒 Premiera|^📢 Ogłoszenie premiery/, 'premiere'],
   [/^📰/, 'news'],
+  [/^🔔 (?:Lista „Powiadomienia”|Zatrzymano wysyłkę|Przycisk „Wybierz powiadomienia”)/, 'pings'],
   [/^🔔/, 'alert'],
   [/^🎄/, 'season'],
   [/^🚀|^📦/, 'releases'],
-  [/^🔨/, 'plus'],
+  [/^🔨 (?:Paczki młotków|Paczka \*\*|Sklep launchera|\*\*[^*]*młotk|Zabrano)/, 'shop'],
+  [/^🔨|^💎/, 'plus'],
   [/^📢|^🗑️ Usunięto ogłoszenie/, 'announcements'],
   [/^✉️|^🗑️ Usunięto wiadomość/, 'messages'],
-  [/^🤝|^🎥 (?:Nowy streamer|Zmieniono streamera|Usunięto streamera)/, 'partners'], // (🎥 – a streamer added, changed or removed in the same tab)
+  [/^🎥 (?:Nowy streamer|Zmieniono streamera|Usunięto streamera)/, 'partners', 'streamers'], // (a streamer is added, changed and removed in the same tab)
+  [/^🤝/, 'partners'],
+  [/^🏷️|^🎬|^🎁/, 'codes'],
   [/^⭐/, 'featured'],
   [/^🖼️|^📊|^⛔|^✅/, 'community'],
   [/^🏆/, 'contests'],
   [/^🧹/, 'stats'],
+  [/^😀|^🧩/, 'discord'],
+  [/^🛒|^💳|^⚠️ \*\*Płatność/, 'orders'],
+  [/^🎵/, 'tiktok'],
   [/^🔄|^↩️|^🔁|^📥|^⚠️ Restart/, 'bot'],
   [/^🤖/, 'tasks'],
 ];
-const areaOf = (text) => AREAS.find(([re]) => re.test(text))?.[1] ?? 'other';
+const rowOf = (text) => AREAS.find(([re]) => re.test(text)) ?? null;
+const areaOf = (text) => rowOf(text)?.[1] ?? 'other';
+/**
+ * How each kind reads in the list – the same on the Pulpit and in Hammer AI: [icon, name, the panel's tab that shows it
+ * (null: it lives in Hammer AI or on Discord only)].
+ */
+const LOOKS = {
+  premiere: ['🚀', 'Premiera', 'pulpit'],
+  news: ['📰', 'Aktualności', 'aktualnosci'],
+  pings: ['🔔', 'Powiadomienia', null],
+  alert: ['🔔', 'Komunikat', 'komunikat'],
+  season: ['🎄', 'Motyw sezonowy', 'komunikat'],
+  releases: ['📦', 'Wersje launchera', 'wersje'],
+  shop: ['🔨', 'Sklep i młotki', 'sklep'],
+  plus: ['💎', 'Hammer+', 'plus'],
+  announcements: ['📢', 'Ogłoszenia', 'ogloszenia'],
+  messages: ['✉️', 'Wiadomości', 'wiadomosci'],
+  partners: ['🤝', 'Partnerstwa', 'partnerstwa'],
+  streamers: ['🎥', 'Streamerzy', 'partnerstwa'],
+  codes: ['🏷️', 'Kody', 'kody'],
+  featured: ['⭐', 'Polecane serwery', 'serwery'],
+  community: ['🖼️', 'Społeczność', 'spolecznosc'],
+  contests: ['🏆', 'Konkursy', 'konkursy'],
+  stats: ['📊', 'Statystyki', 'pulpit'],
+  discord: ['💬', 'Discord', 'pulpit'],
+  orders: ['💳', 'Zamówienia i płatności', 'zamowienia'],
+  tiktok: ['🎵', 'TikTok', null],
+  bot: ['⚙️', 'Bot', null],
+  tasks: ['🤖', 'Zadania', null],
+  other: ['•', 'Inne', null],
+};
+/** Areas a line could only get before the list above knew its kind – such a line is sorted again when it is shown. */
+const RESORT = new Set(['plus', 'alert', 'other']);
+/** → { area, icon, label, go } of a stored item (go: the panel's tab to open, or null). */
+function lookOf(item) {
+  const row = rowOf(item.text);
+  const area = RESORT.has(item.area) && row ? row[1] : item.area;
+  const [icon, label, go] = LOOKS[(row && row[1] === area && row[2]) || area] ?? LOOKS.other;
+  return { area, icon, label, go };
+}
 /** What only the owner sees (the admins' panel shows the rest): the owner's work with Claude Code. */
 const OWNER_ONLY = new Set(['tasks']);
 const SOURCES = new Set(['panel', 'agent', 'claude', 'bot']);
@@ -64,7 +114,7 @@ const nameOf = (id) => {
   const u = store._state().users?.[id];
   return u ? u.name || u.username || null : null;
 };
-const view = (item) => ({ rev: item.rev, at: item.at, text: item.text, source: item.source, area: item.area, by: item.by ? { id: item.by, name: nameOf(item.by) } : null, tab: item.tab ?? null });
+const view = (item) => ({ rev: item.rev, at: item.at, text: item.text, source: item.source, ...lookOf(item), by: item.by ? { id: item.by, name: nameOf(item.by) } : null, tab: item.tab ?? null });
 
 /**
  * The journal for a page: { rev, items (newest first), reset } – since: the revision the page has (items after it,
@@ -82,4 +132,4 @@ function since(rev, { owner = false, limit = 50 } = {}) {
   return { rev: now, items, reset };
 }
 
-module.exports = { record, since, areaOf, AREAS };
+module.exports = { record, since, areaOf, lookOf, AREAS, LOOKS };
