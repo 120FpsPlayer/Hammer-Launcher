@@ -425,9 +425,9 @@ async function deliverHammers(order) {
     embeds: [
       logEmbed(COLORS.success, '🔨 Młotki kupione w launcherze', guild.client.user).addFields(
         { name: 'Konto Minecraft', value: `\`${h.nick}\``, inline: true },
-        { name: 'Paczka', value: `${h.amount} 🔨`, inline: true },
+        { name: 'Paczka', value: `${h.amount} ${e(guild, 'mlotek')}`, inline: true },
         { name: 'Kwota', value: money(order.amount / unit()), inline: true },
-        { name: 'W portfelu', value: `${shop.balanceOf(h.mc)} 🔨`, inline: true },
+        { name: 'W portfelu', value: `${shop.balanceOf(h.mc)} ${e(guild, 'mlotek')}`, inline: true },
         { name: 'Zamówienie', value: `\`${order.id}\``, inline: true },
       ),
     ],
@@ -438,7 +438,7 @@ async function deliverHammers(order) {
 async function shopBought(who, bought) {
   const guild = guildOf();
   if (!guild || !bought) return;
-  await sendLog(guild, { embeds: [logEmbed(COLORS.info ?? COLORS.success, '🔨 Zakup w Sklepie launchera', guild.client.user).setDescription(`\`${who.name}\` kupuje **${bought.name}** za **${bought.price} 🔨** (zostało ${bought.hammers} 🔨).`)] }).catch(() => null);
+  await sendLog(guild, { embeds: [logEmbed(COLORS.info ?? COLORS.success, '🔨 Zakup w Sklepie launchera', guild.client.user).setDescription(`\`${who.name}\` kupuje **${bought.name}** za **${bought.price} ${e(guild, 'mlotek')}** (zostało ${bought.hammers} ${e(guild, 'mlotek')}).`)] }).catch(() => null);
 }
 
 // ───────────── E-mail to the contact address (src/lib/mail.js) ─────────────

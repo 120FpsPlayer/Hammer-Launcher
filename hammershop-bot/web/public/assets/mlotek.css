@@ -1,0 +1,9 @@
+/* The młotek – Hammer's own currency sign: the launcher's voxel hammer on a gold coin, instead of the system's hammer
+   emoji. Loaded by the Hammer Launcher pages only (the website, /admin, Hammer AI); the font lists of those pages
+   start with HammerMlotek, so every 🔨 in a text is our coin – also where no picture fits (a select's option, a
+   title, a toast). The drawing and the font come from hammer-launcher/scripts/gen-mlotek.js and gen-mlotek-font.py. */
+@font-face { font-family: HammerMlotek; font-display: block; src: url(/assets/fonts/mlotek.woff2) format("woff2"); unicode-range: U+1F528; }
+
+/* The coin as a picture – for big places, where the detailed coin (voxel lines, a milled edge, sparks) is worth it. */
+.mlotek { display: inline-block; flex: none; width: 1.2em; height: 1.2em; vertical-align: -.24em; background: url(/assets/mlotek-s.svg) center / contain no-repeat; }
+.mlotek.detailed { background-image: url(/assets/mlotek.svg); filter: drop-shadow(0 0 14px #ffb62e59) drop-shadow(0 4px 6px #0006); }

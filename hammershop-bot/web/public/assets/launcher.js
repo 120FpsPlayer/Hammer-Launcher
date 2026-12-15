@@ -728,7 +728,7 @@
       if ($('hammers-daily')) $('hammers-daily').textContent = String(r.daily);
       r.packs.forEach(function (p) {
         box.appendChild(el('div', { class: 'plan pack' }, [
-          el('div', {}, [el('b', { text: number(p.hammers) + ' młotków' }), el('div', { class: 'sub', text: p.bonus ? '+' + p.bonus + '% młotków w tej paczce' : 'Na start' })]),
+          el('div', {}, [el('b', { class: 'pack-name' }, [el('span', { class: 'mlotek', 'aria-hidden': 'true' }), number(p.hammers) + ' młotków']), el('div', { class: 'sub', text: p.bonus ? '+' + p.bonus + '% młotków w tej paczce' : 'Na start' })]),
           el('span', { class: 'price', text: p.text }),
           el('span', { class: 'pack-where', text: 'w launcherze' }),
         ]));

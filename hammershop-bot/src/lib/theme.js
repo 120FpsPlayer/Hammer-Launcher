@@ -32,6 +32,9 @@ const FALLBACK = {
   star_outline: '⭐', sun: '☀️', target: '🎯', thumbs_down: '👎', thumbs_up: '👍', trophy: '🏆', upload: '📤', wallet: '👛',
   warning: '⚠️', x: '❌', ticket: '🎫', shield: '🛡️', box: '📦', sparkles: '✨', card: '💳', crypto: '🪙', paypal: '💰',
   logo: '🔨',
+  // the młotek – the currency of the launcher's „Sklep”: our own coin (assets/emojis-launcher/mlotek.png, the Hammer
+  // Launcher server only – HammerShop has no młotki and no such picture, so nothing is uploaded there)
+  mlotek: '🔨',
 };
 
 /**
@@ -39,7 +42,7 @@ const FALLBACK = {
  * emojis the bot uses most come first; the rest are uploaded when there is room.
  */
 const EMOJI_PRIORITY = [
-  'logo', 'check', 'x', 'cart', 'shield', 'ticket', 'star', 'star_outline', 'gift', 'diamond', 'crown', 'warning', 'info', 'question',
+  'logo', ...(profile.launcher ? ['mlotek'] : []), 'check', 'x', 'cart', 'shield', 'ticket', 'star', 'star_outline', 'gift', 'diamond', 'crown', 'warning', 'info', 'question',
   'box', 'sparkles', 'card', 'crypto', 'paysafecard', 'paypal', 'coin', 'currency_eur', 'wallet', 'bell', 'rocket', 'trophy', 'chat',
   'group', 'person', 'mail', 'clock', 'lock_locked', 'lock_unlocked', 'heart', 'flame', 'moon', 'medal', 'pencil',
   'gear', 'hash', 'pin', 'refresh', 'search', 'thumbs_up', 'thumbs_down', 'arrow_right', 'blik',
@@ -70,6 +73,18 @@ const emojiName = (name) => `${config.emojis.prefix}${name}`.slice(0, 32);
 function e(guild, name) {
   const id = emojiId(guild, name);
   return id ? `<:${emojiName(name)}:${id}>` : (FALLBACK[name] ?? '•');
+}
+
+/**
+ * A text about młotki for Discord: every 🔨 in it becomes the server's own coin emoji (:hs_mlotek: – the logo's hammer
+ * on gold); it stays 🔨 until /zbuduj uploads the emoji. `amounts`: only a 🔨 that follows a number („150 🔨”) – for
+ * texts where a 🔨 may also stand for the brand (the log lines of Hammer+).
+ */
+function mlotki(guild, text, { amounts = false } = {}) {
+  const id = emojiId(guild, 'mlotek');
+  if (!id) return String(text);
+  const own = `<:${emojiName('mlotek')}:${id}>`;
+  return amounts ? String(text).replace(/(\d[\s\u00a0\u202f]?)🔨/gu, `$1${own}`) : String(text).replaceAll('🔨', own);
 }
 
 /** Emoji for buttons / select menus: { id, name } or the Unicode fallback. */
@@ -119,6 +134,7 @@ module.exports = {
   emojiName,
   e,
   ce,
+  mlotki,
   banner,
   bannerPath,
   hasBanner,

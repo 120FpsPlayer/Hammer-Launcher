@@ -12,7 +12,7 @@
 html { scroll-behavior: smooth; scroll-padding-top: 84px; }
 body {
   background: var(--bg) radial-gradient(70rem 34rem at 50% -12%, #fa9c5220, #0000 70%) no-repeat;
-  color: var(--text); font: 15px/1.55 Inter, "Segoe UI", system-ui, Arial, sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh;
+  color: var(--text); font: 15px/1.55 HammerMlotek, Inter, "Segoe UI", system-ui, Arial, sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh;
 }
 a { color: #f6be94; text-underline-offset: 3px; }
 a:hover { color: var(--accent); }

@@ -631,6 +631,15 @@ function launcherEmojiHtml(size = 128) {
   return page(`<div class="em"><img src="${launcherMark()}" alt=""></div>`, `.em{width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center}.em img{height:${size}px;width:${size}px}`, { width: size, height: size });
 }
 
+/**
+ * The :hs_mlotek: emoji of the launcher server – the młotek coin, Hammer's own currency sign (the logo's hammer on
+ * gold). Drawn from assets/emojis-launcher/mlotek.svg, which hammer-launcher/scripts/gen-mlotek.js writes.
+ */
+function mlotekEmojiHtml(size = 128) {
+  const coin = `data:image/svg+xml;base64,${fs.readFileSync(path.join(OUT, 'emojis-launcher', 'mlotek.svg')).toString('base64')}`;
+  return page(`<div class="em"><img src="${coin}" alt=""></div>`, `.em{width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center}.em img{height:${size - 4}px;width:${size - 4}px}`, { width: size, height: size });
+}
+
 // ───────────── Website pictures (web/public/assets) ─────────────
 
 const WEB_OUT = path.join(ROOT, 'web', 'public', 'assets');
@@ -741,6 +750,10 @@ async function main() {
       if (one && key !== one) continue;
       await render(bannerHtml(title, icon, { ...opts, brand: 'launcher' }), path.join(OUT, 'banners-launcher', `${key}.png`), { width: 1080, height: 400 });
       process.stdout.write(`launcher banner ${key}\n`);
+    }
+    if (!one || one === 'mlotek') { // "launcher mlotek" → just the młotek emoji
+      await render(mlotekEmojiHtml(), path.join(OUT, 'emojis-launcher', 'mlotek.png'), { width: 128, height: 128, transparent: true });
+      process.stdout.write('launcher emoji mlotek\n');
     }
     if (!one) {
       await render(launcherLogoHtml(), path.join(OUT, 'brand', 'logo-launcher.png'), { width: 1024, height: 1024 });

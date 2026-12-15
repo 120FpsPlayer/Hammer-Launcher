@@ -11,6 +11,8 @@
 @font-face{font-family:Montserrat;font-weight:800;src:url(assets/fonts/montserrat-latin-ext-800-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:Montserrat;font-weight:900;src:url(assets/fonts/montserrat-latin-900-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
 @font-face{font-family:Montserrat;font-weight:900;src:url(assets/fonts/montserrat-latin-ext-900-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+/* The młotek: our coin on the hammer emoji (scripts/gen-mlotek-font.py) – first in the font list, so a 🔨 in any text is ours. */
+@font-face{font-family:HammerMlotek;src:url(assets/fonts/mlotek.woff2) format("woff2");unicode-range:U+1F528}
 
 :root{
   --bg:#0e0b09; --bg2:#130f0b; --side:#120d0a; --panel:#1a140f; --panel2:#211912; --panel3:#2a2017;
@@ -20,7 +22,7 @@
   --ok:#5ee08d; --warn:#ffc857; --err:#ff7a7a; --info:#7cc4ff;
   --r:14px; --r2:10px; --r3:8px;
   --shadow:0 18px 50px rgba(0,0,0,.45);
-  --font:Montserrat, "Segoe UI", system-ui, sans-serif;
+  --font:HammerMlotek, Montserrat, "Segoe UI", system-ui, sans-serif;
   color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -1464,20 +1466,20 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .se-foot-note svg.i{color:var(--info);flex:none}
 @media (max-width:900px){.se-body{grid-template-columns:minmax(0,1fr)}.se-panel{max-height:none}}
 
-/* ── Młotki 🔨 – the launcher's currency (views/shop.js): the coin, an amount, the counter in the title bar ── */
-.hm{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;font-size:10px;line-height:1;font-style:normal;background:radial-gradient(circle at 34% 28%,#fff3c4,var(--gold) 46%,var(--gold3) 82%,#a86a06);box-shadow:inset 0 -1.5px 0 rgba(120,70,0,.55),inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px rgba(120,70,0,.5),0 2px 6px rgba(0,0,0,.35);text-shadow:0 1px 0 rgba(255,255,255,.35)}
-.hm.lg{width:34px;height:34px;font-size:18px;box-shadow:inset 0 -2.5px 0 rgba(120,70,0,.55),inset 0 1.5px 0 rgba(255,255,255,.7),0 0 0 1.5px rgba(120,70,0,.5),0 0 18px rgba(var(--gold-glow),.45),0 4px 10px rgba(0,0,0,.4)}
-.hm.xl{width:48px;height:48px;font-size:26px;box-shadow:inset 0 -3px 0 rgba(120,70,0,.55),inset 0 2px 0 rgba(255,255,255,.7),0 0 0 2px rgba(120,70,0,.5),0 0 26px rgba(var(--gold-glow),.5),0 6px 14px rgba(0,0,0,.45)}
+/* ── Młotki – the launcher's currency (views/shop.js): the coin (our own: the logo's hammer on gold, scripts/gen-mlotek.js), an amount, the counter in the title bar ── */
+.hm{display:inline-block;flex:none;width:18px;height:18px;background:url(assets/mlotek-s.svg) center/contain no-repeat}
+.hm.lg{width:34px;height:34px;background-image:url(assets/mlotek.svg);filter:drop-shadow(0 0 9px rgba(var(--gold-glow),.45)) drop-shadow(0 4px 5px rgba(0,0,0,.4))}
+.hm.xl{width:48px;height:48px;background-image:url(assets/mlotek.svg);filter:drop-shadow(0 0 13px rgba(var(--gold-glow),.5)) drop-shadow(0 6px 7px rgba(0,0,0,.45))}
 .hm-amt{display:inline-flex;align-items:center;gap:5px;font-weight:800;color:var(--gold2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .hm-amt b{font-weight:800}
 .hm-amt.big{font-size:20px;gap:7px}
-.hm-amt.big .hm{width:24px;height:24px;font-size:13px}
+.hm-amt.big .hm{width:24px;height:24px}
 .hm-amt.tile{height:24px;font-size:12px}
-.hm-amt.tile .hm{width:15px;height:15px;font-size:8.5px}
+.hm-amt.tile .hm{width:15px;height:15px}
 .tb-hammers{position:relative;display:inline-flex;align-items:center;gap:6px;height:24px;margin-right:8px;padding:0 10px 0 4px;border-radius:12px;font-weight:800;font-size:11.5px;color:var(--gold2);border:1px solid rgba(var(--gold-glow),.38);background:linear-gradient(180deg,rgba(var(--gold-glow),.13),rgba(var(--gold-glow),.04));font-variant-numeric:tabular-nums;transition:background .15s,border-color .15s,box-shadow .15s}
 .tb-hammers[hidden]{display:none}
 .tb-hammers:hover{border-color:rgba(var(--gold-glow),.8);box-shadow:0 0 12px rgba(var(--gold-glow),.3)}
-.tb-hammers .hm{width:16px;height:16px;font-size:9px}
+.tb-hammers .hm{width:16px;height:16px}
 .tb-hammers.gift{border-color:rgba(var(--gold-glow),.85);animation:hm-gift 2.4s ease-in-out infinite}
 .tb-hammers-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg),0 0 8px rgba(94,224,141,.8)}
 @keyframes hm-gift{50%{box-shadow:0 0 16px rgba(var(--gold-glow),.55)}}
@@ -1592,7 +1594,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-inplus svg.i{width:9px;height:9px}
 .shop-foot{display:flex;align-items:center;gap:7px;margin-top:14px}
 .shop-foot svg.i{width:12px;height:12px;flex:none}
-@media (max-width:1150px){.shop-deal-pic{width:120px;height:120px}.shop-deal-pic .shop-cos{width:108px;height:100px}.shop-deal-pic .shop-sky{width:120px;height:78px}.shop-deal-txt>b{font-size:18px}.shop-daily-coin{width:46px;height:46px}.shop-daily-coin .hm.xl{font-size:38px}}
+@media (max-width:1150px){.shop-deal-pic{width:120px;height:120px}.shop-deal-pic .shop-cos{width:108px;height:100px}.shop-deal-pic .shop-sky{width:120px;height:78px}.shop-deal-txt>b{font-size:18px}.shop-daily-coin{width:46px;height:46px}.shop-daily-coin .hm.xl{width:40px;height:40px}}
 @media (max-width:860px){.shop-hero{grid-template-columns:minmax(0,1fr)}.shop-hero.three>.shop-deal{grid-row:auto}.shop-bar{flex-direction:column;align-items:stretch}.shop-filter{align-self:flex-end}}
 
 /* Sklep: the window of one thing – the preview on the player's own skin on the left, the price against the wallet on the right */

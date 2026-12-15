@@ -148,7 +148,7 @@ label.check input { cursor: pointer; }
 
 /* ── Notices: a round mark says what kind ── */
 .notice { position: relative; padding: 12px 14px 12px 42px; border-radius: var(--radius-m); line-height: 1.5; }
-.notice::before { content: "i"; position: absolute; left: 13px; top: 13px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; font: 800 12px/1 system-ui, sans-serif; background: var(--accent); color: #2b1c00; }
+.notice::before { content: "i"; position: absolute; left: 13px; top: 13px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; font: 800 12px/1 HammerMlotek, system-ui, sans-serif; background: var(--accent); color: #2b1c00; }
 .notice.small { padding: 10px 12px 10px 38px; }
 .notice.small::before { left: 11px; top: 11px; width: 18px; height: 18px; font-size: 11px; }
 .notice.warn::before { content: "!"; background: var(--warn); color: #2b1d00; }
@@ -234,7 +234,7 @@ legend { font-size: 13px; color: var(--soft); font-weight: 500; margin-bottom: 8
 .ann-item .title { min-width: 12ch; }
 .item.ann-gone .title { color: var(--muted); text-decoration: line-through; }
 
-.dc { background: #313338; border: 1px solid #1e1f22; border-radius: 10px; padding: 14px 0 16px; color: #dbdee1; font: 15px/1.375 "gg sans", "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif; overflow: hidden; }
+.dc { background: #313338; border: 1px solid #1e1f22; border-radius: 10px; padding: 14px 0 16px; color: #dbdee1; font: 15px/1.375 HammerMlotek, "gg sans", "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif; overflow: hidden; }
 .dc-msg { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); padding: 2px 14px 2px 0; }
 .dc-msg.dc-ping { background: #f0b1320f; }
 .dc-msg.dc-ping::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: #f0b132; }

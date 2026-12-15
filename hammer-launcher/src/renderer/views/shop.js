@@ -39,9 +39,9 @@
   const FRESH_MS = 60_000;
 
   /* ── the currency ── */
-  /** The młotek coin: the hammer emoji on a small gold coin. */
-  const coin = (cls = '') => h(`span.hm${cls}`, { 'aria-hidden': 'true' }, '🔨');
-  /** „🔨 1 650” – an amount of młotki. */
+  /** The młotek coin – our own picture: the logo's hammer on a gold coin (assets/mlotek*.svg, scripts/gen-mlotek.js). */
+  const coin = (cls = '') => h(`span.hm${cls}`, { 'aria-hidden': 'true' });
+  /** The coin and „1 650” – an amount of młotki. */
   const coins = (n, cls = '') => h(`span.hm-amt${cls}`, { title: `${fmt.num(n)} ${fmt.plural(n, 'młotek', 'młotki', 'młotków')}` }, coin(), h('b', fmt.num(n)));
 
   /* ── what the launcher itself knows about the things (names in the player's language, pictures) ── */

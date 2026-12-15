@@ -32,7 +32,7 @@
   --fire: linear-gradient(100deg, #ffe08a 0%, #ffb547 38%, #ff8a2b 70%, #ff6b1a 100%);
   --fire-btn: linear-gradient(180deg, #ffc062 0%, #ff9a3c 55%, #ff7f22 100%);
   --gold-grad: linear-gradient(110deg, #fff0b3, #ffd166 45%, #f5b942);
-  --font: Montserrat, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font: HammerMlotek, Montserrat, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --max: 1160px; --gutter: 24px;
   --r1: 10px; --r2: 12px; --r3: 16px; --r4: 22px;
   --ease: cubic-bezier(.2, .7, .2, 1);
@@ -1401,4 +1401,7 @@ html[data-season="christmas"] .top::after { background-image: var(--lights-a); a
 
 /* ── /mlotki: the packs of the launcher's shop (bought in the launcher – no button here) ── */
 .plan.pack { grid-template-areas: "info price" "info where"; }
+.plan.pack .pack-name { display: inline-flex; align-items: center; gap: 8px; }
+.plan.pack .pack-name .mlotek { width: 22px; height: 22px; }
+.plus-copy h1 .mlotek { width: 1.05em; height: 1.05em; vertical-align: -.16em; margin-left: .12em; }
 .plan.pack > .pack-where { grid-area: where; justify-self: end; font-size: 12px; font-weight: 700; color: var(--muted); }
