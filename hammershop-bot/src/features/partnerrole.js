@@ -2,7 +2,8 @@
 
 /**
  * 🤝 Partner and 🎥 Streamer – roles for the people behind our partner servers (the 🤝 PARTNERSTWA category,
- * src/features/partners.js) and for the partners who stream (the 🎥 Streamer add-on, src/features/streamers.js).
+ * src/features/partners.js) and for those who stream: our streamers (the 🎥 STREAMERZY category) and the partners with
+ * the 🎥 Streamer add-on (src/features/streamers.js).
  * Neither gives anything a verified member does not already have (no permissions of their own): they only list those
  * people on their own, above 💎 Hammer+ (🤝 Partner first, 🎥 Streamer under it). The team hands them out by hand. The
  * layout has them (src/builder/layout.launcher.js), so /build only:update makes them too – this makes them the moment
@@ -18,7 +19,7 @@ const ROLE_KEY = 'partner';
 /** The roles this keeps on the server, in the order they are made: each new one goes right above 💎 Hammer+, so the one made first ends highest. */
 const KINDS = {
   partner: { legacy: 'partnerRoleId', reason: 'Ranga dla partnerów', log: '🤝 Partner' },
-  streamer: { legacy: 'streamerRoleId', reason: 'Ranga dla streamerów – partnerów, którzy streamują', log: '🎥 Streamer' },
+  streamer: { legacy: 'streamerRoleId', reason: 'Ranga dla streamerów – naszych i partnerów, którzy streamują', log: '🎥 Streamer' },
 };
 /** Roles these roles go above, if the server has them (the highest one found wins). */
 const ABOVE = ['hammerPlus', 'loyal', 'customer'];

@@ -1,10 +1,12 @@
 'use strict';
 
 /**
- * 🎥 Streamer – an add-on to a partnership with Discord (src/features/partners.js): the partner's channels on Twitch,
- * YouTube, Kick and TikTok. Every POLL_MS the bot asks the platforms' official APIs whether the partner is live. When a
- * stream starts it posts „🔴 … jest teraz na żywo” with a link on the partner's own Discord channel; when it ends the
- * post is deleted, so the channel never fills up (two rounds in a row without the stream – one hiccup deletes nothing).
+ * 🎥 Streamer – an add-on to a partnership with Discord, or a streamer of their own (the kind „streamer”, a channel
+ * under 🎥 STREAMERZY – src/features/partners.js): their channels on Twitch, YouTube, Kick and TikTok. Every POLL_MS
+ * the bot asks the platforms' official APIs whether they are live. When a stream starts it posts „🔴 … jest teraz na
+ * żywo” with a link on their own Discord channel on our server (the partner's under 🤝 PARTNERSTWA, the streamer's under
+ * 🎥 STREAMERZY); when it ends the post is deleted, so the channel never fills up (two rounds in a row without the
+ * stream – one hiccup deletes nothing).
  *
  *   Twitch   Helix /streams – TWITCH_CLIENT_ID + TWITCH_CLIENT_SECRET (a free app at dev.twitch.tv/console)
  *   YouTube  the channel's public feed (the newest videos) + Data API v3 videos.list (1 unit a round for up to 50
@@ -282,7 +284,7 @@ function warn(platform, err, now = Date.now()) {
   console.warn(`🎥 Streamerzy: nie udało się sprawdzić, kto ma live ${ON[platform]} (${err?.message ?? err})${hint}. Spróbuję ponownie za ${POLL_MS / 60_000} min.`);
 }
 
-/** The partners whose streams are followed: the add-on, a Discord channel, at least one name on a followed platform. */
+/** Whose streams are followed: the add-on or a streamer of their own, with a channel of ours to post on (p.discord.channelId – a streamer has one also without a Discord server of their own). */
 const followed = (guildId) => db.guild(guildId).partners.filter((p) => p.streamer && p.discord?.channelId);
 
 /**

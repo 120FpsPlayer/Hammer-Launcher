@@ -27,6 +27,7 @@ Ten sam bot prowadzi dwa różne serwery – który, wybierasz jedną linią w `
 〔 🔨 LAUNCHER 〕       📥┃ᴘᴏʙɪᴇʀᴢ · 🚀┃ᴀᴋᴛᴜᴀʟɪᴢᴀᴄᴊᴇ · 📰┃ᴀᴋᴛᴜᴀʟɴᴏꜱᴄɪ · 🗺️┃ᴘʟᴀɴʏ · ⭐┃ʜᴀᴍᴍᴇʀ-ᴘʟᴜꜱ · ❓┃ꜰᴀǫ
 〔 🛒 HAMMERSHOP 〕     🤝┃ʜᴀᴍᴍᴇʀꜱʜᴏᴘ
 〔 🤝 PARTNERSTWA 〕    📋┃ᴡꜱᴘᴏᴌᴘʀᴀᴄᴀ · 🤝┃<partner> · 🤝┃<partner> …   (kanały partnerów robi panel admina)
+〔 🎥 STREAMERZY 〕     🎬┃ᴏ-ꜱᴛʀᴇᴀᴍᴇʀᴀᴄʜ · 🎥┃<streamer> · 🎥┃<streamer> …   (kanały streamerów robi panel admina)
 〔 🎧 POMOC 〕          🎫┃ᴛɪᴄᴋᴇᴛʏ · 🐛┃ᴢɢᴌᴏꜱ-ʙᴌᴀᴅ · 💡┃ᴘʀᴏᴘᴏᴢʏᴄᴊᴇ
 〔 💬 SPOŁECZNOŚĆ 〕    💬┃ᴄᴢᴀᴛ · 🎮┃ꜱᴇʀᴡᴇʀʏ · 🎉┃ɢɪᴠᴇᴀᴡᴀʏᴇ · 🏆┃ʀᴀɴᴋɪɴɢ · 💎┃ʙᴏᴏꜱᴛᴇʀᴢʏ
 〔 🔒 ZESPÓŁ 〕 · 〔 📁 LOGI 〕 · 〔 🎫 TICKETY 〕 · 〔 🔐 ZAMKNIĘTE TICKETY 〕
@@ -433,6 +434,17 @@ Partner z Discordem może mieć dodatek **🎥 Streamer** (panel admina → *Par
 - **TikTok** nie daje botom sprawdzić, kto ma live – tam jest zawsze tylko przycisk z linkiem.
 - Na stronie **/partnerzy** partner ma plakietkę *Streamer* i przyciski do kanałów; ten, który jest teraz na żywo, świeci na czerwono.
 - Ranga **🎥 Streamer** (pod 🤝 Partner, bez żadnych uprawnień) – bot robi ją przy starcie, nadaje ją zespół.
+
+### Streamer z własnym kanałem – kategoria 🎥 STREAMERZY
+
+Streamer, który nie jest serwerem partnerskim, ma w panelu własny rodzaj: *Partnerstwa* → rodzaj **Streamer**.
+
+- **Kategoria 🎥 STREAMERZY** stoi zaraz pod 🤝 PARTNERSTWA. Na start ma kanał **#o-streamerach** (kim są streamerzy, jak zostać jednym z nich); `/zbuduj tylko:update` dodaje ją na serwerze zbudowanym wcześniej, a gdy jej nie ma, bot robi ją sam przy pierwszym streamerze.
+- **Każdy streamer dostaje kanał `🎥┃nick`** – tylko do czytania, z kartą „Streamer”: opis, linki do streamów (**przynajmniej jeden kanał jest wymagany**), a jeśli streamer je ma – jego **serwer Discord** (zaproszenie, liczba osób, przycisk *Dołącz do serwera*) i **serwer Minecraft** (adres; trafia też do „Polecanych serwerów” w launcherze z tagiem *streamer*). Discord i Minecraft są opcjonalne.
+- **🔴 na żywo** działa tak samo jak u partnera z dodatkiem – wiadomość ląduje na kanale streamera.
+- **Codzienny ping partnerski tam nie trafia.** Partnerzy i streamerzy są liczeni osobno: najwyżej 45 + 45.
+- **Zmiana rodzaju** z partnera na streamera (albo odwrotnie) przenosi ten sam kanał do drugiej kategorii i zmienia mu nazwę (🤝 ↔ 🎥); karta zostaje ta sama.
+- Na stronie **/partnerzy** streamerzy mają własną sekcję *Streamerzy* pod partnerami.
 
 ## ✉️ Kontakt i e-mail ze strony
 

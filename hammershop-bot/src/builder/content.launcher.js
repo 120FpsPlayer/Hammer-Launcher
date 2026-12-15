@@ -65,6 +65,7 @@ function information(x, build) {
         (x.url('status') ? `> ${x.ch('status')} – czy logowanie i pobieranie teraz działają\n` : '') +
         `### ${x.E('cart')} HammerShop\n> ${x.ch('hammershop')} – HammerShop, nasz współtwórca\n` +
         (x.url('partnerships') ? `### ${x.E('group')} Partnerstwa\n> ${x.ch('partnerships')} – nasi partnerzy i jak zostać jednym z nich\n` : '') +
+        (x.url('streamers') ? `### 🎥 Streamerzy\n> ${x.ch('streamers')} – nasi streamerzy i jak zostać jednym z nich\n` : '') +
         `### ${x.E('ticket')} Pomoc\n` +
         `> ${x.ch('tickets')} – otwórz ticket\n> ${x.ch('bugs')} – jak zgłosić błąd\n> ${x.ch('suggestions')} – Twoje pomysły na nowe funkcje\n` +
         `### ${x.E('chat')} Społeczność\n` +
@@ -420,6 +421,42 @@ function partnerships(x) {
   return card(c);
 }
 
+/**
+ * #o-streamerach – the start of the 🎥 STREAMERZY category: who the streamers are, what their channels show and how
+ * to become one. The streamers' own channels follow it (src/features/partners.js makes them from the admin panel's
+ * „Partnerstwa” tab, the kind „Streamer”).
+ */
+function streamersInfo(x) {
+  const c = container(COLORS.brand);
+  header(
+    c,
+    `# 🎥 Streamerzy\nTwórcy, u których zobaczysz **${x.brand}** na żywo. ` +
+      'Każdy streamer ma w tej kategorii swój kanał: linki do streamów, a jeśli ma własny serwer Discord albo Minecraft – także zaproszenie i adres.',
+    x.icon,
+  );
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(
+    text(
+      '### 🔴 Na żywo\n' +
+        '> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, na jego kanale pojawi się informacja **„🔴 na żywo”** z linkiem do streama\n' +
+        '> Gdy stream się skończy, bot sam ją usunie – na kanale zawsze widać, kto gra właśnie teraz\n' +
+        `### ${x.E('pencil')} Jak zostać streamerem?\n` +
+        `> **1.** Napisz do nas – ${site() && config.contact?.email ? 'przez formularz kontaktowy na stronie (temat **Współpraca**) albo ' : ''}ticketem **🤝 Partnerstwo** na ${x.ch('tickets')}\n` +
+        '> **2.** Podaj linki do swoich kanałów: Twitch, YouTube, Kick albo TikTok – wystarczy jeden\n' +
+        '> **3.** Masz własny serwer Discord albo Minecraft? Dopisz zaproszenie i adres – pokażemy je na Twoim kanale\n' +
+        `> **4.** Odpiszemy – a gdy się dogadamy, dostaniesz tu swój kanał i rangę ${x.role('streamer', '🎥 Streamer')}\n` +
+        `-# Nowych streamerów ogłaszamy na ${x.ch('announcements')}.`,
+    ),
+  );
+  const links = [
+    site() && config.contact?.email ? linkBtn(`${site()}/kontakt`, 'Napisz do nas', ce(x.guild, 'mail')) : null,
+    site() ? linkBtn(`${site()}/partnerzy#streamerzy`, 'Nasi streamerzy', '🎥') : null,
+    x.link('tickets', 'Tickety', 'ticket'),
+  ].filter(Boolean);
+  if (links.length) c.addActionRowComponents(row(...links));
+  return card(c);
+}
+
 function staff(x) {
   const c = container(COLORS.brand);
   c.addTextDisplayComponents(
@@ -440,7 +477,7 @@ function staff(x) {
         '> Kod kupiony na stronie przychodzi graczowi sam (strona + DM). Zły nick albo kod nie działa → sprawdź kod, w razie potrzeby wystaw nowy\n' +
         `### ${x.E('rocket')} Launcher i strona\n> Panel admina na stronie${site() ? ` (${site()}/admin)` : ''}: **aktualności** i **komunikat** widoczne w launcherze, **wersje launchera**, cennik Hammer+, polecane serwery\n` +
         `> Nowe wersje i aktualności z panelu pojawiają się same na ${x.ch('updates')} i ${x.ch('news')} · \`${slash('launcher')}\` pokazuje aktualną wersję · \`${slash('featured add')}\` – polecane serwery\n` +
-        `> **Partnerstwa** – zakładka w panelu: wpisujesz Discord i/lub serwer Minecraft partnera, bot robi mu kanał w 🤝 PARTNERSTWA i dodaje serwer do polecanych w launcherze\n` +
+        `> **Partnerstwa** – zakładka w panelu: wpisujesz Discord i/lub serwer Minecraft partnera, bot robi mu kanał w 🤝 PARTNERSTWA i dodaje serwer do polecanych w launcherze · rodzaj **Streamer** – kanał w 🎥 STREAMERZY z linkami do streamów\n` +
         `### ${x.E('gift')} Społeczność i bezpieczeństwo\n> \`${slash('giveaway start')}\` · \`${slash('giveaway end')}\` · \`${slash('giveaway reroll')}\` · \`${slash('announce')}\` – ładne ogłoszenie z opcjonalnym banerem i pingiem · \`${slash('lockdown')}\` / \`${slash('unlock')}\` – blokada serwera przy raidzie\n` +
         `### ${x.E('refresh')} Zmiana tekstów\n> Edytuj \`config.launcher.json\` albo \`regulamin-launcher.md\`, uruchom bota ponownie i użyj \`${slash('build')} tylko:panels\` – każda karta zaktualizuje się na miejscu\n` +
         `### ${x.E('warning')} Złote zasady (wszyscy)\n> Nigdy nie proś o hasła ani dane karty · nie wysyłaj plików na DM · zachowuj kulturę · w razie wątpliwości zapytaj ${x.role('founder', 'CEO')} albo ${x.role('coowner', 'Co-CEO')}`,
@@ -485,6 +522,8 @@ function postsFor(key, x, build) {
       return [{ banner: 'hammershop' }, hammershop(x)];
     case 'partnerships':
       return [partnerships(x)];
+    case 'streamers':
+      return [streamersInfo(x)];
     case 'staff':
       return [{ banner: 'staff' }, staff(x)];
     default:

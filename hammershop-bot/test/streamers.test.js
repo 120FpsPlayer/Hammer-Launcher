@@ -127,6 +127,43 @@ test('a stream starts: one post on the partner\'s channel with the title, the ga
   assert.deepEqual(p.streamer.live, {});
 });
 
+test('a streamer of our own (the kind „streamer”, a channel under 🎥 STREAMERZY and no Discord server of their own): the live post lands on their channel and goes when the stream ends', async () => {
+  const own = await guild.channels.create({ name: 'streamik' });
+  const p = {
+    id: 's1',
+    name: 'Streamik',
+    kind: 'streamer',
+    // What partners.js keeps for a streamer without a server: our channel and its card, nothing about an invite.
+    discord: { invite: null, code: null, guildId: null, guildName: null, guildIcon: null, memberCount: null, channelId: own.id, messageId: '1', look: 2 },
+    minecraft: null,
+    streamer: streamers.carry(null, { twitch: 'streamik', youtube: null, kick: 'streamik', tiktok: null }).streamer,
+  };
+  // Next to a partner with the add-on: each one's post goes to its own channel.
+  const addOn = partner({ twitch: 'krainalive', youtube: null, kick: null, tiktok: null });
+  db.guild(guild.id).partners.push(p);
+  live.twitch.add('streamik');
+  assert.deepEqual(await streamers.round(guild), { started: 1, ended: 0 });
+  assert.equal(channel.messageList.length, 0, 'nothing on the partner\'s channel');
+  assert.equal(own.messageList.length, 1, 'on the streamer\'s own channel');
+  assert.match(textOf(own.messageList[0].body), /^## 🔴 Streamik jest teraz na żywo na Twitchu!\n> \*\*Budujemy zamek!\*\*\n-# 🎮 Minecraft/);
+  assert.ok(JSON.stringify(own.messageList[0].body.components.map((c) => c.toJSON())).includes('"url":"https://www.twitch.tv/streamik"'));
+  assert.deepEqual(p.streamer.live.twitch.channelId, own.id);
+  assert.deepEqual(streamers.liveNow(p.streamer), ['twitch']);
+  assert.deepEqual(streamers.liveNow(addOn.streamer), []);
+  // Both go live elsewhere too: one more post each, on the right channels.
+  live.kick.add('streamik');
+  live.twitch.add('krainalive');
+  assert.deepEqual(await streamers.round(guild), { started: 2, ended: 0 });
+  assert.deepEqual([own.messageList.length, channel.messageList.length], [2, 1]);
+  // The streams end: after two rounds without them the streamer's channel is clean again.
+  live.twitch.clear();
+  live.kick.clear();
+  await streamers.round(guild);
+  assert.deepEqual(await streamers.round(guild), { started: 0, ended: 3 });
+  assert.deepEqual([own.messageList.length, channel.messageList.length], [0, 0]);
+  assert.deepEqual(p.streamer.live, {});
+});
+
 test('YouTube: the @handle is turned into the channel id once; a live among the newest videos is posted with its own link', async () => {
   const p = partner({ twitch: null, youtube: '@krainalive', kick: null, tiktok: null });
   live.youtube.add(YT_ID);

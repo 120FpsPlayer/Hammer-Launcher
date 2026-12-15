@@ -16,8 +16,9 @@
  *   pomoc          /pomoc          frequent questions, where to get help
  *   kontakt        /kontakt        the contact form
  *   hammershop     /hammershop     HammerShop, the co-creator (Hammer Launcher's own site only)
- *   partnerzy      /partnerzy      the servers we have a partnership with – from the admin panel's „Partnerstwa” tab
- *                                  (Hammer Launcher's own site only; the cards are drawn here, see `partnerCards`)
+ *   partnerzy      /partnerzy      the servers we have a partnership with, and under them our streamers – from the
+ *                                  admin panel's „Partnerstwa” tab (Hammer Launcher's own site only; the cards are
+ *                                  drawn here, see `partnerCards`)
  *   status         /status         „Status usług”: do Microsoft's sign-in, Mojang's downloads and Java, Modrinth and
  *                                  Fabric work now, 7 days of history, recent outages (Hammer Launcher's own site only –
  *                                  the checks run there, src/web/status.js; launcher.js draws it from GET /api/status)
@@ -300,7 +301,8 @@ function launchStrip(launch = config.launch, now = Date.now()) {
   return `<p class="launch" id="launch" ${data}><span class="launch-ico" aria-hidden="true">🚀</span><span class="launch-text">Oficjalny start: <b><time datetime="${iso}">${state.label}</time></b></span><span class="launch-when">${state.when}</span></p>`;
 }
 
-// ── „Partnerzy”: one card per partner (src/features/partners.js publicList) – plain HTML, no inline style (the CSP) ──
+// ── „Partnerzy”: one card per partner, then the section „Streamerzy” with one card per streamer (src/features/partners.js
+// publicList, the kind „streamer”) – plain HTML, no inline style (the CSP) ──
 const PLACE = '\u0000partners\u0000'; // where the cards go – put in last, after the page's own replacements
 const PLAYER_PLACE = '\u0000player\u0000'; // the same for a public profile's card (src/web/profiles.js playerPage)
 
@@ -316,10 +318,16 @@ const people = (n) => `${require('../lib/intl').numberFormat('pl-PL').format(n)}
  */
 const long = (text) => String(text).length > 280 || String(text).split('\n').length > 5;
 
-/** The cards, or – before the first partnership – a friendly word about how to become one. */
 const STREAM_ICONS = { twitch: 'i-twitch', youtube: 'i-youtube', kick: 'i-kick', tiktok: 'i-tiktok' };
 const STREAM_ON = { twitch: 'na Twitchu', youtube: 'na YouTubie', kick: 'na Kicku', tiktok: 'na TikToku' };
+/** A streamer of their own (the kind) – shown in the section „Streamerzy”, not among the partner servers. */
+const ownStreamer = (p) => p.kind === 'streamer';
 
+/**
+ * The cards, or – before the first partnership – a friendly word about how to become one. The partners first; the
+ * streamers under them in a section of their own, with the same card (their streams come first on it, and the names
+ * are one heading level down – the section has the <h2>).
+ */
 function partnerCards(list = []) {
   if (!list.length) {
     return [
@@ -331,13 +339,16 @@ function partnerCards(list = []) {
       '</div>',
     ].join('');
   }
-  const cards = list.map((p) => {
+  const card = (p) => {
+    const own = ownStreamer(p);
+    const h = own ? 'h3' : 'h2';
     const image = picture(p.image);
     const logo = image
       ? `<img class="partner-logo" src="${esc(image)}" alt="" width="64" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
       : `<span class="partner-logo none" aria-hidden="true">${esc(Array.from(p.name)[0]?.toUpperCase() ?? '?')}</span>`;
     const streams = (p.streams ?? []).filter((s) => STREAM_ICONS[s.platform] && https(s.url));
-    const kinds = [p.invite ? '<span class="pill">Discord</span>' : '', p.address ? '<span class="pill gold">Minecraft</span>' : '', streams.length ? '<span class="pill stream">Streamer</span>' : ''].join('');
+    const pills = { discord: p.invite ? '<span class="pill">Discord</span>' : '', minecraft: p.address ? '<span class="pill gold">Minecraft</span>' : '', stream: own || streams.length ? '<span class="pill stream">Streamer</span>' : '' };
+    const kinds = (own ? [pills.stream, pills.discord, pills.minecraft] : [pills.discord, pills.minecraft, pills.stream]).join('');
     const join = https(p.invite)
       ? `<a class="btn primary small" href="${esc(https(p.invite))}" target="_blank" rel="noopener nofollow"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg>Dołącz na Discorda</a>${p.members ? `<span class="partner-members">${esc(people(p.members))} na serwerze</span>` : ''}`
       : '';
@@ -352,9 +363,24 @@ function partnerCards(list = []) {
           .map((s) => `<a class="btn small partner-stream st-${s.platform}${s.live ? ' on-air' : ''}" href="${esc(https(s.url))}" target="_blank" rel="noopener nofollow"${s.live ? ` aria-label="${esc(s.label)} – teraz na żywo"` : ''}><svg class="ico" aria-hidden="true"><use href="#${STREAM_ICONS[s.platform]}"/></svg>${esc(s.label)}${s.live ? '<span class="partner-live">na żywo</span>' : ''}</a>`)
           .join('')}</div></div>`
       : '';
-    return `<article class="partner-card reveal${live.length ? ' is-live' : ''}"><div class="partner-head">${logo}<div class="partner-title"><h2>${esc(p.name)}</h2><p class="partner-kinds">${kinds}</p></div></div><p class="partner-desc${long(p.description) ? ' long' : ''}">${require('../lib/discordMarkdown').toHtml(p.description)}</p>${long(p.description) ? '<button type="button" class="partner-more" aria-expanded="false" hidden>Pokaż cały opis</button>' : ''}${join ? `<div class="partner-join">${join}</div>` : ''}${watch}${ip}</article>`;
-  });
-  return `<div class="partners">${cards.join('')}</div><p class="partners-apply reveal">Prowadzisz serwer albo streamujesz i&nbsp;chcesz zostać naszym partnerem? <a href="${BASE}/kontakt">Napisz do nas</a> – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`;
+    const server = join ? `<div class="partner-join">${join}</div>` : '';
+    return `<article class="partner-card reveal${own ? ' is-streamer' : ''}${live.length ? ' is-live' : ''}"><div class="partner-head">${logo}<div class="partner-title"><${h}>${esc(p.name)}</${h}><p class="partner-kinds">${kinds}</p></div></div><p class="partner-desc${long(p.description) ? ' long' : ''}">${require('../lib/discordMarkdown').toHtml(p.description)}</p>${long(p.description) ? '<button type="button" class="partner-more" aria-expanded="false" hidden>Pokaż cały opis</button>' : ''}${own ? `${watch}${server}` : `${server}${watch}`}${ip}</article>`;
+  };
+  const partners = list.filter((p) => !ownStreamer(p));
+  const streamers = list.filter(ownStreamer);
+  const onAir = streamers.filter((p) => (p.streams ?? []).some((s) => s.live)).length;
+  const parts = [];
+  if (partners.length) parts.push(`<div class="partners">${partners.map(card).join('')}</div>`);
+  if (streamers.length) {
+    const eyebrow = onAir
+      ? `<p class="eyebrow stream on-air"><span class="live-dot" aria-hidden="true"></span>Teraz na żywo: ${onAir}</p>`
+      : '<p class="eyebrow stream"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>Streamy</p>';
+    parts.push(
+      `<div class="sec-head partners-sec reveal" id="streamerzy">${eyebrow}<h2>Streamerzy</h2><p class="sub">Streamerzy, którzy grają z&nbsp;Hammer Launcherem. Wpadnij na ich kanały – a&nbsp;gdy ktoś jest właśnie na żywo, jego karta świeci na czerwono.</p></div>`,
+      `<div class="partners">${streamers.map(card).join('')}</div>`,
+    );
+  }
+  return `${parts.join('')}<p class="partners-apply reveal">Prowadzisz serwer albo streamujesz i&nbsp;chcesz zostać naszym partnerem? <a href="${BASE}/kontakt">Napisz do nas</a> – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`;
 }
 
 /**

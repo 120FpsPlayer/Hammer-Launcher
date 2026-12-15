@@ -24,8 +24,9 @@ const ROLES = [
   // The people behind our partner servers – handed out by the team. No permissions of its own (a member like everyone
   // else), only listed above 💎 Hammer+; src/features/partnerrole.js makes it when the bot starts.
   { key: 'partner', name: '🤝 Partner', color: 0x4ade80, perms: 'none', hoist: true, icon: '🤝' },
-  // Partners who stream (the 🎥 Streamer add-on of a partnership, src/features/streamers.js) – handed out by the team,
-  // no permissions of its own; listed right under 🤝 Partner. src/features/partnerrole.js makes it when the bot starts.
+  // Our streamers (the 🎥 STREAMERZY category) and partners who stream (the 🎥 Streamer add-on of a partnership,
+  // src/features/streamers.js) – handed out by the team, no permissions of its own; listed right under 🤝 Partner.
+  // src/features/partnerrole.js makes it when the bot starts.
   { key: 'streamer', name: '🎥 Streamer', color: 0x9146ff, perms: 'none', hoist: true, icon: '🎥' },
   // Given and taken by the bot while someone's Hammer+ runs (src/features/plusrole.js) – nobody hands it out by hand.
   { key: 'hammerPlus', name: '💎 Hammer+', color: 0xffd166, perms: 'none', hoist: true, icon: '💎' },
@@ -108,6 +109,18 @@ const CATEGORIES = [
     profile: 'public',
     channels: [
       text('partnerships', '📋 współpraca', { profile: 'readonly', posters: ['support'], topic: 'Nasi partnerzy – i jak zostać jednym z nich.', post: 'partnerships' }),
+    ],
+  },
+  {
+    // Streamers from the same tab (the kind „Streamer”, src/features/partners.js): each streamer gets a read-only
+    // channel here, made by the bot (not part of this layout – /build only:update never removes them), with their
+    // stream channels, their own Discord and Minecraft server when they have them, and a „🔴 na żywo” post while they
+    // stream (src/features/streamers.js). Members read; the team and the bot post. Right after the partners' category.
+    key: 'catStreamers',
+    name: '🎥 STREAMERZY',
+    profile: 'public',
+    channels: [
+      text('streamers', '🎬 o-streamerach', { profile: 'readonly', posters: ['support'], topic: 'Nasi streamerzy – i jak zostać jednym z nich.', post: 'streamers' }),
     ],
   },
   {

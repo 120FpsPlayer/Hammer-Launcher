@@ -592,7 +592,7 @@ html[data-part="launcher"] #launcher, html[data-part="hammer-client"] #hammer-cl
 .partner-logo { flex: none; width: 64px; height: 64px; border-radius: 16px; object-fit: cover; background: #0f0b08; border: 1px solid var(--line-2); }
 .partner-logo.none { display: grid; place-items: center; font-size: 26px; font-weight: 800; color: var(--orange-soft); background: linear-gradient(135deg, rgba(255, 184, 92, .2), rgba(255, 122, 26, .06)); }
 .partner-title { display: grid; gap: 6px; min-width: 0; }
-.section .partner-title h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.section .partner-title h2, .partner-title h3 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .partner-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
 .partner-desc { color: var(--soft); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-line; }
 /* the description's Discord markdown (src/lib/discordMarkdown.js toHtml) */
@@ -631,6 +631,15 @@ html[data-part="launcher"] #launcher, html[data-part="hammer-client"] #hammer-cl
 .live-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 0 0 rgba(255, 59, 59, .6); animation: live-pulse 1.6s ease-out infinite; }
 @keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 59, .6); } 70% { box-shadow: 0 0 0 8px rgba(255, 59, 59, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 59, 59, 0); } }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+/* „Streamerzy”: the section under the partners – the same cards, a head of its own (purple like the 🎥 Streamer pill) */
+.partners-sec { margin-top: clamp(24px, 3.2vw, 44px); margin-bottom: 4px; scroll-margin-top: 90px; }
+.partners-sec:first-child { margin-top: 0; }
+.eyebrow.stream { color: #cdb8ff; border-color: rgba(145, 70, 255, .45); background: rgba(145, 70, 255, .1); }
+.eyebrow.stream.on-air { color: #ff9b8f; border-color: rgba(255, 70, 70, .5); background: rgba(255, 70, 70, .1); }
+.partner-card.is-streamer { background: linear-gradient(180deg, #17110d, #120d0a) padding-box, linear-gradient(160deg, rgba(145, 70, 255, .5), rgba(255, 154, 60, .16) 45%, rgba(255, 255, 255, .07)) border-box; border-color: transparent; }
+.partner-card.is-streamer:hover { border-color: rgba(169, 112, 255, .45); }
+.partner-card.is-streamer.is-live { border-color: rgba(255, 70, 70, .45); }
+.partner-card.is-streamer .partner-logo.none { color: #cdb8ff; background: linear-gradient(135deg, rgba(145, 70, 255, .26), rgba(255, 122, 26, .08)); }
 .partners-apply { text-align: center; color: var(--muted); font-size: 14px; }
 .partners-apply a { font-weight: 700; }
 

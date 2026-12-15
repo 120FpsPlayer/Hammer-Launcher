@@ -847,13 +847,28 @@
   });
 
   // ── Partnerstwa (the launcher's site only): a partner's Discord server gets a channel under 🤝 PARTNERSTWA, its
-  // Minecraft server goes to the launcher's „Polecane serwery”. A logo goes up as soon as it is chosen (checked by the
-  // server) and waits there under a token the form sends with the partner. ──
+  // Minecraft server goes to the launcher's „Polecane serwery”. The kind „Streamer” gets a channel under 🎥 STREAMERZY:
+  // the stream channels are the required part, the Discord server and the Minecraft server optional. A logo goes up as
+  // soon as it is chosen (checked by the server) and waits there under a token the form sends with the partner. ──
   (function () {
     if (!$('tab-partnerstwa')) return;
     var LOGO_MAX = 2 * 1024 * 1024;
     var LOGO_HINT = $('partner-logo-hint').textContent;
-    var KIND_PILL = { discord: 'kind-discord', minecraft: 'kind-minecraft', both: 'kind-both' };
+    var KIND_PILL = { discord: 'kind-discord', minecraft: 'kind-minecraft', both: 'kind-both', streamer: 'kind-streamer' };
+    // What the form says for a partner (the page's own words) and for a streamer – the same fields, other labels.
+    var LABELS = ['name-label', 'discord-legend', 'invite-label', 'invite-hint', 'streams-legend', 'streams-hint', 'minecraft-legend', 'address-label', 'tags-hint', 'announce-label'];
+    var TEXT = { partner: { title: 'Nowe partnerstwo', save: 'Dodaj partnera', name: 'np. Kraina Craftu', description: $('partner-description').placeholder }, streamer: { title: 'Nowy streamer', save: 'Dodaj streamera', name: 'np. Streamik', description: 'Kim jest streamer, w co gra i kiedy streamuje. Możesz pisać w kilku linijkach.' } };
+    LABELS.forEach(function (id) { TEXT.partner[id] = $('partner-' + id).textContent; });
+    TEXT.streamer['name-label'] = 'Nazwa streamera';
+    TEXT.streamer['discord-legend'] = 'Discord streamera (opcjonalnie)';
+    TEXT.streamer['invite-label'] = 'Link zaproszenia na jego serwer (opcjonalnie)';
+    TEXT.streamer['invite-hint'] = 'Tylko gdy streamer ma własny serwer Discord – zaproszenie bez terminu ważności („Wygasa po: Nigdy”). Puste pole: kanał i karta powstaną i tak, bez przycisku „Dołącz do serwera”.';
+    TEXT.streamer['streams-legend'] = '🎥 Kanały streamera (przynajmniej jeden)';
+    TEXT.streamer['streams-hint'] = 'Wpisz tylko te, które streamer ma – wystarczy jeden. Każdy będzie przyciskiem na jego karcie i na stronie, a gdy zacznie stream, bot da znać na jego kanale w 🎥 STREAMERZY.';
+    TEXT.streamer['minecraft-legend'] = 'Serwer Minecraft streamera (opcjonalnie)';
+    TEXT.streamer['address-label'] = 'Adres serwera (opcjonalnie)';
+    TEXT.streamer['tags-hint'] = 'Do 5 – tag „streamer” bot dodaje sam.';
+    TEXT.streamer['announce-label'] = 'Ogłoś nowego streamera na #📢 ogłoszenia (bez pingu)';
     // logo: 'keep' (the partner's own, or none), 'new' (upload holds the token), 'remove' (take the saved one off)
     var part = { list: [], info: null, editing: null, logo: 'keep', upload: null, uploading: false, saved: null };
     var kind = function () { var c = document.querySelector('input[name="partner-kind"]:checked'); return c ? c.value : 'discord'; };
@@ -864,9 +879,19 @@
     var STREAMS = ['twitch', 'youtube', 'kick', 'tiktok'];
     function blocks() {
       var k = kind();
+      var own = k === 'streamer';
       $('partner-discord').hidden = k === 'minecraft';
       $('partner-minecraft').hidden = k === 'discord';
-      $('partner-streams').hidden = k === 'minecraft' || !$('partner-streamer').checked;
+      $('partner-streamer-row').hidden = own; // the add-on's tick is for partner servers – a streamer needs none
+      $('partner-streams').hidden = !own && (k === 'minecraft' || !$('partner-streamer').checked);
+      // A streamer's channels are the required part and come first; as an add-on they stay under the Discord block.
+      var before = own ? $('partner-discord') : $('partner-minecraft');
+      if ($('partner-streams').nextElementSibling !== before) $('partner-form').insertBefore($('partner-streams'), before);
+      var t = own ? TEXT.streamer : TEXT.partner;
+      LABELS.forEach(function (id) { $('partner-' + id).textContent = t[id]; });
+      $('partner-name').placeholder = t.name;
+      $('partner-description').placeholder = t.description;
+      if (!part.editing) { $('partner-form-title').textContent = t.title; $('partner-save').textContent = t.save; }
     }
     /** Under the streamer's fields: which platforms the bot follows by itself, and what .env still needs. */
     function streamStatus() {
@@ -921,7 +946,7 @@
       $('partner-name').value = p.name;
       $('partner-description').value = p.description;
       $('partner-icon').value = p.icon || '';
-      $('partner-invite').value = p.discord ? p.discord.invite : '';
+      $('partner-invite').value = (p.discord && p.discord.invite) || ''; // (a streamer's channel without a server of their own has none)
       var mc = p.minecraft || {};
       $('partner-address').value = mc.address || '';
       $('partner-mc').value = mc.mc || '';
@@ -999,14 +1024,17 @@
       part.list.forEach(function (p) {
         var logo = p.image ? el('img', { class: 'partner-thumb', src: p.image, alt: '', referrerpolicy: 'no-referrer' }) : el('span', { class: 'partner-thumb none', text: (p.name[0] || '?').toUpperCase() });
         var links = [];
+        var own = p.kind === 'streamer';
         if (p.discord) {
-          links.push(p.discord.channel ? el('a', { class: 'btn small', href: p.discord.channel.url, target: '_blank', rel: 'noopener', text: '#' + p.discord.channel.name }) : el('span', { class: 'pill warn', title: 'Ktoś usunął kanał na Discordzie – kliknij „Edytuj” i „Zapisz zmiany”, a bot zrobi go od nowa.', text: 'kanał usunięty' }));
-          links.push(el('a', { class: 'small', href: p.discord.invite, target: '_blank', rel: 'noopener', text: p.discord.invite.replace(/^https:\/\//, '') }));
+          // Our channel – and the category it sits in (🤝 PARTNERSTWA or 🎥 STREAMERZY); the invite only when they have a server.
+          links.push(p.discord.channel ? el('a', { class: 'btn small', href: p.discord.channel.url, target: '_blank', rel: 'noopener', title: p.discord.channel.category ? 'Kanał w kategorii ' + p.discord.channel.category : '', text: '#' + p.discord.channel.name }) : el('span', { class: 'pill warn', title: 'Ktoś usunął kanał na Discordzie – kliknij „Edytuj” i „Zapisz zmiany”, a bot zrobi go od nowa.', text: 'kanał usunięty' }));
+          if (p.discord.channel && p.discord.channel.category) links.push(el('span', { class: 'muted small partner-where', text: 'w ' + p.discord.channel.category }));
+          if (p.discord.invite) links.push(el('a', { class: 'small', href: p.discord.invite, target: '_blank', rel: 'noopener', text: p.discord.invite.replace(/^https:\/\//, '') }));
         }
         if (p.streamer) {
           (p.streamer.links || []).forEach(function (l) {
             var on = (p.streamer.live || []).indexOf(l.platform) !== -1;
-            links.push(el('a', { class: 'small' + (on ? ' partner-live' : ''), href: l.url, target: '_blank', rel: 'noopener', title: on ? 'Teraz na żywo – post jest na kanale partnera' : '', text: (on ? '🔴 ' : '') + l.label }));
+            links.push(el('a', { class: 'small' + (on ? ' partner-live' : ''), href: l.url, target: '_blank', rel: 'noopener', title: on ? 'Teraz na żywo – post jest na kanale ' + (own ? 'streamera' : 'partnera') : '', text: (on ? '🔴 ' : '') + l.label }));
           });
         }
         if (p.minecraft) {
@@ -1020,22 +1048,27 @@
           links.length ? el('div', { class: 'row partner-links' }, links) : null,
           el('div', { class: 'row' }, [
             el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { edit(p); draw(); } }),
-            el('button', { class: 'btn small danger', type: 'button', text: 'Zakończ', onclick: function () { askDelete(p); } }),
+            el('button', { class: 'btn small danger', type: 'button', text: own ? 'Usuń' : 'Zakończ', onclick: function () { askDelete(p); } }),
           ]),
         ]));
       });
-      if (!part.list.length) box.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze partnerów. Dodaj pierwszego w formularzu „Nowe partnerstwo” – do tego czasu strona „Partnerzy” zachęca do współpracy.' }));
+      if (!part.list.length) box.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze partnerów ani streamerów. Dodaj pierwszego w formularzu obok (streamera – rodzaj „Streamer”) – do tego czasu strona „Partnerzy” zachęca do współpracy.' }));
+      // The two lists are counted apart: each has its own category on Discord (50 channels).
       var info = part.info || {};
-      $('partner-count').textContent = info.max ? part.list.length + ' z ' + info.max : '';
+      var st = info.streamers || {};
+      var owns = part.list.filter(function (p) { return p.kind === 'streamer'; }).length;
+      $('partner-count').textContent = info.max ? (part.list.length - owns) + ' z ' + info.max + ' partnerów' + (st.max ? ' · ' + owns + ' z ' + st.max + ' streamerów' : '') : '';
     }
 
     /** „Zakończ”: what goes, and the goodbye on #📢 ogłoszenia (ticked by default). */
     function askDelete(p) {
       var dialog = $('partner-delete');
+      var own = p.kind === 'streamer';
       var what = [];
       if (p.discord) what.push(p.discord.channel ? 'kanał #' + p.discord.channel.name + ' z Discorda' : 'jego kanał z Discorda (jeśli jeszcze jest)');
       if (p.minecraft) what.push('serwer ' + p.minecraft.address + ' z polecanych w launcherze');
-      $('partner-delete-title').textContent = 'Zakończyć partnerstwo z ' + p.name + '?';
+      $('partner-delete-title').textContent = own ? 'Usunąć streamera ' + p.name + '?' : 'Zakończyć partnerstwo z ' + p.name + '?';
+      $('partner-delete-yes').textContent = own ? 'Usuń streamera' : 'Zakończ partnerstwo';
       $('partner-delete-text').textContent = 'Bot usunie ' + (what.length ? what.join(' i ') + ', ' : '') + 'kartę ze strony „Partnerzy”' + (p.logo ? ' i logo' : '') + '. Tego nie da się cofnąć.';
       var announce = $('partner-delete-announce');
       var canAnnounce = Boolean(part.info && part.info.announcements);
@@ -1051,8 +1084,9 @@
         api('DELETE', 'partners/' + encodeURIComponent(p.id) + '?announce=' + (announce.checked ? '1' : '0')).then(function (r) {
           dialog.close();
           if (part.editing === p.id) reset();
-          if (r.announced && !r.announced.ok) toast('Partnerstwo zakończone, ale ogłoszenie nie wyszło: ' + r.announced.error, true);
-          else toast(r.announced ? 'Partnerstwo zakończone – pożegnanie jest na #ogłoszenia.' : 'Partnerstwo zakończone.');
+          var done = own ? 'Streamer usunięty' : 'Partnerstwo zakończone';
+          if (r.announced && !r.announced.ok) toast(done + ', ale ogłoszenie nie wyszło: ' + r.announced.error, true);
+          else toast(r.announced ? done + ' – pożegnanie jest na #ogłoszenia.' : done + '.');
           return loaders.partnerstwa();
         }).catch(function (err) {
           $('partner-delete-error').textContent = err.message;
@@ -1068,8 +1102,10 @@
         part.list = r.partners;
         part.info = r.info;
         var info = r.info || {};
-        var problem = !info.built ? 'Bot nie widzi jeszcze zbudowanego serwera Discord – partnerów dodasz, gdy będzie połączony (serwer buduje komenda /zbuduj).'
-          : !info.category ? 'Na Discordzie nie ma jeszcze kategorii 🤝 PARTNERSTWA – bot zrobi ją sam przy pierwszym partnerze z Discordem (albo dodaj ją komendą /zbuduj tylko:update).' : '';
+        var missing = [];
+        if (!info.category) missing.push('Na Discordzie nie ma jeszcze kategorii 🤝 PARTNERSTWA – bot zrobi ją sam przy pierwszym partnerze z Discordem (albo dodaj ją komendą /zbuduj tylko:update).');
+        if (info.streamers && !info.streamers.category) missing.push('Na Discordzie nie ma jeszcze kategorii 🎥 STREAMERZY – bot zrobi ją sam przy pierwszym streamerze (albo dodaj ją komendą /zbuduj tylko:update – wtedy od razu z kanałem 🎬 o-streamerach).');
+        var problem = !info.built ? 'Bot nie widzi jeszcze zbudowanego serwera Discord – partnerów dodasz, gdy będzie połączony (serwer buduje komenda /zbuduj).' : missing.join(' ');
         $('partner-setup').textContent = problem;
         $('partner-setup').hidden = !problem;
         var announce = $('partner-announce');
@@ -1084,17 +1120,21 @@
     $('partner-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var k = kind();
+      var own = k === 'streamer'; // a streamer of their own: the channels required, Discord and Minecraft only when filled in
       var discord = k !== 'minecraft';
       var minecraft = k !== 'discord';
-      var streamer = discord && $('partner-streamer').checked;
+      var streamer = own || (discord && $('partner-streamer').checked);
       var f = { name: v('partner-name'), kind: k, description: v('partner-description'), icon: v('partner-icon'), invite: discord ? v('partner-invite') : '', address: minecraft ? v('partner-address') : '', mc: minecraft ? v('partner-mc') : '', mcTo: minecraft ? v('partner-mc-to') : '', loader: minecraft ? $('partner-loader').value : '', tags: minecraft ? v('partner-tags') : '', pack: minecraft ? v('partner-pack') : '', streamer: streamer };
       STREAMS.forEach(function (key) { f[key] = streamer ? v('partner-' + key) : ''; });
-      var wrong = !f.name ? ['Wpisz nazwę partnera.', 'partner-name'] : !f.description ? ['Napisz kilka słów o partnerze – opis pokaże się na karcie.', 'partner-description']
+      var noChannel = streamer && !STREAMS.some(function (key) { return f[key]; }) ? ['Wpisz przynajmniej jeden kanał streamera: Twitch, YouTube, Kick albo TikTok.', 'partner-twitch'] : null;
+      var wrong = !f.name ? ['Wpisz nazwę ' + (own ? 'streamera' : 'partnera') + '.', 'partner-name'] : !f.description ? ['Napisz kilka słów o ' + (own ? 'streamerze' : 'partnerze') + ' – opis pokaże się na karcie.', 'partner-description']
         : f.icon && !/^https:\/\//i.test(f.icon) ? ['Ikona musi być adresem obrazka zaczynającym się od https://', 'partner-icon']
-          : discord && !f.invite ? ['Wklej link zaproszenia na serwer Discord partnera, np. https://discord.gg/abc123.', 'partner-invite']
-            : minecraft && !f.address ? ['Wpisz adres serwera Minecraft partnera, np. mc.partner.pl.', 'partner-address']
-              : minecraft && f.mcTo && !f.mc ? ['Wpisz też wersję „od”, np. od 1.21.4 do 26.3. Gdy serwer ma jedną wersję, wpisz ją tylko w „od”.', 'partner-mc']
-                : streamer && !STREAMS.some(function (key) { return f[key]; }) ? ['Wpisz przynajmniej jeden kanał streamera: Twitch, YouTube, Kick albo TikTok.', 'partner-twitch'] : null;
+          : own && noChannel ? noChannel
+            : discord && !own && !f.invite ? ['Wklej link zaproszenia na serwer Discord partnera, np. https://discord.gg/abc123.', 'partner-invite']
+              : minecraft && !own && !f.address ? ['Wpisz adres serwera Minecraft partnera, np. mc.partner.pl.', 'partner-address']
+                : own && !f.address && (f.mc || f.mcTo || f.loader || f.tags || f.pack) ? ['Wpisz adres serwera Minecraft streamera – albo wyczyść pozostałe pola serwera, jeśli streamer nie ma własnego.', 'partner-address']
+                  : minecraft && f.mcTo && !f.mc ? ['Wpisz też wersję „od”, np. od 1.21.4 do 26.3. Gdy serwer ma jedną wersję, wpisz ją tylko w „od”.', 'partner-mc']
+                    : noChannel;
       if (wrong) { partError(wrong[0]); $(wrong[1]).focus(); return; }
       if (part.uploading) return;
       partError('');
@@ -1107,9 +1147,10 @@
       $('partner-save').textContent = editing ? 'Zapisuję…' : 'Dodaję…';
       busy(event.target, editing ? api('PUT', 'partners/' + encodeURIComponent(editing), f) : api('POST', 'partners', f)).then(function (r) {
         var news = r.announced;
-        toast(editing ? 'Zapisano – Discord, launcher i strona są już zmienione.' : news && news.ok ? 'Partner dodany i ogłoszony na Discordzie.' : 'Partner dodany.');
+        var who = own ? 'Streamer' : 'Partner';
+        toast(editing ? 'Zapisano – Discord, launcher i strona są już zmienione.' : news && news.ok ? who + ' dodany i ogłoszony na Discordzie.' : who + ' dodany.');
         reset();
-        var notes = [r.warning, news && !news.ok ? 'Partner jest zapisany, ale ogłoszenie nie wyszło: ' + news.error : ''].filter(Boolean).join(' ');
+        var notes = [r.warning, news && !news.ok ? who + ' jest zapisany, ale ogłoszenie nie wyszło: ' + news.error : ''].filter(Boolean).join(' ');
         partWarning(notes);
         return loaders.partnerstwa();
       }, function (err) {

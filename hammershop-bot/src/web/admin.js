@@ -39,14 +39,16 @@
  *   POST   announcements         { title, text, kind, image?, buttonLabel?, buttonUrl?, ping, banner?, confirmEveryone? }
  *                                → the card on #📢 ogłoszenia: { item, url } (ping 'everyone': owner only)
  *   DELETE announcements/<id>    takes it off Discord (the history keeps it, marked as deleted)
- *   GET    partners              → „Partnerstwa” (Hammer Launcher's site): { partners (newest first), info }
+ *   GET    partners              → „Partnerstwa” (Hammer Launcher's site): { partners (newest first – streamers are
+ *                                among them, kind 'streamer'), info (both categories, both counts) }
  *   PUT    partners/logo         the request body is the logo (PNG / JPG / WebP / GIF, ≤ 2 MB – checked by its bytes and
  *                                its size in pixels) → { upload (a token for the form), type, width, height, size }
  *   POST   partners              { name, kind, description, icon?, invite?, address?, mc?, mcTo? (a range: from–to),
  *                                loader?, pack?, tags?, streamer? (the add-on, with Discord), twitch?, youtube?, kick?,
  *                                tiktok?, logo?, announce? } → { partner, warning, announced } – the channel, the card,
  *                                the featured server (src/features/partners.js, streamers.js); announce: a card on
- *                                #📢 ogłoszenia, no ping
+ *                                #📢 ogłoszenia, no ping. kind 'streamer': a channel under 🎥 STREAMERZY – at least one
+ *                                of twitch / youtube / kick / tiktok, the invite and the Minecraft fields optional
  *   PUT    partners/<id>         the same fields (logo: a new token, null to take it off, left out to keep it)
  *   DELETE partners/<id>[?announce=1]  ends it: the channel, the featured server, the logo; announce – a goodbye card
  *   GET    pings                 (owner) → „Powiadomienia” (src/features/pingsdm.js): { roles, channels, job }
@@ -1016,7 +1018,8 @@ async function api(req, res, url, h) {
     }
   }
 
-  // ── „Partnerstwa” (Hammer Launcher's site): a Discord channel, a featured server in the launcher, or both ──
+  // ── „Partnerstwa” (Hammer Launcher's site): a Discord channel, a featured server in the launcher, or both – and
+  // streamers (kind 'streamer': a channel in their own category); the log lines say which of the two it is ──
   if (head === 'partners') {
     if (!profile.launcher) return h.fail(res, 404, 'Nie znaleziono');
     if (h.limited(req, 'partners', 20)) return h.fail(res, 429, 'Za dużo zmian naraz – odczekaj minutę.');
@@ -1040,7 +1043,7 @@ async function api(req, res, url, h) {
       const { partner, warning } = await h.partners.add(fields(b), user.id, logoOf(b.logo) ?? undefined);
       const news = b.announce === true ? await announced(partner, 'start') : null;
       const row = partnerRow(h.partners.row(partner));
-      await log(`🤝 Nowe partnerstwo: **${plainName(row.name)}** (${row.kindLabel})${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
+      await log(`${row.kind === 'streamer' ? `🎥 Nowy streamer: **${plainName(row.name)}**` : `🤝 Nowe partnerstwo: **${plainName(row.name)}** (${row.kindLabel})`}${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
       return h.send(res, 200, { partner: row, warning, announced: news });
     }
     if (!arg || arg.includes('/')) return h.fail(res, 404, 'Nie znaleziono');
@@ -1048,7 +1051,7 @@ async function api(req, res, url, h) {
       const b = Object(body);
       const { partner, warning } = await h.partners.update(arg, fields(b), user.id, logoOf(b.logo));
       const row = partnerRow(h.partners.row(partner));
-      await log(`🤝 Zmieniono partnerstwo: **${plainName(row.name)}** (${row.kindLabel})`);
+      await log(row.kind === 'streamer' ? `🎥 Zmieniono streamera: **${plainName(row.name)}**` : `🤝 Zmieniono partnerstwo: **${plainName(row.name)}** (${row.kindLabel})`);
       return h.send(res, 200, { partner: row, warning });
     }
     if (method === 'DELETE') {
@@ -1058,7 +1061,7 @@ async function api(req, res, url, h) {
       if (!partner) return h.fail(res, 404, 'Nie ma takiego partnera – może ktoś go właśnie usunął. Odśwież stronę.');
       const news = url.searchParams.get('announce') === '1' ? await announced(partner, 'end') : null;
       h.partners.dropLogo(partner.logo);
-      await log(`🤝 Zakończono partnerstwo z **${plainName(partner.name)}**${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
+      await log(`${partner.kind === 'streamer' ? `🎥 Usunięto streamera **${plainName(partner.name)}**` : `🤝 Zakończono partnerstwo z **${plainName(partner.name)}**`}${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
       return h.send(res, 200, { ok: true, announced: news });
     }
   }

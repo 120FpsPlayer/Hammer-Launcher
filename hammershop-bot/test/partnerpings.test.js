@@ -122,6 +122,53 @@ test('the old ping deleted by hand, or the channel gone: no error; Discord not a
   assert.deepEqual(await pings.round(guild, at('2026-12-14T17:00:00Z')), { pinged: 1, skipped: 0 });
 });
 
+test('a streamer\'s channel (the kind „streamer”, under 🎥 STREAMERZY) gets no partner ping – with or without a server of their own', async () => {
+  const solo = await guild.channels.create({ name: 'streamik' });
+  const ekipa = await guild.channels.create({ name: 'ekipa' });
+  db.guild(guild.id).partners.push(
+    { id: 's1', name: 'Streamik', kind: 'streamer', discord: { invite: null, code: null, guildId: null, guildName: null, guildIcon: null, memberCount: null, channelId: solo.id, messageId: '1' }, streamer: { twitch: 'streamik' } },
+    { id: 's2', name: 'Ekipa', kind: 'streamer', discord: { invite: 'https://discord.gg/ekipa', code: 'ekipa', guildId: '7', guildName: 'Ekipa', guildIcon: null, memberCount: 12, channelId: ekipa.id, messageId: '2' }, streamer: { kick: 'ekipa' } },
+  );
+  assert.deepEqual(await pings.round(guild, at('2026-12-11T17:00:10Z')), { pinged: 2, skipped: 0 }, 'the two partner channels only');
+  assert.deepEqual([kraina.messageList.length, wioska.messageList.length, solo.messageList.length, ekipa.messageList.length], [1, 1, 0, 0]);
+  assert.equal(db.guild(guild.id).partners[3].discord.ping, undefined);
+  // a partner with the 🎥 Streamer add-on is still a partner: pinged like the others
+  db.guild(guild.id).partners[0].streamer = { twitch: 'krainalive' };
+  assert.deepEqual(await pings.round(guild, at('2026-12-12T17:00:00Z')), { pinged: 2, skipped: 0 });
+  assert.deepEqual([kraina.messageList.length, solo.messageList.length, ekipa.messageList.length], [1, 0, 0]);
+});
+
+test('a partner that became a streamer: the ping left on its channel is deleted at the next look – at any hour – and no new one comes', async () => {
+  await pings.round(guild, at('2026-12-11T17:00:00Z'));
+  const p = db.guild(guild.id).partners[0];
+  const card = await kraina.send({ content: 'karta' });
+  assert.equal(kraina.messageList.length, 2);
+  assert.ok(p.discord.ping.messageId);
+  p.kind = 'streamer'; // changed in the panel: the channel moved to 🎥 STREAMERZY
+  // Discord does not answer: the ping and its record stay for the next look
+  const fetch = kraina.messages.fetch;
+  kraina.messages.fetch = async () => Promise.reject(Object.assign(new Error('Service Unavailable'), { status: 503 }));
+  try {
+    assert.deepEqual(await pings.round(guild, at('2026-12-11T19:00:00Z')), { pinged: 0, skipped: 0 });
+    assert.equal(kraina.messageList.length, 2);
+    assert.equal(p.discord.ping.slot, '2026-12-11');
+  } finally {
+    kraina.messages.fetch = fetch;
+  }
+  // a minute later, far from the ping hour: only the card is left
+  assert.deepEqual(await pings.round(guild, at('2026-12-11T19:01:00Z')), { pinged: 0, skipped: 0 });
+  assert.deepEqual(kraina.messageList.map((m) => m.id), [card.id]);
+  assert.equal(p.discord.ping, undefined);
+  // the next day's ping hour: the other partner only
+  assert.deepEqual(await pings.round(guild, at('2026-12-12T17:00:00Z')), { pinged: 1, skipped: 0 });
+  assert.deepEqual(kraina.messageList.map((m) => m.id), [card.id]);
+  assert.equal(wioska.messageList.length, 1);
+  // back to a partner: pinged again like the others
+  p.kind = 'discord';
+  assert.deepEqual(await pings.round(guild, at('2026-12-12T17:05:00Z')), { pinged: 1, skipped: 0 });
+  assert.equal(kraina.messageList.length, 2);
+});
+
 test('no 🤝 Ping partnerski role on the server: no ping at all – never @everyone instead', async () => {
   const build = db.build(guild.id);
   db.setBuild(guild.id, { ...build, roles: {} });

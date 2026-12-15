@@ -24,7 +24,7 @@ const AREAS = [
   [/^🔨/, 'plus'],
   [/^📢|^🗑️ Usunięto ogłoszenie/, 'announcements'],
   [/^✉️|^🗑️ Usunięto wiadomość/, 'messages'],
-  [/^🤝/, 'partners'],
+  [/^🤝|^🎥 (?:Nowy streamer|Zmieniono streamera|Usunięto streamera)/, 'partners'], // (🎥 – a streamer added, changed or removed in the same tab)
   [/^⭐/, 'featured'],
   [/^🖼️|^📊|^⛔|^✅/, 'community'],
   [/^🏆/, 'contests'],

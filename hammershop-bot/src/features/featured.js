@@ -6,7 +6,8 @@
  * (src/web/launcher.js, handed over by src/features/website.js).
  *
  *   db.guild(id).featuredServers = [{ id, name, address, description, tags, icon, mc, loader, pack, addedBy, addedAt, updatedAt? }]
- *     (a partner's Minecraft server – src/features/partners.js – is one of them, with the tag „partner”)
+ *     (a partner's Minecraft server – src/features/partners.js – is one of them, with the tag „partner”; a streamer's
+ *     own server too, with the tag „streamer”)
  *     id – from the name ("hammer-smp") · address – host or host:port, lowercase · tags – up to 6 short words
  *     icon – an https picture or null · mc – "1.21.4" or null · loader – one of LOADERS or null · pack – a Modrinth slug / id or null
  */

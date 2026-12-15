@@ -1172,7 +1172,7 @@
     rows.push(stateRow('Wiadomości ze strony', p.messages ? p.messages + ' nieprzeczytane' : 'wszystko przeczytane', '', 'wiadomosci', p.messages ? 'warn' : ''));
     rows.push(stateRow('Galeria graczy', p.gallery ? p.gallery + ' do sprawdzenia' : 'nic nie czeka', '', 'spolecznosc', p.gallery ? 'warn' : ''));
     if (p.featured !== null && p.featured !== undefined) rows.push(stateRow('Polecane serwery', String(p.featured), '', 'serwery'));
-    if (p.partners !== null && p.partners !== undefined) rows.push(stateRow('Partnerzy', String(p.partners), '', 'partnerstwa'));
+    if (p.partners !== null && p.partners !== undefined) rows.push(stateRow('Partnerzy i streamerzy', String(p.partners), '', 'partnerstwa'));
     $('panel-state').replaceChildren(...rows);
     setCount('count-panel', (p.messages || 0) + (p.gallery || 0));
     renderJournal($('journal'), ((live.activity && live.activity.items) || []).filter((i) => !journalSource || i.source === journalSource));

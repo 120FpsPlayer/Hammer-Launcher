@@ -7,6 +7,10 @@
  * @everyone: only the members who want these pings get them; with no role on the server there is no ping. Before the
  * new ping the one before is deleted: a channel never holds more than one ping and nothing piles up.
  *
+ * Streamers' channels (the kind „streamer”, under 🎥 STREAMERZY) get no ping: their moment is the „🔴 na żywo” post
+ * (src/features/streamers.js). A ping left on a channel that was a partner's and became a streamer's is deleted at the
+ * next look, whatever the hour.
+ *
  * A look every minute: between 18:00 and 18:59 every channel not pinged that day yet gets its ping – so a bot that was
  * restarted around 18:00 (a deploy) catches up, and one that comes up later waits for the next day's 18:00 instead of
  * pinging at odd times. When the old ping cannot be deleted because Discord does not answer, no new one is sent (two
@@ -53,19 +57,38 @@ async function dropPrevious(channel, ping) {
   return old.delete().then(() => true, (err) => gone(err));
 }
 
+const isStreamer = (p) => p.kind === 'streamer';
+
+/**
+ * A partner whose kind was changed to „streamer” keeps its channel (moved to 🎥 STREAMERZY) – the partner ping left on
+ * it goes, and no new one comes. Discord not answering: the ping stays for the next look.
+ */
+async function dropStreamerPings(guild) {
+  let changed = false;
+  for (const p of db.guild(guild.id).partners ?? []) {
+    if (!isStreamer(p) || !p.discord?.ping) continue;
+    const channel = guild.channels.cache.get(p.discord.channelId ?? '');
+    if (channel?.isTextBased?.() && !(await dropPrevious(channel, p.discord.ping))) continue;
+    delete p.discord.ping;
+    changed = true;
+  }
+  if (changed) db.save();
+}
+
 /**
  * One look at the server: in the ping hour (18:xx), pings every partner channel that has no ping of this day yet (the
- * old ping deleted first). → { pinged, skipped }
+ * old ping deleted first) – never a streamer's channel. → { pinged, skipped }
  */
 async function round(guild, now = Date.now()) {
   const result = { pinged: 0, skipped: 0 };
+  await dropStreamerPings(guild);
   const { slot, first } = periodOf(now);
   if (!first) return result;
   const roleId = db.roleId(guild.id, ROLE_KEY);
   if (!roleId || !guild.roles?.cache?.has(roleId)) return { ...result, noRole: true }; // never @everyone instead
   let changed = false;
   for (const p of db.guild(guild.id).partners ?? []) {
-    if (!p.discord?.channelId || p.discord.ping?.slot === slot) continue;
+    if (isStreamer(p) || !p.discord?.channelId || p.discord.ping?.slot === slot) continue;
     const channel = guild.channels.cache.get(p.discord.channelId);
     if (!channel?.isTextBased?.()) continue; // the channel was deleted by hand – the next save in the panel makes it again
     if (!(await dropPrevious(channel, p.discord.ping))) {

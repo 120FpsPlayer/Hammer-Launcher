@@ -411,19 +411,22 @@
     </section>
 
     <!--launcher-->
-    <!-- Partnerstwa: a partner's Discord server gets a channel under 🤝 PARTNERSTWA, its Minecraft server goes to „Polecane serwery” -->
+    <!-- Partnerstwa: a partner's Discord server gets a channel under 🤝 PARTNERSTWA, its Minecraft server goes to „Polecane serwery”;
+         the kind „Streamer” gets a channel under 🎥 STREAMERZY (stream channels required, own Discord / Minecraft server optional) -->
     <section class="tab" id="tab-partnerstwa" role="tabpanel" hidden>
       <div class="notice warn" id="partner-setup" hidden></div>
       <div class="grid-2 wide-left">
         <form class="card fields" id="partner-form" novalidate>
-          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi kanał w kategorii <b>🤝 PARTNERSTWA</b>, z kartą i przyciskiem „Dołącz do serwera”; codziennie o 18:00 bot pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone – dostają go tylko ci, którzy wybrali tę rolę po weryfikacji albo na #role) – raz, a wczorajszy ping usuwa przed nowym, więc nie ma spamu. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. <b>🎥 Streamer</b> – dodatek do Discorda: kanały partnera na Twitchu, YouTubie, Kicku i TikToku, a na jego kanale informacja, gdy ma live. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p></div>
+          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi kanał w kategorii <b>🤝 PARTNERSTWA</b>, z kartą i przyciskiem „Dołącz do serwera”; codziennie o 18:00 bot pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone – dostają go tylko ci, którzy wybrali tę rolę po weryfikacji albo na #role) – raz, a wczorajszy ping usuwa przed nowym, więc nie ma spamu. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. <b>🎥 Streamer</b> – dodatek do Discorda: kanały partnera na Twitchu, YouTubie, Kicku i TikToku, a na jego kanale informacja, gdy ma live. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p>
+          <p class="muted small partner-streamer-note"><b>Streamer</b> (osobny rodzaj) – streamer, który nie jest serwerem partnerskim: bot zrobi mu własny kanał w kategorii <b>🎥 STREAMERZY</b> (🎥┃nick), z kartą „Streamer”, linkami do streamów i informacją <b>🔴 na żywo</b>, gdy streamuje. Jego Discord i serwer Minecraft są <b>opcjonalne</b> – wpisz je tylko, jeśli je ma. Codzienny ping partnerski tam nie trafia. Na stronie ma osobną sekcję „Streamerzy”.</p></div>
           <fieldset><legend>Rodzaj współpracy</legend><div class="ann-chips" id="partner-kinds">
             <label class="ann-kind kind-discord"><input type="radio" name="partner-kind" value="discord" checked><i class="ann-dot"></i>Discord</label>
             <label class="ann-kind kind-minecraft"><input type="radio" name="partner-kind" value="minecraft"><i class="ann-dot"></i>Minecraft</label>
             <label class="ann-kind kind-both"><input type="radio" name="partner-kind" value="both"><i class="ann-dot"></i>Discord + Minecraft</label>
+            <label class="ann-kind kind-streamer"><input type="radio" name="partner-kind" value="streamer"><i class="ann-dot"></i>Streamer</label>
           </div></fieldset>
           <div class="fields two">
-            <label>Nazwa partnera<input type="text" id="partner-name" maxlength="40" placeholder="np. Kraina Craftu" autocomplete="off"><span class="hint"><span id="partner-name-count">0</span>/40</span></label>
+            <label><span id="partner-name-label">Nazwa partnera</span><input type="text" id="partner-name" maxlength="40" placeholder="np. Kraina Craftu" autocomplete="off"><span class="hint"><span id="partner-name-count">0</span>/40</span></label>
             <label>Ikona – adres obrazka (opcjonalnie)<input type="url" id="partner-icon" maxlength="300" placeholder="https://…/ikona.png" autocomplete="off"></label>
           </div>
           <label>Opis<textarea id="partner-description" maxlength="2000" rows="7" placeholder="Co to za serwer i dlaczego warto do niego wpaść. Możesz pisać w kilku linijkach."></textarea><span class="hint"><span id="partner-description-count">0</span>/2000 · działa formatowanie jak na Discordzie: **pogrubienie**, *kursywa*, __podkreślenie__, ~~przekreślenie~~, [link](https://…) – na karcie, w ogłoszeniu i na stronie. W launcherze, na karcie serwera, pokaże się początek opisu bez formatowania (do 200 znaków)</span></label>
@@ -435,11 +438,11 @@
               <div class="row"><button class="btn small danger" type="button" id="partner-logo-remove" hidden>Usuń logo</button></div>
             </div>
           </div>
-          <fieldset class="partner-block" id="partner-discord"><legend>Discord</legend>
-            <label>Link zaproszenia na serwer partnera<input type="url" id="partner-invite" maxlength="200" placeholder="https://discord.gg/…" autocomplete="off" spellcheck="false"><span class="hint">Bez terminu ważności („Wygasa po: Nigdy”) – bot sprawdzi je w Discordzie i weźmie z niego nazwę, ikonę i liczbę osób.</span></label>
+          <fieldset class="partner-block" id="partner-discord"><legend id="partner-discord-legend">Discord</legend>
+            <label><span id="partner-invite-label">Link zaproszenia na serwer partnera</span><input type="url" id="partner-invite" maxlength="200" placeholder="https://discord.gg/…" autocomplete="off" spellcheck="false"><span class="hint" id="partner-invite-hint">Bez terminu ważności („Wygasa po: Nigdy”) – bot sprawdzi je w Discordzie i weźmie z niego nazwę, ikonę i liczbę osób.</span></label>
             <label class="check partner-streamer-row" id="partner-streamer-row"><input type="checkbox" id="partner-streamer"><span>🎥 <b>Streamer</b> – dodatek: kanały na Twitchu, YouTubie, Kicku i TikToku, a gdy partner ma live, bot wrzuca na jego kanał link do streama (i usuwa go po końcu)</span></label>
           </fieldset>
-          <fieldset class="partner-block" id="partner-streams" hidden><legend>🎥 Streamer</legend>
+          <fieldset class="partner-block" id="partner-streams" hidden><legend id="partner-streams-legend">🎥 Streamer</legend>
             <div class="fields two">
               <label>Twitch<input type="text" id="partner-twitch" maxlength="200" placeholder="https://twitch.tv/nazwa albo nazwa" autocomplete="off" spellcheck="false"></label>
               <label>YouTube<input type="text" id="partner-youtube" maxlength="200" placeholder="https://youtube.com/@nazwa albo @nazwa" autocomplete="off" spellcheck="false"></label>
@@ -448,28 +451,28 @@
               <label>Kick<input type="text" id="partner-kick" maxlength="200" placeholder="https://kick.com/nazwa albo nazwa" autocomplete="off" spellcheck="false"></label>
               <label>TikTok<input type="text" id="partner-tiktok" maxlength="200" placeholder="https://tiktok.com/@nazwa albo @nazwa" autocomplete="off" spellcheck="false"></label>
             </div>
-            <span class="hint">Wpisz tylko te, które partner ma – wystarczy jeden. Każdy będzie przyciskiem na karcie partnera i na stronie.</span>
+            <span class="hint" id="partner-streams-hint">Wpisz tylko te, które partner ma – wystarczy jeden. Każdy będzie przyciskiem na karcie partnera i na stronie.</span>
             <ul class="partner-stream-status small" id="partner-stream-status"></ul>
           </fieldset>
-          <fieldset class="partner-block" id="partner-minecraft" hidden><legend>Minecraft</legend>
+          <fieldset class="partner-block" id="partner-minecraft" hidden><legend id="partner-minecraft-legend">Minecraft</legend>
             <div class="fields two">
-              <label>Adres serwera<input type="text" id="partner-address" maxlength="100" placeholder="mc.partner.pl" spellcheck="false" autocomplete="off"></label>
+              <label><span id="partner-address-label">Adres serwera</span><input type="text" id="partner-address" maxlength="100" placeholder="mc.partner.pl" spellcheck="false" autocomplete="off"></label>
               <label>Loader (opcjonalnie)<select id="partner-loader"><option value="">—</option><option value="fabric">Fabric</option><option value="quilt">Quilt</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="vanilla">Vanilla</option></select></label>
             </div>
             <div class="fields two">
               <label>Wersja gry – od (opcjonalnie)<input type="text" id="partner-mc" maxlength="12" placeholder="1.21.4" autocomplete="off"></label>
               <label>Wersja gry – do (opcjonalnie)<input type="text" id="partner-mc-to" maxlength="12" placeholder="26.3" autocomplete="off"><span class="hint">Serwer na kilka wersji: od najstarszej do najnowszej. Jedna wersja – wpisz ją tylko w „od”.</span></label>
             </div>
-            <label>Tagi (opcjonalnie)<input type="text" id="partner-tags" maxlength="120" placeholder="survival, pvp" autocomplete="off"><span class="hint">Do 5 – tag „partner” bot dodaje sam.</span></label>
+            <label>Tagi (opcjonalnie)<input type="text" id="partner-tags" maxlength="120" placeholder="survival, pvp" autocomplete="off"><span class="hint" id="partner-tags-hint">Do 5 – tag „partner” bot dodaje sam.</span></label>
             <label>Paczka modów z Modrinth (opcjonalnie)<input type="text" id="partner-pack" maxlength="120" placeholder="link z Modrinth albo skrót, np. fabulously-optimized" autocomplete="off" spellcheck="false"></label>
           </fieldset>
-          <label class="check" id="partner-announce-row"><input type="checkbox" id="partner-announce"> Ogłoś nowe partnerstwo na #📢 ogłoszenia (bez pingu)</label>
+          <label class="check" id="partner-announce-row"><input type="checkbox" id="partner-announce"> <span id="partner-announce-label">Ogłoś nowe partnerstwo na #📢 ogłoszenia (bez pingu)</span></label>
           <p class="notice bad small" id="partner-error" role="alert" hidden></p>
           <p class="notice warn small" id="partner-warning" role="status" hidden></p>
           <div class="row"><button class="btn primary" type="submit" id="partner-save">Dodaj partnera</button><button class="btn" type="button" id="partner-cancel" hidden>Anuluj edycję</button></div>
         </form>
         <div class="card stack">
-          <div class="row"><h2>Partnerzy</h2><span class="muted small" id="partner-count"></span><a class="small right" href="/partnerzy" target="_blank" rel="noopener">Strona „Partnerzy”</a></div>
+          <div class="row"><h2>Partnerzy i streamerzy</h2><span class="muted small" id="partner-count"></span><a class="small right" href="/partnerzy" target="_blank" rel="noopener">Strona „Partnerzy”</a></div>
           <div class="list" id="partner-list"></div>
         </div>
       </div>
