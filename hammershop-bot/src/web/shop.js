@@ -42,6 +42,7 @@ const LEDGER = 30;
 const DAILY = 10;
 const DEAL = 30; // percent
 const GONE = 'Tego nie ma już w sklepie – odśwież sklep.';
+const PROMO_LABEL = 16; // what the launcher keeps of a code's label (hammer-launcher/src/main/hammers.js cleanPromo)
 
 /** The moving capes cost more than the still ones (the launcher's capes.json says which move). */
 const MOVING_CAPES = ['flame', 'sparks', 'waves', 'aurora', 'galaxy'];
@@ -295,7 +296,8 @@ function claim(account, { plus = false, now = Date.now() } = {}) {
 /**
  * What an order of a pack keeps (server.js makes the order): { pack, amount, mc, nick } and the pack itself. promoCode:
  * a promo / creator code typed in the launcher – checked again here (the launcher's prices are only a preview) →
- * promo { code, discount, kind, label, creator? } and the amount to charge.
+ * promo { code, discount, kind, label, creator? } and the amount to charge. A code may give each pack its own percent:
+ * the discount and the label are this pack's.
  */
 function packOrder(packId, account, { promoCode = '', currency = 'pln', now = Date.now() } = {}) {
   const pack = packs().find((p) => p.id === String(packId ?? ''));
@@ -311,24 +313,28 @@ function packOrder(packId, account, { promoCode = '', currency = 'pln', now = Da
 
 /**
  * „Masz kod twórcy?” in the launcher's „Młotki”: what each pack costs with this code for this account →
- * { code, label, creator, packs: [{ id, price, discount, total, text }], note? }. A code that works on none of the
- * packs is refused with the reason (a Polish sentence).
+ * { code, label, creator, packs: [{ id, price, discount, total, text, percent?, note? }] }. A code that works on none
+ * of the packs is refused with the reason (a Polish sentence). Each pack is counted with its own percent (percent –
+ * left out on the fixed amount of an old code); label speaks for the whole code: „−10%” when every pack listed gets
+ * the same, the range „−5% do −15%” when they differ. The launcher checks every pack (total < price, price − discount
+ * = total) and keeps PROMO_LABEL characters of the label – a longer one is not sent at all, the packs say the rest.
  */
 function promoFor(codeRaw, account, { currency = 'pln', now = Date.now() } = {}) {
   const out = [];
+  const seen = [];
   let refusal = null;
-  let seen = null;
   for (const pack of packs()) {
     const q = codes.quote(codeRaw, pack, `mc:${account.mc}`, { currency, now, what: 'hammers' });
     if (q.error) {
       refusal ??= q.error;
       continue;
     }
-    seen = q;
-    out.push({ id: pack.id, price: pack.price, discount: q.discount, total: q.total, text: codes.money(q.total, currency), ...(q.note && { note: q.note }) });
+    seen.push(q);
+    out.push({ id: pack.id, price: pack.price, discount: q.discount, total: q.total, text: codes.money(q.total, currency), ...(q.percent != null && { percent: q.percent }), ...(q.note && { note: q.note }) });
   }
-  if (!seen) throw problem(409, refusal ?? 'Paczki młotków są teraz niedostępne.');
-  return { code: seen.code, label: seen.label, creator: seen.creator ?? null, packs: out };
+  if (!seen.length) throw problem(409, refusal ?? 'Paczki młotków są teraz niedostępne.');
+  const label = codes.spanLabel(seen);
+  return { code: seen[0].code, label: label.length <= PROMO_LABEL ? label : '', creator: seen[0].creator ?? null, packs: out };
 }
 
 /**

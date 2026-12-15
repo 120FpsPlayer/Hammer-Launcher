@@ -15,6 +15,8 @@
  *
  *    promo = { code, kind ('promo' | 'creator'), percent (1–90 – a new code is always a percentage), amount | null (a fixed
  *      discount in the smallest currency unit – only codes made before; they keep working),
+ *      percents { plans { <plan id>: 1–90 }, packs { <pack id>: 1–90 } } (a product's own percent – only for products
+ *      the code works on; a product without one gets the code's main discount; missing: a code made before),
  *      maxUses | null, oncePerPerson, firstOnly (only a first purchase of that kind), expiresAt (ms) | null,
  *      plus (works on Hammer+; missing = true), plans [plan ids – empty: every plan],
  *      hammers (works on packs of młotki; missing = false – codes made before the shop), packs [pack ids – empty: every pack],
@@ -129,8 +131,67 @@ function minimum(currency) {
 const money = (units, currency) => `${(units / 100).toFixed(2).replace('.', ',')} ${String(currency || '').toLowerCase() === 'pln' ? 'zł' : String(currency || '').toUpperCase()}`.trim();
 const date = (ms) => new Date(ms).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' });
 
-/** „−2,00 zł” / „−10%” */
-const promoLabel = (p, currency) => (p.percent != null ? `−${p.percent}%` : `−${money(p.amount, currency)}`);
+// ── A product's own percent: percents { plans { id: n }, packs { id: n } } beside the code's main discount ──
+const GROUPS = { plus: 'plans', hammers: 'packs' };
+/** The percent the code gives this one product on its own (what: 'plus' → a plan id, 'hammers' → a pack id) | null. */
+function ownPercent(p, what, id) {
+  const n = p?.percents?.[GROUPS[what] ?? 'plans']?.[id];
+  return Number.isInteger(n) && n >= 1 && n <= 90 ? n : null;
+}
+/** The percent a product gets with the code: its own, else the main one – null: the fixed amount of an old code. */
+const percentOf = (p, what, id) => ownPercent(p, what, id) ?? p.percent ?? null;
+const discountLabel = (p, percent, currency) => (percent != null ? `−${percent}%` : `−${money(p.amount, currency)}`);
+
+/**
+ * What the code takes off each product it works on now: [{ what ('plus' | 'hammers'), id, name („Hammer+ na 30 dni” /
+ * „paczka 1000”), hammers? (a pack), percent | null (an old fixed amount), own (the product's own percent), label }].
+ */
+function discounts(p, { currency, plans = store.plusPlans(), packs = require('./shop').packs() } = {}) {
+  const out = [];
+  const add = (what, list, chosen, name) => {
+    for (const x of list) {
+      if (chosen?.length && !chosen.includes(x.id)) continue;
+      const percent = percentOf(p, what, x.id);
+      out.push({ what, id: x.id, name: name(x), ...(what === 'hammers' && { hammers: x.hammers }), percent, own: ownPercent(p, what, x.id) != null, label: discountLabel(p, percent, currency) });
+    }
+  };
+  if (p.plus !== false) add('plus', plans, p.plans, (x) => x.name);
+  if (p.hammers === true) add('hammers', packs, p.packs, (x) => `paczka ${x.hammers}`);
+  return out;
+}
+
+/**
+ * One label for several products: all the same → that one („−10%”); percents that differ → the range („−5% do −25%”);
+ * an old fixed amount beside percents → both („−2,00 zł albo −5% do −25%”). rows: [{ percent | null, label }] – '' for none.
+ */
+function spanLabel(rows) {
+  const labels = [...new Set(rows.map((r) => r.label))];
+  if (labels.length <= 1) return labels[0] ?? '';
+  const percents = rows.map((r) => r.percent).filter((n) => n != null);
+  const range = Math.min(...percents) === Math.max(...percents) ? `−${percents[0]}%` : `−${Math.min(...percents)}% do −${Math.max(...percents)}%`;
+  const fixed = rows.find((r) => r.percent == null);
+  return fixed ? `${fixed.label} albo ${range}` : range;
+}
+/** Do the products the code works on get different discounts? */
+const mixed = (rows) => new Set(rows.map((r) => r.label)).size > 1;
+
+/**
+ * „−10%” / „−2,00 zł”. With a product ({ what: 'plus' | 'hammers', id }): what that plan or pack gets. Without one: the
+ * whole code – the same as ever while every product gets the same, „−5% do −25%” when they differ.
+ */
+function promoLabel(p, currency, product = null) {
+  if (product) return discountLabel(p, percentOf(p, product.what, product.id), currency);
+  return spanLabel(discounts(p, { currency })) || discountLabel(p, p.percent, currency);
+}
+
+/**
+ * Each product's discount in words, for a log line or Hammer AI – only when the products the code works on get
+ * different ones: „Hammer+ na 30 dni −10%, Hammer+ na zawsze −25%, paczka 1000 −5%”. All the same: ''.
+ */
+function discountList(p, currency) {
+  const rows = discounts(p, { currency });
+  return mixed(rows) ? rows.map((r) => `${r.name} ${r.label}`).join(', ') : '';
+}
 
 /** The creator's channels from the panel (creatorTiktok, creatorTwitch…) → { tiktok, twitch, kick, youtube } (names | null). */
 function creatorStreams(body, previous = null) {
@@ -182,6 +243,29 @@ function rewardLabel(p) {
   return r.type === 'percent' ? `${r.value}% zapłaconej kwoty w młotkach (10 zł = ${r.value * 10} 🔨)` : `${r.value} 🔨 za każdy zakup`;
 }
 
+/**
+ * „Własny procent” of one kind of product from the panel: { <id>: 1–90 | '' } → the clean map. Not sent: what the code
+ * had (minus products that are gone). An empty value takes a product's own percent off – it gets the main discount
+ * again. A percent stays only on a product the code works on (on: this kind at all; chosen: the ids ticked – none: all).
+ */
+function ownPercents(given, previous, { products, chosen, on, nameOf, gone }) {
+  if (given !== undefined && given !== null && (typeof given !== 'object' || Array.isArray(given))) throw problem(400, 'Własne rabaty produktów: wyślij je jako listę „produkt → procent”.');
+  const sent = given !== undefined;
+  const out = {};
+  for (const [id, raw] of Object.entries((sent ? given : previous) ?? {})) {
+    if (raw === '' || raw === null || raw === undefined) continue;
+    const product = products.find((x) => x.id === id);
+    if (!product) {
+      if (!sent) continue;
+      throw problem(400, gone(line(id, 30)));
+    }
+    const n = Number(String(raw).replace('%', '').trim() || NaN);
+    if (!Number.isInteger(n) || n < 1 || n > 90) throw problem(400, `Własny rabat (${nameOf(product)}): liczba całkowita od 1 do 90 – albo puste pole, wtedy działa rabat główny.`);
+    if (on && (!chosen.length || chosen.includes(id))) out[id] = n;
+  }
+  return out;
+}
+
 /** The panel's fields (or Hammer AI's card) → a clean promo, checked; Polish sentences for what is wrong. */
 function promoFields(body, { currency, plans = store.plusPlans(), packs = require('./shop').packs(), existing = null } = {}) {
   const code = normalize(body.code ?? existing?.code);
@@ -215,6 +299,19 @@ function promoFields(body, { currency, plans = store.plusPlans(), packs = requir
   if (!plus && !hammers) throw problem(400, 'Zaznacz, na co działa kod: Hammer+, paczki młotków albo jedno i drugie.');
   const knownPacks = new Set(packs.map((p) => p.id));
   const chosenPacks = Array.isArray(body.packs) ? [...new Set(body.packs.map(String))].filter((id) => knownPacks.has(id)) : existing?.packs ?? [];
+  // A product's own percent (percents { plans, packs }) – everything else gets the main discount above.
+  if (body.percents !== undefined && body.percents !== null && (typeof body.percents !== 'object' || Array.isArray(body.percents))) throw problem(400, 'Własne rabaty produktów: wyślij je jako listę „produkt → procent”.');
+  const own = body.percents === null ? { plans: {}, packs: {} } : body.percents ?? {};
+  const percents = {
+    plans: ownPercents(own.plans, existing?.percents?.plans, {
+      products: plans, chosen, on: plus, nameOf: (x) => x.name,
+      gone: (id) => `Własny rabat: w cenniku nie ma już planu Hammer+ „${id}” – odśwież stronę i ustaw procenty jeszcze raz.`,
+    }),
+    packs: ownPercents(own.packs, existing?.percents?.packs, {
+      products: packs, chosen: chosenPacks, on: hammers, nameOf: (x) => `paczka ${x.hammers} młotków`,
+      gone: (id) => `Własny rabat: nie ma już paczki młotków „${id}” – odśwież stronę i ustaw procenty jeszcze raz.`,
+    }),
+  };
   let creator = null;
   let reward = null;
   if (kind === 'creator') {
@@ -237,7 +334,7 @@ function promoFields(body, { currency, plans = store.plusPlans(), packs = requir
     if (reward && !creator.mc) throw problem(400, 'Żeby twórca dostawał młotki, wpisz jego nick z Minecrafta – młotki trafiają na konto Minecraft, tak jak w Sklepie launchera.');
   }
   return {
-    code, kind, percent, amount, maxUses, expiresAt, plus, plans: chosen, hammers, packs: chosenPacks, reward, creator,
+    code, kind, percent, amount, percents, maxUses, expiresAt, plus, plans: chosen, hammers, packs: chosenPacks, reward, creator,
     oncePerPerson: body.oncePerPerson === undefined ? existing?.oncePerPerson ?? true : body.oncePerPerson !== false,
     firstOnly: body.firstOnly === undefined ? existing?.firstOnly ?? false : body.firstOnly === true,
     note: line(body.note ?? existing?.note, 140),
@@ -284,8 +381,9 @@ function heldBy(code, now = Date.now()) {
 /**
  * The price of a Hammer+ plan (what: 'plus' – the buyer is a Discord account, mc: the account the Hammer+ is for) or of
  * a pack of młotki (what: 'hammers' – the buyer is 'mc:<uuid>', the account signed in to the launcher) with a code →
- * { promo, code, discount, total, label, note? } or { error } (a Polish sentence for the window). The total never goes
- * below Stripe's smallest charge.
+ * { promo, code, discount, total, label, percent, note? } or { error } (a Polish sentence for the window). label and
+ * percent are this product's own (a code may give each plan and each pack another percent; percent: null on the fixed
+ * amount of an old code). The total never goes below Stripe's smallest charge.
  */
 function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus', mc = null } = {}) {
   const code = normalize(codeRaw);
@@ -321,14 +419,17 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus
   if (p.maxUses != null && p.uses.length + others >= p.maxUses) return { error: 'Ostatnie użycia tego kodu czekają na płatność innych osób – spróbuj ponownie za jakiś czas.' };
   if (p.firstOnly && store.allOrders().some((o) => o.userId === userId && o.kind === (pack ? 'hammers' : 'plus') && o.status === 'paid')) return { error: pack ? 'Ten kod działa tylko przy pierwszym zakupie młotków.' : 'Ten kod działa tylko przy pierwszym zakupie Hammer+.' };
   const least = minimum(currency);
-  let discount = p.percent != null ? Math.round((plan.price * p.percent) / 100) : Math.min(p.amount, plan.price);
+  // The plan's or the pack's own percent when the code has one for it – else the code's main discount.
+  const product = { what: pack ? 'hammers' : 'plus', id: plan.id };
+  const percent = percentOf(p, product.what, product.id);
+  let discount = percent != null ? Math.round((plan.price * percent) / 100) : Math.min(p.amount, plan.price);
   let note = null;
   if (plan.price - discount < least) {
     discount = Math.max(0, plan.price - least);
     note = `Najmniejsza płatność kartą to ${money(least, currency)} – tyle zostaje do zapłaty.`;
   }
   if (discount <= 0) return { error: `${pack ? 'Ta paczka' : 'Ten plan'} kosztuje już najmniej, ile da się zapłacić kartą (${money(least, currency)}) – kod nic tu nie zmieni.` };
-  return { promo: p, code, discount, total: plan.price - discount, label: promoLabel(p, currency), creator: p.creator?.name ?? null, ...(note && { note }) };
+  return { promo: p, code, discount, total: plan.price - discount, label: promoLabel(p, currency, product), percent, creator: p.creator?.name ?? null, ...(note && { note }) };
 }
 
 /** A paid order with a code: one use written down (never twice for the same order). → the promo | null */
@@ -361,13 +462,18 @@ function told(code, ok, now = Date.now()) {
   return p;
 }
 
-/** A promo as the panel lists it. */
-function promoRow(p, now = Date.now()) {
+/** A promo as the panel lists it (currency: for the label of an old fixed amount). */
+function promoRow(p, { now = Date.now(), currency } = {}) {
   const revenue = p.uses.reduce((s, u) => s + (u.amount ?? 0), 0);
   const given = p.uses.reduce((s, u) => s + (u.discount ?? 0), 0);
   const state = !p.active ? 'off' : p.expiresAt && now > p.expiresAt ? 'expired' : p.maxUses != null && p.uses.length >= p.maxUses ? 'used' : 'on';
+  // What each product the code works on gets: the own percents (for the form), every product's label (for the list).
+  const rows = discounts(p, { currency });
+  const own = (what) => Object.fromEntries(rows.filter((r) => r.what === what && r.own).map((r) => [r.id, r.percent]));
   return {
     code: p.code, kind: p.kind, percent: p.percent, amount: p.amount, maxUses: p.maxUses, oncePerPerson: p.oncePerPerson, firstOnly: p.firstOnly,
+    percents: { plans: own('plus'), packs: own('hammers') }, label: spanLabel(rows) || discountLabel(p, p.percent, currency), mixed: mixed(rows),
+    discounts: rows.map((r) => ({ what: r.what, id: r.id, name: r.name, label: r.label, own: r.own })),
     expiresAt: p.expiresAt, plus: p.plus !== false, plans: p.plans ?? [], hammers: p.hammers === true, packs: p.packs ?? [],
     reward: p.reward ?? null, rewardLabel: rewardLabel(p), rewarded: p.uses.reduce((s, u) => s + (u.reward ?? 0), 0),
     creator: p.creator ? { ...p.creator, mc: p.creator.mc ?? null, nick: p.creator.nick ?? null, links: require('../features/streamers').links(p.creator.streams) } : null, note: p.note, active: p.active, state,
@@ -674,6 +780,7 @@ function itemRow(item, now = Date.now()) {
 module.exports = {
   CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, UNLOCK_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, heldBy, minimum, money,
+  ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,
   items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, take, unavailable, addSource, ownedBy, MAX_PRICE,
   capeUntil, cosmeticUntil, emoteUntil, pictureFile, isItemCape, itemCapeExists, currentCape, itemOfCape, publicItem, unlocked, itemRow, keyOf, capeId,

@@ -6,8 +6,9 @@
  *   search      the panel picks the creator's Discord account by nick: members of the server whose name, nick or
  *               username matches (Discord's member search + what the bot already knows)
  *   resolve     a nick (or an ID) typed without picking → the one member it means
- *   details     a DM to the creator with everything about the code: the code, the discount, what it works on (which
- *               Hammer+ plans, which packs of młotki), the młotki 🔨 the creator gets for each purchase and on which
+ *   details     a DM to the creator with everything about the code: the code, the discount (each plan's and each
+ *               pack's own when the code gives them different percents), what it works on (which Hammer+ plans,
+ *               which packs of młotki), the młotki 🔨 the creator gets for each purchase and on which
  *               Minecraft account, the limit and how much of it is left, until when, how viewers use it (the link that
  *               fills it in) – sent when the code is made, when it changes and when the panel asks again
  *   purchase    a DM after each Hammer+ or pack bought with the code: which purchase it is, the młotki that came with
@@ -80,8 +81,9 @@ const plural = (n, one, few, many) => {
   const tens = n % 100;
   return `${n} ${n === 1 ? one : last >= 2 && last <= 4 && (tens < 12 || tens > 14) ? few : many}`;
 };
+const packName = (x) => `${x.hammers} 🔨`;
 const planNames = (p, plans) => (p.plans?.length ? plans.filter((x) => p.plans.includes(x.id)).map((x) => x.name) : []);
-const packNames = (p, packs) => (p.packs?.length ? packs.filter((x) => p.packs.includes(x.id)).map((x) => `${x.hammers} 🔨`) : []);
+const packNames = (p, packs) => (p.packs?.length ? packs.filter((x) => p.packs.includes(x.id)).map(packName) : []);
 const onPlus = (p) => p.plus !== false;
 const onPacks = (p) => p.hammers === true;
 /** „Hammer+”, „młotki” or „Hammer+ i młotki” – what viewers buy with the code. */
@@ -120,10 +122,19 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
   const chosenPacks = packNames(p, packs);
   const used = p.uses?.length ?? 0;
   const earned = (p.uses ?? []).reduce((s, u) => s + (u.reward ?? 0), 0);
+  // A code may give each plan and each pack its own percent: then every product is listed with what it gets.
+  const rows = codes.discounts(p, { currency, plans, packs });
+  const differ = new Set(rows.map((r) => r.label)).size > 1;
+  const group = (kind, names, every, nameOf) => {
+    const mine = rows.filter((r) => r.what === kind);
+    const all = names.length ? names.join(', ') : every;
+    if (!differ || !mine.length) return all;
+    return new Set(mine.map((r) => r.label)).size > 1 ? mine.map((r) => `${nameOf(r)} ${r.label}`).join(', ') : `${all} ${mine[0].label}`;
+  };
   const facts = [
-    `> 💸 **Rabat:** ${codes.promoLabel(p, currency)} na ${what}`,
-    onPlus(p) ? `> 🗂️ **Hammer+ (na stronie):** ${chosen.length ? chosen.map(plain).join(', ') : 'każdy plan'}` : null,
-    onPacks(p) ? `> 🧰 **Paczki młotków (w launcherze):** ${chosenPacks.length ? chosenPacks.join(', ') : 'każda paczka'}` : null,
+    `> 💸 **Rabat:** ${codes.spanLabel(rows) || codes.promoLabel(p, currency)} na ${what}${differ ? ' – każdy produkt ma swój, lista niżej' : ''}`,
+    onPlus(p) ? `> 🗂️ **Hammer+ (na stronie):** ${group('plus', chosen.map(plain), 'każdy plan', (r) => plain(r.name))}` : null,
+    onPacks(p) ? `> 🧰 **Paczki młotków (w launcherze):** ${group('hammers', chosenPacks, 'każda paczka', packName)}` : null,
     p.reward ? `> 🔨 **Twoja nagroda:** ${codes.rewardLabel(p)}${p.creator?.mc ? ` – na konto Minecraft \`${plain(p.creator.nick ?? '?')}\`` : ' – podaj nam swój nick z Minecrafta, żebyśmy mieli gdzie je wysłać'}` : null,
     p.reward && earned ? `> 💰 **Młotki z kodu do tej pory:** ${earned} 🔨` : null,
     `> 👥 **Limit:** ${p.maxUses ? `${plural(p.maxUses, 'zakup', 'zakupy', 'zakupów')} (zostało ${Math.max(0, p.maxUses - used)})` : 'bez limitu'}`,

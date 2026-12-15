@@ -553,6 +553,25 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 .promo-example b { color: var(--accent); }
 .code-reward { color: var(--accent); font-weight: 600; }
 .promo-unit { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--accent); pointer-events: none; }
+/* A product's own percent: a small „%” field beside every plan and pack (empty = the code's main percent, shown as the placeholder). */
+#promo-scope .code-plans { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 6px 18px; }
+.code-product { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 3px 4px 3px 8px; border-radius: 9px; border: 1px solid transparent; transition: border-color .15s, background-color .15s, opacity .15s; }
+.code-product > label.check { flex: 1 1 auto; min-width: 0; margin: 0; }
+.code-product > label.check > span { min-width: 0; overflow-wrap: anywhere; }
+.code-product.own { border-color: #ffd16640; background: linear-gradient(135deg, #ffd16612, #ffffff03); box-shadow: 0 0 16px -10px #ffd166; }
+.code-product.off > .code-own { opacity: .4; }
+.code-own { position: relative; flex: none; width: 76px; }
+.code-own > input { width: 100%; min-height: 34px; padding: 5px 26px 5px 8px; text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.code-own > input::-webkit-outer-spin-button, .code-own > input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.code-own > input::placeholder { color: var(--muted); opacity: .75; }
+.code-product.own .code-own > input { color: #ffd166; font-weight: 700; border-color: #ffd16677; }
+.code-own > input:disabled { cursor: not-allowed; }
+.code-own > .promo-unit { right: 10px; font-size: 13px; }
+.code-own-hint { margin: -2px 0 0; }
+/* …and in the list of codes: every product with what it gets, an own percent lit */
+.code-percents { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.code-percent { font-size: 12px; line-height: 1.5; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line-2); background: #ffffff06; color: var(--soft); overflow-wrap: anywhere; }
+.code-percent.own { color: #ffd166; border-color: #ffd16655; background: #ffd16612; font-weight: 700; box-shadow: 0 0 12px -8px #ffd166; }
 
 /* ── Sklep: młotki (the launcher's currency) ── */
 #shop-packs .plan-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 110px auto; }

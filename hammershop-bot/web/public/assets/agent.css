@@ -307,6 +307,15 @@ textarea:focus { outline: none; border-color: #ffa94d99; box-shadow: 0 0 0 3px #
 .pf-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .pcard .check { display: flex; flex-wrap: nowrap; gap: 8px; align-items: flex-start; cursor: pointer; }
 .pcard .check input { flex: none; margin-top: 2px; }
+/* The promo card: a product's own percent beside each plan and pack (empty = the main percent, shown as the placeholder) */
+.pf-product { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pf-product > .check { flex: 1 1 auto; min-width: 0; }
+.pf-product > .check > span { min-width: 0; overflow-wrap: anywhere; }
+.pf-own { position: relative; flex: none; width: 76px; }
+.pf .pf-own > input { width: 100%; min-height: 34px; padding: 5px 26px 5px 8px; text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.pf-own > input::-webkit-outer-spin-button, .pf-own > input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pf-own > input:disabled { opacity: .4; cursor: not-allowed; }
+.pf-own-unit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--accent); pointer-events: none; }
 .bad-text { color: var(--bad); margin: 0; }
 .bad-text[hidden] { display: none; }
 .draft.action.done { border-style: solid; border-color: #5fd08a55; background: #5fd08a0d; }

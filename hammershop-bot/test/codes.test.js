@@ -399,7 +399,7 @@ test('a creator code pays its creator młotki: how much and on what is set with 
   refused(await call('POST', '/api/launcher/shop/promo', { body: { code: 'MLOTKI10' } }), 401, /Sesja launchera/);
   assert.deepEqual(ok(await packPromo('Alex', ' mlotki10 ')).promo, {
     code: 'MLOTKI10', label: '−10%', creator: 'Nagroda',
-    packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł' }],
+    packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł', percent: 10 }],
   });
   refused(await packPromo('Alex', 'NIEMA'), 409, /Nie ma takiego kodu/);
   refused(await packPromo('Alex', ''), 409, /Wpisz kod twórcy albo kod promocyjny/);
@@ -462,6 +462,201 @@ test('a creator code pays its creator młotki: how much and on what is set with 
   assert.deepEqual(ok(await packPromo('Alex', 'PACZKA20')).promo.packs.map((x) => [x.id, x.total]), [['p1000', 800], ['p2500', 1760], ['p5000', 3200]]);
   // an older code – made before packs took codes – stays a Hammer+ code
   assert.deepEqual([(await promoOf('ZIMA10')).plus, (await promoOf('ZIMA10')).hammers, (await promoOf('ZIMA10')).reward], [true, false, null]);
+});
+
+test('a code gives each plan and each pack its own percent: the window, the launcher, both payment pages and the list count every product with its own', async () => {
+  const session = (nick) => ({ 'x-hammer-session': sessions.issue({ mc: MC[nick], name: nick }).session });
+  const packPromo = (nick, code) => call('POST', '/api/launcher/shop/promo', { body: { code }, headers: session(nick) });
+  const packCheckout = (nick, pack, promo) => call('POST', '/api/launcher/shop/checkout', { body: { pack, promo, requestId: crypto.randomUUID() }, headers: session(nick) });
+  const make = (body) => call('POST', '/api/admin/codes/promos', { who: OWNER, body: { percent: 10, plus: true, hammers: true, oncePerPerson: false, ...body } });
+  const change = (code, body) => call('PUT', `/api/admin/codes/promos/${code}`, { who: OWNER, body });
+  const stripeLine = () => fakes.state.lastCheckout.get('line_items[0][price_data][product_data][description]');
+
+  // What the form refuses: a product that is not in the price list, a percent that is not 1–90, a list that is none.
+  refused(await make({ code: 'ZLYPLAN', percents: { plans: { p999: 20 } } }), 400, /Własny rabat: w cenniku nie ma już planu Hammer\+ „p999” – odśwież stronę/);
+  refused(await make({ code: 'ZLAPACZKA', percents: { packs: { p777: 20 } } }), 400, /Własny rabat: nie ma już paczki młotków „p777” – odśwież stronę/);
+  refused(await make({ code: 'ZADUZO1', percents: { plans: { pinf: 95 } } }), 400, /Własny rabat \(Hammer\+ na zawsze\): liczba całkowita od 1 do 90 – albo puste pole/);
+  refused(await make({ code: 'ULAMEK', percents: { packs: { p1000: 2.5 } } }), 400, /Własny rabat \(paczka 1000 młotków\): liczba całkowita od 1 do 90/);
+  refused(await make({ code: 'ZERO2', percents: { plans: { p7: 0 } } }), 400, /Własny rabat \(Hammer\+ na 7 dni\)/);
+  refused(await make({ code: 'NIELISTA', percents: 'pinf=25' }), 400, /Własne rabaty produktów/);
+  refused(await make({ code: 'NIELISTA', percents: { plans: ['pinf'] } }), 400, /Własne rabaty produktów/);
+  for (const code of ['ZLYPLAN', 'ZLAPACZKA', 'ZADUZO1', 'ULAMEK', 'ZERO2', 'NIELISTA']) assert.equal(codes.findPromo(code), null);
+
+  // Made: 10% as the main percent, the forever plan 25%, the smallest pack 5%, the biggest 15% (typed as text – the
+  // form's fields); an empty field is no own percent. The list and the log line name every product with what it gets.
+  logs.length = 0;
+  const made = ok(await make({ code: 'kazdy10', percents: { plans: { pinf: 25, p7: '' }, packs: { p1000: 5, p5000: '15', p2500: null } } })).promo;
+  assert.deepEqual([made.code, made.percent, made.percents, made.label, made.mixed], ['KAZDY10', 10, { plans: { pinf: 25 }, packs: { p1000: 5, p5000: 15 } }, '−5% do −25%', true]);
+  assert.deepEqual(made.discounts.map((d) => [d.what, d.id, d.name, d.label, d.own]), [
+    ['plus', 'p7', 'Hammer+ na 7 dni', '−10%', false], ['plus', 'p30', 'Hammer+ na 30 dni', '−10%', false], ['plus', 'pinf', 'Hammer+ na zawsze', '−25%', true],
+    ['hammers', 'p1000', 'paczka 1000', '−5%', true], ['hammers', 'p2500', 'paczka 2500', '−10%', false], ['hammers', 'p5000', 'paczka 5000', '−15%', true],
+  ]);
+  assert.deepEqual(codes.findPromo('KAZDY10').percents, { plans: { pinf: 25 }, packs: { p1000: 5, p5000: 15 } });
+  assert.equal(logs.at(-1), `🏷️ Kod promocyjny **KAZDY10**: −5% do −25% na Hammer+ i młotki (Hammer+ na 7 dni −10%, Hammer+ na 30 dni −10%, Hammer+ na zawsze −25%, paczka 1000 −5%, paczka 2500 −10%, paczka 5000 −15%) · <@${OWNER.id}>`);
+
+  // The website's window: each plan with its own percent – the label says the plan's, not the code's.
+  assert.deepEqual(ok(await quote(OTHER, 'kazdy10', 'p30')), { code: 'KAZDY10', label: '−10%', price: 1500, discount: 150, total: 1350, creator: null });
+  assert.deepEqual(ok(await quote(OTHER, 'KAZDY10', 'pinf')), { code: 'KAZDY10', label: '−25%', price: 7900, discount: 1975, total: 5925, creator: null });
+  assert.deepEqual([ok(await quote(OTHER, 'KAZDY10', 'p7')).label, ok(await quote(OTHER, 'KAZDY10', 'p7')).total], ['−10%', 720]);
+  // The payment page of Hammer+ charges the plan's own percent (the fake Stripe holds the amount), and says it.
+  const forever = ok(await checkout(OTHER, 'Alex', 'pinf', 'KAZDY10'));
+  const plusOrder = webStore.getOrder(forever.order);
+  assert.deepEqual([plusOrder.amount, plusOrder.promo], [5925, { code: 'KAZDY10', discount: 1975, kind: 'promo', label: '−25%' }]);
+  assert.equal(fakes.state.sessions.get(forever.url.split('/').pop()).amount_total, 5925);
+  assert.match(stripeLine(), /^Kod KAZDY10: −25% \(cena bez kodu 79,00 zł\)/);
+  assert.equal(webStore.getOrder(ok(await checkout(OTHER, 'Alex', 'p30', 'KAZDY10')).order).amount, 1350, 'a plan without its own percent: the main one');
+
+  // The launcher: every pack with its own percent; the code's label is the range. The launcher's own check of the
+  // answer (hammer-launcher/src/main/hammers.js) keeps every pack and the label as they are.
+  const answer = ok(await packPromo('Dinnerbone', 'kazdy10')).promo;
+  assert.deepEqual(answer, {
+    code: 'KAZDY10', label: '−5% do −15%', creator: null,
+    packs: [
+      { id: 'p1000', price: 1000, discount: 50, total: 950, text: '9,50 zł', percent: 5 },
+      { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł', percent: 10 },
+      { id: 'p5000', price: 4000, discount: 600, total: 3400, text: '34,00 zł', percent: 15 },
+    ],
+  });
+  const launcherHammers = require('node:path').join(__dirname, '..', '..', 'hammer-launcher', 'src', 'main', 'hammers.js');
+  if (require('node:fs').existsSync(launcherHammers)) {
+    const kept = require(launcherHammers).cleanPromo(answer);
+    assert.deepEqual([kept.code, kept.label, kept.packs.map((x) => [x.id, x.price, x.discount, x.total, x.text])], ['KAZDY10', '−5% do −15%', [['p1000', 1000, 50, 950, '9,50 zł'], ['p2500', 2200, 220, 1980, '19,80 zł'], ['p5000', 4000, 600, 3400, '34,00 zł']]]);
+  }
+  // The payment page of a pack charges the pack's own percent; the buyer still gets the whole pack.
+  const big = ok(await packCheckout('Dinnerbone', 'p5000', 'KAZDY10'));
+  const packOrder = webStore.getOrder(big.order);
+  assert.deepEqual([packOrder.amount, packOrder.promo, packOrder.hammers.amount], [3400, { code: 'KAZDY10', discount: 600, kind: 'promo', label: '−15%' }, 5000]);
+  assert.equal(fakes.state.sessions.get(big.url.split('/').pop()).amount_total, 3400);
+  assert.match(stripeLine(), /^Kod KAZDY10: −15% \(cena bez kodu 40,00 zł\) · Młotki do Sklepu/);
+  const before = shop.balanceOf(MC.Dinnerbone);
+  fakes.pay(big.url.split('/').pop());
+  ok(await call('GET', '/api/launcher/shop?check=1', { headers: session('Dinnerbone') }));
+  assert.equal(shop.balanceOf(MC.Dinnerbone), before + 5000);
+  const used = (await promoOf('KAZDY10'));
+  assert.deepEqual([used.uses, used.usesHammers, used.revenue, used.given], [1, 1, 3400, 600]);
+  assert.equal(webStore.getOrder(ok(await packCheckout('Dinnerbone', 'p2500', 'KAZDY10')).order).amount, 1980, 'a pack without its own percent: the main one');
+
+  // The smallest card payment still holds: 90% off the 7-day plan would leave 0,80 zł – 2,00 zł stays to pay.
+  const floor = ok(await change('KAZDY10', { percents: { plans: { pinf: 25, p7: 90 } } })).promo;
+  assert.deepEqual([floor.percents, floor.label], [{ plans: { p7: 90, pinf: 25 }, packs: { p1000: 5, p5000: 15 } }, '−5% do −90%']);
+  const least = ok(await quote(OTHER, 'KAZDY10', 'p7'));
+  assert.deepEqual([least.label, least.discount, least.total], ['−90%', 600, 200]);
+  assert.match(least.note, /Najmniejsza płatność kartą to 2,00 zł/);
+
+  // An own percent lives only on a product the code works on. Limited to two plans and one pack: the others lose
+  // theirs (nothing was sent about percents – what the code had is kept where it still counts).
+  const narrowed = ok(await change('KAZDY10', { plans: ['p30', 'pinf'], packs: ['p1000'] })).promo;
+  assert.deepEqual([narrowed.plans, narrowed.packs, narrowed.percents, narrowed.label], [['p30', 'pinf'], ['p1000'], { plans: { pinf: 25 }, packs: { p1000: 5 } }, '−5% do −25%']);
+  assert.deepEqual(narrowed.discounts.map((d) => `${d.name} ${d.label}`), ['Hammer+ na 30 dni −10%', 'Hammer+ na zawsze −25%', 'paczka 1000 −5%']);
+  refused(await quote(OTHER, 'KAZDY10', 'p7'), 409, /działa tylko na: Hammer\+ na 30 dni, Hammer\+ na zawsze/);
+  assert.deepEqual([ok(await packPromo('Steve', 'KAZDY10')).promo.label, ok(await packPromo('Steve', 'KAZDY10')).promo.packs.map((x) => [x.id, x.total])], ['−5%', [['p1000', 950]]]);
+  // a percent sent for a plan the code does not work on is not kept; the packs' percents – not sent – stay
+  const outside = ok(await change('KAZDY10', { plans: ['p30', 'pinf'], packs: ['p1000'], percents: { plans: { p7: 50, p30: 30 } } })).promo;
+  assert.deepEqual(outside.percents, { plans: { p30: 30 }, packs: { p1000: 5 } });
+  assert.equal(ok(await quote(OTHER, 'KAZDY10', 'pinf')).label, '−10%', 'the forever plan was left out of the list – it has the main percent again');
+  // packs switched off: their percents go with them; null clears every own percent – the code is plain 10% again
+  assert.deepEqual(ok(await change('KAZDY10', { plans: [], hammers: false })).promo.percents, { plans: { p30: 30 }, packs: {} });
+  const plain = ok(await change('KAZDY10', { plans: [], hammers: true, packs: [], percents: null })).promo;
+  assert.deepEqual([plain.percents, plain.label, plain.mixed], [{ plans: {}, packs: {} }, '−10%', false]);
+  assert.deepEqual(ok(await packPromo('Steve', 'KAZDY10')).promo.packs.map((x) => [x.id, x.total, x.percent]), [['p1000', 900, 10], ['p2500', 1980, 10], ['p5000', 3600, 10]]);
+  assert.equal(ok(await packPromo('Steve', 'KAZDY10')).promo.label, '−10%');
+  // every product with the same own percent is no range either
+  assert.equal(ok(await change('KAZDY10', { plans: [], packs: [], percents: { plans: { p7: 30, p30: 30, pinf: 30 }, packs: { p1000: 30, p2500: 30, p5000: 30 } } })).promo.label, '−30%');
+  ok(await change('KAZDY10', { plans: [], packs: [], percents: null }));
+
+  // Codes made before this have no own percents: they count as they always did, in the list too.
+  delete codes.findPromo('ZIMA10').percents;
+  const row = await promoOf('ZIMA10');
+  assert.deepEqual([row.percent, row.percents, row.label, row.mixed], [10, { plans: {}, packs: {} }, '−10%', false]);
+  assert.deepEqual(ok(await quote(OTHER, 'ZIMA10', 'pinf')), { code: 'ZIMA10', label: '−10%', price: 7900, discount: 790, total: 7110, creator: null });
+  // …and an old fixed amount stays a fixed amount, except on a product that got its own percent.
+  ok(await make({ code: 'STARE3ZL', hammers: false }));
+  Object.assign(codes.findPromo('STARE3ZL'), { percent: null, amount: 300 });
+  delete codes.findPromo('STARE3ZL').percents;
+  assert.deepEqual([(await promoOf('STARE3ZL')).label, ok(await quote(OTHER, 'STARE3ZL', 'pinf')).label, ok(await quote(OTHER, 'STARE3ZL', 'pinf')).total], ['−3,00 zł', '−3,00 zł', 7600]);
+  const both = ok(await change('STARE3ZL', { percents: { plans: { pinf: 25 } } })).promo;
+  assert.deepEqual([both.percent, both.amount, both.percents.plans, both.label], [null, 300, { pinf: 25 }, '−3,00 zł albo −25%']);
+  assert.deepEqual([ok(await quote(OTHER, 'STARE3ZL', 'p30')).label, ok(await quote(OTHER, 'STARE3ZL', 'p30')).total, ok(await quote(OTHER, 'STARE3ZL', 'pinf')).label, ok(await quote(OTHER, 'STARE3ZL', 'pinf')).total], ['−3,00 zł', 1200, '−25%', 5925]);
+  ok(await call('DELETE', '/api/admin/codes/promos/STARE3ZL', { who: OWNER }));
+
+  // The rules themselves, without the website: the label of one product and of the whole code.
+  const sample = { percent: 10, amount: null, plus: true, plans: [], hammers: true, packs: ['p1000'], percents: { plans: { pinf: 25 }, packs: { p1000: 5, p5000: 50 } } };
+  assert.deepEqual([codes.percentOf(sample, 'plus', 'p30'), codes.percentOf(sample, 'plus', 'pinf'), codes.percentOf(sample, 'hammers', 'p1000'), codes.ownPercent(sample, 'hammers', 'p2500')], [10, 25, 5, null]);
+  assert.deepEqual([codes.promoLabel(sample, 'pln', { what: 'plus', id: 'pinf' }), codes.promoLabel(sample, 'pln', { what: 'hammers', id: 'p2500' }), codes.promoLabel(sample, 'pln')], ['−25%', '−10%', '−5% do −25%']);
+  assert.equal(codes.discountList(sample, 'pln'), 'Hammer+ na 7 dni −10%, Hammer+ na 30 dni −10%, Hammer+ na zawsze −25%, paczka 1000 −5%');
+  assert.equal(codes.discountList({ ...sample, percents: undefined }, 'pln'), '');
+  assert.deepEqual([codes.spanLabel([]), codes.spanLabel([{ percent: 10, label: '−10%' }, { percent: 10, label: '−10%' }])], ['', '−10%']);
+});
+
+test('a creator code with own percents: the details by DM list each product, a changed percent is news for the creator, the reward counts what was paid', async () => {
+  const m = guild.addMember('200000000000000061');
+  m.displayName = 'Procenty';
+  m.user.username = 'procenty';
+  m.user.globalName = 'Procenty';
+  const STAR = { id: '200000000000000061' };
+  const dmsTo = (id) => guild.dms.filter((d) => d.to === id);
+  const said = (dm) => JSON.stringify(dm.payload);
+  const until = async (check) => {
+    for (let i = 0; i < 100 && !check(); i += 1) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(check());
+  };
+  const session = (nick) => ({ 'x-hammer-session': sessions.issue({ mc: MC[nick], name: nick }).session });
+  const fields = { kind: 'creator', percent: 20, creatorName: 'Procenty', creatorDiscord: STAR.id, creatorNick: 'Notch', rewardType: 'percent', rewardValue: 50, plus: true, plans: [], hammers: true, packs: [], oncePerPerson: false };
+  const own = { plans: { p7: 50 }, packs: { p1000: 5 } };
+
+  logs.length = 0;
+  const made = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'WIDZ20', ...fields, percents: own } }));
+  assert.deepEqual([made.dm, made.promo.percents, made.promo.label], [true, own, '−5% do −50%']);
+  const card = said(dmsTo(STAR.id)[0]);
+  for (const bit of [
+    'Twój kod twórcy', 'WIDZ20', '**Rabat:** −5% do −50% na Hammer+ i młotki – każdy produkt ma swój, lista niżej',
+    '**Hammer+ (na stronie):** Hammer+ na 7 dni −50%, Hammer+ na 30 dni −20%, Hammer+ na zawsze −20%',
+    '**Paczki młotków (w launcherze):** 1000 🔨 −5%, 2500 🔨 −20%, 5000 🔨 −20%',
+  ]) assert.ok(card.includes(bit), `the DM says ${bit}: ${card}`);
+  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*WIDZ20\*\* – Procenty \(<@200000000000000061>\) · −5% do −50% na Hammer\+ i młotki \(Hammer\+ na 7 dni −50%, Hammer\+ na 30 dni −20%, Hammer\+ na zawsze −20%, paczka 1000 −5%, paczka 2500 −20%, paczka 5000 −20%\) · twórca dostaje 50% zapłaconej kwoty/);
+
+  // Saved again with nothing changed: no DM. One product's percent changed: the creator hears it, with the new list.
+  assert.equal(ok(await call('PUT', '/api/admin/codes/promos/WIDZ20', { who: OWNER, body: { ...fields, percents: own } })).dm, null);
+  assert.equal(dmsTo(STAR.id).length, 1);
+  logs.length = 0;
+  const changed = ok(await call('PUT', '/api/admin/codes/promos/WIDZ20', { who: OWNER, body: { ...fields, percents: { plans: { p7: 50 }, packs: { p1000: 5, p2500: 15 } } } }));
+  assert.equal(changed.dm, true);
+  assert.match(said(dmsTo(STAR.id).at(-1)), /Zmiany w Twoim kodzie twórcy[\s\S]*1000 🔨 −5%, 2500 🔨 −15%, 5000 🔨 −20%/);
+  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*WIDZ20\*\* zmieniony – .*paczka 2500 −15%.*📩/);
+  // Only the packs differ: the plans' line says what every plan gets.
+  ok(await call('PUT', '/api/admin/codes/promos/WIDZ20', { who: OWNER, body: { ...fields, percents: { plans: {}, packs: { p1000: 5 } } } }));
+  assert.ok(said(dmsTo(STAR.id).at(-1)).includes('**Hammer+ (na stronie):** każdy plan −20%'), said(dmsTo(STAR.id).at(-1)));
+  ok(await call('PUT', '/api/admin/codes/promos/WIDZ20', { who: OWNER, body: { ...fields, percents: own } }));
+  const sent = dmsTo(STAR.id).length;
+
+  // A code from before the own percents, saved again as it is: nothing changed for its creator – no DM.
+  delete codes.findPromo('WIDZ20').percents;
+  codes.findPromo('WIDZ20').percent = 20;
+  assert.equal(ok(await call('PUT', '/api/admin/codes/promos/WIDZ20', { who: OWNER, body: { ...fields } })).dm, null);
+  assert.deepEqual(codes.findPromo('WIDZ20').percents, { plans: {}, packs: {} });
+  ok(await call('POST', '/api/admin/codes/promos/WIDZ20/notify', { who: OWNER, body: {} }));
+  const same = said(dmsTo(STAR.id).at(-1));
+  for (const bit of ['**Rabat:** −20% na Hammer+ i młotki\\n', '**Hammer+ (na stronie):** każdy plan\\n', '**Paczki młotków (w launcherze):** każda paczka\\n']) assert.ok(same.includes(bit), `as before: ${bit}: ${same}`);
+  ok(await call('PUT', '/api/admin/codes/promos/WIDZ20', { who: OWNER, body: { ...fields, percents: own } }));
+  assert.equal(dmsTo(STAR.id).length, sent + 2, 'the details asked for again, then the own percents back');
+
+  // The creator's młotki are a part of what was really paid: the smallest pack with its own 5% → 9,50 zł → 475 młotków;
+  // the 7-day Hammer+ with its own 50% → 4,00 zł → 200 młotków.
+  const wallet = shop.balanceOf(MC.Notch);
+  logs.length = 0;
+  const pack = ok(await call('POST', '/api/launcher/shop/checkout', { body: { pack: 'p1000', promo: 'WIDZ20', requestId: crypto.randomUUID() }, headers: session('Steve') }));
+  assert.deepEqual([webStore.getOrder(pack.order).amount, webStore.getOrder(pack.order).promo.label], [950, '−5%']);
+  fakes.pay(pack.url.split('/').pop());
+  ok(await call('GET', '/api/launcher/shop?check=1', { headers: session('Steve') }));
+  assert.equal(shop.balanceOf(MC.Notch), wallet + 475);
+  await until(() => logs.some((l) => l.includes('zakup paczki')));
+  const plus = ok(await checkout(OTHER, 'Jeb', 'p7', 'WIDZ20'));
+  assert.deepEqual([webStore.getOrder(plus.order).amount, webStore.getOrder(plus.order).promo.label], [400, '−50%']);
+  await pay(OTHER, plus);
+  assert.equal(shop.balanceOf(MC.Notch), wallet + 475 + 200);
+  assert.deepEqual(codes.findPromo('WIDZ20').uses.map((u) => [u.what, u.amount, u.discount, u.reward]), [['hammers', 950, 50, 475], ['plus', 400, 400, 200]]);
+  await until(() => logs.some((l) => l.includes('zakup Hammer+')));
+  assert.match(logs.find((l) => l.includes('zakup paczki')), /zakup paczki 1000 młotków za 9,50 zł przez konto `Steve` · to już 1\. zakup · 🔨 twórca dostał \*\*475\*\* młotków/);
 });
 
 test('a cape from a picture on a code: the picture is checked, the code has its limits, the launcher lists it, others see it, it can be taken back', async () => {
@@ -702,6 +897,23 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       const example = await page.locator('#promo-example').textContent();
       assert.match(example, /Hammer\+ na 30 dni.*11,25\s?zł zamiast 15,00\s?zł.*twórca dostaje 150/);
       assert.match(example, /Paczka 1000 młotków.*7,50\s?zł zamiast 10,00\s?zł.*twórca dostaje 150/);
+      // Every plan and every pack has a small „%” field of its own percent: empty = the main percent (it shows as the
+      // placeholder); once some are ticked the code works only on those, so the fields of the others are greyed.
+      const own = (box, id) => page.locator(`#promo-${box} .code-own-input[data-own="${id}"]`);
+      assert.deepEqual([await page.locator('#promo-plans .code-own-input').count(), await page.locator('#promo-packs .code-own-input').count()], [3, 3]);
+      assert.match(await page.locator('#promo-own-hint').textContent(), /Puste pole = rabat z góry\. Wpisz inny procent tylko dla tego produktu\./);
+      assert.deepEqual(await page.locator('#promo-scope .code-own-input').evaluateAll((all) => all.map((i) => `${i.dataset.own} ${i.placeholder} ${i.disabled ? 'off' : 'on'}`)), ['p7 25 off', 'p30 25 on', 'pinf 25 off', 'p1000 25 on', 'p2500 25 off', 'p5000 25 off']);
+      await own('plans', 'p30').fill('40');
+      await own('packs', 'p1000').fill('95');
+      await page.locator('#promo-save').click();
+      assert.match(await page.locator('#promo-error').textContent(), /Własny rabat \(1000 młotków\): liczba całkowita od 1 do 90 – albo puste pole, wtedy działa rabat z góry\./);
+      assert.equal(codes.findPromo(`TWORCA${w}`), null, 'nothing was sent');
+      await own('packs', 'p1000').fill('10');
+      assert.equal(await page.locator('#promo-error').isVisible(), false);
+      const withOwn = await page.locator('#promo-example').textContent();
+      assert.match(withOwn, /Hammer\+ na 30 dni −40%: kupujący płaci 9,00\s?zł zamiast 15,00\s?zł, twórca dostaje 150/);
+      assert.match(withOwn, /Paczka 1000 młotków −10%: kupujący płaci 9,00\s?zł zamiast 10,00\s?zł, twórca dostaje 150/);
+      assert.equal(await page.locator('#promo-scope .code-product.own').count(), 2, 'a product with its own percent is lit');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
       if (shots) await page.locator('#promo-creator').screenshot({ path: `${shots}/kody-tworca-${w}.png` });
       if (shots) {
@@ -716,16 +928,68 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       const creatorCode = codes.findPromo(`TWORCA${w}`);
       assert.deepEqual([creatorCode.percent, creatorCode.creator.discordId, creatorCode.creator.streams.tiktok, creatorCode.creator.streams.kick], [25, '200000000000000041', 'tworca.pl', 'tworca_pl']);
       assert.deepEqual([creatorCode.reward, creatorCode.creator.mc, creatorCode.creator.nick, creatorCode.plus, creatorCode.plans, creatorCode.hammers, creatorCode.packs], [{ type: 'fixed', value: 150 }, MC.Steve, 'Steve', true, ['p30'], true, ['p1000']]);
+      assert.deepEqual(creatorCode.percents, { plans: { p30: 40 }, packs: { p1000: 10 } });
       assert.equal(guild.dms.length, sent + 1, 'the creator got the details by DM');
       const listed = page.locator('#promo-list .code-item', { hasText: `TWORCA${w}` });
       await listed.locator('.code-told.ok').waitFor();
       assert.deepEqual(await listed.locator('.code-creator-links a').allTextContents(), ['Kick', 'TikTok']);
       assert.match(await listed.locator('.code-reward').textContent(), /Twórca dostaje: 150 🔨 za każdy zakup.*Steve/);
-      // „Edytuj” brings the reward and the scope back into the form.
+      // The list: the range on the pill, each product with its percent under it.
+      assert.equal(await listed.locator('.pill.gold').first().textContent(), '−10% do −40%');
+      assert.deepEqual(await listed.locator('.code-percent').allTextContents(), ['Hammer+ na 30 dni −40%', 'paczka 1000 −10%']);
+      // „Edytuj” brings the reward, the scope and the own percents back into the form.
       await listed.getByRole('button', { name: /Edytuj/ }).click();
       assert.deepEqual([await page.locator('#promo-reward-type').inputValue(), await page.locator('#promo-reward-value').inputValue(), await page.locator('#promo-creator-nick').inputValue(), await page.locator('#promo-on-hammers').isChecked(), await page.locator('#promo-packs input[value="p1000"]').isChecked(), await page.locator('#promo-packs input[value="p5000"]').isChecked()], ['fixed', '150', 'Steve', true, true, false]);
+      assert.deepEqual([await page.locator('#promo-value').inputValue(), await own('plans', 'p30').inputValue(), await own('packs', 'p1000').inputValue(), await own('plans', 'pinf').inputValue(), await own('plans', 'pinf').isDisabled(), await own('plans', 'p30').getAttribute('placeholder')], ['25', '40', '10', '', true, '25']);
       await page.locator('#promo-cancel').click();
+      assert.deepEqual(await page.locator('#promo-scope .code-own-input').evaluateAll((all) => all.map((i) => i.value + (i.disabled ? ' off' : ''))), ['', '', '', '', '', ''], 'the form starts empty again');
       if (shots) await listed.screenshot({ path: `${shots}/kody-tworca-lista-${w}.png` });
+
+      // The owner's wish: one code on everything – 10%, the forever plan 25%, the middle pack 5%. Nothing is ticked
+      // (every plan, every pack), so every „%” field takes a number.
+      await page.locator('#promo-code').fill(`proc${w}`);
+      await page.locator('#promo-value').fill('10');
+      await page.locator('#promo-on-hammers').check();
+      assert.deepEqual(await page.locator('#promo-scope .code-own-input').evaluateAll((all) => all.map((i) => `${i.placeholder} ${i.disabled ? 'off' : 'on'}`)), Array(6).fill('10 on'));
+      await own('plans', 'pinf').fill('25');
+      await own('packs', 'p2500').fill('5');
+      assert.deepEqual((await page.locator('#promo-example div').allTextContents()).map((t) => t.replace(/\u00a0/g, ' ')), [
+        'Hammer+ na 7 dni −10%: kupujący płaci 7,20 zł zamiast 8,00 zł', 'Hammer+ na 30 dni −10%: kupujący płaci 13,50 zł zamiast 15,00 zł', 'Hammer+ na zawsze −25%: kupujący płaci 59,25 zł zamiast 79,00 zł',
+        'Paczka 1000 młotków −10%: kupujący płaci 9,00 zł zamiast 10,00 zł', 'Paczka 2500 młotków −5%: kupujący płaci 20,90 zł zamiast 22,00 zł', 'Paczka 5000 młotków −10%: kupujący płaci 36,00 zł zamiast 40,00 zł',
+      ]);
+      // the main percent changed → the placeholders and the example follow, the own ones stay
+      await page.locator('#promo-value').fill('20');
+      assert.deepEqual([await own('plans', 'p7').getAttribute('placeholder'), await own('plans', 'pinf').inputValue()], ['20', '25']);
+      assert.match(await page.locator('#promo-example').textContent(), /Hammer\+ na 7 dni −20%: kupujący płaci 6,40\s?zł.*Hammer\+ na zawsze −25%: kupujący płaci 59,25\s?zł/);
+      await page.locator('#promo-value').fill('10');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.deepEqual(await page.locator('#promo-scope .code-product').evaluateAll((rows) => rows.filter((r) => r.scrollWidth > r.clientWidth + 1 || r.getBoundingClientRect().right > window.innerWidth).length), 0, 'no row of a product is cut off');
+      if (shots) {
+        // (the note about the code made a moment ago would cover the fields in the picture)
+        await page.evaluate(() => { document.getElementById('toast').hidden = true; document.querySelector('.top')?.style.setProperty('position', 'static'); });
+        await page.locator('#promo-scope').screenshot({ path: `${shots}/kody-procenty-pola-${w}.png` });
+        await page.locator('#promo-form').screenshot({ path: `${shots}/kody-procenty-${w}.png` });
+        await page.evaluate(() => document.querySelector('.top')?.style.removeProperty('position'));
+      }
+      await page.locator('#promo-save').click();
+      const mixedCode = page.locator('#promo-list .code-item', { hasText: `PROC${w}` });
+      await mixedCode.waitFor();
+      assert.deepEqual([codes.findPromo(`PROC${w}`).percent, codes.findPromo(`PROC${w}`).percents, codes.findPromo(`PROC${w}`).plans, codes.findPromo(`PROC${w}`).packs], [10, { plans: { pinf: 25 }, packs: { p2500: 5 } }, [], []]);
+      assert.equal(await mixedCode.locator('.pill.gold').first().textContent(), '−5% do −25%');
+      assert.deepEqual(await mixedCode.locator('.code-percent').allTextContents(), ['Hammer+ na 7 dni −10%', 'Hammer+ na 30 dni −10%', 'Hammer+ na zawsze −25%', 'paczka 1000 −10%', 'paczka 2500 −5%', 'paczka 5000 −10%']);
+      assert.deepEqual(await mixedCode.locator('.code-percent.own').allTextContents(), ['Hammer+ na zawsze −25%', 'paczka 2500 −5%']);
+      assert.equal(await mixedCode.evaluate((item) => [...item.querySelectorAll('.code-percent')].every((c) => c.getBoundingClientRect().right <= item.getBoundingClientRect().right + 1 && c.scrollWidth <= c.clientWidth + 1)), true, 'the percents fit in the card');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      if (shots) await mixedCode.screenshot({ path: `${shots}/kody-procenty-lista-${w}.png` });
+      // „Edytuj”: the own percents are back; an emptied field takes the product back to the main percent.
+      await mixedCode.getByRole('button', { name: /Edytuj/ }).click();
+      assert.deepEqual(await page.locator('#promo-scope .code-own-input').evaluateAll((all) => all.map((i) => `${i.dataset.own}=${i.value}`)), ['p7=', 'p30=', 'pinf=25', 'p1000=', 'p2500=5', 'p5000=']);
+      await own('packs', 'p2500').fill('');
+      await own('plans', 'p7').fill('50');
+      await page.locator('#promo-save').click();
+      await page.waitForFunction((code) => !document.getElementById('promo-cancel') || document.getElementById('promo-form-title').textContent.indexOf(code) === -1, `PROC${w}`);
+      await page.locator('#promo-list .code-item', { hasText: `PROC${w}` }).locator('.code-percent', { hasText: 'Hammer+ na 7 dni −50%' }).waitFor();
+      assert.deepEqual(codes.findPromo(`PROC${w}`).percents, { plans: { p7: 50, pinf: 25 }, packs: {} });
 
       // A cape from a photo: the panel makes the texture, shows it, sends it; the item is on the list with its picture.
       await page.locator('#item-name').fill(`Peleryna ${w}`);
@@ -796,6 +1060,17 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('#promo-apply').click();
       await page.waitForFunction(() => /Nie ma takiego kodu/.test(document.getElementById('promo-msg').textContent));
       if (shots) await page.locator('#nick-dialog').screenshot({ path: `${shots}/kod-zly-${w}.png` });
+      // A code with own percents: the window says and counts the percent of the plan that is being bought.
+      await page.locator('#promo').fill(`proc${w}`);
+      await page.locator('#promo-apply').click();
+      await page.locator('#promo-sum').waitFor();
+      assert.deepEqual([(await page.locator('#promo-what').textContent()), (await page.locator('#promo-total').textContent()).replace(/\u00a0/g, ' ')], [`Kod PROC${w} (−10%)`, '13,50 zł']);
+      await page.locator('#nick-cancel').click();
+      await page.locator('#plans .plan', { hasText: 'Hammer+ na zawsze' }).getByRole('button', { name: 'Kup' }).click();
+      await page.waitForFunction(() => !document.getElementById('promo-sum').hidden && /−25%/.test(document.getElementById('promo-what').textContent));
+      assert.deepEqual([(await page.locator('#promo-what').textContent()), (await page.locator('#promo-was').textContent()).replace(/\u00a0/g, ' '), (await page.locator('#promo-total').textContent()).replace(/\u00a0/g, ' ')], [`Kod PROC${w} (−25%)`, '79,00 zł', '59,25 zł']);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      if (shots) await page.locator('#nick-dialog').screenshot({ path: `${shots}/kod-procent-planu-${w}.png` });
       assert.deepEqual(problems, [], `${w}: the Hammer+ page`);
       await context.close();
     }
@@ -807,7 +1082,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
 test('Hammer AI in a real browser: the card of a creator code with młotki for the creator – one click makes it', { skip: !pw && 'Playwright is not installed' }, async () => {
   const ai = require('../src/features/ai/client');
   const tool = {
-    rodzaj: 'creator', kod: 'jarvis15', rabat_procent: 15, limit_uzyc: 100, dni_waznosci: 0, plany: [], na_hammer_plus: true, na_mlotki: true, paczki: ['2500'], nagroda_mlotki: 0, nagroda_procent: 20, nick_minecraft: 'alex',
+    rodzaj: 'creator', kod: 'jarvis15', rabat_procent: 15, rabaty_planow: ['Hammer+ na zawsze=25'], rabaty_paczek: ['2500=5'], limit_uzyc: 100, dni_waznosci: 0, plany: [], na_hammer_plus: true, na_mlotki: true, paczki: ['2500'], nagroda_mlotki: 0, nagroda_procent: 20, nick_minecraft: 'alex',
     tworca: 'Jarvis Live', discord_tworcy: '', tiktok: '@jarvis.live', twitch: '', kick: '', youtube: '', raz_na_osobe: true, tylko_pierwszy_zakup: false,
   };
   const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
@@ -836,6 +1111,10 @@ test('Hammer AI in a real browser: the card of a creator code with młotki for t
       await card.waitFor();
       // The card shows what the AI prepared – the scope, the pack and the reward can still be changed by hand.
       assert.match(await card.textContent(), /Nick twórcy w Minecrafcie[\s\S]*Młotki dla twórcy[\s\S]*Na co działa kod[\s\S]*Na które paczki/);
+      // Each plan and pack with its „%” field: what the AI set is filled in, the main percent is the placeholder, the
+      // fields of packs the code does not work on are greyed.
+      assert.deepEqual(await card.locator('.pf-own input').evaluateAll((all) => all.map((i) => `${i.value}|${i.placeholder}|${i.disabled ? 'off' : 'on'}`)), ['|15|on', '|15|on', '25|15|on', '|15|off', '5|15|on', '|15|off']);
+      assert.equal(await card.evaluate((c) => [...c.querySelectorAll('.pf-product')].every((r) => r.getBoundingClientRect().right <= c.getBoundingClientRect().right + 1 && r.scrollWidth <= r.clientWidth + 1)), true, 'the rows fit in the card');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
       if (shots) {
         // (the chat scrolls inside itself and the bars above are sticky – opened up for the picture of the whole card)
@@ -850,8 +1129,10 @@ test('Hammer AI in a real browser: the card of a creator code with młotki for t
       page.once('dialog', (d) => ((asked = d.message()), d.accept()));
       await card.getByRole('button', { name: /Zrób to/ }).click();
       await page.locator('.draft.action.done, .draft.action', { hasText: `Kod twórcy ${code} działa` }).first().waitFor();
-      assert.match(asked, new RegExp(`Dodać kod twórcy ${code} \\(−15% na Hammer\\+ i młotki\\)\\? Twórca dostaje 20% zapłaconej kwoty w młotkach\\.`));
+      assert.match(asked, new RegExp(`Dodać kod twórcy ${code} \\(−15% na Hammer\\+ i młotki, osobno: Hammer\\+ na zawsze −25%, 2500 \\S+ −5%\\)\\? Twórca dostaje 20% zapłaconej kwoty w młotkach\\.`));
+      assert.match(await page.locator('.draft.action', { hasText: `Kod twórcy ${code} działa` }).first().textContent(), /działa \(−5% do −25%\)/);
       const made = codes.findPromo(code);
+      assert.deepEqual(made.percents, { plans: { pinf: 25 }, packs: { p2500: 5 } });
       assert.deepEqual([made.kind, made.percent, made.maxUses, made.plus, made.hammers, made.packs, made.reward, made.creator.mc, made.creator.nick, made.creator.streams.tiktok], ['creator', 15, 100, true, true, ['p2500'], { type: 'percent', value: 20 }, MC.Alex, 'Alex', 'jarvis.live']);
       assert.deepEqual(problems, [], `${w}: Hammer AI`);
       await context.close();

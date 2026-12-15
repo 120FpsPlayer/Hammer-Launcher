@@ -504,11 +504,18 @@
       const channels = ['tiktok', 'twitch', 'kick', 'youtube'].map((x) => ({ key: 'creator' + x[0].toUpperCase() + x.slice(1), label: { tiktok: 'TikTok', twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube' }[x], box: input('text', f['creator' + x[0].toUpperCase() + x.slice(1)] || '', { maxlength: '120', placeholder: 'opcjonalnie' }) }));
       const once = checkbox('Raz na osobę', f.oncePerPerson);
       const first = checkbox('Tylko przy pierwszym zakupie', f.firstOnly);
-      const plans = (a.plans || []).map((p) => Object.assign(checkbox(p.name, (f.plans || []).indexOf(p.id) !== -1), { id: p.id }));
+      // A plan / pack: its tick box and the small „%” field of its own percent (empty = the main percent).
+      const own = f.percents || {};
+      const product = (id, name, on, percent) => {
+        const c = checkbox(name, on);
+        const pct = input('number', percent, { min: '1', max: '90', step: '1', inputmode: 'numeric', 'aria-label': 'Własny rabat w procentach – ' + name });
+        return { id, name, box: c.box, pct, row: el('div', { class: 'pf-product' }, [c.row, el('span', { class: 'pf-own' }, [pct, el('span', { class: 'pf-own-unit', 'aria-hidden': 'true', text: '%' })])]) };
+      };
+      const plans = (a.plans || []).map((p) => product(p.id, p.name, (f.plans || []).indexOf(p.id) !== -1, (own.plans || {})[p.id]));
       // What the code works on (Hammer+ on the website, packs of młotki in the launcher) and the creator's młotki.
       const onPlus = checkbox('Hammer+ na stronie', f.plus !== false);
       const onHammers = checkbox('Paczki młotków 🔨 w launcherze', f.hammers === true);
-      const packs = (a.packs || []).map((p) => Object.assign(checkbox(p.hammers + ' 🔨', (f.packs || []).indexOf(p.id) !== -1), { id: p.id }));
+      const packs = (a.packs || []).map((p) => product(p.id, p.hammers + ' 🔨', (f.packs || []).indexOf(p.id) !== -1, (own.packs || {})[p.id]));
       const creatorNick = input('text', f.creatorNick || '', { maxlength: '16', autocomplete: 'off', spellcheck: 'false', placeholder: 'tu trafiają młotki' });
       const rewardType = select({ none: 'Bez nagrody', fixed: 'Stała liczba 🔨', percent: 'Procent kwoty' }, f.rewardType || 'none');
       const rewardValue = input('number', f.rewardValue || '', { min: '1', step: '1', placeholder: 'np. 100' });
@@ -517,16 +524,30 @@
         el('div', { class: 'pf-grid' }, channels.map((c) => field(c.label, c.box))),
         el('div', { class: 'pf-grid' }, [field('Nick twórcy w Minecrafcie', creatorNick), field('Młotki dla twórcy', rewardType), field('Ile za zakup (🔨 albo %)', rewardValue)]),
       ]);
-      const plansRow = plans.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które plany (nic = każdy)' })].concat(plans.map((p) => p.row))) : null;
-      const packsRow = packs.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które paczki (nic = każda)' })].concat(packs.map((p) => p.row))) : null;
+      const OWN_HINT = 'Pole „%” = własny rabat tylko dla tego produktu. Puste = rabat z góry.';
+      const plansRow = plans.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które plany (nic = każdy)' })].concat(plans.map((p) => p.row), [el('span', { class: 'hint', text: OWN_HINT })])) : null;
+      const packsRow = packs.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które paczki (nic = każda)' })].concat(packs.map((p) => p.row), [el('span', { class: 'hint', text: OWN_HINT })])) : null;
       const sync = () => {
         creatorRow.hidden = kind.value !== 'creator';
         rewardValue.disabled = rewardType.value === 'none';
         if (plansRow) plansRow.hidden = !onPlus.box.checked;
         if (packsRow) packsRow.hidden = !onHammers.box.checked;
+        // the main percent is the „%” fields' placeholder; once some are ticked, the code works only on those
+        [plans, packs].forEach((list) => {
+          const some = list.some((p) => p.box.checked);
+          list.forEach((p) => {
+            p.pct.disabled = some && !p.box.checked;
+            p.pct.placeholder = Number(value.value) >= 1 && Number(value.value) <= 90 ? String(Number(value.value)) : '';
+          });
+        });
       };
-      [kind, rewardType, onPlus.box, onHammers.box].forEach((x) => x.addEventListener('change', sync));
+      [kind, rewardType, onPlus.box, onHammers.box].concat(plans.map((p) => p.box), packs.map((p) => p.box)).forEach((x) => x.addEventListener('change', sync));
+      value.addEventListener('input', sync);
       sync();
+      // The own percents as the panel takes them ({ id: n }) and as the summary says them („Hammer+ na zawsze −25%”).
+      const ownOf = (list, on) => (on ? list.filter((p) => !p.pct.disabled && p.pct.value.trim() !== '') : []);
+      const ownMap = (list, on) => ownOf(list, on).reduce((out, p) => { out[p.id] = Number(p.pct.value.trim().replace(',', '.')); return out; }, {});
+      const ownSaid = () => ownOf(plans, onPlus.box.checked).concat(ownOf(packs, onHammers.box.checked)).map((p) => p.name + ' −' + p.pct.value.trim() + '%');
       const label = () => '−' + value.value + '%';
       const things = () => [onPlus.box.checked ? 'Hammer+' : '', onHammers.box.checked ? 'młotki' : ''].filter(Boolean).join(' i ') || '…';
       const earns = () => (kind.value === 'creator' && rewardType.value !== 'none' && Number(rewardValue.value) >= 1 ? ' Twórca dostaje ' + (rewardType.value === 'percent' ? rewardValue.value + '% zapłaconej kwoty w młotkach' : rewardValue.value + ' 🔨 za każdy zakup') + '.' : '');
@@ -541,7 +562,7 @@
           once.row,
           first.row,
         ],
-        summary: () => 'Dodać ' + (kind.value === 'creator' ? 'kod twórcy ' : 'kod promocyjny ') + code.value.trim().toUpperCase() + ' (' + label() + ' na ' + things() + ')?' + earns() + ' Zacznie działać od razu.',
+        summary: () => 'Dodać ' + (kind.value === 'creator' ? 'kod twórcy ' : 'kod promocyjny ') + code.value.trim().toUpperCase() + ' (' + label() + ' na ' + things() + (ownSaid().length ? ', osobno: ' + ownSaid().join(', ') : '') + ')?' + earns() + ' Zacznie działać od razu.',
         run: () => {
           const body = {
             code: code.value.trim(), kind: kind.value, discountType: 'percent', maxUses: max.value, expiresAt: Number(days.value) > 0 ? Date.now() + Number(days.value) * 86400000 : '',
@@ -551,8 +572,9 @@
           };
           channels.forEach((c) => { body[c.key] = c.box.value.trim(); });
           body.percent = Number(String(value.value).replace(',', '.'));
+          body.percents = { plans: ownMap(plans, onPlus.box.checked), packs: ownMap(packs, onHammers.box.checked) };
           return adminApi('POST', 'codes/promos', body).then((r) => ({
-            note: (r.promo.kind === 'creator' ? 'Kod twórcy ' : 'Kod promocyjny ') + r.promo.code + ' działa (' + label() + ')' + (r.dm === true ? ' – szczegóły poszły do twórcy na priv' : r.dm === false ? ' – wiadomość do twórcy nie doszła (zamknięte DM?)' : ''),
+            note: (r.promo.kind === 'creator' ? 'Kod twórcy ' : 'Kod promocyjny ') + r.promo.code + ' działa (' + (r.promo.label || label()) + ')' + (r.dm === true ? ' – szczegóły poszły do twórcy na priv' : r.dm === false ? ' – wiadomość do twórcy nie doszła (zamknięte DM?)' : ''),
             ...(r.promo.plus !== false && {
               copy: location.origin + '/hammer-plus?kod=' + encodeURIComponent(r.promo.code),
               copyHint: 'Link do zakupu z wpisanym kodem – do wysłania twórcy albo wrzucenia w opis filmu:',

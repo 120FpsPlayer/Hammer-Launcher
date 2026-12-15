@@ -131,12 +131,15 @@ const TOOLS = [
       `Przygotuj kod promocyjny albo kod twórcy – rabat na Hammer+ kupowany na stronie (kupujący wpisuje go w okienku „Dla którego konta Minecraft?” i widzi nową cenę) i / albo na paczki młotków kupowane w launcherze (Sklep → „Młotki”). ${CARD} ` +
       'Kod twórcy / streamera to ten sam rabat dla widzów jednej osoby (TikTok, Twitch, Kick, YouTube): podaj jej nazwę, a panel pokaże, ile osób kupiło z jej kodem. ' +
       'Gdy podasz jej nick z serwera Discord, bot wyśle jej na priv szczegóły kodu i da znać o każdym zakupie. Rabat zawsze w procentach (1–90%) – stałej kwoty w złotych nie ma. ' +
+      'Każdy produkt może mieć własny procent: rabat_procent to rabat główny, a rabaty_planow i rabaty_paczek ustawiają inny procent dla wybranych planów Hammer+ i paczek młotków (np. plan na zawsze −25%, paczka 1000 −5%); produkt bez własnego procentu ma rabat główny. ' +
       'Twórca może dostawać młotki 🔨 za każdy zakup z jego kodem: stałą liczbę (nagroda_mlotki) albo procent zapłaconej kwoty (nagroda_procent; 1 zł = 100 młotków) – wtedy potrzebny jest jego nick z Minecrafta (nick_minecraft), bo młotki trafiają na konto Minecraft.',
     strict: true,
     input_schema: object({
       rodzaj: oneOf(['promo', 'creator'], 'promo = kod promocyjny, creator = kod twórcy'),
       kod: str('Kod, np. ZIMA10 (4–24 znaki: litery, cyfry, - i _), albo "" = wymyśl sam'),
-      rabat_procent: int('Rabat w procentach: 1–90'),
+      rabat_procent: int('Rabat główny w procentach: 1–90 – dla każdego produktu, który nie ma własnego procentu'),
+      rabaty_planow: list('Własny procent dla wybranych planów Hammer+, każdy jako "plan=procent" (plan: id albo nazwa ze stan_panelu), np. "Hammer+ na zawsze=25"; [] = każdy plan ma rabat główny'),
+      rabaty_paczek: list('Własny procent dla wybranych paczek młotków, każdy jako "liczba młotków=procent", np. "1000=5", "5000=15"; [] = każda paczka ma rabat główny'),
       limit_uzyc: int('Ile razy można go użyć łącznie (0 = bez limitu)'),
       dni_waznosci: int('Ile dni ma działać od teraz (0 = bez końca)'),
       plany: list('Id albo nazwy planów, na które działa (ze stan_panelu); [] = na każdy plan'),
@@ -242,9 +245,11 @@ function panelState(ctx) {
     wersje: store.releases().map((r) => r.version).slice(-8),
     ostatnie_aktualnosci: store.newsList().slice(0, 5).map((n) => n.title),
     kody_rabatowe: codes.promos().slice(0, 15).map((p) => {
-      const row = codes.promoRow(p);
+      const row = codes.promoRow(p, { currency });
       return {
-        kod: p.code, rodzaj: p.kind === 'creator' ? `kod twórcy (${p.creator?.name})` : 'kod promocyjny', rabat: codes.promoLabel(p, currency), stan: row.state, zakupy: p.uses.length,
+        kod: p.code, rodzaj: p.kind === 'creator' ? `kod twórcy (${p.creator?.name})` : 'kod promocyjny', rabat: row.label, stan: row.state, zakupy: p.uses.length,
+        // each product's own discount – only when they differ
+        ...(row.mixed && { rabat_glowny: codes.promoLabel({ ...p, percents: null }, currency), rabaty_produktow: Object.fromEntries(row.discounts.map((d) => [d.name, d.label])) }),
         dziala_na: [row.plus ? 'Hammer+' : null, row.hammers ? 'paczki młotków' : null].filter(Boolean).join(' i '),
         ...(row.reward && { nagroda_tworcy: row.rewardLabel, konto_minecraft_tworcy: row.creator?.nick ?? null, mlotki_dla_tworcy_dotad: row.rewarded }),
       };
@@ -305,6 +310,43 @@ function findPlan(wanted) {
   if (!w) return null;
   const plans = store.plusPlans();
   return plans.find((p) => p.id.toLowerCase() === w) ?? plans.find((p) => p.name.toLowerCase() === w) ?? plans.find((p) => p.name.toLowerCase().includes(w)) ?? null;
+}
+
+/**
+ * kod_rabatowy's rabaty_planow / rabaty_paczek ("plan=25", "1000=5") → { percents { plans { id: n }, packs { id: n } },
+ * said ['Hammer+ na zawsze −25%', 'paczka 1000 −5%'] } – or a sentence for the model about what does not fit. plans /
+ * packs: the ids the code is limited to ([] = all), onPlus / onHammers: what it works on at all.
+ */
+function ownPercents(input, { plans, packs, onPlus, onHammers, findPack }) {
+  const percents = { plans: {}, packs: {} };
+  const said = [];
+  const read = (entry, what) => {
+    const m = /^(.+?)\s*(?:=|:|→|->)\s*[−-]?\s*(\d{1,3})\s*%?\s*$/.exec(String(entry ?? '').trim());
+    if (!m) return `Nie rozumiem „${oneLine(entry, 60)}” – własny rabat zapisz jako "${what}=procent", np. ${what === 'plan' ? '"Hammer+ na zawsze=25"' : '"1000=5"'}.`;
+    const n = Number(m[2]);
+    return n >= 1 && n <= 90 ? { name: m[1].trim(), percent: n } : `Własny rabat „${oneLine(entry, 60)}”: procent od 1 do 90.`;
+  };
+  for (const entry of Array.isArray(input.rabaty_planow) ? input.rabaty_planow : []) {
+    const r = read(entry, 'plan');
+    if (typeof r === 'string') return r;
+    const plan = findPlan(r.name);
+    if (!plan) return `Nie ma planu Hammer+ „${oneLine(r.name, 40)}” – sprawdź plany w stan_panelu.`;
+    if (!onPlus) return `Plan „${plan.name}” ma własny rabat, ale kod nie działa na Hammer+ – ustaw na_hammer_plus na true albo usuń ten rabat.`;
+    if (plans.length && !plans.includes(plan.id)) return `Plan „${plan.name}” ma własny rabat, ale kod na niego nie działa – dodaj go do „plany” albo zostaw „plany” puste (wtedy kod działa na każdy plan).`;
+    percents.plans[plan.id] = r.percent;
+    said.push(`${plan.name} −${r.percent}%`);
+  }
+  for (const entry of Array.isArray(input.rabaty_paczek) ? input.rabaty_paczek : []) {
+    const r = read(entry, 'liczba młotków');
+    if (typeof r === 'string') return r;
+    const pack = findPack(r.name);
+    if (!pack) return `Nie ma paczki młotków „${oneLine(r.name, 40)}” – sprawdź paczki w stan_panelu (sklep → paczki_mlotkow).`;
+    if (!onHammers) return `Paczka ${pack.hammers} młotków ma własny rabat, ale kod nie działa na paczki młotków – ustaw na_mlotki na true albo usuń ten rabat.`;
+    if (packs.length && !packs.includes(pack.id)) return `Paczka ${pack.hammers} młotków ma własny rabat, ale kod na nią nie działa – dodaj ją do „paczki” albo zostaw „paczki” puste (wtedy kod działa na każdą paczkę).`;
+    percents.packs[pack.id] = r.percent;
+    said.push(`paczka ${pack.hammers} −${r.percent}%`);
+  }
+  return { percents, said };
 }
 
 /** One card for the page; false when there are too many already. */
@@ -430,7 +472,11 @@ function prepare(name, input, ctx) {
       const onHammers = input.na_mlotki === true;
       if (!onPlus && !onHammers) return 'Kod musi na coś działać: na Hammer+ (na_hammer_plus), na paczki młotków (na_mlotki) albo na jedno i drugie.';
       const allPacks = shop.packs();
-      const packs = (Array.isArray(input.paczki) ? input.paczki : []).map((x) => allPacks.find((p) => p.id === String(x).trim() || String(p.hammers) === String(x).replace(/\D/g, ''))).filter(Boolean).map((p) => p.id);
+      const findPack = (x) => allPacks.find((p) => p.id === String(x).trim() || String(p.hammers) === String(x).replace(/\D/g, '')) ?? null;
+      const packs = (Array.isArray(input.paczki) ? input.paczki : []).map(findPack).filter(Boolean).map((p) => p.id);
+      // A product's own percent: "plan=25", "1000=5" → { plans { id: n }, packs { id: n } } – every other product gets `percent`.
+      const own = ownPercents(input, { plans, packs, onPlus, onHammers, findPack });
+      if (typeof own === 'string') return own;
       const fixed = Number.isInteger(input.nagroda_mlotki) && input.nagroda_mlotki > 0 ? input.nagroda_mlotki : 0;
       const share = Number.isInteger(input.nagroda_procent) && input.nagroda_procent > 0 ? input.nagroda_procent : 0;
       if (fixed && share) return 'Wybierz jedną nagrodę dla twórcy: stałą liczbę młotków (nagroda_mlotki) albo procent kwoty (nagroda_procent) – nie obie naraz.';
@@ -446,12 +492,12 @@ function prepare(name, input, ctx) {
         plans: store.plusPlans().map((p) => ({ id: p.id, name: p.name })),
         packs: allPacks.map((p) => ({ id: p.id, hammers: p.hammers })),
         fields: {
-          code, kind, value: percent, maxUses: input.limit_uzyc > 0 ? input.limit_uzyc : '', days: input.dni_waznosci > 0 ? Math.min(input.dni_waznosci, 3650) : '', plus: onPlus, plans, hammers: onHammers, packs,
+          code, kind, value: percent, percents: own.percents, maxUses: input.limit_uzyc > 0 ? input.limit_uzyc : '', days: input.dni_waznosci > 0 ? Math.min(input.dni_waznosci, 3650) : '', plus: onPlus, plans, hammers: onHammers, packs,
           creatorName: kind === 'creator' ? creator : '', creatorDiscord: kind === 'creator' ? discord : '', creatorNick, rewardType, rewardValue: rewardType === 'fixed' ? fixed : rewardType === 'percent' ? share : '',
           ...channels, oncePerPerson: input.raz_na_osobe !== false, firstOnly: input.tylko_pierwszy_zakup === true,
         },
       });
-      return READY(`${kind === 'creator' ? 'Kod twórcy' : 'Kod promocyjny'} ${code}: −${percent}% na ${[onPlus ? 'Hammer+' : '', onHammers ? 'młotki' : ''].filter(Boolean).join(' i ')}${rewardType === 'fixed' ? `, twórca dostaje ${fixed} 🔨 za zakup` : rewardType === 'percent' ? `, twórca dostaje ${share}% kwoty w młotkach` : ''}`);
+      return READY(`${kind === 'creator' ? 'Kod twórcy' : 'Kod promocyjny'} ${code}: −${percent}% na ${[onPlus ? 'Hammer+' : '', onHammers ? 'młotki' : ''].filter(Boolean).join(' i ')}${own.said.length ? ` (osobno: ${own.said.join(', ')})` : ''}${rewardType === 'fixed' ? `, twórca dostaje ${fixed} 🔨 za zakup` : rewardType === 'percent' ? `, twórca dostaje ${share}% kwoty w młotkach` : ''}`);
     }
 
     case 'przedmiot_na_kod': {

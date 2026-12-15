@@ -31,7 +31,8 @@
  *   POST checkout         { kind: 'plus', plan, nick, requestId, promo? } → { url } – the nick is checked at Mojang first;
  *                         once paid, the bot issues the code for that Minecraft account (onPaid) and the order shows it
  *   POST plus/promo       { code, plan } → { code, label, discount, total, creator?, note? } – a promo / creator code's
- *                         new price for the window (src/web/codes.js); checkout charges the same
+ *                         new price for the window (src/web/codes.js); checkout charges the same. A code may give
+ *                         each plan its own percent: label, discount and total are the chosen plan's
  *
  * Młotki 🔨 – the currency of the launcher's „Sklep” (src/web/shop.js) – are bought from the launcher itself: its
  * session says which Minecraft account, so nobody signs in on the site (POST /api/launcher/shop/checkout →
@@ -633,7 +634,7 @@ const shopPay = {
   bought: (who, bought) => hooks.shopBought?.(who, bought),
 };
 
-/** The Hammer+ window's „Kod promocyjny”: the new price for one plan (the same rules checkout uses). */
+/** The Hammer+ window's „Kod promocyjny”: the new price for one plan, with that plan's own percent (the same rules checkout uses). */
 async function plusPromo(req, res, user) {
   if (limited(req, 'promo', 20)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
   const body = await jsonBody(req);

@@ -113,8 +113,9 @@
  *                         ?check=1: open card payments of the account are asked about at Stripe first.
  *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki
  *   POST shop/claim       → { claimed, shop } – the daily młotki of an active Hammer+     403 without one, 409 twice a day
- *   POST shop/promo       { code } → { promo { code, label, creator, packs [{ id, price, discount, total, text }] } } –
- *                         what the packs cost with a promo / creator code             409: the code does not work here
+ *   POST shop/promo       { code } → { promo { code, label, creator, packs [{ id, price, discount, total, text,
+ *                         percent? }] } } – what the packs cost with a promo / creator code (each pack with its own
+ *                         percent; label: „−10%”, or „−5% do −15%” when they differ)   409: the code does not work here
  *   POST shop/checkout    { pack, requestId, promo? } → { url, order } – Stripe's page for a pack of młotki
  *
  * Bearer = a Hammer+ code (src/lib/plus.js) in "Authorization: Bearer HP1.…": its signature and expiry are checked with

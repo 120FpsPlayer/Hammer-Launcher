@@ -61,7 +61,9 @@
  *                                unlocks, emotes, canPromo }
  *   POST   codes/promos          (owner – it is money) { code, kind: 'promo' | 'creator', discountType: 'amount' | 'percent',
  *                                amount (zł) | percent, maxUses?, oncePerPerson, firstOnly, expiresAt?, plus? (works on
- *                                Hammer+), plans?, hammers? (works on packs of młotki), packs?, creatorName?,
+ *                                Hammer+), plans?, hammers? (works on packs of młotki), packs?, percents? { plans
+ *                                { <plan id>: 1–90 | '' }, packs { <pack id>: 1–90 | '' } } (a product's own percent –
+ *                                '' or left out: the main percent), creatorName?,
  *                                creatorDiscord? (an ID or a nick on the server), creatorDiscordName?, creatorNick? (the
  *                                creator's Minecraft nick – checked at Mojang; their młotki go there), rewardType?
  *                                ('none' | 'fixed' | 'percent'), rewardValue?, creatorTiktok?, creatorTwitch?,
@@ -434,7 +436,7 @@ function readBytes(req, limit, tooBig) {
 function codesJson(h, owner) {
   const named = (id) => (id ? { id, name: store._state().users[id]?.name ?? null } : null);
   return {
-    promos: codes.promos().map((p) => ({ ...codes.promoRow(p), createdBy: named(p.createdBy) })),
+    promos: codes.promos().map((p) => ({ ...codes.promoRow(p, { currency: h.currency() }), createdBy: named(p.createdBy) })),
     items: codes.items().map((i) => ({ ...codes.itemRow(i), createdBy: named(i.createdBy) })),
     plans: store.plusPlans(),
     packs: shop.packsJson(h.currency()),
@@ -483,8 +485,10 @@ async function creatorMinecraft(h, body, existing) {
   return { ...body, creatorNick: account.nick, creatorMc: account.mc };
 }
 
-/** What the creator is told about – a change here sends them the card again. */
-const promoTerms = (p) => JSON.stringify([p.code, p.percent, p.amount, p.maxUses, p.expiresAt, p.plans, p.oncePerPerson, p.firstOnly, p.active, p.plus !== false, p.hammers === true, p.packs ?? [], p.reward ?? null, p.creator?.mc ?? null]);
+/** What the creator is told about – a change here sends them the card again (also a product's own percent). */
+const ownPercents = (map) => Object.entries(map ?? {}).sort(([a], [b]) => a.localeCompare(b));
+const promoTerms = (p) =>
+  JSON.stringify([p.code, p.percent, p.amount, p.maxUses, p.expiresAt, p.plans, p.oncePerPerson, p.firstOnly, p.active, p.plus !== false, p.hammers === true, p.packs ?? [], p.reward ?? null, p.creator?.mc ?? null, ownPercents(p.percents?.plans), ownPercents(p.percents?.packs)]);
 
 /** The details DM (change: 'new' | 'changed' | 'again') → true / false, written on the code for the panel. */
 async function tellCreator(h, p, change) {
@@ -499,13 +503,22 @@ const dmNote = (dm) => (dm === true ? ' · 📩 szczegóły wysłane twórcy na 
 /** „Hammer+”, „młotki” or „Hammer+ i młotki” – what the code works on. */
 const promoThings = (p) => [p.plus !== false ? 'Hammer+' : null, p.hammers === true ? 'młotki' : null].filter(Boolean).join(' i ');
 
+/**
+ * „−10% na Hammer+” – and when the products get different percents, each of them: „−5% do −25% na Hammer+ i młotki
+ * (Hammer+ na 30 dni −10%, Hammer+ na zawsze −25%, paczka 1000 −5%)”.
+ */
+function promoOffer(p, currency) {
+  const each = codes.discountList(p, currency);
+  return `${codes.promoLabel(p, currency)} na ${promoThings(p)}${each ? ` (${each})` : ''}`;
+}
+
 /** „Nick (@Nick na Discordzie) · −10% na Hammer+ · twórca dostaje 100 🔨 za każdy zakup (konto `Nick`) · limit 100 · do 31.12.2026 · TikTok, Twitch” for the log channel. */
 function creatorLine(p, currency) {
   const c = p.creator ?? {};
   const channels = require('../features/streamers').links(c.streams).map((l) => l.label);
   return [
     `${c.name ?? '?'}${c.discordId ? ` (<@${c.discordId}>)` : ''}`,
-    `${codes.promoLabel(p, currency)} na ${promoThings(p)}`,
+    promoOffer(p, currency),
     p.reward ? `twórca dostaje ${codes.rewardLabel(p)}${c.nick ? ` (konto \`${c.nick}\`)` : ''}` : null,
     p.maxUses ? `limit ${p.maxUses}` : null,
     p.expiresAt ? `do ${new Date(p.expiresAt).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' })}` : null,
@@ -1103,12 +1116,12 @@ async function api(req, res, url, h) {
       if (method === 'POST' && !key) {
         const p = codes.addPromo(await creatorAccount(h, body, null), user.id, ctx);
         if (p.kind !== 'creator') {
-          await log(`🏷️ Kod promocyjny **${p.code}**: ${codes.promoLabel(p, ctx.currency)} na ${promoThings(p)}${p.maxUses ? ` · limit ${p.maxUses}` : ''}`);
-          return h.send(res, 200, { promo: codes.promoRow(p) });
+          await log(`🏷️ Kod promocyjny **${p.code}**: ${promoOffer(p, ctx.currency)}${p.maxUses ? ` · limit ${p.maxUses}` : ''}`);
+          return h.send(res, 200, { promo: codes.promoRow(p, ctx) });
         }
         const dm = await tellCreator(h, p, 'new');
         await log(`🎬 Kod twórcy **${p.code}** – ${creatorLine(p, ctx.currency)}${dmNote(dm)}`);
-        return h.send(res, 200, { promo: codes.promoRow(p), dm });
+        return h.send(res, 200, { promo: codes.promoRow(p, ctx), dm });
       }
       if (method === 'POST' && key && sub === 'notify') {
         const p = codes.findPromo(key);
@@ -1116,7 +1129,7 @@ async function api(req, res, url, h) {
         if (!p.creator?.discordId) return h.fail(res, 400, 'Ten kod nie ma przypisanego konta Discord twórcy – dodaj je w edycji kodu.');
         const dm = await tellCreator(h, p, 'again');
         await log(`🎬 Kod twórcy **${p.code}**: szczegóły wysłane ponownie do ${p.creator.name} <@${p.creator.discordId}>${dmNote(dm)}`);
-        return h.send(res, 200, { promo: codes.promoRow(p), dm });
+        return h.send(res, 200, { promo: codes.promoRow(p, ctx), dm });
       }
       if (method === 'PUT' && key) {
         const before = codes.findPromo(key);
@@ -1128,8 +1141,9 @@ async function api(req, res, url, h) {
         const change = toggle || !person || !was ? null : person !== was.person ? 'new' : promoTerms(p) !== was.terms ? 'changed' : null;
         const dm = change ? await tellCreator(h, p, change) : null;
         const what = toggle ? (p.active ? 'włączony' : 'wyłączony') : 'zmieniony';
-        await log(p.kind === 'creator' ? `🎬 Kod twórcy **${p.code}** ${what} – ${creatorLine(p, ctx.currency)}${dmNote(dm)}` : `🏷️ Kod **${p.code}**: ${what}`);
-        return h.send(res, 200, { promo: codes.promoRow(p), dm });
+        // (a changed promo code says its discount again – a product's own percent may be what changed)
+        await log(p.kind === 'creator' ? `🎬 Kod twórcy **${p.code}** ${what} – ${creatorLine(p, ctx.currency)}${dmNote(dm)}` : `🏷️ Kod **${p.code}**: ${what}${toggle ? '' : ` – ${promoOffer(p, ctx.currency)}`}`);
+        return h.send(res, 200, { promo: codes.promoRow(p, ctx), dm });
       }
       if (method === 'DELETE' && key) {
         if (!codes.removePromo(key)) return h.fail(res, 404, 'Nie ma takiego kodu – odśwież stronę.');

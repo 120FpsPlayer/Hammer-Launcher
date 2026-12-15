@@ -390,6 +390,64 @@ test('Hammer AI: a creator code with młotki for the creator and packs as a card
   assert.deepEqual([ctx.actions.at(-1).fields.kind, ctx.actions.at(-1).fields.rewardType, ctx.actions.at(-1).fields.creatorNick, ctx.actions.at(-1).fields.plus, ctx.actions.at(-1).fields.hammers], ['promo', 'none', '', true, false]);
 });
 
+test('Hammer AI: a code with its own percent for a plan and a pack – the card, what the tool refuses, the panel state', () => {
+  const before = webStore.plusPlans();
+  webStore.setPlusPlans([{ id: 'p30', name: 'Hammer+ na 30 dni', days: 30, price: 1500 }, { id: 'pinf', name: 'Hammer+ na zawsze', days: 0, price: 7900 }]);
+  try {
+    const ctx = { currency: () => 'pln', actions: [], pings: null };
+    const input = {
+      rodzaj: 'promo', kod: 'swieta10', rabat_procent: 10, rabaty_planow: ['Hammer+ na zawsze=25'], rabaty_paczek: ['1000=5', '5 000 młotków: 15%'], limit_uzyc: 0, dni_waznosci: 0, plany: [], na_hammer_plus: true, na_mlotki: true, paczki: [],
+      nagroda_mlotki: 0, nagroda_procent: 0, nick_minecraft: '', tworca: '', discord_tworcy: '', tiktok: '', twitch: '', kick: '', youtube: '', raz_na_osobe: true, tylko_pierwszy_zakup: false,
+    };
+    // The main percent stays in `value`; the own ones go to the card as the panel's API takes them.
+    assert.match(agentActions.prepare('kod_rabatowy', input, ctx), /Kod promocyjny SWIETA10: −10% na Hammer\+ i młotki \(osobno: Hammer\+ na zawsze −25%, paczka 1000 −5%, paczka 5000 −15%\)/);
+    const card = ctx.actions.at(-1);
+    assert.deepEqual([card.type, card.fields.value, card.fields.percents, card.fields.plans, card.fields.packs], ['promo', 10, { plans: { pinf: 25 }, packs: { p1000: 5, p5000: 15 } }, [], []]);
+    // a plan by its id, a minus and a percent sign in the number, a pack by its id; limited to those products
+    agentActions.prepare('kod_rabatowy', { ...input, kod: 'SWIETA11', plany: ['pinf'], paczki: ['2500'], rabaty_planow: ['pinf: −30%'], rabaty_paczek: ['p2500 -> 7'] }, ctx);
+    assert.deepEqual([ctx.actions.at(-1).fields.percents, ctx.actions.at(-1).fields.plans, ctx.actions.at(-1).fields.packs], [{ plans: { pinf: 30 }, packs: { p2500: 7 } }, ['pinf'], ['p2500']]);
+    // no own percents: empty lists, or a call made the old way – without the two lists at all
+    const { rabaty_planow: _plans, rabaty_paczek: _packs, ...old } = input;
+    for (const plain of [{ ...input, rabaty_planow: [], rabaty_paczek: [] }, old]) {
+      const said = agentActions.prepare('kod_rabatowy', { ...plain, kod: 'SWIETA12' }, ctx);
+      assert.match(said, /Kod promocyjny SWIETA12: −10% na Hammer\+ i młotki/);
+      assert.doesNotMatch(said, /osobno/);
+      assert.deepEqual(ctx.actions.at(-1).fields.percents, { plans: {}, packs: {} });
+    }
+    // What it refuses – each with what to do next, and no card.
+    const cards = ctx.actions.length;
+    const refuses = (change, why) => assert.match(agentActions.prepare('kod_rabatowy', { ...input, kod: 'SWIETA13', ...change }, ctx), why);
+    refuses({ rabaty_planow: ['na zawsze 25'] }, /Nie rozumiem „na zawsze 25” – własny rabat zapisz jako "plan=procent"/);
+    refuses({ rabaty_paczek: ['tysiąc'] }, /Nie rozumiem „tysiąc” – własny rabat zapisz jako "liczba młotków=procent"/);
+    refuses({ rabaty_planow: ['Hammer+ na zawsze=95'] }, /procent od 1 do 90/);
+    refuses({ rabaty_paczek: ['1000=0'] }, /procent od 1 do 90/);
+    refuses({ rabaty_planow: ['Hammer+ na rok=20'] }, /Nie ma planu Hammer\+ „Hammer\+ na rok”/);
+    refuses({ rabaty_paczek: ['777=20'] }, /Nie ma paczki młotków „777”/);
+    refuses({ plany: ['p30'], rabaty_planow: ['pinf=25'] }, /Plan „Hammer\+ na zawsze” ma własny rabat, ale kod na niego nie działa – dodaj go do „plany”/);
+    refuses({ paczki: ['2500'], rabaty_paczek: ['1000=5'] }, /Paczka 1000 młotków ma własny rabat, ale kod na nią nie działa – dodaj ją do „paczki”/);
+    refuses({ na_hammer_plus: false, rabaty_paczek: [] }, /Plan „Hammer\+ na zawsze” ma własny rabat, ale kod nie działa na Hammer\+/);
+    refuses({ na_mlotki: false, rabaty_planow: [] }, /Paczka 1000 młotków ma własny rabat, ale kod nie działa na paczki młotków/);
+    assert.equal(ctx.actions.length, cards);
+
+    // The panel state the AI reads: the range, the main percent and each product's own – only for a code where they differ.
+    codes.addPromo({ code: 'SWIETA10', ...card.fields, percent: card.fields.value }, OWNER.id, { currency: 'pln' });
+    codes.addPromo({ code: 'ROWNO20', percent: 20, plus: true, hammers: true }, OWNER.id, { currency: 'pln' });
+    const listed = agentActions.panelState(ctx).kody_rabatowe;
+    const mixed = listed.find((c) => c.kod === 'SWIETA10');
+    assert.deepEqual([mixed.rabat, mixed.rabat_glowny, mixed.dziala_na], ['−5% do −25%', '−10%', 'Hammer+ i paczki młotków']);
+    assert.deepEqual(mixed.rabaty_produktow, { 'Hammer+ na 30 dni': '−10%', 'Hammer+ na zawsze': '−25%', 'paczka 1000': '−5%', 'paczka 2500': '−10%', 'paczka 5000': '−15%' });
+    const even = listed.find((c) => c.kod === 'ROWNO20');
+    assert.deepEqual([even.rabat, 'rabat_glowny' in even, 'rabaty_produktow' in even], ['−20%', false, false]);
+    // …and the tool tells the model about the two lists (every provider gets them as plain lists of text)
+    const tool = agentActions.TOOLS.find((t) => t.name === 'kod_rabatowy');
+    assert.deepEqual([tool.input_schema.properties.rabaty_planow.type, tool.input_schema.properties.rabaty_paczek.items.type, tool.input_schema.required.includes('rabaty_planow'), tool.input_schema.required.includes('rabaty_paczek')], ['array', 'string', true, true]);
+  } finally {
+    codes.removePromo('SWIETA10');
+    codes.removePromo('ROWNO20');
+    webStore.setPlusPlans(before);
+  }
+});
+
 test('the /mlotki page is served, and what the shop keeps survives a restart of the site', async () => {
   const page = await call('GET', '/mlotki');
   assert.equal(page.status, 200);
