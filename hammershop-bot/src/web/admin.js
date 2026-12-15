@@ -553,7 +553,8 @@ async function api(req, res, url, h) {
   };
   if (method !== 'GET' && !h.originOk(req)) return h.fail(res, 403, 'Żądanie odrzucone.');
   const who = `<@${user.id}>`;
-  const log = (text) => Promise.resolve(h.log(`${text} · ${who}`)).catch(() => null);
+  // opts.coin: a line about the launcher's „Sklep” – every 🔨 in it is the currency (the log draws the server's own coin)
+  const log = (text, opts) => Promise.resolve(h.log(`${text} · ${who}`, opts)).catch(() => null);
   const [head, ...rest] = route.split('/');
   let arg = null;
   try {
@@ -1085,7 +1086,7 @@ async function api(req, res, url, h) {
     const pl = (n) => Number(n).toLocaleString('pl-PL');
     if (method === 'PUT' && arg === 'packs') {
       const packs = shop.setPacks(body.packs, { currency: h.currency() });
-      await log(`🔨 Paczki młotków: ${packs.map((p) => `${pl(p.hammers)} 🔨 – ${p.text}`).join(' · ')}`);
+      await log(`🔨 Paczki młotków: ${packs.map((p) => `${pl(p.hammers)} 🔨 – ${p.text}`).join(' · ')}`, { coin: true });
       return h.send(res, 200, { packs });
     }
     if (method === 'PUT' && arg === 'settings') {
@@ -1096,13 +1097,13 @@ async function api(req, res, url, h) {
         body.kinds && Object.keys(body.kinds).length ? `ceny: ${Object.keys(body.kinds).map((k) => `${shop.KINDS[k].name} ${saved.kinds.find((x) => x.id === k).price} 🔨`).join(', ')}` : null,
         body.items && Object.keys(body.items).length ? `własne ceny ${Object.keys(body.items).length} rzeczy` : null,
       ].filter(Boolean);
-      await log(`🔨 Sklep launchera – ${parts.join(' · ') || 'ustawienia zapisane'}`);
+      await log(`🔨 Sklep launchera – ${parts.join(' · ') || 'ustawienia zapisane'}`, { coin: true });
       return h.send(res, 200, saved);
     }
     if (method === 'POST' && arg === 'grant') {
       const account = await h.plus.lookup(line(body.nick, 20));
       const done = shop.grant({ mc: account.mc, name: account.nick }, body.amount, { note: line(body.note, 80) });
-      await log(done.amount > 0 ? `🔨 **${pl(done.amount)} młotków** dla \`${account.nick}\` (ma teraz ${pl(done.hammers)} 🔨)` : `🔨 Zabrano **${pl(-done.amount)} młotków** z konta \`${account.nick}\` (zostało ${pl(done.hammers)} 🔨)`);
+      await log(done.amount > 0 ? `🔨 **${pl(done.amount)} młotków** dla \`${account.nick}\` (ma teraz ${pl(done.hammers)} 🔨)` : `🔨 Zabrano **${pl(-done.amount)} młotków** z konta \`${account.nick}\` (zostało ${pl(done.hammers)} 🔨)`, { coin: true });
       return h.send(res, 200, { ...done, nick: account.nick, wallet: shop.walletRow(account.mc) });
     }
   }

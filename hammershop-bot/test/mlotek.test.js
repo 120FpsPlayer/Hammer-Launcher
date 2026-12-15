@@ -109,6 +109,20 @@ test('Discord: the launcher server gets :hs_mlotek: – our coin – and texts a
   assert.equal(theme.mlotki(guild, '+10 🔨 · masz 1 650 🔨'), `+10 ${own} · masz 1 650 ${own}`);
   // a log line of Hammer+ keeps the brand's hammer in front, only the amounts become coins
   assert.equal(theme.mlotki(guild, '🔨 Paczki młotków: 1 000 🔨 – 10,00 zł · 2 500 🔨 – 22,00 zł', { amounts: true }), `🔨 Paczki młotków: 1 000 ${own} – 10,00 zł · 2 500 ${own} – 22,00 zł`);
+
+  // The creator's DMs speak of młotki only: every hammer in them is our coin.
+  const { textOf } = require('./helpers/fakeInteraction');
+  const creators = require('../src/features/creatorCodes');
+  const promo = {
+    code: 'STREAM10', kind: 'creator', percent: 10, amount: null, plus: true, plans: [], hammers: true, packs: ['p1000'], active: true, oncePerPerson: true,
+    reward: { type: 'fixed', value: 200 }, creator: { name: 'StreamerPL', discordId: '1', mc: 'a'.repeat(32), nick: 'StreamerPL' }, uses: [{ reward: 200 }],
+  };
+  const packs = [{ id: 'p1000', hammers: 1000, price: 1000 }];
+  const details = textOf(creators.detailsCard(guild, promo, { currency: 'pln', site: 'https://hammerclient.com', plans: [], packs }));
+  assert.ok(details.includes(`**młotki ${own}**`) && details.includes(`> ${own} **Twoja nagroda:** 200 ${own} za każdy zakup`) && details.includes(`1000 ${own}`), details);
+  assert.ok(!details.includes('🔨'), 'no system hammer is left in the details');
+  const bought = textOf(creators.purchaseCard(guild, promo, { kind: 'hammers', hammers: { amount: 1000 } }, { reward: { amount: 200, hammers: 450 } }));
+  assert.ok(bought.includes(`paczka **1000 ${own}**`) && bought.includes(`> ${own} **+200 młotków**`) && !bought.includes('🔨'), bought);
 });
 
 function playwright() {

@@ -1168,7 +1168,8 @@ function mock() {
         if (typed === 'ZIMA10') throw new Error('Ten kod działa na Hammer+ kupowany na stronie – wpisz go tam, w okienku zakupu.');
         if (typed !== 'STREAM10') throw new Error('Nie ma takiego kodu – sprawdź pisownię.');
         window.__promoAsked = (window.__promoAsked ?? 0) + 1;
-        return { code: 'STREAM10', label: '−10%', creator: 'StreamerPL', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł' }] };
+        // every pack with its own percent (the owner sets them with the code) – the pill shows the range
+        return { code: 'STREAM10', label: '−10% do −15%', creator: 'StreamerPL', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }, { id: 'p2500', price: 2200, discount: 330, total: 1870, text: '18,70 zł', percent: 15 }] };
       },
       checkout: async (id, code) => {
         await wait(250);
@@ -2001,6 +2002,8 @@ async function main() {
   await count('.shop-code.on', 1);
   await count('.shop-pack.cut', 2);
   await count('.shop-pack-code.none', 1);
+  await count('.shop-pack-off', 2); // each pack says its own percent
+  if (!/^−10% (do|to) −15%$/.test(await page.locator('.shop-code-off').innerText())) throw new Error('The pill beside the code must show the range of the packs\' percents');
   await page.locator('.shop-code').scrollIntoViewIfNeeded();
   await shot('48m4-sklep-kod-tworcy');
   await fits('Sklep → Młotki z kodem twórcy');

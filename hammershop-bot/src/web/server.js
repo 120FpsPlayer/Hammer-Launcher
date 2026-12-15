@@ -452,7 +452,7 @@ async function settle(order, session, { fresh = false } = {}) {
               const count = `to już ${used.uses.length}. zakup${used.maxUses ? ` z ${used.maxUses}` : ''}`;
               const got = reward ? ` · 🔨 twórca dostał **${reward.amount}** młotków (konto \`${reward.nick || '?'}\`)` : used.reward && !used.creator?.mc ? ' · ⚠️ nagroda nie poszła – kod nie ma konta Minecraft twórcy' : '';
               const dm = told === true ? ' · 📩 twórca dostał wiadomość' : told === false ? ' · ⚠️ wiadomość do twórcy nie doszła (zamknięte DM?)' : '';
-              await hooks.log(`🎬 Kod twórcy **${used.code}** (${who}) – ${what} za ${codes.money(paid.amount, paid.currency)} przez ${buyer} · ${count}${got}${dm}`);
+              await hooks.log(`🎬 Kod twórcy **${used.code}** (${who}) – ${what} za ${codes.money(paid.amount, paid.currency)} przez ${buyer} · ${count}${got}${dm}`, { coin: true });
             })
             .catch(() => null);
         }

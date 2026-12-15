@@ -18,7 +18,7 @@
  */
 
 const config = require('../lib/config');
-const { COLORS } = require('../lib/theme');
+const { COLORS, mlotki } = require('../lib/theme');
 const { truncate, ts } = require('../lib/utils');
 const { container, text, divider, header, linkBtn, row, v2 } = require('../lib/v2');
 
@@ -115,7 +115,8 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
     change === 'changed'
       ? `Cześć ${who}! Zmieniliśmy Twój kod na **${what}** – tak działa od teraz:`
       : `Cześć ${who}! Masz własny kod na **${what}** dla swoich widzów – z nim kupią taniej, a my widzimy, ile osób przyszło od Ciebie.${earns} 🧡`;
-  header(c, `${(HEADINGS[change] ?? HEADINGS.new)(brand)}\n${intro}`, guild?.iconURL?.({ size: 128 }) ?? null);
+  // Every 🔨 of the DM is the currency: drawn with the server's own coin emoji once it is uploaded (theme.mlotki).
+  header(c, mlotki(guild, `${(HEADINGS[change] ?? HEADINGS.new)(brand)}\n${intro}`), guild?.iconURL?.({ size: 128 }) ?? null);
   c.addTextDisplayComponents(text(`# \`${p.code}\``));
   c.addSeparatorComponents(divider());
   const chosen = planNames(p, plans);
@@ -144,7 +145,7 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
     `> 📊 **Zakupy z Twoim kodem do tej pory:** ${used}`,
     p.active === false ? '> ⏸️ **Kod jest teraz wyłączony** – nie działa, dopóki go nie włączymy.' : null,
   ];
-  c.addTextDisplayComponents(text(`### 📋 Szczegóły\n${facts.filter(Boolean).join('\n')}`));
+  c.addTextDisplayComponents(text(mlotki(guild, `### 📋 Szczegóły\n${facts.filter(Boolean).join('\n')}`)));
   c.addSeparatorComponents(divider());
   const link = shareUrl(site, p.code);
   const steps = [
@@ -181,7 +182,7 @@ function purchaseCard(guild, p, order, { plans = [], reward = null } = {}) {
     left === 0 ? '> Limit się skończył – kod już nie działa. Napisz do nas, jeśli chcesz go przedłużyć.' : left != null && left <= 3 ? `> Zostało jeszcze ${plural(left, 'użycie', 'użycia', 'użyć')}.` : null,
     `-# Dziękujemy, że polecasz ${plain(config.brand.name)}! 🧡`,
   ];
-  c.addTextDisplayComponents(text(lines.filter(Boolean).join('\n')));
+  c.addTextDisplayComponents(text(mlotki(guild, lines.filter(Boolean).join('\n'))));
   return v2(c);
 }
 

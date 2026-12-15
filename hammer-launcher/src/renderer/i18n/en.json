@@ -2871,6 +2871,7 @@
     { "re": "^zasięg widzenia (\\d+)$", "en": "render distance $1" },
     { "re": "^symulacja (\\d+)$", "en": "simulation distance $1" },
     { "re": "^Edycja OG · (\\d+) szt\\.$", "en": "OG edition · $1 made" },
-    { "re": "^Zostało (\\d+)$", "en": "$1 left" }
+    { "re": "^Zostało (\\d+)$", "en": "$1 left" },
+    { "re": "^−(\\d+)% do −(\\d+)%$", "en": "−$1% to −$2%" }
   ]
 }

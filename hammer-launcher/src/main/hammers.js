@@ -132,7 +132,9 @@ function cleanPromo(raw) {
       const total = int(p?.total, 1e8);
       const discount = int(p?.discount, 1e8);
       if (!p || !PACK.test(p.id ?? '') || !price || !total || !discount || total >= price || price - discount !== total) return null;
-      return { id: p.id, price, discount, total, text: text(p.text, 24) || (total / 100).toFixed(2), ...(text(p.note, 160) && { note: text(p.note, 160) }) };
+      // percent: the pack's own discount (a code may give every pack another one) – 1–90, left out for a fixed amount
+      const percent = Number.isInteger(p.percent) && p.percent >= 1 && p.percent <= 90 ? p.percent : null;
+      return { id: p.id, price, discount, total, text: text(p.text, 24) || (total / 100).toFixed(2), ...(percent && { percent }), ...(text(p.note, 160) && { note: text(p.note, 160) }) };
     })
     .filter(Boolean);
   if (!packs.length) return null;

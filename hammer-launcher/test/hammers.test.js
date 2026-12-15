@@ -261,6 +261,10 @@ test('hammers: a creator / promo code on the packs – what it does, and the pac
   site.promo = { code: 'STREAM10', label: '−10%', creator: null, packs: [{ id: 'p1000', price: 1000, discount: 100, total: 1000, text: '10,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980 }, { id: '../x', price: 10, discount: 1, total: 9 }, { id: 'p5000', price: 4000, discount: 500, total: 3000 }] };
   assert.deepEqual(await hammers.promo('STREAM10'), { code: 'STREAM10', label: '−10%', creator: null, packs: [{ id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19.80' }] });
   assert.equal(cleanPromo({ code: 'STREAM10', packs: [] }), null, 'a code that lowers nothing');
+  // every pack may have a percent of its own: kept when it is a whole number from 1 to 90, dropped otherwise
+  const own = (percent) => cleanPromo({ code: 'STREAM10', label: '−10% do −15%', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent }] });
+  assert.deepEqual(own(10), { code: 'STREAM10', label: '−10% do −15%', creator: null, packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }] });
+  for (const bad of [0, 91, 12.5, '10', null, undefined, -5]) assert.equal('percent' in own(bad).packs[0], false, `percent ${bad}`);
   assert.equal(cleanPromo({ code: 'x', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900 }] }), null);
   assert.equal(cleanPromo(null), null);
   assert.deepEqual([cleanCode(' abc-1_x '), cleanCode('ab'), cleanCode('ąęść'), cleanCode(undefined)], ['ABC-1_X', '', '', '']);

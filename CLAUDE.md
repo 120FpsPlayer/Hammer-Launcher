@@ -190,6 +190,31 @@ AI panel („Jarvis”) begins with nothing else.
     Launcher: Sklep → „Młotki” has the field „Masz kod twórcy albo promocyjny?” – the packs show the lower price, the
     buyer still gets the whole pack (`hammers.promo`, `checkout(pack, code)`, `views/shop.js` `codeBox`). Regulamin
     section 7 says it. Needs „Wdróż” (old launchers simply have no field).
+  - **An own percent per product** (the owner, 15 December: „zrób że można zrobić rabat na każdy z produktów … ile
+    procent”): beside the code's main discount every Hammer+ plan and every pack of młotki can have a percent of its
+    own – a small „%” field beside each product in /admin → „Kody” (empty = the main discount), `rabaty_planow` /
+    `rabaty_paczek` („plan=procent”) in Hammer AI's `kod_rabatowy`. Stored as `promo.percents { plans { id: n },
+    packs { id: n } }`, kept only for products the code works on; a code without the key counts as before
+    (`codes.js` `ownPercent`, `percentOf`, `discounts`, `spanLabel`; `quote` returns the product's own `label` and
+    `percent`). A mixed code reads „−5% do −25%” in the list, the creator's DM and the logs list each product. The
+    launcher prints each pack's own percent beside the code on the pack („−10% STREAM10”) and the range in the pill (`cleanPromo` keeps
+    `percent`, `views/shop.js` `promoOff`). **Not there**: discounts by code on single cosmetics priced in młotki –
+    only plans and packs. Needs „Wdróż”.
+  - **The młotek has its own icon** (the owner, 15 December: „chcę naszą emotkę młotka, a nie tą z Google”): the
+    logo's very hammer (`hammer-client/tools/brand/mark.svg`, 133 faces) on a gold coin. Drawn by
+    `hammer-launcher/scripts/gen-mlotek.js` (→ `mlotek.svg` detailed, `mlotek-s.svg` for small sizes) and
+    `gen-mlotek-font.py` (→ `mlotek.woff2`, a colour font with the single character 🔨; needs `pip install fonttools
+    brotli`; `scripts/mlotek-font.lock` ties the font to the drawing). **Code and texts keep writing 🔨** – the font
+    `HammerMlotek` stands first in the font lists of the launcher (`--font`), the website, /admin and Hammer AI
+    (`web/public/assets/mlotek.css`, launcher profile only), so every 🔨 is drawn as our coin, also in select lists;
+    pictures use the classes `.hm` (launcher) and `.mlotek` (website). Change the drawing only through the scripts,
+    then copy the three files to `hammershop-bot/web/public/assets/` (+ `assets/emojis-launcher/mlotek.svg`, and
+    `node tools/render-assets.js launcher mlotek` for the PNG) – `test/mlotek.test.js` in both packages compares
+    them. Discord: the emoji `hs_mlotek` (`theme.js` `mlotek`, uploaded right after the logo – **the owner runs
+    `/zbuduj tylko:emojis` once after „Wdróż”**); `theme.mlotki(guild, text)` swaps 🔨 for it in the creator's DMs
+    and the shop's log lines (`panelLog(text, { coin })`; without `coin` only a 🔨 after a number, because „🔨 Kod
+    Hammer+ …” is the brand's hammer). Only Chromium was looked at – Safari / Firefox fall back to the plain emoji
+    if they refuse the colour font.
   - **Skórka as a wardrobe** (`views/skin.js`): the figure with everything worn on the left (slots Peleryna, Skrzydła,
     Aureola, Czapka, Zwierzak, Smuga), tabs Skórki / Peleryny / Dodatki / Emotki / Mam kod on the right, a „Sklep”
     button with the balance in the page head; a locked thing shows its price and leads to the shop, a bought one is

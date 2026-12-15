@@ -354,8 +354,18 @@
   /* ── the page ── */
   let tab = 'featured';
   let missingOnly = false;
-  /** The creator / promo code typed on „Młotki”: { code, label, creator, packs [{ id, price, total, text }], account }. */
+  /** The creator / promo code typed on „Młotki”: { code, label, creator, packs [{ id, price, total, text, percent? }], account }. */
   let promo = null;
+  /**
+   * What the code takes off, for the pill beside it: „−10%” when every pack gets the same, the range „−5% do −15%”
+   * when packs have percents of their own; without percents (a fixed amount, an older website) the website's label.
+   */
+  function promoOff(p) {
+    const all = p.packs.map((x) => x.percent);
+    if (!all.every(Boolean)) return p.label ? HS.raw(h('span.shop-code-off', p.label)) : null;
+    const [low, high] = [Math.min(...all), Math.max(...all)];
+    return low === high ? HS.raw(h('span.shop-code-off', `−${low}%`)) : h('span.shop-code-off', `−${low}% do −${high}%`);
+  }
 
   function render(root) {
     const body = h('div');
@@ -494,7 +504,7 @@
           h('span.shop-code-ico', icon('check')),
           h(
             'div.grow',
-            h('b', h('span', 'Kod działa:'), ' ', HS.raw(h('span.shop-code-name', promo.code)), promo.label ? HS.raw(h('span.shop-code-off', promo.label)) : null),
+            h('b', h('span', 'Kod działa:'), ' ', HS.raw(h('span.shop-code-name', promo.code)), promoOff(promo)),
             promo.creator ? h('small', h('span', 'Wspierasz twórcę:'), ' ', HS.raw(h('b', promo.creator))) : h('small', 'Niższą cenę widzisz na paczkach powyżej.'),
           ),
           off,
@@ -556,7 +566,8 @@
           h('span.shop-pack-unit', fmt.plural(p.hammers, 'młotek', 'młotki', 'młotków')),
           p.bonus ? h('span.shop-pack-bonus', h('b', `+${p.bonus}%`), ' ', h('span', 'młotków gratis')) : h('span.shop-pack-bonus.none', 'Na start'),
           cut ? HS.raw(h('span.shop-pack-price', h('s', p.text), ' ', h('b', cut.text))) : HS.raw(h('span.shop-pack-price', p.text)),
-          promo ? (cut ? h('span.shop-pack-code', h('span', 'z kodem'), ' ', HS.raw(h('b', promo.code))) : h('span.shop-pack-code.none', 'Kod tu nie działa')) : null,
+          // with the code: the pack's own percent and the code (a narrow card has no room for more words); a fixed amount has no percent
+          !promo ? null : !cut ? h('span.shop-pack-code.none', 'Kod tu nie działa') : cut.percent ? h('span.shop-pack-code', HS.raw(h('b.shop-pack-off', `−${cut.percent}%`)), HS.raw(h('b', promo.code))) : h('span.shop-pack-code', h('span', 'z kodem'), ' ', HS.raw(h('b', promo.code))),
           buy,
         );
       });

@@ -52,7 +52,7 @@ const { cartTitle } = require('../lib/orderItems');
 const { COLORS } = require('../lib/theme');
 const { logEmbed, money, pad, parseAmount, sendLog, truncate, ts } = require('../lib/utils');
 const { notice, container, header, text, divider, linkBtn, row, v2, channelUrl } = require('../lib/v2');
-const { e, ce } = require('../lib/theme');
+const { e, ce, mlotki } = require('../lib/theme');
 const { isSafeSelfRole } = require('../lib/guards');
 const permissions = require('../lib/permissions');
 const panels = require('../lib/panels');
@@ -781,9 +781,13 @@ async function announce({ kind, title, body, url, image }) {
 }
 
 /** What happened in the panel → the log channel. */
-async function panelLog(textLine) {
+/**
+ * A line for the log channel. Młotki are written with the server's own coin emoji: a 🔨 after a number („150 🔨”)
+ * always, every 🔨 of the line with `coin` (a line about the launcher's „Sklep” – elsewhere a 🔨 may stand for Hammer+).
+ */
+async function panelLog(textLine, { coin = false } = {}) {
   const guild = guildOf();
-  if (guild) await sendLog(guild, { embeds: [logEmbed(COLORS.brand, '🌐 Panel admina', guild.client.user).setDescription(truncate(textLine, 1500))] }).catch(() => null);
+  if (guild) await sendLog(guild, { embeds: [logEmbed(COLORS.brand, '🌐 Panel admina', guild.client.user).setDescription(truncate(mlotki(guild, textLine, { amounts: !coin }), 1500))] }).catch(() => null);
 }
 
 const needGuild = () => {
