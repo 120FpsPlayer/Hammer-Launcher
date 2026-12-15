@@ -3,8 +3,9 @@
 // „Kody” on Hammer Launcher's site (src/web/codes.js): promo and creator codes for Hammer+ bought on the website (the
 // window's new price, the payment page charges the same, the use counts once it is paid, the limits), and items on a
 // code a player types in the launcher (Skórka → „Mam kod”): a cape from a picture, Hammer+ cosmetics and emotes
-// without Hammer+ – with how many people, which nicks, Hammer+ only and until when. Over real HTTP against a local copy
-// of the website, with fake Discord, Stripe and Mojang.
+// without Hammer+ – with how many people, which nicks, Hammer+ only and until when. A creator code can pay its creator
+// młotki for every purchase and work on packs of młotki bought in the launcher. Over real HTTP against a local copy of
+// the website, with fake Discord, Stripe and Mojang.
 process.env.HS_TEST_PROFILE = 'launcher';
 
 const realFetch = global.fetch;
@@ -25,6 +26,7 @@ const webAuth = require('../src/web/discord');
 const launcher = require('../src/web/launcher');
 const sessions = require('../src/web/launcherSession');
 const codes = require('../src/web/codes');
+const shop = require('../src/web/shop');
 const { createWebServer } = require('../src/web/server');
 
 const person = (id, name) => ({ id, username: name.toLowerCase(), global_name: name, avatar: null });
@@ -331,6 +333,137 @@ test('creator / streamer codes: the Discord account picked by nick, the details 
   assert.deepEqual([plain.dm, plain.promo.creator.discordId, plain.promo.creator.told], [null, null, null]);
 });
 
+test('a creator code pays its creator młotki: how much and on what is set with the code; packs of młotki in the launcher take a code', async () => {
+  const m = guild.addMember('200000000000000051');
+  m.displayName = 'Nagroda';
+  m.user.username = 'nagrodzony';
+  m.user.globalName = 'Nagroda';
+  const STAR = person('200000000000000051', 'Nagroda');
+  sids[STAR.id] = await signIn(STAR);
+  const dmsTo = (id) => guild.dms.filter((d) => d.to === id);
+  const said = (dm) => JSON.stringify(dm.payload);
+  const until = async (check) => {
+    for (let i = 0; i < 100 && !check(); i += 1) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(check());
+  };
+  const session = (nick) => ({ 'x-hammer-session': sessions.issue({ mc: MC[nick], name: nick }).session });
+  const packPromo = (nick, code) => call('POST', '/api/launcher/shop/promo', { body: { code }, headers: session(nick) });
+  const packCheckout = (nick, pack, promo) => call('POST', '/api/launcher/shop/checkout', { body: { pack, promo, requestId: crypto.randomUUID() }, headers: session(nick) });
+  const walletOf = (nick) => call('GET', '/api/launcher/shop?check=1', { headers: session(nick) }).then((r) => ok(r).shop);
+  const make = (body) => call('POST', '/api/admin/codes/promos', { who: OWNER, body: { kind: 'creator', percent: 10, creatorName: 'Nagroda', ...body } });
+  const change = (code, body) => call('PUT', `/api/admin/codes/promos/${code}`, { who: OWNER, body: { kind: 'creator', percent: 10, creatorName: 'Nagroda', creatorDiscord: STAR.id, ...body } });
+
+  // What the form refuses: młotki need the creator's Minecraft account, a real nick, a sensible number, something to buy.
+  refused(await make({ code: 'BEZKONTA', rewardType: 'fixed', rewardValue: 200 }), 400, /wpisz jego nick z Minecrafta – młotki trafiają na konto Minecraft/);
+  refused(await make({ code: 'ZLYNICK', creatorNick: 'NieMaTakiego', rewardType: 'fixed', rewardValue: 200 }), 400, /NieMaTakiego/);
+  refused(await make({ code: 'ZERO1', creatorNick: 'Notch', rewardType: 'fixed', rewardValue: 0 }), 400, /od 1 do 100000/);
+  refused(await make({ code: 'ZADUZO', creatorNick: 'Notch', rewardType: 'percent', rewardValue: 150 }), 400, /od 1 do 100/);
+  refused(await make({ code: 'INACZEJ', creatorNick: 'Notch', rewardType: 'dolary', rewardValue: 5 }), 400, /stałą liczbę za zakup albo procent/);
+  refused(await make({ code: 'NANIC', creatorNick: 'Notch', plus: false, hammers: false }), 400, /Zaznacz, na co działa kod/);
+  // an account sent by hand is never believed – only Mojang's answer about the nick counts
+  refused(await make({ code: 'PODROBKA', creatorMc: MC.Steve, rewardType: 'fixed', rewardValue: 200 }), 400, /wpisz jego nick z Minecrafta/);
+  for (const code of ['BEZKONTA', 'ZLYNICK', 'ZERO1', 'ZADUZO', 'INACZEJ', 'NANIC', 'PODROBKA']) assert.equal(codes.findPromo(code), null);
+
+  // Made: 200 młotków for each purchase, on the 30-day Hammer+ and on the two smaller packs. The nick is spelled as
+  // Mojang spells it; the DM and the log line tell the reward.
+  logs.length = 0;
+  const made = ok(await make({ code: 'mlotki10', maxUses: 20, creatorDiscord: STAR.id, creatorNick: 'notch', rewardType: 'fixed', rewardValue: 200, plus: true, plans: ['p30'], hammers: true, packs: ['p1000', 'p2500', 'p-nie-ma'] }));
+  const p = made.promo;
+  assert.deepEqual([p.code, p.plus, p.plans, p.hammers, p.packs, p.reward, p.rewardLabel, p.rewarded], ['MLOTKI10', true, ['p30'], true, ['p1000', 'p2500'], { type: 'fixed', value: 200 }, '200 🔨 za każdy zakup', 0]);
+  assert.deepEqual([p.creator.mc, p.creator.nick, made.dm], [MC.Notch, 'Notch', true]);
+  const card = said(dmsTo(STAR.id)[0]);
+  for (const bit of ['Twój kod twórcy', 'MLOTKI10', 'Twoja nagroda', '200 🔨 za każdy zakup', 'Notch', 'Sklep → „Młotki”', '1000 🔨', '2500 🔨', 'Hammer+ na 30 dni', 'hammer-plus?kod=MLOTKI10']) assert.ok(card.includes(bit), `the DM says ${bit}: ${card}`);
+  assert.ok(!card.includes('5000 🔨'), 'only the packs the code works on');
+  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*MLOTKI10\*\* – Nagroda \(<@200000000000000051>\) · −10% na Hammer\+ i młotki · twórca dostaje 200 🔨 za każdy zakup \(konto `Notch`\) · limit 20 · 📩 szczegóły wysłane twórcy na priv/);
+
+  // Hammer+ on the website: the viewer pays less, the creator's wallet grows once – whoever checks the payment again.
+  logs.length = 0;
+  const opened = ok(await checkout(FAN, 'Jeb', 'p30', 'MLOTKI10'));
+  assert.equal(shop.balanceOf(MC.Notch), 0, 'nothing before the payment');
+  await pay(FAN, opened);
+  await pay(FAN, opened);
+  assert.equal(shop.balanceOf(MC.Notch), 200);
+  await until(() => dmsTo(STAR.id).length === 2 && logs.some((l) => l.includes('zakup Hammer+')));
+  const note = said(dmsTo(STAR.id).at(-1));
+  assert.match(note, /Ktoś kupił Hammer\+ z Twoim kodem[\s\S]*\+200 młotków\*\* dla Ciebie – masz ich teraz \*\*200\*\*/);
+  assert.ok(!note.includes(FAN.id) && !note.includes('Jeb'), 'nothing about the buyer');
+  assert.match(logs.find((l) => l.includes('zakup Hammer+')), /🎬 Kod twórcy \*\*MLOTKI10\*\* .*za 13,50 zł przez <@200000000000000035> · to już 1\. zakup z 20 · 🔨 twórca dostał \*\*200\*\* młotków \(konto `Notch`\) · 📩 twórca dostał wiadomość/);
+  // other plans are not this code's business; the creator buys nothing with it – not from their Discord account, not for
+  // their Minecraft account
+  refused(await quote(OTHER, 'MLOTKI10', 'p7'), 409, /działa tylko na: Hammer\+ na 30 dni/);
+  refused(await quote(STAR, 'MLOTKI10'), 409, /To Twój kod twórcy/);
+  refused(await checkout(OTHER, 'Notch', 'p30', 'MLOTKI10'), 409, /nie kupisz Hammer\+ dla konta jego twórcy.*Nic nie zostało pobrane/);
+
+  // Packs of młotki in the launcher: the field shows every pack's new price; the payment page charges it; the buyer
+  // gets the whole pack and the creator their młotki.
+  refused(await call('POST', '/api/launcher/shop/promo', { body: { code: 'MLOTKI10' } }), 401, /Sesja launchera/);
+  assert.deepEqual(ok(await packPromo('Alex', ' mlotki10 ')).promo, {
+    code: 'MLOTKI10', label: '−10%', creator: 'Nagroda',
+    packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł' }],
+  });
+  refused(await packPromo('Alex', 'NIEMA'), 409, /Nie ma takiego kodu/);
+  refused(await packPromo('Alex', ''), 409, /Wpisz kod twórcy albo kod promocyjny/);
+  refused(await packPromo('Notch', 'MLOTKI10'), 409, /To Twój kod twórcy/);
+  refused(await packPromo('Alex', 'ZIMA10'), 409, /działa na Hammer\+ kupowany na stronie/);
+  refused(await packCheckout('Alex', 'p5000', 'MLOTKI10'), 409, /działa tylko na: 1000 młotków, 2500 młotków\. Nic nie zostało pobrane/);
+  logs.length = 0;
+  const pack = ok(await packCheckout('Alex', 'p1000', 'MLOTKI10'));
+  const order = webStore.getOrder(pack.order);
+  assert.deepEqual([order.kind, order.amount, order.promo.code, order.promo.discount, order.hammers.amount], ['hammers', 900, 'MLOTKI10', 100, 1000]);
+  assert.match(fakes.state.lastCheckout.get('line_items[0][price_data][product_data][description]'), /^Kod MLOTKI10: −10% \(cena bez kodu 10,00 zł\) · Młotki do Sklepu/);
+  assert.equal(fakes.state.sessions.get(pack.url.split('/').pop()).amount_total, 900);
+  fakes.pay(pack.url.split('/').pop());
+  assert.equal((await walletOf('Alex')).hammers, 1000, 'the whole pack, whatever the discount');
+  assert.equal((await walletOf('Alex')).hammers, 1000);
+  const creator = await walletOf('Notch');
+  assert.equal(creator.hammers, 400);
+  assert.deepEqual(creator.history.map((l) => [l.d, l.why, l.text]), [[200, 'creator', 'Kod twórcy MLOTKI10'], [200, 'creator', 'Kod twórcy MLOTKI10']]);
+  await until(() => dmsTo(STAR.id).length === 3 && logs.some((l) => l.includes('zakup paczki')));
+  assert.match(said(dmsTo(STAR.id).at(-1)), /Ktoś kupił młotki z Twoim kodem[\s\S]*2\.\*\* zakup \(z 20\) · paczka \*\*1000 🔨\*\*[\s\S]*\+200 młotków\*\* dla Ciebie – masz ich teraz \*\*400\*\*/);
+  assert.match(logs.find((l) => l.includes('zakup paczki')), /zakup paczki 1000 młotków za 9,00 zł przez konto `Alex` · to już 2\. zakup z 20 · 🔨 twórca dostał \*\*200\*\* młotków/);
+  // once per account: the same launcher account cannot use it again
+  refused(await packPromo('Alex', 'MLOTKI10'), 409, /został już przez Ciebie wykorzystany/);
+  let row = await promoOf('MLOTKI10');
+  assert.deepEqual([row.uses, row.usesPlus, row.usesHammers, row.rewarded, row.revenue], [2, 1, 1, 400, 2250]);
+
+  // A percentage of what was paid (1 zł = 100 młotków): the creator hears about the new terms.
+  const turned = ok(await change('MLOTKI10', { maxUses: 20, creatorNick: 'Notch', rewardType: 'percent', rewardValue: 50, plus: true, plans: ['p30'], hammers: true, packs: ['p1000', 'p2500'] }));
+  assert.deepEqual([turned.promo.reward, turned.promo.rewardLabel, turned.dm], [{ type: 'percent', value: 50 }, '50% zapłaconej kwoty w młotkach (10 zł = 500 🔨)', true]);
+  assert.match(said(dmsTo(STAR.id).at(-1)), /50% zapłaconej kwoty w młotkach/);
+  const second = ok(await packCheckout('Steve', 'p2500', 'MLOTKI10'));
+  fakes.pay(second.url.split('/').pop());
+  assert.equal((await walletOf('Steve')).hammers, 2500);
+  assert.equal(shop.balanceOf(MC.Notch), 400 + 990, 'half of 19,80 zł');
+  // Never more than one młotek for a grosz paid – a creator who „buys from themselves” through a friend gains nothing.
+  ok(await change('MLOTKI10', { maxUses: 20, creatorNick: 'Notch', rewardType: 'fixed', rewardValue: 5000, plus: true, plans: ['p30'], hammers: true, packs: ['p1000', 'p2500'] }));
+  const third = ok(await packCheckout('Jeb', 'p1000', 'MLOTKI10'));
+  fakes.pay(third.url.split('/').pop());
+  await walletOf('Jeb');
+  assert.equal(shop.balanceOf(MC.Notch), 400 + 990 + 900, '9,00 zł paid → 900 at most');
+  row = await promoOf('MLOTKI10');
+  assert.deepEqual([row.uses, row.usesHammers, row.rewarded], [4, 3, 2290]);
+  assert.deepEqual(codes.findPromo('MLOTKI10').uses.map((u) => [u.what, u.reward]), [['plus', 200], ['hammers', 200], ['hammers', 990], ['hammers', 900]]);
+  assert.deepEqual([codes.rewardOf({ reward: { type: 'percent', value: 100 } }, 1234), codes.rewardOf({ reward: { type: 'fixed', value: 50 } }, 0), codes.rewardOf({}, 500)], [1234, 0, 0]);
+
+  // The account taken off while a reward is set: refused; with „bez nagrody” it goes, and purchases pay nothing.
+  refused(await change('MLOTKI10', { creatorNick: '' }), 400, /wpisz jego nick z Minecrafta/);
+  const off = ok(await change('MLOTKI10', { creatorNick: '', rewardType: 'none' })).promo;
+  assert.deepEqual([off.reward, off.rewardLabel, off.creator.mc, off.creator.nick, off.hammers, off.packs], [null, null, null, null, true, ['p1000', 'p2500']]);
+  const fourth = ok(await packCheckout('Dinnerbone', 'p1000', 'MLOTKI10'));
+  fakes.pay(fourth.url.split('/').pop());
+  assert.equal((await walletOf('Dinnerbone')).hammers, 1000);
+  assert.equal(shop.balanceOf(MC.Notch), 2290);
+
+  // A plain promo code can work on packs too – and only there: the website's Hammer+ window says where to type it.
+  // A reward is a creator code's thing: on a promo code it is left out.
+  const packs = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'PACZKA20', percent: 20, plus: false, hammers: true, rewardType: 'fixed', rewardValue: 100 } })).promo;
+  assert.deepEqual([packs.kind, packs.plus, packs.hammers, packs.packs, packs.reward], ['promo', false, true, [], null]);
+  refused(await quote(OTHER, 'PACZKA20'), 409, /działa na paczki młotków – wpisz go w Hammer Launcherze: Sklep → „Młotki”/);
+  assert.deepEqual(ok(await packPromo('Alex', 'PACZKA20')).promo.packs.map((x) => [x.id, x.total]), [['p1000', 800], ['p2500', 1760], ['p5000', 3200]]);
+  // an older code – made before packs took codes – stays a Hammer+ code
+  assert.deepEqual([(await promoOf('ZIMA10')).plus, (await promoOf('ZIMA10')).hammers, (await promoOf('ZIMA10')).reward], [true, false, null]);
+});
+
 test('a cape from a picture on a code: the picture is checked, the code has its limits, the launcher lists it, others see it, it can be taken back', async () => {
   // Pictures: a cape is 2:1, a skin 64×64 – anything else is said plainly.
   refused(await upload(png(64, 64), 'cape'), 400, /układ 2:1.*64×64/);
@@ -463,7 +596,7 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
 
 test('the panel lists the codes with what they did; only the owner touches the money', async () => {
   const list = ok(await call('GET', '/api/admin/codes', { who: OWNER }));
-  assert.deepEqual(Object.keys(list).sort(), ['canPromo', 'currency', 'emotes', 'items', 'minimum', 'names', 'plans', 'promos', 'site', 'slots', 'unlocks']);
+  assert.deepEqual(Object.keys(list).sort(), ['canPromo', 'currency', 'emotes', 'items', 'maxReward', 'minimum', 'names', 'packs', 'plans', 'promos', 'site', 'slots', 'unlocks']);
   assert.equal(list.canPromo, true);
   assert.equal(list.minimum, 200);
   const zima = list.promos.find((p) => p.code === 'ZIMA10');
@@ -555,6 +688,19 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.deepEqual([await page.locator('#promo-creator-chosen').isVisible(), await page.locator('#promo-creator-chosen-user').textContent()], [true, '@streamerpl']);
       await page.locator('#promo-creator-tiktok').fill('@tworca.pl');
       await page.locator('#promo-creator-kick').fill('https://kick.com/Tworca_PL');
+      // Młotki for the creator: without a Minecraft nick the form says where they would go; then on what the code
+      // works – Hammer+ and one pack – and the live example of one purchase.
+      await page.locator('#promo-reward-type').selectOption('fixed');
+      await page.locator('#promo-reward-value').fill('150');
+      await page.locator('#promo-save').click();
+      assert.match(await page.locator('#promo-error').textContent(), /wpisz jego nick z Minecrafta/);
+      await page.locator('#promo-creator-nick').fill('steve');
+      assert.equal(await page.locator('#promo-packs-box').isVisible(), false, 'packs show once the code works on młotki');
+      await page.locator('#promo-on-hammers').check();
+      await page.locator('#promo-packs input[value="p1000"]').check();
+      const example = await page.locator('#promo-example').textContent();
+      assert.match(example, /Hammer\+ na 30 dni.*11,25\s?zł zamiast 15,00\s?zł.*twórca dostaje 150/);
+      assert.match(example, /Paczka 1000 młotków.*7,50\s?zł zamiast 10,00\s?zł.*twórca dostaje 150/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
       if (shots) await page.locator('#promo-creator').screenshot({ path: `${shots}/kody-tworca-${w}.png` });
       if (shots) {
@@ -568,10 +714,16 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('#promo-list .code-big', { hasText: `TWORCA${w}` }).waitFor();
       const creatorCode = codes.findPromo(`TWORCA${w}`);
       assert.deepEqual([creatorCode.percent, creatorCode.creator.discordId, creatorCode.creator.streams.tiktok, creatorCode.creator.streams.kick], [25, '200000000000000041', 'tworca.pl', 'tworca_pl']);
+      assert.deepEqual([creatorCode.reward, creatorCode.creator.mc, creatorCode.creator.nick, creatorCode.plus, creatorCode.plans, creatorCode.hammers, creatorCode.packs], [{ type: 'fixed', value: 150 }, MC.Steve, 'Steve', true, ['p30'], true, ['p1000']]);
       assert.equal(guild.dms.length, sent + 1, 'the creator got the details by DM');
       const listed = page.locator('#promo-list .code-item', { hasText: `TWORCA${w}` });
       await listed.locator('.code-told.ok').waitFor();
       assert.deepEqual(await listed.locator('.code-creator-links a').allTextContents(), ['Kick', 'TikTok']);
+      assert.match(await listed.locator('.code-reward').textContent(), /Twórca dostaje: 150 🔨 za każdy zakup.*Steve/);
+      // „Edytuj” brings the reward and the scope back into the form.
+      await listed.getByRole('button', { name: /Edytuj/ }).click();
+      assert.deepEqual([await page.locator('#promo-reward-type').inputValue(), await page.locator('#promo-reward-value').inputValue(), await page.locator('#promo-creator-nick').inputValue(), await page.locator('#promo-on-hammers').isChecked(), await page.locator('#promo-packs input[value="p1000"]').isChecked(), await page.locator('#promo-packs input[value="p5000"]').isChecked()], ['fixed', '150', 'Steve', true, true, false]);
+      await page.locator('#promo-cancel').click();
       if (shots) await listed.screenshot({ path: `${shots}/kody-tworca-lista-${w}.png` });
 
       // A cape from a photo: the panel makes the texture, shows it, sends it; the item is on the list with its picture.
@@ -647,6 +799,64 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await context.close();
     }
   } finally {
+    await browser.close();
+  }
+});
+
+test('Hammer AI in a real browser: the card of a creator code with młotki for the creator – one click makes it', { skip: !pw && 'Playwright is not installed' }, async () => {
+  const ai = require('../src/features/ai/client');
+  const tool = {
+    rodzaj: 'creator', kod: 'jarvis15', rabat_procent: 15, limit_uzyc: 100, dni_waznosci: 0, plany: [], na_hammer_plus: true, na_mlotki: true, paczki: ['2500'], nagroda_mlotki: 0, nagroda_procent: 20, nick_minecraft: 'alex',
+    tworca: 'Jarvis Live', discord_tworcy: '', tiktok: '@jarvis.live', twitch: '', kick: '', youtube: '', raz_na_osobe: true, tylko_pierwszy_zakup: false,
+  };
+  const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const shots = process.env.HS_SHOTS;
+  try {
+    for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+      const w = viewport.width;
+      const code = `JARVIS${w}`;
+      const replies = [
+        { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'kod_rabatowy', input: { ...tool, kod: code } }] },
+        { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Przygotowałem kod twórcy – sprawdź kartę i kliknij „Zrób to”.' }] },
+      ];
+      ai.setClient({ beta: { messages: { create: async () => ({ model: 'fake', usage: {}, ...replies.shift() }) } } }, { provider: 'groq' });
+      const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(w < 500 && { isMobile: true, hasTouch: true }) });
+      await context.setExtraHTTPHeaders({ 'x-forwarded-for': `10.96.0.${w % 250}` });
+      const page = await context.newPage();
+      const problems = [];
+      page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+      page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push(`console: ${m.text()}`));
+      fakes.state.user = OWNER;
+      await page.goto(`${base}/api/shop/auth/start?next=agent`);
+      await page.goto(`${base}/agent`);
+      await page.locator('#ask').fill('Zrób kod twórcy dla Jarvis Live: 15%, 20% kwoty w młotkach dla niego');
+      await page.locator('#composer button[type="submit"]').click();
+      const card = page.locator('.pcard').last();
+      await card.waitFor();
+      // The card shows what the AI prepared – the scope, the pack and the reward can still be changed by hand.
+      assert.match(await card.textContent(), /Nick twórcy w Minecrafcie[\s\S]*Młotki dla twórcy[\s\S]*Na co działa kod[\s\S]*Na które paczki/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      if (shots) {
+        // (the chat scrolls inside itself and the bars above are sticky – opened up for the picture of the whole card)
+        await page.evaluate(() => {
+          document.getElementById('chat').style.setProperty('max-height', 'none');
+          for (const e of document.querySelectorAll('.top, .mind, .deck-tabs, header')) e.style.setProperty('position', 'static');
+        });
+        await card.screenshot({ path: `${shots}/hammer-ai-kod-tworcy-${w}.png` });
+      }
+      // („Zrób to” asks once more with the summary – what the owner agrees to)
+      let asked = '';
+      page.once('dialog', (d) => ((asked = d.message()), d.accept()));
+      await card.getByRole('button', { name: /Zrób to/ }).click();
+      await page.locator('.draft.action.done, .draft.action', { hasText: `Kod twórcy ${code} działa` }).first().waitFor();
+      assert.match(asked, new RegExp(`Dodać kod twórcy ${code} \\(−15% na Hammer\\+ i młotki\\)\\? Twórca dostaje 20% zapłaconej kwoty w młotkach\\.`));
+      const made = codes.findPromo(code);
+      assert.deepEqual([made.kind, made.percent, made.maxUses, made.plus, made.hammers, made.packs, made.reward, made.creator.mc, made.creator.nick, made.creator.streams.tiktok], ['creator', 15, 100, true, true, ['p2500'], { type: 'percent', value: 20 }, MC.Alex, 'Alex', 'jarvis.live']);
+      assert.deepEqual(problems, [], `${w}: Hammer AI`);
+      await context.close();
+    }
+  } finally {
+    ai.setClient(null);
     await browser.close();
   }
 });

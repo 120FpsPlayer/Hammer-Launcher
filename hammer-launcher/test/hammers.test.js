@@ -7,7 +7,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createHammers, cleanState, cleanEntry, checkoutUrl } = require('../src/main/hammers');
+const { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl } = require('../src/main/hammers');
 const { cleanItem, unlockedOf } = require('../src/main/codeitems');
 const { launcherFile } = require('../src/main/hammerclient');
 
@@ -43,6 +43,10 @@ function fakeSite(shop = shopOf()) {
       return { claimed: 10, shop: site.shop };
     }
     if (pathname === '/shop/checkout') return { url: site.url, order: 'o1' };
+    if (pathname === '/shop/promo') {
+      if (json.code !== 'STREAM10') throw new Error('Nie ma takiego kodu – sprawdź pisownię.');
+      return { promo: site.promo ?? { code: 'STREAM10', label: '−10%', creator: 'StreamerPL', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł', note: 'Najmniejsza płatność kartą to 2,00 zł – tyle zostaje do zapłaty.' }] } };
+    }
     throw new Error(`nieznana ścieżka ${pathname}`);
   };
   return site;
@@ -222,6 +226,54 @@ test('hammers: the daily młotki and a pack', async () => {
   const asked = site.calls.length;
   for (const bad of ['', '1000', 'p', 'p12345678', 'p10; rm', null]) await assert.rejects(() => hammers.checkout(bad), /Nie ma już takiej paczki/);
   assert.equal(site.calls.length, asked);
+});
+
+test('hammers: a creator / promo code on the packs – what it does, and the pack paid with it', async () => {
+  const { hammers, site, seen } = setup();
+  // typed any way: spaces off, capitals; the website's answer comes back cleaned
+  const promo = await hammers.promo('  stream10 ');
+  assert.deepEqual(site.calls.at(-1), { method: 'POST', pathname: '/shop/promo', json: { code: 'STREAM10' } });
+  assert.deepEqual(promo, {
+    code: 'STREAM10', label: '−10%', creator: 'StreamerPL',
+    packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł', note: 'Najmniejsza płatność kartą to 2,00 zł – tyle zostaje do zapłaty.' }],
+  });
+  // the website's own refusal is passed on; what cannot be a code never leaves the computer
+  await assert.rejects(() => hammers.promo('ZIMA2026'), /Nie ma takiego kodu/);
+  const asked = site.calls.length;
+  for (const bad of ['', 'abc', 'kod z odstępem', 'x'.repeat(25), 'KOD<script>', null, 12345]) await assert.rejects(() => hammers.promo(bad), /Wpisz kod – od 4 do 24 znaków/);
+  assert.equal(site.calls.length, asked);
+
+  // the pack with the code: it goes to the payment as `promo`; without one the field is not sent at all
+  await hammers.checkout('p1000', 'stream10');
+  assert.deepEqual([site.calls.at(-1).json.pack, site.calls.at(-1).json.promo], ['p1000', 'STREAM10']);
+  await hammers.checkout('p1000');
+  assert.equal('promo' in site.calls.at(-1).json, false);
+  await hammers.checkout('p1000', '');
+  assert.equal('promo' in site.calls.at(-1).json, false);
+  const before = site.calls.length;
+  await assert.rejects(() => hammers.checkout('p1000', 'zły kod!'), /Wpisz kod – od 4 do 24 znaków/);
+  assert.equal(site.calls.length, before, 'a broken code never opens a payment at the full price');
+  assert.equal(seen.opened.length, 3);
+
+  // an answer that is not what it should be: refused whole, or the broken packs left out
+  site.promo = { code: 'STREAM10', label: '−10%', packs: 'wszystkie' };
+  await assert.rejects(() => hammers.promo('STREAM10'), /Sklep odpowiedział inaczej/);
+  site.promo = { code: 'STREAM10', label: '−10%', creator: null, packs: [{ id: 'p1000', price: 1000, discount: 100, total: 1000, text: '10,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980 }, { id: '../x', price: 10, discount: 1, total: 9 }, { id: 'p5000', price: 4000, discount: 500, total: 3000 }] };
+  assert.deepEqual(await hammers.promo('STREAM10'), { code: 'STREAM10', label: '−10%', creator: null, packs: [{ id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19.80' }] });
+  assert.equal(cleanPromo({ code: 'STREAM10', packs: [] }), null, 'a code that lowers nothing');
+  assert.equal(cleanPromo({ code: 'x', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900 }] }), null);
+  assert.equal(cleanPromo(null), null);
+  assert.deepEqual([cleanCode(' abc-1_x '), cleanCode('ab'), cleanCode('ąęść'), cleanCode(undefined)], ['ABC-1_X', '', '', '']);
+  assert.equal(cleanPromo({ code: 'STREAM10', label: 'x'.repeat(50), creator: `Zły\u0000\n${'y'.repeat(80)}`, packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł' }] }).creator.length, 40);
+
+  // without an account nothing is asked
+  const out = setup({ account: null });
+  await assert.rejects(() => out.hammers.promo('STREAM10'), /Zaloguj się kontem Microsoft/);
+  assert.equal(out.site.calls.length, 0);
+
+  // the creator's own reward is a line of the wallet's history
+  const st = cleanState(shopOf({ history: [{ d: 200, why: 'creator', text: 'Kod twórcy STREAM10', at: 9 }] }));
+  assert.deepEqual(st.history, [{ d: 200, why: 'creator', text: 'Kod twórcy STREAM10', at: 9 }]);
 });
 
 test('hammers: what was bought is held like an item on a code and written for the game', () => {

@@ -6,11 +6,12 @@
  *   search      the panel picks the creator's Discord account by nick: members of the server whose name, nick or
  *               username matches (Discord's member search + what the bot already knows)
  *   resolve     a nick (or an ID) typed without picking → the one member it means
- *   details     a DM to the creator with everything about the code: the code, the discount, which plans, the limit and
- *               how much of it is left, until when, how viewers use it (the link that fills it in) – sent when the code
- *               is made, when it changes and when the panel asks again
- *   purchase    a DM after each Hammer+ bought with the code: which purchase it is and how many are left – never who
- *               bought (the buyer's account stays between them and the shop)
+ *   details     a DM to the creator with everything about the code: the code, the discount, what it works on (which
+ *               Hammer+ plans, which packs of młotki), the młotki 🔨 the creator gets for each purchase and on which
+ *               Minecraft account, the limit and how much of it is left, until when, how viewers use it (the link that
+ *               fills it in) – sent when the code is made, when it changes and when the panel asks again
+ *   purchase    a DM after each Hammer+ or pack bought with the code: which purchase it is, the młotki that came with
+ *               it and how many uses are left – never who bought (the buyer's account stays between them and the shop)
  *
  * Every DM answers true (delivered) / false (closed DMs, not on the server) – the panel and the log line say which.
  */
@@ -80,6 +81,11 @@ const plural = (n, one, few, many) => {
   return `${n} ${n === 1 ? one : last >= 2 && last <= 4 && (tens < 12 || tens > 14) ? few : many}`;
 };
 const planNames = (p, plans) => (p.plans?.length ? plans.filter((x) => p.plans.includes(x.id)).map((x) => x.name) : []);
+const packNames = (p, packs) => (p.packs?.length ? packs.filter((x) => p.packs.includes(x.id)).map((x) => `${x.hammers} 🔨`) : []);
+const onPlus = (p) => p.plus !== false;
+const onPacks = (p) => p.hammers === true;
+/** „Hammer+”, „młotki” or „Hammer+ i młotki” – what viewers buy with the code. */
+const things = (p) => [onPlus(p) ? 'Hammer+' : null, onPacks(p) ? 'młotki' : null].filter(Boolean).join(' i ');
 const https = (url) => (/^https:\/\/\S+$/.test(String(url ?? '')) ? String(url) : null);
 const plain = (value) => require('discord.js').escapeMarkdown(String(value ?? ''), { maskedLink: true, heading: true, bulletedList: true, numberedList: true });
 
@@ -96,25 +102,33 @@ const HEADINGS = {
  * The DM with the code's details. change: 'new' (just made) | 'changed' (the owner changed it) | 'again' (sent once
  * more from the panel).
  */
-function detailsCard(guild, p, { currency, site, plans = [], change = 'new' } = {}) {
+function detailsCard(guild, p, { currency, site, plans = [], packs = [], change = 'new' } = {}) {
   const brand = config.brand.name;
+  const codes = require('../web/codes');
   const c = container(COLORS.brand);
   const who = p.creator?.name ? `**${plain(p.creator.name)}**` : 'twórco';
+  const what = things(p);
+  const earns = p.reward && p.creator?.mc ? ' Za każdy zakup z Twoim kodem dostajesz **młotki 🔨** do Sklepu w launcherze.' : '';
   const intro =
     change === 'changed'
-      ? `Cześć ${who}! Zmieniliśmy Twój kod na **Hammer+** – tak działa od teraz:`
-      : `Cześć ${who}! Masz własny kod na **Hammer+** dla swoich widzów – z nim kupią taniej, a my widzimy, ile osób przyszło od Ciebie. 🧡`;
+      ? `Cześć ${who}! Zmieniliśmy Twój kod na **${what}** – tak działa od teraz:`
+      : `Cześć ${who}! Masz własny kod na **${what}** dla swoich widzów – z nim kupią taniej, a my widzimy, ile osób przyszło od Ciebie.${earns} 🧡`;
   header(c, `${(HEADINGS[change] ?? HEADINGS.new)(brand)}\n${intro}`, guild?.iconURL?.({ size: 128 }) ?? null);
   c.addTextDisplayComponents(text(`# \`${p.code}\``));
   c.addSeparatorComponents(divider());
   const chosen = planNames(p, plans);
+  const chosenPacks = packNames(p, packs);
   const used = p.uses?.length ?? 0;
+  const earned = (p.uses ?? []).reduce((s, u) => s + (u.reward ?? 0), 0);
   const facts = [
-    `> 💸 **Rabat:** ${require('../web/codes').promoLabel(p, currency)} na Hammer+`,
-    `> 🗂️ **Plany:** ${chosen.length ? chosen.map(plain).join(', ') : 'każdy plan'}`,
+    `> 💸 **Rabat:** ${codes.promoLabel(p, currency)} na ${what}`,
+    onPlus(p) ? `> 🗂️ **Hammer+ (na stronie):** ${chosen.length ? chosen.map(plain).join(', ') : 'każdy plan'}` : null,
+    onPacks(p) ? `> 🧰 **Paczki młotków (w launcherze):** ${chosenPacks.length ? chosenPacks.join(', ') : 'każda paczka'}` : null,
+    p.reward ? `> 🔨 **Twoja nagroda:** ${codes.rewardLabel(p)}${p.creator?.mc ? ` – na konto Minecraft \`${plain(p.creator.nick ?? '?')}\`` : ' – podaj nam swój nick z Minecrafta, żebyśmy mieli gdzie je wysłać'}` : null,
+    p.reward && earned ? `> 💰 **Młotki z kodu do tej pory:** ${earned} 🔨` : null,
     `> 👥 **Limit:** ${p.maxUses ? `${plural(p.maxUses, 'zakup', 'zakupy', 'zakupów')} (zostało ${Math.max(0, p.maxUses - used)})` : 'bez limitu'}`,
     `> 🔁 ${p.oncePerPerson ? 'Każdy widz może go użyć raz' : 'Widz może go użyć wiele razy'}`,
-    p.firstOnly ? '> ⭐ Działa tylko przy pierwszym zakupie Hammer+' : null,
+    p.firstOnly ? '> ⭐ Działa tylko przy pierwszym zakupie' : null,
     `> ⏳ **Ważny do:** ${p.expiresAt ? `${ts(p.expiresAt, 'f')} (${ts(p.expiresAt, 'R')})` : 'bez końca'}`,
     `> 📊 **Zakupy z Twoim kodem do tej pory:** ${used}`,
     p.active === false ? '> ⏸️ **Kod jest teraz wyłączony** – nie działa, dopóki go nie włączymy.' : null,
@@ -122,28 +136,37 @@ function detailsCard(guild, p, { currency, site, plans = [], change = 'new' } = 
   c.addTextDisplayComponents(text(`### 📋 Szczegóły\n${facts.filter(Boolean).join('\n')}`));
   c.addSeparatorComponents(divider());
   const link = shareUrl(site, p.code);
+  const steps = [
+    onPlus(p) ? `Wrzuć widzom link (w opis filmu, na stream, do bio): ${link} – kod wpisze się sam w okienku zakupu Hammer+` : null,
+    onPlus(p) ? `Albo niech wpiszą \`${p.code}\` w okienku zakupu Hammer+ na stronie` : null,
+    onPacks(p) ? `Przy młotkach: Hammer Launcher → Sklep → „Młotki” → pole „Masz kod twórcy?” i kod \`${p.code}\`` : null,
+    `Po każdym zakupie z Twoim kodem dostaniesz tu krótką wiadomość${p.reward && p.creator?.mc ? ', a młotki są od razu na Twoim koncie (Hammer Launcher → Sklep)' : ''}`,
+  ].filter(Boolean);
   c.addTextDisplayComponents(
     text(
       '### ❓ Jak to działa\n' +
-        `> **1.** Wrzuć widzom link (w opis filmu, na stream, do bio): ${link} – kod wpisze się sam\n` +
-        `> **2.** Albo niech wpiszą \`${p.code}\` w okienku zakupu Hammer+ na stronie\n` +
-        '> **3.** Po każdym zakupie z Twoim kodem dostaniesz tu krótką wiadomość\n' +
-        `-# Swojego kodu nie możesz użyć sam – jest dla Twoich widzów. Pytania? Napisz do nas ticketem na serwerze ${plain(brand)}.`,
+        steps.map((step, i) => `> **${i + 1}.** ${step}`).join('\n') +
+        `\n-# Swojego kodu nie możesz użyć sam – jest dla Twoich widzów. Pytania? Napisz do nas ticketem na serwerze ${plain(brand)}.`,
     ),
   );
-  if (https(link)) c.addActionRowComponents(row(linkBtn(link, 'Link dla widzów', '🔗')));
+  if (onPlus(p) && https(link)) c.addActionRowComponents(row(linkBtn(link, 'Link dla widzów', '🔗')));
   return v2(c);
 }
 
-/** The DM after a purchase with the code – which one it is and how many are left; nothing about the buyer. */
-function purchaseCard(guild, p, order, { plans = [] } = {}) {
+/**
+ * The DM after a purchase with the code – which one it is, the młotki the creator got for it (reward: { amount,
+ * hammers } from shop.rewardCreator | null) and how many uses are left; nothing about the buyer.
+ */
+function purchaseCard(guild, p, order, { plans = [], reward = null } = {}) {
   const c = container(COLORS.success ?? COLORS.brand);
   const n = p.uses?.length ?? 0;
+  const pack = order?.kind === 'hammers';
   const plan = plans.find((x) => x.id === order?.plus?.plan)?.name ?? null;
   const left = p.maxUses ? Math.max(0, p.maxUses - n) : null;
   const lines = [
-    '## 🎉 Ktoś kupił Hammer+ z Twoim kodem!',
-    `Kod \`${p.code}\` – to już **${n}.** zakup${p.maxUses ? ` (z ${p.maxUses})` : ''}${plan ? ` · plan **${plain(plan)}**` : ''}.`,
+    pack ? '## 🎉 Ktoś kupił młotki z Twoim kodem!' : '## 🎉 Ktoś kupił Hammer+ z Twoim kodem!',
+    `Kod \`${p.code}\` – to już **${n}.** zakup${p.maxUses ? ` (z ${p.maxUses})` : ''}${pack ? (order.hammers?.amount ? ` · paczka **${order.hammers.amount} 🔨**` : '') : plan ? ` · plan **${plain(plan)}**` : ''}.`,
+    reward?.amount ? `> 🔨 **+${reward.amount} młotków** dla Ciebie – masz ich teraz **${reward.hammers}** (Hammer Launcher → Sklep).` : null,
     left === 0 ? '> Limit się skończył – kod już nie działa. Napisz do nas, jeśli chcesz go przedłużyć.' : left != null && left <= 3 ? `> Zostało jeszcze ${plural(left, 'użycie', 'użycia', 'użyć')}.` : null,
     `-# Dziękujemy, że polecasz ${plain(config.brand.name)}! 🧡`,
   ];

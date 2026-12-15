@@ -7,6 +7,8 @@
  *   · packs bought by card – the launcher's „Sklep” → „Młotki” opens Stripe's page for the account that is signed in
  *     (POST /api/launcher/shop/checkout, src/web/server.js – an order of the kind 'hammers'; paid → creditOrder);
  *   · the daily gift of an active Hammer+ (claim – once a Polish day);
+ *   · a creator code (src/web/codes.js): someone bought Hammer+ or a pack with the creator's code – the creator's
+ *     reward lands in the wallet of their Minecraft account (rewardCreator – once per order);
  *   · the owner (grant – the panel's „Daj młotki”, Hammer AI).
  * and are spent on:
  *   · the shop's own catalogue: one Hammer+ cape, cosmetic, emote, trail or sky for good, without Hammer+
@@ -290,11 +292,58 @@ function claim(account, { plus = false, now = Date.now() } = {}) {
 }
 
 // ───────────── Packs bought by card ─────────────
-/** What an order of a pack keeps (server.js makes the order): { pack, amount, mc, nick } and the pack itself. */
-function packOrder(packId, account) {
+/**
+ * What an order of a pack keeps (server.js makes the order): { pack, amount, mc, nick } and the pack itself. promoCode:
+ * a promo / creator code typed in the launcher – checked again here (the launcher's prices are only a preview) →
+ * promo { code, discount, kind, label, creator? } and the amount to charge.
+ */
+function packOrder(packId, account, { promoCode = '', currency = 'pln', now = Date.now() } = {}) {
   const pack = packs().find((p) => p.id === String(packId ?? ''));
   if (!pack) throw problem(400, 'Nie ma już takiej paczki młotków – odśwież sklep i wybierz ponownie.');
-  return { pack, hammers: { pack: pack.id, amount: pack.hammers, mc: account.mc, nick: line(account.name, 16) } };
+  let promo = null;
+  if (String(promoCode ?? '').trim()) {
+    const q = codes.quote(promoCode, pack, `mc:${account.mc}`, { currency, now, what: 'hammers' });
+    if (q.error) throw problem(409, `${q.error} Nic nie zostało pobrane.`);
+    promo = { code: q.code, discount: q.discount, kind: q.promo.kind, label: q.label, ...(q.creator && { creator: q.creator }) };
+  }
+  return { pack, promo, amount: pack.price - (promo?.discount ?? 0), hammers: { pack: pack.id, amount: pack.hammers, mc: account.mc, nick: line(account.name, 16) } };
+}
+
+/**
+ * „Masz kod twórcy?” in the launcher's „Młotki”: what each pack costs with this code for this account →
+ * { code, label, creator, packs: [{ id, price, discount, total, text }], note? }. A code that works on none of the
+ * packs is refused with the reason (a Polish sentence).
+ */
+function promoFor(codeRaw, account, { currency = 'pln', now = Date.now() } = {}) {
+  const out = [];
+  let refusal = null;
+  let seen = null;
+  for (const pack of packs()) {
+    const q = codes.quote(codeRaw, pack, `mc:${account.mc}`, { currency, now, what: 'hammers' });
+    if (q.error) {
+      refusal ??= q.error;
+      continue;
+    }
+    seen = q;
+    out.push({ id: pack.id, price: pack.price, discount: q.discount, total: q.total, text: codes.money(q.total, currency), ...(q.note && { note: q.note }) });
+  }
+  if (!seen) throw problem(409, refusal ?? 'Paczki młotków są teraz niedostępne.');
+  return { code: seen.code, label: seen.label, creator: seen.creator ?? null, packs: out };
+}
+
+/**
+ * A paid order with a creator code that pays its creator (codes.recordUse wrote the use just before): the reward lands
+ * in the wallet of the creator's Minecraft account – once per order. → { amount, hammers, nick, mc } | null (no reward
+ * set, no Minecraft account, paid already)
+ */
+function rewardCreator(promo, order, now = Date.now()) {
+  const c = promo?.creator;
+  if (!promo?.reward || !c?.mc || order?.status !== 'paid') return null;
+  const amount = codes.rewardOf(promo, order.amount);
+  if (!amount) return null;
+  if (!codes.rewarded(promo.code, order.id, amount)) return null;
+  const w = move(c.mc, amount, 'creator', `Kod twórcy ${promo.code}`, { nick: c.nick, now, capped: false });
+  return { amount, hammers: w.balance, nick: c.nick ?? '', mc: c.mc };
 }
 
 /** A paid order of a pack → the młotki land in the wallet, once. → { amount, hammers, nick } | null (nothing to do) */
@@ -405,5 +454,5 @@ function adminJson(currency = 'pln', now = Date.now()) {
 module.exports = {
   HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, DAILY, DEAL, MAX_PACKS,
   dayOf, untilMidnight, dealOf, priceOf, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, claim, packOrder, creditOrder, grant, setPacks, setSettings, settingsJson, adminJson, virtualId, labelOf,
+  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, setPacks, setSettings, settingsJson, adminJson, virtualId, labelOf,
 };

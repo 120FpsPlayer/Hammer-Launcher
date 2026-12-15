@@ -264,7 +264,7 @@
     <section class="tab" id="tab-kody" role="tabpanel" hidden>
       <div class="grid-2 wide-left">
         <form class="card fields" id="promo-form" novalidate>
-          <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+ kupowany na stronie. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” i od razu widzi, ile zapłaci. <b>Kod twórcy / streamera</b> to ten sam rabat dla widzów jednej osoby – tu widać, ile osób kupiło z jej kodem, a bot wysyła jej szczegóły kodu na priv i daje znać o każdym zakupie.</p></div>
+          <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+ kupowany na stronie i na paczki młotków 🔨 kupowane w launcherze. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” (Hammer+) albo w launcherze: Sklep → „Młotki” – i od razu widzi, ile zapłaci. <b>Kod twórcy / streamera</b> to ten sam rabat dla widzów jednej osoby – tu widać, ile osób kupiło z jej kodem, bot wysyła jej szczegóły kodu na priv i daje znać o każdym zakupie, a twórca może dostawać <b>młotki 🔨 za każdy zakup</b> z jego kodem.</p></div>
           <p class="notice warn small" id="promo-owner" hidden>Kody z rabatem dodaje i zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak działają.</p>
           <fieldset><legend>Rodzaj</legend><div class="ann-chips">
             <label class="ann-kind kind-discord"><input type="radio" name="promo-kind" value="promo" checked><i class="ann-dot"></i>Kod promocyjny</label>
@@ -298,14 +298,24 @@
               <label><span class="creator-label st-youtube">YouTube</span><input type="text" id="promo-creator-youtube" maxlength="120" placeholder="https://youtube.com/@nazwa albo @nazwa" autocomplete="off" spellcheck="false"></label>
             </div>
             <span class="hint">Kanały są opcjonalne – widać je w panelu przy kodzie i w logach serwera.</span>
+            <div class="fields two creator-reward">
+              <label>Nick twórcy w Minecrafcie<input type="text" id="promo-creator-nick" maxlength="16" placeholder="np. NickGra" autocomplete="off" spellcheck="false"><span class="hint">Na to konto trafiają jego młotki 🔨 – widzi je w Hammer Launcherze, w Sklepie. Z tego konta nie użyje własnego kodu.</span></label>
+              <label>Młotki dla twórcy za zakup z kodem<div class="code-row reward-row"><select id="promo-reward-type" aria-label="Rodzaj nagrody"><option value="none">Bez nagrody</option><option value="fixed">Stała liczba 🔨</option><option value="percent">Procent kwoty</option></select><input type="number" id="promo-reward-value" min="1" step="1" placeholder="np. 100" inputmode="numeric" aria-label="Ile"></div><span class="hint" id="promo-reward-hint">Twórca nic nie dostaje – kod tylko daje rabat jego widzom.</span></label>
+            </div>
           </fieldset>
           <div class="fields two">
             <label>Limit użyć (opcjonalnie)<input type="number" id="promo-max" min="1" step="1" placeholder="bez limitu"></label>
             <label>Ważny do (opcjonalnie)<input type="datetime-local" id="promo-until"></label>
           </div>
-          <fieldset><legend>Na które plany</legend><div class="code-plans" id="promo-plans"></div><span class="hint">Nic nie zaznaczone = na każdy plan.</span></fieldset>
-          <label class="check"><input type="checkbox" id="promo-once" checked> Raz na osobę (jedno konto Discord)</label>
-          <label class="check"><input type="checkbox" id="promo-first"> Tylko przy pierwszym zakupie Hammer+</label>
+          <fieldset class="partner-block" id="promo-scope"><legend>🛒 Na co działa kod</legend>
+            <label class="check"><input type="checkbox" id="promo-on-plus" checked> <span><b>Hammer+</b> kupowany na stronie</span></label>
+            <div class="code-scope" id="promo-plans-box"><div class="code-plans" id="promo-plans"></div><span class="hint">Nic nie zaznaczone = na każdy plan.</span></div>
+            <label class="check"><input type="checkbox" id="promo-on-hammers"> <span><b>Paczki młotków 🔨</b> kupowane w launcherze (Sklep → „Młotki”)</span></label>
+            <div class="code-scope" id="promo-packs-box" hidden><div class="code-plans" id="promo-packs"></div><span class="hint">Nic nie zaznaczone = na każdą paczkę.</span></div>
+          </fieldset>
+          <p class="notice small promo-example" id="promo-example" hidden></p>
+          <label class="check"><input type="checkbox" id="promo-once" checked> Raz na osobę (jedno konto)</label>
+          <label class="check"><input type="checkbox" id="promo-first"> Tylko przy pierwszym zakupie (pierwszy Hammer+ albo pierwsza paczka)</label>
           <label>Notatka dla siebie (opcjonalnie)<input type="text" id="promo-note" maxlength="140" placeholder="np. akcja świąteczna" autocomplete="off"></label>
           <p class="notice bad small" id="promo-error" role="alert" hidden></p>
           <div class="row"><button class="btn primary" type="submit" id="promo-save">Dodaj kod</button><button class="btn" type="button" id="promo-cancel" hidden>Anuluj edycję</button></div>

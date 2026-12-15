@@ -353,7 +353,7 @@
         }),
     );
   }
-  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', hammers: '🔨 Młotki dla gracza', promo: '🏷️ Kod z rabatem na Hammer+', codeitem: '🎁 Przedmiot na kod', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”' };
+  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', hammers: '🔨 Młotki dla gracza', promo: '🏷️ Kod z rabatem', codeitem: '🎁 Przedmiot na kod', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”' };
   const people = (n) => (Number(n) === 1 ? 'osoby' : 'osób'); // „do 1 osoby”, „do 5 osób”
   const ANN_KIND_LABEL = { ogloszenie: 'Ogłoszenie', aktualizacja: 'Aktualizacja', wydarzenie: 'Wydarzenie', wazne: 'Ważne' };
   const LEVEL_LABEL = { info: 'Informacja', warning: 'Ostrzeżenie', critical: 'Ważne' };
@@ -503,37 +503,60 @@
       const creatorDiscord = input('text', f.creatorDiscord, { maxlength: '40', placeholder: 'nick z serwera (opcjonalnie)' });
       const channels = ['tiktok', 'twitch', 'kick', 'youtube'].map((x) => ({ key: 'creator' + x[0].toUpperCase() + x.slice(1), label: { tiktok: 'TikTok', twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube' }[x], box: input('text', f['creator' + x[0].toUpperCase() + x.slice(1)] || '', { maxlength: '120', placeholder: 'opcjonalnie' }) }));
       const once = checkbox('Raz na osobę', f.oncePerPerson);
-      const first = checkbox('Tylko przy pierwszym zakupie Hammer+', f.firstOnly);
+      const first = checkbox('Tylko przy pierwszym zakupie', f.firstOnly);
       const plans = (a.plans || []).map((p) => Object.assign(checkbox(p.name, (f.plans || []).indexOf(p.id) !== -1), { id: p.id }));
+      // What the code works on (Hammer+ on the website, packs of młotki in the launcher) and the creator's młotki.
+      const onPlus = checkbox('Hammer+ na stronie', f.plus !== false);
+      const onHammers = checkbox('Paczki młotków 🔨 w launcherze', f.hammers === true);
+      const packs = (a.packs || []).map((p) => Object.assign(checkbox(p.hammers + ' 🔨', (f.packs || []).indexOf(p.id) !== -1), { id: p.id }));
+      const creatorNick = input('text', f.creatorNick || '', { maxlength: '16', autocomplete: 'off', spellcheck: 'false', placeholder: 'tu trafiają młotki' });
+      const rewardType = select({ none: 'Bez nagrody', fixed: 'Stała liczba 🔨', percent: 'Procent kwoty' }, f.rewardType || 'none');
+      const rewardValue = input('number', f.rewardValue || '', { min: '1', step: '1', placeholder: 'np. 100' });
       const creatorRow = el('div', { class: 'pf' }, [
         el('div', { class: 'pf-grid' }, [field('Twórca / streamer', creator), field('Discord – nick (dostanie szczegóły na priv)', creatorDiscord)]),
         el('div', { class: 'pf-grid' }, channels.map((c) => field(c.label, c.box))),
+        el('div', { class: 'pf-grid' }, [field('Nick twórcy w Minecrafcie', creatorNick), field('Młotki dla twórcy', rewardType), field('Ile za zakup (🔨 albo %)', rewardValue)]),
       ]);
-      const sync = () => { creatorRow.hidden = kind.value !== 'creator'; };
-      kind.addEventListener('change', sync);
+      const plansRow = plans.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które plany (nic = każdy)' })].concat(plans.map((p) => p.row))) : null;
+      const packsRow = packs.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które paczki (nic = każda)' })].concat(packs.map((p) => p.row))) : null;
+      const sync = () => {
+        creatorRow.hidden = kind.value !== 'creator';
+        rewardValue.disabled = rewardType.value === 'none';
+        if (plansRow) plansRow.hidden = !onPlus.box.checked;
+        if (packsRow) packsRow.hidden = !onHammers.box.checked;
+      };
+      [kind, rewardType, onPlus.box, onHammers.box].forEach((x) => x.addEventListener('change', sync));
       sync();
       const label = () => '−' + value.value + '%';
+      const things = () => [onPlus.box.checked ? 'Hammer+' : '', onHammers.box.checked ? 'młotki' : ''].filter(Boolean).join(' i ') || '…';
+      const earns = () => (kind.value === 'creator' && rewardType.value !== 'none' && Number(rewardValue.value) >= 1 ? ' Twórca dostaje ' + (rewardType.value === 'percent' ? rewardValue.value + '% zapłaconej kwoty w młotkach' : rewardValue.value + ' 🔨 za każdy zakup') + '.' : '');
       return {
         body: [
           el('div', { class: 'pf-grid' }, [field('Kod', code), field('Rodzaj', kind), field('Rabat w % (1–90)', value)]),
           creatorRow,
           el('div', { class: 'pf-grid' }, [field('Limit użyć', max), field('Ile dni działa', days)]),
-          plans.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które plany (nic = każdy)' })].concat(plans.map((p) => p.row))) : null,
+          el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na co działa kod' }), onPlus.row, onHammers.row]),
+          plansRow,
+          packsRow,
           once.row,
           first.row,
         ],
-        summary: () => 'Dodać ' + (kind.value === 'creator' ? 'kod twórcy ' : 'kod promocyjny ') + code.value.trim().toUpperCase() + ' (' + label() + ' na Hammer+)? Zacznie działać od razu.',
+        summary: () => 'Dodać ' + (kind.value === 'creator' ? 'kod twórcy ' : 'kod promocyjny ') + code.value.trim().toUpperCase() + ' (' + label() + ' na ' + things() + ')?' + earns() + ' Zacznie działać od razu.',
         run: () => {
           const body = {
             code: code.value.trim(), kind: kind.value, discountType: 'percent', maxUses: max.value, expiresAt: Number(days.value) > 0 ? Date.now() + Number(days.value) * 86400000 : '',
-            plans: plans.filter((p) => p.box.checked).map((p) => p.id), oncePerPerson: once.box.checked, firstOnly: first.box.checked, creatorName: creator.value.trim(), creatorDiscord: creatorDiscord.value.trim().replace(/^@/, ''),
+            plus: onPlus.box.checked, plans: plans.filter((p) => p.box.checked).map((p) => p.id), hammers: onHammers.box.checked, packs: packs.filter((p) => p.box.checked).map((p) => p.id),
+            oncePerPerson: once.box.checked, firstOnly: first.box.checked, creatorName: creator.value.trim(), creatorDiscord: creatorDiscord.value.trim().replace(/^@/, ''),
+            creatorNick: creatorNick.value.trim(), rewardType: rewardType.value, rewardValue: rewardValue.value === '' ? '' : Number(rewardValue.value),
           };
           channels.forEach((c) => { body[c.key] = c.box.value.trim(); });
           body.percent = Number(String(value.value).replace(',', '.'));
           return adminApi('POST', 'codes/promos', body).then((r) => ({
             note: (r.promo.kind === 'creator' ? 'Kod twórcy ' : 'Kod promocyjny ') + r.promo.code + ' działa (' + label() + ')' + (r.dm === true ? ' – szczegóły poszły do twórcy na priv' : r.dm === false ? ' – wiadomość do twórcy nie doszła (zamknięte DM?)' : ''),
-            copy: location.origin + '/hammer-plus?kod=' + encodeURIComponent(r.promo.code),
-            copyHint: 'Link do zakupu z wpisanym kodem – do wysłania twórcy albo wrzucenia w opis filmu:',
+            ...(r.promo.plus !== false && {
+              copy: location.origin + '/hammer-plus?kod=' + encodeURIComponent(r.promo.code),
+              copyHint: 'Link do zakupu z wpisanym kodem – do wysłania twórcy albo wrzucenia w opis filmu:',
+            }),
           }));
         },
       };

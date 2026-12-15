@@ -437,16 +437,21 @@ async function settle(order, session, { fresh = false } = {}) {
       if (paid.kind === 'hammers') shop.creditOrder(paid);
       if (paid.promo) {
         const used = codes.recordUse(paid);
-        // A creator code: the creator hears about the purchase by DM (never who bought), the log line says it all.
+        // A creator code: the creator's młotki go into their wallet at once (needs nothing from Discord), they hear
+        // about the purchase by DM (never who bought), and the log line says it all.
         if (used?.kind === 'creator') {
+          const reward = shop.rewardCreator(used, paid);
           Promise.resolve()
             .then(async () => {
-              const told = used.creator?.discordId ? await hooks.creators.purchase(used, paid).catch(() => false) : null;
+              const told = used.creator?.discordId ? await hooks.creators.purchase(used, paid, reward).catch(() => false) : null;
               const who = `${used.creator?.name ?? '?'}${used.creator?.discordId ? ` <@${used.creator.discordId}>` : ''}`;
               const plan = store.plusPlans().find((x) => x.id === paid.plus?.plan)?.name;
+              const what = paid.kind === 'hammers' ? `zakup paczki ${paid.hammers?.amount ?? '?'} młotków` : `zakup Hammer+${plan ? ` (${plan})` : ''}`;
+              const buyer = paid.kind === 'hammers' ? `konto \`${paid.hammers?.nick ?? '?'}\`` : `<@${paid.userId}>`;
               const count = `to już ${used.uses.length}. zakup${used.maxUses ? ` z ${used.maxUses}` : ''}`;
+              const got = reward ? ` · 🔨 twórca dostał **${reward.amount}** młotków (konto \`${reward.nick || '?'}\`)` : used.reward && !used.creator?.mc ? ' · ⚠️ nagroda nie poszła – kod nie ma konta Minecraft twórcy' : '';
               const dm = told === true ? ' · 📩 twórca dostał wiadomość' : told === false ? ' · ⚠️ wiadomość do twórcy nie doszła (zamknięte DM?)' : '';
-              await hooks.log(`🎬 Kod twórcy **${used.code}** (${who}) – zakup Hammer+${plan ? ` (${plan})` : ''} za ${codes.money(paid.amount, paid.currency)} przez <@${paid.userId}> · ${count}${dm}`);
+              await hooks.log(`🎬 Kod twórcy **${used.code}** (${who}) – ${what} za ${codes.money(paid.amount, paid.currency)} przez ${buyer} · ${count}${got}${dm}`);
             })
             .catch(() => null);
         }
@@ -524,7 +529,7 @@ async function checkoutPlus(res, user, body, requestId) {
   // A promo / creator code: checked again here (the window's price is only a preview) – the same rules as plus/promo.
   let promo = null;
   if (String(body.promo ?? '').trim()) {
-    const q = codes.quote(body.promo, plan, user.id, { currency });
+    const q = codes.quote(body.promo, plan, user.id, { currency, mc: account.mc });
     if (q.error) return fail(res, 409, `${q.error} Nic nie zostało pobrane.`);
     promo = { code: q.code, discount: q.discount, kind: q.promo.kind, label: q.label, ...(q.creator && { creator: q.creator }) };
   }
@@ -562,20 +567,22 @@ async function checkoutPlus(res, user, body, requestId) {
  * from the launcher's session. → { url, order } – problems are thrown with a status and a Polish sentence.
  */
 async function checkoutHammers(who, body = {}) {
-  const { pack, hammers } = shop.packOrder(body.pack, who);
   const userId = `mc:${who.mc}`;
   const requestId = String(body.requestId ?? '').slice(0, 100) || crypto.randomUUID();
   // The same click twice → the same payment page.
   const again = store.orderByRequest(userId, requestId);
   if (again?.status === 'pending' && again.url) return { url: again.url, order: again.id };
   const currency = hooks.currency();
+  // A promo / creator code typed in the launcher: checked again here – the same rules as shop/promo.
+  const { pack, hammers, promo, amount } = shop.packOrder(body.pack, who, { promoCode: body.promo, currency });
   const name = `${pack.hammers} młotków – ${hammers.nick}`;
-  const items = [{ id: `hammers:${pack.id}`, name, price: pack.price, quantity: 1, productId: null, variant: null, eta: 'Od razu po płatności' }];
-  const order = store.createOrder({ userId, kind: 'hammers', items, amount: pack.price, currency, requestId, hammers });
+  const items = [{ id: `hammers:${pack.id}`, name, price: amount, quantity: 1, productId: null, variant: null, eta: 'Od razu po płatności' }];
+  const order = store.createOrder({ userId, kind: 'hammers', items, amount, currency, requestId, hammers, promo });
+  const promoLine = promo ? `Kod ${promo.code}: ${promo.label} (cena bez kodu ${codes.money(pack.price, currency)}) · ` : '';
   try {
     const session = await stripe.createCheckout({
       order, user: { id: userId }, currency, idempotencyKey: `hs-${order.id}`, returnPath: pages.pathOf('mlotki'),
-      lines: [{ name, amount: pack.price, quantity: 1, description: `Młotki do Sklepu w Hammer Launcherze dla konta ${hammers.nick} – na koncie od razu po płatności.` }],
+      lines: [{ name, amount, quantity: 1, description: `${promoLine}Młotki do Sklepu w Hammer Launcherze dla konta ${hammers.nick} – na koncie od razu po płatności.`.slice(0, 500) }],
       message: 'Młotki trafią na Twoje konto w Hammer Launcherze od razu po płatności.',
     });
     store.updateOrder(order.id, { stripe_id: session.id, url: session.url });
@@ -621,6 +628,7 @@ const shopPay = {
   ready: () => paymentsReady(),
   currency: () => hooks.currency(),
   checkout: (who, body) => checkoutHammers(who, body),
+  promo: (who, code) => shop.promoFor(code, who, { currency: hooks.currency() }),
   check: (mc) => recheckHammers(mc),
   bought: (who, bought) => hooks.shopBought?.(who, bought),
 };

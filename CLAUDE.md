@@ -176,6 +176,20 @@ AI panel („Jarvis”) begins with nothing else.
     `views/shop.js` (the menu's „Sklep”, the balance in the title bar with a dot when the daily gift waits). **The shop
     sells looks only, never an advantage**, and real prices are shown before paying; regulamin section „7. Młotki i
     Sklep w launcherze”. Needs „Wdróż”.
+  - **Creator codes pay the creator młotki; codes work on packs** (the owner, 15 December: „jak ktoś kupi od niego to
+    ten dostaje walutę młotka … to wszystko ustawia się przy robieniu kodu: ile i co można kupić”). Set with the code
+    (/admin → „Kody”, or Hammer AI `kod_rabatowy`): **on what it works** – Hammer+ on the website (which plans) and / or
+    packs of młotki in the launcher (which packs; a code made before this is Hammer+ only) – and **the creator's
+    reward**: a fixed number of młotki per paid purchase or a percent of the paid amount (1 zł = 100 🔨), never more
+    than one młotek per grosz paid (so buying „from oneself” through a friend gains nothing). The reward goes to the
+    creator's **Minecraft account** – the nick typed in the form is checked at Mojang (`creator.mc` / `creator.nick`;
+    no nick → no reward can be set) – once per order (`uses[].reward`, wallet line `why: 'creator'`), with the DM
+    „+N młotków – masz ich teraz M” and the log line; the creator cannot use the code from their own Discord or
+    Minecraft account. Bot: `codes.js` (`rewardOf`, `rewarded`, `quote(…, { what: 'hammers' })`), `shop.js`
+    (`packOrder` with a code, `promoFor`, `rewardCreator`), `POST /api/launcher/shop/promo`, `shop/checkout { promo }`.
+    Launcher: Sklep → „Młotki” has the field „Masz kod twórcy albo promocyjny?” – the packs show the lower price, the
+    buyer still gets the whole pack (`hammers.promo`, `checkout(pack, code)`, `views/shop.js` `codeBox`). Regulamin
+    section 7 says it. Needs „Wdróż” (old launchers simply have no field).
   - **Skórka as a wardrobe** (`views/skin.js`): the figure with everything worn on the left (slots Peleryna, Skrzydła,
     Aureola, Czapka, Zwierzak, Smuga), tabs Skórki / Peleryny / Dodatki / Emotki / Mam kod on the right, a „Sklep”
     button with the balance in the page head; a locked thing shows its price and leads to the shop, a bought one is

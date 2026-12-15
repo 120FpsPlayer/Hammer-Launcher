@@ -1158,8 +1158,10 @@
     function promoBlocks() {
       var creator = promoKind() === 'creator';
       $('promo-creator').hidden = !creator;
+      promoScope();
     }
-    var PERCENT_HINT = 'Procent zniżki od ceny planu – od 1 do 90.';
+    var PERCENT_HINT = 'Procent zniżki od ceny planu albo paczki – od 1 do 90.';
+    var ticked = function (id) { return Array.prototype.map.call($(id).querySelectorAll('input:checked'), function (i) { return i.value; }); };
     function promoPlans(selected) {
       var box = $('promo-plans');
       box.textContent = '';
@@ -1170,6 +1172,62 @@
         box.appendChild(el('label', { class: 'check' }, [input, el('span', { text: p.name + ' – ' + money(p.price, k.data.currency) })]));
       });
       if (!plans.length) box.appendChild(el('span', { class: 'muted small', text: 'Nie ma planów w cenniku – dodaj je w zakładce Hammer+.' }));
+    }
+    function promoPacks(selected) {
+      var box = $('promo-packs');
+      box.textContent = '';
+      var packs = (k.data && k.data.packs) || [];
+      packs.forEach(function (p) {
+        var input = el('input', { type: 'checkbox', value: p.id });
+        input.checked = (selected || []).indexOf(p.id) !== -1;
+        box.appendChild(el('label', { class: 'check' }, [input, el('span', { text: hammersText(p.hammers) + ' – ' + money(p.price, k.data.currency) })]));
+      });
+      if (!packs.length) box.appendChild(el('span', { class: 'muted small', text: 'Nie ma paczek młotków – dodaj je w zakładce Sklep.' }));
+    }
+    var hammersText = function (n) { return plural(n, 'młotek', 'młotki', 'młotków'); };
+    /** „Na co działa kod”: the plans and the packs show under the thing that is ticked; then the example is counted again. */
+    function promoScope() {
+      $('promo-plans-box').hidden = !$('promo-on-plus').checked;
+      $('promo-packs-box').hidden = !$('promo-on-hammers').checked;
+      promoReward();
+    }
+    /** How many młotki the creator gets for a purchase paid with `paid` (grosze) – the same sum as codes.rewardOf on the server. */
+    function rewardOf(type, value, paid) {
+      if (type === 'none' || !(value >= 1) || !(paid > 0)) return 0;
+      return Math.max(0, Math.min(type === 'percent' ? Math.round(paid * value / 100) : value, paid));
+    }
+    /** The reward's hint and the example under the form: what the buyer pays and what the creator gets, on real prices. */
+    function promoReward() {
+      var creator = promoKind() === 'creator';
+      var type = creator ? $('promo-reward-type').value : 'none';
+      var value = Number($('promo-reward-value').value);
+      $('promo-reward-value').disabled = type === 'none' || $('promo-reward-type').disabled;
+      $('promo-reward-value').max = type === 'percent' ? '100' : String((k.data && k.data.maxReward) || 100000);
+      $('promo-reward-value').placeholder = type === 'percent' ? 'np. 10' : 'np. 100';
+      $('promo-reward-hint').textContent = type === 'fixed' ? 'Tyle młotków twórca dostaje za każdy opłacony zakup z kodem (od 1 do ' + ((k.data && k.data.maxReward) || 100000) + ').'
+        : type === 'percent' ? 'Taka część zapłaconej kwoty wraca do twórcy w młotkach (1 zł = 100 🔨) – od 1 do 100%.'
+          : 'Twórca nic nie dostaje – kod tylko daje rabat jego widzom.';
+      var box = $('promo-example');
+      var percent = Number($('promo-value').value);
+      var cur = k.data ? k.data.currency : 'pln';
+      var least = (k.data && k.data.minimum) || 0;
+      var lines = [];
+      var sample = function (name, price) {
+        if (!(percent >= 1 && percent <= 90)) return;
+        var total = Math.max(least, price - Math.round(price * percent / 100));
+        var got = rewardOf(type, value, total);
+        lines.push(name + ': kupujący płaci ' + money(total, cur) + ' zamiast ' + money(price, cur) + (type !== 'none' && got ? ', twórca dostaje ' + hammersText(got) + ' 🔨' : ''));
+      };
+      if (k.data) {
+        if ($('promo-on-plus').checked) { var plans = ticked('promo-plans'); k.data.plans.filter(function (p) { return !plans.length || plans.indexOf(p.id) !== -1; }).forEach(function (p) { sample(p.name, p.price); }); }
+        if ($('promo-on-hammers').checked) { var packs = ticked('promo-packs'); (k.data.packs || []).filter(function (p) { return !packs.length || packs.indexOf(p.id) !== -1; }).forEach(function (p) { sample('Paczka ' + hammersText(p.hammers), p.price); }); }
+      }
+      box.textContent = '';
+      box.hidden = !lines.length;
+      if (!lines.length) return;
+      box.appendChild(el('b', { text: 'Tak to wyjdzie:' }));
+      lines.slice(0, 8).forEach(function (text) { box.appendChild(el('div', { text: text })); });
+      if (type === 'fixed' && value >= 1) box.appendChild(el('div', { class: 'muted', text: 'Twórca nigdy nie dostaje więcej młotków, niż kupujący zapłacił (1 zł = 100 🔨) – żeby nie opłacało się kupować od samego siebie.' }));
     }
     // 🎬 the creator's Discord account, picked by nick from the server's members
     var CREATOR_PLATFORMS = ['tiktok', 'twitch', 'kick', 'youtube'];
@@ -1245,6 +1303,10 @@
       $('promo-save').textContent = 'Dodaj kod';
       $('promo-cancel').hidden = true;
       promoPlans([]);
+      promoPacks([]);
+      $('promo-on-plus').checked = true;
+      $('promo-on-hammers').checked = false;
+      $('promo-reward-type').value = 'none';
       creatorPick(null);
       promoBlocks();
       say('promo-error', '');
@@ -1268,6 +1330,12 @@
       creatorPick(p.creator && p.creator.discordId ? { id: p.creator.discordId, name: p.creator.discordName || '', username: null, avatar: null } : null);
       CREATOR_PLATFORMS.forEach(function (x) { $('promo-creator-' + x).value = (p.creator && p.creator.streams && p.creator.streams[x]) ? (x === 'tiktok' ? '@' : '') + p.creator.streams[x] : ''; });
       promoPlans(p.plans);
+      promoPacks(p.packs);
+      $('promo-on-plus').checked = p.plus !== false;
+      $('promo-on-hammers').checked = p.hammers === true;
+      $('promo-creator-nick').value = (p.creator && p.creator.nick) || '';
+      $('promo-reward-type').value = p.reward ? p.reward.type : 'none';
+      $('promo-reward-value').value = p.reward ? String(p.reward.value) : '';
       $('promo-form-title').textContent = 'Edycja kodu ' + p.code;
       $('promo-save').textContent = 'Zapisz zmiany';
       $('promo-cancel').hidden = false;
@@ -1287,12 +1355,15 @@
           el('code', { class: 'code-big', text: p.code }),
           el('span', { class: 'pill code-kind ' + (p.kind === 'creator' ? 'kind-both' : 'kind-discord'), text: p.kind === 'creator' ? '🎬 Kod twórcy' : '🏷️ Kod promocyjny' }),
           el('span', { class: 'pill gold', text: p.percent != null ? '−' + p.percent + '%' : '−' + money(p.amount, cur) }),
+          p.reward ? el('span', { class: 'pill gold code-reward-pill', title: 'Młotki dla twórcy: ' + p.rewardLabel, text: '🔨 ' + (p.reward.type === 'percent' ? p.reward.value + '% kwoty' : p.reward.value + ' za zakup') }) : null,
           statePill(p.state),
         ]);
         var used = (p.maxUses ? p.uses + ' z ' + p.maxUses : String(p.uses)) + (p.uses === 1 ? ' zakup' : ' zakupów');
-        var facts = [used, p.held ? 'czeka na płatność: ' + p.held : '', p.uses ? 'zarobione ' + money(p.revenue, cur) : '', p.uses ? 'rabaty ' + money(p.given, cur) : ''].filter(Boolean).join(' · ');
+        var facts = [used, p.usesHammers ? 'w tym paczki młotków: ' + p.usesHammers : '', p.held ? 'czeka na płatność: ' + p.held : '', p.uses ? 'zarobione ' + money(p.revenue, cur) : '', p.uses ? 'rabaty ' + money(p.given, cur) : ''].filter(Boolean).join(' · ');
         var planNames = (p.plans || []).map(function (id) { var plan = k.data.plans.filter(function (x) { return x.id === id; })[0]; return plan ? plan.name : id; });
-        var rules = [p.oncePerPerson ? 'raz na osobę' : 'wiele razy na osobę', p.firstOnly ? 'tylko pierwszy zakup' : '', planNames.length ? 'plany: ' + planNames.join(', ') : 'każdy plan', p.expiresAt ? 'do ' + when(p.expiresAt) : ''].filter(Boolean).join(' · ');
+        var packNames = (p.packs || []).map(function (id) { var pack = (k.data.packs || []).filter(function (x) { return x.id === id; })[0]; return pack ? pack.hammers + ' 🔨' : id; });
+        var scope = [p.plus !== false ? 'Hammer+: ' + (planNames.length ? planNames.join(', ') : 'każdy plan') : '', p.hammers ? 'młotki: ' + (packNames.length ? packNames.join(', ') : 'każda paczka') : ''].filter(Boolean).join(' · ');
+        var rules = [p.oncePerPerson ? 'raz na osobę' : 'wiele razy na osobę', p.firstOnly ? 'tylko pierwszy zakup' : '', scope, p.expiresAt ? 'do ' + when(p.expiresAt) : ''].filter(Boolean).join(' · ');
         var actions = [el('button', { class: 'btn small', type: 'button', text: 'Kopiuj link', title: shareLink(p.code), onclick: function () { copy(shareLink(p.code), 'Skopiowano link – kod wpisze się sam w okienku zakupu.'); } })];
         if (can) {
           actions.push(el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { promoEdit(p); } }));
@@ -1314,6 +1385,7 @@
           p.creator ? el('div', { class: 'small code-creator', text: '🎬 ' + p.creator.name + (p.creator.discordId ? ' · Discord: ' + (p.creator.discordName ? '@' + p.creator.discordName : 'ID ' + p.creator.discordId) : ' · bez konta Discord') }) : null,
           p.creator && p.creator.links && p.creator.links.length ? el('div', { class: 'code-creator-links' }, p.creator.links.map(function (l) { return el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', class: 'creator-label st-' + l.platform, text: l.label }); })) : null,
           p.creator && p.creator.discordId ? el('div', { class: 'code-told ' + (p.creator.told ? (p.creator.told.ok ? 'ok' : 'bad') : ''), text: p.creator.told ? (p.creator.told.ok ? '📩 Szczegóły wysłane na priv ' + when(p.creator.told.at) : '⚠️ Wiadomość nie doszła (' + when(p.creator.told.at) + ') – pewnie ma zamknięte DM albo wyszedł z serwera') : 'Szczegóły jeszcze nie wysłane' }) : null,
+          p.reward ? el('div', { class: 'small code-reward', text: '🔨 Twórca dostaje: ' + p.rewardLabel + (p.creator && p.creator.nick ? ' · konto Minecraft: ' + p.creator.nick : '') + (p.rewarded ? ' · do tej pory ' + hammersText(p.rewarded) : '') }) : null,
           el('div', { class: 'small', text: facts }),
           el('div', { class: 'muted small', text: rules + (p.note ? ' · ' + p.note : '') }),
           el('div', { class: 'row' }, actions),
@@ -1324,12 +1396,14 @@
       var buys = list.reduce(function (s, p) { return s + p.uses; }, 0);
       var totals = $('promo-totals');
       totals.textContent = '';
-      [[String(buys), 'zakupów z kodem'], [money(list.reduce(function (s, p) { return s + p.revenue; }, 0), cur), 'zarobione z kodami'], [money(list.reduce(function (s, p) { return s + p.given; }, 0), cur), 'oddane w rabatach'], [String(list.filter(function (p) { return p.kind === 'creator'; }).length), 'kodów twórców']].forEach(function (s) {
+      [[String(buys), 'zakupów z kodem'], [money(list.reduce(function (s, p) { return s + p.revenue; }, 0), cur), 'zarobione z kodami'], [money(list.reduce(function (s, p) { return s + p.given; }, 0), cur), 'oddane w rabatach'], [String(list.filter(function (p) { return p.kind === 'creator'; }).length), 'kodów twórców'], [String(list.reduce(function (s, p) { return s + (p.rewarded || 0); }, 0)) + ' 🔨', 'młotków dla twórców']].forEach(function (s) {
         totals.appendChild(el('div', { class: 'stat' }, [el('b', { text: s[0] }), el('span', { text: s[1] })]));
       });
       totals.hidden = !list.length;
     }
     ['promo-kind'].forEach(function (name) { document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.addEventListener('change', promoBlocks); }); });
+    ['promo-on-plus', 'promo-on-hammers', 'promo-plans', 'promo-packs'].forEach(function (id) { $(id).addEventListener('change', promoScope); });
+    ['promo-reward-type', 'promo-reward-value', 'promo-value'].forEach(function (id) { $(id).addEventListener('input', promoReward); });
     $('promo-code').addEventListener('input', function () { var c = codeOnly($('promo-code').value); if (c !== $('promo-code').value) $('promo-code').value = c; });
     $('promo-random').addEventListener('click', function () {
       var name = codeOnly($('promo-creator-name').value).replace(/[-_]/g, '').slice(0, 12);
@@ -1340,9 +1414,10 @@
       event.preventDefault();
       var f = {
         code: v('promo-code'), kind: promoKind(), discountType: 'percent', maxUses: num('promo-max'), expiresAt: fromInput('promo-until'),
-        plans: Array.prototype.map.call($('promo-plans').querySelectorAll('input:checked'), function (i) { return i.value; }),
+        plus: $('promo-on-plus').checked, plans: ticked('promo-plans'), hammers: $('promo-on-hammers').checked, packs: ticked('promo-packs'),
         oncePerPerson: $('promo-once').checked, firstOnly: $('promo-first').checked, note: v('promo-note'),
         creatorName: v('promo-creator-name'), creatorDiscord: k.creatorPick ? k.creatorPick.id : v('promo-creator-search').replace(/^@/, ''), creatorDiscordName: k.creatorPick ? k.creatorPick.name : '',
+        creatorNick: v('promo-creator-nick'), rewardType: $('promo-reward-type').value, rewardValue: num('promo-reward-value'),
       };
       CREATOR_PLATFORMS.forEach(function (x) { f['creator' + x[0].toUpperCase() + x.slice(1)] = v('promo-creator-' + x); });
       f.percent = num('promo-value');
@@ -1350,13 +1425,18 @@
       var wrong = !/^[A-Z0-9_-]{4,24}$/.test(f.code) ? ['Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_”. Możesz kliknąć „Losuj”.', 'promo-code']
         : f.percent === '' ? ['Wpisz rabat w procentach (1–90).', 'promo-value']
           : f.percent !== undefined && !(Number.isInteger(Number(f.percent)) && Number(f.percent) >= 1 && Number(f.percent) <= 90) ? ['Rabat w procentach: liczba całkowita od 1 do 90.', 'promo-value']
-          : f.kind === 'creator' && !f.creatorName ? ['Kod twórcy potrzebuje nazwy twórcy.', 'promo-creator-name'] : null;
+          : f.kind === 'creator' && !f.creatorName ? ['Kod twórcy potrzebuje nazwy twórcy.', 'promo-creator-name']
+            : !f.plus && !f.hammers ? ['Zaznacz, na co działa kod: Hammer+, paczki młotków albo jedno i drugie.', 'promo-on-plus']
+              : f.kind === 'creator' && f.creatorNick && !/^\w{3,16}$/.test(f.creatorNick) ? ['Nick w Minecrafcie: od 3 do 16 znaków – litery, cyfry i „_”.', 'promo-creator-nick']
+                : f.kind === 'creator' && f.rewardType !== 'none' && !(Number.isInteger(Number(f.rewardValue)) && Number(f.rewardValue) >= 1 && Number(f.rewardValue) <= (f.rewardType === 'percent' ? 100 : k.data.maxReward || 100000)) ? [f.rewardType === 'percent' ? 'Młotki dla twórcy w procentach: liczba całkowita od 1 do 100.' : 'Młotki dla twórcy za zakup: liczba całkowita od 1 do ' + (k.data.maxReward || 100000) + '.', 'promo-reward-value']
+                  : f.kind === 'creator' && f.rewardType !== 'none' && !f.creatorNick ? ['Żeby twórca dostawał młotki, wpisz jego nick z Minecrafta – tam trafiają.', 'promo-creator-nick'] : null;
       if (wrong) { say('promo-error', wrong[0]); $(wrong[1]).focus(); return; }
       say('promo-error', '');
       var editing = k.promoEditing;
       busy(event.target, editing ? api('PUT', 'codes/promos/' + encodeURIComponent(editing), f) : api('POST', 'codes/promos', f)).then(function (r) {
         var told = r.dm === true ? ' Szczegóły poszły do ' + ((r.promo.creator && r.promo.creator.name) || 'twórcy') + ' na priv.' : r.dm === false ? ' Wiadomość do twórcy nie doszła – pewnie ma zamknięte DM. Wyślij mu link sam.' : '';
-        toast((editing ? 'Zapisano kod ' + r.promo.code + '.' : 'Kod ' + r.promo.code + ' działa – kupujący wpisze go w okienku zakupu Hammer+.') + told, r.dm === false);
+        var where = r.promo.plus !== false && r.promo.hammers ? 'w okienku zakupu Hammer+ albo w launcherze (Sklep → Młotki)' : r.promo.hammers ? 'w launcherze: Sklep → Młotki' : 'w okienku zakupu Hammer+';
+        toast((editing ? 'Zapisano kod ' + r.promo.code + '.' : 'Kod ' + r.promo.code + ' działa – kupujący wpisze go ' + where + '.') + told, r.dm === false);
         promoReset();
         return loaders.kody();
       }, function (err) { say('promo-error', err.message); }).catch(oops);
@@ -1730,7 +1810,7 @@
         $('promo-owner').hidden = r.canPromo;
         Array.prototype.forEach.call($('promo-form').elements, function (input) { if (!r.canPromo) input.disabled = true; });
         if (first) { promoReset(); itemReset(); }
-        else if (!k.promoEditing) promoPlans(Array.prototype.map.call($('promo-plans').querySelectorAll('input:checked'), function (i) { return i.value; }));
+        else if (!k.promoEditing) { promoPlans(ticked('promo-plans')); promoPacks(ticked('promo-packs')); promoScope(); }
         drawPromos();
         drawItems();
       });

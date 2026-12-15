@@ -2435,14 +2435,16 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     /**
      * Sklep i młotki 🔨 (hammers.js): state() – the last answer of the website for the selected account (null before
      * the first one); refresh({ check }) asks again (check: look at Stripe for a pack just paid); buy(key) →
-     * { bought, shop }; claim() → { claimed, shop } (the daily młotki of Hammer+); checkout(pack) opens the payment page.
+     * { bought, shop }; claim() → { claimed, shop } (the daily młotki of Hammer+); promo(code) → what a creator / promo
+     * code does to the packs; checkout(pack, code?) opens the payment page.
      */
     hammers: {
       state: () => hammers.state(),
       refresh: (opts) => hammers.refresh({ check: opts?.check === true }),
       buy: (key) => hammers.buy(key),
       claim: () => hammers.claim(),
-      checkout: (pack) => hammers.checkout(pack),
+      promo: (code) => hammers.promo(code),
+      checkout: (pack, code) => hammers.checkout(pack, code),
     },
     afterSessions,
     quitWork,

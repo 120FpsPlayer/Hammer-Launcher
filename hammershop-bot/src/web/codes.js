@@ -3,20 +3,29 @@
 /**
  * „Kody” (Hammer Launcher's site) – two kinds of codes the owner makes in the admin panel (tab „Kody”) or with Hammer AI:
  *
- * 1. Kody promocyjne and kody twórców – a discount on Hammer+ bought on the website. The buyer types the code in the
- *    „Dla którego konta Minecraft?” window, the page shows the new total (POST /api/shop/plus/promo) and the payment page
- *    charges it (POST /api/shop/checkout { kind: 'plus', …, promo }). A creator code is the same thing given to one
- *    creator / streamer (a name, the Discord account picked by nick, their TikTok, Twitch, Kick and YouTube): the panel
- *    shows how many bought with it and for how much, and the bot sends the creator the code's details by DM – and a short
- *    note after each purchase (src/features/creatorCodes.js).
+ * 1. Kody promocyjne and kody twórców – a discount on Hammer+ bought on the website and on packs of młotki bought in
+ *    the launcher's „Sklep”. The buyer types the code in the „Dla którego konta Minecraft?” window (the page shows the
+ *    new total: POST /api/shop/plus/promo, charged by POST /api/shop/checkout { kind: 'plus', …, promo }) or in the
+ *    launcher's „Sklep” → „Młotki” (POST /api/launcher/shop/promo, charged by shop/checkout { pack, promo }). A creator
+ *    code is the same thing given to one creator / streamer (a name, the Discord account picked by nick, their TikTok,
+ *    Twitch, Kick and YouTube, their Minecraft account): the panel shows how many bought with it and for how much, and
+ *    the bot sends the creator the code's details by DM – and a short note after each purchase
+ *    (src/features/creatorCodes.js). A creator code may also pay its creator młotki 🔨 for every purchase made with it
+ *    (reward – src/web/shop.js rewardCreator puts them in the wallet of the creator's Minecraft account).
  *
  *    promo = { code, kind ('promo' | 'creator'), percent (1–90 – a new code is always a percentage), amount | null (a fixed
  *      discount in the smallest currency unit – only codes made before; they keep working),
- *      maxUses | null, oncePerPerson, firstOnly (only a first Hammer+ bought on the site), expiresAt (ms) | null,
- *      plans [plan ids – empty: every plan], creator { name, discordId | null, discordName | null, streams { tiktok,
- *      twitch, kick, youtube – each a channel name or null }, told { at, ok } (the last details DM) | null } | null,
+ *      maxUses | null, oncePerPerson, firstOnly (only a first purchase of that kind), expiresAt (ms) | null,
+ *      plus (works on Hammer+; missing = true), plans [plan ids – empty: every plan],
+ *      hammers (works on packs of młotki; missing = false – codes made before the shop), packs [pack ids – empty: every pack],
+ *      reward { type: 'fixed', value (młotki per purchase) } | { type: 'percent', value (1–100: that part of what the
+ *      buyer paid, one młotek for each smallest currency unit – 100 🔨 a złoty) } | null (creator codes only),
+ *      creator { name, discordId | null, discordName | null, mc | null, nick | null (the Minecraft account the reward
+ *      goes to), streams { tiktok, twitch, kick, youtube – each a channel name or null }, told { at, ok } (the last
+ *      details DM) | null } | null,
  *      note, active,
- *      uses [{ userId, orderId, at, amount (paid), discount }], createdAt, createdBy }
+ *      uses [{ userId (a Discord id, or 'mc:<uuid>' for a pack bought in the launcher), orderId, at, amount (paid),
+ *      discount, what ('plus' | 'hammers'), reward? (młotki the creator got) }], createdAt, createdBy }
  *
  *    A use is written when the order is paid (recordUse); until then an open payment page (a pending order younger than
  *    HOLD_MS) holds its code, so two buyers cannot both take its last use.
@@ -58,6 +67,9 @@ const MAX_OWNERS = 100_000;
 const HOLD_MS = 3 * 3600_000; // as long as the site still asks Stripe about an open payment page (server.js recheckPending)
 const MAX_DAYS = 36_500;
 const MAX_PRICE = 1_000_000; // młotki
+const REWARD_TYPES = ['fixed', 'percent'];
+const MAX_REWARD = 100_000; // młotki for one purchase
+const MC = /^[0-9a-f]{32}$/;
 const PICTURE_LIMIT = 256 * 1024;
 const DAY = 86_400_000;
 /** Item ids + the start of the picture's hash: a new picture is a new address, so it can be cached for good. */
@@ -136,8 +148,42 @@ function creatorStreams(body, previous = null) {
   return out;
 }
 
+/**
+ * „Młotki dla twórcy” from the panel: rewardType ('none' | 'fixed' | 'percent') and rewardValue → { type, value } | null.
+ * Nothing sent: what the code had.
+ */
+function rewardFields(body, previous) {
+  if (body.rewardType === undefined && body.rewardValue === undefined) return previous;
+  const type = body.rewardType === undefined ? previous?.type ?? 'fixed' : String(body.rewardType);
+  if (type === 'none' || type === '') return null;
+  if (!REWARD_TYPES.includes(type)) throw problem(400, 'Młotki dla twórcy: wybierz stałą liczbę za zakup albo procent zapłaconej kwoty.');
+  const value = body.rewardValue === undefined ? previous?.value : body.rewardValue === '' || body.rewardValue === null ? NaN : Number(body.rewardValue);
+  if (type === 'fixed' && !(Number.isInteger(value) && value >= 1 && value <= MAX_REWARD)) throw problem(400, `Młotki dla twórcy za jeden zakup: liczba całkowita od 1 do ${MAX_REWARD}.`);
+  if (type === 'percent' && !(Number.isInteger(value) && value >= 1 && value <= 100)) throw problem(400, 'Młotki dla twórcy w procentach zapłaconej kwoty: liczba całkowita od 1 do 100.');
+  return { type, value };
+}
+
+/**
+ * How many młotki the creator gets for one purchase paid with `paid` (the smallest currency unit). Never more than
+ * one młotek for each unit paid (100 🔨 a złoty): a reward worth more than the purchase would pay for buying from oneself.
+ */
+function rewardOf(p, paid) {
+  const r = p?.reward;
+  const amount = Number.isInteger(paid) && paid > 0 ? paid : 0;
+  if (!r || !amount) return 0;
+  const wanted = r.type === 'percent' ? Math.round((amount * r.value) / 100) : r.value;
+  return Math.max(0, Math.min(wanted, amount));
+}
+
+/** „100 🔨 za każdy zakup” / „10% zapłaconej kwoty w młotkach (10 zł = 100 🔨)” – null without a reward. */
+function rewardLabel(p) {
+  const r = p?.reward;
+  if (!r) return null;
+  return r.type === 'percent' ? `${r.value}% zapłaconej kwoty w młotkach (10 zł = ${r.value * 10} 🔨)` : `${r.value} 🔨 za każdy zakup`;
+}
+
 /** The panel's fields (or Hammer AI's card) → a clean promo, checked; Polish sentences for what is wrong. */
-function promoFields(body, { currency, plans = store.plusPlans(), existing = null } = {}) {
+function promoFields(body, { currency, plans = store.plusPlans(), packs = require('./shop').packs(), existing = null } = {}) {
   const code = normalize(body.code ?? existing?.code);
   if (!CODE.test(code)) throw problem(400, 'Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_” (np. ZIMA10).');
   if (taken(code, existing)) throw problem(409, `Kod ${code} już jest – wymyśl inny.`);
@@ -161,7 +207,16 @@ function promoFields(body, { currency, plans = store.plusPlans(), existing = nul
   if (expiresAt !== null && !(Number.isFinite(expiresAt) && expiresAt > Date.now())) throw problem(400, 'Data ważności musi być w przyszłości (albo puste – bez końca).');
   const known = new Set(plans.map((p) => p.id));
   const chosen = Array.isArray(body.plans) ? [...new Set(body.plans.map(String))].filter((id) => known.has(id)) : [];
+  // What the code works on: Hammer+ on the website (a code made before the shop works there and nowhere else) and / or
+  // packs of młotki in the launcher.
+  const flag = (value, fallback) => (value === undefined ? fallback : value === true || value === 'true' || value === 'on' || value === '1');
+  const plus = flag(body.plus, existing ? existing.plus !== false : true);
+  const hammers = flag(body.hammers, existing?.hammers === true);
+  if (!plus && !hammers) throw problem(400, 'Zaznacz, na co działa kod: Hammer+, paczki młotków albo jedno i drugie.');
+  const knownPacks = new Set(packs.map((p) => p.id));
+  const chosenPacks = Array.isArray(body.packs) ? [...new Set(body.packs.map(String))].filter((id) => knownPacks.has(id)) : existing?.packs ?? [];
   let creator = null;
+  let reward = null;
   if (kind === 'creator') {
     const name = line(body.creatorName ?? body.creator?.name, 40);
     if (!name) throw problem(400, 'Kod twórcy potrzebuje nazwy twórcy (np. jego nicku z TikToka albo YouTube).');
@@ -170,10 +225,19 @@ function promoFields(body, { currency, plans = store.plusPlans(), existing = nul
     if (discordId && !/^\d{17,20}$/.test(discordId)) throw problem(400, 'Discord twórcy: wybierz osobę z listy podpowiedzi (albo wklej ID konta – same cyfry) – albo zostaw puste.');
     const same = discordId && discordId === existing?.creator?.discordId;
     const discordName = discordId ? line(body.creatorDiscordName, 40) || (same ? existing.creator.discordName ?? null : null) : null;
-    creator = { name, discordId: discordId || null, discordName, streams: creatorStreams(body, existing?.creator?.streams), told: same ? existing.creator.told ?? null : null };
+    // The Minecraft account the reward goes to: the panel's nick is checked at Mojang before this (src/web/admin.js –
+    // creatorAccount gives creatorMc and the nick as Mojang spells it). A nick field left empty takes the account off.
+    const typed = body.creatorNick !== undefined || body.creatorMc !== undefined;
+    const mc = typed ? String(body.creatorMc ?? '').trim().toLowerCase() : existing?.creator?.mc ?? '';
+    if (typed && line(body.creatorNick, 16) && !MC.test(mc)) throw problem(400, 'Nie udało się sprawdzić nicku Minecraft twórcy – spróbuj ponownie za chwilę.');
+    if (mc && !MC.test(mc)) throw problem(400, 'Konto Minecraft twórcy: wpisz jego nick z Minecrafta.');
+    const nick = mc ? line(typed ? body.creatorNick : existing?.creator?.nick, 16) || null : null;
+    creator = { name, discordId: discordId || null, discordName, mc: mc || null, nick, streams: creatorStreams(body, existing?.creator?.streams), told: same ? existing.creator.told ?? null : null };
+    reward = rewardFields(body, existing?.reward ?? null);
+    if (reward && !creator.mc) throw problem(400, 'Żeby twórca dostawał młotki, wpisz jego nick z Minecrafta – młotki trafiają na konto Minecraft, tak jak w Sklepie launchera.');
   }
   return {
-    code, kind, percent, amount, maxUses, expiresAt, plans: chosen, creator,
+    code, kind, percent, amount, maxUses, expiresAt, plus, plans: chosen, hammers, packs: chosenPacks, reward, creator,
     oncePerPerson: body.oncePerPerson === undefined ? existing?.oncePerPerson ?? true : body.oncePerPerson !== false,
     firstOnly: body.firstOnly === undefined ? existing?.firstOnly ?? false : body.firstOnly === true,
     note: line(body.note ?? existing?.note, 140),
@@ -218,29 +282,44 @@ function heldBy(code, now = Date.now()) {
 }
 
 /**
- * The price of a Hammer+ plan with a code for this Discord account → { promo, code, discount, total, label, note? } or
- * { error } (a Polish sentence for the window). The total never goes below Stripe's smallest charge.
+ * The price of a Hammer+ plan (what: 'plus' – the buyer is a Discord account, mc: the account the Hammer+ is for) or of
+ * a pack of młotki (what: 'hammers' – the buyer is 'mc:<uuid>', the account signed in to the launcher) with a code →
+ * { promo, code, discount, total, label, note? } or { error } (a Polish sentence for the window). The total never goes
+ * below Stripe's smallest charge.
  */
-function quote(codeRaw, plan, userId, { currency, now = Date.now() } = {}) {
+function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus', mc = null } = {}) {
   const code = normalize(codeRaw);
-  if (!code) return { error: 'Wpisz kod promocyjny.' };
+  const pack = what === 'hammers';
+  if (!code) return { error: pack ? 'Wpisz kod twórcy albo kod promocyjny.' : 'Wpisz kod promocyjny.' };
   const p = findPromo(code);
   if (!p) {
-    if (itemByCode(code)) return { error: 'To kod na przedmiot, nie rabat – wpisz go w Hammer Launcherze: Skórka → „Mam kod”.' };
+    if (itemByCode(code)) return { error: pack ? 'To kod na przedmiot, nie rabat – wpisz go w zakładce Skórka → „Mam kod”.' : 'To kod na przedmiot, nie rabat – wpisz go w Hammer Launcherze: Skórka → „Mam kod”.' };
     return { error: 'Nie ma takiego kodu – sprawdź pisownię.' };
   }
   if (!p.active) return { error: 'Ten kod już nie działa.' };
   if (p.expiresAt && now > p.expiresAt) return { error: 'Ten kod wygasł.' };
-  if (p.plans?.length && !p.plans.includes(plan.id)) {
-    const names = store.plusPlans().filter((x) => p.plans.includes(x.id)).map((x) => x.name);
-    return { error: `Ten kod działa tylko na: ${names.join(', ') || 'inne plany'}.` };
+  if (pack) {
+    if (p.hammers !== true) return { error: 'Ten kod działa na Hammer+ kupowany na stronie – wpisz go tam, w okienku zakupu.' };
+    if (p.packs?.length && !p.packs.includes(plan.id)) {
+      const names = require('./shop').packs().filter((x) => p.packs.includes(x.id)).map((x) => `${x.hammers} młotków`);
+      return { error: `Ten kod działa tylko na: ${names.join(', ') || 'inne paczki'}.` };
+    }
+  } else {
+    if (p.plus === false) return { error: 'Ten kod działa na paczki młotków – wpisz go w Hammer Launcherze: Sklep → „Młotki”.' };
+    if (p.plans?.length && !p.plans.includes(plan.id)) {
+      const names = store.plusPlans().filter((x) => p.plans.includes(x.id)).map((x) => x.name);
+      return { error: `Ten kod działa tylko na: ${names.join(', ') || 'inne plany'}.` };
+    }
   }
-  if (p.creator?.discordId && p.creator.discordId === userId) return { error: 'To Twój kod twórcy – jest dla Twoich widzów, sam nie możesz go użyć.' };
+  // A creator code is for the creator's viewers: not for their own Discord account, not for their own Minecraft account.
+  const account = pack ? String(userId ?? '').replace(/^mc:/, '') : mc;
+  if ((p.creator?.discordId && p.creator.discordId === userId) || (pack && p.creator?.mc && p.creator.mc === account)) return { error: 'To Twój kod twórcy – jest dla Twoich widzów, sam nie możesz go użyć.' };
+  if (!pack && p.creator?.mc && account && p.creator.mc === account) return { error: 'Tym kodem nie kupisz Hammer+ dla konta jego twórcy – kod jest dla widzów.' };
   if (p.oncePerPerson && p.uses.some((u) => u.userId === userId)) return { error: 'Ten kod został już przez Ciebie wykorzystany.' };
   if (p.maxUses != null && p.uses.length >= p.maxUses) return { error: 'Ten kod został już wykorzystany – skończył się limit użyć.' };
   const others = heldBy(code, now).filter((h) => h.userId !== userId).length;
   if (p.maxUses != null && p.uses.length + others >= p.maxUses) return { error: 'Ostatnie użycia tego kodu czekają na płatność innych osób – spróbuj ponownie za jakiś czas.' };
-  if (p.firstOnly && store.allOrders().some((o) => o.userId === userId && o.kind === 'plus' && o.status === 'paid')) return { error: 'Ten kod działa tylko przy pierwszym zakupie Hammer+.' };
+  if (p.firstOnly && store.allOrders().some((o) => o.userId === userId && o.kind === (pack ? 'hammers' : 'plus') && o.status === 'paid')) return { error: pack ? 'Ten kod działa tylko przy pierwszym zakupie młotków.' : 'Ten kod działa tylko przy pierwszym zakupie Hammer+.' };
   const least = minimum(currency);
   let discount = p.percent != null ? Math.round((plan.price * p.percent) / 100) : Math.min(p.amount, plan.price);
   let note = null;
@@ -248,7 +327,7 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now() } = {}) {
     discount = Math.max(0, plan.price - least);
     note = `Najmniejsza płatność kartą to ${money(least, currency)} – tyle zostaje do zapłaty.`;
   }
-  if (discount <= 0) return { error: `Ten plan kosztuje już najmniej, ile da się zapłacić kartą (${money(least, currency)}) – kod nic tu nie zmieni.` };
+  if (discount <= 0) return { error: `${pack ? 'Ta paczka' : 'Ten plan'} kosztuje już najmniej, ile da się zapłacić kartą (${money(least, currency)}) – kod nic tu nie zmieni.` };
   return { promo: p, code, discount, total: plan.price - discount, label: promoLabel(p, currency), creator: p.creator?.name ?? null, ...(note && { note }) };
 }
 
@@ -256,9 +335,21 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now() } = {}) {
 function recordUse(order) {
   const p = order?.promo?.code ? findPromo(order.promo.code) : null;
   if (!p || p.uses.some((u) => u.orderId === order.id)) return null;
-  p.uses.push({ userId: order.userId, orderId: order.id, at: Date.now(), amount: order.amount, discount: order.promo.discount ?? 0 });
+  p.uses.push({ userId: order.userId, orderId: order.id, at: Date.now(), amount: order.amount, discount: order.promo.discount ?? 0, what: order.kind === 'hammers' ? 'hammers' : 'plus' });
   store.saveCodes();
   return p;
+}
+
+/**
+ * The creator's młotki for one use are in their wallet (src/web/shop.js rewardCreator): written on the use, so it is
+ * never paid twice. → the use | null (no such use, or it was rewarded already)
+ */
+function rewarded(code, orderId, hammers) {
+  const use = findPromo(code)?.uses.find((u) => u.orderId === orderId);
+  if (!use || use.reward != null) return null;
+  use.reward = hammers;
+  store.saveCodes();
+  return use;
 }
 
 /** The creator's details DM went out (ok) or did not reach them – the panel shows it under the code. → the promo | null */
@@ -277,8 +368,11 @@ function promoRow(p, now = Date.now()) {
   const state = !p.active ? 'off' : p.expiresAt && now > p.expiresAt ? 'expired' : p.maxUses != null && p.uses.length >= p.maxUses ? 'used' : 'on';
   return {
     code: p.code, kind: p.kind, percent: p.percent, amount: p.amount, maxUses: p.maxUses, oncePerPerson: p.oncePerPerson, firstOnly: p.firstOnly,
-    expiresAt: p.expiresAt, plans: p.plans, creator: p.creator ? { ...p.creator, links: require('../features/streamers').links(p.creator.streams) } : null, note: p.note, active: p.active, state,
-    uses: p.uses.length, held: heldBy(p.code, now).length, revenue, given, lastUse: p.uses.at(-1)?.at ?? null, createdAt: p.createdAt, createdBy: p.createdBy,
+    expiresAt: p.expiresAt, plus: p.plus !== false, plans: p.plans ?? [], hammers: p.hammers === true, packs: p.packs ?? [],
+    reward: p.reward ?? null, rewardLabel: rewardLabel(p), rewarded: p.uses.reduce((s, u) => s + (u.reward ?? 0), 0),
+    creator: p.creator ? { ...p.creator, mc: p.creator.mc ?? null, nick: p.creator.nick ?? null, links: require('../features/streamers').links(p.creator.streams) } : null, note: p.note, active: p.active, state,
+    uses: p.uses.length, usesPlus: p.uses.filter((u) => u.what !== 'hammers').length, usesHammers: p.uses.filter((u) => u.what === 'hammers').length,
+    held: heldBy(p.code, now).length, revenue, given, lastUse: p.uses.at(-1)?.at ?? null, createdAt: p.createdAt, createdBy: p.createdBy,
   };
 }
 
@@ -580,6 +674,7 @@ function itemRow(item, now = Date.now()) {
 module.exports = {
   CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, UNLOCK_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, heldBy, minimum, money,
+  REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,
   items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, take, unavailable, addSource, ownedBy, MAX_PRICE,
   capeUntil, cosmeticUntil, emoteUntil, pictureFile, isItemCape, itemCapeExists, currentCape, itemOfCape, publicItem, unlocked, itemRow, keyOf, capeId,
 };

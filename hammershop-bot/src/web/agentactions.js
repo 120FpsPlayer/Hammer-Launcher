@@ -128,9 +128,10 @@ const TOOLS = [
   {
     name: 'kod_rabatowy',
     description:
-      `Przygotuj kod promocyjny albo kod twórcy – rabat na Hammer+ kupowany na stronie (kupujący wpisuje go w okienku „Dla którego konta Minecraft?” i widzi nową cenę). ${CARD} ` +
+      `Przygotuj kod promocyjny albo kod twórcy – rabat na Hammer+ kupowany na stronie (kupujący wpisuje go w okienku „Dla którego konta Minecraft?” i widzi nową cenę) i / albo na paczki młotków kupowane w launcherze (Sklep → „Młotki”). ${CARD} ` +
       'Kod twórcy / streamera to ten sam rabat dla widzów jednej osoby (TikTok, Twitch, Kick, YouTube): podaj jej nazwę, a panel pokaże, ile osób kupiło z jej kodem. ' +
-      'Gdy podasz jej nick z serwera Discord, bot wyśle jej na priv szczegóły kodu i da znać o każdym zakupie. Rabat zawsze w procentach (1–90%) – stałej kwoty w złotych nie ma.',
+      'Gdy podasz jej nick z serwera Discord, bot wyśle jej na priv szczegóły kodu i da znać o każdym zakupie. Rabat zawsze w procentach (1–90%) – stałej kwoty w złotych nie ma. ' +
+      'Twórca może dostawać młotki 🔨 za każdy zakup z jego kodem: stałą liczbę (nagroda_mlotki) albo procent zapłaconej kwoty (nagroda_procent; 1 zł = 100 młotków) – wtedy potrzebny jest jego nick z Minecrafta (nick_minecraft), bo młotki trafiają na konto Minecraft.',
     strict: true,
     input_schema: object({
       rodzaj: oneOf(['promo', 'creator'], 'promo = kod promocyjny, creator = kod twórcy'),
@@ -139,6 +140,12 @@ const TOOLS = [
       limit_uzyc: int('Ile razy można go użyć łącznie (0 = bez limitu)'),
       dni_waznosci: int('Ile dni ma działać od teraz (0 = bez końca)'),
       plany: list('Id albo nazwy planów, na które działa (ze stan_panelu); [] = na każdy plan'),
+      na_hammer_plus: bool('Czy kod działa na Hammer+ kupowany na stronie (zwykle true)'),
+      na_mlotki: bool('Czy kod działa na paczki młotków kupowane w launcherze (Sklep → Młotki)'),
+      paczki: list('Paczki młotków, na które działa – liczby młotków, np. "1000", "5000"; [] = na każdą paczkę'),
+      nagroda_mlotki: int('Kod twórcy: ile młotków twórca dostaje za każdy zakup z kodem (0 = bez stałej nagrody)'),
+      nagroda_procent: int('Kod twórcy: jaki procent zapłaconej kwoty wraca do twórcy w młotkach, 1–100 (0 = nie w procentach)'),
+      nick_minecraft: str('Kod twórcy z nagrodą: nick twórcy w Minecrafcie – na to konto trafiają młotki; inaczej ""'),
       tworca: str('Przy kodzie twórcy: jego nazwa (np. nick z TikToka); inaczej ""'),
       discord_tworcy: str('Nick twórcy na serwerze Discord (albo ID konta) albo "" – bot wyśle mu szczegóły kodu na priv, a twórca nie użyje własnego kodu'),
       tiktok: str('Przy kodzie twórcy: jego TikTok (link albo @nazwa) albo ""'),
@@ -146,7 +153,7 @@ const TOOLS = [
       kick: str('Przy kodzie twórcy: jego Kick (link albo nazwa) albo ""'),
       youtube: str('Przy kodzie twórcy: jego YouTube (link albo @nazwa) albo ""'),
       raz_na_osobe: bool('Czy jedna osoba może go użyć tylko raz (zwykle true)'),
-      tylko_pierwszy_zakup: bool('Czy działa tylko przy pierwszym zakupie Hammer+'),
+      tylko_pierwszy_zakup: bool('Czy działa tylko przy pierwszym zakupie (pierwszy Hammer+ albo pierwsza paczka młotków)'),
     }),
   },
   {
@@ -234,7 +241,14 @@ function panelState(ctx) {
     aktualna_wersja: release?.version ?? null,
     wersje: store.releases().map((r) => r.version).slice(-8),
     ostatnie_aktualnosci: store.newsList().slice(0, 5).map((n) => n.title),
-    kody_rabatowe: codes.promos().slice(0, 15).map((p) => ({ kod: p.code, rodzaj: p.kind === 'creator' ? `kod twórcy (${p.creator?.name})` : 'kod promocyjny', rabat: codes.promoLabel(p, currency), stan: codes.promoRow(p).state, zakupy: p.uses.length })),
+    kody_rabatowe: codes.promos().slice(0, 15).map((p) => {
+      const row = codes.promoRow(p);
+      return {
+        kod: p.code, rodzaj: p.kind === 'creator' ? `kod twórcy (${p.creator?.name})` : 'kod promocyjny', rabat: codes.promoLabel(p, currency), stan: row.state, zakupy: p.uses.length,
+        dziala_na: [row.plus ? 'Hammer+' : null, row.hammers ? 'paczki młotków' : null].filter(Boolean).join(' i '),
+        ...(row.reward && { nagroda_tworcy: row.rewardLabel, konto_minecraft_tworcy: row.creator?.nick ?? null, mlotki_dla_tworcy_dotad: row.rewarded }),
+      };
+    }),
     przedmioty_na_kod: codes.items().slice(0, 15).map((i) => ({ kod: i.code, nazwa: i.name, rodzaj: codes.TYPE_NAMES[i.type], ma_go: i.owners.length, limit: i.maxPeople })),
     komunikat: alert ? { tekst: alert.text, poziom: alert.level } : null,
     sklep: shopState(currency),
@@ -411,14 +425,33 @@ function prepare(name, input, ctx) {
       if (!codes.CODE.test(code)) return `Kod „${code}” nie pasuje: 4–24 znaki – litery, cyfry, „-” i „_”. Zaproponuj inny.`;
       if (codes.findPromo(code) || codes.itemByCode(code)) return `Kod ${code} już jest – zaproponuj inny.`;
       const plans = (Array.isArray(input.plany) ? input.plany : []).map((x) => findPlan(x)).filter(Boolean).map((p) => p.id);
+      // What it works on, and the creator's młotki (a fixed number, or a part of what the buyer paid).
+      const onPlus = input.na_hammer_plus !== false;
+      const onHammers = input.na_mlotki === true;
+      if (!onPlus && !onHammers) return 'Kod musi na coś działać: na Hammer+ (na_hammer_plus), na paczki młotków (na_mlotki) albo na jedno i drugie.';
+      const allPacks = shop.packs();
+      const packs = (Array.isArray(input.paczki) ? input.paczki : []).map((x) => allPacks.find((p) => p.id === String(x).trim() || String(p.hammers) === String(x).replace(/\D/g, ''))).filter(Boolean).map((p) => p.id);
+      const fixed = Number.isInteger(input.nagroda_mlotki) && input.nagroda_mlotki > 0 ? input.nagroda_mlotki : 0;
+      const share = Number.isInteger(input.nagroda_procent) && input.nagroda_procent > 0 ? input.nagroda_procent : 0;
+      if (fixed && share) return 'Wybierz jedną nagrodę dla twórcy: stałą liczbę młotków (nagroda_mlotki) albo procent kwoty (nagroda_procent) – nie obie naraz.';
+      if (fixed > codes.MAX_REWARD) return `Młotki dla twórcy za jeden zakup: najwyżej ${codes.MAX_REWARD}.`;
+      if (share > 100) return 'Młotki dla twórcy w procentach zapłaconej kwoty: najwyżej 100.';
+      const rewardType = kind !== 'creator' ? 'none' : fixed ? 'fixed' : share ? 'percent' : 'none';
+      const creatorNick = kind === 'creator' ? oneLine(input.nick_minecraft, 16) : '';
+      if (rewardType !== 'none' && !/^\w{3,16}$/.test(creatorNick)) return 'Żeby twórca dostawał młotki, potrzebny jest jego nick z Minecrafta (nick_minecraft) – młotki trafiają na konto Minecraft. Zapytaj właściciela o nick.';
       const discord = oneLine(input.discord_tworcy, 40).replace(/^@/, '');
       const channels = Object.fromEntries(codes.CREATOR_PLATFORMS.map((x) => [`creator${x[0].toUpperCase()}${x.slice(1)}`, kind === 'creator' ? oneLine(input[x], 120) : '']));
       push(ctx, {
         type: 'promo', currency,
         plans: store.plusPlans().map((p) => ({ id: p.id, name: p.name })),
-        fields: { code, kind, value: percent, maxUses: input.limit_uzyc > 0 ? input.limit_uzyc : '', days: input.dni_waznosci > 0 ? Math.min(input.dni_waznosci, 3650) : '', plans, creatorName: kind === 'creator' ? creator : '', creatorDiscord: kind === 'creator' ? discord : '', ...channels, oncePerPerson: input.raz_na_osobe !== false, firstOnly: input.tylko_pierwszy_zakup === true },
+        packs: allPacks.map((p) => ({ id: p.id, hammers: p.hammers })),
+        fields: {
+          code, kind, value: percent, maxUses: input.limit_uzyc > 0 ? input.limit_uzyc : '', days: input.dni_waznosci > 0 ? Math.min(input.dni_waznosci, 3650) : '', plus: onPlus, plans, hammers: onHammers, packs,
+          creatorName: kind === 'creator' ? creator : '', creatorDiscord: kind === 'creator' ? discord : '', creatorNick, rewardType, rewardValue: rewardType === 'fixed' ? fixed : rewardType === 'percent' ? share : '',
+          ...channels, oncePerPerson: input.raz_na_osobe !== false, firstOnly: input.tylko_pierwszy_zakup === true,
+        },
       });
-      return READY(`${kind === 'creator' ? 'Kod twórcy' : 'Kod promocyjny'} ${code}: −${percent}%`);
+      return READY(`${kind === 'creator' ? 'Kod twórcy' : 'Kod promocyjny'} ${code}: −${percent}% na ${[onPlus ? 'Hammer+' : '', onHammers ? 'młotki' : ''].filter(Boolean).join(' i ')}${rewardType === 'fixed' ? `, twórca dostaje ${fixed} 🔨 za zakup` : rewardType === 'percent' ? `, twórca dostaje ${share}% kwoty w młotkach` : ''}`);
     }
 
     case 'przedmiot_na_kod': {

@@ -997,8 +997,8 @@ const panelPartners = {
 const panelCreators = {
   search: (query) => require('./creatorCodes').search(guildOf(), query),
   resolve: (value) => require('./creatorCodes').resolve(guildOf(), value),
-  details: (promo, change) => require('./creatorCodes').details(guildOf(), promo, { currency: currency(), site: env.web.publicUrl, plans: webStore.plusPlans(), change }),
-  purchase: (promo, order) => require('./creatorCodes').purchase(guildOf(), promo, order, { plans: webStore.plusPlans() }),
+  details: (promo, change) => require('./creatorCodes').details(guildOf(), promo, { currency: currency(), site: env.web.publicUrl, plans: webStore.plusPlans(), packs: require('../web/shop').packs(), change }),
+  purchase: (promo, order, reward) => require('./creatorCodes').purchase(guildOf(), promo, order, { plans: webStore.plusPlans(), reward }),
 };
 
 /**

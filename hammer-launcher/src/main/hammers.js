@@ -20,6 +20,11 @@
  * paid in the system browser (Stripe Checkout): checkout() opens it, and refresh({ check: true }) asks the website to
  * look at Stripe now. What was bought is held like an item on a code (codeitems.js), so wearing it, the game's
  * „unlocked” list and a start without a connection work the same way – buy() asks for those items again.
+ *
+ * A pack can be bought with a creator / promo code (the website's hammershop-bot/src/web/codes.js): promo(code) asks
+ * what the code does – { code, label, creator, packs [{ id, price, discount, total, text, note? }] } (only the packs the
+ * code works on) – and checkout(pack, code) pays the lower price. A creator's own reward shows in the history as
+ * `why: 'creator'`.
  */
 
 const crypto = require('node:crypto');
@@ -27,7 +32,9 @@ const crypto = require('node:crypto');
 const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', 'exclusive'];
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
 const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail'];
-const WHY = ['pack', 'daily', 'buy', 'gift', 'taken'];
+const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator'];
+const PROMO_CODE = /^[A-Z0-9_-]{4,24}$/;
+const PACK = /^p\d{1,7}$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
 const KEY = /^(?:(?:cape|wings|halo|hat|pet|trail|emote|sky)\/[a-z0-9_-]{1,32}|item\/[0-9a-f]{10})$/;
 const PICTURE = /^\/api\/launcher\/items\/([0-9a-f]{16})\.png$/;
@@ -88,7 +95,7 @@ function cleanState(raw) {
   const daily = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
   const packs = (Array.isArray(raw.packs) ? raw.packs : [])
     .slice(0, 8)
-    .map((p) => (p && /^p\d{1,7}$/.test(p.id ?? '') && int(p.hammers, 1e7) && int(p.price, 1e8) ? { id: p.id, hammers: p.hammers, price: p.price, text: text(p.text, 24) || `${(p.price / 100).toFixed(2)}`, bonus: int(p.bonus, 900) ?? 0 } : null))
+    .map((p) => (p && PACK.test(p.id ?? '') && int(p.hammers, 1e7) && int(p.price, 1e8) ? { id: p.id, hammers: p.hammers, price: p.price, text: text(p.text, 24) || `${(p.price / 100).toFixed(2)}`, bonus: int(p.bonus, 900) ?? 0 } : null))
     .filter(Boolean);
   const catalogue = raw.catalogue.slice(0, MAX_ENTRIES).map(cleanEntry).filter(Boolean);
   const dealEntry = catalogue.find((e) => e.deal && e.key === raw.deal?.key);
@@ -106,6 +113,30 @@ function cleanState(raw) {
       .map((l) => (l && Number.isInteger(l.d) && Math.abs(l.d) <= 1e9 && WHY.includes(l.why) ? { d: l.d, why: l.why, text: text(l.text, 80), at: int(l.at, 1e14) ?? 0, ...(typeof l.key === 'string' && KEY.test(l.key) && { key: l.key }) } : null))
       .filter(Boolean),
   };
+}
+
+/** A code as a person types it: spaces off, capitals – '' when it cannot be a code. */
+function cleanCode(raw) {
+  const code = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  return PROMO_CODE.test(code) ? code : '';
+}
+
+/** The website's answer about a code, checked field by field – null when it is not usable. */
+function cleanPromo(raw) {
+  const code = cleanCode(raw?.code);
+  if (!code || !Array.isArray(raw.packs)) return null;
+  const packs = raw.packs
+    .slice(0, 8)
+    .map((p) => {
+      const price = int(p?.price, 1e8);
+      const total = int(p?.total, 1e8);
+      const discount = int(p?.discount, 1e8);
+      if (!p || !PACK.test(p.id ?? '') || !price || !total || !discount || total >= price || price - discount !== total) return null;
+      return { id: p.id, price, discount, total, text: text(p.text, 24) || (total / 100).toFixed(2), ...(text(p.note, 160) && { note: text(p.note, 160) }) };
+    })
+    .filter(Boolean);
+  if (!packs.length) return null;
+  return { code, label: text(raw.label, 16), creator: text(raw.creator, 40) || null, packs };
 }
 
 /** Is this the page a pack is paid on? Only Stripe's own checkout, over https. */
@@ -207,18 +238,31 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     return { claimed: int(res?.claimed, 1e5) ?? 0, shop: await keep(a, res?.shop) };
   }
 
-  /** Opens the payment page of a pack in the system browser → { order, opened }. */
-  async function checkout(pack) {
+  /** What a creator / promo code does to the packs → { code, label, creator, packs } – the website's refusal is thrown. */
+  async function promo(codeRaw) {
     who();
-    if (typeof pack !== 'string' || !/^p\d{1,7}$/.test(pack)) throw new Error('Nie ma już takiej paczki – odśwież Sklep.');
-    const res = await call('POST', '/shop/checkout', { pack, requestId: crypto.randomUUID() });
+    const code = cleanCode(codeRaw);
+    if (!code) throw new Error('Wpisz kod – od 4 do 24 znaków: litery, cyfry, „-” i „_”.');
+    const res = await call('POST', '/shop/promo', { code });
+    const clean = cleanPromo(res?.promo);
+    if (!clean) throw new Error('Sklep odpowiedział inaczej, niż powinien – spróbuj za chwilę.');
+    return clean;
+  }
+
+  /** Opens the payment page of a pack in the system browser → { order, opened }. code: a creator / promo code. */
+  async function checkout(pack, codeRaw = '') {
+    who();
+    if (typeof pack !== 'string' || !PACK.test(pack)) throw new Error('Nie ma już takiej paczki – odśwież Sklep.');
+    const code = cleanCode(codeRaw);
+    if (codeRaw && !code) throw new Error('Wpisz kod – od 4 do 24 znaków: litery, cyfry, „-” i „_”.');
+    const res = await call('POST', '/shop/checkout', { pack, requestId: crypto.randomUUID(), ...(code && { promo: code }) });
     const url = checkoutUrl(res?.url);
     if (!url) throw new Error('Nie udało się otworzyć płatności – spróbuj za chwilę.');
     await openUrl(url);
     return { order: text(res.order, 40), opened: true };
   }
 
-  return { state, refresh, buy, claim, checkout };
+  return { state, refresh, buy, claim, promo, checkout };
 }
 
-module.exports = { createHammers, cleanState, cleanEntry, checkoutUrl, KINDS };
+module.exports = { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl, KINDS };

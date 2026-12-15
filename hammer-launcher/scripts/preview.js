@@ -339,6 +339,12 @@ function mock() {
     window.__emit('hammers:update', st);
     return st;
   };
+  // The owner of a creator code: somebody bought with it – the reward lands in the wallet's history.
+  window.__creatorReward = (code = 'HAMMERGRACZ', amount = 200) => {
+    wallet.hammers += amount;
+    wallet.history.unshift({ d: amount, why: 'creator', text: `Kod twórcy ${code}`, at: Date.now() });
+    return shopTell();
+  };
   const shopGuard = () => {
     if (window.__noAccount) throw new Error('Zaloguj się kontem Microsoft, żeby wejść do Sklepu.');
     if (window.__noShop) throw new Error('Ta funkcja zadziała, gdy strona Hammer Launchera będzie dostępna. Sprawdź internet i spróbuj ponownie.');
@@ -1154,12 +1160,23 @@ function mock() {
         wallet.history.unshift({ d: 10, why: 'daily', text: 'Codzienne młotki z Hammer+', at: Date.now() });
         return { claimed: 10, shop: shopTell() };
       },
-      checkout: async (id) => {
+      // A creator / promo code on the packs – the bot's own answers (hammershop-bot/src/web/codes.js, shop.js promoFor).
+      promo: async (code) => {
+        await wait(250);
+        shopGuard();
+        const typed = String(code).trim().toUpperCase();
+        if (typed === 'ZIMA10') throw new Error('Ten kod działa na Hammer+ kupowany na stronie – wpisz go tam, w okienku zakupu.');
+        if (typed !== 'STREAM10') throw new Error('Nie ma takiego kodu – sprawdź pisownię.');
+        window.__promoAsked = (window.__promoAsked ?? 0) + 1;
+        return { code: 'STREAM10', label: '−10%', creator: 'StreamerPL', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł' }] };
+      },
+      checkout: async (id, code) => {
         await wait(250);
         shopGuard();
         const pack = SHOP_PACKS.find((p) => p.id === id);
         if (!pack) throw new Error('Nie ma już takiej paczki – odśwież Sklep.');
         wallet.pending = { pack, looks: 0 };
+        window.__paidWith = code || '';
         return { opened: true, order: 'o-preview' };
       },
     },
@@ -1966,10 +1983,33 @@ async function main() {
   await shot('48m-sklep-mlotki');
   await fits('Sklep → Młotki');
   await small('48m2-sklep-mlotki-male-okno', () => fits('Sklep → Młotki, małe okno'));
-  // A pack: the payment opens in the browser, the launcher waits – the młotki come by themselves.
+  // A creator / promo code: a code that is not for packs says why under the field; a good one names the creator and
+  // the packs it works on show the lower price – the third pack says the code is not for it.
+  await count('.shop-code', 1);
+  await page.locator('.shop-code-form .input').fill('zima10');
+  await page.locator('.shop-code-form .btn').click();
+  await page.waitForTimeout(500);
+  await count('.shop-code-error:not([hidden])', 1);
+  await noToasts();
+  await page.locator('.shop-code').scrollIntoViewIfNeeded();
+  await shot('48m3-sklep-kod-nie-na-paczki');
+  await page.locator('.shop-code-form .input').fill('stream10');
+  if ((await page.locator('.shop-code-form .input').inputValue()) !== 'STREAM10') throw new Error('The code field must write in capitals');
+  await count('.shop-code-error:not([hidden])', 0);
+  await page.locator('.shop-code-form .btn').click();
+  await page.waitForTimeout(500);
+  await count('.shop-code.on', 1);
+  await count('.shop-pack.cut', 2);
+  await count('.shop-pack-code.none', 1);
+  await page.locator('.shop-code').scrollIntoViewIfNeeded();
+  await shot('48m4-sklep-kod-tworcy');
+  await fits('Sklep → Młotki z kodem twórcy');
+  await small('48m5-sklep-kod-tworcy-male-okno', () => fits('Sklep → Młotki z kodem twórcy, małe okno'));
+  // A pack: the payment opens in the browser, the launcher waits – the młotki come by themselves. The code goes along.
   await page.locator('.shop-pack[data-pack="p2500"] .btn').click();
   await page.waitForTimeout(500);
   await count('.modal .shop-pay', 1);
+  if ((await page.evaluate(() => window.__paidWith)) !== 'STREAM10') throw new Error('The pack must be paid with the typed code');
   await shot('48n-sklep-platnosc');
   await page.locator('.modal-foot .btn', { hasText: 'Sprawdź teraz' }).click();
   await page.waitForTimeout(500);
@@ -1978,9 +2018,19 @@ async function main() {
   await page.waitForTimeout(600);
   await count('.modal', 0);
   await count('.shop-hist-row', 4);
+  await count('.shop-code.on', 0); // the code was for that purchase – the field is back
+  await count('.shop-pack.cut', 0);
   await noToasts();
   await top();
   await shot('48o-sklep-mlotki-po-zakupie');
+  // The player has a creator code of their own and somebody bought with it: the reward is in the history.
+  await page.evaluate(() => window.__creatorReward());
+  await page.waitForTimeout(300);
+  await count('.shop-hist-row', 5);
+  await count('.shop-hist-code', 1);
+  await page.locator('.shop-hist-card').scrollIntoViewIfNeeded();
+  await shot('48o2-sklep-nagroda-za-kod-tworcy');
+  await top();
   // Now the shop-only cape (an OG edition with a number) can be bought – and worn without Hammer+.
   await page.locator('.shop-tab[data-tab="exclusive"]').click();
   await page.locator('.shop-item[data-key="item/c0ffee1234"]').click();
@@ -2342,7 +2392,7 @@ async function main() {
   await noToasts();
   await shot('62e-sklep-mlotki-odebrane');
   await page.locator('.shop-tab[data-tab="hammers"]').click();
-  await count('.shop-hist-row.in', 4);
+  await count('.shop-hist-row.in', 5);
   await page.locator('.shop-tab[data-tab="featured"]').click();
 
   await nav('Skórka');

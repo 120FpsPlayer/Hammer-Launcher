@@ -113,7 +113,9 @@
  *                         ?check=1: open card payments of the account are asked about at Stripe first.
  *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki
  *   POST shop/claim       → { claimed, shop } – the daily młotki of an active Hammer+     403 without one, 409 twice a day
- *   POST shop/checkout    { pack, requestId } → { url, order } – Stripe's page for a pack of młotki
+ *   POST shop/promo       { code } → { promo { code, label, creator, packs [{ id, price, discount, total, text }] } } –
+ *                         what the packs cost with a promo / creator code             409: the code does not work here
+ *   POST shop/checkout    { pack, requestId, promo? } → { url, order } – Stripe's page for a pack of młotki
  *
  * Bearer = a Hammer+ code (src/lib/plus.js) in "Authorization: Bearer HP1.…": its signature and expiry are checked with
  * the configured key, and the account is the Minecraft UUID inside it. Without a key those endpoints answer 503.
@@ -575,10 +577,11 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
 }
 
 // ── „Sklep”: młotki 🔨 – the wallet of the account behind the launcher's session (src/web/shop.js) ──
-const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/claim': 'POST', 'shop/checkout': 'POST' };
+const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/claim': 'POST', 'shop/promo': 'POST', 'shop/checkout': 'POST' };
 /**
  * pay: the website's side of card payments (src/web/server.js) – { ready(), currency(), checkout(who, body) → { url,
- * order }, check(mc) – asks Stripe about the account's open payments, bought(who, bought) – a line for the team's log }.
+ * order }, promo(who, code) – the packs' prices with a code, check(mc) – asks Stripe about the account's open payments,
+ * bought(who, bought) – a line for the team's log }.
  */
 async function shopRoute(route, req, res, url, method, { send, fail, limited, plusOf, pay }) {
   if (!Object.hasOwn(SHOP_ROUTES, route)) return fail(res, 404, 'Nie znaleziono');
@@ -600,6 +603,11 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
     return answer({ bought });
   }
   if (route === 'shop/claim') return answer({ claimed: shop.claim(who, { plus: plusOf(who.mc) }).amount });
+  if (route === 'shop/promo') {
+    if (limited(req, 'launcher-shop-promo', 20)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
+    const promo = pay.promo ? pay.promo(who, body.code) : shop.promoFor(body.code, who, { currency: pay.currency?.() ?? 'pln' });
+    return send(res, 200, { promo }, { 'cache-control': 'no-store' });
+  }
   if (!pay.ready?.() || !pay.checkout) return fail(res, 503, 'Płatności nie są jeszcze uruchomione. Nic nie zostało pobrane.');
   if (limited(req, 'launcher-shop-pay', 8)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
   return send(res, 200, await pay.checkout(who, body), { 'cache-control': 'no-store' });

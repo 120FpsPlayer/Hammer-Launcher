@@ -58,10 +58,13 @@
  *   GET    codes                 → „Kody” (Hammer Launcher's site – src/web/codes.js): { promos, items, plans, currency,
  *                                unlocks, emotes, canPromo }
  *   POST   codes/promos          (owner – it is money) { code, kind: 'promo' | 'creator', discountType: 'amount' | 'percent',
- *                                amount (zł) | percent, maxUses?, oncePerPerson, firstOnly, expiresAt?, plans?, creatorName?,
- *                                creatorDiscord? (an ID or a nick on the server), creatorDiscordName?, creatorTiktok?,
- *                                creatorTwitch?, creatorKick?, creatorYoutube?, note? } → { promo, dm? } – a creator code
- *                                with a Discord account: the bot DMs the creator the details (dm: delivered or not)
+ *                                amount (zł) | percent, maxUses?, oncePerPerson, firstOnly, expiresAt?, plus? (works on
+ *                                Hammer+), plans?, hammers? (works on packs of młotki), packs?, creatorName?,
+ *                                creatorDiscord? (an ID or a nick on the server), creatorDiscordName?, creatorNick? (the
+ *                                creator's Minecraft nick – checked at Mojang; their młotki go there), rewardType?
+ *                                ('none' | 'fixed' | 'percent'), rewardValue?, creatorTiktok?, creatorTwitch?,
+ *                                creatorKick?, creatorYoutube?, note? } → { promo, dm? } – a creator code with a
+ *                                Discord account: the bot DMs the creator the details (dm: delivered or not)
  *   PUT    codes/promos/<code>   (owner) the same fields, or { active } alone → { promo, dm? } (a new person or changed
  *                                terms: the creator gets the details again)     DELETE codes/promos/<code> (owner)
  *   POST   codes/promos/<code>/notify  (owner) the details DM once more → { promo, dm }
@@ -432,6 +435,8 @@ function codesJson(h, owner) {
     promos: codes.promos().map((p) => ({ ...codes.promoRow(p), createdBy: named(p.createdBy) })),
     items: codes.items().map((i) => ({ ...codes.itemRow(i), createdBy: named(i.createdBy) })),
     plans: store.plusPlans(),
+    packs: shop.packsJson(h.currency()),
+    maxReward: codes.MAX_REWARD,
     currency: h.currency(),
     minimum: codes.minimum(h.currency()),
     unlocks: codes.UNLOCKS,
@@ -450,16 +455,34 @@ function codesJson(h, owner) {
  */
 async function creatorAccount(h, body, existing) {
   const creator = body.kind === 'creator' || (body.kind === undefined && existing?.kind === 'creator');
-  const raw = String(body.creatorDiscord ?? '').trim();
-  if (!creator || !raw || (raw === existing?.creator?.discordId && !body.creatorDiscordName)) return body;
+  if (!creator) return body;
+  const out = await creatorMinecraft(h, body, existing);
+  const raw = String(out.creatorDiscord ?? '').trim();
+  if (!raw || (raw === existing?.creator?.discordId && !out.creatorDiscordName)) return out;
   const who = await h.creators.resolve(raw);
-  if (!who) return { ...body, creatorDiscord: '' };
+  if (!who) return { ...out, creatorDiscord: '' };
   if (who.error) throw problem(400, who.error);
-  return { ...body, creatorDiscord: who.id, creatorDiscordName: who.name ?? body.creatorDiscordName ?? '' };
+  return { ...out, creatorDiscord: who.id, creatorDiscordName: who.name ?? out.creatorDiscordName ?? '' };
+}
+
+/**
+ * The creator's Minecraft nick (the wallet their młotki go to) checked at Mojang: creatorNick → creatorMc and the nick
+ * as Mojang spells it. The same nick as before asks nobody; an empty field takes the account off the code.
+ */
+async function creatorMinecraft(h, body, existing) {
+  // (the account is never taken from the request itself – only from Mojang's answer about the nick)
+  const { creatorMc: _sent, ...rest } = body;
+  if (body.creatorNick === undefined) return rest;
+  const nick = line(body.creatorNick, 20);
+  if (!nick) return { ...body, creatorNick: '', creatorMc: '' };
+  const before = existing?.creator;
+  if (before?.mc && String(before.nick ?? '').toLowerCase() === nick.toLowerCase()) return { ...body, creatorNick: before.nick, creatorMc: before.mc };
+  const account = await h.plus.lookup(nick);
+  return { ...body, creatorNick: account.nick, creatorMc: account.mc };
 }
 
 /** What the creator is told about – a change here sends them the card again. */
-const promoTerms = (p) => JSON.stringify([p.code, p.percent, p.amount, p.maxUses, p.expiresAt, p.plans, p.oncePerPerson, p.firstOnly, p.active]);
+const promoTerms = (p) => JSON.stringify([p.code, p.percent, p.amount, p.maxUses, p.expiresAt, p.plans, p.oncePerPerson, p.firstOnly, p.active, p.plus !== false, p.hammers === true, p.packs ?? [], p.reward ?? null, p.creator?.mc ?? null]);
 
 /** The details DM (change: 'new' | 'changed' | 'again') → true / false, written on the code for the panel. */
 async function tellCreator(h, p, change) {
@@ -471,13 +494,17 @@ async function tellCreator(h, p, change) {
 
 const dmNote = (dm) => (dm === true ? ' · 📩 szczegóły wysłane twórcy na priv' : dm === false ? ' · ⚠️ wiadomość do twórcy nie doszła (zamknięte DM albo nie ma go na serwerze)' : '');
 
-/** „Nick (@Nick na Discordzie) · −10% na Hammer+ · limit 100 · do 31.12.2026 · TikTok, Twitch” for the log channel. */
+/** „Hammer+”, „młotki” or „Hammer+ i młotki” – what the code works on. */
+const promoThings = (p) => [p.plus !== false ? 'Hammer+' : null, p.hammers === true ? 'młotki' : null].filter(Boolean).join(' i ');
+
+/** „Nick (@Nick na Discordzie) · −10% na Hammer+ · twórca dostaje 100 🔨 za każdy zakup (konto `Nick`) · limit 100 · do 31.12.2026 · TikTok, Twitch” for the log channel. */
 function creatorLine(p, currency) {
   const c = p.creator ?? {};
   const channels = require('../features/streamers').links(c.streams).map((l) => l.label);
   return [
     `${c.name ?? '?'}${c.discordId ? ` (<@${c.discordId}>)` : ''}`,
-    `${codes.promoLabel(p, currency)} na Hammer+`,
+    `${codes.promoLabel(p, currency)} na ${promoThings(p)}`,
+    p.reward ? `twórca dostaje ${codes.rewardLabel(p)}${c.nick ? ` (konto \`${c.nick}\`)` : ''}` : null,
     p.maxUses ? `limit ${p.maxUses}` : null,
     p.expiresAt ? `do ${new Date(p.expiresAt).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' })}` : null,
     channels.length ? channels.join(', ') : null,
@@ -1073,7 +1100,7 @@ async function api(req, res, url, h) {
       if (method === 'POST' && !key) {
         const p = codes.addPromo(await creatorAccount(h, body, null), user.id, ctx);
         if (p.kind !== 'creator') {
-          await log(`🏷️ Kod promocyjny **${p.code}**: ${codes.promoLabel(p, ctx.currency)} na Hammer+${p.maxUses ? ` · limit ${p.maxUses}` : ''}`);
+          await log(`🏷️ Kod promocyjny **${p.code}**: ${codes.promoLabel(p, ctx.currency)} na ${promoThings(p)}${p.maxUses ? ` · limit ${p.maxUses}` : ''}`);
           return h.send(res, 200, { promo: codes.promoRow(p) });
         }
         const dm = await tellCreator(h, p, 'new');
