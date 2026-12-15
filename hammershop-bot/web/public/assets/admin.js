@@ -1451,6 +1451,8 @@
       $('promo-code').value = promoKind() === 'creator' && name.length >= 3 ? name : randomCode();
     });
     $('promo-cancel').addEventListener('click', function () { promoReset(); drawPromos(); });
+    // What the form complained about goes away once the person corrects the form – it is said again on the next save.
+    $('promo-form').addEventListener('input', function () { say('promo-error', ''); });
     $('promo-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var f = {

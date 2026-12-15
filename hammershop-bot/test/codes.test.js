@@ -695,6 +695,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('#promo-save').click();
       assert.match(await page.locator('#promo-error').textContent(), /wpisz jego nick z Minecrafta/);
       await page.locator('#promo-creator-nick').fill('steve');
+      assert.equal(await page.locator('#promo-error').isVisible(), false, 'the complaint goes once the form is corrected');
       assert.equal(await page.locator('#promo-packs-box').isVisible(), false, 'packs show once the code works on młotki');
       await page.locator('#promo-on-hammers').check();
       await page.locator('#promo-packs input[value="p1000"]').check();
