@@ -349,6 +349,17 @@ AI panel („Jarvis”) begins with nothing else.
   the secret; Hammer AI's „Pobierz instalator z GitHuba” brings the `.sig` along and publishing checks it with the same key
   (`hammershop-bot/src/web/releases.js` → `UPDATE_KEY`, kept equal by a test).
 
+## Put off for later – the owner's own list (15 December: „zapamiętaj je, żebyśmy je zrobili kiedyś indziej”)
+Do **not** build these until he asks; remind him of them when he asks what could come next.
+- **Zadania dnia za młotki** – three simple tasks a day in the game, a few młotki as the reward (needs limits on the
+  bot's side: the client's word alone must never mint currency).
+- **Auto-album** – the game takes a picture of important moments by itself (first diamond, a boss, a death) and puts
+  it in Galeria.
+- **Kreator skrzydeł i aureoli** – like „Kreator peleryny”: a short code every Hammer Client draws the same way. He
+  said this one will come „w późniejszych wersjach”.
+- Also open, not decided: a discount by code on single things in the Sklep that are bought with młotki (codes work on
+  Hammer+ plans and packs only).
+
 ## Rules – always
 - Work only on branch **`claude/zen-volta-dkj3ze`**; push there only; no pull requests unless asked; **no GitHub
   Releases**.
