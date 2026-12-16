@@ -2818,6 +2818,54 @@
     }).catch(function () { /* signed out or offline: the number just stays */ });
   }
 
+  // ── One control room: from every tab a way to Hammer AI, already on that subject (/agent?temat=<tab>) ──
+  /** A tab this site has (the shop's panel has no „Kody”, „Sklep”, „Partnerstwa”, „Konkursy”). */
+  function tabExists(tab) { return Boolean(tab && loaders[tab] && $('tab-' + tab)); }
+  // [what Hammer AI can do in this area, the link's words] – „Zrób to z Hammer AI” where it has a tool that prepares
+  // the change, „Zapytaj Hammer AI” where it knows the state and the change itself stays a click in this tab.
+  var AI_TAB = {
+    aktualnosci: ['Hammer AI napisze aktualność – dostaniesz kartę do poprawienia, publikuje dopiero Twoje kliknięcie.', 'Zrób to z Hammer AI'],
+    ogloszenia: ['Hammer AI przygotuje ogłoszenie na Discorda: tytuł, treść i ping – wysyłasz Ty.', 'Zrób to z Hammer AI'],
+    komunikat: ['Hammer AI ustawi albo wyłączy komunikat i zmieni motyw sezonowy.', 'Zrób to z Hammer AI'],
+    wersje: ['Hammer AI pobierze instalator z GitHuba i przygotuje publikację wersji.', 'Zrób to z Hammer AI'],
+    plus: ['Hammer AI zmieni cennik Hammer+ i wystawi kod dla gracza.', 'Zrób to z Hammer AI'],
+    kody: ['Hammer AI zrobi kod rabatowy, kod twórcy z nagrodą i przedmiot na kod.', 'Zrób to z Hammer AI'],
+    sklep: ['Hammer AI da albo zabierze młotki graczowi i powie, jak idzie Sklep. Ceny i paczki zmieniasz tutaj.', 'Zrób to z Hammer AI'],
+    serwery: ['Hammer AI doda albo usunie polecany serwer.', 'Zrób to z Hammer AI'],
+    partnerstwa: ['Hammer AI zna partnerów i streamerów. Dodajesz i zmieniasz ich tutaj – tu wgrywa się logo.', 'Zapytaj Hammer AI'],
+    spolecznosc: ['Hammer AI zna galerię i zgłoszenia graczy. Zdjęcia zatwierdzasz tutaj.', 'Zapytaj Hammer AI'],
+    konkursy: ['Hammer AI zna trwający konkurs i jego zgłoszenia. Tworzysz go i rozstrzygasz tutaj.', 'Zapytaj Hammer AI'],
+    zamowienia: ['Hammer AI policzy wpłaty z tygodnia i miesiąca.', 'Zapytaj Hammer AI'],
+    wiadomosci: ['Hammer AI powie, ile wiadomości czeka. Odpowiadasz na nie tutaj.', 'Zapytaj Hammer AI'],
+  };
+  function aiStrips() {
+    if (!hasAgent()) return;
+    Object.keys(AI_TAB).forEach(function (tab) {
+      var section = $('tab-' + tab);
+      if (!section || section.querySelector(':scope > .ai-strip')) return;
+      section.insertBefore(el('div', { class: 'ai-strip', 'data-ai': tab }, [
+        el('span', { class: 'ai-strip-mark', 'aria-hidden': 'true', text: '🤖' }),
+        el('span', { class: 'ai-strip-text', text: AI_TAB[tab][0] }),
+        el('a', { class: 'btn small', href: '/agent?temat=' + tab, text: AI_TAB[tab][1] + ' →' }),
+      ]), section.firstChild);
+    });
+  }
+  // ── What the launcher gets, and when: beside the save button of everything the launcher shows (the times are the
+  // launcher's own – src/web/connections.js LAUNCHER_REFRESH) ──
+  var NOTE_AT = { news: ['news-form'], alert: ['alert-form'], season: ['season-form'], featured: ['server-form'], releases: ['release-form'], shop: ['shop-packs-form', 'shop-gift-form', 'shop-prices-form'], contest: ['contest-form'] };
+  function launcherNotes(notes) {
+    if (!notes) return;
+    Object.keys(NOTE_AT).forEach(function (key) {
+      NOTE_AT[key].forEach(function (id) {
+        var form = notes[key] && $(id);
+        var save = form && form.querySelector('button[type="submit"]');
+        var row = save && save.closest('.row');
+        if (!row || form.querySelector('.launcher-eta')) return;
+        row.parentNode.insertBefore(el('p', { class: 'launcher-eta small', 'data-eta': key }, [el('span', { class: 'eta-dot', 'aria-hidden': 'true' }), el('span', { text: notes[key] })]), row.nextSibling);
+      });
+    });
+  }
+
   // ── Start: who is this? ──
   api('GET', 'me').then(function (r) {
     me = r;
@@ -2843,10 +2891,17 @@
     who.addEventListener('keydown', function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); signOut(); } });
     // Hammer AI (/agent) – the owner's own page on Hammer Launcher's site.
     if ($('agent-link') && r.level === 'owner') $('agent-link').hidden = false;
+    aiStrips();
+    launcherNotes(r.launcher);
     $('gate').hidden = true;
     $('panel').hidden = false;
     var wanted = location.hash.slice(1);
-    show(loaders[wanted] ? wanted : 'pulpit');
+    show(tabExists(wanted) ? wanted : 'pulpit');
+    // A link from Hammer AI („Otwórz w panelu” → /admin#kody) into a panel that is already open in this browser tab.
+    window.addEventListener('hashchange', function () {
+      var tab = location.hash.slice(1);
+      if (tabExists(tab) && tab !== current && !$('panel').hidden) show(tab);
+    });
     pollUnread();
     setInterval(pollUnread, 60000);
     watchJournal();

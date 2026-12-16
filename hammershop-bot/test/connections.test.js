@@ -450,14 +450,23 @@ function playwright() {
 const pw = playwright();
 const shots = process.env.HS_SHOTS;
 const VIEWPORTS = [{ width: 1366, height: 900 }, { width: 390, height: 844 }];
-const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const noSideScroll = (page) =>
+  page.evaluate(() => {
+    if (document.documentElement.scrollWidth <= window.innerWidth) return true;
+    // name what sticks out, so a failure says where to look
+    return [...document.querySelectorAll('body *')]
+      .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && e.getClientRects().length)
+      .slice(0, 6)
+      .map((e) => `${e.tagName.toLowerCase()}#${e.id}.${String(e.className).slice(0, 40)} → ${Math.round(e.getBoundingClientRect().right)}`)
+      .join(' | ');
+  });
 /** A signed-in browser page of the owner (or another user) that collects console errors. */
 async function openAs(browser, viewport, user = OWNER) {
   const context = await browser.newContext({ viewport });
   await context.route(/^https:\/\/cdn\.discordapp\.com\//, (route) => route.fulfill({ status: 204, body: '' }));
   const page = await context.newPage();
   const problems = [];
-  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}${process.env.HS_DEBUG ? `\n${e.stack}` : ''}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
   fakes.state.user = user;
   await page.goto(`${base}/api/shop/auth/start?next=admin`);
@@ -525,6 +534,118 @@ test('the Pulpit in a real browser: „Połączenia” with its dots, the button
     assert.deepEqual(problems, []);
     await context.close();
   } finally {
+    await browser.close();
+  }
+});
+
+// ───────────── Ways across: every tab ⇄ Hammer AI ─────────────
+
+test('ways across in a real browser: a tab → Hammer AI already on that subject, a card of Hammer AI → the right tab; the launcher note beside the save buttons', { skip: !pw && 'Playwright is not installed' }, async () => {
+  const agent = require('../src/web/agent');
+  const browser = await launch();
+  try {
+    for (const viewport of VIEWPORTS) {
+      const w = viewport.width;
+      const { context, page, problems } = await openAs(browser, viewport);
+      page.on('dialog', (d) => d.accept());
+      // ── the panel: a strip on the tab, the launcher's times beside the save buttons ──
+      await page.goto(`${base}/admin#kody`);
+      await page.locator('#tab-kody:not([hidden]) .ai-strip').waitFor();
+      const strip = page.locator('#tab-kody > .ai-strip');
+      assert.equal(await strip.locator('.ai-strip-text').textContent(), 'Hammer AI zrobi kod rabatowy, kod twórcy z nagrodą i przedmiot na kod.');
+      assert.equal(await strip.locator('a').textContent(), 'Zrób to z Hammer AI →');
+      assert.equal(await strip.locator('a').getAttribute('href'), '/agent?temat=kody');
+      assert.equal(await page.locator('#tab-partnerstwa > .ai-strip a').evaluate((a) => `${a.textContent}|${a.getAttribute('href')}`), 'Zapytaj Hammer AI →|/agent?temat=partnerstwa');
+      assert.equal(await page.locator('.tab > .ai-strip').count(), 13, 'every tab but the Pulpit (it has the Hammer AI card)');
+      assert.equal(await noSideScroll(page), true);
+      if (shots) await page.screenshot({ path: `${shots}/zakladka-kody-${w}.png` });
+      const eta = (form) => page.locator(`#${form} .launcher-eta`).textContent();
+      assert.equal(await eta('news-form'), 'Launcher zobaczy to przy następnym odświeżeniu – zwykle w ciągu 10 minut, a od razu, gdy gracz wróci do okna launchera.');
+      assert.equal(await eta('alert-form'), await eta('news-form'));
+      assert.match(await eta('season-form'), /Gra z Hammer Client dostaje motyw przy starcie\.$/);
+      assert.equal(await eta('server-form'), 'Launcher zobaczy to przy następnym odświeżeniu listy serwerów – zwykle w ciągu 5 minut.');
+      assert.match(await eta('release-form'), /^Zainstalowane launchery sprawdzają nową wersję kilka sekund po starcie i potem co 60 minut/);
+      assert.equal(await eta('contest-form'), 'Launcher zobaczy to przy następnym odświeżeniu banera konkursu – zwykle w ciągu 5 minut.');
+      for (const form of ['shop-packs-form', 'shop-gift-form', 'shop-prices-form']) assert.match(await eta(form), /^Launcher zobaczy to, gdy gracz otworzy Sklep/);
+      assert.equal(await page.locator('.launcher-eta').count(), 9);
+      // a link from elsewhere into the open panel (/admin#sklep) opens that tab
+      await page.evaluate(() => { location.hash = '#sklep'; });
+      await page.locator('#tab-sklep:not([hidden])').waitFor();
+      assert.equal(await page.locator('.tabs button[aria-selected="true"]').textContent(), 'Sklep');
+      await page.locator('#shop-gift-form .launcher-eta').scrollIntoViewIfNeeded();
+      assert.equal(await noSideScroll(page), true);
+      if (shots) await page.screenshot({ path: `${shots}/zakladka-sklep-launcher-${w}.png` });
+      await page.evaluate(() => { location.hash = '#nie-ma-takiej'; });
+      assert.equal(await page.locator('#tab-sklep').isHidden(), false, 'an unknown tab changes nothing');
+      // ── the strip leads to Hammer AI, pointed at the subject ──
+      agent.chatClear();
+      agent.chatPush([
+        { role: 'owner', text: 'Daj Notchowi 100 młotków i zrób kod LATO.' },
+        { role: 'ai', text: 'Przygotowałem dwie karty.', id: 'c0ffee000001', actions: [
+          { kind: 'panel', type: 'hammers', fields: { nick: 'Notch', amount: 100, note: 'za pomoc' } },
+          { kind: 'panel', type: 'promo', fields: { code: 'LATO' }, done: { note: 'Dodano kod LATO (−20%)', at: Date.now() } },
+        ] },
+      ]);
+      await page.goto(`${base}/admin#kody`);
+      await page.locator('#tab-kody > .ai-strip a').click();
+      await page.waitForURL(/\/agent\?temat=kody$/);
+      await page.locator('#topic:not([hidden])').waitFor();
+      assert.equal(await page.locator('#topic-title').textContent(), 'Kody');
+      assert.equal(await page.locator('#topic-can').textContent(), 'Hammer AI zrobi kod rabatowy, kod twórcy z nagrodą w młotkach i przedmiot na kod.');
+      assert.equal(await page.locator('#topic-back').getAttribute('href'), '/admin#kody');
+      assert.equal(await page.locator('#ask').inputValue(), 'Jakie kody rabatowe i kody twórców są aktywne i ile było z nich zakupów?', 'the question waits in the box – nothing was sent');
+      assert.equal(agent.chatList().length, 2, 'opening the page asks nothing');
+      // a question to finish goes into the box, with the cursor at its end
+      await page.locator('#topic-chips .chip', { hasText: 'Kod twórcy' }).click();
+      assert.equal(await page.locator('#ask').inputValue(), 'Zrób kod twórcy dla ');
+      // ── Hammer AI's cards lead back to the right tab ──
+      const cards = page.locator('#chat .draft.action');
+      await cards.first().waitFor();
+      assert.equal(await cards.nth(0).locator('a.panel-go').evaluate((a) => `${a.textContent}|${a.getAttribute('href')}`), 'albo zrób to w panelu →|/admin#sklep');
+      assert.equal(await cards.nth(1).locator('a.panel-go').evaluate((a) => `${a.textContent}|${a.getAttribute('href')}`), 'Otwórz w panelu →|/admin#kody');
+      assert.equal(await noSideScroll(page), true);
+      if (shots) await page.screenshot({ path: `${shots}/hammer-ai-temat-${w}.png` });
+      // „Zrób to” → done, and the way to see it in the panel
+      await cards.nth(0).locator('button', { hasText: 'Zrób to' }).click();
+      await cards.nth(0).locator('a.panel-go', { hasText: 'Zobacz to w panelu →' }).waitFor();
+      assert.equal(await cards.nth(0).locator('a.panel-go').getAttribute('href'), '/admin#sklep');
+      // the journal in Hammer AI: the same list, kinds with icons, links into the panel
+      await page.goto(`${base}/agent?temat=kody#panel`);
+      await page.locator('#journal li .j-kind').first().waitFor();
+      const firstLine = page.locator('#journal li').first();
+      assert.deepEqual([await firstLine.locator('.j-label').textContent(), await firstLine.locator('.src').textContent(), await firstLine.locator('a').getAttribute('href')], ['Sklep i młotki', 'Hammer AI', '/admin#sklep']);
+      assert.ok((await page.locator('#journal li .src').allTextContents()).includes('Bot'));
+      await page.locator('#journal-filter button[data-source="bot"]').click();
+      assert.deepEqual([...new Set(await page.locator('#journal li .src').allTextContents())], ['Bot']);
+      await page.locator('#journal-filter button[data-source=""]').click();
+      assert.equal(await noSideScroll(page), true);
+      if (shots) {
+        await page.locator('#journal').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${shots}/hammer-ai-dziennik-${w}.png` });
+      }
+      // „✕” puts the strip away and cleans the address; an unknown subject or markup in the address shows nothing
+      await page.locator('#topic-close').click();
+      assert.equal(await page.locator('#topic').isHidden(), true);
+      assert.equal(new URL(page.url()).search, '');
+      for (const bad of ['nie-ma', '<img src=x onerror=alert(1)>', 'kody"><b>x', '__proto__', 'constructor']) {
+        await page.goto(`${base}/agent?temat=${encodeURIComponent(bad)}`);
+        await page.locator('#chips').waitFor();
+        assert.equal(await page.locator('#topic').isHidden(), true, bad);
+        assert.equal(await page.locator('#ask').inputValue(), '', bad);
+        assert.equal(await page.locator('#topic img, #topic-chips *').count(), 0);
+      }
+      assert.deepEqual(problems, []);
+      await context.close();
+    }
+    // An admin has no Hammer AI: no strips – the launcher notes are there for everybody.
+    const { context, page, problems } = await openAs(browser, VIEWPORTS[0], ADMIN);
+    await page.goto(`${base}/admin#aktualnosci`);
+    await page.locator('#news-form .launcher-eta').waitFor();
+    assert.equal(await page.locator('.ai-strip').count(), 0);
+    assert.deepEqual(problems, []);
+    await context.close();
+  } finally {
+    agent.chatClear();
     await browser.close();
   }
 });

@@ -46,6 +46,13 @@
       <div class="notice warn small" id="ai-off" hidden></div>
       <ol class="chat" id="chat" aria-live="polite"></ol>
 
+      <!-- Opened from a tab of the admin panel (/agent?temat=kody): what Hammer AI can do there, ready questions, the way back -->
+      <div class="topic" id="topic" hidden>
+        <div class="topic-head"><span class="topic-from">Z panelu admina</span><b id="topic-title"></b><a class="small" id="topic-back" href="/admin">← wróć do panelu</a><button type="button" class="link-btn small" id="topic-close" aria-label="Zamknij podpowiedzi z panelu">✕</button></div>
+        <p class="muted small" id="topic-can"></p>
+        <div class="chips" id="topic-chips"></div>
+      </div>
+
       <div class="chips" id="chips">
         <button type="button" class="chip gold" id="chip-premiere" data-ask="Czy jesteśmy gotowi na premierę? Sprawdź listę gotowości i powiedz, czego brakuje.">🚀 Premiera</button>
         <button type="button" class="chip" data-ask="Co się dzieje w projekcie? Krótki raport.">Raport</button>

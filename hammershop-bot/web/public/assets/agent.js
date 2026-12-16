@@ -651,9 +651,16 @@
     }
     return null;
   }
+  // The way back: each kind of card belongs to a tab of the admin panel – „Otwórz w panelu” leads there (/admin#kody).
+  const PANEL_TAB = { plan: 'plus', release: 'wersje', news: 'aktualnosci', announcement: 'ogloszenia', alert: 'komunikat', grant: 'plus', hammers: 'sklep', promo: 'kody', codeitem: 'kody', featured: 'serwery', season: 'komunikat' };
+  const PANEL_TAB_NAME = { plus: 'Hammer+', wersje: 'Wersje launchera', aktualnosci: 'Aktualności', ogloszenia: 'Ogłoszenia', komunikat: 'Komunikat', sklep: 'Sklep', kody: 'Kody', serwery: 'Polecane serwery' };
+  function panelLink(a, text) {
+    const tab = PANEL_TAB[a.type];
+    return tab ? el('a', { class: 'small panel-go', href: '/admin#' + tab, title: 'Panel admina → ' + (PANEL_TAB_NAME[tab] || tab), text: text || 'Otwórz w panelu →' }) : null;
+  }
   function panelCard(a, id, index) {
     const head = el('b', { text: PANEL_TITLE[a.type] || 'Zmiana w panelu' });
-    if (a.done) return el('div', { class: 'draft action done' }, [head, el('p', { class: 'small', text: '✓ ' + a.done.note + ' · ' + fmtTime(a.done.at) })]);
+    if (a.done) return el('div', { class: 'draft action done' }, [head, el('p', { class: 'small', text: '✓ ' + a.done.note + ' · ' + fmtTime(a.done.at) }), panelLink(a)]);
     const form = panelForm(a);
     if (!form) return el('div');
     const card = el('div', { class: 'draft action pcard' });
@@ -680,6 +687,8 @@
             copyIt.addEventListener('click', () => navigator.clipboard.writeText(r.copy).then(() => toast('ok', 'Skopiowano.'), () => toast('bad', 'Zaznacz i skopiuj ręcznie.')));
             after.push(el('p', { class: 'small muted', text: r.copyHint || '' }), el('code', { class: 'code-box', text: r.copy }), el('div', { class: 'row' }, [copyIt]));
           }
+          const back = panelLink(a, 'Zobacz to w panelu →');
+          if (back) after.push(back);
           card.replaceChildren(...after);
           card.classList.add('done');
           if (id) api('POST', 'actions/done', { id, index, note: r.note }).catch(() => null);
@@ -693,7 +702,7 @@
           error.hidden = false;
         });
     });
-    card.append(head, ...form.body.filter(Boolean), error, el('div', { class: 'row' }, [go, el('span', { class: 'muted small', text: 'Możesz najpierw poprawić pola.' })]));
+    card.append(head, ...form.body.filter(Boolean), error, el('div', { class: 'row' }, [go, el('span', { class: 'muted small', text: 'Możesz najpierw poprawić pola.' }), panelLink(a, 'albo zrób to w panelu →')]));
     return card;
   }
   /* ── The bot itself: deploy a new version from GitHub, restart, roll back, the installer from GitHub Actions ── */
@@ -1439,6 +1448,62 @@
     const b = e.target.closest('[data-ask]');
     if (b) ask(b.dataset.ask);
   });
+
+  /* ── Opened from the admin panel: /agent?temat=<tab> – what Hammer AI can do in that area and ready questions.
+     Only the keys below are known (anything else in the address is ignored), the texts are ours and go on the page as
+     text – a link can never put its own words or HTML here. A question ending with „…” waits in the box to be finished;
+     a whole one is sent by the click. Nothing is ever sent just by opening the page. ── */
+  const TOPICS = {
+    pulpit: { title: 'Pulpit', can: 'Hammer AI widzi to samo, co Pulpit: liczby, usługi, połączenia i dziennik zmian.', asks: [['Raport', 'Co się dzieje w projekcie? Krótki raport.'], ['Połączenia', 'Sprawdź połączenia panelu: Discord, launcher, płatności – co wymaga mojej uwagi?']] },
+    aktualnosci: { title: 'Aktualności', can: 'Hammer AI napisze aktualność do launchera – dostaniesz kartę do poprawienia, publikuje dopiero Twoje kliknięcie.', asks: [['Napisz aktualność', 'Przygotuj aktualność do launchera o …'], ['Co już jest?', 'Jakie aktualności są teraz w launcherze?']] },
+    ogloszenia: { title: 'Ogłoszenia', can: 'Hammer AI przygotuje ogłoszenie na Discorda – kartę z tytułem, treścią i pingiem do poprawienia.', asks: [['Napisz ogłoszenie', 'Przygotuj ogłoszenie na Discorda o …'], ['Ostatnie ogłoszenie', 'Jakie było ostatnie ogłoszenie na Discordzie?']] },
+    komunikat: { title: 'Komunikat', can: 'Hammer AI ustawi albo wyłączy komunikat w launcherze i zmieni motyw sezonowy.', asks: [['Co jest teraz?', 'Jaki komunikat i jaki motyw sezonowy są teraz w launcherze?'], ['Ustaw komunikat', 'Ustaw komunikat w launcherze: …'], ['Wyłącz komunikat', 'Wyłącz komunikat w launcherze.']] },
+    wersje: { title: 'Wersje launchera', can: 'Hammer AI pobierze instalator z GitHuba i przygotuje publikację wersji – publikujesz Ty, jednym kliknięciem.', asks: [['Czy coś czeka?', 'Czy na serwerze czeka instalator do publikacji? Jeśli tak, przygotuj publikację.'], ['Jaka wersja jest u graczy?', 'Jaka wersja launchera jest teraz opublikowana i ile osób ma starszą?']] },
+    plus: { title: 'Hammer+', can: 'Hammer AI zmieni cennik Hammer+ i wystawi kod dla gracza.', asks: [['Cennik', 'Pokaż cennik Hammer+ i ile kont ma teraz aktywny Hammer+.'], ['Kod dla gracza', 'Wystaw kod Hammer+ na 30 dni dla gracza …']] },
+    kody: { title: 'Kody', can: 'Hammer AI zrobi kod rabatowy, kod twórcy z nagrodą w młotkach i przedmiot na kod.', asks: [['Jak idą kody?', 'Jakie kody rabatowe i kody twórców są aktywne i ile było z nich zakupów?'], ['Kod twórcy', 'Zrób kod twórcy dla …'], ['Przedmiot na kod', 'Zrób przedmiot na kod: …']] },
+    sklep: { title: 'Sklep', can: 'Hammer AI da albo zabierze młotki graczowi i powie, jak idzie Sklep. Ceny, paczki i okazję dnia zmieniasz w panelu.', asks: [['Jak idzie Sklep?', 'Jak idzie Sklep w launcherze: ile młotków jest w portfelach, jaka jest okazja dnia i jakie są ceny paczek?'], ['Daj młotki', 'Daj młotki graczowi …']] },
+    serwery: { title: 'Polecane serwery', can: 'Hammer AI doda albo usunie polecany serwer w launcherze.', asks: [['Lista', 'Jakie serwery są teraz polecane w launcherze?'], ['Dodaj serwer', 'Dodaj polecany serwer: …']] },
+    partnerstwa: { title: 'Partnerstwa', can: 'Hammer AI zna partnerów i streamerów (kto, od kiedy, jakie kanały). Dodajesz i zmieniasz ich w panelu – tam wgrywa się logo.', asks: [['Partnerzy i streamerzy', 'Ilu mamy partnerów i streamerów? Wypisz ich.']] },
+    spolecznosc: { title: 'Społeczność', can: 'Hammer AI zna galerię graczy i zgłoszenia. Zdjęcia zatwierdzasz w panelu.', asks: [['Co czeka?', 'Co czeka w galerii graczy i co gracze zgłaszali w ostatnich 24 godzinach?']] },
+    konkursy: { title: 'Konkursy', can: 'Hammer AI zna trwający konkurs i jego zgłoszenia. Tworzysz go i rozstrzygasz w panelu.', asks: [['Jaki konkurs trwa?', 'Jaki konkurs teraz trwa, do kiedy i ile ma zgłoszeń?']] },
+    zamowienia: { title: 'Zamówienia', can: 'Hammer AI policzy wpłaty z tygodnia i miesiąca i sprawdzi, czy płatności działają.', asks: [['Wpłaty', 'Ile było wpłat w ostatnich 7 i 30 dniach i czy płatności działają?']] },
+    wiadomosci: { title: 'Wiadomości', can: 'Hammer AI powie, ile wiadomości ze strony czeka. Odpowiadasz na nie w panelu.', asks: [['Ile czeka?', 'Ile wiadomości ze strony czeka na odpowiedź?']] },
+    platnosci: { title: 'Płatności', tab: 'pulpit', can: 'Hammer AI sprawdzi, co z płatnościami, i powie krok po kroku, co ustawić. Kluczy nie widzi i nie zmienia – wpisujesz je sam w pliku .env.', asks: [['Co jest nie tak?', 'Sprawdź połączenia panelu i powiedz krok po kroku, co mam ustawić, żeby płatności kartą działały.']] },
+  };
+  function showTopic(key) {
+    const t = Object.prototype.hasOwnProperty.call(TOPICS, key) ? TOPICS[key] : null; // (only our own keys – never „constructor” or the like)
+    if (!t || !$('topic')) return;
+    $('topic-title').textContent = t.title;
+    $('topic-can').textContent = t.can;
+    $('topic-back').href = '/admin#' + (t.tab || key);
+    $('topic-chips').replaceChildren(
+      ...t.asks.map(([label, question]) => {
+        const open = /…$/.test(question); // to be finished by the owner
+        return el('button', {
+          type: 'button',
+          class: 'chip gold',
+          text: label + (open ? ' …' : ''),
+          title: question,
+          onclick: () => {
+            if (!open) return ask(question);
+            const box = $('ask');
+            box.value = question.replace(/…$/, '');
+            box.focus();
+            box.setSelectionRange(box.value.length, box.value.length);
+          },
+        });
+      }),
+    );
+    $('topic').hidden = false;
+    // the first whole question waits in the box – one Enter sends it
+    const first = t.asks.find(([, q]) => !/…$/.test(q));
+    if (first && !$('ask').value) $('ask').value = first[1];
+  }
+  if ($('topic-close')) $('topic-close').addEventListener('click', () => {
+    $('topic').hidden = true;
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* fine */ }
+  });
+  showTopic(String(new URLSearchParams(location.search).get('temat') || '').slice(0, 24));
   $('mic').addEventListener('click', listen);
   $('voice').addEventListener('click', () => {
     setVoice(!voiceOn);
