@@ -41,7 +41,7 @@
   "build": {
     "appId": "pl.hammershop.launcher",
     "productName": "Hammer Launcher",
-    "copyright": "© 2026 120FpsPlayer · hammerclient.com",
+    "copyright": "© 2026 Hammer Client · hammerclient.com",
     "directories": {
       "output": "dist",
       "buildResources": "build"
