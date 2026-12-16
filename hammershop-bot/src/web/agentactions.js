@@ -239,6 +239,8 @@ function panelState(ctx) {
   const alert = store.getAlert?.();
   return {
     waluta: String(currency).toUpperCase(),
+    // (the newer areas – connections, partners and streamers, contests, featured servers, the season, orders: src/web/agentmore.js)
+    ...require('./agentmore').state(ctx),
     plany_hammer_plus: store.plusPlans().map((p) => ({ id: p.id, nazwa: p.name, dni: p.days, cena: p.price / 100 })),
     instalatory_do_publikacji: waitingInstallers().map((f) => f.name),
     aktualna_wersja: release?.version ?? null,
@@ -360,7 +362,7 @@ const READY = (what) => `Karta „${what}” jest pod Twoją odpowiedzią. Napis
 function prepare(name, input, ctx) {
   switch (name) {
     case 'stan_panelu':
-      return JSON.stringify(panelState(ctx)).slice(0, 6000);
+      return require('./agentmore').fit(panelState(ctx)); // whole JSON however long the lists are
 
     case 'plan_hammer_plus': {
       const currency = ctx.currency();

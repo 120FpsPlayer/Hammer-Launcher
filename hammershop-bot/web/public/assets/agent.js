@@ -382,9 +382,65 @@
     node.value = value;
     return node;
   }
+  /* ── More cards of the panel (src/web/agentmore.js): a featured server added / removed, the season theme ── */
+  PANEL_TITLE.featured = '⭐ Polecany serwer w launcherze';
+  PANEL_TITLE.season = '🎄 Motyw sezonowy';
+  /** „Launcher pokaże to w ciągu N minut” under a card – N is the launcher's own refresh time, sent with the card. */
+  const launcherSoon = (minutes, what) => (Number(minutes) > 0 ? el('p', { class: 'small muted card-eta', text: 'Launcher ' + what + ' przy następnym odświeżeniu – zwykle w ciągu ' + Number(minutes) + ' minut.' }) : null);
+  function moreForm(a) {
+    const f = a.fields || {};
+    if (a.type === 'featured' && a.op === 'remove') {
+      return {
+        body: [
+          el('p', { class: 'small', text: 'Z listy „Polecane serwery” w launcherze zniknie: ' + f.name + ' (' + f.address + ').' }),
+          f.partner ? el('p', { class: 'small muted', text: 'To serwer partnera albo streamera – jego karta i kanał na Discordzie zostają (Panel admina → Partnerstwa).' }) : null,
+          launcherSoon(a.refresh, 'przestanie go pokazywać'),
+        ],
+        summary: () => 'Zdjąć serwer ' + f.name + ' z polecanych w launcherze?',
+        run: () => adminApi('DELETE', 'featured/' + encodeURIComponent(f.id)).then(() => ({ note: 'Serwer ' + f.name + ' zdjęty z polecanych' })),
+      };
+    }
+    if (a.type === 'featured') {
+      const name = input('text', f.name, { maxlength: '40' });
+      const address = input('text', f.address, { maxlength: '100', autocomplete: 'off', spellcheck: 'false', placeholder: 'mc.example.pl' });
+      const description = input('text', f.description, { maxlength: '200' });
+      const tags = input('text', f.tags, { maxlength: '120', placeholder: 'survival, pvp' });
+      const mc = input('text', f.mc, { maxlength: '12', placeholder: 'dowolna' });
+      const loaders = { '': 'dowolny' };
+      (a.loaders || []).forEach((l) => (loaders[l] = l));
+      const loader = select(loaders, f.loader || '');
+      return {
+        body: [
+          el('div', { class: 'pf-grid' }, [field('Nazwa serwera', name), field('Adres (host albo host:port)', address)]),
+          field('Opis dla graczy', description),
+          el('div', { class: 'pf-grid' }, [field('Tagi po przecinku', tags), field('Wersja Minecrafta', mc), field('Loader', loader)]),
+          launcherSoon(a.refresh, 'pokaże go'),
+        ],
+        summary: () => 'Dodać serwer ' + name.value.trim() + ' (' + address.value.trim() + ') do polecanych w launcherze?',
+        run: () =>
+          adminApi('POST', 'featured', { name: name.value, address: address.value, description: description.value, tags: tags.value, mc: mc.value.trim(), loader: loader.value }).then((r) => ({ note: 'Polecany serwer ' + r.server.name + ' (' + r.server.address + ') jest na liście launchera' })),
+      };
+    }
+    if (a.type === 'season') {
+      const labels = a.labels || {};
+      const mode = select(labels, f.mode);
+      return {
+        body: [
+          field('Motyw', mode, f.before && labels[f.before] ? 'Teraz: ' + labels[f.before] + '.' : ''),
+          el('p', { class: 'small muted', text: 'Zmienia wygląd launchera i strony, a na Discordzie ikonę i nazwę serwera.' }),
+          launcherSoon(a.refresh, 'zmieni wygląd'),
+        ],
+        summary: () => 'Ustawić motyw sezonowy: ' + (labels[mode.value] || mode.value) + '?',
+        run: () => adminApi('PUT', 'season', { mode: mode.value }).then((r) => ({ note: 'Motyw sezonowy: ' + ((r.labels || labels)[r.mode] || r.mode) })),
+      };
+    }
+    return null;
+  }
   /** → { body: [nodes], summary(), run() → Promise<{ note, extra? }> } for one kind of card. */
   function panelForm(a) {
     const f = a.fields || {};
+    const more = moreForm(a); // (featured servers, the season theme)
+    if (more) return more;
     if (a.type === 'plan') {
       if (a.op === 'remove') {
         return {
@@ -1458,11 +1514,11 @@
     aktualnosci: { title: 'Aktualności', can: 'Hammer AI napisze aktualność do launchera – dostaniesz kartę do poprawienia, publikuje dopiero Twoje kliknięcie.', asks: [['Napisz aktualność', 'Przygotuj aktualność do launchera o …'], ['Co już jest?', 'Jakie aktualności są teraz w launcherze?']] },
     ogloszenia: { title: 'Ogłoszenia', can: 'Hammer AI przygotuje ogłoszenie na Discorda – kartę z tytułem, treścią i pingiem do poprawienia.', asks: [['Napisz ogłoszenie', 'Przygotuj ogłoszenie na Discorda o …'], ['Ostatnie ogłoszenie', 'Jakie było ostatnie ogłoszenie na Discordzie?']] },
     komunikat: { title: 'Komunikat', can: 'Hammer AI ustawi albo wyłączy komunikat w launcherze i zmieni motyw sezonowy.', asks: [['Co jest teraz?', 'Jaki komunikat i jaki motyw sezonowy są teraz w launcherze?'], ['Ustaw komunikat', 'Ustaw komunikat w launcherze: …'], ['Wyłącz komunikat', 'Wyłącz komunikat w launcherze.']] },
-    wersje: { title: 'Wersje launchera', can: 'Hammer AI pobierze instalator z GitHuba i przygotuje publikację wersji – publikujesz Ty, jednym kliknięciem.', asks: [['Czy coś czeka?', 'Czy na serwerze czeka instalator do publikacji? Jeśli tak, przygotuj publikację.'], ['Jaka wersja jest u graczy?', 'Jaka wersja launchera jest teraz opublikowana i ile osób ma starszą?']] },
+    wersje: { title: 'Wersje launchera', can: 'Hammer AI pobierze instalator z GitHuba i przygotuje publikację wersji – publikujesz Ty, jednym kliknięciem.', asks: [['Czy coś czeka?', 'Czy na serwerze czeka instalator do publikacji? Jeśli tak, przygotuj publikację.'], ['Jaka wersja jest na stronie?', 'Jaka wersja launchera jest teraz opublikowana i ile było pobrań oraz uruchomień w tym tygodniu?']] },
     plus: { title: 'Hammer+', can: 'Hammer AI zmieni cennik Hammer+ i wystawi kod dla gracza.', asks: [['Cennik', 'Pokaż cennik Hammer+ i ile kont ma teraz aktywny Hammer+.'], ['Kod dla gracza', 'Wystaw kod Hammer+ na 30 dni dla gracza …']] },
     kody: { title: 'Kody', can: 'Hammer AI zrobi kod rabatowy, kod twórcy z nagrodą w młotkach i przedmiot na kod.', asks: [['Jak idą kody?', 'Jakie kody rabatowe i kody twórców są aktywne i ile było z nich zakupów?'], ['Kod twórcy', 'Zrób kod twórcy dla …'], ['Przedmiot na kod', 'Zrób przedmiot na kod: …']] },
     sklep: { title: 'Sklep', can: 'Hammer AI da albo zabierze młotki graczowi i powie, jak idzie Sklep. Ceny, paczki i okazję dnia zmieniasz w panelu.', asks: [['Jak idzie Sklep?', 'Jak idzie Sklep w launcherze: ile młotków jest w portfelach, jaka jest okazja dnia i jakie są ceny paczek?'], ['Daj młotki', 'Daj młotki graczowi …']] },
-    serwery: { title: 'Polecane serwery', can: 'Hammer AI doda albo usunie polecany serwer w launcherze.', asks: [['Lista', 'Jakie serwery są teraz polecane w launcherze?'], ['Dodaj serwer', 'Dodaj polecany serwer: …']] },
+    serwery: { title: 'Polecane serwery', can: 'Hammer AI doda albo zdejmie polecany serwer w launcherze – dostaniesz kartę do poprawienia.', asks: [['Lista', 'Jakie serwery są teraz polecane w launcherze?'], ['Dodaj serwer', 'Dodaj polecany serwer: …'], ['Zdejmij serwer', 'Zdejmij z polecanych serwer …']] },
     partnerstwa: { title: 'Partnerstwa', can: 'Hammer AI zna partnerów i streamerów (kto, od kiedy, jakie kanały). Dodajesz i zmieniasz ich w panelu – tam wgrywa się logo.', asks: [['Partnerzy i streamerzy', 'Ilu mamy partnerów i streamerów? Wypisz ich.']] },
     spolecznosc: { title: 'Społeczność', can: 'Hammer AI zna galerię graczy i zgłoszenia. Zdjęcia zatwierdzasz w panelu.', asks: [['Co czeka?', 'Co czeka w galerii graczy i co gracze zgłaszali w ostatnich 24 godzinach?']] },
     konkursy: { title: 'Konkursy', can: 'Hammer AI zna trwający konkurs i jego zgłoszenia. Tworzysz go i rozstrzygasz w panelu.', asks: [['Jaki konkurs trwa?', 'Jaki konkurs teraz trwa, do kiedy i ile ma zgłoszeń?']] },

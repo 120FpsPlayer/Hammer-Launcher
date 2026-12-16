@@ -407,3 +407,7 @@ textarea:focus { outline: none; border-color: #ffa94d99; box-shadow: 0 0 0 3px #
 @media (max-width: 560px) {
   .tt-when-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* „Launcher pokaże to w ciągu N minut” under a card of Hammer AI (the launcher's own refresh time) */
+.card-eta { display: flex; align-items: baseline; gap: 7px; margin-top: 2px; }
+.card-eta::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #ffb454; box-shadow: 0 0 0 3px #ffa94d26, 0 0 10px #ffa94d80; transform: translateY(-1px); }

@@ -649,3 +649,204 @@ test('ways across in a real browser: a tab → Hammer AI already on that subject
     await browser.close();
   }
 });
+
+// ───────────── Hammer AI knows the whole panel (src/web/agentmore.js) ─────────────
+
+test('a long answer of stan_panelu stays whole JSON: the longest lists are shortened and named, nothing is cut mid-text', () => {
+  const more = require('../src/web/agentmore');
+  const small = { a: 1, lista: ['x', 'y'] };
+  assert.equal(more.fit(small), JSON.stringify(small), 'what fits goes out untouched');
+  const big = {
+    waluta: 'PLN',
+    kody_rabatowe: Array.from({ length: 40 }, (_, i) => ({ kod: `KOD${i}`, rabat: '−10%', opis: 'x'.repeat(120) })),
+    partnerstwa: { partnerzy: 30, lista: Array.from({ length: 30 }, (_, i) => ({ nazwa: `Partner ${i}`, opis: 'y'.repeat(90) })) },
+    gdzie_kliknac: more.WHERE,
+  };
+  assert.ok(JSON.stringify(big).length > 9000);
+  const text = more.fit(big);
+  assert.ok(text.length <= more.LIMIT, `fits (${text.length})`);
+  const back = JSON.parse(text); // (the old answer was sliced at 6000 characters – broken JSON)
+  assert.equal(back.waluta, 'PLN');
+  assert.deepEqual(back.gdzie_kliknac, more.WHERE, 'what is not a list is never shortened');
+  assert.ok(back.kody_rabatowe.length >= 1 && back.kody_rabatowe.length < 40);
+  assert.deepEqual(back.kody_rabatowe[0], big.kody_rabatowe[0], 'the first entries stay as they were');
+  assert.equal(back.skrocone.jak_zobaczyc_calosc, 'dzial_panelu z nazwą działu');
+  assert.equal(back.skrocone.listy.kody_rabatowe, `${back.kody_rabatowe.length} z 40`);
+  assert.equal(back.skrocone.listy['partnerstwa.lista'], `${back.partnerstwa.lista.length} z 30`);
+  assert.equal(big.kody_rabatowe.length, 40, 'the caller\'s own object is not touched');
+  // nothing to shorten: a short, whole answer that says what to ask for instead
+  const flat = JSON.parse(more.fit({ a: 'z'.repeat(9000), b: 1 }));
+  assert.deepEqual(flat.dzialy, ['a', 'b']);
+});
+
+test('Hammer AI knows the whole panel: connections, partners and streamers, contests, featured servers, the season and orders in stan_panelu; one area in full; cards for a featured server and the season – the launcher gets them at once', async () => {
+  const ai = require('../src/features/ai/client');
+  const agent = require('../src/web/agent');
+  const agentPanel = require('../src/web/agentpanel');
+  const more = require('../src/web/agentmore');
+  const partnersLib = require('../src/features/partners');
+  agent.chatClear();
+  // In the panel: a streamer of their own and a partner with a Minecraft server (it goes to the featured list by itself).
+  ok(await admin('POST', 'partners', { body: { name: 'Streamik', kind: 'streamer', description: 'Streamuje survival i budowanie – wieczorami, prawie codziennie.', twitch: 'https://twitch.tv/Streamik' } }));
+  ok(await admin('POST', 'partners', { body: { name: 'Blokowo', kind: 'minecraft', description: 'Skyblock z ekonomią i działkami.', address: 'Play.Blokowo.pl', mc: '1.21.4', loader: 'fabric', tags: 'skyblock' } }));
+  try {
+    assert.deepEqual(agentPanel.TOOLS.map((t) => t.name).slice(-3), ['dzial_panelu', 'polecany_serwer', 'motyw_sezonowy']);
+    for (const t of more.TOOLS) {
+      assert.equal(t.strict, true);
+      assert.deepEqual(t.input_schema.required, Object.keys(t.input_schema.properties), `${t.name}: a strict schema names every field`);
+    }
+    const asked = [];
+    const replies = [
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'a1', name: 'stan_panelu', input: {} }, { type: 'tool_use', id: 'a2', name: 'dzial_panelu', input: { dzial: 'partnerstwa' } }, { type: 'tool_use', id: 'a3', name: 'dzial_panelu', input: { dzial: '__proto__' } }] },
+      {
+        stop_reason: 'tool_use',
+        content: [
+          { type: 'tool_use', id: 'a4', name: 'polecany_serwer', input: { operacja: 'dodaj', nazwa: 'Hammer SMP', adres: 'Play.HammerSMP.pl:25566', opis: 'Survival bez gryfów.', tagi: 'survival, SMP', wersja_minecrafta: '1.21.8', loader: 'fabric' } },
+          { type: 'tool_use', id: 'a5', name: 'motyw_sezonowy', input: { tryb: 'normal' } },
+          { type: 'tool_use', id: 'a6', name: 'polecany_serwer', input: { operacja: 'usun', nazwa: 'blokowo', adres: '', opis: '', tagi: '', wersja_minecrafta: '', loader: '' } },
+          { type: 'tool_use', id: 'a7', name: 'polecany_serwer', input: { operacja: 'dodaj', nazwa: 'Drugi', adres: 'play.blokowo.pl', opis: 'Ten sam adres.', tagi: '', wersja_minecrafta: '', loader: '' } },
+          { type: 'tool_use', id: 'a8', name: 'polecany_serwer', input: { operacja: 'dodaj', nazwa: 'Zły adres', adres: 'https://x', opis: 'Opis.', tagi: '', wersja_minecrafta: '', loader: '' } },
+          { type: 'tool_use', id: 'a9', name: 'polecany_serwer', input: { operacja: 'usun', nazwa: 'Nie ma takiego', adres: '', opis: '', tagi: '', wersja_minecrafta: '', loader: '' } },
+          { type: 'tool_use', id: 'a10', name: 'motyw_sezonowy', input: { tryb: 'auto' } },
+        ],
+      },
+      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Trzy karty czekają pod odpowiedzią.' }] },
+    ];
+    ai.setClient({ beta: { messages: { create: async (params) => (asked.push(structuredClone(params)), { model: 'fake', usage: {}, ...replies.shift() }) } } }, { provider: 'groq' });
+    const res = ok(await call('POST', '/api/agent/chat', { body: { text: 'Co słychać w panelu? Dodaj Hammer SMP do polecanych, wyłącz święta i zdejmij Blokowo.' } }));
+    assert.match(asked[0].system[0].text, /stan_panelu mówi też o połączeniach[\s\S]*dzial_panelu[\s\S]*polecany_serwer[\s\S]*motyw_sezonowy[\s\S]*gdzie_kliknac/);
+    const answers = Object.fromEntries(asked.slice(1).flatMap((a) => a.messages.at(-1).content).map((r) => [r.tool_use_id, r.content]));
+
+    // ── stan_panelu: the old areas and the newer ones, whole JSON ──
+    assert.ok(answers.a1.length <= more.LIMIT);
+    if (process.env.HS_DEBUG) console.log(answers.a1.length, answers.a1);
+    const state = JSON.parse(answers.a1);
+    for (const key of ['waluta', 'plany_hammer_plus', 'kody_rabatowe', 'sklep', 'polaczenia', 'partnerstwa', 'konkursy', 'polecane_serwery', 'motyw_sezonowy', 'ostatnie_ogloszenia', 'zamowienia', 'wiadomosci', 'galeria', 'gdzie_kliknac']) assert.ok(key in state, key);
+    assert.deepEqual(state.polaczenia.map((r) => r.co), ['Discord', 'Launcher', 'Hammer AI', 'Płatności (Stripe)'], 'the very rows of the Pulpit\'s card');
+    assert.ok(state.polaczenia.every((r) => ['działa', 'działa, ale coś czeka', 'nie działa', 'nieużywane'].includes(r.stan) && r.opis));
+    assert.deepEqual([state.partnerstwa.partnerzy, state.partnerstwa.streamerzy], [1, 1]);
+    assert.equal(state.partnerstwa.limit, `${partnersLib.MAX_PARTNERS} partnerów i ${partnersLib.MAX_STREAMERS} streamerów`);
+    const streamik = state.partnerstwa.lista.find((p) => p.nazwa === 'Streamik');
+    assert.deepEqual([streamik.rodzaj, streamik.streamy, /^#🎥┃/.test(streamik.kanal)], ['Streamer', ['Twitch'], true]);
+    const blokowo = state.partnerstwa.lista.find((p) => p.nazwa === 'Blokowo');
+    assert.deepEqual([blokowo.serwer_minecraft, blokowo.w_polecanych], ['play.blokowo.pl', true]);
+    assert.deepEqual(state.polecane_serwery.lista.map((s) => [s.nazwa, s.adres, s.tagi.includes('partner')]), [['Blokowo', 'play.blokowo.pl', true]]);
+    assert.equal(state.motyw_sezonowy.ustawienie, 'Automatycznie (1 grudnia – 6 stycznia)');
+    assert.match(state.motyw_sezonowy.teraz, /wygląd$/);
+    assert.equal(state.konkursy.ile, 0);
+    assert.equal(typeof state.zamowienia.oplacone_30_dni.ile, 'number');
+    assert.equal(state.gdzie_kliknac['partner albo streamer (dodanie, zmiana, usunięcie, logo)'], 'Panel admina → Partnerstwa');
+    assert.ok(!/giveaway/i.test(answers.a1), 'giveaways come with their own change – nothing is said about them here');
+    // never a secret: states are words
+    for (const secret of [env.stripeKey, env.token, env.web?.clientSecret, process.env.HAMMER_PLUS_PRIVATE_KEY].filter((s) => typeof s === 'string' && s.length > 5)) assert.ok(!JSON.stringify(answers).includes(secret));
+    // ── one area in full; a name that is not an area is answered with the list ──
+    const area = JSON.parse(answers.a2);
+    assert.deepEqual(Object.keys(area), ['partnerstwa']);
+    assert.deepEqual(area.partnerstwa.lista.map((p) => p.nazwa).sort(), ['Blokowo', 'Streamik']);
+    assert.match(answers.a3, /^Nie ma działu „__proto__”\. Działy: waluta, /);
+
+    // ── the cards ──
+    assert.match(answers.a4, /^Karta „Polecany serwer Hammer SMP \(play\.hammersmp\.pl:25566\)” jest pod Twoją odpowiedzią/);
+    assert.match(answers.a5, /^Karta „Motyw sezonowy: Zwykły”/);
+    assert.match(answers.a6, /^Karta „Zdejmij polecany serwer Blokowo”[\s\S]*To serwer partnera albo streamera/);
+    assert.equal(answers.a7, 'Serwer play.blokowo.pl jest już na liście polecanych jako „Blokowo”.');
+    assert.match(answers.a8, /^Podaj adres serwera jako host albo host:port/);
+    assert.match(answers.a9, /^Nie ma takiego serwera na liście polecanych\. Są: Blokowo \(play\.blokowo\.pl\)\./);
+    assert.match(answers.a10, /jest już ustawiony na „Automatycznie/);
+    const cards = res.answer.actions;
+    assert.deepEqual(cards.map((c) => [c.kind, c.type, c.op ?? null]), [['panel', 'featured', 'add'], ['panel', 'season', null], ['panel', 'featured', 'remove']]);
+    assert.deepEqual(cards[0].fields, { name: 'Hammer SMP', address: 'play.hammersmp.pl:25566', description: 'Survival bez gryfów.', tags: 'survival, smp', mc: '1.21.8', loader: 'fabric' });
+    assert.deepEqual([cards[0].refresh, cards[1].refresh], [5, 10], 'the launcher\'s own refresh times go with the cards');
+    assert.deepEqual(cards[1].fields, { mode: 'normal', before: 'auto' });
+    assert.deepEqual([cards[2].fields.name, cards[2].fields.partner], ['Blokowo', true]);
+    // Nothing changed yet – a card is a proposal.
+    assert.deepEqual(ok(await call('GET', '/api/launcher/featured', { who: null })).servers.map((s) => s.name), ['Blokowo']);
+    assert.equal(webStore.getSeason().mode, 'auto');
+
+    // ── „Zrób to”: what the page sends for each card – the panel's own API, and the launcher's API has it at once ──
+    const f = cards[0].fields;
+    ok(await admin('POST', 'featured', { body: { name: f.name, address: f.address, description: f.description, tags: f.tags, mc: f.mc, loader: f.loader } }));
+    assert.deepEqual(ok(await call('GET', '/api/launcher/featured', { who: null })).servers.map((s) => [s.name, s.address, s.mc, s.loader]), [['Blokowo', 'play.blokowo.pl', '1.21.4', 'fabric'], ['Hammer SMP', 'play.hammersmp.pl:25566', '1.21.8', 'fabric']]);
+    ok(await admin('DELETE', `featured/${encodeURIComponent(cards[2].fields.id)}`));
+    assert.deepEqual(ok(await call('GET', '/api/launcher/featured', { who: null })).servers.map((s) => s.name), ['Hammer SMP']);
+    assert.equal(ok(await admin('PUT', 'season', { body: { mode: cards[1].fields.mode } })).mode, 'normal');
+    const lines = (await journal()).map((i) => i.text).join('\n');
+    assert.match(lines, /⭐ Polecany serwer w launcherze: \*\*Hammer SMP\*\*/);
+    assert.match(lines, /⭐ Usunięto polecany serwer: \*\*Blokowo\*\*/);
+    assert.match(lines, /🎄 Motyw sezonowy: Zwykły/);
+    // an admin and a stranger have no Hammer AI
+    assert.equal((await call('POST', '/api/agent/chat', { who: 'admin', body: { text: 'stan' } })).status, 403);
+    assert.equal((await call('POST', '/api/agent/chat', { who: null, body: { text: 'stan' } })).status, 401);
+  } finally {
+    ai.setClient(null);
+    agent.chatClear();
+    ok(await admin('PUT', 'season', { body: { mode: 'auto' } }));
+    for (const s of website.panelFeatured.list()) await website.panelFeatured.remove(s.id);
+    for (const p of [...partnersLib.list(guild.id)]) await partnersLib.remove(guild, p.id);
+  }
+});
+
+test('the two more cards in a real browser: a featured server added and taken off, the season theme – fields to correct, „Zrób to”, the way to the right tab, when the launcher shows it', { skip: !pw && 'Playwright is not installed' }, async () => {
+  const agent = require('../src/web/agent');
+  const browser = await launch();
+  try {
+    for (const viewport of VIEWPORTS) {
+      const w = viewport.width;
+      const old = ok(await admin('POST', 'featured', { body: { name: `Stary ${w}`, address: `stary${w}.example.pl`, description: 'Do zdjęcia.', tags: 'survival' } })).server;
+      agent.chatClear();
+      agent.chatPush([
+        { role: 'owner', text: 'Dodaj Hammer SMP do polecanych, zdejmij stary serwer i wyłącz święta.' },
+        { role: 'ai', text: 'Trzy karty czekają – popraw pola, jeśli trzeba.', id: `c0ffee0002${w}`.slice(0, 12).padEnd(12, '0'), actions: [
+          { kind: 'panel', type: 'featured', op: 'add', refresh: 5, loaders: ['fabric', 'quilt', 'forge', 'neoforge', 'vanilla'], fields: { name: `Hammer SMP ${w}`, address: `smp${w}.example.pl:25566`, description: 'Survival bez gryfów.', tags: 'survival, smp', mc: '1.21.8', loader: 'fabric' } },
+          { kind: 'panel', type: 'featured', op: 'remove', refresh: 5, fields: { id: old.id, name: old.name, address: old.address, partner: false } },
+          { kind: 'panel', type: 'season', refresh: 10, labels: { auto: 'Automatycznie (1 grudnia – 6 stycznia)', christmas: 'Świąteczny', normal: 'Zwykły' }, fields: { mode: 'normal', before: 'auto' } },
+        ] },
+      ]);
+      const { context, page, problems } = await openAs(browser, viewport);
+      page.on('dialog', (d) => d.accept());
+      await page.goto(`${base}/agent`);
+      const cards = page.locator('#chat .draft.action');
+      await cards.nth(2).waitFor();
+      assert.deepEqual(await cards.locator('> b').allTextContents(), ['⭐ Polecany serwer w launcherze', '⭐ Polecany serwer w launcherze', '🎄 Motyw sezonowy']);
+      assert.deepEqual(await cards.locator('a.panel-go').evaluateAll((list) => list.map((a) => a.getAttribute('href'))), ['/admin#serwery', '/admin#serwery', '/admin#komunikat']);
+      assert.deepEqual(await cards.locator('.card-eta').allTextContents(), [
+        'Launcher pokaże go przy następnym odświeżeniu – zwykle w ciągu 5 minut.',
+        'Launcher przestanie go pokazywać przy następnym odświeżeniu – zwykle w ciągu 5 minut.',
+        'Launcher zmieni wygląd przy następnym odświeżeniu – zwykle w ciągu 10 minut.',
+      ]);
+      assert.equal(await cards.nth(0).locator('select').inputValue(), 'fabric');
+      assert.equal(await cards.nth(2).locator('.hint').textContent(), 'Teraz: Automatycznie (1 grudnia – 6 stycznia).');
+      assert.equal(await noSideScroll(page), true);
+      if (shots) {
+        await cards.nth(0).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${shots}/hammer-ai-karty-${w}.png` });
+      }
+      // the owner corrects a field, then „Zrób to” (the browser's question is answered „OK”)
+      await cards.nth(0).locator('input').nth(2).fill('Survival bez gryfów – popraw.');
+      await cards.nth(0).locator('button', { hasText: 'Zrób to' }).click();
+      await cards.nth(0).locator('a.panel-go', { hasText: 'Zobacz to w panelu →' }).waitFor();
+      assert.match(await cards.nth(0).textContent(), new RegExp(`✓ Polecany serwer Hammer SMP ${w} \\(smp${w}\\.example\\.pl:25566\\) jest na liście launchera`));
+      await cards.nth(1).locator('button', { hasText: 'Zrób to' }).click();
+      await cards.nth(1).locator('a.panel-go', { hasText: 'Zobacz to w panelu →' }).waitFor();
+      await cards.nth(2).locator('button', { hasText: 'Zrób to' }).click();
+      await cards.nth(2).locator('a.panel-go', { hasText: 'Zobacz to w panelu →' }).waitFor();
+      assert.match(await cards.nth(2).textContent(), /✓ Motyw sezonowy: Zwykły/);
+      // the launcher's API has all of it at once
+      const servers = ok(await call('GET', '/api/launcher/featured', { who: null })).servers;
+      assert.deepEqual(servers.filter((s) => s.name.endsWith(` ${w}`)).map((s) => [s.name, s.description]), [[`Hammer SMP ${w}`, 'Survival bez gryfów – popraw.']]);
+      assert.equal(webStore.getSeason().mode, 'normal');
+      // the way back lands on the tab, where the new server is listed
+      await cards.nth(0).locator('a.panel-go').click();
+      await page.waitForURL(/\/admin#serwery$/);
+      await page.locator('#tab-serwery:not([hidden])').waitFor();
+      await page.locator('#tab-serwery').getByText(`Hammer SMP ${w}`).first().waitFor();
+      assert.deepEqual(problems, []);
+      await context.close();
+      ok(await admin('PUT', 'season', { body: { mode: 'auto' } }));
+    }
+  } finally {
+    agent.chatClear();
+    for (const s of website.panelFeatured.list()) await website.panelFeatured.remove(s.id);
+    await browser.close();
+  }
+});
