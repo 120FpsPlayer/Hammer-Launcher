@@ -786,6 +786,20 @@ dialog input[type="text"] { min-height: 44px; border-radius: 11px; }
 .promo-total { font-size: 22px; font-weight: 900; text-align: right; background: linear-gradient(180deg, #fff4d6, #ffd166 55%, #ff9a3c); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px rgba(255, 180, 70, .35)); }
 @keyframes promo-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .promo-sum { animation: none; } }
+/* „Chcę dostać zakup od razu…”: never ticked in advance, right above the pay button – which waits for it */
+.consent { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: start; margin: 16px 0 0; padding: 13px 15px; border-radius: 14px; border: 1px solid rgba(255, 209, 102, .22); background: radial-gradient(80% 140% at 0% 0%, rgba(255, 190, 90, .1), transparent 70%), rgba(255, 255, 255, .02); cursor: pointer; transition: border-color .2s, background .2s, box-shadow .2s; }
+.consent:hover { border-color: rgba(255, 209, 102, .4); }
+.consent input { position: absolute; z-index: 1; width: 22px; height: 22px; margin: 0; left: 15px; top: 13px; opacity: 0; cursor: pointer; }
+.consent-box { pointer-events: none; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid rgba(255, 209, 102, .55); background: rgba(0, 0, 0, .25); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5); display: grid; place-items: center; transition: background .2s, border-color .2s, box-shadow .2s; }
+.consent-box::after { content: ""; width: 11px; height: 6px; margin-top: -3px; border-left: 2.5px solid #2b1c00; border-bottom: 2.5px solid #2b1c00; rotate: -45deg; opacity: 0; transition: opacity .15s; }
+.consent input:checked + .consent-box { background: var(--gold-grad); border-color: #fff0b8; box-shadow: 0 0 0 4px rgba(255, 209, 102, .14), 0 0 18px rgba(255, 190, 80, .45); }
+.consent input:checked + .consent-box::after { opacity: 1; }
+.consent input:focus-visible + .consent-box { outline: 2px solid var(--gold); outline-offset: 3px; }
+.consent:has(input:checked) { border-color: rgba(255, 209, 102, .45); background: radial-gradient(80% 140% at 0% 0%, rgba(255, 190, 90, .16), transparent 70%), rgba(255, 209, 102, .04); }
+.consent-text { font-size: 13px; line-height: 1.5; color: var(--soft); }
+.consent-text a { color: var(--gold); font-weight: 700; white-space: nowrap; }
+.consent.missing { border-color: rgba(255, 120, 100, .6); box-shadow: 0 0 0 3px rgba(255, 120, 100, .12); }
+@media (prefers-reduced-motion: reduce) { .consent, .consent-box, .consent-box::after { transition: none; } }
 .toast { left: 16px; right: 16px; width: fit-content; max-width: min(560px, calc(100% - 32px)); margin-inline: auto; transform: none; border-radius: 13px; padding: 12px 18px; background: rgba(36, 26, 19, .96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-weight: 600; font-size: 13.5px; text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, .7); animation: toast .3s var(--ease); }
 @keyframes toast { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .notice { border-radius: 11px; font-size: 13.5px; }

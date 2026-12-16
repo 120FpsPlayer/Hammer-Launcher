@@ -616,7 +616,7 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 .code-percent.own { color: #ffd166; border-color: #ffd16655; background: #ffd16612; font-weight: 700; box-shadow: 0 0 12px -8px #ffd166; }
 
 /* ── Sklep: młotki (the launcher's currency) ── */
-#shop-packs .plan-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 110px auto; }
+#shop-packs .plan-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) 150px auto; }
 .shop-pack-bonus { align-self: center; color: var(--gold, #ffd166); white-space: nowrap; }
 .shop-things { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
 .shop-things summary { cursor: pointer; font-weight: 600; }
@@ -635,6 +635,73 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 #shop-wallet { margin-top: 4px; }
 @media (max-width: 640px) {
   #shop-packs .plan-row { grid-template-columns: 1fr 1fr; }
+}
+/* The Sklep tab only shows the packs on sale – they are set in „Hammer+” */
+.shop-packs-now { display: grid; gap: 6px; margin: 12px 0 14px; }
+.shop-pack-now { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: linear-gradient(135deg, #ffd1660d, #ffffff03); }
+.shop-pack-now > b { color: #ffd166; font-variant-numeric: tabular-nums; }
+
+/* ── Hammer+ → paczki młotków, oferty i subskrypcje: everything sold for real money, lit in gold ── */
+.money-card { position: relative; border-color: #ffd16633; background: radial-gradient(70% 120% at 0% 0%, #ffd16612, #0000 60%), var(--panel-sheen), var(--card); box-shadow: var(--panel-depth), 0 0 0 1px #ffd1660d, 0 18px 40px -30px #ffd16655; }
+.money-card::before { content: ""; position: absolute; left: 18px; right: 18px; top: -1px; height: 1px; background: linear-gradient(90deg, #ffd16600, #ffd16680 50%, #ffd16600); pointer-events: none; }
+.money-card h2 { color: #fff3d6; }
+.money-card .row > h2 { margin: 0; }
+.pack-row .shop-pack-bonus { white-space: normal; font-size: 12.5px; line-height: 1.35; }
+.offer-list { display: grid; gap: 12px; margin-top: 14px; }
+.offer-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: #ffffff04; transition: border-color .15s, box-shadow .15s; }
+.offer-row:hover { border-color: #ffd16640; box-shadow: 0 10px 30px -22px #ffd166; }
+.offer-row.off { opacity: .72; }
+.offer-row-info { display: grid; gap: 6px; min-width: 0; }
+.offer-row-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.offer-row-head > b { font-size: 15.5px; overflow-wrap: anywhere; }
+.offer-row-info > .muted { overflow-wrap: anywhere; }
+.offer-row-actions { flex-wrap: wrap; gap: 8px 12px; }
+.offer-row-actions .check { margin: 0; }
+.offer-sub-actions { flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.empty-note { display: grid; gap: 4px; padding: 18px; border: 1px dashed #ffd16633; border-radius: 12px; text-align: center; }
+/* the banner – the same as the top of the launcher's Sklep */
+.offer-banner { --offer-a: #ff9a3c; --offer-b: #7c2d12; position: relative; overflow: hidden; min-height: 132px; border-radius: 13px; border: 1px solid #ffd16640; background: radial-gradient(120% 140% at 100% 0%, #ffffff26, #0000 55%), linear-gradient(120deg, var(--offer-a), var(--offer-b)); box-shadow: inset 0 1px 0 #ffffff33, 0 14px 34px -22px var(--offer-a); isolation: isolate; }
+.offer-banner.has-picture { background: var(--offer-picture) center / cover no-repeat, linear-gradient(120deg, var(--offer-a), var(--offer-b)); }
+.offer-banner::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #0b0806e6 0%, #0b0806a6 48%, #0b080600 100%); }
+.offer-banner::after { content: ""; position: absolute; inset: auto -20% -60% 40%; height: 120%; z-index: -1; background: radial-gradient(closest-side, #ffd16633, #0000); pointer-events: none; }
+.offer-banner-body { display: flex; gap: 14px; align-items: center; padding: 16px 18px; min-height: 132px; }
+.offer-icon { flex: none; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 16px; background: radial-gradient(circle at 30% 25%, #ffffff40, #ffffff0d 60%), #0000004d; border: 1px solid #ffffff33; box-shadow: 0 0 24px -6px var(--offer-a), inset 0 1px 0 #ffffff44; }
+.offer-icon-emoji { font-size: 30px; line-height: 1; filter: drop-shadow(0 2px 6px #0008); }
+.offer-icon-img { width: 46px; height: 46px; object-fit: contain; image-rendering: auto; filter: drop-shadow(0 2px 6px #0008); }
+.offer-banner-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.offer-badge { justify-self: start; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #1b1205; background: linear-gradient(180deg, #ffe08a, #ffb238); border-radius: 999px; padding: 2px 9px; box-shadow: 0 0 14px -4px #ffd166; }
+.offer-name { font-size: 19px; line-height: 1.2; color: #fff; text-shadow: 0 2px 10px #000a; overflow-wrap: anywhere; }
+.offer-line { font-size: 13px; color: #f3e6d6; text-shadow: 0 1px 6px #000c; overflow-wrap: anywhere; }
+.offer-price { margin-top: 4px; color: #ffd166; text-shadow: 0 0 14px #ffd16666, 0 1px 4px #000c; }
+.offer-price b { font-size: 18px; }
+.offer-price small { color: #f3e6d6; font-size: 12px; }
+.offer-buy { flex: none; align-self: flex-end; padding: 8px 14px; border-radius: 10px; font-weight: 800; font-size: 13px; color: #1b1205; background: linear-gradient(180deg, #ffe08a, #ffad33); box-shadow: inset 0 1px #fff8, 0 8px 22px -10px #ffb238; white-space: nowrap; }
+/* the editor */
+.offer-form { margin: 14px 0 4px; padding: 16px; border: 1px solid #ffd16633; border-radius: 14px; background: #0000002e; }
+.offer-form[hidden] { display: none; }
+.offer-edit { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.offer-fields { display: grid; gap: 12px; min-width: 0; }
+.offer-fields h3 { margin: 0; font-size: 15px; color: #fff3d6; }
+.offer-preview-box { position: sticky; top: 12px; display: grid; gap: 8px; min-width: 0; }
+.offer-things { display: grid; gap: 6px; }
+.offer-things-chosen { display: flex; flex-wrap: wrap; gap: 6px; }
+.offer-thing { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 3px 4px 3px 10px; border-radius: 999px; border: 1px solid #ffd16644; background: #ffd16612; color: #ffe7b0; max-width: 100%; overflow-wrap: anywhere; }
+.offer-thing-x { border: 0; background: #ffffff14; color: inherit; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; line-height: 1; }
+.offer-thing-x:hover { background: #ff6b6b44; }
+.offer-things .code-row > select { flex: 1 1 auto; min-width: 0; }
+.offer-colors > input[type="color"] { width: 54px; height: 38px; padding: 2px; border-radius: 9px; cursor: pointer; }
+.offer-look .code-row { flex-wrap: wrap; }
+.offer-look input[type="file"] { flex: 1 1 180px; min-width: 0; font-size: 12.5px; }
+.offer-flags { flex-wrap: wrap; gap: 8px 18px; }
+#offer-days-row[hidden] { display: none; }
+@media (max-width: 860px) {
+  .offer-row, .offer-edit { grid-template-columns: 1fr; }
+  .offer-preview-box { position: static; }
+}
+@media (max-width: 480px) {
+  .offer-banner-body { flex-wrap: wrap; padding: 14px; }
+  .offer-buy { align-self: auto; }
+  .offer-name { font-size: 17px; }
 }
 
 /* Konkursy → „Giveawaye na Discordzie” (the second block of the tab) */

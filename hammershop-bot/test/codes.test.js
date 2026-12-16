@@ -118,7 +118,7 @@ const refused = (res, status, pattern) => {
   assert.match(res.body.error, pattern);
 };
 const quote = (who, code, plan = 'p30') => call('POST', '/api/shop/plus/promo', { who, body: { code, plan } });
-const checkout = (who, nick, plan, promo) => call('POST', '/api/shop/checkout', { who, body: { kind: 'plus', plan, nick, promo, requestId: crypto.randomUUID() } });
+const checkout = (who, nick, plan, promo) => call('POST', '/api/shop/checkout', { who, body: { kind: 'plus', consent: true, plan, nick, promo, requestId: crypto.randomUUID() } });
 async function pay(who, opened) {
   const id = opened.url.split('/').pop();
   fakes.pay(id);
@@ -348,7 +348,7 @@ test('a creator code pays its creator młotki: how much and on what is set with 
   };
   const session = (nick) => ({ 'x-hammer-session': sessions.issue({ mc: MC[nick], name: nick }).session });
   const packPromo = (nick, code) => call('POST', '/api/launcher/shop/promo', { body: { code }, headers: session(nick) });
-  const packCheckout = (nick, pack, promo) => call('POST', '/api/launcher/shop/checkout', { body: { pack, promo, requestId: crypto.randomUUID() }, headers: session(nick) });
+  const packCheckout = (nick, pack, promo) => call('POST', '/api/launcher/shop/checkout', { body: { consent: true, pack, promo, requestId: crypto.randomUUID() }, headers: session(nick) });
   const walletOf = (nick) => call('GET', '/api/launcher/shop?check=1', { headers: session(nick) }).then((r) => ok(r).shop);
   const make = (body) => call('POST', '/api/admin/codes/promos', { who: OWNER, body: { kind: 'creator', percent: 10, creatorName: 'Nagroda', ...body } });
   const change = (code, body) => call('PUT', `/api/admin/codes/promos/${code}`, { who: OWNER, body: { kind: 'creator', percent: 10, creatorName: 'Nagroda', creatorDiscord: STAR.id, ...body } });
@@ -372,7 +372,7 @@ test('a creator code pays its creator młotki: how much and on what is set with 
   assert.deepEqual([p.code, p.plus, p.plans, p.hammers, p.packs, p.reward, p.rewardLabel, p.rewarded], ['MLOTKI10', true, ['p30'], true, ['p1000', 'p2500'], { type: 'fixed', value: 200 }, '200 🔨 za każdy zakup', 0]);
   assert.deepEqual([p.creator.mc, p.creator.nick, made.dm], [MC.Notch, 'Notch', true]);
   const card = said(dmsTo(STAR.id)[0]);
-  for (const bit of ['Twój kod twórcy', 'MLOTKI10', 'Twoja nagroda', '200 🔨 za każdy zakup', 'Notch', 'Sklep → „Młotki”', '1000 🔨', '2500 🔨', 'Hammer+ na 30 dni', 'hammer-plus?kod=MLOTKI10']) assert.ok(card.includes(bit), `the DM says ${bit}: ${card}`);
+  for (const bit of ['Twój kod twórcy', 'MLOTKI10', 'Twoja nagroda', '200 🔨 za każdy zakup', 'Notch', 'Sklep → „Hammer+ i młotki”', '1000 🔨', '2500 🔨', 'Hammer+ na 30 dni', 'hammer-plus?kod=MLOTKI10']) assert.ok(card.includes(bit), `the DM says ${bit}: ${card}`);
   assert.ok(!card.includes('5000 🔨'), 'only the packs the code works on');
   assert.match(logs.at(-1), /🎬 Kod twórcy \*\*MLOTKI10\*\* – Nagroda \(<@200000000000000051>\) · −10% na Hammer\+ i młotki · twórca dostaje 200 🔨 za każdy zakup \(konto `Notch`\) · limit 20 · 📩 szczegóły wysłane twórcy na priv/);
 
@@ -458,7 +458,7 @@ test('a creator code pays its creator młotki: how much and on what is set with 
   // A reward is a creator code's thing: on a promo code it is left out.
   const packs = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'PACZKA20', percent: 20, plus: false, hammers: true, rewardType: 'fixed', rewardValue: 100 } })).promo;
   assert.deepEqual([packs.kind, packs.plus, packs.hammers, packs.packs, packs.reward], ['promo', false, true, [], null]);
-  refused(await quote(OTHER, 'PACZKA20'), 409, /działa na paczki młotków – wpisz go w Hammer Launcherze: Sklep → „Młotki”/);
+  refused(await quote(OTHER, 'PACZKA20'), 409, /działa na paczki młotków – wpisz go w Hammer Launcherze: Sklep → „Hammer\+ i młotki”/);
   assert.deepEqual(ok(await packPromo('Alex', 'PACZKA20')).promo.packs.map((x) => [x.id, x.total]), [['p1000', 800], ['p2500', 1760], ['p5000', 3200]]);
   // an older code – made before packs took codes – stays a Hammer+ code
   assert.deepEqual([(await promoOf('ZIMA10')).plus, (await promoOf('ZIMA10')).hammers, (await promoOf('ZIMA10')).reward], [true, false, null]);
@@ -467,7 +467,7 @@ test('a creator code pays its creator młotki: how much and on what is set with 
 test('a code gives each plan and each pack its own percent: the window, the launcher, both payment pages and the list count every product with its own', async () => {
   const session = (nick) => ({ 'x-hammer-session': sessions.issue({ mc: MC[nick], name: nick }).session });
   const packPromo = (nick, code) => call('POST', '/api/launcher/shop/promo', { body: { code }, headers: session(nick) });
-  const packCheckout = (nick, pack, promo) => call('POST', '/api/launcher/shop/checkout', { body: { pack, promo, requestId: crypto.randomUUID() }, headers: session(nick) });
+  const packCheckout = (nick, pack, promo) => call('POST', '/api/launcher/shop/checkout', { body: { consent: true, pack, promo, requestId: crypto.randomUUID() }, headers: session(nick) });
   const make = (body) => call('POST', '/api/admin/codes/promos', { who: OWNER, body: { percent: 10, plus: true, hammers: true, oncePerPerson: false, ...body } });
   const change = (code, body) => call('PUT', `/api/admin/codes/promos/${code}`, { who: OWNER, body });
   const stripeLine = () => fakes.state.lastCheckout.get('line_items[0][price_data][product_data][description]');
@@ -644,7 +644,7 @@ test('a creator code with own percents: the details by DM list each product, a c
   // the 7-day Hammer+ with its own 50% → 4,00 zł → 200 młotków.
   const wallet = shop.balanceOf(MC.Notch);
   logs.length = 0;
-  const pack = ok(await call('POST', '/api/launcher/shop/checkout', { body: { pack: 'p1000', promo: 'WIDZ20', requestId: crypto.randomUUID() }, headers: session('Steve') }));
+  const pack = ok(await call('POST', '/api/launcher/shop/checkout', { body: { consent: true, pack: 'p1000', promo: 'WIDZ20', requestId: crypto.randomUUID() }, headers: session('Steve') }));
   assert.deepEqual([webStore.getOrder(pack.order).amount, webStore.getOrder(pack.order).promo.label], [950, '−5%']);
   fakes.pay(pack.url.split('/').pop());
   ok(await call('GET', '/api/launcher/shop?check=1', { headers: session('Steve') }));
@@ -798,8 +798,9 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
 
 test('the panel lists the codes with what they did; only the owner touches the money', async () => {
   const list = ok(await call('GET', '/api/admin/codes', { who: OWNER }));
-  assert.deepEqual(Object.keys(list).sort(), ['canGift', 'canPromo', 'currency', 'emotes', 'giftPrizes', 'gifts', 'items', 'maxReward', 'minimum', 'names', 'packs', 'plans', 'promos', 'site', 'slots', 'unlocks']);
+  assert.deepEqual(Object.keys(list).sort(), ['canGift', 'canPromo', 'currency', 'emotes', 'giftPrizes', 'gifts', 'items', 'maxReward', 'minimum', 'names', 'offers', 'packs', 'plans', 'promos', 'site', 'slots', 'unlocks']);
   assert.equal(list.canPromo, true);
+  assert.deepEqual(list.offers, [], 'the offers a code can work on (none made here)');
   assert.equal(list.minimum, 200);
   const zima = list.promos.find((p) => p.code === 'ZIMA10');
   assert.equal(zima.createdBy.id, OWNER.id);

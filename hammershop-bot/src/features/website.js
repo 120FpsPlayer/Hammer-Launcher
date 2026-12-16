@@ -398,8 +398,9 @@ async function onPaid(order) {
   try {
     if (current.kind === 'plus') {
       await deliverPlus(current);
-      await require('./referrals').onPurchase(webStore.getOrder(order.id) ?? current); // „Zaproś znajomego”: the friend's first Hammer+, for the panel's numbers
+      if (!launcherBuyer(current)) await require('./referrals').onPurchase(webStore.getOrder(order.id) ?? current); // „Zaproś znajomego”: the friend's first Hammer+, for the panel's numbers
     } else if (current.kind === 'hammers') await deliverHammers(current);
+    else if (current.kind === 'offer') deliverOffer(current);
     else await handOver(current);
   } finally {
     // Whatever happened above: the buyer gets the confirmation, then the owner hears about the money. Not awaited – the
@@ -434,6 +435,20 @@ async function deliverHammers(order) {
   }).catch(() => null);
 }
 
+/**
+ * A paid offer from the launcher's Sklep (src/web/offers.js): the web server hands it out the moment Stripe says „paid”
+ * (src/web/offerpay.js afterPaid – młotki, things, Hammer+ as a code the launcher picks up by itself) and writes the
+ * team's log line; here the order only gets its delivery line for the buyer's e-mail. No ticket, no Discord needed.
+ */
+function deliverOffer(order) {
+  if (order.kind !== 'offer' || order.status !== 'paid' || order.delivered) return;
+  const o = order.offer ?? {};
+  setDelivery(order, {
+    delivered: true,
+    delivery: `${o.name ?? 'Oferta'} – wszystko jest już na koncie ${o.nick ?? ''} w Hammer Launcherze (Sklep → Hammer+ i młotki).${o.monthly ? ' Subskrypcja odnawia się co miesiąc – anulujesz ją tam w każdej chwili.' : ''}`,
+  });
+}
+
 /** Something bought with młotki in the launcher's shop: a line for the team's log channel (no money moved – no e-mail). */
 async function shopBought(who, bought) {
   const guild = guildOf();
@@ -448,9 +463,11 @@ const amountText = (order) => {
   const decimals = DECIMALS[order.currency] ?? 2;
   return `${(order.amount / 10 ** decimals).toFixed(decimals).replace('.', ',')} ${String(order.currency).toUpperCase()}`;
 };
+/** Bought in Hammer Launcher's Sklep (the buyer is the Minecraft account 'mc:<uuid>', no Discord account). */
+const launcherBuyer = (order) => String(order?.userId ?? '').startsWith('mc:');
 /** "Kuba (@kuba123) · Discord ID 123…" – the account that signed in on the site. */
 function accountText(userId) {
-  if (String(userId).startsWith('mc:')) return 'konto Minecraft z Hammer Launchera (bez logowania przez Discord)'; // młotki bought in the launcher
+  if (String(userId).startsWith('mc:')) return 'konto Minecraft z Hammer Launchera (bez logowania przez Discord)'; // bought in the launcher's Sklep
   const user = webStore._state().users[userId];
   return `${user?.name ?? user?.username ?? 'nieznane konto'}${user?.username ? ` (@${user.username})` : ''} · Discord ID ${userId}`;
 }
@@ -588,7 +605,7 @@ function purchaseMail(order) {
           `Kupiony czas: ${time}`,
           until ? `Hammer+ na tym koncie: ${until}` : null,
           ...who,
-          p.grantedAt ? 'Kod: wystawiony – kupujący ma go na stronie i w wiadomości prywatnej na Discordzie.' : `Kod: NIE ZOSTAŁ WYSTAWIONY – wystaw go ręcznie na Discordzie: /hammerplus nadaj nick:${p.nick} dni:${p.days}`,
+          p.grantedAt ? (launcherBuyer(order) ? 'Kod: wystawiony – kupiony w Hammer Launcherze, launcher włączy go sam.' : 'Kod: wystawiony – kupujący ma go na stronie i w wiadomości prywatnej na Discordzie.') : `Kod: NIE ZOSTAŁ WYSTAWIONY – wystaw go ręcznie na Discordzie: /hammerplus nadaj nick:${p.nick} dni:${p.days}`,
           ...(code ? ['', 'Kod Hammer+ (gdyby kupujący napisał, że go nie ma):', code] : []),
           ...panelLink('zamowienia'),
         ].filter((l) => l !== null).join('\n'),
@@ -607,6 +624,22 @@ function purchaseMail(order) {
           ...who,
           h.creditedAt ? 'Młotki: są już w portfelu tego konta.' : `Młotki: NIE ZOSTAŁY DOPISANE – dopisz je ręcznie: panel admina → Sklep → „Daj młotki” (${h.nick}, ${h.amount}).`,
           ...panelLink('sklep'),
+        ].filter((l) => l !== null).join('\n'),
+      });
+    }
+    if (order.kind === 'offer') {
+      const o = order.offer ?? {};
+      return sendOnce(order, 'owner', {
+        subject: `[Zakup] ${o.monthly ? 'Subskrypcja' : 'Oferta'} ${o.name ?? '?'} – ${o.nick ?? '?'} – ${amountText(order)}`,
+        text: [
+          `Nowy zakup w Hammer Launcherze: ${o.monthly ? 'subskrypcja (co miesiąc)' : 'oferta'}.`,
+          '',
+          `Zamówienie: ${order.id}`,
+          `Co: ${o.name ?? '?'} – ${require('../web/offers').givesText(o.gives ?? {})}`,
+          `Konto Minecraft: ${o.nick ?? '?'}`,
+          ...who,
+          o.monthly ? 'Odnawia się co miesiąc, dopóki kupujący jej nie anuluje (w launcherze albo w panelu admina → Hammer+).' : null,
+          ...panelLink('plus'),
         ].filter((l) => l !== null).join('\n'),
       });
     }
@@ -671,13 +704,17 @@ async function deliverPlus(order) {
     const guild = guildOf();
     const p = order.plus;
     const now = order.paidAt ?? Date.now();
+    // Bought in the launcher's Sklep: the buyer is the Minecraft account ('mc:<uuid>') – no Discord account, so no DM and
+    // no role; the launcher picks the code up by itself (GET /api/launcher/plus with the account's Minecraft sign-in).
+    const fromLauncher = launcherBuyer(order);
+    const buyer = fromLauncher ? `Hammer Launcher (konto \`${p.nick}\`)` : `<@${order.userId}>`;
     const until = guild ? hp.runningUntil(guild.id, p.mc, now) : null; // seconds | 0 (forever) | null
     const extra = until ? Math.ceil((until * 1000 - now) / DAY_MS) : 0;
     const days = p.days === 0 || until === 0 ? 0 : Math.min(hp.MAX_DAYS, p.days + extra);
     let granted;
     try {
       granted = guild
-        ? hp.grantKnown(guild.id, { mc: p.mc, nick: p.nick, days, by: order.userId, now, source: 'website', discordId: order.userId })
+        ? hp.grantKnown(guild.id, { mc: p.mc, nick: p.nick, days, by: order.userId, now, source: fromLauncher ? 'launcher' : 'website', discordId: fromLauncher ? null : order.userId })
         : (() => {
             const code = plusLib.issue({ mc: p.mc, days, now });
             return { code, record: { id: plusLib.verify(code, { now }).id, nick: p.nick, exp: days ? Math.floor(now / 1000) + days * 86_400 : 0 } };
@@ -685,32 +722,36 @@ async function deliverPlus(order) {
     } catch (err) {
       console.warn(`[website] Hammer+ dla ${order.id}:`, err.message);
       setDelivery(order, { delivery: `Płatność przeszła – kod Hammer+ dla konta ${p.nick} wystawi zespół ${config.brand.name}. Napisz do nas na Discordzie i podaj numer zamówienia ${order.id}.` });
-      if (guild) await sendLog(guild, { embeds: [logEmbed(COLORS.danger ?? COLORS.warning, '🌐 Hammer+ ze strony – brak kodu', guild.client.user).setDescription(`Zamówienie \`${order.id}\` od <@${order.userId}> jest **opłacone** (${money(order.amount / unit())}), ale kod dla \`${p.nick}\` nie został wystawiony: ${truncate(err.message, 300)}\nWystaw go ręcznie: \`/hammerplus nadaj nick:${p.nick} dni:${p.days}\`.`)] }).catch(() => null);
+      if (guild) await sendLog(guild, { embeds: [logEmbed(COLORS.danger ?? COLORS.warning, fromLauncher ? '🔨 Hammer+ z launchera – brak kodu' : '🌐 Hammer+ ze strony – brak kodu', guild.client.user).setDescription(`Zamówienie \`${order.id}\` od ${buyer} jest **opłacone** (${money(order.amount / unit())}), ale kod dla \`${p.nick}\` nie został wystawiony: ${truncate(err.message, 300)}\nWystaw go ręcznie: \`/hammerplus nadaj nick:${p.nick} dni:${p.days}\`.`)] }).catch(() => null);
       return;
     }
     const { code, record } = granted;
     setDelivery(order, {
       plus: { ...p, grantDays: days, grantedAt: now, exp: record.exp, codeId: record.id }, // the website shows this same code again
       delivered: true,
-      delivery: `Kod Hammer+ dla konta ${record.nick} jest gotowy – znajdziesz go na stronie launchera (strona Hammer+) i w wiadomości prywatnej na Discordzie. Wpisz go w Hammer Launcherze: Hammer+ → „Mam kod”.`,
+      delivery: fromLauncher
+        ? `Hammer+ dla konta ${record.nick} jest gotowy – Hammer Launcher włączy go sam w ciągu chwili (na tym koncie Minecraft).`
+        : `Kod Hammer+ dla konta ${record.nick} jest gotowy – znajdziesz go na stronie launchera (strona Hammer+) i w wiadomości prywatnej na Discordzie. Wpisz go w Hammer Launcherze: Hammer+ → „Mam kod”.`,
     });
-    const roleState = guild ? await require('./plusrole').sync(guild, order.userId).catch(() => 'failed') : null; // 💎 Hammer+ role
-    const user = await client?.users?.fetch?.(order.userId).catch(() => null);
-    const sent = await Promise.resolve()
+    const roleState = guild && !fromLauncher ? await require('./plusrole').sync(guild, order.userId).catch(() => 'failed') : null; // 💎 Hammer+ role
+    const user = fromLauncher ? null : await client?.users?.fetch?.(order.userId).catch(() => null);
+    const sent = fromLauncher ? null : await Promise.resolve()
       .then(() => user.send(plusDm(guild, order, code, record, roleState)))
       .then(() => true, () => false); // closed DMs, or not on the server: the website still shows the code
     setDelivery(order, { dm: sent }); // the thank-you screen says where else the code went
     if (guild) {
       await sendLog(guild, {
         embeds: [
-          logEmbed(COLORS.success, '🌐 Hammer+ kupiony na stronie', guild.client.user).addFields(
-            { name: 'Klient', value: `<@${order.userId}>`, inline: true },
+          logEmbed(COLORS.success, fromLauncher ? '🔨 Hammer+ kupiony w launcherze' : '🌐 Hammer+ kupiony na stronie', guild.client.user).addFields(
+            { name: 'Klient', value: buyer, inline: true },
             { name: 'Konto Minecraft', value: `\`${record.nick}\``, inline: true },
             { name: 'Ważny', value: hp.validity(record.exp), inline: true },
             { name: 'Kwota', value: money(order.amount / unit()), inline: true },
             { name: 'Zamówienie', value: `\`${order.id}\``, inline: true },
-            { name: 'Kod na DM', value: sent ? 'wysłany' : 'nie doszedł (zamknięte DM) – klient widzi go na stronie', inline: true },
-            { name: 'Ranga 💎 Hammer+', value: { added: 'nadana', kept: 'już ją miał', 'not-member': 'nie jest na serwerze – dostanie ją po dołączeniu', failed: 'nie udało się nadać – sprawdź uprawnienia bota (Zarządzanie rolami)' }[roleState] ?? '—', inline: true },
+            fromLauncher
+              ? { name: 'Kod', value: 'launcher włączy go sam (bez Discorda)', inline: true }
+              : { name: 'Kod na DM', value: sent ? 'wysłany' : 'nie doszedł (zamknięte DM) – klient widzi go na stronie', inline: true },
+            ...(fromLauncher ? [] : [{ name: 'Ranga 💎 Hammer+', value: { added: 'nadana', kept: 'już ją miał', 'not-member': 'nie jest na serwerze – dostanie ją po dołączeniu', failed: 'nie udało się nadać – sprawdź uprawnienia bota (Zarządzanie rolami)' }[roleState] ?? '—', inline: true }]),
           ),
         ],
       }).catch(() => null);
@@ -826,6 +867,29 @@ const panelPlus = {
   freshCode: (mc, exp) => {
     const guild = guildOf();
     return guild ? require('./hammerplus').freshCode(guild.id, mc, exp) : null;
+  },
+  /**
+   * Hammer+ from an offer bought in the launcher (src/web/offers.js): { mc, nick, days } stacks on the account's running
+   * Hammer+ like a purchase (days 0 = forever); { mc, nick, until } (ms) makes it reach at least that moment – a
+   * subscription's paid month. → { code, record, until } | { covered: true, until } (it runs that long already); until
+   * in ms, 0 = forever.
+   */
+  give: ({ mc, nick, days = null, until = null, source = 'offer', by = 'offer' }) => {
+    const hp = require('./hammerplus');
+    const guild = needGuild();
+    const now = Date.now();
+    const running = hp.runningUntil(guild.id, mc, now); // seconds | 0 (forever) | null
+    if (running === 0) return { covered: true, until: 0 };
+    let grant;
+    if (until != null) {
+      if (running && running * 1000 >= until) return { covered: true, until: running * 1000 };
+      grant = Math.min(hp.MAX_DAYS, Math.max(1, Math.ceil((until - now) / DAY_MS)));
+    } else {
+      const extra = running ? Math.ceil((running * 1000 - now) / DAY_MS) : 0;
+      grant = days === 0 ? 0 : Math.min(hp.MAX_DAYS, days + extra);
+    }
+    const got = hp.grantKnown(guild.id, { mc, nick, days: grant, by, now, source });
+    return { ...got, until: got.record.exp ? got.record.exp * 1000 : 0 };
   },
   /** A launcher holds this code, with this Discord account on its computer → the 💎 Hammer+ role's state (plusrole.held). */
   hold: (payload, discord) => require('./plusrole').held(payload, discord),

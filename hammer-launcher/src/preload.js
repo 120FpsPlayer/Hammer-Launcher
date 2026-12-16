@@ -208,7 +208,9 @@ const api = {
     buy: (key) => call('hammers:buy', key),
     claim: () => call('hammers:claim'),
     promo: (code) => call('hammers:promo', code),
-    checkout: (pack, code) => call('hammers:checkout', pack, code),
+    checkout: (what, code, consent) => call('hammers:checkout', what, code, consent),
+    subscription: (id, action) => call('hammers:subscription', id, action),
+    code: (code) => call('hammers:code', code),
   },
   theme: {
     background: () => call('theme:background'),

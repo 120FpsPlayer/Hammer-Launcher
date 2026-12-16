@@ -238,6 +238,35 @@ AI panel („Jarvis”) begins with nothing else.
     features. The website's static pages describe the default set. Not run on Windows or in a live game (unit tests and
     preview renders only). Needs „Wdróż” – **together with publishing 2.0.1**: after it the bot refuses looks outside
     the set for 1.0.9 players too, and 1.0.9 has no Sklep.
+  - **Offers, subscriptions and „Hammer+ i młotki”** (the owner, 16 December: „subskrypcje … pakiety hammer+ i
+    młotków za pieniądze … odrazu przechodzi do płatności na stripe … kod rabatowy lub kod twórcy … oferty na górze w
+    sklepie … emotka lub png i banner … co 10 sek inna oferta … usuń ten hammer+ w prawym rogu”). **Offers** for real
+    money, made in /admin → „Hammer+” → „Oferty i subskrypcje” (owner only; `src/web/offers.js`, `offersadmin.js`,
+    `web/public/assets/admin-offers.js`): a name, a line, a price, **once or every month** (a Stripe subscription),
+    what it gives (Hammer+ days / forever / every paid month, młotki – each paid month for a subscription, up to a few
+    Sklep things given once for good), an emoji or a PNG icon, a banner picture or two colours, a badge, an order, on
+    sale / „featured”. The same tab edits the **packs of młotki** (amount + price, `PUT shop/packs`, [] = the standard
+    ones) and lists running subscriptions (cancel at the month's end or at once, resume). Paid straight from the
+    launcher on Stripe's page (`src/web/offerpay.js`: `checkout` plan | offer, `afterPaid`, `onEvent`, `recheck` every
+    few minutes so it works without a webhook too; every payment / invoice credited once – `credited`, wallet keys);
+    a subscription's price and gifts are fixed when it starts (later edits do not touch it). Creator / promo codes can
+    also work on offers (`offers`, `offerIds`, `percents.offers` in `codes.js`). **Launcher** (`views/shopplus.js`,
+    `src/main/shopapi.js`, `hammers.js`): the Sklep starts with the **offers banner** – featured offers turn every 10 s,
+    under them one dot per offer, the one shown a wide gold pill – **only dots, no arrows and no „2 / 5”** (the owner,
+    16 December, with a picture: „żeby było widać ile ofert jest i że można samemu zmieniać … i widać, na jakiej jest”,
+    then „nie tak … ze strzałkami i 2/5”); a click on a dot or ← / → switches, it waits under the mouse and while the
+    keyboard is on it (a mouse click does not hold it), stands still for reduced motion; with no featured offer a
+    Hammer+ and młotki banner stands there. The
+    tab **„Hammer+ i młotki”** has Hammer+ for this account (the plans), the offers, the packs, the account's
+    subscriptions („Anuluj subskrypcję” / „Wznów”) and **one „Masz kod?” field** (a promo / creator code lowers plans,
+    offers and packs it works on and goes along to Stripe; an `HP1.…` code switches Hammer+ on; anything else is
+    tried as a code for an item). **The Hammer+ button in the title bar is gone** – the balance pill stays. Every paid
+    checkout asks for the **consent box** (see „No refunds”). In the Stripe dashboard the webhook needs the events
+    `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+    `checkout.session.expired`, `invoice.paid` (or `invoice.payment_succeeded`), `invoice.payment_failed`,
+    `customer.subscription.updated`, `customer.subscription.deleted`. Regulamin §7 describes offers and subscriptions
+    (cancel any time, runs to the end of the paid month, no refund for a started month). Ran only against Stripe and
+    Discord fakes and the launcher's preview backend – never a real payment. Needs „Wdróż” together with 2.0.1.
   - **Skórka as a wardrobe** (`views/skin.js`): the figure with everything worn on the left (slots Peleryna, Skrzydła,
     Aureola, Czapka, Zwierzak, Smuga), tabs Skórki / Peleryny / Dodatki / Emotki / Mam kod on the right, a „Sklep”
     button with the balance in the page head; a locked thing shows its price and leads to the shop, a bought one is
@@ -420,8 +449,10 @@ AI panel („Jarvis”) begins with nothing else.
   (art. 38 ust. 1 pkt 13), and the buyer agrees to that before paying; the one exception the law requires stays
   (paid but not delivered → we deliver, else the money back), and §9 „Reklamacje” stays. Discord rules §4.3 say the
   same. That consent must be express: every paid checkout gets a required, never pre-ticked box before the pay
-  button, and the server refuses a checkout without `consent: true` (built with the offers). Never write that
-  complaints or statutory rights are excluded.
+  button – the website's Hammer+ window and the launcher's „Hammer+ i młotki” – and the server refuses a checkout
+  without `consent: true` (400, nothing opened at Stripe) and keeps `consentAt` on the order (`src/web/consent.js`;
+  only a pack bought from a launcher older than 2.0.1, which has no box, still goes through); Stripe's own page says
+  it under its Pay button. Never write that complaints or statutory rights are excluded.
   **Giveaways with młotki** (the owner, 15 December: „do discorda dodaj tam opcje w giveawaya, że można wygrać ilość
   młotków”): `/giveaway start mlotki:N` (👑 CEO and 🔱 Co-CEO) – N młotki for **each** winner, alone or with Hammer+ days. The
   winner clicks „Odbierz młotki” under the results card (or opens the 🎁 „Odbierz nagrodę” ticket) and names a

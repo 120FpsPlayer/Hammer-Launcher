@@ -6,7 +6,7 @@
  * 1. Kody promocyjne and kody twórców – a discount on Hammer+ bought on the website and on packs of młotki bought in
  *    the launcher's „Sklep”. The buyer types the code in the „Dla którego konta Minecraft?” window (the page shows the
  *    new total: POST /api/shop/plus/promo, charged by POST /api/shop/checkout { kind: 'plus', …, promo }) or in the
- *    launcher's „Sklep” → „Młotki” (POST /api/launcher/shop/promo, charged by shop/checkout { pack, promo }). A creator
+ *    launcher's „Sklep” → „Hammer+ i młotki” (POST /api/launcher/shop/promo, charged by shop/checkout { pack, promo }). A creator
  *    code is the same thing given to one creator / streamer (a name, the Discord account picked by nick, their TikTok,
  *    Twitch, Kick and YouTube, their Minecraft account): the panel shows how many bought with it and for how much, and
  *    the bot sends the creator the code's details by DM – and a short note after each purchase
@@ -20,6 +20,8 @@
  *      maxUses | null, oncePerPerson, firstOnly (only a first purchase of that kind), expiresAt (ms) | null,
  *      plus (works on Hammer+; missing = true), plans [plan ids – empty: every plan],
  *      hammers (works on packs of młotki; missing = false – codes made before the shop), packs [pack ids – empty: every pack],
+ *      offers (works on the offers and subscriptions of src/web/offers.js; missing = false), offerIds [offer ids – empty:
+ *      every offer] – a subscription keeps the price with the code for as long as it runs (percents.offers: an offer's own),
  *      reward { type: 'fixed', value (młotki per purchase) } | { type: 'percent', value (1–100: that part of what the
  *      buyer paid, one młotek for each smallest currency unit – 100 🔨 a złoty) } | null (creator codes only),
  *      creator { name, discordId | null, discordName | null, mc | null, nick | null (the Minecraft account the reward
@@ -27,7 +29,7 @@
  *      details DM) | null } | null,
  *      note, active,
  *      uses [{ userId (a Discord id, or 'mc:<uuid>' for a pack bought in the launcher), orderId, at, amount (paid),
- *      discount, what ('plus' | 'hammers'), reward? (młotki the creator got) }], createdAt, createdBy }
+ *      discount, what ('plus' | 'hammers' | 'offer'), reward? (młotki the creator got) }], createdAt, createdBy }
  *
  *    A use is written when the order is paid (recordUse); until then an open payment page (a pending order younger than
  *    HOLD_MS) holds its code, so two buyers cannot both take its last use.
@@ -144,7 +146,7 @@ const money = (units, currency) => `${(units / 100).toFixed(2).replace('.', ',')
 const date = (ms) => new Date(ms).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' });
 
 // ── A product's own percent: percents { plans { id: n }, packs { id: n } } beside the code's main discount ──
-const GROUPS = { plus: 'plans', hammers: 'packs' };
+const GROUPS = { plus: 'plans', hammers: 'packs', offer: 'offers' };
 /** The percent the code gives this one product on its own (what: 'plus' → a plan id, 'hammers' → a pack id) | null. */
 function ownPercent(p, what, id) {
   const n = p?.percents?.[GROUPS[what] ?? 'plans']?.[id];
@@ -158,7 +160,7 @@ const discountLabel = (p, percent, currency) => (percent != null ? `−${percent
  * What the code takes off each product it works on now: [{ what ('plus' | 'hammers'), id, name („Hammer+ na 30 dni” /
  * „paczka 1000”), hammers? (a pack), percent | null (an old fixed amount), own (the product's own percent), label }].
  */
-function discounts(p, { currency, plans = store.plusPlans(), packs = require('./shop').packs() } = {}) {
+function discounts(p, { currency, plans = store.plusPlans(), packs = require('./shop').packs(), offers = require('./offers').list() } = {}) {
   const out = [];
   const add = (what, list, chosen, name) => {
     for (const x of list) {
@@ -169,6 +171,7 @@ function discounts(p, { currency, plans = store.plusPlans(), packs = require('./
   };
   if (p.plus !== false) add('plus', plans, p.plans, (x) => x.name);
   if (p.hammers === true) add('hammers', packs, p.packs, (x) => `paczka ${x.hammers}`);
+  if (p.offers === true) add('offer', offers, p.offerIds, (x) => `oferta ${x.name}`);
   return out;
 }
 
@@ -279,7 +282,7 @@ function ownPercents(given, previous, { products, chosen, on, nameOf, gone }) {
 }
 
 /** The panel's fields (or Hammer AI's card) → a clean promo, checked; Polish sentences for what is wrong. */
-function promoFields(body, { currency, plans = store.plusPlans(), packs = require('./shop').packs(), existing = null } = {}) {
+function promoFields(body, { currency, plans = store.plusPlans(), packs = require('./shop').packs(), offers = require('./offers').list(), existing = null } = {}) {
   const code = normalize(body.code ?? existing?.code);
   if (!CODE.test(code)) throw problem(400, 'Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_” (np. ZIMA10).');
   if (taken(code, existing)) throw problem(409, `Kod ${code} już jest – wymyśl inny.`);
@@ -308,9 +311,12 @@ function promoFields(body, { currency, plans = store.plusPlans(), packs = requir
   const flag = (value, fallback) => (value === undefined ? fallback : value === true || value === 'true' || value === 'on' || value === '1');
   const plus = flag(body.plus, existing ? existing.plus !== false : true);
   const hammers = flag(body.hammers, existing?.hammers === true);
-  if (!plus && !hammers) throw problem(400, 'Zaznacz, na co działa kod: Hammer+, paczki młotków albo jedno i drugie.');
+  const onOffers = flag(body.offers, existing?.offers === true);
+  if (!plus && !hammers && !onOffers) throw problem(400, 'Zaznacz, na co działa kod: Hammer+, paczki młotków, oferty – albo kilka naraz.');
   const knownPacks = new Set(packs.map((p) => p.id));
   const chosenPacks = Array.isArray(body.packs) ? [...new Set(body.packs.map(String))].filter((id) => knownPacks.has(id)) : existing?.packs ?? [];
+  const knownOffers = new Set(offers.map((o) => o.id));
+  const chosenOffers = Array.isArray(body.offerIds) ? [...new Set(body.offerIds.map(String))].filter((id) => knownOffers.has(id)) : (existing?.offerIds ?? []).filter((id) => knownOffers.has(id));
   // A product's own percent (percents { plans, packs }) – everything else gets the main discount above.
   if (body.percents !== undefined && body.percents !== null && (typeof body.percents !== 'object' || Array.isArray(body.percents))) throw problem(400, 'Własne rabaty produktów: wyślij je jako listę „produkt → procent”.');
   const own = body.percents === null ? { plans: {}, packs: {} } : body.percents ?? {};
@@ -324,6 +330,12 @@ function promoFields(body, { currency, plans = store.plusPlans(), packs = requir
       gone: (id) => `Własny rabat: nie ma już paczki młotków „${id}” – odśwież stronę i ustaw procenty jeszcze raz.`,
     }),
   };
+  // offers: only when an offer has its own percent – a code without one keeps the shape it always had
+  const offerPercents = ownPercents(own.offers, existing?.percents?.offers, {
+    products: offers, chosen: chosenOffers, on: onOffers, nameOf: (x) => `oferta ${x.name}`,
+    gone: (id) => `Własny rabat: nie ma już oferty „${id}” – odśwież stronę i ustaw procenty jeszcze raz.`,
+  });
+  if (Object.keys(offerPercents).length) percents.offers = offerPercents;
   let creator = null;
   let reward = null;
   if (kind === 'creator') {
@@ -346,7 +358,7 @@ function promoFields(body, { currency, plans = store.plusPlans(), packs = requir
     if (reward && !creator.mc) throw problem(400, 'Żeby twórca dostawał młotki, wpisz jego nick z Minecrafta – młotki trafiają na konto Minecraft, tak jak w Sklepie launchera.');
   }
   return {
-    code, kind, percent, amount, percents, maxUses, expiresAt, plus, plans: chosen, hammers, packs: chosenPacks, reward, creator,
+    code, kind, percent, amount, percents, maxUses, expiresAt, plus, plans: chosen, hammers, packs: chosenPacks, offers: onOffers, offerIds: chosenOffers, reward, creator,
     oncePerPerson: body.oncePerPerson === undefined ? existing?.oncePerPerson ?? true : body.oncePerPerson !== false,
     firstOnly: body.firstOnly === undefined ? existing?.firstOnly ?? false : body.firstOnly === true,
     note: line(body.note ?? existing?.note, 140),
@@ -399,7 +411,9 @@ function heldBy(code, now = Date.now()) {
  */
 function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus', mc = null } = {}) {
   const code = normalize(codeRaw);
-  const pack = what === 'hammers';
+  const offer = what === 'offer';
+  // (an offer is bought in the launcher like a pack: the buyer is 'mc:<uuid>', the account signed in there)
+  const pack = what === 'hammers' || offer;
   if (!code) return { error: pack ? 'Wpisz kod twórcy albo kod promocyjny.' : 'Wpisz kod promocyjny.' };
   const p = findPromo(code);
   if (!p) {
@@ -409,14 +423,20 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus
   }
   if (!p.active) return { error: 'Ten kod już nie działa.' };
   if (p.expiresAt && now > p.expiresAt) return { error: 'Ten kod wygasł.' };
-  if (pack) {
+  if (offer) {
+    if (p.offers !== true) return { error: 'Ten kod nie działa na oferty i subskrypcje.' };
+    if (p.offerIds?.length && !p.offerIds.includes(plan.id)) {
+      const names = require('./offers').list().filter((x) => p.offerIds.includes(x.id)).map((x) => x.name);
+      return { error: `Ten kod działa tylko na: ${names.join(', ') || 'inne oferty'}.` };
+    }
+  } else if (pack) {
     if (p.hammers !== true) return { error: 'Ten kod działa na Hammer+ kupowany na stronie – wpisz go tam, w okienku zakupu.' };
     if (p.packs?.length && !p.packs.includes(plan.id)) {
       const names = require('./shop').packs().filter((x) => p.packs.includes(x.id)).map((x) => `${x.hammers} młotków`);
       return { error: `Ten kod działa tylko na: ${names.join(', ') || 'inne paczki'}.` };
     }
   } else {
-    if (p.plus === false) return { error: 'Ten kod działa na paczki młotków – wpisz go w Hammer Launcherze: Sklep → „Młotki”.' };
+    if (p.plus === false) return { error: `Ten kod działa na ${[p.hammers === true && 'paczki młotków', p.offers === true && 'oferty w launcherze'].filter(Boolean).join(' i ') || 'coś innego'} – wpisz go w Hammer Launcherze: Sklep → „Hammer+ i młotki”.` };
     if (p.plans?.length && !p.plans.includes(plan.id)) {
       const names = store.plusPlans().filter((x) => p.plans.includes(x.id)).map((x) => x.name);
       return { error: `Ten kod działa tylko na: ${names.join(', ') || 'inne plany'}.` };
@@ -430,10 +450,11 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus
   if (p.maxUses != null && p.uses.length >= p.maxUses) return { error: 'Ten kod został już wykorzystany – skończył się limit użyć.' };
   const others = heldBy(code, now).filter((h) => h.userId !== userId).length;
   if (p.maxUses != null && p.uses.length + others >= p.maxUses) return { error: 'Ostatnie użycia tego kodu czekają na płatność innych osób – spróbuj ponownie za jakiś czas.' };
-  if (p.firstOnly && store.allOrders().some((o) => o.userId === userId && o.kind === (pack ? 'hammers' : 'plus') && o.status === 'paid')) return { error: pack ? 'Ten kod działa tylko przy pierwszym zakupie młotków.' : 'Ten kod działa tylko przy pierwszym zakupie Hammer+.' };
+  const kindOf = offer ? 'offer' : pack ? 'hammers' : 'plus';
+  if (p.firstOnly && store.allOrders().some((o) => o.userId === userId && o.kind === kindOf && o.status === 'paid')) return { error: offer ? 'Ten kod działa tylko przy pierwszym zakupie oferty.' : pack ? 'Ten kod działa tylko przy pierwszym zakupie młotków.' : 'Ten kod działa tylko przy pierwszym zakupie Hammer+.' };
   const least = minimum(currency);
   // The plan's or the pack's own percent when the code has one for it – else the code's main discount.
-  const product = { what: pack ? 'hammers' : 'plus', id: plan.id };
+  const product = { what: kindOf, id: plan.id };
   const percent = percentOf(p, product.what, product.id);
   let discount = percent != null ? Math.round((plan.price * percent) / 100) : Math.min(p.amount, plan.price);
   let note = null;
@@ -441,7 +462,7 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus
     discount = Math.max(0, plan.price - least);
     note = `Najmniejsza płatność kartą to ${money(least, currency)} – tyle zostaje do zapłaty.`;
   }
-  if (discount <= 0) return { error: `${pack ? 'Ta paczka' : 'Ten plan'} kosztuje już najmniej, ile da się zapłacić kartą (${money(least, currency)}) – kod nic tu nie zmieni.` };
+  if (discount <= 0) return { error: `${offer ? 'Ta oferta' : pack ? 'Ta paczka' : 'Ten plan'} kosztuje już najmniej, ile da się zapłacić kartą (${money(least, currency)}) – kod nic tu nie zmieni.` };
   return { promo: p, code, discount, total: plan.price - discount, label: promoLabel(p, currency, product), percent, creator: p.creator?.name ?? null, ...(note && { note }) };
 }
 
@@ -449,7 +470,7 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus
 function recordUse(order) {
   const p = order?.promo?.code ? findPromo(order.promo.code) : null;
   if (!p || p.uses.some((u) => u.orderId === order.id)) return null;
-  p.uses.push({ userId: order.userId, orderId: order.id, at: Date.now(), amount: order.amount, discount: order.promo.discount ?? 0, what: order.kind === 'hammers' ? 'hammers' : 'plus' });
+  p.uses.push({ userId: order.userId, orderId: order.id, at: Date.now(), amount: order.amount, discount: order.promo.discount ?? 0, what: order.kind === 'hammers' ? 'hammers' : order.kind === 'offer' ? 'offer' : 'plus' });
   store.saveCodes();
   return p;
 }
@@ -485,12 +506,12 @@ function promoRow(p, { now = Date.now(), currency } = {}) {
   const own = (what) => Object.fromEntries(rows.filter((r) => r.what === what && r.own).map((r) => [r.id, r.percent]));
   return {
     code: p.code, kind: p.kind, percent: p.percent, amount: p.amount, maxUses: p.maxUses, oncePerPerson: p.oncePerPerson, firstOnly: p.firstOnly,
-    percents: { plans: own('plus'), packs: own('hammers') }, label: spanLabel(rows) || discountLabel(p, p.percent, currency), mixed: mixed(rows),
+    percents: { plans: own('plus'), packs: own('hammers'), ...(Object.keys(own('offer')).length && { offers: own('offer') }) }, label: spanLabel(rows) || discountLabel(p, p.percent, currency), mixed: mixed(rows),
     discounts: rows.map((r) => ({ what: r.what, id: r.id, name: r.name, label: r.label, own: r.own })),
-    expiresAt: p.expiresAt, plus: p.plus !== false, plans: p.plans ?? [], hammers: p.hammers === true, packs: p.packs ?? [],
+    expiresAt: p.expiresAt, plus: p.plus !== false, plans: p.plans ?? [], hammers: p.hammers === true, packs: p.packs ?? [], offers: p.offers === true, offerIds: p.offerIds ?? [],
     reward: p.reward ?? null, rewardLabel: rewardLabel(p), rewarded: p.uses.reduce((s, u) => s + (u.reward ?? 0), 0),
     creator: p.creator ? { ...p.creator, mc: p.creator.mc ?? null, nick: p.creator.nick ?? null, links: require('../features/streamers').links(p.creator.streams) } : null, note: p.note, active: p.active, state,
-    uses: p.uses.length, usesPlus: p.uses.filter((u) => u.what !== 'hammers').length, usesHammers: p.uses.filter((u) => u.what === 'hammers').length,
+    uses: p.uses.length, usesPlus: p.uses.filter((u) => u.what !== 'hammers' && u.what !== 'offer').length, usesHammers: p.uses.filter((u) => u.what === 'hammers').length, usesOffers: p.uses.filter((u) => u.what === 'offer').length,
     held: heldBy(p.code, now).length, revenue, given, lastUse: p.uses.at(-1)?.at ?? null, createdAt: p.createdAt, createdBy: p.createdBy,
   };
 }

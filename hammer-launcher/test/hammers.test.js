@@ -7,7 +7,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl } = require('../src/main/hammers');
+const { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl, cleanOffer, cleanPlan, cleanSub, payTarget } = require('../src/main/hammers');
 const { cleanItem, unlockedOf } = require('../src/main/codeitems');
 const { launcherFile } = require('../src/main/hammerclient');
 
@@ -19,6 +19,16 @@ const FLAME = { key: 'cape/flame', kind: 'cape', id: 'flame', name: 'Płomień',
 const SMITH = { key: 'item/c0ffee1234', kind: 'exclusive', id: 'c0ffee1234', name: 'Peleryna Kowala', description: 'Sto sztuk', type: 'cape', price: 1200, owned: false, plus: false, og: true, total: 100, left: 37, cape: 'item/c0ffee1234c0ffee', picture: '/api/launcher/items/c0ffee1234c0ffee.png' };
 const KNIGHT = { key: 'item/5eed5eed01', kind: 'exclusive', id: '5eed5eed01', name: 'Rycerz', type: 'skin', price: 500, owned: false, plus: false, variant: 'slim', picture: '/api/launcher/items/5eed5eed015eed5e.png' };
 const PACKS = [{ id: 'p1000', hammers: 1000, price: 1000, text: '10,00 zł', bonus: 0 }, { id: 'p2500', hammers: 2500, price: 2200, text: '22,00 zł', bonus: 14 }, { id: 'p5000', hammers: 5000, price: 4000, text: '40,00 zł', bonus: 25 }];
+const PLANS = [{ id: 'p7', name: 'Hammer+ na 7 dni', days: 7, price: 800, text: '8,00 zł' }, { id: 'pinf', name: 'Hammer+ na zawsze', days: 0, price: 5000, text: '50,00 zł' }];
+const KING = { id: 'o0123456789', name: 'Pakiet Króla', line: 'Wszystko naraz', price: 6999, text: '69,99 zł', billing: 'once', plus: { forever: true }, hammers: 5000, things: [{ key: 'cape/flame', name: 'Peleryna Płomień' }], gives: 'Hammer+ na zawsze + 5000 🔨', icon: '👑', iconPicture: '/api/launcher/offers/00000000000000a1.png', banner: '/api/launcher/offers/00000000000000a2.jpg', colors: ['#ffb02e', '#5b1d07'], badge: 'Hit zimy', featured: true };
+const CLUB = { id: 'o00000000ab', name: 'Klub Hammer+', price: 1299, text: '12,99 zł', billing: 'month', plus: { monthly: true }, hammers: 600, things: [], icon: '', colors: ['#5aa9ff', '#1b1650'], featured: false };
+const SUB1 = { id: 'sub_1AbC', offer: 'o00000000ab', name: 'Klub Hammer+', price: 1299, text: '12,99 zł', state: 'active', periodEnd: 1_800_000_000_000, since: 1_700_000_000_000, payments: 2, gives: 'Hammer+ + 600 🔨', plus: true, hammers: 600 };
+const ALL_PROMO = {
+  code: 'STREAM10', label: '−10%', creator: 'StreamerPL',
+  packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }],
+  plans: [{ id: 'p7', price: 800, discount: 80, total: 720, text: '7,20 zł', percent: 10 }],
+  offers: [{ id: 'o00000000ab', price: 1299, discount: 130, total: 1169, text: '11,69 zł', percent: 10 }],
+};
 const shopOf = (patch = {}) => ({
   hammers: 1650, plus: true, daily: { amount: 10, available: true, claimed: false, resetsIn: 3_600_000 }, payments: true, packs: PACKS, currency: 'pln',
   deal: { key: 'pet/fox', percent: 30, endsIn: 3_600_000 }, catalogue: [WINGS, FOX, FLAME, SMITH, KNIGHT],
@@ -44,8 +54,17 @@ function fakeSite(shop = shopOf()) {
     }
     if (pathname === '/shop/checkout') return { url: site.url, order: 'o1' };
     if (pathname === '/shop/promo') {
-      if (json.code !== 'STREAM10') throw new Error('Nie ma takiego kodu – sprawdź pisownię.');
+      if (site.refuse) throw Object.assign(new Error(site.refuse), { status: 409 });
+      if (json.code !== 'STREAM10') throw Object.assign(new Error('Nie ma takiego kodu – sprawdź pisownię.'), { status: 404 });
+      if (json.all) return { promo: { ...ALL_PROMO } };
       return { promo: site.promo ?? { code: 'STREAM10', label: '−10%', creator: 'StreamerPL', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł', note: 'Najmniejsza płatność kartą to 2,00 zł – tyle zostaje do zapłaty.' }] } };
+    }
+    if (pathname === '/shop/subscription') {
+      const sub = site.shop.subscriptions?.find((x) => x.id === json.id);
+      if (!sub) throw Object.assign(new Error('Nie ma takiej subskrypcji na tym koncie.'), { status: 404 });
+      const changed = { ...sub, state: json.action === 'cancel' ? 'ending' : 'active' };
+      site.shop = { ...site.shop, subscriptions: site.shop.subscriptions.map((x) => (x.id === json.id ? changed : x)) };
+      return { subscription: changed, shop: site.shop };
     }
     throw new Error(`nieznana ścieżka ${pathname}`);
   };
@@ -54,16 +73,24 @@ function fakeSite(shop = shopOf()) {
 
 function setup({ shop, account = ACCOUNT } = {}) {
   const site = fakeSite(shop);
-  const seen = { emitted: [], opened: [], refreshed: 0, changed: 0, pictures: [] };
+  const seen = { emitted: [], opened: [], refreshed: 0, changed: 0, pictures: [], plus: 0, redeemed: [] };
   let who = account;
   const hammers = createHammers({
     call: site.call,
     account: () => who,
-    codeItems: { refresh: async () => void (seen.refreshed += 1) },
+    codeItems: {
+      refresh: async () => void (seen.refreshed += 1),
+      redeem: async (code) => {
+        seen.redeemed.push(code);
+        if (code !== 'TEST2026' && code !== 'GIFT.ABC.123') throw new Error('Nie ma takiego kodu – sprawdź pisownię.');
+        return { item: { id: 'a1b2c3d4e5', name: 'Smocza peleryna' }, already: false };
+      },
+    },
     pictureOf: async (p) => (seen.pictures.push(p), PNG),
     openUrl: async (url) => void seen.opened.push(url),
     emit: (channel, payload) => seen.emitted.push([channel, payload]),
     onChange: () => void (seen.changed += 1),
+    onPlus: () => void (seen.plus += 1),
     now: () => 1_000,
   });
   return { hammers, site, seen, as: (a) => (who = a) };
@@ -175,7 +202,7 @@ test('hammers: the state is kept per account and told to the window, with the pi
   await assert.rejects(() => hammers.refresh(), /Zaloguj się kontem Microsoft/);
   await assert.rejects(() => hammers.buy('wings/angel'), /Zaloguj się kontem Microsoft/);
   await assert.rejects(() => hammers.claim(), /Zaloguj się kontem Microsoft/);
-  await assert.rejects(() => hammers.checkout('p1000'), /Zaloguj się kontem Microsoft/);
+  await assert.rejects(() => hammers.checkout('p1000', '', true), /Zaloguj się kontem Microsoft/);
   assert.equal(site.calls.length, asked);
 });
 
@@ -227,7 +254,7 @@ test('hammers: the daily młotki and a pack', async () => {
   assert.deepEqual(got.shop.daily, { amount: 10, available: false, claimed: true, resetsIn: 3_600_000 });
   assert.deepEqual(site.calls.at(-1), { method: 'POST', pathname: '/shop/claim', json: {} });
 
-  const pay = await hammers.checkout('p2500');
+  const pay = await hammers.checkout('p2500', '', true);
   assert.deepEqual(pay, { order: 'o1', opened: true });
   const sent = site.calls.at(-1);
   assert.equal(sent.pathname, '/shop/checkout');
@@ -237,10 +264,10 @@ test('hammers: the daily młotki and a pack', async () => {
 
   // the website (or someone in between) answers with another address: nothing is opened
   site.url = 'https://stripe.example.com/pay';
-  await assert.rejects(() => hammers.checkout('p1000'), /Nie udało się otworzyć płatności/);
+  await assert.rejects(() => hammers.checkout('p1000', '', true), /Nie udało się otworzyć płatności/);
   assert.equal(seen.opened.length, 1);
   const asked = site.calls.length;
-  for (const bad of ['', '1000', 'p', 'p12345678', 'p10; rm', null]) await assert.rejects(() => hammers.checkout(bad), /Nie ma już takiej paczki/);
+  for (const bad of ['', '1000', 'p', 'p12345678', 'p10; rm', null]) await assert.rejects(() => hammers.checkout(bad, '', true), /Nie ma już takiej paczki/);
   assert.equal(site.calls.length, asked);
 });
 
@@ -260,14 +287,14 @@ test('hammers: a creator / promo code on the packs – what it does, and the pac
   assert.equal(site.calls.length, asked);
 
   // the pack with the code: it goes to the payment as `promo`; without one the field is not sent at all
-  await hammers.checkout('p1000', 'stream10');
+  await hammers.checkout('p1000', 'stream10', true);
   assert.deepEqual([site.calls.at(-1).json.pack, site.calls.at(-1).json.promo], ['p1000', 'STREAM10']);
-  await hammers.checkout('p1000');
+  await hammers.checkout('p1000', '', true);
   assert.equal('promo' in site.calls.at(-1).json, false);
-  await hammers.checkout('p1000', '');
+  await hammers.checkout('p1000', '', true);
   assert.equal('promo' in site.calls.at(-1).json, false);
   const before = site.calls.length;
-  await assert.rejects(() => hammers.checkout('p1000', 'zły kod!'), /Wpisz kod – od 4 do 24 znaków/);
+  await assert.rejects(() => hammers.checkout('p1000', 'zły kod!', true), /Wpisz kod – od 4 do 24 znaków/);
   assert.equal(site.calls.length, before, 'a broken code never opens a payment at the full price');
   assert.equal(seen.opened.length, 3);
 
@@ -321,4 +348,130 @@ test('hammers: what was bought is held like an item on a code and written for th
   assert.deepEqual(dirty.unlocked.skies, ['sky_dawn']);
   assert.deepEqual(dirty.unlocked.trail, ['rainbow']);
   assert.equal(dirty.unlocked.admin, undefined);
+});
+
+test('hammers: Hammer+ plans, the owner\'s offers and the account\'s subscriptions are checked field by field', () => {
+  const st = cleanState(shopOf({ plans: PLANS, offers: [KING, CLUB], subscriptions: [SUB1], plusUntil: 1_800_000_000_000, packs: [{ ...PACKS[0], badge: 'Na start' }, PACKS[1]] }));
+  assert.deepEqual(st.plans, PLANS);
+  assert.deepEqual(st.offers.map((o) => [o.id, o.billing, o.featured, o.plus]), [['o0123456789', 'once', true, { forever: true }], ['o00000000ab', 'month', false, { monthly: true }]]);
+  assert.deepEqual(st.offers[0].things, [{ key: 'cape/flame', name: 'Peleryna Płomień' }]);
+  assert.equal(st.offers[0].iconPicture, '/api/launcher/offers/00000000000000a1.png');
+  assert.deepEqual(st.subscriptions, [SUB1]);
+  assert.equal(st.plusUntil, 1_800_000_000_000);
+  assert.deepEqual(st.packs.map((p) => p.badge ?? null), ['Na start', null]);
+  // Hammer+ forever is 0, not „none”; a website before 2.0.1 sends none of it
+  assert.equal(cleanState(shopOf({ plusUntil: 0 })).plusUntil, 0);
+  const old = cleanState(shopOf());
+  assert.deepEqual([old.plans, old.offers, old.subscriptions, old.plusUntil], [[], [], [], null]);
+  assert.equal(cleanState(shopOf({ plusUntil: 'jutro' })).plusUntil, null);
+
+  // what cannot be trusted is left out, or the offer's look falls back to its colours
+  for (const bad of [{ ...PLANS[0], id: '../x' }, { ...PLANS[0], price: 0 }, { ...PLANS[0], days: -1 }, null]) assert.equal(cleanPlan(bad), null, JSON.stringify(bad));
+  for (const bad of [{ ...KING, id: 'o123' }, { ...KING, billing: 'year' }, { ...KING, price: -5 }, { ...KING, name: '' }, null]) assert.equal(cleanOffer(bad), null, JSON.stringify(bad));
+  const odd = cleanOffer({ ...KING, colors: ['red', '#000000'], iconPicture: 'https://evil.example/x.png', banner: '/api/launcher/offers/../../x.jpg', things: [{ key: '../../etc' }, { key: 'pet/fox' }], plus: { days: 'dużo' }, name: `Pakiet\u0000${'K'.repeat(80)}` });
+  assert.deepEqual(odd.colors, ['#ff9a3c', '#7c2d12']);
+  assert.deepEqual([odd.iconPicture, odd.banner, odd.plus], [null, null, null]);
+  assert.deepEqual(odd.things, [{ key: 'pet/fox', name: 'pet/fox' }]);
+  assert.ok(odd.name.length <= 40 && !odd.name.includes('\u0000'));
+  for (const bad of [{ ...SUB1, id: 'sub_' }, { ...SUB1, id: 'cus_123' }, { ...SUB1, state: 'paused' }, null]) assert.equal(cleanSub(bad), null, JSON.stringify(bad));
+  assert.equal(cleanSub({ ...SUB1, offer: '../x' }).offer, null);
+});
+
+test('hammers: a Hammer+ plan, an offer or a pack is paid on Stripe\'s page – with the code when there is one', async () => {
+  const { hammers, site, seen } = setup({ shop: shopOf({ plans: PLANS, offers: [KING, CLUB] }) });
+  assert.deepEqual(await hammers.checkout({ plan: 'p7' }, 'stream10', true), { order: 'o1', opened: true });
+  const sent = site.calls.at(-1);
+  assert.deepEqual([sent.method, sent.pathname, sent.json.plan, sent.json.promo, 'pack' in sent.json], ['POST', '/shop/checkout', 'p7', 'STREAM10', false]);
+  assert.match(sent.json.requestId, /^[0-9a-f-]{36}$/);
+  assert.equal(sent.json.consent, true, 'the ticked box goes along – the website refuses a payment without it');
+  await hammers.checkout({ offer: 'o00000000ab' }, '', true);
+  assert.deepEqual([site.calls.at(-1).json.offer, 'promo' in site.calls.at(-1).json], ['o00000000ab', false]);
+  await hammers.checkout({ pack: 'p1000' }, 'STREAM10', true);
+  assert.deepEqual([site.calls.at(-1).json.pack, site.calls.at(-1).json.promo], ['p1000', 'STREAM10']);
+  await hammers.checkout('p2500', '', true); // the 1.x way: a pack id alone
+  assert.equal(site.calls.at(-1).json.pack, 'p2500');
+  assert.equal(seen.opened.length, 4);
+  // what cannot be a product never leaves the computer
+  const asked = site.calls.length;
+  await assert.rejects(() => hammers.checkout({ plan: '../admin' }, '', true), /Nie ma już takiego planu Hammer\+/);
+  await assert.rejects(() => hammers.checkout({ offer: 'o1' }, '', true), /Tej oferty nie ma już w Sklepie/);
+  await assert.rejects(() => hammers.checkout({}, '', true), /Nie ma już takiej paczki/);
+  await assert.rejects(() => hammers.checkout({ plan: 'p7' }, 'zły kod!', true), /Wpisz kod/);
+  // the box „Chcę dostać zakup od razu…” not ticked: nothing is asked, for any product
+  for (const what of [{ plan: 'p7' }, { offer: 'o00000000ab' }, { pack: 'p1000' }, 'p1000']) for (const consent of [undefined, false, 'true', 1]) await assert.rejects(() => hammers.checkout(what, '', consent), /Zaznacz zgodę na natychmiastowe dostarczenie/);
+  assert.equal(site.calls.length, asked);
+  assert.deepEqual([payTarget('p1000'), payTarget({ plan: 'pinf' }), payTarget({ offer: 'o0123456789' }), payTarget({ pack: 'x' }), payTarget(7)], [['pack', 'p1000'], ['plan', 'pinf'], ['offer', 'o0123456789'], null, null]);
+  // a page that is not Stripe's is never opened
+  site.url = 'https://evil.example/pay';
+  await assert.rejects(() => hammers.checkout({ plan: 'p7' }, '', true), /Nie udało się otworzyć płatności/);
+  assert.equal(seen.opened.length, 4);
+});
+
+test('hammers: a subscription is cancelled and resumed on the website, the window hears the new state', async () => {
+  const { hammers, site, seen } = setup({ shop: shopOf({ offers: [CLUB], subscriptions: [SUB1] }) });
+  const off = await hammers.subscription('sub_1AbC', 'cancel');
+  assert.deepEqual(site.calls.at(-1), { method: 'POST', pathname: '/shop/subscription', json: { id: 'sub_1AbC', action: 'cancel' } });
+  assert.equal(off.subscription.state, 'ending');
+  assert.equal(off.shop.subscriptions[0].state, 'ending');
+  assert.equal(seen.emitted.at(-1)[0], 'hammers:update');
+  assert.equal((await hammers.subscription('sub_1AbC', 'resume')).subscription.state, 'active');
+  const asked = site.calls.length;
+  await assert.rejects(() => hammers.subscription('cus_1', 'cancel'), /Nie ma takiej subskrypcji/);
+  await assert.rejects(() => hammers.subscription('sub_1AbC', 'delete'), /anulować albo wznowić/);
+  assert.equal(site.calls.length, asked);
+  await assert.rejects(() => hammers.subscription('sub_other', 'cancel'), /Nie ma takiej subskrypcji na tym koncie/); // the website's own answer
+});
+
+test('hammers: „Masz kod?” – a promo code names the plans, offers and packs it lowers; any other code is tried as a code for an item', async () => {
+  const { hammers, site, seen } = setup({ shop: shopOf({ plans: PLANS, offers: [CLUB] }) });
+  const { promo } = await hammers.code(' stream10 ');
+  assert.deepEqual(site.calls.at(-1).json, { code: 'STREAM10', all: true });
+  assert.deepEqual([promo.packs.length, promo.plans.length, promo.offers.length, promo.plans[0].text, promo.offers[0].percent], [1, 1, 1, '7,20 zł', 10]);
+  assert.equal(seen.redeemed.length, 0);
+  // the website does not know it as a promo code (404) → codeitems, as „Mam kod” on the Skórka page
+  const got = await hammers.code('test2026');
+  assert.deepEqual(seen.redeemed, ['TEST2026']);
+  assert.equal(got.redeemed.item.name, 'Smocza peleryna');
+  assert.equal(got.shop.hammers, 1650);
+  assert.equal(seen.changed, 1, 'the running game hears the new item');
+  // a code that is not of a promo code's shape goes straight there
+  const before = site.calls.length;
+  await hammers.code('GIFT.ABC.123');
+  assert.deepEqual(seen.redeemed.at(-1), 'GIFT.ABC.123');
+  assert.ok(site.calls.slice(before).every((c) => c.pathname !== '/shop/promo'));
+  // codeitems' own refusal reaches the player; a promo refusal that is not „unknown” is never tried as an item
+  await assert.rejects(() => hammers.code('NIEMA123'), /Nie ma takiego kodu/);
+  site.refuse = 'Ten kod nie działa na nic, co jest teraz w Sklepie.';
+  const tried = seen.redeemed.length;
+  await assert.rejects(() => hammers.code('STREAM10'), /nie działa na nic/);
+  assert.equal(seen.redeemed.length, tried);
+  await assert.rejects(() => hammers.code(''), /Wpisz kod/);
+  await assert.rejects(() => hammers.code('x'.repeat(65)), /Wpisz kod/);
+  // an answer that names only plans or only offers is a promo all the same; one that lowers nothing is refused
+  assert.deepEqual(cleanPromo({ code: 'STREAM10', packs: [], plans: ALL_PROMO.plans }).plans.length, 1);
+  assert.equal(cleanPromo({ code: 'STREAM10', packs: [], plans: [], offers: [] }), null);
+  assert.equal('plans' in cleanPromo({ code: 'STREAM10', packs: ALL_PROMO.packs }), false, 'an older website: packs only');
+});
+
+test('hammers: a paid plan or offer that moved Hammer+ asks for the Hammer+ code at once; the offers\' pictures come as data URLs', async () => {
+  const { hammers, site, seen } = setup({ shop: shopOf({ offers: [KING], plusUntil: null }) });
+  const st = await hammers.refresh();
+  assert.match(st.offers[0].iconImage, /^data:image\/png;base64,/);
+  assert.match(st.offers[0].bannerImage, /^data:image\/jpeg;base64,/);
+  assert.ok(seen.pictures.includes('/api/launcher/offers/00000000000000a1.png') && seen.pictures.includes('/api/launcher/offers/00000000000000a2.jpg'));
+  // Stripe confirmed a plan: Hammer+ moved → onPlus (the launcher picks the code up now, not in six hours)
+  site.shop = { ...site.shop, plusUntil: 1_800_000_000_000 };
+  await hammers.refresh({ check: true });
+  assert.equal(seen.plus, 1);
+  await hammers.refresh({ check: true });
+  assert.equal(seen.plus, 1, 'nothing moved – nothing asked');
+  site.shop = { ...site.shop, plusUntil: 0 };
+  await hammers.refresh();
+  assert.equal(seen.plus, 1, 'only a check after a payment asks');
+  // an offer that gave a thing: what the account holds is asked again
+  const held = seen.refreshed;
+  site.shop = { ...site.shop, catalogue: site.shop.catalogue.map((e) => (e.key === 'wings/angel' ? { ...e, owned: true } : e)) };
+  await hammers.refresh({ check: true });
+  assert.equal(seen.refreshed, held + 1);
+  assert.equal(seen.pictures.filter((p) => p.includes('/offers/')).length, 2, 'each picture is fetched once');
 });

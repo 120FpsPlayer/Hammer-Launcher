@@ -152,7 +152,7 @@ async function call(method, pathname, { who = null, body, origin = base, headers
 }
 /** Starts a Hammer+ checkout → { sessionId, orderId }. */
 async function checkout(plan, nick) {
-  const res = await call('POST', '/api/shop/checkout', { who: 'buyer', body: { kind: 'plus', plan, nick, requestId: crypto.randomUUID() } });
+  const res = await call('POST', '/api/shop/checkout', { who: 'buyer', body: { kind: 'plus', consent: true, plan, nick, requestId: crypto.randomUUID() } });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return { sessionId: res.body.url.split('/').pop(), orderId: res.body.order };
 }
@@ -206,8 +206,9 @@ test('the buyer gets the confirmation with the code (HTML + text) at the address
   mailOn();
   smtp.messages.length = 0;
   const { sessionId, orderId } = await buyPlus('p30', 'Steve', { customer_details: { email: BUYER_MAIL, name: 'Jan Kowalski' } });
-  // The line under Stripe's Pay button comes from config.launcher.json → checkout.plusMessage – and mentions the e-mail.
-  assert.equal(fakes.state.lastCheckout.get('custom_text[submit][message]'), require('../src/lib/config').checkout.plusMessage);
+  // The line under Stripe's Pay button: the digital note (no refunds – regulamin §8, src/web/consent.js), then
+  // config.launcher.json → checkout.plusMessage – which mentions the e-mail.
+  assert.equal(fakes.state.lastCheckout.get('custom_text[submit][message]'), `${require('../src/web/consent').NOTE} ${require('../src/lib/config').checkout.plusMessage}`);
   assert.match(fakes.state.lastCheckout.get('custom_text[submit][message]'), /na e-mail podany wyżej/);
   // The name above the price and the line under it: config.launcher.json → checkout.plusName / plusDescription.
   assert.match(fakes.state.lastCheckout.get('line_items[0][price_data][product_data][name]'), / – Steve$/);

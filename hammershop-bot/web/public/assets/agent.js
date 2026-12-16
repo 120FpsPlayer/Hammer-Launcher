@@ -571,6 +571,7 @@
       // What the code works on (Hammer+ on the website, packs of młotki in the launcher) and the creator's młotki.
       const onPlus = checkbox('Hammer+ na stronie', f.plus !== false);
       const onHammers = checkbox('Paczki młotków 🔨 w launcherze', f.hammers === true);
+      const onOffers = checkbox('Oferty i subskrypcje w launcherze', f.offers === true);
       const packs = (a.packs || []).map((p) => product(p.id, p.hammers + ' 🔨', (f.packs || []).indexOf(p.id) !== -1, (own.packs || {})[p.id]));
       const creatorNick = input('text', f.creatorNick || '', { maxlength: '16', autocomplete: 'off', spellcheck: 'false', placeholder: 'tu trafiają młotki' });
       const rewardType = select({ none: 'Bez nagrody', fixed: 'Stała liczba 🔨', percent: 'Procent kwoty' }, f.rewardType || 'none');
@@ -605,14 +606,14 @@
       const ownMap = (list, on) => ownOf(list, on).reduce((out, p) => { out[p.id] = Number(p.pct.value.trim().replace(',', '.')); return out; }, {});
       const ownSaid = () => ownOf(plans, onPlus.box.checked).concat(ownOf(packs, onHammers.box.checked)).map((p) => p.name + ' −' + p.pct.value.trim() + '%');
       const label = () => '−' + value.value + '%';
-      const things = () => [onPlus.box.checked ? 'Hammer+' : '', onHammers.box.checked ? 'młotki' : ''].filter(Boolean).join(' i ') || '…';
+      const things = () => [onPlus.box.checked ? 'Hammer+' : '', onHammers.box.checked ? 'młotki' : '', onOffers.box.checked ? 'oferty' : ''].filter(Boolean).join(' i ') || '…';
       const earns = () => (kind.value === 'creator' && rewardType.value !== 'none' && Number(rewardValue.value) >= 1 ? ' Twórca dostaje ' + (rewardType.value === 'percent' ? rewardValue.value + '% zapłaconej kwoty w młotkach' : rewardValue.value + ' 🔨 za każdy zakup') + '.' : '');
       return {
         body: [
           el('div', { class: 'pf-grid' }, [field('Kod', code), field('Rodzaj', kind), field('Rabat w % (1–90)', value)]),
           creatorRow,
           el('div', { class: 'pf-grid' }, [field('Limit użyć', max), field('Ile dni działa', days)]),
-          el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na co działa kod' }), onPlus.row, onHammers.row]),
+          el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na co działa kod' }), onPlus.row, onHammers.row, onOffers.row]),
           plansRow,
           packsRow,
           once.row,
@@ -622,7 +623,7 @@
         run: () => {
           const body = {
             code: code.value.trim(), kind: kind.value, discountType: 'percent', maxUses: max.value, expiresAt: Number(days.value) > 0 ? Date.now() + Number(days.value) * 86400000 : '',
-            plus: onPlus.box.checked, plans: plans.filter((p) => p.box.checked).map((p) => p.id), hammers: onHammers.box.checked, packs: packs.filter((p) => p.box.checked).map((p) => p.id),
+            plus: onPlus.box.checked, plans: plans.filter((p) => p.box.checked).map((p) => p.id), hammers: onHammers.box.checked, packs: packs.filter((p) => p.box.checked).map((p) => p.id), offers: onOffers.box.checked,
             oncePerPerson: once.box.checked, firstOnly: first.box.checked, creatorName: creator.value.trim(), creatorDiscord: creatorDiscord.value.trim().replace(/^@/, ''),
             creatorNick: creatorNick.value.trim(), rewardType: rewardType.value, rewardValue: rewardValue.value === '' ? '' : Number(rewardValue.value),
           };
@@ -1410,7 +1411,7 @@
   }
   const SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
   // (the server names each line's kind – its icon, its name and the panel's tab: src/web/activity.js LOOKS; this is the list for older answers)
-  const AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', shop: 'sklep', codes: 'kody', contests: 'konkursy', orders: 'zamowienia', discord: 'pulpit', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit' };
+  const AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', offers: 'plus', shop: 'sklep', codes: 'kody', contests: 'konkursy', orders: 'zamowienia', discord: 'pulpit', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit' };
   const AREA_DECK = { tasks: ['claude', 'zadania →'], bot: ['bot', 'bot →'], tiktok: ['tiktok', 'TikTok →'] };
   let journalSource = '';
   function renderJournal(list, items, short) {

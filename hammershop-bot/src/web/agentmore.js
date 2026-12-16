@@ -51,7 +51,8 @@ const hooksOf = (ctx) => ctx?.h ?? (ctx?.actions ? HOOKS.get(ctx.actions) : null
 const WHERE = Object.freeze({
   'partner albo streamer (dodanie, zmiana, usunięcie, logo)': 'Panel admina → Partnerstwa',
   'konkurs na zrzut (nowy, zamknięcie, zwycięzcy)': 'Panel admina → Konkursy',
-  'ceny w Sklepie, paczki młotków, dzienny prezent, okazja dnia, co jest w Hammer+ i zniżka z Hammer+': 'Panel admina → Sklep',
+  'ceny w Sklepie, dzienny prezent, okazja dnia, co jest w Hammer+ i zniżka z Hammer+': 'Panel admina → Sklep',
+  'cennik Hammer+, paczki młotków (ile i za ile), oferty za prawdziwe pieniądze i subskrypcje (anulowanie)': 'Panel admina → Hammer+',
   'peleryna z obrazka albo skórka na kod (wgranie pliku), zmiana i usunięcie kodu': 'Panel admina → Kody',
   'wgranie instalatora launchera z komputera': 'Panel admina → Wersje launchera → „1. Wgraj instalator”',
   'powrót do starszej wersji launchera, usunięcie wersji': 'Panel admina → Wersje launchera',
@@ -167,6 +168,8 @@ function state(ctx, { full = false, now = Date.now() } = {}) {
       .map((a) => ({ tytul: a.title, kiedy: when(a.at), ping: a.ping === 'everyone' ? '@everyone' : a.ping === 'role' ? 'rola powiadomień' : 'bez pingu' })),
   );
   part('zamowienia', () => ordersState(now));
+  // the owner's offers for real money and the monthly subscriptions (src/web/offers.js)
+  if (profile.launcher) part('oferty_i_subskrypcje', () => require('./offers').forAgent(ctx?.currency?.() ?? h?.currency?.() ?? 'pln', { full, now }));
   part('wiadomosci', () => ({ nieprzeczytane: store.unreadMessages(), wszystkie: store.messageList().length }));
   part('galeria', () => ({ czeka_na_decyzje: require('./community').overview().pending }));
   out.gdzie_kliknac = WHERE;
@@ -221,7 +224,7 @@ const TOOLS = [
     description:
       'Jeden dział panelu admina w całości – gdy stan_panelu pokazał listę skróconą (pole „skrocone”) albo potrzebujesz szczegółów. ' +
       'Działy to nazwy pól ze stan_panelu, m.in.: polaczenia (Discord, launcher, Hammer AI, płatności – czy działa i co kliknąć), partnerstwa (partnerzy i streamerzy), konkursy, polecane_serwery, ' +
-      'motyw_sezonowy, ostatnie_ogloszenia, zamowienia, wiadomosci, galeria, kody_rabatowe, przedmioty_na_kod, sklep, plany_hammer_plus, gdzie_kliknac (czego nie robisz kartą i gdzie właściciel to kliknie).',
+      'motyw_sezonowy, ostatnie_ogloszenia, zamowienia, wiadomosci, galeria, kody_rabatowe, przedmioty_na_kod, sklep, plany_hammer_plus, oferty_i_subskrypcje (oferty za prawdziwe pieniądze i subskrypcje co miesiąc), gdzie_kliknac (czego nie robisz kartą i gdzie właściciel to kliknie).',
     strict: true,
     input_schema: object({ dzial: str('Nazwa działu, np. "partnerstwa" albo "polaczenia"') }),
   },

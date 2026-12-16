@@ -277,6 +277,7 @@
     chosen = plan;
     $('nick-plan').textContent = plan.name + ' – ' + money(plan.price, plus.currency);
     $('nick-error').hidden = true;
+    if ($('consent')) { $('consent').checked = false; $('consent').parentNode.classList.remove('missing'); } // asked again for every purchase
     payReady();
     $('nick-dialog').showModal();
     $('nick').focus();
@@ -360,35 +361,49 @@
       if (promo && input.value.trim().toUpperCase() !== promo.code) promoClear();
     });
   }
-  /** The pay button as it starts: a page that comes back from Stripe with „Wstecz” must not keep „Sprawdzam nick…”. */
+  /**
+   * The pay button as it starts: a page that comes back from Stripe with „Wstecz” must not keep „Sprawdzam nick…”.
+   * It waits for the box „Chcę dostać zakup od razu…” – never ticked in advance (the server checks it too).
+   */
   function payReady() {
     var pay = $('nick-pay');
     if (!pay) return;
-    pay.disabled = false;
+    var box = $('consent');
+    pay.disabled = !(box && box.checked);
     pay.textContent = 'Przejdź do płatności';
   }
   window.addEventListener('pageshow', function (event) { if (event.persisted) payReady(); });
   function plusForm() {
     promoForm();
     $('nick-cancel').addEventListener('click', function () { $('nick-dialog').close(); });
+    var box = $('consent');
+    if (box) box.addEventListener('change', function () {
+      box.parentNode.classList.remove('missing');
+      if ($('nick-pay').textContent === 'Przejdź do płatności') $('nick-pay').disabled = !box.checked;
+    });
     $('nick-form').addEventListener('submit', function (event) {
       event.preventDefault();
       if (!chosen) return;
       var pay = $('nick-pay');
       var error = $('nick-error');
+      var agreed = $('consent');
+      if (agreed && !agreed.checked) {
+        agreed.parentNode.classList.add('missing');
+        agreed.focus();
+        return;
+      }
       pay.disabled = true;
       pay.textContent = 'Sprawdzam nick…';
       error.hidden = true;
       var requestId = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
       // A code typed but not checked yet goes along too: the server checks it and says plainly if it does not work.
       var code = promo ? promo.code : (promoInput() ? promoInput().value.trim() : '');
-      post('/api/shop/checkout', { kind: 'plus', plan: chosen.id, nick: $('nick').value.trim(), requestId: requestId, promo: code || undefined })
+      post('/api/shop/checkout', { kind: 'plus', plan: chosen.id, nick: $('nick').value.trim(), requestId: requestId, promo: code || undefined, consent: true })
         .then(function (r) { location.href = r.url; })
         .catch(function (err) {
           error.textContent = err.message;
           error.hidden = false;
-          pay.disabled = false;
-          pay.textContent = 'Przejdź do płatności';
+          payReady();
         });
     });
   }
@@ -745,7 +760,7 @@
       thanksShow(kind, [badge, el('h2', { id: 'thanks-h', text: title }), el('p', { id: 'thanks-lead', class: 'soft', text: lead }), thanksActions([thanksButton('primary', 'OK', thanksClose, true)])]);
     };
     if (params.get('payment') === 'cancelled') {
-      done('cancelled', thanksBadge(null), 'Płatność anulowana', 'Nic nie zostało pobrane. Paczkę możesz wybrać ponownie w launcherze: Sklep → Młotki.');
+      done('cancelled', thanksBadge(null), 'Płatność anulowana', 'Nic nie zostało pobrane. Możesz wybrać ponownie w launcherze: Sklep → Hammer+ i młotki.');
       cleanAddress(['payment']);
       return;
     }
@@ -756,11 +771,15 @@
     var tries = 0;
     var check = function () {
       post('/api/shop/hammers/verify', { sessionId: sessionId }).then(function (r) {
-        if (r.paid) return done('paid', thanksBadge('check'), 'Dziękujemy za zakup!', number(r.hammers) + ' młotków jest już na koncie ' + r.nick + '. Wróć do Hammer Launchera – Sklep pokaże je od razu.');
+        // (a pack of młotki, Hammer+ or an offer from the launcher's Sklep – r.kind, r.what)
+        var got = r.kind === 'plus' ? r.what + ' dla konta ' + r.nick + ' jest gotowy – Hammer Launcher włączy go sam w ciągu chwili.'
+          : r.kind === 'offer' ? (r.monthly ? 'Subskrypcja „' + r.what + '” działa' : '„' + r.what + '” jest już Twoje') + ' – wszystko trafiło na konto ' + r.nick + '. Wróć do Hammer Launchera: Sklep → Hammer+ i młotki.'
+          : number(r.hammers) + ' młotków jest już na koncie ' + r.nick + '. Wróć do Hammer Launchera – Sklep pokaże je od razu.';
+        if (r.paid) return done('paid', thanksBadge('check'), 'Dziękujemy za zakup!', got);
         if (r.status === 'pending' && ++tries < 8) return setTimeout(check, 2000);
-        if (r.status === 'pending') return done('pending', thanksBadge('history'), 'Płatność jeszcze się przetwarza', 'Stripe nie potwierdził jej od razu – czasem trwa to kilka minut. Gdy tylko przejdzie, młotki same pojawią się w launcherze.');
-        return done('failed', thanksBadge(null), 'Płatność nie przeszła', 'Nic nie zostało pobrane. Możesz spróbować ponownie w launcherze: Sklep → Młotki.');
-      }).catch(function (err) { done('failed', thanksBadge(null), 'Nie udało się sprawdzić płatności', err.message + ' Jeśli zapłaciłeś, młotki pojawią się w launcherze same.'); });
+        if (r.status === 'pending') return done('pending', thanksBadge('history'), 'Płatność jeszcze się przetwarza', 'Stripe nie potwierdził jej od razu – czasem trwa to kilka minut. Gdy tylko przejdzie, wszystko samo pojawi się w launcherze.');
+        return done('failed', thanksBadge(null), 'Płatność nie przeszła', 'Nic nie zostało pobrane. Możesz spróbować ponownie w launcherze: Sklep → Hammer+ i młotki.');
+      }).catch(function (err) { done('failed', thanksBadge(null), 'Nie udało się sprawdzić płatności', err.message + ' Jeśli zapłaciłeś, wszystko pojawi się w launcherze samo.'); });
     };
     check();
   }

@@ -430,7 +430,7 @@ test('Hammer+ in the panel: codes for a nick, checking a code, the price list is
 });
 
 async function buyPlus(plan, nick, who = 'buyer') {
-  const res = await call('POST', '/api/shop/checkout', { who, body: { kind: 'plus', plan, nick, requestId: crypto.randomUUID() } });
+  const res = await call('POST', '/api/shop/checkout', { who, body: { kind: 'plus', consent: true, plan, nick, requestId: crypto.randomUUID() } });
   if (res.status !== 200) return res;
   const sessionId = res.body.url.split('/').pop();
   fakes.pay(sessionId);

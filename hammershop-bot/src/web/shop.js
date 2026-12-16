@@ -4,7 +4,7 @@
  * „Sklep” – Hammer Launcher's shop and its currency, młotki 🔨 (Hammer Launcher's own site).
  *
  * A wallet belongs to a Minecraft account, like Hammer+. Młotki come from:
- *   · packs bought by card – the launcher's „Sklep” → „Młotki” opens Stripe's page for the account that is signed in
+ *   · packs bought by card – the launcher's „Sklep” → „Hammer+ i młotki” opens Stripe's page for the account that is signed in
  *     (POST /api/launcher/shop/checkout, src/web/server.js – an order of the kind 'hammers'; paid → creditOrder);
  *   · the daily gift of an active Hammer+ (claim – once a Polish day);
  *   · a creator code (src/web/codes.js): someone bought Hammer+ or a pack with the creator's code – the creator's
@@ -219,7 +219,7 @@ const packs = () => (Array.isArray(data().packs) ? data().packs : DEFAULT_PACKS)
 function packsJson(currency) {
   const list = packs();
   const dearest = Math.max(...list.map((p) => p.price / p.hammers));
-  return list.map((p) => ({ id: p.id, hammers: p.hammers, price: p.price, text: codes.money(p.price, currency), bonus: Math.round((dearest / (p.price / p.hammers) - 1) * 100) }));
+  return list.map((p) => ({ id: p.id, hammers: p.hammers, price: p.price, text: codes.money(p.price, currency), bonus: Math.round((dearest / (p.price / p.hammers) - 1) * 100), ...(p.badge && { badge: p.badge }) }));
 }
 
 /**
@@ -306,7 +306,7 @@ function stateFor(account, { plus = false, now = Date.now(), currency = 'pln', p
 function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
   const key = String(keyRaw ?? '');
   const balance = balanceOf(account.mc);
-  const short = (price) => problem(402, `Brakuje Ci ${price - balance} ${HAMMER} – to kosztuje ${price} ${HAMMER}, a masz ${balance} ${HAMMER}. Młotki kupisz w zakładce „Młotki”.`);
+  const short = (price) => problem(402, `Brakuje Ci ${price - balance} ${HAMMER} – to kosztuje ${price} ${HAMMER}, a masz ${balance} ${HAMMER}. Młotki kupisz w zakładce „Hammer+ i młotki”.`);
   const itemId = /^item\/([0-9a-f]{10})$/.exec(key)?.[1];
   if (itemId) {
     const item = codes.findItem(itemId);
@@ -360,7 +360,7 @@ function packOrder(packId, account, { promoCode = '', currency = 'pln', now = Da
 }
 
 /**
- * „Masz kod twórcy?” in the launcher's „Młotki”: what each pack costs with this code for this account →
+ * „Masz kod?” in the launcher's „Hammer+ i młotki”: what each pack costs with this code for this account →
  * { code, label, creator, packs: [{ id, price, discount, total, text, percent?, note? }] }. A code that works on none
  * of the packs is refused with the reason (a Polish sentence). Each pack is counted with its own percent (percent –
  * left out on the fixed amount of an old code); label speaks for the whole code: „−10%” when every pack listed gets
@@ -488,7 +488,11 @@ function grant(account, amountRaw, { note = '', now = Date.now() } = {}) {
   return { amount: delta, hammers: w.balance };
 }
 
-/** The packs from the panel's form: [{ hammers, price }] → saved, cheapest first. An empty list: the defaults again. */
+/**
+ * The packs from the panel's form (/admin → Hammer+ → „Paczki młotków”): [{ hammers, price, badge? }] → saved, cheapest
+ * first. badge: the pack's own flag in the launcher („Hit”, „Najlepsza cena”) – none: the launcher picks its own. An
+ * empty list: the defaults again.
+ */
 function setPacks(list, { currency = 'pln' } = {}) {
   if (!Array.isArray(list) || list.length > MAX_PACKS) throw problem(400, `Paczki: lista, najwyżej ${MAX_PACKS}.`);
   const minimum = codes.minimum(currency);
@@ -500,7 +504,8 @@ function setPacks(list, { currency = 'pln' } = {}) {
     if (!Number.isInteger(price) || price < minimum || price > 100_000_00) throw problem(400, `Cena paczki: co najmniej ${codes.money(minimum, currency)} (najmniejsza płatność kartą).`);
     if (seen.has(hammers)) throw problem(400, `Dwie paczki po ${hammers} młotków – zostaw jedną.`);
     seen.add(hammers);
-    return { id: `p${hammers}`, hammers, price };
+    const badge = line(p?.badge, 24);
+    return { id: `p${hammers}`, hammers, price, ...(badge && { badge }) };
   });
   const d = data(true);
   if (clean.length) d.packs = clean.sort((a, b) => a.hammers - b.hammers);

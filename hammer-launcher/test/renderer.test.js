@@ -590,7 +590,7 @@ ui('a new player who clicks GRAJ before signing in gets the Microsoft sign-in �
   });
 });
 
-ui('Hammer+: „Kup Hammer+” and, with Hammer+ on, „Przedłuż Hammer+” open Hammer+ on the website – not the plugin shop', async () => {
+ui('Hammer+: „Kup Hammer+” and „Przedłuż Hammer+” open Sklep → „Hammer+ i młotki” – the website only when the bot sells no plans', async () => {
   const patch = () => {
     window.__opened = [];
     window.hs.app.openExternal = async (url) => (window.__opened.push(url), true);
@@ -598,11 +598,20 @@ ui('Hammer+: „Kup Hammer+” and, with Hammer+ on, „Przedłuż Hammer+” op
   await withLauncher({ patch }, async ({ page, until }) => {
     await page.evaluate(() => HS.go('plus'));
     await page.locator('.plus-acts button', { hasText: 'Kup Hammer+' }).click();
+    await until(() => document.querySelector('.shop-tab.on')?.dataset.tab === 'hammers' && document.querySelectorAll('#view .sm-plan[data-plan]').length === 4);
     await page.evaluate(() => window.__plus(true));
+    await page.evaluate(() => HS.go('plus'));
     await until(() => document.querySelector('.plus-acts button')?.textContent.includes('Przedłuż Hammer+'));
     await page.locator('.plus-acts button', { hasText: 'Przedłuż Hammer+' }).click();
-    await until(() => window.__opened.length === 2);
-    assert.deepEqual(await page.evaluate(() => window.__opened), ['https://hammerclient.com/launcher#plus', 'https://hammerclient.com/launcher#plus']);
+    await until(() => document.querySelector('.shop-tab.on')?.dataset.tab === 'hammers');
+    assert.deepEqual(await page.evaluate(() => window.__opened), [], 'nothing opened in the browser');
+  });
+  // a bot that sells no plans: Hammer+ on the launcher's page of the website – not the plugin shop
+  await withLauncher({ patch: [patch, () => (window.__noPlans = true)] }, async ({ page, until }) => {
+    await page.evaluate(() => HS.go('plus'));
+    await page.locator('.plus-acts button', { hasText: 'Kup Hammer+' }).click();
+    await until(() => window.__opened.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.__opened), ['https://hammerclient.com/launcher#plus']);
   });
 });
 
@@ -764,6 +773,7 @@ ui('Sklep without Hammer+: the set is marked „Hammer+”, every other thing sh
 ui('Skórka → „Mam kod” with a gift code: one window shows the młotki, Hammer+ and every thing – the wallet, Hammer+ and the wardrobe follow; entered again it says so', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Skórka');
+    assert.equal(await page.evaluate(() => window.HS.plusOn()), false, 'no Hammer+ before the code');
     await page.locator('.wr-tab[data-tab="codes"]').click();
     await page.locator('.code-input').fill('hg-zima-2026-wygr');
     await page.locator('.code-redeem button').click();
@@ -778,7 +788,7 @@ ui('Skórka → „Mam kod” with a gift code: one window shows the młotki, Ha
     assert.equal(await page.locator('.modal .cg-row.bad').count(), 0);
     // the wallet in the title bar and Hammer+ followed, the wardrobe holds the new things
     await until(() => /2[\s\u00a0]?150/.test(document.getElementById('tb-hammers').textContent));
-    await until(() => document.querySelector('#tb-plus.on'));
+    await until(() => window.HS.plusOn()); // (the title bar has no Hammer+ button any more – Hammer+ lives in the Sklep)
     await page.locator('.modal button', { hasText: 'Do szafy' }).click();
     await until(() => !document.querySelector('.modal') && document.querySelector('.wr-tab.on[data-tab="extras"]'));
     await page.locator('.wr-tab[data-tab="codes"]').click();
@@ -790,6 +800,183 @@ ui('Skórka → „Mam kod” with a gift code: one window shows the młotki, Ha
     assert.equal(await page.locator('.modal h2').textContent(), 'Ten kod już wpisałeś(-aś)');
     await page.keyboard.press('Escape');
     await until(() => !document.querySelector('.modal'));
+  });
+});
+
+/* Sklep → the offers' banner (views/shopplus.js): the 10 s of a turn are made 300 ms here, so the test sees it turn. */
+const quickTurns = () => {
+  const every = window.setInterval;
+  window.setInterval = (fn, ms, ...rest) => every(fn, ms === 10_000 ? 300 : ms, ...rest);
+};
+/**
+ * The window before Stripe: „Przejdź do płatności” waits until the box „Chcę dostać zakup od razu…” – never ticked in
+ * advance – is ticked; then it goes on to the payment.
+ */
+async function consentAndPay(page) {
+  await page.locator('.modal .sm-consent').waitFor();
+  assert.equal(await page.locator('.modal .sm-consent-input').isChecked(), false, 'never ticked in advance');
+  assert.equal(await page.locator('.modal .sm-consent-pay').isDisabled(), true, 'the pay button waits for the box');
+  await page.locator('.modal .sm-consent-input').check();
+  assert.equal(await page.locator('.modal .sm-consent-pay').isDisabled(), false);
+  await page.locator('.modal .sm-consent-pay').click();
+}
+/** Which slide of the banner is on (its offer id), from the page. */
+const slideOn = () => document.querySelector('.shop-banner .sb-slide.on')?.dataset.offer ?? null;
+
+ui('Sklep: the featured offers turn in the banner at the top with dots, stop under the mouse and stand still for reduced motion; no Hammer+ pill in the title bar', async () => {
+  await withLauncher({ patch: [quickTurns, () => (window.__featuredOffers = 3)] }, async ({ page, nav, until }) => {
+    assert.equal(await page.locator('#tb-plus').count(), 0, 'the title bar has no Hammer+ button');
+    await nav('Sklep');
+    await until(() => document.querySelectorAll('.shop-banner .sb-slide').length === 3);
+    assert.equal(await page.locator('.shop-banner .sb-dot').count(), 3);
+    assert.equal(await page.locator('.shop-banner .sb-slide[aria-hidden="true"]').count(), 2, 'only the slide on shows to a screen reader');
+    // the banner stands above the page's own head; the balance and „Odśwież” stay in the head
+    assert.equal(await page.locator('.shop-wallet').count(), 1);
+    assert.equal(await page.locator('.page-head .btn.icon[aria-label="Odśwież Sklep"]').count(), 1);
+    // it turns by itself (every 10 s – 300 ms here)
+    await page.evaluate(`window.__slideOn = ${slideOn}`);
+    const first = await page.evaluate(slideOn);
+    await until((was) => window.__slideOn() !== was, first);
+    // under the mouse it waits
+    await page.locator('.shop-banner .sb-name').first().hover({ force: true });
+    await until(() => document.querySelector('.shop-banner.paused'));
+    const held = await page.evaluate(slideOn);
+    await page.waitForTimeout(1000);
+    assert.equal(await page.evaluate(slideOn), held, 'no turn while the mouse is on the banner');
+    await page.mouse.move(5, 700);
+    await until(() => !document.querySelector('.shop-banner.paused'));
+    // a dot shows its offer; clicked with the mouse it does not hold the turning once the mouse has left
+    await page.locator('.shop-banner .sb-dot').nth(2).click();
+    await until(() => document.querySelectorAll('.shop-banner .sb-dot')[2].classList.contains('on'));
+    await page.mouse.move(5, 700);
+    await until(() => !document.querySelector('.shop-banner.paused') && !document.querySelectorAll('.shop-banner .sb-dot')[2].classList.contains('on'));
+    await page.locator('.shop-banner .sb-dot').nth(2).click();
+    await until(() => document.querySelectorAll('.shop-banner .sb-dot')[2].classList.contains('on'));
+    // just dots – one per offer, the one shown a gold pill – no arrows and no numbers (the owner's wish)
+    assert.equal(await page.locator('.shop-banner .sb-arrow, .shop-banner .sb-count').count(), 0);
+    assert.equal(await page.locator('.shop-banner .sb-dot.on').count(), 1);
+    await until(() => document.querySelector('.shop-banner .sb-dot.on').offsetWidth > 2 * document.querySelector('.shop-banner .sb-dot:not(.on)').offsetWidth); // the lit dot is a wide pill
+    // ← / → with the keyboard on a dot switch too, round the ends
+    await page.locator('.shop-banner .sb-dot.on').focus();
+    await page.keyboard.press('ArrowRight');
+    await until(() => document.querySelectorAll('.shop-banner .sb-dot')[0].classList.contains('on'));
+    await page.keyboard.press('ArrowLeft');
+    await until(() => document.querySelectorAll('.shop-banner .sb-dot')[2].classList.contains('on'));
+    await page.keyboard.press('ArrowLeft');
+    await until(() => document.querySelectorAll('.shop-banner .sb-dot')[1].classList.contains('on') && document.activeElement?.classList.contains('sb-dot'));
+    // with the keyboard on it, it waits even without the mouse
+    await page.mouse.move(5, 700);
+    await until(() => document.querySelector('.shop-banner.paused'));
+    // prefers-reduced-motion: no turning at all
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await nav('Graj');
+    await nav('Sklep');
+    await until(() => document.querySelector('.shop-banner.still'));
+    const still = await page.evaluate(slideOn);
+    await page.waitForTimeout(1000);
+    assert.equal(await page.evaluate(slideOn), still, 'it stands still');
+  });
+  // the owner features nothing: Hammer+ and the młotki stand at the top, and lead to „Hammer+ i młotki”
+  await withLauncher({ patch: () => (window.__featuredOffers = 0) }, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await until(() => document.querySelector('.shop-banner.fallback'));
+    assert.equal(await page.locator('.shop-banner .sb-dot').count(), 0);
+    await page.locator('.shop-banner .btn', { hasText: 'Zobacz Hammer+ i młotki' }).click();
+    await until(() => document.querySelector('.shop-tab.on')?.dataset.tab === 'hammers' && document.querySelector('.sm-plus-card'));
+    await page.locator('.shop-banner .link-btn', { hasText: 'Co daje Hammer+?' }).click();
+    await until(() => document.querySelector('.plus-page'));
+  });
+});
+
+ui('Sklep → „Hammer+ i młotki”: one „Masz kod?” field – a creator code lowers the plans, offers and packs it works on and goes along to Stripe, an item code is redeemed', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await page.locator('.shop-tab[data-tab="hammers"]').click();
+    await until(() => document.querySelectorAll('.sm-plan[data-plan]').length === 4 && document.querySelectorAll('.sm-offer[data-offer]').length === 4 && document.querySelectorAll('.shop-pack[data-pack]').length === 3);
+    assert.equal(await page.locator('.shop-code').count(), 1, 'one code field on the tab');
+    // a code that works on nothing in the Sklep says why, under the field
+    await page.locator('.shop-code-form .input').fill('zima10');
+    await page.locator('.shop-code-form .btn').click();
+    await until(() => document.querySelector('.shop-code-error:not([hidden])')?.textContent.includes('nie działa na nic'));
+    // a creator code: the lower prices with the code on what it works on
+    await page.locator('.shop-code-form .input').fill('stream10');
+    assert.equal(await page.locator('.shop-code-form .input').inputValue(), 'STREAM10');
+    await page.locator('.shop-code-form .btn').click();
+    await until(() => document.querySelector('.shop-code.on'));
+    assert.deepEqual(
+      await page.evaluate(() => ['.sm-plan.cut', '.sm-offer.cut', '.shop-pack.cut'].map((s) => document.querySelectorAll(s).length)),
+      [2, 1, 2],
+    );
+    assert.match(await page.locator('.shop-code.on').innerText(), /StreamerPL/);
+    assert.match(await page.locator('.sm-plan[data-plan="p30"] .shop-pack-price').innerText(), /14,00 zł\s*12,60 zł/);
+    // a plan with the code: Stripe opens with it, Hammer+ comes by itself to this account
+    await page.locator('.sm-plan[data-plan="p30"] .btn.gold').click();
+    // the window before Stripe: what, for whom, the price with the code – and the box above the pay button
+    await page.locator('.modal .sm-buy.k-plan').waitFor();
+    assert.match(await page.locator('.modal .sm-buy-price').innerText(), /12,60 zł/);
+    assert.match(await page.locator('.modal .sm-consent-text').innerText(), /tracę prawo odstąpienia od umowy i nie ma zwrotów/);
+    // „Anuluj” leaves it there – nothing is asked
+    await page.locator('.modal-foot .btn', { hasText: 'Anuluj' }).click();
+    await until(() => !document.querySelector('.modal'));
+    assert.equal(await page.evaluate(() => window.__paidFor ?? null), null);
+    await page.locator('.sm-plan[data-plan="p30"] .btn.gold').click();
+    await consentAndPay(page);
+    await page.locator('.modal .shop-pay.k-plan').waitFor();
+    assert.deepEqual(await page.evaluate(() => [window.__paidFor, window.__paidWith, window.__paidConsent]), [{ plan: 'p30' }, 'STREAM10', true]);
+    await page.locator('.modal-foot .btn', { hasText: 'Sprawdź teraz' }).click();
+    await page.waitForTimeout(400);
+    await page.locator('.modal-foot .btn', { hasText: 'Sprawdź teraz' }).click();
+    await until(() => !document.querySelector('.modal') && document.querySelector('.plus-badge'));
+    assert.match(await page.locator('#toasts').innerText(), /Hammer\+ działa na Twoim koncie/);
+    // the code was for that purchase: the field is back, the prices too
+    await until(() => !document.querySelector('.shop-code.on') && !document.querySelector('.sm-plan.cut'));
+    // a pack without a code
+    await page.locator('.shop-pack[data-pack="p1000"] .btn').click();
+    await consentAndPay(page);
+    await page.locator('.modal .shop-pay.k-pack').waitFor();
+    assert.deepEqual(await page.evaluate(() => [window.__paidFor, window.__paidWith]), [{ pack: 'p1000' }, '']);
+    await page.locator('.modal-foot .btn', { hasText: 'Zamknij' }).click();
+    await until(() => !document.querySelector('.modal'));
+    // a code for an item goes to the codes of items – its own answer under the field
+    await page.locator('.shop-code-form .input').fill('test2026');
+    await page.locator('.shop-code-form .btn').click();
+    await until(() => document.querySelector('.shop-code-got:not([hidden])')?.textContent.includes('Smocza peleryna'));
+    assert.deepEqual(await page.evaluate(() => window.__codesTyped), ['ZIMA10', 'STREAM10', 'TEST2026']);
+  });
+});
+
+ui('Sklep → „Hammer+ i młotki”: a monthly offer says it renews before Stripe; its subscription shows with „Anuluj subskrypcję” and „Wznów”', async () => {
+  await withLauncher({ width: 1040, height: 660 }, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await page.locator('.shop-tab[data-tab="hammers"]').click();
+    await until(() => document.querySelectorAll('.sm-offer[data-offer]').length === 4);
+    assert.equal(await page.locator('.sm-subs-card').count(), 0, 'no subscription yet');
+    await page.locator('.sm-offer[data-offer="o0000000002"] .btn.gold').click();
+    await page.locator('.modal-head h2', { hasText: 'Subskrypcja co miesiąc' }).waitFor();
+    assert.match(await page.locator('.modal').innerText(), /12,99 zł co miesiąc/);
+    await consentAndPay(page);
+    await page.locator('.modal .shop-pay.k-offer').waitFor();
+    assert.deepEqual(await page.evaluate(() => [window.__paidFor, window.__paidWith]), [{ offer: 'o0000000002' }, '']);
+    await page.locator('.modal-foot .btn', { hasText: 'Sprawdź teraz' }).click();
+    await page.waitForTimeout(400);
+    await page.locator('.modal-foot .btn', { hasText: 'Sprawdź teraz' }).click();
+    await until(() => !document.querySelector('.modal') && document.querySelector('.sm-sub.active[data-sub]'));
+    assert.match(await page.locator('.sm-offer[data-offer="o0000000002"]').innerText(), /Masz tę subskrypcję/);
+    const id = await page.locator('.sm-sub').getAttribute('data-sub');
+    // cancel: asked first, then it runs to the end of the paid month
+    await page.locator('.sm-sub-cancel').click();
+    await page.locator('.modal-head h2', { hasText: 'Anulować subskrypcję?' }).waitFor();
+    await page.locator('.modal-foot .btn.danger').click();
+    await until(() => document.querySelector('.sm-sub.ending .sm-sub-resume'));
+    assert.match(await page.locator('.sm-sub').innerText(), /Anulowana – działa do/);
+    await page.locator('.sm-sub-resume').click();
+    await until(() => document.querySelector('.sm-sub.active .sm-sub-cancel'));
+    assert.deepEqual(await page.evaluate(() => window.__subActions), [
+      [id, 'cancel'],
+      [id, 'resume'],
+    ]);
+    // at the smallest window nothing runs off the page
+    assert.ok(await page.evaluate(() => document.getElementById('view').scrollWidth <= document.getElementById('view').clientWidth + 1));
   });
 });
 

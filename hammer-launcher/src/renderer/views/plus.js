@@ -335,11 +335,23 @@
     const on = Boolean(st.active);
     const shopUrl = state.info?.config?.shopUrl;
     const buy = shopUrl ? h('button.btn.gold', { type: 'button', onclick: () => HS.open(shopUrl) }, icon('store'), on ? 'Przedłuż w sklepie' : 'Kup w sklepie') : null;
-    // „Kup Hammer+”: straight to Hammer+ on the launcher's page of the website – only when the website is an https address.
+    // „Kup Hammer+” / „Przedłuż Hammer+”: the launcher's own Sklep → „Hammer+ i młotki” when the bot sells the plans
+    // there (paid by card on Stripe, Hammer+ lands on the selected Minecraft account); otherwise Hammer+ on the
+    // launcher's page of the website – only when the website is an https address. The shop (shopUrl) sells plugins.
     const website = String(state.info?.config?.website ?? '').replace(/\/+$/, '');
-    // „Przedłuż Hammer+” goes there too: Hammer+ is sold on the website – the shop (shopUrl) sells plugins and scripts.
     const plusPage = /^https:\/\/[^\s/]+/.test(website) ? `${website}/launcher#plus` : null;
-    const buyPlus = plusPage ? h('button.btn.gold', { type: 'button', onclick: () => HS.open(plusPage) }, icon('crown'), on ? 'Przedłuż Hammer+' : 'Kup Hammer+') : null;
+    const buyPlus =
+      plusPage || HS.shopUi
+        ? h('button.btn.gold.plus-buy', { type: 'button' }, icon('crown'), on ? 'Przedłuż Hammer+' : 'Kup Hammer+')
+        : null;
+    if (buyPlus)
+      buyPlus.onclick = () =>
+        HS.busy(buyPlus, async () => {
+          const shop = HS.shopUi?.current() ?? (await HS.shopUi?.load().catch(() => null));
+          if (shop?.payments && shop.plans?.length) return HS.shopUi.openPacks();
+          if (plusPage) return HS.open(plusPage);
+          HS.toast('warning', 'Sklep jest teraz niedostępny – spróbuj za chwilę.');
+        });
 
     /* the code */
     const input = h('input.input.code', { placeholder: 'HP1.…', spellcheck: false, autocomplete: 'off', 'aria-label': 'Kod Hammer+', disabled: !st.configured });
