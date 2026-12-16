@@ -66,6 +66,7 @@ public final class Modules {
     public static pl.hammershop.client.module.feature.World.RainScreen rainScreen;
     public static pl.hammershop.client.module.feature.World.Breath breath;
     public static pl.hammershop.client.module.feature.World.Footprints footprints;
+    public static pl.hammershop.client.module.feature.World.WetWorld wetWorld;
     public static Visuals.ChunkBorders chunkBorders;
     public static Visuals.OldAnimations oldAnimations;
     public static Visuals.ItemPhysics itemPhysics;
@@ -126,6 +127,7 @@ public final class Modules {
         rainScreen = null;
         breath = null;
         footprints = null;
+        wetWorld = null;
         chunkBorders = null;
         oldAnimations = null;
         itemPhysics = null;
@@ -258,6 +260,7 @@ public final class Modules {
             add(rainScreen = new pl.hammershop.client.module.feature.World.RainScreen());
             add(breath = new pl.hammershop.client.module.feature.World.Breath());
             add(footprints = new pl.hammershop.client.module.feature.World.Footprints());
+            add(wetWorld = new pl.hammershop.client.module.feature.World.WetWorld());
             add(landingWave = new pl.hammershop.client.module.feature.Effects.LandingWave());
             add(blockAnimations = new pl.hammershop.client.module.feature.Effects.BlockAnimations());
         }

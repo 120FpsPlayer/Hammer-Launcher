@@ -1181,5 +1181,12 @@
   "hammerclient.option.q_low": "Niska",
   "hammerclient.option.q_medium": "Średnia",
   "hammerclient.option.q_high": "Wysoka",
-  "hammerclient.option.q_ultra": "Ultra"
+  "hammerclient.option.q_ultra": "Ultra",
+  "hammerclient.module.wetworld": "Mokry świat",
+  "hammerclient.module.wetworld.desc": "W deszczu ziemia wokół Ciebie ciemnieje i błyszczy niebem, na równym gruncie stoją kałuże z odbiciem nieba, a krople robią w nich kręgi. Po deszczu powoli wysycha. Widzisz to tylko Ty.",
+  "hammerclient.setting.wet_amount": "Mokrość",
+  "hammerclient.setting.wet_puddles": "Kałuże",
+  "hammerclient.setting.wet_ripples": "Kręgi na wodzie",
+  "hammerclient.setting.wet_quality": "Jakość",
+  "hammerclient.module.wetworld.note": "Działa w deszczu – prawdziwym i z „Własnej pogody”. Nie tam, gdzie pada śnieg."
 }

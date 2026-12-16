@@ -1181,5 +1181,12 @@
   "hammerclient.option.q_low": "Low",
   "hammerclient.option.q_medium": "Medium",
   "hammerclient.option.q_high": "High",
-  "hammerclient.option.q_ultra": "Ultra"
+  "hammerclient.option.q_ultra": "Ultra",
+  "hammerclient.module.wetworld": "Wet world",
+  "hammerclient.module.wetworld.desc": "In rain the ground round you darkens and shines with the sky, puddles on level ground mirror it and the drops make rings in them. It dries slowly afterwards. Only you see it.",
+  "hammerclient.setting.wet_amount": "Wetness",
+  "hammerclient.setting.wet_puddles": "Puddles",
+  "hammerclient.setting.wet_ripples": "Ripples",
+  "hammerclient.setting.wet_quality": "Quality",
+  "hammerclient.module.wetworld.note": "Works in rain – the server's and that of „Własna pogoda”. Not where it snows."
 }

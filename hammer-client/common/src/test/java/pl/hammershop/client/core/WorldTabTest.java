@@ -25,7 +25,7 @@ class WorldTabTest {
     void theWorldTabHoldsTheWorldModules() throws java.io.IOException {
         Modules.init(new FakePlatform(java.nio.file.Files.createTempDirectory("hammer-world")));
         Set<String> world = Modules.ALL.stream().filter(m -> m.category == Module.Category.WORLD).map(m -> m.id).collect(Collectors.toSet());
-        for (String id : List.of("sky", "weather", "timechanger", "clouds", "fog", "skyfx", "ambience", "raindrops", "breath", "footprints", "landingwave", "blockanims")) {
+        for (String id : List.of("sky", "weather", "timechanger", "clouds", "fog", "skyfx", "ambience", "raindrops", "breath", "footprints", "landingwave", "blockanims", "wetworld")) {
             assertTrue(world.contains(id), id + " is in „Świat”");
         }
         assertFalse(world.contains("fullbright"), "fullbright stays in „Wygląd”");

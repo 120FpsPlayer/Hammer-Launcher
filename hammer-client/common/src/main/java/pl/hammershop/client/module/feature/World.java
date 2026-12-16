@@ -188,4 +188,48 @@ public final class World {
             return others.on();
         }
     }
+
+    /**
+     * Mokry świat: in rain – the server's or „Własna pogoda” – the ground round you gets darker with a sheen of the
+     * sky, puddles on level ground mirror the sky and the drops make rings in them; afterwards it dries slowly. Only on
+     * your screen ({@link pl.hammershop.client.core.Wet}); not where it snows or never rains.
+     */
+    public static final class WetWorld extends Module {
+        private final Setting.Slider wetness = slider("wet_amount", 0.8f, 0f, 1f, 0.05f, "%");
+        private final Setting.Slider puddles = slider("wet_puddles", 0.6f, 0f, 1f, 0.05f, "%");
+        private final Setting.Slider ripples = slider("wet_ripples", 0.8f, 0f, 1f, 0.05f, "%");
+        private final Setting.Choice quality = choice("wet_quality", pl.hammershop.client.core.Wet.MEDIUM, "q_low", "q_medium", "q_high");
+
+        public WetWorld() {
+            super("wetworld", "rain", Category.WORLD, false);
+        }
+
+        /** „Mokrość”, „Kałuże”, „Kręgi na wodzie”: 0 … 1 each. */
+        public float wetness() {
+            return wetness.value();
+        }
+
+        public float puddles() {
+            return puddles.value();
+        }
+
+        public float ripples() {
+            return ripples.value();
+        }
+
+        /** {@link pl.hammershop.client.core.Wet#LOW} … {@link pl.hammershop.client.core.Wet#HIGH}. */
+        public int quality() {
+            return quality.get();
+        }
+
+        /** The launcher's „Słaby komputer” / „Maks. FPS”: the low quality, once per preset picked (like Niebo). */
+        public boolean launcherGraphics(String preset) {
+            if (preset == null || preset.isEmpty() || preset.equals(data().values.get(SkyModule.LAUNCHER_GRAPHICS))) return false;
+            data().values.put(SkyModule.LAUNCHER_GRAPHICS, preset);
+            pl.hammershop.client.Hammer.config().markDirty();
+            if (!preset.equals("low") && !preset.equals("fps")) return false;
+            quality.set(pl.hammershop.client.core.Wet.LOW);
+            return true;
+        }
+    }
 }

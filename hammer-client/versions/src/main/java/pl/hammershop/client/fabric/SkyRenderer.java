@@ -62,11 +62,20 @@ public final class SkyRenderer {
     static void register() {
         try {
             //#if MC >= 26.1
-            LevelRenderEvents.COLLECT_SUBMITS.register(context -> draw(context.poseStack(), context.submitNodeCollector()));
+            LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+                draw(context.poseStack(), context.submitNodeCollector());
+                WetRenderer.draw(context.poseStack(), context.submitNodeCollector());
+            });
             //#elif MC >= 1.21.9
-            WorldRenderEvents.BEFORE_ENTITIES.register(context -> draw(context.matrices(), context.commandQueue()));
+            WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
+                draw(context.matrices(), context.commandQueue());
+                WetRenderer.draw(context.matrices(), context.commandQueue());
+            });
             //#else
-            WorldRenderEvents.AFTER_ENTITIES.register(context -> draw(context.matrixStack(), context.consumers()));
+            WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+                draw(context.matrixStack(), context.consumers());
+                WetRenderer.draw(context.matrixStack(), context.consumers());
+            });
             //#endif
         } catch (LinkageError e) {
             failed = true;
@@ -260,6 +269,7 @@ public final class SkyRenderer {
      * the frame – it follows the last frame drawn.
      */
     public static int fog(Camera camera, int game) {
+        lastFog = game & 0xFFFFFF;
         SkyModule m = Hammer.sky();
         if (m == null || !m.fog() || !drawn || failed || camera == null) return -1;
         if (System.nanoTime() - drawnAt > 500_000_000L) return -1; // the sky is not being drawn (a menu, a loading screen)
@@ -272,7 +282,21 @@ public final class SkyRenderer {
         //#endif
         int sky = Skies.fog(FRAME, look.x(), look.z());
         float t = Math.min(1f, m.tint());
-        return t >= 0.996f ? sky : mix(game & 0xFFFFFF, sky, t);
+        lastFog = t >= 0.996f ? sky : mix(game & 0xFFFFFF, sky, t);
+        return lastFog;
+    }
+
+    /** The fog colour of the last frame (the game's or the sky's): the horizon a puddle mirrors. */
+    private static int lastFog = 0x9DB8E8;
+
+    static int lastFog() {
+        return lastFog;
+    }
+
+    /** The colour overhead of our sky in the last frame, or -1 when the game's own sky is drawn. */
+    static int zenith() {
+        if (!drawn || failed || System.nanoTime() - drawnAt > 500_000_000L) return -1;
+        return Skies.zenith(FRAME);
     }
 
     /** „Barwa świata” above 100 %: the fog comes nearer (down to 70 % of its distance at 200 %); 1 otherwise. */

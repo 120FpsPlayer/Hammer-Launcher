@@ -519,6 +519,21 @@ public final class Skies {
         }
     }
 
+    /** The colour (RGB) of the dome's top in this frame – what a puddle mirrors overhead – or -1 without a dome. */
+    public static int zenith(Frame f) {
+        int best = -1;
+        float high = -2f;
+        for (int i = 0, n = Math.min(f.domeEnd, f.vertices); i < n; i++) {
+            float x = f.xyz[i * 3], y = f.xyz[i * 3 + 1], z = f.xyz[i * 3 + 2];
+            float l = (float) Math.sqrt(x * x + y * y + z * z);
+            if (l > 1e-6f && y / l > high) {
+                high = y / l;
+                best = i;
+            }
+        }
+        return best < 0 ? -1 : f.argb[best] & 0xFFFFFF;
+    }
+
     /** A sky that has stars the whole night (the fine far stars too). */
     private static boolean fineStars(int sky) {
         return switch (sky) {

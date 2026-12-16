@@ -73,6 +73,7 @@ public final class Hammer {
         Modules.init(p);
         // the launcher's „Słaby komputer” / „Maks. FPS” set the sky's quality low (once per preset picked)
         if (sky() != null) sky().launcherGraphics(config.graphics);
+        if (Modules.wetWorld != null) Modules.wetWorld.launcherGraphics(config.graphics);
         Modules.apply(true);
         Log.info("Gotowe – wersja " + version + " dla Minecrafta " + p.minecraftVersion() + ", " + Modules.ALL.size() + " modułów, panel: " + p.keyName(Keys.MENU.id));
     }
@@ -640,6 +641,12 @@ public final class Hammer {
     /** The breath in the frost module when it is on, else null. */
     public static pl.hammershop.client.module.feature.World.Breath breath() {
         var m = Modules.breath;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** „Mokry świat” when it is on, else null. */
+    public static pl.hammershop.client.module.feature.World.WetWorld wetWorld() {
+        var m = Modules.wetWorld;
         return m != null && config != null && m.enabled() ? m : null;
     }
 
