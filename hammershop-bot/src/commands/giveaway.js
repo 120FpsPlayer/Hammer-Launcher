@@ -45,7 +45,7 @@ module.exports = {
         // Any prize the bot hands out itself – młotki, Hammer+, a look of the Sklep, an item on a code – for each winner
         // (src/features/giveawayrewards.js; per place: the admin panel or Hammer AI).
         REWARD_OPTIONS.forEach((name, i) =>
-          s.addStringOption((o) => o.setName(name).setDescription(i ? `Prize the bot hands out #${i + 1} (optional)` : 'Prize the bot hands out: młotki, Hammer+ or a Sklep look (pick from the list)').setMaxLength(100).setAutocomplete(true)),
+          s.addStringOption((o) => o.setName(name).setDescription(i ? `Prize the bot hands out #${i + 1} (optional)` : 'Prize the bot hands out: młotki, Hammer+ or a launcher look (pick from the list)').setMaxLength(100).setAutocomplete(true)),
         );
       }
       return s;
