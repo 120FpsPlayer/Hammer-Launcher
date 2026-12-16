@@ -448,7 +448,8 @@ ui('English: a name the player typed stays as typed, also when it is a word of t
   };
   await withLauncher({ patch, lang: 'en' }, async ({ page, nav, until }) => {
     const texts = (selector) => page.evaluate((sel) => (window.HS_I18N.flush(), [...document.querySelectorAll(sel)].map((el) => el.textContent.trim())), selector);
-    assert.equal((await page.locator('.play-btn').innerText()).trim(), 'PLAY', 'the page is in English');
+    // (through texts(): the page is translated on the next frame, which a busy machine may not have drawn yet)
+    assert.deepEqual(await texts('.play-btn'), ['PLAY'], 'the page is in English');
     assert.deepEqual(await texts('.instance-pick b'), ['Mody']);
     await page.locator('.instance-pick').click();
     assert.deepEqual((await texts('.menu button span.ellipsis')).slice(0, 2), ['Mody', 'Serwery']);
