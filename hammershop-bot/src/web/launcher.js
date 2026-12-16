@@ -68,7 +68,28 @@
  *                         dashes – answered under the spelling asked for); only accounts whose emote started at most
  *                         EMOTE_MS ago, `ago` = milliseconds since it started. Hammer Client asks about once a second
  *                         while a Hammer Client player is near: not counted in the general limit, 900 a minute per
- *                         address. An older Hammer Client skips the ids it does not know.
+ *                         address. An older Hammer Client skips the ids it does not know. Three optional extras, each
+ *                         left out when empty: an emote in a duo has `with` (the partner's account, 32 hex digits) and
+ *                         `role` (0 = who invited, 1 = who accepted), and its `ago` is negative until it starts;
+ *                         `reactions: { "<uuid>": { reaction, ago } }` – Reakcje shown at most REACT_MS ago; and, when
+ *                         the call carries the player's own session (X-Hammer-Session), `invite: { from, emote, ago,
+ *                         left }` – the duo invite waiting for that account (only its own client learns of it).
+ *   POST duo              header X-Hammer-Session – Emotki w duecie (DUO_EMOTES). { invite: "<id>", to: "<uuid>" } →
+ *                         { ok, expires } asks another account to play a duo emote: only the inviting account must own
+ *                         it (a free one – FREE_DUO_EMOTES – needs just the session, the others Hammer+ or the emote
+ *                         bought / on a code, 403 otherwise); `to` must be announced as playing on Hammer Client (404),
+ *                         may hold one waiting invite (409 while another account's waits) and the inviting account
+ *                         holds one too (a new one takes the earlier back; { invite: null } takes it back); one invite
+ *                         per DUO_GAP_MS per account, 60 calls a minute per address. It waits DUO_INVITE_MS.
+ *                         { accept: "<uuid of who invited>" } → { ok, emote, with, role: 1, in } – only the invited
+ *                         account can; the emote then starts for both accounts at the same moment, `in` ms from now
+ *                         (DUO_LEAD_MS – so both and the players around learn it before it begins); 410 when no such
+ *                         invite waits. When one of the two stops (POST emote null – also before it has begun) or
+ *                         starts another emote, the partner's stops too. In memory only.
+ *   POST react            header X-Hammer-Session, { reaction: "<id>" } → { ok } – Reakcje: one of REACTIONS pops up
+ *                         above the account's player for the Hammer Clients around (GET emotes). Free for everyone;
+ *                         one per REACT_GAP_MS per account, 120 a minute per address; counts as "playing" like an
+ *                         emote. In memory for REACT_MS, never written down.
  *   PUT playing           { session: "<random id>", playing: true | false } → { ok } – public. A launcher (2.11.3+) says
  *                         "a game is running here" every two minutes while one runs, and false when it ends. `session`
  *                         is a random id made for that one game session – no account, no name. Kept in memory for five
@@ -456,7 +477,7 @@ async function minecraftProfile(token) {
 }
 
 /** Which methods each path under /api/launcher/ takes. */
-const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], accounts: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET', 'DELETE'], 'plus/holder': ['PUT'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'], items: ['GET'], 'items/redeem': ['POST'] };
+const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], accounts: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET', 'DELETE'], 'plus/holder': ['PUT'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'], duo: ['POST'], react: ['POST'], items: ['GET'], 'items/redeem': ['POST'] };
 
 // ── Who plays on Hammer Client right now: account → { until, home }. Only in memory – gone with a restart, back within a minute. ──
 const present = new Map();
@@ -535,17 +556,132 @@ function sweepEmotes(now) {
 function setEmote(mc, emote, now = Date.now()) {
   sweepEmotes(now);
   const before = emoting.get(mc);
-  if (before && now - before.at < EMOTE_GAP_MS) return false;
+  // Walking off a duo is always taken, even before it has begun: the partner must not hug the air.
+  if (before && now - before.at < EMOTE_GAP_MS && !(emote === null && before.with)) return false;
+  // In a duo: when one of the two stops or starts something else, the partner's half ends with it.
+  if (before?.with && emoting.get(before.with)?.with === mc) emoting.delete(before.with);
   if (emote || (before?.emote && now - before.at < EMOTE_MS)) emoting.set(mc, { emote, at: now });
   else emoting.delete(mc); // stopping what is over already changes nothing
   return true;
 }
 
-/** { emote, ago } of an account whose emote started at most EMOTE_MS ago – null otherwise. */
+/**
+ * { emote, ago } of an account whose emote started at most EMOTE_MS ago – null otherwise. One in a duo also says
+ * `with` (the partner's account) and `role`, and is told a moment before it starts (`ago` below zero).
+ */
 function emoteOf(mc, now = Date.now()) {
   const e = emoting.get(mc);
   const ago = e ? now - e.at : Infinity;
-  return e?.emote && ago >= 0 && ago <= EMOTE_MS ? { emote: e.emote, ago } : null;
+  if (!e?.emote || ago > EMOTE_MS || ago < (e.with ? -DUO_LEAD_MS : 0)) return null;
+  return e.with ? { emote: e.emote, ago, with: e.with, role: e.role } : { emote: e.emote, ago };
+}
+
+// ── Emotki w duecie: one account invites another; once that one accepts, the same emote starts for both. Only in memory. ──
+/** The duo emotes every Hammer Client player may invite to (Emotes.FREE_DUO in the mod says the same). */
+const FREE_DUO_EMOTES = Object.freeze(['highfive']);
+/** Every duo emote Hammer Client has (Emotes.DUO in the mod): only who invites must own it. */
+const DUO_EMOTES = Object.freeze([...FREE_DUO_EMOTES, ...codes.DUO_EMOTES]);
+const DUO_INVITE_MS = 15_000; // an invite waits this long
+const DUO_GAP_MS = 4000; // one invite per account this often
+const DUO_LEAD_MS = 1200; // an accepted duo starts this much later, so everyone around starts it on the same frame
+const MAX_INVITES = 20_000;
+const invites = new Map(); // the invited account → { from, emote, at }: one waiting invite per invited account
+const inviting = new Map(); // the inviting account → { to, at }: one waiting invite per inviting account, and the gap
+let invitesSwept = 0;
+
+function sweepInvites(now) {
+  if (now - invitesSwept < 30_000 && invites.size < MAX_INVITES && inviting.size < MAX_INVITES) return;
+  invitesSwept = now;
+  for (const [mc, i] of invites) if (now - i.at > DUO_INVITE_MS) invites.delete(mc);
+  for (const [mc, i] of inviting) if (now - i.at > DUO_INVITE_MS) inviting.delete(mc);
+  if (invites.size >= MAX_INVITES || inviting.size >= MAX_INVITES) {
+    invites.clear(); // flooded: forget, an invite lasts seconds anyway
+    inviting.clear();
+  }
+}
+
+/** The invite that waits for an account right now: { from, emote, at } – null when none (or it ran out). */
+function inviteFor(mc, now = Date.now()) {
+  const i = invites.get(mc);
+  return i && now - i.at >= 0 && now - i.at <= DUO_INVITE_MS ? i : null;
+}
+
+// ── Reakcje: the reaction that pops up above an account's player – account → { reaction, at }. Only in memory. ──
+/** Every reaction Hammer Client has, in the order of its bar (Reactions.IDS in the mod). All of them are free. */
+const REACTIONS = Object.freeze(['gg', 'heart', 'laugh', 'thumbsup', 'wow', 'sad', 'fire', 'hammer']);
+const REACT_MS = 4000; // a reaction is told to others for this long after it was sent (it shows for about three seconds)
+const REACT_GAP_MS = 1500; // one reaction per account this often
+const MAX_REACTING = 100_000;
+const reacting = new Map(); // mc → { reaction, at }
+let reactionsSwept = 0;
+
+function sweepReactions(now) {
+  if (now - reactionsSwept < 30_000 && reacting.size < MAX_REACTING) return;
+  reactionsSwept = now;
+  for (const [mc, r] of reacting) if (now - r.at > REACT_MS) reacting.delete(mc);
+  if (reacting.size >= MAX_REACTING) reacting.clear(); // flooded: forget, a reaction lasts seconds anyway
+}
+
+/** POST duo (an invite, taking it back, accepting one) and POST react – the session says who calls. */
+async function socialRoute(route, req, res, { send, fail, limited, plusOf, ip }) {
+  if (limited(req, `launcher-${route}`, route === 'duo' ? 60 : 120)) return fail(res, 429, SLOW_DOWN);
+  const who = launcherSession.verify(req.headers[community.SESSION_HEADER]);
+  if (!who) return fail(res, 401, 'Sesja launchera wygasła – zaloguj się ponownie.');
+  const body = await jsonBody(req, EMOTE_LIMIT);
+  const now = Date.now();
+  const ok = (extra = {}) => send(res, 200, { ok: true, ...extra }, { 'cache-control': 'no-store' });
+  if (route === 'react') {
+    if (!REACTIONS.includes(body.reaction)) return fail(res, 400, `Nieznana reakcja. Do wyboru: ${REACTIONS.join(', ')}.`);
+    sweepReactions(now);
+    const before = reacting.get(who.mc);
+    if (before && now - before.at < REACT_GAP_MS) return fail(res, 429, SLOW_DOWN);
+    reacting.set(who.mc, { reaction: body.reaction, at: now });
+    announce(who.mc, ip(req), { proven: true }); // showing a reaction is playing on Hammer Client, like an emote
+    return ok();
+  }
+  sweepInvites(now);
+  if (Object.hasOwn(body, 'accept')) {
+    const from = typeof body.accept === 'string' ? plus.normalizeUuid(body.accept) : null;
+    const invite = inviteFor(who.mc, now);
+    if (!from || invite?.from !== from) return fail(res, 410, 'To zaproszenie już wygasło.');
+    invites.delete(who.mc);
+    // Whatever either of them played (also another duo) ends: its partner's half too.
+    for (const mc of [from, who.mc]) {
+      const before = emoting.get(mc);
+      if (before?.with && emoting.get(before.with)?.with === mc) emoting.delete(before.with);
+    }
+    sweepEmotes(now);
+    const at = now + DUO_LEAD_MS;
+    emoting.set(from, { emote: invite.emote, at, with: who.mc, role: 0 });
+    emoting.set(who.mc, { emote: invite.emote, at, with: from, role: 1 });
+    announce(who.mc, ip(req), { proven: true });
+    return ok({ emote: invite.emote, with: from, role: 1, in: DUO_LEAD_MS });
+  }
+  if (!Object.hasOwn(body, 'invite')) return fail(res, 400, 'Brakuje pola „invite” (id emotki w duecie albo null) albo „accept” (konto, które zaprasza).');
+  const mine = inviting.get(who.mc);
+  const takeBack = () => {
+    if (mine?.to && invites.get(mine.to)?.from === who.mc) invites.delete(mine.to);
+  };
+  if (body.invite === null) {
+    takeBack();
+    if (mine) inviting.set(who.mc, { to: null, at: mine.at }); // the gap still counts from the invite itself
+    return ok();
+  }
+  const emote = body.invite;
+  if (!DUO_EMOTES.includes(emote)) return fail(res, 400, `Nieznana emotka w duecie. Do wyboru: ${DUO_EMOTES.join(', ')} – albo null, żeby cofnąć zaproszenie.`);
+  const to = typeof body.to === 'string' ? plus.normalizeUuid(body.to) : null;
+  if (!to || to === who.mc) return fail(res, 400, 'Brakuje pola „to” – konta gracza, którego zapraszasz.');
+  // Only who invites must own it: the invited player needs just Hammer Client.
+  if (!FREE_DUO_EMOTES.includes(emote) && !plusOf(who.mc) && codes.emoteUntil(who.mc, emote) === null) return fail(res, 403, 'Ta emotka w duecie jest częścią Hammer+ – wpisz swój kod w Hammer Launcherze albo kup ją w Sklepie.');
+  if (mine && now - mine.at < DUO_GAP_MS) return fail(res, 429, SLOW_DOWN);
+  if (!isPresent(to, now)) return fail(res, 404, 'Ten gracz nie gra teraz na Hammer Client.');
+  const waiting = inviteFor(to, now);
+  if (waiting && waiting.from !== who.mc) return fail(res, 409, 'Ten gracz ma już zaproszenie – spróbuj za chwilę.');
+  takeBack();
+  invites.set(to, { from: who.mc, emote, at: now });
+  inviting.set(who.mc, { to, at: now });
+  announce(who.mc, ip(req), { proven: true });
+  return ok({ expires: DUO_INVITE_MS });
 }
 
 /**
@@ -561,14 +697,26 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
     const now = Date.now();
     sweepEmotes(now);
     const emotes = {};
+    const reactions = {};
     for (const uuid of asked) {
       // Answered under the spelling that was asked for (with or without dashes), like GET capes.
       const mc = plus.normalizeUuid(uuid);
       const e = mc && emoteOf(mc, now);
       if (e) emotes[uuid] = e;
+      const r = mc && reacting.get(mc);
+      if (r && now - r.at >= 0 && now - r.at <= REACT_MS) reactions[uuid] = { reaction: r.reaction, ago: now - r.at };
     }
-    return send(res, 200, { now, emotes }, { 'cache-control': 'no-store' });
+    // The duo invite that waits for the asking player – only with that account's own session (a poll without one, as
+    // older Hammer Clients send it, gets the answer it always got).
+    const own = req.headers[community.SESSION_HEADER] ? launcherSession.verify(req.headers[community.SESSION_HEADER]) : null;
+    const invite = own ? inviteFor(own.mc, now) : null;
+    return send(res, 200, {
+      now, emotes,
+      ...(Object.keys(reactions).length > 0 && { reactions }),
+      ...(invite && { invite: { from: invite.from, emote: invite.emote, ago: now - invite.at, left: DUO_INVITE_MS - (now - invite.at) } }),
+    }, { 'cache-control': 'no-store' });
   }
+  if (route === 'duo' || route === 'react') return socialRoute(route, req, res, { send, fail, limited, plusOf, ip });
   if (limited(req, 'launcher-emote', 120)) return fail(res, 429, SLOW_DOWN);
   const who = launcherSession.verify(req.headers[community.SESSION_HEADER]);
   if (!who) return fail(res, 401, 'Sesja launchera wygasła – zaloguj się ponownie.');
@@ -715,7 +863,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token, x-hammer-session, x-hammer-download', 'access-control-max-age': '86400' });
   }
   // Emotki: their own limits instead of the general one (see emoteRoute).
-  if (route === 'emote' || route === 'emotes') return emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf, ip });
+  if (route === 'emote' || route === 'emotes' || route === 'duo' || route === 'react') return emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf, ip });
   // What Hammer Client asks while playing (others' looks, the Tab badges, nicknames on non-premium servers): their own,
   // larger limits instead of the general one – many players can share one address (a mobile network, a school).
   if (Object.hasOwn(IN_GAME_LIMITS, route) ? limited(req, `launcher-${route}`, IN_GAME_LIMITS[route]) : limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
@@ -989,4 +1137,4 @@ function join(req, res, url, { send }) {
   return send(res, 200, joinHtml(url), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': joinCsp() });
 }
 
-module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, CAPE_DESIGN, validDesign, EMOTES, FREE_EMOTES, EMOTE_MS, EMOTE_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };
+module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, CAPE_DESIGN, validDesign, EMOTES, FREE_EMOTES, EMOTE_MS, EMOTE_GAP_MS, DUO_EMOTES, FREE_DUO_EMOTES, DUO_INVITE_MS, DUO_GAP_MS, DUO_LEAD_MS, REACTIONS, REACT_MS, REACT_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };

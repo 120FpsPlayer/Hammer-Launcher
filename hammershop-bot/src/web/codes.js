@@ -93,7 +93,9 @@ const UNLOCKS = Object.freeze({
 });
 /** The slots of the item skins (a part of UNLOCKS): worn like cosmetics, drawn on the item in the hand. */
 const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow']);
-const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken']);
+/** The Hammer+ emotes played by two (Emotki w duecie) – only who invites must own one; the free „Piątka” is not here. */
+const DUO_EMOTES = Object.freeze(['hug', 'duodance']);
+const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', ...DUO_EMOTES]);
 const SLOT_NAMES = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga', sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku' };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
 const NAMES = Object.freeze({
@@ -106,7 +108,7 @@ const NAMES = Object.freeze({
   sword: { sword_hammer: 'Hammer', sword_fire: 'Ognisty', sword_ice: 'Lodowy', sword_neon: 'Neonowy', sword_emerald: 'Szmaragdowy', sword_cosmic: 'Kosmiczny' },
   pickaxe: { pickaxe_hammer: 'Hammer', pickaxe_fire: 'Ognisty', pickaxe_ice: 'Lodowy', pickaxe_neon: 'Neonowy', pickaxe_emerald: 'Szmaragdowy', pickaxe_cosmic: 'Kosmiczny' },
   bow: { bow_hammer: 'Hammer', bow_fire: 'Ognisty', bow_ice: 'Lodowy', bow_neon: 'Neonowy', bow_emerald: 'Szmaragdowy', bow_cosmic: 'Kosmiczny' },
-  emote: { wave: 'Machanie', dance: 'Taniec', clap: 'Oklaski', cheer: 'Radość', bow: 'Ukłon', facepalm: 'Facepalm', point: 'Tam!', dab: 'Dab', floss: 'Floss', robot: 'Robot', guitar: 'Gitara', zombie: 'Zombie', salute: 'Salut', tpose: 'T-pose', laugh: 'Beka', cry: 'Płacz', kick: 'Kopniak', think: 'Hmm…', boxing: 'Boks', jacks: 'Pajacyki', chicken: 'Kurczak' },
+  emote: { wave: 'Machanie', dance: 'Taniec', clap: 'Oklaski', cheer: 'Radość', bow: 'Ukłon', facepalm: 'Facepalm', point: 'Tam!', dab: 'Dab', floss: 'Floss', robot: 'Robot', guitar: 'Gitara', zombie: 'Zombie', salute: 'Salut', tpose: 'T-pose', laugh: 'Beka', cry: 'Płacz', kick: 'Kopniak', think: 'Hmm…', boxing: 'Boks', jacks: 'Pajacyki', chicken: 'Kurczak', hug: 'Przytulas', duodance: 'Taniec we dwoje' },
 });
 const TYPE_NAMES = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Dodatek z Hammer+', emote: 'Emotka z Hammer+' };
 
@@ -792,7 +794,7 @@ function itemRow(item, now = Date.now()) {
 }
 
 module.exports = {
-  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, UNLOCK_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
+  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,

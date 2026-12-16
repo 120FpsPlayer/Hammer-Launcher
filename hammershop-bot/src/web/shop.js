@@ -240,7 +240,7 @@ function catalogue(account, { plus = false, now = Date.now() } = {}) {
     const owned = keys.has(e.key);
     if (!base && !owned) continue;
     const today = deal?.key === e.key;
-    out.push({ key: e.key, kind: e.kind, id: e.id, name: e.name, price: today ? deal.price : base, owned, plus: true, ...(today && { was: base, deal: deal.percent }), ...(e.priceKind === 'capeMoving' && { moving: true }) });
+    out.push({ key: e.key, kind: e.kind, id: e.id, name: e.name, price: today ? deal.price : base, owned, plus: true, ...(today && { was: base, deal: deal.percent }), ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }) });
   }
   return out;
 }

@@ -151,7 +151,7 @@ test('the catalogue matches what the launcher API and Hammer Client know', () =>
   // every thing the shop sells is something the look check accepts – and nothing Hammer+ has is missing
   for (const slot of ['wings', 'hat', 'pet', 'trail']) assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === slot).map((e) => e.id), launcher.COSMETICS[slot], slot);
   assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'halo').map((e) => e.id), launcher.COSMETICS.haloStyle);
-  assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'emote').map((e) => e.id), launcher.EMOTES.filter((e) => !launcher.FREE_EMOTES.includes(e)));
+  assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'emote').map((e) => e.id), [...launcher.EMOTES.filter((e) => !launcher.FREE_EMOTES.includes(e)), ...launcher.DUO_EMOTES.filter((e) => !launcher.FREE_DUO_EMOTES.includes(e))]);
   assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'cape').map((e) => e.id).sort(), [...launcher.CAPES, ...Object.keys(launcher.MOVING_CAPES)].filter((c) => !launcher.FREE_CAPES.includes(c)).sort());
   assert.deepEqual(shop.MOVING_CAPES, Object.keys(launcher.MOVING_CAPES));
   // the item skins: all of Hammer Client's (itemskins.json), one price kind for every slot
