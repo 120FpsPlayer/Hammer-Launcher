@@ -6,14 +6,22 @@ const panels = require('../lib/panels');
 const { banner, hasBanner, bannerArt } = require('../lib/theme');
 const { CATEGORIES } = require('./layout');
 const { postsFor } = require('./content');
-const { sendItem, describeError } = require('./executor');
+const { sendItem, cardHash, describeError } = require('./executor');
 const { slash } = require('../lib/commandsPl');
 
 /**
  * /build only:panels – updates every banner, card and panel /build posted IN PLACE, so nothing
  * moves and other messages in those channels (vouches, giveaways, announcements, welcome cards)
  * are never touched.
+ *
+ * refreshChanged – the same, but only for the channels whose cards say something else now than when they were posted
+ * (each card is stored with a fingerprint of its payload – executor.cardHash); the Hammer Launcher server runs it by
+ * itself a minute after every start (src/features/cardsync.js), so new texts reach Discord with „Wdróż” alone.
  */
+
+const TEXT_TYPES = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
+/** Cards something else keeps up to date (#📶 status: src/features/statusalarm.js moves and edits it) – never here. */
+const LIVE_POSTS = new Set(['status']);
 
 /** Deletes the tracked /build messages of a channel (only those – nothing a person wrote). → how many were deleted. */
 async function removePosts(channel, tracked) {
@@ -75,7 +83,7 @@ async function syncPosts(channel, postKey, tracked, res) {
     } else if (type === 'card') {
       await msg.edit(item.payload);
       res.edited += 1;
-      out.push({ type, id: msg.id });
+      out.push({ type, id: msg.id, hash: cardHash(item.payload) });
     } else {
       const existing = db.panels(guild.id).find((p) => p.messageId === msg.id);
       const panel = { ...(existing ?? {}), ...(item.extra ?? {}), kind: item.panel, channelId: channel.id, messageId: msg.id };
@@ -114,7 +122,7 @@ async function refreshContent(guild) {
         continue;
       }
       const channel = guild.channels.cache.get(build.channels?.[ch.key] ?? '');
-      if (!channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) continue;
+      if (!channel || !TEXT_TYPES.includes(channel.type)) continue;
       try {
         posts[ch.key] = await syncPosts(channel, ch.post, posts[ch.key], res);
         res.channels += 1;
@@ -126,7 +134,81 @@ async function refreshContent(guild) {
   db.setBuild(guild.id, { ...db.build(guild.id), posts });
   // Panels sent with /panel in other channels get the new look too.
   await panels.refresh(guild).catch(() => null);
+  res.topics = await syncTopics(guild, res);
   return res;
 }
 
-module.exports = { refreshContent, syncPosts };
+/** What /build posts on a channel now, without a banner whose picture is missing (the same list syncPosts uses). */
+const itemsFor = (postKey, guild) => postsFor(postKey, guild).filter((item) => !item.banner || hasBanner(item.banner));
+
+/**
+ * Whether the messages tracked for a channel already show what it gets now: the same messages in the same order, every
+ * banner with its current picture, every card with the fingerprint of its current payload. Live panels (tickets,
+ * leaderboard) count as up to date – their own timers redraw them.
+ */
+function upToDate(items, entries) {
+  if (!entries?.length || entries.length !== items.length) return false;
+  return items.every((item, i) => {
+    const entry = entries[i];
+    if (item.banner) return entry.type === 'banner' && entry.banner === item.banner && entry.art === bannerArt(item.banner);
+    if (item.panel) return entry.type === 'panel';
+    return entry.type === 'card' && entry.hash === cardHash(item.payload);
+  });
+}
+
+/**
+ * Redraws, in place, the /build cards of every channel whose content changed since they were posted – the texts of a
+ * bot update, a new emoji or server icon. Channels whose cards are unchanged are not touched; a channel whose cards the
+ * bot never tracked (a server built before that) is left to /build only:panels. Channel topics follow (syncTopics).
+ * → { channels, edited, sent, removed, topics, errors }
+ */
+async function refreshChanged(guild) {
+  const res = { channels: 0, edited: 0, sent: 0, removed: 0, topics: 0, errors: [] };
+  const build = db.build(guild.id);
+  if (!build) return res;
+  for (const cat of CATEGORIES) {
+    for (const ch of cat.channels) {
+      if (!ch.post || LIVE_POSTS.has(ch.post)) continue;
+      const tracked = db.build(guild.id)?.posts?.[ch.key];
+      if (!tracked?.length) continue;
+      const channel = guild.channels.cache.get(build.channels?.[ch.key] ?? '');
+      if (!channel || !TEXT_TYPES.includes(channel.type)) continue;
+      try {
+        if (upToDate(itemsFor(ch.post, guild), tracked)) continue;
+        const posts = await syncPosts(channel, ch.post, tracked, res);
+        const now = db.build(guild.id);
+        db.setBuild(guild.id, { ...now, posts: { ...(now.posts ?? {}), [ch.key]: posts } });
+        res.channels += 1;
+      } catch (err) {
+        res.errors.push(`#${channel.name}: ${describeError(err)}`);
+      }
+    }
+  }
+  res.topics = await syncTopics(guild, res);
+  return res;
+}
+
+/**
+ * A channel topic the layout changed since the server was built: the channel gets the new one – but only while it still
+ * has one of the bot's earlier topics for it (layout `topicWas`), so a topic someone wrote by hand stays. → how many.
+ */
+async function syncTopics(guild, res = { errors: [] }) {
+  const build = db.build(guild.id);
+  let changed = 0;
+  for (const cat of CATEGORIES) {
+    for (const ch of cat.channels) {
+      if (!ch.topic || !ch.topicWas?.length) continue;
+      const channel = guild.channels.cache.get(build?.channels?.[ch.key] ?? '');
+      if (!channel || !TEXT_TYPES.includes(channel.type) || channel.topic === ch.topic || !ch.topicWas.includes(channel.topic ?? '')) continue;
+      try {
+        await channel.edit({ topic: ch.topic, reason: 'Nowy opis kanału' });
+        changed += 1;
+      } catch (err) {
+        res.errors.push(`Opis #${channel.name}: ${describeError(err)}`);
+      }
+    }
+  }
+  return changed;
+}
+
+module.exports = { refreshContent, refreshChanged, syncPosts, syncTopics, upToDate };

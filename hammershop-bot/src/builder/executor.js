@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const {
   AutoModerationActionType,
   AutoModerationRuleEventType,
@@ -726,6 +727,12 @@ async function publish(channel, postKey) {
   return posted.filter(Boolean);
 }
 
+/**
+ * A short fingerprint of a card's payload (its text, buttons and emojis). Stored with each posted card, so the bot can
+ * tell at start which cards say something else now than when they were posted (src/features/cardsync.js).
+ */
+const cardHash = (payload) => crypto.createHash('sha1').update(JSON.stringify(payload ?? null)).digest('base64url').slice(0, 16);
+
 /** Sends one content item and describes it. */
 async function sendItem(channel, item) {
   if (item.banner) {
@@ -738,7 +745,7 @@ async function sendItem(channel, item) {
     return { type: 'panel', id: msg.id, kind: item.panel };
   }
   const msg = await channel.send(item.payload);
-  return { type: 'card', id: msg.id };
+  return { type: 'card', id: msg.id, hash: cardHash(item.payload) };
 }
 
 async function ensureRoleOrder(guild, ids) {
@@ -751,4 +758,4 @@ async function ensureRoleOrder(guild, ids) {
   return true;
 }
 
-module.exports = { buildServer, publish, sendItem, describeError, discordLocale, BuildAborted, mergeOverwrites, channelOverwrites, everyoneCanRead, automodRules, brandAutomod, plannedSteps, logoPath, createRole, roleOptions, overwriteResolver, channelOptions, channelWanted, ensureRoleOrder };
+module.exports = { buildServer, publish, sendItem, cardHash, describeError, discordLocale, BuildAborted, mergeOverwrites, channelOverwrites, everyoneCanRead, automodRules, brandAutomod, plannedSteps, logoPath, createRole, roleOptions, overwriteResolver, channelOptions, channelWanted, ensureRoleOrder };

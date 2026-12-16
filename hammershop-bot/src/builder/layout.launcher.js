@@ -76,13 +76,16 @@ const CATEGORIES = [
     name: '🔨 LAUNCHER',
     profile: 'public',
     channels: [
-      text('launcher', '📥 pobierz', { profile: 'readonly', topic: 'Pobierz Hammer Launcher – zawsze aktualna wersja.', post: 'launcher' }),
+      // topicWas: the topics the bot wrote before – a channel that still has one gets the new topic by itself at the next
+      // start (src/features/cardsync.js); a topic someone wrote by hand stays.
+      text('launcher', '📥 pobierz', { profile: 'readonly', topic: 'Pobierz Hammer Launcher i poznaj Hammer Client – nasz mod w grze.', topicWas: ['Pobierz Hammer Launcher – zawsze aktualna wersja.'], post: 'launcher' }),
       // The admin panel of the website posts here: new versions (with the 🚀 Aktualizacje ping) and the launcher's news.
-      news('updates', '🚀 aktualizacje', { topic: 'Nowe wersje launchera i lista zmian.', post: 'updates' }),
+      news('updates', '🚀 aktualizacje', { topic: 'Nowe wersje launchera i Hammer Client z listą zmian.', topicWas: ['Nowe wersje launchera i lista zmian.'], post: 'updates' }),
       news('news', '📰 aktualności', { topic: 'Wiadomości, które widać też na ekranie głównym launchera.', post: 'news' }),
       // (#🗺️ plany is gone – the owner did not need it; src/features/roadmap.js deletes the old channel once.)
-      text('plus', '⭐ hammer-plus', { profile: 'readonly', topic: 'Hammer+ – co daje i jak go zdobyć.', post: 'plus' }),
-      text('faq', '❓ faq', { profile: 'readonly', topic: 'Najczęściej zadawane pytania o launcher.', post: 'faq' }),
+      // Hammer+ and the launcher's Sklep with młotki – two cards (content.launcher.js plus / shop).
+      text('plus', '⭐ hammer-plus', { profile: 'readonly', topic: 'Hammer+, Sklep i młotki 🔨 – co dają i jak je zdobyć.', topicWas: ['Hammer+ – co daje i jak go zdobyć.'], post: 'plus' }),
+      text('faq', '❓ faq', { profile: 'readonly', topic: 'Najczęściej zadawane pytania o launcher, Hammer Client, Hammer+ i młotki.', topicWas: ['Najczęściej zadawane pytania o launcher.'], post: 'faq' }),
       // „Status usług”: when Microsoft's sign-in, Mojang's downloads, Modrinth or Fabric stop working, the bot posts it
       // here by itself (src/features/statusalarm.js) – and edits it to „Naprawione” when it works again. A server built
       // before this channel existed gets it with /zbuduj tylko:update; until then the alarm only reaches the team's log.
@@ -108,7 +111,7 @@ const CATEGORIES = [
     name: '🤝 PARTNERSTWA',
     profile: 'public',
     channels: [
-      text('partnerships', '📋 współpraca', { profile: 'readonly', posters: ['support'], topic: 'Nasi partnerzy – i jak zostać jednym z nich.', post: 'partnerships' }),
+      text('partnerships', '📋 współpraca', { profile: 'readonly', posters: ['support'], topic: 'Nasi partnerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.', topicWas: ['Nasi partnerzy – i jak zostać jednym z nich.'], post: 'partnerships' }),
     ],
   },
   {
@@ -128,7 +131,7 @@ const CATEGORIES = [
     name: '🎧 POMOC',
     profile: 'public',
     channels: [
-      text('tickets', '🎫 tickety', { profile: 'readonly', topic: 'Otwórz ticket – pomoc z launcherem, błędy, Hammer+ i więcej.', post: 'tickets' }),
+      text('tickets', '🎫 tickety', { profile: 'readonly', topic: 'Otwórz ticket – pomoc z launcherem, błędy, Hammer+, młotki i nagrody. Zrzuty ekranu i linki wyślesz w tickecie.', topicWas: ['Otwórz ticket – pomoc z launcherem, błędy, Hammer+ i więcej.'], post: 'tickets' }),
       text('bugs', '🐛 zgłoś-błąd', { profile: 'readonly', topic: 'Jak zgłosić błąd, żebyśmy mogli go szybko naprawić.', post: 'bugs' }),
       text('suggestions', '💡 propozycje', { topic: 'Pomysły na nowe funkcje launchera i Hammer Client – jeden pomysł na wiadomość.', slowmode: 60, post: 'suggestions' }),
     ],
@@ -141,7 +144,7 @@ const CATEGORIES = [
       text('chat', '💬 czat', { topic: 'Ogólny czat – piszemy kulturalnie i po polsku.', slowmode: 3 }),
       // Chat channels carry no bot cards – just the conversation (czat, serwery).
       text('servers', '🎮 serwery', { topic: 'Szukasz ekipy albo serwera do gry? Napisz tutaj.', slowmode: 30 }),
-      text('giveaways', '🎉 giveawaye', { profile: 'readonly', topic: 'Giveawaye – kliknij Dołącz, żeby wziąć udział!', post: 'giveaways' }),
+      text('giveaways', '🎉 giveawaye', { profile: 'readonly', topic: 'Giveawaye – młotki, Hammer+ i rzeczy ze Sklepu. Kliknij Dołącz, żeby wziąć udział!', topicWas: ['Giveawaye – kliknij Dołącz, żeby wziąć udział!'], post: 'giveaways' }),
       text('leaderboard', '🏆 ranking', { profile: 'readonly', topic: 'Najaktywniejsi członkowie.', post: 'leaderboard' }),
       text('boosters', '💎 boosterzy', { profile: 'readonly', topic: 'Dziękujemy za boosty!', post: 'boosters' }),
     ],

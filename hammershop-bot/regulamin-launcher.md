@@ -1,7 +1,7 @@
 <!--
   REGULAMIN SERWERA HAMMER LAUNCHER – bot publikuje ten plik na kanale z regulaminem przy /zbuduj, gdy działa
-  z profilem launchera (BOT_PROFILE=launcher w .env). Po zmianie: zapisz plik, uruchom bota ponownie i wpisz
-  /zbuduj tylko:panels – regulamin zaktualizuje się w miejscu.
+  z profilem launchera (BOT_PROFILE=launcher w .env). Po zmianie: zapisz plik i uruchom bota ponownie („Wdróż”) –
+  minutę po starcie bot sam zaktualizuje regulamin w miejscu (albo od razu: /zbuduj tylko:panels).
 
   Wstawki, które bot podmienia (te same co w regulamin.md):
     {brand}             nazwa z config.launcher.json (brand.name)
@@ -17,7 +17,7 @@
   To solidny wzór, ale nie porada prawna.
 -->
 # 📜 Regulamin {brand}
--# Wersja 1.1 · obowiązuje od 17.11.2026 · serwer Discord i launcher {brand}
+-# Obowiązuje od 16.12.2026 · serwer Discord i launcher {brand}
 
 To zasady naszego serwera Discord i korzystania z **{brand}**. Będąc tutaj albo używając launchera, akceptujesz ten regulamin oraz [Zasady społeczności Discorda](https://discord.com/guidelines).
 
@@ -31,7 +31,7 @@ To zasady naszego serwera Discord i korzystania z **{brand}**. Będąc tutaj alb
 ## {e:chat} §2 · Kultura na serwerze
 > **2.1** Szanuj innych. Zero wyzwisk, nękania, gróźb, mowy nienawiści i treści 18+.
 > **2.2** Nie spamuj, nie floodź, nie pisz CAPSEM i nie oznaczaj nikogo bez potrzeby – zwłaszcza zespołu.
-> **2.3** Żadnych reklam: innych serwerów Discord, sklepów, launcherów i klientów – także w wiadomościach prywatnych do członków.
+> **2.3** Żadnych reklam: innych serwerów Discord, sklepów, launcherów i klientów – także w wiadomościach prywatnych do członków. Zaproszenia i linki możesz wysyłać w swoim tickecie (np. przy partnerstwie).
 > **2.4** Piszemy po polsku i na temat kanału. Na pomoc jest {#tickets}, na pomysły {#suggestions}.
 > **2.5** Nick, awatar i opis profilu też muszą być zgodne z tymi zasadami. Nie podszywaj się pod zespół.
 
@@ -42,12 +42,13 @@ To zasady naszego serwera Discord i korzystania z **{brand}**. Będąc tutaj alb
 > **3.4** Nie próbuj łamać zabezpieczeń launchera, strony ani bota. Znalazłeś lukę? Zgłoś ją prywatnie ticketem – podziękujemy.
 > **3.5** Mody, paczki i shadery instalujesz na własną odpowiedzialność – pochodzą od ich autorów (Modrinth), nie od nas.
 
-## {e:star} §4 · Hammer+
-> **4.1** Hammer+ to płatny dodatek do launchera: wygląd i wygoda (motywy, tła, peleryny, kopie światów, chmura). **Nie daje żadnej przewagi w grze**, a wszystko, co w launcherze jest darmowe, zostaje darmowe. Szczegóły: {#plus}.
-> **4.2** Hammer+ kupujesz na naszej stronie – płatność obsługuje Stripe. Kod jest przypisany do **konta Minecraft**, dla którego go kupujesz, i działa tylko na nim. Sprawdź nick przed zapłatą.
-> **4.3** Kod dostajesz od razu po płatności (na stronie i w wiadomości prywatnej od bota). To treść cyfrowa dostarczana natychmiast – kupując, zgadzasz się na jej natychmiastowe dostarczenie i przyjmujesz do wiadomości, że po dostarczeniu kodu nie przysługuje prawo odstąpienia od umowy.
-> **4.4** Kod nie działa albo kupiłeś go dla złego nicku? Otwórz ticket **Hammer+ i płatności** – każdą sprawę sprawdzamy i naprawiamy, co się da.
-> **4.5** Sprzedawanie i odsprzedawanie kodów jest zabronione. Za kod zdobyty nieuczciwie (np. cofnięta płatność) grozi ban na serwerze.
+## {e:star} §4 · Hammer+, Sklep i młotki
+> **4.1** Hammer+ i Sklep z młotkami 🔨 to płatne dodatki do launchera: sam wygląd i wygoda (peleryny, dodatki na postać, emotki, nieba, motywy, kopie światów, chmura). **Nie dają żadnej przewagi w grze**, a wszystko, co w launcherze i Hammer Client jest darmowe, zostaje darmowe. Szczegóły: {#plus}.
+> **4.2** Hammer+ i młotki kupujesz w launcherze (**Sklep → „Hammer+ i młotki”**) – płatność obsługuje Stripe. Hammer+ może być subskrypcją co miesiąc; anulujesz ją w każdej chwili w launcherze. Hammer+, młotki i kupione rzeczy są przypisane do **konta Minecraft**, na którym jesteś zalogowany w launcherze, i działają tylko na nim.
+> **4.3** To treść cyfrowa dostarczana natychmiast – kupując, zgadzasz się na jej natychmiastowe dostarczenie i przyjmujesz do wiadomości, że po dostarczeniu nie przysługuje prawo odstąpienia od umowy. Młotków nie da się wymienić na pieniądze ani przenieść na inne konto. Pełne zasady zakupów są w regulaminie na naszej stronie.
+> **4.4** Coś nie działa albo kupiłeś coś na złe konto? Otwórz ticket **Hammer+ i płatności** – każdą sprawę sprawdzamy i naprawiamy, co się da.
+> **4.5** Nagrody z giveawayów (młotki, Hammer+, rzeczy ze Sklepu, kody) odbierasz w ciągu 48 godzin od losowania; kod wpisujesz w launcherze w **„Mam kod”**.
+> **4.6** Sprzedawanie i odsprzedawanie kodów, młotków i kont jest zabronione. Za Hammer+ albo młotki zdobyte nieuczciwie (np. cofnięta płatność) grozi ich utrata i ban na serwerze.
 
 ## {e:question} §5 · Pomoc i zgłaszanie błędów
 > **5.1** Pomoc dostaniesz przez ticket na {#tickets}. Zanim napiszesz, zajrzyj na {#faq} – wiele odpowiedzi już tam jest.
@@ -62,7 +63,7 @@ To zasady naszego serwera Discord i korzystania z **{brand}**. Będąc tutaj alb
 > **6.4** O sprawach, których regulamin nie opisuje, decyduje zespół – kierując się zdrowym rozsądkiem.
 
 ## {e:lock_locked} §7 · Prywatność
-> **7.1** Bot zapisuje tylko to, czego potrzebuje do działania: ID Discorda, treść ticketów i ich transkrypcje, a przy Hammer+ – nick i UUID konta Minecraft oraz dane zamówienia. Danych karty nie widzimy – zostają w Stripe.
+> **7.1** Bot zapisuje tylko to, czego potrzebuje do działania: ID Discorda, treść ticketów i ich transkrypcje, a przy Hammer+ i młotkach – nick i UUID konta Minecraft, portfel młotków oraz dane zamówienia. Danych karty nie widzimy – zostają w Stripe.
 > **7.2** Launcher liczy uruchomienia anonimowo (same liczby na dzień i wersję – bez adresów IP i kont). Chmura Hammer+ przechowuje ustawienia launchera, które sam do niej wyślesz.
 > **7.3** Żeby gracze Hammer Client widzieli u siebie znaczek **H** / **H+** i peleryny, gra pyta nasz serwer o konta z listy graczy i zgłasza, że Twoje konto właśnie gra (same identyfikatory kont Minecraft). Tę informację serwer trzyma tylko w pamięci, przez 5 minut. Możesz to wyłączyć w grze: panel modułów → **Znaczek Hammer w Tab**.
 > **7.4** Chcesz wiedzieć, co o Tobie przechowujemy, albo to usunąć? Napisz ticket – załatwimy to.

@@ -344,6 +344,22 @@ AI panel („Jarvis”) begins with nothing else.
   claimed on the page onto an account with Hammer+ forever become 10 młotki a day (`claimHammers`) instead of the old
   refusal. The page (`forever`, `stats.hammers`), the start page, /admin (column „Młotki 🔨”) and the launcher's card
   (Hammer+ forever on the selected account) say it. Needs „Wdróż”.
+  **Discord cards follow the bot's texts by themselves** (the owner, 16 December: „zupdatuj Discorda, kanały i teksty
+  … nic o wersji nie mów”): every card /zbuduj posts is stored with a fingerprint of its payload (`executor.cardHash`,
+  `build.posts[key][].hash`); a minute after every start on the launcher server the bot redraws IN PLACE only the
+  cards whose text changed and sends new cards at the end of their channel (`src/features/cardsync.js` →
+  `refresh.refreshChanged`; #status and panels are skipped – their own timers redraw them), and a channel topic the
+  layout changed is replaced only while the channel still has one of the bot's earlier topics (`layout.launcher.js`
+  `topicWas`, `refresh.syncTopics`) – so „Wdróż” alone brings new texts; `/zbuduj tylko:panels` does it at once. The
+  launcher server's Discord texts (cards, FAQ in two cards, #pobierz with a „Hammer Client” card, #hammer-plus with a
+  „Sklep i młotki” card, ticket forms, snippets, chat hints, regulamin §4 „Hammer+, Sklep i młotki”, the AI prompt,
+  /launcher, /pomoc) describe the new Hammer+ rules (4 original capes + the first 4 of each kind, the rest of the
+  Sklep 50% cheaper, 10 🔨 a day, bought in the launcher: Sklep → „Hammer+ i młotki”, monthly subscription cancelled
+  there, codes from giveaways in „Mam kod”) and the referral rule (+1 day of Hammer+, or +10 młotków instead with
+  Hammer+ forever). **No launcher or Hammer Client version number in any Discord text** – `test/discord-texts.test.js`
+  fails on one (Minecraft versions and dates are allowed); the version lives only in #aktualizacje, the „🚀 Wersja”
+  stat and `/launcher`. /pomoc shows /giveaway to 👑 CEO and 🔱 Co-CEO only. Run only against the fake Discord. Deploy
+  it together with launcher 2.0.1 – the texts describe its Sklep.
   **Giveaways: any prize, only 👑 CEO and 🔱 Co-CEO** (the owner, 16 December: „dodaj do tego panelu giveaway
   wszystkie opcje wgranych, np. Hammer+ i daj ilu osób może wygrać”, then „giveaway może tylko zrobić CEO, CO-CEO”):
   a giveaway gives any set of prizes the bot hands out itself – młotki, Hammer+ (days, a plan, forever), any thing of

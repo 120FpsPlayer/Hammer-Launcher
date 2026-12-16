@@ -33,15 +33,18 @@ function currentRelease() {
 function card(guild, { live = false } = {}) {
   const E = (name) => e(guild, name);
   const c = container(COLORS.brand);
-  header(c, `# ${E('rocket')} Hammer Launcher\nNasz własny, autorski launcher Minecrafta – **wersja beta**. Wszystko w jednym miejscu:`, guild.iconURL?.({ size: 256 }) ?? null);
+  header(c, `# ${E('rocket')} Hammer Launcher\nNasz własny, autorski launcher Minecrafta – za darmo. Wszystko w jednym miejscu:`, guild.iconURL?.({ size: 256 }) ?? null);
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
-      `> ${E('folder')} **Instancje** – różne wersje gry, światy, serwery i skórki bez szukania po folderach\n` +
-        `> ${E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer\n` +
+      `> ${E('folder')} **Instancje** – różne wersje gry, światy, serwery i skórki bez szukania po folderach; import z CurseForge, Prism i MultiMC, skrót na pulpicie\n` +
+        `> ${E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer, Test FPS i Tryb laptopa na baterii\n` +
         `> ${E('box')} **Ponad tysiąc modów** z Modrinth – zależności instalują się same\n` +
-        `> ${E('sparkles')} **Hammer Client w grze** – własne menu, edytor HUD, waypointy i zoom\n` +
-        `> ${E('refresh')} **Aktualizuje się sam** – nowości i nowe wersje ogłaszamy na ${channel(guild, 'updates', channel(guild, 'launcher', 'tym serwerze'))}`,
+        `> ${E('sparkles')} **Hammer Client w grze** – blisko 100 darmowych modułów, własne niebo, tryb foto, emotki i edytor HUD\n` +
+        `> ${E('group')} **Znajomi** – widać, kto gra, dołączasz jednym kliknięciem, a swój świat otwierasz znajomym bez serwera\n` +
+        `> ${E('camera')} **Galeria** – zrzuty ekranu z gry, edytor i Galeria graczy na stronie\n` +
+        `> ${E('mlotek')} **Sklep** – wygląd postaci za młotki, po jednej rzeczy i na zawsze\n` +
+        `> ${E('refresh')} **Aktualizuje się sam** – o nowej wersji powie Ci sam launcher, a listę zmian publikujemy na ${channel(guild, 'updates', channel(guild, 'launcher', 'tym serwerze'))}`,
     ),
   );
   const release = live ? currentRelease() : null;
@@ -52,8 +55,8 @@ function card(guild, { live = false } = {}) {
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
-      `${E('star')} **Hammer+** – dodatek dla chętnych: własne kolory i tła, peleryny, kopie światów i chmura. Sam wygląd i wygoda, żadnej przewagi w grze.\n` +
-        `${E('gift')} **Zaproś znajomego** – +1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się w nim zaloguje. Dni się sumują, a link bierzesz na stronie launchera po zalogowaniu przez Discorda.\n` +
+      `${E('star')} **Hammer+** – 4 oryginalne peleryny i po 4 pierwsze rzeczy z każdego rodzaju od razu, wszystko inne w Sklepie 50% taniej i 10 młotków dziennie. Sam wygląd i wygoda, żadnej przewagi w grze. Kupisz go w launcherze: **Sklep → „Hammer+ i młotki”** – także jako subskrypcję co miesiąc.\n` +
+        `${E('gift')} **Zaproś znajomego** – +1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się w nim zaloguje – a gdy masz już Hammer+ **na zawsze**, zamiast dnia dostajesz **+10 młotków** za każdego. Link bierzesz na stronie launchera po zalogowaniu przez Discorda.\n` +
         `-# Potrzebujesz oryginalnego Minecrafta: Java Edition (konto Microsoft). Coś nie działa? Napisz na ${channel(guild, 'tickets', 'kanale z ticketami')}.`,
     ),
   );

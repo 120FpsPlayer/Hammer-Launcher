@@ -44,11 +44,12 @@
   },
   "panel": {
     "title": "Centrum pomocy",
-    "description": "Launcher nie działa jak trzeba, znalazłeś błąd albo masz pytanie o Hammer+? Wybierz kategorię poniżej – otworzymy **prywatny kanał**, który widzisz tylko Ty i nasz zespół.",
+    "description": "Launcher nie działa jak trzeba, znalazłeś błąd albo masz pytanie o Hammer+ czy młotki? Wybierz kategorię poniżej – otworzymy **prywatny kanał**, który widzisz tylko Ty i nasz zespół.",
     "rules": [
       "Podaj wersję launchera i wersję Minecrafta",
       "Opisz krok po kroku, co robisz i co się wtedy dzieje",
       "Dołącz log: w launcherze Konsola → Wyślij logi",
+      "Zrzuty ekranu, linki i zaproszenia możesz wysyłać w tickecie",
       "Jedna sprawa = jeden ticket"
     ]
   },
@@ -74,7 +75,7 @@
       "staffRoles": [],
       "questions": [
         { "id": "subject", "label": "Temat", "style": "short", "placeholder": "Np. gra nie uruchamia się po instalacji modów", "required": true, "maxLength": 100 },
-        { "id": "version", "label": "Wersja launchera i Minecrafta", "style": "short", "placeholder": "Np. launcher 2.6.0, Minecraft 1.21.4 Fabric", "required": true, "maxLength": 100 },
+        { "id": "version", "label": "Wersja launchera i Minecrafta", "style": "short", "placeholder": "Launcher: lewy dolny róg okna · Minecraft, np. 1.21.11 Fabric", "required": true, "maxLength": 100 },
         { "id": "details", "label": "Opisz dokładnie, co się dzieje", "style": "paragraph", "placeholder": "Co robisz, co widzisz i co już zostało sprawdzone? Wklej link do logu: Konsola → Wyślij logi.", "required": true, "maxLength": 1000 }
       ]
     },
@@ -88,7 +89,7 @@
       "staffRoles": [],
       "questions": [
         { "id": "subject", "label": "Co nie działa?", "style": "short", "placeholder": "Np. edytor HUD nie zapisuje pozycji", "required": true, "maxLength": 100 },
-        { "id": "version", "label": "Wersja launchera i Minecrafta", "style": "short", "placeholder": "Np. launcher 2.6.0, Minecraft 1.21.4 Fabric", "required": true, "maxLength": 100 },
+        { "id": "version", "label": "Wersja launchera i Minecrafta", "style": "short", "placeholder": "Launcher: lewy dolny róg okna · Minecraft, np. 1.21.11 Fabric", "required": true, "maxLength": 100 },
         { "id": "steps", "label": "Jak wywołać błąd – krok po kroku", "style": "paragraph", "placeholder": "1. Otwieram… 2. Klikam… 3. Dzieje się…", "required": true, "maxLength": 1000 },
         { "id": "log", "label": "Link do logu albo zrzutu ekranu", "style": "short", "placeholder": "Konsola → Wyślij logi (opcjonalnie)", "required": false, "maxLength": 300 }
       ]
@@ -98,12 +99,12 @@
       "label": "Hammer+ i płatności",
       "emoji": "⭐",
       "icon": "star",
-      "description": "Zakup Hammer+, kod, który nie działa, pytania o płatność",
+      "description": "Hammer+, młotki, Sklep, subskrypcja, kod, który nie działa, płatność",
       "channelPrefix": "hammerplus",
       "staffRoles": [],
       "questions": [
         { "id": "nick", "label": "Twój nick w Minecraft", "style": "short", "placeholder": "Np. Notch", "required": true, "maxLength": 16 },
-        { "id": "details", "label": "W czym możemy pomóc?", "style": "paragraph", "placeholder": "Np. kod nie działa, chcę kupić Hammer+ inaczej niż kartą, numer zamówienia ze strony…", "required": true, "maxLength": 1000 }
+        { "id": "details", "label": "W czym możemy pomóc?", "style": "paragraph", "placeholder": "Np. młotki nie doszły, kod nie działa, pytanie o subskrypcję albo płatność…", "required": true, "maxLength": 1000 }
       ]
     },
     {
@@ -115,8 +116,8 @@
       "channelPrefix": "nagroda",
       "staffRoles": [],
       "questions": [
-        { "id": "giveaway", "label": "Który giveaway wygrałeś/aś?", "style": "short", "placeholder": "Np. Hammer+ na 30 dni", "required": true, "maxLength": 100 },
-        { "id": "nick", "label": "Twój nick w Minecraft", "style": "short", "placeholder": "Potrzebny, jeśli nagrodą jest Hammer+", "required": false, "maxLength": 16 }
+        { "id": "giveaway", "label": "Który giveaway wygrałeś/aś?", "style": "short", "placeholder": "Np. 1000 młotków albo Hammer+ na 30 dni", "required": true, "maxLength": 100 },
+        { "id": "nick", "label": "Twój nick w Minecraft", "style": "short", "placeholder": "Na to konto trafi nagroda", "required": false, "maxLength": 16 }
       ]
     },
     {
@@ -159,6 +160,7 @@
     { "id": "version", "name": "🔢 Prośba o wersję", "content": "Podaj proszę wersję launchera (lewy dolny róg okna) oraz wersję Minecrafta i loader instancji, na której to się dzieje." },
     { "id": "update", "name": "⬆️ Zaktualizuj launcher", "content": "To jest już naprawione w najnowszej wersji. Otwórz **Ustawienia → Aktualizacje launchera → Sprawdź teraz** i daj znać, czy po aktualizacji działa." },
     { "id": "pluscode", "name": "⭐ Jak wpisać kod Hammer+", "content": "Kod Hammer+ wpisujesz w launcherze: **Hammer+ → „Mam kod” → wklej → Aktywuj**. Działa na koncie Minecraft, dla którego został wystawiony – upewnij się, że to konto jest wybrane w launcherze." },
+    { "id": "shop", "name": "🔨 Sklep i młotki", "content": "Hammer+ i młotki kupujesz w launcherze: **Sklep → „Hammer+ i młotki”** – Hammer+ na czas albo jako subskrypcję co miesiąc, a subskrypcję anulujesz tam w każdej chwili. Młotki i kupione rzeczy są przypisane do konta Minecraft, na którym jesteś zalogowany w launcherze." },
     { "id": "wait", "name": "⏳ Prosimy o cierpliwość", "content": "Dzięki za cierpliwość, {user} – sprawdzamy to i wrócimy z odpowiedzią najszybciej, jak się da." },
     { "id": "resolved", "name": "✅ Rozwiązane", "content": "Wygląda na to, że sprawa jest załatwiona. Jeśli coś jeszcze nie działa, napisz tutaj – w innym wypadku ticket za chwilę zamkniemy. Miłej gry! 🧡" },
     { "id": "rules", "name": "📜 Regulamin", "content": "Przypominam o naszym regulaminie – znajdziesz go na kanale z regulaminem. Prosimy o trzymanie się zasad." }
@@ -199,9 +201,11 @@
         "patterns": [
           "{plus} .{0,30}(kupic|kupie|kupuje|kupowac|zakupic|zaplacic|zaplace|placic|platnosc[a-z]*|oplacic|blik[a-z]*|paypal|paysafecard|psc|karta|karte|kosztuje|koszt|cena|cennik|ile|kod|kodu|kodem|kody|aktywowac|aktywuje|aktywacj[a-z]*|wpisac|wpisuje|dziala|dzialaj[a-z]*|przyszed[a-z]*|przyszlo|dostal[a-z]*|daje|warto|za darmo|darmo[a-z]*|free)",
           "(kupic|kupie|zakupic|zaplacic|oplacic|kosztuje|cena|ile|kod|kodu|aktywowac|wpisac|co daje|za darmo|darmowy|darmowe) .{0,30}{plus}",
-          " kod[a-z]* (do |od |na )?({launcher}|ham+er|premium|plus)"
+          " kod[a-z]* (do |od |na )?({launcher}|ham+er|premium|plus)",
+          "(?<![a-z])(mlotk[a-z]*|mlotek) .{0,30}(kupic|kupie|kupuje|kupowac|zakupic|kosztuj[a-z]*|koszt|cena|ile|zdobyc|zdobywac|dostac|zarobic|darmo[a-z]*|nie doszl[a-z]*|nie przyszl[a-z]*|nie ma)",
+          "(kupic|kupie|zakupic|zdobyc|dostac|zarobic) .{0,20}(mlotk[a-z]*|mlotek)(?![a-z])"
         ],
-        "text": "⭐ Wszystko o **Hammer+** – co daje i jak go kupić – znajdziesz na {#plus}. Kod nie działa albo coś poszło nie tak z płatnością? Otwórz ticket **Hammer+ i płatności** na {#tickets}."
+        "text": "⭐ Wszystko o **Hammer+**, Sklepie i młotkach 🔨 znajdziesz na {#plus}. Kupujesz je w launcherze: **Sklep → „Hammer+ i młotki”**. Kod nie działa albo coś poszło nie tak z płatnością? Otwórz ticket **Hammer+ i płatności** na {#tickets}."
       },
       {
         "id": "account",
@@ -223,7 +227,7 @@
           "(laguje|laguja|lagi|zacina|przycina|tnie sie|muli|klatkuje) .{0,15}({game}|{mc}|{launcher})"
         ],
         "not": "{othergame}|(?<![a-z])serwer[a-z]*",
-        "text": "🚀 Więcej FPS: w launcherze otwórz zakładkę **Optymalizacja** → **Zoptymalizuj wszystko** – launcher sam dobierze pamięć, Javę i mody wydajnościowe, a wynik sprawdzisz **Testem FPS**. Więcej porad na {#faq}."
+        "text": "🚀 Więcej FPS: w launcherze otwórz zakładkę **Optymalizacja** → **Zoptymalizuj wszystko** – launcher sam dobierze pamięć, Javę i mody wydajnościowe, a wynik sprawdzisz **Testem FPS**. Grasz na laptopie na baterii? Włącz tam **Tryb laptopa**. Więcej porad na {#faq}."
       },
       {
         "id": "mods",

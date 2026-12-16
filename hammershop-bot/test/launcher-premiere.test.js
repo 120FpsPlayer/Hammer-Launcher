@@ -114,13 +114,17 @@ test('the 💻 Developer is one of the admins: team channels, logs and #kopie-za
   assert.equal(db.build(guild.id).developerAccess, true);
 });
 
-test('#hammer-plus names the same perks as the website: animated themes, wings / halo / hats, the 💎 Hammer+ rank, yesterday\'s world', async () => {
+test('#hammer-plus names what Hammer+ gives: the 4 original capes, the first 4 of each kind, the Sklep 50% cheaper, 10 młotków a day, animated themes, the 💎 Hammer+ rank, yesterday\'s world', async () => {
   const guild = await built();
   const { textOf } = require('./helpers/fakeInteraction');
   const card = guild.channels.cache.get(db.channelId(guild.id, 'plus')).messageList.map((m) => textOf(m.body)).join('\n');
-  for (const perk of [/ruchomym tłem/, /skrzydła, aureola i czapki/, /Zwierzak u boku – Lisek, Smoczek, Duszek, Pszczółka, Młotek/, /Emotki w grze/, /Ranga \*\*💎 Hammer\+\*\* na naszym Discordzie/, /wczorajszą wersję/, /Chmura/, /200 skórek/, /Znaczek Hammer\+/]) {
+  for (const perk of [/4 oryginalne peleryny\*\* – Złota, Królewska, Mróz i Karmazyn/, /Po 4 pierwsze rzeczy z każdego rodzaju\*\* – skrzydła, aureole, czapki, zwierzaki, smugi, emotki, nieba i skórki przedmiotów/, /w Sklepie 50% taniej/, /10 młotków codziennie/, /ruchomym tłem/, /Kreator peleryny/, /Ranga \*\*💎 Hammer\+\*\* na naszym Discordzie/, /wczorajszą wersję/, /Chmura/, /200 skórek/, /Znaczek Hammer\+/]) {
     assert.match(card, perk);
   }
+  // bought in the launcher's Sklep, a subscription is cancelled there, and a won code goes into „Mam kod”
+  assert.match(card, /Sklep → „Hammer\+ i młotki”[\s\S]*subskrypcję co miesiąc[\s\S]*anulujesz w każdej chwili[\s\S]*„Mam kod”/);
+  // the second card: the Sklep and where młotki come from
+  assert.match(card, /Sklep i młotki[\s\S]*Paczki młotków[\s\S]*Okazja dnia[\s\S]*Kod twórcy albo promocyjny/);
 });
 
 test('a lockdown on the launcher server talks about tickets only – no orders or vouches there', async () => {
