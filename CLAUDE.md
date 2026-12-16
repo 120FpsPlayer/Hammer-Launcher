@@ -270,6 +270,21 @@ AI panel („Jarvis”) begins with nothing else.
     the soft light under a halo, gem glints and headphone lamps can still be painted over by a Hammer sky where
     nothing solid is behind them (the dome's draw order in `SkyRenderer`). Cosmetics and emotes seen live on 26.4 and
     1.21.1; the new skies only in tests and pictures (`SkyPictures`), not yet in a live game.
+  - **Skórki przedmiotów, emotki w duecie, reakcje** (the owner's ideas list, 15 December; in 2.9.0, launcher 1.0.10,
+    bot after „Wdróż”): **18 item skins** – 6 each for the sword, the pickaxe and the bow (Hammer, Ognisty, Lodowy,
+    Neonowy, Szmaragdowy, Kosmiczny; fire and cosmic move), drawn on the item in the hand only (first person and F5;
+    hotbar and inventory plain; the bow draws with its skin; an item with a server's custom model data stays plain –
+    `core/ItemSkins.java`, `fabric/ItemSkinRenderer`, `ItemSkinMixin`, art from `tools/gen_itemskins.py`); slots
+    `sword` / `pickaxe` / `bow` in the look and `unlocked` (`codes.ITEM_SKIN_SLOTS`), Hammer+ or 450 🔨 each in the
+    Sklep (kind `itemSkin`), the launcher's Skórka tab „Przedmioty” and a Sklep shelf; others see them (switch in the
+    client). **Duo emotes** on the wheel's page „W duecie” (H): „Piątka” free, „Przytulas” and „Taniec we dwoje”
+    Hammer+ or 150 🔨 – only the inviter must own it; look at a player within 5 blocks, they accept with **U** within
+    15 s and 3.5 blocks, both start on the same frame 1.2 s later (`POST /api/launcher/duo`, invites in memory,
+    `codes.DUO_EMOTES`); drawn bodies step in, real characters never move. **Reactions** (Z): 8 own icons over the
+    head for ~3 s (`POST /api/launcher/react`, `tools/gen_reactions.py`), module „Reakcje” can be off. Seen live on
+    26.4 (item skins also on 1.21.1); duo emotes and reactions on 1.21.x only compiled.
+  - **Dropped by the owner** (16 December: „usuń te poziomy zwierzaka z kartą, nie trzeba tego … bez poziomów”): pet
+    levels and the „Twój miesiąc w Minecrafcie” card were never merged – pets stay as they are, do not build either.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).
@@ -298,6 +313,19 @@ AI panel („Jarvis”) begins with nothing else.
   serwer albo Twoje streamy”, so a streamer without a server can fill it in (`config.launcher.json`). Ran only against
   the fake Discord (`setParent`, the rename limit and the 50-channel error were never seen on the real one). Needs
   „Wdróż”.
+  **Giveaways: any prize, only 👑 CEO and 🔱 Co-CEO** (the owner, 16 December: „dodaj do tego panelu giveaway
+  wszystkie opcje wgranych, np. Hammer+ i daj ilu osób może wygrać”, then „giveaway może tylko zrobić CEO, CO-CEO”):
+  a giveaway gives any set of prizes the bot hands out itself – młotki, Hammer+ (days, a plan, forever), any thing of
+  the Sklep catalogue (new kinds appear by themselves) and items on a code from „Kody” (capes from a picture, skins,
+  OG pieces) – the same for every winner or per place (1., 2., … „Pozostali”; `gw.rewards`,
+  `src/features/giveawayrewards.js`). The winner's „Odbierz nagrodę” (old id `gwc:claim:<id>` kept) grants each part
+  once to the named Minecraft account (`giveaway:<guild>:<id>:<user>:<part>`; a thing as if bought –
+  `shop.prizeThing`, an item on a code through `codes.take(…, { prize: true })`; Hammer+ as a code by DM; an owned
+  thing is not doubled; what cannot be granted goes to the team). Picker in /admin → Konkursy, `/giveaway start
+  nagroda-bota[-2,-3]` (autocomplete, no per-place) and Hammer AI `giveaway_discord` (`nagrody`, `nagrody_miejsc`).
+  **Who:** /giveaway and the panel's start / end / reroll only for 👑 CEO and 🔱 Co-CEO (role keys `founder`,
+  `coowner`; the server owner and OWNER_IDS count as CEO – `permissions.isLeader`); other admins see the list only;
+  młotki stay the owner's alone. `test/giveaway-nagrody.test.js`. Needs „Wdróż”.
   **Giveaways with młotki** (the owner, 15 December: „do discorda dodaj tam opcje w giveawaya, że można wygrać ilość
   młotków”): `/giveaway start mlotki:N` (owner only) – N młotki for **each** winner, alone or with Hammer+ days. The
   winner clicks „Odbierz młotki” under the results card (or opens the 🎁 „Odbierz nagrodę” ticket) and names a
