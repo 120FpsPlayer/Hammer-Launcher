@@ -7,7 +7,7 @@ const invites = require('../features/invites');
 const { COLORS } = require('../lib/theme');
 const { embed, reply, replyError, parseDuration, ts, truncate, count } = require('../lib/utils');
 const { slash } = require('../lib/commandsPl');
-const { isLeader, isOwner } = require('../lib/permissions');
+const { isLeader } = require('../lib/permissions');
 const { e, mlotki } = require('../lib/theme');
 
 /** The prizes the bot hands out by itself, picked from the suggestions – three fields, each one prize. */
@@ -39,9 +39,9 @@ module.exports = {
         // The AI assistant hands out a Hammer+ prize by itself when it knows how long it is (src/features/ai/prizes.js).
         .addIntegerOption((o) => o.setName('plus_days').setDescription('The prize is Hammer+? For how many days (0 = forever)').setMinValue(0).setMaxValue(3650));
       // Młotki – the currency of the launcher's „Sklep” – for EACH winner; the bot pays them itself (src/features/ai/prizes.js).
-      // Money's worth, so only the owner can set them (checked in execute). Hammer Launcher's server only.
+      // Money's worth – like every giveaway, only 👑 CEO and 🔱 Co-CEO (checked in execute). Hammer Launcher's server only.
       if (require('../lib/profile').launcher) {
-        s.addIntegerOption((o) => o.setName('hammers').setDescription('Młotki for EACH winner (owner only)').setMinValue(1).setMaxValue(giveaways.MAX_HAMMERS));
+        s.addIntegerOption((o) => o.setName('hammers').setDescription('Młotki for EACH winner (CEO and Co-CEO)').setMinValue(1).setMaxValue(giveaways.MAX_HAMMERS));
         // Any prize the bot hands out itself – młotki, Hammer+, a look of the Sklep, an item on a code – for each winner
         // (src/features/giveawayrewards.js; per place: the admin panel or Hammer AI).
         REWARD_OPTIONS.forEach((name, i) =>
@@ -69,13 +69,13 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     const focused = interaction.options.getFocused(true);
     if (sub === 'start' && REWARD_OPTIONS.includes(focused?.name)) {
-      return interaction.respond(rewardsLib.suggest(focused.value, { hammers: isOwner(interaction.member) }));
+      return interaction.respond(rewardsLib.suggest(focused.value, { hammers: isLeader(interaction.member) }));
     }
     return giveaways.autocomplete(interaction, { active: sub === 'end' ? true : sub === 'reroll' ? false : null });
   },
 
   async execute(interaction) {
-    // Only 👑 CEO and 🔱 Co-CEO run giveaways (the owner's rule) – młotki stay the owner's alone, below.
+    // Only 👑 CEO and 🔱 Co-CEO run giveaways (the owner's rule, 16 December) – with any prize, młotki included.
     if (!isLeader(interaction.member)) return replyError(interaction, 'Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO.');
     const o = interaction.options;
     const sub = o.getSubcommand();
@@ -91,9 +91,6 @@ module.exports = {
         const r = rewardsLib.resolve(value);
         if (r.error) return replyError(interaction, `${r.error}${r.candidates.length ? `\nMoże chodzi o: ${r.candidates.slice(0, 6).join(', ')}` : ''}`);
         picked.push(r.part);
-      }
-      if ((hammers || picked.some((p) => p.type === 'hammers')) && !isOwner(interaction.member)) {
-        return replyError(interaction, 'Młotki to waluta Sklepu – giveaway z młotkami może zacząć tylko właściciel serwera. Bez młotków zaczniesz go normalnie.');
       }
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const { gw, message } = await giveaways.start(guild, interaction.member, {
@@ -123,8 +120,6 @@ module.exports = {
     if (sub === 'end' || sub === 'reroll') {
       // (a giveaway that is not there, one that already ended, one that still runs – the same sentences as in the panel)
       const gw = giveaways.pick(guild.id, o.getString('giveaway'), { reroll: sub === 'reroll', hint: 'Wybierz jeden z listy podpowiedzi.' });
-      // A reroll gives the młotki to one more person (who claimed keeps theirs) – the owner's call, like starting it.
-      if (sub === 'reroll' && giveaways.paysHammers(gw) && !isOwner(interaction.member)) return replyError(interaction, 'W tym giveawayu nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel serwera.');
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const winners = await giveaways.end(guild, gw, { reroll: sub === 'reroll', count: sub === 'reroll' ? o.getInteger('winners') ?? 1 : null });
       return reply(interaction, winners.length ? `${winners.length > 1 ? 'Zwycięzcy' : 'Zwycięzca'}: ${winners.map((id) => `<@${id}>`).join(', ')}` : 'Brak ważnych zgłoszeń – nie udało się nikogo wylosować.');

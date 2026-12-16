@@ -2377,13 +2377,13 @@
     }
     function drawPicker() {
       var r = data || {};
-      var coinsOk = Boolean(r.owner && r.canHammers !== false);
+      var coinsOk = Boolean(r.leader !== false && r.canHammers !== false);
       $('gw-hammers').disabled = !coinsOk;
       $('gw-add-hammers').disabled = !coinsOk;
-      $('gw-hammers').title = coinsOk ? '' : r.owner ? 'Strona z portfelami jest wyłączona.' : 'Młotki może rozdawać tylko właściciel.';
+      $('gw-hammers').title = coinsOk ? '' : r.leader !== false ? 'Strona z portfelami jest wyłączona.' : 'Giveawaye prowadzą tylko CEO i Co-CEO.';
       $('gw-hammers').max = String(r.maxHammers || 100000);
       $('gw-per-place').checked = pick.perPlace;
-      // młotki a non-owner cannot give are taken out of the sets (they came from an earlier owner session at most)
+      // młotki that cannot be given now (no wallets) are taken out of the sets
       if (!coinsOk) [pick.all].concat(pick.places).forEach(function (set) { for (var i = set.length - 1; i >= 0; i -= 1) if (set[i].type === 'hammers') set.splice(i, 1); });
       drawSets();
       drawThings();
@@ -2458,7 +2458,6 @@
       $('gw-form').hidden = !leader;
       $('gw-leaders').hidden = leader;
       $('gw-start').disabled = !r.connected || !leader;
-      $('gw-owner').hidden = r.owner;
       $('gw-invites').disabled = r.invites === false;
       $('gw-ping').disabled = r.pingRole === false;
       drawPlans();
@@ -2490,7 +2489,7 @@
               if (yes) api('POST', 'giveaways/' + g.id + '/end', {}).then(draw).then(function (x) { toast(x.winners.length ? 'Giveaway zakończony – zwycięzców: ' + x.winners.length + '.' : 'Giveaway zakończony – bez ważnych zgłoszeń.'); }).catch(oops);
             });
           }));
-        } else if (!g.paysHammers || r.owner) {
+        } else {
           // a reroll replaces every winner who has not claimed yet – so as many new people are drawn as there are of them
           var open = g.winners.filter(function (w) { return !w.out && !w.claim; }).length;
           var fresh = Math.max(1, open);

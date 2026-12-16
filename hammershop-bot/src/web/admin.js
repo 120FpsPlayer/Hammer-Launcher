@@ -119,10 +119,10 @@
  *                                description?, channel? (id – empty: the giveaway channel), requiredRole?, minInvites?,
  *                                ping?, plusDays? (0 = forever), hammers? (młotki for EACH winner), rewards? { all [part],
  *                                places [[part]] } (part: { type: 'hammers', amount } | { type: 'plus', days } | { type:
- *                                'thing', key }) } – 👑 CEO / 🔱 Co-CEO only; młotki anywhere: the owner alone, it is
- *                                money → the list again + started { id, prize, url }
+ *                                'thing', key }) } – 👑 CEO / 🔱 Co-CEO only (młotki too) → the list again + started
+ *                                { id, prize, url }
  *   POST   giveaways/<id>/end    the giveaway ends now, winners drawn → the list again + winners
- *   POST   giveaways/<id>/reroll { winners? (1–20) } new winner(s) for an ended one (one paying młotki: owner only) → the same
+ *   POST   giveaways/<id>/reroll { winners? (1–20) } new winner(s) for an ended one (CEO / Co-CEO, młotki too) → the same
  *   GET    contests              → „Konkursy” (Hammer Launcher's site – src/web/contests.js): { contests, places, maxDays, limits }
  *   POST   contests              { title, description, start (ms | null = now), end (ms), prizes [days 1st, 2nd, 3rd], announce? }
  *   PUT    contests/<id>         { title?, description?, start?, end?, prizes? } – not once the winners are confirmed
@@ -358,8 +358,6 @@ const daysText = (n) => `${n} ${n === 1 ? 'dzień' : 'dni'}`;
 const plNumber = (n) => Number(n).toLocaleString('pl-PL');
 
 // ───────────── „Giveawaye na Discordzie” ─────────────
-/** Does this giveaway pay młotki (the old field or a picked prize)? Its reroll pays one more person – the owner's. */
-const paysCoins = (gw) => Boolean(gw?.hammers) || giveawayRewardsLib.paysHammers(gw?.rewards);
 const MAX_GIVEAWAY_HAMMERS = 100_000; // = giveaways.MAX_HAMMERS = shop.MAX_PRIZE (a test keeps the three equal)
 /** The panel's (and Hammer AI's) giveaway form → what giveaways.start takes. Nothing here is trusted further on. */
 function giveawayFields(input) {
@@ -877,8 +875,8 @@ async function api(req, res, url, h) {
   }
 
   // „Giveawaye na Discordzie”: start, end early, reroll – what /giveaway does, from the panel and Hammer AI.
-  // Only 👑 CEO and 🔱 Co-CEO run giveaways (the owner's rule, 16 December) – other admins only see the list.
-  // Młotki are money: a giveaway that pays them (and its reroll – one more person is paid) is the owner's.
+  // Only 👑 CEO and 🔱 Co-CEO run giveaways (the owner's rule, 16 December) – with any prize, młotki included;
+  // other admins only see the list.
   if (head === 'giveaways' && profile.launcher && method === 'POST') {
     if (!(await giveawayLeader(user))) return h.fail(res, 403, 'Giveawaye prowadzą tylko 👑 CEO i 🔱 Co-CEO.');
     const [id, action] = String(arg ?? '').split('/');
@@ -888,8 +886,6 @@ async function api(req, res, url, h) {
     if (!id) {
       if (h.limited(req, 'giveaway-start', 6)) return h.fail(res, 429, 'Za dużo prób naraz – odczekaj minutę.');
       const fields = giveawayFields(input);
-      const coins = fields.hammers || fields.rewards?.all.some((p) => p.type === 'hammers') || fields.rewards?.places?.some((s) => s.some((p) => p.type === 'hammers'));
-      if (coins && !owner) return h.fail(res, 403, 'Giveaway z młotkami może zacząć tylko właściciel serwera – młotki to waluta Sklepu. Bez młotków zaczniesz go normalnie.');
       const { gw, url } = await h.giveaways.start({ ...fields, by: user.id });
       const prizes = gw.rewards
         ? [`${giveawayRewardsLib.summary(gw.rewards, gw.winnersCount)}${giveawayRewardsLib.paysHammers(gw.rewards) ? ` (razem do ${plNumber(giveawayRewardsLib.hammersTotal(gw.rewards, gw.winnersCount))} 🔨)` : ''}`]
@@ -903,7 +899,6 @@ async function api(req, res, url, h) {
       return again({ winners });
     }
     if (action === 'reroll') {
-      if (paysCoins(h.giveaways.find(id)) && !owner) return h.fail(res, 403, 'W tym giveawayu nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel serwera.');
       const count = input.winners === undefined || input.winners === null || input.winners === '' ? 1 : Number(input.winners);
       if (!Number.isInteger(count) || count < 1 || count > 20) return h.fail(res, 400, 'Ilu nowych zwycięzców: liczba od 1 do 20.');
       const { gw, winners } = await h.giveaways.reroll(id, { winners: count });

@@ -125,10 +125,10 @@ test('the panel: the list, a plain giveaway from an admin, młotki only from the
   assert.equal((await call('POST', 'giveaways', { body: { prize: 'x', duration: '1h' }, origin: null })).status, 403);
   assert.equal(stored(guild).length, 1);
 
-  // Młotki are the owner's: an admin is refused and nothing starts.
-  const refused = await call('POST', 'giveaways', { who: 'admin', body: { prize: '', duration: '1d', hammers: 500 } });
+  // Młotki – 👑 CEO and 🔱 Co-CEO: another admin is refused and nothing starts.
+  const refused = await call('POST', 'giveaways', { who: 'dev', body: { prize: '', duration: '1d', hammers: 500 } });
   assert.equal(refused.status, 403);
-  assert.match(refused.body.error, /Giveaway z młotkami może zacząć tylko właściciel serwera/);
+  assert.match(refused.body.error, /Giveawaye prowadzą tylko 👑 CEO i 🔱 Co-CEO/);
   assert.equal(stored(guild).length, 1);
 
   // The owner: młotki + Hammer+, on another channel, for a role, named by the bot.
@@ -191,11 +191,16 @@ test('the panel’s prize picker: everything there is, combined and per place �
   const card = textOf(ch(guild, 'giveaways').messageList.at(-1).body);
   assert.match(card, /🥇 \*\*1\. miejsce:\*\* Hammer\+ na zawsze · Skrzydła: Anielskie\n🥈 \*\*2\. miejsce:\*\* Korona OG\n🎁 \*\*Pozostali:\*\* Smuga: Serduszka/);
 
+  // Młotki in the prizes: a Co-CEO may (the owner, 16 December: „Co-CEO też młotki”), another admin may not.
   for (const rewards of [{ all: [{ type: 'hammers', amount: 100 }] }, { places: [[{ type: 'hammers', amount: 5 }]], all: [{ type: 'thing', key: 'cape/gold' }] }]) {
-    const refused = await call('POST', 'giveaways', { who: 'admin', body: { prize: 'x', duration: '1d', winners: 2, rewards } });
+    const refused = await call('POST', 'giveaways', { who: 'dev', body: { prize: 'x', duration: '1d', winners: 2, rewards } });
     assert.equal(refused.status, 403, JSON.stringify(rewards));
-    assert.match(refused.body.error, /Giveaway z młotkami może zacząć tylko właściciel serwera/);
+    assert.match(refused.body.error, /Giveawaye prowadzą tylko 👑 CEO i 🔱 Co-CEO/);
   }
+  const coCeo = await call('POST', 'giveaways', { who: 'admin', body: { prize: '', duration: '1d', winners: 2, rewards: { all: [{ type: 'hammers', amount: 100 }] } } });
+  assert.equal(coCeo.status, 200, JSON.stringify(coCeo.body));
+  assert.deepEqual([coCeo.body.started.prize, stored(guild).find((g) => g.id === coCeo.body.started.id).hostId], ['100 młotków', ADMIN.id]);
+  assert.equal(coCeo.body.giveaways.find((g) => g.id === coCeo.body.started.id).paysHammers, true);
   // Another site cannot, with the owner's cookie.
   assert.equal((await call('POST', 'giveaways', { body: { prize: '', duration: '1h', rewards: { all: [{ type: 'thing', key: 'cape/gold' }] } }, origin: 'https://evil.example' })).status, 403);
 
@@ -223,7 +228,7 @@ test('the panel’s prize picker: everything there is, combined and per place �
   }
   assert.equal(stored(guild).length, before);
 
-  // A reroll of a giveaway that pays młotki in a place is the owner's; one with looks only, any admin's.
+  // A reroll – młotki in a place or looks only – a Co-CEO's too; another admin's never.
   const coinsPlace = await call('POST', 'giveaways', { body: { prize: 'Miejsca', duration: '1h', winners: 2, rewards: { places: [[{ type: 'hammers', amount: 50 }]], all: [{ type: 'thing', key: 'cape/royal' }] } } });
   const players = [1, 2, 3].map(() => guild.addMember(uid(), [role(guild, 'member')]));
   for (const id of [coinsPlace.body.started.id, gw.id]) {
@@ -231,9 +236,11 @@ test('the panel’s prize picker: everything there is, combined and per place �
     g.entries = players.map((p) => p.id);
     assert.equal((await call('POST', `giveaways/${id}/end`, { who: 'admin', body: {} })).status, 200);
   }
-  const no = await call('POST', `giveaways/${coinsPlace.body.started.id}/reroll`, { who: 'admin', body: { winners: 1 } });
+  const no = await call('POST', `giveaways/${coinsPlace.body.started.id}/reroll`, { who: 'dev', body: { winners: 1 } });
   assert.equal(no.status, 403);
-  assert.match(no.body.error, /nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel/);
+  assert.match(no.body.error, /Giveawaye prowadzą tylko 👑 CEO i 🔱 Co-CEO/);
+  const coinsAgain = await call('POST', `giveaways/${coinsPlace.body.started.id}/reroll`, { who: 'admin', body: { winners: 1 } });
+  assert.equal(coinsAgain.status, 200, JSON.stringify(coinsAgain.body));
   const third = guild.addMember(uid(), [role(guild, 'member')]);
   stored(guild).find((x) => x.id === gw.id).entries.push(third.id);
   const yes = await call('POST', `giveaways/${gw.id}/reroll`, { who: 'admin', body: { winners: 1 } });
@@ -243,7 +250,7 @@ test('the panel’s prize picker: everything there is, combined and per place �
   codes.removeItem(crown.id);
 });
 
-test('the panel: end early draws the winners, the list shows who claimed, reroll – with młotki only the owner', async (t) => {
+test('the panel: end early draws the winners, the list shows who claimed, reroll – with młotki CEO and Co-CEO', async (t) => {
   const { guild, call } = await panel(t);
   const players = [1, 2, 3].map(() => guild.addMember(uid(), [role(guild, 'member')]));
   const started = await call('POST', 'giveaways', { body: { prize: '250 młotków', duration: '1d', winners: 1, hammers: 250 } });
@@ -278,10 +285,10 @@ test('the panel: end early draws the winners, the list shows who claimed, reroll
   const after = (await call('GET', 'giveaways', { who: 'admin' })).body.giveaways.find((g) => g.id === gw.id);
   assert.deepEqual([after.winners[0].claim.status, after.winners[0].claim.hammers, after.winners[0].claim.nick, after.winners[0].claim.route, after.winners[0].claim.code], ['granted', 250, 'Wygrany_1', 'button', false]);
 
-  // Reroll: one more person is paid – the owner's call; who claimed keeps the prize.
-  const no = await call('POST', `giveaways/${gw.id}/reroll`, { who: 'admin', body: { winners: 1 } });
+  // Reroll: one more person is paid – CEO's or Co-CEO's call, never another admin's; who claimed keeps the prize.
+  const no = await call('POST', `giveaways/${gw.id}/reroll`, { who: 'dev', body: { winners: 1 } });
   assert.equal(no.status, 403);
-  assert.match(no.body.error, /ponowne losowanie może zrobić tylko właściciel/);
+  assert.match(no.body.error, /Giveawaye prowadzą tylko 👑 CEO i 🔱 Co-CEO/);
   assert.deepEqual(gw.winners, [winner.id]);
   assert.equal((await call('POST', `giveaways/${gw.id}/reroll`, { body: { winners: 0 } })).status, 400);
   assert.equal((await call('POST', `giveaways/${gw.id}/reroll`, { body: { winners: 'dwa' } })).status, 400);

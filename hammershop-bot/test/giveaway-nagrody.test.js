@@ -493,20 +493,22 @@ test('/giveaway start nagroda-bota: three prizes from the suggestions – młotk
   assert.match(textOf(lastResponse(unclear)), /„złota” pasuje do kilku rzeczy[\s\S]*Może chodzi o: Peleryna: Złota \(cape\/gold\), Aureola: Złota \(halo\/halo\)/);
   assert.equal(Object.values(db.guild(guild.id).giveaways).some((g) => g.prize === 'Niejasne'), false);
 
-  // rights: młotki – the owner; everything else – 👑 CEO and 🔱 Co-CEO; a moderator or another admin runs no giveaway
+  // rights: every prize, młotki too – 👑 CEO and 🔱 Co-CEO; a moderator or another admin runs no giveaway
   const developer = member(['member', 'developer']);
-  assert.match(textOf(lastResponse(await command(admin, 'start', { prize: 'A', duration: '1h', reward: 'mlotki:100' }))), /tylko właściciel serwera/);
+  assert.match(textOf(lastResponse(await command(admin, 'start', { prize: 'A', duration: '1h', reward: 'mlotki:100' }))), /wystartował/);
+  assert.match(textOf(lastResponse(await command(developer, 'start', { prize: 'F', duration: '1h', reward: 'mlotki:100' }))), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
   assert.match(textOf(lastResponse(await command(mod, 'start', { prize: 'B', duration: '1h', reward: 'plus:30' }))), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
   assert.match(textOf(lastResponse(await command(developer, 'start', { prize: 'E', duration: '1h', reward: 'cape/gold' }))), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
   assert.match(textOf(lastResponse(await command(admin, 'start', { prize: 'C', duration: '1h', reward: `item/${og.id}` }))), /wystartował/);
   assert.match(textOf(lastResponse(await command(admin, 'start', { prize: 'D', duration: '1h', reward: 'plus:30' }))), /wystartował/);
-  assert.equal(Object.values(db.guild(guild.id).giveaways).filter((g) => ['A', 'B', 'E'].includes(g.prize)).length, 0);
+  assert.equal(Object.values(db.guild(guild.id).giveaways).filter((g) => ['B', 'E', 'F'].includes(g.prize)).length, 0);
 
-  // a reroll of a giveaway whose prizes pay młotki – the owner's
+  // a reroll of a giveaway whose prizes pay młotki – CEO and Co-CEO alike
   gw.entries = [member().id];
   await giveaways.end(guild, gw);
-  gw.entries.push(member().id);
-  assert.match(textOf(lastResponse(await command(admin, 'reroll', { giveaway: gw.id }))), /nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel/);
+  gw.entries.push(member().id, member().id);
+  assert.match(textOf(lastResponse(await command(developer, 'reroll', { giveaway: gw.id }))), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
+  assert.match(textOf(lastResponse(await command(admin, 'reroll', { giveaway: gw.id }))), /Zwycięzca: <@\d+>/);
   assert.match(textOf(lastResponse(await command(owner(), 'reroll', { giveaway: gw.id }))), /Zwycięzca: <@\d+>/);
   for (const g of Object.values(db.guild(guild.id).giveaways)) delete db.guild(guild.id).giveaways[g.id];
   codes.removeItem(og.id);

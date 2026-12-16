@@ -325,15 +325,15 @@ AI panel („Jarvis”) begins with nothing else.
   nagroda-bota[-2,-3]` (autocomplete, no per-place) and Hammer AI `giveaway_discord` (`nagrody`, `nagrody_miejsc`).
   **Who:** /giveaway and the panel's start / end / reroll only for 👑 CEO and 🔱 Co-CEO (role keys `founder`,
   `coowner`; the server owner and OWNER_IDS count as CEO – `permissions.isLeader`); other admins see the list only;
-  młotki stay the owner's alone. `test/giveaway-nagrody.test.js`. Needs „Wdróż”.
+  młotki too (the owner, 16 December: „Co-CEO też młotki”). `test/giveaway-nagrody.test.js`. Needs „Wdróż”.
   **Giveaways with młotki** (the owner, 15 December: „do discorda dodaj tam opcje w giveawaya, że można wygrać ilość
-  młotków”): `/giveaway start mlotki:N` (owner only) – N młotki for **each** winner, alone or with Hammer+ days. The
+  młotków”): `/giveaway start mlotki:N` (👑 CEO and 🔱 Co-CEO) – N młotki for **each** winner, alone or with Hammer+ days. The
   winner clicks „Odbierz młotki” under the results card (or opens the 🎁 „Odbierz nagrodę” ticket) and names a
   Minecraft nick, checked at Mojang (the one account linked on the website is offered, never used unasked); paid
   within 48 h of the draw, once per win whatever route asks (`shop.prize` under `giveaway:<guild>:<id>:<user>` plus
   the claim in `ai/prizes.js`), the amount only from the giveaway record; late claims and unclear rerolls go to the
   team. Giveaways can also be started, listed, ended and rerolled from /admin → „Konkursy” → „Giveawaye na Discordzie”
-  (młotki only by the owner) and from Hammer AI (`giveaway_discord`). Regulamin section 7 says it. Files:
+  (CEO and Co-CEO) and from Hammer AI (`giveaway_discord`). Regulamin section 7 says it. Files:
   `src/features/giveaways.js`, `giveawayprize.js`, `ai/prizes.js`, `test/giveaway-mlotki.test.js`,
   `giveaway-panel.test.js`. Needs „Wdróż”.
   **Panel ⇄ Hammer AI ⇄ launcher ⇄ Discord** (the owner, 15 December: „zupdatuj admin panel, żeby łączył się lepiej z

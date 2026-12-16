@@ -91,20 +91,20 @@ test('shop.prize pays a win once: the same key again – another click, another 
   assert.equal(shop.prizePaid('giveaway:1:other:42'), null);
 });
 
-test('/giveaway start mlotki: only the owner, 1–100 000 for each winner – the card says how many and for whom', async () => {
+test('/giveaway start mlotki: CEO and Co-CEO, 1–100 000 for each winner – the card says how many and for whom', async () => {
   guild = await fakes.server({});
-  // a developer: an admin, but not CEO – no giveaways at all
+  // a developer: an admin, but not CEO – no giveaways at all, młotki neither
   const dev = member(['member', 'developer']);
   assert.match(textOf(lastResponse(await command(dev, 'start', { prize: 'Nitro', duration: '1h' }))), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
-  // a Co-CEO: runs giveaways, but młotki are the owner's
-  const mod = member(['member', 'coowner']);
-  const refused = await command(mod, 'start', { prize: '1000 młotków', duration: '1h', hammers: 1000 });
-  assert.match(textOf(lastResponse(refused)), /giveaway z młotkami może zacząć tylko właściciel/);
+  const refused = await command(dev, 'start', { prize: '1000 młotków', duration: '1h', hammers: 1000 });
+  assert.match(textOf(lastResponse(refused)), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
   assert.equal(Object.keys(db.guild(guild.id).giveaways).length, 0, 'nothing started');
   await assert.rejects(giveaways.start(guild, owner(), { prize: 'x', durationMs: 3_600_000, hammers: 100_001 }), /od 1 do 100[\s\u00a0]000/);
   await assert.rejects(giveaways.start(guild, owner(), { prize: 'x', durationMs: 3_600_000, hammers: 2.5 }), /liczba całkowita/);
 
-  const start = await command(owner(), 'start', { prize: '1000 młotków do Sklepu', duration: '1h', winners: 3, hammers: 1000 });
+  // a Co-CEO gives młotki too (the owner, 16 December: „Co-CEO też młotki”)
+  const mod = member(['member', 'coowner']);
+  const start = await command(mod, 'start', { prize: '1000 młotków do Sklepu', duration: '1h', winners: 3, hammers: 1000 });
   assert.match(textOf(lastResponse(start)), /wystartował[\s\S]*Każdy zwycięzca dostanie \*\*1000 młotków\*\*[\s\S]*razem najwyżej 3000 młotków/);
   const gw = Object.values(db.guild(guild.id).giveaways)[0];
   assert.deepEqual([gw.hammers, gw.winnersCount, gw.plusDays], [1000, 3, null]);
@@ -440,18 +440,19 @@ test('Hammer+ and młotki in one prize: the ticket hands out both for the same a
   assert.ok(botTexts(t2.channel).some((t) => /Wołam zespół[\s\S]*Reszta nagrody do wydania ręcznie[\s\S]*Młotki \(300\) bot już wpłacił/.test(t)));
 });
 
-test('a reroll of a giveaway with młotki is the owner’s – a Co-CEO can still end it and reroll any other', async () => {
+test('a reroll of a giveaway with młotki: a Co-CEO may do it, a developer may not', async () => {
   guild = await fakes.server({});
   const mod = member(['member', 'coowner']);
-  const [a, b] = [member(), member()];
+  const dev = member(['member', 'developer']);
+  const [a, b, c] = [member(), member(), member()];
   const gw = won([a.id], { hammers: 100, prize: '100 młotków' });
   gw.entries = [a.id, b.id];
-  const refused = await command(mod, 'reroll', { giveaway: gw.id });
-  assert.match(textOf(lastResponse(refused)), /nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel/);
+  const refused = await command(dev, 'reroll', { giveaway: gw.id });
+  assert.match(textOf(lastResponse(refused)), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
   assert.deepEqual(gw.winners, [a.id]);
-  const done = await command(owner(), 'reroll', { giveaway: gw.id });
+  const done = await command(mod, 'reroll', { giveaway: gw.id });
   assert.match(textOf(lastResponse(done)), new RegExp(`<@${b.id}>`));
-  const plain = fakes.giveaway({ prize: 'Nitro', winners: [a.id], entries: [a.id, b.id] });
+  const plain = fakes.giveaway({ prize: 'Nitro', winners: [a.id], entries: [a.id, c.id] });
   plain.channelId = ch('giveaways').id;
-  assert.match(textOf(lastResponse(await command(mod, 'reroll', { giveaway: plain.id }))), new RegExp(`<@${b.id}>`));
+  assert.match(textOf(lastResponse(await command(owner(), 'reroll', { giveaway: plain.id }))), new RegExp(`<@${c.id}>`));
 });

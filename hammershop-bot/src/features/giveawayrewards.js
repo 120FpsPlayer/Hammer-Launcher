@@ -153,7 +153,7 @@ function forPlace(rewards, place) {
 }
 const allParts = (rewards) => (rewards ? [...(rewards.all ?? []), ...(rewards.places ?? []).flat()] : []);
 const hasAny = (rewards) => allParts(rewards).length > 0;
-/** Młotki anywhere – the owner's (they are the shop's money). */
+/** Młotki anywhere (the shop's money – the panel asks once more before they are promised). */
 const paysHammers = (rewards) => allParts(rewards).some((p) => p.type === 'hammers');
 /** Does any part need the wallets (młotki, a look)? Hammer+ does not. */
 const needsShop = (parts) => parts.some((p) => p.type !== 'plus');

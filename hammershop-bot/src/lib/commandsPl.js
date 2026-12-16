@@ -127,7 +127,7 @@ const MAP = {
       min_invites: C('min-zaproszen', 'Tylko osoby, które zaprosiły co najmniej tylu członków (wciąż na serwerze)'),
       ping: C('ping', 'Pingnąć rolę Giveawaye? (domyślnie: tak)'),
       plus_days: C('hammerplus-dni', 'Nagrodą jest Hammer+? Na ile dni (0 = na zawsze) – asystent AI wyda kod sam'),
-      hammers: C('mlotki', 'Młotki dla KAŻDEGO zwycięzcy – bot sam wpłaci je na konto Minecraft (tylko właściciel)'),
+      hammers: C('mlotki', 'Młotki dla KAŻDEGO zwycięzcy – bot sam wpłaci je na konto Minecraft (tylko CEO i Co-CEO)'),
       reward: C('nagroda-bota', 'Co bot wyda sam: młotki, Hammer+ albo wygląd z launchera – wybierz z listy'),
       reward_2: C('nagroda-bota-2', 'Druga nagroda od bota (opcjonalnie)'),
       reward_3: C('nagroda-bota-3', 'Trzecia nagroda od bota (opcjonalnie)'),

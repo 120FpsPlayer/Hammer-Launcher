@@ -40,7 +40,7 @@ const hammersText = (n) => `${numberPl(n)} ${plural(n, 'młotek', 'młotki', 'm�
 const hammersOf = (gw) => (Number.isInteger(gw?.hammers) && gw.hammers >= 1 && gw.hammers <= MAX_HAMMERS ? gw.hammers : 0);
 /** Can this bot pay młotki right now? The wallets live in the website's file – it must be Hammer Launcher's, and read. */
 const hammersReady = () => profile.launcher && require('../web/store').isLoaded();
-/** Does this giveaway pay młotki to anybody (either way of writing it)? Then starting and rerolling it is the owner's. */
+/** Does this giveaway pay młotki to anybody (either way of writing it)? Said before starting or rerolling it. */
 const paysHammers = (gw) => Boolean(hammersOf(gw)) || rewardsLib.paysHammers(gw?.rewards);
 /** The place this winner was drawn for (1, 2, …) – written at the draw; the order of the winners for older ones. */
 const placeOf = (gw, userId) => gw.place?.[userId] ?? Math.max(1, gw.winners.indexOf(userId) + 1);
