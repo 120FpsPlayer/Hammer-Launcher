@@ -682,3 +682,5 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
   .gw-prizes { padding: 12px 10px; }
   .gw-things { grid-template-columns: 1fr; max-height: 300px; }
 }
+/* Giveawaye: only 👑 CEO and 🔱 Co-CEO see the form – others get the note card in its place */
+#gw-form[hidden], .gw-leaders[hidden] { display: none; }

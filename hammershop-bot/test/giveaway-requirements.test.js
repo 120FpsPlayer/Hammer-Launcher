@@ -30,7 +30,7 @@ const json = (payload) => JSON.stringify((payload.components ?? []).map((c) => (
 async function builtGuild() {
   const guild = new FakeGuild();
   await buildServer({ guild, mode: 'add', invokerId: guild.ownerId });
-  return { guild, mod: member(guild, ['member', 'moderator']) };
+  return { guild, mod: member(guild, ['member', 'coowner']) }; // only 👑 CEO and 🔱 Co-CEO run giveaways
 }
 
 const startCommand = (guild, mod, options) =>

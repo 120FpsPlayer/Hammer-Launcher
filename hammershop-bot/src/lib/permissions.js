@@ -10,6 +10,7 @@ const MOD_KEYS = [...ADMIN_KEYS, 'moderator'];
 const SUPPORT_KEYS = [...MOD_KEYS, 'support', 'trialSupport'];
 const STAFF_KEYS = [...SUPPORT_KEYS, 'seller'];
 const SHOP_KEYS = [...ADMIN_KEYS, 'seller'];
+const LEADER_KEYS = ['founder', 'coowner']; // 👑 CEO and 🔱 Co-CEO
 
 const builtRoles = (guildId, keys) => keys.map((k) => db.roleId(guildId, k)).filter(Boolean);
 const hasRole = (member, roleIds) => roleIds.length > 0 && Boolean(member?.roles?.cache?.hasAny?.(...roleIds));
@@ -30,6 +31,17 @@ function isAdmin(member) {
     return member.permissions.has(PermissionFlagsBits.Administrator) || member.permissions.has(PermissionFlagsBits.ManageGuild);
   }
   return false;
+}
+
+/**
+ * 👑 CEO or 🔱 Co-CEO – the server's owner and OWNER_IDS count as CEO. Only they run giveaways (the owner's rule, 16
+ * December): /giveaway, the panel's „Giveawaye na Discordzie”. Admin roles from the env or Discord's Administrator
+ * permission do not make anyone CEO.
+ */
+function isLeader(member) {
+  if (!member?.guild) return false;
+  if (isOwner(member)) return true;
+  return hasRole(member, builtRoles(member.guild.id, LEADER_KEYS));
 }
 
 function isMod(member) {
@@ -144,8 +156,10 @@ module.exports = {
   SUPPORT_KEYS,
   STAFF_KEYS,
   SHOP_KEYS,
+  LEADER_KEYS,
   hasRole,
   isOwner,
+  isLeader,
   isAdmin,
   isMod,
   isShopManager,

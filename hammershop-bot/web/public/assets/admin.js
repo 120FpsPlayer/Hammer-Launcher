@@ -2453,7 +2453,11 @@
         fill($('gw-role'), [['', 'każdy']].concat(r.roles.map(function (x) { return [x.id, 'tylko rola: ' + x.name]; })), $('gw-role').value);
       }
       $('gw-offline').hidden = r.connected;
-      $('gw-start').disabled = !r.connected;
+      // only 👑 CEO and 🔱 Co-CEO run giveaways – other admins see the list and who claimed, nothing to click
+      var leader = r.leader !== false;
+      $('gw-form').hidden = !leader;
+      $('gw-leaders').hidden = leader;
+      $('gw-start').disabled = !r.connected || !leader;
       $('gw-owner').hidden = r.owner;
       $('gw-invites').disabled = r.invites === false;
       $('gw-ping').disabled = r.pingRole === false;
@@ -2497,6 +2501,7 @@
             });
           }));
         }
+        if (r.leader === false) buttons.textContent = ''; // ending and rerolling: 👑 CEO and 🔱 Co-CEO only
         if (g.url) buttons.appendChild(el('a', { class: 'small right', href: g.url, target: '_blank', rel: 'noopener', text: 'Karta na Discordzie' }));
         item.appendChild(buttons);
         list.appendChild(item);

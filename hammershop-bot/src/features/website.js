@@ -1054,6 +1054,15 @@ const panelGiveaways = {
       pingRole: Boolean(db.roleId(guild.id, 'pingGiveaways')),
     };
   },
+  /** May this person run giveaways – 👑 CEO or 🔱 Co-CEO (the server's owner and OWNER_IDS count as CEO)? */
+  allowed: async (userId) => {
+    if (!userId) return false;
+    if (env.ownerIds.includes(userId)) return true;
+    const guild = guildOf();
+    if (!guild) return false;
+    const member = guild.members.cache.get(userId) ?? (await guild.members.fetch(userId).catch(() => null));
+    return permissions.isLeader(member);
+  },
   find: (query) => (guildOf() ? require('./giveaways').find(guildOf().id, query) : null),
   findChannel: (wanted) => (guildOf() ? require('./pingsdm').findChannel(guildOf(), wanted) : null),
   findRole: (wanted) => (guildOf() && String(wanted ?? '').trim() ? require('./pingsdm').findRole(guildOf(), wanted) : null),

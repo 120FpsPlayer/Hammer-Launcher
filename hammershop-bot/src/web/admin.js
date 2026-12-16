@@ -112,14 +112,15 @@
  *                                the bot's panelGiveaways): { connected, giveaways [{ id, prize, ended, endsAt, channel, url,
  *                                entries, winnersCount, hammers, plusDays, paysHammers, rewards [{ label, place, parts }],
  *                                winners [{ id, name, place, out, deadline, claim { …, parts } }] }], channels, roles,
- *                                standard (the giveaway channel), canHammers, maxHammers, owner, prizes (the picker:
+ *                                standard (the giveaway channel), canHammers, maxHammers, owner, leader (👑 CEO / 🔱 Co-CEO –
+ *                                only they start, end and reroll: POST giveaways… answers 403 to anyone else), prizes (the picker:
  *                                src/features/giveawayrewards.js options() – things by kind, Hammer+ plans, limits) }
  *   POST   giveaways             { prize? (named after the prizes when empty), duration ('30m', '2h', '1d12h'), winners?,
  *                                description?, channel? (id – empty: the giveaway channel), requiredRole?, minInvites?,
  *                                ping?, plusDays? (0 = forever), hammers? (młotki for EACH winner), rewards? { all [part],
  *                                places [[part]] } (part: { type: 'hammers', amount } | { type: 'plus', days } | { type:
- *                                'thing', key }) } – młotki anywhere: owner only, it is money; Hammer+ and looks: like
- *                                „plus/grant” and „codes/items”, any admin → the list again + started { id, prize, url }
+ *                                'thing', key }) } – 👑 CEO / 🔱 Co-CEO only; młotki anywhere: the owner alone, it is
+ *                                money → the list again + started { id, prize, url }
  *   POST   giveaways/<id>/end    the giveaway ends now, winners drawn → the list again + winners
  *   POST   giveaways/<id>/reroll { winners? (1–20) } new winner(s) for an ended one (one paying młotki: owner only) → the same
  *   GET    contests              → „Konkursy” (Hammer Launcher's site – src/web/contests.js): { contests, places, maxDays, limits }
@@ -615,6 +616,8 @@ async function api(req, res, url, h) {
   const ownerOnly = () => {
     if (!owner) throw problem(403, 'To może zrobić tylko właściciel serwera.');
   };
+  // 👑 CEO / 🔱 Co-CEO – the only ones who run giveaways (h.giveaways.allowed); the owner's level always counts
+  const giveawayLeader = async (who) => owner || Boolean(await h.giveaways?.allowed?.(who.id));
   if (method !== 'GET' && !h.originOk(req)) return h.fail(res, 403, 'Żądanie odrzucone.');
   const who = `<@${user.id}>`;
   // opts.coin: a line about the launcher's „Sklep” – every 🔨 in it is the currency (the log draws the server's own coin)
@@ -673,7 +676,7 @@ async function api(req, res, url, h) {
     }
     if (route === 'community') return h.send(res, 200, communityJson(url));
     if (route === 'contests' && profile.launcher) return h.send(res, 200, contestsJson());
-    if (route === 'giveaways' && profile.launcher) return h.send(res, 200, { ...(await h.giveaways.info()), owner, prizes: giveawayRewardsLib.options() }, { 'cache-control': 'no-store' });
+    if (route === 'giveaways' && profile.launcher) return h.send(res, 200, { ...(await h.giveaways.info()), owner, leader: await giveawayLeader(user), prizes: giveawayRewardsLib.options() }, { 'cache-control': 'no-store' });
     // „Dziennik zmian” (src/web/activity.js): what changed since the page's revision – the panel and Hammer AI poll it
     if (route === 'activity') return h.send(res, 200, require('./activity').since(url.searchParams.get('since'), { owner, limit: Number(url.searchParams.get('limit')) || 50 }), { 'cache-control': 'no-store' });
     const pictureOf = /^community\/picture\/(g_[0-9a-f]{12})$/.exec(route);
@@ -874,11 +877,13 @@ async function api(req, res, url, h) {
   }
 
   // „Giveawaye na Discordzie”: start, end early, reroll – what /giveaway does, from the panel and Hammer AI.
+  // Only 👑 CEO and 🔱 Co-CEO run giveaways (the owner's rule, 16 December) – other admins only see the list.
   // Młotki are money: a giveaway that pays them (and its reroll – one more person is paid) is the owner's.
   if (head === 'giveaways' && profile.launcher && method === 'POST') {
+    if (!(await giveawayLeader(user))) return h.fail(res, 403, 'Giveawaye prowadzą tylko 👑 CEO i 🔱 Co-CEO.');
     const [id, action] = String(arg ?? '').split('/');
     const input = Object(body);
-    const again = async (extra) => h.send(res, 200, { ...(await h.giveaways.info()), owner, ...extra });
+    const again = async (extra) => h.send(res, 200, { ...(await h.giveaways.info()), owner, leader: true, ...extra });
     const names = (ids) => (ids.length ? ids.map((w) => `<@${w}>`).join(', ') : null);
     if (!id) {
       if (h.limited(req, 'giveaway-start', 6)) return h.fail(res, 429, 'Za dużo prób naraz – odczekaj minutę.');

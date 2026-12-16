@@ -115,7 +115,7 @@ const MAP = {
     remove: C('usun', 'Usuń serwer z polecanych', { server: C('serwer', 'Serwer') }),
     list: C('lista', 'Lista polecanych serwerów'),
   }),
-  giveaway: C('giveaway', 'Giveawaye (moderatorzy)', {
+  giveaway: C('giveaway', 'Giveawaye (CEO i Co-CEO)', {
     start: C('start', 'Rozpocznij giveaway', {
       prize: C('nagroda', 'Co można wygrać?'),
       duration: C('czas', 'Jak długo? np. 30m, 2h, 1d, 1w, 1d12h'),

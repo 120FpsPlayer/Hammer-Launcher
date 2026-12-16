@@ -32,6 +32,7 @@ const { createWebServer } = require('../src/web/server');
 const commands = loadCommands();
 const OWNER = { id: '1', username: 'szef', global_name: 'Szef', avatar: null };
 const ADMIN = { id: '200000000000000201', username: 'adminka', global_name: 'Adminka', avatar: null };
+const DEV = { id: '200000000000000202', username: 'dev', global_name: 'Dev', avatar: null }; // an admin, but not CEO
 let n = 960000000000000000n;
 const uid = () => String(++n);
 const role = (guild, key) => db.roleId(guild.id, key);
@@ -45,6 +46,7 @@ async function panel(t) {
   const guild = new FakeGuild({ ownerId: OWNER.id, humans: 0 });
   await buildServer({ guild, mode: 'add', invokerId: guild.ownerId });
   guild.addMember(ADMIN.id, [role(guild, 'coowner')]);
+  guild.addMember(DEV.id, [role(guild, 'developer')]);
   website._setClient(guild.client);
   webAuth.setClientId('123');
   webStore.load();
@@ -70,7 +72,7 @@ async function panel(t) {
     const back = await fetch(`${base}/api/shop/auth/callback?code=good&state=${state}`, { headers: { cookie: jar }, redirect: 'manual' });
     return cookieOf(back, 'hs_sid');
   };
-  const sids = { owner: await signIn(OWNER), admin: await signIn(ADMIN) };
+  const sids = { owner: await signIn(OWNER), admin: await signIn(ADMIN), dev: await signIn(DEV) };
   let ip = 0;
   const call = async (method, route, { who = 'owner', body, origin = base } = {}) => {
     const res = await fetch(`${base}/api/admin/${route}`, {
@@ -486,4 +488,23 @@ test('the bot away from Discord: the list says „not connected”, starting is 
   assert.equal((await call('POST', 'giveaways/abc/end', { body: {} })).status, 503);
   assert.equal(stored(guild).length, 0);
   assert.match(await panelActions.prepare('giveaway_discord', { operacja: 'lista' }, { actions: [], giveaways: website.panelGiveaways }), /Bot nie jest połączony z Discordem/);
+});
+
+test('the panel: only 👑 CEO and 🔱 Co-CEO run giveaways – another admin sees the list, starts, ends and rerolls nothing', async (t) => {
+  const { guild, call } = await panel(t);
+  const seen = await call('GET', 'giveaways', { who: 'dev' });
+  assert.equal(seen.status, 200, JSON.stringify(seen.body));
+  assert.equal(seen.body.leader, false);
+  assert.equal((await call('GET', 'giveaways', { who: 'admin' })).body.leader, true, 'a Co-CEO');
+  assert.equal((await call('GET', 'giveaways')).body.leader, true, 'the owner');
+  const refused = await call('POST', 'giveaways', { who: 'dev', body: { prize: 'Discord Nitro', duration: '1h', winners: 1, ping: false } });
+  assert.deepEqual([refused.status, refused.body.error], [403, 'Giveawaye prowadzą tylko 👑 CEO i 🔱 Co-CEO.']);
+  assert.equal(stored(guild).length, 0, 'nothing started');
+  const started = await call('POST', 'giveaways', { who: 'admin', body: { prize: 'Discord Nitro', duration: '1h', winners: 1, ping: false } });
+  assert.equal(started.status, 200, JSON.stringify(started.body));
+  const id = started.body.started.id;
+  assert.equal((await call('POST', `giveaways/${id}/end`, { who: 'dev', body: {} })).status, 403);
+  assert.equal(stored(guild)[0].ended, false, 'still running');
+  assert.equal((await call('POST', `giveaways/${id}/end`, { who: 'admin', body: {} })).status, 200);
+  assert.equal((await call('POST', `giveaways/${id}/reroll`, { who: 'dev', body: {} })).status, 403);
 });

@@ -225,7 +225,14 @@ test('tickets: limit per user and blacklist', async () => {
 
 test('giveaways: start → enter / leave → end draws a winner who claims via ticket', async () => {
   const guild = await builtGuild();
-  const mod = member(guild, ['member', 'moderator']);
+  // only 👑 CEO and 🔱 Co-CEO run giveaways – a moderator (or an admin) is refused and nothing starts
+  const moderator = member(guild, ['member', 'moderator']);
+  const refused = await run({ guild, member: moderator, kind: 'command', commandName: 'giveaway', subcommand: 'start', options: { prize: 'Discord Nitro', duration: '1h', winners: 1 } });
+  assert.match(textOf(lastResponse(refused)), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
+  const admin = member(guild, ['member', 'admin']);
+  assert.match(textOf(lastResponse(await run({ guild, member: admin, kind: 'command', commandName: 'giveaway', subcommand: 'list' }))), /tylko 👑 CEO i 🔱 Co-CEO/);
+  assert.equal(Object.keys(db.guild(guild.id).giveaways).length, 0);
+  const mod = member(guild, ['member', 'coowner']);
   const users = [member(guild), member(guild), member(guild)];
   const start = await run({ guild, member: mod, kind: 'command', commandName: 'giveaway', subcommand: 'start', options: { prize: 'Discord Nitro', duration: '1h', winners: 1 } });
   assert.match(textOf(lastResponse(start)), /wystartował/);
@@ -239,7 +246,7 @@ test('giveaways: start → enter / leave → end draws a winner who claims via t
   assert.equal(gw.entries.length, 2);
 
   const notMod = await run({ guild, member: users[0], kind: 'command', commandName: 'giveaway', subcommand: 'end', options: { giveaway: gw.id } });
-  assert.match(textOf(lastResponse(notMod)), /tylko moderatorzy/);
+  assert.match(textOf(lastResponse(notMod)), /tylko 👑 CEO i 🔱 Co-CEO/);
 
   gw.endsAt = Date.now() - 1;
   await require('../src/features/giveaways').tick(guild.client);

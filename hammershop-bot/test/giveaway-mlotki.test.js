@@ -93,8 +93,11 @@ test('shop.prize pays a win once: the same key again – another click, another 
 
 test('/giveaway start mlotki: only the owner, 1–100 000 for each winner – the card says how many and for whom', async () => {
   guild = await fakes.server({});
-  // a developer: staff who can run giveaways, but not the owner
-  const mod = member(['member', 'developer']);
+  // a developer: an admin, but not CEO – no giveaways at all
+  const dev = member(['member', 'developer']);
+  assert.match(textOf(lastResponse(await command(dev, 'start', { prize: 'Nitro', duration: '1h' }))), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
+  // a Co-CEO: runs giveaways, but młotki are the owner's
+  const mod = member(['member', 'coowner']);
   const refused = await command(mod, 'start', { prize: '1000 młotków', duration: '1h', hammers: 1000 });
   assert.match(textOf(lastResponse(refused)), /giveaway z młotkami może zacząć tylko właściciel/);
   assert.equal(Object.keys(db.guild(guild.id).giveaways).length, 0, 'nothing started');
@@ -437,9 +440,9 @@ test('Hammer+ and młotki in one prize: the ticket hands out both for the same a
   assert.ok(botTexts(t2.channel).some((t) => /Wołam zespół[\s\S]*Reszta nagrody do wydania ręcznie[\s\S]*Młotki \(300\) bot już wpłacił/.test(t)));
 });
 
-test('a reroll of a giveaway with młotki is the owner’s – a mod can still end it and reroll any other', async () => {
+test('a reroll of a giveaway with młotki is the owner’s – a Co-CEO can still end it and reroll any other', async () => {
   guild = await fakes.server({});
-  const mod = member(['member', 'developer']);
+  const mod = member(['member', 'coowner']);
   const [a, b] = [member(), member()];
   const gw = won([a.id], { hammers: 100, prize: '100 młotków' });
   gw.entries = [a.id, b.id];

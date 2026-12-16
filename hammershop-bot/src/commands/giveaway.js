@@ -7,7 +7,7 @@ const invites = require('../features/invites');
 const { COLORS } = require('../lib/theme');
 const { embed, reply, replyError, parseDuration, ts, truncate, count } = require('../lib/utils');
 const { slash } = require('../lib/commandsPl');
-const { isMod, isAdmin, isOwner } = require('../lib/permissions');
+const { isLeader, isOwner } = require('../lib/permissions');
 const { e, mlotki } = require('../lib/theme');
 
 /** The prizes the bot hands out by itself, picked from the suggestions – three fields, each one prize. */
@@ -16,7 +16,7 @@ const REWARD_OPTIONS = ['reward', 'reward_2', 'reward_3'];
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('giveaway')
-    .setDescription('Run giveaways (moderators)')
+    .setDescription('Run giveaways (CEO and Co-CEO)')
     .setContexts(InteractionContextType.Guild)
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
     .addSubcommand((s) => {
@@ -75,7 +75,8 @@ module.exports = {
   },
 
   async execute(interaction) {
-    if (!isMod(interaction.member)) return replyError(interaction, 'Giveawaye mogą prowadzić tylko moderatorzy i administratorzy.');
+    // Only 👑 CEO and 🔱 Co-CEO run giveaways (the owner's rule) – młotki stay the owner's alone, below.
+    if (!isLeader(interaction.member)) return replyError(interaction, 'Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO.');
     const o = interaction.options;
     const sub = o.getSubcommand();
     const guild = interaction.guild;
@@ -93,10 +94,6 @@ module.exports = {
       }
       if ((hammers || picked.some((p) => p.type === 'hammers')) && !isOwner(interaction.member)) {
         return replyError(interaction, 'Młotki to waluta Sklepu – giveaway z młotkami może zacząć tylko właściciel serwera. Bez młotków zaczniesz go normalnie.');
-      }
-      // A look of the Sklep or an item on a code: like the admin panel's „Kody” – administrators and the owner.
-      if (picked.some((p) => p.type === 'thing') && !isAdmin(interaction.member)) {
-        return replyError(interaction, 'Rzeczy ze Sklepu i przedmioty na kod mogą dawać w giveawayu administratorzy i właściciel. Hammer+ dasz normalnie.');
       }
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const { gw, message } = await giveaways.start(guild, interaction.member, {
