@@ -116,41 +116,76 @@ class SkiesTest {
     }
 
     @Test
-    void theFogIsTheColourOfTheHorizonThatIsDrawn() {
-        // the far terrain fades into the fog colour: it has to be the very colour the dome has at the horizon (1°)
-        // – also between the vertices of a coarse dome and on a dome that turns (the storm, the nebula). The moments
-        // are ones without lightning: it strikes in the first 4.1 s of every 5.
+    void theFogIsTheHorizonThatIsDrawnAroundTheLookDirection() {
+        // the far terrain fades into the fog colour: it has to come from the colours the dome has at the horizon (1°)
+        // around the look direction – the mean of the 45° to each side, the middle counting most, as the game has one
+        // fog colour for a screen that shows about a hundred degrees. Also between the vertices of a coarse dome
+        // and on a dome that turns (the storm, the nebula). The moments are ones without lightning: it strikes in
+        // the first 4.1 s of every 5.
         double sinHorizon = Math.sin(Math.toRadians(1));
+        int segments = 72, span = Skies.FOG_SPAN;
         Skies.Frame f = new Skies.Frame();
-        double[] v = new double[8];
+        int[] ring = new int[segments];
+        boolean[] drawn = new boolean[segments];
         for (String id : Skies.IDS) {
             for (float time : new float[]{0f, 0.26f, 0.5f}) {
                 for (double seconds : new double[]{4.5, 64.5, 1234.5}) {
                     Skies.frame(id, seconds, time, 0f, true, f);
+                    // the ring as it is drawn: the colours at its vertices, every 5° from the first one found
+                    java.util.Arrays.fill(drawn, false);
+                    double first = Double.NaN;
                     int onHorizon = 0;
-                    for (int q = 0; q + 3 < f.domeEnd && q + 3 < f.vertices; q += 4) {
-                        for (int k = 0; k < 4; k++) {
-                            int i = q + k;
-                            double x = f.xyz[i * 3], y = f.xyz[i * 3 + 1], z = f.xyz[i * 3 + 2], l = Math.sqrt(x * x + y * y + z * z);
-                            v[k * 2] = Math.abs(y / l - sinHorizon) < 1e-4 ? x / l : Double.NaN;
-                            v[k * 2 + 1] = z / l;
-                        }
-                        for (int k = 0; k < 4; k++) {
-                            int n = (k + 1) % 4;
-                            if (Double.isNaN(v[k * 2])) continue;
-                            onHorizon++;
-                            same(f.argb[q + k], Skies.fog(f, v[k * 2], v[k * 2 + 1]), 1, id + " at a vertex");
-                            if (Double.isNaN(v[n * 2])) continue;
-                            // half-way along the edge the quad shows the mean of its two ends
-                            int a = f.argb[q + k], b = f.argb[q + n];
-                            int mean = ((a >> 16 & 255) + (b >> 16 & 255) + 1) / 2 << 16 | ((a >> 8 & 255) + (b >> 8 & 255) + 1) / 2 << 8 | ((a & 255) + (b & 255) + 1) / 2;
-                            same(mean, Skies.fog(f, v[k * 2] + v[n * 2], v[k * 2 + 1] + v[n * 2 + 1]), 2, id + " between two vertices");
-                        }
+                    for (int i = 0; i < f.domeEnd && i < f.vertices; i++) {
+                        double x = f.xyz[i * 3], y = f.xyz[i * 3 + 1], z = f.xyz[i * 3 + 2], l = Math.sqrt(x * x + y * y + z * z);
+                        if (Math.abs(y / l - sinHorizon) > 1e-4) continue;
+                        double az = Math.toDegrees(Math.atan2(x, -z));
+                        if (Double.isNaN(first)) first = az;
+                        double steps = (az - first) / 5;
+                        assertEquals(Math.rint(steps), steps, 1e-3, id + ": the ring's vertices lie 5° apart");
+                        int j = Math.floorMod((int) Math.rint(steps), segments);
+                        if (drawn[j]) same(ring[j], f.argb[i], 0, id + ": one colour per vertex of the ring");
+                        ring[j] = f.argb[i] & 0xFFFFFF;
+                        drawn[j] = true;
+                        onHorizon++;
                     }
                     assertTrue(onHorizon >= 48, id + ": the dome has a ring at the horizon");
+                    // between the vertices of a coarse dome a quad shows the colours of its two ends mixed
+                    for (int j = 0; j < segments; j++) {
+                        if (drawn[j]) continue;
+                        int a = j, b = j;
+                        while (!drawn[Math.floorMod(a, segments)]) a--;
+                        while (!drawn[Math.floorMod(b, segments)]) b++;
+                        ring[j] = mix(ring[Math.floorMod(a, segments)], ring[Math.floorMod(b, segments)], (j - a) / (double) (b - a));
+                    }
+                    boolean calm = true;
+                    for (int j = 1; j < segments; j++) calm &= ring[j] == ring[0];
+                    for (double look = 0; look < 360; look += 7.3) {
+                        double r = 0, g = 0, b = 0, sum = 0;
+                        for (int j = 0; j < segments; j++) {
+                            double away = Math.abs(Math.IEEEremainder(first + j * 5 - look, 360)) / 5;
+                            double weight = Math.max(0, span - away);
+                            r += weight * (ring[j] >> 16 & 255);
+                            g += weight * (ring[j] >> 8 & 255);
+                            b += weight * (ring[j] & 255);
+                            sum += weight;
+                        }
+                        assertEquals(span * span, sum, 1e-6, "the weights of the horizon");
+                        int mean = (int) Math.round(r / sum) << 16 | (int) Math.round(g / sum) << 8 | (int) Math.round(b / sum);
+                        int fog = Skies.fog(f, Math.sin(Math.toRadians(look)), -Math.cos(Math.toRadians(look)));
+                        same(mean, fog, 2, id + " looking " + look + "°");
+                        if (calm) same(ring[0], fog, 0, id + ": a horizon of one colour is the fog colour");
+                    }
                 }
             }
         }
+    }
+
+    private static int mix(int a, int b, double t) {
+        int out = 0;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            out |= (int) Math.round((a >> shift & 255) + ((b >> shift & 255) - (a >> shift & 255)) * t) << shift;
+        }
+        return out;
     }
 
     private static void same(int drawn, int fog, int tolerance, String what) {

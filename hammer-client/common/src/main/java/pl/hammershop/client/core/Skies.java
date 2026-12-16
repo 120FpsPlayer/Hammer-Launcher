@@ -182,9 +182,17 @@ public final class Skies {
         return out.vertices > before;
     }
 
+    /** {@link #fog} weighs the horizon over this many segments to each side of the look direction (9 × 5° = 45°). */
+    static final int FOG_SPAN = 9;
+
     /**
      * The colour (RGB) the fog and the far terrain should fade to when looking along (lookX, lookZ): the horizon of
-     * the last frame in that direction. -1 before any frame.
+     * the last frame around that direction. -1 before any frame.
+     *
+     * The game has one fog colour for the whole screen, and the screen shows about a hundred degrees of the horizon.
+     * So it is the mean of the horizon 45° to each side, the middle counting most: where the horizon is one colour
+     * all round that is this very colour, and where a low sun lights a narrow stretch of it the hills at the sides of
+     * the screen do not glow in the colour of the sun's own spot.
      */
     public static int fog(Frame f, double lookX, double lookZ) {
         if (f == null || !f.hasHorizon) return -1;
@@ -193,7 +201,17 @@ public final class Skies {
         double s = az / 360.0 * SEGMENTS;
         int i = (int) Math.floor(s);
         float w = (float) (s - i);
-        return mixRgb(f.horizon[i % (SEGMENTS + 1)], f.horizon[Math.min(SEGMENTS, i + 1)], w);
+        // a triangle around the look direction: these weights always add up to FOG_SPAN²
+        float r = 0, g = 0, b = 0;
+        for (int k = 1 - FOG_SPAN; k <= FOG_SPAN; k++) {
+            float weight = FOG_SPAN - Math.abs(k - w);
+            int rgb = f.horizon[Math.floorMod(i + k, SEGMENTS)];
+            r += weight * (rgb >> 16 & 255);
+            g += weight * (rgb >> 8 & 255);
+            b += weight * (rgb & 255);
+        }
+        float sum = FOG_SPAN * FOG_SPAN;
+        return Math.round(r / sum) << 16 | Math.round(g / sum) << 8 | Math.round(b / sum);
     }
 
     // ───────────── the dome ─────────────
