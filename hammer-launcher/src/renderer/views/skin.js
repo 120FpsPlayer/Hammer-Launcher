@@ -26,7 +26,7 @@
   /** Dodatki, one place on the figure each: [slot, title, „without” label, icon]. */
   const SLOTS = [['wings', 'Skrzydła', 'Bez skrzydeł', 'feather'], ['halo', 'Aureola', 'Bez aureoli', 'ring'], ['hat', 'Czapka', 'Bez czapki', 'hat-wizard'], ['pet', 'Zwierzak', 'Bez zwierzaka', 'paw'], ['trail', 'Smuga', 'Bez smugi', 'wind']];
   /** The three emotes everybody has: [name, icon] (the Hammer+ ones are in views/shop.js). */
-  const FREE_EMOTES = { nod: ['Tak', 'check'], headshake: ['Nie', 'close'], shrug: ['Nie wiem', 'meh'] };
+  const FREE_EMOTES = { nod: ['Tak', 'check'], headshake: ['Nie', 'close'], shrug: ['Nie wiem', 'meh'], highfive: ['Piątka', 'hand'] };
   /** The open tab and the open place of Dodatki – kept while the launcher runs, so coming back lands where one left. */
   let tab = 'skins';
   let slot = 'wings';
@@ -715,6 +715,7 @@
           { type: 'button', 'data-emote': id, title: own ? 'Zagrasz ją w grze – klawisz H' : 'Emotka Hammer+ – kliknij, żeby zobaczyć', onclick: () => (own ? HS.toast('info', 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.') : openLocked(key)) },
           h('span.hemote-ico', icon(ico), own ? null : h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock'))),
           h('b.ellipsis', name),
+          HS.shopUi.DUO_EMOTES.has(id) ? HS.shopUi.duoMark() : null,
           own ? h('small', free ? 'Za darmo' : !plus ? (codes.items.some((i) => i.shop && i.type === 'emote' && i.emote === id) ? 'Kupiona' : 'Z kodu') : 'Hammer+') : lockedSub(key),
         );
       };
@@ -725,6 +726,7 @@
         h('div.hemote-grid', tiles),
         have < tiles.length ? unlockBar() : null,
         h('p.hint', { style: { marginTop: '12px' } }, 'Emotki odpalasz w grze: przytrzymaj H i wybierz z koła (Hammer Client). Widzą je gracze, którzy też mają Hammer Client – z gitarą, rękawicami i efektami.'),
+        h('p.hint', h('span', 'Emotki w duecie gracie we dwoje: stań przy graczu z Hammer Client, spójrz na niego i wybierz emotkę na stronie „W duecie” – on przyjmuje klawiszem U.'), ' ', h('span', 'Piątka jest za darmo dla wszystkich.')),
       );
     }
 

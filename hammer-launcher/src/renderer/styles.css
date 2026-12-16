@@ -1801,6 +1801,12 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .hemote b{font-size:12.5px;max-width:100%;margin-top:2px}
 .hemote small{font-size:11px;color:var(--dim);height:24px;line-height:24px}
 .emotes-card .card-head .code-key{margin-left:8px}
+.duo-mark{display:inline-flex;align-items:center;gap:4px;height:17px;padding:0 7px;border-radius:9px;font-size:10px;font-weight:700;letter-spacing:.02em;white-space:nowrap;color:#1b0f07;background:linear-gradient(180deg,var(--accent2),var(--accent));box-shadow:0 0 10px rgba(var(--glow),.45),inset 0 1px rgba(255,255,255,.35)}
+.duo-mark svg.i{width:10px;height:10px}
+.hemote .duo-mark{position:absolute;top:7px;right:7px}
+.hemote{position:relative}
+.shop-emote{position:relative}
+.shop-emote .duo-mark{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%)}
 @media (max-width:1250px){.hcos-slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:1150px){.skin-page{grid-template-columns:330px minmax(0,1fr)}.wr-bar .wr-tab{flex:1 1 auto;padding:0 7px;font-size:12px}.wr-bar .wr-tab svg.i{display:none}.hcos-slots{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.hcos-slot{flex-direction:column;gap:4px;padding:8px 4px;text-align:center}.hcos-slot-txt{align-items:center;max-width:100%}.hcos-slot-txt b{font-size:11.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis}.hcos-slot-txt small,.hcos-slot>i{display:none}}
 @media (max-width:860px){.skin-page{grid-template-columns:minmax(0,1fr)}.skin-card{position:static}}

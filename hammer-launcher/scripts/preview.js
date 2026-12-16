@@ -307,7 +307,7 @@ function mock() {
   // (hammershop-bot/src/web/shop.js), two things only the Sklep has, the day's deal and three packs. What is bought is
   // held like an item on a code (shop: true), so the wardrobe opens it.
   const SHOP_PRICE = { emote: 150, sky: 200, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, wings: 700, pet: 800 };
-  const SHOP_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken'];
+  const SHOP_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance'];
   const SHOP_SKIES = ['space', 'blackhole', 'eclipse', 'retro', 'nebula', 'bloodmoon', 'golden', 'dawn', 'pastel', 'icy', 'storm', 'toxic', 'ocean', 'alien', 'rainbow', 'cherry', 'amethyst', 'neon'];
   const SHOP_DEAL = { key: 'pet/fox', percent: 30 };
   const SHOP_PACKS = [{ id: 'p1000', hammers: 1000, price: 1000, text: '10,00 zł', bonus: 0 }, { id: 'p2500', hammers: 2500, price: 2200, text: '22,00 zł', bonus: 14 }, { id: 'p5000', hammers: 5000, price: 4000, text: '40,00 zł', bonus: 25 }];
@@ -330,7 +330,7 @@ function mock() {
       ...CAPES.filter((c) => !c.free).map((c) => built('cape', c.id, c.name, c.frames ? { moving: true } : {})),
       ...(window.__cosmetics ?? []).map((c) => built(c.slot, c.id, c.name)),
       ...ITEM_SKINS.map((c) => built(c.slot, c.id, c.name)),
-      ...SHOP_EMOTES.map((id) => built('emote', id, id)),
+      ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : {})),
       ...SHOP_SKIES.map((id) => built('sky', `sky_${id}`, id)),
     ];
   };
@@ -1949,15 +1949,20 @@ async function main() {
   await shot('48b6-skorka-przedmiot-w-sklepie');
   await page.locator('.shop-buy-plus').click();
   await count('.plus-page', 1);
-  // Emotki without Hammer+: three free ones, the other twenty-one with a lock and a price.
+  // Emotki without Hammer+: four free ones (the high five is played by two), the other twenty-three with a lock and a
+  // price – the three duo emotes marked „w duecie”.
   await nav('Skórka');
   await page.waitForTimeout(600);
   await wardrobe('emotes');
-  await count('.hemote', 24);
-  await count('.hemote.locked', 21);
-  await count('.hemote.free', 3);
+  await count('.hemote', 27);
+  await count('.hemote.locked', 23);
+  await count('.hemote.free', 4);
+  await count('.hemote .duo-mark', 3);
   await top();
   await shot('48b3-skorka-emotki-bez-hammerplus');
+  await page.locator('.hemote[data-emote="hug"]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shot('48b7-skorka-emotki-w-duecie');
 
   /* ── Sklep (without Hammer+): the wallet, the day's deal, the shelves, buying, the packs ── */
   await nav('Sklep');
@@ -1971,9 +1976,10 @@ async function main() {
   await shot('48g-sklep');
   await fits('Sklep');
   await small('48g2-sklep-male-okno', () => fits('Sklep, małe okno'));
-  for (const [tab, n] of [['cape', 9], ['wings', 5], ['halo', 5], ['hat', 11], ['pet', 5], ['trail', 5], ['items', 18], ['emote', 21], ['sky', 18]]) {
+  for (const [tab, n] of [['cape', 9], ['wings', 5], ['halo', 5], ['hat', 11], ['pet', 5], ['trail', 5], ['items', 18], ['emote', 23], ['sky', 18]]) {
     await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
     await count('.shop-item', n);
+    if (tab === 'emote') await count('.shop-item .duo-mark', 2);
     if (['cape', 'pet', 'items', 'emote', 'sky'].includes(tab)) {
       await page.waitForTimeout(350);
       await shot(`48h-sklep-${tab}`);

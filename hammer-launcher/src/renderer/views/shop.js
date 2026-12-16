@@ -34,7 +34,11 @@
     point: ['Tam!', 'point'], dab: ['Dab', 'bolt'], floss: ['Floss', 'walk'], robot: ['Robot', 'robot'], guitar: ['Gitara', 'guitar'], zombie: ['Zombie', 'ghost'],
     salute: ['Salut', 'medal'], tpose: ['T-pose', 'person'], laugh: ['Beka', 'laugh'], cry: ['Płacz', 'cry'], kick: ['Kopniak', 'ball'], think: ['Hmm…', 'bulb'],
     boxing: ['Boks', 'fist'], jacks: ['Pajacyki', 'reach'], chicken: ['Kurczak', 'bird'],
+    hug: ['Przytulas', 'heart'], duodance: ['Taniec we dwoje', 'music'],
   };
+  /** The emotes played by two (the wheel's page „W duecie”): Piątka is free, the other two are Hammer+ or bought. */
+  const DUO_EMOTES = new Set(['highfive', 'hug', 'duodance']);
+  const duoMark = () => h('span.duo-mark', { title: 'Gracie ją we dwoje – drugi gracz też potrzebuje Hammer Client' }, icon('users'), 'w duecie');
   /** The Hammer+ skies of the „Niebo” module (Hammer Client → Świat). */
   const SKIES = {
     sky_space: 'Kosmos', sky_blackhole: 'Czarna dziura', sky_eclipse: 'Zaćmienie', sky_retro: 'Retro', sky_nebula: 'Mgławica', sky_bloodmoon: 'Krwawy księżyc',
@@ -84,6 +88,7 @@
   const cosInfo = (slot, id) => lists?.cosmetics.find((c) => c.slot === slot && c.id === id) ?? null;
   /** What a thing is, without its name: „Peleryna”, „Ruchoma peleryna”, „Dodatek – Czapka” … */
   function kindLabel(e) {
+    if (e.kind === 'emote' && DUO_EMOTES.has(e.id)) return 'Emotka w duecie';
     if (e.kind !== 'exclusive') return e.kind === 'cape' && e.moving ? 'Ruchoma peleryna' : KINDS[e.kind][0];
     if (e.type === 'cape') return 'Peleryna z obrazka';
     if (e.type === 'skin') return 'Skórka';
@@ -126,7 +131,7 @@
       return h(`div.shop-cos.${e.slot}`, h('img', { src: `assets/cosmetics/${e.ref}-${e.slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
     }
     if (e.kind === 'cape') return HS.capeView(`assets/capes/${e.id}.png`, size, { frames: capeInfo(e.id)?.frames ?? (e.moving ? 16 : 1), fps: capeInfo(e.id)?.fps ?? 10 });
-    if (e.kind === 'emote') return h('div.shop-emote', icon(EMOTES[e.id]?.[1] ?? 'smile'));
+    if (e.kind === 'emote') return h('div.shop-emote', icon(EMOTES[e.id]?.[1] ?? 'smile'), DUO_EMOTES.has(e.id) ? duoMark() : null);
     if (e.kind === 'sky') return h('img.shop-sky', { src: `assets/skies/${e.id.replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
     if (ITEM_KINDS.includes(e.kind)) return itemSkinPic(cosInfo(e.kind, e.id) ?? { id: e.id });
     return h(`div.shop-cos.${e.kind}`, h('img', { src: `assets/cosmetics/${e.id}-${e.kind === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
@@ -253,6 +258,7 @@
   /** What the player gets, in one sentence per kind. */
   function aboutOf(e) {
     const kind = e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind;
+    if (kind === 'emote' && DUO_EMOTES.has(e.kind === 'exclusive' ? e.emote : e.id)) return 'Gracie ją we dwoje: w grze przytrzymaj H, stań przy graczu z Hammer Client, spójrz na niego i wybierz ją na stronie „W duecie” – on przyjmuje klawiszem U.';
     if (kind === 'emote') return 'Odpalasz ją w grze klawiszem H (koło emotek). Widzą ją gracze, którzy też mają Hammer Client.';
     if (kind === 'sky') return 'Wybierasz je w grze: Hammer Client → Świat → Niebo. Widzisz je tylko Ty – potrzebny jest Hammer Client 2.9 albo nowszy.';
     if (kind === 'skin') return 'Skórka trafia na Twoje konto Microsoft i do „Twoich skórek” – widzą ją wszyscy gracze.';
@@ -737,5 +743,5 @@
   }
 
   HS.views.shop = { title: 'Sklep', icon: 'store', render };
-  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, itemSkinPic, itemMark };
+  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, itemSkinPic, itemMark, DUO_EMOTES, duoMark };
 })();
