@@ -23,6 +23,7 @@
     "HandsMixin",
     "HudMixin",
     "ItemPhysicsMixin",
+    "ItemSkinMixin",
     "LivingRendererAccessor",
     "MinecraftMixin",
     "MotionBlurMixin",

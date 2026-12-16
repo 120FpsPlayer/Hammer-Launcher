@@ -676,6 +676,11 @@ public final class FabricPlatform implements Platform, Game {
         return e;
     }
 
+    /** The account a player's look is kept under (see account) – for ItemSkinRenderer; null until Hammer Client runs. */
+    static String lookAccount(net.minecraft.client.player.AbstractClientPlayer player) {
+        return ready && player != null ? entry(player).uuid : null;
+    }
+
     /**
      * The skin a player is drawn with: the same one with a Hammer cape, or null to leave it alone. Asked many times
      * per frame, so the answer is kept until the player's skin or cape changes. A moving cape is a different

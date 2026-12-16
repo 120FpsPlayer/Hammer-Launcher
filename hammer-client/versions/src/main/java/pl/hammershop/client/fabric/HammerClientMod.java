@@ -20,6 +20,11 @@ public final class HammerClientMod implements ClientModInitializer {
             Log.warn("Hitboxy wyłączone – brak potrzebnej części Fabric API", e);
         }
         try {
+            ItemSkinRenderer.register();
+        } catch (LinkageError e) {
+            Log.warn("Skórki przedmiotów wyłączone – brak potrzebnej części Fabric API", e);
+        }
+        try {
             SkyRenderer.register();
         } catch (LinkageError e) {
             Log.warn("Niebo wyłączone – brak potrzebnej części Fabric API", e);
