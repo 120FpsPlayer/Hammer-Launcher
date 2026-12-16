@@ -51,6 +51,7 @@ const { slash } = require('../lib/commandsPl');
 const { UserError, logEmbed, sendLog, sendTicketLog, pad, truncate, reply, isStaff, ts } = require('../lib/utils');
 const hammerplus = require('./hammerplus');
 const ai = require('./ai/client');
+const giveaways = require('./giveaways');
 const prizes = require('./ai/prizes');
 const models = require('./ai/models');
 const { SYSTEM_PROMPT, freePrompt, GREETINGS } = require('./ai/prompt');
@@ -500,6 +501,10 @@ async function answer(channel) {
     await refreshPanel(channel); // the claim buttons above follow
     return dm;
   };
+  ctx.deliverHammers = async (granted) => {
+    await deliverHammers(channel, ticket, granted);
+    await refreshPanel(channel);
+  };
 
   let outcome;
   const s = state(channel.id);
@@ -814,6 +819,23 @@ async function deliverCode(channel, ticket, { code, record, days, gw }) {
   return dm;
 }
 
+/**
+ * Młotki from a giveaway are already in the wallet (prizes.claim): the ticket says so – how many, on which Minecraft
+ * account, where they are spent – and the log channel gets its one line.
+ */
+async function deliverHammers(channel, ticket, r) {
+  const guild = channel.guild;
+  const { wonText, logWin } = require('./giveawayprize');
+  await channel
+    .send(
+      notice(COLORS.success, `## 🎁 Twoja nagroda: ${giveaways.hammersText(r.hammers)}\n<@${ticket.ownerId}>, gratulacje wygranej w giveawayu **${r.gw.prize}**!\n${wonText(guild, r)}`, {
+        mentions: { users: [ticket.ownerId] },
+      }),
+    )
+    .catch((err) => console.warn('[asystent] nie udało się napisać o młotkach w tickecie:', err.message));
+  await logWin(guild, ticket.ownerId, r, { where: `ticket ${channel} (\`#${pad(ticket.number)}\`)` });
+}
+
 // ───────────── No-AI mode: prizes with buttons ─────────────
 
 const PRIZE_ERRORS = {
@@ -828,6 +850,9 @@ const PRIZE_ERRORS = {
 function prizeError(r, channelId = null) {
   if (r.result !== 'already') return PRIZE_ERRORS[r.result] ?? 'Nie udało się odebrać nagrody.';
   if (r.claim.status !== 'granted') return 'Ta nagroda jest już zgłoszona zespołowi – wyda ją ręcznie.';
+  if (r.claim.hammers) {
+    return `Ta nagroda została już odebrana – ${giveaways.hammersText(r.claim.hammers)} trafiło na konto Minecraft \`${r.claim.nick}\`${r.claim.codeId ? ' (kod Hammer+ dla tego konta też został wydany)' : ''}. Wydasz je w Hammer Launcherze → Sklep.`;
+  }
   const where = !r.claim.ticket ? 'w tickecie, w którym ją odebrano' : r.claim.ticket === channelId ? 'wyżej w tym tickecie' : `w tickecie <#${r.claim.ticket}>`;
   return `Ta nagroda została już odebrana – kod Hammer+ dla konta \`${r.claim.nick}\` jest ${where}${r.claim.dm ? ' i w Twoich wiadomościach prywatnych' : ''}.`;
 }
@@ -843,12 +868,21 @@ function rewardPanel(guild, ticket, { after = false } = {}) {
   const lines = list.map((gw) => {
     const prize = prizes.prizeOf(gw);
     const late = Date.now() > prizes.claimDeadline(gw, ticket.ownerId);
-    const how = late ? 'minęło 48 h – o wydaniu zdecyduje zespół' : prize.kind === 'plus' ? `kod Hammer+ od razu (${prizes.plusLength(prize.days)})` : 'wyda zespół';
+    const parts = prizes.partsOf(gw);
+    // Młotki: straight into the wallet (with the Hammer+ code of the same account when the prize has one).
+    const coins =
+      parts.hammers && giveaways.hammersReady()
+        ? `${giveaways.hammersText(parts.hammers)} od razu` + (parts.plus !== null ? ` + kod Hammer+ (${prizes.plusLength(parts.plus)})` : '') + (parts.rest ? ' · resztę wyda zespół' : '')
+        : null;
+    const how = late ? 'minęło 48 h – o wydaniu zdecyduje zespół' : coins ? coins : prize.kind === 'plus' ? `kod Hammer+ od razu (${prizes.plusLength(prize.days)})` : 'wyda zespół';
     return `> 🎁 **${gw.prize}** · ${how}`;
   });
+  const withCoins = list.some((gw) => giveaways.hammersOf(gw)) && giveaways.hammersReady();
   const c = container(COLORS.brand);
   c.addTextDisplayComponents(
-    text(`## 🎁 Twoje wygrane\n${lines.join('\n')}\n-# Kliknij przycisk przy nagrodzie. Hammer+ wydajemy od razu – podasz tylko nick Minecraft (Java Edition). Inne nagrody wyda zespół.`),
+    text(
+      `## 🎁 Twoje wygrane\n${lines.join('\n')}\n-# Kliknij przycisk przy nagrodzie. ${withCoins ? 'Hammer+ i młotki' : 'Hammer+'} wydajemy od razu – podasz tylko nick Minecraft (Java Edition). Inne nagrody wyda zespół.`,
+    ),
   );
   const buttons = [...list.map((gw) => btn(`ai:claim:${gw.id}`, truncate(`Odbierz: ${gw.prize}`, 80), '🎁', ButtonStyle.Success)), btn('ai:human', 'Zawołaj zespół', '🙋')];
   for (let i = 0; i < buttons.length; i += 5) c.addActionRowComponents(row(...buttons.slice(i, i + 5)));
@@ -878,17 +912,19 @@ function claimTicket(interaction) {
   return ticket;
 }
 
-function nickForm(gwId, ticket) {
-  const known = String((ticket.answers ?? []).find((a) => /nick/i.test(a?.label ?? ''))?.value ?? '').trim();
+function nickForm(gw, ticket) {
+  const typed = String((ticket.answers ?? []).find((a) => /nick/i.test(a?.label ?? ''))?.value ?? '').trim();
+  const parts = prizes.partsOf(gw);
+  // Młotki: the nick from the ticket's form, else the one account linked on the website – the winner sends it or corrects it.
+  const known = NICK.test(typed) ? typed : parts.hammers ? prizes.linkedNick(ticket.ownerId) : null;
   const { labeledInput } = require('../tickets/tickets'); // here – tickets.js loads features itself
+  const title = !parts.hammers ? '🎁 Odbierz Hammer+' : parts.plus !== null ? '🎁 Odbierz nagrodę' : '🎁 Odbierz młotki';
+  const description = !parts.hammers ? 'Kod Hammer+ zadziała tylko na tym koncie.' : parts.plus !== null ? 'Młotki i kod Hammer+ trafią na to konto – sprawdź nick.' : 'Młotki trafią do portfela tego konta – sprawdź nick.';
   return new ModalBuilder()
-    .setCustomId(`ai:nick:${gwId}`)
-    .setTitle('🎁 Odbierz Hammer+')
+    .setCustomId(`ai:nick:${gw.id}`)
+    .setTitle(title)
     .addLabelComponents(
-      labeledInput(
-        { id: 'nick', label: 'Twój nick w Minecraft (Java Edition)', description: 'Kod Hammer+ zadziała tylko na tym koncie.', style: 'short', placeholder: 'Np. Notch', maxLength: 16 },
-        { value: NICK.test(known) ? known : undefined },
-      ),
+      labeledInput({ id: 'nick', label: 'Twój nick w Minecraft (Java Edition)', description, style: 'short', placeholder: 'Np. Notch', maxLength: 16 }, { value: known ?? undefined }),
     );
 }
 
@@ -897,7 +933,7 @@ async function claimButton(interaction, gwId) {
   const ticket = claimTicket(interaction);
   const check = prizes.precheck({ guildId: interaction.guild.id, userId: ticket.ownerId, giveawayId: gwId });
   if (check.result !== 'ok') throw new UserError(prizeError(check, interaction.channel?.id));
-  if (check.needsNick) return interaction.showModal(nickForm(check.gw.id, ticket));
+  if (check.needsNick) return interaction.showModal(nickForm(check.gw, ticket));
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   return finishClaim(interaction, ticket, check.gw.id, null);
 }
@@ -914,6 +950,24 @@ async function nickSubmit(interaction, gwId) {
 async function finishClaim(interaction, ticket, gwId, nick) {
   const channel = interaction.channel;
   const r = await prizes.claim({ guildId: interaction.guild.id, userId: ticket.ownerId, giveawayId: gwId, nick, botId: interaction.client?.user?.id ?? null, channelId: channel.id });
+  if (r.result === 'granted' && r.hammers) {
+    await deliverHammers(channel, ticket, r);
+    const dm = r.code ? await deliverCode(channel, ticket, r) : null;
+    if (r.rest) {
+      await escalate(channel, {
+        reason: `Reszta nagrody do wydania ręcznie: „${r.gw.prize}” (giveaway ${r.gw.id}) – ${REPORT_WHY[r.rest] ?? r.rest}. Młotki (${r.hammers}) bot już wpłacił na konto Minecraft ${r.nick}.`,
+        source: 'prize',
+        force: true,
+      });
+    }
+    await refreshPanel(channel);
+    return reply(
+      interaction,
+      `Gotowe! ${giveaways.hammersText(r.hammers)} ${r.again ? 'jest już' : 'trafiło'} na konto \`${r.nick}\` – szczegóły są w tickecie.` +
+        (r.code ? (dm ? ' Kod Hammer+ jest w tickecie i w Twoich wiadomościach prywatnych.' : ' Kod Hammer+ jest w tickecie – wiadomość prywatna nie doszła, więc zachowaj go stamtąd.') : '') +
+        (r.rest ? ' Resztę nagrody wyda zespół – został zawołany do ticketu.' : ''),
+    );
+  }
   if (r.result === 'granted') {
     const dm = await deliverCode(channel, ticket, r);
     await refreshPanel(channel);

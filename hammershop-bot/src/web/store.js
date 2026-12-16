@@ -45,6 +45,7 @@ const MAX_RELEASES = 30;
 
 const empty = () => ({ users: {}, sessions: {}, orders: {}, cloud: {}, capes: {}, news: [], alert: null, releases: { current: null, list: [] }, plusPlans: [], stats: { downloads: {}, launches: {} } });
 let state = empty();
+let loaded = false; // load() ran in this process – only then may anybody write (a save before it would wipe web.json)
 let timer = null;
 
 /**
@@ -126,6 +127,7 @@ function load() {
   // Old sessions out.
   const now = Date.now();
   for (const [token, s] of Object.entries(state.sessions)) if (s.expiresAt < now) delete state.sessions[token];
+  loaded = true;
 }
 
 let lastWriteMs = 0; // how long the last write took – a big file is written less often (save below)
@@ -929,6 +931,8 @@ Object.assign(module.exports, { codes, saveCodes: () => save() });
  */
 const shop = (create = false) => state.shop ?? (create ? (state.shop = { wallets: {} }) : { wallets: {} });
 Object.assign(module.exports, { shop, saveShop: () => save(), saveShopLater: () => saveLater() });
+/** Has web.json been read by this process? The bot's own features (a giveaway's młotki) ask before touching a wallet. */
+Object.assign(module.exports, { isLoaded: () => loaded });
 Object.assign(module.exports, { getPremiere, setPremiere });
 
 // ── Hammer Launcher's community (src/web/community.js): sessions, friends, the FPS ranking, bug reports, the gallery ──

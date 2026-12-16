@@ -8,9 +8,11 @@
  * tool takes a user, so nothing can be granted to anyone else whatever a user writes. Inputs are validated here as
  * well (strict schemas are not a reason to trust them).
  *
- * ctx (from aiassistant.js): { guild, channel, ticket, ownerId, botId, escalate(reason, opts), deliverCode(granted) }
+ * ctx (from aiassistant.js): { guild, channel, ticket, ownerId, botId, escalate(reason, opts), deliverCode(granted),
+ *   deliverHammers(granted) }
  */
 
+const giveaways = require('../giveaways');
 const hammerplus = require('../hammerplus');
 const launcherinfo = require('../launcherinfo');
 const prizes = require('./prizes');
@@ -41,12 +43,12 @@ const TOOLS = [
     name: 'odbierz_nagrode',
     description:
       'Wydaje autorowi ticketu nagrodę z giveawayu, który wygrał (ID z moje_wygrane). Bot sam sprawdza wygraną, koniec giveawayu i to, czy nagroda nie została już odebrana. ' +
-      'Hammer+ jest wydawany od razu na podany nick Minecraft (Java Edition); inne nagrody bot zgłasza zespołowi i woła go do ticketu.',
+      'Hammer+ i młotki (waluta Sklepu w Hammer Launcherze) bot wydaje od razu na podany nick Minecraft (Java Edition) – nick musi podać albo potwierdzić autor; inne nagrody bot zgłasza zespołowi i woła go do ticketu.',
     strict: true,
     input_schema: object(
       {
         giveawayId: { type: 'string', description: 'ID giveawayu z moje_wygrane' },
-        minecraftNick: { type: 'string', description: 'Nick Minecraft (Java Edition), na który ma być kod – potrzebny, gdy nagrodą jest Hammer+' },
+        minecraftNick: { type: 'string', description: 'Nick Minecraft (Java Edition), na który ma trafić nagroda – potrzebny, gdy nagrodą jest Hammer+ albo młotki' },
       },
       ['giveawayId'],
     ),
@@ -74,7 +76,7 @@ const TOOLS_COMPACT = {
   moje_wygrane: { name: 'moje_wygrane', description: 'Wygrane giveawaye autora ticketu i status odbioru.', input_schema: object({}) },
   odbierz_nagrode: {
     name: 'odbierz_nagrode',
-    description: 'Wydaje nagrodę z wygranego giveawayu (ID z moje_wygrane). Hammer+ wymaga nicku Minecraft.',
+    description: 'Wydaje nagrodę z wygranego giveawayu (ID z moje_wygrane). Hammer+ i młotki wymagają nicku Minecraft.',
     input_schema: object({ giveawayId: { type: 'string' }, minecraftNick: { type: 'string' } }, ['giveawayId']),
   },
   wezwij_zespol: { name: 'wezwij_zespol', description: 'Woła zespół do ticketu. Potem nic nie pisz.', input_schema: object({ powod: { type: 'string' } }, ['powod']) },
@@ -167,7 +169,37 @@ const REPORT_WHY = {
   late: 'minęło 48 godzin na odbiór',
   'rerolled-unclear': 'giveaway był losowany ponownie i nie wiadomo, kto jest teraz zwycięzcą',
   'no-key': 'bot nie może teraz wystawiać kodów Hammer+ (brak klucza)',
+  'no-shop': 'bot nie może teraz wpłacić młotków (portfele są przy stronie launchera, a ta jest wyłączona)',
 };
+
+/** What an already claimed prize was – for „drugi raz nie można”. */
+function claimedText(claim) {
+  if (claim.status !== 'granted') return 'zgłoszona zespołowi';
+  if (claim.hammers) return `odebrana (${giveaways.hammersText(claim.hammers)} na koncie Minecraft ${claim.nick}${claim.codeId ? ' i kod Hammer+ dla tego konta' : ''})`;
+  return `odebrana (kod Hammer+ dla konta ${claim.nick})`;
+}
+
+/** The answer after a giveaway with młotki was handed out: the wallet, the code that came with it, the team's part. */
+async function grantedHammers(ctx, r) {
+  await ctx.deliverHammers(r);
+  const out = {
+    mlotki: r.again
+      ? `Młotki z tej wygranej (${giveaways.hammersText(r.hammers)}) były już wpłacone na konto Minecraft ${r.nick} – drugi raz nie zostały dodane. W portfelu tego konta jest teraz ${r.balance}.`
+      : `+${giveaways.hammersText(r.hammers)} na konto Minecraft ${r.nick} – ma ich teraz ${r.balance}. Bot napisał to w tickecie.`,
+  };
+  if (r.code) {
+    const dm = await ctx.deliverCode(r);
+    out.hammer_plus = `Kod Hammer+ (${prizes.plusLength(r.days)}) dla tego samego konta – bot wysłał go w tickecie${dm ? ' i w wiadomości prywatnej' : '; wiadomość prywatna nie doszła (zamknięte DM), więc autor musi zachować kod z ticketu'}.`;
+  }
+  if (r.rest) {
+    await ctx.escalate(`Reszta nagrody do wydania ręcznie: „${r.gw.prize}” (giveaway ${r.gw.id}) – ${REPORT_WHY[r.rest] ?? r.rest}. Młotki (${r.hammers}) bot już wpłacił na konto Minecraft ${r.nick}.`, { prize: r });
+    out.reszta = 'Resztę nagrody wyda zespół – został zawołany do ticketu.';
+  }
+  out.dalej =
+    'Potwierdź krótko: młotki wydaje się w Hammer Launcherze → Sklep, po zalogowaniu tym kontem Minecraft.' +
+    (r.code ? ' Kod: launcher → Hammer+ → „Mam kod” → wklej → Aktywuj. Nie przepisuj kodu.' : '');
+  return done(out);
+}
 
 async function claimPrize(ctx, input) {
   const nick = input.minecraftNick ? String(input.minecraftNick).trim() : '';
@@ -183,14 +215,16 @@ async function claimPrize(ctx, input) {
     case 'rerolled':
       return fail(`Po ponownym losowaniu nagroda z giveawayu „${r.gw.prize}” przeszła na inną osobę – autor nie może jej odebrać. Jeśli uważa, że to pomyłka, wezwij zespół.`);
     case 'already':
-      return fail(`Nagroda z giveawayu „${r.gw.prize}” została już ${r.claim.status === 'granted' ? `odebrana (kod Hammer+ dla konta ${r.claim.nick})` : 'zgłoszona zespołowi'} – drugi raz nie można jej wydać.`);
+      return fail(`Nagroda z giveawayu „${r.gw.prize}” została już ${claimedText(r.claim)} – drugi raz nie można jej wydać.`);
     case 'busy':
       return fail('Ta nagroda jest właśnie wydawana – poczekaj chwilę.');
     case 'need-nick':
+      if (giveaways.hammersOf(r.gw)) return fail('Nagrodą są młotki – potrzebny jest nick Minecraft (Java Edition) konta, do którego portfela mają trafić. Zapytaj autora o nick (albo o potwierdzenie konta ze strony) i wywołaj narzędzie jeszcze raz.');
       return fail('Nagrodą jest Hammer+ – potrzebny jest nick Minecraft (Java Edition), na który ma trafić kod. Zapytaj autora o nick i wywołaj narzędzie jeszcze raz.');
     case 'bad-nick':
       return fail(`Nie udało się sprawdzić nicku: ${r.error}`);
     case 'granted': {
+      if (r.hammers) return grantedHammers(ctx, r);
       const dm = await ctx.deliverCode(r);
       return done({
         wydano: `Kod Hammer+ (${prizes.plusLength(r.days)}) dla konta Minecraft ${r.record.nick} – bot wysłał go w tickecie${dm ? ' i w wiadomości prywatnej' : '; wiadomość prywatna nie doszła (zamknięte DM), więc autor musi zachować kod z ticketu'}.`,

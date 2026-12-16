@@ -10,6 +10,7 @@
  *   · a creator code (src/web/codes.js): someone bought Hammer+ or a pack with the creator's code – the creator's
  *     reward lands in the wallet of their Minecraft account (rewardCreator – once per order);
  *   · the owner (grant – the panel's „Daj młotki”, Hammer AI).
+ *   · a prize (prize – a Discord giveaway with młotki, src/features/ai/prizes.js): once per win, whatever asks twice;
  * and are spent on:
  *   · the shop's own catalogue: one Hammer+ cape, cosmetic, emote, trail or sky for good, without Hammer+
  *     ('<kind>/<id>' – kept in the wallet's `owned`);
@@ -37,6 +38,7 @@ const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/
 const HAMMER = '🔨';
 const MAX_BALANCE = 100_000_000;
 const MAX_GRANT = 1_000_000;
+const MAX_PRIZE = 100_000; // młotki one winner can get from one prize
 const MAX_PACKS = 6;
 const LEDGER = 30;
 const DAILY = 10;
@@ -361,6 +363,35 @@ function creditOrder(order, now = Date.now()) {
   return { amount: h.amount, hammers: w.balance, nick: h.nick };
 }
 
+// ───────────── Prizes ─────────────
+/**
+ * A prize in młotki, paid once. `key` names the win (a giveaway: 'giveaway:<guild>:<giveaway>:<winner>'); the payment
+ * is written under it in the same save as the wallet, so whoever asks again – a second click, another route, a bot
+ * that restarted in between – gets the first payment back and nothing moves. The amount is the caller's own number
+ * (the giveaway record), never anything a player sent.
+ * → { amount, hammers (the balance now), mc, nick, at, already }
+ */
+function prize(keyRaw, account, amountRaw, { note = '', now = Date.now() } = {}) {
+  const key = line(keyRaw, 120);
+  const amount = Number(amountRaw);
+  if (!key) throw problem(400, 'Nagroda bez klucza – nie wiadomo, za co jest.');
+  if (!/^[0-9a-f]{32}$/.test(String(account?.mc ?? ''))) throw problem(400, 'Nagroda w młotkach potrzebuje konta Minecraft.');
+  if (!Number.isInteger(amount) || amount < 1 || amount > MAX_PRIZE) throw problem(400, `Nagroda w młotkach: liczba całkowita od 1 do ${MAX_PRIZE}.`);
+  const d = data(true);
+  d.prizes ??= {};
+  const paid = Object.hasOwn(d.prizes, key) ? d.prizes[key] : null;
+  if (paid) return { ...paid, hammers: balanceOf(paid.mc), already: true };
+  const w = move(account.mc, amount, 'gift', line(note, 80) || 'Nagroda od Hammer Launchera', { nick: account.name ?? account.nick, now, capped: false });
+  d.prizes[key] = { amount, mc: account.mc, nick: w.nick, at: now };
+  store.saveShop();
+  return { ...d.prizes[key], hammers: w.balance, already: false };
+}
+/** What was paid for this win – null when nothing was. */
+const prizePaid = (key) => {
+  const paid = data().prizes;
+  return paid && Object.hasOwn(paid, key) ? { ...paid[key] } : null;
+};
+
 // ───────────── The owner's side (the panel's „Sklep”, Hammer AI) ─────────────
 /** Młotki given (or taken: a negative number, never below zero) by the owner. → { amount, hammers } */
 function grant(account, amountRaw, { note = '', now = Date.now() } = {}) {
@@ -458,7 +489,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
-  HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, DAILY, DEAL, MAX_PACKS,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, DAILY, DEAL, MAX_PACKS, MAX_PRIZE,
   dayOf, untilMidnight, dealOf, priceOf, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, setPacks, setSettings, settingsJson, adminJson, virtualId, labelOf,
+  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizePaid, setPacks, setSettings, settingsJson, adminJson, virtualId, labelOf,
 };

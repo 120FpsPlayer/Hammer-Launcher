@@ -5,6 +5,7 @@ const { ButtonStyle, MessageFlags } = require('discord.js');
 const config = require('../lib/config');
 const db = require('../lib/db');
 const invites = require('./invites');
+const profile = require('../lib/profile');
 const { e, ce, COLORS } = require('../lib/theme');
 const { UserError, embed, ts, truncate, sendToChannel, plural, count } = require('../lib/utils');
 const { slash } = require('../lib/commandsPl');
@@ -19,7 +20,21 @@ const { container, text, divider, btn, row, header, v2, linkBtn, channelUrl } = 
  *   buyersOnly       customers: at least one completed order, or the Customer role
  *   minInvites       members with at least this many valid invites (features/invites.js – verified and still here)
  * All of them are checked again for whoever is drawn: a role can be taken away, invites drop when invited members leave.
+ *
+ * Prizes the bot hands out by itself (both optional, both can stand together; src/features/ai/prizes.js does it):
+ *   plusDays         Hammer+ for this many days (0 = forever) – a code for the winner's Minecraft account
+ *   hammers          młotki 🔨 for EACH winner – into the wallet of the Minecraft account the winner names (the
+ *                    launcher's „Sklep”, src/web/shop.js). Hammer Launcher's server only, and only with the website on.
  */
+
+const MAX_HAMMERS = 100_000; // młotki one winner can get (= shop.MAX_PRIZE)
+const numberPl = (n) => Number(n).toLocaleString('pl-PL');
+/** "1 000 młotków" */
+const hammersText = (n) => `${numberPl(n)} ${plural(n, 'młotek', 'młotki', 'młotków')}`;
+/** The młotki each winner of this giveaway gets – 0 when it has none (every giveaway from before the option). */
+const hammersOf = (gw) => (Number.isInteger(gw?.hammers) && gw.hammers >= 1 && gw.hammers <= MAX_HAMMERS ? gw.hammers : 0);
+/** Can this bot pay młotki right now? The wallets live in the website's file – it must be Hammer Launcher's, and read. */
+const hammersReady = () => profile.launcher && require('../web/store').isLoaded();
 
 const editTimers = new Map();
 
@@ -40,6 +55,9 @@ function card(guild, gw) {
     `**Zwycięzcy:** ${gw.winnersCount}${' '}·${' '}**Uczestnicy:** ${gw.entries.length}`,
     `**Organizator:** <@${gw.hostId}>`,
   ];
+  if (hammersOf(gw)) {
+    lines.splice(1, 0, `${e(guild, 'mlotek')} **${hammersText(gw.hammers)}** do wydania w Sklepie Hammer Launchera${gw.winnersCount > 1 ? ' – dla **każdego** zwycięzcy' : ''}`);
+  }
   if (gw.requiredRoleId) lines.push(`**Wymagana rola:** <@&${gw.requiredRoleId}>`);
   if (gw.buyersOnly) lines.push(`${e(guild, 'cart')} Tylko dla klientów`);
   if (gw.minInvites) lines.push(`📨 Trzeba zaprosić co najmniej **${gw.minInvites}** ${plural(gw.minInvites, 'osobę', 'osoby', 'osób')}`);
@@ -59,7 +77,7 @@ function card(guild, gw) {
 
 async function fetchMessage(guild, gw) {
   const channel = guild.channels.cache.get(gw.channelId);
-  if (!channel) return null;
+  if (!channel || !gw.messageId) return null; // without an ID Discord would hand back the channel's last messages
   return channel.messages.fetch(gw.messageId).catch(() => null);
 }
 
@@ -74,7 +92,12 @@ function scheduleEdit(guild, gw) {
   editTimers.set(gw.id, timer);
 }
 
-async function start(guild, host, { prize, durationMs, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null }) {
+async function start(guild, host, { prize, durationMs, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null, hammers = null }) {
+  if (hammers !== null && hammers !== undefined && hammers !== 0) {
+    if (!Number.isInteger(hammers) || hammers < 1 || hammers > MAX_HAMMERS) throw new UserError(`Młotki dla zwycięzcy: liczba całkowita od 1 do ${numberPl(MAX_HAMMERS)}.`);
+    if (!profile.launcher) throw new UserError('Młotki są walutą Hammer Launchera – na tym serwerze nie można ich rozdawać.');
+    if (!hammersReady()) throw new UserError('Strona Hammer Launchera jest wyłączona, a portfele z młotkami są przy niej – giveawayu z młotkami nie da się teraz zacząć.');
+  }
   if (durationMs < 60_000) throw new UserError('Giveaway musi trwać co najmniej 1 minutę.');
   if (durationMs > 60 * 86_400_000) throw new UserError('Giveaway może trwać najwyżej 60 dni.');
   if (minInvites && config.invites.enabled === false) {
@@ -98,6 +121,8 @@ async function start(guild, host, { prize, durationMs, winners, description, cha
     minInvites: minInvites ? Math.max(1, Math.min(100, Math.trunc(minInvites))) : null,
     // A Hammer+ prize and its length (0 = forever) – the AI assistant issues the code itself (src/features/ai/prizes.js).
     plusDays: Number.isInteger(plusDays) && plusDays >= 0 && plusDays <= 3650 ? plusDays : null,
+    // Młotki for each winner – the bot pays them into the wallet of the Minecraft account the winner names.
+    hammers: hammers || null,
     entries: [],
     winners: [],
     ended: false,
@@ -203,14 +228,25 @@ async function draw(guild, gw, { reroll = false, count = null } = {}) {
   const rewardType = config.getType('reward');
   const tickets = db.channelId(guild.id, 'tickets');
   if (winners.length) {
+    const hammers = hammersOf(gw);
+    // The whole prize is młotki the bot pays by itself: one button and the nick – no ticket (src/features/giveawayprize.js).
+    const direct = Boolean(hammers) && require('./ai/prizes').direct(gw);
+    const coins = hammers ? `${e(guild, 'mlotek')} ${winners.length === 1 ? 'Zwycięzca dostaje' : 'Każdy zwycięzca dostaje'} **${hammersText(hammers)}** do wydania w Sklepie Hammer Launchera.\n` : '';
+    const how = direct
+      ? 'Kliknij **Odbierz młotki** i podaj swój nick Minecraft (Java Edition) – młotki trafią na konto od razu. Masz na to **48 godzin**.'
+      : rewardType
+        ? `Odbierz nagrodę w ciągu **48 godzin** – otwórz ticket **${rewardType.emoji ?? '🎁'} ${rewardType.label}**.${hammers ? ' Podasz tam nick Minecraft, a młotki trafią na konto od razu.' : ''}`
+        : 'Skontaktuj się z zespołem, żeby odebrać nagrodę.';
     c.addTextDisplayComponents(
       text(
         `## ${e(guild, 'trophy')} ${reroll ? (winners.length === 1 ? 'Nowy zwycięzca' : 'Nowi zwycięzcy') : 'Gratulacje'}!\n${winners.map((id) => `<@${id}>`).join(', ')} ${winners.length === 1 ? 'wygrywa' : 'wygrywają'} **${gw.prize}**! 🎉\n` +
-          (rewardType ? `Odbierz nagrodę w ciągu **48 godzin** – otwórz ticket **${rewardType.emoji ?? '🎁'} ${rewardType.label}**.` : 'Skontaktuj się z zespołem, żeby odebrać nagrodę.'),
+          coins +
+          how,
       ),
     );
     const buttons = [];
-    if (rewardType) buttons.push(btn(`ticket:open:${rewardType.id}`, 'Odbierz nagrodę', ce(guild, 'gift'), ButtonStyle.Success));
+    if (direct) buttons.push(btn(`gwc:claim:${gw.id}`, 'Odbierz młotki', ce(guild, 'mlotek'), ButtonStyle.Success));
+    else if (rewardType) buttons.push(btn(`ticket:open:${rewardType.id}`, 'Odbierz nagrodę', ce(guild, 'gift'), ButtonStyle.Success));
     else if (tickets) buttons.push(linkBtn(channelUrl(guild.id, tickets), 'Pomoc', ce(guild, 'ticket')));
     if (msg) buttons.push(linkBtn(msg.url, 'Giveaway', '🎉'));
     if (buttons.length) c.addActionRowComponents(row(...buttons));
@@ -270,4 +306,4 @@ function autocomplete(interaction, { active = null } = {}) {
   return interaction.respond(list.map((g) => ({ name: truncate(`${g.ended ? '✅' : '🎉'} ${g.prize} · ${count(g.entries.length, 'uczestnik', 'uczestników', 'uczestników')}`, 100), value: g.id })));
 }
 
-module.exports = { all, card, start, end, toggleEntry, tick, find, autocomplete, drawWinners };
+module.exports = { all, card, start, end, toggleEntry, tick, find, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, numberPl, MAX_HAMMERS };

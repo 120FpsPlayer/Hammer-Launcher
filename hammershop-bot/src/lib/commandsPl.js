@@ -127,6 +127,7 @@ const MAP = {
       min_invites: C('min-zaproszen', 'Tylko osoby, które zaprosiły co najmniej tylu członków (wciąż na serwerze)'),
       ping: C('ping', 'Pingnąć rolę Giveawaye? (domyślnie: tak)'),
       plus_days: C('hammerplus-dni', 'Nagrodą jest Hammer+? Na ile dni (0 = na zawsze) – asystent AI wyda kod sam'),
+      hammers: C('mlotki', 'Młotki do Sklepu dla KAŻDEGO zwycięzcy – bot wpłaci je sam (tylko właściciel)'),
     }),
     end: C('zakoncz', 'Zakończ giveaway teraz', { giveaway: C('giveaway', 'Który giveaway') }),
     reroll: C('losuj-ponownie', 'Wylosuj nowych zwycięzców zakończonego giveawayu', { giveaway: C('giveaway', 'Który giveaway'), winners: C('zwyciezcy', 'Ilu nowych zwycięzców (domyślnie 1)') }),
