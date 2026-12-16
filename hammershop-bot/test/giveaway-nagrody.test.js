@@ -446,3 +446,67 @@ test('older giveaways keep working: młotki only and Hammer+ days only are what 
   const old = Object.values(db.guild(guild.id).giveaways).find((g) => g.prize === 'Hammer+ 30 dni');
   assert.deepEqual([old.plusDays, old.rewards], [30, undefined]);
 });
+
+test('/giveaway start nagroda-bota: three prizes from the suggestions – młotki only for the owner, looks for admins, Hammer+ for every mod', async () => {
+  guild = await fakes.server({});
+  const { localizeCommand } = require('../src/lib/commandsPl');
+  const json = localizeCommand(require('../src/commands/giveaway').data.toJSON());
+  const start = json.options.find((o) => o.name === 'start');
+  assert.ok(start.options.length <= 25, `${start.options.length} options – Discord takes 25`);
+  const picks = start.options.filter((o) => /^nagroda-bota/.test(o.name));
+  assert.deepEqual(picks.map((o) => [o.name, o.autocomplete, o.required ?? false, o.max_length]), [['nagroda-bota', true, false, 100], ['nagroda-bota-2', true, false, 100], ['nagroda-bota-3', true, false, 100]]);
+  assert.ok(picks.every((o) => o.description.length <= 100));
+
+  // the launcher server has no Moderator role (its whole team is admins) – a server that has one: a mod who is not an admin
+  const roles = db.guild(guild.id).build.roles;
+  roles.moderator ??= guild.roles.cache.get(roles.support).id; // any role the fake server has stands in for it
+  const mod = member(['member', 'moderator']);
+  const admin = member(['member', 'coowner']);
+  const suggest = async (who, focused, focusedOption = 'reward') => {
+    const i = createInteraction({ guild, member: who, kind: 'autocomplete', commandName: 'giveaway', subcommand: 'start', focusedOption, focused });
+    await handle(i, fakes.commands);
+    return i.state.responded;
+  };
+  const empty = await suggest(owner(), '');
+  assert.equal(empty.length, 25, 'the fake checks the 25 limit and each name and value ≤ 100');
+  assert.deepEqual(empty.slice(0, 9).map((c) => c.value), ['plus:7', 'plus:30', 'plus:90', 'plus:365', 'plus:0', 'mlotki:1000', 'mlotki:2500', 'mlotki:5000', 'cape/gold']);
+  assert.ok(!(await suggest(mod, '')).some((c) => c.value.startsWith('mlotki:')), 'a mod is not offered młotki');
+  assert.deepEqual((await suggest(owner(), '1500', 'reward_3')).map((c) => [c.name, c.value]), [['🔨 1500 młotków (dla każdego zwycięzcy)', 'mlotki:1500'], ['💎 Hammer+ 1500 dni', 'plus:1500']]);
+  assert.deepEqual((await suggest(owner(), 'zlota')).map((c) => c.value).slice(0, 2), ['cape/gold', 'halo/halo'], 'without Polish letters too');
+  assert.match((await suggest(owner(), 'anielskie skrzy'))[0].name, /^🦋 Skrzydła: Anielskie · 700 🔨 w Sklepie$/);
+  const og = item({ code: 'SLASHOG', maxPeople: 4 });
+  assert.deepEqual((await suggest(admin, 'slashog')).map((c) => [c.name, c.value]), [['🎁 Korona OG · Dodatek z Hammer+ · OG · zostało 4', `item/${og.id}`]]);
+  // the giveaway picked in /giveaway end is still the giveaway list
+  const ends = await suggest(owner(), '', 'giveaway');
+  assert.ok(Array.isArray(ends));
+
+  // the owner: a look + młotki from the list + Hammer+ days the old way – one set for each winner
+  const ok = await command(owner(), 'start', { prize: 'Gwiazdka', duration: '1d', winners: 2, reward: 'cape/gold', reward_2: 'mlotki:500', plus_days: 7 });
+  assert.match(textOf(lastResponse(ok)), /wystartował[\s\S]*🎁 Bot wyda sam – na konto Minecraft, które poda zwycięzca: Każdy zwycięzca: Hammer\+ 7 dni \+ 500 (?:🔨|<:hs_mlotek:\d+>) \+ Peleryna: Złota \(razem najwyżej 1000 młotków\)\./);
+  const gw = Object.values(db.guild(guild.id).giveaways).find((g) => g.prize === 'Gwiazdka');
+  assert.deepEqual(gw.rewards.all.map(rewards.partKey), ['plus', 'hammers', 'cape/gold']);
+  assert.deepEqual([gw.hammers, gw.plusDays], [null, null]);
+  // a typed name works as well – „złota” alone is two things: said, nothing started
+  const typed = await command(owner(), 'start', { prize: 'Wpisane', duration: '1h', reward: 'Hammer+ na zawsze', reward_2: 'korona og' });
+  assert.match(textOf(lastResponse(typed)), /wystartował/);
+  const unclear = await command(owner(), 'start', { prize: 'Niejasne', duration: '1h', reward: 'złota' });
+  assert.match(textOf(lastResponse(unclear)), /„złota” pasuje do kilku rzeczy[\s\S]*Może chodzi o: Peleryna: Złota \(cape\/gold\), Aureola: Złota \(halo\/halo\)/);
+  assert.equal(Object.values(db.guild(guild.id).giveaways).some((g) => g.prize === 'Niejasne'), false);
+
+  // rights: młotki – the owner; looks – administrators; Hammer+ – any mod, as plus_days always was
+  assert.match(textOf(lastResponse(await command(admin, 'start', { prize: 'A', duration: '1h', reward: 'mlotki:100' }))), /tylko właściciel serwera/);
+  assert.match(textOf(lastResponse(await command(mod, 'start', { prize: 'B', duration: '1h', reward: 'cape/gold' }))), /mogą dawać w giveawayu administratorzy i właściciel/);
+  assert.match(textOf(lastResponse(await command(admin, 'start', { prize: 'C', duration: '1h', reward: `item/${og.id}` }))), /wystartował/);
+  assert.match(textOf(lastResponse(await command(mod, 'start', { prize: 'D', duration: '1h', reward: 'plus:30' }))), /wystartował/);
+  assert.equal(Object.values(db.guild(guild.id).giveaways).filter((g) => ['A', 'B'].includes(g.prize)).length, 0);
+
+  // a reroll of a giveaway whose prizes pay młotki – the owner's
+  gw.entries = [member().id];
+  await giveaways.end(guild, gw);
+  gw.entries.push(member().id);
+  assert.match(textOf(lastResponse(await command(admin, 'reroll', { giveaway: gw.id }))), /nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel/);
+  assert.match(textOf(lastResponse(await command(owner(), 'reroll', { giveaway: gw.id }))), /Zwycięzca: <@\d+>/);
+  for (const g of Object.values(db.guild(guild.id).giveaways)) delete db.guild(guild.id).giveaways[g.id];
+  codes.removeItem(og.id);
+  delete roles.moderator;
+});

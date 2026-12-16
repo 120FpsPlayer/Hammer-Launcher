@@ -320,6 +320,38 @@ function resolve(text, list = things()) {
   if (loose.length > 1) return { error: `„${truncate(raw, 40)}” pasuje do kilku rzeczy – podaj dokładniej (albo klucz).`, candidates: loose.slice(0, 12).map((t) => `${t.label} (${t.key})`) };
   return { error: `Nie znam nagrody „${truncate(raw, 40)}” – nie ma jej w Sklepie ani w „Kodach”.`, candidates: [] };
 }
+/**
+ * The suggestions of /giveaway start nagroda-bota (Discord shows at most 25, each name and value ≤ 100 characters):
+ * młotki (only for whoever may give them) and Hammer+ for a number typed, a few ready ones for an empty field, then the
+ * things whose name, kind, key or code has every word typed. The value is what resolve() reads back.
+ */
+function suggest(query, { hammers = false, limit = 25 } = {}) {
+  const q = fold(String(query ?? '').trim());
+  const out = [];
+  const coins = (n) => ({ name: `🔨 ${hammersWords(n)} (dla każdego zwycięzcy)`, value: `mlotki:${n}` });
+  const plus = (d) => ({ name: `💎 ${plusText(d)}`, value: `plus:${d}` });
+  const number = /^\d{1,6}$/.test(q) ? Number(q) : null;
+  if (number !== null) {
+    if (hammers && number >= 1 && number <= MAX_HAMMERS) out.push(coins(number));
+    if (number <= MAX_PLUS_DAYS) out.push(plus(number));
+  } else {
+    if (!q || /^(h|ha|ham|hamm|hamme|hammer|hammer ?\+?|plus|h\+)/.test(q)) {
+      const days = [...new Set([...plans().map((p) => p.days), 7, 30, 90, 365, 0])].sort((a, b) => (a || 1e9) - (b || 1e9));
+      out.push(...days.map(plus));
+    }
+    if (hammers && (!q || /^(m|ml|mlo|mlot)/.test(q))) out.push(...[1000, 2500, 5000].map(coins));
+  }
+  const words = q.split(/\s+/).filter(Boolean);
+  for (const t of things()) {
+    if (out.length >= limit) break;
+    const hay = fold([t.label, t.groupName, t.key, t.item?.code, t.item?.og ? 'og' : ''].join(' '));
+    if (number !== null || !words.every((w) => hay.includes(w))) continue;
+    const extra = t.item ? [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? `zostało ${t.item.left}` : null].filter(Boolean).join(' · ') : t.price ? `${numberPl(t.price)} 🔨 w Sklepie` : '';
+    out.push({ name: truncate(`${t.icon} ${t.label}${extra ? ` · ${extra}` : ''}`, 100), value: t.key });
+  }
+  return out.slice(0, limit);
+}
+
 /** "Hammer+ 30 dni + 1000 młotków, Peleryna: Złota" → { parts } | { error, candidates }. Separators: „,” „;” „ + ”. */
 function resolveList(text, list = things()) {
   const pieces = String(text ?? '').split(/\s*(?:[,;\n]|\s\+\s)\s*/).map((s) => s.trim()).filter(Boolean);
@@ -358,5 +390,5 @@ module.exports = {
   things, groups, findThing, plans, kindName, options,
   partLabel, partWords, partKey, plusText, forPlace, allParts, hasAny, paysHammers, needsShop, onlyHammers,
   lines, discordLines, summary, nameOf, hammersTotal, medal,
-  clean, resolve, resolveList, resolvePlaces, fold,
+  clean, resolve, resolveList, resolvePlaces, suggest, fold,
 };
