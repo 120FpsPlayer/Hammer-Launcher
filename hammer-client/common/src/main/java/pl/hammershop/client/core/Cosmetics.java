@@ -55,6 +55,12 @@ public final class Cosmetics {
     /** Where a part hangs: the head, the body, a pet's root – or an arm (the props some emotes hold, {@link EmoteEffects#prop}). */
     public enum Bone { HEAD, BODY, PET, RIGHT_ARM, LEFT_ARM }
 
+    /** The ways a part is drawn – see {@link Part#draw}. */
+    public static final int SOLID = 0;
+    public static final int LIT = 1;
+    public static final int SOFT = 2;
+    public static final int DRAWS = 3;
+
     public enum Anim {
         NONE,
         // wings: the inner piece at the back, and the outer pieces that hang on it and trail behind its beat
@@ -105,6 +111,16 @@ public final class Cosmetics {
         public int vertices() {
             return quads.length / STRIDE;
         }
+
+        /**
+         * How the game draws this part: {@link #SOLID} cut out of the texture and lit like its player; {@link #LIT} at
+         * full brightness, see-through and written into the depth (a halo's ring, a flame, a ghost) – so nothing
+         * drawn behind it later, such as a sky of the Niebo module, paints over it; {@link #SOFT} only light laid over
+         * what is already there (the breath under a halo, a gem's glint, a lamp), which fades to nothing.
+         */
+        public int draw() {
+            return !glow ? SOLID : anim == Anim.GLOW || anim == Anim.GLINT || anim == Anim.PULSE ? SOFT : LIT;
+        }
     }
 
     /** One cosmetic: its slot (wings / halo / hat), its texture (hammerclient:textures/cosmetics/&lt;id&gt;.png) and parts. */
@@ -120,8 +136,6 @@ public final class Cosmetics {
         public final float hover;
         /** How wings move (never null: plain wings when the file says nothing). */
         public final WingStyle wing;
-        /** Some part glows though the item does not (or the other way round): it needs a second way of drawing. */
-        public final boolean mixed;
 
         /** The highest and the lowest point (blocks on its bone, y grows downwards) – of what always shows. */
         public final float top;
@@ -139,9 +153,6 @@ public final class Cosmetics {
             this.walks = walks;
             this.hover = hover;
             this.wing = wing;
-            boolean other = false;
-            for (Part p : parts) other |= p.glow != glow;
-            this.mixed = other;
             float t = Float.MAX_VALUE;
             float b = -Float.MAX_VALUE;
             for (Part p : parts) {

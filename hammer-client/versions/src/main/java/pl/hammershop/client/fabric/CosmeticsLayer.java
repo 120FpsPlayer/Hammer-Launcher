@@ -61,7 +61,8 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     /** For what is drawn without a player's own motion (an emote's prop). */
     private static final Cosmetics.Motion REST = new Cosmetics.Motion();
     private static boolean failed;
-    private final Map<String, RenderType> types = new HashMap<>();
+    /** Per item, the ways its parts are drawn ({@link Cosmetics.Part#draw}) – each made once, when first needed. */
+    private final Map<String, RenderType[]> types = new HashMap<>();
 
     //#if MC >= 1.21.9
     public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
@@ -132,9 +133,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     private void item(PoseStack pose, MultiBufferSource out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift) {
     //#endif
         if (item == null) return;
-        RenderType type = types.computeIfAbsent(item.id, id -> renderType(item, item.glow));
-        // parts that glow on an item that does not (a gem's glint, embers on a wing) – or the other way round
-        RenderType other = item.mixed ? types.computeIfAbsent(item.id + (item.glow ? "/solid" : "/glow"), id -> renderType(item, !item.glow)) : type;
+        RenderType[] types = this.types.computeIfAbsent(item.id, id -> new RenderType[Cosmetics.DRAWS]);
         for (int i = 0; i < item.parts.size(); i++) {
             Cosmetics.Part part = item.parts.get(i);
             if (!Cosmetics.wornMatrix(item, i, motion, lift, PART, MOVE)) continue;
@@ -151,31 +150,43 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             float[] quads = part.quads;
             int l = part.glow ? FULL_BRIGHT : light;
             int color = part.glow ? (Math.round(Math.min(1, MOVE[7]) * 255) << 24) | 0xFFFFFF : -1;
-            RenderType t = part.glow == item.glow ? type : other;
+            int draw = part.draw();
+            RenderType t = types[draw] != null ? types[draw] : (types[draw] = renderType(item, draw));
+            boolean lit = draw == Cosmetics.LIT;
             //#if MC >= 1.21.9
-            out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, l, color));
+            out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, l, color, lit));
             //#else
-            vertices(pose.last(), out.getBuffer(t), quads, l, color);
+            vertices(pose.last(), out.getBuffer(t), quads, l, color, lit);
             //#endif
             pose.popPose();
         }
     }
 
-    static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color) {
+    /**
+     * lit: every face gets the normal that points up from the part, so the game's shading leaves the whole part at
+     * full brightness, whichever way a face looks (a halo glows evenly, in the world and on the inventory's figure).
+     */
+    static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color, boolean lit) {
         for (int i = 0; i < q.length; i += Cosmetics.STRIDE) {
-            vc.addVertex(pose, q[i], q[i + 1], q[i + 2]).setColor(color).setUv(q[i + 3], q[i + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, q[i + 5], q[i + 6], q[i + 7]);
+            vc.addVertex(pose, q[i], q[i + 1], q[i + 2]).setColor(color).setUv(q[i + 3], q[i + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                    .setNormal(pose, lit ? 0 : q[i + 5], lit ? -1 : q[i + 6], lit ? 0 : q[i + 7]);
         }
     }
 
-    /** Cut-out and drawn from both sides (flat wings, the inside of a hat); the halo glows and may be see-through. */
-    static RenderType renderType(Cosmetics.Item item, boolean glow) {
+    /**
+     * Cut-out and drawn from both sides (flat wings, the inside of a hat); what glows is see-through. A glowing part
+     * that has a body (a halo's ring, its flames, a ghost) is written into the depth like the player – otherwise
+     * whatever the game draws behind it afterwards (a sky of the Niebo module) would cover it; pure light (the breath
+     * under a halo, a glint) is only laid over the picture.
+     */
+    static RenderType renderType(Cosmetics.Item item, int draw) {
         Identifier texture = Identifier.fromNamespaceAndPath("hammerclient", item.texture());
         //#if MC >= 26.1
-        return glow ? RenderTypes.entityTranslucentEmissive(texture) : RenderTypes.entityCutout(texture);
+        return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
         //#elif MC >= 1.21.11
-        return glow ? RenderTypes.entityTranslucentEmissive(texture) : RenderTypes.entityCutoutNoCull(texture);
+        return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutoutNoCull(texture);
         //#else
-        return glow ? RenderType.entityTranslucentEmissive(texture) : RenderType.entityCutoutNoCull(texture);
+        return draw == Cosmetics.SOFT ? RenderType.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
         //#endif
     }
 }

@@ -44,7 +44,8 @@ public final class PetRenderer {
     private static final float[] SCRATCH = new float[Cosmetics.MOVE];
     private static final Matrix4f TURN = new Matrix4f();
     private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
-    private static final Map<String, RenderType> TYPES = new HashMap<>();
+    /** Per pet, the ways its parts are drawn ({@link Cosmetics.Part#draw}) – each made once, when first needed. */
+    private static final Map<String, RenderType[]> TYPES = new HashMap<>();
     private static boolean failed;
 
     private PetRenderer() {
@@ -90,7 +91,7 @@ public final class PetRenderer {
                 double dz = v.z - camera.z;
                 if (dx * dx + dy * dy + dz * dz > RANGE * RANGE) continue;
                 int light = item.glow ? FULL_BRIGHT : light(level, v.x, v.y + (item.walks ? 0.3 : 0), v.z);
-                RenderType type = TYPES.computeIfAbsent(item.id, id -> CosmeticsLayer.renderType(item, item.glow));
+                RenderType[] types = TYPES.computeIfAbsent(item.id, id -> new RenderType[Cosmetics.DRAWS]);
                 pose.pushPose();
                 // like the game's own mobs: turned to where it looks, the model upside down and mirrored (y grows downwards)
                 pose.translate(dx, dy, dz);
@@ -101,11 +102,15 @@ public final class PetRenderer {
                     if (!Cosmetics.petMatrix(item, i, v, PART, SCRATCH)) continue;
                     pose.pushPose();
                     pose.mulPose(TURN.set(PART));
-                    float[] quads = item.parts.get(i).quads;
+                    Cosmetics.Part part = item.parts.get(i);
+                    float[] quads = part.quads;
+                    int draw = part.draw();
+                    RenderType type = types[draw] != null ? types[draw] : (types[draw] = CosmeticsLayer.renderType(item, draw));
+                    boolean lit = draw == Cosmetics.LIT;
                     //#if MC >= 1.21.9
-                    out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light, -1));
+                    out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light, -1, lit));
                     //#else
-                    CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light, -1);
+                    CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light, -1, lit);
                     //#endif
                     pose.popPose();
                 }
