@@ -227,8 +227,11 @@ test('emotes, trails and skies: bought ones work without Hammer+', async () => {
 test('item skins: a bought one works without Hammer+ – worn, seen by others, in Hammer Client\'s unlocked list', async () => {
   give('Grumm', 1000);
   refused(await wear('Grumm', { cape: null, cosmetics: { sword: 'sword_fire' } }), 403, /skórki przedmiotów.*Hammer\+/);
+  // 450 młotków – or 30 % less on the day „Okazja dnia” falls on this very skin
+  const price = shop.priceOf(shop.BUILT_IN.find((e) => e.key === 'sword/sword_fire'));
+  assert.ok(price === 450 || price === shop.dealOf()?.price, `${price}`);
   const done = ok(await buy('Grumm', 'sword/sword_fire'));
-  assert.deepEqual(done.bought, { key: 'sword/sword_fire', name: 'Skórka miecza: Ognisty', price: 450, hammers: 550 });
+  assert.deepEqual(done.bought, { key: 'sword/sword_fire', name: 'Skórka miecza: Ognisty', price, hammers: 1000 - price });
   assert.equal(entry(done.shop, 'sword/sword_fire').owned, true);
   ok(await wear('Grumm', { cape: null, cosmetics: { sword: 'sword_fire' } }));
   // only that one: another sword skin, or a bow skin beside it, still needs Hammer+ (or buying it too)
