@@ -681,12 +681,13 @@
         run: () => adminApi('POST', 'pings/panel', { channel: channel.value, text: intro.value }).then((r) => ({ note: 'Przycisk „Wybierz powiadomienia” jest na #' + r.channelName })),
       };
     }
-    // A giveaway on Discord (giveaway_discord): end it early, reroll, or start one – also with młotki for each winner.
+    // A giveaway on Discord (giveaway_discord): end it early, reroll, or start one – with the prizes the bot hands out
+    // itself (młotki, Hammer+, Sklep looks, items on a code – for everyone or per place).
     if (a.type === 'giveaway') {
       const pl = (n) => Number(n).toLocaleString('pl-PL');
       if (a.op === 'end') {
         return {
-          body: [el('p', { class: 'small', text: 'Giveaway „' + f.prize + '” skończy się teraz: bot wylosuje ' + (f.winners === 1 ? 'zwycięzcę' : 'zwycięzców (' + f.winners + ')') + ' spośród ' + f.entries + ' zgłoszeń i ogłosi wyniki na kanale.' + (f.hammers ? ' Każdy zwycięzca dostanie ' + pl(f.hammers) + ' 🔨.' : '') })],
+          body: [el('p', { class: 'small', text: 'Giveaway „' + f.prize + '” skończy się teraz: bot wylosuje ' + (f.winners === 1 ? 'zwycięzcę' : 'zwycięzców (' + f.winners + ')') + ' spośród ' + f.entries + ' zgłoszeń i ogłosi wyniki na kanale.' + (f.gets ? ' Bot wyda sam: ' + f.gets + '.' : f.hammers ? ' Każdy zwycięzca dostanie ' + pl(f.hammers) + ' 🔨.' : '') })],
           summary: () => 'Zakończyć giveaway „' + f.prize + '” teraz?',
           run: () => adminApi('POST', 'giveaways/' + encodeURIComponent(f.id) + '/end', {}).then((r) => ({ note: 'Giveaway „' + f.prize + '” zakończony – ' + (r.winners.length ? 'zwycięzców: ' + r.winners.length : 'bez ważnych zgłoszeń') })),
         };
@@ -695,7 +696,7 @@
         const count = input('number', f.winners, { min: '1', max: '20', step: '1' });
         return {
           body: [
-            el('p', { class: 'small', text: 'Bot wylosuje nową osobę w giveawayu „' + f.prize + '”. Kto już odebrał nagrodę, zachowuje ją; kto nie odebrał – traci prawo do niej.' + (f.hammers ? ' Nowy zwycięzca też dostanie ' + pl(f.hammers) + ' 🔨.' : '') }),
+            el('p', { class: 'small', text: 'Bot wylosuje nową osobę w giveawayu „' + f.prize + '”. Kto już odebrał nagrodę, zachowuje ją; kto nie odebrał – traci prawo do niej, a nowa osoba bierze jego miejsce.' + (f.gets ? ' Nagrody: ' + f.gets + '.' : f.hammers ? ' Nowy zwycięzca też dostanie ' + pl(f.hammers) + ' 🔨.' : '') }),
             el('div', { class: 'pf-grid' }, [field('Ilu nowych zwycięzców', count)]),
           ],
           summary: () => 'Wylosować ponownie w giveawayu „' + f.prize + '”?',
@@ -712,7 +713,26 @@
         roleNames[r.id] = r.name;
       });
       if (f.requiredRole && !roleNames[f.requiredRole]) roleNames[f.requiredRole] = f.requiredRoleName;
-      const prize = input('text', f.prize, { maxlength: '120', placeholder: 'puste = nazwa z młotków / Hammer+' });
+      // the prizes Hammer AI picked by name: one chip each, ✕ takes it out (what is left goes to the panel's API)
+      const sets = f.rewards ? { all: (f.rewards.all || []).slice(), places: (f.rewards.places || []).map((x) => x.slice()) } : null;
+      const setsBox = el('div', { class: 'pf-gw-sets' });
+      const MEDALS = ['🥇', '🥈', '🥉'];
+      const drawSets = () => {
+        setsBox.textContent = '';
+        if (!sets) return;
+        const rows = sets.places.map((set, i) => [(MEDALS[i] || '🏅') + ' ' + (i + 1) + '. miejsce', set]);
+        if (sets.all.length || !sets.places.length) rows.push([sets.places.length ? '🎁 Pozostali' : '🎁 Każdy zwycięzca', sets.all]);
+        rows.forEach(([label, set]) => {
+          setsBox.appendChild(el('div', { class: 'pf-gw-set' }, [
+            el('b', { class: 'small', text: label }),
+            el('div', { class: 'pf-gw-chips' }, set.length ? set.map((p, i) => el('span', { class: 'pf-gw-chip' }, [
+              el('span', { text: p.label }),
+              el('button', { type: 'button', class: 'pf-gw-x', title: 'Usuń', 'aria-label': 'Usuń: ' + p.label, text: '✕', onclick: () => { set.splice(i, 1); drawSets(); sum(); } }),
+            ])) : [el('span', { class: 'small muted', text: 'nic – zespół wyda nagrodę w tickecie' })]),
+          ]));
+        });
+      };
+      const prize = input('text', f.prize, { maxlength: '120', placeholder: sets ? 'puste = nazwa z nagród niżej' : 'puste = nazwa z młotków / Hammer+' });
       const hammers = input('number', f.hammers || '', { min: '0', max: String(a.maxHammers || 100000), step: '1', placeholder: 'bez młotków' });
       const plus = input('number', f.plusDays === null || f.plusDays === undefined ? '' : f.plusDays, { min: '0', max: '3650', step: '1', placeholder: 'bez Hammer+' });
       const duration = input('text', f.duration, { maxlength: '20', placeholder: 'np. 2h, 1d, 1d12h', autocomplete: 'off', spellcheck: 'false' });
@@ -723,22 +743,37 @@
       const text = input('textarea', f.description, { maxlength: '600', rows: '2', placeholder: 'opcjonalnie' });
       const ping = checkbox('Pingnij rolę Giveawaye', f.ping);
       const total = el('p', { class: 'small muted' });
+      /** Młotki all the winners can get at most: each place's set, then everyone else's. */
+      const coinsOf = () => {
+        if (!sets) return (Number(hammers.value) || 0) * (Number(winners.value) || 1);
+        let n = 0;
+        for (let i = 0; i < (Number(winners.value) || 1); i += 1) (i < sets.places.length ? sets.places[i] : sets.all).forEach((p) => { if (p.type === 'hammers') n += p.amount; });
+        return n;
+      };
       const sum = () => {
         const h = Number(hammers.value) || 0;
         const w = Number(winners.value) || 1;
+        if (sets) {
+          const c = coinsOf();
+          total.textContent = 'Bot wyda każdą nagrodę sam, raz, na konto Minecraft, które poda zwycięzca.' + (c ? ' Razem najwyżej ' + pl(c) + ' 🔨.' : '') + (sets.places.length > w ? ' ⚠️ Miejsc jest więcej niż zwycięzców.' : '');
+          return;
+        }
         total.textContent = h ? 'Każdy zwycięzca dostanie ' + pl(h) + ' 🔨 na konto Minecraft, które sam poda – razem najwyżej ' + pl(h * w) + ' 🔨. Bot wypłaca je sam, raz na zwycięzcę.' : 'Bez młotków: Hammer+ bot wyda sam (kod), inne nagrody wydaje zespół w tickecie.';
       };
       hammers.addEventListener('input', sum);
       winners.addEventListener('input', sum);
+      drawSets();
       sum();
+      const strip = (set) => set.map((p) => ({ type: p.type, ...(p.amount !== undefined && { amount: p.amount }), ...(p.days !== undefined && { days: p.days }), ...(p.key !== undefined && { key: p.key }) }));
       const body = () => ({
-        prize: prize.value.trim(), hammers: hammers.value === '' ? null : Number(hammers.value), plusDays: plus.value === '' ? null : Number(plus.value), duration: duration.value.trim(), winners: Number(winners.value) || 1,
+        prize: prize.value.trim(), hammers: sets || hammers.value === '' ? null : Number(hammers.value), plusDays: sets || plus.value === '' ? null : Number(plus.value), duration: duration.value.trim(), winners: Number(winners.value) || 1,
         channel: channel.value, requiredRole: role.value, minInvites: invites.value === '' ? null : Number(invites.value), description: text.value, ping: ping.box.checked,
+        ...(sets && { rewards: { all: strip(sets.all), ...(sets.places.length && { places: sets.places.map(strip) }) } }),
       });
       return {
         body: [
-          field('Nagroda (co można wygrać)', prize),
-          el('div', { class: 'pf-grid' }, [field('🔨 Młotki dla każdego zwycięzcy', hammers), field('Hammer+ na ile dni (0 = na zawsze)', plus)]),
+          field('Nagroda (nazwa na karcie)', prize),
+          sets ? el('div', {}, [el('p', { class: 'small', text: 'Co bot wyda sam:' }), setsBox]) : el('div', { class: 'pf-grid' }, [field('🔨 Młotki dla każdego zwycięzcy', hammers), field('Hammer+ na ile dni (0 = na zawsze)', plus)]),
           el('div', { class: 'pf-grid' }, [field('Jak długo', duration), field('Ilu zwycięzców', winners)]),
           el('div', { class: 'pf-grid' }, [field('Kanał', channel), field('Wymagana rola', role)]),
           el('div', { class: 'pf-grid' }, [field('Min. zaproszeń', invites)]),
@@ -748,6 +783,7 @@
         ],
         summary: () => {
           const b = body();
+          if (sets) return 'Zacząć giveaway na ' + chans[channel.value] + (coinsOf() ? ' – razem do ' + pl(coinsOf()) + ' młotków dla ' + b.winners + ' zwycięzców' : '') + '?';
           return 'Zacząć giveaway na ' + chans[channel.value] + (b.hammers ? ' – ' + pl(b.hammers) + ' młotków dla każdego z ' + b.winners + ' zwycięzców (razem do ' + pl(b.hammers * b.winners) + ')' : '') + '?';
         },
         run: () => adminApi('POST', 'giveaways', body()).then((r) => ({ note: 'Giveaway „' + r.started.prize + '” wystartował' + (r.started.url ? ' – ' + r.started.url : '') })),

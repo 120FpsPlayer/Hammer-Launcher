@@ -328,6 +328,13 @@ textarea:focus { outline: none; border-color: #ffa94d99; box-shadow: 0 0 0 3px #
 .pf input, .pf textarea, .pf select { width: 100%; }
 .pf .hint { color: var(--muted, var(--soft)); font-size: 12px; }
 .pf-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+/* giveaway_discord: the prizes the bot hands out, one chip each (✕ takes it out) */
+.pf-gw-sets { display: grid; gap: 6px; }
+.pf-gw-set { display: grid; gap: 4px; }
+.pf-gw-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.pf-gw-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 3px 2px 9px; border: 1px solid #e8ba9237; border-radius: 999px; background: #ffffff06; font-size: 12.5px; overflow-wrap: anywhere; }
+.pf-gw-x { flex: none; width: 20px; height: 20px; border: 0; border-radius: 50%; background: #ffffff0d; color: inherit; font: inherit; font-size: 10px; line-height: 20px; cursor: pointer; }
+.pf-gw-x:hover { background: #ff6b5e33; }
 .pcard .check { display: flex; flex-wrap: nowrap; gap: 8px; align-items: flex-start; cursor: pointer; }
 .pcard .check input { flex: none; margin-top: 2px; }
 /* The promo card: a product's own percent beside each plan and pack (empty = the main percent, shown as the placeholder) */

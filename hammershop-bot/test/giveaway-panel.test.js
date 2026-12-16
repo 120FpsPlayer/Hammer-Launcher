@@ -404,6 +404,70 @@ test('Hammer AI giveaway_discord: the list is read, start / end / reroll become 
   website.panelGiveaways.info = real;
 });
 
+test('Hammer AI giveaway_discord with picked prizes: by name, per place, „nagrody” lists them – the card sends what is left', async (t) => {
+  const { guild, call } = await panel(t);
+  const codes = require('../src/web/codes');
+  const crown = codes.addItem({ type: 'cosmetic', slot: 'hat', ref: 'crown', name: 'Korona OG', og: true, code: 'KORONAAI', maxPeople: 5 }, OWNER.id);
+  const ctx = () => ({ actions: [], currency: () => 'pln', giveaways: website.panelGiveaways });
+  // the input of a model that knows the new fields – and one that still sends the old ones only (both work)
+  const old = { operacja: 'lista', giveaway: '', nagroda: '', mlotki: 0, hammer_plus_dni: -1, czas: '', zwyciezcy: 1, kanal: '', opis: '', wymagana_rola: '', min_zaproszen: 0, ping: true };
+  const blank = { ...old, nagrody: '', nagrody_miejsc: '' };
+  const tool = panelActions.TOOLS.find((x) => x.name === 'giveaway_discord');
+  assert.ok(tool.input_schema.properties.nagrody && tool.input_schema.properties.nagrody_miejsc);
+  assert.deepEqual(tool.input_schema.properties.operacja.enum, ['lista', 'nagrody', 'start', 'zakoncz', 'losuj_ponownie']);
+  for (const kind of Object.values(shop.KINDS)) assert.match(tool.description, new RegExp(kind.name.toLowerCase()), `the description lists ${kind.name}`);
+
+  const choices = JSON.parse(await panelActions.prepare('giveaway_discord', { ...blank, operacja: 'nagrody' }, ctx()));
+  assert.ok(choices.rzeczy.Peleryna.includes('cape/gold Złota'));
+  assert.ok(choices.rzeczy['Przedmioty na kod'].some((x) => x.startsWith(`item/${crown.id} Korona OG (kod KORONAAI, OG, zostało 5)`)));
+  assert.match(choices.hammer_plus, /Hammer\+ na zawsze/);
+
+  // everyone the same: by name and key, młotki in their own field join the set
+  const c = ctx();
+  const said = await panelActions.prepare('giveaway_discord', { ...blank, operacja: 'start', czas: '1d', zwyciezcy: 2, nagrody: 'Hammer+ 30 dni, Peleryna: Złota, korona og', mlotki: 1000 }, c);
+  assert.match(said, /Karta „Giveaway na #.* – Każdy zwycięzca: Hammer\+ 30 dni \+ 1000 młotków \+ Peleryna: Złota \+ Korona OG \(razem do 2000 młotków\)”/);
+  const card = c.actions[0];
+  assert.deepEqual([card.fields.hammers, card.fields.plusDays], [0, null], 'folded into the prizes');
+  assert.deepEqual(card.fields.rewards.all.map((p) => [p.type, p.key ?? p.amount ?? p.days, p.label]), [['plus', 30, 'Hammer+ 30 dni'], ['hammers', 1000, '1000 🔨'], ['thing', 'cape/gold', 'Peleryna: Złota'], ['thing', `item/${crown.id}`, 'Korona OG']]);
+  assert.equal(stored(guild).length, 0, 'a card only');
+
+  // per place + the rest
+  const places = ctx();
+  assert.match(await panelActions.prepare('giveaway_discord', { ...blank, operacja: 'start', czas: '2d', zwyciezcy: 5, nagroda: 'Finał', nagrody_miejsc: '1: Hammer+ na zawsze + 5000 młotków; 2: Skrzydła: Anielskie', nagrody: '500 młotków' }, places), /1\. miejsce: Hammer\+ na zawsze \+ 5000 młotków; 2\. miejsce: Skrzydła: Anielskie; Pozostali: 500 młotków \(razem do 6500 młotków\)/);
+  assert.deepEqual(places.actions[0].fields.rewards.places.map((set) => set.map((p) => p.label)), [['Hammer+ na zawsze', '5000 🔨'], ['Skrzydła: Anielskie']]);
+
+  // what the model has to ask about, nothing prepared
+  for (const [input, re] of [
+    [{ nagrody: 'złota' }, /„złota” pasuje do kilku rzeczy[\s\S]*Może chodzi o: Peleryna: Złota \(cape\/gold\)[\s\S]*Użyj operacji nagrody/],
+    [{ nagrody: 'smocza zbroja' }, /Nie znam nagrody „smocza zbroja”/],
+    [{ nagrody_miejsc: '1: cape/gold; 3: cape/royal', zwyciezcy: 3 }, /Brakuje 2\. miejsca/],
+    [{ nagrody_miejsc: '1: cape/gold; 2: cape/royal', zwyciezcy: 1 }, /dla 2 miejsc, a zwycięzców jest 1/],
+    [{ nagrody: 'cape/gold, cape/gold' }, /jest dwa razy/],
+  ]) {
+    const x = ctx();
+    assert.match(await panelActions.prepare('giveaway_discord', { ...blank, operacja: 'start', czas: '1d', ...input }, x), re, JSON.stringify(input));
+    assert.equal(x.actions.length, 0);
+  }
+  // an old-style input without the new fields still makes the old card
+  const legacy = ctx();
+  await panelActions.prepare('giveaway_discord', { ...old, operacja: 'start', czas: '1d', mlotki: 300 }, legacy);
+  assert.equal(legacy.actions[0].fields.rewards, undefined);
+  assert.equal(legacy.actions[0].fields.hammers, 300);
+
+  // „Zrób to”: what the card sends after the owner took the crown out (✕)
+  const sent = { prize: '', duration: card.fields.duration, winners: card.fields.winners, channel: card.fields.channel, hammers: null, plusDays: null, rewards: { all: card.fields.rewards.all.filter((p) => p.key !== `item/${crown.id}`).map(({ label, ...p }) => p) } };
+  const made = await call('POST', 'giveaways', { body: sent });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const gw = stored(guild)[0];
+  assert.equal(gw.prize, 'Hammer+ 30 dni + 1000 młotków + Peleryna: Złota');
+  const list = JSON.parse(await panelActions.prepare('giveaway_discord', blank, ctx()));
+  assert.equal(list.giveawaye[0].bot_wyda, 'Każdy zwycięzca: Hammer+ 30 dni + 1000 🔨 + Peleryna: Złota');
+  const end = ctx();
+  await panelActions.prepare('giveaway_discord', { ...blank, operacja: 'zakoncz', giveaway: gw.id }, end);
+  assert.deepEqual([end.actions[0].fields.gets, end.actions[0].fields.paysHammers], ['Każdy zwycięzca: Hammer+ 30 dni + 1000 🔨 + Peleryna: Złota', true]);
+  codes.removeItem(crown.id);
+});
+
 test('the bot away from Discord: the list says „not connected”, starting is refused, Hammer AI says so', async (t) => {
   const { guild, call } = await panel(t);
   env.ownerIds.push(OWNER.id); // (the owner from .env stays the owner while the bot has no server to ask)
