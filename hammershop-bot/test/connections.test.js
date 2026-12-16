@@ -850,3 +850,47 @@ test('the two more cards in a real browser: a featured server added and taken of
     await browser.close();
   }
 });
+
+// ───────────── The launcher gets a save at once ─────────────
+// (last in the file: its lines would push the bot's own lines off the Pulpit's short journal the browser tests look at)
+
+test('a save in the panel is in the launcher\'s API with the very next request – nothing to restart, nothing kept back on the server: news, the alert bar, the season theme, the shop', async () => {
+  const feed = async () => await call('GET', '/api/launcher/news', { who: null });
+  const shopOf = async () => await call('GET', '/api/launcher/shop', { who: null, headers: sessionOf('Notch') });
+  const dealBefore = ok(await admin('GET', 'shop')).deal;
+  let newsId = null;
+  try {
+    // a news item
+    const item = ok(await admin('POST', 'news', { body: { title: 'Zgranie panelu z launcherem', body: 'Zapis w panelu – launcher ma to od razu.', discord: false } })).item;
+    newsId = item.id;
+    const first = await feed();
+    assert.equal(ok(first).news[0].title, 'Zgranie panelu z launcherem');
+    assert.equal(first.headers.get('cache-control'), 'no-cache', 'the launcher is never handed an old copy');
+    // the alert bar: on, then off
+    ok(await admin('PUT', 'alert', { body: { text: 'Przerwa techniczna o 20:00', level: 'warning', hours: null } }));
+    const alert = ok(await feed()).alert;
+    assert.deepEqual([alert.text, alert.level], ['Przerwa techniczna o 20:00', 'warning']);
+    ok(await admin('DELETE', 'alert'));
+    assert.equal(ok(await feed()).alert, null);
+    // the season theme
+    ok(await admin('PUT', 'season', { body: { mode: 'christmas' } }));
+    assert.equal(ok(await feed()).season, 'christmas');
+    ok(await admin('PUT', 'season', { body: { mode: 'normal' } }));
+    assert.equal(ok(await feed()).season, null);
+    // the shop: „Okazja dnia” switched off and on – the launcher asks when the player opens the Sklep
+    ok(await admin('PUT', 'shop/settings', { body: { deal: 0 } }));
+    const off = await shopOf();
+    assert.equal(ok(off).shop.deal, null);
+    assert.equal(off.headers.get('cache-control'), 'no-store');
+    ok(await admin('PUT', 'shop/settings', { body: { deal: 45 } }));
+    assert.equal(ok(await shopOf()).shop.deal.percent, 45);
+    // the featured list may be kept by the launcher's own HTTP cache for as long as the panel says – not longer
+    const { LAUNCHER_REFRESH } = require('../src/web/connections');
+    assert.equal((await call('GET', '/api/launcher/featured', { who: null })).headers.get('cache-control'), `public, max-age=${LAUNCHER_REFRESH.featured * 60}`);
+  } finally {
+    if (newsId) await admin('DELETE', `news/${newsId}`);
+    await admin('DELETE', 'alert');
+    await admin('PUT', 'season', { body: { mode: 'auto' } });
+    await admin('PUT', 'shop/settings', { body: { deal: dealBefore } });
+  }
+});

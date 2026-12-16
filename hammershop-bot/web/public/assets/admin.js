@@ -148,7 +148,7 @@
         go,
       ]));
     });
-    if (!journalItems.length) list.appendChild(el('li', { class: 'muted small empty', text: 'Jeszcze nic się nie zmieniło – tu pojawi się każda zmiana z panelu, z Hammer AI i to, co bot zrobił sam.' }));
+    if (!journalItems.length) list.appendChild(el('li', { class: 'muted small empty', text: 'Jeszcze nic się nie zmieniło – tu pojawi się każda zmiana z panelu' + ($('agent-link') ? ', z Hammer AI' : '') + ' i to, co bot zrobił sam.' }));
   }
   /** A change made elsewhere touched the open tab: load it again – unless someone is typing there, then ask. */
   function touched(tab, item) {
