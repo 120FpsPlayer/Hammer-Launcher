@@ -113,6 +113,8 @@ public final class FabricPlatform implements Platform, Game {
             case PHOTO -> InputConstants.KEY_F6;
             case SESSION -> InputConstants.KEY_J;
             case TODO -> InputConstants.KEY_K;
+            case DUO -> InputConstants.KEY_U;
+            case REACTIONS -> InputConstants.KEY_Z;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }
@@ -951,7 +953,18 @@ public final class FabricPlatform implements Platform, Game {
                 }
                 // the particles of an emote (notes from a guitar, confetti over a cheer …) – for everybody who plays one
                 pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
-                if (emote != null) {
+                if (emote != null && emote.duo()) {
+                    // a duo's: from the body turned to the partner, the shared ones half-way between the two
+                    net.minecraft.client.player.AbstractClientPlayer partner = partnerOf(player, emote);
+                    float yaw = player.yBodyRot;
+                    double apart = 0;
+                    if (partner != null) {
+                        double dx = partner.getX() - player.getX(), dz = partner.getZ() - player.getZ();
+                        apart = Math.sqrt(dx * dx + dz * dz);
+                        if (apart > 1e-3) yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                    }
+                    pl.hammershop.client.core.EmoteEffects.tick(emote.id(), emote.seconds(now), emote.role(), player.getX(), player.getY(), player.getZ(), yaw, apart, TRAIL_RANDOM, SPAWN);
+                } else if (emote != null) {
                     pl.hammershop.client.core.EmoteEffects.tick(emote.id(), emote.seconds(now), player.getX(), player.getY(), player.getZ(), player.yBodyRot, TRAIL_RANDOM, SPAWN);
                 }
             }
@@ -1228,7 +1241,10 @@ public final class FabricPlatform implements Platform, Game {
         if (ready && !emoteFailed) {
             try {
                 pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
-                if (emote != null && pl.hammershop.client.core.Emotes.poseAt(emote, System.currentTimeMillis(), EMOTE)) applyEmote(model, EMOTE);
+                if (emote != null && pl.hammershop.client.core.Emotes.poseAt(emote, System.currentTimeMillis(), EMOTE)) {
+                    if (emote.duo()) faceThePartner(player, emote);
+                    applyEmote(model, EMOTE);
+                }
             } catch (RuntimeException e) {
                 emoteFailed = true;
                 Log.warn("Nie udało się pokazać emotki – wyłączam je do końca gry", e);
@@ -1245,6 +1261,42 @@ public final class FabricPlatform implements Platform, Game {
             pm.rightPants.copyFrom(model.rightLeg);
         }
         //#endif
+    }
+
+    /**
+     * A duo emote: the drawn body turns to the partner and steps towards them as far as the two stand apart (so hands
+     * meet at 1–3 blocks); the partner out of sight – it plays where it stands. Only the drawing: the real player
+     * never moves or turns.
+     */
+    private static void faceThePartner(net.minecraft.client.player.AbstractClientPlayer player, pl.hammershop.client.core.Emotes.Playing emote) {
+        net.minecraft.client.player.AbstractClientPlayer partner = partnerOf(player, emote);
+        int step = pl.hammershop.client.core.Emotes.STEP;
+        if (partner == null) {
+            EMOTE[pl.hammershop.client.core.Emotes.FACE] = 0;
+            EMOTE[step] = 0;
+            return;
+        }
+        double dx = partner.getX() - player.getX(), dz = partner.getZ() - player.getZ();
+        EMOTE[pl.hammershop.client.core.Emotes.FACE] = pl.hammershop.client.core.Duo.face(player.yBodyRot, player.getX(), player.getZ(), partner.getX(), partner.getZ());
+        float s = Float.isNaN(EMOTE[step]) ? 0 : EMOTE[step];
+        EMOTE[step] = s * pl.hammershop.client.core.Duo.reach(emote.id(), Math.sqrt(dx * dx + dz * dz));
+    }
+
+    /** The account a drawn player's looks, emotes and reactions are kept under (see account). */
+    static String accountOf(net.minecraft.client.player.AbstractClientPlayer player) {
+        return entry(player).uuid;
+    }
+
+    /** The player a duo emote is played with, when drawn now (yourself included – it may be you), or null. */
+    private static net.minecraft.client.player.AbstractClientPlayer partnerOf(net.minecraft.client.player.AbstractClientPlayer player, pl.hammershop.client.core.Emotes.Playing emote) {
+        var level = mc().level;
+        if (level == null || emote == null || !emote.duo()) return null;
+        for (net.minecraft.client.player.AbstractClientPlayer p : level.players()) {
+            if (p == player || p.isSpectator()) continue;
+            String id = p == mc().player ? INSTANCE.playerUuid() : entry(p).uuid;
+            if (emote.with().equals(id)) return p;
+        }
+        return null;
     }
 
     private static final float[] RIG = new float[pl.hammershop.client.core.EmoteRig.SIZE];
@@ -2689,6 +2741,24 @@ public final class FabricPlatform implements Platform, Game {
         found.sort(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(me)));
         List<String> out = new ArrayList<>(found.size());
         for (net.minecraft.client.player.AbstractClientPlayer p : found) out.add(entry(p).uuid);
+        return out;
+    }
+
+    @Override
+    public List<Game.Nearby> playersAround(double radius) {
+        Minecraft mc = mc();
+        LocalPlayer me = player();
+        if (me == null || mc.level == null) return List.of();
+        List<net.minecraft.client.player.AbstractClientPlayer> found = new ArrayList<>();
+        for (net.minecraft.client.player.AbstractClientPlayer p : mc.level.players()) {
+            if (p != me && !p.isSpectator() && p.distanceToSqr(me) <= radius * radius) found.add(p);
+        }
+        found.sort(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(me)));
+        List<Game.Nearby> out = new ArrayList<>(found.size());
+        for (net.minecraft.client.player.AbstractClientPlayer p : found) {
+            CapeEntry e = entry(p);
+            out.add(new Game.Nearby(e.uuid, e.name, p.getX(), p.getY(), p.getZ()));
+        }
         return out;
     }
 

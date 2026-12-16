@@ -57,7 +57,7 @@ public final class FakePlatform implements Platform, Game {
     /** Keys pressed once since the last tick – each press is read once, as the game's consumeClick(). */
     public final java.util.Set<String> pressed = new java.util.HashSet<>();
     public boolean keyPressed(String id) { return pressed.remove(id); }
-    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; case "autowalk" -> "Y"; case "photo" -> "F6"; case "session" -> "J"; case "todo" -> "K"; default -> "—"; }; }
+    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; case "autowalk" -> "Y"; case "photo" -> "F6"; case "session" -> "J"; case "todo" -> "K"; case "duo" -> "U"; case "reactions" -> "Z"; default -> "—"; }; }
 
     /** A few of the game's keys and all of ours: {id, name, category, default key}; the keys now are in `bound`. */
     public static final String[][] BINDS = {
@@ -181,7 +181,13 @@ public final class FakePlatform implements Platform, Game {
     public String dimension = "minecraft:overworld";
     public String dimension() { return dimension; }
     public String worldKey() { return worldKey; }
-    public boolean singleplayer() { return false; }
+    public boolean singleplayer() { return solo; }
+    /** Alone in a world of one's own (the duo emotes need a second player). */
+    public boolean solo;
+    /** The players around (a duo's partner, the one looked at). */
+    public List<pl.hammershop.client.api.Game.Nearby> around = List.of();
+    @Override
+    public List<pl.hammershop.client.api.Game.Nearby> playersAround(double radius) { return around; }
     public String playerUuid() { return "0123456789ab4def8123456789abcdef"; }
     public int xpLevel() { return 30; }
     public float xpProgress() { return 0.45f; }

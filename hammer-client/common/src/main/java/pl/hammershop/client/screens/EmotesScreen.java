@@ -7,6 +7,7 @@ import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.Config;
+import pl.hammershop.client.core.Duo;
 import pl.hammershop.client.core.Emotes;
 import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
@@ -30,6 +31,10 @@ import java.nio.charset.StandardCharsets;
  * <p>The free emotes come first and play for everyone. Without Hammer+ the others are darker, behind a lock with a
  * „Hammer+” mark: picking one only says it is a Hammer+ emote (the slice flashes gold) – the way to Hammer+ is under the
  * wheel. One unlocked with a code in the launcher (Przedmioty na kod) plays without Hammer+, like a free one.
+ *
+ * <p>The last page, „W duecie” (with a „2” mark), holds the emotes played by two ({@link Emotes#DUO}): each slice shows
+ * the pair facing each other. Picking one invites the player looked at ({@link Duo#invite}); alone in the world the
+ * page says a second Hammer Client player is needed.
  */
 public class EmotesScreen extends UiScreen {
     private static final int STOP = -2;
@@ -192,6 +197,19 @@ public class EmotesScreen extends UiScreen {
             float sx = cx + (float) Math.cos(fa) * mid;
             float sy = cy + (float) Math.sin(fa) * mid;
             if (noting && id.equals(note) && since < 0.45f && anim) sx += (float) Math.sin(since * 55) * 2.4f * (1 - since / 0.45f);
+            if (Emotes.duo(id)) {
+                // a pair facing each other, the „2” mark by them
+                float tall = (outer - inner) * 0.6f * (1 + 0.07f * h);
+                if (h > 0.01f) d.glow(sx, sy, (outer - inner) * 0.6f, Draw.alpha(locked ? PlusBadge.GOLD : Theme.accentLight(), (locked ? 0.14f : 0.2f) * h * fade));
+                pair(d, id, hot ? ui.time % (Emotes.length(id) / 1000f) : Emotes.still(id), sx, sy - (locked ? tall * 0.12f : 0), tall, locked, (0.8f + 0.2f * h) * fade);
+                twoMark(d, sx + tall * 0.62f, sy - tall * 0.62f, 0.85f, fade);
+                if (locked) lockMark(d, sx, sy + tall * 0.4f, Math.max(0.6f, Math.min(1.1f, tall / 46f)), fade);
+                double na = a - step * 0.36;
+                float nr = outer - Math.max(10, outer * 0.08f);
+                d.textCentered(String.valueOf(k + 1), cx + (float) Math.cos(na) * nr, cy + (float) Math.sin(na) * nr - 4.5f, 8.5f,
+                    Draw.alpha(Draw.mix(Theme.DIM, locked ? PlusBadge.GOLD : Theme.accentLight(), h), in), Font.BOLD);
+                continue;
+            }
             // the figure pointed at plays its emote, the others hold their most telling moment
             float len = Emotes.length(id) / 1000f;
             float t = hot ? (ui.time % len) : Emotes.still(id) + (anim ? (float) Math.sin(ui.time * 1.3 + k) * 0.035f : 0);
@@ -240,15 +258,17 @@ public class EmotesScreen extends UiScreen {
         }
 
         // above the wheel: what this is and its key
-        String title = Hammer.t("emotes.title");
+        boolean duoPage = page == Emotes.duoPage();
+        String title = Hammer.t(duoPage ? "emotes.duo.title" : "emotes.title");
         String key = p.keyName(Keys.EMOTES.id);
         float kw = Math.max(16, d.textWidth(key, 7.5f, Font.BOLD) + 10);
         float tw = d.textWidth(title, 9, Font.BOLD) + kw + 44;
         float tx = cx - tw / 2f;
         float ty = cy - outer - 32;
         d.shadow(tx, ty, tw, 22, 8, Draw.alpha(0xFF000000, 0.35f * in));
-        d.panel(tx, ty, tw, 22, 11, Draw.alpha(Theme.PANEL_SOLID, 0.92f * in), Draw.alpha(Theme.LINE_STRONG, in));
-        d.icon("emote", tx + 10, ty + 6, 10, Draw.alpha(Theme.accent(), in));
+        d.panel(tx, ty, tw, 22, 11, Draw.alpha(Theme.PANEL_SOLID, 0.92f * in), Draw.alpha(duoPage ? Draw.mix(Theme.LINE_STRONG, Theme.accent(), 0.5f) : Theme.LINE_STRONG, in));
+        if (duoPage) twoMark(d, tx + 15, ty + 11, 1, in);
+        else d.icon("emote", tx + 10, ty + 6, 10, Draw.alpha(Theme.accent(), in));
         d.textIn(title, tx + 25, ty, 22, 9, Draw.alpha(Theme.TEXT, in), Font.BOLD);
         float kx = tx + tw - kw - 8;
         d.panel(kx, ty + 4, kw, 14, 4, Draw.alpha(0xFF2A2017, in), Draw.alpha(Theme.LINE_STRONG, in));
@@ -260,14 +280,21 @@ public class EmotesScreen extends UiScreen {
             float k = Math.min(1, since / 0.12f) * Math.min(1, (NOTE_S - since) / 0.3f);
             float shake = anim && since < 0.4f ? (float) Math.sin(since * 50) * 3 * (1 - since / 0.4f) : 0;
             d.textCentered(Hammer.t("emote." + note), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
-            lockLine(d, cx + shake, below + 24, Hammer.t("emotes.locked"), k * in);
+            lockLine(d, cx + shake, below + 24, Hammer.t(Emotes.duo(note) ? "emotes.duo.locked" : "emotes.locked"), k * in);
         } else if (hovered >= 0) {
             String id = Emotes.at(page, hovered);
             d.textCentered(Hammer.t("emote." + id), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
-            if (locked(id, plus)) lockLine(d, cx, below + 24, Hammer.t("emotes.locked"), in);
+            boolean two = Emotes.duo(id);
+            if (locked(id, plus)) lockLine(d, cx, below + 24, Hammer.t(two ? "emotes.duo.locked" : "emotes.locked"), in);
+            else if (two && Hammer.game().alone()) d.textCentered(Hammer.t("emotes.duo.alone"), cx, below + 24, 7.5f, Draw.alpha(Theme.accentLight(), in), Font.MEDIUM);
+            else if (two) d.textCentered(Hammer.t(released ? "emotes.duo.click" : "emotes.duo.release", key), cx, below + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
             else d.textCentered(Hammer.t(released ? "emotes.click" : "emotes.release", key), cx, below + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
         } else if (hovered == STOP) {
             d.textCentered(Hammer.t("emotes.stop"), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+        } else if (duoPage) {
+            boolean alone = Hammer.game().alone();
+            d.textCentered(Hammer.t(alone ? "emotes.duo.alone" : "emotes.duo.hint"), cx, below + 3, 8, Draw.alpha(alone ? Theme.accentLight() : Theme.MUTED, in), Font.MEDIUM);
+            d.textCentered(Hammer.t("emotes.pages"), cx, below + 19, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
         } else {
             d.textCentered(Hammer.t("emotes.hint"), cx, below + 3, 8, Draw.alpha(Theme.MUTED, in), Font.MEDIUM);
             if (pages > 1) d.textCentered(Hammer.t("emotes.pages"), cx, below + 19, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
@@ -335,9 +362,41 @@ public class EmotesScreen extends UiScreen {
             return false;
         }
         Hammer.platform().clickSound();
-        Emotes.play(id);
+        if (Emotes.duo(id)) Duo.invite(id);
+        else Emotes.play(id);
         Hammer.back(this);
         return true;
+    }
+
+    /**
+     * A duo emote's slice: the two figures a step apart, turned to each other (the inviter on the left, who accepted on
+     * the right – mirrored, as each plays their own half), stepping in as the emote has them. `t`: the moment shown.
+     */
+    private void pair(Draw d, String id, float t, float x, float y, float tall, boolean locked, float alpha) {
+        // as far apart as two players a little over arm's length: the step in brings their hands together
+        double apart = Duo.contact(id) + 0.7;
+        float reach = Duo.reach(id, apart);
+        float gap = (float) (apart * tall / 2f * 0.9f);
+        EmoteFigure.Look look = locked ? LOCKED_LOOK : PLUS_LOOK;
+        for (int role = 0; role < 2; role++) {
+            Emotes.pose(id, t, role, pose);
+            pose[Emotes.WEIGHT] = 1;
+            pose[Emotes.FACE] = 0;
+            pose[Emotes.STEP] = (Float.isNaN(pose[Emotes.STEP]) ? 0 : pose[Emotes.STEP]) * reach;
+            float side = role == 0 ? -1 : 1;
+            // turned to the other one, a little towards us so both faces show
+            float yaw = side * ((float) Math.PI / 2 - 0.5f);
+            EmoteFigure.draw(d, pose, x + side * gap / 2f, y, tall, yaw, look, alpha * (locked ? 0.88f : 1));
+        }
+    }
+
+    /** The „2” mark of the emotes played by two: a small accent coin with a 2, centred on (cx, cy). */
+    static void twoMark(Draw d, float cx, float cy, float s, float alpha) {
+        float r = 6.5f * s;
+        d.glow(cx, cy, r * 2.2f, Draw.alpha(Theme.accent(), 0.35f * alpha));
+        d.circle(cx, cy, r, Draw.alpha(Theme.accent(), alpha));
+        d.circle(cx, cy, r - 1.2f * s, Draw.alpha(Draw.mix(Theme.accent(), 0xFFFFFFFF, 0.18f), alpha));
+        d.textCentered("2", cx, cy - d.lineHeight(8 * s, Font.BOLD) / 2f, 8 * s, Draw.alpha(0xFF1B0F07, alpha), Font.BOLD);
     }
 
     private void turn(Ui ui, int to, int by) {

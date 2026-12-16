@@ -8,8 +8,8 @@ package pl.hammershop.client.core;
  *
  * <p>What a pose can say besides turning single parts: the upper body bends forward and leans sideways at the hips
  * (the head and the arms go with it), the hips sway to a side while the feet stay where they are, the whole figure
- * turns round and hops off the ground. Parts are composed exactly (as rotations, not by adding angles), so an arm
- * held out sideways stays level when the figure turns.
+ * turns round (a duo emote also towards the partner, and steps that way) and hops off the ground. Parts are
+ * composed exactly (as rotations, not by adding angles), so an arm held out sideways stays level when the figure turns.
  */
 public final class EmoteRig {
     public static final int HEAD = 0;
@@ -96,8 +96,9 @@ public final class EmoteRig {
             rig[LEFT_LEG + 5] += a;
         }
 
-        // the whole figure turns round where it stands
-        float spin = pose[Emotes.TURN] * w;
+        // the whole figure turns round where it stands (a duo emote's figure also towards the partner)
+        float face = Float.isNaN(pose[Emotes.FACE]) ? 0 : pose[Emotes.FACE] * w;
+        float spin = pose[Emotes.TURN] * w + face;
         if (spin != 0) {
             float c = (float) Math.cos(spin);
             float s = (float) Math.sin(spin);
@@ -107,6 +108,17 @@ public final class EmoteRig {
                 rig[at] = c * x + s * z;
                 rig[at + 2] = -s * x + c * z;
                 turn(rig, at, c, 0, s, 0, 1, 0, -s, 0, c);
+            }
+        }
+
+        // … steps towards the partner (model pixels – Emotes.STEP as the drawing worked it out), the front being -z …
+        float step = Float.isNaN(pose[Emotes.STEP]) ? 0 : pose[Emotes.STEP] * w;
+        if (step != 0) {
+            float dx = -(float) Math.sin(face) * step;
+            float dz = -(float) Math.cos(face) * step;
+            for (int at = HEAD; at <= LEFT_LEG; at += 6) {
+                rig[at] += dx;
+                rig[at + 2] += dz;
             }
         }
 

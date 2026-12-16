@@ -17,7 +17,9 @@ public enum Keys {
     PHOTO("photo", 295), // F6 – photo mode (free in vanilla)
     SESSION("session", 74), // J – the card „Twoja sesja” (free in vanilla)
     TODO("todo", 75), // K – the to-do list (free in vanilla)
-    TIMER("timer", -1); // Minutnik: start / pause
+    TIMER("timer", -1), // Minutnik: start / pause
+    DUO("duo", 85), // U – accept a duo emote invite (free in vanilla and in Hammer)
+    REACTIONS("reactions", 90); // Z – the reactions over the head (free in vanilla and in Hammer)
 
     public final String id;
     public final int defaultKey;

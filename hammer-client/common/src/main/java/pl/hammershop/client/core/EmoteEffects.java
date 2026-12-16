@@ -41,9 +41,23 @@ public final class EmoteEffects {
      * enchant – flies from (x + vx, y + vy, z + vz) into (x, y, z) –, firework, white_ash).
      */
     public static void tick(String emote, float t, double x, double y, double z, float yaw, Random rnd, Trails.Spawner out) {
+        tick(emote, t, 0, x, y, z, yaw, 0, rnd, out);
+    }
+
+    /**
+     * The same for an emote played by two ({@link Emotes#DUO}): `role` 0 for who invited, 1 for who accepted; `yaw`
+     * then is the way the drawn body faces – towards the partner – and `apart` how far the two stand (blocks, between
+     * their feet). What belongs to both (the slap of the high five, the hearts of a hug, the double five of the dance)
+     * comes from the inviter's side only, half-way between them, so it is never doubled.
+     */
+    public static void tick(String emote, float t, int role, double x, double y, double z, float yaw, double apart, Random rnd, Trails.Spawner out) {
         if (emote == null || out == null || t < 0 || t > Emotes.length(emote) / 1000f) return;
         Frame f = new Frame(x, y, z, yaw);
         int tick = Math.round(t / TICK);
+        if (Emotes.duo(emote)) {
+            duo(emote, t, tick, role, f, Math.max(0.6, Math.min(4, apart)), rnd, out);
+            return;
+        }
         switch (emote) {
             case "guitar" -> {
                 // a note off the strings on every strum (two to a beat), a new colour each time; a ring of sparks when
@@ -182,6 +196,56 @@ public final class EmoteEffects {
                 // "there!": three sparks shooting off the fingertip
                 if (at(t, 0.5f)) {
                     for (int i = 0; i < 3; i++) f.put(out, "crit", 0.95 + i * 0.12, 0.3, 1.38, 0, 1f, 0, 0.02, 0);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void duo(String emote, float t, int tick, int role, Frame f, double apart, Random rnd, Trails.Spawner out) {
+        // the middle between the two (the hands of the inviter's right side and the partner's left meet there)
+        double mid = apart / 2;
+        boolean first = role == 0;
+        switch (emote) {
+            case "highfive" -> {
+                // the clap of the palms high up between them: a burst of sparks and a white flash
+                if (first && at(t, Emotes.HIGHFIVE_HIT)) {
+                    for (int i = 0; i < 8; i++) {
+                        double a = i * Math.PI / 4;
+                        f.put(out, "crit", mid, 0.3, 1.95, 0, 1f, Math.cos(a) * 0.22, 0.05 + Math.sin(a) * 0.18, (rnd.nextDouble() - 0.5) * 0.2);
+                    }
+                    f.put(out, "firework", mid, 0.3, 1.95, 0xFFFFFF, 1f, 0, 0.03, 0);
+                    for (int i = 0; i < 4; i++) f.put(out, "electric_spark", mid, 0.3, 1.95, 0, 1f, (rnd.nextDouble() - 0.5) * 0.3, rnd.nextDouble() * 0.15, (rnd.nextDouble() - 0.5) * 0.3);
+                }
+            }
+            case "hug" -> {
+                // hearts rising over the two heads with each squeeze, a soft pink glow round them while they hold
+                for (float s : Emotes.HUG_SQUEEZE) {
+                    if (first && at(t, s)) {
+                        for (int i = 0; i < 3; i++) f.put(out, "heart", mid + (rnd.nextDouble() - 0.5) * 0.4, (rnd.nextDouble() - 0.5) * 0.8, 2.1 + rnd.nextDouble() * 0.3, 0, 1f, 0, 0, 0);
+                    }
+                }
+                if (first && t > 1.4f && t < 2.95f && tick % 3 == 0) {
+                    double a = t * 4;
+                    f.put(out, "dust", mid + Math.cos(a) * 0.75, Math.sin(a) * 0.75, 0.9 + 0.4 * Math.sin(t * 2.3), tick % 6 == 0 ? 0xFF8FB8 : 0xFFD1E1, 0.9f, 0, 0, 0);
+                }
+            }
+            case "duodance" -> {
+                // a note over each dancer's head on every other beat; the double five – a burst high between them;
+                // a ring of sparkles under each spinning dancer
+                if (crossed(t, Emotes.DUO_BEAT / 2, role * 0.5f)) f.note(out, (rnd.nextDouble() - 0.5) * 0.5, (rnd.nextDouble() - 0.5) * 0.6, 2.2 + rnd.nextDouble() * 0.2, rnd.nextInt(24) / 24.0);
+                if (first && at(t, Emotes.DUO_FIVE)) {
+                    for (int i = 0; i < 10; i++) {
+                        double a = i * Math.PI / 5;
+                        f.put(out, "firework", mid, 0, 2.2, CONFETTI[i % CONFETTI.length], 1f, Math.cos(a) * 0.1, 0.08 + Math.sin(a) * 0.08, (rnd.nextDouble() - 0.5) * 0.1);
+                    }
+                    for (int i = 0; i < 5; i++) f.put(out, "crit", mid, 0, 2.1, 0, 1f, (rnd.nextDouble() - 0.5) * 0.4, rnd.nextDouble() * 0.2, (rnd.nextDouble() - 0.5) * 0.4);
+                }
+                float b = t * Emotes.DUO_BEAT;
+                if (b > 8.3f && b < 10f) {
+                    double a = t * 14 + role * Math.PI;
+                    f.put(out, "end_rod", Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.15, 0, 1f, 0, 0.03, 0);
                 }
             }
             default -> {

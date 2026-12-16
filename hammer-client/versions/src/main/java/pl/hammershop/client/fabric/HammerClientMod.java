@@ -10,6 +10,7 @@ public final class HammerClientMod implements ClientModInitializer {
         FabricPlatform.registerKeys();
         try {
             PetRenderer.register();
+            ReactionRenderer.register();
         } catch (LinkageError e) {
             // a Fabric API without the drawing events the pets need must never stop the game from starting
             Log.warn("Zwierzaki Hammer+ wyłączone – brak potrzebnej części Fabric API", e);

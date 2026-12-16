@@ -168,9 +168,11 @@ public final class Hammer {
         Presence.tick();
         pl.hammershop.client.core.Friends.tick();
         pl.hammershop.client.core.Emotes.tick();
+        pl.hammershop.client.core.Duo.tick();
         pl.hammershop.client.core.UpdateNotice.tick(platform);
         pl.hammershop.client.core.ScreenshotShare.tick(platform);
         if (platform.keyPressed(Keys.EMOTES.id) && inWorld && platform.inGameFocus() && Modules.emotes != null && Modules.emotes.enabled()) open(new pl.hammershop.client.screens.EmotesScreen());
+        if (platform.keyPressed(Keys.REACTIONS.id) && inWorld && platform.inGameFocus() && pl.hammershop.client.core.Reactions.on()) open(new pl.hammershop.client.screens.ReactionsScreen());
         if (platform.keyPressed(Keys.FRIENDS.id) && platform.inGameFocus()) open(new pl.hammershop.client.screens.FriendsScreen());
         if (platform.keyPressed(Keys.WAYPOINTS.id) && inWorld && platform.inGameFocus() && Modules.waypoints != null && Modules.waypoints.enabled()) open(new WaypointsScreen());
         if (platform.keyPressed(Keys.MENU.id) && inWorld && platform.inGameFocus()) open(new ModMenuScreen());
@@ -298,6 +300,10 @@ public final class Hammer {
                 }
                 drawHud(d, false);
             }
+            // duo invites and the own reaction's echo: also with the HUD hidden – an invite is not missed
+            float sw = d.g.width() / d.scale(), sh = d.g.height() / d.scale();
+            pl.hammershop.client.core.Duo.render(d, sw, sh);
+            pl.hammershop.client.core.Reactions.renderEcho(d, sw, sh, platform.cameraMode());
             Benchmark.frame(d, platform); // on top of the HUD, and also when the HUD is hidden
             afkVeil(d);
         } catch (RuntimeException e) {

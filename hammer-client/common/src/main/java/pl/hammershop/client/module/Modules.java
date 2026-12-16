@@ -49,6 +49,7 @@ public final class Modules {
     public static TabPing tabPing;
     public static TabBadge tabBadge;
     public static pl.hammershop.client.module.feature.EmotesModule emotes;
+    public static pl.hammershop.client.module.feature.ReactionsModule reactions;
     public static ChatTweaks chat;
     public static pl.hammershop.client.module.feature.StreamerMode streamer;
     public static Overlays overlays;
@@ -108,6 +109,7 @@ public final class Modules {
         tabPing = null;
         tabBadge = null;
         emotes = null;
+        reactions = null;
         chat = null;
         streamer = null;
         overlays = null;
@@ -202,6 +204,7 @@ public final class Modules {
         if (p.supports(Feature.CHAT)) add(chat = new ChatTweaks());
         add(streamer = new pl.hammershop.client.module.feature.StreamerMode());
         if (p.supports(Feature.EMOTES)) add(emotes = new pl.hammershop.client.module.feature.EmotesModule());
+        add(reactions = new pl.hammershop.client.module.feature.ReactionsModule());
         add(new Tweaks.ToggleSprint());
         add(autoSprint = new Tweaks.AutoSprint());
         add(autoWalk = new Tweaks.AutoWalk());

@@ -246,7 +246,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(99, Modules.ALL.size());
+        assertEquals(100, Modules.ALL.size());
     }
 
     @Test
@@ -1098,6 +1098,67 @@ class PreviewTest {
         assertEquals(null, Hammer.look(other, false), "the player turned them off");
         cfg.otherCosmetics = true;
         cfg.api = "";
+    }
+
+    /**
+     * Emotki w duecie and Reakcje: the wheel's page „W duecie” (with Hammer+, without it, alone in a world), the invite
+     * waiting on the screen with its key and bar, the own one waiting for an answer, and the reactions' quick wheel.
+     */
+    @Test
+    void duoEmotesAndReactions() throws Exception {
+        var cfg = Hammer.config();
+        boolean plus = cfg.plusActive;
+        boolean wasInWorld = platform.inWorld;
+        platform.inWorld = true;
+        pl.hammershop.client.core.Emotes.clear();
+        int duo = pl.hammershop.client.core.Emotes.duoPage();
+        try {
+            cfg.plusActive = true;
+            cfg.plusUntil = 0;
+            shot("62e-emotes-duo-page", new pl.hammershop.client.screens.EmotesScreen(duo), 1920, 1080, 3, true, 320, 148);
+            shot("62f-emotes-duo-highfive", new pl.hammershop.client.screens.EmotesScreen(duo), 1920, 1080, 3, true, 320, 61);
+            shot("62f2-emotes-duo-480p", new pl.hammershop.client.screens.EmotesScreen(duo), 854, 480, 2, true, 213, 60);
+            cfg.plusActive = false;
+            shot("62g-emotes-duo-locked", new pl.hammershop.client.screens.EmotesScreen(duo), 1920, 1080, 3, true, 381, 209);
+            platform.solo = true;
+            shot("62g2-emotes-duo-alone", new pl.hammershop.client.screens.EmotesScreen(duo), 1920, 1080, 3, true, 320, 148);
+            platform.solo = false;
+            // nobody around: picking the high five says what to do, nothing is sent
+            var wheel = new pl.hammershop.client.screens.EmotesScreen(duo);
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1, 0);
+            frame(wheel, 320, 148);
+            assertEquals(Hammer.t("duo.no_target"), pl.hammershop.client.core.Duo.note(System.currentTimeMillis()));
+            assertNull(pl.hammershop.client.core.Emotes.own(), "a duo never starts alone");
+
+            // an invite from the player next to us: the card with the key and the bar running out
+            String from = "fedcba9876543210fedcba9876543210";
+            platform.around = java.util.List.of(new pl.hammershop.client.api.Game.Nearby(from, "Kowal_77", 1, 64, 2));
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            o.addProperty("from", from);
+            o.addProperty("emote", "hug");
+            o.addProperty("ago", 4000);
+            o.addProperty("left", 11000);
+            pl.hammershop.client.core.Duo.clear();
+            pl.hammershop.client.core.Duo.offered(o, System.currentTimeMillis());
+            assertEquals("Kowal_77", pl.hammershop.client.core.Duo.offer().name());
+            Java2DGfx g = new Java2DGfx(1920, 1080, 3);
+            fakeWorld(g);
+            Hammer.renderHud(g);
+            g.save(new File(out, "62h-duo-invite.png"));
+            pl.hammershop.client.core.Duo.clear();
+
+            // the reactions' quick wheel, the heart pointed at (up and right of the middle)
+            shot("62i-reactions", new pl.hammershop.client.screens.ReactionsScreen(), 1920, 1080, 3, true, 320, 180);
+            shot("62j-reactions-heart", new pl.hammershop.client.screens.ReactionsScreen(), 1920, 1080, 3, true, 360, 140);
+            shot("62k-reactions-480p", new pl.hammershop.client.screens.ReactionsScreen(), 854, 480, 2, true, 213, 120);
+        } finally {
+            cfg.plusActive = plus;
+            platform.inWorld = wasInWorld;
+            platform.around = java.util.List.of();
+            platform.solo = false;
+            pl.hammershop.client.core.Emotes.clear();
+        }
+        assertEquals(0, Hammer.problemCount(), "the duo / reactions screens failed while drawing (see the log)");
     }
 
     @Test

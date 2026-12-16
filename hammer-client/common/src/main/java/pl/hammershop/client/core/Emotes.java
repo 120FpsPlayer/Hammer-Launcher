@@ -52,13 +52,23 @@ public final class Emotes {
             "floss", "robot", "guitar", "zombie", "salute", "tpose", "laugh", "cry", "kick", "think", "boxing", "jacks", "chicken");
     /** Emotes on one page of the wheel (its eight slices). */
     public static final int PAGE = 8;
+    /**
+     * Emotki w duecie: played by two players face to face – one invites ({@link Duo}), the other accepts, and both play
+     * it from the same moment, each their own half. Only who invites must own it; {@link #FREE_DUO} everyone may invite
+     * to. The website has the same lists. They are on the wheel's last page, „W duecie” ({@link #duoPage}).
+     */
+    public static final List<String> DUO = List.of("highfive", "hug", "duodance");
+    public static final List<String> FREE_DUO = List.of("highfive");
+    /** Where the duo emotes sit on their page: top, bottom right, bottom left – the 1st, 4th and 6th slice. */
+    private static final int[] DUO_SLOTS = {0, 3, 5};
     private static final Map<String, Integer> LENGTH_MS = Map.ofEntries(
             Map.entry("nod", 1800), Map.entry("headshake", 1800), Map.entry("shrug", 2200),
             Map.entry("wave", 2600), Map.entry("dance", 5600), Map.entry("clap", 2600), Map.entry("cheer", 2600), Map.entry("bow", 2400),
             Map.entry("facepalm", 2800), Map.entry("point", 2600), Map.entry("dab", 1900),
             Map.entry("floss", 4200), Map.entry("robot", 4800), Map.entry("guitar", 4000), Map.entry("zombie", 4000), Map.entry("salute", 2400),
             Map.entry("tpose", 3000), Map.entry("laugh", 3200), Map.entry("cry", 3400), Map.entry("kick", 2600), Map.entry("think", 3400),
-            Map.entry("boxing", 3000), Map.entry("jacks", 3200), Map.entry("chicken", 3800));
+            Map.entry("boxing", 3000), Map.entry("jacks", 3200), Map.entry("chicken", 3800),
+            Map.entry("highfive", 3200), Map.entry("hug", 4200), Map.entry("duodance", 6000));
 
     public static final int HEAD = 0;
     public static final int BODY = 3;
@@ -78,13 +88,35 @@ public final class Emotes {
     public static final int SWAY = 22;
     /** pose[TURN]: the whole figure turns round where it stands (radians). */
     public static final int TURN = 23;
-    public static final int SIZE = 24;
+    /**
+     * pose[STEP]: a duo emote's steps towards the partner, 0 (where the player stands) … 1 (as close as the emote wants,
+     * {@link Duo#reach}). Who draws the figure turns it into model pixels; the real character never moves.
+     */
+    public static final int STEP = 24;
+    /**
+     * pose[FACE]: a duo emote's figure turns towards the partner by this angle (radians, the same way as {@link #TURN}).
+     * The emote itself leaves it 0; who draws the figure knows where the partner stands. The steps go this way.
+     */
+    public static final int FACE = 25;
+    public static final int SIZE = 26;
 
     private static final long POLL_MS = 1000L;
     private static final long KEEP_MS = 10_000L;
 
-    /** An emote that plays: which one and when it started (System.currentTimeMillis()). */
-    public record Playing(String id, long startedAt) {
+    /**
+     * An emote that plays: which one and when it started (System.currentTimeMillis() – a duo emote is learnt a moment
+     * before it starts, so this can lie ahead). One in a duo also has the partner's account (`with`, 32 hex digits) and
+     * its half: role 0 = who invited, 1 = who accepted.
+     */
+    public record Playing(String id, long startedAt, String with, int role) {
+        public Playing(String id, long startedAt) {
+            this(id, startedAt, null, 0);
+        }
+
+        public boolean duo() {
+            return with != null;
+        }
+
         public float seconds(long now) {
             return (now - startedAt) / 1000f;
         }
@@ -114,6 +146,11 @@ public final class Emotes {
         return id != null && LENGTH_MS.containsKey(id);
     }
 
+    /** A duo emote ({@link #DUO}): played by two, never alone. */
+    public static boolean duo(String id) {
+        return DUO.contains(id);
+    }
+
     /** How long an emote plays (ms). */
     public static int length(String id) {
         Integer ms = LENGTH_MS.get(id);
@@ -137,16 +174,25 @@ public final class Emotes {
 
     /** An emote this player may play: a free one, any with Hammer+, or one the launcher says they own through a code. */
     public static boolean allowed(String id, boolean plus, Config c) {
-        return known(id) && (free(id) || plus || (c != null && c.owns(Config.UNLOCKED_EMOTES, id)));
+        return known(id) && (free(id) || FREE_DUO.contains(id) || plus || (c != null && c.owns(Config.UNLOCKED_EMOTES, id)));
     }
 
-    /** How many pages of {@link #PAGE} the wheel has. */
+    /** How many pages of {@link #PAGE} the wheel has: the emotes played alone, then the page „W duecie”. */
     public static int pages() {
+        return duoPage() + 1;
+    }
+
+    /** The wheel's last page, „W duecie”: the duo emotes ({@link #DUO}). */
+    public static int duoPage() {
         return (IDS.size() + PAGE - 1) / PAGE;
     }
 
     /** The emote in slot `slot` (0 … PAGE - 1, clockwise from the top) of page `page`, or null for an empty slot. */
     public static String at(int page, int slot) {
+        if (page == duoPage()) {
+            for (int k = 0; k < DUO_SLOTS.length && k < DUO.size(); k++) if (DUO_SLOTS[k] == slot) return DUO.get(k);
+            return null;
+        }
         int i = page * PAGE + slot;
         return page < 0 || slot < 0 || slot >= PAGE || i >= IDS.size() ? null : IDS.get(i);
     }
@@ -165,15 +211,30 @@ public final class Emotes {
 
     /** Starts an emote (from the wheel); another one that plays stops. A Hammer+ one does nothing without Hammer+ (unless owned through a code). */
     public static void play(String id) {
-        if (!unlocked(id)) return;
-        own = new Playing(id, System.currentTimeMillis());
-        wasMoving = true; // keys still held from before do not stop it – only a new move does
-        Platform p = Hammer.platform();
-        if (cameraBefore < 0 && (Modules.emotes == null || Modules.emotes.camera()) && p.cameraMode() == 0) {
-            cameraBefore = 0;
-            p.setCameraMode(2);
-        }
+        if (!unlocked(id) || duo(id)) return;
+        begin(new Playing(id, System.currentTimeMillis()));
         send(id);
+    }
+
+    /**
+     * A duo emote starts for this player: accepted here, or the invited player accepted ours ({@link Duo}). The website
+     * knows already – it started it for both – so nothing is sent.
+     */
+    static void playDuo(Playing p) {
+        if (p == null || !p.duo() || !available()) return;
+        Playing before = own;
+        if (before != null && before.id.equals(p.id) && p.with.equals(before.with) && Math.abs(before.startedAt - p.startedAt) < 1500) return;
+        begin(p);
+    }
+
+    private static void begin(Playing p) {
+        own = p;
+        wasMoving = true; // keys still held from before do not stop it – only a new move does
+        Platform pl = Hammer.platform();
+        if (cameraBefore < 0 && (Modules.emotes == null || Modules.emotes.camera()) && pl.cameraMode() == 0) {
+            cameraBefore = 0;
+            pl.setCameraMode(2);
+        }
     }
 
     /** Stops your emote (you moved, or picked "stop" on the wheel). */
@@ -220,7 +281,7 @@ public final class Emotes {
     /** Fills `pose` for an emote that plays (from {@link #of}) at the moment `now`; false when there is none to show. */
     public static boolean poseAt(Playing p, long now, float[] pose) {
         if (p == null) return false;
-        pose(p.id, p.seconds(now), pose);
+        pose(p.id, p.seconds(now), p.role, pose);
         return pose[WEIGHT] > 0;
     }
 
@@ -289,34 +350,51 @@ public final class Emotes {
         });
     }
 
-    /** Once a second while a player with Hammer Client is near: what are they playing? */
+    /**
+     * Once a second while a player with Hammer Client is near: what are they playing (and which reactions pop up over
+     * them)? With the player's own session the answer also carries a duo invite waiting for them ({@link Duo}); while
+     * the player's own invite waits, their own account is asked about too – it starts when the other one accepts.
+     * With nobody known to have Hammer Client near, the few players right next to the player are asked about every
+     * three seconds: one of them may be inviting.
+     */
     private static void poll(Game g, long now) {
         if (busyPoll || now < nextPoll) return;
         Config c = Hammer.config();
-        if (c == null || c.api.isEmpty() || !g.inWorld() || g.alone() || !showOthers()) {
+        boolean others = showOthers();
+        boolean social = Duo.listening() || Reactions.showOthers();
+        if (c == null || c.api.isEmpty() || !g.inWorld() || g.alone() || !(others || social)) {
             OTHERS.clear();
             return;
         }
         nextPoll = now + POLL_MS;
         String me = g.playerUuid();
         List<String> ask = new ArrayList<>();
-        for (String id : g.nearbyPlayers(48)) {
+        List<String> near = g.nearbyPlayers(48);
+        for (String id : near) {
             if (ask.size() >= 40) break;
             // the free emotes are played without Hammer+ too: everyone with Hammer Client is worth asking about
             if (!id.equals(me) && Presence.hammer(id)) ask.add(id);
         }
+        String session = Duo.listening() ? Friends.cachedSession() : "";
+        if (ask.isEmpty() && !session.isEmpty()) {
+            for (String id : g.nearbyPlayers(Duo.RANGE + 1)) if (!id.equals(me) && ask.size() < 4) ask.add(id);
+            nextPoll = now + 3 * POLL_MS;
+        }
+        if (Duo.waiting() && me != null && !me.isEmpty()) ask.add(me);
         if (ask.isEmpty()) {
             OTHERS.clear();
             return;
         }
         busyPoll = true;
         try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(c.api + "/emotes?uuids=" + String.join(",", ask))).timeout(Duration.ofSeconds(6))
-                    .header("Accept", "application/json").header("User-Agent", "HammerClient/" + Hammer.version()).GET().build();
+            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(c.api + "/emotes?uuids=" + String.join(",", ask))).timeout(Duration.ofSeconds(6))
+                    .header("Accept", "application/json").header("User-Agent", "HammerClient/" + Hammer.version());
+            if (!session.isEmpty()) b.header("X-Hammer-Session", session);
+            HttpRequest req = b.GET().build();
             client().sendAsync(req, HttpResponse.BodyHandlers.ofString()).orTimeout(8, TimeUnit.SECONDS).whenComplete((res, err) -> {
                 try {
                     if (err != null || res.statusCode() != 200) throw new IllegalStateException(err != null ? String.valueOf(err.getMessage()) : "HTTP " + res.statusCode());
-                    accept(ask, res.body(), System.currentTimeMillis());
+                    accept(ask, res.body(), System.currentTimeMillis(), me);
                 } catch (RuntimeException e) {
                     nextPoll = System.currentTimeMillis() + 20_000L; // the website is unreachable or slow: ask again later
                 } finally {
@@ -332,33 +410,54 @@ public final class Emotes {
         }
     }
 
+    /** {@link #accept(List, String, long, String)} without the player's own account (the tests of plain emotes). */
+    public static void accept(List<String> asked, String body, long now) {
+        accept(asked, body, now, null);
+    }
+
     /**
      * Stores an answer {"emotes": {"&lt;uuid&gt;": {"emote": "wave", "ago": 1200}}}: everyone asked about and not in it
      * plays nothing. An emote that is already playing keeps its start (so it does not jump back a little each second).
+     * A duo emote also says "with" (the partner's account) and "role", and comes a moment before it starts ("ago"
+     * below zero – every client around starts it on the same frame). `me` is the player's own account: asked about
+     * while their invite waits, its duo is started here ({@link Duo#started}). The optional "reactions" go to
+     * {@link Reactions}, the "invite" waiting for this player to {@link Duo#offered}.
      */
-    public static void accept(List<String> asked, String body, long now) {
+    public static void accept(List<String> asked, String body, long now, String me) {
         JsonElement root = JsonParser.parseString(body);
         if (!root.isJsonObject() || !(root.getAsJsonObject().get("emotes") instanceof JsonObject emotes)) throw new IllegalStateException("bad answer");
         for (String uuid : asked) {
-            JsonElement e = emotes.get(uuid);
-            String id = null;
-            long ago = 0;
-            if (e != null && e.isJsonObject()) {
-                JsonObject o = e.getAsJsonObject();
-                if (o.get("emote") instanceof JsonElement v && v.isJsonPrimitive()) id = v.getAsString();
-                if (o.get("ago") instanceof JsonElement v && v.isJsonPrimitive()) ago = Math.max(0, Math.min(KEEP_MS, v.getAsLong()));
+            Playing p = parse(emotes.get(uuid), now);
+            if (uuid.equals(me)) {
+                if (p != null && p.duo()) Duo.started(p, now);
+                continue;
             }
-            if (!known(id)) {
+            if (p == null) {
                 OTHERS.remove(uuid);
                 continue;
             }
             Playing before = OTHERS.get(uuid);
-            long start = now - ago;
-            if (before != null && before.id.equals(id) && Math.abs(before.startedAt - start) < 1500) continue;
-            Playing p = new Playing(id, start);
+            if (before != null && before.id.equals(p.id) && java.util.Objects.equals(before.with, p.with) && Math.abs(before.startedAt - p.startedAt) < 1500) continue;
             if (p.over(now)) OTHERS.remove(uuid);
             else OTHERS.put(uuid, p);
         }
+        JsonObject o = root.getAsJsonObject();
+        Reactions.accept(asked, o.get("reactions") instanceof JsonObject r ? r : null, now);
+        if (o.get("invite") instanceof JsonObject invite) Duo.offered(invite, now);
+    }
+
+    /** One entry of the answer's "emotes" as it plays here, or null (nothing, an unknown emote, a duo without a partner). */
+    static Playing parse(JsonElement e, long now) {
+        if (e == null || !e.isJsonObject()) return null;
+        JsonObject o = e.getAsJsonObject();
+        String id = o.get("emote") instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsString() : null;
+        if (!known(id)) return null;
+        long ago = o.get("ago") instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsLong() : 0;
+        if (!duo(id)) return new Playing(id, now - Math.max(0, Math.min(KEEP_MS, ago)));
+        String with = o.get("with") instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsString() : "";
+        int role = o.get("role") instanceof JsonElement v && v.isJsonPrimitive() && v.getAsInt() == 1 ? 1 : 0;
+        if (!with.matches("[0-9a-f]{32}")) return null;
+        return new Playing(id, now - Math.max(-Duo.LEAD_MAX_MS, Math.min(KEEP_MS, ago)), with, role);
     }
 
     private static HttpClient client() {
@@ -370,6 +469,8 @@ public final class Emotes {
     public static void clear() {
         own = null;
         OTHERS.clear();
+        Duo.clear();
+        Reactions.clear();
         cameraBefore = -1;
         pending = null;
         nextPoll = 0;
@@ -407,6 +508,13 @@ public final class Emotes {
     /** Jumping jacks: the first one starts here and each takes this long. */
     static final float JACKS_FIRST = 0.25f;
     static final float JACKS_EACH = 0.675f;
+    /** The high five: the moment the hands meet. */
+    static final float HIGHFIVE_HIT = 1.02f;
+    /** The hug: the squeezes (a heart rises over the two at each). */
+    static final float[] HUG_SQUEEZE = {1.5f, 2.15f, 2.75f};
+    /** The dance for two: beats a second, and the moment of the double high five. */
+    static final float DUO_BEAT = 2f;
+    static final float DUO_FIVE = 3.75f;
 
     /**
      * The robot's poses, one after another: right arm x, z, left arm x, z, head turn, body turn, lean, bend, right leg,
@@ -452,6 +560,9 @@ public final class Emotes {
             case "boxing" -> 1.16f;
             case "jacks" -> 0.56f;
             case "chicken" -> 0.58f;
+            case "highfive" -> HIGHFIVE_HIT;
+            case "hug" -> 1.9f;
+            case "duodance" -> 2.6f;
             default -> length(id) / 1000f * 0.42f;
         };
     }
@@ -552,14 +663,53 @@ public final class Emotes {
      * pose[HOP], pose[SWAY] and pose[TURN]. Nothing is allocated: the game asks for every drawn player every frame.
      */
     public static void pose(String id, float t, float[] pose) {
+        pose(id, t, 0, pose);
+    }
+
+    /**
+     * {@link #pose(String, float, float[])} for one half of an emote: role 0 (who invited a duo emote, and every emote
+     * played alone) or 1 (who accepted). Two players face to face play the high five and the dance for two as each
+     * other's mirror image – the hand raised is the one on the partner's side; in the hug both reach over the same
+     * shoulder of their own (so their arms cross), the one who accepted a moment later.
+     */
+    public static void pose(String id, float t, int role, float[] pose) {
+        float len = length(id) / 1000f;
+        boolean second = role == 1 && duo(id);
+        // the hug: who accepted follows a moment behind (the weight still eases in and out on the shared clock)
+        poseOf(id, second && "hug".equals(id) ? t - 0.08f : t, len, pose);
+        if (pose[WEIGHT] > 0) pose[WEIGHT] = t < 0 || t > len ? 0 : Math.min(smooth(t / 0.22f), smooth((len - t) / 0.3f));
+        if (second && !"hug".equals(id)) mirror(pose);
+    }
+
+    /** The pose as seen in a mirror: left and right swapped, every turn and tilt the other way round. */
+    static void mirror(float[] pose) {
+        for (int k = 0; k < 3; k++) {
+            float r = pose[RIGHT_ARM + k];
+            pose[RIGHT_ARM + k] = pose[LEFT_ARM + k];
+            pose[LEFT_ARM + k] = r;
+            float l = pose[RIGHT_LEG + k];
+            pose[RIGHT_LEG + k] = pose[LEFT_LEG + k];
+            pose[LEFT_LEG + k] = l;
+        }
+        for (int part = HEAD; part <= LEFT_LEG; part += 3) {
+            pose[part + 1] = -pose[part + 1];
+            pose[part + 2] = -pose[part + 2];
+        }
+        pose[LEAN] = -pose[LEAN];
+        pose[SWAY] = -pose[SWAY];
+        pose[TURN] = -pose[TURN];
+    }
+
+    private static void poseOf(String id, float t, float len, float[] pose) {
         Arrays.fill(pose, 0, HEAD + 18, Float.NaN);
         pose[BEND] = 0;
         pose[LEAN] = 0;
         pose[HOP] = 0;
         pose[SWAY] = 0;
         pose[TURN] = 0;
-        float len = length(id) / 1000f;
-        pose[WEIGHT] = t < 0 || t > len ? 0 : Math.min(smooth(t / 0.22f), smooth((len - t) / 0.3f));
+        pose[STEP] = 0;
+        pose[FACE] = 0;
+        pose[WEIGHT] = 1;
         // how deep the knees give (model pixels): the hips sink and the feet slide apart, so they stay on the ground
         float squat = 0;
         switch (id) {
@@ -1070,6 +1220,109 @@ public final class Emotes {
                 pose[HOP] = (0.45f * Math.abs(step) + 2.6f * arc(t, CHICKEN_CROW - 0.18f, CHICKEN_CROW + 0.26f)) * e;
                 squat = 1.3f * low * e;
             }
+            case "highfive" -> {
+                // the high five: a little dip with the hand drawn back low, two quick steps in while it swings up high;
+                // the slap – the body leans into it, the shoulder comes round, a hop; the hand bounces off and is shaken
+                // out, a laugh in the shoulders; then the arm drops and two steps back
+                float hit = HIGHFIVE_HIT;
+                float dip = bump(t, 0, 0.14f, 0.32f);
+                float back = bump(t, 0.02f, 0.2f, 0.42f);
+                float up = snap(t, 0.3f, hit - 0.14f) * (1 - ramp(t, 1.8f, 2.35f));
+                float push = bump(t, hit - 0.14f, hit, hit + 0.18f);
+                float rebound = ring(t, hit, 3.2f, 7);
+                float shake = sin((t - 1.3f) * TAU * 3.6) * bump(t, 1.22f, 1.42f, 1.78f);
+                float laugh = Math.abs(sin((t - 1.1f) * TAU * 3)) * bump(t, 1.1f, 1.35f, 1.95f);
+                float drop = ring(t, 2.3f, 2.2f, 8);
+                float walk = stride(t, 0.16f, 0.78f) - stride(t, 2.2f, 2.92f);
+                pose[STEP] = ramp(t, 0.16f, 0.82f) - ramp(t, 2.2f, 2.95f);
+                arm(pose, RIGHT_ARM, 0.42f * back - 2.42f * up - 0.24f * push + 0.2f * rebound + 0.12f * drop, -0.2f * up, 0.07f + 0.3f * up + 0.1f * shake);
+                arm(pose, LEFT_ARM, 0.18f * up + 0.22f * push - 0.3f * walk * (1 - up), 0, -0.07f - 0.1f * up);
+                pose[HEAD] = -0.3f * up + 0.1f * dip + 0.12f * laugh;
+                pose[HEAD + 1] = 0.05f * shake;
+                pose[HEAD + 2] = -0.08f * up;
+                pose[BODY + 1] = 0.2f * back - 0.26f * push + 0.05f * shake;
+                pose[BEND] = 0.08f * dip + 0.12f * push - 0.05f * up + 0.07f * laugh;
+                pose[LEAN] = 0.07f * up;
+                pose[RIGHT_LEG] = -0.42f * walk;
+                pose[LEFT_LEG] = 0.42f * walk;
+                pose[HOP] = 1.7f * arc(t, hit - 0.12f, hit + 0.3f) + 0.35f * Math.abs(walk) + 0.25f * laugh;
+                squat = 0.6f * dip;
+            }
+            case "hug" -> {
+                // the hug: arms thrown open and up on the toes, steps in; the arms wrap round – the right one over the
+                // partner's shoulder, the left under the arm – the head rests to one side; the two rock from side to
+                // side and squeeze three times, a few pats on the back; then the arms open, drop and two steps back
+                float open = snap(t, 0.04f, 0.42f) * (1 - ramp(t, 0.95f, 1.3f)) + bump(t, 3.0f, 3.2f, 3.5f) * 0.6f;
+                float wrap = snap(t, 0.95f, 1.35f) * (1 - ramp(t, 3.0f, 3.4f));
+                float hold = ramp(t, 1.2f, 1.6f) * (1 - ramp(t, 2.9f, 3.2f));
+                float rock = sin((t - 1.35f) * TAU * 0.62) * hold;
+                float squeeze = 0;
+                for (float at : HUG_SQUEEZE) squeeze += bump(t, at - 0.16f, at, at + 0.3f);
+                float pat = Math.abs(sin((t - 2.4f) * TAU * 2.2)) * bump(t, 2.35f, 2.5f, 2.95f);
+                float walk = stride(t, 0.3f, 1.02f) - stride(t, 3.25f, 3.95f);
+                pose[STEP] = ramp(t, 0.3f, 1.08f) - ramp(t, 3.25f, 3.98f);
+                float rest = 1 - open - wrap;
+                arm(pose, RIGHT_ARM, -0.5f * open - (1.95f + 0.08f * squeeze) * wrap + 0.3f * pat - 0.2f * walk * rest,
+                        -(0.95f + 0.15f * squeeze) * wrap, 0.07f + 1.15f * open + 0.25f * wrap);
+                arm(pose, LEFT_ARM, -0.5f * open - (1.2f + 0.06f * squeeze) * wrap + 0.2f * walk * rest,
+                        (0.95f + 0.15f * squeeze) * wrap, -0.07f - 1.15f * open - 0.18f * wrap);
+                pose[HEAD] = -0.14f * open + 0.14f * wrap;
+                pose[HEAD + 1] = 0.38f * wrap;
+                pose[HEAD + 2] = 0.16f * wrap + 0.04f * rock;
+                pose[BODY + 1] = 0.1f * rock;
+                pose[BEND] = -0.06f * open + (0.1f + 0.04f * squeeze) * wrap;
+                pose[LEAN] = 0.05f * rock;
+                pose[SWAY] = 0.7f * rock;
+                pose[RIGHT_LEG] = -0.4f * walk;
+                pose[LEFT_LEG] = 0.4f * walk;
+                pose[HOP] = 0.45f * open + 0.3f * Math.abs(walk) - 0.35f * squeeze;
+            }
+            case "duodance" -> {
+                // the dance for two, in three bars of four beats, each the partner's mirror image: a groove stepping in,
+                // fists pumping and the hips going side to side; the outer arm waving over the head, then both hands up
+                // into a double high five; a spin with the arms flung out, pointing at each other, two steps back
+                float e = Math.min(ramp(t, 0, 0.3f), ramp(len - t, 0, 0.4f));
+                float b = t * DUO_BEAT;
+                float q = cos(b * PI);
+                float side = Math.signum(q) * (float) Math.pow(Math.abs(q), 0.5);
+                float late = cos((b - 0.25f) * PI);
+                float bounce = Math.abs(sin(b * PI));
+                float bar1 = 1 - ramp(b, 3.7f, 4.3f);
+                float bar2 = ramp(b, 3.7f, 4.3f) * (1 - ramp(b, 7.7f, 8.3f));
+                float bar3 = ramp(b, 7.7f, 8.3f);
+                float five = DUO_FIVE * DUO_BEAT;
+                float reach = ramp(b, 5.9f, 6.6f) * (1 - ramp(b, 7.8f, 8.4f));
+                float clap = bump(b, five - 0.35f, five, five + 0.45f);
+                float wave = (1 - reach) * bar2;
+                float spin = smooth((b - 8.2f) / 1.8f);
+                float flung = bar3 * bump(b, 8.0f, 8.6f, 10.1f);
+                float point = bump(b, 10.0f, 10.4f, 11.5f);
+                float walk = stride(t, 0.1f, 0.85f) - stride(t, 5.05f, 5.75f);
+                pose[STEP] = (0.7f * ramp(t, 0.1f, 0.9f) + 0.3f * reach) * (1 - ramp(t, 5.05f, 5.8f));
+                // the right arm: pumping in front, then waving over the head and up into the double five, flung out, pointing
+                float pump = sin(b * PI);
+                float rx = bar1 * (-0.95f - 0.35f * pump) + wave * -0.25f + reach * (-2.55f - 0.12f * clap) + flung * -0.2f + point * -1.55f;
+                float rz = bar1 * 0.15f + wave * (2.3f + 0.35f * sin(b * PI * 2)) + reach * 0.3f + flung * 1.4f + point * 0.05f;
+                float ry = reach * -0.3f;
+                float lx = bar1 * (-0.95f + 0.35f * pump) + wave * 0.2f + reach * (-2.55f - 0.12f * clap) + flung * -0.2f;
+                float lz = bar1 * -0.15f + wave * -0.45f + reach * -0.3f + flung * -1.4f + point * -0.2f;
+                float ly = wave * 0.5f + reach * 0.3f;
+                arm(pose, RIGHT_ARM, rx * e, ry * e, 0.07f + (rz - 0.07f) * e);
+                arm(pose, LEFT_ARM, lx * e, ly * e, -0.07f + (lz + 0.07f) * e);
+                float hips = (bar1 + bar2 * (1 - reach)) * side;
+                pose[SWAY] = 1.5f * hips * e;
+                pose[LEAN] = (-0.08f * hips + 0.06f * wave) * e;
+                pose[BODY + 1] = (0.2f * bar1 * side - 0.12f * point) * e;
+                pose[HEAD] = (0.12f * bounce - 0.05f - 0.25f * reach) * e;
+                pose[HEAD + 1] = -0.25f * late * (bar1 + bar2) * (1 - reach) * e;
+                pose[HEAD + 2] = 0.08f * late * (bar1 + bar2) * e;
+                pose[BEND] = (0.05f * bounce * bar1 + 0.08f * clap) * e;
+                float free = (bar1 * 0.6f + bar2 * (1 - reach)) * e;
+                pose[RIGHT_LEG] = -0.4f * Math.max(0, side) * bounce * free - 0.4f * walk;
+                pose[LEFT_LEG] = -0.4f * Math.max(0, -side) * bounce * free + 0.4f * walk;
+                pose[HOP] = (0.6f * bounce * (1 - reach) + 1.5f * arc(b, five - 0.6f, five + 0.5f) + 1.2f * arc(b, 8.3f, 9.9f)) * e;
+                pose[TURN] = spin >= 1 ? 0 : TAU * spin;
+            }
             default -> pose[WEIGHT] = 0;
         }
         if (squat > 0) {
@@ -1078,6 +1331,15 @@ public final class Emotes {
             pose[RIGHT_LEG + 2] = (Float.isNaN(pose[RIGHT_LEG + 2]) ? 0 : pose[RIGHT_LEG + 2]) + a;
             pose[LEFT_LEG + 2] = (Float.isNaN(pose[LEFT_LEG + 2]) ? 0 : pose[LEFT_LEG + 2]) - a;
         }
+    }
+
+    /**
+     * Legs walking two steps between `from` and `to` (seconds): -1 … 1, the right leg forward first, then the left;
+     * 0 outside.
+     */
+    private static float stride(float t, float from, float to) {
+        if (t <= from || t >= to) return 0;
+        return sin((t - from) / (to - from) * TAU) * (float) Math.pow(sin((t - from) / (to - from) * PI), 0.4);
     }
 
     private static void arm(float[] pose, int at, float x, float y, float z) {

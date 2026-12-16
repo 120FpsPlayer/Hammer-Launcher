@@ -125,6 +125,18 @@ public interface Game {
         return List.of();
     }
 
+    /**
+     * The players drawn within `radius` blocks (yourself not included), nearest first: their account (32 hex digits, as
+     * {@link #nearbyPlayers}), nickname and where their feet are – for picking whom to invite to a duo emote.
+     */
+    default List<Nearby> playersAround(double radius) {
+        return List.of();
+    }
+
+    /** One of {@link #playersAround}. */
+    record Nearby(String uuid, String name, double x, double y, double z) {
+    }
+
     /** Names of the players on the server's list (Tab); empty outside a server. */
     default List<String> onlinePlayerNames() {
         return List.of();

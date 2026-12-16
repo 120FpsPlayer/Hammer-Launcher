@@ -235,7 +235,7 @@ public final class Friends {
         });
     }
 
-    private static final class SignInException extends Exception {
+    static final class SignInException extends Exception {
         SignInException(String message) {
             super(message);
         }
@@ -250,6 +250,11 @@ public final class Friends {
         if (c == null || c.api.isEmpty()) throw new IllegalStateException("no website");
         if (session.isEmpty() || System.currentTimeMillis() > sessionUntil - 3_600_000L) signIn(c);
         return session;
+    }
+
+    /** The session signed in already, or "" – never waits (the emote poll sends it along when there is one). */
+    static String cachedSession() {
+        return System.currentTimeMillis() < sessionUntil - 3_600_000L ? session : "";
     }
 
     /** The website did not take the session (401): the next {@link #session()} signs in again. */

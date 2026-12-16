@@ -11,6 +11,7 @@ import pl.hammershop.client.module.Setting;
 public final class EmotesModule extends Module {
     private final Setting.Bool camera = bool("camera", true);
     private final Setting.Bool others = bool("others", true);
+    private final Setting.Bool duo = bool("duo", true);
 
     public EmotesModule() {
         super("emotes", "emote", Category.GAMEPLAY, true);
@@ -24,5 +25,10 @@ public final class EmotesModule extends Module {
     /** Show the emotes of other players. */
     public boolean others() {
         return enabled() && others.on();
+    }
+
+    /** „Zaproszenia do emotek w duecie”: invites from other players are shown (off: never). */
+    public boolean duoInvites() {
+        return enabled() && duo.on();
     }
 }
