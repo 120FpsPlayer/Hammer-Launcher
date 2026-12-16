@@ -151,7 +151,7 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
   const steps = [
     onPlus(p) ? `Wrzuć widzom link (w opis filmu, na stream, do bio): ${link} – kod wpisze się sam w okienku zakupu Hammer+` : null,
     onPlus(p) ? `Albo niech wpiszą \`${p.code}\` w okienku zakupu Hammer+ na stronie` : null,
-    onPacks(p) ? `Przy młotkach: Hammer Launcher → Sklep → „Młotki” → pole „Masz kod twórcy?” i kod \`${p.code}\`` : null,
+    onPacks(p) ? `Przy młotkach: Hammer Launcher → Sklep → „Hammer+ i młotki” → pole „Masz kod?” i kod \`${p.code}\`` : null,
     `Po każdym zakupie z Twoim kodem dostaniesz tu krótką wiadomość${p.reward && p.creator?.mc ? ', a młotki są od razu na Twoim koncie (Hammer Launcher → Sklep)' : ''}`,
   ].filter(Boolean);
   c.addTextDisplayComponents(

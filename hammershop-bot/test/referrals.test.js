@@ -140,7 +140,7 @@ async function until(check) {
 const dmsTo = (id) => guild.dms.filter((d) => d.to === id).map((d) => textOf(d.payload));
 
 async function buyPlus(sid, nick) {
-  const res = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', plan: 'p30', nick, requestId: crypto.randomUUID() } });
+  const res = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', consent: true, plan: 'p30', nick, requestId: crypto.randomUUID() } });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   fakes.pay(res.body.url.split('/').pop());
   const verified = await call('POST', '/api/shop/verify', { sid, body: { sessionId: res.body.url.split('/').pop() } });

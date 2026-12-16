@@ -99,7 +99,7 @@ test('sign-in: Discord is slow to add the member and give roles – the visitor 
 
 test('payment: the buyer comes back from Stripe while Discord hangs – the page hears „paid” at once and the code is there', async () => {
   const sid = setCookies(await signIn(BUYER)).find((c) => c.startsWith('hs_sid='));
-  const res = await fetch(`${base}/api/shop/checkout`, { method: 'POST', headers: { cookie: sid, origin: base, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'plus', plan: 'p30', nick: 'Steve', requestId: crypto.randomUUID() }) });
+  const res = await fetch(`${base}/api/shop/checkout`, { method: 'POST', headers: { cookie: sid, origin: base, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'plus', consent: true, plan: 'p30', nick: 'Steve', requestId: crypto.randomUUID() }) });
   const body = await res.json();
   assert.ok(body.url, JSON.stringify(body));
   const session = body.url.split('/').pop();
@@ -120,7 +120,7 @@ test('payment: the buyer comes back from Stripe while Discord hangs – the page
 test('payment: Stripe charged another amount than the order (the buyer paid in their own currency) – the team hears about it, once', async () => {
   const sid = setCookies(await signIn(BUYER)).find((c) => c.startsWith('hs_sid='));
   const buy = async () => {
-    const res = await fetch(`${base}/api/shop/checkout`, { method: 'POST', headers: { cookie: sid, origin: base, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'plus', plan: 'p30', nick: 'Steve', requestId: crypto.randomUUID() }) });
+    const res = await fetch(`${base}/api/shop/checkout`, { method: 'POST', headers: { cookie: sid, origin: base, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'plus', consent: true, plan: 'p30', nick: 'Steve', requestId: crypto.randomUUID() }) });
     const body = await res.json();
     assert.ok(body.url, JSON.stringify(body));
     return { order: body.order, session: body.url.split('/').pop() };

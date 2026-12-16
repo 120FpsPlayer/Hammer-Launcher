@@ -475,7 +475,7 @@ test('„Wyślij testowy e-mail”: the owner sees the real result – sent, no 
 });
 
 async function buyPlus(plan, nick, who = 'buyer') {
-  const res = await call('POST', '/api/shop/checkout', { who, body: { kind: 'plus', plan, nick, requestId: crypto.randomUUID() } });
+  const res = await call('POST', '/api/shop/checkout', { who, body: { kind: 'plus', consent: true, plan, nick, requestId: crypto.randomUUID() } });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   const sessionId = res.body.url.split('/').pop();
   fakes.pay(sessionId);

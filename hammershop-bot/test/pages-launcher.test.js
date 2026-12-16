@@ -119,7 +119,7 @@ async function signIn(user, next = null) {
 }
 
 async function buyPlus(sid, nick, plan) {
-  const res = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', plan, nick, requestId: crypto.randomUUID() } });
+  const res = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', consent: true, plan, nick, requestId: crypto.randomUUID() } });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   fakes.pay(res.body.url.split('/').pop());
   const verified = await call('POST', '/api/shop/verify', { sid, body: { sessionId: res.body.url.split('/').pop() } });
@@ -320,7 +320,7 @@ test('sign-in comes back to the page it started on – only to pages of this sit
   assert.equal(decodeURIComponent(cookieOf(out, 'hs_next').split('=')[1]), '/?download=1');
   assert.equal((await call('GET', '/download', { sid })).location, releases.downloadPath(webStore.currentRelease())); // /updates/_v/<sha>/Hammer-Launcher-Setup-2.11.1.exe
   // Stripe sends the buyer back to the Hammer+ page.
-  const res = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', plan: 'p30', nick: 'Alex', requestId: crypto.randomUUID() } });
+  const res = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', consent: true, plan: 'p30', nick: 'Alex', requestId: crypto.randomUUID() } });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(fakes.state.lastCheckout.get('success_url'), `${base}/hammer-plus?payment=return&session_id={CHECKOUT_SESSION_ID}`);
   assert.equal(fakes.state.lastCheckout.get('cancel_url'), `${base}/hammer-plus?payment=cancelled`);
@@ -357,7 +357,7 @@ test('an expired Hammer+ order is marked and carries no code; the ones that stil
   const again = (await call('GET', '/api/shop/orders', { sid })).body.orders.find((o) => o.id === short);
   assert.deepEqual([again.plus.expired, again.plus.code], [true, null]);
   // An order that is not paid is never "expired" – it has no code to begin with.
-  const pending = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', plan: 'p30', nick: 'Steve', requestId: crypto.randomUUID() } });
+  const pending = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', consent: true, plan: 'p30', nick: 'Steve', requestId: crypto.randomUUID() } });
   const waiting = (await call('GET', '/api/shop/orders', { sid })).body.orders.find((o) => o.id === pending.body.order);
   assert.deepEqual([waiting.status, waiting.plus.expired, waiting.plus.code], ['pending', false, null]);
 });
@@ -475,7 +475,7 @@ test('the real pages in a browser: the menu, old #links, „Twoje kody” withou
       for (const o of webStore.ordersOf(BUYER.id)) if (o.status === 'paid' && o.plus.days === 1 && o.plus.exp * 1000 > Date.now()) expire(o.id, 60);
 
       // Back from Stripe: the payment is checked and the fresh code shows in the success card.
-      const bought = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', plan: 'p30', nick: 'Notch', requestId: crypto.randomUUID() } });
+      const bought = await call('POST', '/api/shop/checkout', { sid, body: { kind: 'plus', consent: true, plan: 'p30', nick: 'Notch', requestId: crypto.randomUUID() } });
       const stripeId = bought.body.url.split('/').pop();
       fakes.pay(stripeId);
       await tab.goto(`${base}/launcher?payment=return&session_id=${stripeId}`); // the address an old payment page would come back to
@@ -543,6 +543,52 @@ test('the real pages in a browser: the menu, old #links, „Twoje kody” withou
       // (the browser itself notes the 429 the form was answered with above – that one is the test's doing)
       assert.deepEqual(problems.filter((p) => !/status of 429/.test(p)), [], `no errors at ${w}`);
       assert.equal(problems.length, 1);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the Hammer+ window in a browser: „Przejdź do płatności” waits for the box „Chcę dostać zakup od razu…” – never ticked in advance', { skip: !pw && 'Playwright is not installed' }, async () => {
+  const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const shots = process.env.HS_SHOTS;
+  try {
+    for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+      const w = viewport.width;
+      const context = await browser.newContext({ viewport });
+      await context.setExtraHTTPHeaders({ 'x-forwarded-for': `10.9.7.${w % 250}` });
+      const tab = await context.newPage();
+      const problems = [];
+      tab.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+      tab.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+      await tab.route((u) => u.hostname === 'checkout.stripe.com', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe</h1>' }));
+      fakes.state.user = BUYER;
+      await tab.goto(`${base}/api/shop/auth/start?next=hammer-plus`);
+      await tab.locator('#plans .plan').first().waitFor();
+      await tab.locator('#plans .plan', { hasText: 'Hammer+ na 30 dni' }).getByRole('button', { name: 'Kup' }).click();
+      await tab.locator('#nick-dialog[open]').waitFor();
+      await tab.locator('#nick').fill('Steve');
+      assert.equal(await tab.locator('#consent').isChecked(), false, 'never ticked in advance');
+      assert.equal(await tab.locator('#nick-pay').isDisabled(), true, 'the pay button waits for the box');
+      assert.match(await tab.locator('.consent-text').textContent(), /Chcę dostać zakup od razu\. Wiem, że to produkt cyfrowy: po jego dostarczeniu tracę prawo odstąpienia od umowy i\s+nie ma zwrotów\./);
+      assert.equal(await tab.locator('.consent-text a').getAttribute('href'), '/regulamin#r8');
+      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      if (shots) await tab.locator('#nick-dialog').screenshot({ path: `${shots}/zgoda-strona-${w}.png` });
+      await tab.locator('#consent').check();
+      assert.equal(await tab.locator('#nick-pay').isDisabled(), false);
+      if (shots) await tab.locator('#nick-dialog').screenshot({ path: `${shots}/zgoda-strona-zaznaczona-${w}.png` });
+      // closed and opened again: asked again
+      await tab.locator('#nick-cancel').click();
+      await tab.locator('#plans .plan', { hasText: 'Hammer+ na 30 dni' }).getByRole('button', { name: 'Kup' }).click();
+      await tab.locator('#nick-dialog[open]').waitFor();
+      assert.deepEqual([await tab.locator('#consent').isChecked(), await tab.locator('#nick-pay').isDisabled()], [false, true]);
+      await tab.locator('#nick').fill('Steve');
+      await tab.locator('#consent').check();
+      await Promise.all([tab.waitForURL(/checkout\.stripe\.com/), tab.locator('#nick-pay').click()]);
+      const order = webStore.orderByStripe(tab.url().split('/').pop());
+      assert.ok(order?.consentAt > 0, 'the order keeps when the box was ticked');
+      assert.deepEqual(problems, [], `no errors at ${w}`);
       await context.close();
     }
   } finally {

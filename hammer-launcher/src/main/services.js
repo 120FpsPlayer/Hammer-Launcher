@@ -137,9 +137,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * → { renewed, restored, status }
    */
   let plusAsked = -Infinity;
-  async function refreshPlus() {
-    if (!plus.configured || now() - plusAsked < 10 * 60_000) return { renewed: false, status: plus.status() };
+  async function refreshPlus({ force = false } = {}) {
+    if (!plus.configured || (!force && now() - plusAsked < 10 * 60_000)) return { renewed: false, status: plus.status() };
     plusAsked = now();
+    if (force) plusLooked.delete(cleanUuid(selectedAccount()?.id ?? '')); // Hammer+ was just paid in the Sklep: the account's own code now
     let renewed = false;
     for (const code of plus.held().slice(0, 5)) {
       const res = await shop.freshPlus(code).catch(() => null);
@@ -298,6 +299,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     },
     emit,
     onChange: () => lookToGames(),
+    // Hammer+ bought in „Hammer+ i młotki” (a plan or an offer): its code comes now, not with the six-hour round
+    onPlus: () => refreshPlus({ force: true }),
     now,
   });
   const busy = new Set(); // instances being prepared
@@ -2448,7 +2451,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
      * Sklep i młotki 🔨 (hammers.js): state() – the last answer of the website for the selected account (null before
      * the first one); refresh({ check }) asks again (check: look at Stripe for a pack just paid); buy(key) →
      * { bought, shop }; claim() → { claimed, shop } (the daily młotki of Hammer+); promo(code) → what a creator / promo
-     * code does to the packs; checkout(pack, code?) opens the payment page.
+     * code does to the packs; checkout(pack | { pack | plan | offer }, code?, consent) opens the payment page (consent:
+     * the ticked box „Chcę dostać zakup od razu…” – required);
+     * subscription(id, 'cancel' | 'resume'); code(text) – „Masz kod?” of „Hammer+ i młotki” → { promo } | { redeemed }.
      */
     hammers: {
       state: () => hammers.state(),
@@ -2456,7 +2461,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       buy: (key) => hammers.buy(key),
       claim: () => hammers.claim(),
       promo: (code) => hammers.promo(code),
-      checkout: (pack, code) => hammers.checkout(pack, code),
+      checkout: (what, code, consent) => hammers.checkout(what, code, consent),
+      subscription: (id, action) => hammers.subscription(id, action),
+      code: (code) => hammers.code(code),
     },
     afterSessions,
     quitWork,

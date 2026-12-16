@@ -132,14 +132,30 @@
  * „Sklep” – młotki 🔨 (src/web/shop.js), all with X-Hammer-Session (the community session says whose wallet it is):
  *   GET  shop             → { shop } – shop = { hammers, plus, daily { amount, available, claimed, resetsIn }, payments,
  *                         packs [{ id, hammers, price, text, bonus }], currency, deal { key, percent, endsIn } | null,
- *                         catalogue [{ key, kind, id, name, price, owned, plus, … }], history [{ at, d, why, text }] }.
- *                         ?check=1: open card payments of the account are asked about at Stripe first.
+ *                         catalogue [{ key, kind, id, name, price, owned, plus, … }], history [{ at, d, why, text }],
+ *                         plans [{ id, name, days, price, text }] (Hammer+ bought here), offers [{ id, name, line, price,
+ *                         text, billing 'once' | 'month', plus, hammers, things [{ key, name }], gives, icon,
+ *                         iconPicture, banner, colors, badge, featured, subscribed? }] (src/web/offers.js),
+ *                         subscriptions [{ id, offer, name, price, text, state 'active' | 'ending' | 'past_due' |
+ *                         'ended', periodEnd, since, payments, gives, plus, hammers }], plusUntil (ms, 0 = forever,
+ *                         null = none) }.
+ *                         ?check=1: open card payments of the account are asked about at Stripe first (and its
+ *                         running subscriptions read back).
  *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki
  *   POST shop/claim       → { claimed, shop } – the daily młotki of an active Hammer+     403 without one, 409 twice a day
- *   POST shop/promo       { code } → { promo { code, label, creator, packs [{ id, price, discount, total, text,
+ *   POST shop/promo       { code, all? } → { promo { code, label, creator, packs [{ id, price, discount, total, text,
  *                         percent? }] } } – what the packs cost with a promo / creator code (each pack with its own
  *                         percent; label: „−10%”, or „−5% do −15%” when they differ)   409: the code does not work here
- *   POST shop/checkout    { pack, requestId, promo? } → { url, order } – Stripe's page for a pack of młotki
+ *                         all: true – the one „Masz kod?” field of „Hammer+ i młotki”: also plans [] and offers [] (the
+ *                         same rows); 404 when it is no promo / creator code at all (the launcher then tries it as an
+ *                         item / gift code)
+ *   POST shop/checkout    { pack | plan | offer, requestId, promo?, consent: true } → { url, order } – Stripe's page for a pack of
+ *                         młotki, a Hammer+ plan (for this account – no Discord needed) or an offer (a monthly one opens
+ *                         a subscription). 400 without consent (the box „Chcę dostać zakup od razu…”, src/web/consent.js)
+ *                         – only a pack from a launcher older than 2.0.1 (User-Agent) goes without it
+ *   POST shop/subscription { id, action: 'cancel' | 'resume' } → { subscription, shop } – the account's own subscription
+ *                         ends with the paid month / renews again
+ *   GET  offers/<16 hex>.png|jpg  an offer's icon or banner (public, immutable)
  *
  * Bearer = a Hammer+ code (src/lib/plus.js) in "Authorization: Bearer HP1.…": its signature and expiry are checked with
  * the configured key, and the account is the Minecraft UUID inside it. Without a key those endpoints answer 503.
@@ -165,6 +181,8 @@ const community = require('./community');
 const launcherSession = require('./launcherSession');
 const codes = require('./codes'); // „Mam kod” – items on a code (capes from a picture, skins, cosmetics, emotes)
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
+const offers = require('./offers'); // „Oferty i subskrypcje” – their icons and banners (the rest goes through shopPay)
+const consent = require('./consent'); // the box „Chcę dostać zakup od razu…” before a payment
 
 const PREFIX = '/api/launcher/';
 const CAPES = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson'];
@@ -735,11 +753,12 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
 }
 
 // ── „Sklep”: młotki 🔨 – the wallet of the account behind the launcher's session (src/web/shop.js) ──
-const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/claim': 'POST', 'shop/promo': 'POST', 'shop/checkout': 'POST' };
+const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/claim': 'POST', 'shop/promo': 'POST', 'shop/checkout': 'POST', 'shop/subscription': 'POST' };
 /**
  * pay: the website's side of card payments (src/web/server.js) – { ready(), currency(), checkout(who, body) → { url,
- * order }, promo(who, code) – the packs' prices with a code, check(mc) – asks Stripe about the account's open payments,
- * bought(who, bought) – a line for the team's log }.
+ * order }, promo(who, code, body) – the prices with a code, check(mc) – asks Stripe about the account's open payments,
+ * bought(who, bought) – a line for the team's log, extra(who) – plans, offers, subscriptions, plusUntil for the shop's
+ * state (src/web/offerpay.js), subscription(who, body) – cancel / resume }.
  */
 async function shopRoute(route, req, res, url, method, { send, fail, limited, plusOf, pay }) {
   if (!Object.hasOwn(SHOP_ROUTES, route)) return fail(res, 404, 'Nie znaleziono');
@@ -747,7 +766,17 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
   const session = launcherSession.verify(req.headers[community.SESSION_HEADER]);
   if (!session) return fail(res, 401, 'Sesja launchera wygasła – zaloguj się ponownie.');
   const who = { mc: session.mc, name: session.name };
-  const answer = (extra = {}) => send(res, 200, { ...extra, shop: shop.stateFor(who, { plus: plusOf(who.mc), currency: pay.currency?.() ?? 'pln', payments: Boolean(pay.ready?.()) }) }, { 'cache-control': 'no-store' });
+  const state = () => {
+    const base = shop.stateFor(who, { plus: plusOf(who.mc), currency: pay.currency?.() ?? 'pln', payments: Boolean(pay.ready?.()) });
+    let more = {};
+    try {
+      more = pay.extra?.(who) ?? {};
+    } catch (err) {
+      console.warn('[launcher] oferty w Sklepie:', err.message); // the wallet still answers
+    }
+    return { ...base, ...more };
+  };
+  const answer = (extra = {}) => send(res, 200, { ...extra, shop: state() }, { 'cache-control': 'no-store' });
   if (route === 'shop') {
     // The launcher after it opened a payment page: has the money arrived? (Stripe's own notice usually says so first.)
     if (url.searchParams.get('check') === '1' && pay.check && !limited(req, 'launcher-shop-check', 20)) await Promise.resolve(pay.check(who.mc)).catch(() => null);
@@ -763,12 +792,22 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
   if (route === 'shop/claim') return answer({ claimed: shop.claim(who, { plus: plusOf(who.mc) }).amount });
   if (route === 'shop/promo') {
     if (limited(req, 'launcher-shop-promo', 20)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
-    const promo = pay.promo ? pay.promo(who, body.code) : shop.promoFor(body.code, who, { currency: pay.currency?.() ?? 'pln' });
+    const promo = pay.promo ? pay.promo(who, body.code, body) : shop.promoFor(body.code, who, { currency: pay.currency?.() ?? 'pln' });
     return send(res, 200, { promo }, { 'cache-control': 'no-store' });
+  }
+  if (route === 'shop/subscription') {
+    if (!pay.subscription) return fail(res, 503, 'Subskrypcje są teraz niedostępne.');
+    if (limited(req, 'launcher-shop-sub', 10)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
+    return answer({ subscription: await pay.subscription(who, body) });
   }
   if (!pay.ready?.() || !pay.checkout) return fail(res, 503, 'Płatności nie są jeszcze uruchomione. Nic nie zostało pobrane.');
   if (limited(req, 'launcher-shop-pay', 8)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
-  return send(res, 200, await pay.checkout(who, body), { 'cache-control': 'no-store' });
+  // The box „Chcę dostać zakup od razu…” (src/web/consent.js): needed for every payment. Only a pack of młotki from a
+  // launcher that names itself older than 2.0.1 in its User-Agent (it has no box) is still opened – without consentAt.
+  const given = body.consent === true;
+  const legacy = !given && !body.plan && !body.offer && consent.olderThanBox(launcherVersion(req.headers['user-agent']));
+  if (!given && !legacy) return fail(res, 400, consent.REFUSED);
+  return send(res, 200, await pay.checkout(who, { ...body, consentAt: given ? Date.now() : null }), { 'cache-control': 'no-store' });
 }
 
 // ── Games running through the launcher right now: session id → { until, home } (PUT playing). Only in memory. ──
@@ -885,6 +924,14 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const file = codes.pictureFile(picture[1]);
     if (!file) return fail(res, 404, 'Nie znaleziono');
     return send(res, 200, fs.readFileSync(file), { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' });
+  }
+  // An offer's icon or banner (src/web/offers.js): public, and a new picture always gets a new address.
+  const offerPicture = /^offers\/([0-9a-f]{16}\.(png|jpg))$/.exec(route);
+  if (offerPicture) {
+    if (method !== 'GET') return fail(res, 405, 'Niedozwolona metoda');
+    const file = offers.pictureFile(offerPicture[1]);
+    if (!file) return fail(res, 404, 'Nie znaleziono');
+    return send(res, 200, fs.readFileSync(file), { 'content-type': offerPicture[2] === 'png' ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' });
   }
   // „Sklep” – młotki (src/web/shop.js): the launcher's session says whose wallet it is.
   if (route === 'shop' || route.startsWith('shop/')) return shopRoute(route, req, res, url, method, { send, fail, limited, plusOf, pay: shopPay ?? {} });

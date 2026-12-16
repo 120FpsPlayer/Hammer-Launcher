@@ -167,7 +167,7 @@ test('młotki given in the panel: one line in the journal (kind „Sklep”), on
 });
 
 test('what the bot does by itself is in the same list: a paid pack of młotki reads „Bot” – and Discord hears about it once', async () => {
-  const opened = ok(await call('POST', '/api/launcher/shop/checkout', { who: null, body: { pack: 'p1000', requestId: crypto.randomUUID() }, headers: sessionOf('Jeb') }));
+  const opened = ok(await call('POST', '/api/launcher/shop/checkout', { who: null, body: { consent: true, pack: 'p1000', requestId: crypto.randomUUID() }, headers: sessionOf('Jeb') }));
   const before = logChannel().messageList.length;
   fakes.pay(opened.url.split('/').pop());
   const shop = ok(await call('GET', '/api/launcher/shop?check=1', { who: null, headers: sessionOf('Jeb') })).shop;

@@ -25,6 +25,22 @@
  * what the code does – { code, label, creator, packs [{ id, price, discount, total, text, note? }] } (only the packs the
  * code works on) – and checkout(pack, code) pays the lower price. A creator's own reward shows in the history as
  * `why: 'creator'`.
+ *
+ * „Hammer+ i młotki” (from 2.0.1 – the website's hammershop-bot/src/web/offerpay.js): the state also carries
+ *
+ *   plans [{ id, name, days (0 = forever), price, text }]                 – Hammer+ for this very account, paid by card
+ *   offers [{ id, name, line, price, text, billing: once | month, plus: { days } | { forever } | { monthly } | null,
+ *             hammers, things [{ key, name }], gives, icon, iconPicture?, banner?, colors [a, b], badge, featured,
+ *             subscribed?, iconImage?, bannerImage? }]                    – the owner's offers (pictures as data URLs)
+ *   subscriptions [{ id, offer, name, price, text, state: active | ending | past_due | ended, periodEnd, since,
+ *                    payments, gives, plus, hammers }]
+ *   plusUntil                                                             – Hammer+ of the account: ms | 0 (forever) | null
+ *
+ * checkout({ pack | plan | offer }, code) opens Stripe for any of them (a monthly offer starts a subscription);
+ * subscription(id, 'cancel' | 'resume') ends it with the paid month or renews it again; code(text) is the one field
+ * „Masz kod?” – a promo / creator code lowers the prices (→ { promo } with packs, plans and offers), anything else is
+ * tried as a code for an item („Mam kod”, codeitems.js → { redeemed }). Hammer+ bought here reaches the launcher by
+ * itself: a refresh that sees plusUntil change asks for the account's code at once (onPlus).
  */
 
 const crypto = require('node:crypto');
@@ -38,8 +54,15 @@ const PACK = /^p\d{1,7}$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
 const KEY = /^(?:(?:cape|wings|halo|hat|pet|trail|emote|sky)\/[a-z0-9_-]{1,32}|item\/[0-9a-f]{10})$/;
 const PICTURE = /^\/api\/launcher\/items\/([0-9a-f]{16})\.png$/;
+const OFFER_PICTURE = /^\/api\/launcher\/offers\/[0-9a-f]{16}\.(png|jpg)$/;
+const PLAN = /^[a-z0-9-]{1,24}$/;
+const OFFER = /^o[0-9a-f]{10}$/;
+const SUB = /^sub_[A-Za-z0-9_]{1,80}$/;
+const COLOR = /^#[0-9a-f]{6}$/;
+const SUB_STATES = ['active', 'ending', 'past_due', 'ended'];
 const MAX_ENTRIES = 400;
 const MAX_PICTURES = 60;
+const MAX_OFFERS = 24;
 const NO_ACCOUNT = 'Zaloguj się kontem Microsoft, żeby wejść do Sklepu.';
 
 const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -89,22 +112,78 @@ function cleanEntry(raw) {
   return entry;
 }
 
+/** A Hammer+ plan of the website's price list – null when it is not usable. */
+function cleanPlan(p) {
+  const price = int(p?.price, 1e8);
+  const days = int(p?.days, 36_500);
+  if (!p || !PLAN.test(p.id ?? '') || !price || days == null) return null;
+  return { id: p.id, name: text(p.name, 40) || (days ? `Hammer+ na ${days} dni` : 'Hammer+ na zawsze'), days, price, text: text(p.text, 24) || (price / 100).toFixed(2) };
+}
+
+/** What an offer gives of Hammer+: { days } | { forever: true } | { monthly: true } | null. */
+function cleanOfferPlus(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.monthly === true) return { monthly: true };
+  if (raw.forever === true) return { forever: true };
+  const days = int(raw.days, 36_500);
+  return days ? { days } : null;
+}
+
+/** One offer of the owner's (/admin → Hammer+ → „Oferty i subskrypcje”) – null when it is not usable. */
+function cleanOffer(o) {
+  const price = int(o?.price, 1e8);
+  if (!o || !OFFER.test(o.id ?? '') || !price || !['once', 'month'].includes(o.billing)) return null;
+  const name = text(o.name, 40);
+  if (!name) return null;
+  const colors = Array.isArray(o.colors) && o.colors.length === 2 && o.colors.every((c) => typeof c === 'string' && COLOR.test(c)) ? [...o.colors] : ['#ff9a3c', '#7c2d12'];
+  const things = (Array.isArray(o.things) ? o.things : [])
+    .slice(0, 6)
+    .map((t) => (t && typeof t.key === 'string' && KEY.test(t.key) ? { key: t.key, name: text(t.name, 60) || t.key } : null))
+    .filter(Boolean);
+  return {
+    id: o.id, name, line: text(o.line, 120), price, text: text(o.text, 24) || (price / 100).toFixed(2), billing: o.billing,
+    plus: cleanOfferPlus(o.plus), hammers: int(o.hammers, 1e7) ?? 0, things, gives: text(o.gives, 240),
+    icon: text(o.icon, 16), iconPicture: typeof o.iconPicture === 'string' && OFFER_PICTURE.test(o.iconPicture) ? o.iconPicture : null,
+    banner: typeof o.banner === 'string' && OFFER_PICTURE.test(o.banner) ? o.banner : null,
+    colors, badge: text(o.badge, 18), featured: o.featured === true, ...(o.subscribed === true && { subscribed: true }),
+  };
+}
+
+/** One subscription of the account – null when it is not usable. */
+function cleanSub(s) {
+  if (!s || !SUB.test(s.id ?? '') || !SUB_STATES.includes(s.state)) return null;
+  return {
+    id: s.id, offer: typeof s.offer === 'string' && OFFER.test(s.offer) ? s.offer : null, name: text(s.name, 40) || 'Subskrypcja', price: int(s.price, 1e8) ?? 0,
+    text: text(s.text, 24), state: s.state, periodEnd: int(s.periodEnd, 1e14) || null, since: int(s.since, 1e14) ?? 0, payments: int(s.payments, 1e4) ?? 0,
+    gives: text(s.gives, 240), plus: s.plus === true, hammers: int(s.hammers, 1e7) ?? 0,
+  };
+}
+
 /** The website's whole answer, cleaned – null when it is not a shop state at all. */
 function cleanState(raw) {
   if (!raw || typeof raw !== 'object' || int(raw.hammers) == null || !Array.isArray(raw.catalogue)) return null;
   const daily = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
   const packs = (Array.isArray(raw.packs) ? raw.packs : [])
     .slice(0, 8)
-    .map((p) => (p && PACK.test(p.id ?? '') && int(p.hammers, 1e7) && int(p.price, 1e8) ? { id: p.id, hammers: p.hammers, price: p.price, text: text(p.text, 24) || `${(p.price / 100).toFixed(2)}`, bonus: int(p.bonus, 900) ?? 0 } : null))
+    .map((p) => (p && PACK.test(p.id ?? '') && int(p.hammers, 1e7) && int(p.price, 1e8) ? { id: p.id, hammers: p.hammers, price: p.price, text: text(p.text, 24) || `${(p.price / 100).toFixed(2)}`, bonus: int(p.bonus, 900) ?? 0, ...(text(p.badge, 24) && { badge: text(p.badge, 24) }) } : null))
     .filter(Boolean);
   const catalogue = raw.catalogue.slice(0, MAX_ENTRIES).map(cleanEntry).filter(Boolean);
   const dealEntry = catalogue.find((e) => e.deal && e.key === raw.deal?.key);
+  // „Hammer+ i młotki” (a website before 2.0.1 sends none of these – the page then shows the packs alone)
+  const plans = (Array.isArray(raw.plans) ? raw.plans : []).slice(0, 8).map(cleanPlan).filter(Boolean);
+  const offers = (Array.isArray(raw.offers) ? raw.offers : []).slice(0, MAX_OFFERS).map(cleanOffer).filter(Boolean);
+  const subscriptions = (Array.isArray(raw.subscriptions) ? raw.subscriptions : []).slice(0, 6).map(cleanSub).filter(Boolean);
+  const plusUntil = raw.plusUntil === 0 ? 0 : int(raw.plusUntil, 1e14) || null;
   return {
     hammers: raw.hammers,
     plus: raw.plus === true,
     daily: { amount: int(daily.amount, 1e5) ?? 0, available: daily.available === true, claimed: daily.claimed === true, resetsIn: int(daily.resetsIn, 2 * 86_400_000) ?? 0 },
     payments: raw.payments === true && packs.length > 0,
     packs,
+    plans,
+    offers,
+    subscriptions,
+    plusUntil,
     currency: /^[a-z]{3}$/.test(raw.currency ?? '') ? raw.currency : 'pln',
     deal: dealEntry ? { key: dealEntry.key, percent: int(raw.deal.percent, 99) ?? 0, endsIn: int(raw.deal.endsIn, 2 * 86_400_000) ?? 0 } : null,
     catalogue,
@@ -125,20 +204,25 @@ function cleanCode(raw) {
 function cleanPromo(raw) {
   const code = cleanCode(raw?.code);
   if (!code || !Array.isArray(raw.packs)) return null;
-  const packs = raw.packs
-    .slice(0, 8)
-    .map((p) => {
-      const price = int(p?.price, 1e8);
-      const total = int(p?.total, 1e8);
-      const discount = int(p?.discount, 1e8);
-      if (!p || !PACK.test(p.id ?? '') || !price || !total || !discount || total >= price || price - discount !== total) return null;
-      // percent: the pack's own discount (a code may give every pack another one) – 1–90, left out for a fixed amount
-      const percent = Number.isInteger(p.percent) && p.percent >= 1 && p.percent <= 90 ? p.percent : null;
-      return { id: p.id, price, discount, total, text: text(p.text, 24) || (total / 100).toFixed(2), ...(percent && { percent }), ...(text(p.note, 160) && { note: text(p.note, 160) }) };
-    })
-    .filter(Boolean);
-  if (!packs.length) return null;
-  return { code, label: text(raw.label, 16), creator: text(raw.creator, 40) || null, packs };
+  const rows = (list, ID_OF, max) =>
+    list
+      .slice(0, max)
+      .map((p) => {
+        const price = int(p?.price, 1e8);
+        const total = int(p?.total, 1e8);
+        const discount = int(p?.discount, 1e8);
+        if (!p || !ID_OF.test(p.id ?? '') || !price || !total || !discount || total >= price || price - discount !== total) return null;
+        // percent: the product's own discount (a code may give every product another one) – 1–90, left out for a fixed amount
+        const percent = Number.isInteger(p.percent) && p.percent >= 1 && p.percent <= 90 ? p.percent : null;
+        return { id: p.id, price, discount, total, text: text(p.text, 24) || (total / 100).toFixed(2), ...(percent && { percent }), ...(text(p.note, 160) && { note: text(p.note, 160) }) };
+      })
+      .filter(Boolean);
+  const packs = rows(raw.packs, PACK, 8);
+  // „Masz kod?” of „Hammer+ i młotki” asks with all: true – the answer then also names the plans and the offers
+  const plans = Array.isArray(raw.plans) ? rows(raw.plans, PLAN, 8) : null;
+  const offers = Array.isArray(raw.offers) ? rows(raw.offers, OFFER, MAX_OFFERS) : null;
+  if (!packs.length && !plans?.length && !offers?.length) return null;
+  return { code, label: text(raw.label, 16), creator: text(raw.creator, 40) || null, packs, ...(plans && { plans }), ...(offers && { offers }) };
 }
 
 /** Is this the page a pack is paid on? Only Stripe's own checkout, over https. */
@@ -151,14 +235,27 @@ function checkoutUrl(url) {
   }
 }
 
+/** What checkout() was asked to pay: a pack id (as before 2.0.1) or { pack } | { plan } | { offer } → [field, id] | null. */
+function payTarget(what) {
+  if (typeof what === 'string') return PACK.test(what) ? ['pack', what] : null;
+  if (!what || typeof what !== 'object') return null;
+  if (typeof what.plan === 'string') return PLAN.test(what.plan) ? ['plan', what.plan] : null;
+  if (typeof what.offer === 'string') return OFFER.test(what.offer) ? ['offer', what.offer] : null;
+  if (typeof what.pack === 'string') return PACK.test(what.pack) ? ['pack', what.pack] : null;
+  return null;
+}
+const NO_CONSENT = 'Zaznacz zgodę na natychmiastowe dostarczenie, żeby przejść do płatności.';
+const NO_SUCH = { pack: 'Nie ma już takiej paczki – odśwież Sklep.', plan: 'Nie ma już takiego planu Hammer+ – odśwież Sklep.', offer: 'Tej oferty nie ma już w Sklepie – odśwież Sklep.' };
+
 /**
  * call(method, pathname, json): one call with the community session (social.js) – throws the website's own Polish
  * refusal. account(): the selected account { id, name } | null. codeItems: codeitems.js (what was bought is held like
- * an item on a code). pictureOf(pathname): the PNG bytes of an item's picture (shopapi.itemPicture). openUrl(url):
- * the system browser. emit(channel, payload): to the window ('hammers:update'). onChange(): a purchase changed what
- * the account holds (the running game's file is written again).
+ * an item on a code). pictureOf(pathname): the bytes of an item's or an offer's picture (shopapi.itemPicture).
+ * openUrl(url): the system browser. emit(channel, payload): to the window ('hammers:update'). onChange(): a purchase
+ * changed what the account holds (the running game's file is written again). onPlus(): the account's Hammer+ changed
+ * on the website (a plan or an offer was paid) – the launcher asks for its code now.
  */
-function createHammers({ call, account, codeItems = null, pictureOf = async () => null, openUrl = async () => {}, emit = () => {}, onChange = () => {}, now = () => Date.now() }) {
+function createHammers({ call, account, codeItems = null, pictureOf = async () => null, openUrl = async () => {}, emit = () => {}, onChange = () => {}, onPlus = () => {}, now = () => Date.now() }) {
   const known = new Map(); // account id → the last state
   const pictures = new Map(); // picture path → data URL
 
@@ -182,6 +279,22 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
       }),
     );
     for (const e of state.catalogue) if (e.picture && pictures.has(e.picture)) e.image = pictures.get(e.picture);
+    // the offers' icons and banners (PNG or JPEG – an offer has two at most)
+    const offerPics = [...new Set(state.offers.flatMap((o) => [o.iconPicture, o.banner]).filter((p) => p && !pictures.has(p)))].slice(0, MAX_OFFERS * 2);
+    await Promise.all(
+      offerPics.map(async (path) => {
+        try {
+          const bytes = await pictureOf(path);
+          if (bytes?.length) pictures.set(path, `data:image/${path.endsWith('.jpg') ? 'jpeg' : 'png'};base64,${Buffer.from(bytes).toString('base64')}`);
+        } catch {
+          // the offer is shown with its colours and its emoji
+        }
+      }),
+    );
+    for (const o of state.offers) {
+      if (o.iconPicture && pictures.has(o.iconPicture)) o.iconImage = pictures.get(o.iconPicture);
+      if (o.banner && pictures.has(o.banner)) o.bannerImage = pictures.get(o.banner);
+    }
     return state;
   }
 
@@ -201,11 +314,27 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     return (a?.id && known.get(a.id)) || null;
   }
 
-  /** Asks the website. check: also look at Stripe for a pack that was just paid. */
+  /**
+   * Asks the website. check: also look at Stripe for a pack, a plan or an offer that was just paid – when the
+   * account's Hammer+ moved, the launcher picks up its code at once (onPlus), and what the account holds is asked again.
+   */
   async function refresh({ check = false } = {}) {
     const a = who();
+    const before = known.get(a.id) ?? null;
     const res = await call('GET', check ? '/shop?check=1' : '/shop');
-    return keep(a, res?.shop);
+    const st = await keep(a, res?.shop);
+    if (before && check) {
+      if (st.plusUntil !== null && st.plusUntil !== before.plusUntil) {
+        try {
+          await onPlus();
+        } catch {
+          // the next refresh of Hammer+ (every six hours, the Hammer+ page) picks it up
+        }
+      }
+      const owned = (x) => x.catalogue.filter((e) => e.owned).length;
+      if (owned(st) > owned(before)) await holdingsChanged();
+    }
+    return st;
   }
 
   /** What the account holds changed (a purchase): the items again, then the running game hears it. Never throws. */
@@ -251,20 +380,68 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     return clean;
   }
 
-  /** Opens the payment page of a pack in the system browser → { order, opened }. code: a creator / promo code. */
-  async function checkout(pack, codeRaw = '') {
+  /**
+   * Opens the payment page in the system browser → { order, opened }. what: a pack id, or { pack } | { plan } |
+   * { offer } (a monthly offer starts a subscription). code: a creator / promo code. consent: the player ticked
+   * „Chcę dostać zakup od razu…” (a digital product – no withdrawal once delivered, regulamin §8); without it nothing
+   * is asked – the website refuses such a payment too (hammershop-bot/src/web/consent.js).
+   */
+  async function checkout(what, codeRaw = '', consent = false) {
     who();
-    if (typeof pack !== 'string' || !PACK.test(pack)) throw new Error('Nie ma już takiej paczki – odśwież Sklep.');
+    if (consent !== true) throw new Error(NO_CONSENT);
+    const target = payTarget(what);
+    if (!target) throw new Error(NO_SUCH[what && typeof what === 'object' ? (typeof what.plan === 'string' ? 'plan' : typeof what.offer === 'string' ? 'offer' : 'pack') : 'pack']);
     const code = cleanCode(codeRaw);
     if (codeRaw && !code) throw new Error('Wpisz kod – od 4 do 24 znaków: litery, cyfry, „-” i „_”.');
-    const res = await call('POST', '/shop/checkout', { pack, requestId: crypto.randomUUID(), ...(code && { promo: code }) });
+    const res = await call('POST', '/shop/checkout', { [target[0]]: target[1], requestId: crypto.randomUUID(), ...(code && { promo: code }), consent: true });
     const url = checkoutUrl(res?.url);
     if (!url) throw new Error('Nie udało się otworzyć płatności – spróbuj za chwilę.');
     await openUrl(url);
     return { order: text(res.order, 40), opened: true };
   }
 
-  return { state, refresh, buy, claim, promo, checkout };
+  /** A subscription of the account: 'cancel' (it runs to the end of the paid month) or 'resume' → { subscription, shop }. */
+  async function subscription(id, action) {
+    const a = who();
+    if (typeof id !== 'string' || !SUB.test(id)) throw new Error('Nie ma takiej subskrypcji – odśwież Sklep.');
+    if (action !== 'cancel' && action !== 'resume') throw new Error('Co zrobić z subskrypcją: anulować albo wznowić.');
+    const res = await call('POST', '/shop/subscription', { id, action });
+    const shop = await keep(a, res?.shop);
+    return { subscription: cleanSub(res?.subscription) ?? shop.subscriptions.find((x) => x.id === id) ?? null, shop };
+  }
+
+  /**
+   * „Masz kod?” – the one field of „Hammer+ i młotki”: a promo / creator code → { promo } (what it takes off the packs,
+   * the plans and the offers); a code the website does not know as one (404) is tried as a code for an item, as „Mam
+   * kod” on the Skórka page does it → { redeemed } (codeitems.redeem's own answer). The website's refusals are thrown.
+   */
+  async function code(codeRaw) {
+    const a = who();
+    const raw = typeof codeRaw === 'string' ? codeRaw.trim() : '';
+    // a promo / creator code has the shape of one; anything else can only be a code for an item (codeitems says if not)
+    const typed = cleanCode(raw);
+    if (!raw || raw.length > 64 || (!typed && !codeItems?.redeem)) throw new Error('Wpisz kod – od 4 do 24 znaków: litery, cyfry, „-” i „_”.');
+    let res;
+    try {
+      if (!typed) throw Object.assign(new Error('not a promo code'), { status: 404 });
+      res = await call('POST', '/shop/promo', { code: typed, all: true });
+    } catch (err) {
+      if (err?.status !== 404 || !codeItems?.redeem) throw err;
+      const redeemed = await codeItems.redeem(typed || raw);
+      try {
+        onChange(); // a cape, a cosmetic, an emote: the running game hears it
+      } catch {
+        // the next start writes the game's file anyway
+      }
+      const shop = await refresh().catch(() => known.get(a.id) ?? null); // (a code may also have given młotki)
+      return { redeemed, shop };
+    }
+    const promo = cleanPromo(res?.promo);
+    if (!promo) throw new Error('Sklep odpowiedział inaczej, niż powinien – spróbuj za chwilę.');
+    return { promo };
+  }
+
+  return { state, refresh, buy, claim, promo, checkout, subscription, code };
 }
 
-module.exports = { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl, KINDS };
+module.exports = { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl, cleanOffer, cleanPlan, cleanSub, payTarget, KINDS };

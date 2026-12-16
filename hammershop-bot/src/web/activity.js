@@ -26,6 +26,8 @@ const AREAS = [
   [/^🔔/, 'alert'],
   [/^🎄/, 'season'],
   [/^🚀|^📦/, 'releases'],
+  // „Oferty i subskrypcje” (src/web/offersadmin.js, src/web/offerpay.js) – before 🔁 (the bot) and 🎁 (the codes)
+  [/^🎁 (?:Nowa oferta|Oferta)|^🗑️ Usunięto ofertę|^🔁 (?:Nowa subskrypcja|Subskrypcja)|^🔕 Subskrypcja|^⚠️ (?:Płatność za subskrypcję|Subskrypcja)/, 'offers'],
   [/^🔨 (?:Paczki młotków|Paczka \*\*|Sklep launchera|\*\*[^*]*młotk|Zabrano)/, 'shop'],
   [/^🔨|^💎/, 'plus'],
   [/^📢|^🗑️ Usunięto ogłoszenie/, 'announcements'],
@@ -59,6 +61,7 @@ const LOOKS = {
   releases: ['📦', 'Wersje launchera', 'wersje'],
   shop: ['🔨', 'Sklep i młotki', 'sklep'],
   plus: ['💎', 'Hammer+', 'plus'],
+  offers: ['🎁', 'Oferty i subskrypcje', 'plus'],
   announcements: ['📢', 'Ogłoszenia', 'ogloszenia'],
   messages: ['✉️', 'Wiadomości', 'wiadomosci'],
   partners: ['🤝', 'Partnerstwa', 'partnerstwa'],

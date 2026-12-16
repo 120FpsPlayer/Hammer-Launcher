@@ -20,6 +20,7 @@
  *   GET  <base>/items    (X-Minecraft-Token)  → { items, unlocked }   Przedmioty na kod (codeitems.js)
  *   POST <base>/items/redeem (X-Minecraft-Token) { code } → { item, already, items, unlocked }   „Mam kod” on the Skórka page
  *   GET  /api/launcher/items/<key>.png        the picture of a cape or a skin on a code
+ *   GET  /api/launcher/offers/<key>.png|jpg   the icon or the banner of an offer („Hammer+ i młotki”)
  *
  * and the community (social.js) – a session for a Minecraft account, then that session in X-Hammer-Session:
  *
@@ -169,15 +170,19 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
     return body;
   }
 
-  /** The picture of an item on a code (a cape or a skin): its PNG bytes – null when it cannot be fetched. */
+  /**
+   * The picture of an item on a code (a cape or a skin – PNG) or of an offer in „Hammer+ i młotki” (its icon or banner
+   * – PNG or JPEG, a banner up to 1.5 MB): its bytes – null when it cannot be fetched.
+   */
   async function itemPicture(pathname) {
     const root = base();
-    if (!root || !/^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/.test(String(pathname))) return null;
+    const item = /^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/.test(String(pathname));
+    if (!root || (!item && !/^\/api\/launcher\/offers\/[0-9a-f]{16}\.(?:png|jpg)$/.test(String(pathname)))) return null;
     try {
       const res = await fetchFn(root.replace(/\/api\/launcher$/, '') + pathname, { headers: { 'user-agent': agent }, signal: AbortSignal.timeout(timeoutMs) });
       if (res.status !== 200) return null;
       const bytes = Buffer.from(await res.arrayBuffer());
-      return bytes.length && bytes.length <= 512 * 1024 ? bytes : null;
+      return bytes.length && bytes.length <= (item ? 512 : 1536) * 1024 ? bytes : null;
     } catch {
       return null;
     }

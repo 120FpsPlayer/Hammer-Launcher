@@ -5,7 +5,7 @@
 const http = require('node:http');
 
 function startFakes() {
-  const state = { sessions: new Map(), created: 0, user: { id: '111222333444555666', username: 'tester', global_name: 'Tester', avatar: null }, lastCheckout: null };
+  const state = { sessions: new Map(), created: 0, user: { id: '111222333444555666', username: 'tester', global_name: 'Tester', avatar: null }, lastCheckout: null, subs: new Map(), invoices: [], calls: [] };
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (c) => (body += c));
@@ -37,7 +37,12 @@ function startFakes() {
         let amount = 0;
         for (let i = 0; p.has(`line_items[${i}][quantity]`); i++) amount += Number(p.get(`line_items[${i}][quantity]`)) * Number(p.get(`line_items[${i}][price_data][unit_amount]`));
         const id = `cs_test_${state.created}`;
-        const s = { id, key, url: `https://checkout.stripe.com/c/pay/${id}`, status: 'open', payment_status: 'unpaid', amount_total: amount, currency: p.get('line_items[0][price_data][currency]'), metadata: { order_id: p.get('metadata[order_id]'), user_id: p.get('metadata[user_id]'), kind: p.get('metadata[kind]') } };
+        const metadata = {};
+        for (const [k, v] of p) {
+          const mk = /^metadata\[(.+)\]$/.exec(k);
+          if (mk) metadata[mk[1]] = v;
+        }
+        const s = { id, key, url: `https://checkout.stripe.com/c/pay/${id}`, mode: p.get('mode') ?? 'payment', status: 'open', payment_status: 'unpaid', amount_total: amount, currency: p.get('line_items[0][price_data][currency]'), metadata };
         state.sessions.set(id, s);
         return json(200, s);
       }
@@ -45,6 +50,26 @@ function startFakes() {
       if (m && req.method === 'GET') {
         const s = state.sessions.get(decodeURIComponent(m[1]));
         return s ? json(200, s) : json(404, { error: { message: 'No such session' } });
+      }
+      // ── Subscriptions and their invoices (an offer paid every month) ──
+      const sm = url.pathname.match(/^\/stripe\/v1\/subscriptions\/(.+)$/);
+      if (sm) {
+        state.calls.push(`${req.method} subscriptions`);
+        const sub = state.subs.get(decodeURIComponent(sm[1]));
+        if (!sub) return json(404, { error: { message: 'No such subscription' } });
+        if (req.method === 'POST') {
+          const p = new URLSearchParams(body);
+          if (p.has('cancel_at_period_end')) sub.cancel_at_period_end = p.get('cancel_at_period_end') === 'true';
+        }
+        if (req.method === 'DELETE') Object.assign(sub, { status: 'canceled', canceled_at: Math.floor(Date.now() / 1000), ended_at: Math.floor(Date.now() / 1000) });
+        return json(200, sub);
+      }
+      if (url.pathname === '/stripe/v1/invoices' && req.method === 'GET') {
+        state.calls.push('GET invoices');
+        const subId = url.searchParams.get('subscription');
+        const status = url.searchParams.get('status');
+        const list = state.invoices.filter((i) => i.parent.subscription_details.subscription === subId && (!status || i.status === status)).reverse(); // newest first, as Stripe lists them
+        return json(200, { data: list.slice(0, Number(url.searchParams.get('limit')) || 10) });
       }
       if (url.pathname === '/webhook' && req.method === 'POST') {
         state.notices = [...(state.notices ?? []), JSON.parse(body)];
@@ -57,8 +82,41 @@ function startFakes() {
   return new Promise((resolve) =>
     server.listen(0, '127.0.0.1', () => {
       const base = `http://127.0.0.1:${server.address().port}`;
-      // pay(id, extra): extra – more of the session as Stripe has it once paid, e.g. { customer_details: { email } }
-      resolve({ server, base, state, pay: (id, extra = {}) => Object.assign(state.sessions.get(id), { status: 'complete', payment_status: 'paid' }, extra) });
+      const DAY = 86_400;
+      // A subscription's invoice in the newer API shape (parent.subscription_details), paid or not.
+      const invoice = (sub, { paid = true, start, end }) => {
+        const inv = {
+          id: `in_test_${state.invoices.length + 1}`, object: 'invoice', status: paid ? 'paid' : 'open', amount_paid: paid ? sub.amount : 0, amount_due: sub.amount, currency: sub.currency, created: start,
+          parent: { type: 'subscription_details', subscription_details: { subscription: sub.id, metadata: sub.metadata } },
+          lines: { data: [{ period: { start, end } }] },
+        };
+        state.invoices.push(inv);
+        return inv;
+      };
+      // pay(id, extra): extra – more of the session as Stripe has it once paid, e.g. { customer_details: { email } }. A
+      // subscription's page (mode: subscription) also starts the subscription and its first paid invoice.
+      const pay = (id, extra = {}) => {
+        const s = state.sessions.get(id);
+        if (s.mode === 'subscription' && !s.subscription) {
+          const now = Math.floor(Date.now() / 1000);
+          const sub = { id: `sub_test_${state.subs.size + 1}`, object: 'subscription', status: 'active', cancel_at_period_end: false, metadata: s.metadata, amount: s.amount_total, currency: s.currency, items: { data: [{ current_period_start: now, current_period_end: now + 30 * DAY }] } };
+          state.subs.set(sub.id, sub);
+          const inv = invoice(sub, { start: now, end: now + 30 * DAY });
+          Object.assign(s, { subscription: sub.id, invoice: inv.id });
+        }
+        return Object.assign(s, { status: 'complete', payment_status: 'paid' }, extra);
+      };
+      // renew(subId, { paid }): the next month – a new invoice (paid, or open after a failed card) and the period moves on.
+      const renew = (subId, { paid = true } = {}) => {
+        const sub = state.subs.get(subId);
+        const item = sub.items.data[0];
+        const start = item.current_period_end;
+        const inv = invoice(sub, { paid, start, end: start + 30 * DAY });
+        if (paid) Object.assign(item, { current_period_start: start, current_period_end: start + 30 * DAY });
+        sub.status = paid ? 'active' : 'past_due';
+        return inv;
+      };
+      resolve({ server, base, state, pay, renew });
     }),
   );
 }

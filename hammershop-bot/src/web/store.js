@@ -26,6 +26,8 @@
  * releases          = { current (version | null), list [{ version, file, size, sha512, blockmap, signature, notes,
  *                       minVersion, at, by, downloads }] } – the installers themselves are files in data/releases/
  * plusPlans[]       = { id, name, days (0 = forever), price (smallest currency unit) } – Hammer+ as sold on the website
+ * offers            = { list, subs, credited } – „Oferty i subskrypcje” (src/web/offers.js); orders of an offer have
+ *                       kind 'offer' and offer { id, name, monthly, gives, mc, nick }
  * stats             = { downloads { 'YYYY-MM-DD': n }, launches { 'YYYY-MM-DD': { total, unique, versions { v: n } } } }
  *                       – total: how often launchers asked for news, unique: how many different launchers (addresses)
  *                       were seen that day, versions: which version each of them ran. No addresses, no accounts: only
@@ -120,6 +122,7 @@ function load() {
     if (raw.status && typeof raw.status === 'object') state.status = raw.status; // „Status usług” – see its block below
     if (raw.codes && typeof raw.codes === 'object') state.codes = raw.codes; // „Kody” – promo codes and items on a code (src/web/codes.js)
     if (raw.shop && typeof raw.shop === 'object') state.shop = raw.shop; // „Sklep” – młotki, the wallets and the price list (src/web/shop.js)
+    if (raw.offers && typeof raw.offers === 'object') state.offers = raw.offers; // „Oferty i subskrypcje” – offers for real money (src/web/offers.js)
     if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
     if (raw.premiere && typeof raw.premiere === 'object') state.premiere = raw.premiere; // „Premiera” – see getPremiere
     if (raw.community && typeof raw.community === 'object') state.community = raw.community; // the launcher's community – see its block below
@@ -244,8 +247,12 @@ function endSession(token) {
 // ── Orders ──
 const orderId = () => `HS-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
 
-function createOrder({ userId, kind, items, amount, currency, requestId, plus = null, promo = null, hammers = null }) {
-  const order = { id: orderId(), userId, kind, items, amount, currency, status: 'pending', stripe_id: null, requestId, created: Math.floor(Date.now() / 1000), paidAt: null, ...(plus && { plus }), ...(promo && { promo }), ...(hammers && { hammers }) };
+/**
+ * consentAt: when the buyer ticked „Chcę dostać zakup od razu…” (ms – src/web/consent.js); left out for an order
+ * without that box (the HammerShop basket, a pack from a launcher older than 2.0.1).
+ */
+function createOrder({ userId, kind, items, amount, currency, requestId, plus = null, promo = null, hammers = null, offer = null, consentAt = null }) {
+  const order = { id: orderId(), userId, kind, items, amount, currency, status: 'pending', stripe_id: null, requestId, created: Math.floor(Date.now() / 1000), paidAt: null, ...(plus && { plus }), ...(promo && { promo }), ...(hammers && { hammers }), ...(offer && { offer }), ...(Number.isInteger(consentAt) && consentAt > 0 && { consentAt }) };
   state.orders[order.id] = order;
   save();
   return order;
@@ -943,6 +950,14 @@ Object.assign(module.exports, { codes, saveCodes: () => save() });
  */
 const shop = (create = false) => state.shop ?? (create ? (state.shop = { wallets: {} }) : { wallets: {} });
 Object.assign(module.exports, { shop, saveShop: () => save(), saveShopLater: () => saveLater() });
+
+// ── „Oferty i subskrypcje”: offers for real money and the subscriptions they started – the rules live in src/web/offers.js ──
+/*
+ * offers = { list [offer], subs { <Stripe subscription id>: sub }, credited { <invoice / order id>: at } } – the key is
+ * there once the owner made an offer: reading never adds it (create). „Start od zera” keeps it: players pay for these.
+ */
+const offers = (create = false) => state.offers ?? (create ? (state.offers = { list: [], subs: {}, credited: {} }) : { list: [], subs: {}, credited: {} });
+Object.assign(module.exports, { offers, saveOffers: () => save() });
 /** Has web.json been read by this process? The bot's own features (a giveaway's młotki) ask before touching a wallet. */
 Object.assign(module.exports, { isLoaded: () => loaded });
 Object.assign(module.exports, { getPremiere, setPremiere });

@@ -262,6 +262,77 @@
         <div class="stack" id="plans-rows"></div>
         <div class="row"><button class="btn" type="button" id="plan-add">Dodaj plan</button><button class="btn primary" type="submit" id="plans-save">Zapisz cennik</button><span class="muted small" id="plans-note"></span></div>
       </form>
+      <!--launcher-->
+      <!-- Paczki młotków, oferty i subskrypcje: everything sold for real money in one tab (web/public/assets/admin-offers.js) -->
+      <form class="card fields money-card" id="shop-packs-form">
+        <div><h2>Paczki młotków 🔨 (Stripe)</h2><p class="muted small">Co gracz kupuje kartą w launcherze (Sklep → „Hammer+ i młotki”). Każdy wiersz: ile młotków, cena w złotych i – jeśli chcesz – znaczek na paczce (np. „Najczęściej wybierana”). <b>100 🔨 ≈ 1 zł</b>. Wszystkie rzeczy kupione pojedynczo powinny kosztować dużo więcej niż Hammer+ na zawsze. Pusta lista = paczki standardowe (1000 / 2500 / 5000).</p></div>
+        <p class="notice warn small" id="packs-owner" hidden>Paczki zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak są ustawione.</p>
+        <div class="stack" id="shop-packs"></div>
+        <div class="row"><button class="btn" type="button" id="shop-pack-add">Dodaj paczkę</button><button class="btn primary" type="submit">Zapisz paczki</button><span class="muted small" id="shop-packs-note"></span></div>
+      </form>
+      <div class="card money-card" id="offers-card">
+        <div class="row"><h2>Oferty i subskrypcje</h2><button class="btn gold right" type="button" id="offer-new">Nowa oferta</button></div>
+        <p class="muted small">Twoje oferty za prawdziwe pieniądze: Hammer+, młotki i rzeczy ze Sklepu w jednym pakiecie – <b>jednorazowo</b> albo jako <b>subskrypcja co miesiąc</b> (gracz anuluje ją w launcherze, działa wtedy do końca opłaconego miesiąca). Oferty „na banerze” są w dużym banerze na górze Sklepu, wszystkie – w zakładce „Hammer+ i młotki”. Kody rabatowe działają na nie, gdy zaznaczysz to w zakładce Kody.</p>
+        <p class="notice warn small" id="offers-owner" hidden>Oferty dodaje i zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak są ustawione.</p>
+        <p class="notice warn small" id="offers-setup" hidden></p>
+        <form class="offer-form fields" id="offer-form" novalidate hidden>
+          <div class="offer-edit">
+            <div class="offer-fields">
+              <h3 id="offer-form-title">Nowa oferta</h3>
+              <div class="fields two">
+                <label>Nazwa<input type="text" id="offer-name" maxlength="40" placeholder="np. Pakiet startowy" autocomplete="off"></label>
+                <label>Znaczek (opcjonalnie)<input type="text" id="offer-badge" maxlength="18" placeholder="np. Nowość, −20%" autocomplete="off"></label>
+              </div>
+              <label>Krótki opis<input type="text" id="offer-line" maxlength="90" placeholder="np. Hammer+ na miesiąc i 1000 młotków na start" autocomplete="off"></label>
+              <fieldset><legend>Płatność</legend><div class="ann-chips">
+                <label class="ann-kind kind-discord"><input type="radio" name="offer-billing" value="once" checked><i class="ann-dot"></i>Jednorazowa</label>
+                <label class="ann-kind kind-both"><input type="radio" name="offer-billing" value="month"><i class="ann-dot"></i>Subskrypcja co miesiąc</label>
+              </div></fieldset>
+              <div class="fields two">
+                <label><span id="offer-price-label">Cena (zł)</span><input type="number" id="offer-price" min="1" step="0.01" placeholder="np. 19.99" inputmode="decimal"><span class="hint" id="offer-price-hint"></span></label>
+                <label>Kolejność<input type="number" id="offer-order" min="0" max="999" step="1" placeholder="0 = pierwsza"><span class="hint">Mniejsza liczba – wyżej w launcherze.</span></label>
+              </div>
+              <div class="fields two">
+                <label>Hammer+<select id="offer-plus"><option value="none">Bez Hammer+</option><option value="days">Na kilka dni</option><option value="forever">Na zawsze</option><option value="month">Na każdy opłacony miesiąc</option></select></label>
+                <label id="offer-days-row">Ile dni Hammer+<input type="number" id="offer-days" min="1" max="3650" step="1" placeholder="np. 30"></label>
+              </div>
+              <label>Młotki 🔨 <span class="muted small" id="offer-hammers-when">(od razu)</span><input type="number" id="offer-hammers" min="0" max="100000" step="1" placeholder="0 = bez młotków"></label>
+              <div class="offer-things">
+                <span class="pf-label">Rzeczy ze Sklepu (na zawsze, najwyżej <span id="offer-things-max">6</span>)</span>
+                <div class="offer-things-chosen" id="offer-things-chosen"></div>
+                <div class="code-row"><select id="offer-thing-pick" aria-label="Rzecz ze Sklepu"></select><button class="btn small" type="button" id="offer-thing-add">Dodaj</button></div>
+              </div>
+              <div class="fields two offer-look">
+                <label>Ikona (emoji)<input type="text" id="offer-icon" maxlength="8" placeholder="np. 🎁" autocomplete="off"></label>
+                <label>Ikona z obrazka (PNG, kwadrat)<div class="code-row"><input type="file" id="offer-icon-file" accept="image/png,image/jpeg,image/webp"><button class="btn small" type="button" id="offer-icon-clear">Bez obrazka</button></div></label>
+              </div>
+              <div class="fields two offer-look">
+                <label>Baner – obrazek (szeroki, np. 1200×400)<div class="code-row"><input type="file" id="offer-banner-file" accept="image/png,image/jpeg,image/webp"><button class="btn small" type="button" id="offer-banner-clear">Bez obrazka</button></div></label>
+                <label>Baner – kolory (gdy nie ma obrazka)<div class="code-row offer-colors"><input type="color" id="offer-color-a" value="#ff9a3c" aria-label="Kolor 1"><input type="color" id="offer-color-b" value="#7c2d12" aria-label="Kolor 2"></div></label>
+              </div>
+              <div class="row offer-flags">
+                <label class="check"><input type="checkbox" id="offer-active" checked> W sprzedaży</label>
+                <label class="check"><input type="checkbox" id="offer-featured"> Na banerze na górze Sklepu</label>
+              </div>
+            </div>
+            <div class="offer-preview-box">
+              <span class="pf-label">Tak zobaczą to gracze</span>
+              <div class="offer-preview" id="offer-preview"></div>
+              <p class="muted small" id="offer-gives"></p>
+            </div>
+          </div>
+          <p class="notice bad small" id="offer-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="offer-save">Dodaj ofertę</button><button class="btn" type="button" id="offer-cancel">Anuluj</button></div>
+        </form>
+        <div class="offer-list" id="offer-list"></div>
+      </div>
+      <div class="card money-card" id="subs-card">
+        <h2>Subskrypcje</h2>
+        <p class="muted small">Kto ma subskrypcję i do kiedy. „Anuluj” – działa do końca opłaconego miesiąca i więcej nie pobiera. „Zakończ teraz” – kończy od razu (bez zwrotu – zwrot zrobisz w panelu Stripe). Każdy opłacony miesiąc bot dopisuje sam, raz na fakturę.</p>
+        <div class="stats" id="subs-stats"></div>
+        <div class="table-wrap"><table><thead><tr><th>Konto</th><th>Oferta</th><th>Cena</th><th>Stan</th><th>Do</th><th>Miesiące</th><th></th></tr></thead><tbody id="subs-list"></tbody></table></div>
+      </div>
+      <!--/launcher-->
       <div class="card"><h2>Ostatnio wystawione</h2><div class="table-wrap"><table><thead><tr><th>Nick</th><th>Ważny</th><th>Skąd</th><th>Kiedy</th></tr></thead><tbody id="grants-list"></tbody></table></div></div>
       <div class="card"><h2>Zaproś znajomego</h2><p class="muted small">Program poleceń na stronie launchera: polecający dostaje +1 dzień Hammer+ za każdego znajomego, który pobierze launcher z jego linku i zaloguje się w nim swoim kontem Minecraft (każdy znajomy i każde konto Minecraft liczy się raz).</p><div class="stats" id="ref-totals"></div><div class="table-wrap"><table><thead><tr><th>Kto</th><th>Poleconych</th><th>Pobrało</th><th>Zalogowało się</th><th>Dni zdobyte</th><th>Do odebrania</th></tr></thead><tbody id="ref-top"></tbody></table></div></div>
     </section>
@@ -271,7 +342,7 @@
     <section class="tab" id="tab-kody" role="tabpanel" hidden>
       <div class="grid-2 wide-left">
         <form class="card fields" id="promo-form" novalidate>
-          <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+ kupowany na stronie i na paczki młotków 🔨 kupowane w launcherze. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” (Hammer+) albo w launcherze: Sklep → „Młotki” – i od razu widzi, ile zapłaci. <b>Kod twórcy / streamera</b> to ten sam rabat dla widzów jednej osoby – tu widać, ile osób kupiło z jej kodem, bot wysyła jej szczegóły kodu na priv i daje znać o każdym zakupie, a twórca może dostawać <b>młotki 🔨 za każdy zakup</b> z jego kodem.</p></div>
+          <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+, na paczki młotków 🔨 i na oferty z launchera. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” (Hammer+ na stronie) albo w launcherze: Sklep → „Hammer+ i młotki” → „Masz kod?” – i od razu widzi, ile zapłaci. <b>Kod twórcy / streamera</b> to ten sam rabat dla widzów jednej osoby – tu widać, ile osób kupiło z jej kodem, bot wysyła jej szczegóły kodu na priv i daje znać o każdym zakupie, a twórca może dostawać <b>młotki 🔨 za każdy zakup</b> z jego kodem.</p></div>
           <p class="notice warn small" id="promo-owner" hidden>Kody z rabatem dodaje i zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak działają.</p>
           <fieldset><legend>Rodzaj</legend><div class="ann-chips">
             <label class="ann-kind kind-discord"><input type="radio" name="promo-kind" value="promo" checked><i class="ann-dot"></i>Kod promocyjny</label>
@@ -318,8 +389,10 @@
             <p class="hint code-own-hint" id="promo-own-hint">Każdy plan i każda paczka ma swoje pole „%”. Puste pole = rabat z góry. Wpisz inny procent tylko dla tego produktu.</p>
             <label class="check"><input type="checkbox" id="promo-on-plus" checked> <span><b>Hammer+</b> kupowany na stronie</span></label>
             <div class="code-scope" id="promo-plans-box"><div class="code-plans" id="promo-plans"></div><span class="hint">Nic nie zaznaczone = na każdy plan.</span></div>
-            <label class="check"><input type="checkbox" id="promo-on-hammers"> <span><b>Paczki młotków 🔨</b> kupowane w launcherze (Sklep → „Młotki”)</span></label>
+            <label class="check"><input type="checkbox" id="promo-on-hammers"> <span><b>Paczki młotków 🔨</b> kupowane w launcherze (Sklep → „Hammer+ i młotki”)</span></label>
             <div class="code-scope" id="promo-packs-box" hidden><div class="code-plans" id="promo-packs"></div><span class="hint">Nic nie zaznaczone = na każdą paczkę.</span></div>
+            <label class="check"><input type="checkbox" id="promo-on-offers"> <span><b>Oferty i subskrypcje</b> kupowane w launcherze (zakładka Hammer+ → „Oferty i subskrypcje”)</span></label>
+            <div class="code-scope" id="promo-offers-box" hidden><div class="code-plans" id="promo-offers"></div><span class="hint">Nic nie zaznaczone = na każdą ofertę. Subskrypcja kupiona z kodem zostaje w tej cenie co miesiąc; twórca dostaje młotki tylko za pierwszą płatność.</span></div>
           </fieldset>
           <p class="notice small promo-example" id="promo-example" hidden></p>
           <label class="check"><input type="checkbox" id="promo-once" checked> Raz na osobę (jedno konto)</label>
@@ -603,11 +676,11 @@
         <div class="stats" id="shop-stats"></div>
       </div>
       <div class="grid-2">
-        <form class="card fields" id="shop-packs-form">
-          <div><h2>Paczki młotków (Stripe)</h2><p class="muted small">Co gracz może kupić kartą. Porównaj z cennikiem Hammer+: wszystkie rzeczy kupione pojedynczo powinny kosztować dużo więcej niż Hammer+ na zawsze. Pusta lista = paczki standardowe (1000 / 2500 / 5000).</p></div>
-          <div class="stack" id="shop-packs"></div>
-          <div class="row"><button class="btn" type="button" id="shop-pack-add">Dodaj paczkę</button><button class="btn primary" type="submit">Zapisz paczki</button><span class="muted small" id="shop-packs-note"></span></div>
-        </form>
+        <div class="card shop-packs-link" id="shop-packs-link">
+          <div><h2>Paczki młotków (Stripe)</h2><p class="muted small">Paczki młotków ustawisz w zakładce <b>Hammer+</b> – razem z cennikiem Hammer+ i ofertami, żeby wszystkie ceny za prawdziwe pieniądze były w jednym miejscu.</p></div>
+          <div class="stack shop-packs-now" id="shop-packs-now"></div>
+          <div class="row"><button class="btn primary" type="button" id="shop-packs-go">Paczki młotków ustawisz w zakładce Hammer+</button></div>
+        </div>
         <form class="card fields" id="shop-gift-form">
           <div><h2>Prezent z Hammer+ i okazja dnia</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze. Okazja dnia: jedna rzecz ze sklepu jest co dzień tańsza – dla wszystkich ta sama.</p></div>
           <div class="fields two">
@@ -722,5 +795,6 @@
 </dialog><!--/launcher-->
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="/assets/admin.js"></script>
+<!--launcher--><script src="/assets/admin-offers.js"></script><!--/launcher-->
 </body>
 </html>

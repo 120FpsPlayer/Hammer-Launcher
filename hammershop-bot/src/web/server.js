@@ -39,7 +39,7 @@
  * checkoutHammers; the order's kind is 'hammers' and its userId 'mc:<account>'). Stripe sends the buyer back to /mlotki:
  *
  *   GET  hammers          { ready, packs [{ id, hammers, price, text, bonus }], currency, daily } – the price list
- *   POST hammers/verify   { sessionId } → { paid, status, hammers, nick } – Stripe's session id is the proof; no sign-in
+ *   POST hammers/verify   { sessionId } → { paid, status, kind, hammers, nick, what?, monthly? } – a launcher order (a pack, Hammer+, an offer); Stripe's session id is the proof; no sign-in
  *
  * Downloading the launcher from the website needs a Discord sign-in, like buying Hammer+: /download without a session
  * goes through Discord and back to the start page with ?download=1, where the page starts the download itself (the
@@ -79,6 +79,8 @@ const contests = require('./contests');
 const serviceStatus = require('./status');
 const codes = require('./codes'); // „Kody” – promo / creator codes and items on a code
 const shop = require('./shop'); // „Sklep” – młotki 🔨: the wallets, the packs, what was bought
+const offerPayLib = require('./offerpay'); // Hammer+ and the owner's offers / subscriptions bought in the launcher
+const consent = require('./consent'); // „Chcę dostać zakup od razu…” – the box before every payment of a digital product
 const plusLib = require('../lib/plus');
 const profile = require('../lib/profile');
 const config = require('../lib/config');
@@ -417,15 +419,31 @@ const botLog = (text, opts) => (activity.record(text, { source: 'bot' }), hooks.
  * the code, the role) is sent once the order is handed over, so nothing goes to Discord from here.
  */
 function journalPaid(paid) {
+  if (paid.kind === 'offer') return; // src/web/offerpay.js writes the line once it handed the offer out
   const sum = codes.money(paid.amount, paid.currency);
   const plan = store.plusPlans().find((x) => x.id === paid.plus?.plan)?.name;
   const text =
     paid.kind === 'hammers'
       ? `🔨 Paczka **${paid.hammers?.amount ?? '?'} młotków** kupiona w launcherze za ${sum} (konto \`${paid.hammers?.nick ?? '?'}\`)`
       : paid.kind === 'plus'
-        ? `💎 Hammer+ kupiony na stronie${plan ? ` – **${plan}**` : ''} za ${sum} (konto \`${paid.plus?.nick ?? '?'}\`)`
+        ? `💎 Hammer+ kupiony ${fromLauncher(paid) ? 'w launcherze' : 'na stronie'}${plan ? ` – **${plan}**` : ''} za ${sum} (konto \`${paid.plus?.nick ?? '?'}\`)`
         : `🛒 Opłacone zamówienie ze strony \`${paid.id}\` – ${sum}`;
   activity.record(text, { source: 'bot' });
+}
+
+/** Bought in the launcher's Sklep: the buyer is the Minecraft account ('mc:<uuid>'), not a Discord account. */
+const fromLauncher = (order) => String(order?.userId ?? '').startsWith('mc:');
+/** Who paid, for the team's log lines: the Minecraft account for the launcher's orders, the Discord mention otherwise. */
+function buyerText(order) {
+  const nick = order.kind === 'hammers' ? order.hammers?.nick : order.kind === 'offer' ? order.offer?.nick : order.plus?.nick;
+  return fromLauncher(order) ? `konto \`${nick ?? '?'}\`` : `<@${order.userId}>`;
+}
+/** What was bought, for the creator code's log line. */
+function boughtText(order) {
+  if (order.kind === 'hammers') return `zakup paczki ${order.hammers?.amount ?? '?'} młotków`;
+  if (order.kind === 'offer') return `${order.offer?.monthly ? 'subskrypcja' : 'zakup oferty'} ${order.offer?.name ?? '?'}`;
+  const plan = store.plusPlans().find((x) => x.id === order.plus?.plan)?.name;
+  return `zakup Hammer+${plan ? ` (${plan})` : ''}${fromLauncher(order) ? ' w launcherze' : ''}`;
 }
 
 /**
@@ -446,7 +464,7 @@ async function settle(order, session, { fresh = false } = {}) {
       if (order.note !== 'amount mismatch') {
         const money = (amount, currency) => `${(Number(amount) / 100).toFixed(2)} ${String(currency).toUpperCase()}`;
         Promise.resolve()
-          .then(() => botLog(`⚠️ **Płatność do sprawdzenia** – zamówienie \`${order.id}\` (${order.kind === 'hammers' ? `młotki dla konta \`${order.hammers?.nick ?? '?'}\`` : `<@${order.userId}>`}): Stripe pobrał **${money(session.amount_total, session.currency)}**, a zamówienie było na **${money(order.amount, order.currency)}**. Strona nie oznaczyła go jako opłacone i nic nie wydała. Sprawdź płatność w panelu Stripe (\`${session.id ?? order.stripe_id}\`) i wydaj zamówienie ręcznie albo zwróć pieniądze. Najczęstsza przyczyna: włączone „Adaptive Pricing” (płatność w walucie kupującego) – wyłącz je w Stripe: Settings → Payments → Adaptive Pricing.`))
+          .then(() => botLog(`⚠️ **Płatność do sprawdzenia** – zamówienie \`${order.id}\` (${order.kind === 'hammers' ? `młotki dla konta \`${order.hammers?.nick ?? '?'}\`` : buyerText(order)}): Stripe pobrał **${money(session.amount_total, session.currency)}**, a zamówienie było na **${money(order.amount, order.currency)}**. Strona nie oznaczyła go jako opłacone i nic nie wydała. Sprawdź płatność w panelu Stripe (\`${session.id ?? order.stripe_id}\`) i wydaj zamówienie ręcznie albo zwróć pieniądze. Najczęstsza przyczyna: włączone „Adaptive Pricing” (płatność w walucie kupującego) – wyłącz je w Stripe: Settings → Payments → Adaptive Pricing.`))
           .catch(() => null);
       }
       return store.updateOrder(order.id, { status: 'failed', note: 'amount mismatch' });
@@ -463,6 +481,9 @@ async function settle(order, session, { fresh = false } = {}) {
       journalPaid(paid);
       // A pack of młotki: in the wallet at once – needs nothing from Discord (the bot's part is the log line and the e-mails).
       if (paid.kind === 'hammers') shop.creditOrder(paid);
+      // An offer: handed out at once too (młotki, things, Hammer+ as a code the launcher picks up); a subscription is
+      // written down and its first month credited (src/web/offerpay.js – once per invoice).
+      if (paid.kind === 'offer') await offerPay.afterPaid(paid, session).catch((err) => console.warn(`[web] oferta ${paid.id}:`, err.message));
       if (paid.promo) {
         const used = codes.recordUse(paid);
         // A creator code: the creator's młotki go into their wallet at once (needs nothing from Discord), they hear
@@ -473,9 +494,8 @@ async function settle(order, session, { fresh = false } = {}) {
             .then(async () => {
               const told = used.creator?.discordId ? await hooks.creators.purchase(used, paid, reward).catch(() => false) : null;
               const who = `${used.creator?.name ?? '?'}${used.creator?.discordId ? ` <@${used.creator.discordId}>` : ''}`;
-              const plan = store.plusPlans().find((x) => x.id === paid.plus?.plan)?.name;
-              const what = paid.kind === 'hammers' ? `zakup paczki ${paid.hammers?.amount ?? '?'} młotków` : `zakup Hammer+${plan ? ` (${plan})` : ''}`;
-              const buyer = paid.kind === 'hammers' ? `konto \`${paid.hammers?.nick ?? '?'}\`` : `<@${paid.userId}>`;
+              const what = boughtText(paid);
+              const buyer = buyerText(paid);
               const count = `to już ${used.uses.length}. zakup${used.maxUses ? ` z ${used.maxUses}` : ''}`;
               const got = reward ? ` · 🔨 twórca dostał **${reward.amount}** młotków (konto \`${reward.nick || '?'}\`)` : used.reward && !used.creator?.mc ? ' · ⚠️ nagroda nie poszła – kod nie ma konta Minecraft twórcy' : '';
               const dm = told === true ? ' · 📩 twórca dostał wiadomość' : told === false ? ' · ⚠️ wiadomość do twórcy nie doszła (zamknięte DM?)' : '';
@@ -500,6 +520,9 @@ async function checkout(req, res, user) {
   const body = await jsonBody(req);
   if (body.kind === 'access') return fail(res, 409, 'Wystarczy zalogować się przez Discord – nie ma opłaty za dostęp.');
   if (body.kind !== 'products' && body.kind !== 'plus') return fail(res, 400, 'Nieznany rodzaj zamówienia.');
+  // Hammer+ is a digital product delivered at once: the window's box „Chcę dostać zakup od razu…” must be ticked
+  // (src/web/consent.js) – checked here, before anything is opened at Stripe.
+  if (body.kind === 'plus' && body.consent !== true) return fail(res, 400, consent.REFUSED);
   const kind = 'products';
   const requestId = String(body.requestId ?? '').slice(0, 100) || crypto.randomUUID();
 
@@ -572,14 +595,15 @@ async function checkoutPlus(res, user, body, requestId) {
   const name = fill(config.checkout?.plusName, `${plan.name} – ${account.nick}`).slice(0, 200);
   const description = fill(config.checkout?.plusDescription, '').slice(0, 500);
   const items = [{ id: `plus:${plan.id}`, name, price: amount, quantity: 1, productId: null, variant: null, eta: 'Kod od razu po płatności' }];
-  const order = store.createOrder({ userId: user.id, kind: 'plus', items, amount, currency, requestId, plus: { plan: plan.id, days: plan.days, mc: account.mc, nick: account.nick }, promo });
+  const order = store.createOrder({ userId: user.id, kind: 'plus', items, amount, currency, requestId, plus: { plan: plan.id, days: plan.days, mc: account.mc, nick: account.nick }, promo, consentAt: Date.now() });
   const promoLine = promo ? `Kod ${promo.code}: ${promo.label} (cena bez kodu ${codes.money(plan.price, currency)})` : '';
   try {
     const session = await stripe.createCheckout({
       order, user, currency, idempotencyKey: `hs-${order.id}`, returnPath: pages.pathOf('hammer-plus'),
       lines: [{ name, amount, quantity: 1, ...((description || promoLine) && { description: [promoLine, description].filter(Boolean).join(' · ').slice(0, 500) }) }],
-      // The line under Stripe's Pay button – config.launcher.json → checkout.plusMessage (Stripe takes up to 1200 characters).
-      message: String(config.checkout?.plusMessage ?? '').trim().slice(0, 1200), // '' = no line
+      // The line under Stripe's Pay button: the digital note (no refunds, regulamin §8), then config.launcher.json →
+      // checkout.plusMessage (Stripe takes up to 1200 characters).
+      message: consent.withNote(config.checkout?.plusMessage),
     });
     store.updateOrder(order.id, { stripe_id: session.id, url: session.url });
     return send(res, 200, { url: session.url, order: order.id });
@@ -605,13 +629,14 @@ async function checkoutHammers(who, body = {}) {
   const { pack, hammers, promo, amount } = shop.packOrder(body.pack, who, { promoCode: body.promo, currency });
   const name = `${pack.hammers} młotków – ${hammers.nick}`;
   const items = [{ id: `hammers:${pack.id}`, name, price: amount, quantity: 1, productId: null, variant: null, eta: 'Od razu po płatności' }];
-  const order = store.createOrder({ userId, kind: 'hammers', items, amount, currency, requestId, hammers, promo });
+  // consentAt: the launcher's box (src/web/launcher.js checks it; a launcher older than 2.0.1 has none – no consentAt)
+  const order = store.createOrder({ userId, kind: 'hammers', items, amount, currency, requestId, hammers, promo, consentAt: body.consentAt });
   const promoLine = promo ? `Kod ${promo.code}: ${promo.label} (cena bez kodu ${codes.money(pack.price, currency)}) · ` : '';
   try {
     const session = await stripe.createCheckout({
       order, user: { id: userId }, currency, idempotencyKey: `hs-${order.id}`, returnPath: pages.pathOf('mlotki'),
       lines: [{ name, amount, quantity: 1, description: `${promoLine}Młotki do Sklepu w Hammer Launcherze dla konta ${hammers.nick} – na koncie od razu po płatności.`.slice(0, 500) }],
-      message: 'Młotki trafią na Twoje konto w Hammer Launcherze od razu po płatności.',
+      message: consent.withNote('Młotki trafią na Twoje konto w Hammer Launcherze od razu po płatności.'),
     });
     store.updateOrder(order.id, { stripe_id: session.id, url: session.url });
     return { url: session.url, order: order.id };
@@ -622,25 +647,36 @@ async function checkoutHammers(who, body = {}) {
   }
 }
 
-/** The launcher asks after a payment page was opened: the account's open pack orders (the last hour) are checked at Stripe. */
+/**
+ * The launcher asks after a payment page was opened: the account's open orders of the last hour (packs, Hammer+,
+ * offers) are checked at Stripe, and its running subscriptions are read back (a month paid meanwhile is credited).
+ */
 async function recheckHammers(mc, now = Date.now()) {
   if (!paymentsReady()) return 0;
-  const open = store.ordersOf(`mc:${mc}`).filter((o) => o.kind === 'hammers' && o.status === 'pending' && o.stripe_id && now - o.created * 1000 <= 3600_000).slice(0, 3);
+  // (the newest first – orders opened within the same second too: reversed before the stable sort)
+  const open = store.ordersOf(`mc:${mc}`).filter((o) => LAUNCHER_KINDS.includes(o.kind) && o.status === 'pending' && o.stripe_id && now - o.created * 1000 <= 3600_000).reverse().sort((a, b) => b.created - a.created).slice(0, 3);
   let paid = 0;
   for (const order of open) {
     const session = await stripe.getCheckout(order.stripe_id).catch(() => null);
     if (session && (await settle(store.getOrder(order.id), session, { fresh: true }))?.status === 'paid') paid += 1;
   }
-  return paid;
+  return paid + (await offerPay.checkAccount(mc, now).catch(() => 0));
 }
+const LAUNCHER_KINDS = ['hammers', 'plus', 'offer'];
 
 /** Back from Stripe on /mlotki: is this payment through? The session id (only the buyer's browser has it) is the proof. */
 async function verifyHammers(req, res) {
   if (limited(req, 'verify', 30)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
   const { sessionId } = await jsonBody(req);
   const order = typeof sessionId === 'string' && sessionId ? store.orderByStripe(sessionId.slice(0, 200)) : null;
-  if (!order || order.kind !== 'hammers') return fail(res, 404, 'Nie znaleziono tej płatności.');
-  const answer = (o) => send(res, 200, { paid: o.status === 'paid', status: o.status, hammers: o.hammers?.amount ?? 0, nick: o.hammers?.nick ?? '' });
+  // (the launcher's orders only: a pack, Hammer+ or an offer bought in its Sklep – the page says what came)
+  if (!order || !fromLauncher(order) || !LAUNCHER_KINDS.includes(order.kind)) return fail(res, 404, 'Nie znaleziono tej płatności.');
+  const answer = (o) =>
+    send(res, 200, {
+      paid: o.status === 'paid', status: o.status, hammers: o.hammers?.amount ?? 0, nick: o.hammers?.nick ?? o.plus?.nick ?? o.offer?.nick ?? '',
+      // (a pack keeps the answer it always had; Hammer+ and offers say what they are)
+      ...(o.kind !== 'hammers' && { kind: o.kind, what: o.kind === 'offer' ? o.offer?.name ?? '' : store.plusPlans().find((x) => x.id === o.plus?.plan)?.name ?? 'Hammer+', monthly: Boolean(o.offer?.monthly) }),
+    });
   if (order.status === 'paid') return answer(order);
   if (!paymentsReady()) return fail(res, 503, 'Płatności są teraz niedostępne.');
   const session = await stripe.getCheckout(order.stripe_id).catch((err) => {
@@ -652,13 +688,28 @@ async function verifyHammers(req, res) {
 }
 
 /** What the launcher's shop needs from the website's payments (src/web/launcher.js – shopRoute). */
+const offerPay = offerPayLib.create({
+  currency: () => hooks.currency(),
+  paymentsReady,
+  // Hammer+ in the launcher needs no Discord sign-in (the buyer is the Minecraft account signed in there).
+  plansOnSale: () => plusLib.ready() && paymentsReady() && store.plusPlans().length > 0,
+  settle: (order, session, opts) => settle(order, session, opts),
+  plus: () => hooks.plus,
+  log: (text, opts) => botLog(text, opts),
+  returnPath: () => pages.pathOf('mlotki'),
+});
 const shopPay = {
   ready: () => paymentsReady(),
   currency: () => hooks.currency(),
-  checkout: (who, body) => checkoutHammers(who, body),
-  promo: (who, code) => shop.promoFor(code, who, { currency: hooks.currency() }),
+  // { pack } a pack of młotki · { plan } Hammer+ · { offer } an offer (one payment or a monthly subscription)
+  checkout: (who, body) => (body?.plan || body?.offer ? offerPay.checkout(who, body) : checkoutHammers(who, body)),
+  // `all`: the launcher's one „Masz kod?” field (packs, plans and offers; not a promo code → 404 { redeem: true });
+  // without it the packs only, as older launchers ask
+  promo: (who, code, body = {}) => (body.all ? offerPay.promo(who, code) : shop.promoFor(code, who, { currency: hooks.currency() })),
   check: (mc) => recheckHammers(mc),
   bought: (who, bought) => hooks.shopBought?.(who, bought),
+  extra: (who) => offerPay.extra(who),
+  subscription: (who, body) => offerPay.subscription(who, body),
 };
 
 /** The Hammer+ window's „Kod promocyjny”: the new price for one plan, with that plan's own percent (the same rules checkout uses). */
@@ -695,6 +746,14 @@ async function webhook(req, res) {
     event = stripe.verifyWebhook(raw, req.headers['stripe-signature']);
   } catch (err) {
     return fail(res, 400, `Webhook: ${err.message}`);
+  }
+  // A subscription's month (invoice.*) or its change (customer.subscription.*) – src/web/offerpay.js. A failure answers
+  // 500, so Stripe sends the notice again (each invoice is credited once whichever way it comes).
+  try {
+    if (await offerPay.onEvent(event)) return send(res, 200, { received: true });
+  } catch (err) {
+    console.warn(`[web] webhook ${event.type}:`, err.message);
+    return fail(res, 500, 'Nie udało się teraz obsłużyć powiadomienia.');
   }
   const s = event.data?.object ?? {};
   const order = (s.metadata?.order_id && store.getOrder(s.metadata.order_id)) || (s.id && store.orderByStripe(s.id));
@@ -1017,6 +1076,7 @@ async function handle(req, res) {
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,
       contestPrize: (prize) => hooks.profiles.prize(prize),
+      offerPay, // „Oferty i subskrypcje” in the Hammer+ tab (src/web/offersadmin.js): cancel / resume a subscription
     });
   }
   // Hammer AI – the owner's /agent page, and its Claude agent's inbox and reports (src/web/agentpanel.js, src/web/agent.js).
@@ -1177,11 +1237,15 @@ function createWebServer(h = {}) {
   const timer = setInterval(() => {
     if (checking) return;
     checking = true;
-    recheckPending().catch((err) => console.warn('[web] sprawdzanie otwartych zamówień:', err.message)).finally(() => (checking = false));
+    recheckPending()
+      .catch((err) => console.warn('[web] sprawdzanie otwartych zamówień:', err.message))
+      .then(() => offerPay.recheck()) // the subscriptions whose month ended – also without any webhook
+      .catch((err) => console.warn('[web] sprawdzanie subskrypcji:', err.message))
+      .finally(() => (checking = false));
   }, RECHECK_MS);
   timer.unref?.();
   server.on('close', () => clearInterval(timer));
   return server;
 }
 
-module.exports = { createWebServer, authReady, paymentsReady, webhookReady, paymentsTest, plusOnSale, recheckPending, clientIp };
+module.exports = { createWebServer, authReady, paymentsReady, webhookReady, paymentsTest, plusOnSale, recheckPending, recheckOffers: (now) => offerPay.recheck(now), clientIp };

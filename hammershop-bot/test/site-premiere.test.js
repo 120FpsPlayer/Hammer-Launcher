@@ -135,7 +135,7 @@ test('paid, but neither the webhook nor the buyer came back (tab closed, webhook
   const sid = await signIn(BUYER);
   let ip = 0;
   const buy = async () => {
-    const res = await fetch(`${base}/api/shop/checkout`, { method: 'POST', headers: { cookie: sid, origin: base, 'content-type': 'application/json', 'cf-connecting-ip': `10.7.0.${++ip}` }, body: JSON.stringify({ kind: 'plus', plan: 'p30', nick: 'Steve', requestId: crypto.randomUUID() }) });
+    const res = await fetch(`${base}/api/shop/checkout`, { method: 'POST', headers: { cookie: sid, origin: base, 'content-type': 'application/json', 'cf-connecting-ip': `10.7.0.${++ip}` }, body: JSON.stringify({ kind: 'plus', consent: true, plan: 'p30', nick: 'Steve', requestId: crypto.randomUUID() }) });
     const body = await res.json();
     assert.ok(body.url, JSON.stringify(body));
     return { order: body.order, session: body.url.split('/').pop() };

@@ -2,10 +2,10 @@
 /* Sklep – the shop inside the launcher (main: hammers.js; the website: hammershop-bot/src/web/shop.js). The currency is
    młotki 🔨, kept by the website per Minecraft account. Here: the wallet, „Okazja dnia”, the daily młotki of Hammer+,
    the catalogue in tabs (a Hammer+ thing bought singly stays for good; „Tylko w Sklepie” are things Hammer+ does not
-   unlock), the window of one thing with a preview on the player's own skin, and „Młotki”: the packs paid by card in
-   the browser (with a field for a creator / promo code – the packs then show their lower price) and the wallet's
-   history. HS.shopUi is what the other tabs use: the counter in the title bar, the price
-   on a locked tile of the Skórka page and the same buying window. */
+   unlock), the window of one thing with a preview on the player's own skin – and, from views/shopplus.js, the offers'
+   banner at the top and „Hammer+ i młotki”: Hammer+, the owner's offers and subscriptions and the packs, paid by card
+   in the browser, with one field „Masz kod?”, and the wallet's history. HS.shopUi is what the other tabs use: the
+   counter in the title bar, the price on a locked tile of the Skórka page and the same buying window. */
 
 (() => {
   const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
@@ -356,60 +356,9 @@
     return m;
   }
 
-  /* ── a pack paid in the browser: the window that waits for Stripe ── */
-  function payDialog(pack, onPaid) {
-    const before = current()?.hammers ?? 0;
-    let closed = false;
-    let timer = null;
-    const note = h('p.shop-pay-note', 'Czekamy na potwierdzenie płatności…');
-    const check = h('button.btn', { type: 'button' }, icon('refresh'), 'Sprawdź teraz');
-    const m = HS.modal({
-      title: 'Dokończ płatność w przeglądarce',
-      icon: 'card',
-      body: h(
-        'div.shop-pay',
-        h('div.shop-pay-coin', coin('.xl'), h('span.spinner')),
-        h('div', h('b', h('span', 'Paczka:'), ' ', fmt.count(pack.hammers, 'młotek', 'młotki', 'młotków')), h('p.muted', 'Otworzyliśmy stronę płatności Stripe w Twojej przeglądarce. Gdy zapłacisz, młotki pojawią się tutaj same – nie zamykaj launchera.'), note),
-      ),
-      foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Zamknij'), check],
-      onClose: () => {
-        closed = true;
-        clearTimeout(timer);
-      },
-    });
-    const look = async (byHand) => {
-      const st = await load({ check: true }).catch(() => null);
-      if (closed) return;
-      if (st && st.hammers > before) {
-        m.close();
-        HS.sound?.play?.('success');
-        HS.toast('ok', 'Młotki są już na Twoim koncie. Dziękujemy!', 7000);
-        onPaid();
-        return;
-      }
-      if (byHand) note.textContent = 'Płatność jeszcze do nas nie dotarła. Zaraz sprawdzimy ponownie.';
-      timer = setTimeout(look, 5000);
-    };
-    check.onclick = () => (clearTimeout(timer), HS.busy(check, () => look(true)));
-    timer = setTimeout(look, 6000);
-    return m;
-  }
-
   /* ── the page ── */
   let tab = 'featured';
   let missingOnly = false;
-  /** The creator / promo code typed on „Młotki”: { code, label, creator, packs [{ id, price, total, text, percent? }], account }. */
-  let promo = null;
-  /**
-   * What the code takes off, for the pill beside it: „−10%” when every pack gets the same, the range „−5% do −15%”
-   * when packs have percents of their own; without percents (a fixed amount, an older website) the website's label.
-   */
-  function promoOff(p) {
-    const all = p.packs.map((x) => x.percent);
-    if (!all.every(Boolean)) return p.label ? HS.raw(h('span.shop-code-off', p.label)) : null;
-    const [low, high] = [Math.min(...all), Math.max(...all)];
-    return low === high ? HS.raw(h('span.shop-code-off', `−${low}%`)) : h('span.shop-code-off', `−${low}% do −${high}%`);
-  }
 
   function render(root) {
     const body = h('div');
@@ -536,123 +485,6 @@
       return out.slice(0, 18);
     }
 
-    /* „Młotki”: the packs and the wallet's history */
-    /* The field for a creator / promo code: the website says what it does, the packs show their new price. */
-    function codeBox() {
-      const st = current();
-      if (promo && promo.account !== st.account.id) promo = null;
-      if (promo) {
-        const off = h('button.btn.small.ghost', { type: 'button', onclick: () => ((promo = null), draw()) }, icon('close'), 'Usuń kod');
-        return h(
-          'div.shop-code.on',
-          h('span.shop-code-ico', icon('check')),
-          h(
-            'div.grow',
-            h('b', h('span', 'Kod działa:'), ' ', HS.raw(h('span.shop-code-name', promo.code)), promoOff(promo)),
-            promo.creator ? h('small', h('span', 'Wspierasz twórcę:'), ' ', HS.raw(h('b', promo.creator))) : h('small', 'Niższą cenę widzisz na paczkach powyżej.'),
-          ),
-          off,
-        );
-      }
-      const input = h('input.input.code-input', { maxLength: 24, placeholder: 'np. STREAM10', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Kod twórcy albo promocyjny' });
-      input.addEventListener('input', () => {
-        const at = input.selectionStart;
-        input.value = input.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-        input.setSelectionRange(at, at);
-        said.hidden = true;
-      });
-      const go = h('button.btn', { type: 'submit' }, icon('check'), 'Zastosuj');
-      const said = h('p.shop-code-error', { hidden: true, role: 'alert' });
-      const form = h('form.shop-code-form', input, go);
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (!input.value.trim()) return input.focus();
-        HS.busy(go, async () => {
-          try {
-            const res = await api.hammers.promo(input.value);
-            promo = { ...res, account: st.account.id };
-            HS.sound?.play?.('success');
-            draw();
-          } catch (err) {
-            // the website's own sentence, under the field – the player reads it where they typed
-            said.textContent = err?.message ?? String(err);
-            said.hidden = false;
-            input.focus();
-          }
-        });
-      });
-      return h('div.shop-code', h('span.shop-code-ico', icon('tag')), h('div.grow', h('b', 'Masz kod twórcy albo promocyjny?'), h('small', 'Wpisz go, a paczki pokażą niższą cenę.'), form, said));
-    }
-
-    /* „Młotki”: the packs and the wallet's history */
-    function hammersTab() {
-      const st = current();
-      if (promo && promo.account !== st.account.id) promo = null;
-      const best = st.packs.reduce((a, p) => (p.bonus > (a?.bonus ?? 0) ? p : a), null);
-      const packs = st.packs.map((p, i) => {
-        const cut = promo?.packs.find((x) => x.id === p.id && x.price === p.price) ?? null;
-        const buy = h('button.btn.primary', { type: 'button', disabled: !st.payments }, icon('card'), 'Kup');
-        buy.onclick = () =>
-          HS.busy(buy, async () => {
-            const res = await attempt(() => api.hammers.checkout(p.id, cut ? promo.code : ''));
-            if (res)
-              payDialog(p, () => {
-                promo = null; // a code is usually for one purchase – the next one asks again
-                draw();
-              });
-          });
-        return h(
-          `div.shop-pack${p === best ? '.best' : ''}${i === 1 && st.packs.length === 3 ? '.mid' : ''}${cut ? '.cut' : ''}`,
-          { 'data-pack': p.id },
-          p === best ? h('span.shop-pack-flag', 'Najlepsza cena') : i === 1 && st.packs.length === 3 ? h('span.shop-pack-flag.mid', 'Najczęściej wybierana') : null,
-          h('div.shop-pack-coins', { 'data-size': String(Math.min(3, i + 1)) }, coin('.xl'), coin('.xl'), coin('.xl')),
-          h('b.shop-pack-amount', fmt.num(p.hammers)),
-          h('span.shop-pack-unit', fmt.plural(p.hammers, 'młotek', 'młotki', 'młotków')),
-          p.bonus ? h('span.shop-pack-bonus', h('b', `+${p.bonus}%`), ' ', h('span', 'młotków gratis')) : h('span.shop-pack-bonus.none', 'Na start'),
-          cut ? HS.raw(h('span.shop-pack-price', h('s', p.text), ' ', h('b', cut.text))) : HS.raw(h('span.shop-pack-price', p.text)),
-          // with the code: the pack's own percent and the code (a narrow card has no room for more words); a fixed amount has no percent
-          !promo ? null : !cut ? h('span.shop-pack-code.none', 'Kod tu nie działa') : cut.percent ? h('span.shop-pack-code', HS.raw(h('b.shop-pack-off', `−${cut.percent}%`)), HS.raw(h('b', promo.code))) : h('span.shop-pack-code', h('span', 'z kodem'), ' ', HS.raw(h('b', promo.code))),
-          buy,
-        );
-      });
-      const WHY = { pack: ['card', 'Paczka młotków'], daily: ['gift', 'Codzienne młotki z Hammer+'], buy: ['bag', null], gift: ['gift', null], taken: ['undo', null], creator: ['star', 'Nagroda za Twój kod twórcy'] };
-      const row = (l) => {
-        const e = l.key ? st.catalogue.find((x) => x.key === l.key) : null;
-        const label = WHY[l.why]?.[1];
-        // „Kod twórcy STREAM10” → the code goes on the small line, before the time (a long code never pushes the amount away)
-        const code = l.why === 'creator' ? /([A-Z0-9_-]{4,24})$/.exec(l.text)?.[1] : null;
-        const when = l.at ? fmt.ago(l.at) : '';
-        return h(
-          `div.shop-hist-row${l.d > 0 ? '.in' : '.out'}`,
-          h('span.shop-hist-ico', icon(WHY[l.why]?.[0] ?? 'receipt')),
-          h('div.grow', e ? nameEl(e, 'b.ellipsis') : label ? h('b.ellipsis', label) : HS.raw(h('b.ellipsis', l.text)), code ? h('small.ellipsis', HS.raw(h('span.shop-hist-code', code)), when ? h('span.shop-hist-when', when) : null) : h('small', when)),
-          h('span.shop-hist-amt', l.d > 0 ? '+' : '−', coins(Math.abs(l.d))),
-        );
-      };
-      return h(
-        'div.shop-hammers',
-        h(
-          'section.card.shop-packs-card',
-          h('div.card-head', icon('coins'), h('h2.grow', 'Kup młotki'), h('span.dim.shop-packs-who', h('span', 'Trafią na konto'), ' ', HS.raw(h('b', st.account.name)))),
-          st.packs.length ? h('div.shop-packs', packs) : h('p.muted', 'Paczki młotków są teraz niedostępne.'),
-          st.payments ? null : h('p.cloud-note', icon('info'), 'Płatności są teraz wyłączone – spróbuj później.'),
-          st.packs.length && st.payments ? codeBox() : null,
-          h(
-            'ul.shop-facts',
-            h('li', icon('card'), h('span', 'Płacisz kartą, Apple Pay albo Google Pay na stronie Stripe – otworzy się w przeglądarce.')),
-            h('li', icon('bolt'), h('span', 'Młotki są na koncie po kilku sekundach i zostają na zawsze. Masz je na każdym komputerze.')),
-            h('li', icon('shield'), h('span', 'To jednorazowy zakup – nic nie odnawia się samo. Za młotki kupujesz tylko wygląd, nigdy przewagę w grze.')),
-          ),
-          h('button.link-btn', { type: 'button', onclick: () => HS.open(`${state.info?.config?.website ?? 'https://hammerclient.com'}/regulamin#mlotki`) }, 'Zasady młotków i Sklepu', icon('external')),
-        ),
-        h(
-          'section.card.shop-hist-card',
-          h('div.card-head', icon('receipt'), h('h2.grow', 'Historia portfela'), coins(st.hammers)),
-          st.history.length ? h('div.shop-hist', st.history.map(row)) : h('p.muted', 'Tu zobaczysz każdy zakup, paczkę i odebrane młotki.'),
-        ),
-      );
-    }
-
     function draw() {
       if (!alive) return;
       clearInterval(ticking);
@@ -663,13 +495,15 @@
         return clear(body, h('div.shop-hero', h('div.skeleton', { style: { height: '212px' } }), h('div.skeleton', { style: { height: '212px' } })), h('div.skeleton', { style: { height: '320px', marginTop: '14px' } }));
       }
       const kinds = ORDER.filter((k) => st.catalogue.some((e) => shelfOf(e.kind) === k));
-      const tabs = [['featured', 'Polecane', 'star'], ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]]), ['hammers', 'Młotki', 'coins']];
+      // „Hammer+ i młotki” (views/shopplus.js) stands right after „Polecane”, in gold
+      const tabs = [['featured', 'Polecane', 'star'], ['hammers', 'Hammer+ i młotki', 'crown'], ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
       if (!tabs.some((t) => t[0] === tab)) tab = 'featured';
       const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : st.catalogue.filter((e) => shelfOf(e.kind) === tab)).filter((e) => !missingOnly || !e.owned || tab === 'featured');
       const owned = st.catalogue.filter((e) => e.owned).length;
       const filter = h('label.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', 'Ukryj kupione'));
       clear(
         body,
+        HS.shopPlus.banner({ draw, tabGo: () => ((tab = 'hammers'), draw(), body.querySelector('.shop-bar')?.scrollIntoView({ block: 'start', behavior: 'smooth' })) }),
         hero(),
         h(
           'div.shop-bar',
@@ -678,13 +512,13 @@
             { role: 'tablist' },
             tabs.map(([id, label, ic]) => {
               const count = id === 'featured' || id === 'hammers' ? null : st.catalogue.filter((e) => shelfOf(e.kind) === id).length;
-              return h(`button.shop-tab${tab === id ? '.on' : ''}${id === 'hammers' ? '.coins' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), draw()) }, id === 'hammers' ? coin() : id === 'items' ? itemMark() : icon(ic), h('span', label), count ? h('i', String(count)) : null);
+              return h(`button.shop-tab${tab === id ? '.on' : ''}${id === 'hammers' ? '.coins.money' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), draw()) }, id === 'hammers' ? h('span.shop-tab-duo', icon('crown'), coin()) : id === 'items' ? itemMark() : icon(ic), h('span', label), count ? h('i', String(count)) : null);
             }),
           ),
           tab === 'hammers' || tab === 'featured' ? null : filter,
         ),
         tab === 'hammers'
-          ? hammersTab()
+          ? HS.shopPlus.tab({ draw })
           : list.length
             ? h('div.shop-items', list.map(tile))
             : h('div.card', HS.empty('check-circle', 'Masz już wszystko z tej półki', 'Zajrzyj do innych kategorii – albo wróć jutro po nową okazję dnia.')),
@@ -739,6 +573,7 @@
     return () => {
       alive = false;
       clearInterval(ticking);
+      HS.shopPlus.stop(); // the banner stops turning
       offs.forEach((off) => off());
     };
   }

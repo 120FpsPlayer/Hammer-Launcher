@@ -20,16 +20,8 @@
     btn.title = maximized ? 'Przywróć' : 'Maksymalizuj';
   });
 
-  /* ── Hammer+ in the title bar: a gold pill that leads to the Hammer+ page and shows when it is on ── */
-  const pill = document.getElementById('tb-plus');
-  pill.addEventListener('click', () => go('plus'));
-  function drawPill() {
-    const st = state.plus;
-    const on = HS.plusOn();
-    pill.classList.toggle('on', on);
-    pill.title = on ? `Hammer+ jest aktywny ${HS.plusUi.until(st)}` : 'Hammer+ – zobacz, co daje';
-    clear(pill, icon('crown'), h('span', 'Hammer+'), on ? icon('check') : null);
-  }
+  /* (Hammer+ has no button in the title bar from 2.0.1 – it is bought in Sklep → „Hammer+ i młotki”, and the Hammer+
+     page opens from there, from the account's „+” and from every locked feature.) */
 
   /* ── Młotki in the title bar: the wallet of the selected account, a click opens the Sklep (views/shop.js draws it) ── */
   const wallet = document.getElementById('tb-hammers');
@@ -151,7 +143,6 @@
     // The player's own background is only handed out while Hammer+ is active.
     state.backgroundUrl = st?.active ? ((await api.theme.background().catch(() => null))?.url ?? null) : null;
     HS.applyTheme();
-    drawPill();
     drawFoot();
     bus.emit('plus', st);
     if (current && (was !== HS.plusOn() || current === 'plus')) HS.refreshView();
@@ -439,7 +430,6 @@
       .feed()
       .then(setFeed)
       .catch(() => {});
-    drawPill();
     drawFoot();
     drawSpeaker();
     loadWallet();

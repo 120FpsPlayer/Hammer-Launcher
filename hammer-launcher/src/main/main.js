@@ -902,7 +902,15 @@ if (!app.requestSingleInstanceLock()) {
     handle('hammers:buy', (key) => s().hammers.buy(typeof key === 'string' ? key.slice(0, 60) : ''));
     handle('hammers:claim', () => s().hammers.claim());
     handle('hammers:promo', (code) => s().hammers.promo(typeof code === 'string' ? code.slice(0, 40) : ''));
-    handle('hammers:checkout', (pack, code) => s().hammers.checkout(typeof pack === 'string' ? pack.slice(0, 12) : '', typeof code === 'string' ? code.slice(0, 40) : ''));
+    // what to pay: a pack id, or { pack } | { plan } | { offer } – only that one short field is passed on
+    const payWhat = (what) => {
+      if (typeof what === 'string') return what.slice(0, 12);
+      const field = ['plan', 'offer', 'pack'].find((k) => typeof what?.[k] === 'string');
+      return field ? { [field]: what[field].slice(0, 32) } : '';
+    };
+    handle('hammers:checkout', (what, code, consent) => s().hammers.checkout(payWhat(what), typeof code === 'string' ? code.slice(0, 40) : '', consent === true));
+    handle('hammers:subscription', (id, action) => s().hammers.subscription(typeof id === 'string' ? id.slice(0, 90) : '', action === 'resume' ? 'resume' : action === 'cancel' ? 'cancel' : ''));
+    handle('hammers:code', (code) => s().hammers.code(typeof code === 'string' ? code.slice(0, 64) : ''));
 
     // Hammer+: the code is checked here, in the main process – and so is every feature it unlocks.
     handle('plus:status', () => s().plus.status());

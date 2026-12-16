@@ -117,7 +117,7 @@ const sessionOf = (nick) => ({ 'x-hammer-session': sessions.issue({ mc: MC[nick]
 const shopOf = (nick, query = '') => call('GET', `/api/launcher/shop${query}`, { headers: sessionOf(nick) });
 const buy = (nick, key) => call('POST', '/api/launcher/shop/buy', { body: { key }, headers: sessionOf(nick) });
 const claim = (nick) => call('POST', '/api/launcher/shop/claim', { body: {}, headers: sessionOf(nick) });
-const checkout = (nick, pack) => call('POST', '/api/launcher/shop/checkout', { body: { pack, requestId: crypto.randomUUID() }, headers: sessionOf(nick) });
+const checkout = (nick, pack) => call('POST', '/api/launcher/shop/checkout', { body: { consent: true, pack, requestId: crypto.randomUUID() }, headers: sessionOf(nick) });
 const mcToken = (nick) => ({ 'x-minecraft-token': `token-${nick}` });
 const wear = (nick, body) => call('PUT', '/api/launcher/cape', { body, headers: mcToken(nick) });
 const entry = (state, key) => state.catalogue.find((e) => e.key === key);

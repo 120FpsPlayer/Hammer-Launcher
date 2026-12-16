@@ -334,10 +334,32 @@ function mock() {
       ...SHOP_SKIES.map((id) => built('sky', `sky_${id}`, id)),
     ];
   };
+  // „Hammer+ i młotki” (hammershop-bot/src/web/offerpay.js): Hammer+ for this account, the owner's offers (window.__featuredOffers
+  // of them in the banner – 1 by default) and the account's subscriptions; a pack, a plan or an offer paid in the browser
+  // is confirmed by Stripe at the second look.
+  const SHOP_PLANS = [{ id: 'p7', name: 'Hammer+ na 7 dni', days: 7, price: 800, text: '8,00 zł' }, { id: 'p30', name: 'Hammer+ na 30 dni', days: 30, price: 1400, text: '14,00 zł' }, { id: 'p90', name: 'Hammer+ na 90 dni', days: 90, price: 2500, text: '25,00 zł' }, { id: 'pinf', name: 'Hammer+ na zawsze', days: 0, price: 5000, text: '50,00 zł' }];
+  const bannerArt = (c1, c2, c3) =>
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460"><defs><radialGradient id="a" cx=".78" cy=".3" r=".7"><stop offset="0" stop-color="${c1}"/><stop offset=".55" stop-color="${c2}"/><stop offset="1" stop-color="${c3}"/></radialGradient><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs><rect width="1200" height="460" fill="url(#a)"/>${Array.from({ length: 40 }, (_, i) => `<circle cx="${(i * 137) % 1200}" cy="${(i * 71) % 300}" r="${1 + (i % 3)}" fill="#fff" opacity="${0.25 + (i % 5) / 10}"/>`).join('')}<path d="M0 360 L120 300 L230 340 L360 260 L470 320 L600 250 L720 310 L860 240 L980 300 L1100 260 L1200 300 L1200 460 L0 460Z" fill="${c3}" opacity=".85"/><path d="M0 410 L160 370 L320 400 L480 350 L640 395 L820 345 L1000 390 L1200 360 L1200 460 L0 460Z" fill="#000" opacity=".35"/><rect width="1200" height="460" fill="url(#g)"/></svg>`)}`;
+  const iconArt = (c1, c2) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><defs><linearGradient id="i" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="128" height="128" rx="28" fill="url(#i)"/><path d="M64 22 L78 52 L110 56 L86 78 L92 110 L64 94 L36 110 L42 78 L18 56 L50 52Z" fill="#fff" opacity=".92"/></svg>`)}`;
+  const SHOP_OFFERS = [
+    { id: 'o0000000001', name: 'Pakiet Króla', line: 'Hammer+ na zawsze, 5000 młotków i Peleryna Płomień – wszystko naraz, taniej niż osobno.', price: 6999, text: '69,99 zł', billing: 'once', plus: { forever: true }, hammers: 5000, things: [{ key: 'cape/flame', name: 'Peleryna Płomień' }], gives: 'Hammer+ na zawsze + 5000 🔨 + Peleryna Płomień', icon: '👑', colors: ['#ffb02e', '#5b1d07'], badge: 'Hit zimy', featured: true, bannerImage: bannerArt('#ffd36b', '#d9581b', '#3b1207'), banner: '/api/launcher/offers/00000000000000a1.jpg' },
+    { id: 'o0000000002', name: 'Klub Hammer+', line: 'Hammer+ i 600 młotków co miesiąc. Anulujesz jednym kliknięciem.', price: 1299, text: '12,99 zł', billing: 'month', plus: { monthly: true }, hammers: 600, things: [], gives: 'Hammer+ na każdy opłacony miesiąc + 600 🔨 co miesiąc', icon: '', iconImage: iconArt('#8fd3ff', '#3b47d6'), iconPicture: '/api/launcher/offers/00000000000000b2.png', colors: ['#5aa9ff', '#1b1650'], badge: 'Nowość', featured: true, bannerImage: bannerArt('#a6e1ff', '#4a5be0', '#120f3a'), banner: '/api/launcher/offers/00000000000000b3.jpg' },
+    { id: 'o0000000003', name: 'Zestaw Smoka', line: 'Smocze skrzydła i Smoczek u boku – na zawsze, bez Hammer+.', price: 1999, text: '19,99 zł', billing: 'once', plus: null, hammers: 0, things: [{ key: 'wings/dragon', name: 'Smocze skrzydła' }, { key: 'pet/dragon', name: 'Smoczek' }], gives: 'Smocze skrzydła + Smoczek', icon: '🐉', colors: ['#4fd68a', '#0c3b22'], badge: '', featured: true },
+    { id: 'o0000000004', name: 'Paczka startowa', line: '1500 młotków i 7 dni Hammer+ na dobry początek.', price: 1499, text: '14,99 zł', billing: 'once', plus: { days: 7 }, hammers: 1500, things: [], gives: 'Hammer+ na 7 dni + 1500 🔨', icon: '🎁', colors: ['#ff6fae', '#3a0b22'], badge: '−20%', featured: false },
+  ];
+  const subs = [];
+  window.__subscriptions = (list) => (subs.splice(0, subs.length, ...list), shopTell());
+  const shopOffers = () => {
+    const n = window.__featuredOffers ?? 1;
+    const live = new Set(subs.filter((x) => x.state !== 'ended').map((x) => x.offer));
+    return (window.__noOffers ? [] : SHOP_OFFERS).map((o, i) => ({ ...o, featured: o.featured && i < n, ...(live.has(o.id) && { subscribed: true }) }));
+  };
+  const plusUntil = () => (plus.active ? Math.max(UNTIL * 1000, Date.now() + 25 * 864e5) : null);
   const shopState = () => ({
     hammers: wallet.hammers, plus: plus.active, daily: { amount: 10, available: plus.active && !wallet.claimed, claimed: wallet.claimed, resetsIn: 7 * 3600e3 + 12 * 60e3 },
     payments: wallet.payments, packs: SHOP_PACKS.map((p) => ({ ...p })), currency: 'pln', deal: shopOwned(SHOP_DEAL.key) ? null : { ...SHOP_DEAL, endsIn: 7 * 3600e3 + 12 * 60e3 },
     catalogue: shopCatalogue(), history: wallet.history.map((l) => ({ ...l })), at: Date.now(), account: { id: 'acc1', name: 'HammerGracz' },
+    plans: window.__noPlans ? [] : SHOP_PLANS.map((p) => ({ ...p })), offers: shopOffers(), subscriptions: subs.map((x) => ({ ...x })), plusUntil: plusUntil(),
   });
   const shopTell = () => {
     const st = shopState();
@@ -1127,12 +1149,20 @@ function mock() {
       refresh: async ({ check = false } = {}) => {
         await wait(120);
         shopGuard();
-        // a pack paid in the browser: Stripe confirms it at the second look
+        // a pack, a plan or an offer paid in the browser: Stripe confirms it at the second look
         if (check && wallet.pending && ++wallet.pending.looks >= 2) {
-          const pack = wallet.pending.pack;
+          const { pack, plan, offer } = wallet.pending;
           wallet.pending = null;
-          wallet.hammers += pack.hammers;
-          wallet.history.unshift({ d: pack.hammers, why: 'pack', text: `Paczka ${pack.hammers} młotków`, at: Date.now() });
+          if (pack) {
+            wallet.hammers += pack.hammers;
+            wallet.history.unshift({ d: pack.hammers, why: 'pack', text: `Paczka ${pack.hammers} młotków`, at: Date.now() });
+          }
+          if (plan) window.__plus(true);
+          if (offer) {
+            if (offer.hammers) (wallet.hammers += offer.hammers), wallet.history.unshift({ d: offer.hammers, why: 'gift', text: offer.name, at: Date.now() });
+            if (offer.billing === 'month') subs.unshift({ id: `sub_preview${subs.length + 1}`, offer: offer.id, name: offer.name, price: offer.price, text: offer.text, state: 'active', periodEnd: Date.now() + 30 * 864e5, since: Date.now(), payments: 1, gives: offer.gives, plus: Boolean(offer.plus?.monthly), hammers: offer.hammers });
+            if (offer.plus) window.__plus(true);
+          }
         }
         return shopTell();
       },
@@ -1176,14 +1206,67 @@ function mock() {
         // every pack with its own percent (the owner sets them with the code) – the pill shows the range
         return { code: 'STREAM10', label: '−10% do −15%', creator: 'StreamerPL', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }, { id: 'p2500', price: 2200, discount: 330, total: 1870, text: '18,70 zł', percent: 15 }] };
       },
-      checkout: async (id, code) => {
+      checkout: async (what, code, consent) => {
         await wait(250);
         shopGuard();
-        const pack = SHOP_PACKS.find((p) => p.id === id);
+        // the website refuses a payment without the ticked box (hammershop-bot/src/web/consent.js)
+        if (consent !== true) throw new Error('Zaznacz zgodę na natychmiastowe dostarczenie, żeby przejść do płatności.');
+        window.__paidConsent = consent;
+        const want = typeof what === 'string' ? { pack: what } : what ?? {};
+        window.__paidFor = want;
+        window.__paidWith = code || '';
+        if (want.plan) {
+          const plan = SHOP_PLANS.find((p) => p.id === want.plan);
+          if (!plan) throw new Error('Nie ma już takiego planu Hammer+ – odśwież Sklep i wybierz ponownie.');
+          wallet.pending = { plan, looks: 0 };
+          return { opened: true, order: 'o-preview' };
+        }
+        if (want.offer) {
+          const offer = SHOP_OFFERS.find((o) => o.id === want.offer);
+          if (!offer) throw new Error('Tej oferty nie ma już w Sklepie – odśwież Sklep.');
+          wallet.pending = { offer, looks: 0 };
+          return { opened: true, order: 'o-preview' };
+        }
+        const pack = SHOP_PACKS.find((p) => p.id === want.pack);
         if (!pack) throw new Error('Nie ma już takiej paczki – odśwież Sklep.');
         wallet.pending = { pack, looks: 0 };
-        window.__paidWith = code || '';
         return { opened: true, order: 'o-preview' };
+      },
+      // „Anuluj subskrypcję” / „Wznów” (hammershop-bot/src/web/offerpay.js → subscription)
+      subscription: async (id, action) => {
+        await wait(200);
+        shopGuard();
+        const sub = subs.find((x) => x.id === id);
+        if (!sub) throw new Error('Nie ma takiej subskrypcji na tym koncie.');
+        sub.state = action === 'cancel' ? 'ending' : 'active';
+        window.__subActions = [...(window.__subActions ?? []), [id, action]];
+        const shop = shopTell();
+        return { subscription: { ...sub }, shop };
+      },
+      // „Masz kod?”: a promo / creator code → its prices for packs, plans and offers; anything else is a code for an item
+      // (codes.redeem below – the website's 404 makes main try it there).
+      code: async (code) => {
+        await wait(250);
+        shopGuard();
+        const typed = String(code).trim().toUpperCase();
+        window.__codesTyped = [...(window.__codesTyped ?? []), typed];
+        if (typed === 'STREAM10') {
+          return {
+            promo: {
+              code: 'STREAM10', label: '−10% do −15%', creator: 'StreamerPL',
+              packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }, { id: 'p2500', price: 2200, discount: 330, total: 1870, text: '18,70 zł', percent: 15 }],
+              plans: [{ id: 'p30', price: 1400, discount: 140, total: 1260, text: '12,60 zł', percent: 10 }, { id: 'pinf', price: 5000, discount: 750, total: 4250, text: '42,50 zł', percent: 15 }],
+              offers: [{ id: 'o0000000002', price: 1299, discount: 130, total: 1169, text: '11,69 zł', percent: 10 }],
+            },
+          };
+        }
+        if (typed === 'ZIMA10') throw new Error('Ten kod nie działa na nic, co jest teraz w Sklepie.');
+        const make = CODE_ITEMS[typed];
+        if (!make) throw new Error('Nie ma takiego kodu – sprawdź pisownię.'); // the bot's own words (hammershop-bot/src/web/codes.js)
+        const item = make();
+        const had = plus.codeItems.find((i) => i.id === item.id);
+        if (!had) plus.codeItems.unshift(item);
+        return { redeemed: { item: had ?? item, already: Boolean(had), ...codesState() }, shop: shopTell() };
       },
     },
     codes: {
@@ -1791,8 +1874,8 @@ async function main() {
       const bar = document.querySelector('.titlebar');
       if (bar.scrollWidth > bar.clientWidth + 1) out.push('pasek tytułu się nie mieści');
       const dev = document.querySelector('.tb-dev').getBoundingClientRect();
-      const pill = (document.getElementById('tb-sound') ?? document.getElementById('tb-plus')).getBoundingClientRect();
-      if (!dev.width || dev.right > pill.left - 8) out.push('„developed by 120FpsPlayer” nachodzi na przycisk dźwięku albo Hammer+');
+      const pill = document.getElementById('tb-sound').getBoundingClientRect();
+      if (!dev.width || dev.right > pill.left - 8) out.push('„developed by 120FpsPlayer” nachodzi na przycisk dźwięku');
       for (const el of document.querySelectorAll('#view .card, #view .plus-hero')) {
         const r = el.getBoundingClientRect();
         const v = view.getBoundingClientRect();
@@ -1807,14 +1890,16 @@ async function main() {
     });
     for (const text of bad) errors.push(`${where}: ${text}`);
   };
-  const plusPill = () => page.locator('#tb-plus').click();
+  // (the title bar has no Hammer+ pill any more: the page opens from the Sklep – „Co daje Hammer+?”)
+  const plusPill = () => page.evaluate(() => HS.go('plus'));
 
   // Off: the page behind the pill – what it gives, where the code goes.
   await page.evaluate(() => window.__emit('task:progress', { label: 'Instalacja: Sodium', done: 8, total: 8 })); // the task card from before goes away
   await page.waitForTimeout(1700);
   await noToasts();
   await plusPill();
-  await count('.tb-plus.on', 0);
+  await count('#tb-plus', 0);
+  await count('.plus-badge', 0);
   await count('.perk', 13);
   await shot('40-hammerplus-wylaczony');
   await fits('Hammer+ wyłączony');
@@ -1836,13 +1921,13 @@ async function main() {
     window.__plus(true);
     window.__emit('plus:restored', window.__plusStatus());
   });
-  await page.waitForSelector('.tb-plus.on', { timeout: 5000 }).catch(() => null);
-  await count('.tb-plus.on', 1);
+  await page.waitForSelector('.plus-badge', { timeout: 5000 }).catch(() => null);
+  await count('.plus-badge', 1);
   await page.waitForTimeout(400);
   await shot('43b-hammerplus-wrocil-sam-z-konta');
   await noToasts();
   await page.evaluate(() => window.__plus(false));
-  await count('.tb-plus.on', 0);
+  await count('.plus-badge', 0);
 
   // The locked features, each with its gold marker.
   await nav('Ustawienia');
@@ -1972,6 +2057,8 @@ async function main() {
   await count('.shop-plus:not(.on)', 1);
   await count('#tb-hammers:not([hidden])', 1);
   await count('.shop-tab', 12);
+  await count('.shop-banner .sb-slide', 1); // the owner's featured offer above everything (one by default here)
+  await count('.shop-banner .sb-dot', 0);
   await noToasts();
   await shot('48g-sklep');
   await fits('Sklep');
@@ -2053,8 +2140,10 @@ async function main() {
   await page.waitForTimeout(500);
   await count('.shop-code.on', 1);
   await count('.shop-pack.cut', 2);
-  await count('.shop-pack-code.none', 1);
-  await count('.shop-pack-off', 2); // each pack says its own percent
+  await count('.shop-pack .shop-pack-code.none', 1);
+  await count('.shop-pack .shop-pack-off', 2); // each pack says its own percent
+  await count('.sm-plan.cut', 2); // the same code lowers two Hammer+ plans and the monthly offer
+  await count('.sm-offer.cut', 1);
   if (!/^−10% (do|to) −15%$/.test(await page.locator('.shop-code-off').innerText())) throw new Error('The pill beside the code must show the range of the packs\' percents');
   await page.locator('.shop-code').scrollIntoViewIfNeeded();
   await shot('48m4-sklep-kod-tworcy');
@@ -2062,8 +2151,17 @@ async function main() {
   await small('48m5-sklep-kod-tworcy-male-okno', () => fits('Sklep → Młotki z kodem twórcy, małe okno'));
   // A pack: the payment opens in the browser, the launcher waits – the młotki come by themselves. The code goes along.
   await page.locator('.shop-pack[data-pack="p2500"] .btn').click();
+  // first the window before Stripe: „Przejdź do płatności” waits for the box „Chcę dostać zakup od razu…”
+  await page.waitForTimeout(400);
+  await count('.modal .sm-consent-input:not(:checked)', 1);
+  await count('.modal .sm-consent-pay[disabled]', 1);
+  await shot('48m6-sklep-zgoda-przed-platnoscia');
+  await page.locator('.modal .sm-consent').click();
+  await count('.modal .sm-consent-pay:not([disabled])', 1);
+  await page.locator('.modal .sm-consent-pay').click();
   await page.waitForTimeout(500);
   await count('.modal .shop-pay', 1);
+  if ((await page.evaluate(() => window.__paidConsent)) !== true) throw new Error('The payment must go with the ticked box');
   if ((await page.evaluate(() => window.__paidWith)) !== 'STREAM10') throw new Error('The pack must be paid with the typed code');
   await shot('48n-sklep-platnosc');
   await page.locator('.modal-foot .btn', { hasText: 'Sprawdź teraz' }).click();
@@ -2196,7 +2294,6 @@ async function main() {
   await shot('49-hammerplus-wklejony-kod');
   await page.locator('button', { hasText: 'Aktywuj' }).click();
   await page.waitForTimeout(400);
-  await count('.tb-plus.on', 1);
   await count('.plus-badge', 1);
   await count('.plus-hero.on', 1);
   await count('.plus-role', 0); // the 💎 Hammer+ role on Discord follows the code without a box on this page
@@ -2660,7 +2757,6 @@ async function main() {
   await nav('Graj');
   await page.evaluate(() => window.__plus(false, 'expired'));
   await page.waitForTimeout(400);
-  await count('.tb-plus.on', 0);
   await count('.plus-badge', 0);
   await plusPill();
   await count('.plus-hero.on', 0);

@@ -35,6 +35,10 @@
  *   GET    plus                  → { ready, publicKey, plans, grants }
  *   POST   plus/grant            { nick, days } → { code, record }        POST plus/check { code }
  *   PUT    plus/plans            (owner) { plans: [{ id?, name, days, price }] }
+ *   GET    offers                → „Oferty i subskrypcje” (Hammer+ tab): the offers, the subscriptions, the catalogue's
+ *                                things; POST offers · PUT offers/<id> · DELETE offers/<id> · PUT offers/picture?kind=
+ *                                icon|banner (raw body) · POST subscriptions/<id>/cancel { now? } · POST subscriptions/<id>/
+ *                                resume – owner only (src/web/offersadmin.js)
  *   GET    featured              POST featured        DELETE featured/<id>
  *   GET    orders                → the newest website orders
  *   GET    referrals             → „Zaproś znajomego”: the totals and the accounts that brought the most people
@@ -88,7 +92,7 @@
  *   GET    shop                  → „Sklep” (Hammer Launcher's site – src/web/shop.js): { packs, standardPacks, daily, deal,
  *                                  today, kinds, things, stats, top, recent, currency, minimum, canEdit }
  *   GET    shop/wallet?nick=     → { wallet | null, account { mc, nick } } – one account's młotki, purchases and history
- *   PUT    shop/packs            (owner – it is money) { packs: [{ hammers, price }] } → { packs } ([]: the standard ones)
+ *   PUT    shop/packs            (owner – it is money) { packs: [{ hammers, price, badge? }] } → { packs } ([]: the standard ones) – edited in the Hammer+ tab
  *   PUT    shop/settings         (owner) { daily?, deal?, kinds? { kind: price }, items? { key: price | 0 | null } }
  *   POST   shop/grant            (owner) { nick, amount (negative: take away), note? } → { amount, hammers, nick }
  *   GET    messages              → „Wiadomości”: { messages (the contact form's, newest first), unread, topics,
@@ -503,6 +507,7 @@ function codesJson(h, owner) {
     items: codes.items().map((i) => ({ ...codes.itemRow(i), createdBy: named(i.createdBy) })),
     plans: store.plusPlans(),
     packs: shop.packsJson(h.currency()),
+    offers: require('./offers').list().map((o) => ({ id: o.id, name: o.name, price: o.price, billing: o.billing, active: o.active })), // „Oferty i subskrypcje” a code can work on
     maxReward: codes.MAX_REWARD,
     currency: h.currency(),
     minimum: codes.minimum(h.currency()),
@@ -551,7 +556,7 @@ async function creatorMinecraft(h, body, existing) {
 /** What the creator is told about – a change here sends them the card again (also a product's own percent). */
 const ownPercents = (map) => Object.entries(map ?? {}).sort(([a], [b]) => a.localeCompare(b));
 const promoTerms = (p) =>
-  JSON.stringify([p.code, p.percent, p.amount, p.maxUses, p.expiresAt, p.plans, p.oncePerPerson, p.firstOnly, p.active, p.plus !== false, p.hammers === true, p.packs ?? [], p.reward ?? null, p.creator?.mc ?? null, ownPercents(p.percents?.plans), ownPercents(p.percents?.packs)]);
+  JSON.stringify([p.code, p.percent, p.amount, p.maxUses, p.expiresAt, p.plans, p.oncePerPerson, p.firstOnly, p.active, p.plus !== false, p.hammers === true, p.packs ?? [], p.reward ?? null, p.creator?.mc ?? null, ownPercents(p.percents?.plans), ownPercents(p.percents?.packs), ...(p.offers === true ? [p.offerIds ?? [], ownPercents(p.percents?.offers)] : [])]);
 
 /** The details DM (change: 'new' | 'changed' | 'again') → true / false, written on the code for the panel. */
 async function tellCreator(h, p, change) {
@@ -563,8 +568,11 @@ async function tellCreator(h, p, change) {
 
 const dmNote = (dm) => (dm === true ? ' · 📩 szczegóły wysłane twórcy na priv' : dm === false ? ' · ⚠️ wiadomość do twórcy nie doszła (zamknięte DM albo nie ma go na serwerze)' : '');
 
-/** „Hammer+”, „młotki” or „Hammer+ i młotki” – what the code works on. */
-const promoThings = (p) => [p.plus !== false ? 'Hammer+' : null, p.hammers === true ? 'młotki' : null].filter(Boolean).join(' i ');
+/** „Hammer+”, „młotki”, „Hammer+ i młotki”, „Hammer+, młotki i oferty” – what the code works on. */
+const promoThings = (p) => {
+  const all = [p.plus !== false ? 'Hammer+' : null, p.hammers === true ? 'młotki' : null, p.offers === true ? 'oferty' : null].filter(Boolean);
+  return all.length > 2 ? `${all.slice(0, -1).join(', ')} i ${all.at(-1)}` : all.join(' i ');
+};
 
 /**
  * „−10% na Hammer+” – and when the products get different percents, each of them: „−5% do −25% na Hammer+ i młotki
@@ -689,6 +697,7 @@ async function api(req, res, url, h) {
       if (!file || !require('node:fs').existsSync(file)) return h.fail(res, 404, 'Nie znaleziono');
       return h.send(res, 200, require('node:fs').readFileSync(file), { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600' });
     }
+    if ((route === 'offers' || route === 'subscriptions') && profile.launcher) return require('./offersadmin').handle(req, res, url, h, { head: route, arg: null, method, owner, ownerOnly, log, user, readBytes });
     return h.fail(res, 404, 'Nie znaleziono');
   }
 
@@ -757,6 +766,11 @@ async function api(req, res, url, h) {
     if (h.limited(req, 'code-picture', 20)) return h.fail(res, 429, 'Za dużo plików naraz – odczekaj minutę.');
     const buffer = await readBytes(req, codes.PICTURE_LIMIT, 'Obrazek może mieć najwyżej 256 KB – panel sam go zmniejsza, wybierz go jeszcze raz.');
     return h.send(res, 200, codes.stagePicture(buffer, url.searchParams.get('type')));
+  }
+
+  // „Oferty i subskrypcje” in the Hammer+ tab (src/web/offersadmin.js) – a picture is the raw body, so before jsonBody.
+  if ((head === 'offers' || head === 'subscriptions') && profile.launcher) {
+    return require('./offersadmin').handle(req, res, url, h, { head, arg, method, owner, ownerOnly, log, user, readBytes });
   }
 
   const body = method === 'DELETE' ? {} : await h.jsonBody(req);
