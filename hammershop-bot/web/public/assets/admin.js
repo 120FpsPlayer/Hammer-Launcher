@@ -1615,7 +1615,7 @@
     });
 
     // ── Przedmioty na kod ──
-    var SLOT_ICON = { cape: '🧥', wings: '🪽', halo: '😇', hat: '🎩', pet: '🦊' };
+    var SLOT_ICON = { cape: '🧥', wings: '🪽', halo: '😇', hat: '🎩', pet: '🦊', sword: '🗡️', pickaxe: '⛏️', bow: '🏹' };
     var TYPE_LABEL = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Dodatek z Hammer+', emote: 'Emotka z Hammer+' };
     function itemType() { return checked('item-type') || 'cape'; }
     function fillSelect(select, ids, names, keep) {

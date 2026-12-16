@@ -12,8 +12,8 @@
  *   · the owner (grant – the panel's „Daj młotki”, Hammer AI).
  *   · a prize (prize – a Discord giveaway with młotki, src/features/ai/prizes.js): once per win, whatever asks twice;
  * and are spent on:
- *   · the shop's own catalogue: one Hammer+ cape, cosmetic, emote, trail or sky for good, without Hammer+
- *     ('<kind>/<id>' – kept in the wallet's `owned`);
+ *   · the shop's own catalogue: one Hammer+ cape, cosmetic, emote, trail, sky or item skin for good, without Hammer+
+ *     ('<kind>/<id>' – kept in the wallet's `owned`; an item skin's kind is its slot: 'sword/sword_fire');
  *   · items on a code that have a price (src/web/codes.js – 'item/<id>'): capes from a picture, skins, limited „OG”
  *     pieces – what Hammer+ does not unlock. Buying one adds the account to the item's owners, with its piece number.
  *
@@ -68,6 +68,8 @@ const KINDS = Object.freeze({
   capeMoving: { name: 'Ruchoma peleryna', price: 600 },
   wings: { name: 'Skrzydła', price: 700 },
   pet: { name: 'Zwierzak', price: 800 },
+  // the price of every item skin (sword, pickaxe, bow – codes.ITEM_SKIN_SLOTS), whichever slot it dresses
+  itemSkin: { name: 'Skórka przedmiotu', price: 450 },
 });
 /** The packs until the owner sets his own: price in the smallest unit of the site's currency (grosze). */
 const DEFAULT_PACKS = Object.freeze([
@@ -84,10 +86,11 @@ const BUILT_IN = (() => {
   for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail']) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id]);
   for (const id of codes.UNLOCK_EMOTES) add('emote', id, codes.NAMES.emote[id]);
   for (const [id, name] of Object.entries(SKIES)) add('sky', id, name);
+  for (const slot of codes.ITEM_SKIN_SLOTS) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id], 'itemSkin');
   return Object.freeze(out);
 })();
 const BY_KEY = new Map(BUILT_IN.map((e) => [e.key, e]));
-const labelOf = (entry) => `${KINDS[entry.kind].name}: ${entry.name}`;
+const labelOf = (entry) => `${KINDS[entry.kind]?.name ?? codes.SLOT_NAMES[entry.kind]}: ${entry.name}`;
 
 /**
  * A bought thing of the catalogue as an item (codes.js reads it like an item on a code). Its id is made from the key,

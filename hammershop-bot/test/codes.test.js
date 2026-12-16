@@ -762,17 +762,22 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'SKRZYDLA', name: 'Skrzydła anioła', type: 'cosmetic', slot: 'wings', ref: 'angel' } }));
   ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'TANIEC', name: 'Taniec', type: 'emote', emote: 'dance' } }));
   ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLOTA', name: 'Złota peleryna', type: 'cosmetic', slot: 'cape', ref: 'gold' } }));
-  for (const code of ['SKRZYDLA', 'TANIEC', 'ZLOTA']) ok(await redeem('Dinnerbone', code));
+  // an item skin on a code is a cosmetic of its slot, like the wings
+  ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'LUKOGNIA', name: 'Ognisty łuk', type: 'cosmetic', slot: 'bow', ref: 'bow_fire' } }));
+  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLYLUK', name: 'X', type: 'cosmetic', slot: 'bow', ref: 'sword_fire' } }), 400, /Wybierz dodatek/);
+  for (const code of ['SKRZYDLA', 'TANIEC', 'ZLOTA', 'LUKOGNIA']) ok(await redeem('Dinnerbone', code));
   const mine = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Dinnerbone') }));
-  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [] });
+  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [], sword: [], pickaxe: [], bow: ['bow_fire'] });
+  assert.equal(mine.items.find((i) => i.code === 'LUKOGNIA')?.slot ?? mine.items.find((i) => i.ref === 'bow_fire').slot, 'bow');
 
   // Worn: the wings and the gold cape it holds; a hat it does not hold is refused.
-  const worn = ok(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', halo: false, hat: null, pet: null } }));
-  assert.deepEqual([worn.cape, worn.cosmetics.wings], ['gold', 'angel']);
+  const worn = ok(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', halo: false, hat: null, pet: null, bow: 'bow_fire' } }));
+  assert.deepEqual([worn.cape, worn.cosmetics.wings, worn.cosmetics.bow], ['gold', 'angel', 'bow_fire']);
+  refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', bow: 'bow_ice' } }), 403, /skórki przedmiotów/);
   refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', hat: 'crown' } }), 403, /Dodatki/);
   refused(await wear('Dinnerbone', { cape: 'royal' }), 403, /częścią Hammer\+/);
   let seen = await capesOf('Dinnerbone');
-  assert.deepEqual([seen.capes[MC.Dinnerbone], seen.looks[MC.Dinnerbone].wings], ['gold', 'angel']);
+  assert.deepEqual([seen.capes[MC.Dinnerbone], seen.looks[MC.Dinnerbone].wings, seen.looks[MC.Dinnerbone].bow], ['gold', 'angel', 'bow_fire']);
 
   // Emotes: the one it holds; another one still needs Hammer+.
   const { session } = sessions.issue({ mc: MC.Dinnerbone, name: 'Dinnerbone' });
@@ -782,7 +787,7 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   refused(await emote('wave'), 403, /Emotki są częścią Hammer\+/);
 
   // The items go (deleted in the panel): nobody sees the wings or the cape on that account any more.
-  for (const code of ['SKRZYDLA', 'ZLOTA']) ok(await call('DELETE', `/api/admin/codes/items/${codes.itemByCode(code).id}`, { who: OWNER }));
+  for (const code of ['SKRZYDLA', 'ZLOTA', 'LUKOGNIA']) ok(await call('DELETE', `/api/admin/codes/items/${codes.itemByCode(code).id}`, { who: OWNER }));
   seen = await capesOf('Dinnerbone');
   assert.deepEqual(seen, { capes: {} });
   // A Hammer+ account renewing its code does not stretch what was worn through codes.

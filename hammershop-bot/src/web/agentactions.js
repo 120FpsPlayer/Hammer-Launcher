@@ -166,14 +166,14 @@ const TOOLS = [
   {
     name: 'przedmiot_na_kod',
     description:
-      `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i dostaje dodatek albo emotkę z Hammer+ na swoje konto – bez Hammer+. ${CARD} ` +
+      `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i dostaje dodatek, emotkę albo skórkę przedmiotu z Hammer+ na swoje konto – bez Hammer+. ${CARD} ` +
       'Pelerynę albo skina z obrazka robi się w Panel admina → Kody (tam wgrywa się obrazek) – wtedy powiedz to właścicielowi zamiast przygotowywać kartę.',
     strict: true,
     input_schema: object({
       nazwa: str('Nazwa, którą zobaczą gracze, np. „Korona Zimy 2026”'),
       kod: str('Kod, np. KORONA2026 (4–24 znaki), albo "" = wymyśl sam'),
-      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'emote'], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet albo emote'),
-      ktory: str('Id dodatku albo emotki (np. crown, angel, fox, dance) – lista w opisie błędu, gdy nie wiesz'),
+      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'emote', 'sword', 'pickaxe', 'bow'], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, emote albo skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk)'),
+      ktory: str('Id dodatku, emotki albo skórki (np. crown, angel, fox, dance, sword_fire) – lista w opisie błędu, gdy nie wiesz'),
       ile_osob: int('Ile osób może go dostać (0 = bez limitu)'),
       na_ile_dni: int('Na ile dni od wpisania kodu (0 = na zawsze)'),
       og: bool('Odznaka OG w launcherze (z numerem sztuki)'),
@@ -660,7 +660,7 @@ function prepare(name, input, ctx) {
       const slot = input.rodzaj;
       const id = String(input.ktory ?? '').trim().toLowerCase();
       const allowed = slot === 'emote' ? codes.UNLOCK_EMOTES : codes.UNLOCKS[slot];
-      if (!allowed) return 'Rodzaj: cape, wings, halo, hat, pet albo emote.';
+      if (!allowed) return 'Rodzaj: cape, wings, halo, hat, pet, emote, sword, pickaxe albo bow.';
       if (!allowed.includes(id)) return `Nie ma takiego (${slot}: „${oneLine(id, 30)}”). Do wyboru: ${allowed.map((x) => `${x} (${codes.NAMES[slot]?.[x] ?? x})`).join(', ')}.`;
       const code = codes.normalize(input.kod) || `${id.toUpperCase().slice(0, 10)}${Math.floor(100 + Math.random() * 900)}`;
       if (!codes.CODE.test(code)) return `Kod „${code}” nie pasuje: 4–24 znaki – litery, cyfry, „-” i „_”.`;

@@ -23,8 +23,9 @@
  *                         cosmetics – tells newer clients everything; a designed cape is cape "design" + its capeDesign code.
  *                         A Hammer Client older than 2.6.0 (User-Agent) gets the still look-alike in `looks` too for a
  *                         cape it cannot draw (a design, an item cape, a moving cape newer than it) – it would draw none
- *   PUT cape              Bearer, { cape: "<capeId>" | "design" | null, design?: "<code>", cosmetics?: { wings, halo, haloStyle, hat, pet } | null } → { cape,
- *                         cosmetics? } – cosmetics (Hammer+): wings / hat / pet ids (COSMETICS) or null, halo true /
+ *   PUT cape              Bearer, { cape: "<capeId>" | "design" | null, design?: "<code>", cosmetics?: { wings, halo, haloStyle, hat, pet, trail,
+ *                         sword, pickaxe, bow } | null } → { cape, cosmetics? } – cosmetics (Hammer+): wings / hat / pet /
+ *                         trail ids and the item skins (sword / pickaxe / bow – COSMETICS) or null, halo true /
  *                         false and which one (haloStyle; left out = the golden one); a slot left out of it = none (a
  *                         launcher older than the pets sends no `pet`); cosmetics
  *                         left out (older launchers) = no change, null = none. Or, for the capes everybody may wear (FREE_CAPES),
@@ -39,7 +40,8 @@
  *                         the item on that code goes to this Minecraft account (its limits: how many people, Hammer+ only,
  *                         only some nicks, until when). 10 tries a minute per address.
  *   GET items             header X-Minecraft-Token → { items: [what the account holds], unlocked: { capes, wings, halo,
- *                         hat, pet, emotes } } – what the launcher shows on Skórka and writes for Hammer Client
+ *                         hat, pet, trail, emotes, skies, sword, pickaxe, bow } } – what the launcher shows on Skórka and
+ *                         writes for Hammer Client
  *   GET items/<key>.png   an item's picture (a cape or a skin) – public; a new picture is a new key, so it never changes
  *   GET accounts?names=a,b  { accounts: { "<name as asked>": "<uuid>" } } – public, at most 100 nicknames, 300 calls a
  *                         minute per address (IN_GAME_LIMITS – GET capes and PUT presence have 600 in place of the general 120): the Hammer Launcher account (32 hex digits) a nickname belongs to – any
@@ -190,7 +192,11 @@ const COSMETICS = Object.freeze({
   pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
   trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow'],
   haloStyle: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'],
+  // item skins: the look of the sword, pickaxe and bow in the hand (Hammer Client 2.9.0; older ones ignore them)
+  ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
 });
+/** The slots worn by id: everything but the halo (true / false + haloStyle). */
+const LOOK_SLOTS = Object.freeze(['wings', 'hat', 'pet', 'trail', ...codes.ITEM_SKIN_SLOTS]);
 const MOJANG_PROFILE = 'https://api.minecraftservices.com/minecraft/profile';
 const CLOUD_LIMIT = 256 * 1024;
 const CAPE_LIMIT = 4 * 1024;
@@ -223,7 +229,7 @@ function capeBody(cape) {
 const expOf = (until) => (until === 0 ? 0 : Math.floor(until / 1000));
 /** The slots of a look the account holds through codes: { slot: until } – null when one of them is not held. */
 function lookThroughCodes(mc, look) {
-  const worn = [['wings', look.wings], ['hat', look.hat], ['pet', look.pet], ['trail', look.trail], ['halo', look.halo ? look.haloStyle ?? 'halo' : null]].filter(([, id]) => id);
+  const worn = [...LOOK_SLOTS.map((slot) => [slot, look[slot]]), ['halo', look.halo ? look.haloStyle ?? 'halo' : null]].filter(([, id]) => id);
   const untils = worn.map(([slot, id]) => codes.cosmeticUntil(mc, slot, id));
   if (untils.some((u) => u === null)) return null;
   const ends = untils.filter((u) => u !== 0);
@@ -233,7 +239,7 @@ function lookThroughCodes(mc, look) {
 function heldLook(mc, look) {
   if (!look) return null;
   const out = { ...look };
-  for (const slot of ['wings', 'hat', 'pet', 'trail']) if (out[slot] && codes.cosmeticUntil(mc, slot, out[slot]) === null) delete out[slot];
+  for (const slot of LOOK_SLOTS) if (out[slot] && codes.cosmeticUntil(mc, slot, out[slot]) === null) delete out[slot];
   if (out.halo && codes.cosmeticUntil(mc, 'halo', out.haloStyle ?? 'halo') === null) {
     delete out.halo;
     delete out.haloStyle;
@@ -248,10 +254,13 @@ function designBody(cape, design) {
   return design;
 }
 
-/** body.cosmetics → { wings, halo, haloStyle, hat, pet, trail } (null / false = none); undefined when it was not sent (older launchers). */
+/**
+ * body.cosmetics → { wings, halo, haloStyle, hat, pet, trail, sword, pickaxe, bow } (null / false = none); undefined
+ * when it was not sent (older launchers).
+ */
 function cosmeticsBody(value) {
   if (value === undefined) return undefined;
-  if (value === null) return { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: null };
+  if (value === null) return { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: null, ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((s) => [s, null])) };
   if (!isObject(value)) throw problem(400, 'Pole „cosmetics” musi być obiektem { wings, halo, hat, pet } – albo null, żeby zdjąć dodatki.');
   const slot = (name) => {
     const id = value[name] ?? null;
@@ -263,9 +272,9 @@ function cosmeticsBody(value) {
   if (typeof halo !== 'boolean') throw problem(400, 'Pole „halo” to true albo false.');
   // which halo: launchers before 1.0.3 send none – the golden one
   const style = slot('haloStyle');
-  return { wings: slot('wings'), halo, haloStyle: halo ? style ?? 'halo' : null, hat: slot('hat'), pet: slot('pet'), trail: slot('trail') };
+  return { wings: slot('wings'), halo, haloStyle: halo ? style ?? 'halo' : null, hat: slot('hat'), pet: slot('pet'), trail: slot('trail'), ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((s) => [s, slot(s)])) };
 }
-const wearsCosmetics = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet || look.trail));
+const wearsCosmetics = (look) => Boolean(look && (look.halo || LOOK_SLOTS.some((slot) => look[slot])));
 
 /** Nested deeper than the database can write back (a 256 KB body of "[[[[…" parses, but can't be saved). */
 function tooDeep(value, max = MAX_DEPTH) {
@@ -833,7 +842,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const capeUntil = cape !== null && !FREE_CAPES.includes(cape) ? codes.capeUntil(mc, cape) : null;
     if (cape !== null && !FREE_CAPES.includes(cape) && capeUntil === null) return fail(res, 403, 'Ta peleryna jest częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
     const lookUntil = wearsCosmetics(look) ? lookThroughCodes(mc, look) : null;
-    if (wearsCosmetics(look) && lookUntil === null) return fail(res, 403, 'Dodatki (skrzydła, aureola, czapki, zwierzaki, smugi) są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+    if (wearsCosmetics(look) && lookUntil === null) return fail(res, 403, 'Dodatki (skrzydła, aureola, czapki, zwierzaki, smugi) i skórki przedmiotów są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
     const owner = mc ?? (await minecraftAccount(minecraftToken));
     const saved = capeUntil !== null ? store.setCape(owner, cape, expOf(capeUntil), { item: true }) : store.setCape(owner, cape, 0, { free: true });
     const worn = look && (lookUntil !== null ? store.setCosmetics(owner, look, expOf(lookUntil), { item: true }) : store.setCosmetics(owner, null, 0));

@@ -38,7 +38,8 @@
  *
  *    item = { id (10 hex), code, name, description, type ('cape' | 'skin' | 'cosmetic' | 'emote'),
  *      picture { file, hash, width, height } (cape, skin), variant ('classic' | 'slim', skin),
- *      ref { slot ('cape' | 'wings' | 'halo' | 'hat' | 'pet' | 'trail'), id } (cosmetic), emote (id, emote),
+ *      ref { slot ('cape' | 'wings' | 'halo' | 'hat' | 'pet' | 'trail' | 'sword' | 'pickaxe' | 'bow'), id } (cosmetic – the
+ *      last three are item skins), emote (id, emote),
  *      og (an „OG” badge), maxPeople | null, plusOnly, nicks [only these Minecraft accounts, lower case] , expiresAt (ms:
  *      the code works until then) | null, days (how long the item stays after redeeming) | null = forever, active,
  *      price (młotki 🔨 – the item is also sold in the launcher's „Sklep”, src/web/shop.js) | null = only on the code,
@@ -85,9 +86,15 @@ const UNLOCKS = Object.freeze({
   hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'],
   pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
   trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow'],
+  // item skins („Skórki przedmiotów” – Hammer Client 2.9.0, hammer-client/tools/itemskins.json): the look of a sword, pickaxe or bow
+  sword: ['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon', 'sword_emerald', 'sword_cosmic'],
+  pickaxe: ['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon', 'pickaxe_emerald', 'pickaxe_cosmic'],
+  bow: ['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon', 'bow_emerald', 'bow_cosmic'],
 });
+/** The slots of the item skins (a part of UNLOCKS): worn like cosmetics, drawn on the item in the hand. */
+const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow']);
 const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken']);
-const SLOT_NAMES = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga' };
+const SLOT_NAMES = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga', sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku' };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
 const NAMES = Object.freeze({
   cape: { gold: 'Złota', royal: 'Królewska', frost: 'Mróz', crimson: 'Karmazyn', flame: 'Płomień', sparks: 'Iskry', waves: 'Fale', aurora: 'Zorza', galaxy: 'Galaktyka' },
@@ -96,6 +103,9 @@ const NAMES = Object.freeze({
   hat: { crown: 'Korona', tophat: 'Cylinder', santa: 'Czapka Mikołaja', wizard: 'Kapelusz czarodzieja', viking: 'Hełm wikinga', headphones: 'Słuchawki', catears: 'Kocie uszy', devilhorns: 'Diabelskie rogi', partyhat: 'Imprezowa czapka', cap: 'Czapka z daszkiem', flowercrown: 'Wianek' },
   pet: { fox: 'Lisek', babydragon: 'Smoczek', ghost: 'Duszek', bee: 'Pszczółka', minihammer: 'Młotek' },
   trail: { sparkle: 'Iskierki', flame: 'Ogień', hearts: 'Serduszka', snow: 'Śnieżynki', rainbow: 'Tęcza' },
+  sword: { sword_hammer: 'Hammer', sword_fire: 'Ognisty', sword_ice: 'Lodowy', sword_neon: 'Neonowy', sword_emerald: 'Szmaragdowy', sword_cosmic: 'Kosmiczny' },
+  pickaxe: { pickaxe_hammer: 'Hammer', pickaxe_fire: 'Ognisty', pickaxe_ice: 'Lodowy', pickaxe_neon: 'Neonowy', pickaxe_emerald: 'Szmaragdowy', pickaxe_cosmic: 'Kosmiczny' },
+  bow: { bow_hammer: 'Hammer', bow_fire: 'Ognisty', bow_ice: 'Lodowy', bow_neon: 'Neonowy', bow_emerald: 'Szmaragdowy', bow_cosmic: 'Kosmiczny' },
   emote: { wave: 'Machanie', dance: 'Taniec', clap: 'Oklaski', cheer: 'Radość', bow: 'Ukłon', facepalm: 'Facepalm', point: 'Tam!', dab: 'Dab', floss: 'Floss', robot: 'Robot', guitar: 'Gitara', zombie: 'Zombie', salute: 'Salut', tpose: 'T-pose', laugh: 'Beka', cry: 'Płacz', kick: 'Kopniak', think: 'Hmm…', boxing: 'Boks', jacks: 'Pajacyki', chicken: 'Kurczak' },
 });
 const TYPE_NAMES = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Dodatek z Hammer+', emote: 'Emotka z Hammer+' };
@@ -751,10 +761,11 @@ function publicItem(item, owner = null) {
 
 /**
  * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
- * emotes, skies } (trail and skies: bought in „Sklep”; a launcher before 1.0.10 does not read them).
+ * emotes, skies, sword, pickaxe, bow } (trail, skies and the item skins: bought in „Sklep” or on a code; a launcher
+ * before 1.0.10 does not read them).
  */
 function unlocked(mc, now = Date.now()) {
-  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [] };
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [] };
   for (const { item } of ownedBy(mc, now)) {
     if (item.type === 'cape' && capeId(item)) out.capes.push(capeId(item));
     if (item.type === 'cosmetic') (item.ref.slot === 'cape' ? out.capes : out[item.ref.slot])?.push(item.ref.id);
@@ -781,7 +792,7 @@ function itemRow(item, now = Date.now()) {
 }
 
 module.exports = {
-  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, UNLOCK_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
+  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, UNLOCK_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,

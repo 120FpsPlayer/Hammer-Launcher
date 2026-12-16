@@ -32,7 +32,7 @@ const { createWebServer } = require('../src/web/server');
 const person = (id, name) => ({ id, username: name.toLowerCase(), global_name: name, avatar: null });
 const OWNER = person('1', 'Szef');
 const ADMIN = person('200000000000000041', 'Pomocnik');
-const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6' };
+const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Grumm: 'b6f3c1d2e4a54b7c9d8e0f1a2b3c4d5e' };
 const plusRunning = new Set();
 
 let fakes;
@@ -140,7 +140,7 @@ test('the shop of a new account: no młotki, the three packs, the whole catalogu
   assert.equal(deals[0].key, s.deal.key);
   assert.ok(deals[0].price < deals[0].was && deals[0].price % 5 === 0);
   const price = (key) => entry(s, key).was ?? entry(s, key).price;
-  assert.deepEqual(['emote/dance', 'sky/sky_space', 'trail/rainbow', 'halo/halofire', 'hat/crown', 'cape/gold', 'cape/galaxy', 'wings/angel', 'pet/fox'].map(price), [150, 200, 300, 300, 350, 400, 600, 700, 800]);
+  assert.deepEqual(['emote/dance', 'sky/sky_space', 'trail/rainbow', 'halo/halofire', 'hat/crown', 'cape/gold', 'sword/sword_fire', 'pickaxe/pickaxe_ice', 'bow/bow_cosmic', 'cape/galaxy', 'wings/angel', 'pet/fox'].map(price), [150, 200, 300, 300, 350, 400, 450, 450, 450, 600, 700, 800]);
   assert.equal(entry(s, 'cape/galaxy').moving, true);
   assert.equal(entry(s, 'cape/gold').moving, undefined);
   // Hammer+ stays the best deal: everything bought one by one costs several times a Hammer+ forever (50 zł ≈ 5000 młotków)
@@ -154,6 +154,15 @@ test('the catalogue matches what the launcher API and Hammer Client know', () =>
   assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'emote').map((e) => e.id), launcher.EMOTES.filter((e) => !launcher.FREE_EMOTES.includes(e)));
   assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'cape').map((e) => e.id).sort(), [...launcher.CAPES, ...Object.keys(launcher.MOVING_CAPES)].filter((c) => !launcher.FREE_CAPES.includes(c)).sort());
   assert.deepEqual(shop.MOVING_CAPES, Object.keys(launcher.MOVING_CAPES));
+  // the item skins: all of Hammer Client's (itemskins.json), one price kind for every slot
+  const skins = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'resources', 'assets', 'hammerclient', 'itemskins.json'), 'utf8'));
+  assert.deepEqual(codes.ITEM_SKIN_SLOTS, Object.keys(skins));
+  for (const slot of codes.ITEM_SKIN_SLOTS) {
+    assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === slot).map((e) => e.id), skins[slot], slot);
+    assert.deepEqual(launcher.COSMETICS[slot], skins[slot], slot);
+    assert.ok(shop.BUILT_IN.filter((e) => e.kind === slot).every((e) => e.priceKind === 'itemSkin' && codes.NAMES[slot][e.id]), slot);
+  }
+  assert.deepEqual(shop.KINDS.itemSkin, { name: 'Skórka przedmiotu', price: 450 });
   // the skies: the mod's own list after its free ones
   const java = fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Skies.java'), 'utf8');
   const ids = [...java.slice(java.indexOf('String[] IDS'), java.indexOf('};', java.indexOf('String[] IDS'))).matchAll(/"(sky_[a-z]+)"/g)].map((m) => m[1]);
@@ -213,6 +222,27 @@ test('emotes, trails and skies: bought ones work without Hammer+', async () => {
   refused(await wear('Alex', { cape: 'galaxy' }), 403, /Hammer\+/);
   ok(await buy('Alex', 'cape/galaxy'));
   assert.equal(ok(await wear('Alex', { cape: 'galaxy' })).cape, 'galaxy');
+});
+
+test('item skins: a bought one works without Hammer+ – worn, seen by others, in Hammer Client\'s unlocked list', async () => {
+  give('Grumm', 1000);
+  refused(await wear('Grumm', { cape: null, cosmetics: { sword: 'sword_fire' } }), 403, /skórki przedmiotów.*Hammer\+/);
+  const done = ok(await buy('Grumm', 'sword/sword_fire'));
+  assert.deepEqual(done.bought, { key: 'sword/sword_fire', name: 'Skórka miecza: Ognisty', price: 450, hammers: 550 });
+  assert.equal(entry(done.shop, 'sword/sword_fire').owned, true);
+  ok(await wear('Grumm', { cape: null, cosmetics: { sword: 'sword_fire' } }));
+  // only that one: another sword skin, or a bow skin beside it, still needs Hammer+ (or buying it too)
+  refused(await wear('Grumm', { cape: null, cosmetics: { sword: 'sword_ice' } }), 403, /Hammer\+/);
+  refused(await wear('Grumm', { cape: null, cosmetics: { sword: 'sword_fire', bow: 'bow_fire' } }), 403, /Hammer\+/);
+  ok(await wear('Grumm', { cape: null, cosmetics: { sword: 'sword_fire' } }));
+  const looks = ok(await call('GET', `/api/launcher/capes?uuids=${MC.Grumm}`));
+  assert.deepEqual(looks.looks[MC.Grumm], { sword: 'sword_fire' });
+  const items = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Grumm') }));
+  assert.deepEqual([items.unlocked.sword, items.unlocked.pickaxe, items.unlocked.bow], [['sword_fire'], [], []]);
+  const listed = items.items.find((i) => i.shop);
+  assert.deepEqual({ type: listed.type, slot: listed.slot, ref: listed.ref, name: listed.name }, { type: 'cosmetic', slot: 'sword', ref: 'sword_fire', name: 'Skórka miecza: Ognisty' });
+  // the owner sets the kind's price in the panel like any other
+  assert.deepEqual(shop.settingsJson().kinds.find((k) => k.id === 'itemSkin'), { id: 'itemSkin', name: 'Skórka przedmiotu', price: 450, standard: 450, things: 18 });
 });
 
 test('the daily młotki: only with an active Hammer+, once a Polish day', async () => {
@@ -308,7 +338,7 @@ test('the panel: packs, prices, the gift and „Daj młotki” – the owner onl
   const seen = ok(await call('GET', '/api/admin/shop', { who: ADMIN }));
   assert.equal(seen.canEdit, false);
   const first = ok(await call('GET', '/api/admin/shop', { who: OWNER }));
-  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 9, shop.BUILT_IN.length]);
+  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 10, shop.BUILT_IN.length]);
   assert.ok(first.stats.wallets >= 4 && first.stats.spent >= 700 && first.top.length && first.recent.length);
 
   // packs

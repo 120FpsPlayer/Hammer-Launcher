@@ -387,7 +387,9 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   // the same ids, slot by slot, as Hammer Client's own list (hammer-client/tools/gen_cosmetics.py writes it)
   const mod = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/cosmetics.json'), 'utf8'));
   const ids = (slot) => mod.items.filter((i) => i.slot === slot).map((i) => i.id);
-  assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: mod.trails.map((t) => t.id) });
+  // … and the item skins as Hammer Client's itemskins.json lists them (hammer-client/tools/gen_itemskins.py writes it)
+  const skins = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/itemskins.json'), 'utf8'));
+  assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: mod.trails.map((t) => t.id), ...skins });
   assert.deepEqual(Object.keys(launcher.MOVING_CAPES), mod.capes.map((c) => c.id));
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
 
@@ -841,4 +843,28 @@ test('GET plus: the launcher picks up a longer code of its account by itself –
   } finally {
     Date.now = clock;
   }
+});
+
+test('item skins (Hammer+): a sword, a pickaxe and a bow with their own look – stored, shown to others, only known ids', async () => {
+  reset();
+  const mc = account();
+  const code = plus.issue({ mc, days: 30 });
+  const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
+  const set = await call('PUT', '/api/launcher/cape', { code, body: { cape: null, cosmetics: { wings: null, halo: false, hat: null, sword: 'sword_fire', pickaxe: 'pickaxe_ice', bow: 'bow_cosmic' } } });
+  assert.equal(set.status, 200);
+  assert.deepEqual(set.body.cosmetics, { wings: null, halo: false, haloStyle: null, hat: null, pet: null, sword: 'sword_fire', pickaxe: 'pickaxe_ice', bow: 'bow_cosmic' });
+  assert.deepEqual(await lookup(mc), { capes: {}, looks: { [mc]: { sword: 'sword_fire', pickaxe: 'pickaxe_ice', bow: 'bow_cosmic' } } }, 'item skins alone are a look too');
+  // a skin of another slot, an unknown one, not a string: 400 and nothing changes
+  for (const cosmetics of [{ sword: 'bow_fire' }, { pickaxe: 'sword_ice' }, { bow: 'bow_gold' }, { sword: ['sword_fire'] }, { sword: 5 }]) {
+    isError(await call('PUT', '/api/launcher/cape', { code, body: { cape: null, cosmetics } }), 400, /Nieznany dodatek/);
+  }
+  assert.deepEqual((await lookup(mc)).looks[mc], { sword: 'sword_fire', pickaxe: 'pickaxe_ice', bow: 'bow_cosmic' });
+  // one taken off, then all; a launcher that sends no cosmetics changes none
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'gold', cosmetics: { sword: 'sword_neon' } } });
+  assert.deepEqual(await lookup(mc), { capes: { [mc]: 'gold' }, looks: { [mc]: { cape: 'gold', sword: 'sword_neon' } } }, 'a still cape and one skin: older clients read capes, newer ones the look');
+  assert.deepEqual(webStore.cosmeticsOf(mc), { sword: 'sword_neon' });
+  assert.deepEqual((await call('PUT', '/api/launcher/cape', { code, body: { cape: 'gold' } })).body, { cape: 'gold' });
+  assert.deepEqual(webStore.cosmeticsOf(mc), { sword: 'sword_neon' });
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: null, cosmetics: null } });
+  assert.equal(webStore.cosmeticsOf(mc), null);
 });
