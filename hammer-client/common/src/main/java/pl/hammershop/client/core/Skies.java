@@ -284,7 +284,7 @@ public final class Skies {
     private static int quality = Look.HIGH;
     private static float detail = 1f, segK = 1f, starK = 1f, twinkleK = 1f, cloudK = 1f, auroraK = 1f, meteorK = 1f, horizonK = 1f, bloomK = 1f;
     private static int heroKind;
-    private static double heroDAz, heroDEl, heroScale = 1;
+    private static double heroDAz, heroDEl, heroScale = 1, heroK = 1;
     /**
      * Between {@link #heroBegin} and {@link #heroEnd}: boards are moved as the player wants (a sky's own object) and
      * what is drawn on them is scaled (any object).
@@ -428,6 +428,9 @@ public final class Skies {
             {104, 33}, {100, 24}, {290, 30}, {120, 30}, {44, 25}, {300, 30}, {40, 35}, {210, 30}, {0, 50}, {60, 30}, {300, 30}, {200, 30}, {112, 39},
             {30, 25}, {36, 30}, {110, 15}, {220, 30}, {300, 44}};
     private static final float[] HERO_SIZE = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.25f, 1.6f, 1.2f, 0.7f};
+    /** How much bigger than first drawn each sky's own object is (a sky without one, or with a big one: 1). */
+    private static final float[] OWN_SIZE = {1, 1.1f, 1.8f, 1.5f, 1, 1.3f, 1.15f, 1.5f, 1.5f, 1, 1.6f, 1.5f, 1, 1.6f, 1.35f, 1, 1, 1, 1, 1.3f, 1, 1,
+            1.5f, 1.5f, 1, 1, 1, 1};
     /** „Own” object of each sky: drawn by the sky itself (HERO_OWN), none, or one of the big ones (the new skies). */
     private static final int[] OWN_HERO = {HERO_NONE, HERO_OWN, HERO_OWN, HERO_OWN, HERO_NONE, HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN,
             HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN, HERO_NONE, HERO_OWN, HERO_NONE, HERO_OWN, HERO_NONE, HERO_OWN, HERO_OWN, HERO_OWN,
@@ -566,6 +569,7 @@ public final class Skies {
         int kind = heroKind == HERO_OWN ? OWN_HERO[sky] : heroKind;
         if (kind == HERO_NONE) return false;
         scaling = true;
+        heroK = heroScale * (kind == HERO_OWN ? OWN_SIZE[sky] : 1);
         if (kind == HERO_OWN) {
             shifting = true;
             return true;
@@ -3859,8 +3863,8 @@ public final class Skies {
             return;
         }
         if (scaling) {
-            a *= heroScale;
-            b *= heroScale;
+            a *= heroK;
+            b *= heroK;
         }
         double x = bx + bux * a + bvx * b, y = by + buy * a + bvy * b, z = bz + buz * a + bvz * b;
         double k = 1 / Math.sqrt(x * x + y * y + z * z);
