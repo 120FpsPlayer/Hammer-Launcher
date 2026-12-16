@@ -24,7 +24,9 @@
  * news[]            = { id, title, body, tag, url, image, pinned, at (ms), by (Discord user ID), discord (message link) }
  * alert             = { id, level ('info'|'warning'|'critical'), text, url, until (ms | null), at, by } | null
  * releases          = { current (version | null), list [{ version, file, size, sha512, blockmap, signature, notes,
- *                       minVersion, at, by, downloads }] } – the installers themselves are files in data/releases/
+ *                       minVersion, at, by, downloads }], gone } – the installers themselves are files in data/releases/;
+ *                       gone: downloads of releases no longer on the list (deleted in the panel or pushed out by newer
+ *                       ones) – they stay in the „📥 Pobrania” total (downloadsTotal)
  * plusPlans[]       = { id, name, days (0 = forever), price (smallest currency unit) } – Hammer+ as sold on the website
  * offers            = { list, subs, credited } – „Oferty i subskrypcje” (src/web/offers.js); orders of an offer have
  *                       kind 'offer' and offer { id, name, monthly, gives, mc, nick }
@@ -46,7 +48,7 @@ const STATS_DAYS = 90;
 const MAX_NEWS = 100;
 const MAX_RELEASES = 30;
 
-const empty = () => ({ users: {}, sessions: {}, orders: {}, cloud: {}, capes: {}, news: [], alert: null, releases: { current: null, list: [] }, plusPlans: [], stats: { downloads: {}, launches: {} } });
+const empty = () => ({ users: {}, sessions: {}, orders: {}, cloud: {}, capes: {}, news: [], alert: null, releases: { current: null, list: [], gone: 0 }, plusPlans: [], stats: { downloads: {}, launches: {} } });
 let state = empty();
 let loaded = false; // load() ran in this process – only then may anybody write (a save before it would wipe web.json)
 let timer = null;
@@ -102,6 +104,21 @@ function readFile() {
   }
 }
 
+/**
+ * The downloads of releases that are no longer listed. Before `gone` was kept, deleting a release took its downloads
+ * out of the total (16 December: 39 → 12 after old installers were deleted): those come back once from the downloads
+ * per day – every download is counted there and on its release at the same time (countDownload), and the launcher is
+ * younger than the 90 days kept – so the total is the downloads per day again.
+ */
+function goneOf(raw) {
+  if (Number.isInteger(raw.releases?.gone) && raw.releases.gone >= 0) return raw.releases.gone;
+  const sum = (values) => values.reduce((s, n) => s + (Number(n) || 0), 0);
+  const listed = sum((Array.isArray(raw.releases?.list) ? raw.releases.list : []).map((r) => r?.downloads));
+  const gone = Math.max(0, sum(Object.values(raw.stats?.downloads ?? {})) - listed);
+  if (gone) console.log(`[web] Licznik pobrań: ${gone} pobrań usuniętych wersji wraca do sumy.`);
+  return gone;
+}
+
 function load() {
   fs.mkdirSync(db.dataDir, { recursive: true });
   state = empty();
@@ -111,7 +128,7 @@ function load() {
       users: raw.users ?? {}, sessions: raw.sessions ?? {}, orders: raw.orders ?? {}, cloud: raw.cloud ?? {}, capes: raw.capes ?? {},
       news: Array.isArray(raw.news) ? raw.news : [],
       alert: raw.alert ?? null,
-      releases: { current: raw.releases?.current ?? null, list: Array.isArray(raw.releases?.list) ? raw.releases.list : [] },
+      releases: { current: raw.releases?.current ?? null, list: Array.isArray(raw.releases?.list) ? raw.releases.list : [], gone: goneOf(raw) },
       plusPlans: Array.isArray(raw.plusPlans) ? raw.plusPlans : [],
       stats: { downloads: raw.stats?.downloads ?? {}, launches: raw.stats?.launches ?? {} },
     };
@@ -464,6 +481,7 @@ function saveRelease(release) {
   const kept = [...rest, { downloads: 0, ...release }].sort((a, b) => a.at - b.at);
   const dropped = kept.slice(0, Math.max(0, kept.length - MAX_RELEASES)).filter((r) => r.version !== state.releases.current);
   state.releases.list = kept.filter((r) => !dropped.includes(r));
+  for (const old of dropped) keepDownloads(old);
   save();
   return { release: getRelease(release.version), dropped };
 }
@@ -475,10 +493,18 @@ function setCurrentRelease(version) {
   return currentRelease();
 }
 
+/** A release leaves the list: its downloads stay in the total. */
+function keepDownloads(release) {
+  state.releases.gone = (state.releases.gone ?? 0) + (Number(release?.downloads) || 0);
+}
+/** „📥 Pobrania”: every download of the installer – of the releases on the list and of those deleted since. */
+const downloadsTotal = () => (state.releases.gone ?? 0) + state.releases.list.reduce((sum, r) => sum + (Number(r.downloads) || 0), 0);
+
 function removeRelease(version) {
   const release = getRelease(version);
   if (!release) return null;
   state.releases.list = state.releases.list.filter((r) => r !== release);
+  keepDownloads(release);
   if (state.releases.current === version) state.releases.current = null;
   save();
   return release;
@@ -778,7 +804,7 @@ module.exports = {
   cloudOf, saveCloud, setCape, seenPlus, capeOf, capeDesignOf, setCosmetics, cosmeticsOf, wornThroughCodes,
   newsList, getNews, addNews, updateNews, removeNews, getAlert, setAlert, getSeason, setSeason,
   releases, getRelease, currentRelease, saveRelease, setCurrentRelease, removeRelease,
-  plusPlans, setPlusPlans, countDownload, countLaunch, stats, allOrders, dayOf,
+  plusPlans, setPlusPlans, downloadsTotal, countDownload, countLaunch, stats, allOrders, dayOf,
   _state: () => state,
 };
 // „Zaproś znajomego” (its own block above).
@@ -802,13 +828,14 @@ function zeroStats() {
   const before = {
     downloads: sum(Object.values(state.stats.downloads)),
     launches: sum(Object.values(state.stats.launches).map((d) => d?.total)),
-    releases: sum(state.releases.list.map((r) => r.downloads)),
+    releases: sum(state.releases.list.map((r) => r.downloads)) + (state.releases.gone ?? 0),
     people: people.filter((p) => p.downloads > 0).length,
   };
   state.stats = { downloads: {}, launches: {} };
   seen.day = null; // today's launchers count again from 0
   seen.keys = new Set();
   for (const r of state.releases.list) r.downloads = 0;
+  state.releases.gone = 0;
   for (const p of people) {
     p.downloads = 0;
     delete p.downloadedAt;

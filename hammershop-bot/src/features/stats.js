@@ -110,11 +110,14 @@ function statNames(guild) {
   return names;
 }
 
-/** { version, downloads } of the launcher's installers on the website (src/web/store.js) – nothing published: null and 0. */
+/**
+ * { version, downloads } of the launcher's installers on the website (src/web/store.js) – nothing published: null; the
+ * downloads count deleted releases too (store.downloadsTotal).
+ */
 function launcherNumbers() {
   try {
     const store = require('../web/store');
-    return { version: store.currentRelease()?.version ?? null, downloads: store.releases().reduce((sum, r) => sum + (r.downloads ?? 0), 0) };
+    return { version: store.currentRelease()?.version ?? null, downloads: store.downloadsTotal() };
   } catch {
     return { version: null, downloads: 0 };
   }

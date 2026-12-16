@@ -313,6 +313,43 @@ test('the admin panel posts where the launcher server expects it, and the stat c
   assert.deepEqual([feed.release.version, feed.release.url, feed.news[0].title], ['2.6.0', `${base}/updates/Hammer-Launcher-Setup-2.6.0.exe`, 'Nowy sezon']);
 });
 
+test('„📥 Pobrania” never goes down when an old release is deleted; downloads lost that way come back once', async () => {
+  const before = webStore.downloadsTotal();
+  assert.ok(before >= 1);
+  await admin('PUT', 'releases/file?name=Hammer-Launcher-Setup-2.6.1.exe', null, Buffer.from('MZ launcher 2'));
+  assert.equal((await admin('POST', 'releases', { version: '2.6.1', file: 'Hammer-Launcher-Setup-2.6.1.exe', notes: 'Poprawki.' })).status, 200);
+  await fetch(`${base}/download`, { redirect: 'manual', headers: { cookie: ownerSid } });
+  assert.equal(webStore.downloadsTotal(), before + 1);
+  // the owner tidies up: the old installer goes – its downloads stay in the total
+  assert.equal((await admin('DELETE', 'releases/2.6.0')).status, 200);
+  assert.deepEqual(webStore.releases().map((r) => r.version), ['2.6.1']);
+  assert.equal(webStore.downloadsTotal(), before + 1);
+  assert.equal(stats.statNames(guild).statDownloads, stats.STAT_NAMES.statDownloads(before + 1));
+  assert.equal((await admin('GET', 'overview')).body.downloads.total, before + 1, 'the panel says the same');
+  // and survives a restart
+  webStore.flush();
+  webStore.load();
+  assert.equal(webStore.downloadsTotal(), before + 1);
+
+  // A file written before the count was kept: a deleted release took its downloads away (39 → 12) – the downloads per
+  // day still hold every one of them, so the missing ones come back once.
+  const raw = webStore._state();
+  const kept = raw.releases.gone;
+  delete raw.releases.gone;
+  raw.releases.list[0].downloads = 0; // as if deleted releases had all the downloads
+  webStore.flush();
+  webStore.load();
+  const days = Object.values(webStore._state().stats.downloads).reduce((s, n) => s + n, 0);
+  assert.equal(webStore.downloadsTotal(), days, 'the total is the downloads per day again');
+  assert.equal(webStore._state().releases.gone, days);
+  // once: the recovered number is kept, a later download adds one
+  await fetch(`${base}/download`, { redirect: 'manual', headers: { cookie: ownerSid } });
+  webStore.flush();
+  webStore.load();
+  assert.equal(webStore.downloadsTotal(), days + 1);
+  assert.ok(kept >= 1);
+});
+
 test('„Motyw sezonowy”: the panel switch → the launcher feed and the Discord server (festive icon, 🎄 in the name), and back', async () => {
   const name = guild.name;
   const on = await admin('PUT', 'season', { mode: 'christmas' });

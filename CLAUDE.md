@@ -517,6 +517,12 @@ AI panel („Jarvis”) begins with nothing else.
   /zbuduj, /setup, a new overflow category, and a ticket opened / reopened / closed / deleted (one run at a time per
   server, `exemptTicketsSoon`; the owner reported on 11 December that partners still had to send invites by DM). Scam
   links, slurs and mention spam stay blocked in tickets; #chat keeps „no links, no files”.
+  **„📥 Pobrania” never goes down** (the owner, 16 December: he deleted old installers in /admin → Wersje and the
+  Discord count fell from 39 to 12): the total is `store.downloadsTotal()` = the releases on the list + `releases.gone`,
+  the downloads of every release deleted or pushed out by newer ones (`keepDownloads`); a data file without `gone`
+  gets it once from the downloads per day (`goneOf` – every download is counted there and on its release together),
+  so the lost ones come back after „Wdróż”. „Wyzeruj statystyki” / „Start od zera” zero it too. The Pulpit shows
+  „razem: N” under „pobrań w 30 dni”. Deleting old releases is safe now.
   **No more „Plany”** (the owner, 12 December: „nie trzeba mi tego”): no #🗺️ plany channel, no card, no „Plany” tab
   in /admin, no `/api/admin/roadmap`; after „Wdróż” the bot deletes the old channel with its card once at start
   (`src/features/roadmap.js` `removeRetiredRoadmap`, like „Gra teraz”), `/zbuduj tylko:update` removes it too. The
