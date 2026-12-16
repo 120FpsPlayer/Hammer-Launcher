@@ -263,7 +263,7 @@
         <div class="row"><button class="btn" type="button" id="plan-add">Dodaj plan</button><button class="btn primary" type="submit" id="plans-save">Zapisz cennik</button><span class="muted small" id="plans-note"></span></div>
       </form>
       <div class="card"><h2>Ostatnio wystawione</h2><div class="table-wrap"><table><thead><tr><th>Nick</th><th>Ważny</th><th>Skąd</th><th>Kiedy</th></tr></thead><tbody id="grants-list"></tbody></table></div></div>
-      <div class="card"><h2>Zaproś znajomego</h2><p class="muted small">Program poleceń na stronie launchera: polecający dostaje +1 dzień Hammer+ za każdego znajomego, który pobierze launcher z jego linku i zaloguje się w nim swoim kontem Minecraft (każdy znajomy i każde konto Minecraft liczy się raz).</p><div class="stats" id="ref-totals"></div><div class="table-wrap"><table><thead><tr><th>Kto</th><th>Poleconych</th><th>Pobrało</th><th>Zalogowało się</th><th>Dni zdobyte</th><th>Do odebrania</th></tr></thead><tbody id="ref-top"></tbody></table></div></div>
+      <div class="card"><h2>Zaproś znajomego</h2><p class="muted small">Program poleceń na stronie launchera: polecający dostaje +1 dzień Hammer+ za każdego znajomego, który pobierze launcher z jego linku i zaloguje się w nim swoim kontem Minecraft (każdy znajomy i każde konto Minecraft liczy się raz). Kto ma już Hammer+ na zawsze, dostaje zamiast dnia +10 młotków 🔨 na to konto.</p><div class="stats" id="ref-totals"></div><div class="table-wrap"><table><thead><tr><th>Kto</th><th>Poleconych</th><th>Pobrało</th><th>Zalogowało się</th><th>Dni zdobyte</th><th>Do odebrania</th><th>Młotki 🔨</th></tr></thead><tbody id="ref-top"></tbody></table></div></div>
     </section>
 
     <!--launcher-->
@@ -425,14 +425,18 @@
       <div class="notice warn" id="partner-setup" hidden></div>
       <div class="grid-2 wide-left">
         <form class="card fields" id="partner-form" novalidate>
-          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi kanał w kategorii <b>🤝 PARTNERSTWA</b>, z kartą i przyciskiem „Dołącz do serwera”; codziennie o 18:00 bot pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone – dostają go tylko ci, którzy wybrali tę rolę po weryfikacji albo na #role) – raz, a wczorajszy ping usuwa przed nowym, więc nie ma spamu. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. <b>🎥 Streamer</b> – dodatek do Discorda: kanały partnera na Twitchu, YouTubie, Kicku i TikToku, a na jego kanale informacja, gdy ma live. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p>
-          <p class="muted small partner-streamer-note"><b>Streamer</b> (osobny rodzaj) – streamer, który nie jest serwerem partnerskim: bot zrobi mu własny kanał w kategorii <b>🎥 STREAMERZY</b> (🎥┃nick), z kartą „Streamer”, linkami do streamów i informacją <b>🔴 na żywo</b>, gdy streamuje. Jego Discord i serwer Minecraft są <b>opcjonalne</b> – wpisz je tylko, jeśli je ma. Codzienny ping partnerski tam nie trafia. Na stronie ma osobną sekcję „Streamerzy”.</p></div>
+          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi kanał w kategorii <b>🤝 PARTNERSTWA</b>, z kartą i przyciskiem „Dołącz do serwera”; codziennie o 18:00 bot pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone – dostają go tylko ci, którzy wybrali tę rolę po weryfikacji albo na #role) – raz, a wczorajszy ping usuwa przed nowym, więc nie ma spamu. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p>
+          <p class="muted small partner-streamer-note"><b>🎥 Streamer</b> – bot zrobi mu własny kanał w kategorii <b>🎥 STREAMERZY</b> (🎥┃nick), nie w partnerstwach: z kartą „Streamer”, linkami do streamów i informacją <b>🔴 na żywo</b>, gdy streamuje. Jeśli streamer ma własny serwer Discord albo Minecraft, kliknij pod rodzajem <b>Discord</b> i&nbsp;/&nbsp;albo <b>Minecraft</b> – pokażą się zwykłe pola. Codzienny ping partnerski tam nie trafia. Na stronie ma osobną sekcję „Streamerzy”.</p></div>
           <fieldset><legend>Rodzaj współpracy</legend><div class="ann-chips" id="partner-kinds">
             <label class="ann-kind kind-discord"><input type="radio" name="partner-kind" value="discord" checked><i class="ann-dot"></i>Discord</label>
             <label class="ann-kind kind-minecraft"><input type="radio" name="partner-kind" value="minecraft"><i class="ann-dot"></i>Minecraft</label>
             <label class="ann-kind kind-both"><input type="radio" name="partner-kind" value="both"><i class="ann-dot"></i>Discord + Minecraft</label>
             <label class="ann-kind kind-streamer"><input type="radio" name="partner-kind" value="streamer"><i class="ann-dot"></i>Streamer</label>
           </div></fieldset>
+          <fieldset id="partner-has" hidden><legend>Co jeszcze ma streamer? (opcjonalnie)</legend><div class="ann-chips">
+            <label class="ann-kind kind-discord"><input type="checkbox" id="partner-has-discord"><i class="ann-dot"></i>Discord</label>
+            <label class="ann-kind kind-minecraft"><input type="checkbox" id="partner-has-mc"><i class="ann-dot"></i>Minecraft</label>
+          </div><span class="hint">Kliknij, jeśli streamer ma własny serwer Discord albo serwer Minecraft – pokażą się pola jak przy partnerstwie. Nic nie klikniesz – sam streamer, bez serwerów. Zawsze trafia do 🎥 STREAMERZY.</span></fieldset>
           <div class="fields two">
             <label><span id="partner-name-label">Nazwa partnera</span><input type="text" id="partner-name" maxlength="40" placeholder="np. Kraina Craftu" autocomplete="off"><span class="hint"><span id="partner-name-count">0</span>/40</span></label>
             <label>Ikona – adres obrazka (opcjonalnie)<input type="url" id="partner-icon" maxlength="300" placeholder="https://…/ikona.png" autocomplete="off"></label>
@@ -448,7 +452,7 @@
           </div>
           <fieldset class="partner-block" id="partner-discord"><legend id="partner-discord-legend">Discord</legend>
             <label><span id="partner-invite-label">Link zaproszenia na serwer partnera</span><input type="url" id="partner-invite" maxlength="200" placeholder="https://discord.gg/…" autocomplete="off" spellcheck="false"><span class="hint" id="partner-invite-hint">Bez terminu ważności („Wygasa po: Nigdy”) – bot sprawdzi je w Discordzie i weźmie z niego nazwę, ikonę i liczbę osób.</span></label>
-            <label class="check partner-streamer-row" id="partner-streamer-row"><input type="checkbox" id="partner-streamer"><span>🎥 <b>Streamer</b> – dodatek: kanały na Twitchu, YouTubie, Kicku i TikToku, a gdy partner ma live, bot wrzuca na jego kanał link do streama (i usuwa go po końcu)</span></label>
+            <label class="check partner-streamer-row" id="partner-streamer-row" hidden><input type="checkbox" id="partner-streamer"><span>🎥 <b>Stary dodatek „Streamer”</b> tego partnera – kanały streamów i informacja o live na jego kanale. Nowych już się nie dodaje (streamer to osobny rodzaj); odznacz, żeby go zdjąć.</span></label>
           </fieldset>
           <fieldset class="partner-block" id="partner-streams" hidden><legend id="partner-streams-legend">🎥 Streamer</legend>
             <div class="fields two">

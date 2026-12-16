@@ -540,6 +540,7 @@ const allOrders = () => Object.values(state.orders).sort((a, b) => b.created - a
  *                their referrer earned the reward (+1 day of Hammer+)
  *   boughtAt     their first paid Hammer+ (boughtOrder) – only a number for the admin panel now, no reward
  *   earned       Hammer+ days earned as a referrer · balance: of those, the days not added to any Hammer+ yet
+ *   hammers      młotki earned as a referrer instead of days – somebody with Hammer+ forever gets młotki for a friend
  *   rewards      codes issued from rewards [{ id, mc, nick, days, at, friend }] – what they were signed from, so the page
  *                can show them again (the code itself is never stored, like the orders' codes)
  * referrals.minecraft[mc]      = discordId – a Minecraft account counts for one friend, once, for good
@@ -602,12 +603,12 @@ function countUserDownload(userId, now = Date.now()) {
 /** This account downloaded the installer while signed in, at some point (also before the statistics were zeroed). */
 const hasDownloaded = (userId) => Boolean(referralOf(userId)?.installerAt || referralOf(userId)?.downloads > 0);
 
-/** The numbers on an account's referral card: how many came through its link, downloaded, signed in in the launcher; days earned / left. */
+/** The numbers on an account's referral card: how many came through its link, downloaded, signed in in the launcher; days earned / left; młotki earned. */
 function referralStats(userId) {
   const id = String(userId);
   const friends = Object.values(refs().people).filter((p) => p.by === id);
   const me = referralOf(id);
-  return { invited: friends.length, downloaded: friends.filter((p) => p.downloads > 0).length, joined: friends.filter((p) => p.launcherAt).length, earned: me?.earned ?? 0, balance: me?.balance ?? 0 };
+  return { invited: friends.length, downloaded: friends.filter((p) => p.downloads > 0).length, joined: friends.filter((p) => p.launcherAt).length, earned: me?.earned ?? 0, balance: me?.balance ?? 0, hammers: me?.hammers ?? 0 };
 }
 
 // ── The launcher sign-in that earns the reward: a referred friend's download, then their first sign-in in Hammer Launcher ──
@@ -716,6 +717,14 @@ function addReferralDays(userId, days, { earned = true, balance = false } = {}) 
   return person;
 }
 
+/** Młotki a referrer got instead of days (Hammer+ forever) – only counted here; the wallet itself is src/web/shop.js. */
+function addReferralHammers(userId, amount) {
+  const person = refEntry(userId);
+  person.hammers = (person.hammers ?? 0) + amount;
+  save();
+  return person;
+}
+
 /** The days waiting to be claimed – taken all at once (the balance is 0 afterwards). → how many there were. */
 function takeReferralBalance(userId) {
   const person = referralOf(userId);
@@ -740,7 +749,7 @@ function referralOverview(limit = 10) {
   const by = new Map();
   for (const [, p] of people) if (p.by) by.set(p.by, [...(by.get(p.by) ?? []), p]);
   const top = [...by.entries()]
-    .map(([id, friends]) => ({ id, name: state.users[id]?.name ?? state.users[id]?.username ?? null, invited: friends.length, downloaded: friends.filter((f) => f.downloads > 0).length, joined: friends.filter((f) => f.launcherAt).length, bought: friends.filter((f) => f.boughtAt).length, earned: referralOf(id)?.earned ?? 0, balance: referralOf(id)?.balance ?? 0 }))
+    .map(([id, friends]) => ({ id, name: state.users[id]?.name ?? state.users[id]?.username ?? null, invited: friends.length, downloaded: friends.filter((f) => f.downloads > 0).length, joined: friends.filter((f) => f.launcherAt).length, bought: friends.filter((f) => f.boughtAt).length, earned: referralOf(id)?.earned ?? 0, balance: referralOf(id)?.balance ?? 0, hammers: referralOf(id)?.hammers ?? 0 }))
     .sort((a, b) => b.joined - a.joined || b.invited - a.invited)
     .slice(0, limit);
   const all = people.map(([, p]) => p);
@@ -752,6 +761,7 @@ function referralOverview(limit = 10) {
     bought: all.filter((p) => p.by && p.boughtAt).length,
     earned: all.reduce((s, p) => s + (p.earned ?? 0), 0),
     balance: all.reduce((s, p) => s + (p.balance ?? 0), 0),
+    hammers: all.reduce((s, p) => s + (p.hammers ?? 0), 0),
     top,
   };
 }
@@ -863,7 +873,7 @@ function startOver() {
 }
 Object.assign(module.exports, { BACKUP_PREFIX, backupBeforeStart, startOver, freshSpare: keepSpare });
 
-Object.assign(module.exports, { siteUserExists, referralCode, referrerOf, referralOf, addReferral, countUserDownload, referralStats, hasDownloaded, referralSecret, launcherCounted, addPendingDownload, pendingDownloadAt, downloadKey, friendOfDownloadKey, countLauncher, referralPurchase, addReferralDays, takeReferralBalance, addReferralReward, referralOverview });
+Object.assign(module.exports, { siteUserExists, referralCode, referrerOf, referralOf, addReferral, countUserDownload, referralStats, hasDownloaded, referralSecret, launcherCounted, addPendingDownload, pendingDownloadAt, downloadKey, friendOfDownloadKey, countLauncher, referralPurchase, addReferralDays, addReferralHammers, takeReferralBalance, addReferralReward, referralOverview });
 
 // ── The admin panel's „Ogłoszenia” tab: what it posted on Discord (#📢 ogłoszenia) ──
 /*

@@ -838,14 +838,16 @@ const panelPlus = {
  * contact address hears about it, like about a purchase (never the code itself).
  */
 const panelReferrals = {
-  /** A referred friend signed in in Hammer Launcher: +1 day of Hammer+ for whoever referred them. */
+  /** A referred friend signed in in Hammer Launcher: +1 day of Hammer+ for whoever referred them (10 młotki with Hammer+ forever). */
   reward: (referrerId, friendId, account) => require('./referrals').onLauncherSignIn(referrerId, friendId, account),
+  /** This Discord account has Hammer+ forever – the page speaks of młotki. */
+  forever: (userId) => require('./referrals').hasForever(userId),
   claim: async (user, nick) => {
     const granted = await require('./referrals').claim(user, nick);
     if (mail.ready()) {
       mail.send({
-        subject: `[Polecenia] Odebrano ${granted.days} dni Hammer+ – ${granted.nick}`,
-        text: [`Ktoś odebrał nagrodę z programu „Zaproś znajomego” na stronie ${config.brand.name}.`, '', `Konto Minecraft: ${granted.nick}`, `Odebrane dni: ${granted.days}`, `Hammer+ na tym koncie: ${granted.until ? `do ${plDateTime(granted.until)}` : 'na zawsze'}`, `Kto: ${accountText(user.id)}`, `Kiedy: ${plDateTime(Date.now())}`, ...panelLink('plus')].join('\n'),
+        subject: granted.hammers ? `[Polecenia] Odebrano ${granted.days} dni jako ${granted.hammers} młotków – ${granted.nick}` : `[Polecenia] Odebrano ${granted.days} dni Hammer+ – ${granted.nick}`,
+        text: [`Ktoś odebrał nagrodę z programu „Zaproś znajomego” na stronie ${config.brand.name}.`, '', `Konto Minecraft: ${granted.nick}`, `Odebrane dni: ${granted.days}`, ...(granted.hammers ? [`Konto ma Hammer+ na zawsze – zamiast dni: ${granted.hammers} młotków (w portfelu teraz ${granted.balance})`] : [`Hammer+ na tym koncie: ${granted.until ? `do ${plDateTime(granted.until)}` : 'na zawsze'}`]), `Kto: ${accountText(user.id)}`, `Kiedy: ${plDateTime(Date.now())}`, ...panelLink('plus')].join('\n'),
       });
     }
     return granted;

@@ -777,12 +777,15 @@
       }
       $('ref-link').value = new URL(r.link, location.origin).href;
       var st = r.stats;
-      [['invited', pl(st.invited, 'osoba', 'osoby', 'osób') + ' z Twojego linku'], ['downloaded', pl(st.downloaded, 'pobrała', 'pobrały', 'pobrało') + ' launcher'], ['joined', pl(st.joined, 'zalogowała', 'zalogowały', 'zalogowało') + ' się w launcherze'], ['earned', pl(st.earned, 'dzień zdobyty', 'dni zdobyte', 'dni zdobytych')]].forEach(function (x) {
-        $('ref-' + x[0]).textContent = String(st[x[0]]);
+      // Hammer+ forever: the rewards are młotki (rewardHammers a friend) – the fourth number counts them instead of days.
+      var hammers = r.forever || (st.hammers > 0 && !st.earned);
+      [['invited', pl(st.invited, 'osoba', 'osoby', 'osób') + ' z Twojego linku'], ['downloaded', pl(st.downloaded, 'pobrała', 'pobrały', 'pobrało') + ' launcher'], ['joined', pl(st.joined, 'zalogowała', 'zalogowały', 'zalogowało') + ' się w launcherze'], hammers ? ['earned', pl(st.hammers || 0, 'młotek zdobyty 🔨', 'młotki zdobyte 🔨', 'młotków zdobytych 🔨'), st.hammers || 0] : ['earned', pl(st.earned, 'dzień zdobyty', 'dni zdobyte', 'dni zdobytych')]].forEach(function (x) {
+        $('ref-' + x[0]).textContent = String(x.length > 2 ? x[2] : st[x[0]]);
         $('ref-' + x[0] + '-l').textContent = x[1];
       });
-      $('ref-claim').hidden = !(st.balance > 0 && r.claimReady);
-      $('ref-balance').textContent = 'Masz ' + st.balance + ' ' + dayWord(st.balance) + ' Hammer+ do odebrania! Wpisz swój nick z Minecrafta – kod zadziała na tym koncie.';
+      $('ref-forever').hidden = !r.forever;
+      $('ref-claim').hidden = !(st.balance > 0 && (r.claimReady || r.forever));
+      $('ref-balance').textContent = 'Masz ' + st.balance + ' ' + dayWord(st.balance) + ' Hammer+ do odebrania! Wpisz swój nick z Minecrafta – kod zadziała na tym koncie. Konto z Hammer+ na zawsze dostanie za nie młotki (' + (r.rewardHammers || 10) + ' za dzień).';
       var box = $('ref-result');
       if (fresh) return;
       box.textContent = '';
@@ -810,7 +813,7 @@
     if (!ticket || !box) return null;
     var say = function (kind, text) { box.className = 'notice ' + kind; box.textContent = text; box.hidden = false; };
     if (!signedIn) {
-      say('', 'Zaloguj się przez Discord tym samym kontem, którym pobrałeś launcher – wtedy potwierdzimy, że to Twój Hammer Launcher, a znajomy dostanie swój dzień Hammer+.');
+      say('', 'Zaloguj się przez Discord tym samym kontem, którym pobrałeś launcher – wtedy potwierdzimy, że to Twój Hammer Launcher, a znajomy dostanie swoją nagrodę za polecenie.');
       return null;
     }
     say('', 'Potwierdzam…');
@@ -818,7 +821,7 @@
     return post('/api/shop/referrals/confirm', { ticket: ticket })
       .then(function (r) {
         done();
-        say('ok', 'Gotowe! Twoje logowanie w Hammer Launcherze' + (r.nick ? ' (konto ' + r.nick + ')' : '') + ' się liczy – znajomy, który Cię zaprosił, dostał +' + r.rewardDays + ' ' + dayWord(r.rewardDays) + ' Hammer+. Dzięki!');
+        say('ok', 'Gotowe! Twoje logowanie w Hammer Launcherze' + (r.nick ? ' (konto ' + r.nick + ')' : '') + ' się liczy – znajomy, który Cię zaprosił, dostał swoją nagrodę za polecenie. Dzięki!');
       })
       .catch(function (err) {
         if (err.status !== 429) done();
@@ -841,10 +844,16 @@
         .then(function (r) {
           var box = $('ref-result');
           box.textContent = '';
-          box.appendChild(rewardCard(r, true));
+          if (r.hammers) {
+            // An account with Hammer+ forever: the days became młotki in its wallet – no code.
+            box.appendChild(el('p', { class: 'notice ok', text: 'Konto ' + r.nick + ' ma Hammer+ na zawsze, więc zamiast ' + r.days + ' ' + dayWord(r.days) + ' dostajesz ' + r.hammers + ' ' + pl(r.hammers, 'młotek', 'młotki', 'młotków') + ' 🔨. Masz ich teraz ' + r.balance + ' – wydasz je w launcherze, w Sklepie.' }));
+            toast('Gotowe! +' + r.hammers + ' młotków na konto ' + r.nick + '.');
+          } else {
+            box.appendChild(rewardCard(r, true));
+            toast('Gotowe! Kod Hammer+ dla konta ' + r.nick + ' jest poniżej i na Discordzie.');
+          }
           box.hidden = false;
           $('ref-nick').value = '';
-          toast('Gotowe! Kod Hammer+ dla konta ' + r.nick + ' jest poniżej i na Discordzie.');
           return showReferrals(true);
         })
         .catch(function (err) { error.textContent = err.message; error.hidden = false; })

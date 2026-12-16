@@ -3,12 +3,13 @@
 /**
  * „Zaproś znajomego” on the website – the referral programme, for everybody: a friend downloads Hammer Launcher from
  * your link and signs in in it (with their Minecraft account) → you get 1 day of Hammer+ for free, for every such
- * friend (src/features/referrals.js gives it).
+ * friend – or, when you already have Hammer+ forever, 10 młotki on that account (src/features/referrals.js gives it).
  *
  *   GET  /r/<code>                    a personal link: remembers who invited (cookie hs_ref, 30 days) → the start page
- *   GET  /api/shop/referrals          { signedIn, rewardDays, link, stats { invited, downloaded, joined, earned, balance },
- *                                     latest (the newest reward code that still works) }
+ *   GET  /api/shop/referrals          { signedIn, rewardDays, rewardHammers, forever, link, stats { invited, downloaded,
+ *                                     joined, earned, balance, hammers }, latest (the newest reward code that still works) }
  *   POST /api/shop/referrals/claim    { nick } – the days kept as a balance become a Hammer+ code for that Minecraft account
+ *                                     (an account with Hammer+ forever gets młotki for them instead: rewardHammers a day)
  *   POST /api/shop/referrals/confirm  { ticket } – the friend's own „yes, that launcher is mine” (see below)
  *   POST /api/launcher/welcome        the launcher, right after a Minecraft sign-in (src/web/launcher.js → welcome here)
  *
@@ -40,6 +41,7 @@ const plusLib = require('../lib/plus');
 const COOKIE = 'hs_ref';
 const COOKIE_DAYS = 30;
 const REWARD_DAYS = 1;
+const REWARD_HAMMERS = 10; // instead of the day, for a referrer who has Hammer+ forever (a day adds nothing to it)
 const MIN_ACCOUNT_DAYS = 30; // a fresh alt account can't be used to farm the reward
 const WINDOW_DAYS = 7; // a download waits this long for the launcher sign-in; a ticket works this long
 const DAY_MS = 86_400_000;
@@ -177,7 +179,7 @@ async function confirm(req, res, user, h, now = Date.now()) {
   Promise.resolve()
     .then(() => h.reward(result.referrer, String(user.id), account))
     .catch((err) => console.warn(`[web] nagroda za polecenie (${user.id}):`, err.message));
-  return h.send(res, 200, { ok: true, nick: account.name || null, rewardDays: REWARD_DAYS });
+  return h.send(res, 200, { ok: true, nick: account.name || null, rewardDays: REWARD_DAYS, rewardHammers: REWARD_HAMMERS });
 }
 
 /** /r/<code>: the code is remembered for 30 days (a newer link wins) and the visitor lands on the start page (the download). */
@@ -196,9 +198,12 @@ function rewardCode(r) {
   }
 }
 
-/** What the page's referral card shows. publicUrl: the site's own address (the link is absolute when it is known). */
-function pageJson(user, publicUrl = '', now = Date.now()) {
-  if (!user) return { signedIn: false, rewardDays: REWARD_DAYS };
+/**
+ * What the page's referral card shows. publicUrl: the site's own address (the link is absolute when it is known).
+ * forever: this Discord account has Hammer+ forever on a Minecraft account – its rewards are młotki, not days.
+ */
+function pageJson(user, publicUrl = '', now = Date.now(), { forever = false } = {}) {
+  if (!user) return { signedIn: false, rewardDays: REWARD_DAYS, rewardHammers: REWARD_HAMMERS };
   const code = store.referralCode(user.id);
   const latest = [...(store.referralOf(user.id)?.rewards ?? [])].sort((a, b) => b.at - a.at)[0] ?? null;
   const exp = latest ? (latest.days ? Math.floor(latest.at / 1000) + latest.days * 86_400 : 0) : null;
@@ -206,6 +211,8 @@ function pageJson(user, publicUrl = '', now = Date.now()) {
   return {
     signedIn: true,
     rewardDays: REWARD_DAYS,
+    rewardHammers: REWARD_HAMMERS,
+    forever: Boolean(forever),
     link: `${publicUrl}/r/${code}`,
     stats: store.referralStats(user.id),
     latest: live ? { nick: latest.nick, days: latest.days, until: exp === 0 ? 0 : exp * 1000, code: rewardCode(latest) } : null,
@@ -222,4 +229,4 @@ async function claim(req, res, user, h) {
   return h.send(res, 200, { ...granted, stats: store.referralStats(user.id) });
 }
 
-module.exports = { COOKIE, REWARD_DAYS, MIN_ACCOUNT_DAYS, WINDOW_DAYS, accountCreatedAt, onFirstSignIn, network, onDownload, fileName, keyOf, welcome, makeTicket, readTicket, confirm, visit, pageJson, claim, rewardCode };
+module.exports = { COOKIE, REWARD_DAYS, REWARD_HAMMERS, MIN_ACCOUNT_DAYS, WINDOW_DAYS, accountCreatedAt, onFirstSignIn, network, onDownload, fileName, keyOf, welcome, makeTicket, readTicket, confirm, visit, pageJson, claim, rewardCode };

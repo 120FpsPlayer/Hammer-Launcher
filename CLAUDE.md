@@ -333,6 +333,17 @@ AI panel („Jarvis”) begins with nothing else.
   serwer albo Twoje streamy”, so a streamer without a server can fill it in (`config.launcher.json`). Ran only against
   the fake Discord (`setParent`, the rename limit and the 50-channel error were never seen on the real one). Needs
   „Wdróż”.
+  **The partner form, 16 December** (the owner: „jak klikniesz streamer … 2 guziki discord i minecraft”): Discord /
+  Minecraft / Discord + Minecraft is a plain partnership – **no „Streamer” tick on a partner any more**; the kind
+  „Streamer” shows two buttons under it, „Discord” and „Minecraft” (`#partner-has`, both optional) – clicked, the
+  usual fields show and are then needed; it always goes to 🎥 STREAMERZY. A partner made before with the old add-on still
+  shows the tick when edited (to keep it or take it off – `part.legacy`); the API still takes `streamer` for them.
+  **Zaproś znajomego with Hammer+ forever** (the owner, 16 December): **+10 młotków per friend instead of +1 day**
+  (`REWARD_HAMMERS` in `src/web/referrals.js`; `foreverOf` – a forever code tied to the referrer's Discord, it wins over
+  a Hammer+ with an end; `shop.prize` under `referral:<referrer>:<friend>`, once per friend; DM and log line). Days
+  claimed on the page onto an account with Hammer+ forever become 10 młotki a day (`claimHammers`) instead of the old
+  refusal. The page (`forever`, `stats.hammers`), the start page, /admin (column „Młotki 🔨”) and the launcher's card
+  (Hammer+ forever on the selected account) say it. Needs „Wdróż”.
   **Giveaways: any prize, only 👑 CEO and 🔱 Co-CEO** (the owner, 16 December: „dodaj do tego panelu giveaway
   wszystkie opcje wgranych, np. Hammer+ i daj ilu osób może wygrać”, then „giveaway może tylko zrobić CEO, CO-CEO”):
   a giveaway gives any set of prizes the bot hands out itself – młotki, Hammer+ (days, a plan, forever), any thing of

@@ -114,9 +114,11 @@ let hooks = {
   log: async () => null, // (text) → the bot's log channel
   plus: { lookup: notConnected, grant: notConnected, recent: () => [], inspect: () => ({ valid: false, message: 'Bot nie jest połączony.' }), active: () => 0 },
   featuredAdmin: { list: () => [], add: notConnected, remove: notConnected },
-  // (user, nick) → { code, nick, until, days } – the referral balance as a code; reward(referrerId, friendId, { mc, name })
-  // – a friend's launcher sign-in counted: +1 day of Hammer+ for the referrer (src/features/referrals.js onLauncherSignIn)
-  referrals: { claim: notConnected, reward: async () => null },
+  // (user, nick) → { code, nick, until, days } | { hammers, nick, days } – the referral balance as a code (młotki on an
+  // account with Hammer+ forever); reward(referrerId, friendId, { mc, name }) – a friend's launcher sign-in counted: +1
+  // day of Hammer+ for the referrer, 10 młotki with Hammer+ forever (src/features/referrals.js onLauncherSignIn);
+  // forever(userId) – that Discord account has Hammer+ forever on a Minecraft account (the page then speaks of młotki).
+  referrals: { claim: notConnected, reward: async () => null, forever: () => false },
   contact: async () => null, // (message) → a card for the team on Discord (src/features/website.js contactCard)
   // The panel's „Ogłoszenia” tab: cards on #📢 ogłoszenia (src/features/website.js panelAnnouncements).
   announcements: { info: () => ({ channel: null, role: null, members: null, brand: null, bot: null, kinds: [] }), bannerFile: () => null, post: notConnected, remove: notConnected },
@@ -1113,7 +1115,11 @@ async function handle(req, res) {
     }
     if (route === 'plus') return send(res, 200, { ready: plusOnSale(), plans: plusOnSale() ? store.plusPlans() : [], currency: hooks.currency(), authReady: authReady() });
     if (route === 'hammers') return send(res, 200, { ready: paymentsReady(), packs: shop.packsJson(hooks.currency()), currency: hooks.currency(), daily: shop.dailyOf('', {}).amount }, { 'cache-control': 'public, max-age=60' });
-    if (route === 'referrals') return send(res, 200, { ...referrals.pageJson(userOf(req), web().publicUrl), authReady: authReady() });
+    if (route === 'referrals') {
+      const who = userOf(req);
+      const forever = who ? Boolean(await Promise.resolve().then(() => hooks.referrals.forever?.(who.id)).catch(() => false)) : false;
+      return send(res, 200, { ...referrals.pageJson(who, web().publicUrl, Date.now(), { forever }), authReady: authReady() });
+    }
     if (route === 'contact') return contact.get(res, { send });
     if (route === 'auth/start') return authStart(req, res, url);
     if (route === 'auth/callback') return authCallback(req, res, url);

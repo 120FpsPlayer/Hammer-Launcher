@@ -276,7 +276,7 @@
           HS.busy(check, async () => {
             const after = await api.referral.check();
             if (after?.confirm) return void HS.toast('info', 'Strona jeszcze tego nie widzi. Potwierdź na stronie, a potem kliknij „Sprawdź” jeszcze raz.');
-            HS.toast('success', 'Gotowe – znajomy, który Cię zaprosił, dostał swój dzień Hammer+.');
+            HS.toast('success', 'Gotowe – znajomy, który Cię zaprosił, dostał swoją nagrodę za polecenie.');
             drawConfirm(after);
           });
       }
@@ -284,18 +284,21 @@
       clear(
         confirmBox,
         h('b', 'Pobrałeś launcher z linku znajomego?'),
-        h('small', st.opened ? 'Na stronie zaloguj się przez Discord tym samym kontem, którym pobierałeś launcher. Potem kliknij „Sprawdź”.' : 'Zwykle liczy się to samo. Tym razem launcher nie znalazł swojego instalatora, więc kliknij „Potwierdź” – znajomy dostanie za Ciebie 1 dzień Hammer+.'),
+        h('small', st.opened ? 'Na stronie zaloguj się przez Discord tym samym kontem, którym pobierałeś launcher. Potem kliknij „Sprawdź”.' : 'Zwykle liczy się to samo. Tym razem launcher nie znalazł swojego instalatora, więc kliknij „Potwierdź” – znajomy dostanie za Ciebie nagrodę za polecenie.'),
         h('div.row', go, check),
       );
     }
     Promise.resolve()
       .then(() => api.referral?.status())
       .then(drawConfirm, () => null);
+    // Hammer+ forever on the selected account: a day would add nothing, so the website gives 10 młotki a friend instead
+    // (hammershop-bot src/features/referrals.js – by the Hammer+ tied to the referrer's Discord account).
+    const forever = Boolean(state.plus?.active && !state.plus?.until);
     return h(
       'section.card.refer-card',
       h('div.card-head', icon('user-plus'), h('h2', 'Zaproś znajomego')),
-      h('p', { style: { fontSize: '13.5px', fontWeight: '600', marginBottom: '6px' } }, '+1 dzień Hammer+ za każdego znajomego, który pobierze launcher z Twojego linku i się w nim zaloguje.'),
-      h('p.muted', { style: { fontSize: '12.5px', marginBottom: '12px' } }, 'Twój link znajdziesz na stronie launchera. Dni się sumują – 10 znajomych to 10 dni Hammer+ za darmo.'),
+      h('p', { style: { fontSize: '13.5px', fontWeight: '600', marginBottom: '6px' } }, forever ? '+10 młotków 🔨 za każdego znajomego, który pobierze launcher z Twojego linku i się w nim zaloguje.' : '+1 dzień Hammer+ za każdego znajomego, który pobierze launcher z Twojego linku i się w nim zaloguje.'),
+      h('p.muted', { style: { fontSize: '12.5px', marginBottom: '12px' } }, forever ? 'Masz Hammer+ na zawsze, więc zamiast dni Hammer+ dostajesz młotki – wydasz je w Sklepie. Twój link znajdziesz na stronie launchera.' : 'Twój link znajdziesz na stronie launchera. Dni się sumują – 10 znajomych to 10 dni Hammer+ za darmo. Z Hammer+ na zawsze dostajesz zamiast dnia 10 młotków.'),
       h('button.btn', { type: 'button', onclick: () => HS.open(`${website}/launcher/polecaj`) }, icon('external'), 'Mój link polecający'),
       confirmBox,
     );

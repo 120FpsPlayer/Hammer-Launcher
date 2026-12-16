@@ -1223,17 +1223,12 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       if (w > 1000) assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, 'all the tabs on one line');
       // The chips: Discord shows the invite, Minecraft the server fields, both – both.
       assert.deepEqual([await page.locator('#partner-discord').isVisible(), await page.locator('#partner-minecraft').isVisible()], [true, false]);
-      await page.locator('.ann-kind', { hasText: /^Minecraft$/ }).click();
+      await page.locator('#partner-kinds .ann-kind', { hasText: /^Minecraft$/ }).click();
       assert.deepEqual([await page.locator('#partner-discord').isVisible(), await page.locator('#partner-minecraft').isVisible()], [false, true]);
-      assert.equal(await page.locator('#partner-streamer-row').isVisible(), false, '🎥 Streamer goes only with Discord');
-      await page.locator('.ann-kind', { hasText: 'Discord + Minecraft' }).click();
+      await page.locator('#partner-kinds .ann-kind', { hasText: 'Discord + Minecraft' }).click();
       assert.deepEqual([await page.locator('#partner-discord').isVisible(), await page.locator('#partner-minecraft').isVisible()], [true, true]);
-      // 🎥 Streamer: the tick shows the four channels.
-      assert.deepEqual([await page.locator('#partner-streamer-row').isVisible(), await page.locator('#partner-streams').isVisible()], [true, false]);
-      await page.locator('#partner-streamer').check();
-      assert.equal(await page.locator('#partner-streams').isVisible(), true);
-      assert.equal(await page.locator('#partner-stream-status li').count(), 4, 'what the bot follows and what .env still needs');
-      assert.match(await page.locator('#partner-stream-status').textContent(), /TikTok – tylko przycisk z linkiem/);
+      // No „Streamer” tick on a partner any more (the owner, 16 December) – a streamer is the fourth kind.
+      assert.deepEqual([await page.locator('#partner-streamer-row').isVisible(), await page.locator('#partner-streams').isVisible(), await page.locator('#partner-has').isVisible()], [false, false, false]);
       // Empty form: says what is missing.
       await page.locator('#partner-save').click();
       assert.equal(await page.locator('#partner-error').textContent(), 'Wpisz nazwę partnera.');
@@ -1252,11 +1247,6 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       await page.locator('#partner-address').fill(`mc${w}.partner.pl`);
       await page.locator('#partner-mc').fill('1.21.4');
       await page.locator('#partner-mc-to').fill('26.3');
-      // Ticked but no channel: said before anything is sent.
-      await page.locator('#partner-save').click();
-      assert.equal(await page.locator('#partner-error').textContent(), 'Wpisz przynajmniej jeden kanał streamera: Twitch, YouTube, Kick albo TikTok.');
-      await page.locator('#partner-twitch').fill('https://twitch.tv/streamtest');
-      await page.locator('#partner-tiktok').fill('@streamtest');
       await page.locator('#partner-loader').selectOption('fabric');
       await page.locator('#partner-tags').fill('survival, eventy');
       await page.locator('#partner-announce').check();
@@ -1267,13 +1257,12 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       await item.waitFor();
       const p = partners.list(guild.id).find((x) => x.name === name);
       assert.ok(p.logo && p.discord.channelId && p.minecraft.featuredId);
-      assert.equal(await item.locator('.partner-kind').textContent(), 'Discord + Minecraft + Streamer');
-      assert.deepEqual([p.minecraft.mc, p.minecraft.mcTo, p.streamer.twitch, p.streamer.tiktok], ['1.21.4', '26.3', 'streamtest', 'streamtest']);
-      assert.equal(await item.locator('.partner-links a', { hasText: 'Twitch' }).getAttribute('href'), 'https://www.twitch.tv/streamtest');
+      assert.equal(await item.locator('.partner-kind').textContent(), 'Discord + Minecraft');
+      assert.deepEqual([p.minecraft.mc, p.minecraft.mcTo, p.streamer], ['1.21.4', '26.3', null]);
       assert.equal(await item.locator('img.partner-thumb').getAttribute('src'), `/partnerzy/logo/${p.logo}`);
       assert.match(await item.locator('a.btn').first().textContent(), /^#🤝┃/);
       assert.equal(await item.locator('code.partner-ip').textContent(), `mc${w}.partner.pl · 1.21.4 – 26.3`);
-      assert.equal(await page.locator('#partner-streams').isVisible(), false, 'the cleared form hides the channels again');
+      assert.equal(await page.locator('#partner-streams').isVisible(), false, 'no channels on a partner form');
       assert.match(await page.locator('#toast').textContent(), /Partner dodany i ogłoszony na Discordzie\./);
       assert.equal(await page.locator('#partner-name').inputValue(), '', 'the form is ready for the next one');
       assert.match(await page.locator('#partner-logo-hint').textContent(), /^PNG, JPG, WebP albo GIF/, 'the logo hint is back to its first words');
@@ -1287,7 +1276,7 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       assert.equal(await page.locator('#partner-form-title').textContent(), `Edycja: ${name}`);
       assert.equal(await page.locator('#partner-announce-row').isVisible(), false);
       assert.equal(await page.locator('#partner-logo-img').getAttribute('src'), `/partnerzy/logo/${p.logo}`);
-      assert.deepEqual([await page.locator('#partner-streamer').isChecked(), await page.locator('#partner-twitch').inputValue(), await page.locator('#partner-mc-to').inputValue()], [true, 'streamtest', '26.3']);
+      assert.deepEqual([await page.locator('#partner-streamer-row').isVisible(), await page.locator('#partner-mc-to').inputValue()], [false, '26.3']);
       if (shots) await page.screenshot({ path: `${shots}/partnerstwa-edycja-${w}.png`, fullPage: true });
       await page.locator('#partner-description').fill('Nowy opis po edycji.');
       await page.locator('#partner-save').click();
@@ -1408,16 +1397,17 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       await page.locator('#partner-list .partner-item').first().waitFor();
       assert.equal(await page.locator('#partner-count').textContent(), '1 z 45 partnerów · 0 z 45 streamerów');
       assert.deepEqual(await page.locator('#partner-kinds .ann-kind').allTextContents(), ['Discord', 'Minecraft', 'Discord + Minecraft', 'Streamer']);
-      // The fourth chip: the channels (required) first, then Discord and Minecraft – both optional; no add-on tick.
-      await page.locator('.ann-kind', { hasText: /^Streamer$/ }).click();
-      assert.deepEqual(await shown('partner-streams', 'partner-discord', 'partner-minecraft', 'partner-streamer-row'), [true, true, true, false]);
+      // The fourth chip: the channels (required) first; Discord and Minecraft only when their button is clicked; no add-on tick.
+      await page.locator('#partner-kinds .ann-kind', { hasText: /^Streamer$/ }).click();
+      assert.deepEqual(await shown('partner-streams', 'partner-has', 'partner-discord', 'partner-minecraft', 'partner-streamer-row'), [true, true, false, false, false]);
+      assert.deepEqual(await page.locator('#partner-has .ann-kind').allTextContents(), ['Discord', 'Minecraft']);
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#partner-form > fieldset.partner-block')].map((f) => f.id)), ['partner-streams', 'partner-discord', 'partner-minecraft'], 'the channels come first');
       assert.deepEqual(await page.locator('#partner-form-title, #partner-save').allTextContents(), ['Nowy streamer', 'Dodaj streamera']);
       assert.deepEqual(
         await Promise.all(['name-label', 'streams-legend', 'discord-legend', 'invite-label', 'minecraft-legend', 'address-label', 'tags-hint', 'announce-label'].map((id) => page.locator(`#partner-${id}`).textContent())),
-        ['Nazwa streamera', '🎥 Kanały streamera (przynajmniej jeden)', 'Discord streamera (opcjonalnie)', 'Link zaproszenia na jego serwer (opcjonalnie)', 'Serwer Minecraft streamera (opcjonalnie)', 'Adres serwera (opcjonalnie)', 'Do 5 – tag „streamer” bot dodaje sam.', 'Ogłoś nowego streamera na #📢 ogłoszenia (bez pingu)'],
+        ['Nazwa streamera', '🎥 Kanały streamera (przynajmniej jeden)', 'Discord streamera', 'Link zaproszenia na jego serwer', 'Serwer Minecraft streamera', 'Adres serwera', 'Do 5 – tag „streamer” bot dodaje sam.', 'Ogłoś nowego streamera na #📢 ogłoszenia (bez pingu)'],
       );
-      assert.match(await page.locator('#partner-invite-hint').textContent(), /Puste pole: kanał i karta powstaną i tak/);
+      assert.match(await page.locator('#partner-invite-hint').textContent(), /Nie ma własnego serwera\? Odznacz „Discord” wyżej\./);
       assert.equal(await page.locator('#partner-stream-status li').count(), 4, 'what the bot follows by itself');
       // What is missing, in a streamer's words – the channel before anything optional.
       await page.locator('#partner-save').click();
@@ -1427,17 +1417,27 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       await page.locator('#partner-save').click();
       assert.equal(await page.locator('#partner-error').textContent(), 'Napisz kilka słów o streamerze – opis pokaże się na karcie.');
       await page.locator('#partner-description').fill('Streamuje survival i budowanie – **wieczorami**, prawie codziennie.');
+      // „Minecraft” clicked: the server fields show – and then the address is needed.
+      await page.locator('#partner-has .ann-kind', { hasText: 'Minecraft' }).click();
+      assert.deepEqual(await shown('partner-discord', 'partner-minecraft'), [false, true]);
       await page.locator('#partner-mc').fill('1.21.4');
       await page.locator('#partner-save').click();
       assert.equal(await page.locator('#partner-error').textContent(), 'Wpisz przynajmniej jeden kanał streamera: Twitch, YouTube, Kick albo TikTok.');
       await page.locator('#partner-twitch').fill(`https://twitch.tv/streamik${w}`);
       await page.locator('#partner-youtube').fill(`@streamik${w}`);
       await page.locator('#partner-save').click();
-      assert.equal(await page.locator('#partner-error').textContent(), 'Wpisz adres serwera Minecraft streamera – albo wyczyść pozostałe pola serwera, jeśli streamer nie ma własnego.');
-      await page.locator('#partner-mc').fill('');
+      assert.equal(await page.locator('#partner-error').textContent(), 'Wpisz adres serwera Minecraft streamera – albo odznacz „Minecraft”, jeśli nie ma własnego serwera.');
+      // „Discord” clicked too: the invite is needed the same way.
+      await page.locator('#partner-has .ann-kind', { hasText: 'Discord' }).click();
+      assert.deepEqual(await shown('partner-discord', 'partner-minecraft'), [true, true]);
+      await page.locator('#partner-save').click();
+      assert.equal(await page.locator('#partner-error').textContent(), 'Wklej link zaproszenia na serwer Discord streamera – albo odznacz „Discord”, jeśli nie ma własnego serwera.');
       assert.equal(await wide(), true, `${w}: no sideways scrolling`);
       if (shots) await page.screenshot({ path: `${shots}/panel-streamer-formularz-${w}.png`, fullPage: true });
-      // Only the channels: enough.
+      // Both clicked off again: the fields go and what was typed in them is not sent – only the channels: enough.
+      await page.locator('#partner-has .ann-kind', { hasText: 'Discord' }).click();
+      await page.locator('#partner-has .ann-kind', { hasText: 'Minecraft' }).click();
+      assert.deepEqual(await shown('partner-discord', 'partner-minecraft'), [false, false]);
       await page.locator('#partner-save').click();
       const item = page.locator('#partner-list .partner-item', { hasText: name });
       await item.waitFor();
@@ -1458,15 +1458,23 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       assert.equal(await page.locator('#partner-count').textContent(), '1 z 45 partnerów · 1 z 45 streamerów');
       // The cleared form is the partner one again.
       assert.deepEqual(await page.locator('#partner-form-title, #partner-save, #partner-name-label').allTextContents(), ['Nowe partnerstwo', 'Nazwa partnera', 'Dodaj partnera']);
-      assert.deepEqual(await shown('partner-discord', 'partner-streams', 'partner-minecraft', 'partner-streamer-row'), [true, false, false, true]);
-      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#partner-form > fieldset.partner-block')].map((f) => f.id)), ['partner-discord', 'partner-streams', 'partner-minecraft'], 'the add-on\'s channels under Discord again');
-      // Editing the streamer: the form as a streamer's, the fields filled in; their own servers are added.
+      assert.deepEqual(await shown('partner-discord', 'partner-streams', 'partner-minecraft', 'partner-streamer-row', 'partner-has'), [true, false, false, false, false]);
+      // A partner from before with the old add-on: editing shows its tick and channels – to keep it or take it off.
+      await other.locator('button', { hasText: 'Edytuj' }).click();
+      assert.deepEqual(await shown('partner-discord', 'partner-streamer-row', 'partner-streams'), [true, true, true]);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#partner-form > fieldset.partner-block')].map((f) => f.id)), ['partner-discord', 'partner-streams', 'partner-minecraft'], 'the add-on\'s channels under Discord');
+      assert.deepEqual([await page.locator('#partner-streamer').isChecked(), await page.locator('#partner-kick').inputValue()], [true, 'serwerlive']);
+      await page.locator('#partner-cancel').click();
+      assert.deepEqual(await shown('partner-streamer-row', 'partner-streams'), [false, false], 'a new partner gets no add-on');
+      // Editing the streamer: the form as a streamer's, the fields filled in; their own servers are added with the buttons.
       await item.locator('button', { hasText: 'Edytuj' }).click();
       assert.equal(await page.locator('#partner-form-title').textContent(), `Edycja: ${name}`);
       assert.equal(await page.locator('input[name="partner-kind"]:checked').inputValue(), 'streamer');
-      assert.deepEqual(await shown('partner-streams', 'partner-discord', 'partner-minecraft', 'partner-streamer-row'), [true, true, true, false]);
+      assert.deepEqual(await shown('partner-streams', 'partner-has', 'partner-discord', 'partner-minecraft', 'partner-streamer-row'), [true, true, false, false, false]);
       assert.deepEqual([await page.locator('#partner-twitch').inputValue(), await page.locator('#partner-youtube').inputValue(), await page.locator('#partner-invite').inputValue(), await page.locator('#partner-address').inputValue()], [`streamik${w}`, `@streamik${w}`, '', '']);
       assert.equal(await page.locator('#partner-name-label').textContent(), 'Nazwa streamera');
+      await page.locator('#partner-has .ann-kind', { hasText: 'Discord' }).click();
+      await page.locator('#partner-has .ann-kind', { hasText: 'Minecraft' }).click();
       const invite = addRemoteInvite({ name: `Ekipa ${w}`, icon: 'https://cdn.discordapp.com/icons/7/ekipa.png', members: 842 });
       await page.locator('#partner-invite').fill(invite.url);
       await page.locator('#partner-address').fill(`mc.streamik${w}.pl`);
@@ -1483,7 +1491,7 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       if (shots) {
         // The picture the owner sees: the kind „Streamer” chosen, a streamer on the list (the toast gone first).
         await page.locator('#toast').waitFor({ state: 'hidden', timeout: 10_000 });
-        await page.locator('.ann-kind', { hasText: /^Streamer$/ }).click();
+        await page.locator('#partner-kinds .ann-kind', { hasText: /^Streamer$/ }).click();
         await page.locator('#partner-name').fill('Nowy Streamer');
         await page.locator('#partner-twitch').fill('https://twitch.tv/nowystreamer');
         await page.evaluate(() => window.scrollTo(0, 0));
