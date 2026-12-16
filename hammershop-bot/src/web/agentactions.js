@@ -273,6 +273,9 @@ function shopState(currency) {
     mlotki_dziennie_z_hammer_plus: a.daily,
     okazja_dnia: a.today ? { co: a.today.name, cena: a.today.price, zamiast: a.today.was } : null,
     ceny: Object.fromEntries(a.kinds.map((k) => [k.name, k.price])),
+    // what Hammer+ gives for free (the switches „W Hammer+”) and what it takes off the rest
+    za_darmo_z_hammer_plus: a.things.filter((t) => t.plus).map((t) => t.name),
+    znizka_z_hammer_plus_procent: a.plusPercent,
     portfele: a.stats.wallets, mlotki_w_portfelach: a.stats.hammers, wydane_mlotki: a.stats.spent,
   };
 }

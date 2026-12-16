@@ -192,6 +192,9 @@ test('a duo: when one of the two stops or starts another emote, the partner\'s h
   reset();
   const a = await player({ plus: true });
   const b = await player();
+  // the two paid duo emotes are not in Hammer+ (src/web/plusset.js): bought in the Sklep, at the Hammer+ price
+  shop.grant({ mc: a.mc, name: 'Duet' }, 1000);
+  for (const key of ['emote/hug', 'emote/duodance']) assert.equal(shop.buy({ mc: a.mc, name: 'Duet' }, key, { plus: true }).price, 75);
   assert.equal((await a.invite('hug', b.mc)).status, 200);
   assert.equal((await b.accept(a.mc)).status, 200);
   isError(await b.emote('nod'), 429, /Zwolnij/); // nothing else before it has begun (a change per EMOTE_GAP_MS, as always)
@@ -230,24 +233,30 @@ test('a duo: when one of the two stops or starts another emote, the partner\'s h
   });
 });
 
-test('a duo: only who invites must own the emote – the free one needs just the session, the others Hammer+ or the emote itself', async () => {
+test('a duo: only who invites must own the emote – the free one needs just the session, the others the emote itself (or Hammer+ when its set has it)', async () => {
   reset();
   const free = await player();
   const other = await player();
-  isError(await free.invite('hug', other.mc), 403, /częścią Hammer\+/);
-  isError(await free.invite('duodance', other.mc), 403, /częścią Hammer\+/);
+  isError(await free.invite('hug', other.mc), 403, /„Przytulas” kupisz w Sklepie/);
+  isError(await free.invite('duodance', other.mc), 403, /„Taniec we dwoje” kupisz w Sklepie/);
   assert.deepEqual(Object.keys((await other.poll(free.mc)).body).sort(), ['emotes', 'now'], 'a refused invite is not shown');
   assert.equal((await free.invite('highfive', other.mc)).status, 200, 'the free one right after a refused one');
   assert.equal((await other.accept(free.mc)).status, 200);
 
-  // With Hammer+ every one of them; the invited player has no Hammer+ and owns nothing.
+  // Hammer+ alone gives none of the paid two (its set has no duo emote) – until the owner switches one into it.
   const rich = await player({ plus: true });
-  for (const [k, id] of launcher.DUO_EMOTES.entries()) {
-    await later(20_000 * (k + 1), async () => {
-      assert.equal((await rich.invite(id, other.mc)).status, 200, id);
-      assert.equal((await other.poll(rich.mc)).body.invite.emote, id);
-      assert.equal((await other.accept(rich.mc)).body.emote, id);
-    });
+  isError(await rich.invite('hug', other.mc), 403, /„Przytulas” nie wchodzi w Hammer\+/);
+  shop.setSettings({ plus: { 'emote/hug': true, 'emote/duodance': true } });
+  try {
+    for (const [k, id] of launcher.DUO_EMOTES.entries()) {
+      await later(20_000 * (k + 1), async () => {
+        assert.equal((await rich.invite(id, other.mc)).status, 200, id);
+        assert.equal((await other.poll(rich.mc)).body.invite.emote, id);
+        assert.equal((await other.accept(rich.mc)).body.emote, id);
+      });
+    }
+  } finally {
+    shop.setSettings({ plus: { 'emote/hug': false, 'emote/duodance': false } });
   }
   // Bought in the Sklep (or from a code): that one emote, without Hammer+.
   const buyer = await player();
@@ -257,7 +266,7 @@ test('a duo: only who invites must own the emote – the free one needs just the
     assert.equal((await buyer.invite('hug', other.mc)).status, 200);
     assert.equal((await other.accept(buyer.mc)).status, 200);
   });
-  await later(120_000, async () => isError(await buyer.invite('duodance', other.mc), 403, /częścią Hammer\+/));
+  await later(120_000, async () => isError(await buyer.invite('duodance', other.mc), 403, /kupisz w Sklepie/));
   // A duo emote is never started alone.
   isError(await rich.emote('hug'), 400, /Nieznana emotka/);
   isError(await free.emote('highfive'), 400, /Nieznana emotka/);

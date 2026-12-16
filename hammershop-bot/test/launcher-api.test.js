@@ -16,6 +16,8 @@ const featured = require('../src/features/featured');
 const website = require('../src/features/website');
 const webStore = require('../src/web/store');
 const launcher = require('../src/web/launcher');
+const shop = require('../src/web/shop');
+const plusset = require('../src/web/plusset');
 const { createWebServer } = require('../src/web/server');
 
 const DAY = 86_400_000;
@@ -40,6 +42,14 @@ test.before(async () => {
   base = `http://127.0.0.1:${site.address().port}`;
 });
 test.after(() => site?.close());
+/**
+ * For the tests of how a look is stored and shown: every thing of the Sklep switched into Hammer+ (the owner's
+ * switches „W Hammer+” in /admin → „Sklep”) until the test ends – what Hammer+ really gives has its own test below.
+ */
+function wholeSet(t) {
+  shop.setSettings({ plus: Object.fromEntries(shop.BUILT_IN.map((e) => [e.key, true])) });
+  t.after(() => shop.setSettings({ plus: Object.fromEntries(shop.BUILT_IN.map((e) => [e.key, plusset.byDefault(e.key)])) }));
+}
 /** Every test starts from the same state – called first in each one (no hooks, so it reads top to bottom). */
 function reset() {
   env.plusPrivateKey = KEY;
@@ -355,7 +365,7 @@ test('the two free capes need no Hammer+: the account proves itself with its Min
       Date.now = clock;
     }
     // The other capes are Hammer+; a token Mojang does not take is refused; the same token is not asked about twice.
-    isError(await put('royal'), 403, /częścią Hammer\+/);
+    isError(await put('royal'), 403, /„Królewska” jest w Hammer\+/);
     isError(await put('smok'), 400, /Nieznana peleryna/);
     isError(await put('hammer', 'zly-token'), 401, /Mojang nie przyjął/);
     const before = asked.length;
@@ -378,8 +388,9 @@ test('the two free capes need no Hammer+: the account proves itself with its Min
   }
 });
 
-test('moving capes and cosmetics (Hammer+): others see them next to the cape – older Hammer Clients still get a still cape', async () => {
+test('moving capes and cosmetics (Hammer+): others see them next to the cape – older Hammer Clients still get a still cape', async (t) => {
   reset();
+  wholeSet(t);
   const mc = account();
   const plain = account();
   const code = plus.issue({ mc, days: 30 });
@@ -431,8 +442,9 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   }
 });
 
-test('the pet (Hammer+): one of five follows the player – stored, shown to others, taken off, gone with the code', async () => {
+test('the pet (Hammer+): one of five follows the player – stored, shown to others, taken off, gone with the code', async (t) => {
   reset();
+  wholeSet(t);
   const mc = account();
   const code = plus.issue({ mc, days: 30 });
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
@@ -480,8 +492,9 @@ test('the pet (Hammer+): one of five follows the player – stored, shown to oth
   assert.deepEqual(await lookup(mc), { capes: {}, looks: { [mc]: { pet: 'bee' } } });
 });
 
-test('designed capes (Kreator peleryny, Hammer+): the code is stored and told to newer clients – older ones get the Hammer cape', async () => {
+test('designed capes (Kreator peleryny, Hammer+): the code is stored and told to newer clients – older ones get the Hammer cape', async (t) => {
   reset();
+  wholeSet(t);
   const mc = account();
   const code = plus.issue({ mc, days: 30 });
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
@@ -538,15 +551,77 @@ test('without Hammer+ (the Minecraft sign-in) moving capes and cosmetics are ref
   launcher.setProfileFetch(async () => new Response(JSON.stringify({ id: mc, name: 'Darmowy' }), { status: 200, headers: { 'content-type': 'application/json' } }));
   try {
     const put = (body) => call('PUT', '/api/launcher/cape', { body, headers: { 'x-minecraft-token': `token-${mc}` } }); // a token of its own: known tokens are remembered
-    isError(await put({ cape: 'flame' }), 403, /częścią Hammer\+/);
+    isError(await put({ cape: 'flame' }), 403, /„Płomień” kupisz w Sklepie Hammer Launchera za młotki/);
     isError(await put({ cape: 'design', design: 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold' }), 403, /częścią Hammer\+/);
-    isError(await put({ cape: 'ember', cosmetics: { halo: true } }), 403, /Dodatki .* częścią Hammer\+/);
-    isError(await put({ cape: 'ember', cosmetics: { pet: 'fox' } }), 403, /Dodatki .*zwierzaki.* częścią Hammer\+/);
+    isError(await put({ cape: 'ember', cosmetics: { halo: true } }), 403, /„Złota” jest w Hammer\+/);
+    isError(await put({ cape: 'ember', cosmetics: { pet: 'fox' } }), 403, /„Lisek” jest w Hammer\+ – wpisz swój kod/);
+    isError(await put({ cape: 'ember', cosmetics: { pet: 'minihammer' } }), 403, /„Młotek” kupisz w Sklepie/);
     isError(await put({ cape: 'ember', cosmetics: { wings: 'smok' } }), 400, /Nieznany dodatek/);
     assert.deepEqual((await put({ cape: 'ember', cosmetics: null })).body, { cape: 'ember', cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null } });
     assert.deepEqual((await put({ cape: 'ember', cosmetics: { pet: null } })).body, { cape: 'ember', cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null } });
     assert.deepEqual((await put({ cape: 'hammer' })).body, { cape: 'hammer' });
     assert.deepEqual((await call('GET', `/api/launcher/capes?uuids=${mc}`)).body, { capes: { [mc]: 'hammer' } });
+  } finally {
+    launcher.setProfileFetch(null);
+  }
+});
+
+test('Hammer+ gives only its set (the owner, 16 December): four still capes and the first four of each kind – the rest only who owns it, and others see the same', async (t) => {
+  reset();
+  const mc = account();
+  const code = plus.issue({ mc, days: 30 });
+  const put = (body) => call('PUT', '/api/launcher/cape', { code, body });
+  const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
+  const first4 = (list) => list.slice(0, 4);
+  assert.deepEqual(shop.plusUnlocked(), {
+    capes: ['gold', 'royal', 'frost', 'crimson'], wings: first4(launcher.COSMETICS.wings), halo: first4(launcher.COSMETICS.haloStyle), hat: first4(launcher.COSMETICS.hat),
+    pet: first4(launcher.COSMETICS.pet), trail: first4(launcher.COSMETICS.trail), emotes: ['wave', 'dance', 'clap', 'cheer'], skies: ['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro'],
+    sword: first4(launcher.COSMETICS.sword), pickaxe: first4(launcher.COSMETICS.pickaxe), bow: first4(launcher.COSMETICS.bow),
+  });
+  // In the set: Hammer+ alone is enough, and others see it.
+  const all = { wings: 'phoenix', halo: true, haloStyle: 'halorainbow', hat: 'wizard', pet: 'bee', trail: 'snow', sword: 'sword_neon', pickaxe: 'pickaxe_hammer', bow: 'bow_ice' };
+  assert.equal((await put({ cape: 'crimson', cosmetics: all })).status, 200);
+  assert.deepEqual(await lookup(mc), { capes: { [mc]: 'crimson' }, looks: { [mc]: { cape: 'crimson', ...all } } });
+  // Not in it – a moving cape, the fifth of a kind: refused, and nothing changes.
+  for (const [body, name] of [[{ cape: 'galaxy' }, 'Galaktyka'], [{ cape: 'gold', cosmetics: { pet: 'minihammer' } }, 'Młotek'], [{ cape: 'gold', cosmetics: { halo: true, haloStyle: 'halovoid' } }, 'Mroczna'], [{ cape: 'gold', cosmetics: { sword: 'sword_cosmic' } }, 'Kosmiczny'], [{ cape: null, cosmetics: { hat: 'catears' } }, 'Kocie uszy']]) {
+    isError(await put(body), 403, new RegExp(`„${name}” nie wchodzi w Hammer\\+ – kupisz to w Sklepie Hammer Launchera za młotki`));
+  }
+  assert.deepEqual([webStore.capeOf(mc), webStore.cosmeticsOf(mc).pet], ['crimson', 'bee']);
+  // The free capes and the Kreator peleryny stay Hammer+ features.
+  assert.equal((await put({ cape: 'ember' })).status, 200);
+  assert.equal((await put({ cape: 'design', design: 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold' })).status, 200);
+
+  // Bought in the Sklep – with Hammer+ for half the price: worn next to the set.
+  shop.grant({ mc, name: 'Zestaw' }, 1000);
+  assert.equal(shop.buy({ mc, name: 'Zestaw' }, 'pet/minihammer', { plus: true }).price, 400);
+  assert.equal((await put({ cape: 'gold', cosmetics: { wings: 'angel', pet: 'minihammer' } })).status, 200);
+  assert.deepEqual((await lookup(mc)).looks[mc], { cape: 'gold', wings: 'angel', pet: 'minihammer' });
+  // A look of bought things only stays with them – also once Hammer+ has ended.
+  assert.equal(shop.buy({ mc, name: 'Zestaw' }, 'cape/galaxy', { plus: true }).price, 300);
+  assert.equal((await put({ cape: 'galaxy', cosmetics: { pet: 'minihammer' } })).status, 200);
+  const clock = Date.now;
+  try {
+    Date.now = () => clock() + 31 * DAY;
+    assert.deepEqual(await lookup(mc), { capes: { [mc]: 'royal' }, looks: { [mc]: { cape: 'galaxy', pet: 'minihammer' } } });
+  } finally {
+    Date.now = clock;
+  }
+
+  // The owner takes a thing out of the set („W Hammer+” off): who wears it with Hammer+ alone stops showing it at once.
+  assert.equal((await put({ cape: 'frost', cosmetics: { wings: 'angel', hat: 'crown' } })).status, 200);
+  t.after(() => shop.setSettings({ plus: { 'hat/crown': true, 'cape/frost': true } }));
+  shop.setSettings({ plus: { 'hat/crown': false } });
+  assert.deepEqual(await lookup(mc), { capes: { [mc]: 'frost' }, looks: { [mc]: { cape: 'frost', wings: 'angel' } } });
+  shop.setSettings({ plus: { 'cape/frost': false } });
+  assert.deepEqual(await lookup(mc), { capes: {}, looks: { [mc]: { wings: 'angel' } } });
+  isError(await put({ cape: 'frost' }), 403, /„Mróz” nie wchodzi w Hammer\+/);
+
+  // The launcher learns the set with the account's items (GET items) – it writes it into the game's file.
+  launcher.setProfileFetch(async () => new Response(JSON.stringify({ id: mc, name: 'Zestaw' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  try {
+    const items = (await call('GET', '/api/launcher/items', { headers: { 'x-minecraft-token': `token-${mc}` } })).body;
+    assert.deepEqual([items.plusSet.capes, items.plusSet.hat, items.plusPercent], [['gold', 'royal', 'crimson'], ['tophat', 'santa', 'wizard'], 50]);
+    assert.deepEqual([items.unlocked.capes, items.unlocked.pet], [['galaxy'], ['minihammer']], 'what it owns');
   } finally {
     launcher.setProfileFetch(null);
   }
@@ -563,7 +638,8 @@ test('cloud data and capes survive a restart (data/web.json)', async () => {
   assert.deepEqual((await call('GET', '/api/launcher/cloud', { code })).body, { updatedAt: saved.body.updatedAt, data: { keep: ['me'] } });
   assert.deepEqual((await call('GET', `/api/launcher/capes?uuids=${mc}`)).body, { capes: { [mc]: 'hammer' }, looks: { [mc]: { cape: 'hammer', halo: true } } });
   const file = JSON.parse(require('node:fs').readFileSync(require('node:path').join(db.dataDir, 'web.json'), 'utf8'));
-  assert.deepEqual(Object.keys(file).sort(), ['alert', 'capes', 'cloud', 'cosmetics', 'news', 'orders', 'plusPlans', 'releases', 'sessions', 'stats', 'users'], 'next to the website\'s accounts, orders and what the admin panel published');
+  // (`shop`: the Sklep's switches – the tests of the looks above switch its whole catalogue into Hammer+ for a while)
+  assert.deepEqual(Object.keys(file).filter((k) => k !== 'shop').sort(), ['alert', 'capes', 'cloud', 'cosmetics', 'news', 'orders', 'plusPlans', 'releases', 'sessions', 'stats', 'users'], 'next to the website\'s accounts, orders and what the admin panel published');
   assert.ok(!JSON.stringify(file).includes(code), 'the code itself is never stored');
 });
 
@@ -845,8 +921,9 @@ test('GET plus: the launcher picks up a longer code of its account by itself –
   }
 });
 
-test('item skins (Hammer+): a sword, a pickaxe and a bow with their own look – stored, shown to others, only known ids', async () => {
+test('item skins (Hammer+): a sword, a pickaxe and a bow with their own look – stored, shown to others, only known ids', async (t) => {
   reset();
+  wholeSet(t);
   const mc = account();
   const code = plus.issue({ mc, days: 30 });
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;

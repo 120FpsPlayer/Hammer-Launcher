@@ -1,7 +1,8 @@
 'use strict';
 
 // Emotki – POST /api/launcher/emote and GET /api/launcher/emotes (src/web/launcher.js): Hammer Client says which emote
-// its player shows (a few free for everyone, the rest Hammer+), other Hammer Clients nearby ask about once a second.
+// its player shows (a few free for everyone, four with Hammer+, the rest bought in the Sklep), other Hammer Clients
+// nearby ask about once a second.
 // Over real HTTP (a local server), so keep the real fetch the test setup replaces.
 const realFetch = global.fetch;
 require('./helpers/setup');
@@ -15,6 +16,8 @@ const path = require('node:path');
 const webStore = require('../src/web/store');
 const launcher = require('../src/web/launcher');
 const sessions = require('../src/web/launcherSession');
+const shop = require('../src/web/shop');
+const plusset = require('../src/web/plusset');
 const { createWebServer } = require('../src/web/server');
 
 const account = () => crypto.randomBytes(16).toString('hex'); // a Minecraft UUID nobody has used yet
@@ -69,6 +72,13 @@ function player({ plus = true } = {}) {
   return { mc, session, emote: (emote) => call('POST', '/api/launcher/emote', { session, body: { emote } }) };
 }
 const emotes = async (...who) => call('GET', `/api/launcher/emotes?uuids=${who.join(',')}`);
+/** The emotes Hammer+ gives (src/web/plusset.js) – the rest is bought in the Sklep. */
+const PLUS_EMOTES = ['wave', 'dance', 'clap', 'cheer'];
+/** Buys every emote Hammer+ does not give, with młotki – at the Hammer+ price. */
+function ownAll(p) {
+  shop.grant({ mc: p.mc, name: 'Kolekcjoner' }, 100_000);
+  for (const id of launcher.EMOTES) if (!launcher.FREE_EMOTES.includes(id) && !plusset.coversSlot('emote', id)) shop.buy({ mc: p.mc, name: 'Kolekcjoner' }, `emote/${id}`, { plus: true });
+}
 
 /** Runs fn with Date.now moved ms ahead of the real clock. */
 async function later(ms, fn) {
@@ -101,7 +111,7 @@ test('the emote lists: the free ones first, the first eight Hammer+ ones as they
   }
 });
 
-test('POST emote: a free emote needs only the session – without Hammer+ too; a Hammer+ one needs Hammer+, an unknown one is refused', async () => {
+test('POST emote: a free emote needs only the session – without Hammer+ too; four need Hammer+, the rest the Sklep; an unknown one is refused', async () => {
   reset();
   const free = player({ plus: false });
   const other = player({ plus: false });
@@ -114,24 +124,35 @@ test('POST emote: a free emote needs only the session – without Hammer+ too; a
     });
   }
   await later(4000, async () => {
-    isError(await other.emote('floss'), 403, /Emotki są częścią Hammer\+/);
-    isError(await other.emote('wave'), 403, /Emotki są częścią Hammer\+/);
+    isError(await other.emote('floss'), 403, /„Floss” kupisz w Sklepie Hammer Launchera/);
+    isError(await other.emote('wave'), 403, /„Machanie” jest w Hammer\+/);
     assert.deepEqual((await emotes(other.mc)).body.emotes, {}, 'a refused one is not shown');
     isError(await other.emote('moonwalk'), 400, /Nieznana emotka/);
     assert.equal((await other.emote('shrug')).status, 200, 'a free one right after a refused one');
     isError(await call('POST', '/api/launcher/emote', { body: { emote: 'nod' } }), 401, /Sesja launchera wygasła/);
   });
-  // With Hammer+ the new ones play too.
+  // With Hammer+ its four play too – the rest only once bought (with Hammer+ for less).
+  assert.deepEqual(launcher.EMOTES.filter((id) => plusset.coversSlot('emote', id)), PLUS_EMOTES);
   const plusPlayer = player();
-  for (const [n, id] of ['floss', 'robot', 'chicken', 'nod'].entries()) {
+  for (const [n, id] of [...PLUS_EMOTES, 'nod'].entries()) {
     await later(n * 1300, async () => assert.equal((await plusPlayer.emote(id)).status, 200, id));
   }
+  await later(7 * 1300, async () => isError(await plusPlayer.emote('floss'), 403, /„Floss” nie wchodzi w Hammer\+ – kupisz to w Sklepie/));
+  shop.grant({ mc: plusPlayer.mc, name: 'Gracz' }, 75);
+  assert.equal(shop.buy({ mc: plusPlayer.mc, name: 'Gracz' }, 'emote/floss', { plus: true }).price, 75);
+  await later(8 * 1300, async () => assert.equal((await plusPlayer.emote('floss')).status, 200, 'bought'));
+  // A free player who bought one plays that one – Hammer+ or not.
+  shop.grant({ mc: other.mc, name: 'Gracz' }, 150);
+  assert.equal(shop.buy({ mc: other.mc, name: 'Gracz' }, 'emote/robot').price, 150);
+  await later(9 * 1300, async () => assert.equal((await other.emote('robot')).status, 200));
 });
 
 test('POST emote: a Hammer+ player starts one, others see it with how long ago it started, null stops it', async () => {
   reset();
   const a = player();
   const b = player();
+  ownAll(a);
+  ownAll(b);
   const before = Date.now();
   const res = await a.emote('wave');
   assert.equal(res.status, 200);
@@ -182,7 +203,7 @@ test('POST emote: 401 without a session, 403 without Hammer+ (stopping still wor
   isError(await call('POST', '/api/launcher/emote', { session: old, body: { emote: 'wave' } }), 401, /Sesja launchera wygasła/);
 
   const free = player({ plus: false });
-  isError(await free.emote('wave'), 403, /Emotki są częścią Hammer\+/);
+  isError(await free.emote('wave'), 403, /„Machanie” jest w Hammer\+/);
   assert.deepEqual((await emotes(free.mc)).body.emotes, {});
   assert.deepEqual((await free.emote(null)).body, { ok: true }, 'stopping never needs Hammer+');
 
@@ -191,7 +212,7 @@ test('POST emote: 401 without a session, 403 without Hammer+ (stopping still wor
   assert.equal((await ending.emote('cheer')).status, 200);
   running.delete(ending.mc);
   await later(1300, async () => {
-    isError(await ending.emote('bow'), 403, /Hammer\+/);
+    isError(await ending.emote('dance'), 403, /„Taniec” jest w Hammer\+/);
     assert.equal((await ending.emote(null)).status, 200);
     assert.deepEqual((await emotes(ending.mc)).body.emotes, {});
   });
@@ -236,7 +257,7 @@ test('POST emote: one change per 1.2 s per account (a start or a stop) – and a
   // A stop when nothing runs (any more) changes nothing – and does not hold the next start back.
   const c = player();
   assert.equal((await c.emote(null)).status, 200);
-  assert.equal((await c.emote('point')).status, 200);
+  assert.equal((await c.emote('clap')).status, 200);
 
   // Per address: 120 changes a minute (many accounts behind one address), then 429 for all of them.
   reset();
@@ -253,12 +274,12 @@ test('GET emotes: an emote is shown for 10 seconds after it started, then forgot
   assert.equal(launcher.EMOTE_MS, 10_000);
   const a = player();
   const b = player();
-  assert.equal((await a.emote('facepalm')).status, 200);
+  assert.equal((await a.emote('clap')).status, 200);
   await later(9_000, async () => {
     const { body } = await emotes(a.mc);
-    assert.equal(body.emotes[a.mc].emote, 'facepalm');
+    assert.equal(body.emotes[a.mc].emote, 'clap');
     assert.ok(body.emotes[a.mc].ago >= 9_000 && body.emotes[a.mc].ago < 10_000, `ago ${body.emotes[a.mc].ago}`);
-    assert.equal((await b.emote('bow')).status, 200);
+    assert.equal((await b.emote('cheer')).status, 200);
   });
   await later(10_500, async () => {
     const { body } = await emotes(a.mc, b.mc);
@@ -281,9 +302,9 @@ test('GET emotes: an emote is shown for 10 seconds after it started, then forgot
 test('GET emotes: Hammer Client asks every second – 900 a minute per address (players near each other behind one address), outside the general launcher limit', async () => {
   reset();
   const a = player();
-  assert.equal((await a.emote('dab')).status, 200);
+  assert.equal((await a.emote('dance')).status, 200);
   const asks = await Promise.all(Array.from({ length: 900 }, () => emotes(a.mc)));
-  assert.ok(asks.every((r) => r.status === 200 && r.body.emotes[a.mc]?.emote === 'dab'));
+  assert.ok(asks.every((r) => r.status === 200 && r.body.emotes[a.mc]?.emote === 'dance'));
   isError(await emotes(a.mc), 429, /Zwolnij trochę/);
   // The launcher's other calls from the same home still work (the general 120 a minute is untouched).
   assert.equal((await call('GET', '/api/launcher/health')).status, 200);

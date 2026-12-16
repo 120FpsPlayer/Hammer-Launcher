@@ -1,0 +1,57 @@
+'use strict';
+
+/**
+ * What an active Hammer+ gives for free (the owner's decision, 16 December): a starter set of looks – the four still
+ * Hammer+ capes and the first four of every other kind. Everything else of the Sklep is bought with młotki (with Hammer+
+ * for less – hammers.js, the website's `plusPercent`), and what an account owns (bought, an item on a code, a prize –
+ * codeitems.js) is worn with or without Hammer+. Hammer+ features that are no thing of the catalogue (Kreator peleryny,
+ * one's own cape picture, themes, backups…) stay Hammer+ features.
+ *
+ * The website decides the set (/admin → „Sklep”: the switch „W Hammer+” beside every thing) and sends it with the
+ * account's items (GET /api/launcher/items → `plusSet`, codeitems.js keeps it). DEFAULT_PLUS_SET is the same set as the
+ * website's default (hammershop-bot/src/web/plusset.js – test/plusset.test.js compares them) for a start before the
+ * website ever answered.
+ *
+ * Shape: the `unlocked` shape of Hammer Client – { capes, wings, halo, hat, pet, trail, emotes, skies, sword, pickaxe,
+ * bow } – and the launcher writes it into the game's file as `plusSet` while Hammer+ runs (hammerclient.js), so Hammer
+ * Client 3.0.1 shows only these as Hammer+'s (older files without it: Hammer+ = every look, as before).
+ */
+
+const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', 'sword', 'pickaxe', 'bow']);
+const DEFAULT_PLUS_SET = Object.freeze({
+  capes: Object.freeze(['gold', 'royal', 'frost', 'crimson']),
+  wings: Object.freeze(['angel', 'dragon', 'butterfly', 'phoenix']),
+  halo: Object.freeze(['halo', 'halofrost', 'halofire', 'halorainbow']),
+  hat: Object.freeze(['crown', 'tophat', 'santa', 'wizard']),
+  pet: Object.freeze(['fox', 'babydragon', 'ghost', 'bee']),
+  trail: Object.freeze(['sparkle', 'flame', 'hearts', 'snow']),
+  emotes: Object.freeze(['wave', 'dance', 'clap', 'cheer']),
+  skies: Object.freeze(['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro']),
+  sword: Object.freeze(['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon']),
+  pickaxe: Object.freeze(['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon']),
+  bow: Object.freeze(['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon']),
+});
+/** What a player with Hammer+ saves in the Sklep until the website says another number (percent). */
+const DEFAULT_PLUS_PERCENT = 50;
+const ID = /^[a-z0-9_-]{1,32}$/;
+const MAX_IDS = 100;
+
+/** The website's set, checked list by list – null when it is not a set at all (the caller keeps what it had). */
+function cleanPlusSet(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  for (const list of LISTS) {
+    const ids = Array.isArray(raw[list]) ? raw[list] : [];
+    out[list] = [...new Set(ids.filter((id) => typeof id === 'string' && ID.test(id)))].slice(0, MAX_IDS);
+  }
+  return out;
+}
+/** The website's percent – the default when it said none (0–90). */
+const cleanPlusPercent = (raw) => (Number.isInteger(raw) && raw >= 0 && raw <= 90 ? raw : DEFAULT_PLUS_PERCENT);
+
+/** The list of a slot: 'cape' → capes, 'emote' → emotes, 'sky' → skies; the others are named as they are. */
+const listOf = (slot) => ({ cape: 'capes', emote: 'emotes', sky: 'skies' })[slot] ?? slot;
+/** Does this set give the thing (slot: cape, wings, halo, hat, pet, trail, emote, sky, sword, pickaxe, bow)? */
+const plusCovers = (set, slot, id) => Boolean(id) && (set?.[listOf(slot)] ?? []).includes(id);
+
+module.exports = { DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };

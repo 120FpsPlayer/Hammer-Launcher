@@ -1333,6 +1333,72 @@ class PreviewTest {
         }
     }
 
+    /**
+     * Hammer+ with the launcher's set ("plusSet", 16 December): what the set gives plays and is picked, the rest is locked
+     * and marked „Sklep” (bought in the launcher's shop) instead of „Hammer+” – on the emote wheel and on the sky grid.
+     */
+    @Test
+    void plusSetLocksWhatIsBought() throws Exception {
+        var cfg = Hammer.config();
+        boolean wasInWorld = platform.inWorld;
+        platform.inWorld = true;
+        java.lang.reflect.Field set = pl.hammershop.client.core.Config.class.getDeclaredField("plusSet");
+        set.setAccessible(true);
+        java.util.Map<String, java.util.Set<String>> lists = java.util.Map.of(
+                "emotes", java.util.Set.of("wave", "dance", "clap", "cheer"),
+                "skies", java.util.Set.of("sky_space", "sky_blackhole", "sky_eclipse", "sky_retro"));
+        pl.hammershop.client.core.Emotes.clear();
+        int sky = Modules.sky.choice().get();
+        try {
+            cfg.plusActive = true;
+            cfg.plusUntil = 0;
+            set.set(cfg, lists);
+            // the first page: free ones and the set play; „bow”, „facepalm”… are locked with „Sklep”
+            shot("90-emotes-plusset", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 381, 209);
+            shot("90b-emotes-plusset-page2", new pl.hammershop.client.screens.EmotesScreen(1), 1920, 1080, 3, true, 381, 209);
+            shot("90c-emotes-plusset-duo", new pl.hammershop.client.screens.EmotesScreen(pl.hammershop.client.core.Emotes.duoPage()), 1920, 1080, 3, true, 381, 209);
+            pl.hammershop.client.core.Emotes.play("wave");
+            assertEquals("wave", pl.hammershop.client.core.Emotes.own().id(), "in the set: plays with Hammer+");
+            pl.hammershop.client.core.Emotes.stop();
+            platform.camera = 0;
+            pl.hammershop.client.core.Emotes.play("floss");
+            assertNull(pl.hammershop.client.core.Emotes.own(), "not in the set: bought in the launcher's shop");
+            assertFalse(pl.hammershop.client.core.Emotes.unlocked("hug"));
+            assertTrue(pl.hammershop.client.core.Emotes.unlocked("highfive"), "the free duo emote");
+
+            // the sky grid: the set's skies are picked, the others carry „Sklep”
+            assertTrue(Modules.sky.pick("sky_space"));
+            assertFalse(Modules.sky.pick("sky_nebula"), "not in the set");
+            assertTrue(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_nebula")));
+            assertFalse(Modules.sky.choice().covered(pl.hammershop.client.core.Skies.index("sky_nebula")));
+            assertFalse(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_blue")), "a free sky");
+            shot("91-sky-plusset", new ModMenuScreen(Modules.sky), 1920, 1080, 3, true, 0, 0);
+
+            // without Hammer+ the set's things say „Hammer+”, the rest „Sklep”
+            cfg.plusActive = false;
+            assertTrue(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_space")));
+            assertTrue(Modules.sky.choice().covered(pl.hammershop.client.core.Skies.index("sky_space")));
+            shot("90d-emotes-plusset-without-plus", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 381, 209);
+            shot("91b-sky-plusset-without-plus", new ModMenuScreen(Modules.sky), 1920, 1080, 3, true, 0, 0);
+
+            // an older launcher (no set): Hammer+ gives every emote and sky, as before
+            cfg.plusActive = true;
+            set.set(cfg, null);
+            assertTrue(Modules.sky.pick("sky_nebula"));
+            pl.hammershop.client.core.Emotes.play("floss");
+            assertEquals("floss", pl.hammershop.client.core.Emotes.own().id());
+            pl.hammershop.client.core.Emotes.stop();
+            platform.camera = 0;
+        } finally {
+            set.set(cfg, null);
+            cfg.plusActive = false;
+            Modules.sky.choice().set(sky);
+            platform.inWorld = wasInWorld;
+            pl.hammershop.client.core.Emotes.clear();
+        }
+        assertEquals(0, Hammer.problemCount(), "the wheel or the sky grid failed while drawing (see the log)");
+    }
+
     /** One frame of a screen (its keys and clicks are handled), nothing saved. */
     static void frame(UiScreen screen, float mouseX, float mouseY) {
         Java2DGfx g = new Java2DGfx(1920, 1080, 3);

@@ -2,14 +2,16 @@
 /* Skórka – the player's wardrobe. On the left the figure with everything it wears and „Na sobie” (one row per place –
    a click opens where it is changed); on the right one thing at a time, in tabs:
      Skórki   – the library of skins used before and Zestawy (Hammer+: a skin + model + cape under one name),
-     Peleryny – one grid: the account's Mojang capes, the Hammer capes (two for everybody, the rest – the moving ones
-                too – with Hammer+), the designer, one's own cape (Hammer+) and the on/off switch,
+     Peleryny – one grid: the account's Mojang capes, the Hammer capes (two for everybody, Hammer+'s set with Hammer+,
+                the rest – the moving ones too – bought), the designer, one's own cape (Hammer+) and the on/off switch,
      Dodatki  – wings, a halo, a hat, a pet and a trail Hammer Client draws: one place at a time,
      Przedmioty – how the sword, the pickaxe and the bow look in the hand (Hammer Client 2.9): one at a time too,
-     Emotki   – the emotes of the wheel in the game (three free, the rest Hammer+),
+     Emotki   – the emotes of the wheel in the game (a few free, Hammer+'s set with Hammer+, the rest bought),
      Mam kod  – Przedmioty na kod: what the owner hands out with a code (codeitems.js), worn without Hammer+.
-   A Hammer+ thing the player does not have is dark with a lock and its price in młotki: a click opens the Sklep's
-   window for it (views/shop.js) – bought, it is the player's for good; without the Sklep it leads to Hammer+. */
+   An active Hammer+ gives only its set (the website's switches „W Hammer+” – `inPlus` / `plusSet` from the main
+   process, plusset.js). A thing the player does not have is dark with a lock and its price in młotki: a click opens
+   the Sklep's window for it (views/shop.js) – bought, it is the player's for good; without the Sklep it leads to
+   Hammer+. */
 
 (() => {
   const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
@@ -159,7 +161,7 @@
     let capeNote = null; // why the picked cape is not visible to other players (yet)
     let looks = { items: [], wings: '', halo: '', hat: '', pet: '', trail: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
     let lookNote = null; // why the cosmetics are not visible to other players (yet)
-    let codes = { items: [], unlocked: { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [] } }; // what the account holds: codes and the Sklep (api.codes)
+    let codes = { items: [], unlocked: { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [] }, plusSet: null }; // what the account holds: codes and the Sklep (api.codes); plusSet: what Hammer+ gives
     let run = 0;
     let alive = true;
 
@@ -182,12 +184,17 @@
     }
     /** Was this thing bought in the Sklep (true) or does it come from a code (false)? */
     const bought = (slotId, id) => codes.items.some((i) => i.shop && i.type === 'cosmetic' && i.slot === slotId && i.ref === id);
+    /**
+     * Does an active Hammer+ give this thing (its set – the website's switches)? list: the ids of its kind the main
+     * process named (inPlus / plusSet) – none named: every one, as before the set.
+     */
+    const inSet = (list, id) => !Array.isArray(list) || list.includes(id);
     /** Under the tiles while something is still locked: both ways to get it. */
     const unlockBar = () =>
       h(
         'div.wr-unlock',
         h('span.wr-unlock-ico', icon('lock')),
-        h('p.grow', HS.shopUi.current() ? 'Rzeczy z kłódką kupisz pojedynczo za młotki – zostają na zawsze. Hammer+ odblokowuje wszystkie naraz.' : 'Rzeczy z kłódką odblokujesz z Hammer+.'),
+        h('p.grow', HS.shopUi.current() ? 'Rzeczy z kłódką kupisz pojedynczo za młotki – zostają na zawsze. Część z nich daje Hammer+, a resztę kupujesz z nim taniej.' : 'Rzeczy z kłódką kupisz w Sklepie za młotki – część z nich daje Hammer+.'),
         HS.shopUi.current() ? h('button.btn.sm', { type: 'button', onclick: () => HS.go('shop') }, HS.shopUi.coin(), 'Sklep') : null,
         h('button.btn.sm.gold', { type: 'button', onclick: () => HS.go('plus') }, icon('crown'), 'Hammer+'),
       );
@@ -391,7 +398,8 @@
 
     /**
      * Peleryny: one grid – the account's capes from Mojang (seen in plain Minecraft too), the Hammer capes (two for
-     * everybody; the rest dark with a lock until Hammer+) and one's own cape (Hammer+) – and the on/off switch.
+     * everybody; Hammer+'s set with Hammer+; the rest dark with a lock until bought) and one's own cape (Hammer+) –
+     * and the on/off switch.
      */
     function capesCard() {
       const on = hammer.on;
@@ -443,6 +451,7 @@
         );
         return el;
       };
+      let anyLocked = false;
       const tiles = [
         ...data.capes.map((c) =>
           tile({
@@ -461,11 +470,14 @@
           });
         }),
         ...hammer.capes.map((c) => {
-          const locked = !c.free && !plus && !(hammer.owned ?? []).includes(c.id);
+          const held = (hammer.owned ?? []).includes(c.id);
+          const viaPlus = plus && inSet(hammer.inPlus, c.id);
+          const locked = !c.free && !viaPlus && !held;
+          anyLocked ||= locked;
           const active = now?.kind === 'hammer' && now.id === c.id;
           return tile({
-            key: c.id, pic: HS.capeView(`assets/capes/${c.id}.png`, 80, { frames: c.frames ?? 1, fps: c.fps ?? 10 }), name: c.name, sub: c.free ? 'Za darmo' : (hammer.owned ?? []).includes(c.id) && !plus ? (bought('cape', c.id) ? 'Kupiona' : 'Z kodu') : c.frames ? 'Ruchoma' : 'Załóż', locked, active, shop: `cape/${c.id}`,
-            title: locked ? `„${c.name}” – peleryna Hammer+` : active ? `Nosisz pelerynę „${c.name}”` : `Załóż pelerynę „${c.name}”`,
+            key: c.id, pic: HS.capeView(`assets/capes/${c.id}.png`, 80, { frames: c.frames ?? 1, fps: c.fps ?? 10 }), name: c.name, sub: c.free ? 'Za darmo' : held && !viaPlus ? (bought('cape', c.id) ? 'Kupiona' : 'Z kodu') : c.frames ? 'Ruchoma' : 'Załóż', locked, active, shop: `cape/${c.id}`,
+            title: locked ? (inSet(hammer.inPlus, c.id) ? `„${c.name}” – peleryna Hammer+` : `„${c.name}” – kupisz ją w Sklepie`) : active ? `Nosisz pelerynę „${c.name}”` : `Załóż pelerynę „${c.name}”`,
             onClick: (el) => (locked ? openLocked(`cape/${c.id}`) : !active && wearHammer(el, c.id, `Założono pelerynę „${c.name}”.`)),
           });
         }),
@@ -523,7 +535,7 @@
         h('div.hcape-grid', tiles.slice(0, data.capes.length), designer, design, tiles.slice(data.capes.length), own),
         ownActs,
         capeNote ? h('p.cloud-note', icon('info'), capeNote) : null,
-        plus ? null : unlockBar(),
+        anyLocked || !plus ? unlockBar() : null,
         h('p.hint', { style: { marginTop: '12px' } }, 'Peleryny Hammer rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Peleryny od Mojang widać też w zwykłym Minecrafcie.'),
       );
     }
@@ -587,11 +599,12 @@
       const items = list.map((c) => {
         const active = current === c.id;
         const byCode = (looks.owned?.[slot] ?? []).includes(c.id);
-        const locked = !plus && !byCode;
+        const viaPlus = plus && inSet(looks.inPlus?.[slot], c.id);
+        const locked = !viaPlus && !byCode;
         anyLocked ||= locked;
         return tile({
-          key: c.id, pic: h(`div.hcos-pic${slot === 'pet' ? '.pet' : slot === 'trail' ? '.trail' : ''}`, h('img', { src: `assets/cosmetics/${c.id}-${slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' })), name: c.name, sub: byCode && !plus ? (bought(slot, c.id) ? 'Kupione' : 'Z kodu') : slot === 'pet' ? 'Przywołaj' : 'Załóż', active, locked, shop: `${slot}/${c.id}`,
-          title: locked ? 'Dodatek Hammer+ – kliknij, żeby zobaczyć' : slot === 'pet' ? (active ? 'Ten zwierzak jest przy Tobie' : 'Kliknij, żeby przywołać zwierzaka') : active ? 'Masz to na sobie' : 'Kliknij, żeby założyć',
+          key: c.id, pic: h(`div.hcos-pic${slot === 'pet' ? '.pet' : slot === 'trail' ? '.trail' : ''}`, h('img', { src: `assets/cosmetics/${c.id}-${slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' })), name: c.name, sub: byCode && !viaPlus ? (bought(slot, c.id) ? 'Kupione' : 'Z kodu') : slot === 'pet' ? 'Przywołaj' : 'Załóż', active, locked, shop: `${slot}/${c.id}`,
+          title: locked ? (inSet(looks.inPlus?.[slot], c.id) ? 'Dodatek Hammer+ – kliknij, żeby zobaczyć' : 'Dodatek ze Sklepu – kliknij, żeby zobaczyć') : slot === 'pet' ? (active ? 'Ten zwierzak jest przy Tobie' : 'Kliknij, żeby przywołać zwierzaka') : active ? 'Masz to na sobie' : 'Kliknij, żeby założyć',
           onClick: (el) => (locked ? openLocked(`${slot}/${c.id}`) : !active && wear(el, slot, c.id)),
         });
       });
@@ -621,7 +634,7 @@
     }
 
     /*
-     * ── Przedmioty (Hammer+, or bought one by one): how the sword, the pickaxe and the bow look in the hand – one item
+     * ── Przedmioty (Hammer+'s set, or bought one by one): how the sword, the pickaxe and the bow look in the hand – one item
      *    at a time, like Dodatki; worn with api.plus.setCosmetic like a cosmetic (settings: cosmeticSword …) ──
      */
     function itemsCard() {
@@ -667,11 +680,12 @@
         .map((c) => {
           const active = current === c.id;
           const byCode = (looks.owned?.[itemSlot] ?? []).includes(c.id);
-          const locked = !plus && !byCode;
+          const viaPlus = plus && inSet(looks.inPlus?.[itemSlot], c.id);
+          const locked = !viaPlus && !byCode;
           anyLocked ||= locked;
           return tile({
-            key: c.id, pic: HS.shopUi.itemSkinPic(c), name: c.name, sub: byCode && !plus ? (bought(itemSlot, c.id) ? 'Kupione' : 'Z kodu') : c.frames > 1 ? 'Ruchoma' : 'Załóż', active, locked, shop: `${itemSlot}/${c.id}`,
-            title: locked ? 'Skórka Hammer+ – kliknij, żeby zobaczyć' : active ? 'Masz to w ręce' : 'Kliknij, żeby wziąć do ręki',
+            key: c.id, pic: HS.shopUi.itemSkinPic(c), name: c.name, sub: byCode && !viaPlus ? (bought(itemSlot, c.id) ? 'Kupione' : 'Z kodu') : c.frames > 1 ? 'Ruchoma' : 'Załóż', active, locked, shop: `${itemSlot}/${c.id}`,
+            title: locked ? (inSet(looks.inPlus?.[itemSlot], c.id) ? 'Skórka Hammer+ – kliknij, żeby zobaczyć' : 'Skórka ze Sklepu – kliknij, żeby zobaczyć') : active ? 'Masz to w ręce' : 'Kliknij, żeby wziąć do ręki',
             onClick: (el) => (locked ? openLocked(`${itemSlot}/${c.id}`) : !active && wear(el, c.id, `${c.full ?? c.name} jest w Twojej ręce – zobaczysz go w grze z Hammer Client 2.9.`)),
           });
         });
@@ -701,22 +715,23 @@
       );
     }
 
-    /* ── Emotki: the wheel of the game (H) – three for everybody, the rest with Hammer+ or bought one by one ── */
+    /* ── Emotki: the wheel of the game (H) – a few for everybody, Hammer+'s set with Hammer+, the rest bought one by one ── */
     function emotesCard() {
       const plus = HS.plusOn();
       const mine = codes.unlocked?.emotes ?? [];
       let have = 0;
       const tile = (id, [name, ico], free) => {
-        const own = free || plus || mine.includes(id);
+        const viaPlus = plus && inSet(codes.plusSet?.emotes, id);
+        const own = free || viaPlus || mine.includes(id);
         if (own) have += 1;
         const key = `emote/${id}`;
         return h(
           `button.hemote${own ? '' : '.locked'}${free ? '.free' : ''}`,
-          { type: 'button', 'data-emote': id, title: own ? 'Zagrasz ją w grze – klawisz H' : 'Emotka Hammer+ – kliknij, żeby zobaczyć', onclick: () => (own ? HS.toast('info', 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.') : openLocked(key)) },
+          { type: 'button', 'data-emote': id, title: own ? 'Zagrasz ją w grze – klawisz H' : inSet(codes.plusSet?.emotes, id) ? 'Emotka Hammer+ – kliknij, żeby zobaczyć' : 'Emotka ze Sklepu – kliknij, żeby zobaczyć', onclick: () => (own ? HS.toast('info', 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.') : openLocked(key)) },
           h('span.hemote-ico', icon(ico), own ? null : h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock'))),
           h('b.ellipsis', name),
           HS.shopUi.DUO_EMOTES.has(id) ? HS.shopUi.duoMark() : null,
-          own ? h('small', free ? 'Za darmo' : !plus ? (codes.items.some((i) => i.shop && i.type === 'emote' && i.emote === id) ? 'Kupiona' : 'Z kodu') : 'Hammer+') : lockedSub(key),
+          own ? h('small', free ? 'Za darmo' : mine.includes(id) ? (codes.items.some((i) => i.shop && i.type === 'emote' && i.emote === id) ? 'Kupiona' : 'Z kodu') : 'Hammer+') : lockedSub(key),
         );
       };
       const tiles = [...Object.entries(FREE_EMOTES).map(([id, e]) => tile(id, e, true)), ...Object.entries(HS.shopUi.EMOTES).map(([id, e]) => tile(id, e, false))];
@@ -841,7 +856,7 @@
         HS.busy(go, async () => {
           const res = await attempt(() => api.codes.redeem(input.value));
           if (!res) return;
-          codes = { items: res.items, unlocked: res.unlocked };
+          codes = { items: res.items, unlocked: res.unlocked, plusSet: res.plusSet ?? codes.plusSet, plusPercent: res.plusPercent ?? codes.plusPercent };
           await reloadLooks();
           draw();
           // a gift code („Kod-prezent”): młotki, Hammer+ and looks in one window; items on a code with their own pictures.

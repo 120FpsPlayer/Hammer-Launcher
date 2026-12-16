@@ -334,8 +334,9 @@ public final class Cosmetics {
     }
 
     /**
-     * Your own cosmetics (from the launcher): while Hammer+ is active – or without it, each one the launcher says the
-     * player owns through a code ("unlocked"). The cape is left to {@link Capes#own}.
+     * Your own cosmetics (from the launcher): each one Hammer+ covers while it is active (the launcher's "plusSet" – all
+     * of them from an older launcher), and each one the launcher says the player owns ("unlocked": bought in the shop or
+     * unlocked with a code). The cape is left to {@link Capes#own}.
      */
     public static Look own(Config c) {
         return own(c, Hammer.plus());
@@ -346,10 +347,10 @@ public final class Cosmetics {
         return new Look(null, mine(c, WINGS, c.wings, plus), mine(c, HALO, c.halo, plus), mine(c, HAT, c.hat, plus), mine(c, PET, c.pet, plus), mine(c, TRAIL, c.trail, plus));
     }
 
-    /** A cosmetic of this slot the player may wear: with Hammer+, or owned through a code. */
+    /** A cosmetic of this slot the player may wear: covered by a running Hammer+, or owned. */
     private static String mine(Config c, String slot, String id, boolean plus) {
         String v = valid(slot, id);
-        return v != null && (plus || c.owns(slot, v)) ? v : null;
+        return v != null && c.mayUse(plus, slot, v) ? v : null;
     }
 
     /**

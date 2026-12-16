@@ -26,13 +26,14 @@ const launcher = require('../src/web/launcher');
 const sessions = require('../src/web/launcherSession');
 const codes = require('../src/web/codes');
 const shop = require('../src/web/shop');
+const plusset = require('../src/web/plusset');
 const agentActions = require('../src/web/agentactions');
 const { createWebServer } = require('../src/web/server');
 
 const person = (id, name) => ({ id, username: name.toLowerCase(), global_name: name, avatar: null });
 const OWNER = person('1', 'Szef');
 const ADMIN = person('200000000000000041', 'Pomocnik');
-const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Grumm: 'b6f3c1d2e4a54b7c9d8e0f1a2b3c4d5e' };
+const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Grumm: 'b6f3c1d2e4a54b7c9d8e0f1a2b3c4d5e', Kaz: '4b1d0e7a9c2f4e3b8a6d5c4b3a291807' };
 const plusRunning = new Set();
 
 let fakes;
@@ -133,7 +134,11 @@ test('the shop of a new account: no młotki, the three packs, the whole catalogu
   assert.deepEqual(s.packs.map((p) => [p.id, p.hammers, p.price, p.text, p.bonus]), [['p1000', 1000, 1000, '10,00 zł', 0], ['p2500', 2500, 2200, '22,00 zł', 14], ['p5000', 5000, 4000, '40,00 zł', 25]]);
   assert.equal(s.payments, true);
   assert.equal(s.catalogue.length, shop.BUILT_IN.length);
-  assert.ok(s.catalogue.every((e) => e.owned === false && e.plus === true && e.price > 0));
+  assert.ok(s.catalogue.every((e) => e.owned === false && e.price > 0 && !e.plusOff));
+  // plus: free with Hammer+ – 4 still capes and the first 4 of each kind; plusPrice: what the rest costs with Hammer+
+  assert.deepEqual(s.catalogue.filter((e) => e.plus).map((e) => e.key), plusset.DEFAULT_KEYS);
+  assert.equal(s.plusPercent, 50);
+  assert.ok(s.catalogue.every((e) => e.plusPrice === Math.max(5, Math.round(e.price / 2 / 5) * 5)), 'half the price, in fives');
   // one thing is the day's deal; every other thing costs what its kind costs
   const deals = s.catalogue.filter((e) => e.deal);
   assert.equal(deals.length, 1);
@@ -207,10 +212,10 @@ test('buying a single thing: młotki go, the thing stays for good and counts eve
 test('emotes, trails and skies: bought ones work without Hammer+', async () => {
   give('Alex', 1000);
   const emote = (nick, id) => call('POST', '/api/launcher/emote', { body: { emote: id }, headers: sessionOf(nick) });
-  refused(await emote('Alex', 'guitar'), 403, /Hammer\+/);
+  refused(await emote('Alex', 'guitar'), 403, /„Gitara” kupisz w Sklepie/);
   ok(await buy('Alex', 'emote/guitar'));
   ok(await emote('Alex', 'guitar'));
-  refused(await wear('Alex', { cape: null, cosmetics: { trail: 'rainbow' } }), 403, /Hammer\+/);
+  refused(await wear('Alex', { cape: null, cosmetics: { trail: 'rainbow' } }), 403, /„Tęcza” kupisz w Sklepie/);
   ok(await buy('Alex', 'trail/rainbow'));
   ok(await wear('Alex', { cape: null, cosmetics: { trail: 'rainbow' } }));
   ok(await buy('Alex', 'sky/sky_neon'));
@@ -219,14 +224,14 @@ test('emotes, trails and skies: bought ones work without Hammer+', async () => {
   assert.deepEqual(items.items.filter((i) => i.shop).map((i) => i.type).sort(), ['cosmetic', 'emote', 'sky']);
   // a moving cape: the cape check takes it like one unlocked with a code
   give('Alex', 600);
-  refused(await wear('Alex', { cape: 'galaxy' }), 403, /Hammer\+/);
+  refused(await wear('Alex', { cape: 'galaxy' }), 403, /„Galaktyka” kupisz w Sklepie/);
   ok(await buy('Alex', 'cape/galaxy'));
   assert.equal(ok(await wear('Alex', { cape: 'galaxy' })).cape, 'galaxy');
 });
 
 test('item skins: a bought one works without Hammer+ – worn, seen by others, in Hammer Client\'s unlocked list', async () => {
   give('Grumm', 1000);
-  refused(await wear('Grumm', { cape: null, cosmetics: { sword: 'sword_fire' } }), 403, /skórki przedmiotów.*Hammer\+/);
+  refused(await wear('Grumm', { cape: null, cosmetics: { sword: 'sword_fire' } }), 403, /„Ognisty” jest w Hammer\+.*albo kup to w Sklepie/);
   // 450 młotków – or 30 % less on the day „Okazja dnia” falls on this very skin
   const price = shop.priceOf(shop.BUILT_IN.find((e) => e.key === 'sword/sword_fire'));
   assert.ok(price === 450 || price === shop.dealOf()?.price, `${price}`);
@@ -246,6 +251,59 @@ test('item skins: a bought one works without Hammer+ – worn, seen by others, i
   assert.deepEqual({ type: listed.type, slot: listed.slot, ref: listed.ref, name: listed.name }, { type: 'cosmetic', slot: 'sword', ref: 'sword_fire', name: 'Skórka miecza: Ognisty' });
   // the owner sets the kind's price in the panel like any other
   assert.deepEqual(shop.settingsJson().kinds.find((k) => k.id === 'itemSkin'), { id: 'itemSkin', name: 'Skórka przedmiotu', price: 450, standard: 450, things: 18 });
+});
+
+test('Hammer+ in the Sklep: its set is free, everything else half the price – stacked with „Okazja dnia”, both shown; the owner\'s switches', async (t) => {
+  give('Kaz', 2000);
+  plusRunning.add(MC.Kaz);
+  t.after(() => {
+    plusRunning.delete(MC.Kaz);
+    shop.setSettings({ plusPercent: 50, plus: { 'pet/minihammer': false, 'pet/fox': true }, deal: 30, items: { 'pet/minihammer': null } });
+  });
+  shop.setSettings({ deal: 0 }); // no deal first: the numbers are plain
+  const st = ok(await shopOf('Kaz')).shop;
+  assert.deepEqual([st.plus, st.plusPercent], [true, 50]);
+  // the set: free while Hammer+ runs (and for good at the Hammer+ price); the rest: half the price, the old one crossed out
+  assert.deepEqual([entry(st, 'pet/fox').plus, entry(st, 'pet/fox').price, entry(st, 'pet/fox').was, entry(st, 'pet/fox').plusOff], [true, 400, 800, 50]);
+  assert.deepEqual([entry(st, 'pet/minihammer').plus, entry(st, 'pet/minihammer').price, entry(st, 'pet/minihammer').was, entry(st, 'pet/minihammer').plusOff, entry(st, 'pet/minihammer').plusPrice], [false, 400, 800, 50, undefined]);
+  assert.deepEqual([entry(st, 'emote/hug').price, entry(st, 'cape/galaxy').price, entry(st, 'sky/sky_violet').price], [75, 300, 100]);
+  // without Hammer+: the normal price, and what it would cost with it
+  const plain = ok(await shopOf('Steve')).shop;
+  assert.deepEqual([entry(plain, 'pet/minihammer').price, entry(plain, 'pet/minihammer').was, entry(plain, 'pet/minihammer').plusPrice], [800, undefined, 400]);
+  // bought with Hammer+: what the launcher showed is what is taken
+  const done = ok(await buy('Kaz', 'pet/minihammer'));
+  assert.deepEqual([done.bought.price, done.shop.hammers, entry(done.shop, 'pet/minihammer').owned], [400, 1600, true]);
+
+  // „Okazja dnia” and Hammer+ together: one after the other (800 → −30% 560 → −50% 280), both shown
+  shop.setSettings({ deal: 30 });
+  const today = shop.dealOf();
+  const both = entry(ok(await shopOf('Kaz')).shop, today.key);
+  assert.deepEqual([both.price, both.was, both.deal, both.plusOff], [Math.max(5, Math.round(today.price / 2 / 5) * 5), today.was, 30, 50]);
+  const alone = entry(ok(await shopOf('Steve')).shop, today.key);
+  assert.deepEqual([alone.price, alone.was, alone.deal, alone.plusPrice], [today.price, today.was, 30, both.price]);
+
+  // The owner's switches: another percent (0 = none), what is free with Hammer+ – in the panel over HTTP
+  refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plusPercent: 95 } }), 400, /Zniżka z Hammer\+ \(procent\): liczba od 0 do 90/);
+  refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plus: { 'pet/wolf': true } } }), 400, /Nie ma takiej rzeczy/);
+  refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plus: { 'pet/bee': 'tak' } } }), 400, /true albo false/);
+  refused(await call('PUT', '/api/admin/shop/settings', { who: ADMIN, body: { plusPercent: 10 } }), 403, /.+/);
+  const saved = ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plusPercent: 25, plus: { 'pet/minihammer': true, 'pet/fox': false }, deal: 0 } }));
+  assert.deepEqual([saved.plusPercent, saved.plusStandard], [25, 50]);
+  const row = (key) => saved.things.find((x) => x.key === key);
+  assert.deepEqual([row('pet/minihammer').plus, row('pet/minihammer').plusDefault, row('pet/fox').plus, row('pet/fox').plusDefault], [true, false, false, true]);
+  assert.ok(logs.some((l) => /z Hammer\+ −25% · w Hammer\+ za darmo: 44 rzeczy/.test(l)), logs.at(-1));
+  const after = ok(await shopOf('Kaz')).shop;
+  assert.deepEqual([entry(after, 'pet/fox').plus, entry(after, 'pet/fox').price, entry(after, 'pet/minihammer').plus], [false, 600, true]);
+  assert.deepEqual(shop.plusUnlocked().pet, ['babydragon', 'ghost', 'bee', 'minihammer']);
+  // only the switches that differ from the code's default are stored
+  assert.deepEqual(webStore.shop().plusSet, { 'pet/minihammer': true, 'pet/fox': false });
+  ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plusPercent: 0 } }));
+  const none = ok(await shopOf('Kaz')).shop;
+  assert.deepEqual([entry(none, 'pet/fox').price, entry(none, 'pet/fox').was, entry(none, 'pet/fox').plusOff], [800, undefined, undefined]);
+  assert.equal(entry(ok(await shopOf('Steve')).shop, 'pet/fox').plusPrice, undefined, 'no Hammer+ price when it saves nothing');
+  // a thing with a price of its own: Hammer+ takes its percent off that price
+  ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plusPercent: 50, items: { 'pet/minihammer': 123 } } }));
+  assert.equal(shop.priceFor(shop.BUILT_IN.find((e) => e.key === 'pet/minihammer'), Date.now(), true), 60);
 });
 
 test('the daily młotki: only with an active Hammer+, once a Polish day', async () => {
@@ -292,7 +350,7 @@ test('a pack bought by card from the launcher: no Discord sign-in, the młotki l
   refused(await call('POST', '/api/shop/hammers/verify', { body: { sessionId: 'cs_nope' } }), 404, /Nie znaleziono/);
   // the price list for the /mlotki page
   const list = ok(await call('GET', '/api/shop/hammers'));
-  assert.deepEqual([list.ready, list.packs.length, list.currency, list.daily], [true, 3, 'pln', 10]);
+  assert.deepEqual([list.ready, list.packs.length, list.currency, list.daily, list.plusPercent], [true, 3, 'pln', 10, 50]);
   // the panel's order list names the Minecraft account
   const row = ok(await call('GET', '/api/admin/orders', { who: OWNER })).orders.find((o) => o.id === opened.order);
   assert.deepEqual([row.kind, row.plusNick, row.status], ['hammers', 'Jeb', 'paid']);

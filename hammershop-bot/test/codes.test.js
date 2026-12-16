@@ -701,7 +701,7 @@ test('a cape from a picture on a code: the picture is checked, the code has its 
   // Worn without Hammer+: older Hammer Clients see the Hammer cape, newer ones the picture.
   const cape = got.item.cape;
   assert.equal(ok(await wear('Steve', { cape })).cape, cape);
-  refused(await wear('Notch', { cape }), 403, /częścią Hammer\+/);
+  refused(await wear('Notch', { cape }), 403, /dostaje się kodem/);
   refused(await wear('Steve', { cape: 'item/0123456789abcdef' }), 410, /już nie ma/);
   let seen = await capesOf('Steve', 'Notch');
   assert.deepEqual(seen.capes, { [MC.Steve]: 'hammer' });
@@ -721,7 +721,7 @@ test('a cape from a picture on a code: the picture is checked, the code has its 
   assert.equal(back.owners, 1);
   assert.deepEqual((await capesOf('Steve')).capes, {});
   assert.equal(ok(await redeem('Notch', 'TEST2026')).item.n, 3, 'a number is never given twice – Alex keeps #2, Steve\'s #1 stays used');
-  refused(await wear('Steve', { cape }), 403, /częścią Hammer\+/);
+  refused(await wear('Steve', { cape }), 403, /dostaje się kodem/);
 });
 
 test('who may get an item: only some nicks, Hammer+ only, until a date, for some days – and a switched-off code', async () => {
@@ -773,18 +773,20 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   // Worn: the wings and the gold cape it holds; a hat it does not hold is refused.
   const worn = ok(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', halo: false, hat: null, pet: null, bow: 'bow_fire' } }));
   assert.deepEqual([worn.cape, worn.cosmetics.wings, worn.cosmetics.bow], ['gold', 'angel', 'bow_fire']);
-  refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', bow: 'bow_ice' } }), 403, /skórki przedmiotów/);
-  refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', hat: 'crown' } }), 403, /Dodatki/);
-  refused(await wear('Dinnerbone', { cape: 'royal' }), 403, /częścią Hammer\+/);
+  refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', bow: 'bow_ice' } }), 403, /„Lodowy” jest w Hammer\+.*albo kup to w Sklepie/);
+  refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', hat: 'crown' } }), 403, /„Korona” jest w Hammer\+/);
+  refused(await wear('Dinnerbone', { cape: 'royal' }), 403, /„Królewska” jest w Hammer\+/);
+  // a thing Hammer+ does not give: the Sklep only
+  refused(await wear('Dinnerbone', { cape: 'galaxy' }), 403, /„Galaktyka” kupisz w Sklepie/);
   let seen = await capesOf('Dinnerbone');
   assert.deepEqual([seen.capes[MC.Dinnerbone], seen.looks[MC.Dinnerbone].wings, seen.looks[MC.Dinnerbone].bow], ['gold', 'angel', 'bow_fire']);
 
-  // Emotes: the one it holds; another one still needs Hammer+.
+  // Emotes: the one it holds; another one needs Hammer+ (one of its set) or the Sklep.
   const { session } = sessions.issue({ mc: MC.Dinnerbone, name: 'Dinnerbone' });
   const emote = (id) => call('POST', '/api/launcher/emote', { body: { emote: id }, headers: { 'x-hammer-session': session } });
   ok(await emote('dance'));
   await new Promise((r) => setTimeout(r, launcher.EMOTE_GAP_MS + 50));
-  refused(await emote('wave'), 403, /Emotki są częścią Hammer\+/);
+  refused(await emote('wave'), 403, /„Machanie” jest w Hammer\+/);
 
   // The items go (deleted in the panel): nobody sees the wings or the cape on that account any more.
   for (const code of ['SKRZYDLA', 'ZLOTA', 'LUKOGNIA']) ok(await call('DELETE', `/api/admin/codes/items/${codes.itemByCode(code).id}`, { who: OWNER }));

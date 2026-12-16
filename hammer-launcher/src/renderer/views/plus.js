@@ -305,7 +305,11 @@
   }
 
   /* ── the page ── */
-  let capeCount = null; // how many Hammer+ capes this launcher has – asked once
+  // What an active Hammer+ gives for free now (the website's switches „W Hammer+”, codeitems.js) and what it takes off
+  // the rest of the Sklep – asked once; until then the default set: four of every kind, 50 %.
+  let plusSet = null;
+  const inSet = (list) => (Array.isArray(plusSet?.[list]) ? plusSet[list].length : 4);
+  const plusPercent = () => (Number.isInteger(plusSet?.percent) ? plusSet.percent : 50);
 
   const PERKS = () => [
     { icon: 'palette', title: 'Motywy i własny kolor', text: '5 motywów z ruchomym tłem (Nether, End, Ocean, Wiśniowy gaj, Głęboki mrok), dowolny kolor launchera i 3 animowane banery: Zorza, Kuźnia i Gwiazdy.', go: ['settings', 'Wygląd'] },
@@ -313,11 +317,13 @@
     { icon: 'archive', title: 'Kopie światów i powrót do wczoraj', text: 'Po każdej grze launcher sam pakuje światy, a wczorajszą wersję świata przywracasz jednym kliknięciem – z możliwością cofnięcia.', go: ['worlds', 'Kopie zapasowe'] },
     { icon: 'shirt', title: 'Biblioteka na 200 skórek', text: 'Bez Hammer+ launcher pamięta 24 ostatnie skórki.', go: ['skin', 'Twoje skórki'] },
     { icon: 'outfit', title: 'Zestawy', text: 'Skórka, model postaci i peleryna pod jedną nazwą – zakładasz wszystko jednym kliknięciem.', go: ['skin', 'Zestawy'] },
-    { icon: 'crown', title: 'Peleryny Hammer+', text: `${capeCount ? `${fmt.count(capeCount, 'peleryna', 'peleryny', 'peleryn')} do wyboru` : 'Peleryny do wyboru'}. Widzą je gracze z Hammer Client na serwerach premium – w zwykłym Minecrafcie i na serwerach non-premium ich nie widać.`, go: ['skin', 'Peleryny'] },
+    { icon: 'crown', title: 'Peleryny Hammer+', text: `${fmt.count(inSet('capes'), 'peleryna', 'peleryny', 'peleryn')} w zestawie Hammer+. Ruchome i pozostałe kupisz w Sklepie za młotki. Widzą je gracze z Hammer Client na serwerach premium – w zwykłym Minecrafcie i na serwerach non-premium ich nie widać.`, go: ['skin', 'Peleryny'] },
     { icon: 'brush', title: 'Kreator peleryny', text: 'Zaprojektuj własną pelerynę: wzór, dowolne kolory, znak (młotek, korona, płomień…) i obszycie. Widzą ją gracze z Hammer Client na serwerach premium.', go: ['skin', 'Peleryny'] },
-    { icon: 'sparkles', title: 'Ruchome peleryny i dodatki', text: 'Ruchome peleryny Płomień, Iskry, Fale, Zorza i Galaktyka, a do tego skrzydła, aureole i czapki. Widzą je gracze z Hammer Client na serwerach premium.', go: ['skin', 'Dodatki'] },
-    { icon: 'paw', title: 'Zwierzak u boku', text: 'Lisek chodzi za Tobą po ziemi, a Smoczek, Duszek, Pszczółka i Młotek latają przy Twojej głowie. Widzą je gracze z Hammer Client na serwerach premium.', go: ['skin', 'Dodatki'] },
-    { icon: 'smile', title: 'Emotki w grze', text: '21 emotek – taniec, floss, robot, gitara i więcej – odpalasz w Hammer Client, a gracze z Hammer Client wokół Ciebie widzą je na żywo. 3 proste emotki każdy ma za darmo.', go: null },
+    { icon: 'sparkles', title: 'Dodatki z zestawu', text: `Skrzydła, aureole, czapki i smugi – w zestawie Hammer+ po ${inSet('wings')} z każdego rodzaju. Widzą je gracze z Hammer Client na serwerach premium.`, go: ['skin', 'Dodatki'] },
+    { icon: 'paw', title: 'Zwierzak u boku', text: 'Lisek chodzi za Tobą po ziemi, a Smoczek, Duszek i Pszczółka latają przy Twojej głowie. Widzą je gracze z Hammer Client na serwerach premium.', go: ['skin', 'Dodatki'] },
+    { icon: 'smile', title: 'Emotki w grze', text: `Emotki z zestawu Hammer+ (${inSet('emotes')}) odpalasz w Hammer Client, a gracze z Hammer Client wokół Ciebie widzą je na żywo. Kolejne kupisz w Sklepie, a 3 proste emotki każdy ma za darmo.`, go: ['skin', 'Emotki'] },
+    { icon: 'cloud-sun', title: 'Niebo i skórki przedmiotów', text: `Niebo: ${inSet('skies')} z zestawu w Hammer Client (Świat → Niebo). Skórki przedmiotów: po ${inSet('sword')} dla miecza, kilofa i łuku.`, go: ['skin', 'Przedmioty'] },
+    ...(plusPercent() ? [{ icon: 'percent', title: 'Taniej w Sklepie', text: `Wszystko w Sklepie spoza zestawu – ruchome peleryny, emotki w duecie, kolejne nieba i skórki – kupujesz ${plusPercent()}% taniej. Do tego codziennie darmowe młotki.`, go: ['shop'] }] : []),
     { icon: 'discord', title: 'Ranga na Discordzie', text: 'Ranga 💎 Hammer+ na naszym serwerze Discord – dopóki masz Hammer+.', go: null },
     { icon: 'star', title: 'Znaczek Hammer+ w grze', text: 'Na liście graczy (Tab) przed Twoim nickiem widać młotek z plusem zamiast zwykłego młotka. Widzą go gracze z Hammer Client na serwerach premium.', go: null },
     { icon: 'cloud', title: 'Chmura', text: 'Wygląd launchera i postaci, listy serwerów i układ HUD na każdym Twoim komputerze.', go: null },
@@ -403,15 +409,15 @@
         ),
       );
     drawPerks();
-    if (capeCount == null) {
-      api.plus
-        .capes()
-        .then((res) => ((capeCount = res.capes.length), perksBox.isConnected && drawPerks()))
+    if (plusSet == null) {
+      api.codes
+        .state()
+        .then((res) => res?.plusSet && ((plusSet = { ...res.plusSet, percent: res.plusPercent }), perksBox.isConnected && drawPerks()))
         .catch(() => {});
     }
 
     const headline = on ? 'Hammer+ jest aktywny' : st.reason === 'none' ? 'Więcej wyglądu i wygody' : 'Hammer+ nie jest teraz aktywny';
-    const lead = on ? 'Dziękujemy, że wspierasz Hammer Launcher! Wszystko poniżej jest odblokowane.' : st.reason === 'none' ? 'Własne kolory i tła, automatyczne kopie światów, zestawy skórek, peleryny i chmura. Tylko wygląd i wygoda – nic, co daje przewagę w grze.' : st.text;
+    const lead = on ? 'Dziękujemy, że wspierasz Hammer Launcher! Wszystko poniżej masz, dopóki działa Hammer+.' : st.reason === 'none' ? 'Własne kolory i tła, automatyczne kopie światów, zestawy skórek, peleryny i chmura. Tylko wygląd i wygoda – nic, co daje przewagę w grze.' : st.text;
 
     clear(
       root,

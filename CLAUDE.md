@@ -217,6 +217,27 @@ AI panel („Jarvis”) begins with nothing else.
     and the shop's log lines (`panelLog(text, { coin })`; without `coin` only a 🔨 after a number, because „🔨 Kod
     Hammer+ …” is the brand's hammer). Only Chromium was looked at – Safari / Firefox fall back to the plain emoji
     if they refuse the colour font.
+  - **Hammer+ gives a set, the rest is bought** (the owner, 16 December; for everyone, „Hammer+ na zawsze” too, nothing
+    grandfathered): an active Hammer+ gives for free only its set – the 4 still capes (gold, royal, frost, crimson) and
+    the first 4 of every kind (wings angel/dragon/butterfly/phoenix, halo halo/halofrost/halofire/halorainbow, hat
+    crown/tophat/santa/wizard, pet fox/babydragon/ghost/bee, trail sparkle/flame/hearts/snow, emotes
+    wave/dance/clap/cheer, skies sky_space/sky_blackhole/sky_eclipse/sky_retro, item skins *_hammer/_fire/_ice/_neon of
+    the sword, pickaxe and bow); moving capes, „Przytulas”, „Taniec we dwoje” and everything else are bought with
+    młotki. With Hammer+ every catalogue thing costs less by the Hammer+ discount (default 50 %, 0–90 in /admin →
+    „Sklep”, rounded like `discounted`, min. 5 🔨), stacked with „Okazja dnia”; the Sklep shows both („600 · 300 z
+    Hammer+”). Free for all stays free (capes hammer / ember, Tak / Nie / Nie wiem, „Piątka”, the 6 free skies); what an
+    account owns stays. The default set lives in ONE place, `hammershop-bot/src/web/plusset.js` (`DEFAULT_KEYS`; the
+    launcher's `src/main/plusset.js` and the mod's `PlusSetTest` are compared with it); the owner moves things in and
+    out with the switch „W Hammer+” per thing in /admin → „Sklep” (stored as differences, `shop.plusSet`). The bot
+    enforces it everywhere (`launcher.js` mayWear / refusals, `shop.js` priceFor / withPlus, `GET /api/launcher/items`
+    and the redeem answer → `plusSet`, `plusPercent`); the launcher keeps the website's set (`items/owned.json` `_plus`)
+    and writes it into `hammerclient-launcher.json` as `plusSet` (every list, with or without Hammer+); Hammer Client
+    3.0.1 lets Hammer+ use only those (`Config.plusCovers` / `mayUse`) and marks the rest „Sklep” on the emote wheel and
+    the sky grid; a file without `plusSet` (an older launcher) keeps Hammer+ = everything. The cape designer, own cape
+    picture, sky objects, meteor shower / aurora, glint colour, HUD styles and menu backgrounds stay plain Hammer+
+    features. The website's static pages describe the default set. Not run on Windows or in a live game (unit tests and
+    preview renders only). Needs „Wdróż” – **together with publishing 2.0.1**: after it the bot refuses looks outside
+    the set for 1.0.9 players too, and 1.0.9 has no Sklep.
   - **Skórka as a wardrobe** (`views/skin.js`): the figure with everything worn on the left (slots Peleryna, Skrzydła,
     Aureola, Czapka, Zwierzak, Smuga), tabs Skórki / Peleryny / Dodatki / Emotki / Mam kod on the right, a „Sklep”
     button with the balance in the page head; a locked thing shows its price and leads to the shop, a bought one is

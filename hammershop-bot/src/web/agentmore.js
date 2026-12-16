@@ -51,7 +51,7 @@ const hooksOf = (ctx) => ctx?.h ?? (ctx?.actions ? HOOKS.get(ctx.actions) : null
 const WHERE = Object.freeze({
   'partner albo streamer (dodanie, zmiana, usunięcie, logo)': 'Panel admina → Partnerstwa',
   'konkurs na zrzut (nowy, zamknięcie, zwycięzcy)': 'Panel admina → Konkursy',
-  'ceny w Sklepie, paczki młotków, dzienny prezent, okazja dnia': 'Panel admina → Sklep',
+  'ceny w Sklepie, paczki młotków, dzienny prezent, okazja dnia, co jest w Hammer+ i zniżka z Hammer+': 'Panel admina → Sklep',
   'peleryna z obrazka albo skórka na kod (wgranie pliku), zmiana i usunięcie kodu': 'Panel admina → Kody',
   'wgranie instalatora launchera z komputera': 'Panel admina → Wersje launchera → „1. Wgraj instalator”',
   'powrót do starszej wersji launchera, usunięcie wersji': 'Panel admina → Wersje launchera',

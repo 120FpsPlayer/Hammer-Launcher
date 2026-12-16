@@ -107,10 +107,10 @@ public final class ItemSkins {
         return look == null ? null : look.get(slot);
     }
 
-    /** Your own skin of a slot: with Hammer+, or without it when the launcher says this very one is yours ("unlocked"). */
+    /** Your own skin of a slot: one a running Hammer+ covers ("plusSet"), or one the launcher says is yours ("unlocked"). */
     static String own(Config c, String slot, boolean plus) {
         String id = valid(slot, c.itemSkins.get(slot));
-        return id != null && (plus || c.owns(slot, id)) ? id : null;
+        return id != null && c.mayUse(plus, slot, id) ? id : null;
     }
 
     /** What is known about another player right now (empty for nothing) – for the tests. */

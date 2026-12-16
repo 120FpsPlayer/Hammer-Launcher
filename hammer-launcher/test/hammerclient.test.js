@@ -9,6 +9,7 @@ const { createInstances } = require('../src/main/instances');
 const { createPaths } = require('../src/main/paths');
 const { createServices } = require('../src/main/services');
 const { tmpDir, plusKeys } = require('./helpers');
+const { DEFAULT_PLUS_SET } = require('../src/main/plusset');
 
 const JARS = [
   { file: 'hammer-client-26.3-2.0.0.jar', minecraft: ['26.3'] },
@@ -282,7 +283,8 @@ test('services: every start writes Hammer+ of the playing account into the mod\'
   const read = () => JSON.parse(fs.readFileSync(path.join(i.dir, 'config', 'hammerclient-launcher.json'), 'utf8'));
 
   assert.deepEqual(await s.hammerClient.sync(i.id), { active: true });
-  assert.deepEqual(read(), { discordUrl: 'https://discord.gg/hammer', shopUrl: 'https://hammershop.pl/sklep', plusUrl: 'https://hammershop.pl/launcher#plus', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: 'https://hammershop.pl/api/launcher', share: true });
+  // plusSet: what Hammer+ gives (the shop is offline – the default set), written with or without Hammer+
+  assert.deepEqual(read(), { discordUrl: 'https://discord.gg/hammer', shopUrl: 'https://hammershop.pl/sklep', plusUrl: 'https://hammershop.pl/launcher#plus', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: 'https://hammershop.pl/api/launcher', plusSet: structuredClone(DEFAULT_PLUS_SET), share: true });
 
   const until = Math.floor(Date.now() / 1000) + 30 * 86400;
   s.plus.activate(keys.code({ mc: gracz.id, exp: until }));

@@ -2823,6 +2823,8 @@
         $('shop-packs-note').textContent = r.standardPacks ? 'To paczki standardowe.' : '';
         $('shop-daily').value = r.daily;
         $('shop-deal').value = r.deal;
+        $('shop-plus-percent').value = r.plusPercent;
+        $('shop-plus-percent-hint').textContent = '0 = bez zniżki · standardowo ' + r.plusStandard + '%';
         $('shop-today').textContent = r.today ? 'Dzisiejsza okazja: ' + r.today.name + ' za ' + r.today.price + ' 🔨 zamiast ' + r.today.was + ' 🔨.' : 'Okazja dnia jest wyłączona.';
         var kinds = $('shop-kinds');
         kinds.textContent = '';
@@ -2832,10 +2834,20 @@
         var things = $('shop-things');
         things.textContent = '';
         r.things.forEach(function (t) {
-          things.appendChild(el('label', { class: 'shop-thing' }, [el('span', { text: t.name }), el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(r.kinds.filter(function (k) { return k.id === t.kind; })[0].price), 'data-key': t.key })]));
+          // one thing: its name, the switch „W Hammer+” (free with Hammer+) and its own price
+          var plus = el('input', { type: 'checkbox', 'data-plus': t.key, 'data-default': t.plusDefault ? '1' : '' });
+          plus.checked = t.plus;
+          var row = el('div', { class: 'shop-thing' + (t.plus !== t.plusDefault ? ' moved' : '') }, [
+            el('span', { class: 'shop-thing-name', title: t.name, text: t.name }),
+            el('label', { class: 'shop-inplus', title: 'Gracz z aktywnym Hammer+ ma to za darmo' }, [plus, el('span', { text: 'W Hammer+' })]),
+            el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(r.kinds.filter(function (k) { return k.id === t.kind; })[0].price), 'data-key': t.key, 'aria-label': 'Cena: ' + t.name }),
+          ]);
+          plus.addEventListener('change', function () { row.classList.toggle('moved', plus.checked !== Boolean(plus.dataset.default)); shopPlusSum(); });
+          things.appendChild(row);
         });
         var own = r.things.filter(function (t) { return t.own; }).length;
         $('shop-things-count').textContent = own ? ' – ' + own + ' z własną ceną' : '';
+        shopPlusSum();
         document.querySelectorAll('#tab-sklep form input, #tab-sklep form button').forEach(function (n) { n.disabled = !r.canEdit; });
         var top = $('shop-top');
         top.textContent = '';
@@ -2855,15 +2867,28 @@
     });
     $('shop-gift-form').addEventListener('submit', function (event) {
       event.preventDefault();
-      busy(event.target, api('PUT', 'shop/settings', { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value) })).then(function () { toast('Zapisane.'); return loaders.sklep(); }).catch(oops);
+      busy(event.target, api('PUT', 'shop/settings', { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value), plusPercent: Number($('shop-plus-percent').value) })).then(function () { toast('Zapisane.'); return loaders.sklep(); }).catch(oops);
+    });
+    /* „W Hammer+”: how many things a player with Hammer+ gets for free, by kind – as the switches stand now */
+    function shopPlusSum() {
+      var on = document.querySelectorAll('#shop-things input[data-plus]:checked');
+      var moved = document.querySelectorAll('#shop-things .shop-thing.moved').length;
+      var all = document.querySelectorAll('#shop-things input[data-plus]').length;
+      $('shop-plus-sum').textContent = 'Za darmo z Hammer+: ' + on.length + ' z ' + all + ' rzeczy katalogu' + (moved ? ' · ' + moved + ' inaczej niż domyślnie' : ' – zestaw domyślny') + '. Resztę gracz z Hammer+ kupuje ' + ($('shop-plus-percent').value > 0 ? 'o ' + $('shop-plus-percent').value + '% taniej.' : 'w normalnej cenie.');
+    }
+    $('shop-plus-default').addEventListener('click', function () {
+      document.querySelectorAll('#shop-things input[data-plus]').forEach(function (n) { n.checked = Boolean(n.dataset.default); n.closest('.shop-thing').classList.remove('moved'); });
+      shopPlusSum();
     });
     $('shop-prices-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var kinds = {};
       var items = {};
       document.querySelectorAll('#shop-kinds input').forEach(function (n) { kinds[n.dataset.kind] = Number(n.value); });
-      document.querySelectorAll('#shop-things input').forEach(function (n) { items[n.dataset.key] = n.value.trim() === '' ? null : Number(n.value); });
-      busy(event.target, api('PUT', 'shop/settings', { kinds: kinds, items: items })).then(function () { toast('Ceny zapisane – launcher pokaże je od razu.'); return loaders.sklep(); }).catch(oops);
+      var plus = {};
+      document.querySelectorAll('#shop-things input[data-key]').forEach(function (n) { items[n.dataset.key] = n.value.trim() === '' ? null : Number(n.value); });
+      document.querySelectorAll('#shop-things input[data-plus]').forEach(function (n) { plus[n.dataset.plus] = n.checked; });
+      busy(event.target, api('PUT', 'shop/settings', { kinds: kinds, items: items, plus: plus })).then(function () { toast('Ceny zapisane – launcher pokaże je od razu.'); return loaders.sklep(); }).catch(oops);
     });
     $('shop-grant-form').addEventListener('submit', function (event) {
       event.preventDefault();
