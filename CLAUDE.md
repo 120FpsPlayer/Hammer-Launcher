@@ -256,6 +256,20 @@ AI panel („Jarvis”) begins with nothing else.
     a trail or sky from the launcher's `unlocked.trail` / `unlocked.skies` works without Hammer+ (seen live on 26.4).
     Build of all 11 targets and 134 tests pass; checked live on 26.4, 1.21.11, 1.21.8 and 1.21.1 (the other seven
     targets compile only). Known quirk: in photo mode at a few FPS a very fast drag can count as a click.
+  - **Top look in 2.9.0** (the owner, 15 December: „lepsze te nieba … kosmetyki … animacje i emotki też topka”):
+    **all 24 skies drawn anew** (`core/Skies.java`: layered gradients and clouds, a galaxy spiral, aurora curtains, an
+    ocean with light rays, a manta and fish, a black hole with jets…; motion is a function of the clock alone, at most
+    16384 sky + 8192 effect vertices, built without allocating; the fog is the mean of the drawn horizon 45° to each
+    side of the look – `Skies.fog`, `FOG_SPAN`; `SkiesTest`), the module's atlas and the launcher's sky pictures made
+    by the same code; ids, order and `FREE = 6` unchanged. **All 24 emotes re-animated** (`core/EmoteRig.java` –
+    anticipation, follow-through, the whole body; `LENGTH_MS` unchanged, so nothing new on the network; effects on
+    the new beats); **wings** in three pieces (root leads, tips follow; breathe at rest, beat in the air and when
+    sprinting, fold when sneaking, `WING_STYLES`); **halos** turn, glow and have their own details (flames, icicles,
+    running lights, spikes); more detail on hats and pets (pets blink); trail specks shrink and sink toward the end.
+    Glowing parts of halos and the ghost are drawn with depth, so they show against a Hammer sky (`CosmeticsLayer`) –
+    the soft light under a halo, gem glints and headphone lamps can still be painted over by a Hammer sky where
+    nothing solid is behind them (the dome's draw order in `SkyRenderer`). Cosmetics and emotes seen live on 26.4 and
+    1.21.1; the new skies only in tests and pictures (`SkyPictures`), not yet in a live game.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).
@@ -283,6 +297,27 @@ AI panel („Jarvis”) begins with nothing else.
   partnership is unchanged and nothing moves by itself. The 🤝 Partnerstwo ticket form asks for „Linki: Discord,
   serwer albo Twoje streamy”, so a streamer without a server can fill it in (`config.launcher.json`). Ran only against
   the fake Discord (`setParent`, the rename limit and the 50-channel error were never seen on the real one). Needs
+  „Wdróż”.
+  **Giveaways with młotki** (the owner, 15 December: „do discorda dodaj tam opcje w giveawaya, że można wygrać ilość
+  młotków”): `/giveaway start mlotki:N` (owner only) – N młotki for **each** winner, alone or with Hammer+ days. The
+  winner clicks „Odbierz młotki” under the results card (or opens the 🎁 „Odbierz nagrodę” ticket) and names a
+  Minecraft nick, checked at Mojang (the one account linked on the website is offered, never used unasked); paid
+  within 48 h of the draw, once per win whatever route asks (`shop.prize` under `giveaway:<guild>:<id>:<user>` plus
+  the claim in `ai/prizes.js`), the amount only from the giveaway record; late claims and unclear rerolls go to the
+  team. Giveaways can also be started, listed, ended and rerolled from /admin → „Konkursy” → „Giveawaye na Discordzie”
+  (młotki only by the owner) and from Hammer AI (`giveaway_discord`). Regulamin section 7 says it. Files:
+  `src/features/giveaways.js`, `giveawayprize.js`, `ai/prizes.js`, `test/giveaway-mlotki.test.js`,
+  `giveaway-panel.test.js`. Needs „Wdróż”.
+  **Panel ⇄ Hammer AI ⇄ launcher ⇄ Discord** (the owner, 15 December: „zupdatuj admin panel, żeby łączył się lepiej z
+  tym Hammer AI i launcherem i Discordem”): the Pulpit's card **„Połączenia”** (`src/web/connections.js`,
+  `src/features/serverhealth.js`) – Discord (missing bot emojis with a button „Wgraj brakujące emotki” for the owner,
+  e.g. the coin `hs_mlotek`; missing channels / roles → the command to type), the launcher (the published version, a
+  newer installer waiting), Hammer AI (AI key, plans waiting, the last „Wdróż”), Stripe (missing key, test mode,
+  webhook) – never a secret's value; one „Dziennik zmian” for the panel, Hammer AI and what the bot did itself
+  (`activity.js`, kinds with icons, `source: 'bot'` – paid orders, creator rewards); links both ways between admin
+  tabs and Hammer AI; beside each save a note on when a running launcher sees it (`refreshNotes` – the minutes in
+  `LAUNCHER_REFRESH` are kept equal to the launcher's own timers by `test/connections.test.js`); Hammer AI knows the
+  newer areas (`agentmore.js`: `dzial_panelu`, `polecany_serwer`, `motyw_sezonowy`, where-in-the-panel hints). Needs
   „Wdróż”.
   The **partners' member counts** („9 osób na serwerze Discord” on each partner's card) are asked again every two hours
   and the card edited in place (`partners.refreshCounts`); the website's „Partnerzy” page follows.
