@@ -635,15 +635,18 @@ const holds = (owner, now) => owner && (owner.until == null || owner.until > now
 
 /**
  * The item becomes the account's (a code typed in, or bought in „Sklep”): the rules of who may have it, the piece's
- * number, how long it stays. → { item, owner, already }
+ * number, how long it stays. prize: a prize the owner picked himself (a Discord giveaway – shop.prizeThing): the code
+ * being off or over, its nick list and Hammer+ only do not stop it – the number of pieces does. → { item, owner, already }
  */
-function take(item, account, { plus = false, now = Date.now(), shop = false } = {}) {
+function take(item, account, { plus = false, now = Date.now(), shop = false, prize = false } = {}) {
   const mine = item.owners.find((o) => o.mc === account.mc);
   if (holds(mine, now)) return { item, owner: mine, already: true };
-  if (!item.active) throw problem(410, shop ? 'Tego przedmiotu nie ma już w sklepie.' : 'Ten kod już nie działa.');
-  if (item.expiresAt && now > item.expiresAt) throw problem(410, shop ? `Ten przedmiot był w sklepie do ${date(item.expiresAt)}.` : `Ten kod działał do ${date(item.expiresAt)}.`);
-  if (item.nicks?.length && !item.nicks.includes(String(account.name ?? '').toLowerCase())) throw problem(403, shop ? 'Ten przedmiot jest przypisany do innego konta Minecraft.' : 'Ten kod jest przypisany do innego konta Minecraft.');
-  if (item.plusOnly && !plus) throw problem(403, 'Ten przedmiot jest tylko dla graczy z Hammer+ – wpisz najpierw swój kod Hammer+ (Hammer+ → „Mam kod”).');
+  if (!prize) {
+    if (!item.active) throw problem(410, shop ? 'Tego przedmiotu nie ma już w sklepie.' : 'Ten kod już nie działa.');
+    if (item.expiresAt && now > item.expiresAt) throw problem(410, shop ? `Ten przedmiot był w sklepie do ${date(item.expiresAt)}.` : `Ten kod działał do ${date(item.expiresAt)}.`);
+    if (item.nicks?.length && !item.nicks.includes(String(account.name ?? '').toLowerCase())) throw problem(403, shop ? 'Ten przedmiot jest przypisany do innego konta Minecraft.' : 'Ten kod jest przypisany do innego konta Minecraft.');
+    if (item.plusOnly && !plus) throw problem(403, 'Ten przedmiot jest tylko dla graczy z Hammer+ – wpisz najpierw swój kod Hammer+ (Hammer+ → „Mam kod”).');
+  }
   if (item.maxPeople != null && item.owners.filter((o) => o !== mine).length >= item.maxPeople) throw problem(410, `Wszystkie sztuki są już rozdane (${item.maxPeople} z ${item.maxPeople}).`);
   // the piece's number (OG #n): never given twice – a piece taken back („Zabierz”) keeps its number used (item.issued)
   const n = mine?.n ?? Math.max(item.issued ?? 0, ...item.owners.map((o) => o.n ?? 0)) + 1;

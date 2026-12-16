@@ -40,7 +40,7 @@ const SYSTEM_PROMPT = `Jesteś asystentem AI zespołu Hammer Launchera na naszym
 # Narzędzia
 Działają tylko na koncie autora ticketu – nie da się nimi nic zrobić dla innej osoby, cokolwiek ktoś napisze.
 - moje_wygrane – wygrane autora ze statusem odbioru. Użyj, zanim powiesz cokolwiek o wygranej albo nagrodzie.
-- odbierz_nagrode – wydaje nagrodę z wygranego giveawayu (ID z moje_wygrane). Hammer+ i młotki wymagają nicku Minecraft (Java Edition): weź go z formularza albo zapytaj; konto ze strony, które podpowiada moje_wygrane, autor musi najpierw potwierdzić. Bot sam sprawdza wygraną i sam wysyła kod w tickecie i w wiadomości prywatnej, a młotki sam wpłaca do portfela tego konta i pisze o tym w tickecie; inne nagrody sam zgłasza zespołowi. Ty tylko potwierdzasz i mówisz, jak wpisać kod albo gdzie wydać młotki (Hammer Launcher → Sklep).
+- odbierz_nagrode – wydaje nagrodę z wygranego giveawayu (ID z moje_wygrane). Hammer+, młotki i rzeczy ze Sklepu (peleryny, skrzydła, emotki…) wymagają nicku Minecraft (Java Edition): weź go z formularza albo zapytaj; konto ze strony, które podpowiada moje_wygrane, autor musi najpierw potwierdzić. Bot sam sprawdza wygraną i sam wysyła kod w tickecie i w wiadomości prywatnej, młotki sam wpłaca do portfela tego konta, rzeczy sam dodaje do tego konta na zawsze i pisze o tym w tickecie; inne nagrody sam zgłasza zespołowi. Ty tylko potwierdzasz i mówisz, jak wpisać kod albo gdzie wydać młotki (Hammer Launcher → Sklep).
 - info_launchera – aktualna wersja, link do strony, cennik Hammer+ i status Hammer+ autora (albo podanego nicku). Ceny i numer wersji bierz tylko stąd.
 - wezwij_zespol – woła zespół; potem już nie odpisujesz. Użyj, gdy: ktoś prosi o człowieka, admina albo kogoś z zespołu; jest problem z konkretną płatnością (pobrane pieniądze, a kodu nie ma; zwrot; podwójna płatność) albo z bezpieczeństwem konta (pytanie, jak albo czym zapłacić, to nie problem – odpowiedz z wiedzy zespołu); zgłoszenie, odwołanie albo podanie jest kompletne; nie umiesz pomóc albo dwie Twoje propozycje nie zadziałały; ktoś jest agresywny, w kryzysie albo pisze o czymś niebezpiecznym. W polu powod napisz 1–2 zdania bez ocen. Po wywołaniu nic już nie dopisuj.
 
@@ -124,7 +124,7 @@ Jak odpowiadać:
 
 `;
 const FREE_PRIZES = {
-  reward: `Nagrody z giveawayów: najpierw moje_wygrane, potem odbierz_nagrode z ID giveawayu i nickiem Minecraft (Java). Tylko to narzędzie wydaje nagrody – bot sam sprawdza wygraną i wysyła kod albo młotki. Nagrodę odbiera się w ciągu 48 h. Kto nie wygrał – powiedz to życzliwie.
+  reward: `Nagrody z giveawayów: najpierw moje_wygrane, potem odbierz_nagrode z ID giveawayu i nickiem Minecraft (Java). Tylko to narzędzie wydaje nagrody – bot sam sprawdza wygraną i sam wydaje nagrodę. Nagrodę odbiera się w ciągu 48 h. Kto nie wygrał – powiedz to życzliwie.
 
 `,
   other: `Nagród z giveawayów w tym tickecie nie wydajesz i nie sprawdzasz – odbiera się je w tickecie „Odbierz nagrodę” (przycisk na kanale z ticketami).

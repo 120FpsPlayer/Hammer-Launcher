@@ -17,6 +17,9 @@
  *   · items on a code that have a price (src/web/codes.js – 'item/<id>'): capes from a picture, skins, limited „OG”
  *     pieces – what Hammer+ does not unlock. Buying one adds the account to the item's owners, with its piece number.
  *
+ * A thing can also be won (prizeThing – a Discord giveaway): it becomes the account's the very way a purchase makes it
+ * (`owned` for the catalogue, codes.take for an item on a code), once per win, and nothing is taken for it.
+ *
  * What an account bought counts wherever an item on a code counts (codes.ownedBy – this module is one of its sources):
  * wearing it, other players seeing it, Hammer Client's `unlocked` list – also in launchers that know nothing of a shop.
  *
@@ -176,16 +179,24 @@ function boughtBy(mc) {
 }
 codes.addSource(boughtBy);
 
-/** The catalogue keys an account holds whichever way – a code, the shop: Set('<kind>/<id>' | 'item/<id>'). */
-function heldKeys(mc, now = Date.now()) {
+/**
+ * The catalogue keys an account holds whichever way – a code, the shop: Set('<kind>/<id>' | 'item/<id>').
+ * forGood: only what stays (bought, won, or from a code without an end) – not what a code gave for some days.
+ */
+function heldKeys(mc, now = Date.now(), { forGood = false } = {}) {
   const keys = new Set();
-  for (const { item } of codes.ownedBy(mc, now)) {
+  for (const { item, owner } of codes.ownedBy(mc, now)) {
+    if (forGood && owner?.until != null) continue;
     if (item.type === 'cosmetic') keys.add(`${item.ref.slot}/${item.ref.id}`);
     else if (item.type === 'emote') keys.add(`emote/${item.emote}`);
     else if (item.type === 'sky') keys.add(`sky/${item.sky}`);
     if (!item.shop) keys.add(`item/${item.id}`);
   }
   return keys;
+}
+/** A thing of the catalogue becomes the account's for good – what a purchase and a prize both do. */
+function own(mc, key, now = Date.now()) {
+  walletOf(mc, true).owned[key] = now;
 }
 
 // ───────────── What the launcher shows ─────────────
@@ -276,7 +287,7 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
   if (!price) throw problem(404, GONE);
   if (heldKeys(account.mc, now).has(key)) throw problem(409, 'Masz już ten przedmiot.');
   if (balance < price) throw short(price);
-  walletOf(account.mc, true).owned[key] = now;
+  own(account.mc, key, now);
   const w = move(account.mc, -price, 'buy', labelOf(entry), { nick: account.name, now, key });
   return { key, name: labelOf(entry), price, hammers: w.balance };
 }
@@ -386,7 +397,46 @@ function prize(keyRaw, account, amountRaw, { note = '', now = Date.now() } = {})
   store.saveShop();
   return { ...d.prizes[key], hammers: w.balance, already: false };
 }
-/** What was paid for this win – null when nothing was. */
+/**
+ * A thing as a prize, given once – the twin of prize() for a look instead of młotki. `thing`: a key of the catalogue
+ * ('<kind>/<id>', whatever kinds BUILT_IN has) or an item on a code ('item/<id>'). It becomes the account's the very way
+ * a purchase makes it: `owned` in the wallet, or the item's owners with its piece number (codes.take – the number of
+ * pieces still counts; the code being off or over does not, the owner picked it). Written under `key` in the same save,
+ * so asking again – a second click, another route, a restart – gives the first answer back and hands nothing out.
+ * An account that already holds it for good gets nothing new (had: true) – nothing is doubled and nothing paid instead.
+ * → { thing, name, mc, nick, at, had, n?, already }
+ */
+function prizeThing(keyRaw, account, thingRaw, { now = Date.now() } = {}) {
+  const key = line(keyRaw, 160);
+  const thing = String(thingRaw ?? '');
+  if (!key) throw problem(400, 'Nagroda bez klucza – nie wiadomo, za co jest.');
+  if (!/^[0-9a-f]{32}$/.test(String(account?.mc ?? ''))) throw problem(400, 'Ta nagroda potrzebuje konta Minecraft.');
+  const d = data(true);
+  d.prizes ??= {};
+  if (Object.hasOwn(d.prizes, key)) return { ...d.prizes[key], already: true };
+  const name = line(account.name ?? account.nick, 16);
+  let record;
+  const itemId = /^item\/([0-9a-f]{10})$/.exec(thing)?.[1];
+  if (itemId) {
+    const item = codes.findItem(itemId);
+    if (!item) throw problem(404, 'Tego przedmiotu już nie ma – zespół wyda nagrodę ręcznie.');
+    const got = codes.take(item, { mc: account.mc, name }, { now, prize: true });
+    record = { thing, name: item.name, mc: account.mc, nick: got.owner.nick || name, at: now, had: got.already, ...(Number.isInteger(got.owner.n) && { n: got.owner.n }) };
+  } else {
+    const entry = BY_KEY.get(thing);
+    if (!entry) throw problem(404, 'Tej rzeczy nie ma już w Sklepie – zespół wyda nagrodę ręcznie.');
+    const had = heldKeys(account.mc, now, { forGood: true }).has(thing);
+    if (!had) own(account.mc, thing, now);
+    const w = walletOf(account.mc, true);
+    if (name) w.nick = name;
+    record = { thing, name: labelOf(entry), mc: account.mc, nick: w.nick, at: now, had };
+  }
+  d.prizes[key] = record;
+  store.saveShop();
+  return { ...record, already: false };
+}
+
+/** What was paid (or given) for this win – null when nothing was. */
 const prizePaid = (key) => {
   const paid = data().prizes;
   return paid && Object.hasOwn(paid, key) ? { ...paid[key] } : null;
@@ -491,5 +541,5 @@ function adminJson(currency = 'pln', now = Date.now()) {
 module.exports = {
   HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, DAILY, DEAL, MAX_PACKS, MAX_PRIZE,
   dayOf, untilMidnight, dealOf, priceOf, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizePaid, setPacks, setSettings, settingsJson, adminJson, virtualId, labelOf,
+  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, virtualId, labelOf,
 };

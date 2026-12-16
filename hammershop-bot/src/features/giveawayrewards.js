@@ -1,0 +1,348 @@
+'use strict';
+
+/**
+ * What a Discord giveaway can give by itself (Hammer Launcher's server) – the panel's „Giveawaye na Discordzie”,
+ * /giveaway start and Hammer AI pick from it; src/features/giveaways.js keeps the choice on the giveaway and
+ * src/features/ai/prizes.js hands it out when a winner names a Minecraft account.
+ *
+ *   gw.rewards = { all: [part], places: [[part], …] }
+ *     all     – what every winner gets; with places: what the winners after the last listed place get („Pozostali”)
+ *     places  – optional: places[0] for the 1st place, places[1] for the 2nd… (at most MAX_PLACES, never more places
+ *               than winners)
+ *   part = { type: 'hammers', amount }   młotki 🔨 into the wallet of the account (shop.prize)
+ *        | { type: 'plus', days }        Hammer+ for that many days, 0 = forever (a code for the account – hammerplus)
+ *        | { type: 'thing', key, name }  a look, owned for good as if bought (shop.prizeThing): a thing of the
+ *                                        launcher's „Sklep” ('<kind>/<id>' – every kind shop.BUILT_IN has) or an item
+ *                                        on a code ('item/<id>' – capes from a picture, skins, OG pieces…); name: as it
+ *                                        was called when the giveaway started
+ *   gw.place = { <winner id>: place (1, 2, …) } – written when the winner is drawn; a reroll fills the places of those
+ *              it replaced first (src/features/giveaways.js → seat)
+ *
+ * The list to pick from is built from the shop's catalogue and the items on a code each time it is asked for, so a new
+ * kind in the shop – or a new item made in „Kody” – is there by itself. Looks only, never an advantage in the game.
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { UserError, plural, truncate } = require('../lib/utils');
+
+const MAX_PLACES = 10;
+const MAX_PARTS = 5; // prizes in one set (one place, or everyone)
+const MAX_HAMMERS = 100_000; // = giveaways.MAX_HAMMERS = shop.MAX_PRIZE (a test keeps them equal)
+const MAX_PLUS_DAYS = 3650; // = hammerplus.MAX_DAYS
+const MEDALS = ['🥇', '🥈', '🥉'];
+/** The picker's icon per kind – a kind the shop adds later gets the gift. */
+const ICONS = { cape: '🧣', wings: '🦋', halo: '😇', hat: '🎩', pet: '🐾', trail: '✨', emote: '💃', sky: '🌌', item: '🎁' };
+const ITEM_ICONS = { cape: '🖼️', skin: '👕', cosmetic: '🎁', emote: '💃' };
+const ITEM_GROUP = 'Przedmioty na kod';
+
+const shopLib = () => require('../web/shop');
+const codesLib = () => require('../web/codes');
+const numberPl = (n) => Number(n).toLocaleString('pl-PL');
+/** "na miesiąc" → "na miesiac": lowercase, no Polish letters – for matching what was typed. */
+const fold = (text) =>
+  String(text ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/ł/g, 'l')
+    .replace(/[„”"'`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+// ───────────── Pictures the website already has ─────────────
+const PUBLIC = path.join(__dirname, '..', '..', 'web', 'public');
+/** A few looks have a picture on the website's launcher page – the panel shows it beside the name. */
+const SITE_PICTURES = { 'wings/angel': 'kosm-anielskie.webp', 'wings/dragon': 'kosm-smocze.webp', 'halo/halo': 'kosm-aureola.webp', 'hat/tophat': 'kosm-cylinder.webp' };
+const pictures = new Map();
+function sitePicture(key) {
+  if (pictures.has(key)) return pictures.get(key);
+  const [kind, id] = key.split('/');
+  const file = SITE_PICTURES[key] ?? (kind === 'cape' ? `cape-${id}.png` : null);
+  const url = file && fs.existsSync(path.join(PUBLIC, 'assets', 'launcher', file)) ? `/assets/launcher/${file}` : null;
+  pictures.set(key, url);
+  return url;
+}
+
+// ───────────── The list to pick from ─────────────
+const kindName = (kind) => shopLib().KINDS[kind]?.name ?? kind;
+
+/**
+ * Every look a giveaway can give, now: [{ key, group, groupName, icon, name, label, price (młotki | null), picture |
+ * null, moving?, item?: { type, typeName, code, og, left (pieces left | null), active } }] – the catalogue first, in its
+ * order, then the items on a code (newest first, as „Kody” lists them). Sold-out items are left out.
+ */
+function things() {
+  const shop = shopLib();
+  const codes = codesLib();
+  const out = [];
+  for (const e of shop.BUILT_IN) {
+    out.push({
+      key: e.key, group: e.kind, groupName: kindName(e.kind), icon: ICONS[e.kind] ?? '🎁', name: e.name, label: shop.labelOf(e),
+      price: shop.basePrice(e) || null, picture: sitePicture(e.key), ...(e.priceKind === 'capeMoving' && { moving: true }),
+    });
+  }
+  for (const item of codes.items()) {
+    const left = item.maxPeople != null ? Math.max(0, item.maxPeople - item.owners.length) : null;
+    if (left === 0) continue;
+    const key = codes.keyOf(item);
+    out.push({
+      key: `item/${item.id}`, group: 'item', groupName: ITEM_GROUP, icon: ITEM_ICONS[item.type] ?? '🎁', name: item.name, label: item.name, price: item.price ?? null,
+      picture: key ? `/api/launcher/items/${key}.png` : null,
+      item: { type: item.type, typeName: codes.TYPE_NAMES[item.type] ?? item.type, code: item.code, og: Boolean(item.og), left, active: item.active !== false },
+    });
+  }
+  return out;
+}
+/** The groups of things() in their order: [{ id, name, icon, count }]. */
+function groups(list = things()) {
+  const out = new Map();
+  for (const t of list) {
+    if (!out.has(t.group)) out.set(t.group, { id: t.group, name: t.groupName, icon: ICONS[t.group] ?? '🎁', count: 0 });
+    out.get(t.group).count += 1;
+  }
+  return [...out.values()];
+}
+/** One thing by its key, as it is now – null when it is gone (or sold out). */
+const findThing = (key, list = things()) => list.find((t) => t.key === String(key ?? '')) ?? null;
+
+/** The Hammer+ plans sold on the website – quick choices for a Hammer+ prize: [{ id, name, days }]. */
+function plans() {
+  try {
+    return require('../web/store').plusPlans().filter((p) => Number.isInteger(p.days) && p.days >= 0 && p.days <= MAX_PLUS_DAYS).map((p) => ({ id: p.id, name: p.name, days: p.days }));
+  } catch {
+    return [];
+  }
+}
+
+// ───────────── Labels ─────────────
+const plusText = (days) => (days === 0 ? 'Hammer+ na zawsze' : `Hammer+ ${days} ${plural(days, 'dzień', 'dni', 'dni')}`);
+const hammersWords = (n) => `${numberPl(n)} ${plural(n, 'młotek', 'młotki', 'młotków')}`;
+/** "1 000 🔨" / "Hammer+ 30 dni" / "Peleryna: Złota" – one prize as the cards show it. */
+function partLabel(part) {
+  if (part.type === 'hammers') return `${numberPl(part.amount)} 🔨`;
+  if (part.type === 'plus') return plusText(part.days);
+  return part.name;
+}
+/** The same in words ("1 000 młotków") – for the giveaway's name and the logs' sentences. */
+const partWords = (part) => (part.type === 'hammers' ? hammersWords(part.amount) : partLabel(part));
+/** The key one prize of a win is handed out under: 'hammers', 'plus' or the thing's own key. */
+const partKey = (part) => (part.type === 'thing' ? part.key : part.type);
+const ORDER = { plus: 0, hammers: 1, thing: 2 };
+const sorted = (set) => [...set].sort((a, b) => ORDER[a.type] - ORDER[b.type]);
+
+/** What the winner in `place` (1, 2, …) gets: that place's own set, else everyone's. */
+function forPlace(rewards, place) {
+  if (!rewards) return [];
+  const own = Number.isInteger(place) && place >= 1 ? rewards.places?.[place - 1] : null;
+  return own?.length ? own : rewards.all ?? [];
+}
+const allParts = (rewards) => (rewards ? [...(rewards.all ?? []), ...(rewards.places ?? []).flat()] : []);
+const hasAny = (rewards) => allParts(rewards).length > 0;
+/** Młotki anywhere – the owner's (they are the shop's money). */
+const paysHammers = (rewards) => allParts(rewards).some((p) => p.type === 'hammers');
+/** Does any part need the wallets (młotki, a look)? Hammer+ does not. */
+const needsShop = (parts) => parts.some((p) => p.type !== 'plus');
+/** Is every prize, whichever place, młotki? Then the button keeps its old name „Odbierz młotki”. */
+const onlyHammers = (rewards) => hasAny(rewards) && allParts(rewards).every((p) => p.type === 'hammers');
+
+/**
+ * The lines of who gets what: [{ place (null = everyone / the rest), label, parts }]. „Pozostali” only when some
+ * winners are left after the listed places.
+ */
+function lines(rewards, winners = 1) {
+  if (!rewards) return [];
+  const places = rewards.places ?? [];
+  const out = places.map((set, i) => ({ place: i + 1, label: `${i + 1}. miejsce`, parts: set }));
+  if (rewards.all?.length && (!places.length || places.length < winners)) {
+    out.push({ place: null, label: places.length ? 'Pozostali' : winners > 1 ? 'Każdy zwycięzca' : 'Zwycięzca', parts: rewards.all });
+  }
+  return out;
+}
+const medal = (place) => (place ? MEDALS[place - 1] ?? '🏅' : '🎁');
+/** The lines for a Discord card (Polish, 🔨 – the caller makes it the server's coin): „🥇 **1. miejsce:** …”. */
+function discordLines(rewards, winners = 1) {
+  const text = lines(rewards, winners).map((l) => truncate(`${medal(l.place)} **${l.label}${l.place ? '' : l.label === 'Pozostali' ? '' : ' dostaje'}:** ${l.parts.map(partLabel).join(' · ')}`, 300));
+  // (10 places of 5 prizes would not fit beside the description on one card – what does not fit is cut)
+  let used = 0;
+  const out = [];
+  for (const l of text) {
+    if (used + l.length > 1800) {
+      out.push('…');
+      break;
+    }
+    used += l.length + 1;
+    out.push(l);
+  }
+  return out;
+}
+/** One plain line for the logs and Hammer AI: "1. miejsce: Hammer+ na zawsze + 5000 🔨; Pozostali: Peleryna: Złota". */
+const summary = (rewards, winners = 1) => lines(rewards, winners).map((l) => `${l.label}: ${l.parts.map(partLabel).join(' + ')}`).join('; ');
+/** The giveaway's name when nobody typed one: "Hammer+ 30 dni + 1000 młotków + Peleryna: Złota". */
+function nameOf(rewards) {
+  if (!hasAny(rewards)) return '';
+  const first = rewards.places?.[0]?.length ? rewards.places[0] : rewards.all;
+  const words = first.map(partWords).join(' + ');
+  return truncate(rewards.places?.length ? `${words} i więcej` : words, 120);
+}
+/** The most młotki all winners together can get (each place its own, the rest everyone's). */
+function hammersTotal(rewards, winners = 1) {
+  const of = (set) => set.find((p) => p.type === 'hammers')?.amount ?? 0;
+  const places = rewards?.places ?? [];
+  let sum = 0;
+  for (let i = 0; i < winners; i += 1) sum += of(i < places.length ? places[i] : rewards?.all ?? []);
+  return sum;
+}
+
+// ───────────── Checking what the panel, the command or Hammer AI sent ─────────────
+const whole = (value) => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '') ? Number(value) : NaN);
+
+function cleanPart(raw, where, list) {
+  const type = raw?.type;
+  if (type === 'hammers') {
+    const amount = whole(raw.amount);
+    if (!Number.isInteger(amount) || amount < 1 || amount > MAX_HAMMERS) throw new UserError(`${where}: młotki – liczba całkowita od 1 do ${numberPl(MAX_HAMMERS)}.`);
+    return { type, amount };
+  }
+  if (type === 'plus') {
+    const days = whole(raw.days);
+    if (!Number.isInteger(days) || days < 0 || days > MAX_PLUS_DAYS) throw new UserError(`${where}: Hammer+ – od 0 (na zawsze) do ${MAX_PLUS_DAYS} dni.`);
+    return { type, days };
+  }
+  if (type === 'thing') {
+    const found = findThing(raw.key, list);
+    if (!found) throw new UserError(`${where}: „${truncate(raw.name || raw.key || '?', 60)}” – tego nie ma już w Sklepie ani w „Kodach” (albo wszystkie sztuki są rozdane). Odśwież listę nagród.`);
+    return { type, key: found.key, name: truncate(found.label, 60) };
+  }
+  throw new UserError(`${where}: nieznany rodzaj nagrody – wybierz młotki, Hammer+ albo rzecz z listy.`);
+}
+function cleanSet(raw, where, list) {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw new UserError(`${where}: lista nagród jest nieczytelna – wybierz je jeszcze raz.`);
+  if (raw.length > MAX_PARTS) throw new UserError(`${where}: najwyżej ${MAX_PARTS} nagród naraz.`);
+  const seen = new Set();
+  const out = [];
+  for (const one of raw) {
+    const part = cleanPart(one, where, list);
+    const key = partKey(part);
+    if (seen.has(key)) {
+      throw new UserError(part.type === 'hammers' ? `${where}: młotki są dwa razy – wpisz jedną liczbę.` : part.type === 'plus' ? `${where}: Hammer+ jest dwa razy – zostaw jeden.` : `${where}: „${part.name}” jest dwa razy.`);
+    }
+    seen.add(key);
+    out.push(part);
+  }
+  return sorted(out);
+}
+
+/**
+ * What the panel, /giveaway or Hammer AI sent ({ all, places }) → the rewards a giveaway keeps, or null (no prize the
+ * bot hands out – a giveaway as before: the name says what it is and the team gives it). Throws a UserError with the
+ * Polish sentence when something does not add up. winners: how many can win.
+ */
+function clean(spec, { winners = 1 } = {}) {
+  if (spec == null || spec === '') return null;
+  if (typeof spec !== 'object' || Array.isArray(spec)) throw new UserError('Nagrody są nieczytelne – wybierz je jeszcze raz.');
+  const list = things();
+  const placesIn = spec.places == null ? [] : spec.places;
+  if (!Array.isArray(placesIn)) throw new UserError('Nagrody dla miejsc są nieczytelne – wybierz je jeszcze raz.');
+  if (placesIn.length > MAX_PLACES) throw new UserError(`Własne nagrody może mieć najwyżej ${MAX_PLACES} miejsc – kolejne dostają nagrodę „Pozostali”.`);
+  if (placesIn.length > winners) throw new UserError(`Nagrody są dla ${placesIn.length} miejsc, a zwycięzców ${winners === 1 ? 'jest 1' : `ma być ${winners}`} – zwiększ liczbę zwycięzców albo usuń miejsca.`);
+  const places = placesIn.map((set, i) => cleanSet(set, `${i + 1}. miejsce`, list));
+  places.forEach((set, i) => {
+    if (!set.length) throw new UserError(`${i + 1}. miejsce nie ma nagrody – wybierz coś albo usuń to miejsce.`);
+  });
+  const all = cleanSet(spec.all, places.length ? 'Pozostali' : 'Nagroda', list);
+  if (!places.length && !all.length) return null;
+  if (places.length && places.length < winners && !all.length) {
+    throw new UserError(`Zwycięzcy od ${places.length + 1}. miejsca nie dostaliby niczego – dodaj nagrodę „Pozostali” albo zmniejsz liczbę zwycięzców do ${places.length}.`);
+  }
+  // A numbered item has only so many pieces: enough for every winner who would get it?
+  const rewards = { all, places };
+  const need = new Map();
+  for (let i = 0; i < winners; i += 1) for (const p of forPlace(rewards, i + 1)) if (p.type === 'thing' && p.key.startsWith('item/')) need.set(p.key, (need.get(p.key) ?? 0) + 1);
+  for (const [key, n] of need) {
+    const left = findThing(key, list)?.item?.left;
+    if (left != null && left < n) throw new UserError(`„${findThing(key, list).label}”: zostało ${left} ${plural(left, 'sztuka', 'sztuki', 'sztuk')}, a dostać ${n === 1 ? 'ma go 1 zwycięzca' : `mają go ${n} ${plural(n, 'zwycięzca', 'zwycięzców', 'zwycięzców')}`}. Zmniejsz liczbę zwycięzców albo wybierz inną nagrodę.`);
+  }
+  return rewards;
+}
+
+// ───────────── Prizes by name (Hammer AI, /giveaway) ─────────────
+/**
+ * One prize as typed: "1000 młotków", "mlotki:1000", "Hammer+ 30 dni", "plus:0", "Hammer+ na zawsze", a Hammer+ plan's
+ * name, a thing's key ("cape/gold", "item/…"), an item's code, or a thing's name ("Peleryna: Złota", "złota peleryna",
+ * "Anielskie skrzydła"). → { part } | { error (Polish), candidates: [label] }
+ */
+function resolve(text, list = things()) {
+  const raw = String(text ?? '').trim();
+  const q = fold(raw);
+  if (!q) return { error: 'Pusta nagroda.', candidates: [] };
+  const coins = /^(?:mlotki|mlotkow|mlotek|hammers?)\s*[:=]?\s*(\d[\d  .]*)$/.exec(q) ?? /^(\d[\d  .]*)\s*(?:mlotk\w*|mlotek|🔨|hammers?)$/u.exec(q);
+  if (coins) return { part: { type: 'hammers', amount: Number(coins[1].replace(/[  .]/g, '')) } };
+  const plusWord = /^(?:hammer ?\+|hammer ?plus|hammerplus|plus|h\+)\s*[:=]?\s*/;
+  if (plusWord.test(q)) {
+    const rest = q.replace(plusWord, '').trim();
+    if (!rest || /^(?:na )?(?:zawsze|stale|forever|lifetime)$/.test(rest) || rest === '0') return { part: { type: 'plus', days: 0 } };
+    const days = /^(?:na )?(\d{1,4})\s*(d|dni|dzien|dnia|days?|tydz\w*|tyg\w*|weeks?|mies\w*|months?|rok|lat\w*|lata|years?)?$/.exec(rest);
+    if (days) {
+      const unit = days[2] ?? 'd';
+      const times = /^(tydz|tyg|week)/.test(unit) ? 7 : /^(mies|month)/.test(unit) ? 30 : /^(rok|lat|year)/.test(unit) ? 365 : 1;
+      return { part: { type: 'plus', days: Number(days[1]) * times } };
+    }
+    const plan = plans().find((p) => fold(p.name) === rest || fold(p.id) === rest || fold(p.name).replace(plusWord, '') === rest);
+    if (plan) return { part: { type: 'plus', days: plan.days } };
+    return { error: `Nie wiem, na ile dni ma być Hammer+ („${truncate(raw, 40)}”) – podaj liczbę dni albo „na zawsze”.`, candidates: plans().map((p) => `${p.name} (${p.days ? `${p.days} dni` : 'na zawsze'})`) };
+  }
+  const plan = plans().find((p) => fold(p.name) === q);
+  if (plan) return { part: { type: 'plus', days: plan.days } };
+  const byKey = list.find((t) => t.key.toLowerCase() === q) ?? list.find((t) => t.item && fold(t.item.code) === q);
+  if (byKey) return { part: { type: 'thing', key: byKey.key, name: byKey.label } };
+  const words = (s) => fold(s).replace(/[:,.()–-]/g, ' ').split(' ').filter(Boolean).sort().join(' ');
+  const wanted = words(raw);
+  const exact = list.filter((t) => words(t.label) === wanted || words(`${t.name} ${t.groupName}`) === wanted || fold(t.name) === q);
+  if (exact.length === 1) return { part: { type: 'thing', key: exact[0].key, name: exact[0].label } };
+  const loose = exact.length ? exact : list.filter((t) => wanted.split(' ').every((w) => words(`${t.label} ${t.groupName}`).includes(w)));
+  if (loose.length === 1) return { part: { type: 'thing', key: loose[0].key, name: loose[0].label } };
+  if (loose.length > 1) return { error: `„${truncate(raw, 40)}” pasuje do kilku rzeczy – podaj dokładniej (albo klucz).`, candidates: loose.slice(0, 12).map((t) => `${t.label} (${t.key})`) };
+  return { error: `Nie znam nagrody „${truncate(raw, 40)}” – nie ma jej w Sklepie ani w „Kodach”.`, candidates: [] };
+}
+/** "Hammer+ 30 dni + 1000 młotków, Peleryna: Złota" → { parts } | { error, candidates }. Separators: „,” „;” „ + ”. */
+function resolveList(text, list = things()) {
+  const pieces = String(text ?? '').split(/\s*(?:[,;\n]|\s\+\s)\s*/).map((s) => s.trim()).filter(Boolean);
+  const parts = [];
+  for (const piece of pieces) {
+    const r = resolve(piece, list);
+    if (r.error) return r;
+    parts.push(r.part);
+  }
+  return { parts };
+}
+/**
+ * Prizes per place as typed: "1: Hammer+ na zawsze + 5000 młotków; 2: Skrzydła: Anielskie; 3. miejsce: 1000 młotków"
+ * → { places: [[part]…] } | { error, candidates }. The places must go 1, 2, 3… without a gap.
+ */
+function resolvePlaces(text, list = things()) {
+  const chunks = String(text ?? '').split(/\s*[;\n]\s*/).map((s) => s.trim()).filter(Boolean);
+  const found = new Map();
+  for (const chunk of chunks) {
+    const m = /^(\d{1,2})\s*(?:\.|\))?\s*(?:miejsce)?\s*[:=–-]\s*(.+)$/i.exec(chunk);
+    if (!m) return { error: `Nie rozumiem „${truncate(chunk, 50)}” – pisz „1: nagroda + nagroda; 2: nagroda”.`, candidates: [] };
+    const r = resolveList(m[2], list);
+    if (r.error) return r;
+    found.set(Number(m[1]), r.parts);
+  }
+  const places = [];
+  for (let i = 1; i <= found.size; i += 1) {
+    if (!found.has(i)) return { error: `Brakuje ${i}. miejsca – miejsca idą po kolei: 1, 2, 3…`, candidates: [] };
+    places.push(found.get(i));
+  }
+  return { places };
+}
+
+module.exports = {
+  MAX_PLACES, MAX_PARTS, MAX_HAMMERS, MAX_PLUS_DAYS, ICONS, ITEM_GROUP,
+  things, groups, findThing, plans, kindName,
+  partLabel, partWords, partKey, plusText, forPlace, allParts, hasAny, paysHammers, needsShop, onlyHammers,
+  lines, discordLines, summary, nameOf, hammersTotal, medal,
+  clean, resolve, resolveList, resolvePlaces, fold,
+};

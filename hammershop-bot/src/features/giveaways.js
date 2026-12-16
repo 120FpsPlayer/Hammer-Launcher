@@ -6,7 +6,8 @@ const config = require('../lib/config');
 const db = require('../lib/db');
 const invites = require('./invites');
 const profile = require('../lib/profile');
-const { e, ce, COLORS } = require('../lib/theme');
+const rewardsLib = require('./giveawayrewards');
+const { e, ce, mlotki, COLORS } = require('../lib/theme');
 const { UserError, embed, ts, truncate, sendToChannel, plural, count } = require('../lib/utils');
 const { slash } = require('../lib/commandsPl');
 const { container, text, divider, btn, row, header, v2, linkBtn, channelUrl } = require('../lib/v2');
@@ -25,6 +26,10 @@ const { container, text, divider, btn, row, header, v2, linkBtn, channelUrl } = 
  *   plusDays         Hammer+ for this many days (0 = forever) – a code for the winner's Minecraft account
  *   hammers          młotki 🔨 for EACH winner – into the wallet of the Minecraft account the winner names (the
  *                    launcher's „Sklep”, src/web/shop.js). Hammer Launcher's server only, and only with the website on.
+ *   rewards          (newer giveaways – the panel's prize picker, /giveaway start nagroda, Hammer AI) the prizes picked
+ *                    from everything there is: młotki, Hammer+, any look of the Sklep or an item on a code – the same
+ *                    for every winner, or per place (src/features/giveawayrewards.js); place { winner: 1, 2, … }.
+ *                    Such a giveaway keeps hammers / plusDays null – its prize is the list, never the name's words.
  */
 
 const MAX_HAMMERS = 100_000; // młotki one winner can get (= shop.MAX_PRIZE)
@@ -35,6 +40,12 @@ const hammersText = (n) => `${numberPl(n)} ${plural(n, 'młotek', 'młotki', 'm�
 const hammersOf = (gw) => (Number.isInteger(gw?.hammers) && gw.hammers >= 1 && gw.hammers <= MAX_HAMMERS ? gw.hammers : 0);
 /** Can this bot pay młotki right now? The wallets live in the website's file – it must be Hammer Launcher's, and read. */
 const hammersReady = () => profile.launcher && require('../web/store').isLoaded();
+/** Does this giveaway pay młotki to anybody (either way of writing it)? Then starting and rerolling it is the owner's. */
+const paysHammers = (gw) => Boolean(hammersOf(gw)) || rewardsLib.paysHammers(gw?.rewards);
+/** The place this winner was drawn for (1, 2, …) – written at the draw; the order of the winners for older ones. */
+const placeOf = (gw, userId) => gw.place?.[userId] ?? Math.max(1, gw.winners.indexOf(userId) + 1);
+/** What this winner of a giveaway with picked prizes gets – [] for one without (the team, or the older fields). */
+const rewardsFor = (gw, userId) => (gw.rewards ? rewardsLib.forPlace(gw.rewards, placeOf(gw, userId)) : []);
 
 const editTimers = new Map();
 
@@ -58,6 +69,10 @@ function card(guild, gw) {
   if (hammersOf(gw)) {
     lines.splice(1, 0, `${e(guild, 'mlotek')} **${hammersText(gw.hammers)}** do wydania w Sklepie Hammer Launchera${gw.winnersCount > 1 ? ' – dla **każdego** zwycięzcy' : ''}`);
   }
+  if (rewardsLib.hasAny(gw.rewards)) {
+    const said = rewardsLib.discordLines(gw.rewards, gw.winnersCount).map((l) => mlotki(guild, l));
+    lines.splice(1, 0, ...said, '-# Bot wyda nagrodę sam – na konto Minecraft, które poda zwycięzca.');
+  }
   if (gw.requiredRoleId) lines.push(`**Wymagana rola:** <@&${gw.requiredRoleId}>`);
   if (gw.buyersOnly) lines.push(`${e(guild, 'cart')} Tylko dla klientów`);
   if (gw.minInvites) lines.push(`📨 Trzeba zaprosić co najmniej **${gw.minInvites}** ${plural(gw.minInvites, 'osobę', 'osoby', 'osób')}`);
@@ -65,7 +80,7 @@ function card(guild, gw) {
   c.addSeparatorComponents(divider());
   if (ended) {
     c.addTextDisplayComponents(
-      text(current(gw).length ? `### ${e(guild, 'trophy')} Zwycięzcy\n${current(gw).map((id) => `<@${id}>`).join(', ')}` : '### 😢 Brak ważnych zgłoszeń – tym razem bez zwycięzcy.'),
+      text(current(gw).length ? `### ${e(guild, 'trophy')} Zwycięzcy\n${winnersList(gw, current(gw))}` : '### 😢 Brak ważnych zgłoszeń – tym razem bez zwycięzcy.'),
     );
   } else {
     const recheck = gw.requiredRoleId || gw.buyersOnly || gw.minInvites ? ' – wtedy wymagania są sprawdzane ponownie' : '';
@@ -73,6 +88,32 @@ function card(guild, gw) {
     c.addActionRowComponents(row(btn(`gw:enter:${gw.id}`, 'Dołącz', ce(guild, 'gift'), ButtonStyle.Primary)));
   }
   return v2(c);
+}
+
+/** "<@1>, <@2>" – with places their medals in place order: "🥇 <@1> · 🥈 <@2>". */
+function winnersList(gw, ids) {
+  if (!gw.rewards?.places?.length) return ids.map((id) => `<@${id}>`).join(', ');
+  return [...ids].sort((a, b) => placeOf(gw, a) - placeOf(gw, b)).map((id) => `${rewardsLib.medal(placeOf(gw, id) <= gw.rewards.places.length ? placeOf(gw, id) : null)} <@${id}>`).join(' · ');
+}
+
+/**
+ * The places of the winners just drawn (giveaways with picked prizes): the first draw in order – 1, 2, 3…; a reroll
+ * fills the places of the winners it replaced first, the lowest first, then the next numbers (they get „Pozostali”).
+ */
+function seat(gw, fresh, reroll) {
+  if (!gw.rewards) return;
+  if (!reroll) {
+    gw.place = Object.fromEntries(fresh.map((id, i) => [id, i + 1]));
+    return;
+  }
+  gw.place ??= {};
+  const out = new Set(gw.rerolledOut ?? []);
+  const held = new Set(gw.winners.filter((id) => !out.has(id) && !fresh.includes(id)).map((id) => gw.place[id]).filter(Number.isInteger));
+  const top = Math.max(gw.winnersCount ?? 1, ...Object.values(gw.place).filter(Number.isInteger));
+  const free = [];
+  for (let p = 1; p <= top; p += 1) if (!held.has(p)) free.push(p);
+  let next = top;
+  for (const id of fresh) gw.place[id] = free.length ? free.shift() : (next += 1);
 }
 
 async function fetchMessage(guild, gw) {
@@ -92,7 +133,26 @@ function scheduleEdit(guild, gw) {
   editTimers.set(gw.id, timer);
 }
 
-async function start(guild, host, { prize, durationMs, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null, hammers = null }) {
+async function start(guild, host, { prize, durationMs, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null, hammers = null, rewards = null }) {
+  const winnersCount = Math.max(1, Math.min(20, winners || 1));
+  // Prizes picked from the list (the panel, /giveaway nagroda, Hammer AI): młotki / Hammer+ given beside it join everyone's.
+  let picked = null;
+  if (rewards !== null && rewards !== undefined) {
+    const spec = { ...Object(rewards), all: [...(Array.isArray(rewards.all) ? rewards.all : [])] };
+    if (hammers) spec.all.push({ type: 'hammers', amount: hammers });
+    if (Number.isInteger(plusDays) && plusDays >= 0) spec.all.push({ type: 'plus', days: plusDays });
+    picked = rewardsLib.clean(spec, { winners: winnersCount });
+    if (picked) {
+      if (!profile.launcher) throw new UserError('Nagrody, które bot wydaje sam (młotki, Hammer+, rzeczy ze Sklepu), są tylko na serwerze Hammer Launchera.');
+      if (rewardsLib.needsShop(rewardsLib.allParts(picked)) && !hammersReady()) {
+        throw new UserError('Strona Hammer Launchera jest wyłączona, a portfele i rzeczy ze Sklepu są przy niej – giveawayu z tymi nagrodami nie da się teraz zacząć.');
+      }
+      hammers = null;
+      plusDays = null;
+    }
+  }
+  const title = String(prize ?? '').trim() || rewardsLib.nameOf(picked);
+  if (!title) throw new UserError('Wpisz, co można wygrać – albo wybierz nagrodę z listy, wtedy nazwie się sama.');
   if (hammers !== null && hammers !== undefined && hammers !== 0) {
     if (!Number.isInteger(hammers) || hammers < 1 || hammers > MAX_HAMMERS) throw new UserError(`Młotki dla zwycięzcy: liczba całkowita od 1 do ${numberPl(MAX_HAMMERS)}.`);
     if (!profile.launcher) throw new UserError('Młotki są walutą Hammer Launchera – na tym serwerze nie można ich rozdawać.');
@@ -111,9 +171,9 @@ async function start(guild, host, { prize, durationMs, winners, description, cha
     guildId: guild.id,
     channelId: target.id,
     messageId: null,
-    prize: truncate(prize, 120),
+    prize: truncate(title, 120),
     description: description ? truncate(description, 600) : null,
-    winnersCount: Math.max(1, Math.min(20, winners || 1)),
+    winnersCount,
     endsAt: Date.now() + durationMs,
     hostId: host.id,
     requiredRoleId: requiredRole?.id ?? null,
@@ -123,6 +183,7 @@ async function start(guild, host, { prize, durationMs, winners, description, cha
     plusDays: Number.isInteger(plusDays) && plusDays >= 0 && plusDays <= 3650 ? plusDays : null,
     // Młotki for each winner – the bot pays them into the wallet of the Minecraft account the winner names.
     hammers: hammers || null,
+    ...(picked && { rewards: picked }),
     entries: [],
     winners: [],
     ended: false,
@@ -215,6 +276,7 @@ async function draw(guild, gw, { reroll = false, count = null } = {}) {
   if (reroll && winners.length) gw.rerolledOut = [...new Set([...(gw.rerolledOut ?? []), ...gw.winners.filter((id) => !gw.claims?.[id])])];
   else gw.rerolledOut ??= [];
   gw.winners = reroll ? [...new Set([...gw.winners, ...winners])] : winners;
+  seat(gw, winners, reroll);
   // When each winner was drawn – the 48 hours to claim the prize count from here (a reroll from the reroll).
   gw.wonAt = { ...(gw.wonAt ?? {}), ...Object.fromEntries(winners.map((id) => [id, Date.now()])) };
   gw.ended = true;
@@ -227,7 +289,18 @@ async function draw(guild, gw, { reroll = false, count = null } = {}) {
   const c = container(winners.length ? COLORS.success : COLORS.muted);
   const rewardType = config.getType('reward');
   const tickets = db.channelId(guild.id, 'tickets');
-  if (winners.length) {
+  if (winners.length && gw.rewards) {
+    c.addTextDisplayComponents(text(resultsText(guild, gw, winners, { reroll, rewardType })));
+    const buttons = [];
+    // Everything the bot hands out itself: one button and the nick – no ticket (src/features/giveawayprize.js).
+    if (require('./ai/prizes').direct(gw)) {
+      const coins = rewardsLib.onlyHammers(gw.rewards);
+      buttons.push(btn(`gwc:claim:${gw.id}`, coins ? 'Odbierz młotki' : 'Odbierz nagrodę', ce(guild, coins ? 'mlotek' : 'gift'), ButtonStyle.Success));
+    } else if (rewardType) buttons.push(btn(`ticket:open:${rewardType.id}`, 'Odbierz nagrodę', ce(guild, 'gift'), ButtonStyle.Success));
+    else if (tickets) buttons.push(linkBtn(channelUrl(guild.id, tickets), 'Pomoc', ce(guild, 'ticket')));
+    if (msg) buttons.push(linkBtn(msg.url, 'Giveaway', '🎉'));
+    if (buttons.length) c.addActionRowComponents(row(...buttons));
+  } else if (winners.length) {
     const hammers = hammersOf(gw);
     // The whole prize is młotki the bot pays by itself: one button and the nick – no ticket (src/features/giveawayprize.js).
     const direct = Boolean(hammers) && require('./ai/prizes').direct(gw);
@@ -255,6 +328,33 @@ async function draw(guild, gw, { reroll = false, count = null } = {}) {
   }
   await sendToChannel(guild, gw.channelId, v2(c, { mentions: { users: winners } }));
   return winners;
+}
+
+/**
+ * The winners' card of a giveaway with picked prizes: who won, what each gets (by place: one line a winner; the same
+ * for all: one line), and how to claim.
+ */
+function resultsText(guild, gw, winners, { reroll, rewardType }) {
+  const prizesLib = require('./ai/prizes');
+  const label = (id) => rewardsFor(gw, id).map(rewardsLib.partLabel).join(' · ') || 'nagrodę wyda zespół';
+  const places = gw.rewards.places?.length ?? 0;
+  let who;
+  if (places) {
+    const own = winners.filter((id) => placeOf(gw, id) <= places).sort((a, b) => placeOf(gw, a) - placeOf(gw, b));
+    const rest = winners.filter((id) => placeOf(gw, id) > places);
+    who = own.map((id) => truncate(`${rewardsLib.medal(placeOf(gw, id))} **${placeOf(gw, id)}. miejsce:** <@${id}> – ${label(id)}`, 250));
+    if (rest.length) who.push(truncate(`${rewardsLib.medal(null)} **${rest.length === 1 ? 'Pozostały' : 'Pozostali'}:** ${rest.map((id) => `<@${id}>`).join(', ')} – ${label(rest[0])}`, 900));
+  } else {
+    who = [truncate(`${rewardsLib.medal(null)} ${winners.length === 1 ? 'Zwycięzca dostaje' : 'Każdy zwycięzca dostaje'}: **${label(winners[0])}**`, 600)];
+  }
+  const coins = rewardsLib.onlyHammers(gw.rewards);
+  const how = prizesLib.direct(gw)
+    ? `Kliknij **${coins ? 'Odbierz młotki' : 'Odbierz nagrodę'}** i podaj swój nick Minecraft (Java Edition) – bot od razu wyda ${coins ? 'młotki' : 'nagrodę'} na to konto. Masz na to **48 godzin**.`
+    : rewardType
+      ? `Odbierz nagrodę w ciągu **48 godzin** – otwórz ticket **${rewardType.emoji ?? '🎁'} ${rewardType.label}** i podaj tam nick Minecraft.`
+      : 'Skontaktuj się z zespołem, żeby odebrać nagrodę.';
+  const head = `## ${e(guild, 'trophy')} ${reroll ? (winners.length === 1 ? 'Nowy zwycięzca' : 'Nowi zwycięzcy') : 'Gratulacje'}!\n${winners.map((id) => `<@${id}>`).join(', ')} ${winners.length === 1 ? 'wygrywa' : 'wygrywają'} **${gw.prize}**! 🎉`;
+  return truncate(mlotki(guild, `${head}\n${who.join('\n')}\n${how}`), 3800);
 }
 
 async function toggleEntry(interaction) {
@@ -309,7 +409,8 @@ function pick(guildId, query, { reroll = false, hint = '' } = {}) {
 }
 
 /** "Hammer+ 30 dni + 500 młotków" – the prize's name when nobody typed one (the panel, Hammer AI). */
-function prizeName({ hammers = null, plusDays = null } = {}) {
+function prizeName({ hammers = null, plusDays = null, rewards = null } = {}) {
+  if (rewardsLib.hasAny(rewards)) return rewardsLib.nameOf(rewards);
   const parts = [];
   if (Number.isInteger(plusDays) && plusDays >= 0) parts.push(plusDays === 0 ? 'Hammer+ na zawsze' : `Hammer+ ${plusDays} ${plural(plusDays, 'dzień', 'dni', 'dni')}`);
   if (hammers) parts.push(hammersText(hammers));
@@ -346,6 +447,8 @@ async function overview(guild, { limit = 12 } = {}) {
     winnersCount: gw.winnersCount,
     hammers: hammersOf(gw) || null,
     plusDays: Number.isInteger(gw.plusDays) ? gw.plusDays : null,
+    paysHammers: paysHammers(gw),
+    rewards: gw.rewards ? rewardsLib.lines(gw.rewards, gw.winnersCount).map((l) => ({ label: l.label, place: l.place, parts: l.parts.map(rewardsLib.partLabel) })) : null,
     requiredRole: gw.requiredRoleId ? (guild.roles.cache.get(gw.requiredRoleId)?.name ?? 'usunięta rola') : null,
     minInvites: gw.minInvites ?? null,
     winners: gw.winners.map((id) => {
@@ -353,9 +456,13 @@ async function overview(guild, { limit = 12 } = {}) {
       return {
         id,
         name: names.get(id) ?? null,
+        place: gw.rewards ? placeOf(gw, id) : null,
         out: prizes.winnerState(gw, id) === 'rerolled',
         deadline: prizes.claimDeadline(gw, id),
-        claim: claim && { status: claim.status, at: claim.at, hammers: claim.hammers ?? null, nick: claim.nick ?? null, days: claim.days ?? null, code: Boolean(claim.codeId), rest: claim.rest ?? null, reason: claim.reason ?? null, route: claim.route ?? 'ticket' },
+        claim: claim && {
+          status: claim.status, at: claim.at, hammers: claim.hammers ?? null, nick: claim.nick ?? null, days: claim.days ?? null, code: Boolean(claim.codeId), rest: claim.rest ?? null, reason: claim.reason ?? null, route: claim.route ?? 'ticket',
+          parts: claim.parts ? Object.values(claim.parts).map((p) => ({ name: p.name, status: p.status, ...(p.reason && { reason: p.reason }) })) : null,
+        },
       };
     }),
   }));
@@ -371,4 +478,4 @@ function autocomplete(interaction, { active = null } = {}) {
   return interaction.respond(list.map((g) => ({ name: truncate(`${g.ended ? '✅' : '🎉'} ${g.prize} · ${count(g.entries.length, 'uczestnik', 'uczestników', 'uczestników')}`, 100), value: g.id })));
 }
 
-module.exports = { all, card, start, end, toggleEntry, tick, find, pick, prizeName, overview, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, numberPl, MAX_HAMMERS };
+module.exports = { all, card, start, end, toggleEntry, tick, find, pick, prizeName, overview, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, paysHammers, placeOf, rewardsFor, numberPl, MAX_HAMMERS };

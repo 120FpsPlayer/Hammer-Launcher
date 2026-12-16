@@ -43,12 +43,12 @@ const TOOLS = [
     name: 'odbierz_nagrode',
     description:
       'Wydaje autorowi ticketu nagrodę z giveawayu, który wygrał (ID z moje_wygrane). Bot sam sprawdza wygraną, koniec giveawayu i to, czy nagroda nie została już odebrana. ' +
-      'Hammer+ i młotki (waluta Sklepu w Hammer Launcherze) bot wydaje od razu na podany nick Minecraft (Java Edition) – nick musi podać albo potwierdzić autor; inne nagrody bot zgłasza zespołowi i woła go do ticketu.',
+      'Hammer+, młotki (waluta Sklepu w Hammer Launcherze) i rzeczy ze Sklepu bot wydaje od razu na podany nick Minecraft (Java Edition) – nick musi podać albo potwierdzić autor; inne nagrody bot zgłasza zespołowi i woła go do ticketu.',
     strict: true,
     input_schema: object(
       {
         giveawayId: { type: 'string', description: 'ID giveawayu z moje_wygrane' },
-        minecraftNick: { type: 'string', description: 'Nick Minecraft (Java Edition), na który ma trafić nagroda – potrzebny, gdy nagrodą jest Hammer+ albo młotki' },
+        minecraftNick: { type: 'string', description: 'Nick Minecraft (Java Edition), na który ma trafić nagroda – potrzebny, gdy nagrodą jest Hammer+, młotki albo rzecz ze Sklepu' },
       },
       ['giveawayId'],
     ),
@@ -76,7 +76,7 @@ const TOOLS_COMPACT = {
   moje_wygrane: { name: 'moje_wygrane', description: 'Wygrane giveawaye autora ticketu i status odbioru.', input_schema: object({}) },
   odbierz_nagrode: {
     name: 'odbierz_nagrode',
-    description: 'Wydaje nagrodę z wygranego giveawayu (ID z moje_wygrane). Hammer+ i młotki wymagają nicku Minecraft.',
+    description: 'Wydaje nagrodę z wygranego giveawayu (ID z moje_wygrane). Hammer+, młotki i rzeczy ze Sklepu wymagają nicku Minecraft.',
     input_schema: object({ giveawayId: { type: 'string' }, minecraftNick: { type: 'string' } }, ['giveawayId']),
   },
   wezwij_zespol: { name: 'wezwij_zespol', description: 'Woła zespół do ticketu. Potem nic nie pisz.', input_schema: object({ powod: { type: 'string' } }, ['powod']) },
@@ -175,6 +175,7 @@ const REPORT_WHY = {
 /** What an already claimed prize was – for „drugi raz nie można”. */
 function claimedText(claim) {
   if (claim.status !== 'granted') return 'zgłoszona zespołowi';
+  if (claim.parts) return `odebrana (na konto Minecraft ${claim.nick}: ${prizes.partsText(claim)})`;
   if (claim.hammers) return `odebrana (${giveaways.hammersText(claim.hammers)} na koncie Minecraft ${claim.nick}${claim.codeId ? ' i kod Hammer+ dla tego konta' : ''})`;
   return `odebrana (kod Hammer+ dla konta ${claim.nick})`;
 }
@@ -201,6 +202,25 @@ async function grantedHammers(ctx, r) {
   return done(out);
 }
 
+/** The answer after picked prizes were handed out: what reached the account, the code, the team's part. */
+async function grantedRewards(ctx, r) {
+  const dm = await ctx.deliverRewards(r);
+  const said = (p) => {
+    if (p.status === 'team') return `${p.name} – tę część wyda zespół${p.reason ? ` (${p.reason.replace(/\.$/, '')})` : ''}`;
+    if (p.type === 'hammers') return p.again ? `${giveaways.hammersText(p.amount)} – były już wpłacone – drugi raz nie dodane (w portfelu ${p.balance})` : `+${giveaways.hammersText(p.amount)} (w portfelu ${p.balance})`;
+    if (p.type === 'plus') return `${p.name} – kod wysłany w tickecie${dm ? ' i w wiadomości prywatnej' : '; wiadomość prywatna nie doszła (zamknięte DM), więc autor musi zachować kod z ticketu'}`;
+    if (p.status === 'had') return `${p.name} – autor już to miał na tym koncie – nic nie zdublowano`;
+    return `${p.name} – jest teraz na koncie na zawsze`;
+  };
+  return done({
+    wydano: `Na konto Minecraft ${r.nick}: ${r.parts.map(said).join('; ')}. Bot napisał to w tickecie.`,
+    ...(r.team.length && { reszta: 'Część nagrody wyda zespół – został zawołany do ticketu.' }),
+    dalej:
+      'Potwierdź krótko: rzeczy są w Hammer Launcherze i w grze po zalogowaniu tym kontem, młotki wydaje się w Hammer Launcher → Sklep.' +
+      (r.code ? ' Kod Hammer+ launcher pobierze sam po zalogowaniu tym kontem (albo: Hammer+ → „Mam kod” → wklej → Aktywuj). Nie przepisuj kodu.' : ''),
+  });
+}
+
 async function claimPrize(ctx, input) {
   const nick = input.minecraftNick ? String(input.minecraftNick).trim() : '';
   if (nick && !NICK.test(nick)) return fail('Nieprawidłowy nick Minecraft – najwyżej 16 znaków: litery, cyfry i podkreślenie (_). Poproś autora o poprawny nick.');
@@ -219,11 +239,13 @@ async function claimPrize(ctx, input) {
     case 'busy':
       return fail('Ta nagroda jest właśnie wydawana – poczekaj chwilę.');
     case 'need-nick':
+      if (r.gw.rewards) return fail('Nagroda trafia na konto Minecraft – potrzebny jest nick Minecraft (Java Edition), na który bot ma ją wydać. Zapytaj autora o nick (albo o potwierdzenie konta ze strony) i wywołaj narzędzie jeszcze raz.');
       if (giveaways.hammersOf(r.gw)) return fail('Nagrodą są młotki – potrzebny jest nick Minecraft (Java Edition) konta, do którego portfela mają trafić. Zapytaj autora o nick (albo o potwierdzenie konta ze strony) i wywołaj narzędzie jeszcze raz.');
       return fail('Nagrodą jest Hammer+ – potrzebny jest nick Minecraft (Java Edition), na który ma trafić kod. Zapytaj autora o nick i wywołaj narzędzie jeszcze raz.');
     case 'bad-nick':
       return fail(`Nie udało się sprawdzić nicku: ${r.error}`);
     case 'granted': {
+      if (r.parts) return grantedRewards(ctx, r);
       if (r.hammers) return grantedHammers(ctx, r);
       const dm = await ctx.deliverCode(r);
       return done({
