@@ -66,6 +66,8 @@ public final class Config {
     public boolean otherCapes = true;
     /** Show the wings, halos and hats of other players (asked together with their capes). */
     public boolean otherCosmetics = true;
+    /** Show the item skins (sword, pickaxe, bow) of other players; off – their items look as the game draws them. Your own stay. */
+    public boolean otherItemSkins = true;
     /** The launcher's friends in the game (switched on by the player on the friends screen – see Friends). */
     public boolean friends = false;
 
@@ -90,6 +92,8 @@ public final class Config {
     public transient String pet = "";
     /** The trail picked in the launcher ("" = none): worn with Hammer+, or when it is the player's own ("unlocked.trail") – see Cosmetics.own. */
     public transient String trail = "";
+    /** Item skins picked in the launcher, slot → id ("sword" → "sword_fire"): worn with Hammer+ or when owned – see ItemSkins.own. */
+    public transient Map<String, String> itemSkins = Map.of();
     /** The launcher copies screenshots and sends them to the gallery for the game (its "share": true, 1.0.4 on) – see ScreenshotShare. */
     public transient boolean share;
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
@@ -231,6 +235,7 @@ public final class Config {
             halo = "";
             pet = "";
             trail = "";
+            itemSkins = Map.of();
             unlocked = owned;
             readLook(o);
             readOptions(o.get("options"));
@@ -261,6 +266,7 @@ public final class Config {
             halo = style == null ? "" : style;
             pet = id(look.get("pet"));
             trail = id(look.get("trail"));
+            itemSkins = ItemSkins.parse(look);
         }
     }
 
@@ -335,7 +341,14 @@ public final class Config {
     public static final String UNLOCKED_EMOTES = "emotes";
     /** Skies of the Niebo module unlocked with a code: ids exactly as {@link Skies#IDS} ("sky_blackhole" …). */
     public static final String UNLOCKED_SKIES = "skies";
-    public static final List<String> UNLOCK_SLOTS = List.of(UNLOCKED_CAPES, Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, Cosmetics.TRAIL, UNLOCKED_EMOTES, UNLOCKED_SKIES);
+    public static final List<String> UNLOCK_SLOTS = withItemSkins(List.of(UNLOCKED_CAPES, Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, Cosmetics.TRAIL, UNLOCKED_EMOTES, UNLOCKED_SKIES));
+
+    /** … and the slots of the item skins ("sword", "pickaxe", "bow" – see {@link ItemSkins}): ids as in itemskins.json. */
+    private static List<String> withItemSkins(List<String> slots) {
+        List<String> out = new java.util.ArrayList<>(slots);
+        out.addAll(ItemSkins.SLOTS);
+        return List.copyOf(out);
+    }
     /** At most this many ids per slot are read – the rest of a list that long is left out. */
     static final int MAX_UNLOCKED = 256;
 

@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "hammerclient:item/sword_neon"
+  }
+}

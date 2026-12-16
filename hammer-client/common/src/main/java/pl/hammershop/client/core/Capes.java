@@ -88,6 +88,11 @@ public final class Capes {
         return e;
     }
 
+    /** For {@link ItemSkins}: the shop's answer about this player is in (asked for in the background when it is not). */
+    static boolean asked(Config c, String uuid) {
+        return known(c, uuid) != null;
+    }
+
     /** A cape the client can draw: one of the still ones, a moving one, a design ("design/&lt;code&gt;") or an item cape ("item/&lt;key&gt;"). */
     public static boolean known(String id) {
         if (id == null) return false;
@@ -136,7 +141,7 @@ public final class Capes {
     public static void tick() {
         if (++ticks % 40 != 0 || busy || QUEUE.isEmpty()) return;
         Config c = Hammer.config();
-        if (c == null || c.api.isEmpty() || !(c.otherCapes || c.otherCosmetics)) {
+        if (c == null || c.api.isEmpty() || !(c.otherCapes || c.otherCosmetics || c.otherItemSkins)) {
             QUEUE.clear();
             return;
         }
@@ -201,6 +206,7 @@ public final class Capes {
             // a moving cape this version does not know yet (a newer one): its still look-alike from "capes"
             String cape = full && look.cape() != null ? look.cape() : still;
             CACHE.put(id, new Entry(cape, look, now));
+            ItemSkins.accept(id, full ? looks.get(id) : null);
         }
     }
 }

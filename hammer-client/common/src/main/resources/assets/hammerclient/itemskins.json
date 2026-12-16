@@ -1,0 +1,26 @@
+{
+  "sword": [
+    "sword_hammer",
+    "sword_fire",
+    "sword_ice",
+    "sword_neon",
+    "sword_emerald",
+    "sword_cosmic"
+  ],
+  "pickaxe": [
+    "pickaxe_hammer",
+    "pickaxe_fire",
+    "pickaxe_ice",
+    "pickaxe_neon",
+    "pickaxe_emerald",
+    "pickaxe_cosmic"
+  ],
+  "bow": [
+    "bow_hammer",
+    "bow_fire",
+    "bow_ice",
+    "bow_neon",
+    "bow_emerald",
+    "bow_cosmic"
+  ]
+}

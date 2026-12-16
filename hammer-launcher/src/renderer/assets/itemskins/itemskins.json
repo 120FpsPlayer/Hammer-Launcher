@@ -1,0 +1,177 @@
+{
+  "slots": [
+    {
+      "id": "sword",
+      "name": "Miecz",
+      "nameEn": "Sword"
+    },
+    {
+      "id": "pickaxe",
+      "name": "Kilof",
+      "nameEn": "Pickaxe"
+    },
+    {
+      "id": "bow",
+      "name": "Łuk",
+      "nameEn": "Bow"
+    }
+  ],
+  "items": [
+    {
+      "id": "sword_hammer",
+      "slot": "sword",
+      "name": "Hammer",
+      "nameEn": "Hammer",
+      "full": "Miecz Hammer",
+      "fullEn": "Hammer sword"
+    },
+    {
+      "id": "sword_fire",
+      "slot": "sword",
+      "name": "Ognisty",
+      "nameEn": "Fire",
+      "full": "Ognisty miecz",
+      "fullEn": "Fire sword",
+      "frames": 3,
+      "frameMs": 150
+    },
+    {
+      "id": "sword_ice",
+      "slot": "sword",
+      "name": "Lodowy",
+      "nameEn": "Ice",
+      "full": "Lodowy miecz",
+      "fullEn": "Ice sword"
+    },
+    {
+      "id": "sword_neon",
+      "slot": "sword",
+      "name": "Neonowy",
+      "nameEn": "Neon",
+      "full": "Neonowy miecz",
+      "fullEn": "Neon sword"
+    },
+    {
+      "id": "sword_emerald",
+      "slot": "sword",
+      "name": "Szmaragdowy",
+      "nameEn": "Emerald",
+      "full": "Szmaragdowy miecz",
+      "fullEn": "Emerald sword"
+    },
+    {
+      "id": "sword_cosmic",
+      "slot": "sword",
+      "name": "Kosmiczny",
+      "nameEn": "Cosmic",
+      "full": "Kosmiczny miecz",
+      "fullEn": "Cosmic sword",
+      "frames": 3,
+      "frameMs": 400
+    },
+    {
+      "id": "pickaxe_hammer",
+      "slot": "pickaxe",
+      "name": "Hammer",
+      "nameEn": "Hammer",
+      "full": "Kilof Hammer",
+      "fullEn": "Hammer pickaxe"
+    },
+    {
+      "id": "pickaxe_fire",
+      "slot": "pickaxe",
+      "name": "Ognisty",
+      "nameEn": "Fire",
+      "full": "Ognisty kilof",
+      "fullEn": "Fire pickaxe",
+      "frames": 3,
+      "frameMs": 150
+    },
+    {
+      "id": "pickaxe_ice",
+      "slot": "pickaxe",
+      "name": "Lodowy",
+      "nameEn": "Ice",
+      "full": "Lodowy kilof",
+      "fullEn": "Ice pickaxe"
+    },
+    {
+      "id": "pickaxe_neon",
+      "slot": "pickaxe",
+      "name": "Neonowy",
+      "nameEn": "Neon",
+      "full": "Neonowy kilof",
+      "fullEn": "Neon pickaxe"
+    },
+    {
+      "id": "pickaxe_emerald",
+      "slot": "pickaxe",
+      "name": "Szmaragdowy",
+      "nameEn": "Emerald",
+      "full": "Szmaragdowy kilof",
+      "fullEn": "Emerald pickaxe"
+    },
+    {
+      "id": "pickaxe_cosmic",
+      "slot": "pickaxe",
+      "name": "Kosmiczny",
+      "nameEn": "Cosmic",
+      "full": "Kosmiczny kilof",
+      "fullEn": "Cosmic pickaxe",
+      "frames": 3,
+      "frameMs": 400
+    },
+    {
+      "id": "bow_hammer",
+      "slot": "bow",
+      "name": "Hammer",
+      "nameEn": "Hammer",
+      "full": "Łuk Hammer",
+      "fullEn": "Hammer bow"
+    },
+    {
+      "id": "bow_fire",
+      "slot": "bow",
+      "name": "Ognisty",
+      "nameEn": "Fire",
+      "full": "Ognisty łuk",
+      "fullEn": "Fire bow",
+      "frames": 3,
+      "frameMs": 150
+    },
+    {
+      "id": "bow_ice",
+      "slot": "bow",
+      "name": "Lodowy",
+      "nameEn": "Ice",
+      "full": "Lodowy łuk",
+      "fullEn": "Ice bow"
+    },
+    {
+      "id": "bow_neon",
+      "slot": "bow",
+      "name": "Neonowy",
+      "nameEn": "Neon",
+      "full": "Neonowy łuk",
+      "fullEn": "Neon bow"
+    },
+    {
+      "id": "bow_emerald",
+      "slot": "bow",
+      "name": "Szmaragdowy",
+      "nameEn": "Emerald",
+      "full": "Szmaragdowy łuk",
+      "fullEn": "Emerald bow"
+    },
+    {
+      "id": "bow_cosmic",
+      "slot": "bow",
+      "name": "Kosmiczny",
+      "nameEn": "Cosmic",
+      "full": "Kosmiczny łuk",
+      "fullEn": "Cosmic bow",
+      "frames": 3,
+      "frameMs": 400
+    }
+  ]
+}

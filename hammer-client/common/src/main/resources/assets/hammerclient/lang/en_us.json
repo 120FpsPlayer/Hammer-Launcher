@@ -222,6 +222,7 @@
   "hammerclient.settings.hud_scale": "Size of the whole HUD",
   "hammerclient.settings.other_capes": "Show other players' Hammer capes",
   "hammerclient.settings.other_cosmetics": "Show other players' cosmetics (wings, halos, hats, pets)",
+  "hammerclient.settings.other_item_skins": "Other players' item skins (sword, pickaxe, bow)",
   "hammerclient.plus.locked": "This is a Hammer+ option – enter your code in Hammer Launcher",
   "hammerclient.plus.inactive": "Not active – enter your code in Hammer Launcher",
   "hammerclient.plus.active_until": "Active until %s",

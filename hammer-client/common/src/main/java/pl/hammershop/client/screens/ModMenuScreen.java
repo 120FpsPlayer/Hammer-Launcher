@@ -556,6 +556,7 @@ public class ModMenuScreen extends UiScreen {
             y += rowH;
             y = toggleRow(ui, "capes", Hammer.t("settings.other_capes"), cfg.otherCapes, x, y, w, rowH, v -> cfg.otherCapes = v);
             y = toggleRow(ui, "cosmetics", Hammer.t("settings.other_cosmetics"), cfg.otherCosmetics, x, y, w, rowH, v -> cfg.otherCosmetics = v);
+            y = toggleRow(ui, "itemskins", Hammer.t("settings.other_item_skins"), cfg.otherItemSkins, x, y, w, rowH, v -> cfg.otherItemSkins = v);
         }
 
         y = section(d, Hammer.t("settings.profiles"), x, y + 6);

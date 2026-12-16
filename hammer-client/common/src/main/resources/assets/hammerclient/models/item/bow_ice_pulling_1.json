@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "hammerclient:item/bow_ice_pulling_1"
+  }
+}
