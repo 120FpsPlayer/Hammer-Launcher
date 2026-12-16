@@ -562,7 +562,7 @@ test('Discord knows the launcher too: the #launcher channel\'s card and /launche
   assert.match(channel.topic, /Hammer Launcher/);
   // /build posted the banner and the card first – the news and versions from the panel came under them.
   const card = textOf(channel.messageList[1].body);
-  assert.match(card, /Hammer Launcher[\s\S]*wersja beta[\s\S]*FPS boost jednym kliknięciem[\s\S]*Hammer\+/);
+  assert.match(card, /Hammer Launcher[\s\S]*za darmo[\s\S]*FPS boost jednym kliknięciem[\s\S]*Hammer\+/);
   assert.doesNotMatch(card, /Aktualna wersja/, 'the channel card does not go stale with every version');
   assert.match(channelText('information'), /Hammer Launcher: pobieranie i nowe wersje/);
 

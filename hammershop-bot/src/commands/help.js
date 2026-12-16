@@ -5,7 +5,7 @@ const config = require('../lib/config');
 const invites = require('../features/invites');
 const { COLORS } = require('../lib/theme');
 const { embed, reply, isStaff, isAdmin, truncate } = require('../lib/utils');
-const { isMod, isShopManager } = require('../lib/permissions');
+const { isMod, isShopManager, isLeader } = require('../lib/permissions');
 const { MAP, slash } = require('../lib/commandsPl');
 const db = require('../lib/db');
 
@@ -27,6 +27,7 @@ function launcherHelp(interaction, cmd) {
         `${cmd('ticket info', 'ticket close')} – w Twoim tickecie`,
         '🔔 **Wezwij pomoc** – przycisk w Twoim tickecie, gdy czekasz już dłuższą chwilę',
         `🐛 Błąd w launcherze? Jak go zgłosić: ${channel('bugs', 'zgłoś-błąd')} · 💡 pomysły: ${channel('suggestions', 'propozycje')}`,
+        `⭐ Hammer+ i młotki 🔨 – co dają i jak je zdobyć: ${channel('plus', 'hammer-plus')}`,
       ]
         .filter(Boolean)
         .join('\n'),
@@ -56,7 +57,12 @@ function launcherHelp(interaction, cmd) {
   if (isMod(member)) {
     e.addFields({
       name: '🎉 Społeczność i bezpieczeństwo',
-      value: [`${cmd('giveaway start', 'giveaway end', 'giveaway reroll', 'giveaway list')} · ${cmd('announce')} – ogłoszenie z banerem i pingiem`, `${cmd('lockdown', 'unlock')} – blokada serwera podczas raidu`].join('\n'),
+      // Giveaways on the launcher server are run by 👑 CEO and 🔱 Co-CEO only (permissions.isLeader) – nobody else sees them here.
+      value: [
+        ...(isLeader(member) ? [`${cmd('giveaway start', 'giveaway end', 'giveaway reroll', 'giveaway list')} – giveawaye z młotkami i Hammer+ (tylko 👑 CEO i 🔱 Co-CEO)`] : []),
+        `${cmd('announce')} – ogłoszenie z banerem i pingiem`,
+        `${cmd('lockdown', 'unlock')} – blokada serwera podczas raidu`,
+      ].join('\n'),
     });
   }
   if (isAdmin(member)) {

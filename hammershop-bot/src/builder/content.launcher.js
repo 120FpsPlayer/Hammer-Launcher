@@ -28,9 +28,16 @@ function welcome(x) {
       'Każdego nowego członka witamy właśnie tutaj. 🧡',
     x.icon,
   );
-  c.addActionRowComponents(buttons(x.link('launcher', 'Pobierz launcher', 'download'), x.link('tickets', 'Pomoc', 'ticket'), x.link('plus', 'Hammer+', 'star')));
+  c.addActionRowComponents(buttons(x.link('launcher', 'Pobierz launcher', 'download'), x.link('tickets', 'Pomoc', 'ticket'), x.link('plus', 'Hammer+ i Sklep', 'star')));
   return card(c);
 }
+
+/**
+ * „Zaproś znajomego” in one sentence – the same reward wherever Discord names it (#hammer-plus, the FAQ, #pobierz):
+ * a day of Hammer+ per friend, or młotki for a player whose Hammer+ is forever (src/features/referrals.js).
+ */
+const REFERRAL =
+  '+1 dzień Hammer+ za każdego znajomego, który z Twojego linku pobierze launcher i się w nim zaloguje – a gdy masz już Hammer+ **na zawsze**, zamiast dnia dostajesz **+10 młotków** 🔨 za każdego takiego znajomego';
 
 function information(x, build) {
   const about = container(COLORS.brand);
@@ -39,16 +46,17 @@ function information(x, build) {
   about.addTextDisplayComponents(
     text(
       `### ${x.E('sparkles')} Co potrafi launcher?\n` +
-        `> ${x.E('folder')} **Wszystko w jednym miejscu** – instancje, światy, serwery, skórki i zrzuty ekranu\n` +
-        `> ${x.E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer\n` +
+        `> ${x.E('folder')} **Wszystko w jednym miejscu** – instancje, światy, serwery, skórki i zrzuty ekranu; instancje przeniesiesz z CurseForge, Prism i MultiMC\n` +
+        `> ${x.E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer, **Test FPS** i **Tryb laptopa** na baterii\n` +
         `> ${x.E('box')} **Ponad tysiąc modów** – mody, paczki, tekstury i shadery z Modrinth\n` +
-        `> ${x.E('sparkles')} **Hammer Client w grze** – własne menu, edytor HUD, waypointy i zoom\n` +
-        `> ${x.E('group')} **Znajomi i wspólna gra** – widać, kto gra, a do jego świata dołączasz jednym kliknięciem, bez serwera\n` +
-        `> ${x.E('refresh')} **Aktualizuje się sam** – nowe wersje ogłaszamy na ${x.ch('updates')}\n` +
-        '-# Wersja beta · za darmo · Windows 10 i 11 · potrzebny oryginalny Minecraft: Java Edition',
+        `> ${x.E('sparkles')} **Hammer Client w grze** – blisko 100 darmowych modułów, własne niebo i świat, tryb foto, emotki i edytor HUD\n` +
+        `> ${x.E('group')} **Znajomi i wspólna gra** – widać, kto gra, dołączasz jednym kliknięciem, a swój świat otwierasz znajomym bez serwera\n` +
+        `> ${x.E('mlotek')} **Sklep z młotkami** – peleryny, skrzydła, zwierzaki, emotki i nieba kupujesz po jednej rzeczy, na zawsze\n` +
+        `> ${x.E('refresh')} **Aktualizuje się sam** – o nowej wersji powie Ci sam launcher, a listę zmian znajdziesz na ${x.ch('updates')}\n` +
+        '-# Za darmo · Windows 10 i 11 · potrzebny oryginalny Minecraft: Java Edition',
     ),
   );
-  const aboutButtons = [x.link('launcher', 'Pobierz launcher', 'download'), x.link('plus', 'Hammer+', 'star')];
+  const aboutButtons = [x.link('launcher', 'Pobierz launcher', 'download'), x.link('plus', 'Hammer+ i Sklep', 'star')];
   if (build?.invite) aboutButtons.push(linkBtn(build.invite, 'Zaproś znajomych', ce(x.guild, 'share')));
   about.addActionRowComponents(buttons(...aboutButtons));
 
@@ -58,16 +66,16 @@ function information(x, build) {
   guide.addTextDisplayComponents(
     text(
       `### ${x.E('home')} Zacznij tutaj\n` +
-        `> ${x.ch('rules')} – zasady serwera i launchera\n> ${x.ch('announcements')} – oficjalne ogłoszenia\n> ${x.ch('roles')} – role i powiadomienia\n` +
+        `> ${x.ch('rules')} – zasady serwera i launchera\n> ${x.ch('announcements')} – oficjalne ogłoszenia\n> ${x.ch('roles')} – role i powiadomienia (wybierzesz je też na priv, zaraz po weryfikacji)\n` +
         `### ${x.E('rocket')} Launcher\n` +
-        `> ${x.ch('launcher')} – pobierz launcher\n> ${x.ch('updates')} – nowe wersje i lista zmian\n> ${x.ch('news')} – aktualności, które widać też w launcherze\n` +
-        `> ${x.ch('plus')} – Hammer+: co daje i jak go zdobyć\n> ${x.ch('faq')} – szybkie odpowiedzi\n` +
+        `> ${x.ch('launcher')} – pobierz launcher i poznaj Hammer Client\n> ${x.ch('updates')} – nowe wersje i lista zmian\n> ${x.ch('news')} – aktualności, które widać też w launcherze\n` +
+        `> ${x.ch('plus')} – Hammer+, Sklep i młotki 🔨: co dają i jak je zdobyć\n> ${x.ch('faq')} – szybkie odpowiedzi\n` +
         (x.url('status') ? `> ${x.ch('status')} – czy logowanie i pobieranie teraz działają\n` : '') +
         `### ${x.E('cart')} HammerShop\n> ${x.ch('hammershop')} – HammerShop, nasz współtwórca\n` +
         (x.url('partnerships') ? `### ${x.E('group')} Partnerstwa\n> ${x.ch('partnerships')} – nasi partnerzy i jak zostać jednym z nich\n` : '') +
         (x.url('streamers') ? `### 🎥 Streamerzy\n> ${x.ch('streamers')} – nasi streamerzy i jak zostać jednym z nich\n` : '') +
         `### ${x.E('ticket')} Pomoc\n` +
-        `> ${x.ch('tickets')} – otwórz ticket\n> ${x.ch('bugs')} – jak zgłosić błąd\n> ${x.ch('suggestions')} – Twoje pomysły na nowe funkcje\n` +
+        `> ${x.ch('tickets')} – otwórz ticket (zrzuty ekranu i linki wyślesz w nim bez problemu)\n> ${x.ch('bugs')} – jak zgłosić błąd\n> ${x.ch('suggestions')} – Twoje pomysły na nowe funkcje\n` +
         `### ${x.E('chat')} Społeczność\n` +
         `> ${x.ch('chat')} · ${x.ch('servers')} · ${x.ch('giveaways')} · ${x.ch('leaderboard')}`,
     ),
@@ -77,21 +85,25 @@ function information(x, build) {
   team.addTextDisplayComponents(
     text(
       `# ${x.E('shield')} Nasz zespół\nLudzie, dzięki którym **${x.brand}** działa.\n` +
-        `> ${x.role('founder')} · ${x.role('coowner')}\n> ${x.role('developer')} – tworzy launcher i Hammer Client\n` +
+        `> ${x.role('founder')} · ${x.role('coowner')} – prowadzą projekt i giveawaye\n> ${x.role('developer')} – tworzy launcher i Hammer Client\n` +
         `> ${x.role('support')} – odpowiada na tickety i pytania\n> ${x.role('tester')} – testuje nowe wersje przed wydaniem`,
     ),
   );
   team.addSeparatorComponents(divider());
   team.addTextDisplayComponents(
-    text(`-# ${x.E('warning')} Nasz zespół **nigdy** nie prosi o hasło, kod z e-maila ani dane karty i nie wysyła „launchera” w wiadomości prywatnej. Nie wiesz, czy ktoś jest z zespołu? Sprawdź jego role.`),
+    text(
+      `-# ${x.E('warning')} Nasz zespół **nigdy** nie prosi o hasło, kod z e-maila ani dane karty, nie wysyła „launchera” w wiadomości prywatnej i nie sprzedaje Hammer+ ani młotków na priv – kupujesz je tylko w launcherze. Nie wiesz, czy ktoś jest z zespołu? Sprawdź jego role.`,
+    ),
   );
 
   const contact = container(COLORS.brand);
   contact.addTextDisplayComponents(
     text(
-      `# ${x.E('mail')} Kontakt\nNajszybciej skontaktujesz się z nami przez ticket na ${x.ch('tickets')} – prywatny kanał z naszym zespołem.\n` +
+      `# ${x.E('mail')} Kontakt\nNajszybciej skontaktujesz się z nami przez ticket na ${x.ch('tickets')} – prywatny kanał z naszym zespołem. Zrzuty ekranu, linki i zaproszenia wyślesz w nim bez problemu.\n` +
         `> ${x.E('question')} **Launcher nie działa?** → ticket **Pomoc z launcherem**\n> ${x.E('warning')} **Znalazłeś błąd?** → ticket **Zgłoś błąd** (jak: ${x.ch('bugs')})\n` +
-        `> ${x.E('star')} **Pytanie o Hammer+?** → ticket **Hammer+ i płatności**\n` +
+        `> ${x.E('star')} **Pytanie o Hammer+, młotki albo płatność?** → ticket **Hammer+ i płatności**\n` +
+        `> ${x.E('gift')} **Wygrałeś giveaway?** → przycisk **Odbierz nagrodę** pod wynikami albo ticket **Odbierz nagrodę**\n` +
+        `> ${x.E('group')} **Masz serwer albo streamujesz?** → ticket **Partnerstwo**\n` +
         (config.contact?.email ? `> ${x.E('mail')} **Wolisz e-mail?** → **${config.contact.email}**${site() ? ' albo formularz na naszej stronie' : ''}\n` : '') +
         `-# ${config.shop.supportHours ? `Godziny pracy: ${config.shop.supportHours}` : ''}`,
     ),
@@ -118,7 +130,8 @@ function information(x, build) {
   return [{ banner: 'discord' }, card(about), { banner: 'channels' }, card(guide), { banner: 'staff' }, card(team), { banner: 'contact' }, card(contact), { banner: 'join-us' }, card(hiring)];
 }
 
-function announcements(x) {
+/** The opening announcement – dated with the day the server was built, so a later redraw keeps its date. */
+function announcements(x, build) {
   const c = container(COLORS.brand);
   header(
     c,
@@ -127,7 +140,7 @@ function announcements(x) {
       `> ${x.E('bell')} Odbierz role z powiadomieniami na ${x.ch('roles')}, żeby nie przegapić żadnej nowości`,
     x.icon,
   );
-  c.addTextDisplayComponents(text(`-# Zespół ${x.brand} · ${ts(Date.now(), 'D')}`));
+  c.addTextDisplayComponents(text(`-# Zespół ${x.brand} · ${ts(build?.at ?? Date.now(), 'D')}`));
   return card(c);
 }
 
@@ -135,8 +148,9 @@ function updates(x) {
   const c = container(COLORS.brand);
   c.addTextDisplayComponents(
     text(
-      `# ${x.E('rocket')} Aktualizacje\nTutaj ogłaszamy **każdą nową wersję** ${x.brand} razem z listą zmian.\n` +
+      `# ${x.E('rocket')} Aktualizacje\nTutaj ogłaszamy **każdą nową wersję** ${x.brand} i Hammer Client razem z listą zmian.\n` +
         `> ${x.E('refresh')} Zainstalowany launcher aktualizuje się sam – niczego nie musisz pobierać ponownie\n` +
+        `> ${x.E('bell')} O nowej wersji powie Ci sam launcher – powiadomieniem w rogu ekranu, a w grze Hammer Client napisze o niej na czacie\n` +
         `> ${x.E('download')} Pierwsza instalacja: ${x.ch('launcher')}\n` +
         `-# Chcesz ping przy każdej wersji? Odbierz rolę ${x.role('pingUpdates', 'Aktualizacje')} na ${x.ch('roles')}.`,
     ),
@@ -148,69 +162,128 @@ function news(x) {
   const c = container(COLORS.brand);
   c.addTextDisplayComponents(
     text(
-      `# ${x.E('bell')} Aktualności\nWiadomości od zespołu – **te same, które widzisz na ekranie głównym launchera**: wydarzenia, zmiany, zapowiedzi.\n` +
+      `# ${x.E('bell')} Aktualności\nWiadomości od zespołu – **te same, które widzisz na ekranie głównym launchera**: wydarzenia, konkursy, zmiany, zapowiedzi.\n` +
         `-# Nowe wersje launchera znajdziesz na ${x.ch('updates')}, a ważne ogłoszenia serwera na ${x.ch('announcements')}.`,
     ),
   );
   return card(c);
 }
 
+/**
+ * #hammer-plus: Hammer+ and the launcher's Sklep with młotki – two cards. What Hammer+ includes and where it is bought
+ * follow the launcher's Sklep („Hammer+ i młotki”); nothing here names a price, the Sklep shows those.
+ */
 function plus(x) {
   const c = container(COLORS.brand);
   header(
     c,
-    `# ${x.E('star')} Hammer+\nDodatek dla tych, którzy chcą **więcej wyglądu i wygody**. Nie daje żadnej przewagi w grze – a wszystko, co w launcherze jest darmowe, zostaje darmowe.`,
+    `# ${x.E('star')} Hammer+\nDodatek dla tych, którzy chcą **więcej wyglądu i wygody**. Nie daje żadnej przewagi w grze – a wszystko, co w launcherze i Hammer Client jest darmowe, zostaje darmowe.`,
     x.icon,
   );
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
-      `### ${x.E('sparkles')} Co dostajesz\n` +
-        // The same perks as the website's Hammer+ page (web/pages/hammer-plus.html).
-        `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła\n> ${x.E('camera')} Własne tło menu w grze\n` +
-        `> ${x.E('crown')} Ruchome peleryny (np. płomień, iskry, fale) i dodatki na postać: skrzydła, aureola i czapki – widzą je gracze z Hammer Client\n` +
-        `> ${x.E('sparkles')} Zwierzak u boku – Lisek, Smoczek, Duszek, Pszczółka, Młotek\n> ${x.E('star')} Emotki w grze – 21 z Hammer+ (taniec, floss, robot, gitara i więcej), widoczne dla innych z Hammer Client\n` +
-        `> ${x.E('star')} Znaczek Hammer+ (młotek z plusem) przed nickiem na liście graczy (Tab)\n> ${x.E('diamond')} Ranga **💎 Hammer+** na naszym Discordzie – bot daje ją sam po zakupie albo po wklejeniu kodu w launcherze (z włączoną aplikacją Discord), na czas działania kodu\n` +
-        `> ${x.E('folder')} Kopie światów: launcher robi je sam, a wczorajszą wersję przywracasz jednym kliknięciem\n> ${x.E('cloud')} Chmura: ustawienia launchera na każdym komputerze\n> ${x.E('person')} Biblioteka na 200 skórek i zestawy skórek`,
+      `### ${x.E('sparkles')} Co dostajesz od razu\n` +
+        `> ${x.E('crown')} **4 oryginalne peleryny** – Złota, Królewska, Mróz i Karmazyn\n` +
+        `> ${x.E('sparkles')} **Po 4 pierwsze rzeczy z każdego rodzaju** – skrzydła, aureole, czapki, zwierzaki, smugi, emotki, nieba i skórki przedmiotów\n` +
+        `> ${x.E('mlotek')} **Wszystko inne w Sklepie 50% taniej** – i **10 młotków codziennie** za darmo, do odebrania w Sklepie\n` +
+        `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła, własne tło menu w grze i **Kreator peleryny**\n` +
+        `> ${x.E('star')} Znaczek Hammer+ (młotek z plusem) przed nickiem na liście graczy (Tab)\n` +
+        `> ${x.E('diamond')} Ranga **💎 Hammer+** na naszym Discordzie – bot daje ją sam, dopóki Twój Hammer+ działa (wystarczy launcher z włączoną aplikacją Discord)\n` +
+        `> ${x.E('folder')} Kopie światów: launcher robi je sam, a wczorajszą wersję przywracasz jednym kliknięciem\n` +
+        `> ${x.E('cloud')} Chmura: ustawienia launchera na każdym komputerze · ${x.E('person')} biblioteka na 200 skórek i zestawy skórek`,
     ),
   );
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
       `### ${x.E('card')} Jak go zdobyć\n` +
-        `> **1.** Wejdź na stronę launchera i wybierz plan Hammer+${site() ? '' : ' (adres podamy w ogłoszeniach)'}\n` +
-        '> **2.** Zaloguj się przez Discorda i wpisz swój **nick w Minecraft**\n' +
-        '> **3.** Zapłać online przez Stripe (np. kartą, Apple Pay albo Google Pay) – kod pojawi się od razu na stronie i w wiadomości prywatnej od bota\n' +
-        '> **4.** W launcherze: **Hammer+ → „Mam kod”** → wklej kod\n' +
-        `> ${x.E('gift')} **Zaproś znajomego** – +1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się w nim zaloguje (link masz na stronie launchera)\n` +
-        `-# Kod działa na koncie Minecraft, dla którego go kupisz. Coś poszło nie tak? Ticket **Hammer+ i płatności** na ${x.ch('tickets')}.`,
+        `> **1.** Pobierz launcher (${x.ch('launcher')}) i zaloguj się w nim swoim kontem Minecraft\n` +
+        '> **2.** Otwórz **Sklep → „Hammer+ i młotki”** i wybierz Hammer+ na czas albo **subskrypcję co miesiąc** – także w zestawie z młotkami\n' +
+        '> **3.** Zapłać online przez Stripe (np. kartą, Apple Pay albo Google Pay) – Hammer+ działa od razu na koncie Minecraft, na którym jesteś zalogowany w launcherze\n' +
+        `> ${x.E('refresh')} **Subskrypcję anulujesz w każdej chwili** – w launcherze, jednym kliknięciem\n` +
+        `> ${x.E('key')} **Masz kod?** Z giveawayu, konkursu albo od nas – wpisz go w launcherze w **„Mam kod”**\n` +
+        `> ${x.E('gift')} **Zaproś znajomego** – ${REFERRAL}\n` +
+        `-# Hammer+ działa na koncie Minecraft, dla którego go kupisz. Coś poszło nie tak? Ticket **Hammer+ i płatności** na ${x.ch('tickets')}.`,
     ),
   );
-  c.addActionRowComponents(buttons(site() ? linkBtn(`${site()}/hammer-plus`, 'Kup Hammer+', ce(x.guild, 'star')) : null, open(x, 'plus', 'Pomoc z Hammer+', 'ticket')));
+  c.addActionRowComponents(buttons(site() ? linkBtn(site(), 'Pobierz launcher', ce(x.guild, 'download')) : x.link('launcher', 'Pobierz launcher', 'download'), open(x, 'plus', 'Pomoc z Hammer+', 'ticket')));
   return card(c);
 }
 
+function shop(x) {
+  const c = container(COLORS.brand);
+  header(
+    c,
+    `# ${x.E('mlotek')} Sklep i młotki\nSklep jest w launcherze – zakładka **Sklep**. Płacisz w nim **młotkami** 🔨, naszą walutą, i kupujesz wygląd **po jednej rzeczy, na zawsze**. Sam wygląd, żadnej przewagi w grze.`,
+    x.icon,
+  );
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(
+    text(
+      `### ${x.E('cart')} Co kupisz\n` +
+        `> ${x.E('crown')} Peleryny (też ruchome), skrzydła, aureole, czapki i zwierzaki\n` +
+        `> ${x.E('sparkles')} Smugi za postacią, emotki (też **w duecie**), nieba do Hammer Client i skórki miecza, kilofa i łuku\n` +
+        `> ${x.E('diamond')} **Tylko w Sklepie** – peleryny z obrazka, skórki i limitowane sztuki z numerem\n` +
+        `> ${x.E('check')} Kupiona rzecz zostaje na Twoim koncie Minecraft na zawsze i działa bez Hammer+ – widzą ją gracze z Hammer Client\n` +
+        `### ${x.E('mlotek')} Skąd wziąć młotki\n` +
+        `> ${x.E('card')} **Paczki młotków** – w **Sklepie → „Hammer+ i młotki”**, płatność online przez Stripe; cenę widzisz przed zapłatą\n` +
+        `> ${x.E('star')} **Z Hammer+** – 10 młotków codziennie za darmo, a wszystko w Sklepie 50% taniej\n` +
+        `> ${x.E('clock')} **Okazja dnia** – co dzień jedna rzecz jest tańsza\n` +
+        `> ${x.E('target')} **Kod twórcy albo promocyjny** – wpisz go przy zakupie paczki: zapłacisz mniej, a młotków dostaniesz tyle samo\n` +
+        `> ${x.E('gift')} **Giveawaye** na ${x.ch('giveaways')} – młotki, Hammer+ i rzeczy ze Sklepu\n` +
+        '-# Młotki i zakupy są przypisane do konta Minecraft – masz je na każdym komputerze. Młotków nie da się wymienić na pieniądze ani przenieść na inne konto.',
+    ),
+  );
+  return card(c);
+}
+
+/**
+ * #faq – two cards (Discord takes 4000 characters of text per message): the launcher and the game, then Hammer+, the
+ * Sklep and help.
+ */
 function faq(x) {
   const qa = [
     ['Skąd pobrać launcher?', `Tylko z naszej strony – przycisk jest na ${x.ch('launcher')}. Zaloguj się przez Discorda, a pobieranie ruszy samo. Nie uruchamiaj „launchera”, którego ktoś wysłał Ci prywatnie.`],
-    ['Windows ostrzega przy instalacji. Czy to bezpieczne?', 'Tak. W wersji beta instalator nie ma jeszcze płatnego certyfikatu wydawcy, dlatego SmartScreen pokazuje okno „System Windows ochronił ten komputer”. Kliknij **Więcej informacji → Uruchom mimo to**.'],
-    ['Przeglądarka albo Defender blokuje pobieranie', 'To fałszywy alarm – Windows nie zna jeszcze nowego instalatora. Przeglądarka: przy pliku **⋯ → Zachowaj → Pokaż więcej → Zachowaj mimo to**. Defender: **Zabezpieczenia Windows → Ochrona przed wirusami i zagrożeniami → Historia ochrony** → instalator Hammer Launchera → **Akcje → Zezwól**.'],
+    ['Windows ostrzega przy instalacji. Czy to bezpieczne?', 'Tak. Instalator nie ma jeszcze płatnego certyfikatu wydawcy, dlatego SmartScreen pokazuje okno „System Windows ochronił ten komputer”. Kliknij **Więcej informacji → Uruchom mimo to**.'],
+    [
+      'Przeglądarka albo Defender blokuje pobieranie',
+      'To fałszywy alarm – Windows nie zna jeszcze nowego instalatora. Przeglądarka: przy pliku **⋯ → Zachowaj → Pokaż więcej → Zachowaj mimo to**. Defender: **Zabezpieczenia Windows → Ochrona przed wirusami i zagrożeniami → Historia ochrony** → wpis z Hammer Launcherem → **Akcje → Zezwól**. ' +
+        'Defender usunął już zainstalowany launcher? Zezwól na niego tak samo, dodaj wykluczenia folderów `%LOCALAPPDATA%\\Programs\\Hammer Launcher` i `%APPDATA%\\.hammer-launcher` i zainstaluj go jeszcze raz.',
+    ],
     ['Czy potrzebuję oryginalnego Minecrafta?', 'Tak – Minecraft: Java Edition na koncie Microsoft. Logujesz się oficjalną stroną Microsoftu w oknie launchera. Kont nieoryginalnych nie obsługujemy.'],
-    ['Jak działają aktualizacje?', `Launcher sam pobiera nową wersję w tle i instaluje ją, gdy go zamkniesz. O każdej wersji piszemy na ${x.ch('updates')}.`],
+    ['Jak działają aktualizacje?', `Launcher sam pobiera nową wersję w tle i instaluje ją, gdy go zamkniesz – o nowej wersji powie Ci powiadomieniem w rogu ekranu. Listę zmian publikujemy na ${x.ch('updates')}.`],
     ['Gra nie startuje albo się wysypuje', `Otwórz w launcherze **Konsola → Wyślij logi** i wyślij nam link w tickecie **Pomoc z launcherem** na ${x.ch('tickets')}. Podaj wersję Minecrafta i listę modów.`],
-    ['Jak zwiększyć FPS?', 'Zakładka **Optymalizacja** → **Zoptymalizuj wszystko**. Launcher dobierze pamięć, ustawienia Javy i mody wydajnościowe. Wynik sprawdzisz **Testem FPS**.'],
-    ['Co daje Hammer+ i jak go aktywować?', `Wygląd i wygodę – bez przewagi w grze. Wszystko opisaliśmy na ${x.ch('plus')}. Kod wpisujesz w launcherze: **Hammer+ → „Mam kod”**.`],
-    ['Jak dostać Hammer+ za darmo?', 'Zaproś znajomych: na stronie launchera (strona **Polecaj**) masz swój link. Za każdego znajomego, który pobierze z niego launcher i zaloguje się w nim swoim kontem Minecraft, dostajesz **+1 dzień Hammer+**. Dni się sumują – 10 znajomych to 10 dni.'],
+    [
+      'Jak zwiększyć FPS?',
+      'Zakładka **Optymalizacja** → **Zoptymalizuj wszystko**. Launcher dobierze pamięć, ustawienia Javy i mody wydajnościowe, a wynik sprawdzisz **Testem FPS**. Na laptopie włącz **Tryb laptopa**: na baterii gra dostaje lżejszą grafikę (**Lekki**, **Oszczędny** albo **Maks. bateria**), a na zasilaczu wracają Twoje ustawienia.',
+    ],
+    ['Jak zagrać ze znajomym bez serwera?', 'Kliknij **Graj ze znajomymi** obok przycisku GRAJ – launcher otworzy Twój świat i da Ci link zaproszenia dla znajomych. W zakładce **Znajomi** widać, kto teraz gra, a do jego gry dołączasz jednym kliknięciem.'],
+    ['Mam instancje w innym launcherze', '**Instancje → Z innego launchera** – CurseForge, Prism Launcher albo MultiMC. Mody, ustawienia, światy i serwery przejdą razem z instancją. Każdą instancję odpalisz też **skrótem na pulpicie** (menu instancji).'],
+    [
+      'Co to jest Hammer Client?',
+      `Nasz mod w grze – launcher sam dodaje go do instancji Fabric i Quilt. **Prawy Shift** otwiera panel z blisko 100 darmowymi modułami, a zakładka **Świat** zmienia niebo, chmury, mgłę i pogodę – tylko u Ciebie. To nie jest klient z cheatami. Więcej na ${x.ch('launcher')}.`,
+    ],
+  ];
+  const plusQa = [
+    ['Co daje Hammer+?', `Wygląd i wygodę – bez przewagi w grze: 4 oryginalne peleryny i po 4 pierwsze rzeczy z każdego rodzaju od razu, wszystko inne w Sklepie 50% taniej i 10 młotków dziennie. Wszystko opisaliśmy na ${x.ch('plus')}.`],
+    ['Jak kupić Hammer+ albo młotki?', 'W launcherze: **Sklep → „Hammer+ i młotki”**. Hammer+ kupisz na czas albo jako **subskrypcję co miesiąc** (także w zestawie z młotkami) – anulujesz ją w każdej chwili w launcherze. Płacisz online przez Stripe, a cenę widzisz przed zapłatą.'],
+    ['Czym są młotki 🔨?', 'Walutą Sklepu w launcherze. Kupujesz za nie peleryny, skrzydła, aureole, czapki, zwierzaki, smugi, emotki, nieba i skórki przedmiotów – po jednej rzeczy, na zawsze, także bez Hammer+. Młotki i zakupy są przypisane do konta Minecraft.'],
+    ['Mam kod – gdzie go wpisać?', 'W launcherze, w **„Mam kod”** – kod z giveawayu, konkursu albo od nas. Działa na koncie Minecraft, dla którego go wystawiono, więc to konto musi być wybrane w launcherze.'],
+    ['Jak dostać Hammer+ albo młotki za darmo?', `Zaproś znajomych: na stronie launchera (strona **Polecaj**) masz swój link – ${REFERRAL}. Klikaj też **Dołącz** pod giveawayami na ${x.ch('giveaways')}.`],
     ['Mam pomysł na nową funkcję', `Super – napisz go na ${x.ch('suggestions')}. Czytamy wszystkie.`],
     require('../tickets/typestate').isOff(x.guild.id, config.getType('apply'))
       ? ['Czy mogę dołączyć do zespołu?', `Teraz nie prowadzimy rekrutacji. Gdy ruszy, ogłosimy to na ${x.ch('announcements')}.`]
       : ['Czy mogę dołączyć do zespołu?', `Jasne – otwórz ticket **Rekrutacja** na ${x.ch('tickets')}.`],
   ];
+  const list = (pairs) => pairs.map(([q, a]) => `**${x.E('arrow_right')} ${q}**\n> ${a}`).join('\n\n');
   const c = container(COLORS.brand);
   header(c, `# ${x.E('question')} Najczęściej zadawane pytania\nNie ma tu Twojego pytania? Otwórz ticket na ${x.ch('tickets')}.`, x.icon);
   c.addSeparatorComponents(divider());
-  c.addTextDisplayComponents(text(qa.map(([q, a]) => `**${x.E('arrow_right')} ${q}**\n> ${a}`).join('\n\n')));
-  return card(c);
+  c.addTextDisplayComponents(text(`### ${x.E('rocket')} Launcher i gra\n${list(qa)}`));
+  const more = container(COLORS.brand);
+  more.addTextDisplayComponents(text(`### ${x.E('star')} Hammer+, Sklep i młotki\n${list(plusQa)}`));
+  return [card(c), card(more)];
 }
 
 /**
@@ -297,7 +370,7 @@ function status(x) {
 
 function bugs(x) {
   const c = container(COLORS.brand);
-  header(c, `# ${x.E('warning')} Zgłoś błąd\nLauncher jest w wersji beta – każde dobre zgłoszenie to szybsza poprawka. Dziękujemy, że pomagasz! 🧡`, x.icon);
+  header(c, `# ${x.E('warning')} Zgłoś błąd\nLauncher i Hammer Client ciągle dopracowujemy – każde dobre zgłoszenie to szybsza poprawka. Dziękujemy, że pomagasz! 🧡`, x.icon);
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
@@ -307,7 +380,7 @@ function bugs(x) {
         '> **1.** Wersja launchera (lewy dolny róg okna) oraz wersja Minecrafta i loader instancji\n' +
         '> **2.** Co robisz **krok po kroku** i co się wtedy dzieje\n' +
         '> **3.** Log: w launcherze **Konsola → Wyślij logi** – wklej link, który dostaniesz\n' +
-        '> **4.** Zrzut ekranu, jeśli coś źle wygląda\n' +
+        '> **4.** Zrzut ekranu albo nagranie, jeśli coś źle wygląda – w tickecie wyślesz je bez problemu\n' +
         `-# Lukę w bezpieczeństwie zgłoś **tylko** ticketem – nigdy publicznie. Pomysły na nowe funkcje: ${x.ch('suggestions')}.`,
     ),
   );
@@ -331,9 +404,11 @@ function giveaways(x) {
   const c = container(COLORS.brand);
   c.addTextDisplayComponents(
     text(
-      `# ${x.E('gift')} Giveawaye\nRegularnie rozdajemy tutaj Hammer+ i inne nagrody.\n` +
-        '> 🎉 Kliknij **Dołącz** pod giveawayem, żeby wziąć udział\n> 🏆 Zwycięzcy są losowani automatycznie, gdy skończy się czas\n' +
-        '> 🎁 Zwycięzcy odbierają nagrodę przez ticket **Odbierz nagrodę** w ciągu 48 godzin\n' +
+      `# ${x.E('gift')} Giveawaye\nRegularnie rozdajemy tutaj nagrody: **młotki** ${x.E('mlotek')}, **Hammer+**, rzeczy ze Sklepu i kody.\n` +
+        '> 🎉 Kliknij **Dołącz** pod giveawayem, żeby wziąć udział\n> 🏆 Zwycięzców bot losuje sam, gdy skończy się czas\n' +
+        '> 🎁 Wygrałeś? Kliknij **Odbierz nagrodę** pod wynikami (albo otwórz ticket **Odbierz nagrodę**) i podaj swój nick Minecraft – bot sam przekaże nagrodę na to konto. Masz na to **48 godzin**\n' +
+        '> 🔑 Kod z nagrody wpisujesz w launcherze w **„Mam kod”**\n' +
+        `> 🛡️ Giveawaye prowadzą tylko ${x.role('founder', '👑 CEO')} i ${x.role('coowner', '🔱 Co-CEO')} – nikt nie rozdaje naszych nagród na priv\n` +
         `-# Chcesz ping przy każdym giveawayu? Odbierz rolę ${x.role('pingGiveaways', 'Giveawaye')} na ${x.ch('roles')}.`,
     ),
   );
@@ -381,6 +456,7 @@ function hammershop(x) {
       `### ${x.E('info')} Kto za co odpowiada\n` +
         `> ${x.E('logo')} **${x.brand}**, Hammer Client i Hammer+ – pomagamy tutaj, na ${x.ch('tickets')}\n` +
         `> ${x.E('cart')} **Zakupy w ${name}** – obsługuje zespół ${name}, u siebie\n` +
+        `> ${x.E('mlotek')} **Hammer+ i młotki** kupujesz w **Sklepie w launcherze** – nie w ${name}\n` +
         `-# W launcherze masz skrót do ${name} na ekranie **Graj**.`,
     ),
   );
@@ -408,7 +484,9 @@ function partnerships(x) {
         `> **1.** Napisz do nas – ${site() && config.contact?.email ? 'przez formularz kontaktowy na stronie (temat **Współpraca**) albo ' : ''}ticketem **🤝 Partnerstwo** na ${x.ch('tickets')}\n` +
         '> **2.** Opowiedz o swoim serwerze: link do Discorda albo adres serwera Minecraft i ilu macie graczy\n' +
         `> **3.** Odpiszemy – a gdy się dogadamy, Twój serwer pojawi się tutaj i w launcherze, a Ty dostaniesz rangę ${x.role('partner', '🤝 Partner')}\n` +
-        `> 🎥 **Streamujesz?** Podaj też swój Twitch, YouTube, Kick albo TikTok – dostaniesz rangę ${x.role('streamer', '🎥 Streamer')}, a gdy wejdziesz na live, bot da znać na Twoim kanale\n` +
+        `> 🎥 **Streamujesz?** Podaj w tickecie swój Twitch, YouTube, Kick albo TikTok – dostaniesz rangę ${x.role('streamer', '🎥 Streamer')} i własny kanał w kategorii 🎥 STREAMERZY, a gdy wejdziesz na live, bot da znać na Twoim kanale (więcej na ${x.ch('streamers', '#o-streamerach')})\n` +
+        `### ${x.E('bell')} Ping partnerski\n` +
+        `> Codziennie o **18:00** bot przypomina na kanałach partnerów o ich serwerach – pinguje tylko rolę ${x.role('pingPartners', '🤝 Ping partnerski')}, **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}.\n` +
         `-# Nowe partnerstwa ogłaszamy na ${x.ch('announcements')}.`,
     ),
   );
@@ -443,7 +521,7 @@ function streamersInfo(x) {
         `### ${x.E('pencil')} Jak zostać streamerem?\n` +
         `> **1.** Napisz do nas – ${site() && config.contact?.email ? 'przez formularz kontaktowy na stronie (temat **Współpraca**) albo ' : ''}ticketem **🤝 Partnerstwo** na ${x.ch('tickets')}\n` +
         '> **2.** Podaj linki do swoich kanałów: Twitch, YouTube, Kick albo TikTok – wystarczy jeden\n' +
-        '> **3.** Masz własny serwer Discord albo Minecraft? Dopisz zaproszenie i adres – pokażemy je na Twoim kanale\n' +
+        '> **3.** Masz własny serwer Discord albo Minecraft? Dopisz zaproszenie i adres – pokażemy je na Twoim kanale, a serwer Minecraft także w launcherze, w **Polecanych serwerach** (z tagiem „streamer”)\n' +
         `> **4.** Odpiszemy – a gdy się dogadamy, dostaniesz tu swój kanał i rangę ${x.role('streamer', '🎥 Streamer')}\n` +
         `-# Nowych streamerów ogłaszamy na ${x.ch('announcements')}.`,
     ),
@@ -457,6 +535,37 @@ function streamersInfo(x) {
   return card(c);
 }
 
+/**
+ * #pobierz's second card: Hammer Client, the mod the launcher puts into the game – the „Świat” tab, the keys and the
+ * looks other players see. Free modules only on the player's own screen (hammer-client: module/feature, module/hud).
+ */
+function client(x) {
+  const c = container(COLORS.brand);
+  header(
+    c,
+    `# ${x.E('sparkles')} Hammer Client – nasz mod w grze\nLauncher sam dodaje go do instancji Fabric i Quilt. **Prawy Shift** otwiera panel modułów – jest ich blisko 100 i wszystkie są **za darmo**. ` +
+      'Działa na Twoim ekranie – to nie jest klient z cheatami.',
+    x.icon,
+  );
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(
+    text(
+      `### ${x.E('moon')} Zakładka „Świat” – tylko u Ciebie\n` +
+        `> ${x.E('sun')} **Niebo** – 28 nieb z pełnymi ustawieniami: kolory, warstwy, obiekt na niebie i jakość\n` +
+        `> ${x.E('cloud')} **Mokry świat**, chmury, mgła, własna pogoda i pora dnia – także „jak na zegarku”\n` +
+        `> ${x.E('sparkles')} Cząsteczki otoczenia, efekty na niebie, fala przy lądowaniu, animacje bloków, ślady stóp i oddech na mrozie\n` +
+        `### ${x.E('target')} Pod ręką\n` +
+        `> ${x.E('camera')} **F6** – tryb foto · **J** – podsumowanie sesji · **K** – lista zadań · **M** – mapa świata · **C** – zoom\n` +
+        `> ${x.E('music')} **H** – koło emotek, także **w duecie** (drugi gracz przyjmuje zaproszenie pod **U**) · **Z** – reakcje nad głową\n` +
+        `> ${x.E('gear')} Edytor HUD, minimapa, waypointy, punkt śmierci, kalkulator w czacie, tryb streamera, tryb AFK i dużo więcej\n` +
+        `### ${x.E('crown')} Twój wygląd w grze\n` +
+        '> Peleryny (też z **Kreatora peleryny**), skrzydła, aureole, czapki, zwierzaki, smugi i skórki miecza, kilofa i łuku – widzą je wszyscy gracze z Hammer Client, a na liście graczy (Tab) masz znaczek **H** albo **H+**\n' +
+        `-# Wygląd wybierasz w launcherze na stronie **Skórka**, a kupujesz w **Sklepie** (${x.ch('plus')}). Każdy klawisz zmienisz w panelu: **Ustawienia → Klawisze**.`,
+    ),
+  );
+  return card(c);
+}
+
 function staff(x) {
   const c = container(COLORS.brand);
   c.addTextDisplayComponents(
@@ -466,7 +575,8 @@ function staff(x) {
         `### ${x.E('ticket')} Tickety\n> Przejmij ticket, zanim odpowiesz · gotowe odpowiedzi wysyłasz przez \`${slash('reply')}\` (prośba o log, o wersję, jak wpisać kod Hammer+…)\n` +
         '> Przy błędzie zawsze poproś o **wersję launchera, wersję Minecrafta i log** (Konsola → Wyślij logi)\n' +
         '> Asystent AI odpowiada pierwszy – gdy zawoła zespół albo gracz poprosi o człowieka, wchodzisz Ty\n' +
-        '> Kod Hammer+ nie działa albo problem z płatnością → zawołaj admina, kody wystawiają tylko admini\n' +
+        '> Hammer+, młotki, subskrypcja albo płatność nie działa → zawołaj admina – kody i młotki wydają tylko admini\n' +
+        `> Zrzuty ekranu, linki i zaproszenia działają w każdym tickecie, dla wszystkich w nim – na ${x.ch('chat')} dalej nie\n` +
         `> Transkrypcje trafiają na ${x.ch('transcripts')}, każda akcja na ${x.ch('ticketLogs')}\n` +
         `### ${x.E('shield')} Porządek na serwerze\n> **Wyciszenie:** prawy przycisk na osobie → **Przerwa** (Timeout) → wybierz czas, np. 10 minut albo 1 dzień\n` +
         '> **Spam albo obraźliwa wiadomość:** najedź na nią → ⋯ → **Usuń wiadomość**\n' +
@@ -474,12 +584,13 @@ function staff(x) {
         '> Raid, wyrzucenie albo ban → zawołaj admina\n' +
         `## ${x.E('crown')} Admini (${x.role('founder', 'CEO')}, ${x.role('coowner', 'Co-CEO')}, ${x.role('developer', 'Developer')})\n` +
         `### ${x.E('star')} Hammer+\n> \`${slash('hammerplus grant')}\` – kod dla nicku (sprawdzany w Mojang) · \`${slash('hammerplus check')}\` – czyj jest kod i do kiedy działa · \`${slash('hammerplus list')}\`\n` +
-        '> Kod kupiony na stronie przychodzi graczowi sam (strona + DM). Zły nick albo kod nie działa → sprawdź kod, w razie potrzeby wystaw nowy\n' +
-        `### ${x.E('rocket')} Launcher i strona\n> Panel admina na stronie${site() ? ` (${site()}/admin)` : ''}: **aktualności** i **komunikat** widoczne w launcherze, **wersje launchera**, cennik Hammer+, polecane serwery\n` +
+        '> Hammer+ i młotki z launchera (Sklep → „Hammer+ i młotki”) trafiają na konto same. Złe konto albo kod nie działa → sprawdź kod, w razie potrzeby wystaw nowy\n' +
+        `### ${x.E('rocket')} Launcher i strona\n> Panel admina na stronie${site() ? ` (${site()}/admin)` : ''}: **aktualności** i **komunikat** widoczne w launcherze, **wersje launchera**, **Sklep** (ceny, paczki młotków, prezent dzienny, Okazja dnia), **Kody**, **Konkursy**, polecane serwery\n` +
         `> Nowe wersje i aktualności z panelu pojawiają się same na ${x.ch('updates')} i ${x.ch('news')} · \`${slash('launcher')}\` pokazuje aktualną wersję · \`${slash('featured add')}\` – polecane serwery\n` +
         `> **Partnerstwa** – zakładka w panelu: wpisujesz Discord i/lub serwer Minecraft partnera, bot robi mu kanał w 🤝 PARTNERSTWA i dodaje serwer do polecanych w launcherze · rodzaj **Streamer** – kanał w 🎥 STREAMERZY z linkami do streamów\n` +
-        `### ${x.E('gift')} Społeczność i bezpieczeństwo\n> \`${slash('giveaway start')}\` · \`${slash('giveaway end')}\` · \`${slash('giveaway reroll')}\` · \`${slash('announce')}\` – ładne ogłoszenie z opcjonalnym banerem i pingiem · \`${slash('lockdown')}\` / \`${slash('unlock')}\` – blokada serwera przy raidzie\n` +
-        `### ${x.E('refresh')} Zmiana tekstów\n> Edytuj \`config.launcher.json\` albo \`regulamin-launcher.md\`, uruchom bota ponownie i użyj \`${slash('build')} tylko:panels\` – każda karta zaktualizuje się na miejscu\n` +
+        `### ${x.E('gift')} Giveawaye (tylko ${x.role('founder', 'CEO')} i ${x.role('coowner', 'Co-CEO')})\n> \`${slash('giveaway start')}\` · \`${slash('giveaway end')}\` · \`${slash('giveaway reroll')}\` albo panel → Konkursy – nagrody wydaje bot: młotki, Hammer+, rzeczy ze Sklepu i przedmioty na kod\n` +
+        `### ${x.E('shield')} Społeczność i bezpieczeństwo\n> \`${slash('announce')}\` – ładne ogłoszenie z opcjonalnym banerem i pingiem · \`${slash('lockdown')}\` / \`${slash('unlock')}\` – blokada serwera przy raidzie\n` +
+        `### ${x.E('refresh')} Zmiana tekstów\n> Karty bota poprawiają się same: po „Wdróż” bot przy starcie edytuje na miejscu każdą kartę, której tekst się zmienił · ręcznie: \`${slash('build')} tylko:panels\`\n` +
         `### ${x.E('warning')} Złote zasady (wszyscy)\n> Nigdy nie proś o hasła ani dane karty · nie wysyłaj plików na DM · zachowuj kulturę · w razie wątpliwości zapytaj ${x.role('founder', 'CEO')} albo ${x.role('coowner', 'Co-CEO')}`,
     ),
   );
@@ -497,17 +608,17 @@ function postsFor(key, x, build) {
     case 'information':
       return information(x, build);
     case 'announcements':
-      return [{ banner: 'announcements' }, announcements(x)];
+      return [{ banner: 'announcements' }, announcements(x, build)];
     case 'launcher':
-      return [{ banner: 'launcher' }, card(require('../features/launcherinfo').card(x.guild))];
+      return [{ banner: 'launcher' }, card(require('../features/launcherinfo').card(x.guild)), client(x)];
     case 'updates':
       return [{ banner: 'updates' }, updates(x)];
     case 'news':
       return [{ banner: 'whats-new' }, news(x)];
     case 'plus':
-      return [{ banner: 'plus' }, plus(x)];
+      return [{ banner: 'plus' }, plus(x), shop(x)];
     case 'faq':
-      return [{ banner: 'faq' }, faq(x)];
+      return [{ banner: 'faq' }, ...faq(x)];
     case 'status':
       return [status(x)];
     case 'bugs':

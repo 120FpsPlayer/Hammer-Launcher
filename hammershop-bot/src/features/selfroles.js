@@ -38,7 +38,7 @@ function rolesPanels(guild) {
         lines([
           ['brand', profile.launcher ? `sam bot ${config.brand.name} – przez niego działają tickety, weryfikacja i ogłoszenia nowych wersji` : `sam bot ${config.brand.name} – przez niego działają sklep, tickety i zamówienia`],
           ['founder', `właściciel ${config.brand.name}`],
-          ['coowner', profile.launcher ? 'prowadzi projekt razem z CEO' : 'prowadzi sklep razem z CEO'],
+          ['coowner', profile.launcher ? 'prowadzi projekt i giveawaye razem z CEO' : 'prowadzi sklep razem z CEO'],
           ['developer', 'tworzy launcher i Hammer Client'],
           ['manager', profile.launcher ? 'zarządza zespołem i serwerem' : 'zarządza zespołem i sklepem'],
           ['admin', 'administracja serwera'],
@@ -56,7 +56,7 @@ function rolesPanels(guild) {
           ['customer', 'nadawana automatycznie po pierwszym zrealizowanym zamówieniu'],
           ['partner', 'osoby z serwerów, z którymi współpracujemy – nadaje ją zespół'],
           ['streamer', 'nasi streamerzy i partnerzy, którzy streamują – gdy wejdą na live, damy znać na ich kanale; nadaje ją zespół'],
-          ['hammerPlus', 'nadawana automatycznie, dopóki masz Hammer+ – kupisz go na stronie launchera'],
+          ['hammerPlus', 'nadawana automatycznie, dopóki działa Twój Hammer+ – kupisz go w launcherze: Sklep → „Hammer+ i młotki”'],
           ['tester', 'testuje nowe wersje przed wydaniem – nadaje ją zespół'],
           ['member', 'każdy po weryfikacji'],
         ]),

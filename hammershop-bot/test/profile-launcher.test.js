@@ -178,7 +178,7 @@ test('every card is the launcher\'s: its own banners, download, Hammer+, bug rep
   assert.match(require('../src/lib/theme').bannerPath('launcher'), /banners-launcher[\\/]launcher\.png$/);
   assert.match(require('../src/lib/theme').bannerPath('tickets'), /banners[\\/]tickets\.png$/, 'a banner the launcher server has no own version of is shared');
 
-  assert.match(channelText('launcher'), /Hammer Launcher[\s\S]*wersja beta[\s\S]*FPS boost jednym kliknięciem/);
+  assert.match(channelText('launcher'), /Hammer Launcher[\s\S]*za darmo[\s\S]*FPS boost jednym kliknięciem[\s\S]*Hammer Client – nasz mod w grze/);
   assert.match(channelText('welcome'), /Witamy w Hammer Launcher[\s\S]*pobierz launcher na <#\d+>/);
   assert.match(channelText('plus'), /Hammer\+[\s\S]*Nie daje żadnej przewagi w grze[\s\S]*„Mam kod”/);
   assert.match(channelText('bugs'), /Zgłoś błąd[\s\S]*Konsola → Wyślij logi/);
@@ -205,7 +205,10 @@ test('every card is the launcher\'s: its own banners, download, Hammer+, bug rep
     .map((c) => (c.messageList ?? []).map((m) => textOf(m.body)).join('\n'))
     .join('\n')
     .replace(/### \S+ HammerShop\n> <#\d+> – HammerShop, nasz współtwórca/, '');
-  for (const shopWord of [/HammerShop/, /PaysafeCard/, /\bSklep\b/, /Kup\*\*/, /opini[eę]/i, /koszyk/i, /saldo/i]) assert.doesNotMatch(all, shopWord);
+  for (const shopWord of [/HammerShop/, /PaysafeCard/, /Kup\*\*/, /opini[eę]/i, /koszyk/i, /saldo/i]) assert.doesNotMatch(all, shopWord);
+  // „Sklep” on this server is only the launcher's own one, where looks are bought with młotki – never a shop of products.
+  assert.match(channelText('plus'), /Sklep jest w launcherze[\s\S]*młotkami/);
+  for (const line of all.split('\n').filter((l) => /\bSklep/.test(l))) assert.doesNotMatch(line, /pluginy|rangi na serwer|zamówieni|dostaw/i, line);
 });
 
 test('a newcomer is welcomed and, once verified, sent to the download – not to a shop', async () => {
@@ -294,7 +297,7 @@ test('the admin panel posts where the launcher server expects it, and the stat c
   const release = channel('updates').messageList.at(-1);
   assert.match(textOf(release.body), /Hammer Launcher 2\.6\.0[\s\S]*Pierwsza beta\./);
   assert.ok(JSON.stringify(release.body.allowedMentions ?? release.body.allowed_mentions ?? {}).includes(db.roleId(guild.id, 'pingUpdates')), 'the 🚀 Aktualizacje role is pinged');
-  assert.equal(channel('launcher').messageList.length, 2, 'the download channel keeps just its card');
+  assert.equal(channel('launcher').messageList.length, 3, 'the download channel keeps just its cards (banner, launcher, Hammer Client)');
 
   const news = await admin('POST', 'news', { title: 'Nowy sezon', body: 'Start w piątek.', discord: true });
   assert.match(news.body.discord, /^https:\/\/discord\.com\/channels\//);
