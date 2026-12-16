@@ -145,7 +145,8 @@ AI panel („Jarvis”) begins with nothing else.
   by hand is not brought back until that account signs in again or the code is pasted (`plus.json` `removed`). The
   bot side works after „Wdróż”. Published
   **1.0.2 BETA** (8 December, after 1.0.1 of the 6 December premiere): signed updates
-  (below); the installer names the author 120FpsPlayer with help and contact at hammerclient.com; the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
+  (below); the installer names the author with help and contact at hammerclient.com (from 2.0.1 Windows shows the publisher
+  „Hammer Client”, not 120FpsPlayer – the owner, 16 December; `package.json` `author.name`, `installer.nsh` „Contact”); the Discord status button „Strona HammerClient” instead of „Sklep HammerShop” (d6a82f8); the
   Discord status stays on Hammer Launcher over Medal, referrals count by themselves (fbb7f1f); the player profile card
   „Zobacz swój profil”, play time on the profile, the contest banner (db63d70, 040e267); a game that fails to start no
   longer counts as playing („Gra teraz”, the play button); Hammer Client 2.5.2 – right Shift, scoreboard / boss bar /
