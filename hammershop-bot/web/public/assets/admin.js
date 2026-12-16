@@ -1,4 +1,4 @@
-/* The admin panel: news, Discord announcements, the alert bar, launcher releases, Hammer+, codes (promo / creator codes, items on a code), featured servers, partnerships, the launcher's community, the screenshot contests, orders, contact messages, the resets – over /api/admin/. */
+/* The admin panel: news, Discord announcements, the alert bar, launcher releases, Hammer+, codes (promo / creator codes, items on a code, gift codes), featured servers, partnerships, the launcher's community, the screenshot contests, orders, contact messages, the resets – over /api/admin/. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -1987,6 +1987,202 @@
       }, function (err) { say('item-error', err.message); }).catch(oops);
     });
 
+    // ── Kody-prezenty: one code with a whole set – młotki, Hammer+, Sklep things, items on a code (src/web/giftcodes.js) ──
+    var gift = { parts: [], kind: '', query: '', made: null };
+    var giftPrizes = function () { return (k.data && k.data.giftPrizes) || { things: [], groups: [], plans: [], maxParts: 12, maxUses: 10000, maxHammers: 100000, maxDays: 3650 }; };
+    var giftThing = function (key) { return giftPrizes().things.find(function (t) { return t.key === key; }) || null; };
+    var giftFold = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); };
+    var giftCoins = function (n) { var last = n % 10, tens = n % 100; return Number(n).toLocaleString('pl-PL') + ' ' + (n === 1 ? 'młotek' : last >= 2 && last <= 4 && (tens < 12 || tens > 14) ? 'młotki' : 'młotków'); };
+    var giftPlus = function (d) { return 'Hammer+ ' + (d === 0 ? 'na zawsze' : 'na ' + plural(d, 'dzień', 'dni', 'dni')); };
+    function giftPartText(p) {
+      if (p.type === 'hammers') return giftCoins(p.amount);
+      if (p.type === 'plus') return giftPlus(p.days);
+      var t = giftThing(p.key);
+      return t ? t.label : p.key + ' (już nie ma)';
+    }
+    var giftIcon = function (p) { return p.type === 'hammers' ? '🔨' : p.type === 'plus' ? '💎' : (giftThing(p.key) || {}).icon || '🎁'; };
+    /** Puts a part into the code – młotki and Hammer+ replace their own kind, a thing comes once. */
+    function giftAdd(part) {
+      var at = gift.parts.findIndex(function (p) { return p.type === part.type && (p.type !== 'thing' || p.key === part.key); });
+      if (at >= 0 && part.type === 'thing') return toast('„' + giftPartText(part) + '” już jest w kodzie.', true);
+      if (at >= 0) gift.parts[at] = part;
+      else if (gift.parts.length >= giftPrizes().maxParts) return toast('Najwyżej ' + giftPrizes().maxParts + ' nagród w jednym kodzie.', true);
+      else gift.parts.push(part);
+      giftDraw();
+    }
+    function giftDrawSet() {
+      var box = $('gift-set');
+      box.textContent = '';
+      var chips = el('div', { class: 'gw-chips' }, gift.parts.length ? gift.parts.map(function (p, i) {
+        return el('span', { class: 'gw-chip' + (p.type === 'thing' && !giftThing(p.key) ? ' gone' : '') }, [
+          el('span', { 'aria-hidden': 'true', text: giftIcon(p) }), el('span', { text: giftPartText(p) }),
+          el('button', { type: 'button', class: 'gw-chip-x', 'aria-label': 'Usuń: ' + giftPartText(p), title: 'Usuń', text: '✕', onclick: function () { gift.parts.splice(i, 1); giftDraw(); } }),
+        ]);
+      }) : [el('span', { class: 'muted small', text: 'Nic jeszcze – dodaj młotki, Hammer+ albo kliknij rzecz niżej.' })]);
+      box.appendChild(el('div', { class: 'gw-set on' }, [el('div', { class: 'gw-set-head' }, [el('b', { text: '🎁 W kodzie' }), el('span', { class: 'muted small', text: gift.parts.length + ' z ' + giftPrizes().maxParts })]), chips]));
+    }
+    function giftDrawThings() {
+      var box = $('gift-things');
+      box.textContent = '';
+      var q = giftFold(gift.query.trim());
+      var list = giftPrizes().things.filter(function (t) {
+        if (gift.kind && t.group !== gift.kind) return false;
+        return !q || q.split(/\s+/).every(function (w) { return giftFold([t.label, t.groupName, t.key, t.item && t.item.code, t.item && t.item.og ? 'og' : ''].join(' ')).indexOf(w) >= 0; });
+      });
+      list.forEach(function (t) {
+        var inSet = gift.parts.some(function (p) { return p.type === 'thing' && p.key === t.key; });
+        var picture = t.picture ? el('img', { class: 'gw-pic' + (t.moving ? ' strip' : ''), src: t.picture, alt: '', loading: 'lazy', width: '40', height: '40' }) : el('span', { class: 'gw-pic icon', 'aria-hidden': 'true', text: t.icon });
+        var meta = t.item
+          ? [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? 'zostało ' + t.item.left : null, t.item.code].filter(Boolean).join(' · ')
+          : [t.groupName, t.moving ? 'ruchoma' : null, t.price ? Number(t.price).toLocaleString('pl-PL') + ' 🔨' : null].filter(Boolean).join(' · ');
+        box.appendChild(el('button', { class: 'gw-thing' + (inSet ? ' on' : ''), type: 'button', role: 'listitem', title: inSet ? 'Już jest w kodzie' : 'Dodaj do kodu', onclick: function () { giftAdd({ type: 'thing', key: t.key }); } }, [
+          picture, el('span', { class: 'gw-thing-text' }, [el('b', { text: t.name }), el('span', { class: 'muted small', text: meta })]),
+        ]));
+      });
+      if (!list.length) box.appendChild(el('p', { class: 'empty', text: q ? 'Nic nie pasuje do „' + gift.query.trim() + '”.' : 'Brak rzeczy tego rodzaju.' }));
+    }
+    function giftDrawKinds() {
+      var box = $('gift-kinds');
+      box.textContent = '';
+      [{ id: '', name: 'Wszystko', icon: '', count: giftPrizes().things.length }].concat(giftPrizes().groups || []).forEach(function (g) {
+        box.appendChild(el('button', { class: 'btn small', type: 'button', 'aria-pressed': gift.kind === g.id ? 'true' : 'false', text: (g.icon ? g.icon + ' ' : '') + g.name + ' (' + g.count + ')', onclick: function () { gift.kind = g.id; giftDrawKinds(); giftDrawThings(); } }));
+      });
+    }
+    function giftDrawPlans() {
+      var select = $('gift-plus');
+      var keep = select.value;
+      var seen = {};
+      var options = [];
+      giftPrizes().plans.forEach(function (p) { if (!seen[p.days]) { seen[p.days] = true; options.push([String(p.days), giftPlus(p.days) + ' – jak plan „' + p.name + '”']); } });
+      [7, 14, 30, 90, 365, 0].forEach(function (d) { if (!seen[d]) { seen[d] = true; options.push([String(d), giftPlus(d)]); } });
+      options.sort(function (a, b) { return (Number(a[0]) || 1e9) - (Number(b[0]) || 1e9); });
+      options.push(['custom', 'Inna liczba dni…']);
+      select.textContent = '';
+      options.forEach(function (o) { select.appendChild(el('option', { value: o[0], text: o[1] })); });
+      select.value = options.some(function (o) { return o[0] === keep; }) ? keep : '30';
+      $('gift-days-box').hidden = select.value !== 'custom';
+    }
+    function giftTotal() {
+      var people = Math.max(1, Number($('gift-max').value) || 1);
+      var coinsAll = gift.parts.reduce(function (sum, p) { return sum + (p.type === 'hammers' ? p.amount : 0); }, 0) * people;
+      $('gift-total').textContent = !gift.parts.length ? 'Dodaj przynajmniej jedną nagrodę.'
+        : 'Każda osoba (najwyżej ' + plural(people, 'osoba', 'osoby', 'osób') + ') dostaje całość raz, na swoje konto Minecraft. Rzecz, którą konto już ma, nie dubluje się.' + (coinsAll ? ' Razem najwyżej ' + giftCoins(coinsAll) + '.' : '');
+    }
+    function giftDraw() { giftDrawSet(); giftDrawThings(); giftTotal(); }
+    /** The code just made, big, with „Kopiuj” – to hand over right away. */
+    function giftShowMade() {
+      var box = $('gift-made');
+      box.textContent = '';
+      box.hidden = !gift.made;
+      if (!gift.made) return;
+      var g = gift.made;
+      box.appendChild(el('p', { class: 'small', text: 'Gotowe – nowy kod-prezent „' + g.name + '”:' }));
+      box.appendChild(el('div', { class: 'row' }, [el('code', { class: 'code-big', text: g.code }), el('button', { class: 'btn small primary', type: 'button', text: 'Kopiuj kod', onclick: function () { copy(g.code, 'Kod skopiowany.'); } })]));
+      box.appendChild(el('p', { class: 'muted small', text: 'Gracz wpisuje go w Hammer Launcherze: Skórka → „Mam kod”.' }));
+    }
+    var GIFT_STATE = { active: 'on', off: 'off', expired: 'expired', used: 'used' };
+    function drawGifts() {
+      var r = k.data;
+      $('gift-box').hidden = !r.canGift;
+      if (!r.canGift) return;
+      giftDrawPlans();
+      giftDrawKinds();
+      giftDraw();
+      giftShowMade();
+      $('gift-hammers').max = String(giftPrizes().maxHammers);
+      $('gift-max').max = String(giftPrizes().maxUses);
+      var box = $('gift-list');
+      box.textContent = '';
+      (r.gifts || []).forEach(function (g) {
+        var state = GIFT_STATE[g.state] || g.state;
+        var title = el('div', { class: 'row' }, [el('span', { class: 'title', text: g.name }), el('span', { class: 'pill', text: g.source.label || g.source.name }), statePill(state)]);
+        var facts = [
+          'wpisało ' + g.used + ' z ' + g.maxUses,
+          g.expiresAt ? 'ważny do ' + when(g.expiresAt) : 'bez daty końca',
+          'zrobiony ' + day(g.createdAt),
+        ].join(' · ');
+        var uses = null;
+        if (k.open['gift:' + g.id]) {
+          uses = el('div', { class: 'code-owners' });
+          if (!g.uses.length) uses.appendChild(el('p', { class: 'muted small', text: 'Nikt go jeszcze nie wpisał.' }));
+          g.uses.forEach(function (u) {
+            uses.appendChild(el('div', { class: 'row' }, [el('span', { class: 'grow', text: u.nick + ' · ' + when(u.at) + (u.done ? ' · ✓ wszystko wydane' : u.failed.length ? ' · ⚠ nie wydano: ' + u.failed.join(', ') + ' (wyda się przy następnym wpisaniu)' : ' · w trakcie') })]));
+          });
+          if (g.used > g.uses.length) uses.appendChild(el('p', { class: 'muted small', text: 'Pokazuję ' + g.uses.length + ' ostatnich z ' + g.used + '.' }));
+        }
+        box.appendChild(el('div', { class: 'item code-item' + (state !== 'on' ? ' code-dim' : '') }, [
+          el('div', { class: 'stack-tight' }, [
+            title,
+            el('div', { class: 'row' }, [el('code', { class: 'code-big', text: g.code })]),
+            el('div', { class: 'small', text: '🎁 ' + g.parts.join(' · ') }),
+            el('div', { class: 'muted small', text: facts }),
+            g.note ? el('div', { class: 'muted small', text: '📝 ' + g.note }) : null,
+          ]),
+          el('div', { class: 'row' }, [
+            el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () { copy(g.code, 'Kod skopiowany.'); } }),
+            el('button', { class: 'btn small', type: 'button', text: 'Kto wpisał (' + g.used + ')', 'aria-expanded': String(Boolean(k.open['gift:' + g.id])), onclick: function () { k.open['gift:' + g.id] = !k.open['gift:' + g.id]; drawGifts(); } }),
+            el('button', { class: 'btn small', type: 'button', text: g.active ? 'Wyłącz kod' : 'Włącz kod', onclick: function () {
+              api('PUT', 'codes/gifts/' + g.id, { active: !g.active }).then(function () { toast(g.active ? 'Kod wyłączony – kto już go wpisał, zachowuje nagrody.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
+            } }),
+            g.used ? null : el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
+              confirmBox('Usunąć kod-prezent „' + g.name + '”?', 'Nikt go jeszcze nie wpisał – kod po prostu przestanie istnieć.').then(function (yes) {
+                if (!yes) return;
+                api('DELETE', 'codes/gifts/' + g.id).then(function () { toast('Kod-prezent usunięty.'); if (gift.made && gift.made.id === g.id) gift.made = null; return loaders.kody(); }).catch(oops);
+              });
+            } }),
+          ]),
+          uses,
+        ]));
+      });
+      if (!(r.gifts || []).length) box.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze kodów-prezentów. Zrób pierwszy – np. 500 młotków i Hammer+ na 30 dni dla zwycięzcy turnieju.' }));
+      $('gift-count').textContent = (r.gifts || []).length ? plural(r.gifts.length, 'kod', 'kody', 'kodów') : '';
+    }
+    $('gift-add-hammers').addEventListener('click', function () {
+      var n = Number($('gift-hammers').value);
+      var max = giftPrizes().maxHammers;
+      if (!Number.isInteger(n) || n < 1 || n > max) return toast('Młotki: liczba całkowita od 1 do ' + Number(max).toLocaleString('pl-PL') + '.', true);
+      giftAdd({ type: 'hammers', amount: n });
+      $('gift-hammers').value = '';
+    });
+    $('gift-plus').addEventListener('change', function () { $('gift-days-box').hidden = $('gift-plus').value !== 'custom'; if (!$('gift-days-box').hidden) $('gift-plus-days').focus(); });
+    $('gift-add-plus').addEventListener('click', function () {
+      var custom = $('gift-plus').value === 'custom';
+      var days = Number(custom ? $('gift-plus-days').value : $('gift-plus').value);
+      if (!Number.isInteger(days) || days < (custom ? 1 : 0) || days > 3650) return toast('Hammer+: liczba dni od 1 do 3650 (albo „na zawsze”).', true);
+      giftAdd({ type: 'plus', days: days });
+    });
+    $('gift-hammers').addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); $('gift-add-hammers').click(); } });
+    $('gift-plus-days').addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); $('gift-add-plus').click(); } });
+    $('gift-search').addEventListener('input', function () { gift.query = $('gift-search').value; giftDrawThings(); });
+    $('gift-search').addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); });
+    $('gift-max').addEventListener('input', giftTotal);
+    // a long code nobody guesses, like the bot's own (HG-XXXX-XXXX-XXXX)
+    $('gift-random').addEventListener('click', function () { $('gift-code').value = ['HG', randomCode().slice(0, 4), randomCode().slice(0, 4), randomCode().slice(0, 4)].join('-'); });
+    $('gift-code').addEventListener('input', function () { var x = codeOnly($('gift-code').value); if (x !== $('gift-code').value) $('gift-code').value = x; });
+    $('gift-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (!gift.parts.length) { say('gift-error', 'Dodaj przynajmniej jedną nagrodę – młotki, Hammer+ albo rzecz.'); return; }
+      var code = v('gift-code');
+      if (code && !/^[A-Z0-9_-]{4,24}$/.test(code)) { say('gift-error', 'Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_”. Puste = bot wylosuje.'); $('gift-code').focus(); return; }
+      say('gift-error', '');
+      var body = { parts: gift.parts.slice(), name: v('gift-name'), code: code, maxUses: num('gift-max'), expiresAt: fromInput('gift-until'), note: v('gift-note') };
+      var coinsAll = gift.parts.reduce(function (sum, p) { return sum + (p.type === 'hammers' ? p.amount : 0); }, 0) * (Number(body.maxUses) || 1);
+      var go = function () {
+        busy(event.target, api('POST', 'codes/gifts', body)).then(function (r) {
+          gift.made = r.gift;
+          gift.parts = [];
+          ['gift-name', 'gift-code', 'gift-until', 'gift-note', 'gift-hammers', 'gift-plus-days', 'gift-search'].forEach(function (id) { $(id).value = ''; });
+          $('gift-max').value = '1';
+          gift.query = '';
+          toast('Gotowe – kod ' + r.gift.code + ' działa w launcherze: Skórka → „Mam kod”.');
+          return loaders.kody();
+        }, function (err) { say('gift-error', err.message); }).catch(oops);
+      };
+      // młotki are money: said once more before they are promised
+      if (coinsAll > 0) confirmBox('Kod z młotkami?', 'Ten kod może dać razem najwyżej ' + giftCoins(coinsAll) + ' (' + plural(Number(body.maxUses) || 1, 'osoba', 'osoby', 'osób') + '). Bot wypłaci je sam, gdy ktoś go wpisze.', 'Zrób kod').then(function (yes) { if (yes) go(); });
+      else go();
+    });
+
     loaders.kody = function () {
       return api('GET', 'codes').then(function (r) {
         var first = !k.data;
@@ -1997,6 +2193,7 @@
         else if (!k.promoEditing) { promoPlans(ticked('promo-plans'), ownTyped('promo-plans')); promoPacks(ticked('promo-packs'), ownTyped('promo-packs')); promoScope(); }
         drawPromos();
         drawItems();
+        drawGifts();
       });
     };
   })();
@@ -2137,6 +2334,7 @@
       $('contest-start').value = localValue(c.start);
       $('contest-end').value = localValue(c.end);
       [1, 2, 3].forEach(function (i) { $('contest-prize-' + i).value = String(c.prizes[i - 1] || 0); });
+      [1, 2, 3].forEach(function (i) { $('contest-gift-' + i).value = (c.giftWords || [])[i - 1] || ''; });
       $('contest-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function draw(r) {
@@ -2147,11 +2345,21 @@
         var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
         var item = el('div', { class: 'item' }, [
           el('div', { class: 'row' }, [el('span', { class: 'title grow', text: c.title }), el('span', { class: 'pill ' + state[1], text: state[0] })]),
-          el('div', { class: 'body', text: when(c.start) + ' – ' + when(c.closedAt && c.closedAt < c.end ? c.closedAt : c.end) + ' · nagrody: ' + (c.prizes.map(function (d, i) { return d ? (i + 1) + '. ' + daysText(d) : null; }).filter(Boolean).join(', ') || 'brak') + ' · ' + c.entries.length + ' zgłoszeń · głosujących: ' + c.voters }),
+          el('div', { class: 'body', text: when(c.start) + ' – ' + when(c.closedAt && c.closedAt < c.end ? c.closedAt : c.end) + ' · nagrody: ' + (c.prizes.map(function (d, i) { var gift = (c.gifts || [])[i] || []; var t = [d ? daysText(d) : '', gift.length ? '🎁 ' + gift.join(' + ') : ''].filter(Boolean).join(' + '); return t ? (i + 1) + '. ' + t : null; }).filter(Boolean).join(', ') || 'brak') + ' · ' + c.entries.length + ' zgłoszeń · głosujących: ' + c.voters }),
         ]);
         if (c.winners.length) {
           item.appendChild(el('div', { class: 'body' }, c.winners.map(function (w) {
-            return el('div', { class: 'small ' + (w.error ? 'bad' : ''), text: w.place + '. ' + (w.name || '?') + ' – ' + votesText(w.votes) + (w.days ? (w.granted ? ' · +' + daysText(w.days) + ' Hammer+ wydane' + (w.exp === 0 ? ' (ma Hammer+ na zawsze)' : '') + (w.dm === false ? ' · wiadomość prywatna nie doszła (kod jest w „Mój profil”)' : '') : ' · NAGRODA NIE WYDANA: ' + (w.error || '?')) : '') });
+            var line = el('div', { class: 'small ' + (w.error || w.giftError ? 'bad' : ''), text: w.place + '. ' + (w.name || '?') + ' – ' + votesText(w.votes) + (w.days ? (w.granted ? ' · +' + daysText(w.days) + ' Hammer+ wydane' + (w.exp === 0 ? ' (ma Hammer+ na zawsze)' : '') + (w.dm === false ? ' · wiadomość prywatna nie doszła (kod jest w „Mój profil”)' : '') : ' · NAGRODA NIE WYDANA: ' + (w.error || '?')) : '') + (w.giftError ? ' · KOD-PREZENT NIE ZROBIONY: ' + w.giftError : '') });
+            if (!w.gift) return line;
+            // the place's gift code: here to hand over, and whether it reached the winner by DM / was entered
+            var g = w.gift;
+            return el('div', { class: 'stack-tight' }, [line, el('div', { class: 'contest-gift' }, [
+              el('code', { class: 'code-big', text: g.code }),
+              el('span', { class: 'muted small', text: (g.used ? '✓ wpisany na koncie ' + (g.nick || '?') + ' · ' + when(g.at) : 'jeszcze niewpisany w launcherze') + ' · ' + (g.dm === true ? 'wysłany na priv' : g.dm === false ? '⚠ wiadomość prywatna nie doszła – przekaż kod sam' : 'na priv: —') }),
+              el('div', { class: 'row' }, [el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () {
+                navigator.clipboard.writeText(g.code).then(function () { toast('Kod skopiowany.'); }, function () { toast('Zaznacz kod i skopiuj go ręcznie.', true); });
+              } })]),
+            ])]);
           })));
         } else if (c.state === 'settled') item.appendChild(el('div', { class: 'body small soft', text: 'Nikt nie dostał głosu – bez zwycięzców.' }));
         // the entries, with their votes
@@ -2179,7 +2387,7 @@
           var announceBox = el('input', { type: 'checkbox', checked: 'checked' });
           buttons.appendChild(act('Zatwierdź zwycięzców', 'primary', function () {
             var announce = announceBox.checked;
-            confirmBox('Zatwierdzić zwycięzców?', 'Trzy zgłoszenia z największą liczbą głosów (co najmniej 1 głos) wygrywają. Nagrody Hammer+ od razu trafią na ich konta Minecraft – tego nie da się cofnąć.', 'Zatwierdź').then(function (yes) {
+            confirmBox('Zatwierdzić zwycięzców?', 'Trzy zgłoszenia z największą liczbą głosów (co najmniej 1 głos) wygrywają. Nagrody Hammer+ od razu trafią na ich konta Minecraft' + ((c.gifts || []).some(function (x) { return x && x.length; }) ? ', a kody-prezenty pójdą do nich na priv (zobaczysz je też tutaj)' : '') + ' – tego nie da się cofnąć.', 'Zatwierdź').then(function (yes) {
               if (yes) api('POST', 'contests/' + c.id + '/winners', { announce: announce }).then(draw).then(function () { toast('Zwycięzcy zatwierdzeni.'); }).catch(oops);
             });
           }));
@@ -2211,6 +2419,7 @@
         start: start,
         end: end,
         prizes: [1, 2, 3].map(function (i) { return Number($('contest-prize-' + i).value || 0); }),
+        gifts: [1, 2, 3].map(function (i) { return $('contest-gift-' + i).value.trim(); }),
       };
       if (!editing) body.announce = $('contest-announce').checked;
       // an edit sends the dates only when they were changed (a contest that has ended can still get a better title)
@@ -2383,7 +2592,9 @@
         if (pick.perPlace && w > places.length && !body.all.length) notes.push('⚠️ Zwycięzcy od ' + (places.length + 1) + '. miejsca nie dostaliby niczego – dodaj coś do „Pozostali”.');
         var coinsAll = hammersAll(body);
         if (coinsAll) notes.push('Razem najwyżej ' + coins(coinsAll) + ' 🔨 dla ' + w + ' ' + (w === 1 ? 'zwycięzcy' : 'zwycięzców') + '.');
-        notes.push('Bot wyda każdą część raz, na konto Minecraft, które poda zwycięzca. Rzecz, którą konto już ma, nie dubluje się.');
+        notes.push($('gw-as-code').checked
+          ? 'Każdy zwycięzca dostanie swój kod-prezent z tym zestawem – bez nicku, wpisze go w launcherze (Skórka → „Mam kod”). Rzecz, którą konto już ma, nie dubluje się.'
+          : 'Bot wyda każdą część raz, na konto Minecraft, które poda zwycięzca. Rzecz, którą konto już ma, nie dubluje się.');
       }
       $('gw-total').textContent = notes.join(' ');
     }
@@ -2435,6 +2646,7 @@
     $('gw-search').addEventListener('input', function () { pick.query = $('gw-search').value; drawThings(); });
     $('gw-search').addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); });
     $('gw-winners').addEventListener('input', function () { drawPicker(); });
+    $('gw-as-code').addEventListener('change', total);
 
     /** One winner's line: place, who, and what happened to each part of the prize. */
     function winnerRow(g, w) {
@@ -2448,6 +2660,8 @@
         if (c.parts) {
           got = c.parts.map(function (p) { return p.name + (p.status === 'had' ? ' (już miał)' : p.status === 'team' ? ' (⚠ wyda zespół)' : ''); }).join(', ');
         } else got = [c.hammers ? coins(c.hammers) + ' 🔨' : null, c.code ? 'kod Hammer+' : null].filter(Boolean).join(' + ') || 'nagrodę';
+        // „Nagroda jako kod”: the code is out – entered yet, and on which account (the code itself is not shown here)
+        if (c.gift) got = 'kod-prezent' + (c.gift.used ? ' – wpisany na koncie ' + (c.gift.nick || '?') + (c.gift.done ? '' : ' (część czeka)') : ' – jeszcze niewpisany w launcherze');
         text = '✓ odebrano: ' + got + (c.nick ? ' → konto ' + c.nick : '') + ' · ' + when(c.at) + (c.route === 'button' ? ' · przyciskiem pod wynikami' : ' · w tickecie') + (c.rest ? ' · resztę wydaje zespół' : '');
       } else if (c) { cls += ' waits'; text = 'zgłoszone zespołowi – do wydania ręcznie (' + when(c.at) + ')'; }
       else if (Date.now() > w.deadline) { cls += ' waits'; text = 'nie odebrano w 48 godzin – o wydaniu decyduje zespół'; }
@@ -2481,7 +2695,7 @@
         var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
         var facts = [(g.ended ? 'zakończony ' : 'koniec ') + when(g.endsAt), g.channel ? '#' + g.channel : null, entriesText(g.entries), 'zwycięzców: ' + g.winnersCount,
           !g.rewards && g.hammers ? coins(g.hammers) + ' 🔨 dla każdego' : null, !g.rewards && g.plusDays !== null ? plusText(g.plusDays) : null,
-          g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null].filter(Boolean);
+          g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null, g.asCode ? '🎁 jako kod-prezent' : null].filter(Boolean);
         var item = el('div', { class: 'item' }, [
           el('div', { class: 'row' }, [el('span', { class: 'title grow', text: g.prize }), el('span', { class: 'pill ' + (g.ended ? '' : 'ok'), text: g.ended ? 'zakończony' : 'trwa' })]),
           el('div', { class: 'body', text: facts.join(' · ') }),
@@ -2534,11 +2748,13 @@
       var body = {
         prize: $('gw-prize').value, rewards: rewards, duration: $('gw-duration').value, winners: winners(),
         channel: $('gw-channel').value, requiredRole: $('gw-role').value, minInvites: number('gw-invites'), description: $('gw-description').value, ping: $('gw-ping').checked,
+        asCode: $('gw-as-code').checked,
       };
       var go = function () {
         return busy(event.target, api('POST', 'giveaways', body)).then(draw).then(function (r) {
           toast('Giveaway „' + r.started.prize + '” wystartował – karta jest na Discordzie.');
           ['gw-prize', 'gw-hammers', 'gw-description', 'gw-invites', 'gw-search', 'gw-plus-days'].forEach(function (id) { $(id).value = ''; });
+          $('gw-as-code').checked = true;
           pick.all = []; pick.places = [[], []]; pick.query = ''; pick.perPlace = false; pick.target = 'all';
           drawPicker();
         }).catch(function (err) { error.textContent = err.message; error.hidden = false; });
@@ -2546,7 +2762,7 @@
       // młotki are money: said once more before they are promised
       var sum = hammersAll(rewards);
       if (sum > 0) {
-        confirmBox('Giveaway z młotkami?', 'Zwycięzcy (' + body.winners + ') dostaną razem najwyżej ' + coins(sum) + '. Bot wypłaci je sam, gdy zwycięzca poda nick Minecraft.', 'Zacznij').then(function (yes) { if (yes) go(); });
+        confirmBox('Giveaway z młotkami?', 'Zwycięzcy (' + body.winners + ') dostaną razem najwyżej ' + coins(sum) + '. ' + (body.asCode ? 'Bot wypłaci je sam, gdy zwycięzca wpisze swój kod-prezent w launcherze.' : 'Bot wypłaci je sam, gdy zwycięzca poda nick Minecraft.'), 'Zacznij').then(function (yes) { if (yes) go(); });
       } else go();
     });
     drawPlans();

@@ -352,7 +352,7 @@ test('Hammer AI giveaway_discord: the list is read, start / end / reroll become 
   assert.equal(stored(guild).length, 0, 'a card only');
   const card = c.actions[0];
   assert.deepEqual([card.kind, card.type, card.op, card.maxHammers, card.canHammers], ['panel', 'giveaway', 'start', 100_000, true]);
-  assert.deepEqual(card.fields, { prize: '', hammers: 500, plusDays: null, duration: '2d', winners: 3, channel: ch(guild, 'giveaways').id, channelName: ch(guild, 'giveaways').name, description: 'Dla widzów.', requiredRole: '', requiredRoleName: '', minInvites: 0, ping: true });
+  assert.deepEqual(card.fields, { prize: '', hammers: 500, plusDays: null, duration: '2d', winners: 3, channel: ch(guild, 'giveaways').id, channelName: ch(guild, 'giveaways').name, description: 'Dla widzów.', requiredRole: '', requiredRoleName: '', minInvites: 0, ping: true, asCode: true });
   assert.ok(card.channels.some((x) => x.id === ch(guild, 'chat').id) && card.roles.some((x) => x.id === role(guild, 'member')));
 
   const plus = ctx();
@@ -514,4 +514,24 @@ test('the panel: only 👑 CEO and 🔱 Co-CEO run giveaways – another admin s
   assert.equal(stored(guild)[0].ended, false, 'still running');
   assert.equal((await call('POST', `giveaways/${id}/end`, { who: 'admin', body: {} })).status, 200);
   assert.equal((await call('POST', `giveaways/${id}/reroll`, { who: 'dev', body: {} })).status, 403);
+});
+
+test('the panel: „Nagroda jako kod” ticked makes the bot-given prizes a gift code per winner, unticked keeps the nick', async (t) => {
+  const { guild, call } = await panel(t);
+  const coded = await call('POST', 'giveaways', { who: 'admin', body: { prize: '', duration: '1h', winners: 2, ping: false, asCode: true, rewards: { all: [{ type: 'thing', key: 'wings/angel' }, { type: 'plus', days: 7 }] } } });
+  assert.equal(coded.status, 200, JSON.stringify(coded.body));
+  const gw = stored(guild).find((g) => g.id === coded.body.started.id);
+  assert.equal(gw.asCode, true);
+  assert.match(textOf(ch(guild, 'giveaways').messageList.at(-1).body), /Zwycięzca dostanie kod-prezent – wpisze go w Hammer Launcherze: Skórka → „Mam kod”/);
+  assert.equal(coded.body.giveaways.find((g) => g.id === gw.id).asCode, true, 'the list says so');
+  // unticked (or an admin page from before that does not send it): the winner names the Minecraft account
+  const nick = await call('POST', 'giveaways', { who: 'admin', body: { prize: '', duration: '1h', ping: false, asCode: false, rewards: { all: [{ type: 'thing', key: 'wings/angel' }] } } });
+  const old = await call('POST', 'giveaways', { who: 'admin', body: { prize: '', duration: '1h', ping: false, rewards: { all: [{ type: 'thing', key: 'halo/halofire' }] } } });
+  for (const res of [nick, old]) {
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(stored(guild).find((g) => g.id === res.body.started.id).asCode, undefined);
+  }
+  // a prize the bot does not give (Discord Nitro) has nothing to put in a code
+  const nitro = await call('POST', 'giveaways', { who: 'admin', body: { prize: 'Discord Nitro', duration: '1h', ping: false, asCode: true } });
+  assert.equal(stored(guild).find((g) => g.id === nitro.body.started.id).asCode, undefined);
 });

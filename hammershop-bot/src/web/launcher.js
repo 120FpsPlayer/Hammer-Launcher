@@ -39,6 +39,11 @@
  *   POST items/redeem     header X-Minecraft-Token, { code } → { item, already, items, unlocked } – Skórka → „Mam kod”:
  *                         the item on that code goes to this Minecraft account (its limits: how many people, Hammer+ only,
  *                         only some nicks, until when). 10 tries a minute per address.
+ *                         A gift code („Kod-prezent”, src/web/giftcodes.js) is entered in the same field and answers also
+ *                         { gift: { code, name, already, hammers: { amount, balance } | null, plus: { days, until (unix s,
+ *                         0 = forever), had, code? (the Hammer+ code to activate) } | null, things: [{ key, kind, id, name,
+ *                         had, n?, item? }], failed: [{ name, reason }] } } – `item` is then the first item on a code it
+ *                         gave (older launchers show that one). Each Minecraft account uses a gift code once.
  *   GET items             header X-Minecraft-Token → { items: [what the account holds], unlocked: { capes, wings, halo,
  *                         hat, pet, trail, emotes, skies, sword, pickaxe, bow } } – what the launcher shows on Skórka and
  *                         writes for Hammer Client
@@ -164,6 +169,7 @@ const season = require('../lib/season');
 const community = require('./community');
 const launcherSession = require('./launcherSession');
 const codes = require('./codes'); // „Mam kod” – items on a code (capes from a picture, skins, cosmetics, emotes)
+const giftcodes = require('./giftcodes'); // „Mam kod” – gift codes: młotki, Hammer+, looks and items in one code
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
 
 const PREFIX = '/api/launcher/';
@@ -854,7 +860,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, shopPay = null, profileChanged = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -1003,9 +1009,23 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (route === 'items/redeem' && limited(req, 'launcher-redeem', 10)) return fail(res, 429, 'Za dużo prób – odczekaj minutę i spróbuj ponownie.');
     const body = route === 'items/redeem' ? await jsonBody(req, CAPE_LIMIT) : null;
     const who = await minecraftProfile(minecraftToken);
-    const result = body ? codes.redeem(body.code, who, { plus: plusOf(who.mc) }) : null;
+    // A gift code first (młotki, Hammer+, looks and items in one code – src/web/giftcodes.js), else an item on a code.
+    const gift = body ? await giftcodes.redeem(body.code, who, { grantPlus: giftPlus }) : null;
+    if (gift && (gift.fresh || gift.first)) Promise.resolve(giftUsed(giftcodes.usedLine(gift.gift, gift.use, gift.result))).catch(() => null);
+    const result = body && !gift ? codes.redeem(body.code, who, { plus: plusOf(who.mc) }) : null;
     const items = codes.ownedBy(who.mc).map(({ item, owner }) => codes.publicItem(item, owner));
-    return send(res, 200, { ...(result && { item: codes.publicItem(result.item, result.owner), already: result.already }), items, unlocked: codes.unlocked(who.mc) }, { 'cache-control': 'no-store' });
+    const giftItem = gift?.result.things.find((t) => t.item)?.item ?? null; // what older launchers show
+    return send(
+      res,
+      200,
+      {
+        ...(gift && { gift: gift.result, already: gift.result.already, ...(giftItem && { item: giftItem }) }),
+        ...(result && { item: codes.publicItem(result.item, result.owner), already: result.already }),
+        items,
+        unlocked: codes.unlocked(who.mc),
+      },
+      { 'cache-control': 'no-store' },
+    );
   }
 
   // The launcher asks for a longer code of its account (a renewal or a referral reward was issued since) – see plusRefresh.

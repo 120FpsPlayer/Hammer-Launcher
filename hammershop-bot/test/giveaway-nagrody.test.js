@@ -440,8 +440,8 @@ test('older giveaways keep working: młotki only and Hammer+ days only are what 
   assert.ok(webStore.shop().prizes[prizes.hammersKey(guild.id, gw, w.id)], 'paid under the old key');
   assert.equal(giveaways.paysHammers(gw), true);
 
-  // /giveaway start with the old options and no „nagroda” is the old giveaway
-  const plus = await command(owner(), 'start', { prize: 'Hammer+ 30 dni', duration: '1h', plus_days: 30 });
+  // /giveaway start with the old options, no „nagroda” and „jako-kod: nie” is the old giveaway (a code is the default now)
+  const plus = await command(owner(), 'start', { prize: 'Hammer+ 30 dni', duration: '1h', plus_days: 30, as_code: false });
   assert.match(textOf(lastResponse(plus)), /wystartował/);
   const old = Object.values(db.guild(guild.id).giveaways).find((g) => g.prize === 'Hammer+ 30 dni');
   assert.deepEqual([old.plusDays, old.rewards], [30, undefined]);
@@ -482,7 +482,7 @@ test('/giveaway start nagroda-bota: three prizes from the suggestions – młotk
 
   // the owner: a look + młotki from the list + Hammer+ days the old way – one set for each winner
   const ok = await command(owner(), 'start', { prize: 'Gwiazdka', duration: '1d', winners: 2, reward: 'cape/gold', reward_2: 'mlotki:500', plus_days: 7 });
-  assert.match(textOf(lastResponse(ok)), /wystartował[\s\S]*🎁 Bot wyda sam – na konto Minecraft, które poda zwycięzca: Każdy zwycięzca: Hammer\+ 7 dni \+ 500 (?:🔨|<:hs_mlotek:\d+>) \+ Peleryna: Złota \(razem najwyżej 1000 młotków\)\./);
+  assert.match(textOf(lastResponse(ok)), /wystartował[\s\S]*🎁 Bot wyda sam – jako kod-prezent do wpisania w launcherze \(Skórka → „Mam kod”\): Każdy zwycięzca: Hammer\+ 7 dni \+ 500 (?:🔨|<:hs_mlotek:\d+>) \+ Peleryna: Złota \(razem najwyżej 1000 młotków\)\./);
   const gw = Object.values(db.guild(guild.id).giveaways).find((g) => g.prize === 'Gwiazdka');
   assert.deepEqual(gw.rewards.all.map(rewards.partKey), ['plus', 'hammers', 'cape/gold']);
   assert.deepEqual([gw.hammers, gw.plusDays], [null, null]);

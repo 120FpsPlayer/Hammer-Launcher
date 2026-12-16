@@ -62,7 +62,8 @@
  *   POST   pings/panel           (owner) { channel (id or name), text? } → { url, channelId, channelName } – a card with
  *                                the „Wybierz powiadomienia” button (a click opens the member's own private list)
  *   GET    codes                 → „Kody” (Hammer Launcher's site – src/web/codes.js): { promos, items, plans, currency,
- *                                unlocks, emotes, canPromo }
+ *                                unlocks, emotes, canPromo, gifts (only for CEO / Co-CEO), giftPrizes (the prize picker's
+ *                                things), canGift }
  *   POST   codes/promos          (owner – it is money) { code, kind: 'promo' | 'creator', discountType: 'amount' | 'percent',
  *                                amount (zł) | percent, maxUses?, oncePerPerson, firstOnly, expiresAt?, plus? (works on
  *                                Hammer+), plans?, hammers? (works on packs of młotki), packs?, percents? { plans
@@ -85,6 +86,10 @@
  *   PUT    codes/items/<id>      the same fields (picture: a new token to change it), or { active } alone → { item }
  *   DELETE codes/items/<id>      the item and its picture go (whoever had it loses it)
  *   DELETE codes/items/<id>/owners/<mc>  takes it back from one player
+ *   POST   codes/gifts           (👑 CEO / 🔱 Co-CEO – młotki and Hammer+) „Kod-prezent” (src/web/giftcodes.js) { parts
+ *                                [{ type: 'hammers', amount } | { type: 'plus', days } | { type: 'thing', key }], name?, code?
+ *                                (own; else HG-…), maxUses? (1), days? | expiresAt?, note?, from? ('agent') } → { gift }
+ *   PUT    codes/gifts/<id>      (CEO / Co-CEO) { active } → { gift }      DELETE codes/gifts/<id> – only one nobody used
  *   GET    shop                  → „Sklep” (Hammer Launcher's site – src/web/shop.js): { packs, standardPacks, daily, deal,
  *                                  today, kinds, things, stats, top, recent, currency, minimum, canEdit }
  *   GET    shop/wallet?nick=     → { wallet | null, account { mc, nick } } – one account's młotki, purchases and history
@@ -152,6 +157,7 @@ const contact = () => require('./contact'); // (it uses line / block from this f
 const codes = require('./codes');
 const shop = require('./shop'); // „Sklep” – młotki
 const giveawayRewardsLib = require('../features/giveawayrewards'); // the giveaway prize picker and its labels
+const giftcodes = require('./giftcodes'); // „Kod-prezent” – młotki, Hammer+ and looks in one code
 
 const PREFIX = '/api/admin/';
 const LEVELS = ['info', 'warning', 'critical'];
@@ -350,6 +356,8 @@ function overview(h) {
 /** „Społeczność” as the panel shows it – ?state= picks the gallery's list, ?q= searches the ranking. */
 // ───────────── „Konkursy” ─────────────
 const contestsJson = () => ({ contests: contests.adminList(), places: contests.PLACES, maxDays: contests.MAX_PRIZE_DAYS, limits: contests.LIMITS });
+/** Does the contest form give any place a gift code? */
+const hasGifts = (input) => Array.isArray(input.gifts) && input.gifts.some((g) => (Array.isArray(g) ? g.length : String(g ?? '').trim()));
 const plDay = (ms) => {
   const p = require('../lib/intl').dateParts(ms, 'en-GB', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
@@ -381,6 +389,9 @@ function giveawayFields(input) {
     plusDays: whole(input.plusDays, 0, 3650, 'Hammer+ (dni, 0 = na zawsze)'),
     hammers: whole(input.hammers, 0, MAX_GIVEAWAY_HAMMERS, 'Młotki dla każdego zwycięzcy') || null,
     rewards: giveawayRewards(input.rewards),
+    // „Nagroda jako kod” (a gift code per winner, no Minecraft nick): the form's box and the Hammer AI card are ticked
+    // by default and always send it; a client that does not send it (an admin page from before) keeps the nick flow
+    asCode: input.asCode === true,
   };
 }
 /**
@@ -398,19 +409,21 @@ function giveawayRewards(raw) {
   const places = Array.isArray(raw.places) ? raw.places.slice(0, 30).map(set) : [];
   return { all: set(raw.all), ...(places.length && { places }) };
 }
-const prizeText = (prizes) => prizes.map((d, i) => (d ? `${i + 1}. miejsce ${daysText(d)}` : null)).filter(Boolean).join(', ') || 'bez nagród';
+/** A place's gift code in words („kod-prezent: 1000 młotków, Skrzydła: Smocze”) – '' without one. */
+const giftWords = (c, i) => (Array.isArray(c.gifts?.[i]) && c.gifts[i].length ? `kod-prezent: ${c.gifts[i].map(giveawayRewardsLib.partWords).join(', ')}` : '');
+const prizeText = (prizes, c = {}) => prizes.map((d, i) => [d ? daysText(d) : '', giftWords(c, i)].filter(Boolean).join(' + ')).map((t, i) => (t ? `${i + 1}. miejsce ${t}` : null)).filter(Boolean).join(', ') || 'bez nagród';
 /** The Discord post of a new contest (Polish – players read it). */
 const contestNews = (c) =>
   [
     c.description,
-    `**Nagrody:** ${c.prizes.map((d, i) => (d ? `${i + 1}. miejsce – ${daysText(d)} Hammer+` : null)).filter(Boolean).join(' · ') || 'chwała i miejsce w historii'}`,
+    `**Nagrody:** ${c.prizes.map((d, i) => [d ? `${daysText(d)} Hammer+` : '', giftWords(c, i)].filter(Boolean).join(' + ')).map((t, i) => (t ? `${i + 1}. miejsce – ${t}` : null)).filter(Boolean).join(' · ') || 'chwała i miejsce w historii'}`,
     `**Do kiedy:** ${plDay(c.end)}`,
     'Zgłoś swój zrzut z galerii graczy i głosuj na stronie konkursu. Potrzebujesz konta Minecraft połączonego z Discordem w Hammer Launcherze.',
   ].filter(Boolean).join('\n\n');
 /** The Discord post of the results. */
 const resultsNews = (c) =>
   [
-    c.winners.map((w) => `**${w.place}. miejsce:** ${w.name || 'gracz'} – ${w.votes} ${w.votes === 1 ? 'głos' : w.votes % 10 >= 2 && w.votes % 10 <= 4 && (w.votes % 100 < 12 || w.votes % 100 > 14) ? 'głosy' : 'głosów'}${w.days ? ` · ${daysText(w.days)} Hammer+` : ''}`).join('\n'),
+    c.winners.map((w) => `**${w.place}. miejsce:** ${w.name || 'gracz'} – ${w.votes} ${w.votes === 1 ? 'głos' : w.votes % 10 >= 2 && w.votes % 10 <= 4 && (w.votes % 100 < 12 || w.votes % 100 > 14) ? 'głosy' : 'głosów'}${w.days ? ` · ${daysText(w.days)} Hammer+` : ''}${w.giftId ? ' · kod-prezent' : ''}`).join('\n'),
     'Gratulacje! Nagrody są już na kontach Minecraft zwycięzców. Dziękujemy wszystkim za zrzuty i głosy.',
   ].join('\n\n');
 
@@ -496,7 +509,12 @@ function readBytes(req, limit, tooBig) {
 }
 
 /** „Kody” as the panel shows them. */
-function codesJson(h, owner) {
+/** The gift-code maker's picker: the same things as a giveaway's (Sklep looks, items on a code), their groups, the limits. */
+function giftPrizes() {
+  const things = giveawayRewardsLib.things();
+  return { things, groups: giveawayRewardsLib.groups(things), plans: giveawayRewardsLib.plans(), maxParts: giftcodes.MAX_PARTS, maxUses: giftcodes.MAX_USES, maxHammers: giveawayRewardsLib.MAX_HAMMERS, maxDays: giftcodes.MAX_DAYS };
+}
+function codesJson(h, owner, canGift = owner) {
   const named = (id) => (id ? { id, name: store._state().users[id]?.name ?? null } : null);
   return {
     promos: codes.promos().map((p) => ({ ...codes.promoRow(p, { currency: h.currency() }), createdBy: named(p.createdBy) })),
@@ -512,6 +530,10 @@ function codesJson(h, owner) {
     names: codes.NAMES,
     site: h.publicUrl?.() || '',
     canPromo: owner,
+    // „Kody-prezenty” – real młotki and Hammer+: listed for the ones who may make them (as giveaways: CEO and Co-CEO)
+    gifts: canGift ? giftcodes.rows() : [],
+    giftPrizes: canGift ? giftPrizes() : null,
+    canGift,
   };
 }
 
@@ -656,7 +678,7 @@ async function api(req, res, url, h) {
     if (route === 'messages') return h.send(res, 200, { messages: store.messageList().map((m) => messageRow(m)), unread: store.unreadMessages(), topics: contact().TOPICS, mail: mailInfo(), max: store.MAX_MESSAGES, canDelete: owner, canTest: owner });
     if (route === 'messages/count') return h.send(res, 200, { unread: store.unreadMessages(), total: store.messageList().length });
     if (route === 'partners' && profile.launcher) return h.send(res, 200, { partners: h.partners.list().map(partnerRow), info: h.partners.info() });
-    if (route === 'codes' && profile.launcher) return h.send(res, 200, codesJson(h, owner));
+    if (route === 'codes' && profile.launcher) return h.send(res, 200, codesJson(h, owner, await giveawayLeader(user)));
     if (route === 'shop' && profile.launcher) return h.send(res, 200, { ...shop.adminJson(h.currency()), canEdit: owner });
     if (route === 'shop/wallet' && profile.launcher) {
       const account = await h.plus.lookup(line(url.searchParams.get('nick'), 20));
@@ -912,8 +934,10 @@ async function api(req, res, url, h) {
     const [id, action, entryId] = String(arg ?? '').split('/');
     const input = Object(body);
     if (!id && method === 'POST') {
+      // a gift code is real młotki / Hammer+ – the ones who run giveaways (CEO, Co-CEO) set it
+      if (hasGifts(input) && !(await giveawayLeader(user))) return h.fail(res, 403, 'Kody-prezenty w nagrodach ustawiają tylko 👑 CEO i 🔱 Co-CEO.');
       const c = contests.create(input, user.id);
-      await log(`🏆 Nowy konkurs na zrzut ekranu: **${c.title}** (${plDay(c.start)} – ${plDay(c.end)}, nagrody: ${prizeText(c.prizes)})`);
+      await log(`🏆 Nowy konkurs na zrzut ekranu: **${c.title}** (${plDay(c.start)} – ${plDay(c.end)}, nagrody: ${prizeText(c.prizes, c)})`, { coin: true });
       if (input.announce === true) {
         const posted = await Promise.resolve(h.announce({ kind: 'news', title: `Konkurs na zrzut ekranu: ${c.title}`, body: contestNews(c), url: `${h.publicUrl()}/konkurs` })).catch(() => null);
         if (posted?.url) {
@@ -926,6 +950,9 @@ async function api(req, res, url, h) {
     const c = id ? contests.get(id) : null;
     if (!c) return h.fail(res, 404, 'Nie ma takiego konkursu.');
     if (!action && method === 'PUT') {
+      if (input.gifts !== undefined && JSON.stringify(input.gifts) !== JSON.stringify(contests.adminList().find((x) => x.id === id)?.giftWords ?? []) && hasGifts(input) && !(await giveawayLeader(user))) {
+        return h.fail(res, 403, 'Kody-prezenty w nagrodach ustawiają tylko 👑 CEO i 🔱 Co-CEO.');
+      }
       contests.update(id, input);
       await log(`🏆 Zmieniono konkurs: **${c.title}**`);
       return h.send(res, 200, contestsJson());
@@ -946,8 +973,12 @@ async function api(req, res, url, h) {
       return h.send(res, 200, contestsJson());
     }
     if (action === 'winners' && method === 'POST') {
-      const settled = await contests.settle(id, { by: user.id, grant: (prize) => h.contestPrize(prize) });
-      const lines = settled.winners.map((w) => `${w.place}. ${w.name || '?'} – ${w.votes} gł.${w.days ? (w.granted ? `, +${w.days} dni Hammer+` : `, nagroda NIE wydana: ${w.error ?? 'błąd'}`) : ''}`);
+      const settled = await contests.settle(id, { by: user.id, grant: (prize) => h.contestPrize(prize), giftDm: (gift) => h.contestGift?.(gift) ?? false });
+      const lines = settled.winners.map(
+        (w) =>
+          `${w.place}. ${w.name || '?'} – ${w.votes} gł.${w.days ? (w.granted ? `, +${w.days} dni Hammer+` : `, nagroda NIE wydana: ${w.error ?? 'błąd'}`) : ''}` +
+          (w.giftId ? `, kod-prezent ${w.giftDm ? 'wysłany na priv' : '– ⚠️ priv nie doszedł, kod jest w panelu'}` : w.giftError ? `, kod-prezent NIE zrobiony: ${w.giftError}` : ''),
+      );
       await log(`🏆 Wyniki konkursu **${settled.title}**${lines.length ? `:\n${lines.join('\n')}` : ': nikt nie dostał głosu'}`);
       if (input.announce === true && settled.winners.length) {
         const posted = await Promise.resolve(h.announce({ kind: 'news', title: `Wyniki konkursu: ${settled.title}`, body: resultsNews(settled), url: `${h.publicUrl()}/konkurs` })).catch(() => null);
@@ -1251,6 +1282,26 @@ async function api(req, res, url, h) {
       if (method === 'DELETE' && key) {
         if (!codes.removePromo(key)) return h.fail(res, 404, 'Nie ma takiego kodu – odśwież stronę.');
         await log(`🏷️ Usunięto kod **${codes.normalize(key)}**`);
+        return h.send(res, 200, { ok: true });
+      }
+    }
+    if (kind === 'gifts') {
+      // Real młotki and Hammer+ in one code – the ones who run giveaways (👑 CEO, 🔱 Co-CEO) make them.
+      if (!(await giveawayLeader(user))) return h.fail(res, 403, 'Kody-prezenty robią tylko 👑 CEO i 🔱 Co-CEO.');
+      if (method === 'POST' && !key) {
+        if (h.limited(req, 'gift-make', 30)) return h.fail(res, 429, 'Za dużo kodów naraz – odczekaj minutę.');
+        const g = giftcodes.create(body, { by: user.id, kind: body.from === 'agent' ? 'agent' : 'panel' });
+        await log(`🎁 Kod-prezent **${g.code}** (${g.name}): ${giftcodes.partsWords(g.parts)} · ${g.maxUses === 1 ? 'dla 1 osoby' : `dla ${plNumber(g.maxUses)} osób`}${g.expiresAt ? ` · ważny do ${plDate(g.expiresAt)}` : ''}`, { coin: true });
+        return h.send(res, 200, { gift: giftcodes.row(g) });
+      }
+      if (method === 'PUT' && key && !sub) {
+        const g = giftcodes.setActive(key, body.active === true);
+        await log(`🎁 Kod-prezent \`${g.code}\`: ${g.active ? 'włączony' : 'wyłączony'}`);
+        return h.send(res, 200, { gift: giftcodes.row(g) });
+      }
+      if (method === 'DELETE' && key && !sub) {
+        const g = giftcodes.remove(key);
+        await log(`🎁 Usunięto kod-prezent \`${g.code}\` (${g.name})`);
         return h.send(res, 200, { ok: true });
       }
     }

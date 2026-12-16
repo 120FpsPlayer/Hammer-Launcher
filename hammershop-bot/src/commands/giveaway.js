@@ -47,6 +47,8 @@ module.exports = {
         REWARD_OPTIONS.forEach((name, i) =>
           s.addStringOption((o) => o.setName(name).setDescription(i ? `Prize the bot hands out #${i + 1} (optional)` : 'Prize the bot hands out: młotki, Hammer+ or a launcher look (pick from the list)').setMaxLength(100).setAutocomplete(true)),
         );
+        // „Nagroda jako kod”: each winner gets a one-use gift code to type in the launcher – no Minecraft nick (src/web/giftcodes.js).
+        s.addBooleanOption((o) => o.setName('as_code').setDescription('Prize as a gift code typed in the launcher, no nick (default: yes)'));
       }
       return s;
     })
@@ -106,11 +108,12 @@ module.exports = {
         plusDays: o.getInteger('plus_days'),
         hammers,
         rewards: picked.length ? { all: picked } : null,
+        asCode: o.getBoolean('as_code') ?? true,
       });
       // Without Manage Server new joins have no inviter – min_invites would only count the invites from before.
       const blind = gw.minInvites && !invites.isReadable(guild.id) ? '\n⚠️ Nie widzę zaproszeń tego serwera (potrzebuję uprawnienia **Zarządzanie serwerem**) – do czasu naprawy nowe zaproszenia nie są liczone.' : '';
       const coins = gw.rewards
-        ? mlotki(guild, `\n🎁 Bot wyda sam – na konto Minecraft, które poda zwycięzca: ${rewardsLib.summary(gw.rewards, gw.winnersCount)}${rewardsLib.paysHammers(gw.rewards) ? ` (razem najwyżej ${giveaways.hammersText(rewardsLib.hammersTotal(gw.rewards, gw.winnersCount))})` : ''}.`)
+        ? mlotki(guild, `\n🎁 Bot wyda sam – ${gw.asCode ? 'jako kod-prezent do wpisania w launcherze (Skórka → „Mam kod”)' : 'na konto Minecraft, które poda zwycięzca'}: ${rewardsLib.summary(gw.rewards, gw.winnersCount)}${rewardsLib.paysHammers(gw.rewards) ? ` (razem najwyżej ${giveaways.hammersText(rewardsLib.hammersTotal(gw.rewards, gw.winnersCount))})` : ''}.`)
         : giveaways.hammersOf(gw)
           ? `\n${e(guild, 'mlotek')} Każdy zwycięzca dostanie **${giveaways.hammersText(gw.hammers)}** – bot wpłaci je sam na konto Minecraft, które poda zwycięzca (razem najwyżej ${giveaways.hammersText(gw.hammers * gw.winnersCount)}).`
           : '';

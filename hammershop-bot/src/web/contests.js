@@ -20,13 +20,19 @@
  *                                                 ends, state ('running' | 'upcoming'), prize { first, second, third }
  *                                                 (days of Hammer+), entries, url } – for the launcher's banner; public
  *
+ * A place can also win a gift code („Kod-prezent”, src/web/giftcodes.js – młotki, Hammer+, looks of the Sklep and items
+ * on a code in one code): `gifts` [1st, 2nd, 3rd] (lists of prizes, [] = none). Confirming the winners makes one
+ * one-use code per winning place (the same code if asked again) and sends it by DM to the Discord account the entry
+ * was sent from; the panel shows it too, so the team can hand it over when the DM does not get through.
+ *
  * The admin panel's „Konkursy” tab (src/web/admin.js) lists, creates, edits, closes, takes entries out and confirms
  * the winners (settle). Kept in data/web.json → community.contests (src/web/store.js):
  *
  *   [{ id, title, description, start, end (ms), prizes [1st, 2nd, 3rd] (days of Hammer+, 0 = no prize), createdBy,
  *      createdAt, closedAt, settledAt, settledBy, announced (the Discord message),
  *      entries [{ id, mc, discord, picture (gallery id), at }], votes { discordId: entryId },
- *      winners [{ place, entry, mc, name, votes, days, granted, codeId, codeDays, from, exp, dm, error }] }]
+ *      winners [{ place, entry, mc, name, votes, days, granted, codeId, codeDays, from, exp, dm, error,
+ *                 giftId?, giftDm?, giftError? }], gifts? [[part], [part], [part]] }]
  */
 
 const crypto = require('node:crypto');
@@ -85,7 +91,13 @@ function current(now = Date.now()) {
   return pick('running', (a, b) => a.end - b.end) ?? pick('upcoming', (a, b) => a.start - b.start) ?? pick('ended', (a, b) => b.end - a.end);
 }
 
-const prizeJson = (c) => ({ first: c.prizes[0] ?? 0, second: c.prizes[1] ?? 0, third: c.prizes[2] ?? 0 });
+const giftsOf = (c) => Array.from({ length: PLACES }, (_, i) => (Array.isArray(c.gifts?.[i]) ? c.gifts[i] : []));
+const rewardsLib = () => require('../features/giveawayrewards');
+/** The places' prizes: days of Hammer+ and, beside them, what each place's gift code carries (labels – „1000 🔨”). */
+const prizeJson = (c) => ({
+  first: c.prizes[0] ?? 0, second: c.prizes[1] ?? 0, third: c.prizes[2] ?? 0,
+  ...(giftsOf(c).some((set) => set.length) && { gifts: giftsOf(c).map((set) => set.map((p) => rewardsLib().partLabel(p))) }),
+});
 const nameOf = (mc) => profiles().nameOf(mc);
 
 /** What a signed-in visitor may do: their linked accounts (not shut out of the community). */
@@ -251,6 +263,25 @@ function fields(body, { partial = false, now = Date.now(), before = null } = {})
       return d;
     });
   }
+  // A gift code per place: the prizes by name („1000 młotków, Skrzydła: Smocze”) or as the picker's list.
+  if (body.gifts !== undefined && body.gifts !== null) {
+    if (!Array.isArray(body.gifts) || body.gifts.length > PLACES) throw problem(400, `Kody-prezenty: dla ${PLACES} pierwszych miejsc.`);
+    out.gifts = Array.from({ length: PLACES }, (_, i) => {
+      const raw = body.gifts[i];
+      if (raw === undefined || raw === null || raw === '' || (Array.isArray(raw) && !raw.length)) return [];
+      let parts = raw;
+      if (typeof raw === 'string') {
+        const found = rewardsLib().resolveList(raw);
+        if (found.error) throw problem(400, `Kod-prezent za ${i + 1}. miejsce: ${found.error}${found.candidates?.length ? ` Może chodzi o: ${found.candidates.slice(0, 6).join(', ')}.` : ''}`);
+        parts = found.parts;
+      }
+      try {
+        return require('./giftcodes').cleanParts(parts);
+      } catch (err) {
+        throw problem(400, `Kod-prezent za ${i + 1}. miejsce: ${err.message}`);
+      }
+    });
+  }
   const start = out.start ?? before?.start;
   const end = out.end ?? before?.end;
   if (end - start < MIN_LENGTH_MS) throw problem(400, 'Konkurs musi trwać co najmniej godzinę – koniec musi być po początku.');
@@ -276,7 +307,13 @@ function adminList(now = Date.now()) {
             return { id: e.id, name: nameOf(e.mc) || '?', who: userName(e.discord), at: e.at, votes: counted.get(e.id) ?? 0, counts: counted.has(e.id), picture: p ? { id: p.id, title: p.title, state: p.state } : null };
           })
           .sort((a, b) => Number(b.counts) - Number(a.counts) || b.votes - a.votes || a.at - b.at),
-        winners: (c.winners ?? []).map((w) => ({ place: w.place, name: w.name, votes: w.votes ?? 0, days: w.days, granted: Boolean(w.granted), exp: w.exp ?? null, dm: w.dm ?? null, error: w.error ?? null })),
+        winners: (c.winners ?? []).map((w) => ({
+          place: w.place, name: w.name, votes: w.votes ?? 0, days: w.days, granted: Boolean(w.granted), exp: w.exp ?? null, dm: w.dm ?? null, error: w.error ?? null,
+          // the place's gift code – shown here so the team can hand it over when the DM did not get through
+          gift: w.giftId ? { ...require('./giftcodes').usedBy(w.giftId, { code: true }), dm: w.giftDm ?? null } : null, giftError: w.giftError ?? null,
+        })),
+        gifts: giftsOf(c).map((set) => set.map((p) => rewardsLib().partLabel(p))),
+        giftWords: giftsOf(c).map((set) => set.map((p) => rewardsLib().partWords(p)).join(', ')),
       };
     });
 }
@@ -335,7 +372,7 @@ function removeEntry(id, entryId) {
 function remove(id) {
   const c = get(id);
   if (!c) throw problem(404, 'Nie ma takiego konkursu.');
-  if ((c.winners ?? []).some((w) => w.granted)) throw problem(409, 'Ten konkurs ma już przyznane nagrody – zostaje w historii.');
+  if ((c.winners ?? []).some((w) => w.granted || w.giftId)) throw problem(409, 'Ten konkurs ma już przyznane nagrody – zostaje w historii.');
   all().splice(all().indexOf(c), 1);
   store.communitySave();
   return c;
@@ -346,8 +383,10 @@ const settling = new Set();
  * The winners confirmed: the top PLACES entries with at least one vote win; each prize goes out through `grant`
  * ({ mc, name, days, discordId, contest, place } → { codeId, codeDays, from, exp, dm } – the bot issues the code like
  * /hammerplus grant and sends it by DM). A prize that fails is written down with its reason; the rest go on.
+ * A place with a gift code gets its one-use code (src/web/giftcodes.js), sent through `giftDm` ({ discordId, code,
+ * parts, contest, place } → DM delivered).
  */
-async function settle(id, { by = null, grant, now = Date.now() } = {}) {
+async function settle(id, { by = null, grant, giftDm = async () => false, now = Date.now() } = {}) {
   const c = get(id);
   if (!c) throw problem(404, 'Nie ma takiego konkursu.');
   const state = stateOf(c, now);
@@ -360,7 +399,20 @@ async function settle(id, { by = null, grant, now = Date.now() } = {}) {
     c.winners = top.map((e, i) => ({ place: i + 1, entry: e.id, mc: e.mc, discord: e.discord, name: nameOf(e.mc), votes: e.votes, days: c.prizes[i] ?? 0, granted: false }));
     Object.assign(c, { settledAt: now, settledBy: by });
     store.communitySave();
+    const gifts = giftsOf(c);
     for (const w of c.winners) {
+      const parts = gifts[w.place - 1];
+      if (parts.length) {
+        try {
+          const g = require('./giftcodes').forWinner({ key: `contest:${c.id}:${w.place}`, parts, name: `Konkurs: ${c.title}`.slice(0, 60), kind: 'contest', label: `konkurs „${c.title}”, ${w.place}. miejsce`, by, now });
+          w.giftId = g.id;
+          store.communitySave();
+          w.giftDm = Boolean(await Promise.resolve(giftDm({ discordId: w.discord, code: g.code, parts: g.parts, contest: c.title, place: w.place })).catch(() => false));
+        } catch (err) {
+          w.giftError = String(err?.message ?? err).replace(/\*\*|__|`/g, '').slice(0, 300);
+        }
+        store.communitySave();
+      }
       if (!w.days) continue;
       try {
         const r = await grant({ mc: w.mc, name: w.name, days: w.days, discordId: w.discord, contest: c.title, place: w.place });

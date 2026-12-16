@@ -14,7 +14,8 @@
  * (daj_mlotki → POST /api/admin/shop/grant; the prices and the packs are changed in Panel admina → Sklep), and
  * giveaways on Discord (giveaway_discord → POST /api/admin/giveaways…: start one – with any prize the bot hands out
  * itself: młotki, Hammer+, a look of the Sklep or an item on a code, the same for everyone or per place –, end it early,
- * reroll; "lista" and "nagrody" only read – ctx.giveaways, the bot's panelGiveaways; src/features/giveawayrewards.js).
+ * reroll; "lista" and "nagrody" only read – ctx.giveaways, the bot's panelGiveaways; src/features/giveawayrewards.js),
+ * and a gift code (kod_prezent → POST /api/admin/codes/gifts: młotki, Hammer+ and looks in one code – src/web/giftcodes.js).
  * What it cannot: upload files (the installer is uploaded in Panel admina → Wersje launchera) or change code (that is
  * a task for Claude Code – przygotuj_zadanie).
  *
@@ -228,6 +229,22 @@ const TOOLS = [
       wymagana_rola: str('Przy start: nazwa roli, którą trzeba mieć, żeby dołączyć, albo ""'),
       min_zaproszen: int('Przy start: ile ważnych zaproszeń trzeba mieć (0 = bez wymogu)'),
       ping: bool('Przy start: czy pingnąć rolę Giveawaye'),
+      jako_kod: bool('Przy start: nagroda jako kod-prezent – każdy zwycięzca dostaje jednorazowy kod i wpisuje go w launcherze (Skórka → „Mam kod”), bez podawania nicku; zwykle true'),
+    }),
+  },
+  {
+    name: 'kod_prezent',
+    description:
+      `Przygotuj kod-prezent: jeden kod, który daje naraz młotki 🔨, Hammer+ na dni albo na zawsze i rzeczy ze Sklepu (peleryny, skrzydła, nieba, skórki przedmiotów…) lub przedmioty na kod z „Kodów” – np. paczkę kosmetyków albo jedną kosmetykę. ${CARD} ` +
+      'Gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i wszystko trafia na konto Minecraft zalogowane w launcherze. Każde konto może użyć kodu raz; ile osób – ile_osob. Kod jest do rozdania (np. w konkursie, w nagrodę), nie zamienia się go na pieniądze. Nazwy rzeczy: giveaway_discord z operacją "nagrody".',
+    strict: true,
+    input_schema: object({
+      nagrody: str('Co daje kod, po przecinku – „1000 młotków”, „Hammer+ 30 dni” / „Hammer+ na zawsze”, rzeczy ze Sklepu po nazwie albo kluczu, przedmioty na kod po nazwie albo kodzie'),
+      nazwa: str('Nazwa kodu widoczna w panelu i w launcherze, np. „Paczka świąteczna”, albo "" = z nagród'),
+      kod: str('Własny kod (4–24 znaki: litery, cyfry, „-”, „_”) albo "" = losowy (HG-XXXX-XXXX-XXXX – najbezpieczniejszy)'),
+      ile_osob: int('Ilu osobom (kontom Minecraft) kod może zadziałać – zwykle 1'),
+      dni_waznosci: int('Ile dni kod można wpisać (0 = bez końca)'),
+      notatka: str('Notatka dla zespołu (np. dla kogo) albo ""'),
     }),
   },
 ];
@@ -447,6 +464,7 @@ async function prepareGiveaway(input, ctx) {
     type: 'giveaway', op: 'start', channels: info.channels.slice(0, 100), roles: info.roles.slice(0, 100), maxHammers: MAX_GIVEAWAY_HAMMERS, canHammers: Boolean(info.canHammers),
     fields: {
       prize, hammers: picked ? 0 : hammers, plusDays: picked ? null : plusDays, duration, winners, channel: channel.id, channelName: channel.name, description: clip(input.opis, 600), requiredRole: role?.id ?? '', requiredRoleName: role?.name ?? '', minInvites, ping: input.ping !== false,
+      asCode: input.jako_kod !== false, // „Nagroda jako kod” – on unless the owner says otherwise
       ...(picked && { rewards: cardRewards(picked) }),
     },
   });
@@ -457,6 +475,31 @@ async function prepareGiveaway(input, ctx) {
   }
   const said = [hammers ? `${hammers} młotków dla każdego z ${winners} zwycięzców (razem do ${hammers * winners})` : null, plusDays !== null ? `Hammer+ ${plusDays ? `${plusDays} dni` : 'na zawsze'}` : null].filter(Boolean).join(' i ');
   return READY(`Giveaway na #${channel.name}${said ? ` – ${said}` : ''}`);
+}
+
+/** kod_prezent → a card: what the code gives (by name, as the giveaway's prizes), how many people, how long. */
+function prepareGift(input, ctx) {
+  const wanted = oneLine(input.nagrody, 600);
+  if (!wanted) return 'Nie wiem, co ma dawać kod – zapytaj właściciela (np. ile młotków, Hammer+ na ile dni, które rzeczy ze Sklepu).';
+  const found = rewardsLib.resolveList(wanted);
+  if (found.error) return `${found.error}${found.candidates.length ? ` Może chodzi o: ${found.candidates.join(', ')}.` : ''} Sprawdź nazwy w giveaway_discord (operacja nagrody) albo zapytaj właściciela.`;
+  const giftcodes = require('./giftcodes');
+  let parts;
+  try {
+    parts = giftcodes.cleanParts(found.parts);
+  } catch (err) {
+    return `${err.message} Zapytaj właściciela.`;
+  }
+  const code = codes.normalize(input.kod);
+  if (code && !codes.CODE.test(code)) return `Kod „${code}” nie pasuje: 4–24 znaki – litery, cyfry, „-” i „_”. Zaproponuj inny albo zostaw pusty (losowy).`;
+  if (code && codes.taken(code)) return `Kod ${code} już jest – zaproponuj inny albo zostaw pusty (losowy).`;
+  const people = Number.isInteger(input.ile_osob) && input.ile_osob > 0 ? Math.min(input.ile_osob, giftcodes.MAX_USES) : 1;
+  const days = Number.isInteger(input.dni_waznosci) && input.dni_waznosci > 0 ? Math.min(input.dni_waznosci, 3650) : '';
+  push(ctx, {
+    type: 'gift',
+    fields: { name: oneLine(input.nazwa, 60), code, maxUses: people, days, note: oneLine(input.notatka, 200), parts: parts.map((p) => ({ ...p, label: rewardsLib.partLabel(p) })) },
+  });
+  return READY(`Kod-prezent: ${parts.map(rewardsLib.partWords).join(', ')} – dla ${people === 1 ? '1 osoby' : `${people} osób`}`);
 }
 
 function findPlan(wanted) {
@@ -680,6 +723,9 @@ function prepare(name, input, ctx) {
 
     case 'giveaway_discord':
       return prepareGiveaway(input, ctx);
+
+    case 'kod_prezent':
+      return prepareGift(input, ctx);
 
     default:
       return null;

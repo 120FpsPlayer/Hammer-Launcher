@@ -16,6 +16,10 @@
  * until: when the account stops holding it (ms; null / 0 = for good). An item past its until is left out at once, also
  * without asking the shop again. What Hammer Client gets („unlocked” in hammerclient-launcher.json) is worked out from
  * the items here, like the shop does it (hammershop-bot/src/web/codes.js → unlocked).
+ *
+ * A gift code („Kod-prezent”, hammershop-bot/src/web/giftcodes.js – a giveaway or contest prize, or one the owner made)
+ * is entered in the same field and gives młotki, Hammer+ and looks at once; the answer then also carries `gift` (see
+ * cleanGift), which redeem passes on checked. Older launchers simply ignore it.
  */
 
 const fs = require('node:fs');
@@ -66,6 +70,32 @@ function cleanItem(raw) {
     item.sky = raw.sky;
   }
   return item;
+}
+
+/**
+ * What a gift code gave, from the shop's answer, checked field by field – null when there is no such part:
+ *   { code, name, already, hammers: { amount, balance } | null, plus: { days (0 = forever), until (unix s; 0 = forever),
+ *     had (the account had Hammer+ forever already), code? (the Hammer+ code to store – services.js takes it and does
+ *     not pass it to the window) } | null, things: [{ key, kind, id, name, had, n? }], failed: [{ name, reason }] }
+ */
+function cleanGift(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const int = (v, max = Number.MAX_SAFE_INTEGER) => (Number.isInteger(v) && v >= 0 && v <= max ? v : null);
+  const code = text(raw.code, 24).toUpperCase();
+  if (!/^[A-Z0-9_-]{4,24}$/.test(code)) return null;
+  const coins = raw.hammers && typeof raw.hammers === 'object' && int(raw.hammers.amount, 1e7) ? { amount: raw.hammers.amount, balance: int(raw.hammers.balance) } : null;
+  const p = raw.plus && typeof raw.plus === 'object' ? raw.plus : null;
+  const plus = p && int(p.days, 3650) !== null
+    ? { days: p.days, until: int(p.until) ?? 0, had: p.had === true, ...(typeof p.code === 'string' && p.code.length <= 2000 && /^HP1\.[A-Za-z0-9._-]+$/.test(p.code) && { code: p.code }) }
+    : null;
+  const things = (Array.isArray(raw.things) ? raw.things : []).slice(0, 24).map((t) => {
+    if (!t || typeof t !== 'object' || typeof t.key !== 'string' || !/^[a-z]{2,16}\/[a-z0-9_-]{1,40}$/.test(t.key)) return null;
+    const [kind, id] = t.key.split('/');
+    return { key: t.key, kind, id, name: text(t.name, 60) || id, had: t.had === true, ...(int(t.n) && { n: t.n }) };
+  }).filter(Boolean);
+  const failed = (Array.isArray(raw.failed) ? raw.failed : []).slice(0, 24).map((f) => (f && typeof f === 'object' && text(f.name, 60) ? { name: text(f.name, 60), reason: text(f.reason, 200) } : null)).filter(Boolean);
+  return { code, name: text(raw.name, 60) || 'Kod-prezent', already: raw.already === true, hammers: coins, plus, things, failed };
 }
 
 /**
@@ -167,8 +197,8 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
   }
 
   /**
-   * „Mam kod”: redeems a code for the selected account → { item, already, items, unlocked }. The shop's refusals come
-   * with its own Polish text (no such code, used up, only for Hammer+ …).
+   * „Mam kod”: redeems a code for the selected account → { item, already, items, unlocked, gift? (a gift code – see
+   * cleanGift) }. The shop's refusals come with its own Polish text (no such code, used up, only for Hammer+ …).
    */
   async function redeem(code) {
     const clean = String(code ?? '').trim().toUpperCase();
@@ -183,7 +213,8 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
     }
     await keep(who.id, answer);
     const item = cleanItem(answer.item);
-    return { item: item ? decorate(item) : null, already: answer.already === true, ...state(who.id) };
+    const gift = cleanGift(answer.gift);
+    return { item: item ? decorate(item) : null, already: answer.already === true, ...state(who.id), ...(gift && { gift }) };
   }
 
   /** The picture of a cape or a skin on a code as a data URL – null when it is not here (yet). */
@@ -220,4 +251,4 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
   return { held, state, refresh, redeem, capeItem, unlocked: (mc) => unlockedOf(held(mc)), pictureBytes, pictureUrl };
 }
 
-module.exports = { createCodeItems, cleanItem, unlockedOf, isItemCape, itemOfCape };
+module.exports = { createCodeItems, cleanItem, cleanGift, unlockedOf, isItemCape, itemOfCape };

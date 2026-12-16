@@ -678,6 +678,16 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 .gw-things .empty { grid-column: 1 / -1; }
 .gw-gets { display: grid; gap: 2px; font-size: 13px; }
 .gw-gets b { font-weight: 600; }
+/* 🎁 „Nagroda jako kod” in the giveaway form, the gift-code maker in „Kody”, a contest place's gift code */
+label.check.gw-as-code { align-items: flex-start; padding: 10px 12px; border: 1px solid #ffd16640; border-radius: var(--radius-m); background: radial-gradient(120% 160% at 0% 0%, #ffd16614, transparent 65%), #ffffff03; font-size: 13.5px; line-height: 1.45; }
+label.check.gw-as-code input { flex: none; margin-top: 2px; }
+label.check.gw-as-code b { color: var(--gold, #ffd166); }
+#gift-box[hidden], .gift-made[hidden] { display: none; }
+.gift-made { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid #5fd08a66; border-radius: var(--radius-m); background: radial-gradient(120% 160% at 0% 0%, #5fd08a1f, transparent 70%), #0f0b08; box-shadow: 0 10px 26px -18px #5fd08acc; }
+.gift-made p { margin: 0; }
+.gift-made .row { flex-wrap: wrap; gap: 8px; align-items: center; }
+.contest-gift { display: grid; gap: 4px; padding: 8px 10px; border: 1px dashed #ffd16655; border-radius: 9px; background: #ffd1660a; font-size: 13px; }
+.contest-gift .code-big { font-size: 13px; justify-self: start; }
 @media (max-width: 560px) {
   .gw-prizes { padding: 12px 10px; }
   .gw-things { grid-template-columns: 1fr; max-height: 300px; }

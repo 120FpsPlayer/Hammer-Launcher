@@ -796,7 +796,7 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
 
 test('the panel lists the codes with what they did; only the owner touches the money', async () => {
   const list = ok(await call('GET', '/api/admin/codes', { who: OWNER }));
-  assert.deepEqual(Object.keys(list).sort(), ['canPromo', 'currency', 'emotes', 'items', 'maxReward', 'minimum', 'names', 'packs', 'plans', 'promos', 'site', 'slots', 'unlocks']);
+  assert.deepEqual(Object.keys(list).sort(), ['canGift', 'canPromo', 'currency', 'emotes', 'giftPrizes', 'gifts', 'items', 'maxReward', 'minimum', 'names', 'packs', 'plans', 'promos', 'site', 'slots', 'unlocks']);
   assert.equal(list.canPromo, true);
   assert.equal(list.minimum, 200);
   const zima = list.promos.find((p) => p.code === 'ZIMA10');

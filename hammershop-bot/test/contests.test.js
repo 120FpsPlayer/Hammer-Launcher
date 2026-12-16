@@ -384,3 +384,48 @@ test('the admin confirms the winners: a real Hammer+ code onto the entry\'s Mine
   assert.equal((await call('DELETE', `/api/admin/contests/${c.id}`, { as: 'Szef' })).status, 409);
   assert.equal(hammerplus.codes(guild.id).filter((r) => r.source === 'contest').length, 2);
 });
+
+test('a place can win a gift code: one code per winning place, by DM and in the panel – the account it lands on is the one that types it', async () => {
+  const giftcodes = require('../src/web/giftcodes');
+  const shop = require('../src/web/shop');
+  // the prizes by name, as the panel's fields send them; a mistake is said in Polish
+  const wrong = await newContest({ title: 'Zła nagroda', prizes: [0, 0, 0], gifts: ['smok z kosmosu', '', ''] });
+  assert.equal(wrong.status, 400);
+  assert.match(wrong.body.error, /Kod-prezent za 1\. miejsce: Nie znam nagrody „smok z kosmosu”/);
+  const made = await newContest({ title: 'Zimowy zamek', prizes: [7, 0, 0], gifts: ['1000 młotków, Skrzydła: Smocze', 'Hammer+ 30 dni', ''] });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const c = contests.current();
+  const row = made.body.contests.find((x) => x.id === c.id);
+  assert.deepEqual(row.gifts, [['1000 🔨', 'Skrzydła: Smocze'], ['Hammer+ 30 dni'], []]);
+  assert.deepEqual(row.giftWords, ['1000 młotków, Skrzydła: Smocze', 'Hammer+ 30 dni', '']);
+  assert.deepEqual((await call('GET', '/api/contest')).body.current.prize.gifts, [['1000 🔨', 'Skrzydła: Smocze'], ['Hammer+ 30 dni'], []], 'the page says what each place wins');
+
+  const pics = { bolek: addPicture('Bolek1', 'Zamek'), cela: addPicture('Cela1', 'Lód') };
+  assert.equal((await enter('Bolek', c.id, pics.bolek)).status, 200);
+  assert.equal((await enter('Cela', c.id, pics.cela)).status, 200);
+  for (const who of ['Ala', 'Ewa']) assert.equal((await vote(who, c.id, entryOf(c.id, pics.bolek))).status, 200);
+  assert.equal((await vote('Bolek', c.id, entryOf(c.id, pics.cela))).status, 200);
+  assert.equal((await call('POST', `/api/admin/contests/${c.id}/close`, { as: 'Szef', body: {} })).status, 200);
+  const dmsBefore = guild.dms.length;
+  const done = await call('POST', `/api/admin/contests/${c.id}/winners`, { as: 'Szef', body: { announce: false } });
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  const [first, second] = done.body.contests.find((x) => x.id === c.id).winners;
+  assert.deepEqual([first.name, first.granted, first.gift.used, first.gift.dm], ['Bolek1', true, false, true]);
+  assert.match(first.gift.code, /^HG-/);
+  assert.deepEqual([second.name, second.days, second.gift.dm], ['Cela1', 0, true]);
+  assert.notEqual(first.gift.code, second.gift.code);
+
+  // the DM: the place, the code, what is in it and where to type it
+  const dm = guild.dms.slice(dmsBefore).find((d) => d.to === BOLEK.id && JSON.stringify(d.payload).includes(first.gift.code));
+  assert.ok(dm, 'the gift code by DM');
+  assert.match(JSON.stringify(dm.payload), /1\. miejsce w konkursie „Zimowy zamek”[\s\S]*kod-prezent[\s\S]*1000 młotków, Skrzydła: Smocze[\s\S]*Skórka[\s\S]*„Mam kod”/);
+  assert.equal(JSON.stringify((await call('GET', '/api/contest')).body).includes('HG-'), false, 'never a code on the public page');
+
+  // typed in the launcher: everything onto the account signed in there
+  const used = await giftcodes.redeem(first.gift.code, { mc: mcOf('Bolek1'), name: 'Bolek1' });
+  assert.deepEqual([used.result.hammers.amount, used.result.things.map((t) => t.key)], [1000, ['wings/dragon']]);
+  assert.equal(shop.balanceOf(mcOf('Bolek1')), 1000);
+  const after = (await call('GET', '/api/admin/contests', { as: 'Szef' })).body.contests.find((x) => x.id === c.id).winners[0];
+  assert.deepEqual([after.gift.used, after.gift.nick], [true, 'Bolek1']);
+  assert.equal((await call('DELETE', `/api/admin/contests/${c.id}`, { as: 'Szef' })).status, 409, 'a contest that gave codes stays in the history');
+});

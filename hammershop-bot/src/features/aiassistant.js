@@ -511,6 +511,11 @@ async function answer(channel) {
     await refreshPanel(channel);
     return dm;
   };
+  ctx.deliverGift = async (granted) => {
+    const dm = await deliverGift(channel, ticket, granted);
+    await refreshPanel(channel);
+    return dm;
+  };
 
   let outcome;
   const s = state(channel.id);
@@ -869,6 +874,25 @@ async function deliverRewards(channel, ticket, r) {
   return dm;
 }
 
+/**
+ * „Nagroda jako kod”: the winner's gift code (prizes.claim made it) – in the ticket (only the winner and the team see
+ * it), by DM, and the log channel's line (never the code). → whether the DM got through
+ */
+async function deliverGift(channel, ticket, r) {
+  const guild = channel.guild;
+  const { giftText, giftByDm, logWin } = require('./giveawayprize');
+  const dm = await giftByDm(guild, ticket.ownerId, r);
+  await channel
+    .send(
+      notice(COLORS.success, truncate(`## 🎁 Twoja nagroda\n<@${ticket.ownerId}>, gratulacje wygranej w giveawayu **${r.gw.prize}**!\n${giftText(guild, r, { dm })}`, 3900), {
+        mentions: { users: [ticket.ownerId] },
+      }),
+    )
+    .catch((err) => console.warn('[asystent] nie udało się wysłać kodu-prezentu w tickecie:', err.message));
+  await logWin(guild, ticket.ownerId, r, { where: `ticket ${channel} (\`#${pad(ticket.number)}\`)` });
+  return dm;
+}
+
 // ───────────── No-AI mode: prizes with buttons ─────────────
 
 const PRIZE_ERRORS = {
@@ -883,6 +907,7 @@ const PRIZE_ERRORS = {
 function prizeError(r, channelId = null) {
   if (r.result !== 'already') return PRIZE_ERRORS[r.result] ?? 'Nie udało się odebrać nagrody.';
   if (r.claim.status !== 'granted') return 'Ta nagroda jest już zgłoszona zespołowi – wyda ją ręcznie.';
+  if (r.claim.giftId) return require('./giveawayprize').giftAgain(r.claim);
   if (r.claim.parts) return `Ta nagroda została już odebrana – na konto Minecraft \`${r.claim.nick}\` trafiło: ${prizes.partsText(r.claim)}.`;
   if (r.claim.hammers) {
     return `Ta nagroda została już odebrana – ${giveaways.hammersText(r.claim.hammers)} trafiło na konto Minecraft \`${r.claim.nick}\`${r.claim.codeId ? ' (kod Hammer+ dla tego konta też został wydany)' : ''}. Wydasz je w Hammer Launcherze → Sklep.`;
@@ -902,6 +927,10 @@ function rewardPanel(guild, ticket, { after = false } = {}) {
   const lines = list.map((gw) => {
     const prize = prizes.prizeOf(gw);
     const late = Date.now() > prizes.claimDeadline(gw, ticket.ownerId);
+    if (gw.asCode) {
+      const mine = giveaways.rewardsFor(gw, ticket.ownerId);
+      return `> 🎁 **${gw.prize}** · ${late ? 'minęło 48 h – o wydaniu zdecyduje zespół' : mine.length && giveaways.hammersReady() ? `kod-prezent od razu (${mine.map(rewardsLib.partWords).join(' + ')})` : 'wyda zespół'}`;
+    }
     if (gw.rewards) {
       const mine = giveaways.rewardsFor(gw, ticket.ownerId);
       const ready = mine.length && (giveaways.hammersReady() || !rewardsLib.needsShop(mine));
@@ -989,6 +1018,11 @@ async function nickSubmit(interaction, gwId) {
 async function finishClaim(interaction, ticket, gwId, nick) {
   const channel = interaction.channel;
   const r = await prizes.claim({ guildId: interaction.guild.id, userId: ticket.ownerId, giveawayId: gwId, nick, botId: interaction.client?.user?.id ?? null, channelId: channel.id });
+  if (r.result === 'granted' && r.gift) {
+    const dm = await deliverGift(channel, ticket, r);
+    await refreshPanel(channel);
+    return reply(interaction, `Gotowe! Twój kod-prezent jest w tickecie${dm ? ' i w Twoich wiadomościach prywatnych' : ' – wiadomość prywatna nie doszła, więc zachowaj go stamtąd'}. Wpisz go w Hammer Launcherze: Skórka → „Mam kod”.`);
+  }
   if (r.result === 'granted' && r.parts) {
     const dm = await deliverRewards(channel, ticket, r);
     await refreshPanel(channel);

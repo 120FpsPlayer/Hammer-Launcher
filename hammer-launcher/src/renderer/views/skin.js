@@ -817,6 +817,15 @@
         });
     }
 
+    /** The wardrobe's tab of a thing from a gift code. */
+    const giftTab = (t) => (t?.kind === 'cape' ? 'capes' : t?.kind === 'emote' ? 'emotes' : HS.shopUi.ITEM_KINDS.includes(t?.kind) ? 'items' : ['wings', 'halo', 'hat', 'pet', 'trail'].includes(t?.kind) ? 'extras' : 'codes');
+    /** A gift code's item on a code, drawn like the „Mam kod” list draws it (its picture is stored by now). */
+    function giftPicture(t) {
+      if (t.kind !== 'item') return null;
+      const item = codes.items.find((i) => i.id === t.id);
+      return item ? itemPic(item, 52) : null;
+    }
+
     function codesCard() {
       const input = h('input.input.code-input', { maxLength: 24, placeholder: 'np. TEST2026', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Kod na przedmiot' });
       input.addEventListener('input', () => {
@@ -835,7 +844,10 @@
           codes = { items: res.items, unlocked: res.unlocked };
           await reloadLooks();
           draw();
-          if (res.item) gotDialog(res.item, res.already);
+          // a gift code („Kod-prezent”): młotki, Hammer+ and looks in one window; items on a code with their own pictures.
+          // (Hammer+ switched on by it draws this page anew meanwhile – „Do szafy” opens the page that is shown now.)
+          if (res.gift) HS.codeGift.show(res.gift, { picture: giftPicture, onWardrobe: (t) => HS.skinUi.open(giftTab(t)) });
+          else if (res.item) gotDialog(res.item, res.already);
         });
         return undefined;
       });
@@ -846,7 +858,7 @@
         h('div.card-head', icon('key'), h('h2.grow', 'Mam kod'), list.length ? h('span.dim', { style: { fontSize: '12.5px' } }, fmt.count(list.length, 'przedmiot', 'przedmioty', 'przedmiotów')) : null),
         h(
           'div.codes-body',
-          h('div.codes-enter', h('p.codes-lead', 'Kod od twórcy, z konkursu albo z Discorda? Wpisz go – peleryna, skórka, dodatek albo emotka trafią prosto do Ciebie.'), form),
+          h('div.codes-enter', h('p.codes-lead', 'Kod od twórcy, z konkursu albo z Discorda? Wpisz go – peleryna, skórka, dodatek, emotka, a z kodu-prezentu też młotki i Hammer+ trafią prosto do Ciebie.'), form),
           list.length
           ? h(
               'div.code-items',

@@ -286,6 +286,32 @@ function mock() {
     KORONA: () => ({ id: 'b2c3d4e5f6', name: 'Korona z konkursu', description: '', type: 'cosmetic', og: false, plusOnly: false, n: 12, until: Date.now() + 30 * 86400e3, at: Date.now(), slot: 'hat', ref: 'crown' }),
     LUK: () => ({ id: 'c3d4e5f6a7', name: 'Neonowy łuk z turnieju', description: '', type: 'cosmetic', og: false, plusOnly: false, n: 3, until: null, at: Date.now(), slot: 'bow', ref: 'bow_neon' }),
   };
+  // HG-ZIMA-2026-WYGR: a giveaway's gift code – 500 młotków, Hammer+ na 30 dni, the angel wings and a numbered OG cape.
+  const GIFT_CODE = 'HG-ZIMA-2026-WYGR';
+  let giftUsed = false;
+  function giftRedeem() {
+    const already = giftUsed;
+    if (!giftUsed) {
+      giftUsed = true;
+      wallet.hammers += 500;
+      wallet.history.unshift({ d: 500, why: 'gift', text: `Kod-prezent ${GIFT_CODE}`, at: Date.now() });
+      plus.codeItems.unshift(
+        { id: '5000000901', name: 'Skrzydła: Anielskie', description: '', og: false, plusOnly: false, until: null, at: Date.now(), shop: true, shopKey: 'wings/angel', type: 'cosmetic', slot: 'wings', ref: 'angel' },
+        { id: 'd4e5f6a7b8', name: 'Peleryna Zimy 2026', description: 'Nagroda z giveawayu – 20 sztuk, każda z numerem.', type: 'cape', og: true, plusOnly: false, total: 20, n: 4, until: null, at: Date.now(), cape: 'item/d4e5f6a7b8c9d0e1', picture: '/api/launcher/items/d4e5f6a7b8c9d0e1.png', image: capeArt('#0c4a6e', '#7dd3fc') },
+      );
+      Object.assign(plus, { active: true, why: null });
+      window.__emit('plus:status', plusStatus());
+      shopTell();
+    }
+    const gift = {
+      code: GIFT_CODE, name: 'Hammer+ 30 dni + 500 młotków + 2 rzeczy', already,
+      hammers: { amount: 500, balance: wallet.hammers },
+      plus: { days: 30, until: UNTIL, had: false, active: plus.active },
+      things: [{ key: 'wings/angel', kind: 'wings', id: 'angel', name: 'Skrzydła: Anielskie', had: false }, { key: 'item/d4e5f6a7b8', kind: 'item', id: 'd4e5f6a7b8', name: 'Peleryna Zimy 2026', had: false, n: 4 }],
+      failed: [],
+    };
+    return { item: plus.codeItems.find((i) => i.id === 'd4e5f6a7b8'), already, ...codesState(), gift };
+  }
   const codeUnlocked = () => {
     const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], sword: [], pickaxe: [], bow: [], emotes: [], skies: [] };
     for (const i of plus.codeItems) {
@@ -1191,6 +1217,9 @@ function mock() {
       refresh: async () => (await wait(200), codesState()),
       redeem: async (code) => {
         await wait(300);
+        // A gift code („Kod-prezent” – hammershop-bot/src/web/giftcodes.js): młotki, Hammer+ and looks in one code, as
+        // services.js giftTaken hands it to the window (the Hammer+ code itself stays in the main process).
+        if (String(code).trim().toUpperCase() === GIFT_CODE) return giftRedeem();
         const make = CODE_ITEMS[String(code).trim().toUpperCase()];
         if (!make) throw new Error('Nie ma takiego kodu – sprawdź pisownię.'); // the bot's own words (hammershop-bot/src/web/codes.js)
         const item = make();

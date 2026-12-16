@@ -8,8 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { tmpDir } = require('./helpers');
-const { createCodeItems, cleanItem, unlockedOf, isItemCape, itemOfCape } = require('../src/main/codeitems');
+const { tmpDir, plusKeys } = require('./helpers');
+const { createCodeItems, cleanItem, cleanGift, unlockedOf, isItemCape, itemOfCape } = require('../src/main/codeitems');
 const { launcherFile } = require('../src/main/hammerclient');
 const { createServices } = require('../src/main/services');
 const { sanitize, plusOnly, DEFAULT_SETTINGS } = require('../src/main/settings');
@@ -30,7 +30,7 @@ const WAVE = { id: 'd4e5f6a7b8', name: 'Machanie', type: 'emote', og: false, plu
 
 /** The shop's part for items on a code: GET /items, POST /items/redeem, the pictures, PUT /cape with a Minecraft sign-in. */
 function fakeShop(start = []) {
-  const shop = { held: [...start], calls: [], mode: 'ok', codes: { TEST2026: CAPE, KORONA: CROWN, ZLOTA: GOLD, MACHAJ: WAVE } };
+  const shop = { held: [...start], calls: [], mode: 'ok', codes: { TEST2026: CAPE, KORONA: CROWN, ZLOTA: GOLD, MACHAJ: WAVE }, gifts: {}, used: new Set() };
   const answer = (status, body) => ({ status, text: async () => JSON.stringify(body), arrayBuffer: async () => new ArrayBuffer(0) });
   shop.fetch = async (url, opts = {}) => {
     const u = new URL(url);
@@ -39,6 +39,14 @@ function fakeShop(start = []) {
     if (shop.mode === 'down') throw new Error('ECONNREFUSED');
     if (/^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/.test(u.pathname)) return { status: 200, arrayBuffer: async () => PNG.buffer.slice(PNG.byteOffset, PNG.byteOffset + PNG.length) };
     if (u.pathname === '/api/launcher/items') return answer(200, { items: shop.held, unlocked: {} });
+    if (u.pathname === '/api/launcher/items/redeem' && shop.gifts[String(body.code).toUpperCase()]) {
+      // a gift code (hammershop-bot/src/web/giftcodes.js): what it gave, and the first item on a code for older launchers
+      const code = String(body.code).toUpperCase();
+      const { gift, items = [] } = shop.gifts[code];
+      const already = shop.used.has(code);
+      if (!already) shop.used.add(code), shop.held.unshift(...items);
+      return answer(200, { gift: { ...gift, already }, already, ...(items[0] && { item: items[0] }), items: shop.held, unlocked: {} });
+    }
     if (u.pathname === '/api/launcher/items/redeem') {
       const item = shop.codes[String(body.code).toUpperCase()];
       if (!item) return answer(404, { error: 'Nie ma takiego kodu – sprawdź, czy dobrze go przepisałeś.' });
@@ -47,6 +55,9 @@ function fakeShop(start = []) {
       return answer(200, { item, already, items: shop.held, unlocked: {} });
     }
     if (u.pathname === '/api/launcher/cape') return answer(200, { cape: body.cape, ...(body.cosmetics && { cosmetics: body.cosmetics }) });
+    // the community session the wallet is asked with (social.js → hammers.js), and the wallet itself
+    if (u.pathname === '/api/launcher/session') return answer(200, { session: 'HL1.s1.sig', mc: MC, name: 'Gracz', until: Date.now() + 3_600_000 });
+    if (u.pathname === '/api/launcher/shop') return answer(200, { shop: null });
     return answer(404, { error: 'Nie ma takiej strony.' });
   };
   return shop;
@@ -106,6 +117,64 @@ test('codeitems: redeem and refresh keep the answer per account, the pictures co
   shop.mode = 'ok';
   shop.held = [];
   assert.deepEqual((await items.refresh()).items, []);
+});
+
+test('codeitems: a gift code\'s answer is checked field by field – a broken part is left out, the rest stays', () => {
+  const raw = {
+    code: 'hg-abcd-efgh-jklm', name: 'Nagroda\u0000 z giveawayu', already: false,
+    hammers: { amount: 500, balance: 1500 }, plus: { days: 30, until: 1800000000, had: false, code: 'HP1.eyJ9.c2ln' },
+    things: [{ key: 'wings/angel', kind: 'wings', id: 'angel', name: 'Skrzydła: Anielskie', had: false }, { key: `item/${CAPE.id}`, name: 'Smocza peleryna', n: 7 }, { key: '../../etc', name: 'x' }, null],
+    failed: [{ name: 'Hammer+ 30 dni', reason: 'Bot wyda go, gdy wróci.' }, { reason: 'bez nazwy' }],
+  };
+  assert.deepEqual(cleanGift(raw), {
+    code: 'HG-ABCD-EFGH-JKLM', name: 'Nagroda z giveawayu', already: false,
+    hammers: { amount: 500, balance: 1500 }, plus: { days: 30, until: 1800000000, had: false, code: 'HP1.eyJ9.c2ln' },
+    things: [{ key: 'wings/angel', kind: 'wings', id: 'angel', name: 'Skrzydła: Anielskie', had: false }, { key: `item/${CAPE.id}`, kind: 'item', id: CAPE.id, name: 'Smocza peleryna', had: false, n: 7 }],
+    failed: [{ name: 'Hammer+ 30 dni', reason: 'Bot wyda go, gdy wróci.' }],
+  });
+  // what is not a gift, or not its parts: nothing, or no such part
+  assert.equal(cleanGift(null), null);
+  assert.equal(cleanGift({ code: 'x' }), null);
+  const odd = cleanGift({ code: 'HG-ABCD-EFGH-JKLM', hammers: { amount: -5 }, plus: { days: 'ever', code: 'HP1.x.y' }, things: 'all' });
+  assert.deepEqual([odd.hammers, odd.plus, odd.things, odd.failed, odd.name], [null, null, [], [], 'Kod-prezent']);
+  assert.equal(cleanGift({ code: 'HG-ABCD-EFGH-JKLM', plus: { days: 0, code: 'javascript:alert(1)' } }).plus.code, undefined, 'only a Hammer+ code goes on');
+});
+
+test('services: a gift code stores its Hammer+ code for the account, asks for the wallet again – and the window gets no Hammer+ code', async () => {
+  const keys = plusKeys();
+  const shop = fakeShop();
+  const until = Math.floor(Date.now() / 1000) + 30 * 86400;
+  const plusCode = keys.code({ mc: MC, exp: until, id: 'f1f2f3f4f5f6f7f8' });
+  shop.gifts['HG-ABCD-EFGH-JKLM'] = {
+    gift: { code: 'HG-ABCD-EFGH-JKLM', name: 'Nagroda z giveawayu', hammers: { amount: 500, balance: 500 }, plus: { days: 30, until, had: false, code: plusCode }, things: [{ key: 'hat/crown', kind: 'hat', id: 'crown', name: 'Czapka: Korona', had: false }], failed: [] },
+    items: [{ ...CROWN, shop: true }],
+  };
+  const events = [];
+  const account = { id: MC, name: 'Gracz', addedAt: 1 };
+  const s = createServices({
+    root: tmpDir(),
+    config: { brand: 'HammerShop', website: 'https://hammerclient.com', plusPublicKey: keys.publicKey, server: { address: '' } },
+    accounts: { list: () => [account], launchAuth: async () => ({ id: MC, name: 'Gracz', accessToken: 'mc-token' }) },
+    fetchFn: shop.fetch,
+    emit: (channel, payload) => events.push([channel, payload]),
+  });
+  s.settings.set({ selectedAccount: MC });
+  assert.equal(s.plus.status().active, false);
+
+  const got = await s.codes.redeem('hg-abcd-efgh-jklm');
+  assert.deepEqual(got.gift.plus, { days: 30, until, had: false, active: true }, 'Hammer+ runs – its code stays in the main process');
+  assert.equal(JSON.stringify(got).includes(plusCode), false);
+  assert.deepEqual([got.gift.hammers, got.gift.things.map((t) => t.key)], [{ amount: 500, balance: 500 }, ['hat/crown']]);
+  assert.equal(got.item.id, CROWN.id, 'what older windows show');
+  const st = s.plus.status();
+  assert.deepEqual([st.active, st.until], [true, until], 'stored like a pasted code');
+  assert.ok(events.some(([channel, payload]) => channel === 'plus:status' && payload.active), 'the window hears Hammer+ is on');
+  assert.ok(shop.calls.some((c) => c.method === 'GET' && c.path === '/api/launcher/shop'), 'the wallet is asked again');
+  assert.deepEqual(s.plus.cosmetics().owned.hat, ['crown'], 'the look is held');
+
+  // entered again: the same answer, „already” – nothing new to store
+  const again = await s.codes.redeem('HG-ABCD-EFGH-JKLM');
+  assert.deepEqual([again.gift.already, again.already, again.gift.plus.active], [true, true, true]);
 });
 
 test('Hammer Client gets "unlocked" only when something is held – and may wear an item cape', () => {

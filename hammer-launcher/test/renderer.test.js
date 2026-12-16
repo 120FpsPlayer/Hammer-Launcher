@@ -711,6 +711,38 @@ ui('Skórka → Przedmioty: a locked skin opens the Sklep, a bought one is in th
   });
 });
 
+ui('Skórka → „Mam kod” with a gift code: one window shows the młotki, Hammer+ and every thing – the wallet, Hammer+ and the wardrobe follow; entered again it says so', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Skórka');
+    await page.locator('.wr-tab[data-tab="codes"]').click();
+    await page.locator('.code-input').fill('hg-zima-2026-wygr');
+    await page.locator('.code-redeem button').click();
+    await page.locator('.modal .cg').waitFor();
+    assert.equal(await page.locator('.modal h2').textContent(), 'Kod-prezent odebrany!');
+    assert.equal(await page.locator('.modal .cg-code').textContent(), 'HG-ZIMA-2026-WYGR');
+    assert.match(await page.locator('.modal .cg-row.coins').textContent(), /\+500 młotków[\s\S]*Masz teraz 2[\s\u00a0]?150 młotków/);
+    assert.match(await page.locator('.modal .cg-row.plus').textContent(), /Hammer\+ na 30 dni[\s\S]*Działa do 11 grudnia 2026/);
+    assert.equal(await page.locator('.modal .cg-row:not(.coins):not(.plus)').count(), 2, 'the wings and the cape');
+    assert.equal(await page.locator('.modal .cg-row .cg-pic canvas.cape-view').count(), 1, 'the item on a code with its own picture');
+    assert.match(await page.locator('.modal .cg-list').textContent(), /Peleryna Zimy 2026 #4/);
+    assert.equal(await page.locator('.modal .cg-row.bad').count(), 0);
+    // the wallet in the title bar and Hammer+ followed, the wardrobe holds the new things
+    await until(() => /2[\s\u00a0]?150/.test(document.getElementById('tb-hammers').textContent));
+    await until(() => document.querySelector('#tb-plus.on'));
+    await page.locator('.modal button', { hasText: 'Do szafy' }).click();
+    await until(() => !document.querySelector('.modal') && document.querySelector('.wr-tab.on[data-tab="extras"]'));
+    await page.locator('.wr-tab[data-tab="codes"]').click();
+    await until(() => document.querySelector('.codes-card .code-item.og'));
+    // entered again: the same window, „already”
+    await page.locator('.code-input').fill('HG-ZIMA-2026-WYGR');
+    await page.locator('.code-redeem button').click();
+    await page.locator('.modal .cg').waitFor();
+    assert.equal(await page.locator('.modal h2').textContent(), 'Ten kod już wpisałeś(-aś)');
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+  });
+});
+
 /* One Chromium for the whole file; every test has a window (and a fake launcher) of its own. */
 test.describe('the interface in Chromium', { concurrency: 4 }, () => {
   test.before(async () => {

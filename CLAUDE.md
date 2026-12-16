@@ -373,6 +373,26 @@ AI panel („Jarvis”) begins with nothing else.
   **Who:** /giveaway and the panel's start / end / reroll only for 👑 CEO and 🔱 Co-CEO (role keys `founder`,
   `coowner`; the server owner and OWNER_IDS count as CEO – `permissions.isLeader`); other admins see the list only;
   młotki too (the owner, 16 December: „Co-CEO też młotki”). `test/giveaway-nagrody.test.js`. Needs „Wdróż”.
+  **Kody-prezenty** (the owner, 16 December: „do konkursów też dodaj, że można wygrać specjalny kod … jak wygrasz np.
+  Hammer+ to dostajesz kod na ilość dni … to samo z młotkami”): one code (`HG-XXXX-XXXX-XXXX` or an own 4–24
+  characters) holds any mix of młotki, Hammer+ (days or forever), Sklep things and items on a code – a pack of
+  cosmetics, one cosmetic, Hammer+, młotki. A limit of people (default 1), an optional end, a note; each Minecraft
+  account once, each part granted once (`gift:<id>:<mc>:<part>`; entering the code again finishes a half-granted use,
+  an owned thing is not doubled). Entered in the launcher: Skórka → „Mam kod” (`POST /api/launcher/items/redeem`
+  answers `gift { code, name, already, hammers, plus { days, until (unix s), had }, things, failed }`, plus `item` for
+  old launchers); the launcher stores the Hammer+ code itself (`services.giftTaken` – the window never gets it),
+  refreshes the wallet, Hammer+ and the wardrobe and shows „Kod-prezent odebrany!” (`views/codegift.js`,
+  `HS.codeGift.show` / `summary`). Bot: `src/web/giftcodes.js` (`create`, `forWinner`, `redeem`;
+  `test/giftcodes.test.js`), kept in `codes.gifts`; typed into a promo field it is refused with a pointer to „Mam kod”.
+  Made in /admin → „Kody” → „Kody-prezenty” or with Hammer AI `kod_prezent` – **only 👑 CEO and 🔱 Co-CEO**.
+  **Giveaways „Nagroda jako kod”** (ticked by default in the panel, `/giveaway jako-kod`, Hammer AI `jako_kod`; the
+  admin API takes only `asCode: true`): each winner's „Odbierz nagrodę” makes their own one-use code with their
+  place's prizes, shown on screen and sent by DM, no nick (`test/giveaway-kod.test.js`); giveaways started before keep
+  the nick flow. **Screenshot contests**: an optional gift code per place (`contests` `gifts`), „Zatwierdź” makes one
+  per winner, shows it in the panel and DMs it. The log and the „Dziennik zmian” record codes made and redeemed (a
+  winner's code never goes into the log). Regulamin section 7 and the /pomoc FAQ explain them. Ran only against the
+  fake Discord and the launcher's preview backend. Needs „Wdróż” and launcher 2.0.1 (an older launcher still gets
+  everything on the bot, but shows at most the first item).
   **Giveaways with młotki** (the owner, 15 December: „do discorda dodaj tam opcje w giveawaya, że można wygrać ilość
   młotków”): `/giveaway start mlotki:N` (👑 CEO and 🔱 Co-CEO) – N młotki for **each** winner, alone or with Hammer+ days. The
   winner clicks „Odbierz młotki” under the results card (or opens the 🎁 „Odbierz nagrodę” ticket) and names a

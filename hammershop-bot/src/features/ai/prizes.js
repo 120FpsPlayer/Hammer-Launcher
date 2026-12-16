@@ -33,6 +33,11 @@
  * piece gone) is the team's: it is written in the claim (rest, parts[…].status 'team') and said in the log.
  *   claims[userId] (these giveaways) = { status: 'granted', at, ticket, nick, mc, place, parts { <part>: { type, name,
  *     status: 'granted' | 'had' | 'team', amount?, days?, codeId?, reason? } }, hammers?, codeId?, days?, rest?, route? }
+ *
+ * „Nagroda jako kod” (gw.asCode): no nick at all – the winner's place becomes a one-use gift code (src/web/giftcodes.js
+ * forWinner, under the win's key – asked again, the same code), shown on screen / in the ticket and sent by DM; the
+ * winner types it in Hammer Launcher (Skórka → „Mam kod”) and everything goes onto the account signed in there.
+ *   claims[userId] = { status: 'granted', at, ticket, place, giftId, route?, dm? }
  */
 
 const db = require('../../lib/db');
@@ -126,6 +131,7 @@ function partsOf(gw) {
  * giveaways: młotki only; picked prizes: whatever they are, while the wallets are there (Hammer+ alone needs none).
  */
 function direct(gw) {
+  if (gw.asCode) return rewardsLib.hasAny(gw.rewards) && giveaways.hammersReady(); // the codes live with the website
   if (gw.rewards) return rewardsLib.hasAny(gw.rewards) && (giveaways.hammersReady() || !rewardsLib.needsShop(rewardsLib.allParts(gw.rewards)));
   const parts = partsOf(gw);
   return Boolean(parts.hammers) && parts.plus === null && !parts.rest && giveaways.hammersReady();
@@ -133,6 +139,11 @@ function direct(gw) {
 
 /** What the prize is, for moje_wygrane (userId: whose – picked prizes can differ by place). */
 function describeGiveaway(gw, userId = null) {
+  if (gw.asCode) {
+    const mine = giveaways.rewardsFor(gw, userId);
+    if (!mine.length) return 'nagroda spoza listy – wyda zespół';
+    return `${mine.map(rewardsLib.partWords).join(' + ')} – jako kod-prezent: bot daje go od razu (w tickecie i w wiadomości prywatnej), nick nie jest potrzebny; autor wpisuje kod w Hammer Launcherze: Skórka → „Mam kod”`;
+  }
   if (gw.rewards) {
     const mine = giveaways.rewardsFor(gw, userId);
     if (!mine.length) return 'nagroda spoza listy – wyda zespół';
@@ -201,6 +212,10 @@ const partsText = (claim) =>
 
 function claimStatus(gw, userId, now = Date.now()) {
   const claim = gw.claims?.[userId];
+  if (claim?.status === 'granted' && claim.giftId) {
+    const used = require('../../web/giftcodes').usedBy(claim.giftId);
+    return `odebrana ${date(claim.at)} – kod-prezent wydany (jest w tickecie / na ekranie i w wiadomości prywatnej)${used?.used ? `, już wpisany na koncie Minecraft ${used.nick}` : ', jeszcze niewpisany w launcherze'}`;
+  }
   if (claim?.status === 'granted' && claim.parts) return `odebrana ${date(claim.at)} na konto Minecraft ${claim.nick}: ${partsText(claim)}`;
   if (claim?.status === 'granted' && claim.hammers) {
     return `odebrana ${date(claim.at)} – ${giveaways.hammersText(claim.hammers)} wpłacone na konto Minecraft ${claim.nick}${claim.codeId ? ', kod Hammer+ dla tego konta wystawiony' : ''}${claim.rest ? '; resztę nagrody wydaje zespół' : ''}`;
@@ -217,7 +232,7 @@ function winsOverview(guildId, userId, now = Date.now()) {
   const won = list.filter((g) => g.ended && g.winners.includes(userId) && winnerState(g, userId) !== 'rerolled');
   // A win with młotki still to claim, and exactly one Minecraft account linked on the website: the nick is offered –
   // the winner has to say yes to it (nothing is paid to an account they did not name).
-  const linked = won.some((g) => (giveaways.hammersOf(g) || giveaways.rewardsFor(g, userId).length) && !g.claims?.[userId]) ? linkedNick(userId) : null;
+  const linked = won.some((g) => !g.asCode && (giveaways.hammersOf(g) || giveaways.rewardsFor(g, userId).length) && !g.claims?.[userId]) ? linkedNick(userId) : null;
   return {
     ...(linked && { konto_minecraft_ze_strony: `${linked} – autor połączył to konto na stronie. Zapytaj, czy nagroda ma trafić na to konto; użyj tego nicku dopiero, gdy autor to potwierdzi.` }),
     wygrane: won.map((g) => ({
@@ -273,6 +288,7 @@ function precheck({ guildId, userId, giveawayId, now = Date.now() }) {
   if (state === 'rerolled') return { result: 'rerolled', gw };
   if (claiming.has(`${gw.id}:${userId}`)) return { result: 'busy', gw };
   if (state === 'unclear') return { result: 'ok', gw, needsNick: false, unclear: true };
+  if (gw.asCode) return { result: 'ok', gw, needsNick: false, asCode: true, hammers: 0, rewards: giveaways.rewardsFor(gw, userId) }; // a gift code – no nick
   const hammers = giveaways.hammersOf(gw);
   if (gw.rewards) {
     const mine = giveaways.rewardsFor(gw, userId);
@@ -435,6 +451,33 @@ async function claimRewards({ gw, guildId, userId, nick, botId, channelId, now, 
   };
 }
 
+/**
+ * claim() for „Nagroda jako kod” – after the checks every prize shares. The winner's place becomes a one-use gift code
+ * (the same code when asked again – its key is the win's), written to the disk before the claim. Nothing is given to
+ * any account here: the code does that once it is typed in the launcher.
+ * → { result: 'granted', gw, place, gift: { id, code, parts } }
+ */
+function claimAsCode({ gw, guildId, userId, botId, channelId, now, direct: button, report }) {
+  const place = giveaways.placeOf(gw, userId);
+  const mine = giveaways.rewardsFor(gw, userId);
+  if (!mine.length) return report('other'); // nothing the bot gives for this place (a reroll past the listed places)
+  if (!giveaways.hammersReady()) return report('no-shop');
+  const giftcodes = require('../../web/giftcodes');
+  let gift;
+  try {
+    gift = giftcodes.forWinner({
+      key: hammersKey(guildId, gw, userId), parts: mine, name: `Giveaway: ${gw.prize}`.slice(0, 60), kind: 'giveaway', by: botId, now,
+      label: `giveaway „${gw.prize}”${gw.rewards?.places?.length ? `, ${place}. miejsce` : ''}`,
+    });
+  } catch (err) {
+    console.error(`[giveaway] kod-prezent z ${gw.id} dla ${userId}:`, err.message);
+    return report('gift');
+  }
+  flushShop();
+  recordClaim(gw, userId, { status: 'granted', at: now, ticket: channelId, place, giftId: gift.id, ...(button && { route: 'button' }) });
+  return { result: 'granted', gw, place, gift: { id: gift.id, code: gift.code, parts: gift.parts } };
+}
+
 async function claim({ guildId, userId, giveawayId, nick, botId = null, channelId = null, now = Date.now(), direct: button = false }) {
   const check = precheck({ guildId, userId, giveawayId, now });
   if (check.result !== 'ok') return check;
@@ -449,6 +492,7 @@ async function claim({ guildId, userId, giveawayId, nick, botId = null, channelI
     };
     if (check.unclear) return report('rerolled-unclear');
     if (now > claimDeadline(gw, userId)) return report('late');
+    if (gw.asCode) return claimAsCode({ gw, guildId, userId, botId, channelId, now, direct: button, report });
     if (gw.rewards) return await claimRewards({ gw, guildId, userId, nick, botId, channelId, now, direct: button, report });
     if (giveaways.hammersOf(gw)) return await claimHammers({ gw, guildId, userId, nick, botId, channelId, now, direct: button, report });
     if (button) return { result: 'ticket', gw, why: 'more' };

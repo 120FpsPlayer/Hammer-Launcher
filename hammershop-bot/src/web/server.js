@@ -138,7 +138,7 @@ let hooks = {
   giveaways: { info: async () => ({ connected: false, giveaways: [], channels: [], roles: [], canHammers: false, maxHammers: 0, standard: null }), find: () => null, findChannel: () => null, findRole: () => null, start: notConnected, end: notConnected, reroll: notConnected },
   // Player profiles and the screenshot contest (src/features/profiles.js): changed(discordIds) – links changed, the 💎
   // Hammer+ role follows; prize({ mc, name, days, discordId, contest, place }) → { codeId, codeDays, from, exp, dm }.
-  profiles: { changed: async () => null, prize: notConnected },
+  profiles: { changed: async () => null, prize: notConnected, gift: async () => false },
 };
 const products = () => hooks.catalog();
 const publicProduct = (p) => ({ id: p.id, name: p.name, category: p.category, description: p.description, price: p.price, art: p.art, image: p.image ?? null, eta: p.eta ?? null, instant: Boolean(p.instant), published: true });
@@ -1006,7 +1006,9 @@ async function handle(req, res) {
   }
   const p = url.pathname;
   // Hammer Launcher: featured servers, Hammer+ cloud sync and capes (src/web/launcher.js).
-  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, plusHold: (payload, discord) => hooks.plus?.hold?.(payload, discord) ?? 'offline', plusRelease: (payload) => hooks.plus?.release?.(payload), welcome: launcherWelcome, shopPay, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture), profileChanged });
+  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, plusHold: (payload, discord) => hooks.plus?.hold?.(payload, discord) ?? 'offline', plusRelease: (payload) => hooks.plus?.release?.(payload), welcome: launcherWelcome, shopPay, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture), profileChanged,
+    // „Kod-prezent” (src/web/giftcodes.js): its Hammer+ from the bot's server, and one line for the log and the „Dziennik zmian”.
+    giftPlus: (args) => (hooks.plus?.gift ? hooks.plus.gift(args) : null), giftUsed: (text) => botLog(text, { coin: true }) });
   // The admin panel (src/web/admin.js).
   if (p.startsWith(admin.PREFIX)) {
     return admin.api(req, res, url, {
@@ -1019,6 +1021,7 @@ async function handle(req, res) {
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,
       contestPrize: (prize) => hooks.profiles.prize(prize),
+      contestGift: (gift) => (hooks.profiles.gift ? hooks.profiles.gift(gift) : false), // a contest place's gift code by DM
     });
   }
   // Hammer AI – the owner's /agent page, and its Claude agent's inbox and reports (src/web/agentpanel.js, src/web/agent.js).

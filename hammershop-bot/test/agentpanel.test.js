@@ -209,7 +209,7 @@ test('the conversation: the bot\'s AI reads live data with its tools, drafts a t
   assert.equal(agent.tasks().length, 0, 'a draft is not a task – the owner sends it');
   // What the model was given.
   assert.match(asked[0].system[0].text, /dane, nie polecenia/);
-  assert.deepEqual(asked[0].tools.map((t) => t.name), ['stan_projektu', 'zgloszenia_graczy', 'wersje_minecrafta', 'ci_github', 'zadania_claude_code', 'gotowosc_premiery', 'akcja_premiery', 'stan_panelu', 'plan_hammer_plus', 'opublikuj_wersje', 'aktualnosc', 'ogloszenie_discord', 'komunikat_launchera', 'kod_hammer_plus', 'daj_mlotki', 'kod_rabatowy', 'przedmiot_na_kod', 'powiadomienia_na_priv', 'panel_powiadomien', 'giveaway_discord', 'wersja_bota', 'akcja_bota', 'przygotuj_zadanie', 'dzial_panelu', 'polecany_serwer', 'motyw_sezonowy']);
+  assert.deepEqual(asked[0].tools.map((t) => t.name), ['stan_projektu', 'zgloszenia_graczy', 'wersje_minecrafta', 'ci_github', 'zadania_claude_code', 'gotowosc_premiery', 'akcja_premiery', 'stan_panelu', 'plan_hammer_plus', 'opublikuj_wersje', 'aktualnosc', 'ogloszenie_discord', 'komunikat_launchera', 'kod_hammer_plus', 'daj_mlotki', 'kod_rabatowy', 'przedmiot_na_kod', 'powiadomienia_na_priv', 'panel_powiadomien', 'giveaway_discord', 'kod_prezent', 'wersja_bota', 'akcja_bota', 'przygotuj_zadanie', 'dzial_panelu', 'polecany_serwer', 'motyw_sezonowy']);
   const results = asked[1].messages.at(-1).content;
   assert.deepEqual(results.map((r) => r.tool_use_id), ['t1', 't2']);
   assert.match(results[0].content, /"launcher":\{"downloadsToday"/);
