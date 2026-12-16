@@ -158,6 +158,89 @@ test('the panel: the list, a plain giveaway from an admin, młotki only from the
   assert.equal(stored(guild).length, 2);
 });
 
+test('the panel’s prize picker: everything there is, combined and per place – młotki only from the owner, Hammer+ and looks from an admin', async (t) => {
+  const { guild, call } = await panel(t);
+  const codes = require('../src/web/codes');
+  const crown = codes.addItem({ type: 'cosmetic', slot: 'hat', ref: 'crown', name: 'Korona OG', og: true, code: 'KORONAPANEL', maxPeople: 3 }, OWNER.id);
+  const list = await call('GET', 'giveaways', { who: 'admin' });
+  assert.equal(list.status, 200);
+  const { things, groups, limits } = list.body.prizes;
+  assert.deepEqual(limits, { places: 10, parts: 5, hammers: 100_000, plusDays: 3650 });
+  assert.equal(things.filter((x) => x.group !== 'item').length, shop.BUILT_IN.length, 'every look of the Sklep');
+  assert.ok(things.some((x) => x.key === `item/${crown.id}` && x.item.og && x.item.left === 3), 'the items on a code');
+  assert.deepEqual(groups.map((g) => g.id), [...new Set(shop.BUILT_IN.map((e) => e.kind)), 'item']);
+  assert.ok(things.find((x) => x.key === 'cape/gold').picture, 'with the website’s pictures where there are some');
+
+  // An admin: Hammer+ (as „plus/grant” lets admins) and looks (as „codes/items”) – but no młotki, not even in a place.
+  const perPlace = { places: [[{ type: 'plus', days: 0 }, { type: 'thing', key: 'wings/angel' }], [{ type: 'thing', key: `item/${crown.id}` }]], all: [{ type: 'thing', key: 'trail/hearts' }] };
+  const ok = await call('POST', 'giveaways', { who: 'admin', body: { prize: '', duration: '1d', winners: 3, rewards: perPlace } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  const gw = stored(guild).find((g) => g.id === ok.body.started.id);
+  assert.equal(gw.prize, 'Hammer+ na zawsze + Skrzydła: Anielskie i więcej');
+  assert.deepEqual(gw.rewards.places.map((set) => set.map((p) => p.key ?? p.type)), [['plus', 'wings/angel'], [`item/${crown.id}`]]);
+  const row = ok.body.giveaways.find((g) => g.id === gw.id);
+  assert.deepEqual(row.rewards, [
+    { label: '1. miejsce', place: 1, parts: ['Hammer+ na zawsze', 'Skrzydła: Anielskie'] },
+    { label: '2. miejsce', place: 2, parts: ['Korona OG'] },
+    { label: 'Pozostali', place: null, parts: ['Smuga: Serduszka'] },
+  ]);
+  assert.equal(row.paysHammers, false);
+  assert.match(logText(guild), /🎉 Giveaway \*\*Hammer\+ na zawsze \+ Skrzydła: Anielskie i więcej\*\* wystartował[^\n]*bot wyda sam: 1\. miejsce: Hammer\+ na zawsze \+ Skrzydła: Anielskie; 2\. miejsce: Korona OG; Pozostali: Smuga: Serduszka/);
+  const card = textOf(ch(guild, 'giveaways').messageList.at(-1).body);
+  assert.match(card, /🥇 \*\*1\. miejsce:\*\* Hammer\+ na zawsze · Skrzydła: Anielskie\n🥈 \*\*2\. miejsce:\*\* Korona OG\n🎁 \*\*Pozostali:\*\* Smuga: Serduszka/);
+
+  for (const rewards of [{ all: [{ type: 'hammers', amount: 100 }] }, { places: [[{ type: 'hammers', amount: 5 }]], all: [{ type: 'thing', key: 'cape/gold' }] }]) {
+    const refused = await call('POST', 'giveaways', { who: 'admin', body: { prize: 'x', duration: '1d', winners: 2, rewards } });
+    assert.equal(refused.status, 403, JSON.stringify(rewards));
+    assert.match(refused.body.error, /Giveaway z młotkami może zacząć tylko właściciel serwera/);
+  }
+  // Another site cannot, with the owner's cookie.
+  assert.equal((await call('POST', 'giveaways', { body: { prize: '', duration: '1h', rewards: { all: [{ type: 'thing', key: 'cape/gold' }] } }, origin: 'https://evil.example' })).status, 403);
+
+  // The owner: Hammer+ 30 days + 1000 młotków + a cape for each of two winners.
+  const mixed = await call('POST', 'giveaways', { body: { prize: '', duration: '2h', winners: 2, rewards: { all: [{ type: 'thing', key: 'cape/gold' }, { type: 'hammers', amount: '1000' }, { type: 'plus', days: 30 }] } } });
+  assert.equal(mixed.status, 200, JSON.stringify(mixed.body));
+  assert.equal(mixed.body.started.prize, 'Hammer+ 30 dni + 1000 młotków + Peleryna: Złota');
+  assert.match(logText(guild), /bot wyda sam: Każdy zwycięzca: Hammer\+ 30 dni \+ 1000 (?:🔨|<:hs_mlotek:\d+>) \+ Peleryna: Złota \(razem do 2000 (?:🔨|<:hs_mlotek:\d+>)\)/);
+  assert.equal(mixed.body.giveaways.find((g) => g.id === mixed.body.started.id).paysHammers, true);
+
+  // Wrong picks: a Polish sentence, nothing started.
+  const before = stored(guild).length;
+  for (const [rewards, winners, re] of [
+    [{ all: [{ type: 'thing', key: 'cape/nie-ma' }] }, 1, /tego nie ma już w Sklepie/],
+    [{ places: [[{ type: 'thing', key: 'cape/gold' }], [{ type: 'thing', key: 'cape/royal' }]] }, 1, /dla 2 miejsc, a zwycięzców jest 1/],
+    [{ places: [[{ type: 'thing', key: 'cape/gold' }]] }, 3, /Zwycięzcy od 2\. miejsca nie dostaliby niczego/],
+    [{ all: [{ type: 'plus', days: 4000 }] }, 1, /Hammer\+ – od 0 \(na zawsze\) do 3650 dni/],
+    [{ all: [{ type: 'smok' }] }, 1, /nieznany rodzaj nagrody/],
+    [[{ type: 'plus', days: 1 }], 1, /Nagrody: nieczytelna lista/],
+    [{ all: [] }, 1, /Wpisz, co można wygrać – albo wybierz nagrodę z listy/],
+  ]) {
+    const bad = await call('POST', 'giveaways', { body: { prize: '', duration: '1h', winners, rewards } });
+    assert.equal(bad.status, 400, JSON.stringify([rewards, bad.body]));
+    assert.match(bad.body.error, re);
+  }
+  assert.equal(stored(guild).length, before);
+
+  // A reroll of a giveaway that pays młotki in a place is the owner's; one with looks only, any admin's.
+  const coinsPlace = await call('POST', 'giveaways', { body: { prize: 'Miejsca', duration: '1h', winners: 2, rewards: { places: [[{ type: 'hammers', amount: 50 }]], all: [{ type: 'thing', key: 'cape/royal' }] } } });
+  const players = [1, 2, 3].map(() => guild.addMember(uid(), [role(guild, 'member')]));
+  for (const id of [coinsPlace.body.started.id, gw.id]) {
+    const g = stored(guild).find((x) => x.id === id);
+    g.entries = players.map((p) => p.id);
+    assert.equal((await call('POST', `giveaways/${id}/end`, { who: 'admin', body: {} })).status, 200);
+  }
+  const no = await call('POST', `giveaways/${coinsPlace.body.started.id}/reroll`, { who: 'admin', body: { winners: 1 } });
+  assert.equal(no.status, 403);
+  assert.match(no.body.error, /nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel/);
+  const third = guild.addMember(uid(), [role(guild, 'member')]);
+  stored(guild).find((x) => x.id === gw.id).entries.push(third.id);
+  const yes = await call('POST', `giveaways/${gw.id}/reroll`, { who: 'admin', body: { winners: 1 } });
+  assert.equal(yes.status, 200, JSON.stringify(yes.body));
+  const after = yes.body.giveaways.find((g) => g.id === gw.id);
+  assert.ok(after.winners.every((w) => Number.isInteger(w.place)), 'each winner with a place');
+  codes.removeItem(crown.id);
+});
+
 test('the panel: end early draws the winners, the list shows who claimed, reroll – with młotki only the owner', async (t) => {
   const { guild, call } = await panel(t);
   const players = [1, 2, 3].map(() => guild.addMember(uid(), [role(guild, 'member')]));

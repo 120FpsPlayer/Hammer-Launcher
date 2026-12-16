@@ -543,22 +543,33 @@
           <div class="list" id="contest-list"></div>
         </div>
       </div>
-      <!-- Giveawaye na Discordzie: start (also with młotki for each winner), end early, reroll – what /giveaway does (src/features/giveaways.js) -->
+      <!-- Giveawaye na Discordzie: start with any prize the bot hands out itself (młotki, Hammer+, a look of the Sklep, an
+           item on a code – the same for everyone or per place), end early, reroll – what /giveaway does
+           (src/features/giveaways.js, src/features/giveawayrewards.js) -->
       <div class="grid-2 wide-left gw-block" id="giveaways">
         <form class="card fields" id="gw-form" novalidate>
-          <div><h2>Giveaway na Discordzie</h2><p class="muted small">Bot wrzuca kartę z przyciskiem „Dołącz” na kanał i sam losuje zwycięzców, gdy skończy się czas – tak jak komenda <span class="mono">/giveaway start</span>. Nagrodę może też wydać sam: <strong>młotki 🔨</strong> trafiają do portfela konta Minecraft, które zwycięzca poda (przycisk „Odbierz młotki” pod wynikami albo ticket „Odbierz nagrodę”), a Hammer+ jako kod w tickecie. Inne nagrody wydaje zespół.</p></div>
-          <label>Nagroda – co można wygrać<input type="text" id="gw-prize" maxlength="120" placeholder="np. 1000 młotków do Sklepu (puste = nazwa z pól niżej)" autocomplete="off"></label>
-          <fieldset><legend>Co bot wyda sam (oba pola są opcjonalne)</legend>
-            <div class="fields two">
-              <label>🔨 Młotki dla każdego zwycięzcy<input type="number" id="gw-hammers" min="0" max="100000" step="1" inputmode="numeric" placeholder="bez młotków"></label>
-              <label>Hammer+ – na ile dni (0 = na zawsze)<input type="number" id="gw-plus" min="0" max="3650" step="1" inputmode="numeric" placeholder="bez Hammer+"></label>
+          <div><h2>Giveaway na Discordzie</h2><p class="muted small">Bot wrzuca kartę z przyciskiem „Dołącz” na kanał i sam losuje zwycięzców, gdy skończy się czas – tak jak komenda <span class="mono">/giveaway start</span>. Nagrodę wybraną niżej wydaje też sam: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> i <strong>każdą rzecz ze Sklepu albo przedmiot na kod</strong> – na konto Minecraft, które zwycięzca poda (przycisk „Odbierz nagrodę” pod wynikami albo ticket), raz, w ciągu 48 godzin. Inne nagrody wydaje zespół.</p></div>
+          <label>Nazwa nagrody na karcie<input type="text" id="gw-prize" maxlength="120" placeholder="puste = nazwa z wybranych nagród, np. „Hammer+ 30 dni + 1000 młotków”" autocomplete="off"></label>
+          <div class="fields two">
+            <label>Jak długo<input type="text" id="gw-duration" maxlength="20" value="1d" placeholder="np. 30m, 2h, 1d, 1d12h" autocomplete="off" spellcheck="false"></label>
+            <label>Ilu zwycięzców (1–20)<input type="number" id="gw-winners" min="1" max="20" step="1" value="1" inputmode="numeric"></label>
+          </div>
+          <fieldset class="gw-prizes" id="gw-prizes"><legend>Co bot wyda sam</legend>
+            <label class="check"><input type="checkbox" id="gw-per-place"> Inne nagrody dla 1., 2., 3. miejsca… (reszta zwycięzców dostaje „Pozostali”)</label>
+            <div class="gw-sets" id="gw-sets"></div>
+            <div class="gw-add">
+              <p class="gw-target small" id="gw-target" aria-live="polite"></p>
+              <div class="fields two">
+                <div class="gw-quick"><label>🔨 Młotki<input type="number" id="gw-hammers" min="1" max="100000" step="1" inputmode="numeric" placeholder="np. 1000"></label><button class="btn small" type="button" id="gw-add-hammers">Dodaj</button></div>
+                <div class="gw-quick"><label>💎 Hammer+<select id="gw-plus"></select></label><button class="btn small" type="button" id="gw-add-plus">Dodaj</button></div>
+              </div>
+              <label class="gw-days" id="gw-days-box" hidden>Hammer+ – na ile dni (1–3650)<input type="number" id="gw-plus-days" min="1" max="3650" step="1" inputmode="numeric" placeholder="np. 45"></label>
+              <label>Rzecz ze Sklepu albo przedmiot na kod<input type="search" id="gw-search" maxlength="60" placeholder="Szukaj: złota, skrzydła, lisek, OG…" autocomplete="off" spellcheck="false"></label>
+              <div class="seg gw-kinds" id="gw-kinds" role="group" aria-label="Rodzaj rzeczy"></div>
+              <div class="gw-things" id="gw-things" role="list"></div>
             </div>
             <p class="muted small" id="gw-total"></p>
           </fieldset>
-          <div class="fields two">
-            <label>Jak długo<input type="text" id="gw-duration" maxlength="20" value="1d" placeholder="np. 30m, 2h, 1d, 1d12h" autocomplete="off" spellcheck="false"></label>
-            <label>Ilu zwycięzców<input type="number" id="gw-winners" min="1" max="20" step="1" value="1" inputmode="numeric"></label>
-          </div>
           <div class="fields two">
             <label>Kanał<select id="gw-channel"></select></label>
             <label>Kto może dołączyć<select id="gw-role"></select></label>
@@ -568,7 +579,7 @@
             <label class="check gw-ping"><input type="checkbox" id="gw-ping" checked> Pingnij rolę Giveawaye</label>
           </div>
           <label>Opis na karcie (opcjonalnie)<textarea id="gw-description" maxlength="600" rows="2" placeholder="Zasady, sponsor, co jeszcze warto wiedzieć."></textarea></label>
-          <p class="notice warn small" id="gw-owner" hidden>Młotki to waluta Sklepu – giveaway z młotkami (i ponowne losowanie w nim) może zrobić tylko właściciel. Bez młotków zaczniesz giveaway normalnie.</p>
+          <p class="notice warn small" id="gw-owner" hidden>Młotki to waluta Sklepu – giveaway z młotkami (i ponowne losowanie w nim) może zrobić tylko właściciel. Hammer+ i rzeczy ze Sklepu dodasz normalnie.</p>
           <p class="notice warn small" id="gw-offline" hidden>Bot nie jest teraz połączony z Discordem – giveawaye wrócą, gdy się połączy.</p>
           <p class="notice bad small" id="gw-error" role="alert" hidden></p>
           <div class="row"><button class="btn primary" type="submit" id="gw-start">Zacznij giveaway</button></div>

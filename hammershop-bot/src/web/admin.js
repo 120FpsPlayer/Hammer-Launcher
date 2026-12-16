@@ -110,14 +110,18 @@
  *                                invitations (or let it back in)
  *   GET    giveaways             → „Giveawaye na Discordzie” (Hammer Launcher's site – src/features/giveaways.js through
  *                                the bot's panelGiveaways): { connected, giveaways [{ id, prize, ended, endsAt, channel, url,
- *                                entries, winnersCount, hammers, plusDays, winners [{ id, name, out, deadline, claim }] }],
- *                                channels, roles, standard (the giveaway channel), canHammers, maxHammers, owner }
- *   POST   giveaways             { prize? (named after the młotki / Hammer+ when empty), duration ('30m', '2h', '1d12h'),
- *                                winners?, description?, channel? (id – empty: the giveaway channel), requiredRole?,
- *                                minInvites?, ping?, plusDays? (0 = forever), hammers? (młotki for EACH winner – owner
- *                                only, it is money) } → the list again + started { id, prize, url }
+ *                                entries, winnersCount, hammers, plusDays, paysHammers, rewards [{ label, place, parts }],
+ *                                winners [{ id, name, place, out, deadline, claim { …, parts } }] }], channels, roles,
+ *                                standard (the giveaway channel), canHammers, maxHammers, owner, prizes (the picker:
+ *                                src/features/giveawayrewards.js options() – things by kind, Hammer+ plans, limits) }
+ *   POST   giveaways             { prize? (named after the prizes when empty), duration ('30m', '2h', '1d12h'), winners?,
+ *                                description?, channel? (id – empty: the giveaway channel), requiredRole?, minInvites?,
+ *                                ping?, plusDays? (0 = forever), hammers? (młotki for EACH winner), rewards? { all [part],
+ *                                places [[part]] } (part: { type: 'hammers', amount } | { type: 'plus', days } | { type:
+ *                                'thing', key }) } – młotki anywhere: owner only, it is money; Hammer+ and looks: like
+ *                                „plus/grant” and „codes/items”, any admin → the list again + started { id, prize, url }
  *   POST   giveaways/<id>/end    the giveaway ends now, winners drawn → the list again + winners
- *   POST   giveaways/<id>/reroll { winners? (1–20) } new winner(s) for an ended one (with młotki: owner only) → the same
+ *   POST   giveaways/<id>/reroll { winners? (1–20) } new winner(s) for an ended one (one paying młotki: owner only) → the same
  *   GET    contests              → „Konkursy” (Hammer Launcher's site – src/web/contests.js): { contests, places, maxDays, limits }
  *   POST   contests              { title, description, start (ms | null = now), end (ms), prizes [days 1st, 2nd, 3rd], announce? }
  *   PUT    contests/<id>         { title?, description?, start?, end?, prizes? } – not once the winners are confirmed
@@ -146,6 +150,7 @@ const contests = require('./contests');
 const contact = () => require('./contact'); // (it uses line / block from this file)
 const codes = require('./codes');
 const shop = require('./shop'); // „Sklep” – młotki
+const giveawayRewardsLib = require('../features/giveawayrewards'); // the giveaway prize picker and its labels
 
 const PREFIX = '/api/admin/';
 const LEVELS = ['info', 'warning', 'critical'];
@@ -352,6 +357,8 @@ const daysText = (n) => `${n} ${n === 1 ? 'dzień' : 'dni'}`;
 const plNumber = (n) => Number(n).toLocaleString('pl-PL');
 
 // ───────────── „Giveawaye na Discordzie” ─────────────
+/** Does this giveaway pay młotki (the old field or a picked prize)? Its reroll pays one more person – the owner's. */
+const paysCoins = (gw) => Boolean(gw?.hammers) || giveawayRewardsLib.paysHammers(gw?.rewards);
 const MAX_GIVEAWAY_HAMMERS = 100_000; // = giveaways.MAX_HAMMERS = shop.MAX_PRIZE (a test keeps the three equal)
 /** The panel's (and Hammer AI's) giveaway form → what giveaways.start takes. Nothing here is trusted further on. */
 function giveawayFields(input) {
@@ -374,7 +381,23 @@ function giveawayFields(input) {
     ping: input.ping !== false,
     plusDays: whole(input.plusDays, 0, 3650, 'Hammer+ (dni, 0 = na zawsze)'),
     hammers: whole(input.hammers, 0, MAX_GIVEAWAY_HAMMERS, 'Młotki dla każdego zwycięzcy') || null,
+    rewards: giveawayRewards(input.rewards),
   };
+}
+/**
+ * The picked prizes as they came – only their shape here (src/features/giveawayrewards.js clean() checks every value
+ * and that each thing still exists): { all: [part], places: [[part]] } | null.
+ */
+function giveawayRewards(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw problem(400, 'Nagrody: nieczytelna lista – wybierz je jeszcze raz.');
+  const part = (p) => {
+    const { type, amount, days, key } = Object(p);
+    return { type: line(type, 20), ...(amount !== undefined && { amount }), ...(days !== undefined && { days }), ...(key !== undefined && { key: line(key, 80) }) };
+  };
+  const set = (list) => (Array.isArray(list) ? list.slice(0, 20).map(part) : []);
+  const places = Array.isArray(raw.places) ? raw.places.slice(0, 30).map(set) : [];
+  return { all: set(raw.all), ...(places.length && { places }) };
 }
 const prizeText = (prizes) => prizes.map((d, i) => (d ? `${i + 1}. miejsce ${daysText(d)}` : null)).filter(Boolean).join(', ') || 'bez nagród';
 /** The Discord post of a new contest (Polish – players read it). */
@@ -650,7 +673,7 @@ async function api(req, res, url, h) {
     }
     if (route === 'community') return h.send(res, 200, communityJson(url));
     if (route === 'contests' && profile.launcher) return h.send(res, 200, contestsJson());
-    if (route === 'giveaways' && profile.launcher) return h.send(res, 200, { ...(await h.giveaways.info()), owner }, { 'cache-control': 'no-store' });
+    if (route === 'giveaways' && profile.launcher) return h.send(res, 200, { ...(await h.giveaways.info()), owner, prizes: giveawayRewardsLib.options() }, { 'cache-control': 'no-store' });
     // „Dziennik zmian” (src/web/activity.js): what changed since the page's revision – the panel and Hammer AI poll it
     if (route === 'activity') return h.send(res, 200, require('./activity').since(url.searchParams.get('since'), { owner, limit: Number(url.searchParams.get('limit')) || 50 }), { 'cache-control': 'no-store' });
     const pictureOf = /^community\/picture\/(g_[0-9a-f]{12})$/.exec(route);
@@ -860,9 +883,12 @@ async function api(req, res, url, h) {
     if (!id) {
       if (h.limited(req, 'giveaway-start', 6)) return h.fail(res, 429, 'Za dużo prób naraz – odczekaj minutę.');
       const fields = giveawayFields(input);
-      if (fields.hammers && !owner) return h.fail(res, 403, 'Giveaway z młotkami może zacząć tylko właściciel serwera – młotki to waluta Sklepu. Bez młotków zaczniesz go normalnie.');
+      const coins = fields.hammers || fields.rewards?.all.some((p) => p.type === 'hammers') || fields.rewards?.places?.some((s) => s.some((p) => p.type === 'hammers'));
+      if (coins && !owner) return h.fail(res, 403, 'Giveaway z młotkami może zacząć tylko właściciel serwera – młotki to waluta Sklepu. Bez młotków zaczniesz go normalnie.');
       const { gw, url } = await h.giveaways.start({ ...fields, by: user.id });
-      const prizes = [gw.hammers ? `${plNumber(gw.hammers)} 🔨 dla każdego (razem do ${plNumber(gw.hammers * gw.winnersCount)} 🔨)` : null, Number.isInteger(gw.plusDays) ? `Hammer+ ${gw.plusDays ? daysText(gw.plusDays) : 'na zawsze'}` : null].filter(Boolean);
+      const prizes = gw.rewards
+        ? [`${giveawayRewardsLib.summary(gw.rewards, gw.winnersCount)}${giveawayRewardsLib.paysHammers(gw.rewards) ? ` (razem do ${plNumber(giveawayRewardsLib.hammersTotal(gw.rewards, gw.winnersCount))} 🔨)` : ''}`]
+        : [gw.hammers ? `${plNumber(gw.hammers)} 🔨 dla każdego (razem do ${plNumber(gw.hammers * gw.winnersCount)} 🔨)` : null, Number.isInteger(gw.plusDays) ? `Hammer+ ${gw.plusDays ? daysText(gw.plusDays) : 'na zawsze'}` : null].filter(Boolean);
       await log(`🎉 Giveaway **${gw.prize}** wystartował na <#${gw.channelId}> – zwycięzców: ${gw.winnersCount}, koniec ${plDay(gw.endsAt)}${prizes.length ? `, bot wyda sam: ${prizes.join(' + ')}` : ''}${url ? ` – ${url}` : ''}`);
       return again({ started: { id: gw.id, prize: gw.prize, url } });
     }
@@ -872,7 +898,7 @@ async function api(req, res, url, h) {
       return again({ winners });
     }
     if (action === 'reroll') {
-      if (h.giveaways.find(id)?.hammers && !owner) return h.fail(res, 403, 'W tym giveawayu nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel serwera.');
+      if (paysCoins(h.giveaways.find(id)) && !owner) return h.fail(res, 403, 'W tym giveawayu nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel serwera.');
       const count = input.winners === undefined || input.winners === null || input.winners === '' ? 1 : Number(input.winners);
       if (!Number.isInteger(count) || count < 1 || count > 20) return h.fail(res, 400, 'Ilu nowych zwycięzców: liczba od 1 do 20.');
       const { gw, winners } = await h.giveaways.reroll(id, { winners: count });

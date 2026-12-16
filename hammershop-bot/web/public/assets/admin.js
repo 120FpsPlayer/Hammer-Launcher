@@ -2213,7 +2213,7 @@
     resetForm();
   })();
 
-  // ── Konkursy → „Giveawaye na Discordzie”: start (also with młotki for each winner), end early, reroll ──
+  // ── Konkursy → „Giveawaye na Discordzie”: start with any prize the bot hands out itself, end early, reroll ──
   (function () {
     if (!$('gw-form')) return;
     var data = null; // the last answer of GET giveaways
@@ -2223,22 +2223,208 @@
     var coins = function (n) { return pl(n) + ' ' + (n === 1 ? 'młotek' : few(n) ? 'młotki' : 'młotków'); };
     var entriesText = function (n) { return n + ' ' + (n === 1 ? 'zgłoszenie' : few(n) ? 'zgłoszenia' : 'zgłoszeń'); };
     var plusText = function (d) { return 'Hammer+ ' + (d === 0 ? 'na zawsze' : d + ' ' + (d === 1 ? 'dzień' : 'dni')); };
+    var fold = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); };
+    var MEDALS = ['🥇', '🥈', '🥉'];
+    var medal = function (place) { return place ? MEDALS[place - 1] || '🏅' : '🎁'; };
     function fill(select, options, keep) {
       select.textContent = '';
       options.forEach(function (o) { select.appendChild(el('option', { value: o[0], text: o[1] })); });
       if (options.some(function (o) { return o[0] === keep; })) select.value = keep;
     }
-    /** What the two prize fields add up to – said before anything is started. */
-    function total() {
-      var h = Number($('gw-hammers').value) || 0;
-      var w = Math.max(1, Number($('gw-winners').value) || 1);
-      var plus = $('gw-plus').value === '' ? null : Number($('gw-plus').value);
-      var parts = [];
-      if (h > 0) parts.push('Każdy zwycięzca dostanie ' + coins(h) + ' 🔨 – razem najwyżej ' + coins(h * w) + '. Bot wypłaca je sam, raz na zwycięzcę, na konto Minecraft, które zwycięzca poda.');
-      if (plus !== null && plus >= 0) parts.push(plusText(plus) + ' – kod wyda asystent w tickecie „Odbierz nagrodę”.');
-      $('gw-total').textContent = parts.join(' ') || 'Puste pola: nagrodę wyda zespół w tickecie „Odbierz nagrodę”.';
+
+    // ── The prize picker: sets of parts – everyone's, or one per place (+ „Pozostali”) – and the one being filled ──
+    // part: { type: 'hammers', amount } | { type: 'plus', days } | { type: 'thing', key }
+    var pick = { perPlace: false, all: [], places: [[], []], target: 'all', kind: '', query: '' };
+    var prizes = function () { return (data && data.prizes) || { things: [], groups: [], plans: [], limits: { places: 10, parts: 5, hammers: 100000, plusDays: 3650 } }; };
+    var thingOf = function (key) { return prizes().things.find(function (t) { return t.key === key; }) || null; };
+    var winners = function () { return Math.max(1, Math.min(20, Number($('gw-winners').value) || 1)); };
+    var restShown = function () { return !pick.perPlace || winners() > pick.places.length; };
+    var setOf = function (target) { return target === 'all' ? pick.all : pick.places[target]; };
+    var setName = function (target) {
+      if (target !== 'all') return medal(target + 1) + ' ' + (target + 1) + '. miejsce';
+      return pick.perPlace ? '🎁 Pozostali' : winners() === 1 ? '🎁 Zwycięzca' : '🎁 Każdy zwycięzca';
+    };
+    function partText(p) {
+      if (p.type === 'hammers') return pl(p.amount) + ' 🔨';
+      if (p.type === 'plus') return plusText(p.days);
+      var t = thingOf(p.key);
+      return t ? t.label : p.key + ' (już nie ma)';
     }
-    /** One winner's line: who, and what happened to the prize. */
+    var partIcon = function (p) { return p.type === 'hammers' ? '🔨' : p.type === 'plus' ? '💎' : (thingOf(p.key) || {}).icon || '🎁'; };
+    var sameSlot = function (a, b) { return a.type === b.type && (a.type !== 'thing' || a.key === b.key); };
+    function say(text, bad) { toast(text, bad); }
+    /** Puts a part into the set being filled – młotki and Hammer+ replace their own kind, a thing comes once. */
+    function add(part) {
+      var set = setOf(pick.target);
+      var at = set.findIndex(function (p) { return sameSlot(p, part); });
+      if (at >= 0 && part.type === 'thing') return say('„' + partText(part) + '” już jest w: ' + setName(pick.target) + '.', true);
+      if (at >= 0) set[at] = part;
+      else if (set.length >= prizes().limits.parts) return say('Najwyżej ' + prizes().limits.parts + ' nagród w jednym zestawie.', true);
+      else set.push(part);
+      drawPicker();
+    }
+    function drawSets() {
+      var box = $('gw-sets');
+      box.textContent = '';
+      var targets = (pick.perPlace ? pick.places.map(function (_, i) { return i; }) : []).concat(restShown() ? ['all'] : []);
+      if (targets.indexOf(pick.target) < 0) pick.target = targets[0];
+      targets.forEach(function (target) {
+        var set = setOf(target);
+        var chosen = pick.target === target;
+        var head = el('div', { class: 'gw-set-head' }, [
+          el('b', { text: setName(target) }),
+          el('span', { class: 'muted small', text: chosen ? '← tu dodajesz' : '' }),
+        ]);
+        if (target !== 'all' && target === pick.places.length - 1 && pick.places.length > 1) {
+          head.appendChild(el('button', { class: 'btn small ghost right', type: 'button', text: 'Usuń miejsce', onclick: function (event) { event.stopPropagation(); pick.places.pop(); drawPicker(); } }));
+        }
+        var chips = el('div', { class: 'gw-chips' }, set.length ? set.map(function (p, i) {
+          return el('span', { class: 'gw-chip' + (p.type === 'thing' && !thingOf(p.key) ? ' gone' : '') }, [
+            el('span', { 'aria-hidden': 'true', text: partIcon(p) }), el('span', { text: p.type === 'hammers' ? coins(p.amount) : partText(p) }),
+            el('button', { type: 'button', class: 'gw-chip-x', 'aria-label': 'Usuń: ' + partText(p), title: 'Usuń', text: '✕', onclick: function (event) { event.stopPropagation(); set.splice(i, 1); drawPicker(); } }),
+          ]);
+        }) : [el('span', { class: 'muted small', text: 'Nic jeszcze – dodaj młotki, Hammer+ albo kliknij rzecz niżej.' })]);
+        var node = el('div', { class: 'gw-set' + (chosen ? ' on' : ''), role: 'button', tabindex: '0', 'aria-pressed': chosen ? 'true' : 'false', 'aria-label': setName(target) + ' – dodawaj tutaj' }, [head, chips]);
+        var choose = function () { if (pick.target !== target) { pick.target = target; drawPicker(); } };
+        node.addEventListener('click', choose);
+        node.addEventListener('keydown', function (event) { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); choose(); } });
+        box.appendChild(node);
+      });
+      if (pick.perPlace) {
+        var max = Math.min(prizes().limits.places, winners());
+        var more = el('button', { class: 'btn small', type: 'button', text: '+ ' + (pick.places.length + 1) + '. miejsce', onclick: function () { pick.places.push([]); pick.target = pick.places.length - 1; drawPicker(); } });
+        if (pick.places.length >= max) more.disabled = true;
+        box.appendChild(el('div', { class: 'row gw-places-row' }, [more, el('span', { class: 'muted small', text: pick.places.length >= max ? (max === winners() ? 'Tyle miejsc, ilu zwycięzców – „Ilu zwycięzców” wyżej daje więcej.' : 'Najwyżej ' + max + ' miejsc.') : 'Miejsca: ' + pick.places.length + ' z ' + max + ' możliwych.' })]));
+      }
+      $('gw-target').textContent = 'Dodajesz do: ' + setName(pick.target).replace(/^\S+ /, '') + (pick.perPlace ? ' – kliknij inny zestaw, żeby dodawać tam.' : '');
+    }
+    function drawThings() {
+      var box = $('gw-things');
+      box.textContent = '';
+      var q = fold(pick.query.trim());
+      var list = prizes().things.filter(function (t) {
+        if (pick.kind && t.group !== pick.kind) return false;
+        return !q || q.split(/\s+/).every(function (w) { return fold([t.label, t.groupName, t.key, t.item && t.item.code, t.item && t.item.og ? 'og' : ''].join(' ')).indexOf(w) >= 0; });
+      });
+      var shopOff = data && data.canHammers === false;
+      list.forEach(function (t) {
+        var inSet = setOf(pick.target).some(function (p) { return p.type === 'thing' && p.key === t.key; });
+        // a moving cape's picture is its frames one under another – the first one is shown
+        var picture = t.picture ? el('img', { class: 'gw-pic' + (t.moving ? ' strip' : ''), src: t.picture, alt: '', loading: 'lazy', width: '40', height: '40' }) : el('span', { class: 'gw-pic icon', 'aria-hidden': 'true', text: t.icon });
+        var meta = t.item
+          ? [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? 'zostało ' + t.item.left : null, t.item.code].filter(Boolean).join(' · ')
+          : [t.groupName, t.moving ? 'ruchoma' : null, t.price ? pl(t.price) + ' 🔨' : null].filter(Boolean).join(' · ');
+        var tile = el('button', { class: 'gw-thing' + (inSet ? ' on' : ''), type: 'button', role: 'listitem', title: inSet ? 'Już jest w tym zestawie' : 'Dodaj do: ' + setName(pick.target), onclick: function () { add({ type: 'thing', key: t.key }); } }, [
+          picture, el('span', { class: 'gw-thing-text' }, [el('b', { text: t.name }), el('span', { class: 'muted small', text: meta })]),
+        ]);
+        if (shopOff) tile.disabled = true;
+        box.appendChild(tile);
+      });
+      if (!list.length) box.appendChild(el('p', { class: 'empty', text: q ? 'Nic nie pasuje do „' + pick.query.trim() + '”.' : 'Brak rzeczy tego rodzaju.' }));
+    }
+    function drawKinds() {
+      var box = $('gw-kinds');
+      box.textContent = '';
+      [{ id: '', name: 'Wszystko', icon: '', count: prizes().things.length }].concat(prizes().groups).forEach(function (g) {
+        box.appendChild(el('button', { class: 'btn small', type: 'button', 'aria-pressed': pick.kind === g.id ? 'true' : 'false', text: (g.icon ? g.icon + ' ' : '') + g.name + ' (' + g.count + ')', onclick: function () { pick.kind = g.id; drawKinds(); drawThings(); } }));
+      });
+    }
+    function drawPlans() {
+      var keep = $('gw-plus').value;
+      var seen = {};
+      var options = [];
+      prizes().plans.forEach(function (p) { if (!seen[p.days]) { seen[p.days] = true; options.push([String(p.days), plusText(p.days) + ' – jak plan „' + p.name + '”']); } });
+      [7, 14, 30, 90, 365, 0].forEach(function (d) { if (!seen[d]) { seen[d] = true; options.push([String(d), plusText(d)]); } });
+      options.sort(function (a, b) { return (Number(a[0]) || 1e9) - (Number(b[0]) || 1e9); });
+      options.push(['custom', 'Inna liczba dni…']);
+      fill($('gw-plus'), options, keep || '30');
+      $('gw-days-box').hidden = $('gw-plus').value !== 'custom';
+    }
+    /** The sets as the server takes them – only what is shown: no „Pozostali” when every winner has a place. */
+    function rewardsBody() {
+      var body = { all: restShown() ? pick.all.slice() : [] };
+      if (pick.perPlace) body.places = pick.places.map(function (s) { return s.slice(); });
+      var any = body.all.length || (body.places || []).some(function (s) { return s.length; });
+      return any ? body : null;
+    }
+    function hammersAll(body) {
+      if (!body) return 0;
+      var w = winners();
+      var places = body.places || [];
+      var sum = 0;
+      for (var i = 0; i < w; i += 1) {
+        var set = i < places.length ? places[i] : body.all;
+        set.forEach(function (p) { if (p.type === 'hammers') sum += p.amount; });
+      }
+      return sum;
+    }
+    /** What the sets add up to – said before anything is started. */
+    function total() {
+      var body = rewardsBody();
+      var notes = [];
+      if (!body) notes.push('Nic nie wybrano: nagrodę wyda zespół w tickecie „Odbierz nagrodę” – wpisz wtedy jej nazwę wyżej.');
+      else {
+        var w = winners();
+        var places = body.places || [];
+        if (places.length > w) notes.push('⚠️ Miejsc jest więcej niż zwycięzców (' + w + ') – usuń miejsce albo zwiększ „Ilu zwycięzców”.');
+        if (places.some(function (s) { return !s.length; })) notes.push('⚠️ Któreś miejsce nie ma nagrody.');
+        if (pick.perPlace && w > places.length && !body.all.length) notes.push('⚠️ Zwycięzcy od ' + (places.length + 1) + '. miejsca nie dostaliby niczego – dodaj coś do „Pozostali”.');
+        var coinsAll = hammersAll(body);
+        if (coinsAll) notes.push('Razem najwyżej ' + coins(coinsAll) + ' 🔨 dla ' + w + ' ' + (w === 1 ? 'zwycięzcy' : 'zwycięzców') + '.');
+        notes.push('Bot wyda każdą część raz, na konto Minecraft, które poda zwycięzca. Rzecz, którą konto już ma, nie dubluje się.');
+      }
+      $('gw-total').textContent = notes.join(' ');
+    }
+    function drawPicker() {
+      var r = data || {};
+      var coinsOk = Boolean(r.owner && r.canHammers !== false);
+      $('gw-hammers').disabled = !coinsOk;
+      $('gw-add-hammers').disabled = !coinsOk;
+      $('gw-hammers').title = coinsOk ? '' : r.owner ? 'Strona z portfelami jest wyłączona.' : 'Młotki może rozdawać tylko właściciel.';
+      $('gw-hammers').max = String(r.maxHammers || 100000);
+      $('gw-per-place').checked = pick.perPlace;
+      // młotki a non-owner cannot give are taken out of the sets (they came from an earlier owner session at most)
+      if (!coinsOk) [pick.all].concat(pick.places).forEach(function (set) { for (var i = set.length - 1; i >= 0; i -= 1) if (set[i].type === 'hammers') set.splice(i, 1); });
+      drawSets();
+      drawThings();
+      total();
+    }
+    $('gw-per-place').addEventListener('change', function () {
+      pick.perPlace = $('gw-per-place').checked;
+      if (pick.perPlace) {
+        pick.places = pick.places.slice(0, Math.max(1, Math.min(winners(), prizes().limits.places)));
+        while (pick.places.length < Math.min(2, winners())) pick.places.push([]);
+        // what everyone was getting becomes the 1st place's set to start from
+        if (pick.all.length && !pick.places[0].length) { pick.places[0] = pick.all; pick.all = []; }
+        pick.target = 0;
+      } else {
+        if (!pick.all.length && pick.places[0] && pick.places[0].length) pick.all = pick.places[0];
+        pick.places = [[], []];
+        pick.target = 'all';
+      }
+      drawPicker();
+    });
+    $('gw-add-hammers').addEventListener('click', function () {
+      var n = Number($('gw-hammers').value);
+      var max = Number($('gw-hammers').max) || 100000;
+      if (!Number.isInteger(n) || n < 1 || n > max) return say('Młotki: liczba całkowita od 1 do ' + pl(max) + '.', true);
+      add({ type: 'hammers', amount: n });
+      $('gw-hammers').value = '';
+    });
+    $('gw-plus').addEventListener('change', function () { $('gw-days-box').hidden = $('gw-plus').value !== 'custom'; if (!$('gw-days-box').hidden) $('gw-plus-days').focus(); });
+    $('gw-add-plus').addEventListener('click', function () {
+      var custom = $('gw-plus').value === 'custom';
+      var days = Number(custom ? $('gw-plus-days').value : $('gw-plus').value);
+      if (!Number.isInteger(days) || days < (custom ? 1 : 0) || days > prizes().limits.plusDays) return say('Hammer+: liczba dni od 1 do ' + pl(prizes().limits.plusDays) + ' (albo „na zawsze”).', true);
+      add({ type: 'plus', days: days });
+    });
+    $('gw-hammers').addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); $('gw-add-hammers').click(); } });
+    $('gw-plus-days').addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); $('gw-add-plus').click(); } });
+    $('gw-search').addEventListener('input', function () { pick.query = $('gw-search').value; drawThings(); });
+    $('gw-search').addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); });
+    $('gw-winners').addEventListener('input', function () { drawPicker(); });
+
+    /** One winner's line: place, who, and what happened to each part of the prize. */
     function winnerRow(g, w) {
       var c = w.claim;
       var cls = 'gw-winner';
@@ -2246,12 +2432,17 @@
       if (w.out) { cls += ' gone'; text = 'wymieniony w ponownym losowaniu'; }
       else if (c && c.status === 'granted') {
         cls += ' paid';
-        var got = [c.hammers ? coins(c.hammers) + ' 🔨' : null, c.code ? 'kod Hammer+' : null].filter(Boolean).join(' + ') || 'nagrodę';
+        var got;
+        if (c.parts) {
+          got = c.parts.map(function (p) { return p.name + (p.status === 'had' ? ' (już miał)' : p.status === 'team' ? ' (⚠ wyda zespół)' : ''); }).join(', ');
+        } else got = [c.hammers ? coins(c.hammers) + ' 🔨' : null, c.code ? 'kod Hammer+' : null].filter(Boolean).join(' + ') || 'nagrodę';
         text = '✓ odebrano: ' + got + (c.nick ? ' → konto ' + c.nick : '') + ' · ' + when(c.at) + (c.route === 'button' ? ' · przyciskiem pod wynikami' : ' · w tickecie') + (c.rest ? ' · resztę wydaje zespół' : '');
       } else if (c) { cls += ' waits'; text = 'zgłoszone zespołowi – do wydania ręcznie (' + when(c.at) + ')'; }
       else if (Date.now() > w.deadline) { cls += ' waits'; text = 'nie odebrano w 48 godzin – o wydaniu decyduje zespół'; }
       else text = 'czeka na odbiór – do ' + when(w.deadline);
-      return el('div', { class: cls }, [el('b', { text: w.name || 'ID ' + w.id }), el('span', { class: 'gw-state', text: text })]);
+      var places = (g.rewards || []).filter(function (l) { return l.place; }).length;
+      var who = (w.place && places ? medal(w.place <= places ? w.place : null) + ' ' : '') + (w.name || 'ID ' + w.id);
+      return el('div', { class: cls }, [el('b', { text: who }), el('span', { class: 'gw-state', text: text })]);
     }
     function draw(r) {
       data = r;
@@ -2263,40 +2454,45 @@
       }
       $('gw-offline').hidden = r.connected;
       $('gw-start').disabled = !r.connected;
-      // młotki are the owner's to give – and need the wallets (this very site) to be there
-      $('gw-hammers').disabled = !r.owner || !r.canHammers;
-      $('gw-hammers').max = String(r.maxHammers || 100000);
       $('gw-owner').hidden = r.owner;
       $('gw-invites').disabled = r.invites === false;
       $('gw-ping').disabled = r.pingRole === false;
-      total();
+      drawPlans();
+      drawKinds();
+      drawPicker();
       var list = $('gw-list');
       list.textContent = '';
       r.giveaways.forEach(function (g) {
         var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
         var facts = [(g.ended ? 'zakończony ' : 'koniec ') + when(g.endsAt), g.channel ? '#' + g.channel : null, entriesText(g.entries), 'zwycięzców: ' + g.winnersCount,
-          g.hammers ? coins(g.hammers) + ' 🔨 dla każdego' : null, g.plusDays !== null ? plusText(g.plusDays) : null,
+          !g.rewards && g.hammers ? coins(g.hammers) + ' 🔨 dla każdego' : null, !g.rewards && g.plusDays !== null ? plusText(g.plusDays) : null,
           g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null].filter(Boolean);
         var item = el('div', { class: 'item' }, [
           el('div', { class: 'row' }, [el('span', { class: 'title grow', text: g.prize }), el('span', { class: 'pill ' + (g.ended ? '' : 'ok'), text: g.ended ? 'zakończony' : 'trwa' })]),
           el('div', { class: 'body', text: facts.join(' · ') }),
         ]);
+        if (g.rewards && g.rewards.length) {
+          item.appendChild(el('div', { class: 'body gw-gets' }, g.rewards.map(function (l) {
+            return el('div', {}, [el('b', { text: medal(l.place) + ' ' + l.label + ': ' }), document.createTextNode(l.parts.join(' · '))]);
+          })));
+        }
         if (g.ended && g.winners.length) item.appendChild(el('div', { class: 'body' }, g.winners.map(function (w) { return winnerRow(g, w); })));
         else if (g.ended) item.appendChild(el('div', { class: 'body small soft', text: 'Bez ważnych zgłoszeń – nikt nie wygrał.' }));
         var buttons = el('div', { class: 'row' });
+        var coinsNote = g.rewards ? (g.paysHammers ? ' Bot wyda nagrody od razu, także młotki.' : '') : g.hammers ? ' Każdy zwycięzca dostanie ' + coins(g.hammers) + '.' : '';
         if (!g.ended) {
           buttons.appendChild(act('Zakończ teraz', '', function () {
-            confirmBox('Zakończyć giveaway teraz?', 'Bot od razu wylosuje zwycięzców w giveawayu „' + g.prize + '” (' + entriesText(g.entries) + ') i ogłosi wyniki na kanale.' + (g.hammers ? ' Każdy zwycięzca dostanie ' + coins(g.hammers) + '.' : ''), 'Zakończ').then(function (yes) {
+            confirmBox('Zakończyć giveaway teraz?', 'Bot od razu wylosuje zwycięzców w giveawayu „' + g.prize + '” (' + entriesText(g.entries) + ') i ogłosi wyniki na kanale.' + coinsNote, 'Zakończ').then(function (yes) {
               if (yes) api('POST', 'giveaways/' + g.id + '/end', {}).then(draw).then(function (x) { toast(x.winners.length ? 'Giveaway zakończony – zwycięzców: ' + x.winners.length + '.' : 'Giveaway zakończony – bez ważnych zgłoszeń.'); }).catch(oops);
             });
           }));
-        } else if (!g.hammers || r.owner) {
+        } else if (!g.paysHammers || r.owner) {
           // a reroll replaces every winner who has not claimed yet – so as many new people are drawn as there are of them
           var open = g.winners.filter(function (w) { return !w.out && !w.claim; }).length;
           var fresh = Math.max(1, open);
           var freshText = fresh === 1 ? 'jedną nową osobę' : fresh + ' ' + (few(fresh) ? 'nowe osoby' : 'nowych osób');
           buttons.appendChild(act('Losuj ponownie', '', function () {
-            confirmBox('Losować ponownie?', 'W giveawayu „' + g.prize + '” bot wylosuje ' + freshText + (open ? ' – na miejsce tych, którzy nie odebrali nagrody (tracą do niej prawo)' : '') + '. Kto już odebrał nagrodę, zachowuje ją.' + (g.hammers ? ' Każda nowa osoba też dostanie ' + coins(g.hammers) + '.' : ''), 'Losuj').then(function (yes) {
+            confirmBox('Losować ponownie?', 'W giveawayu „' + g.prize + '” bot wylosuje ' + freshText + (open ? ' – na miejsce tych, którzy nie odebrali nagrody (tracą do niej prawo, nowa osoba bierze ich miejsce)' : '') + '. Kto już odebrał nagrodę, zachowuje ją.' + (g.rewards ? '' : g.hammers ? ' Każda nowa osoba też dostanie ' + coins(g.hammers) + '.' : ''), 'Losuj').then(function (yes) {
               if (yes) api('POST', 'giveaways/' + g.id + '/reroll', { winners: fresh }).then(draw).then(function (x) { toast(x.winners.length ? 'Wylosowano: ' + x.winners.length + '.' : 'Nikogo nie udało się wylosować – nie ma już ważnych zgłoszeń.', !x.winners.length); }).catch(oops);
             });
           }));
@@ -2312,30 +2508,34 @@
     // the tab's loader (the contests above) brings the giveaways along
     var contestsLoader = loaders.konkursy;
     loaders.konkursy = function () { return Promise.all([contestsLoader ? contestsLoader() : null, load()]); };
-    ['gw-hammers', 'gw-winners', 'gw-plus'].forEach(function (id) { $(id).addEventListener('input', total); });
     $('gw-refresh').addEventListener('click', function () { load().then(function () { toast('Odświeżono.'); }).catch(oops); });
     $('gw-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var error = $('gw-error');
       error.hidden = true;
       var number = function (id) { return $(id).value === '' ? null : Number($(id).value); };
+      var rewards = rewardsBody();
       var body = {
-        prize: $('gw-prize').value, hammers: $('gw-hammers').disabled ? null : number('gw-hammers'), plusDays: number('gw-plus'), duration: $('gw-duration').value, winners: number('gw-winners') || 1,
+        prize: $('gw-prize').value, rewards: rewards, duration: $('gw-duration').value, winners: winners(),
         channel: $('gw-channel').value, requiredRole: $('gw-role').value, minInvites: number('gw-invites'), description: $('gw-description').value, ping: $('gw-ping').checked,
       };
       var go = function () {
         return busy(event.target, api('POST', 'giveaways', body)).then(draw).then(function (r) {
           toast('Giveaway „' + r.started.prize + '” wystartował – karta jest na Discordzie.');
-          ['gw-prize', 'gw-hammers', 'gw-plus', 'gw-description', 'gw-invites'].forEach(function (id) { $(id).value = ''; });
-          total();
+          ['gw-prize', 'gw-hammers', 'gw-description', 'gw-invites', 'gw-search', 'gw-plus-days'].forEach(function (id) { $(id).value = ''; });
+          pick.all = []; pick.places = [[], []]; pick.query = ''; pick.perPlace = false; pick.target = 'all';
+          drawPicker();
         }).catch(function (err) { error.textContent = err.message; error.hidden = false; });
       };
       // młotki are money: said once more before they are promised
-      if (body.hammers > 0) {
-        confirmBox('Giveaway z młotkami?', 'Każdy z ' + body.winners + ' zwycięzców dostanie ' + coins(body.hammers) + ' – razem najwyżej ' + coins(body.hammers * body.winners) + '. Bot wypłaci je sam, gdy zwycięzca poda nick Minecraft.', 'Zacznij').then(function (yes) { if (yes) go(); });
+      var sum = hammersAll(rewards);
+      if (sum > 0) {
+        confirmBox('Giveaway z młotkami?', 'Zwycięzcy (' + body.winners + ') dostaną razem najwyżej ' + coins(sum) + '. Bot wypłaci je sam, gdy zwycięzca poda nick Minecraft.', 'Zacznij').then(function (yes) { if (yes) go(); });
       } else go();
     });
-    total();
+    drawPlans();
+    drawKinds();
+    drawPicker();
   })();
 
   // ── Sklep: młotki – the launcher's currency (src/web/shop.js) ──

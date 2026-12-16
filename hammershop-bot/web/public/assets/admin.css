@@ -639,3 +639,46 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 .gw-winner.paid .gw-state { color: var(--ok, #7ddc9a); }
 .gw-winner.waits .gw-state { color: var(--warn, #f0b35a); }
 .gw-winner.gone b { text-decoration: line-through; color: var(--muted); }
+/* the prize picker: the sets being filled (everyone's, or one per place + „Pozostali”), then what can go into them */
+.gw-prizes { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-m); background: linear-gradient(180deg, #ffa94d0a, #ffa94d00 120px), #ffffff02; }
+.gw-prizes legend { padding: 0 6px; margin-bottom: 0; font-weight: 600; color: var(--text); }
+.gw-sets { display: grid; gap: 8px; }
+.gw-set { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: #ffffff04; cursor: pointer; transition: border-color .15s, box-shadow .15s, background-color .15s; }
+.gw-set:hover { border-color: var(--line-2); }
+.gw-set.on { border-color: #ffa94d80; background: linear-gradient(180deg, #ffa94d17, #ffa94d06); box-shadow: inset 0 1px 0 #ffd9b81f, 0 8px 22px -16px #ffa94dcc; }
+.gw-set:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gw-set-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.gw-set-head b { font-weight: 700; }
+.gw-set-head .right { margin-left: auto; }
+.gw-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.gw-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 4px 3px 10px; border: 1px solid var(--line-2); border-radius: 999px; background: #0d0a08; font-size: 13px; }
+.gw-chip > span:nth-child(2) { overflow-wrap: anywhere; }
+.gw-chip.gone { border-color: #ff6b5e80; color: #ffb3aa; }
+.gw-chip-x { flex: none; width: 22px; height: 22px; border: 0; border-radius: 50%; background: #ffffff0d; color: var(--soft); font: inherit; font-size: 11px; line-height: 22px; cursor: pointer; }
+.gw-chip-x:hover { background: #ff6b5e33; color: #fff; }
+.gw-places-row { align-items: center; gap: 10px; flex-wrap: wrap; }
+.gw-add { display: grid; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.gw-target { margin: 0; color: var(--accent); font-weight: 600; }
+.gw-quick { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+.gw-quick label { flex: 1; min-width: 0; }
+.gw-quick .btn { flex: none; min-height: 40px; }
+.gw-kinds .btn { min-height: 32px; padding: 4px 11px; font-size: 12.5px; }
+.gw-things { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; max-height: 330px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.gw-thing { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 10px 6px 6px; border: 1px solid var(--line); border-radius: 9px; background: #ffffff04; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.gw-thing:hover:not(:disabled) { border-color: #ffa94d66; background: #ffa94d0d; }
+.gw-thing:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gw-thing.on { border-color: #5fd08a80; background: #5fd08a12; }
+.gw-thing:disabled { opacity: .5; cursor: not-allowed; }
+.gw-pic { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: contain; image-rendering: pixelated; background: #0f0b08; border: 1px solid var(--line); }
+.gw-pic.strip { box-sizing: border-box; padding: 0 7px; object-fit: cover; object-position: 50% 0; }
+.gw-pic.icon { display: grid; place-items: center; font-size: 20px; }
+.gw-thing-text { display: grid; min-width: 0; line-height: 1.3; }
+.gw-thing-text b { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+.gw-thing-text .small { overflow-wrap: anywhere; }
+.gw-things .empty { grid-column: 1 / -1; }
+.gw-gets { display: grid; gap: 2px; font-size: 13px; }
+.gw-gets b { font-weight: 600; }
+@media (max-width: 560px) {
+  .gw-prizes { padding: 12px 10px; }
+  .gw-things { grid-template-columns: 1fr; max-height: 300px; }
+}

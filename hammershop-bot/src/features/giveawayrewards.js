@@ -115,6 +115,20 @@ function plans() {
   }
 }
 
+/**
+ * Everything the panel's prize picker needs (src/web/admin.js GET giveaways → prizes): the things grouped by kind, the
+ * Hammer+ plans, and the limits. Built now, so a thing added to the Sklep or „Kody” is on the list at once.
+ */
+function options() {
+  const list = things();
+  return {
+    things: list,
+    groups: groups(list),
+    plans: plans(),
+    limits: { places: MAX_PLACES, parts: MAX_PARTS, hammers: MAX_HAMMERS, plusDays: MAX_PLUS_DAYS },
+  };
+}
+
 // ───────────── Labels ─────────────
 const plusText = (days) => (days === 0 ? 'Hammer+ na zawsze' : `Hammer+ ${days} ${plural(days, 'dzień', 'dni', 'dni')}`);
 const hammersWords = (n) => `${numberPl(n)} ${plural(n, 'młotek', 'młotki', 'młotków')}`;
@@ -341,7 +355,7 @@ function resolvePlaces(text, list = things()) {
 
 module.exports = {
   MAX_PLACES, MAX_PARTS, MAX_HAMMERS, MAX_PLUS_DAYS, ICONS, ITEM_GROUP,
-  things, groups, findThing, plans, kindName,
+  things, groups, findThing, plans, kindName, options,
   partLabel, partWords, partKey, plusText, forPlace, allParts, hasAny, paysHammers, needsShop, onlyHammers,
   lines, discordLines, summary, nameOf, hammersTotal, medal,
   clean, resolve, resolveList, resolvePlaces, fold,

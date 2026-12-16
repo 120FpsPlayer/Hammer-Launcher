@@ -1057,7 +1057,7 @@ const panelGiveaways = {
   find: (query) => (guildOf() ? require('./giveaways').find(guildOf().id, query) : null),
   findChannel: (wanted) => (guildOf() ? require('./pingsdm').findChannel(guildOf(), wanted) : null),
   findRole: (wanted) => (guildOf() && String(wanted ?? '').trim() ? require('./pingsdm').findRole(guildOf(), wanted) : null),
-  start: async ({ prize, durationMs, winners, description, channel, requiredRole, minInvites, ping, plusDays, hammers, by }) => {
+  start: async ({ prize, durationMs, winners, description, channel, requiredRole, minInvites, ping, plusDays, hammers, rewards = null, by }) => {
     const guild = needGuild();
     const giveaways = require('./giveaways');
     const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -1065,9 +1065,10 @@ const panelGiveaways = {
     if (channel && !target) throw bad('Nie ma takiego kanału albo bot nie może na nim pisać – wybierz kanał z listy.');
     const role = requiredRole ? guild.roles.cache.get(require('./pingsdm').findRole(guild, requiredRole)?.id) : null;
     if (requiredRole && !role) throw bad('Nie ma takiej roli – wybierz rolę z listy.');
-    const name = prize || giveaways.prizeName({ hammers, plusDays });
-    if (!name) throw bad('Wpisz, co można wygrać – albo podaj młotki lub Hammer+, wtedy nagroda nazwie się sama.');
-    const { gw, message } = await giveaways.start(guild, { id: by }, { prize: name, durationMs, winners, description, channel: target, requiredRole: role, minInvites, ping, plusDays, hammers });
+    // Picked prizes: giveaways.start checks them and names the giveaway after them when the name is empty.
+    const name = prize || (rewards ? '' : giveaways.prizeName({ hammers, plusDays }));
+    if (!name && !rewards) throw bad('Wpisz, co można wygrać – albo podaj młotki lub Hammer+, wtedy nagroda nazwie się sama.');
+    const { gw, message } = await giveaways.start(guild, { id: by }, { prize: name, durationMs, winners, description, channel: target, requiredRole: role, minInvites, ping, plusDays, hammers, rewards });
     return { gw, url: message?.url ?? null };
   },
   end: async (id) => {
