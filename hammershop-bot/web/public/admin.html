@@ -61,6 +61,12 @@
         <ul class="pp-list" id="pp-list"></ul>
       </div><!--/launcher-->
       <div class="stats" id="stats"></div>
+      <!-- „Połączenia”: Discord, the launcher, Hammer AI, Stripe – one row each (GET /api/admin/connections) -->
+      <div class="card links-card" id="links-card" hidden>
+        <div class="row"><h2>Połączenia</h2><span class="pill" id="links-badge"></span><button class="btn small right" type="button" id="links-refresh">Odśwież</button></div>
+        <p class="muted small">Czy panel, Discord, launcher<!--launcher-->, Hammer AI<!--/launcher--> i płatności działają razem – i co kliknąć, gdy coś nie gra.</p>
+        <ul class="links" id="links"></ul>
+      </div>
       <div class="grid-2 pulpit-live">
         <!--launcher--><div class="card ai-pulpit" id="ai-pulpit" hidden>
           <div class="row"><h2>🤖 Hammer AI</h2><span class="pill" id="ai-badge"></span><a class="btn small right" href="/agent">Otwórz Hammer AI</a></div>

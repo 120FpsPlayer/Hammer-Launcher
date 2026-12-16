@@ -17,6 +17,10 @@
  *                                premierą)”: a copy of data/db.json and data/web.json in data/kopia-przed-startem-…/,
  *                                then the test weeks' data goes (store.startOver, db.startOver – everybody is signed
  *                                out, the owner too) → { ok, folder, before }
+ *   GET    connections           → „Połączenia”: { at, rows: [{ id, state, title, text, notes, action }], refresh } –
+ *                                Discord, the launcher, Hammer AI (owner), Stripe (src/web/connections.js)
+ *   POST   connections/emojis    (owner) uploads the bot's missing emojis – the sync of /zbuduj tylko:emojis →
+ *                                { result, text, connections }
  *   GET    news                  POST news            PUT news/<id>          DELETE news/<id>
  *   GET    alert                 PUT alert            DELETE alert
  *   GET    season                → „Motyw sezonowy”: { mode, current, labels, by, at, discord }
@@ -564,7 +568,10 @@ async function api(req, res, url, h) {
   }
 
   if (method === 'GET') {
-    if (route === 'me') return h.send(res, 200, { user: { id: user.id, name: user.name ?? user.username, avatar: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=64` : null }, level });
+    // (launcher: beside each save button the panel says when a running launcher shows the change – src/web/connections.js)
+    if (route === 'me') return h.send(res, 200, { user: { id: user.id, name: user.name ?? user.username, avatar: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=64` : null }, level, launcher: require('./connections').refreshNotes() });
+    // „Połączenia” on the Pulpit: Discord, the launcher, Hammer AI, Stripe – one row each (src/web/connections.js)
+    if (route === 'connections') return h.send(res, 200, require('./connections').overview(h, { owner }), { 'cache-control': 'no-store' });
     if (route === 'overview') return h.send(res, 200, overview(h));
     if (route === 'news') return h.send(res, 200, { news: store.newsList().map((n) => ({ ...publicNews(n), by: n.by ?? null, discord: n.discord ?? null })) });
     if (route === 'alert') return h.send(res, 200, { alert: publicAlert(store.getAlert()) });
@@ -1175,6 +1182,15 @@ async function api(req, res, url, h) {
         return h.send(res, 200, { ok: true });
       }
     }
+  }
+
+  // ── „Połączenia”: the one thing the card can do itself – upload the bot's missing emojis (the sync of /zbuduj tylko:emojis) ──
+  if (route === 'connections/emojis' && method === 'POST') {
+    ownerOnly();
+    if (h.limited(req, 'emoji-sync', 4)) return h.fail(res, 429, 'Emotki były wgrywane przed chwilą – odczekaj minutę i spróbuj ponownie.');
+    const done = await h.discord.syncEmojis(who);
+    await log(`😀 Emotki serwera z panelu: ${done.text}`);
+    return h.send(res, 200, { result: done.result, text: done.text, connections: require('./connections').overview(h, { owner }) });
   }
 
   // ── Featured servers ──

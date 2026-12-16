@@ -426,6 +426,30 @@ code.partner-ip { font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas
 
 /* ── One control room with Hammer AI: „Ostatnie zmiany”, the Hammer AI card, a change made elsewhere ── */
 .pulpit-live:not(:has(> .ai-pulpit:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+/* „Połączenia” – Discord, the launcher, Hammer AI, Stripe: a state dot, one sentence, one thing to click */
+.links-card { margin-top: 18px; border-color: #ffd16633; background: radial-gradient(90% 140% at 0% 0%, #ffd1660d, transparent 55%), radial-gradient(70% 120% at 100% 100%, #ffa94d0a, transparent 60%), var(--card); }
+.links-card > .row { gap: 10px; flex-wrap: wrap; }
+.links { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.link-row { --dot: var(--muted); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 14px; align-items: center; padding: 12px 14px 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--dot) 7%, transparent), transparent 42%), var(--card-2); box-shadow: inset 0 1px 0 #ffffff0d; overflow: hidden; }
+.link-row::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--dot); box-shadow: 0 0 14px var(--dot); opacity: .85; }
+.link-row.s-ok { --dot: var(--ok); }
+.link-row.s-warn { --dot: var(--warn); border-color: #f2b84b33; }
+.link-row.s-bad { --dot: var(--bad); border-color: #ff6b5e44; }
+.link-row .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 4px color-mix(in srgb, var(--dot) 18%, transparent), 0 0 14px var(--dot); align-self: start; margin-top: 5px; }
+.link-row.s-warn .dot, .link-row.s-bad .dot { animation: link-pulse 2.4s ease-in-out infinite; }
+@keyframes link-pulse { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--dot) 8%, transparent), 0 0 20px var(--dot); } }
+@media (prefers-reduced-motion: reduce) { .link-row .dot { animation: none !important; } }
+.link-body { min-width: 0; display: grid; gap: 3px; }
+.link-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.link-head b { font-size: 15px; }
+.link-state { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--dot); }
+.link-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere; }
+.link-notes { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); }
+.link-notes li { padding-left: 12px; position: relative; overflow-wrap: anywhere; }
+.link-notes li::before { content: ''; position: absolute; left: 0; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--line-2); }
+.link-act { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: flex-end; max-width: 300px; }
+.link-act .btn { white-space: nowrap; }
+.link-act.cmd code { padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line-2); background: #0000003d; color: var(--gold); font-size: 12.5px; white-space: nowrap; }
 .ai-pulpit { border-color: #ffd16633; background: radial-gradient(120% 120% at 100% 0%, #ffd1660f, transparent 60%), var(--card); }
 .ai-pulpit .row, .journal-card .row { gap: 10px; flex-wrap: wrap; }
 .ai-facts { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
@@ -468,6 +492,8 @@ button.link:hover, .journal a:hover { text-decoration: underline; }
 .gh-box p { margin: 0; }
 @media (max-width: 560px) {
   .journal-card .row > .muted { display: none; }
+  .link-row { grid-template-columns: auto minmax(0, 1fr); padding: 12px 12px 12px 14px; }
+  .link-act { grid-column: 2; justify-content: flex-start; max-width: none; }
   .ai-facts li { grid-template-columns: minmax(0, 1fr) auto; }
   .ai-facts li > b { grid-column: 1; }
   .ai-facts li > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-self: center; }

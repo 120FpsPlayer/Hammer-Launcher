@@ -259,9 +259,72 @@
       })
       .catch(function () { /* the card stays hidden */ });
   }
+  // „Połączenia” on the Pulpit: Discord, the launcher, Hammer AI and Stripe – a state dot, one sentence, and the one
+  // thing to click when something is wrong (src/web/connections.js).
+  var LINK_STATE = { ok: 'działa', warn: 'do zrobienia', bad: 'nie działa', off: 'nieużywane' };
+  function linkAction(a) {
+    if (!a) return null;
+    if (a.command) {
+      // too big for a button on a web page: the command to type on Discord, one click copies it
+      var copy = el('button', { class: 'btn small', type: 'button', text: 'Kopiuj', onclick: function () {
+        var done = function () { copy.textContent = 'Skopiowano'; setTimeout(function () { copy.textContent = 'Kopiuj'; }, 2000); };
+        try { navigator.clipboard.writeText(a.command).then(done, function () { toast('Zaznacz komendę i skopiuj ją ręcznie.', true); }); } catch (e) { toast('Zaznacz komendę i skopiuj ją ręcznie.', true); }
+      } });
+      return el('div', { class: 'link-act cmd' }, [el('span', { class: 'muted small', text: a.label || 'Wpisz na Discordzie' }), el('code', { class: 'mono', text: a.command }), copy]);
+    }
+    if (a.tab) return el('div', { class: 'link-act' }, [el('button', { class: 'btn small primary', type: 'button', text: a.label, onclick: function () { show(a.tab); } })]);
+    if (a.href) return el('div', { class: 'link-act' }, [el('a', { class: 'btn small primary', href: a.href, text: a.label })]);
+    if (a.post) {
+      var go = el('button', { class: 'btn small primary', type: 'button', text: a.label, onclick: function () {
+        var c = a.confirm || {};
+        confirmBox(c.title || a.label + '?', c.text || '', c.yes || 'Tak').then(function (yes) {
+          if (!yes) return;
+          go.disabled = true;
+          go.textContent = 'Robię to…';
+          api('POST', a.post, {}).then(function (r) {
+            toast(r.text ? 'Gotowe – ' + r.text.replace(/`/g, '') : 'Gotowe.');
+            if (r.connections) renderLinks(r.connections); else linksPulpit();
+          }).catch(function (err) { oops(err); linksPulpit(); });
+        });
+      } });
+      return el('div', { class: 'link-act' }, [go]);
+    }
+    return null;
+  }
+  function renderLinks(c) {
+    var card = $('links-card');
+    if (!card || !c || !c.rows) return;
+    card.hidden = false;
+    var wrong = c.rows.filter(function (r) { return r.state === 'warn' || r.state === 'bad'; });
+    var bad = c.rows.some(function (r) { return r.state === 'bad'; });
+    $('links-badge').className = 'pill ' + (bad ? 'bad' : wrong.length ? 'warn' : 'ok');
+    $('links-badge').textContent = wrong.length ? wrong.length + ' do sprawdzenia' : 'wszystko działa';
+    var list = $('links');
+    list.textContent = '';
+    c.rows.forEach(function (r) {
+      list.appendChild(el('li', { class: 'link-row s-' + r.state, 'data-id': r.id }, [
+        el('span', { class: 'dot', 'aria-hidden': 'true' }),
+        el('div', { class: 'link-body' }, [
+          el('div', { class: 'link-head' }, [el('b', { text: r.title }), el('span', { class: 'link-state', text: LINK_STATE[r.state] || '' })]),
+          el('p', { class: 'link-text', text: r.text }),
+          r.notes && r.notes.length ? el('ul', { class: 'link-notes' }, r.notes.map(function (n) { return el('li', { text: n }); })) : null,
+        ]),
+        linkAction(r.action),
+      ]));
+    });
+  }
+  function linksPulpit() {
+    return api('GET', 'connections').then(renderLinks).catch(function () { /* the card stays as it was – the next look tries again */ });
+  }
+  if ($('links-refresh')) $('links-refresh').addEventListener('click', function () {
+    var b = $('links-refresh');
+    b.disabled = true;
+    linksPulpit().then(function () { b.disabled = false; });
+  });
   loaders.pulpit = function () {
     premierePulpit();
     aiPulpit();
+    linksPulpit();
     return api('GET', 'overview').then(function (o) {
       currency = o.orders.currency;
       var stats = $('stats');

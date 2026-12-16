@@ -134,6 +134,38 @@ async function syncEmojis(guild, { reason = 'Konfiguracja HammerShop', onProgres
   return result;
 }
 
+/**
+ * What syncEmojis would find, without touching anything (the admin panel's „Połączenia” card) – from what the bot
+ * already knows of the server: { wanted, have, missing (the emojis' names on the server, most important first),
+ * overdue (missing ones that matter more than one the server has – e.g. the coin added to the list after the server
+ * filled up), spare (the least important of ours that is there – the one to delete to make room), outdated (ours with
+ * an old picture or name – replaced by the next sync), limit, used, room (free slots for static emojis, counting the
+ * ones a sync would replace) }. A server without boosts holds 50 – fewer than the whole list, so „missing” alone is
+ * not a fault: the list is in order of importance and the sync fills the slots from its top.
+ */
+function emojiState(guild) {
+  const existing = guild.emojis.cache;
+  const names = new Set([...existing.values()].map((em) => em.name));
+  const wanted = EMOJI_PRIORITY.filter((name) => fs.existsSync(fileFor(name)));
+  const there = wanted.map((name) => names.has(emojiName(name)));
+  const missing = wanted.filter((_, i) => !there[i]);
+  const last = there.lastIndexOf(true);
+  const outdated = outdatedEmojis(guild, existing).length;
+  const limit = SLOTS[guild.premiumTier] ?? 50;
+  const used = [...existing.values()].filter((em) => !em.animated).length;
+  return {
+    wanted: wanted.length,
+    have: wanted.length - missing.length,
+    missing: missing.map((name) => emojiName(name)),
+    overdue: wanted.filter((_, i) => !there[i] && i < last).map((name) => emojiName(name)),
+    spare: last >= 0 ? emojiName(wanted[last]) : null,
+    outdated,
+    limit,
+    used,
+    room: Math.max(0, limit - used + outdated),
+  };
+}
+
 function describeEmojiResult(r) {
   const parts = [`wgrane: ${r.uploaded}`, `już były: ${r.reused}`];
   if (r.replaced) parts.push(`stare emotki zamienione na nowy wygląd: ${r.replaced}`);
@@ -162,4 +194,4 @@ function onEmojiChange(emoji) {
   return true;
 }
 
-module.exports = { SLOTS, LEGACY_PREFIXES, syncEmojis, describeEmojiResult, onEmojiChange, artOf };
+module.exports = { SLOTS, LEGACY_PREFIXES, syncEmojis, emojiState, describeEmojiResult, onEmojiChange, artOf };

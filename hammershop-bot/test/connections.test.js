@@ -56,7 +56,7 @@ test.before(async () => {
     catalog: website.catalog, info: () => ({ invite: 'https://discord.gg/hammerlauncher' }), onPaid: website.onPaid, onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln',
     featured: website.featuredServers, level: website.panelLevel, announce: website.announce,
     log: (text, opts) => (logged.push([text, opts]), website.panelLog(text, opts)),
-    plus: website.panelPlus, featuredAdmin: website.panelFeatured, announcements: website.panelAnnouncements, partners: website.panelPartners, creators: website.panelCreators, pings: website.panelPings,
+    plus: website.panelPlus, featuredAdmin: website.panelFeatured, announcements: website.panelAnnouncements, partners: website.panelPartners, creators: website.panelCreators, pings: website.panelPings, discord: website.panelDiscord,
   });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref();
@@ -190,4 +190,341 @@ test('the journal over HTTP: admins and the owner only', async () => {
   assert.equal((await admin('GET', 'activity', { who: null })).status, 401);
   assert.equal((await admin('GET', 'activity', { who: 'member' })).status, 403);
   assert.ok(logText().length > 0);
+});
+
+// ───────────── „Połączenia”: Discord, the launcher, Hammer AI, Stripe ─────────────
+
+const fs = require('node:fs');
+const path = require('node:path');
+const releases = require('../src/web/releases');
+const { emojiName } = require('../src/lib/theme');
+const connections = async (who = 'owner') => ok(await admin('GET', 'connections', { who }));
+const rowOf = (c, id) => c.rows.find((r) => r.id === id);
+const journalLines = (source) => webStore.activityList().filter((i) => !source || i.source === source);
+
+test('„Połączenia”: admins and the owner only; the owner gets all four rows, an admin no Hammer AI row and no buttons that change anything', async () => {
+  assert.equal((await admin('GET', 'connections', { who: null })).status, 401);
+  assert.equal((await admin('GET', 'connections', { who: 'member' })).status, 403);
+  const mine = await connections();
+  assert.deepEqual(mine.rows.map((r) => r.id), ['discord', 'launcher', 'agent', 'payments']);
+  for (const r of mine.rows) {
+    assert.ok(['ok', 'warn', 'bad', 'off'].includes(r.state), r.id);
+    assert.ok(r.title && r.text.length > 20 && /[.!]$/.test(r.text), `${r.id}: one plain sentence`);
+    assert.ok(Array.isArray(r.notes));
+  }
+  const theirs = await connections('admin');
+  assert.deepEqual(theirs.rows.map((r) => r.id), ['discord', 'launcher', 'payments']);
+  assert.ok(theirs.rows.every((r) => !r.action?.post), 'no button that changes the server for an admin');
+  // Nothing of a secret – only yes / no and the name of the .env line.
+  const text = JSON.stringify(mine);
+  assert.doesNotMatch(text, /sk_test|sk_live|whsec_|fire-token|x{20}/);
+});
+
+test('„Połączenia” → Discord: the bot on its server, the missing coin emoji and the button that uploads it – the owner\'s, asked first, logged once', async () => {
+  // A freshly built server without boosts: 50 slots, filled from the top of the bot's list – that is not a fault.
+  let d = rowOf(await connections(), 'discord');
+  assert.equal(d.state, 'ok', d.text);
+  assert.match(d.text, new RegExp(`^Bot działa na serwerze „${guild.name}” \\(\\d+ (osoba|osoby|osób)\\) – kanały, role i emotki bota \\(50 z \\d+, tyle mieści się bez boostów\\) są na miejscu\\.$`));
+  assert.equal(d.action, null);
+  // With boosts there is room for the rest: the button uploads them (the same sync as /zbuduj tylko:emojis).
+  guild.premiumTier = 1;
+  d = rowOf(await connections(), 'discord');
+  assert.equal(d.state, 'warn');
+  assert.match(d.text, /brakuje na nim \d+ emotek bota \(:hs_\w+:, :hs_\w+:, :hs_\w+: i \d+ więcej\), więc w ich miejscu widać zwykłe emoji\.$/);
+  ok(await admin('POST', 'connections/emojis', { body: {} }));
+  d = rowOf(await connections(), 'discord');
+  assert.equal(d.state, 'ok', d.text);
+  assert.match(d.text, /– kanały, role i wszystkie emotki bota \(\d+\) są na miejscu\.$/);
+  // Someone deleted the coin (or the bot got it in an update and nobody ran /zbuduj tylko:emojis).
+  const coin = [...guild.emojis.cache.values()].find((em) => em.name === emojiName('mlotek'));
+  assert.ok(coin, 'the launcher server has the młotek coin');
+  guild.emojis.cache.delete(coin.id);
+  d = rowOf(await connections(), 'discord');
+  assert.equal(d.state, 'warn');
+  assert.match(d.text, /brakuje na nim 1 emotki bota \(:hs_mlotek:\) – w tym monety młotka, więc w jej miejscu widać zwykłe emoji\.$/);
+  assert.deepEqual([d.action.label, d.action.post, d.action.confirm.title, d.action.confirm.yes], ['Wgraj brakujące emotki', 'connections/emojis', 'Wgrać brakujące emotki?', 'Wgraj']);
+  assert.equal(d.action.confirm.text, `Bot wgra na serwer „${guild.name}” 1 emotkę – to samo robi komenda /zbuduj tylko:emojis. Emotek dodanych przez ludzi nie rusza.`);
+  // an admin reads who can fix it – and cannot
+  const asAdmin = rowOf(await connections('admin'), 'discord');
+  assert.equal(asAdmin.action, null);
+  assert.match(asAdmin.text, /wgrać je może właściciel/);
+  assert.equal((await admin('POST', 'connections/emojis', { who: 'admin', body: {} })).status, 403);
+  assert.equal((await admin('POST', 'connections/emojis', { who: null, body: {} })).status, 401);
+  assert.equal((await admin('POST', 'connections/emojis', { body: {}, origin: 'https://evil.example' })).status, 403, 'only from the panel itself');
+  assert.equal([...guild.emojis.cache.values()].some((em) => em.name === emojiName('mlotek')), false, 'nothing was uploaded by those');
+  // the owner's click
+  const own = '900000000000000001';
+  guild.emojis.cache.set(own, { id: own, name: 'moja_emotka', animated: false, available: true, guild, delete: async () => guild.emojis.cache.delete(own) });
+  const before = logChannel().messageList.length;
+  const lines = journalLines().length;
+  const done = ok(await admin('POST', 'connections/emojis', { body: {} }));
+  assert.equal(done.result.uploaded, 1);
+  assert.match(done.text, /^wgrane: 1 · już były: \d+$/);
+  assert.equal(rowOf(done.connections, 'discord').state, 'ok', 'the answer carries the card as it is now');
+  assert.ok([...guild.emojis.cache.values()].some((em) => em.name === emojiName('mlotek')), 'the coin is back');
+  assert.ok(guild.emojis.cache.has(own), 'emojis people uploaded are never touched');
+  assert.equal(db.emojiIds(guild.id).mlotek, [...guild.emojis.cache.values()].find((em) => em.name === emojiName('mlotek')).id, 'the bot remembers it – cards use it at once');
+  assert.equal(journalLines().length, lines + 1, 'one line in the journal');
+  const [line] = await journal();
+  assert.deepEqual([line.area, line.label, line.source, line.by.id], ['discord', 'Discord', 'panel', OWNER.id]);
+  assert.match(line.text, /^😀 Emotki serwera z panelu: wgrane: 1/);
+  assert.equal(logChannel().messageList.length, before + 1, 'one line on Discord');
+  guild.emojis.cache.delete(own);
+});
+
+test('„Połączenia” → Discord: a /zbuduj in progress is not run over; a full server and missing channels say what to do instead of a button', async () => {
+  const { running } = require('../src/builder/session');
+  const coin = [...guild.emojis.cache.values()].find((em) => em.name === emojiName('mlotek'));
+  guild.emojis.cache.delete(coin.id);
+  running.set(guild.id, { abort: false });
+  try {
+    const busy = rowOf(await connections(), 'discord');
+    assert.equal(busy.action, null, 'no button while the server is being built');
+    assert.ok(busy.notes.some((n) => /trwa właśnie \/zbuduj/.test(n)));
+    const refused = await admin('POST', 'connections/emojis', { body: {} });
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.error, /trwa właśnie budowa albo aktualizacja/);
+  } finally {
+    running.delete(guild.id);
+  }
+  // No free slot (the boosts are gone) and the coin is missing while less important emojis of the bot are there: the
+  // row says what to delete first and offers no button that could only fail.
+  guild.premiumTier = 0;
+  const full = rowOf(await connections(), 'discord');
+  assert.equal(full.state, 'warn');
+  assert.equal(full.action, null);
+  assert.match(full.text, /brakuje na nim ważnej emotki bota \(:hs_mlotek:\) – w tym monety młotka, a serwer nie ma wolnego miejsca na emotki \(limit 50\) – usuń na Discordzie jedną mniej ważną, np\. :hs_\w+:, i wróć tutaj: pojawi się przycisk, który wgra brakującą\.$/);
+  guild.premiumTier = 1;
+  ok(await admin('POST', 'connections/emojis', { body: {} }));
+  // A channel the layout has is gone (deleted, or added by a bot update): the command that adds it, not a button.
+  const id = db.channelId(guild.id, 'announcements');
+  const channel = guild.channels.cache.get(id);
+  guild.channels.cache.delete(id);
+  try {
+    const d = rowOf(await connections(), 'discord');
+    assert.equal(d.state, 'warn');
+    assert.match(d.text, /nie ma na nim jednej rzeczy, którą bot już umie zrobić \(kanał: #[^)]+\) – po komendzie \/zbuduj tylko:update bot je doda\.$/);
+    assert.deepEqual(d.action, { label: 'Wpisz na Discordzie', command: '/zbuduj tylko:update' });
+  } finally {
+    guild.channels.cache.set(id, channel);
+  }
+  assert.equal(rowOf(await connections(), 'discord').state, 'ok');
+  // The bot is not connected at all.
+  website._setClient(null);
+  try {
+    const off = rowOf(await connections(), 'discord');
+    assert.equal(off.state, 'bad');
+    assert.match(off.text, /^Bot nie jest teraz połączony z serwerem Discord/);
+    // (the owner is known from OWNER_IDS or the built server – here the panel itself would not open; the card's builder is asked directly)
+  } catch (err) {
+    assert.match(String(err.message), /403|401/); // without the bot nobody is an admin: the panel is closed – nothing to show
+  } finally {
+    website._setClient(guild.client);
+  }
+  const { overview } = require('../src/web/connections');
+  const offline = overview({ discord: { status: () => ({ connected: false }) }, paymentsReady: () => true, webhookReady: () => true }, { owner: true }).rows[0];
+  assert.deepEqual([offline.id, offline.state, offline.action], ['discord', 'bad', null]);
+});
+
+test('„Połączenia” → launcher: the published version, a newer installer that waits, and who runs it today', async () => {
+  let l = rowOf(await connections(), 'launcher');
+  assert.equal(l.state, 'bad');
+  assert.match(l.text, /^Na stronie nie ma opublikowanej wersji launchera/);
+  assert.deepEqual(l.action, { label: 'Wgraj instalator', tab: 'wersje' });
+  assert.equal(rowOf(await connections('admin'), 'launcher').action, null, 'publishing is the owner\'s');
+  webStore.saveRelease({ version: '1.0.9', file: 'Hammer-Launcher-Setup-1.0.9.exe', at: Date.parse('2026-12-13T10:35:00Z'), size: 1 });
+  webStore.setCurrentRelease('1.0.9');
+  webStore.countLaunch?.('1.0.9', 'a');
+  l = rowOf(await connections(), 'launcher');
+  assert.equal(l.state, 'ok');
+  assert.match(l.text, /^Strona wydaje launcherom wersję 1\.0\.9 \(od 13 grudnia\) – zainstalowane launchery sprawdzają ją co godzinę i aktualizują się same\.$/);
+  assert.match(l.notes[0], /^Dziś launcher uruchomiono na \d+ (komputerze|komputerach), na Hammer Client (gra|grają) teraz \d+ (osoba|osoby|osób)\.$/);
+  // An installer of a newer version is on the server, not published yet.
+  fs.mkdirSync(releases.DIR(), { recursive: true });
+  const waiting = path.join(releases.DIR(), 'Hammer-Launcher-Setup-1.0.10.exe');
+  const older = path.join(releases.DIR(), 'Hammer-Launcher-Setup-1.0.8.exe');
+  fs.writeFileSync(waiting, 'x');
+  fs.writeFileSync(older, 'x');
+  try {
+    l = rowOf(await connections(), 'launcher');
+    assert.equal(l.state, 'warn');
+    assert.equal(l.text, 'Launchery dostają wersję 1.0.9, a na serwerze czeka nowszy instalator 1.0.10 – gracze zobaczą go dopiero po publikacji.');
+    assert.deepEqual(l.action, { label: 'Opublikuj 1.0.10', tab: 'wersje' });
+    fs.rmSync(waiting);
+    assert.equal(rowOf(await connections(), 'launcher').state, 'ok', 'an older file left on the server is nothing to publish');
+  } finally {
+    fs.rmSync(waiting, { force: true });
+    fs.rmSync(older, { force: true });
+  }
+});
+
+test('„Połączenia” → Hammer AI and Stripe: set up or not – yes / no, the last deploy, plans that wait', async () => {
+  const agent = require('../src/web/agent');
+  const ai = require('../src/features/ai/client');
+  const saved = {};
+  for (const k of ['GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'AI_PROVIDER', 'AI_MODEL', 'AI_BASE_URL', 'AI_API_KEY', 'AGENT_FIRE_URL', 'AGENT_FIRE_TOKEN', 'AGENT_INBOX_TOKEN']) {
+    saved[k] = process.env[k];
+    delete process.env[k];
+  }
+  try {
+    ai.setClient(null);
+    let a = rowOf(await connections(), 'agent');
+    assert.equal(a.state, 'warn');
+    assert.match(a.text, /^Hammer AI nie ma jeszcze klucza do AI w pliku \.env/);
+    assert.deepEqual(a.action, { label: 'Otwórz Hammer AI', href: '/agent#bot' });
+    assert.match(a.notes[0], /^Bot został wgrany ręcznie – pierwsze „Wdróż” w Hammer AI zapamięta/);
+    // The AI answers, Claude Code is not wired.
+    ai.setClient({ messages: { create: async () => ({ content: [], stop_reason: 'end_turn' }) } });
+    a = rowOf(await connections(), 'agent');
+    assert.equal(a.state, 'warn');
+    assert.match(a.text, /Claude Code nie jest podłączony/);
+    process.env.AGENT_FIRE_URL = 'https://api.anthropic.com/v1/claude_code/routines/trig_01Tasks/fire';
+    process.env.AGENT_FIRE_TOKEN = 'fire-token';
+    process.env.AGENT_INBOX_TOKEN = 'x'.repeat(40);
+    a = rowOf(await connections(), 'agent');
+    assert.equal(a.state, 'ok', a.text);
+    assert.equal(a.action, null);
+    // A plan from Claude Code waits for the owner's yes.
+    agent._reset();
+    agent.setFetch(async () => new Response('{}', { status: 200 }));
+    const task = ok(await call('POST', '/api/agent/tasks', { body: { text: 'Popraw literówkę na stronie' } })).task;
+    ok(await call('POST', '/api/agent/report', { who: null, origin: null, body: { task: task.id, state: 'proposal', text: 'Plan: jedna linia.', session: 's1' }, headers: { 'x-agent-token': 'x'.repeat(40) } }));
+    a = rowOf(await connections(), 'agent');
+    assert.equal(a.state, 'warn');
+    assert.equal(a.text, 'Hammer AI działa – 1 plan od Claude Code czeka na Twoją zgodę.');
+    assert.deepEqual(a.action, { label: 'Zobacz plan', href: '/agent#claude' });
+    agent._reset();
+  } finally {
+    ai.setClient(null);
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+  // Stripe: the tests run on a test key with the webhook secret set → „tryb testowy”, and the last payment's day.
+  const p = rowOf(await connections(), 'payments');
+  assert.equal(p.state, 'warn');
+  assert.match(p.text, /^Płatności są w trybie testowym Stripe/);
+  assert.match(p.notes[0], /^Ostatnia wpłata: \d+ \p{L}+,? \d\d:\d\d\.$/u);
+  assert.deepEqual(p.action, { label: 'Zapytaj Hammer AI, jak to ustawić', href: '/agent?temat=platnosci' });
+  assert.equal(rowOf(await connections('admin'), 'payments').action, null);
+  const { overview } = require('../src/web/connections');
+  const rows = (h) => overview({ discord: { status: () => ({ connected: false }) }, ...h }, { owner: true }).rows;
+  assert.deepEqual(rows({ paymentsReady: () => false }).at(-1).state, 'bad');
+  assert.match(rows({ paymentsReady: () => false }).at(-1).text, /brakuje klucza Stripe \(STRIPE_SECRET_KEY\)\.$/);
+  assert.match(rows({ paymentsReady: () => true, paymentsTest: () => false, webhookReady: () => false }).at(-1).text, /brakuje STRIPE_WEBHOOK_SECRET/);
+  const live = rows({ paymentsReady: () => true, paymentsTest: () => false, webhookReady: () => true }).at(-1);
+  assert.deepEqual([live.state, live.action], ['ok', null]);
+});
+
+test('what the panel tells about the launcher is what the launcher really does: its refresh times, read from its own files', { skip: !fs.existsSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'main', 'news.js')) && 'the launcher is not in this checkout' }, () => {
+  const { LAUNCHER_REFRESH, refreshNotes } = require('../src/web/connections');
+  const read = (...parts) => fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', ...parts), 'utf8');
+  const minutes = (source, re) => {
+    const m = re.exec(source);
+    assert.ok(m, `not found: ${re}`);
+    return m.slice(1).reduce((product, n) => product * Number(String(n).replace(/_/g, '')), 1) / 60_000;
+  };
+  assert.equal(minutes(read('main', 'news.js'), /const REFRESH_EVERY = (\d+) \* (\d+) \* (\d+);/), LAUNCHER_REFRESH.news);
+  assert.match(read('main', 'main.js'), /win\.on\('focus', \(\) => services\?\.news\.refresh\(\)/, 'the launcher asks again when its window comes back');
+  assert.equal(minutes(read('main', 'featured.js'), /const TTL = (\d+) \* (\d+) \* (\d+);/), LAUNCHER_REFRESH.featured);
+  assert.equal(minutes(read('main', 'social.js'), /contestCache\.at < (\d+) \* ([\d_]+)\)/), LAUNCHER_REFRESH.contest);
+  assert.equal(minutes(read('main', 'selfupdate.js'), /const CHECK_EVERY = (\d+) \* (\d+) \* (\d+);/), LAUNCHER_REFRESH.update);
+  assert.equal(minutes(read('renderer', 'views', 'shop.js'), /const FRESH_MS = ([\d_]+);/), LAUNCHER_REFRESH.shop);
+  const notes = refreshNotes();
+  assert.match(notes.news, /zwykle w ciągu 10 minut, a od razu, gdy gracz wróci do okna launchera\.$/);
+  assert.match(notes.featured, /zwykle w ciągu 5 minut\.$/);
+  assert.match(notes.shop, /gdy gracz otworzy Sklep/);
+  assert.deepEqual(Object.keys(notes).sort(), ['alert', 'contest', 'featured', 'news', 'releases', 'season', 'shop']);
+});
+
+// ───────────── In a real browser (screenshots with HS_SHOTS=<dir>) ─────────────
+
+function playwright() {
+  for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright', '/usr/local/lib/node_modules/playwright', '/usr/lib/node_modules/playwright']) {
+    try {
+      return require(p);
+    } catch {
+      // next
+    }
+  }
+  return null;
+}
+const pw = playwright();
+const shots = process.env.HS_SHOTS;
+const VIEWPORTS = [{ width: 1366, height: 900 }, { width: 390, height: 844 }];
+const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+/** A signed-in browser page of the owner (or another user) that collects console errors. */
+async function openAs(browser, viewport, user = OWNER) {
+  const context = await browser.newContext({ viewport });
+  await context.route(/^https:\/\/cdn\.discordapp\.com\//, (route) => route.fulfill({ status: 204, body: '' }));
+  const page = await context.newPage();
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+  fakes.state.user = user;
+  await page.goto(`${base}/api/shop/auth/start?next=admin`);
+  return { context, page, problems };
+}
+const launch = () => pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+
+test('the Pulpit in a real browser: „Połączenia” with its dots, the button that uploads the coin (asked first), the journal with kinds – also on a phone', { skip: !pw && 'Playwright is not installed' }, async () => {
+  const browser = await launch();
+  try {
+    for (const viewport of VIEWPORTS) {
+      const w = viewport.width;
+      // the coin is missing again
+      const coin = [...guild.emojis.cache.values()].find((em) => em.name === emojiName('mlotek'));
+      if (coin) guild.emojis.cache.delete(coin.id);
+      const { context, page, problems } = await openAs(browser, viewport);
+      await page.goto(`${base}/admin`);
+      await page.locator('#links .link-row').first().waitFor();
+      assert.deepEqual(await page.locator('#links .link-row').evaluateAll((rows) => rows.map((r) => r.dataset.id)), ['discord', 'launcher', 'agent', 'payments']);
+      assert.match(await page.locator('#links-badge').textContent(), /^\d do sprawdzenia$/);
+      const discord = page.locator('#links .link-row[data-id="discord"]');
+      assert.equal(await discord.evaluate((n) => n.classList.contains('s-warn')), true);
+      assert.equal(await discord.locator('.link-state').textContent(), 'do zrobienia');
+      assert.match(await discord.locator('.link-text').textContent(), /brakuje na nim 1 emotki bota \(:hs_mlotek:\)/);
+      assert.equal(await page.locator('#links .link-row[data-id="launcher"] .link-state').textContent(), 'działa');
+      // every row: a dot that is really drawn, in the state's colour
+      const dots = await page.locator('#links .link-row .dot').evaluateAll((list) => list.map((d) => [d.getBoundingClientRect().width, getComputedStyle(d).backgroundColor]));
+      assert.ok(dots.every(([width, color]) => width >= 10 && color !== 'rgba(0, 0, 0, 0)'), JSON.stringify(dots));
+      assert.equal(await noSideScroll(page), true, 'no sideways scrolling');
+      await page.locator('#journal li .j-kind').first().waitFor();
+      assert.ok((await page.locator('#journal li .j-label').allTextContents()).includes('Sklep i młotki'));
+      assert.ok((await page.locator('#journal li .src').allTextContents()).includes('Bot'));
+      if (shots) {
+        await page.screenshot({ path: `${shots}/pulpit-${w}.png`, fullPage: true });
+        await page.locator('#links-card').screenshot({ path: `${shots}/polaczenia-${w}.png` });
+        await page.locator('.journal-card').screenshot({ path: `${shots}/dziennik-panel-${w}.png` });
+      }
+      // The button asks first; „Anuluj” changes nothing.
+      await discord.locator('button', { hasText: 'Wgraj brakujące emotki' }).click();
+      await page.locator('#confirm[open]').waitFor();
+      assert.equal(await page.locator('#confirm-title').textContent(), 'Wgrać brakujące emotki?');
+      assert.match(await page.locator('#confirm-text').textContent(), /Bot wgra na serwer „.+” 1 emotkę – to samo robi komenda \/zbuduj tylko:emojis\./);
+      if (shots) await page.screenshot({ path: `${shots}/polaczenia-pytanie-${w}.png` });
+      await page.locator('#confirm-no').click();
+      assert.equal([...guild.emojis.cache.values()].some((em) => em.name === emojiName('mlotek')), false);
+      await discord.locator('button', { hasText: 'Wgraj brakujące emotki' }).click();
+      await page.locator('#confirm-yes').click();
+      await page.locator('#links .link-row[data-id="discord"].s-ok').waitFor();
+      assert.equal([...guild.emojis.cache.values()].some((em) => em.name === emojiName('mlotek')), true, 'uploaded');
+      assert.equal(await page.locator('#links .link-row[data-id="discord"] button').count(), 0, 'nothing left to click');
+      assert.match(await page.locator('#toast').textContent(), /^Gotowe – wgrane: 1/);
+      // the journal shows it within its next look
+      await page.locator('#journal li .j-label', { hasText: 'Discord' }).first().waitFor({ timeout: 15_000 });
+      assert.equal(await noSideScroll(page), true);
+      if (shots) await page.locator('#links-card').screenshot({ path: `${shots}/polaczenia-po-${w}.png` });
+      assert.deepEqual(problems, []);
+      await context.close();
+    }
+    // An admin: the same card without the owner's button and without the Hammer AI row.
+    const { context, page, problems } = await openAs(browser, VIEWPORTS[0], ADMIN);
+    await page.goto(`${base}/admin`);
+    await page.locator('#links .link-row').first().waitFor();
+    assert.deepEqual(await page.locator('#links .link-row').evaluateAll((rows) => rows.map((r) => r.dataset.id)), ['discord', 'launcher', 'payments']);
+    assert.equal(await page.locator('#links .link-row button.primary').count(), 0);
+    assert.deepEqual(problems, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
 });
