@@ -72,10 +72,10 @@ async function panel(t) {
   };
   const sids = { owner: await signIn(OWNER), admin: await signIn(ADMIN) };
   let ip = 0;
-  const call = async (method, route, { who = 'owner', body } = {}) => {
+  const call = async (method, route, { who = 'owner', body, origin = base } = {}) => {
     const res = await fetch(`${base}/api/admin/${route}`, {
       method,
-      headers: { 'x-forwarded-for': `10.77.0.${++ip}`, ...(who && { cookie: sids[who] }), ...(method !== 'GET' && { origin: base }), ...(body !== undefined && { 'content-type': 'application/json' }) },
+      headers: { 'x-forwarded-for': `10.77.0.${++ip}`, ...(who && { cookie: sids[who] }), ...(method !== 'GET' && origin && { origin }), ...(body !== undefined && { 'content-type': 'application/json' }) },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     return { status: res.status, body: await res.json() };
@@ -117,6 +117,11 @@ test('the panel: the list, a plain giveaway from an admin, młotki only from the
   assert.deepEqual([row.id, row.prize, row.ended, row.entries, row.winnersCount, row.hammers, row.plusDays, row.channel, row.winners.length], [first.id, 'Discord Nitro', false, 0, 2, null, null, ch(guild, 'giveaways').name, 0]);
   assert.match(logText(guild), /🎉 Giveaway \*\*Discord Nitro\*\* wystartował na <#\d+> – zwycięzców: 2, koniec \d\d\.\d\d\.\d{4} \d\d:\d\d – https:\/\/discord\.com\/channels\//);
   assert.equal(activity.areaOf('🎉 Giveaway **Discord Nitro** wystartował'), 'contests', 'the journal files it under „Konkursy”');
+
+  // Another site cannot start one with the owner's cookie.
+  assert.equal((await call('POST', 'giveaways', { body: { prize: 'x', duration: '1h', hammers: 100_000 }, origin: 'https://evil.example' })).status, 403);
+  assert.equal((await call('POST', 'giveaways', { body: { prize: 'x', duration: '1h' }, origin: null })).status, 403);
+  assert.equal(stored(guild).length, 1);
 
   // Młotki are the owner's: an admin is refused and nothing starts.
   const refused = await call('POST', 'giveaways', { who: 'admin', body: { prize: '', duration: '1d', hammers: 500 } });
