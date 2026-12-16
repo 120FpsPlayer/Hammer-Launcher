@@ -393,6 +393,14 @@ AI panel („Jarvis”) begins with nothing else.
   winner's code never goes into the log). Regulamin section 7 and the /pomoc FAQ explain them. Ran only against the
   fake Discord and the launcher's preview backend. Needs „Wdróż” and launcher 2.0.1 (an older launcher still gets
   everything on the bot, but shows at most the first item).
+  **No refunds** (the owner, 16 December: „nie przyjmujemy zwrotów, ponieważ jest to produkt cyfrowy”): the website's
+  regulamin §8 „Odstąpienie od umowy i zwroty” opens with „Nie przyjmujemy zwrotów” – Hammer+, packs, offers,
+  subscriptions and Sklep things are digital products delivered at once, the right of withdrawal ends on delivery
+  (art. 38 ust. 1 pkt 13), and the buyer agrees to that before paying; the one exception the law requires stays
+  (paid but not delivered → we deliver, else the money back), and §9 „Reklamacje” stays. Discord rules §4.3 say the
+  same. That consent must be express: every paid checkout gets a required, never pre-ticked box before the pay
+  button, and the server refuses a checkout without `consent: true` (built with the offers). Never write that
+  complaints or statutory rights are excluded.
   **Giveaways with młotki** (the owner, 15 December: „do discorda dodaj tam opcje w giveawaya, że można wygrać ilość
   młotków”): `/giveaway start mlotki:N` (👑 CEO and 🔱 Co-CEO) – N młotki for **each** winner, alone or with Hammer+ days. The
   winner clicks „Odbierz młotki” under the results card (or opens the 🎁 „Odbierz nagrodę” ticket) and names a
