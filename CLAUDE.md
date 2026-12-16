@@ -11,8 +11,9 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **1.0.10 – not published yet**: the owner's
-  big update of 14 December, described in „The 1.0.10 update” below; **1.0.9 is published** – 13 December, 10:35 UTC,
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.1 – not published yet**: the owner's
+  big update of 14 December, described in „The 2.0.1 update” below – the owner, 16 December: „launcher ma mieć wersję
+  2.0.1, a client 3.0.1” (it was numbered 1.0.10, with Hammer Client 2.9.0, until then); **1.0.9 is published** – 13 December, 10:35 UTC,
   with **Hammer Client 2.8.1**: **„Tryb laptopa” – off means off** (the owner, 11 and again 12 December: „jak go
   wyłączam to ciągle działa … jak wyłączę w launcherze to ma nie działać”). A running game with Hammer Client takes
   the switch at once: the launcher writes an order `options: { id, set }` into that game's
@@ -56,7 +57,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 1.0.10 is published move the branch to 1.0.11,
+  the CI log of the build it came from. The owner publishes himself; once 2.0.1 is published move the branch to 2.0.2,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -157,7 +158,7 @@ AI panel („Jarvis”) begins with nothing else.
   (the emote wheel under H or 1–8: 8 emotes with 3D figures, seen by other Hammer Client players); more
   „aura” on the Graj screen (a light running round the banner, a halo behind the floating hammer, a shine on GRAJ, warm
   light behind the pages).
-- **The 1.0.10 update** – on the branch, not published (the owner, 14 December: „przerób zakładkę skórki i połącz ze
+- **The 2.0.1 update** (numbered 1.0.10 until 16 December) – on the branch, not published (the owner, 14 December: „przerób zakładkę skórki i połącz ze
   sklepem … dodaj walutę, młotek … 1000, 2500 i 5k młotków … jak masz aktywny Hammer+ to co dzień daje ci 10 młotków
   … popraw każdą funkcję z optymalizacji … żeby launcher wyglądał jeszcze bardziej premium … w kliencie pododawaj
   więcej modułów”). The parts:
@@ -236,7 +237,7 @@ AI panel („Jarvis”) begins with nothing else.
     a blurred backdrop, toasts with a coloured edge, a fine grain behind the pages (`assets/grain.png`). Nothing was
     removed – the owner wants details added, never taken away. With twelve tabs the sidebar is tight in the smallest
     window (1040×660): `@media (max-height:680px)` keeps about 30 px spare – check it when a tab is added.
-  - **Hammer Client 2.9.0** (was 2.8.1; 99 modules, all new ones free and only on the player's own screen – nothing is
+  - **Hammer Client 3.0.1** (was 2.8.1; numbered 2.9.0 while it was built; 99 modules, all new ones free and only on the player's own screen – nothing is
     sent to the server and the character does nothing by itself): **Tryb foto** (F6 – the game's own third-person
     camera circling the player, 1.5–8 blocks, never through a block; tilt, FOV, vignette, cinema bars, grid, the
     „Hammer Client” mark, colour filters from 1.21.8 – `core/PhotoMode`, `screens/PhotoScreen`, `CameraMixin`),
@@ -256,7 +257,7 @@ AI panel („Jarvis”) begins with nothing else.
     a trail or sky from the launcher's `unlocked.trail` / `unlocked.skies` works without Hammer+ (seen live on 26.4).
     Build of all 11 targets and 134 tests pass; checked live on 26.4, 1.21.11, 1.21.8 and 1.21.1 (the other seven
     targets compile only). Known quirk: in photo mode at a few FPS a very fast drag can count as a click.
-  - **Top look in 2.9.0** (the owner, 15 December: „lepsze te nieba … kosmetyki … animacje i emotki też topka”):
+  - **Top look in 3.0.1** (the owner, 15 December: „lepsze te nieba … kosmetyki … animacje i emotki też topka”):
     **all 24 skies drawn anew** (`core/Skies.java`: layered gradients and clouds, a galaxy spiral, aurora curtains, an
     ocean with light rays, a manta and fish, a black hole with jets…; motion is a function of the clock alone, at most
     16384 sky + 8192 effect vertices, built without allocating; the fog is the mean of the drawn horizon 45° to each
@@ -270,7 +271,7 @@ AI panel („Jarvis”) begins with nothing else.
     the soft light under a halo, gem glints and headphone lamps can still be painted over by a Hammer sky where
     nothing solid is behind them (the dome's draw order in `SkyRenderer`). Cosmetics and emotes seen live on 26.4 and
     1.21.1; the new skies only in tests and pictures (`SkyPictures`), not yet in a live game.
-  - **Skórki przedmiotów, emotki w duecie, reakcje** (the owner's ideas list, 15 December; in 2.9.0, launcher 1.0.10,
+  - **Skórki przedmiotów, emotki w duecie, reakcje** (the owner's ideas list, 15 December; in 3.0.1, launcher 2.0.1,
     bot after „Wdróż”): **18 item skins** – 6 each for the sword, the pickaxe and the bow (Hammer, Ognisty, Lodowy,
     Neonowy, Szmaragdowy, Kosmiczny; fire and cosmic move), drawn on the item in the hand only (first person and F5;
     hotbar and inventory plain; the bow draws with its skin; an item with a server's custom model data stays plain –

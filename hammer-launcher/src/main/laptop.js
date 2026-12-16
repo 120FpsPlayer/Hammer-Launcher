@@ -15,7 +15,7 @@
  * values it still holds. So the values put back at that moment keep their record, marked `restored`: the next start
  * puts back again what the closing game wrote over them, and only then the record goes.
  *
- * How strong (Hammer Launcher 1.0.10, the setting `laptopLevel`): „Lekki” – up to 60 frames, as before; „Oszczędny” –
+ * How strong (Hammer Launcher 2.0.1, the setting `laptopLevel`): „Lekki” – up to 60 frames, as before; „Oszczędny” –
  * up to 40; „Maks. bateria” – up to 30, the shortest view and minimal particles. A battery start always works the
  * strength out from the player's own values (the ones in the record), so a strength changed between two battery
  * sessions – or during one, for a game with Hammer Client – is followed in both directions: stronger lowers the

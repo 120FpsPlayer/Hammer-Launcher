@@ -86,7 +86,7 @@ const UNLOCKS = Object.freeze({
   hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'],
   pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
   trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow'],
-  // item skins („Skórki przedmiotów” – Hammer Client 2.9.0, hammer-client/tools/itemskins.json): the look of a sword, pickaxe or bow
+  // item skins („Skórki przedmiotów” – Hammer Client 3.0.1, hammer-client/tools/itemskins.json): the look of a sword, pickaxe or bow
   sword: ['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon', 'sword_emerald', 'sword_cosmic'],
   pickaxe: ['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon', 'pickaxe_emerald', 'pickaxe_cosmic'],
   bow: ['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon', 'bow_emerald', 'bow_cosmic'],
@@ -764,7 +764,7 @@ function publicItem(item, owner = null) {
 /**
  * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
  * emotes, skies, sword, pickaxe, bow } (trail, skies and the item skins: bought in „Sklep” or on a code; a launcher
- * before 1.0.10 does not read them).
+ * before 2.0.1 does not read them).
  */
 function unlocked(mc, now = Date.now()) {
   const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [] };

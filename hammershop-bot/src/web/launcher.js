@@ -213,7 +213,7 @@ const COSMETICS = Object.freeze({
   pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
   trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow'],
   haloStyle: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'],
-  // item skins: the look of the sword, pickaxe and bow in the hand (Hammer Client 2.9.0; older ones ignore them)
+  // item skins: the look of the sword, pickaxe and bow in the hand (Hammer Client 3.0.1; older ones ignore them)
   ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
 });
 /** The slots worn by id: everything but the halo (true / false + haloStyle). */

@@ -15,7 +15,7 @@ const path = require('node:path');
 
 const FILE = path.join(__dirname, '..', 'renderer', 'assets', 'cosmetics', 'cosmetics.json');
 /**
- * Skórki przedmiotów (Hammer Client 2.9.0): the look of the sword, the pickaxe and the bow in the hand – worn like a
+ * Skórki przedmiotów (Hammer Client 3.0.1): the look of the sword, the pickaxe and the bow in the hand – worn like a
  * cosmetic, one per slot. The list and the 16×16 pictures (src/renderer/assets/itemskins: itemskins.json = { slots,
  * items: [{ id, slot, name, full, … }] } and <id>.png) are drawn by hammer-client/tools/gen_itemskins.py with the mod's own.
  */

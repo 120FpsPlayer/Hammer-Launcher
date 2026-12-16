@@ -2,7 +2,7 @@
 
 /**
  * Przedmioty na kod („Mam kod” on the Skórka page) – things the owner makes in the website's admin panel or in Hammer AI
- * and hands out with a code: a cape from a picture, a skin, a Hammer+ cosmetic or emote – and, from 1.0.10, what the
+ * and hands out with a code: a cape from a picture, a skin, a Hammer+ cosmetic or emote – and, from 2.0.1, what the
  * player bought with młotki in „Sklep” (hammers.js; `shop: true`, also a trail or a sky). The shop knows who holds what
  * (the account proves who it is with its own Minecraft sign-in – shopapi.codeItems); the launcher keeps the last answer
  * per account in <launcher folder>/items/owned.json, so a game started without a connection still gets what the player

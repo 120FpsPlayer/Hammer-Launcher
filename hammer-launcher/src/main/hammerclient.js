@@ -127,7 +127,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     ...lookOf(cosmetics),
     ...(season === 'christmas' && { season: 'christmas' }),
     ...unlockedOf(unlocked),
-    // the game's graphics preset („Słaby komputer” …): Hammer Client 2.9.0 sets its own sky quality low for the light two
+    // the game's graphics preset („Słaby komputer” …): Hammer Client 3.0.1 sets its own sky quality low for the light two
     ...(GRAPHICS.includes(graphics) && { graphics }),
     share: true,
     ...orderOf(options),
