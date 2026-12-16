@@ -8,7 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { tmpDir } = require('./helpers');
+const { tmpDir, plusKeys } = require('./helpers');
+const { DEFAULT_PLUS_SET } = require('../src/main/plusset');
 const { createCodeItems, cleanItem, unlockedOf, isItemCape, itemOfCape } = require('../src/main/codeitems');
 const { launcherFile } = require('../src/main/hammerclient');
 const { createServices } = require('../src/main/services');
@@ -38,7 +39,8 @@ function fakeShop(start = []) {
     shop.calls.push({ method: opts.method ?? 'GET', path: u.pathname, token: opts.headers?.['x-minecraft-token'] ?? null, auth: opts.headers?.authorization ?? null, body });
     if (shop.mode === 'down') throw new Error('ECONNREFUSED');
     if (/^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/.test(u.pathname)) return { status: 200, arrayBuffer: async () => PNG.buffer.slice(PNG.byteOffset, PNG.byteOffset + PNG.length) };
-    if (u.pathname === '/api/launcher/items') return answer(200, { items: shop.held, unlocked: {} });
+    // plusSet / plusPercent: what an active Hammer+ gives now (the owner's switches „W Hammer+”) – an older website says nothing
+    if (u.pathname === '/api/launcher/items') return answer(200, { items: shop.held, unlocked: {}, ...(shop.plusSet && { plusSet: shop.plusSet, plusPercent: shop.plusPercent }) });
     if (u.pathname === '/api/launcher/items/redeem') {
       const item = shop.codes[String(body.code).toUpperCase()];
       if (!item) return answer(404, { error: 'Nie ma takiego kodu – sprawdź, czy dobrze go przepisałeś.' });
@@ -241,4 +243,71 @@ test('a game started six hours or more after the look was last told to the shop 
   clock += 60_000;
   await play();
   assert.equal(puts(), told + 1);
+});
+
+test('Hammer+ gives the website\'s set only (the owner, 16 December): the set comes with the items, the game hears it while Hammer+ runs, a bought look stays', async () => {
+  const keys = plusKeys();
+  const shop = fakeShop();
+  const root = tmpDir();
+  const account = { id: MC, name: 'Gracz', addedAt: 1 };
+  const clientDir = tmpDir('hc');
+  fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '3.0.1', jars: [{ file: 'hammer-client-1.21.1.jar', minecraft: ['1.21.1'] }] }));
+  fs.writeFileSync(path.join(clientDir, 'hammer-client-1.21.1.jar'), 'jar');
+  let child = null;
+  const s = createServices({
+    root,
+    config: { brand: 'HammerShop', website: 'https://hammershop.pl', plusPublicKey: keys.publicKey, server: { address: '' } },
+    accounts: { list: () => [account], launchAuth: async () => ({ id: MC, name: 'Gracz', accessToken: 'mc-token' }) },
+    fetchFn: shop.fetch,
+    emit: () => {},
+    clientDir,
+    prepareFn: async () => ({ versionId: 'fabric-loader-0.16.10-1.21.1', javaPath: '/java/bin/java', javaMajor: 21 }),
+    launchFn: async () => (child = fakeChild()),
+  });
+  s.settings.set({ selectedAccount: MC });
+  s.plus.activate(keys.code({ mc: MC }));
+  const instance = s.instances.create({ name: 'Hammer', mcVersion: '1.21.1', loader: 'fabric' });
+  fs.writeFileSync(path.join(instance.dir, 'mods', 'fabric-api-0.110.jar'), 'api');
+  const play = async () => {
+    await s.launch(instance.id);
+    child.emit('exit', 0, null);
+    await s.afterSessions();
+    return JSON.parse(fs.readFileSync(path.join(instance.dir, 'config', 'hammerclient-launcher.json'), 'utf8'));
+  };
+
+  // Before the website ever answered: the default set (the same as the website's), 50 % off the rest.
+  assert.deepEqual([s.codes.state().plusSet, s.codes.state().plusPercent], [structuredClone(DEFAULT_PLUS_SET), 50]);
+  await assert.rejects(s.plus.setCape('flame'), /„Płomień” nie wchodzi w Hammer\+/);
+  await assert.rejects(s.plus.setCosmetic('hat', 'viking'), /„Hełm wikinga” nie wchodzi w Hammer\+/);
+
+  // The owner moved the switches: the moving Płomień is in, Złota is out, and Hammer+ takes 40 % off.
+  shop.plusSet = { ...DEFAULT_PLUS_SET, capes: ['royal', 'frost', 'crimson', 'flame'] };
+  shop.plusPercent = 40;
+  // and the account bought Hełm wikinga in the Sklep
+  shop.held = [{ id: 'e5f6a7b8c9', name: 'Hełm wikinga', type: 'cosmetic', og: false, plusOnly: false, n: 1, until: null, at: 1, slot: 'hat', ref: 'viking', shop: true }];
+  await s.codes.refresh();
+  assert.deepEqual([s.codes.state().plusSet.capes, s.codes.state().plusPercent], [['royal', 'frost', 'crimson', 'flame'], 40]);
+  assert.deepEqual(s.plus.capes().inPlus, ['royal', 'frost', 'crimson', 'flame']);
+  assert.deepEqual(s.plus.cosmetics().inPlus.hat, ['crown', 'tophat', 'santa', 'wizard']);
+  await assert.rejects(s.plus.setCape('gold'), /„Złota” nie wchodzi w Hammer\+/);
+  assert.equal((await s.plus.setCape('flame')).selected, 'flame');
+  assert.equal((await s.plus.setCosmetic('hat', 'viking')).hat, 'viking', 'bought – worn whatever the set says');
+  assert.equal((await s.plus.setCosmetic('wings', 'angel')).wings, 'angel');
+
+  // The game: the set goes along while Hammer+ runs (Hammer Client 3.0.1 lets Hammer+ use just these).
+  let file = await play();
+  assert.deepEqual([file.plus.active, file.cape, file.cosmetics.hat, file.cosmetics.wings], [true, 'flame', 'viking', 'angel']);
+  assert.deepEqual(file.plusSet, { ...structuredClone(DEFAULT_PLUS_SET), capes: ['royal', 'frost', 'crimson', 'flame'] });
+  assert.deepEqual(file.unlocked, { hat: ['viking'] });
+
+  // A website that says nothing of a set keeps the last one (an older bot, or one that lost it).
+  shop.plusSet = null;
+  await s.codes.refresh();
+  assert.deepEqual(s.codes.state().plusSet.capes, ['royal', 'frost', 'crimson', 'flame']);
+
+  // Hammer+ ends: the set's cape and wings go, the bought hat stays – the set is still written, so the game marks
+  // what Hammer+ would give „Hammer+” and the rest „Sklep”.
+  s.plus.remove();
+  file = await play();
+  assert.deepEqual([file.plus.active, file.cape, file.cosmetics.hat, file.cosmetics.wings, file.plusSet.capes], [false, '', 'viking', '', ['royal', 'frost', 'crimson', 'flame']]);
 });

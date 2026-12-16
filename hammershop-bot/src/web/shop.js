@@ -12,8 +12,10 @@
  *   · the owner (grant – the panel's „Daj młotki”, Hammer AI).
  *   · a prize (prize – a Discord giveaway with młotki, src/features/ai/prizes.js): once per win, whatever asks twice;
  * and are spent on:
- *   · the shop's own catalogue: one Hammer+ cape, cosmetic, emote, trail, sky or item skin for good, without Hammer+
- *     ('<kind>/<id>' – kept in the wallet's `owned`; an item skin's kind is its slot: 'sword/sword_fire');
+ *   · the shop's own catalogue: one cape, cosmetic, emote, trail, sky or item skin for good ('<kind>/<id>' – kept in
+ *     the wallet's `owned`; an item skin's kind is its slot: 'sword/sword_fire'). An active Hammer+ gives only a
+ *     starter set of them for free (src/web/plusset.js – the owner's switches „W Hammer+”) and makes every one of
+ *     them cheaper (plusset.percent(), 50 % until the owner sets another number);
  *   · items on a code that have a price (src/web/codes.js – 'item/<id>'): capes from a picture, skins, limited „OG”
  *     pieces – what Hammer+ does not unlock. Buying one adds the account to the item's owners, with its piece number.
  *
@@ -23,10 +25,10 @@
  * What an account bought counts wherever an item on a code counts (codes.ownedBy – this module is one of its sources):
  * wearing it, other players seeing it, Hammer Client's `unlocked` list – also in launchers that know nothing of a shop.
  *
- * Prices are whole młotki. The defaults follow the Hammer+ price list (100 🔨 ≈ 1 zł): every single thing together costs
- * several times a Hammer+ forever, so Hammer+ stays the best deal – młotki are for one favourite thing and for what
- * Hammer+ does not have. „Okazja dnia”: one thing of the catalogue is cheaper each Polish day (the same one for
- * everybody). The packs, the prices, the daily gift and the deal are the owner's to change in the panel („Sklep”).
+ * Prices are whole młotki. The defaults follow the Hammer+ price list (100 🔨 ≈ 1 zł). „Okazja dnia”: one thing of the
+ * catalogue is cheaper each Polish day (the same one for everybody); with Hammer+ its discount comes on top
+ * (priceFor – both are shown). The packs, the prices, the daily gift, the deal, what Hammer+ gives for free and its
+ * discount are the owner's to change in the panel („Sklep”).
  *
  * The launcher's API is in src/web/launcher.js (GET shop, POST shop/buy, shop/claim, shop/checkout), with the
  * community session (X-Hammer-Session) saying whose wallet it is.
@@ -35,6 +37,7 @@
 const crypto = require('node:crypto');
 const store = require('./store');
 const codes = require('./codes');
+const plusset = require('./plusset'); // what Hammer+ gives for free, and its discount on the rest
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -79,7 +82,7 @@ const DEFAULT_PACKS = Object.freeze([
   Object.freeze({ id: 'p5000', hammers: 5000, price: 4000 }),
 ]);
 
-/** The shop's own catalogue: [{ key '<kind>/<id>', kind, id, name, priceKind }] – what Hammer+ unlocks, sold one by one. */
+/** The shop's own catalogue: [{ key '<kind>/<id>', kind, id, name, priceKind }] – every Hammer+ look, sold one by one. */
 const BUILT_IN = (() => {
   const out = [];
   const add = (kind, id, name, priceKind = kind) => out.push(Object.freeze({ key: `${kind}/${id}`, kind, id, name, priceKind }));
@@ -144,6 +147,13 @@ function priceOf(entry, now = Date.now()) {
   const deal = dealOf(now);
   return deal?.key === entry.key ? deal.price : basePrice(entry);
 }
+/** A price with Hammer+'s discount (plusset.percent(); 0 % – the price as it is). */
+function withPlus(price) {
+  const percent = plusset.percent();
+  return percent && price ? Math.min(price, discounted(price, percent)) : price;
+}
+/** What this account pays for a thing of the catalogue now: the day's deal, then Hammer+'s discount on top – 0: not sold. */
+const priceFor = (entry, now = Date.now(), plus = false) => (plus ? withPlus(priceOf(entry, now)) : priceOf(entry, now));
 
 // ───────────── Wallets ─────────────
 /** One account's wallet – null when it never had one (create: an empty one is made). */
@@ -213,9 +223,12 @@ function packsJson(currency) {
 }
 
 /**
- * Everything on the shelves for one account: the catalogue's things (plus: Hammer+ has them too) and the priced items
- * on a code (kind 'exclusive'). Each: { key, kind, id, name, price, owned, plus, … } – was / deal on the day's deal,
- * moving (a moving cape), left / total / endsAt / og / picture… on an exclusive one, locked (why this account cannot buy it).
+ * Everything on the shelves for one account: the catalogue's things and the priced items on a code (kind 'exclusive').
+ * Each: { key, kind, id, name, price (what this account pays), owned, plus, … }. plus: free with an active Hammer+
+ * (plusset.covers). was: the price before any discount (the day's deal – deal: its percent – and, for an account with
+ * Hammer+, Hammer+'s own – plusOff: its percent); plusPrice: what an account without Hammer+ would pay with it.
+ * moving (a moving cape), duo (an emote for two); left / total / endsAt / og / picture… on an exclusive one, locked
+ * (why this account cannot buy it). An exclusive thing has its own price – Hammer+ takes nothing off it.
  */
 function catalogue(account, { plus = false, now = Date.now() } = {}) {
   const held = account?.mc ? codes.ownedBy(account.mc, now) : [];
@@ -241,10 +254,27 @@ function catalogue(account, { plus = false, now = Date.now() } = {}) {
     const owned = keys.has(e.key);
     if (!base && !owned) continue;
     const today = deal?.key === e.key;
-    out.push({ key: e.key, kind: e.kind, id: e.id, name: e.name, price: today ? deal.price : base, owned, plus: true, ...(today && { was: base, deal: deal.percent }), ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }) });
+    const normal = today ? deal.price : base; // without Hammer+
+    const cheaper = withPlus(normal); // with Hammer+
+    const price = plus ? cheaper : normal;
+    out.push({
+      key: e.key, kind: e.kind, id: e.id, name: e.name, price, owned, plus: plusset.covers(e.key),
+      ...(price < base && { was: base }), ...(today && { deal: deal.percent }),
+      ...(cheaper < normal && (plus ? { plusOff: plusset.percent() } : { plusPrice: cheaper })),
+      ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }),
+    });
   }
   return out;
 }
+
+/**
+ * What an active Hammer+ gives for free now, in the `unlocked` shape of the launcher and Hammer Client ({ capes, wings,
+ * halo, hat, pet, trail, emotes, skies, sword, pickaxe, bow }) – GET /api/launcher/items hands it to the launcher, which
+ * writes it into the game's file.
+ */
+const plusUnlocked = () => plusset.unlockedShape(BUILT_IN.map((e) => e.key));
+/** What Hammer+ takes off the catalogue now (percent, 0 = nothing). */
+const plusPercent = () => plusset.percent();
 
 /** The daily gift for one account: { amount, available, claimed, resetsIn (ms) }. */
 function dailyOf(mc, { plus = false, now = Date.now() } = {}) {
@@ -260,6 +290,7 @@ function stateFor(account, { plus = false, now = Date.now(), currency = 'pln', p
   return {
     hammers: w?.balance ?? 0,
     plus: Boolean(plus),
+    plusPercent: plusset.percent(), // what Hammer+ takes off the catalogue
     daily: dailyOf(account.mc, { plus, now }),
     payments: Boolean(payments),
     packs: packsJson(currency),
@@ -287,7 +318,7 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
     return { key, name: item.name, price: item.price, hammers: w.balance, item: codes.publicItem(item, got.owner) };
   }
   const entry = BY_KEY.get(key);
-  const price = entry ? priceOf(entry, now) : 0;
+  const price = entry ? priceFor(entry, now, plus) : 0;
   if (!price) throw problem(404, GONE);
   if (heldKeys(account.mc, now).has(key)) throw problem(409, 'Masz już ten przedmiot.');
   if (balance < price) throw short(price);
@@ -480,7 +511,8 @@ function setPacks(list, { currency = 'pln' } = {}) {
 
 /**
  * The shop's switches from the panel: { daily (0 = off), deal (percent, 0 = off), kinds { kind: price },
- * items { '<kind>/<id>': price | 0 (not sold) | null (the kind's price again) } } – only what is given changes.
+ * items { '<kind>/<id>': price | 0 (not sold) | null (the kind's price again) }, plus { '<kind>/<id>': free with
+ * Hammer+ (true / false) }, plusPercent (what Hammer+ takes off the rest, 0 = nothing) } – only what is given changes.
  */
 function setSettings(body = {}) {
   const d = data(true);
@@ -489,9 +521,10 @@ function setSettings(body = {}) {
     if (value === '' || value === null || !Number.isInteger(n) || n < min || n > max) throw problem(400, `${what}: liczba od ${min} do ${max}.`);
     return n;
   };
-  const next = { daily: d.daily, deal: d.deal, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) } };
+  const next = { daily: d.daily, deal: d.deal, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) }, plusPercent: d.plusPercent, plusSet: plusset.nextOverrides(body.plus, (key) => BY_KEY.has(key)) };
   if (body.daily !== undefined) next.daily = number(body.daily, 0, 1000, 'Młotki dziennie z Hammer+');
   if (body.deal !== undefined) next.deal = number(body.deal, 0, 90, 'Okazja dnia (procent zniżki)');
+  if (body.plusPercent !== undefined) next.plusPercent = number(body.plusPercent, 0, plusset.MAX_PERCENT, 'Zniżka z Hammer+ (procent)');
   for (const [kind, value] of Object.entries(Object(body.kinds))) {
     if (!Object.hasOwn(KINDS, kind)) throw problem(400, `Nieznany rodzaj rzeczy: ${line(kind, 30)}.`);
     next.kinds[kind] = number(value, 1, codes.MAX_PRICE, `Cena (${KINDS[kind].name})`);
@@ -509,10 +542,11 @@ function setSettings(body = {}) {
 function settingsJson(now = Date.now()) {
   const deal = dealOf(now);
   return {
-    daily: dailyAmount(), deal: dealPercent(),
+    daily: dailyAmount(), deal: dealPercent(), plusPercent: plusset.percent(), plusStandard: plusset.PERCENT,
     today: deal ? { key: deal.key, name: labelOf(BY_KEY.get(deal.key)), was: deal.was, price: deal.price } : null,
     kinds: Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, price: kindPrice(id), standard: k.price, things: BUILT_IN.filter((e) => e.priceKind === id).length })),
-    things: BUILT_IN.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]) })),
+    // plus: free with Hammer+ now, plusDefault: in the set as the code has it
+    things: BUILT_IN.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key) })),
   };
 }
 
@@ -544,6 +578,6 @@ function adminJson(currency = 'pln', now = Date.now()) {
 
 module.exports = {
   HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, DAILY, DEAL, MAX_PACKS, MAX_PRIZE,
-  dayOf, untilMidnight, dealOf, priceOf, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
+  dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, virtualId, labelOf,
 };

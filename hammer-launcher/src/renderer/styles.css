@@ -1623,6 +1623,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-badge.og{color:var(--gold2);border-color:rgba(var(--gold-glow),.5)}
 .shop-badge.move{color:var(--accent2);border-color:rgba(var(--glow),.4)}
 .shop-badge.left{color:var(--warn);border-color:rgba(255,200,87,.4);margin-left:auto}
+.shop-badge.plus{color:var(--gold2);border-color:rgba(var(--gold-glow),.45)}
 .shop-item>b{max-width:100%;font-size:13px;font-weight:800}
 .shop-item>small{font-size:11px;color:var(--dim);margin-bottom:5px}
 .shop-item>.chip{height:24px}
@@ -1631,6 +1632,10 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-price.big{margin-top:2px}
 .shop-inplus{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;color:var(--gold);background:rgba(var(--gold-glow),.14);border:1px solid rgba(var(--gold-glow),.4)}
 .shop-inplus svg.i{width:9px;height:9px}
+/* without Hammer+: what the thing costs with it, under the price */
+.shop-plusprice{display:inline-flex;align-items:center;gap:5px;margin-top:2px;padding:1px 8px 1px 6px;border-radius:10px;font-size:10.5px;font-weight:700;color:var(--gold2);background:rgba(var(--gold-glow),.08);border:1px solid rgba(var(--gold-glow),.28)}
+.shop-plusprice .hm-amt{font-size:10.5px;gap:3px}
+.shop-plusprice .hm{width:12px;height:12px}
 .shop-foot{display:flex;align-items:center;gap:7px;margin-top:14px}
 .shop-foot svg.i{width:12px;height:12px;flex:none}
 @media (max-width:1150px){.shop-deal-pic{width:120px;height:120px}.shop-deal-pic .shop-cos{width:108px;height:100px}.shop-deal-pic .shop-sky{width:120px;height:78px}.shop-deal-txt>b{font-size:18px}.shop-daily-coin{width:46px;height:46px}.shop-daily-coin .hm.xl{width:40px;height:40px}}
@@ -1663,6 +1668,8 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-buy-line.short{color:var(--err)}
 .shop-buy-line.short .hm-amt{color:var(--err)}
 .shop-buy-line.after .hm-amt{color:var(--muted)}
+.shop-buy-line.off b{color:var(--gold2);font-variant-numeric:tabular-nums}
+.shop-buy-line.plus{color:var(--gold2)}
 .shop-buy-own{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r2);border:1px solid rgba(94,224,141,.35);background:rgba(94,224,141,.08)}
 .shop-buy-own>svg.i{width:24px;height:24px;color:var(--ok);flex:none}
 .shop-buy-own b{display:block;font-size:14px}

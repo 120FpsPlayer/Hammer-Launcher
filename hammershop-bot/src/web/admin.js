@@ -1198,6 +1198,8 @@ async function api(req, res, url, h) {
         body.deal !== undefined ? (saved.deal ? `okazja dnia −${saved.deal}%` : 'okazja dnia wyłączona') : null,
         body.kinds && Object.keys(body.kinds).length ? `ceny: ${Object.keys(body.kinds).map((k) => `${shop.KINDS[k].name} ${saved.kinds.find((x) => x.id === k).price} 🔨`).join(', ')}` : null,
         body.items && Object.keys(body.items).length ? `własne ceny ${Object.keys(body.items).length} rzeczy` : null,
+        body.plusPercent !== undefined ? (saved.plusPercent ? `z Hammer+ −${saved.plusPercent}%` : 'bez zniżki z Hammer+') : null,
+        body.plus && Object.keys(body.plus).length ? `w Hammer+ za darmo: ${saved.things.filter((t) => t.plus).length} rzeczy` : null,
       ].filter(Boolean);
       await log(`🔨 Sklep launchera – ${parts.join(' · ') || 'ustawienia zapisane'}`, { coin: true });
       return h.send(res, 200, saved);

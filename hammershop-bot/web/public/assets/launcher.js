@@ -726,6 +726,11 @@
     api('/api/shop/hammers').then(function (r) {
       box.textContent = '';
       if ($('hammers-daily')) $('hammers-daily').textContent = String(r.daily);
+      // what Hammer+ takes off the Sklep (the owner's number) – the line goes when it takes nothing
+      if ($('hammers-plus') && typeof r.plusPercent === 'number') {
+        $('hammers-plus').textContent = String(r.plusPercent);
+        if (!r.plusPercent) $('hammers-plus-line').hidden = true;
+      }
       r.packs.forEach(function (p) {
         box.appendChild(el('div', { class: 'plan pack' }, [
           el('div', {}, [el('b', { class: 'pack-name' }, [el('span', { class: 'mlotek', 'aria-hidden': 'true' }), number(p.hammers) + ' młotków']), el('div', { class: 'sub', text: p.bonus ? '+' + p.bonus + '% młotków w tej paczce' : 'Na start' })]),

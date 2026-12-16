@@ -680,7 +680,7 @@ ui('Samouczek waits for the window on top („Co nowego” after an update) and 
   });
 });
 
-ui('Skórka → Przedmioty: a locked skin opens the Sklep, a bought one is in the hand without Hammer+, Hammer+ opens them all', async () => {
+ui('Skórka → Przedmioty: a locked skin opens the Sklep, a bought one is in the hand without Hammer+, Hammer+ opens its set only', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Skórka');
     await page.locator('.wr-tab[data-tab="items"]').click();
@@ -696,7 +696,8 @@ ui('Skórka → Przedmioty: a locked skin opens the Sklep, a bought one is in th
     await until(() => !document.querySelector('.modal') && document.querySelector('.hcos.on[data-cosmetic="sword_fire"]:not(.locked)'));
     await until(() => document.querySelector('.worn-row.worn-items.on'));
     assert.equal(await page.locator('.worn-items .worn-trio .isk-pic:not(.ghost)').count(), 1);
-    // the pickaxes are still locked; with Hammer+ every one opens and goes into the hand
+    // the pickaxes are still locked; Hammer+ opens the four of its set (the owner's decision, 16 December) – the
+    // emerald and the cosmic one stay in the Sklep, for half the price with Hammer+
     await page.locator('.hcos-slot[data-slot="pickaxe"]').click();
     assert.equal(await page.locator('.items-card .hcos.locked').count(), 6);
     await page.evaluate(() => window.__plus(true));
@@ -704,10 +705,59 @@ ui('Skórka → Przedmioty: a locked skin opens the Sklep, a bought one is in th
     await nav('Skórka');
     await page.locator('.wr-tab[data-tab="items"]').click();
     await page.locator('.hcos-slot[data-slot="pickaxe"]').click();
-    await until(() => document.querySelector('.hcos[data-cosmetic="pickaxe_ice"]') && !document.querySelector('.items-card .hcos.locked'));
+    await until(() => document.querySelector('.hcos[data-cosmetic="pickaxe_ice"]:not(.locked)') && document.querySelectorAll('.items-card .hcos.locked').length === 2);
+    assert.deepEqual(await page.locator('.items-card .hcos.locked').evaluateAll((els) => els.map((el) => el.dataset.cosmetic)), ['pickaxe_emerald', 'pickaxe_cosmic']);
+    await until(() => [...document.querySelectorAll('.items-card .hcos.locked .hm-amt')].map((el) => el.textContent).join() === '225,225');
     await page.locator('.hcos[data-cosmetic="pickaxe_ice"]').click();
     await until(() => document.querySelector('.hcos.on[data-cosmetic="pickaxe_ice"]'));
     assert.equal(await page.locator('.worn-items .worn-trio .isk-pic:not(.ghost)').count(), 2);
+    // the Sklep says it too: the set is marked, the rest shows its Hammer+ price beside the old one
+    await nav('Sklep');
+    await page.locator('.shop-tab[data-tab="items"]').click();
+    await until(() => document.querySelector('.shop-item[data-key="pickaxe/pickaxe_cosmic"] .shop-price s')?.textContent === '450');
+    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_cosmic"] .shop-price b').textContent(), '225');
+    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_ice"] .shop-inplus').count(), 1);
+    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_cosmic"] .shop-inplus').count(), 0);
+  });
+});
+
+ui('Sklep without Hammer+: the set is marked „Hammer+”, every other thing shows what it costs with Hammer+, the window adds up both discounts', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await page.locator('.shop-tab[data-tab="cape"]').click();
+    await until(() => document.querySelectorAll('.shop-item').length === 9);
+    // the four still capes are in the set, the five moving ones are not: 600 młotki, 300 with Hammer+
+    assert.equal(await page.locator('.shop-item .shop-badge.plus').count(), 4);
+    assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-badge.plus').count(), 1);
+    assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-plusprice b').textContent(), '300');
+    assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-price b').textContent(), '600');
+    assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-plusprice').count(), 0, 'in the set: it comes with Hammer+');
+    assert.equal(await page.locator('.shop-plus:not(.on) .shop-plus-txt b').first().textContent(), 'Zestaw Hammer+ i niższe ceny');
+    // the day's deal (the fox, −30 %): its window names the deal and the price with Hammer+ on top of it
+    await page.locator('.shop-tab[data-tab="pet"]').click();
+    await page.locator('.shop-item[data-key="pet/fox"]').click();
+    await page.locator('.modal .shop-buy').waitFor();
+    assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 1, 'only the deal – no Hammer+ discount without Hammer+');
+    assert.equal(await page.locator('.modal .shop-buy-line.plus .hm-amt b').textContent(), '280');
+    assert.equal(await page.locator('.modal .shop-buy-plus').count(), 1);
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    // with Hammer+: both discounts in the window, and the Hammer+ card names the set and the percent
+    await page.evaluate(() => window.__plus(true));
+    await nav('Graj');
+    await nav('Sklep');
+    await page.locator('.shop-tab[data-tab="pet"]').click();
+    await page.locator('.shop-item[data-key="pet/fox"]').click();
+    await page.locator('.modal .shop-buy').waitFor();
+    assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 2);
+    assert.equal(await page.locator('.modal .shop-buy-val .hm-amt b').textContent(), '280');
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    assert.equal(await page.locator('.shop-plus.on .shop-plus-txt b').first().textContent(), 'Twój zestaw Hammer+');
+    await page.locator('.shop-tab[data-tab="cape"]').click();
+    assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-badge.plus').getAttribute('title'), 'Masz to teraz w Hammer+');
+    assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-badge.plus').count(), 0);
+    assert.match(await page.locator('.shop-plus.on .shop-plus-txt small').textContent(), /44 rzeczy z tej listy masz w Hammer\+\. Resztę Sklepu kupujesz 50% taniej\./);
   });
 });
 

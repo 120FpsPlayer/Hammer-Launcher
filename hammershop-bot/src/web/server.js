@@ -38,7 +38,7 @@
  * session says which Minecraft account, so nobody signs in on the site (POST /api/launcher/shop/checkout →
  * checkoutHammers; the order's kind is 'hammers' and its userId 'mc:<account>'). Stripe sends the buyer back to /mlotki:
  *
- *   GET  hammers          { ready, packs [{ id, hammers, price, text, bonus }], currency, daily } – the price list
+ *   GET  hammers          { ready, packs [{ id, hammers, price, text, bonus }], currency, daily, plusPercent } – the price list
  *   POST hammers/verify   { sessionId } → { paid, status, hammers, nick } – Stripe's session id is the proof; no sign-in
  *
  * Downloading the launcher from the website needs a Discord sign-in, like buying Hammer+: /download without a session
@@ -1112,7 +1112,7 @@ async function handle(req, res) {
       return send(res, 200, { ...sessionJson(user), premiereTeam: team });
     }
     if (route === 'plus') return send(res, 200, { ready: plusOnSale(), plans: plusOnSale() ? store.plusPlans() : [], currency: hooks.currency(), authReady: authReady() });
-    if (route === 'hammers') return send(res, 200, { ready: paymentsReady(), packs: shop.packsJson(hooks.currency()), currency: hooks.currency(), daily: shop.dailyOf('', {}).amount }, { 'cache-control': 'public, max-age=60' });
+    if (route === 'hammers') return send(res, 200, { ready: paymentsReady(), packs: shop.packsJson(hooks.currency()), currency: hooks.currency(), daily: shop.dailyOf('', {}).amount, plusPercent: shop.plusPercent() }, { 'cache-control': 'public, max-age=60' });
     if (route === 'referrals') return send(res, 200, { ...referrals.pageJson(userOf(req), web().publicUrl), authReady: authReady() });
     if (route === 'contact') return contact.get(res, { send });
     if (route === 'auth/start') return authStart(req, res, url);

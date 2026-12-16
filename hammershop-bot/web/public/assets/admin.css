@@ -620,9 +620,16 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 .shop-pack-bonus { align-self: center; color: var(--gold, #ffd166); white-space: nowrap; }
 .shop-things { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
 .shop-things summary { cursor: pointer; font-weight: 600; }
-.shop-things-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 14px; margin-top: 12px; }
-.shop-thing { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 8px; align-items: center; font-size: 13px; }
-.shop-thing span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-things-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px 14px; margin-top: 12px; }
+.shop-thing { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0 2px 8px; border-left: 2px solid transparent; }
+.shop-thing.moved { border-left-color: #ffd166; }
+.shop-thing-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* „W Hammer+”: a small gold switch beside each thing */
+.shop-inplus { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 6px; border-radius: 999px; border: 1px solid var(--line-2); background: #ffffff05; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
+.shop-inplus input { margin: 0; accent-color: #ffd166; cursor: pointer; }
+.shop-inplus:has(input:checked) { color: #ffd166; border-color: #ffd16655; background: #ffd16612; box-shadow: 0 0 12px -8px #ffd166; }
+.shop-plus-sum { margin: 2px 0 0; color: var(--soft); }
+.shop-things-tools { margin-top: 10px; gap: 10px; flex-wrap: wrap; }
 .shop-plus { color: #6ee7a0; font-weight: 600; }
 .shop-minus { color: #ffb38a; font-weight: 600; }
 #shop-wallet { margin-top: 4px; }

@@ -165,6 +165,7 @@ const community = require('./community');
 const launcherSession = require('./launcherSession');
 const codes = require('./codes'); // „Mam kod” – items on a code (capes from a picture, skins, cosmetics, emotes)
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
+const plusset = require('./plusset'); // what an active Hammer+ gives for free – the rest is bought in the Sklep
 
 const PREFIX = '/api/launcher/';
 const CAPES = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson'];
@@ -248,20 +249,35 @@ function capeBody(cape) {
 }
 /** ms (0 = for good) → the store's exp in seconds (0 = for good). */
 const expOf = (until) => (until === 0 ? 0 : Math.floor(until / 1000));
+/** What a look wears: [[slot, id]] – the halo by its style. */
+const wornOf = (look) => [...LOOK_SLOTS.map((slot) => [slot, look[slot]]), ['halo', look.halo ? look.haloStyle ?? 'halo' : null]].filter(([, id]) => id);
 /** The slots of a look the account holds through codes: { slot: until } – null when one of them is not held. */
 function lookThroughCodes(mc, look) {
-  const worn = [...LOOK_SLOTS.map((slot) => [slot, look[slot]]), ['halo', look.halo ? look.haloStyle ?? 'halo' : null]].filter(([, id]) => id);
-  const untils = worn.map(([slot, id]) => codes.cosmeticUntil(mc, slot, id));
+  const untils = wornOf(look).map(([slot, id]) => codes.cosmeticUntil(mc, slot, id));
   if (untils.some((u) => u === null)) return null;
   const ends = untils.filter((u) => u !== 0);
   return ends.length ? Math.min(...ends) : 0;
 }
-/** A look stored through codes, as others may see it now: the slots no longer held are left out. */
-function heldLook(mc, look) {
+/**
+ * May the account wear this thing of a slot? Hammer+ (plus: it runs) gives only its set (src/web/plusset.js); anything
+ * else only who holds it – bought in the Sklep, an item on a code, a prize.
+ */
+const mayWear = (mc, slot, id, plus) => (plus && plusset.coversSlot(slot, id)) || codes.cosmeticUntil(mc, slot, id) !== null;
+/** The first thing of a look the account may not wear: [slot, id] | null. */
+const notWearable = (mc, look, plus) => (look ? wornOf(look).find(([slot, id]) => !mayWear(mc, slot, id, plus)) ?? null : null);
+/** Why not, for the 403 – a Polish sentence naming the thing. */
+const refusalOf = ([slot, id], plus) => plusset.refusal(`${slot}/${id}`, codes.NAMES[slot]?.[id], plus);
+/** A cape Hammer+ itself gives: the free ones, the designed one (Kreator peleryny) and the capes of its set. */
+const plusCape = (cape) => FREE_CAPES.includes(cape) || cape === DESIGN_CAPE || plusset.coversSlot('cape', cape);
+/**
+ * A stored look as others may see it now: the slots no longer held are left out. plus: stored with Hammer+ – a slot
+ * of its set counts without a code (the store keeps such a look only while that Hammer+ runs).
+ */
+function heldLook(mc, look, { plus = false } = {}) {
   if (!look) return null;
   const out = { ...look };
-  for (const slot of LOOK_SLOTS) if (out[slot] && codes.cosmeticUntil(mc, slot, out[slot]) === null) delete out[slot];
-  if (out.halo && codes.cosmeticUntil(mc, 'halo', out.haloStyle ?? 'halo') === null) {
+  for (const slot of LOOK_SLOTS) if (out[slot] && !mayWear(mc, slot, out[slot], plus)) delete out[slot];
+  if (out.halo && !mayWear(mc, 'halo', out.haloStyle ?? 'halo', plus)) {
     delete out.halo;
     delete out.haloStyle;
   }
@@ -672,7 +688,7 @@ async function socialRoute(route, req, res, { send, fail, limited, plusOf, ip })
   const to = typeof body.to === 'string' ? plus.normalizeUuid(body.to) : null;
   if (!to || to === who.mc) return fail(res, 400, 'Brakuje pola „to” – konta gracza, którego zapraszasz.');
   // Only who invites must own it: the invited player needs just Hammer Client.
-  if (!FREE_DUO_EMOTES.includes(emote) && !plusOf(who.mc) && codes.emoteUntil(who.mc, emote) === null) return fail(res, 403, 'Ta emotka w duecie jest częścią Hammer+ – wpisz swój kod w Hammer Launcherze albo kup ją w Sklepie.');
+  if (!FREE_DUO_EMOTES.includes(emote) && !mayEmote(who.mc, emote, plusOf)) return fail(res, 403, plusset.refusal(`emote/${emote}`, codes.NAMES.emote[emote], Boolean(plusOf(who.mc))));
   if (mine && now - mine.at < DUO_GAP_MS) return fail(res, 429, SLOW_DOWN);
   if (!isPresent(to, now)) return fail(res, 404, 'Ten gracz nie gra teraz na Hammer Client.');
   const waiting = inviteFor(to, now);
@@ -683,6 +699,9 @@ async function socialRoute(route, req, res, { send, fail, limited, plusOf, ip })
   announce(who.mc, ip(req), { proven: true });
   return ok({ expires: DUO_INVITE_MS });
 }
+
+/** May the account play this (not free) emote: one of Hammer+'s set with Hammer+ running, or one it holds. */
+const mayEmote = (mc, emote, plusOf) => codes.emoteUntil(mc, emote) !== null || (plusset.coversSlot('emote', emote) && Boolean(plusOf(mc)));
 
 /**
  * POST emote / GET emotes. Before the general per-address limit: Hammer Client asks about once a second while a
@@ -725,8 +744,8 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
   const emote = body.emote;
   if (emote !== null && !EMOTES.includes(emote)) return fail(res, 400, `Nieznana emotka. Do wyboru: ${EMOTES.join(', ')} – albo null, żeby ją zatrzymać.`);
   // Stopping is always allowed (Hammer+ may have run out in the middle of one); a free emote needs only the session,
-  // any other one Hammer+ running.
-  if (emote !== null && !FREE_EMOTES.includes(emote) && !plusOf(who.mc) && codes.emoteUntil(who.mc, emote) === null) return fail(res, 403, 'Emotki są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+  // one of Hammer+'s set Hammer+ running, any other one the account holding it (bought, a code, a prize).
+  if (emote !== null && !FREE_EMOTES.includes(emote) && !mayEmote(who.mc, emote, plusOf)) return fail(res, 403, plusset.refusal(`emote/${emote}`, codes.NAMES.emote[emote], Boolean(plusOf(who.mc))));
   if (!setEmote(who.mc, emote)) return fail(res, 429, SLOW_DOWN);
   // Playing an emote is showing it to others: the player counts as playing on Hammer Client (PUT presence), so the
   // players around ask for it – also when their own Hammer Client never says so (the Tab badge module switched off).
@@ -913,8 +932,10 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
       const through = store.wornThroughCodes(mc);
       let cape = store.capeOf(mc);
       if (cape && through.cape && codes.capeUntil(mc, cape) === null) cape = null;
+      // Worn with Hammer+: a cape its set no longer has counts only while the account holds it (src/web/plusset.js).
+      if (cape && !through.cape && !plusCape(cape) && codes.capeUntil(mc, cape) === null) cape = null;
       if (codes.isItemCape(cape)) cape = codes.currentCape(cape); // a new picture of the same item
-      const look = through.look ? heldLook(mc, store.cosmeticsOf(mc)) : store.cosmeticsOf(mc);
+      const look = heldLook(mc, store.cosmeticsOf(mc), { plus: !through.look });
       const moving = Boolean(cape) && Object.hasOwn(MOVING_CAPES, cape);
       const design = cape === DESIGN_CAPE ? store.capeDesignOf(mc) : null;
       const picture = codes.isItemCape(cape);
@@ -988,9 +1009,9 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const needsCode = (cape !== null && !FREE_CAPES.includes(cape)) || wearsCosmetics(look);
     const mc = needsCode ? await minecraftAccount(minecraftToken) : null;
     const capeUntil = cape !== null && !FREE_CAPES.includes(cape) ? codes.capeUntil(mc, cape) : null;
-    if (cape !== null && !FREE_CAPES.includes(cape) && capeUntil === null) return fail(res, 403, 'Ta peleryna jest częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+    if (cape !== null && !FREE_CAPES.includes(cape) && capeUntil === null) return fail(res, 403, codes.isItemCape(cape) ? 'Tę pelerynę dostaje się kodem – wpisz go na stronie Skórka → „Mam kod”.' : refusalOf(['cape', cape], false));
     const lookUntil = wearsCosmetics(look) ? lookThroughCodes(mc, look) : null;
-    if (wearsCosmetics(look) && lookUntil === null) return fail(res, 403, 'Dodatki (skrzydła, aureola, czapki, zwierzaki, smugi) i skórki przedmiotów są częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+    if (wearsCosmetics(look) && lookUntil === null) return fail(res, 403, refusalOf(notWearable(mc, look, false), false));
     const owner = mc ?? (await minecraftAccount(minecraftToken));
     const saved = capeUntil !== null ? store.setCape(owner, cape, expOf(capeUntil), { item: true }) : store.setCape(owner, cape, 0, { free: true });
     const worn = look && (lookUntil !== null ? store.setCosmetics(owner, look, expOf(lookUntil), { item: true }) : store.setCosmetics(owner, null, 0));
@@ -1005,7 +1026,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const who = await minecraftProfile(minecraftToken);
     const result = body ? codes.redeem(body.code, who, { plus: plusOf(who.mc) }) : null;
     const items = codes.ownedBy(who.mc).map(({ item, owner }) => codes.publicItem(item, owner));
-    return send(res, 200, { ...(result && { item: codes.publicItem(result.item, result.owner), already: result.already }), items, unlocked: codes.unlocked(who.mc) }, { 'cache-control': 'no-store' });
+    // plusSet: what an active Hammer+ gives for free now (the launcher writes it into the game's file with `plus`)
+    return send(res, 200, { ...(result && { item: codes.publicItem(result.item, result.owner), already: result.already }), items, unlocked: codes.unlocked(who.mc), plusSet: shop.plusUnlocked(), plusPercent: plusset.percent() }, { 'cache-control': 'no-store' });
   }
 
   // The launcher asks for a longer code of its account (a renewal or a referral reward was issued since) – see plusRefresh.
@@ -1034,8 +1056,17 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     // An item cape (a picture on a code) is not part of Hammer+: only who holds it, for as long as they hold it.
     const itemUntil = codes.isItemCape(cape) ? codes.capeUntil(who.mc, cape) : null;
     if (codes.isItemCape(cape) && itemUntil === null) return fail(res, 403, 'Tę pelerynę dostaje się kodem – wpisz go na stronie Skórka → „Mam kod”.');
-    const saved = itemUntil !== null ? store.setCape(who.mc, cape, expOf(itemUntil), { item: true }) : store.setCape(who.mc, cape, who.exp, { free: FREE_CAPES.includes(cape), design });
-    return send(res, 200, { cape: saved, ...(design && { design }), ...(look && { cosmetics: store.setCosmetics(who.mc, look, who.exp) }) });
+    // Hammer+ gives only its set (src/web/plusset.js): any other cape or cosmetic only who holds it – bought, a code, a prize.
+    const ownUntil = cape !== null && !codes.isItemCape(cape) && !plusCape(cape) ? codes.capeUntil(who.mc, cape) : null;
+    if (cape !== null && !codes.isItemCape(cape) && !plusCape(cape) && ownUntil === null) return fail(res, 403, refusalOf(['cape', cape], true));
+    const missing = notWearable(who.mc, look, true);
+    if (missing) return fail(res, 403, refusalOf(missing, true));
+    const heldUntil = itemUntil ?? ownUntil;
+    const saved = heldUntil !== null ? store.setCape(who.mc, cape, expOf(heldUntil), { item: true }) : store.setCape(who.mc, cape, who.exp, { free: FREE_CAPES.includes(cape), design });
+    // a look held whole through codes stays with them, also once Hammer+ ends; any other one goes with Hammer+
+    const lookUntil = wearsCosmetics(look) ? lookThroughCodes(who.mc, look) : null;
+    const worn = look && (lookUntil !== null ? store.setCosmetics(who.mc, look, expOf(lookUntil), { item: true }) : store.setCosmetics(who.mc, look, who.exp));
+    return send(res, 200, { cape: saved, ...(design && { design }), ...(look && { cosmetics: worn }) });
   }
 
   const body = await jsonBody(req, CLOUD_LIMIT);

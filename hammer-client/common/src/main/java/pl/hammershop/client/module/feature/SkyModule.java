@@ -6,8 +6,9 @@ import pl.hammershop.client.module.Setting;
 
 /**
  * Niebo: one of our own skies ({@link Skies}) instead of the game's – a galaxy, an aurora, hellfire, a sunset, a black
- * hole … The first {@link Skies#FREE} are for everyone, the rest need Hammer+ – or the sky itself, unlocked with a code
- * in the launcher (the launcher file's "unlocked.skies"). Only on your screen; the time of day,
+ * hole … The first {@link Skies#FREE} are for everyone; of the rest, Hammer+ gives those of its set (the launcher file's
+ * "plusSet.skies" – every one from an older launcher) and the others are the player's once bought in the launcher's shop
+ * or unlocked with a code ("unlocked.skies"). Only on your screen; the time of day,
  * the time changer and the rain still change it. Picked in the module panel (the „Świat” tab), where every part of it
  * can be set: its colours (a ready palette or two of your own), light and colour, how much of each layer it shows, the
  * big object on it (which one, how big, where), the motion, how much of its colour the world takes, the specks in the
@@ -67,6 +68,8 @@ public final class SkyModule extends Module {
         sky.premiumFrom = Skies.FREE;
         // a sky unlocked with a code in the launcher ("unlocked.skies") is the player's own, with or without Hammer+
         sky.owned = i -> pl.hammershop.client.Hammer.config() != null && pl.hammershop.client.Hammer.config().owns(pl.hammershop.client.core.Config.UNLOCKED_SKIES, Skies.IDS[i]);
+        // Hammer+ gives the skies of its set ("plusSet.skies" – every one from an older launcher), the rest is bought
+        sky.inPlus = i -> pl.hammershop.client.Hammer.config() == null || pl.hammershop.client.Hammer.config().plusCovers(pl.hammershop.client.core.Config.UNLOCKED_SKIES, Skies.IDS[i]);
         fog.shown = () -> false;
         palDark.shown = palLight.shown = () -> palette.get() == Skies.PAL_CUSTOM;
         palMix.shown = () -> palette.get() != 0;

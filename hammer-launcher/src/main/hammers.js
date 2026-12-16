@@ -6,11 +6,13 @@
  * Młotki are the shop's currency, kept by the website per Minecraft account – the launcher never keeps a balance of
  * its own, it shows the website's last answer:
  *
- *   state = { hammers, plus, daily { amount, available, claimed, resetsIn }, payments, packs [{ id, hammers, price,
- *             text, bonus }], currency, deal { key, percent, endsIn } | null, catalogue [entry], history [{ d, why,
- *             text, at, key? }], at, account }
+ *   state = { hammers, plus, plusPercent, daily { amount, available, claimed, resetsIn }, payments, packs [{ id,
+ *             hammers, price, text, bonus }], currency, deal { key, percent, endsIn } | null, catalogue [entry],
+ *             history [{ d, why, text, at, key? }], at, account }
  *   entry = { key: '<kind>/<id>', kind: cape | wings | halo | hat | pet | trail | emote | sky | sword | pickaxe | bow, id, name, price, owned,
- *             plus: true, was?, deal?, moving? }                          – a Hammer+ thing sold singly, for good
+ *             plus, was?, deal?, plusOff?, plusPrice?, moving?, duo? } – a look sold singly, for good. plus: an active
+ *             Hammer+ gives it for free (its starter set – plusset.js); price: what this account pays (with Hammer+
+ *             plusPercent less – plusOff); plusPrice: what it would pay with Hammer+; was: the price before discounts
  *         | { key: 'item/<id>', kind: 'exclusive', id, name, description, type, price, owned, plus: false, og, total?,
  *             left?, endsAt?, locked?, slot?, ref?, emote?, sky?, cape?, variant?, picture?, image? }
  *                                                                          – a thing only the shop has (a priced item)
@@ -28,6 +30,7 @@
  */
 
 const crypto = require('node:crypto');
+const { cleanPlusPercent } = require('./plusset');
 
 const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', 'sword', 'pickaxe', 'bow', 'exclusive']; // sword, pickaxe, bow: item skins
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
@@ -36,7 +39,7 @@ const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator'];
 const PROMO_CODE = /^[A-Z0-9_-]{4,24}$/;
 const PACK = /^p\d{1,7}$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
-const KEY = /^(?:(?:cape|wings|halo|hat|pet|trail|emote|sky)\/[a-z0-9_-]{1,32}|item\/[0-9a-f]{10})$/;
+const KEY = /^(?:(?:cape|wings|halo|hat|pet|trail|emote|sky|sword|pickaxe|bow)\/[a-z0-9_-]{1,32}|item\/[0-9a-f]{10})$/;
 const PICTURE = /^\/api\/launcher\/items\/([0-9a-f]{16})\.png$/;
 const MAX_ENTRIES = 400;
 const MAX_PICTURES = 60;
@@ -55,9 +58,19 @@ function cleanEntry(raw) {
   const entry = { key: raw.key, kind: raw.kind, id, name: text(raw.name, 60) || 'Przedmiot', price, owned: raw.owned === true, plus: raw.plus === true };
   if (raw.kind !== 'exclusive') {
     if (kind !== raw.kind || raw.id !== id) return null;
+    // was: the price before the discounts – the day's deal (the website says its percent; true from older answers)
+    // and Hammer+'s own (plusOff: its percent, for an account with Hammer+); plusPrice: what Hammer+ would make it
     const was = int(raw.was, 1e7);
-    if (raw.deal === true && was && was > price) Object.assign(entry, { deal: true, was });
+    if (was && was > price) {
+      entry.was = was;
+      if (raw.deal === true || (int(raw.deal, 99) ?? 0) > 0) entry.deal = true;
+      const plusOff = int(raw.plusOff, 90);
+      if (plusOff) entry.plusOff = plusOff;
+    }
+    const plusPrice = int(raw.plusPrice, 1e7);
+    if (plusPrice && plusPrice < price) entry.plusPrice = plusPrice;
     if (raw.moving === true) entry.moving = true;
+    if (raw.duo === true && raw.kind === 'emote') entry.duo = true;
     return entry;
   }
   if (!TYPES.includes(raw.type)) return null;
@@ -102,6 +115,8 @@ function cleanState(raw) {
   return {
     hammers: raw.hammers,
     plus: raw.plus === true,
+    // what Hammer+ takes off the Sklep (percent, 0 = nothing; the default until the website says it)
+    plusPercent: cleanPlusPercent(raw.plusPercent),
     daily: { amount: int(daily.amount, 1e5) ?? 0, available: daily.available === true, claimed: daily.claimed === true, resetsIn: int(daily.resetsIn, 2 * 86_400_000) ?? 0 },
     payments: raw.payments === true && packs.length > 0,
     packs,

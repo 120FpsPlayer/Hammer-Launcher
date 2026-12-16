@@ -81,7 +81,7 @@ const PAGES = [
   {
     id: 'hammer-plus', slug: 'hammer-plus', file: 'hammer-plus.html',
     title: `Hammer+ – ${BRAND}`,
-    description: 'Hammer+ to dodatek do Hammer Launchera: motywy z ruchomym tłem, ruchome peleryny, kopie światów i chmura ustawień. Kod dostajesz od razu po zakupie – tutaj i na Discordzie.',
+    description: 'Hammer+ to dodatek do Hammer Launchera: motywy z ruchomym tłem, zestaw peleryn i dodatków, taniej w Sklepie, kopie światów i chmura ustawień. Kod dostajesz od razu po zakupie – tutaj i na Discordzie.',
   },
   {
     id: 'mlotki', slug: 'mlotki', file: 'mlotki.html', only: 'launcher',

@@ -102,8 +102,9 @@ public final class Capes {
     }
 
     /**
-     * Your own cape: a free one always; the others, your own picture and your design while Hammer+ is active – or
-     * without it when the launcher says the player owns that cape through a code ("unlocked"). null = none.
+     * Your own cape: a free one always; your own picture and your design while Hammer+ is active; any other one while
+     * Hammer+ is active and covers it (the launcher's "plusSet" – all of them from an older launcher), or when the
+     * launcher says the player owns it (bought in the shop or unlocked with a code – "unlocked"). null = none.
      */
     public static String own(Config c) {
         return own(c, Hammer.plus());
@@ -113,7 +114,10 @@ public final class Capes {
         String id = c.cape;
         if (id == null || id.isEmpty()) return null;
         if (FREE.contains(id)) return id;
-        if (!plus && !c.owns(Config.UNLOCKED_CAPES, id)) return null;
+        boolean yours = CUSTOM.equals(id) || DESIGN.equals(id)
+                ? plus || c.owns(Config.UNLOCKED_CAPES, id) // your own picture and your design: Hammer+ itself, not its list
+                : c.mayUse(plus, Config.UNLOCKED_CAPES, id);
+        if (!yours) return null;
         if (CUSTOM.equals(id)) return customReady() ? CUSTOM : null;
         if (DESIGN.equals(id)) return CapeDesign.valid(c.capeDesign) ? CapeDesign.PREFIX + c.capeDesign : null;
         return known(id) ? id : null;

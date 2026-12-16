@@ -34,6 +34,8 @@ public class ModMenuScreen extends UiScreen {
     private Module editing;
     /** When the "this needs Hammer+" note was last asked for (screen time). */
     private float plusHintAt = -10f;
+    /** The last locked thing clicked is bought in the launcher's shop (Hammer+ does not give it) – the hint says so. */
+    private boolean plusHintShop;
     private float clientHeight = 620;
 
     public ModMenuScreen() {
@@ -107,18 +109,24 @@ public class ModMenuScreen extends UiScreen {
         float age = ui.time - plusHintAt;
         if (age < 3.4f) {
             float a = Math.min(1f, age / 0.18f) * Math.min(1f, (3.4f - age) / 0.4f);
-            String text = Hammer.t("plus.locked");
+            String text = Hammer.t(plusHintShop ? "plus.shop" : "plus.locked");
             float tw = d.textWidth(text, 8.5f, Font.BOLD) + 44;
             float tx = px + side + (pw - side - tw) / 2f;
             float ty = py + ph - 46 - (1 - a) * 6;
             d.shadow(tx, ty, tw, 26, 10, Draw.alpha(0xFF000000, 0.5f * a));
             d.panel(tx, ty, tw, 26, 13, Draw.alpha(0xFF241A08, 0.97f * a), Draw.alpha(PlusBadge.GOLD, 0.75f * a));
-            d.icon("crown", tx + 12, ty + 7.5f, 11, Draw.alpha(PlusBadge.GOLD, a));
+            d.icon(plusHintShop ? "store" : "crown", tx + 12, ty + 7.5f, 11, Draw.alpha(PlusBadge.GOLD, a));
             d.textIn(text, tx + 30, ty, 26, 8.5f, Draw.alpha(PlusBadge.GOLD_LIGHT, a), Font.BOLD);
         }
     }
 
     private void plusHint(Ui ui) {
+        plusHint(ui, false);
+    }
+
+    /** `shop`: the thing is bought in the launcher's shop – Hammer+ does not give it (it is not in its set). */
+    private void plusHint(Ui ui, boolean shop) {
+        plusHintShop = shop;
         plusHintAt = ui.time;
         Hammer.platform().clickSound();
     }
@@ -471,7 +479,7 @@ public class ModMenuScreen extends UiScreen {
             d.region("skies", texW, texH, (i % SKY_COLS) * SKY_TILE_W, (i / SKY_COLS) * SKY_TILE_H, SKY_TILE_W, SKY_TILE_H,
                     tx + 2, ty + 2, tileW - 4, imgH - 2, locked ? 0xFF8A8A8A : 0xFFFFFFFF);
             if (hot && !locked) d.fill(tx + 2, ty + 2, tileW - 4, imgH - 2, 0x14FFFFFF);
-            if (locked) PlusBadge.lock(d, tx + tileW - 6, ty + 6, 13);
+            if (locked) PlusBadge.lock(d, tx + tileW - 6, ty + 6, 13, choice.covered(i) ? "Hammer+" : Hammer.t("plus.shop_badge"));
             if (on) {
                 d.frame(tx, ty, tileW, imgH + SKY_LABEL, 8, 1.5f, Theme.accent());
                 d.glow(tx + tileW / 2f, ty + imgH / 2f, tileW * 0.55f, Draw.alpha(Theme.accent(), 0.12f));
@@ -480,7 +488,7 @@ public class ModMenuScreen extends UiScreen {
             d.textCentered(d.ellipsis(name, tileW - 8, 7.5f, Font.MEDIUM), tx + tileW / 2f, ty + imgH + 3, 7.5f,
                     on ? Theme.accentLight() : locked ? Theme.DIM : Theme.TEXT, Font.MEDIUM);
             if (ui.click(tx, ty, tileW, imgH + SKY_LABEL)) {
-                if (locked) plusHint(ui);
+                if (locked) plusHint(ui, !choice.covered(i));
                 else {
                     choice.set(i);
                     if (!sky.enabled()) sky.setEnabled(true);
@@ -510,7 +518,7 @@ public class ModMenuScreen extends UiScreen {
         } else if (s instanceof Setting.Choice c) {
             int v = ui.choice(id, c.labels(), c.get(), right - 160, y + 3, 160, h - 6);
             if (v != c.get()) {
-                if (c.locked(v)) plusHint(ui);
+                if (c.locked(v)) plusHint(ui, !c.covered(v));
                 else c.set(v);
             }
         } else if (s instanceof Setting.Color c) {
@@ -594,7 +602,7 @@ public class ModMenuScreen extends UiScreen {
         else if (!cfg.plusShopUrl().isEmpty() && ui.button("plus.shop", Hammer.t("plus.get"), "crown", x + w - 12 - 118, y + 3, 118, rowH - 10, Ui.Style.SECONDARY)) p.openUrl(cfg.plusShopUrl());
         y += rowH;
         if (p.supports(Platform.Feature.CAPES)) {
-            // Hammer and Żar for everybody, the rest with Hammer+ (or unlocked with a code in the launcher)
+            // Hammer and Żar for everybody, the rest with Hammer+ when its set has it, or owned (the launcher's shop, a code)
             String worn = pl.hammershop.client.core.Capes.own(cfg);
             // a design and an item cape are named by where they come from, not by their code or key
             String kind = worn == null ? null : worn.startsWith(pl.hammershop.client.core.ItemCapes.PREFIX) ? "item"
@@ -603,7 +611,7 @@ public class ModMenuScreen extends UiScreen {
             row(ui, Hammer.t("plus.cape", cape), x, y, w, rowH - 4);
             d.textRight(Hammer.t("plus.in_launcher"), x + w - 12, y + (rowH - 4 - d.lineHeight(7.5f, Font.MEDIUM)) / 2f, 7.5f, Theme.DIM, Font.MEDIUM);
             y += rowH;
-            // Dodatki (Hammer+): wings, halo, hat and pet – picked in the launcher, next to the capes
+            // Dodatki: wings, halo, hat, pet and trail – picked in the launcher, next to the capes (Hammer+ set or owned)
             pl.hammershop.client.core.Cosmetics.Look look = pl.hammershop.client.core.Cosmetics.own(cfg);
             java.util.List<String> extras = new java.util.ArrayList<>();
             for (String id : new String[] {look.wings(), look.halo(), look.hat(), look.pet(), look.trail()}) if (id != null) extras.add(Hammer.t("cosmetic." + id));

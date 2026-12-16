@@ -167,14 +167,24 @@ public final class Emotes {
         return Hammer.platform() != null && Hammer.platform().supports(Platform.Feature.EMOTES);
     }
 
-    /** The player may play this emote now: a free one always, the others with Hammer+ running or owned through a code. */
+    /** The player may play this emote now: a free one always, the others covered by a running Hammer+ or owned. */
     public static boolean unlocked(String id) {
         return available() && allowed(id, Hammer.plus(), Hammer.config());
     }
 
-    /** An emote this player may play: a free one, any with Hammer+, or one the launcher says they own through a code. */
+    /**
+     * An emote this player may play: a free one; one Hammer+ covers while it runs (the launcher's "plusSet" – every one
+     * from an older launcher); or one the launcher says they own (bought in the shop or unlocked with a code).
+     */
     public static boolean allowed(String id, boolean plus, Config c) {
-        return known(id) && (free(id) || FREE_DUO.contains(id) || plus || (c != null && c.owns(Config.UNLOCKED_EMOTES, id)));
+        if (!known(id)) return false;
+        if (free(id) || FREE_DUO.contains(id)) return true;
+        return c == null ? plus : c.mayUse(plus, Config.UNLOCKED_EMOTES, id);
+    }
+
+    /** A locked emote Hammer+ would give (it covers it) – false for one bought only in the launcher's shop. */
+    public static boolean inPlus(String id, Config c) {
+        return c == null || c.plusCovers(Config.UNLOCKED_EMOTES, id);
     }
 
     /** How many pages of {@link #PAGE} the wheel has: the emotes played alone, then the page „W duecie”. */

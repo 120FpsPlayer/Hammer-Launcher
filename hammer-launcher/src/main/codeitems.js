@@ -8,7 +8,7 @@
  * per account in <launcher folder>/items/owned.json, so a game started without a connection still gets what the player
  * owns, and the pictures of capes and skins as <key>.png next to it:
  *
- *   owned.json = { "<mc uuid without dashes>": { at, items: [item] } }
+ *   owned.json = { "<mc uuid without dashes>": { at, items: [item] }, "_plus": { at, set, percent } }
  *   item       = { id, name, description, type: cape | skin | cosmetic | emote | sky, og, plusOnly, total?, n, until, at,
  *                  cape?: "item/<key>", picture?: "/api/launcher/items/<key>.png", variant?, slot?, ref?, emote?, sky?,
  *                  shop?: true }
@@ -16,10 +16,15 @@
  * until: when the account stops holding it (ms; null / 0 = for good). An item past its until is left out at once, also
  * without asking the shop again. What Hammer Client gets („unlocked” in hammerclient-launcher.json) is worked out from
  * the items here, like the shop does it (hammershop-bot/src/web/codes.js → unlocked).
+ *
+ * The same answer says what an active Hammer+ gives for free now (`plusSet` – the owner's switches „W Hammer+”) and what
+ * it takes off the rest of the Sklep (`plusPercent`); both are kept under "_plus" for every account (plusset.js has
+ * the default for a launcher that never had an answer).
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { DEFAULT_PLUS_SET, cleanPlusSet, cleanPlusPercent } = require('./plusset');
 
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
 const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow']; // the last three: item skins
@@ -129,6 +134,8 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
   async function keep(mc, answer) {
     const items = (Array.isArray(answer?.items) ? answer.items : []).slice(0, MAX_ITEMS).map(cleanItem).filter(Boolean);
     read()[uuid(mc)] = { at: now(), items };
+    const set = cleanPlusSet(answer?.plusSet); // (an older website says nothing: the last set stays)
+    if (set) read()._plus = { at: now(), set, percent: cleanPlusPercent(answer.plusPercent) };
     write();
     await Promise.all(
       items
@@ -205,10 +212,17 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
   }
   const decorate = (item) => ({ ...item, ...(item.picture && { image: pictureUrl(item) }) });
 
-  /** Everything the Skórka page shows: { items (with `image` – a data URL), unlocked }. */
+  /** What an active Hammer+ gives for free now – the website's last word, else the default (plusset.js). */
+  function plusSet() {
+    return cleanPlusSet(read()._plus?.set) ?? structuredClone(DEFAULT_PLUS_SET);
+  }
+  /** What Hammer+ takes off the rest of the Sklep (percent). */
+  const plusPercent = () => cleanPlusPercent(read()._plus?.percent);
+
+  /** Everything the Skórka page shows: { items (with `image` – a data URL), unlocked, plusSet, plusPercent }. */
   function state(mc = account()?.id) {
     const items = held(mc);
-    return { items: items.map(decorate), unlocked: unlockedOf(items) };
+    return { items: items.map(decorate), unlocked: unlockedOf(items), plusSet: plusSet(), plusPercent: plusPercent() };
   }
 
   /** The item cape the account holds for this cape id now – matched by the item, so an older picture still counts. */
@@ -217,7 +231,7 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
     return item ? (held(mc).find((i) => i.type === 'cape' && itemOfCape(i.cape) === item) ?? null) : null;
   }
 
-  return { held, state, refresh, redeem, capeItem, unlocked: (mc) => unlockedOf(held(mc)), pictureBytes, pictureUrl };
+  return { held, state, refresh, redeem, capeItem, unlocked: (mc) => unlockedOf(held(mc)), plusSet, plusPercent, pictureBytes, pictureUrl };
 }
 
 module.exports = { createCodeItems, cleanItem, unlockedOf, isItemCape, itemOfCape };

@@ -1,0 +1,58 @@
+'use strict';
+
+/* What an active Hammer+ gives for free (the owner's decision, 16 December): the launcher's default set
+   (src/main/plusset.js – used until the website first answered) is the website's (hammershop-bot/src/web/plusset.js),
+   and an answer from the website is checked list by list before it counts. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
+const { launcherFile } = require('../src/main/hammerclient');
+
+const REPO = path.join(__dirname, '..', '..');
+const SHAPE = { cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow' };
+
+test('the default set is the website\'s: four still capes and the first four of every kind – 50 % off the rest', () => {
+  const bot = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'), 'utf8');
+  const keys = /const DEFAULT_KEYS = Object\.freeze\(\[([\s\S]*?)\]\);/.exec(bot)[1].match(/'[a-z]+\/[a-z0-9_-]+'/g).map((k) => k.slice(1, -1));
+  const fromBot = Object.fromEntries(LISTS.map((list) => [list, []]));
+  for (const key of keys) {
+    const [kind, id] = key.split('/');
+    fromBot[SHAPE[kind]].push(id);
+  }
+  assert.deepEqual(structuredClone(DEFAULT_PLUS_SET), fromBot);
+  assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
+  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
+  // no moving cape and no emote for two
+  for (const id of ['flame', 'sparks', 'waves', 'aurora', 'galaxy']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'cape', id), false, id);
+  for (const id of ['hug', 'duodance']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'emote', id), false, id);
+  assert.ok(Object.isFrozen(DEFAULT_PLUS_SET) && Object.isFrozen(DEFAULT_PLUS_SET.capes));
+});
+
+test('the website\'s set and percent are checked; a slot finds its list', () => {
+  assert.equal(cleanPlusSet(null), null);
+  assert.equal(cleanPlusSet([]), null);
+  assert.equal(cleanPlusSet('all'), null);
+  const clean = cleanPlusSet({ capes: ['gold', 'flame', 'gold', '../x', 5], hat: 'crown', admin: ['x'], skies: ['sky_space'] });
+  assert.deepEqual(clean, { capes: ['gold', 'flame'], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: ['sky_space'], sword: [], pickaxe: [], bow: [] });
+  assert.equal(cleanPlusSet({ capes: Array.from({ length: 150 }, (_, i) => `c${i}`) }).capes.length, 100);
+  assert.deepEqual([cleanPlusPercent(25), cleanPlusPercent(0), cleanPlusPercent(90), cleanPlusPercent(91), cleanPlusPercent('50'), cleanPlusPercent(undefined)], [25, 0, 90, 50, 50, 50]);
+  assert.deepEqual(['cape', 'emote', 'sky', 'wings', 'bow'].map(listOf), ['capes', 'emotes', 'skies', 'wings', 'bow']);
+  assert.equal(plusCovers(clean, 'cape', 'flame'), true);
+  assert.equal(plusCovers(clean, 'sky', 'sky_space'), true);
+  assert.equal(plusCovers(clean, 'hat', 'crown'), false);
+  assert.equal(plusCovers(null, 'cape', 'gold'), false);
+  assert.equal(plusCovers(clean, 'cape', ''), false);
+});
+
+test('the game\'s file carries the set – every list, cleaned; without it Hammer Client 3.0.1 keeps the old rule', () => {
+  const on = launcherFile({ plus: { active: true, until: 0 }, plusSet: { ...DEFAULT_PLUS_SET, capes: ['royal', 'flame', 'bad id'] } });
+  assert.deepEqual(on.plusSet, { ...structuredClone(DEFAULT_PLUS_SET), capes: ['royal', 'flame'] });
+  // without Hammer+ too: the game then marks what Hammer+ gives „Hammer+” and the rest „Sklep”
+  assert.deepEqual(launcherFile({ plus: { active: false, until: 0 }, plusSet: DEFAULT_PLUS_SET }).plusSet, structuredClone(DEFAULT_PLUS_SET));
+  assert.equal(launcherFile({ plus: { active: true, until: 0 } }).plusSet, undefined, 'no set given – none written');
+  // an empty list is written too: nothing of that kind comes with Hammer+
+  assert.deepEqual(launcherFile({ plus: { active: true, until: 0 }, plusSet: { capes: [] } }).plusSet.capes, []);
+});

@@ -203,7 +203,7 @@ public class EmotesScreen extends UiScreen {
                 if (h > 0.01f) d.glow(sx, sy, (outer - inner) * 0.6f, Draw.alpha(locked ? PlusBadge.GOLD : Theme.accentLight(), (locked ? 0.14f : 0.2f) * h * fade));
                 pair(d, id, hot ? ui.time % (Emotes.length(id) / 1000f) : Emotes.still(id), sx, sy - (locked ? tall * 0.12f : 0), tall, locked, (0.8f + 0.2f * h) * fade);
                 twoMark(d, sx + tall * 0.62f, sy - tall * 0.62f, 0.85f, fade);
-                if (locked) lockMark(d, sx, sy + tall * 0.4f, Math.max(0.6f, Math.min(1.1f, tall / 46f)), fade);
+                if (locked) lockMark(d, id, sx, sy + tall * 0.4f, Math.max(0.6f, Math.min(1.1f, tall / 46f)), fade);
                 double na = a - step * 0.36;
                 float nr = outer - Math.max(10, outer * 0.08f);
                 d.textCentered(String.valueOf(k + 1), cx + (float) Math.cos(na) * nr, cy + (float) Math.sin(na) * nr - 4.5f, 8.5f,
@@ -220,7 +220,7 @@ public class EmotesScreen extends UiScreen {
             float tall = (outer - inner) * 0.68f * (1 + 0.07f * h);
             // a locked figure stands a little higher: its „Hammer+” mark goes at its feet, clear of the rim and the page dots
             EmoteFigure.draw(d, pose, sx, sy - (locked ? tall * 0.1f : 0), tall, yaw, locked ? LOCKED_LOOK : PLUS_LOOK, (0.8f + 0.2f * h) * fade * (locked ? 0.88f : 1));
-            if (locked) lockMark(d, sx, sy + tall * 0.35f, Math.max(0.6f, Math.min(1.1f, tall / 62f)), fade);
+            if (locked) lockMark(d, id, sx, sy + tall * 0.35f, Math.max(0.6f, Math.min(1.1f, tall / 62f)), fade);
             double na = a - step * 0.36;
             float nr = outer - Math.max(10, outer * 0.08f);
             d.textCentered(String.valueOf(k + 1), cx + (float) Math.cos(na) * nr, cy + (float) Math.sin(na) * nr - 4.5f, 8.5f,
@@ -280,12 +280,12 @@ public class EmotesScreen extends UiScreen {
             float k = Math.min(1, since / 0.12f) * Math.min(1, (NOTE_S - since) / 0.3f);
             float shake = anim && since < 0.4f ? (float) Math.sin(since * 50) * 3 * (1 - since / 0.4f) : 0;
             d.textCentered(Hammer.t("emote." + note), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
-            lockLine(d, cx + shake, below + 24, Hammer.t(Emotes.duo(note) ? "emotes.duo.locked" : "emotes.locked"), k * in);
+            lockLine(d, cx + shake, below + 24, lockText(note), k * in);
         } else if (hovered >= 0) {
             String id = Emotes.at(page, hovered);
             d.textCentered(Hammer.t("emote." + id), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
             boolean two = Emotes.duo(id);
-            if (locked(id, plus)) lockLine(d, cx, below + 24, Hammer.t(two ? "emotes.duo.locked" : "emotes.locked"), in);
+            if (locked(id, plus)) lockLine(d, cx, below + 24, lockText(id), in);
             else if (two && Hammer.game().alone()) d.textCentered(Hammer.t("emotes.duo.alone"), cx, below + 24, 7.5f, Draw.alpha(Theme.accentLight(), in), Font.MEDIUM);
             else if (two) d.textCentered(Hammer.t(released ? "emotes.duo.click" : "emotes.duo.release", key), cx, below + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
             else d.textCentered(Hammer.t(released ? "emotes.click" : "emotes.release", key), cx, below + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
@@ -457,15 +457,24 @@ public class EmotesScreen extends UiScreen {
     }
 
     /** The „🔒 Hammer+” mark under a locked emote's figure, centred on cx, its top at y (`s`: its size, 1 = normal). */
-    private static void lockMark(Draw d, float cx, float y, float s, float alpha) {
+    private static void lockMark(Draw d, String id, float cx, float y, float s, float alpha) {
+        // „Hammer+” on an emote Hammer+ gives, „Sklep” on one bought only in the launcher's shop
+        String label = Emotes.inPlus(id, Hammer.config()) ? "Hammer+" : Hammer.t("plus.shop_badge");
         float text = 6.5f * s;
         float h = 12 * s;
-        float w = d.textWidth("Hammer+", text, Font.BOLD) + 19 * s;
+        float w = d.textWidth(label, text, Font.BOLD) + 19 * s;
         float x = cx - w / 2f;
         d.shadow(x, y, w, h, 4 * s, Draw.alpha(0xFF000000, 0.45f * alpha));
         d.panel(x, y, w, h, h / 2f, Draw.alpha(0xFF241A08, 0.94f * alpha), Draw.alpha(PlusBadge.GOLD, 0.6f * alpha));
         d.icon("lock", x + 5 * s, y + 2.5f * s, 7 * s, Draw.alpha(PlusBadge.GOLD, alpha));
-        d.textIn("Hammer+", x + 14 * s, y, h, text, Draw.alpha(PlusBadge.GOLD_LIGHT, alpha), Font.BOLD);
+        d.textIn(label, x + 14 * s, y, h, text, Draw.alpha(PlusBadge.GOLD_LIGHT, alpha), Font.BOLD);
+    }
+
+    /** The line under a locked emote's name: Hammer+ gives it – or it is bought in the launcher's shop. */
+    private static String lockText(String id) {
+        boolean two = Emotes.duo(id);
+        if (Emotes.inPlus(id, Hammer.config())) return Hammer.t(two ? "emotes.duo.locked" : "emotes.locked");
+        return Hammer.t(two ? "emotes.duo.shop" : "emotes.shop");
     }
 
     /** A lock and a gold line of text, centred on cx (under the name of a locked emote). */

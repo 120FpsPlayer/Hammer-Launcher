@@ -1,11 +1,12 @@
 'use strict';
 /* Sklep – the shop inside the launcher (main: hammers.js; the website: hammershop-bot/src/web/shop.js). The currency is
    młotki 🔨, kept by the website per Minecraft account. Here: the wallet, „Okazja dnia”, the daily młotki of Hammer+,
-   the catalogue in tabs (a Hammer+ thing bought singly stays for good; „Tylko w Sklepie” are things Hammer+ does not
-   unlock), the window of one thing with a preview on the player's own skin, and „Młotki”: the packs paid by card in
-   the browser (with a field for a creator / promo code – the packs then show their lower price) and the wallet's
-   history. HS.shopUi is what the other tabs use: the counter in the title bar, the price
-   on a locked tile of the Skórka page and the same buying window. */
+   the catalogue in tabs (a thing bought singly stays for good; an active Hammer+ gives a starter set of them for free –
+   `plus` on an entry – and the rest for less: `plusPercent`, the price before it in `was`, `plusPrice` for a player
+   without it; „Tylko w Sklepie” are things Hammer+ has no part in), the window of one thing with a preview on the
+   player's own skin, and „Młotki”: the packs paid by card in the browser (with a field for a creator / promo code –
+   the packs then show their lower price) and the wallet's history. HS.shopUi is what the other tabs use: the counter
+   in the title bar, the price on a locked tile of the Skórka page and the same buying window. */
 
 (() => {
   const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
@@ -36,7 +37,7 @@
     boxing: ['Boks', 'fist'], jacks: ['Pajacyki', 'reach'], chicken: ['Kurczak', 'bird'],
     hug: ['Przytulas', 'heart'], duodance: ['Taniec we dwoje', 'music'],
   };
-  /** The emotes played by two (the wheel's page „W duecie”): Piątka is free, the other two are Hammer+ or bought. */
+  /** The emotes played by two (the wheel's page „W duecie”): Piątka is free, the other two are bought (or in Hammer+'s set when the owner puts them there). */
   const DUO_EMOTES = new Set(['highfive', 'hug', 'duodance']);
   const duoMark = () => h('span.duo-mark', { title: 'Gracie ją we dwoje – drugi gracz też potrzebuje Hammer Client' }, icon('users'), 'w duecie');
   /** The Hammer+ skies of the „Niebo” module (Hammer Client → Świat). */
@@ -305,6 +306,10 @@
         : h(
             'div.shop-buy-price',
             h('div.shop-buy-line', h('span', 'Cena'), h('div.shop-buy-val', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, '.big'))),
+            // every discount in the price, said plainly: the day's deal and Hammer+'s own (they add up)
+            e.deal && st?.deal ? h('div.shop-buy-line.off', h('span', 'Okazja dnia'), h('b', `−${st.deal.percent}%`)) : null,
+            e.plusOff ? h('div.shop-buy-line.off', h('span', 'Zniżka z Hammer+'), h('b', `−${e.plusOff}%`)) : null,
+            e.plusPrice && !st?.plus ? h('div.shop-buy-line.plus', h('span', 'Z Hammer+'), coins(e.plusPrice)) : null,
             h('div.shop-buy-line', h('span', 'Masz'), coins(have)),
             short ? h('div.shop-buy-line.short', h('span', 'Brakuje Ci'), coins(short)) : h('div.shop-buy-line.after', h('span', 'Po zakupie zostanie'), coins(have - e.price)),
           );
@@ -320,7 +325,9 @@
           price,
           e.locked && !e.owned ? HS.raw(h('p.cloud-note', icon('info'), e.locked)) : null,
           inPlus ? h('p.shop-buy-note', icon('crown'), h('span', 'Masz to teraz w Hammer+. Kupując, zatrzymasz tę rzecz na zawsze – także gdy Hammer+ się skończy.')) : null,
-          e.plus && !st?.plus && !e.owned ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', 'Albo Hammer+ – odblokowuje cały zestaw naraz'), icon('chevron-right')) : null,
+          st?.plus && !e.plus && !e.owned && e.plusOff ? h('p.shop-buy-note', icon('crown'), h('span', 'Tego nie ma w zestawie Hammer+, ale z Hammer+ płacisz mniej.')) : null,
+          e.plus && !st?.plus && !e.owned ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', 'Albo Hammer+ – to jest w jego zestawie'), icon('chevron-right')) : null,
+          !e.plus && !st?.plus && !e.owned && e.plusPrice ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', 'Z Hammer+ kupisz to taniej'), icon('chevron-right')) : null,
         ),
       );
       const buy = h('button.btn.primary', { type: 'button', disabled: Boolean(e.locked) }, h('span', 'Kup za'), coins(e.price));
@@ -425,6 +432,8 @@
       const inPlus = e.plus && st.plus && !e.owned;
       const badges = [
         e.deal ? h('span.shop-badge.deal', `−${st.deal?.percent ?? 0}%`) : null,
+        // in the set: free while Hammer+ runs („Hammer+” on the picture, with or without it)
+        e.plus && !e.owned ? h('span.shop-badge.plus', { title: st.plus ? 'Masz to teraz w Hammer+' : 'W zestawie Hammer+' }, icon('crown'), 'Hammer+') : null,
         e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
         e.moving || (cosInfo(e.kind, e.id)?.frames ?? 1) > 1 ? h('span.shop-badge.move', 'Ruchoma') : null,
         e.left != null && !e.owned && e.left <= 20 ? h('span.shop-badge.left', e.left ? `Zostało ${e.left}` : 'Wyprzedane') : null,
@@ -432,6 +441,8 @@
       const foot = e.owned
         ? HS.chip('Masz', 'ok', 'check')
         : h('span.shop-price', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price), inPlus ? h('span.shop-inplus', { title: 'Masz to teraz w Hammer+' }, icon('crown')) : null);
+      // without Hammer+: what a thing outside the set would cost with it („175 🔨 z Hammer+”) – one in the set comes with it
+      const withPlus = !e.owned && !st.plus && !e.plus && e.plusPrice ? h('span.shop-plusprice', { title: 'Tyle zapłacisz z aktywnym Hammer+' }, coins(e.plusPrice), h('span', 'z Hammer+')) : null;
       return h(
         `button.shop-item.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}${e.owned ? '.owned' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
         { type: 'button', 'data-key': e.key, title: e.owned ? 'Masz to – kliknij, żeby zobaczyć' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone: draw }) },
@@ -439,6 +450,7 @@
         nameEl(e, 'b.ellipsis'),
         h('small', kindLabel(e)),
         foot,
+        withPlus,
       );
     }
 
@@ -499,22 +511,25 @@
       );
     }
 
-    /* Hammer+ against single things */
+    /* Hammer+ against single things: its set for free, the rest of the shelves for less */
     function plusCard() {
       const st = current();
       const things = st.catalogue.filter((e) => e.plus);
-      if (!things.length) return null;
+      const percent = st.plusPercent;
+      if (!things.length && !percent) return null;
       const all = things.reduce((n, e) => n + (e.was ?? e.price), 0);
+      const count = h('b', fmt.count(things.length, 'rzecz', 'rzeczy', 'rzeczy'));
+      const rest = percent ? [' ', h('span', 'Resztę Sklepu kupujesz'), ' ', h('b', `${percent}% taniej`), h('span', '.')] : [];
       return h(
         `div.shop-plus${st.plus ? '.on' : ''}`,
         h('span.shop-plus-mark', icon('crown')),
         h(
           'div.shop-plus-txt',
           h('span.shop-eyebrow.gold', h('span', 'Hammer+')),
-          st.plus ? h('b', 'Masz cały zestaw') : h('b', 'Wszystko naraz'),
+          st.plus ? h('b', 'Twój zestaw Hammer+') : h('b', 'Zestaw Hammer+ i niższe ceny'),
           st.plus
-            ? h('small', 'Peleryny, dodatki, skórki przedmiotów, emotki i niebo z Hammer+ są odblokowane. Tu kupisz rzeczy tylko ze Sklepu – albo coś na zawsze.')
-            : h('small', h('span', 'Hammer+ odblokowuje'), ' ', h('b', fmt.count(things.length, 'rzecz', 'rzeczy', 'rzeczy')), ' ', h('span', 'z tej listy. Pojedynczo to'), ' ', coins(all)),
+            ? h('small', count, ' ', h('span', 'z tej listy masz w Hammer+.'), ...rest)
+            : h('small', h('span', 'Hammer+ daje'), ' ', count, ' ', h('span', 'z tej listy (pojedynczo'), ' ', coins(all), h('span', ').'), ...rest),
         ),
         st.plus ? null : h('button.btn.sm.gold', { type: 'button', onclick: () => HS.go('plus') }, icon('crown'), 'Zobacz Hammer+'),
       );

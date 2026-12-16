@@ -29,11 +29,16 @@ public final class PlusBadge {
 
     /** "🔒 Hammer+" chip ending at `right` (for an option the player cannot use yet); returns its left edge. */
     public static float lock(Draw d, float right, float y, float h) {
-        float w = d.textWidth("Hammer+", 7.5f, Font.BOLD) + 26;
+        return lock(d, right, y, h, "Hammer+");
+    }
+
+    /** The same chip with its own word – „Sklep” on a thing bought only in the launcher's shop. */
+    public static float lock(Draw d, float right, float y, float h, String label) {
+        float w = d.textWidth(label, 7.5f, Font.BOLD) + 26;
         float x = right - w;
         d.panel(x, y, w, h, h / 2f, Draw.alpha(GOLD, 0.10f), Draw.alpha(GOLD, 0.45f));
         d.icon("lock", x + 8, y + (h - 8) / 2f, 8, GOLD);
-        d.textIn("Hammer+", x + 20, y, h, 7.5f, GOLD_LIGHT, Font.BOLD);
+        d.textIn(label, x + 20, y, h, 7.5f, GOLD_LIGHT, Font.BOLD);
         return x;
     }
 }

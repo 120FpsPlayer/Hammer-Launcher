@@ -168,8 +168,9 @@ function plus(x) {
       `### ${x.E('sparkles')} Co dostajesz\n` +
         // The same perks as the website's Hammer+ page (web/pages/hammer-plus.html).
         `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła\n> ${x.E('camera')} Własne tło menu w grze\n` +
-        `> ${x.E('crown')} Ruchome peleryny (np. płomień, iskry, fale) i dodatki na postać: skrzydła, aureola i czapki – widzą je gracze z Hammer Client\n` +
-        `> ${x.E('sparkles')} Zwierzak u boku – Lisek, Smoczek, Duszek, Pszczółka, Młotek\n> ${x.E('star')} Emotki w grze – 21 z Hammer+ (taniec, floss, robot, gitara i więcej), widoczne dla innych z Hammer Client\n` +
+        `> ${x.E('crown')} Zestaw wyglądu w cenie: 4 peleryny i po 4 skrzydła, aureole, czapki i smugi – widzą je gracze z Hammer Client\n` +
+        `> ${x.E('sparkles')} Zwierzak u boku – Lisek, Smoczek, Duszek albo Pszczółka\n> ${x.E('star')} 4 emotki w grze (machanie, taniec, oklaski, radość), 4 nieba i po 4 skórki miecza, kilofa i łuku\n` +
+        `> ${x.E('cart')} Wszystko inne w Sklepie launchera – ruchome peleryny, emotki w duecie i resztę – za młotki o połowę taniej, plus darmowe młotki codziennie\n` +
         `> ${x.E('star')} Znaczek Hammer+ (młotek z plusem) przed nickiem na liście graczy (Tab)\n> ${x.E('diamond')} Ranga **💎 Hammer+** na naszym Discordzie – bot daje ją sam po zakupie albo po wklejeniu kodu w launcherze (z włączoną aplikacją Discord), na czas działania kodu\n` +
         `> ${x.E('folder')} Kopie światów: launcher robi je sam, a wczorajszą wersję przywracasz jednym kliknięciem\n> ${x.E('cloud')} Chmura: ustawienia launchera na każdym komputerze\n> ${x.E('person')} Biblioteka na 200 skórek i zestawy skórek`,
     ),

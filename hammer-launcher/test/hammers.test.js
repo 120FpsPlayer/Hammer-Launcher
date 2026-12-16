@@ -124,6 +124,20 @@ test('hammers: catalogue entries that cannot be trusted are dropped', () => {
   assert.equal(plain.deal, undefined);
   assert.equal(plain.admin, undefined);
   assert.equal(cleanEntry({ key: 'item/c0ffee1234', kind: 'exclusive', id: 'c0ffee1234', name: '', type: 'sky', price: 200, sky: 'sky_dawn' }).name, 'Przedmiot');
+  // Hammer+ gives a set (the owner, 16 December): plus says whether this thing is in it; the price is what this account
+  // pays – with Hammer+ its discount on top of the day's deal (plusOff), without it what it would cost (plusPrice).
+  // The website names the deal by its percent (true in older answers); the item skins are sold too.
+  assert.deepEqual(cleanEntry({ key: 'pet/minihammer', kind: 'pet', id: 'minihammer', name: 'Młotek', price: 280, owned: false, plus: false, was: 800, deal: 30, plusOff: 50 }), { key: 'pet/minihammer', kind: 'pet', id: 'minihammer', name: 'Młotek', price: 280, owned: false, plus: false, was: 800, deal: true, plusOff: 50 });
+  assert.deepEqual(cleanEntry({ key: 'cape/flame', kind: 'cape', id: 'flame', name: 'Płomień', price: 600, owned: false, plus: false, plusPrice: 300, moving: true }), { key: 'cape/flame', kind: 'cape', id: 'flame', name: 'Płomień', price: 600, owned: false, plus: false, plusPrice: 300, moving: true });
+  assert.deepEqual(cleanEntry({ key: 'sword/sword_cosmic', kind: 'sword', id: 'sword_cosmic', name: 'Kosmiczny', price: 225, owned: false, plus: false, was: 450, plusOff: 50 })?.plusOff, 50);
+  assert.equal(cleanEntry({ key: 'emote/hug', kind: 'emote', id: 'hug', name: 'Przytulas', price: 150, plus: false, duo: true }).duo, true);
+  // a Hammer+ price that is not lower, or a discount without a price before it, is dropped
+  assert.equal(cleanEntry({ ...WINGS, plusPrice: 700 }).plusPrice, undefined);
+  assert.equal(cleanEntry({ ...WINGS, plusOff: 50 }).plusOff, undefined);
+  assert.equal(cleanEntry({ ...WINGS, plusOff: 95, was: 1400 }).plusOff, undefined);
+  assert.equal(cleanEntry({ ...WINGS, deal: 0, was: 1400 }).deal, undefined);
+  assert.equal(cleanEntry({ ...WINGS, duo: true }).duo, undefined, 'only an emote is played by two');
+  assert.deepEqual([cleanState(shopOf()).plusPercent, cleanState(shopOf({ plusPercent: 25 })).plusPercent, cleanState(shopOf({ plusPercent: 0 })).plusPercent, cleanState(shopOf({ plusPercent: 99 })).plusPercent], [50, 25, 0, 50]);
   assert.equal(cleanEntry({ key: 'item/c0ffee1234', kind: 'exclusive', id: 'c0ffee1234', name: 'x', type: 'cosmetic', price: 5, slot: 'trail', ref: 'rainbow', locked: 'Tylko dla Hammer+' }).locked, 'Tylko dla Hammer+');
   // an item skin only the Sklep has (an OG one on a code with a price): its slot is the item's
   assert.deepEqual(cleanEntry({ key: 'item/c0ffee1235', kind: 'exclusive', id: 'c0ffee1235', name: 'x', type: 'cosmetic', price: 5, slot: 'sword', ref: 'sword_fire' })?.slot, 'sword');

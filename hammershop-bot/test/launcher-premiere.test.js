@@ -114,11 +114,12 @@ test('the 💻 Developer is one of the admins: team channels, logs and #kopie-za
   assert.equal(db.build(guild.id).developerAccess, true);
 });
 
-test('#hammer-plus names the same perks as the website: animated themes, wings / halo / hats, the 💎 Hammer+ rank, yesterday\'s world', async () => {
+test('#hammer-plus names the same perks as the website: animated themes, the set of looks, the Sklep for less, the 💎 Hammer+ rank, yesterday\'s world', async () => {
   const guild = await built();
   const { textOf } = require('./helpers/fakeInteraction');
   const card = guild.channels.cache.get(db.channelId(guild.id, 'plus')).messageList.map((m) => textOf(m.body)).join('\n');
-  for (const perk of [/ruchomym tłem/, /skrzydła, aureola i czapki/, /Zwierzak u boku – Lisek, Smoczek, Duszek, Pszczółka, Młotek/, /Emotki w grze/, /Ranga \*\*💎 Hammer\+\*\* na naszym Discordzie/, /wczorajszą wersję/, /Chmura/, /200 skórek/, /Znaczek Hammer\+/]) {
+  // what Hammer+ gives for free: its set (src/web/plusset.js) – the rest of the Sklep for less
+  for (const perk of [/ruchomym tłem/, /4 peleryny i po 4 skrzydła, aureole, czapki i smugi/, /Zwierzak u boku – Lisek, Smoczek, Duszek albo Pszczółka/, /4 emotki w grze/, /Wszystko inne w Sklepie launchera .* o połowę taniej/, /Ranga \*\*💎 Hammer\+\*\* na naszym Discordzie/, /wczorajszą wersję/, /Chmura/, /200 skórek/, /Znaczek Hammer\+/]) {
     assert.match(card, perk);
   }
 });

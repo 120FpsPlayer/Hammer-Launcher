@@ -104,6 +104,13 @@ public final class Config {
      */
     private transient Map<String, Set<String>> unlocked = Map.of();
     /**
+     * What Hammer+ gives, per slot ({@link #UNLOCK_SLOTS}) – the launcher's "plusSet" (Hammer Launcher 2.0.1 on, with or
+     * without Hammer+, so the locks can say „Hammer+” or „Sklep”): a running Hammer+ covers exactly these ids, the rest
+     * is bought in the launcher's shop. null when the file has no such field (an older launcher): then Hammer+ covers
+     * everything, as before.
+     */
+    private transient Map<String, Set<String>> plusSet = null;
+    /**
      * A season's look of the menus, sent by the launcher while that season is on and the player has not turned it off
      * there: "christmas", or "" for the usual look (also for anything the client does not know).
      */
@@ -204,6 +211,7 @@ public final class Config {
             season = season(o.get("season")); // first: a broken value further on must not take the season away
             graphics = o.get("graphics") instanceof JsonElement g && g.isJsonPrimitive() && g.getAsString().matches("low|fps|balanced|quality") ? g.getAsString() : "";
             unlocked = unlocked(o.get("unlocked")); // the same: what the player owns stays theirs
+            plusSet = plusSet(o.get("plusSet"));
             discordUrl = httpsOrEmpty(o.get("discordUrl"));
             shopUrl = httpsOrEmpty(o.get("shopUrl"));
             plusUrl = httpsOrEmpty(o.get("plusUrl"));
@@ -232,6 +240,7 @@ public final class Config {
             JsonObject o = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
             if (o == null) return false;
             Map<String, Set<String>> owned = unlocked(o.get("unlocked"));
+            Map<String, Set<String>> covered = plusSet(o.get("plusSet"));
             plusActive = false;
             plusUntil = 0;
             cape = "";
@@ -243,6 +252,7 @@ public final class Config {
             trail = "";
             itemSkins = Map.of();
             unlocked = owned;
+            plusSet = covered;
             readLook(o);
             readOptions(o.get("options"));
             launcherStamp = stamp;
@@ -384,6 +394,40 @@ public final class Config {
     public boolean owns(String slot, String id) {
         Set<String> ids = unlocked.get(slot);
         return id != null && ids != null && ids.contains(id);
+    }
+
+    /**
+     * "plusSet": {"capes": ["gold", …], "wings": […], … "bow": […]} → what Hammer+ covers, per slot (a slot left out
+     * covers nothing); null when the field is missing or not an object – then Hammer+ covers everything.
+     */
+    static Map<String, Set<String>> plusSet(JsonElement e) {
+        return e instanceof JsonObject ? unlocked(e) : null;
+    }
+
+    /**
+     * Hammer+ covers this item of this slot: it is in the launcher's "plusSet" – or there is no such list (an older
+     * launcher), when Hammer+ covers everything. Says nothing about whether Hammer+ runs: see {@link #plusGives}.
+     */
+    public boolean plusCovers(String slot, String id) {
+        if (id == null) return false;
+        if (plusSet == null) return true;
+        Set<String> ids = plusSet.get(slot);
+        return ids != null && ids.contains(id);
+    }
+
+    /** The launcher sent the list of what Hammer+ covers ("plusSet") – Hammer+ is then not everything. */
+    public boolean plusListed() {
+        return plusSet != null;
+    }
+
+    /** Hammer+ is on (`plus`) and covers this item – see {@link #plusCovers}. */
+    public boolean plusGives(boolean plus, String slot, String id) {
+        return plus && plusCovers(slot, id);
+    }
+
+    /** The player may use this item of this slot: Hammer+ covers it while it runs, or they own it ({@link #owns}). */
+    public boolean mayUse(boolean plus, String slot, String id) {
+        return plusGives(plus, slot, id) || owns(slot, id);
     }
 
     /** The ids the player owns through codes in this slot (empty for none). */

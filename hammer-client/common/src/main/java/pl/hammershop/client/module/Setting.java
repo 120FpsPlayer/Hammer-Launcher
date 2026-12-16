@@ -122,6 +122,11 @@ public abstract class Setting<T> {
         public int premiumFrom = Integer.MAX_VALUE;
         /** Hammer+ options the player owns anyway (unlocked with a code in the launcher) – theirs without Hammer+. */
         public java.util.function.IntPredicate owned;
+        /**
+         * Of the Hammer+ options, those Hammer+ itself gives (the launcher's "plusSet"); the others are only bought in the
+         * launcher's shop. null = every one from {@link #premiumFrom} on.
+         */
+        public java.util.function.IntPredicate inPlus;
 
         public Choice(Module m, String id, int def, String... options) {
             super(m, id, def);
@@ -136,9 +141,14 @@ public abstract class Setting<T> {
             return def;
         }
 
-        /** Whether option `index` needs Hammer+ that the player does not have. */
+        /** Whether option `index` needs Hammer+ that the player does not have – or is bought in the shop and not owned. */
         public boolean locked(int index) {
-            return index >= premiumFrom && !Hammer.plus() && !(owned != null && owned.test(index));
+            return index >= premiumFrom && !(Hammer.plus() && covered(index)) && !(owned != null && owned.test(index));
+        }
+
+        /** Hammer+ gives option `index` (with no list of its own: every Hammer+ option). */
+        public boolean covered(int index) {
+            return inPlus == null || inPlus.test(index);
         }
 
         public void set(Integer value) {

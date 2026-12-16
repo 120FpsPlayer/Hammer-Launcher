@@ -598,7 +598,7 @@
     <section class="tab" id="tab-sklep" role="tabpanel" hidden>
       <div class="card">
         <h2>Sklep w launcherze – młotki 🔨</h2>
-        <p class="muted small">Gracze kupują paczki młotków kartą (Stripe) prosto z launchera i wydają je w Sklepie: na pojedyncze rzeczy z Hammer+ (na zawsze, bez Hammer+) i na przedmioty z ceną z zakładki „Kody” (peleryny z obrazka, skiny, limitowane OG). Portfel jest przypisany do konta Minecraft.</p>
+        <p class="muted small">Gracze kupują paczki młotków kartą (Stripe) prosto z launchera i wydają je w Sklepie: na pojedyncze rzeczy wyglądu (na zawsze, także bez Hammer+) i na przedmioty z ceną z zakładki „Kody” (peleryny z obrazka, skiny, limitowane OG). Hammer+ daje za darmo tylko swój zestaw (przełączniki „W Hammer+” niżej), a resztę katalogu taniej o zniżkę z Hammer+. Portfel jest przypisany do konta Minecraft.</p>
         <p class="notice warn small" id="shop-owner" hidden>Ceny i młotki zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak są ustawione.</p>
         <div class="stats" id="shop-stats"></div>
       </div>
@@ -609,9 +609,10 @@
           <div class="row"><button class="btn" type="button" id="shop-pack-add">Dodaj paczkę</button><button class="btn primary" type="submit">Zapisz paczki</button><span class="muted small" id="shop-packs-note"></span></div>
         </form>
         <form class="card fields" id="shop-gift-form">
-          <div><h2>Prezent z Hammer+ i okazja dnia</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze. Okazja dnia: jedna rzecz ze sklepu jest co dzień tańsza – dla wszystkich ta sama.</p></div>
-          <div class="fields two">
+          <div><h2>Hammer+ w Sklepie, prezent i okazja dnia</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze i płaci mniej za każdą rzecz z katalogu (poza przedmiotami z „Kodów”, które mają własną cenę). Okazja dnia: jedna rzecz ze sklepu jest co dzień tańsza – dla wszystkich ta sama; z Hammer+ obie zniżki się łączą.</p></div>
+          <div class="fields three">
             <label>Młotki dziennie z Hammer+<input type="number" id="shop-daily" min="0" max="1000" step="1" required><span class="hint">0 = wyłączone</span></label>
+            <label>Zniżka z Hammer+ w %<input type="number" id="shop-plus-percent" min="0" max="90" step="1" required><span class="hint" id="shop-plus-percent-hint">0 = bez zniżki</span></label>
             <label>Okazja dnia – zniżka w %<input type="number" id="shop-deal" min="0" max="90" step="1" required><span class="hint">0 = bez okazji dnia</span></label>
           </div>
           <p class="muted small" id="shop-today"></p>
@@ -619,9 +620,10 @@
         </form>
       </div>
       <form class="card fields" id="shop-prices-form">
-        <div><h2>Ceny w sklepie (młotki)</h2><p class="muted small">Cena jednej rzeczy danego rodzaju – na zawsze, bez Hammer+. Pojedynczą rzecz możesz wycenić osobno niżej (0 = nie sprzedawaj jej, puste = cena rodzaju).</p></div>
+        <div><h2>Ceny w sklepie (młotki) i zestaw Hammer+</h2><p class="muted small">Cena jednej rzeczy danego rodzaju – na zawsze, także bez Hammer+. Pojedynczą rzecz możesz wycenić osobno niżej (0 = nie sprzedawaj jej, puste = cena rodzaju). Przełącznik „W Hammer+” przy rzeczy: gracz z aktywnym Hammer+ ma ją za darmo, dopóki Hammer+ działa – bez niego jest w Sklepie. Domyślnie w Hammer+ są 4 nieruchome peleryny i pierwsze 4 rzeczy każdego rodzaju (także 4 z każdej skórki przedmiotu).</p></div>
         <div class="fields three" id="shop-kinds"></div>
-        <details class="shop-things"><summary>Własne ceny pojedynczych rzeczy<span class="muted small" id="shop-things-count"></span></summary><div class="shop-things-grid" id="shop-things"></div></details>
+        <p class="shop-plus-sum small" id="shop-plus-sum"></p>
+        <details class="shop-things"><summary>Pojedyncze rzeczy: własna cena i „W Hammer+”<span class="muted small" id="shop-things-count"></span></summary><div class="row shop-things-tools"><button class="btn small" type="button" id="shop-plus-default">Przywróć domyślny zestaw Hammer+</button><span class="muted small">Zmiana działa po „Zapisz ceny”.</span></div><div class="shop-things-grid" id="shop-things"></div></details>
         <div class="row"><button class="btn primary" type="submit">Zapisz ceny</button><span class="muted small" id="shop-prices-note"></span></div>
       </form>
       <div class="grid-2">
