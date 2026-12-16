@@ -1031,6 +1031,59 @@ const panelDiscord = {
   syncEmojis: (by) => require('./serverhealth').syncEmojis(needGuild(), by),
 };
 
+/**
+ * „Giveawaye na Discordzie” for the panel and Hammer AI – the very functions /giveaway uses (src/features/giveaways.js).
+ * The HTTP side (src/web/admin.js) has checked who asks and cleaned the fields; channels and roles come as ids or names.
+ */
+const panelGiveaways = {
+  info: async () => {
+    const guild = guildOf();
+    if (!guild) return { connected: false, giveaways: [], channels: [], roles: [], canHammers: false, maxHammers: 0, standard: null };
+    const giveaways = require('./giveaways');
+    const pingsdm = require('./pingsdm');
+    const standard = db.channelId(guild.id, 'giveaways');
+    return {
+      connected: true,
+      giveaways: await giveaways.overview(guild),
+      channels: pingsdm.channels(guild),
+      roles: [...guild.roles.cache.values()].filter((r) => r.id !== guild.id && !r.managed && !/^━/.test(r.name)).sort((a, b) => (b.position ?? 0) - (a.position ?? 0)).map((r) => ({ id: r.id, name: r.name })),
+      standard: standard && guild.channels.cache.has(standard) ? standard : null,
+      canHammers: giveaways.hammersReady(),
+      maxHammers: giveaways.MAX_HAMMERS,
+      invites: config.invites.enabled !== false,
+      pingRole: Boolean(db.roleId(guild.id, 'pingGiveaways')),
+    };
+  },
+  find: (query) => (guildOf() ? require('./giveaways').find(guildOf().id, query) : null),
+  findChannel: (wanted) => (guildOf() ? require('./pingsdm').findChannel(guildOf(), wanted) : null),
+  findRole: (wanted) => (guildOf() && String(wanted ?? '').trim() ? require('./pingsdm').findRole(guildOf(), wanted) : null),
+  start: async ({ prize, durationMs, winners, description, channel, requiredRole, minInvites, ping, plusDays, hammers, by }) => {
+    const guild = needGuild();
+    const giveaways = require('./giveaways');
+    const bad = (message) => Object.assign(new Error(message), { status: 400 });
+    const target = channel ? guild.channels.cache.get(require('./pingsdm').findChannel(guild, channel)?.id) : null;
+    if (channel && !target) throw bad('Nie ma takiego kanału albo bot nie może na nim pisać – wybierz kanał z listy.');
+    const role = requiredRole ? guild.roles.cache.get(require('./pingsdm').findRole(guild, requiredRole)?.id) : null;
+    if (requiredRole && !role) throw bad('Nie ma takiej roli – wybierz rolę z listy.');
+    const name = prize || giveaways.prizeName({ hammers, plusDays });
+    if (!name) throw bad('Wpisz, co można wygrać – albo podaj młotki lub Hammer+, wtedy nagroda nazwie się sama.');
+    const { gw, message } = await giveaways.start(guild, { id: by }, { prize: name, durationMs, winners, description, channel: target, requiredRole: role, minInvites, ping, plusDays, hammers });
+    return { gw, url: message?.url ?? null };
+  },
+  end: async (id) => {
+    const guild = needGuild();
+    const giveaways = require('./giveaways');
+    const gw = giveaways.pick(guild.id, id);
+    return { gw, winners: await giveaways.end(guild, gw) };
+  },
+  reroll: async (id, { winners = 1 } = {}) => {
+    const guild = needGuild();
+    const giveaways = require('./giveaways');
+    const gw = giveaways.pick(guild.id, id, { reroll: true });
+    return { gw, winners: await giveaways.end(guild, gw, { reroll: true, count: winners }) };
+  },
+};
+
 /** The opened ticket: the "paid on the website" notice, then instant delivery – like an order paid with store balance. */
 async function onOrderPlaced({ guild, channel, ticket }) {
   if (!channel || ticket?.order?.paidWith !== 'website') return;
@@ -1099,7 +1152,8 @@ function start(c) {
       console.warn('💾 Nie udało się zapisać bazy strony przy zamykaniu:', err.message);
     }
   });
-  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, discord: panelDiscord, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded, shopBought });
+  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, discord: panelDiscord,
+    giveaways: panelGiveaways, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded, shopBought });
   server.on('error', (err) => {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
     server = null;
@@ -1143,4 +1197,5 @@ module.exports = {
   catalog, featuredServers, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, tooYoung, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
   deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, panelProfiles, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
   panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelPartners, panelCreators, panelPings, panelDiscord, seasonChanged, seasonDiscord, bugReport, galleryAdded,
+  panelGiveaways,
 };

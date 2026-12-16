@@ -132,6 +132,8 @@ let hooks = {
   // The panel's „Połączenia” card (src/features/website.js panelDiscord → src/features/serverhealth.js): status() – the
   // bot on its server and what the server is missing; syncEmojis(by) – the sync of /zbuduj tylko:emojis.
   discord: { status: () => ({ connected: false, name: null, members: null, built: false, busy: false, emojis: null, missing: { roles: [], categories: [], channels: [] }, commands: {} }), syncEmojis: notConnected },
+  // „Giveawaye na Discordzie” for the panel and Hammer AI (src/features/website.js panelGiveaways → src/features/giveaways.js)
+  giveaways: { info: async () => ({ connected: false, giveaways: [], channels: [], roles: [], canHammers: false, maxHammers: 0, standard: null }), find: () => null, findChannel: () => null, findRole: () => null, start: notConnected, end: notConnected, reroll: notConnected },
   // Player profiles and the screenshot contest (src/features/profiles.js): changed(discordIds) – links changed, the 💎
   // Hammer+ role follows; prize({ mc, name, days, discordId, contest, place }) → { codeId, codeDays, from, exp, dm }.
   profiles: { changed: async () => null, prize: notConnected },
@@ -1010,6 +1012,7 @@ async function handle(req, res) {
       level: (id) => hooks.level(id), announce: (a) => hooks.announce(a), log: (t, o) => (activity.record(t, { source: 'panel', req }), hooks.log(t, o)),
       plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, partners: hooks.partners, creators: hooks.creators, pings: hooks.pings,
       discord: hooks.discord, // „Połączenia” on the Pulpit
+      giveaways: hooks.giveaways,
       publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,
@@ -1023,6 +1026,7 @@ async function handle(req, res) {
       level: (id) => hooks.level(id), log: (t, o) => (activity.record(t, { source: 'agent', req }), hooks.log(t, o)), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
       featured: hooks.featuredAdmin, partners: hooks.partners, pings: hooks.pings,
       discord: hooks.discord, // „Połączenia” – the same rows as the panel's Pulpit
+      giveaways: hooks.giveaways,
     });
   }
   // Player profiles and the screenshot contest (src/web/profiles.js, src/web/contests.js) – Hammer Launcher's own site.

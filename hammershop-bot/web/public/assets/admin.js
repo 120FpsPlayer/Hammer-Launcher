@@ -2213,6 +2213,131 @@
     resetForm();
   })();
 
+  // ── Konkursy → „Giveawaye na Discordzie”: start (also with młotki for each winner), end early, reroll ──
+  (function () {
+    if (!$('gw-form')) return;
+    var data = null; // the last answer of GET giveaways
+    var lists = ''; // the channels and roles the two selects were filled from
+    var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
+    var few = function (n) { return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14); };
+    var coins = function (n) { return pl(n) + ' ' + (n === 1 ? 'młotek' : few(n) ? 'młotki' : 'młotków'); };
+    var entriesText = function (n) { return n + ' ' + (n === 1 ? 'zgłoszenie' : few(n) ? 'zgłoszenia' : 'zgłoszeń'); };
+    var plusText = function (d) { return 'Hammer+ ' + (d === 0 ? 'na zawsze' : d + ' ' + (d === 1 ? 'dzień' : 'dni')); };
+    function fill(select, options, keep) {
+      select.textContent = '';
+      options.forEach(function (o) { select.appendChild(el('option', { value: o[0], text: o[1] })); });
+      if (options.some(function (o) { return o[0] === keep; })) select.value = keep;
+    }
+    /** What the two prize fields add up to – said before anything is started. */
+    function total() {
+      var h = Number($('gw-hammers').value) || 0;
+      var w = Math.max(1, Number($('gw-winners').value) || 1);
+      var plus = $('gw-plus').value === '' ? null : Number($('gw-plus').value);
+      var parts = [];
+      if (h > 0) parts.push('Każdy zwycięzca dostanie ' + coins(h) + ' 🔨 – razem najwyżej ' + coins(h * w) + '. Bot wypłaca je sam, raz na zwycięzcę, na konto Minecraft, które zwycięzca poda.');
+      if (plus !== null && plus >= 0) parts.push(plusText(plus) + ' – kod wyda asystent w tickecie „Odbierz nagrodę”.');
+      $('gw-total').textContent = parts.join(' ') || 'Puste pola: nagrodę wyda zespół w tickecie „Odbierz nagrodę”.';
+    }
+    /** One winner's line: who, and what happened to the prize. */
+    function winnerRow(g, w) {
+      var c = w.claim;
+      var cls = 'gw-winner';
+      var text;
+      if (w.out) { cls += ' gone'; text = 'wymieniony w ponownym losowaniu'; }
+      else if (c && c.status === 'granted') {
+        cls += ' paid';
+        var got = [c.hammers ? coins(c.hammers) + ' 🔨' : null, c.code ? 'kod Hammer+' : null].filter(Boolean).join(' + ') || 'nagrodę';
+        text = '✓ odebrano: ' + got + (c.nick ? ' → konto ' + c.nick : '') + ' · ' + when(c.at) + (c.route === 'button' ? ' · przyciskiem pod wynikami' : ' · w tickecie') + (c.rest ? ' · resztę wydaje zespół' : '');
+      } else if (c) { cls += ' waits'; text = 'zgłoszone zespołowi – do wydania ręcznie (' + when(c.at) + ')'; }
+      else if (Date.now() > w.deadline) { cls += ' waits'; text = 'nie odebrano w 48 godzin – o wydaniu decyduje zespół'; }
+      else text = 'czeka na odbiór – do ' + when(w.deadline);
+      return el('div', { class: cls }, [el('b', { text: w.name || 'ID ' + w.id }), el('span', { class: 'gw-state', text: text })]);
+    }
+    function draw(r) {
+      data = r;
+      var signature = JSON.stringify([r.channels, r.roles, r.standard]);
+      if (signature !== lists) {
+        lists = signature;
+        fill($('gw-channel'), r.channels.map(function (c) { return [c.id, '#' + c.name + (c.category ? ' (' + c.category + ')' : '')]; }), $('gw-channel').value || r.standard || '');
+        fill($('gw-role'), [['', 'każdy']].concat(r.roles.map(function (x) { return [x.id, 'tylko rola: ' + x.name]; })), $('gw-role').value);
+      }
+      $('gw-offline').hidden = r.connected;
+      $('gw-start').disabled = !r.connected;
+      // młotki are the owner's to give – and need the wallets (this very site) to be there
+      $('gw-hammers').disabled = !r.owner || !r.canHammers;
+      $('gw-hammers').max = String(r.maxHammers || 100000);
+      $('gw-owner').hidden = r.owner;
+      $('gw-invites').disabled = r.invites === false;
+      $('gw-ping').disabled = r.pingRole === false;
+      total();
+      var list = $('gw-list');
+      list.textContent = '';
+      r.giveaways.forEach(function (g) {
+        var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
+        var facts = [(g.ended ? 'zakończony ' : 'koniec ') + when(g.endsAt), g.channel ? '#' + g.channel : null, entriesText(g.entries), 'zwycięzców: ' + g.winnersCount,
+          g.hammers ? coins(g.hammers) + ' 🔨 dla każdego' : null, g.plusDays !== null ? plusText(g.plusDays) : null,
+          g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null].filter(Boolean);
+        var item = el('div', { class: 'item' }, [
+          el('div', { class: 'row' }, [el('span', { class: 'title grow', text: g.prize }), el('span', { class: 'pill ' + (g.ended ? '' : 'ok'), text: g.ended ? 'zakończony' : 'trwa' })]),
+          el('div', { class: 'body', text: facts.join(' · ') }),
+        ]);
+        if (g.ended && g.winners.length) item.appendChild(el('div', { class: 'body' }, g.winners.map(function (w) { return winnerRow(g, w); })));
+        else if (g.ended) item.appendChild(el('div', { class: 'body small soft', text: 'Bez ważnych zgłoszeń – nikt nie wygrał.' }));
+        var buttons = el('div', { class: 'row' });
+        if (!g.ended) {
+          buttons.appendChild(act('Zakończ teraz', '', function () {
+            confirmBox('Zakończyć giveaway teraz?', 'Bot od razu wylosuje zwycięzców w giveawayu „' + g.prize + '” (' + entriesText(g.entries) + ') i ogłosi wyniki na kanale.' + (g.hammers ? ' Każdy zwycięzca dostanie ' + coins(g.hammers) + '.' : ''), 'Zakończ').then(function (yes) {
+              if (yes) api('POST', 'giveaways/' + g.id + '/end', {}).then(draw).then(function (x) { toast(x.winners.length ? 'Giveaway zakończony – zwycięzców: ' + x.winners.length + '.' : 'Giveaway zakończony – bez ważnych zgłoszeń.'); }).catch(oops);
+            });
+          }));
+        } else if (!g.hammers || r.owner) {
+          // a reroll replaces every winner who has not claimed yet – so as many new people are drawn as there are of them
+          var open = g.winners.filter(function (w) { return !w.out && !w.claim; }).length;
+          var fresh = Math.max(1, open);
+          var freshText = fresh === 1 ? 'jedną nową osobę' : fresh + ' ' + (few(fresh) ? 'nowe osoby' : 'nowych osób');
+          buttons.appendChild(act('Losuj ponownie', '', function () {
+            confirmBox('Losować ponownie?', 'W giveawayu „' + g.prize + '” bot wylosuje ' + freshText + (open ? ' – na miejsce tych, którzy nie odebrali nagrody (tracą do niej prawo)' : '') + '. Kto już odebrał nagrodę, zachowuje ją.' + (g.hammers ? ' Każda nowa osoba też dostanie ' + coins(g.hammers) + '.' : ''), 'Losuj').then(function (yes) {
+              if (yes) api('POST', 'giveaways/' + g.id + '/reroll', { winners: fresh }).then(draw).then(function (x) { toast(x.winners.length ? 'Wylosowano: ' + x.winners.length + '.' : 'Nikogo nie udało się wylosować – nie ma już ważnych zgłoszeń.', !x.winners.length); }).catch(oops);
+            });
+          }));
+        }
+        if (g.url) buttons.appendChild(el('a', { class: 'small right', href: g.url, target: '_blank', rel: 'noopener', text: 'Karta na Discordzie' }));
+        item.appendChild(buttons);
+        list.appendChild(item);
+      });
+      if (!r.giveaways.length) list.appendChild(el('p', { class: 'empty', text: r.connected ? 'Nie było jeszcze żadnego giveawayu.' : 'Bot nie jest połączony z Discordem.' }));
+      return r;
+    }
+    function load() { return api('GET', 'giveaways').then(draw); }
+    // the tab's loader (the contests above) brings the giveaways along
+    var contestsLoader = loaders.konkursy;
+    loaders.konkursy = function () { return Promise.all([contestsLoader ? contestsLoader() : null, load()]); };
+    ['gw-hammers', 'gw-winners', 'gw-plus'].forEach(function (id) { $(id).addEventListener('input', total); });
+    $('gw-refresh').addEventListener('click', function () { load().then(function () { toast('Odświeżono.'); }).catch(oops); });
+    $('gw-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var error = $('gw-error');
+      error.hidden = true;
+      var number = function (id) { return $(id).value === '' ? null : Number($(id).value); };
+      var body = {
+        prize: $('gw-prize').value, hammers: $('gw-hammers').disabled ? null : number('gw-hammers'), plusDays: number('gw-plus'), duration: $('gw-duration').value, winners: number('gw-winners') || 1,
+        channel: $('gw-channel').value, requiredRole: $('gw-role').value, minInvites: number('gw-invites'), description: $('gw-description').value, ping: $('gw-ping').checked,
+      };
+      var go = function () {
+        return busy(event.target, api('POST', 'giveaways', body)).then(draw).then(function (r) {
+          toast('Giveaway „' + r.started.prize + '” wystartował – karta jest na Discordzie.');
+          ['gw-prize', 'gw-hammers', 'gw-plus', 'gw-description', 'gw-invites'].forEach(function (id) { $(id).value = ''; });
+          total();
+        }).catch(function (err) { error.textContent = err.message; error.hidden = false; });
+      };
+      // młotki are money: said once more before they are promised
+      if (body.hammers > 0) {
+        confirmBox('Giveaway z młotkami?', 'Każdy z ' + body.winners + ' zwycięzców dostanie ' + coins(body.hammers) + ' – razem najwyżej ' + coins(body.hammers * body.winners) + '. Bot wypłaci je sam, gdy zwycięzca poda nick Minecraft.', 'Zacznij').then(function (yes) { if (yes) go(); });
+      } else go();
+    });
+    total();
+  })();
+
   // ── Sklep: młotki – the launcher's currency (src/web/shop.js) ──
   (function () {
     if (!$('tab-sklep')) return;

@@ -11,7 +11,9 @@
  * from a picture is made in Panel admina → Kody, where the picture is uploaded), the „Powiadomienia” list by DM to every
  * member with a role (or stopping that send) and a card with the „Wybierz powiadomienia” button on a channel
  * (src/features/pingsdm.js – ctx.pings), and młotki for a player – the currency of the launcher's „Sklep”
- * (daj_mlotki → POST /api/admin/shop/grant; the prices and the packs are changed in Panel admina → Sklep).
+ * (daj_mlotki → POST /api/admin/shop/grant; the prices and the packs are changed in Panel admina → Sklep), and
+ * giveaways on Discord (giveaway_discord → POST /api/admin/giveaways…: start one – also with młotki for each winner,
+ * end it early, reroll; "lista" only reads – ctx.giveaways, the bot's panelGiveaways).
  * What it cannot: upload files (the installer is uploaded in Panel admina → Wersje launchera) or change code (that is
  * a task for Claude Code – przygotuj_zadanie).
  *
@@ -202,6 +204,27 @@ const TOOLS = [
       tekst: str('Własny opis nad przyciskiem (do 500 znaków) albo "" = domyślny'),
     }),
   },
+  {
+    name: 'giveaway_discord',
+    description:
+      `Giveawaye na Discordzie. operacja "lista": pokazuje trwające i ostatnie (uczestnicy, zwycięzcy, kto odebrał nagrodę) – bez karty. "start", "zakoncz" (przed czasem) i "losuj_ponownie": ${CARD} ` +
+      'Nagrodę bot może wydać sam: młotki 🔨 (waluta Sklepu w launcherze – tyle dla KAŻDEGO zwycięzcy, na konto Minecraft, które zwycięzca sam poda) i / albo Hammer+ na podaną liczbę dni. Inne nagrody (np. Nitro) wydaje zespół w tickecie.',
+    strict: true,
+    input_schema: object({
+      operacja: oneOf(['lista', 'start', 'zakoncz', 'losuj_ponownie'], 'lista, start, zakoncz albo losuj_ponownie'),
+      giveaway: str('Przy zakoncz / losuj_ponownie: ID albo nagroda giveawayu (z operacji lista); inaczej ""'),
+      nagroda: str('Przy start: co można wygrać, np. „1000 młotków”; "" = nazwa z młotków / Hammer+'),
+      mlotki: int('Przy start: ile młotków dostaje KAŻDY zwycięzca (0 = bez młotków, najwyżej 100000)'),
+      hammer_plus_dni: int('Przy start: Hammer+ na ile dni (0 = na zawsze, -1 = bez Hammer+)'),
+      czas: str('Przy start: jak długo, np. „30m”, „2h”, „1d”, „1w”, „1d12h”'),
+      zwyciezcy: int('Przy start: ilu zwycięzców (1–20); przy losuj_ponownie: ilu nowych (zwykle 1)'),
+      kanal: str('Przy start: nazwa albo ID kanału; "" = kanał z giveawayami'),
+      opis: str('Przy start: dodatkowy opis na karcie giveawayu (do 600 znaków) albo ""'),
+      wymagana_rola: str('Przy start: nazwa roli, którą trzeba mieć, żeby dołączyć, albo ""'),
+      min_zaproszen: int('Przy start: ile ważnych zaproszeń trzeba mieć (0 = bez wymogu)'),
+      ping: bool('Przy start: czy pingnąć rolę Giveawaye'),
+    }),
+  },
 ];
 const NAMES = new Set(TOOLS.map((t) => t.name));
 
@@ -305,6 +328,81 @@ function preparePingsPanel(input, ctx) {
   if (!found) return `Nie ma kanału „${oneLine(input.kanal, 60)}”, na którym bot może pisać. Kanały: ${channels.slice(0, 50).map((c) => c.name).join(', ')}. Zapytaj właściciela, o który chodzi.`;
   push(ctx, { type: 'pingspanel', channels: channels.slice(0, 100), fields: { channel: found.id, channelName: found.name, text: clip(input.tekst, 500) } });
   return READY(`Przycisk „Wybierz powiadomienia” na #${found.name}`);
+}
+
+// ───────────── Giveaways on Discord ─────────────
+const MAX_GIVEAWAY_HAMMERS = 100_000; // = giveaways.MAX_HAMMERS (a test keeps them equal)
+const plWhen = (ms) => new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms));
+/** "odebrał 500 młotków na konto Notch" – one winner's prize as "lista" tells it. */
+function claimLine(w, now = Date.now()) {
+  if (w.out) return 'wymieniony w ponownym losowaniu – nagrody nie odbierze';
+  const c = w.claim;
+  if (!c) return now > w.deadline ? 'nie odebrał w 48 godzin – o wydaniu decyduje zespół' : `jeszcze nie odebrał (czas do ${plWhen(w.deadline)})`;
+  if (c.status !== 'granted') return 'zgłoszone zespołowi – wyda ręcznie';
+  const got = [c.hammers ? `${c.hammers} młotków` : null, c.code ? `kod Hammer+${c.days === 0 ? ' na zawsze' : c.days ? ` na ${c.days} dni` : ''}` : null].filter(Boolean).join(' i ');
+  return `odebrał: ${got || 'nagrodę'} na konto Minecraft ${c.nick ?? '?'} (${plWhen(c.at)}${c.route === 'button' ? ', przyciskiem pod wynikami' : ', w tickecie'})${c.rest ? '; resztę nagrody wydaje zespół' : ''}`;
+}
+const giveawayRow = (g) => ({
+  id: g.id,
+  nagroda: g.prize,
+  stan: g.ended ? 'zakończony' : 'trwa',
+  koniec: plWhen(g.endsAt),
+  kanal: g.channel ? `#${g.channel}` : null,
+  uczestnicy: g.entries,
+  ilu_zwyciezcow: g.winnersCount,
+  ...(g.hammers && { mlotki_dla_kazdego: g.hammers }),
+  ...(g.plusDays !== null && { hammer_plus_dni: g.plusDays }),
+  ...(g.ended && { zwyciezcy: g.winners.map((w) => ({ kto: w.name ?? `ID ${w.id}`, nagroda: claimLine(w) })) }),
+});
+
+/** giveaway_discord → the list (for the model) or a card (async: the bot asks Discord for names). */
+async function prepareGiveaway(input, ctx) {
+  const api = ctx.giveaways;
+  const info = api ? await api.info() : null;
+  if (!info?.connected) return 'Bot nie jest połączony z Discordem – spróbuj za chwilę.';
+  const op = ['lista', 'start', 'zakoncz', 'losuj_ponownie'].includes(input.operacja) ? input.operacja : 'lista';
+  const known = info.giveaways.map((g) => `${g.id} – ${g.prize} (${g.ended ? 'zakończony' : 'trwa'})`).join('; ') || 'brak';
+  if (op === 'lista') {
+    return JSON.stringify({ giveawaye: info.giveaways.map(giveawayRow), mlotki_jako_nagroda: info.canHammers ? `tak – do ${MAX_GIVEAWAY_HAMMERS} dla każdego zwycięzcy` : 'nie – strona launchera (portfele) jest wyłączona' }).slice(0, 6000);
+  }
+  if (op === 'zakoncz' || op === 'losuj_ponownie') {
+    const reroll = op === 'losuj_ponownie';
+    const found = api.find(input.giveaway);
+    if (!found) return `Nie ma giveawayu „${oneLine(input.giveaway, 60)}”. Giveawaye: ${known}. Zapytaj właściciela, o który chodzi.`;
+    if (!reroll && found.ended) return `Giveaway „${found.prize}” już się zakończył – można w nim tylko losować ponownie.`;
+    if (reroll && !found.ended) return `Giveaway „${found.prize}” jeszcze trwa – najpierw trzeba go zakończyć.`;
+    const count = reroll ? Math.max(1, Math.min(20, Number.isInteger(input.zwyciezcy) ? input.zwyciezcy : 1)) : found.winnersCount;
+    push(ctx, { type: 'giveaway', op: reroll ? 'reroll' : 'end', fields: { id: found.id, prize: found.prize, entries: found.entries.length, winners: count, hammers: found.hammers ?? null } });
+    return READY(reroll ? `Ponowne losowanie: ${found.prize}` : `Zakończ giveaway: ${found.prize}`);
+  }
+  // start
+  const duration = oneLine(input.czas, 20).toLowerCase().replace(/\s+/g, '');
+  const durationMs = require('../lib/utils').parseDuration(duration);
+  if (!durationMs) return 'Nie wiem, jak długo ma trwać giveaway – podaj czas jak „30m”, „2h”, „1d”, „1w” albo „1d12h”. Zapytaj właściciela.';
+  if (durationMs < 60_000 || durationMs > 60 * 86_400_000) return 'Giveaway może trwać od 1 minuty do 60 dni.';
+  const hammers = Number.isInteger(input.mlotki) && input.mlotki > 0 ? input.mlotki : 0;
+  if (hammers > MAX_GIVEAWAY_HAMMERS) return `Młotki dla jednego zwycięzcy: najwyżej ${MAX_GIVEAWAY_HAMMERS}.`;
+  if (hammers && !info.canHammers) return 'Strona launchera jest wyłączona, a portfele z młotkami są przy niej – giveawayu z młotkami nie da się teraz zacząć. Powiedz to właścicielowi.';
+  const plusDays = Number.isInteger(input.hammer_plus_dni) && input.hammer_plus_dni >= 0 ? input.hammer_plus_dni : null;
+  if (plusDays !== null && plusDays > 3650) return 'Hammer+ w giveawayu: od 0 (na zawsze) do 3650 dni.';
+  const prize = oneLine(input.nagroda, 120);
+  if (!prize && !hammers && plusDays === null) return 'Nie wiem, co jest nagrodą – zapytaj właściciela (np. ile młotków albo Hammer+ na ile dni).';
+  const winners = Math.max(1, Math.min(20, Number.isInteger(input.zwyciezcy) && input.zwyciezcy > 0 ? input.zwyciezcy : 1));
+  const wantedChannel = oneLine(input.kanal, 100);
+  const channel = wantedChannel ? api.findChannel(wantedChannel) : info.channels.find((c) => c.id === info.standard) ?? null;
+  if (wantedChannel && !channel) return `Nie ma kanału „${wantedChannel}”, na którym bot może pisać. Kanały: ${info.channels.slice(0, 50).map((c) => c.name).join(', ')}. Zapytaj właściciela, o który chodzi.`;
+  if (!channel) return 'Na serwerze nie ma kanału z giveawayami – podaj kanał, na którym ma się pojawić.';
+  const wantedRole = oneLine(input.wymagana_rola, 100);
+  const role = wantedRole ? api.findRole(wantedRole) : null;
+  if (wantedRole && !role) return `Nie ma roli „${wantedRole}”. Zapytaj właściciela, o którą chodzi.`;
+  const minInvites = Number.isInteger(input.min_zaproszen) && input.min_zaproszen > 0 ? Math.min(100, input.min_zaproszen) : 0;
+  if (minInvites && info.invites === false) return 'Śledzenie zaproszeń jest wyłączone – giveaway nie może wymagać zaproszeń.';
+  push(ctx, {
+    type: 'giveaway', op: 'start', channels: info.channels.slice(0, 100), roles: info.roles.slice(0, 100), maxHammers: MAX_GIVEAWAY_HAMMERS, canHammers: Boolean(info.canHammers),
+    fields: { prize, hammers, plusDays, duration, winners, channel: channel.id, channelName: channel.name, description: clip(input.opis, 600), requiredRole: role?.id ?? '', requiredRoleName: role?.name ?? '', minInvites, ping: input.ping !== false },
+  });
+  const said = [hammers ? `${hammers} młotków dla każdego z ${winners} zwycięzców (razem do ${hammers * winners})` : null, plusDays !== null ? `Hammer+ ${plusDays ? `${plusDays} dni` : 'na zawsze'}` : null].filter(Boolean).join(' i ');
+  return READY(`Giveaway na #${channel.name}${said ? ` – ${said}` : ''}`);
 }
 
 function findPlan(wanted) {
@@ -525,6 +623,9 @@ function prepare(name, input, ctx) {
 
     case 'panel_powiadomien':
       return preparePingsPanel(input, ctx);
+
+    case 'giveaway_discord':
+      return prepareGiveaway(input, ctx);
 
     default:
       return null;

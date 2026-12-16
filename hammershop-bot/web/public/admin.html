@@ -543,6 +543,42 @@
           <div class="list" id="contest-list"></div>
         </div>
       </div>
+      <!-- Giveawaye na Discordzie: start (also with młotki for each winner), end early, reroll – what /giveaway does (src/features/giveaways.js) -->
+      <div class="grid-2 wide-left gw-block" id="giveaways">
+        <form class="card fields" id="gw-form" novalidate>
+          <div><h2>Giveaway na Discordzie</h2><p class="muted small">Bot wrzuca kartę z przyciskiem „Dołącz” na kanał i sam losuje zwycięzców, gdy skończy się czas – tak jak komenda <span class="mono">/giveaway start</span>. Nagrodę może też wydać sam: <strong>młotki 🔨</strong> trafiają do portfela konta Minecraft, które zwycięzca poda (przycisk „Odbierz młotki” pod wynikami albo ticket „Odbierz nagrodę”), a Hammer+ jako kod w tickecie. Inne nagrody wydaje zespół.</p></div>
+          <label>Nagroda – co można wygrać<input type="text" id="gw-prize" maxlength="120" placeholder="np. 1000 młotków do Sklepu (puste = nazwa z pól niżej)" autocomplete="off"></label>
+          <fieldset><legend>Co bot wyda sam (oba pola są opcjonalne)</legend>
+            <div class="fields two">
+              <label>🔨 Młotki dla każdego zwycięzcy<input type="number" id="gw-hammers" min="0" max="100000" step="1" inputmode="numeric" placeholder="bez młotków"></label>
+              <label>Hammer+ – na ile dni (0 = na zawsze)<input type="number" id="gw-plus" min="0" max="3650" step="1" inputmode="numeric" placeholder="bez Hammer+"></label>
+            </div>
+            <p class="muted small" id="gw-total"></p>
+          </fieldset>
+          <div class="fields two">
+            <label>Jak długo<input type="text" id="gw-duration" maxlength="20" value="1d" placeholder="np. 30m, 2h, 1d, 1d12h" autocomplete="off" spellcheck="false"></label>
+            <label>Ilu zwycięzców<input type="number" id="gw-winners" min="1" max="20" step="1" value="1" inputmode="numeric"></label>
+          </div>
+          <div class="fields two">
+            <label>Kanał<select id="gw-channel"></select></label>
+            <label>Kto może dołączyć<select id="gw-role"></select></label>
+          </div>
+          <div class="fields two">
+            <label>Min. ważnych zaproszeń<input type="number" id="gw-invites" min="0" max="100" step="1" inputmode="numeric" placeholder="bez wymogu"></label>
+            <label class="check gw-ping"><input type="checkbox" id="gw-ping" checked> Pingnij rolę Giveawaye</label>
+          </div>
+          <label>Opis na karcie (opcjonalnie)<textarea id="gw-description" maxlength="600" rows="2" placeholder="Zasady, sponsor, co jeszcze warto wiedzieć."></textarea></label>
+          <p class="notice warn small" id="gw-owner" hidden>Młotki to waluta Sklepu – giveaway z młotkami (i ponowne losowanie w nim) może zrobić tylko właściciel. Bez młotków zaczniesz giveaway normalnie.</p>
+          <p class="notice warn small" id="gw-offline" hidden>Bot nie jest teraz połączony z Discordem – giveawaye wrócą, gdy się połączy.</p>
+          <p class="notice bad small" id="gw-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="gw-start">Zacznij giveaway</button></div>
+        </form>
+        <div class="card stack">
+          <div class="row"><h2>Giveawaye</h2><button class="btn small right" type="button" id="gw-refresh">Odśwież</button></div>
+          <p class="muted small">Trwające i ostatnio zakończone – ile osób się zgłosiło, kto wygrał i kto już odebrał nagrodę.</p>
+          <div class="list" id="gw-list"></div>
+        </div>
+      </div>
     </section>
     <!-- Sklep: młotki – the launcher's currency (src/web/shop.js): the packs, the prices, the daily gift, „Daj młotki” -->
     <section class="tab" id="tab-sklep" role="tabpanel" hidden>

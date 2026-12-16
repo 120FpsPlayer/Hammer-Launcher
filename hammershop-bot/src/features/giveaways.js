@@ -296,6 +296,71 @@ function find(guildId, query) {
   return list.find((g) => g.id === q || g.messageId === q) ?? list.find((g) => g.prize.toLowerCase() === q.toLowerCase()) ?? null;
 }
 
+/**
+ * The giveaway to end or reroll, checked for what is asked of it – /giveaway, the admin panel and Hammer AI share it.
+ * hint: what a missing one adds (the slash command points to its suggestion list).
+ */
+function pick(guildId, query, { reroll = false, hint = '' } = {}) {
+  const gw = find(guildId, query);
+  if (!gw) throw new UserError(`Nie ma takiego giveawayu.${hint ? ` ${hint}` : ''}`);
+  if (!reroll && gw.ended) throw new UserError(`Ten giveaway już się zakończył – użyj \`${slash('giveaway reroll')}\`, żeby wylosować nowego zwycięzcę.`);
+  if (reroll && !gw.ended) throw new UserError('Ten giveaway wciąż trwa – najpierw go zakończ.');
+  return gw;
+}
+
+/** "Hammer+ 30 dni + 500 młotków" – the prize's name when nobody typed one (the panel, Hammer AI). */
+function prizeName({ hammers = null, plusDays = null } = {}) {
+  const parts = [];
+  if (Number.isInteger(plusDays) && plusDays >= 0) parts.push(plusDays === 0 ? 'Hammer+ na zawsze' : `Hammer+ ${plusDays} ${plural(plusDays, 'dzień', 'dni', 'dni')}`);
+  if (hammers) parts.push(hammersText(hammers));
+  return parts.join(' + ');
+}
+
+/** Names for the panel: who is on the server by their server name, who left by their Discord name – else nothing. */
+async function namesOf(guild, ids) {
+  const missing = ids.filter((id) => !guild.members.cache.get(id)).slice(0, 30);
+  await Promise.all(missing.map((id) => guild.members.fetch(id).catch(() => null)));
+  return new Map(ids.map((id) => [id, guild.members.cache.get(id)?.displayName ?? guild.members.cache.get(id)?.user?.username ?? guild.client?.users?.cache?.get?.(id)?.username ?? null]));
+}
+
+/**
+ * The running giveaways and the newest ended ones, as the admin panel and Hammer AI show them: entries, winners (who
+ * was rerolled out, who claimed what) and where the card is.
+ */
+async function overview(guild, { limit = 12 } = {}) {
+  const prizes = require('./ai/prizes');
+  const list = all(guild.id).sort((a, b) => b.createdAt - a.createdAt);
+  const shown = [...list.filter((g) => !g.ended).sort((a, b) => a.endsAt - b.endsAt), ...list.filter((g) => g.ended).sort((a, b) => b.endsAt - a.endsAt).slice(0, limit)];
+  const names = await namesOf(guild, [...new Set(shown.flatMap((g) => g.winners))]);
+  return shown.map((gw) => ({
+    id: gw.id,
+    prize: gw.prize,
+    description: gw.description ?? null,
+    ended: Boolean(gw.ended),
+    endsAt: gw.endsAt,
+    createdAt: gw.createdAt,
+    channelId: gw.channelId,
+    channel: guild.channels.cache.get(gw.channelId)?.name ?? null,
+    url: gw.messageId ? `https://discord.com/channels/${guild.id}/${gw.channelId}/${gw.messageId}` : null,
+    entries: gw.entries.length,
+    winnersCount: gw.winnersCount,
+    hammers: hammersOf(gw) || null,
+    plusDays: Number.isInteger(gw.plusDays) ? gw.plusDays : null,
+    requiredRole: gw.requiredRoleId ? (guild.roles.cache.get(gw.requiredRoleId)?.name ?? 'usunięta rola') : null,
+    minInvites: gw.minInvites ?? null,
+    winners: gw.winners.map((id) => {
+      const claim = gw.claims?.[id] ?? null;
+      return {
+        id,
+        name: names.get(id) ?? null,
+        out: prizes.winnerState(gw, id) === 'rerolled',
+        deadline: prizes.claimDeadline(gw, id),
+        claim: claim && { status: claim.status, at: claim.at, hammers: claim.hammers ?? null, nick: claim.nick ?? null, days: claim.days ?? null, code: Boolean(claim.codeId), rest: claim.rest ?? null, reason: claim.reason ?? null, route: claim.route ?? 'ticket' },
+      };
+    }),
+  }));
+}
+
 function autocomplete(interaction, { active = null } = {}) {
   const q = interaction.options.getFocused().toLowerCase();
   const list = all(interaction.guild.id)
@@ -306,4 +371,4 @@ function autocomplete(interaction, { active = null } = {}) {
   return interaction.respond(list.map((g) => ({ name: truncate(`${g.ended ? '✅' : '🎉'} ${g.prize} · ${count(g.entries.length, 'uczestnik', 'uczestników', 'uczestników')}`, 100), value: g.id })));
 }
 
-module.exports = { all, card, start, end, toggleEntry, tick, find, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, numberPl, MAX_HAMMERS };
+module.exports = { all, card, start, end, toggleEntry, tick, find, pick, prizeName, overview, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, numberPl, MAX_HAMMERS };

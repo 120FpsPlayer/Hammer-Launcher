@@ -36,6 +36,7 @@ const AREAS = [
   [/^⭐/, 'featured'],
   [/^🖼️|^📊|^⛔|^✅/, 'community'],
   [/^🏆/, 'contests'],
+  [/^🎉/, 'contests'], // a Discord giveaway started, ended or rerolled from the panel – the same tab
   [/^🧹/, 'stats'],
   [/^😀|^🧩/, 'discord'],
   [/^🛒|^💳|^⚠️ \*\*Płatność/, 'orders'],

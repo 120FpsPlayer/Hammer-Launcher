@@ -629,3 +629,13 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 @media (max-width: 640px) {
   #shop-packs .plan-row { grid-template-columns: 1fr 1fr; }
 }
+
+/* Konkursy → „Giveawaye na Discordzie” (the second block of the tab) */
+.gw-block { margin-top: 16px; }
+.gw-block .gw-ping { align-self: end; padding-bottom: 10px; }
+.gw-winner { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 13px; }
+.gw-winner b { font-weight: 600; color: var(--text, inherit); overflow-wrap: anywhere; }
+.gw-winner .gw-state { color: var(--soft); overflow-wrap: anywhere; }
+.gw-winner.paid .gw-state { color: var(--ok, #7ddc9a); }
+.gw-winner.waits .gw-state { color: var(--warn, #f0b35a); }
+.gw-winner.gone b { text-decoration: line-through; color: var(--muted); }

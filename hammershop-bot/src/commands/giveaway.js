@@ -95,10 +95,8 @@ module.exports = {
     }
 
     if (sub === 'end' || sub === 'reroll') {
-      const gw = giveaways.find(guild.id, o.getString('giveaway'));
-      if (!gw) return replyError(interaction, 'Nie ma takiego giveawayu. Wybierz jeden z listy podpowiedzi.');
-      if (sub === 'end' && gw.ended) return replyError(interaction, `Ten giveaway już się zakończył – użyj \`${slash('giveaway reroll')}\`, żeby wylosować nowego zwycięzcę.`);
-      if (sub === 'reroll' && !gw.ended) return replyError(interaction, 'Ten giveaway wciąż trwa – najpierw go zakończ.');
+      // (a giveaway that is not there, one that already ended, one that still runs – the same sentences as in the panel)
+      const gw = giveaways.pick(guild.id, o.getString('giveaway'), { reroll: sub === 'reroll', hint: 'Wybierz jeden z listy podpowiedzi.' });
       // A reroll gives the młotki to one more person (who claimed keeps theirs) – the owner's call, like starting it.
       if (sub === 'reroll' && giveaways.hammersOf(gw) && !isOwner(interaction.member)) return replyError(interaction, 'W tym giveawayu nagrodą są młotki – ponowne losowanie może zrobić tylko właściciel serwera.');
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });

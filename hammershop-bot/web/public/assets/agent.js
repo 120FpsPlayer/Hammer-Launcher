@@ -353,7 +353,7 @@
         }),
     );
   }
-  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', hammers: '🔨 Młotki dla gracza', promo: '🏷️ Kod z rabatem', codeitem: '🎁 Przedmiot na kod', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”' };
+  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', hammers: '🔨 Młotki dla gracza', promo: '🏷️ Kod z rabatem', codeitem: '🎁 Przedmiot na kod', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”', giveaway: '🎉 Giveaway na Discordzie' };
   const people = (n) => (Number(n) === 1 ? 'osoby' : 'osób'); // „do 1 osoby”, „do 5 osób”
   const ANN_KIND_LABEL = { ogloszenie: 'Ogłoszenie', aktualizacja: 'Aktualizacja', wydarzenie: 'Wydarzenie', wazne: 'Ważne' };
   const LEVEL_LABEL = { info: 'Informacja', warning: 'Ostrzeżenie', critical: 'Ważne' };
@@ -679,6 +679,78 @@
         body: [el('div', { class: 'pf-grid' }, [field('Kanał', channel)]), field('Opis nad przyciskiem (opcjonalnie)', intro), el('p', { class: 'small muted', text: 'Każdy klika „Wybierz powiadomienia” i zaznacza na swojej prywatnej liście, o czym chce dostawać pingi – to, co już ma, jest zaznaczone.' })],
         summary: () => 'Wrzucić kartę z przyciskiem „Wybierz powiadomienia” na ' + names[channel.value] + '?',
         run: () => adminApi('POST', 'pings/panel', { channel: channel.value, text: intro.value }).then((r) => ({ note: 'Przycisk „Wybierz powiadomienia” jest na #' + r.channelName })),
+      };
+    }
+    // A giveaway on Discord (giveaway_discord): end it early, reroll, or start one – also with młotki for each winner.
+    if (a.type === 'giveaway') {
+      const pl = (n) => Number(n).toLocaleString('pl-PL');
+      if (a.op === 'end') {
+        return {
+          body: [el('p', { class: 'small', text: 'Giveaway „' + f.prize + '” skończy się teraz: bot wylosuje ' + (f.winners === 1 ? 'zwycięzcę' : 'zwycięzców (' + f.winners + ')') + ' spośród ' + f.entries + ' zgłoszeń i ogłosi wyniki na kanale.' + (f.hammers ? ' Każdy zwycięzca dostanie ' + pl(f.hammers) + ' 🔨.' : '') })],
+          summary: () => 'Zakończyć giveaway „' + f.prize + '” teraz?',
+          run: () => adminApi('POST', 'giveaways/' + encodeURIComponent(f.id) + '/end', {}).then((r) => ({ note: 'Giveaway „' + f.prize + '” zakończony – ' + (r.winners.length ? 'zwycięzców: ' + r.winners.length : 'bez ważnych zgłoszeń') })),
+        };
+      }
+      if (a.op === 'reroll') {
+        const count = input('number', f.winners, { min: '1', max: '20', step: '1' });
+        return {
+          body: [
+            el('p', { class: 'small', text: 'Bot wylosuje nową osobę w giveawayu „' + f.prize + '”. Kto już odebrał nagrodę, zachowuje ją; kto nie odebrał – traci prawo do niej.' + (f.hammers ? ' Nowy zwycięzca też dostanie ' + pl(f.hammers) + ' 🔨.' : '') }),
+            el('div', { class: 'pf-grid' }, [field('Ilu nowych zwycięzców', count)]),
+          ],
+          summary: () => 'Wylosować ponownie w giveawayu „' + f.prize + '”?',
+          run: () => adminApi('POST', 'giveaways/' + encodeURIComponent(f.id) + '/reroll', { winners: Number(count.value) || 1 }).then((r) => ({ note: 'Ponowne losowanie w „' + f.prize + '” – ' + (r.winners.length ? 'nowych zwycięzców: ' + r.winners.length : 'nikogo nie udało się wylosować') })),
+        };
+      }
+      const chans = {};
+      (a.channels || []).forEach((c) => {
+        chans[c.id] = '#' + c.name + (c.category ? ' (' + c.category + ')' : '');
+      });
+      if (!chans[f.channel]) chans[f.channel] = '#' + f.channelName;
+      const roleNames = { '': 'każdy może dołączyć' };
+      (a.roles || []).forEach((r) => {
+        roleNames[r.id] = r.name;
+      });
+      if (f.requiredRole && !roleNames[f.requiredRole]) roleNames[f.requiredRole] = f.requiredRoleName;
+      const prize = input('text', f.prize, { maxlength: '120', placeholder: 'puste = nazwa z młotków / Hammer+' });
+      const hammers = input('number', f.hammers || '', { min: '0', max: String(a.maxHammers || 100000), step: '1', placeholder: 'bez młotków' });
+      const plus = input('number', f.plusDays === null || f.plusDays === undefined ? '' : f.plusDays, { min: '0', max: '3650', step: '1', placeholder: 'bez Hammer+' });
+      const duration = input('text', f.duration, { maxlength: '20', placeholder: 'np. 2h, 1d, 1d12h', autocomplete: 'off', spellcheck: 'false' });
+      const winners = input('number', f.winners, { min: '1', max: '20', step: '1' });
+      const channel = select(chans, f.channel);
+      const role = select(roleNames, f.requiredRole || '');
+      const invites = input('number', f.minInvites || '', { min: '0', max: '100', step: '1', placeholder: 'bez wymogu' });
+      const text = input('textarea', f.description, { maxlength: '600', rows: '2', placeholder: 'opcjonalnie' });
+      const ping = checkbox('Pingnij rolę Giveawaye', f.ping);
+      const total = el('p', { class: 'small muted' });
+      const sum = () => {
+        const h = Number(hammers.value) || 0;
+        const w = Number(winners.value) || 1;
+        total.textContent = h ? 'Każdy zwycięzca dostanie ' + pl(h) + ' 🔨 na konto Minecraft, które sam poda – razem najwyżej ' + pl(h * w) + ' 🔨. Bot wypłaca je sam, raz na zwycięzcę.' : 'Bez młotków: Hammer+ bot wyda sam (kod), inne nagrody wydaje zespół w tickecie.';
+      };
+      hammers.addEventListener('input', sum);
+      winners.addEventListener('input', sum);
+      sum();
+      const body = () => ({
+        prize: prize.value.trim(), hammers: hammers.value === '' ? null : Number(hammers.value), plusDays: plus.value === '' ? null : Number(plus.value), duration: duration.value.trim(), winners: Number(winners.value) || 1,
+        channel: channel.value, requiredRole: role.value, minInvites: invites.value === '' ? null : Number(invites.value), description: text.value, ping: ping.box.checked,
+      });
+      return {
+        body: [
+          field('Nagroda (co można wygrać)', prize),
+          el('div', { class: 'pf-grid' }, [field('🔨 Młotki dla każdego zwycięzcy', hammers), field('Hammer+ na ile dni (0 = na zawsze)', plus)]),
+          el('div', { class: 'pf-grid' }, [field('Jak długo', duration), field('Ilu zwycięzców', winners)]),
+          el('div', { class: 'pf-grid' }, [field('Kanał', channel), field('Wymagana rola', role)]),
+          el('div', { class: 'pf-grid' }, [field('Min. zaproszeń', invites)]),
+          field('Opis na karcie giveawayu', text),
+          ping.row,
+          total,
+        ],
+        summary: () => {
+          const b = body();
+          return 'Zacząć giveaway na ' + chans[channel.value] + (b.hammers ? ' – ' + pl(b.hammers) + ' młotków dla każdego z ' + b.winners + ' zwycięzców (razem do ' + pl(b.hammers * b.winners) + ')' : '') + '?';
+        },
+        run: () => adminApi('POST', 'giveaways', body()).then((r) => ({ note: 'Giveaway „' + r.started.prize + '” wystartował' + (r.started.url ? ' – ' + r.started.url : '') })),
       };
     }
     if (a.type === 'codeitem') {
