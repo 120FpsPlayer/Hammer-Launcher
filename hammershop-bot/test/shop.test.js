@@ -28,6 +28,7 @@ const codes = require('../src/web/codes');
 const shop = require('../src/web/shop');
 const plusset = require('../src/web/plusset');
 const agentActions = require('../src/web/agentactions');
+const agentMore = require('../src/web/agentmore');
 const { createWebServer } = require('../src/web/server');
 
 const person = (id, name) => ({ id, username: name.toLowerCase(), global_name: name, avatar: null });
@@ -425,6 +426,27 @@ test('the panel: packs, prices, the gift and „Daj młotki” – the owner onl
   assert.equal(entry(back, 'hat/santa').was ?? entry(back, 'hat/santa').price, 350);
   assert.ok(logs.some((l) => /Paczki młotków: 500 🔨 – 5,00 zł/.test(l)) && logs.some((l) => /25 🔨 dziennie z Hammer\+/.test(l)));
 
+  // „Okazja dnia”: the owner picks the thing – until changed or only for today; a thing not on sale is refused
+  const settings = (body) => call('PUT', '/api/admin/shop/settings', { who: OWNER, body });
+  refused(await settings({ dealPick: { key: 'pet/wolf' } }), 400, /Nie ma takiej rzeczy/);
+  refused(await settings({ items: { 'hat/santa': 0 }, dealPick: { key: 'hat/santa' } }), 400, /nie jest w sprzedaży/);
+  refused(await call('PUT', '/api/admin/shop/settings', { who: ADMIN, body: { dealPick: { key: 'pet/bee' } } }), 403, /.+/);
+  const picked = ok(await settings({ deal: 30, dealPick: { key: 'wings/phoenix', today: false } }));
+  assert.deepEqual([picked.dealPick.key, picked.dealPick.today, picked.dealPick.holds, picked.today.key, picked.today.picked], ['wings/phoenix', false, true, 'wings/phoenix', true]);
+  assert.equal(ok(await shopOf('Steve')).shop.deal.key, 'wings/phoenix', 'the launcher gets the picked deal');
+  assert.equal(shop.dealOf(Date.now() + 864e5).key, 'wings/phoenix', 'until changed: tomorrow too');
+  assert.ok(logs.some((l) => /okazja dnia: .+ \(aż do zmiany\)/.test(l)));
+  const onlyToday = ok(await settings({ dealPick: { key: 'pet/bee', today: true } }));
+  assert.deepEqual([onlyToday.today.key, onlyToday.dealPick.today], ['pet/bee', true]);
+  assert.equal(shop.dealOf(Date.now() + 2 * 864e5).picked, false, 'only today: another day has its random thing');
+  // a picked thing taken off the shelf later: the day falls back to a random thing
+  ok(await settings({ dealPick: { key: 'pet/bee', today: false } }));
+  ok(await settings({ items: { 'pet/bee': 0 } }));
+  assert.equal(shop.dealOf().picked, false);
+  const random = ok(await settings({ items: { 'pet/bee': null }, dealPick: { key: null } }));
+  assert.deepEqual([random.dealPick, random.today.picked], [null, false]);
+  assert.ok(logs.some((l) => /okazja dnia: losowa rzecz/.test(l)));
+
   // „Daj młotki”: by nick (Mojang says which account), a minus takes – never below zero
   refused(await call('POST', '/api/admin/shop/grant', { who: OWNER, body: { nick: 'Steve', amount: 0 } }), 400, /Ile młotków/);
   refused(await call('POST', '/api/admin/shop/grant', { who: OWNER, body: { nick: 'NieMaTakiego', amount: 5 } }), 400, /./);
@@ -449,7 +471,24 @@ test('Hammer AI: młotki for a player as a card, the shop in the panel state', (
   const state = agentActions.panelState(ctx).sklep;
   assert.deepEqual(state.paczki_mlotkow.map((p) => [p.mlotki, p.cena]), [[1000, 10], [2500, 22], [5000, 40]]);
   assert.equal(state.mlotki_dziennie_z_hammer_plus, 10);
-  assert.equal(state.ceny['Skrzydła'], 700);
+  assert.equal(state.ceny_standardowe['Skrzydła'], 700);
+  assert.match(state.ceny_rzeczy, /dzial_panelu "sklep"/, 'stan_panelu stays short – the whole price list is one area away');
+  assert.equal(typeof state.okazja_dnia.wybrana_recznie, 'boolean');
+  // own prices are listed in the short state, a thing without one is not
+  shop.setSettings({ items: { 'pet/bee': 950, 'hat/santa': 0 } });
+  const name = (key) => shop.adminJson('pln').things.find((t) => t.key === key).name;
+  const own = agentActions.panelState(ctx).sklep.ceny_wlasne;
+  assert.deepEqual([own[name('pet/bee')], own[name('hat/santa')], name('wings/angel') in own], [950, 0, false]);
+  // dzial_panelu "sklep": every thing with its price, whole JSON within the answer's limit
+  const area = agentMore.prepare('dzial_panelu', { dzial: 'sklep' }, ctx);
+  assert.ok(area.length <= agentMore.LIMIT, `${area.length}`);
+  const lines = JSON.parse(area).sklep.ceny_rzeczy;
+  assert.equal(lines.length, shop.adminJson('pln').things.length, 'every thing, none cut off');
+  assert.ok(lines.includes(`${name('pet/bee')} = 950`));
+  assert.ok(lines.includes(`${name('hat/santa')} = 0 (nie w sprzedaży)`));
+  assert.ok(lines.every((l) => / = \d+/.test(l)));
+  shop.setSettings({ items: { 'pet/bee': null, 'hat/santa': null } });
+  assert.equal(agentActions.panelState(ctx).sklep.ceny_wlasne, 'brak – każda rzecz kosztuje cenę standardową swojego rodzaju');
 });
 
 test('Hammer AI: a creator code with młotki for the creator and packs as a card', () => {

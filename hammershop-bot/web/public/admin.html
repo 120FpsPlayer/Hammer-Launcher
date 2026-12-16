@@ -730,22 +730,31 @@
           <div class="row"><button class="btn primary" type="button" id="shop-packs-go">Paczki młotków ustawisz w zakładce Hammer+</button></div>
         </div>
         <form class="card fields" id="shop-gift-form">
-          <div><h2>Hammer+ w Sklepie, prezent i okazja dnia</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze i płaci mniej za każdą rzecz z katalogu (poza przedmiotami z „Kodów”, które mają własną cenę). Okazja dnia: jedna rzecz ze sklepu jest co dzień tańsza – dla wszystkich ta sama; z Hammer+ obie zniżki się łączą.</p></div>
+          <div><h2>Hammer+ w Sklepie, prezent i okazja dnia</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze i płaci mniej za każdą rzecz z katalogu (poza przedmiotami z „Kodów”, które mają własną cenę). Okazja dnia: jedna rzecz ze sklepu jest tańsza – dla wszystkich ta sama; sam ją wybierasz albo zostawiasz „Losowa” (co dzień inna). Z Hammer+ obie zniżki się łączą.</p></div>
           <div class="fields three">
             <label>Młotki dziennie z Hammer+<input type="number" id="shop-daily" min="0" max="1000" step="1" required><span class="hint">0 = wyłączone</span></label>
             <label>Zniżka z Hammer+ w %<input type="number" id="shop-plus-percent" min="0" max="90" step="1" required><span class="hint" id="shop-plus-percent-hint">0 = bez zniżki</span></label>
             <label>Okazja dnia – zniżka w %<input type="number" id="shop-deal" min="0" max="90" step="1" required><span class="hint">0 = bez okazji dnia</span></label>
+          </div>
+          <div class="fields two shop-deal-pick">
+            <label>Rzecz w okazji dnia<select id="shop-deal-pick"></select><span class="hint">„Losowa” – co dzień inna rzecz, sama</span></label>
+            <label>Na ile<select id="shop-deal-for"><option value="always">Aż zmienię</option><option value="today">Tylko dziś (jutro znowu losowa)</option></select><span class="hint">Liczy się polski dzień – od północy</span></label>
           </div>
           <p class="muted small" id="shop-today"></p>
           <div class="row"><button class="btn primary" type="submit">Zapisz</button></div>
         </form>
       </div>
       <form class="card fields" id="shop-prices-form">
-        <div><h2>Ceny w sklepie (młotki) i zestaw Hammer+</h2><p class="muted small">Cena jednej rzeczy danego rodzaju – na zawsze, także bez Hammer+. Pojedynczą rzecz możesz wycenić osobno niżej (0 = nie sprzedawaj jej, puste = cena rodzaju). Przełącznik „W Hammer+” przy rzeczy: gracz z aktywnym Hammer+ ma ją za darmo, dopóki Hammer+ działa – bez niego jest w Sklepie. Domyślnie w Hammer+ są 4 nieruchome peleryny i pierwsze 4 rzeczy każdego rodzaju (także 4 z każdej skórki przedmiotu).</p></div>
-        <div class="fields three" id="shop-kinds"></div>
+        <div><h2>Cennik rzeczy (młotki) i zestaw Hammer+</h2><p class="muted small">Każda rzecz ma swoją cenę – kupiona jest na zawsze, także bez Hammer+. Wpisz cenę przy rzeczy; <b>puste pole</b> = cena standardowa (szara liczba w polu), <b>0</b> = nie sprzedawaj. Przełącznik „W Hammer+”: gracz z aktywnym Hammer+ ma tę rzecz za darmo, dopóki Hammer+ działa – bez niego jest w Sklepie. Domyślnie w Hammer+ są 4 nieruchome peleryny i pierwsze 4 rzeczy każdego rodzaju (także 4 z każdej skórki przedmiotu).</p></div>
         <p class="shop-plus-sum small" id="shop-plus-sum"></p>
-        <details class="shop-things"><summary>Pojedyncze rzeczy: własna cena i „W Hammer+”<span class="muted small" id="shop-things-count"></span></summary><div class="row shop-things-tools"><button class="btn small" type="button" id="shop-plus-default">Przywróć domyślny zestaw Hammer+</button><span class="muted small">Zmiana działa po „Zapisz ceny”.</span></div><div class="shop-things-grid" id="shop-things"></div></details>
-        <div class="row"><button class="btn primary" type="submit">Zapisz ceny</button><span class="muted small" id="shop-prices-note"></span></div>
+        <div class="row shop-things-tools">
+          <input type="search" id="shop-things-find" placeholder="Szukaj rzeczy…" aria-label="Szukaj rzeczy" autocomplete="off" spellcheck="false">
+          <select id="shop-things-kind" aria-label="Rodzaj rzeczy"></select>
+          <button class="btn small" type="button" id="shop-plus-default">Przywróć domyślny zestaw Hammer+</button>
+          <span class="muted small" id="shop-things-count"></span>
+        </div>
+        <div class="shop-things" id="shop-things"></div>
+        <div class="row"><button class="btn primary" type="submit">Zapisz ceny</button><span class="muted small" id="shop-prices-note">Zmiany działają po „Zapisz ceny”.</span></div>
       </form>
       <div class="grid-2">
         <form class="card fields" id="shop-grant-form">

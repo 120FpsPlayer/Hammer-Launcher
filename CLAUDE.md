@@ -172,7 +172,17 @@ AI panel („Jarvis”) begins with nothing else.
     so Hammer+ stays the best deal. Packs by card through Stripe: 1000 = 10 zł, 2500 = 22 zł, 5000 = 40 zł
     (`POST /api/launcher/shop/checkout`, the page `/mlotki`, an order of the kind `hammers`). An active Hammer+ claims
     **10 🔨 once a Polish day**; „Okazja dnia” makes one thing 30 % cheaper each day. Prices, packs, the gift and the
-    deal are the owner's to change in /admin → „Sklep” or with Hammer AI, which can also give młotki. What an account
+    deal are the owner's to change in /admin → „Sklep” (Hammer AI reads them in `stan_panelu` → `sklep` and can give
+    młotki). **The owner picks the deal** (16 December: „zrób że można wybrać te okazję dnia”): „Rzecz w okazji dnia”
+    = „Losowa” (a new thing every day, by a hash of the day) or one thing on sale, „Na ile” = „Aż zmienię” or „Tylko
+    dziś” (the next Polish day is random again) – `dealPick { key|null, today }` → `dealKey` / `dealDay` in
+    `shop.setSettings`, `pickedDeal`; a pick whose price later becomes 0 falls back to random. **No price list per
+    kind in the panel any more** (the owner: „każda rzecz będzie miała różną cenę … ja ciebie będę się pytał
+    później”): „Cennik rzeczy” lists every thing grouped by kind with search and a kind filter – an own price
+    (`items`), empty = the kind's standard price (the grey number), 0 = not for sale – beside the „W Hammer+” switch;
+    the kind defaults stay in code (`shop.js` KINDS) as the fallback. The owner will dictate the single prices
+    later – do not set them unasked. Hammer AI's `stan_panelu` → `sklep` has `ceny_wlasne` and `ceny_standardowe`; the
+    price of every thing (`ceny_rzeczy`) only in `dzial_panelu` „sklep” (the short state must stay under 6000 characters). What an account
     bought counts wherever an item on a code counts (`codes.ownedBy`): wearing it, other players seeing it, the mod's
     `unlocked` list (now also `trail` and `skies`). Launcher: `src/main/hammers.js` (`createHammers`), the page
     `views/shop.js` (the menu's „Sklep”, the balance in the title bar with a dot when the daily gift waits). **The shop

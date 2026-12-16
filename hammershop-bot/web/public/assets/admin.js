@@ -2838,30 +2838,48 @@
         $('shop-deal').value = r.deal;
         $('shop-plus-percent').value = r.plusPercent;
         $('shop-plus-percent-hint').textContent = '0 = bez zniżki · standardowo ' + r.plusStandard + '%';
-        $('shop-today').textContent = r.today ? 'Dzisiejsza okazja: ' + r.today.name + ' za ' + r.today.price + ' 🔨 zamiast ' + r.today.was + ' 🔨.' : 'Okazja dnia jest wyłączona.';
-        var kinds = $('shop-kinds');
-        kinds.textContent = '';
-        r.kinds.forEach(function (k) {
-          kinds.appendChild(el('label', {}, [k.name + ' (' + k.things + ')', el('input', { type: 'number', min: '1', max: '1000000', step: '1', required: '', value: String(k.price), 'data-kind': k.id }), el('span', { class: 'hint', text: 'standardowo ' + k.standard + ' 🔨 · ok. ' + money(k.price, r.currency) })]));
-        });
+        shopDeal(r);
+        // „Cennik rzeczy”: every thing with its own price, grouped by kind (an empty field – the kind's standard price)
+        var standard = {};
+        r.kinds.forEach(function (k) { standard[k.id] = k; });
         var things = $('shop-things');
         things.textContent = '';
-        r.things.forEach(function (t) {
-          // one thing: its name, the switch „W Hammer+” (free with Hammer+) and its own price
-          var plus = el('input', { type: 'checkbox', 'data-plus': t.key, 'data-default': t.plusDefault ? '1' : '' });
-          plus.checked = t.plus;
-          var row = el('div', { class: 'shop-thing' + (t.plus !== t.plusDefault ? ' moved' : '') }, [
-            el('span', { class: 'shop-thing-name', title: t.name, text: t.name }),
-            el('label', { class: 'shop-inplus', title: 'Gracz z aktywnym Hammer+ ma to za darmo' }, [plus, el('span', { text: 'W Hammer+' })]),
-            el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(r.kinds.filter(function (k) { return k.id === t.kind; })[0].price), 'data-key': t.key, 'aria-label': 'Cena: ' + t.name }),
-          ]);
-          plus.addEventListener('change', function () { row.classList.toggle('moved', plus.checked !== Boolean(plus.dataset.default)); shopPlusSum(); });
-          things.appendChild(row);
+        var kindPick = $('shop-things-kind');
+        var wasKind = kindPick.value;
+        kindPick.textContent = '';
+        kindPick.appendChild(el('option', { value: '', text: 'Wszystkie rodzaje (' + r.things.length + ')' }));
+        r.kinds.forEach(function (k) {
+          var list = r.things.filter(function (t) { return t.kind === k.id; });
+          if (!list.length) return;
+          kindPick.appendChild(el('option', { value: k.id, text: k.name + ' (' + list.length + ')' }));
+          var grid = el('div', { class: 'shop-things-grid' });
+          list.forEach(function (t) {
+            // one thing: its name, the switch „W Hammer+” (free with Hammer+) and its price
+            var plus = el('input', { type: 'checkbox', 'data-plus': t.key, 'data-default': t.plusDefault ? '1' : '' });
+            plus.checked = t.plus;
+            var price = el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(k.price), 'data-key': t.key, 'aria-label': 'Cena: ' + t.name });
+            var row = el('div', { class: 'shop-thing' + (t.plus !== t.plusDefault ? ' moved' : '') + (t.own && t.price === 0 ? ' off' : ''), 'data-name': t.name.toLowerCase() }, [
+              // (the kind is the group's heading – „Emotka: Machanie” reads „Machanie” here)
+              el('span', { class: 'shop-thing-name', title: t.name, text: t.name.indexOf(k.name + ': ') === 0 ? t.name.slice(k.name.length + 2) : t.name }),
+              el('label', { class: 'shop-inplus', title: 'Gracz z aktywnym Hammer+ ma to za darmo' }, [plus, el('span', { text: 'W Hammer+' })]),
+              price,
+            ]);
+            plus.addEventListener('change', function () { row.classList.toggle('moved', plus.checked !== Boolean(plus.dataset.default)); shopPlusSum(); });
+            price.addEventListener('input', function () { row.classList.toggle('off', price.value.trim() === '0'); });
+            grid.appendChild(row);
+          });
+          things.appendChild(el('section', { class: 'shop-kind', 'data-kind': k.id }, [
+            el('h3', {}, [el('span', { text: k.name }), el('span', { class: 'muted small', text: list.length + ' · standardowo ' + k.price + ' 🔨 (ok. ' + money(k.price, r.currency) + ')' })]),
+            grid,
+          ]));
         });
+        if (wasKind && kindPick.querySelector('option[value="' + wasKind + '"]')) kindPick.value = wasKind;
         var own = r.things.filter(function (t) { return t.own; }).length;
-        $('shop-things-count').textContent = own ? ' – ' + own + ' z własną ceną' : '';
+        $('shop-things-count').textContent = own ? own + ' z własną ceną' : 'wszystkie w cenie standardowej';
+        shopThingsFilter();
         shopPlusSum();
-        document.querySelectorAll('#tab-sklep form input, #tab-sklep form button').forEach(function (n) { n.disabled = !r.canEdit; });
+        document.querySelectorAll('#tab-sklep form input, #tab-sklep form button, #tab-sklep form select').forEach(function (n) { n.disabled = !r.canEdit && n.id !== 'shop-things-find' && n.id !== 'shop-things-kind'; });
+        shopDealFor();
         var top = $('shop-top');
         top.textContent = '';
         r.top.forEach(function (t) { top.appendChild(el('tr', {}, [el('td', { class: 'mono', text: t.nick || '—' }), el('td', { class: 'nowrap', text: pl(t.hammers) + ' 🔨' }), el('td', { text: String(t.things) }), el('td', { class: 'nowrap', text: pl(t.spent) + ' 🔨' })])); });
@@ -2874,10 +2892,52 @@
       var form = $('shop-packs-form');
       if (form) setTimeout(function () { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
     });
+    /* „Okazja dnia”: which thing (random each day or the owner's pick) and for how long, with what it is today */
+    function shopDeal(r) {
+      var pick = $('shop-deal-pick');
+      pick.textContent = '';
+      pick.appendChild(el('option', { value: '', text: 'Losowa – co dzień inna' }));
+      r.kinds.forEach(function (k) {
+        var list = r.things.filter(function (t) { return t.kind === k.id && t.price > 0; });
+        if (!list.length) return;
+        pick.appendChild(el('optgroup', { label: k.name }, list.map(function (t) { return el('option', { value: t.key, text: t.name + ' – ' + t.price + ' 🔨' }); })));
+      });
+      var chosen = r.dealPick && pick.querySelector('option[value="' + r.dealPick.key + '"]') ? r.dealPick.key : '';
+      pick.value = chosen;
+      $('shop-deal-for').value = r.dealPick && r.dealPick.today ? 'today' : 'always';
+      shopDealFor();
+      var today = r.today ? 'Dzisiejsza okazja: ' + r.today.name + ' za ' + r.today.price + ' 🔨 zamiast ' + r.today.was + ' 🔨' + (r.today.picked ? ' – wybrana przez Ciebie' + (r.dealPick.today ? ', tylko dziś.' : ', aż zmienisz.') : ' – losowa.') : 'Okazja dnia jest wyłączona (zniżka 0%).';
+      if (r.dealPick && !r.dealPick.holds && r.deal > 0) today += ' Wybrana rzecz („' + r.dealPick.name + '”) ' + (r.dealPick.today ? 'była okazją tylko w swoim dniu' : 'nie jest teraz w sprzedaży') + ' – dziś jest losowa.';
+      $('shop-today').textContent = today;
+    }
+    function shopDealFor() { $('shop-deal-for').disabled = !$('shop-deal-pick').value || !(shop.data && shop.data.canEdit); }
+    $('shop-deal-pick').addEventListener('change', shopDealFor);
     $('shop-gift-form').addEventListener('submit', function (event) {
       event.preventDefault();
-      busy(event.target, api('PUT', 'shop/settings', { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value), plusPercent: Number($('shop-plus-percent').value) })).then(function () { toast('Zapisane.'); return loaders.sklep(); }).catch(oops);
+      var key = $('shop-deal-pick').value;
+      var body = { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value), plusPercent: Number($('shop-plus-percent').value), dealPick: { key: key || null, today: Boolean(key) && $('shop-deal-for').value === 'today' } };
+      busy(event.target, api('PUT', 'shop/settings', body)).then(function () { toast('Zapisane – launcher pokaże to przy następnym odświeżeniu Sklepu.'); return loaders.sklep(); }).catch(oops);
     });
+    /* the price list: a search by name and a pick of one kind */
+    function shopThingsFilter() {
+      var find = $('shop-things-find').value.trim().toLowerCase();
+      var kind = $('shop-things-kind').value;
+      var shown = 0;
+      document.querySelectorAll('#shop-things .shop-kind').forEach(function (box) {
+        var inKind = !kind || box.dataset.kind === kind;
+        var any = 0;
+        box.querySelectorAll('.shop-thing').forEach(function (row) {
+          var on = inKind && (!find || row.dataset.name.indexOf(find) !== -1);
+          row.hidden = !on;
+          if (on) any++;
+        });
+        box.hidden = !any;
+        shown += any;
+      });
+      $('shop-things').dataset.empty = shown ? '' : 'Nic nie pasuje do wyszukiwania.';
+    }
+    $('shop-things-find').addEventListener('input', shopThingsFilter);
+    $('shop-things-kind').addEventListener('change', shopThingsFilter);
     /* „W Hammer+”: how many things a player with Hammer+ gets for free, by kind – as the switches stand now */
     function shopPlusSum() {
       var on = document.querySelectorAll('#shop-things input[data-plus]:checked');
@@ -2891,13 +2951,11 @@
     });
     $('shop-prices-form').addEventListener('submit', function (event) {
       event.preventDefault();
-      var kinds = {};
       var items = {};
-      document.querySelectorAll('#shop-kinds input').forEach(function (n) { kinds[n.dataset.kind] = Number(n.value); });
       var plus = {};
       document.querySelectorAll('#shop-things input[data-key]').forEach(function (n) { items[n.dataset.key] = n.value.trim() === '' ? null : Number(n.value); });
       document.querySelectorAll('#shop-things input[data-plus]').forEach(function (n) { plus[n.dataset.plus] = n.checked; });
-      busy(event.target, api('PUT', 'shop/settings', { kinds: kinds, items: items, plus: plus })).then(function () { toast('Ceny zapisane – launcher pokaże je od razu.'); return loaders.sklep(); }).catch(oops);
+      busy(event.target, api('PUT', 'shop/settings', { items: items, plus: plus })).then(function () { toast('Ceny zapisane – launcher pokaże je od razu.'); return loaders.sklep(); }).catch(oops);
     });
     $('shop-grant-form').addEventListener('submit', function (event) {
       event.preventDefault();

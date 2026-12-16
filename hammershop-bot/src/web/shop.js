@@ -131,16 +131,30 @@ const kindPrice = (kind) => whole(data().kinds?.[kind], 1, codes.MAX_PRICE) ?? K
 const basePrice = (entry) => whole(data().items?.[entry.key], 0, codes.MAX_PRICE) ?? kindPrice(entry.priceKind);
 const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - percent)) / 100 / 5) * 5);
 
-/** „Okazja dnia”: { key, percent, was, price, day } – the same thing for everybody, another one each Polish day. */
+/**
+ * The thing the owner picked for „Okazja dnia” (/admin → Sklep): its entry while the pick holds – for good
+ * (dealDay null) or only on that Polish day – and the thing is on sale; null: the day's own random thing.
+ */
+function pickedDeal(day) {
+  const d = data();
+  const entry = typeof d.dealKey === 'string' ? BY_KEY.get(d.dealKey) : null;
+  if (!entry || (d.dealDay && d.dealDay !== day) || !(basePrice(entry) > 0)) return null;
+  return entry;
+}
+/**
+ * „Okazja dnia”: { key, percent, was, price, day, picked } – the same thing for everybody: the one the owner picked,
+ * else another one each Polish day.
+ */
 function dealOf(now = Date.now()) {
   const percent = dealPercent();
   const list = percent ? BUILT_IN.filter((e) => basePrice(e) > 0) : [];
   if (!list.length) return null;
   const day = dayOf(now);
-  const entry = list[crypto.createHash('sha1').update(`deal:${day}`).digest().readUInt32BE(0) % list.length];
+  const picked = pickedDeal(day);
+  const entry = picked ?? list[crypto.createHash('sha1').update(`deal:${day}`).digest().readUInt32BE(0) % list.length];
   const was = basePrice(entry);
   const price = discounted(was, percent);
-  return price < was ? { key: entry.key, percent, was, price, day } : null;
+  return price < was ? { key: entry.key, percent, was, price, day, picked: Boolean(picked) } : null;
 }
 /** What a thing of the catalogue costs now – 0: not sold. */
 function priceOf(entry, now = Date.now()) {
@@ -515,18 +529,20 @@ function setPacks(list, { currency = 'pln' } = {}) {
 }
 
 /**
- * The shop's switches from the panel: { daily (0 = off), deal (percent, 0 = off), kinds { kind: price },
- * items { '<kind>/<id>': price | 0 (not sold) | null (the kind's price again) }, plus { '<kind>/<id>': free with
- * Hammer+ (true / false) }, plusPercent (what Hammer+ takes off the rest, 0 = nothing) } – only what is given changes.
+ * The shop's switches from the panel: { daily (0 = off), deal (percent, 0 = off), dealPick { key ('<kind>/<id>' – the
+ * day's deal; null / '' – a random thing each day), today (true: only for today's Polish day, false: until changed) },
+ * kinds { kind: price } (no longer in the panel – every thing has its own price there), items { '<kind>/<id>': price |
+ * 0 (not sold) | null (the standard price again) }, plus { '<kind>/<id>': free with Hammer+ (true / false) },
+ * plusPercent (what Hammer+ takes off the rest, 0 = nothing) } – only what is given changes.
  */
-function setSettings(body = {}) {
+function setSettings(body = {}, now = Date.now()) {
   const d = data(true);
   const number = (value, min, max, what) => {
     const n = Number(value);
     if (value === '' || value === null || !Number.isInteger(n) || n < min || n > max) throw problem(400, `${what}: liczba od ${min} do ${max}.`);
     return n;
   };
-  const next = { daily: d.daily, deal: d.deal, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) }, plusPercent: d.plusPercent, plusSet: plusset.nextOverrides(body.plus, (key) => BY_KEY.has(key)) };
+  const next = { daily: d.daily, deal: d.deal, dealKey: d.dealKey, dealDay: d.dealDay, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) }, plusPercent: d.plusPercent, plusSet: plusset.nextOverrides(body.plus, (key) => BY_KEY.has(key)) };
   if (body.daily !== undefined) next.daily = number(body.daily, 0, 1000, 'Młotki dziennie z Hammer+');
   if (body.deal !== undefined) next.deal = number(body.deal, 0, 90, 'Okazja dnia (procent zniżki)');
   if (body.plusPercent !== undefined) next.plusPercent = number(body.plusPercent, 0, plusset.MAX_PERCENT, 'Zniżka z Hammer+ (procent)');
@@ -539,16 +555,38 @@ function setSettings(body = {}) {
     if (value === null || value === '') delete next.items[key];
     else next.items[key] = number(value, 0, codes.MAX_PRICE, `Cena (${labelOf(BY_KEY.get(key))})`);
   }
+  if (body.dealPick !== undefined) {
+    const pick = Object(body.dealPick);
+    const key = body.dealPick === null || pick.key === null || pick.key === undefined || pick.key === '' ? null : String(pick.key);
+    if (key && !BY_KEY.has(key)) throw problem(400, `Nie ma takiej rzeczy w sklepie: ${line(key, 40)}.`);
+    next.dealKey = key;
+    next.dealDay = key && pick.today === true ? dayOf(now) : null;
+  }
+  // a thing picked now must be on sale with the prices as they are about to be saved (one taken off the shelf later
+  // simply gives the day back to a random thing – dealOf)
+  if (body.dealPick !== undefined && next.dealKey) {
+    const entry = BY_KEY.get(next.dealKey);
+    const price = whole(next.items[entry.key], 0, codes.MAX_PRICE) ?? whole(next.kinds[entry.priceKind], 1, codes.MAX_PRICE) ?? KINDS[entry.priceKind].price;
+    if (!price) throw problem(400, `Okazja dnia: „${labelOf(entry)}” nie jest w sprzedaży (cena 0) – wybierz inną rzecz albo „Losowa”.`);
+  }
   Object.assign(d, next);
+  if (!d.dealKey) {
+    delete d.dealKey;
+    delete d.dealDay;
+  }
   store.saveShop();
-  return settingsJson();
+  return settingsJson(now);
 }
 
 function settingsJson(now = Date.now()) {
   const deal = dealOf(now);
   return {
     daily: dailyAmount(), deal: dealPercent(), plusPercent: plusset.percent(), plusStandard: plusset.PERCENT,
-    today: deal ? { key: deal.key, name: labelOf(BY_KEY.get(deal.key)), was: deal.was, price: deal.price } : null,
+    today: deal ? { key: deal.key, name: labelOf(BY_KEY.get(deal.key)), was: deal.was, price: deal.price, picked: deal.picked } : null,
+    // the owner's pick: { key, name, today (only for today) , holds (it is today's deal) } | null (random)
+    dealPick: typeof data().dealKey === 'string' && BY_KEY.has(data().dealKey)
+      ? { key: data().dealKey, name: labelOf(BY_KEY.get(data().dealKey)), today: Boolean(data().dealDay), holds: Boolean(deal?.picked) }
+      : null,
     kinds: Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, price: kindPrice(id), standard: k.price, things: BUILT_IN.filter((e) => e.priceKind === id).length })),
     // plus: free with Hammer+ now, plusDefault: in the set as the code has it
     things: BUILT_IN.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key) })),

@@ -95,10 +95,11 @@
  *                                (own; else HG-…), maxUses? (1), days? | expiresAt?, note?, from? ('agent') } → { gift }
  *   PUT    codes/gifts/<id>      (CEO / Co-CEO) { active } → { gift }      DELETE codes/gifts/<id> – only one nobody used
  *   GET    shop                  → „Sklep” (Hammer Launcher's site – src/web/shop.js): { packs, standardPacks, daily, deal,
- *                                  today, kinds, things, stats, top, recent, currency, minimum, canEdit }
+ *                                  today, dealPick, kinds, things, stats, top, recent, currency, minimum, canEdit }
  *   GET    shop/wallet?nick=     → { wallet | null, account { mc, nick } } – one account's młotki, purchases and history
  *   PUT    shop/packs            (owner – it is money) { packs: [{ hammers, price, badge? }] } → { packs } ([]: the standard ones) – edited in the Hammer+ tab
- *   PUT    shop/settings         (owner) { daily?, deal?, kinds? { kind: price }, items? { key: price | 0 | null } }
+ *   PUT    shop/settings         (owner) { daily?, deal?, dealPick? { key | null (random), today }, kinds? { kind: price }
+ *                                  (the panel no longer sends them), items? { key: price | 0 | null }, plus?, plusPercent? }
  *   POST   shop/grant            (owner) { nick, amount (negative: take away), note? } → { amount, hammers, nick }
  *   GET    messages              → „Wiadomości”: { messages (the contact form's, newest first), unread, topics,
  *                                  mail { ready, to, from, host, port, address, last }, canDelete, canTest }
@@ -1241,8 +1242,9 @@ async function api(req, res, url, h) {
       const parts = [
         body.daily !== undefined ? `${saved.daily} 🔨 dziennie z Hammer+` : null,
         body.deal !== undefined ? (saved.deal ? `okazja dnia −${saved.deal}%` : 'okazja dnia wyłączona') : null,
+        body.dealPick !== undefined ? (saved.dealPick ? `okazja dnia: ${saved.dealPick.name}${saved.dealPick.today ? ' (tylko dziś)' : ' (aż do zmiany)'}` : 'okazja dnia: losowa rzecz') : null,
         body.kinds && Object.keys(body.kinds).length ? `ceny: ${Object.keys(body.kinds).map((k) => `${shop.KINDS[k].name} ${saved.kinds.find((x) => x.id === k).price} 🔨`).join(', ')}` : null,
-        body.items && Object.keys(body.items).length ? `własne ceny ${Object.keys(body.items).length} rzeczy` : null,
+        body.items && Object.keys(body.items).length ? `ceny rzeczy: ${saved.things.filter((t) => t.own).length} z własną ceną` : null,
         body.plusPercent !== undefined ? (saved.plusPercent ? `z Hammer+ −${saved.plusPercent}%` : 'bez zniżki z Hammer+') : null,
         body.plus && Object.keys(body.plus).length ? `w Hammer+ za darmo: ${saved.things.filter((t) => t.plus).length} rzeczy` : null,
       ].filter(Boolean);

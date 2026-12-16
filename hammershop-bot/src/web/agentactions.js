@@ -266,14 +266,21 @@ function waitingInstallers() {
 /** The version in an installer's name: Hammer-Launcher-Setup-1.0.1.exe → 1.0.1. */
 const versionOf = (file) => /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.exe$/i.exec(String(file))?.[1] ?? '';
 
-/** „Sklep” for stan_panelu: the packs, the gift, the prices by kind and how many młotki are out there. */
-function shopState(currency) {
+/**
+ * „Sklep” for stan_panelu: the packs, the gift, the deal, the prices and how many młotki are out there. The price of
+ * every one of the ~100 things comes only with `full` (dzial_panelu "sklep") – stan_panelu has to stay short.
+ */
+function shopState(currency, { full = false } = {}) {
   const a = shop.adminJson(currency);
+  const own = a.things.filter((t) => t.own);
   return {
     paczki_mlotkow: a.packs.map((p) => ({ mlotki: p.hammers, cena: p.price / 100, bonus_procent: p.bonus })),
     mlotki_dziennie_z_hammer_plus: a.daily,
-    okazja_dnia: a.today ? { co: a.today.name, cena: a.today.price, zamiast: a.today.was } : null,
-    ceny: Object.fromEntries(a.kinds.map((k) => [k.name, k.price])),
+    okazja_dnia: a.today ? { co: a.today.name, cena: a.today.price, zamiast: a.today.was, wybrana_recznie: Boolean(a.today.picked) } : null,
+    // every thing has its own price; a thing without one costs the standard price of its kind
+    ceny_wlasne: own.length ? Object.fromEntries(own.map((t) => [t.name, t.price])) : 'brak – każda rzecz kosztuje cenę standardową swojego rodzaju',
+    ceny_standardowe: Object.fromEntries(a.kinds.map((k) => [k.name, k.price])),
+    ceny_rzeczy: full ? a.things.map((t) => `${t.name} = ${t.price}${t.price === 0 ? ' (nie w sprzedaży)' : ''}`) : 'cena każdej rzeczy: dzial_panelu "sklep"',
     // what Hammer+ gives for free (the switches „W Hammer+”) and what it takes off the rest
     za_darmo_z_hammer_plus: a.things.filter((t) => t.plus).map((t) => t.name),
     znizka_z_hammer_plus_procent: a.plusPercent,
@@ -281,8 +288,8 @@ function shopState(currency) {
   };
 }
 
-/** What stan_panelu answers. */
-function panelState(ctx) {
+/** What stan_panelu answers (`full`: dzial_panelu asks for one area in full). */
+function panelState(ctx, { full = false } = {}) {
   const currency = ctx.currency();
   const release = store.currentRelease();
   const alert = store.getAlert?.();
@@ -307,7 +314,7 @@ function panelState(ctx) {
     }),
     przedmioty_na_kod: codes.items().slice(0, 15).map((i) => ({ kod: i.code, nazwa: i.name, rodzaj: codes.TYPE_NAMES[i.type], ma_go: i.owners.length, limit: i.maxPeople })),
     komunikat: alert ? { tekst: alert.text, poziom: alert.level } : null,
-    sklep: shopState(currency),
+    sklep: shopState(currency, { full }),
     powiadomienia_na_priv: pingsJob(ctx),
   };
 }

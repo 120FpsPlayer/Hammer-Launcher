@@ -317,7 +317,7 @@ function prepareSeason(input, ctx) {
 function prepare(name, input, ctx) {
   switch (name) {
     case 'dzial_panelu': {
-      const all = { ...require('./agentactions').panelState(ctx), ...state(ctx, { full: true }) };
+      const all = { ...require('./agentactions').panelState(ctx, { full: true }), ...state(ctx, { full: true }) };
       const key = oneLine(input.dzial, 40).toLowerCase().replace(/[^a-z_]/g, '');
       if (!Object.prototype.hasOwnProperty.call(all, key)) return `Nie ma działu „${oneLine(input.dzial, 40)}”. Działy: ${Object.keys(all).join(', ')}.`;
       return fit({ [key]: all[key] });
