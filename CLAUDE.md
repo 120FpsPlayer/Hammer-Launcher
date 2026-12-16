@@ -283,6 +283,24 @@ AI panel („Jarvis”) begins with nothing else.
     `codes.DUO_EMOTES`); drawn bodies step in, real characters never move. **Reactions** (Z): 8 own icons over the
     head for ~3 s (`POST /api/launcher/react`, `tools/gen_reactions.py`), module „Reakcje” can be off. Seen live on
     26.4 (item skins also on 1.21.1); duo emotes and reactions on 1.21.x only compiled.
+  - **Niebo 2 and Mokry świat** (the owner, 16 December: „te nieba … zrób je jeszcze bardziej dowalone i bardziej
+    detalowe … zrób że można wszystko tak ustawiać se w ustawieniach world”; three TikToks of other clients as
+    reference – ideas only, nothing copied): every sky gains layers (a soft horizon glow, far nebulae in two depths,
+    thousands of fine twinkling stars, comets at night) and most own objects drawn bigger; **4 new Hammer+ skies**
+    after the 24 (ids 24–27: `sky_ringworld` Planeta pierścieni, `sky_moonrise` Wschód księżyca, `sky_comet` Kometa,
+    `sky_violet` Fioletowa zorza; `FREE` stays 6; in the bot's `shop.js` SKIES, the launcher's shop and pictures);
+    „Świat” → Niebo has groups **Kolory** (palette chips: the sky's own, 9 ready ones, Twoje kolory; strength,
+    brightness, saturation), **Warstwy nieba** (stars, twinkle, clouds and nebulae, aurora, shooting stars and comets,
+    horizon glow, glow, motion speed), **Obiekt na niebie** (the sky's own / none free; planet with rings, big moon,
+    black hole, gas giant, blue planet, galaxy, comet Hammer+; size, place, own palette), **Świat pod niebem** (world
+    tint of fog and far terrain, motes in the air, Jakość Niska / Średnia / Wysoka / Ultra with vertex budgets 12288 /
+    19456 / 24576 / 36864 – the defaults drop nothing at any quality) – `Skies.Look`, `SkyModule`, `SkyLookTest`.
+    The launcher writes its graphics preset (`graphics`) into `hammerclient-launcher.json`; with „Słaby komputer” and
+    „Maks. FPS” Niebo and Mokry świat set their Jakość to Niska once. **Mokry świat** (module in „Świat”, off by
+    default): wet darker ground with a sheen of the sky, puddles on level blocks in the sky's colours, rain rings
+    (`fabric/WetRenderer`, `core/Wet`, `WetTest` – every quad faces up, or the game culls it); flat coloured shapes,
+    not a real mirror. Seen live on 26.4 and 1.21.1 (no real GPU; Mokry świat only with server rain, not with „Własna
+    pogoda”, and not with Iris).
   - **Dropped by the owner** (16 December: „usuń te poziomy zwierzaka z kartą, nie trzeba tego … bez poziomów”): pet
     levels and the „Twój miesiąc w Minecrafcie” card were never merged – pets stay as they are, do not build either.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick

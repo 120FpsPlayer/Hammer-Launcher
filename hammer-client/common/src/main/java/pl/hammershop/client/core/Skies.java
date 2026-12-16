@@ -735,24 +735,25 @@ public final class Skies {
         if (daySky(sky) && c.darkenAtNight) k *= 0.45f + 0.55f * c.day;
         if (k < 0.01f) return;
         int segs = quality >= Look.HIGH ? 48 : 24, rgb = GLOW_RGB[sky];
-        int hot = mixRgb(rgb, 0xFFFFFF, 0.25f);
+        int hot = mixRgb(rgb, 0xFFFFFF, 0.25f), mid = mixRgb(rgb, 0xFFFFFF, 0.12f);
         f.ensure(segs * 12);
         for (int i = 0; i < segs; i++) {
             double a0 = i * 360.0 / segs, a1 = (i + 1) * 360.0 / segs;
             float b0 = k * (float) (0.78 + 0.22 * sn(a0 * RAD * 3 + c.t * 0.05) * sn(a0 * RAD * 2 - c.t * 0.031));
             float b1 = k * (float) (0.78 + 0.22 * sn(a1 * RAD * 3 + c.t * 0.05) * sn(a1 * RAD * 2 - c.t * 0.031));
-            sky(f, a0, -2, argb(0, hot));
-            sky(f, a1, -2, argb(0, hot));
-            sky(f, a1, 1.5, argb(0.9f * b1, hot));
-            sky(f, a0, 1.5, argb(0.9f * b0, hot));
-            sky(f, a0, 1.5, argb(0.9f * b0, hot));
-            sky(f, a1, 1.5, argb(0.9f * b1, hot));
-            sky(f, a1, 6, argb(0.45f * b1, rgb));
-            sky(f, a0, 6, argb(0.45f * b0, rgb));
-            sky(f, a0, 6, argb(0.45f * b0, rgb));
-            sky(f, a1, 6, argb(0.45f * b1, rgb));
-            sky(f, a1, 18, argb(0, rgb));
-            sky(f, a0, 18, argb(0, rgb));
+            // a soft hill of light, not a line: long gentle slopes on both sides of a low, wide top
+            sky(f, a0, -7, argb(0, hot));
+            sky(f, a1, -7, argb(0, hot));
+            sky(f, a1, 0.5, argb(0.52f * b1, hot));
+            sky(f, a0, 0.5, argb(0.52f * b0, hot));
+            sky(f, a0, 0.5, argb(0.52f * b0, hot));
+            sky(f, a1, 0.5, argb(0.52f * b1, hot));
+            sky(f, a1, 6, argb(0.44f * b1, mid));
+            sky(f, a0, 6, argb(0.44f * b0, mid));
+            sky(f, a0, 6, argb(0.44f * b0, mid));
+            sky(f, a1, 6, argb(0.44f * b1, mid));
+            sky(f, a1, 24, argb(0, rgb));
+            sky(f, a0, 24, argb(0, rgb));
         }
         f.glowRgb = toneSky(0xFF000000 | hot) & 0xFFFFFF;
         f.glowK = k;
@@ -2270,8 +2271,9 @@ public final class Skies {
         hoop(null, 0, 0, 1.99, 2.22, q, 0, argb(0.7f, rc[6]), argb(0.5f, rc[7]), segs, from, to);
         hoop(null, 0, 0, 2.22, 2.3, q, 0, argb(0.5f, rc[7]), argb(0f, rc[7]), segs, from, to);
         hoop(null, 0, 0, 2.38, 2.42, q, 0, argb(0.3f, rc[8]), argb(0.3f, rc[8]), segs, from, to);
-        // the shadow lies away from the light (which comes from the upper left of the board)
-        for (int i = first; i < rec.n; i++) {
+        // the shadow lies away from the light (which comes from the upper left of the board, and from our side): on the
+        // far half of the rings only – the near half is lit, so no dark patch where it crosses the globe
+        for (int i = first; i < rec.n && from < Math.PI * 0.5; i++) {
             double a = rec.ab[i * 2], b = rec.ab[i * 2 + 1];
             double along = a * 0.77 - b * 0.63, across = Math.abs(a * 0.63 + b * 0.77);
             if (along <= 0) continue;
@@ -2565,8 +2567,9 @@ public final class Skies {
             int in = i == 1 ? storm2 : storm;
             glow(f, x * r, lat * r, r * 0.13 * front, r * 0.045, 0, in, mixRgb(in, 0x000000, 0.12f), (i == 1 ? 0.85f : 0.5f) * a, 8, 2);
         }
-        // its air: a thin rim lit on the day side (the light comes from the upper left of the board)
-        hoop(f, 0, 0, r * 0.985, r * 1.09, 1, 0, argb(0.5f * alpha, mixRgb(storm, glowRgb, 0.4f)), argb(0f, glowRgb), quality == Look.LOW ? 16 : 40, Math.PI * 0.35, Math.PI * 1.4);
+        // its air: a thin rim lit on the day side (the light comes from the upper left of the board), fading out at
+        // both ends instead of stopping short
+        fadedHoop(f, r * 0.985, r * 1.09, argb(0.5f * alpha, mixRgb(storm, glowRgb, 0.4f)), argb(0f, glowRgb), quality == Look.LOW ? 16 : 40, Math.PI * 0.2, Math.PI * 1.55);
         play(f, sprite(near), 0, 0, r, alpha);
         if (!behind) planetMoon(f, ma * r, mb * r, r);
     }
@@ -3982,6 +3985,34 @@ public final class Skies {
             c0 = c1;
             s0 = s1;
         }
+    }
+
+    /**
+     * A round ring about the middle between the radii r0 and r1, from angle `from` to `to`, whose colours fade in over
+     * the first quarter of the way and out over the last – an arc of light with soft ends.
+     */
+    private static void fadedHoop(Frame f, double r0, double r1, int inner, int outer, int segs, double from, double to) {
+        room(f, segs * 4);
+        double step = (to - from) / segs;
+        for (int i = 0; i < segs; i++) {
+            double a0 = from + step * i, a1 = a0 + step;
+            float k0 = arcFade((double) i / segs), k1 = arcFade((double) (i + 1) / segs);
+            double c0 = cs(a0), s0 = sn(a0), c1 = cs(a1), s1 = sn(a1);
+            pt(f, c0 * r0, s0 * r0, fade(inner, k0));
+            pt(f, c1 * r0, s1 * r0, fade(inner, k1));
+            pt(f, c1 * r1, s1 * r1, fade(outer, k1));
+            pt(f, c0 * r1, s0 * r1, fade(outer, k0));
+        }
+    }
+
+    /** 0 at both ends of an arc (t = 0 and 1), 1 over its middle half. */
+    private static float arcFade(double t) {
+        return (float) (smooth(0, 0.25, t) * smooth(1, 0.75, t));
+    }
+
+    /** The colour with its alpha times k. */
+    private static int fade(int argb, float k) {
+        return (Math.round(((argb >>> 24) & 255) * k) << 24) | (argb & 0xFFFFFF);
     }
 
     /** A thin ray through (a, b): brightest there, fading to nothing `len` away on both sides (a star's glint). */
