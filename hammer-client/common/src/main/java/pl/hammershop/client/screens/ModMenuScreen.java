@@ -318,8 +318,13 @@ public class ModMenuScreen extends UiScreen {
         String note = m.note();
         float rowH = 32;
         SkyModule sky = m instanceof SkyModule sm ? sm : null;
-        int rows = m.settings.size() - (sky != null ? 1 : 0);
-        float content = rows * rowH + (note != null ? 34 : 0) + (sky != null ? skyGridHeight(w) + 8 : 0) + 6;
+        int rows = 0, heads = 0;
+        for (Setting<?> s : m.settings) {
+            if ((sky != null && s == sky.choice()) || !shown(s)) continue;
+            rows++;
+            if (s.section != null) heads++;
+        }
+        float content = rows * rowH + heads * SECTION_H + (note != null ? 34 : 0) + (sky != null ? skyGridHeight(w) + 8 : 0) + 6;
         ui.beginScroll("settings", x - 4, top, w + 8, height, content);
         float y = top + 2;
         if (note != null) {
@@ -334,7 +339,14 @@ public class ModMenuScreen extends UiScreen {
         }
         for (Setting<?> s : m.settings) {
             if (sky != null && s == sky.choice()) continue; // the pictures above are the choice
-            settingRow(ui, s, x, y, w, rowH - 4);
+            if (!shown(s)) continue;
+            if (s.section != null) {
+                d.fill(x + 2, y + SECTION_H - 9, w - 4, 1, Draw.alpha(Theme.accent(), 0.18f));
+                section(d, Hammer.t("setting." + s.section), x, y + 2);
+                y += SECTION_H;
+            }
+            if (sky != null && s == sky.paletteChoice()) paletteRow(ui, sky, x, y, w, rowH - 4);
+            else settingRow(ui, s, x, y, w, rowH - 4);
             y += rowH;
         }
         if (m.settings.isEmpty() && note == null) d.text(Hammer.t("menu.no_options"), x, y + 6, 8.5f, Theme.DIM, Font.MEDIUM);
@@ -375,6 +387,50 @@ public class ModMenuScreen extends UiScreen {
                     s.parent = this;
                     Hammer.open(s);
                 }
+            }
+        }
+    }
+
+    /** The height of a heading above a group of options. */
+    private static final float SECTION_H = 24;
+
+    private static boolean shown(Setting<?> s) {
+        return s.shown == null || s.shown.getAsBoolean();
+    }
+
+    /** Niebo's palette as colour chips (dark, main and light of each): a click picks it, the name shows on hover. */
+    private void paletteRow(Ui ui, SkyModule sky, float x, float y, float w, float h) {
+        Draw d = ui.d;
+        Setting.Choice c = sky.paletteChoice();
+        boolean hot = ui.hover(x, y, w, h);
+        d.rrect(x, y, w, h, 8, Draw.alpha(0xFFFFFFFF, hot ? 0.045f : 0.022f));
+        d.textIn(c.label(), x + 12, y, h, 8.5f, Theme.TEXT, Font.MEDIUM);
+        int n = c.options.length, picked = c.get();
+        float chip = 17, gap = 5;
+        float cx = x + w - 12 - n * chip - (n - 1) * gap, cy = y + (h - chip) / 2f;
+        Skies.Look look = sky.look();
+        for (int i = 0; i < n; i++) {
+            float px = cx + i * (chip + gap);
+            boolean on = i == picked, over = ui.hover(px - 2, cy - 2, chip + 4, chip + 4);
+            if (i == 0) {
+                // the sky's own colours: a little picture of the sky picked now
+                d.rrect(px, cy, chip, chip, 5, Draw.alpha(0xFFFFFFFF, 0.08f));
+                d.icon("sky", px + 3.5f, cy + 3.5f, 10, on ? Theme.accentLight() : Theme.TEXT);
+            } else {
+                int dark = Skies.paletteColor(i, 0, look.customDark, look.customLight);
+                int main = Skies.paletteColor(i, 1, look.customDark, look.customLight);
+                int light = Skies.paletteColor(i, 2, look.customDark, look.customLight);
+                d.rgradient(px, cy, chip, chip * 0.6f, 5, 0xFF000000 | light, 0xFF000000 | main);
+                d.rgradient(px, cy + chip * 0.45f, chip, chip * 0.55f, 5, 0xFF000000 | main, 0xFF000000 | dark);
+            }
+            if (on) {
+                d.frame(px - 2, cy - 2, chip + 4, chip + 4, 7, 1.5f, Theme.accent());
+                d.glow(px + chip / 2f, cy + chip / 2f, chip, Draw.alpha(Theme.accent(), 0.16f));
+            } else if (over) d.frame(px - 1, cy - 1, chip + 2, chip + 2, 6, 1, Draw.alpha(0xFFFFFFFF, 0.5f));
+            if (over) ui.tooltip(Hammer.t("option." + c.options[i]));
+            if (ui.click(px - 2, cy - 2, chip + 4, chip + 4) && i != picked) {
+                c.set(i);
+                Hammer.platform().clickSound();
             }
         }
     }

@@ -111,7 +111,7 @@ function supports(instance, client = NONE) {
  *   options: { id, set: { maxFps, renderDistance, … } } – only in a file written again for a running game: the
  *         game's own video options to set now (Hammer Client 2.8.1, „Tryb laptopa” – see orderOf below).
  */
-function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, options = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, options = null, graphics = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -127,10 +127,15 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     ...lookOf(cosmetics),
     ...(season === 'christmas' && { season: 'christmas' }),
     ...unlockedOf(unlocked),
+    // the game's graphics preset („Słaby komputer” …): Hammer Client 2.9.0 sets its own sky quality low for the light two
+    ...(GRAPHICS.includes(graphics) && { graphics }),
     share: true,
     ...orderOf(options),
   };
 }
+
+/** The graphics presets of optimizer.js (OPTION_PRESETS) the game may hear about. */
+const GRAPHICS = ['low', 'fps', 'balanced', 'quality'];
 
 const ORDER_KEYS = ['maxFps', 'renderDistance', 'simulationDistance', 'particles', 'entityShadows'];
 
@@ -185,7 +190,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, graphics = null }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -220,7 +225,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, graphics }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });

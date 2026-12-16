@@ -58,7 +58,8 @@ public final class WorldLook {
      */
     public static float fogScale(Camera camera) {
         World.Fog m = Hammer.fog();
-        if (m == null || camera == null) return 1f;
+        // Niebo's „Barwa świata” above 100 % brings the fog nearer too
+        if (m == null || camera == null) return SkyRenderer.fogScale(camera);
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.hasEffect(MobEffects.BLINDNESS) || mc.player.hasEffect(MobEffects.DARKNESS)) return 1f;
         if (!SkyRenderer.inAir(camera)) {
@@ -69,7 +70,7 @@ public final class WorldLook {
             //#endif
             if (fog == FogType.POWDER_SNOW || !m.liquids()) return 1f;
         }
-        return m.scale();
+        return m.scale() * SkyRenderer.fogScale(camera);
     }
 
     /** The fog colour (RGB) instead of the game's `rgb`, or -1 to keep it. */

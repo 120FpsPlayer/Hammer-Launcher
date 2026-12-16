@@ -346,6 +346,24 @@ test('services: the window\'s festive icon (the hammer in a Santa hat) follows t
   for (const file of ['icon-christmas.ico', 'icon-christmas.png']) assert.ok(fs.statSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', file)).size > 1000, file);
 });
 
+test('services: the game hears its graphics preset, so Hammer Client lowers its sky for „Słaby komputer” and „Maks. FPS”', async () => {
+  const { writeOptionsPreset } = require('../src/main/optimizer');
+  const s = createServices({ root: tmpDir(), config: { brand: 'HammerShop' }, accounts: { list: () => [] }, clientDir: bundle(), fetchFn: async () => Promise.reject(new TypeError('offline')) });
+  const i = s.instances.create({ name: 'A', mcVersion: '1.21.1', loader: 'fabric' });
+  fs.writeFileSync(path.join(i.dir, 'mods', 'fabric-api-0.116.0+1.21.1.jar'), 'api');
+  const read = () => JSON.parse(fs.readFileSync(path.join(i.dir, 'config', 'hammerclient-launcher.json'), 'utf8'));
+  await s.hammerClient.sync(i.id);
+  assert.equal(read().graphics, undefined, 'no preset picked: nothing said');
+  for (const preset of ['low', 'fps', 'balanced', 'quality']) {
+    writeOptionsPreset(i.dir, preset);
+    await s.hammerClient.sync(i.id);
+    assert.equal(read().graphics, preset);
+  }
+  // only the four presets ever reach the game
+  assert.equal(launcherFile({ graphics: '../x' }).graphics, undefined);
+  assert.equal(launcherFile({ graphics: 'low' }).graphics, 'low');
+});
+
 test('the mod\'s Hammer+ button („Zobacz w sklepie”) is sent to Hammer+ on the website – the shop (shopUrl) sells plugins', () => {
   assert.equal(plusPage({ website: 'https://hammerclient.com' }), 'https://hammerclient.com/launcher#plus');
   assert.equal(plusPage({ website: 'https://hammerclient.com/' }), 'https://hammerclient.com/launcher#plus');

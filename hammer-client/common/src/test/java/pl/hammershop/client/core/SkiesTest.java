@@ -20,12 +20,14 @@ class SkiesTest {
 
     @Test
     void theOrderAndTheFreeSkiesStay() {
-        assertEquals(24, Skies.IDS.length);
+        assertEquals(28, Skies.IDS.length);
         assertEquals(6, Skies.FREE);
         assertEquals("sky_blue", Skies.IDS[0]);
         assertEquals("sky_hellfire", Skies.IDS[5]);
         assertEquals("sky_space", Skies.IDS[6]);
         assertEquals("sky_neon", Skies.IDS[23]);
+        // the new ones come after the old (a player's stored pick stays the same sky)
+        assertEquals(java.util.List.of("sky_ringworld", "sky_moonrise", "sky_comet", "sky_violet"), java.util.List.of(Skies.IDS).subList(24, 28));
     }
 
     @Test
@@ -40,7 +42,9 @@ class SkiesTest {
                         assertTrue(Skies.frame(id, seconds, time, rain, true, f));
                         int sky = f.vertices;
                         assertEquals(0, sky % 4, id + ": whole quads");
-                        assertTrue(sky <= Skies.SKY_BUDGET, id + " at " + time + ": " + sky + " vertices");
+                        // the default look (quality „Wysoka”) fits its budget whole: nothing is cut off
+                        assertTrue(sky <= Skies.BUDGETS[Skies.Look.HIGH], id + " at " + time + ": " + sky + " vertices");
+                        assertEquals(0, f.dropped, id + " at " + time + ": cut off at the budget");
                         // everything "Efekty na niebie" has at once, over it
                         Skies.effects(f, false, seconds, time, rain, 3, 1f, 1f);
                         assertEquals(0, f.vertices % 4, "effects: whole quads");
@@ -172,12 +176,18 @@ class SkiesTest {
                         assertEquals(span * span, sum, 1e-6, "the weights of the horizon");
                         int mean = (int) Math.round(r / sum) << 16 | (int) Math.round(g / sum) << 8 | (int) Math.round(b / sum);
                         int fog = Skies.fog(f, Math.sin(Math.toRadians(look)), -Math.cos(Math.toRadians(look)));
-                        same(mean, fog, 2, id + " looking " + look + "°");
-                        if (calm) same(ring[0], fog, 0, id + ": a horizon of one colour is the fog colour");
+                        // with the glow drawn along the horizon over the dome taken in as it is drawn
+                        same(glow(f, mean), fog, 2, id + " looking " + look + "°");
+                        if (calm) same(glow(f, ring[0]), fog, 0, id + ": a horizon of one colour is the fog colour");
                     }
                 }
             }
         }
+    }
+
+    /** The dome's horizon with the frame's horizon glow over it, as {@link Skies#fog} mixes it. */
+    private static int glow(Skies.Frame f, int rgb) {
+        return f.glowK > 0 ? Skies.mixRgb(rgb, f.glowRgb, Math.min(0.45f, f.glowK * 0.5f)) : rgb;
     }
 
     private static int mix(int a, int b, double t) {

@@ -26,6 +26,7 @@ public final class Skies {
             "sky_space", "sky_blackhole", "sky_eclipse", "sky_retro", "sky_nebula", "sky_bloodmoon",
             "sky_golden", "sky_dawn", "sky_pastel", "sky_icy", "sky_storm", "sky_toxic",
             "sky_ocean", "sky_alien", "sky_rainbow", "sky_cherry", "sky_amethyst", "sky_neon",
+            "sky_ringworld", "sky_moonrise", "sky_comet", "sky_violet",
     };
     public static final int FREE = 6;
 
@@ -42,11 +43,13 @@ public final class Skies {
      */
     static final float AFTER_DOME = 0.985f, QUAD_STEP = 1e-6f;
     /**
-     * A sky writes at most {@link #SKY_BUDGET} vertices (four a quad) whatever the time and the weather, "Efekty na
-     * niebie" at most {@link #EFFECTS_BUDGET} more: a {@link Frame} holds both from the start and never has to grow
-     * while the game runs.
+     * A sky writes at most {@link #BUDGETS}[quality] vertices (four a quad) whatever the time, the weather and the
+     * player's settings – {@link #SKY_BUDGET} at „Ultra” – and "Efekty na niebie" at most {@link #EFFECTS_BUDGET} more:
+     * a {@link Frame} holds both from the start and never has to grow while the game runs. The default settings fit
+     * their budget without anything being left out ({@link Frame#dropped}); a layer turned far up is cut at the budget.
      */
-    static final int SKY_BUDGET = 16384, EFFECTS_BUDGET = 8192;
+    static final int[] BUDGETS = {12288, 19456, 24576, 36864};
+    static final int SKY_BUDGET = 36864, EFFECTS_BUDGET = 8192;
 
     private Skies() {
     }
@@ -62,6 +65,11 @@ public final class Skies {
         public float[] xyz = new float[3 * (SKY_BUDGET + EFFECTS_BUDGET)];
         public int[] argb = new int[SKY_BUDGET + EFFECTS_BUDGET];
         public int vertices;
+        /** Vertices are written up to here only (a multiple of four – whole quads); what is left out is counted. */
+        int cap = Integer.MAX_VALUE;
+        public int dropped;
+        /** Quads in plain coordinates (blocks around the camera): not scaled for the sort order of the sky. */
+        boolean raw;
         /** The first vertex after the dome (everything before it is the dome). */
         int domeEnd = Integer.MAX_VALUE;
         /** The horizon ring of this frame (RGB per segment), for {@link #fog}. */
@@ -70,20 +78,32 @@ public final class Skies {
         /** Which dome the horizon was taken from, and how far that dome is turned round (degrees). */
         long horizonKey;
         float horizonTurn;
+        /** The glow along the horizon of this frame: its colour and strength – the fog takes some of it. */
+        int glowRgb;
+        float glowK;
 
         void begin() {
             vertices = 0;
+            dropped = 0;
+            raw = false;
+            glowK = 0;
             domeEnd = Integer.MAX_VALUE;
         }
 
         void ensure(int more) {
-            if (vertices + more <= argb.length) return;
-            int n = Math.max(argb.length * 2, vertices + more);
+            // what goes past the cap is left out anyway: no need to grow for it
+            int need = (int) Math.min((long) vertices + more, cap);
+            if (need <= argb.length) return;
+            int n = Math.max(argb.length * 2, need);
             argb = java.util.Arrays.copyOf(argb, n);
             xyz = java.util.Arrays.copyOf(xyz, n * 3);
         }
 
         void vertex(double x, double y, double z, int c) {
+            if (vertices >= cap) {
+                dropped++;
+                return;
+            }
             int i = vertices % 4 * 3;
             quad[i] = x;
             quad[i + 1] = y;
@@ -97,6 +117,10 @@ public final class Skies {
         /** Writes the finished quad, scaled so the game's sort key (the middle of vertices 0 and 2) keeps our order. */
         private void place() {
             int first = vertices - 4;
+            if (raw) {
+                for (int j = 0; j < 12; j++) xyz[first * 3 + j] = (float) quad[j];
+                return;
+            }
             double want = first < domeEnd ? 1.0 - (first >> 2) * QUAD_STEP : AFTER_DOME - ((first - domeEnd) >> 2) * QUAD_STEP;
             double mx = (quad[0] + quad[6]) / 2, my = (quad[1] + quad[7]) / 2, mz = (quad[2] + quad[8]) / 2;
             double mid = Math.sqrt(mx * mx + my * my + mz * mz);
@@ -129,12 +153,33 @@ public final class Skies {
      * 0 … 1 (0 = noon, 0.5 = midnight); rain 0 … 1. Returns false for an unknown sky.
      */
     public static boolean frame(String id, double seconds, float timeOfDay, float rain, boolean darkenAtNight, Frame out) {
+        return frame(id, seconds, timeOfDay, rain, darkenAtNight, DEFAULT_LOOK, out);
+    }
+
+    /**
+     * The same as the player wants it ({@link Look}: palette, light, layers, the object on the sky, quality). At most
+     * {@link #BUDGETS}[look.quality] vertices are written.
+     */
+    public static boolean frame(String id, double seconds, float timeOfDay, float rain, boolean darkenAtNight, Look look, Frame out) {
         int sky = index(id);
         if (sky < 0) return false;
         Ctx c = ctx(seconds, timeOfDay, rain, darkenAtNight);
+        use(look == null ? DEFAULT_LOOK : look);
         out.begin();
-        CACHE.dome(sky, c, out);
-        extras(sky, c, out);
+        out.cap = BUDGETS[quality];
+        try {
+            CACHE.dome(sky, c, out);
+            horizonGlow(sky, c, out);
+            deepSky(sky, c, out);
+            heroFrom = heroTo = 0;
+            extras(sky, c, out);
+            comets(sky, c, out);
+            toneFrame(out, out.domeEnd);
+        } finally {
+            out.cap = Integer.MAX_VALUE;
+            shifting = scaling = false;
+            use(DEFAULT_LOOK);
+        }
         return true;
     }
 
@@ -182,6 +227,569 @@ public final class Skies {
         return out.vertices > before;
     }
 
+    // ───────────── the player's look: palette, light, layers, the object on the sky, quality ─────────────
+
+    /**
+     * The object on the sky („Obiekt na niebie”): the sky's own (its sun, moon, planet … – or the one a new sky is
+     * built around), none, or one of the big ones put on any sky.
+     */
+    public static final int HERO_OWN = 0, HERO_NONE = 1, HERO_PLANET = 2, HERO_MOON = 3, HERO_BLACKHOLE = 4, HERO_GIANT = 5, HERO_WORLD = 6, HERO_GALAXY = 7, HERO_COMET = 8;
+    public static final String[] HEROES = {"hero_own", "hero_none", "hero_planet", "hero_moon", "hero_blackhole", "hero_giant", "hero_world", "hero_galaxy", "hero_comet"};
+
+    /** Palettes: the sky's own colours, ready ones (dark, main, light) and the player's own two colours. */
+    public static final String[] PALETTES = {"pal_own", "pal_violet", "pal_pink", "pal_ocean", "pal_emerald", "pal_gold", "pal_fire", "pal_ice", "pal_sunset", "pal_mono", "pal_custom"};
+    public static final int PAL_CUSTOM = PALETTES.length - 1;
+    private static final int[][] PALETTE_RGB = {null, {0x0E0620, 0x8A44F0, 0xF4E2FF}, {0x1C0614, 0xF0489E, 0xFFE4F2}, {0x020E1E, 0x1C86E0, 0xDCF6FF},
+            {0x02140E, 0x18C488, 0xE2FFF2}, {0x1A0B02, 0xF0A02C, 0xFFF4DA}, {0x1C0302, 0xF0461A, 0xFFE8B4}, {0x07111C, 0x86BEEA, 0xFFFFFF},
+            {0x1C0A30, 0xF2607E, 0xFFE4AA}, {0x050506, 0x80808A, 0xFFFFFF}, null};
+
+    /** A palette's dark, main and light colour (the panel's swatches); for the own colours they come from `dark` and `light`. */
+    public static int paletteColor(int palette, int which, int dark, int light) {
+        if (palette == PAL_CUSTOM) return which == 0 ? dark & 0xFFFFFF : which == 2 ? light & 0xFFFFFF : customMain(dark, light);
+        int[] p = PALETTE_RGB[Math.max(0, Math.min(PALETTE_RGB.length - 1, palette))];
+        return p == null ? -1 : p[Math.max(0, Math.min(2, which))];
+    }
+
+    /** The main colour of the player's own palette: between their two, a little richer. */
+    private static int customMain(int dark, int light) {
+        return saturate(mixRgb(dark & 0xFFFFFF, light & 0xFFFFFF, 0.55f), 1.25f);
+    }
+
+    /**
+     * How the player wants the skies to look – the „Niebo” settings. Mutable: the module keeps one and fills it in
+     * before each frame (nothing is allocated); a new one is the look of every setting at its default.
+     */
+    public static final class Look {
+        public static final int LOW = 0, MEDIUM = 1, HIGH = 2, ULTRA = 3;
+        /** {@link #PALETTES}: 0 the sky's own colours; {@link #PAL_CUSTOM}: customDark … customLight. */
+        public int palette;
+        public int customDark = 0x1C0A36, customLight = 0xFFD2F4;
+        /** How strongly the palette recolours the sky (0 … 1), its light (0.5 … 1.5) and colour (0 … 2). */
+        public float paletteMix = 0.85f, brightness = 1f, saturation = 1f;
+        /** 0 … 2 each (1 = the sky as it is made): stars, their twinkle, clouds and gas, aurora, the glow at the horizon, the glow round bright things. */
+        public float stars = 1f, twinkle = 1f, clouds = 1f, aurora = 1f, horizon = 1f, bloom = 1f;
+        /** Shooting stars and comets: 0 none … 3 three times as often. */
+        public float meteors = 1f;
+        /** {@link #HEROES}; its palette (0 = like the sky); its size (0.5 … 2.5); moved round (degrees, -180 … 180) and up (-30 … 40). */
+        public int hero, heroPalette;
+        public float heroSize = 1f, heroAz, heroEl;
+        /** {@link #LOW} … {@link #ULTRA}: how many vertices the sky may use ({@link #BUDGETS}). */
+        public int quality = HIGH;
+    }
+
+    static final Look DEFAULT_LOOK = new Look();
+    /** Per quality: how much of the stars and the clouds is drawn, and how round the soft lights are. */
+    private static final float[] DETAIL = {0.4f, 0.7f, 1f, 1.45f}, SEG_K = {0.5f, 0.75f, 1f, 1.3f};
+
+    private static int quality = Look.HIGH;
+    private static float detail = 1f, segK = 1f, starK = 1f, twinkleK = 1f, cloudK = 1f, auroraK = 1f, meteorK = 1f, horizonK = 1f, bloomK = 1f;
+    private static int heroKind;
+    private static double heroDAz, heroDEl, heroScale = 1;
+    /**
+     * Between {@link #heroBegin} and {@link #heroEnd}: boards are moved as the player wants (a sky's own object) and
+     * what is drawn on them is scaled (any object).
+     */
+    private static boolean shifting, scaling;
+    private static int heroFrom, heroTo;
+    private static final int[] SKY_PAL = new int[3], HERO_PAL = new int[3];
+    private static boolean skyPal, heroPal, toneOn;
+    private static float palMix = 0.85f, toneSat = 1f, toneBright = 1f;
+    /** Everything of the look that changes the dome's cached colours. */
+    private static long lookKey;
+
+    /** Takes the look's settings in (clamped – a hand-edited config cannot break anything). */
+    /** A setting clamped to its range; not a number at all (a broken config) counts as `def`. */
+    private static float setting(float v, float lo, float hi, float def) {
+        return v == v ? clamp(v, lo, hi) : def;
+    }
+
+    private static void use(Look l) {
+        quality = Math.max(Look.LOW, Math.min(Look.ULTRA, l.quality));
+        detail = DETAIL[quality];
+        segK = SEG_K[quality];
+        starK = setting(l.stars, 0f, 2f, 1f);
+        twinkleK = setting(l.twinkle, 0f, 2f, 1f);
+        cloudK = setting(l.clouds, 0f, 2f, 1f);
+        auroraK = setting(l.aurora, 0f, 2f, 1f);
+        meteorK = setting(l.meteors, 0f, 3f, 1f);
+        horizonK = setting(l.horizon, 0f, 2f, 1f);
+        bloomK = setting(l.bloom, 0f, 2f, 1f);
+        heroKind = Math.max(0, Math.min(HEROES.length - 1, l.hero));
+        heroDAz = Math.toRadians(setting(l.heroAz, -180f, 180f, 0f));
+        heroDEl = Math.toRadians(setting(l.heroEl, -30f, 40f, 0f));
+        heroScale = setting(l.heroSize, 0.5f, 2.5f, 1f);
+        palMix = setting(l.paletteMix, 0f, 1f, 0.85f);
+        toneSat = setting(l.saturation, 0f, 2f, 1f);
+        toneBright = setting(l.brightness, 0.5f, 1.5f, 1f);
+        skyPal = fillPalette(l.palette, l, SKY_PAL) && palMix > 0.004f;
+        heroPal = l.heroPalette != 0 && fillPalette(l.heroPalette, l, HERO_PAL);
+        toneOn = Math.abs(toneSat - 1f) > 0.004f || Math.abs(toneBright - 1f) > 0.004f;
+        long k = skyPal ? (l.palette + 1) * 31L + (l.palette == PAL_CUSTOM ? (l.customDark & 0xFFFFFFL) * 16777259L + (l.customLight & 0xFFFFFF) : 0) : 0;
+        k = k * 131 + Math.round(palMix * 100);
+        k = k * 131 + Math.round(toneSat * 100);
+        k = k * 131 + Math.round(toneBright * 100);
+        k = k * 7 + quality;
+        k = k * 719 + Math.round(Math.toDegrees(heroDAz));
+        k = k * 211 + Math.round(Math.toDegrees(heroDEl));
+        k = k * 3 + (heroKind == HERO_OWN ? 1 : 0);
+        lookKey = k;
+    }
+
+    private static boolean fillPalette(int palette, Look l, int[] into) {
+        if (palette <= 0 || palette > PAL_CUSTOM) return false;
+        if (palette == PAL_CUSTOM) {
+            into[0] = l.customDark & 0xFFFFFF;
+            into[1] = customMain(l.customDark, l.customLight);
+            into[2] = l.customLight & 0xFFFFFF;
+        } else System.arraycopy(PALETTE_RGB[palette], 0, into, 0, 3);
+        return true;
+    }
+
+    /**
+     * A colour through the look: a palette maps how light it is onto dark → main → light (mixed with the colour
+     * itself by `mix`), then colour and light. Alpha stays.
+     */
+    static int tone(int argb, int[] pal, float mix, float sat, float bright) {
+        float r = (argb >> 16 & 255) / 255f, g = (argb >> 8 & 255) / 255f, b = (argb & 255) / 255f;
+        if (pal != null && mix > 0) {
+            // a square root of the light: a dark night still gets some of the palette's colour
+            float l = (float) Math.sqrt(r * 0.2126f + g * 0.7152f + b * 0.0722f);
+            int lo, hi;
+            float t;
+            if (l < 0.5f) {
+                lo = pal[0];
+                hi = pal[1];
+                t = l * 2;
+            } else {
+                lo = pal[1];
+                hi = pal[2];
+                t = (l - 0.5f) * 2;
+            }
+            r = lerp(r, lerp(r(lo), r(hi), t), mix);
+            g = lerp(g, lerp(g(lo), g(hi), t), mix);
+            b = lerp(b, lerp(b(lo), b(hi), t), mix);
+        }
+        if (sat != 1f) {
+            float l = r * 0.2126f + g * 0.7152f + b * 0.0722f;
+            r = l + (r - l) * sat;
+            g = l + (g - l) * sat;
+            b = l + (b - l) * sat;
+        }
+        r *= bright;
+        g *= bright;
+        b *= bright;
+        return argb & 0xFF000000 | Math.round(clamp(r, 0, 1) * 255) << 16 | Math.round(clamp(g, 0, 1) * 255) << 8 | Math.round(clamp(b, 0, 1) * 255);
+    }
+
+    /** A dome colour through the sky's look. */
+    private static int toneSky(int argb) {
+        return skyPal || toneOn ? tone(argb, skyPal ? SKY_PAL : null, palMix, toneSat, toneBright) : argb;
+    }
+
+    /** Everything after the dome through the look: the object on the sky in its own palette when it has one. */
+    private static void toneFrame(Frame f, int from) {
+        boolean sky = skyPal || toneOn;
+        if (!sky && !heroPal) return;
+        int[] argb = f.argb;
+        for (int i = from, n = f.vertices; i < n; i++) {
+            if (heroPal && i >= heroFrom && i < heroTo) argb[i] = tone(argb[i], HERO_PAL, 0.92f, toneSat, toneBright);
+            else if (sky) argb[i] = tone(argb[i], skyPal ? SKY_PAL : null, palMix, toneSat, toneBright);
+        }
+    }
+
+    private static int saturate(int rgb, float k) {
+        float r = r(rgb), g = g(rgb), b = b(rgb), l = r * 0.2126f + g * 0.7152f + b * 0.0722f;
+        return Math.round(clamp(l + (r - l) * k, 0, 1) * 255) << 16 | Math.round(clamp(l + (g - l) * k, 0, 1) * 255) << 8 | Math.round(clamp(l + (b - l) * k, 0, 1) * 255);
+    }
+
+    // ───────────── per sky: the far gas, the glow at the horizon, the motes, where a big object goes ─────────────
+
+    /** How much far gas („Chmury i mgławice”) each sky has at 100 %, in its two colours. */
+    private static final float[] NEB = {0, 0, 0.35f, 0.5f, 0.22f, 0, 0.55f, 0.5f, 0.3f, 0, 0.18f, 0.25f, 0, 0, 0, 0.15f, 0, 0.2f, 0, 0.35f, 0, 0, 0.45f, 0,
+            0.6f, 0.16f, 0.55f, 0.5f};
+    private static final int[][] NEB_RGB = {{0, 0}, {0, 0}, {0x3A5AA0, 0x6A4AA0}, {0x8A4CE0, 0x3A7CE0}, {0x1A8A7A, 0x5A3AA0}, {0, 0}, {0x2B4C9A, 0x6A3CA8},
+            {0x5A2AA8, 0xB04A6A}, {0x3A4A8A, 0x8A4A3A}, {0, 0}, {0x2EC4B6, 0xE94BA5}, {0x6A0A14, 0x3A0A2A}, {0, 0}, {0, 0}, {0, 0}, {0x5AA8D0, 0x8A9AE0},
+            {0, 0}, {0x5A8A0A, 0x2A6A2A}, {0, 0}, {0x3AA88A, 0x8A4AC8}, {0, 0}, {0, 0}, {0x8A44D8, 0xD06AC8}, {0, 0},
+            {0x9A40E8, 0xE04AB8}, {0x2A4A8A, 0x4A6AA0}, {0x2A3A9A, 0x7A3AB8}, {0xC03AD0, 0x6A2AC0}};
+    /** The glow along each sky's horizon: its colour and how strong it is at 100 %. */
+    private static final int[] GLOW_RGB = {0xEAF4FF, 0xFFB070, 0x4A6AB0, 0x8A5CE0, 0x2AC890, 0xFF5A14, 0x4A5AA8, 0x6A3CC8, 0xD9823E, 0xFF4FA0, 0x2E8A9A, 0xB0101A,
+            0xFFB050, 0xFFC8A0, 0xFFD0E8, 0xBFE8FF, 0x6E5A8A, 0xA8E61D, 0x3AB8E0, 0xFF9A7A, 0xF0F6FF, 0xFFC0D8, 0xA060E0, 0xFF1AC8,
+            0xD070FF, 0x9AB8E0, 0x5A4AB0, 0xFF60C8};
+    private static final float[] GLOW_K = {0.22f, 0.42f, 0.3f, 0.4f, 0.32f, 0.45f, 0.3f, 0.36f, 0.38f, 0.45f, 0.3f, 0.42f, 0.4f, 0.38f, 0.34f, 0.38f, 0.14f, 0.4f, 0.26f,
+            0.38f, 0.24f, 0.38f, 0.4f, 0.34f, 0.72f, 0.5f, 0.45f, 0.7f};
+    /** The two colours of the glowing motes in the air under each sky. */
+    private static final int[][] MOTE_RGB = {{0xFFF6D8, 0xBFE0FF}, {0xFFC080, 0xFF8AB0}, {0xCFE0FF, 0xFFFFFF}, {0xE0A8FF, 0x8AC8FF}, {0x7AFFC8, 0xB08AFF},
+            {0xFF8A2A, 0xFFD070}, {0xA8C8FF, 0xFFE0B0}, {0xFFB070, 0xB08AFF}, {0xFFD8A0, 0xA8B8FF}, {0xFF6AD0, 0x6AE8FF}, {0x8AF6E6, 0xFF9AD8},
+            {0xFF4A4A, 0xFFA080}, {0xFFE8A0, 0xFFC070}, {0xFFE0C8, 0xFFB8D0}, {0xFFD8F0, 0xD8E0FF}, {0xE6F8FF, 0xBFE8FF}, {0xC8D8FF, 0xFFFFFF},
+            {0xC6FF4A, 0x7AFFA0}, {0xA8F0FF, 0xE6FBFF}, {0x9CFFE0, 0xFFB080}, {0xFFF6D8, 0xD8F0FF}, {0xFFC6DC, 0xFFF0F6}, {0xE3A8FF, 0xFFD6F4},
+            {0x00C8FF, 0xFF1AC8}, {0xE0A0FF, 0xFF9AE0}, {0xD8E8FF, 0xFFFFFF}, {0xA8E8FF, 0xD0B8FF}, {0xFF8AE8, 0xC88AFF}};
+    /** Where a big object stands on each sky (azimuth, elevation), and how big next to the others. */
+    private static final float[][] HERO_SPOT = {{120, 34}, {300, 30}, {160, 32}, {150, 30}, {200, 34}, {205, 30}, {62, 24}, {200, 32}, {150, 42}, {180, 30},
+            {104, 33}, {100, 24}, {290, 30}, {120, 30}, {44, 25}, {300, 30}, {40, 35}, {210, 30}, {0, 50}, {60, 30}, {300, 30}, {200, 30}, {112, 39},
+            {30, 25}, {36, 30}, {110, 15}, {220, 30}, {300, 44}};
+    private static final float[] HERO_SIZE = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.25f, 1.6f, 1.2f, 0.7f};
+    /** „Own” object of each sky: drawn by the sky itself (HERO_OWN), none, or one of the big ones (the new skies). */
+    private static final int[] OWN_HERO = {HERO_NONE, HERO_OWN, HERO_OWN, HERO_OWN, HERO_NONE, HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN,
+            HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN, HERO_OWN, HERO_NONE, HERO_OWN, HERO_NONE, HERO_OWN, HERO_NONE, HERO_OWN, HERO_OWN, HERO_OWN,
+            HERO_PLANET, HERO_MOON, HERO_COMET, HERO_WORLD};
+
+    /** The two colours of the motes in the air under sky `id` through the look (the game draws them near you). */
+    public static int moteColor(String id, int which, Look look) {
+        int sky = Math.max(0, index(id));
+        use(look);
+        int c = toneSky(0xFF000000 | MOTE_RGB[sky][which & 1]) & 0xFFFFFF;
+        use(DEFAULT_LOOK);
+        return c;
+    }
+
+    /** Most motes in the air at 100 % ({@link #motes}) and the box round the camera they fill (blocks). */
+    public static final int MOTES = 200;
+    static final double MOTE_BOX = 30;
+
+    /**
+     * „Drobinki w powietrzu”: soft glowing specks in the air round the camera in the colours of sky `id` through the
+     * look – fixed in the world (they drift slowly and the camera moves through them), in blocks from the camera, drawn
+     * as they are (not scaled like the sky). amount 0 … 1; night 0 (day) … 1 (night: brighter); rain thins them out.
+     * Returns false when there is nothing to draw.
+     */
+    public static boolean motes(Frame out, String id, Look look, double seconds, double camX, double camY, double camZ, float amount, float night, float rain) {
+        out.begin();
+        out.raw = true;
+        int sky = index(id);
+        if (sky < 0 || !(amount > 0.004f)) return false;
+        Look l = look == null ? DEFAULT_LOOK : look;
+        int q = Math.max(Look.LOW, Math.min(Look.ULTRA, l.quality));
+        int n = Math.round(MOTES * clamp(amount, 0f, 1f) * (q == Look.LOW ? 0.45f : q == Look.MEDIUM ? 0.7f : 1f) * (1f - clamp(rain, 0f, 1f) * 0.7f));
+        if (n <= 0) return false;
+        use(l);
+        int c0 = toneSky(0xFF000000 | MOTE_RGB[sky][0]) & 0xFFFFFF, c1 = toneSky(0xFF000000 | MOTE_RGB[sky][1]) & 0xFFFFFF;
+        use(DEFAULT_LOOK);
+        boolean core = q >= Look.HIGH;
+        float vis = 0.5f + 0.5f * clamp(night, 0f, 1f);
+        double half = MOTE_BOX / 2;
+        out.ensure(n * (core ? 32 : 16));
+        for (int i = 0; i < n; i++) {
+            double h1 = rnd(i, 1), h2 = rnd(i, 2), h3 = rnd(i, 3), h4 = rnd(i, 4), h5 = rnd(i, 5);
+            // a slow wander of its own round a spot fixed in the world, plus a breeze
+            double wx = h1 * MOTE_BOX + seconds * (0.05 + h4 * 0.1) + Math.sin(seconds * (0.21 + h5 * 0.2) + h2 * 40) * 0.9;
+            double wy = h2 * MOTE_BOX + Math.sin(seconds * (0.33 + h1 * 0.25) + h3 * 31) * 0.7;
+            double wz = h3 * MOTE_BOX + seconds * 0.03 + Math.cos(seconds * (0.18 + h2 * 0.2) + h4 * 27) * 0.9;
+            double x = wrap(wx - camX, half), y = wrap(wy - camY, half), z = wrap(wz - camZ, half);
+            double edge = Math.min(half - Math.abs(x), Math.min(half - Math.abs(y), half - Math.abs(z)));
+            double d = Math.sqrt(x * x + y * y + z * z);
+            if (edge <= 0 || d < 0.8) continue;
+            float a = (float) (Math.min(1, edge / 4) * Math.min(1, (d - 0.8) / 2.5)) * vis
+                    * (float) (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(seconds * (0.9 + h5 * 1.7) + h1 * 60)));
+            if (a < 0.01f) continue;
+            int rgb = mixRgb(c0, c1, (float) h4);
+            double r = 0.09 + h5 * 0.1;
+            // a disc facing the camera: u across, v up
+            double dx = x / d, dy = y / d, dz = z / d;
+            double ux = -dz, uz = dx, ul = Math.sqrt(ux * ux + uz * uz);
+            if (ul < 1e-4) {
+                ux = 1;
+                uz = 0;
+                ul = 1;
+            }
+            ux /= ul;
+            uz /= ul;
+            double vx = -dy * uz, vy = uz * dx - ux * dz, vz = dy * ux;
+            moteDisc(out, x, y, z, ux, uz, vx, vy, vz, r * 2.6, argb(0.34f * a, rgb), argb(0f, rgb));
+            if (core) moteDisc(out, x, y, z, ux, uz, vx, vy, vz, r * 0.75, argb(0.9f * a, mixRgb(rgb, 0xFFFFFF, 0.55f)), argb(0.1f * a, rgb));
+        }
+        return out.vertices > 0;
+    }
+
+    private static double wrap(double v, double half) {
+        double box = half * 2;
+        double m = v % box;
+        if (m < 0) m += box;
+        return m - half;
+    }
+
+    /** An octagon round (x, y, z) in the plane of u and v: `in` at the middle, `rim` at the edge (four quads). */
+    private static void moteDisc(Frame f, double x, double y, double z, double ux, double uz, double vx, double vy, double vz, double r, int in, int rim) {
+        for (int k = 0; k < 8; k += 2) {
+            f.vertex(x, y, z, in);
+            for (int j = 0; j < 3; j++) {
+                double ang = (k + j) * (Math.PI / 4);
+                double cu = Math.cos(ang) * r, cv = Math.sin(ang) * r;
+                f.vertex(x + ux * cu + vx * cv, y + vy * cv, z + uz * cu + vz * cv, rim);
+            }
+        }
+    }
+
+    /** A sky that has stars the whole night (the fine far stars too). */
+    private static boolean fineStars(int sky) {
+        return switch (sky) {
+            case 5, 16, 18 -> false;
+            default -> true;
+        };
+    }
+
+    /**
+     * Where the object of this sky stands now: (px, py, pz) – its spot moved by the player's settings (the own
+     * objects of the hand-made skies stand where their sky draws them).
+     */
+    private static void heroAim(int sky) {
+        aim(HERO_SPOT[sky][0], HERO_SPOT[sky][1]);
+        double h = Math.sqrt(px * px + pz * pz);
+        double az = Math.atan2(px, -pz) + heroDAz, el = Math.min(1.5, Math.max(-0.02, Math.atan2(py, h) + heroDEl));
+        double ce = Math.cos(el);
+        px = ce * Math.sin(az);
+        py = Math.sin(el);
+        pz = -ce * Math.cos(az);
+    }
+
+    /**
+     * Where the object goes in a sky's drawing order: true when the sky should draw its own one now (inside
+     * heroBegin … {@link #heroEnd}, where boards are moved and what is on them scaled as the player wants); else
+     * the chosen big object is drawn here, or nothing.
+     */
+    private static boolean heroBegin(Frame f, Ctx c, int sky) {
+        heroFrom = f.vertices;
+        int kind = heroKind == HERO_OWN ? OWN_HERO[sky] : heroKind;
+        if (kind == HERO_NONE) return false;
+        scaling = true;
+        if (kind == HERO_OWN) {
+            shifting = true;
+            return true;
+        }
+        // a big object stands on its spot (moved by the settings already), its boards are not moved again
+        heroAim(sky);
+        board(px, py, pz, 0);
+        bigObject(kind, f, c, sky);
+        return false;
+    }
+
+    private static void heroEnd(Frame f) {
+        shifting = false;
+        scaling = false;
+        heroTo = f.vertices;
+    }
+
+    /** A sky without an object of its own: the chosen big one, here in its drawing order. */
+    private static void heroSlot(Frame f, Ctx c, int sky) {
+        heroBegin(f, c, sky);
+        heroEnd(f);
+    }
+
+    /** By day a big object is pale, like the moon in the afternoon. */
+    private static float heroLight(int sky, Ctx c) {
+        if (!daySky(sky)) return 1f - c.rain * 0.5f;
+        float night = c.darkenAtNight ? 1f - c.day : 0f;
+        return (0.5f + 0.5f * night) * (1f - c.rain * 0.6f);
+    }
+
+    /** One of the big objects on the board as it stands (its middle at the board's middle). */
+    private static void bigObject(int kind, Frame f, Ctx c, int sky) {
+        float a = heroLight(sky, c);
+        double k = HERO_SIZE[sky];
+        double bxs = bx, bys = by, bzs = bz;
+        switch (kind) {
+            case HERO_PLANET -> {
+                board(bxs, bys, bzs, 0.3);
+                planet(f, c, 0.25 * k, SPR_PLANET_V, SPR_RINGS_BACK_V, SPR_RINGS_FRONT_V, 0xA070F0, 0xF4E8FF, 0xC9A6FF, a);
+            }
+            case HERO_MOON -> bigMoon(f, c, 0.13 * k, a);
+            case HERO_BLACKHOLE -> {
+                board(bxs, bys, bzs, -0.3);
+                blackHoleBody(f, c, 0.1 * k);
+            }
+            case HERO_GIANT -> gasGiant(f, c, 0.2 * k, a);
+            case HERO_WORLD -> world(f, c, 0.16 * k, a);
+            case HERO_GALAXY -> {
+                board(bxs, bys, bzs, 0.5);
+                glow(f, 0, 0, 0.55 * k, 0x6A5CC8, 0.22f * a, 24, 4);
+                glow(f, 0, 0, 0.16 * k, 0xFFE2C0, 0.25f * a, 16, 3);
+                playTurned(f, sprite(SPR_GALAXY), 0.38 * k, a, -c.t * 0.01, 0.56);
+            }
+            default -> {
+                board(bxs, bys, bzs, 2.35);
+                comet(f, c, 0.95 * k, a, 0);
+            }
+        }
+    }
+
+    // ───────────── the big objects ─────────────
+
+    /** The giant moon: craters, seas, a soft terminator, a wide halo and a faint ring of ice light around it. */
+    private static void bigMoon(Frame f, Ctx c, double r, float a) {
+        glow(f, 0, 0, r * 9.5, 0x9FB6E8, 0.13f * a, 24, 5);
+        glow(f, 0, 0, r * 3.4, 0xDCE6FF, 0.24f * a, 24, 4);
+        hoop(f, 0, 0, r * 2.35, r * 2.5, 1, 0, argb(0f, 0xCFDCFF), argb(0.09f * a, 0xE6EEFF), 64, 0, Math.PI * 2);
+        hoop(f, 0, 0, r * 2.5, r * 2.75, 1, 0, argb(0.09f * a, 0xE6EEFF), argb(0f, 0xB8C8F0), 64, 0, Math.PI * 2);
+        play(f, sprite(SPR_BIG_MOON), 0, 0, r, a);
+        // the lit limb glows a little brighter
+        hoop(f, 0, 0, r * 0.97, r * 1.06, 1, 0, argb(0.32f * a, 0xFFFFFF), argb(0f, 0xDCE6FF), 32, Math.PI * 0.45, Math.PI * 1.3);
+    }
+
+    /** A banded giant without rings: its storms go round with it, a great red storm, a soft rim of air. */
+    private static void gasGiant(Frame f, Ctx c, double r, float a) {
+        glow(f, 0, 0, r * 3.2, 0xFFB070, 0.16f * a, 28, 4);
+        play(f, sprite(SPR_GIANT), 0, 0, r, a);
+        for (int i = 0; i < 6; i++) {
+            double lat = -0.7 + i * 0.27, lon = c.t * (0.018 + 0.004 * (i % 3)) + i * 2.3;
+            double front = cs(lon);
+            if (front <= 0.05) continue;
+            double w = Math.sqrt(1 - lat * lat), x = sn(lon) * w;
+            double lit = clampD(-0.55 * x + 0.45 * lat + 0.7 * front * w, 0, 1);
+            float k = (float) (Math.min(1, front * 2.2) * (0.25 + 0.75 * lit)) * a;
+            boolean great = i == 2;
+            glow(f, x * r, lat * r, r * (great ? 0.22 : 0.12) * front, r * (great ? 0.1 : 0.04), 0, great ? 0xE0602E : 0xFFF2E0, great ? 0xB8482A : 0xF2D8B8, (great ? 0.9f : 0.5f) * k, 10, 2);
+        }
+        hoop(f, 0, 0, r * 0.98, r * 1.1, 1, 0, argb(0.45f * a, 0xFFD8A8), argb(0f, 0xFFB070), 48, Math.PI * 0.35, Math.PI * 1.4);
+    }
+
+    /** A living world: seas, land, swirling white clouds and a cyclone, a thin blue rim of air on its day side. */
+    private static void world(Frame f, Ctx c, double r, float a) {
+        glow(f, 0, 0, r * 3.4, 0x6AA8FF, 0.16f * a, 28, 4);
+        play(f, sprite(SPR_WORLD), 0, 0, r, a);
+        hoop(f, 0, 0, r * 0.985, r * 1.13, 1, 0, argb(0.62f * a, 0x9ED4FF), argb(0f, 0x4A8AFF), 48, Math.PI * 0.3, Math.PI * 1.45);
+        hoop(f, 0, 0, r * 0.99, r * 1.05, 1, 0, argb(0.2f * a, 0x9ED4FF), argb(0f, 0x4A8AFF), 48, 0, Math.PI * 2);
+    }
+
+    /**
+     * A comet on the board: its head with a green coma, a wide curved tail of dust and a straight blue tail of gas,
+     * both pointing along the board's a axis, with streaks running out along them. len: the tail's length (radians).
+     */
+    private static void comet(Frame f, Ctx c, double len, float a, int seed) {
+        if (a <= 0.02f) return;
+        int segs = Math.max(8, Math.round(18 * segK));
+        // the dust tail: wide, curving away, warm white
+        double prevX = 0, prevY = 0, prevW = 0.004;
+        float prevA = 0.85f * a;
+        room(f, segs * 8);
+        for (int i = 1; i <= segs; i++) {
+            double s = (double) i / segs;
+            double x = s * len, y = s * s * len * 0.3, w = 0.008 + s * len * 0.2;
+            float al = (float) (Math.pow(1 - s, 1.15) * 0.85 * (0.85 + 0.15 * sn(s * 23 - c.t * 0.9 + seed))) * a;
+            band(f, prevX, prevY, prevW, prevA, x, y, w, al, 0xFFF4E0, 0xFFD8B0);
+            prevX = x;
+            prevY = y;
+            prevW = w;
+            prevA = al;
+        }
+        // the gas tail: straight and narrow, blue, with knots running out along it
+        prevX = 0;
+        prevY = 0;
+        prevW = 0.003;
+        prevA = 0.6f * a;
+        room(f, segs * 8);
+        for (int i = 1; i <= segs; i++) {
+            double s = (double) i / segs;
+            double x = s * len * 1.2, y = -s * len * 0.04, w = 0.004 + s * len * 0.045;
+            float al = (float) ((1 - s) * 0.8 * (0.7 + 0.3 * sn(s * 40 - c.t * 2.1 + seed))) * a;
+            band(f, prevX, prevY, prevW, prevA, x, y, w, al, 0xBFE4FF, 0x5A9AFF);
+            prevX = x;
+            prevY = y;
+            prevW = w;
+            prevA = al;
+        }
+        glow(f, 0, 0, 0.16 * len, 0x6AC8F0, 0.12f * a, 20, 3);
+        glow(f, 0, 0, 0.055 * len, 0x8AF0D0, 0.4f * a, 16, 3);
+        glow(f, 0, 0, 0.018 * len, 0xF0FFF8, 0.8f * a, 12, 2);
+        glow(f, 0, 0, 0.006 * len, 0xFFFFFF, a, 8, 1);
+    }
+
+    /** A piece of a soft band from (x0, y0) to (x1, y1): bright along its middle, nothing at its half-widths. */
+    private static void band(Frame f, double x0, double y0, double w0, float a0, double x1, double y1, double w1, float a1, int mid, int edge) {
+        double dx = x1 - x0, dy = y1 - y0, l = Math.sqrt(dx * dx + dy * dy);
+        if (l < 1e-9) return;
+        double nx = -dy / l, ny = dx / l;
+        int m0 = argb(a0, mid), m1 = argb(a1, mid), e = argb(0, edge);
+        pt(f, x0 - nx * w0, y0 - ny * w0, e);
+        pt(f, x1 - nx * w1, y1 - ny * w1, e);
+        pt(f, x1, y1, m1);
+        pt(f, x0, y0, m0);
+        pt(f, x0, y0, m0);
+        pt(f, x1, y1, m1);
+        pt(f, x1 + nx * w1, y1 + ny * w1, e);
+        pt(f, x0 + nx * w0, y0 + ny * w0, e);
+    }
+
+    // ───────────── layers every sky gets: the glow at the horizon, far gas, fine stars, comets ─────────────
+
+    /** A wide soft glow along the whole horizon in the sky's colour, breathing slowly along it. */
+    private static void horizonGlow(int sky, Ctx c, Frame f) {
+        float k = GLOW_K[sky] * horizonK * (1f - c.rain * 0.7f);
+        if (daySky(sky) && c.darkenAtNight) k *= 0.45f + 0.55f * c.day;
+        if (k < 0.01f) return;
+        int segs = quality >= Look.HIGH ? 48 : 24, rgb = GLOW_RGB[sky];
+        int hot = mixRgb(rgb, 0xFFFFFF, 0.25f);
+        f.ensure(segs * 12);
+        for (int i = 0; i < segs; i++) {
+            double a0 = i * 360.0 / segs, a1 = (i + 1) * 360.0 / segs;
+            float b0 = k * (float) (0.78 + 0.22 * sn(a0 * RAD * 3 + c.t * 0.05) * sn(a0 * RAD * 2 - c.t * 0.031));
+            float b1 = k * (float) (0.78 + 0.22 * sn(a1 * RAD * 3 + c.t * 0.05) * sn(a1 * RAD * 2 - c.t * 0.031));
+            sky(f, a0, -2, argb(0, hot));
+            sky(f, a1, -2, argb(0, hot));
+            sky(f, a1, 1.5, argb(0.9f * b1, hot));
+            sky(f, a0, 1.5, argb(0.9f * b0, hot));
+            sky(f, a0, 1.5, argb(0.9f * b0, hot));
+            sky(f, a1, 1.5, argb(0.9f * b1, hot));
+            sky(f, a1, 6, argb(0.45f * b1, rgb));
+            sky(f, a0, 6, argb(0.45f * b0, rgb));
+            sky(f, a0, 6, argb(0.45f * b0, rgb));
+            sky(f, a1, 6, argb(0.45f * b1, rgb));
+            sky(f, a1, 18, argb(0, rgb));
+            sky(f, a0, 18, argb(0, rgb));
+        }
+        f.glowRgb = toneSky(0xFF000000 | hot) & 0xFFFFFF;
+        f.glowK = k;
+    }
+
+    private static final Puffs[] DEEP = new Puffs[IDS.length * 2];
+
+    /** Far gas in the sky's colours at two depths (the far one turns with the stars, the near one drifts faster) and fine far stars. */
+    private static void deepSky(int sky, Ctx c, Frame f) {
+        boolean day = daySky(sky);
+        float night = (day ? (c.darkenAtNight ? 1f - c.day : 0f) : 1f) * (1f - c.rain);
+        float neb = NEB[sky] * night;
+        // the low quality keeps the sky's own layers only
+        if (quality == Look.LOW) return;
+        if (neb > 0.01f && quality >= Look.HIGH) {
+            for (int k = 0; k < 2; k++) {
+                int slot = sky * 2 + k;
+                Puffs p = DEEP[slot];
+                if (p == null) {
+                    int a = NEB_RGB[sky][0], b = NEB_RGB[sky][1];
+                    DEEP[slot] = p = k == 0 ? gasClouds(200 + sky, 26, new int[] {a, b, mixRgb(mixRgb(a, b, 0.5f), 0xFFFFFF, 0.3f)}, 0.3, 0.8, 0.2)
+                            : gasClouds(300 + sky, 20, new int[] {mixRgb(a, 0xFFFFFF, 0.15f), mixRgb(b, 0xFFFFFF, 0.15f), mixRgb(a, 0xFFFFFF, 0.5f)}, 0.11, 0.9, 0.5);
+                }
+                drawPuffs(f, c, p, neb * (k == 0 ? 0.9f : 0.7f), k == 0 ? c.turn : 0, k == 0 ? 0 : c.t * 0.0024, 6, 1, 0.3f, -0.05);
+            }
+        }
+        if (fineStars(sky) && night > 0.01f) {
+            // fine faint stars between the sky's own: a few at 100 %, the whole field at 200 %
+            float amount = (0.28f + Math.max(0f, starK - 1f) * 0.72f) * Math.min(1f, starK);
+            StarSet s = STARS[40 + sky % 8];
+            if (s == null) STARS[40 + sky % 8] = s = makeStarSet(40 + sky % 8, 3200, 0, 0.0011, null, 0, 6, false);
+            // never more than leaves half of the budget to the sky's own layers and its object, drawn after them
+            int room = (int) Math.min(Integer.MAX_VALUE, (long) f.cap - f.vertices) - BUDGETS[quality] / 2;
+            drawStars(f, c, s, 0.85f * night, mixRgb(GLOW_RGB[sky], 0xFFFFFF, 0.75f), 0, c.turn, Math.min(Math.round(s.n * amount * detail), Math.max(0, room / 4)));
+        }
+    }
+
+    /** Now and then a comet crossing the night sky slowly, more often with more shooting stars. */
+    private static void comets(int sky, Ctx c, Frame f) {
+        if (meteorK <= 0.01f || !fineStars(sky)) return;
+        boolean day = daySky(sky);
+        float night = (day ? (c.darkenAtNight ? 1f - c.day : 0f) : 1f) * (1f - c.rain);
+        if (night < 0.3f) return;
+        double period = 150 / meteorK, life = 48;
+        double t = c.t + 37;
+        long slot = (long) Math.floor(t / period);
+        double p = (t - slot * period - rnd(slot, 811) * Math.max(0, period - life)) / life;
+        if (p <= 0 || p >= 1) return;
+        double az = rnd(slot, 812) * 360, el = 24 + rnd(slot, 813) * 34;
+        // it glides a few degrees while it is seen
+        boardAt(az + p * 9 * (rnd(slot, 814) < 0.5 ? 1 : -1), el - p * 4, 2.1 + rnd(slot, 815) * 1.4);
+        comet(f, c, 0.32 + 0.2 * rnd(slot, 816), pulse(p, 0.25, 0.35) * night * 0.85f, (int) slot);
+        // with many shooting stars, a second lane of them
+        if (meteorK > 1.5f) meteor(f, c, 9.0 / meteorK, 9711, 0.5, night, 0);
+    }
+
     /** {@link #fog} weighs the horizon over this many segments to each side of the look direction (9 × 5° = 45°). */
     static final int FOG_SPAN = 9;
 
@@ -211,7 +819,9 @@ public final class Skies {
             b += weight * (rgb & 255);
         }
         float sum = FOG_SPAN * FOG_SPAN;
-        return Math.round(r / sum) << 16 | Math.round(g / sum) << 8 | Math.round(b / sum);
+        int rgb = Math.round(r / sum) << 16 | Math.round(g / sum) << 8 | Math.round(b / sum);
+        // the far terrain melts into the glow along the horizon too
+        return f.glowK > 0 ? mixRgb(rgb, f.glowRgb, Math.min(0.45f, f.glowK * 0.5f)) : rgb;
     }
 
     // ───────────── the dome ─────────────
@@ -241,6 +851,7 @@ public final class Skies {
 
         void dome(int sky, Ctx c, Frame out) {
             long key = sky;
+            key = key * 1_000_003 + lookKey;
             key = key * 131 + Math.round(c.day * 48);
             key = key * 131 + Math.round(c.rain * 16);
             key = key * 3 + (c.darkenAtNight ? 1 : 0);
@@ -251,7 +862,7 @@ public final class Skies {
                 for (int i = LOW_RING * (SEGMENTS + 1); i < col.length; i++) {
                     domeColor(sky, gx[i], gy[i], gz[i], c, rgb);
                     finish(sky, c, rgb, gy[i]);
-                    col[i] = argb(1f, rgb);
+                    col[i] = toneSky(argb(1f, rgb));
                 }
                 // below the horizon: the colour at -1°, a little darker further down – solid all the way, so nothing
                 // of the game's own sky (its sunset glow, its dark lower half) ever shows through
@@ -279,7 +890,7 @@ public final class Skies {
             }
             // a dome with clouds painted on it (the storm, the nebula) turns as a whole, slowly: they drift without
             // being painted again
-            double turn = sky == 16 ? c.t * 0.004 % (Math.PI * 2) : sky == 10 ? c.t * 0.0012 % (Math.PI * 2) : 0;
+            double turn = sky == 16 ? c.t * 0.004 % (Math.PI * 2) : sky == 10 ? c.t * 0.0012 % (Math.PI * 2) : sky == 27 ? c.t * 0.0016 % (Math.PI * 2) : 0;
             out.horizonTurn = (float) Math.toDegrees(turn);
             double ct = cs(turn), st = sn(turn);
             float flash = flash(sky, c);
@@ -314,11 +925,13 @@ public final class Skies {
      * clouds instead. Only clouds painted on the dome itself (the storm) need them all.
      */
     private static int domeStep(int sky) {
-        return switch (sky) {
+        int step = switch (sky) {
             case 10, 16 -> 1;
-            case 2, 3, 6, 14, 18, 20, 22 -> 3;
+            case 2, 3, 6, 14, 18, 20, 22, 26 -> 3;
             default -> 2;
         };
+        // „Niska”: half the quads (SEGMENTS is a multiple of 2 × 3)
+        return quality == Look.LOW ? step * 2 : step;
     }
 
     /** Skies the game's own clouds fit (the day ones and the storm); the night and space ones hide them. */
@@ -392,6 +1005,10 @@ public final class Skies {
             {-8, 0xD98AA6, 0, 0xFFBED0, 3, 0xFCAAC4, 7, 0xF498BA, 12, 0xE48AB6, 19, 0xC87EB8, 28, 0xA674BC, 42, 0x8466B2, 60, 0x65549E, 90, 0x4A3C80},
             {-8, 0x3A1A5E, 0, 0x62308E, 3, 0x52267C, 8, 0x401C68, 16, 0x2E1352, 30, 0x1E0C3C, 55, 0x12062A, 90, 0x0D0420},
             {-8, 0x1A0B3D, 0, 0x2A1460, 8, 0x1A0B3D, 25, 0x0E0628, 90, 0x05010F},
+            {-8, 0x3A0E50, 0, 0xC85AE8, 2.5, 0xA848D8, 6, 0x8236C0, 12, 0x5E26A0, 20, 0x3E1A7A, 32, 0x26104F, 50, 0x170A34, 70, 0x0E0624, 90, 0x0A041A},
+            {-8, 0x1A2A44, 0, 0x6E90B8, 3, 0x56789E, 7, 0x3E5E86, 13, 0x2A466C, 22, 0x1C3354, 36, 0x12223C, 60, 0x0A162A, 90, 0x060E1E},
+            {-8, 0x140E2A, 0, 0x3E2E6E, 4, 0x2E2460, 10, 0x201A4A, 22, 0x141236, 40, 0x0C0C26, 70, 0x07081A, 90, 0x050614},
+            {-8, 0x4A0A40, 0, 0xF060C0, 3, 0xD848B4, 7, 0xB0329E, 13, 0x861E86, 22, 0x5C146C, 35, 0x3A0C50, 55, 0x220838, 90, 0x140428},
     };
 
     /**
@@ -401,6 +1018,15 @@ public final class Skies {
     static void domeColor(int sky, double x, double y, double z, Ctx c, float[] o) {
         double el = Math.toDegrees(Math.asin(clampD(y, -1, 1)));
         grad(el, o, DOME[sky]);
+        // the light around the sky's object goes where the player moved the object: asked the other way round
+        double hx = x, hy = y, hz = z;
+        if (heroKind == HERO_OWN && (heroDAz != 0 || heroDEl != 0)) {
+            double h = Math.sqrt(x * x + z * z);
+            double az = Math.atan2(x, -z) - heroDAz, e = Math.atan2(y, h) - heroDEl, ce = Math.cos(e);
+            hx = ce * Math.sin(az);
+            hy = Math.sin(e);
+            hz = -ce * Math.cos(az);
+        }
         switch (sky) {
             case 0 -> { // Błękit: lighter around the real sun, an orange glow at sunrise and sunset
                 double low = 1 - Math.min(1, Math.abs(c.sy) * 3);
@@ -409,18 +1035,18 @@ public final class Skies {
                 addRgb(o, 0xFF9A4A, (float) (around(x, y, z, c.sx, c.sy, c.sz, 0.9) * low * 0.6 * (1 - Math.min(1, Math.max(0, el / 35)))));
             }
             case 1 -> { // Zachód słońca: fire around the sun; opposite it a rosy band over the blue shadow of the earth
-                double sun = around(x, y, z, SUNSET_X, SUNSET_Y, SUNSET_Z, 1.0);
+                double sun = around(hx, hy, hz, SUNSET_X, SUNSET_Y, SUNSET_Z, 1.0);
                 mixRgb(o, 0xFF8A2A, (float) (sun * Math.max(0, 1 - Math.max(0, el) / 30)) * 0.85f);
-                addRgb(o, 0xFFD36B, (float) (around(x, y, z, SUNSET_X, SUNSET_Y, SUNSET_Z, 0.4) * 0.5));
-                double far = around(x, y, z, -SUNSET_X, SUNSET_Y, -SUNSET_Z, 1.3);
+                addRgb(o, 0xFFD36B, (float) (around(hx, hy, hz, SUNSET_X, SUNSET_Y, SUNSET_Z, 0.4) * 0.5));
+                double far = around(hx, hy, hz, -SUNSET_X, SUNSET_Y, -SUNSET_Z, 1.3);
                 mixRgb(o, 0x4A4486, (float) (far * 0.5 * Math.max(0, 1 - Math.abs(el - 2) / 6)));
                 addRgb(o, 0xE890A8, (float) (far * 0.28 * Math.max(0, 1 - Math.abs(el - 11) / 8)));
             }
             case 4 -> addRgb(o, 0x1FAF7A, (float) (Math.max(0, -z) * Math.max(0, 1 - el / 40) * 0.28)); // a green glow over the north
-            case 5 -> addRgb(o, 0xFF4A10, (float) (around(x, y, z, HELL[0], HELL[1], HELL[2], 0.9) * 0.22));
-            case 7 -> addRgb(o, 0x6A3CC8, (float) (around(x, y, z, BH_X, BH_Y, BH_Z, 0.55) * 0.35));
-            case 8 -> addRgb(o, 0x5B7BB8, (float) (around(x, y, z, EC_X, EC_Y, EC_Z, 0.55) * 0.35));
-            case 9 -> addRgb(o, 0xFF7A4A, (float) (around(x, y, z, RETRO_X, RETRO_Y, RETRO_Z, 0.55) * 0.4 * Math.max(0, 1 - el / 25)));
+            case 5 -> addRgb(o, 0xFF4A10, (float) (around(hx, hy, hz, HELL[0], HELL[1], HELL[2], 0.9) * 0.22));
+            case 7 -> addRgb(o, 0x6A3CC8, (float) (around(hx, hy, hz, BH_X, BH_Y, BH_Z, 0.55) * 0.35));
+            case 8 -> addRgb(o, 0x5B7BB8, (float) (around(hx, hy, hz, EC_X, EC_Y, EC_Z, 0.55) * 0.35));
+            case 9 -> addRgb(o, 0xFF7A4A, (float) (around(hx, hy, hz, RETRO_X, RETRO_Y, RETRO_Z, 0.55) * 0.4 * Math.max(0, 1 - el / 25)));
             case 10 -> { // Mgławica: its big clouds, teal and magenta with golden edges and dark lanes of dust
                 double wx = fbm(x * 1.5 + 4, y * 1.5, z * 1.5, 3) - 0.5, wy = fbm(x * 1.5, y * 1.5 + 7, z * 1.5, 3) - 0.5;
                 double n = fbm(x * 2.2 + wx * 1.6, y * 2.2 + wy * 1.6, z * 2.2, 5), m = fbm(x * 2.0 + 13 + wy, y * 2.0, z * 2.0 + wx, 5);
@@ -431,13 +1057,13 @@ public final class Skies {
                 addRgb(o, 0xFFC86A, (float) (smooth(0.66, 0.8, n) * smooth(0.56, 0.75, m)) * 0.6f);
                 mixRgb(o, 0x02060C, (float) smooth(0.55, 0.75, fbm(x * 5 + 3, y * 5, z * 5, 3)) * 0.35f);
             }
-            case 11 -> addRgb(o, 0xB0101A, (float) (around(x, y, z, BM_X, BM_Y, BM_Z, 0.6) * 0.4));
+            case 11 -> addRgb(o, 0xB0101A, (float) (around(hx, hy, hz, BM_X, BM_Y, BM_Z, 0.6) * 0.4));
             case 12 -> {
-                addRgb(o, 0xFFD27A, (float) (around(x, y, z, GOLD_X, GOLD_Y, GOLD_Z, 0.5) * 0.38));
-                addRgb(o, 0xFF8A2A, (float) (around(x, y, z, GOLD_X, GOLD_Y, GOLD_Z, 0.9) * 0.18 * Math.max(0, 1 - el / 30)));
+                addRgb(o, 0xFFD27A, (float) (around(hx, hy, hz, GOLD_X, GOLD_Y, GOLD_Z, 0.5) * 0.38));
+                addRgb(o, 0xFF8A2A, (float) (around(hx, hy, hz, GOLD_X, GOLD_Y, GOLD_Z, 0.9) * 0.18 * Math.max(0, 1 - el / 30)));
             }
-            case 13 -> addRgb(o, 0xFFE6A8, (float) (around(x, y, z, DAWN_X, DAWN_Y, DAWN_Z, 0.5) * 0.4));
-            case 15 -> addRgb(o, 0xFFFFFF, (float) (around(x, y, z, ICE_SUN[0], ICE_SUN[1], ICE_SUN[2], 0.6) * 0.2));
+            case 13 -> addRgb(o, 0xFFE6A8, (float) (around(hx, hy, hz, DAWN_X, DAWN_Y, DAWN_Z, 0.5) * 0.4));
+            case 15 -> addRgb(o, 0xFFFFFF, (float) (around(hx, hy, hz, ICE_SUN[0], ICE_SUN[1], ICE_SUN[2], 0.6) * 0.2));
             case 16 -> { // Burza: heavy clouds painted on the dome (it turns as a whole: they drift), pale where they tear
                 double n = fbm(x * 1.7, y * 2.3, z * 1.7, 3), mass = fbm(x * 1.1 + 9, y * 1.5, z * 1.1, 3);
                 float cloud = (float) smooth(0.4, 0.62, n) * (float) Math.min(1, Math.max(0, (el + 4) / 12));
@@ -446,12 +1072,33 @@ public final class Skies {
                 addRgb(o, 0x7A8C99, (float) (smooth(0.55, 0.62, n) * (1 - smooth(0.62, 0.7, n))) * 0.45f);
                 addRgb(o, 0x6E5A8A, (float) (around(x, y, z, 0.7, 0.3, -0.6, 0.6) * 0.15));
             }
-            case 17 -> addRgb(o, 0xC6FF4A, (float) (around(x, y, z, TOXIC_SUN[0], TOXIC_SUN[1], TOXIC_SUN[2], 0.7) * 0.2));
+            case 17 -> addRgb(o, 0xC6FF4A, (float) (around(hx, hy, hz, TOXIC_SUN[0], TOXIC_SUN[1], TOXIC_SUN[2], 0.7) * 0.2));
             case 19 -> {
-                addRgb(o, 0xB45CFF, (float) (around(x, y, z, AL_X, AL_Y, AL_Z, 0.8) * 0.18));
+                addRgb(o, 0xB45CFF, (float) (around(hx, hy, hz, AL_X, AL_Y, AL_Z, 0.8) * 0.18));
                 addRgb(o, 0xFF9A7A, (float) (around(x, y, z, ALIEN_SUNS[0], ALIEN_SUNS[1], ALIEN_SUNS[2], 0.7) * 0.3 * Math.max(0, 1 - el / 25)));
             }
-            case 21 -> addRgb(o, 0xFFD9B0, (float) (around(x, y, z, CHERRY_X, CHERRY_Y, CHERRY_Z, 0.5) * 0.38));
+            case 21 -> addRgb(o, 0xFFD9B0, (float) (around(hx, hy, hz, CHERRY_X, CHERRY_Y, CHERRY_Z, 0.5) * 0.38));
+            case 24 -> { // Planeta pierścieni: a pink glow low in the west, violet light around the planet
+                addRgb(o, 0xFF6ADC, (float) (around(x, y, z, RINGW_GLOW[0], RINGW_GLOW[1], RINGW_GLOW[2], 0.9) * 0.32 * Math.max(0, 1 - el / 26)));
+                aimHero(24);
+                addRgb(o, 0x7A44D8, (float) (around(hx, hy, hz, HX, HY, HZ, 0.75) * 0.28));
+            }
+            case 25 -> { // Wschód księżyca: the moon lights the haze around it
+                aimHero(25);
+                addRgb(o, 0xBFD6F0, (float) (around(hx, hy, hz, HX, HY, HZ, 0.55) * 0.42));
+                addRgb(o, 0x8AA8D0, (float) (around(hx, hy, hz, HX, HY, HZ, 1.2) * 0.12 * Math.max(0, 1 - el / 30)));
+            }
+            case 26 -> { // Kometa: a faint blue light around the comet's head
+                aimHero(26);
+                addRgb(o, 0x4A6AD0, (float) (around(hx, hy, hz, HX, HY, HZ, 0.8) * 0.2));
+            }
+            case 27 -> { // Fioletowa zorza: swirls of pink and violet painted on the dome (it turns: they flow)
+                double n = fbm(x * 1.5 + 3, y * 2.6, z * 1.5, 4), m = fbm(x * 2.2 + 11, y * 1.6, z * 2.2 + 5, 3);
+                float fade = (float) Math.max(0, 1 - Math.max(0, el) / 70);
+                addRgb(o, 0xFF4ACD, (float) (smooth(0.45, 0.72, n) * 0.36 * fade));
+                addRgb(o, 0x8A3CFF, (float) (smooth(0.48, 0.75, m) * 0.3 * fade));
+                mixRgb(o, 0x10021C, (float) (smooth(0.56, 0.74, fbm(x * 4 + 7, y * 4, z * 4, 3)) * 0.3));
+            }
             case 23 -> { // Neon: cyan on one side, magenta on the other
                 float side = (float) (0.5 + 0.5 * x / Math.max(1e-6, Math.sqrt(x * x + z * z)));
                 float low = (float) Math.max(0, 1 - Math.max(0, el) / 14);
@@ -463,6 +1110,18 @@ public final class Skies {
             }
         }
     }
+
+    /** The spot of a sky's big object without the player's moving – the dome's own light around it is moved by domeColor. */
+    private static double HX, HY, HZ;
+
+    private static void aimHero(int sky) {
+        double ce = Math.cos(Math.toRadians(HERO_SPOT[sky][1]));
+        HX = ce * Math.sin(Math.toRadians(HERO_SPOT[sky][0]));
+        HY = Math.sin(Math.toRadians(HERO_SPOT[sky][1]));
+        HZ = -ce * Math.cos(Math.toRadians(HERO_SPOT[sky][0]));
+    }
+
+    private static final double[] RINGW_GLOW = dir(250, 2);
 
     // fixed bodies of the fixed-look skies (unit directions)
     private static final double[] SUNSET = dir(270, 3), BH = dir(200, 32), EC = dir(150, 42), RETRO = dir(180, 11), BM = dir(100, 24);
@@ -528,17 +1187,20 @@ public final class Skies {
             case 3 -> galaxySky(f, c, stars);
             case 4 -> {
                 stars(f, c, 9, 1700, 20, 0.9f * stars, 0xE8FFF6, 0.002, 0);
+                heroSlot(f, c, 4);
                 aurora(f, c, 1f - c.rain * 0.6f, 4, 0);
             }
             case 5 -> hellSky(f, c);
             case 6 -> spaceSky(f, c, stars);
             case 7 -> {
                 stars(f, c, 11, 2000, 22, stars, 0xFFFFFF, 0.002, 0);
-                blackHole(f, c);
+                if (heroBegin(f, c, 7)) blackHole(f, c);
+                heroEnd(f);
             }
             case 8 -> {
                 stars(f, c, 12, 300, 10, 0.9f * stars, 0xFFFFFF, 0.0024, 8);
-                eclipse(f, c);
+                if (heroBegin(f, c, 8)) eclipse(f, c);
+                heroEnd(f);
             }
             case 9 -> retroSky(f, c, stars);
             case 10 -> nebulaSky(f, c, stars);
@@ -554,7 +1216,11 @@ public final class Skies {
             case 20 -> rainbowSky(f, c, stars, light, clear);
             case 21 -> cherrySky(f, c, stars, light, clear);
             case 22 -> amethystSky(f, c, stars);
-            default -> neonSky(f, c, stars);
+            case 23 -> neonSky(f, c, stars);
+            case 24 -> ringworldSky(f, c, stars);
+            case 25 -> moonriseSky(f, c, stars);
+            case 26 -> cometSky(f, c, stars);
+            default -> violetSky(f, c, stars);
         }
     }
 
@@ -573,6 +1239,7 @@ public final class Skies {
             float a = (1f - c.rain * 0.8f) * clamp((float) c.sy * 5f + 1f, 0f, 1f);
             sun(f, c, c.sx, c.sy, c.sz, 0.04, mixRgb(0xFFFBEA, 0xFFE2B0, low), mixRgb(0xFFEEC0, 0xFF9C4E, low), a, 1f);
         }
+        heroSlot(f, c, 0);
         int top = dusk(mixRgb(0xFFFFFF, 0xFFD9B8, low * 0.6f), light), bottom = dusk(mixRgb(0xC9D9EE, 0xE0907A, low * 0.7f), light);
         drawPuffsTinted(f, c, puffs(2), (0.55f + 0.45f * light) * (1f - c.rain * 0.5f), c.t * 0.0011, top);
         drawClouds(f, c, puffs(3), c.t * 0.0007, 0.6f + 0.4f * light, dusk(mixRgb(0xF3F7FF, 0xFFC9A8, low * 0.6f), light), top, bottom, 0xFFD9A0, c.sx, c.sy, c.sz, low * light);
@@ -582,9 +1249,12 @@ public final class Skies {
     private static void sunsetSky(Frame f, Ctx c, float stars, float light, float clear) {
         stars(f, c, 2, 1000, 12, 0.6f * Math.max(stars, 0.4f) * clear, 0xFFE6F0, 0.002, 22);
         float sunA = light * (1f - c.rain * 0.7f);
-        sunRays(f, c, SUNSET_X, SUNSET_Y, SUNSET_Z, 0xFFC680, 0.15f * sunA, 11, 0.09 * Math.PI, 0.91 * Math.PI, 1.05, 31);
-        pillar(f, SUNSET_X, SUNSET_Y, SUNSET_Z, 0.05, 0.3, 0xFFD890, 0.3f * sunA);
-        sun(f, c, SUNSET_X, SUNSET_Y, SUNSET_Z, 0.072, 0xFFF3C4, 0xFF8A38, sunA, 0.5f);
+        if (heroBegin(f, c, 1)) {
+            sunRays(f, c, SUNSET_X, SUNSET_Y, SUNSET_Z, 0xFFC680, 0.15f * sunA, 11, 0.09 * Math.PI, 0.91 * Math.PI, 1.05, 31);
+            pillar(f, SUNSET_X, SUNSET_Y, SUNSET_Z, 0.05, 0.3, 0xFFD890, 0.3f * sunA);
+            sun(f, c, SUNSET_X, SUNSET_Y, SUNSET_Z, 0.072, 0xFFF3C4, 0xFF8A38, sunA, 0.5f);
+        }
+        heroEnd(f);
         drawClouds(f, c, puffs(4), c.t * 0.0009, 0.9f - c.rain * 0.3f, dusk(0x6A3A6E, light), dusk(0x3C2654, light), dusk(0xFF9A52, light), 0xFFE0A0, SUNSET_X, SUNSET_Y, SUNSET_Z, light);
     }
 
@@ -596,7 +1266,8 @@ public final class Skies {
         drawPuffs(f, c, puffs(1), stars, c.turn, 0, 6, 1, 0f, -0.05);
         stars(f, c, 3, 1700, 22, stars, 0xFFFFFF, 0.002, 0);
         poleOff(c, turn);
-        crescent(f, STARRY_MOON[0], STARRY_MOON[1], STARRY_MOON[2], 0.03, -0.5, 0xFFF6DC, 0x26334F, 1f - c.rain * 0.7f);
+        if (heroBegin(f, c, 2)) crescent(f, STARRY_MOON[0], STARRY_MOON[1], STARRY_MOON[2], 0.03, -0.5, 0xFFF6DC, 0x26334F, 1f - c.rain * 0.7f);
+        heroEnd(f);
         shootingStar(f, c, 6.0, 5, 0, stars);
     }
 
@@ -607,7 +1278,8 @@ public final class Skies {
         bandStars(f, c, 7, 1300, 0.9f * stars, 0xFFE9FF);
         drawPuffs(f, c, puffs(6), stars, c.turn, 0, 6, 1, 0f, -0.05);
         stars(f, c, 6, 1400, 16, stars, 0xFFFFFF, 0.002, 0);
-        spiralGalaxy(f, c, stars);
+        if (heroBegin(f, c, 3)) spiralGalaxy(f, c, stars);
+        heroEnd(f);
         poleOff(c, turn);
         shootingStar(f, c, 6.0, 8, 0, stars);
     }
@@ -616,7 +1288,8 @@ public final class Skies {
     private static void spaceSky(Frame f, Ctx c, float stars) {
         drawPuffs(f, c, puffs(7), 1f, 0, c.t * 0.0006, 6, 1, 0.3f, -0.05);
         stars(f, c, 10, 1800, 20, stars, 0xFFFFFF, 0.002, 0);
-        planet(f, c);
+        if (heroBegin(f, c, 6)) planet(f, c);
+        heroEnd(f);
         board(SPACE_MOON[0], SPACE_MOON[1], SPACE_MOON[2], 0.4);
         glow(f, 0, 0, 0.07, 0xBFC8DA, 0.2f, 16, 3);
         play(f, sprite(SPR_GREY_MOON), 0, 0, 0.02, 1f);
@@ -626,7 +1299,8 @@ public final class Skies {
     // 9 Retro: the striped sun sinking behind neon mountains, its stripes running down
     private static void retroSky(Frame f, Ctx c, float stars) {
         stars(f, c, 13, 800, 10, 0.85f * stars, 0xFFE0FF, 0.002, 18);
-        retroSun(f, c);
+        if (heroBegin(f, c, 9)) retroSun(f, c);
+        heroEnd(f);
         retroPeaks(f, c);
         shootingStar(f, c, 7.0, 77, 1, stars);
     }
@@ -639,22 +1313,27 @@ public final class Skies {
         stars(f, c, 14, 1300, 18, stars, 0xFFFFFF, 0.002, 0);
         drawPuffs(f, c, puffs(20), 1f, 0, c.t * 0.0028, 6, 1, 0f, -0.05);
         drawPuffs(f, c, puffs(9), 1f, 0, c.t * 0.0036, 6, 1, 0.45f, -0.05);
-        ringNebula(f, c);
+        if (heroBegin(f, c, 10)) ringNebula(f, c);
+        heroEnd(f);
         shootingStar(f, c, 6.0, 15, 0, stars);
     }
 
     // 11 Krwawy księżyc: a huge red moon with its seas and craters, a glow that breathes, mist drifting across
     private static void bloodSky(Frame f, Ctx c, float stars) {
         stars(f, c, 16, 1500, 16, 0.8f * stars, 0xFFB0B0, 0.002, 0);
-        bloodMoon(f, c);
+        if (heroBegin(f, c, 11)) bloodMoon(f, c);
+        heroEnd(f);
     }
 
     // 12 Złota godzina: a low golden sun, shafts of light, warm clouds, dust glittering in the air
     private static void goldenSky(Frame f, Ctx c, float stars, float light, float clear) {
         stars(f, c, 17, 1200, 12, 0.8f * stars, 0xFFFFFF, 0.002, 10);
         float sunA = light * (1f - c.rain * 0.8f);
-        sunRays(f, c, GOLD_X, GOLD_Y, GOLD_Z, 0xFFF0B0, 0.3f * sunA, 13, 0.04 * Math.PI, 0.96 * Math.PI, 1.15, 41);
-        sun(f, c, GOLD_X, GOLD_Y, GOLD_Z, 0.058, 0xFFFDEA, 0xFF9A2A, sunA, 1f);
+        if (heroBegin(f, c, 12)) {
+            sunRays(f, c, GOLD_X, GOLD_Y, GOLD_Z, 0xFFF0B0, 0.3f * sunA, 13, 0.04 * Math.PI, 0.96 * Math.PI, 1.15, 41);
+            sun(f, c, GOLD_X, GOLD_Y, GOLD_Z, 0.058, 0xFFFDEA, 0xFF9A2A, sunA, 1f);
+        }
+        heroEnd(f);
         drawClouds(f, c, puffs(10), c.t * 0.0008, 0.85f - c.rain * 0.3f, dusk(0xE9B27A, light), dusk(0xB57B58, light), dusk(0xFFE9B0, light), 0xFFF4D0, GOLD_X, GOLD_Y, GOLD_Z, light);
         dust(f, c, 0, 150, GOLD_X, GOLD_Y, GOLD_Z, 0xFFF6C8, sunA);
     }
@@ -664,9 +1343,12 @@ public final class Skies {
         stars(f, c, 18, 1200, 12, Math.max(0.8f * stars, 0.3f * clear), 0xFFFFFF, 0.002, 26);
         crescent(f, DAWN_MOON[0], DAWN_MOON[1], DAWN_MOON[2], 0.026, 0.9, 0xFFFFFF, 0xA9B8DE, (0.55f + 0.45f * (1f - light)) * clear);
         float sunA = light * (1f - c.rain * 0.8f);
-        sunRays(f, c, DAWN_X, DAWN_Y, DAWN_Z, 0xFFE2C0, 0.13f * sunA, 10, 0.1 * Math.PI, 0.9 * Math.PI, 0.9, 51);
-        pillar(f, DAWN_X, DAWN_Y, DAWN_Z, 0.045, 0.36, 0xFFE9C8, 0.4f * sunA);
-        sun(f, c, DAWN_X, DAWN_Y, DAWN_Z, 0.052, 0xFFF9E4, 0xFFBE86, sunA, 0.5f);
+        if (heroBegin(f, c, 13)) {
+            sunRays(f, c, DAWN_X, DAWN_Y, DAWN_Z, 0xFFE2C0, 0.13f * sunA, 10, 0.1 * Math.PI, 0.9 * Math.PI, 0.9, 51);
+            pillar(f, DAWN_X, DAWN_Y, DAWN_Z, 0.045, 0.36, 0xFFE9C8, 0.4f * sunA);
+            sun(f, c, DAWN_X, DAWN_Y, DAWN_Z, 0.052, 0xFFF9E4, 0xFFBE86, sunA, 0.5f);
+        }
+        heroEnd(f);
         drawClouds(f, c, puffs(11), c.t * 0.0008, 0.85f - c.rain * 0.3f, dusk(0xE9A6BE, light), dusk(0x9A86C4, light), dusk(0xFFD9B8, light), 0xFFF0D0, DAWN_X, DAWN_Y, DAWN_Z, light);
         birds(f, c, 0.8f * sunA);
     }
@@ -674,9 +1356,12 @@ public final class Skies {
     // 14 Pastele: cotton-candy clouds, a big pale moon, soft lights floating up, glitter
     private static void pastelSky(Frame f, Ctx c, float stars, float light, float clear) {
         stars(f, c, 19, 1200, 12, 0.8f * stars, 0xFFFFFF, 0.002, 10);
-        board(PASTEL_MOON[0], PASTEL_MOON[1], PASTEL_MOON[2], 0.3);
-        glow(f, 0, 0, 0.36, 0xFFFFFF, 0.2f * clear, 20, 4);
-        play(f, sprite(SPR_PASTEL_MOON), 0, 0, 0.1, (0.78f + 0.22f * (1f - light)) * clear);
+        if (heroBegin(f, c, 14)) {
+            board(PASTEL_MOON[0], PASTEL_MOON[1], PASTEL_MOON[2], 0.3);
+            glow(f, 0, 0, 0.36, 0xFFFFFF, 0.2f * clear, 20, 4);
+            play(f, sprite(SPR_PASTEL_MOON), 0, 0, 0.1, (0.78f + 0.22f * (1f - light)) * clear);
+        }
+        heroEnd(f);
         drawClouds(f, c, puffs(12), c.t * 0.001, 0.9f - c.rain * 0.3f, dusk(0xFFE6F2, light), dusk(0xFFFFFF, light), dusk(0xE9A6DC, light), 0xFFFFFF, 0, 1, 0, 0f);
         bokeh(f, c, light * clear);
         sparkles(f, c, 20, 90, 0xFFFFFF, 0.75f * light, 0.009);
@@ -686,12 +1371,14 @@ public final class Skies {
     private static void icySky(Frame f, Ctx c, float stars, float light, float clear) {
         stars(f, c, 21, 1200, 12, 0.8f * stars, 0xE6F8FF, 0.002, 10);
         aurora(f, c, (0.34f + 0.3f * (1f - light)) * (1f - c.rain * 0.6f), 2, 1);
-        iceSun(f, c, light * (1f - c.rain * 0.8f));
+        if (heroBegin(f, c, 15)) iceSun(f, c, light * (1f - c.rain * 0.8f));
+        heroEnd(f);
         sparkles(f, c, 22, 150, 0xFFFFFF, 0.95f * (0.5f + 0.5f * light), 0.011);
     }
 
     // 16 Burza: forked lightning that lights the clouds from inside, flickers far away, rain hanging under the clouds
     private static void stormSky(Frame f, Ctx c) {
+        heroSlot(f, c, 16);
         sheetLightning(f, c);
         // low clouds racing under the rest, lit from inside when the lightning strikes near them
         aim(strikeAz(c.t), 24);
@@ -702,7 +1389,8 @@ public final class Skies {
 
     // 17 Toksyczne: a sick green sun sending out rings, glowing spores, bubbles rising out of the haze
     private static void toxicSky(Frame f, Ctx c) {
-        toxicSun(f, c);
+        if (heroBegin(f, c, 17)) toxicSun(f, c);
+        heroEnd(f);
         drawPuffs(f, c, puffs(13), 0.9f, 0, c.t * 0.004, 6, 2, 0.5f, -0.05);
         spores(f, c);
         bubbles(f, c, 0xD8FF7A, 0xA8E61D, 0.55f);
@@ -711,6 +1399,7 @@ public final class Skies {
     // 18 Głębia oceanu: shafts of light from the surface, rays gliding overhead, a shoal of fish, bubbles, drifting specks
     private static void oceanSky(Frame f, Ctx c) {
         oceanSurface(f, c);
+        heroSlot(f, c, 18);
         oceanRays(f, c);
         mantas(f, c);
         shoal(f, c);
@@ -723,9 +1412,12 @@ public final class Skies {
         stars(f, c, 23, 1200, 14, stars, 0xE6FFFF, 0.002, 0);
         alienRing(f, c);
         alienSuns(f, c);
-        board(AL_X, AL_Y, AL_Z, -0.25);
-        glow(f, 0, 0, 0.42, 0xA6F5D0, 0.2f, 24, 4);
-        play(f, sprite(SPR_ALIEN_MOON), 0, 0, 0.17, 1f);
+        if (heroBegin(f, c, 19)) {
+            board(AL_X, AL_Y, AL_Z, -0.25);
+            glow(f, 0, 0, 0.42, 0xA6F5D0, 0.2f, 24, 4);
+            play(f, sprite(SPR_ALIEN_MOON), 0, 0, 0.17, 1f);
+        }
+        heroEnd(f);
         board(ALIEN_MOON2[0], ALIEN_MOON2[1], ALIEN_MOON2[2], 0.5);
         glow(f, 0, 0, 0.17, 0xFFB080, 0.25f, 16, 3);
         play(f, sprite(SPR_RUST_MOON), 0, 0, 0.066, 1f);
@@ -736,6 +1428,7 @@ public final class Skies {
     private static void rainbowSky(Frame f, Ctx c, float stars, float light, float clear) {
         stars(f, c, 24, 1200, 12, 0.8f * stars, 0xFFFFFF, 0.002, 10);
         rainbow(f, c, light * (1f - c.rain * 0.3f), 90, -12, 0.42f);
+        heroSlot(f, c, 20);
         sun(f, c, RAINBOW_SUN[0], RAINBOW_SUN[1], RAINBOW_SUN[2], 0.042, 0xFFFDF0, 0xFFE9B0, light * (1f - c.rain * 0.8f), 1f);
         drawClouds(f, c, puffs(14), c.t * 0.0009, 0.9f - c.rain * 0.3f, dusk(0xF7FAFF, light), dusk(0xFFFFFF, light), dusk(0xB9CCE4, light), 0xFFFFFF, 0, 1, 0, 0f);
         sparkles(f, c, 28, 70, 0xFFFFFF, 0.6f * light * clear, 0.008);
@@ -745,8 +1438,11 @@ public final class Skies {
     private static void cherrySky(Frame f, Ctx c, float stars, float light, float clear) {
         stars(f, c, 25, 1200, 12, 0.8f * stars, 0xFFF0F6, 0.002, 10);
         float sunA = light * (1f - c.rain * 0.8f);
-        sunRays(f, c, CHERRY_X, CHERRY_Y, CHERRY_Z, 0xFFE3E0, 0.1f * sunA, 9, 0.1 * Math.PI, 0.9 * Math.PI, 0.85, 61);
-        sun(f, c, CHERRY_X, CHERRY_Y, CHERRY_Z, 0.05, 0xFFF6E8, 0xFFB8A6, sunA, 0.6f);
+        if (heroBegin(f, c, 21)) {
+            sunRays(f, c, CHERRY_X, CHERRY_Y, CHERRY_Z, 0xFFE3E0, 0.1f * sunA, 9, 0.1 * Math.PI, 0.9 * Math.PI, 0.85, 61);
+            sun(f, c, CHERRY_X, CHERRY_Y, CHERRY_Z, 0.05, 0xFFF6E8, 0xFFB8A6, sunA, 0.6f);
+        }
+        heroEnd(f);
         drawClouds(f, c, puffs(15), c.t * 0.0009, 0.85f - c.rain * 0.3f, dusk(0xFFC6DC, light), dusk(0xB07AB8, light), dusk(0xFFE9E0, light), 0xFFF4E0, CHERRY_X, CHERRY_Y, CHERRY_Z, light);
         petals(f, c, 0.5f + 0.5f * light);
     }
@@ -758,7 +1454,8 @@ public final class Skies {
         bandStars(f, c, 29, 1200, 0.8f * stars, 0xF0DDFF);
         stars(f, c, 26, 1600, 18, stars, 0xF0DDFF, 0.002, 0);
         poleOff(c, turn);
-        gemMoon(f, c);
+        if (heroBegin(f, c, 22)) gemMoon(f, c);
+        heroEnd(f);
         turn = poleOn(c);
         crystals(f, c);
         poleOff(c, turn);
@@ -769,12 +1466,96 @@ public final class Skies {
         stars(f, c, 27, 700, 8, 0.8f * stars, 0xE0F8FF, 0.002, 14);
         neonGrid(f, c);
         neonBeams(f, c);
-        neonGlobe(f, c);
+        if (heroBegin(f, c, 23)) neonGlobe(f, c);
+        heroEnd(f);
         neonLines(f, c);
     }
 
     private static final double[] STARRY_MOON = dir(196, 15), DAWN_MOON = dir(118, 25), SPACE_MOON = dir(300, 52), PASTEL_MOON = dir(44, 25);
     private static final double[] ALIEN_MOON2 = dir(114, 40), RAINBOW_SUN = dir(270, 28);
+
+    // ───────────── 24 Planeta pierścieni, 25 Wschód księżyca, 26 Kometa, 27 Fioletowa zorza ─────────────
+
+    // 24 Planeta pierścieni: a violet night, curtains of pink light low along the horizon, a giant ringed planet
+    private static void ringworldSky(Frame f, Ctx c, float stars) {
+        stars(f, c, 30, 1500, 24, stars, 0xF4E6FF, 0.002, 0);
+        aurora(f, c, 0.95f * (1f - c.rain * 0.6f), quality <= Look.MEDIUM ? 2 : 3, 2);
+        heroSlot(f, c, 24);
+        sparkles(f, c, 30, quality == Look.LOW ? 12 : 70, 0xFFE0FF, 0.7f * stars, 0.009);
+        shootingStar(f, c, 6.5, 91, 1, stars);
+    }
+
+    // 25 Wschód księżyca: a giant moon rising out of the haze, silver clouds sailing past it, a cold night
+    private static void moonriseSky(Frame f, Ctx c, float stars) {
+        stars(f, c, 31, 1500, 16, 0.85f * stars, 0xE8F0FF, 0.002, 5);
+        heroSlot(f, c, 25);
+        heroAim(25);
+        drawPuffsTinted(f, c, puffs(22), 0.5f * (1f - c.rain * 0.4f), c.t * 0.0013, 0xC8D8F0);
+        drawClouds(f, c, puffs(23), c.t * 0.0011, 0.9f - c.rain * 0.3f, 0x1C2C48, 0x9AB4DA, 0x0E1828, 0xF0F6FF, px, py, pz, 1f);
+        shootingStar(f, c, 8.0, 93, 0, stars);
+    }
+
+    // 26 Kometa: a great comet with its two tails over a deep violet milky way, meteors falling
+    private static void cometSky(Frame f, Ctx c, float stars) {
+        double turn = poleOn(c);
+        drawPuffs(f, c, puffs(24), stars, c.turn, 0, 6, 1, 0.2f, -0.05);
+        bandStars(f, c, 32, 1300, 0.85f * stars, 0xE6E0FF);
+        stars(f, c, 33, 1700, 22, stars, 0xFFFFFF, 0.002, 0);
+        poleOff(c, turn);
+        heroSlot(f, c, 26);
+        shootingStar(f, c, 4.5, 95, 0, stars);
+        shootingStar(f, c, 11.0, 96, 2, stars);
+    }
+
+    // 27 Fioletowa zorza: a magenta sky with waves of pink light rolling across it, twinkling stars, a small blue world
+    private static void violetSky(Frame f, Ctx c, float stars) {
+        stars(f, c, 34, 1400, 26, stars, 0xFFE6FA, 0.002, 0);
+        aurora(f, c, 1.3f * (1f - c.rain * 0.6f), quality == Look.LOW ? 2 : 3, 2);
+        heroSlot(f, c, 27);
+        sparkles(f, c, 34, quality == Look.LOW ? 20 : 90, 0xFFD6F4, 0.8f * stars, 0.009);
+        shootingStar(f, c, 6.0, 97, 1, stars);
+    }
+
+    /** The planet's rings in violet, its body in lilac bands (the big ringed planet of any sky). */
+    private static final int[] RING_TAN = {0xB8A078, 0xC9B48A, 0xD9C6A0, 0xF2E3BC, 0xD2BC92, 0x8A7A5A, 0xDCCBA6, 0xBBA680, 0xE6D8B8};
+    private static final int[] RING_VIOLET = {0x9A80D0, 0xB098E4, 0xCDB8F6, 0xF2E8FF, 0xC6AEEE, 0x5E4E86, 0xDCCCFA, 0xA88ED8, 0xEEE4FF};
+    private static int[] ringCols = RING_TAN;
+    private static int gBelt = 0xB05A3A, gPole = 0x8E6A58;
+
+    private static void bigSprites(int slot) {
+        switch (slot) {
+            case SPR_PLANET_V -> {
+                gBelt = 0x7A4AC8;
+                gPole = 0x5A3A8A;
+                globe(26, 12, 1, 0xF6EEFF, 0x08040E, 0xA07ADC, -0.55, 0.45, 0.7, 0.06, 29, 1, 1);
+                gBelt = 0xB05A3A;
+                gPole = 0x8E6A58;
+                hoop(null, 0, 0, 1.36, 1.6, 0.32, 0, argb(0f, 0x12081E), argb(0.36f, 0x12081E), 14, Math.PI * 1.5 - 0.8, Math.PI * 1.5 + 0.8);
+                hoop(null, 0, 0, 1.6, 1.78, 0.32, 0, argb(0.36f, 0x12081E), argb(0f, 0x12081E), 14, Math.PI * 1.5 - 0.72, Math.PI * 1.5 + 0.72);
+            }
+            case SPR_RINGS_BACK_V, SPR_RINGS_FRONT_V -> {
+                ringCols = RING_VIOLET;
+                if (slot == SPR_RINGS_BACK_V) rings(0, Math.PI);
+                else rings(Math.PI, Math.PI * 2);
+                ringCols = RING_TAN;
+            }
+            case SPR_BIG_MOON -> {
+                globe(28, 14, 0, 0xFAFAFC, 0x101018, 0xA6ACBA, -0.55, 0.42, 0.72, 0.07, 31, 0.75, 1.5);
+                craters(31, 20, 0.025, 0.12, -0.55, 0.42, 0x989EAE, 0xFFFFFF, 0.6);
+                craters(37, 16, 0.012, 0.035, -0.55, 0.42, 0x9CA2B2, 0xFFFFFF, 0.5);
+                glow(null, -0.3, -0.48, 0.06, 0xFFFFFF, 0.65f, 8, 1);
+                for (int i = 0; i < 7; i++) glint(null, -0.3, -0.48, 0.3 + i * 0.9, 0.42, 0.01, 0xFFFFFF, 0.22f);
+            }
+            case SPR_GIANT -> {
+                gBelt = 0xC0502A;
+                gPole = 0x7A5A48;
+                globe(30, 14, 1, 0xFFF0DC, 0x0C0806, 0xD08A54, -0.55, 0.45, 0.7, 0.05, 41, 1, 1);
+                gBelt = 0xB05A3A;
+                gPole = 0x8E6A58;
+            }
+            default -> globe(36, 18, 2, 0xFFFFFF, 0x02040A, 0x0E3A78, -0.55, 0.45, 0.7, 0.04, 51, 1, 1);
+        }
+    }
 
     // ───────────── stars ─────────────
 
@@ -784,6 +1565,8 @@ public final class Skies {
      */
     private static final int[] STAR_RGB = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0xC4D6FF, 0xC4D6FF, 0xB4CCFF, 0xDCE6FF, 0xFFF2D2, 0xFFE8BC, 0xFFECC6, 0xFFD6A8, 0xFFC2AC, 0xFFCCB8};
     private static final int[] STAR_PAL = new int[STAR_RGB.length];
+    /** The colours a bright star flashes in while it twinkles. */
+    private static final int[] TWINKLE_RGB = {0xA8C8FF, 0xFFD6A0, 0xFFB8E8, 0xB8FFF0};
 
     /** A star field made once: every star a little sprite of its own (a dot, the bigger ones with a soft halo). */
     static final class StarSet {
@@ -811,14 +1594,19 @@ public final class Skies {
      * an average star (unit sphere); only above `minEl` degrees.
      */
     private static void stars(Frame f, Ctx c, int seed, int count, int big, float bright, int tint, double size, double minEl) {
-        if (bright <= 0.01f) return;
+        if (bright <= 0.01f || starK <= 0.01f) return;
         StarSet s = STARS[seed];
-        if (s == null) STARS[seed] = s = makeStarSet(seed, count, big, size, null, 0, Math.max(1, count / 260));
-        drawStars(f, c, s, bright, tint, minEl, c.turn);
+        if (s == null) STARS[seed] = s = makeStarSet(seed, count, big, size, null, 0, Math.max(1, count / 260), true);
+        drawStars(f, c, s, bright, tint, minEl, c.turn, starsDrawn(s.n));
+    }
+
+    /** How many of a star set's stars are drawn: fewer with fewer stars wanted or a lower quality. */
+    private static int starsDrawn(int n) {
+        return Math.round(n * Math.min(1f, starK) * Math.min(1f, detail));
     }
 
     /** {x, y, z, size 0…1, phase, warmth} per star. */
-    private static StarSet makeStarSet(int seed, int count, int big, double size, double[] bandNormal, double width, int clusters) {
+    private static StarSet makeStarSet(int seed, int count, int big, double size, double[] bandNormal, double width, int clusters, boolean halos) {
         Random r = new Random(seed * 31L + 17);
         StarSet s = new StarSet();
         s.n = count;
@@ -868,7 +1656,7 @@ public final class Skies {
             double m = r.nextDouble();
             m = m * m * m; // most stars faint, a few bright
             if (member) m *= 0.75;
-            boolean halo = m > 0.8 && bandNormal == null;
+            boolean halo = m > 0.8 && bandNormal == null && halos;
             double half = size * (0.55 + 0.75 * m);
             double rot = r.nextDouble() * Math.PI / 2;
             frame(x, y, z, u, w);
@@ -936,21 +1724,26 @@ public final class Skies {
     }
 
     /** Draws a star set turned by `turn` radians around the north–south axis (like the sun), twinkling. */
-    private static void drawStars(Frame f, Ctx c, StarSet s, float bright, int tint, double minEl, double turn) {
+    private static void drawStars(Frame f, Ctx c, StarSet s, float bright, int tint, double minEl, double turn, int limit) {
         double ca = cs(turn), sa = sn(turn);
         double minY = sn(minEl * RAD);
         for (int i = 0; i < STAR_RGB.length; i++) STAR_PAL[i] = STAR_RGB[i] < 0 ? tint : mixRgb(STAR_RGB[i], tint, tint == 0xFFFFFF ? 0f : 0.45f);
         float[] xyz = s.xyz;
         byte[] va = s.va;
         double t = c.t, tc = tiltC, ts = tiltS;
-        for (int i = 0, n = s.n; i < n; i++) {
+        // „Migotanie”: how deep the twinkle goes, and how much the bright ones flash in colour
+        double deep = Math.min(1.6, twinkleK);
+        float hue = 0.3f * Math.max(0f, twinkleK - 0.3f);
+        for (int i = 0, n = Math.min(s.n, limit); i < n; i++) {
             double y = (s.cx[i] * sa + s.cy[i] * ca) * tc + s.cz[i] * ts;
             if (y <= minY) continue;
-            double tw = 1 - s.depth[i] * (0.5 + 0.5 * sn(t * s.speed[i] + s.phase[i]));
+            double wave = sn(t * s.speed[i] + s.phase[i]);
+            double tw = 1 - Math.min(0.92, s.depth[i] * deep) * (0.5 + 0.5 * wave);
             double a = bright * s.bright[i] * tw * Math.min(1, (y - minY) * 7);
             if (a < 0.025) continue;
             int a256 = (int) (Math.min(1, a) * 256);
             int rgb = STAR_PAL[s.rgb[i]];
+            if (hue > 0 && s.bright[i] > 0.55f) rgb = mixRgb(rgb, TWINKLE_RGB[i & 3], hue * (float) (0.5 + 0.5 * sn(t * s.speed[i] * 0.61 + s.phase[i] * 3)));
             int from = s.first[i], to = s.first[i + 1];
             f.ensure(to - from);
             for (int v = from; v < to; v++) {
@@ -958,13 +1751,15 @@ public final class Skies {
                 f.vertex(x0 * ca - y0 * sa, y1 * tc + z0 * ts, z0 * tc - y1 * ts, ((va[v] & 255) * a256 >> 8) << 24 | rgb);
             }
         }
-        for (int i = 0; i < s.big; i++) {
+        for (int i = 0, nb = Math.round(s.big * Math.min(1f, starK)); i < nb; i++) {
             double x = s.bx[i] * ca - s.by[i] * sa, y1 = s.bx[i] * sa + s.by[i] * ca, y = y1 * tc + s.bz[i] * ts;
             if (y <= minY + 0.03) continue;
             double tw = 0.5 + 0.5 * sn(t * 1.7 + s.bphase[i]) * sn(t * 0.63 + s.bphase[i] * 3);
-            float a = (float) (bright * Math.min(1, (y - minY - 0.03) * 6) * (0.78 + 0.22 * tw));
+            float a = (float) (bright * Math.min(1, (y - minY - 0.03) * 6) * (1 - Math.min(0.5, 0.22 * deep) * (1 - tw)));
             if (a < 0.05f) continue;
-            brightStar(f, x, y, s.bz[i] * tc - y1 * ts, s.bsize[i], STAR_PAL[s.brgb[i]], a, tw);
+            int rgb = STAR_PAL[s.brgb[i]];
+            if (hue > 0) rgb = mixRgb(rgb, TWINKLE_RGB[i & 3], hue * (float) tw);
+            brightStar(f, x, y, s.bz[i] * tc - y1 * ts, s.bsize[i], rgb, a, tw);
         }
     }
 
@@ -982,8 +1777,9 @@ public final class Skies {
     private static void bandStars(Frame f, Ctx c, int seed, int count, float bright, int tint) {
         if (bright <= 0.01f) return;
         StarSet s = STARS[seed];
-        if (s == null) STARS[seed] = s = makeStarSet(seed, count, 0, 0.0013, BAND_N, 0.16, 0);
-        drawStars(f, c, s, bright, tint, -10, c.turn);
+        if (s == null) STARS[seed] = s = makeStarSet(seed, count, 0, 0.0013, BAND_N, 0.16, 0, true);
+        if (starK <= 0.01f) return;
+        drawStars(f, c, s, bright, tint, -10, c.turn, starsDrawn(s.n));
     }
 
     // ───────────── suns, moons, clouds, light ─────────────
@@ -1114,11 +1910,12 @@ public final class Skies {
      * near the light at (sx, sy, sz) take its colour `lit`, most of all from below (`sunny` 0 … 1: how much).
      */
     private static void drawClouds(Frame f, Ctx c, Puffs p, double drift, float alpha, int body, int top, int bottom, int lit, double sx, double sy, double sz, float sunny) {
+        alpha = Math.min(1f, alpha * cloudK);
         if (alpha <= 0.01f) return;
         double cd = cs(drift), sd = sn(drift);
         float[] circ = circle(8);
         f.ensure(p.n * 64);
-        for (int i = 0; i < p.n; i++) {
+        for (int i = 0; i < p.n; i += quality == Look.LOW ? 2 : 1) {
             double x = p.x[i] * cd + p.z[i] * sd, z = p.z[i] * cd - p.x[i] * sd, y = p.y[i];
             float a = alpha * p.alpha[i];
             double dot = x * sx + y * sy + z * sz;
@@ -1253,7 +2050,7 @@ public final class Skies {
         return p;
     }
 
-    private static final Puffs[] PUFFS = new Puffs[24];
+    private static final Puffs[] PUFFS = new Puffs[25];
 
     /** The puff sets, made when a sky first needs them. */
     private static Puffs puffs(int slot) {
@@ -1281,7 +2078,10 @@ public final class Skies {
                 case 18 -> veils(18, 14, 13, 34, 0.34, 0.02, 0x16020A, 0.75);
                 case 19 -> cloudBank(19, 14, 7, 30, 0.3, 0.55, 0.3, 4);
                 case 20 -> gasClouds(20, 22, new int[] {0x02060C, 0x02060C, 0x02060C}, 0.12, 1.5, 0.45);
-                default -> cloudBank(21, 13, 9, 46, 0.3, 0.62, 0.32, 4);
+                case 21 -> cloudBank(21, 13, 9, 46, 0.3, 0.62, 0.32, 4);
+                case 22 -> cirrus(22, 12, 8, 40);
+                case 23 -> cloudBank(23, 14, 2.5, 12, 0.16, 0.36, 0.22, 4);
+                default -> milkyGlow(24, 100, new int[] {0x9AA8F6, 0x8A6CE0, 0x5A4CC0, 0xB07AE8}, 0xF0D8FF, 2.4);
             };
         }
         return p;
@@ -1291,7 +2091,8 @@ public final class Skies {
 
     private static final int SPR_MOON = 0, SPR_GREY_MOON = 1, SPR_PASTEL_MOON = 2, SPR_ALIEN_MOON = 3, SPR_RUST_MOON = 4, SPR_BLOOD_MOON = 5;
     private static final int SPR_PLANET = 6, SPR_RINGS_BACK = 7, SPR_RINGS_FRONT = 8, SPR_GALAXY = 9, SPR_GEM = 10;
-    private static final Sprite[] SPRITES = new Sprite[12];
+    private static final int SPR_PLANET_V = 11, SPR_RINGS_BACK_V = 12, SPR_RINGS_FRONT_V = 13, SPR_BIG_MOON = 14, SPR_GIANT = 15, SPR_WORLD = 16;
+    private static final Sprite[] SPRITES = new Sprite[17];
 
     private static Sprite sprite(int slot) {
         Sprite s = SPRITES[slot];
@@ -1334,7 +2135,8 @@ public final class Skies {
             case SPR_RINGS_BACK -> rings(0, Math.PI);
             case SPR_RINGS_FRONT -> rings(Math.PI, Math.PI * 2);
             case SPR_GALAXY -> galaxySprite();
-            default -> gemSprite();
+            case SPR_GEM -> gemSprite();
+            default -> bigSprites(slot);
         }
         return SPRITES[slot] = recorded();
     }
@@ -1392,8 +2194,20 @@ public final class Skies {
             double wave = Math.sin(x * 3 + y * 2) * 0.35 + fbm(x * 5 + 3, y * 16, z * 5, 3) * 1.2;
             double band = 0.5 + 0.42 * Math.sin(y * 12 + wave) + 0.12 * Math.sin(y * 31 + wave * 2);
             base = mixRgb(gSea, gLight, (float) band);
-            if (Math.abs(y + 0.26) < 0.075) base = mixRgb(base, 0xB05A3A, 0.5f);
-            base = mixRgb(base, 0x8E6A58, (float) (Math.abs(y) * Math.abs(y) * 0.7));
+            if (Math.abs(y + 0.26) < 0.075) base = mixRgb(base, gBelt, 0.5f);
+            base = mixRgb(base, gPole, (float) (Math.abs(y) * Math.abs(y) * 0.7));
+        } else if (gKind == 2) {
+            // a living world: seas of `sea`, green and dry land, swirling clouds of `light` and a cyclone
+            double n = fbm(x * 1.7 + 11, y * 1.7 + 3, z * 1.7, 4);
+            int ground = mixRgb(0x2E6A34, 0xA8925E, (float) smooth(0.55, 0.7, n));
+            base = mixRgb(gSea, ground, (float) smooth(0.5, 0.545, n));
+            base = mixRgb(base, 0x2A86B8, (float) (smooth(0.46, 0.5, n) * (1 - smooth(0.5, 0.52, n)) * 0.6));
+            double wx = fbm(x * 2.2 + 5, y * 2.2, z * 2.2 + 3, 3) - 0.5;
+            double cl = fbm(x * 2.6 + wx * 2.4, y * 6.5 + wx * 3, z * 2.6, 4);
+            double dx = x - 0.3, dy = y - 0.24, rr = Math.sqrt(dx * dx + dy * dy);
+            double spiral = 0.5 + 0.5 * Math.sin(Math.atan2(dy, dx) * 2 + Math.log(rr + 0.02) * 5.5);
+            double cover = smooth(0.47, 0.63, cl) * 0.92 + Math.exp(-rr * rr * 16) * spiral * 0.95;
+            base = mixRgb(base, gLight, (float) Math.min(1, cover));
         } else {
             double n = fbm(x * gScale + gSeed * 7.3, y * gScale + 1.7, z * gScale, 4);
             double fine = fbm(x * gScale * 4 + 5, y * gScale * 4, z * gScale * 4 + gSeed, 3);
@@ -1428,14 +2242,15 @@ public final class Skies {
     private static void rings(double from, double to) {
         int first = rec.n, segs = 24;
         double q = 0.32;
-        hoop(null, 0, 0, 1.22, 1.3, q, 0, argb(0f, 0xB8A078), argb(0.16f, 0xB8A078), segs, from, to);
-        hoop(null, 0, 0, 1.3, 1.5, q, 0, argb(0.16f, 0xB8A078), argb(0.34f, 0xC9B48A), segs, from, to);
-        hoop(null, 0, 0, 1.5, 1.72, q, 0, argb(0.62f, 0xD9C6A0), argb(0.9f, 0xF2E3BC), segs, from, to);
-        hoop(null, 0, 0, 1.72, 1.92, q, 0, argb(0.9f, 0xF2E3BC), argb(0.66f, 0xD2BC92), segs, from, to);
-        hoop(null, 0, 0, 1.92, 1.99, q, 0, argb(0.1f, 0x8A7A5A), argb(0.1f, 0x8A7A5A), segs, from, to);
-        hoop(null, 0, 0, 1.99, 2.22, q, 0, argb(0.7f, 0xDCCBA6), argb(0.5f, 0xBBA680), segs, from, to);
-        hoop(null, 0, 0, 2.22, 2.3, q, 0, argb(0.5f, 0xBBA680), argb(0f, 0xBBA680), segs, from, to);
-        hoop(null, 0, 0, 2.38, 2.42, q, 0, argb(0.3f, 0xE6D8B8), argb(0.3f, 0xE6D8B8), segs, from, to);
+        int[] rc = ringCols;
+        hoop(null, 0, 0, 1.22, 1.3, q, 0, argb(0f, rc[0]), argb(0.16f, rc[0]), segs, from, to);
+        hoop(null, 0, 0, 1.3, 1.5, q, 0, argb(0.16f, rc[0]), argb(0.34f, rc[1]), segs, from, to);
+        hoop(null, 0, 0, 1.5, 1.72, q, 0, argb(0.62f, rc[2]), argb(0.9f, rc[3]), segs, from, to);
+        hoop(null, 0, 0, 1.72, 1.92, q, 0, argb(0.9f, rc[3]), argb(0.66f, rc[4]), segs, from, to);
+        hoop(null, 0, 0, 1.92, 1.99, q, 0, argb(0.1f, rc[5]), argb(0.1f, rc[5]), segs, from, to);
+        hoop(null, 0, 0, 1.99, 2.22, q, 0, argb(0.7f, rc[6]), argb(0.5f, rc[7]), segs, from, to);
+        hoop(null, 0, 0, 2.22, 2.3, q, 0, argb(0.5f, rc[7]), argb(0f, rc[7]), segs, from, to);
+        hoop(null, 0, 0, 2.38, 2.42, q, 0, argb(0.3f, rc[8]), argb(0.3f, rc[8]), segs, from, to);
         // the shadow lies away from the light (which comes from the upper left of the board)
         for (int i = first; i < rec.n; i++) {
             double a = rec.ab[i * 2], b = rec.ab[i * 2 + 1];
@@ -1492,8 +2307,8 @@ public final class Skies {
 
     /** A shooting star now and then (one every `period` seconds or so) – see {@link #meteor}. */
     private static void shootingStar(Frame f, Ctx c, double period, int seed, int kind, float bright) {
-        if (bright < 0.2f) return;
-        meteor(f, c, period, seed, 0, bright, kind);
+        if (bright < 0.2f || meteorK <= 0.01f) return;
+        meteor(f, c, period / meteorK, seed, 0, bright, kind);
     }
 
     /**
@@ -1614,6 +2429,19 @@ public final class Skies {
         // drifting the other way under it
         drawClouds(f, c, puffs(21), c.t * 0.0028, 0.82f, 0x34090A, 0x120304, mixRgb(0xE0380C, 0xFF6A1A, beat), 0xFF9A3A, HELL[0], HELL[1], HELL[2], 1f);
         drawPuffs(f, c, puffs(17), 0.9f, 0, -c.t * 0.0035, 6, 2, 0.3f, -0.05);
+        if (heroBegin(f, c, 5)) hellSun(f, c, beat);
+        heroEnd(f);
+        // the horizon breathes
+        for (int i = 0; i < 8; i++) {
+            boardAt(i * 45 + 12, 5.5, 0);
+            glow(f, 0, 0, 0.5, 0.075, 0, 0xFF6A1A, 0xFF4A10, (float) (0.13 + 0.13 * sn(c.t * 0.45 + i * 2.3)), 10, 2);
+        }
+        flames(f, c);
+        embers(f, c);
+    }
+
+    /** The sun of hellfire: tongues of fire around it, dark cells on its face, smoke across it. */
+    private static void hellSun(Frame f, Ctx c, float beat) {
         board(HELL[0], HELL[1], HELL[2], 0);
         glow(f, 0, 0, 0.62, 0.5, 0, 0xFF3A0A, 0xFF3A0A, 0.3f + 0.08f * beat, 24, 4);
         glow(f, 0, 0, 0.3, 0xFF6A1A, 0.42f + 0.1f * beat, 24, 4);
@@ -1634,13 +2462,6 @@ public final class Skies {
         for (int i = 0; i < 3; i++) {
             glow(f, 0.03 * sn(c.t * 0.13 + i * 2), -0.05 + i * 0.05 + 0.01 * sn(c.t * 0.2 + i), 0.2, 0.016 + i * 0.004, 0, 0x2A0806, 0x2A0806, 0.5f, 10, 2);
         }
-        // the horizon breathes
-        for (int i = 0; i < 8; i++) {
-            boardAt(i * 45 + 12, 5.5, 0);
-            glow(f, 0, 0, 0.5, 0.075, 0, 0xFF6A1A, 0xFF4A10, (float) (0.13 + 0.13 * sn(c.t * 0.45 + i * 2.3)), 10, 2);
-        }
-        flames(f, c);
-        embers(f, c);
     }
 
     /** Fire all along the horizon: tongues that sway, grow and sink, each in its own time. */
@@ -1695,27 +2516,39 @@ public final class Skies {
     private static final double[] PLANET = dir(62, 24);
 
     private static void planet(Frame f, Ctx c) {
-        double r = 0.24, q = 0.32;
+        board(PLANET[0], PLANET[1], PLANET[2], 0.35);
+        planet(f, c, 0.24, SPR_PLANET, SPR_RINGS_BACK, SPR_RINGS_FRONT, 0x6A86C8, 0xFFF2D6, 0xD9703C, 1f);
+    }
+
+    /**
+     * A ringed giant on the board as it stands (radius r): the far half of its rings, the globe, its storms going
+     * round, a rim of air on its day side, the near half of the rings, a moon going round in their plane.
+     */
+    private static void planet(Frame f, Ctx c, double r, int body, int back, int near, int glowRgb, int storm, int storm2, float alpha) {
+        double q = 0.32;
         // the moon going round it in the plane of the rings: behind the planet on the upper half of its way
         double orbit = c.t * 0.03, ma = Math.cos(orbit) * 3.0, mb = Math.sin(orbit) * 3.0 * q;
         boolean behind = Math.sin(orbit) > 0;
-        board(PLANET[0], PLANET[1], PLANET[2], 0.35);
-        glow(f, 0, 0, r * 2.9, 0x6A86C8, 0.2f, 24, 4);
+        glow(f, 0, 0, r * 5.5, glowRgb, 0.1f * alpha, 28, 4);
+        glow(f, 0, 0, r * 2.9, glowRgb, 0.2f * alpha, 24, 4);
         if (behind) planetMoon(f, ma * r, mb * r, r);
-        play(f, sprite(SPR_RINGS_BACK), 0, 0, r, 1f);
-        play(f, sprite(SPR_PLANET), 0, 0, r, 1f);
+        play(f, sprite(back), 0, 0, r, alpha);
+        play(f, sprite(body), 0, 0, r, alpha);
         // storms carried round by the planet's turning: pale ovals that come over the limb, cross and leave
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0, storms = quality == Look.LOW ? 2 : 5; i < storms; i++) {
             double lat = -0.62 + i * 0.3 + (i == 1 ? 0.06 : 0), lon = c.t * (0.021 + 0.004 * (i % 3)) + i * 1.9;
             double front = cs(lon);
             if (front <= 0.05) continue;
             double w = Math.sqrt(1 - lat * lat), x = sn(lon) * w;
             // only as bright as the sunlight there
             double lit = clampD(-0.55 * x + 0.45 * lat + 0.7 * front * w, 0, 1);
-            float a = (float) (Math.min(1, front * 2.2) * (0.25 + 0.75 * lit));
-            glow(f, x * r, lat * r, r * 0.13 * front, r * 0.045, 0, i == 1 ? 0xD9703C : 0xFFF2D6, i == 1 ? 0xB85A30 : 0xF2DDB0, (i == 1 ? 0.85f : 0.5f) * a, 8, 2);
+            float a = (float) (Math.min(1, front * 2.2) * (0.25 + 0.75 * lit)) * alpha;
+            int in = i == 1 ? storm2 : storm;
+            glow(f, x * r, lat * r, r * 0.13 * front, r * 0.045, 0, in, mixRgb(in, 0x000000, 0.12f), (i == 1 ? 0.85f : 0.5f) * a, 8, 2);
         }
-        play(f, sprite(SPR_RINGS_FRONT), 0, 0, r, 1f);
+        // its air: a thin rim lit on the day side (the light comes from the upper left of the board)
+        hoop(f, 0, 0, r * 0.985, r * 1.09, 1, 0, argb(0.5f * alpha, mixRgb(storm, glowRgb, 0.4f)), argb(0f, glowRgb), quality == Look.LOW ? 16 : 40, Math.PI * 0.35, Math.PI * 1.4);
+        play(f, sprite(near), 0, 0, r, alpha);
         if (!behind) planetMoon(f, ma * r, mb * r, r);
     }
 
@@ -1741,8 +2574,12 @@ public final class Skies {
      * gas falling in and two faint jets.
      */
     private static void blackHole(Frame f, Ctx c) {
-        double r = 0.1;
         board(BH_X, BH_Y, BH_Z, -0.3);
+        blackHoleBody(f, c, 0.1);
+    }
+
+    /** The black hole on the board as it stands, its shadow r across. */
+    private static void blackHoleBody(Frame f, Ctx c, double r) {
         glow(f, 0, 0, r * 7.5, 0x7A44E8, 0.26f, 24, 4);
         glow(f, 0, 0, r * 3.6, 0xFF8A3A, 0.2f, 24, 3);
         // the jets, straight out of the poles
@@ -1769,6 +2606,9 @@ public final class Skies {
         gasRing(f, c, r * 1.0, r * 1.5, 1, 0.92, 32, 64, 3, 0.75f, 0xFFF0CC, 0xE0481A, true);
         // the near half of the disc, across the hole
         gasRing(f, c, r * 1.08, r * 4.6, 0.14, 0.14, 32, 64, 5, 1f, 0xFFF6DC, 0xD0401A, false);
+        // the light of the far side bent all the way round: a faint second ring just outside the bright one
+        hoop(f, 0, 0, r * 1.28, r * 1.4, 1, 0, argb(0f, 0xFFD8A8), argb(0.22f, 0xFFE8C8), 48, 0, Math.PI * 2);
+        hoop(f, 0, 0, r * 1.4, r * 1.6, 1, 0, argb(0.22f, 0xFFE8C8), argb(0f, 0xFFB070), 48, 0, Math.PI * 2);
         // gas falling in along the disc
         f.ensure(70 * 4);
         for (int i = 0; i < 70; i++) {
@@ -2705,7 +3545,7 @@ public final class Skies {
     // ───────────── aurora (4 Zorza, 15 Lodowe and „Efekty na niebie”) ─────────────
 
     /** The colours of an aurora: its bright lower edge, its body, its top, the pale fringe under it. */
-    private static final int[][] AURORA = {{0x3DFFA0, 0x4DE8C0, 0x8E5CFF, 0xE8FFF0}, {0x9FF0FF, 0xBFF6FF, 0xD9C8FF, 0xFFFFFF}};
+    private static final int[][] AURORA = {{0x3DFFA0, 0x4DE8C0, 0x8E5CFF, 0xE8FFF0}, {0x9FF0FF, 0xBFF6FF, 0xD9C8FF, 0xFFFFFF}, {0xFF7AE8, 0xC468FF, 0x6A34E0, 0xFFE6FF}};
     private static final float[] AU_AZ = new float[80], AU_EL = new float[80], AU_E = new float[80], AU_H = new float[80];
 
     /**
@@ -2713,12 +3553,15 @@ public final class Skies {
      * and swells of light pass through. curtains: how many (1 … 4).
      */
     private static void aurora(Frame f, Ctx c, float alpha, int curtains, int palette) {
+        alpha *= auroraK;
         if (alpha <= 0.02f) return;
+        // stronger than full: taller curtains, not only brighter ones
+        double grow = Math.max(1, auroraK);
         int[] pal = AURORA[palette];
         int segs = 60, hem = mixRgb(pal[0], pal[3], 0.4f), top = mixRgb(pal[1], pal[2], 0.65f);
         double t = c.t;
         for (int k = 0; k < curtains; k++) {
-            double az0 = 250 + k * 38 + sn(t * 0.05 + k) * 8, span = 120 + k * 10, base = 13 + k * 6.5, tall = 17 + 9 * sn(k * 1.7);
+            double az0 = 250 + k * 38 + sn(t * 0.05 + k) * 8, span = 120 + k * 10, base = 13 + k * 6.5, tall = (17 + 9 * sn(k * 1.7)) * grow;
             for (int i = 0; i <= segs; i++) {
                 double s = (double) i / segs;
                 AU_AZ[i] = (float) (az0 + span * s + sn(s * 9 + t * 0.35 + k) * 4 + sn(s * 23 - t * 0.21 + k * 2.2) * 1.3);
@@ -2726,7 +3569,7 @@ public final class Skies {
                 double swell = 0.55 + 0.45 * sn(s * 7 - t * 0.23 + k * 1.3);
                 double ray = 0.5 + 0.5 * sn(s * 58 + t * 0.7 + k * 4 + 2.5 * sn(s * 11 + t * 0.19));
                 ray *= ray;
-                AU_E[i] = (float) (sn(s * Math.PI) * swell * (0.4 + 0.6 * ray)) * alpha * (k == 0 ? 0.95f : 0.82f);
+                AU_E[i] = (float) Math.min(1.25, sn(s * Math.PI) * swell * (0.4 + 0.6 * ray) * alpha * (k == 0 ? 0.95f : 0.82f));
                 AU_H[i] = (float) (tall * (0.5 + 0.3 * swell + 0.4 * ray));
             }
             f.ensure(segs * 16);
@@ -2945,6 +3788,14 @@ public final class Skies {
         x /= l;
         y /= l;
         z /= l;
+        if (shifting) {
+            // a sky's own object, moved round and up as the player wants
+            double h = Math.sqrt(x * x + z * z);
+            double az = Math.atan2(x, -z) + heroDAz, el = Math.min(1.5, Math.max(-0.1, Math.atan2(y, h) + heroDEl)), ce = Math.cos(el);
+            x = ce * Math.sin(az);
+            y = Math.sin(el);
+            z = -ce * Math.cos(az);
+        }
         double h = Math.sqrt(x * x + z * z);
         double ux, uz, vx, vy, vz;
         if (h < 1e-5) { // straight up: east is to the right
@@ -2992,6 +3843,10 @@ public final class Skies {
             rec.add((float) a, (float) b, col);
             return;
         }
+        if (scaling) {
+            a *= heroScale;
+            b *= heroScale;
+        }
         double x = bx + bux * a + bvx * b, y = by + buy * a + bvy * b, z = bz + buz * a + bvz * b;
         double k = 1 / Math.sqrt(x * x + y * y + z * z);
         f.vertex(x * k, y * k, z * k, col);
@@ -3023,6 +3878,11 @@ public final class Skies {
      * more for big bright lights, so no ring of the falloff can be seen.
      */
     private static void glow(Frame f, double a, double b, double rx, double ry, double rot, int in, int out, float alpha, int segs, int rings) {
+        if (rec == null) {
+            // „Blask”: lights glow more or less; „Jakość”: rounder or coarser
+            alpha *= bloomK;
+            if (segK != 1f) segs = Math.max(6, Math.min(128, Math.round(segs * segK)));
+        }
         if (alpha <= 0.004f) return;
         float[] c = circle(segs), rr = GLOW_R[rings], ra = GLOW_A[rings];
         double cr = 1, sr = 0;
@@ -3261,9 +4121,14 @@ public final class Skies {
      * the milky-way skies) and / or drifting around the zenith (`drift` radians); `breathe` 0 … 1: how much each one's brightness swells and fades, slowly.
      */
     private static void drawPuffs(Frame f, Ctx c, Puffs p, float alpha, double turn, double drift, int segs, int rings, float breathe, double minY) {
+        alpha *= cloudK;
         if (alpha <= 0.01f) return;
         double ct = cs(turn), st = sn(turn), cd = cs(drift), sd = sn(drift);
-        for (int i = 0; i < p.n; i++) {
+        // „Niska”: every other puff, a little stronger
+        int every = quality == Look.LOW ? 2 : 1;
+        if (every > 1) alpha = Math.min(1.5f, alpha * 1.35f);
+        if (segK < 1f) segs = Math.max(4, Math.round(segs * segK));
+        for (int i = 0; i < p.n; i += every) {
             // around the zenith first (y), then around the north–south axis (z)
             double x = p.x[i] * cd + p.z[i] * sd, z = p.z[i] * cd - p.x[i] * sd, y0 = p.y[i];
             double y = x * st + y0 * ct;

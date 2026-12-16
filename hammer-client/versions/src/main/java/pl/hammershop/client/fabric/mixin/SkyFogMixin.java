@@ -35,28 +35,28 @@ public abstract class SkyFogMixin {
     //#if MC >= 26.1
     @Inject(method = "computeFogColor", at = @At("TAIL"))
     private void hammer$skyFog(Camera camera, float partialTick, ClientLevel level, int renderDistance, float darken, Vector4f out, CallbackInfo ci) {
-        int c = SkyRenderer.fog(camera);
+        int c = SkyRenderer.fog(camera, rgb(out));
         if (c < 0) c = WorldLook.fogColor(camera, rgb(out));
         if (c >= 0) out.set((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, out.w);
     }
     //#elif MC >= 1.21.11
     @Inject(method = "computeFogColor", at = @At("RETURN"), cancellable = true)
     private void hammer$skyFog(Camera camera, float partialTick, ClientLevel level, int renderDistance, float darken, CallbackInfoReturnable<Vector4f> cir) {
-        int c = SkyRenderer.fog(camera);
+        int c = SkyRenderer.fog(camera, rgb(cir.getReturnValue()));
         if (c < 0) c = WorldLook.fogColor(camera, rgb(cir.getReturnValue()));
         if (c >= 0) cir.setReturnValue(new Vector4f((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, cir.getReturnValue().w));
     }
     //#elif MC >= 1.21.6
     @Inject(method = "computeFogColor", at = @At("RETURN"), cancellable = true)
     private void hammer$skyFog(Camera camera, float partialTick, ClientLevel level, int renderDistance, float darken, boolean thick, CallbackInfoReturnable<Vector4f> cir) {
-        int c = SkyRenderer.fog(camera);
+        int c = SkyRenderer.fog(camera, rgb(cir.getReturnValue()));
         if (c < 0) c = WorldLook.fogColor(camera, rgb(cir.getReturnValue()));
         if (c >= 0) cir.setReturnValue(new Vector4f((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, cir.getReturnValue().w));
     }
     //#elif MC >= 1.21.2
     @Inject(method = "computeFogColor", at = @At("RETURN"), cancellable = true)
     private static void hammer$skyFog(Camera camera, float partialTick, ClientLevel level, int renderDistance, float darken, CallbackInfoReturnable<Vector4f> cir) {
-        int c = SkyRenderer.fog(camera);
+        int c = SkyRenderer.fog(camera, rgb(cir.getReturnValue()));
         if (c < 0) c = WorldLook.fogColor(camera, rgb(cir.getReturnValue()));
         if (c >= 0) cir.setReturnValue(new Vector4f((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, cir.getReturnValue().w));
     }
@@ -70,8 +70,9 @@ public abstract class SkyFogMixin {
 
     @Inject(method = "setupColor", at = @At("TAIL"))
     private static void hammer$skyFog(Camera camera, float partialTick, ClientLevel level, int renderDistance, float darken, CallbackInfo ci) {
-        int c = SkyRenderer.fog(camera);
-        if (c < 0) c = WorldLook.fogColor(camera, Math.min(255, Math.round(fogRed * 255)) << 16 | Math.min(255, Math.round(fogGreen * 255)) << 8 | Math.min(255, Math.round(fogBlue * 255)));
+        int game = Math.min(255, Math.round(fogRed * 255)) << 16 | Math.min(255, Math.round(fogGreen * 255)) << 8 | Math.min(255, Math.round(fogBlue * 255));
+        int c = SkyRenderer.fog(camera, game);
+        if (c < 0) c = WorldLook.fogColor(camera, game);
         if (c < 0) return;
         fogRed = (c >> 16 & 255) / 255f;
         fogGreen = (c >> 8 & 255) / 255f;

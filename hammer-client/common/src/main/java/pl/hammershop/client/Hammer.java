@@ -71,6 +71,8 @@ public final class Hammer {
         pl.hammershop.client.core.Todo.load(p.configDir());
         pl.hammershop.client.core.WorldMap.init(p.configDir());
         Modules.init(p);
+        // the launcher's „Słaby komputer” / „Maks. FPS” set the sky's quality low (once per preset picked)
+        if (sky() != null) sky().launcherGraphics(config.graphics);
         Modules.apply(true);
         Log.info("Gotowe – wersja " + version + " dla Minecrafta " + p.minecraftVersion() + ", " + Modules.ALL.size() + " modułów, panel: " + p.keyName(Keys.MENU.id));
     }

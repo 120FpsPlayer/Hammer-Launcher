@@ -108,6 +108,11 @@ public final class Config {
      * there: "christmas", or "" for the usual look (also for anything the client does not know).
      */
     public transient String season = "";
+    /**
+     * The launcher's graphics preset of this game: "low" („Słaby komputer”), "fps" („Maks. FPS”), "balanced",
+     * "quality", or "" (none of them / an older launcher) – the heavy parts of Hammer Client follow the light two.
+     */
+    public transient String graphics = "";
     private transient Path dir;
     private transient boolean dirty;
     /** When the launcher's file was written, as last read (ms) – a newer one is read again ({@link #reloadLook}). */
@@ -197,6 +202,7 @@ public final class Config {
             launcherStamp = Files.getLastModifiedTime(file).toMillis();
             JsonObject o = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
             season = season(o.get("season")); // first: a broken value further on must not take the season away
+            graphics = o.get("graphics") instanceof JsonElement g && g.isJsonPrimitive() && g.getAsString().matches("low|fps|balanced|quality") ? g.getAsString() : "";
             unlocked = unlocked(o.get("unlocked")); // the same: what the player owns stays theirs
             discordUrl = httpsOrEmpty(o.get("discordUrl"));
             shopUrl = httpsOrEmpty(o.get("shopUrl"));

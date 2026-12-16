@@ -888,6 +888,15 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     }
   }
 
+  /** The graphics preset the instance's options.txt was written from („Słaby komputer” = low …), null for none. */
+  function graphicsPreset(instance) {
+    try {
+      return presetOfOptions(gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir)));
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Puts Hammer Client into the instance (or takes it out) and writes what the mod needs to know from the
    * launcher: the Discord / shop links and Hammer+ of the account that plays – active until when, the cape, the
@@ -902,7 +911,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const cape = wornCape();
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
-    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked() };
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), graphics: graphicsPreset(instance) };
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
     if (res.active) launchedWith.set(instance.id, { args, account: settings.get().selectedAccount });
     else launchedWith.delete(instance.id);

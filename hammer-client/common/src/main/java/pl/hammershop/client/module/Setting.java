@@ -13,6 +13,10 @@ public abstract class Setting<T> {
     protected final T def;
     /** A Hammer+ option: without Hammer+ it is shown locked and behaves like its default. */
     public boolean premium;
+    /** A heading the panel prints above this option (a lang key, "setting.&lt;section&gt;"), or null. */
+    public String section;
+    /** When the panel shows this option at all (null: always) – e.g. own colours only with the own palette. */
+    public java.util.function.BooleanSupplier shown;
 
     protected Setting(Module module, String id, T def) {
         this.module = module;
@@ -37,7 +41,15 @@ public abstract class Setting<T> {
 
     protected void store(Object value) {
         values().put(id, value);
+        revision++;
         Hammer.config().markDirty();
+    }
+
+    private static int revision;
+
+    /** Goes up with every change of any setting (a module that keeps its settings in one object reads them again). */
+    public static int revision() {
+        return revision;
     }
 
     public abstract T get();
@@ -47,6 +59,7 @@ public abstract class Setting<T> {
     public void reset() {
         values().remove(id);
         values().remove(id + ".chroma");
+        revision++;
         Hammer.config().markDirty();
     }
 

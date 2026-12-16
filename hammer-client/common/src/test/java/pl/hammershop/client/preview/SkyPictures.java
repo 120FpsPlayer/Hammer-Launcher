@@ -12,7 +12,7 @@ import java.io.IOException;
  * ({@link Skies#frame}): a small software rasteriser plus a blocky landscape under the horizon that fades into the sky's
  * own fog colour, like the far terrain in the game.
  *
- * <pre>./gradlew :common:skyPictures</pre> writes the module panel's atlas (assets/hammerclient/textures/skies.png, 6 × 4
+ * <pre>./gradlew :common:skyPictures</pre> writes the module panel's atlas (assets/hammerclient/textures/skies.png, 6 × 5
  * tiles); with a second argument, a folder, also a bigger picture of every sky into it (&lt;id&gt;.png).
  */
 public final class SkyPictures {
@@ -22,6 +22,7 @@ public final class SkyPictures {
             {62, 18}, {200, 22}, {150, 28}, {180, 7}, {120, 22}, {100, 16},
             {250, 7}, {90, 6}, {20, 14}, {300, 16}, {10, 14}, {210, 14},
             {0, 40}, {80, 24}, {90, 16}, {240, 9}, {138, 27}, {30, 6},
+            {36, 22}, {110, 12}, {214, 26}, {300, 26},
     };
     /** The time of day of every picture (the game's 0 = noon): a western afternoon sun for the blue sky. */
     static final float TIME_OF_DAY = 0.17f;
