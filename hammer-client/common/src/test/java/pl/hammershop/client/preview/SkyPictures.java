@@ -17,11 +17,11 @@ import java.io.IOException;
  */
 public final class SkyPictures {
     /** Where each picture looks: azimuth (0 north, 90 east), pitch (degrees up) – toward what makes the sky. */
-    static final double[][] VIEW = {
-            {268, 14}, {270, 7}, {160, 26}, {140, 24}, {330, 20}, {205, 11},
+    public static final double[][] VIEW = {
+            {268, 14}, {270, 7}, {158, 27}, {140, 28}, {330, 20}, {205, 11},
             {62, 18}, {200, 22}, {150, 28}, {180, 7}, {120, 22}, {100, 16},
             {250, 7}, {90, 6}, {20, 14}, {300, 16}, {10, 14}, {210, 14},
-            {0, 32}, {80, 24}, {90, 16}, {240, 9}, {40, 26}, {30, 6},
+            {0, 40}, {80, 24}, {90, 16}, {240, 9}, {138, 27}, {30, 6},
     };
     /** The time of day of every picture (the game's 0 = noon): a western afternoon sun for the blue sky. */
     static final float TIME_OF_DAY = 0.17f;
@@ -62,9 +62,6 @@ public final class SkyPictures {
 
     /** One sky as seen in the game, w × h, drawn `ss` times bigger and averaged down. */
     public static BufferedImage render(int sky, int w, int h, int ss) {
-        int W = w * ss, H = h * ss;
-        float[] img = new float[W * H * 3];
-        Skies.Frame f = new Skies.Frame();
         double seconds = SECONDS, view = VIEW[sky][0];
         if (Skies.IDS[sky].equals("sky_storm")) {
             // the storm at the moment its lightning strikes, looking at it
@@ -77,8 +74,19 @@ public final class SkyPictures {
                 }
             }
         }
-        Skies.frame(Skies.IDS[sky], seconds, TIME_OF_DAY, 0f, true, f);
-        double az = Math.toRadians(view), pitch = Math.toRadians(VIEW[sky][1]);
+        return view(sky, seconds, TIME_OF_DAY, view, VIEW[sky][1], w, h, ss);
+    }
+
+    /**
+     * A sky at any moment (`seconds` of the steady clock, the game's time of day), seen looking toward azimuth
+     * `view` and `up` degrees above the horizon.
+     */
+    public static BufferedImage view(int sky, double seconds, float timeOfDay, double view, double up, int w, int h, int ss) {
+        int W = w * ss, H = h * ss;
+        float[] img = new float[W * H * 3];
+        Skies.Frame f = new Skies.Frame();
+        Skies.frame(Skies.IDS[sky], seconds, timeOfDay, 0f, true, f);
+        double az = Math.toRadians(view), pitch = Math.toRadians(up);
         // camera axes
         double fx = Math.cos(pitch) * Math.sin(az), fy = Math.sin(pitch), fz = -Math.cos(pitch) * Math.cos(az);
         double rx = Math.cos(az), ry = 0, rz = Math.sin(az); // to the right of the look direction
