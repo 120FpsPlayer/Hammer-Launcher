@@ -390,6 +390,43 @@
           <div class="list" id="item-list"></div>
         </div>
       </div>
+
+      <!-- Kody-prezenty (src/web/giftcodes.js): a whole set in one code – młotki, Hammer+, Sklep things, items on a code -->
+      <div class="grid-2 wide-left" id="gift-box" hidden>
+        <form class="card fields" id="gift-form" novalidate>
+          <div><h2>🎁 Kod-prezent</h2><p class="muted small">Jeden kod, a w nim cały pakiet: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> na ileś dni albo na zawsze, <strong>rzeczy ze Sklepu</strong> i <strong>przedmioty na kod</strong>. Gracz wpisuje go w Hammer Launcherze: <b>Skórka → „Mam kod”</b> – wszystko trafia od razu na konto Minecraft, na którym jest zalogowany. Jedno konto może użyć kodu raz. Kody-prezenty robią 👑 CEO i 🔱 Co-CEO – jak giveawaye.</p></div>
+          <fieldset class="gw-prizes"><legend>Co jest w kodzie</legend>
+            <div class="gw-sets" id="gift-set"></div>
+            <div class="gw-add">
+              <div class="fields two">
+                <div class="gw-quick"><label>🔨 Młotki<input type="number" id="gift-hammers" min="1" max="100000" step="1" inputmode="numeric" placeholder="np. 500"></label><button class="btn small" type="button" id="gift-add-hammers">Dodaj</button></div>
+                <div class="gw-quick"><label>💎 Hammer+<select id="gift-plus"></select></label><button class="btn small" type="button" id="gift-add-plus">Dodaj</button></div>
+              </div>
+              <label class="gw-days" id="gift-days-box" hidden>Hammer+ – na ile dni (1–3650)<input type="number" id="gift-plus-days" min="1" max="3650" step="1" inputmode="numeric" placeholder="np. 45"></label>
+              <label>Rzecz ze Sklepu albo przedmiot na kod<input type="search" id="gift-search" maxlength="60" placeholder="Szukaj: złota, skrzydła, lisek, OG…" autocomplete="off" spellcheck="false"></label>
+              <div class="seg gw-kinds" id="gift-kinds" role="group" aria-label="Rodzaj rzeczy"></div>
+              <div class="gw-things" id="gift-things" role="list"></div>
+            </div>
+          </fieldset>
+          <div class="fields two">
+            <label>Nazwa (widzi ją gracz)<input type="text" id="gift-name" maxlength="60" placeholder="puste = z nagród, np. „Hammer+ 30 dni + 500 młotków”" autocomplete="off"></label>
+            <label>Kod (opcjonalnie)<div class="code-row"><input type="text" id="gift-code" class="mono code-input" maxlength="24" placeholder="puste = losowy HG-…" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="gift-random">Losuj</button></div><span class="hint">Puste = bot losuje kod, którego nie da się zgadnąć (HG-XXXX-XXXX-XXXX). Własny: 4–24 znaki.</span></label>
+          </div>
+          <div class="fields two">
+            <label>Ile osób może go wpisać<input type="number" id="gift-max" min="1" max="10000" step="1" value="1" inputmode="numeric"></label>
+            <label>Ważny do (opcjonalnie)<input type="datetime-local" id="gift-until"></label>
+          </div>
+          <label>Notatka dla siebie (opcjonalnie)<input type="text" id="gift-note" maxlength="140" placeholder="np. dla zwycięzcy turnieju" autocomplete="off"></label>
+          <p class="muted small" id="gift-total"></p>
+          <p class="notice bad small" id="gift-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="gift-save">Zrób kod-prezent</button></div>
+        </form>
+        <div class="card stack">
+          <div class="row"><h2>Kody-prezenty</h2><span class="muted small" id="gift-count"></span></div>
+          <div class="gift-made" id="gift-made" hidden></div>
+          <div class="list" id="gift-list"></div>
+        </div>
+      </div>
     </section>
     <!--/launcher-->
 
@@ -520,7 +557,7 @@
     <section class="tab" id="tab-konkursy" role="tabpanel" hidden>
       <div class="grid-2 wide-left">
         <form class="card fields" id="contest-form" novalidate>
-          <div><h2 id="contest-form-title">Nowy konkurs na zrzut ekranu</h2><p class="muted small">Gracze zgłaszają swoje zatwierdzone zrzuty z galerii (jedno konto Minecraft – jeden zrzut) i głosują na stronie <a href="/konkurs" target="_blank" rel="noopener">/konkurs</a> – jeden głos na konto Discord z połączonym kontem Minecraft. Po końcu zatwierdzasz zwycięzców: nagrody trafiają na konta Minecraft zwycięskich zgłoszeń jako kody Hammer+ (jak w /hammerplus nadaj) i idą do zwycięzców w wiadomości prywatnej.</p></div>
+          <div><h2 id="contest-form-title">Nowy konkurs na zrzut ekranu</h2><p class="muted small">Gracze zgłaszają swoje zatwierdzone zrzuty z galerii (jedno konto Minecraft – jeden zrzut) i głosują na stronie <a href="/konkurs" target="_blank" rel="noopener">/konkurs</a> – jeden głos na konto Discord z połączonym kontem Minecraft. Po końcu zatwierdzasz zwycięzców: nagrody trafiają na konta Minecraft zwycięskich zgłoszeń jako kody Hammer+ (jak w /hammerplus nadaj) i idą do zwycięzców w wiadomości prywatnej. Miejsce może też dawać <strong>kod-prezent</strong> – młotki, Hammer+ i rzeczy w jednym kodzie.</p></div>
           <label>Tytuł<input type="text" id="contest-title" maxlength="60" placeholder="np. Najpiękniejszy zachód słońca" autocomplete="off"></label>
           <label>Opis – temat i zasady<textarea id="contest-description" maxlength="300" rows="3" placeholder="Co ma być na zrzucie, do kiedy można się zgłaszać, co jeszcze warto wiedzieć."></textarea></label>
           <div class="fields two">
@@ -533,6 +570,12 @@
               <label>2. miejsce<input type="number" id="contest-prize-2" min="0" max="365" step="1" value="14"></label>
               <label>3. miejsce<input type="number" id="contest-prize-3" min="0" max="365" step="1" value="7"></label>
             </div>
+          </fieldset>
+          <fieldset class="contest-gifts"><legend>🎁 Kod-prezent za miejsce (opcjonalnie)</legend>
+            <p class="hint">Zwycięzca dostaje swój jednorazowy kod z tym, co tu wpiszesz – w wiadomości prywatnej i tu, w panelu – i wpisuje go w Hammer Launcherze: Skórka → „Mam kod”. Pisz po przecinku: młotki, Hammer+ i rzeczy ze Sklepu albo przedmioty na kod. Ustawiają je 👑 CEO i 🔱 Co-CEO.</p>
+            <label>1. miejsce<input type="text" id="contest-gift-1" maxlength="400" placeholder="np. 1000 młotków, Skrzydła: Anielskie" autocomplete="off" spellcheck="false"></label>
+            <label>2. miejsce<input type="text" id="contest-gift-2" maxlength="400" placeholder="np. 500 młotków, Hammer+ 30 dni" autocomplete="off" spellcheck="false"></label>
+            <label>3. miejsce<input type="text" id="contest-gift-3" maxlength="400" placeholder="np. Aureola: Ognista" autocomplete="off" spellcheck="false"></label>
           </fieldset>
           <label class="check" id="contest-announce-row"><input type="checkbox" id="contest-announce"> Ogłoś konkurs na Discordzie (kanał #aktualności)</label>
           <p class="notice bad small" id="contest-error" role="alert" hidden></p>
@@ -552,7 +595,7 @@
           <p class="muted small">Giveawaye prowadzą tylko <strong>👑 CEO</strong> i <strong>🔱 Co-CEO</strong> – zaczynają je, kończą i losują ponownie. Obok widzisz trwające i ostatnie giveawaye oraz to, kto już odebrał nagrodę.</p>
         </div>
         <form class="card fields" id="gw-form" novalidate>
-          <div><h2>Giveaway na Discordzie</h2><p class="muted small">Bot wrzuca kartę z przyciskiem „Dołącz” na kanał i sam losuje zwycięzców, gdy skończy się czas – tak jak komenda <span class="mono">/giveaway start</span>. Nagrodę wybraną niżej wydaje też sam: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> i <strong>każdą rzecz ze Sklepu albo przedmiot na kod</strong> – na konto Minecraft, które zwycięzca poda (przycisk „Odbierz nagrodę” pod wynikami albo ticket), raz, w ciągu 48 godzin. Inne nagrody wydaje zespół.</p></div>
+          <div><h2>Giveaway na Discordzie</h2><p class="muted small">Bot wrzuca kartę z przyciskiem „Dołącz” na kanał i sam losuje zwycięzców, gdy skończy się czas – tak jak komenda <span class="mono">/giveaway start</span>. Nagrodę wybraną niżej wydaje też sam: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> i <strong>każdą rzecz ze Sklepu albo przedmiot na kod</strong> – jako <strong>kod-prezent</strong> do wpisania w launcherze albo na konto Minecraft, które zwycięzca poda (przycisk „Odbierz nagrodę” pod wynikami albo ticket), raz, w ciągu 48 godzin. Inne nagrody wydaje zespół.</p></div>
           <label>Nazwa nagrody na karcie<input type="text" id="gw-prize" maxlength="120" placeholder="puste = nazwa z wybranych nagród, np. „Hammer+ 30 dni + 1000 młotków”" autocomplete="off"></label>
           <div class="fields two">
             <label>Jak długo<input type="text" id="gw-duration" maxlength="20" value="1d" placeholder="np. 30m, 2h, 1d, 1d12h" autocomplete="off" spellcheck="false"></label>
@@ -572,6 +615,7 @@
               <div class="seg gw-kinds" id="gw-kinds" role="group" aria-label="Rodzaj rzeczy"></div>
               <div class="gw-things" id="gw-things" role="list"></div>
             </div>
+            <label class="check gw-as-code"><input type="checkbox" id="gw-as-code" checked> <span><b>🎁 Nagroda jako kod</b> – każdy zwycięzca dostaje swój kod-prezent z nagrodami swojego miejsca (na ekranie i w wiadomości prywatnej) i wpisuje go w Hammer Launcherze: Skórka → „Mam kod”. Bez podawania nicku. Odznacz, żeby zwycięzca podawał nick Minecraft jak dawniej.</span></label>
             <p class="muted small" id="gw-total"></p>
           </fieldset>
           <div class="fields two">

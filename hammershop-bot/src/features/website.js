@@ -831,6 +831,8 @@ const panelPlus = {
   hold: (payload, discord) => require('./plusrole').held(payload, discord),
   /** The account's code was removed from a launcher: the role goes (plusrole.released). */
   release: (payload) => require('./plusrole').released(payload),
+  /** Hammer+ from a gift code (src/web/giftcodes.js) – once per use, added to the time the account still has. */
+  gift: ({ mc, nick, days, ref, now }) => require('./hammerplus').grantOnce(needGuild().id, { mc, nick, days, ref, now, source: 'gift' }),
 };
 
 /**
@@ -856,6 +858,7 @@ const panelReferrals = {
 const panelProfiles = {
   changed: (ids) => require('./profiles').changed(ids),
   prize: (prize) => require('./profiles').contestPrize(prize),
+  gift: (gift) => require('./profiles').contestGift(gift),
 };
 
 /** „Wyzeruj statystyki” in the admin panel: the Discord „📥 Pobrania” channel shows the 0 right away, not at the next round. */
@@ -1066,7 +1069,7 @@ const panelGiveaways = {
   find: (query) => (guildOf() ? require('./giveaways').find(guildOf().id, query) : null),
   findChannel: (wanted) => (guildOf() ? require('./pingsdm').findChannel(guildOf(), wanted) : null),
   findRole: (wanted) => (guildOf() && String(wanted ?? '').trim() ? require('./pingsdm').findRole(guildOf(), wanted) : null),
-  start: async ({ prize, durationMs, winners, description, channel, requiredRole, minInvites, ping, plusDays, hammers, rewards = null, by }) => {
+  start: async ({ prize, durationMs, winners, description, channel, requiredRole, minInvites, ping, plusDays, hammers, rewards = null, asCode = false, by }) => {
     const guild = needGuild();
     const giveaways = require('./giveaways');
     const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -1077,7 +1080,7 @@ const panelGiveaways = {
     // Picked prizes: giveaways.start checks them and names the giveaway after them when the name is empty.
     const name = prize || (rewards ? '' : giveaways.prizeName({ hammers, plusDays }));
     if (!name && !rewards) throw bad('Wpisz, co można wygrać – albo podaj młotki lub Hammer+, wtedy nagroda nazwie się sama.');
-    const { gw, message } = await giveaways.start(guild, { id: by }, { prize: name, durationMs, winners, description, channel: target, requiredRole: role, minInvites, ping, plusDays, hammers, rewards });
+    const { gw, message } = await giveaways.start(guild, { id: by }, { prize: name, durationMs, winners, description, channel: target, requiredRole: role, minInvites, ping, plusDays, hammers, rewards, asCode });
     return { gw, url: message?.url ?? null };
   },
   end: async (id) => {

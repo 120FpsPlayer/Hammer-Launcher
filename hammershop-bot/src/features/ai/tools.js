@@ -170,11 +170,13 @@ const REPORT_WHY = {
   'rerolled-unclear': 'giveaway był losowany ponownie i nie wiadomo, kto jest teraz zwycięzcą',
   'no-key': 'bot nie może teraz wystawiać kodów Hammer+ (brak klucza)',
   'no-shop': 'bot nie może teraz wpłacić młotków (portfele są przy stronie launchera, a ta jest wyłączona)',
+  gift: 'nie udało się zrobić kodu-prezentu z tą nagrodą (np. skończyły się sztuki przedmiotu)',
 };
 
 /** What an already claimed prize was – for „drugi raz nie można”. */
 function claimedText(claim) {
   if (claim.status !== 'granted') return 'zgłoszona zespołowi';
+  if (claim.giftId) return 'odebrana jako kod-prezent (jest wyżej w tickecie albo na ekranie i w wiadomości prywatnej autora; nie przepisuj go)';
   if (claim.parts) return `odebrana (na konto Minecraft ${claim.nick}: ${prizes.partsText(claim)})`;
   if (claim.hammers) return `odebrana (${giveaways.hammersText(claim.hammers)} na koncie Minecraft ${claim.nick}${claim.codeId ? ' i kod Hammer+ dla tego konta' : ''})`;
   return `odebrana (kod Hammer+ dla konta ${claim.nick})`;
@@ -245,6 +247,13 @@ async function claimPrize(ctx, input) {
     case 'bad-nick':
       return fail(`Nie udało się sprawdzić nicku: ${r.error}`);
     case 'granted': {
+      if (r.gift) {
+        const dm = await ctx.deliverGift(r);
+        return done({
+          wydano: `Kod-prezent (${r.gift.parts.map((p) => require('../giveawayrewards').partWords(p)).join(', ')}) – bot wysłał go w tickecie${dm ? ' i w wiadomości prywatnej' : '; wiadomość prywatna nie doszła (zamknięte DM), więc autor musi zachować kod z ticketu'}.`,
+          dalej: 'Potwierdź krótko i przypomnij: Hammer Launcher → Skórka → „Mam kod” → wklej – wszystko trafi na konto Minecraft zalogowane w launcherze. Kod działa raz. Nie przepisuj kodu.',
+        });
+      }
       if (r.parts) return grantedRewards(ctx, r);
       if (r.hammers) return grantedHammers(ctx, r);
       const dm = await ctx.deliverCode(r);

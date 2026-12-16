@@ -2355,7 +2355,26 @@
     "Kliknij, żeby wziąć do ręki": "Click to hold it",
     "Zwykłe przedmioty": "Plain items",
     "Skórka zmienia wygląd przedmiotu w Twojej ręce – w pierwszej osobie i w widoku z tyłu (F5). Na pasku i w ekwipunku przedmiot zostaje zwykły.": "A skin changes how the item in your hand looks – in first person and in the view from behind (F5). In the hotbar and the inventory the item stays plain.",
-    "Rysuje je Hammer Client 2.9 – widzisz je Ty i gracze, którzy też mają Hammer Client.": "Hammer Client 2.9 draws them – you see them, and so do players who have Hammer Client too."
+    "Rysuje je Hammer Client 2.9 – widzisz je Ty i gracze, którzy też mają Hammer Client.": "Hammer Client 2.9 draws them – you see them, and so do players who have Hammer Client too.",
+    "Kod od twórcy, z konkursu albo z Discorda? Wpisz go – peleryna, skórka, dodatek, emotka, a z kodu-prezentu też młotki i Hammer+ trafią prosto do Ciebie.": "A code from a creator, a contest or Discord? Enter it – the cape, skin, add-on or emote, and from a gift code also hammers and Hammer+, go straight to you.",
+    "Kod-prezent odebrany!": "Gift code redeemed!",
+    "Ten kod już wpisałeś(-aś)": "You have already entered this code",
+    "Przedmiot na kod": "Item from a code",
+    "Są już w Twoim portfelu – wydasz je w Sklepie.": "They are in your wallet already – spend them in the Shop.",
+    "Masz już Hammer+ na zawsze – nic się nie zmieniło.": "You already have Hammer+ forever – nothing changed.",
+    "Włączy się na koncie, na którym wpisałeś(-aś) kod – wybierz je w lewym dolnym rogu.": "It switches on for the account you entered the code on – pick it in the bottom left corner.",
+    "Działa na zawsze – bez odnawiania.": "Works forever – no renewing.",
+    "już masz": "you have it",
+    "w portfelu": "in your wallet",
+    "włączony": "on",
+    "już to miałeś(-aś) – nic się nie dubluje": "you had it already – nothing is doubled",
+    "czeka w Twojej szafie, działa bez Hammer+": "waiting in your wardrobe, works without Hammer+",
+    "Twoje": "Yours",
+    "Wpisz ten sam kod jeszcze raz za chwilę – dokończymy, a to, co już masz, nie doliczy się drugi raz.": "Enter the same code again in a moment – we will finish it, and what you already have is not added twice.",
+    "Do szafy": "To the wardrobe",
+    "Do Sklepu": "To the Shop",
+    "Ten kod został już użyty na tym koncie – tu widzisz, co z niego masz. Każde konto może wpisać kod tylko raz.": "This code was already used on this account – here is what you got from it. Each account can enter a code only once.",
+    "Wszystko jest już na Twoim koncie Minecraft. Rzeczy założysz w Skórce, a młotki wydasz w Sklepie.": "Everything is on your Minecraft account already. Wear the things in Skin, and spend the hammers in the Shop."
   },
   "contexts": [
     { "in": ".skin-page", "strings": { "Zestawy": "Outfits" } },
@@ -2933,6 +2952,14 @@
     { "re": "^Edycja OG · (\\d+) szt\\.$", "en": "OG edition · $1 made" },
     { "re": "^Zostało (\\d+)$", "en": "$1 left" },
     { "re": "^−(\\d+)% do −(\\d+)%$", "en": "−$1% to −$2%" },
-    { "re": "^(.+) jest w Twojej ręce – zobaczysz go w grze z Hammer Client 2\\.9\\.$", "en": "$1 is in your hand – you will see it in the game with Hammer Client 2.9.", "as": { "1": "t" } }
+    { "re": "^(.+) jest w Twojej ręce – zobaczysz go w grze z Hammer Client 2\\.9\\.$", "en": "$1 is in your hand – you will see it in the game with Hammer Client 2.9.", "as": { "1": "t" } },
+    { "re": "^Masz teraz (.+) – wydasz je w Sklepie\\.$", "en": "You now have $1 – spend them in the Shop.", "as": { "1": "t" } },
+    { "re": "^Działa do (.+)\\. Jeśli Hammer\\+ już działał, dni z kodu doszły na jego koniec\\.$", "en": "Works until $1. If Hammer+ was already on, the days from the code were added to its end.", "as": { "1": "t" } },
+    { "re": "^\\+([\\d\\s\\u00a0]+) (?:młotek|młotki|młotków)$", "en": "+$1 hammers" },
+    { "re": "^Hammer\\+ na 1 dzień$", "en": "Hammer+ for 1 day" },
+    { "re": "^Hammer\\+ na ([\\d\\s\\u00a0]+) dni$", "en": "Hammer+ for $1 days" },
+    { "re": "^Hammer\\+ na zawsze$", "en": "Hammer+ forever" },
+    { "re": "^(.*)Wpisz ten sam kod jeszcze raz za chwilę – dokończymy, a to, co już masz, nie doliczy się drugi raz\\.$", "en": "$1Enter the same code again in a moment – we will finish it, and what you already have is not added twice." },
+    { "re": "^Kod-prezent: (.*)$", "en": "Gift code: $1", "as": { "1": "t" } }
   ]
 }

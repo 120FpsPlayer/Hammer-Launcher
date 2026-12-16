@@ -30,6 +30,11 @@ const { container, text, divider, btn, row, header, v2, linkBtn, channelUrl } = 
  *                    from everything there is: młotki, Hammer+, any look of the Sklep or an item on a code – the same
  *                    for every winner, or per place (src/features/giveawayrewards.js); place { winner: 1, 2, … }.
  *                    Such a giveaway keeps hammers / plusDays null – its prize is the list, never the name's words.
+ *   asCode           (the panel's „Nagroda jako kod”, on by default there, in /giveaway and in Hammer AI) the winner gets
+ *                    the prize as a one-use gift code („Kod-prezent”, src/web/giftcodes.js) instead of naming a
+ *                    Minecraft account: „Odbierz nagrodę” shows the code (and sends it by DM), the winner types it in
+ *                    Hammer Launcher → Skórka → „Mam kod”. Its prize is always the `rewards` list (młotki and Hammer+
+ *                    given beside it join it). Giveaways made before keep the nick.
  */
 
 const MAX_HAMMERS = 100_000; // młotki one winner can get (= shop.MAX_PRIZE)
@@ -71,7 +76,7 @@ function card(guild, gw) {
   }
   if (rewardsLib.hasAny(gw.rewards)) {
     const said = rewardsLib.discordLines(gw.rewards, gw.winnersCount).map((l) => mlotki(guild, l));
-    lines.splice(1, 0, ...said, '-# Bot wyda nagrodę sam – na konto Minecraft, które poda zwycięzca.');
+    lines.splice(1, 0, ...said, gw.asCode ? '-# Zwycięzca dostanie kod-prezent – wpisze go w Hammer Launcherze: Skórka → „Mam kod”.' : '-# Bot wyda nagrodę sam – na konto Minecraft, które poda zwycięzca.');
   }
   if (gw.requiredRoleId) lines.push(`**Wymagana rola:** <@&${gw.requiredRoleId}>`);
   if (gw.buyersOnly) lines.push(`${e(guild, 'cart')} Tylko dla klientów`);
@@ -133,10 +138,12 @@ function scheduleEdit(guild, gw) {
   editTimers.set(gw.id, timer);
 }
 
-async function start(guild, host, { prize, durationMs, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null, hammers = null, rewards = null }) {
+async function start(guild, host, { prize, durationMs, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null, hammers = null, rewards = null, asCode = false }) {
   const winnersCount = Math.max(1, Math.min(20, winners || 1));
   // Prizes picked from the list (the panel, /giveaway nagroda, Hammer AI): młotki / Hammer+ given beside it join everyone's.
+  // As a gift code the whole prize is such a list – młotki / Hammer+ alone too.
   let picked = null;
+  if (asCode && profile.launcher && (rewards == null || rewards === '') && (hammers || (Number.isInteger(plusDays) && plusDays >= 0))) rewards = { all: [] };
   if (rewards !== null && rewards !== undefined) {
     const spec = { ...Object(rewards), all: [...(Array.isArray(rewards.all) ? rewards.all : [])] };
     if (hammers) spec.all.push({ type: 'hammers', amount: hammers });
@@ -151,6 +158,9 @@ async function start(guild, host, { prize, durationMs, winners, description, cha
       plusDays = null;
     }
   }
+  // „Nagroda jako kod”: the codes live with the website (src/web/giftcodes.js) – it must be there.
+  const giftCode = Boolean(asCode && picked);
+  if (giftCode && !hammersReady()) throw new UserError('Strona Hammer Launchera jest wyłączona, a kody-prezenty są przy niej – wyłącz „Nagroda jako kod” albo spróbuj za chwilę.');
   const title = String(prize ?? '').trim() || rewardsLib.nameOf(picked);
   if (!title) throw new UserError('Wpisz, co można wygrać – albo wybierz nagrodę z listy, wtedy nazwie się sama.');
   if (hammers !== null && hammers !== undefined && hammers !== 0) {
@@ -184,6 +194,7 @@ async function start(guild, host, { prize, durationMs, winners, description, cha
     // Młotki for each winner – the bot pays them into the wallet of the Minecraft account the winner names.
     hammers: hammers || null,
     ...(picked && { rewards: picked }),
+    ...(giftCode && { asCode: true }), // the winner gets a gift code („Kod-prezent”) – no Minecraft nick
     entries: [],
     winners: [],
     ended: false,
@@ -294,7 +305,7 @@ async function draw(guild, gw, { reroll = false, count = null } = {}) {
     const buttons = [];
     // Everything the bot hands out itself: one button and the nick – no ticket (src/features/giveawayprize.js).
     if (require('./ai/prizes').direct(gw)) {
-      const coins = rewardsLib.onlyHammers(gw.rewards);
+      const coins = !gw.asCode && rewardsLib.onlyHammers(gw.rewards);
       buttons.push(btn(`gwc:claim:${gw.id}`, coins ? 'Odbierz młotki' : 'Odbierz nagrodę', ce(guild, coins ? 'mlotek' : 'gift'), ButtonStyle.Success));
     } else if (rewardType) buttons.push(btn(`ticket:open:${rewardType.id}`, 'Odbierz nagrodę', ce(guild, 'gift'), ButtonStyle.Success));
     else if (tickets) buttons.push(linkBtn(channelUrl(guild.id, tickets), 'Pomoc', ce(guild, 'ticket')));
@@ -348,7 +359,9 @@ function resultsText(guild, gw, winners, { reroll, rewardType }) {
     who = [truncate(`${rewardsLib.medal(null)} ${winners.length === 1 ? 'Zwycięzca dostaje' : 'Każdy zwycięzca dostaje'}: **${label(winners[0])}**`, 600)];
   }
   const coins = rewardsLib.onlyHammers(gw.rewards);
-  const how = prizesLib.direct(gw)
+  const how = gw.asCode && prizesLib.direct(gw)
+    ? 'Kliknij **Odbierz nagrodę** – dostaniesz **kod-prezent** (na ekranie i w wiadomości prywatnej) i wpiszesz go w Hammer Launcherze: **Skórka → „Mam kod”**. Nick nie jest potrzebny. Masz na to **48 godzin**.'
+    : prizesLib.direct(gw)
     ? `Kliknij **${coins ? 'Odbierz młotki' : 'Odbierz nagrodę'}** i podaj swój nick Minecraft (Java Edition) – bot od razu wyda ${coins ? 'młotki' : 'nagrodę'} na to konto. Masz na to **48 godzin**.`
     : rewardType
       ? `Odbierz nagrodę w ciągu **48 godzin** – otwórz ticket **${rewardType.emoji ?? '🎁'} ${rewardType.label}** i podaj tam nick Minecraft.`
@@ -448,6 +461,7 @@ async function overview(guild, { limit = 12 } = {}) {
     hammers: hammersOf(gw) || null,
     plusDays: Number.isInteger(gw.plusDays) ? gw.plusDays : null,
     paysHammers: paysHammers(gw),
+    asCode: Boolean(gw.asCode),
     rewards: gw.rewards ? rewardsLib.lines(gw.rewards, gw.winnersCount).map((l) => ({ label: l.label, place: l.place, parts: l.parts.map(rewardsLib.partLabel) })) : null,
     requiredRole: gw.requiredRoleId ? (guild.roles.cache.get(gw.requiredRoleId)?.name ?? 'usunięta rola') : null,
     minInvites: gw.minInvites ?? null,
@@ -462,6 +476,8 @@ async function overview(guild, { limit = 12 } = {}) {
         claim: claim && {
           status: claim.status, at: claim.at, hammers: claim.hammers ?? null, nick: claim.nick ?? null, days: claim.days ?? null, code: Boolean(claim.codeId), rest: claim.rest ?? null, reason: claim.reason ?? null, route: claim.route ?? 'ticket',
           parts: claim.parts ? Object.values(claim.parts).map((p) => ({ name: p.name, status: p.status, ...(p.reason && { reason: p.reason }) })) : null,
+          // „Nagroda jako kod”: the winner's gift code – entered yet, and on which account
+          gift: claim.giftId ? require('../web/giftcodes').usedBy(claim.giftId) : null,
         },
       };
     }),

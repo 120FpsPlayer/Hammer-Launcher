@@ -353,7 +353,7 @@
         }),
     );
   }
-  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', hammers: '🔨 Młotki dla gracza', promo: '🏷️ Kod z rabatem', codeitem: '🎁 Przedmiot na kod', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”', giveaway: '🎉 Giveaway na Discordzie' };
+  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', hammers: '🔨 Młotki dla gracza', promo: '🏷️ Kod z rabatem', codeitem: '🎁 Przedmiot na kod', gift: '🎁 Kod-prezent', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”', giveaway: '🎉 Giveaway na Discordzie' };
   const people = (n) => (Number(n) === 1 ? 'osoby' : 'osób'); // „do 1 osoby”, „do 5 osób”
   const ANN_KIND_LABEL = { ogloszenie: 'Ogłoszenie', aktualizacja: 'Aktualizacja', wydarzenie: 'Wydarzenie', wazne: 'Ważne' };
   const LEVEL_LABEL = { info: 'Informacja', warning: 'Ostrzeżenie', critical: 'Ważne' };
@@ -742,6 +742,8 @@
       const invites = input('number', f.minInvites || '', { min: '0', max: '100', step: '1', placeholder: 'bez wymogu' });
       const text = input('textarea', f.description, { maxlength: '600', rows: '2', placeholder: 'opcjonalnie' });
       const ping = checkbox('Pingnij rolę Giveawaye', f.ping);
+      // „Nagroda jako kod”: each winner gets a one-use gift code – no Minecraft nick (src/web/giftcodes.js)
+      const asCode = checkbox('🎁 Nagroda jako kod-prezent (zwycięzca wpisze go w launcherze: Skórka → „Mam kod”)', f.asCode !== false);
       const total = el('p', { class: 'small muted' });
       /** Młotki all the winners can get at most: each place's set, then everyone else's. */
       const coinsOf = () => {
@@ -755,11 +757,12 @@
         const w = Number(winners.value) || 1;
         if (sets) {
           const c = coinsOf();
-          total.textContent = 'Bot wyda każdą nagrodę sam, raz, na konto Minecraft, które poda zwycięzca.' + (c ? ' Razem najwyżej ' + pl(c) + ' 🔨.' : '') + (sets.places.length > w ? ' ⚠️ Miejsc jest więcej niż zwycięzców.' : '');
+          total.textContent = (asCode.box.checked ? 'Każdy zwycięzca dostanie kod-prezent z nagrodą swojego miejsca – nick nie jest potrzebny.' : 'Bot wyda każdą nagrodę sam, raz, na konto Minecraft, które poda zwycięzca.') + (c ? ' Razem najwyżej ' + pl(c) + ' 🔨.' : '') + (sets.places.length > w ? ' ⚠️ Miejsc jest więcej niż zwycięzców.' : '');
           return;
         }
-        total.textContent = h ? 'Każdy zwycięzca dostanie ' + pl(h) + ' 🔨 na konto Minecraft, które sam poda – razem najwyżej ' + pl(h * w) + ' 🔨. Bot wypłaca je sam, raz na zwycięzcę.' : 'Bez młotków: Hammer+ bot wyda sam (kod), inne nagrody wydaje zespół w tickecie.';
+        total.textContent = h ? 'Każdy zwycięzca dostanie ' + pl(h) + ' 🔨 ' + (asCode.box.checked ? 'w kodzie-prezencie' : 'na konto Minecraft, które sam poda') + ' – razem najwyżej ' + pl(h * w) + ' 🔨. Bot wydaje je sam, raz na zwycięzcę.' : 'Bez młotków: Hammer+ bot wyda sam (kod), inne nagrody wydaje zespół w tickecie.';
       };
+      asCode.box.addEventListener('change', sum);
       hammers.addEventListener('input', sum);
       winners.addEventListener('input', sum);
       drawSets();
@@ -767,7 +770,7 @@
       const strip = (set) => set.map((p) => ({ type: p.type, ...(p.amount !== undefined && { amount: p.amount }), ...(p.days !== undefined && { days: p.days }), ...(p.key !== undefined && { key: p.key }) }));
       const body = () => ({
         prize: prize.value.trim(), hammers: sets || hammers.value === '' ? null : Number(hammers.value), plusDays: sets || plus.value === '' ? null : Number(plus.value), duration: duration.value.trim(), winners: Number(winners.value) || 1,
-        channel: channel.value, requiredRole: role.value, minInvites: invites.value === '' ? null : Number(invites.value), description: text.value, ping: ping.box.checked,
+        channel: channel.value, requiredRole: role.value, minInvites: invites.value === '' ? null : Number(invites.value), description: text.value, ping: ping.box.checked, asCode: asCode.box.checked,
         ...(sets && { rewards: { all: strip(sets.all), ...(sets.places.length && { places: sets.places.map(strip) }) } }),
       });
       return {
@@ -779,6 +782,7 @@
           el('div', { class: 'pf-grid' }, [field('Min. zaproszeń', invites)]),
           field('Opis na karcie giveawayu', text),
           ping.row,
+          asCode.row,
           total,
         ],
         summary: () => {
@@ -813,10 +817,42 @@
         },
       };
     }
+    if (a.type === 'gift') {
+      // „Kod-prezent” (src/web/giftcodes.js): the prizes as chips (✕ takes one out), the people, the validity
+      const parts = (f.parts || []).slice();
+      const chips = el('div', { class: 'pf-gw-chips' });
+      const drawChips = () => {
+        chips.replaceChildren(...(parts.length ? parts.map((p, i) => el('span', { class: 'pf-gw-chip' }, [
+          el('span', { text: p.label }),
+          el('button', { type: 'button', class: 'pf-gw-x', title: 'Usuń', 'aria-label': 'Usuń: ' + p.label, text: '✕', onclick: () => { parts.splice(i, 1); drawChips(); } }),
+        ])) : [el('span', { class: 'small muted', text: 'nic – dodaj nagrody w panelu albo poproś Hammer AI jeszcze raz' })]));
+      };
+      drawChips();
+      const name = input('text', f.name, { maxlength: '60', placeholder: 'puste = nazwa z nagród' });
+      const code = input('text', f.code, { maxlength: '24', autocomplete: 'off', spellcheck: 'false', class: 'mono', placeholder: 'puste = losowy (HG-…)' });
+      const max = input('number', f.maxUses, { min: '1', step: '1' });
+      const days = input('number', f.days, { min: '1', step: '1', placeholder: 'bez końca' });
+      const note = input('text', f.note, { maxlength: '200', placeholder: 'opcjonalnie – dla kogo' });
+      return {
+        body: [
+          el('p', { class: 'small muted', text: 'Gracz wpisuje kod w launcherze: Skórka → „Mam kod” – wszystko trafia na konto Minecraft zalogowane w launcherze, raz na konto.' }),
+          el('div', { class: 'pf-gw-set' }, [el('b', { class: 'small', text: '🎁 Kod daje' }), chips]),
+          el('div', { class: 'pf-grid' }, [field('Nazwa', name), field('Kod', code)]),
+          el('div', { class: 'pf-grid' }, [field('Ilu osobom zadziała', max), field('Ważny przez dni', days)]),
+          field('Notatka', note),
+        ],
+        summary: () => 'Zrobić kod-prezent (' + parts.map((p) => p.label).join(' · ') + ') dla ' + (Number(max.value) || 1) + ' ' + people(Number(max.value) || 1) + '?',
+        run: () => {
+          if (!parts.length) return Promise.reject(new Error('Kod musi coś dawać – dodaj nagrodę.'));
+          const body = { parts: parts.map((p) => ({ type: p.type, ...(p.amount !== undefined && { amount: p.amount }), ...(p.days !== undefined && { days: p.days }), ...(p.key !== undefined && { key: p.key }) })), name: name.value.trim(), code: code.value.trim(), maxUses: max.value, days: days.value, note: note.value, from: 'agent' };
+          return adminApi('POST', 'codes/gifts', body).then((r) => ({ note: 'Kod-prezent „' + r.gift.name + '” działa', copy: r.gift.code, copyHint: 'Kod do wysłania – gracz wpisuje go w launcherze: Skórka → „Mam kod”:' }));
+        },
+      };
+    }
     return null;
   }
   // The way back: each kind of card belongs to a tab of the admin panel – „Otwórz w panelu” leads there (/admin#kody).
-  const PANEL_TAB = { plan: 'plus', release: 'wersje', news: 'aktualnosci', announcement: 'ogloszenia', alert: 'komunikat', grant: 'plus', hammers: 'sklep', promo: 'kody', codeitem: 'kody', featured: 'serwery', season: 'komunikat' };
+  const PANEL_TAB = { plan: 'plus', release: 'wersje', news: 'aktualnosci', announcement: 'ogloszenia', alert: 'komunikat', grant: 'plus', hammers: 'sklep', promo: 'kody', codeitem: 'kody', gift: 'kody', featured: 'serwery', season: 'komunikat' };
   const PANEL_TAB_NAME = { plus: 'Hammer+', wersje: 'Wersje launchera', aktualnosci: 'Aktualności', ogloszenia: 'Ogłoszenia', komunikat: 'Komunikat', sklep: 'Sklep', kody: 'Kody', serwery: 'Polecane serwery' };
   function panelLink(a, text) {
     const tab = PANEL_TAB[a.type];

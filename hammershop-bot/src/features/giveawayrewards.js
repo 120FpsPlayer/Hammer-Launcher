@@ -32,7 +32,9 @@ const MAX_HAMMERS = 100_000; // = giveaways.MAX_HAMMERS = shop.MAX_PRIZE (a test
 const MAX_PLUS_DAYS = 3650; // = hammerplus.MAX_DAYS
 const MEDALS = ['🥇', '🥈', '🥉'];
 /** The picker's icon per kind – a kind the shop adds later gets the gift. */
-const ICONS = { cape: '🧣', wings: '🦋', halo: '😇', hat: '🎩', pet: '🐾', trail: '✨', emote: '💃', sky: '🌌', item: '🎁' };
+const ICONS = { cape: '🧣', wings: '🦋', halo: '😇', hat: '🎩', pet: '🐾', trail: '✨', emote: '💃', sky: '🌌', sword: '🗡️', pickaxe: '⛏️', bow: '🏹', item: '🎁' };
+// the item skins are sold under the shop's one kind „itemSkin” – their groups here are named by the slot they dress
+const ITEM_SKIN_NAMES = { sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku' };
 const ITEM_ICONS = { cape: '🖼️', skin: '👕', cosmetic: '🎁', emote: '💃' };
 const ITEM_GROUP = 'Przedmioty na kod';
 
@@ -65,7 +67,7 @@ function sitePicture(key) {
 }
 
 // ───────────── The list to pick from ─────────────
-const kindName = (kind) => shopLib().KINDS[kind]?.name ?? kind;
+const kindName = (kind) => shopLib().KINDS[kind]?.name ?? ITEM_SKIN_NAMES[kind] ?? kind;
 
 /**
  * Every look a giveaway can give, now: [{ key, group, groupName, icon, name, label, price (młotki | null), picture |
@@ -230,10 +232,10 @@ function cleanPart(raw, where, list) {
   }
   throw new UserError(`${where}: nieznany rodzaj nagrody – wybierz młotki, Hammer+ albo rzecz z listy.`);
 }
-function cleanSet(raw, where, list) {
+function cleanSet(raw, where, list = things(), max = MAX_PARTS) {
   if (raw == null) return [];
   if (!Array.isArray(raw)) throw new UserError(`${where}: lista nagród jest nieczytelna – wybierz je jeszcze raz.`);
-  if (raw.length > MAX_PARTS) throw new UserError(`${where}: najwyżej ${MAX_PARTS} nagród naraz.`);
+  if (raw.length > max) throw new UserError(`${where}: najwyżej ${max} nagród naraz.`);
   const seen = new Set();
   const out = [];
   for (const one of raw) {
@@ -390,5 +392,5 @@ module.exports = {
   things, groups, findThing, plans, kindName, options,
   partLabel, partWords, partKey, plusText, forPlace, allParts, hasAny, paysHammers, needsShop, onlyHammers,
   lines, discordLines, summary, nameOf, hammersTotal, medal,
-  clean, resolve, resolveList, resolvePlaces, suggest, fold,
+  clean, cleanSet, resolve, resolveList, resolvePlaces, suggest, fold,
 };

@@ -131,7 +131,7 @@ const findItem = (id) => items().find((i) => i.id === id) ?? null;
 const itemByCode = (code) => items().find((i) => i.code === normalize(code)) ?? null;
 const taken = (code, except = null) => {
   const c = normalize(code);
-  return promos().some((p) => p.code === c && p !== except) || items().some((i) => i.code === c && i !== except);
+  return promos().some((p) => p.code === c && p !== except) || items().some((i) => i.code === c && i !== except) || (data().gifts ?? []).some((g) => g.code === c && g !== except); // + gift codes (src/web/giftcodes.js)
 };
 
 /** Stripe's smallest charge in this currency, in its smallest unit (2,00 zł in PLN). */
@@ -404,6 +404,7 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus
   const p = findPromo(code);
   if (!p) {
     if (itemByCode(code)) return { error: pack ? 'To kod na przedmiot, nie rabat – wpisz go w zakładce Skórka → „Mam kod”.' : 'To kod na przedmiot, nie rabat – wpisz go w Hammer Launcherze: Skórka → „Mam kod”.' };
+    if (require('./giftcodes').isGift(code)) return { error: pack ? 'To kod-prezent, nie rabat – wpisz go w zakładce Skórka → „Mam kod”.' : 'To kod-prezent, nie rabat – wpisz go w Hammer Launcherze: Skórka → „Mam kod”.', gift: true };
     return { error: 'Nie ma takiego kodu – sprawdź pisownię.' };
   }
   if (!p.active) return { error: 'Ten kod już nie działa.' };
@@ -795,7 +796,7 @@ function itemRow(item, now = Date.now()) {
 
 module.exports = {
   CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
-  normalize, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, heldBy, minimum, money,
+  normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,
   items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, take, unavailable, addSource, ownedBy, MAX_PRICE,

@@ -115,7 +115,7 @@ async function grant(guildId, { nick, days, by, now = Date.now(), discordId = nu
  * discordId: whose Discord account it is (the buyer on the website, or the user named in /hammerplus grant) – that
  * account gets the 💎 Hammer+ role while the Hammer+ runs (src/features/plusrole.js).
  */
-function grantKnown(guildId, { mc, nick, days, by = null, now = Date.now(), source = null, discordId = null }) {
+function grantKnown(guildId, { mc, nick, days, by = null, now = Date.now(), source = null, discordId = null, ref = null }) {
   requireKey();
   if (!Number.isInteger(days) || days < 0 || days > MAX_DAYS) throw new UserError(`Podaj liczbę dni od 0 (na zawsze) do ${MAX_DAYS}.`);
   const account = { mc, nick };
@@ -127,11 +127,49 @@ function grantKnown(guildId, { mc, nick, days, by = null, now = Date.now(), sour
   } catch (err) {
     throw err instanceof plus.PlusError ? new UserError(err.message) : err;
   }
-  const record = { id: payload.id, mc: payload.mc, nick: account.nick, exp: payload.exp, by: by ?? null, at: now, ...(source && { source }), ...(discordId && { discordId: String(discordId) }) };
+  const record = {
+    id: payload.id, mc: payload.mc, nick: account.nick, exp: payload.exp, by: by ?? null, at: now, ...(source && { source }), ...(discordId && { discordId: String(discordId) }),
+    ...(ref && { ref: String(ref).slice(0, 120) }), // what it was given for (a gift code's use) – grantOnce finds it again
+  };
   const g = db.guild(guildId);
   g.plusCodes = kept([...g.plusCodes, record], now);
   db.save();
   return { code, record };
+}
+
+/**
+ * Hammer+ for one thing given once – a gift code entered on an account (src/web/giftcodes.js): `ref` names it. Asked
+ * again with the same ref (a redemption retried after a stop), the code written down then is built again – nothing is
+ * added twice. Like a contest prize (src/features/profiles.js contestPrize), the days are added to the time the account
+ * still has: a NEW code that ends exactly that much later (the launcher keeps the longer one). days 0: forever.
+ * → { code, record, again } | { code: null, record: null, had: true } (the account has Hammer+ forever – nothing to add)
+ */
+function grantOnce(guildId, { mc, nick, days, ref, by = null, source = 'gift', discordId = null, now = Date.now() }) {
+  requireKey();
+  if (!Number.isInteger(days) || days < 0 || days > MAX_DAYS) throw new UserError(`Podaj liczbę dni od 0 (na zawsze) do ${MAX_DAYS}.`);
+  const key = String(ref ?? '').slice(0, 120);
+  if (!key) throw new UserError('Hammer+ bez klucza – nie wiadomo, za co jest.');
+  const earlier = codes(guildId).find((c) => c.ref === key && c.mc === mc);
+  if (earlier) {
+    const iat = Math.floor(earlier.at / 1000);
+    const was = earlier.exp === 0 ? 0 : Math.round((earlier.exp - iat) / 86_400);
+    let code = null;
+    try {
+      code = plus.issue({ mc, days: was, now: earlier.at, id: earlier.id });
+      if (plus.verify(code, { now }).exp !== earlier.exp) code = null; // written down differently – never guess
+    } catch {
+      code = null; // expired since: the record says it was given, the launcher fetches the account's newest code by itself
+    }
+    return { code, record: earlier, again: true };
+  }
+  const until = runningUntil(guildId, mc, now);
+  if (until === 0) return { code: null, record: null, had: true };
+  if (days === 0) return { ...grantKnown(guildId, { mc, nick, days: 0, by, now, source, discordId, ref: key }), again: false };
+  const nowS = Math.floor(now / 1000);
+  const end = Math.max(until || 0, nowS) + days * 86_400;
+  const total = Math.min(MAX_DAYS, Math.ceil((end - nowS) / 86_400));
+  const from = Math.min(now, (end - total * 86_400) * 1000);
+  return { ...grantKnown(guildId, { mc, nick, days: total, by, now: from, source, discordId, ref: key }), again: false };
 }
 
 /**
@@ -304,6 +342,7 @@ function line(record, now = Date.now()) {
     record.source === 'website' ? `kupiony na stronie${record.by ? ` przez <@${record.by}>` : ''}`
       : record.source === 'referral' ? `nagroda za polecenie${record.discordId ? ` dla <@${record.discordId}>` : ''}` // „Zaproś znajomego”
         : record.source === 'contest' ? `nagroda w konkursie${record.discordId ? ` dla <@${record.discordId}>` : ''}` // the screenshot contest (/konkurs)
+        : record.source === 'gift' ? 'z kodu-prezentu' // a gift code entered in the launcher (src/web/giftcodes.js)
         : `wystawiony przez ${record.by ? `<@${record.by}>` : 'bota'}`;
   return `${gone ? '⌛' : '🟢'} \`${truncate(record.nick, 20)}\` · ${gone ? `wygasł ${ts(record.exp * 1000, 'R')}` : validity(record.exp)} · ${from} · ${ts(record.at, 'R')}`;
 }
@@ -324,4 +363,4 @@ hooks.on('ready', () => {
   if (warning) console.warn(warning);
 });
 
-module.exports = { lookup, grant, grantKnown, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept, hold, release, roleHolders, nextRoleChange, anyRoleSource, held, HELD_STALE_MS };
+module.exports = { lookup, grant, grantKnown, grantOnce, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept, hold, release, roleHolders, nextRoleChange, anyRoleSource, held, HELD_STALE_MS };

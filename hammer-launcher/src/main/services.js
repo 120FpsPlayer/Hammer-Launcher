@@ -216,6 +216,29 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       emit('plus:role', plusRole);
     }
   }
+  /**
+   * A gift code just worked („Kod-prezent”, codeitems.js cleanGift): its Hammer+ code is stored like a pasted one (the
+   * account is the selected one – the shop gave it to that sign-in), the wallet is asked again and a running game gets
+   * the new looks. Never throws. → the gift for the window: `plus.active` says whether Hammer+ runs now; the code itself
+   * stays here.
+   */
+  async function giftTaken(gift) {
+    const { code: plusCode, ...plusRest } = gift.plus ?? {};
+    if (plusCode) {
+      try {
+        plus.activate(plusCode);
+        reportPlus().catch(() => null); // the 💎 Hammer+ role follows the code
+      } catch {
+        // not for this sign-in after all (an account switched meanwhile) – the shop brings it back with the account's own sign-in
+        plusLooked.clear();
+        restorePlus().catch(() => null);
+      }
+    }
+    const st = plusChanged();
+    if (gift.hammers) await hammers.refresh().catch(() => null); // 'hammers:update' – the balance in the title bar
+    lookToGames();
+    return { ...gift, plus: gift.plus ? { ...plusRest, active: Boolean(st.active) } : null };
+  }
   let codeItems = null; // Przedmioty na kod (codeitems.js) – made once the shop API is there (below)
   /**
    * What a code gives without Hammer+ (Przedmioty na kod): the selected account holds this cape (a picture on a code, or
@@ -2436,12 +2459,16 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     },
     /**
      * Przedmioty na kod („Mam kod” on the Skórka page – codeitems.js): { items, unlocked } of the selected account.
-     * redeem answers { item, already, items, unlocked }; wear puts an item on: { kind: 'cape' | 'cosmetic' | 'skin' | 'emote' }.
+     * redeem answers { item, already, items, unlocked, gift? }; wear puts an item on: { kind: 'cape' | 'cosmetic' | 'skin' | 'emote' }.
+     * A gift code (`gift`) is taken in whole here: its Hammer+ code is stored, the wallet and a running game follow.
      */
     codes: {
       state: () => codeItems.state(),
       refresh: () => codeItems.refresh(),
-      redeem: (code) => codeItems.redeem(code),
+      redeem: async (code) => {
+        const res = await codeItems.redeem(code);
+        return res.gift ? { ...res, gift: await giftTaken(res.gift) } : res;
+      },
       wear: (id) => wearCodeItem(id),
     },
     /**

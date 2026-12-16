@@ -131,6 +131,7 @@ const MAP = {
       reward: C('nagroda-bota', 'Co bot wyda sam: młotki, Hammer+ albo wygląd z launchera – wybierz z listy'),
       reward_2: C('nagroda-bota-2', 'Druga nagroda od bota (opcjonalnie)'),
       reward_3: C('nagroda-bota-3', 'Trzecia nagroda od bota (opcjonalnie)'),
+      as_code: C('jako-kod', 'Nagroda jako kod-prezent do wpisania w launcherze, bez nicku (domyślnie: tak)'),
     }),
     end: C('zakoncz', 'Zakończ giveaway teraz', { giveaway: C('giveaway', 'Który giveaway') }),
     reroll: C('losuj-ponownie', 'Wylosuj nowych zwycięzców zakończonego giveawayu', { giveaway: C('giveaway', 'Który giveaway'), winners: C('zwyciezcy', 'Ilu nowych zwycięzców (domyślnie 1)') }),

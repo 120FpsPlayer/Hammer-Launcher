@@ -104,7 +104,8 @@ test('/giveaway start mlotki: CEO and Co-CEO, 1–100 000 for each winner – th
 
   // a Co-CEO gives młotki too (the owner, 16 December: „Co-CEO też młotki”)
   const mod = member(['member', 'coowner']);
-  const start = await command(mod, 'start', { prize: '1000 młotków do Sklepu', duration: '1h', winners: 3, hammers: 1000 });
+  // „jako-kod: nie” – młotki paid to the account the winner names (a gift code is the default now: test/giveaway-kod.test.js)
+  const start = await command(mod, 'start', { prize: '1000 młotków do Sklepu', duration: '1h', winners: 3, hammers: 1000, as_code: false });
   assert.match(textOf(lastResponse(start)), /wystartował[\s\S]*Każdy zwycięzca dostanie \*\*1000 młotków\*\*[\s\S]*razem najwyżej 3000 młotków/);
   const gw = Object.values(db.guild(guild.id).giveaways)[0];
   assert.deepEqual([gw.hammers, gw.winnersCount, gw.plusDays], [1000, 3, null]);

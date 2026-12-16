@@ -17,6 +17,10 @@
  *   młotki, looks for good, Hammer+ (its code on screen and by DM; the launcher signed in with the account fetches it
  *   by itself). The custom id stays gwc:claim:<id>, so the cards posted before keep working.
  *
+ *   „Nagroda jako kod” (gw.asCode): the same button gives no window – the winner gets a one-use gift code at once,
+ *   on screen and by DM (giftText / giftByDm), and types it in Hammer Launcher → Skórka → „Mam kod”. Clicked again,
+ *   it shows the same code.
+ *
  * The other route is the 🎁 „Odbierz nagrodę” ticket (src/features/aiassistant.js). Both write the same claim record,
  * so a win is paid once whichever is used, and one after the other says „already claimed”.
  *
@@ -88,8 +92,33 @@ async function codeByDm(guild, userId, r) {
   return dm;
 }
 
+const HOW_TO_GIFT = 'Wpisz go w Hammer Launcherze: **Skórka → „Mam kod”** → wklej → wszystko trafi na konto Minecraft, na którym jesteś tam zalogowany(-a). Kod działa raz, na jednym koncie.';
+
+/** What a winner of „Nagroda jako kod” reads: the code, what is in it and how to use it. */
+function giftText(guild, r, { dm = null } = {}) {
+  const parts = r.gift.parts.map(rewardsLib.partWords).join(', ');
+  const copy = dm === null ? '' : dm ? '\n-# Kod wysłaliśmy Ci też w wiadomości prywatnej.' : '\n-# ⚠️ Wiadomość prywatna z kodem nie doszła (zamknięte DM) – skopiuj kod stąd.';
+  return mlotki(guild, `🎁 Twój **kod-prezent**:\n\`\`\`\n${r.gift.code}\n\`\`\`\n**Co w nim jest:** ${parts}.\n${HOW_TO_GIFT}${copy}`);
+}
+
+/** The gift code by DM (the button's answer is gone when the window closes). → DM delivered */
+async function giftByDm(guild, userId, r) {
+  const user = await guild.client?.users?.fetch?.(userId).catch(() => null);
+  const dm = Boolean(
+    await user
+      ?.send?.({ embeds: [embed(COLORS.success).setDescription(truncate(`## 🎁 Nagroda z giveawayu na ${guild.name}\nGratulacje wygranej w giveawayu **${r.gw.prize}**!\n${giftText(guild, r)}`, 4000))] })
+      ?.then?.(() => true, () => false),
+  );
+  if (r.gw.claims?.[userId]) {
+    r.gw.claims[userId].dm = dm;
+    require('../lib/db').save();
+  }
+  return dm;
+}
+
 /** One line for the log channel, whichever route paid. where: „ticket #0042” / „przycisk pod wynikami”. */
 async function logWin(guild, userId, r, { where }) {
+  if (r.gift) return logGift(guild, userId, r, { where });
   if (r.parts) return logRewards(guild, userId, r, { where });
   const line =
     `<@${userId}> odebrał(a) wygraną z giveawayu **${truncate(r.gw.prize, 80)}** (\`${r.gw.id}\`): **${giveaways.numberPl(r.hammers)} 🔨** na konto Minecraft \`${r.nick}\`` +
@@ -97,6 +126,15 @@ async function logWin(guild, userId, r, { where }) {
     (r.again ? ' · wypłacone już wcześniej – teraz tylko zapisany odbiór' : '');
   const user = await guild.client?.users?.fetch?.(userId).catch(() => null);
   await sendLog(guild, { embeds: [logEmbed(COLORS.success, '🎉 Giveaway – młotki wypłacone', user).setDescription(mlotki(guild, line))] }).catch(() => null);
+}
+
+/** The log line of „Nagroda jako kod”: what the code carries and where it was given – never the code itself. */
+async function logGift(guild, userId, r, { where }) {
+  const line =
+    `<@${userId}> odebrał(a) wygraną z giveawayu **${truncate(r.gw.prize, 80)}** (\`${r.gw.id}\`${r.gw.rewards?.places?.length ? `, ${r.place}. miejsce` : ''}) jako **kod-prezent**: ` +
+    `${r.gift.parts.map(rewardsLib.partWords).join(', ')} · ${where}\n-# Nagroda trafi na konto Minecraft, na którym zwycięzca wpisze kod w launcherze.`;
+  const user = await guild.client?.users?.fetch?.(userId).catch(() => null);
+  await sendLog(guild, { embeds: [logEmbed(COLORS.success, '🎉 Giveaway – kod-prezent wydany', user).setDescription(mlotki(guild, truncate(line, 4000)))] }).catch(() => null);
 }
 
 /** The log line of picked prizes: every part, the account, the route – and what the team must still hand out. */
@@ -128,20 +166,38 @@ const TICKET = {
   'rerolled-unclear': 'Ten giveaway był losowany ponownie i bot nie jest pewien, kto jest teraz zwycięzcą – zespół to sprawdzi.',
   'no-shop': 'Portfele z młotkami są chwilowo niedostępne. Spróbuj za kilka minut – a jeśli to nie pomoże, napisz do zespołu.',
   more: 'Ta nagroda to nie tylko młotki – odbiera się ją w tickecie.',
+  gift: 'Nie udało się zrobić kodu-prezentu z tą nagrodą (np. skończyły się sztuki przedmiotu) – zespół ją sprawdzi i wyda.',
   other: 'Tej nagrody bot nie wydaje sam – odbiera się ją w tickecie, a wyda ją zespół.',
 };
 
 function alreadyText(guild, claim) {
   if (claim.status !== 'granted') return 'Ta nagroda jest już zgłoszona zespołowi – wyda ją ręcznie.';
+  if (claim.giftId) return giftAgain(claim);
   if (claim.parts) return mlotki(guild, `🎁 Ta nagroda jest już odebrana – na konto Minecraft \`${claim.nick}\` trafiło: ${prizes.partsText(claim)}.${claim.codeId ? ' Kod Hammer+ dostałeś/aś wtedy na ekranie i w wiadomości prywatnej – launcher pobiera go też sam.' : ''}`);
   if (!claim.hammers) return 'Ta nagroda została już odebrana.';
   return `${e(guild, 'mlotek')} Ta nagroda jest już odebrana – **${giveaways.hammersText(claim.hammers)}** trafiło na konto Minecraft \`${claim.nick}\`. ${SPEND}`;
+}
+
+/**
+ * A gift-code win asked about again – only its winner gets this far (precheck reads their own claim): the same code,
+ * and whether it was entered already.
+ */
+function giftAgain(claim) {
+  const used = require('../web/giftcodes').usedBy(claim.giftId, { code: true });
+  if (!used) return 'Ta nagroda została już odebrana jako kod-prezent.';
+  if (used.used) return `🎁 Ta nagroda jest już odebrana – kod-prezent \`${used.code}\` został wpisany na koncie Minecraft \`${used.nick}\`.`;
+  return `🎁 Ta nagroda jest już odebrana – Twój kod-prezent:\n\`\`\`\n${used.code}\n\`\`\`\n${HOW_TO_GIFT}`;
 }
 
 /** The answer to whatever prizes.claim / precheck said – always private. */
 async function answer(interaction, r) {
   const guild = interaction.guild;
   const say = (color, text, buttons = []) => reply(interaction, { embeds: [embed(color).setDescription(text)], components: buttons.length ? [row(...buttons)] : [] });
+  if (r.result === 'granted' && r.gift) {
+    await logWin(guild, interaction.user.id, r, { where: 'przycisk pod wynikami giveawayu' });
+    const dm = await giftByDm(guild, interaction.user.id, r);
+    return say(COLORS.success, truncate(`### 🎉 Nagroda odebrana\nGratulacje wygranej w giveawayu **${r.gw.prize}**!\n${giftText(guild, r, { dm })}`, 4000));
+  }
   if (r.result === 'granted' && r.parts) {
     await logWin(guild, interaction.user.id, r, { where: 'przycisk pod wynikami giveawayu' });
     const dm = r.code ? await codeByDm(guild, interaction.user.id, r) : null;
@@ -166,7 +222,7 @@ async function answer(interaction, r) {
 }
 
 /** The button's name on the winners' card: „Odbierz młotki” while every prize is młotki, else „Odbierz nagrodę”. */
-const buttonName = (gw) => (gw?.rewards && !rewardsLib.onlyHammers(gw.rewards) ? 'Odbierz nagrodę' : 'Odbierz młotki');
+const buttonName = (gw) => (gw?.asCode || (gw?.rewards && !rewardsLib.onlyHammers(gw.rewards)) ? 'Odbierz nagrodę' : 'Odbierz młotki');
 
 function nickForm(gw, userId) {
   const known = prizes.linkedNick(userId);
@@ -198,6 +254,11 @@ async function claimButton(interaction, gwId) {
   const check = prizes.precheck({ guildId: interaction.guild.id, userId, giveawayId: gwId });
   if (check.result !== 'ok') return answer(interaction, check);
   if (check.needsNick && (check.hammers || check.rewards?.length)) return interaction.showModal(nickForm(check.gw, userId));
+  if (check.asCode) {
+    // „Nagroda jako kod”: no window – the code at once (the DM can take a moment, so the answer waits)
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    return answer(interaction, await prizes.claim({ guildId: interaction.guild.id, userId, giveawayId: gwId, nick: '', botId: interaction.client?.user?.id ?? null, direct: true }));
+  }
   // Late, an unclear reroll, the wallets away, not a młotki prize: prizes.claim says which – and pays nothing here.
   return answer(interaction, await prizes.claim({ guildId: interaction.guild.id, userId, giveawayId: gwId, nick: '', direct: true }));
 }
@@ -221,4 +282,4 @@ hooks.route('gwc', {
   },
 });
 
-module.exports = { wonText, rewardsText, logWin, codeByDm, buttonName, claimButton, nickSubmit, HOW_TO_CODE };
+module.exports = { wonText, rewardsText, giftText, giftByDm, giftAgain, logWin, codeByDm, buttonName, claimButton, nickSubmit, HOW_TO_CODE, HOW_TO_GIFT };

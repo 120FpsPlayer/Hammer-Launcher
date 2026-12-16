@@ -75,4 +75,27 @@ async function contestPrize({ mc, name, days: add, discordId = null, contest, pl
   return { codeId: record.id, codeDays: total, from, exp: record.exp, dm: sent };
 }
 
-module.exports = { changed, contestPrize, prizeDm };
+/**
+ * A contest place's gift code ({ discordId, code, parts, contest, place } – src/web/contests.js settle) by DM to the
+ * Discord account the winning entry was sent from. → delivered (closed DMs: the panel shows the code to the team)
+ */
+async function contestGift({ discordId, code, parts, contest, place }) {
+  const guild = siteGuild();
+  if (!guild || !discordId) return false;
+  const words = (parts ?? []).map((p) => require('./giveawayrewards').partWords(p)).join(', ');
+  const c = container(COLORS.success);
+  header(c, `## 🏆 ${place}. miejsce w konkursie „${contest}”!\n${place === 1 ? 'Twój zrzut ekranu zdobył najwięcej głosów' : `Twój zrzut ekranu zajął ${place}. miejsce w głosowaniu`} – gratulacje! Twoja nagroda to **kod-prezent**.`, guild.iconURL?.({ size: 128 }));
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(text(`\`\`\`\n${code}\n\`\`\``));
+  c.addTextDisplayComponents(
+    text(
+      require('../lib/theme').mlotki(guild, `**Co w nim jest:** ${words}\n`) +
+        '**Jak go użyć:** Hammer Launcher → **Skórka** → **„Mam kod”** → wklej kod – wszystko trafi na konto Minecraft, na którym jesteś zalogowany(-a) w launcherze.\n' +
+        '-# Kod działa raz, na jednym koncie.',
+    ),
+  );
+  if (contestPage()) c.addActionRowComponents(row(linkBtn(contestPage(), 'Wyniki konkursu', '🏆')));
+  return dm(guild, discordId, v2(c));
+}
+
+module.exports = { changed, contestPrize, contestGift, prizeDm };
