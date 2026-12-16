@@ -226,7 +226,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const open = codeItems.unlocked();
     if (key === 'hammerCape') return isItemCape(value) ? Boolean(codeItems.capeItem(value)) : open.capes.includes(value);
     if (key === 'cosmeticHalo') return open.halo.includes(next.cosmeticHaloStyle || 'halo');
-    const slot = { cosmeticWings: 'wings', cosmeticHat: 'hat', cosmeticPet: 'pet', cosmeticTrail: 'trail' }[key];
+    const slot = { cosmeticWings: 'wings', cosmeticHat: 'hat', cosmeticPet: 'pet', cosmeticTrail: 'trail', cosmeticSword: 'sword', cosmeticPickaxe: 'pickaxe', cosmeticBow: 'bow' }[key];
     return Boolean(slot) && (open[slot] ?? []).includes(value);
   }
   /** The settings with the Hammer+ gate in front: a change that switches a paid feature on needs Hammer+ (or a code). */
@@ -1854,13 +1854,16 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { ...capeState(), ...(await shareCape()) };
   }
 
-  /* ── Dodatki na postać: wings, a halo, a hat, a pet and a trail Hammer Client draws on / by the player (Hammer+), next to the capes ── */
+  /*
+   * ── Dodatki na postać: wings, a halo, a hat, a pet and a trail Hammer Client draws on / by the player (Hammer+), next
+   *    to the capes – and the item skins (sword, pickaxe, bow: the look of the item in the hand), kept the same way ──
+   */
   const cosmeticList = loadCosmetics();
-  const NO_LOOK = Object.freeze({ wings: '', halo: '', hat: '', pet: '', trail: '' });
+  const NO_LOOK = Object.freeze({ wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '' });
   /** What the player picked – kept while Hammer+ is off, so it comes back with Hammer+. The halo: on / off and which one. */
   function pickedCosmetics() {
     const s = settings.get();
-    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo ? s.cosmeticHaloStyle || 'halo' : '', hat: s.cosmeticHat, pet: s.cosmeticPet, trail: s.cosmeticTrail }, cosmeticList);
+    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo ? s.cosmeticHaloStyle || 'halo' : '', hat: s.cosmeticHat, pet: s.cosmeticPet, trail: s.cosmeticTrail, sword: s.cosmeticSword, pickaxe: s.cosmeticPickaxe, bow: s.cosmeticBow }, cosmeticList);
   }
   /** What the game draws and other players see: the pick while Hammer+ is active; without it what codes unlocked. */
   function wornCosmetics() {
@@ -1869,7 +1872,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const open = codeItems.unlocked();
     // (a trail is never on a code – it is one bought with młotki in „Sklep”)
     const keep = (slot) => (picked[slot] && (open[slot] ?? []).includes(picked[slot]) ? picked[slot] : '');
-    return { ...NO_LOOK, wings: keep('wings'), halo: keep('halo'), hat: keep('hat'), pet: keep('pet'), trail: keep('trail') };
+    return { ...NO_LOOK, wings: keep('wings'), halo: keep('halo'), hat: keep('hat'), pet: keep('pet'), trail: keep('trail'), sword: keep('sword'), pickaxe: keep('pickaxe'), bow: keep('bow') };
   }
   /**
    * Everything the Dodatki card shows: { items: [{ id, slot, name }], wings, halo, hat, pet, trail, plus, owned } – owned: the
@@ -1877,9 +1880,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    */
   function cosmeticState() {
     const open = codeItems.unlocked();
-    return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active, owned: { wings: open.wings, halo: open.halo, hat: open.hat, pet: open.pet, trail: open.trail ?? [] } };
+    return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active, owned: { wings: open.wings, halo: open.halo, hat: open.hat, pet: open.pet, trail: open.trail ?? [], sword: open.sword ?? [], pickaxe: open.pickaxe ?? [], bow: open.bow ?? [] } };
   }
-  /** Puts one on or takes it off: a slot ('wings' / 'halo' / 'hat' / 'pet' / 'trail') with an id ('' or null = none; for the halo also true / false – the golden one). */
+  /** Puts one on or takes it off: a slot ('wings' / 'halo' / 'hat' / 'pet' / 'trail' / 'sword' / 'pickaxe' / 'bow') with an id ('' or null = none; for the halo also true / false – the golden one). */
   async function setCosmetic(slot, value) {
     if (!COSMETIC_SLOTS.includes(slot)) throw new Error('Nie ma takiego miejsca na dodatek.');
     const next = slot === 'halo' && typeof value === 'boolean' ? (value ? 'halo' : '') : value == null ? '' : String(value);

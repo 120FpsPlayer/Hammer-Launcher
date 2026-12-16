@@ -64,7 +64,8 @@ function lookBody(cosmetics) {
   if (cosmetics === undefined) return {};
   if (!cosmetics) return { cosmetics: null };
   const halo = cosmetics.halo === true ? 'halo' : typeof cosmetics.halo === 'string' ? cosmetics.halo : '';
-  return { cosmetics: { wings: cosmetics.wings || null, halo: Boolean(halo), haloStyle: halo || null, hat: cosmetics.hat || null, pet: cosmetics.pet || null, trail: cosmetics.trail || null } };
+  // the item skins (sword, pickaxe, bow): a server before them ignores them
+  return { cosmetics: { wings: cosmetics.wings || null, halo: Boolean(halo), haloStyle: halo || null, hat: cosmetics.hat || null, pet: cosmetics.pet || null, trail: cosmetics.trail || null, sword: cosmetics.sword || null, pickaxe: cosmetics.pickaxe || null, bow: cosmetics.bow || null } };
 }
 
 function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs = 8000, version }) {

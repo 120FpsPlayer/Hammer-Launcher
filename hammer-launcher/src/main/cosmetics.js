@@ -14,9 +14,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const FILE = path.join(__dirname, '..', 'renderer', 'assets', 'cosmetics', 'cosmetics.json');
-const SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail'];
+/**
+ * Skórki przedmiotów (Hammer Client 2.9.0): the look of the sword, the pickaxe and the bow in the hand – worn like a
+ * cosmetic, one per slot. The list and the 16×16 pictures (src/renderer/assets/itemskins: itemskins.json = { slots,
+ * items: [{ id, slot, name, full, … }] } and <id>.png) are drawn by hammer-client/tools/gen_itemskins.py with the mod's own.
+ */
+const ITEM_FILE = path.join(__dirname, '..', 'renderer', 'assets', 'itemskins', 'itemskins.json');
+const ITEM_SKIN_SLOTS = ['sword', 'pickaxe', 'bow'];
+const SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS];
 /** The settings key of each slot (settings.js). */
-const KEYS = { wings: 'cosmeticWings', halo: 'cosmeticHalo', hat: 'cosmeticHat', pet: 'cosmeticPet', trail: 'cosmeticTrail' };
+const KEYS = { wings: 'cosmeticWings', halo: 'cosmeticHalo', hat: 'cosmeticHat', pet: 'cosmeticPet', trail: 'cosmeticTrail', sword: 'cosmeticSword', pickaxe: 'cosmeticPickaxe', bow: 'cosmeticBow' };
 
 /**
  * Where a flat picture goes on the skin preview: { x, y, w, h (skin pixels), under } – null when it is not usable. The
@@ -28,8 +35,15 @@ function place(p) {
   return { x: p.x, y: p.y, w: p.w, h: p.h, under: p.under === true };
 }
 
-/** [{ id, slot, name, front, back }] from cosmetics.json – an empty list when the file is missing or broken. */
-function loadCosmetics(file = FILE) {
+/**
+ * [{ id, slot, name, front, back }] from cosmetics.json, then the item skins [{ id, slot, name, full, frames, frameMs,
+ * front: null, back: null }] from itemskins.json – what a missing or broken file would give is left out.
+ */
+function loadCosmetics(file = FILE, itemFile = file === FILE ? ITEM_FILE : null) {
+  return [...loadFigure(file), ...loadItemSkins(itemFile)];
+}
+
+function loadFigure(file) {
   let raw;
   try {
     raw = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -41,28 +55,55 @@ function loadCosmetics(file = FILE) {
   const out = [];
   for (const entry of raw) {
     const id = entry?.id;
-    if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(id) || !SLOTS.includes(entry.slot)) continue;
+    if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(id) || !SLOTS.includes(entry.slot) || ITEM_SKIN_SLOTS.includes(entry.slot)) continue;
     seen.add(id);
     out.push({ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, front: place(entry.front), back: place(entry.back) });
   }
   return out;
 }
 
-/** The ids of one slot ('wings' | 'hat' | 'pet' | 'trail'), as a Set. */
+/**
+ * The item skins of itemskins.json – no pictures on the figure (front / back null); full: „Ognisty miecz”; frames /
+ * frameMs: a moving one's picture is a strip of frames (1 = still).
+ */
+function loadItemSkins(file) {
+  let raw;
+  try {
+    raw = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw?.items)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const entry of raw.items) {
+    const id = entry?.id;
+    if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(id) || !ITEM_SKIN_SLOTS.includes(entry.slot)) continue;
+    seen.add(id);
+    const name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id;
+    // a moving one is a strip of frames side by side, each shown frameMs
+    const frames = Number.isInteger(entry.frames) && entry.frames > 1 && entry.frames <= 16 ? entry.frames : 1;
+    const frameMs = Number.isInteger(entry.frameMs) && entry.frameMs >= 50 && entry.frameMs <= 2000 ? entry.frameMs : 200;
+    out.push({ id, slot: entry.slot, name, full: typeof entry.full === 'string' && entry.full.trim() ? entry.full.trim().slice(0, 60) : name, frames, frameMs, front: null, back: null });
+  }
+  return out;
+}
+
+/** The ids of one slot ('wings' | 'hat' | 'pet' | 'trail' | 'sword' | 'pickaxe' | 'bow'), as a Set. */
 const idsOf = (slot, list = loadCosmetics()) => new Set(list.filter((c) => c.slot === slot).map((c) => c.id));
 
 /**
- * What a player wears, cleaned: { wings, halo, hat, pet, trail } – ids, '' = none; unknown ids count as none. `halo: true` (what
+ * What a player wears, cleaned: { wings, halo, hat, pet, trail, sword, pickaxe, bow } – ids, '' = none; unknown ids count as none. `halo: true` (what
  * launchers before 1.0.3 kept – there was one halo then) is the golden one, 'halo'.
  */
 function cleanLook(look, list = loadCosmetics()) {
   const known = (slot, id) => typeof id === 'string' && list.some((c) => c.slot === slot && c.id === id);
   const pick = (slot) => (known(slot, look?.[slot]) ? look[slot] : '');
   const halo = look?.halo === true ? 'halo' : look?.halo;
-  return { wings: pick('wings'), halo: known('halo', halo) ? halo : '', hat: pick('hat'), pet: pick('pet'), trail: pick('trail') };
+  return { wings: pick('wings'), halo: known('halo', halo) ? halo : '', hat: pick('hat'), pet: pick('pet'), trail: pick('trail'), sword: pick('sword'), pickaxe: pick('pickaxe'), bow: pick('bow') };
 }
 
 /** Is anything worn? */
-const wearsAny = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet || look.trail));
+const wearsAny = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet || look.trail || ITEM_SKIN_SLOTS.some((s) => look[s])));
 
-module.exports = { loadCosmetics, idsOf, cleanLook, wearsAny, SLOTS, KEYS, FILE };
+module.exports = { loadCosmetics, idsOf, cleanLook, wearsAny, SLOTS, ITEM_SKIN_SLOTS, KEYS, FILE, ITEM_FILE };

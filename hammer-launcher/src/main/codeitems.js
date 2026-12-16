@@ -22,7 +22,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
-const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail'];
+const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow']; // the last three: item skins
 const ITEM_CAPE = /^item\/([0-9a-f]{10})([0-9a-f]{6})$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
 const MAX_ITEMS = 200;
@@ -69,11 +69,12 @@ function cleanItem(raw) {
 }
 
 /**
- * What Hammer Client may use without Hammer+: { capes, wings, halo, hat, pet, trail, emotes, skies } – ids, every list
- * without repeats (trail and skies: bought in „Sklep”; Hammer Client 2.9 reads skies).
+ * What Hammer Client may use without Hammer+: { capes, wings, halo, hat, pet, trail, emotes, skies, sword, pickaxe, bow } –
+ * ids, every list without repeats (trail, skies and the item skins: bought in „Sklep” or on a code; Hammer Client 2.9
+ * reads skies and the item skins).
  */
 function unlockedOf(items) {
-  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [] };
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [] };
   for (const item of items) {
     if (item.type === 'cape') out.capes.push(item.cape);
     if (item.type === 'cosmetic') (item.slot === 'cape' ? out.capes : out[item.slot]).push(item.ref);

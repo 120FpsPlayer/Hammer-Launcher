@@ -263,6 +263,15 @@ test('the capes of Hammer+ are called in the dictionary what capes.json calls th
   for (const cape of capes) assert.equal(en.t(cape.name), cape.nameEn, cape.id);
 });
 
+test('the item skins are called in the dictionary what itemskins.json calls them in English', () => {
+  const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8'));
+  for (const slot of list.slots) assert.equal(en.t(slot.name), slot.nameEn, slot.id);
+  for (const item of list.items) {
+    assert.equal(en.t(item.name), item.nameEn, item.id);
+    assert.equal(en.t(item.full), item.fullEn, `${item.id} (full)`);
+  }
+});
+
 test('names the launcher makes up itself follow the language: a copied instance', async () => {
   const polish = createInstances(createPaths(tmpDir()));
   assert.equal((await polish.duplicate(polish.create({ name: 'Hammer', mcVersion: '1.21.1', loader: 'fabric' }).id)).name, 'Hammer (kopia)');

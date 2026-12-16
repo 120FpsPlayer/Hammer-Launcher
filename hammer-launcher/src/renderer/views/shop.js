@@ -21,8 +21,13 @@
     trail: ['Smuga', 'Smugi', 'wind'],
     emote: ['Emotka', 'Emotki', 'smile'],
     sky: ['Niebo', 'Niebo', 'cloud-sun'],
+    // Skórki przedmiotów: three kinds of the website's catalogue, one shelf here („items”)
+    items: ['Skórka przedmiotu', 'Przedmioty', 'hammer'],
+    sword: ['Skórka miecza', 'Przedmioty', 'hammer'],
+    pickaxe: ['Skórka kilofa', 'Przedmioty', 'hammer'],
+    bow: ['Skórka łuku', 'Przedmioty', 'hammer'],
   };
-  const ORDER = ['exclusive', 'cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky'];
+  const ORDER = ['exclusive', 'cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'items', 'emote', 'sky'];
   /** The emotes of Hammer Client's wheel: [name, icon]. */
   const EMOTES = {
     wave: ['Machanie', 'hand'], dance: ['Taniec', 'music'], clap: ['Oklaski', 'clap'], cheer: ['Radość', 'cheers'], bow: ['Ukłon', 'pray'], facepalm: ['Facepalm', 'meh'],
@@ -37,6 +42,28 @@
     sky_alien: 'Obca planeta', sky_rainbow: 'Tęczowe niebo', sky_cherry: 'Wiśniowe niebo', sky_amethyst: 'Ametyst', sky_neon: 'Neon',
   };
   const FRESH_MS = 60_000;
+
+  /* ── Skórki przedmiotów (Hammer Client 2.9): the sword, the pickaxe and the bow in the hand ── */
+  const ITEM_KINDS = ['sword', 'pickaxe', 'bow'];
+  /** The shelf of a kind: the three item skins share „Przedmioty”. */
+  const shelfOf = (kind) => (ITEM_KINDS.includes(kind) ? 'items' : kind);
+  /** Each skin's own light behind its picture („r,g,b”), by the last part of its id (sword_fire → fire). */
+  const ITEM_TONES = { hammer: '255,190,92', fire: '255,118,46', ice: '125,196,255', neon: '255,92,214', emerald: '72,222,138', cosmic: '160,112,255' };
+  /**
+   * The picture of an item skin: { id, frames, frameMs } of the launcher's list (assets/itemskins: the 16×16 item
+   * drawn 8×; a moving one is a strip of its frames side by side, played here like in the game) on its own light.
+   */
+  function itemSkinPic(info, cls = '') {
+    const id = String(info?.id ?? '');
+    const frames = Math.max(1, info?.frames ?? 1);
+    return h(
+      `span.isk-pic${frames > 1 ? '.moving' : ''}${cls}`,
+      { 'aria-hidden': 'true', style: { '--isk': ITEM_TONES[id.split('_').pop()] ?? ITEM_TONES.hammer, '--frames': String(frames), '--dur': `${frames * (info?.frameMs ?? 200)}ms` } },
+      h('span.isk-art', { style: { backgroundImage: `url("assets/itemskins/${id}.png")` } }),
+    );
+  }
+  /** The small pixel sword that marks „Przedmioty” in the tabs. */
+  const itemMark = () => h('img.isk-mark', { src: 'assets/itemskins/sword_hammer.png', alt: '', draggable: 'false' });
 
   /* ── the currency ── */
   /** The młotek coin – our own picture: the logo's hammer on a gold coin (assets/mlotek*.svg, scripts/gen-mlotek.js). */
@@ -67,7 +94,7 @@
   /** The slot and id a thing is worn with: { slot, id } for a cape or a cosmetic – null for what is not worn here. */
   function wearOf(e) {
     if (e.kind === 'exclusive') return e.type === 'cosmetic' ? { slot: e.slot, id: e.ref } : null;
-    return ['cape', 'wings', 'halo', 'hat', 'pet', 'trail'].includes(e.kind) ? { slot: e.kind, id: e.id } : null;
+    return ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_KINDS].includes(e.kind) ? { slot: e.kind, id: e.id } : null;
   }
   /** The name as an element: the launcher's own name (translated in English) – the website's text stays as it is. */
   function nameEl(e, tag = 'b') {
@@ -81,6 +108,7 @@
     if (e.kind === 'cape') return capeInfo(e.id) ? `Peleryna ${capeInfo(e.id).name}` : null;
     const c = cosInfo(e.kind, e.id);
     if (!c) return null;
+    if (ITEM_KINDS.includes(e.kind)) return c.full ?? c.name; // „Ognisty miecz”
     return e.kind === 'wings' ? `${c.name} skrzydła` : e.kind === 'halo' ? `${c.name} aureola` : e.kind === 'trail' ? `Smuga: ${c.name}` : c.name;
   }
   /** The plain text of a name – for a toast or a title. */
@@ -94,11 +122,13 @@
       if (e.type === 'emote') return h('div.shop-emote', icon(EMOTES[e.emote]?.[1] ?? 'smile'));
       if (e.type === 'sky') return h('img.shop-sky', { src: `assets/skies/${String(e.sky).replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
       if (e.slot === 'cape') return HS.capeView(`assets/capes/${e.ref}.png`, size, { frames: capeInfo(e.ref)?.frames ?? 1, fps: capeInfo(e.ref)?.fps ?? 10 });
+      if (ITEM_KINDS.includes(e.slot)) return itemSkinPic(cosInfo(e.slot, e.ref) ?? { id: e.ref });
       return h(`div.shop-cos.${e.slot}`, h('img', { src: `assets/cosmetics/${e.ref}-${e.slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
     }
     if (e.kind === 'cape') return HS.capeView(`assets/capes/${e.id}.png`, size, { frames: capeInfo(e.id)?.frames ?? (e.moving ? 16 : 1), fps: capeInfo(e.id)?.fps ?? 10 });
     if (e.kind === 'emote') return h('div.shop-emote', icon(EMOTES[e.id]?.[1] ?? 'smile'));
     if (e.kind === 'sky') return h('img.shop-sky', { src: `assets/skies/${e.id.replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
+    if (ITEM_KINDS.includes(e.kind)) return itemSkinPic(cosInfo(e.kind, e.id) ?? { id: e.id });
     return h(`div.shop-cos.${e.kind}`, h('img', { src: `assets/cosmetics/${e.id}-${e.kind === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
   }
 
@@ -203,7 +233,7 @@
     const box = h(`div.shop-stage.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), pic(e, 132));
     const w = wearOf(e);
     const capeSrc = e.kind === 'cape' ? `assets/capes/${e.id}.png` : e.kind === 'exclusive' && e.type === 'cape' ? e.image : e.kind === 'exclusive' && e.slot === 'cape' ? `assets/capes/${e.ref}.png` : null;
-    if (!w && !capeSrc) return box;
+    if ((!w && !capeSrc) || ITEM_KINDS.includes(w?.slot)) return box; // (an item skin: big on its own light – it is held, not worn on the figure)
     skinForPreview().then((skin) => {
       if (!box.isConnected) return;
       if (capeSrc) {
@@ -228,6 +258,9 @@
     if (kind === 'skin') return 'Skórka trafia na Twoje konto Microsoft i do „Twoich skórek” – widzą ją wszyscy gracze.';
     if (kind === 'pet') return 'Chodzi albo lata przy Tobie w grze. Widzisz go Ty i gracze, którzy też mają Hammer Client.';
     if (kind === 'trail') return 'Ciągnie się za Tobą, kiedy idziesz. Widzisz ją Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'sword') return 'Tak wygląda każdy miecz w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
+    if (kind === 'pickaxe') return 'Tak wygląda każdy kilof w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
+    if (kind === 'bow') return 'Tak wygląda łuk w Twojej ręce – także naciągnięty. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
     return 'Rysuje to Hammer Client – widzisz to Ty i gracze, którzy też mają Hammer Client.';
   }
 
@@ -307,7 +340,11 @@
         e.owned ? (wearable ? put : null) : short ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), openPacks()) }, coin(), h('span', 'Kup młotki')) : buy,
       );
     };
-    loadLists().then(() => m.box.isConnected && draw());
+    loadLists().then(() => {
+      if (!m.box.isConnected) return;
+      m.box.querySelector('.modal-head h2').textContent = nameText(e); // (opened from another tab: the launcher's own name once the lists are there)
+      draw();
+    });
     draw();
     return m;
   }
@@ -382,7 +419,7 @@
       const badges = [
         e.deal ? h('span.shop-badge.deal', `−${st.deal?.percent ?? 0}%`) : null,
         e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
-        e.moving ? h('span.shop-badge.move', 'Ruchoma') : null,
+        e.moving || (cosInfo(e.kind, e.id)?.frames ?? 1) > 1 ? h('span.shop-badge.move', 'Ruchoma') : null,
         e.left != null && !e.owned && e.left <= 20 ? h('span.shop-badge.left', e.left ? `Zostało ${e.left}` : 'Wyprzedane') : null,
       ];
       const foot = e.owned
@@ -469,7 +506,7 @@
           h('span.shop-eyebrow.gold', h('span', 'Hammer+')),
           st.plus ? h('b', 'Masz cały zestaw') : h('b', 'Wszystko naraz'),
           st.plus
-            ? h('small', 'Peleryny, dodatki, emotki i niebo z Hammer+ są odblokowane. Tu kupisz rzeczy tylko ze Sklepu – albo coś na zawsze.')
+            ? h('small', 'Peleryny, dodatki, skórki przedmiotów, emotki i niebo z Hammer+ są odblokowane. Tu kupisz rzeczy tylko ze Sklepu – albo coś na zawsze.')
             : h('small', h('span', 'Hammer+ odblokowuje'), ' ', h('b', fmt.count(things.length, 'rzecz', 'rzeczy', 'rzeczy')), ' ', h('span', 'z tej listy. Pojedynczo to'), ' ', coins(all)),
         ),
         st.plus ? null : h('button.btn.sm.gold', { type: 'button', onclick: () => HS.go('plus') }, icon('crown'), 'Zobacz Hammer+'),
@@ -488,7 +525,7 @@
       const out = st.catalogue.filter((e) => e.kind === 'exclusive' && !e.owned);
       const deal = st.deal && st.catalogue.find((e) => e.key === st.deal.key);
       if (deal && !deal.owned) out.push(deal);
-      for (const kind of ['pet', 'wings', 'cape', 'hat', 'halo', 'trail', 'emote', 'sky']) out.push(...st.catalogue.filter((e) => e.kind === kind && !e.owned && !out.includes(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
+      for (const kind of ['pet', 'wings', 'cape', 'items', 'hat', 'halo', 'trail', 'emote', 'sky']) out.push(...st.catalogue.filter((e) => shelfOf(e.kind) === kind && !e.owned && !out.includes(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
       return out.slice(0, 18);
     }
 
@@ -618,10 +655,10 @@
         if (failed) return clear(body, h('div.card', HS.empty('warning', 'Sklep jest teraz niedostępny', failed, h('button.btn', { onclick: () => reload(true) }, icon('refresh'), 'Spróbuj ponownie'))));
         return clear(body, h('div.shop-hero', h('div.skeleton', { style: { height: '212px' } }), h('div.skeleton', { style: { height: '212px' } })), h('div.skeleton', { style: { height: '320px', marginTop: '14px' } }));
       }
-      const kinds = ORDER.filter((k) => st.catalogue.some((e) => e.kind === k));
+      const kinds = ORDER.filter((k) => st.catalogue.some((e) => shelfOf(e.kind) === k));
       const tabs = [['featured', 'Polecane', 'star'], ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]]), ['hammers', 'Młotki', 'coins']];
       if (!tabs.some((t) => t[0] === tab)) tab = 'featured';
-      const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : st.catalogue.filter((e) => e.kind === tab)).filter((e) => !missingOnly || !e.owned || tab === 'featured');
+      const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : st.catalogue.filter((e) => shelfOf(e.kind) === tab)).filter((e) => !missingOnly || !e.owned || tab === 'featured');
       const owned = st.catalogue.filter((e) => e.owned).length;
       const filter = h('label.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', 'Ukryj kupione'));
       clear(
@@ -633,8 +670,8 @@
             'div.shop-tabs',
             { role: 'tablist' },
             tabs.map(([id, label, ic]) => {
-              const count = id === 'featured' || id === 'hammers' ? null : st.catalogue.filter((e) => e.kind === id).length;
-              return h(`button.shop-tab${tab === id ? '.on' : ''}${id === 'hammers' ? '.coins' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), draw()) }, id === 'hammers' ? coin() : icon(ic), h('span', label), count ? h('i', String(count)) : null);
+              const count = id === 'featured' || id === 'hammers' ? null : st.catalogue.filter((e) => shelfOf(e.kind) === id).length;
+              return h(`button.shop-tab${tab === id ? '.on' : ''}${id === 'hammers' ? '.coins' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), draw()) }, id === 'hammers' ? coin() : id === 'items' ? itemMark() : icon(ic), h('span', label), count ? h('i', String(count)) : null);
             }),
           ),
           tab === 'hammers' || tab === 'featured' ? null : filter,
@@ -700,5 +737,5 @@
   }
 
   HS.views.shop = { title: 'Sklep', icon: 'store', render };
-  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES };
+  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, itemSkinPic, itemMark };
 })();

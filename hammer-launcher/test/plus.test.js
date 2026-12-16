@@ -197,8 +197,10 @@ test('services: every Hammer+ setting is refused in the main process until a cod
     [{ cosmeticHat: 'crown' }, /Dodatki na postać to funkcja Hammer\+/],
     [{ cosmeticPet: 'fox' }, /Dodatki na postać to funkcja Hammer\+/],
     [{ cosmeticTrail: 'rainbow' }, /Dodatki na postać to funkcja Hammer\+/],
+    [{ cosmeticSword: 'sword_fire' }, /Skórki przedmiotów to funkcja Hammer\+/],
+    [{ cosmeticBow: 'bow_ice' }, /Skórki przedmiotów to funkcja Hammer\+/],
   ];
-  assert.deepEqual(Object.keys(PLUS_ONLY).sort(), ['accent', 'autoBackup', 'background', 'cloudAuto', 'cosmeticHalo', 'cosmeticHat', 'cosmeticPet', 'cosmeticTrail', 'cosmeticWings', 'hammerCape', 'heroStyle', 'theme'], 'a new paid setting needs a line in this test');
+  assert.deepEqual(Object.keys(PLUS_ONLY).sort(), ['accent', 'autoBackup', 'background', 'cloudAuto', 'cosmeticBow', 'cosmeticHalo', 'cosmeticHat', 'cosmeticPet', 'cosmeticPickaxe', 'cosmeticSword', 'cosmeticTrail', 'cosmeticWings', 'hammerCape', 'heroStyle', 'theme'], 'a new paid setting needs a line in this test');
   for (const [patch, error] of PAID) assert.throws(() => s.settings.set(patch), error);
   assert.throws(() => s.settings.set({ memoryMb: 4096, heroStyle: 'stars' }), /Animowane tło/, 'a paid key refuses the whole change');
   assert.equal(s.settings.get().memoryMb, null);

@@ -26,6 +26,7 @@ try {
 const skip = available ? false : 'Chromium (Playwright) is not installed here – npx playwright install chromium';
 const DICTIONARY = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n', 'en.json'), 'utf8'));
 const COSMETICS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8'));
+const ITEM_SKINS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items;
 
 let browser = null;
 const walks = []; // [name, walk] – run at the bottom of the file, a few windows at a time
@@ -44,6 +45,7 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   try {
     await page.addInitScript((list) => (window.__cosmetics = list), COSMETICS);
+    await page.addInitScript((list) => (window.__itemskins = list), ITEM_SKINS);
     await page.addInitScript(mock);
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
     for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn, arg);
@@ -674,6 +676,37 @@ ui('Samouczek waits for the window on top („Co nowego” after an update) and 
     assert.equal(await page.locator('.tour').count(), 0, 'no tour over the dialog');
     await page.locator('.modal .btn.primary', { hasText: 'Super, gramy!' }).click();
     await until(() => document.querySelector('.tour-count')?.textContent.startsWith('1 /'));
+  });
+});
+
+ui('Skórka → Przedmioty: a locked skin opens the Sklep, a bought one is in the hand without Hammer+, Hammer+ opens them all', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Skórka');
+    await page.locator('.wr-tab[data-tab="items"]').click();
+    // the six swords: dark, each with its price – the fire one plays its frames
+    await until(() => document.querySelectorAll('.items-card .hcos.locked .hm-amt').length === 6);
+    assert.equal(await page.locator('.hcos[data-cosmetic="sword_fire"] .isk-pic.moving').count(), 1);
+    assert.equal(await page.locator('.worn-row.worn-items.on').count(), 0);
+    await page.locator('.hcos.locked[data-cosmetic="sword_fire"]').click();
+    await page.locator('.modal .shop-stage .isk-pic').waitFor();
+    await page.locator('.shop-buy-foot .btn.primary').click(); // „Kup za 450”
+    await page.locator('.modal .shop-buy-own').waitFor();
+    await page.locator('.shop-buy-foot .btn.primary').click(); // „Załóż teraz”
+    await until(() => !document.querySelector('.modal') && document.querySelector('.hcos.on[data-cosmetic="sword_fire"]:not(.locked)'));
+    await until(() => document.querySelector('.worn-row.worn-items.on'));
+    assert.equal(await page.locator('.worn-items .worn-trio .isk-pic:not(.ghost)').count(), 1);
+    // the pickaxes are still locked; with Hammer+ every one opens and goes into the hand
+    await page.locator('.hcos-slot[data-slot="pickaxe"]').click();
+    assert.equal(await page.locator('.items-card .hcos.locked').count(), 6);
+    await page.evaluate(() => window.__plus(true));
+    await nav('Graj');
+    await nav('Skórka');
+    await page.locator('.wr-tab[data-tab="items"]').click();
+    await page.locator('.hcos-slot[data-slot="pickaxe"]').click();
+    await until(() => document.querySelector('.hcos[data-cosmetic="pickaxe_ice"]') && !document.querySelector('.items-card .hcos.locked'));
+    await page.locator('.hcos[data-cosmetic="pickaxe_ice"]').click();
+    await until(() => document.querySelector('.hcos.on[data-cosmetic="pickaxe_ice"]'));
+    assert.equal(await page.locator('.worn-items .worn-trio .isk-pic:not(.ghost)').count(), 2);
   });
 });
 

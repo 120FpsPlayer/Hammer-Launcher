@@ -60,7 +60,7 @@ test('codeitems: an answer is checked field by field; capes are matched by their
   assert.equal(cleanItem({ ...WAVE, emote: '../x' }), null);
   assert.equal(cleanItem({ ...CROWN, id: 'nope' }), null);
   assert.equal(cleanItem({ ...CROWN, name: '\u0000' }).name, 'Przedmiot z kodu');
-  assert.deepEqual(unlockedOf([CAPE, CROWN, GOLD, WAVE].map(cleanItem)), { capes: ['item/a1b2c3d4e5f6a7b8', 'gold'], wings: [], halo: [], hat: ['crown'], pet: [], trail: [], emotes: ['wave'], skies: [] });
+  assert.deepEqual(unlockedOf([CAPE, CROWN, GOLD, WAVE].map(cleanItem)), { capes: ['item/a1b2c3d4e5f6a7b8', 'gold'], wings: [], halo: [], hat: ['crown'], pet: [], trail: [], emotes: ['wave'], skies: [], sword: [], pickaxe: [], bow: [] });
   assert.ok(isItemCape('item/a1b2c3d4e5f6a7b8') && !isItemCape('item/abc') && !isItemCape('gold'));
   assert.equal(itemOfCape('item/a1b2c3d4e5f6a7b8'), 'a1b2c3d4e5');
 });
@@ -163,7 +163,7 @@ test('services without Hammer+: a code gives the cape and the crown – worn, to
   const crown = await s.codes.wear(CROWN.id);
   assert.equal(crown.res.hat, 'crown');
   assert.deepEqual(s.plus.cosmetics().owned.hat, ['crown']);
-  assert.deepEqual(shop.calls.filter((c) => c.path === '/api/launcher/cape').at(-1).body, { cape: 'item/a1b2c3d4e5f6a7b8', cosmetics: { wings: null, halo: false, haloStyle: null, hat: 'crown', pet: null, trail: null } });
+  assert.deepEqual(shop.calls.filter((c) => c.path === '/api/launcher/cape').at(-1).body, { cape: 'item/a1b2c3d4e5f6a7b8', cosmetics: { wings: null, halo: false, haloStyle: null, hat: 'crown', pet: null, trail: null, sword: null, pickaxe: null, bow: null } });
   // A hat the code did not give stays locked.
   await assert.rejects(s.plus.setCosmetic('hat', 'tophat'), /Hammer\+/);
 

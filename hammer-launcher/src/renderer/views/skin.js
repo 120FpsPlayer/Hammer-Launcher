@@ -5,6 +5,7 @@
      Peleryny – one grid: the account's Mojang capes, the Hammer capes (two for everybody, the rest – the moving ones
                 too – with Hammer+), the designer, one's own cape (Hammer+) and the on/off switch,
      Dodatki  – wings, a halo, a hat, a pet and a trail Hammer Client draws: one place at a time,
+     Przedmioty – how the sword, the pickaxe and the bow look in the hand (Hammer Client 2.9): one at a time too,
      Emotki   – the emotes of the wheel in the game (three free, the rest Hammer+),
      Mam kod  – Przedmioty na kod: what the owner hands out with a code (codeitems.js), worn without Hammer+.
    A Hammer+ thing the player does not have is dark with a lock and its price in młotki: a click opens the Sklep's
@@ -21,7 +22,7 @@
   /** On-screen pixels the two skin pictures share in a .skin-stage.wide (styles.css: the 372 px column of .skin-page). */
   const STAGE_FIT = 312;
   /** The wardrobe's tabs: [id, label, icon]. */
-  const TABS = [['skins', 'Skórki', 'shirt'], ['capes', 'Peleryny', 'crown'], ['extras', 'Dodatki', 'sparkles'], ['emotes', 'Emotki', 'smile'], ['codes', 'Mam kod', 'key']];
+  const TABS = [['skins', 'Skórki', 'shirt'], ['capes', 'Peleryny', 'crown'], ['extras', 'Dodatki', 'sparkles'], ['items', 'Przedmioty', 'hammer'], ['emotes', 'Emotki', 'smile'], ['codes', 'Mam kod', 'key']];
   /** Dodatki, one place on the figure each: [slot, title, „without” label, icon]. */
   const SLOTS = [['wings', 'Skrzydła', 'Bez skrzydeł', 'feather'], ['halo', 'Aureola', 'Bez aureoli', 'ring'], ['hat', 'Czapka', 'Bez czapki', 'hat-wizard'], ['pet', 'Zwierzak', 'Bez zwierzaka', 'paw'], ['trail', 'Smuga', 'Bez smugi', 'wind']];
   /** The three emotes everybody has: [name, icon] (the Hammer+ ones are in views/shop.js). */
@@ -29,6 +30,13 @@
   /** The open tab and the open place of Dodatki – kept while the launcher runs, so coming back lands where one left. */
   let tab = 'skins';
   let slot = 'wings';
+  /** Przedmioty, one item in the hand each: [slot, title, „plain” label, what the skin covers]; and the open one. */
+  const ITEM_SLOTS = [
+    ['sword', 'Miecz', 'Zwykły miecz', 'Działa na każdy miecz: drewniany, kamienny, żelazny, złoty, diamentowy i netherytowy.'],
+    ['pickaxe', 'Kilof', 'Zwykły kilof', 'Działa na każdy kilof: drewniany, kamienny, żelazny, złoty, diamentowy i netherytowy.'],
+    ['bow', 'Łuk', 'Zwykły łuk', 'Łuk wygląda tak również wtedy, gdy go naciągasz.'],
+  ];
+  let itemSlot = 'sword';
 
   /** Loads a picture and says whether it can be a skin: 64×64, or 64×32 in the old format. */
   function loadSkin(dataUrl) {
@@ -249,6 +257,19 @@
         { 'aria-label': 'Na sobie' },
         row('cape', 'crown', 'Peleryna', cape?.name ?? '', () => ((tab = 'capes'), draw())),
         SLOTS.map(([id, title, , ico]) => row(id, ico, title, looks.items.find((c) => c.slot === id && c.id === looks[id])?.name ?? '', () => ((tab = 'extras'), (slot = id), draw()))),
+        heldRow(),
+      );
+    }
+    /** „Na sobie” → Przedmioty: one row for the sword, the pickaxe and the bow – their small pictures on the right. */
+    function heldRow() {
+      const held = ITEM_SLOTS.map(([id]) => looks.items.find((c) => c.slot === id && c.id === looks[id]) ?? null);
+      const names = held.filter(Boolean).map((c) => c.full ?? c.name);
+      return h(
+        `button.worn-row.worn-items${names.length ? '.on' : ''}${tab === 'items' ? '.open' : ''}`,
+        { type: 'button', 'data-worn': 'items', title: 'Kliknij, żeby zmienić', onclick: () => ((tab = 'items'), draw()) },
+        h('span.worn-ico', HS.shopUi.itemMark()),
+        h('span.worn-txt', h('small', 'Przedmioty'), names.length ? h('b.ellipsis', names.flatMap((n, i) => [i ? ' · ' : null, h('span', n)])) : h('b.ellipsis.none', 'Zwykłe')),
+        h('span.worn-trio', held.map((c, i) => HS.shopUi.itemSkinPic(c ?? { id: `${ITEM_SLOTS[i][0]}_hammer` }, c ? '' : '.ghost'))),
       );
     }
 
@@ -599,6 +620,87 @@
       );
     }
 
+    /*
+     * ── Przedmioty (Hammer+, or bought one by one): how the sword, the pickaxe and the bow look in the hand – one item
+     *    at a time, like Dodatki; worn with api.plus.setCosmetic like a cosmetic (settings: cosmeticSword …) ──
+     */
+    function itemsCard() {
+      const plus = looks.plus;
+      if (!ITEM_SLOTS.some(([id]) => id === itemSlot)) itemSlot = 'sword';
+      const [, , plainLabel, about] = ITEM_SLOTS.find(([id]) => id === itemSlot);
+      const wear = (el, value, okText) =>
+        HS.busy(el, async () => {
+          const res = await attempt(() => api.plus.setCosmetic(itemSlot, value));
+          if (!res) return;
+          looks = { ...looks, ...res };
+          lookNote = res.note ?? null;
+          HS.toast('ok', okText);
+          draw();
+        });
+      const tile = ({ key, pic, name, sub, active, locked = false, shop = null, title, onClick }) => {
+        const el = h(
+          `button.hcos.isk${active ? '.on' : ''}${locked ? '.locked' : ''}`,
+          { type: 'button', 'aria-pressed': String(active), title, 'data-cosmetic': key, onclick: () => onClick(el) },
+          h('div.hcos-frame', pic, locked ? h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock')) : null),
+          h('b.ellipsis', name),
+          active ? HS.chip('W ręce', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : h('small', sub),
+        );
+        return el;
+      };
+      // the chips: one per item – the picture of what is in the hand, or the plain item greyed out
+      const chips = ITEM_SLOTS.map(([id, title, plain]) => {
+        const list = looks.items.filter((c) => c.slot === id);
+        const on = list.find((c) => c.id === looks[id]);
+        return h(
+          `button.hcos-slot${itemSlot === id ? '.on' : ''}${on ? '.worn' : ''}`,
+          { type: 'button', role: 'tab', 'aria-selected': String(itemSlot === id), 'data-slot': id, onclick: () => ((itemSlot = id), draw()) },
+          HS.shopUi.itemSkinPic(on ?? { id: `${id}_hammer` }, on ? '' : '.ghost'),
+          h('span.hcos-slot-txt', h('b', title), h('small.ellipsis', on ? on.name : plain)),
+          h('i', { title: `${list.length} do wyboru` }, String(list.length)),
+        );
+      });
+      const current = looks[itemSlot] || '';
+      const none = tile({ key: `${itemSlot}:none`, pic: h('div.hcos-pic.none', icon('close')), name: plainLabel, sub: 'Zdejmij', active: !current, title: plainLabel, onClick: (el) => current && wear(el, '', 'W ręce masz znowu zwykły przedmiot.') });
+      let anyLocked = false;
+      const tiles = looks.items
+        .filter((c) => c.slot === itemSlot)
+        .map((c) => {
+          const active = current === c.id;
+          const byCode = (looks.owned?.[itemSlot] ?? []).includes(c.id);
+          const locked = !plus && !byCode;
+          anyLocked ||= locked;
+          return tile({
+            key: c.id, pic: HS.shopUi.itemSkinPic(c), name: c.name, sub: byCode && !plus ? (bought(itemSlot, c.id) ? 'Kupione' : 'Z kodu') : c.frames > 1 ? 'Ruchoma' : 'Załóż', active, locked, shop: `${itemSlot}/${c.id}`,
+            title: locked ? 'Skórka Hammer+ – kliknij, żeby zobaczyć' : active ? 'Masz to w ręce' : 'Kliknij, żeby wziąć do ręki',
+            onClick: (el) => (locked ? openLocked(`${itemSlot}/${c.id}`) : !active && wear(el, c.id, `${c.full ?? c.name} jest w Twojej ręce – zobaczysz go w grze z Hammer Client 2.9.`)),
+          });
+        });
+      const held = ITEM_SLOTS.map(([id]) => looks.items.find((c) => c.slot === id && c.id === looks[id])).filter(Boolean);
+      return h(
+        'section.card.cosmetics-card.items-card',
+        h(
+          'div.card-head',
+          HS.shopUi.itemMark(),
+          h('h2.grow', 'Przedmioty'),
+          h('span.dim.hcos-worn', ...(held.length ? held.flatMap((c, i) => [i ? ' · ' : null, h('span', c.full ?? c.name)]) : ['Zwykłe przedmioty'])),
+          plus ? null : HS.chip('Hammer+', 'gold', 'lock'),
+        ),
+        h('div.hcos-slots.isk-slots', { role: 'tablist' }, chips),
+        h('div.hcos-grid', { 'data-slot': itemSlot }, none, tiles),
+        lookNote ? h('p.cloud-note', icon('info'), lookNote) : null,
+        anyLocked ? unlockBar() : null,
+        h(
+          'p.hint',
+          { style: { marginTop: '12px' } },
+          h('span', 'Skórka zmienia wygląd przedmiotu w Twojej ręce – w pierwszej osobie i w widoku z tyłu (F5). Na pasku i w ekwipunku przedmiot zostaje zwykły.'),
+          ' ',
+          h('span', about),
+          ' ',
+          h('span', 'Rysuje je Hammer Client 2.9 – widzisz je Ty i gracze, którzy też mają Hammer Client.'),
+        ),
+      );
+    }
+
     /* ── Emotki: the wheel of the game (H) – three for everybody, the rest with Hammer+ or bought one by one ── */
     function emotesCard() {
       const plus = HS.plusOn();
@@ -641,6 +743,7 @@
         const cape = hammer.capes.find((c) => c.id === item.ref);
         return HS.capeView(`assets/capes/${item.ref}.png`, size, { frames: cape?.frames ?? 1, fps: cape?.fps ?? 10 });
       }
+      if (item.type === 'cosmetic' && HS.shopUi.ITEM_KINDS.includes(item.slot)) return HS.shopUi.itemSkinPic(looks.items.find((c) => c.slot === item.slot && c.id === item.ref) ?? { id: item.ref });
       if (item.type === 'cosmetic') return h(`div.code-cos${item.slot === 'pet' ? '.pet' : ''}`, h('img', { src: `assets/cosmetics/${item.ref}-${item.slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
       if (item.type === 'sky') return h('div.none.code-emote', icon('cloud-sun'));
       return h('div.none.code-emote', icon(HS.shopUi.EMOTES[item.emote]?.[1] ?? 'smile'));
@@ -649,6 +752,7 @@
     function itemKind(item) {
       if (item.type === 'cape') return 'Peleryna z obrazka';
       if (item.type === 'skin') return item.variant === 'slim' ? 'Skórka – smukła' : 'Skórka';
+      if (item.type === 'cosmetic' && HS.shopUi.ITEM_KINDS.includes(item.slot)) return HS.shopUi.kindLabel({ kind: item.slot }); // „Skórka miecza”
       if (item.type === 'cosmetic') return item.slot === 'cape' ? 'Peleryna Hammer+' : `Dodatek – ${SLOT_LABEL[item.slot] ?? ''}`.trim();
       return item.type === 'sky' ? 'Niebo Hammer+' : 'Emotka Hammer+';
     }
@@ -777,12 +881,12 @@
         h(
           'div.wr-tabs',
           { role: 'tablist', 'aria-label': 'Szafa' },
-          TABS.map(([id, label, ic]) => h(`button.wr-tab${tab === id ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), draw()) }, icon(ic), h('span', label), id === 'codes' && held ? h('i', String(held)) : null)),
+          TABS.map(([id, label, ic]) => h(`button.wr-tab${tab === id ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), draw()) }, id === 'items' ? HS.shopUi.itemMark() : icon(ic), h('span', label), id === 'codes' && held ? h('i', String(held)) : null)),
         ),
       );
       // The way to the Sklep (with the wallet) sits in the page's head, next to „Odśwież”.
       if (shopBtn) clear(shopBtn, icon('store'), h('span', 'Sklep'), wallet ? HS.shopUi.coins(wallet.hammers) : null, icon('chevron-right'));
-      const pane = tab === 'capes' ? [capesCard()] : tab === 'extras' ? [cosmeticsCard()] : tab === 'emotes' ? [emotesCard()] : tab === 'codes' ? [codesCard()] : [libraryCard(), outfitsCard()];
+      const pane = tab === 'capes' ? [capesCard()] : tab === 'extras' ? [cosmeticsCard()] : tab === 'items' ? [itemsCard()] : tab === 'emotes' ? [emotesCard()] : tab === 'codes' ? [codesCard()] : [libraryCard(), outfitsCard()];
       const wrap = h('div.skin-page', skinCard(), h('div.wardrobe', bar, h('div.grid.wr-pane', { 'data-pane': tab }, pane)));
       // A skin file dropped anywhere on the page.
       let depth = 0;
@@ -850,7 +954,7 @@
         'div.page',
         h(
           'div.page-head',
-          h('div', h('h1', HS.pageMark('shirt'), 'Skórka'), h('p', 'Skórka, peleryna, dodatki i emotki Twojej postaci – wszystko w jednym miejscu.')),
+          h('div', h('h1', HS.pageMark('shirt'), 'Skórka'), h('p', 'Skórka, peleryna, dodatki, przedmioty i emotki Twojej postaci – wszystko w jednym miejscu.')),
           h('div.actions', shopBtn, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież skórkę', onclick: () => load() }, icon('refresh'))),
         ),
         body,
@@ -875,6 +979,6 @@
   }
 
   HS.views.skin = { title: 'Skórka', icon: 'shirt', render };
-  /** Opens the wardrobe on a tab (and a place of Dodatki): HS.skinUi.open('extras', 'pet'). */
-  HS.skinUi = { open: (to, place) => ((tab = to), (slot = place ?? slot), HS.go('skin')) };
+  /** Opens the wardrobe on a tab (and a place of Dodatki, or an item of Przedmioty): HS.skinUi.open('extras', 'pet'), open('items', 'bow'). */
+  HS.skinUi = { open: (to, place) => ((tab = to), to === 'items' ? (itemSlot = place ?? itemSlot) : (slot = place ?? slot), HS.go('skin')) };
 })();

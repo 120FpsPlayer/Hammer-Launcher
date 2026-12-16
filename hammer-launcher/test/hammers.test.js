@@ -125,6 +125,8 @@ test('hammers: catalogue entries that cannot be trusted are dropped', () => {
   assert.equal(plain.admin, undefined);
   assert.equal(cleanEntry({ key: 'item/c0ffee1234', kind: 'exclusive', id: 'c0ffee1234', name: '', type: 'sky', price: 200, sky: 'sky_dawn' }).name, 'Przedmiot');
   assert.equal(cleanEntry({ key: 'item/c0ffee1234', kind: 'exclusive', id: 'c0ffee1234', name: 'x', type: 'cosmetic', price: 5, slot: 'trail', ref: 'rainbow', locked: 'Tylko dla Hammer+' }).locked, 'Tylko dla Hammer+');
+  // an item skin only the Sklep has (an OG one on a code with a price): its slot is the item's
+  assert.deepEqual(cleanEntry({ key: 'item/c0ffee1235', kind: 'exclusive', id: 'c0ffee1235', name: 'x', type: 'cosmetic', price: 5, slot: 'sword', ref: 'sword_fire' })?.slot, 'sword');
 });
 
 test('hammers: a pack is paid only on Stripe\'s own page', () => {
@@ -292,7 +294,7 @@ test('hammers: what was bought is held like an item on a code and written for th
   assert.ok(held.every((i) => i.shop === true));
   assert.equal(held[2].sky, 'sky_dawn');
   const unlocked = unlockedOf(held);
-  assert.deepEqual(unlocked, { capes: ['flame'], wings: ['angel'], halo: [], hat: [], pet: [], trail: ['rainbow'], emotes: ['guitar'], skies: ['sky_dawn'] });
+  assert.deepEqual(unlocked, { capes: ['flame'], wings: ['angel'], halo: [], hat: [], pet: [], trail: ['rainbow'], emotes: ['guitar'], skies: ['sky_dawn'], sword: [], pickaxe: [], bow: [] });
   // an item that is not from the Sklep carries no such mark; a sky without its id is no item
   assert.equal(cleanItem({ id: 'aaaaaaaaa6', name: 'Korona', type: 'cosmetic', slot: 'hat', ref: 'crown', until: null, at: 1 }).shop, undefined);
   assert.equal(cleanItem({ id: 'aaaaaaaaa7', name: 'Niebo', type: 'sky', until: null, at: 1 }), null);

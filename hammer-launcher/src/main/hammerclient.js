@@ -153,7 +153,7 @@ function orderOf(options) {
  */
 function unlockedOf(unlocked) {
   const out = {};
-  for (const slot of ['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies']) {
+  for (const slot of ['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', 'sword', 'pickaxe', 'bow']) {
     const ids = Array.isArray(unlocked?.[slot]) ? [...new Set(unlocked[slot].filter((id) => typeof id === 'string' && (/^[a-z0-9_-]{1,32}$/.test(id) || (slot === 'capes' && /^item\/[0-9a-f]{16}$/.test(id)))))].slice(0, 100) : [];
     if (ids.length) out[slot] = ids;
   }
@@ -174,8 +174,10 @@ function lookOf(look) {
   const id = (v) => (typeof v === 'string' && /^[a-z0-9_-]{1,32}$/.test(v) ? v : '');
   const halo = id(look?.halo === true ? 'halo' : look?.halo);
   const trail = id(look?.trail);
-  const clean = { wings: id(look?.wings), halo: Boolean(halo), ...(halo && { haloStyle: halo }), hat: id(look?.hat), pet: id(look?.pet), ...(trail && { trail }) };
-  return clean.wings || clean.halo || clean.hat || clean.pet || trail ? { cosmetics: clean } : {};
+  // the item skins (Hammer Client 2.9: sword, pickaxe, bow – an older one ignores them), only the ones worn
+  const skins = Object.fromEntries(['sword', 'pickaxe', 'bow'].map((s) => [s, id(look?.[s])]).filter(([, v]) => v));
+  const clean = { wings: id(look?.wings), halo: Boolean(halo), ...(halo && { haloStyle: halo }), hat: id(look?.hat), pet: id(look?.pet), ...(trail && { trail }), ...skins };
+  return clean.wings || clean.halo || clean.hat || clean.pet || trail || Object.keys(skins).length ? { cosmetics: clean } : {};
 }
 
 /**

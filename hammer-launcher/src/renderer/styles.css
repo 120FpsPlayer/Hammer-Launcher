@@ -888,6 +888,45 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .hcos-worn{font-size:12.5px;max-width:52%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cosmetics-card .card-head .chip{margin-left:10px}
 
+/* ── Skórki przedmiotów (Skórka → Przedmioty, the Sklep's „Przedmioty”): the 16×16 item drawn 8× on its own light
+   (--isk: the skin's colour); a moving one is a strip of frames side by side – background-size keeps one frame in
+   the box, the steps show them one by one like the game does ── */
+.isk-pic{position:relative;flex:none;display:grid;place-items:center;width:64px;height:64px;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.isk-pic:before{content:"";position:absolute;inset:2%;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--isk),.42),rgba(var(--isk),.12) 58%,transparent);pointer-events:none}
+.isk-art{position:relative;width:86%;height:86%;background-repeat:no-repeat;background-size:auto 100%;background-position:0 0;image-rendering:pixelated;filter:drop-shadow(0 4px 5px rgba(0,0,0,.55))}
+.isk-pic.moving .isk-art{animation:isk-frames var(--dur,600ms) steps(var(--frames,3),jump-none) infinite}
+@keyframes isk-frames{to{background-position:100% 0}}
+.isk-pic.ghost:before{opacity:.25}
+.isk-pic.ghost .isk-art{filter:grayscale(1) brightness(.55);opacity:.5}
+.isk-mark{flex:none;width:16px;height:16px;image-rendering:pixelated;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.card-head .isk-mark{width:18px;height:18px}
+.hcos.isk .hcos-frame{width:76px;height:58px}
+.hcos.isk .isk-pic{width:58px;height:58px}
+.hcos.isk:not(.locked):hover .isk-pic,.hcos.isk.on .isk-pic{transform:rotate(-12deg) scale(1.08)}
+.hcos.isk.on .isk-pic:before{animation:isk-glow 2.4s ease-in-out infinite}
+@keyframes isk-glow{50%{transform:scale(1.18);opacity:.75}}
+.hcos-slots.isk-slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+.isk-slots .isk-pic{width:38px;height:38px}
+.isk-slots .hcos-slot.on .isk-pic{transform:rotate(-12deg)}
+.worn-row.worn-items{grid-column:1/-1}
+.worn-row.worn-items .worn-txt{flex:1}
+.worn-trio{flex:none;display:flex;gap:2px}
+.worn-trio .isk-pic{width:28px;height:28px}
+.worn-row.worn-items .worn-ico .isk-mark{width:16px;height:16px}
+.shop-item-pic .isk-pic{width:92px;height:92px}
+.shop-item:hover .isk-pic{transform:rotate(-12deg) scale(1.06)}
+.shop-deal-pic .isk-pic{width:132px;height:132px}
+.shop-stage .isk-pic{width:176px;height:176px;align-self:center;margin-bottom:22px;animation:isk-float 3.2s ease-in-out infinite}
+@keyframes isk-float{0%,100%{transform:translateY(2px) rotate(-6deg)}50%{transform:translateY(-6px) rotate(-10deg)}}
+.code-pic .isk-pic{width:44px;height:44px}
+.code-got-pic .isk-pic{width:112px;height:112px}
+.wr-bar .wr-tab .isk-mark{width:15px;height:15px}
+/* six wardrobe tabs: every word whole – a narrower window drops their icons, a small one puts them in two rows of three */
+@media (max-width:1320px){.wardrobe>.wr-bar .wr-tab>svg.i,.wardrobe>.wr-bar .wr-tab>.isk-mark{display:none}}
+@media (max-width:1250px){.isk-slots .hcos-slot>i{display:none}}
+@media (max-width:1150px){.wardrobe>.wr-bar{border-radius:18px}.wardrobe>.wr-bar .wr-tabs{flex-wrap:wrap}.wardrobe>.wr-bar .wr-tab{flex:1 1 30%}.isk-slots .isk-pic{width:30px;height:30px}}
+@media (prefers-reduced-motion:reduce){.isk-pic.moving .isk-art,.hcos.isk.on .isk-pic:before,.shop-stage .isk-pic{animation:none}.isk-pic{transition:none}}
+
 /* ── Kreator peleryny: the stage (the cape big and the figure from behind, in warm light) on the left, the choices on
    the right; the stage stays in view while the choices scroll ── */
 .modal:has(>.modal-body>.cdz){width:min(920px,calc(100vw - 40px))}
@@ -1714,7 +1753,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .wardrobe{display:flex;flex-direction:column;gap:12px;min-width:0}
 .wr-bar{display:flex;align-items:center;gap:10px;padding:5px;border-radius:24px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.03),transparent),var(--panel);box-shadow:inset 0 1px rgba(255,255,255,.04)}
 .wr-bar .wr-tabs{flex-wrap:nowrap;gap:4px}
-.wr-bar .wr-tab{flex:1 1 0;min-width:0;justify-content:center;padding:0 8px;background:transparent;border-color:transparent}
+.wr-bar .wr-tab{flex:1 1 auto;min-width:0;justify-content:center;padding:0 8px;background:transparent;border-color:transparent}
 .wr-bar .wr-tab span{overflow:hidden;text-overflow:ellipsis}
 .wr-bar .wr-tab:hover{background:rgba(255,255,255,.05)}
 .wr-bar .wr-tab.on{background:linear-gradient(180deg,var(--accent2),var(--accent) 55%,var(--accent3))}

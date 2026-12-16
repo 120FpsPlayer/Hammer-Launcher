@@ -9,7 +9,7 @@
  *   state = { hammers, plus, daily { amount, available, claimed, resetsIn }, payments, packs [{ id, hammers, price,
  *             text, bonus }], currency, deal { key, percent, endsIn } | null, catalogue [entry], history [{ d, why,
  *             text, at, key? }], at, account }
- *   entry = { key: '<kind>/<id>', kind: cape | wings | halo | hat | pet | trail | emote | sky, id, name, price, owned,
+ *   entry = { key: '<kind>/<id>', kind: cape | wings | halo | hat | pet | trail | emote | sky | sword | pickaxe | bow, id, name, price, owned,
  *             plus: true, was?, deal?, moving? }                          – a Hammer+ thing sold singly, for good
  *         | { key: 'item/<id>', kind: 'exclusive', id, name, description, type, price, owned, plus: false, og, total?,
  *             left?, endsAt?, locked?, slot?, ref?, emote?, sky?, cape?, variant?, picture?, image? }
@@ -29,9 +29,9 @@
 
 const crypto = require('node:crypto');
 
-const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', 'exclusive'];
+const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', 'sword', 'pickaxe', 'bow', 'exclusive']; // sword, pickaxe, bow: item skins
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
-const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail'];
+const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow'];
 const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator'];
 const PROMO_CODE = /^[A-Z0-9_-]{4,24}$/;
 const PACK = /^p\d{1,7}$/;
