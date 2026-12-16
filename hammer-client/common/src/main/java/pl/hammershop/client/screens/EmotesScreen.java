@@ -194,7 +194,7 @@ public class EmotesScreen extends UiScreen {
             if (noting && id.equals(note) && since < 0.45f && anim) sx += (float) Math.sin(since * 55) * 2.4f * (1 - since / 0.45f);
             // the figure pointed at plays its emote, the others hold their most telling moment
             float len = Emotes.length(id) / 1000f;
-            float t = hot ? (ui.time % len) : len * 0.42f + (anim ? (float) Math.sin(ui.time * 1.3 + k) * 0.12f : 0);
+            float t = hot ? (ui.time % len) : Emotes.still(id) + (anim ? (float) Math.sin(ui.time * 1.3 + k) * 0.035f : 0);
             Emotes.pose(id, t, pose);
             if (!hot) pose[Emotes.WEIGHT] = 1;
             if (h > 0.01f) d.glow(sx, sy, (outer - inner) * 0.55f, Draw.alpha(locked ? PlusBadge.GOLD : Theme.accentLight(), (locked ? 0.14f : 0.2f) * h * fade));

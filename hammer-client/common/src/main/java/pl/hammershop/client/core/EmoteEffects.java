@@ -6,7 +6,8 @@ import java.util.Random;
  * What some emotes add besides the pose: a prop in the hands (a guitar, boxing gloves – items of cosmetics.json with
  * the slot "prop", drawn on the arms or the body by the game version: {@link #prop}) and particles around the player
  * ({@link #tick}): notes from the guitar and over a dance, confetti over a cheer, tears, sparks of a robot, a flash
- * where the hands meet or a punch lands. Everything follows from the emote's id and how far into it the player is, so
+ * where the hands meet or a punch lands – each on the very moment of the pose it belongs to (the beats and hits are
+ * {@link Emotes}' own numbers). Everything follows from the emote's id and how far into it the player is, so
  * every Hammer Client – on any Minecraft version – shows the same, and nothing more goes over the network.
  */
 public final class EmoteEffects {
@@ -45,74 +46,152 @@ public final class EmoteEffects {
         int tick = Math.round(t / TICK);
         switch (emote) {
             case "guitar" -> {
-                // notes flying off the strings five times a second, a new colour each time (a note lives only six
-                // ticks, so they come often and a little apart to be seen), now and then a sparkle from the strum
-                if (t > 0.25f && tick % 4 == 0) {
-                    f.note(out, 0.5, -0.4 + rnd.nextDouble() * 0.7, 1.05 + rnd.nextDouble() * 0.55, (tick / 4 % 24) / 24.0);
+                // a note off the strings on every strum (two to a beat), a new colour each time; a ring of sparks when
+                // the windmill comes down on the strings; in the solo the notes come twice as fast
+                boolean solo = t > 2.3f && t < 3.5f;
+                if (t > 0.3f && (crossed(t, Emotes.GUITAR_BEAT * 2, 0) || (solo && crossed(t, Emotes.GUITAR_BEAT * 2, 0.5f)))) {
+                    f.note(out, 0.5, -0.4 + rnd.nextDouble() * 0.7, 1.05 + rnd.nextDouble() * 0.55, (tick / 2 % 24) / 24.0);
                 }
-                if (t > 0.25f && tick % 8 == 2) f.put(out, "dust", 0.55, -0.15, 0.9, DISCO[tick / 8 % DISCO.length], 0.9f, 0, 0, 0);
+                if (t > 0.3f && crossed(t, Emotes.GUITAR_BEAT, 0)) f.put(out, "dust", 0.55, -0.15, 0.9, DISCO[tick / 8 % DISCO.length], 0.9f, 0, 0, 0);
+                if (at(t, 2.2f)) {
+                    for (int i = 0; i < 8; i++) {
+                        double a = i * Math.PI / 4;
+                        f.put(out, "electric_spark", 0.55, -0.1, 0.95, 0, 1f, Math.cos(a) * 0.12, 0.05 + Math.sin(a) * 0.12, 0);
+                    }
+                }
             }
             case "dance" -> {
-                // notes over the head and disco lights going round the dancer
-                if (tick % 8 == 0) f.note(out, (rnd.nextDouble() - 0.5) * 0.8, (rnd.nextDouble() - 0.5) * 0.9, 2.15 + rnd.nextDouble() * 0.2, rnd.nextInt(24) / 24.0);
+                // a note over the head on every beat, disco lights going round the dancer at knee to shoulder height
+                // (never across the face), and a ring of sparkles under the spin
+                if (crossed(t, Emotes.DANCE_BEAT, 0)) f.note(out, (rnd.nextDouble() - 0.5) * 0.8, (rnd.nextDouble() - 0.5) * 0.9, 2.2 + rnd.nextDouble() * 0.2, rnd.nextInt(24) / 24.0);
                 if (tick % 2 == 0) {
-                    double a = t * 4.2 + (tick % 4 == 0 ? Math.PI : 0);
-                    f.put(out, "dust", Math.cos(a) * 0.85, Math.sin(a) * 0.85, 0.4 + 1.2 * (0.5 + 0.5 * Math.sin(t * 3.1)), DISCO[tick / 2 % DISCO.length], 1.2f, 0, 0, 0);
+                    double a = t * Emotes.DANCE_BEAT * Math.PI + (tick % 4 == 0 ? Math.PI : 0);
+                    f.put(out, "dust", Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.35 + 0.9 * (0.5 + 0.5 * Math.sin(t * 3.1)), DISCO[tick / 2 % DISCO.length], 1.1f + 0.3f * (tick / 2 % 3), 0, 0, 0);
+                }
+                float beat = t * Emotes.DANCE_BEAT;
+                if (beat > 8.2f && beat < 10.5f) {
+                    double a = t * 14;
+                    f.put(out, "end_rod", Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0.15, 0, 1f, 0, 0.03, 0);
                 }
             }
             case "cheer" -> {
-                // a burst of sparks as the arms go up, then confetti raining over the head
-                if (tick == 4) {
-                    for (int i = 0; i < 8; i++) {
-                        double a = i * Math.PI / 4;
-                        f.put(out, "firework", 0, 0, 2.2, 0xFFFFFF, 1f, Math.cos(a) * 0.08, 0.12 + rnd.nextDouble() * 0.06, Math.sin(a) * 0.08);
+                // a burst of sparks at the top of each jump, and confetti raining down round the player – over the
+                // head and to the sides, not in front of the face
+                for (float top : Emotes.CHEER_TOPS) {
+                    if (!at(t, top - 0.1f)) continue;
+                    for (int i = 0; i < 10; i++) {
+                        double a = i * Math.PI / 5;
+                        f.put(out, "firework", 0, 0, 2.5, 0xFFFFFF, 1f, Math.cos(a) * 0.09, 0.13 + rnd.nextDouble() * 0.07, Math.sin(a) * 0.09);
                     }
                 }
-                if (t > 0.2f && t < 2.3f) {
+                if (t > 0.35f && t < 2.2f) {
                     for (int i = 0; i < 3; i++) {
-                        f.put(out, "dust", (rnd.nextDouble() - 0.5) * 1.5, (rnd.nextDouble() - 0.5) * 1.5, 1.9 + rnd.nextDouble() * 0.8,
-                                CONFETTI[rnd.nextInt(CONFETTI.length)], 0.8f + rnd.nextFloat() * 0.5f, 0, 0, 0);
+                        double a = rnd.nextDouble() * Math.PI * 2;
+                        double r = 0.45 + rnd.nextDouble() * 0.65;
+                        f.put(out, "dust", Math.cos(a) * r, Math.sin(a) * r, 2.15 + rnd.nextDouble() * 0.8,
+                                CONFETTI[rnd.nextInt(CONFETTI.length)], 0.7f + rnd.nextFloat() * 0.7f, 0, 0, 0);
                     }
                 }
             }
             case "cry" -> {
-                // tears from under the hands, one eye after the other
-                if (tick % 3 == 0 && t > 0.3f) f.put(out, "falling_water", 0.3, tick % 6 == 0 ? 0.13 : -0.13, 1.45, 0, 1f, 0, 0, 0);
+                // tears from under the fists with every sob (three quick ones, then a breath), one eye after the other
+                float sob = t < 0.3f ? 1 : ((t - 0.3f) / 0.85f) % 1f;
+                if (sob < 0.6f && tick % 2 == 0) f.put(out, "falling_water", 0.3, tick % 4 == 0 ? 0.13 : -0.13, 1.42, 0, 1f, 0, 0, 0);
             }
             case "clap" -> {
-                // a flash where the hands meet – two and a half claps a second
-                if (crossed(t, 2.6f, 0.0f)) {
+                // a flash where the hands meet, on every clap
+                float c = t - Emotes.CLAP_FIRST;
+                if (c >= 0 && c * Emotes.CLAP_RATE < Emotes.CLAP_COUNT - 0.5f && (c < TICK || crossed(c, Emotes.CLAP_RATE, 0.0f))) {
                     for (int i = 0; i < 4; i++) f.put(out, "crit", 0.62, 0, 1.18, 0, 1f, (rnd.nextDouble() - 0.5) * 0.3, rnd.nextDouble() * 0.2, (rnd.nextDouble() - 0.5) * 0.3);
                 }
             }
             case "robot" -> {
-                // sparks and a cyan flicker around the head at every snap of the robot
-                if (crossed(t, 2.1f, 0.0f)) {
-                    for (int i = 0; i < 5; i++) f.put(out, "electric_spark", (rnd.nextDouble() - 0.5) * 0.6, (rnd.nextDouble() - 0.5) * 0.6, 1.55 + rnd.nextDouble() * 0.45, 0, 1f,
+                // sparks at the joints and a cyan flicker by the shoulders as the robot stops in each new pose
+                if (crossed(t, Emotes.ROBOT_RATE, 0.3f)) {
+                    for (int i = 0; i < 5; i++) f.put(out, "electric_spark", (rnd.nextDouble() - 0.5) * 0.5, (i % 2 == 0 ? 0.42 : -0.42) + (rnd.nextDouble() - 0.5) * 0.2, 1.25 + rnd.nextDouble() * 0.3, 0, 1f,
                             (rnd.nextDouble() - 0.5) * 0.1, rnd.nextDouble() * 0.06, (rnd.nextDouble() - 0.5) * 0.1);
-                    for (int i = 0; i < 6; i++) f.put(out, "dust", (rnd.nextDouble() - 0.5) * 0.8, (rnd.nextDouble() - 0.5) * 0.8, 1.4 + rnd.nextDouble() * 0.7, i % 2 == 0 ? 0x7FE8FF : 0xE8FFFF, 0.9f, 0, 0, 0);
+                    for (int i = 0; i < 4; i++) f.put(out, "dust", (rnd.nextDouble() - 0.5) * 0.6, (i % 2 == 0 ? 0.5 : -0.5), 1.1 + rnd.nextDouble() * 0.5, i % 2 == 0 ? 0x7FE8FF : 0xE8FFFF, 0.8f, 0, 0, 0);
                 }
             }
             case "boxing" -> {
-                // a hit at the end of each punch: the right fist, then the left one
-                if (crossed(t, 1.3f, 0.25f)) f.hit(out, rnd, 0.85, -0.25, 1.35);
-                if (crossed(t, 1.3f, 0.75f)) f.hit(out, rnd, 0.85, 0.25, 1.35);
+                // a hit where each punch lands: the jabs and the hook from the left fist, the cross from the right
+                // one, the uppercut higher up
+                for (int i = 0; i < Emotes.PUNCH_AT.length; i++) {
+                    if (at(t, Emotes.PUNCH_AT[i])) f.hit(out, rnd, 0.85, Emotes.PUNCH_RIGHT[i] ? 0.2 : -0.2, i == Emotes.PUNCH_AT.length - 1 ? 1.75 : 1.35);
+                }
             }
             case "kick" -> {
-                // a hit where the foot is highest
-                if (t > 0.35f && crossed(t - 0.35f, 0.9f, 0.25f)) f.hit(out, rnd, 0.75, -0.2, 1.05);
+                // a hit where the foot is out furthest – the second one, out of the spin, with a ring of dust at the feet
+                if (at(t, Emotes.KICK_HITS[0])) f.hit(out, rnd, 0.8, 0.15, 1.0);
+                if (at(t, Emotes.KICK_HITS[1])) {
+                    f.hit(out, rnd, 0.8, 0.2, 1.1);
+                    for (int i = 0; i < 6; i++) {
+                        double a = i * Math.PI / 3;
+                        f.put(out, "poof", Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.1, 0, 1f, Math.cos(a) * 0.04, 0.01, Math.sin(a) * 0.04);
+                    }
+                }
             }
             case "think" -> {
-                // letters of thought flying into the head
-                if (tick % 3 == 0) f.put(out, "enchant", 0, 0, 2.05, 0, 1f, (rnd.nextDouble() - 0.5) * 1.6, 0.4 + rnd.nextDouble() * 0.6, (rnd.nextDouble() - 0.5) * 1.6);
+                // letters of thought drifting into the head from above and behind – and at "aha!" a little star-burst
+                // over it
+                if (tick % 3 == 0 && t < Emotes.THINK_IDEA) {
+                    f.put(out, "enchant", -0.05, 0, 2.05, 0, 1f, (rnd.nextDouble() - 0.5) * 1.4, 0.5 + rnd.nextDouble() * 0.6, (rnd.nextDouble() - 0.5) * 1.4);
+                }
+                if (at(t, Emotes.THINK_IDEA + 0.08f)) {
+                    for (int i = 0; i < 8; i++) {
+                        double a = i * Math.PI / 4;
+                        f.put(out, "dust", Math.cos(a) * 0.28, Math.sin(a) * 0.28, 2.6, i % 2 == 0 ? 0xFFE45C : 0xFFFFFF, 1.2f, 0, 0, 0);
+                    }
+                    f.put(out, "firework", 0, 0, 2.6, 0xFFE45C, 1f, 0, 0.02, 0);
+                }
             }
             case "chicken" -> {
-                // feathers off the flapping arms
-                if (tick % 3 == 0 && Math.sin(t * 2 * Math.PI * 2.6) > 0.5) f.put(out, "white_ash", 0, rnd.nextBoolean() ? 0.45 : -0.45, 1.25, 0, 1f, 0, -0.02, 0);
+                // feathers off the flapping elbows, more of them in the tail shake, and a burst at the crow
+                boolean flap = Math.sin(t * 2 * Math.PI * Emotes.CHICKEN_FLAP) > 0.5 && t < Emotes.CHICKEN_SHAKE;
+                boolean shake = t >= Emotes.CHICKEN_SHAKE + 0.1f && t < 3.0f;
+                if (tick % 3 == 0 && flap) f.put(out, "white_ash", 0, rnd.nextBoolean() ? 0.5 : -0.5, 1.25, 0, 1f, 0, -0.02, 0);
+                if (tick % 2 == 0 && shake) f.put(out, "white_ash", -0.45, (rnd.nextDouble() - 0.5) * 0.5, 0.75 + rnd.nextDouble() * 0.2, 0, 1f, 0, -0.02, 0);
+                if (at(t, Emotes.CHICKEN_CROW)) {
+                    for (int i = 0; i < 8; i++) f.put(out, "white_ash", (rnd.nextDouble() - 0.5) * 0.5, i % 2 == 0 ? 0.7 : -0.7, 1.3 + rnd.nextDouble() * 0.5, 0, 1f, 0, -0.02, 0);
+                }
+            }
+            case "facepalm" -> {
+                // the smack: a little flash at the forehead, gone at once
+                if (at(t, 0.5f)) {
+                    for (int i = 0; i < 3; i++) f.put(out, "crit", 0.3, -0.1, 1.82, 0, 1f, (rnd.nextDouble() - 0.5) * 0.25, 0.1 + rnd.nextDouble() * 0.1, (rnd.nextDouble() - 0.5) * 0.25);
+                }
+            }
+            case "dab" -> {
+                // the hit: sparkles shooting out along the raised arm
+                if (at(t, 0.44f)) {
+                    for (int i = 0; i < 5; i++) f.put(out, "dust", 0.05, 0.55 + i * 0.16, 1.75 + i * 0.13, i % 2 == 0 ? 0xFFFFFF : 0xFFD54A, 1.3f - i * 0.12f, 0, 0, 0);
+                }
+            }
+            case "tpose" -> {
+                // a slow ring of pale specks under the figure that floats and turns
+                if (t > 0.5f && t < 2.6f && tick % 2 == 0) {
+                    double a = t * 5;
+                    f.put(out, "dust", Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.06, tick % 4 == 0 ? 0xE8FFFF : 0x9FE8FF, 0.8f, 0, 0, 0);
+                }
+            }
+            case "zombie" -> {
+                // a few dark specks drifting off the zombie
+                if (tick % 5 == 0 && t > 0.4f) f.put(out, "dust", (rnd.nextDouble() - 0.5) * 0.7, (rnd.nextDouble() - 0.5) * 0.7, 0.3 + rnd.nextDouble() * 1.2, tick % 10 == 0 ? 0x4F7A3A : 0x39552C, 0.9f, 0, 0, 0);
+            }
+            case "point" -> {
+                // "there!": three sparks shooting off the fingertip
+                if (at(t, 0.5f)) {
+                    for (int i = 0; i < 3; i++) f.put(out, "crit", 0.95 + i * 0.12, 0.3, 1.38, 0, 1f, 0, 0.02, 0);
+                }
             }
             default -> {
             }
         }
+    }
+
+    /** The moment `at` (seconds) came during the last tick. */
+    static boolean at(float t, float at) {
+        return t >= at && t - TICK < at;
     }
 
     /** The beat `rate` times a second reached phase `at` (0–1) during the last tick. */

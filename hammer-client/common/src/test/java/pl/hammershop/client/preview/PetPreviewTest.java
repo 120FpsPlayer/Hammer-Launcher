@@ -209,10 +209,10 @@ class PetPreviewTest {
         // the pet
         BufferedImage tex = ImageIO.read(PetPreviewTest.class.getResource("/assets/hammerclient/" + f.item.texture()));
         float[] m = new float[16];
-        float[] scratch = new float[6];
+        float[] scratch = new float[Cosmetics.MOVE];
         double yaw = Math.toRadians(180 - v.yaw);
         for (int i = 0; i < f.item.parts.size(); i++) {
-            Cosmetics.petMatrix(f.item, i, v, m, scratch);
+            if (!Cosmetics.petMatrix(f.item, i, v, m, scratch)) continue;
             float[] q = f.item.parts.get(i).quads;
             for (int k = 0; k < q.length; k += 4 * Cosmetics.STRIDE) {
                 double[][] pts = new double[4][];

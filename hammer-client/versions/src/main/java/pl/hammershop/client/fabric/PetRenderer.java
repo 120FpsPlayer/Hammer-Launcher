@@ -41,7 +41,7 @@ public final class PetRenderer {
     /** Only touched on the render thread. */
     private static final Pets.View VIEW = new Pets.View();
     private static final float[] PART = new float[16];
-    private static final float[] SCRATCH = new float[6];
+    private static final float[] SCRATCH = new float[Cosmetics.MOVE];
     private static final Matrix4f TURN = new Matrix4f();
     private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
     private static final Map<String, RenderType> TYPES = new HashMap<>();
@@ -90,21 +90,22 @@ public final class PetRenderer {
                 double dz = v.z - camera.z;
                 if (dx * dx + dy * dy + dz * dz > RANGE * RANGE) continue;
                 int light = item.glow ? FULL_BRIGHT : light(level, v.x, v.y + (item.walks ? 0.3 : 0), v.z);
-                RenderType type = TYPES.computeIfAbsent(item.id, id -> CosmeticsLayer.renderType(item));
+                RenderType type = TYPES.computeIfAbsent(item.id, id -> CosmeticsLayer.renderType(item, item.glow));
                 pose.pushPose();
                 // like the game's own mobs: turned to where it looks, the model upside down and mirrored (y grows downwards)
                 pose.translate(dx, dy, dz);
                 pose.mulPose(TURN.rotationY((float) Math.toRadians(180 - v.yaw)));
                 pose.scale(-1, -1, 1);
                 for (int i = 0; i < item.parts.size(); i++) {
-                    Cosmetics.petMatrix(item, i, v, PART, SCRATCH);
+                    // (eyelids are only there while the pet blinks)
+                    if (!Cosmetics.petMatrix(item, i, v, PART, SCRATCH)) continue;
                     pose.pushPose();
                     pose.mulPose(TURN.set(PART));
                     float[] quads = item.parts.get(i).quads;
                     //#if MC >= 1.21.9
-                    out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light));
+                    out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light, -1));
                     //#else
-                    CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light);
+                    CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light, -1);
                     //#endif
                     pose.popPose();
                 }

@@ -38,7 +38,7 @@
    "slot": "wings",
    "texture": [
     64,
-    64
+    128
    ],
    "density": 2,
    "glow": false,
@@ -65,7 +65,7 @@
         0
        ],
        "size": [
-        16,
+        6,
         20,
         0
        ],
@@ -77,6 +77,80 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      7.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -5,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        12.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      12.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -5,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        0,
+        20.5
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1,
+     "phase": 2
     },
     {
      "bone": "body",
@@ -95,12 +169,12 @@
      "boxes": [
       {
        "origin": [
-        -16,
+        -6,
         -5,
         0
        ],
        "size": [
-        16,
+        6,
         20,
         0
        ],
@@ -112,15 +186,102 @@
        "mirror": true
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -7.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -5,
+        -5,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        12.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 3,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -12.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -5,
+        -5,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        0,
+        20.5
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 4,
+     "phase": 2
     }
-   ]
+   ],
+   "wing": {
+    "rest": 26,
+    "spread": 6,
+    "idle": 5,
+    "beat": 28,
+    "tempo": 1.0,
+    "lag": 0.62,
+    "curl": 1.35,
+    "lift": 0.55,
+    "shape": 0,
+    "shiver": 0,
+    "tuck": 26
+   }
   },
   {
    "id": "dragon",
    "slot": "wings",
    "texture": [
     64,
-    64
+    128
    ],
    "density": 2,
    "glow": false,
@@ -147,7 +308,7 @@
         0
        ],
        "size": [
-        16,
+        7,
         20,
         0
        ],
@@ -159,6 +320,80 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      8.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        14.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      13.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -6,
+        0
+       ],
+       "size": [
+        4,
+        20,
+        0
+       ],
+       "uv": [
+        0,
+        20.5
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1,
+     "phase": 2
     },
     {
      "bone": "body",
@@ -177,12 +412,12 @@
      "boxes": [
       {
        "origin": [
-        -16,
+        -7,
         -6,
         0
        ],
        "size": [
-        16,
+        7,
         20,
         0
        ],
@@ -194,8 +429,95 @@
        "mirror": true
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -8.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -5,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        14.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 3,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -13.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -4,
+        -6,
+        0
+       ],
+       "size": [
+        4,
+        20,
+        0
+       ],
+       "uv": [
+        0,
+        20.5
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 4,
+     "phase": 2
     }
-   ]
+   ],
+   "wing": {
+    "rest": 20,
+    "spread": 4,
+    "idle": 4,
+    "beat": 34,
+    "tempo": 0.78,
+    "lag": 0.78,
+    "curl": 1.5,
+    "lift": 0.7,
+    "shape": 1,
+    "shiver": 0,
+    "tuck": 30
+   }
   },
   {
    "id": "butterfly",
@@ -229,7 +551,7 @@
         0
        ],
        "size": [
-        15,
+        5,
         18,
         0
        ],
@@ -241,6 +563,80 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      6.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -4,
+        0
+       ],
+       "size": [
+        5,
+        18,
+        0
+       ],
+       "uv": [
+        10.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      11.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -4,
+        0
+       ],
+       "size": [
+        5,
+        18,
+        0
+       ],
+       "uv": [
+        21,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1,
+     "phase": 2
     },
     {
      "bone": "body",
@@ -259,12 +655,12 @@
      "boxes": [
       {
        "origin": [
-        -15,
+        -5,
         -4,
         0
        ],
        "size": [
-        15,
+        5,
         18,
         0
        ],
@@ -276,15 +672,102 @@
        "mirror": true
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -6.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -5,
+        -4,
+        0
+       ],
+       "size": [
+        5,
+        18,
+        0
+       ],
+       "uv": [
+        10.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 3,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -11.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -5,
+        -4,
+        0
+       ],
+       "size": [
+        5,
+        18,
+        0
+       ],
+       "uv": [
+        21,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 4,
+     "phase": 2
     }
-   ]
+   ],
+   "wing": {
+    "rest": 14,
+    "spread": 10,
+    "idle": 9,
+    "beat": 30,
+    "tempo": 1.9,
+    "lag": 0.25,
+    "curl": 0.5,
+    "lift": 0.15,
+    "shape": 2,
+    "shiver": 0,
+    "tuck": 34
+   }
   },
   {
    "id": "phoenix",
    "slot": "wings",
    "texture": [
     64,
-    64
+    128
    ],
    "density": 2,
    "glow": false,
@@ -311,7 +794,7 @@
         0
        ],
        "size": [
-        16,
+        6,
         20,
         0
        ],
@@ -323,6 +806,80 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      7.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -5,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        12.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      12.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -5,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        0,
+        20.5
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1,
+     "phase": 2
     },
     {
      "bone": "body",
@@ -341,12 +898,12 @@
      "boxes": [
       {
        "origin": [
-        -16,
+        -6,
         -5,
         0
        ],
        "size": [
-        16,
+        6,
         20,
         0
        ],
@@ -358,15 +915,102 @@
        "mirror": true
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -7.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -5,
+        -5,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        12.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 3,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -12.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -5,
+        -5,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        0,
+        20.5
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 4,
+     "phase": 2
     }
-   ]
+   ],
+   "wing": {
+    "rest": 22,
+    "spread": 6,
+    "idle": 6,
+    "beat": 30,
+    "tempo": 1.25,
+    "lag": 0.68,
+    "curl": 1.4,
+    "lift": 0.6,
+    "shape": 0,
+    "shiver": 2.2,
+    "tuck": 26
+   }
   },
   {
    "id": "icewings",
    "slot": "wings",
    "texture": [
     64,
-    64
+    128
    ],
    "density": 2,
    "glow": false,
@@ -393,7 +1037,7 @@
         0
        ],
        "size": [
-        16,
+        6,
         20,
         0
        ],
@@ -405,6 +1049,80 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      7.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        12.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      12.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        0,
+        20.5
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1,
+     "phase": 2
     },
     {
      "bone": "body",
@@ -423,12 +1141,12 @@
      "boxes": [
       {
        "origin": [
-        -16,
+        -6,
         -6,
         0
        ],
        "size": [
-        16,
+        6,
         20,
         0
        ],
@@ -440,8 +1158,95 @@
        "mirror": true
       }
      ]
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -7.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -5,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        12.5,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 3,
+     "phase": 1
+    },
+    {
+     "bone": "body",
+     "pivot": [
+      -12.0,
+      2.5,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "foldR",
+     "boxes": [
+      {
+       "origin": [
+        -5,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        20,
+        0
+       ],
+       "uv": [
+        0,
+        20.5
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 4,
+     "phase": 2
     }
-   ]
+   ],
+   "wing": {
+    "rest": 28,
+    "spread": 12,
+    "idle": 3.5,
+    "beat": 20,
+    "tempo": 0.9,
+    "lag": 0.3,
+    "curl": 0.6,
+    "lift": 0.35,
+    "shape": 0,
+    "shiver": 0.8,
+    "tuck": 22
+   }
   },
   {
    "id": "halo",
@@ -480,13 +1285,14 @@
         2
        ],
        "uv": [
-        0,
+        22,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -515,13 +1321,14 @@
         2
        ],
        "uv": [
-        0,
+        37,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -551,12 +1358,13 @@
        ],
        "uv": [
         0,
-        17
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -586,12 +1394,13 @@
        ],
        "uv": [
         0,
-        17
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -621,12 +1430,13 @@
        ],
        "uv": [
         0,
-        17
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -655,13 +1465,14 @@
         2
        ],
        "uv": [
-        0,
+        37,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -690,13 +1501,14 @@
         2
        ],
        "uv": [
-        0,
+        22,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -725,13 +1537,14 @@
         2
        ],
        "uv": [
-        0,
+        37,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -761,12 +1574,13 @@
        ],
        "uv": [
         0,
-        17
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -796,12 +1610,13 @@
        ],
        "uv": [
         0,
-        17
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -831,12 +1646,13 @@
        ],
        "uv": [
         0,
-        17
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -865,13 +1681,14 @@
         2
        ],
        "uv": [
-        0,
+        37,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.8
     },
     {
      "bone": "head",
@@ -886,7 +1703,7 @@
       0
      ],
      "scale": 0.8,
-     "anim": "bob",
+     "anim": "glow",
      "boxes": [
       {
        "origin": [
@@ -907,6 +1724,171 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.8,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        11,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0.0,
+     "rate": 1.0
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.3,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        11,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 2.0944,
+     "rate": 1.0
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.8,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        11,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 4.1888,
+     "rate": 1.0
     }
    ]
   },
@@ -947,13 +1929,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -982,13 +1965,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1017,13 +2001,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1052,13 +2037,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1087,13 +2073,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1122,13 +2109,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1157,13 +2145,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1192,13 +2181,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1227,13 +2217,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1262,13 +2253,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1297,13 +2289,14 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1332,13 +2325,230 @@
         2
        ],
        "uv": [
-        0,
+        27,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.55
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.5,
+      0
+     ],
+     "rot": [
+      0,
+      20,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "bob",
+     "boxes": [
+      {
+       "origin": [
+        -0.5,
+        1,
+        7.9
+       ],
+       "size": [
+        1,
+        3,
+        1
+       ],
+       "uv": [
+        42,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "rate": 0.55
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.5,
+      0
+     ],
+     "rot": [
+      0,
+      80,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "bob",
+     "boxes": [
+      {
+       "origin": [
+        -0.5,
+        1,
+        7.9
+       ],
+       "size": [
+        1,
+        2,
+        1
+       ],
+       "uv": [
+        47,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "rate": 0.55
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.5,
+      0
+     ],
+     "rot": [
+      0,
+      140,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "bob",
+     "boxes": [
+      {
+       "origin": [
+        -0.5,
+        1,
+        7.9
+       ],
+       "size": [
+        1,
+        4,
+        1
+       ],
+       "uv": [
+        11,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "rate": 0.55
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.5,
+      0
+     ],
+     "rot": [
+      0,
+      200,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "bob",
+     "boxes": [
+      {
+       "origin": [
+        -0.5,
+        1,
+        7.9
+       ],
+       "size": [
+        1,
+        2,
+        1
+       ],
+       "uv": [
+        47,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "rate": 0.55
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.5,
+      0
+     ],
+     "rot": [
+      0,
+      260,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "bob",
+     "boxes": [
+      {
+       "origin": [
+        -0.5,
+        1,
+        7.9
+       ],
+       "size": [
+        1,
+        3,
+        1
+       ],
+       "uv": [
+        42,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "rate": 0.55
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.5,
+      0
+     ],
+     "rot": [
+      0,
+      320,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "bob",
+     "boxes": [
+      {
+       "origin": [
+        -0.5,
+        1,
+        7.9
+       ],
+       "size": [
+        1,
+        2,
+        1
+       ],
+       "uv": [
+        47,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "rate": 0.55
     },
     {
      "bone": "head",
@@ -1353,7 +2563,7 @@
       0
      ],
      "scale": 0.8,
-     "anim": "bob",
+     "anim": "glow",
      "boxes": [
       {
        "origin": [
@@ -1374,6 +2584,171 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.8,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        16,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0.0,
+     "rate": 0.6
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.3,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        16,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 2.0944,
+     "rate": 0.6
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.8,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        16,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 4.1888,
+     "rate": 0.6
     }
    ]
   },
@@ -1414,13 +2789,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1449,13 +2825,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1484,13 +2861,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1519,13 +2897,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1554,13 +2933,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1589,13 +2969,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1624,13 +3005,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1659,13 +3041,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1694,13 +3077,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1729,13 +3113,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1764,13 +3149,14 @@
         2
        ],
        "uv": [
-        0,
+        44,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.15
     },
     {
      "bone": "head",
@@ -1799,13 +3185,344 @@
         2
        ],
        "uv": [
+        44,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "rate": 1.15
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      2.1,
+      -13.0,
+      3.6373
+     ],
+     "rot": [
+      0,
+      30,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "flicker",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        6,
+        0
+       ],
+       "uv": [
+        22,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -6,
+        -2.5
+       ],
+       "size": [
+        0,
+        6,
+        5
+       ],
+       "uv": [
         0,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "parent": 0,
+     "phase": 0.0
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      4.2,
+      -13.0,
+      0.0
+     ],
+     "rot": [
+      0,
+      90,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "flicker",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        6,
+        0
+       ],
+       "uv": [
+        22,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -6,
+        -2.5
+       ],
+       "size": [
+        0,
+        6,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 1.7
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      2.1,
+      -13.0,
+      -3.6373
+     ],
+     "rot": [
+      0,
+      150,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "flicker",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        6,
+        0
+       ],
+       "uv": [
+        22,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -6,
+        -2.5
+       ],
+       "size": [
+        0,
+        6,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 3.4
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      -2.1,
+      -13.0,
+      -3.6373
+     ],
+     "rot": [
+      0,
+      210,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "flicker",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        6,
+        0
+       ],
+       "uv": [
+        22,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -6,
+        -2.5
+       ],
+       "size": [
+        0,
+        6,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 5.1
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      -4.2,
+      -13.0,
+      -0.0
+     ],
+     "rot": [
+      0,
+      270,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "flicker",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        6,
+        0
+       ],
+       "uv": [
+        22,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -6,
+        -2.5
+       ],
+       "size": [
+        0,
+        6,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 6.8
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      -2.1,
+      -13.0,
+      3.6373
+     ],
+     "rot": [
+      0,
+      330,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "flicker",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -6,
+        0
+       ],
+       "size": [
+        5,
+        6,
+        0
+       ],
+       "uv": [
+        22,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -6,
+        -2.5
+       ],
+       "size": [
+        0,
+        6,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 8.5
     },
     {
      "bone": "head",
@@ -1820,7 +3537,7 @@
       0
      ],
      "scale": 0.8,
-     "anim": "bob",
+     "anim": "glow",
      "boxes": [
       {
        "origin": [
@@ -1841,6 +3558,116 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.8,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        33,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        11,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0.0,
+     "rate": 1.6
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.3,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        33,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        11,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 3.1416,
+     "rate": 1.6
     }
    ]
   },
@@ -1849,7 +3676,7 @@
    "slot": "halo",
    "texture": [
     64,
-    32
+    64
    ],
    "density": 1,
    "glow": true,
@@ -1881,13 +3708,14 @@
         2
        ],
        "uv": [
-        0,
+        22,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -1916,13 +3744,14 @@
         2
        ],
        "uv": [
-        15,
+        37,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -1951,13 +3780,14 @@
         2
        ],
        "uv": [
-        30,
-        17
+        0,
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -1986,13 +3816,14 @@
         2
        ],
        "uv": [
-        45,
-        17
+        15,
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -2021,13 +3852,14 @@
         2
        ],
        "uv": [
-        0,
-        22
+        30,
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -2056,13 +3888,14 @@
         2
        ],
        "uv": [
-        15,
-        22
+        45,
+        28
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -2091,13 +3924,14 @@
         2
        ],
        "uv": [
-        30,
-        22
+        0,
+        33
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -2126,13 +3960,14 @@
         2
        ],
        "uv": [
-        45,
-        22
+        15,
+        33
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -2161,13 +3996,14 @@
         2
        ],
        "uv": [
-        0,
-        27
+        30,
+        33
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -2196,13 +4032,14 @@
         2
        ],
        "uv": [
-        15,
-        27
+        45,
+        33
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -2231,13 +4068,14 @@
         2
        ],
        "uv": [
-        30,
-        27
+        0,
+        38
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -2266,13 +4104,14 @@
         2
        ],
        "uv": [
-        45,
-        27
+        15,
+        38
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 1.7
     },
     {
      "bone": "head",
@@ -2287,7 +4126,7 @@
       0
      ],
      "scale": 0.8,
-     "anim": "bob",
+     "anim": "glow",
      "boxes": [
       {
        "origin": [
@@ -2308,6 +4147,116 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.8,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        11,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0.0,
+     "rate": -1.3
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.3,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        11,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 3.1416,
+     "rate": -1.3
     }
    ]
   },
@@ -2348,13 +4297,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2383,13 +4333,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2418,13 +4369,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2453,13 +4405,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2488,13 +4441,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2523,13 +4477,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2558,13 +4513,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2593,13 +4549,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2628,13 +4585,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2663,13 +4621,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2698,13 +4657,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2733,13 +4693,14 @@
         2
        ],
        "uv": [
-        9,
+        31,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2750,7 +4711,7 @@
      ],
      "rot": [
       0,
-      15.0,
+      15,
       0
      ],
      "scale": 0.5,
@@ -2768,13 +4729,14 @@
         2
        ],
        "uv": [
-        0,
+        11,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2785,7 +4747,7 @@
      ],
      "rot": [
       0,
-      75.0,
+      75,
       0
      ],
      "scale": 0.5,
@@ -2803,13 +4765,14 @@
         2
        ],
        "uv": [
-        0,
+        11,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2820,7 +4783,7 @@
      ],
      "rot": [
       0,
-      135.0,
+      135,
       0
      ],
      "scale": 0.5,
@@ -2838,13 +4801,14 @@
         2
        ],
        "uv": [
-        0,
+        11,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2855,7 +4819,7 @@
      ],
      "rot": [
       0,
-      195.0,
+      195,
       0
      ],
      "scale": 0.5,
@@ -2873,13 +4837,14 @@
         2
        ],
        "uv": [
-        0,
+        11,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2890,7 +4855,7 @@
      ],
      "rot": [
       0,
-      255.0,
+      255,
       0
      ],
      "scale": 0.5,
@@ -2908,13 +4873,14 @@
         2
        ],
        "uv": [
-        0,
+        11,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2925,7 +4891,7 @@
      ],
      "rot": [
       0,
-      315.0,
+      315,
       0
      ],
      "scale": 0.5,
@@ -2943,13 +4909,14 @@
         2
        ],
        "uv": [
-        0,
+        11,
         17
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": -0.7
     },
     {
      "bone": "head",
@@ -2964,7 +4931,7 @@
       0
      ],
      "scale": 0.8,
-     "anim": "bob",
+     "anim": "glow",
      "boxes": [
       {
        "origin": [
@@ -2985,6 +4952,171 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.8,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        20,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0.0,
+     "rate": 0.9
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.3,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        20,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 2.0944,
+     "rate": 0.9
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.8,
+      5.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        20,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        0,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 4.1888,
+     "rate": 0.9
     }
    ]
   },
@@ -3043,25 +5175,7 @@
         1
        ],
        "uv": [
-        33,
-        0
-       ],
-       "inflate": 0.12,
-       "mirror": false
-      },
-      {
-       "origin": [
-        -0.5,
-        -13.6,
-        -4.6
-       ],
-       "size": [
-        1,
-        3,
-        1
-       ],
-       "uv": [
-        33,
+        60,
         0
        ],
        "inflate": 0.12,
@@ -3079,25 +5193,7 @@
         1
        ],
        "uv": [
-        33,
-        0
-       ],
-       "inflate": 0.12,
-       "mirror": false
-      },
-      {
-       "origin": [
-        3.6,
-        -13.6,
-        -0.5
-       ],
-       "size": [
-        1,
-        3,
-        1
-       ],
-       "uv": [
-        33,
+        60,
         0
        ],
        "inflate": 0.12,
@@ -3115,7 +5211,25 @@
         1
        ],
        "uv": [
-        33,
+        60,
+        0
+       ],
+       "inflate": 0.12,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -4.6,
+        -13.6,
+        3.6
+       ],
+       "size": [
+        1,
+        3,
+        1
+       ],
+       "uv": [
+        60,
         0
        ],
        "inflate": 0.12,
@@ -3124,16 +5238,16 @@
       {
        "origin": [
         -0.5,
-        -13.6,
-        3.6
+        -14.7,
+        -4.6
        ],
        "size": [
         1,
-        3,
+        4,
         1
        ],
        "uv": [
-        33,
+        44,
         0
        ],
        "inflate": 0.12,
@@ -3141,41 +5255,299 @@
       },
       {
        "origin": [
-        -4.6,
-        -13.6,
-        3.6
-       ],
-       "size": [
-        1,
-        3,
-        1
-       ],
-       "uv": [
-        33,
-        0
-       ],
-       "inflate": 0.12,
-       "mirror": false
-      },
-      {
-       "origin": [
-        -4.6,
-        -13.6,
+        3.6,
+        -14.7,
         -0.5
        ],
        "size": [
         1,
-        3,
+        4,
         1
        ],
        "uv": [
-        33,
+        44,
         0
        ],
        "inflate": 0.12,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -0.5,
+        -14.7,
+        3.6
+       ],
+       "size": [
+        1,
+        4,
+        1
+       ],
+       "uv": [
+        44,
+        0
+       ],
+       "inflate": 0.12,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -4.6,
+        -14.7,
+        -0.5
+       ],
+       "size": [
+        1,
+        4,
+        1
+       ],
+       "uv": [
+        44,
+        0
+       ],
+       "inflate": 0.12,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -1,
+        -10,
+        -5.0
+       ],
+       "size": [
+        2,
+        2,
+        1
+       ],
+       "uv": [
+        7,
+        12
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -1,
+        -10,
+        4.0
+       ],
+       "size": [
+        2,
+        2,
+        1
+       ],
+       "uv": [
+        14,
+        12
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        4.0,
+        -10,
+        -1
+       ],
+       "size": [
+        1,
+        2,
+        2
+       ],
+       "uv": [
+        0,
+        12
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -5.0,
+        -10,
+        -1
+       ],
+       "size": [
+        1,
+        2,
+        2
+       ],
+       "uv": [
+        0,
+        12
+       ],
+       "inflate": 0.0,
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0.4,
+      -9.4,
+      -5.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "glint",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        49,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        33,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0.0,
+     "rate": 1.0,
+     "glow": true
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      -4.1,
+      -14.9,
+      -4.3
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "glint",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        49,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        33,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 2.4,
+     "rate": 1.5,
+     "glow": true
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      4.3,
+      -13.9,
+      -4.3
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "glint",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        49,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        33,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 4.4,
+     "rate": 1.9,
+     "glow": true
     }
    ]
   },
@@ -3184,7 +5556,7 @@
    "slot": "hat",
    "texture": [
     64,
-    32
+    64
    ],
    "density": 1,
    "glow": false,
@@ -3252,13 +5624,87 @@
         7
        ],
        "uv": [
-        29,
-        14
+        0,
+        28
        ],
        "inflate": 0.12,
        "mirror": false
+      },
+      {
+       "origin": [
+        -1,
+        -11.6,
+        -4.0
+       ],
+       "size": [
+        2,
+        2,
+        1
+       ],
+       "uv": [
+        40,
+        28
+       ],
+       "inflate": 0.0,
+       "mirror": false
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0.5,
+      -11.1,
+      -4.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "glint",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        29,
+        28
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        29,
+        14
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 1.0,
+     "rate": 1.6,
+     "glow": true
     }
    ]
   },
@@ -3325,9 +5771,9 @@
       },
       {
        "origin": [
-        -3,
+        -2.5,
         -15,
-        -2.5
+        -3
        ],
        "size": [
         6,
@@ -3343,9 +5789,9 @@
       },
       {
        "origin": [
-        -2,
-        -16,
-        -0.5
+        0,
+        -16.5,
+        -2
        ],
        "size": [
         4,
@@ -3358,12 +5804,29 @@
        ],
        "inflate": 0.0,
        "mirror": false
-      },
+      }
+     ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      3.5,
+      -15.5,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "dangle",
+     "boxes": [
       {
        "origin": [
-        -1.5,
-        -15.5,
-        3
+        0.0,
+        -0.5,
+        -1.5
        ],
        "size": [
         3,
@@ -3379,9 +5842,45 @@
       },
       {
        "origin": [
+        2.0,
+        1.5,
+        -1
+       ],
+       "size": [
+        2,
+        3,
+        2
+       ],
+       "uv": [
+        43,
+        24
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "rate": 0.55
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      6.5,
+      -11.2,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "dangle",
+     "boxes": [
+      {
+       "origin": [
         -1.5,
-        -14.5,
-        5
+        -0.3,
+        -1.5
        ],
        "size": [
         3,
@@ -3395,7 +5894,10 @@
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "parent": 1,
+     "phase": 1.3,
+     "rate": 0.9
     }
    ]
   },
@@ -3472,8 +5974,8 @@
         6
        ],
        "uv": [
-        33,
-        15
+        0,
+        27
        ],
        "inflate": 0.0,
        "mirror": false
@@ -3490,7 +5992,7 @@
         4
        ],
        "uv": [
-        0,
+        25,
         27
        ],
        "inflate": 0.0,
@@ -3499,8 +6001,43 @@
       {
        "origin": [
         -1,
-        -18.3,
-        1.2
+        -11.6,
+        -4.5
+       ],
+       "size": [
+        2,
+        2,
+        1
+       ],
+       "uv": [
+        0,
+        36
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -16.6,
+      1.6
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "dangle",
+     "boxes": [
+      {
+       "origin": [
+        -1,
+        -1.7,
+        -0.4
        ],
        "size": [
         2,
@@ -3508,13 +6045,164 @@
         2
        ],
        "uv": [
-        17,
+        53,
         27
        ],
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.4
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -17.6,
+      3.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "dangle",
+     "boxes": [
+      {
+       "origin": [
+        -0.5,
+        -1.0,
+        -0.2
+       ],
+       "size": [
+        1,
+        1,
+        2
+       ],
+       "uv": [
+        7,
+        36
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1,
+     "phase": 2.0,
+     "rate": 0.6
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0.3,
+      -19.4,
+      5.4
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "glint",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        42,
+        27
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        33,
+        15
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0.6,
+     "rate": 1.2,
+     "glow": true
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      -3.2,
+      -13.4,
+      -4.3
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "glint",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        0
+       ],
+       "size": [
+        5,
+        5,
+        0
+       ],
+       "uv": [
+        42,
+        27
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -2.5,
+        -2.5
+       ],
+       "size": [
+        0,
+        5,
+        5
+       ],
+       "uv": [
+        33,
+        15
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 3.6,
+     "rate": 2.1,
+     "glow": true
     }
    ]
   },
@@ -3591,8 +6279,8 @@
         6
        ],
        "uv": [
-        33,
-        12
+        0,
+        23
        ],
        "inflate": 0.0,
        "mirror": false
@@ -3609,7 +6297,25 @@
         1
        ],
        "uv": [
-        58,
+        25,
+        23
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -0.5,
+        -12.8,
+        -3.5
+       ],
+       "size": [
+        1,
+        1,
+        7
+       ],
+       "uv": [
+        33,
         12
        ],
        "inflate": 0.0,
@@ -3627,7 +6333,7 @@
         2
        ],
        "uv": [
-        0,
+        30,
         23
        ],
        "inflate": 0.0,
@@ -3645,7 +6351,7 @@
         1
        ],
        "uv": [
-        9,
+        39,
         23
        ],
        "inflate": 0.0,
@@ -3663,7 +6369,7 @@
         1
        ],
        "uv": [
-        14,
+        44,
         23
        ],
        "inflate": 0.0,
@@ -3681,7 +6387,7 @@
         2
        ],
        "uv": [
-        0,
+        30,
         23
        ],
        "inflate": 0.0,
@@ -3699,7 +6405,7 @@
         1
        ],
        "uv": [
-        9,
+        39,
         23
        ],
        "inflate": 0.0,
@@ -3717,7 +6423,7 @@
         1
        ],
        "uv": [
-        14,
+        44,
         23
        ],
        "inflate": 0.0,
@@ -3764,7 +6470,7 @@
         1
        ],
        "uv": [
-        18,
+        40,
         0
        ],
        "inflate": 0.0,
@@ -3782,7 +6488,7 @@
         1
        ],
        "uv": [
-        13,
+        35,
         0
        ],
        "inflate": 0.0,
@@ -3818,7 +6524,7 @@
         1
        ],
        "uv": [
-        13,
+        35,
         0
        ],
        "inflate": 0.0,
@@ -3841,8 +6547,98 @@
        ],
        "inflate": 0.0,
        "mirror": true
+      },
+      {
+       "origin": [
+        5,
+        -3.4,
+        -6
+       ],
+       "size": [
+        1,
+        1,
+        5
+       ],
+       "uv": [
+        22,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        2.6,
+        -3.4,
+        -6.2
+       ],
+       "size": [
+        3,
+        1,
+        1
+       ],
+       "uv": [
+        0,
+        9
+       ],
+       "inflate": 0.0,
+       "mirror": false
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "pulse",
+     "boxes": [
+      {
+       "origin": [
+        6.46,
+        -6.4,
+        -2
+       ],
+       "size": [
+        0,
+        4,
+        4
+       ],
+       "uv": [
+        13,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -6.46,
+        -6.4,
+        -2
+       ],
+       "size": [
+        0,
+        4,
+        4
+       ],
+       "uv": [
+        13,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "glow": true
     }
    ]
   },
@@ -3859,9 +6655,9 @@
     {
      "bone": "head",
      "pivot": [
-      0,
-      0,
-      0
+      2.8,
+      -8.7,
+      -0.5
      ],
      "rot": [
       0,
@@ -3869,18 +6665,18 @@
       0
      ],
      "scale": 1,
-     "anim": "",
+     "anim": "twitch",
      "boxes": [
       {
        "origin": [
-        1,
-        -10.6,
-        -1.5
+        -2.0,
+        -1.9,
+        -1.0
        ],
        "size": [
-        3,
+        4,
         2,
-        1
+        2
        ],
        "uv": [
         0,
@@ -3891,50 +6687,86 @@
       },
       {
        "origin": [
-        1.5,
-        -11.6,
-        -1.5
-       ],
-       "size": [
-        2,
-        1,
-        1
-       ],
-       "uv": [
-        9,
-        0
-       ],
-       "inflate": 0.0,
-       "mirror": false
-      },
-      {
-       "origin": [
-        2,
-        -12.6,
-        -1.5
-       ],
-       "size": [
-        1,
-        1,
-        1
-       ],
-       "uv": [
-        16,
-        0
-       ],
-       "inflate": 0.0,
-       "mirror": false
-      },
-      {
-       "origin": [
-        -4,
-        -10.6,
-        -1.5
+        -1.5,
+        -2.9,
+        -1.0
        ],
        "size": [
         3,
+        1,
+        2
+       ],
+       "uv": [
+        13,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -1.0,
+        -3.9,
+        -0.5
+       ],
+       "size": [
         2,
+        1,
         1
+       ],
+       "uv": [
+        24,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -0.5,
+        -4.8,
+        -0.5
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ],
+       "uv": [
+        31,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      -2.8,
+      -8.7,
+      -0.5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "twitch",
+     "boxes": [
+      {
+       "origin": [
+        -2.0,
+        -1.9,
+        -1.0
+       ],
+       "size": [
+        4,
+        2,
+        2
        ],
        "uv": [
         0,
@@ -3945,17 +6777,17 @@
       },
       {
        "origin": [
-        -3.5,
-        -11.6,
-        -1.5
+        -1.5,
+        -2.9,
+        -1.0
        ],
        "size": [
-        2,
+        3,
         1,
-        1
+        2
        ],
        "uv": [
-        9,
+        13,
         0
        ],
        "inflate": 0.0,
@@ -3963,9 +6795,27 @@
       },
       {
        "origin": [
-        -3,
-        -12.6,
-        -1.5
+        -1.0,
+        -3.9,
+        -0.5
+       ],
+       "size": [
+        2,
+        1,
+        1
+       ],
+       "uv": [
+        24,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      },
+      {
+       "origin": [
+        -0.5,
+        -4.8,
+        -0.5
        ],
        "size": [
         1,
@@ -3973,13 +6823,14 @@
         1
        ],
        "uv": [
-        16,
+        31,
         0
        ],
        "inflate": 0.0,
        "mirror": true
       }
-     ]
+     ],
+     "phase": 1
     }
    ]
   },
@@ -4038,7 +6889,7 @@
         1
        ],
        "uv": [
-        9,
+        18,
         0
        ],
        "inflate": 0.0,
@@ -4056,7 +6907,7 @@
         1
        ],
        "uv": [
-        14,
+        23,
         0
        ],
        "inflate": 0.0,
@@ -4092,7 +6943,7 @@
         1
        ],
        "uv": [
-        9,
+        18,
         0
        ],
        "inflate": 0.0,
@@ -4110,13 +6961,87 @@
         1
        ],
        "uv": [
-        14,
+        23,
         0
        ],
        "inflate": 0.0,
        "mirror": true
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      4.1,
+      -13.0,
+      -1.0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "flicker",
+     "boxes": [
+      {
+       "origin": [
+        -1,
+        -1.2,
+        -1
+       ],
+       "size": [
+        2,
+        2,
+        2
+       ],
+       "uv": [
+        9,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0.0,
+     "glow": true
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      -4.1,
+      -13.0,
+      -1.0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "flicker",
+     "boxes": [
+      {
+       "origin": [
+        -1,
+        -1.2,
+        -1
+       ],
+       "size": [
+        2,
+        2,
+        2
+       ],
+       "uv": [
+        9,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 2.6,
+     "glow": true
     }
    ]
   },
@@ -4198,11 +7123,28 @@
        ],
        "inflate": 0.0,
        "mirror": false
-      },
+      }
+     ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      1,
+      -15,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 1,
+     "anim": "dangle",
+     "boxes": [
       {
        "origin": [
-        -0.5,
-        -17,
+        -1.5,
+        -2,
         -1.5
        ],
        "size": [
@@ -4217,7 +7159,8 @@
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "rate": 0.5
     }
    ]
   },
@@ -4281,6 +7224,24 @@
        ],
        "inflate": 0.0,
        "mirror": false
+      },
+      {
+       "origin": [
+        -1,
+        -11.6,
+        -1
+       ],
+       "size": [
+        2,
+        1,
+        2
+       ],
+       "uv": [
+        0,
+        12
+       ],
+       "inflate": 0.0,
+       "mirror": false
       }
      ]
     }
@@ -4341,7 +7302,7 @@
         1
        ],
        "uv": [
-        33,
+        47,
         0
        ],
        "inflate": 0.22,
@@ -4359,7 +7320,7 @@
         1
        ],
        "uv": [
-        38,
+        52,
         0
        ],
        "inflate": 0.22,
@@ -4377,7 +7338,7 @@
         1
        ],
        "uv": [
-        43,
+        57,
         0
        ],
        "inflate": 0.22,
@@ -4395,7 +7356,7 @@
         1
        ],
        "uv": [
-        33,
+        47,
         0
        ],
        "inflate": 0.22,
@@ -4413,7 +7374,7 @@
         1
        ],
        "uv": [
-        38,
+        52,
         0
        ],
        "inflate": 0.22,
@@ -4431,7 +7392,7 @@
         1
        ],
        "uv": [
-        43,
+        57,
         0
        ],
        "inflate": 0.22,
@@ -4449,7 +7410,7 @@
         1
        ],
        "uv": [
-        33,
+        47,
         0
        ],
        "inflate": 0.22,
@@ -4467,13 +7428,125 @@
         1
        ],
        "uv": [
-        38,
+        52,
         0
        ],
        "inflate": 0.22,
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -11.6,
+      5.8
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -1.5,
+        -1.5,
+        0
+       ],
+       "size": [
+        3,
+        3,
+        0
+       ],
+       "uv": [
+        40,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -1.5,
+        -1.5
+       ],
+       "size": [
+        0,
+        3,
+        3
+       ],
+       "uv": [
+        33,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 0.0,
+     "rate": 0.7,
+     "glow": true
+    },
+    {
+     "bone": "head",
+     "pivot": [
+      0,
+      -12.1,
+      5.8
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "orbit",
+     "boxes": [
+      {
+       "origin": [
+        -1.5,
+        -1.5,
+        0
+       ],
+       "size": [
+        3,
+        3,
+        0
+       ],
+       "uv": [
+        40,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        0,
+        -1.5,
+        -1.5
+       ],
+       "size": [
+        0,
+        3,
+        3
+       ],
+       "uv": [
+        33,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "phase": 3.1416,
+     "rate": 0.7,
+     "glow": true
     }
    ]
   },
@@ -4516,6 +7589,24 @@
        "uv": [
         0,
         0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -3.5,
+        -3.5,
+        -2
+       ],
+       "size": [
+        7,
+        4,
+        3
+       ],
+       "uv": [
+        38,
+        15
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4567,44 +7658,8 @@
         2
        ],
        "uv": [
-        43,
-        15
-       ],
-       "inflate": 0.0,
-       "mirror": false
-      },
-      {
-       "origin": [
-        -4,
-        -8.5,
-        -3.5
-       ],
-       "size": [
-        2,
-        3,
-        1
-       ],
-       "uv": [
-        56,
-        15
-       ],
-       "inflate": 0.0,
-       "mirror": false
-      },
-      {
-       "origin": [
-        2,
-        -8.5,
-        -3.5
-       ],
-       "size": [
-        2,
-        3,
-        1
-       ],
-       "uv": [
-        56,
-        15
+        20,
+        25
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4636,28 +7691,10 @@
        "size": [
         4,
         4,
-        6
+        5
        ],
        "uv": [
         0,
-        15
-       ],
-       "inflate": 0.0,
-       "mirror": false
-      },
-      {
-       "origin": [
-        -2,
-        -2,
-        6
-       ],
-       "size": [
-        4,
-        4,
-        2
-       ],
-       "uv": [
-        21,
         15
        ],
        "inflate": 0.0,
@@ -4693,8 +7730,8 @@
         2
        ],
        "uv": [
-        34,
-        15
+        0,
+        25
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4729,8 +7766,8 @@
         2
        ],
        "uv": [
-        34,
-        15
+        0,
+        25
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4765,8 +7802,8 @@
         2
        ],
        "uv": [
-        34,
-        15
+        0,
+        25
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4801,14 +7838,232 @@
         2
        ],
        "uv": [
-        34,
-        15
+        0,
+        25
        ],
        "inflate": 0.0,
        "mirror": false
       }
      ],
      "parent": 0
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      -5.226,
+      5.3106
+     ],
+     "rot": [
+      22,
+      0,
+      0
+     ],
+     "scale": 0.6,
+     "anim": "tail",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        -2.5,
+        -0.5
+       ],
+       "size": [
+        5,
+        5,
+        4
+       ],
+       "uv": [
+        19,
+        15
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -1.5,
+        -1.5,
+        3.5
+       ],
+       "size": [
+        3,
+        3,
+        2
+       ],
+       "uv": [
+        9,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 2
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      1.8,
+      -8.1,
+      -4.5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.6,
+     "anim": "ear",
+     "boxes": [
+      {
+       "origin": [
+        -1,
+        -3,
+        -0.5
+       ],
+       "size": [
+        2,
+        3,
+        1
+       ],
+       "uv": [
+        33,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -0.5,
+        -4,
+        -0.5
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ],
+       "uv": [
+        40,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1,
+     "phase": 0
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      -1.8,
+      -8.1,
+      -4.5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.6,
+     "anim": "ear",
+     "boxes": [
+      {
+       "origin": [
+        -1,
+        -3,
+        -0.5
+       ],
+       "size": [
+        2,
+        3,
+        1
+       ],
+       "uv": [
+        33,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -0.5,
+        -4,
+        -0.5
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ],
+       "uv": [
+        40,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1,
+     "phase": 1
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      -4.8,
+      -2.7
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.6,
+     "anim": "blink",
+     "boxes": [
+      {
+       "origin": [
+        -3,
+        -3.5,
+        -5.6
+       ],
+       "size": [
+        2,
+        2,
+        0
+       ],
+       "uv": [
+        45,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        1,
+        -3.5,
+        -5.6
+       ],
+       "size": [
+        2,
+        2,
+        0
+       ],
+       "uv": [
+        45,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1
     }
    ],
    "move": "walk"
@@ -4850,7 +8105,7 @@
         7
        ],
        "uv": [
-        0,
+        38,
         0
        ],
        "inflate": 0.0,
@@ -4868,8 +8123,8 @@
         1
        ],
        "uv": [
-        0,
-        23
+        40,
+        27
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4886,8 +8141,8 @@
         1
        ],
        "uv": [
-        0,
-        23
+        40,
+        27
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4921,8 +8176,8 @@
         5
        ],
        "uv": [
-        27,
-        0
+        0,
+        16
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4939,8 +8194,8 @@
         3
        ],
        "uv": [
-        17,
-        14
+        40,
+        16
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4957,8 +8212,8 @@
         1
        ],
        "uv": [
-        47,
-        14
+        11,
+        27
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4975,8 +8230,8 @@
         1
        ],
        "uv": [
-        47,
-        14
+        11,
+        27
        ],
        "inflate": 0.0,
        "mirror": false
@@ -4996,23 +8251,23 @@
       0,
       0
      ],
-     "scale": 0.5,
+     "scale": 0.25,
      "anim": "beatL",
      "boxes": [
       {
        "origin": [
         0,
-        -6,
+        -13,
         0
        ],
        "size": [
-        7,
-        6,
+        9,
+        15,
         0
        ],
        "uv": [
-        32,
-        14
+        0,
+        0
        ],
        "inflate": 0.0,
        "mirror": false
@@ -5032,23 +8287,23 @@
       0,
       0
      ],
-     "scale": 0.5,
+     "scale": 0.25,
      "anim": "beatR",
      "boxes": [
       {
        "origin": [
-        -7,
-        -6,
+        -9,
+        -13,
         0
        ],
        "size": [
-        7,
-        6,
+        9,
+        15,
         0
        ],
        "uv": [
-        32,
-        14
+        0,
+        0
        ],
        "inflate": 0.0,
        "mirror": true
@@ -5083,26 +8338,8 @@
         5
        ],
        "uv": [
-        0,
-        14
-       ],
-       "inflate": 0.0,
-       "mirror": false
-      },
-      {
-       "origin": [
-        -1,
-        -1,
-        5
-       ],
-       "size": [
-        2,
-        2,
-        2
-       ],
-       "uv": [
-        0,
-        23
+        23,
+        16
        ],
        "inflate": 0.0,
        "mirror": false
@@ -5137,8 +8374,8 @@
         2
        ],
        "uv": [
-        52,
-        14
+        16,
+        27
        ],
        "inflate": 0.0,
        "mirror": false
@@ -5173,8 +8410,8 @@
         2
        ],
        "uv": [
-        52,
-        14
+        16,
+        27
        ],
        "inflate": 0.0,
        "mirror": false
@@ -5209,8 +8446,8 @@
         2
        ],
        "uv": [
-        52,
-        14
+        16,
+        27
        ],
        "inflate": 0.0,
        "mirror": false
@@ -5245,14 +8482,194 @@
         2
        ],
        "uv": [
-        52,
-        14
+        16,
+        27
        ],
        "inflate": 0.0,
        "mirror": false
       }
      ],
      "parent": 0
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      3.75,
+      -1.0,
+      0.0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.25,
+     "anim": "beatL",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -13,
+        0
+       ],
+       "size": [
+        9,
+        15,
+        0
+       ],
+       "uv": [
+        19,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 2
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      -3.75,
+      -1.0,
+      0.0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.25,
+     "anim": "beatR",
+     "boxes": [
+      {
+       "origin": [
+        -9,
+        -13,
+        0
+       ],
+       "size": [
+        9,
+        15,
+        0
+       ],
+       "uv": [
+        19,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 3
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      -0.2725,
+      4.3775
+     ],
+     "rot": [
+      30,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "tail",
+     "boxes": [
+      {
+       "origin": [
+        -1,
+        -1,
+        0
+       ],
+       "size": [
+        2,
+        2,
+        3
+       ],
+       "uv": [
+        0,
+        27
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -2,
+        -0.5,
+        2.5
+       ],
+       "size": [
+        4,
+        1,
+        3
+       ],
+       "uv": [
+        25,
+        27
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 4
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      -1.0,
+      -1.5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "blink",
+     "boxes": [
+      {
+       "origin": [
+        -2,
+        -4,
+        -4.1
+       ],
+       "size": [
+        1,
+        1,
+        0
+       ],
+       "uv": [
+        45,
+        27
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        1,
+        -4,
+        -4.1
+       ],
+       "size": [
+        1,
+        1,
+        0
+       ],
+       "uv": [
+        45,
+        27
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1
     }
    ],
    "move": "fly",
@@ -5291,7 +8708,7 @@
        ],
        "size": [
         8,
-        9,
+        8,
         8
        ],
        "uv": [
@@ -5303,32 +8720,49 @@
       },
       {
        "origin": [
+        -3,
         -6,
-        0,
-        -1
+        -3
        ],
        "size": [
-        2,
-        2,
-        2
+        6,
+        1,
+        6
        ],
        "uv": [
-        33,
-        0
+        0,
+        17
        ],
        "inflate": 0.0,
        "mirror": false
-      },
+      }
+     ]
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      1.5,
+      0.0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "wisp",
+     "boxes": [
       {
        "origin": [
-        4,
+        -3.5,
         0,
-        -1
+        -3.5
        ],
        "size": [
+        7,
         2,
-        2,
-        2
+        7
        ],
        "uv": [
         33,
@@ -5337,7 +8771,216 @@
        "inflate": 0.0,
        "mirror": false
       }
-     ]
+     ],
+     "parent": 0,
+     "phase": 0.0,
+     "rate": 0.6
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      2.5,
+      0.25
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "wisp",
+     "boxes": [
+      {
+       "origin": [
+        -2.5,
+        0,
+        -2.5
+       ],
+       "size": [
+        5,
+        2,
+        5
+       ],
+       "uv": [
+        25,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 1,
+     "phase": 1.1,
+     "rate": 0.9
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      3.5,
+      0.5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "wisp",
+     "boxes": [
+      {
+       "origin": [
+        -1.5,
+        0,
+        -1.5
+       ],
+       "size": [
+        3,
+        3,
+        3
+       ],
+       "uv": [
+        46,
+        17
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 2,
+     "phase": 2.2,
+     "rate": 1.2
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      2.0,
+      0.25,
+      -0.25
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "wisp",
+     "boxes": [
+      {
+       "origin": [
+        0,
+        -1,
+        -1
+       ],
+       "size": [
+        3,
+        2,
+        2
+       ],
+       "uv": [
+        0,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 0.7,
+     "rate": 0.8
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      -2.0,
+      0.25,
+      -0.25
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "wisp",
+     "boxes": [
+      {
+       "origin": [
+        -3,
+        -1,
+        -1
+       ],
+       "size": [
+        3,
+        2,
+        2
+       ],
+       "uv": [
+        0,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": true
+      }
+     ],
+     "parent": 0,
+     "phase": 3.9,
+     "rate": 0.8
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "blink",
+     "boxes": [
+      {
+       "origin": [
+        -3,
+        -2,
+        -4.1
+       ],
+       "size": [
+        2,
+        2,
+        0
+       ],
+       "uv": [
+        11,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        1,
+        -2,
+        -4.1
+       ],
+       "size": [
+        2,
+        2,
+        0
+       ],
+       "uv": [
+        11,
+        25
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0
     }
    ],
    "move": "fly",
@@ -5399,42 +9042,6 @@
        ],
        "uv": [
         55,
-        0
-       ],
-       "inflate": 0.0,
-       "mirror": false
-      },
-      {
-       "origin": [
-        -2,
-        -6,
-        -4
-       ],
-       "size": [
-        1,
-        3,
-        1
-       ],
-       "uv": [
-        29,
-        0
-       ],
-       "inflate": 0.0,
-       "mirror": false
-      },
-      {
-       "origin": [
-        1,
-        -6,
-        -4
-       ],
-       "size": [
-        1,
-        3,
-        1
-       ],
-       "uv": [
-        29,
         0
        ],
        "inflate": 0.0,
@@ -5541,7 +9148,7 @@
         4
        ],
        "uv": [
-        34,
+        29,
         0
        ],
        "inflate": 0.0,
@@ -5577,11 +9184,175 @@
         4
        ],
        "uv": [
-        34,
+        29,
         0
        ],
        "inflate": 0.0,
        "mirror": true
+      }
+     ],
+     "parent": 0
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.75,
+      -1.5,
+      -1.75
+     ],
+     "rot": [
+      18,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "ear",
+     "boxes": [
+      {
+       "origin": [
+        -0.5,
+        -3,
+        -0.5
+       ],
+       "size": [
+        1,
+        3,
+        1
+       ],
+       "uv": [
+        50,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -1,
+        -4,
+        -1
+       ],
+       "size": [
+        2,
+        1,
+        2
+       ],
+       "uv": [
+        5,
+        15
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 0
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      -0.75,
+      -1.5,
+      -1.75
+     ],
+     "rot": [
+      18,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "ear",
+     "boxes": [
+      {
+       "origin": [
+        -0.5,
+        -3,
+        -0.5
+       ],
+       "size": [
+        1,
+        3,
+        1
+       ],
+       "uv": [
+        50,
+        0
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        -1,
+        -4,
+        -1
+       ],
+       "size": [
+        2,
+        1,
+        2
+       ],
+       "uv": [
+        5,
+        15
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0,
+     "phase": 1
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "blink",
+     "boxes": [
+      {
+       "origin": [
+        -3,
+        -2,
+        -4.1
+       ],
+       "size": [
+        2,
+        2,
+        0
+       ],
+       "uv": [
+        14,
+        15
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        1,
+        -2,
+        -4.1
+       ],
+       "size": [
+        2,
+        2,
+        0
+       ],
+       "uv": [
+        14,
+        15
+       ],
+       "inflate": 0.0,
+       "mirror": false
       }
      ],
      "parent": 0
@@ -5688,6 +9459,60 @@
        "mirror": false
       }
      ]
+    },
+    {
+     "bone": "pet",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "scale": 0.5,
+     "anim": "blink",
+     "boxes": [
+      {
+       "origin": [
+        -3,
+        -3,
+        -3.1
+       ],
+       "size": [
+        2,
+        2,
+        0
+       ],
+       "uv": [
+        13,
+        13
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      },
+      {
+       "origin": [
+        1,
+        -3,
+        -3.1
+       ],
+       "size": [
+        2,
+        2,
+        0
+       ],
+       "uv": [
+        13,
+        13
+       ],
+       "inflate": 0.0,
+       "mirror": false
+      }
+     ],
+     "parent": 0
     }
    ],
    "move": "fly",

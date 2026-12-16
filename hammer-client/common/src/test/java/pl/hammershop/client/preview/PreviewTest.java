@@ -719,11 +719,13 @@ class PreviewTest {
                 }
             }
         }
-        // a flat wing is two faces (front and back), not six
+        // a wing is three flat pieces from the back outwards, each two faces (front and back), not six
         var angel = pl.hammershop.client.core.Cosmetics.item("angel");
-        assertEquals(2, angel.parts.size());
-        assertEquals(8, angel.parts.get(0).vertices());
-        assertEquals(pl.hammershop.client.core.Cosmetics.Bone.BODY, angel.parts.get(0).bone);
+        assertEquals(6, angel.parts.size());
+        for (var piece : angel.parts) {
+            assertEquals(8, piece.vertices());
+            assertEquals(pl.hammershop.client.core.Cosmetics.Bone.BODY, piece.bone);
+        }
         // the halos: a closed ring above the head that glows – golden, frost, fire, rainbow and the dark one (with spikes)
         String[] halos = {"halo", "halofrost", "halofire", "halorainbow", "halovoid"};
         var halo = pl.hammershop.client.core.Cosmetics.item("halo");
@@ -750,7 +752,7 @@ class PreviewTest {
             var hat = pl.hammershop.client.core.Cosmetics.item(id);
             assertEquals("hat", hat.slot);
             float lowest = -9;
-            for (var part : hat.parts) for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) lowest = Math.max(lowest, part.quads[i + 1]);
+            for (var part : hat.parts) for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) lowest = Math.max(lowest, part.py + part.quads[i + 1]);
             assertTrue(lowest <= 0, id + " stays on the head");
             for (String hid : halos) {
                 var h = pl.hammershop.client.core.Cosmetics.item(hid);
@@ -848,7 +850,8 @@ class PreviewTest {
         var guitar = run.apply("guitar", 0f);
         var notes = guitar.stream().filter(s -> s.type.equals("note")).toList();
         assertTrue(notes.size() >= 15, "notes from the guitar: " + notes.size());
-        assertTrue(guitar.stream().allMatch(s -> s.type.equals("note") || s.type.equals("dust")), "notes and sparkles");
+        assertTrue(guitar.stream().allMatch(s -> s.type.equals("note") || s.type.equals("dust") || s.type.equals("electric_spark")), "notes and sparkles");
+        assertEquals(8, guitar.stream().filter(s -> s.type.equals("electric_spark")).count(), "one ring of sparks off the windmill");
         assertTrue(notes.stream().allMatch(s -> s.vx >= 0 && s.vx <= 1), "a note's colour is 0–1");
         assertTrue(notes.stream().map(s -> s.vx).distinct().count() > 5, "the notes change colour");
         // facing +z (yaw 0): in front is +z, the player's right is -x
@@ -858,17 +861,20 @@ class PreviewTest {
         assertTrue(turned.stream().allMatch(s -> s.x < 100 - 0.4), "facing -x (yaw 90) the notes are at -x");
 
         var cheer = run.apply("cheer", 0f);
-        assertTrue(cheer.stream().filter(s -> s.type.equals("firework")).count() == 8, "one burst of sparks");
+        assertEquals(20, cheer.stream().filter(s -> s.type.equals("firework")).count(), "a burst of sparks at the top of each of the two jumps");
         var confetti = cheer.stream().filter(s -> s.type.equals("dust")).toList();
         assertTrue(confetti.size() > 60 && confetti.stream().map(Spawned::color).distinct().count() >= 5, "colourful confetti");
-        assertTrue(confetti.stream().allMatch(s -> s.y > 64 + 1.8), "over the head");
+        assertTrue(confetti.stream().allMatch(s -> s.y > 64 + 2.1), "over the head");
+        assertTrue(confetti.stream().allMatch(s -> Math.hypot(s.x - 100, s.z + 20) > 0.4), "round the player, not in front of the face");
 
         var boxing = run.apply("boxing", 0f);
-        assertTrue(boxing.stream().allMatch(s -> s.type.equals("crit")) && boxing.size() >= 5 * 6, "a hit at the end of each punch: " + boxing.size());
-        assertTrue(run.apply("clap", 0f).stream().filter(s -> s.type.equals("crit")).count() >= 4 * 5, "a flash at each clap");
+        assertTrue(boxing.stream().allMatch(s -> s.type.equals("crit")) && boxing.size() == 5 * 5, "a hit where each of the five punches lands: " + boxing.size());
+        assertEquals(4 * 7, run.apply("clap", 0f).stream().filter(s -> s.type.equals("crit")).count(), "a flash at each of the seven claps");
         assertTrue(run.apply("cry", 0f).stream().allMatch(s -> s.type.equals("falling_water")));
         assertTrue(run.apply("robot", 0f).stream().anyMatch(s -> s.type.equals("electric_spark")) && run.apply("robot", 0f).stream().anyMatch(s -> s.type.equals("dust")));
-        assertTrue(run.apply("think", 0f).stream().allMatch(s -> s.type.equals("enchant")));
+        var think = run.apply("think", 0f);
+        assertTrue(think.stream().filter(s -> s.type.equals("enchant")).count() > 10 && think.stream().anyMatch(s -> s.type.equals("firework")), "letters of thought, then the idea");
+        assertEquals(10, run.apply("kick", 0f).stream().filter(s -> s.type.equals("crit")).count(), "a hit at each of the two kicks");
         assertTrue(run.apply("chicken", 0f).stream().anyMatch(s -> s.type.equals("white_ash")));
         var dance = run.apply("dance", 0f);
         assertTrue(dance.stream().anyMatch(s -> s.type.equals("note")) && dance.stream().anyMatch(s -> s.type.equals("dust")));
@@ -882,33 +888,94 @@ class PreviewTest {
 
     @Test
     void wingsBeatFasterWhenFlying() {
-        var wing = pl.hammershop.client.core.Cosmetics.item("angel").parts.get(0);
-        var other = pl.hammershop.client.core.Cosmetics.item("angel").parts.get(1);
-        float[] a = new float[6];
-        float[] b = new float[6];
-        double idleMin = 9, idleMax = -9, flyMin = 9, flyMax = -9;
-        for (float t = 0; t < 120; t += 0.5f) {
-            pl.hammershop.client.core.Cosmetics.animate(wing, t, 0, a);
-            pl.hammershop.client.core.Cosmetics.animate(other, t, 0, b);
-            assertEquals(a[4], -b[4], 1e-6f, "the wings move as mirror images");
-            assertTrue(a[4] < 0, "folded backwards (+z) – the left wing turns the other way round the y axis");
-            idleMin = Math.min(idleMin, a[5]);
-            idleMax = Math.max(idleMax, a[5]);
-            pl.hammershop.client.core.Cosmetics.animate(wing, t, 1, a);
-            flyMin = Math.min(flyMin, a[5]);
-            flyMax = Math.max(flyMax, a[5]);
+        for (String id : new String[] {"angel", "dragon", "butterfly", "phoenix", "icewings"}) {
+            var item = pl.hammershop.client.core.Cosmetics.item(id);
+            var wing = item.parts.stream().filter(p -> p.anim == pl.hammershop.client.core.Cosmetics.Anim.FLAP_LEFT).findFirst().orElseThrow();
+            var other = item.parts.stream().filter(p -> p.anim == pl.hammershop.client.core.Cosmetics.Anim.FLAP_RIGHT).findFirst().orElseThrow();
+            float[] a = new float[pl.hammershop.client.core.Cosmetics.MOVE];
+            float[] b = new float[pl.hammershop.client.core.Cosmetics.MOVE];
+            var ground = new pl.hammershop.client.core.Cosmetics.Motion();
+            var air = new pl.hammershop.client.core.Cosmetics.Motion();
+            var sneaking = new pl.hammershop.client.core.Cosmetics.Motion();
+            double idleMin = 9, idleMax = -9, flyMin = 9, flyMax = -9, idleSum = 0, sneakSum = 0;
+            int n = 0;
+            for (float t = 0; t < 480; t += 0.5f) {
+                ground.advance(t, false, false, 0, 0, 64);
+                air.advance(t, true, false, 0, 0, 64);
+                sneaking.advance(t, false, true, 0, 0, 64);
+                pl.hammershop.client.core.Cosmetics.animate(item, wing, ground, a);
+                pl.hammershop.client.core.Cosmetics.animate(item, other, ground, b);
+                // (wings that shiver – fire, ice – tremble each by itself: that much they may differ)
+                assertEquals(a[4], -b[4], 1e-6f + 2 * (float) Math.toRadians(item.wing.shiver()), id + ": the wings move as mirror images");
+                assertEquals(a[5], -b[5], 1e-6f, id);
+                assertTrue(a[4] < 0, id + ": folded backwards (+z) – the left wing turns the other way round the y axis");
+                idleMin = Math.min(idleMin, a[4]);
+                idleMax = Math.max(idleMax, a[4]);
+                if (t > 60) {
+                    idleSum += a[4];
+                    pl.hammershop.client.core.Cosmetics.animate(item, wing, sneaking, b);
+                    sneakSum += b[4];
+                    n++;
+                }
+                pl.hammershop.client.core.Cosmetics.animate(item, wing, air, a);
+                flyMin = Math.min(flyMin, a[4]);
+                flyMax = Math.max(flyMax, a[4]);
+            }
+            assertTrue(flyMax - flyMin > 2.5 * (idleMax - idleMin), id + ": big beats while flying, gentle ones on the ground");
+            assertTrue(air.beat > 3 * ground.beat, id + ": and fast ones");
+            assertTrue(sneakSum / n < idleSum / n - 0.2, id + ": folded further back while sneaking");
+            // every piece of a wing hangs on the one before it, and the outer ones do move against it
+            for (var p : item.parts) {
+                boolean outer = p.anim == pl.hammershop.client.core.Cosmetics.Anim.FOLD_LEFT || p.anim == pl.hammershop.client.core.Cosmetics.Anim.FOLD_RIGHT;
+                if (!outer) continue;
+                assertTrue(p.parent >= 0 && p.parent < item.parts.indexOf(p), id + ": a wing's tip hangs on the wing");
+                float lo = 9, hi = -9;
+                for (float t = 0; t < 40; t += 0.5f) {
+                    air.advance(480 + t, true, false, 0, 0, 64);
+                    pl.hammershop.client.core.Cosmetics.animate(item, p, air, a);
+                    lo = Math.min(lo, a[4]);
+                    hi = Math.max(hi, a[4]);
+                }
+                assertTrue(hi - lo > 0.1f, id + ": the tip trails behind the beat");
+            }
         }
-        assertTrue(flyMax - flyMin > 3 * (idleMax - idleMin), "big beats while flying, gentle ones on the ground");
-        // the halo floats up and down, less than a pixel
-        var halo = pl.hammershop.client.core.Cosmetics.item("halo").parts.get(0);
+        // the five kinds do not move alike: after the same time in the air their wings are somewhere else
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (String id : new String[] {"angel", "dragon", "butterfly", "phoenix", "icewings"}) {
+            var item = pl.hammershop.client.core.Cosmetics.item(id);
+            var m = new pl.hammershop.client.core.Cosmetics.Motion();
+            float[] a = new float[pl.hammershop.client.core.Cosmetics.MOVE];
+            for (float t = 0; t <= 100; t += 0.5f) m.advance(t, true, false, 0, 0, 64);
+            pl.hammershop.client.core.Cosmetics.animate(item, item.parts.get(0), m, a);
+            seen.add(Math.round(a[4] * 1000));
+        }
+        assertEquals(5, seen.size(), "each kind of wings has its own beat");
+        // the halo floats up and down, less than a pixel – and the ring turns slowly
+        var halo = pl.hammershop.client.core.Cosmetics.item("halo");
+        var ring = halo.parts.get(0);
+        float[] a = new float[pl.hammershop.client.core.Cosmetics.MOVE];
+        var m = new pl.hammershop.client.core.Cosmetics.Motion();
         float lo = 9, hi = -9;
+        float turned = 0;
         for (float t = 0; t < 64; t++) {
-            pl.hammershop.client.core.Cosmetics.animate(halo, t, 0, a);
+            m.advance(t, false, false, 0, 0, 64);
+            pl.hammershop.client.core.Cosmetics.animate(halo, ring, m, a);
             lo = Math.min(lo, a[1]);
             hi = Math.max(hi, a[1]);
-            assertEquals(0f, a[4]);
+            turned = a[4];
+            assertEquals(1f, a[7], "the ring is solid");
         }
         assertTrue(hi - lo > 0.05f && hi - lo < 0.1f);
+        assertTrue(Math.abs(turned) > 0.5f, "the ring turns");
+        // what hangs on a hat swings when the head turns quickly, and comes to rest again
+        var swing = new pl.hammershop.client.core.Cosmetics.Motion();
+        for (float t = 0; t < 20; t += 0.5f) swing.advance(t, false, false, 0, 0, 64);
+        assertEquals(0f, swing.swingZ, 1e-4f);
+        for (float t = 20; t < 24; t += 0.5f) swing.advance(t, false, false, 0, (t - 20) * 30, 64);
+        float thrown = Math.abs(swing.swingZ);
+        assertTrue(thrown > 0.08f, "thrown to the side: " + thrown);
+        for (float t = 24; t < 200; t += 0.5f) swing.advance(t, false, false, 0, 120, 64);
+        assertTrue(Math.abs(swing.swingZ) < 0.02f && Math.abs(swing.swingX) < 0.02f, "at rest again");
     }
 
     @Test
@@ -966,8 +1033,8 @@ class PreviewTest {
             later.ticks = 13.7f;
             later.phase = 1.3f;
             later.amount = 1;
-            float[] a = new float[6];
-            float[] b = new float[6];
+            float[] a = new float[pl.hammershop.client.core.Cosmetics.MOVE];
+            float[] b = new float[pl.hammershop.client.core.Cosmetics.MOVE];
             pl.hammershop.client.core.Cosmetics.animatePet(item, item.parts.get(item.parts.size() - 1), still, a);
             pl.hammershop.client.core.Cosmetics.animatePet(item, item.parts.get(item.parts.size() - 1), later, b);
             assertFalse(java.util.Arrays.equals(a, b), pet + " moves");

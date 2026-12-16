@@ -654,9 +654,8 @@ public final class FabricPlatform implements Platform, Game {
         String cape;
         /** The skin with the cape – one per frame for a moving cape. */
         Object[] results;
-        /** Cosmetics: how far the wings are spread for flying (0–1, eased) and when that was worked out (ticks). */
-        float flight;
-        float flightAt = -1;
+        /** Cosmetics: how the player moves, as the wings and what hangs on a hat feel it. */
+        final pl.hammershop.client.core.Cosmetics.Motion motion = new pl.hammershop.client.core.Cosmetics.Motion();
 
         CapeEntry(java.util.UUID id, String name) {
             this.uuid = hex(id);
@@ -839,13 +838,14 @@ public final class FabricPlatform implements Platform, Game {
 
     // ───────────── cosmetics (Dodatki) ─────────────
 
-    /** What a player wears on the model now, and how far their wings are spread for flying (0–1). */
-    public record Worn(pl.hammershop.client.core.Cosmetics.Look look, float flight) {
+    /** What a player wears on the model now, and how they move (for the wings' beat and what swings on a hat). */
+    public record Worn(pl.hammershop.client.core.Cosmetics.Look look, pl.hammershop.client.core.Cosmetics.Motion motion) {
     }
 
     /**
      * The cosmetics of a player for this frame, or null. ticks: the player's age with the partial tick. In the air
-     * (flying with an elytra, falling, jumping, flying in creative) the wings ease open and beat fast.
+     * (flying with an elytra, falling, jumping, flying in creative) the wings open and beat fast, at a run they
+     * stream back, sneaking folds them away; a pom-pom swings behind the head.
      */
     public static Worn worn(net.minecraft.client.player.AbstractClientPlayer player, float ticks) {
         if (!ready) return null;
@@ -853,10 +853,11 @@ public final class FabricPlatform implements Platform, Game {
         pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(e.uuid, player == mc().player);
         if (look == null) return null;
         boolean air = player.isFallFlying() || (!player.onGround() && !player.isInWater() && !player.isPassenger());
-        float dt = e.flightAt < 0 ? 100 : Math.max(0, Math.min(10, ticks - e.flightAt));
-        e.flight += ((air ? 1 : 0) - e.flight) * Math.min(1, dt * 0.15f);
-        e.flightAt = ticks;
-        return new Worn(look, e.flight);
+        float partial = Math.max(0, Math.min(1, ticks - player.tickCount));
+        double dx = player.getX() - player.xo;
+        double dz = player.getZ() - player.zo;
+        e.motion.advance(ticks, air, player.isCrouching(), Math.sqrt(dx * dx + dz * dz), player.getViewYRot(partial), player.yo + (player.getY() - player.yo) * partial);
+        return new Worn(look, e.motion);
     }
 
     // ───────────── pets ─────────────
@@ -1210,8 +1211,14 @@ public final class FabricPlatform implements Platform, Game {
     public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, net.minecraft.client.player.AbstractClientPlayer player) {
         //#if MC < 1.21.2
         // the game does not put these back each frame on this version, and the model is shared by every player
+        model.head.x = 0;
         model.head.z = 0;
+        model.head.zRot = 0;
+        model.body.x = 0;
         model.body.z = 0;
+        model.body.zRot = 0;
+        model.rightLeg.x = -1.9F;
+        model.leftLeg.x = 1.9F;
         //#endif
         if (ready && !emoteFailed) {
             try {
@@ -1235,50 +1242,46 @@ public final class FabricPlatform implements Platform, Game {
         //#endif
     }
 
-    /** Lays an emote's pose (Emotes.pose) over the game's: each rotation eased in by the weight, a bend at the hips. */
+    private static final float[] RIG = new float[pl.hammershop.client.core.EmoteRig.SIZE];
+
+    /**
+     * Lays an emote's pose (Emotes.pose) over the game's: the model's joints go through EmoteRig – the same sums the
+     * emote wheel's figure is drawn with – and come back moved (bent, leaning, swaying, hopping, turned).
+     */
     static void applyEmote(net.minecraft.client.model.HumanoidModel<?> m, float[] o) {
-        float w = o[pl.hammershop.client.core.Emotes.WEIGHT];
-        if (!(w > 0)) return;
-        turn(m.head, o, pl.hammershop.client.core.Emotes.HEAD, w);
-        turn(m.body, o, pl.hammershop.client.core.Emotes.BODY, w);
-        turn(m.rightArm, o, pl.hammershop.client.core.Emotes.RIGHT_ARM, w);
-        turn(m.leftArm, o, pl.hammershop.client.core.Emotes.LEFT_ARM, w);
-        turn(m.rightLeg, o, pl.hammershop.client.core.Emotes.RIGHT_LEG, w);
-        turn(m.leftLeg, o, pl.hammershop.client.core.Emotes.LEFT_LEG, w);
-        float yaw = o[pl.hammershop.client.core.Emotes.BODY + 1];
-        if (!Float.isNaN(yaw) && yaw != 0) {
-            // the shoulders go round with the body, as when the game swings an arm
-            float b = m.body.yRot;
-            m.rightArm.z = (float) Math.sin(b) * 5;
-            m.rightArm.x = (float) -Math.cos(b) * 5;
-            m.leftArm.z = (float) -Math.sin(b) * 5;
-            m.leftArm.x = (float) Math.cos(b) * 5;
-            m.rightArm.yRot += b;
-            m.leftArm.yRot += b;
-        }
-        float bend = o[pl.hammershop.client.core.Emotes.BEND] * w;
-        if (bend != 0) {
-            // the upper body turns round the hips (12 pixels below the neck): the neck and the shoulders move forward and down
-            float c = (float) Math.cos(bend);
-            float s = (float) Math.sin(bend);
-            m.body.xRot += bend;
-            m.body.y += 12 - 12 * c;
-            m.body.z -= 12 * s;
-            m.head.xRot += bend;
-            m.head.y += 12 - 12 * c;
-            m.head.z -= 12 * s;
-            for (net.minecraft.client.model.geom.ModelPart arm : new net.minecraft.client.model.geom.ModelPart[] {m.rightArm, m.leftArm}) {
-                arm.xRot += bend;
-                arm.y += 10 - 10 * c;
-                arm.z -= 10 * s;
-            }
-        }
+        if (!(o[pl.hammershop.client.core.Emotes.WEIGHT] > 0)) return;
+        joints(m.head, pl.hammershop.client.core.EmoteRig.HEAD, false);
+        joints(m.body, pl.hammershop.client.core.EmoteRig.BODY, false);
+        joints(m.rightArm, pl.hammershop.client.core.EmoteRig.RIGHT_ARM, false);
+        joints(m.leftArm, pl.hammershop.client.core.EmoteRig.LEFT_ARM, false);
+        joints(m.rightLeg, pl.hammershop.client.core.EmoteRig.RIGHT_LEG, false);
+        joints(m.leftLeg, pl.hammershop.client.core.EmoteRig.LEFT_LEG, false);
+        pl.hammershop.client.core.EmoteRig.apply(o, RIG);
+        joints(m.head, pl.hammershop.client.core.EmoteRig.HEAD, true);
+        joints(m.body, pl.hammershop.client.core.EmoteRig.BODY, true);
+        joints(m.rightArm, pl.hammershop.client.core.EmoteRig.RIGHT_ARM, true);
+        joints(m.leftArm, pl.hammershop.client.core.EmoteRig.LEFT_ARM, true);
+        joints(m.rightLeg, pl.hammershop.client.core.EmoteRig.RIGHT_LEG, true);
+        joints(m.leftLeg, pl.hammershop.client.core.EmoteRig.LEFT_LEG, true);
     }
 
-    private static void turn(net.minecraft.client.model.geom.ModelPart part, float[] o, int at, float w) {
-        if (!Float.isNaN(o[at])) part.xRot += (o[at] - part.xRot) * w;
-        if (!Float.isNaN(o[at + 1])) part.yRot += (o[at + 1] - part.yRot) * w;
-        if (!Float.isNaN(o[at + 2])) part.zRot += (o[at + 2] - part.zRot) * w;
+    /** A model part's place and rotation into the rig (store = false) or back out of it. */
+    private static void joints(net.minecraft.client.model.geom.ModelPart part, int at, boolean store) {
+        if (store) {
+            part.x = RIG[at];
+            part.y = RIG[at + 1];
+            part.z = RIG[at + 2];
+            part.xRot = RIG[at + 3];
+            part.yRot = RIG[at + 4];
+            part.zRot = RIG[at + 5];
+        } else {
+            RIG[at] = part.x;
+            RIG[at + 1] = part.y;
+            RIG[at + 2] = part.z;
+            RIG[at + 3] = part.xRot;
+            RIG[at + 4] = part.yRot;
+            RIG[at + 5] = part.zRot;
+        }
     }
 
     /** Called by the player renderer's constructor (PlayerLayersMixin): one more layer for the cosmetics. */

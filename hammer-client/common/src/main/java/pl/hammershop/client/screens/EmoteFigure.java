@@ -1,5 +1,6 @@
 package pl.hammershop.client.screens;
 
+import pl.hammershop.client.core.EmoteRig;
 import pl.hammershop.client.core.Emotes;
 import pl.hammershop.client.ui.Draw;
 
@@ -8,7 +9,7 @@ import java.util.List;
 
 /**
  * A little 3D player figure in an emote's pose, for the emote wheel: the six boxes of the player model (head, body,
- * arms, legs) turned exactly like {@code FabricPlatform.applyEmote} turns the real model, seen a little from the right
+ * arms, legs) moved exactly like the real model ({@link EmoteRig}), seen a little from the right
  * and from above, lit from the upper left, each face filled row by row on whole screen pixels – sharp at any size and
  * no texture needed. Two eyes on the face and a small gold badge on the chest; the faces furthest away are drawn first.
  */
@@ -21,8 +22,6 @@ final class EmoteFigure {
         {-1, -2, -2, 4, 12, 4},
         {-2, 0, -2, 4, 12, 4},
         {-2, 0, -2, 4, 12, 4}};
-    private static final float[][] PIVOT = {{0, 0, 0}, {0, 0, 0}, {-5, 2, 0}, {5, 2, 0}, {-1.9f, 12, 0}, {1.9f, 12, 0}};
-    private static final int[] AT = {Emotes.HEAD, Emotes.BODY, Emotes.RIGHT_ARM, Emotes.LEFT_ARM, Emotes.RIGHT_LEG, Emotes.LEFT_LEG};
     private static final int HEAD = 0;
     private static final int BODY = 1;
     /** The faces of a box: the corner bits (x, y, z) of its four corners and its outward normal. */
@@ -55,42 +54,15 @@ final class EmoteFigure {
      */
     static void draw(Draw d, float[] pose, float x, float y, float height, float yaw, Look look, float alpha) {
         if (alpha <= 0.004f) return;
+        float[] rig = new float[EmoteRig.SIZE];
+        EmoteRig.stand(rig);
+        EmoteRig.apply(pose, rig);
         float[][] rot = new float[6][3];
-        float[][] piv = new float[6][];
-        float w = Math.max(0, Math.min(1, pose[Emotes.WEIGHT]));
+        float[][] piv = new float[6][3];
         for (int i = 0; i < 6; i++) {
-            piv[i] = PIVOT[i].clone();
             for (int k = 0; k < 3; k++) {
-                float v = pose[AT[i] + k];
-                rot[i][k] = Float.isNaN(v) ? 0 : v * w;
-            }
-        }
-        // hanging arms stand off the body a little, as in the game
-        if (Float.isNaN(pose[Emotes.RIGHT_ARM + 2])) rot[2][2] = 0.07f;
-        if (Float.isNaN(pose[Emotes.LEFT_ARM + 2])) rot[3][2] = -0.07f;
-        float b = rot[BODY][1];
-        if (b != 0) {
-            // the shoulders go round with the body
-            piv[2][0] = (float) -Math.cos(b) * 5;
-            piv[2][2] = (float) Math.sin(b) * 5;
-            piv[3][0] = (float) Math.cos(b) * 5;
-            piv[3][2] = (float) -Math.sin(b) * 5;
-            rot[2][1] += b;
-            rot[3][1] += b;
-        }
-        float bend = pose[Emotes.BEND] * w;
-        if (bend != 0) {
-            float c = (float) Math.cos(bend);
-            float s = (float) Math.sin(bend);
-            for (int i : new int[] {HEAD, BODY}) {
-                rot[i][0] += bend;
-                piv[i][1] += 12 - 12 * c;
-                piv[i][2] -= 12 * s;
-            }
-            for (int i : new int[] {2, 3}) {
-                rot[i][0] += bend;
-                piv[i][1] += 10 - 10 * c;
-                piv[i][2] -= 10 * s;
+                piv[i][k] = rig[i * 6 + k];
+                rot[i][k] = rig[i * 6 + 3 + k];
             }
         }
 

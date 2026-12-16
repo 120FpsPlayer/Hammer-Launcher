@@ -426,19 +426,59 @@ def cape_strip(cid):
 # (like the second skin layer), `mirror` flips its texture (the right wing uses the left one's), `tex` names a texture
 # area several boxes share. A part hangs on a bone ("head" / "body") at `pivot`, turned by `rot` (degrees, applied
 # z, then y, then x – like Minecraft), scaled by `scale`, and moved by its animation:
-#   flapL / flapR – a wing: open a little and beating slowly, wide open and beating fast while flying or falling
-#   bob           – floats up and down
-# `density` = texture pixels per model pixel. `glow`: drawn at full brightness, see-through where the texture is.
+#   flapL / flapR – a wing's piece on the back: breathing slowly when standing, beating wide and fast while flying or
+#                   falling, streaming back at a run, folded away while sneaking (how: the item's `wing`, WING_STYLES)
+#   foldL / foldR – a wing's outer piece: it hangs on the piece before it (`parent`) and trails behind its beat
+#   bob           – floats up and down; with a `rate` it also turns slowly (a halo's ring)
+#   glow          – the light under a halo: floats with it and breathes
+#   orbit         – a spark going round the head, as far from its middle as the part's pivot is
+#   flicker       – a little flame that jumps
+#   (a hat's and a pet's own animations are listed by HIDDEN_AT_REST and by PETS)
+# A part may hang on an earlier part (`parent`: its place in the list; the pivot stays where the part is at rest) and
+# then moves with it. `phase`: where in its animation's cycle a part is, `rate`: how fast or how far it goes.
+# `density` = texture pixels per model pixel. `glow`: drawn at full brightness, see-through where the texture is – of
+# an item, or of one part of it.
 
 def box(origin, size, tex=None, inflate=0.0, mirror=False):
     return {'origin': list(origin), 'size': list(size), 'tex': tex, 'inflate': inflate, 'mirror': mirror}
 
 
-def wing_parts(width=16, height=20, top=-5):
-    return [
-        {'bone': 'body', 'pivot': [1.0, 2.5, 3.2], 'anim': 'flapL', 'boxes': [box((0, top, 0), (width, height, 0), 'wing')]},
-        {'bone': 'body', 'pivot': [-1.0, 2.5, 3.2], 'anim': 'flapR', 'boxes': [box((-width, top, 0), (width, height, 0), 'wing', mirror=True)]},
-    ]
+def wing_parts(width=16, height=20, top=-5, cuts=(6, 11)):
+    """A pair of wings, each in three pieces from the back outwards: the first hangs on the back (flapL / flapR), the
+    next two each on the piece before it (foldL / foldR, `phase` = which piece) – so a beat runs out along the wing
+    and the tips trail behind it. The three pieces share one picture, cut at `cuts`."""
+    edges = [0, *cuts, width]
+    parts = []
+    for side, flap, fold in ((1, 'flapL', 'foldL'), (-1, 'flapR', 'foldR')):
+        first = len(parts)
+        for i in range(3):
+            w = edges[i + 1] - edges[i]
+            piece = box((0, top, 0), (w, height, 0), f'wing{i}') if side > 0 else box((-w, top, 0), (w, height, 0), f'wing{i}', mirror=True)
+            part = {'bone': 'body', 'pivot': [side * (1.0 + edges[i]), 2.5, 3.2], 'anim': fold if i else flap, 'boxes': [piece]}
+            if i:
+                part.update(parent=first + i - 1, phase=i)
+            parts.append(part)
+    return parts
+
+
+# How each pair of wings moves (Cosmetics.WingStyle; degrees): rest / spread – swept back standing and in the air;
+# idle / beat – how far a beat goes standing and in the air; tempo – faster or slower than plain wings; lag – how far
+# each outer piece trails behind the one before it (radians of the beat) and curl – how much it bends for that; lift –
+# how much of the beat goes up and down; shape – 0 even, 1 heavy (slow up, hard down), 2 a flutter that rests open;
+# shiver – a fast tremble; tuck – how much further back they fold while sneaking.
+WING_STYLES = {
+    # wide, calm and soft: the feathers at the tips follow well behind
+    'angel': {'rest': 26, 'spread': 6, 'idle': 5, 'beat': 28, 'tempo': 1.0, 'lag': 0.62, 'curl': 1.35, 'lift': 0.55, 'shape': 0, 'shiver': 0, 'tuck': 26},
+    # heavy leather: slow, deep beats that come down hard
+    'dragon': {'rest': 20, 'spread': 4, 'idle': 4, 'beat': 34, 'tempo': 0.78, 'lag': 0.78, 'curl': 1.5, 'lift': 0.7, 'shape': 1, 'shiver': 0, 'tuck': 30},
+    # a butterfly: quick flutters, then held open; the wings stay almost flat
+    'butterfly': {'rest': 14, 'spread': 10, 'idle': 9, 'beat': 30, 'tempo': 1.9, 'lag': 0.25, 'curl': 0.5, 'lift': 0.15, 'shape': 2, 'shiver': 0, 'tuck': 34},
+    # fire: quicker than the angel's and never quite still
+    'phoenix': {'rest': 22, 'spread': 6, 'idle': 6, 'beat': 30, 'tempo': 1.25, 'lag': 0.68, 'curl': 1.4, 'lift': 0.6, 'shape': 0, 'shiver': 2.2, 'tuck': 26},
+    # ice: stiff, small beats, a faint shiver
+    'icewings': {'rest': 28, 'spread': 12, 'idle': 3.5, 'beat': 20, 'tempo': 0.9, 'lag': 0.3, 'curl': 0.6, 'lift': 0.35, 'shape': 0, 'shiver': 0.8, 'tuck': 22},
+}
+WING_PICTURES = {}  # the whole wing of each kind as it was painted (root on the left) – for the launcher's picture
 
 
 HALO_Y = -12.5
@@ -446,19 +486,43 @@ HALO_R = 4.2
 HALO_SEG = 0.5
 
 
-def halo_parts(rainbow=False, spikes=0):
-    """The ring of twelve segments and the glow under it. rainbow: each segment has its own texture (its own colour);
-    spikes: that many little spikes stand up on the ring (the dark halo)."""
+# How fast each ring turns (a round in 11 s at 1; below 0 the other way) and what goes with it.
+HALO_SPIN = {'halo': 0.8, 'halofrost': 0.55, 'halofire': 1.15, 'halorainbow': 1.7, 'halovoid': -0.7}
+HALO_SPARKS = {'halo': (3, 1.0), 'halofrost': (3, 0.6), 'halofire': (2, 1.6), 'halorainbow': (2, -1.3), 'halovoid': (3, 0.9)}  # how many go round it, how fast
+
+
+def halo_parts(kind):
+    """The ring of twelve segments (it floats and turns slowly), the light under it (it breathes) and sparks going
+    round it. The golden ring has two lights running round it, the rainbow one a colour per segment, the frost one
+    icicles, the fire one little flames that flicker, the dark one spikes."""
     parts = []
     n = 12
     seg = 2 * math.pi * HALO_R / n / HALO_SEG + 0.6  # a little longer than the gap, so the ring is closed
+    ring = {'bone': 'head', 'pivot': [0, HALO_Y, 0], 'scale': HALO_SEG, 'anim': 'bob', 'rate': HALO_SPIN[kind]}
     for i in range(n):
-        parts.append({'bone': 'head', 'pivot': [0, HALO_Y, 0], 'rot': [0, i * 360 / n, 0], 'scale': HALO_SEG, 'anim': 'bob',
-                      'boxes': [box((-seg / 2, -1, HALO_R / HALO_SEG - 1), (round(seg), 2, 2), f'ring{i}' if rainbow else 'ring')]})
-    for i in range(spikes):
-        parts.append({'bone': 'head', 'pivot': [0, HALO_Y, 0], 'rot': [0, 15 + i * 360 / spikes, 0], 'scale': HALO_SEG, 'anim': 'bob',
-                      'boxes': [box((-1, -4, HALO_R / HALO_SEG - 1), (2, 3, 2), 'spike')]})
-    parts.append({'bone': 'head', 'pivot': [0, HALO_Y, 0], 'scale': 0.8, 'anim': 'bob', 'boxes': [box((-8, 0.25, -8), (16, 0, 16), 'glow')]})
+        tex = f'ring{i}' if kind == 'halorainbow' else 'ring'
+        if kind == 'halo':
+            tex = {0: 'ringb', 6: 'ringb', 1: 'ringa', 11: 'ringa', 5: 'ringa', 7: 'ringa'}.get(i, 'ring')
+        parts.append({**ring, 'rot': [0, i * 360 / n, 0], 'boxes': [box((-seg / 2, -1, HALO_R / HALO_SEG - 1), (round(seg), 2, 2), tex)]})
+    if kind == 'halovoid':
+        for i in range(6):
+            parts.append({**ring, 'rot': [0, 15 + i * 60, 0], 'boxes': [box((-1, -4, HALO_R / HALO_SEG - 1), (2, 3, 2), 'spike')]})
+    if kind == 'halofrost':
+        for i, length in enumerate((3, 2, 4, 2, 3, 2)):
+            parts.append({**ring, 'rot': [0, 20 + i * 60, 0], 'boxes': [box((-0.5, 1, HALO_R / HALO_SEG - 0.5), (1, length, 1), f'icicle{length}')]})
+    if kind == 'halofire':
+        # flames stand on the ring and go round with it; each flickers by itself
+        for i in range(6):
+            a = math.radians(30 + i * 60)
+            parts.append({'bone': 'head', 'pivot': [round(HALO_R * math.sin(a), 4), HALO_Y - 0.5, round(HALO_R * math.cos(a), 4)], 'rot': [0, 30 + i * 60, 0], 'scale': HALO_SEG,
+                          'anim': 'flicker', 'parent': 0, 'phase': round(i * 1.7, 3),
+                          'boxes': [box((-2.5, -6, 0), (5, 6, 0), 'flame'), box((0, -6, -2.5), (0, 6, 5), 'flameside')]})
+    parts.append({'bone': 'head', 'pivot': [0, HALO_Y, 0], 'scale': 0.8, 'anim': 'glow', 'boxes': [box((-8, 0.25, -8), (16, 0, 16), 'glow')]})
+    count, speed = HALO_SPARKS[kind]
+    for i in range(count):
+        # (the mod takes the round's radius from the pivot's distance to the middle of the head)
+        parts.append({'bone': 'head', 'pivot': [0, HALO_Y - 0.3 + 0.5 * (i % 2), HALO_R + 1.5], 'scale': HALO_SEG, 'anim': 'orbit', 'phase': round(i * 2 * math.pi / count, 4), 'rate': speed,
+                      'boxes': [box((-2.5, -2.5, 0), (5, 5, 0), 'spark'), box((0, -2.5, -2.5), (0, 5, 5), 'sparkside')]})
     return parts
 
 
@@ -490,78 +554,142 @@ def pair(left, mirror=True):
     return left + right
 
 
+def moving(pivot, boxes, anim, parent=-1, **more):
+    """A piece of a hat that moves by itself (the anims are listed below): its boxes are given where they sit on the
+    head and hang at `pivot`; `parent`: the piece (its place in the list) it hangs on."""
+    rel = [box([round(o - c, 4) for o, c in zip(b['origin'], pivot)], b['size'], b['tex'], b['inflate'], b['mirror']) for b in boxes]
+    part = {'bone': 'head', 'pivot': list(pivot), 'anim': anim, 'boxes': rel, **more}
+    if parent >= 0:
+        part['parent'] = parent
+    return part
+
+
+def glint(at, phase=0.0, rate=1.0):
+    """A star of light that opens for a moment, turns and is gone (a gem, a buckle): two crossed panes, at `at`."""
+    return {'bone': 'head', 'pivot': list(at), 'scale': 0.5, 'anim': 'glint', 'glow': True, 'phase': phase, 'rate': rate,
+            'boxes': [box((-2.5, -2.5, 0), (5, 5, 0), 'star'), box((0, -2.5, -2.5), (0, 5, 5), 'starside')]}
+
+
+# What moves on a hat (anim; Cosmetics.animate):
+#   dangle  – hangs and swings behind the head's moves (a pom-pom); `rate`: how far
+#   glint   – a star of light now and then; `phase`: when, `rate`: how seldom
+#   twitch  – an ear: still, then a quick flick; `phase` 0 / 1: the left and the right one, at their own times
+#   pulse   – a light beating like music
+#   flicker – a small flame's jumping (the tips of the horns)
+#   orbit   – goes round the head (pollen over the flowers)
+# Pieces that come and go (glint, orbit, blink) are not in the launcher's pictures.
+HIDDEN_AT_REST = ('glint', 'orbit', 'blink')
+
 ITEMS = {
     'angel': {'slot': 'wings', 'name': 'Anielskie', 'nameEn': 'Angel', 'density': 2, 'parts': wing_parts()},
-    'dragon': {'slot': 'wings', 'name': 'Smocze', 'nameEn': 'Dragon', 'density': 2, 'parts': wing_parts(16, 20, -6)},
-    'butterfly': {'slot': 'wings', 'name': 'Motyle', 'nameEn': 'Butterfly', 'density': 2, 'parts': wing_parts(15, 18, -4)},
+    'dragon': {'slot': 'wings', 'name': 'Smocze', 'nameEn': 'Dragon', 'density': 2, 'parts': wing_parts(16, 20, -6, cuts=(7, 12))},
+    'butterfly': {'slot': 'wings', 'name': 'Motyle', 'nameEn': 'Butterfly', 'density': 2, 'parts': wing_parts(15, 18, -4, cuts=(5, 10))},
     'phoenix': {'slot': 'wings', 'name': 'Ogniste', 'nameEn': 'Phoenix', 'density': 2, 'parts': wing_parts()},
     'icewings': {'slot': 'wings', 'name': 'Lodowe', 'nameEn': 'Frost', 'density': 2, 'parts': wing_parts(16, 20, -6)},
-    'halo': {'slot': 'halo', 'name': 'Złota', 'nameEn': 'Golden', 'density': 1, 'glow': True, 'parts': halo_parts()},
-    'halofrost': {'slot': 'halo', 'name': 'Lodowa', 'nameEn': 'Frost', 'density': 1, 'glow': True, 'parts': halo_parts()},
-    'halofire': {'slot': 'halo', 'name': 'Ognista', 'nameEn': 'Fire', 'density': 1, 'glow': True, 'parts': halo_parts()},
-    'halorainbow': {'slot': 'halo', 'name': 'Tęczowa', 'nameEn': 'Rainbow', 'density': 1, 'glow': True, 'parts': halo_parts(rainbow=True)},
-    'halovoid': {'slot': 'halo', 'name': 'Mroczna', 'nameEn': 'Dark', 'density': 1, 'glow': True, 'parts': halo_parts(spikes=6)},
+    'halo': {'slot': 'halo', 'name': 'Złota', 'nameEn': 'Golden', 'density': 1, 'glow': True, 'parts': halo_parts('halo')},
+    'halofrost': {'slot': 'halo', 'name': 'Lodowa', 'nameEn': 'Frost', 'density': 1, 'glow': True, 'parts': halo_parts('halofrost')},
+    'halofire': {'slot': 'halo', 'name': 'Ognista', 'nameEn': 'Fire', 'density': 1, 'glow': True, 'parts': halo_parts('halofire')},
+    'halorainbow': {'slot': 'halo', 'name': 'Tęczowa', 'nameEn': 'Rainbow', 'density': 1, 'glow': True, 'parts': halo_parts('halorainbow')},
+    'halovoid': {'slot': 'halo', 'name': 'Mroczna', 'nameEn': 'Dark', 'density': 1, 'glow': True, 'parts': halo_parts('halovoid')},
+    # the crown: gems that stand out of the band, the four middle points taller, and a glint on a gem now and then
     'crown': {'slot': 'hat', 'name': 'Korona', 'nameEn': 'Crown', 'density': 1, 'parts': [
         {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -10.5, -4), (8, 3, 8), 'band', inflate=0.62)]
-         + [box((x - 0.5, -13.6, z - 0.5), (1, 3, 1), 'spike', inflate=0.12) for x, z in ((-4.1, -4.1), (0, -4.1), (4.1, -4.1), (4.1, 0), (4.1, 4.1), (0, 4.1), (-4.1, 4.1), (-4.1, 0))]},
+         + [box((x - 0.5, -13.6, z - 0.5), (1, 3, 1), 'spike', inflate=0.12) for x, z in ((-4.1, -4.1), (4.1, -4.1), (4.1, 4.1), (-4.1, 4.1))]
+         + [box((x - 0.5, -14.7, z - 0.5), (1, 4, 1), 'point', inflate=0.12) for x, z in ((0, -4.1), (4.1, 0), (0, 4.1), (-4.1, 0))]
+         + [box((-1, -10, -5.0), (2, 2, 1), 'ruby'), box((-1, -10, 4.0), (2, 2, 1), 'sapphire'),
+            box((4.0, -10, -1), (1, 2, 2), 'emerald'), box((-5.0, -10, -1), (1, 2, 2), 'emerald')]},
+        glint((0.4, -9.4, -5.2), 0.0, 1.0), glint((-4.1, -14.9, -4.3), 2.4, 1.5), glint((4.3, -13.9, -4.3), 4.4, 1.9),
     ]},
     'tophat': {'slot': 'hat', 'name': 'Cylinder', 'nameEn': 'Top hat', 'density': 1, 'parts': [
         {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [
             box((-6, -9.6, -6), (12, 1, 12), 'brim'),
             box((-3.5, -15.6, -3.5), (7, 6, 7), 'crown'),
             box((-3.5, -11.6, -3.5), (7, 2, 7), 'ribbon', inflate=0.12),
+            box((-1, -11.6, -4.0), (2, 2, 1), 'buckle'),
         ]},
+        glint((0.5, -11.1, -4.2), 1.0, 1.6),
     ]},
+    # the santa hat flops over to the side: its end hangs beside the head and the pom-pom swings on it
     'santa': {'slot': 'hat', 'name': 'Czapka Mikołaja', 'nameEn': 'Santa hat', 'density': 1, 'parts': [
         {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [
             box((-4.5, -10, -4.5), (9, 2, 9), 'fur', inflate=0.2),
             box((-4, -13, -4), (8, 3, 8), 'cone1'),
-            box((-3, -15, -2.5), (6, 2, 6), 'cone2'),
-            box((-2, -16, -0.5), (4, 2, 4), 'cone3'),
-            box((-1.5, -15.5, 3), (3, 2, 3), 'tip'),
-            box((-1.5, -14.5, 5), (3, 3, 3), 'pompom'),
+            box((-2.5, -15, -3), (6, 2, 6), 'cone2'),
+            box((0, -16.5, -2), (4, 2, 4), 'cone3'),
         ]},
+        moving((3.5, -15.5, 0), [box((3.5, -16, -1.5), (3, 2, 3), 'tip'), box((5.5, -14, -1), (2, 3, 2), 'end')], 'dangle', rate=0.55),
+        moving((6.5, -11.2, 0), [box((5, -11.5, -1.5), (3, 3, 3), 'pompom')], 'dangle', parent=1, rate=0.9, phase=1.3),
     ]},
-    'wizard': {'slot': 'hat', 'name': 'Kapelusz czarodzieja', 'nameEn': 'Wizard hat', 'density': 1, 'parts': hat(
-        box((-6.5, -9.6, -6.5), (13, 1, 13), 'brim'),
-        box((-4, -12.6, -4), (8, 3, 8), 'cone1'),
-        box((-3, -14.6, -2.6), (6, 2, 6), 'cone2'),
-        box((-2, -16.6, -0.9), (4, 2, 4), 'cone3'),
-        box((-1, -18.3, 1.2), (2, 2, 2), 'tip'),
-    )},
+    # the wizard's hat: the tip bends and sways, a star twinkles by it, a golden buckle on the band
+    'wizard': {'slot': 'hat', 'name': 'Kapelusz czarodzieja', 'nameEn': 'Wizard hat', 'density': 1, 'parts': [
+        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [
+            box((-6.5, -9.6, -6.5), (13, 1, 13), 'brim'),
+            box((-4, -12.6, -4), (8, 3, 8), 'cone1'),
+            box((-3, -14.6, -2.6), (6, 2, 6), 'cone2'),
+            box((-2, -16.6, -0.9), (4, 2, 4), 'cone3'),
+            box((-1, -11.6, -4.5), (2, 2, 1), 'buckle'),
+        ]},
+        moving((0, -16.6, 1.6), [box((-1, -18.3, 1.2), (2, 2, 2), 'tip')], 'dangle', rate=0.4),
+        moving((0, -17.6, 3.2), [box((-0.5, -18.6, 3.0), (1, 1, 2), 'tip2')], 'dangle', parent=1, rate=0.6, phase=2.0),
+        glint((0.3, -19.4, 5.4), 0.6, 1.2), glint((-3.2, -13.4, -4.3), 3.6, 2.1),
+    ]},
     'viking': {'slot': 'hat', 'name': 'Hełm wikinga', 'nameEn': 'Viking helmet', 'density': 1, 'parts': hat(
         box((-4.5, -9.4, -4.5), (9, 2, 9), 'band'),
         box((-4, -11.4, -4), (8, 2, 8), 'dome1'),
         box((-3, -12.4, -3), (6, 1, 6), 'dome2'),
         box((-0.5, -9.4, -5.1), (1, 4, 1), 'nasal'),
+        box((-0.5, -12.8, -3.5), (1, 1, 7), 'ridge'),
         *pair([box((4.4, -11.2, -1), (2, 2, 2), 'horn1'), box((5.9, -13.1, -0.5), (1, 2, 1), 'horn2'), box((6.5, -14.8, -0.5), (1, 2, 1), 'horn3')]),
     )},
-    'headphones': {'slot': 'hat', 'name': 'Słuchawki', 'nameEn': 'Headphones', 'density': 1, 'parts': hat(
-        box((-5.5, -9.7, -0.5), (11, 1, 1), 'band'),
-        *pair([box((4.5, -9.1, -0.5), (1, 3, 1), 'side'), box((4.4, -6.4, -2), (2, 4, 4), 'cup')]),
-    )},
-    'catears': {'slot': 'hat', 'name': 'Kocie uszy', 'nameEn': 'Cat ears', 'density': 1, 'parts': hat(
-        *pair([box((1, -10.6, -1.5), (3, 2, 1), 'ear1'), box((1.5, -11.6, -1.5), (2, 1, 1), 'ear2'), box((2, -12.6, -1.5), (1, 1, 1), 'ear3')]),
-    )},
-    'devilhorns': {'slot': 'hat', 'name': 'Diabelskie rogi', 'nameEn': 'Devil horns', 'density': 1, 'parts': hat(
-        *pair([box((1.4, -10.4, -2), (2, 2, 2), 'horn1'), box((3.0, -12.2, -1.5), (1, 2, 1), 'horn2'), box((3.6, -13.5, -1.5), (1, 1, 1), 'horn3')]),
-    )},
-    'partyhat': {'slot': 'hat', 'name': 'Imprezowa czapka', 'nameEn': 'Party hat', 'density': 1, 'parts': hat(
-        box((-2, -11, -3), (6, 2, 6), 'cone1'),
-        box((-1, -13, -2), (4, 2, 4), 'cone2'),
-        box((0, -15, -1), (2, 2, 2), 'cone3'),
-        box((-0.5, -17, -1.5), (3, 2, 3), 'ball'),
-    )},
+    # a headset: the lights on the cups beat like music, a microphone on its arm by the mouth
+    'headphones': {'slot': 'hat', 'name': 'Słuchawki', 'nameEn': 'Headphones', 'density': 1, 'parts': [
+        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [
+            box((-5.5, -9.7, -0.5), (11, 1, 1), 'band'),
+            *pair([box((4.5, -9.1, -0.5), (1, 3, 1), 'side'), box((4.4, -6.4, -2), (2, 4, 4), 'cup')]),
+            box((5, -3.4, -6), (1, 1, 5), 'arm'),
+            box((2.6, -3.4, -6.2), (3, 1, 1), 'mic'),
+        ]},
+        {'bone': 'head', 'pivot': [0, 0, 0], 'anim': 'pulse', 'glow': True, 'boxes': pair([box((6.46, -6.4, -2), (0, 4, 4), 'light')])},
+    ]},
+    # cat ears: taller, pink inside, and each flicks now and then by itself
+    'catears': {'slot': 'hat', 'name': 'Kocie uszy', 'nameEn': 'Cat ears', 'density': 1, 'parts': [
+        moving((2.8, -8.7, -0.5), [box((0.8, -10.6, -1.5), (4, 2, 2), 'ear1'), box((1.3, -11.6, -1.5), (3, 1, 2), 'ear2'),
+                                   box((1.8, -12.6, -1.0), (2, 1, 1), 'ear3'), box((2.3, -13.5, -1.0), (1, 1, 1), 'ear4')], 'twitch', phase=0),
+        moving((-2.8, -8.7, -0.5), [box((-4.8, -10.6, -1.5), (4, 2, 2), 'ear1', mirror=True), box((-4.3, -11.6, -1.5), (3, 1, 2), 'ear2', mirror=True),
+                                    box((-3.8, -12.6, -1.0), (2, 1, 1), 'ear3', mirror=True), box((-3.3, -13.5, -1.0), (1, 1, 1), 'ear4', mirror=True)], 'twitch', phase=1),
+    ]},
+    # devil horns: the tips smoulder
+    'devilhorns': {'slot': 'hat', 'name': 'Diabelskie rogi', 'nameEn': 'Devil horns', 'density': 1, 'parts': [
+        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': pair([box((1.4, -10.4, -2), (2, 2, 2), 'horn1'), box((3.0, -12.2, -1.5), (1, 2, 1), 'horn2'), box((3.6, -13.5, -1.5), (1, 1, 1), 'horn3')])},
+        {'bone': 'head', 'pivot': [4.1, -13.0, -1.0], 'anim': 'flicker', 'glow': True, 'phase': 0.0, 'boxes': [box((-1, -1.2, -1), (2, 2, 2), 'ember')]},
+        {'bone': 'head', 'pivot': [-4.1, -13.0, -1.0], 'anim': 'flicker', 'glow': True, 'phase': 2.6, 'boxes': [box((-1, -1.2, -1), (2, 2, 2), 'ember')]},
+    ]},
+    'partyhat': {'slot': 'hat', 'name': 'Imprezowa czapka', 'nameEn': 'Party hat', 'density': 1, 'parts': [
+        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [
+            box((-2, -11, -3), (6, 2, 6), 'cone1'),
+            box((-1, -13, -2), (4, 2, 4), 'cone2'),
+            box((0, -15, -1), (2, 2, 2), 'cone3'),
+        ]},
+        moving((1, -15, 0), [box((-0.5, -17, -1.5), (3, 2, 3), 'ball')], 'dangle', rate=0.5),
+    ]},
     'cap': {'slot': 'hat', 'name': 'Czapka z daszkiem', 'nameEn': 'Cap', 'density': 1, 'parts': hat(
         box((-4, -10.6, -4), (8, 3, 8), 'crown', inflate=0.55),
         box((-4, -7.9, -8.6), (8, 1, 4), 'visor'),
+        box((-1, -11.6, -1), (2, 1, 2), 'button'),
     )},
-    'flowercrown': {'slot': 'hat', 'name': 'Wianek', 'nameEn': 'Flower crown', 'density': 1, 'parts': hat(
-        box((-4, -9.2, -4), (8, 1, 8), 'leaves', inflate=0.58),
-        *[box((x - 0.5, -10.1, z - 0.5), (1, 1, 1), ('rose', 'daisy', 'violet')[i % 3], inflate=0.22)
-          for i, (x, z) in enumerate(((-2.4, -4.6), (2.4, -4.6), (4.6, -1.6), (4.6, 2.4), (1.4, 4.6), (-2.6, 4.6), (-4.6, 1.6), (-4.6, -2.4)))],
-    )},
+    # a flower crown: grains of pollen glint as they go round it
+    'flowercrown': {'slot': 'hat', 'name': 'Wianek', 'nameEn': 'Flower crown', 'density': 1, 'parts': [
+        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [
+            box((-4, -9.2, -4), (8, 1, 8), 'leaves', inflate=0.58),
+            *[box((x - 0.5, -10.1, z - 0.5), (1, 1, 1), ('rose', 'daisy', 'violet')[i % 3], inflate=0.22)
+              for i, (x, z) in enumerate(((-2.4, -4.6), (2.4, -4.6), (4.6, -1.6), (4.6, 2.4), (1.4, 4.6), (-2.6, 4.6), (-4.6, 1.6), (-4.6, -2.4)))],
+        ]},
+        *[{'bone': 'head', 'pivot': [0, -11.6 - 0.5 * i, 5.8], 'scale': 0.5, 'anim': 'orbit', 'glow': True, 'phase': round(i * math.pi, 4), 'rate': 0.7,
+           'boxes': [box((-1.5, -1.5, 0), (3, 3, 0), 'pollen'), box((0, -1.5, -1.5), (0, 3, 3), 'pollenside')]} for i in range(2)],
+    ]},
 }
+for _iid, _style in WING_STYLES.items():
+    ITEMS[_iid]['wing'] = _style
 
 
 # ───────────── pets (Hammer+): a little friend that follows its player through the world ─────────────
@@ -585,8 +713,9 @@ PICTURE_WALK = (-14, 24, 4)
 PICTURE_FLY = (-11.5, -5.5, 2.5)
 
 
-def pet_part(joint, boxes, anim, parent=-1, rot=None):
-    part = {'bone': 'pet', 'pivot': [round(j * PS, 4) for j in joint], 'scale': PS, 'anim': anim, 'parent': parent, 'boxes': boxes}
+def pet_part(joint, boxes, anim, parent=-1, rot=None, fine=1, **more):
+    """fine: 2 = the boxes are given in half pet pixels (twice the texture detail on the same size – a wing's membrane)."""
+    part = {'bone': 'pet', 'pivot': [round(j * PS, 4) for j in joint], 'scale': PS / fine, 'anim': anim, 'parent': parent, 'boxes': boxes, **more}
     if rot:
         part['rot'] = rot
     return part
@@ -596,37 +725,73 @@ def leg(joint, anim, size=(2, 4, 2), tex='leg'):
     return pet_part(joint, [box((-size[0] / 2, 0, -size[2] / 2), size, tex)], anim, 0)
 
 
+def lids(on, joint, eyes, z, size=2):
+    """Eyelids: a patch over each eye (its top-left corner in the part's own pet pixels) just in front of the face at
+    z – only there for the blink of an eye."""
+    return pet_part(joint, [box((x, y, z - 0.1), (size, size, 0), 'lid') for x, y in eyes], 'blink', on)
+
+
+def behind(joint, length, tilt):
+    """Where the end of a piece is that starts at `joint` and runs `length` backwards, tilted up by `tilt` degrees."""
+    t = math.radians(tilt)
+    return (joint[0], round(joint[1] - length * math.sin(t), 3), round(joint[2] + length * math.cos(t), 3))
+
+
+# What else a pet's parts do (anim): blink – eyelids, shut for a moment every few seconds; ear – an ear or a feeler
+# that flicks now and then (`phase` 0 / 1: left and right, at their own times); wisp – a ghost's hem and arms swaying,
+# streaming back in flight; a `tail` on a tail and a `beatL` / `beatR` on a wing trail behind the piece they hang on.
 PETS = {
     # the fox trots on the ground: legs 4 pet pixels long under a body 5 high; it sits down when its player stands still
     'fox': {'name': 'Lisek', 'nameEn': 'Fox', 'move': 'walk', 'parts': [
-        pet_part((0, -5, -3.5), [box((-3, -4, -1.5), (6, 5, 9), 'body')], 'body'),
-        pet_part((0, -8, -4.5), [box((-4, -5.5, -5.5), (8, 7, 6), 'head'), box((-2, -1.5, -7.5), (4, 2, 2), 'snout'),
-                                 box((-4, -8.5, -3.5), (2, 3, 1), 'ear'), box((2, -8.5, -3.5), (2, 3, 1), 'ear')], 'head', 0),
-        pet_part((0, -7.5, 4), [box((-2, -2, 0), (4, 4, 6), 'tail'), box((-2, -2, 6), (4, 4, 2), 'tailtip')], 'tail', 0, rot=[14, 0, 0]),
+        pet_part((0, -5, -3.5), [box((-3, -4, -1.5), (6, 5, 9), 'body'), box((-3.5, -3.5, -2), (7, 4, 3), 'ruff')], 'body'),
+        pet_part((0, -8, -4.5), [box((-4, -5.5, -5.5), (8, 7, 6), 'head'), box((-2, -1.5, -7.5), (4, 2, 2), 'snout')], 'head', 0),
+        pet_part((0, -7.5, 4), [box((-2, -2, 0), (4, 4, 5), 'tail')], 'tail', 0, rot=[14, 0, 0]),
         leg((2, -4, -3.5), 'legFL'), leg((-2, -4, -3.5), 'legFR'), leg((2, -4, 2.5), 'legBL'), leg((-2, -4, 2.5), 'legBR'),
+        # the bushy end of the tail swings a moment behind the tail
+        pet_part(behind((0, -7.5, 4), 5, 14), [box((-2.5, -2.5, -0.5), (5, 5, 4), 'brush'), box((-1.5, -1.5, 3.5), (3, 3, 2), 'tailtip')], 'tail', 2, rot=[22, 0, 0]),
+        pet_part((3, -13.5, -7.5), [box((-1, -3, -0.5), (2, 3, 1), 'ear'), box((-0.5, -4, -0.5), (1, 1, 1), 'eartip')], 'ear', 1, phase=0),
+        pet_part((-3, -13.5, -7.5), [box((-1, -3, -0.5), (2, 3, 1), 'ear'), box((-0.5, -4, -0.5), (1, 1, 1), 'eartip')], 'ear', 1, phase=1),
+        lids(1, (0, -8, -4.5), [(-3, -3.5), (1, -3.5)], -5.5),
     ]},
     'babydragon': {'name': 'Smoczek', 'nameEn': 'Baby dragon', 'move': 'fly', 'hover': 1.5, 'parts': [
         pet_part((0, 0, 0), [box((-3, -3, -3), (6, 6, 7), 'body'), box((-0.5, -4, -1), (1, 1, 1), 'spike'), box((-0.5, -4, 1.5), (1, 1, 1), 'spike')], 'body'),
         pet_part((0, -2, -3), [box((-3, -5, -4), (6, 5, 5), 'head'), box((-2, -3, -7), (4, 3, 3), 'snout'),
                                box((-3, -8, -1), (1, 3, 1), 'horn'), box((2, -8, -1), (1, 3, 1), 'horn')], 'head', 0),
-        pet_part((3, -2, 0), [box((0, -6, 0), (7, 6, 0), 'wing')], 'beatL', 0),
-        pet_part((-3, -2, 0), [box((-7, -6, 0), (7, 6, 0), 'wing', mirror=True)], 'beatR', 0),
-        pet_part((0, 1, 4), [box((-1.5, -1.5, 0), (3, 3, 5), 'tail'), box((-1, -1, 5), (2, 2, 2), 'spike')], 'tail', 0, rot=[18, 0, 0]),
+        # the wings: a membrane on its bones, painted twice as fine as the body; the outer half trails behind the beat
+        pet_part((3, -2, 0), [box((0, -13, 0), (9, 15, 0), 'wing0')], 'beatL', 0, fine=2),
+        pet_part((-3, -2, 0), [box((-9, -13, 0), (9, 15, 0), 'wing0', mirror=True)], 'beatR', 0, fine=2),
+        pet_part((0, 1, 4), [box((-1.5, -1.5, 0), (3, 3, 5), 'tail')], 'tail', 0, rot=[18, 0, 0]),
         leg((2, 3, -2), 'legFL', (2, 2, 2)), leg((-2, 3, -2), 'legFR', (2, 2, 2)), leg((2, 3, 3), 'legBL', (2, 2, 2)), leg((-2, 3, 3), 'legBR', (2, 2, 2)),
+        pet_part((7.5, -2, 0), [box((0, -13, 0), (9, 15, 0), 'wing1')], 'beatL', 2, fine=2),
+        pet_part((-7.5, -2, 0), [box((-9, -13, 0), (9, 15, 0), 'wing1', mirror=True)], 'beatR', 3, fine=2),
+        # the end of the tail with its spade
+        pet_part(behind((0, 1, 4), 5, 18), [box((-1, -1, 0), (2, 2, 3), 'tail2'), box((-2, -0.5, 2.5), (4, 1, 3), 'spade')], 'tail', 4, rot=[30, 0, 0]),
+        lids(1, (0, -2, -3), [(-2, -4), (1, -4)], -4, size=1),
     ]},
+    # the ghost: a round head, a ragged tail that waves behind it, little arms
     'ghost': {'name': 'Duszek', 'nameEn': 'Ghost', 'move': 'fly', 'hover': 1.55, 'glow': True, 'parts': [
-        pet_part((0, 0, 0), [box((-4, -5, -4), (8, 9, 8), 'body'), box((-6, 0, -1), (2, 2, 2), 'arm'), box((4, 0, -1), (2, 2, 2), 'arm')], 'body'),
+        pet_part((0, 0, 0), [box((-4, -5, -4), (8, 8, 8), 'body'), box((-3, -6, -3), (6, 1, 6), 'dome')], 'body'),
+        pet_part((0, 3, 0), [box((-3.5, 0, -3.5), (7, 2, 7), 'hem1')], 'wisp', 0, phase=0.0, rate=0.6),
+        pet_part((0, 5, 0.5), [box((-2.5, 0, -2.5), (5, 2, 5), 'hem2')], 'wisp', 1, phase=1.1, rate=0.9),
+        pet_part((0, 7, 1), [box((-1.5, 0, -1.5), (3, 3, 3), 'hem3')], 'wisp', 2, phase=2.2, rate=1.2),
+        pet_part((4, 0.5, -0.5), [box((0, -1, -1), (3, 2, 2), 'arm')], 'wisp', 0, phase=0.7, rate=0.8),
+        pet_part((-4, 0.5, -0.5), [box((-3, -1, -1), (3, 2, 2), 'arm', mirror=True)], 'wisp', 0, phase=3.9, rate=0.8),
+        lids(0, (0, 0, 0), [(-3, -2), (1, -2)], -4),
     ]},
     'bee': {'name': 'Pszczółka', 'nameEn': 'Bee', 'move': 'fly', 'hover': 1.4, 'parts': [
-        pet_part((0, 0, 0), [box((-3, -3, -4), (6, 6, 8), 'body'), box((-0.5, 0, 4), (1, 1, 2), 'sting'),
-                             box((-2, -6, -4), (1, 3, 1), 'feeler'), box((1, -6, -4), (1, 3, 1), 'feeler')]
+        pet_part((0, 0, 0), [box((-3, -3, -4), (6, 6, 8), 'body'), box((-0.5, 0, 4), (1, 1, 2), 'sting')]
                  + [box((x, 3, z), (1, 2, 1), 'leg') for z in (-2, 1) for x in (-3, 2)], 'body'),
         pet_part((1, -3, 0), [box((0, 0, -2), (6, 0, 4), 'wing')], 'buzzL', 0),
         pet_part((-1, -3, 0), [box((-6, 0, -2), (6, 0, 4), 'wing', mirror=True)], 'buzzR', 0),
+        # feelers with little knobs: they flick now and then
+        pet_part((1.5, -3, -3.5), [box((-0.5, -3, -0.5), (1, 3, 1), 'feeler'), box((-1, -4, -1), (2, 1, 2), 'knob')], 'ear', 0, phase=0, rot=[18, 0, 0]),
+        pet_part((-1.5, -3, -3.5), [box((-0.5, -3, -0.5), (1, 3, 1), 'feeler'), box((-1, -4, -1), (2, 1, 2), 'knob')], 'ear', 0, phase=1, rot=[18, 0, 0]),
+        lids(0, (0, 0, 0), [(-3, -2), (1, -2)], -4),
     ]},
     'minihammer': {'name': 'Młotek', 'nameEn': 'Little hammer', 'move': 'fly', 'hover': 1.45, 'parts': [
         pet_part((0, 0, 0), [box((-5, -5, -3), (10, 6, 6), 'head'), box((-1.5, 1, -1.5), (3, 1, 3), 'collar'),
                              box((-1, 2, -1), (2, 6, 2), 'handle'), box((-1.5, 7, -1.5), (3, 3, 3), 'grip')], 'body'),
+        lids(0, (0, 0, 0), [(-3, -3), (1, -3)], -3),
     ]},
 }
 
@@ -758,9 +923,19 @@ def paint_pet(pid, px, areas, k, rnd):
                                          'bottom': solid(white), 'side': lambda x, y, w, h: white if y >= h - 2 else light if y == 0 else orange})
         paint_box(px, areas['snout'], k, {'front': lambda x, y, w, h: black if y == 0 and 1 <= x <= 2 else white, 'top': solid(light), 'all': solid(white)})
         paint_box(px, areas['ear'], k, {'front': lambda x, y, w, h: black if y == 0 else (255, 196, 186) if y == 2 else orange, 'all': lambda x, y, w, h: black if y == 0 else dark})
-        paint_box(px, areas['leg'], k, {'all': solid(brown), 'top': solid(dark)})
-        paint_box(px, areas['tail'], k, {'top': solid(light), 'bottom': solid(dark), 'all': lambda x, y, w, h: light if y == 0 else orange})
+        paint_box(px, areas['eartip'], k, {'all': solid(black)})
+        paint_box(px, areas['leg'], k, {'all': lambda x, y, w, h: black if y == h - 1 else brown, 'top': solid(dark), 'bottom': solid(black)})
+        paint_box(px, areas['tail'], k, {'top': lambda x, y, w, h: dark if x in (1, 2) and y % 3 == 1 else light, 'bottom': solid(dark), 'all': lambda x, y, w, h: light if y == 0 else orange})
+        # the brush: orange fur going over into the white tip in a ragged line
+        paint_box(px, areas['brush'], k, {'top': lambda x, y, w, h: white if y >= h - 1 - (x % 2) else light, 'bottom': lambda x, y, w, h: cream if y <= (x % 2) else dark,
+                                          'back': solid(white), 'front': solid(orange),
+                                          'right': lambda x, y, w, h: white if x <= (y % 2) else light if y == 0 else orange,
+                                          'left': lambda x, y, w, h: white if x >= w - 1 - (y % 2) else light if y == 0 else orange})
         paint_box(px, areas['tailtip'], k, {'all': lambda x, y, w, h: white if (x + y) % 3 else cream})
+        # the ruff: white fur on the chest, the orange coat coming down over it at the sides
+        paint_box(px, areas['ruff'], k, {'front': lambda x, y, w, h: white if (x + 2 * y) % 5 else cream, 'bottom': solid(cream), 'top': solid(light), 'back': solid(orange),
+                                         'side': lambda x, y, w, h: (light if y == 0 else orange) if y < 2 + (x % 2) else white})
+        paint_box(px, areas['lid'], k, {'all': lambda x, y, w, h: black if y == h - 1 else light})
     elif pid == 'babydragon':
         red, light, dark, belly, horn, wing, vein, gold = (202, 52, 42), (236, 96, 64), (138, 30, 32), (250, 192, 84), (242, 230, 204), (246, 136, 54), (176, 64, 36), (255, 226, 96)
 
@@ -774,21 +949,26 @@ def paint_pet(pid, px, areas, k, rnd):
         paint_box(px, areas['horn'], k, {'all': lambda x, y, w, h: horn if y < h - 1 else (200, 186, 160)})
         paint_box(px, areas['spike'], k, {'all': solid(gold)})
         paint_box(px, areas['leg'], k, {'all': solid(dark), 'bottom': solid(horn)})
-        paint_box(px, areas['tail'], k, {'all': scales})
-        a = areas['wing']
-        f = faces(*a['uv'], a['size'], k)
-        for name in ('front', 'back'):
-            x0, y0, x1, y1 = (round(v) for v in f[name])
-            w, h = x1 - x0, y1 - y0
-            for y in range(h):
-                for x in range(w):
-                    t = x / (w - 1) if name == 'back' else 1 - x / (w - 1)  # 0 at the root, 1 at the tip
-                    edge = h * (0.35 + 0.65 * (1 - t) ** 0.7)  # the membrane gets shorter towards the tip
-                    scallop = y > edge - (1 if x % 3 == 1 else 0)
-                    if y == 0:
-                        px[x0 + x, y0 + y] = (*dark, 255)
-                    elif not scallop:
-                        px[x0 + x, y0 + y] = (*(vein if x % 3 == 0 else wing), 255)
+        paint_box(px, areas['tail'], k, {'all': scales, 'top': lambda x, y, w, h: gold if x == w // 2 and y % 2 == 0 else light})
+        paint_box(px, areas['tail2'], k, {'all': scales})
+        paint_box(px, areas['spade'], k, {'top': lambda x, y, w, h: gold if 0 < x < w - 1 and y > 0 else dark, 'all': solid(dark)})
+        paint_box(px, areas['lid'], k, {'all': solid(dark)})
+        # the wings: one small bat wing, cut in two where it folds
+        w0, w1, wh = areas['wing0']['size'][0], areas['wing1']['size'][0], areas['wing0']['size'][1]
+        pic = bat_wing(w0 + w1, wh, bone=dark, bone_light=(226, 84, 60), skin_light=(255, 178, 92), skin=wing, skin_dark=vein, claw=horn, small=True)
+        at = 0
+        for key in ('wing0', 'wing1'):
+            ww = areas[key]['size'][0]
+            strip = pic.crop((at, 0, at + ww, wh))
+            f = faces(*areas[key]['uv'], areas[key]['size'], k)
+            for name, piece in (('front', strip), ('back', strip.transpose(Image.FLIP_LEFT_RIGHT))):
+                x0, y0 = round(f[name][0]), round(f[name][1])
+                sp = piece.load()
+                for y in range(wh):
+                    for x in range(ww):
+                        if sp[x, y][3]:
+                            px[x0 + x, y0 + y] = sp[x, y]
+            at += ww
     elif pid == 'ghost':
         white, shade, deep, eye, cheek = (246, 249, 255, 225), (222, 230, 248, 215), (196, 208, 236, 205), (36, 36, 62, 255), (255, 168, 190, 235)
 
@@ -802,12 +982,19 @@ def paint_pet(pid, px, areas, k, rnd):
             return hem(x, y, w, h)
 
         def hem(x, y, w, h):
-            if y == h - 1:
-                return None if x % 3 == 1 else deep  # a wavy hem
             return white if y < h // 2 else shade
 
+        def ragged(top, low):
+            # a piece of the tail: its last row is torn
+            return lambda x, y, w, h: (None if x % 3 == 1 else low) if y == h - 1 else top
+
         paint_box(px, areas['body'], k, {'front': face, 'top': solid(white), 'bottom': solid(deep), 'all': hem})
+        paint_box(px, areas['dome'], k, {'all': solid(white)})
+        paint_box(px, areas['hem1'], k, {'side': ragged(shade, deep), 'top': solid(shade), 'bottom': solid(deep)})
+        paint_box(px, areas['hem2'], k, {'side': ragged(deep, (176, 190, 226, 190)), 'top': solid(deep), 'bottom': solid((176, 190, 226, 190))})
+        paint_box(px, areas['hem3'], k, {'side': lambda x, y, w, h: None if y == h - 1 and x != w // 2 else (176, 190, 226, 190 - 40 * y), 'top': solid((176, 190, 226, 190)), 'bottom': solid((160, 176, 216, 120))})
         paint_box(px, areas['arm'], k, {'all': solid(shade), 'top': solid(white)})
+        paint_box(px, areas['lid'], k, {'all': lambda x, y, w, h: eye if y == h - 1 else white})
     elif pid == 'bee':
         yellow, light, black, wing, rim = (250, 200, 46), (255, 226, 110), (44, 34, 30), (228, 242, 255), (170, 200, 232)
         stripes = {1, 2, 5, 6}
@@ -820,6 +1007,8 @@ def paint_pet(pid, px, areas, k, rnd):
                                          'bottom': lambda x, y, w, h: black if y in stripes else yellow, 'side': side})
         paint_box(px, areas['sting'], k, {'all': solid(black)})
         paint_box(px, areas['feeler'], k, {'all': solid(black)})
+        paint_box(px, areas['knob'], k, {'all': solid(yellow), 'top': solid(light)})
+        paint_box(px, areas['lid'], k, {'all': lambda x, y, w, h: black if y == h - 1 else light})
         paint_box(px, areas['leg'], k, {'all': solid(black)})
         paint_box(px, areas['wing'], k, {'all': lambda x, y, w, h: rim if x in (0, w - 1) or y in (0, h - 1) else wing})
     elif pid == 'minihammer':
@@ -842,6 +1031,7 @@ def paint_pet(pid, px, areas, k, rnd):
         paint_box(px, areas['collar'], k, {'all': lambda x, y, w, h: light if y == 0 else gold})
         paint_box(px, areas['handle'], k, {'all': lambda x, y, w, h: wood_d if (x + y) % 4 == 0 else wood})
         paint_box(px, areas['grip'], k, {'all': lambda x, y, w, h: grip_d if y % 2 else grip, 'bottom': solid(grip_d)})
+        paint_box(px, areas['lid'], k, {'all': lambda x, y, w, h: (28, 20, 18) if y == h - 1 else light})
 
 
 def unfold(size, density):
@@ -947,30 +1137,41 @@ def wing_shape(kind, w, h):
                 d.ellipse((x, y, x + 4, y + 3.2), fill=(*(white if (j + row) % 2 else light), 255), outline=(*shadow, 255))
         d.line([(0, Y(0.3)), (X(0.25), Y(0.1)), (X(0.6), 0), (X(0.82), Y(0.03)), (w - 1, Y(0.12))], fill=(*line, 255))
     else:
-        bone, bone_light = (58, 40, 48), (96, 70, 80)
-        skin_light, skin, skin_dark = (124, 58, 80), (86, 36, 58), (54, 20, 38)
-        claw = (226, 216, 196)
-        root, elbow, tip = (0, Y(0.2)), (X(0.55), 0), (w - 1, Y(0.1))
-        # finger tips along the bottom, scalloped membrane between them
-        fingers = [(X(0.1), Y(0.78)), (X(0.32), Y(0.98)), (X(0.55), Y(0.94)), (X(0.78), Y(0.8)), (w - 1, Y(0.55))]
-        pts = [root, elbow, tip] + list(reversed(fingers)) + [(0, Y(0.55))]
-        d.polygon(pts, fill=(*skin, 255))
-        prev = (0, Y(0.55))
-        for f in fingers:
-            mid = ((prev[0] + f[0]) / 2, (prev[1] + f[1]) / 2 - Y(0.13))
-            d.polygon([prev, mid, f], fill=(0, 0, 0, 0))
-            d.line([prev, mid, f], fill=(*skin_dark, 255))
-            prev = f
-        # light from above on the upper membrane
-        d.polygon([root, elbow, tip, (X(0.8), Y(0.2)), (X(0.4), Y(0.14)), (0, Y(0.3))], fill=(*skin_light, 255))
-        # finger bones from the elbow, the arm along the top
-        for f in fingers:
-            d.line([elbow, f], fill=(*bone, 255), width=1)
-        d.line([root, elbow, tip], fill=(*bone_light, 255), width=2)
+        return bat_wing(w, h)
+    return im
+
+
+def bat_wing(w, h, bone=(58, 40, 48), bone_light=(96, 70, 80), skin_light=(124, 58, 80), skin=(86, 36, 58), skin_dark=(54, 20, 38), claw=(226, 216, 196), small=False):
+    """A bat-like wing with its root on the left: a membrane scalloped between finger bones (the dragon's; small: a
+    pet's, a few pixels across – thin bones, no claws)."""
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    X = lambda f: f * (w - 1)  # noqa: E731 – fractions of the picture
+    Y = lambda f: f * (h - 1)  # noqa: E731
+    root, elbow, tip = (0, Y(0.2)), (X(0.55), 0), (w - 1, Y(0.1))
+    # finger tips along the bottom, scalloped membrane between them
+    fingers = [(X(0.1), Y(0.78)), (X(0.32), Y(0.98)), (X(0.55), Y(0.94)), (X(0.78), Y(0.8)), (w - 1, Y(0.55))]
+    pts = [root, elbow, tip] + list(reversed(fingers)) + [(0, Y(0.55))]
+    d.polygon(pts, fill=(*skin, 255))
+    prev = (0, Y(0.55))
+    for f in fingers:
+        mid = ((prev[0] + f[0]) / 2, (prev[1] + f[1]) / 2 - Y(0.13))
+        d.polygon([prev, mid, f], fill=(0, 0, 0, 0))
+        d.line([prev, mid, f], fill=(*skin_dark, 255))
+        prev = f
+    # light from above on the upper membrane
+    d.polygon([root, elbow, tip, (X(0.8), Y(0.2)), (X(0.4), Y(0.14)), (0, Y(0.3))], fill=(*skin_light, 255))
+    # finger bones from the elbow, the arm along the top
+    for f in fingers:
+        d.line([elbow, f], fill=(*bone, 255), width=1)
+    d.line([root, elbow, tip], fill=(*bone_light, 255), width=1 if small else 2)
+    if not small:
         d.line([(0, Y(0.2) + 2), (elbow[0], 2)], fill=(*bone, 255))
         # claws on the elbow and the tip
         d.polygon([(elbow[0] - 1, 2), (elbow[0] + 2, 2), (elbow[0] + 1, -1)], fill=(*claw, 255))
         d.polygon([(w - 3, Y(0.1)), (w - 1, Y(0.1) - 1), (w - 1, Y(0.1) + 2)], fill=(*claw, 255))
+    else:
+        im.putpixel((round(elbow[0]), 0), (*claw, 255))
     return im
 
 
@@ -1120,8 +1321,23 @@ def ice_wing(w, h):
     return im
 
 
+# Small pictures for the panes of light (rows of letters; see stamp): a flame, a four-pointed star, a grain.
+FLAME = ['..o..', '..O..', '.oYo.', '.OYO.', 'oYWYo', '.OYO.']
+STAR = ['..a..', '..b..', 'abWba', '..b..', '..a..']
+GRAIN = ['.a.', 'aWa', '.a.']
+
+
+def stamp(px, area, density, rows, colours):
+    """Paints a little picture on every face of a flat box that has room for it (both sides of a pane); rows: one
+    string per row, a letter per pixel – its colour in `colours`, '.' = nothing."""
+    for rect in faces(*area['uv'], area['size'], density).values():
+        if round(rect[2] - rect[0]) == len(rows[0]) and round(rect[3] - rect[1]) == len(rows):
+            fill_face(px, rect, lambda x, y, w, h: colours.get(rows[y][x]))
+
+
 def paint_halo(iid, px, areas, k):
-    """A halo: the ring in its colours (the rainbow one segment by segment), spikes on the dark one, the glow under it."""
+    """A halo: the ring in its colours (the rainbow one segment by segment, two lights on the golden one), spikes on
+    the dark one, icicles under the frost one, flames on the fire one, the glow under it and the sparks round it."""
     style = HALOS[iid]
     rings = sorted(key for key in areas if key.startswith('ring'))
     for key in rings:
@@ -1130,12 +1346,27 @@ def paint_halo(iid, px, areas, k):
             gold = [rainbow(i, light=0.6), rainbow(i), rainbow(i, light=-1)]
         else:
             gold = list(style[:3])
+            lit = {'ringa': 0.4, 'ringb': 0.85}.get(key, 0)  # the lights that run round the golden ring
+            if lit:
+                gold = [lerp(c, (255, 255, 240), lit) for c in gold]
         paint_box(px, areas[key], k, {'top': lambda x, y, w, h, g=gold: g[0], 'bottom': lambda x, y, w, h, g=gold: g[2],
                                        'all': lambda x, y, w, h, g=gold: g[1] if y == 0 else g[2]})
     if 'spike' in areas:
         light, mid, dark = style[:3]
         paint_box(px, areas['spike'], k, {'top': lambda x, y, w, h: light, 'side': lambda x, y, w, h: mid if y < h - 1 else dark, 'bottom': lambda x, y, w, h: dark})
+    for key in areas:
+        if key.startswith('icicle'):
+            light, mid, dark = style[:3]
+            paint_box(px, areas[key], k, {'all': lambda x, y, w, h: (255, 255, 255) if y == h - 1 else light if y % 2 == 0 else mid})
+    if 'flame' in areas:
+        colours = {'W': (255, 250, 200, 255), 'Y': (255, 214, 90, 255), 'O': (255, 140, 40, 235), 'o': (232, 70, 20, 170)}
+        stamp(px, areas['flame'], k, FLAME, colours)
+        stamp(px, areas['flameside'], k, FLAME, colours)
     glow = RAINBOW_GLOW if style is None else style[3]
+    light = (255, 255, 255) if style is None else style[0]
+    colours = {'W': (255, 255, 255, 255), 'b': (*light, 235), 'a': (*glow, 150)}
+    stamp(px, areas['spark'], k, STAR, colours)
+    stamp(px, areas['sparkside'], k, STAR, colours)
     g = faces(*areas['glow']['uv'], areas['glow']['size'], k)
     for name in ('top', 'bottom'):
         x0, y0, x1, y1 = (round(v) for v in g[name])
@@ -1149,6 +1380,11 @@ def paint_halo(iid, px, areas, k):
                     if alpha:
                         c = rainbow(round((math.atan2(dy, dx) / (2 * math.pi)) * 12) % 12, light=0.3) if style is None else glow
                         px[x, y] = (*c, alpha)
+
+
+def gem(base, light, dark):
+    """A cut stone: a light corner, a dark one."""
+    return lambda x, y, w, h: light if (x, y) == (0, 0) else dark if (x, y) == (w - 1, h - 1) else base
 
 
 def edged(base, light, dark):
@@ -1176,7 +1412,11 @@ def paint_hat(iid, px, areas, k, rnd):
         P('cone1', {'side': lambda x, y, w, h: gold if y == h - 1 else cloth(x, y, w, h, 1), 'top': lambda x, y, w, h: purple, 'bottom': lambda x, y, w, h: purple_d})
         P('cone2', {'side': lambda x, y, w, h: cloth(x, y, w, h, 3), 'top': lambda x, y, w, h: purple, 'bottom': lambda x, y, w, h: purple_d})
         P('cone3', {'side': lambda x, y, w, h: cloth(x, y, w, h, 5), 'top': lambda x, y, w, h: purple, 'bottom': lambda x, y, w, h: purple_d})
-        P('tip', {'all': lambda x, y, w, h: star if y == 0 else purple_l})
+        P('tip', {'side': lambda x, y, w, h: cloth(x, y, w, h, 7), 'top': lambda x, y, w, h: purple_l, 'bottom': lambda x, y, w, h: purple_d})
+        P('tip2', {'all': lambda x, y, w, h: purple_l, 'back': lambda x, y, w, h: star, 'bottom': lambda x, y, w, h: purple_d})
+        P('buckle', {'front': lambda x, y, w, h: purple_d if (x, y) == (w // 2, h // 2) and w > 2 else gold if (x + y) % 2 else star, 'all': lambda x, y, w, h: gold})
+        stamp(px, areas['star'], k, STAR, {'W': (255, 255, 255, 255), 'b': (255, 244, 170, 235), 'a': (255, 214, 110, 150)})
+        stamp(px, areas['starside'], k, STAR, {'W': (255, 255, 255, 255), 'b': (255, 244, 170, 235), 'a': (255, 214, 110, 150)})
     elif iid == 'viking':
         steel, steel_l, steel_d, rivet = (146, 152, 166), (198, 204, 214), (92, 96, 110), (236, 238, 242)
         bone, bone_d, tip = (238, 228, 202), (204, 190, 156), (150, 132, 100)
@@ -1184,6 +1424,7 @@ def paint_hat(iid, px, areas, k, rnd):
         P('dome1', {'side': edged(steel, steel_l, steel_d), 'top': framed(steel_l, steel), 'bottom': lambda x, y, w, h: steel_d})
         P('dome2', {'all': lambda x, y, w, h: steel_l})
         P('nasal', {'all': lambda x, y, w, h: steel_l if y == 0 else steel})
+        P('ridge', {'top': lambda x, y, w, h: rivet if y % 2 == 0 else steel_l, 'all': lambda x, y, w, h: steel_d})
         P('horn1', {'all': lambda x, y, w, h: bone if (x + y) % 3 else bone_d})
         P('horn2', {'all': lambda x, y, w, h: bone_d if y == h - 1 else bone})
         P('horn3', {'all': lambda x, y, w, h: tip if y == 0 else bone_d})
@@ -1192,20 +1433,25 @@ def paint_hat(iid, px, areas, k, rnd):
         P('band', {'top': lambda x, y, w, h: gold if x == w // 2 else grey, 'all': lambda x, y, w, h: black})
         P('side', {'all': lambda x, y, w, h: grey})
         light = (120, 120, 138)
-        # the outer side: a glowing ring round a dark middle; front and back: grey with a light top, so the cups show
-        # from every side
-        P('cup', {'side': lambda x, y, w, h: (glow if x in (0, w - 1) or y in (0, h - 1) else black) if w > 2 else light if y == 0 else grey,
+        # the outer side: a ring (dim – the light that beats lies on top of it) round a dark middle; front and back:
+        # grey with a light top, so the cups show from every side
+        dim = (30, 112, 132)
+        P('cup', {'side': lambda x, y, w, h: (dim if x in (0, w - 1) or y in (0, h - 1) else black) if w > 2 else light if y == 0 else grey,
                   'top': lambda x, y, w, h: light, 'bottom': lambda x, y, w, h: black})
+        P('light', {'side': lambda x, y, w, h: (*glow, 255) if x in (0, w - 1) or y in (0, h - 1) else None})
+        P('arm', {'all': lambda x, y, w, h: grey, 'top': lambda x, y, w, h: light})
+        P('mic', {'all': lambda x, y, w, h: black if (x + y) % 2 else grey, 'front': lambda x, y, w, h: glow if x == 0 else black if (x + y) % 2 else grey})
     elif iid == 'catears':
         fur, fur_l, fur_d, pink = (238, 236, 240), (255, 255, 255), (196, 192, 204), (255, 158, 196)
-        for key in ('ear1', 'ear2', 'ear3'):
-            P(key, {'front': lambda x, y, w, h: pink if 0 < x < w - 1 or w == 1 else fur, 'top': lambda x, y, w, h: fur_l,
+        for key in ('ear1', 'ear2', 'ear3', 'ear4'):
+            P(key, {'front': lambda x, y, w, h: pink if 0 < x < w - 1 else fur_l if w == 1 else fur, 'top': lambda x, y, w, h: fur_l,
                     'side': lambda x, y, w, h: fur if (x + y) % 3 else fur_d, 'bottom': lambda x, y, w, h: fur_d})
     elif iid == 'devilhorns':
         red, red_l, red_d, tip = (198, 28, 30), (240, 82, 62), (128, 14, 20), (80, 6, 10)
         P('horn1', {'all': lambda x, y, w, h: red_l if y == 0 else red if (x + y) % 3 else red_d})
         P('horn2', {'all': lambda x, y, w, h: red_l if x == 0 else red})
         P('horn3', {'all': lambda x, y, w, h: tip})
+        P('ember', {'all': lambda x, y, w, h: (255, 110, 36, 130), 'top': lambda x, y, w, h: (255, 196, 84, 170), 'bottom': lambda x, y, w, h: (220, 40, 20, 90)})
     elif iid == 'partyhat':
         stripes = [(255, 92, 144), (92, 200, 255), (255, 222, 84), (140, 230, 120)]
         for key in ('cone1', 'cone2', 'cone3'):
@@ -1220,6 +1466,7 @@ def paint_hat(iid, px, areas, k, rnd):
                     'bottom': lambda x, y, w, h: cloth_d})
         P('visor', {'top': lambda x, y, w, h: gold if y == 0 else cloth_l, 'bottom': lambda x, y, w, h: gold_d if y == 0 else cloth_d,
                     'side': lambda x, y, w, h: gold})
+        P('button', {'top': lambda x, y, w, h: gold, 'all': lambda x, y, w, h: gold_d})
     elif iid == 'flowercrown':
         leaf, leaf_l, leaf_d = (70, 160, 70), (120, 206, 96), (40, 110, 50)
         P('leaves', {'side': lambda x, y, w, h: leaf_l if (x * 5 + rnd.randrange(3)) % 4 == 0 else leaf if x % 2 else leaf_d, 'top': clear, 'bottom': clear})
@@ -1227,6 +1474,8 @@ def paint_hat(iid, px, areas, k, rnd):
         for key, (petal, centre) in petals.items():
             if key in areas:
                 P(key, {'top': lambda x, y, w, h, c=centre: c, 'all': lambda x, y, w, h, p=petal: p})
+        stamp(px, areas['pollen'], k, GRAIN, {'W': (255, 255, 240, 255), 'a': (255, 226, 120, 190)})
+        stamp(px, areas['pollenside'], k, GRAIN, {'W': (255, 255, 240, 255), 'a': (255, 226, 120, 190)})
 
 
 def paint_item(iid, item):
@@ -1236,12 +1485,19 @@ def paint_item(iid, item):
     px = im.load()
     rnd = random.Random(iid)
     if item['slot'] == 'wings':
-        a = areas['wing']
-        w, h, _ = a['size']
-        pic = wing_shape(iid, w * k, h * k)
-        f = faces(*a['uv'], a['size'], k)
-        im.alpha_composite(pic, (round(f['front'][0]), round(f['front'][1])))
-        im.alpha_composite(pic.transpose(Image.FLIP_LEFT_RIGHT), (round(f['back'][0]), round(f['back'][1])))
+        # one picture of the whole wing, cut into its three pieces (the back face is the same picture mirrored)
+        pieces = [areas[f'wing{i}'] for i in range(3)]
+        h = pieces[0]['size'][1]
+        pic = wing_shape(iid, sum(a['size'][0] for a in pieces) * k, h * k)
+        WING_PICTURES[iid] = pic
+        at = 0
+        for a in pieces:
+            w = a['size'][0]
+            strip = pic.crop((at * k, 0, (at + w) * k, h * k))
+            f = faces(*a['uv'], a['size'], k)
+            im.alpha_composite(strip, (round(f['front'][0]), round(f['front'][1])))
+            im.alpha_composite(strip.transpose(Image.FLIP_LEFT_RIGHT), (round(f['back'][0]), round(f['back'][1])))
+            at += w
     elif item['slot'] == 'prop':
         paint_prop(iid, px, areas, k)
     elif item['slot'] == 'pet':
@@ -1268,8 +1524,14 @@ def paint_item(iid, item):
             return gold_d if edge else (velvet if (x + y) % 3 else velvet_d)
 
         paint_box(px, areas['band'], k, {'side': band_side, 'top': velvet_top, 'bottom': lambda x, y, w, h: gold_d})
-        paint_box(px, areas['spike'], k, {'top': lambda x, y, w, h: (255, 250, 220), 'side': lambda x, y, w, h: gold_l if y == 0 else gold if y == 1 else gold_d,
+        for key in ('spike', 'point'):
+            paint_box(px, areas[key], k, {'top': lambda x, y, w, h: (255, 250, 220), 'side': lambda x, y, w, h: gold_l if y == 0 else gold if y < h - 1 else gold_d,
                                            'bottom': lambda x, y, w, h: gold_d})
+        paint_box(px, areas['ruby'], k, {'all': gem((226, 34, 56), (255, 150, 160), (140, 12, 34))})
+        paint_box(px, areas['sapphire'], k, {'all': gem((44, 124, 236), (160, 208, 255), (20, 60, 150))})
+        paint_box(px, areas['emerald'], k, {'all': gem((44, 196, 96), (170, 246, 190), (16, 110, 50))})
+        stamp(px, areas['star'], k, STAR, {'W': (255, 255, 255, 255), 'b': (255, 246, 190, 235), 'a': (255, 220, 120, 150)})
+        stamp(px, areas['starside'], k, STAR, {'W': (255, 255, 255, 255), 'b': (255, 246, 190, 235), 'a': (255, 220, 120, 150)})
     elif iid == 'tophat':
         black, black_l, black_d, red, red_l = (30, 28, 34), (58, 54, 66), (16, 14, 18), (176, 28, 36), (226, 70, 70)
         paint_box(px, areas['brim'], k, {'top': lambda x, y, w, h: black_l if (x in (0, w - 1) or y in (0, h - 1)) else black,
@@ -1283,6 +1545,11 @@ def paint_item(iid, item):
         bx = round(fr[0]) + 3
         px[bx, round(fr[1])] = (255, 214, 90, 255)
         px[bx, round(fr[1]) + 1] = (210, 160, 40, 255)
+        # the buckle itself: a golden frame that stands out of the ribbon
+        paint_box(px, areas['buckle'], k, {'front': lambda x, y, w, h: (255, 236, 150) if (x, y) == (0, 0) else (246, 196, 60) if (x + y) % 2 == 0 else (200, 150, 36),
+                                            'all': lambda x, y, w, h: (210, 160, 40)})
+        stamp(px, areas['star'], k, STAR, {'W': (255, 255, 255, 255), 'b': (255, 246, 190, 235), 'a': (255, 220, 120, 150)})
+        stamp(px, areas['starside'], k, STAR, {'W': (255, 255, 255, 255), 'b': (255, 246, 190, 235), 'a': (255, 220, 120, 150)})
     elif iid == 'santa':
         red, red_l, red_d = (204, 30, 38), (236, 70, 64), (150, 18, 28)
         white, white_d = (250, 250, 246), (214, 218, 226)
@@ -1294,7 +1561,7 @@ def paint_item(iid, item):
             return red_l if y == 0 and x % 3 == 0 else red_d if (x + y * 2) % 7 == 0 else red
 
         paint_box(px, areas['fur'], k, {'all': fur})
-        for key in ('cone1', 'cone2', 'cone3', 'tip'):
+        for key in ('cone1', 'cone2', 'cone3', 'tip', 'end'):
             paint_box(px, areas[key], k, {'all': cloth, 'top': lambda x, y, w, h: red_l})
         paint_box(px, areas['pompom'], k, {'all': fur})
     return im, areas, tw, th
@@ -1309,9 +1576,12 @@ def project_hat(item, tex, areas, view):
     k = item['density']
     boxes = []
     for part in item['parts']:
+        if part.get('anim') in HIDDEN_AT_REST or part.get('glow'):
+            continue  # what comes and goes, and lights lying on the hat (a flat picture cannot glow)
+        cx, cy, cz = part['pivot']
         for b in part['boxes']:
             (ox, oy, oz), (w, h, d), g = b['origin'], b['size'], b['inflate']
-            boxes.append((ox - g, oy - g, oz - g, ox + w + g, oy + h + g, oz + d + g, b))
+            boxes.append((cx + ox - g, cy + oy - g, cz + oz - g, cx + ox + w + g, cy + oy + h + g, cz + oz + d + g, b))
     x0 = min(b[0] for b in boxes)
     x1 = max(b[3] for b in boxes)
     y0 = min(b[1] for b in boxes)
@@ -1327,6 +1597,8 @@ def project_hat(item, tex, areas, view):
             continue
         w, h = round((bx1 - bx0) * PX), round((by1 - by0) * PX)
         face = face.resize((max(1, w), max(1, h)), Image.NEAREST)
+        if b['mirror']:
+            face = face.transpose(Image.FLIP_LEFT_RIGHT)
         left = bx0 - x0 if view == 'front' else x1 - bx1  # seen from behind, left and right swap
         out.alpha_composite(face, (round(left * PX), round((by0 - y0) * PX)))
     # skin pixels of the figure: the head's x 0 is the figure's 8, its y 0 the figure's 8
@@ -1340,6 +1612,8 @@ def project_pet(item, tex, areas, view):
     anchor = PICTURE_WALK if item.get('move') == 'walk' else PICTURE_FLY
     boxes = []
     for part in item['parts']:
+        if part.get('anim') in HIDDEN_AT_REST:
+            continue
         s = part['scale']
         px_, py_, pz_ = (part['pivot'][i] + anchor[i] for i in range(3))
         for b in part['boxes']:
@@ -1378,8 +1652,9 @@ def project_pet(item, tex, areas, view):
 def halo_picture(iid='halo'):
     style = HALOS[iid]
     w, h = 11, 4
-    top = 2 if 'spike' in str(ITEMS[iid]['parts']) else 0  # room for the spikes above the ring
-    out = Image.new('RGBA', (w * PX, (h + top) * PX), (0, 0, 0, 0))
+    top = 2 if iid in ('halovoid', 'halofire') else 0  # room for the spikes or the flames above the ring
+    low = 1 if iid == 'halofrost' else 0  # … and for the icicles under it
+    out = Image.new('RGBA', (w * PX, (h + top + low) * PX), (0, 0, 0, 0))
     d = ImageDraw.Draw(out)
     oy = top * PX
     ring = (3, 3 + oy, w * PX - 4, h * PX - 4 + oy)
@@ -1387,6 +1662,17 @@ def halo_picture(iid='halo'):
     gc = RAINBOW_GLOW if style is None else style[3]
     ImageDraw.Draw(glow).ellipse((2, 2 + oy, w * PX - 3, h * PX - 3 + oy), outline=(*gc, 150), width=5)
     out.alpha_composite(glow.filter(ImageFilter.GaussianBlur(2)))
+    cx, cy, rx, ry = w * PX / 2, oy + h * PX / 2, w * PX / 2 - 4, h * PX / 2 - 4
+
+    def on_ring(fx, front):
+        """A point of the ring: fx -1 … 1 across it, on its far or its near side."""
+        return cx + fx * rx, cy + (1 if front else -1) * math.sqrt(max(0.0, 1 - fx * fx)) * ry
+
+    if iid == 'halofrost':  # icicles hang from the near side
+        light, mid, dark = style[:3]
+        for fx, length in ((-0.7, 4), (-0.25, 6), (0.3, 4), (0.75, 5)):
+            x, y = on_ring(fx, True)
+            d.polygon([(x - 1.5, y), (x + 1.5, y), (x, y + length)], fill=(*light, 255), outline=(*mid, 255))
     if style is None:
         for i in range(12):
             d.arc(ring, i * 30, i * 30 + 31, fill=(*rainbow(i), 255), width=3)
@@ -1395,24 +1681,34 @@ def halo_picture(iid='halo'):
         light, mid, dark = style[:3]
         d.ellipse(ring, outline=(*mid, 255), width=3)
         d.arc(ring, 190, 350, fill=(*light, 255), width=2)
-        if top:
-            cx, cy, rx = w * PX / 2, oy + h * PX / 2, w * PX / 2 - 4
+        if iid == 'halovoid':
             for fx in (-0.8, -0.35, 0.35, 0.8):
-                x = cx + fx * rx
-                y = cy - math.sqrt(max(0.0, 1 - fx * fx)) * (h * PX / 2 - 4)
+                x, y = on_ring(fx, False)
                 d.polygon([(x - 3, y), (x + 3, y), (x, y - top * PX - 1)], fill=(*mid, 255), outline=(*dark, 255))
-    place = {'x': 8 - w / 2, 'y': round(8 + HALO_Y - h / 2 - top, 3), 'w': w, 'h': h + top}
+        if iid == 'halofire':
+            for fx, tall in ((-0.82, 6), (-0.4, 8), (0.05, 7), (0.5, 8), (0.86, 6)):
+                x, y = on_ring(fx, False)
+                d.polygon([(x - 2.5, y + 1), (x + 2.5, y + 1), (x + 0.5, y - tall)], fill=(*mid, 255))
+                d.polygon([(x - 1, y + 1), (x + 1, y + 1), (x, y - tall * 0.55)], fill=(*light, 255))
+    # a spark or two going round it
+    spark = (255, 255, 255) if style is None else style[0]
+    for fx, front in ((-0.98, True), (0.62, True)):
+        x, y = on_ring(fx * 1.12, front)
+        x, y = round(x), round(y) + (2 if front else -2)
+        d.line((x - 2, y, x + 2, y), fill=(*spark, 230))
+        d.line((x, y - 2, x, y + 2), fill=(*spark, 230))
+        out.putpixel((max(0, min(out.width - 1, x)), max(0, min(out.height - 1, y))), (255, 255, 255, 255))
+    place = {'x': 8 - w / 2, 'y': round(8 + HALO_Y - h / 2 - top, 3), 'w': w, 'h': h + top + low}
     return out, place
 
 
 def wings_picture(iid, tex, areas, item, under):
     """Both wings seen from behind, raised a little – they fit next to the figure (and above its shoulders)."""
     k = item['density']
-    a = areas['wing']
-    f = faces(*a['uv'], a['size'], k)
-    pic = tex.crop(tuple(round(v) for v in f['back']))  # as seen from behind: tip on the left, root on the right
+    whole = WING_PICTURES[iid]
+    pic = whole.transpose(Image.FLIP_LEFT_RIGHT)  # as seen from behind: tip on the left, root on the right
     # skin pixels: each wing 9 wide; the figure is 16 wide, the canvas has one pixel of room on each side
-    span_w, span_h = 9.0, a['size'][1] * 9.0 / a['size'][0]
+    span_w, span_h = 9.0, whole.height * 9.0 / whole.width
     wing = pic.resize((round(span_w * PX), round(span_h * PX)), Image.NEAREST)
     wing = wing.rotate(-14, resample=Image.NEAREST, expand=True)
     total_w = 18 * PX
@@ -1528,9 +1824,15 @@ def main():
                 boxes.append({'origin': [round(c, 4) for c in b['origin']], 'size': b['size'], 'uv': [u, v], 'inflate': b['inflate'], 'mirror': b['mirror']})
             part = {'bone': p['bone'], 'pivot': p['pivot'], 'rot': p.get('rot', [0, 0, 0]), 'scale': p.get('scale', 1), 'anim': p.get('anim', ''), 'boxes': boxes}
             if p.get('parent', -1) >= 0:
+                assert p['parent'] < len(parts), f'{iid}: a part hangs on an earlier part'
                 part['parent'] = p['parent']
+            for key in ('phase', 'rate', 'glow'):  # where in its animation's cycle, how fast / how far, glowing by itself
+                if key in p:
+                    part[key] = p[key]
             parts.append(part)
         entry = {'id': iid, 'slot': item['slot'], 'texture': [tw, th], 'density': item['density'], 'glow': item.get('glow', False), 'parts': parts}
+        if 'wing' in item:
+            entry['wing'] = item['wing']
         if item['slot'] == 'pet':
             entry['move'] = item['move']
             if item['move'] == 'fly':

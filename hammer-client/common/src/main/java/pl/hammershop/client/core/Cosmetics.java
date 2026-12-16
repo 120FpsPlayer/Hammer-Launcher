@@ -56,9 +56,15 @@ public final class Cosmetics {
     public enum Bone { HEAD, BODY, PET, RIGHT_ARM, LEFT_ARM }
 
     public enum Anim {
-        NONE, FLAP_LEFT, FLAP_RIGHT, BOB,
+        NONE,
+        // wings: the inner piece at the back, and the outer pieces that hang on it and trail behind its beat
+        FLAP_LEFT, FLAP_RIGHT, FOLD_LEFT, FOLD_RIGHT,
+        // a halo: the ring floats (and turns), its glow breathes, sparks go round it, flames flicker on it
+        BOB, GLOW, ORBIT, FLICKER,
+        // hats: a pom-pom that swings behind the head's moves, a gem that glints, an ear that twitches, a light that beats
+        DANGLE, GLINT, TWITCH, PULSE,
         // a pet's parts
-        BODY, HEAD, TAIL, LEG_FL, LEG_FR, LEG_BL, LEG_BR, BEAT_LEFT, BEAT_RIGHT, BUZZ_LEFT, BUZZ_RIGHT
+        BODY, HEAD, TAIL, LEG_FL, LEG_FR, LEG_BL, LEG_BR, BEAT_LEFT, BEAT_RIGHT, BUZZ_LEFT, BUZZ_RIGHT, BLINK, EAR, WISP
     }
 
     /** One piece on a bone: quads in its own space, hung at the pivot (block units) and moved by its animation. */
@@ -68,12 +74,22 @@ public final class Cosmetics {
         public final float py;
         public final float pz;
         public final Anim anim;
-        /** A pet's part that hangs on another one (a leg on the body): that part's index, or -1. */
+        /** A part that hangs on another one (a leg on the body, a wing's tip on the wing): that part's index, or -1. */
         public final int parent;
         /** Per vertex: x, y, z (blocks), u, v (0–1), normal x, y, z – four vertices per quad. */
         public final float[] quads;
+        /** Where in its animation's cycle this part is (its own number: a wing's piece counted from the back, a spark's place on its round). */
+        public final float phase;
+        /** How fast or how far its animation goes (1 = as usual; a ring's turning speed, how far a pom-pom swings). */
+        public final float rate;
+        /** Drawn at full brightness and see-through, whatever its item is (a gem's glint, embers on a wing). */
+        public final boolean glow;
 
         Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads) {
+            this(bone, px, py, pz, anim, parent, quads, 0, 1, false);
+        }
+
+        Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads, float phase, float rate, boolean glow) {
             this.bone = bone;
             this.px = px;
             this.py = py;
@@ -81,6 +97,9 @@ public final class Cosmetics {
             this.anim = anim;
             this.parent = parent;
             this.quads = quads;
+            this.phase = phase;
+            this.rate = rate;
+            this.glow = glow;
         }
 
         public int vertices() {
@@ -97,23 +116,37 @@ public final class Cosmetics {
         public final List<Part> parts;
         /** A pet that walks on the ground (the fox); the others fly. */
         public final boolean walks;
-        /** How high a flying pet keeps above its player's feet (blocks). */
+        /** How a flying pet keeps above its player's feet (blocks). */
         public final float hover;
+        /** How wings move (never null: plain wings when the file says nothing). */
+        public final WingStyle wing;
+        /** Some part glows though the item does not (or the other way round): it needs a second way of drawing. */
+        public final boolean mixed;
 
-        /** The highest and the lowest point (blocks on its bone, y grows downwards). */
+        /** The highest and the lowest point (blocks on its bone, y grows downwards) – of what always shows. */
         public final float top;
         public final float bottom;
 
         Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover) {
+            this(id, slot, glow, parts, walks, hover, WingStyle.PLAIN);
+        }
+
+        Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover, WingStyle wing) {
             this.id = id;
             this.slot = slot;
             this.glow = glow;
             this.parts = parts;
             this.walks = walks;
             this.hover = hover;
+            this.wing = wing;
+            boolean other = false;
+            for (Part p : parts) other |= p.glow != glow;
+            this.mixed = other;
             float t = Float.MAX_VALUE;
             float b = -Float.MAX_VALUE;
             for (Part p : parts) {
+                // sparks, glints and the glow come and go: they do not count for the height
+                if (p.anim == Anim.ORBIT || p.anim == Anim.GLINT || p.anim == Anim.GLOW || p.anim == Anim.FLICKER || p.anim == Anim.BLINK) continue;
                 for (int i = 1; i < p.quads.length; i += STRIDE) {
                     t = Math.min(t, p.py + p.quads[i]);
                     b = Math.max(b, p.py + p.quads[i]);
@@ -128,6 +161,94 @@ public final class Cosmetics {
         }
     }
 
+    /**
+     * How a pair of wings moves (an item's "wing" in cosmetics.json; angles in degrees). rest / spread: how far they
+     * are swept back standing and in the air; idle / beat: how far a beat goes standing and in the air; tempo: beats
+     * faster (above 1) or slower than plain wings; lag: how far each outer piece trails behind the one before it
+     * (radians of the beat) and curl: how much it bends for that; lift: how much of the beat also goes up and down;
+     * shape: 0 an even beat, 1 a heavy one (slow up, hard down), 2 a flutter that rests open now and then; shiver: a
+     * fast tremble; tuck: how much further back they fold when the player sneaks.
+     */
+    public record WingStyle(float rest, float spread, float idle, float beat, float tempo, float lag, float curl, float lift, int shape, float shiver, float tuck) {
+        static final WingStyle PLAIN = new WingStyle(24, 8, 5, 26, 1, 0.55f, 1.2f, 0.5f, 0, 0, 26);
+    }
+
+    /**
+     * How a player moves, as their cosmetics feel it – kept per player and moved on once a frame ({@link #advance}):
+     * in the air or sneaking (eased), how fast they walk, where the wings are in their beat (so the beat can speed up
+     * without a jump) and how far the things that hang (a pom-pom, a tassel) have swung behind the head.
+     */
+    public static final class Motion {
+        /** The player's age in ticks, with the partial tick. */
+        public float ticks;
+        /** 0 on the ground … 1 flying, falling or jumping. */
+        public float flight;
+        /** 0 … 1 sneaking. */
+        public float sneak;
+        /** 0 standing … 1 sprinting. */
+        public float speed;
+        /** The wings' beat (radians, ever growing). */
+        public double beat;
+        /** What hangs has swung this far (radians): forwards / backwards and to a side. */
+        public float swingX;
+        public float swingZ;
+        private float vx;
+        private float vz;
+        private float last = -1;
+        private float yaw;
+        private double y;
+        private float rise;
+
+        /**
+         * One frame on. ticks: the player's age with the partial tick; air: flying, falling or jumping; step: how far
+         * they went sideways in the last tick (blocks); yaw: where the head looks (degrees); y: how high they are.
+         */
+        public void advance(float ticks, boolean air, boolean sneaking, double step, float yaw, double y) {
+            float dt = ticks - last;
+            float pace = (float) Math.max(0, Math.min(1, step / 0.26));
+            if (last < 0 || dt < 0 || dt > 40) {
+                // the first time, or back in view after a while: nothing to ease from
+                flight = air ? 1 : 0;
+                sneak = sneaking ? 1 : 0;
+                speed = pace;
+                swingX = swingZ = vx = vz = rise = 0;
+                this.yaw = yaw;
+                this.y = y;
+                dt = 0;
+            }
+            this.ticks = ticks;
+            last = ticks;
+            // (drawn a second time in the same frame – the figure in the inventory, turned to the mouse – nothing moves on)
+            if (dt > 0) {
+                flight += ((air ? 1 : 0) - flight) * Math.min(1, dt * 0.16f);
+                sneak += ((sneaking ? 1 : 0) - sneak) * Math.min(1, dt * 0.3f);
+                speed += (pace - speed) * Math.min(1, dt * 0.2f);
+                // slow breaths standing, faster running, fast in the air
+                beat += dt * TAU / (58 - 47 * Math.max(flight, 0.45f * speed));
+                // what hangs lags behind: turning the head throws it sideways, going up leaves it below, and a spring
+                // (stepped a little at a time, so a slow frame cannot blow it up) swings it back and past
+                float turned = (yaw - this.yaw) % 360;
+                if (turned > 180) turned -= 360;
+                if (turned < -180) turned += 360;
+                float up = (float) (y - this.y) / dt;
+                rise += (up - rise) * Math.min(1, dt * 0.6f);
+                float toZ = Math.max(-0.7f, Math.min(0.7f, -turned / dt * 0.028f));
+                float toX = Math.max(-0.7f, Math.min(0.7f, rise * 1.1f)) - 0.12f * speed + 0.1f * speed * (float) Math.sin(ticks * 0.66);
+                for (float left = Math.min(dt, 6); left > 0; left -= 0.5f) {
+                    float h = Math.min(left, 0.5f);
+                    vx += (0.1f * (toX - swingX) - 0.13f * vx) * h;
+                    vz += (0.1f * (toZ - swingZ) - 0.13f * vz) * h;
+                    swingX += vx * h;
+                    swingZ += vz * h;
+                }
+                swingX = Math.max(-0.9f, Math.min(0.9f, swingX));
+                swingZ = Math.max(-0.9f, Math.min(0.9f, swingZ));
+                this.yaw = yaw;
+                this.y = y;
+            }
+        }
+    }
+
     /** A moving cape: its texture is a strip of `frames` cape pictures, one under the other, shown `fps` per second. */
     public record MovingCape(String id, int frames, int fps, String fallback) {
         /** The frame to show at this moment (the same for everybody, so all players' capes move together). */
@@ -137,6 +258,7 @@ public final class Cosmetics {
     }
 
     public static final int STRIDE = 8;
+    private static final double TAU = 2 * Math.PI;
     private static final String FILE = "/assets/hammerclient/cosmetics.json";
 
     private static volatile Catalog catalog;
@@ -265,34 +387,163 @@ public final class Cosmetics {
 
     // ───────────── animation ─────────────
 
+    /** How many numbers {@link #animate} and {@link #animatePet} fill. */
+    public static final int MOVE = 8;
+
     /**
      * Moves a part for this moment: out = {dx, dy, dz (blocks, on top of the pivot), rx, ry, rz (radians, applied z,
-     * then y, then x)}. ticks: the player's age in ticks (with the partial tick, so it is smooth and every player has
-     * their own rhythm); flight: 0 = on the ground, 1 = flying or falling – the wings open wide and beat fast.
+     * then y, then x), size (1 = as built), alpha (1 = solid; 0 = not there at this moment)}. For a part with a
+     * parent the move is in the parent's frame.
      */
-    public static void animate(Part p, float ticks, float flight, float[] out) {
+    public static void animate(Item item, Part p, Motion m, float[] out) {
         out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = 0;
+        out[6] = out[7] = 1;
+        float t = m.ticks;
         switch (p.anim) {
-            case FLAP_LEFT, FLAP_RIGHT -> {
-                float f = Math.max(0, Math.min(1, flight));
-                // folded back a little and beating slowly – or wide open and beating fast
-                double idle = Math.sin(ticks * 2 * Math.PI / 56);
-                double fast = Math.sin(ticks * 2 * Math.PI / 9);
-                double fold = lerp(24 + 5 * idle, 8 + 6 * fast, f);
-                double beat = lerp(-8 + 5 * idle, -6 + 28 * fast, f);
-                float sign = p.anim == Anim.FLAP_LEFT ? 1 : -1;
-                out[4] = (float) Math.toRadians(-fold * sign);
-                out[5] = (float) Math.toRadians(beat * sign);
+            case FLAP_LEFT, FLAP_RIGHT, FOLD_LEFT, FOLD_RIGHT -> {
+                WingStyle w = item.wing;
+                boolean left = p.anim == Anim.FLAP_LEFT || p.anim == Anim.FOLD_LEFT;
+                boolean root = p.anim == Anim.FLAP_LEFT || p.anim == Anim.FLAP_RIGHT;
+                float sign = left ? 1 : -1;
+                float f = Math.max(0, Math.min(1, m.flight));
+                float run = m.speed * (1 - f);
+                float seg = root ? 0 : Math.max(1, p.phase);
+                double phase = m.beat * w.tempo;
+                // how far a beat goes: little breaths standing, wide in the air, held in while sneaking
+                double amp = (lerp(w.idle, w.beat, f) + 3 * run) * (1 - 0.6 * m.sneak);
+                double here = wave(phase - w.lag * seg, w.shape);
+                double lift = wave(phase - w.lag * seg - 0.7, w.shape);
+                double shiver = w.shiver == 0 ? 0 : w.shiver * Math.sin(t * 1.7 + seg * 2.3 + (left ? 0 : 1.9)) * (0.5 + 0.5 * Math.sin(t * 0.23 + seg));
+                if (root) {
+                    // swept back at rest, open in the air, streaming back at a run and folded away while sneaking –
+                    // and never beating further forward than the back it grows from (it would go through the arms)
+                    double sweep = Math.max(lerp(w.rest, w.spread, f) + w.tuck * m.sneak + 9 * run, amp - 3);
+                    out[4] = (float) Math.toRadians(-(sweep - amp * here + shiver) * sign);
+                    out[5] = (float) Math.toRadians(-(7 + 5 * f - 5 * m.sneak + w.lift * amp * lift) * sign);
+                    out[3] = (float) Math.toRadians(4 * m.sneak - 3 * run);
+                } else {
+                    // an outer piece trails behind the piece before it: bent back on the way forward, flung out on
+                    // the way back; curled round the back a little at rest and more while sneaking
+                    double before = wave(phase - w.lag * (seg - 1), w.shape);
+                    double liftBefore = wave(phase - w.lag * (seg - 1) - 0.7, w.shape);
+                    double curl = lerp(7, 2, f) + 15 * m.sneak + 4 * run;
+                    out[4] = (float) Math.toRadians(-(curl - w.curl * amp * (here - before) + shiver) * sign);
+                    out[5] = (float) Math.toRadians(-(0.5 * w.curl * w.lift * amp * (lift - liftBefore)) * sign);
+                }
             }
-            case BOB -> out[1] = (float) (Math.sin(ticks * 2 * Math.PI / 64) * 0.7 / 16);
+            case BOB -> {
+                // floats up and down; a ring with a rate also turns slowly and tips a little, like a spun coin
+                out[1] = bob(t);
+                if (p.rate != 1 || p.phase != 0) {
+                    out[4] = (float) (t * TAU / 220 * p.rate + p.phase);
+                    out[3] = (float) (Math.sin(t * TAU / 97) * 0.035);
+                    out[5] = (float) (Math.cos(t * TAU / 131) * 0.035);
+                }
+            }
+            case GLOW -> {
+                // the light under a halo breathes: a little bigger and brighter, then back
+                out[1] = bob(t);
+                double breath = Math.sin(t * TAU / 46 + p.phase);
+                out[6] = (float) (1 + 0.07 * breath);
+                out[7] = (float) (0.8 + 0.2 * breath);
+            }
+            case ORBIT -> {
+                // a spark going round the head – as far from its middle as the part's pivot is – rising and sinking,
+                // twinkling
+                double round = t * TAU / 110 * p.rate + p.phase;
+                double far = Math.sqrt(p.px * p.px + p.pz * p.pz);
+                out[0] = (float) (Math.sin(round) * far) - p.px;
+                out[2] = (float) (Math.cos(round) * far) - p.pz;
+                out[1] = bob(t) + (float) (Math.sin(t * TAU / 37 + p.phase * 2) * 0.9 / 16);
+                out[4] = (float) round;
+                double twinkle = Math.sin(t * TAU / 17 + p.phase * 3);
+                out[6] = (float) (0.75 + 0.35 * twinkle);
+                out[7] = (float) (0.7 + 0.3 * twinkle);
+            }
+            case FLICKER -> {
+                // a little flame: it jumps, never the same twice
+                double n = Math.sin(t * 0.9 + p.phase) * 0.5 + Math.sin(t * 1.63 + p.phase * 1.7) * 0.3 + Math.sin(t * 2.71 + p.phase * 0.6) * 0.2;
+                out[6] = (float) (0.85 + 0.3 * n);
+                out[7] = (float) Math.max(0.35, Math.min(1, 0.8 + 0.35 * n));
+            }
+            case DANGLE -> {
+                // hangs and swings: behind the head's moves, and a little by itself
+                out[3] = (float) ((m.swingX + 0.05 * Math.sin(t * 0.071 + p.phase)) * p.rate);
+                out[5] = (float) ((m.swingZ + 0.04 * Math.sin(t * 0.053 + p.phase + 1)) * p.rate);
+            }
+            case GLINT -> {
+                // a glint: nothing most of the time, then a star that opens, turns and is gone
+                double g = Math.sin(t * TAU / (64 * p.rate) + p.phase);
+                float k = g < 0.84 ? 0 : (float) ((g - 0.84) / 0.16);
+                out[6] = 0.3f + 0.9f * k;
+                out[7] = k;
+                out[5] = (float) (t * 0.12);
+            }
+            case TWITCH -> {
+                // an ear: still, then a quick flick or two
+                double u = (t + p.phase * 37) % (83 * p.rate);
+                double flick = u < 9 ? Math.sin(u / 9 * Math.PI * 2) * (1 - u / 9) : 0;
+                out[5] = (float) (flick * 0.3 * (p.phase % 2 == 0 ? 1 : -1));
+                out[3] = (float) (Math.abs(flick) * 0.12 + m.swingX * 0.3);
+            }
+            case PULSE -> {
+                // a light beating like music: up on the beat, falling off between
+                double u = ((t + p.phase) % 10) / 10;
+                out[7] = (float) (0.45 + 0.55 * Math.exp(-3.5 * u));
+            }
             default -> {
             }
         }
     }
 
-    // ───────────── pets ─────────────
+    /** A halo floating: up and down a little under a pixel. */
+    private static float bob(float ticks) {
+        return (float) (Math.sin(ticks * TAU / 64) * 0.7 / 16);
+    }
 
-    private static final double TAU = 2 * Math.PI;
+    /** One beat of a wing, -1 … 1, in the shape of its {@link WingStyle}. */
+    private static double wave(double phase, int shape) {
+        switch (shape) {
+            case 1:
+                // heavy: it rises slowly and comes down hard
+                return Math.sin(phase + 0.55 * Math.sin(phase));
+            case 2: {
+                // a flutter: a few quick beats, then held open for a moment
+                double rest = Math.max(0, Math.min(1, 0.4 + 1.5 * Math.sin(phase / 3.5)));
+                return Math.sin(phase) * rest + 0.6 * (1 - rest);
+            }
+            default:
+                return Math.sin(phase);
+        }
+    }
+
+    /**
+     * The matrix (column after column, like JOML's) of part `index` of a worn item on its bone for this moment: its
+     * pivot and animation, on top of the part it hangs on. lift: the whole item this much higher (blocks, negative =
+     * up: a halo over a hat). scratch: {@link #MOVE} floats – afterwards scratch[7] is how solid the part is. False:
+     * the part is not there at this moment (a glint between two glints) and nothing was worked out.
+     */
+    public static boolean wornMatrix(Item item, int index, Motion m, float lift, float[] out, float[] scratch) {
+        Part p = item.parts.get(index);
+        float px = p.px;
+        float py = p.py + lift;
+        float pz = p.pz;
+        if (p.parent >= 0 && p.parent < index) {
+            if (!wornMatrix(item, p.parent, m, lift, out, scratch)) return false;
+            Part q = item.parts.get(p.parent);
+            px -= q.px;
+            py -= q.py + lift;
+            pz -= q.pz;
+        } else identity(out);
+        animate(item, p, m, scratch);
+        if (scratch[7] <= 0.004f || scratch[6] <= 0.004f) return false;
+        translate(out, px + scratch[0], py + scratch[1], pz + scratch[2]);
+        rotate(out, scratch[3], scratch[4], scratch[5]);
+        if (scratch[6] != 1) scale(out, scratch[6]);
+        return true;
+    }
+
+    // ───────────── pets ─────────────
 
     /**
      * Moves a pet's part for this moment, like {@link #animate} (out: dx, dy, dz in blocks, rx, ry, rz in radians, on
@@ -302,7 +553,52 @@ public final class Cosmetics {
      */
     public static void animatePet(Item item, Part p, Pets.View v, float[] out) {
         out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = 0;
+        out[6] = out[7] = 1;
         float t = v.ticks;
+        // what every kind of pet does alike: blinking, an ear's flick, a wisp swaying; a part on a tail or a wing trails behind it
+        Part on = p.parent >= 0 && p.parent < item.parts.size() ? item.parts.get(p.parent) : null;
+        switch (p.anim) {
+            case BLINK -> {
+                // the lids close for three ticks every few seconds – never quite regularly, and now and then twice
+                double u = (t + p.phase) % 97;
+                double w = (t + p.phase) % 233;
+                boolean shut = u < 3 || (w > 120 && w < 123) || (w > 127 && w < 129.5);
+                out[7] = shut ? 1 : 0;
+                return;
+            }
+            case EAR -> {
+                double u = (t + p.phase * 41) % (109 * p.rate);
+                double flick = u < 8 ? Math.sin(u / 8 * Math.PI * 2) * (1 - u / 8) : 0;
+                out[5] = (float) (flick * 0.38 * (p.phase % 2 == 0 ? 1 : -1));
+                out[3] = (float) (-0.1 * v.amount + Math.abs(flick) * 0.1 - 0.12 * v.sit * Math.sin(t * TAU / 160));
+                return;
+            }
+            case WISP -> {
+                // a ghost's ragged hem (and its little arms): swaying, streaming back in flight
+                out[3] = (float) (Math.sin(t * TAU / 34 + p.phase) * 0.22 * p.rate + 0.5 * v.amount);
+                out[5] = (float) (Math.sin(t * TAU / 47 + p.phase * 1.7) * 0.16 * p.rate);
+                return;
+            }
+            case TAIL -> {
+                if (on != null && on.anim == Anim.TAIL) {
+                    // the end of a tail: the same wag, a moment later and a little further
+                    double period = item.walks ? 22 - 13 * v.amount : 32 - 14 * v.amount;
+                    out[4] = (float) (Math.sin((t - 3.2) * TAU / period) * (0.26 + 0.14 * v.amount) * (1 - 0.6 * v.sit));
+                    out[3] = (float) (0.1 * Math.sin((t - 3.2) * TAU / (period * 2)) + (item.walks ? 0.18 * v.sit : -0.1 * v.amount));
+                    return;
+                }
+            }
+            case BEAT_LEFT, BEAT_RIGHT -> {
+                if (on != null && (on.anim == Anim.BEAT_LEFT || on.anim == Anim.BEAT_RIGHT)) {
+                    // the tip of a wing: it trails behind the beat
+                    float sign = p.anim == Anim.BEAT_LEFT ? 1 : -1;
+                    out[5] = (float) Math.toRadians((6 + (20 + 10 * v.amount) * (Math.sin(v.flap - 0.9) - Math.sin(v.flap))) * -sign);
+                    return;
+                }
+            }
+            default -> {
+            }
+        }
         float a = v.amount;
         // looking round now and then while standing still: a slow turn left and right, a nod
         double lookYaw = (0.42 * Math.sin(t * TAU / 150) + 0.16 * Math.sin(t * TAU / 41)) * v.look;
@@ -395,27 +691,31 @@ public final class Cosmetics {
 
     /**
      * The matrix (column after column, like JOML's) of part `index` of a pet in the pet's frame for this moment: its
-     * joint and animation, on top of its parent's. scratch: 6 floats.
+     * joint and animation, on top of the parts it hangs on. scratch: {@link #MOVE} floats. False: the part is not
+     * there at this moment (eyelids between two blinks).
      */
-    public static void petMatrix(Item item, int index, Pets.View v, float[] out, float[] scratch) {
+    public static boolean petMatrix(Item item, int index, Pets.View v, float[] out, float[] scratch) {
         Part p = item.parts.get(index);
-        identity(out);
+        float px = p.px;
+        float py = p.py;
+        float pz = p.pz;
         if (p.parent >= 0 && p.parent < index) {
+            if (!petMatrix(item, p.parent, v, out, scratch)) return false;
             Part q = item.parts.get(p.parent);
-            animatePet(item, q, v, scratch);
-            translate(out, q.px + scratch[0], q.py + scratch[1], q.pz + scratch[2]);
-            rotate(out, scratch[3], scratch[4], scratch[5]);
-            animatePet(item, p, v, scratch);
-            translate(out, p.px - q.px + scratch[0], p.py - q.py + scratch[1], p.pz - q.pz + scratch[2]);
-        } else {
-            animatePet(item, p, v, scratch);
-            translate(out, p.px + scratch[0], p.py + scratch[1], p.pz + scratch[2]);
-        }
+            px -= q.px;
+            py -= q.py;
+            pz -= q.pz;
+        } else identity(out);
+        animatePet(item, p, v, scratch);
+        if (scratch[7] <= 0.004f || scratch[6] <= 0.004f) return false;
+        translate(out, px + scratch[0], py + scratch[1], pz + scratch[2]);
         rotate(out, scratch[3], scratch[4], scratch[5]);
+        if (scratch[6] != 1) scale(out, scratch[6]);
+        return true;
     }
 
     private static void identity(float[] m) {
-        java.util.Arrays.fill(m, 0);
+        java.util.Arrays.fill(m, 0, 16, 0);
         m[0] = m[5] = m[10] = m[15] = 1;
     }
 
@@ -424,14 +724,37 @@ public final class Cosmetics {
         for (int r = 0; r < 4; r++) m[12 + r] += m[r] * x + m[4 + r] * y + m[8 + r] * z;
     }
 
-    /** m = m · Rz · Ry · Rx (the order of the game's model parts). */
+    /** m = m · Rz · Ry · Rx (the order of the game's model parts). Nothing is allocated: this runs for every part every frame. */
     private static void rotate(float[] m, float rx, float ry, float rz) {
         if (rx == 0 && ry == 0 && rz == 0) return;
-        float[][] cols = {turn(1, 0, 0, rx, ry, rz), turn(0, 1, 0, rx, ry, rz), turn(0, 0, 1, rx, ry, rz)};
-        float[] old = java.util.Arrays.copyOf(m, 12);
-        for (int j = 0; j < 3; j++) {
-            for (int r = 0; r < 4; r++) m[j * 4 + r] = old[r] * cols[j][0] + old[4 + r] * cols[j][1] + old[8 + r] * cols[j][2];
+        float cx = (float) Math.cos(rx);
+        float sx = (float) Math.sin(rx);
+        float cy = (float) Math.cos(ry);
+        float sy = (float) Math.sin(ry);
+        float cz = (float) Math.cos(rz);
+        float sz = (float) Math.sin(rz);
+        float r00 = cz * cy;
+        float r10 = sz * cy;
+        float r20 = -sy;
+        float r01 = cz * sy * sx - sz * cx;
+        float r11 = sz * sy * sx + cz * cx;
+        float r21 = cy * sx;
+        float r02 = cz * sy * cx + sz * sx;
+        float r12 = sz * sy * cx - cz * sx;
+        float r22 = cy * cx;
+        for (int r = 0; r < 4; r++) {
+            float a = m[r];
+            float b = m[4 + r];
+            float c = m[8 + r];
+            m[r] = a * r00 + b * r10 + c * r20;
+            m[4 + r] = a * r01 + b * r11 + c * r21;
+            m[8 + r] = a * r02 + b * r12 + c * r22;
         }
+    }
+
+    /** m = m · the same size change every way. */
+    private static void scale(float[] m, float k) {
+        for (int i = 0; i < 12; i++) m[i] *= k;
     }
 
     private static double lerp(double a, double b, float t) {
@@ -458,22 +781,28 @@ public final class Cosmetics {
             float tw = size.get(0).getAsFloat();
             float th = size.get(1).getAsFloat();
             float density = o.get("density").getAsFloat();
+            boolean glow = o.has("glow") && o.get("glow").getAsBoolean();
             List<Part> parts = new ArrayList<>();
-            for (JsonElement pe : o.getAsJsonArray("parts")) {
-                Part part = part(pe.getAsJsonObject(), density, tw, th);
+            JsonArray list = o.getAsJsonArray("parts");
+            // where each part of the file ended up: parents are counted by place in the file
+            int[] placed = new int[list.size()];
+            for (int n = 0; n < list.size(); n++) {
+                Part part = part(list.get(n).getAsJsonObject(), density, tw, th, glow, placed, n);
                 Part last = parts.isEmpty() ? null : parts.get(parts.size() - 1);
                 // parts that hang at the same place and move together become one (the halo's ring is one draw, not
-                // twelve) – not a pet's: their parents are counted by place in the list
-                if (last != null && part.bone != Bone.PET && last.bone == part.bone && last.anim == part.anim && last.px == part.px && last.py == part.py && last.pz == part.pz) {
+                // twelve) – not a pet's, and not one that hangs on another part
+                if (last != null && part.bone != Bone.PET && part.parent < 0 && last.parent < 0 && last.bone == part.bone && last.anim == part.anim && last.px == part.px && last.py == part.py
+                        && last.pz == part.pz && last.phase == part.phase && last.rate == part.rate && last.glow == part.glow) {
                     float[] both = java.util.Arrays.copyOf(last.quads, last.quads.length + part.quads.length);
                     System.arraycopy(part.quads, 0, both, last.quads.length, part.quads.length);
-                    parts.set(parts.size() - 1, new Part(part.bone, part.px, part.py, part.pz, part.anim, -1, both));
+                    parts.set(parts.size() - 1, new Part(part.bone, part.px, part.py, part.pz, part.anim, -1, both, part.phase, part.rate, part.glow));
                 } else parts.add(part);
+                placed[n] = parts.size() - 1;
             }
             String id = o.get("id").getAsString();
             boolean walks = "walk".equals(text(o, "move"));
             float hover = o.has("hover") ? o.get("hover").getAsFloat() : 1.5f;
-            items.put(id, new Item(id, o.get("slot").getAsString(), o.has("glow") && o.get("glow").getAsBoolean(), Collections.unmodifiableList(parts), walks, hover));
+            items.put(id, new Item(id, o.get("slot").getAsString(), glow, Collections.unmodifiableList(parts), walks, hover, wingStyle(o.get("wing"))));
         }
         Map<String, Trail> trails = new LinkedHashMap<>();
         if (root.get("trails") instanceof JsonArray list) {
@@ -495,14 +824,38 @@ public final class Cosmetics {
         return new Catalog(Collections.unmodifiableMap(items), Collections.unmodifiableMap(capes), Collections.unmodifiableMap(trails));
     }
 
-    private static Part part(JsonObject o, float density, float tw, float th) {
+    private static WingStyle wingStyle(JsonElement e) {
+        if (!(e instanceof JsonObject o)) return WingStyle.PLAIN;
+        WingStyle d = WingStyle.PLAIN;
+        return new WingStyle(number(o, "rest", d.rest), number(o, "spread", d.spread), number(o, "idle", d.idle), number(o, "beat", d.beat),
+                Math.max(0.2f, Math.min(4, number(o, "tempo", d.tempo))), number(o, "lag", d.lag), number(o, "curl", d.curl), number(o, "lift", d.lift),
+                (int) number(o, "shape", d.shape), number(o, "shiver", d.shiver), number(o, "tuck", d.tuck));
+    }
+
+    private static float number(JsonObject o, String key, float otherwise) {
+        return o.get(key) instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsFloat() : otherwise;
+    }
+
+    private static Part part(JsonObject o, float density, float tw, float th, boolean itemGlow, int[] placed, int place) {
         float[] pivot = floats(o.getAsJsonArray("pivot"));
         float[] rot = o.has("rot") ? floats(o.getAsJsonArray("rot")) : new float[3];
         float scale = o.has("scale") ? o.get("scale").getAsFloat() : 1f;
         Anim anim = switch (o.has("anim") ? o.get("anim").getAsString() : "") {
             case "flapL" -> Anim.FLAP_LEFT;
             case "flapR" -> Anim.FLAP_RIGHT;
+            case "foldL" -> Anim.FOLD_LEFT;
+            case "foldR" -> Anim.FOLD_RIGHT;
             case "bob" -> Anim.BOB;
+            case "glow" -> Anim.GLOW;
+            case "orbit" -> Anim.ORBIT;
+            case "flicker" -> Anim.FLICKER;
+            case "dangle" -> Anim.DANGLE;
+            case "glint" -> Anim.GLINT;
+            case "twitch" -> Anim.TWITCH;
+            case "pulse" -> Anim.PULSE;
+            case "blink" -> Anim.BLINK;
+            case "ear" -> Anim.EAR;
+            case "wisp" -> Anim.WISP;
             case "body" -> Anim.BODY;
             case "head" -> Anim.HEAD;
             case "tail" -> Anim.TAIL;
@@ -550,7 +903,9 @@ public final class Cosmetics {
             default -> Bone.BODY;
         };
         int parent = o.has("parent") ? o.get("parent").getAsInt() : -1;
-        return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, parent, data);
+        parent = parent >= 0 && parent < place ? placed[parent] : -1;
+        boolean glow = o.has("glow") ? o.get("glow").getAsBoolean() : itemGlow;
+        return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, parent, data, number(o, "phase", 0), number(o, "rate", 1), glow);
     }
 
     /** Rotates like Minecraft's model parts: x first, then y, then z (R = Rz·Ry·Rx). */

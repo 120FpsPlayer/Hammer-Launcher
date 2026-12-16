@@ -34,8 +34,11 @@ import java.util.concurrent.TimeUnit;
  * without it costs nothing. The website keeps them in memory for ten seconds. Nothing here can stall or break the game.
  *
  * <p>Poses: {@link #pose} says how the body moves at a moment of an emote – rotations of the head, body, arms and legs
- * (radians, the game's model axes; NaN = as the game has it), a bend at the hips and how much of it is shown (eased in
- * and out). The game version only lays that over the model.
+ * (radians, the game's model axes; NaN = as the game has it), a bend and a lean at the hips, the hips swaying, the
+ * whole figure hopping and turning, and how much of it is shown (eased in and out). {@link EmoteRig} lays that over
+ * the model's joints, the same way in every game version. Every emote is a little piece of animation of its own: it
+ * winds up before a big move, the head and the arms follow the body a moment later, the weight shifts from leg to leg,
+ * and it ends back in a standing figure. How long an emote lasts never changes – players' clients count it themselves.
  */
 public final class Emotes {
     /** The emotes every Hammer Client player can play (no Hammer+ needed) – first on the wheel. The website has the same list. */
@@ -67,7 +70,15 @@ public final class Emotes {
     public static final int BEND = 18;
     /** pose[WEIGHT]: 0 = the game's own pose, 1 = the emote's. */
     public static final int WEIGHT = 19;
-    public static final int SIZE = 20;
+    /** pose[LEAN]: the upper body leans sideways at the hips (radians, positive: towards the player's left). */
+    public static final int LEAN = 20;
+    /** pose[HOP]: the whole figure off the ground (model pixels, 16 to a block; negative: sunk a little). */
+    public static final int HOP = 21;
+    /** pose[SWAY]: the hips go to a side (model pixels, positive: the player's left) – the feet stay where they are. */
+    public static final int SWAY = 22;
+    /** pose[TURN]: the whole figure turns round where it stands (radians). */
+    public static final int TURN = 23;
+    public static final int SIZE = 24;
 
     private static final long POLL_MS = 1000L;
     private static final long KEEP_MS = 10_000L;
@@ -368,16 +379,82 @@ public final class Emotes {
     // ───────────── poses ─────────────
 
     private static final float PI = (float) Math.PI;
+    private static final float TAU = (float) (Math.PI * 2);
 
-    /** The robot's poses, one after another: right arm x, z, left arm x, z, head turn, body turn. */
+    // Moments the particles of EmoteEffects go by – the same numbers the poses use, so a flash sits on its clap.
+    /** Claps: the hands first meet at CLAP_FIRST seconds, then CLAP_RATE times a second, CLAP_COUNT times in all. */
+    static final float CLAP_FIRST = 0.32f;
+    static final float CLAP_RATE = 3.4f;
+    static final int CLAP_COUNT = 7;
+    /** The dance and the air guitar: beats a second (a whole number of beats fits the emote, so it loops cleanly). */
+    static final float DANCE_BEAT = 12 / 5.6f;
+    static final float GUITAR_BEAT = 2.5f;
+    /** The robot snaps into a new pose this many times a second. */
+    static final float ROBOT_RATE = 10 / 4.8f;
+    /** A cheer: the top of the two jumps. */
+    static final float[] CHEER_TOPS = {0.54f, 1.25f};
+    /** A kick: the moments the foot is out furthest. */
+    static final float[] KICK_HITS = {0.62f, 1.78f};
+    /** Boxing: when each punch lands, and which fist it is (true = the right one). */
+    static final float[] PUNCH_AT = {0.5f, 0.8f, 1.15f, 1.75f, 2.27f};
+    static final boolean[] PUNCH_RIGHT = {false, false, true, false, true};
+    /** Thinking: the moment of "aha!". */
+    static final float THINK_IDEA = 2.42f;
+    /** The chicken: wing flaps a second while it struts, when the tail shake starts and when it crows with a hop. */
+    static final float CHICKEN_FLAP = 3f;
+    static final float CHICKEN_SHAKE = 2.15f;
+    static final float CHICKEN_CROW = 3.3f;
+    /** Jumping jacks: the first one starts here and each takes this long. */
+    static final float JACKS_FIRST = 0.25f;
+    static final float JACKS_EACH = 0.675f;
+
+    /**
+     * The robot's poses, one after another: right arm x, z, left arm x, z, head turn, body turn, lean, bend, right leg,
+     * left leg. The first and the last are a standing figure.
+     */
     private static final float[][] ROBOT = {
-        {-1.57f, 0, 0, -0.04f, 0, 0},
-        {-1.57f, 0, -1.57f, 0, 0.55f, 0},
-        {-1.57f, 0, -1.57f, 0, 0.2f, 0.35f},
-        {0, 1.57f, -1.57f, 0, 0.3f, 0.35f},
-        {0, 1.57f, 0, -1.57f, 0, 0},
-        {-1.57f, 0, 0, -1.57f, -0.3f, -0.35f},
-        {-2.9f, 0, 0, -0.04f, -0.55f, 0}};
+        {0, 0.07f, 0, -0.07f, 0, 0, 0, 0, 0, 0},
+        {-1.57f, 0, 0, -0.07f, 0, 0, 0, 0, 0, 0},
+        {-1.57f, 0, -1.57f, 0, 0.6f, 0, 0, 0, 0, 0},
+        {-1.57f, 0, -1.57f, 0, -0.6f, 0.4f, 0, 0, -0.4f, 0},
+        {0, 1.57f, -1.57f, 0, 0, 0.4f, 0.14f, 0, 0, 0},
+        {0, 1.57f, 0, -1.57f, 0, 0, -0.14f, 0, 0, 0},
+        {-2.9f, 0, 0, -1.57f, 0.5f, -0.4f, 0, 0, 0, -0.4f},
+        {-2.9f, 0, -2.9f, 0, 0, 0, 0, 0, 0, 0},
+        {-1.2f, 0, -1.2f, 0, 0, 0, 0, 0.42f, 0, 0},
+        {0, 0.07f, 0, -0.07f, 0, 0, 0, 0.42f, 0, 0},
+        {0, 0.07f, 0, -0.07f, 0, 0, 0, 0, 0, 0}};
+
+    /** The moment of an emote that tells best what it is (seconds) – the emote wheel shows its figures like that. */
+    public static float still(String id) {
+        return switch (id == null ? "" : id) {
+            case "nod" -> 0.4f;
+            case "headshake" -> 0.3f;
+            case "shrug" -> 0.9f;
+            case "wave" -> 0.78f;
+            case "dance" -> 0.95f;
+            case "clap" -> 0.76f;
+            case "cheer" -> 0.5f;
+            case "bow" -> 1.2f;
+            case "facepalm" -> 1.2f;
+            case "point" -> 0.75f;
+            case "dab" -> 0.75f;
+            case "floss" -> 0.875f;
+            case "robot" -> 2.75f;
+            case "guitar" -> 1.0f;
+            case "zombie" -> 1.05f;
+            case "salute" -> 1.0f;
+            case "tpose" -> 0.48f;
+            case "laugh" -> 0.8f;
+            case "cry" -> 1.0f;
+            case "kick" -> 0.63f;
+            case "think" -> 1.25f;
+            case "boxing" -> 1.16f;
+            case "jacks" -> 0.56f;
+            case "chicken" -> 0.58f;
+            default -> length(id) / 1000f * 0.42f;
+        };
+    }
 
     private static float sin(double v) {
         return (float) Math.sin(v);
@@ -387,279 +464,619 @@ public final class Emotes {
         return (float) Math.cos(v);
     }
 
+    private static float clamp(float t) {
+        return t < 0 ? 0 : t > 1 ? 1 : t;
+    }
+
     private static float smooth(float t) {
-        t = Math.max(0, Math.min(1, t));
+        t = clamp(t);
         return t * t * (3 - 2 * t);
+    }
+
+    /** 0 before `from`, 1 after `to` (seconds), eased at both ends. */
+    private static float ramp(float t, float from, float to) {
+        return smooth((t - from) / (to - from));
+    }
+
+    /** Like {@link #ramp}, but fast at first and slowing down into the end. */
+    private static float out(float t, float from, float to) {
+        float v = 1 - clamp((t - from) / (to - from));
+        return 1 - v * v * v;
+    }
+
+    /** Like {@link #ramp}, but slow at first and fastest at the end – a swing that lands. */
+    private static float in(float t, float from, float to) {
+        float v = clamp((t - from) / (to - from));
+        return v * v * v;
+    }
+
+    /** Like {@link #ramp}, but it shoots a little past 1 and comes back: a move that snaps into place. */
+    private static float snap(float t, float from, float to) {
+        float v = clamp((t - from) / (to - from)) - 1;
+        return 1 + 2.70158f * v * v * v + 1.70158f * v * v;
+    }
+
+    /** 0 → 1 → 0: rises from `from` to `top`, falls until `to`. */
+    private static float bump(float t, float from, float top, float to) {
+        if (t <= from || t >= to) return 0;
+        return t < top ? smooth((t - from) / (top - from)) : smooth((to - t) / (to - top));
+    }
+
+    /** The height of a jump from `from` to `to`: 0 at both ends, 1 in the middle. */
+    private static float arc(float t, float from, float to) {
+        float v = (t - from) / (to - from);
+        return v <= 0 || v >= 1 ? 0 : 4 * v * (1 - v);
+    }
+
+    /** What is left of a move that stopped at `at`: it rings on, `rate` times a second, dying away. */
+    private static float ring(float t, float at, float rate, float fade) {
+        if (t < at) return 0;
+        float u = t - at;
+        return (float) (Math.exp(-fade * u) * Math.sin(u * TAU * rate));
+    }
+
+    /** A sine that stays longer at its ends and goes quickly through the middle. */
+    private static float swing(double turns) {
+        float s = (float) Math.sin(turns * TAU);
+        return Math.signum(s) * (float) Math.pow(Math.abs(s), 0.55);
+    }
+
+    private static float frac(float v) {
+        return v - (float) Math.floor(v);
+    }
+
+    /** One nod of three (the chin drops fast and comes up slower), each smaller than the one before. */
+    private static float nodAt(float t) {
+        float p = (t - 0.22f) / 0.44f;
+        if (p < 0 || p >= 3) return 0;
+        float f = frac(p);
+        float d = f < 0.36f ? smooth(f / 0.36f) : 1 - smooth((f - 0.36f) / 0.64f);
+        return d * (1 - 0.2f * (float) Math.floor(p));
+    }
+
+    /** The head going left and right for "no", each turn smaller than the one before. */
+    private static float shakeAt(float t) {
+        float u = t - 0.16f;
+        if (u < 0) return 0;
+        return sin(u * TAU * 2.05) * (1 - 0.45f * clamp(u / 1.4f)) * (1 - ramp(t, 1.3f, 1.62f));
+    }
+
+    /** A punch that lands at `at`: out in a flash, back a little slower. */
+    private static float punch(float t, float at) {
+        return out(t, at - 0.1f, at) * (1 - ramp(t, at + 0.03f, at + 0.22f));
     }
 
     /**
      * How the body moves `t` seconds into emote `id`: pose[HEAD … LEFT_LEG + 2] = x, y, z rotations of the head, body,
-     * right arm, left arm, right leg and left leg (NaN = leave the game's), pose[BEND] and pose[WEIGHT].
+     * right arm, left arm, right leg and left leg (NaN = leave the game's), then pose[BEND], pose[WEIGHT], pose[LEAN],
+     * pose[HOP], pose[SWAY] and pose[TURN]. Nothing is allocated: the game asks for every drawn player every frame.
      */
     public static void pose(String id, float t, float[] pose) {
-        Arrays.fill(pose, Float.NaN);
+        Arrays.fill(pose, 0, HEAD + 18, Float.NaN);
         pose[BEND] = 0;
+        pose[LEAN] = 0;
+        pose[HOP] = 0;
+        pose[SWAY] = 0;
+        pose[TURN] = 0;
         float len = length(id) / 1000f;
         pose[WEIGHT] = t < 0 || t > len ? 0 : Math.min(smooth(t / 0.22f), smooth((len - t) / 0.3f));
+        // how deep the knees give (model pixels): the hips sink and the feet slide apart, so they stay on the ground
+        float squat = 0;
         switch (id) {
-            case "wave" -> {
-                // the right hand up and waving
-                arm(pose, RIGHT_ARM, -0.25f, 0, 2.45f + 0.4f * sin(t * 2 * PI * 2.0));
-                pose[HEAD + 2] = 0.06f * sin(t * 2 * PI * 2.0);
-            }
-            case "dance" -> {
-                // a disco dance: the arms point up in turn, the hips sway, the legs step to the beat
-                float beat = t * 2.2f;
-                float s = sin(beat * PI);
-                float up = Math.max(0, s);
-                float down = Math.max(0, -s);
-                pose[BODY + 1] = 0.32f * s;
-                arm(pose, RIGHT_ARM, -0.25f, 0, 0.45f + 2.05f * up);
-                arm(pose, LEFT_ARM, -0.25f, 0, -(0.45f + 2.05f * down));
-                pose[RIGHT_LEG] = 0.3f * sin(beat * 2 * PI);
-                pose[LEFT_LEG] = -0.3f * sin(beat * 2 * PI);
-                pose[HEAD + 1] = -0.28f * s;
-                pose[HEAD] = 0.12f * Math.abs(sin(beat * 2 * PI)) - 0.05f;
-            }
-            case "clap" -> {
-                // both hands in front, meeting about two and a half times a second
-                float open = Math.abs(sin(t * PI * 2.6));
-                float in = 0.56f - 0.3f * open;
-                arm(pose, RIGHT_ARM, -1.3f, -in, 0);
-                arm(pose, LEFT_ARM, -1.3f, in, 0);
-                pose[HEAD] = 0.08f;
-            }
-            case "cheer" -> {
-                // both arms up in a V, shaking with joy, the head up
-                float shake = 0.18f * sin(t * 2 * PI * 2.4);
-                arm(pose, RIGHT_ARM, -0.2f, 0, 2.55f + shake);
-                arm(pose, LEFT_ARM, -0.2f, 0, -(2.55f + shake));
-                pose[HEAD] = -0.32f;
-            }
-            case "bow" -> {
-                // a bow at the hips: one hand on the belly, the other behind the back
-                float b = Math.min(smooth(t / 0.55f), smooth((len - t) / 0.55f));
-                pose[BEND] = 0.82f * b;
-                arm(pose, RIGHT_ARM, -1.0f * b, -0.55f * b, 0.05f);
-                arm(pose, LEFT_ARM, 0.5f * b, 0.25f * b, -0.05f);
-                pose[HEAD] = 0.25f * b;
-                pose[HEAD + 1] = 0;
-            }
-            case "facepalm" -> {
-                // the right hand on the face, the head down – and shaking a little
-                arm(pose, RIGHT_ARM, -2.15f, -0.5f, 0);
-                pose[HEAD] = 0.42f;
-                pose[HEAD + 1] = t > 0.6f ? 0.15f * sin((t - 0.6f) * 2 * PI * 1.6) : 0;
-                pose[BEND] = 0.12f;
-            }
-            case "point" -> {
-                // "there!": the right arm points ahead, the left hand on the hip
-                arm(pose, RIGHT_ARM, -1.72f + 0.05f * sin(t * 2 * PI * 1.3), 0.05f, 0);
-                arm(pose, LEFT_ARM, 0.15f, 0, -0.6f);
-                pose[HEAD] = -0.08f;
-                pose[HEAD + 1] = 0;
-            }
-            case "dab" -> {
-                // the right arm out and up, the left one across the face, the head down into the elbow
-                float in = smooth(t / 0.16f);
-                arm(pose, RIGHT_ARM, -0.35f * in, 0, 2.25f * in);
-                arm(pose, LEFT_ARM, -0.6f * in, 0, 2.3f * in);
-                pose[HEAD] = 0.55f * in;
-                pose[HEAD + 1] = 0.5f * in;
-            }
             case "nod" -> {
-                // "yes": the head nods three times, the upper body joins in a little
-                float n = 0.5f - 0.5f * cos(t * 2 * PI * 1.7);
-                pose[HEAD] = -0.08f + 0.5f * n;
+                // "yes": the chin lifts a little, then three nods – down fast, up slower, each one smaller; the
+                // shoulders go with the head a moment later
+                float n = nodAt(t);
+                float late = nodAt(t - 0.07f);
+                float lift = bump(t, 0.02f, 0.14f, 0.32f);
+                pose[HEAD] = -0.15f * lift + 0.6f * n;
                 pose[HEAD + 1] = 0;
                 pose[HEAD + 2] = 0;
-                pose[BEND] = 0.07f * n;
+                pose[BEND] = 0.12f * late - 0.03f * lift;
+                pose[HOP] = -0.3f * late;
+                arm(pose, RIGHT_ARM, -0.1f * late, 0, 0.07f + 0.03f * late);
+                arm(pose, LEFT_ARM, -0.1f * late, 0, -0.07f - 0.03f * late);
             }
             case "headshake" -> {
-                // "no": the head turns left and right, the shoulders a little against it
-                float s = sin(t * 2 * PI * 2.2);
-                pose[HEAD] = 0.12f;
-                pose[HEAD + 1] = 0.6f * s;
-                pose[HEAD + 2] = 0;
-                pose[BODY + 1] = -0.07f * s;
+                // "no": the head winds up a little, then goes left and right, each turn smaller; the shoulders turn
+                // against it a moment later and the weight rocks from foot to foot
+                float s = shakeAt(t);
+                float late = shakeAt(t - 0.09f);
+                float e = Math.min(ramp(t, 0, 0.2f), ramp(len - t, 0, 0.3f));
+                pose[HEAD] = 0.12f * e;
+                pose[HEAD + 1] = 0.68f * s - 0.14f * bump(t, 0, 0.1f, 0.22f);
+                pose[HEAD + 2] = 0.06f * s;
+                pose[BODY + 1] = -0.12f * late;
+                pose[SWAY] = 0.45f * late;
+                pose[LEAN] = -0.02f * late;
+                arm(pose, RIGHT_ARM, 0.08f * late, 0, 0.07f);
+                arm(pose, LEFT_ARM, -0.08f * late, 0, -0.07f);
             }
             case "shrug" -> {
-                // "dunno": both hands out to the sides, palms up, with a little lift; the head tilted to one side
-                float pop = smooth((t - 0.05f) / 0.3f);
-                float lift = 0.12f * Math.max(0, sin((t - 0.35f) * 2 * PI * 1.1)) * pop;
-                arm(pose, RIGHT_ARM, -0.78f * pop, 0.4f * pop, (0.42f + lift) * pop);
-                arm(pose, LEFT_ARM, -0.78f * pop, -0.4f * pop, -(0.42f + lift) * pop);
-                pose[HEAD] = -0.06f;
+                // "dunno": a little dip, then the hands pop out to the sides (palms up) and the shoulders go up onto
+                // the toes; the head tilts a moment later; two more little lifts, then the arms drop and swing out
+                float dip = bump(t, 0, 0.12f, 0.3f);
+                float gone = 1 - ramp(t, 1.5f, 1.95f);
+                float pop = snap(t, 0.16f, 0.52f) * gone;
+                float lift = bump(t, 0.62f, 0.8f, 1.0f) + 0.7f * bump(t, 1.02f, 1.2f, 1.4f);
+                float fall = ring(t, 1.9f, 2.4f, 8);
+                arm(pose, RIGHT_ARM, -0.82f * pop + 0.12f * dip + 0.1f * fall, 0.42f * pop, 0.07f + (0.4f + 0.13f * lift) * pop);
+                arm(pose, LEFT_ARM, -0.82f * pop + 0.12f * dip + 0.1f * fall, -0.42f * pop, -0.07f - (0.4f + 0.13f * lift) * pop);
+                pose[HEAD] = -0.1f * pop + 0.1f * dip;
                 pose[HEAD + 1] = 0;
-                pose[HEAD + 2] = 0.26f * pop;
-                pose[BEND] = -0.05f * pop;
+                pose[HEAD + 2] = 0.3f * snap(t, 0.24f, 0.62f) * (1 - ramp(t, 1.42f, 1.88f));
+                pose[BEND] = 0.06f * dip - 0.07f * pop;
+                pose[LEAN] = -0.05f * pop;
+                pose[HOP] = (0.5f + 0.35f * lift) * pop;
+                squat = 0.45f * dip;
+            }
+            case "wave" -> {
+                // the hand swings back a little, shoots up over the head and waves from the shoulder; the body leans
+                // away from it and rocks with every wave, up on the toes; then the arm drops and swings out
+                float gone = 1 - ramp(t, 1.95f, 2.4f);
+                float up = snap(t, 0.12f, 0.5f) * gone;
+                float back = bump(t, 0, 0.1f, 0.24f);
+                float waving = ramp(t, 0.42f, 0.6f) * (1 - ramp(t, 1.85f, 2.1f));
+                float w = sin((t - 0.45f) * TAU * 2.3) * waving;
+                float late = sin((t - 0.55f) * TAU * 2.3) * waving;
+                float drop = ring(t, 2.36f, 2.2f, 8);
+                arm(pose, RIGHT_ARM, -0.22f * up + 0.24f * back + 0.14f * drop, 0, 0.07f + 2.36f * up + 0.42f * w);
+                arm(pose, LEFT_ARM, 0.08f * up - 0.1f * drop, 0, -0.07f - 0.2f * up - 0.06f * late);
+                pose[HEAD] = -0.08f * up;
+                pose[HEAD + 2] = 0.1f * up + 0.07f * late;
+                pose[LEAN] = 0.09f * up + 0.04f * late;
+                pose[SWAY] = -0.7f * up - 0.25f * late;
+                pose[HOP] = (0.45f + 0.3f * Math.abs(w)) * up;
+                pose[BEND] = 0.04f * back - 0.04f * up;
+            }
+            case "dance" -> {
+                // a disco dance in three bars of four beats: pointing up and across with the hips popping the other
+                // way, then both arms pumping in turn with the knees coming up, then a spin with the arms flung out
+                // that ends in one last point up; the whole body bounces on every beat and the head follows late
+                float e = Math.min(ramp(t, 0, 0.35f), ramp(len - t, 0, 0.45f));
+                float b = t * DANCE_BEAT;
+                float q = cos(b * PI);
+                float side = Math.signum(q) * (float) Math.pow(Math.abs(q), 0.5);
+                float late = cos((b - 0.22f) * PI);
+                float bounce = Math.abs(sin(b * PI));
+                float bar2 = ramp(b, 3.7f, 4.3f) * (1 - ramp(b, 7.7f, 8.3f));
+                float bar3 = ramp(b, 7.7f, 8.3f);
+                float bar1 = 1 - ramp(b, 3.7f, 4.3f);
+                float spin = smooth((b - 8.2f) / 2.4f);
+                float last = ramp(b, 10.5f, 10.95f);
+                float flung = bar3 * (1 - last);
+                float up = 0.5f + 0.5f * side;
+                // bar one: the right arm points up to the side, then down across the body; the left hand on the hip
+                float rz = bar1 * (-0.5f + 3.0f * up) + bar2 * (0.35f + 2.2f * Math.max(0, side)) + flung * 1.35f + last * 0.3f;
+                float rx = bar1 * (-0.75f + 0.5f * up) + bar2 * -0.3f + last * 0.15f;
+                float lz = bar1 * -0.5f + bar2 * -(0.35f + 2.2f * Math.max(0, -side)) + flung * -1.35f + last * -2.6f;
+                float lx = bar1 * 0.18f + bar2 * -0.3f + last * -0.2f;
+                arm(pose, RIGHT_ARM, rx * e, 0, 0.07f + (rz - 0.07f) * e);
+                arm(pose, LEFT_ARM, lx * e, 0, -0.07f + (lz + 0.07f) * e);
+                float hips = (bar1 + bar2) * side + last * -0.8f;
+                pose[SWAY] = 1.7f * hips * e;
+                pose[LEAN] = -0.09f * hips * e;
+                pose[BODY + 1] = (0.22f * bar1 * side + 0.3f * bar2 * side) * e;
+                pose[HOP] = (0.75f * bounce + 1.6f * arc(b, 8.3f, 10.5f)) * e;
+                // the leg without the weight comes up a little
+                float free = (bar1 * 0.6f + bar2) * e;
+                pose[RIGHT_LEG] = -0.42f * Math.max(0, side) * bounce * free;
+                pose[LEFT_LEG] = -0.42f * Math.max(0, -side) * bounce * free;
+                pose[RIGHT_LEG + 2] = 0.12f * flung * e;
+                pose[LEFT_LEG + 2] = -0.12f * flung * e;
+                pose[HEAD] = (0.14f * Math.abs(sin((b - 0.15f) * PI)) - 0.05f - 0.22f * last) * e;
+                pose[HEAD + 1] = (-0.3f * late * (bar1 + bar2) + 0.4f * last) * e;
+                pose[HEAD + 2] = 0.08f * late * (bar1 + bar2) * e;
+                pose[TURN] = spin >= 1 ? 0 : TAU * spin;
+            }
+            case "clap" -> {
+                // applause: the hands come up and meet seven times – fast together, a little jolt, then apart; the body
+                // leans in, bounces between the claps and turns slowly from side to side, the head nodding along
+                float up = out(t, 0.02f, 0.3f) * (1 - ramp(t, 2.2f, 2.52f));
+                float c = (t - CLAP_FIRST) * CLAP_RATE;
+                boolean clapping = c >= -0.5f && c <= CLAP_COUNT - 0.5f;
+                float open = clapping ? (float) Math.pow(Math.abs(sin(c * PI)), 0.7) : 1;
+                float jolt = c >= 0 && c <= CLAP_COUNT ? (float) Math.exp(-7 * frac(c)) : 0;
+                float turn = sin(t * TAU * 0.55);
+                float in = 0.62f - 0.36f * open;
+                arm(pose, RIGHT_ARM, (-1.3f - 0.07f * jolt + 0.05f * turn) * up, -in * up, 0.07f * (1 - up));
+                arm(pose, LEFT_ARM, (-1.3f - 0.07f * jolt - 0.05f * turn) * up, in * up, -0.07f * (1 - up));
+                pose[HEAD] = (0.07f + 0.07f * jolt) * up;
+                pose[HEAD + 1] = 0.12f * sin((t - 0.14f) * TAU * 0.55) * up;
+                pose[BODY + 1] = 0.16f * turn * up;
+                pose[SWAY] = 0.55f * turn * up;
+                pose[BEND] = (0.08f + 0.025f * jolt) * up;
+                pose[HOP] = 0.4f * (clapping ? open : 0) * up;
+            }
+            case "cheer" -> {
+                // "yeah!": down into the knees with the arms back, then a jump with both arms thrown up in a V; landing
+                // into the knees and straight up again, a little lower; then the fists shake overhead before they drop
+                float gone = 1 - ramp(t, 2.0f, 2.45f);
+                float down = bump(t, 0, 0.14f, 0.28f) + 0.7f * bump(t, 0.8f, 0.9f, 1.02f) + 0.6f * bump(t, 1.5f, 1.6f, 1.8f);
+                float j1 = arc(t, 0.24f, 0.84f);
+                float j2 = arc(t, 0.98f, 1.52f);
+                float up = snap(t, 0.2f, 0.5f) * gone;
+                float between = bump(t, 0.8f, 0.92f, 1.1f);
+                float shake = sin(t * TAU * 4.2) * ramp(t, 1.5f, 1.7f) * (1 - ramp(t, 1.95f, 2.15f));
+                float back = bump(t, 0, 0.13f, 0.26f);
+                float v = (2.58f - 0.75f * between + 0.16f * shake) * up;
+                arm(pose, RIGHT_ARM, -0.25f * up + 0.6f * back, 0, 0.07f + v);
+                arm(pose, LEFT_ARM, -0.25f * up + 0.6f * back, 0, -0.07f - v);
+                pose[HEAD] = -0.36f * up + 0.3f * down;
+                pose[HEAD + 1] = 0;
+                pose[BEND] = 0.24f * down - 0.1f * (j1 + j2);
+                pose[HOP] = 4.4f * j1 + 3.0f * j2;
+                pose[RIGHT_LEG] = 0.3f * j1 + 0.12f * j2;
+                pose[LEFT_LEG] = -0.26f * j1 - 0.2f * j2;
+                pose[RIGHT_LEG + 2] = 0.12f * (j1 + j2);
+                pose[LEFT_LEG + 2] = -0.12f * (j1 + j2);
+                squat = 1.0f * down;
+            }
+            case "bow" -> {
+                // a gallant bow: standing tall first, then the right hand sweeps round to the chest as the body goes
+                // down at the hips, the left arm behind the back, the right foot sliding back; the head goes down last
+                // and comes up last
+                float pre = bump(t, 0, 0.14f, 0.34f);
+                float b = ramp(t, 0.22f, 0.86f) - ramp(t, 1.5f, 2.1f);
+                float head = ramp(t, 0.32f, 1.0f) - ramp(t, 1.64f, 2.22f);
+                float sweep = bump(t, 0.1f, 0.42f, 0.82f);
+                pose[BEND] = -0.07f * pre + 0.9f * b + 0.04f * ring(t, 0.86f, 1.5f, 5) - 0.04f * ring(t, 2.1f, 1.8f, 6);
+                arm(pose, RIGHT_ARM, -1.05f * b - 0.15f * sweep, -0.62f * b, 0.07f + 0.85f * sweep);
+                arm(pose, LEFT_ARM, 0.6f * b, 0.32f * b, -0.07f - 0.1f * sweep);
+                pose[HEAD] = 0.3f * head - 0.12f * pre;
+                pose[HEAD + 1] = 0;
+                pose[HEAD + 2] = 0;
+                pose[RIGHT_LEG] = 0.3f * b;
+                pose[LEFT_LEG] = -0.08f * b;
+                pose[HOP] = -0.35f * b;
+            }
+            case "facepalm" -> {
+                // the head goes back in disbelief, the hand swings up faster and faster and smacks the face – the head
+                // is knocked down and rings; a slow shake of the head inside the hand, a sigh, and the hand slides off
+                float pre = bump(t, 0, 0.14f, 0.36f);
+                float h = in(t, 0.2f, 0.5f) * (1 - ramp(t, 2.25f, 2.65f));
+                float jolt = t < 0.5f ? 0 : (float) (Math.exp(-6 * (t - 0.5f)) * Math.cos((t - 0.5f) * TAU * 2.2));
+                float shake = sin((t - 0.95f) * TAU * 1.5) * ramp(t, 0.95f, 1.15f) * (1 - ramp(t, 1.9f, 2.15f));
+                float sigh = bump(t, 1.55f, 1.9f, 2.3f);
+                arm(pose, RIGHT_ARM, -2.2f * h + 0.2f * pre, (-0.5f + 0.13f * shake) * h, 0.07f * (1 - h));
+                arm(pose, LEFT_ARM, 0.12f * h, 0, -0.07f - 0.4f * h);
+                pose[HEAD] = 0.44f * h - 0.2f * pre + 0.14f * jolt;
+                pose[HEAD + 1] = 0.17f * shake;
+                pose[HEAD + 2] = 0;
+                pose[BEND] = 0.14f * h + 0.06f * jolt + 0.06f * sigh - 0.04f * pre;
+                pose[SWAY] = 0.6f * h;
+                pose[LEAN] = -0.03f * h;
+                pose[HOP] = -0.25f * sigh;
+            }
+            case "point" -> {
+                // "there!": the arm draws back with the shoulder, then shoots out as the body turns in behind it and
+                // the right foot steps forward; two more jabs with a nod each; the left hand on the hip
+                float wind = bump(t, 0, 0.16f, 0.3f);
+                float thrust = snap(t, 0.24f, 0.5f) * (1 - ramp(t, 2.05f, 2.45f));
+                float pull = bump(t, 0.98f, 1.06f, 1.2f) + bump(t, 1.44f, 1.52f, 1.66f);
+                float jab = bump(t, 1.04f, 1.2f, 1.44f) + bump(t, 1.5f, 1.66f, 1.95f);
+                arm(pose, RIGHT_ARM, -1.66f * thrust + 0.55f * wind + 0.2f * pull, 0.05f * thrust, 0.07f * (1 - thrust));
+                arm(pose, LEFT_ARM, 0.2f * thrust - 0.3f * wind, 0, -0.07f - 0.45f * thrust);
+                pose[BODY + 1] = 0.3f * wind - 0.32f * thrust - 0.06f * jab;
+                pose[HEAD] = -0.08f * thrust + 0.1f * jab;
+                pose[HEAD + 1] = 0;
+                pose[BEND] = 0.1f * thrust + 0.05f * jab - 0.05f * wind;
+                pose[RIGHT_LEG] = -0.3f * thrust;
+                pose[LEFT_LEG] = 0.26f * thrust;
+                pose[HOP] = -0.42f * thrust;
+            }
+            case "dab" -> {
+                // both arms swing down to the other side, then snap up into the dab – the head into the elbow, the
+                // body leaning into it with the hips out; the pose rings from the hit, one more little dip, and out
+                float wind = bump(t, 0, 0.15f, 0.3f);
+                float hit = snap(t, 0.24f, 0.44f) * (1 - ramp(t, 1.4f, 1.8f));
+                float jolt = ring(t, 0.44f, 3, 8);
+                float dip = bump(t, 0.88f, 0.98f, 1.2f);
+                arm(pose, RIGHT_ARM, -0.35f * hit, 0, 0.07f + 2.24f * hit - 0.55f * wind + 0.06f * jolt);
+                arm(pose, LEFT_ARM, -0.65f * hit, 0, -0.07f + 2.34f * hit - 0.4f * wind + 0.06f * jolt);
+                pose[HEAD] = 0.5f * hit + 0.1f * dip;
+                pose[HEAD + 1] = 0.55f * hit - 0.2f * wind;
+                pose[HEAD + 2] = -0.16f * hit;
+                pose[LEAN] = -0.2f * hit + 0.12f * wind + 0.04f * jolt - 0.05f * dip;
+                pose[SWAY] = 1.1f * hit - 0.5f * wind;
+                pose[BEND] = 0.1f * hit + 0.07f * dip;
+                pose[LEFT_LEG + 2] = -0.2f * hit;
+                pose[HOP] = -0.2f * hit;
             }
             case "floss" -> {
-                // the floss: both arms swing together from side to side, in front of the body and behind it in turn,
-                // and the hips go the other way
-                float s = sin(t * 2 * PI * 1.15);
-                arm(pose, RIGHT_ARM, -0.55f * s, 0, 0.72f * s);
-                arm(pose, LEFT_ARM, 0.55f * s, 0, 0.72f * s);
-                pose[RIGHT_LEG + 2] = -0.22f * s;
-                pose[LEFT_LEG + 2] = -0.22f * s;
-                pose[BODY + 1] = 0.12f * s;
-                pose[HEAD] = 0.06f * Math.abs(s);
-                pose[HEAD + 1] = -0.1f * s;
+                // the floss: straight arms snap from side to side while the hips go the other way – the arm that
+                // crosses the body goes behind the back one time and in front the next; a little bounce on each swing
+                float e = Math.min(ramp(t, 0, 0.3f), ramp(len - t, 0, 0.4f));
+                float turns = t / len * 6;
+                float s = swing(turns) * e;
+                float front = cos(turns * PI) >= 0 ? 1 : -1;
+                arm(pose, RIGHT_ARM, -0.62f * s * front, 0, 0.07f + 0.8f * s);
+                arm(pose, LEFT_ARM, 0.62f * s * front, 0, -0.07f + 0.8f * s);
+                pose[SWAY] = -2.3f * s;
+                pose[LEAN] = -0.06f * s;
+                pose[BODY + 1] = 0.14f * s * front;
+                pose[HOP] = 0.6f * (1 - Math.abs(swing(turns))) * e;
+                pose[HEAD] = 0.05f * e;
+                pose[HEAD + 1] = 0;
+                pose[HEAD + 2] = 0.07f * swing(turns - 0.04) * e;
             }
             case "robot" -> {
-                // the robot: stiff moves that snap from one pose to the next, the head turning in steps
-                float f = t * 2.1f;
+                // the robot: ten stiff poses, each snapped into with a little overshoot and a shudder, then held – the
+                // arms in right angles, the head and the body turning in steps, a stiff bow at the end ("power down")
+                float f = Math.max(0, Math.min(t * ROBOT_RATE, ROBOT.length - 1.001f));
                 int k = (int) f;
-                float snap = smooth((f - k) / 0.28f);
-                float[] a = ROBOT[k % ROBOT.length];
-                float[] b = ROBOT[(k + 1) % ROBOT.length];
-                float[] m = new float[6];
-                for (int i = 0; i < 6; i++) m[i] = a[i] + (b[i] - a[i]) * snap;
-                arm(pose, RIGHT_ARM, m[0], 0, m[1]);
-                arm(pose, LEFT_ARM, m[2], 0, m[3]);
-                pose[BODY + 1] = m[5];
+                float u = f - k;
+                float go = snap(u, 0, 0.3f);
+                float shudder = ring(u, 0.3f, 7, 14);
+                float[] a = ROBOT[k];
+                float[] b = ROBOT[k + 1];
+                arm(pose, RIGHT_ARM, a[0] + (b[0] - a[0]) * go, 0, a[1] + (b[1] - a[1]) * go);
+                arm(pose, LEFT_ARM, a[2] + (b[2] - a[2]) * go, 0, a[3] + (b[3] - a[3]) * go);
+                float body = a[5] + (b[5] - a[5]) * go;
+                pose[BODY + 1] = body;
                 pose[HEAD] = 0;
-                pose[HEAD + 1] = m[4] + m[5];
+                pose[HEAD + 1] = a[4] + (b[4] - a[4]) * go + body;
                 pose[HEAD + 2] = 0;
-                pose[RIGHT_LEG] = 0;
-                pose[LEFT_LEG] = 0;
+                pose[LEAN] = a[6] + (b[6] - a[6]) * go;
+                pose[BEND] = a[7] + (b[7] - a[7]) * go + 0.02f * shudder;
+                pose[RIGHT_LEG] = a[8] + (b[8] - a[8]) * go;
+                pose[LEFT_LEG] = a[9] + (b[9] - a[9]) * go;
+                pose[HOP] = 0.25f * shudder;
             }
             case "guitar" -> {
-                // air guitar: the left hand holds the neck out in front, the right one strums, the head bangs
-                float strum = sin(t * 2 * PI * 3.4);
-                float bang = Math.abs(sin(t * 2 * PI * 1.7));
-                arm(pose, LEFT_ARM, -1.15f, -0.6f, -0.12f);
-                arm(pose, RIGHT_ARM, -0.72f + 0.24f * strum, -0.62f, 0.12f);
-                pose[HEAD] = 0.02f + 0.4f * bang;
-                pose[HEAD + 1] = 0.12f;
-                pose[BEND] = -0.12f + 0.16f * bang;
-                pose[RIGHT_LEG] = -0.18f;
-                pose[LEFT_LEG] = 0.16f;
+                // air guitar in a wide stance: the left hand on the neck, the right one strumming down and up, the
+                // head banging on the beat; then a windmill – the strumming arm goes right round – and a solo leaning
+                // far back with the neck up
+                float e = Math.min(ramp(t, 0, 0.3f), ramp(len - t, 0, 0.4f));
+                float b = t * GUITAR_BEAT;
+                float mill = smooth((t - 1.6f) / 0.62f);
+                float milling = bump(t, 1.52f, 1.75f, 2.26f);
+                float solo = ramp(t, 2.3f, 2.6f) * (1 - ramp(t, 3.35f, 3.7f));
+                float strum = sin(b * TAU * 2) * (1 - milling);
+                float bang = (float) Math.pow(Math.abs(sin((b - 0.12f) * PI)), 1.6) * (1 - solo) * (1 - milling);
+                arm(pose, LEFT_ARM, (-1.15f - 0.3f * solo) * e, -0.6f * e, -0.07f - 0.05f * e);
+                arm(pose, RIGHT_ARM, (-0.72f + (0.26f + 0.1f * solo) * strum) * e - (mill >= 1 ? 0 : TAU * mill), -0.62f * e * (1 - milling), 0.07f + 0.05f * e + 0.25f * milling);
+                pose[HEAD] = (0.04f + 0.42f * bang - 0.34f * solo - 0.2f * milling) * e;
+                pose[HEAD + 1] = 0.14f * e;
+                pose[HEAD + 2] = 0.1f * solo * sin(t * TAU * 1.25);
+                pose[BEND] = (-0.1f + 0.16f * bang - 0.24f * solo - 0.08f * milling) * e;
+                pose[HOP] = 0.5f * Math.abs(sin(b * PI)) * e * (1 - solo) + 1.2f * arc(t, 2.16f, 2.5f);
+                pose[SWAY] = 0.7f * sin(b * PI * 0.5) * e;
+                pose[RIGHT_LEG] = (-0.16f - 0.2f * solo) * e;
+                pose[LEFT_LEG] = (0.14f + 0.16f * solo) * e;
+                pose[RIGHT_LEG + 2] = 0.16f * e;
+                pose[LEFT_LEG + 2] = -0.16f * e;
             }
             case "zombie" -> {
-                // a zombie: the arms stretched out in front, the head lolling to the side, shuffling on the spot
-                float step = sin(t * 2 * PI * 0.9);
-                float sway = sin(t * 2 * PI * 0.45);
-                arm(pose, RIGHT_ARM, -1.52f + 0.07f * step, 0.08f, 0.03f);
-                arm(pose, LEFT_ARM, -1.52f - 0.07f * step, -0.08f, -0.03f);
-                pose[HEAD] = 0.16f;
-                pose[HEAD + 1] = 0.18f * sway;
-                pose[HEAD + 2] = 0.3f + 0.06f * sway;
-                pose[BODY + 1] = 0.1f * sway;
-                pose[RIGHT_LEG] = 0.32f * step;
-                pose[LEFT_LEG] = -0.32f * step;
-                pose[BEND] = 0.08f;
+                // a zombie: the arms out in front, one lower than the other and bobbing after every lurch, the head
+                // lolling on one shoulder; it shuffles on the spot dragging a leg, lurching from side to side – and
+                // twitches
+                float e = Math.min(ramp(t, 0, 0.4f), ramp(len - t, 0, 0.45f));
+                float step = sin(t * TAU * 0.95);
+                float lurch = swing(t * 0.95) * e;
+                float late = sin((t - 0.15f) * TAU * 0.95);
+                float slow = sin(t * TAU * 0.475);
+                float twitch = bump(t, 2.02f, 2.08f, 2.3f);
+                arm(pose, RIGHT_ARM, (-1.52f + 0.11f * late) * e, 0.1f * e, 0.07f - 0.02f * e);
+                arm(pose, LEFT_ARM, (-1.26f - 0.11f * late) * e, -0.14f * e, -0.07f + 0.02f * e);
+                pose[HEAD] = (0.2f + 0.06f * late) * e;
+                pose[HEAD + 1] = 0.2f * slow * e;
+                pose[HEAD + 2] = (0.36f + 0.08f * late - 0.6f * twitch) * e;
+                pose[BEND] = (0.15f + 0.05f * Math.abs(late)) * e;
+                pose[LEAN] = 0.1f * lurch;
+                pose[SWAY] = 1.0f * lurch;
+                pose[TURN] = 0.12f * slow * e;
+                pose[RIGHT_LEG] = 0.36f * step * e;
+                pose[LEFT_LEG] = -0.22f * step * e;
+                pose[RIGHT_LEG + 1] = -0.2f * e;
+                pose[HOP] = -0.25f * e;
             }
             case "salute" -> {
-                // a salute: the right hand snaps to the forehead and holds there, standing straight
-                float in = smooth(t / 0.28f);
-                arm(pose, RIGHT_ARM, -2.72f * in, -0.12f * in, -0.08f * in);
-                arm(pose, LEFT_ARM, 0, 0, -0.03f);
-                pose[HEAD] = (-0.08f + 0.04f * sin(t * 2 * PI * 0.8)) * in;
+                // to attention with a click of the heels, the hand snaps up to the brow and quivers to a stop; held
+                // straight as a post; then the hand cuts down and slaps the side
+                float gone = 1 - ramp(t, 2.0f, 2.35f);
+                float att = snap(t, 0, 0.2f) * gone;
+                float up = snap(t, 0.22f, 0.44f) * (1 - out(t, 1.72f, 1.9f));
+                float quiver = 0.05f * ring(t, 0.44f, 9, 9) + 0.09f * ring(t, 1.9f, 5, 8);
+                arm(pose, RIGHT_ARM, -2.74f * up, -0.14f * up, 0.07f * (1 - att) - 0.1f * up + quiver);
+                arm(pose, LEFT_ARM, 0, 0, -0.07f * (1 - att) - 0.02f * att);
+                pose[HEAD] = -0.1f * att;
                 pose[HEAD + 1] = 0;
                 pose[HEAD + 2] = 0;
                 pose[RIGHT_LEG] = 0;
                 pose[LEFT_LEG] = 0;
-                pose[BEND] = -0.04f * in;
+                pose[BEND] = -0.05f * att;
+                pose[HOP] = 0.55f * arc(t, 0.02f, 0.2f) + 0.2f * att;
             }
             case "tpose" -> {
-                // the T-pose: the arms snap straight out to the sides, then the whole stiff figure turns slowly
-                float in = smooth(t / 0.2f);
-                float turn = 0.45f * sin((t - 0.3f) * 2 * PI * 0.33) * smooth((t - 0.3f) / 0.5f);
-                arm(pose, RIGHT_ARM, 0, 0, 1.5708f * in);
-                arm(pose, LEFT_ARM, 0, 0, -1.5708f * in);
-                pose[BODY + 1] = turn;
+                // the T-pose: the arms spring straight out and wobble to a stop, then the stiff figure lifts off the
+                // ground and turns once round, like a model on a stand
+                float gone = 1 - ramp(t, 2.5f, 2.9f);
+                float in = snap(t, 0.05f, 0.3f) * gone;
+                float wobble = 0.12f * ring(t, 0.3f, 5, 6);
+                float spin = smooth((t - 0.6f) / 1.85f);
+                arm(pose, RIGHT_ARM, 0, 0, 0.07f + (1.5008f + wobble) * in);
+                arm(pose, LEFT_ARM, 0, 0, -0.07f - (1.5008f + wobble) * in);
                 pose[HEAD] = 0;
-                pose[HEAD + 1] = turn;
+                pose[HEAD + 1] = 0;
                 pose[HEAD + 2] = 0;
                 pose[RIGHT_LEG] = 0;
                 pose[LEFT_LEG] = 0;
+                pose[TURN] = spin >= 1 ? 0 : TAU * spin;
+                pose[HOP] = (1.5f + 0.3f * sin(t * TAU * 0.8)) * ramp(t, 0.3f, 0.75f) * (1 - ramp(t, 2.35f, 2.75f));
             }
             case "laugh" -> {
-                // laughing hard: leaning back with the hands on the belly, then bent over slapping the thigh – shaking
-                float shake = sin(t * 2 * PI * 6.5);
-                float fold = smooth((t - 1.25f) / 0.35f);
-                float slap = Math.abs(sin(t * 2 * PI * 2.4)) * fold;
-                pose[BEND] = -0.2f * (1 - fold) + 0.42f * fold + 0.035f * shake;
-                pose[HEAD] = -0.5f * (1 - fold) - 0.05f * fold + 0.07f * shake;
+                // a breath in, then laughing at the sky with the hands on the belly, the shoulders shaking; doubled
+                // over slapping the knee, with a stomp; and straightening up to wipe a tear, still chuckling
+                float breath = bump(t, 0, 0.12f, 0.26f);
+                float back = ramp(t, 0.14f, 0.4f) * (1 - ramp(t, 1.15f, 1.45f));
+                float fold = ramp(t, 1.2f, 1.55f) * (1 - ramp(t, 2.42f, 2.78f));
+                float wipe = ramp(t, 2.5f, 2.75f) * (1 - ramp(t, 2.92f, 3.12f));
+                float loud = (back + fold + 0.4f * wipe) * (0.7f + 0.3f * sin(t * TAU * 1.1));
+                float ha = sin(t * TAU * 6.2) * loud;
+                float late = sin((t - 0.05f) * TAU * 6.2) * loud;
+                float slap = fold * Math.max(0, sin((t - 1.5f) * TAU * 2.6));
+                float stomp = bump(t, 1.86f, 1.98f, 2.1f);
+                pose[BEND] = -0.26f * back + 0.52f * fold + 0.04f * ha - 0.05f * breath;
+                pose[HEAD] = -0.52f * back + 0.16f * fold + 0.08f * late - 0.14f * wipe - 0.1f * breath;
                 pose[HEAD + 1] = 0;
-                arm(pose, RIGHT_ARM, -0.55f * (1 - fold) + (0.1f - 0.45f * slap) * fold, -0.65f * (1 - fold) - 0.1f * fold, 0.1f);
-                arm(pose, LEFT_ARM, -0.55f, 0.65f, -0.1f);
+                pose[HEAD + 2] = 0.08f * sin(t * TAU * 0.9) * (back + fold);
+                pose[HOP] = 0.35f * Math.max(0, ha);
+                pose[LEAN] = 0.07f * sin(t * TAU * 0.9) * (back + fold);
+                arm(pose, RIGHT_ARM, -0.55f * back + (0.1f - 0.6f * slap) * fold - 2.05f * wipe, -0.65f * back - 0.15f * fold - 0.42f * wipe, 0.07f + 0.03f * (back + fold));
+                arm(pose, LEFT_ARM, -0.55f * (back + fold), 0.65f * (back + fold), -0.07f - 0.03f * (back + fold));
+                pose[RIGHT_LEG] = -0.4f * stomp;
+                pose[LEFT_LEG] = 0;
             }
             case "cry" -> {
-                // crying: both hands over the eyes, the head down, the shoulders shaking with every sob
-                float sob = sin(t * 2 * PI * 3.4);
-                arm(pose, RIGHT_ARM, -2.1f + 0.07f * sob, -0.52f, 0);
-                arm(pose, LEFT_ARM, -2.1f + 0.07f * sob, 0.52f, 0);
-                pose[HEAD] = 0.42f + 0.05f * sob;
+                // slumped with both fists rubbing the eyes: three quick sobs that shake the shoulders, then a long
+                // shaky breath in that lifts the whole body – over and over; the toes turned in, swaying a little
+                float e = Math.min(ramp(t, 0, 0.35f), ramp(len - t, 0, 0.45f));
+                float f = t < 0.3f ? 0.99f : frac((t - 0.3f) / 0.85f);
+                float sob = f < 0.6f ? sin(f / 0.6f * TAU * 3) * (1 - 0.4f * f / 0.6f) : 0;
+                float breath = f >= 0.6f ? sin((f - 0.6f) / 0.4f * PI) : 0;
+                float rub = sin(t * TAU * 1.7);
+                arm(pose, RIGHT_ARM, (-2.08f + 0.06f * sob + 0.06f * rub) * e, -0.5f * e, 0.07f * (1 - e));
+                arm(pose, LEFT_ARM, (-2.08f + 0.06f * sob - 0.06f * rub) * e, 0.5f * e, -0.07f * (1 - e));
+                pose[HEAD] = (0.44f + 0.07f * sob - 0.16f * breath) * e;
                 pose[HEAD + 1] = 0;
-                pose[HEAD + 2] = 0.06f * sin(t * 2 * PI * 0.7);
-                pose[BEND] = 0.16f + 0.03f * sob;
+                pose[HEAD + 2] = 0.08f * sin(t * TAU * 0.6) * e;
+                pose[BEND] = (0.2f + 0.035f * sob - 0.08f * breath) * e;
+                pose[HOP] = (0.4f * breath + 0.2f * Math.max(0, sob) - 0.3f) * e;
+                pose[SWAY] = 0.5f * sin(t * TAU * 0.45) * e;
+                pose[RIGHT_LEG + 1] = -0.24f * e;
+                pose[LEFT_LEG + 1] = 0.24f * e;
             }
             case "kick" -> {
-                // a karate kick: the fists up in a guard, the right leg kicks out high – twice
-                float k = t < 0.35f ? 0 : (float) Math.pow(Math.max(0, sin((t - 0.35f) * 2 * PI * 0.9)), 0.7);
-                float guard = smooth(t / 0.25f);
-                arm(pose, RIGHT_ARM, -1.25f * guard, -0.5f * guard, 0.08f);
-                arm(pose, LEFT_ARM, -1.35f * guard, 0.45f * guard, -0.08f);
-                pose[RIGHT_LEG] = -1.2f * k;
-                pose[RIGHT_LEG + 2] = 0.75f * k;
-                pose[LEFT_LEG] = 0;
-                pose[BODY + 1] = 0.22f * guard;
-                pose[BEND] = -0.22f * k;
-                pose[HEAD] = 0.2f * k;
-                pose[HEAD + 1] = -0.15f * guard;
+                // karate: into a guard, bouncing on the toes; a front kick – the knee comes up, the foot snaps out and
+                // back while the body leans away and the arms swing for balance; then a jump round with a second kick
+                // out of the spin, landing in the knees
+                float guard = snap(t, 0.02f, 0.28f) * (1 - ramp(t, 2.2f, 2.5f));
+                float lift1 = ramp(t, 0.3f, 0.46f) * (1 - ramp(t, 0.86f, 1.02f));
+                float k1 = in(t, 0.42f, 0.6f) * (1 - ramp(t, 0.68f, 0.92f));
+                float spin = smooth((t - 1.1f) / 0.7f);
+                float lift2 = ramp(t, 1.2f, 1.42f) * (1 - ramp(t, 1.9f, 2.06f));
+                float k2 = in(t, 1.54f, 1.76f) * (1 - ramp(t, 1.82f, 2.04f));
+                float k = Math.max(k1, k2);
+                float jump = arc(t, 1.14f, 1.9f);
+                float land = bump(t, 1.88f, 1.98f, 2.24f);
+                float toes = Math.abs(sin(t * TAU * 1.6)) * guard * (1 - Math.max(lift1, lift2));
+                arm(pose, RIGHT_ARM, (-1.25f + 1.6f * k) * guard, (-0.5f + 0.5f * k) * guard, 0.07f + 0.35f * k);
+                arm(pose, LEFT_ARM, (-1.35f + 0.25f * k) * guard, (0.45f - 0.2f * k) * guard, -0.07f - 0.3f * k2);
+                pose[RIGHT_LEG] = -0.55f * Math.max(lift1, lift2) - 0.95f * k + 0.2f * guard * (1 - Math.max(lift1, lift2));
+                pose[RIGHT_LEG + 2] = 0.3f * k1 + 0.6f * k2;
+                pose[LEFT_LEG] = -0.18f * guard * (1 - k);
+                pose[BODY + 1] = (0.26f - 0.2f * k1) * guard;
+                pose[BEND] = -0.3f * k + 0.1f * land + 0.05f * guard;
+                pose[LEAN] = 0.1f * k;
+                pose[HEAD] = 0.12f * k + 0.1f * land;
+                pose[HEAD + 1] = 0;
+                pose[HOP] = 0.35f * toes + 2.4f * jump;
+                pose[TURN] = spin >= 1 ? 0 : TAU * spin;
+                squat = 0.6f * land;
             }
             case "think" -> {
-                // "hmm…": the right hand at the chin, the left arm across under it, the head tilted, a finger tapping
-                float tap = 0.05f * Math.max(0, sin(t * 2 * PI * 2.2));
-                arm(pose, RIGHT_ARM, -1.96f - tap, -0.72f, 0);
-                arm(pose, LEFT_ARM, -0.9f, 0.82f, 0);
-                pose[HEAD] = -0.14f;
-                pose[HEAD + 1] = -0.18f + 0.06f * sin(t * 2 * PI * 0.4);
-                pose[HEAD + 2] = 0.2f;
+                // "hmm…": the hand comes up to the chin, the other arm across under it, the weight on one leg; the
+                // eyes wander up left and right while a finger taps – then "aha!": a hop and the finger shoots up
+                float up = ramp(t, 0.05f, 0.5f) * (1 - ramp(t, THINK_IDEA - 0.12f, THINK_IDEA));
+                float idea = snap(t, THINK_IDEA - 0.06f, THINK_IDEA + 0.14f) * (1 - ramp(t, 2.95f, 3.3f));
+                float tap = Math.max(0, sin((t - 0.7f) * TAU * 2.4)) * ramp(t, 0.7f, 0.9f) * up;
+                float look = sin((t - 0.3f) * TAU * 0.45);
+                arm(pose, RIGHT_ARM, -1.98f * up - 0.07f * tap - 2.78f * idea, -0.72f * up - 0.08f * idea, 0.07f * (1 - up));
+                arm(pose, LEFT_ARM, -0.9f * up, 0.84f * up, -0.07f * (1 - up) - 0.42f * idea);
+                pose[HEAD] = -0.16f * up - 0.3f * idea + 0.04f * tap;
+                pose[HEAD + 1] = (-0.18f + 0.24f * look) * up;
+                pose[HEAD + 2] = 0.22f * up;
+                pose[SWAY] = 0.9f * up;
+                pose[LEAN] = 0.04f * up;
+                pose[BODY + 1] = -0.1f * up;
+                pose[BEND] = 0.05f * up - 0.07f * idea;
+                pose[RIGHT_LEG + 2] = 0.07f * up;
+                pose[HOP] = 1.5f * arc(t, THINK_IDEA - 0.04f, THINK_IDEA + 0.3f) + 0.4f * idea;
             }
             case "boxing" -> {
-                // boxing: the fists up by the chin, jabbing straight ahead in turn, the shoulders turning into each punch
-                float s = sin(t * 2 * PI * 1.3);
-                float right = s > 0 ? s * s : 0;
-                float left = s < 0 ? s * s : 0;
-                float guard = smooth(t / 0.25f);
-                arm(pose, RIGHT_ARM, (-1.3f - 0.32f * right) * guard, -0.5f * (1 - right) * guard, 0.08f);
-                arm(pose, LEFT_ARM, (-1.3f - 0.32f * left) * guard, 0.5f * (1 - left) * guard, -0.08f);
-                pose[BODY + 1] = 0.3f * (left - right);
-                pose[HEAD] = 0.12f;
-                pose[HEAD + 1] = 0.3f * (left - right);
-                pose[RIGHT_LEG] = 0.22f;
-                pose[LEFT_LEG] = -0.18f;
-                pose[BEND] = 0.06f + 0.03f * sin(t * 2 * PI * 2.6);
+                // a boxer: the guard up, bouncing on the toes with the left foot ahead; jab, jab, a cross with the
+                // whole shoulder behind it, a slip to the side, a left hook swung round and an uppercut off the ground
+                float guard = snap(t, 0.02f, 0.3f) * (1 - ramp(t, 2.6f, 2.9f));
+                float jab = punch(t, PUNCH_AT[0]) + punch(t, PUNCH_AT[1]);
+                float cross = punch(t, PUNCH_AT[2]);
+                float hook = punch(t, PUNCH_AT[3]);
+                float upper = punch(t, PUNCH_AT[4]);
+                float slip = bump(t, 1.26f, 1.4f, 1.6f);
+                float load = bump(t, 1.52f, 1.63f, 1.72f);
+                float drop = bump(t, 2.02f, 2.14f, 2.24f);
+                float toes = Math.abs(sin(t * TAU * 1.7));
+                arm(pose, LEFT_ARM, (-1.32f - 0.3f * jab - 0.2f * hook) * guard, (0.5f - 0.48f * jab - 0.85f * load + 0.6f * hook) * guard, -0.07f - (0.02f + 0.55f * load + 0.2f * hook) * guard);
+                arm(pose, RIGHT_ARM, (-1.26f - 0.38f * cross + 0.85f * drop - 1.3f * upper) * guard, (-0.5f + 0.46f * cross + 0.2f * upper) * guard, 0.07f + 0.02f * guard);
+                pose[BODY + 1] = (0.24f + 0.26f * jab - 0.55f * cross - 0.3f * load + 0.5f * hook - 0.35f * upper) * guard;
+                pose[HEAD] = (0.12f + 0.12f * slip - 0.2f * upper) * guard;
+                pose[HEAD + 1] = 0;
+                pose[HEAD + 2] = -0.12f * slip;
+                pose[BEND] = (0.08f + 0.05f * (jab + cross) + 0.2f * slip + 0.14f * drop - 0.12f * upper) * guard;
+                pose[LEAN] = (0.24f * slip - 0.06f * cross + 0.06f * hook) * guard;
+                pose[SWAY] = (1.3f * slip - 0.5f * cross) * guard;
+                pose[RIGHT_LEG] = 0.24f * guard;
+                pose[LEFT_LEG] = -0.2f * guard;
+                pose[HOP] = (0.5f * toes * (1 - slip) * (1 - drop) + 1.6f * arc(t, 2.2f, 2.52f)) * guard;
+                squat = 0.5f * drop;
             }
             case "jacks" -> {
-                // jumping jacks: the arms swing from the sides up over the head while the legs open and close
-                float s = 0.5f - 0.5f * cos(t * 2 * PI * 1.4);
-                arm(pose, RIGHT_ARM, 0, 0, 0.12f + 2.75f * s);
-                arm(pose, LEFT_ARM, 0, 0, -(0.12f + 2.75f * s));
+                // four jumping jacks: a dip, then every jack is two hops – landing with the feet apart and the hands
+                // overhead, landing with the feet together and the arms down; the head and a little bend keep time
+                float j = (t - JACKS_FIRST) / JACKS_EACH;
+                boolean on = j >= 0 && j < 4;
+                float f = on ? frac(j) : 0;
+                float open = on ? 0.5f - 0.5f * cos(f * TAU) : 0;
+                float arms = on ? 0.5f - 0.5f * cos(Math.min(1, f * 1.06f) * TAU) : 0;
+                float hop = on ? (float) Math.pow(Math.abs(sin(f * TAU)), 0.85) : 0;
+                float dip = bump(t, 0.04f, 0.16f, 0.27f) + bump(t, JACKS_FIRST + 4 * JACKS_EACH - 0.02f, JACKS_FIRST + 4 * JACKS_EACH + 0.07f, len - 0.02f);
+                arm(pose, RIGHT_ARM, -0.14f * arms + 0.25f * dip, 0, 0.07f + 2.86f * arms);
+                arm(pose, LEFT_ARM, -0.14f * arms + 0.25f * dip, 0, -0.07f - 2.86f * arms);
                 pose[RIGHT_LEG] = 0;
                 pose[LEFT_LEG] = 0;
-                pose[RIGHT_LEG + 2] = 0.34f * s;
-                pose[LEFT_LEG + 2] = -0.34f * s;
-                pose[HEAD] = -0.12f * s;
+                pose[RIGHT_LEG + 2] = 0.36f * open;
+                pose[LEFT_LEG + 2] = -0.36f * open;
+                pose[HEAD] = -0.12f * open + 0.14f * dip;
                 pose[HEAD + 1] = 0;
+                pose[BEND] = 0.1f * dip + 0.03f * (1 - hop) * (on ? 1 : 0);
+                // feet apart on the ground stand a little lower: the hop starts and ends there
+                pose[HOP] = 2.3f * hop - (12 - 12 * cos(0.36f * open)) * (1 - hop);
+                squat = 0.7f * dip;
             }
             case "chicken" -> {
-                // the chicken dance: the hands tucked under the arms flapping like wings, the head pecking, the feet stepping
-                float flap = Math.max(0, sin(t * 2 * PI * 2.6));
-                float peck = Math.abs(sin(t * 2 * PI * 1.3));
-                float step = sin(t * 2 * PI * 1.3);
-                arm(pose, RIGHT_ARM, -0.25f, 0.2f, 0.25f + 0.6f * flap);
-                arm(pose, LEFT_ARM, -0.25f, -0.2f, -(0.25f + 0.6f * flap));
-                pose[HEAD] = -0.15f + 0.45f * peck;
-                pose[HEAD + 1] = 0;
-                pose[BEND] = 0.2f;
-                pose[RIGHT_LEG] = 0.25f * step;
-                pose[LEFT_LEG] = -0.25f * step;
+                // the chicken: strutting with the elbows flapping, the head pecking forward and the knees coming up
+                // high; then bent over shaking the tail, sinking and rising; and one big flap with a hop – "ko-ko!"
+                float e = Math.min(ramp(t, 0, 0.3f), ramp(len - t, 0, 0.35f));
+                float strut = 1 - ramp(t, CHICKEN_SHAKE - 0.1f, CHICKEN_SHAKE + 0.12f);
+                float shake = ramp(t, CHICKEN_SHAKE - 0.05f, CHICKEN_SHAKE + 0.2f) * (1 - ramp(t, 2.95f, 3.12f));
+                float crow = ramp(t, 3.02f, 3.2f) * (1 - ramp(t, 3.46f, 3.66f));
+                float flap = Math.max(0, sin(t * TAU * CHICKEN_FLAP)) * strut + 0.5f * Math.abs(sin(t * TAU * 4.5)) * shake;
+                float peck = (float) Math.pow(Math.max(0, sin(t * TAU * 1.5)), 2) * strut;
+                float late = (float) Math.pow(Math.max(0, sin((t - 0.08f) * TAU * 1.5)), 2) * strut;
+                float step = sin(t * TAU * 1.5) * strut;
+                float wag = sin(t * TAU * 4.5) * shake;
+                float low = sin(clamp((t - CHICKEN_SHAKE) / 0.9f) * PI) * shake;
+                float big = sin(clamp((t - 3.05f) / 0.5f) * PI);
+                arm(pose, RIGHT_ARM, -0.3f * e, 0.28f * e, 0.07f + (0.26f + 0.78f * flap + 1.5f * big * crow) * e);
+                arm(pose, LEFT_ARM, -0.3f * e, -0.28f * e, -0.07f - (0.26f + 0.78f * flap + 1.5f * big * crow) * e);
+                pose[HEAD] = (-0.2f * strut + 0.6f * peck + 0.1f * shake - 0.42f * crow) * e;
+                pose[HEAD + 1] = 0.12f * wag;
+                pose[HEAD + 2] = 0;
+                pose[BEND] = (0.2f * strut + 0.08f * late + 0.34f * shake - 0.04f * crow) * e;
+                pose[RIGHT_LEG] = -0.55f * Math.max(0, step) * e;
+                pose[LEFT_LEG] = -0.55f * Math.max(0, -step) * e;
+                pose[SWAY] = (0.5f * step + 1.7f * wag) * e;
+                pose[BODY + 1] = 0.12f * wag * e;
+                pose[HOP] = (0.45f * Math.abs(step) + 2.6f * arc(t, CHICKEN_CROW - 0.18f, CHICKEN_CROW + 0.26f)) * e;
+                squat = 1.3f * low * e;
             }
             default -> pose[WEIGHT] = 0;
+        }
+        if (squat > 0) {
+            float a = (float) Math.acos(1 - Math.min(squat, 6) / 12);
+            pose[HOP] -= squat;
+            pose[RIGHT_LEG + 2] = (Float.isNaN(pose[RIGHT_LEG + 2]) ? 0 : pose[RIGHT_LEG + 2]) + a;
+            pose[LEFT_LEG + 2] = (Float.isNaN(pose[LEFT_LEG + 2]) ? 0 : pose[LEFT_LEG + 2]) - a;
         }
     }
 

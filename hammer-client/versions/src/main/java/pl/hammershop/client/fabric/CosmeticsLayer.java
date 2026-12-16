@@ -43,7 +43,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
  * hands: {@link EmoteEffects}). A layer of the player renderer like the cape, so everything follows
  * the bones – sneaking, looking up and down, the inventory preview. Not drawn for invisible players (and the game draws no player layers in first person or for spectators);
  * the hat stays off while a helmet is worn, the wings while an elytra is. The boxes come ready from {@link Cosmetics};
- * each frame only moves them (one matrix per part) and writes their vertices – no textures or buffers are made here.
+ * each frame only moves them (one matrix per part, {@link Cosmetics#wornMatrix}: a wing's pieces hang on one another,
+ * a pom-pom on its hat) and writes their vertices – no textures or buffers are made here.
  */
 //#if MC >= 1.21.9
 public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
@@ -54,8 +55,11 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
 //#endif
     private static final int FULL_BRIGHT = 0xF000F0;
     /** Only touched on the render thread: one animation and one matrix reused for every part. */
-    private static final float[] MOVE = new float[6];
+    private static final float[] MOVE = new float[Cosmetics.MOVE];
+    private static final float[] PART = new float[16];
     private static final Matrix4f TURN = new Matrix4f();
+    /** For what is drawn without a player's own motion (an emote's prop). */
+    private static final Cosmetics.Motion REST = new Cosmetics.Motion();
     private static boolean failed;
     private final Map<String, RenderType> types = new HashMap<>();
 
@@ -103,17 +107,17 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             FabricPlatform.Worn worn = FabricPlatform.worn(player, ticks);
             if (worn != null) {
                 Cosmetics.Look look = worn.look();
-                if (look.wings() != null && !player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) item(pose, out, light, model, Cosmetics.item(look.wings()), ticks, worn.flight(), 0);
+                if (look.wings() != null && !player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) item(pose, out, light, model, Cosmetics.item(look.wings()), worn.motion(), 0);
                 Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(look.hat()) : null;
-                if (hat != null) item(pose, out, light, model, hat, ticks, 0, 0);
+                if (hat != null) item(pose, out, light, model, hat, worn.motion(), 0);
                 // the halo floats above the hat
                 Cosmetics.Item halo = Cosmetics.item(look.halo());
-                if (halo != null) item(pose, out, light, model, halo, ticks, 0, Cosmetics.haloLift(halo, hat));
+                if (halo != null) item(pose, out, light, model, halo, worn.motion(), Cosmetics.haloLift(halo, hat));
             }
             // the prop of an emote (a guitar, boxing gloves) – for everybody who plays it, Hammer+ cosmetics or not
             Emotes.Playing emote = FabricPlatform.emoteOf(player);
             if (emote != null && EmoteEffects.holding(emote.id(), emote.seconds(System.currentTimeMillis()))) {
-                item(pose, out, light, model, Cosmetics.item(EmoteEffects.prop(emote.id())), ticks, 0, 0);
+                item(pose, out, light, model, Cosmetics.item(EmoteEffects.prop(emote.id())), REST, 0);
             }
         } catch (RuntimeException e) {
             // a cosmetic must never take the game down: they are switched off for this session instead
@@ -123,14 +127,17 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     }
 
     //#if MC >= 1.21.9
-    private void item(PoseStack pose, SubmitNodeCollector out, int light, HumanoidModel<?> model, Cosmetics.Item item, float ticks, float flight, float lift) {
+    private void item(PoseStack pose, SubmitNodeCollector out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift) {
     //#else
-    private void item(PoseStack pose, MultiBufferSource out, int light, HumanoidModel<?> model, Cosmetics.Item item, float ticks, float flight, float lift) {
+    private void item(PoseStack pose, MultiBufferSource out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift) {
     //#endif
         if (item == null) return;
-        RenderType type = types.computeIfAbsent(item.id, id -> renderType(item));
-        int l = item.glow ? FULL_BRIGHT : light;
-        for (Cosmetics.Part part : item.parts) {
+        RenderType type = types.computeIfAbsent(item.id, id -> renderType(item, item.glow));
+        // parts that glow on an item that does not (a gem's glint, embers on a wing) – or the other way round
+        RenderType other = item.mixed ? types.computeIfAbsent(item.id + (item.glow ? "/solid" : "/glow"), id -> renderType(item, !item.glow)) : type;
+        for (int i = 0; i < item.parts.size(); i++) {
+            Cosmetics.Part part = item.parts.get(i);
+            if (!Cosmetics.wornMatrix(item, i, motion, lift, PART, MOVE)) continue;
             pose.pushPose();
             switch (part.bone) {
                 case HEAD -> model.head.translateAndRotate(pose);
@@ -140,34 +147,35 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
                 default -> {
                 }
             }
-            Cosmetics.animate(part, ticks, flight, MOVE);
-            TURN.identity().translate(part.px + MOVE[0], part.py + MOVE[1] + lift, part.pz + MOVE[2]).rotateZYX(MOVE[5], MOVE[4], MOVE[3]);
-            pose.mulPose(TURN);
+            pose.mulPose(TURN.set(PART));
             float[] quads = part.quads;
+            int l = part.glow ? FULL_BRIGHT : light;
+            int color = part.glow ? (Math.round(Math.min(1, MOVE[7]) * 255) << 24) | 0xFFFFFF : -1;
+            RenderType t = part.glow == item.glow ? type : other;
             //#if MC >= 1.21.9
-            out.submitCustomGeometry(pose, type, (p, vc) -> vertices(p, vc, quads, l));
+            out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, l, color));
             //#else
-            vertices(pose.last(), out.getBuffer(type), quads, l);
+            vertices(pose.last(), out.getBuffer(t), quads, l, color);
             //#endif
             pose.popPose();
         }
     }
 
-    static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light) {
+    static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color) {
         for (int i = 0; i < q.length; i += Cosmetics.STRIDE) {
-            vc.addVertex(pose, q[i], q[i + 1], q[i + 2]).setColor(-1).setUv(q[i + 3], q[i + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, q[i + 5], q[i + 6], q[i + 7]);
+            vc.addVertex(pose, q[i], q[i + 1], q[i + 2]).setColor(color).setUv(q[i + 3], q[i + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, q[i + 5], q[i + 6], q[i + 7]);
         }
     }
 
     /** Cut-out and drawn from both sides (flat wings, the inside of a hat); the halo glows and may be see-through. */
-    static RenderType renderType(Cosmetics.Item item) {
+    static RenderType renderType(Cosmetics.Item item, boolean glow) {
         Identifier texture = Identifier.fromNamespaceAndPath("hammerclient", item.texture());
         //#if MC >= 26.1
-        return item.glow ? RenderTypes.entityTranslucentEmissive(texture) : RenderTypes.entityCutout(texture);
+        return glow ? RenderTypes.entityTranslucentEmissive(texture) : RenderTypes.entityCutout(texture);
         //#elif MC >= 1.21.11
-        return item.glow ? RenderTypes.entityTranslucentEmissive(texture) : RenderTypes.entityCutoutNoCull(texture);
+        return glow ? RenderTypes.entityTranslucentEmissive(texture) : RenderTypes.entityCutoutNoCull(texture);
         //#else
-        return item.glow ? RenderType.entityTranslucentEmissive(texture) : RenderType.entityCutoutNoCull(texture);
+        return glow ? RenderType.entityTranslucentEmissive(texture) : RenderType.entityCutoutNoCull(texture);
         //#endif
     }
 }
