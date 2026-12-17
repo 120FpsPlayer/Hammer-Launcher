@@ -23,10 +23,11 @@ const GB = 1024 ** 3;
 
 /**
  * The catalogue – slugs on Modrinth (each one checked against the real API). Availability is looked up per game
- * version + loader, so one list serves Fabric, Quilt, Forge and NeoForge from 1.16 to 26.x.
+ * version + loader, so one list serves Fabric, Quilt, Forge and NeoForge from 1.8.9 (Forge) and 1.14 (Fabric) to 26.x.
  *   tier       core = "Podstawowe", turbo = "Turbo", shaders = only with "z shaderami"
  *   insteadOf  a port or successor: offered only when none of the listed mods exists for the instance
  *   legacy     made for older game versions only – not listed at all where it does not exist
+ *   since      the oldest game version it really works on, where Modrinth lists builds for older ones that do not
  */
 const PERFORMANCE_MODS = [
   { slug: 'sodium', name: 'Sodium', why: 'Nowy silnik renderowania – zwykle wyraźnie więcej FPS.', tier: 'core' },
@@ -50,8 +51,12 @@ const PERFORMANCE_MODS = [
   { slug: 'noisium', name: 'Noisium', why: 'Szybsze generowanie nowych chunków w singleplayerze.', tier: 'core', legacy: true },
   { slug: 'starlight', name: 'Starlight', why: 'Nowy silnik światła dla Minecrafta 1.17–1.20 – szybsze ładowanie chunków.', tier: 'core', legacy: true },
   { slug: 'starlight-forge', name: 'Starlight', why: 'Nowy silnik światła dla Forge – szybsze ładowanie chunków.', tier: 'core', insteadOf: ['starlight'] },
-  { slug: 'memoryleakfix', name: 'Memory Leak Fix', why: 'Naprawia wycieki pamięci w starszych wersjach gry.', tier: 'core', legacy: true },
+  // Modrinth lists builds for 1.14 and 1.15 too, but they stop the game there (seen live on 1.14.4) – from 1.16 on.
+  { slug: 'memoryleakfix', name: 'Memory Leak Fix', why: 'Naprawia wycieki pamięci w starszych wersjach gry.', tier: 'core', legacy: true, since: '1.16' },
   { slug: 'lazydfu', name: 'LazyDFU', why: 'Starsze wersje gry uruchamiają się dużo szybciej.', tier: 'core', legacy: true },
+  { slug: 'phosphor', name: 'Phosphor', why: 'Szybszy silnik światła dla Minecrafta 1.16 – płynniejsze ładowanie chunków.', tier: 'core', insteadOf: ['starlight'] },
+  { slug: 'patcher', name: 'PolyPatcher', why: 'Poprawki i optymalizacje starych wersji (1.8.9, 1.12.2) – więcej FPS i mniej błędów gry.', tier: 'core', legacy: true },
+  { slug: 'vintagefix', name: 'VintageFix', why: 'Minecraft 1.12.2 ładuje się szybciej i zużywa mniej pamięci RAM – szczególnie z wieloma modami.', tier: 'core', legacy: true },
 
   { slug: 'c2me-fabric', name: 'C2ME', why: 'Generuje i wczytuje chunki na wielu rdzeniach procesora naraz.', tier: 'turbo' },
   { slug: 'c2me-neoforge', name: 'C2ME', why: 'Generuje i wczytuje chunki na wielu rdzeniach procesora naraz.', tier: 'turbo', insteadOf: ['c2me-fabric'] },
@@ -128,11 +133,46 @@ function maxFpsFor(preset, refreshHz) {
   return Number(p.values.maxFps);
 }
 
-/** What a preset writes on this monitor. */
-function presetValues(preset, { refreshHz = null } = {}) {
+/**
+ * A Minecraft version as one comparable number: 1.8.9 → 809, 1.18.2 → 1802, 1.21.11 → 2111, 26.4 → 260400 (the
+ * year versions come after every 1.x). Unknown (no version given, a snapshot name) → Infinity: the newest keys.
+ */
+function gameEra(mcVersion) {
+  const m = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(mcVersion ?? ''));
+  if (!m) return Infinity;
+  const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];
+  return a === 1 ? b * 100 + c : a * 10000 + b * 100 + c;
+}
+
+const unquote = (v) => String(v ?? '').trim().replace(/^"(.*)"$/, '$1');
+
+/**
+ * The presets are written in the newest format; older games read some keys their own way (read from each game's
+ * code, 1.8.9 – 1.20.1):
+ *   before 1.19  renderClouds without quotes (true / fast / false) – a quoted value is not understood and the clouds
+ *                stay on;
+ *   before 1.16  „Grafika: Szybka / Ładna” is fancyGraphics (true / false), graphicsMode does not exist yet;
+ *   before 1.14  useVbo (vertex buffers, off by default in 1.8) and fboEnable – both on: more frames, nothing looks
+ *                different.
+ * ao:true / ao:false is understood by every version (older ones keep a number there and read true as the highest).
+ */
+function forVersion(values, mcVersion) {
+  const era = gameEra(mcVersion);
+  const out = { ...values };
+  if (era < 1900 && 'renderClouds' in out) out.renderClouds = unquote(out.renderClouds);
+  if (era < 1600 && 'graphicsMode' in out) {
+    out.fancyGraphics = out.graphicsMode === '0' ? 'false' : 'true';
+    delete out.graphicsMode;
+  }
+  if (era < 1400) Object.assign(out, { useVbo: 'true', fboEnable: 'true' });
+  return out;
+}
+
+/** What a preset writes on this monitor, in the keys of the instance's game version. */
+function presetValues(preset, { refreshHz = null, mcVersion = null } = {}) {
   const p = OPTION_PRESETS[preset];
   if (!p) throw new Error('Nieznany preset grafiki.');
-  return { ...p.values, maxFps: String(maxFpsFor(preset, refreshHz)) };
+  return forVersion({ ...p.values, maxFps: String(maxFpsFor(preset, refreshHz)) }, mcVersion);
 }
 
 /** options.txt with some keys changed – every other line (key bindings, sounds…) stays as it was. */
@@ -152,12 +192,53 @@ function mergeOptions(text, values) {
   return `${out.join('\n')}\n`;
 }
 
-/** Writes a preset into an instance's options.txt; refreshHz: the monitor's refresh rate (for the frame limit). */
-function writeOptionsPreset(instanceDir, preset, { refreshHz = null } = {}) {
-  const values = presetValues(preset, { refreshHz });
+/**
+ * Sodium for Minecraft 1.16 (0.2) keeps clouds and smooth lighting in its own file and ignores the game's switches –
+ * a preset is written there too (later Sodium versions use the game's own settings). Only the two quality keys change;
+ * a file Sodium has not made yet gets just them, the rest is filled in by Sodium with its defaults.
+ */
+function writeSodiumLegacy(instanceDir, values) {
+  const file = path.join(instanceDir, 'config', 'sodium-options.json');
+  let data = {};
+  try {
+    data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    if (err?.code !== 'ENOENT') return false; // a file Sodium cannot read either – left for Sodium to replace
+    let mods = [];
+    try {
+      mods = fs.readdirSync(path.join(instanceDir, 'mods'));
+    } catch {
+      mods = [];
+    }
+    if (!mods.some((f) => /^sodium-fabric-/i.test(f) && f.endsWith('.jar'))) return false; // no Sodium here
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  const clouds = unquote(values.renderClouds);
+  data.quality = { ...(data.quality && typeof data.quality === 'object' ? data.quality : {}), enable_clouds: clouds !== 'false', smooth_lighting: markOf('ao', values.ao) === 'false' ? 'OFF' : 'HIGH' };
+  if (clouds === 'fast') data.quality.cloud_quality = 'FAST';
+  else if (clouds === 'true') data.quality.cloud_quality = 'DEFAULT';
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+  return true;
+}
+
+/**
+ * Writes a preset into an instance's options.txt; refreshHz: the monitor's refresh rate (for the frame limit),
+ * mcVersion: the instance's game version (the keys it reads, see forVersion).
+ */
+function writeOptionsPreset(instanceDir, preset, { refreshHz = null, mcVersion = null } = {}) {
+  const values = presetValues(preset, { refreshHz, mcVersion });
   const file = path.join(instanceDir, 'options.txt');
-  const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'lang:pl_pl\n';
+  const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : `lang:${gameEra(mcVersion) < 1100 ? 'pl_PL' : 'pl_pl'}\n`;
   fs.writeFileSync(file, mergeOptions(current, values));
+  const era = gameEra(mcVersion);
+  if (era >= 1600 && era < 1700) {
+    try {
+      writeSodiumLegacy(instanceDir, values);
+    } catch {
+      // Sodium keeps its own clouds this time – options.txt is written all the same
+    }
+  }
   return file;
 }
 
@@ -182,6 +263,16 @@ function readGraphics(instanceDir) {
 const PRESET_MARKS = ['biomeBlendRadius', 'ao', 'mipmapLevels', 'entityDistanceScaling', 'renderClouds'];
 
 /**
+ * A value of options.txt as every game version means it: clouds with or without quotes (before 1.19 without), smooth
+ * lighting as true / false or as the number older games write back (0 off, 1 minimum, 2 maximum).
+ */
+function markOf(key, value) {
+  const v = unquote(value);
+  if (key === 'ao') return v === '0' || v === 'false' ? 'false' : v === '1' || v === '2' || v === 'true' ? 'true' : v;
+  return v;
+}
+
+/**
  * The graphics preset an options.txt was written from (values: Map key → value), or null when it is none of them –
  * told by the keys above, whatever the frame limit and the view distance say now. A game version writes only the keys
  * it knows: at least three of them have to be there, and every one that is has to match.
@@ -193,7 +284,7 @@ function presetOfOptions(values) {
     for (const key of PRESET_MARKS) {
       if (!values.has(key)) continue;
       seen += 1;
-      if (String(values.get(key)).trim() !== preset.values[key]) same = false;
+      if (markOf(key, values.get(key)) !== markOf(key, preset.values[key])) same = false;
     }
     if (same && seen >= 3) return name;
   }
@@ -213,8 +304,11 @@ const GAME_VIDEO_DEFAULTS = { enableVsync: 'true', maxFps: '120', renderDistance
  * or still at the game's own value. One changed value is the player's choice, and then the settings stay as they are.
  */
 function untouchedGraphics(values) {
-  if (presetOfOptions(values)) return false;
-  return Object.entries(GAME_VIDEO_DEFAULTS).every(([key, value]) => !values.has(key) || String(values.get(key)).trim() === value);
+  if (!Object.entries(GAME_VIDEO_DEFAULTS).every(([key, value]) => !values.has(key) || markOf(key, values.get(key)) === markOf(key, value))) return false;
+  // Before 1.13 the game's own smooth lighting, mipmaps and clouds are the very marks of „Jakość” – there VSync and
+  // the frame limit above tell them apart (every preset writes both). A file with a preset's marks and without them
+  // is no game's own.
+  return !(presetOfOptions(values) && !(values.has('enableVsync') && values.has('maxFps')));
 }
 
 /**
@@ -261,6 +355,7 @@ async function resolveMods({ modrinth, content, instance, items }) {
   const have = content.installedProjects(instance);
   let lastError = null;
   const found = await mapLimit(items, 4, async (m) => {
+    if (m.since && gameEra(instance.mcVersion) < gameEra(m.since)) return { ...m, available: false, version: null, installed: false };
     const loaders = m.loaders ?? loadersFor(m.type ?? 'mod', instance.loader);
     try {
       const version = pickVersion(await modrinth.versions(m.slug, { loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders });
@@ -461,4 +556,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };
+module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };

@@ -177,12 +177,15 @@ function readQuick(text, { mcVersion = null } = {}) {
   };
 }
 
-/** Versions before 1.11 name their languages with a capital region („en_US”), newer ones in small letters. */
+/**
+ * Versions before 1.11 name their languages with a capital region („en_US”) and do not know „en_us” (the game falls
+ * back to English), newer ones use small letters only.
+ */
 function langFor(lang, mcVersion) {
   const m = /^1\.(\d+)(?:\.|$)/.exec(String(mcVersion ?? ''));
-  if (!m || Number(m[1]) >= 11) return lang;
-  const [a, b] = lang.split('_');
-  return `${a}_${b.toUpperCase()}`;
+  const [a, b] = String(lang).split('_');
+  if (!m || Number(m[1]) >= 11 || b == null) return String(lang).toLowerCase();
+  return `${a.toLowerCase()}_${b.toUpperCase()}`;
 }
 
 /**
@@ -228,4 +231,4 @@ function changedQuick(current, input = {}) {
   return out;
 }
 
-module.exports = { changedQuick, parseOptions, optionValues, setOptions, readOptionsFile, writeOptionsFile, readQuick, quickValues, legacyKeys, KEY_ACTIONS, KEY_DEFAULTS, KEY_NAME, LIMITS, FILE };
+module.exports = { changedQuick, parseOptions, optionValues, setOptions, readOptionsFile, writeOptionsFile, readQuick, quickValues, legacyKeys, langFor, KEY_ACTIONS, KEY_DEFAULTS, KEY_NAME, LIMITS, FILE };

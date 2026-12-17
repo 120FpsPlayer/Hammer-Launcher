@@ -508,7 +508,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     presetsWaiting.delete(e.instanceId);
     if (preset) {
       try {
-        writeOptionsPreset(instance.dir, preset, { refreshHz: refreshHz() });
+        writeOptionsPreset(instance.dir, preset, { refreshHz: refreshHz(), mcVersion: instance.mcVersion });
       } catch {
         // options.txt cannot be written this moment – the tab offers the preset again
       }
@@ -690,6 +690,20 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * Looked at once (`graphicsAuto`: the preset written, or 'own' for settings the player had already set); not while
    * battery values of the laptop mode wait to go back. Settings taken from the official Minecraft are marked 'own'.
    */
+  /**
+   * The game's language in the spelling of the instance's version: before 1.11 „pl_PL”, later „pl_pl” – the other
+   * spelling is not found and the game starts in English (a new instance, or one moved to another version).
+   */
+  function gameLangCase(instance) {
+    try {
+      const lang = String(gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir)).get('lang') ?? '').trim();
+      if (!/^[a-z]{2,3}_[a-z]{2,3}$/i.test(lang)) return;
+      const want = gameOptions.langFor(lang, instance.mcVersion);
+      if (want !== lang) gameOptions.writeOptionsFile(instance.dir, { lang: want });
+    } catch {
+      // options.txt cannot be read or written this moment – the game keeps the language it finds
+    }
+  }
   function autoGraphics(instance) {
     if (instance.graphicsAuto || laptop.has(instance)) return instance;
     let values;
@@ -704,7 +718,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       const sys = systemInfo(gpuInfo(), display());
       const preset = autoPreset(recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: hz }, instance, countMods(instance.dir)).optionsPreset);
       try {
-        writeOptionsPreset(instance.dir, preset, { refreshHz: hz });
+        writeOptionsPreset(instance.dir, preset, { refreshHz: hz, mcVersion: instance.mcVersion });
       } catch {
         return instance;
       }
@@ -721,10 +735,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function laptopBaseline(instance, current) {
     const hz = refreshHz();
     const own = presetOfOptions(current);
-    if (own) return presetValues(own, { refreshHz: hz });
+    if (own) return presetValues(own, { refreshHz: hz, mcVersion: instance.mcVersion });
     const sys = systemInfo(gpuInfo(), display());
     const advised = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: hz }, instance, 0);
-    return presetValues(advised.optionsPreset, { refreshHz: hz });
+    return presetValues(advised.optionsPreset, { refreshHz: hz, mcVersion: instance.mcVersion });
   }
   /**
    * Once, with the switch off: battery values that stayed in an options.txt with no record (Hammer Launcher 1.0.5
@@ -930,6 +944,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // Video settings nobody has set yet: the preset for this computer, before Hammer Client is told which one it is.
       // Not for an FPS test – it measures the settings as they are and leaves the instance untouched.
       if (!benchmark) instance = autoGraphics(instance);
+      gameLangCase(instance);
       // Hammer Client (custom menu, module panel, HUD) for supported Fabric versions.
       let clientActive = false;
       try {
@@ -1217,7 +1232,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (presetLater) {
       if (!OPTION_PRESETS[optionsPreset]) throw new Error('Nieznany preset grafiki.');
       presetsWaiting.set(instance.id, optionsPreset);
-    } else if (optionsPreset) writeOptionsPreset(instance.dir, optionsPreset, { refreshHz: refreshHz() });
+    } else if (optionsPreset) writeOptionsPreset(instance.dir, optionsPreset, { refreshHz: refreshHz(), mcVersion: instance.mcVersion });
     const s = settings.get();
     const java = javaOf(instance, s);
     const modCount = countMods(instance.dir);

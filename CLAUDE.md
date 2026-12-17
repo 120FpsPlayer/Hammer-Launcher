@@ -319,6 +319,22 @@ AI panel („Jarvis”) begins with nothing else.
     battery values wait to go back. Same for every loader (options.txt is the game's own file). Seen live on 1.21.1
     (Fabric + Hammer Client 3.0.1: the game saved its full options.txt with the preset) and 26.4 (the game re-saved the
     preset at start; its window does not open on this machine without a GPU). `test/autographics.test.js`.
+  - **Old Minecraft versions, 1.8.9 – 1.20** (the owner, 17 December: „żeby launcher i wszystko działało na 1.8 i aż do
+    najnowszej”). The launcher always installed and started them (@xmcl: Java 8 for ≤ 1.16, LWJGL 2, old arguments),
+    but its graphics presets were written in the newest format only. Read from each game's code (1.8.9 – 1.20.1):
+    before 1.19 clouds are `renderClouds:false|fast|true` without quotes, before 1.16 „Szybka / Ładna” is
+    `fancyGraphics`, before 1.14 `useVbo` / `fboEnable` exist – `optimizer.forVersion` / `gameEra` write each version's
+    own spelling (`presetValues`/`writeOptionsPreset` take `mcVersion`), `markOf` compares quoted / unquoted clouds and
+    `ao` 0/1/2 ≡ false/true, so presets are still recognised after an old game saves its file. Sodium 0.2 (only on
+    1.16) keeps clouds and smooth lighting in `config/sodium-options.json` – a preset writes `enable_clouds` /
+    `smooth_lighting` there too (`writeSodiumLegacy`; later Sodium uses the game's settings). The language is `pl_PL`
+    before 1.11 and `pl_pl` later (`gameoptions.langFor`, new instances and every start – `gameLangCase`). Old-version
+    mods in Optymalizacja: PolyPatcher (Forge 1.8.9 / 1.12.2), VintageFix (1.12.2), Phosphor (1.16, instead of
+    Starlight); Memory Leak Fix only from 1.16 (`since` – its 1.14/1.15 builds crash 1.14.4). The loader field says
+    „Fabric działa od Minecrafta 1.14 … wybierz Forge albo Vanilla” for older games. Seen live through the real
+    services: vanilla 1.8.9 (Java 8, Polish menu, the video screen shows Szybka / chmury wył. / VBO wł.), Fabric 1.16.5
+    with 12 mods (Sodium's clouds off), Fabric 1.14.4. LWJGL 2 on Linux needs the `xrandr` program. Forge was not run
+    here (maven.minecraftforge.net is not reachable from this environment). `test/oldversions.test.js`.
   - **Premium look** (`styles.css`, `js/core.js`): a lit sign with the page's icon beside every page title
     (`HS.pageMark`), cards / tiles / rows with a lit edge and depth and **a warm light that follows the mouse**
     (`--mx` / `--my`, registered with `@property` so a card inside a card is not lit), a sheen across the main button

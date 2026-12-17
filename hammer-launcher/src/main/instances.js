@@ -11,6 +11,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { readJson, writeJson } = require('./store');
 const { fileReason, walk } = require('./fsutil');
+const { langFor } = require('./gameoptions');
 
 const LOADERS = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'];
 const ICONS = ['hammer', 'grass', 'diamond', 'sword', 'pickaxe', 'creeper', 'nether', 'end', 'rocket', 'star'];
@@ -96,7 +97,7 @@ function createInstances(paths, { t = (text) => text, lang = () => 'pl_pl' } = {
     // The game starts in the launcher's language – Polish, or English in the English launcher (changeable in the game).
     // onboardAccessibility:false – no narrator onboarding screen before the main menu on the first start.
     const gameLang = /^[a-z]{2}_[a-z]{2}$/.test(String(lang?.() ?? '')) ? lang() : 'pl_pl';
-    fs.writeFileSync(path.join(dir(id), 'options.txt'), `lang:${gameLang}\nonboardAccessibility:false\n`);
+    fs.writeFileSync(path.join(dir(id), 'options.txt'), `lang:${langFor(gameLang, fields.mcVersion)}\nonboardAccessibility:false\n`);
     const instance = { ...fields, id, createdAt: Date.now(), lastPlayed: null, playTimeMs: 0, versionId: null, installedFor: null, ...(data.modpack ? { modpack: data.modpack } : {}), ...(unfinished ? { unfinished } : {}) };
     return save(instance);
   }

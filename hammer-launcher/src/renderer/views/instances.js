@@ -55,6 +55,14 @@
     let versionRound = 0;
     let loaderRound = 0;
 
+    /** 1.8.9 is older than 1.14 – compared number by number; a year version (26.x) is never older. */
+    const olderGame = (mc, than) => {
+      const a = String(mc).split(/[.-]/).map(Number);
+      const b = String(than).split('.').map(Number);
+      for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0);
+      return false;
+    };
+
     async function loadVersions() {
       const mine = ++versionRound;
       versionSel.disabled = true;
@@ -99,9 +107,11 @@
         const list = await api.versions.loaders(data.loader, data.mcVersion);
         if (mine !== loaderRound) return;
         if (!list.length) {
-          clear(loaderVerSel, h('option', `${LOADERS[data.loader].name} nie wspiera tej wersji`));
+          const { name, since } = LOADERS[data.loader];
+          clear(loaderVerSel, h('option', `${name} nie wspiera tej wersji`));
           loaderHint.innerHTML = '';
-          loaderHint.append(h('span.warn', `${LOADERS[data.loader].name} nie ma jeszcze wersji dla Minecrafta ${data.mcVersion}. Wybierz inny loader lub wersję gry.`));
+          // An old game (1.8.9, 1.12.2…) is not „not yet” – Fabric starts at 1.14, NeoForge at 1.20.1; Forge has them.
+          loaderHint.append(h('span.warn', since && olderGame(data.mcVersion, since) ? `${name} działa od Minecrafta ${since}. Na ${data.mcVersion} wybierz Forge albo Vanilla.` : `${name} nie ma jeszcze wersji dla Minecrafta ${data.mcVersion}. Wybierz inny loader lub wersję gry.`));
           return;
         }
         const shown = list.slice(0, 80);
