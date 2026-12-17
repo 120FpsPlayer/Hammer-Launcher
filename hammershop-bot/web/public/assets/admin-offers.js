@@ -375,12 +375,14 @@
     [[r.stats.running, 'działających subskrypcji'], [r.stats.renewing, 'odnawia się'], [r.stats.monthly, 'co miesiąc z subskrypcji'], [r.stats.sold, 'kupionych ofert']].forEach(function (x) {
       stats.appendChild(el('div', { class: 'stat' }, [el('b', { text: String(x[0]) }), el('span', { text: x[1] })]));
     });
-    var subs = $('subs-list');
-    subs.textContent = '';
-    r.subs.forEach(function (s) { subs.appendChild(subRow(s, canEdit)); });
-    if (!r.subs.length) subs.appendChild(el('tr', {}, [el('td', { colspan: '7', class: 'empty', text: 'Nikt nie ma jeszcze subskrypcji.' })]));
+    subsPager.load().catch(A.oops); // (its page and search stay – after a cancel the row shows its new state)
     if (!$('offer-form').hidden) preview();
   }
+  // Every subscription, the newest first – a page at a time from the server, searched by nick (src/web/paging.js).
+  var subsPager = A.pager({
+    box: $('subs-list'), size: 25, cols: 7, fetch: A.served('subscriptions'), placeholder: 'Szukaj po nicku albo ofercie…', empty: 'Nikt nie ma jeszcze subskrypcji.',
+    row: function (s) { return subRow(s, Boolean(state.offers && state.offers.canEdit)); },
+  });
   function loadOffers() {
     return A.api('GET', 'offers').then(draw);
   }

@@ -87,6 +87,135 @@
   var me = { level: null };
   var currency = 'eur';
 
+  // ── Pages and search: every list here that grows with time shows one page (the newest first) and can be searched by
+  // nick – years of history never make a tab endless. A list the server sends whole is paged here (set); the long ones
+  // are paged by the server itself (fetch – src/web/paging.js), so the oldest entries can be found too. ──
+  /** Lower case without accents: „lukasz” finds „Łukasz” (= src/web/paging.js fold). */
+  function fold(text) { return String(text == null ? '' : text).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function few(n) { var last = n % 10, tens = n % 100; return n !== 1 && last >= 2 && last <= 4 && (tens < 12 || tens > 14); }
+  /** „Strona 2 z 9 · 173 wpisy” – with a search: „· 12 wpisów pasuje”; one page of a search: only „3 wpisy pasują”. */
+  function pageInfo(r, searching) {
+    var n = r.total;
+    var count = n + ' ' + (n === 1 ? 'wpis' : few(n) ? 'wpisy' : 'wpisów') + (searching ? (few(n) ? ' pasują' : ' pasuje') : '');
+    return r.pages > 1 ? 'Strona ' + r.page + ' z ' + r.pages + ' · ' + count : count;
+  }
+  /** ?q=&page=&limit= for a route the server pages. */
+  function pageQuery(q, page, size) { return 'q=' + encodeURIComponent(q) + '&page=' + page + '&limit=' + size; }
+  /** A route the server pages (it answers { items, total, page, pages }) as a pager's fetch. */
+  function served(route) {
+    return function (q, page, size) { return api('GET', route + (route.indexOf('?') < 0 ? '?' : '&') + pageQuery(q, page, size)); };
+  }
+  /**
+   * One list in pages, with its search field above it and „← Nowsze” / „Starsze →” below. opts:
+   *   box          the <tbody> or the list element the rows go into (the field and the buttons go around it – around
+   *                its .table-wrap for a table)
+   *   row(item)    → the row's element (or a list of them – a table row and its notes)
+   *   size         rows on a page (25 in a table, 20 in a list, fewer for big cards)
+   *   cols         a table's columns – the empty row spans them
+   *   empty        the sentence when there is nothing at all (or a function → it); emptyClass: its class ('empty')
+   *   placeholder  the search field's hint – „Szukaj po nicku…” by default
+   *   newest       false: „← Poprzednia” / „Następna →” (a list that is not by time)
+   *   text(item)   → what the search looks in – a list given whole: set(items)
+   *   fetch(q, page, size) → a promise of { items, total, page, pages } – a list the server pages: load()
+   *   state        { q, page } kept by the caller – a list drawn again inside another one keeps its page and search
+   *   searchFrom   the search field shows from this many entries on (1 – a list inside a card: more than a page)
+   * → { set(items), load(), redraw() (the same page again, as it came), state }
+   */
+  function pager(opts) {
+    var state = opts.state || { q: '', page: 1 };
+    if (!opts.box) return { state: state, load: function () { return Promise.resolve(null); }, set: function () { return null; }, redraw: function () { return Promise.resolve(null); } }; // (a tab this site has not got)
+    var size = opts.size || 20;
+    var whole = []; // set(): the list as it came
+    var seq = 0; // the newest request – an older answer that comes later is dropped
+    var timer = null;
+    var anchor = opts.box.closest('.table-wrap') || opts.box;
+    var input = el('input', { type: 'search', class: 'pager-q', placeholder: opts.placeholder || 'Szukaj po nicku…', 'aria-label': opts.placeholder || 'Szukaj po nicku', maxlength: '60', autocomplete: 'off', spellcheck: 'false' });
+    input.value = state.q;
+    var bar = el('div', { class: 'pager-bar' }, [el('div', { class: 'pager-search' }, [input])]);
+    var prev = el('button', { class: 'btn small', type: 'button', text: opts.newest === false ? '← Poprzednia' : '← Nowsze' });
+    var next = el('button', { class: 'btn small', type: 'button', text: opts.newest === false ? 'Następna →' : 'Starsze →' });
+    var info = el('span', { class: 'pager-info small', 'aria-live': 'polite' });
+    var nav = el('div', { class: 'pager-nav', role: 'group', 'aria-label': 'Strony listy' }, [prev, info, next]);
+    bar.hidden = true;
+    nav.hidden = true;
+    anchor.parentNode.insertBefore(bar, anchor);
+    anchor.parentNode.insertBefore(nav, anchor.nextSibling);
+    function emptyRow(text) {
+      if (opts.box.tagName === 'TBODY') return el('tr', {}, [el('td', { colspan: String(opts.cols || 1), class: 'empty', text: text })]);
+      return el(/^[OU]L$/.test(opts.box.tagName) ? 'li' : 'p', { class: opts.emptyClass || 'empty', text: text });
+    }
+    var last = null; // the page drawn last – redraw() draws it again (a row opened or closed) without asking the server
+    function draw(r) {
+      last = r;
+      state.page = r.page;
+      opts.box.textContent = '';
+      r.items.forEach(function (item) {
+        [].concat(opts.row(item)).forEach(function (node) { if (node) opts.box.appendChild(node); });
+      });
+      if (!r.items.length) opts.box.appendChild(emptyRow(state.q ? 'Nic nie pasuje do „' + state.q + '”.' : typeof opts.empty === 'function' ? opts.empty() : opts.empty || 'Pusto.'));
+      bar.hidden = !state.q && r.total < (opts.searchFrom || 1); // nothing to search in yet (a short inner list: only past a page)
+      nav.hidden = r.pages <= 1 && !(state.q && r.total); // a search that found something says how much, even on one page
+      prev.hidden = next.hidden = r.pages <= 1;
+      prev.disabled = r.page <= 1;
+      next.disabled = r.page >= r.pages;
+      info.textContent = pageInfo(r, Boolean(state.q));
+      return r;
+    }
+    /** set(): this page of the list it has. */
+    function local() {
+      var words = fold(state.q).split(/\s+/).filter(Boolean);
+      var found = !words.length ? whole : whole.filter(function (item) {
+        var hay = fold([].concat(opts.text(item)).filter(function (x) { return x != null && x !== ''; }).join(' '));
+        return words.every(function (w) { return hay.indexOf(w) !== -1; });
+      });
+      var pages = Math.max(1, Math.ceil(found.length / size));
+      var page = Math.min(Math.max(1, state.page), pages);
+      return draw({ items: found.slice((page - 1) * size, page * size), total: found.length, page: page, pages: pages });
+    }
+    function load() {
+      if (!opts.fetch) return Promise.resolve(local());
+      var mine = ++seq;
+      opts.box.classList.add('pager-busy');
+      return opts.fetch(state.q, state.page, size).then(function (r) {
+        if (mine !== seq) return r;
+        opts.box.classList.remove('pager-busy');
+        return draw(r);
+      }, function (err) {
+        if (mine === seq) opts.box.classList.remove('pager-busy');
+        throw err;
+      });
+    }
+    /** After „Starsze →” at the bottom of a long page: back up to the new page's first row. */
+    function inView() {
+      var top = bar.hidden ? anchor.getBoundingClientRect().top : bar.getBoundingClientRect().top;
+      if (top < 72) window.scrollBy(0, top - 84); // (the sticky header is 64 px tall)
+    }
+    function go(page) {
+      state.page = page;
+      load().then(inView).catch(oops);
+    }
+    prev.addEventListener('click', function () { go(state.page - 1); });
+    next.addEventListener('click', function () { go(state.page + 1); });
+    input.addEventListener('input', function (event) {
+      event.stopPropagation(); // a search is not a form being filled in – a change elsewhere still refreshes the tab
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var q = input.value.trim();
+        if (q === state.q) return;
+        state.q = q;
+        state.page = 1;
+        load().catch(oops);
+      }, opts.fetch ? 300 : 120);
+    });
+    input.addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); });
+    return {
+      state: state,
+      load: load,
+      set: function (items) { whole = items || []; return local(); },
+      redraw: function () { return opts.fetch && last ? Promise.resolve(draw(last)) : load(); },
+    };
+  }
+
   // ── Tabs ──
   var loaders = {};
   var extraLoaders = { plus: [] }; // more parts of a tab, from another file (admin-offers.js) – window.HSAdmin.on(tab, fn)
@@ -119,7 +248,6 @@
   /** Hammer AI is there for this person: the owner, on Hammer Launcher's site. */
   function hasAgent() { return Boolean($('agent-link')) && me && me.level === 'owner'; }
   var journalRev = null;
-  var journalItems = [];
   function bold(text, parent) {
     String(text).split(/(\*\*[^*]+\*\*)/g).forEach(function (part) {
       if (/^\*\*[^*]+\*\*$/.test(part)) parent.appendChild(el('b', { text: part.slice(2, -2) }));
@@ -127,35 +255,39 @@
     });
     return parent;
   }
-  function renderJournal() {
-    var list = $('journal');
-    if (!list) return;
-    list.textContent = '';
-    journalItems.slice(0, 12).forEach(function (i) {
-      var tab = AREA_TAB[i.area];
-      var deck = AREA_AGENT[i.area];
-      var go = deck ? (hasAgent() ? el('a', { class: 'small', href: '/agent#' + deck, text: 'Hammer AI →' }) : null) : tab && tab !== 'pulpit' && $('tab-' + tab) ? el('button', { class: 'link small', type: 'button', text: 'otwórz →', onclick: function () { show(tab); } }) : null;
-      // the kind of change (shop, codes, streamers…) as a small lit tile, then who made it: the panel, Hammer AI, Claude Code or the bot itself
-      list.appendChild(el('li', { class: 'j-' + i.source + ' k-' + i.area }, [
-        el('span', { class: 'j-kind', title: i.label || '', 'aria-hidden': 'true', text: i.icon || '•' }),
-        el('div', { class: 'j-body' }, [
-          bold(i.text, el('div', { class: 'j-text' })),
-          el('div', { class: 'j-meta' }, [
-            el('span', { class: 'src src-' + i.source, text: SOURCE_LABEL[i.source] || i.source }),
-            i.label ? el('span', { class: 'j-label', text: i.label }) : null,
-            el('span', { class: 'muted small', text: [i.by && i.by.name, when(i.at)].filter(Boolean).join(' · ') }),
-          ]),
+  function journalRow(i) {
+    var tab = AREA_TAB[i.area];
+    var deck = AREA_AGENT[i.area];
+    var go = deck ? (hasAgent() ? el('a', { class: 'small', href: '/agent#' + deck, text: 'Hammer AI →' }) : null) : tab && tab !== 'pulpit' && $('tab-' + tab) ? el('button', { class: 'link small', type: 'button', text: 'otwórz →', onclick: function () { show(tab); } }) : null;
+    // the kind of change (shop, codes, streamers…) as a small lit tile, then who made it: the panel, Hammer AI, Claude Code or the bot itself
+    return el('li', { class: 'j-' + i.source + ' k-' + i.area }, [
+      el('span', { class: 'j-kind', title: i.label || '', 'aria-hidden': 'true', text: i.icon || '•' }),
+      el('div', { class: 'j-body' }, [
+        bold(i.text, el('div', { class: 'j-text' })),
+        el('div', { class: 'j-meta' }, [
+          el('span', { class: 'src src-' + i.source, text: SOURCE_LABEL[i.source] || i.source }),
+          i.label ? el('span', { class: 'j-label', text: i.label }) : null,
+          el('span', { class: 'muted small', text: [i.by && i.by.name, when(i.at)].filter(Boolean).join(' · ') }),
         ]),
-        go,
-      ]));
-    });
-    if (!journalItems.length) list.appendChild(el('li', { class: 'muted small empty', text: 'Jeszcze nic się nie zmieniło – tu pojawi się każda zmiana z panelu' + ($('agent-link') ? ', z Hammer AI' : '') + ' i to, co bot zrobił sam.' }));
+      ]),
+      go,
+    ]);
+  }
+  // The newest 20 changes; older ones (the journal keeps 200) a page at a time, searched by nick or by what changed.
+  var journalPager = $('journal') ? pager({
+    box: $('journal'), size: 20, fetch: served('activity'), row: journalRow, emptyClass: 'muted small empty', placeholder: 'Szukaj po nicku albo zmianie…',
+    empty: function () { return 'Jeszcze nic się nie zmieniło – tu pojawi się każda zmiana z panelu' + ($('agent-link') ? ', z Hammer AI' : '') + ' i to, co bot zrobił sam.'; },
+  }) : null;
+  /** The newest changes came: the first page (no search) shows them at once – a page further back stays as it is. */
+  function renderJournal() {
+    if (journalPager && journalPager.state.page === 1 && !journalPager.state.q) journalPager.load().catch(function () { /* the next tick tries again */ });
   }
   /** A change made elsewhere touched the open tab: load it again – unless someone is typing there, then ask. */
   function touched(tab, item) {
     if (tab !== current || !loaders[tab]) return;
     var section = $('tab-' + tab);
-    var typing = dirty[tab] || (section && section.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+    // (a list's search field is not a form: the list loads again around what is typed there)
+    var typing = dirty[tab] || (section && section.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.activeElement.classList.contains('pager-q'));
     if (typing || document.querySelector('dialog[open]')) {
       $('changed-text').textContent = (SOURCE_LABEL[item.source] || 'Ktoś') + (item.by && item.by.name ? ' (' + item.by.name + ')' : '') + ': nowa zmiana w tej zakładce. Twoje wpisane dane zostały – odśwież, gdy skończysz.';
       $('changed').hidden = false;
@@ -164,16 +296,15 @@
     loaders[tab]().catch(oops);
   }
   function watchJournal() {
-    api('GET', 'activity' + (journalRev === null ? '?limit=12' : '?since=' + journalRev + '&limit=20')).then(function (a) {
+    // (the first ask only learns the revision – the list itself is the pager's: a page at a time)
+    api('GET', 'activity' + (journalRev === null ? '?limit=1' : '?since=' + journalRev + '&limit=20')).then(function (a) {
       var first = journalRev === null;
       journalRev = a.rev;
       if (first || a.reset) {
-        journalItems = a.items;
         renderJournal();
         return;
       }
       if (!a.items.length) return;
-      journalItems = a.items.concat(journalItems).slice(0, 30);
       renderJournal();
       var fresh = a.items.filter(function (i) { return i.tab !== TAB; });
       if (!fresh.length) return;
@@ -458,33 +589,34 @@
   }
   $('news-cancel').addEventListener('click', resetNews);
   $('news-body').addEventListener('input', function () { $('news-count').textContent = String($('news-body').value.length); });
+  var newsPager = pager({
+    box: $('news-list'), size: 20, row: newsItem, placeholder: 'Szukaj w aktualnościach…',
+    text: function (n) { return [n.title, n.body, n.tag, n.date]; },
+    empty: 'Nie ma jeszcze żadnej aktualności – launcher pokazuje wbudowane porady.',
+  });
+  function newsItem(n) {
+    return el('div', { class: 'item' }, [
+      el('div', { class: 'row' }, [n.pinned ? el('span', { class: 'pill gold', text: 'Przypięte' }) : null, n.tag ? el('span', { class: 'pill', text: n.tag }) : null, el('span', { class: 'muted small right', text: n.date })]),
+      el('div', { class: 'title', text: n.title }),
+      n.body ? el('div', { class: 'body', text: n.body }) : null,
+      el('div', { class: 'row' }, [
+        el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () {
+          editing = n.id;
+          $('news-title').value = n.title; $('news-body').value = n.body; $('news-tag').value = n.tag || ''; $('news-url').value = n.url || ''; $('news-image').value = n.image || ''; $('news-pinned').checked = n.pinned;
+          $('news-count').textContent = String(n.body.length);
+          $('news-form-title').textContent = 'Edycja aktualności'; $('news-save').textContent = 'Zapisz zmiany'; $('news-cancel').hidden = false; $('news-discord-row').hidden = true;
+          $('news-title').focus();
+        } }),
+        el('button', { class: 'btn small', type: 'button', text: n.pinned ? 'Odepnij' : 'Przypnij', onclick: function () { api('PUT', 'news/' + n.id, { pinned: !n.pinned }).then(loaders.aktualnosci).catch(oops); } }),
+        el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
+          confirmBox('Usunąć aktualność?', '„' + n.title + '” zniknie z launchera i ze strony.').then(function (yes) { if (yes) api('DELETE', 'news/' + n.id).then(function () { toast('Usunięto.'); if (editing === n.id) resetNews(); return loaders.aktualnosci(); }).catch(oops); });
+        } }),
+        n.discord ? el('a', { class: 'small right', href: n.discord, target: '_blank', rel: 'noopener', text: 'Wiadomość na Discordzie' }) : null,
+      ]),
+    ]);
+  }
   loaders.aktualnosci = function () {
-    return api('GET', 'news').then(function (r) {
-      var list = $('news-list');
-      list.textContent = '';
-      r.news.forEach(function (n) {
-        list.appendChild(el('div', { class: 'item' }, [
-          el('div', { class: 'row' }, [n.pinned ? el('span', { class: 'pill gold', text: 'Przypięte' }) : null, n.tag ? el('span', { class: 'pill', text: n.tag }) : null, el('span', { class: 'muted small right', text: n.date })]),
-          el('div', { class: 'title', text: n.title }),
-          n.body ? el('div', { class: 'body', text: n.body }) : null,
-          el('div', { class: 'row' }, [
-            el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () {
-              editing = n.id;
-              $('news-title').value = n.title; $('news-body').value = n.body; $('news-tag').value = n.tag || ''; $('news-url').value = n.url || ''; $('news-image').value = n.image || ''; $('news-pinned').checked = n.pinned;
-              $('news-count').textContent = String(n.body.length);
-              $('news-form-title').textContent = 'Edycja aktualności'; $('news-save').textContent = 'Zapisz zmiany'; $('news-cancel').hidden = false; $('news-discord-row').hidden = true;
-              $('news-title').focus();
-            } }),
-            el('button', { class: 'btn small', type: 'button', text: n.pinned ? 'Odepnij' : 'Przypnij', onclick: function () { api('PUT', 'news/' + n.id, { pinned: !n.pinned }).then(loaders.aktualnosci).catch(oops); } }),
-            el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
-              confirmBox('Usunąć aktualność?', '„' + n.title + '” zniknie z launchera i ze strony.').then(function (yes) { if (yes) api('DELETE', 'news/' + n.id).then(function () { toast('Usunięto.'); if (editing === n.id) resetNews(); return loaders.aktualnosci(); }).catch(oops); });
-            } }),
-            n.discord ? el('a', { class: 'small right', href: n.discord, target: '_blank', rel: 'noopener', text: 'Wiadomość na Discordzie' }) : null,
-          ]),
-        ]));
-      });
-      if (!r.news.length) list.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze żadnej aktualności – launcher pokazuje wbudowane porady.' }));
-    });
+    return api('GET', 'news').then(function (r) { newsPager.set(r.news); });
   };
   $('news-form').addEventListener('submit', function (event) {
     event.preventDefault();
@@ -573,31 +705,36 @@
       if (keepExe) exe.value = keepExe;
       if (exe.selectedIndex < 0) exe.selectedIndex = 0; // the file that was chosen is published now – it left the list
       guessVersion();
-      var list = $('releases-list');
-      list.textContent = '';
-      r.list.forEach(function (rel) {
-        var actions = el('td', { class: 'nowrap' });
-        if (r.canEdit && !rel.current) actions.appendChild(el('button', { class: 'btn small', type: 'button', text: 'Ustaw jako aktualną', onclick: function () {
-          confirmBox('Ustawić ' + rel.version + ' jako aktualną?', 'Strona zacznie dawać do pobrania wersję ' + rel.version + '. Launchery z nowszą wersją nie cofną się same.', 'Ustaw').then(function (yes) { if (yes) api('POST', 'releases/current', { version: rel.version }).then(loaders.wersje).catch(oops); });
-        } }));
-        if (r.canEdit && rel.current) actions.appendChild(el('button', { class: 'btn small', type: 'button', text: 'Ukryj pobieranie', onclick: function () {
-          confirmBox('Ukryć pobieranie?', 'Strona przestanie dawać launcher do pobrania, a aktualizacje się zatrzymają – do czasu ustawienia aktualnej wersji.', 'Ukryj').then(function (yes) { if (yes) api('POST', 'releases/current', { version: null }).then(loaders.wersje).catch(oops); });
-        } }));
-        if (r.canEdit) actions.appendChild(el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
-          // The current one: the site stops giving the launcher and updates stop (the server sets no other version by itself).
-          confirmBox('Usunąć wersję ' + rel.version + '?', 'Instalator tej wersji zostanie skasowany z serwera.' + (rel.current ? ' To jest aktualna wersja – strona przestanie dawać launcher do pobrania, a aktualizacje się zatrzymają, dopóki nie ustawisz innej wersji jako aktualnej.' : '')).then(function (yes) { if (yes) api('DELETE', 'releases/' + encodeURIComponent(rel.version)).then(function () { toast('Usunięto.'); return loaders.wersje(); }).catch(oops); });
-        } }));
-        list.appendChild(el('tr', {}, [
-          el('td', {}, [el('b', { text: rel.version }), rel.current ? el('span', { class: 'pill ok', text: 'aktualna' }) : null, rel.signed ? el('span', { class: 'pill gold', text: 'podpisana' }) : null, rel.minVersion ? el('div', { class: 'muted small', text: 'wymaga co najmniej ' + rel.minVersion }) : null]),
-          el('td', { class: 'mono small' }, [rel.file, rel.blockmap ? el('div', { class: 'muted', text: '+ blockmap' }) : null]),
-          el('td', { class: 'nowrap', text: megabytes(rel.size) }), el('td', { text: String(rel.downloads) }), el('td', { class: 'nowrap', text: when(rel.at) }), actions,
-        ]));
-        if (rel.notes) list.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'muted small' }, [el('div', { class: 'body', text: rel.notes })])]));
-      });
-      if (!r.list.length) list.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'empty', text: 'Nie opublikowano jeszcze żadnej wersji – przycisk „Pobierz” na stronie jest wyłączony.' })]));
+      releasesCanEdit = r.canEdit;
+      releasesPager.set(r.list);
       if (r.canEdit) ghBox();
     });
   };
+  var releasesCanEdit = false;
+  var releasesPager = pager({
+    box: $('releases-list'), cols: 6, size: 25, row: releaseRows, placeholder: 'Szukaj wersji…', text: function (rel) { return [rel.version, rel.file, rel.notes]; },
+    empty: 'Nie opublikowano jeszcze żadnej wersji – przycisk „Pobierz” na stronie jest wyłączony.',
+  });
+  /** A published version: its row, and its notes in a row of their own under it. */
+  function releaseRows(rel) {
+    var r = { canEdit: releasesCanEdit };
+    var actions = el('td', { class: 'nowrap' });
+    if (r.canEdit && !rel.current) actions.appendChild(el('button', { class: 'btn small', type: 'button', text: 'Ustaw jako aktualną', onclick: function () {
+      confirmBox('Ustawić ' + rel.version + ' jako aktualną?', 'Strona zacznie dawać do pobrania wersję ' + rel.version + '. Launchery z nowszą wersją nie cofną się same.', 'Ustaw').then(function (yes) { if (yes) api('POST', 'releases/current', { version: rel.version }).then(loaders.wersje).catch(oops); });
+    } }));
+    if (r.canEdit && rel.current) actions.appendChild(el('button', { class: 'btn small', type: 'button', text: 'Ukryj pobieranie', onclick: function () {
+      confirmBox('Ukryć pobieranie?', 'Strona przestanie dawać launcher do pobrania, a aktualizacje się zatrzymają – do czasu ustawienia aktualnej wersji.', 'Ukryj').then(function (yes) { if (yes) api('POST', 'releases/current', { version: null }).then(loaders.wersje).catch(oops); });
+    } }));
+    if (r.canEdit) actions.appendChild(el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
+      // The current one: the site stops giving the launcher and updates stop (the server sets no other version by itself).
+      confirmBox('Usunąć wersję ' + rel.version + '?', 'Instalator tej wersji zostanie skasowany z serwera.' + (rel.current ? ' To jest aktualna wersja – strona przestanie dawać launcher do pobrania, a aktualizacje się zatrzymają, dopóki nie ustawisz innej wersji jako aktualnej.' : '')).then(function (yes) { if (yes) api('DELETE', 'releases/' + encodeURIComponent(rel.version)).then(function () { toast('Usunięto.'); return loaders.wersje(); }).catch(oops); });
+    } }));
+    return [el('tr', {}, [
+      el('td', {}, [el('b', { text: rel.version }), rel.current ? el('span', { class: 'pill ok', text: 'aktualna' }) : null, rel.signed ? el('span', { class: 'pill gold', text: 'podpisana' }) : null, rel.minVersion ? el('div', { class: 'muted small', text: 'wymaga co najmniej ' + rel.minVersion }) : null]),
+      el('td', { class: 'mono small' }, [rel.file, rel.blockmap ? el('div', { class: 'muted', text: '+ blockmap' }) : null]),
+      el('td', { class: 'nowrap', text: megabytes(rel.size) }), el('td', { text: String(rel.downloads) }), el('td', { class: 'nowrap', text: when(rel.at) }), actions,
+    ]), rel.notes ? el('tr', {}, [el('td', { colspan: '6', class: 'muted small' }, [el('div', { class: 'body', text: rel.notes })])]) : null];
+  }
   // ── „Z GitHuba” (owner, Hammer Launcher's site): the installer GitHub Actions built goes straight onto the server –
   // the same job as Hammer AI's „Instalator z GitHuba” (/api/agent/bot/installer), the panel only shows how far it is ──
   function agentApi(method, route, body) {
@@ -838,32 +975,35 @@
       r.plans.forEach(function (p) { rows.appendChild(planRow(p)); });
       $('plans-form').querySelectorAll('input,button').forEach(function (n) { n.disabled = !r.canEdit; });
       $('plans-note').textContent = r.canEdit ? (r.plans.length ? '' : 'Sprzedaż na stronie jest wyłączona – dodaj pierwszy plan.') : 'Cennik zmienia tylko właściciel serwera.';
-      var list = $('grants-list');
-      list.textContent = '';
-      r.grants.forEach(function (g) {
-        list.appendChild(el('tr', {}, [el('td', { class: 'mono', text: g.nick }), el('td', { text: validity(g.exp) }), el('td', { class: 'muted', text: g.source === 'website' ? 'kupiony na stronie' : g.source === 'launcher' ? 'kupiony w launcherze' : g.source === 'offer' ? 'z oferty / subskrypcji' : g.source === 'referral' ? 'nagroda za polecenie' : 'wystawiony ręcznie' }), el('td', { class: 'nowrap muted', text: when(g.at) })]));
-      });
-      if (!r.grants.length) list.appendChild(el('tr', {}, [el('td', { colspan: '4', class: 'empty', text: 'Nie wystawiono jeszcze żadnego kodu.' })]));
-      // the packs of młotki, the offers and the subscriptions of the same tab (web/public/assets/admin-offers.js)
-      return Promise.all([loadReferrals()].concat(extraLoaders.plus.map(function (fn) { return fn(); })));
+      // the codes themselves (every one the bot keeps – a page at a time), „Zaproś znajomego”, and the packs of młotki,
+      // the offers and the subscriptions of the same tab (web/public/assets/admin-offers.js)
+      return Promise.all([grantsPager.load(), refPager.load()].concat(extraLoaders.plus.map(function (fn) { return fn(); })));
     });
   };
-  // „Zaproś znajomego”: the totals and who brought the most people.
-  function loadReferrals() {
-    return api('GET', 'referrals').then(function (r) {
-      var totals = $('ref-totals');
-      totals.textContent = '';
-      [[r.links, 'linków polecających'], [r.invited, 'poleconych osób'], [r.downloaded, 'z nich pobrało launcher'], [r.joined, 'zalogowało się w launcherze'], [r.earned, 'dni Hammer+ w nagrodach', r.balance ? 'czeka na odebranie: ' + r.balance : null], [r.hammers || 0, 'młotków 🔨 w nagrodach', 'dla graczy z Hammer+ na zawsze']].forEach(function (x) {
-        totals.appendChild(el('div', { class: 'stat' }, [el('b', { text: String(x[0]) }), el('span', { text: x[1] }), x[2] ? el('small', { text: x[2] }) : null]));
+  // „Ostatnio wystawione”: every Hammer+ code – bought, won in a giveaway or a contest, from a referral, given by hand.
+  var grantsPager = pager({
+    box: $('grants-list'), size: 25, cols: 4, fetch: served('plus/grants'), empty: 'Nie wystawiono jeszcze żadnego kodu.',
+    row: function (g) {
+      return el('tr', {}, [el('td', { class: 'mono', text: g.nick }), el('td', { text: validity(g.exp) }), el('td', { class: 'muted', text: g.label || 'wystawiony ręcznie' }), el('td', { class: 'nowrap muted', text: when(g.at) })]);
+    },
+  });
+  // „Zaproś znajomego”: the totals, then everyone who brought somebody – the most first, a page at a time.
+  var refPager = pager({
+    box: $('ref-top'), size: 25, cols: 7, placeholder: 'Szukaj po nicku albo ID Discorda…', empty: 'Nikt jeszcze nie przyszedł z linku polecającego.',
+    fetch: function (q, page, size) {
+      return api('GET', 'referrals?' + pageQuery(q, page, size)).then(function (r) {
+        var totals = $('ref-totals');
+        totals.textContent = '';
+        [[r.links, 'linków polecających'], [r.invited, 'poleconych osób'], [r.downloaded, 'z nich pobrało launcher'], [r.joined, 'zalogowało się w launcherze'], [r.earned, 'dni Hammer+ w nagrodach', r.balance ? 'czeka na odebranie: ' + r.balance : null], [r.hammers || 0, 'młotków 🔨 w nagrodach', 'dla graczy z Hammer+ na zawsze']].forEach(function (x) {
+          totals.appendChild(el('div', { class: 'stat' }, [el('b', { text: String(x[0]) }), el('span', { text: x[1] }), x[2] ? el('small', { text: x[2] }) : null]));
+        });
+        return { items: r.top, total: r.total, page: r.page, pages: r.pages };
       });
-      var top = $('ref-top');
-      top.textContent = '';
-      r.top.forEach(function (t) {
-        top.appendChild(el('tr', {}, [el('td', {}, [t.name || '—', el('div', { class: 'muted small mono', text: t.id })]), el('td', { text: String(t.invited) }), el('td', { text: String(t.downloaded) }), el('td', { text: String(t.joined) }), el('td', { text: String(t.earned) }), el('td', { text: String(t.balance) }), el('td', { text: String(t.hammers || 0) })]));
-      });
-      if (!r.top.length) top.appendChild(el('tr', {}, [el('td', { colspan: '7', class: 'empty', text: 'Nikt jeszcze nie przyszedł z linku polecającego.' })]));
-    });
-  }
+    },
+    row: function (t) {
+      return el('tr', {}, [el('td', {}, [t.name || '—', el('div', { class: 'muted small mono', text: t.id })]), el('td', { text: String(t.invited) }), el('td', { text: String(t.downloaded) }), el('td', { text: String(t.joined) }), el('td', { text: String(t.earned) }), el('td', { text: String(t.balance) }), el('td', { text: String(t.hammers || 0) })]);
+    },
+  });
   $('plan-add').addEventListener('click', function () { $('plans-rows').appendChild(planRow({})); });
   $('plans-form').addEventListener('submit', function (event) {
     event.preventDefault();
@@ -1109,41 +1249,45 @@
     $('partner-cancel').addEventListener('click', function () { reset(); draw(); });
 
     function badge(p) { return el('span', { class: 'pill partner-kind ' + KIND_PILL[p.kind], text: p.kindLabel }); }
+    /** One partner or streamer: logo, kind, the channel and its links, edit / end. */
+    function partnerItem(p) {
+      var logo = p.image ? el('img', { class: 'partner-thumb', src: p.image, alt: '', referrerpolicy: 'no-referrer' }) : el('span', { class: 'partner-thumb none', text: (p.name[0] || '?').toUpperCase() });
+      var links = [];
+      var own = p.kind === 'streamer';
+      if (p.discord) {
+        // Our channel – and the category it sits in (🤝 PARTNERSTWA or 🎥 STREAMERZY); the invite only when they have a server.
+        links.push(p.discord.channel ? el('a', { class: 'btn small', href: p.discord.channel.url, target: '_blank', rel: 'noopener', title: p.discord.channel.category ? 'Kanał w kategorii ' + p.discord.channel.category : '', text: '#' + p.discord.channel.name }) : el('span', { class: 'pill warn', title: 'Ktoś usunął kanał na Discordzie – kliknij „Edytuj” i „Zapisz zmiany”, a bot zrobi go od nowa.', text: 'kanał usunięty' }));
+        if (p.discord.channel && p.discord.channel.category) links.push(el('span', { class: 'muted small partner-where', text: 'w ' + p.discord.channel.category }));
+        if (p.discord.invite) links.push(el('a', { class: 'small', href: p.discord.invite, target: '_blank', rel: 'noopener', text: p.discord.invite.replace(/^https:\/\//, '') }));
+      }
+      if (p.streamer) {
+        (p.streamer.links || []).forEach(function (l) {
+          var on = (p.streamer.live || []).indexOf(l.platform) !== -1;
+          links.push(el('a', { class: 'small' + (on ? ' partner-live' : ''), href: l.url, target: '_blank', rel: 'noopener', title: on ? 'Teraz na żywo – post jest na kanale ' + (own ? 'streamera' : 'partnera') : '', text: (on ? '🔴 ' : '') + l.label }));
+        });
+      }
+      if (p.minecraft) {
+        links.push(el('code', { class: 'partner-ip', text: p.minecraft.address + (p.minecraft.version ? ' · ' + p.minecraft.version : '') }));
+        if (!p.minecraft.featured) links.push(el('span', { class: 'pill warn', title: 'Ktoś usunął go z „Polecanych serwerów” – „Edytuj” i „Zapisz zmiany” doda go z powrotem.', text: 'nie ma go w polecanych' }));
+      }
+      var facts = [p.discord && p.discord.memberCount ? people(p.discord.memberCount) + ' na Discordzie' : '', 'dodany ' + when(p.addedAt) + (p.addedBy ? ' · ' + (p.addedBy.name || p.addedBy.id) : '')].filter(Boolean).join(' · ');
+      return el('div', { class: 'item partner-item' + (part.editing === p.id ? ' plan-editing' : '') }, [
+        el('div', { class: 'partner-row' }, [logo, el('div', { class: 'grow' }, [el('div', { class: 'row' }, [el('span', { class: 'title', text: p.name }), badge(p)]), el('div', { class: 'muted small', text: facts })])]),
+        el('div', { class: 'body', text: p.description }),
+        links.length ? el('div', { class: 'row partner-links' }, links) : null,
+        el('div', { class: 'row' }, [
+          el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { edit(p); draw(); } }),
+          el('button', { class: 'btn small danger', type: 'button', text: own ? 'Usuń' : 'Zakończ', onclick: function () { askDelete(p); } }),
+        ]),
+      ]);
+    }
+    var partnerPager = pager({
+      box: $('partner-list'), size: 20, row: partnerItem, placeholder: 'Szukaj po nazwie, nicku albo IP…',
+      empty: 'Nie ma jeszcze partnerów ani streamerów. Dodaj pierwszego w formularzu obok (streamera – rodzaj „Streamer”) – do tego czasu strona „Partnerzy” zachęca do współpracy.',
+      text: function (p) { return [p.name, p.kindLabel, p.description, p.minecraft && p.minecraft.address, p.discord && p.discord.channel && p.discord.channel.name, p.streamer && (p.streamer.links || []).map(function (l) { return [l.label, l.url]; })]; },
+    });
     function draw() {
-      var box = $('partner-list');
-      box.textContent = '';
-      part.list.forEach(function (p) {
-        var logo = p.image ? el('img', { class: 'partner-thumb', src: p.image, alt: '', referrerpolicy: 'no-referrer' }) : el('span', { class: 'partner-thumb none', text: (p.name[0] || '?').toUpperCase() });
-        var links = [];
-        var own = p.kind === 'streamer';
-        if (p.discord) {
-          // Our channel – and the category it sits in (🤝 PARTNERSTWA or 🎥 STREAMERZY); the invite only when they have a server.
-          links.push(p.discord.channel ? el('a', { class: 'btn small', href: p.discord.channel.url, target: '_blank', rel: 'noopener', title: p.discord.channel.category ? 'Kanał w kategorii ' + p.discord.channel.category : '', text: '#' + p.discord.channel.name }) : el('span', { class: 'pill warn', title: 'Ktoś usunął kanał na Discordzie – kliknij „Edytuj” i „Zapisz zmiany”, a bot zrobi go od nowa.', text: 'kanał usunięty' }));
-          if (p.discord.channel && p.discord.channel.category) links.push(el('span', { class: 'muted small partner-where', text: 'w ' + p.discord.channel.category }));
-          if (p.discord.invite) links.push(el('a', { class: 'small', href: p.discord.invite, target: '_blank', rel: 'noopener', text: p.discord.invite.replace(/^https:\/\//, '') }));
-        }
-        if (p.streamer) {
-          (p.streamer.links || []).forEach(function (l) {
-            var on = (p.streamer.live || []).indexOf(l.platform) !== -1;
-            links.push(el('a', { class: 'small' + (on ? ' partner-live' : ''), href: l.url, target: '_blank', rel: 'noopener', title: on ? 'Teraz na żywo – post jest na kanale ' + (own ? 'streamera' : 'partnera') : '', text: (on ? '🔴 ' : '') + l.label }));
-          });
-        }
-        if (p.minecraft) {
-          links.push(el('code', { class: 'partner-ip', text: p.minecraft.address + (p.minecraft.version ? ' · ' + p.minecraft.version : '') }));
-          if (!p.minecraft.featured) links.push(el('span', { class: 'pill warn', title: 'Ktoś usunął go z „Polecanych serwerów” – „Edytuj” i „Zapisz zmiany” doda go z powrotem.', text: 'nie ma go w polecanych' }));
-        }
-        var facts = [p.discord && p.discord.memberCount ? people(p.discord.memberCount) + ' na Discordzie' : '', 'dodany ' + when(p.addedAt) + (p.addedBy ? ' · ' + (p.addedBy.name || p.addedBy.id) : '')].filter(Boolean).join(' · ');
-        box.appendChild(el('div', { class: 'item partner-item' + (part.editing === p.id ? ' plan-editing' : '') }, [
-          el('div', { class: 'partner-row' }, [logo, el('div', { class: 'grow' }, [el('div', { class: 'row' }, [el('span', { class: 'title', text: p.name }), badge(p)]), el('div', { class: 'muted small', text: facts })])]),
-          el('div', { class: 'body', text: p.description }),
-          links.length ? el('div', { class: 'row partner-links' }, links) : null,
-          el('div', { class: 'row' }, [
-            el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { edit(p); draw(); } }),
-            el('button', { class: 'btn small danger', type: 'button', text: own ? 'Usuń' : 'Zakończ', onclick: function () { askDelete(p); } }),
-          ]),
-        ]));
-      });
-      if (!part.list.length) box.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze partnerów ani streamerów. Dodaj pierwszego w formularzu obok (streamera – rodzaj „Streamer”) – do tego czasu strona „Partnerzy” zachęca do współpracy.' }));
+      partnerPager.set(part.list);
       // The two lists are counted apart: each has its own category on Discord (50 channels).
       var info = part.info || {};
       var st = info.streamers || {};
@@ -1254,7 +1398,7 @@
   // ── Kody: promo / creator codes for Hammer+ on the website, items on a code in the launcher (src/web/codes.js) ──
   (function () {
     if (!$('tab-kody')) return;
-    var k = { data: null, promoEditing: null, itemEditing: null, upload: null, uploading: false, source: null, open: {} };
+    var k = { data: null, promoEditing: null, itemEditing: null, upload: null, uploading: false, source: null, open: {}, pages: {} }; // pages: an opened inner list's page and search
     var v = function (id) { return $(id).value.trim(); };
     var num = function (id) { var x = v(id).replace(',', '.'); return x === '' ? '' : Number(x); };
     var checked = function (name) { var c = document.querySelector('input[name="' + name + '"]:checked'); return c ? c.value : null; };
@@ -1532,56 +1676,61 @@
       $('promo-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
     var shareLink = function (code) { return (k.data.site || location.origin) + '/hammer-plus?kod=' + encodeURIComponent(code); };
-    function drawPromos() {
-      var box = $('promo-list');
-      box.textContent = '';
-      var list = k.data.promos;
+    /** One promo / creator code: its discount, the creator, what it brought, what can be done with it. */
+    function promoItem(p) {
       var cur = k.data.currency;
       var can = k.data.canPromo;
-      list.forEach(function (p) {
-        var title = el('div', { class: 'row' }, [
-          el('code', { class: 'code-big', text: p.code }),
-          el('span', { class: 'pill code-kind ' + (p.kind === 'creator' ? 'kind-both' : 'kind-discord'), text: p.kind === 'creator' ? '🎬 Kod twórcy' : '🏷️ Kod promocyjny' }),
-          el('span', { class: 'pill gold', text: p.label || (p.percent != null ? '−' + p.percent + '%' : '−' + money(p.amount, cur)) }),
-          p.reward ? el('span', { class: 'pill gold code-reward-pill', title: 'Młotki dla twórcy: ' + p.rewardLabel, text: '🔨 ' + (p.reward.type === 'percent' ? p.reward.value + '% kwoty' : p.reward.value + ' za zakup') }) : null,
-          statePill(p.state),
-        ]);
-        var used = (p.maxUses ? p.uses + ' z ' + p.maxUses : String(p.uses)) + (p.uses === 1 ? ' zakup' : ' zakupów');
-        var facts = [used, p.usesHammers ? 'w tym paczki młotków: ' + p.usesHammers : '', p.held ? 'czeka na płatność: ' + p.held : '', p.uses ? 'zarobione ' + money(p.revenue, cur) : '', p.uses ? 'rabaty ' + money(p.given, cur) : ''].filter(Boolean).join(' · ');
-        var planNames = (p.plans || []).map(function (id) { var plan = k.data.plans.filter(function (x) { return x.id === id; })[0]; return plan ? plan.name : id; });
-        var packNames = (p.packs || []).map(function (id) { var pack = (k.data.packs || []).filter(function (x) { return x.id === id; })[0]; return pack ? pack.hammers + ' 🔨' : id; });
-        var scope = [p.plus !== false ? 'Hammer+: ' + (planNames.length ? planNames.join(', ') : 'każdy plan') : '', p.hammers ? 'młotki: ' + (packNames.length ? packNames.join(', ') : 'każda paczka') : ''].filter(Boolean).join(' · ');
-        var rules = [p.oncePerPerson ? 'raz na osobę' : 'wiele razy na osobę', p.firstOnly ? 'tylko pierwszy zakup' : '', scope, p.expiresAt ? 'do ' + when(p.expiresAt) : ''].filter(Boolean).join(' · ');
-        var actions = [el('button', { class: 'btn small', type: 'button', text: 'Kopiuj link', title: shareLink(p.code), onclick: function () { copy(shareLink(p.code), 'Skopiowano link – kod wpisze się sam w okienku zakupu.'); } })];
-        if (can) {
-          actions.push(el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { promoEdit(p); } }));
-          if (p.creator && p.creator.discordId) actions.push(el('button', { class: 'btn small', type: 'button', text: 'Wyślij detale na priv', onclick: function (event) {
-            busy(event.target.parentNode, api('POST', 'codes/promos/' + encodeURIComponent(p.code) + '/notify', {})).then(function (r) { toast(r.dm ? 'Wysłano – ' + p.creator.name + ' ma szczegóły kodu na priv.' : 'Wiadomość nie doszła – pewnie ma zamknięte DM. Wyślij mu link sam.', !r.dm); return loaders.kody(); }).catch(oops);
-          } }));
-          actions.push(el('button', { class: 'btn small', type: 'button', text: p.active ? 'Wyłącz' : 'Włącz', onclick: function () {
-            api('PUT', 'codes/promos/' + encodeURIComponent(p.code), { active: !p.active }).then(function () { toast(p.active ? 'Kod wyłączony.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
-          } }));
-          actions.push(el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
-            confirmBox('Usunąć kod ' + p.code + '?', 'Kod przestanie działać od razu. Zakupy, które już z nim były, zostają' + (p.uses ? ', ale znikną jego liczby z tej listy' : '') + '.').then(function (yes) {
-              if (!yes) return;
-              api('DELETE', 'codes/promos/' + encodeURIComponent(p.code)).then(function () { toast('Kod usunięty.'); if (k.promoEditing === p.code) promoReset(); return loaders.kody(); }).catch(oops);
-            });
-          } }));
-        }
-        box.appendChild(el('div', { class: 'item code-item' + (k.promoEditing === p.code ? ' plan-editing' : '') + (p.state !== 'on' ? ' code-dim' : '') }, [
-          title,
-          p.creator ? el('div', { class: 'small code-creator', text: '🎬 ' + p.creator.name + (p.creator.discordId ? ' · Discord: ' + (p.creator.discordName ? '@' + p.creator.discordName : 'ID ' + p.creator.discordId) : ' · bez konta Discord') }) : null,
-          p.creator && p.creator.links && p.creator.links.length ? el('div', { class: 'code-creator-links' }, p.creator.links.map(function (l) { return el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', class: 'creator-label st-' + l.platform, text: l.label }); })) : null,
-          p.creator && p.creator.discordId ? el('div', { class: 'code-told ' + (p.creator.told ? (p.creator.told.ok ? 'ok' : 'bad') : ''), text: p.creator.told ? (p.creator.told.ok ? '📩 Szczegóły wysłane na priv ' + when(p.creator.told.at) : '⚠️ Wiadomość nie doszła (' + when(p.creator.told.at) + ') – pewnie ma zamknięte DM albo wyszedł z serwera') : 'Szczegóły jeszcze nie wysłane' }) : null,
-          // each product's discount – only when the code gives them different percents (an own percent is lit)
-          p.mixed ? el('div', { class: 'code-percents' }, (p.discounts || []).map(function (d) { return el('span', { class: 'code-percent' + (d.own ? ' own' : ''), text: d.name + ' ' + d.label }); })) : null,
-          p.reward ? el('div', { class: 'small code-reward', text: '🔨 Twórca dostaje: ' + p.rewardLabel + (p.creator && p.creator.nick ? ' · konto Minecraft: ' + p.creator.nick : '') + (p.rewarded ? ' · do tej pory ' + hammersText(p.rewarded) : '') }) : null,
-          el('div', { class: 'small', text: facts }),
-          el('div', { class: 'muted small', text: rules + (p.note ? ' · ' + p.note : '') }),
-          el('div', { class: 'row' }, actions),
-        ]));
-      });
-      if (!list.length) box.appendChild(el('p', { class: 'empty', text: can ? 'Nie ma jeszcze kodów. Dodaj pierwszy w formularzu obok – np. ZIMA10 na −10% albo kod dla twórcy.' : 'Nie ma jeszcze kodów z rabatem.' }));
+      var title = el('div', { class: 'row' }, [
+        el('code', { class: 'code-big', text: p.code }),
+        el('span', { class: 'pill code-kind ' + (p.kind === 'creator' ? 'kind-both' : 'kind-discord'), text: p.kind === 'creator' ? '🎬 Kod twórcy' : '🏷️ Kod promocyjny' }),
+        el('span', { class: 'pill gold', text: p.label || (p.percent != null ? '−' + p.percent + '%' : '−' + money(p.amount, cur)) }),
+        p.reward ? el('span', { class: 'pill gold code-reward-pill', title: 'Młotki dla twórcy: ' + p.rewardLabel, text: '🔨 ' + (p.reward.type === 'percent' ? p.reward.value + '% kwoty' : p.reward.value + ' za zakup') }) : null,
+        statePill(p.state),
+      ]);
+      var used = (p.maxUses ? p.uses + ' z ' + p.maxUses : String(p.uses)) + (p.uses === 1 ? ' zakup' : ' zakupów');
+      var facts = [used, p.usesHammers ? 'w tym paczki młotków: ' + p.usesHammers : '', p.held ? 'czeka na płatność: ' + p.held : '', p.uses ? 'zarobione ' + money(p.revenue, cur) : '', p.uses ? 'rabaty ' + money(p.given, cur) : ''].filter(Boolean).join(' · ');
+      var planNames = (p.plans || []).map(function (id) { var plan = k.data.plans.filter(function (x) { return x.id === id; })[0]; return plan ? plan.name : id; });
+      var packNames = (p.packs || []).map(function (id) { var pack = (k.data.packs || []).filter(function (x) { return x.id === id; })[0]; return pack ? pack.hammers + ' 🔨' : id; });
+      var scope = [p.plus !== false ? 'Hammer+: ' + (planNames.length ? planNames.join(', ') : 'każdy plan') : '', p.hammers ? 'młotki: ' + (packNames.length ? packNames.join(', ') : 'każda paczka') : ''].filter(Boolean).join(' · ');
+      var rules = [p.oncePerPerson ? 'raz na osobę' : 'wiele razy na osobę', p.firstOnly ? 'tylko pierwszy zakup' : '', scope, p.expiresAt ? 'do ' + when(p.expiresAt) : ''].filter(Boolean).join(' · ');
+      var actions = [el('button', { class: 'btn small', type: 'button', text: 'Kopiuj link', title: shareLink(p.code), onclick: function () { copy(shareLink(p.code), 'Skopiowano link – kod wpisze się sam w okienku zakupu.'); } })];
+      if (can) {
+        actions.push(el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { promoEdit(p); } }));
+        if (p.creator && p.creator.discordId) actions.push(el('button', { class: 'btn small', type: 'button', text: 'Wyślij detale na priv', onclick: function (event) {
+          busy(event.target.parentNode, api('POST', 'codes/promos/' + encodeURIComponent(p.code) + '/notify', {})).then(function (r) { toast(r.dm ? 'Wysłano – ' + p.creator.name + ' ma szczegóły kodu na priv.' : 'Wiadomość nie doszła – pewnie ma zamknięte DM. Wyślij mu link sam.', !r.dm); return loaders.kody(); }).catch(oops);
+        } }));
+        actions.push(el('button', { class: 'btn small', type: 'button', text: p.active ? 'Wyłącz' : 'Włącz', onclick: function () {
+          api('PUT', 'codes/promos/' + encodeURIComponent(p.code), { active: !p.active }).then(function () { toast(p.active ? 'Kod wyłączony.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
+        } }));
+        actions.push(el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
+          confirmBox('Usunąć kod ' + p.code + '?', 'Kod przestanie działać od razu. Zakupy, które już z nim były, zostają' + (p.uses ? ', ale znikną jego liczby z tej listy' : '') + '.').then(function (yes) {
+            if (!yes) return;
+            api('DELETE', 'codes/promos/' + encodeURIComponent(p.code)).then(function () { toast('Kod usunięty.'); if (k.promoEditing === p.code) promoReset(); return loaders.kody(); }).catch(oops);
+          });
+        } }));
+      }
+      return el('div', { class: 'item code-item' + (k.promoEditing === p.code ? ' plan-editing' : '') + (p.state !== 'on' ? ' code-dim' : '') }, [
+        title,
+        p.creator ? el('div', { class: 'small code-creator', text: '🎬 ' + p.creator.name + (p.creator.discordId ? ' · Discord: ' + (p.creator.discordName ? '@' + p.creator.discordName : 'ID ' + p.creator.discordId) : ' · bez konta Discord') }) : null,
+        p.creator && p.creator.links && p.creator.links.length ? el('div', { class: 'code-creator-links' }, p.creator.links.map(function (l) { return el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', class: 'creator-label st-' + l.platform, text: l.label }); })) : null,
+        p.creator && p.creator.discordId ? el('div', { class: 'code-told ' + (p.creator.told ? (p.creator.told.ok ? 'ok' : 'bad') : ''), text: p.creator.told ? (p.creator.told.ok ? '📩 Szczegóły wysłane na priv ' + when(p.creator.told.at) : '⚠️ Wiadomość nie doszła (' + when(p.creator.told.at) + ') – pewnie ma zamknięte DM albo wyszedł z serwera') : 'Szczegóły jeszcze nie wysłane' }) : null,
+        // each product's discount – only when the code gives them different percents (an own percent is lit)
+        p.mixed ? el('div', { class: 'code-percents' }, (p.discounts || []).map(function (d) { return el('span', { class: 'code-percent' + (d.own ? ' own' : ''), text: d.name + ' ' + d.label }); })) : null,
+        p.reward ? el('div', { class: 'small code-reward', text: '🔨 Twórca dostaje: ' + p.rewardLabel + (p.creator && p.creator.nick ? ' · konto Minecraft: ' + p.creator.nick : '') + (p.rewarded ? ' · do tej pory ' + hammersText(p.rewarded) : '') }) : null,
+        el('div', { class: 'small', text: facts }),
+        el('div', { class: 'muted small', text: rules + (p.note ? ' · ' + p.note : '') }),
+        el('div', { class: 'row' }, actions),
+      ]);
+    }
+    var promoPager = pager({
+      box: $('promo-list'), size: 20, row: promoItem, placeholder: 'Szukaj po kodzie albo twórcy…',
+      empty: function () { return k.data && k.data.canPromo ? 'Nie ma jeszcze kodów. Dodaj pierwszy w formularzu obok – np. ZIMA10 na −10% albo kod dla twórcy.' : 'Nie ma jeszcze kodów z rabatem.'; },
+      text: function (p) { return [p.code, p.note, p.creator && [p.creator.name, p.creator.nick, p.creator.discordName]]; },
+    });
+    function drawPromos() {
+      var list = k.data.promos;
+      var cur = k.data.currency;
+      promoPager.set(list);
       $('promo-count').textContent = list.length ? plural(list.length, 'kod', 'kody', 'kodów') : '';
       var buys = list.reduce(function (s, p) { return s + p.uses; }, 0);
       var totals = $('promo-totals');
@@ -1923,26 +2072,27 @@
       }
       return el('span', { class: 'item-thumb icon', 'aria-hidden': 'true', text: i.type === 'emote' ? '💃' : SLOT_ICON[i.ref && i.ref.slot] || '🎁' });
     }
-    function drawItems() {
-      var box = $('item-list');
-      box.textContent = '';
-      var list = k.data.items;
-      list.forEach(function (i) {
-        var title = el('div', { class: 'row' }, [el('span', { class: 'title', text: i.name }), i.og ? el('b', { class: 'og-badge', text: 'OG' }) : null, el('span', { class: 'pill', text: i.refName || TYPE_LABEL[i.type] }), statePill(i.state)]);
-        var facts = [
-          (i.maxPeople ? i.owners + ' z ' + i.maxPeople : String(i.owners)) + ' ' + (i.owners === 1 ? 'osoba ma' : 'osób ma'),
-          i.days ? 'na ' + plural(i.days, 'dzień', 'dni', 'dni') : 'na zawsze',
-          i.expiresAt ? 'kod do ' + when(i.expiresAt) : '',
-          i.plusOnly ? 'tylko Hammer+' : '',
-          i.nicks && i.nicks.length ? 'tylko: ' + i.nicks.join(', ') : '',
-          i.size ? 'tekstura ' + i.size : '',
-        ].filter(Boolean).join(' · ');
-        var owners = null;
-        if (k.open[i.id]) {
-          owners = el('div', { class: 'code-owners' });
-          if (!i.recent.length) owners.appendChild(el('p', { class: 'muted small', text: 'Nikt go jeszcze nie ma.' }));
-          i.recent.forEach(function (o) {
-            owners.appendChild(el('div', { class: 'row' }, [
+    /** One item on a code: what it is, who may take it, who has it (opened: a page of them), what can be done. */
+    function itemItem(i) {
+      var title = el('div', { class: 'row' }, [el('span', { class: 'title', text: i.name }), i.og ? el('b', { class: 'og-badge', text: 'OG' }) : null, el('span', { class: 'pill', text: i.refName || TYPE_LABEL[i.type] }), statePill(i.state)]);
+      var facts = [
+        (i.maxPeople ? i.owners + ' z ' + i.maxPeople : String(i.owners)) + ' ' + (i.owners === 1 ? 'osoba ma' : 'osób ma'),
+        i.days ? 'na ' + plural(i.days, 'dzień', 'dni', 'dni') : 'na zawsze',
+        i.expiresAt ? 'kod do ' + when(i.expiresAt) : '',
+        i.plusOnly ? 'tylko Hammer+' : '',
+        i.nicks && i.nicks.length ? 'tylko: ' + i.nicks.join(', ') : '',
+        i.size ? 'tekstura ' + i.size : '',
+      ].filter(Boolean).join(' · ');
+      // „Kto ma”: everyone who has it, the newest first – a page of 20 from the server, searched by nick
+      var owners = null;
+      if (k.open[i.id]) {
+        var ownerRows = el('div', { class: 'stack-tight' });
+        owners = el('div', { class: 'code-owners' }, [ownerRows]);
+        k.pages['item:' + i.id] = k.pages['item:' + i.id] || { q: '', page: 1 };
+        pager({
+          box: ownerRows, size: 20, searchFrom: 21, state: k.pages['item:' + i.id], fetch: served('codes/items/' + encodeURIComponent(i.id) + '/owners'), emptyClass: 'muted small', empty: 'Nikt go jeszcze nie ma.',
+          row: function (o) {
+            return el('div', { class: 'row' }, [
               el('b', { text: '#' + o.n }), el('span', { class: 'grow', text: (o.nick || o.mc.slice(0, 8)) + ' · ' + day(o.at) + (o.until ? (o.holds ? ' · do ' : ' · wygasło ') + day(o.until) : '') }),
               o.holds ? el('button', { class: 'btn small danger', type: 'button', text: 'Zabierz', onclick: function () {
                 confirmBox('Zabrać „' + i.name + '” graczowi ' + (o.nick || o.mc) + '?', 'Przedmiot zniknie z jego konta i z gry. Jedna sztuka wróci do puli.', 'Zabierz').then(function (yes) {
@@ -1950,30 +2100,36 @@
                   api('DELETE', 'codes/items/' + i.id + '/owners/' + o.mc).then(function () { toast('Zabrano.'); return loaders.kody(); }).catch(oops);
                 });
               } }) : null,
-            ]));
-          });
-          if (i.owners > i.recent.length) owners.appendChild(el('p', { class: 'muted small', text: 'Pokazuję 30 ostatnich z ' + i.owners + '.' }));
-        }
-        box.appendChild(el('div', { class: 'item code-item' + (k.itemEditing === i.id ? ' plan-editing' : '') + (i.state !== 'on' ? ' code-dim' : '') }, [
-          el('div', { class: 'partner-row' }, [thumb(i), el('div', { class: 'grow stack-tight' }, [title, el('div', { class: 'row' }, [el('code', { class: 'code-big', text: i.code })]), el('div', { class: 'muted small', text: facts }), i.description ? el('div', { class: 'small', text: i.description }) : null])]),
-          el('div', { class: 'row' }, [
-            el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () { copy(i.code); } }),
-            el('button', { class: 'btn small', type: 'button', text: 'Kto ma (' + i.owners + ')', 'aria-expanded': String(Boolean(k.open[i.id])), onclick: function () { k.open[i.id] = !k.open[i.id]; drawItems(); } }),
-            el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { itemEdit(i); } }),
-            el('button', { class: 'btn small', type: 'button', text: i.active ? 'Wyłącz kod' : 'Włącz kod', onclick: function () {
-              api('PUT', 'codes/items/' + i.id, { active: !i.active }).then(function () { toast(i.active ? 'Kod wyłączony – kto już ma przedmiot, ten go zachowa.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
-            } }),
-            el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
-              confirmBox('Usunąć „' + i.name + '”?', 'Kod przestanie działać, a ' + (i.owners ? plural(i.owners, 'osoba straci', 'osoby stracą', 'osób straci') + ' ten przedmiot' : 'nikt go jeszcze nie ma') + '. Tego nie da się cofnąć.').then(function (yes) {
-                if (!yes) return;
-                api('DELETE', 'codes/items/' + i.id).then(function () { toast('Przedmiot usunięty.'); if (k.itemEditing === i.id) itemReset(); return loaders.kody(); }).catch(oops);
-              });
-            } }),
-          ]),
-          owners,
-        ]));
-      });
-      if (!list.length) box.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze przedmiotów na kod. Dodaj pierwszy – np. pelerynę z obrazka na kod TEST2026.' }));
+            ]);
+          },
+        }).load().catch(oops);
+      }
+      return el('div', { class: 'item code-item' + (k.itemEditing === i.id ? ' plan-editing' : '') + (i.state !== 'on' ? ' code-dim' : '') }, [
+        el('div', { class: 'partner-row' }, [thumb(i), el('div', { class: 'grow stack-tight' }, [title, el('div', { class: 'row' }, [el('code', { class: 'code-big', text: i.code })]), el('div', { class: 'muted small', text: facts }), i.description ? el('div', { class: 'small', text: i.description }) : null])]),
+        el('div', { class: 'row' }, [
+          el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () { copy(i.code); } }),
+          el('button', { class: 'btn small', type: 'button', text: 'Kto ma (' + i.owners + ')', 'aria-expanded': String(Boolean(k.open[i.id])), onclick: function () { k.open[i.id] = !k.open[i.id]; drawItems(); } }),
+          el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { itemEdit(i); } }),
+          el('button', { class: 'btn small', type: 'button', text: i.active ? 'Wyłącz kod' : 'Włącz kod', onclick: function () {
+            api('PUT', 'codes/items/' + i.id, { active: !i.active }).then(function () { toast(i.active ? 'Kod wyłączony – kto już ma przedmiot, ten go zachowa.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
+          } }),
+          el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
+            confirmBox('Usunąć „' + i.name + '”?', 'Kod przestanie działać, a ' + (i.owners ? plural(i.owners, 'osoba straci', 'osoby stracą', 'osób straci') + ' ten przedmiot' : 'nikt go jeszcze nie ma') + '. Tego nie da się cofnąć.').then(function (yes) {
+              if (!yes) return;
+              api('DELETE', 'codes/items/' + i.id).then(function () { toast('Przedmiot usunięty.'); if (k.itemEditing === i.id) itemReset(); return loaders.kody(); }).catch(oops);
+            });
+          } }),
+        ]),
+        owners,
+      ]);
+    }
+    var itemPager = pager({
+      box: $('item-list'), size: 20, row: itemItem, placeholder: 'Szukaj po nazwie albo kodzie…', empty: 'Nie ma jeszcze przedmiotów na kod. Dodaj pierwszy – np. pelerynę z obrazka na kod TEST2026.',
+      text: function (i) { return [i.name, i.code, i.refName, i.description, i.nicks]; },
+    });
+    function drawItems() {
+      var list = k.data.items;
+      itemPager.set(list);
       $('item-count').textContent = list.length ? plural(list.length, 'przedmiot', 'przedmioty', 'przedmiotów') : '';
     }
     $('item-form').addEventListener('submit', function (event) {
@@ -2100,59 +2256,66 @@
     function drawGifts() {
       var r = k.data;
       $('gift-box').hidden = !r.canGift;
-      if (!r.canGift) return;
+      if (!r.canGift) return null;
       giftDrawPlans();
       giftDrawKinds();
       giftDraw();
       giftShowMade();
       $('gift-hammers').max = String(giftPrizes().maxHammers);
       $('gift-max').max = String(giftPrizes().maxUses);
-      var box = $('gift-list');
-      box.textContent = '';
-      (r.gifts || []).forEach(function (g) {
-        var state = GIFT_STATE[g.state] || g.state;
-        var title = el('div', { class: 'row' }, [el('span', { class: 'title', text: g.name }), el('span', { class: 'pill', text: g.source.label || g.source.name }), statePill(state)]);
-        var facts = [
-          'wpisało ' + g.used + ' z ' + g.maxUses,
-          g.expiresAt ? 'ważny do ' + when(g.expiresAt) : 'bez daty końca',
-          'zrobiony ' + day(g.createdAt),
-        ].join(' · ');
-        var uses = null;
-        if (k.open['gift:' + g.id]) {
-          uses = el('div', { class: 'code-owners' });
-          if (!g.uses.length) uses.appendChild(el('p', { class: 'muted small', text: 'Nikt go jeszcze nie wpisał.' }));
-          g.uses.forEach(function (u) {
-            uses.appendChild(el('div', { class: 'row' }, [el('span', { class: 'grow', text: u.nick + ' · ' + when(u.at) + (u.done ? ' · ✓ wszystko wydane' : u.failed.length ? ' · ⚠ nie wydano: ' + u.failed.join(', ') + ' (wyda się przy następnym wpisaniu)' : ' · w trakcie') })]));
-          });
-          if (g.used > g.uses.length) uses.appendChild(el('p', { class: 'muted small', text: 'Pokazuję ' + g.uses.length + ' ostatnich z ' + g.used + '.' }));
-        }
-        box.appendChild(el('div', { class: 'item code-item' + (state !== 'on' ? ' code-dim' : '') }, [
-          el('div', { class: 'stack-tight' }, [
-            title,
-            el('div', { class: 'row' }, [el('code', { class: 'code-big', text: g.code })]),
-            el('div', { class: 'small', text: '🎁 ' + g.parts.join(' · ') }),
-            el('div', { class: 'muted small', text: facts }),
-            g.note ? el('div', { class: 'muted small', text: '📝 ' + g.note }) : null,
-          ]),
-          el('div', { class: 'row' }, [
-            el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () { copy(g.code, 'Kod skopiowany.'); } }),
-            el('button', { class: 'btn small', type: 'button', text: 'Kto wpisał (' + g.used + ')', 'aria-expanded': String(Boolean(k.open['gift:' + g.id])), onclick: function () { k.open['gift:' + g.id] = !k.open['gift:' + g.id]; drawGifts(); } }),
-            el('button', { class: 'btn small', type: 'button', text: g.active ? 'Wyłącz kod' : 'Włącz kod', onclick: function () {
-              api('PUT', 'codes/gifts/' + g.id, { active: !g.active }).then(function () { toast(g.active ? 'Kod wyłączony – kto już go wpisał, zachowuje nagrody.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
-            } }),
-            g.used ? null : el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
-              confirmBox('Usunąć kod-prezent „' + g.name + '”?', 'Nikt go jeszcze nie wpisał – kod po prostu przestanie istnieć.').then(function (yes) {
-                if (!yes) return;
-                api('DELETE', 'codes/gifts/' + g.id).then(function () { toast('Kod-prezent usunięty.'); if (gift.made && gift.made.id === g.id) gift.made = null; return loaders.kody(); }).catch(oops);
-              });
-            } }),
-          ]),
-          uses,
-        ]));
+      return giftPager.load().then(function (page) {
+        if (page && !giftPager.state.q) $('gift-count').textContent = page.total ? plural(page.total, 'kod', 'kody', 'kodów') : '';
       });
-      if (!(r.gifts || []).length) box.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze kodów-prezentów. Zrób pierwszy – np. 500 młotków i Hammer+ na 30 dni dla zwycięzcy turnieju.' }));
-      $('gift-count').textContent = (r.gifts || []).length ? plural(r.gifts.length, 'kod', 'kody', 'kodów') : '';
     }
+    /** One gift code: what it gives, how many used it, who (opened: a page of them), on / off. */
+    function giftItem(g) {
+      var state = GIFT_STATE[g.state] || g.state;
+      var title = el('div', { class: 'row' }, [el('span', { class: 'title', text: g.name }), el('span', { class: 'pill', text: g.source.label || g.source.name }), statePill(state)]);
+      var facts = [
+        'wpisało ' + g.used + ' z ' + g.maxUses,
+        g.expiresAt ? 'ważny do ' + when(g.expiresAt) : 'bez daty końca',
+        'zrobiony ' + day(g.createdAt),
+      ].join(' · ');
+      // „Kto wpisał”: everyone who entered it, the newest first – a page of 20 from the server, searched by nick
+      var uses = null;
+      if (k.open['gift:' + g.id]) {
+        var useRows = el('div', { class: 'stack-tight' });
+        uses = el('div', { class: 'code-owners' }, [useRows]);
+        k.pages['gift:' + g.id] = k.pages['gift:' + g.id] || { q: '', page: 1 };
+        pager({
+          box: useRows, size: 20, searchFrom: 21, state: k.pages['gift:' + g.id], fetch: served('codes/gifts/' + encodeURIComponent(g.id) + '/uses'), emptyClass: 'muted small', empty: 'Nikt go jeszcze nie wpisał.',
+          row: function (u) { return el('div', { class: 'row' }, [el('span', { class: 'grow', text: u.nick + ' · ' + when(u.at) + (u.done ? ' · ✓ wszystko wydane' : u.failed.length ? ' · ⚠ nie wydano: ' + u.failed.join(', ') + ' (wyda się przy następnym wpisaniu)' : ' · w trakcie') })]); },
+        }).load().catch(oops);
+      }
+      return el('div', { class: 'item code-item' + (state !== 'on' ? ' code-dim' : '') }, [
+        el('div', { class: 'stack-tight' }, [
+          title,
+          el('div', { class: 'row' }, [el('code', { class: 'code-big', text: g.code })]),
+          el('div', { class: 'small', text: '🎁 ' + g.parts.join(' · ') }),
+          el('div', { class: 'muted small', text: facts }),
+          g.note ? el('div', { class: 'muted small', text: '📝 ' + g.note }) : null,
+        ]),
+        el('div', { class: 'row' }, [
+          el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () { copy(g.code, 'Kod skopiowany.'); } }),
+          el('button', { class: 'btn small', type: 'button', text: 'Kto wpisał (' + g.used + ')', 'aria-expanded': String(Boolean(k.open['gift:' + g.id])), onclick: function () { k.open['gift:' + g.id] = !k.open['gift:' + g.id]; giftPager.redraw().catch(oops); } }),
+          el('button', { class: 'btn small', type: 'button', text: g.active ? 'Wyłącz kod' : 'Włącz kod', onclick: function () {
+            api('PUT', 'codes/gifts/' + g.id, { active: !g.active }).then(function () { toast(g.active ? 'Kod wyłączony – kto już go wpisał, zachowuje nagrody.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
+          } }),
+          g.used ? null : el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
+            confirmBox('Usunąć kod-prezent „' + g.name + '”?', 'Nikt go jeszcze nie wpisał – kod po prostu przestanie istnieć.').then(function (yes) {
+              if (!yes) return;
+              api('DELETE', 'codes/gifts/' + g.id).then(function () { toast('Kod-prezent usunięty.'); if (gift.made && gift.made.id === g.id) gift.made = null; return loaders.kody(); }).catch(oops);
+            });
+          } }),
+        ]),
+        uses,
+      ]);
+    }
+    // Every gift code, the newest first – a page at a time from the server, searched by code, name, prize or nick.
+    var giftPager = pager({
+      box: $('gift-list'), size: 20, row: giftItem, fetch: served('codes/gifts'), placeholder: 'Szukaj po kodzie, nagrodzie albo nicku…',
+      empty: 'Nie ma jeszcze kodów-prezentów. Zrób pierwszy – np. 500 młotków i Hammer+ na 30 dni dla zwycięzcy turnieju.',
+    });
     $('gift-add-hammers').addEventListener('click', function () {
       var n = Number($('gift-hammers').value);
       var max = giftPrizes().maxHammers;
@@ -2209,7 +2372,7 @@
         else if (!k.promoEditing) { promoPlans(ticked('promo-plans'), ownTyped('promo-plans')); promoPacks(ticked('promo-packs'), ownTyped('promo-packs')); promoOffers(ticked('promo-offers'), ownTyped('promo-offers')); promoScope(); }
         drawPromos();
         drawItems();
-        drawGifts();
+        return drawGifts();
       });
     };
   })();
@@ -2231,35 +2394,46 @@
   // ── Społeczność: the launcher's gallery (approve / reject the waiting pictures), the FPS ranking, blocked accounts ──
   (function () {
     if (!$('tab-spolecznosc')) return;
-    var view = { state: 'pending', q: '' };
+    var view = { state: 'pending' };
     var when = function (at) { return new Date(at).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
-    var query = function () { return 'community?state=' + view.state + '&q=' + encodeURIComponent(view.q); };
     var block = function (mc, name, on) {
-      var go = function () { return api('PUT', 'community/blocked/' + mc, { blocked: on }).then(draw).then(function () { toast(on ? 'Konto zablokowane.' : 'Konto odblokowane.'); }).catch(oops); };
+      var go = function () { return api('PUT', 'community/blocked/' + mc, { blocked: on }).then(refresh).then(function () { toast(on ? 'Konto zablokowane.' : 'Konto odblokowane.'); }).catch(oops); };
       if (!on) return go();
       confirmBox('Zablokować ' + (name || 'to konto') + '?', 'Nie wyśle już zrzutu, zgłoszenia ani zaproszenia, a jego wyniki i zrzuty znikną ze strony. Możesz to cofnąć.').then(function (yes) { if (yes) go(); });
     };
-    function draw(r) {
+    /** How many pictures wait / are on the site / were rejected – on the tab and on the three buttons. */
+    function counts(c) {
+      var count = $('community-count');
+      count.textContent = String(c.pending || '');
+      count.hidden = !c.pending;
+      Array.prototype.forEach.call(document.querySelectorAll('#gallery-states button'), function (b) {
+        var n = c[b.getAttribute('data-state')] || 0;
+        b.setAttribute('aria-pressed', String(b.getAttribute('data-state') === view.state));
+        b.textContent = b.textContent.replace(/ \(\d+\)$/, '') + ' (' + n + ')';
+      });
+    }
+    function summary(r) {
       var stats = $('community-stats');
       stats.textContent = '';
       var o = r.overview;
       [['Graczy w społeczności', o.players], ['Teraz w launcherze', o.online], ['Par znajomych', o.friendships], ['Wyników w rankingu', o.ranking], ['Zgłoszeń błędów', o.reports]].forEach(function (x) {
         stats.appendChild(el('span', { class: 'pill' }, [x[0] + ': ', el('b', { text: String(x[1]) })]));
       });
-      var count = $('community-count');
-      count.textContent = String(r.gallery.counts.pending || '');
-      count.hidden = !r.gallery.counts.pending;
-      Array.prototype.forEach.call(document.querySelectorAll('#gallery-states button'), function (b) {
-        var n = r.gallery.counts[b.getAttribute('data-state')] || 0;
-        b.setAttribute('aria-pressed', String(b.getAttribute('data-state') === view.state));
-        b.textContent = b.textContent.replace(/ \(\d+\)$/, '') + ' (' + n + ')';
-      });
-      var list = $('gallery-list');
-      list.textContent = '';
-      r.gallery.pictures.forEach(function (p) {
-        var decide = function (state) { return function () { api('PUT', 'community/picture/' + p.id, { state: state }).then(draw).then(function () { toast(state === 'approved' ? 'Zrzut jest na stronie.' : 'Zrzut odrzucony.'); }).catch(oops); }; };
+      counts(r.counts);
+      blockedPager.set(r.blocked);
+    }
+    /** The whole tab again – after a change, each list stays on its page and keeps its search. */
+    function refresh() { return Promise.all([api('GET', 'community/summary').then(summary), galleryPager.load(), rankingPager.load()]); }
+    var galleryPager = pager({
+      box: $('gallery-list'), size: 12, placeholder: 'Szukaj po nicku albo tytule…',
+      empty: function () { return view.state === 'pending' ? 'Nic nie czeka na sprawdzenie.' : 'Pusto.'; },
+      fetch: function (q, page, size) {
+        return api('GET', 'community/gallery?state=' + view.state + '&' + pageQuery(q, page, size)).then(function (r) { counts(r.counts); return r; });
+      },
+      row: function (p) {
+        var decide = function (state) { return function () { api('PUT', 'community/picture/' + p.id, { state: state }).then(refresh).then(function () { toast(state === 'approved' ? 'Zrzut jest na stronie.' : 'Zrzut odrzucony.'); }).catch(oops); }; };
         var img = el('img', { src: '/api/admin/community/picture/' + p.id, alt: p.title, loading: 'lazy' });
-        list.appendChild(el('figure', { class: 'picture' }, [
+        return el('figure', { class: 'picture' }, [
           el('a', { href: '/api/admin/community/picture/' + p.id, target: '_blank', rel: 'noopener' }, [img]),
           el('figcaption', {}, [
             el('b', { text: p.title }),
@@ -2269,46 +2443,45 @@
               p.state !== 'approved' ? el('button', { class: 'btn small primary', type: 'button', text: 'Zatwierdź', onclick: decide('approved') }) : null,
               p.state !== 'rejected' ? el('button', { class: 'btn small', type: 'button', text: 'Odrzuć', onclick: decide('rejected') }) : null,
               el('button', { class: 'btn small danger', type: 'button', text: 'Usuń', onclick: function () {
-                confirmBox('Usunąć ten zrzut?', '„' + p.title + '” zniknie na dobre – razem z plikiem.').then(function (yes) { if (yes) api('DELETE', 'community/picture/' + p.id).then(draw).catch(oops); });
+                confirmBox('Usunąć ten zrzut?', '„' + p.title + '” zniknie na dobre – razem z plikiem.').then(function (yes) { if (yes) api('DELETE', 'community/picture/' + p.id).then(refresh).catch(oops); });
               } }),
               p.blocked ? null : el('button', { class: 'btn small danger', type: 'button', text: 'Zablokuj konto', onclick: function () { block(p.mc, p.name, true); } }),
             ]),
           ]),
-        ]));
-      });
-      if (!r.gallery.pictures.length) list.appendChild(el('p', { class: 'empty', text: view.state === 'pending' ? 'Nic nie czeka na sprawdzenie.' : 'Pusto.' }));
-      var ranking = $('ranking-list');
-      ranking.textContent = '';
-      r.ranking.slice(0, 60).forEach(function (e) {
-        ranking.appendChild(el('div', { class: 'item' }, [
+        ]);
+      },
+    });
+    // the best result of each account on each card, the fastest first – searched by nick or card („rtx 3060”)
+    var rankingPager = pager({
+      box: $('ranking-list'), size: 20, fetch: served('community/ranking'), newest: false, placeholder: 'Nick albo karta (np. rtx 3060)…', empty: 'Nikt jeszcze nie wysłał wyniku.',
+      row: function (e) {
+        return el('div', { class: 'item' }, [
           el('div', { class: 'row' }, [el('span', { class: 'title grow', text: (e.name || '?') + ' · ' + e.avg + ' FPS' }), el('span', { class: 'small soft', text: '1% low ' + e.low1 })]),
           el('div', { class: 'body', text: e.gpu + (e.version ? ' · Minecraft ' + e.version : '') + (e.renderDistance ? ' · render ' + e.renderDistance : '') + ' · ' + when(e.at) }),
           el('div', { class: 'row' }, [
-            el('button', { class: 'btn small danger', type: 'button', text: 'Usuń wynik', onclick: function () { api('DELETE', 'community/ranking/' + encodeURIComponent(e.id)).then(draw).catch(oops); } }),
+            el('button', { class: 'btn small danger', type: 'button', text: 'Usuń wynik', onclick: function () { api('DELETE', 'community/ranking/' + encodeURIComponent(e.id)).then(refresh).catch(oops); } }),
             e.blocked ? null : el('button', { class: 'btn small', type: 'button', text: 'Zablokuj konto', onclick: function () { block(e.mc, e.name, true); } }),
           ]),
-        ]));
-      });
-      if (!r.ranking.length) ranking.appendChild(el('p', { class: 'empty', text: view.q ? 'Nic nie pasuje.' : 'Nikt jeszcze nie wysłał wyniku.' }));
-      var blocked = $('blocked-list');
-      blocked.textContent = '';
-      r.blocked.forEach(function (b) {
-        blocked.appendChild(el('div', { class: 'item' }, [
+        ]);
+      },
+    });
+    var blockedPager = pager({
+      box: $('blocked-list'), size: 20, empty: 'Nikt nie jest zablokowany.', text: function (b) { return [b.name, b.mc, b.reason]; },
+      row: function (b) {
+        return el('div', { class: 'item' }, [
           el('div', { class: 'row' }, [el('span', { class: 'title grow', text: b.name || b.mc }), el('span', { class: 'small soft', text: when(b.at) })]),
           b.reason ? el('div', { class: 'body', text: b.reason }) : null,
           el('div', { class: 'row' }, [el('button', { class: 'btn small', type: 'button', text: 'Odblokuj', onclick: function () { block(b.mc, b.name, false); } })]),
-        ]));
-      });
-      if (!r.blocked.length) blocked.appendChild(el('p', { class: 'empty', text: 'Nikt nie jest zablokowany.' }));
-    }
-    loaders.spolecznosc = function () { return api('GET', query()).then(draw); };
-    Array.prototype.forEach.call(document.querySelectorAll('#gallery-states button'), function (b) {
-      b.addEventListener('click', function () { view.state = b.getAttribute('data-state'); loaders.spolecznosc().catch(oops); });
+        ]);
+      },
     });
-    var searchTimer = null;
-    $('ranking-q').addEventListener('input', function () {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(function () { view.q = $('ranking-q').value.trim(); loaders.spolecznosc().catch(oops); }, 300);
+    loaders.spolecznosc = refresh;
+    Array.prototype.forEach.call(document.querySelectorAll('#gallery-states button'), function (b) {
+      b.addEventListener('click', function () {
+        view.state = b.getAttribute('data-state');
+        galleryPager.state.page = 1;
+        galleryPager.load().catch(oops);
+      });
     });
   })();
 
@@ -2353,72 +2526,87 @@
       [1, 2, 3].forEach(function (i) { $('contest-gift-' + i).value = (c.giftWords || [])[i - 1] || ''; });
       $('contest-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    function draw(r) {
-      var list = $('contest-list');
-      list.textContent = '';
-      r.contests.forEach(function (c) {
-        var state = STATE[c.state] || [c.state, ''];
-        var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
-        var item = el('div', { class: 'item' }, [
-          el('div', { class: 'row' }, [el('span', { class: 'title grow', text: c.title }), el('span', { class: 'pill ' + state[1], text: state[0] })]),
-          el('div', { class: 'body', text: when(c.start) + ' – ' + when(c.closedAt && c.closedAt < c.end ? c.closedAt : c.end) + ' · nagrody: ' + (c.prizes.map(function (d, i) { var gift = (c.gifts || [])[i] || []; var t = [d ? daysText(d) : '', gift.length ? '🎁 ' + gift.join(' + ') : ''].filter(Boolean).join(' + '); return t ? (i + 1) + '. ' + t : null; }).filter(Boolean).join(', ') || 'brak') + ' · ' + c.entries.length + ' zgłoszeń · głosujących: ' + c.voters }),
-        ]);
-        if (c.winners.length) {
-          item.appendChild(el('div', { class: 'body' }, c.winners.map(function (w) {
-            var line = el('div', { class: 'small ' + (w.error || w.giftError ? 'bad' : ''), text: w.place + '. ' + (w.name || '?') + ' – ' + votesText(w.votes) + (w.days ? (w.granted ? ' · +' + daysText(w.days) + ' Hammer+ wydane' + (w.exp === 0 ? ' (ma Hammer+ na zawsze)' : '') + (w.dm === false ? ' · wiadomość prywatna nie doszła (kod jest w „Mój profil”)' : '') : ' · NAGRODA NIE WYDANA: ' + (w.error || '?')) : '') + (w.giftError ? ' · KOD-PREZENT NIE ZROBIONY: ' + w.giftError : '') });
-            if (!w.gift) return line;
-            // the place's gift code: here to hand over, and whether it reached the winner by DM / was entered
-            var g = w.gift;
-            return el('div', { class: 'stack-tight' }, [line, el('div', { class: 'contest-gift' }, [
-              el('code', { class: 'code-big', text: g.code }),
-              el('span', { class: 'muted small', text: (g.used ? '✓ wpisany na koncie ' + (g.nick || '?') + ' · ' + when(g.at) : 'jeszcze niewpisany w launcherze') + ' · ' + (g.dm === true ? 'wysłany na priv' : g.dm === false ? '⚠ wiadomość prywatna nie doszła – przekaż kod sam' : 'na priv: —') }),
-              el('div', { class: 'row' }, [el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () {
-                navigator.clipboard.writeText(g.code).then(function () { toast('Kod skopiowany.'); }, function () { toast('Zaznacz kod i skopiuj go ręcznie.', true); });
-              } })]),
-            ])]);
-          })));
-        } else if (c.state === 'settled') item.appendChild(el('div', { class: 'body small soft', text: 'Nikt nie dostał głosu – bez zwycięzców.' }));
-        // the entries, with their votes
-        if (c.entries.length) {
-          var entries = el('details', { class: 'contest-entries' }, [el('summary', { text: 'Zgłoszenia (' + c.entries.length + ')' })]);
-          c.entries.forEach(function (e) {
-            entries.appendChild(el('div', { class: 'row small' }, [
+    var openEntries = {}; // contest id → its „Zgłoszenia” are open
+    var entryStates = {}; // contest id → the entries' page and search
+    /** One contest: dates, prizes, winners (with their gift codes), the entries, what can be done now. */
+    function contestItem(c) {
+      var state = STATE[c.state] || [c.state, ''];
+      var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
+      var item = el('div', { class: 'item' }, [
+        el('div', { class: 'row' }, [el('span', { class: 'title grow', text: c.title }), el('span', { class: 'pill ' + state[1], text: state[0] })]),
+        el('div', { class: 'body', text: when(c.start) + ' – ' + when(c.closedAt && c.closedAt < c.end ? c.closedAt : c.end) + ' · nagrody: ' + (c.prizes.map(function (d, i) { var gift = (c.gifts || [])[i] || []; var t = [d ? daysText(d) : '', gift.length ? '🎁 ' + gift.join(' + ') : ''].filter(Boolean).join(' + '); return t ? (i + 1) + '. ' + t : null; }).filter(Boolean).join(', ') || 'brak') + ' · ' + c.entries.length + ' zgłoszeń · głosujących: ' + c.voters }),
+      ]);
+      if (c.winners.length) {
+        item.appendChild(el('div', { class: 'body' }, c.winners.map(function (w) {
+          var line = el('div', { class: 'small ' + (w.error || w.giftError ? 'bad' : ''), text: w.place + '. ' + (w.name || '?') + ' – ' + votesText(w.votes) + (w.days ? (w.granted ? ' · +' + daysText(w.days) + ' Hammer+ wydane' + (w.exp === 0 ? ' (ma Hammer+ na zawsze)' : '') + (w.dm === false ? ' · wiadomość prywatna nie doszła (kod jest w „Mój profil”)' : '') : ' · NAGRODA NIE WYDANA: ' + (w.error || '?')) : '') + (w.giftError ? ' · KOD-PREZENT NIE ZROBIONY: ' + w.giftError : '') });
+          if (!w.gift) return line;
+          // the place's gift code: here to hand over, and whether it reached the winner by DM / was entered
+          var g = w.gift;
+          return el('div', { class: 'stack-tight' }, [line, el('div', { class: 'contest-gift' }, [
+            el('code', { class: 'code-big', text: g.code }),
+            el('span', { class: 'muted small', text: (g.used ? '✓ wpisany na koncie ' + (g.nick || '?') + ' · ' + when(g.at) : 'jeszcze niewpisany w launcherze') + ' · ' + (g.dm === true ? 'wysłany na priv' : g.dm === false ? '⚠ wiadomość prywatna nie doszła – przekaż kod sam' : 'na priv: —') }),
+            el('div', { class: 'row' }, [el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () {
+              navigator.clipboard.writeText(g.code).then(function () { toast('Kod skopiowany.'); }, function () { toast('Zaznacz kod i skopiuj go ręcznie.', true); });
+            } })]),
+          ])]);
+        })));
+      } else if (c.state === 'settled') item.appendChild(el('div', { class: 'body small soft', text: 'Nikt nie dostał głosu – bez zwycięzców.' }));
+      // the entries, with their votes
+      // (a page of 20 at a time, searched by nick – a contest can have hundreds; open / page / search stay on a redraw)
+      if (c.entries.length) {
+        var entries = el('details', { class: 'contest-entries' }, [el('summary', { text: 'Zgłoszenia (' + c.entries.length + ')' })]);
+        var rows = el('div', { class: 'stack-tight' });
+        entries.appendChild(rows);
+        entries.open = Boolean(openEntries[c.id]);
+        entries.addEventListener('toggle', function () { openEntries[c.id] = entries.open; });
+        entryStates[c.id] = entryStates[c.id] || { q: '', page: 1 };
+        pager({
+          box: rows, size: 20, searchFrom: 21, state: entryStates[c.id], newest: false, placeholder: 'Szukaj zgłoszenia po nicku…', empty: 'Brak zgłoszeń.',
+          text: function (e) { return [e.name, e.who, e.picture && e.picture.title]; },
+          row: function (e) {
+            return el('div', { class: 'row small' }, [
               e.picture ? el('a', { href: '/api/admin/community/picture/' + e.picture.id, target: '_blank', rel: 'noopener', text: '„' + e.picture.title + '”' }) : el('span', { class: 'soft', text: 'zrzut usunięty z galerii' }),
               el('span', { class: 'grow soft', text: (e.name || '?') + (e.who ? ' (Discord: ' + e.who + ')' : '') + ' · ' + votesText(e.votes) + (e.counts ? '' : ' · nie liczy się – zrzutu nie ma już w galerii') }),
               c.state === 'settled' ? null : act('Usuń', 'danger', function () {
                 confirmBox('Usunąć to zgłoszenie?', '„' + (e.picture ? e.picture.title : 'zrzut') + '” (' + (e.name || '?') + ') wypadnie z konkursu razem z głosami.').then(function (yes) { if (yes) api('DELETE', 'contests/' + c.id + '/entries/' + e.id).then(draw).then(function () { toast('Zgłoszenie usunięte.'); }).catch(oops); });
               }),
-            ]));
+            ]);
+          },
+        }).set(c.entries);
+        item.appendChild(entries);
+      }
+      var buttons = el('div', { class: 'row' });
+      if (c.state !== 'settled') buttons.appendChild(act('Zmień', '', function () { edit(c); }));
+      if (c.state === 'running' || c.state === 'upcoming') {
+        buttons.appendChild(act('Zakończ głosowanie', '', function () {
+          confirmBox('Zakończyć głosowanie teraz?', 'Konkurs „' + c.title + '” przestanie przyjmować zgłoszenia i głosy. Zwycięzców zatwierdzisz osobno.', 'Zakończ').then(function (yes) { if (yes) api('POST', 'contests/' + c.id + '/close', {}).then(draw).then(function () { toast('Głosowanie zakończone.'); }).catch(oops); });
+        }));
+      }
+      if (c.state === 'ended') {
+        var announceBox = el('input', { type: 'checkbox', checked: 'checked' });
+        buttons.appendChild(act('Zatwierdź zwycięzców', 'primary', function () {
+          var announce = announceBox.checked;
+          confirmBox('Zatwierdzić zwycięzców?', 'Trzy zgłoszenia z największą liczbą głosów (co najmniej 1 głos) wygrywają. Nagrody Hammer+ od razu trafią na ich konta Minecraft' + ((c.gifts || []).some(function (x) { return x && x.length; }) ? ', a kody-prezenty pójdą do nich na priv (zobaczysz je też tutaj)' : '') + ' – tego nie da się cofnąć.', 'Zatwierdź').then(function (yes) {
+            if (yes) api('POST', 'contests/' + c.id + '/winners', { announce: announce }).then(draw).then(function () { toast('Zwycięzcy zatwierdzeni.'); }).catch(oops);
           });
-          item.appendChild(entries);
-        }
-        var buttons = el('div', { class: 'row' });
-        if (c.state !== 'settled') buttons.appendChild(act('Zmień', '', function () { edit(c); }));
-        if (c.state === 'running' || c.state === 'upcoming') {
-          buttons.appendChild(act('Zakończ głosowanie', '', function () {
-            confirmBox('Zakończyć głosowanie teraz?', 'Konkurs „' + c.title + '” przestanie przyjmować zgłoszenia i głosy. Zwycięzców zatwierdzisz osobno.', 'Zakończ').then(function (yes) { if (yes) api('POST', 'contests/' + c.id + '/close', {}).then(draw).then(function () { toast('Głosowanie zakończone.'); }).catch(oops); });
-          }));
-        }
-        if (c.state === 'ended') {
-          var announceBox = el('input', { type: 'checkbox', checked: 'checked' });
-          buttons.appendChild(act('Zatwierdź zwycięzców', 'primary', function () {
-            var announce = announceBox.checked;
-            confirmBox('Zatwierdzić zwycięzców?', 'Trzy zgłoszenia z największą liczbą głosów (co najmniej 1 głos) wygrywają. Nagrody Hammer+ od razu trafią na ich konta Minecraft' + ((c.gifts || []).some(function (x) { return x && x.length; }) ? ', a kody-prezenty pójdą do nich na priv (zobaczysz je też tutaj)' : '') + ' – tego nie da się cofnąć.', 'Zatwierdź').then(function (yes) {
-              if (yes) api('POST', 'contests/' + c.id + '/winners', { announce: announce }).then(draw).then(function () { toast('Zwycięzcy zatwierdzeni.'); }).catch(oops);
-            });
-          }));
-          buttons.appendChild(el('label', { class: 'check small' }, [announceBox, ' Ogłoś wyniki na Discordzie']));
-        }
-        if (!c.winners.some(function (w) { return w.granted; })) {
-          buttons.appendChild(act('Usuń konkurs', 'danger', function () {
-            confirmBox('Usunąć konkurs?', '„' + c.title + '” zniknie razem ze zgłoszeniami i głosami.').then(function (yes) { if (yes) api('DELETE', 'contests/' + c.id).then(draw).then(function () { if (editing === c.id) resetForm(); toast('Konkurs usunięty.'); }).catch(oops); });
-          }));
-        }
-        if (c.announced) buttons.appendChild(el('a', { class: 'small right', href: c.announced, target: '_blank', rel: 'noopener', text: 'Post na Discordzie' }));
-        item.appendChild(buttons);
-        list.appendChild(item);
-      });
-      if (!r.contests.length) list.appendChild(el('p', { class: 'empty', text: 'Nie było jeszcze żadnego konkursu.' }));
+        }));
+        buttons.appendChild(el('label', { class: 'check small' }, [announceBox, ' Ogłoś wyniki na Discordzie']));
+      }
+      if (!c.winners.some(function (w) { return w.granted; })) {
+        buttons.appendChild(act('Usuń konkurs', 'danger', function () {
+          confirmBox('Usunąć konkurs?', '„' + c.title + '” zniknie razem ze zgłoszeniami i głosami.').then(function (yes) { if (yes) api('DELETE', 'contests/' + c.id).then(draw).then(function () { if (editing === c.id) resetForm(); toast('Konkurs usunięty.'); }).catch(oops); });
+        }));
+      }
+      if (c.announced) buttons.appendChild(el('a', { class: 'small right', href: c.announced, target: '_blank', rel: 'noopener', text: 'Post na Discordzie' }));
+      item.appendChild(buttons);
+      return item;
+    }
+    var contestPager = pager({
+      box: $('contest-list'), size: 20, row: contestItem, placeholder: 'Szukaj po tytule albo nicku…', empty: 'Nie było jeszcze żadnego konkursu.',
+      text: function (c) { return [c.title, c.winners.map(function (w) { return w.name; }), c.entries.map(function (e) { return [e.name, e.who]; })]; },
+    });
+    function draw(r) {
+      contestPager.set(r.contests);
       return r;
     }
     loaders.konkursy = function () { return api('GET', 'contests').then(draw); };
@@ -2686,6 +2874,7 @@
       var who = (w.place && places ? medal(w.place <= places ? w.place : null) + ' ' : '') + (w.name || 'ID ' + w.id);
       return el('div', { class: cls }, [el('b', { text: who }), el('span', { class: 'gw-state', text: text })]);
     }
+    /** The form around the list: the channels and roles to pick, who may start one, the prize picker. */
     function draw(r) {
       data = r;
       var signature = JSON.stringify([r.channels, r.roles, r.standard]);
@@ -2705,52 +2894,67 @@
       drawPlans();
       drawKinds();
       drawPicker();
-      var list = $('gw-list');
-      list.textContent = '';
-      r.giveaways.forEach(function (g) {
-        var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
-        var facts = [(g.ended ? 'zakończony ' : 'koniec ') + when(g.endsAt), g.channel ? '#' + g.channel : null, entriesText(g.entries), 'zwycięzców: ' + g.winnersCount,
-          !g.rewards && g.hammers ? coins(g.hammers) + ' 🔨 dla każdego' : null, !g.rewards && g.plusDays !== null ? plusText(g.plusDays) : null,
-          g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null, g.asCode ? '🎁 jako kod-prezent' : null].filter(Boolean);
-        var item = el('div', { class: 'item' }, [
-          el('div', { class: 'row' }, [el('span', { class: 'title grow', text: g.prize }), el('span', { class: 'pill ' + (g.ended ? '' : 'ok'), text: g.ended ? 'zakończony' : 'trwa' })]),
-          el('div', { class: 'body', text: facts.join(' · ') }),
-        ]);
-        if (g.rewards && g.rewards.length) {
-          item.appendChild(el('div', { class: 'body gw-gets' }, g.rewards.map(function (l) {
-            return el('div', {}, [el('b', { text: medal(l.place) + ' ' + l.label + ': ' }), document.createTextNode(l.parts.join(' · '))]);
-          })));
-        }
-        if (g.ended && g.winners.length) item.appendChild(el('div', { class: 'body' }, g.winners.map(function (w) { return winnerRow(g, w); })));
-        else if (g.ended) item.appendChild(el('div', { class: 'body small soft', text: 'Bez ważnych zgłoszeń – nikt nie wygrał.' }));
-        var buttons = el('div', { class: 'row' });
-        var coinsNote = g.rewards ? (g.paysHammers ? ' Bot wyda nagrody od razu, także młotki.' : '') : g.hammers ? ' Każdy zwycięzca dostanie ' + coins(g.hammers) + '.' : '';
-        if (!g.ended) {
-          buttons.appendChild(act('Zakończ teraz', '', function () {
-            confirmBox('Zakończyć giveaway teraz?', 'Bot od razu wylosuje zwycięzców w giveawayu „' + g.prize + '” (' + entriesText(g.entries) + ') i ogłosi wyniki na kanale.' + coinsNote, 'Zakończ').then(function (yes) {
-              if (yes) api('POST', 'giveaways/' + g.id + '/end', {}).then(draw).then(function (x) { toast(x.winners.length ? 'Giveaway zakończony – zwycięzców: ' + x.winners.length + '.' : 'Giveaway zakończony – bez ważnych zgłoszeń.'); }).catch(oops);
-            });
-          }));
-        } else {
-          // a reroll replaces every winner who has not claimed yet – so as many new people are drawn as there are of them
-          var open = g.winners.filter(function (w) { return !w.out && !w.claim; }).length;
-          var fresh = Math.max(1, open);
-          var freshText = fresh === 1 ? 'jedną nową osobę' : fresh + ' ' + (few(fresh) ? 'nowe osoby' : 'nowych osób');
-          buttons.appendChild(act('Losuj ponownie', '', function () {
-            confirmBox('Losować ponownie?', 'W giveawayu „' + g.prize + '” bot wylosuje ' + freshText + (open ? ' – na miejsce tych, którzy nie odebrali nagrody (tracą do niej prawo, nowa osoba bierze ich miejsce)' : '') + '. Kto już odebrał nagrodę, zachowuje ją.' + (g.rewards ? '' : g.hammers ? ' Każda nowa osoba też dostanie ' + coins(g.hammers) + '.' : ''), 'Losuj').then(function (yes) {
-              if (yes) api('POST', 'giveaways/' + g.id + '/reroll', { winners: fresh }).then(draw).then(function (x) { toast(x.winners.length ? 'Wylosowano: ' + x.winners.length + '.' : 'Nikogo nie udało się wylosować – nie ma już ważnych zgłoszeń.', !x.winners.length); }).catch(oops);
-            });
-          }));
-        }
-        if (r.leader === false) buttons.textContent = ''; // ending and rerolling: 👑 CEO and 🔱 Co-CEO only
-        if (g.url) buttons.appendChild(el('a', { class: 'small right', href: g.url, target: '_blank', rel: 'noopener', text: 'Karta na Discordzie' }));
-        item.appendChild(buttons);
-        list.appendChild(item);
-      });
-      if (!r.giveaways.length) list.appendChild(el('p', { class: 'empty', text: r.connected ? 'Nie było jeszcze żadnego giveawayu.' : 'Bot nie jest połączony z Discordem.' }));
       return r;
     }
-    function load() { return api('GET', 'giveaways').then(draw); }
+    /** One giveaway: what it gives, its winners and their claims, end / reroll. */
+    function giveawayItem(g) {
+      var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
+      var facts = [(g.ended ? 'zakończony ' : 'koniec ') + when(g.endsAt), g.channel ? '#' + g.channel : null, entriesText(g.entries), 'zwycięzców: ' + g.winnersCount,
+        !g.rewards && g.hammers ? coins(g.hammers) + ' 🔨 dla każdego' : null, !g.rewards && g.plusDays !== null ? plusText(g.plusDays) : null,
+        g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null, g.asCode ? '🎁 jako kod-prezent' : null].filter(Boolean);
+      var item = el('div', { class: 'item' }, [
+        el('div', { class: 'row' }, [el('span', { class: 'title grow', text: g.prize }), el('span', { class: 'pill ' + (g.ended ? '' : 'ok'), text: g.ended ? 'zakończony' : 'trwa' })]),
+        el('div', { class: 'body', text: facts.join(' · ') }),
+      ]);
+      if (g.rewards && g.rewards.length) {
+        item.appendChild(el('div', { class: 'body gw-gets' }, g.rewards.map(function (l) {
+          return el('div', {}, [el('b', { text: medal(l.place) + ' ' + l.label + ': ' }), document.createTextNode(l.parts.join(' · '))]);
+        })));
+      }
+      if (g.ended && g.winners.length) item.appendChild(el('div', { class: 'body' }, g.winners.map(function (w) { return winnerRow(g, w); })));
+      else if (g.ended) item.appendChild(el('div', { class: 'body small soft', text: 'Bez ważnych zgłoszeń – nikt nie wygrał.' }));
+      var buttons = el('div', { class: 'row' });
+      var coinsNote = g.rewards ? (g.paysHammers ? ' Bot wyda nagrody od razu, także młotki.' : '') : g.hammers ? ' Każdy zwycięzca dostanie ' + coins(g.hammers) + '.' : '';
+      if (!g.ended) {
+        buttons.appendChild(act('Zakończ teraz', '', function () {
+          confirmBox('Zakończyć giveaway teraz?', 'Bot od razu wylosuje zwycięzców w giveawayu „' + g.prize + '” (' + entriesText(g.entries) + ') i ogłosi wyniki na kanale.' + coinsNote, 'Zakończ').then(function (yes) {
+            if (yes) api('POST', 'giveaways/' + g.id + '/end', {}).then(listed).then(function (x) { toast(x.winners.length ? 'Giveaway zakończony – zwycięzców: ' + x.winners.length + '.' : 'Giveaway zakończony – bez ważnych zgłoszeń.'); }).catch(oops);
+          });
+        }));
+      } else {
+        // a reroll replaces every winner who has not claimed yet – so as many new people are drawn as there are of them
+        var open = g.winners.filter(function (w) { return !w.out && !w.claim; }).length;
+        var fresh = Math.max(1, open);
+        var freshText = fresh === 1 ? 'jedną nową osobę' : fresh + ' ' + (few(fresh) ? 'nowe osoby' : 'nowych osób');
+        buttons.appendChild(act('Losuj ponownie', '', function () {
+          confirmBox('Losować ponownie?', 'W giveawayu „' + g.prize + '” bot wylosuje ' + freshText + (open ? ' – na miejsce tych, którzy nie odebrali nagrody (tracą do niej prawo, nowa osoba bierze ich miejsce)' : '') + '. Kto już odebrał nagrodę, zachowuje ją.' + (g.rewards ? '' : g.hammers ? ' Każda nowa osoba też dostanie ' + coins(g.hammers) + '.' : ''), 'Losuj').then(function (yes) {
+            if (yes) api('POST', 'giveaways/' + g.id + '/reroll', { winners: fresh }).then(listed).then(function (x) { toast(x.winners.length ? 'Wylosowano: ' + x.winners.length + '.' : 'Nikogo nie udało się wylosować – nie ma już ważnych zgłoszeń.', !x.winners.length); }).catch(oops);
+          });
+        }));
+      }
+      if (data && data.leader === false) buttons.textContent = ''; // ending and rerolling: 👑 CEO and 🔱 Co-CEO only
+      if (g.url) buttons.appendChild(el('a', { class: 'small right', href: g.url, target: '_blank', rel: 'noopener', text: 'Karta na Discordzie' }));
+      item.appendChild(buttons);
+      return item;
+    }
+    // Every giveaway – the running ones first, then the ended ones, the newest first – a page at a time; the search
+    // looks in the prize, the channel, the winners and the Minecraft nicks their claims named.
+    var gwPager = pager({
+      box: $('gw-list'), size: 10, row: giveawayItem, placeholder: 'Szukaj po nagrodzie albo nicku…',
+      empty: function () { return data && data.connected === false ? 'Bot nie jest połączony z Discordem.' : 'Nie było jeszcze żadnego giveawayu.'; },
+      fetch: function (q, page, size) {
+        return api('GET', 'giveaways?' + pageQuery(q, page, size)).then(function (r) {
+          draw(r);
+          return { items: r.giveaways, total: r.total, page: r.page, pages: r.pages };
+        });
+      },
+    });
+    /** A start, an end or a reroll answered: the form follows it, the list loads its page again (it stays where it was). */
+    function listed(r) {
+      draw(r);
+      return gwPager.load().then(function () { return r; }, function () { return r; });
+    }
+    function load() { return gwPager.load(); }
     // the tab's loader (the contests above) brings the giveaways along
     var contestsLoader = loaders.konkursy;
     loaders.konkursy = function () { return Promise.all([contestsLoader ? contestsLoader() : null, load()]); };
@@ -2767,7 +2971,7 @@
         asCode: $('gw-as-code').checked,
       };
       var go = function () {
-        return busy(event.target, api('POST', 'giveaways', body)).then(draw).then(function (r) {
+        return busy(event.target, api('POST', 'giveaways', body)).then(listed).then(function (r) {
           toast('Giveaway „' + r.started.prize + '” wystartował – karta jest na Discordzie.');
           ['gw-prize', 'gw-hammers', 'gw-description', 'gw-invites', 'gw-search', 'gw-plus-days'].forEach(function (id) { $(id).value = ''; });
           $('gw-as-code').checked = true;
@@ -2791,7 +2995,7 @@
     if (!$('tab-sklep')) return;
     var shop = { data: null };
     var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
-    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta' };
+    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy' }; // (= MOVE_WHY in src/web/admin.js)
     // The packs of młotki are set in the Hammer+ tab (one editor – admin-offers.js); here only what is on sale now.
     function packsNow(r) {
       var box = $('shop-packs-now');
@@ -2801,18 +3005,28 @@
       });
       if (r.standardPacks) box.appendChild(el('span', { class: 'muted small', text: 'To paczki standardowe.' }));
     }
+    function ledgerRow(l, withNick) {
+      return el('tr', {}, [
+        el('td', { class: 'nowrap muted small', text: when(l.at) }),
+        withNick ? el('td', { class: 'mono', text: l.nick || '—' }) : null,
+        el('td', { class: 'nowrap ' + (l.d > 0 ? 'shop-plus' : 'shop-minus'), text: (l.d > 0 ? '+' : '−') + pl(Math.abs(l.d)) + ' 🔨' }),
+        el('td', {}, [l.text || '—', el('div', { class: 'muted small', text: WHY[l.why] || l.why })]),
+      ]);
+    }
     function ledgerRows(box, list, withNick) {
       box.textContent = '';
-      list.forEach(function (l) {
-        box.appendChild(el('tr', {}, [
-          el('td', { class: 'nowrap muted small', text: when(l.at) }),
-          withNick ? el('td', { class: 'mono', text: l.nick || '—' }) : null,
-          el('td', { class: 'nowrap ' + (l.d > 0 ? 'shop-plus' : 'shop-minus'), text: (l.d > 0 ? '+' : '−') + pl(Math.abs(l.d)) + ' 🔨' }),
-          el('td', {}, [l.text || '—', el('div', { class: 'muted small', text: WHY[l.why] || l.why })]),
-        ]));
-      });
+      list.forEach(function (l) { box.appendChild(ledgerRow(l, withNick)); });
       if (!list.length) box.appendChild(el('tr', {}, [el('td', { colspan: withNick ? '4' : '3', class: 'empty', text: 'Nic się jeszcze nie wydarzyło.' })]));
     }
+    // „Najbogatsze portfele” and „Ostatnie ruchy”: every wallet and every wallet's lines, a page at a time, by nick.
+    var walletsPager = pager({
+      box: $('shop-top'), size: 25, cols: 4, fetch: served('shop/wallets'), empty: 'Nikt nie ma jeszcze młotków.',
+      row: function (t) { return el('tr', {}, [el('td', { class: 'mono', text: t.nick || '—' }), el('td', { class: 'nowrap', text: pl(t.hammers) + ' 🔨' }), el('td', { text: String(t.things) }), el('td', { class: 'nowrap', text: pl(t.spent) + ' 🔨' })]); },
+    });
+    var movesPager = pager({
+      box: $('shop-recent'), size: 25, cols: 4, fetch: served('shop/moves'), placeholder: 'Szukaj po nicku albo rzeczy…', empty: 'Nic się jeszcze nie wydarzyło.',
+      row: function (l) { return ledgerRow(l, true); },
+    });
     function showWallet(r) {
       var box = $('shop-wallet');
       box.textContent = '';
@@ -2880,11 +3094,7 @@
         shopPlusSum();
         document.querySelectorAll('#tab-sklep form input, #tab-sklep form button, #tab-sklep form select').forEach(function (n) { n.disabled = !r.canEdit && n.id !== 'shop-things-find' && n.id !== 'shop-things-kind'; });
         shopDealFor();
-        var top = $('shop-top');
-        top.textContent = '';
-        r.top.forEach(function (t) { top.appendChild(el('tr', {}, [el('td', { class: 'mono', text: t.nick || '—' }), el('td', { class: 'nowrap', text: pl(t.hammers) + ' 🔨' }), el('td', { text: String(t.things) }), el('td', { class: 'nowrap', text: pl(t.spent) + ' 🔨' })])); });
-        if (!r.top.length) top.appendChild(el('tr', {}, [el('td', { colspan: '4', class: 'empty', text: 'Nikt nie ma jeszcze młotków.' })]));
-        ledgerRows($('shop-recent'), r.recent, true);
+        return Promise.all([walletsPager.load(), movesPager.load()]);
       });
     };
     $('shop-packs-go').addEventListener('click', function () {
@@ -2977,25 +3187,23 @@
     });
   })();
 
-  loaders.zamowienia = function () {
-    return api('GET', 'orders').then(function (r) {
-      var list = $('orders-list');
-      list.textContent = '';
-      r.orders.forEach(function (o) {
-        var st = STATUS[o.status] || [o.status, ''];
-        list.appendChild(el('tr', {}, [
-          el('td', { class: 'mono small', text: o.id }),
-          el('td', {}, o.kind === 'hammers' ? [o.plusNick || '—', el('div', { class: 'muted small', text: 'konto Minecraft · launcher' })] : [o.user.name || '—', el('div', { class: 'muted small mono', text: o.user.id })]),
-          el('td', {}, o.items.map(function (i) { return el('div', { text: (i.quantity > 1 ? i.quantity + '× ' : '') + i.name }); })),
-          el('td', { class: 'nowrap', text: money(o.amount, o.currency) }),
-          el('td', { class: 'order-status' }, [el('span', { class: 'pill ' + st[1], text: st[0] }), o.status === 'paid' ? el('div', { class: 'muted small', text: o.delivered ? 'dostarczone' : 'czeka na dostawę' }) : null, o.mails ? mailLine('buyer', o.mails.buyer) : null, o.mails ? mailLine('owner', o.mails.owner) : null]),
-          el('td', { class: 'nowrap muted small', text: when(o.paidAt || o.created) }),
-          el('td', {}, [o.ticketUrl ? el('a', { class: 'btn small', href: o.ticketUrl, target: '_blank', rel: 'noopener', text: 'Ticket' }) : null]),
-        ]));
-      });
-      if (!r.orders.length) list.appendChild(el('tr', {}, [el('td', { colspan: '7', class: 'empty', text: 'Nie ma jeszcze zamówień ze strony.' })]));
-    });
-  };
+  // Every order, a page at a time – searched by the buyer, the Minecraft nick, the order's number, the code or the e-mail.
+  var ordersPager = pager({
+    box: $('orders-list'), size: 25, cols: 7, fetch: served('orders'), placeholder: 'Szukaj po nicku, numerze albo kodzie…', empty: 'Nie ma jeszcze zamówień ze strony.',
+    row: function (o) {
+      var st = STATUS[o.status] || [o.status, ''];
+      return el('tr', {}, [
+        el('td', { class: 'mono small', text: o.id }),
+        el('td', {}, o.kind === 'hammers' || o.kind === 'offer' ? [o.plusNick || '—', el('div', { class: 'muted small', text: 'konto Minecraft · launcher' })] : [o.user.name || '—', el('div', { class: 'muted small mono', text: o.user.id })]),
+        el('td', {}, o.items.map(function (i) { return el('div', { text: (i.quantity > 1 ? i.quantity + '× ' : '') + i.name }); })),
+        el('td', { class: 'nowrap', text: money(o.amount, o.currency) }),
+        el('td', { class: 'order-status' }, [el('span', { class: 'pill ' + st[1], text: st[0] }), o.status === 'paid' ? el('div', { class: 'muted small', text: o.delivered ? 'dostarczone' : 'czeka na dostawę' }) : null, o.mails ? mailLine('buyer', o.mails.buyer) : null, o.mails ? mailLine('owner', o.mails.owner) : null]),
+        el('td', { class: 'nowrap muted small', text: when(o.paidAt || o.created) }),
+        el('td', {}, [o.ticketUrl ? el('a', { class: 'btn small', href: o.ticketUrl, target: '_blank', rel: 'noopener', text: 'Ticket' }) : null]),
+      ]);
+    },
+  });
+  loaders.zamowienia = function () { return ordersPager.load(); };
 
   // ── Ogłoszenia: a card on #📢 ogłoszenia, with a preview that looks like Discord ──
   var ann = { info: null, limits: { title: 120, text: 3500, label: 80, url: 500 }, imageTimer: null, brand: $('ann-bot').textContent };
@@ -3200,34 +3408,36 @@
   }
   $('ann-clear').addEventListener('click', function () { annReset(true); $('ann-title').focus(); });
 
-  function annHistory(list) {
-    var box = $('ann-history');
-    box.textContent = '';
-    list.slice(0, 20).forEach(function (a) {
-      var kind = annKind(a.kind);
-      var dot = el('i', { class: 'ann-dot' });
-      dot.style.setProperty('--c', kind ? kind.color : '#ffa94d');
-      // Two lines: the kind and the title – then who, when, and what can be done with it.
-      box.appendChild(el('div', { class: 'item ann-item' + (a.deletedAt ? ' ann-gone' : '') }, [
-        el('div', { class: 'row' }, [
-          el('span', { class: 'pill ann-pill' }, [dot, kind ? kind.label : a.kind]),
-          a.ping === 'everyone' ? el('span', { class: 'pill warn', text: '@everyone' }) : a.ping === 'role' ? el('span', { class: 'pill', text: 'ping roli' }) : null,
-          a.deletedAt ? el('span', { class: 'pill bad', text: 'usunięte' }) : null,
-          el('span', { class: 'title grow', text: a.title }),
-        ]),
-        el('div', { class: 'row' }, [
-          el('span', { class: 'muted small grow', text: 'Autor: ' + ((a.by && a.by.name) || (a.by && a.by.id) || '—') + ' · ' + when(a.at) + (a.deletedAt ? ' · usunięte z Discorda ' + when(a.deletedAt) + (a.deletedBy && a.deletedBy.name ? ' (' + a.deletedBy.name + ')' : '') : '') }),
-          a.deletedAt ? null : el('a', { class: 'btn small', href: a.url, target: '_blank', rel: 'noopener', text: 'Zobacz na Discordzie' }),
-          a.deletedAt ? null : el('button', { class: 'btn small danger', type: 'button', text: 'Usuń z Discorda', onclick: function () {
-            confirmBox('Usunąć ogłoszenie z Discorda?', '„' + a.title + '” zniknie z kanału ogłoszeń. Tego nie da się cofnąć (u serwerów, które obserwują kanał, kopia może zostać).').then(function (yes) {
-              if (yes) api('DELETE', 'announcements/' + encodeURIComponent(a.id)).then(function (r) { toast(r.gone ? 'Tej wiadomości już nie było na Discordzie.' : 'Usunięto z Discorda.'); return loaders.ogloszenia(); }).catch(oops);
-            });
-          } }),
-        ]),
-      ]));
-    });
-    if (!list.length) box.appendChild(el('p', { class: 'empty', text: 'Nie wysłano jeszcze żadnego ogłoszenia z panelu.' }));
+  /** One announcement the panel sent: its kind, title, author, the link to it, „Usuń z Discorda”. */
+  function annItem(a) {
+    var kind = annKind(a.kind);
+    var dot = el('i', { class: 'ann-dot' });
+    dot.style.setProperty('--c', kind ? kind.color : '#ffa94d');
+    // Two lines: the kind and the title – then who, when, and what can be done with it.
+    return el('div', { class: 'item ann-item' + (a.deletedAt ? ' ann-gone' : '') }, [
+      el('div', { class: 'row' }, [
+        el('span', { class: 'pill ann-pill' }, [dot, kind ? kind.label : a.kind]),
+        a.ping === 'everyone' ? el('span', { class: 'pill warn', text: '@everyone' }) : a.ping === 'role' ? el('span', { class: 'pill', text: 'ping roli' }) : null,
+        a.deletedAt ? el('span', { class: 'pill bad', text: 'usunięte' }) : null,
+        el('span', { class: 'title grow', text: a.title }),
+      ]),
+      el('div', { class: 'row' }, [
+        el('span', { class: 'muted small grow', text: 'Autor: ' + ((a.by && a.by.name) || (a.by && a.by.id) || '—') + ' · ' + when(a.at) + (a.deletedAt ? ' · usunięte z Discorda ' + when(a.deletedAt) + (a.deletedBy && a.deletedBy.name ? ' (' + a.deletedBy.name + ')' : '') : '') }),
+        a.deletedAt ? null : el('a', { class: 'btn small', href: a.url, target: '_blank', rel: 'noopener', text: 'Zobacz na Discordzie' }),
+        a.deletedAt ? null : el('button', { class: 'btn small danger', type: 'button', text: 'Usuń z Discorda', onclick: function () {
+          confirmBox('Usunąć ogłoszenie z Discorda?', '„' + a.title + '” zniknie z kanału ogłoszeń. Tego nie da się cofnąć (u serwerów, które obserwują kanał, kopia może zostać).').then(function (yes) {
+            if (yes) api('DELETE', 'announcements/' + encodeURIComponent(a.id)).then(function (r) { toast(r.gone ? 'Tej wiadomości już nie było na Discordzie.' : 'Usunięto z Discorda.'); return loaders.ogloszenia(); }).catch(oops);
+          });
+        } }),
+      ]),
+    ]);
   }
+  // (the bot keeps the newest 20 – one page, searched by title or author)
+  var annPager = pager({
+    box: $('ann-history'), size: 20, row: annItem, placeholder: 'Szukaj po tytule albo autorze…', empty: 'Nie wysłano jeszcze żadnego ogłoszenia z panelu.',
+    text: function (a) { var kind = annKind(a.kind); return [a.title, kind && kind.label, a.by && a.by.name, a.deletedBy && a.deletedBy.name]; },
+  });
+  function annHistory(list) { annPager.set(list); }
 
   loaders.ogloszenia = function () {
     return api('GET', 'announcements').then(function (r) {
@@ -3428,6 +3638,12 @@
     ].forEach(function (part) { if (part) card.appendChild(part); });
     return card;
   }
+  // (the bot keeps the newest 300 – a page of 20, searched by the sender's name, e-mail, Discord, topic or words)
+  var msgPager = pager({
+    box: $('msg-list'), size: 20, placeholder: 'Szukaj po nicku, e-mailu albo treści…', empty: 'Nie ma jeszcze żadnej wiadomości. Gdy ktoś napisze przez formularz „Kontakt” na stronie, pojawi się tutaj.',
+    row: function (m) { return messageItem(m, msg.last); },
+    text: function (m) { return [m.name, m.email, m.topicLabel, m.text, m.user && [m.user.name, m.user.username, m.user.id]]; },
+  });
   loaders.wiadomosci = function () {
     return api('GET', 'messages').then(function (r) {
       msg.total = r.messages.length;
@@ -3435,10 +3651,8 @@
       Object.keys(msg.drafts).forEach(function (id) { if (!r.messages.some(function (m) { return m.id === id; })) delete msg.drafts[id]; });
       setUnread(r.unread);
       mailStatus(r);
-      var list = $('msg-list');
-      list.textContent = '';
-      r.messages.forEach(function (m) { list.appendChild(messageItem(m, r)); });
-      if (!r.messages.length) list.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze żadnej wiadomości. Gdy ktoś napisze przez formularz „Kontakt” na stronie, pojawi się tutaj.' }));
+      msg.last = r;
+      msgPager.set(r.messages);
       $('msg-summary').textContent = r.messages.length ? r.messages.length + (r.messages.length === 1 ? ' wiadomość' : ' wiadomości') + ' · nieprzeczytane: ' + r.unread + ' · w panelu zostaje ostatnich ' + r.max : '';
       $('msg-read-all').hidden = !r.unread;
     });
@@ -3522,6 +3736,8 @@
     show: function (tab) { show(tab); },
     current: function () { return current; },
     on: function (tab, fn) { (extraLoaders[tab] = extraLoaders[tab] || []).push(fn); },
+    /** A list in pages with its search (see pager above), and a route the server pages as its fetch. */
+    pager: pager, served: served,
     /** A file as the request's body (a picture): PUT /api/admin/<route> → the JSON answer. */
     upload: function (route, blob, type) {
       return fetch('/api/admin/' + route, { method: 'PUT', credentials: 'same-origin', headers: { accept: 'application/json', 'content-type': type, 'x-hs-tab': TAB, 'x-hs-from': 'panel' }, body: blob }).then(function (res) {

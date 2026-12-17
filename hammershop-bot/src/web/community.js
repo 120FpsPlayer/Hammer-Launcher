@@ -354,12 +354,12 @@ function publicRanking(gpu = '') {
 }
 
 /** The admin panel: results by nickname or card, and taking one out. */
-function adminRanking(q = '') {
+function adminRanking(q = '', limit = 200) {
   const wanted = line(q, 60).toLowerCase();
   return Object.entries(rankingAll())
     .filter(([, e]) => !wanted || e.name.toLowerCase().includes(wanted) || e.gpuKey.includes(wanted))
     .sort((a, b) => b[1].avg - a[1].avg)
-    .slice(0, 200)
+    .slice(0, limit)
     .map(([id, e]) => ({ id, ...publicEntry(e), mc: e.mc, blocked: blocked(e.mc) }));
 }
 function removeRanking(id) {
@@ -558,11 +558,11 @@ function removePicture(id) {
   return true;
 }
 /** The panel's list: { pictures (one state, newest first), counts }. */
-function adminGallery(state = 'pending') {
+function adminGallery(state = 'pending', limit = 200) {
   const list = galleryAll();
   const counts = { pending: 0, approved: 0, rejected: 0 };
   for (const p of list) counts[p.state] = (counts[p.state] ?? 0) + 1;
-  return { counts, pictures: list.filter((p) => p.state === state).slice(0, 200).map((p) => ({ ...p, blocked: blocked(p.mc) })) };
+  return { counts, pictures: list.filter((p) => p.state === state).slice(0, limit).map((p) => ({ ...p, blocked: blocked(p.mc) })) };
 }
 
 // ───────────── Blocked accounts ─────────────

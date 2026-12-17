@@ -801,6 +801,9 @@ function unlocked(mc, now = Date.now()) {
 }
 
 /** An item as the panel lists it. */
+/** One person who has an item on a code, as the panel lists them („Kto ma” – GET /api/admin/codes/items/<id>/owners). */
+const ownerRow = (o, now = Date.now()) => ({ mc: o.mc, nick: o.nick, n: o.n, at: o.at, until: o.until ?? null, holds: holds(o, now) });
+
 function itemRow(item, now = Date.now()) {
   const holding = item.owners.filter((o) => holds(o, now));
   const state = !item.active ? 'off' : item.expiresAt && now > item.expiresAt ? 'expired' : item.maxPeople != null && item.owners.length >= item.maxPeople ? 'gone' : 'on';
@@ -810,7 +813,7 @@ function itemRow(item, now = Date.now()) {
     og: item.og, maxPeople: item.maxPeople, plusOnly: item.plusOnly, price: item.price ?? null, bought: item.owners.filter((o) => o.shop).length, nicks: item.nicks ?? [], expiresAt: item.expiresAt, days: item.days, active: item.active, state,
     picture: keyOf(item) ? `/api/launcher/items/${keyOf(item)}.png` : null, size: item.picture ? `${item.picture.width}×${item.picture.height}` : null,
     owners: item.owners.length, holding: holding.length,
-    recent: item.owners.slice(-30).reverse().map((o) => ({ mc: o.mc, nick: o.nick, n: o.n, at: o.at, until: o.until ?? null, holds: holds(o, now) })),
+    recent: item.owners.slice(-30).reverse().map((o) => ownerRow(o, now)),
     createdAt: item.createdAt, createdBy: item.createdBy,
   };
 }
@@ -821,5 +824,5 @@ module.exports = {
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,
   items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, take, unavailable, addSource, ownedBy, MAX_PRICE,
-  capeUntil, cosmeticUntil, emoteUntil, pictureFile, isItemCape, itemCapeExists, currentCape, itemOfCape, publicItem, unlocked, itemRow, keyOf, capeId,
+  capeUntil, cosmeticUntil, emoteUntil, pictureFile, isItemCape, itemCapeExists, currentCape, itemOfCape, publicItem, unlocked, itemRow, ownerRow, keyOf, capeId,
 };

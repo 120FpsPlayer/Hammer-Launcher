@@ -841,9 +841,10 @@ const needGuild = () => {
 const panelPlus = {
   lookup: (nick) => require('./hammerplus').lookup(nick),
   grant: ({ nick, days, by }) => require('./hammerplus').grant(needGuild().id, { nick, days, by }),
-  recent: () => {
+  /** The newest issued codes (limit: Infinity – every one kept, for the panel's pages and search). */
+  recent: (limit = 50) => {
     const guild = guildOf();
-    return guild ? require('./hammerplus').recent(guild.id, 50).map((r) => ({ id: r.id, nick: r.nick, exp: r.exp, by: r.by ?? null, at: r.at, source: r.source ?? null })) : [];
+    return guild ? require('./hammerplus').recent(guild.id, limit).map((r) => ({ id: r.id, nick: r.nick, exp: r.exp, by: r.by ?? null, at: r.at, source: r.source ?? null })) : [];
   },
   inspect: (code) => {
     const r = require('./hammerplus').inspect(needGuild().id, code);
@@ -1105,15 +1106,23 @@ const panelDiscord = {
  * The HTTP side (src/web/admin.js) has checked who asks and cleaned the fields; channels and roles come as ids or names.
  */
 const panelGiveaways = {
-  info: async () => {
+  /**
+   * wanted: { q, page, limit } – the panel's list a page at a time (giveaways.overviewPage: every ended giveaway can be
+   * found); then `giveaways` is that page and items / total / page / pages come along. Left out (Hammer AI): the running
+   * ones and the newest 12 ended, as always.
+   */
+  info: async (wanted = null) => {
     const guild = guildOf();
-    if (!guild) return { connected: false, giveaways: [], channels: [], roles: [], canHammers: false, maxHammers: 0, standard: null };
+    const nothing = wanted ? { items: [], total: 0, page: 1, pages: 1, limit: wanted.limit, q: wanted.q } : {};
+    if (!guild) return { connected: false, giveaways: [], channels: [], roles: [], canHammers: false, maxHammers: 0, standard: null, ...nothing };
     const giveaways = require('./giveaways');
     const pingsdm = require('./pingsdm');
     const standard = db.channelId(guild.id, 'giveaways');
+    const listed = wanted ? await giveaways.overviewPage(guild, wanted) : null;
     return {
       connected: true,
-      giveaways: await giveaways.overview(guild),
+      giveaways: listed ? listed.items : await giveaways.overview(guild),
+      ...listed,
       channels: pingsdm.channels(guild),
       roles: [...guild.roles.cache.values()].filter((r) => r.id !== guild.id && !r.managed && !/^━/.test(r.name)).sort((a, b) => (b.position ?? 0) - (a.position ?? 0)).map((r) => ({ id: r.id, name: r.name })),
       standard: standard && guild.channels.cache.has(standard) ? standard : null,

@@ -136,4 +136,15 @@ function since(rev, { owner = false, limit = 50 } = {}) {
   return { rev: now, items, reset };
 }
 
-module.exports = { record, since, areaOf, lookOf, AREAS, LOOKS };
+const SOURCE_NAMES = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
+/**
+ * The journal a page at a time – the Pulpit's „Dziennik zmian” with its search: { rev, reset: false, items, total,
+ * page, pages, limit, q } (src/web/paging.js). q looks in the line, its kind, who made it and where from.
+ */
+function page(asked, { owner = false } = {}) {
+  const visible = store.activityList().filter((i) => owner || !OWNER_ONLY.has(i.area));
+  const out = require('./paging').pageOf(visible.map(view), asked, { text: (v) => [v.text.replace(/\*\*/g, ''), v.label, v.by?.name, SOURCE_NAMES[v.source]] });
+  return { rev: store.activityRev(), reset: false, ...out };
+}
+
+module.exports = { record, since, page, areaOf, lookOf, AREAS, LOOKS };

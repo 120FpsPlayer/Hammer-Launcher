@@ -618,7 +618,6 @@
         <div class="card">
           <h2>Ranking FPS</h2>
           <p class="muted small">Najlepszy wynik gracza na każdej karcie graficznej. Usuń wynik, który wygląda na oszustwo.</p>
-          <label>Szukaj (nick albo karta)<input type="search" id="ranking-q" maxlength="60" placeholder="np. rtx 3060"></label>
           <div class="list" id="ranking-list"></div>
         </div>
         <div class="card">
@@ -710,7 +709,7 @@
         </form>
         <div class="card stack">
           <div class="row"><h2>Giveawaye</h2><button class="btn small right" type="button" id="gw-refresh">Odśwież</button></div>
-          <p class="muted small">Trwające i ostatnio zakończone – ile osób się zgłosiło, kto wygrał i kto już odebrał nagrodę.</p>
+          <p class="muted small">Trwające na górze, potem zakończone od najnowszych – ile osób się zgłosiło, kto wygrał i kto już odebrał nagrodę.</p>
           <div class="list" id="gw-list"></div>
         </div>
       </div>
@@ -774,7 +773,7 @@
     <!--/launcher-->
 
     <section class="tab" id="tab-zamowienia" role="tabpanel" hidden>
-      <div class="card"><h2>Zamówienia ze strony</h2><p class="muted small">Ostatnie 100 płatności przez Stripe. Zamówienia z Discorda prowadzisz jak dotąd – w ticketach.</p><div class="table-wrap"><table><thead><tr><th>Numer</th><th>Kto</th><th>Co</th><th>Kwota</th><th>Status</th><th>Kiedy</th><th></th></tr></thead><tbody id="orders-list"></tbody></table></div></div>
+      <div class="card"><h2>Zamówienia ze strony</h2><p class="muted small">Wszystkie płatności przez Stripe, od najnowszych – wyszukasz je po nicku, numerze albo kodzie. Zamówienia z Discorda prowadzisz jak dotąd – w ticketach.</p><div class="table-wrap"><table><thead><tr><th>Numer</th><th>Kto</th><th>Co</th><th>Kwota</th><th>Status</th><th>Kiedy</th><th></th></tr></thead><tbody id="orders-list"></tbody></table></div></div>
     </section>
 
     <!-- Wiadomości: what came through the website's contact form, and the e-mail it also goes to -->

@@ -605,11 +605,27 @@ function walletRow(mc) {
 }
 
 /** „Sklep” as the panel shows it: the packs, the switches, the numbers, the richest wallets and the newest moves. */
+/** Every wallet as the panel's „Najbogatsze portfele” lists it – the most młotki first (its pages: GET shop/wallets). */
+function walletRows() {
+  return Object.entries(data().wallets ?? {})
+    .map(([mc, w]) => ({ mc, nick: w.nick, hammers: w.balance, things: Object.keys(w.owned ?? {}).length, spent: w.spent ?? 0 }))
+    .sort((a, b) => b.hammers - a.hammers);
+}
+/**
+ * Every wallet's lines together, the newest first – the panel's „Ostatnie ruchy” (its pages: GET shop/moves). Each
+ * wallet keeps its newest LEDGER lines (walletOf), so this is never more than LEDGER × the wallets.
+ */
+function moveRows() {
+  return Object.entries(data().wallets ?? {})
+    .flatMap(([mc, w]) => (w.ledger ?? []).map((l) => ({ ...l, mc, nick: w.nick })))
+    .sort((a, b) => b.at - a.at);
+}
+
 function adminJson(currency = 'pln', now = Date.now()) {
   const all = Object.entries(data().wallets ?? {});
   const sum = (pick) => all.reduce((s, [, w]) => s + (pick(w) || 0), 0);
-  const recent = all.flatMap(([mc, w]) => (w.ledger ?? []).map((l) => ({ ...l, mc, nick: w.nick }))).sort((a, b) => b.at - a.at).slice(0, 40);
-  const top = all.map(([mc, w]) => ({ mc, nick: w.nick, hammers: w.balance, things: Object.keys(w.owned ?? {}).length, spent: w.spent ?? 0 })).sort((a, b) => b.hammers - a.hammers).slice(0, 10);
+  const recent = moveRows().slice(0, 40);
+  const top = walletRows().slice(0, 10);
   return {
     packs: packsJson(currency), standardPacks: !Array.isArray(data().packs), maxPacks: MAX_PACKS,
     ...settingsJson(now),
@@ -622,5 +638,5 @@ function adminJson(currency = 'pln', now = Date.now()) {
 module.exports = {
   HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, DAILY, DEAL, MAX_PACKS, MAX_PRIZE,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, virtualId, labelOf,
+  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, walletRows, moveRows, virtualId, labelOf,
 };
