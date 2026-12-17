@@ -315,6 +315,61 @@ ui('Optymalizacja: the summary names the instance that was optimised, also when 
   });
 });
 
+ui('Optymalizacja: the game drew on the weak card – the steps to give Java the fast one, also from the note above the game', async () => {
+  const weakCard = () => {
+    const info = window.hs.optimizer.info;
+    window.hs.optimizer.info = async (id) => ({ ...(await info(id)), gameGpu: { name: 'Intel UHD Graphics 620', kind: 'integrated', strong: 'NVIDIA GeForce RTX 3060 Laptop GPU', wrong: true, java: 'C:\\hl\\runtime\\java-21\\bin\\javaw.exe', at: 1 } });
+    window.hs.app.gpuSettings = async () => (window.__gpuSettings = (window.__gpuSettings ?? 0) + 1);
+  };
+  for (const lang of ['pl', 'en']) {
+    await withLauncher({ patch: weakCard, lang }, async ({ page, nav, until }) => {
+      await nav(lang === 'en' ? 'Optimization' : 'Optymalizacja');
+      const help = page.locator('.gpu-help');
+      await help.waitFor();
+      const text = await help.innerText();
+      if (lang === 'pl') {
+        assert.match(text, /Gra działa na słabszej karcie graficznej/);
+        assert.match(text, /Ostatnio: Intel UHD Graphics 620 – a komputer ma też NVIDIA GeForce RTX 3060 Laptop GPU\./);
+        assert.match(text, /Wysoka wydajność/);
+        await help.locator('button', { hasText: 'Ustawienia grafiki Windows' }).click();
+        assert.equal(await until(() => window.__gpuSettings), 1, 'Windows’ own graphics page');
+        assert.equal(await help.locator('button', { hasText: 'Kopiuj ścieżkę Javy' }).count(), 1);
+      } else {
+        assert.match(text, /The game runs on the weaker graphics card/);
+        assert.match(text, /Last time: Intel UHD Graphics 620 – but the computer also has NVIDIA GeForce RTX 3060 Laptop GPU\./);
+        assert.doesNotMatch(text, /[ąćęłńóśźż]|Ostatnio|Kliknij|karta/i, 'no Polish left');
+      }
+      // Nothing wider than its card.
+      assert.equal(await page.evaluate(() => { const b = document.querySelector('.gpu-help'); return b.scrollWidth <= b.clientWidth + 1; }), true);
+    });
+  }
+  // From the note above the game: another page → straight to Optymalizacja, the steps on the screen.
+  await withLauncher({ patch: weakCard }, async ({ page, nav, until }) => {
+    await nav('Skórka');
+    await page.evaluate(() => window.__emit('gpu:help', { instanceId: 'hammershop' }));
+    await page.locator('.gpu-help').waitFor();
+    assert.equal(await until(() => { const r = document.querySelector('.gpu-help').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), true, 'scrolled into view');
+    // In front of the launcher the window says it itself, with a way to the steps.
+    await nav('Graj');
+    await page.evaluate(() => window.__emit('game:gpu', { instanceId: 'hammershop', name: 'Intel UHD Graphics 620', strong: 'NVIDIA GeForce RTX 3060 Laptop GPU', wrong: true }));
+    const toast = page.locator('.toast', { hasText: 'słabszej karcie graficznej' });
+    await toast.waitFor();
+    await toast.locator('button', { hasText: 'Jak naprawić' }).click();
+    await page.locator('.gpu-help').waitFor();
+    // The fast card: only a quiet line which card it was.
+  });
+  const fastCard = () => {
+    const info = window.hs.optimizer.info;
+    window.hs.optimizer.info = async (id) => ({ ...(await info(id)), gameGpu: { name: 'NVIDIA GeForce RTX 3060 Laptop GPU', kind: 'highend', strong: 'NVIDIA GeForce RTX 3060 Laptop GPU', wrong: false, java: null, at: 1 } });
+  };
+  await withLauncher({ patch: fastCard }, async ({ page, nav }) => {
+    await nav('Optymalizacja');
+    await page.locator('.gpu-seen').waitFor();
+    assert.equal(await page.locator('.gpu-seen').innerText(), 'Ostatnio gra rysowała na: NVIDIA GeForce RTX 3060 Laptop GPU');
+    assert.equal(await page.locator('.gpu-help').count(), 0);
+  });
+});
+
 ui('Optymalizacja without any instance: after „Nowa instancja” the page is there for it', async () => {
   const patch = () => {
     window.hs.instances.list = async () => window.__made ?? [];

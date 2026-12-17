@@ -17,6 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readJson, writeJson } = require('./store');
 const { compareVersions } = require('./hammerclient');
+const { judge: judgeGpu } = require('./gamegpu');
 
 const MIN_CLIENT = '2.2.0'; // the first Hammer Client that measures
 const LENGTHS = [10, 20, 30]; // what the interface offers, in seconds
@@ -153,6 +154,8 @@ function cleanRun(raw) {
     memoryMb: count(raw.memoryMb, 1_048_576),
     client: short(raw.client, 32),
     graphics: cleanGraphics(raw.graphics),
+    // the graphics card the game drew on (Sodium names it in the log) – only when it is known
+    ...(short(raw.gpu, 60) ? { gpu: short(raw.gpu, 60) } : {}),
   };
 }
 
@@ -226,10 +229,20 @@ function advice(run, ctx = {}) {
   if (!run.optimization?.length) out.push({ kind: 'tip', text: 'Ten test był bez modów wydajnościowych. „Zoptymalizuj wszystko” doda Sodium, Lithium i resztę zestawu – zwykle to największa różnica.', action: { type: 'optimize' } });
   if (g && ctx.graphics && !same) out.push({ kind: 'info', text: 'Od tego testu zmieniły się ustawienia grafiki – uruchom go jeszcze raz, żeby zobaczyć, co dały.' });
 
+  // The test ran on the weak card of a computer that has a fast one – nothing else costs as many frames.
+  const card = run.gpu && ctx.gpus?.length ? judgeGpu(run.gpu, ctx.gpus) : null;
+  if (card?.wrong) out.push({ kind: 'tip', text: `Test szedł na zintegrowanej karcie (${card.name}), a komputer ma też ${card.strong}. Ustaw Javie „Wysoka wydajność” – jak, pokazuje Optymalizacja → System → „Wydajna karta graficzna”. To zwykle kilka razy więcej FPS.` });
+
+  // VSync while the game does not keep up with the screen: a frame that misses the screen waits for the next one, so
+  // on 60 Hz the game drops straight to 30 FPS, then to 20.
+  const vsyncDrop = Boolean(g?.vsync && hz && run.avg < hz * 0.85);
   if (capped) out.push({ kind: 'info', text: `Wynik trzyma się limitu ${g.maxFps} FPS z ustawień grafiki – karta mogłaby więcej. Żeby zobaczyć pełne możliwości, zrób test z grafiką „Maks. FPS” (bez limitu).` });
   else if (synced) out.push({ kind: 'info', text: `VSync trzyma wynik na poziomie odświeżania monitora (${hz} Hz) – tak ma być.` });
+  else if (vsyncDrop) out.push({ kind: 'tip', text: `VSync jest włączony, a gra nie nadąża za ekranem (${hz} Hz) – wtedy FPS spada skokami, do ${Math.round(hz / 2)} i ${Math.round(hz / 3)}. Grafika „Zrównoważony” jest bez VSync i zwykle daje tu dużo więcej.`, action: { type: 'preset', preset: 'balanced' } });
 
-  if (run.avg < 30) {
+  if (vsyncDrop) {
+    // the tip above says what helps first
+  } else if (run.avg < 30) {
     if (same && g.renderDistance > 6) out.push({ kind: 'tip', text: `Średnio ${fpsText(run.avg)} FPS – gra będzie się wyraźnie przycinać. Grafika „Słaby komputer” (render 6 chunków, najlżejsze efekty) da jej oddech.`, action: { type: 'preset', preset: 'low' } });
     else out.push({ kind: 'tip', text: `Średnio ${fpsText(run.avg)} FPS. Zamknij programy w tle, a laptop podłącz do zasilania – na baterii karta graficzna zwalnia.` });
   } else if (run.avg < 60 && same && g.renderDistance > 8) {

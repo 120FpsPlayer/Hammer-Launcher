@@ -200,11 +200,16 @@ function presetOfOptions(values) {
   return null;
 }
 
-/** Windows: run Java on the high-performance GPU (the same switch as Settings → System → Display → Graphics). */
+/**
+ * Windows: run Java on the high-performance GPU (the same switch as Settings → System → Display → Graphics). Windows
+ * finds the entry by the program's full path written its own way – backslashes, no "." or ".." – so an own Java typed
+ * as C:/Java/bin/javaw.exe is written as C:\Java\bin\javaw.exe.
+ */
 function setGpuPreference(javaPath, { platform = process.platform, run = execFile } = {}) {
   if (platform !== 'win32' || !javaPath) return Promise.resolve(false);
+  const exe = path.win32.normalize(String(javaPath));
   return new Promise((resolve) => {
-    run('reg', ['add', 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences', '/v', javaPath, '/t', 'REG_SZ', '/d', 'GpuPreference=2;', '/f'], { windowsHide: true }, (err) => resolve(!err));
+    run('reg', ['add', 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences', '/v', exe, '/t', 'REG_SZ', '/d', 'GpuPreference=2;', '/f'], { windowsHide: true }, (err) => resolve(!err));
   });
 }
 
@@ -344,6 +349,15 @@ function classifyGpu(names) {
   return [names].flat().map(one).sort((a, b) => rank.indexOf(b) - rank.indexOf(a))[0] ?? 'unknown';
 }
 
+/**
+ * Two graphics cards, a weak one built into the processor and a fast one (most gaming laptops): Windows decides
+ * which one a program gets, and Java may still end up on the weak one.
+ */
+function hybridGpu(names) {
+  const kinds = new Set([names].flat().filter(Boolean).map((n) => classifyGpu(n)));
+  return kinds.has('integrated') && (kinds.has('dedicated') || kinds.has('highend'));
+}
+
 /** One sentence on the frame limit a preset sets on this monitor. */
 function frameLimitText(preset, refreshHz) {
   const shown = refreshRate(refreshHz);
@@ -382,8 +396,15 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
     optionsPreset = 'fps';
     optionsWhy = gpuClass === 'integrated' ? 'Masz zintegrowaną kartę graficzną – szybka grafika i krótszy zasięg widzenia dadzą dużo więcej FPS.' : ram <= 8.5 ? `Przy ${ramText} pamięci lepiej postawić na płynność niż na efekty.` : 'Przy 4 wątkach procesora lepiej postawić na płynność niż na efekty.';
   } else if (gpuClass === 'highend' && ram >= 15 && cpuCores >= 8) {
-    optionsPreset = 'quality';
-    optionsWhy = 'Mocna karta graficzna, dużo pamięci i rdzeni – możesz grać z pełnymi efektami i dalekim widokiem.';
+    // „Jakość” has VSync: on a laptop's 60 Hz screen one late frame drops the game straight to 30 FPS, then to 20 –
+    // and a laptop with two cards may run the game on the weak one. „Zrównoważony” has no VSync.
+    if (hybridGpu(gpu)) {
+      optionsPreset = 'balanced';
+      optionsWhy = 'Mocna karta graficzna w laptopie z dwiema kartami – „Zrównoważony” jest ładny i bez VSync, więc FPS nie spadnie skokami do 30, gdy gra na chwilę nie nadąży za ekranem.';
+    } else {
+      optionsPreset = 'quality';
+      optionsWhy = 'Mocna karta graficzna, dużo pamięci i rdzeni – możesz grać z pełnymi efektami i dalekim widokiem.';
+    }
   }
 
   // The Turbo mods spread chunk work over many cores – on a weak processor they would only get in the way.
@@ -417,4 +438,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, presetValues, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };
+module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, presetValues, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };

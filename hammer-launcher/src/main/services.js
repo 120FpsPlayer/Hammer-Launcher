@@ -70,6 +70,7 @@ const { createPowerPlan } = require('./powerplan');
 const gameOptions = require('./gameoptions');
 const { createImporter } = require('./importer');
 const { rememberServer } = require('./shortcuts');
+const gameGpu = require('./gamegpu');
 
 /**
  * `trash(path)` moves a file or folder to the system trash (Electron's shell.trashItem in main.js). Without it –
@@ -457,6 +458,30 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   };
 
   games.on('log', (e) => emit('game:log', e));
+  // Which graphics card the game draws on (gamegpu.js): Sodium names it once the game's window is up. A weak card
+  // while the computer has a fast one is the usual reason for 20–30 FPS on a laptop: the window says so (main.js puts
+  // a note above the game), Optymalizacja shows how to fix it and the FPS test remembers the card it measured.
+  const gpuSeen = new Set(); // instances whose card was already seen in this run
+  const javaUsed = new Map(); // instance id → the Java its game was started with (the file Windows' switch is for)
+  games.on('state', (e) => {
+    if (e.state === 'starting') gpuSeen.delete(e.instanceId);
+  });
+  games.on('log', (e) => {
+    if (e.more || gpuSeen.has(e.instanceId)) return;
+    const renderer = gameGpu.rendererOf(e.line);
+    if (!renderer) return;
+    gpuSeen.add(e.instanceId);
+    try {
+      const sys = systemInfo(gpuInfo(), display());
+      const verdict = gameGpu.judge(renderer, sys.gpus.length ? sys.gpus : sys.gpu);
+      if (instances.get(e.instanceId)) instances.patchInternal(e.instanceId, { gameGpu: { renderer, at: now(), java: javaUsed.get(e.instanceId) ?? null } });
+      const bench = benchRuns.get(e.instanceId);
+      if (bench) bench.snapshot.gpu = verdict.name;
+      emit('game:gpu', { instanceId: e.instanceId, ...verdict });
+    } catch {
+      // only a hint – the game runs on whatever card it got
+    }
+  });
   games.on('state', (e) => emit('game:state', e));
   games.on('state', () => selfUpdate.refresh()); // „Uruchom ponownie i zaktualizuj” is off while a game runs
   // Friends see „w grze” / „w launcherze” at once, not a minute later.
@@ -884,6 +909,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // The FPS test is measured by the mod – without it the game would start and never close by itself.
       if (benchmark && !clientActive) throw new Error('Nie udało się przygotować Hammer Client w tej instancji, a to on mierzy FPS. Spróbuj ponownie.');
       if (s.gpuPreference) await setGpuPreference(prepared.javaPath);
+      javaUsed.set(instance.id, prepared.javaPath);
       progress.stage('launch');
       const modCount = countMods(instance.dir);
       let options = buildLaunchOptions({ paths, instance, settings: s, account, versionId: prepared.versionId, javaPath: prepared.javaPath, javaMajor: prepared.javaMajor, totalMem: os.totalmem(), modCount, config, join: join ? true : undefined, server: joinAddress, world: openWorld });
@@ -1003,6 +1029,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       return fpsTest.advice(run, {
         graphics: readGraphics(instance.dir),
         refreshHz: sys.refreshHz,
+        gpus: sys.gpus.length ? sys.gpus : [sys.gpu].filter(Boolean),
         memoryMb: rec.memoryMb,
         memoryAuto: instance.memoryMb == null && s.memoryMb == null,
         turbo: rec.turbo,
@@ -1102,8 +1129,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const modCount = countMods(instance.dir);
     const memoryMb = memoryFor({ instance, settings: s, totalMem: sys.totalMem, modCount });
     const flags = (preset) => jvmArgs({ preset, javaMajor: java.major, memoryMb, modCount });
+    // The card the game drew on last time (gamegpu.js) – judged against the computer as it is now.
+    const seen = instance.gameGpu?.renderer ? { ...gameGpu.judge(instance.gameGpu.renderer, sys.gpus.length ? sys.gpus : sys.gpu), at: instance.gameGpu.at ?? null, java: instance.gameGpu.java ?? null } : null;
     return {
       system: sys,
+      gameGpu: seen,
       modCount,
       recommendation: recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, modCount),
       presets: Object.fromEntries(Object.entries(OPTION_PRESETS).map(([k, v]) => [k, v.label])),

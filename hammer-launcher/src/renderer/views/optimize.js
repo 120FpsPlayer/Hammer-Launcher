@@ -169,8 +169,7 @@
     }
 
     async function load() {
-      bench.load();
-      shaderCard.load();
+      const above = Promise.allSettled([bench.load(), shaderCard.load()]);
       try {
         info = await api.optimizer.info(inst().id);
       } catch (err) {
@@ -193,6 +192,22 @@
       drawGfx();
       drawSys();
       drawMods();
+      // Opened from the note „Gra działa na słabszej karcie”: straight to the steps.
+      if (HS.optimizeFocus === 'gpu') {
+        HS.optimizeFocus = null;
+        const steps = sysCard.querySelector('.gpu-help') ?? sysCard.querySelector('[data-tour="gpu"]');
+        steps?.scrollIntoView({ block: 'center' });
+        // The FPS test and shader cards above it fill in a moment later and push it down: once they are
+        // there, centre it again – unless the player has already scrolled or clicked somewhere.
+        let moved = false;
+        const own = () => (moved = true);
+        const kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+        kinds.forEach((k) => addEventListener(k, own, { once: true, passive: true }));
+        above.then(() => requestAnimationFrame(() => {
+          kinds.forEach((k) => removeEventListener(k, own));
+          if (!moved && steps?.isConnected) steps.scrollIntoView({ block: 'center' });
+        }));
+      }
     }
     const sysTile = (ic, value, sub) => h('div.card', icon(ic), h('div', { style: { minWidth: 0 } }, h('b.ellipsis', { title: value }, value), h('small.ellipsis', { style: { display: 'block' }, title: sub }, sub)));
 
@@ -349,6 +364,7 @@
             }),
           ),
           win ? setRow('Wydajna karta graficzna', 'Na laptopach wymusza kartę dedykowaną (NVIDIA/AMD) zamiast zintegrowanej.', HS.toggle(s.gpuPreference, (v) => state.setSettings({ gpuPreference: v })), 'gpu') : null,
+          gpuHelp(),
           win
             ? setRow(
                 'Plan zasilania na czas gry',
@@ -360,6 +376,36 @@
           setRow('Tryb laptopa', 'Na baterii gra dostaje lżejszą grafikę, na zasilaczu wracają Twoje ustawienia – także w otwartej grze. Wyłączony: launcher niczego nie zmienia.', HS.toggle(s.laptopMode !== false, (v) => state.setSettings({ laptopMode: v })), 'laptop'),
           s.laptopMode !== false ? h('div.set-row.laptop-level', { 'data-tour': 'laptop-level' }, h('div.txt', h('b', 'Moc trybu laptopa'), h('small', (LAPTOP.find((l) => l.value === s.laptopLevel) ?? LAPTOP[0]).text)), h('div.ctl', HS.seg(LAPTOP, s.laptopLevel ?? 'light', (v) => state.setSettings({ laptopLevel: v })))) : null,
           setRow('Po uruchomieniu gry', 'Ukryty launcher nie zabiera pamięci ani procesora.', HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s.afterLaunch, (v) => state.setSettings({ afterLaunch: v })), 'after'),
+        ),
+      );
+    }
+    /**
+     * The card the game drew on last time (Sodium names it in the game's log): a weak one built into the processor
+     * while the computer has a fast one is the usual reason for 20–30 FPS on a laptop – here is how to fix it.
+     */
+    function gpuHelp() {
+      const g = info?.gameGpu;
+      if (!g?.name) return null;
+      if (!g.wrong) return h('div.gpu-seen', icon('check-circle'), h('span.ellipsis', `Ostatnio gra rysowała na: ${g.name}`));
+      const win = state.info?.platform === 'win32';
+      const copyJava = () => navigator.clipboard?.writeText(g.java).then(() => HS.toast('ok', 'Skopiowano ścieżkę Javy.'), () => HS.toast('err', 'Nie udało się skopiować.'));
+      return h(
+        'div.gpu-help',
+        h('div.gpu-help-head', h('span.gpu-help-icon', icon('warning')), h('div', h('b', 'Gra działa na słabszej karcie graficznej'), h('small', `Ostatnio: ${g.name} – a komputer ma też ${g.strong}.`))),
+        h('p', 'To najczęstszy powód 20–30 FPS na laptopie: Windows dał Javie kartę wbudowaną w procesor. Launcher prosi o szybszą przy każdym starcie, ale ustawienie w panelu karty graficznej może z nim wygrać.'),
+        win
+          ? h(
+              'ol',
+              h('li', 'Kliknij „Ustawienia grafiki Windows” i dodaj aplikację: Przeglądaj → wklej skopiowaną ścieżkę Javy.'),
+              h('li', 'Przy dodanej Javie wybierz „Wysoka wydajność” i zapisz.'),
+              h('li', 'Masz Panel sterowania NVIDIA? Zarządzaj ustawieniami 3D → Ustawienia programu → dodaj ten sam plik → „Wysokowydajny procesor NVIDIA”.'),
+              h('li', 'Uruchom grę jeszcze raz – launcher sam sprawdzi, na jakiej karcie rysuje.'),
+            )
+          : h('p', 'Ustaw w systemie szybszą kartę dla Javy i uruchom grę jeszcze raz – launcher sam sprawdzi, na jakiej karcie rysuje.'),
+        h(
+          'div.gpu-help-btns',
+          win ? h('button.btn.primary', { onclick: () => attempt(() => api.app.gpuSettings()) }, icon('monitor'), 'Ustawienia grafiki Windows') : null,
+          g.java ? h('button.btn', { onclick: copyJava }, icon('copy'), 'Kopiuj ścieżkę Javy') : null,
         ),
       );
     }

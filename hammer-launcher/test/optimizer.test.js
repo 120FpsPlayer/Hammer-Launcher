@@ -237,7 +237,12 @@ test('recommendation: a preset for every kind of computer, each choice explained
   assert.equal(rec({ totalMem: 16 * GB, cpuCores: 8 }).optionsPreset, 'balanced', 'an unknown card is not assumed to be strong');
   assert.equal(rec({ totalMem: 16 * GB, cpuCores: 6, gpu: 'NVIDIA GeForce GTX 1650' }).optionsPreset, 'balanced');
   assert.equal(rec({ totalMem: 16 * GB, cpuCores: 12, gpu: 'NVIDIA GeForce RTX 4070' }).optionsPreset, 'quality');
-  assert.equal(rec({ totalMem: 16 * GB, cpuCores: 12, gpu: ['Intel(R) UHD Graphics', 'NVIDIA GeForce RTX 4070'] }).optionsPreset, 'quality');
+  // A laptop with two cards: no „Jakość” – its VSync drops a 60 Hz screen straight to 30 FPS when a frame is late,
+  // and Windows may still give the game the weak card. „Zrównoważony” has no VSync.
+  const hybrid = rec({ totalMem: 16 * GB, cpuCores: 12, gpu: ['Intel(R) UHD Graphics', 'NVIDIA GeForce RTX 4070'] });
+  assert.equal(hybrid.optionsPreset, 'balanced');
+  assert.match(hybrid.reasons.find((r) => r.key === 'options').text, /laptopie z dwiema kartami.*bez VSync/);
+  assert.equal(rec({ totalMem: 16 * GB, cpuCores: 12, gpu: ['AMD Radeon(TM) Graphics', 'NVIDIA GeForce RTX 3050 Laptop GPU'] }).optionsPreset, 'balanced');
   assert.equal(rec({ totalMem: 16 * GB, cpuCores: 12, gpu: 'NVIDIA GeForce RTX 4070' }).gpuClass, 'highend');
   // Turbo: only a hint, and only for strong processors with mods.
   assert.equal(rec({ totalMem: 16 * GB, cpuCores: 12 }).turbo, true);

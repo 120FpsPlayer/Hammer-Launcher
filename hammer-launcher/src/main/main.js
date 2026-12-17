@@ -226,6 +226,31 @@ if (!app.requestSingleInstanceLock()) {
     }
   }
 
+  /* ── „Gra działa na słabszej karcie” (gamegpu.js): the game draws on the card built into the processor although the
+     computer has a fast one – the usual reason for 20–30 FPS on a laptop. A note above the game, once per instance
+     while the launcher runs; a click opens Optymalizacja, where the steps are. ── */
+  const gpuNoted = new Set();
+  let pendingGpu = null; // { instanceId } – the note was clicked before the window was there
+  function gpuNote(payload) {
+    if (!payload?.wrong || !payload.instanceId || gpuNoted.has(payload.instanceId)) return;
+    gpuNoted.add(payload.instanceId);
+    if (win && !win.isDestroyed() && win.isFocused()) return; // the window says it itself (game:gpu)
+    const title = T('Gra działa na słabszej karcie graficznej');
+    const body = T('Minecraft nie korzysta z szybszej karty Twojego komputera – stąd mało FPS. Kliknij, a pokażę, jak to naprawić.');
+    const open = () => openGpuHelp(payload.instanceId);
+    if (overlayNotes.show({ title, body, sound: services?.settings.get().soundMuted !== true, onClick: open })) return;
+    try {
+      if (tray && process.platform === 'win32') balloon({ title, content: body }, open);
+    } catch {
+      // no note on this system – Optymalizacja still shows it
+    }
+  }
+  function openGpuHelp(instanceId) {
+    showWindow();
+    if (windowReady && win && !win.isDestroyed()) send('gpu:help', { instanceId });
+    else pendingGpu = { instanceId };
+  }
+
   /* ── things the window does once it is up: a shortcut's game, Znajomi from a friend's note ── */
   let windowReady = false; // the window has asked for what waits (launch:pending) and takes the rest as events
   let pendingShortcut = shortcutFromArgs(process.argv); // „Skrót na pulpicie” / the Jump List: the game to start
@@ -520,6 +545,7 @@ if (!app.requestSingleInstanceLock()) {
         if (channel === 'update:notify') updateNotify(payload);
         if (channel === 'look:festive') setFestive(payload);
         if (channel === 'friends:update') friendWatch(payload);
+        if (channel === 'game:gpu') gpuNote(payload);
         if (channel === 'instances:changed' || (channel === 'game:state' && payload?.state === 'running')) refreshJumpList();
       },
       // „Tryb laptopa”: a game started on battery gets lighter graphics for that session.
@@ -662,6 +688,11 @@ if (!app.requestSingleInstanceLock()) {
       background: { tray: TRAY_OS, startWithSystem: loginItems() },
     }));
     handle('app:open-external', (url) => openExternal(url));
+    // Windows' own page „Ustawienia grafiki” (System → Ekran → Grafika), where a program gets the fast graphics card.
+    handle('app:gpu-settings', () => {
+      if (process.platform !== 'win32') throw new Error('To ustawienie jest tylko w Windows.');
+      return shell.openExternal('ms-settings:display-advancedgraphics');
+    });
     handle('app:open-folder', (instanceId, sub) => {
       const base = instanceId ? inst(instanceId).dir : s().paths.root; // (a known instance – never a path made of the id)
       const dir = sub ? path.join(base, safeName(sub)) : base;
@@ -999,9 +1030,10 @@ if (!app.requestSingleInstanceLock()) {
     // Skróty: the desktop shortcut of an instance (Windows), and what the window starts with (a shortcut, a friend's note).
     handle('shortcuts:desktop', (id) => desktopShortcut(inst(id)));
     handle('launch:pending', () => {
-      const out = { shortcut: pendingShortcut, friends: pendingFriends };
+      const out = { shortcut: pendingShortcut, friends: pendingFriends, gpu: pendingGpu };
       pendingShortcut = null;
       pendingFriends = null;
+      pendingGpu = null;
       windowReady = true;
       return out;
     });

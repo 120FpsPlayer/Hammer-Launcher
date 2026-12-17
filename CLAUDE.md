@@ -291,6 +291,23 @@ AI panel („Jarvis”) begins with nothing else.
     previous one kept in `powerplan.json`). Checked live through the launcher's own optimizer and FPS test on 26.4,
     1.21.11 and 1.21.1 (every mod loads, the game starts and closes cleanly – software rendering, so no FPS numbers
     from it). The power plan and the battery events ran only against fakes: **not run on Windows**.
+  - **Low FPS on a laptop** (17 December, a player: 20–30 FPS in Hammer Launcher, 300–500 in the official launcher and
+    other clients, laptop mode off did not help): two causes the launcher itself can make. (1) „Zoptymalizuj wszystko”
+    picked „Jakość” (VSync on) for a strong card – with VSync on a 60 Hz laptop screen the FPS falls in steps to 30 and
+    20 as soon as the game misses a frame; a weak PC got „Maks. FPS” (no VSync), which is why it worked there. Now a
+    computer with an integrated **and** a dedicated card (`optimizer.hybridGpu`) gets „Zrównoważony” (no VSync).
+    (2) The game draws on the integrated card (Optimus: the NVIDIA panel or Windows can override the launcher's
+    `GpuPreference=2;`, now written with a backslash path – `path.win32.normalize`). The launcher reads the real card
+    from Sodium's „OpenGL Renderer: …” log line (`src/main/gamegpu.js` `rendererOf` / `judge`; kept on the instance as
+    `gameGpu`, once per start, never from chat) and when it is the weak one: a note above the game
+    (`main.js` `gpuNote`, once per instance per run, only while the launcher is not in front), a toast „Jak naprawić”,
+    and in Optymalizacja → System a plate with four steps (Windows graphics settings → Java → „Wysoka wydajność”, the
+    NVIDIA panel) and the buttons „Ustawienia grafiki Windows” (`app:gpu-settings` →
+    `ms-settings:display-advancedgraphics`) and „Kopiuj ścieżkę Javy”; the right card → a quiet line which card it
+    was. The FPS test records the card and advises: a weak card first, else a VSync drop (avg under 85 % of the
+    screen's Hz → „Zrównoważony”). Tests `gamegpu.test.js`, the renderer's „the game drew on the weak card”.
+    **Not run on Windows or on a real laptop** – only fake logs and the preview. Hammer Client's „Mniej FPS w tle”
+    (30 FPS when the window is not active) was looked at too and left as it is (no proof it misfires).
   - **Premium look** (`styles.css`, `js/core.js`): a lit sign with the page's icon beside every page title
     (`HS.pageMark`), cards / tiles / rows with a lit edge and depth and **a warm light that follows the mouse**
     (`--mx` / `--my`, registered with `@property` so a card inside a card is not lit), a sheen across the main button

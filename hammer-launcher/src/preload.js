@@ -48,7 +48,7 @@ const api = {
   },
   // The language the page starts in; load() answers the same after the setting changed (Ustawienia → Język).
   i18n: { lang: language.lang, dict: language.dict, load: () => call('i18n:load') },
-  app: { info: () => call('app:info'), openExternal: (url) => call('app:open-external', url), openFolder: (id, sub) => call('app:open-folder', id, sub) },
+  app: { info: () => call('app:info'), openExternal: (url) => call('app:open-external', url), openFolder: (id, sub) => call('app:open-folder', id, sub), gpuSettings: () => call('app:gpu-settings') },
   window: { minimize: () => call('window:minimize'), maximize: () => call('window:maximize'), close: () => call('window:close') },
   settings: { get: () => call('settings:get'), set: (patch) => call('settings:set', patch) },
   system: { info: () => call('system:info') },

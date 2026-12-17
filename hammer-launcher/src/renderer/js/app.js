@@ -470,6 +470,7 @@
       .then((p) => {
         if (p?.shortcut) playShortcut(p.shortcut);
         else if (p?.friends) openFriends(p.friends);
+        else if (p?.gpu) openGpuHelp(p.gpu);
       })
       .catch(() => {});
     HS.tourUi.auto(); // Samouczek: once for a player who has not seen it, when no dialog is open (views/tour.js)
@@ -493,6 +494,19 @@
     else go('friends');
   }
   api.on('friends:open', openFriends);
+
+  /* ── „Gra działa na słabszej karcie”: Optymalizacja shows how to give Java the fast card (views/optimize.js) ── */
+  async function openGpuHelp({ instanceId } = {}) {
+    if (instanceId && state.instance?.id !== instanceId && state.instances.some((i) => i.id === instanceId)) await state.selectInstance(instanceId).catch(() => {});
+    HS.optimizeFocus = 'gpu';
+    go('optimize');
+  }
+  api.on('gpu:help', openGpuHelp);
+  // In front of the launcher: a toast (behind it main.js puts a note above the game).
+  api.on('game:gpu', (g) => {
+    if (!g?.wrong || !document.hasFocus()) return;
+    toast('warning', 'Gra działa na słabszej karcie graficznej – stąd mało FPS.', 12000, { label: 'Jak naprawić', onClick: () => openGpuHelp(g) });
+  });
   api.on('friends:started', (note) => {
     if (!note?.title) return;
     toast('info', note.title, 9000, note.join ? { label: 'Dołącz', onClick: () => HS.friendsUi.joinByMc(note.join) } : { label: 'Zobacz', onClick: () => go('friends') });

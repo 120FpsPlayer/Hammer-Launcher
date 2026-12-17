@@ -2116,3 +2116,20 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 :root.fx-hold .fx-embers i,:root.fx-hold .fx-aurora,:root.fx-hold .fx-ring i,:root.fx-hold .fx-beat,:root.fx-hold .shop-deal-day i:after,:root.fx-hold .shop-pack.best .shop-pack-coins,:root.fx-hold .shop-pack.best .shop-pack-coins:after{animation-play-state:paused}
 :root.fx-hold .fx-beat:after,:root.fx-hold .fx-sheen:after,:root.fx-hold .shop-pack.best .shop-pack-price:after,:root.fx-hold .sm-plan.forever .shop-pack-price:after,:root.fx-hold .sb-slide .offer-price.big .offer-amount:after{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.fx-embers{display:none}.fx-aurora,.fx-ring i,.fx-beat,.shop-deal-day i:after,.shop-pack.best .shop-pack-coins,.shop-pack.best .shop-pack-coins:after{animation:none}.fx-beat:after,.fx-sheen:after,.shop-pack.best .shop-pack-price:after,.sm-plan.forever .shop-pack-price:after,.sb-slide .offer-price.big .offer-amount:after{animation:none;opacity:0}.shop-deal-day i{transition:none}}
+
+/* „Gra działa na słabszej karcie” (Optymalizacja → System): the card the game drew on last time, and how to give Java
+   the fast one – a warm warning plate with a lit icon tile, like the rest of the launcher */
+.gpu-seen{display:flex;align-items:center;gap:8px;min-width:0;margin:0 0 12px;padding:8px 12px;border-radius:10px;font-size:12.5px;color:var(--muted);background:rgba(var(--glow),.06);border:1px solid rgba(var(--glow),.16)}
+.gpu-seen svg.i{width:14px;height:14px;flex:none;color:var(--ok)}
+.gpu-help{position:relative;margin:0 0 14px;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,200,87,.42);background:linear-gradient(135deg,rgba(255,200,87,.17),rgba(255,200,87,.05) 55%,rgba(255,140,60,.09));box-shadow:inset 0 1px 0 rgba(255,236,190,.12),0 12px 32px -20px rgba(255,170,60,.6)}
+.gpu-help-head{display:flex;align-items:center;gap:12px;margin-bottom:9px;min-width:0}
+.gpu-help-head>div{min-width:0}
+.gpu-help-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:11px;background:radial-gradient(circle at 50% 35%,rgba(255,214,120,.5),rgba(255,170,60,.12));box-shadow:0 0 20px rgba(255,190,80,.38),inset 0 1px 0 rgba(255,240,200,.3)}
+.gpu-help-icon svg.i{width:18px;height:18px;color:var(--warn)}
+.gpu-help-head b{display:block;font-size:14px}
+.gpu-help-head small{display:block;margin-top:2px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.gpu-help p{margin:0 0 8px;font-size:12.5px;line-height:1.5}
+.gpu-help ol{margin:0 0 12px;padding-left:20px;font-size:12.5px;line-height:1.55}
+.gpu-help li+li{margin-top:3px}
+.gpu-help li::marker{color:var(--warn);font-weight:700}
+.gpu-help-btns{display:flex;flex-wrap:wrap;gap:8px}
