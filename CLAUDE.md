@@ -354,6 +354,25 @@ AI panel („Jarvis”) begins with nothing else.
     sometimes lists no dependency a mod's own `fabric.mod.json` needs (MoreCulling 1.20.1 → Cloth Config), so
     `content.install` reads the jar and brings known libraries itself (`content.js` `LIBRARIES`); a mod whose library
     cannot be had is not left behind.
+  - **Hammer Client on 1.16.5 – 1.19.4** (17 December, the same request): targets 1.16.5, 1.17.1, 1.18.2, 1.19.2 (also
+    1.19.1), 1.19.3, 1.19.4 – 22 jars; the client now runs on 1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 and every version
+    from 1.20. Every jar needs **Java 17**: the launcher raises an old game's Java when Hammer Client is on
+    (`hammerclient.javaNeed`, `java.componentFor`, kept as `instance.runtime` – 1.16.5 runs on `java-runtime-gamma`;
+    `cleanup` keeps that runtime). Rules for old targets: `common/` compiles against **Gson 2.8.0** (what 1.16.5 / 1.17.1
+    bring) – parse with `core/Json.parse`, never `JsonParser.parseReader/parseString`; Fabric API before 1.18 has the
+    mod id `fabric`, not `fabric-api` (`fabricApiId` in targets.json); the badge font's `space` provider exists only from
+    1.19 (the jar task drops it, `badge()` adds the space itself); before 1.17 `InputConstants` has no key numbers
+    (renames → `OldKeys`), the GL pipeline has no shaders (`GfxImpl`, `OldTypes` with no fog and smooth shading),
+    `Matrix4f` cannot be loaded (`MatrixAccessor`), tooltips have no pictures (`OldTooltipMixin` draws the shulker / map
+    preview in its own box) and SLF4J writes nowhere (`core/Log` falls back to Log4j). Memory Leak Fix 1.17–1.19 crashed
+    those games at start: the optimizer skips it there and disables a jar already in the folder (`skip`,
+    `disableCrashing`). Seen live through the real launcher on 1.16.5, 1.17.1, 1.18.2 and 1.19.x: menu, world, HUD,
+    title, scoreboard, chat, the Świat panel, Hammer skies, the cape in F5, the pause panel (1.16.5 also the shulker
+    preview). Live-test hints: stop the Gradle daemon before starting a game (both at once get OOM-killed here);
+    `xdotool key Shift_R` arrives as Left Shift on LWJGL 3.2.2 under Xvfb – send the raw keycode 62. **Not done**:
+    1.14.4 / 1.15.2 (no PoseStack in the GUI, other text API, no `WorldRenderEvents`, 1.14 without RenderType for
+    entities – a lot of work for very few players) and 1.8.9 / 1.12.2 (Legacy Fabric: other mappings, LWJGL 2 – a platform
+    layer of its own; needs `maven.legacyfabric.net` and `meta.legacyfabric.net` in the environment's network).
   - **Premium look** (`styles.css`, `js/core.js`): a lit sign with the page's icon beside every page title
     (`HS.pageMark`), cards / tiles / rows with a lit edge and depth and **a warm light that follows the mouse**
     (`--mx` / `--my`, registered with `@property` so a card inside a card is not lit), a sheen across the main button
