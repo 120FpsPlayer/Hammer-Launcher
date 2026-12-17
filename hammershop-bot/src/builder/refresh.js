@@ -8,6 +8,8 @@ const { CATEGORIES } = require('./layout');
 const { postsFor } = require('./content');
 const { sendItem, cardHash, describeError } = require('./executor');
 const { slash } = require('../lib/commandsPl');
+const { safeRename } = require('../lib/utils');
+const style = require('./style');
 
 /**
  * /build only:panels – updates every banner, card and panel /build posted IN PLACE, so nothing
@@ -20,8 +22,11 @@ const { slash } = require('../lib/commandsPl');
  */
 
 const TEXT_TYPES = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
-/** Cards something else keeps up to date (#📶 status: src/features/statusalarm.js moves and edits it) – never here. */
-const LIVE_POSTS = new Set(['status']);
+/**
+ * Cards something else keeps up to date – never here: #📶 status (src/features/statusalarm.js moves and edits it) and
+ * #🔥 oferty-dnia (src/features/offersboard.js posts it anew every day and edits it when the shop changes).
+ */
+const LIVE_POSTS = new Set(['status', 'offers']);
 
 /** Deletes the tracked /build messages of a channel (only those – nothing a person wrote). → how many were deleted. */
 async function removePosts(channel, tracked) {
@@ -116,7 +121,7 @@ async function refreshContent(guild) {
   for (const cat of CATEGORIES) {
     for (const ch of cat.channels) {
       if (!ch.post) {
-        // A channel that no longer gets cards (e.g. #serwery – chat only now): the cards /build posted there go away.
+        // A channel that no longer gets cards (e.g. #czat): the cards /build posted there go away.
         if (posts[ch.key]?.length) res.removed += await removePosts(guild.channels.cache.get(build.channels?.[ch.key] ?? ''), posts[ch.key]);
         delete posts[ch.key];
         continue;
@@ -135,6 +140,7 @@ async function refreshContent(guild) {
   // Panels sent with /panel in other channels get the new look too.
   await panels.refresh(guild).catch(() => null);
   res.topics = await syncTopics(guild, res);
+  res.names = await syncNames(guild, res);
   return res;
 }
 
@@ -159,11 +165,11 @@ function upToDate(items, entries) {
 /**
  * Redraws, in place, the /build cards of every channel whose content changed since they were posted – the texts of a
  * bot update, a new emoji or server icon. Channels whose cards are unchanged are not touched; a channel whose cards the
- * bot never tracked (a server built before that) is left to /build only:panels. Channel topics follow (syncTopics).
- * → { channels, edited, sent, removed, topics, errors }
+ * bot never tracked (a server built before that) is left to /build only:panels. Channel topics and names follow
+ * (syncTopics, syncNames). → { channels, edited, sent, removed, topics, names, errors }
  */
 async function refreshChanged(guild) {
-  const res = { channels: 0, edited: 0, sent: 0, removed: 0, topics: 0, errors: [] };
+  const res = { channels: 0, edited: 0, sent: 0, removed: 0, topics: 0, names: 0, errors: [] };
   const build = db.build(guild.id);
   if (!build) return res;
   for (const cat of CATEGORIES) {
@@ -185,6 +191,7 @@ async function refreshChanged(guild) {
     }
   }
   res.topics = await syncTopics(guild, res);
+  res.names = await syncNames(guild, res);
   return res;
 }
 
@@ -211,4 +218,33 @@ async function syncTopics(guild, res = { errors: [] }) {
   return changed;
 }
 
-module.exports = { refreshContent, refreshChanged, syncPosts, syncTopics, upToDate };
+/**
+ * A channel the layout renamed since the server was built (⭐ hammer-plus → ⭐ hammer-plus-i-młotki): it gets the new
+ * name – but only while it still has one of the names the bot gave it before (layout `nameWas`, in the server's name
+ * style, as /zbuduj would have written it), so a name someone gave it by hand stays. Discord allows two renames per
+ * channel in ten minutes: a channel that hit the limit is renamed at the next start. → how many were renamed.
+ */
+async function syncNames(guild, res = { errors: [] }) {
+  const build = db.build(guild.id);
+  let changed = 0;
+  for (const cat of CATEGORIES) {
+    for (const ch of cat.channels) {
+      if (!ch.nameWas?.length) continue;
+      const channel = guild.channels.cache.get(build?.channels?.[ch.key] ?? '');
+      if (!channel || !TEXT_TYPES.includes(channel.type)) continue;
+      const wanted = style.channelName(ch.name);
+      if (style.sameChannelName(channel.name, style.textChannelName(wanted))) continue;
+      if (!ch.nameWas.some((old) => style.sameChannelName(channel.name, style.textChannelName(style.channelName(old))))) continue;
+      try {
+        const done = await safeRename(channel, wanted);
+        if (done.ok) changed += 1;
+        else res.errors.push(`Nazwa #${channel.name}: Discord pozwala zmienić nazwę kanału dwa razy na 10 minut – spróbuję przy następnym starcie.`);
+      } catch (err) {
+        res.errors.push(`Nazwa #${channel.name}: ${describeError(err)}`);
+      }
+    }
+  }
+  return changed;
+}
+
+module.exports = { refreshContent, refreshChanged, syncPosts, syncTopics, syncNames, upToDate };

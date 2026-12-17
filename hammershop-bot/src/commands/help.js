@@ -27,7 +27,8 @@ function launcherHelp(interaction, cmd) {
         `${cmd('ticket info', 'ticket close')} – w Twoim tickecie`,
         '🔔 **Wezwij pomoc** – przycisk w Twoim tickecie, gdy czekasz już dłuższą chwilę',
         `🐛 Błąd w launcherze? Jak go zgłosić: ${channel('bugs', 'zgłoś-błąd')} · 💡 pomysły: ${channel('suggestions', 'propozycje')}`,
-        `⭐ Hammer+ i młotki 🔨 – co dają i jak je zdobyć: ${channel('plus', 'hammer-plus')}`,
+        `⭐ Hammer+ i młotki 🔨 – co dają i jak je zdobyć: ${channel('plus', 'hammer-plus-i-młotki')}`,
+        `🔥 Okazja dnia, oferty i paczki młotków – co dziś jest taniej: ${channel('offers', 'oferty-dnia')}`,
       ]
         .filter(Boolean)
         .join('\n'),

@@ -85,7 +85,7 @@ test('no launcher-server Discord text names a launcher or Hammer Client version'
 test('„Zaproś znajomego” reads the same everywhere: +1 dzień Hammer+, and with Hammer+ na zawsze +20 młotków instead', () => {
   const prompt = require('../src/features/ai/prompt');
   for (const [where, text] of [
-    ['#hammer-plus', channelText('plus')],
+    ['#hammer-plus-i-młotki', channelText('plus')],
     ['#faq', channelText('faq')],
     ['/launcher', textOf(require('../src/features/launcherinfo').card(guild))],
     ['asystent', prompt.SYSTEM_PROMPT],
@@ -111,16 +111,16 @@ test('the cards follow the bot\'s texts by themselves: only changed cards are ed
   assert.ok(res.channels > 10, `${res.channels} channels`);
   assert.equal(res.sent, 0, 'nothing sent anew');
   assert.equal(res.removed, 0, 'nothing removed');
-  assert.ok(res.edited >= cards - 1, `${res.edited} edits for ${cards} cards`); // #📶 status is kept up to date by statusalarm
+  assert.ok(res.edited >= cards - 2, `${res.edited} edits for ${cards} cards`); // #📶 status and #🔥 oferty-dnia keep their own cards
   for (const [key, ids] of Object.entries(before)) assert.deepEqual(channel(key)?.messageList.map((m) => m.id) ?? [], ids, `#${key}: the same messages`);
-  assert.ok(channel('plus').messageList.every((m, i) => (m.edits ?? 0) > editsBefore[i] || m.files?.length), '#hammer-plus: its cards edited in place');
-  const { status, ...redrawn } = db.build(guild.id).posts;
+  assert.ok(channel('plus').messageList.every((m, i) => (m.edits ?? 0) > editsBefore[i] || m.files?.length), '#hammer-plus-i-młotki: its cards edited in place');
+  const { status, offers, ...redrawn } = db.build(guild.id).posts;
   assert.ok(Object.values(redrawn).flat().filter((p) => p.type === 'card').every((p) => p.hash), 'every card has its fingerprint again');
   const again = await refresh.refreshChanged(guild);
   assert.deepEqual([again.channels, again.edited, again.sent], [0, 0, 0]);
 });
 
-test('a card the bot did not post before (the new „Sklep i młotki” on #hammer-plus) is sent at the end of its channel', async () => {
+test('a card the bot did not post before (the new „Sklep i młotki” on #hammer-plus-i-młotki) is sent at the end of its channel', async () => {
   const build = db.build(guild.id);
   const plus = build.posts.plus;
   const last = plus.at(-1);

@@ -33,7 +33,7 @@ function welcome(x) {
 }
 
 /**
- * „Zaproś znajomego” in one sentence – the same reward wherever Discord names it (#hammer-plus, the FAQ, #pobierz):
+ * „Zaproś znajomego” in one sentence – the same reward wherever Discord names it (#hammer-plus-i-młotki, the FAQ, #pobierz):
  * a day of Hammer+ per friend, or młotki for a player whose Hammer+ is forever (src/features/referrals.js).
  */
 const REFERRAL =
@@ -69,7 +69,8 @@ function information(x, build) {
         `> ${x.ch('rules')} – zasady serwera i launchera\n> ${x.ch('announcements')} – oficjalne ogłoszenia\n> ${x.ch('roles')} – role i powiadomienia (wybierzesz je też na priv, zaraz po weryfikacji)\n` +
         `### ${x.E('rocket')} Launcher\n` +
         `> ${x.ch('launcher')} – pobierz launcher i poznaj Hammer Client\n> ${x.ch('updates')} – nowe wersje i lista zmian\n> ${x.ch('news')} – aktualności, które widać też w launcherze\n` +
-        `> ${x.ch('plus')} – Hammer+, Sklep i młotki 🔨: co dają i jak je zdobyć\n> ${x.ch('faq')} – szybkie odpowiedzi\n` +
+        `> ${x.ch('plus')} – Hammer+, Sklep i młotki 🔨: co dają i jak je zdobyć\n` +
+        `> ${x.ch('offers')} – co dziś jest w Sklepie: okazja dnia, nowe oferty, paczki młotków i przeceny\n> ${x.ch('faq')} – szybkie odpowiedzi\n` +
         (x.url('status') ? `> ${x.ch('status')} – czy logowanie i pobieranie teraz działają\n` : '') +
         `### ${x.E('cart')} HammerShop\n> ${x.ch('hammershop')} – HammerShop, nasz współtwórca\n` +
         (x.url('partnerships') ? `### ${x.E('group')} Partnerstwa\n> ${x.ch('partnerships')} – nasi partnerzy i jak zostać jednym z nich\n` : '') +
@@ -77,7 +78,7 @@ function information(x, build) {
         `### ${x.E('ticket')} Pomoc\n` +
         `> ${x.ch('tickets')} – otwórz ticket (zrzuty ekranu i linki wyślesz w nim bez problemu)\n> ${x.ch('bugs')} – jak zgłosić błąd\n> ${x.ch('suggestions')} – Twoje pomysły na nowe funkcje\n` +
         `### ${x.E('chat')} Społeczność\n` +
-        `> ${x.ch('chat')} · ${x.ch('servers')} · ${x.ch('giveaways')} · ${x.ch('leaderboard')}`,
+        `> ${x.ch('chat')} · ${x.ch('giveaways')} · ${x.ch('leaderboard')}`,
     ),
   );
 
@@ -170,8 +171,9 @@ function news(x) {
 }
 
 /**
- * #hammer-plus: Hammer+ and the launcher's Sklep with młotki – two cards. What Hammer+ includes and where it is bought
- * follow the launcher's Sklep („Hammer+ i młotki”); nothing here names a price, the Sklep shows those.
+ * #hammer-plus-i-młotki: Hammer+ and the launcher's Sklep with młotki – two cards. What Hammer+ includes and where it is
+ * bought follow the launcher's Sklep („Hammer+ i młotki”); nothing here names a price – the Sklep and the live card on
+ * #🔥 oferty-dnia (src/features/offersboard.js) show those.
  */
 function plus(x) {
   const c = container(COLORS.brand);
@@ -229,7 +231,7 @@ function shop(x) {
         `### ${x.E('mlotek')} Skąd wziąć młotki\n` +
         `> ${x.E('card')} **Paczki młotków** – w **Sklepie → „Hammer+ i młotki”**, płatność online przez Stripe; cenę widzisz przed zapłatą\n` +
         `> ${x.E('star')} **Z Hammer+** – 10 młotków codziennie za darmo, a wszystko w Sklepie 50% taniej\n` +
-        `> ${x.E('clock')} **Okazja dnia** – co dzień jedna rzecz jest tańsza\n` +
+        `> ${x.E('clock')} **Okazja dnia** – co dzień jedna rzecz jest tańsza; którą, widać na ${x.ch('offers')}\n` +
         `> ${x.E('target')} **Kod twórcy albo promocyjny** – wpisz go przy zakupie paczki: zapłacisz mniej, a młotków dostaniesz tyle samo\n` +
         `> ${x.E('gift')} **Giveawaye** na ${x.ch('giveaways')} – młotki, Hammer+ i rzeczy ze Sklepu\n` +
         '-# Młotki i zakupy są przypisane do konta Minecraft – masz je na każdym komputerze. Młotków nie da się wymienić na pieniądze ani przenieść na inne konto.',
@@ -621,6 +623,8 @@ function postsFor(key, x, build) {
       return [{ banner: 'faq' }, ...faq(x)];
     case 'status':
       return [status(x)];
+    case 'offers':
+      return [require('../features/offersboard').boardItem(x.guild)];
     case 'bugs':
       return [{ banner: 'bugs' }, bugs(x)];
     case 'suggestions':

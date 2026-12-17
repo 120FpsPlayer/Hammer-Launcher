@@ -83,8 +83,14 @@ const CATEGORIES = [
       news('updates', '🚀 aktualizacje', { topic: 'Nowe wersje launchera i Hammer Client z listą zmian.', topicWas: ['Nowe wersje launchera i lista zmian.'], post: 'updates' }),
       news('news', '📰 aktualności', { topic: 'Wiadomości, które widać też na ekranie głównym launchera.', post: 'news' }),
       // (#🗺️ plany is gone – the owner did not need it; src/features/roadmap.js deletes the old channel once.)
-      // Hammer+ and the launcher's Sklep with młotki – two cards (content.launcher.js plus / shop).
-      text('plus', '⭐ hammer-plus', { profile: 'readonly', topic: 'Hammer+, Sklep i młotki 🔨 – co dają i jak je zdobyć.', topicWas: ['Hammer+ – co daje i jak go zdobyć.'], post: 'plus' }),
+      // Hammer+ and the launcher's Sklep with młotki – two cards (content.launcher.js plus / shop). nameWas: the names the
+      // bot gave it before – a channel that still has one gets the new name by itself (refresh.syncNames, a minute after
+      // a start); a name someone gave it by hand stays.
+      text('plus', '⭐ hammer-plus-i-młotki', { profile: 'readonly', topic: 'Hammer+, Sklep i młotki 🔨 – co dają i jak je zdobyć.', topicWas: ['Hammer+ – co daje i jak go zdobyć.'], nameWas: ['⭐ hammer-plus'], post: 'plus' }),
+      // What the Sklep has today: one live card (src/features/offersboard.js – posted anew every Polish day, edited when
+      // the shop changes) and short cards about new offers, packs and price cuts. On a server built before it, the bot
+      // makes it once at the next start (src/features/layoutsync.js).
+      text('offers', '🔥 oferty-dnia', { profile: 'readonly', topic: 'Co dziś jest w Sklepie: okazja dnia, nowe paczki młotków, oferty Hammer+ i przeceny.', post: 'offers' }),
       text('faq', '❓ faq', { profile: 'readonly', topic: 'Najczęściej zadawane pytania o launcher, Hammer Client, Hammer+ i młotki.', topicWas: ['Najczęściej zadawane pytania o launcher.'], post: 'faq' }),
       // „Status usług”: when Microsoft's sign-in, Mojang's downloads, Modrinth or Fabric stop working, the bot posts it
       // here by itself (src/features/statusalarm.js) – and edits it to „Naprawione” when it works again. A server built
@@ -141,9 +147,9 @@ const CATEGORIES = [
     name: '💬 SPOŁECZNOŚĆ',
     profile: 'public',
     channels: [
+      // A chat channel carries no bot cards – just the conversation.
       text('chat', '💬 czat', { topic: 'Ogólny czat – piszemy kulturalnie i po polsku.', slowmode: 3 }),
-      // Chat channels carry no bot cards – just the conversation (czat, serwery).
-      text('servers', '🎮 serwery', { topic: 'Szukasz ekipy albo serwera do gry? Napisz tutaj.', slowmode: 30 }),
+      // (#🎮 serwery is gone – the owner, 17 December; src/features/layoutsync.js deletes the old channel once.)
       text('giveaways', '🎉 giveawaye', { profile: 'readonly', topic: 'Giveawaye – młotki, Hammer+ i rzeczy ze Sklepu. Kliknij Dołącz, żeby wziąć udział!', topicWas: ['Giveawaye – kliknij Dołącz, żeby wziąć udział!'], post: 'giveaways' }),
       text('leaderboard', '🏆 ranking', { profile: 'readonly', topic: 'Najaktywniejsi członkowie.', post: 'leaderboard' }),
       text('boosters', '💎 boosterzy', { profile: 'readonly', topic: 'Dziękujemy za boosty!', post: 'boosters' }),

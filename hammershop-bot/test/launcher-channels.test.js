@@ -114,7 +114,7 @@ test('layout: no „Gra teraz” among the stats and no #🗺️ plany any more 
   assert.deepEqual(CATEGORIES.find((c) => c.key === 'catStats').channels.map((c) => c.key), ['statMembers', 'statVersion', 'statDownloads']);
   assert.deepEqual(order(guild, 'catStats'), ['statMembers', 'statVersion', 'statDownloads']);
   assert.equal(stats.STAT_NAMES.statPlaying, undefined);
-  assert.deepEqual(order(guild, 'catLauncher'), ['launcher', 'updates', 'news', 'plus', 'faq', 'status']);
+  assert.deepEqual(order(guild, 'catLauncher'), ['launcher', 'updates', 'news', 'plus', 'offers', 'faq', 'status']);
   assert.equal(db.channelId(guild.id, 'roadmap'), null);
   assert.equal([...guild.channels.cache.values()].some((c) => /plany/.test(c.name)), false);
   assert.deepEqual(db.panels(guild.id, 'roadmap'), []);
@@ -363,7 +363,7 @@ test('/zbuduj tylko:update on a server built before: #🗺️ plany and „Gra t
   assert.deepEqual(order(old, 'catStats'), ['statMembers', 'statVersion', 'statDownloads']);
   assert.equal(old.channels.cache.has(stat.id), false, '„Gra teraz” removed');
   assert.equal(old.channels.cache.has(plany.id), false, '#plany removed');
-  assert.deepEqual(order(old, 'catLauncher'), ['launcher', 'updates', 'news', 'plus', 'faq', 'status']);
+  assert.deepEqual(order(old, 'catLauncher'), ['launcher', 'updates', 'news', 'plus', 'offers', 'faq', 'status']);
   assert.equal(db.channelId(old.id, 'roadmap'), null);
   assert.equal(db.build(old.id).posts.roadmap, undefined);
   // Run again: nothing new.
