@@ -239,7 +239,7 @@ public final class FabricPlatform implements Platform, Game {
             chain.process(main, ((pl.hammershop.client.fabric.mixin.GameRendererAccessor) mc.gameRenderer).hammer$resourcePool());
         } catch (RuntimeException e) {
             blurFailed = true;
-            org.slf4j.LoggerFactory.getLogger("hammerclient").warn("Motion blur turned off: {}", e.toString());
+            pl.hammershop.client.core.Log.info("Motion blur turned off: " + e);
         }
         //#endif
     }
@@ -273,7 +273,7 @@ public final class FabricPlatform implements Platform, Game {
             chain.process(main, ((pl.hammershop.client.fabric.mixin.GameRendererAccessor) mc.gameRenderer).hammer$resourcePool());
         } catch (RuntimeException e) {
             photoFailed = true;
-            org.slf4j.LoggerFactory.getLogger("hammerclient").warn("Photo filters turned off: {}", e.toString());
+            pl.hammershop.client.core.Log.info("Photo filters turned off: " + e);
         }
         //#endif
     }
