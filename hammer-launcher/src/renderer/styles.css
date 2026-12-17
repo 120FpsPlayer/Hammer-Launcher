@@ -1296,9 +1296,20 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .tour-badge svg.i{width:16px;height:16px}
 .tour-badge.gold{color:var(--gold-ink);background:linear-gradient(160deg,var(--gold2),var(--gold) 55%,var(--gold3));box-shadow:0 6px 18px rgba(var(--gold-glow),.42),inset 0 1px rgba(255,255,255,.55)}
 .tour-eyebrow{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:var(--accent2);font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
-.tour-count{margin-left:auto;padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.04em;color:var(--text);background:rgba(var(--glow),.13);border:1px solid rgba(var(--glow),.3);font-variant-numeric:tabular-nums}
+.tour-count{flex:none;white-space:nowrap;margin-left:auto;padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.04em;color:var(--text);background:rgba(var(--glow),.13);border:1px solid rgba(var(--glow),.3);font-variant-numeric:tabular-nums}
 .tour-title{position:relative;font-size:17px;font-weight:900;letter-spacing:-.3px;line-height:1.25}
 .tour-text{position:relative;margin-top:6px;color:var(--muted);font-size:13px;line-height:1.55}
+/* the chapter in place of „Samouczek”, a line of advice and „Pomiń ten rozdział” */
+.tour-part{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tour-part:before{content:"";display:inline-block;width:4px;height:4px;margin:0 8px 2px 0;border-radius:50%;vertical-align:middle;background:rgba(var(--tg),.9);box-shadow:0 0 6px rgba(var(--tg),.8)}
+.tour-tip{position:relative;display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.45;color:var(--text);
+  background:linear-gradient(90deg,rgba(var(--tg),.14),rgba(var(--tg),.04));border:1px solid rgba(var(--tg),.26)}
+.tour-tip svg.i{flex:none;width:14px;height:14px;margin-top:1px;color:rgb(var(--tg));filter:drop-shadow(0 0 5px rgba(var(--tg),.7))}
+.tour-skip-part{position:relative;display:inline-flex;align-items:center;gap:4px;margin:8px 0 -4px;padding:2px 0;border:0;background:none;color:var(--dim);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.tour-skip-part svg.i{width:12px;height:12px;transition:transform .15s ease}
+.tour-skip-part:hover{color:var(--text)}
+.tour-skip-part:hover svg.i{transform:translateX(2px)}
+.tour-skip-part:focus-visible{outline:2px solid rgba(var(--tg),.9);outline-offset:2px;border-radius:4px}
 .tour-keys{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;margin-top:12px;color:var(--dim);font-size:11.5px}
 .tour-keys .kbd{min-width:24px;height:22px;padding:0 6px;font-size:10.5px}
 .tour-keys span{margin-right:9px}

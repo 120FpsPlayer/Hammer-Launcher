@@ -50,6 +50,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   seasonTheme: true, // „Motyw świąteczny”: the player's own switch – off = the normal look also while the season is on
   newsSeenAt: 0, // the time (`at`) of the newest news item the home screen has shown – newer ones get the „nowe” dot
   tutorialDone: false, // Samouczek (views/tour.js) was finished or skipped – false also for installs from before it existed
+  tutorialAgain: false, // the tour shows once more after the update that made it longer (migrate → version 3): its first card says it is new
   // Znajomi (social.js): off until the player opens the tab – only then does the launcher say „I am here” every minute
   friendsOn: false,
   friendsVisible: true, // off = invisible: friends see the player offline, nothing about them is sent
@@ -181,6 +182,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if ('seasonTheme' in patch) out.seasonTheme = Boolean(patch.seasonTheme);
   if ('newsSeenAt' in patch) out.newsSeenAt = clampInt(patch.newsSeenAt, 0, 1e14, base.newsSeenAt);
   if ('tutorialDone' in patch) out.tutorialDone = Boolean(patch.tutorialDone);
+  if ('tutorialAgain' in patch) out.tutorialAgain = Boolean(patch.tutorialAgain);
   for (const key of ['friendsOn', 'friendsVisible', 'friendsShareServer']) if (key in patch) out[key] = Boolean(patch[key]);
   if (typeof patch.reportDiscord === 'string') out.reportDiscord = patch.reportDiscord.replace(/[^\w.@-]/g, '').slice(0, 40);
   if ('concurrentDownloads' in patch) out.concurrentDownloads = clampInt(patch.concurrentDownloads, 1, 64, base.concurrentDownloads);
@@ -234,11 +236,19 @@ function plusOnly(before, next, held = () => false) {
  * was the default then – automatic world backups are on by default for Hammer+ now, so such a file gets them
  * switched on once. A player who switches them off after that keeps them off: the file says version 2 by then.
  */
-const SETTINGS_VERSION = 2;
+const SETTINGS_VERSION = 3;
+/**
+ * Settings written by an older launcher. 1 → 2: automatic world backups on. 2 → 3 (the longer Samouczek with the
+ * „Więcej FPS” chapter – the owner, 17 December: „żeby każdy, kto już zainstalował, miał od nowa tutorial”): the tour
+ * shows once more for everybody; tutorialAgain marks a player who had seen the old one.
+ */
 function migrate(raw) {
   if (!raw || typeof raw !== 'object') return {};
-  if ((Number(raw.settingsVersion) || 1) >= SETTINGS_VERSION) return raw;
-  return { ...raw, autoBackup: true };
+  const from = Number(raw.settingsVersion) || 1;
+  let out = raw;
+  if (from < 2) out = { ...out, autoBackup: true };
+  if (from < 3) out = { ...out, tutorialDone: false, tutorialAgain: raw.tutorialDone === true };
+  return out;
 }
 
 function createSettings(file) {

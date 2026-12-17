@@ -1,8 +1,12 @@
 'use strict';
 /* Samouczek – the guided tour of the launcher. It starts by itself once (settings → tutorialDone: false – also for
-   everybody who installed the launcher before it existed), after the window shows its first page and no dialog is
-   open; finishing or skipping it saves tutorialDone: true. Ustawienia → O launcherze → „Pokaż samouczek” plays it
-   again. Each step opens its tab, dims the window and cuts out what it explains (an SVG mask with a glowing ring),
+   everybody who installed the launcher before it existed, and once more for everybody after the settings migration
+   to version 3, which brought this longer tour: main settings.js `migrate`, tutorialAgain → the first card says the
+   tour is new), after the window shows its first page and no dialog is open; finishing or skipping it saves
+   tutorialDone: true. Ustawienia → O launcherze → „Pokaż samouczek” plays it again. The steps come in chapters
+   (`part`); a chapter with two or more steps still ahead can be skipped („Pomiń ten rozdział”) – „Więcej FPS” walks
+   through the Optymalizacja tab card by card (rows marked [data-tour] in views/optimize.js). `tip`: a line of advice
+   under the text. Each step opens its tab, dims the window and cuts out what it explains (an SVG mask with a glowing ring),
    with a card beside it. The dim layer below the title bar takes the clicks – the page behind cannot be used while
    the tour is open – but the title bar keeps working (drag, minimise, close). Keyboard: Enter / → next, ← back,
    Esc skip. A step whose element is not on the page is passed over. */
@@ -41,25 +45,43 @@
    * the spot when the main one is not on the page. Without spot the card stands in the middle.
    */
   const STEPS = [
-    { icon: 'hammer', title: 'Witaj w Hammer Launcherze!', text: 'W minutę pokażę Ci, gdzie co jest: granie, mody, więcej FPS, skórki i Hammer+. Możesz pominąć w każdej chwili – samouczek wróci w Ustawieniach.', view: 'home', hero: true, keys: true },
-    { icon: 'microsoft', title: 'Twoje konto', text: 'Do gry potrzebujesz konta Microsoft z kupionym Minecraftem: Java Edition. Kliknij tutaj, żeby się zalogować, dodać drugie konto albo przełączyć konta.', view: 'home', spot: ['.account-chip'] },
-    { icon: 'play', title: 'Graj jednym kliknięciem', text: 'Wybierz instancję i kliknij GRAJ – launcher sam pobierze Minecrafta, Javę i mody. „Graj ze znajomymi” otworzy Twój świat dla kumpli, bez serwera.', view: 'home', spot: [{ find: '#view .play-bar > *', all: true }], fallback: '#view .hero' },
-    { icon: 'cubes', title: 'Instancje', text: 'Instancja to osobny Minecraft: własna wersja gry, loader (np. Fabric), mody i światy – nic się nie miesza. Kolejną zrobisz przyciskiem „Nowa instancja”.', view: 'instances', spot: ['#view .inst-card', '#view .page-head .btn.primary'], fallback: '#view .page-head' },
-    { icon: 'puzzle', title: 'Mody i dodatki', text: 'Szukaj modów, paczek tekstur i shaderów z Modrinth i klikaj Zainstaluj – potrzebne dodatki doinstalują się same. W „Zainstalowane” zaktualizujesz albo wyłączysz mody.', view: 'mods', spot: [['#view .page > .toolbar', '#view .toolbar .search']], fallback: '#view .page-head' },
-    { icon: 'server', title: 'Serwery', text: 'Twoja lista serwerów – ta sama co w grze – z pingiem i liczbą graczy na żywo. Dodaj serwer albo wklej zaproszenie od znajomego i dołączaj jednym kliknięciem.', view: 'servers', spot: [{ find: '#view .server-row', clip: 72 }, '#view .page-head .actions'], fallback: '#view .page-head' },
-    { icon: 'users', title: 'Znajomi', text: 'Dodaj znajomych po nicku z Minecrafta i zobacz, kto gra i na jakim serwerze. Do ich świata dołączysz jednym kliknięciem, a Ty decydujesz, co widzą o Tobie.', view: 'friends', spot: [cardTitled('Dodaj znajomego'), cardTitled('Prywatność')], fallback: '#view .page-head' },
-    { icon: 'globe', title: 'Światy', text: 'Światy z wybranej instancji: wejdź prosto do świata, zmień nazwę albo zrób kopię zapasową. Z Hammer+ launcher sam robi kopie po każdej grze.', view: 'worlds', spot: ['#view .world-row'], fallback: '#view .page-head' },
-    { icon: 'gauge', title: 'Więcej FPS', text: '„Zoptymalizuj wszystko” dobiera RAM, flagi Javy, grafikę i mody wydajnościowe (Sodium, Lithium…) pod Twój komputer. Potem zrób Test FPS i zobacz, ile zyskałeś.', view: 'optimize', spot: ['#view .auto', () => document.querySelector('#view .bench .btn.primary') ?? document.querySelector('#view .bench .card-head')], fallback: '#view .page-head' },
-    { icon: 'shirt', title: 'Skórka i dodatki', text: 'Wgraj skórkę (plik PNG) – zmieni się na Twoim koncie i zobaczą ją wszyscy. Obok wybierzesz pelerynę albo zaprojektujesz własną w Kreatorze, a z Hammer+ założysz też skrzydła, aureolę, czapkę i zwierzaka.', view: 'skin', spot: ['#view .skin-card'], fallback: '#view .page-head' },
-    { icon: 'image', title: 'Galeria', text: 'Tu lądują zrzuty ekranu z gry (klawisz F2) ze wszystkich instancji. Kliknij zrzut, żeby go powiększyć, skopiować albo udostępnić.', view: 'gallery', spot: [{ find: '#view .shots', upto: rows(1) }], fallback: '#view .page-head' },
-    { icon: 'terminal', title: 'Konsola', text: 'Logi gry na żywo. Gdy gra się wysypie, launcher wyjaśni prostymi słowami, co się stało.', view: 'console', spot: [{ find: '#view .console', clip: 220 }], fallback: '#view .page-head' },
-    { icon: 'memory', title: 'Pamięć RAM i gra', text: 'W Ustawieniach zmienisz pamięć RAM dla gry, rozdzielczość okna i konta. Zostaw „auto”, a launcher sam dobierze RAM do komputera i modów.', view: 'settings', spot: [{ find: cardTitled('Java i pamięć'), upto: (card) => card.querySelector('.set-row') }], fallback: '#view .page-head' },
-    { icon: 'palette', title: 'Wygląd i język', text: 'Wybierz kolor launchera i język: polski albo angielski. Motywy z ruchomym tłem i własne tła są w Hammer+.', view: 'settings', spot: [rowOf('#view .swatches'), rowOf('#view select:has(option[value="auto"])')], fallback: cardTitled('Wygląd') },
-    { icon: 'arrow-up', title: 'Aktualizacje', text: 'Launcher aktualizuje się sam: pobiera nową wersję w tle i instaluje ją, gdy nie grasz – nigdy w trakcie gry. Gotową wersję wgrasz od razu przyciskiem „Zaktualizuj teraz” na ekranie Graj.', view: 'settings', spot: [{ find: cardTitled('Aktualizacje launchera'), upto: (card) => card.querySelectorAll('.set-row')[1] ?? null }] },
-    { icon: 'crown', title: 'Hammer+', text: 'Hammer+ to więcej wyglądu i wygody: motywy, peleryny, skrzydła, zwierzaki, emotki, kopie światów i chmura. Zero przewagi w grze – co darmowe, zostaje darmowe.', view: 'plus', spot: ['#view .plus-hero'], fallback: '#view .page-head', gold: true },
-    { icon: 'store', title: 'Jak kupić Hammer+', text: 'W Sklepie, w zakładce „Hammer+ i młotki”: wybierz plan, zapłać kartą i gotowe – Hammer+ sam włączy się na Twoim koncie Minecraft. Masz kod? Wpiszesz go tam albo tutaj, w „Mam kod”.', view: 'shop', spot: ['#view .shop-tab[data-tab="hammers"]', '#view .shop-banner'], fallback: '#view .page-head', gold: true },
-    { icon: 'discord', title: 'Pomoc', text: 'Utknąłeś? Na naszym Discordzie chętnie pomożemy – wejdziesz tu, na dole. Coś nie działa? Kliknij „Zgłoś błąd” i opisz problem.', view: 'home', spot: ['#sidebar-foot'] },
-    { icon: 'rocket', title: 'Gotowe – czas grać!', text: 'Teraz już wiesz, gdzie co jest. Kliknij GRAJ i baw się dobrze! Samouczek obejrzysz ponownie w Ustawieniach → O launcherze.', view: 'home', hero: true, last: true },
+    // ── Start ──
+    { part: 'Start', icon: 'hammer', title: 'Witaj w Hammer Launcherze!', text: 'W kilka minut pokażę Ci, gdzie co jest i jak to działa: granie, mody, więcej FPS krok po kroku (też tryb laptopa), skórka, Sklep i młotki. Możesz pominąć w każdej chwili – samouczek wróci w Ustawieniach.', textAgain: 'Samouczek jest nowy i dokładniejszy: krok po kroku pokażę Ci Optymalizację (tryb laptopa, grafikę, RAM, mody), szafę ze skórką, Sklep i młotki. Pominiesz go w każdej chwili – wróci w Ustawieniach.', view: 'home', hero: true, keys: true },
+    { part: 'Start', icon: 'microsoft', title: 'Twoje konto', text: 'Do gry potrzebujesz konta Microsoft z kupionym Minecraftem: Java Edition. Kliknij tutaj, żeby się zalogować, dodać drugie konto albo przełączyć konta.', view: 'home', spot: ['.account-chip'] },
+    // ── Granie ──
+    { part: 'Granie', icon: 'play', title: 'Graj jednym kliknięciem', text: 'Wybierz instancję i kliknij GRAJ – launcher sam pobierze Minecrafta, Javę i mody. „Graj ze znajomymi” otworzy Twój świat dla kumpli, bez serwera.', view: 'home', spot: [{ find: '#view .play-bar > *', all: true }], fallback: '#view .hero' },
+    { part: 'Granie', icon: 'cubes', title: 'Instancje', text: 'Instancja to osobny Minecraft: własna wersja gry, loader (np. Fabric), mody i światy – nic się nie miesza. Kolejną zrobisz przyciskiem „Nowa instancja”.', view: 'instances', spot: ['#view .inst-card', '#view .page-head .btn.primary'], fallback: '#view .page-head' },
+    { part: 'Granie', icon: 'puzzle', title: 'Mody i dodatki', text: 'Szukaj modów, paczek tekstur i shaderów z Modrinth i klikaj Zainstaluj – potrzebne dodatki doinstalują się same. W „Zainstalowane” zaktualizujesz albo wyłączysz mody.', view: 'mods', spot: [['#view .page > .toolbar', '#view .toolbar .search']], fallback: '#view .page-head' },
+    { part: 'Granie', icon: 'server', title: 'Serwery', text: 'Twoja lista serwerów – ta sama co w grze – z pingiem i liczbą graczy na żywo. Dodaj serwer albo wklej zaproszenie od znajomego i dołączaj jednym kliknięciem.', tip: 'Niżej są polecane serwery – co 2 godziny inny trafia na samą górę.', view: 'servers', spot: [{ find: '#view .server-row', clip: 72 }, '#view .page-head .actions'], fallback: '#view .page-head' },
+    { part: 'Granie', icon: 'users', title: 'Znajomi', text: 'Dodaj znajomych po nicku z Minecrafta i zobacz, kto gra i na jakim serwerze. Do ich świata dołączysz jednym kliknięciem, a Ty decydujesz, co widzą o Tobie.', view: 'friends', spot: [cardTitled('Dodaj znajomego'), cardTitled('Prywatność')], fallback: '#view .page-head' },
+    { part: 'Granie', icon: 'globe', title: 'Światy', text: 'Światy z wybranej instancji: wejdź prosto do świata, zmień nazwę albo zrób kopię zapasową. Z Hammer+ launcher sam robi kopie po każdej grze.', view: 'worlds', spot: ['#view .world-row'], fallback: '#view .page-head' },
+    // ── Więcej FPS: the Optymalizacja tab card by card ──
+    { part: 'Więcej FPS', icon: 'gauge', title: 'Więcej FPS – najprościej', text: 'Nie musisz się na tym znać: kliknij „Zoptymalizuj wszystko”, a launcher sam ustawi RAM, Javę, grafikę i mody pod Twój komputer. „Dlaczego?” powie, co i po co ustawi.', tip: 'Dalej pokażę Ci każdą część tej strony po kolei. Nie chcesz? Kliknij „Pomiń ten rozdział”.', view: 'optimize', spot: ['#view .auto'], fallback: '#view .page-head' },
+    { part: 'Więcej FPS', icon: 'monitor', title: 'Twój komputer', text: 'Tu widać, co launcher wie o Twoim komputerze: pamięć RAM, procesor, kartę graficzną z odświeżaniem monitora i liczbę modów w tej instancji. Na tej podstawie dobiera wszystko niżej.', view: 'optimize', spot: ['#view .sys'] },
+    { part: 'Więcej FPS', icon: 'heartbeat', title: 'Test FPS', text: 'Sprawdza, ile FPS masz naprawdę: gra włącza się na chwilę i mierzy średnie FPS i przycięcia („1% low”). Na koniec „Co dalej?” podpowie, co jeszcze zmienić.', tip: 'Zrób test przed i po optymalizacji – zobaczysz, ile zyskałeś.', view: 'optimize', spot: ['#view .bench'] },
+    { part: 'Więcej FPS', icon: 'memory', title: 'Pamięć RAM', text: 'Ile pamięci dostaje gra. Zostaw „automatycznie” – launcher dobierze ją do komputera i liczby modów przy każdym starcie.', tip: 'Więcej RAM-u to nie zawsze więcej FPS – za dużo też potrafi przycinać grę.', view: 'optimize', spot: [cardTitled('Pamięć RAM')] },
+    { part: 'Więcej FPS', icon: 'java', title: 'Flagi Javy', text: 'Minecraft działa na Javie, a flagi mówią jej, jak sprzątać pamięć, żeby gra się nie zacinała. „Zalecane” są najlepsze dla prawie każdego – ZGC tylko dla mocnych komputerów z dużymi paczkami modów.', tip: 'Nie wiesz, co wybrać? Zostaw kafelek ze znaczkiem „Zalecane”.', view: 'optimize', spot: [cardTitled('Flagi Javy')] },
+    { part: 'Więcej FPS', icon: 'palette', title: 'Ustawienia grafiki', text: 'Cztery gotowe zestawy ustawień gry: Słaby komputer, Maks. FPS, Zrównoważony i Jakość. Kliknij kafelek, a potem „Zastosuj” – zmienią się zasięg widzenia, cienie, cząsteczki i limit FPS. Klawisze zostają.', tip: 'Gra się tnie? Wybierz o jeden zestaw lżejszy. „Zalecane” to ten dobrany do Twojego komputera.', view: 'optimize', spot: [cardTitled('Ustawienia grafiki')] },
+    { part: 'Więcej FPS', icon: 'bolt', title: 'Mody wydajnościowe', text: 'Mody, które dają więcej FPS, a nie zmieniają rozgrywki (Sodium, Lithium i inne). Zielony znaczek – już są, „Zainstaluj” doda brakujące. „Turbo” to dodatki dla mocnych procesorów, a „z shaderami” dodaje Iris.', view: 'optimize', spot: [cardTitled('Mody wydajnościowe')] },
+    { part: 'Więcej FPS', icon: 'sun', title: 'Shadery', text: 'Shadery to ładne światło, cienie i woda – kosztem FPS. Launcher proponuje paczki, które Twój komputer uciągnie, i instaluje je jednym kliknięciem.', tip: 'Gra się tnie z shaderami? Wybierz lżejszą paczkę albo je wyłącz.', view: 'optimize', spot: [{ find: cardTitled('Shadery dopasowane do komputera'), upto: (card) => card.querySelector('.shader-packs') ?? card.querySelector('.cloud-note') }] },
+    { part: 'Więcej FPS', icon: 'cpu', title: 'Priorytet i karta graficzna', text: '„Wysoki priorytet gry” każe systemowi dawać grze więcej procesora niż programom w tle. „Wydajna karta graficzna” na laptopach z dwiema kartami włącza grę na mocniejszej (NVIDIA / AMD), a nie na zintegrowanej.', view: 'optimize', spot: [['#view [data-tour="priority"]', '#view [data-tour="gpu"]']] },
+    { part: 'Więcej FPS', icon: 'laptop', title: 'Tryb laptopa', text: 'Grasz na laptopie? Gdy odłączysz ładowarkę, launcher sam przełączy grę na lżejszą grafikę, a po podłączeniu wróci Twoja – także w trakcie gry, po 2–3 sekundach. Wyłączony = launcher niczego nie zmienia.', tip: 'Masz komputer stacjonarny? Ten przełącznik niczego u Ciebie nie zmienia – możesz go zostawić.', view: 'optimize', spot: ['#view [data-tour="laptop"]'] },
+    { part: 'Więcej FPS', icon: 'battery', title: 'Moc trybu laptopa', text: 'Jak mocno oszczędzać baterię. Lekki: do 60 FPS. Oszczędny: do 40 FPS i bez shaderów. Maks. bateria: do 30 FPS – najdłużej bez ładowarki. Shadery wracają same, gdy podłączysz zasilacz.', tip: 'Im mocniej oszczędzasz, tym dłużej pograsz, ale gra jest mniej płynna.', view: 'optimize', spot: ['#view [data-tour="laptop-level"]'] },
+    { part: 'Więcej FPS', icon: 'power', title: 'Plan zasilania na czas gry', text: 'Na czas gry na zasilaczu Windows przejdzie na plan „Wysoka wydajność” – procesor nie zwalnia między klatkami. Po wyjściu z gry wraca Twój plan.', tip: 'Najwięcej daje na komputerach stacjonarnych. Na baterii nic nie zmienia.', view: 'optimize', spot: ['#view [data-tour="power"]'] },
+    { part: 'Więcej FPS', icon: 'eye-off', title: 'Po uruchomieniu gry', text: 'Co robi okno launchera, gdy grasz. „Ukryj do zasobnika” jest najlepsze: launcher nie zabiera wtedy pamięci ani procesora, a wrócisz do niego ikonką obok zegara.', view: 'optimize', spot: ['#view [data-tour="after"]'] },
+    // ── Wygląd i Sklep ──
+    { part: 'Wygląd i Sklep', icon: 'shirt', title: 'Skórka – Twoja szafa', text: 'Po lewej Twoja postać ze wszystkim, co nosisz, po prawej skórki, peleryny, dodatki (skrzydła, aureole, czapki, zwierzaki, smugi), emotki i przedmioty. Wgraj skórkę (PNG) – zobaczą ją wszyscy.', tip: 'Rzecz z ceną kupisz w Sklepie, a kod z giveawayu wpiszesz w „Mam kod”.', view: 'skin', spot: ['#view .skin-card'], fallback: '#view .page-head' },
+    { part: 'Wygląd i Sklep', icon: 'coins', title: 'Sklep i młotki 🔨', text: 'Młotki to waluta launchera – kupujesz za nie wygląd: po jednej rzeczy i na zawsze. Ile ich masz, widzisz zawsze na górnym pasku. „Okazja dnia” to jedna rzecz taniej.', tip: 'Sklep sprzedaje tylko wygląd – nigdy przewagę w grze.', view: 'shop', spot: ['#view .shop-deal', '#tb-hammers'], fallback: '#view .page-head', gold: true },
+    { part: 'Wygląd i Sklep', icon: 'crown', title: 'Hammer+', text: 'Hammer+ daje zestaw rzeczy do założenia (peleryny i pierwsze rzeczy każdego rodzaju), 10 młotków codziennie i resztę Sklepu taniej – a do tego motywy, kopie światów i chmurę. Zero przewagi w grze – co darmowe, zostaje darmowe.', view: 'plus', spot: ['#view .plus-hero'], fallback: '#view .page-head', gold: true },
+    { part: 'Wygląd i Sklep', icon: 'store', title: 'Jak kupić Hammer+ albo młotki', text: 'W Sklepie, w zakładce „Hammer+ i młotki”: Hammer+, paczki młotków i oferty. Płacisz kartą, a wszystko samo trafia na Twoje konto Minecraft. Subskrypcję anulujesz tam w każdej chwili.', tip: 'Masz kod twórcy albo promocyjny? Wpisz go tam w polu „Masz kod?”.', view: 'shop', spot: ['#view .shop-tab[data-tab="hammers"]', '#view .shop-banner'], fallback: '#view .page-head', gold: true },
+    // ── Na koniec ──
+    { part: 'Na koniec', icon: 'image', title: 'Galeria', text: 'Tu lądują zrzuty ekranu z gry (klawisz F2) ze wszystkich instancji. Kliknij zrzut, żeby go powiększyć, skopiować albo udostępnić.', view: 'gallery', spot: [{ find: '#view .shots', upto: rows(1) }], fallback: '#view .page-head' },
+    { part: 'Na koniec', icon: 'terminal', title: 'Konsola', text: 'Logi gry na żywo. Gdy gra się wysypie, launcher wyjaśni prostymi słowami, co się stało.', view: 'console', spot: [{ find: '#view .console', clip: 220 }], fallback: '#view .page-head' },
+    { part: 'Na koniec', icon: 'memory', title: 'Ustawienia gry', text: 'W Ustawieniach zmienisz pamięć RAM dla wszystkich instancji, rozdzielczość okna gry i konta. Zostaw „auto”, a launcher sam dobierze RAM do komputera i modów.', view: 'settings', spot: [{ find: cardTitled('Java i pamięć'), upto: (card) => card.querySelector('.set-row') }], fallback: '#view .page-head' },
+    { part: 'Na koniec', icon: 'palette', title: 'Wygląd i język', text: 'Wybierz kolor launchera i język: polski albo angielski. Motywy z ruchomym tłem i własne tła są w Hammer+.', view: 'settings', spot: [rowOf('#view .swatches'), rowOf('#view select:has(option[value="auto"])')], fallback: cardTitled('Wygląd') },
+    { part: 'Na koniec', icon: 'arrow-up', title: 'Aktualizacje', text: 'Launcher aktualizuje się sam: pobiera nową wersję w tle i instaluje ją, gdy nie grasz – nigdy w trakcie gry. Gotową wersję wgrasz od razu przyciskiem „Zaktualizuj teraz” na ekranie Graj.', view: 'settings', spot: [{ find: cardTitled('Aktualizacje launchera'), upto: (card) => card.querySelectorAll('.set-row')[1] ?? null }] },
+    { part: 'Na koniec', icon: 'discord', title: 'Pomoc', text: 'Utknąłeś? Na naszym Discordzie chętnie pomożemy – wejdziesz tu, na dole. Coś nie działa? Kliknij „Zgłoś błąd” i opisz problem.', view: 'home', spot: ['#sidebar-foot'] },
+    { part: 'Na koniec', icon: 'rocket', title: 'Gotowe – czas grać!', text: 'Teraz już wiesz, gdzie co jest. Kliknij GRAJ i baw się dobrze! Samouczek obejrzysz ponownie w Ustawieniach → O launcherze.', view: 'home', hero: true, last: true },
   ];
 
   let view = null; // the tab that is open (the router says it on the bus)
@@ -335,6 +357,9 @@
     const back = h('button.btn.ghost.tour-back', { type: 'button', hidden: index === 0, onclick: () => go(-1) }, icon('chevron-right', 'flip'), h('span', 'Wstecz'));
     const next = h(`button.btn${step.gold ? '.gold' : '.primary'}.tour-next`, { type: 'button', onclick: () => go(1) }, h('span', step.last ? 'Zaczynamy!' : 'Dalej'), icon(step.last ? 'rocket' : 'chevron-right'));
     const kbd = (k) => h('kbd.kbd', k);
+    // the steps still ahead in this chapter (a long chapter can be skipped)
+    let ahead = 0;
+    while (step.part && !step.hero && STEPS[index + 1 + ahead]?.part === step.part) ahead += 1;
     clear(
       t.card,
       h('i.tour-card-edge', { 'aria-hidden': 'true' }),
@@ -344,10 +369,12 @@
       h(
         'div.tour-top',
         h(`div.tour-badge${step.gold ? '.gold' : ''}`, icon(step.icon)),
-        h('div.tour-eyebrow', h('span', 'Samouczek'), h('b.tour-count', `${index + 1} / ${total}`)),
+        h('div.tour-eyebrow', step.part && !step.hero ? h('span.tour-part', step.part) : h('span', 'Samouczek'), h('b.tour-count', `${index + 1} / ${total}`)), // (in a chapter: its name)
       ),
       h('h3.tour-title', step.title),
-      h('p.tour-text', step.text),
+      h('p.tour-text', t.again && step.textAgain ? step.textAgain : step.text),
+      step.tip ? h('p.tour-tip', icon('bulb'), h('span', step.tip)) : null,
+      ahead >= 2 ? h('button.tour-skip-part', { type: 'button', onclick: () => skipPart() }, h('span', 'Pomiń ten rozdział'), icon('chevron-right')) : null,
       step.keys ? h('div.tour-keys', kbd('Enter'), kbd('→'), h('span', 'dalej'), kbd('←'), h('span', 'wstecz'), kbd('Esc'), h('span', 'pomiń')) : null,
       h('div.tour-progress', { role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(total), 'aria-valuenow': String(index + 1) }, h('i', { style: { '--w': `${pct}%`, '--from': `${from}%` } })),
       h('div.tour-foot', step.last ? null : h('button.btn.ghost.sm.tour-skip', { type: 'button', onclick: () => close(false) }, 'Pomiń samouczek'), h('span.grow'), back, next),
@@ -361,6 +388,16 @@
     void t.card.offsetWidth;
     t.card.classList.add('enter');
     next.focus({ preventScroll: true });
+  }
+
+  /** „Pomiń ten rozdział”: the first step of the next chapter. */
+  function skipPart() {
+    if (!tour) return;
+    const part = STEPS[tour.index].part;
+    let next = tour.index + 1;
+    while (next < STEPS.length && STEPS[next].part === part) next += 1;
+    if (next >= STEPS.length) return close(true);
+    return show(next, 1);
   }
 
   /** Opens step `index`; `dir` (+1 / -1) is the way to go on when its element is not on the page. */
@@ -441,7 +478,8 @@
   function start() {
     if (tour) return;
     const parts = build();
-    tour = { ...parts, index: 0, token: 0, shown: [], target: [], frame: 0, waiting: false, from: view ?? 'home' };
+    // again: the tour came back after the update that brought this longer one (settings.js migrate → tutorialAgain)
+    tour = { ...parts, index: 0, token: 0, shown: [], target: [], frame: 0, waiting: false, from: view ?? 'home', again: Boolean(state.settings?.tutorialAgain) };
     document.getElementById('app').append(parts.root);
     document.activeElement?.blur?.();
     document.addEventListener('keydown', onKey, true);
@@ -461,7 +499,7 @@
     window.removeEventListener('resize', onResize);
     t.root.classList.add('out');
     setTimeout(() => t.root.remove(), reduced() ? 0 : 220);
-    state.setSettings({ tutorialDone: true }).catch(() => {});
+    state.setSettings({ tutorialDone: true, tutorialAgain: false }).catch(() => {});
     const back = done ? 'home' : t.from;
     if (view !== back) HS.go(back);
   }
@@ -491,5 +529,5 @@
     start();
   }
 
-  HS.tourUi = { auto, start, replay, close: () => close(false), active: () => Boolean(tour), steps: () => STEPS.length };
+  HS.tourUi = { auto, start, replay, close: () => close(false), active: () => Boolean(tour), steps: () => STEPS.length, parts: () => [...new Set(STEPS.map((x) => x.part))] };
 })();

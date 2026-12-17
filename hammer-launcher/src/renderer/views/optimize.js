@@ -339,7 +339,7 @@
         h('div.card-head', icon('gauge'), h('h2', 'System')),
         h(
           'div.settings',
-          setRow('Wysoki priorytet gry', 'System daje grze więcej czasu procesora niż programom w tle. Dla wszystkich instancji.', HS.select(PRIORITY, s.processPriority, (v) => state.setSettings({ processPriority: v }))),
+          setRow('Wysoki priorytet gry', 'System daje grze więcej czasu procesora niż programom w tle. Dla wszystkich instancji.', HS.select(PRIORITY, s.processPriority, (v) => state.setSettings({ processPriority: v })), 'priority'),
           setRow(
             'Priorytet tej instancji',
             `Możesz ustawić inny tylko dla „${i.name}”.`,
@@ -348,21 +348,23 @@
               await state.refreshInstances();
             }),
           ),
-          win ? setRow('Wydajna karta graficzna', 'Na laptopach wymusza kartę dedykowaną (NVIDIA/AMD) zamiast zintegrowanej.', HS.toggle(s.gpuPreference, (v) => state.setSettings({ gpuPreference: v }))) : null,
+          win ? setRow('Wydajna karta graficzna', 'Na laptopach wymusza kartę dedykowaną (NVIDIA/AMD) zamiast zintegrowanej.', HS.toggle(s.gpuPreference, (v) => state.setSettings({ gpuPreference: v })), 'gpu') : null,
           win
             ? setRow(
                 'Plan zasilania na czas gry',
                 'Gdy grasz na zasilaczu, Windows przechodzi na plan „Wysoka wydajność” – procesor nie zwalnia między klatkami. Po wyjściu z gry wraca Twój plan. Najwięcej daje na komputerach stacjonarnych.',
                 HS.toggle(Boolean(s.powerPlan), (v) => state.setSettings({ powerPlan: v })),
+                'power',
               )
             : null,
-          setRow('Tryb laptopa', 'Na baterii gra dostaje lżejszą grafikę, na zasilaczu wracają Twoje ustawienia – także w otwartej grze. Wyłączony: launcher niczego nie zmienia.', HS.toggle(s.laptopMode !== false, (v) => state.setSettings({ laptopMode: v }))),
-          s.laptopMode !== false ? h('div.set-row.laptop-level', h('div.txt', h('b', 'Moc trybu laptopa'), h('small', (LAPTOP.find((l) => l.value === s.laptopLevel) ?? LAPTOP[0]).text)), h('div.ctl', HS.seg(LAPTOP, s.laptopLevel ?? 'light', (v) => state.setSettings({ laptopLevel: v })))) : null,
-          setRow('Po uruchomieniu gry', 'Ukryty launcher nie zabiera pamięci ani procesora.', HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s.afterLaunch, (v) => state.setSettings({ afterLaunch: v }))),
+          setRow('Tryb laptopa', 'Na baterii gra dostaje lżejszą grafikę, na zasilaczu wracają Twoje ustawienia – także w otwartej grze. Wyłączony: launcher niczego nie zmienia.', HS.toggle(s.laptopMode !== false, (v) => state.setSettings({ laptopMode: v })), 'laptop'),
+          s.laptopMode !== false ? h('div.set-row.laptop-level', { 'data-tour': 'laptop-level' }, h('div.txt', h('b', 'Moc trybu laptopa'), h('small', (LAPTOP.find((l) => l.value === s.laptopLevel) ?? LAPTOP[0]).text)), h('div.ctl', HS.seg(LAPTOP, s.laptopLevel ?? 'light', (v) => state.setSettings({ laptopLevel: v })))) : null,
+          setRow('Po uruchomieniu gry', 'Ukryty launcher nie zabiera pamięci ani procesora.', HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s.afterLaunch, (v) => state.setSettings({ afterLaunch: v })), 'after'),
         ),
       );
     }
-    const setRow = (title, text, ctl) => h('div.set-row', h('div.txt', h('b', title), h('small', text)), h('div.ctl', ctl));
+    // (`tour`: the row's name for the Samouczek – views/tour.js points at [data-tour=…])
+    const setRow = (title, text, ctl, tour) => h('div.set-row', tour ? { 'data-tour': tour } : null, h('div.txt', h('b', title), h('small', text)), h('div.ctl', ctl));
 
     let planRun = 0;
     async function drawMods() {

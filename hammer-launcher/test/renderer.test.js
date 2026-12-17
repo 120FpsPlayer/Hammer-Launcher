@@ -675,6 +675,52 @@ ui('Samouczek: „Pokaż samouczek” in Ustawienia plays it again, all the way 
   });
 });
 
+ui('Samouczek after the update: once more, „nowy” on the first card – „Więcej FPS” goes through Optymalizacja card by card (laptop mode too) and can be skipped', async () => {
+  const patch = () => window.hs.settings.set({ tutorialDone: false, tutorialAgain: true });
+  await withLauncher({ patch }, async ({ page, until }) => {
+    await page.evaluate(`window.__tourStep = ${tourStep}`);
+    await until(() => window.__tourStep() === 1);
+    assert.match(await page.locator('.tour-text').textContent(), /^Samouczek jest nowy/);
+    assert.deepEqual(await page.evaluate(() => HS.tourUi.parts()), ['Start', 'Granie', 'Więcej FPS', 'Wygląd i Sklep', 'Na koniec']);
+    const part = () => page.evaluate(() => document.querySelector('.tour-part')?.textContent ?? '');
+    const next = async () => {
+      const n = await page.evaluate(() => window.__tourStep());
+      await page.keyboard.press('Enter');
+      await until((k) => window.__tourStep() > k, n);
+    };
+    while ((await part()) !== 'Więcej FPS') await next();
+    assert.equal(await page.locator('.tour-title').textContent(), 'Więcej FPS – najprościej');
+    await until(() => document.querySelector('.nav-item.active')?.textContent.includes('Optymalizacja'));
+    assert.equal(await page.locator('.tour-skip-part').count(), 1, 'a long chapter can be skipped');
+    // card by card – each step lights up its own part of the page
+    const seen = [];
+    while ((await part()) === 'Więcej FPS') {
+      seen.push(await page.locator('.tour-title').textContent());
+      await next();
+    }
+    for (const t of ['Twój komputer', 'Test FPS', 'Pamięć RAM', 'Flagi Javy', 'Ustawienia grafiki', 'Mody wydajnościowe', 'Shadery', 'Priorytet i karta graficzna', 'Tryb laptopa', 'Moc trybu laptopa', 'Plan zasilania na czas gry', 'Po uruchomieniu gry']) assert.ok(seen.includes(t), `${t} in ${seen.join(', ')}`);
+    // back to „Tryb laptopa”: the ring stands around the switch's row, a tip under the text
+    while ((await page.locator('.tour-title').textContent()) !== 'Tryb laptopa') {
+      const n = await page.evaluate(() => window.__tourStep());
+      await page.keyboard.press('ArrowLeft');
+      await until((k) => window.__tourStep() < k, n);
+    }
+    await until(() => {
+      const row = document.querySelector('#view [data-tour="laptop"]')?.getBoundingClientRect();
+      const ring = document.querySelector('.tour-ring:not(.sub)')?.getBoundingClientRect();
+      return row && ring && ring.left <= row.left && ring.right >= row.right && ring.top <= row.top && ring.bottom >= row.bottom && ring.height < row.height + 40;
+    });
+    assert.match(await page.locator('.tour-tip').textContent(), /komputer stacjonarny/);
+    // „Pomiń ten rozdział”: straight to the next chapter
+    await page.locator('.tour-skip-part').click();
+    await until(() => document.querySelector('.tour-title')?.textContent === 'Skórka – Twoja szafa');
+    assert.equal(await part(), 'Wygląd i Sklep');
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.tour'));
+    assert.deepEqual(await page.evaluate(() => window.hs.settings.get().then((s) => [s.tutorialDone, s.tutorialAgain])), [true, false]);
+  });
+});
+
 ui('Samouczek waits for the window on top („Co nowego” after an update) and starts once it is closed', async () => {
   const patch = () => {
     window.hs.settings.set({ tutorialDone: false });

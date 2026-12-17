@@ -298,6 +298,18 @@ AI panel („Jarvis”) begins with nothing else.
     a blurred backdrop, toasts with a coloured edge, a fine grain behind the pages (`assets/grain.png`). Nothing was
     removed – the owner wants details added, never taken away. With twelve tabs the sidebar is tight in the smallest
     window (1040×660): `@media (max-height:680px)` keeps about 30 px spare – check it when a tab is added.
+  - **Samouczek 2** (the owner, 17 December: „zrób lepszy tutorial … z tym trybem laptopa, z tymi różnymi
+    ustawieniami w optymalizacji, żeby każdy zrozumiał … żeby każdy, kto już zainstalował, miał od nowa tutorial”):
+    32 steps in five chapters – Start, Granie, Więcej FPS, Wygląd i Sklep, Na koniec (`views/tour.js` `part`; the
+    chapter's name stands on the card in place of „Samouczek”). „Więcej FPS” walks through Optymalizacja card by card:
+    „Zoptymalizuj wszystko”, the computer, Test FPS, RAM, Java flags, graphics presets, performance mods, shaders,
+    priority + graphics card, Tryb laptopa, Moc trybu laptopa, the power plan, after launch (rows marked `data-tour`
+    in `views/optimize.js`); a 💡 line of advice (`tip`); „Pomiń ten rozdział” while two or more steps of the chapter
+    are ahead; the Skórka / Sklep / Hammer+ texts follow the wardrobe, młotki and the Hammer+ set. A step whose
+    element is missing is passed over (Windows-only rows, Moc with laptop mode off). **Shown once more to everybody**
+    on 2.0.1: settings version 3 (`settings.js` `migrate`) sets `tutorialDone: false`, and `tutorialAgain` (had seen
+    the old tour) makes the first card say it is new. Tests: `misc.test.js`, the renderer's „Samouczek after the
+    update”; the whole tour checked in English (no Polish left).
   - **Hammer Client 3.0.1** (was 2.8.1; numbered 2.9.0 while it was built; 99 modules, all new ones free and only on the player's own screen – nothing is
     sent to the server and the character does nothing by itself): **Tryb foto** (F6 – the game's own third-person
     camera circling the player, 1.5–8 blocks, never through a block; tilt, FOV, vignette, cinema bars, grid, the

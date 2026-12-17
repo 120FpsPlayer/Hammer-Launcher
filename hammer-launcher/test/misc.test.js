@@ -91,6 +91,27 @@ test('settings: the tutorial plays once – also for an install from before it e
   assert.equal(sanitize({ memoryMb: 2048 }, { ...DEFAULT_SETTINGS, tutorialDone: true }).tutorialDone, true);
 });
 
+test('settings: the longer tutorial shows once more for everybody – a player who saw the old one is told it is new', () => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'settings.json');
+  // seen with the launcher before: the tour comes back once, its first card says it is new
+  fs.writeFileSync(file, JSON.stringify({ settingsVersion: 2, tutorialDone: true, memoryMb: 4096 }));
+  assert.deepEqual([createSettings(file).get().tutorialDone, createSettings(file).get().tutorialAgain], [false, true]);
+  // (closed before the tour was seen: the next start still waits for it)
+  const s = createSettings(file);
+  assert.equal(s.get().tutorialDone, false);
+  s.set({ tutorialDone: true, tutorialAgain: false }); // finished or skipped
+  const after = createSettings(file).get();
+  assert.deepEqual([after.tutorialDone, after.tutorialAgain, after.memoryMb], [true, false, 4096], 'seen – not again');
+  // never seen (or a file from before the tour): the tour as for a new player
+  fs.writeFileSync(file, JSON.stringify({ settingsVersion: 2, tutorialDone: false }));
+  assert.deepEqual([createSettings(file).get().tutorialDone, createSettings(file).get().tutorialAgain], [false, false]);
+  fs.writeFileSync(file, JSON.stringify({ memoryMb: 2048 }));
+  assert.deepEqual([createSettings(file).get().tutorialDone, createSettings(file).get().tutorialAgain], [false, false]);
+  assert.equal(DEFAULT_SETTINGS.tutorialAgain, false);
+  assert.equal(sanitize({ tutorialAgain: 1 }).tutorialAgain, true);
+});
+
 class FakeAuth {
   constructor(prompt) {
     this.prompt = prompt;
