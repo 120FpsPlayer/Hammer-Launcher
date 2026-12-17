@@ -4,7 +4,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
 import pl.hammershop.client.api.Platform;
@@ -435,7 +434,7 @@ public final class Emotes {
      * {@link Reactions}, the "invite" waiting for this player to {@link Duo#offered}.
      */
     public static void accept(List<String> asked, String body, long now, String me) {
-        JsonElement root = JsonParser.parseString(body);
+        JsonElement root = pl.hammershop.client.core.Json.parse(body);
         if (!root.isJsonObject() || !(root.getAsJsonObject().get("emotes") instanceof JsonObject emotes)) throw new IllegalStateException("bad answer");
         for (String uuid : asked) {
             Playing p = parse(emotes.get(uuid), now);

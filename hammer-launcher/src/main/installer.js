@@ -13,7 +13,7 @@ const { Version } = require('@xmcl/core');
 const installer = require('@xmcl/installer');
 const { interceptors } = require('undici');
 const { createAgent } = require('./proxy');
-const { ensureJava, componentOf, majorOf, runtimeDir, detectJavaMajor } = require('./java');
+const { ensureJava, componentOf, componentFor, majorOf, runtimeDir, detectJavaMajor } = require('./java');
 const { loaderVersions, pickLoaderVersion } = require('./versions');
 
 // Node tries IPv6 and IPv4 in turn and gives each address only 250 ms by default – on a busy or slow connection
@@ -151,15 +151,18 @@ const LOADER_NAMES = { fabric: 'Fabric', quilt: 'Quilt', neoforge: 'NeoForge', f
 
 /**
  * Everything an instance needs before launch. Returns { versionId, javaPath, javaMajor, component }.
- * `instance.javaPath` / `settings.javaPath` override the downloaded Java.
+ * `instance.javaPath` / `settings.javaPath` override the downloaded Java. `minJava`: the lowest Java a mod of the
+ * instance needs (Hammer Client: 17) – a game that asks for an older one starts on that Java instead.
  */
-async function prepareInstance({ paths, instance, settings, progress, instances }) {
+async function prepareInstance({ paths, instance, settings, progress, instances, minJava = null }) {
   const dispatcher = createDispatcher(settings.concurrentDownloads);
   try {
     // "Napraw instancję" sets verifyFiles: one start that checks every file again and installs the loader anew.
     const full = Boolean(instance.verifyFiles);
     const vanilla = await ensureMinecraft(paths, instance.mcVersion, { progress, dispatcher, full });
-    const component = componentOf(vanilla);
+    const gameMajor = majorOf(vanilla);
+    const raised = Number.isInteger(minJava) && minJava > gameMajor;
+    const component = raised ? componentFor(minJava) : componentOf(vanilla);
     const custom = instance.javaPath || settings.javaPath;
     const ownJava = Boolean(custom && fs.existsSync(custom));
     if (full && !ownJava) fs.rmSync(path.join(runtimeDir(paths, component), '.hammer-ok'), { force: true }); // Java is checked again too
@@ -179,9 +182,10 @@ async function prepareInstance({ paths, instance, settings, progress, instances 
         loaderVersion = res.version;
       }
     }
-    instances?.patchInternal(instance.id, { versionId, installedFor: key, loaderVersion: instance.loaderVersion ?? null, installedLoaderVersion: loaderVersion ?? null, verifyFiles: undefined });
+    // runtime: the Java this instance starts on when it is not the game's own (the disk cleanup keeps it).
+    instances?.patchInternal(instance.id, { versionId, installedFor: key, loaderVersion: instance.loaderVersion ?? null, installedLoaderVersion: loaderVersion ?? null, verifyFiles: undefined, runtime: raised && !ownJava ? component : undefined });
     // The JVM flags follow the Java that really starts: an own Java may be newer than the one the game asks for.
-    return { versionId, javaPath, javaMajor: (ownJava && detectJavaMajor(javaPath)) || majorOf(vanilla), component };
+    return { versionId, javaPath, javaMajor: (ownJava && detectJavaMajor(javaPath)) || (raised ? minJava : gameMajor), component };
   } finally {
     progress?.flush();
     dispatcher.close().catch(() => null);

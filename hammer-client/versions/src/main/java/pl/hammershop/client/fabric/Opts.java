@@ -114,11 +114,13 @@ public final class Opts {
                 if (n < 2 || n > net.minecraft.client.Option.RENDER_DISTANCE.getMaxValue()) return false;
                 net.minecraft.client.Option.RENDER_DISTANCE.set(o, n);
             }
+            //#if MC >= 1.18
             case "simulationDistance" -> {
                 int n = Integer.parseInt(value);
                 if (n < 5 || n > net.minecraft.client.Option.SIMULATION_DISTANCE.getMaxValue()) return false;
                 net.minecraft.client.Option.SIMULATION_DISTANCE.set(o, n);
             }
+            //#endif
             case "entityShadows" -> o.entityShadows = Boolean.parseBoolean(value);
             case "particles" -> {
                 int n = Integer.parseInt(value);

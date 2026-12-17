@@ -3,7 +3,6 @@ package pl.hammershop.client.core;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -259,7 +258,7 @@ public final class CapeDesign {
     private static Data load() {
         try (InputStream in = CapeDesign.class.getResourceAsStream(FILE)) {
             if (in == null) throw new IllegalStateException("brak " + FILE);
-            return read(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+            return read(pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać kreatora peleryn (capedesign.json)", e);
             return new Data(List.of(), Map.of(), Map.of());

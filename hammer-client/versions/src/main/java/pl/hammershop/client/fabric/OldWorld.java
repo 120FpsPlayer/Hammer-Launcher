@@ -24,10 +24,24 @@ public final class OldWorld {
     }
 
     /** Biome.getPrecipitationAt: what falls at a place – the biome's rain turns to snow where it is cold enough. */
-    public static Biome.Precipitation precipitationAt(Biome biome, BlockPos pos) {
+    public static Biome.Precipitation precipitationAt(net.minecraft.world.level.Level level, BlockPos pos) {
+        Biome biome = biome(level, pos);
         Biome.Precipitation kind = biome.getPrecipitation();
         if (kind == Biome.Precipitation.NONE) return kind;
+        //#if MC >= 1.18
         return biome.coldEnoughToSnow(pos) ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN;
+        //#else
+        return biome.isColdEnoughToSnow(pos) ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN;
+        //#endif
+    }
+
+    /** The biome at a place (a Holder of it since 1.18.2). */
+    public static Biome biome(net.minecraft.world.level.Level level, BlockPos pos) {
+        //#if MC >= 1.18.2
+        return level.getBiome(pos).value();
+        //#else
+        return level.getBiome(pos);
+        //#endif
     }
 
     /** AABB.distanceToSqr: the squared distance from a point to the nearest point of a box (0 inside it). */

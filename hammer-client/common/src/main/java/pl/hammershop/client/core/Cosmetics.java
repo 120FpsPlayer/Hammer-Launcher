@@ -4,7 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 
 import java.io.InputStream;
@@ -295,7 +294,7 @@ public final class Cosmetics {
     private static Catalog load() {
         try (InputStream in = Cosmetics.class.getResourceAsStream(FILE)) {
             if (in == null) throw new IllegalStateException("brak " + FILE);
-            return parse(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+            return parse(pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać dodatków (cosmetics.json)", e);
             return new Catalog(Map.of(), Map.of(), Map.of());

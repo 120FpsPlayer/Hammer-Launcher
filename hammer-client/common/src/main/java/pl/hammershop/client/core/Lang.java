@@ -1,7 +1,6 @@
 package pl.hammershop.client.core;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -29,7 +28,7 @@ public final class Lang {
     private static void read(String lang) {
         try (InputStream in = Lang.class.getResourceAsStream("/assets/hammerclient/lang/" + lang + ".json")) {
             if (in == null) return;
-            for (Map.Entry<String, JsonElement> e : JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject().entrySet()) {
+            for (Map.Entry<String, JsonElement> e : pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject().entrySet()) {
                 TEXTS.put(e.getKey(), e.getValue().getAsString());
             }
         } catch (Exception e) {

@@ -71,6 +71,8 @@ function referenced(paths, instances, { javaPaths = [] } = {}) {
   for (const instance of instances) {
     visit(instance.mcVersion);
     visit(instance.versionId);
+    // Hammer Client on an old game starts it on a newer Java than the game asks for (installer.js `runtime`).
+    if (typeof instance.runtime === 'string' && /^[\w.-]+$/.test(instance.runtime)) runtimes.add(instance.runtime);
   }
   // A custom Java path that points into runtime/ keeps that runtime as well.
   for (const java of [...javaPaths, ...instances.map((i) => i.javaPath)]) {

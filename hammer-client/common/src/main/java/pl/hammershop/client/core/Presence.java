@@ -3,7 +3,6 @@ package pl.hammershop.client.core;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
 import pl.hammershop.client.module.Modules;
@@ -209,7 +208,7 @@ public final class Presence {
     /** Stores an answer {"players": {"&lt;uuid&gt;": "h" | "p"}}; everyone asked about and not in it has no badge. */
     public static void accept(List<String> asked, String body) {
         JsonObject players = null;
-        JsonElement root = JsonParser.parseString(body);
+        JsonElement root = pl.hammershop.client.core.Json.parse(body);
         if (root.isJsonObject() && root.getAsJsonObject().get("players") instanceof JsonObject o) players = o;
         if (players == null) throw new IllegalStateException("bad answer");
         long now = System.currentTimeMillis();

@@ -21,7 +21,9 @@ const { cleanPlusSet } = require('./plusset');
 const INDEX = 'versions.json';
 const FILE = 'hammer-client.jar';
 const LEGACY_VERSIONS = ['1.21', '1.21.1'];
-const NONE = Object.freeze({ version: null, versions: Object.freeze([]), available: false, jarFor: () => null });
+const NONE = Object.freeze({ version: null, versions: Object.freeze([]), available: false, jarFor: () => null, javaFor: () => null });
+/** Every Hammer Client jar is built for Java 17 or newer (an index without `java` per jar means that). */
+const MIN_JAVA = 17;
 
 /** Test builds of one release, oldest first: snapshots, then pre-releases, then release candidates. */
 const stage = (rest) => (/snapshot/i.test(rest) ? 0 : /pre/i.test(rest) ? 1 : /rc/i.test(rest) ? 2 : 1);
@@ -60,15 +62,22 @@ function readIndex(dir) {
   }
   if (!raw || !Array.isArray(raw.jars)) return null;
   const jars = new Map(); // Minecraft version → jar path
+  const javas = new Map(); // Minecraft version → the lowest Java the jar runs on
   for (const entry of raw.jars) {
     if (!entry || !plainJar(entry.file) || !Array.isArray(entry.minecraft)) continue;
-    for (const mc of entry.minecraft) if (gameVersion(mc) && !jars.has(mc)) jars.set(mc, path.join(dir, entry.file));
+    const java = Number.isInteger(entry.java) && entry.java >= 8 && entry.java <= 99 ? entry.java : MIN_JAVA;
+    for (const mc of entry.minecraft) {
+      if (!gameVersion(mc) || jars.has(mc)) continue;
+      jars.set(mc, path.join(dir, entry.file));
+      javas.set(mc, java);
+    }
   }
   return {
     version: typeof raw.version === 'string' && /^[\w.+-]{1,32}$/.test(raw.version) ? raw.version : null,
     versions: [...jars.keys()].sort(compareVersions),
     available: [...new Set(jars.values())].some((file) => fs.existsSync(file)),
     jarFor: (mc) => jars.get(mc) ?? null,
+    javaFor: (mc) => javas.get(mc) ?? null,
   };
 }
 
@@ -80,8 +89,18 @@ function readIndex(dir) {
 function loadHammerClient({ dir = null, jar = null } = {}) {
   const index = dir ? readIndex(dir) : null;
   if (index) return index;
-  if (jar) return { version: null, versions: [...LEGACY_VERSIONS], available: fs.existsSync(jar), jarFor: (mc) => (LEGACY_VERSIONS.includes(mc) ? jar : null) };
+  if (jar) return { version: null, versions: [...LEGACY_VERSIONS], available: fs.existsSync(jar), jarFor: (mc) => (LEGACY_VERSIONS.includes(mc) ? jar : null), javaFor: (mc) => (LEGACY_VERSIONS.includes(mc) ? 21 : null) };
   return NONE;
+}
+
+/**
+ * The lowest Java the instance's Hammer Client runs on, or null when the instance starts without it. Old games ask
+ * for Java 8 (up to 1.16.5) or 16 (1.17.x) themselves; the launcher then starts them on this Java instead – the
+ * games run on it the same, the mod would not load on theirs.
+ */
+function javaNeed(instance, client = NONE) {
+  if (!supports(instance, client) || instance.hammerClient === false || !client.jarFor(instance.mcVersion)) return null;
+  return client.javaFor?.(instance.mcVersion) ?? MIN_JAVA;
 }
 
 /** Fabric or Quilt, on a Minecraft version the bundled mod has a jar for. */
@@ -278,4 +297,4 @@ function rewriteLauncherFile(instanceDir, args) {
   }
 }
 
-module.exports = { loadHammerClient, syncHammerClient, launcherFile, rewriteLauncherFile, plusPage, supports, compareVersions, FILE, INDEX, LEGACY_VERSIONS };
+module.exports = { loadHammerClient, syncHammerClient, launcherFile, rewriteLauncherFile, plusPage, supports, javaNeed, compareVersions, FILE, INDEX, LEGACY_VERSIONS };

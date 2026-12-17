@@ -87,7 +87,11 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
         if (contents == null) return null;
         contents.copyInto(items);
         //#else
+        //#if MC >= 1.18
         CompoundTag tag = BlockItem.getBlockEntityData(stack);
+        //#else
+        CompoundTag tag = stack.getTagElement("BlockEntityTag");
+        //#endif
         if (tag == null || !tag.contains("Items", 9)) return null;
         ContainerHelper.loadAllItems(tag, items);
         //#endif
@@ -157,9 +161,14 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
     public void renderImage(Font font, int x, int y, PoseStack pose, net.minecraft.client.renderer.entity.ItemRenderer itemRenderer) {
         draw(font, x, y + 1, old.aim(pose));
     }
-    //#else
+    //#elif MC >= 1.18
     @Override
     public void renderImage(Font font, int x, int y, PoseStack pose, net.minecraft.client.renderer.entity.ItemRenderer itemRenderer, int z) {
+        draw(font, x, y + 1, old.aim(pose));
+    }
+    //#else
+    @Override
+    public void renderImage(Font font, int x, int y, PoseStack pose, net.minecraft.client.renderer.entity.ItemRenderer itemRenderer, int z, net.minecraft.client.renderer.texture.TextureManager textures) {
         draw(font, x, y + 1, old.aim(pose));
     }
     //#endif

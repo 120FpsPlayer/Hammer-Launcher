@@ -2,7 +2,6 @@ package pl.hammershop.client.screens;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.core.Config;
 import pl.hammershop.client.ui.Draw;
@@ -35,7 +34,7 @@ public final class Christmas {
 
         static {
             try (InputStream in = Christmas.class.getResourceAsStream("/assets/hammerclient/christmas.json")) {
-                JsonObject o = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+                JsonObject o = pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
                 JsonObject hat = o.getAsJsonObject("hat");
                 HAT = rows(hat.getAsJsonArray("levels"));
                 HAT_W = hat.get("width").getAsInt();

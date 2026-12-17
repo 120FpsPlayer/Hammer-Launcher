@@ -8,7 +8,7 @@ repositories {
 
 dependencies {
     // Provided by Minecraft at runtime.
-    compileOnly 'com.google.code.gson:gson:2.10.1'
+    compileOnly 'com.google.code.gson:gson:2.8.0' // the oldest one a supported game brings (1.17.1); newer ones only add
     compileOnly 'org.slf4j:slf4j-api:2.0.9'
 
     testImplementation 'com.google.code.gson:gson:2.10.1'
@@ -18,7 +18,7 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-// Java 17: the oldest game versions with a jar (1.20.1 – 1.20.4) run on Java 17.
+// Java 17: the oldest game versions with a jar (1.17.1 – 1.20.4) run on Java 17 (the launcher starts 1.17.1 on it).
 tasks.withType(JavaCompile).configureEach {
     it.options.release = 17
     it.options.encoding = 'UTF-8'

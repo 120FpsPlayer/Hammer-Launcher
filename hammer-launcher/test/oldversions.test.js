@@ -208,3 +208,87 @@ test('a Memory Leak Fix put in by an older launcher on 1.18.2 is switched off be
   assert.ok(fs.existsSync(path.join(fine.dir, 'mods', 'memoryleakfix-fabric-1.17+-1.1.5.jar')));
   assert.deepEqual(disableCrashing({ dir: path.join(os.tmpdir(), 'hl-none-' + Date.now()), mcVersion: '1.18.2' }), [], 'no mods folder');
 });
+
+/* Hammer Client is built for Java 17; Minecraft up to 1.16.5 asks for Java 8 and 1.17.x for Java 16. An instance with
+   the mod then starts on Java 17 (the games run on it the same), every other instance keeps the game's own Java. */
+function clientFolder(jars) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hl-client-'));
+  for (const j of jars) fs.writeFileSync(path.join(dir, j.file), 'jar');
+  fs.writeFileSync(path.join(dir, 'versions.json'), JSON.stringify({ version: '3.0.1', jars }));
+  return dir;
+}
+
+test('Hammer Client on an old game needs Java 17: versions.json names it per jar, 17 when it does not', () => {
+  const { loadHammerClient, javaNeed } = require('../src/main/hammerclient');
+  const dir = clientFolder([
+    { file: 'hammer-client-1.17.1-3.0.1.jar', minecraft: ['1.17.1'], java: 17 },
+    { file: 'hammer-client-1.21.11-3.0.1.jar', minecraft: ['1.21.11'], java: 21 },
+    { file: 'hammer-client-1.16.5-3.0.1.jar', minecraft: ['1.16.5'] },
+  ]);
+  const client = loadHammerClient({ dir });
+  assert.equal(client.javaFor('1.17.1'), 17);
+  assert.equal(client.javaFor('1.21.11'), 21);
+  assert.equal(client.javaFor('1.16.5'), 17, 'an index without java means 17');
+  assert.equal(client.javaFor('1.12.2'), null);
+  assert.equal(javaNeed({ mcVersion: '1.17.1', loader: 'fabric', hammerClient: true }, client), 17);
+  assert.equal(javaNeed({ mcVersion: '1.16.5', loader: 'quilt' }, client), 17);
+  assert.equal(javaNeed({ mcVersion: '1.17.1', loader: 'fabric', hammerClient: false }, client), null, 'the mod switched off');
+  assert.equal(javaNeed({ mcVersion: '1.17.1', loader: 'vanilla' }, client), null);
+  assert.equal(javaNeed({ mcVersion: '1.17.1', loader: 'forge' }, client), null);
+  assert.equal(javaNeed({ mcVersion: '1.12.2', loader: 'fabric' }, client), null, 'no jar for that game');
+  assert.equal(javaNeed({ mcVersion: '1.17.1', loader: 'fabric' }), null, 'no Hammer Client in the launcher');
+});
+
+test('the Java runtime for a Java major: 8 legacy, 16 alpha, 17 gamma, 21 delta, 25 epsilon', () => {
+  const { componentFor, MAJOR } = require('../src/main/java');
+  assert.equal(componentFor(8), 'jre-legacy');
+  assert.equal(componentFor(16), 'java-runtime-alpha');
+  assert.equal(componentFor(17), 'java-runtime-gamma');
+  assert.equal(componentFor(21), 'java-runtime-delta');
+  assert.equal(componentFor(25), 'java-runtime-epsilon');
+  for (const major of [8, 16, 17, 21, 25]) assert.equal(MAJOR[componentFor(major)], major);
+});
+
+test('services: a 1.17.1 Fabric instance with Hammer Client is prepared on Java 17, the same without the mod is not', async () => {
+  const asked = [];
+  let child = null;
+  const s = createServices({
+    root: tmpDir(),
+    config: { brand: 'HammerShop', server: { address: '' } },
+    accounts: { list: () => [GRACZ], launchAuth: async () => ({ ...GRACZ, accessToken: 'token' }) },
+    emit: () => {},
+    fetchFn: mockFetch([]),
+    clientDir: clientFolder([{ file: 'hammer-client-1.17.1-3.0.1.jar', minecraft: ['1.17.1'], java: 17 }]),
+    prepareFn: async ({ minJava }) => (asked.push(minJava), { versionId: 'fabric-loader-0.16.10-1.17.1', javaPath: '/java/bin/java', javaMajor: minJava ?? 16 }),
+    launchFn: async () => {
+      child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.kill = () => child.emit('exit', null, 'SIGTERM');
+      return child;
+    },
+  });
+  const start = async (instance) => {
+    try {
+      await s.launch(instance.id);
+      child?.emit('exit', 0, null);
+    } catch {
+      // the mod's Fabric API cannot be downloaded here – only the Java asked for matters
+    }
+  };
+  await start(s.instances.create({ name: 'Z modem', mcVersion: '1.17.1', loader: 'fabric', optimized: false, hammerClient: true }));
+  await start(s.instances.create({ name: 'Bez moda', mcVersion: '1.17.1', loader: 'fabric', optimized: false, hammerClient: false }));
+  await start(s.instances.create({ name: 'Vanilla', mcVersion: '1.17.1', loader: 'vanilla' }));
+  assert.deepEqual(asked, [17, null, null]);
+});
+
+test('disk cleanup keeps the Java an instance with Hammer Client starts on, though its game asks for another', () => {
+  const cleanup = require('../src/main/cleanup');
+  const root = tmpDir();
+  const paths = { versions: path.join(root, 'versions'), runtime: path.join(root, 'runtime') };
+  fs.mkdirSync(path.join(paths.versions, '1.16.5'), { recursive: true });
+  fs.writeFileSync(path.join(paths.versions, '1.16.5', '1.16.5.json'), JSON.stringify({ id: '1.16.5', javaVersion: { component: 'jre-legacy', majorVersion: 8 } }));
+  const used = cleanup.referenced(paths, [{ mcVersion: '1.16.5', runtime: 'java-runtime-gamma' }, { mcVersion: '1.16.5', runtime: '../x' }]);
+  assert.ok(used.runtimes.has('jre-legacy'));
+  assert.ok(used.runtimes.has('java-runtime-gamma'));
+  assert.ok(![...used.runtimes].some((r) => r.includes('..')));
+});

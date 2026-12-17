@@ -2,7 +2,6 @@ package pl.hammershop.client.core;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 
 import java.net.URI;
@@ -123,7 +122,7 @@ public final class Accounts {
 
     /** Stores an answer {"accounts": {"&lt;name&gt;": "&lt;uuid&gt;"}}; every nickname asked about and not in it has no account. */
     public static void accept(List<String> asked, String body) {
-        JsonElement root = JsonParser.parseString(body);
+        JsonElement root = pl.hammershop.client.core.Json.parse(body);
         if (!root.isJsonObject() || !(root.getAsJsonObject().get("accounts") instanceof JsonObject accounts)) throw new IllegalStateException("bad answer");
         long now = System.currentTimeMillis();
         for (String name : asked) {

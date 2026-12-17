@@ -2,7 +2,6 @@ package pl.hammershop.client.ui;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -62,7 +61,7 @@ public enum Font {
             String path = "/assets/hammerclient/glyphs/" + name + ".json";
             try (InputStream in = Font.class.getResourceAsStream(path)) {
                 if (in == null) throw new IllegalStateException("Missing font metrics " + path);
-                return new Atlas(name, JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+                return new Atlas(name, pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
             } catch (java.io.IOException e) {
                 throw new IllegalStateException(e);
             }

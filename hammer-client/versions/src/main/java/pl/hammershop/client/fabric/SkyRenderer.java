@@ -241,7 +241,11 @@ public final class SkyRenderer {
 
     /** Behind the farthest chunk (render distance × 16 × √2 at a corner) and before the far plane (× 4). */
     private static float radius(Minecraft mc) {
+        //#if MC >= 1.18
         return mc.options.getEffectiveRenderDistance() * 16f * 3.2f;
+        //#else
+        return mc.options.renderDistance * 16f * 3.2f;
+        //#endif
     }
 
     /** The game's day time with the time changer's time (the sky shows the time you picked). */

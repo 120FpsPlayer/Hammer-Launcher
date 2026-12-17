@@ -31,7 +31,7 @@ const { jvmArgs, effectivePreset, zgcSupported, initialMemory } = require('./jvm
 const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
-const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage } = require('./hammerclient');
+const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage, javaNeed } = require('./hammerclient');
 const { updateNotice, writeGameNotice } = require('./updatenotice');
 const gameShare = require('./gameshare');
 const serverList = require('./servers');
@@ -902,7 +902,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       const account = await accounts.launchAuth(s.selectedAccount);
       let prepared;
       try {
-        prepared = await prepareFn({ paths, instance, settings: s, progress, instances });
+        prepared = await prepareFn({ paths, instance, settings: s, progress, instances, minJava: javaNeed(instance, hammerClient()) });
       } catch (err) {
         throw new Error(`Nie udało się przygotować gry: ${describeError(err)}. Sprawdź internet i spróbuj ponownie.`, { cause: err });
       }
@@ -1159,15 +1159,19 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     }
   }
 
-  /** The Java an instance starts with: its own Java, else what the game version asks for (a guess until installed). */
+  /**
+   * The Java an instance starts with: its own Java, else what the game version asks for (a guess until installed) –
+   * raised to Java 17 for Hammer Client on an old game (prepareInstance does the same).
+   */
   function javaOf(instance, s = settings.get()) {
     const own = instance.javaPath || s.javaPath;
     const ownMajor = own && fs.existsSync(own) ? detectJavaMajor(own) : null;
     if (ownMajor) return { major: ownMajor, known: true, own: true };
+    const need = javaNeed(instance, hammerClient()) ?? 0;
     try {
-      return { major: majorOf(JSON.parse(fs.readFileSync(path.join(paths.versions, instance.mcVersion, `${instance.mcVersion}.json`), 'utf8'))), known: true, own: false };
+      return { major: Math.max(need, majorOf(JSON.parse(fs.readFileSync(path.join(paths.versions, instance.mcVersion, `${instance.mcVersion}.json`), 'utf8')))), known: true, own: false };
     } catch {
-      return { major: javaMajorFor(instance.mcVersion), known: false, own: false }; // not installed yet
+      return { major: Math.max(need, javaMajorFor(instance.mcVersion)), known: false, own: false }; // not installed yet
     }
   }
 

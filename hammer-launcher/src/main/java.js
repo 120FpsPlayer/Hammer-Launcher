@@ -21,6 +21,15 @@ const MAJOR = {
   'java-runtime-epsilon': 25,
 };
 
+/** The Mojang runtime that gives a Java major (the newest component of that major): 17 → java-runtime-gamma. */
+function componentFor(major) {
+  if (major <= 8) return 'jre-legacy';
+  if (major <= 16) return 'java-runtime-alpha';
+  if (major <= 17) return 'java-runtime-gamma';
+  if (major <= 21) return 'java-runtime-delta';
+  return 'java-runtime-epsilon';
+}
+
 function componentOf(versionJson) {
   return versionJson?.javaVersion?.component || 'jre-legacy';
 }
@@ -121,5 +130,5 @@ async function ensureJava(paths, component, { progress, dispatcher, fetchFn } = 
   return exe;
 }
 
-module.exports = { ensureJava, fetchRuntimeManifest, runtimePlatform, javaExecutable, runtimeDir, componentOf, majorOf, javaMajorFor, detectJavaMajor, MAJOR };
+module.exports = { ensureJava, fetchRuntimeManifest, runtimePlatform, javaExecutable, runtimeDir, componentOf, componentFor, majorOf, javaMajorFor, detectJavaMajor, MAJOR };
 

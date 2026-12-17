@@ -526,7 +526,12 @@ public final class FabricPlatform implements Platform, Game {
             //#else
             net.minecraft.network.chat.Style style = net.minecraft.network.chat.Style.EMPTY.withFont(font);
             //#endif
+            //#if MC >= 1.19
             BADGES[kind] = Component.literal(kind == 2 ? "\uE001 " : "\uE000 ").withStyle(style.withColor(net.minecraft.ChatFormatting.WHITE));
+            //#else
+            // No „space” font provider before 1.19 (build.gradle leaves it out): the gap is a space of the game's font.
+            BADGES[kind] = Component.empty().append(Component.literal(kind == 2 ? "\uE001" : "\uE000").withStyle(style.withColor(net.minecraft.ChatFormatting.WHITE))).append(Component.literal(" "));
+            //#endif
         }
         return BADGES[kind];
     }
@@ -1201,7 +1206,7 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC >= 1.19.4
         return level.getBiome(pos).value().getPrecipitationAt(pos) == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
         //#else
-        return OldWorld.precipitationAt(level.getBiome(pos).value(), pos) == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
+        return OldWorld.precipitationAt(level, pos) == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
         //#endif
         //#endif
     }
@@ -2620,7 +2625,11 @@ public final class FabricPlatform implements Platform, Game {
         if (p == null) return "";
         if (biomeTick == ticks) return biome;
         biomeTick = ticks;
+        //#if MC >= 1.18.2
         biome = mc().level.getBiome(p.blockPosition()).unwrapKey().map(key -> {
+        //#else
+        biome = mc().level.registryAccess().registryOrThrow(net.minecraft.core.Registry.BIOME_REGISTRY).getResourceKey(mc().level.getBiome(p.blockPosition())).map(key -> {
+        //#endif
             //#if MC >= 1.21.11
             Identifier id = key.identifier();
             //#else

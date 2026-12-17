@@ -142,7 +142,7 @@ final class WetRenderer {
         //#elif MC >= 1.19.4
         return level.getBiome(pos).value().getPrecipitationAt(pos) == Biome.Precipitation.RAIN;
         //#else
-        return OldWorld.precipitationAt(level.getBiome(pos).value(), pos) == Biome.Precipitation.RAIN;
+        return OldWorld.precipitationAt(level, pos) == Biome.Precipitation.RAIN;
         //#endif
     }
 

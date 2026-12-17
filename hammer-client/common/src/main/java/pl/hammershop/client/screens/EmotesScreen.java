@@ -2,7 +2,6 @@ package pl.hammershop.client.screens;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
@@ -534,7 +533,7 @@ public class EmotesScreen extends UiScreen {
 
         static {
             try (InputStream s = EmotesScreen.class.getResourceAsStream("/assets/hammerclient/emote_wheel.json")) {
-                JsonObject o = JsonParser.parseReader(new InputStreamReader(s, StandardCharsets.UTF_8)).getAsJsonObject();
+                JsonObject o = pl.hammershop.client.core.Json.parse(new InputStreamReader(s, StandardCharsets.UTF_8)).getAsJsonObject();
                 INNER = o.get("inner").getAsFloat();
                 W = o.get("width").getAsInt();
                 H = o.get("height").getAsInt();

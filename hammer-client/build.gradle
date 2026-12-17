@@ -59,7 +59,8 @@ subprojects { sub ->
     }
 
     processResources {
-        def props = [version: project.version, minecraft_range: target.range, java: target.java]
+        // Fabric API was the mod „fabric” until mid-2022 (1.17.1 and older builds) – targets.json says so per target.
+        def props = [version: project.version, minecraft_range: target.range, java: target.java, fabric_api: target.fabricApiId ?: 'fabric-api']
         inputs.properties props
         filesMatching(['fabric.mod.json', '*.mixins.json']) {
             expand props
@@ -98,7 +99,13 @@ subprojects { sub ->
 
     // The common code (UI, modules, assets) goes into every jar.
     jar {
-        from project(':common').sourceSets.main.output
+        from(project(':common').sourceSets.main.output) {
+            // The font provider „space” came with 1.19 – before it the whole badge font would fail to load (the gap
+            // after the badge is then a space of the game's font, FabricPlatform.badge).
+            if (HammerPreprocessor.number(mcVersion) < HammerPreprocessor.number('1.19')) {
+                filesMatching('assets/hammerclient/font/badge.json') { filter { String line -> line.contains('"space"') ? '' : line } }
+            }
+        }
         dependsOn project(':common').tasks.named('classes')
     }
 }
@@ -111,7 +118,7 @@ tasks.register('dist', Copy) {
     }
     into layout.buildDirectory.dir('dist')
     doLast {
-        def index = [version: rootProject.mod_version, jars: targets.collect { [file: "hammer-client-${it.minecraft}-${rootProject.mod_version}.jar", minecraft: it.supports] }]
+        def index = [version: rootProject.mod_version, jars: targets.collect { [file: "hammer-client-${it.minecraft}-${rootProject.mod_version}.jar", minecraft: it.supports, java: it.java] }]
         layout.buildDirectory.file('dist/versions.json').get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(index))
     }
 }

@@ -2,7 +2,6 @@ package pl.hammershop.client.ui;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.api.Gfx;
 
 import java.io.InputStream;
@@ -31,7 +30,7 @@ public final class Draw {
     static {
         try (InputStream in = Draw.class.getResourceAsStream("/assets/hammerclient/icons.json")) {
             if (in != null) {
-                JsonObject o = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+                JsonObject o = pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
                 iconCell = o.get("cell").getAsInt();
                 iconCols = o.get("cols").getAsInt();
                 iconW = o.get("width").getAsInt();
@@ -51,7 +50,7 @@ public final class Draw {
 
     static {
         try (InputStream in = Draw.class.getResourceAsStream("/assets/hammerclient/logo.json")) {
-            JsonObject o = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonObject o = pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
             JsonObject smooth = o.getAsJsonObject("smooth");
             JsonObject pixel = o.getAsJsonObject("pixel");
             LOGO = ints(smooth.getAsJsonArray("levels"));

@@ -3,7 +3,6 @@ package pl.hammershop.client.core;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
 
@@ -401,7 +400,7 @@ public final class Friends {
 
     private static JsonObject json(String body) {
         try {
-            JsonElement e = JsonParser.parseString(body == null ? "" : body);
+            JsonElement e = pl.hammershop.client.core.Json.parse(body == null ? "" : body);
             return e != null && e.isJsonObject() ? e.getAsJsonObject() : new JsonObject();
         } catch (RuntimeException e) {
             return new JsonObject();

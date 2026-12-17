@@ -2,7 +2,6 @@ package pl.hammershop.client.core;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 
 import java.net.URI;
@@ -197,7 +196,7 @@ public final class Capes {
     public static void accept(List<String> asked, String body) {
         JsonObject capes = null;
         JsonObject looks = null;
-        JsonElement root = JsonParser.parseString(body);
+        JsonElement root = pl.hammershop.client.core.Json.parse(body);
         if (root.isJsonObject() && root.getAsJsonObject().get("capes") instanceof JsonObject o) capes = o;
         if (root.isJsonObject() && root.getAsJsonObject().get("looks") instanceof JsonObject o) looks = o;
         if (capes == null) throw new IllegalStateException("bad answer");

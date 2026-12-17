@@ -28,10 +28,18 @@ public abstract class PrecipitationMixin {
         hammer$own(cir);
     }
 
+    //#if MC >= 1.18
     @Inject(method = "warmEnoughToRain", at = @At("RETURN"), cancellable = true)
     private void hammer$warm(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
         if (FabricPlatform.fakePrecipitation() == 2) cir.setReturnValue(false);
     }
+    //#else
+    // Before 1.18 the weather renderer compared the temperature itself (rain from 0.15 up).
+    @Inject(method = "getTemperature", at = @At("RETURN"), cancellable = true)
+    private void hammer$cold(BlockPos pos, CallbackInfoReturnable<Float> cir) {
+        if (FabricPlatform.fakePrecipitation() == 2) cir.setReturnValue(0f);
+    }
+    //#endif
     //#endif
 
     private static void hammer$own(CallbackInfoReturnable<Biome.Precipitation> cir) {

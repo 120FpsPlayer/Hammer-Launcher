@@ -2,7 +2,6 @@ package pl.hammershop.client.core;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.api.Platform;
 
 import java.nio.charset.StandardCharsets;
@@ -55,7 +54,7 @@ public final class UpdateNotice {
             if (modified == seenModified) return;
             seenModified = modified;
             version = "";
-            JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+            JsonElement root = pl.hammershop.client.core.Json.parse(Files.readString(file, StandardCharsets.UTF_8));
             if (!(root instanceof JsonObject o)) return;
             JsonElement v = o.get("version");
             if (v == null || !v.isJsonPrimitive() || !VERSION.matcher(v.getAsString()).matches()) return;

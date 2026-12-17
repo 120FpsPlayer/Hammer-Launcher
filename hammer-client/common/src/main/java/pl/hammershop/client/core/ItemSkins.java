@@ -3,7 +3,6 @@ package pl.hammershop.client.core;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 
 import java.io.InputStream;
@@ -49,7 +48,7 @@ public final class ItemSkins {
         Map<String, List<String>> out = new LinkedHashMap<>();
         try (InputStream in = ItemSkins.class.getResourceAsStream(FILE)) {
             if (in != null) {
-                JsonObject root = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+                JsonObject root = pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
                 for (Map.Entry<String, JsonElement> slot : root.entrySet()) {
                     if (!(slot.getValue() instanceof JsonArray list)) continue;
                     List<String> ids = new java.util.ArrayList<>();

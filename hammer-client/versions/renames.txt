@@ -25,6 +25,9 @@ MC < 1.21 : RenderType.debugStructureQuads -> pl.hammershop.client.fabric.OldTyp
 # The options screens moved into their own package in 1.21.
 MC < 1.21 : net.minecraft.client.gui.screens.options.OptionsScreen -> net.minecraft.client.gui.screens.OptionsScreen
 MC < 1.21 : net.minecraft.client.gui.screens.options.controls.KeyBindsScreen -> net.minecraft.client.gui.screens.controls.KeyBindsScreen
+# Before 1.18 the key binds were the whole „Controls” screen.
+MC < 1.18 : net.minecraft.client.gui.screens.controls.KeyBindsScreen -> net.minecraft.client.gui.screens.controls.ControlsScreen
+MC < 1.18 : KeyBindsScreen -> ControlsScreen
 # Before 1.20.5 maps had a number for an id and the saving screen had another name.
 MC < 1.20.5 : net.minecraft.world.level.saveddata.maps.MapId -> java.lang.Integer
 MC < 1.20.5 : MapId -> Integer
