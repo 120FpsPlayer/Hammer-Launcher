@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createFeatured, cleanServer, cleanList, TTL, RETRY } = require('../src/main/featured');
+const { createFeatured, cleanServer, cleanList, cleanAnswer, TTL, RETRY, AFTER_BUMP, SPREAD, SOONEST } = require('../src/main/featured');
 const { createShopApi } = require('../src/main/shopapi');
 const { mockFetch } = require('./helpers');
 
@@ -145,4 +145,81 @@ test('featured: the list itself – at most 25 servers, each address and id once
   assert.deepEqual(cleanList([{ ...SMP }, { ...SKY, id: 'hammer-smp' }, { ...SKY, id: 'hammer-smp', address: 'trzeci.example.pl' }]).map((s) => s.id), ['hammer-smp', 'hammer-smp-2', 'hammer-smp-3']);
   const longId = 'x'.repeat(64);
   assert.equal(new Set(cleanList([{ ...SMP, id: longId }, { ...SKY, id: longId }, { ...SKY, id: longId, address: 'c.example.pl' }]).map((s) => s.id)).size, 3);
+});
+
+/* ── bumps: the servers take turns at the top (hammershop-bot src/features/featured.js – launcherList) ── */
+const HOUR = 3600e3;
+/** The website's answer with a turn: `top` first and bumped, this turn since `since`, the next one at `next` (ms). */
+const turn = (servers, top, since, next) => ({ servers: servers.map((s) => ({ ...s, bumped: s.id === top })), bumpedAt: new Date(since).toISOString(), nextBumpAt: new Date(next).toISOString() });
+
+test('featured: the server on top comes first, marked bumped until the next turn – the website\'s order is kept', async () => {
+  const now = 1_800_000_000_000;
+  const next = now + 40 * 60e3;
+  const { featured, fetchFn } = setup([{ match: /\/api\/launcher\/featured$/, json: turn([SKY, SMP], 'skyblock', next - 2 * HOUR, next) }]);
+  const list = await featured.list();
+  assert.deepEqual(list, [{ ...SKY, bumped: true, bumpedUntil: next }, SMP], 'only the one on top carries the mark');
+  assert.equal(fetchFn.calls.length, 1);
+  assert.deepEqual(await featured.find('skyblock'), { ...SKY, bumped: true, bumpedUntil: next });
+  // A list that puts the bumped server elsewhere is put right: the one on top stands first where the list is shown.
+  const odd = cleanAnswer(turn([SMP, SKY], 'skyblock', next - 2 * HOUR, next), now);
+  assert.deepEqual(odd.servers.map((s) => [s.id, s.bumped ?? false]), [['skyblock', true], ['hammer-smp', false]]);
+  assert.equal(odd.until, next);
+  // A website from before the bumps (no times), and answers whose turn makes no sense: nothing marked, the order kept.
+  for (const answer of [
+    { servers: [SKY, SMP] },
+    [SKY, SMP],
+    { ...turn([SKY, SMP], 'skyblock', next - 2 * HOUR, next), nextBumpAt: 'jutro' },
+    { ...turn([SKY, SMP], 'skyblock', next - 2 * HOUR, next), bumpedAt: null },
+    { ...turn([SKY, SMP], 'skyblock', next - 2 * HOUR, next), nextBumpAt: 12345 },
+    turn([SKY, SMP], 'skyblock', next, next - HOUR), // ends before it begins
+    turn([SKY, SMP], 'skyblock', now, now + 3 * 86_400_000), // a turn of three days
+    turn([SKY, SMP], 'skyblock', now - 9 * 86_400_000, now - 8 * 86_400_000), // long over
+    turn([SKY, SMP], 'nie-ma', next - 2 * HOUR, next), // nobody on the list is bumped
+    { ...turn([SKY, SMP], null, next - 2 * HOUR, next), servers: [{ ...SKY, bumped: 'true' }, SMP] },
+  ]) {
+    const clean = cleanAnswer(answer, now);
+    assert.deepEqual([clean.servers, clean.until], [[SKY, SMP], null], JSON.stringify(answer).slice(0, 120));
+  }
+  // Only the known fields come out – bumped and bumpedUntil come from the turn, never from the entry itself.
+  assert.deepEqual(cleanServer({ ...SMP, bumped: true, bumpedUntil: 1 }), SMP);
+});
+
+test('featured: kept for 5 minutes – and asked again half a minute after the next bump, not later', async () => {
+  const clock = { now: 1_800_000_000_000 };
+  let next = clock.now + 2 * 60e3; // the next turn in 2 minutes
+  let asked = 0;
+  const api = { getFeatured: async () => ((asked += 1), turn([SMP, SKY], asked % 2 ? 'hammer-smp' : 'skyblock', next - 2 * HOUR, next)) };
+  const featured = createFeatured({ api, now: () => clock.now, spread: () => 0 });
+  assert.equal((await featured.list())[0].id, 'hammer-smp');
+  clock.now = next + AFTER_BUMP - 1;
+  await featured.list();
+  assert.equal(asked, 1, 'still the same turn (plus a few seconds for the website)');
+  clock.now = next + AFTER_BUMP;
+  next += 2 * HOUR;
+  const after = await featured.list();
+  assert.equal(asked, 2);
+  assert.deepEqual(after.map((s) => [s.id, s.bumped ?? false]), [['skyblock', true], ['hammer-smp', false]]);
+  // Far from a bump: the usual 5 minutes.
+  clock.now += TTL - 1;
+  await featured.list();
+  assert.equal(asked, 2);
+  clock.now += 1;
+  await featured.list();
+  assert.equal(asked, 3);
+  // A clock ahead of the website's: the bump the website has not made yet is asked for at most every 30 seconds.
+  const late = { now: 1_800_000_000_000 };
+  let n = 0;
+  const behind = createFeatured({ api: { getFeatured: async () => ((n += 1), turn([SMP, SKY], 'hammer-smp', late.now - 2 * HOUR, late.now - 10e3)) }, now: () => late.now, spread: () => 0 });
+  await behind.list();
+  late.now += SOONEST - 1;
+  await behind.list();
+  assert.equal(n, 1);
+  late.now += 1;
+  await behind.list();
+  assert.equal(n, 2);
+  // Through the real shop API client: the times come along.
+  const { featured: real } = setup([{ match: /\/featured$/, json: turn([SKY, SMP], 'skyblock', 1_800_000_000_000 - HOUR, 1_800_000_000_000 + HOUR) }]);
+  assert.equal((await real.list())[0].bumpedUntil, 1_800_000_000_000 + HOUR);
+  // Spread over up to 25 seconds by default, so the launchers do not all ask in the same second.
+  assert.equal(SPREAD, 25_000);
 });

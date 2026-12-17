@@ -264,8 +264,10 @@
       `article.sb-slide${on ? '.on' : ''}${o.bannerImage ? '.pic' : ''}`,
       { style: looks(o), 'data-offer': o.id, 'aria-hidden': on ? null : 'true' },
       h('span.sb-bg', { 'aria-hidden': 'true' }),
+      ui().fx.aurora('.sb'),
       h('span.sb-shade', { 'aria-hidden': 'true' }),
       h('span.sb-rays', { 'aria-hidden': 'true' }),
+      ui().fx.embers(18, o.id, 250),
       h(
         'div.sb-body',
         offerIcon(o, '.lg'),
@@ -290,8 +292,10 @@
       h(
         'article.sb-slide.on.plus',
         h('span.sb-bg', { 'aria-hidden': 'true' }),
+        ui().fx.aurora('.sb'),
         h('span.sb-shade', { 'aria-hidden': 'true' }),
         h('span.sb-rays', { 'aria-hidden': 'true' }),
+        ui().fx.embers(18, 'hammer-plus', 250),
         h(
           'div.sb-body',
           h('span.offer-icon.lg.crown', icon('crown')),
@@ -315,6 +319,7 @@
           ),
         ),
       ),
+      ui().fx.ring('.sb-ring'),
     );
   }
 
@@ -347,6 +352,7 @@
       `section.shop-banner${many ? '.many' : ''}`,
       { 'aria-roledescription': 'karuzela', 'aria-label': 'Oferty' },
       h('div.sb-track', slides),
+      ui().fx.ring('.sb-ring'),
       many ? h('div.sb-dots', dots) : null,
       many ? h('span.sb-time', { 'aria-hidden': 'true' }, h('i')) : null,
     );
@@ -562,6 +568,8 @@
         h(
           `div.sm-plan${p.days ? '' : '.forever'}${cut ? '.cut' : ''}`,
           { 'data-plan': p.id, title: p.name },
+          p.days ? null : ui().fx.ring(),
+          p.days ? null : ui().fx.embers(9, p.id, 200),
           !p.days ? h('span.shop-pack-flag', 'Na zawsze') : p === most && st.plans.length > 2 ? h('span.shop-pack-flag.mid', 'Najwięcej dni') : null,
           h('span.sm-plan-crown', icon('crown')),
           h('b.sm-plan-amount', p.days ? fmt.num(p.days) : 'Na zawsze'),
@@ -604,12 +612,14 @@
       if (!o.subscribed) buy.onclick = () => pay('offer', o, buy, draw);
       const cut = cutOf('offer', o);
       return h(
-        `div.sm-offer${o.bannerImage ? '.pic' : ''}${cut ? '.cut' : ''}${monthly(o) ? '.month' : ''}`,
+        `div.sm-offer${o.bannerImage ? '.pic' : ''}${cut ? '.cut' : ''}${monthly(o) ? '.month' : ''}${o.featured ? '.featured' : ''}`,
         { style: looks(o), 'data-offer': o.id },
+        o.featured ? ui().fx.ring() : null,
         h(
           'div.sm-offer-art',
           h('span.sb-bg', { 'aria-hidden': 'true' }),
           h('span.sb-shade', { 'aria-hidden': 'true' }),
+          ui().fx.embers(o.featured ? 9 : 5, o.id, 120),
           offerIcon(o),
           o.badge ? HS.raw(h('span.sb-badge', o.badge)) : null,
           monthly(o) ? h('span.sm-offer-kind', icon('calendar-check'), 'co miesiąc') : null,
@@ -647,6 +657,8 @@
       return h(
         `div.shop-pack${p === best ? '.best' : ''}${mid ? '.mid' : ''}${cut ? '.cut' : ''}`,
         { 'data-pack': p.id },
+        p === best ? ui().fx.ring() : null,
+        p === best ? ui().fx.embers(10, p.id, 210) : null,
         p.badge ? HS.raw(h('span.shop-pack-flag.own', p.badge)) : p === best ? h('span.shop-pack-flag', 'Najlepsza cena') : mid ? h('span.shop-pack-flag.mid', 'Najczęściej wybierana') : null,
         h('div.shop-pack-coins', { 'data-size': String(Math.min(3, i + 1)) }, coin('.xl'), coin('.xl'), coin('.xl')),
         h('b.shop-pack-amount', fmt.num(p.hammers)),

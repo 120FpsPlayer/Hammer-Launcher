@@ -72,6 +72,37 @@
   /** The small pixel sword that marks „Przedmioty” in the tabs. */
   const itemMark = () => h('img.isk-mark', { src: 'assets/itemskins/sword_hammer.png', alt: '', draggable: 'false' });
 
+  /*
+   * ── the living details: sparks rising through a card, a slow aurora behind it, a light running round its edge ──
+   * Plain elements with CSS animations on transform and opacity only (styles.css .fx-*): no canvas, nothing for the
+   * processor to draw by hand. They stand still while nobody looks (the window hidden or away, a game running –
+   * core.js fxHold → :root.fx-hold) and are left out when the system asks for less motion.
+   */
+  /** A repeatable random series from a text: the same card gets the same sparks every time it is drawn. */
+  function seeded(text) {
+    let x = [...String(text)].reduce((a, ch) => Math.imul(a ^ ch.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296;
+  }
+  const fx = {
+    /** n sparks rising `rise` px through the card, each with its own place, size, speed, sway and brightness. */
+    embers(n, seed = 'hammer', rise = 180) {
+      const r = seeded(seed);
+      return h(
+        'span.fx-embers',
+        { 'aria-hidden': 'true', style: { '--rise': `-${rise}px` } },
+        Array.from({ length: n }, () => {
+          const d = 5 + r() * 6;
+          return h('i', { style: { '--x': `${(r() * 100).toFixed(1)}%`, '--s': `${(2 + r() * 3.5).toFixed(1)}px`, '--d': `${d.toFixed(2)}s`, '--t': `${(-r() * d).toFixed(2)}s`, '--dx': `${Math.round((r() - 0.5) * 70)}px`, '--o': (0.45 + r() * 0.5).toFixed(2) } });
+        }),
+      );
+    },
+    /** A slow gold-and-ember aurora drifting behind the card. */
+    aurora: (cls = '') => h(`span.fx-aurora${cls}`, { 'aria-hidden': 'true' }),
+    /** A light running round the card's edge (the card needs position and a border radius). */
+    ring: (cls = '') => h(`span.fx-ring${cls}`, { 'aria-hidden': 'true' }, h('i')),
+  };
+  const DAY_MS = 86_400_000;
+
   /* ── the currency ── */
   /** The młotek coin – our own picture: the logo's hammer on a gold coin (assets/mlotek*.svg, scripts/gen-mlotek.js). */
   const coin = (cls = '') => h(`span.hm${cls}`, { 'aria-hidden': 'true' });
@@ -159,12 +190,15 @@
     return asking;
   }
   const entryOf = (key) => current()?.catalogue.find((e) => e.key === key) ?? null;
-  /** How long until a moment the state named (endsIn / resetsIn counted from when it was answered): „7 h 12 min”. */
+  /** The time still left of a moment the state named (endsIn / resetsIn counted from when it was answered), in ms. */
+  const restOf = (ms) => Math.max(0, ms - (Date.now() - (current()?.at ?? Date.now())));
+  /** How long until a moment the state named: „7 h 12 min”. */
   function left(ms) {
-    const rest = Math.max(0, ms - (Date.now() - (current()?.at ?? Date.now())));
-    const m = Math.ceil(rest / 60000);
+    const m = Math.ceil(restOf(ms) / 60000);
     return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.max(1, m)} min`;
   }
+  /** The part of the day the deal still has (its bar): 1 just after midnight, 0 at the next one. */
+  const dayLeft = (ms) => Math.min(1, restOf(ms) / DAY_MS).toFixed(4);
 
   /* ── the counter in the title bar ── */
   function drawPill() {
@@ -381,7 +415,7 @@
       const st = current();
       const inPlus = e.plus && st.plus && !e.owned;
       const badges = [
-        e.deal ? h('span.shop-badge.deal', `−${st.deal?.percent ?? 0}%`) : null,
+        e.deal ? h('span.shop-badge.deal.fx-beat', `−${st.deal?.percent ?? 0}%`) : null,
         // in the set: free while Hammer+ runs („Hammer+” on the picture, with or without it)
         e.plus && !e.owned ? h('span.shop-badge.plus', { title: st.plus ? 'Masz to teraz w Hammer+' : 'W zestawie Hammer+' }, icon('crown'), 'Hammer+') : null,
         e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
@@ -413,14 +447,18 @@
         `button.shop-deal${e.owned ? '.owned' : ''}`,
         { type: 'button', 'data-key': e.key, onclick: () => itemDialog(e.key, { onDone: draw }) },
         h('span.shop-deal-rays', { 'aria-hidden': 'true' }),
+        fx.aurora('.deal'),
+        e.owned ? null : fx.embers(14, e.key, 230),
         h('div.shop-deal-pic', pic(e, 118)),
         h(
           'div.shop-deal-txt',
-          h('span.shop-eyebrow', icon('percent'), h('span', 'Okazja dnia'), h('em', `−${st.deal.percent}%`)),
+          h('span.shop-eyebrow', icon('percent'), h('span', 'Okazja dnia'), h('em.fx-beat', `−${st.deal.percent}%`)),
           nameEl(e, 'b'),
           h('small', kindLabel(e)),
-          e.owned ? HS.chip('Masz', 'ok', 'check') : h('span.shop-price.big', h('s', fmt.num(e.was)), coins(e.price, '.big')),
+          e.owned ? HS.chip('Masz', 'ok', 'check') : h('span.shop-price.big.fx-sheen', h('s', fmt.num(e.was)), coins(e.price, '.big')),
           h('span.shop-deal-left', icon('clock'), h('span', 'Jeszcze'), h('b', { 'data-left': 'deal' }, left(st.deal.endsIn))),
+          // what is left of the Polish day: the bar empties towards midnight, when the next deal comes
+          h('span.shop-deal-day', { title: 'Okazja kończy się o północy – potem przychodzi następna', 'aria-hidden': 'true' }, h('i', { 'data-day': 'deal', style: { '--left': dayLeft(st.deal.endsIn) } })),
           e.owned ? null : h('span.shop-deal-go', h('span', 'Zobacz okazję'), icon('chevron-right')),
         ),
       );
@@ -545,6 +583,7 @@
         const now = current();
         if (!now) return;
         for (const el of body.querySelectorAll('[data-left]')) el.textContent = left(el.dataset.left === 'deal' ? (now.deal?.endsIn ?? 0) : now.daily.resetsIn);
+        for (const el of body.querySelectorAll('[data-day]')) el.style.setProperty('--left', dayLeft(now.deal?.endsIn ?? 0));
       }, 30_000);
       return undefined;
     }
@@ -595,5 +634,5 @@
   }
 
   HS.views.shop = { title: 'Sklep', icon: 'store', render };
-  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, itemSkinPic, itemMark, DUO_EMOTES, duoMark };
+  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx };
 })();

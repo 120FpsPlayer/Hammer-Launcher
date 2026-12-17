@@ -23,9 +23,12 @@ function line(s) {
 
 function listEmbed(guildId) {
   const servers = featured.list(guildId);
+  // The servers take turns at the top of the launcher's list (featured.bump) – who is there now, and until when.
+  const top = featured.bump(guildId);
+  const head = top ? `⬆️ Teraz na górze w launcherze: **${truncate(top.server.name, 40)}** – do <t:${Math.floor(top.next / 1000)}:t>. Kolejność zmienia się sama ${featured.BUMP_EVERY}.\n\n` : '';
   return embed(COLORS.brand)
     .setTitle(`🌍 Polecane serwery (${servers.length}/${featured.MAX_SERVERS})`)
-    .setDescription(truncate(servers.map(line).join('\n\n') || `Lista jest pusta – dodaj pierwszy serwer przez \`${slash('featured add')}\`.`, 4000));
+    .setDescription(truncate(servers.length ? head + servers.map(line).join('\n\n') : `Lista jest pusta – dodaj pierwszy serwer przez \`${slash('featured add')}\`.`, 4000));
 }
 
 function detailFields(s) {

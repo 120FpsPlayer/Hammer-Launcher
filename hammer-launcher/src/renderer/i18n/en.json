@@ -2503,7 +2503,12 @@
     "Chcę dostać zakup od razu. Wiem, że to produkt cyfrowy: po jego dostarczeniu tracę prawo odstąpienia od umowy i nie ma zwrotów.": "I want it delivered right away. I understand it is a digital product: once delivered I lose the right of withdrawal and there are no refunds.",
     "Regulamin": "Terms",
     "Kup ofertę": "Buy the offer",
-    "Zaznacz zgodę na natychmiastowe dostarczenie, żeby przejść do płatności.": "Tick the consent to immediate delivery to go on to payment."
+    "Zaznacz zgodę na natychmiastowe dostarczenie, żeby przejść do płatności.": "Tick the consent to immediate delivery to go on to payment.",
+    "Podbity": "Bumped",
+    "Ten serwer jest teraz na górze listy – co 2 godziny na górę trafia kolejny polecany serwer.": "This server is on top of the list now – every 2 hours the next featured server takes the top.",
+    "Serwery na zmianę trafiają na górę – co 2 godziny inny.": "The servers take turns at the top – a different one every 2 hours.",
+    "Następna zmiana o": "Next change at",
+    "Okazja kończy się o północy – potem przychodzi następna": "The deal ends at midnight – then the next one comes"
   },
   "contexts": [
     { "in": ".skin-page", "strings": { "Zestawy": "Outfits" } },

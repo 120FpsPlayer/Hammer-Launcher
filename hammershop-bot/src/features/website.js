@@ -157,6 +157,20 @@ function featuredServers() {
   return guild ? require('./featured').publicList(guild.id) : [];
 }
 
+/** The same list as the launcher gets it: in the order of the turns at the top, with the one on top now (featured.launcherList). */
+function featuredForLauncher() {
+  const guild = guildOf();
+  return guild ? require('./featured').launcherList(guild.id) : { servers: [], bumpedAt: null, nextBumpAt: null };
+}
+
+/** The server on top of the launcher's list now, for the panel and Hammer AI: { id, name, address, at, next, hours, every } | null. */
+function featuredBump() {
+  const guild = guildOf();
+  const featured = require('./featured');
+  const top = guild ? featured.bump(guild.id) : null;
+  return top ? { id: top.server.id, name: top.server.name, address: top.server.address, at: top.at, next: top.next, hours: featured.BUMP_HOURS, every: featured.BUMP_EVERY } : null;
+}
+
 const inviteOf = () => env.web.invite || (guildOf() && db.guild(guildOf().id).webInvite?.url) || null;
 
 /** A permanent invite for the website's Support / community buttons (once; DISCORD_INVITE_URL wins). */
@@ -1042,6 +1056,7 @@ const panelAnnouncements = {
 /** The featured servers for the panel – the same list /featured edits. */
 const panelFeatured = {
   list: () => featuredServers(),
+  bump: () => featuredBump(),
   add: (fields, by) => require('./featured').add(needGuild().id, { ...fields, addedBy: by }),
   remove: (id) => require('./featured').remove(needGuild().id, id),
 };
@@ -1240,7 +1255,7 @@ function start(c) {
       console.warn('💾 Nie udało się zapisać bazy strony przy zamykaniu:', err.message);
     }
   });
-  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredServers, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, discord: panelDiscord,
+  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredForLauncher, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, discord: panelDiscord,
     giveaways: panelGiveaways, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded, shopBought });
   server.on('error', (err) => {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
@@ -1282,7 +1297,7 @@ hooks.on('inviteDelete', (invite) => {
 });
 
 module.exports = {
-  catalog, featuredServers, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, tooYoung, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
+  catalog, featuredServers, featuredForLauncher, featuredBump, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, tooYoung, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
   deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, panelProfiles, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
   panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelPartners, panelCreators, panelPings, panelDiscord, seasonChanged, seasonDiscord, bugReport, galleryAdded,
   panelGiveaways,

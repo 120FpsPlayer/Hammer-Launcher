@@ -153,7 +153,15 @@ function state(ctx, { full = false, now = Date.now() } = {}) {
   if (h?.featured?.list) {
     part('polecane_serwery', () => {
       const servers = h.featured.list();
-      return { ile: servers.length, limit: featured.MAX_SERVERS, lista: servers.slice(0, full ? featured.MAX_SERVERS : 10).map((s) => ({ nazwa: s.name, adres: s.address, ...(s.tags?.length && { tagi: s.tags }), ...(full && { opis: s.description, wersja: s.mc, loader: s.loader }) })) };
+      // They take turns at the top of the launcher's list by themselves (src/features/featured.js – bump).
+      const top = h.featured.bump?.() ?? null;
+      const until = top ? require('../lib/intl').dateText(top.next, 'pl-PL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Warsaw' }) : null;
+      return {
+        ile: servers.length,
+        limit: featured.MAX_SERVERS,
+        ...(top && { na_gorze: `${top.name} – do ${until}`, kolejnosc: `zmienia się sama ${featured.BUMP_EVERY}: na górę trafia kolejny serwer, po kolei według dodania` }),
+        lista: servers.slice(0, full ? featured.MAX_SERVERS : 10).map((s) => ({ nazwa: s.name, adres: s.address, ...(s.tags?.length && { tagi: s.tags }), ...(full && { opis: s.description, wersja: s.mc, loader: s.loader }) })),
+      };
     });
   }
   part('motyw_sezonowy', () => {
@@ -232,7 +240,8 @@ const TOOLS = [
     name: 'polecany_serwer',
     description:
       `Przygotuj dodanie serwera Minecraft do listy „Polecane serwery” w launcherze albo zdjęcie go z tej listy. ${CARD} ` +
-      'Serwer partnera albo streamera trafia na listę sam z zakładki Partnerstwa – tu dodajesz tylko zwykłe polecane serwery. Aktualna lista: stan_panelu → polecane_serwery.',
+      'Serwer partnera albo streamera trafia na listę sam z zakładki Partnerstwa – tu dodajesz tylko zwykłe polecane serwery. Aktualna lista: stan_panelu → polecane_serwery. ' +
+      `Kolejności nie ustawiasz: serwery same ${featured.BUMP_EVERY} po kolei trafiają na górę listy w launcherze (stan_panelu → polecane_serwery → na_gorze).`,
     strict: true,
     input_schema: object({
       operacja: oneOf(['dodaj', 'usun'], 'dodaj albo usun'),

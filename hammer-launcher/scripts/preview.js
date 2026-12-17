@@ -464,8 +464,9 @@ function mock() {
   };
   const recipePreview = (name, notes = []) => ({ token: `t${Date.now()}`, summary: { name, mc: '1.21.1', loader: 'fabric', loaderVersion: notes.length ? null : '0.16.10', hammerClient: true, mods: 38, resourcepacks: 2, shaders: 1, servers: 3, options: true }, notes });
   const NOT_INVITE = 'To nie wygląda na zaproszenie do Hammer Launchera. Zaproszenie zaczyna się od „hammer://join” albo prowadzi do strony …/join.';
+  // The servers take turns at the top (main: featured.js): Hammer SMP's turn now, until the next even UTC hour.
   const FEATURED = [
-    { id: 'hammer-smp', name: 'Hammer SMP', address: 'mc.hammershop.pl', description: 'Survival bez wipe’ów: działki, ekonomia i eventy co weekend. Spokojna społeczność i aktywna administracja.', tags: ['survival', 'ekonomia', 'eventy'], icon: null, mc: '1.21.1', loader: 'fabric', pack: null },
+    { id: 'hammer-smp', name: 'Hammer SMP', address: 'mc.hammershop.pl', description: 'Survival bez wipe’ów: działki, ekonomia i eventy co weekend. Spokojna społeczność i aktywna administracja.', tags: ['survival', 'ekonomia', 'eventy'], icon: null, mc: '1.21.1', loader: 'fabric', pack: null, bumped: true, bumpedUntil: Math.ceil((now + 60e3) / 7200e3) * 7200e3 },
     { id: 'skyblock', name: 'Hammer Skyblock', address: 'sky.hammershop.pl', description: 'Wyspy, misje i ranking wysp. Nowy sezon co trzy miesiące.', tags: ['skyblock'], icon: null, mc: '1.21.1', loader: null, pack: null },
     { id: 'fo-smp', name: 'Wspólny świat z paczką Fabulously Optimized', address: 'fo.example.pl:25570', description: 'Serwer dla graczy z paczką FO – shadery, mapa i głosowy czat zbliżeniowy.', tags: ['shadery', 'bez pvp'], icon: null, mc: '1.20.4', loader: 'fabric', pack: 'fabulously-optimized' },
     { id: 'pvp', name: 'Arena PvP 1.8', address: 'pvp.example.pl', description: 'Klasyczne PvP: kity, duele i turnieje w każdą sobotę.', tags: ['pvp', 'turnieje'], icon: null, mc: '1.8.9', loader: 'vanilla', pack: null },

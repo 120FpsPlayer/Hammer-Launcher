@@ -1055,6 +1055,13 @@
         ]));
       });
       if (!r.servers.length) list.appendChild(el('p', { class: 'empty', text: 'Lista jest pusta – w launcherze nie ma karty „Polecane serwery”.' }));
+      // The servers take turns at the top of the launcher's list (src/features/featured.js – bump): who is there now.
+      var bump = r.bump;
+      var note = $('servers-bump');
+      note.hidden = !bump;
+      if (bump) {
+        note.textContent = 'Kolejność zmienia się ' + bump.every + ' – teraz na górze: ' + bump.name + ' (do ' + new Date(bump.next).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }) + ')';
+      }
     });
   };
   $('server-form').addEventListener('submit', function (event) {

@@ -550,6 +550,15 @@ test('featured servers from the panel reach the launcher', async () => {
   assert.match((await admin('POST', 'featured', { body: { name: 'Zły', address: 'https://x', description: 'x' } })).body.error, /host/);
   assert.equal((await call('GET', '/api/launcher/featured')).body.servers[0].name, 'Hammer SMP');
   assert.equal((await admin('GET', 'featured')).body.servers.length, 1);
+  assert.equal((await admin('GET', 'featured')).body.bump, null, 'one server: no turns at the top');
+  // Two: they take turns at the top of the launcher's list – the panel says who is there and until when.
+  await admin('POST', 'featured', { who: 'admin', body: { name: 'Skyblock', address: 'sky.hammershop.pl', description: 'Wyspy.' } });
+  const { bump } = (await admin('GET', 'featured')).body;
+  assert.ok(['hammer-smp', 'skyblock'].includes(bump.id), JSON.stringify(bump));
+  assert.equal(bump.every, 'co 2 godziny');
+  assert.ok(bump.next > Date.now() && bump.next - bump.at === 2 * 3600e3 && bump.next % (2 * 3600e3) === 0);
+  assert.equal((await call('GET', '/api/launcher/featured')).body.servers.length, 2);
+  assert.equal((await admin('DELETE', 'featured/skyblock')).status, 200);
   assert.equal((await admin('DELETE', 'featured/hammer-smp')).status, 200);
   assert.equal((await admin('DELETE', 'featured/hammer-smp')).status, 404);
 });

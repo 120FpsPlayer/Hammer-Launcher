@@ -10,6 +10,14 @@
  *     own server too, with the tag „streamer”)
  *     id – from the name ("hammer-smp") · address – host or host:port, lowercase · tags – up to 6 short words
  *     icon – an https picture or null · mc – "1.21.4" or null · loader – one of LOADERS or null · pack – a Modrinth slug / id or null
+ *
+ * Bumps („podbicie”): the servers take turns at the top of the launcher's list, so every one of them gets its time
+ * there. Time is cut into slots of BUMP_HOURS (2 h, counted from the Unix epoch: every even UTC hour); each new slot
+ * puts the next server of the cycle on top. The cycle is the order the servers were added in (addedAt, then id), so a
+ * server added later joins the end of the round and nobody else moves; a removed one simply drops out, and when it was
+ * the one on top, the next one of the cycle takes over at once. Which server is on top is kept in
+ *   db.guild(id).featuredBump = { id, addedAt, slot }   (slot = Math.floor(time / BUMP_MS) of the moment it got there)
+ * and moved on lazily, when the list is asked for (bump()). With fewer than two servers there is no turn (null).
  */
 
 const db = require('../lib/db');
@@ -21,6 +29,9 @@ const MAX_TAGS = 6;
 const LIMITS = { name: 40, description: 200, tag: 20, icon: 300, pack: 200 };
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const MC_VERSION = /^\d{1,2}\.\d{1,3}(?:\.\d{1,3})?$/;
+
+const BUMP_HOURS = 2;
+const BUMP_MS = BUMP_HOURS * 60 * 60 * 1000;
 
 const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 const list = (guildId) => db.guild(guildId).featuredServers;
@@ -169,4 +180,66 @@ const publicList = (guildId) =>
     pack: s.pack ?? null,
   }));
 
-module.exports = { LOADERS, MAX_SERVERS, MAX_TAGS, LIMITS, list, find, check, add, update, remove, publicList, parseAddress, parseIcon, parseTags, parsePack };
+/* ── bumps: every BUMP_HOURS the next server of the cycle stands first ── */
+
+/** The order of the turns: the oldest server first (addedAt, then id – the same order however the list was edited). */
+const before = (a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const cycle = (guildId) => [...list(guildId)].sort(before);
+const slotOf = (time) => Math.floor(time / BUMP_MS);
+/** „co 2 godziny” – how often the server on top changes, in words (the panel, Hammer AI and /featured say it). */
+const BUMP_EVERY = BUMP_HOURS === 1 ? 'co godzinę' : `co ${BUMP_HOURS} ${BUMP_HOURS % 10 >= 2 && BUMP_HOURS % 10 <= 4 && (BUMP_HOURS % 100 < 12 || BUMP_HOURS % 100 > 14) ? 'godziny' : 'godzin'}`;
+
+/**
+ * The server on top now: { server, at, next } (at / next – when this turn began and when the next one comes, ms) –
+ * null when there are fewer than two servers. Moves the kept pointer on by the slots that passed since it was last
+ * asked; the very first turn starts at the server the slot number points to (not always the oldest one).
+ */
+function bump(guildId, now = Date.now()) {
+  const servers = cycle(guildId);
+  const n = servers.length;
+  if (n < 2) return null;
+  const slot = slotOf(now);
+  const g = db.guild(guildId);
+  const was = g.featuredBump && Number.isFinite(g.featuredBump.slot) ? g.featuredBump : null;
+  let index;
+  if (!was) index = ((slot % n) + n) % n;
+  else {
+    const steps = Math.max(0, slot - was.slot); // (a clock that went back changes nothing)
+    const place = servers.findIndex((s) => s.id === was.id);
+    if (place >= 0) index = (place + steps) % n;
+    else {
+      // The server on top left the list: the one after it in the cycle takes over now (it would have been next anyway).
+      const after = servers.findIndex((s) => before(s, { id: String(was.id ?? ''), addedAt: Number(was.addedAt) || 0 }) > 0);
+      index = ((after < 0 ? 0 : after) + Math.max(0, steps - 1)) % n;
+    }
+  }
+  const server = servers[index];
+  const since = Math.max(slot, was?.slot ?? slot);
+  if (was?.id !== server.id || was?.slot !== since) {
+    g.featuredBump = { id: server.id, addedAt: server.addedAt ?? 0, slot: since };
+    db.save();
+  }
+  return { server, at: slot * BUMP_MS, next: (slot + 1) * BUMP_MS };
+}
+
+/**
+ * The list as GET /api/launcher/featured answers it: the servers in the order of the turns – the one on top first,
+ * then the ones whose turn comes next – each with `bumped` (true only for the first), and when that turn began and
+ * when the next one comes (ISO 8601; null without a turn, i.e. with fewer than two servers). A launcher that knows
+ * nothing about bumps (1.0.9) still shows the servers in this order.
+ */
+function launcherList(guildId, now = Date.now()) {
+  const top = bump(guildId, now);
+  const servers = publicList(guildId);
+  if (!top) return { servers: servers.map((s) => ({ ...s, bumped: false })), bumpedAt: null, nextBumpAt: null };
+  const order = cycle(guildId).map((s) => s.id);
+  const first = order.indexOf(top.server.id);
+  const rank = (id) => (order.indexOf(id) - first + order.length) % order.length;
+  return {
+    servers: servers.sort((a, b) => rank(a.id) - rank(b.id)).map((s) => ({ ...s, bumped: s.id === top.server.id })),
+    bumpedAt: new Date(top.at).toISOString(),
+    nextBumpAt: new Date(top.next).toISOString(),
+  };
+}
+
+module.exports = { LOADERS, MAX_SERVERS, MAX_TAGS, LIMITS, BUMP_HOURS, BUMP_MS, BUMP_EVERY, list, find, check, add, update, remove, publicList, bump, launcherList, parseAddress, parseIcon, parseTags, parsePack };
