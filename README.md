@@ -44,7 +44,7 @@
 - 🗂️ **Instancje** – każda z własnymi modami, światami i ustawieniami. **Vanilla, Fabric, Quilt, Forge i NeoForge**, dowolna wersja gry.
 - ⚡ **Optymalizacja** – RAM dobrany do komputera, flagi Javy, **mody wydajnościowe** (Sodium, Lithium, FerriteCore i inne), presety grafiki i **Test FPS**, który porówna wynik przed i po.
 - 🧩 **Mody z Modrinth** – wyszukiwarka modów, paczek tekstur, **shaderów** i paczek modów. Zależności instalują się same, a każdą aktualizację da się cofnąć.
-- 🔨 **Hammer Client** – nasz mod do gry: własne menu, panel modułów pod **prawym Shiftem**, **HUD z edytorem**, minimapa, waypointy, zoom, znajomi w grze. Działa na Minecrafcie **od 1.16.5 do 26.4** (1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 i każda wersja od 1.20).
+- 🔨 **Hammer Client** – nasz mod do gry: własne menu, panel modułów pod **prawym Shiftem**, **HUD z edytorem**, minimapa, waypointy, zoom, znajomi w grze. Działa na Minecrafcie **od 1.8.9 do 26.4** (1.8.9, 1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 i każda wersja od 1.20; na 1.8.9 lżejsza wersja – menu, panel, HUD, minimapa, zoom, przełączany sprint – bez nieba, emotek i kosmetyków 3D).
 - 👕 **Skórki i peleryny** – podgląd postaci, zmiana skórki bez wchodzenia na minecraft.net, darmowe peleryny Hammer.
 - 🌍 **Serwery, światy i znajomi** – status serwerów na żywo, kopie zapasowe światów, zaproszenia jednym linkiem i gra ze znajomymi.
 - 🩺 **Pomoc przy crashu** – gdy gra się wyłączy, launcher wyjaśni **po polsku**, co się stało i co zrobić.
@@ -114,7 +114,7 @@ Więcej na **[hammerclient.com/hammer-plus](https://hammerclient.com/hammer-plus
 - 🗂️ **Instances** – each with its own mods, worlds and settings. **Vanilla, Fabric, Quilt, Forge and NeoForge**, any game version.
 - ⚡ **Optimization** – RAM matched to your PC, tuned Java flags, **performance mods** (Sodium, Lithium, FerriteCore and more), graphics presets and an **FPS test** that compares before and after.
 - 🧩 **Mods from Modrinth** – search mods, resource packs, **shaders** and modpacks. Dependencies install themselves and every update can be rolled back.
-- 🔨 **Hammer Client** – our in-game mod: a custom menu, a module panel on **Right Shift**, a **HUD editor**, minimap, waypoints, zoom and friends in game. Works on Minecraft **1.16.5 to 26.4** (1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 and every version from 1.20).
+- 🔨 **Hammer Client** – our in-game mod: a custom menu, a module panel on **Right Shift**, a **HUD editor**, minimap, waypoints, zoom and friends in game. Works on Minecraft **1.8.9 to 26.4** (1.8.9, 1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 and every version from 1.20; on 1.8.9 a lighter edition – menu, panel, HUD, minimap, zoom, toggle sprint – without skies, emotes and 3D cosmetics).
 - 👕 **Skins and capes** – character preview, change your skin without visiting minecraft.net, free Hammer capes.
 - 🌍 **Servers, worlds and friends** – live server status, world backups, one-link invites and playing together.
 - 🩺 **Crash help** – when the game closes, the launcher explains what happened and what to do.
