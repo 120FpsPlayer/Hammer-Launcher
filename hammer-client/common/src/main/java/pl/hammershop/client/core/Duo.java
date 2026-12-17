@@ -2,6 +2,7 @@ package pl.hammershop.client.core;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
@@ -375,12 +376,12 @@ public final class Duo {
     }
 
     private static String str(JsonObject o, String key) {
-        return o != null && o.get(key) instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsString() : "";
+        return o != null && o.get(key) instanceof JsonPrimitive v ? v.getAsString() : "";
     }
 
     private static long num(JsonObject o, String key, long fallback) {
         try {
-            return o != null && o.get(key) instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsLong() : fallback;
+            return o != null && o.get(key) instanceof JsonPrimitive v ? v.getAsLong() : fallback;
         } catch (RuntimeException e) {
             return fallback;
         }

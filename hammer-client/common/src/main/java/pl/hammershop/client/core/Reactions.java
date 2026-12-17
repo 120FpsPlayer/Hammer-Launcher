@@ -2,6 +2,7 @@ package pl.hammershop.client.core;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
 import pl.hammershop.client.api.Platform;
@@ -154,8 +155,8 @@ public final class Reactions {
             long ago = 0;
             if (e != null && e.isJsonObject()) {
                 JsonObject o = e.getAsJsonObject();
-                if (o.get("reaction") instanceof JsonElement v && v.isJsonPrimitive()) id = v.getAsString();
-                if (o.get("ago") instanceof JsonElement v && v.isJsonPrimitive()) ago = Math.max(0, Math.min(KEEP_MS, v.getAsLong()));
+                if (o.get("reaction") instanceof JsonPrimitive v) id = v.getAsString();
+                if (o.get("ago") instanceof JsonPrimitive v) ago = Math.max(0, Math.min(KEEP_MS, v.getAsLong()));
             }
             if (!known(id)) {
                 OTHERS.remove(uuid);

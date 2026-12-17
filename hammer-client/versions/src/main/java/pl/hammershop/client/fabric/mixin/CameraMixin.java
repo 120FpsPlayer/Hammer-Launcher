@@ -53,7 +53,13 @@ public abstract class CameraMixin {
 
     /** How far behind the player the camera may go; the method itself then stops at the first block in the way. */
     @ModifyVariable(method = "getMaxZoom", at = @At("HEAD"), argsOnly = true)
+    //#if MC >= 1.21
     private float hammer$distance(float distance) {
         return Hammer.cameraDistance(distance);
     }
+    //#else
+    private double hammer$distance(double distance) {
+        return Hammer.cameraDistance((float) distance);
+    }
+    //#endif
 }

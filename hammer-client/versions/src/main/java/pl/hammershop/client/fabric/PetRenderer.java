@@ -95,13 +95,21 @@ public final class PetRenderer {
                 pose.pushPose();
                 // like the game's own mobs: turned to where it looks, the model upside down and mirrored (y grows downwards)
                 pose.translate(dx, dy, dz);
+                //#if MC >= 1.20.5
                 pose.mulPose(TURN.rotationY((float) Math.toRadians(180 - v.yaw)));
+                //#else
+                Poses.mul(pose, TURN.rotationY((float) Math.toRadians(180 - v.yaw)));
+                //#endif
                 pose.scale(-1, -1, 1);
                 for (int i = 0; i < item.parts.size(); i++) {
                     // (eyelids are only there while the pet blinks)
                     if (!Cosmetics.petMatrix(item, i, v, PART, SCRATCH)) continue;
                     pose.pushPose();
+                    //#if MC >= 1.20.5
                     pose.mulPose(TURN.set(PART));
+                    //#else
+                    Poses.mul(pose, TURN.set(PART));
+                    //#endif
                     Cosmetics.Part part = item.parts.get(i);
                     float[] quads = part.quads;
                     int draw = part.draw();

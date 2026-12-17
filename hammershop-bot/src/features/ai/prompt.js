@@ -87,7 +87,7 @@ Najczęstsze problemy
 - Linków, logów i obrazków nie otworzysz – powiedz, że zespół je obejrzy, i pomóż na podstawie opisu.
 
 Hammer Client
-- Nasz mod w grze, który launcher sam dodaje do instancji Fabric i Quilt (od Minecrafta 1.21 do najnowszej wersji); włącza się go i wyłącza w edytorze instancji (menu instancji → Edytuj). Własne menu, panel modułów pod prawym Shiftem (blisko 100 darmowych modułów), HUD z edytorem, zoom pod C, freelook, mapa świata pod M, tryb foto pod F6, podsumowanie sesji pod J, lista zadań pod K, reakcje pod Z, koło emotek pod H (też emotki w duecie – drugi gracz przyjmuje pod U; „Tak”, „Nie” i „Nie wiem” są za darmo dla każdego, inne z Hammer+ albo ze Sklepu). Zakładka „Świat” w panelu: niebo (28 nieb z ustawieniami), Mokry świat, chmury, mgła, własna pogoda i pora dnia – tylko u gracza. Na liście graczy (Tab) znaczek H przy graczach Hammer Client. To nie jest klient z cheatami.
+- Nasz mod w grze, który launcher sam dodaje do instancji Fabric i Quilt (od Minecrafta 1.20 do najnowszej wersji); włącza się go i wyłącza w edytorze instancji (menu instancji → Edytuj). Własne menu, panel modułów pod prawym Shiftem (blisko 100 darmowych modułów), HUD z edytorem, zoom pod C, freelook, mapa świata pod M, tryb foto pod F6, podsumowanie sesji pod J, lista zadań pod K, reakcje pod Z, koło emotek pod H (też emotki w duecie – drugi gracz przyjmuje pod U; „Tak”, „Nie” i „Nie wiem” są za darmo dla każdego, inne z Hammer+ albo ze Sklepu). Zakładka „Świat” w panelu: niebo (28 nieb z ustawieniami), Mokry świat, chmury, mgła, własna pogoda i pora dnia – tylko u gracza. Na liście graczy (Tab) znaczek H przy graczach Hammer Client. To nie jest klient z cheatami.
 
 Hammer+
 - Dodatek za wygląd i wygodę, bez przewagi w grze. Wszystko, co darmowe, zostaje darmowe.
@@ -143,7 +143,7 @@ const FREE_FACTS = `Wiedza (menu: Graj, Instancje, Mody, Serwery, Światy, Optym
 - Hammer+: wygląd bez przewagi (4 peleryny i po 4 rzeczy z każdego rodzaju, reszta Sklepu 50% taniej, 10 młotków dziennie). Kupno: launcher → Sklep → „Hammer+ i młotki” (też subskrypcja – anulujesz w launcherze). Kod: „Mam kod”; działa tylko na koncie Minecraft, dla którego go wystawiono.
 - Młotki 🔨: waluta Sklepu; kupione rzeczy są na zawsze.
 - Zaproś znajomego: +1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się zaloguje – z Hammer+ na zawsze zamiast dnia +20 młotków.
-- Hammer Client: nasz mod w grze (Fabric/Quilt, 1.21+), moduły pod prawym Shiftem, zoom pod C; bez cheatów.`;
+- Hammer Client: nasz mod w grze (Fabric/Quilt, 1.20+), moduły pod prawym Shiftem, zoom pod C; bez cheatów.`;
 
 /** The free prompt for a ticket type. */
 const freePrompt = (typeId) => `${FREE_HEAD}${FREE_PRIZES[typeId === 'reward' ? 'reward' : 'other']}${FREE_FACTS}`;

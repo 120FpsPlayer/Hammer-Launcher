@@ -135,7 +135,11 @@ public final class ReactionRenderer {
 
     private static void corner(PoseStack.Pose p, VertexConsumer vc, float x, float y, float z, float u, float v, int color) {
         // lit from straight above: the picture keeps its own colours, day or night
+        //#if MC >= 1.21
         vc.addVertex(p, x, y, z).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(p, 0, 1, 0);
+        //#else
+        Vtx.full(vc, p, x, y, z, color, u, v, OverlayTexture.NO_OVERLAY, FULL_BRIGHT, 0, 1, 0);
+        //#endif
     }
 
     private static RenderType type() {

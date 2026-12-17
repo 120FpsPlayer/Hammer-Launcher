@@ -37,12 +37,27 @@ public abstract class ChatMixin {
         FabricPlatform.chatAdded((ChatAccessor) (Object) this);
     }
 
+    //#if MC >= 1.20.5
     @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"), cancellable = true)
     private void hammer$tab(GuiMessage message, CallbackInfo ci) {
         if (!FabricPlatform.chatShows(message.content())) ci.cancel();
     }
 
     @ModifyConstant(method = {"addMessageToDisplayQueue", "addMessageToQueue", "addRecentChat"}, constant = @Constant(intValue = 100))
+    //#else
+    // Before 1.20.5 one private method lays a message out into lines (the first List.add) and keeps it (the second):
+    // a message of another chat tab gets no lines but is still kept, so it comes back when its tab is chosen.
+    @org.spongepowered.asm.mixin.injection.Redirect(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;ILnet/minecraft/client/GuiMessageTag;Z)V", at = @At(value = "INVOKE", target = "Ljava/util/List;add(ILjava/lang/Object;)V", ordinal = 0))
+    private void hammer$tab(java.util.List<Object> lines, int index, Object line, Component message, net.minecraft.network.chat.MessageSignature signature, int time, net.minecraft.client.GuiMessageTag tag, boolean refresh) {
+        if (FabricPlatform.chatShows(message)) lines.add(index, line);
+    }
+
+    //#if MC >= 1.20.2
+    @ModifyConstant(method = {"addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;ILnet/minecraft/client/GuiMessageTag;Z)V", "addRecentChat"}, constant = @Constant(intValue = 100))
+    //#else
+    @ModifyConstant(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;ILnet/minecraft/client/GuiMessageTag;Z)V", constant = @Constant(intValue = 100))
+    //#endif
+    //#endif
     private int hammer$history(int limit) {
         return Hammer.chatHistory(limit);
     }

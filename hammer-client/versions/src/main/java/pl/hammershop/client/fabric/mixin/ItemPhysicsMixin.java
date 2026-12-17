@@ -57,12 +57,19 @@ public abstract class ItemPhysicsMixin {
         FabricPlatform.itemPhysics(pose, !gui3d, state.bobOffset);
         original.call(items, pose, out, light, stack, model, gui3d, random);
     }
-    //#else
+    //#elif MC >= 1.20.5
     @WrapOperation(method = "render(Lnet/minecraft/world/entity/item/ItemEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/ItemEntityRenderer;renderMultipleFromCount(Lnet/minecraft/client/renderer/entity/ItemRenderer;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/client/resources/model/BakedModel;ZLnet/minecraft/util/RandomSource;)V"))
     private void hammer$physics(ItemRenderer items, PoseStack pose, MultiBufferSource out, int light, ItemStack stack, BakedModel model, boolean gui3d, RandomSource random, Operation<Void> original,
             @Local(argsOnly = true) net.minecraft.world.entity.item.ItemEntity entity) {
         FabricPlatform.itemPhysics(pose, !gui3d, entity.bobOffs);
         original.call(items, pose, out, light, stack, model, gui3d, random);
+    }
+    //#else
+    // Before 1.20.5 the items were drawn inside render itself: placed right after the game's bobbing and turning.
+    @org.spongepowered.asm.mixin.injection.Inject(method = "render(Lnet/minecraft/world/entity/item/ItemEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;mulPose(Lorg/joml/Quaternionf;)V", ordinal = 0, shift = At.Shift.AFTER))
+    private void hammer$physics(net.minecraft.world.entity.item.ItemEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource out, int light,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, @Local(ordinal = 0) boolean gui3d) {
+        FabricPlatform.itemPhysics(pose, !gui3d, entity.bobOffs);
     }
     //#endif
 }

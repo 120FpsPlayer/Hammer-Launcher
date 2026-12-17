@@ -2,7 +2,7 @@
 
 Mod do Minecrafta (Fabric) od HammerShop: własne menu, panel modułów i HUD w grze – w stylu Lunar Client i Feather Client. **Hammer Launcher** instaluje go sam w instancjach Fabric i Quilt.
 
-Działa na Minecrafcie **od 1.21 do 26.4** (wszystkie wydania pomiędzy).
+Działa na Minecrafcie **od 1.20 do 26.4** (wszystkie wydania pomiędzy).
 
 ## Co jest w środku
 

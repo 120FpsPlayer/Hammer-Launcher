@@ -8,3 +8,19 @@ MC < 26.1 : GuiGraphicsExtractor -> GuiGraphics
 MC < 26.1 : net.minecraft.client.gui.GuiGraphicsExtractor -> net.minecraft.client.gui.GuiGraphics
 MC >= 26.3 : InputConstants.Type.KEYSYM -> InputConstants.Type.KEYBOARD
 MC < 26.1 : net.minecraft.client.multiplayer.chat.GuiMessage -> net.minecraft.client.GuiMessage
+# Before 1.21 the frame's partial tick was a float, not a DeltaTracker (mixin descriptors first, then imports, then types).
+MC < 1.21 : Lnet/minecraft/client/DeltaTracker; -> F
+MC < 1.21 : net.minecraft.client.DeltaTracker -> java.lang.Float
+MC < 1.21 : DeltaTracker -> float
+# Before 1.21 an id was made with its constructor (see Ids).
+MC < 1.21 : ResourceLocation.fromNamespaceAndPath -> pl.hammershop.client.fabric.Ids.of
+MC < 1.21 : ResourceLocation.withDefaultNamespace -> pl.hammershop.client.fabric.Ids.vanilla
+# Before 1.21 the see-through quads without depth writes had no type of their own (see OldTypes).
+MC < 1.21 : RenderType.debugStructureQuads -> pl.hammershop.client.fabric.OldTypes.structureQuads
+# The options screens moved into their own package in 1.21.
+MC < 1.21 : net.minecraft.client.gui.screens.options.OptionsScreen -> net.minecraft.client.gui.screens.OptionsScreen
+MC < 1.21 : net.minecraft.client.gui.screens.options.controls.KeyBindsScreen -> net.minecraft.client.gui.screens.controls.KeyBindsScreen
+# Before 1.20.5 maps had a number for an id and the saving screen had another name.
+MC < 1.20.5 : net.minecraft.world.level.saveddata.maps.MapId -> java.lang.Integer
+MC < 1.20.5 : MapId -> Integer
+MC < 1.20.5 : net.minecraft.client.gui.screens.GenericMessageScreen -> net.minecraft.client.gui.screens.GenericDirtMessageScreen

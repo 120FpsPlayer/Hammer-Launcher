@@ -5,13 +5,18 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.NonNullList;
+//#if MC >= 1.20.5
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemContainerContents;
+//#else
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.ContainerHelper;
+//#endif
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
-import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
@@ -76,10 +81,16 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
     }
 
     private static ItemPreviewTooltip shulker(ItemStack stack, ShulkerBoxBlock box) {
+        NonNullList<ItemStack> items = NonNullList.withSize(MAX_SLOTS, ItemStack.EMPTY);
+        //#if MC >= 1.20.5
         ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
         if (contents == null) return null;
-        NonNullList<ItemStack> items = NonNullList.withSize(MAX_SLOTS, ItemStack.EMPTY);
         contents.copyInto(items);
+        //#else
+        CompoundTag tag = BlockItem.getBlockEntityData(stack);
+        if (tag == null || !tag.contains("Items", 9)) return null;
+        ContainerHelper.loadAllItems(tag, items);
+        //#endif
         int last = -1;
         for (int i = 0; i < items.size(); i++) if (!items.get(i).isEmpty()) last = i;
         if (last < 0) return null;
@@ -89,7 +100,11 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
 
     private static ItemPreviewTooltip map(ItemStack stack) {
         Minecraft mc = Minecraft.getInstance();
+        //#if MC >= 1.20.5
         MapId id = stack.get(DataComponents.MAP_ID);
+        //#else
+        MapId id = MapItem.getMapId(stack);
+        //#endif
         if (id == null || mc.level == null) return null;
         MapItemSavedData data = MapItem.getSavedData(id, mc.level);
         if (data == null) return null; // the server has not sent the picture yet

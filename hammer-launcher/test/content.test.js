@@ -135,3 +135,42 @@ test('installVersion: exactly the version given – no dependency lookup, nothin
   assert.deepEqual(fs.readdirSync(path.join(instance.dir, 'mods')), ['entityculling-1.6.jar']);
   assert.deepEqual(fs.readdirSync(path.join(instance.dir, 'resourcepacks')), []);
 });
+
+test('install: a library the jar itself needs comes along when Modrinth forgot to list it (More Culling 1.20.1)', async () => {
+  const cullingJar = fabricJar({ id: 'moreculling', name: 'More Culling', version: '0.24.6', depends: { fabricloader: '>=0.14', minecraft: '1.20.1', 'cloth-config': '>=11.0.99' } });
+  const clothJar = fabricJar({ id: 'cloth-config', name: 'Cloth Config', version: '11.1.136' });
+  const CULLING = mrVersion({ id: 'mc1', projectId: 'cullingP', number: '0.24.6', file: { name: 'moreculling-0.24.6.jar', body: cullingJar } });
+  const CLOTH = mrVersion({ id: 'cc1', projectId: 'clothP', number: '11.1.136', file: { name: 'cloth-config-11.1.136.jar', body: clothJar } });
+  const extra = [
+    { match: (u) => /moreculling-0\.24\.6\.jar$/.test(u), dyn: () => cullingJar },
+    { match: (u) => /cloth-config-11\.1\.136\.jar$/.test(u), dyn: () => clothJar },
+    { match: (u) => /\/project\/(cullingP|moreculling)\/version/.test(u), json: [CULLING] },
+    { match: (u) => /\/project\/(clothP|cloth-config)\/version/.test(u), json: [CLOTH] },
+    { match: (u) => /\/project\/(cullingP|moreculling)$/.test(u), json: { id: 'cullingP', slug: 'moreculling', title: 'More Culling' } },
+    { match: (u) => /\/project\/(clothP|cloth-config)$/.test(u), json: { id: 'clothP', slug: 'cloth-config', title: 'Cloth Config API' } },
+  ];
+  const { content, instance } = setup(extra);
+  const res = await content.install(instance, { projectId: 'moreculling', type: 'mod' });
+  assert.deepEqual(res.installed.sort(), ['Cloth Config API', 'More Culling']);
+  assert.deepEqual(fs.readdirSync(path.join(instance.dir, 'mods')).sort(), ['cloth-config-11.1.136.jar', 'moreculling-0.24.6.jar']);
+
+  // the library copied in by hand counts too – nothing twice
+  const second = setup(extra);
+  fs.writeFileSync(path.join(second.instance.dir, 'mods', 'my-cloth.jar'), clothJar);
+  const res2 = await second.content.install(second.instance, { projectId: 'moreculling', type: 'mod' });
+  assert.deepEqual(res2.installed, ['More Culling']);
+  assert.deepEqual(fs.readdirSync(path.join(second.instance.dir, 'mods')).sort(), ['moreculling-0.24.6.jar', 'my-cloth.jar']);
+});
+
+test('install: when the library the jar needs cannot be had, the mod does not stay behind', async () => {
+  const cullingJar = fabricJar({ id: 'moreculling', name: 'More Culling', version: '0.24.6', depends: { 'cloth-config': '>=11.0.99' } });
+  const CULLING = mrVersion({ id: 'mc1', projectId: 'cullingP', number: '0.24.6', file: { name: 'moreculling-0.24.6.jar', body: cullingJar } });
+  const { content, instance } = setup([
+    { match: (u) => /moreculling-0\.24\.6\.jar$/.test(u), dyn: () => cullingJar },
+    { match: (u) => /\/project\/(cullingP|moreculling)\/version/.test(u), json: [CULLING] },
+    { match: (u) => /\/project\/(cullingP|moreculling)$/.test(u), json: { id: 'cullingP', slug: 'moreculling', title: 'More Culling' } },
+    { match: (u) => /\/project\/cloth-config$/.test(u), json: () => { throw new Error('offline'); } },
+  ]);
+  await assert.rejects(content.install(instance, { projectId: 'moreculling', type: 'mod' }));
+  assert.deepEqual(fs.readdirSync(path.join(instance.dir, 'mods')), []);
+});

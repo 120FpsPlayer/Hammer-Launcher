@@ -335,6 +335,25 @@ AI panel („Jarvis”) begins with nothing else.
     services: vanilla 1.8.9 (Java 8, Polish menu, the video screen shows Szybka / chmury wył. / VBO wł.), Fabric 1.16.5
     with 12 mods (Sodium's clouds off), Fabric 1.14.4. LWJGL 2 on Linux needs the `xrandr` program. Forge was not run
     here (maven.minecraftforge.net is not reachable from this environment). `test/oldversions.test.js`.
+  - **Hammer Client on 1.20 – 1.20.6** (the same request; the way down to 1.8 goes on in stages): new targets
+    1.20.1 (also 1.20), 1.20.2, 1.20.4 (also 1.20.3) and 1.20.6 (also 1.20.5) in `versions/targets.json` – 15 jars.
+    `common/` compiles with `release = 17` now (1.20.1–1.20.4 run on Java 17). Old APIs go behind `//#if MC …` and a
+    few helpers: `fabric/Ids` (ids), `OldTypes`, `Vtx` (the old vertex calls), `Poses.mul` (no `mulPose(Matrix4f)`
+    before 1.20.5), `MixinPlugin` (Sodium's own clouds before 1.21 → `SodiumCloudsMixin`), renames in
+    `versions/renames.txt` (MapId → Integer, GenericMessageScreen → GenericDirtMessageScreen before 1.20.5); a mixin
+    whose file is empty for a version is left out of the mixin config by `processResources`. Before 1.20.5 the title,
+    action bar and sidebar are inline in `Gui.render` (TitleMixin / ScoreboardMixin aim at the profiler sections),
+    chat lines go through the private `addMessage` (ChatMixin redirect), item physics hook the first
+    `mulPose(Quaternionf)`; before 1.20.2 the cape comes from `getCloakTextureLocation` (`FabricPlatform.capeTexture`).
+    **Vanilla screens from our menus open on the next tick** (`showVanilla` → `pendingOpen`): on 1.20.1 an empty world
+    list opened „Create world” inside the frame and Fabric's screen events crashed („Screen cannot be null”). Before a
+    new old target: build it, then compare every compiled mixin with the game's mapped jar (method names, handler
+    arguments, `@At` targets and ordinals) – `-Dmixin.debug.countInjections=true` is no check (it turns Lithium's
+    harmless `expect` misses into errors). Seen live through the real launcher on 1.20.1, 1.20.2, 1.20.4 and 1.20.6:
+    menu, world, HUD, title, scoreboard, chat, the panel, skies, the cape, F5, the pause panel. Launcher: Modrinth
+    sometimes lists no dependency a mod's own `fabric.mod.json` needs (MoreCulling 1.20.1 → Cloth Config), so
+    `content.install` reads the jar and brings known libraries itself (`content.js` `LIBRARIES`); a mod whose library
+    cannot be had is not left behind.
   - **Premium look** (`styles.css`, `js/core.js`): a lit sign with the page's icon beside every page title
     (`HS.pageMark`), cards / tiles / rows with a lit edge and depth and **a warm light that follows the mouse**
     (`--mx` / `--my`, registered with `@property` so a card inside a card is not lit), a sheen across the main button

@@ -146,7 +146,11 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
                 default -> {
                 }
             }
+            //#if MC >= 1.20.5
             pose.mulPose(TURN.set(PART));
+            //#else
+            Poses.mul(pose, TURN.set(PART));
+            //#endif
             float[] quads = part.quads;
             int l = part.glow ? FULL_BRIGHT : light;
             int color = part.glow ? (Math.round(Math.min(1, MOVE[7]) * 255) << 24) | 0xFFFFFF : -1;
@@ -168,8 +172,13 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
      */
     static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color, boolean lit) {
         for (int i = 0; i < q.length; i += Cosmetics.STRIDE) {
+            //#if MC >= 1.21
             vc.addVertex(pose, q[i], q[i + 1], q[i + 2]).setColor(color).setUv(q[i + 3], q[i + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                     .setNormal(pose, lit ? 0 : q[i + 5], lit ? -1 : q[i + 6], lit ? 0 : q[i + 7]);
+            //#else
+            Vtx.full(vc, pose, q[i], q[i + 1], q[i + 2], color, q[i + 3], q[i + 4], OverlayTexture.NO_OVERLAY, light,
+                    lit ? 0 : q[i + 5], lit ? -1 : q[i + 6], lit ? 0 : q[i + 7]);
+            //#endif
         }
     }
 

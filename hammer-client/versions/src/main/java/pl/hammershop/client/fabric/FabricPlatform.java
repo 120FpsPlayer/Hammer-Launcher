@@ -183,10 +183,18 @@ public final class FabricPlatform implements Platform, Game {
         if ((mode & 1) == 0 && !lie) return;
         pose.popPose(); // back to where the game started this item, before its bobbing and turning
         pose.pushPose();
+        //#if MC >= 1.20.5
         pose.mulPose(PHYSICS.identity().rotationY(seed));
+        //#else
+        Poses.mul(pose, PHYSICS.identity().rotationY(seed));
+        //#endif
         if (lie) {
             pose.translate(0f, 0.02f, 0f);
+            //#if MC >= 1.20.5
             pose.mulPose(PHYSICS.identity().rotationX((float) (-Math.PI / 2)));
+            //#else
+            Poses.mul(pose, PHYSICS.identity().rotationX((float) (-Math.PI / 2)));
+            //#endif
         } else {
             pose.translate(0f, flat ? 0.125f : -0.0625f, 0f); // its lowest point on the ground
         }
@@ -306,6 +314,11 @@ public final class FabricPlatform implements Platform, Game {
     }
 
     public static void tick() {
+        Runnable open = pendingOpen;
+        if (open != null) {
+            pendingOpen = null;
+            open.run();
+        }
         if (!ok()) return;
         ticks++;
         String join = pendingJoin;
@@ -384,7 +397,11 @@ public final class FabricPlatform implements Platform, Game {
         //#else
         if (mc.options.hideGui) return;
         //#endif
+        //#if MC >= 1.20.2
         if (mc.getDebugOverlay().showDebugScreen()) return;
+        //#else
+        if (mc.options.renderDebug) return;
+        //#endif
         if (screen() instanceof BridgeScreen b && b.ui instanceof HudEditorScreen) return; // the editor draws the HUD itself
         GFX.begin(g);
         try {
@@ -688,6 +705,7 @@ public final class FabricPlatform implements Platform, Game {
      * per frame, so the answer is kept until the player's skin or cape changes. A moving cape is a different
      * texture every frame of its animation (prepared once, see movingCape).
      */
+    //#if MC >= 1.20.2
     //#if MC >= 1.21.9
     public static net.minecraft.world.entity.player.PlayerSkin cape(net.minecraft.client.player.AbstractClientPlayer player, net.minecraft.world.entity.player.PlayerSkin skin) {
     //#else
@@ -727,6 +745,33 @@ public final class FabricPlatform implements Platform, Game {
             return null;
         }
     }
+    //#else
+    /** Before 1.20.2 a player's cape was a texture of its own: the Hammer cape's texture, or null to leave it alone. */
+    public static Identifier capeTexture(net.minecraft.client.player.AbstractClientPlayer player) {
+        if (!ready || player == null) return null;
+        try {
+            CapeEntry e = entry(player);
+            String id = Hammer.cape(e.uuid, player == mc().player);
+            if (id == null) return null;
+            pl.hammershop.client.core.Cosmetics.MovingCape moving = pl.hammershop.client.core.Cosmetics.movingCape(id);
+            if (moving != null && !movingCape(moving)) return null;
+            if (id.startsWith(pl.hammershop.client.core.CapeDesign.PREFIX) && !designCape(id)) return null;
+            if (id.startsWith(pl.hammershop.client.core.ItemCapes.PREFIX) && !itemCape(id)) return null;
+            int frame = moving != null ? moving.frameAt(System.currentTimeMillis()) : 0;
+            if (!id.equals(e.cape)) {
+                e.cape = id;
+                e.results = new Object[moving != null ? moving.frames() : 1];
+            }
+            if (e.results[frame] == null) {
+                String name = moving != null ? "capes/" + id + "/" + frame : "capes/" + id;
+                e.results[frame] = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
+            }
+            return (Identifier) e.results[frame];
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+    //#endif
 
     /** Designed capes (Kreator peleryny) whose texture is made already (true) or could not be made (false). */
     private static final Map<String, Boolean> DESIGNS = new HashMap<>();
@@ -1186,7 +1231,11 @@ public final class FabricPlatform implements Platform, Game {
             case "spore" -> net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR;
             case "soul" -> net.minecraft.core.particles.ParticleTypes.SOUL;
             case "soul_flame" -> net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME;
+            //#if MC >= 1.20.3
             case "breath" -> net.minecraft.core.particles.ParticleTypes.WHITE_SMOKE;
+            //#else
+            case "breath" -> net.minecraft.core.particles.ParticleTypes.CLOUD;
+            //#endif
             //#if MC >= 1.21.5
             case "firefly" -> net.minecraft.core.particles.ParticleTypes.FIREFLY;
             case "leaf" -> net.minecraft.core.particles.ColorParticleOption.create(net.minecraft.core.particles.ParticleTypes.TINTED_LEAVES, 0xFF000000 | color);
@@ -1562,8 +1611,18 @@ public final class FabricPlatform implements Platform, Game {
         setScreen(screen == null ? null : new BridgeScreen(screen));
     }
 
+    /** A vanilla screen {@link #showVanilla} opens on the next tick. */
+    private static volatile Runnable pendingOpen;
+
     @Override
     public void showVanilla(Vanilla which, UiScreen back) {
+        // Not now: our clicks are handled while the frame is drawn. With no world yet, the world list opens
+        // „Create world” at once and that draws a nested frame (1.20.1: Fabric's screen events then crash on a
+        // missing screen). The next tick opens it, outside the frame.
+        pendingOpen = () -> openVanilla(which, back);
+    }
+
+    private static void openVanilla(Vanilla which, UiScreen back) {
         Minecraft mc = mc();
         Screen parent = back == null ? null : new BridgeScreen(back);
         switch (which) {
@@ -1791,15 +1850,25 @@ public final class FabricPlatform implements Platform, Game {
             mc.level.disconnect(Component.translatable("multiplayer.status.quitting"));
             if (local) mc.disconnectWithSavingScreen();
             else mc.disconnectWithProgressScreen();
-            //#else
+            //#elif MC >= 1.20.2
             mc.level.disconnect();
             if (local) mc.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.translatable("menu.savingLevel")));
             else mc.disconnect();
+            //#else
+            mc.level.disconnect();
+            if (local) mc.clearLevel(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.translatable("menu.savingLevel")));
+            else mc.clearLevel();
             //#endif
         }
         net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new JoinMultiplayerScreen(new TitleScreen()), mc,
                 net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(host),
+                //#if MC >= 1.20.5
                 new net.minecraft.client.multiplayer.ServerData(host, host, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
+                //#elif MC >= 1.20.2
+                new net.minecraft.client.multiplayer.ServerData(host, host, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+                //#else
+                new net.minecraft.client.multiplayer.ServerData(host, host, false), false);
+                //#endif
     }
 
     @Override
@@ -2784,7 +2853,11 @@ public final class FabricPlatform implements Platform, Game {
             effectsTick = ticks;
             List<Effect> out = new ArrayList<>();
             for (MobEffectInstance e : p.getActiveEffects()) {
+                //#if MC >= 1.20.5
                 MobEffect effect = e.getEffect().value();
+                //#else
+                MobEffect effect = e.getEffect();
+                //#endif
                 out.add(new Effect(effect.getDisplayName().getString(), e.getAmplifier(), e.getDuration(), e.isInfiniteDuration(), effect.getColor(), effect.isBeneficial()));
             }
             effects = out;

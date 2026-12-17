@@ -18,8 +18,9 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// Java 17: the oldest game versions with a jar (1.20.1 – 1.20.4) run on Java 17.
 tasks.withType(JavaCompile).configureEach {
-    it.options.release = 21
+    it.options.release = 17
     it.options.encoding = 'UTF-8'
 }
 

@@ -44,7 +44,11 @@ public abstract class HudMixin {
     //#else
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
     //#endif
+    //#if MC >= 1.20.5
     private void hammer$crosshair(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
+    //#else
+    private void hammer$crosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    //#endif
         if (Hammer.hideVanillaCrosshair()) ci.cancel();
     }
     //#endif

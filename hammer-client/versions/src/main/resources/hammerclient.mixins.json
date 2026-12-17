@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "pl.hammershop.client.fabric.mixin",
+  "plugin": "pl.hammershop.client.fabric.MixinPlugin",
   "compatibilityLevel": "JAVA_${java}",
   "client": [
     "ActivityMixin",
@@ -54,7 +55,8 @@
     "BlockFxMixin",
     "BlockPlaceFxMixin",
     "CloudLookMixin",
-    "FogDistanceMixin"
+    "FogDistanceMixin",
+    "SodiumCloudsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

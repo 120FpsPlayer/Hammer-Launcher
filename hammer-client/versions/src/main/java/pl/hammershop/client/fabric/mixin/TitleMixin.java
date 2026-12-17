@@ -16,7 +16,8 @@ import net.minecraft.client.DeltaTracker;
 /**
  * The title in the middle of the screen and the action bar above the hotbar can be moved and resized in the HUD
  * editor: the game's own drawing methods are wrapped (start → moved, every return → back), and the place of the text
- * comes from the game's layout (VanillaHudHooks.beginText).
+ * comes from the game's layout (VanillaHudHooks.beginText). Before 1.20.5 both are drawn inside Gui.render: the wraps sit
+ * around their blocks there.
  */
 //#if MC >= 26.2
 @Mixin(net.minecraft.client.gui.Hud.class)
@@ -65,8 +66,10 @@ public abstract class TitleMixin {
     //#else
     //#if MC >= 26.1
     @Inject(method = "extractTitle(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
-    //#else
+    //#elif MC >= 1.20.5
     @Inject(method = "renderTitle(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
+    //#else
+    @Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;F)V", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;push(Ljava/lang/String;)V", args = "ldc=titleAndSubtitle", shift = At.Shift.AFTER))
     //#endif
     private void hammer$titleStart(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
         hammer$titleMoved = VanillaHudHooks.beginText(graphics, true, title, subtitle, titleTime);
@@ -74,8 +77,10 @@ public abstract class TitleMixin {
 
     //#if MC >= 26.1
     @Inject(method = "extractTitle(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
-    //#else
+    //#elif MC >= 1.20.5
     @Inject(method = "renderTitle(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
+    //#else
+    @Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/SubtitleOverlay;render(Lnet/minecraft/client/gui/GuiGraphics;)V"))
     //#endif
     private void hammer$titleEnd(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
         VanillaHudHooks.end(graphics, hammer$titleMoved);
@@ -84,8 +89,10 @@ public abstract class TitleMixin {
 
     //#if MC >= 26.1
     @Inject(method = "extractOverlayMessage(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
-    //#else
+    //#elif MC >= 1.20.5
     @Inject(method = "renderOverlayMessage(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
+    //#else
+    @Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;F)V", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;push(Ljava/lang/String;)V", args = "ldc=overlayMessage", shift = At.Shift.AFTER))
     //#endif
     private void hammer$barStart(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
         hammer$barMoved = VanillaHudHooks.beginText(graphics, false, overlayMessageString, null, overlayMessageTime);
@@ -93,8 +100,11 @@ public abstract class TitleMixin {
 
     //#if MC >= 26.1
     @Inject(method = "extractOverlayMessage(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
-    //#else
+    //#elif MC >= 1.20.5
     @Inject(method = "renderOverlayMessage(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
+    //#else
+    // (the first look at the title comes right after the action bar's block, whether it was drawn or not)
+    @Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;F)V", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Gui;title:Lnet/minecraft/network/chat/Component;", opcode = org.objectweb.asm.Opcodes.GETFIELD, ordinal = 0))
     //#endif
     private void hammer$barEnd(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
         VanillaHudHooks.end(graphics, hammer$barMoved);

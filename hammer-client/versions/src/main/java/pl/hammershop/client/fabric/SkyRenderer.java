@@ -170,7 +170,11 @@ public final class SkyRenderer {
                     int kk = turn == 0 ? k : 3 - k;
                     float a = (kk == 1 || kk == 2) ? e : -e, b = kk >= 2 ? e : -e;
                     float x = axis == 0 ? side : a, y = axis == 1 ? side : axis == 0 ? a : b, z = axis == 2 ? side : b;
+                    //#if MC >= 1.21
                     vc.addVertex(pose, x, y, z).setColor(c);
+                    //#else
+                    Vtx.pc(vc, pose, x, y, z, c);
+                    //#endif
                 }
             }
         }
@@ -181,7 +185,11 @@ public final class SkyRenderer {
         int[] argb = f.argb;
         for (int i = 0, n = f.vertices; i < n; i++) {
             int o = i * 3;
+            //#if MC >= 1.21
             vc.addVertex(pose, xyz[o] * r, xyz[o + 1] * r, xyz[o + 2] * r).setColor(argb[i]);
+            //#else
+            Vtx.pc(vc, pose, xyz[o] * r, xyz[o + 1] * r, xyz[o + 2] * r, argb[i]);
+            //#endif
         }
     }
 

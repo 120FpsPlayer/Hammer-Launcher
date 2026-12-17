@@ -19,7 +19,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+//#if MC >= 1.21
 import com.mojang.blaze3d.vertex.MeshData;
+//#endif
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.GameRenderer;
@@ -94,12 +96,19 @@ final class GfxImpl implements Gfx {
     // draw call. The tint goes in as the shader colour: the per-vertex-colour shader of these versions throws away
     // everything below 10% opacity, which would cut holes into soft shadows and glows.
     private BufferBuilder batch;
+    //#if MC < 1.21
+    private static final BufferBuilder OWN = new BufferBuilder(1 << 16);
+    //#endif
     private Identifier batchTexture;
     private int batchColor;
 
     private void flush() {
         if (batch == null) return;
+        //#if MC >= 1.21
         MeshData mesh = batch.build();
+        //#else
+        BufferBuilder.RenderedBuffer mesh = batch.endOrDiscardIfEmpty();
+        //#endif
         batch = null;
         if (mesh == null) return;
         int c = batchColor;
@@ -119,17 +128,30 @@ final class GfxImpl implements Gfx {
             flush();
             batchTexture = id;
             batchColor = argb;
+            //#if MC >= 1.21
             batch = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            //#else
+            // our own builder: the game's shared one may be needed by a screen drawn while ours is still open
+            batch = OWN;
+            batch.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            //#endif
         }
         Matrix4f m = g.pose().last().pose();
         float u0 = u / texW;
         float u1 = (u + uw) / texW;
         float v0 = v / texH;
         float v1 = (v + vh) / texH;
+        //#if MC >= 1.21
         batch.addVertex(m, x, y, 0).setUv(u0, v0);
         batch.addVertex(m, x, y + h, 0).setUv(u0, v1);
         batch.addVertex(m, x + w, y + h, 0).setUv(u1, v1);
         batch.addVertex(m, x + w, y, 0).setUv(u1, v0);
+        //#else
+        batch.vertex(m, x, y, 0).uv(u0, v0).endVertex();
+        batch.vertex(m, x, y + h, 0).uv(u0, v1).endVertex();
+        batch.vertex(m, x + w, y + h, 0).uv(u1, v1).endVertex();
+        batch.vertex(m, x + w, y, 0).uv(u1, v0).endVertex();
+        //#endif
     }
     //#endif
 

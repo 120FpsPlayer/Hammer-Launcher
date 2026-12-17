@@ -3,6 +3,7 @@ package pl.hammershop.client.core;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
@@ -460,12 +461,12 @@ public final class Emotes {
     static Playing parse(JsonElement e, long now) {
         if (e == null || !e.isJsonObject()) return null;
         JsonObject o = e.getAsJsonObject();
-        String id = o.get("emote") instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsString() : null;
+        String id = o.get("emote") instanceof JsonPrimitive v ? v.getAsString() : null;
         if (!known(id)) return null;
-        long ago = o.get("ago") instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsLong() : 0;
+        long ago = o.get("ago") instanceof JsonPrimitive v ? v.getAsLong() : 0;
         if (!duo(id)) return new Playing(id, now - Math.max(0, Math.min(KEEP_MS, ago)));
-        String with = o.get("with") instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsString() : "";
-        int role = o.get("role") instanceof JsonElement v && v.isJsonPrimitive() && v.getAsInt() == 1 ? 1 : 0;
+        String with = o.get("with") instanceof JsonPrimitive v ? v.getAsString() : "";
+        int role = o.get("role") instanceof JsonPrimitive v && v.getAsInt() == 1 ? 1 : 0;
         if (!with.matches("[0-9a-f]{32}")) return null;
         return new Playing(id, now - Math.max(-Duo.LEAD_MAX_MS, Math.min(KEEP_MS, ago)), with, role);
     }

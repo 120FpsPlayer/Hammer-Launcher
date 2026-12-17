@@ -107,7 +107,11 @@ final class WetRenderer {
         int[] argb = FRAME.argb;
         for (int i = 0, n = FRAME.vertices; i < n; i++) {
             int o = i * 3;
+            //#if MC >= 1.21
             vc.addVertex(pose, xyz[o], xyz[o + 1], xyz[o + 2]).setColor(argb[i]);
+            //#else
+            Vtx.pc(vc, pose, xyz[o], xyz[o + 1], xyz[o + 2], argb[i]);
+            //#endif
         }
     }
 

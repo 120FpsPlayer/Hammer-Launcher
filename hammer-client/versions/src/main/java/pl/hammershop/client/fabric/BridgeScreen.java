@@ -101,9 +101,10 @@ public final class BridgeScreen extends Screen {
         renderBlurredBackground(g);
         //#elif MC >= 1.21.2
         renderBlurredBackground();
-        //#else
+        //#elif MC >= 1.20.5
         renderBlurredBackground(partialTick);
         //#endif
+        // (before 1.20.5 the game had no blur: the world stays sharp behind our screen)
     }
 
     //#if MC >= 26.4
@@ -136,12 +137,14 @@ public final class BridgeScreen extends Screen {
         draw(g);
     }
 
+    //#if MC >= 1.20.2
     @Override
     public void renderBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         //#if MC >= 1.21.6
         background(g, partialTick);
         //#endif
     }
+    //#endif
     //#endif
 
     // ───────────── input ─────────────
@@ -244,9 +247,17 @@ public final class BridgeScreen extends Screen {
     }
     //#endif
 
+    //#if MC >= 1.20.2
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
         Hammer.input().scroll(scrollY);
         return true;
     }
+    //#else
+    @Override
+    public boolean mouseScrolled(double x, double y, double scroll) {
+        Hammer.input().scroll(scroll);
+        return true;
+    }
+    //#endif
 }

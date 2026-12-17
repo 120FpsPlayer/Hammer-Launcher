@@ -78,11 +78,22 @@ subprojects { sub ->
         filesMatching(['assets/hammerclient/post_effect/*.json', 'assets/hammerclient/shaders/post/*.fsh']) {
             expand shader
         }
+        // A mixin whose whole file is left out for this version (wrapped in //#if) is left out of the config too.
+        dependsOn preprocess
+        inputs.dir(generated)
+        doLast {
+            def config = new File(destinationDir, 'hammerclient.mixins.json')
+            def json = new groovy.json.JsonSlurper().parse(config)
+            def here = { String name -> new File(generated.get().asFile, "pl/hammershop/client/fabric/mixin/${name}.java") }
+            json.client = json.client.findAll { name -> here(name).exists() && here(name).getText('UTF-8') =~ /(?m)^\s*public\s+(abstract\s+)?(class|interface)\s/ }
+            config.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)), 'UTF-8')
+        }
     }
 
     tasks.withType(JavaCompile).configureEach {
         it.options.release = target.java
         it.options.encoding = 'UTF-8'
+        it.options.compilerArgs += ['-Xmaxerrs', '5000']
     }
 
     // The common code (UI, modules, assets) goes into every jar.

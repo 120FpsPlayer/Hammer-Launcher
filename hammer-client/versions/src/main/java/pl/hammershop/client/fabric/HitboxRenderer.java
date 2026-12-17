@@ -202,7 +202,11 @@ public final class HitboxRenderer {
     }
 
     private static void quads(PoseStack.Pose pose, VertexConsumer vc, float[] xyz, int[] argb, int n) {
+        //#if MC >= 1.21
         for (int i = 0; i < n; i++) vc.addVertex(pose, xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]).setColor(argb[i]);
+        //#else
+        for (int i = 0; i < n; i++) Vtx.pc(vc, pose, xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2], argb[i]);
+        //#endif
     }
 
     /** The Chunk borders module's lines around the chunk you stand in. */
@@ -212,8 +216,12 @@ public final class HitboxRenderer {
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         int minY = level.getMinY();
         int maxY = level.getMaxY();
-        //#else
+        //#elif MC >= 1.21
         float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
+        int minY = level.getMinBuildHeight();
+        int maxY = level.getMaxBuildHeight();
+        //#else
+        float partial = mc.getFrameTime();
         int minY = level.getMinBuildHeight();
         int maxY = level.getMaxBuildHeight();
         //#endif
@@ -245,8 +253,10 @@ public final class HitboxRenderer {
         boolean detached = FabricPlatform.camera().isDetached();
         //#if MC >= 1.21.2
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        //#else
+        //#elif MC >= 1.21
         float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
+        //#else
+        float partial = mc.getFrameTime();
         //#endif
         Entity aimed = mc.crosshairPickEntity;
         double range = m.range();
@@ -333,9 +343,12 @@ public final class HitboxRenderer {
             //#if MC >= 1.21.11
             vc.addVertex(pose, l[o], l[o + 1], l[o + 2]).setColor(c[i]).setNormal(pose, nx, ny, nz).setLineWidth(width);
             vc.addVertex(pose, l[o + 3], l[o + 4], l[o + 5]).setColor(c[i]).setNormal(pose, nx, ny, nz).setLineWidth(width);
-            //#else
+            //#elif MC >= 1.21
             vc.addVertex(pose, l[o], l[o + 1], l[o + 2]).setColor(c[i]).setNormal(pose, nx, ny, nz);
             vc.addVertex(pose, l[o + 3], l[o + 4], l[o + 5]).setColor(c[i]).setNormal(pose, nx, ny, nz);
+            //#else
+            Vtx.line(vc, pose, l[o], l[o + 1], l[o + 2], c[i], nx, ny, nz);
+            Vtx.line(vc, pose, l[o + 3], l[o + 4], l[o + 5], c[i], nx, ny, nz);
             //#endif
         }
     }

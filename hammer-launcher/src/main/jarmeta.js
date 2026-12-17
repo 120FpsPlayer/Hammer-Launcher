@@ -2,7 +2,8 @@
 
 /**
  * Reads what a mod is from inside its .jar: fabric.mod.json, quilt.mod.json, META-INF/neoforge.mods.toml or
- * META-INF/mods.toml (Forge). Returns { id, name, version, description, authors, loader } or null.
+ * META-INF/mods.toml (Forge). Returns { id, name, version, description, authors, loader, depends } or null –
+ * `depends`: the ids of the mods it needs (Fabric / Quilt only, [] otherwise).
  */
 
 const AdmZip = require('adm-zip');
@@ -55,12 +56,13 @@ function readJarMeta(file) {
     const fabric = text('fabric.mod.json');
     if (fabric) {
       const j = JSON.parse(fabric.replace(/^﻿/, '').replace(/[\u0000-\u0019]+/g, ' '));
-      return { id: j.id, name: j.name ?? j.id, version: j.version, description: j.description ?? '', authors: (j.authors ?? []).map((a) => (typeof a === 'string' ? a : a.name)).filter(Boolean), loader: 'fabric' };
+      return { id: j.id, name: j.name ?? j.id, version: j.version, description: j.description ?? '', authors: (j.authors ?? []).map((a) => (typeof a === 'string' ? a : a.name)).filter(Boolean), loader: 'fabric', depends: Object.keys(j.depends && typeof j.depends === 'object' ? j.depends : {}) };
     }
     const quilt = text('quilt.mod.json');
     if (quilt) {
       const q = JSON.parse(quilt).quilt_loader ?? {};
-      return { id: q.id, name: q.metadata?.name ?? q.id, version: q.version, description: q.metadata?.description ?? '', authors: Object.keys(q.metadata?.contributors ?? {}), loader: 'quilt' };
+      const depends = (Array.isArray(q.depends) ? q.depends : []).map((d) => (typeof d === 'string' ? d : d?.id)).filter((d) => typeof d === 'string');
+      return { id: q.id, name: q.metadata?.name ?? q.id, version: q.version, description: q.metadata?.description ?? '', authors: Object.keys(q.metadata?.contributors ?? {}), loader: 'quilt', depends };
     }
     for (const [name, loader] of [['META-INF/neoforge.mods.toml', 'neoforge'], ['META-INF/mods.toml', 'forge']]) {
       const toml = text(name);
@@ -71,7 +73,7 @@ function readJarMeta(file) {
           const manifest = text('META-INF/MANIFEST.MF') ?? '';
           version = /Implementation-Version:\s*(\S+)/.exec(manifest)?.[1] ?? null;
         }
-        return { id: t.modId, name: t.displayName ?? t.modId, version, description: (t.description ?? '').trim(), authors: t.authors ? [t.authors] : [], loader };
+        return { id: t.modId, name: t.displayName ?? t.modId, version, description: (t.description ?? '').trim(), authors: t.authors ? [t.authors] : [], loader, depends: [] };
       }
     }
   } catch {

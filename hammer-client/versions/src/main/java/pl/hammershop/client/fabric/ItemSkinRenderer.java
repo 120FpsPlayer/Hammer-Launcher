@@ -2,7 +2,9 @@ package pl.hammershop.client.fabric;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
+//#if MC >= 1.20.5
 import net.minecraft.core.component.DataComponents;
+//#endif
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.LivingEntity;
@@ -50,7 +52,11 @@ public final class ItemSkinRenderer {
 
     /** A server (its resource pack) gave this very item a look of its own – that one wins. */
     private static boolean custom(ItemStack stack) {
+        //#if MC >= 1.20.5
         if (stack.has(DataComponents.CUSTOM_MODEL_DATA)) return true;
+        //#else
+        if (stack.getTag() != null && stack.getTag().contains("CustomModelData")) return true;
+        //#endif
         //#if MC >= 1.21.2
         return !java.util.Objects.equals(stack.get(DataComponents.ITEM_MODEL), stack.getPrototype().get(DataComponents.ITEM_MODEL));
         //#else

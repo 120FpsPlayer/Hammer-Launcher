@@ -43,6 +43,7 @@ public abstract class CloudLookMixin {
         return WorldLook.cloudHeight(height);
     }
     //#else
+    // With Sodium 0.4 / 0.5 (1.20.6 and older) MixinPlugin leaves this out – SodiumCloudsMixin does the same there
     @Redirect(method = "renderClouds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getCloudColor(F)Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 hammer$color(ClientLevel level, float partialTick) {
         Vec3 c = level.getCloudColor(partialTick);

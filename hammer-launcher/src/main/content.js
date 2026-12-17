@@ -14,6 +14,32 @@ const { pickVersion, primaryFile, loadersFor } = require('./modrinth');
 const { readJarMeta } = require('./jarmeta');
 const { fileReason } = require('./fsutil');
 
+/**
+ * Libraries a mod's own fabric.mod.json / quilt.mod.json can ask for, by mod id → their Modrinth project. Modrinth's
+ * list of a version's dependencies is written by hand and is sometimes missing one (More Culling 0.24.6 for 1.20.1
+ * needs Cloth Config and lists nothing) – the game then refuses to start. After a download the jar is read and a
+ * library from this list that is still missing comes along too.
+ */
+const LIBRARIES = {
+  'cloth-config': 'cloth-config',
+  'cloth-config2': 'cloth-config',
+  'fabric-api': 'fabric-api',
+  fabric: 'fabric-api',
+  'fabric-language-kotlin': 'fabric-language-kotlin',
+  architectury: 'architectury-api',
+  yet_another_config_lib_v3: 'yacl',
+  fzzy_config: 'fzzy-config',
+  midnightlib: 'midnightlib',
+  owo: 'owo-lib',
+  forgeconfigapiport: 'forge-config-api-port',
+  puzzleslib: 'puzzles-lib',
+  balm: 'balm',
+  geckolib: 'geckolib',
+  iceberg: 'iceberg',
+  resourcefullib: 'resourceful-lib',
+  collective: 'collective',
+};
+
 const DIRS = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' };
 const EXT = { mod: ['.jar'], resourcepack: ['.zip'], shader: ['.zip'] };
 
@@ -190,8 +216,32 @@ function createContent({ modrinth, fetchFn }) {
         result.skipped.push(project?.title ?? existing.title);
       } else {
         const name = await writeVersion(instance, depType, version, project, onProgress);
+        try {
+          if (depType === 'mod') await librariesOf(name, depth);
+        } catch (err) {
+          // a library it needs did not come: the mod goes too, as when Modrinth lists the library (see above)
+          removeFile(instance, depType, name);
+          throw err;
+        }
         if (existing) dropOld(instance, existing, depType, name); // another version of the same project
         result.installed.push(project?.title ?? version.name);
+      }
+    }
+
+    /** The libraries the jar itself names that Modrinth did not list (LIBRARIES) and the instance does not have. */
+    async function librariesOf(name, depth) {
+      const meta = readJarMeta(path.join(folder(instance, 'mod'), safeName(name)));
+      if (!meta?.depends?.some((id) => LIBRARIES[id])) return;
+      const have2 = installedProjects(instance);
+      const present = list(instance, 'mod'); // also jars copied in by hand (their mod id)
+      const slugs = new Set(present.map((m) => m.slug).filter(Boolean));
+      const ids = new Set(present.map((m) => m.modId).filter(Boolean));
+      for (const id of meta.depends) {
+        const slug = LIBRARIES[id];
+        if (!slug || slugs.has(slug) || ids.has(id)) continue;
+        const lib = await modrinth.project(slug);
+        if (!lib?.id || have2.has(lib.id) || seen.has(lib.id)) continue;
+        await one(lib.id, null, 'mod', depth + 1);
       }
     }
 

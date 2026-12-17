@@ -3,6 +3,7 @@ package pl.hammershop.client.core;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonParser;
 import pl.hammershop.client.Hammer;
 
@@ -358,7 +359,7 @@ public final class Cosmetics {
      * one (a style from a newer version); null without a halo. Older launchers and the website say only "halo": true.
      */
     public static String haloOf(JsonObject o) {
-        if (!(o.get(HALO) instanceof JsonElement h && h.isJsonPrimitive() && h.getAsJsonPrimitive().isBoolean() && h.getAsBoolean())) return null;
+        if (!(o.get(HALO) instanceof JsonPrimitive h && h.isBoolean() && h.getAsBoolean())) return null;
         String style = valid(HALO, text(o, "haloStyle"));
         return style != null ? style : valid(HALO, HALO);
     }
@@ -845,7 +846,7 @@ public final class Cosmetics {
     }
 
     private static float number(JsonObject o, String key, float otherwise) {
-        return o.get(key) instanceof JsonElement v && v.isJsonPrimitive() ? v.getAsFloat() : otherwise;
+        return o.get(key) instanceof JsonPrimitive v ? v.getAsFloat() : otherwise;
     }
 
     private static Part part(JsonObject o, float density, float tw, float th, boolean itemGlow, int[] placed, int place) {

@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -209,13 +210,13 @@ public final class Config {
             launcherStamp = Files.getLastModifiedTime(file).toMillis();
             JsonObject o = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
             season = season(o.get("season")); // first: a broken value further on must not take the season away
-            graphics = o.get("graphics") instanceof JsonElement g && g.isJsonPrimitive() && g.getAsString().matches("low|fps|balanced|quality") ? g.getAsString() : "";
+            graphics = o.get("graphics") instanceof JsonPrimitive g && g.getAsString().matches("low|fps|balanced|quality") ? g.getAsString() : "";
             unlocked = unlocked(o.get("unlocked")); // the same: what the player owns stays theirs
             plusSet = plusSet(o.get("plusSet"));
             discordUrl = httpsOrEmpty(o.get("discordUrl"));
             shopUrl = httpsOrEmpty(o.get("shopUrl"));
             plusUrl = httpsOrEmpty(o.get("plusUrl"));
-            share = o.get("share") instanceof JsonElement sh && sh.isJsonPrimitive() && sh.getAsJsonPrimitive().isBoolean() && sh.getAsBoolean();
+            share = o.get("share") instanceof JsonPrimitive sh && sh.isBoolean() && sh.getAsBoolean();
             api = httpsOrEmpty(o.get("api")).replaceAll("/+$", "");
             readLook(o);
             readOptions(o.get("options"));

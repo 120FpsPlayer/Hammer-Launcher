@@ -33,9 +33,14 @@ public abstract class ShulkerTextMixin {
     private void hammer$hide(DataComponentType<?> type, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag, CallbackInfo ci) {
         if (type == DataComponents.CONTAINER && ItemPreviewTooltip.replacesText((ItemStack) (Object) this)) ci.cancel();
     }
-    //#else
+    //#elif MC >= 1.20.5
     @Inject(method = "appendHoverText", at = @At("HEAD"), cancellable = true)
     private void hammer$hide(ItemStack stack, Item.TooltipContext context, List<Component> lines, TooltipFlag flag, CallbackInfo ci) {
+        if (ItemPreviewTooltip.replacesText(stack)) ci.cancel();
+    }
+    //#else
+    @Inject(method = "appendHoverText", at = @At("HEAD"), cancellable = true)
+    private void hammer$hide(ItemStack stack, net.minecraft.world.level.BlockGetter level, List<Component> lines, TooltipFlag flag, CallbackInfo ci) {
         if (ItemPreviewTooltip.replacesText(stack)) ci.cancel();
     }
     //#endif

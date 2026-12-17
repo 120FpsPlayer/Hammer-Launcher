@@ -14,6 +14,10 @@ public interface ChatAccessor {
     List<Object> hammerAllMessages();
 
     /** Lays the remaining messages out again into lines. */
+    //#if MC >= 1.20.5
     @Invoker("refreshTrimmedMessages")
+    //#else
+    @Invoker("refreshTrimmedMessage")
+    //#endif
     void hammerRefreshTrimmed();
 }
