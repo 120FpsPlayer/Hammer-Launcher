@@ -74,9 +74,19 @@ public final class GlintTint {
         int[][] all = new int[PATHS.length][];
         int[][] size = new int[PATHS.length][];
         for (int i = 0; i < PATHS.length; i++) {
+            //#if MC >= 1.19
             var res = mc.getResourceManager().getResource(Identifier.withDefaultNamespace(PATHS[i]));
             if (res.isEmpty()) continue;
             try (java.io.InputStream in = res.get().open(); NativeImage image = NativeImage.read(in)) {
+            //#else
+            net.minecraft.server.packs.resources.Resource res;
+            try {
+                res = mc.getResourceManager().getResource(Identifier.withDefaultNamespace(PATHS[i]));
+            } catch (java.io.FileNotFoundException missing) {
+                continue;
+            }
+            try (res; java.io.InputStream in = res.getInputStream(); NativeImage image = NativeImage.read(in)) {
+            //#endif
                 int w = image.getWidth(), h = image.getHeight();
                 if (w < 1 || h < 1 || w > 1024 || h > 1024) continue;
                 int[] p = new int[w * h];

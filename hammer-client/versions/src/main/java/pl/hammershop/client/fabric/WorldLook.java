@@ -61,7 +61,7 @@ public final class WorldLook {
         // Niebo's „Barwa świata” above 100 % brings the fog nearer too
         if (m == null || camera == null) return SkyRenderer.fogScale(camera);
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.player.hasEffect(MobEffects.BLINDNESS) || mc.player.hasEffect(MobEffects.DARKNESS)) return 1f;
+        if (mc.player == null || FabricPlatform.dimmed(mc.player)) return 1f;
         if (!SkyRenderer.inAir(camera)) {
             //#if MC >= 26.4
             FogType fog = camera.getFogType();
@@ -78,7 +78,7 @@ public final class WorldLook {
         World.Fog m = Hammer.fog();
         if (m == null || camera == null || !SkyRenderer.inAir(camera)) return -1;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.player.hasEffect(MobEffects.BLINDNESS) || mc.player.hasEffect(MobEffects.DARKNESS)) return -1;
+        if (mc.player == null || FabricPlatform.dimmed(mc.player)) return -1;
         return m.color(rgb);
     }
 

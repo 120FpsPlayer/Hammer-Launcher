@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { EventEmitter } = require('node:events');
 const { presetValues, presetOfOptions, untouchedGraphics, writeOptionsPreset, forVersion, gameEra } = require('../src/main/optimizer');
 const { optionValues, langFor } = require('../src/main/gameoptions');
@@ -176,4 +177,34 @@ test('a performance mod is not asked for below the version it really works on (M
   assert.deepEqual(asked, [], 'Modrinth is not even asked');
   const [ok] = await resolveMods({ modrinth, content, instance: { mcVersion: '1.16.5', loader: 'fabric' }, items: [leak] });
   assert.equal(ok.available, true);
+});
+
+test('Memory Leak Fix is left out on 1.17 – 1.18.2, where its build crashes the game, and kept on 1.16 and 1.19+', async () => {
+  const { resolveMods, PERFORMANCE_MODS } = require('../src/main/optimizer');
+  const leak = PERFORMANCE_MODS.find((m) => m.slug === 'memoryleakfix');
+  const asked = [];
+  const modrinth = { versions: async (slug, { gameVersions }) => (asked.push(gameVersions[0]), [{ id: 'v1', project_id: 'p1', version_number: '1.1.5', game_versions: gameVersions, loaders: ['fabric'] }]) };
+  const content = { installedProjects: () => new Set() };
+  const on = async (mcVersion) => (await resolveMods({ modrinth, content, instance: { mcVersion, loader: 'fabric' }, items: [leak] }))[0].available;
+  for (const v of ['1.17', '1.17.1', '1.18', '1.18.1', '1.18.2']) assert.equal(await on(v), false, v);
+  for (const v of ['1.16.5', '1.19', '1.19.2', '1.20.1']) assert.equal(await on(v), true, v);
+  assert.deepEqual(asked, ['1.16.5', '1.19', '1.19.2', '1.20.1'], 'Modrinth is not asked for the skipped versions');
+});
+
+test('a Memory Leak Fix put in by an older launcher on 1.18.2 is switched off before the start; 1.19.2 keeps it', () => {
+  const { disableCrashing } = require('../src/main/optimizer');
+  const make = (mcVersion) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hl-leak-'));
+    fs.mkdirSync(path.join(dir, 'mods'));
+    for (const f of ['memoryleakfix-fabric-1.17+-1.1.5.jar', 'sodium-fabric-mc1.18.2-0.4.1+build.15.jar']) fs.writeFileSync(path.join(dir, 'mods', f), 'jar');
+    return { dir, mcVersion };
+  };
+  const old = make('1.18.2');
+  assert.deepEqual(disableCrashing(old), ['Memory Leak Fix']);
+  assert.deepEqual(fs.readdirSync(path.join(old.dir, 'mods')).sort(), ['memoryleakfix-fabric-1.17+-1.1.5.jar.disabled', 'sodium-fabric-mc1.18.2-0.4.1+build.15.jar']);
+  assert.deepEqual(disableCrashing(old), [], 'nothing more the second time');
+  const fine = make('1.19.2');
+  assert.deepEqual(disableCrashing(fine), []);
+  assert.ok(fs.existsSync(path.join(fine.dir, 'mods', 'memoryleakfix-fabric-1.17+-1.1.5.jar')));
+  assert.deepEqual(disableCrashing({ dir: path.join(os.tmpdir(), 'hl-none-' + Date.now()), mcVersion: '1.18.2' }), [], 'no mods folder');
 });

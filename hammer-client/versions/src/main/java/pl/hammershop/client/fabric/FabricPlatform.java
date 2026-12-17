@@ -44,7 +44,9 @@ import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.ChatWaypoints;
 import pl.hammershop.client.module.feature.Tweaks;
 import pl.hammershop.client.core.Log;
+//#if MC >= 1.19
 import pl.hammershop.client.fabric.mixin.OptionAccessor;
+//#endif
 import pl.hammershop.client.screens.HudEditorScreen;
 import pl.hammershop.client.screens.MainMenuScreen;
 import pl.hammershop.client.ui.UiScreen;
@@ -312,7 +314,7 @@ public final class FabricPlatform implements Platform, Game {
     /** Reduced debug info as the server or the game's option asks – without streamer mode (hitboxes follow only this). */
     public static boolean reducedInfoByGame() {
         Minecraft mc = mc();
-        return mc.player != null && mc.player.isReducedDebugInfo() || mc.options.reducedDebugInfo().get();
+        return mc.player != null && mc.player.isReducedDebugInfo() || Opts.reducedDebugInfo(mc.options);
     }
 
     /** Standing on the ground (a method of its own name only from 1.20). */
@@ -331,6 +333,24 @@ public final class FabricPlatform implements Platform, Game {
         return e.isInfiniteDuration();
         //#else
         return false;
+        //#endif
+    }
+
+    /** The signed-in account's id (User had no getProfileId before 1.19). */
+    private static java.util.UUID userId() {
+        //#if MC >= 1.19
+        return mc().getUser().getProfileId();
+        //#else
+        return mc().getUser().getGameProfile().getId();
+        //#endif
+    }
+
+    /** Blindness, or (from 1.19) darkness: the sky, the fog and the world look stay the game's own. */
+    public static boolean dimmed(net.minecraft.world.entity.LivingEntity e) {
+        //#if MC >= 1.19
+        return e.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || e.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
+        //#else
+        return e.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
         //#endif
     }
 
@@ -492,7 +512,7 @@ public final class FabricPlatform implements Platform, Game {
     /** Is this id the player's own – the account's, or the one the server made up for it? */
     private static boolean own(java.util.UUID id) {
         LocalPlayer me = player();
-        return id.equals(mc().getUser().getProfileId()) || me != null && id.equals(me.getUUID());
+        return id.equals(userId()) || me != null && id.equals(me.getUUID());
     }
 
     private static final Component[] BADGES = new Component[3];
@@ -558,8 +578,13 @@ public final class FabricPlatform implements Platform, Game {
             }
             chatLast = plain;
             chatCount = count;
+            //#if MC >= 1.19
             if ("screenshot.success".equals(translationKey(message)) && message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc
                     && tc.getArgs().length > 0 && tc.getArgs()[0] instanceof Component name) shotTaken = name.getString();
+            //#else
+            if (message instanceof net.minecraft.network.chat.TranslatableComponent tc && "screenshot.success".equals(tc.getKey())
+                    && tc.getArgs().length > 0 && tc.getArgs()[0] instanceof Component name) shotTaken = name.getString();
+            //#endif
             Component shown = message;
             var streamer = Hammer.streamer();
             boolean hidden = streamer != null && streamer.hideMessages() && pl.hammershop.client.module.feature.StreamerMode.privateMessage(plain, translationKey(message));
@@ -634,7 +659,11 @@ public final class FabricPlatform implements Platform, Game {
 
     /** The translation key of a chat line ("commands.message.display.incoming" for a whisper), or null. */
     private static String translationKey(Component message) {
+        //#if MC >= 1.19
         if (message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t) return t.getKey();
+        //#else
+        if (message instanceof net.minecraft.network.chat.TranslatableComponent t) return t.getKey();
+        //#endif
         return null;
     }
 
@@ -1725,7 +1754,10 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC >= 1.19.3
         mc.player.connection.sendChat(text);
         //#else
+        //#elif MC >= 1.19
         mc.player.chatSigned(text, null);
+        //#else
+        mc.player.chat(text);
         //#endif
     }
 
@@ -2075,7 +2107,7 @@ public final class FabricPlatform implements Platform, Game {
         KeyMapping k = move(key);
         if (k.isDown() == down) return;
         // With "Sprint: Toggle" the sprint key flips on every press (setDown(false) does nothing) – press it once.
-        if (key == Move.SPRINT && mc().options.toggleSprint().get()) k.setDown(true);
+        if (key == Move.SPRINT && Opts.toggleSprint(mc().options)) k.setDown(true);
         else k.setDown(down);
     }
 
@@ -2095,22 +2127,22 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public boolean toggleSprint() {
-        return mc().options.toggleSprint().get();
+        return Opts.toggleSprint(mc().options);
     }
 
     @Override
     public void setToggleSprint(boolean on) {
-        mc().options.toggleSprint().set(on);
+        Opts.setToggleSprint(mc().options, on);
     }
 
     @Override
     public boolean toggleSneak() {
-        return mc().options.toggleCrouch().get();
+        return Opts.toggleCrouch(mc().options);
     }
 
     @Override
     public void setToggleSneak(boolean on) {
-        mc().options.toggleCrouch().set(on);
+        Opts.setToggleCrouch(mc().options, on);
     }
 
     @Override
@@ -2131,12 +2163,12 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public double fovEffects() {
-        return mc().options.fovEffectScale().get();
+        return Opts.fovEffectScale(mc().options);
     }
 
     @Override
     public void setFovEffects(double value) {
-        mc().options.fovEffectScale().set(value);
+        Opts.setFovEffectScale(mc().options, value);
     }
 
     /**
@@ -2150,6 +2182,16 @@ public final class FabricPlatform implements Platform, Game {
         if (mc == null || mc.options == null || values == null || values.isEmpty()) return;
         Options o = mc.options;
         boolean changed = false;
+        //#if MC < 1.19
+        for (java.util.Map.Entry<String, String> e : values.entrySet()) {
+            try {
+                if (!Opts.setVideo(mc, o, e.getKey(), e.getValue())) continue;
+                changed = true;
+            } catch (RuntimeException ex) {
+                Log.warn("Launcher: ustawienie gry „" + e.getKey() + "” nie zmieniło się", ex);
+            }
+        }
+        //#else
         for (java.util.Map.Entry<String, String> e : values.entrySet()) {
             try {
                 String v = e.getValue();
@@ -2177,6 +2219,7 @@ public final class FabricPlatform implements Platform, Game {
                 Log.warn("Launcher: ustawienie gry „" + e.getKey() + "” nie zmieniło się", ex);
             }
         }
+        //#endif
         if (changed) o.save();
     }
 
@@ -2185,6 +2228,7 @@ public final class FabricPlatform implements Platform, Game {
      * take (a view distance above its limit) leaves the option as it was. The frame limit lives on a grid of tens
      * there – a value between two steps (144, 165) is then put in exactly, so the file keeps the player's own number.
      */
+    //#if MC >= 1.19
     private static void setNumber(net.minecraft.client.OptionInstance<Integer> option, int value, int min, int max) {
         if (value < min || value > max) return;
         int before = option.get();
@@ -2202,19 +2246,19 @@ public final class FabricPlatform implements Platform, Game {
         Object[] all = current == null ? null : current.getClass().getEnumConstants();
         if (all != null && index >= 0 && index < all.length) option.set(all[index]);
     }
+    //#endif
 
     @Override
     public double gamma() {
-        return mc().options.gamma().get();
+        return Opts.gamma(mc().options);
     }
 
     @Override
     public void setGamma(double value) {
         Options o = mc().options;
-        double now = o.gamma().get();
+        double now = Opts.gamma(o);
         if (value > 1.0 && now <= 1.0) normalGamma = now;
-        // The option itself refuses values above 1, so the field is set directly.
-        ((OptionAccessor) (Object) o.gamma()).setHammerValue(value);
+        Opts.setGamma(o, value);
     }
 
     private static double normalGamma = 0.5;
@@ -2222,15 +2266,15 @@ public final class FabricPlatform implements Platform, Game {
 
     /** While the game writes options.txt, brightness is the player's own value; fullbright comes back right after. */
     public static void beforeOptionsSave(Options o) {
-        double now = o.gamma().get();
+        double now = Opts.gamma(o);
         if (now <= 1.0) return;
         heldGamma = now;
-        ((OptionAccessor) (Object) o.gamma()).setHammerValue(normalGamma);
+        Opts.setGamma(o, normalGamma);
     }
 
     public static void afterOptionsSave(Options o) {
         if (Double.isNaN(heldGamma)) return;
-        ((OptionAccessor) (Object) o.gamma()).setHammerValue(heldGamma);
+        Opts.setGamma(o, heldGamma);
         heldGamma = Double.NaN;
     }
 
@@ -2715,7 +2759,7 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public String playerUuid() {
         try {
-            java.util.UUID id = mc().getUser().getProfileId();
+            java.util.UUID id = userId();
             return id == null ? "" : hex(id);
         } catch (RuntimeException e) {
             return "";

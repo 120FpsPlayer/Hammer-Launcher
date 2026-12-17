@@ -47,3 +47,11 @@ MC < 1.19.3 : Lorg/joml/Vector4f; -> Lcom/mojang/math/Vector4f;
 MC < 1.19.3 : net.minecraft.core.registries.BuiltInRegistries -> net.minecraft.core.Registry
 MC < 1.19.3 : BuiltInRegistries -> Registry
 MC < 1.19.3 : Lorg/joml/Quaternionf; -> Lcom/mojang/math/Quaternion;
+# Before 1.19 text was made with new TextComponent / TranslatableComponent (see OldText).
+MC < 1.19 : Component.literal -> pl.hammershop.client.fabric.OldText.literal
+MC < 1.19 : Component.translatable -> pl.hammershop.client.fabric.OldText.translatable
+MC < 1.19 : Component.empty -> pl.hammershop.client.fabric.OldText.empty
+# Before 1.19 the game used java.util.Random.
+MC < 1.19 : Lnet/minecraft/util/RandomSource; -> Ljava/util/Random;
+MC < 1.19 : net.minecraft.util.RandomSource -> java.util.Random
+MC < 1.19 : RandomSource -> Random

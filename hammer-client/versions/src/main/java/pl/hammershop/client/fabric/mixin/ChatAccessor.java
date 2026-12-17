@@ -16,8 +16,10 @@ public interface ChatAccessor {
     /** Lays the remaining messages out again into lines. */
     //#if MC >= 1.20.5
     @Invoker("refreshTrimmedMessages")
-    //#else
+    //#elif MC >= 1.19
     @Invoker("refreshTrimmedMessage")
+    //#else
+    @Invoker("rescaleChat") // before 1.19 the only method that lays all messages out again
     //#endif
     void hammerRefreshTrimmed();
 }

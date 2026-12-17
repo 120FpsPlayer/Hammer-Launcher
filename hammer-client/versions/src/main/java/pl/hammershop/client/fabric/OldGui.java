@@ -79,11 +79,23 @@ public final class OldGui {
     //#endif
 
     public void enableScissor(int x1, int y1, int x2, int y2) {
+        //#if MC >= 1.19
         GuiComponent.enableScissor(x1, y1, x2, y2);
+        //#else
+        // Before 1.19 there is only the window's scissor: GUI units turned into window pixels, counted from the bottom.
+        com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
+        double scale = window.getGuiScale();
+        int w = Math.max(0, x2 - x1), h = Math.max(0, y2 - y1);
+        RenderSystem.enableScissor((int) (x1 * scale), (int) (window.getHeight() - (y1 + h) * scale), (int) (w * scale), (int) (h * scale));
+        //#endif
     }
 
     public void disableScissor() {
+        //#if MC >= 1.19
         GuiComponent.disableScissor();
+        //#else
+        RenderSystem.disableScissor();
+        //#endif
     }
 
     public MultiBufferSource.BufferSource bufferSource() {

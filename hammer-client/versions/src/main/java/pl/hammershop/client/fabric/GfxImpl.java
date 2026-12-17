@@ -115,8 +115,11 @@ final class GfxImpl implements Gfx {
         if (batch == null) return;
         //#if MC >= 1.21
         MeshData mesh = batch.build();
-        //#else
+        //#elif MC >= 1.19
         BufferBuilder.RenderedBuffer mesh = batch.endOrDiscardIfEmpty();
+        //#else
+        BufferBuilder mesh = batch; // (holds at least one quad: a batch starts with the image that needs it)
+        mesh.end();
         //#endif
         batch = null;
         if (mesh == null) return;
@@ -126,7 +129,11 @@ final class GfxImpl implements Gfx {
         RenderSystem.setShaderColor(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, (c >>> 24) / 255f);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        //#if MC >= 1.19
         BufferUploader.drawWithShader(mesh);
+        //#else
+        BufferUploader.end(mesh);
+        //#endif
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 

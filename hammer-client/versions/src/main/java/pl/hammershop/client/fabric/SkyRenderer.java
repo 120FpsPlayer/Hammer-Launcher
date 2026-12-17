@@ -257,7 +257,7 @@ public final class SkyRenderer {
     private static boolean shows(Minecraft mc, ClientLevel level, Camera camera) {
         if (level.dimension() != Level.OVERWORLD) return false;
         if (!inAir(camera)) return false;
-        if (mc.player.hasEffect(MobEffects.BLINDNESS) || mc.player.hasEffect(MobEffects.DARKNESS)) return false;
+        if (FabricPlatform.dimmed(mc.player)) return false;
         return !shaderPack();
     }
 

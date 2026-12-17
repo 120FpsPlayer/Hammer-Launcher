@@ -28,6 +28,7 @@ const GB = 1024 ** 3;
  *   insteadOf  a port or successor: offered only when none of the listed mods exists for the instance
  *   legacy     made for older game versions only – not listed at all where it does not exist
  *   since      the oldest game version it really works on, where Modrinth lists builds for older ones that do not
+ *   skip       game versions [from, to) where the build Modrinth offers crashes the game – the mod is left out there
  */
 const PERFORMANCE_MODS = [
   { slug: 'sodium', name: 'Sodium', why: 'Nowy silnik renderowania – zwykle wyraźnie więcej FPS.', tier: 'core' },
@@ -52,7 +53,9 @@ const PERFORMANCE_MODS = [
   { slug: 'starlight', name: 'Starlight', why: 'Nowy silnik światła dla Minecrafta 1.17–1.20 – szybsze ładowanie chunków.', tier: 'core', legacy: true },
   { slug: 'starlight-forge', name: 'Starlight', why: 'Nowy silnik światła dla Forge – szybsze ładowanie chunków.', tier: 'core', insteadOf: ['starlight'] },
   // Modrinth lists builds for 1.14 and 1.15 too, but they stop the game there (seen live on 1.14.4) – from 1.16 on.
-  { slug: 'memoryleakfix', name: 'Memory Leak Fix', why: 'Naprawia wycieki pamięci w starszych wersjach gry.', tier: 'core', legacy: true, since: '1.16' },
+  // Memory Leak Fix: its 1.14/1.15 builds crash 1.14.4; the „1.17+” build Modrinth lists for 1.17 – 1.18.2 aims at
+  // the 1.19 Biome constructor and crashes those games at start (seen on 1.18.2).
+  { slug: 'memoryleakfix', name: 'Memory Leak Fix', why: 'Naprawia wycieki pamięci w starszych wersjach gry.', tier: 'core', legacy: true, since: '1.16', skip: [['1.17', '1.19']] },
   { slug: 'lazydfu', name: 'LazyDFU', why: 'Starsze wersje gry uruchamiają się dużo szybciej.', tier: 'core', legacy: true },
   { slug: 'phosphor', name: 'Phosphor', why: 'Szybszy silnik światła dla Minecrafta 1.16 – płynniejsze ładowanie chunków.', tier: 'core', insteadOf: ['starlight'] },
   { slug: 'patcher', name: 'PolyPatcher', why: 'Poprawki i optymalizacje starych wersji (1.8.9, 1.12.2) – więcej FPS i mniej błędów gry.', tier: 'core', legacy: true },
@@ -142,6 +145,40 @@ function gameEra(mcVersion) {
   if (!m) return Infinity;
   const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];
   return a === 1 ? b * 100 + c : a * 10000 + b * 100 + c;
+}
+
+/** Is `mcVersion` in one of the entry's `skip` ranges [from, to)? */
+function skippedOn(entry, mcVersion) {
+  const era = gameEra(mcVersion);
+  return (entry.skip ?? []).some(([from, to]) => era >= gameEra(from) && era < gameEra(to));
+}
+
+/**
+ * Catalogue mods that crash this game version (their `skip` ranges) but were put in by an earlier launcher: the jar
+ * gets ".disabled", so the game starts again. Returns the names of the mods switched off (each once).
+ */
+function disableCrashing(instance) {
+  const dir = path.join(instance.dir, 'mods');
+  let files;
+  try {
+    files = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const off = new Set();
+  for (const m of PERFORMANCE_MODS) {
+    if (!skippedOn(m, instance.mcVersion)) continue;
+    for (const f of files) {
+      if (!f.toLowerCase().startsWith(`${m.slug}-`) || !f.toLowerCase().endsWith('.jar')) continue;
+      try {
+        fs.renameSync(path.join(dir, f), path.join(dir, `${f}.disabled`));
+        off.add(m.name);
+      } catch {
+        // in use or read-only this moment – tried again at the next start
+      }
+    }
+  }
+  return [...off];
 }
 
 const unquote = (v) => String(v ?? '').trim().replace(/^"(.*)"$/, '$1');
@@ -356,6 +393,7 @@ async function resolveMods({ modrinth, content, instance, items }) {
   let lastError = null;
   const found = await mapLimit(items, 4, async (m) => {
     if (m.since && gameEra(instance.mcVersion) < gameEra(m.since)) return { ...m, available: false, version: null, installed: false };
+    if (skippedOn(m, instance.mcVersion)) return { ...m, available: false, version: null, installed: false };
     const loaders = m.loaders ?? loadersFor(m.type ?? 'mod', instance.loader);
     try {
       const version = pickVersion(await modrinth.versions(m.slug, { loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders });
@@ -556,4 +594,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };
+module.exports = { createOptimizer, resolveMods, disableCrashing, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };

@@ -18,7 +18,7 @@ const { GameManager, buildLaunchOptions, countMods, memoryFor, priorityFor } = r
 const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
 const { createModpacks } = require('./modpacks');
-const { createOptimizer, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, OPTION_PRESETS } = require('./optimizer');
+const { createOptimizer, disableCrashing, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, OPTION_PRESETS } = require('./optimizer');
 const { createShaders } = require('./shaders');
 const { createProgress } = require('./progress');
 const { ping } = require('./serverping');
@@ -941,6 +941,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
           emit('toast', { kind: 'warning', text: `Nie udało się dodać modów wydajnościowych: ${err.message}` });
         }
       }
+      // A performance mod an earlier launcher put in where its build crashes this game version is switched off.
+      const crashing = disableCrashing(instance);
+      if (crashing.length) emit('toast', { kind: 'info', text: `Wyłączono ${crashing.join(', ')} – ta wersja moda nie działa z Minecraftem ${instance.mcVersion} i psuła start gry.` });
       // Video settings nobody has set yet: the preset for this computer, before Hammer Client is told which one it is.
       // Not for an FPS test – it measures the settings as they are and leaves the instance untouched.
       if (!benchmark) instance = autoGraphics(instance);

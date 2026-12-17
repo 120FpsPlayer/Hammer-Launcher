@@ -40,7 +40,7 @@ public abstract class HandsMixin {
         boolean main = hand == InteractionHand.MAIN_HAND;
         float[] t = Hammer.hand(main);
         if (t == null || pose == null) return;
-        HumanoidArm mainArm = Minecraft.getInstance().options.mainHand().get();
+        HumanoidArm mainArm = pl.hammershop.client.fabric.Opts.mainHand(Minecraft.getInstance().options);
         HumanoidArm arm = main ? mainArm : mainArm.getOpposite();
         float side = arm == HumanoidArm.RIGHT ? 1f : -1f;
         float x = side * HAND_X;

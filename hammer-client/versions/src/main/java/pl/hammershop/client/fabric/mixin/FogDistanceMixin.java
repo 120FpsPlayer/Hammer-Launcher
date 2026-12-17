@@ -86,7 +86,11 @@ public abstract class FogDistanceMixin {
     }
     //#else
     @Inject(method = "setupFog", at = @At("TAIL"))
+    //#if MC >= 1.19
     private static void hammer$distance(Camera camera, FogRenderer.FogMode mode, float renderDistance, boolean thick, float partialTick, CallbackInfo ci) {
+    //#else
+    private static void hammer$distance(Camera camera, FogRenderer.FogMode mode, float renderDistance, boolean thick, CallbackInfo ci) {
+    //#endif
         if (mode != FogRenderer.FogMode.FOG_TERRAIN) return;
         float k = WorldLook.fogScale(camera);
         if (k == 1f) return;

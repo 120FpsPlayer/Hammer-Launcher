@@ -198,8 +198,11 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
         //#elif MC >= 1.21.11
         return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutoutNoCull(texture);
-        //#else
+        //#elif MC >= 1.19
         return draw == Cosmetics.SOFT ? RenderType.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
+        //#else
+        // (no emissive translucent type before 1.19: the soft glow is plain translucent, lit by the light it is given)
+        return draw == Cosmetics.SOFT || draw == Cosmetics.LIT ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
         //#endif
     }
 }

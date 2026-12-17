@@ -1,5 +1,7 @@
 package pl.hammershop.client.fabric.mixin;
 
+//#if MC >= 1.19
+
 import net.minecraft.client.OptionInstance;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -10,3 +12,4 @@ public interface OptionAccessor {
     @Accessor("value")
     void setHammerValue(Object value);
 }
+//#endif

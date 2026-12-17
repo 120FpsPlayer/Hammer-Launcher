@@ -44,7 +44,7 @@ public abstract class CommandMixin {
     }
     //#endif
 }
-//#else
+//#elif MC >= 1.19
 // Before 1.19.3 the player itself sent chat lines and commands (signed, or unsigned from a click).
 @Mixin(net.minecraft.client.player.LocalPlayer.class)
 public abstract class CommandMixin {
@@ -61,6 +61,15 @@ public abstract class CommandMixin {
     @Inject(method = "commandUnsigned", at = @At("HEAD"), cancellable = true)
     private void hammer$clicked(String command, CallbackInfoReturnable<Boolean> cir) {
         if (Hammer.localCommand(command)) cir.setReturnValue(true);
+    }
+}
+//#else
+// Before 1.19 one method sent both: a chat line, or a command when it starts with a slash.
+@Mixin(net.minecraft.client.player.LocalPlayer.class)
+public abstract class CommandMixin {
+    @Inject(method = "chat", at = @At("HEAD"), cancellable = true)
+    private void hammer$said(String message, CallbackInfo ci) {
+        if (message.startsWith("/") ? Hammer.localCommand(message.substring(1)) : Hammer.ownChat(message)) ci.cancel();
     }
 }
 //#endif
