@@ -18,7 +18,7 @@ const { GameManager, buildLaunchOptions, countMods, memoryFor, priorityFor } = r
 const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
 const { createModpacks } = require('./modpacks');
-const { createOptimizer, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, OPTION_PRESETS } = require('./optimizer');
+const { createOptimizer, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, OPTION_PRESETS } = require('./optimizer');
 const { createShaders } = require('./shaders');
 const { createProgress } = require('./progress');
 const { ping } = require('./serverping');
@@ -684,6 +684,39 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const res = laptop.before(instance, { on: settings.get().laptopMode !== false, battery, level: settings.get().laptopLevel });
     if (res.note) laptopToast('info', res.note, battery ? 9000 : 6000);
   }
+  /**
+   * Once per instance, right before its game starts: video settings that nobody has set yet (Minecraft's own – VSync
+   * on, 120 FPS – see optimizer.untouchedGraphics) get the graphics preset advised for this computer, without VSync.
+   * Looked at once (`graphicsAuto`: the preset written, or 'own' for settings the player had already set); not while
+   * battery values of the laptop mode wait to go back. Settings taken from the official Minecraft are marked 'own'.
+   */
+  function autoGraphics(instance) {
+    if (instance.graphicsAuto || laptop.has(instance)) return instance;
+    let values;
+    try {
+      values = gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir));
+    } catch {
+      return instance; // options.txt cannot be read this moment – looked at again at the next start
+    }
+    let mark = 'own';
+    if (untouchedGraphics(values)) {
+      const hz = refreshHz();
+      const sys = systemInfo(gpuInfo(), display());
+      const preset = autoPreset(recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: hz }, instance, countMods(instance.dir)).optionsPreset);
+      try {
+        writeOptionsPreset(instance.dir, preset, { refreshHz: hz });
+      } catch {
+        return instance;
+      }
+      mark = preset;
+      emit('toast', { kind: 'ok', text: `Ustawiono grafikę „${OPTION_PRESETS[preset].label}” – dobraną do Twojego komputera. Zmienisz ją w Optymalizacji.` });
+    }
+    try {
+      return instances.patchInternal(instance.id, { graphicsAuto: mark }) ?? instance;
+    } catch {
+      return instance;
+    }
+  }
   /** What an instance would have without the laptop mode: its graphics preset, else the one advised for this computer. */
   function laptopBaseline(instance, current) {
     const hz = refreshHz();
@@ -894,6 +927,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
           emit('toast', { kind: 'warning', text: `Nie udało się dodać modów wydajnościowych: ${err.message}` });
         }
       }
+      // Video settings nobody has set yet: the preset for this computer, before Hammer Client is told which one it is.
+      // Not for an FPS test – it measures the settings as they are and leaves the instance untouched.
+      if (!benchmark) instance = autoGraphics(instance);
       // Hammer Client (custom menu, module panel, HUD) for supported Fabric versions.
       let clientActive = false;
       try {
@@ -2450,7 +2486,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         }
       },
       /** Replaces the instance's options.txt with the official Minecraft's: { backup, lines }. */
-      importOptions: async (id) => officialGame.importOptions(idle(id, 'przy zamykaniu gra zapisałaby z powrotem swoje ustawienia'), officialDir),
+      importOptions: async (id) => {
+        const res = officialGame.importOptions(idle(id, 'przy zamykaniu gra zapisałaby z powrotem swoje ustawienia'), officialDir);
+        instances.patchInternal(id, { graphicsAuto: 'own' }); // the player's own settings: the launcher never swaps them for a preset
+        return res;
+      },
     },
     /** Udostępnianie: an instance as a recipe – a code or a .hammerpack file. Nothing is uploaded. */
     share: {

@@ -308,6 +308,17 @@ AI panel („Jarvis”) begins with nothing else.
     screen's Hz → „Zrównoważony”). Tests `gamegpu.test.js`, the renderer's „the game drew on the weak card”.
     **Not run on Windows or on a real laptop** – only fake logs and the preview. Hammer Client's „Mniej FPS w tle”
     (30 FPS when the window is not active) was looked at too and left as it is (no proof it misfires).
+    (3) **A new instance played with Minecraft's own video settings** – VSync on, 120 FPS, view 12 (read from the
+    game's code on 1.21.1 and 26.4); the launcher installed the mods but wrote no graphics until the player clicked
+    „Zoptymalizuj wszystko” or a preset (and the game writes options.txt only when something changes in its menu).
+    Now, once per instance right before a normal start (not an FPS test), video settings nobody has set
+    (`optimizer.untouchedGraphics`: no preset, and `GAME_VIDEO_DEFAULTS` missing or unchanged) get the preset advised
+    for the computer, never with VSync (`autoPreset`: „Jakość” → „Zrównoważony”), with the toast „Ustawiono grafikę
+    „…” – dobraną do Twojego komputera…”; the instance keeps `graphicsAuto` (the preset, or 'own' – settings the
+    player set, and settings imported from the official Minecraft, are never touched); skipped while laptop-mode
+    battery values wait to go back. Same for every loader (options.txt is the game's own file). Seen live on 1.21.1
+    (Fabric + Hammer Client 3.0.1: the game saved its full options.txt with the preset) and 26.4 (the game re-saved the
+    preset at start; its window does not open on this machine without a GPU). `test/autographics.test.js`.
   - **Premium look** (`styles.css`, `js/core.js`): a lit sign with the page's icon beside every page title
     (`HS.pageMark`), cards / tiles / rows with a lit edge and depth and **a warm light that follows the mouse**
     (`--mx` / `--my`, registered with `@property` so a card inside a card is not lit), a sheen across the main button

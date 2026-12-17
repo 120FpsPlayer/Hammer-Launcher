@@ -2947,6 +2947,7 @@
     { "re": "^Aktualizuj wszystko \\((.*?)\\)$", "en": "Update all ($1)" },
     { "re": "^Dostępna jest wersja (.*?)$", "en": "Version $1 is available" },
     { "re": "^i mody wydajnościowe(.*?)$", "en": "and performance mods$1", "as": { "1": "t" } },
+    { "re": "^Ustawiono grafikę „(.*?)” – dobraną do Twojego komputera\\. Zmienisz ją w Optymalizacji\\.$", "en": "Graphics set to “$1” – picked for your computer. You can change it in Optimization.", "as": { "1": "t" } },
     { "re": "^Ustawiono grafikę „(.*?)”\\.$", "en": "Graphics set to “$1”.", "as": { "1": "t" } },
     { "re": "^Ustaw „(.*?)”$", "en": "Set “$1”", "as": { "1": "t" } },
     { "re": "^Wynik trzyma się limitu (\\d+) FPS z ustawień grafiki – karta mogłaby więcej\\.$", "en": "The result sticks to the $1 FPS limit from the graphics settings – the card could do more." },

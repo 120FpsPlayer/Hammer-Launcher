@@ -69,7 +69,7 @@ test('Medal running: once, the launcher says where Medal stops showing „Minecr
   const none = [];
   await startWith({ website: '' }, { events: none });
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(none.filter(([c]) => c === 'toast').length, 0, 'no Medal, no tip');
+  assert.equal(none.filter(([c, p]) => c === 'toast' && /Medal/.test(p.text)).length, 0, 'no Medal, no tip');
   const root = tmpDir();
   const events = [];
   await startWith({ website: '' }, { medal: true, events, root });
@@ -82,7 +82,7 @@ test('Medal running: once, the launcher says where Medal stops showing „Minecr
   const again = [];
   await startWith({ website: '' }, { medal: true, events: again, root });
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(again.filter(([c]) => c === 'toast').length, 0);
+  assert.equal(again.filter(([c, p]) => c === 'toast' && /Medal/.test(p.text)).length, 0);
 });
 
 test('Medal is looked for on Windows only, by its process name – an error is „not running”', async () => {

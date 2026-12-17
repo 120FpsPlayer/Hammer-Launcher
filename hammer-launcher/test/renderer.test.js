@@ -326,6 +326,8 @@ ui('Optymalizacja: the game drew on the weak card – the steps to give Java the
       await nav(lang === 'en' ? 'Optimization' : 'Optymalizacja');
       const help = page.locator('.gpu-help');
       await help.waitFor();
+      // (the English words are put in by the translation pass a moment after the plate is drawn)
+      if (lang === 'en') await until(() => /weaker graphics card/.test(document.querySelector('.gpu-help')?.innerText ?? '') && !/Ostatnio/.test(document.querySelector('.gpu-help').innerText));
       const text = await help.innerText();
       if (lang === 'pl') {
         assert.match(text, /Gra działa na słabszej karcie graficznej/);

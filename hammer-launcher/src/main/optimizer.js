@@ -201,6 +201,29 @@ function presetOfOptions(values) {
 }
 
 /**
+ * The game's own video values – what Minecraft runs with when nobody has set anything (read from the game's code,
+ * 1.21.1 and 26.4): VSync on, a 120 FPS limit, a view of 12 chunks, Fancy clouds. The launcher's mods do not change
+ * them, so a new instance would play with VSync until the player picks a graphics preset.
+ */
+const GAME_VIDEO_DEFAULTS = { enableVsync: 'true', maxFps: '120', renderDistance: '12', simulationDistance: '12', renderClouds: '"true"', biomeBlendRadius: '2' };
+
+/**
+ * True when nobody has set the game's video settings yet: no graphics preset, and every key above missing (the game
+ * was never started, or never saved its settings – it writes options.txt only when something is changed in its menu)
+ * or still at the game's own value. One changed value is the player's choice, and then the settings stay as they are.
+ */
+function untouchedGraphics(values) {
+  if (presetOfOptions(values)) return false;
+  return Object.entries(GAME_VIDEO_DEFAULTS).every(([key, value]) => !values.has(key) || String(values.get(key)).trim() === value);
+}
+
+/**
+ * The preset the launcher puts in by itself (see untouchedGraphics): the one advised for the computer, but never one
+ * with VSync – „Jakość” becomes „Zrównoważony”, and a player who wants VSync picks „Jakość” himself.
+ */
+const autoPreset = (advised) => (OPTION_PRESETS[advised]?.values.enableVsync === 'true' ? 'balanced' : OPTION_PRESETS[advised] ? advised : 'balanced');
+
+/**
  * Windows: run Java on the high-performance GPU (the same switch as Settings → System → Display → Graphics). Windows
  * finds the entry by the program's full path written its own way – backslashes, no "." or ".." – so an own Java typed
  * as C:/Java/bin/javaw.exe is written as C:\Java\bin\javaw.exe.
@@ -438,4 +461,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, presetValues, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };
+module.exports = { createOptimizer, resolveMods, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };

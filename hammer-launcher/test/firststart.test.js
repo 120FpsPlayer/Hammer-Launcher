@@ -44,7 +44,8 @@ function launcher() {
     root: tmpDir(),
     config: { server: { address: '' } },
     accounts: { list: () => [GRACZ], launchAuth: async () => ({ ...GRACZ, accessToken: 'token' }) },
-    emit: (channel, payload) => channel === 'toast' && toasts.push(payload.text),
+    // (the one-time „Ustawiono grafikę…” of a new instance is autographics.test.js's – these tests count the mods' notes)
+    emit: (channel, payload) => channel === 'toast' && !/^Ustawiono grafikę/.test(payload.text) && toasts.push(payload.text),
     fetchFn,
     prepareFn: async () => ({ versionId: 'fabric-loader-0.16.10-1.21.1', javaPath: '/java/bin/java', javaMajor: 21 }),
     launchFn: async () => {
