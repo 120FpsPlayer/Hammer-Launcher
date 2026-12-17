@@ -35,6 +35,18 @@ public abstract class ItemSkinMixin {
     //#else
     // the item in a hand: first person (and everybody's on 1.21.1) comes through renderStatic, third person on
     // 1.21.2 / 1.21.3 through resolveItemModel; the inventory asks getModel itself and keeps the real item
+    //#if MC < 1.17
+    // (before 1.17 without the seed)
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "renderStatic(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/level/Level;II)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/ItemRenderer;getModel(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/client/resources/model/BakedModel;"))
+    private net.minecraft.client.resources.model.BakedModel hammer$skin(net.minecraft.client.renderer.entity.ItemRenderer renderer, ItemStack stack,
+            net.minecraft.world.level.Level level, net.minecraft.world.entity.LivingEntity holder,
+            com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.client.resources.model.BakedModel> original,
+            @Local(argsOnly = true) ItemDisplayContext context) {
+        net.minecraft.client.resources.model.BakedModel skin = ItemSkinRenderer.baked(stack, context, holder, level, 0);
+        return skin != null ? skin : original.call(renderer, stack, level, holder);
+    }
+    //#else
     //#if MC >= 1.21.2
     @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = {"renderStatic(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/level/Level;III)V", "resolveItemModel"},
     //#else
@@ -48,5 +60,6 @@ public abstract class ItemSkinMixin {
         net.minecraft.client.resources.model.BakedModel skin = ItemSkinRenderer.baked(stack, context, holder, level, seed);
         return skin != null ? skin : original.call(renderer, stack, level, holder, seed);
     }
+    //#endif
     //#endif
 }

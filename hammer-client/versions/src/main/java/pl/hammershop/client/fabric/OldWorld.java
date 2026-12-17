@@ -30,8 +30,19 @@ public final class OldWorld {
         if (kind == Biome.Precipitation.NONE) return kind;
         //#if MC >= 1.18
         return biome.coldEnoughToSnow(pos) ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN;
-        //#else
+        //#elif MC >= 1.17
         return biome.isColdEnoughToSnow(pos) ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN;
+        //#else
+        return biome.getTemperature(pos) < 0.15f ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN;
+        //#endif
+    }
+
+    /** Entity.getEyePosition() (before 1.17 only the one with a partial tick). */
+    public static Vec3 eyes(net.minecraft.world.entity.Entity entity) {
+        //#if MC >= 1.17
+        return entity.getEyePosition();
+        //#else
+        return entity.getEyePosition(1f);
         //#endif
     }
 

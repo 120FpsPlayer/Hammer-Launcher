@@ -65,6 +65,16 @@ public final class OldGui {
     }
 
     private void withPose(Runnable draw) {
+        //#if MC < 1.17
+        // (1.16 and older: the fixed-function matrix stack)
+        RenderSystem.pushMatrix();
+        RenderSystem.multMatrix(pose.last().pose());
+        try {
+            draw.run();
+        } finally {
+            RenderSystem.popMatrix();
+        }
+        //#else
         PoseStack view = RenderSystem.getModelViewStack();
         view.pushPose();
         view.mulPoseMatrix(pose.last().pose());
@@ -75,6 +85,7 @@ public final class OldGui {
             view.popPose();
             RenderSystem.applyModelViewMatrix();
         }
+        //#endif
     }
     //#endif
 
@@ -104,9 +115,19 @@ public final class OldGui {
 
     /** GuiComponent's fillGradient is protected: reached through a subclass. */
     private abstract static class Gradient extends GuiComponent {
+        //#if MC >= 1.17
         static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) {
             fillGradient(pose, x1, y1, x2, y2, top, bottom, 0);
         }
+        //#else
+        // (before 1.17 the method was the GuiComponent's own: one is kept for it)
+        private static final Gradient OWN = new Gradient() {
+        };
+
+        static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) {
+            OWN.fillGradient(pose, x1, y1, x2, y2, top, bottom);
+        }
+        //#endif
     }
 
     public void flush() {

@@ -3,7 +3,9 @@ package pl.hammershop.client.fabric;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//#if MC >= 1.17
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+//#endif
 import net.minecraft.core.NonNullList;
 //#if MC >= 1.20.5
 import net.minecraft.core.component.DataComponents;
@@ -12,7 +14,9 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.ContainerHelper;
 //#endif
+//#if MC >= 1.17
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
+//#endif
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -39,7 +43,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
  * The picture in an item's tooltip (module "Podgląd przedmiotów"): the slots of a shulker box with its items, or the
  * picture of a filled map. It is both the tooltip's data and the part of the tooltip that draws it.
  */
+//#if MC >= 1.17
 public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltipComponent {
+//#else
+// (before 1.17 tooltips had no pictures: OldTooltipMixin draws this one in a box of its own under the text)
+public final class ItemPreviewTooltip {
+//#endif
     private static final int SLOT = 18;
     private static final int COLUMNS = 9;
     /** The size of a map texture. */
@@ -110,7 +119,11 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
         MapId id = MapItem.getMapId(stack);
         //#endif
         if (id == null || mc.level == null) return null;
+        //#if MC >= 1.17
         MapItemSavedData data = MapItem.getSavedData(id, mc.level);
+        //#else
+        MapItemSavedData data = MapItem.getSavedData(stack, mc.level);
+        //#endif
         if (data == null) return null; // the server has not sent the picture yet
         // smaller on a small screen, so the tooltip still fits
         int size = Math.max(64, Math.min(MAP, mc.getWindow().getGuiScaledHeight() / 2));
@@ -127,13 +140,17 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
         return height();
     }
     //#else
+    //#if MC >= 1.17
     @Override
+    //#endif
     public int getHeight() {
         return height();
     }
     //#endif
 
+    //#if MC >= 1.17
     @Override
+    //#endif
     public int getWidth(Font font) {
         return items != null ? COLUMNS * SLOT : mapSize;
     }
@@ -166,10 +183,53 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
     public void renderImage(Font font, int x, int y, PoseStack pose, net.minecraft.client.renderer.entity.ItemRenderer itemRenderer, int z) {
         draw(font, x, y + 1, old.aim(pose));
     }
-    //#else
+    //#elif MC >= 1.17
     @Override
     public void renderImage(Font font, int x, int y, PoseStack pose, net.minecraft.client.renderer.entity.ItemRenderer itemRenderer, int z, net.minecraft.client.renderer.texture.TextureManager textures) {
         draw(font, x, y + 1, old.aim(pose));
+    }
+    //#else
+    /** The item whose tooltip the game is drawing now (set by OldTooltipMixin), or null. Render thread only. */
+    private static ItemStack pending;
+
+    public static void pending(ItemStack stack) {
+        pending = stack;
+    }
+
+    /**
+     * Draws the picture of the item whose tooltip the game has just drawn, in a tooltip box of its own right under the
+     * text (above it when there is no room below). `lines`, `x`, `y`, `textWidth` and the screen size are what
+     * Screen.renderTooltip of these versions placed the text with.
+     */
+    public static void under(PoseStack pose, Font font, int lines, int x, int y, int textWidth, int screenW, int screenH) {
+        ItemStack stack = pending;
+        pending = null;
+        if (lines <= 0 || stack == null) return;
+        ItemPreviewTooltip t = of(stack);
+        if (t == null) return;
+        // the text box, as the game placed it
+        int k = x + 12, l = y - 12, n = lines > 1 ? 8 + 2 + (lines - 1) * 10 : 8;
+        if (k + textWidth > screenW) k -= 28 + textWidth;
+        if (l + n + 6 > screenH) l = screenH - n - 6;
+        int w = t.getWidth(font), h = t.height();
+        int left = Math.max(4, Math.min(k, screenW - w - 4));
+        int top = l + n + 4 + 5;
+        if (top + h + 4 > screenH) top = Math.max(4, l - 4 - 5 - h);
+        pose.pushPose();
+        pose.translate(0, 0, 400);
+        OldGui g = t.old.aim(pose);
+        // the game's tooltip look: a dark box with a purple edge
+        g.fill(left - 3, top - 4, left + w + 3, top - 3, 0xF0100010);
+        g.fill(left - 3, top + h + 3, left + w + 3, top + h + 4, 0xF0100010);
+        g.fill(left - 3, top - 3, left + w + 3, top + h + 3, 0xF0100010);
+        g.fill(left - 4, top - 3, left - 3, top + h + 3, 0xF0100010);
+        g.fill(left + w + 3, top - 3, left + w + 4, top + h + 3, 0xF0100010);
+        g.fillGradient(left - 3, top - 2, left - 2, top + h + 2, 0x505000FF, 0x5028007F);
+        g.fillGradient(left + w + 2, top - 2, left + w + 3, top + h + 2, 0x505000FF, 0x5028007F);
+        g.fill(left - 3, top - 3, left + w + 3, top - 2, 0x505000FF);
+        g.fill(left - 3, top + h + 2, left + w + 3, top + h + 3, 0x5028007F);
+        t.draw(font, left, top + 1, g);
+        pose.popPose();
     }
     //#endif
     //#endif
@@ -227,7 +287,11 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
         pose.pushPose();
         pose.translate(x, y, 1f);
         pose.scale(s / (float) MAP, s / (float) MAP, 1f);
+        //#if MC >= 1.17
         mc.gameRenderer.getMapRenderer().render(pose, g.bufferSource(), map, data, true, 0xF000F0);
+        //#else
+        mc.gameRenderer.getMapRenderer().render(pose, g.bufferSource(), data, true, 0xF000F0);
+        //#endif
         g.flush();
         pose.popPose();
         //#endif

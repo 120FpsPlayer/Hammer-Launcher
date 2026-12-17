@@ -53,6 +53,13 @@ public abstract class HudMixin {
     }
     //#endif
 
+    //#if MC < 1.17
+    // before 1.17 the pumpkin had a method of its own
+    @Inject(method = "renderPumpkin", at = @At("HEAD"), cancellable = true)
+    private void hammer$pumpkin(CallbackInfo ci) {
+        if (Hammer.hidePumpkin()) ci.cancel();
+    }
+    //#else
     //#if MC >= 26.1
     @Inject(method = "extractTextureOverlay", at = @At("HEAD"), cancellable = true)
     //#else
@@ -65,6 +72,7 @@ public abstract class HudMixin {
     //#endif
         if (texture != null && texture.getPath().contains("pumpkinblur") && Hammer.hidePumpkin()) ci.cancel();
     }
+    //#endif
 
     //#if MC >= 26.1
     @Inject(method = "extractVignette", at = @At("HEAD"), cancellable = true)

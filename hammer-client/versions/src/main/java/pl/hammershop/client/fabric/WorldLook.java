@@ -4,7 +4,9 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.effect.MobEffects;
+//#if MC >= 1.17
 import net.minecraft.world.level.material.FogType;
+//#endif
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.module.feature.World;
 
@@ -65,10 +67,14 @@ public final class WorldLook {
         if (!SkyRenderer.inAir(camera)) {
             //#if MC >= 26.4
             FogType fog = camera.getFogType();
-            //#else
+            //#elif MC >= 1.17
             FogType fog = camera.getFluidInCamera();
             //#endif
+            //#if MC >= 1.17
             if (fog == FogType.POWDER_SNOW || !m.liquids()) return 1f;
+            //#else
+            if (!m.liquids()) return 1f; // (no powder snow before 1.17)
+            //#endif
         }
         return m.scale() * SkyRenderer.fogScale(camera);
     }

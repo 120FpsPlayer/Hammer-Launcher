@@ -112,7 +112,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             FabricPlatform.Worn worn = FabricPlatform.worn(player, ticks);
             if (worn != null) {
                 Cosmetics.Look look = worn.look();
-                if (look.wings() != null && !player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) item(pose, out, light, model, Cosmetics.item(look.wings()), worn.motion(), 0);
+                if (look.wings() != null && player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) item(pose, out, light, model, Cosmetics.item(look.wings()), worn.motion(), 0);
                 Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(look.hat()) : null;
                 if (hat != null) item(pose, out, light, model, hat, worn.motion(), 0);
                 // the halo floats above the hat

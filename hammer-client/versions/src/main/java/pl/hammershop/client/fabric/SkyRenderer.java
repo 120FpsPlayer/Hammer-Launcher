@@ -7,7 +7,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
+//#if MC >= 1.17
 import net.minecraft.world.level.material.FogType;
+//#endif
 import org.joml.Vector3f;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.core.Log;
@@ -269,10 +271,14 @@ public final class SkyRenderer {
     static boolean inAir(Camera camera) {
         //#if MC >= 26.4
         FogType fog = camera.getFogType();
-        //#else
+        //#elif MC >= 1.17
         FogType fog = camera.getFluidInCamera();
         //#endif
+        //#if MC >= 1.17
         return fog == FogType.NONE || "ATMOSPHERIC".equals(fog.name());
+        //#else
+        return camera.getFluidInCamera().isEmpty();
+        //#endif
     }
 
     /**

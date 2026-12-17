@@ -220,9 +220,13 @@ public final class HitboxRenderer {
         float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
         int minY = level.getMinBuildHeight();
         int maxY = level.getMaxBuildHeight();
-        //#else
+        //#elif MC >= 1.17
         float partial = mc.getFrameTime();
         int minY = level.getMinBuildHeight();
+        int maxY = level.getMaxBuildHeight();
+        //#else
+        float partial = mc.getFrameTime();
+        int minY = 0; // (the world started at 0 before 1.17)
         int maxY = level.getMaxBuildHeight();
         //#endif
         Vec3 at = mc.player.getPosition(partial);

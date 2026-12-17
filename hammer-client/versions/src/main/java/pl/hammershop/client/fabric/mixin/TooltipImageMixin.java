@@ -1,5 +1,6 @@
 package pl.hammershop.client.fabric.mixin;
 
+//#if MC >= 1.17
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -20,3 +21,4 @@ public abstract class TooltipImageMixin {
         if (preview != null) cir.setReturnValue(Optional.of(preview));
     }
 }
+//#endif

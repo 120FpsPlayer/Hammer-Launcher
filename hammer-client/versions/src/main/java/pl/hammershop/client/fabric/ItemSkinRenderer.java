@@ -59,7 +59,7 @@ public final class ItemSkinRenderer {
         if (stack.getItem() instanceof net.minecraft.world.item.SwordItem) return ItemSkins.SWORD;
         if (stack.getItem() instanceof net.minecraft.world.item.PickaxeItem) return ItemSkins.PICKAXE;
         //#endif
-        if (stack.is(Items.BOW)) return ItemSkins.BOW;
+        if (stack.getItem() == Items.BOW) return ItemSkins.BOW;
         return null;
     }
 
@@ -122,8 +122,10 @@ public final class ItemSkinRenderer {
             if (model == null || model == models.getMissingModel()) return null;
             //#if MC >= 1.21.2
             net.minecraft.client.resources.model.BakedModel step = model.overrides().findOverride(stack, world, holder, seed);
-            //#else
+            //#elif MC >= 1.17
             net.minecraft.client.resources.model.BakedModel step = model.getOverrides().resolve(model, stack, world, holder, seed);
+            //#else
+            net.minecraft.client.resources.model.BakedModel step = model.getOverrides().resolve(model, stack, world, holder);
             //#endif
             return step == null ? model : step;
         } catch (RuntimeException e) {

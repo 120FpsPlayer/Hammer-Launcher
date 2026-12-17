@@ -94,8 +94,14 @@ public abstract class FogDistanceMixin {
         if (mode != FogRenderer.FogMode.FOG_TERRAIN) return;
         float k = WorldLook.fogScale(camera);
         if (k == 1f) return;
+        //#if MC >= 1.17
         RenderSystem.setShaderFogStart(RenderSystem.getShaderFogStart() * k);
         RenderSystem.setShaderFogEnd(RenderSystem.getShaderFogEnd() * k);
+        //#else
+        // (the fixed-function fog of 1.16 and older: read back what the game has just set)
+        RenderSystem.fogStart(org.lwjgl.opengl.GL11.glGetFloat(org.lwjgl.opengl.GL11.GL_FOG_START) * k);
+        RenderSystem.fogEnd(org.lwjgl.opengl.GL11.glGetFloat(org.lwjgl.opengl.GL11.GL_FOG_END) * k);
+        //#endif
     }
     //#endif
 }

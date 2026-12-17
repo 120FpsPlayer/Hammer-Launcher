@@ -124,9 +124,17 @@ final class GfxImpl implements Gfx {
         batch = null;
         if (mesh == null) return;
         int c = batchColor;
+        //#if MC >= 1.17
         RenderSystem.setShaderTexture(0, batchTexture);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, (c >>> 24) / 255f);
+        //#else
+        // (1.16 and older draw with the fixed-function pipeline; its alpha test would cut soft edges the same way)
+        Minecraft.getInstance().getTextureManager().bind(batchTexture);
+        RenderSystem.enableTexture();
+        RenderSystem.alphaFunc(org.lwjgl.opengl.GL11.GL_GREATER, 0f);
+        RenderSystem.color4f(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, (c >>> 24) / 255f);
+        //#endif
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         //#if MC >= 1.19
@@ -134,7 +142,12 @@ final class GfxImpl implements Gfx {
         //#else
         BufferUploader.end(mesh);
         //#endif
+        //#if MC >= 1.17
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        //#else
+        RenderSystem.color4f(1f, 1f, 1f, 1f);
+        RenderSystem.defaultAlphaFunc();
+        //#endif
     }
 
     @Override
@@ -149,7 +162,11 @@ final class GfxImpl implements Gfx {
             //#else
             // our own builder: the game's shared one may be needed by a screen drawn while ours is still open
             batch = OWN;
+            //#if MC >= 1.17
             batch.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            //#else
+            batch.begin(org.lwjgl.opengl.GL11.GL_QUADS, DefaultVertexFormat.POSITION_TEX);
+            //#endif
             //#endif
         }
         Matrix4f m = g.pose().last().pose();

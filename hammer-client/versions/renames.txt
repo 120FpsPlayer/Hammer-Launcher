@@ -58,3 +58,9 @@ MC < 1.19 : Component.empty -> pl.hammershop.client.fabric.OldText.empty
 MC < 1.19 : Lnet/minecraft/util/RandomSource; -> Ljava/util/Random;
 MC < 1.19 : net.minecraft.util.RandomSource -> java.util.Random
 MC < 1.19 : RandomSource -> Random
+# Before 1.17 InputConstants had no key, button and action numbers (see OldKeys).
+MC < 1.17 : InputConstants.KEY_ -> pl.hammershop.client.fabric.OldKeys.KEY_
+MC < 1.17 : InputConstants.MOUSE_BUTTON_ -> pl.hammershop.client.fabric.OldKeys.MOUSE_BUTTON_
+MC < 1.17 : InputConstants.PRESS -> pl.hammershop.client.fabric.OldKeys.PRESS
+MC < 1.17 : InputConstants.RELEASE -> pl.hammershop.client.fabric.OldKeys.RELEASE
+MC < 1.17 : InputConstants.MOD_CONTROL -> pl.hammershop.client.fabric.OldKeys.MOD_CONTROL

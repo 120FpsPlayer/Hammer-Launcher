@@ -29,14 +29,41 @@ public final class Poses {
     private Poses() {
     }
 
+    //#if MC < 1.17
+    /** Matrix4f.load of 1.17: the 16 numbers column by column into the cells (m<row><column>). */
+    private static void load(Matrix4f m, float[] c) {
+        pl.hammershop.client.fabric.mixin.MatrixAccessor a = (pl.hammershop.client.fabric.mixin.MatrixAccessor) (Object) m;
+        a.hammer$m00(c[0]);
+        a.hammer$m10(c[1]);
+        a.hammer$m20(c[2]);
+        a.hammer$m30(c[3]);
+        a.hammer$m01(c[4]);
+        a.hammer$m11(c[5]);
+        a.hammer$m21(c[6]);
+        a.hammer$m31(c[7]);
+        a.hammer$m02(c[8]);
+        a.hammer$m12(c[9]);
+        a.hammer$m22(c[10]);
+        a.hammer$m32(c[11]);
+        a.hammer$m03(c[12]);
+        a.hammer$m13(c[13]);
+        a.hammer$m23(c[14]);
+        a.hammer$m33(c[15]);
+    }
+    //#endif
+
     /** Multiplies by a matrix given column by column. */
     public static void mul(PoseStack pose, float[] columns) {
         //#if MC >= 1.19.3
         mul(pose, M.set(columns));
         //#else
+        //#if MC >= 1.17
         BUFFER.clear();
         BUFFER.put(columns, 0, 16).flip();
         M.load(BUFFER);
+        //#else
+        load(M, columns);
+        //#endif
         PoseStack.Pose last = pose.last();
         last.pose().multiply(M);
         Matrix3f normal = new Matrix3f(M);

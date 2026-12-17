@@ -18,7 +18,7 @@ public abstract class GameModeMixin {
         //#if MC >= 1.19.4
         Hammer.attacked(Math.sqrt(target.getBoundingBox().distanceToSqr(player.getEyePosition())), target.getId());
         //#else
-        Hammer.attacked(Math.sqrt(pl.hammershop.client.fabric.OldWorld.distanceToSqr(target.getBoundingBox(), player.getEyePosition())), target.getId());
+        Hammer.attacked(Math.sqrt(pl.hammershop.client.fabric.OldWorld.distanceToSqr(target.getBoundingBox(), pl.hammershop.client.fabric.OldWorld.eyes(player))), target.getId());
         //#endif
     }
 }

@@ -1117,7 +1117,7 @@ public final class FabricPlatform implements Platform, Game {
         LocalPlayer p = mc.player;
         if (level == null || p == null || !ready || effectsFailed) return;
         try {
-            boolean skip = p.getAbilities().flying || p.isFallFlying() || p.isInWater() || p.isInLava() || p.onClimbable() || p.isPassenger() || p.isSpectator();
+            boolean skip = abilities(p).flying || p.isFallFlying() || p.isInWater() || p.isInLava() || p.onClimbable() || p.isPassenger() || p.isSpectator();
             double fall = LANDING.tick(grounded(p), skip, p.getY());
             var wave = Hammer.landingWave();
             if (wave != null && fall >= wave.minFall() && !p.isInvisible()) {
@@ -1152,8 +1152,17 @@ public final class FabricPlatform implements Platform, Game {
      * „Ślady stóp”: a walker on the ground leaves a footprint every stride – on snow (also a thin layer of it), sand,
      * mud, gravel, dirt … or on every block when the player wants.
      */
+    /** The player's abilities (a field before 1.17). */
+    private static net.minecraft.world.entity.player.Abilities abilities(net.minecraft.world.entity.player.Player p) {
+        //#if MC >= 1.17
+        return p.getAbilities();
+        //#else
+        return p.abilities;
+        //#endif
+    }
+
     private static void footprint(ClientLevel level, net.minecraft.client.player.AbstractClientPlayer player, boolean everywhere, long now) {
-        boolean flying = player == mc().player && player.getAbilities().flying;
+        boolean flying = player == mc().player && abilities(player).flying;
         if (!grounded(player) || flying || player.isPassenger() || player.isInWater() || player.isSwimming() || player.isFallFlying()) {
             pl.hammershop.client.core.Footprints.lift(player.getId());
             return;
@@ -1284,13 +1293,23 @@ public final class FabricPlatform implements Platform, Game {
         return switch (type) {
             case "end_rod" -> net.minecraft.core.particles.ParticleTypes.END_ROD;
             case "flame" -> net.minecraft.core.particles.ParticleTypes.FLAME;
+            //#if MC >= 1.17
             case "small_flame" -> net.minecraft.core.particles.ParticleTypes.SMALL_FLAME;
-            case "heart" -> net.minecraft.core.particles.ParticleTypes.HEART;
             case "snowflake" -> net.minecraft.core.particles.ParticleTypes.SNOWFLAKE;
+            //#else
+            // (before 1.17: no small flame and no snowflake – the flame and the snowball's crumbs)
+            case "small_flame" -> net.minecraft.core.particles.ParticleTypes.FLAME;
+            case "snowflake" -> net.minecraft.core.particles.ParticleTypes.ITEM_SNOWBALL;
+            //#endif
+            case "heart" -> net.minecraft.core.particles.ParticleTypes.HEART;
             // the emotes' own (EmoteEffects)
             case "note" -> net.minecraft.core.particles.ParticleTypes.NOTE;
             case "crit" -> net.minecraft.core.particles.ParticleTypes.CRIT;
+            //#if MC >= 1.17
             case "electric_spark" -> net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK;
+            //#else
+            case "electric_spark" -> net.minecraft.core.particles.ParticleTypes.FIREWORK;
+            //#endif
             case "falling_water" -> net.minecraft.core.particles.ParticleTypes.FALLING_WATER;
             case "enchant" -> net.minecraft.core.particles.ParticleTypes.ENCHANT;
             case "firework" -> net.minecraft.core.particles.ParticleTypes.FIREWORK;
@@ -1299,12 +1318,19 @@ public final class FabricPlatform implements Platform, Game {
             case "poof" -> net.minecraft.core.particles.ParticleTypes.POOF;
             //#if MC >= 1.20
             case "cherry" -> net.minecraft.core.particles.ParticleTypes.CHERRY_LEAVES;
-            //#else
+            //#elif MC >= 1.17
             case "cherry" -> net.minecraft.core.particles.ParticleTypes.FALLING_SPORE_BLOSSOM; // no cherry trees yet
+            //#else
+            // (no spore blossom before 1.17: pink dust drifting down)
+            case "cherry" -> new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.FALLING_DUST, net.minecraft.world.level.block.Blocks.PINK_WOOL.defaultBlockState());
             //#endif
             // ash, spores and souls in the air (AmbientParticles), breath in the frost (worldEffects)
             case "ash" -> net.minecraft.core.particles.ParticleTypes.ASH;
+            //#if MC >= 1.17
             case "spore" -> net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR;
+            //#else
+            case "spore" -> net.minecraft.core.particles.ParticleTypes.WARPED_SPORE;
+            //#endif
             case "soul" -> net.minecraft.core.particles.ParticleTypes.SOUL;
             case "soul_flame" -> net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME;
             //#if MC >= 1.20.3
@@ -1316,14 +1342,21 @@ public final class FabricPlatform implements Platform, Game {
             case "firefly" -> net.minecraft.core.particles.ParticleTypes.FIREFLY;
             case "leaf" -> net.minecraft.core.particles.ColorParticleOption.create(net.minecraft.core.particles.ParticleTypes.TINTED_LEAVES, 0xFF000000 | color);
             //#else
-            // (no fireflies in the game before 1.21.5: the glow squid's glow – it shines in the dark like one)
+            // (no fireflies in the game before 1.21.5: the glow squid's glow – it shines in the dark like one; before
+            // 1.17 the end rod's spark)
+            //#if MC >= 1.17
             case "firefly" -> net.minecraft.core.particles.ParticleTypes.GLOW;
+            //#else
+            case "firefly" -> net.minecraft.core.particles.ParticleTypes.END_ROD;
+            //#endif
             case "leaf" -> new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.FALLING_DUST, net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState());
             //#endif
             //#if MC >= 1.21.3
             case "dust" -> new net.minecraft.core.particles.DustParticleOptions(color, size);
-            //#else
+            //#elif MC >= 1.17
             case "dust" -> new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f), size);
+            //#else
+            case "dust" -> new net.minecraft.core.particles.DustParticleOptions((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, size);
             //#endif
             default -> null;
         };
@@ -1882,7 +1915,11 @@ public final class FabricPlatform implements Platform, Game {
         //#endif
         try {
             // the game's own screenshot: its folder, its file name, its line in the chat (with our actions under it)
+            //#if MC >= 1.17
             net.minecraft.client.Screenshot.grab(mc.gameDirectory, main, message -> mc.execute(() -> {
+            //#else
+            net.minecraft.client.Screenshot.grab(mc.gameDirectory, mc.getWindow().getWidth(), mc.getWindow().getHeight(), main, message -> mc.execute(() -> {
+            //#endif
                 addLocal(mc, message);
                 done.accept(message.getString());
             }));
@@ -1943,6 +1980,10 @@ public final class FabricPlatform implements Platform, Game {
             else mc.clearLevel();
             //#endif
         }
+        //#if MC < 1.17
+        mc.setScreen(new net.minecraft.client.gui.screens.ConnectScreen(new JoinMultiplayerScreen(new TitleScreen()), mc,
+                new net.minecraft.client.multiplayer.ServerData(host, host, false)));
+        //#else
         net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new JoinMultiplayerScreen(new TitleScreen()), mc,
                 net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(host),
                 //#if MC >= 1.20.5
@@ -1954,6 +1995,7 @@ public final class FabricPlatform implements Platform, Game {
                 //#else
                 new net.minecraft.client.multiplayer.ServerData(host, host, false));
                 //#endif
+        //#endif
     }
 
     @Override
@@ -2318,7 +2360,11 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public void turnPlayer(float yawDelta) {
         LocalPlayer p = player();
+        //#if MC >= 1.17
         if (p != null) p.setYRot(p.getYRot() + yawDelta);
+        //#else
+        if (p != null) p.yRot += yawDelta;
+        //#endif
     }
 
     @Override
@@ -2607,13 +2653,21 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public float yaw() {
         LocalPlayer p = player();
+        //#if MC >= 1.17
         return p == null ? 0 : p.getYRot();
+        //#else
+        return p == null ? 0 : p.yRot;
+        //#endif
     }
 
     @Override
     public float pitch() {
         LocalPlayer p = player();
+        //#if MC >= 1.17
         return p == null ? 0 : p.getXRot();
+        //#else
+        return p == null ? 0 : p.xRot;
+        //#endif
     }
 
     private String biome = "";
@@ -2712,7 +2766,7 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public boolean flying() {
         LocalPlayer p = player();
-        return p != null && (p.getAbilities().flying || p.isFallFlying());
+        return p != null && (abilities(p).flying || p.isFallFlying());
     }
 
     @Override
@@ -2747,7 +2801,7 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC >= 1.19.4
         double distance = Math.sqrt(e.getBoundingBox().distanceToSqr(p.getEyePosition()));
         //#else
-        double distance = Math.sqrt(OldWorld.distanceToSqr(e.getBoundingBox(), p.getEyePosition()));
+        double distance = Math.sqrt(OldWorld.distanceToSqr(e.getBoundingBox(), OldWorld.eyes(p)));
         //#endif
         return new Target(e.getName().getString(), e.getHealth(), e.getMaxHealth(), distance, e instanceof Player);
     }
@@ -3010,7 +3064,11 @@ public final class FabricPlatform implements Platform, Game {
         if (inventoryTick != ticks) {
             inventoryTick = ticks;
             List<Item> out = new ArrayList<>(36);
+            //#if MC >= 1.17
             for (int i = 0; i < 36; i++) out.add(item(p.getInventory().getItem(i)));
+            //#else
+            for (int i = 0; i < 36; i++) out.add(item(p.inventory.getItem(i)));
+            //#endif
             inventory = out;
         }
         return inventory;

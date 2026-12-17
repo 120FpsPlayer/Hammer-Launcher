@@ -1,5 +1,6 @@
 package pl.hammershop.client.fabric.mixin;
 
+//#if MC >= 1.17
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,3 +17,4 @@ public interface TooltipFactoryMixin {
         if (data instanceof ItemPreviewTooltip preview) cir.setReturnValue(preview);
     }
 }
+//#endif
