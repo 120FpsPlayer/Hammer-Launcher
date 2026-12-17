@@ -373,6 +373,12 @@ AI panel („Jarvis”) begins with nothing else.
     `xdotool key Shift_R` arrives as Left Shift on LWJGL 3.2.2 under Xvfb – send the raw keycode 62. **Not done**:
     1.14.4 / 1.15.2 (no PoseStack in the GUI, other text API, no `WorldRenderEvents`, 1.14 without RenderType for
     entities – a lot of work for very few players) and 1.9 – 1.13 (1.12.2 included).
+  - **Minecraft 26.4.1** (released 17 December; the owner: „Tak dodaj 26.4.1”): the 26.4 jar covers it – `supports`
+    `["26.4", "26.4.1"]` in `targets.json` (its `range` already took it), no new target. Seen live with Fabric API
+    0.169.5+26.4.1: 101 modules, the menu, Tab badges OK, a world with the HUD, the panel; skies, cosmetics and emotes
+    not looked at. New instances now default to 26.4.1 (the newest version the client has). Live-test hint: 26.4+ draws
+    with Vulkan and skips a CPU device unless `-Drenderpearl.vulkan.allowcpudevice=true` (as in CI) – without it the
+    window does not open here.
   - **Hammer Client on 1.8.9** (17 December, the same request – „od wersji 1.8 i aż do najnowszej”): target 1.8.9
     (`targets.json` `legacy: "1.8.9+build.604"`, 23 jars) on **Legacy Fabric** (the same Fabric Loader with its own
     intermediary, Legacy Yarn names, LWJGL 2): a platform layer of its own in `versions/legacy` (`LegacyPlatform`,
