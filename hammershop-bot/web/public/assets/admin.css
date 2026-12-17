@@ -775,3 +775,31 @@ label.check.gw-as-code b { color: var(--gold, #ffd166); }
 }
 /* Giveawaye: only 👑 CEO and 🔱 Co-CEO see the form – others get the note card in its place */
 #gw-form[hidden], .gw-leaders[hidden] { display: none; }
+
+/* ── Pages and search in the lists that grow with time (admin.js pager): a search field above the list, „← Nowsze”,
+   „Strona 2 z 9 · 173 wpisy” and „Starsze →” under it – on a phone the page line goes on top and the two buttons share
+   the row ── */
+.pager-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 10px; }
+.pager-bar[hidden], .pager-nav[hidden] { display: none; }
+.pager-bar + .table-wrap, .pager-bar + .list, .pager-bar + .pictures, .pager-bar + .journal { margin-top: 0; }
+.pager-search { position: relative; flex: 1 1 260px; max-width: 360px; min-width: 0; }
+/* the magnifier – warm, lit up while typing */
+.pager-search::before { content: ""; position: absolute; left: 12px; top: 50%; width: 15px; height: 15px; margin-top: -7.5px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23d2b69f' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='6.8' cy='6.8' r='4.8'/%3E%3Cpath d='m10.4 10.4 4 4'/%3E%3C/svg%3E") center / contain no-repeat; opacity: .7; pointer-events: none; transition: opacity .15s, filter .15s; }
+.pager-search:focus-within::before { opacity: 1; filter: drop-shadow(0 0 4px #ffa94d99); }
+.pager-search .pager-q { padding-left: 36px; min-height: 38px; }
+.pager-q::placeholder { color: var(--muted); }
+.pager-q::-webkit-search-cancel-button { cursor: pointer; }
+.pager-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pager-nav .btn { min-width: 112px; justify-content: center; }
+.pager-info { flex: 1 1 auto; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.pager-busy { opacity: .55; pointer-events: none; transition: opacity .2s; }
+/* a list inside a card's row („Kto ma”, „Kto wpisał”, a contest's entries): tighter */
+.code-owners .pager-bar, .contest-entries .pager-bar { margin: 6px 0 8px; }
+.code-owners .pager-nav, .contest-entries .pager-nav { margin-top: 8px; padding-top: 8px; }
+.code-owners .pager-nav .btn, .contest-entries .pager-nav .btn { min-width: 0; }
+@media (max-width: 560px) {
+  .pager-search { flex-basis: 100%; max-width: none; }
+  .pager-info { order: -1; flex-basis: 100%; }
+  .pager-nav .btn { flex: 1 1 0; min-width: 0; }
+}
+.pager-nav .btn[hidden] { display: none; }

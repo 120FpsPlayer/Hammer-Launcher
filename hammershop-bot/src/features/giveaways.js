@@ -442,11 +442,39 @@ async function namesOf(guild, ids) {
  * was rerolled out, who claimed what) and where the card is.
  */
 async function overview(guild, { limit = 12 } = {}) {
-  const prizes = require('./ai/prizes');
-  const list = all(guild.id).sort((a, b) => b.createdAt - a.createdAt);
-  const shown = [...list.filter((g) => !g.ended).sort((a, b) => a.endsAt - b.endsAt), ...list.filter((g) => g.ended).sort((a, b) => b.endsAt - a.endsAt).slice(0, limit)];
+  const { running, ended } = inOrder(guild);
+  const shown = [...running, ...ended.slice(0, limit)];
   const names = await namesOf(guild, [...new Set(shown.flatMap((g) => g.winners))]);
-  return shown.map((gw) => ({
+  return shown.map((gw) => overviewRow(guild, gw, names));
+}
+
+/** Every giveaway of the server: the running ones (the soonest end first), the ended ones (the newest end first). */
+function inOrder(guild) {
+  const list = all(guild.id).sort((a, b) => b.createdAt - a.createdAt);
+  return { running: list.filter((g) => !g.ended).sort((a, b) => a.endsAt - b.endsAt), ended: list.filter((g) => g.ended).sort((a, b) => b.endsAt - a.endsAt) };
+}
+
+/**
+ * The panel's „Giveawaye na Discordzie” a page at a time – the running ones first, then every ended one, so a giveaway
+ * of years ago can be found too. q (src/web/paging.js) looks in the prize, the description, the channel, the winners
+ * (their names and ids) and the Minecraft nicks their claims named. → { items, total, page, pages, limit, q }
+ */
+async function overviewPage(guild, { q = '', page = 1, limit = 10 } = {}) {
+  const paging = require('../web/paging');
+  const { running, ended } = inOrder(guild);
+  const ordered = [...running, ...ended];
+  // (the winners' names only when there is something to look for – namesOf asks Discord for at most 30 at a time)
+  const known = q ? await namesOf(guild, [...new Set(ordered.flatMap((g) => g.winners))]) : null;
+  const text = (gw) => [gw.prize, gw.description, guild.channels.cache.get(gw.channelId)?.name, gw.id, gw.winners, gw.winners.map((id) => known?.get(id)), Object.values(gw.claims ?? {}).map((c) => c?.nick)];
+  const out = paging.pageOf(ordered, { q, page, limit }, { text });
+  const names = await namesOf(guild, [...new Set(out.items.flatMap((g) => g.winners))]);
+  return { ...out, items: out.items.map((gw) => overviewRow(guild, gw, names)) };
+}
+
+/** One giveaway as the panel and Hammer AI show it (names: winner id → their name on the server). */
+function overviewRow(guild, gw, names) {
+  const prizes = require('./ai/prizes');
+  return {
     id: gw.id,
     prize: gw.prize,
     description: gw.description ?? null,
@@ -481,7 +509,7 @@ async function overview(guild, { limit = 12 } = {}) {
         },
       };
     }),
-  }));
+  };
 }
 
 function autocomplete(interaction, { active = null } = {}) {
@@ -494,4 +522,4 @@ function autocomplete(interaction, { active = null } = {}) {
   return interaction.respond(list.map((g) => ({ name: truncate(`${g.ended ? '✅' : '🎉'} ${g.prize} · ${count(g.entries.length, 'uczestnik', 'uczestników', 'uczestników')}`, 100), value: g.id })));
 }
 
-module.exports = { all, card, start, end, toggleEntry, tick, find, pick, prizeName, overview, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, paysHammers, placeOf, rewardsFor, numberPl, MAX_HAMMERS };
+module.exports = { all, card, start, end, toggleEntry, tick, find, pick, prizeName, overview, overviewPage, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, paysHammers, placeOf, rewardsFor, numberPl, MAX_HAMMERS };

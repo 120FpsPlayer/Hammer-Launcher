@@ -11,6 +11,8 @@
  *   PUT    offers/<id>                  the same fields (only { active } / { featured }: a switch) → { offer, … }
  *   DELETE offers/<id>                  → { … the list } (running subscriptions keep running – Stripe has their price)
  *   PUT    offers/picture?kind=icon|banner   the body is the PNG / JPEG → { file, url, width, height }
+ *   GET    subscriptions?q=&page=&limit= → { items (subscription rows), total, page, pages, limit, q } – every one,
+ *                                      the newest first, searched by nick / account / offer (src/web/paging.js)
  *   POST   subscriptions/<id>/cancel    { now? } → { subscription, … } – at the end of the paid month, or at once
  *   POST   subscriptions/<id>/resume    → { subscription, … } – renews again (only before the paid month ends)
  *
@@ -18,6 +20,7 @@
  */
 
 const offers = require('./offers');
+const paging = require('./paging');
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 
@@ -74,6 +77,12 @@ async function handle(req, res, url, h, ctx) {
     throw problem(405, 'Niedozwolona metoda');
   }
 
+  // subscriptions?q=&page=&limit= – the panel's list a page at a time, searched by nick (src/web/paging.js)
+  if (method === 'GET' && !arg && paging.asked(url)) {
+    const page = paging.pageOf(offers.allSubs(), paging.params(url, { limit: 25 }), { text: (s) => [s.nick, s.mc, s.name, s.promo, s.id], row: (s) => offers.subRow(s) });
+    h.send(res, 200, page, { 'cache-control': 'no-store' });
+    return true;
+  }
   // subscriptions/<id>/cancel | resume
   if (method === 'GET' && !arg) return send();
   ownerOnly();

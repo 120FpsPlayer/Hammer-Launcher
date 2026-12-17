@@ -33,6 +33,13 @@
  *   POST   releases/current      (owner) { version | null } – switch back to an older release, or hide the download
  *   DELETE releases/<version>    (owner)
  *   GET    plus                  → { ready, publicKey, plans, grants }
+ *   GET    plus/grants?q=&page=&limit=  → „Ostatnio wystawione”: a page of every Hammer+ code the bot keeps, searched by
+ *                                nick – { items: [{ id, nick, exp, by, at, source, label }], total, page, pages, limit, q }
+ *
+ *   The lists that grow with time take ?q= (by nick, account, code – case and accents do not matter), ?page= and
+ *   ?limit= (≤ 100) and answer { items, total, page, pages, limit, q } (src/web/paging.js): plus/grants, orders,
+ *   referrals, shop/wallets, shop/moves, codes/gifts, codes/gifts/<id>/uses, codes/items/<id>/owners,
+ *   community/gallery, community/ranking, giveaways, activity, subscriptions. Without them the old answers stay.
  *   POST   plus/grant            { nick, days } → { code, record }        POST plus/check { code }
  *   PUT    plus/plans            (owner) { plans: [{ id?, name, days, price }] }
  *   GET    offers                → „Oferty i subskrypcje” (Hammer+ tab): the offers, the subscriptions, the catalogue's
@@ -40,8 +47,10 @@
  *                                icon|banner (raw body) · POST subscriptions/<id>/cancel { now? } · POST subscriptions/<id>/
  *                                resume – owner only (src/web/offersadmin.js)
  *   GET    featured              POST featured        DELETE featured/<id>
- *   GET    orders                → the newest website orders
- *   GET    referrals             → „Zaproś znajomego”: the totals and the accounts that brought the most people
+ *   GET    orders                → the newest website orders ({ orders } – the newest 100; with ?q / ?page / ?limit a
+ *                                page of all of them: { orders, items, total, page, pages, limit, q })
+ *   GET    referrals             → „Zaproś znajomego”: the totals and the accounts that brought the most people (top 10;
+ *                                with ?q / ?page / ?limit `top` is a page of everyone – total / page / pages too)
  *   GET    announcements         → „Ogłoszenia”: { channel, role, members, bot, kinds, history, canEveryone, limits }
  *   GET    announcements/banner/<kind>  the kind's banner (the preview shows it)
  *   POST   announcements         { title, text, kind, image?, buttonLabel?, buttonUrl?, ping, banner?, confirmEveryone? }
@@ -94,9 +103,19 @@
  *                                [{ type: 'hammers', amount } | { type: 'plus', days } | { type: 'thing', key }], name?, code?
  *                                (own; else HG-…), maxUses? (1), days? | expiresAt?, note?, from? ('agent') } → { gift }
  *   PUT    codes/gifts/<id>      (CEO / Co-CEO) { active } → { gift }      DELETE codes/gifts/<id> – only one nobody used
+ *   GET    codes/gifts?q=&page=&limit=   (CEO / Co-CEO) every gift code, the newest first – { items (gift rows), … };
+ *                                q looks in the code, its name, note, prizes and who entered it
+ *   GET    codes/gifts/<id>/uses?q=&page=&limit=   (CEO / Co-CEO) „Kto wpisał”, the newest first – { items: [{ nick, at,
+ *                                done, failed }], … }
+ *   GET    codes/items/<id>/owners?q=&page=&limit= „Kto ma” an item on a code, the newest first – { items: [{ mc, nick,
+ *                                n, at, until, holds }], … }
  *   GET    shop                  → „Sklep” (Hammer Launcher's site – src/web/shop.js): { packs, standardPacks, daily, deal,
  *                                  today, dealPick, kinds, things, stats, top, recent, currency, minimum, canEdit }
  *   GET    shop/wallet?nick=     → { wallet | null, account { mc, nick } } – one account's młotki, purchases and history
+ *   GET    shop/wallets?q=&page=&limit=  → „Najbogatsze portfele”: every wallet, the most młotki first – { items: [{ mc,
+ *                                  nick, hammers, things, spent }], total, page, pages, limit, q }
+ *   GET    shop/moves?q=&page=&limit=    → „Ostatnie ruchy”: every wallet's lines, the newest first – { items: [{ at, d,
+ *                                  why, text, key?, mc, nick }], … } (each wallet keeps its newest 30 lines)
  *   PUT    shop/packs            (owner – it is money) { packs: [{ hammers, price, badge? }] } → { packs } ([]: the standard ones) – edited in the Hammer+ tab
  *   PUT    shop/settings         (owner) { daily?, deal?, dealPick? { key | null (random), today }, kinds? { kind: price }
  *                                  (the panel no longer sends them), items? { key: price | 0 | null }, plus?, plusPercent? }
@@ -112,6 +131,9 @@
  *                                it) → { ok: true, item, to } | 502 / 503 { error (the real reason), item } – every
  *                                attempt is kept on the message (replies), a sent one marks it read
  *   GET    community?state=&q=   → „Społeczność”: { overview, gallery { counts, pictures }, ranking, blocked }
+ *   GET    community/summary     → { overview, counts (pictures per state), blocked } – the tab without its long lists
+ *   GET    community/gallery?state=&q=&page=&limit=  → { state, counts, items (pictures), total, page, pages, limit, q }
+ *   GET    community/ranking?q=&page=&limit=         → the FPS ranking, the best first – { items, total, page, pages, … }
  *   GET    community/picture/<id>  a gallery picture (any state – the panel looks at the waiting ones)
  *   PUT    community/picture/<id>  { state: 'approved' | 'rejected', note? } → the list again
  *   DELETE community/picture/<id>  → the list again (the file goes too)
@@ -124,7 +146,10 @@
  *                                winners [{ id, name, place, out, deadline, claim { …, parts } }] }], channels, roles,
  *                                standard (the giveaway channel), canHammers, maxHammers, owner, leader (👑 CEO / 🔱 Co-CEO –
  *                                only they start, end and reroll: POST giveaways… answers 403 to anyone else), prizes (the picker:
- *                                src/features/giveawayrewards.js options() – things by kind, Hammer+ plans, limits) }
+ *                                src/features/giveawayrewards.js options() – things by kind, Hammer+ plans, limits) } –
+ *                                the running ones and the newest 12 ended; with ?q / ?page / ?limit `giveaways` is a page
+ *                                of every one (running first; q: prize, channel, winners, claim nicks) and items / total /
+ *                                page / pages come along
  *   POST   giveaways             { prize? (named after the prizes when empty), duration ('30m', '2h', '1d12h'), winners?,
  *                                description?, channel? (id – empty: the giveaway channel), requiredRole?, minInvites?,
  *                                ping?, plusDays? (0 = forever), hammers? (młotki for EACH winner), rewards? { all [part],
@@ -163,6 +188,7 @@ const codes = require('./codes');
 const shop = require('./shop'); // „Sklep” – młotki
 const giveawayRewardsLib = require('../features/giveawayrewards'); // the giveaway prize picker and its labels
 const giftcodes = require('./giftcodes'); // „Kod-prezent” – młotki, Hammer+ and looks in one code
+const paging = require('./paging'); // the lists that grow with time: a page at a time, searched by nick
 
 const PREFIX = '/api/admin/';
 const LEVELS = ['info', 'warning', 'critical'];
@@ -452,10 +478,51 @@ function orderRow(o) {
     id: o.id, kind: o.kind, status: o.status, amount: o.amount, currency: o.currency, created: o.created * 1000, paidAt: o.paidAt ?? null,
     user: user ? { id: user.id, name: user.name ?? user.username } : { id: o.userId, name: null },
     items: o.items.map((i) => ({ name: i.name, quantity: i.quantity })),
-    ticketUrl: o.ticketUrl ?? null, delivered: Boolean(o.delivered), plusNick: o.plus?.nick ?? o.hammers?.nick ?? null,
+    ticketUrl: o.ticketUrl ?? null, delivered: Boolean(o.delivered), plusNick: o.plus?.nick ?? o.hammers?.nick ?? o.offer?.nick ?? null,
     email: o.email ?? null, mails: o.status === 'paid' ? { buyer: mailRow(o.mails?.buyer), owner: mailRow(o.mails?.owner) } : null,
   };
 }
+
+/** What an order can be found by in the panel's search: its number, the buyer, the Minecraft nick, the code, the e-mail. */
+function orderText(o) {
+  const user = store._state().users[o.userId];
+  return [o.id, o.stripe_id, o.userId, user?.name, user?.username, o.plus?.nick, o.hammers?.nick, o.offer?.nick, o.promo?.code, o.email, o.items.map((i) => i.name)];
+}
+/**
+ * „Zamówienia ze strony”: without ?q / ?page / ?limit the newest 100 (as Hammer AI and older pages read them); with
+ * them a page of every order (src/web/paging.js) – { orders (= items), items, total, page, pages, limit, q }.
+ */
+function ordersJson(url) {
+  const all = store.allOrders().filter((o) => o.stripe_id || o.status === 'paid');
+  if (!paging.asked(url)) return { orders: all.slice(0, 100).map(orderRow) };
+  const out = paging.pageOf(all, paging.params(url), { text: orderText, row: orderRow });
+  return { orders: out.items, ...out };
+}
+
+/**
+ * „Zaproś znajomego”: the totals and the 10 who brought the most people – with ?q / ?page / ?limit `top` is a page of
+ * everyone who brought somebody (searched by their name or Discord ID), and total / page / pages come along.
+ */
+function referralsJson(url) {
+  if (!paging.asked(url)) return store.referralOverview(10);
+  const all = store.referralOverview(Infinity);
+  const out = paging.pageOf(all.top, paging.params(url), { text: (t) => [t.name, t.id] });
+  return { ...all, top: out.items, ...out };
+}
+
+/** Where a Hammer+ code came from, in the words of „Ostatnio wystawione” (what its search finds too). */
+const GRANT_SOURCES = { website: 'kupiony na stronie', launcher: 'kupiony w launcherze', offer: 'z oferty / subskrypcji', referral: 'nagroda za polecenie', contest: 'nagroda w konkursie', giveaway: 'wygrana w giveawayu', gift: 'z kodu-prezentu' };
+const grantLabel = (source) => GRANT_SOURCES[source] ?? 'wystawiony ręcznie';
+/** „Ostatnio wystawione” a page at a time: every code the bot keeps, searched by the nick, where it came from, who gave it. */
+function grantsPage(h, url) {
+  return paging.pageOf(h.plus.recent(Infinity), paging.params(url), {
+    text: (g) => [g.nick, grantLabel(g.source), g.by ? store._state().users[g.by]?.name : null],
+    row: (g) => ({ ...g, label: grantLabel(g.source) }),
+  });
+}
+
+/** What a line of a wallet is, in the words of „Ostatnie ruchy” (= MOVE_WHY in web/public/assets/admin.js). */
+const MOVE_WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy' };
 
 /**
  * How one of an order's e-mails went (src/features/website.js – buyerMail, purchaseMail): { state: 'sent' | 'pending'
@@ -681,8 +748,39 @@ async function api(req, res, url, h) {
     }
     if (route === 'plus') return h.send(res, 200, { ready: plusLib.ready(), publicKey: plusLib.ready() ? plusLib.publicKey() : null, plans: store.plusPlans(), grants: h.plus.recent(), currency: h.currency(), canEdit: owner });
     if (route === 'featured') return h.send(res, 200, { servers: h.featured.list() });
-    if (route === 'orders') return h.send(res, 200, { orders: store.allOrders().filter((o) => o.stripe_id || o.status === 'paid').slice(0, 100).map(orderRow) });
-    if (route === 'referrals') return h.send(res, 200, store.referralOverview(10));
+    if (route === 'orders') return h.send(res, 200, ordersJson(url));
+    if (route === 'referrals') return h.send(res, 200, referralsJson(url));
+    // ── The lists that grow with time, a page at a time and searched by nick (src/web/paging.js: ?q=&page=&limit= →
+    // { items, total, page, pages, limit, q }) – the panel's „← Nowsze” / „Starsze →” reach the oldest entries too ──
+    if (route === 'plus/grants') return h.send(res, 200, grantsPage(h, url), { 'cache-control': 'no-store' });
+    if (route === 'shop/wallets' && profile.launcher) return h.send(res, 200, paging.pageOf(shop.walletRows(), paging.params(url), { text: (w) => [w.nick, w.mc] }));
+    if (route === 'shop/moves' && profile.launcher) return h.send(res, 200, paging.pageOf(shop.moveRows(), paging.params(url), { text: (l) => [l.nick, l.mc, l.text, MOVE_WHY[l.why]] }));
+    if (route === 'codes/gifts' && profile.launcher) {
+      if (!(await giveawayLeader(user))) return h.fail(res, 403, 'Kody-prezenty robią tylko 👑 CEO i 🔱 Co-CEO.');
+      const text = (g) => [g.code, g.name, g.note, g.source?.label, giftcodes.SOURCE_NAMES[g.source?.kind ?? 'panel'], giftcodes.partsWords(g.parts), g.uses.map((u) => u.nick)];
+      return h.send(res, 200, paging.pageOf(giftcodes.list(), paging.params(url, { limit: 20 }), { text, row: (g) => giftcodes.row(g) }));
+    }
+    const giftUses = /^codes\/gifts\/([\w-]{1,40})\/uses$/.exec(route);
+    if (giftUses && profile.launcher) {
+      if (!(await giveawayLeader(user))) return h.fail(res, 403, 'Kody-prezenty robią tylko 👑 CEO i 🔱 Co-CEO.');
+      const g = giftcodes.byId(giftUses[1]);
+      if (!g) return h.fail(res, 404, 'Nie ma takiego kodu-prezentu.');
+      return h.send(res, 200, paging.pageOf([...g.uses].reverse(), paging.params(url, { limit: 20 }), { text: (u) => [u.nick, u.mc], row: giftcodes.useRow }));
+    }
+    const itemOwners = /^codes\/items\/([\w-]{1,40})\/owners$/.exec(route);
+    if (itemOwners && profile.launcher) {
+      const item = codes.findItem(itemOwners[1]);
+      if (!item) return h.fail(res, 404, 'Nie ma takiego przedmiotu.');
+      const now = Date.now();
+      return h.send(res, 200, paging.pageOf([...item.owners].reverse(), paging.params(url, { limit: 20 }), { text: (o) => [o.nick, o.mc, `#${o.n}`], row: (o) => codes.ownerRow(o, now) }));
+    }
+    if (route === 'community/summary') return h.send(res, 200, { overview: community.overview(), counts: community.adminGallery('pending', 0).counts, blocked: community.blockedList() });
+    if (route === 'community/gallery') {
+      const state = ['pending', 'approved', 'rejected'].includes(url.searchParams.get('state')) ? url.searchParams.get('state') : 'pending';
+      const { counts, pictures } = community.adminGallery(state, Infinity);
+      return h.send(res, 200, { state, counts, ...paging.pageOf(pictures, paging.params(url, { limit: 12 }), { text: (p) => [p.name, p.title, p.world, p.mc] }) });
+    }
+    if (route === 'community/ranking') return h.send(res, 200, paging.pageOf(community.adminRanking('', Infinity), paging.params(url, { limit: 20 }), { text: (e) => [e.name, e.gpu, e.version, e.mc] }));
     if (route === 'announcements') return h.send(res, 200, { ...h.announcements.info(), history: store.announcementList().map(announcementRow), canEveryone: owner, limits: ANN_LIMITS });
     if (route === 'messages') return h.send(res, 200, { messages: store.messageList().map((m) => messageRow(m)), unread: store.unreadMessages(), topics: contact().TOPICS, mail: mailInfo(), max: store.MAX_MESSAGES, canDelete: owner, canTest: owner });
     if (route === 'messages/count') return h.send(res, 200, { unread: store.unreadMessages(), total: store.messageList().length });
@@ -705,8 +803,11 @@ async function api(req, res, url, h) {
     }
     if (route === 'community') return h.send(res, 200, communityJson(url));
     if (route === 'contests' && profile.launcher) return h.send(res, 200, contestsJson());
-    if (route === 'giveaways' && profile.launcher) return h.send(res, 200, { ...(await h.giveaways.info()), owner, leader: await giveawayLeader(user), prizes: giveawayRewardsLib.options() }, { 'cache-control': 'no-store' });
-    // „Dziennik zmian” (src/web/activity.js): what changed since the page's revision – the panel and Hammer AI poll it
+    // (with ?q / ?page / ?limit: `giveaways` is a page of every giveaway, running first – items / total / page / pages too)
+    if (route === 'giveaways' && profile.launcher) return h.send(res, 200, { ...(await h.giveaways.info(paging.asked(url) ? paging.params(url, { limit: 10 }) : null)), owner, leader: await giveawayLeader(user), prizes: giveawayRewardsLib.options() }, { 'cache-control': 'no-store' });
+    // „Dziennik zmian” (src/web/activity.js): what changed since the page's revision – the panel and Hammer AI poll it;
+    // with ?q or ?page: the Pulpit's list a page at a time, searched
+    if (route === 'activity' && (url.searchParams.has('q') || url.searchParams.has('page'))) return h.send(res, 200, require('./activity').page(paging.params(url, { limit: 20 }), { owner }), { 'cache-control': 'no-store' });
     if (route === 'activity') return h.send(res, 200, require('./activity').since(url.searchParams.get('since'), { owner, limit: Number(url.searchParams.get('limit')) || 50 }), { 'cache-control': 'no-store' });
     const pictureOf = /^community\/picture\/(g_[0-9a-f]{12})$/.exec(route);
     if (pictureOf) {

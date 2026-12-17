@@ -304,13 +304,16 @@ function stateOf(g, now = Date.now()) {
 }
 
 /** One row of the panel's list. */
+/** One time the code was entered, as the panel lists it („Kto wpisał” – GET /api/admin/codes/gifts/<id>/uses). */
+const useRow = (u) => ({ nick: u.nick || '?', at: u.at, done: Boolean(u.done), failed: Object.values(u.parts ?? {}).filter((x) => x.status === 'failed').map((x) => x.name) });
+
 function row(g, now = Date.now()) {
   return {
     id: g.id, code: g.code, name: g.name, note: g.note || '', parts: g.parts.map((p) => rewardsLib().partLabel(p)), words: partsWords(g.parts),
     maxUses: g.maxUses, used: g.uses.length, expiresAt: g.expiresAt ?? null, active: g.active, state: stateOf(g, now),
     source: { kind: g.source?.kind ?? 'panel', name: SOURCE_NAMES[g.source?.kind] ?? SOURCE_NAMES.panel, label: g.source?.label ?? null },
     createdAt: g.createdAt, createdBy: g.createdBy ?? null,
-    uses: g.uses.slice(-20).reverse().map((u) => ({ nick: u.nick || '?', at: u.at, done: Boolean(u.done), failed: Object.values(u.parts ?? {}).filter((x) => x.status === 'failed').map((x) => x.name) })),
+    uses: g.uses.slice(-20).reverse().map(useRow),
   };
 }
 const rows = (now = Date.now(), limit = 300) => list().slice(0, limit).map((g) => row(g, now));
@@ -348,5 +351,5 @@ function usedBy(id, { code = false } = {}) {
 
 module.exports = {
   MAX_PARTS, MAX_USES, MAX_GIFTS, MAX_DAYS, KINDS, SOURCE_NAMES,
-  list, byId, byCode, bySource, isGift, freshCode, cleanParts, create, forWinner, redeem, resultOf, usedLine, partsLabel, partsWords, row, rows, setActive, remove, usedBy, stateOf,
+  list, byId, byCode, bySource, isGift, freshCode, cleanParts, create, forWinner, redeem, resultOf, usedLine, partsLabel, partsWords, row, rows, useRow, setActive, remove, usedBy, stateOf,
 };
