@@ -1041,6 +1041,20 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .feat.compact .pic{width:38px;height:38px;border-radius:9px}
 .feat.compact .grow{gap:1px}
 .feat.compact .feat-status{margin-left:0}
+/* the server on top of „Polecane serwery” now – the servers take turns there every 2 hours (views/invite.js bumpMark) */
+.feat.bumped{position:relative;border-color:rgba(var(--gold-glow),.55);background:radial-gradient(120% 150% at 0 0,rgba(var(--gold-glow),.13),transparent 62%),var(--bg2);box-shadow:0 0 0 1px rgba(var(--gold-glow),.1),0 0 24px rgba(var(--gold-glow),.12)}
+.feat-bump{position:relative;overflow:hidden;flex:none;display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 8px 0 6px;border-radius:10px;font-size:10.5px;font-weight:800;letter-spacing:.04em;white-space:nowrap;color:var(--gold-ink);background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3));box-shadow:0 0 12px rgba(var(--gold-glow),.45),inset 0 1px rgba(255,255,255,.55)}
+.feat-bump svg.i{width:10px;height:10px}
+.feat-bump:after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;transform:translateX(-160%) skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:feat-bump-sheen 5s ease-in-out infinite;pointer-events:none}
+@keyframes feat-bump-sheen{0%,70%{transform:translateX(-160%) skewX(-20deg)}100%{transform:translateX(330%) skewX(-20deg)}}
+.feat-turns{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:-2px 0 12px;font-size:12px;color:var(--muted)}
+.feat-turns>svg.i{width:12px;height:12px;color:var(--gold)}
+.feat-turns-next{color:var(--dim)}
+.feat-turns-next b{color:var(--gold2);font-variant-numeric:tabular-nums}
+.feat-line{display:flex;align-items:center;gap:6px;min-width:0}
+.feat-line b{min-width:0}
+:root.fx-hold .feat-bump:after{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.feat-bump:after{animation:none;display:none}}
 /* in a narrow window the second-rank buttons of a page head keep only their icon (the title says what they do) */
 @media (max-width:1150px){.page-head .actions .wide{display:none}.feat-grid,.feat-strip{grid-template-columns:minmax(0,1fr)}}
 /* …and the least used one shows its text only in a wide window */
@@ -2041,3 +2055,53 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (max-width:1150px){.skin-page{grid-template-columns:330px minmax(0,1fr)}.wr-bar .wr-tab{flex:1 1 auto;padding:0 7px;font-size:12px}.wr-bar .wr-tab svg.i{display:none}.hcos-slots{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.hcos-slot{grid-template-columns:minmax(0,1fr);justify-items:center;row-gap:4px;padding:8px 4px;text-align:center}.hcos-slot>.hcos-ico,.hcos-slot>.isk-pic{grid-row:1;grid-column:1}.hcos-slot-txt b{grid-row:2;grid-column:1;max-width:100%;font-size:11.5px}.hcos-slot-txt small,.hcos-slot>i{display:none}}
 @media (max-width:860px){.skin-page{grid-template-columns:minmax(0,1fr)}.skin-card{position:static}}
 @media (prefers-reduced-motion:reduce){.tb-hammers.gift,.shop-daily.ready .shop-daily-coin .hm,.shop-deal-rays,.shop-stage-glow,.wr-pane{animation:none}}
+
+/* ── Sklep: the living details (views/shop.js fx) – sparks rising, a slow aurora, a light running round the edge, a shine
+   over the price, the pulsing discount and the bar of the day's deal. Transform, opacity and background-position only;
+   all of it stands still while nobody looks (:root.fx-hold – core.js) and for less motion ── */
+.fx-embers{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;border-radius:inherit}
+.fx-embers i{position:absolute;left:var(--x);bottom:-6px;width:var(--s);height:var(--s);border-radius:50%;opacity:0;background:radial-gradient(circle,#fff7df 0,rgba(var(--gold-glow),.95) 38%,rgba(var(--gold-glow),0) 72%);box-shadow:0 0 7px 1px rgba(var(--gold-glow),.55);animation:fx-ember var(--d) linear var(--t) infinite;will-change:transform,opacity}
+@keyframes fx-ember{0%{transform:translate3d(0,0,0) scale(.5);opacity:0}12%{opacity:var(--o)}50%{transform:translate3d(calc(var(--dx) * -.45),calc(var(--rise) * .5),0) scale(1)}78%{opacity:calc(var(--o) * .7)}100%{transform:translate3d(var(--dx),var(--rise),0) scale(.65);opacity:0}}
+.fx-aurora{position:absolute;inset:-42% -22%;z-index:-1;pointer-events:none;background:radial-gradient(34% 40% at 28% 44%,rgba(var(--gold-glow),.24),transparent 70%),radial-gradient(28% 36% at 72% 58%,rgba(255,112,40,.2),transparent 70%),radial-gradient(22% 30% at 52% 24%,rgba(255,226,170,.14),transparent 70%);animation:fx-aurora 24s ease-in-out infinite alternate;will-change:transform}
+@keyframes fx-aurora{0%{transform:translate3d(-7%,3%,0) rotate(-5deg) scale(1)}50%{transform:translate3d(3%,-4%,0) rotate(2deg) scale(1.1)}100%{transform:translate3d(8%,2%,0) rotate(6deg) scale(1.03)}}
+.fx-ring{position:absolute;inset:0;z-index:3;border-radius:inherit;padding:1.5px;pointer-events:none;overflow:hidden;container-type:size;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
+.fx-ring i{position:absolute;left:50%;top:50%;width:max(150%,420px);width:calc(hypot(100cqw,100cqh) + 6px);aspect-ratio:1;transform:translate(-50%,-50%) rotate(0deg);background:conic-gradient(from 0deg,transparent 0 56%,rgba(var(--gold-glow),.5) 69%,#fff2cc 75%,rgba(var(--gold-glow),.5) 81%,transparent 94%);animation:fx-ring 7s linear infinite;will-change:transform}
+@keyframes fx-ring{to{transform:translate(-50%,-50%) rotate(1turn)}}
+.shop-pack-flag{z-index:4} /* the flag sits on the border: the running light passes under it */
+.fx-beat{position:relative;animation:fx-beat 2.4s ease-in-out infinite}
+.fx-beat:after{content:"";position:absolute;inset:-1px;border-radius:inherit;box-shadow:0 0 16px 3px rgba(var(--gold-glow),.85);opacity:.15;animation:fx-beat-glow 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes fx-beat{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+@keyframes fx-beat-glow{0%,100%{opacity:.15}50%{opacity:1}}
+.fx-sheen,.shop-pack.best .shop-pack-price,.sm-plan.forever .shop-pack-price,.sb-slide .offer-price.big .offer-amount{position:relative}
+.fx-sheen:after,.shop-pack.best .shop-pack-price:after,.sm-plan.forever .shop-pack-price:after,.sb-slide .offer-price.big .offer-amount:after{content:"";position:absolute;inset:-4px -8px;pointer-events:none;background:linear-gradient(105deg,transparent 43%,rgba(255,248,226,.42) 50%,transparent 57%) no-repeat;background-size:250% 100%;background-position:180% 0;-webkit-mask-image:radial-gradient(closest-side,#000 45%,transparent);mask-image:radial-gradient(closest-side,#000 45%,transparent);animation:fx-sheen 5.2s ease-in-out infinite}
+.sb-slide .offer-price.big .offer-amount:after{animation-delay:1.2s}
+.sm-plan.forever .shop-pack-price:after{animation-delay:.6s}
+@keyframes fx-sheen{0%,55%{background-position:180% 0}100%{background-position:-80% 0}}
+/* the day's deal: its sparks, its aurora and the bar of the Polish day it has left */
+.shop-deal{isolation:isolate}
+.shop-deal .fx-aurora{inset:-60% -30%;opacity:.9}
+.shop-deal:hover .fx-aurora{opacity:1}
+.shop-deal-day{position:relative;display:block;width:min(220px,100%);height:4px;margin-top:1px;border-radius:2px;background:rgba(var(--gold-glow),.13);box-shadow:inset 0 0 0 1px rgba(var(--gold-glow),.1)}
+.shop-deal-day i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--left,1) * 100%);min-width:4px;overflow:hidden;border-radius:inherit;background:linear-gradient(90deg,var(--gold3),var(--gold2));box-shadow:0 0 9px rgba(var(--gold-glow),.7);transition:width 1s}
+.shop-deal-day i:after{content:"";position:absolute;top:0;bottom:0;left:0;width:46px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-60px);animation:fx-day 3.8s ease-in-out infinite}
+@keyframes fx-day{0%,35%{transform:translateX(-60px)}100%{transform:translateX(240px)}}
+.shop-deal.owned .shop-deal-day{display:none}
+/* the offers' banner: an aurora in the offer's own colours, sparks, the running light on its edge */
+.sb-slide{isolation:isolate}
+.sb-slide .fx-aurora{z-index:auto;inset:-50% -20%;background:radial-gradient(32% 46% at 24% 40%,color-mix(in srgb,var(--offer-a) 42%,transparent),transparent 70%),radial-gradient(26% 40% at 70% 62%,rgba(var(--gold-glow),.2),transparent 70%),radial-gradient(20% 32% at 50% 20%,rgba(255,240,214,.12),transparent 70%)}
+.sb-slide .fx-embers{z-index:auto}
+.sb-slide:not(.on) .fx-embers i,.sb-slide:not(.on) .fx-aurora{animation-play-state:paused}
+.shop-banner .fx-ring i{animation-duration:11s}
+/* the offers, the plans and the packs: the featured offer, Hammer+ forever and the best pack glow */
+.sm-offer-art .fx-embers{z-index:auto}
+.sm-offer.featured{border-color:rgba(var(--gold-glow),.6);box-shadow:0 0 0 1px rgba(var(--gold-glow),.12),0 0 26px rgba(var(--gold-glow),.16)}
+.sm-offer.featured:hover{box-shadow:0 14px 34px rgba(0,0,0,.35),0 0 30px rgba(var(--gold-glow),.26)}
+.sm-plan.forever,.shop-pack.best{isolation:isolate}
+.shop-pack.best .shop-pack-coins{animation:fx-float 3.4s ease-in-out infinite}
+.shop-pack.best .shop-pack-coins:after{content:"";position:absolute;right:10px;top:2px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,244,210,.9) 18%,transparent 60%),linear-gradient(90deg,transparent 46%,rgba(255,250,232,.95) 50%,transparent 54%),linear-gradient(0deg,transparent 46%,rgba(255,250,232,.95) 50%,transparent 54%);opacity:0;animation:fx-twinkle 3.4s ease-in-out infinite;pointer-events:none}
+@keyframes fx-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes fx-twinkle{0%,40%,100%{opacity:0;transform:scale(.4) rotate(0deg)}55%{opacity:1;transform:scale(1.1) rotate(45deg)}70%{opacity:0;transform:scale(.5) rotate(90deg)}}
+/* standing still: the window hidden or away, a game running; a banner slide that is not shown */
+:root.fx-hold .fx-embers i,:root.fx-hold .fx-aurora,:root.fx-hold .fx-ring i,:root.fx-hold .fx-beat,:root.fx-hold .shop-deal-day i:after,:root.fx-hold .shop-pack.best .shop-pack-coins,:root.fx-hold .shop-pack.best .shop-pack-coins:after{animation-play-state:paused}
+:root.fx-hold .fx-beat:after,:root.fx-hold .fx-sheen:after,:root.fx-hold .shop-pack.best .shop-pack-price:after,:root.fx-hold .sm-plan.forever .shop-pack-price:after,:root.fx-hold .sb-slide .offer-price.big .offer-amount:after{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.fx-embers{display:none}.fx-aurora,.fx-ring i,.fx-beat,.shop-deal-day i:after,.shop-pack.best .shop-pack-coins,.shop-pack.best .shop-pack-coins:after{animation:none}.fx-beat:after,.fx-sheen:after,.shop-pack.best .shop-pack-price:after,.sm-plan.forever .shop-pack-price:after,.sb-slide .offer-price.big .offer-amount:after{animation:none;opacity:0}.shop-deal-day i{transition:none}}

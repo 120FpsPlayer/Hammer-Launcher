@@ -245,6 +245,25 @@
   /** The featured list, asked through the launcher (which keeps it for 5 minutes). Never fails: [] means "show nothing". */
   const featuredList = () => api.featured.list().then((list) => (Array.isArray(list) ? list : []), () => []);
 
+  /*
+   * Bumps: the servers take turns at the top of the list – every 2 hours the website puts the next one first (main:
+   * featured.js). The one on top carries `bumped` and `bumpedUntil`; the order is the website's and stays as it is.
+   */
+  const BUMP_TITLE = 'Ten serwer jest teraz na górze listy – co 2 godziny na górę trafia kolejny polecany serwer.';
+  /** The gold „Podbity” mark beside the name of the server on top. */
+  const bumpMark = (s) => (s?.bumped ? h('span.feat-bump', { title: BUMP_TITLE }, icon('arrow-up'), h('span', 'Podbity')) : null);
+  /**
+   * Calls again(list) with the list asked anew soon after the turn of the server on top ends (the launcher asks the
+   * website again within half a minute of it) – while the page is open. → a function that stops it.
+   */
+  function afterBump(list, again) {
+    const until = list[0]?.bumped ? Number(list[0].bumpedUntil) : NaN;
+    if (!Number.isFinite(until)) return () => {};
+    const wait = Math.min(24 * 3600e3, Math.max(5000, until - Date.now() + 32_000));
+    const timer = setTimeout(() => featuredList().then(again), wait);
+    return () => clearTimeout(timer);
+  }
+
   /** The line under a featured server's name: how many play there right now. */
   function online(s) {
     if (!s) return h('span.feat-status', h('span.spinner'));
@@ -269,11 +288,11 @@
       const listed = Boolean(instance) && has(s.address);
       const answer = status.get(s.address);
       return h(
-        'div.feat',
+        `div.feat${s.bumped ? '.bumped' : ''}`,
         remotePic(s.icon, 'server', answer?.favicon),
         h(
           'div.grow',
-          h('div.row.title', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), online(answer)),
+          h('div.row.title', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), bumpMark(s), online(answer)),
           s.description ? HS.raw(h('p', { title: s.description }, s.description)) : null,
           h('div.chip-row', gameLine(s.mc, s.loader) ? HS.chip(gameLine(s.mc, s.loader), 'accent') : null, s.pack ? HS.chip('paczka modów', null, 'box') : null, s.tags.map((t) => HS.raw(HS.chip(t)))),
           h(
@@ -320,36 +339,70 @@
 
     function draw() {
       if (!servers.length) return clear(el);
-      return clear(el, h('section.card.featured', h('div.card-head', icon('star'), h('h2.grow', 'Polecane serwery'), h('span.dim', { style: { fontSize: '12px' } }, `wybiera ${state.info?.config?.name ?? 'Hammer Launcher'}`)), h('div.feat-grid', servers.map(tile))));
+      const top = servers[0]?.bumped ? servers[0] : null;
+      return clear(
+        el,
+        h(
+          'section.card.featured',
+          h('div.card-head', icon('star'), h('h2.grow', 'Polecane serwery'), h('span.dim', { style: { fontSize: '12px' } }, `wybiera ${state.info?.config?.name ?? 'Hammer Launcher'}`)),
+          // the turns at the top, said once above the tiles
+          top
+            ? h(
+                'p.feat-turns',
+                icon('arrow-up'),
+                h('span', 'Serwery na zmianę trafiają na górę – co 2 godziny inny.'),
+                Number.isFinite(top.bumpedUntil) ? h('span.feat-turns-next', h('span', 'Następna zmiana o'), ' ', h('b', fmt.time(top.bumpedUntil))) : null,
+              )
+            : null,
+          h('div.feat-grid', servers.map(tile)),
+        ),
+      );
     }
 
-    featuredList().then((list) => {
+    let unbump = () => {};
+    function show(list) {
       if (!alive) return;
       servers = list;
       draw();
       for (const s of servers) {
+        if (status.has(s.address)) continue; // (asked anew after a bump: only a server that is new on the list is pinged)
         api.server.ping(s.address).then(
           (answer) => alive && (status.set(s.address, answer), draw()),
           () => alive && (status.set(s.address, { online: false }), draw()),
         );
       }
-    });
-    return { el, draw, stop: () => (alive = false) };
+      unbump();
+      unbump = afterBump(list, show);
+    }
+    featuredList().then(show);
+    return {
+      el,
+      draw,
+      stop: () => {
+        alive = false;
+        unbump();
+      },
+    };
   }
 
   /** The compact strip of the home screen: up to three featured servers with who is online and „Graj”. */
   function featuredStrip() {
     const el = h('div');
     let alive = true;
-    featuredList().then((list) => {
+    let unbump = () => {};
+    let redraw = () => {}; // the strip of the latest list (a ping answer may come after the list was asked anew)
+    const status = new Map();
+    const show = (list) => {
       const servers = list.slice(0, 3);
-      if (!alive || !servers.length) return;
-      const status = new Map();
+      if (!alive) return;
+      unbump();
+      unbump = afterBump(list, show);
+      if (!servers.length) return clear(el);
       const item = (s) =>
         h(
-          'div.feat.compact',
+          `div.feat.compact${s.bumped ? '.bumped' : ''}`,
           remotePic(s.icon, 'server', status.get(s.address)?.favicon),
-          h('div.grow', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), online(status.get(s.address))),
+          h('div.grow', h('div.feat-line', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), bumpMark(s)), online(status.get(s.address))),
           h('button.btn.sm.primary', { type: 'button', title: `Wybierz instancję i wejdź na ${s.address}`, onclick: (e) => HS.busy(e.currentTarget, () => fromLink({ featured: s.id })) }, icon('play'), 'Graj'),
         );
       const draw = () =>
@@ -361,15 +414,25 @@
             h('div.feat-strip', servers.map(item)),
           ),
         );
+      redraw = draw;
       draw();
       for (const s of servers) {
+        if (status.has(s.address)) continue;
         api.server.ping(s.address).then(
-          (answer) => alive && (status.set(s.address, answer), draw()),
-          () => alive && (status.set(s.address, { online: false }), draw()),
+          (answer) => alive && (status.set(s.address, answer), redraw()),
+          () => alive && (status.set(s.address, { online: false }), redraw()),
         );
       }
-    });
-    return { el, stop: () => (alive = false) };
+      return undefined;
+    };
+    featuredList().then(show);
+    return {
+      el,
+      stop: () => {
+        alive = false;
+        unbump();
+      },
+    };
   }
 
   HS.inviteUi = { open, fromLink, pasteDialog, createDialog, featuredCard, featuredStrip };

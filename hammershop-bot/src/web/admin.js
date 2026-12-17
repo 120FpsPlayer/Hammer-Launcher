@@ -680,7 +680,7 @@ async function api(req, res, url, h) {
       return h.send(res, 200, { offset: releases.resumeAt(url.searchParams.get('name') ?? '', Number(url.searchParams.get('total')), url.searchParams.get('key')) });
     }
     if (route === 'plus') return h.send(res, 200, { ready: plusLib.ready(), publicKey: plusLib.ready() ? plusLib.publicKey() : null, plans: store.plusPlans(), grants: h.plus.recent(), currency: h.currency(), canEdit: owner });
-    if (route === 'featured') return h.send(res, 200, { servers: h.featured.list() });
+    if (route === 'featured') return h.send(res, 200, { servers: h.featured.list(), bump: h.featured.bump?.() ?? null });
     if (route === 'orders') return h.send(res, 200, { orders: store.allOrders().filter((o) => o.stripe_id || o.status === 'paid').slice(0, 100).map(orderRow) });
     if (route === 'referrals') return h.send(res, 200, store.referralOverview(10));
     if (route === 'announcements') return h.send(res, 200, { ...h.announcements.info(), history: store.announcementList().map(announcementRow), canEveryone: owner, limits: ANN_LIMITS });

@@ -12,7 +12,8 @@
  *
  * and for everybody, without a code:
  *
- *   GET  <base>/featured                   → { servers: [{ id, name, address, description, tags, icon, mc, loader, pack }] }
+ *   GET  <base>/featured                   → { servers: [{ id, name, address, description, tags, icon, mc, loader, pack, bumped }],
+ *                                              bumpedAt, nextBumpAt }   (featured.js – the server on top takes turns)
  *   GET  <base>/news                       → { news: [...], alert: {...} | null, release: {...} | null }   (news.js)
  *   PUT  <base>/playing { session, playing } → { ok }   a game runs here (playing.js) – only a random id, no account
  *   POST <base>/welcome  (X-Minecraft-Token)  → { counted, ticket? }   a Minecraft sign-in, for „Zaproś znajomego” (referral.js)
@@ -189,13 +190,14 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
   }
 
   /**
-   * The servers the shop recommends – the raw list of the answer (featured.js checks every field of it).
-   * Public: asked without a code. Throws the "not online" ShopError when the shop does not answer with a list.
+   * The servers the shop recommends – the raw answer { servers, bumpedAt, nextBumpAt } (featured.js checks every field
+   * of it; a website from before the bumps has no times). Public: asked without a code. Throws the "not online"
+   * ShopError when the shop does not answer with a list.
    */
   async function getFeatured() {
     const { status, body } = await call('GET', '/featured', null, null, { open: true });
     if (status !== 200 || !Array.isArray(body.servers)) throw offline(status);
-    return body.servers;
+    return { servers: body.servers, bumpedAt: body.bumpedAt ?? null, nextBumpAt: body.nextBumpAt ?? null };
   }
 
   /**

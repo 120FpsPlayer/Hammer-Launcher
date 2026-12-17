@@ -56,3 +56,28 @@ test('the panel refuses a version that is not the one in the installer\'s name (
   const release = await releases.publish({ version: '2.11.5', file: 'Hammer-Launcher-Setup-2.11.5.exe' });
   assert.equal(release.version, '2.11.5');
 });
+
+test('featured servers take turns: the launcher reads the bot\'s answer as it is (the bumped one first and marked) and says the same "every N hours"', () => {
+  const guild = new FakeGuild();
+  db.guild(guild.id);
+  const base = { description: 'Serwer na zmianę na górze.' };
+  featured.add(guild.id, { ...base, name: 'Pierwszy', address: 'one.example.com' });
+  featured.add(guild.id, { ...base, name: 'Drugi', address: 'two.example.com' });
+  featured.add(guild.id, { ...base, name: 'Trzeci', address: 'three.example.com' });
+  const now = Date.UTC(2026, 11, 16, 13, 10);
+  const answer = JSON.parse(JSON.stringify(featured.launcherList(guild.id, now)));
+  const launcherFeatured = path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'main', 'featured.js');
+  const launcherInvite = path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer', 'views', 'invite.js');
+  if (!fs.existsSync(launcherFeatured)) return;
+  const { cleanAnswer } = require(launcherFeatured);
+  const { servers } = cleanAnswer(answer, now);
+  assert.equal(servers.length, 3);
+  assert.equal(servers[0].address, answer.servers.find((s) => s.bumped).address);
+  assert.equal(servers[0].bumped, true);
+  assert.equal(servers[0].bumpedUntil, Date.parse(answer.nextBumpAt));
+  assert.deepEqual(servers.map((s) => s.address), answer.servers.map((s) => s.address), 'the launcher keeps the bot\'s order');
+  assert.ok(servers.slice(1).every((s) => !s.bumped));
+  // The launcher's own line about the turns names the bot's interval.
+  const text = fs.readFileSync(launcherInvite, 'utf8');
+  assert.ok(text.includes(featured.BUMP_EVERY), `launcher says „${featured.BUMP_EVERY}”`);
+});

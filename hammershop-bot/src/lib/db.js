@@ -158,6 +158,7 @@ function guild(guildId) {
   g.plusCodes ??= []; // Hammer+ codes issued with /hammerplus: [{ id, mc, nick, exp, by, at }] – never the code itself – src/features/hammerplus.js
   g.plusHeld ??= {}; // codes a launcher reported it holds, with the Discord account for the 💎 Hammer+ role – src/features/hammerplus.js
   g.featuredServers ??= []; // servers featured in Hammer Launcher: [{ id, name, address, description, tags, icon, mc, loader, pack, addedBy, addedAt }] – src/features/featured.js
+  g.featuredBump ??= null; // which featured server is on top of the launcher's list now: { id, addedAt, slot } – src/features/featured.js (bump)
   g.partners ??= []; // partnerships and streamers (Hammer Launcher server): [{ id, name, kind, description, icon, logo, discord, minecraft, streamer, addedBy, addedAt, updatedBy, updatedAt }] – src/features/partners.js
   g.knowledge ??= { seq: 0, entries: [] }; // the AI assistant's questions and answers added with /wiedza: { seq, entries: [{ id, questions, answer, by, at, editedBy, editedAt, uses, usedAt }] } – src/features/ai/knowledge.js
   return g;

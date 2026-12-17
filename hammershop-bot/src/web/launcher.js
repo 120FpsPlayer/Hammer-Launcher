@@ -4,8 +4,11 @@
  * Hammer Launcher's part of the website (src/web/server.js hands these paths over). JSON under /api/launcher/:
  *
  *   GET health            { ok: true, plus } – plus: the Hammer+ signing key is configured
- *   GET featured          { servers: [{ id, name, address, description, tags, icon, mc, loader, pack }] } – the servers
- *                         from /featured; public, cacheable for 5 minutes
+ *   GET featured          { servers: [{ id, name, address, description, tags, icon, mc, loader, pack, bumped }],
+ *                         bumpedAt, nextBumpAt } – the servers from /featured in the order of their turns at the top
+ *                         (src/features/featured.js launcherList: every 2 hours the next one is first, `bumped: true`
+ *                         on it; bumpedAt / nextBumpAt – ISO 8601 times of this turn and the next one, null with fewer
+ *                         than two servers); public, cacheable for 5 minutes – never past the next turn
  *   GET news              { news: [{ id, title, body, tag, date, at, url, image, pinned }], alert: { id, level, text, url,
  *                         until } | null, release: { version, notes, date, minVersion, size, url } | null,
  *                         season: 'christmas' | null } – what the
@@ -916,7 +919,7 @@ function feed(publicUrl, now = Date.now()) {
 
 /**
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
- * featured() → the featured servers.
+ * featured() → the featured servers: { servers, bumpedAt, nextBumpAt } (featured.launcherList), or a plain list.
  */
 async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
@@ -964,7 +967,13 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   if (!ROUTES[route].includes(method)) return fail(res, 405, 'Niedozwolona metoda');
 
   if (route === 'health') return send(res, 200, { ok: true, plus: plus.ready() });
-  if (route === 'featured') return send(res, 200, { servers: featured() }, { 'cache-control': 'public, max-age=300' });
+  if (route === 'featured') {
+    const answer = featured();
+    const body = Array.isArray(answer) ? { servers: answer } : { servers: answer?.servers ?? [], bumpedAt: answer?.bumpedAt ?? null, nextBumpAt: answer?.nextBumpAt ?? null };
+    // Kept by a cache for 5 minutes at most – and never past the next bump, so the new server on top shows right away.
+    const turn = body.nextBumpAt ? Math.ceil((Date.parse(body.nextBumpAt) - Date.now()) / 1000) : Infinity;
+    return send(res, 200, body, { 'cache-control': `public, max-age=${Math.max(1, Math.min(300, turn))}` });
+  }
   if (route === 'news') {
     const version = launcherVersion(req.headers['user-agent']);
     if (version) store.countLaunch(version, visitorKey(ip(req))); // browsers looking at the launcher page are not launchers

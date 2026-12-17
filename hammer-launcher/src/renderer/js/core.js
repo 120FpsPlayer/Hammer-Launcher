@@ -108,6 +108,8 @@
     date: (ts) => new Date(ts).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }),
     /** "16 grudnia" / "December 16" – a day this year, in the window's language. */
     day: (ts) => new Date(ts).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }),
+    /** "14:05" – a time of today (or of the next hours) in the window's language. */
+    time: (ts) => new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }),
     /** "11 lis, 14:05" – for lists (test history, restore points). */
     dateTime: (ts) => new Date(ts).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
     /** Frames per second: whole numbers from 100 up, one decimal below ("240", "58,4"). */
@@ -896,6 +898,31 @@
     draw();
     return { el, draw };
   }
+
+  /*
+   * The living details of the pages (the Sklep's embers, auroras and sheens, the gold „Podbity” mark – styles.css) stand
+   * still while nobody looks at them: the window hidden, in the background for a while, or a game running (Minecraft
+   * gets the computer to itself) – :root.fx-hold. Less motion asked for by the system is the CSS's own media query.
+   */
+  (function fxHold() {
+    const AWAY_MS = 20_000; // like the theme's background (themefx.js BLUR_PAUSE_MS)
+    let away = 0;
+    let blurred = false;
+    const gameOn = () => [...state.running.values()].some((v) => v === 'starting' || v === 'running');
+    const sync = () => document.documentElement.classList.toggle('fx-hold', document.hidden || blurred || gameOn());
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('blur', () => {
+      clearTimeout(away);
+      away = setTimeout(() => ((blurred = true), sync()), AWAY_MS);
+    });
+    window.addEventListener('focus', () => {
+      clearTimeout(away);
+      blurred = false;
+      sync();
+    });
+    bus.on('game', sync);
+    sync();
+  })();
 
   window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, pageMark, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
   Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look

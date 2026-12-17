@@ -72,6 +72,7 @@ test('/featured add: sellers and admins add a server – the launcher gets exact
 
   const list = out(await run(guild, seller, 'list'));
   assert.match(list, /Polecane serwery \(3\/25\)/);
+  assert.match(list, /⬆️ Teraz na górze w launcherze: \*\*(Hammer SMP|Żółw & Łoś ⚒)\*\* – do <t:\d+:t>\. Kolejność zmienia się sama co 2 godziny\./, 'the servers take turns at the top of the launcher');
   assert.match(list, /\*\*Hammer SMP\*\* — `mc\.hammershop\.pl:25566`\nSurvival z ekonomią i działkami\.\n-# Minecraft 1\.21\.4 · Fabric · paczka: hammer-smp-pack · survival, pvp, ekonomia · 🖼️ ikona/);
 });
 
@@ -117,6 +118,7 @@ test('/featured remove and its suggestions; an empty list says how to add the fi
   const guild = await builtGuild();
   const seller = member(guild, ['member', 'seller']);
   assert.match(out(await run(guild, seller, 'list')), /Polecane serwery \(0\/25\)[\s\S]*Lista jest pusta – dodaj pierwszy serwer przez `\/polecane dodaj`/);
+  assert.doesNotMatch(out(await run(guild, seller, 'list')), /Teraz na górze/);
   await run(guild, seller, 'add', BASE);
   await run(guild, seller, 'add', { name: 'SkyBlock', address: 'sky.example.pl', description: 'Wyspy.' });
 

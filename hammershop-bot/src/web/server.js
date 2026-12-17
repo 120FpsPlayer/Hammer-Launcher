@@ -115,7 +115,7 @@ let hooks = {
   announce: async () => null, // ({ kind, title, body, url, image, tag, version }) → { url } – posted on Discord
   log: async () => null, // (text) → the bot's log channel
   plus: { lookup: notConnected, grant: notConnected, recent: () => [], inspect: () => ({ valid: false, message: 'Bot nie jest połączony.' }), active: () => 0 },
-  featuredAdmin: { list: () => [], add: notConnected, remove: notConnected },
+  featuredAdmin: { list: () => [], bump: () => null, add: notConnected, remove: notConnected },
   // (user, nick) → { code, nick, until, days } | { hammers, nick, days } – the referral balance as a code (młotki on an
   // account with Hammer+ forever); reward(referrerId, friendId, { mc, name }) – a friend's launcher sign-in counted: +1
   // day of Hammer+ for the referrer, 10 młotki with Hammer+ forever (src/features/referrals.js onLauncherSignIn);

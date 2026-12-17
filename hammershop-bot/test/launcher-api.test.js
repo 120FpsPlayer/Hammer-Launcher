@@ -36,7 +36,7 @@ test.before(async () => {
   guild = new FakeGuild();
   website._setClient(guild.client);
   webStore.load();
-  site = createWebServer({ featured: website.featuredServers, plus: website.panelPlus });
+  site = createWebServer({ featured: website.featuredForLauncher, plus: website.panelPlus });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref(); // the run ends when the tests are done, also where this hook's "after" only runs at exit (Node 18)
   base = `http://127.0.0.1:${site.address().port}`;
@@ -116,18 +116,30 @@ test('featured: the servers from /polecane, public and cacheable for 5 minutes',
   reset();
   const empty = await call('GET', '/api/launcher/featured');
   assert.equal(empty.status, 200);
-  assert.deepEqual(empty.body, { servers: [] });
+  assert.deepEqual(empty.body, { servers: [], bumpedAt: null, nextBumpAt: null });
   assert.equal(empty.headers.get('cache-control'), 'public, max-age=300');
 
   featured.add(guild.id, { name: 'Hammer SMP', address: 'mc.hammershop.pl', description: 'Survival z ekonomią.', tags: 'survival, pvp', icon: 'https://cdn.hammershop.pl/smp.png', mc: '1.21.4', loader: 'fabric', pack: 'hammer-smp', addedBy: '1' });
+  const one = await call('GET', '/api/launcher/featured');
+  assert.deepEqual(one.body, { servers: [{ id: 'hammer-smp', name: 'Hammer SMP', address: 'mc.hammershop.pl', description: 'Survival z ekonomią.', tags: ['survival', 'pvp'], icon: 'https://cdn.hammershop.pl/smp.png', mc: '1.21.4', loader: 'fabric', pack: 'hammer-smp', bumped: false }], bumpedAt: null, nextBumpAt: null }, 'one server: no turns');
+  assert.equal(one.headers.get('cache-control'), 'public, max-age=300');
   featured.add(guild.id, { name: 'Lobby', address: '123.45.67.89:25570', description: 'Minigry.' });
-  const { body } = await call('GET', '/api/launcher/featured');
-  assert.deepEqual(body, {
+  // The servers take turns at the top (src/features/featured.js – bump): Lobby's turn now.
+  const slot = Math.floor(Date.now() / featured.BUMP_MS);
+  db.guild(guild.id).featuredBump = { id: 'lobby', addedAt: featured.find(guild.id, 'lobby').addedAt, slot };
+  const res = await call('GET', '/api/launcher/featured');
+  assert.deepEqual(res.body, {
     servers: [
-      { id: 'hammer-smp', name: 'Hammer SMP', address: 'mc.hammershop.pl', description: 'Survival z ekonomią.', tags: ['survival', 'pvp'], icon: 'https://cdn.hammershop.pl/smp.png', mc: '1.21.4', loader: 'fabric', pack: 'hammer-smp' },
-      { id: 'lobby', name: 'Lobby', address: '123.45.67.89:25570', description: 'Minigry.', tags: [], icon: null, mc: null, loader: null, pack: null },
+      { id: 'lobby', name: 'Lobby', address: '123.45.67.89:25570', description: 'Minigry.', tags: [], icon: null, mc: null, loader: null, pack: null, bumped: true },
+      { id: 'hammer-smp', name: 'Hammer SMP', address: 'mc.hammershop.pl', description: 'Survival z ekonomią.', tags: ['survival', 'pvp'], icon: 'https://cdn.hammershop.pl/smp.png', mc: '1.21.4', loader: 'fabric', pack: 'hammer-smp', bumped: false },
     ],
+    bumpedAt: new Date(slot * featured.BUMP_MS).toISOString(),
+    nextBumpAt: new Date((slot + 1) * featured.BUMP_MS).toISOString(),
   });
+  // A cache keeps it 5 minutes at most – and never past the next turn.
+  const age = Number(/^public, max-age=(\d+)$/.exec(res.headers.get('cache-control'))?.[1]);
+  const untilNext = Math.ceil(((slot + 1) * featured.BUMP_MS - Date.now()) / 1000);
+  assert.ok(age >= 1 && age <= 300 && Math.abs(age - Math.min(300, untilNext)) <= 2, res.headers.get('cache-control'));
   featured.remove(guild.id, 'lobby');
   assert.deepEqual((await call('GET', '/api/launcher/featured')).body.servers.map((s) => s.id), ['hammer-smp']);
 
