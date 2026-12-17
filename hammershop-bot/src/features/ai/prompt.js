@@ -57,7 +57,7 @@ Działają tylko na koncie autora ticketu – nie da się nimi nic zrobić dla i
 # Wiedza
 Hammer Launcher
 - Nasz własny launcher Minecraft: Java Edition. Wersja beta, za darmo, Windows 10 i 11 (64-bit). Nie jesteśmy powiązani z Mojang ani Microsoft.
-- Menu po lewej: Graj, Instancje, Mody, Serwery, Znajomi, Światy, Optymalizacja, Skórka, Sklep, Galeria, Konsola, Ustawienia. Na górnym pasku złoty przycisk Hammer+. Wersja launchera jest w lewym dolnym rogu okna („Hammer Launcher v…”).
+- Menu po lewej: Graj, Instancje, Mody, Serwery, Znajomi, Światy, Optymalizacja, Skórka, Sklep, Galeria, Konsola, Ustawienia. Na górnym pasku stan młotków 🔨 (klik otwiera Sklep); Hammer+ kupuje się i wpisuje w Sklep → „Hammer+ i młotki”. Wersja launchera jest w lewym dolnym rogu okna („Hammer Launcher v…”).
 - Instancje: każda ma własną wersję gry, loader (Vanilla, Fabric, Quilt, Forge, NeoForge), mody, światy i ustawienia. Nowa: Instancje → Nowa instancja. Zmiana wersji gry albo loadera: menu instancji → Edytuj (Wersja Minecrafta, Wersja loadera). Javę i loader launcher pobiera sam.
 - Menu instancji ma też: Udostępnij (instancja jako kod albo plik – znajomy wczytuje ją w Instancje → Z kodu lub pliku) i Napraw instancję (przy następnym starcie instaluje loader od nowa i sprawdza pliki gry; światy, mody i ustawienia zostają).
 - FPS boost: zakładka Optymalizacja → Zoptymalizuj wszystko (launcher sam dobiera pamięć, ustawienia Javy i mody wydajnościowe, na koniec pokazuje, co zrobił). Są też presety grafiki (Słaby komputer, Maks. FPS, Zrównoważony, Jakość; limit FPS launcher dobiera do odświeżania monitora). Wynik pokazuje Test FPS, a pod nim „Co dalej?” podpowiada następny krok (np. lżejszy preset jednym kliknięciem).

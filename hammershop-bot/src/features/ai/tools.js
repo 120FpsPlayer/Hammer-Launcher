@@ -194,6 +194,7 @@ async function grantedHammers(ctx, r) {
     const dm = await ctx.deliverCode(r);
     out.hammer_plus = `Kod Hammer+ (${prizes.plusLength(r.days)}) dla tego samego konta – bot wysłał go w tickecie${dm ? ' i w wiadomości prywatnej' : '; wiadomość prywatna nie doszła (zamknięte DM), więc autor musi zachować kod z ticketu'}.`;
   }
+  if (r.plusSkipped) out.hammer_plus = 'Pominięty – autor ma już Hammer+ na zawsze, więc nic by mu nie dał. Powiedz to krótko; resztę nagrody dostał w całości.';
   if (r.rest) {
     await ctx.escalate(`Reszta nagrody do wydania ręcznie: „${r.gw.prize}” (giveaway ${r.gw.id}) – ${REPORT_WHY[r.rest] ?? r.rest}. Młotki (${r.hammers}) bot już wpłacił na konto Minecraft ${r.nick}.`, { prize: r });
     out.reszta = 'Resztę nagrody wyda zespół – został zawołany do ticketu.';
@@ -217,6 +218,7 @@ async function grantedRewards(ctx, r) {
   return done({
     wydano: `Na konto Minecraft ${r.nick}: ${r.parts.map(said).join('; ')}. Bot napisał to w tickecie.`,
     ...(r.team.length && { reszta: 'Część nagrody wyda zespół – został zawołany do ticketu.' }),
+    ...(r.plusSkipped && { hammer_plus: 'Pominięty – autor ma już Hammer+ na zawsze, więc nic by mu nie dał. Powiedz to krótko; resztę nagrody dostał w całości.' }),
     dalej:
       'Potwierdź krótko: rzeczy są w Hammer Launcherze i w grze po zalogowaniu tym kontem, młotki wydaje się w Hammer Launcher → Sklep.' +
       (r.code ? ' Kod Hammer+ launcher pobierze sam po zalogowaniu tym kontem (albo: Hammer+ → „Mam kod” → wklej → Aktywuj). Nie przepisuj kodu.' : ''),
@@ -240,6 +242,8 @@ async function claimPrize(ctx, input) {
       return fail(`Nagroda z giveawayu „${r.gw.prize}” została już ${claimedText(r.claim)} – drugi raz nie można jej wydać.`);
     case 'busy':
       return fail('Ta nagroda jest właśnie wydawana – poczekaj chwilę.');
+    case 'forever':
+      return fail(`Autor ma już Hammer+ na zawsze, a nagrodą za jego miejsce w giveawayu „${r.gw.prize}” był tylko Hammer+ – nic by mu nie dał, więc bot go nie wydaje. Wyjaśnij to krótko i życzliwie; wezwij zespół tylko wtedy, gdy autor uważa to za pomyłkę.`);
     case 'need-nick':
       if (r.gw.rewards) return fail('Nagroda trafia na konto Minecraft – potrzebny jest nick Minecraft (Java Edition), na który bot ma ją wydać. Zapytaj autora o nick (albo o potwierdzenie konta ze strony) i wywołaj narzędzie jeszcze raz.');
       if (giveaways.hammersOf(r.gw)) return fail('Nagrodą są młotki – potrzebny jest nick Minecraft (Java Edition) konta, do którego portfela mają trafić. Zapytaj autora o nick (albo o potwierdzenie konta ze strony) i wywołaj narzędzie jeszcze raz.');

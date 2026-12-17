@@ -159,6 +159,8 @@ const hasAny = (rewards) => allParts(rewards).length > 0;
 const paysHammers = (rewards) => allParts(rewards).some((p) => p.type === 'hammers');
 /** Does any part need the wallets (młotki, a look)? Hammer+ does not. */
 const needsShop = (parts) => parts.some((p) => p.type !== 'plus');
+/** Is this set nothing but Hammer+? It gives a member who has Hammer+ forever nothing (src/features/giveaways.js). */
+const onlyPlus = (parts) => parts.length > 0 && parts.every((p) => p.type === 'plus');
 /** Is every prize, whichever place, młotki? Then the button keeps its old name „Odbierz młotki”. */
 const onlyHammers = (rewards) => hasAny(rewards) && allParts(rewards).every((p) => p.type === 'hammers');
 
@@ -390,7 +392,7 @@ function resolvePlaces(text, list = things()) {
 module.exports = {
   MAX_PLACES, MAX_PARTS, MAX_HAMMERS, MAX_PLUS_DAYS, ICONS, ITEM_GROUP,
   things, groups, findThing, plans, kindName, options,
-  partLabel, partWords, partKey, plusText, forPlace, allParts, hasAny, paysHammers, needsShop, onlyHammers,
+  partLabel, partWords, partKey, plusText, forPlace, allParts, hasAny, paysHammers, needsShop, onlyHammers, onlyPlus,
   lines, discordLines, summary, nameOf, hammersTotal, medal,
   clean, cleanSet, resolve, resolveList, resolvePlaces, suggest, fold,
 };

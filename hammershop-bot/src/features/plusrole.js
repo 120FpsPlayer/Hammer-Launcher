@@ -48,6 +48,24 @@ function activeUsers(guildId, now = Date.now()) {
 }
 
 const hasPlus = (guildId, userId, now = Date.now()) => activeUsers(guildId, now).has(String(userId));
+
+/**
+ * The Minecraft account of this Discord user that has Hammer+ forever → { mc, nick } | null. The same ties as the role
+ * (a code written for their Discord account, a code their launcher reports holding, the website's profile link), but
+ * only Hammer+ that never ends – a giveaway for Hammer+ gives such a member nothing (src/features/giveaways.js).
+ */
+function foreverOf(guildId, userId, now = Date.now()) {
+  const id = String(userId);
+  const all = hp().codes(guildId);
+  const nickOf = (mc) => all.filter((c) => c.mc === mc && c.nick).sort((a, b) => b.at - a.at)[0]?.nick ?? null;
+  const forever = (mc) => hp().runningUntil(guildId, mc, now) === 0;
+  for (const c of [...all].sort((a, b) => b.at - a.at)) if (c.discordId === id && forever(c.mc)) return { mc: c.mc, nick: c.nick ?? nickOf(c.mc) };
+  for (const h of Object.values(hp().held(guildId))) {
+    if (h.discord === id && h.exp === 0 && Number.isFinite(h.seen) && now - h.seen <= hp().HELD_STALE_MS) return { mc: h.mc, nick: nickOf(h.mc) };
+  }
+  for (const l of links()) if (l.discord === id && forever(l.mc)) return { mc: l.mc, nick: nickOf(l.mc) };
+  return null;
+}
 const storedId = (guild) => db.roleId(guild.id, ROLE_KEY) ?? db.guild(guild.id).plusRoleId ?? null;
 
 /** The 💎 Hammer+ role – found by its saved ID or its name, made when `create` and missing. null: none / no permission. */
@@ -174,4 +192,4 @@ hooks.on('memberAdd', (member) => {
   if (hasPlus(member.guild.id, member.id)) sync(member.guild, member.id).catch(() => null);
 });
 
-module.exports = { ROLE_KEY, ROLE_NAME, activeUsers, hasPlus, role, sync, syncAll, held, released, sweep };
+module.exports = { ROLE_KEY, ROLE_NAME, activeUsers, hasPlus, foreverOf, role, sync, syncAll, held, released, sweep };

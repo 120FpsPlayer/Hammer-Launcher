@@ -137,22 +137,29 @@ function direct(gw) {
   return Boolean(parts.hammers) && parts.plus === null && !parts.rest && giveaways.hammersReady();
 }
 
+const FOREVER_ONLY = 'tylko Hammer+, a autor ma już Hammer+ na zawsze – nic do wydania (nie zgłaszaj tego zespołowi, chyba że autor uważa to za pomyłkę)';
+const WITHOUT_PLUS = ' (bez Hammer+ – autor ma go już na zawsze)';
+
 /** What the prize is, for moje_wygrane (userId: whose – picked prizes can differ by place). */
 function describeGiveaway(gw, userId = null) {
   if (gw.asCode) {
     const mine = giveaways.rewardsFor(gw, userId);
+    if (foreverOnly(gw, userId)) return FOREVER_ONLY;
     if (!mine.length) return 'nagroda spoza listy – wyda zespół';
-    return `${mine.map(rewardsLib.partWords).join(' + ')} – jako kod-prezent: bot daje go od razu (w tickecie i w wiadomości prywatnej), nick nie jest potrzebny; autor wpisuje kod w Hammer Launcherze: Skórka → „Mam kod”`;
+    return `${mine.map(rewardsLib.partWords).join(' + ')}${giveaways.plusSkipped(gw, userId) ? WITHOUT_PLUS : ''} – jako kod-prezent: bot daje go od razu (w tickecie i w wiadomości prywatnej), nick nie jest potrzebny; autor wpisuje kod w Hammer Launcherze: Skórka → „Mam kod”`;
   }
   if (gw.rewards) {
     const mine = giveaways.rewardsFor(gw, userId);
+    if (foreverOnly(gw, userId)) return FOREVER_ONLY;
     if (!mine.length) return 'nagroda spoza listy – wyda zespół';
-    const what = mine.map(rewardsLib.partWords).join(' + ');
+    const what = mine.map(rewardsLib.partWords).join(' + ') + (giveaways.plusSkipped(gw, userId) ? WITHOUT_PLUS : '');
     if (rewardsLib.needsShop(mine) && !giveaways.hammersReady()) return `${what} – portfele i rzeczy ze Sklepu są teraz niedostępne, wyda zespół`;
     return `${what} – bot wydaje od razu na konto Minecraft, którego nick poda autor (młotki do portfela, rzeczy na zawsze, Hammer+ jako kod)`;
   }
+  if (foreverOnly(gw, userId)) return FOREVER_ONLY;
   const parts = partsOf(gw);
   if (!parts.hammers) return describePrize(parts.prize);
+  if (parts.plus !== null && giveaways.foreverOf(gw.guildId, userId)) parts.plus = null;
   if (!giveaways.hammersReady()) return `${giveaways.hammersText(parts.hammers)} do Sklepu w Hammer Launcherze – portfele są teraz niedostępne, wyda zespół`;
   return (
     `${giveaways.hammersText(parts.hammers)} (waluta Sklepu w Hammer Launcherze) – bot wpłaca od razu na konto Minecraft, którego nick poda autor` +
@@ -277,6 +284,12 @@ function recordClaim(gw, userId, claim) {
  * → { result: 'ok', gw, needsNick } (needsNick: a Hammer+ or młotki the bot hands out itself, so the nick is asked first)
  *   | { result: 'not-found' | 'not-ended' | 'not-winner' | 'already' | 'busy', gw?, claim? }
  */
+/** Is this winner's whole prize Hammer+ while they already have Hammer+ forever (src/features/giveaways.js foreverOf)? */
+function foreverOnly(gw, userId) {
+  const onlyPlus = gw.rewards ? rewardsLib.onlyPlus(giveaways.placeRewards(gw, userId)) : !giveaways.hammersOf(gw) && prizeOf(gw).kind === 'plus';
+  return onlyPlus && Boolean(giveaways.foreverOf(gw.guildId, userId));
+}
+
 function precheck({ guildId, userId, giveawayId, now = Date.now() }) {
   const id = String(giveawayId ?? '').trim();
   const gw = id ? giveaways.find(guildId, id) : null;
@@ -288,6 +301,9 @@ function precheck({ guildId, userId, giveawayId, now = Date.now() }) {
   if (state === 'rerolled') return { result: 'rerolled', gw };
   if (claiming.has(`${gw.id}:${userId}`)) return { result: 'busy', gw };
   if (state === 'unclear') return { result: 'ok', gw, needsNick: false, unclear: true };
+  // Hammer+ forever and a prize that is nothing but Hammer+: nothing to hand out (the draw avoids it – it happens when
+  // the winner got Hammer+ forever after the draw).
+  if (foreverOnly(gw, userId)) return { result: 'forever', gw };
   if (gw.asCode) return { result: 'ok', gw, needsNick: false, asCode: true, hammers: 0, rewards: giveaways.rewardsFor(gw, userId) }; // a gift code – no nick
   const hammers = giveaways.hammersOf(gw);
   if (gw.rewards) {
@@ -303,7 +319,7 @@ function precheck({ guildId, userId, giveawayId, now = Date.now() }) {
 const claimable = (guildId, userId) =>
   giveaways
     .all(guildId)
-    .filter((g) => g.ended && g.winners.includes(userId) && !g.claims?.[userId] && winnerState(g, userId) !== 'rerolled')
+    .filter((g) => g.ended && g.winners.includes(userId) && !g.claims?.[userId] && winnerState(g, userId) !== 'rerolled' && !foreverOnly(g, userId))
     .sort((a, b) => b.endsAt - a.endsAt);
 
 /** The paid młotki onto the disk at once – the wallet first, the claim record after (see hammersKey). */
@@ -320,7 +336,10 @@ function flushShop() {
 async function claimHammers({ gw, guildId, userId, nick, botId, channelId, now, direct: button, report }) {
   const hammers = giveaways.hammersOf(gw);
   if (!giveaways.hammersReady()) return report('no-shop');
-  const parts = partsOf(gw);
+  let parts = partsOf(gw);
+  // Hammer+ forever: the Hammer+ beside the młotki is left out – it would give them nothing (no code, nothing for the team).
+  const plusSkipped = ['plus', 'plus-unknown'].includes(parts.prize.kind) && Boolean(giveaways.foreverOf(guildId, userId));
+  if (plusSkipped) parts = { ...parts, plus: null, rest: null };
   // The button under the winners' card pays młotki only – a code or the team's part needs the ticket.
   if (button && (parts.plus !== null || parts.rest)) return { result: 'ticket', gw, why: 'more' };
   const name = String(nick ?? '').trim();
@@ -363,9 +382,10 @@ async function claimHammers({ gw, guildId, userId, nick, botId, channelId, now, 
     status: 'granted', at: now, ticket: channelId, hammers: paid.amount, nick: got.nick, mc: got.mc,
     ...(issued && { codeId: issued.record.id, days: parts.plus }),
     ...(rest && { rest }),
+    ...(plusSkipped && { plusSkipped: true }),
     ...(button && { route: 'button' }),
   });
-  return { result: 'granted', gw, hammers: paid.amount, balance: paid.hammers, nick: got.nick, mc: got.mc, again: paid.already, rest, ...(issued && { code: issued.code, record: issued.record, days: parts.plus }) };
+  return { result: 'granted', gw, hammers: paid.amount, balance: paid.hammers, nick: got.nick, mc: got.mc, again: paid.already, rest, ...(plusSkipped && { plusSkipped: true }), ...(issued && { code: issued.code, record: issued.record, days: parts.plus }) };
 }
 
 /**
@@ -441,12 +461,14 @@ async function claimRewards({ gw, guildId, userId, nick, botId, channelId, now, 
     ...(coins && { hammers: coins.amount }),
     ...(issued && { codeId: issued.record.id, days: done.find((p) => p.type === 'plus').days }),
     ...(team.length && { rest: 'parts' }),
+    ...(giveaways.plusSkipped(gw, userId) && { plusSkipped: true }),
     ...(button && { route: 'button' }),
   });
   return {
     result: 'granted', gw, nick: got.nick, mc: got.mc, place, parts: done, team,
     hammers: coins?.amount ?? 0, balance: coins?.balance ?? null, again: done.every((p) => p.again || p.status === 'team' || p.type === 'plus') && done.some((p) => p.again),
     rest: team.length ? 'parts' : null,
+    ...(giveaways.plusSkipped(gw, userId) && { plusSkipped: true }),
     ...(issued && { code: issued.code, record: issued.record, days: done.find((p) => p.type === 'plus').days }),
   };
 }
@@ -474,8 +496,9 @@ function claimAsCode({ gw, guildId, userId, botId, channelId, now, direct: butto
     return report('gift');
   }
   flushShop();
-  recordClaim(gw, userId, { status: 'granted', at: now, ticket: channelId, place, giftId: gift.id, ...(button && { route: 'button' }) });
-  return { result: 'granted', gw, place, gift: { id: gift.id, code: gift.code, parts: gift.parts } };
+  const plusSkipped = giveaways.plusSkipped(gw, userId);
+  recordClaim(gw, userId, { status: 'granted', at: now, ticket: channelId, place, giftId: gift.id, ...(plusSkipped && { plusSkipped: true }), ...(button && { route: 'button' }) });
+  return { result: 'granted', gw, place, gift: { id: gift.id, code: gift.code, parts: gift.parts }, ...(plusSkipped && { plusSkipped: true }) };
 }
 
 async function claim({ guildId, userId, giveawayId, nick, botId = null, channelId = null, now = Date.now(), direct: button = false }) {
@@ -517,4 +540,4 @@ async function claim({ guildId, userId, giveawayId, nick, botId = null, channelI
   }
 }
 
-module.exports = { parsePrize, prizeOf, partsOf, direct, linkedNick, hammersKey, partKey, partsText, plusLength, describePrize, describeGiveaway, claimDeadline, claimStatus, winsOverview, winnerState, precheck, claimable, claim, CLAIM_WINDOW_MS };
+module.exports = { parsePrize, prizeOf, partsOf, foreverOnly, direct, linkedNick, hammersKey, partKey, partsText, plusLength, describePrize, describeGiveaway, claimDeadline, claimStatus, winsOverview, winnerState, precheck, claimable, claim, CLAIM_WINDOW_MS };

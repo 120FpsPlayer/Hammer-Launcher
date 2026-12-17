@@ -46,9 +46,9 @@ function wonText(guild, r) {
   const coin = e(guild, 'mlotek');
   const now = `masz ich teraz **${giveaways.numberPl(r.balance)}**`;
   if (r.again) {
-    return `${coin} Młotki z tej wygranej (**${giveaways.hammersText(r.hammers)}**) są już na koncie Minecraft \`${r.nick}\` – drugi raz ich nie dodajemy. Na tym koncie ${now}.\n${SPEND}`;
+    return `${coin} Młotki z tej wygranej (**${giveaways.hammersText(r.hammers)}**) są już na koncie Minecraft \`${r.nick}\` – drugi raz ich nie dodajemy. Na tym koncie ${now}.\n${SPEND}${r.plusSkipped ? `\n${PLUS_SKIPPED}` : ''}`;
   }
-  return `${coin} **+${giveaways.hammersText(r.hammers)}** – ${now}.\nSą w portfelu konta Minecraft \`${r.nick}\`. ${SPEND}`;
+  return `${coin} **+${giveaways.hammersText(r.hammers)}** – ${now}.\nSą w portfelu konta Minecraft \`${r.nick}\`. ${SPEND}${r.plusSkipped ? `\n${PLUS_SKIPPED}` : ''}`;
 }
 
 const HOW_TO_CODE = 'Hammer Launcher pobierze go sam, gdy zalogujesz się tym kontem Minecraft – albo wpisz go: **Hammer+ → „Mam kod”** → wklej → **Aktywuj**.';
@@ -73,6 +73,7 @@ function rewardsText(guild, r, { code = true } = {}) {
     if (p.status === 'had') return `✅ **${p.name}** – to już masz na tym koncie na zawsze, więc nic nie dublujemy.`;
     return `🎁 **${p.name}**${p.n ? ` (sztuka #${p.n})` : ''} – jest Twoja na zawsze, także bez Hammer+. Znajdziesz ją w Hammer Launcherze i w grze.`;
   });
+  if (r.plusSkipped) lines.push(PLUS_SKIPPED);
   return `${lines.join('\n')}\n-# Wszystko trafiło na konto Minecraft \`${r.nick}\`.`;
 }
 
@@ -98,7 +99,7 @@ const HOW_TO_GIFT = 'Wpisz go w Hammer Launcherze: **Skórka → „Mam kod”**
 function giftText(guild, r, { dm = null } = {}) {
   const parts = r.gift.parts.map(rewardsLib.partWords).join(', ');
   const copy = dm === null ? '' : dm ? '\n-# Kod wysłaliśmy Ci też w wiadomości prywatnej.' : '\n-# ⚠️ Wiadomość prywatna z kodem nie doszła (zamknięte DM) – skopiuj kod stąd.';
-  return mlotki(guild, `🎁 Twój **kod-prezent**:\n\`\`\`\n${r.gift.code}\n\`\`\`\n**Co w nim jest:** ${parts}.\n${HOW_TO_GIFT}${copy}`);
+  return mlotki(guild, `🎁 Twój **kod-prezent**:\n\`\`\`\n${r.gift.code}\n\`\`\`\n**Co w nim jest:** ${parts}.${r.plusSkipped ? `\n${PLUS_SKIPPED}` : ''}\n${HOW_TO_GIFT}${copy}`);
 }
 
 /** The gift code by DM (the button's answer is gone when the window closes). → DM delivered */
@@ -158,7 +159,10 @@ const REFUSED = {
   'not-winner': 'Ten przycisk jest dla zwycięzców tego giveawayu – tym razem nie ma Cię wśród nich.',
   busy: 'Ta nagroda jest właśnie wypłacana – poczekaj chwilę.',
   rerolled: 'Po ponownym losowaniu ta nagroda przeszła na inną osobę, więc nie możesz już jej odebrać.',
+  forever: '💎 Masz już **Hammer+ na zawsze**, a nagrodą za Twoje miejsce w tym giveawayu był tylko Hammer+ – nic by Ci nie dał, więc nie ma czego odebrać. Jeśli coś się nie zgadza, napisz do zespołu.',
 };
+/** Under a won prize when its Hammer+ was left out (src/features/giveaways.js foreverOf). */
+const PLUS_SKIPPED = '💎 Hammer+ z tej nagrody pomijamy – masz go już **na zawsze**, więc nic by Ci nie dał. Resztę nagrody masz w całości.';
 
 /** Why this prize needs the ticket instead (nothing was paid, nothing written). */
 const TICKET = {

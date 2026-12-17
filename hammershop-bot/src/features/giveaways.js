@@ -49,8 +49,28 @@ const hammersReady = () => profile.launcher && require('../web/store').isLoaded(
 const paysHammers = (gw) => Boolean(hammersOf(gw)) || rewardsLib.paysHammers(gw?.rewards);
 /** The place this winner was drawn for (1, 2, …) – written at the draw; the order of the winners for older ones. */
 const placeOf = (gw, userId) => gw.place?.[userId] ?? Math.max(1, gw.winners.indexOf(userId) + 1);
-/** What this winner of a giveaway with picked prizes gets – [] for one without (the team, or the older fields). */
-const rewardsFor = (gw, userId) => (gw.rewards ? rewardsLib.forPlace(gw.rewards, placeOf(gw, userId)) : []);
+/** The picked prizes of this winner's place, as the giveaway lists them (Hammer+ included). */
+const placeRewards = (gw, userId) => (gw.rewards ? rewardsLib.forPlace(gw.rewards, placeOf(gw, userId)) : []);
+
+/**
+ * Hammer+ forever (the owner, 17 December): a member who has it gets nothing from a Hammer+ prize – a giveaway whose
+ * every prize is Hammer+ refuses them (entryBlock), and from one with other prizes too they get the rest, never the
+ * Hammer+ part (rewardsFor, prizes.js claimHammers). The account comes from src/features/plusrole.js – a code written
+ * for their Discord, a code their launcher holds, the website's profile link. Hammer Launcher's server only.
+ */
+const foreverOf = (guildId, userId) => (profile.launcher && guildId && userId ? require('./plusrole').foreverOf(guildId, String(userId)) : null);
+/** Is every prize of this giveaway Hammer+, whichever place (the older field plusDays without młotki too)? */
+const plusOnly = (gw) => (gw?.rewards ? rewardsLib.onlyPlus(rewardsLib.allParts(gw.rewards)) : Number.isInteger(gw?.plusDays) && gw.plusDays >= 0 && !hammersOf(gw));
+/** Does it give Hammer+ at all – alone or beside other prizes? */
+const givesPlus = (gw) => (gw?.rewards ? rewardsLib.allParts(gw.rewards).some((p) => p.type === 'plus') : Number.isInteger(gw?.plusDays) && gw.plusDays >= 0);
+/** Is the Hammer+ of this winner's prize left out, because they have Hammer+ forever? */
+const plusSkipped = (gw, userId) => placeRewards(gw, userId).some((p) => p.type === 'plus') && Boolean(foreverOf(gw.guildId, userId));
+/** What this winner of a giveaway with picked prizes gets – [] for one without (the team, or the older fields); without
+ * the Hammer+ part for a winner who has Hammer+ forever. */
+const rewardsFor = (gw, userId) => {
+  const set = placeRewards(gw, userId);
+  return plusSkipped(gw, userId) ? set.filter((p) => p.type !== 'plus') : set;
+};
 
 const editTimers = new Map();
 
@@ -119,6 +139,40 @@ function seat(gw, fresh, reroll) {
   for (let p = 1; p <= top; p += 1) if (!held.has(p)) free.push(p);
   let next = top;
   for (const id of fresh) gw.place[id] = free.length ? free.shift() : (next += 1);
+}
+
+/** Does the set of this place give only Hammer+ (nothing to a member with Hammer+ forever)? */
+const plusOnlyPlace = (gw, place) => rewardsLib.onlyPlus(rewardsLib.forPlace(gw.rewards, place));
+
+/**
+ * The places the next `n` winners will take – the same numbers seat() gives them (a reroll: the places of the unclaimed
+ * winners it replaces first, then the next numbers). Known before the draw, so a member with Hammer+ forever is drawn
+ * only while a place with more than Hammer+ is still free for them.
+ */
+function placesAhead(gw, n, reroll) {
+  if (!reroll) return Array.from({ length: n }, (_, i) => i + 1);
+  const place = gw.place ?? {};
+  const out = new Set([...(gw.rerolledOut ?? []), ...gw.winners.filter((id) => !gw.claims?.[id])]);
+  const held = new Set(gw.winners.filter((id) => !out.has(id)).map((id) => place[id]).filter(Number.isInteger));
+  const top = Math.max(gw.winnersCount ?? 1, ...Object.values(place).filter(Number.isInteger));
+  const free = [];
+  for (let p = 1; p <= top; p += 1) if (!held.has(p)) free.push(p);
+  let next = top;
+  return Array.from({ length: n }, () => (free.length ? free.shift() : (next += 1)));
+}
+
+/**
+ * After seat(): a winner with Hammer+ forever on a place that gives only Hammer+ swaps places with a fresh winner
+ * without it whose place gives more – so the Hammer+ goes to someone it helps, and the młotki / looks to them.
+ */
+function fitForever(gw, fresh) {
+  if (!gw.rewards?.places?.length || !givesPlus(gw)) return;
+  const forever = new Set(fresh.filter((id) => foreverOf(gw.guildId, id)));
+  for (const id of forever) {
+    if (!plusOnlyPlace(gw, gw.place[id])) continue;
+    const other = fresh.find((x) => !forever.has(x) && !plusOnlyPlace(gw, gw.place[x]));
+    if (other) [gw.place[id], gw.place[other]] = [gw.place[other], gw.place[id]];
+  }
 }
 
 async function fetchMessage(guild, gw) {
@@ -231,6 +285,17 @@ function invitesMissing(guildId, userId, gw) {
 /** Why this member can't enter – { reason, buttons } – or null when they can. */
 function entryBlock(member, gw) {
   const guild = member.guild;
+  if (plusOnly(gw)) {
+    const own = foreverOf(guild.id, member.id);
+    if (own) {
+      return {
+        reason:
+          `💎 Masz już **Hammer+ na zawsze**${own.nick ? ` (konto \`${own.nick}\`)` : ''} – a w tym giveawayu do wygrania jest tylko Hammer+, więc nie możesz do niego dołączyć. Ta nagroda nic by Ci nie dała.\n` +
+          '-# W giveawayu, w którym są też inne nagrody (np. młotki), możesz brać udział – wygrasz wtedy resztę nagrody, bez Hammer+.',
+        buttons: [],
+      };
+    }
+  }
   if (gw.requiredRoleId && !member.roles.cache.has(gw.requiredRoleId)) {
     return { reason: `🔒 Żeby dołączyć do tego giveawayu, potrzebujesz roli <@&${gw.requiredRoleId}>.`, buttons: [] };
   }
@@ -255,13 +320,20 @@ function entryBlock(member, gw) {
 }
 
 /** Random winners from the entries – only people who are still on the server and still meet every requirement can win. */
-async function drawWinners(guild, entries, count, exclude = [], gw = {}) {
+async function drawWinners(guild, entries, count, exclude = [], gw = {}, { places = null } = {}) {
   const pool = entries.filter((id) => !exclude.includes(id));
   const winners = [];
+  // places (picked prizes per place): members with Hammer+ forever fit only the places that give more than Hammer+.
+  let room = places && gw.rewards?.places?.length && givesPlus(gw) ? places.filter((p) => !plusOnlyPlace(gw, p)).length : Infinity;
   while (pool.length && winners.length < count) {
     const id = pool.splice(crypto.randomInt(pool.length), 1)[0];
     const member = guild.members.cache.get(id) ?? (await guild.members.fetch(id).catch(() => null));
-    if (member && !entryBlock(member, gw)) winners.push(id);
+    if (!member || entryBlock(member, gw)) continue;
+    if (room !== Infinity && foreverOf(guild.id, id)) {
+      if (room <= 0) continue; // every place left gives only Hammer+ – it would give them nothing
+      room -= 1;
+    }
+    winners.push(id);
   }
   return winners;
 }
@@ -281,13 +353,15 @@ async function end(guild, gw, opts = {}) {
 }
 
 async function draw(guild, gw, { reroll = false, count = null } = {}) {
-  const winners = await drawWinners(guild, gw.entries, count ?? gw.winnersCount, reroll ? gw.winners : [], gw);
+  const wanted = count ?? gw.winnersCount;
+  const winners = await drawWinners(guild, gw.entries, wanted, reroll ? gw.winners : [], gw, { places: gw.rewards?.places?.length ? placesAhead(gw, wanted, reroll) : null });
   // A reroll replaces the winners who haven't claimed their prize yet: they are remembered as rerolled out (they can't
   // claim any more – src/features/ai/prizes.js), and stay in gw.winners so the next reroll skips them too.
   if (reroll && winners.length) gw.rerolledOut = [...new Set([...(gw.rerolledOut ?? []), ...gw.winners.filter((id) => !gw.claims?.[id])])];
   else gw.rerolledOut ??= [];
   gw.winners = reroll ? [...new Set([...gw.winners, ...winners])] : winners;
   seat(gw, winners, reroll);
+  fitForever(gw, winners);
   // When each winner was drawn – the 48 hours to claim the prize count from here (a reroll from the reroll).
   gw.wonAt = { ...(gw.wonAt ?? {}), ...Object.fromEntries(winners.map((id) => [id, Date.now()])) };
   gw.ended = true;
@@ -347,7 +421,9 @@ async function draw(guild, gw, { reroll = false, count = null } = {}) {
  */
 function resultsText(guild, gw, winners, { reroll, rewardType }) {
   const prizesLib = require('./ai/prizes');
-  const label = (id) => rewardsFor(gw, id).map(rewardsLib.partLabel).join(' · ') || 'nagrodę wyda zespół';
+  // The place's prize as listed; a winner with Hammer+ forever gets it without the Hammer+ – a note under the list says so.
+  const label = (id) => placeRewards(gw, id).map(rewardsLib.partLabel).join(' · ') || 'nagrodę wyda zespół';
+  const skipped = winners.filter((id) => plusSkipped(gw, id));
   const places = gw.rewards.places?.length ?? 0;
   let who;
   if (places) {
@@ -367,6 +443,9 @@ function resultsText(guild, gw, winners, { reroll, rewardType }) {
       ? `Odbierz nagrodę w ciągu **48 godzin** – otwórz ticket **${rewardType.emoji ?? '🎁'} ${rewardType.label}** i podaj tam nick Minecraft.`
       : 'Skontaktuj się z zespołem, żeby odebrać nagrodę.';
   const head = `## ${e(guild, 'trophy')} ${reroll ? (winners.length === 1 ? 'Nowy zwycięzca' : 'Nowi zwycięzcy') : 'Gratulacje'}!\n${winners.map((id) => `<@${id}>`).join(', ')} ${winners.length === 1 ? 'wygrywa' : 'wygrywają'} **${gw.prize}**! 🎉`;
+  if (skipped.length) {
+    who.push(truncate(`-# 💎 ${skipped.map((id) => `<@${id}>`).join(', ')} ${skipped.length === 1 ? 'ma' : 'mają'} już Hammer+ na zawsze – ${skipped.length === 1 ? 'dostaje' : 'dostają'} resztę nagrody, bez Hammer+.`, 600));
+  }
   return truncate(mlotki(guild, `${head}\n${who.join('\n')}\n${how}`), 3800);
 }
 
@@ -388,7 +467,10 @@ async function toggleEntry(interaction) {
   gw.entries.push(interaction.user.id);
   db.save();
   scheduleEdit(interaction.guild, gw);
-  return say(COLORS.success, `🎉 Bierzesz udział! Powodzenia w walce o **${gw.prize}** – zwycięzcy zostaną wylosowani ${ts(gw.endsAt, 'R')}.\n-# Kliknij **Dołącz** jeszcze raz, żeby się wypisać.`);
+  // Hammer+ beside other prizes: a member with Hammer+ forever may enter – and is told the Hammer+ part is not theirs.
+  const forever = givesPlus(gw) ? foreverOf(interaction.guild.id, interaction.user.id) : null;
+  const note = forever ? '\n-# 💎 Masz już Hammer+ na zawsze – jeśli wygrasz, dostaniesz resztę nagrody (np. młotki), bez Hammer+.' : '';
+  return say(COLORS.success, `🎉 Bierzesz udział! Powodzenia w walce o **${gw.prize}** – zwycięzcy zostaną wylosowani ${ts(gw.endsAt, 'R')}.${note}\n-# Kliknij **Dołącz** jeszcze raz, żeby się wypisać.`);
 }
 
 async function tick(client) {
@@ -522,4 +604,4 @@ function autocomplete(interaction, { active = null } = {}) {
   return interaction.respond(list.map((g) => ({ name: truncate(`${g.ended ? '✅' : '🎉'} ${g.prize} · ${count(g.entries.length, 'uczestnik', 'uczestników', 'uczestników')}`, 100), value: g.id })));
 }
 
-module.exports = { all, card, start, end, toggleEntry, tick, find, pick, prizeName, overview, overviewPage, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, paysHammers, placeOf, rewardsFor, numberPl, MAX_HAMMERS };
+module.exports = { all, card, start, end, toggleEntry, tick, find, pick, prizeName, overview, overviewPage, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, paysHammers, placeOf, rewardsFor, placeRewards, plusSkipped, plusOnly, givesPlus, foreverOf, numberPl, MAX_HAMMERS };

@@ -411,7 +411,7 @@ AI panel („Jarvis”) begins with nothing else.
   `refresh.refreshChanged`; #status and panels are skipped – their own timers redraw them), and a channel topic the
   layout changed is replaced only while the channel still has one of the bot's earlier topics (`layout.launcher.js`
   `topicWas`, `refresh.syncTopics`) – so „Wdróż” alone brings new texts; `/zbuduj tylko:panels` does it at once. The
-  launcher server's Discord texts (cards, FAQ in two cards, #pobierz with a „Hammer Client” card, #hammer-plus with a
+  launcher server's Discord texts (cards, FAQ in two cards, #pobierz with a „Hammer Client” card, #hammer-plus-i-młotki with a
   „Sklep i młotki” card, ticket forms, snippets, chat hints, regulamin §4 „Hammer+, Sklep i młotki”, the AI prompt,
   /launcher, /pomoc) describe the new Hammer+ rules (4 original capes + the first 4 of each kind, the rest of the
   Sklep 50% cheaper, 10 🔨 a day, bought in the launcher: Sklep → „Hammer+ i młotki”, monthly subscription cancelled
@@ -420,6 +420,23 @@ AI panel („Jarvis”) begins with nothing else.
   fails on one (Minecraft versions and dates are allowed); the version lives only in #aktualizacje, the „🚀 Wersja”
   stat and `/launcher`. /pomoc shows /giveaway to 👑 CEO and 🔱 Co-CEO only. Run only against the fake Discord. Deploy
   it together with launcher 2.0.1 – the texts describe its Sklep.
+  **Channels, 17 December** (the owner: „usuń kanał serwery … hammer-plus zmień na inną nazwę … dodaj kanał z
+  ofertami dnia … żeby się ruszało tło”): **#🎮 serwery is gone** (a chat channel; the bot deletes the one it remembers
+  under `servers` once at start – `src/features/layoutsync.js`, like the roadmap; `/zbuduj tylko:update` too);
+  **`plus` is „⭐ hammer-plus-i-młotki”** (renamed once by `refresh.syncNames` only while the channel still carries a
+  bot name listed in `nameWas` – a name given by hand stays; Discord allows two renames per 10 minutes, a refused one
+  is tried at the next start); **new read-only `offers` „🔥 oferty-dnia”** right after it (made once at start by
+  `update.addChannel` when `build.channels` has no `offers`; deleted by hand → only `/zbuduj tylko:update` brings it
+  back). Its card „Dziś w Sklepie” (`src/features/offersboard.js`, in `LIVE_POSTS`, so cardsync skips it): Okazja dnia
+  (old → new price, −N%, the Hammer+ price, ends at midnight), the offers (featured first, 4 at most), the packs, the
+  Hammer+ plans with the Sklep discount and the daily młotki – never codes, versions or pings. A 60-s timer edits it
+  in place when shop settings / deal / offers / packs / plans change, and once a Polish day posts it anew at the
+  bottom and deletes the old one. News cards („🆕 Nowość”, „📉 Przecena”) for an offer first on sale, a new pack /
+  plan / thing, more daily młotki or any price cut (never a rise), after 2 minutes of quiet; the first run after
+  „Wdróż” only records the state; kept 7 days, 10 at most. The moving banners are animated GIFs (960×300, 3 s loop,
+  ~1.5 MB each) in `assets/banners-launcher/offers-{day,new,sale}.gif`, made by `node tools/render-offer-banners.js`
+  (Playwright frames + ffmpeg) – Discord embeds move only through a GIF. `test/offers-channel.test.js`. Only the fake
+  Discord was used – the GIF in the card was never seen live. Needs „Wdróż”.
   **Giveaways: any prize, only 👑 CEO and 🔱 Co-CEO** (the owner, 16 December: „dodaj do tego panelu giveaway
   wszystkie opcje wgranych, np. Hammer+ i daj ilu osób może wygrać”, then „giveaway może tylko zrobić CEO, CO-CEO”):
   a giveaway gives any set of prizes the bot hands out itself – młotki, Hammer+ (days, a plan, forever), any thing of
@@ -433,6 +450,17 @@ AI panel („Jarvis”) begins with nothing else.
   **Who:** /giveaway and the panel's start / end / reroll only for 👑 CEO and 🔱 Co-CEO (role keys `founder`,
   `coowner`; the server owner and OWNER_IDS count as CEO – `permissions.isLeader`); other admins see the list only;
   młotki too (the owner, 16 December: „Co-CEO też młotki”). `test/giveaway-nagrody.test.js`. Needs „Wdróż”.
+  **Hammer+ forever and giveaways** (the owner, 17 December: „jeżeli ktoś ma już hammer+ na zawsze to nie może
+  dołączyć … ale jeżeli jest giveaway na hammer+ i młotki to może dołączyć, tylko że wtedy nie dostaje nagrody hammer+”):
+  launcher profile only. `plusrole.foreverOf(guild, discordId)` finds a forever Hammer+ of a Discord member (a code with
+  that `discordId`, a held launcher code `exp: 0` not stale, or a website link to a forever account). A giveaway whose
+  whole prize is Hammer+ (`plusOnly` – every part `plus`, or old `plusDays` with no młotki) refuses „Dołącz” with
+  „💎 Masz już Hammer+ na zawsze …” (`entryBlock`) and skips such members at the draw; a mixed one lets them join (a
+  note under the button), drops the Hammer+ part of their prize (`rewardsFor`, `plusSkipped`, note on the results
+  card and at the claim: `PLUS_SKIPPED`). Per place: a forever member is never seated on a Hammer+-only place
+  (`placesAhead` + the room count in `drawWinners`, then `fitForever` swaps); one who got forever after the draw gets
+  `result: 'forever'` at the claim (nothing written, the team can reroll). Regulamin §7, the /pomoc FAQ and the
+  #giveawaye card say it. `test/giveaway-forever.test.js`. Needs „Wdróż”.
   **Kody-prezenty** (the owner, 16 December: „do konkursów też dodaj, że można wygrać specjalny kod … jak wygrasz np.
   Hammer+ to dostajesz kod na ilość dni … to samo z młotkami”): one code (`HG-XXXX-XXXX-XXXX` or an own 4–24
   characters) holds any mix of młotki, Hammer+ (days or forever), Sklep things and items on a code – a pack of

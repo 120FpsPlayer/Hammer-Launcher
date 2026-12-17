@@ -901,6 +901,7 @@ const PRIZE_ERRORS = {
   'not-winner': 'Nie wygrałeś/aś tego giveawayu, więc nie możesz odebrać tej nagrody.',
   busy: 'Ta nagroda jest właśnie wydawana – poczekaj chwilę.',
   rerolled: 'Po ponownym losowaniu ta nagroda przeszła na inną osobę, więc nie możesz już jej odebrać. Jeśli to pomyłka, kliknij „Zawołaj zespół”.',
+  forever: '💎 Masz już **Hammer+ na zawsze**, a nagrodą za Twoje miejsce w tym giveawayu był tylko Hammer+ – nic by Ci nie dał, więc nie ma czego odebrać. Jeśli coś się nie zgadza, napisz do zespołu.',
 };
 
 /** channelId: the ticket asking – so „where is the code” points to the right place. */
