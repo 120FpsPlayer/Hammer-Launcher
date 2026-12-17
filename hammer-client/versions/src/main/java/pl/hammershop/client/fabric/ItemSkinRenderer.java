@@ -6,7 +6,9 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.component.DataComponents;
 //#endif
 import net.minecraft.resources.Identifier;
+//#if MC >= 1.19.4
 import net.minecraft.tags.ItemTags;
+//#endif
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -35,17 +37,28 @@ public final class ItemSkinRenderer {
      * (Fabric's model loading); 1.21.4+ finds them in the mod's assets by itself (assets/hammerclient/items).
      */
     public static void register() {
-        //#if MC < 1.21.4
+        //#if MC < 1.21.4 && MC >= 1.19.4
         net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin.register(context -> {
             for (String id : ItemSkins.all()) context.addModels(Identifier.fromNamespaceAndPath(ItemSkins.NAMESPACE, "item/" + id));
+        });
+        //#elif MC < 1.19.4
+        // Fabric's older model loading (before ModelLoadingPlugin)
+        net.fabricmc.fabric.api.client.model.ModelLoadingRegistry.INSTANCE.registerModelProvider((manager, out) -> {
+            for (String id : ItemSkins.all()) out.accept(Identifier.fromNamespaceAndPath(ItemSkins.NAMESPACE, "item/" + id));
         });
         //#endif
     }
 
     /** The kind of item a skin dresses, whatever the material; null for everything else. A new kind is a line here. */
     private static String slot(ItemStack stack) {
+        //#if MC >= 1.19.4
         if (stack.is(ItemTags.SWORDS)) return ItemSkins.SWORD;
         if (stack.is(ItemTags.PICKAXES)) return ItemSkins.PICKAXE;
+        //#else
+        // the sword and pickaxe tags came in 1.19.4
+        if (stack.getItem() instanceof net.minecraft.world.item.SwordItem) return ItemSkins.SWORD;
+        if (stack.getItem() instanceof net.minecraft.world.item.PickaxeItem) return ItemSkins.PICKAXE;
+        //#endif
         if (stack.is(Items.BOW)) return ItemSkins.BOW;
         return null;
     }
@@ -100,7 +113,12 @@ public final class ItemSkinRenderer {
             net.minecraft.client.resources.model.ModelManager models = Minecraft.getInstance().getModelManager();
             net.minecraft.client.multiplayer.ClientLevel world = level instanceof net.minecraft.client.multiplayer.ClientLevel c ? c : null;
             // a model loaded by name (register) – Fabric's own getModel(Identifier)
+            //#if MC >= 1.19.4
             net.minecraft.client.resources.model.BakedModel model = models.getModel(id.withPrefix("item/"));
+            //#else
+            net.minecraft.client.resources.model.BakedModel model = net.fabricmc.fabric.api.client.model.BakedModelManagerHelper.getModel(models,
+                    Identifier.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath()));
+            //#endif
             if (model == null || model == models.getMissingModel()) return null;
             //#if MC >= 1.21.2
             net.minecraft.client.resources.model.BakedModel step = model.overrides().findOverride(stack, world, holder, seed);

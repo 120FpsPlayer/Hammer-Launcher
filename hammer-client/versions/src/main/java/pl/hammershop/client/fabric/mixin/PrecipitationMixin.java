@@ -16,10 +16,21 @@ public abstract class PrecipitationMixin {
     private void hammer$precipitation(BlockPos pos, int seaLevel, CallbackInfoReturnable<Biome.Precipitation> cir) {
         hammer$own(cir);
     }
-    //#else
+    //#elif MC >= 1.19.4
     @Inject(method = "getPrecipitationAt", at = @At("RETURN"), cancellable = true)
     private void hammer$precipitation(BlockPos pos, CallbackInfoReturnable<Biome.Precipitation> cir) {
         hammer$own(cir);
+    }
+    //#else
+    // Before 1.19.4 the biome told whether anything falls, and the temperature at the place whether it is rain or snow.
+    @Inject(method = "getPrecipitation", at = @At("RETURN"), cancellable = true)
+    private void hammer$precipitation(CallbackInfoReturnable<Biome.Precipitation> cir) {
+        hammer$own(cir);
+    }
+
+    @Inject(method = "warmEnoughToRain", at = @At("RETURN"), cancellable = true)
+    private void hammer$warm(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        if (FabricPlatform.fakePrecipitation() == 2) cir.setReturnValue(false);
     }
     //#endif
 

@@ -31,11 +31,20 @@ import org.joml.Matrix4f;
 /** {@link Gfx} on the game's own GUI drawing of this Minecraft version. One instance, re-aimed every frame. */
 final class GfxImpl implements Gfx {
     private static final Map<String, Identifier> TEXTURES = new HashMap<>();
+    //#if MC >= 1.20
     private GuiGraphicsExtractor g;
+    //#else
+    private OldGui g;
+    private final OldGui old = new OldGui();
+    //#endif
     private Minecraft mc;
 
     void begin(GuiGraphicsExtractor graphics) {
+        //#if MC >= 1.20
         g = graphics;
+        //#else
+        g = old.aim(graphics);
+        //#endif
         mc = Minecraft.getInstance();
     }
 

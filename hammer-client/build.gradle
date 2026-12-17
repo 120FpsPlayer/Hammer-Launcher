@@ -158,7 +158,10 @@ class HammerPreprocessor {
             if (!line || line.startsWith('#')) return
             def m = (line =~ /^(.+?)\s*:\s*(\S+)\s*->\s*(\S+)$/)
             if (!m.matches()) throw new GradleException("renames.txt: nie rozumiem linii '${line}'")
-            if (eval(m.group(1), mc, 'renames.txt')) out << [java.util.regex.Pattern.compile('(?<![\\w.])' + java.util.regex.Pattern.quote(m.group(2)) + '(?!\\w)'), java.util.regex.Matcher.quoteReplacement(m.group(3))]
+            // A descriptor ending in ';' may be followed by the next one ("…GuiGraphics;F)V"): only a word that ends in a
+            // letter must not run on into a longer word.
+            String end = Character.isLetterOrDigit(m.group(2).charAt(m.group(2).length() - 1)) ? '(?!\\w)' : ''
+            if (eval(m.group(1), mc, 'renames.txt')) out << [java.util.regex.Pattern.compile('(?<![\\w.])' + java.util.regex.Pattern.quote(m.group(2)) + end), java.util.regex.Matcher.quoteReplacement(m.group(3))]
         }
         return out
     }

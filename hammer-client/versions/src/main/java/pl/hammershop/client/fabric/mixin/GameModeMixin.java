@@ -15,6 +15,10 @@ public abstract class GameModeMixin {
     @Inject(method = "attack", at = @At("HEAD"))
     private void hammer$attack(Player player, Entity target, CallbackInfo ci) {
         if (player == null || target == null) return;
+        //#if MC >= 1.19.4
         Hammer.attacked(Math.sqrt(target.getBoundingBox().distanceToSqr(player.getEyePosition())), target.getId());
+        //#else
+        Hammer.attacked(Math.sqrt(pl.hammershop.client.fabric.OldWorld.distanceToSqr(target.getBoundingBox(), player.getEyePosition())), target.getId());
+        //#endif
     }
 }

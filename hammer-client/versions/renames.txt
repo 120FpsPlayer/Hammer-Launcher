@@ -4,6 +4,11 @@
 MC < 1.21.11 : Identifier -> ResourceLocation
 MC < 1.21.11 : net.minecraft.resources.Identifier -> net.minecraft.resources.ResourceLocation
 MC < 1.21.11 : net.minecraft.util.Util -> net.minecraft.Util
+# Before 1.20 there was no GuiGraphics: the game handed GUI methods a PoseStack in the same place (see OldGui).
+MC < 1.20 : GuiGraphicsExtractor -> PoseStack
+MC < 1.20 : net.minecraft.client.gui.GuiGraphicsExtractor -> com.mojang.blaze3d.vertex.PoseStack
+MC < 1.20 : Lnet/minecraft/client/gui/GuiGraphics; -> Lcom/mojang/blaze3d/vertex/PoseStack;
+MC < 1.20 : Lnet/minecraft/client/gui/GuiGraphicsExtractor; -> Lcom/mojang/blaze3d/vertex/PoseStack;
 MC < 26.1 : GuiGraphicsExtractor -> GuiGraphics
 MC < 26.1 : net.minecraft.client.gui.GuiGraphicsExtractor -> net.minecraft.client.gui.GuiGraphics
 MC >= 26.3 : InputConstants.Type.KEYSYM -> InputConstants.Type.KEYBOARD
@@ -24,3 +29,12 @@ MC < 1.21 : net.minecraft.client.gui.screens.options.controls.KeyBindsScreen -> 
 MC < 1.20.5 : net.minecraft.world.level.saveddata.maps.MapId -> java.lang.Integer
 MC < 1.20.5 : MapId -> Integer
 MC < 1.20.5 : net.minecraft.client.gui.screens.GenericMessageScreen -> net.minecraft.client.gui.screens.GenericDirtMessageScreen
+# Before 1.20 a block's colour on a map was a MaterialColor.
+MC < 1.20 : net.minecraft.world.level.material.MapColor -> net.minecraft.world.level.material.MaterialColor
+MC < 1.20 : MapColor -> MaterialColor
+# Before 1.19.4 there was no BlockPos.containing (see OldWorld).
+MC < 1.19.4 : net.minecraft.core.BlockPos.containing -> pl.hammershop.client.fabric.OldWorld.containing
+# Before 1.19.4 the way an item is held was ItemTransforms.TransformType (same constants).
+MC < 1.19.4 : net.minecraft.world.item.ItemDisplayContext -> net.minecraft.client.renderer.block.model.ItemTransforms
+MC < 1.19.4 : Lnet/minecraft/world/item/ItemDisplayContext; -> Lnet/minecraft/client/renderer/block/model/ItemTransforms$TransformType;
+MC < 1.19.4 : ItemDisplayContext -> ItemTransforms.TransformType

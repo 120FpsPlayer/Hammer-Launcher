@@ -313,6 +313,24 @@ public final class FabricPlatform implements Platform, Game {
         return mc.player != null && mc.player.isReducedDebugInfo() || mc.options.reducedDebugInfo().get();
     }
 
+    /** Standing on the ground (a method of its own name only from 1.20). */
+    /** An effect without an end (1.19.4+; older versions had none). */
+    private static boolean infinite(net.minecraft.world.effect.MobEffectInstance e) {
+        //#if MC >= 1.19.4
+        return e.isInfiniteDuration();
+        //#else
+        return false;
+        //#endif
+    }
+
+    private static boolean grounded(net.minecraft.world.entity.Entity e) {
+        //#if MC >= 1.20
+        return e.onGround();
+        //#else
+        return e.isOnGround();
+        //#endif
+    }
+
     public static void tick() {
         Runnable open = pendingOpen;
         if (open != null) {
@@ -904,7 +922,7 @@ public final class FabricPlatform implements Platform, Game {
         CapeEntry e = entry(player);
         pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(e.uuid, player == mc().player);
         if (look == null) return null;
-        boolean air = player.isFallFlying() || (!player.onGround() && !player.isInWater() && !player.isPassenger());
+        boolean air = player.isFallFlying() || (!grounded(player) && !player.isInWater() && !player.isPassenger());
         float partial = Math.max(0, Math.min(1, ticks - player.tickCount));
         double dx = player.getX() - player.xo;
         double dz = player.getZ() - player.zo;
@@ -1050,7 +1068,7 @@ public final class FabricPlatform implements Platform, Game {
         if (level == null || p == null || !ready || effectsFailed) return;
         try {
             boolean skip = p.getAbilities().flying || p.isFallFlying() || p.isInWater() || p.isInLava() || p.onClimbable() || p.isPassenger() || p.isSpectator();
-            double fall = LANDING.tick(p.onGround(), skip, p.getY());
+            double fall = LANDING.tick(grounded(p), skip, p.getY());
             var wave = Hammer.landingWave();
             if (wave != null && fall >= wave.minFall() && !p.isInvisible()) {
                 pl.hammershop.client.core.Landing.wave(wave.style(), fall, p.getX(), p.getY(), p.getZ(), TRAIL_RANDOM, GROUND);
@@ -1086,7 +1104,7 @@ public final class FabricPlatform implements Platform, Game {
      */
     private static void footprint(ClientLevel level, net.minecraft.client.player.AbstractClientPlayer player, boolean everywhere, long now) {
         boolean flying = player == mc().player && player.getAbilities().flying;
-        if (!player.onGround() || flying || player.isPassenger() || player.isInWater() || player.isSwimming() || player.isFallFlying()) {
+        if (!grounded(player) || flying || player.isPassenger() || player.isInWater() || player.isSwimming() || player.isFallFlying()) {
             pl.hammershop.client.core.Footprints.lift(player.getId());
             return;
         }
@@ -1135,7 +1153,11 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC >= 1.21.2
         return level.getBiome(pos).value().getPrecipitationAt(pos, level.getSeaLevel()) == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
         //#else
+        //#if MC >= 1.19.4
         return level.getBiome(pos).value().getPrecipitationAt(pos) == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
+        //#else
+        return OldWorld.precipitationAt(level.getBiome(pos).value(), pos) == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
+        //#endif
         //#endif
     }
 
@@ -1225,7 +1247,11 @@ public final class FabricPlatform implements Platform, Game {
             case "white_ash" -> net.minecraft.core.particles.ParticleTypes.WHITE_ASH;
             // the landing wave's and the ambient particles' own (Landing, AmbientParticles)
             case "poof" -> net.minecraft.core.particles.ParticleTypes.POOF;
+            //#if MC >= 1.20
             case "cherry" -> net.minecraft.core.particles.ParticleTypes.CHERRY_LEAVES;
+            //#else
+            case "cherry" -> net.minecraft.core.particles.ParticleTypes.FALLING_SPORE_BLOSSOM; // no cherry trees yet
+            //#endif
             // ash, spores and souls in the air (AmbientParticles), breath in the frost (worldEffects)
             case "ash" -> net.minecraft.core.particles.ParticleTypes.ASH;
             case "spore" -> net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR;
@@ -1866,8 +1892,10 @@ public final class FabricPlatform implements Platform, Game {
                 new net.minecraft.client.multiplayer.ServerData(host, host, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
                 //#elif MC >= 1.20.2
                 new net.minecraft.client.multiplayer.ServerData(host, host, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
-                //#else
+                //#elif MC >= 1.20
                 new net.minecraft.client.multiplayer.ServerData(host, host, false), false);
+                //#else
+                new net.minecraft.client.multiplayer.ServerData(host, host, false));
                 //#endif
     }
 
@@ -2067,12 +2095,18 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public double damageTilt() {
+        //#if MC >= 1.19.4
         return mc().options.damageTiltStrength().get();
+        //#else
+        return 1.0; // the game had no setting for it yet
+        //#endif
     }
 
     @Override
     public void setDamageTilt(double value) {
+        //#if MC >= 1.19.4
         mc().options.damageTiltStrength().set(value);
+        //#endif
     }
 
     @Override
@@ -2626,7 +2660,11 @@ public final class FabricPlatform implements Platform, Game {
     public Target target() {
         LocalPlayer p = player();
         if (p == null || !(mc().crosshairPickEntity instanceof LivingEntity e) || !e.isAlive()) return null;
+        //#if MC >= 1.19.4
         double distance = Math.sqrt(e.getBoundingBox().distanceToSqr(p.getEyePosition()));
+        //#else
+        double distance = Math.sqrt(OldWorld.distanceToSqr(e.getBoundingBox(), p.getEyePosition()));
+        //#endif
         return new Target(e.getName().getString(), e.getHealth(), e.getMaxHealth(), distance, e instanceof Player);
     }
 
@@ -2858,7 +2896,7 @@ public final class FabricPlatform implements Platform, Game {
                 //#else
                 MobEffect effect = e.getEffect();
                 //#endif
-                out.add(new Effect(effect.getDisplayName().getString(), e.getAmplifier(), e.getDuration(), e.isInfiniteDuration(), effect.getColor(), effect.isBeneficial()));
+                out.add(new Effect(effect.getDisplayName().getString(), e.getAmplifier(), e.getDuration(), infinite(e), effect.getColor(), effect.isBeneficial()));
             }
             effects = out;
         }

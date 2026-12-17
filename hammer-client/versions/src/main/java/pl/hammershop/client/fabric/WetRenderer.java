@@ -139,8 +139,10 @@ final class WetRenderer {
     private static boolean rainsAt(ClientLevel level, BlockPos pos) {
         //#if MC >= 1.21.2
         return level.getBiome(pos).value().getPrecipitationAt(pos, level.getSeaLevel()) == Biome.Precipitation.RAIN;
-        //#else
+        //#elif MC >= 1.19.4
         return level.getBiome(pos).value().getPrecipitationAt(pos) == Biome.Precipitation.RAIN;
+        //#else
+        return OldWorld.precipitationAt(level.getBiome(pos).value(), pos) == Biome.Precipitation.RAIN;
         //#endif
     }
 

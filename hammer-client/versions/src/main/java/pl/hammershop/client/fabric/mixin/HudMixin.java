@@ -58,7 +58,11 @@ public abstract class HudMixin {
     //#else
     @Inject(method = "renderTextureOverlay", at = @At("HEAD"), cancellable = true)
     //#endif
+    //#if MC >= 1.19.4
     private void hammer$pumpkin(GuiGraphicsExtractor graphics, Identifier texture, float alpha, CallbackInfo ci) {
+    //#else
+    private void hammer$pumpkin(Identifier texture, float alpha, CallbackInfo ci) { // before 1.19.4 without the PoseStack
+    //#endif
         if (texture != null && texture.getPath().contains("pumpkinblur") && Hammer.hidePumpkin()) ci.cancel();
     }
 
@@ -67,7 +71,11 @@ public abstract class HudMixin {
     //#else
     @Inject(method = "renderVignette", at = @At("HEAD"), cancellable = true)
     //#endif
+    //#if MC >= 1.19.4
     private void hammer$vignette(GuiGraphicsExtractor graphics, Entity entity, CallbackInfo ci) {
+    //#else
+    private void hammer$vignette(Entity entity, CallbackInfo ci) {
+    //#endif
         if (Hammer.hideVignette()) ci.cancel();
     }
 }

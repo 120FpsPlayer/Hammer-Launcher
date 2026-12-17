@@ -1,0 +1,106 @@
+package pl.hammershop.client.fabric;
+
+//#if MC < 1.20
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * The few calls of 1.20's GuiGraphics our drawing uses, for game versions before it: there the game hands every
+ * GUI method a PoseStack (versions/renames.txt turns GuiGraphics into PoseStack there) and draws through static
+ * helpers. Each user keeps one and re-aims it at the frame's PoseStack.
+ */
+public final class OldGui {
+    private PoseStack pose;
+
+    public OldGui aim(PoseStack pose) {
+        this.pose = pose;
+        return this;
+    }
+
+    public PoseStack pose() {
+        return pose;
+    }
+
+    public int guiWidth() {
+        return Minecraft.getInstance().getWindow().getGuiScaledWidth();
+    }
+
+    public int guiHeight() {
+        return Minecraft.getInstance().getWindow().getGuiScaledHeight();
+    }
+
+    public void fill(int x1, int y1, int x2, int y2, int argb) {
+        GuiComponent.fill(pose, x1, y1, x2, y2, argb);
+    }
+
+    public void fillGradient(int x1, int y1, int x2, int y2, int argbTop, int argbBottom) {
+        Gradient.gradient(pose, x1, y1, x2, y2, argbTop, argbBottom);
+    }
+
+    public int drawString(Font font, String text, int x, int y, int argb, boolean shadow) {
+        return shadow ? font.drawShadow(pose, text, x, y, argb) : font.draw(pose, text, x, y, argb);
+    }
+
+    //#if MC >= 1.19.4
+    public void renderItem(ItemStack stack, int x, int y) {
+        Minecraft.getInstance().getItemRenderer().renderAndDecorateItem(pose, stack, x, y);
+    }
+
+    public void renderItemDecorations(Font font, ItemStack stack, int x, int y) {
+        Minecraft.getInstance().getItemRenderer().renderGuiItemDecorations(pose, font, stack, x, y);
+    }
+    //#else
+    // Before 1.19.4 items in the GUI were drawn with the model-view stack, not a PoseStack: ours is put on it for the call.
+    public void renderItem(ItemStack stack, int x, int y) {
+        withPose(() -> Minecraft.getInstance().getItemRenderer().renderAndDecorateItem(stack, x, y));
+    }
+
+    public void renderItemDecorations(Font font, ItemStack stack, int x, int y) {
+        withPose(() -> Minecraft.getInstance().getItemRenderer().renderGuiItemDecorations(font, stack, x, y));
+    }
+
+    private void withPose(Runnable draw) {
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.mulPoseMatrix(pose.last().pose());
+        RenderSystem.applyModelViewMatrix();
+        try {
+            draw.run();
+        } finally {
+            view.popPose();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+    //#endif
+
+    public void enableScissor(int x1, int y1, int x2, int y2) {
+        GuiComponent.enableScissor(x1, y1, x2, y2);
+    }
+
+    public void disableScissor() {
+        GuiComponent.disableScissor();
+    }
+
+    public MultiBufferSource.BufferSource bufferSource() {
+        return Minecraft.getInstance().renderBuffers().bufferSource();
+    }
+
+    /** GuiComponent's fillGradient is protected: reached through a subclass. */
+    private abstract static class Gradient extends GuiComponent {
+        static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) {
+            fillGradient(pose, x1, y1, x2, y2, top, bottom, 0);
+        }
+    }
+
+    public void flush() {
+        RenderSystem.disableDepthTest();
+        bufferSource().endBatch();
+        RenderSystem.enableDepthTest();
+    }
+}
+//#endif

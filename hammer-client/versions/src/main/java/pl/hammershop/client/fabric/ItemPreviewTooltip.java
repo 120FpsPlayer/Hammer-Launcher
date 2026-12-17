@@ -144,19 +144,41 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
     public void renderImage(Font font, int x, int y, int w, int h, GuiGraphicsExtractor g) {
         draw(font, x, y + 1, g);
     }
-    //#else
+    //#elif MC >= 1.20
     @Override
     public void renderImage(Font font, int x, int y, GuiGraphicsExtractor g) {
         draw(font, x, y + 1, g);
     }
+    //#else
+    private final OldGui old = new OldGui();
+
+    //#if MC >= 1.19.4
+    @Override
+    public void renderImage(Font font, int x, int y, PoseStack pose, net.minecraft.client.renderer.entity.ItemRenderer itemRenderer) {
+        draw(font, x, y + 1, old.aim(pose));
+    }
+    //#else
+    @Override
+    public void renderImage(Font font, int x, int y, PoseStack pose, net.minecraft.client.renderer.entity.ItemRenderer itemRenderer, int z) {
+        draw(font, x, y + 1, old.aim(pose));
+    }
+    //#endif
     //#endif
 
+    //#if MC >= 1.20
     private void draw(Font font, int x, int y, GuiGraphicsExtractor g) {
+    //#else
+    private void draw(Font font, int x, int y, OldGui g) {
+    //#endif
         if (items != null) slots(font, x, y, g);
         else picture(x, y, g);
     }
 
+    //#if MC >= 1.20
     private void slots(Font font, int x, int y, GuiGraphicsExtractor g) {
+    //#else
+    private void slots(Font font, int x, int y, OldGui g) {
+    //#endif
         g.fill(x, y, x + COLUMNS * SLOT, y + rows * SLOT, 0x55000000 | color);
         for (int i = 0; i < rows * COLUMNS; i++) {
             int sx = x + i % COLUMNS * SLOT;
@@ -174,7 +196,11 @@ public final class ItemPreviewTooltip implements TooltipComponent, ClientTooltip
         }
     }
 
+    //#if MC >= 1.20
     private void picture(int x, int y, GuiGraphicsExtractor g) {
+    //#else
+    private void picture(int x, int y, OldGui g) {
+    //#endif
         Minecraft mc = Minecraft.getInstance();
         int s = mapSize;
         //#if MC >= 1.21.2

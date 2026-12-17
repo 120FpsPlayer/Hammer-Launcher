@@ -44,12 +44,12 @@ public final class VanillaHudHooks {
         VanillaHud m = title ? Modules.title : Modules.actionBar;
         if (m == null) return false;
         Font font = Minecraft.getInstance().font;
-        float cx = g.guiWidth() / 2;
+        float cx = width(g) / 2;
         m.beginMeasure();
         if (title) {
             int w = font.width(text);
             float x = cx + 4 * (-(w / 2));
-            float y = g.guiHeight() / 2 - 40;
+            float y = height(g) / 2 - 40;
             m.measure(x, y, x + 4 * w, y + 36);
             if (sub != null) {
                 int sw = font.width(sub);
@@ -59,7 +59,7 @@ public final class VanillaHudHooks {
         } else {
             int w = font.width(text);
             float x = cx - w / 2;
-            float y = g.guiHeight() - 72;
+            float y = height(g) - 72;
             m.measure(x, y, x + w, y + 9);
         }
         m.endMeasure();
@@ -70,7 +70,7 @@ public final class VanillaHudHooks {
     private static boolean push(GuiGraphicsExtractor g, VanillaHud m) {
         float[] t;
         try {
-            t = m.transform(g.guiWidth(), g.guiHeight());
+            t = m.transform(width(g), height(g));
         } catch (RuntimeException e) {
             t = null; // never break the game's own HUD
         }
@@ -79,10 +79,14 @@ public final class VanillaHudHooks {
         g.pose().pushMatrix();
         g.pose().translate(t[0], t[1]);
         g.pose().scale(t[2], t[2]);
-        //#else
+        //#elif MC >= 1.20
         g.pose().pushPose();
         g.pose().translate(t[0], t[1], 0f);
         g.pose().scale(t[2], t[2], 1f);
+        //#else
+        g.pushPose();
+        g.translate(t[0], t[1], 0f);
+        g.scale(t[2], t[2], 1f);
         //#endif
         return true;
     }
@@ -91,8 +95,10 @@ public final class VanillaHudHooks {
         if (pushed) {
             //#if MC >= 1.21.6
             g.pose().popMatrix();
-            //#else
+            //#elif MC >= 1.20
             g.pose().popPose();
+            //#else
+            g.popPose();
             //#endif
         }
         sidebar = false;
@@ -118,12 +124,28 @@ public final class VanillaHudHooks {
         if (m != null) m.measure(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2));
     }
 
+    private static int width(GuiGraphicsExtractor g) {
+        //#if MC >= 1.20
+        return g.guiWidth();
+        //#else
+        return Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        //#endif
+    }
+
+    private static int height(GuiGraphicsExtractor g) {
+        //#if MC >= 1.20
+        return g.guiHeight();
+        //#else
+        return Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        //#endif
+    }
+
     /** One boss bar: the 182-pixel bar at (x, y) with its name centred above it. */
     public static void bossBar(GuiGraphicsExtractor g, int x, int y, BossEvent event) {
         VanillaHud m = measuring;
         if (m == null) return;
         int tw = Minecraft.getInstance().font.width(event.getName());
-        int tx = g.guiWidth() / 2 - tw / 2;
+        int tx = width(g) / 2 - tw / 2;
         m.measure(Math.min(x, tx), y - 9, Math.max(x + 182, tx + tw), y + 5);
     }
 }
