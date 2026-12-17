@@ -11,6 +11,12 @@
  *     only where the server has never had one: deleted by hand, it comes back only with /zbuduj tylko:update.
  *   • #⭐ hammer-plus gets its new name a minute later with the other texts (src/features/cardsync.js →
  *     refresh.syncNames – only while it still has the bot's old name).
+ *
+ * And of 18 December (the owner: „nie trzeba mieć konta więcej niż 3 dni … trzeba tylko się zweryfikować, każdy może
+ * dołączyć”): the bot's own account-age rule is off for this server (config.launcher.json → verification
+ * .minAccountAgeDays 0), and Discord's own verification level comes down once to what config.launcher.json asks
+ * (server.verificationLevel 1 = a verified e-mail – the least a Community server may have; 2 also wanted an account
+ * older than five minutes). Only lowered, and only once – a level the owner sets by hand later stays.
  */
 
 const db = require('../lib/db');
@@ -59,11 +65,35 @@ async function addOffersChannel(client) {
   return made;
 }
 
+/** Discord's verification level of every server built before, brought down to config's once. → servers changed. */
+async function openVerification(client) {
+  const config = require('../lib/config');
+  let changed = 0;
+  for (const guildId of db.allGuildIds()) {
+    const guild = client.guilds.cache.get(guildId);
+    const build = db.build(guildId);
+    if (!guild || !build || build.verificationOpened || guild.available === false) continue;
+    const community = guild.features?.includes?.('COMMUNITY');
+    const wanted = Math.max(community ? 1 : 0, Math.min(4, Number(config.server?.verificationLevel ?? 2)));
+    if (guild.verificationLevel > wanted) {
+      const ok = await guild.edit({ verificationLevel: wanted, reason: 'Wystarczy weryfikacja na serwerze – bez wymogu wieku konta' }).then(
+        () => true,
+        (err) => (console.warn('[weryfikacja] poziom weryfikacji:', err?.message ?? err), false),
+      );
+      if (!ok) continue; // no permission right now – the next start tries again
+      changed += 1;
+    }
+    db.setBuild(guildId, { ...db.build(guildId), verificationOpened: true });
+  }
+  return changed;
+}
+
 async function syncLayout(client) {
   await removeRetiredServers(client).catch((err) => console.warn('[serwery]', err?.message ?? err));
   await addOffersChannel(client).catch((err) => console.warn('[oferty-dnia]', err?.message ?? err));
+  await openVerification(client).catch((err) => console.warn('[weryfikacja]', err?.message ?? err));
 }
 
 hooks.on('ready', (client) => (profile.launcher ? syncLayout(client) : null));
 
-module.exports = { removeRetiredServers, addOffersChannel, syncLayout };
+module.exports = { removeRetiredServers, addOffersChannel, openVerification, syncLayout };

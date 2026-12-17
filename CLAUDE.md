@@ -531,6 +531,14 @@ AI panel („Jarvis”) begins with nothing else.
   ~1.5 MB each) in `assets/banners-launcher/offers-{day,new,sale}.gif`, made by `node tools/render-offer-banners.js`
   (Playwright frames + ffmpeg) – Discord embeds move only through a GIF. `test/offers-channel.test.js`. Only the fake
   Discord was used – the GIF in the card was never seen live. Needs „Wdróż”.
+  **Anyone may join the Discord – only the verification** (the owner, 18 December: „nie trzeba mieć konta więcej niż
+  3 dni, nic takiego nie trzeba, trzeba tylko się zweryfikować”): the launcher server has no account-age rule
+  (`config.launcher.json` → `verification.minAccountAgeDays: 0` – the #weryfikacja button, its card and the website
+  sign-in let a brand-new account in) and Discord's own level is 1, a verified e-mail (`server.verificationLevel` – the
+  least a Community server may have; 2 also wanted an account older than five minutes): lowered once at start on a
+  server built before (`layoutsync.openVerification`, marker `verificationOpened` – only down, a level set by hand
+  later stays). The captcha question stays. „Zaproś znajomego” still counts only friends with a Discord account older
+  than 30 days (a rule for the reward, not for joining). `test/verification-open.test.js`. Needs „Wdróż”.
   **Polecane serwery take turns at the top** (the owner, 17 December: „żeby każdy się bumpował … i był na górze co
   jakiś czas”): `src/features/featured.js` `bump` / `launcherList` – 2-hour turns on even UTC hours (`BUMP_HOURS`,
   `BUMP_EVERY` „co 2 godziny”, kept equal to the launcher's text by `launcher-contracts.test.js`), the queue in the

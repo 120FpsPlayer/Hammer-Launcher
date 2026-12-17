@@ -8,7 +8,11 @@
     "tiktok": "https://www.tiktok.com/@hammerlauncherclient"
   },
   "server": {
-    "logo": "launcher"
+    "logo": "launcher",
+    "verificationLevel": 1
+  },
+  "verification": {
+    "minAccountAgeDays": 0
   },
   "rules": {
     "file": "regulamin-launcher.md"
