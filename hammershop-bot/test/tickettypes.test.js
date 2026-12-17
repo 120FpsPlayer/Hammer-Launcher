@@ -88,25 +88,30 @@ test('two log channels: tickets → #logi-ticketów, everything else (panel, lau
   assert.equal(channel(guild, 'serverLogs').messageList.length, 1, 'nothing from the ticket in the server log');
 });
 
-test('/build only:update tidies a server built earlier: old staff roles, #zrzuty-ekranu and the #serwery card go away', async () => {
+test('/build only:update tidies a server built earlier: old staff roles, #zrzuty-ekranu, #serwery and a card in #czat go away', async () => {
   const guild = await built();
   const { addMissing, removeRetired } = require('../src/builder/update');
   const { refreshContent } = require('../src/builder/refresh');
-  // Pretend the server was built by an older version: it has a Moderator role, #zrzuty-ekranu and a card in #serwery.
+  // Pretend the server was built by an older version: a Moderator role, #zrzuty-ekranu, #serwery and a card in #czat.
   const mod = await guild.roles.create({ name: '⚔️ Moderator', permissions: 0n });
   const shots = await guild.channels.create({ name: '📸 zrzuty-ekranu' });
-  const card = await channel(guild, 'servers').send({ content: 'Serwery i ekipa' });
+  const servers = await guild.channels.create({ name: '🎮 serwery' });
+  const card = await channel(guild, 'chat').send({ content: 'Czat i ekipa' });
   const b = db.build(guild.id);
-  db.setBuild(guild.id, { ...b, roles: { ...b.roles, moderator: mod.id }, channels: { ...b.channels, screenshots: shots.id }, posts: { ...b.posts, servers: [{ id: card.id, type: 'card' }] } });
+  db.setBuild(guild.id, { ...b, roles: { ...b.roles, moderator: mod.id }, channels: { ...b.channels, screenshots: shots.id, servers: servers.id }, posts: { ...b.posts, servers: [], chat: [{ id: card.id, type: 'card' }] } });
 
   await addMissing(guild);
   const removed = await removeRetired(guild);
   assert.ok(removed.roles.some((n) => /Moderator/.test(n)), 'the old Moderator role is removed');
   assert.ok(removed.channels.some((n) => /zrzuty-ekranu/.test(n)), '#zrzuty-ekranu is removed');
+  assert.ok(removed.channels.some((n) => /serwery/.test(n)), '#serwery is removed');
   assert.equal(guild.roles.cache.has(mod.id), false);
   assert.equal(guild.channels.cache.has(shots.id), false);
+  assert.equal(guild.channels.cache.has(servers.id), false);
+  assert.equal(db.channelId(guild.id, 'servers'), null);
+  assert.equal(db.build(guild.id).posts.servers, undefined);
   const res = await refreshContent(guild);
   assert.equal(res.removed >= 1, true);
-  assert.equal(channel(guild, 'servers').messageList.length, 0, 'the #serwery card is gone – chat only');
-  assert.equal(db.build(guild.id).posts.servers, undefined);
+  assert.equal(channel(guild, 'chat').messageList.length, 0, 'the #czat card is gone – chat only');
+  assert.equal(db.build(guild.id).posts.chat, undefined);
 });

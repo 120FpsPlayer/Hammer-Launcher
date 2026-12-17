@@ -6,7 +6,8 @@
  * card is stored with it) and edits the changed ones IN PLACE – no new messages, nothing a person wrote is touched.
  * So a „Wdróż” that changes a text in src/builder/content.launcher.js, launcherinfo.js, the roles card,
  * config.launcher.json or regulamin-launcher.md reaches Discord without /zbuduj tylko:panels. Channel topics the layout
- * changed follow too, while they still read as the bot wrote them (layout.launcher.js `topicWas`).
+ * changed follow too, while they still read as the bot wrote them (layout.launcher.js `topicWas`), and so do channel
+ * names the layout changed, while the channel still has the bot's old name (`nameWas` – #⭐ hammer-plus-i-młotki).
  *
  * Only on the launcher's server (BOT_PROFILE=launcher); a server whose cards were never tracked, or one being built
  * right now, is skipped. The first start after this existed edits every card once (none had a fingerprint yet).
@@ -30,9 +31,9 @@ async function syncAll(client) {
     const busy = require('../builder/session').running;
     for (const guild of client?.guilds?.cache?.values?.() ?? []) {
       if (!db.build(guild.id) || busy.has(guild.id) || guild.available === false) continue;
-      const res = await refreshChanged(guild).catch((err) => ({ channels: 0, edited: 0, sent: 0, topics: 0, errors: [err?.message ?? String(err)] }));
-      if (res.channels || res.topics) {
-        console.log(`🔄 ${guild.name}: karty odświeżone na miejscu – ${res.channels} kanał(y), ${res.edited} wiadomości${res.sent ? `, wysłane ponownie: ${res.sent}` : ''}${res.topics ? `, nowe opisy kanałów: ${res.topics}` : ''}.`);
+      const res = await refreshChanged(guild).catch((err) => ({ channels: 0, edited: 0, sent: 0, topics: 0, names: 0, errors: [err?.message ?? String(err)] }));
+      if (res.channels || res.topics || res.names) {
+        console.log(`🔄 ${guild.name}: karty odświeżone na miejscu – ${res.channels} kanał(y), ${res.edited} wiadomości${res.sent ? `, wysłane ponownie: ${res.sent}` : ''}${res.topics ? `, nowe opisy kanałów: ${res.topics}` : ''}${res.names ? `, nowe nazwy kanałów: ${res.names}` : ''}.`);
         changed.push({ guild, res });
       }
       if (res.errors?.length) console.warn(`🔄 ${guild.name}: nie wszystkie karty dało się odświeżyć – ${res.errors.slice(0, 3).join(' · ')}`);

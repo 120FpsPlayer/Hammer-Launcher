@@ -180,7 +180,7 @@
   "orders": { "receipts": false, "proofs": false, "vouchReminderHours": 0, "statusDms": false, "paymentProofs": false },
   "chatHints": {
     "enabled": true,
-    "channels": ["chat", "servers"],
+    "channels": ["chat"],
     "userCooldownMinutes": 30,
     "channelCooldownMinutes": 2,
     "dismissButton": true,
@@ -205,7 +205,7 @@
           "(?<![a-z])(mlotk[a-z]*|mlotek) .{0,30}(kupic|kupie|kupuje|kupowac|zakupic|kosztuj[a-z]*|koszt|cena|ile|zdobyc|zdobywac|dostac|zarobic|darmo[a-z]*|nie doszl[a-z]*|nie przyszl[a-z]*|nie ma)",
           "(kupic|kupie|zakupic|zdobyc|dostac|zarobic) .{0,20}(mlotk[a-z]*|mlotek)(?![a-z])"
         ],
-        "text": "⭐ Wszystko o **Hammer+**, Sklepie i młotkach 🔨 znajdziesz na {#plus}. Kupujesz je w launcherze: **Sklep → „Hammer+ i młotki”**. Kod nie działa albo coś poszło nie tak z płatnością? Otwórz ticket **Hammer+ i płatności** na {#tickets}."
+        "text": "⭐ Wszystko o **Hammer+**, Sklepie i młotkach 🔨 znajdziesz na {#plus}, a co dziś jest taniej – na {#offers}. Kupujesz je w launcherze: **Sklep → „Hammer+ i młotki”**. Kod nie działa albo coś poszło nie tak z płatnością? Otwórz ticket **Hammer+ i płatności** na {#tickets}."
       },
       {
         "id": "account",

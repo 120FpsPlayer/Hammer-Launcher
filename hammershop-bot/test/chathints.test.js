@@ -151,7 +151,16 @@ test('not spammy: once per person per topic per 30 minutes, once per channel per
   assert.ok(await hinted('chat', PLAYER, 'jak pobrac launcher?', min(0)));
   assert.equal(await hinted('chat', PLAYER, 'no ale gdzie pobrać ten launcher?', min(1)), null, 'the same person, the same topic');
   assert.equal(await hinted('chat', FRIEND, 'skad pobrac launcher?', min(1)), null, 'the same channel, the same topic, a minute later');
-  assert.ok(await hinted('servers', FRIEND, 'skad pobrac launcher?', min(1)), 'another channel (#serwery) is fine');
+  // another channel the hints are given in (chatHints.channels takes plain channel IDs too) is fine
+  const second = await guild.channels.create({ name: 'czat-2' });
+  const list = config.chatHints.channels;
+  config.chatHints.channels = [...list, second.id];
+  try {
+    assert.equal(await hints.onMessage(second.userMessage(FRIEND, 'skad pobrac launcher?'), { now: min(1) }), 'download', 'another channel is fine');
+  } finally {
+    config.chatHints.channels = list;
+    await second.delete();
+  }
   assert.ok(await hinted('chat', PLAYER, 'launcher mi nie dziala', min(1)), 'another topic is fine');
   assert.ok(await hinted('chat', '300000000000000799', 'link do launchera?', min(3)), 'somebody new, 2 minutes later');
   assert.equal(await hinted('chat', PLAYER, 'jak pobrac launcher?', min(10)), null, 'still within the person\'s 30 minutes');

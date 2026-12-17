@@ -149,6 +149,38 @@ async function addMissing(guild, { reason = `Aktualizacja ${config.brand.name}` 
   return res;
 }
 
+/**
+ * Makes ONE channel of layout.js on a server built before it existed – with its permissions, topic and cards, where
+ * layout.js has it in its category – unless the server already remembers a channel for that key (one deleted by hand
+ * stays deleted until /build only:update). Nothing when its category is gone (only:update makes both).
+ * → the new channel | null
+ */
+async function addChannel(guild, key, { reason = `Aktualizacja ${config.brand.name}` } = {}) {
+  const build = db.build(guild.id);
+  const cat = CATEGORIES.find((c) => c.channels.some((ch) => ch.key === key));
+  const ch = cat?.channels.find((c) => c.key === key);
+  if (!build || !ch || !channelWanted(ch) || Object.hasOwn(build.channels ?? {}, key)) return null;
+  const parentId = build.categories?.[cat.key];
+  if (!parentId || !guild.channels.cache.has(parentId)) return null;
+  const resolve = overwriteResolver(guild, build.roles ?? {});
+  const { opts } = channelOptions(cat, ch, { parentId, resolve, communityOn: guild.features.includes('COMMUNITY'), reason });
+  const channel = await guild.channels.create(opts);
+  const remember = (patch) => {
+    const now = db.build(guild.id);
+    db.setBuild(guild.id, { ...now, channels: { ...(now.channels ?? {}), ...patch.channels }, posts: { ...(now.posts ?? {}), ...patch.posts } });
+  };
+  remember({ channels: { [key]: channel.id } });
+  if (ch.post) {
+    const sent = await publish(channel, ch.post).catch((err) => console.warn(`[kanały] #${channel.name}:`, describeError(err)));
+    if (sent) remember({ posts: { [key]: sent } });
+  }
+  // a new channel lands at the bottom of its category – it goes where layout.js has it (among the channels still there)
+  const channels = db.build(guild.id).channels ?? {};
+  const order = cat.channels.map((c) => channels[c.key]).filter((id) => guild.channels.cache.get(id)?.parentId === parentId);
+  await guild.channels.setPositions(order.map((id, position) => ({ channel: id, position, parent: parentId }))).catch((err) => console.warn(`[kanały] kolejność:`, describeError(err)));
+  return channel;
+}
+
 /** The server's categories from top to bottom, the way Discord shows them (position, then age). */
 function sortedCategories(guild) {
   const at = (c) => c.rawPosition ?? c.position ?? 0;
@@ -279,4 +311,4 @@ async function restyleRoles(guild, roles, { roleIcons = false, reason, onError =
   return changed;
 }
 
-module.exports = { addMissing, removeRetired, restyleRoles, placeCategory };
+module.exports = { addMissing, addChannel, removeRetired, restyleRoles, placeCategory };
