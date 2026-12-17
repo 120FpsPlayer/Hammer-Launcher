@@ -375,8 +375,12 @@ AI panel („Jarvis”) begins with nothing else.
     entities – a lot of work for very few players) and 1.9 – 1.13 (1.12.2 included).
   - **Minecraft 26.4.1** (released 17 December; the owner: „Tak dodaj 26.4.1”): the 26.4 jar covers it – `supports`
     `["26.4", "26.4.1"]` in `targets.json` (its `range` already took it), no new target. Seen live with Fabric API
-    0.169.5+26.4.1: 101 modules, the menu, Tab badges OK, a world with the HUD, the panel; skies, cosmetics and emotes
-    not looked at. New instances now default to 26.4.1 (the newest version the client has). Live-test hint: 26.4+ draws
+    0.169.5+26.4.1: 101 modules, the menu, Tab badges OK, a world with the HUD, the panel; then (the owner: „sprawdź
+    nieba, kosmetyki i emotki”) on an offline 26.4.1 server with Hammer+ on: wings, halo, hat, pet and trail drawn, the
+    emote wheel under H (outside the set marked „Sklep”), „Radość” (cheer) with confetti and fireworks sent to the site, the
+    Świat → Niebo grid (6 free + the Hammer+ set open, the rest locked with „Kupisz to w Sklepie…”), Galaktyka and
+    Kosmos drawn in the world by day and at night; no Hammer error in the log. New instances now default to 26.4.1
+    (the newest version the client has). Live-test hint: 26.4+ draws
     with Vulkan and skips a CPU device unless `-Drenderpearl.vulkan.allowcpudevice=true` (as in CI) – without it the
     window does not open here.
   - **Hammer Client on 1.8.9** (17 December, the same request – „od wersji 1.8 i aż do najnowszej”): target 1.8.9
