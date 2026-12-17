@@ -3,6 +3,7 @@ package pl.hammershop.client.fabric;
 //#if MC < 1.21
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 
 /**
@@ -11,6 +12,7 @@ import net.minecraft.client.renderer.RenderType;
  */
 public abstract class OldTypes extends RenderType {
     /** 1.21's debug_structure_quads: coloured see-through quads, both sides, depth tested but not written. */
+    //#if MC >= 1.19.3
     private static final RenderType STRUCTURE_QUADS = create("hammerclient_structure_quads", DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS, 1536, CompositeState.builder()
                     .setShaderState(POSITION_COLOR_SHADER)
@@ -19,6 +21,20 @@ public abstract class OldTypes extends RenderType {
                     .setDepthTestState(LEQUAL_DEPTH_TEST)
                     .setWriteMaskState(COLOR_WRITE)
                     .createCompositeState(false));
+    //#else
+    // Before 1.19.3 RenderType.create was not reachable from outside the game's package: the same states are set up
+    // and cleared by a render type of our own.
+    private static final RenderStateShard[] STATES = {POSITION_COLOR_SHADER, TRANSLUCENT_TRANSPARENCY, NO_CULL, LEQUAL_DEPTH_TEST, COLOR_WRITE};
+    private static final RenderType STRUCTURE_QUADS = new RenderType("hammerclient_structure_quads", DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS, 1536, false, false,
+            () -> {
+                for (RenderStateShard state : STATES) state.setupRenderState();
+            },
+            () -> {
+                for (RenderStateShard state : STATES) state.clearRenderState();
+            }) {
+    };
+    //#endif
 
     private OldTypes() {
         super(null, null, null, 0, false, false, null, null);

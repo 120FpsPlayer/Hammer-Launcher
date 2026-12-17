@@ -164,7 +164,9 @@ public final class FabricPlatform implements Platform, Game {
     // ───────────── 1.7 animations, item physics, sound volumes ─────────────
 
     public static final int OLD_NO_DIP = 1, OLD_SWITCH = 2, OLD_SNEAK = 4;
+    //#if MC >= 1.20.5
     private static final org.joml.Matrix4f PHYSICS = new org.joml.Matrix4f();
+    //#endif
 
     /** Which 1.7 animations are on (bits {@link #OLD_NO_DIP}, {@link #OLD_SWITCH}, {@link #OLD_SNEAK}); 0 = none. */
     public static int oldHands() {
@@ -186,14 +188,14 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC >= 1.20.5
         pose.mulPose(PHYSICS.identity().rotationY(seed));
         //#else
-        Poses.mul(pose, PHYSICS.identity().rotationY(seed));
+        Poses.rotateY(pose, seed);
         //#endif
         if (lie) {
             pose.translate(0f, 0.02f, 0f);
             //#if MC >= 1.20.5
             pose.mulPose(PHYSICS.identity().rotationX((float) (-Math.PI / 2)));
             //#else
-            Poses.mul(pose, PHYSICS.identity().rotationX((float) (-Math.PI / 2)));
+            Poses.rotateX(pose, (float) (-Math.PI / 2));
             //#endif
         } else {
             pose.translate(0f, flat ? 0.125f : -0.0625f, 0f); // its lowest point on the ground
@@ -314,6 +316,15 @@ public final class FabricPlatform implements Platform, Game {
     }
 
     /** Standing on the ground (a method of its own name only from 1.20). */
+    /** The players the tab list shows (before 1.19.3: everybody online). */
+    private static java.util.Collection<PlayerInfo> listed(net.minecraft.client.multiplayer.ClientPacketListener connection) {
+        //#if MC >= 1.19.3
+        return connection.getListedOnlinePlayers();
+        //#else
+        return connection.getOnlinePlayers();
+        //#endif
+    }
+
     /** An effect without an end (1.19.4+; older versions had none). */
     private static boolean infinite(net.minecraft.world.effect.MobEffectInstance e) {
         //#if MC >= 1.19.4
@@ -861,7 +872,12 @@ public final class FabricPlatform implements Platform, Game {
                 if (h < 1 || strip.getHeight() != h * cape.frames()) throw new IllegalStateException("zły rozmiar " + w + "×" + strip.getHeight());
                 for (int f = 0; f < cape.frames(); f++) {
                     com.mojang.blaze3d.platform.NativeImage frame = new com.mojang.blaze3d.platform.NativeImage(w, h, false);
+                    //#if MC >= 1.19.3
                     strip.copyRect(frame, 0, f * h, 0, 0, w, h, false, false);
+                    //#else
+                    // before 1.19.3 copyRect only copied inside one picture
+                    for (int py = 0; py < h; py++) for (int px = 0; px < w; px++) frame.setPixelRGBA(px, py, strip.getPixelRGBA(px, f * h + py));
+                    //#endif
                     String name = "capes/" + cape.id() + "/" + f;
                     //#if MC >= 26.4
                     ownTexture(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png"), "hammerclient " + name, frame);
@@ -1706,7 +1722,11 @@ public final class FabricPlatform implements Platform, Game {
     public void sendChat(String text) {
         Minecraft mc = mc();
         if (mc.player == null || text == null || text.isBlank()) return;
+        //#if MC >= 1.19.3
         mc.player.connection.sendChat(text);
+        //#else
+        mc.player.chatSigned(text, null);
+        //#endif
     }
 
     @Override
@@ -2498,7 +2518,18 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public int fps() {
+        //#if MC >= 1.19.3
         return mc().getFps();
+        //#else
+        // before 1.19.3 the count was private; the debug line starts with it ("60 fps T: …")
+        String line = mc().fpsString;
+        int end = line == null ? -1 : line.indexOf(' ');
+        try {
+            return end > 0 ? Integer.parseInt(line.substring(0, end)) : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+        //#endif
     }
 
     @Override
@@ -2807,7 +2838,7 @@ public final class FabricPlatform implements Platform, Game {
         if (ticks - onlineNamesTick >= 20 || ticks < onlineNamesTick) {
             onlineNamesTick = ticks;
             List<String> out = new ArrayList<>();
-            for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
+            for (PlayerInfo info : listed(mc.getConnection())) {
                 //#if MC >= 1.21.9
                 String name = info.getProfile().name();
                 //#else
@@ -2828,7 +2859,7 @@ public final class FabricPlatform implements Platform, Game {
         if (ticks - onlineTick >= 20 || ticks < onlineTick) {
             onlineTick = ticks;
             List<String> out = new ArrayList<>();
-            for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
+            for (PlayerInfo info : listed(mc.getConnection())) {
                 java.util.UUID id = profileId(info);
                 // the player's own line is their account (the server may have made up another id)
                 if (id != null) out.add(own(id) ? playerUuid() : account(id, nameOf(info.getProfile())));

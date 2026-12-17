@@ -11,7 +11,9 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
+//#if MC >= 1.20.5
 import org.joml.Matrix4f;
+//#endif
 import pl.hammershop.client.core.Cosmetics;
 import pl.hammershop.client.core.EmoteEffects;
 import pl.hammershop.client.core.Emotes;
@@ -57,7 +59,9 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     /** Only touched on the render thread: one animation and one matrix reused for every part. */
     private static final float[] MOVE = new float[Cosmetics.MOVE];
     private static final float[] PART = new float[16];
+    //#if MC >= 1.20.5
     private static final Matrix4f TURN = new Matrix4f();
+    //#endif
     /** For what is drawn without a player's own motion (an emote's prop). */
     private static final Cosmetics.Motion REST = new Cosmetics.Motion();
     private static boolean failed;
@@ -149,7 +153,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             //#if MC >= 1.20.5
             pose.mulPose(TURN.set(PART));
             //#else
-            Poses.mul(pose, TURN.set(PART));
+            Poses.mul(pose, PART);
             //#endif
             float[] quads = part.quads;
             int l = part.glow ? FULL_BRIGHT : light;

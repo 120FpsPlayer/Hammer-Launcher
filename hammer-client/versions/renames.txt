@@ -38,3 +38,12 @@ MC < 1.19.4 : net.minecraft.core.BlockPos.containing -> pl.hammershop.client.fab
 MC < 1.19.4 : net.minecraft.world.item.ItemDisplayContext -> net.minecraft.client.renderer.block.model.ItemTransforms
 MC < 1.19.4 : Lnet/minecraft/world/item/ItemDisplayContext; -> Lnet/minecraft/client/renderer/block/model/ItemTransforms$TransformType;
 MC < 1.19.4 : ItemDisplayContext -> ItemTransforms.TransformType
+# Before 1.19.3 the game had its own math classes instead of JOML (see Poses).
+MC < 1.19.3 : org.joml.Matrix4f -> com.mojang.math.Matrix4f
+MC < 1.19.3 : org.joml.Vector3f -> com.mojang.math.Vector3f
+MC < 1.19.3 : org.joml.Vector4f -> com.mojang.math.Vector4f
+MC < 1.19.3 : Lorg/joml/Vector4f; -> Lcom/mojang/math/Vector4f;
+# Before 1.19.3 the built-in registries were static fields of Registry.
+MC < 1.19.3 : net.minecraft.core.registries.BuiltInRegistries -> net.minecraft.core.Registry
+MC < 1.19.3 : BuiltInRegistries -> Registry
+MC < 1.19.3 : Lorg/joml/Quaternionf; -> Lcom/mojang/math/Quaternion;

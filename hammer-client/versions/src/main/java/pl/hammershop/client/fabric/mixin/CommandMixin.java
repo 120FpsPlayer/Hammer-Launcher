@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Our own client commands never reach the server: a click on coordinates in chat runs "/hammerwp …", which adds
  * them as a waypoint. A chat line that starts with "=" and is a sum is answered by the chat calculator and not sent.
  */
+//#if MC >= 1.19.3
 @Mixin(ClientPacketListener.class)
 public abstract class CommandMixin {
     @Inject(method = "sendChat", at = @At("HEAD"), cancellable = true)
@@ -43,3 +44,23 @@ public abstract class CommandMixin {
     }
     //#endif
 }
+//#else
+// Before 1.19.3 the player itself sent chat lines and commands (signed, or unsigned from a click).
+@Mixin(net.minecraft.client.player.LocalPlayer.class)
+public abstract class CommandMixin {
+    @Inject(method = "chatSigned", at = @At("HEAD"), cancellable = true)
+    private void hammer$said(String message, net.minecraft.network.chat.Component preview, CallbackInfo ci) {
+        if (Hammer.ownChat(message)) ci.cancel();
+    }
+
+    @Inject(method = "commandSigned", at = @At("HEAD"), cancellable = true)
+    private void hammer$typed(String command, net.minecraft.network.chat.Component preview, CallbackInfo ci) {
+        if (Hammer.localCommand(command)) ci.cancel();
+    }
+
+    @Inject(method = "commandUnsigned", at = @At("HEAD"), cancellable = true)
+    private void hammer$clicked(String command, CallbackInfoReturnable<Boolean> cir) {
+        if (Hammer.localCommand(command)) cir.setReturnValue(true);
+    }
+}
+//#endif

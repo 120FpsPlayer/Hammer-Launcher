@@ -5,7 +5,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+//#if MC >= 1.20.5
 import org.joml.Matrix4f;
+//#endif
 import pl.hammershop.client.core.Cosmetics;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.core.Pets;
@@ -42,7 +44,9 @@ public final class PetRenderer {
     private static final Pets.View VIEW = new Pets.View();
     private static final float[] PART = new float[16];
     private static final float[] SCRATCH = new float[Cosmetics.MOVE];
+    //#if MC >= 1.20.5
     private static final Matrix4f TURN = new Matrix4f();
+    //#endif
     private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
     /** Per pet, the ways its parts are drawn ({@link Cosmetics.Part#draw}) – each made once, when first needed. */
     private static final Map<String, RenderType[]> TYPES = new HashMap<>();
@@ -98,7 +102,7 @@ public final class PetRenderer {
                 //#if MC >= 1.20.5
                 pose.mulPose(TURN.rotationY((float) Math.toRadians(180 - v.yaw)));
                 //#else
-                Poses.mul(pose, TURN.rotationY((float) Math.toRadians(180 - v.yaw)));
+                Poses.rotateY(pose, (float) Math.toRadians(180 - v.yaw));
                 //#endif
                 pose.scale(-1, -1, 1);
                 for (int i = 0; i < item.parts.size(); i++) {
@@ -108,7 +112,7 @@ public final class PetRenderer {
                     //#if MC >= 1.20.5
                     pose.mulPose(TURN.set(PART));
                     //#else
-                    Poses.mul(pose, TURN.set(PART));
+                    Poses.mul(pose, PART);
                     //#endif
                     Cosmetics.Part part = item.parts.get(i);
                     float[] quads = part.quads;

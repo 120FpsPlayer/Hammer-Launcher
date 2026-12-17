@@ -45,11 +45,13 @@ public abstract class CameraMixin {
         return Hammer.freelook() ? Hammer.freelookPitch() : pitch;
     }
 
+    //#if MC >= 1.19.3
     /** The game turns the camera with rotationYXZ(yaw, pitch, 0): the last number is the tilt to the side. */
     @ModifyArg(method = "setRotation", at = @At(value = "INVOKE", target = "Lorg/joml/Quaternionf;rotationYXZ(FFF)Lorg/joml/Quaternionf;", remap = false), index = 2)
     private float hammer$roll(float roll) {
         return Hammer.cameraRoll(roll);
     }
+    //#endif
 
     /** How far behind the player the camera may go; the method itself then stops at the first block in the way. */
     @ModifyVariable(method = "getMaxZoom", at = @At("HEAD"), argsOnly = true)

@@ -13,11 +13,20 @@ public final class MixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         //#if MC < 1.21
-        // Sodium 0.4 / 0.5 overwrites LevelRenderer.renderClouds; SodiumCloudsMixin changes its own renderer instead.
-        if (mixinClassName.endsWith(".CloudLookMixin") && FabricLoader.getInstance().isModLoaded("sodium")) return false;
+        // Sodium 0.4.9+ / 0.5 overwrites LevelRenderer.renderClouds; SodiumCloudsMixin changes its own renderer instead.
+        // Older Sodium (0.4.4 on 1.19.2 and before) leaves the game's clouds alone, so CloudLookMixin stays.
+        if (mixinClassName.endsWith(".CloudLookMixin") && sodiumDrawsClouds()) return false;
         //#endif
         return true;
     }
+
+    //#if MC < 1.21
+    private static boolean sodiumDrawsClouds() {
+        return FabricLoader.getInstance().getModContainer("sodium")
+                .map(mod -> mod.findPath("me/jellysquid/mods/sodium/client/render/immediate/CloudRenderer.class").isPresent())
+                .orElse(false);
+    }
+    //#endif
 
     @Override
     public void onLoad(String mixinPackage) {
