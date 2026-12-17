@@ -3,12 +3,17 @@ plugins {
 }
 
 repositories {
+    // The very library files the games download (Gson 2.2.4 of 1.8.9 …) – asked first for those, Maven Central for the rest.
+    maven {
+        url = 'https://libraries.minecraft.net/'
+        content { includeModule 'com.google.code.gson', 'gson' }
+    }
     mavenCentral()
 }
 
 dependencies {
     // Provided by Minecraft at runtime.
-    compileOnly 'com.google.code.gson:gson:2.8.0' // the oldest one a supported game brings (1.17.1); newer ones only add
+    compileOnly 'com.google.code.gson:gson:2.2.4' // the oldest one a supported game brings (1.8.9); newer ones only add
     compileOnly 'org.slf4j:slf4j-api:2.0.9'
     compileOnly 'org.apache.logging.log4j:log4j-api:2.8.1' // what games before 1.17 log with (see Log)
 

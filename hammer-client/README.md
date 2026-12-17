@@ -2,7 +2,7 @@
 
 Mod do Minecrafta (Fabric) od HammerShop: własne menu, panel modułów i HUD w grze – w stylu Lunar Client i Feather Client. **Hammer Launcher** instaluje go sam w instancjach Fabric i Quilt.
 
-Działa na Minecrafcie **od 1.16.5 do 26.4**: 1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 i każde wydanie od 1.20. Na starszych wersjach (1.8.9–1.15) launcher uruchamia grę bez niego.
+Działa na Minecrafcie **od 1.8.9 do 26.4**: 1.8.9, 1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 i każde wydanie od 1.20. Na 1.8.9 (Legacy Fabric) to lżejsza wersja: menu główne, panel modułów, HUD z edytorem, minimapa i mapa świata, zoom, celownik, przełączany sprint i skradanie, peleryny – bez zakładki „Świat”, emotek, reakcji i kosmetyków 3D. Na 1.9–1.15 launcher uruchamia grę bez niego.
 
 ## Co jest w środku
 

@@ -200,7 +200,7 @@ public final class Presence {
         if (me == null || me.isEmpty()) body.add("me", com.google.gson.JsonNull.INSTANCE);
         else body.addProperty("me", me);
         JsonArray list = new JsonArray();
-        for (String id : ask) list.add(id);
+        for (String id : ask) list.add(new com.google.gson.JsonPrimitive(id)); // JsonArray.add(String) came with Gson 2.4 – 1.8.9 brings 2.2.4
         body.add("uuids", list);
         return body.toString();
     }

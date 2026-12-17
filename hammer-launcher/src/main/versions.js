@@ -7,6 +7,7 @@
 
 const installer = require('@xmcl/installer');
 const { isNetworkError } = require('./net');
+const { isLegacy, legacyVersions } = require('./legacyfabric');
 
 const TTL = 10 * 60 * 1000;
 const cache = new Map();
@@ -112,6 +113,8 @@ async function loaderVersions(loader, mc) {
   const list = () => {
     switch (loader) {
       case 'fabric':
+        // before 1.14 Fabric is Legacy Fabric (legacyfabric.js)
+        if (isLegacy(mc)) return cached(`legacyfabric:${mc}`, () => legacyVersions(mc));
         return cached(`fabric:${mc}`, async () => (await installer.getLoaderArtifactListFor(mc)).map((a) => ({ version: a.loader.version, stable: a.loader.stable !== false })));
       case 'quilt':
         return cached(`quilt:${mc}`, async () => (await installer.getQuiltLoaderVersionsByMinecraft({ minecraftVersion: mc })).map((a) => ({ version: a.loader.version, stable: !/beta|pre|rc/i.test(a.loader.version) })));

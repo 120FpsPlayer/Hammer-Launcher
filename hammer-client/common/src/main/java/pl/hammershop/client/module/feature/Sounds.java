@@ -32,12 +32,12 @@ public final class Sounds extends Module {
 
     static final int OTHER = 0, STEPS = 1, EXPLOSIONS = 2, RAIN = 3, PLAYERS = 4, MUSIC = 5;
 
-    /** Which slider a sound belongs to. */
+    /** Which slider a sound belongs to (names of 1.9+ and of 1.8: „step.grass”, „ambient.weather.rain”). */
     static int kind(String path, String source) {
         if (path == null) path = "";
-        if (path.endsWith(".step") || path.contains(".step.") || path.endsWith("_step")) return STEPS;
-        if (path.contains("explode") || path.contains("explosion") || path.equals("entity.tnt.primed")) return EXPLOSIONS;
-        if (path.startsWith("weather.") || path.contains("lightning_bolt")) return RAIN;
+        if (path.endsWith(".step") || path.contains(".step.") || path.endsWith("_step") || path.startsWith("step.")) return STEPS;
+        if (path.contains("explode") || path.contains("explosion") || path.equals("entity.tnt.primed") || path.equals("game.tnt.primed")) return EXPLOSIONS;
+        if (path.startsWith("weather.") || path.startsWith("ambient.weather.") || path.contains("lightning_bolt")) return RAIN;
         if ("music".equals(source) || "record".equals(source) || path.startsWith("music.") || path.startsWith("music_disc.")) return MUSIC;
         if ("player".equals(source) || "players".equals(source)) return PLAYERS;
         return OTHER;

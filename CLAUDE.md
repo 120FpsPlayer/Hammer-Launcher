@@ -358,8 +358,9 @@ AI panel („Jarvis”) begins with nothing else.
     1.19.1), 1.19.3, 1.19.4 – 22 jars; the client now runs on 1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 and every version
     from 1.20. Every jar needs **Java 17**: the launcher raises an old game's Java when Hammer Client is on
     (`hammerclient.javaNeed`, `java.componentFor`, kept as `instance.runtime` – 1.16.5 runs on `java-runtime-gamma`;
-    `cleanup` keeps that runtime). Rules for old targets: `common/` compiles against **Gson 2.8.0** (what 1.16.5 / 1.17.1
-    bring) – parse with `core/Json.parse`, never `JsonParser.parseReader/parseString`; Fabric API before 1.18 has the
+    `cleanup` keeps that runtime). Rules for old targets: `common/` compiles against **Gson 2.2.4** (what 1.8.9 brings;
+    2.8.0 on 1.16.5 / 1.17.1) – parse with `core/Json.parse`, never `JsonParser.parseReader/parseString`, and
+    `JsonArray.add(new JsonPrimitive(…))`, never `add(String)`; Fabric API before 1.18 has the
     mod id `fabric`, not `fabric-api` (`fabricApiId` in targets.json); the badge font's `space` provider exists only from
     1.19 (the jar task drops it, `badge()` adds the space itself); before 1.17 `InputConstants` has no key numbers
     (renames → `OldKeys`), the GL pipeline has no shaders (`GfxImpl`, `OldTypes` with no fog and smooth shading),
@@ -371,8 +372,34 @@ AI panel („Jarvis”) begins with nothing else.
     preview). Live-test hints: stop the Gradle daemon before starting a game (both at once get OOM-killed here);
     `xdotool key Shift_R` arrives as Left Shift on LWJGL 3.2.2 under Xvfb – send the raw keycode 62. **Not done**:
     1.14.4 / 1.15.2 (no PoseStack in the GUI, other text API, no `WorldRenderEvents`, 1.14 without RenderType for
-    entities – a lot of work for very few players) and 1.8.9 / 1.12.2 (Legacy Fabric: other mappings, LWJGL 2 – a platform
-    layer of its own; needs `maven.legacyfabric.net` and `meta.legacyfabric.net` in the environment's network).
+    entities – a lot of work for very few players) and 1.9 – 1.13 (1.12.2 included).
+  - **Hammer Client on 1.8.9** (17 December, the same request – „od wersji 1.8 i aż do najnowszej”): target 1.8.9
+    (`targets.json` `legacy: "1.8.9+build.604"`, 23 jars) on **Legacy Fabric** (the same Fabric Loader with its own
+    intermediary, Legacy Yarn names, LWJGL 2): a platform layer of its own in `versions/legacy` (`LegacyPlatform`,
+    `LegacyGfx` – GL11 immediate mode, `LegacyKeys` – LWJGL 2 key codes ↔ GLFW, `LegacyScreen`, `HammerResourcePack`
+    for the mod's textures and lang, mixins on Legacy Yarn names remapped in the bytecode, no refmap; its own
+    `renames.txt`). The root `build.gradle` takes `versions/legacy` when a target has `legacy` (Legacy Fabric's maven
+    through `exclusiveContent`, its intermediary URL); Gson 2.2.4 comes from libraries.minecraft.net (Maven Central
+    answers 429 here). Java 17 as for the other old targets (`javaNeed`). 1.8.9 has no SLF4J – `core/Log` falls back to
+    Log4j, then System.out. **On 1.8.9**: the Hammer main menu and pause panel, the module panel (menu „Hammer Mody”,
+    Right Shift), every HUD module with the editor, minimap and world map with real terrain colours
+    (`LegacyPlatform.surface`), zoom, crosshair, combo, fullbright, capes, waypoints, toggle sprint / sneak, no hurt
+    cam, static FOV, own volume per sound kind (1.8 sound names in `Sounds.kind`), „Tryb AFK” (`getMaxFramerate`; in a
+    world the game reads input itself, so `LegacyPlatform.watchInput` counts held keys, buttons and a turning view). **Not on 1.8.9**: the „Świat” tab (a tab with no modules is left out of the panel), cosmetics,
+    pets and emotes drawn in the world, reactions, tab badges, the vanilla HUD movers (scoreboard, boss bar, title,
+    action bar), the attack-charge HUD – hidden by `Platform.Feature` (`VANILLA_HUD`, `REACTIONS`, `ATTACK_COOLDOWN`,
+    `SOUND_VOLUMES`, and the older flags); „Co nowego” in the menu still lists them. **Launcher**: Fabric on 1.3 – 1.13.2
+    is Legacy Fabric (`src/main/legacyfabric.js`: `isLegacy`, `legacyVersions`, `installLegacyFabric` – the profile from
+    `meta.legacyfabric.net` saved as `<mc>-legacyfabric<loader>`; its LWJGL natives have only `url`, which @xmcl
+    ignores (a 0-byte jar), so `withNativeUrls` writes the classifier URLs); the loader list (`versions.js`), the
+    installer, Modrinth's `legacy-fabric` loader (`modrinth.loadersFor(type, loader, mcVersion)` – callers pass the
+    version), no Fabric API on legacy (`hammerclient.hasApi`), the loader field says Fabric from 1.3; `live-check.js`
+    waits for „Menu główne Hammer otwarte” on legacy. CI installs `x11-xserver-utils` (LWJGL 2 needs `xrandr`) and
+    builds the 1.8.9 jar with the rest. Seen live through the real launcher services on 1.8.9 (Java 17, Legacy Fabric
+    0.20.1): menu, panel (61 modules, no „Świat”), Polish world list, HUD in a world, pause panel, minimap with water,
+    „Sprint włączony”, „Tryb AFK” (stays off while playing, dims with 10 FPS after a minute idle, back on a key); hurt
+    cam, FOV and volumes only compiled and checked in bytecode. „Mniej FPS w tle” is hidden there (under `VISUALS`). Live hint: focus the window
+    (`xdotool windowfocus`) or 1.8.9 pauses itself again under Xvfb. `test/legacyfabric.test.js`.
   - **Premium look** (`styles.css`, `js/core.js`): a lit sign with the page's icon beside every page title
     (`HS.pageMark`), cards / tiles / rows with a lit edge and depth and **a warm light that follows the mouse**
     (`--mx` / `--my`, registered with `@property` so a card inside a card is not lit), a sheen across the main button

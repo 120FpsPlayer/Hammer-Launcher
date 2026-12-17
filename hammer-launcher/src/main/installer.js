@@ -15,6 +15,7 @@ const { interceptors } = require('undici');
 const { createAgent } = require('./proxy');
 const { ensureJava, componentOf, componentFor, majorOf, runtimeDir, detectJavaMajor } = require('./java');
 const { loaderVersions, pickLoaderVersion } = require('./versions');
+const legacyFabric = require('./legacyfabric');
 
 // Node tries IPv6 and IPv4 in turn and gives each address only 250 ms by default – on a busy or slow connection
 // (many parallel downloads) that drops working IPv4 connections. Give every attempt more time.
@@ -131,7 +132,8 @@ async function ensureLoader(paths, instance, { java, progress, dispatcher } = {}
   const version = instance.loaderVersion || pickLoaderVersion(await loaderVersions(loader, mcVersion));
   if (!version) throw new Error(`${LOADER_NAMES[loader] ?? loader} nie wspiera Minecrafta ${mcVersion}.`);
   let id;
-  if (loader === 'fabric') id = await installer.installFabric({ minecraftVersion: mcVersion, version, minecraft: paths.root, dispatcher });
+  if (loader === 'fabric' && legacyFabric.isLegacy(mcVersion)) id = await legacyFabric.installLegacyFabric({ minecraftVersion: mcVersion, version, minecraft: paths.root });
+  else if (loader === 'fabric') id = await installer.installFabric({ minecraftVersion: mcVersion, version, minecraft: paths.root, dispatcher });
   else if (loader === 'quilt') id = await installer.installQuiltVersion({ minecraftVersion: mcVersion, version, minecraft: paths.root, dispatcher });
   else if (loader === 'neoforge') {
     const task = installer.installNeoForgedTask('neoforge', version, paths.root, { java, side: 'client', dispatcher });

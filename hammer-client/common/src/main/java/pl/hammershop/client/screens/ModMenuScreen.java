@@ -150,6 +150,8 @@ public class ModMenuScreen extends UiScreen {
                 y += 10;
             }
             String id = TABS[i];
+            // a tab with no modules on this game version (Świat on 1.8.9) is left out
+            if (!"all".equals(id) && !"settings".equals(id) && count(id) == 0) continue;
             boolean sel = id.equals(tab);
             boolean hot = ui.hover(px + 8, y, side - 16, 26);
             float a = ui.hoverAnim("tab." + id, hot || sel);

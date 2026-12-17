@@ -1,0 +1,1 @@
+# Words spelled differently in some of the Legacy Fabric games (1.8.9 – 1.13.2), as versions/renames.txt.

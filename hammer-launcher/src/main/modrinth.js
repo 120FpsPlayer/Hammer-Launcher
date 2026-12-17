@@ -6,6 +6,7 @@
  */
 
 const { USER_AGENT } = require('./net');
+const { isLegacy } = require('./legacyfabric');
 
 const API = 'https://api.modrinth.com/v2';
 const SORTS = ['relevance', 'downloads', 'follows', 'newest', 'updated'];
@@ -13,8 +14,10 @@ const TYPES = ['mod', 'resourcepack', 'shader', 'modpack'];
 const BATCH = 100; // ids per request of the "many at once" endpoints (they travel in the address)
 
 /** Which Modrinth loaders an instance can use: Quilt runs Fabric mods; resource packs are "minecraft". */
-function loadersFor(type, loader) {
+function loadersFor(type, loader, mcVersion = null) {
   if (type === 'resourcepack') return ['minecraft'];
+  // Fabric mods for the old games (1.8.9 …) are listed on Modrinth under Legacy Fabric
+  if (loader === 'fabric' && (type === 'mod' || type === 'modpack') && isLegacy(mcVersion)) return ['legacy-fabric'];
   if (type === 'shader') return ['iris', 'optifine'];
   if (type === 'modpack') return loader && loader !== 'vanilla' ? [loader] : [];
   if (loader === 'quilt') return ['quilt', 'fabric'];
@@ -62,7 +65,7 @@ function createModrinth({ fetchFn = (...a) => fetch(...a), userAgent = USER_AGEN
       const t = TYPES.includes(type) ? type : 'mod';
       const facets = [[`project_type:${t}`]];
       if (mcVersion) facets.push([`versions:${mcVersion}`]);
-      const loaders = t === 'mod' || t === 'modpack' ? loadersFor(t, loader) : [];
+      const loaders = t === 'mod' || t === 'modpack' ? loadersFor(t, loader, mcVersion) : [];
       if (loaders.length) facets.push(loaders.map((l) => `categories:${l}`));
       for (const c of categories) if (/^[\w-]{1,40}$/.test(c)) facets.push([`categories:${c}`]);
       if (t === 'mod') facets.push(['client_side:required', 'client_side:optional']);

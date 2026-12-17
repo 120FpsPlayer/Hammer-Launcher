@@ -186,7 +186,7 @@ public final class Modules {
         add(new MoreHuds.HeldItem());
         add(new MoreHuds.Xp());
         add(new MoreHuds.Air());
-        add(new MoreHuds.AttackCharge());
+        if (p.supports(Feature.ATTACK_COOLDOWN)) add(new MoreHuds.AttackCharge());
         add(new MoreHuds.Players());
         add(new MoreHuds.WorldTime());
         add(new MoreHuds.WeatherHud());
@@ -194,10 +194,12 @@ public final class Modules {
         add(new MoreHuds.Portal());
         add(new MoreHuds.Chunk());
         add(new Watermark());
-        add(scoreboard = new VanillaHud.Scoreboard());
-        add(bossBar = new VanillaHud.BossBar());
-        add(title = new VanillaHud.Title());
-        add(actionBar = new VanillaHud.ActionBar());
+        if (p.supports(Feature.VANILLA_HUD)) {
+            add(scoreboard = new VanillaHud.Scoreboard());
+            add(bossBar = new VanillaHud.BossBar());
+            add(title = new VanillaHud.Title());
+            add(actionBar = new VanillaHud.ActionBar());
+        }
         // gameplay
         if (p.supports(Feature.ZOOM)) add(zoom = new Zoom());
         if (p.supports(Feature.FREELOOK)) add(freelook = new Freelook());
@@ -206,7 +208,7 @@ public final class Modules {
         if (p.supports(Feature.CHAT)) add(chat = new ChatTweaks());
         add(streamer = new pl.hammershop.client.module.feature.StreamerMode());
         if (p.supports(Feature.EMOTES)) add(emotes = new pl.hammershop.client.module.feature.EmotesModule());
-        add(reactions = new pl.hammershop.client.module.feature.ReactionsModule());
+        if (p.supports(Feature.REACTIONS)) add(reactions = new pl.hammershop.client.module.feature.ReactionsModule());
         add(new Tweaks.ToggleSprint());
         add(autoSprint = new Tweaks.AutoSprint());
         add(autoWalk = new Tweaks.AutoWalk());
@@ -224,7 +226,7 @@ public final class Modules {
         if (p.supports(Feature.CHAT)) add(calculator = new pl.hammershop.client.module.feature.Extras.Calculator());
         add(afk = new pl.hammershop.client.module.feature.Extras.AfkMode());
         add(pauseMenu = new pl.hammershop.client.module.feature.Extras.PauseMenu());
-        add(sounds = new pl.hammershop.client.module.feature.Sounds());
+        if (p.supports(Feature.SOUND_VOLUMES)) add(sounds = new pl.hammershop.client.module.feature.Sounds());
         // visual
         if (p.supports(Feature.CROSSHAIR)) add(crosshair = new Crosshair());
         if (p.supports(Feature.PHOTO)) add(photo = new pl.hammershop.client.module.feature.Extras.Photo());

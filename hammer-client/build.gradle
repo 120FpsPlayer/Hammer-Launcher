@@ -15,13 +15,31 @@ subprojects { sub ->
 
     apply plugin: target.remap ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
+    // Before 1.14 there is no Fabric of Fabric's own: Legacy Fabric (its intermediary and Yarn names) carries the same
+    // loader to 1.8.9 – 1.13.2. Those games get their own platform code (versions/legacy), not the shared one.
+    def legacy = target.legacy != null
+    if (legacy) {
+        repositories {
+            exclusiveContent {
+                forRepository { maven { url = 'https://maven.legacyfabric.net/' } }
+                filter { includeGroupAndSubgroups 'net.legacyfabric' }
+            }
+        }
+        loom {
+            intermediaryUrl = 'https://maven.legacyfabric.net/net/legacyfabric/intermediary/%1$s/intermediary-%1$s-v2.jar'
+        }
+    }
+
     base {
         archivesName = "hammer-client-${target.minecraft}"
     }
 
     dependencies {
         minecraft "com.mojang:minecraft:${target.minecraft}"
-        if (target.remap) {
+        if (legacy) {
+            mappings "net.legacyfabric:yarn:${target.legacy}:v2"
+            modImplementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+        } else if (target.remap) {
             mappings loom.officialMojangMappings()
             modImplementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
             modImplementation "net.fabricmc.fabric-api:fabric-api:${target.fabricApi}"
@@ -34,18 +52,21 @@ subprojects { sub ->
 
     // The platform code is one source tree for every game version (versions/src/main); the lines between
     // "//#if MC >= 1.21.6" … "//#endif" are kept or blanked per version before compiling.
-    def platformSrc = rootProject.file('versions/src/main/java')
+    def platformDir = legacy ? 'versions/legacy' : 'versions'
+    def platformSrc = rootProject.file("${platformDir}/src/main/java")
+    def renamesFile = rootProject.file("${platformDir}/renames.txt")
+    def mixinPackage = legacy ? 'pl/hammershop/client/legacy/mixin' : 'pl/hammershop/client/fabric/mixin'
     def generated = layout.buildDirectory.dir('preprocessed/java')
     def mcVersion = target.minecraft
     def preprocess = tasks.register('preprocess') {
         inputs.dir(platformSrc)
-        inputs.file(rootProject.file('versions/renames.txt'))
+        inputs.file(renamesFile)
         inputs.property('minecraft', mcVersion)
         outputs.dir(generated)
         doLast {
             def out = generated.get().asFile
             out.deleteDir()
-            def renames = HammerPreprocessor.renames(rootProject.file('versions/renames.txt').text, mcVersion)
+            def renames = HammerPreprocessor.renames(renamesFile.text, mcVersion)
             platformSrc.eachFileRecurse(groovy.io.FileType.FILES) { f ->
                 def to = new File(out, platformSrc.toPath().relativize(f.toPath()).toString())
                 to.parentFile.mkdirs()
@@ -55,7 +76,7 @@ subprojects { sub ->
     }
     sourceSets.main {
         java.srcDir(preprocess)
-        resources.srcDir rootProject.file('versions/src/main/resources')
+        resources.srcDir rootProject.file("${platformDir}/src/main/resources")
     }
 
     processResources {
@@ -85,7 +106,7 @@ subprojects { sub ->
         doLast {
             def config = new File(destinationDir, 'hammerclient.mixins.json')
             def json = new groovy.json.JsonSlurper().parse(config)
-            def here = { String name -> new File(generated.get().asFile, "pl/hammershop/client/fabric/mixin/${name}.java") }
+            def here = { String name -> new File(generated.get().asFile, "${mixinPackage}/${name}.java") }
             json.client = json.client.findAll { name -> here(name).exists() && here(name).getText('UTF-8') =~ /(?m)^\s*public\s+(abstract\s+)?(class|interface)\s/ }
             config.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)), 'UTF-8')
         }

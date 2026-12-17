@@ -394,7 +394,7 @@ async function resolveMods({ modrinth, content, instance, items }) {
   const found = await mapLimit(items, 4, async (m) => {
     if (m.since && gameEra(instance.mcVersion) < gameEra(m.since)) return { ...m, available: false, version: null, installed: false };
     if (skippedOn(m, instance.mcVersion)) return { ...m, available: false, version: null, installed: false };
-    const loaders = m.loaders ?? loadersFor(m.type ?? 'mod', instance.loader);
+    const loaders = m.loaders ?? loadersFor(m.type ?? 'mod', instance.loader, instance.mcVersion);
     try {
       const version = pickVersion(await modrinth.versions(m.slug, { loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders });
       return { ...m, available: Boolean(version), version: version ? { id: version.id, projectId: version.project_id, number: version.version_number } : null, installed: Boolean(version && have.has(version.project_id)) };

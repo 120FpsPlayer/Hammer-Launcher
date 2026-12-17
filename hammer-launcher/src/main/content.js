@@ -184,13 +184,13 @@ function createContent({ modrinth, fetchFn }) {
   async function install(instance, { projectId, versionId, type = 'mod' }, { onProgress } = {}) {
     const result = { installed: [], skipped: [], warnings: [] };
     const have = installedProjects(instance);
-    const loaders = loadersFor(type, instance.loader);
+    const loaders = loadersFor(type, instance.loader, instance.mcVersion);
     if (type === 'mod' && instance.loader === 'vanilla') throw new Error('Mody wymagają loadera (Fabric, Quilt, NeoForge albo Forge) – zmień go w ustawieniach instancji.');
     const seen = new Set();
 
     async function one(pid, vid, depType, depth) {
       if (depth > 6 || (!pid && !vid)) return;
-      const version = vid ? await modrinth.version(vid) : pickVersion(await modrinth.versions(pid, { loaders: depType === 'mod' ? loadersFor('mod', instance.loader) : loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders: depType === 'mod' ? loadersFor('mod', instance.loader) : loaders });
+      const version = vid ? await modrinth.version(vid) : pickVersion(await modrinth.versions(pid, { loaders: depType === 'mod' ? loadersFor('mod', instance.loader, instance.mcVersion) : loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders: depType === 'mod' ? loadersFor('mod', instance.loader, instance.mcVersion) : loaders });
       const project = await modrinth.project(version?.project_id ?? pid);
       if (!version) {
         const msg = `${project?.title ?? pid}: brak wersji dla Minecrafta ${instance.mcVersion}${loaders.length ? ` (${loaders.join('/')})` : ''}.`;
@@ -264,7 +264,7 @@ function createContent({ modrinth, fetchFn }) {
   async function checkUpdates(instance, type = 'mod') {
     const items = list(instance, type).filter((i) => i.sha1);
     if (!items.length) return [];
-    const loaders = loadersFor(type, instance.loader);
+    const loaders = loadersFor(type, instance.loader, instance.mcVersion);
     const latest = await modrinth.updates(items.map((i) => i.sha1), { loaders, gameVersions: [instance.mcVersion] });
     return items
       .filter((i) => latest[i.sha1] && latest[i.sha1].id !== i.versionId && !(latest[i.sha1].files ?? []).some((f) => f.hashes?.sha1 === i.sha1))

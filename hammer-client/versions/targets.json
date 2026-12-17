@@ -1,4 +1,5 @@
 [
+  {"minecraft": "1.8.9", "range": "1.8.9", "supports": ["1.8.9"], "legacy": "1.8.9+build.604", "java": 17, "remap": true},
   {"minecraft": "1.16.5", "range": ">=1.16.5 <1.17", "supports": ["1.16.5"], "fabricApi": "0.42.0+1.16", "fabricApiId": "fabric", "java": 17, "remap": true},
   {"minecraft": "1.17.1", "range": ">=1.17.1 <1.18", "supports": ["1.17.1"], "fabricApi": "0.46.1+1.17", "fabricApiId": "fabric", "java": 17, "remap": true},
   {"minecraft": "1.18.2", "range": ">=1.18.2 <1.19", "supports": ["1.18.2"], "fabricApi": "0.77.0+1.18.2", "java": 17, "remap": true},

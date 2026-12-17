@@ -1,0 +1,242 @@
+package pl.hammershop.client.legacy;
+
+import com.mojang.blaze3d.platform.GlStateManager;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.DiffuseLighting;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.util.Window;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Identifier;
+import org.lwjgl.opengl.GL11;
+import pl.hammershop.client.api.Gfx;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * {@link Gfx} on the fixed-function OpenGL of the Legacy Fabric games (1.8.9): the game's GL state manager, its
+ * matrix stack and its tessellator. One instance, re-aimed every frame.
+ */
+final class LegacyGfx implements Gfx {
+    private static final Map<String, Identifier> TEXTURES = new HashMap<>();
+    private MinecraftClient mc;
+    private Window window;
+    private int depth;
+    /** Clip rectangles in GUI pixels, the innermost on top (each one already cut to the one below it). */
+    private final Deque<int[]> clips = new ArrayDeque<>();
+
+    // Images that share a texture and a tint go to the GPU in one draw.
+    private boolean batching;
+    private Identifier batchTexture;
+    private int batchColor;
+
+    void begin() {
+        mc = MinecraftClient.getInstance();
+        window = new Window(mc);
+        depth = 0;
+        GlStateManager.pushMatrix();
+        GlStateManager.enableBlend();
+        GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+        GlStateManager.disableLighting();
+        GlStateManager.disableFog();
+        GlStateManager.enableAlphaTest();
+        // soft shadows and glows must not be cut where they fade out
+        GlStateManager.alphaFunc(GL11.GL_GREATER, 0f);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    /** Must be called when the frame's drawing is done: everything as the game expects it again. */
+    void end() {
+        flush();
+        while (depth > 0) pop();
+        if (!clips.isEmpty()) {
+            clips.clear();
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        }
+        GlStateManager.popMatrix();
+        GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1f);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        GlStateManager.enableTexture();
+        GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.disableBlend();
+    }
+
+    static Identifier id(String texture) {
+        return TEXTURES.computeIfAbsent(texture, t -> new Identifier("hammerclient", "textures/" + t + ".png"));
+    }
+
+    @Override
+    public int width() {
+        return window.getWidth();
+    }
+
+    @Override
+    public int height() {
+        return window.getHeight();
+    }
+
+    @Override
+    public double guiScale() {
+        return window.getScaleFactor();
+    }
+
+    private static void color(int argb) {
+        GlStateManager.color((argb >> 16 & 255) / 255f, (argb >> 8 & 255) / 255f, (argb & 255) / 255f, (argb >>> 24) / 255f);
+    }
+
+    @Override
+    public void fill(int x1, int y1, int x2, int y2, int argb) {
+        gradient(x1, y1, x2, y2, argb, argb);
+    }
+
+    @Override
+    public void gradient(int x1, int y1, int x2, int y2, int argbTop, int argbBottom) {
+        flush();
+        if (x1 > x2) {
+            int t = x1;
+            x1 = x2;
+            x2 = t;
+        }
+        if (y1 > y2) {
+            int t = y1;
+            y1 = y2;
+            y2 = t;
+        }
+        GlStateManager.disableTexture();
+        GlStateManager.enableBlend();
+        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        Tessellator t = Tessellator.getInstance();
+        BufferBuilder b = t.getBuffer();
+        b.begin(GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
+        b.vertex(x2, y1, 0).color(argbTop >> 16 & 255, argbTop >> 8 & 255, argbTop & 255, argbTop >>> 24).next();
+        b.vertex(x1, y1, 0).color(argbTop >> 16 & 255, argbTop >> 8 & 255, argbTop & 255, argbTop >>> 24).next();
+        b.vertex(x1, y2, 0).color(argbBottom >> 16 & 255, argbBottom >> 8 & 255, argbBottom & 255, argbBottom >>> 24).next();
+        b.vertex(x2, y2, 0).color(argbBottom >> 16 & 255, argbBottom >> 8 & 255, argbBottom & 255, argbBottom >>> 24).next();
+        t.draw();
+        GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.enableTexture();
+    }
+
+    private void flush() {
+        if (!batching) return;
+        batching = false;
+        mc.getTextureManager().bindTexture(batchTexture);
+        GlStateManager.enableTexture();
+        GlStateManager.enableBlend();
+        color(batchColor);
+        Tessellator.getInstance().draw();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    @Override
+    public void image(String texture, int x, int y, int w, int h, float u, float v, int uw, int vh, int texW, int texH, int argb) {
+        Identifier id = id(texture);
+        BufferBuilder b = Tessellator.getInstance().getBuffer();
+        if (!batching || argb != batchColor || !id.equals(batchTexture)) {
+            flush();
+            batchTexture = id;
+            batchColor = argb;
+            batching = true;
+            b.begin(GL11.GL_QUADS, VertexFormats.POSITION_TEXTURE);
+        }
+        double u0 = u / texW, u1 = (u + uw) / texW, v0 = v / texH, v1 = (v + vh) / texH;
+        b.vertex(x, y, 0).texture(u0, v0).next();
+        b.vertex(x, y + h, 0).texture(u0, v1).next();
+        b.vertex(x + w, y + h, 0).texture(u1, v1).next();
+        b.vertex(x + w, y, 0).texture(u1, v0).next();
+    }
+
+    @Override
+    public int mcTextWidth(String text) {
+        return mc.textRenderer.getStringWidth(text);
+    }
+
+    @Override
+    public void mcText(String text, int x, int y, int argb, boolean shadow) {
+        flush();
+        // the game draws a colour with almost no alpha as fully opaque – such text is meant to be invisible
+        if ((argb >>> 24) < 4) return;
+        GlStateManager.enableBlend();
+        mc.textRenderer.draw(text, x, y, argb, shadow);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    @Override
+    public void item(Object stack, int x, int y) {
+        if (!(stack instanceof ItemStack)) return;
+        flush();
+        GlStateManager.pushMatrix();
+        GlStateManager.enableRescaleNormal();
+        GlStateManager.enableDepthTest();
+        DiffuseLighting.enable();
+        mc.getItemRenderer().renderInGuiWithOverrides((ItemStack) stack, x, y);
+        DiffuseLighting.disable();
+        GlStateManager.disableRescaleNormal();
+        GlStateManager.disableDepthTest();
+        GlStateManager.enableBlend();
+        GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+        GlStateManager.enableAlphaTest();
+        GlStateManager.alphaFunc(GL11.GL_GREATER, 0f);
+        GlStateManager.popMatrix();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    @Override
+    public void push() {
+        flush();
+        GlStateManager.pushMatrix();
+        depth++;
+    }
+
+    @Override
+    public void pop() {
+        flush();
+        if (depth <= 0) return;
+        GlStateManager.popMatrix();
+        depth--;
+    }
+
+    @Override
+    public void translate(float x, float y) {
+        flush();
+        GlStateManager.translate(x, y, 0f);
+    }
+
+    @Override
+    public void scale(float sx, float sy) {
+        flush();
+        GlStateManager.scale(sx, sy, 1f);
+    }
+
+    @Override
+    public void clip(int x1, int y1, int x2, int y2) {
+        flush();
+        int[] r = {x1, y1, x2, y2};
+        int[] outer = clips.peek();
+        if (outer != null) r = new int[]{Math.max(r[0], outer[0]), Math.max(r[1], outer[1]), Math.min(r[2], outer[2]), Math.min(r[3], outer[3])};
+        clips.push(r);
+        scissor(r);
+    }
+
+    @Override
+    public void unclip() {
+        flush();
+        if (clips.isEmpty()) return;
+        clips.pop();
+        int[] outer = clips.peek();
+        if (outer == null) GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        else scissor(outer);
+    }
+
+    private void scissor(int[] r) {
+        int s = window.getScaleFactor();
+        int w = Math.max(0, r[2] - r[0]), h = Math.max(0, r[3] - r[1]);
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor(r[0] * s, mc.height - r[3] * s, w * s, h * s);
+    }
+}

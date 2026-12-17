@@ -25,6 +25,7 @@ const { spawn } = require('node:child_process');
 const { createServices } = require('../src/main/services');
 const { loadConfig } = require('../src/main/config');
 const { useSystemProxy } = require('../src/main/proxy');
+const { isLegacy } = require('../src/main/legacyfabric');
 
 useSystemProxy();
 
@@ -143,13 +144,15 @@ async function hammerClientCheck() {
     return;
   }
   const hc = services.instances.create({ name: 'Test Hammer Client', mcVersion: MC, loader: 'fabric', optimized: false, hammerClient: true });
+  // Before 1.14 it is Legacy Fabric: no Fabric API, and the player list has no badges – the main menu is the check.
+  const legacy = isLegacy(MC);
   await step(`${label}: ${NO_GAME ? 'instalacja w instancji' : 'start gry z menu Hammer'}`, async () => {
-    const line = await playAndWatch(hc, NO_GAME ? undefined : /\[Hammer Client\] Znaczki listy graczy: /);
-    assert(NO_GAME || /Znaczki listy graczy: OK/.test(line), `Znaczki H / H+ listy graczy nie wczytały się: ${line}`);
+    const line = await playAndWatch(hc, NO_GAME ? undefined : legacy ? /\[Hammer Client\] Menu główne Hammer otwarte/ : /\[Hammer Client\] Znaczki listy graczy: /);
+    assert(NO_GAME || legacy || /Znaczki listy graczy: OK/.test(line), `Znaczki H / H+ listy graczy nie wczytały się: ${line}`);
     const dir = services.instances.dir(hc.id);
     const mods = fs.readdirSync(path.join(dir, 'mods'));
     assert(mods.includes('hammer-client.jar'), `Brak hammer-client.jar: ${mods.join(', ')}`);
-    assert(mods.some((f) => /^fabric-api/i.test(f)), `Brak Fabric API: ${mods.join(', ')}`);
+    assert(legacy || mods.some((f) => /^fabric-api/i.test(f)), `Brak Fabric API: ${mods.join(', ')}`);
     assert(fs.existsSync(path.join(dir, 'config', 'hammerclient-launcher.json')), 'Brak pliku ustawień od launchera');
     return `${mods.join(', ')}; ${line}`;
   });

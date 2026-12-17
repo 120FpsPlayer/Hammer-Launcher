@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "package": "pl.hammershop.client.legacy.mixin",
+  "compatibilityLevel": "JAVA_${java}",
+  "client": [
+    "AttackMixin",
+    "CapeMixin",
+    "ChatMixin",
+    "FovEffectsMixin",
+    "FovMixin",
+    "HudMixin",
+    "HurtCamMixin",
+    "MinecraftMixin",
+    "OptionsMixin",
+    "PauseMixin",
+    "ScreenMixin",
+    "SoundVolumeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

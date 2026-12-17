@@ -54,5 +54,11 @@ class NewFeaturesTest {
         assertEquals(Sounds.PLAYERS, Sounds.kind("entity.player.hurt", "player"));
         assertEquals(Sounds.OTHER, Sounds.kind("block.chest.open", "block"));
         assertEquals(Sounds.OTHER, Sounds.kind(null, null));
+        // the names of Minecraft 1.8
+        assertEquals(Sounds.STEPS, Sounds.kind("step.grass", "block"));
+        assertEquals(Sounds.EXPLOSIONS, Sounds.kind("random.explode", "block"));
+        assertEquals(Sounds.RAIN, Sounds.kind("ambient.weather.rain", "weather"));
+        assertEquals(Sounds.RAIN, Sounds.kind("ambient.weather.thunder", "weather"));
+        assertEquals(Sounds.OTHER, Sounds.kind("random.click", "master"));
     }
 }

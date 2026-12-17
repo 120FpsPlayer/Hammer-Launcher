@@ -40,7 +40,7 @@ async function matchMods({ content, modrinth, updates, instance, onProgress, now
   onProgress?.({ label: `Dopasowanie modów do Minecrafta ${instance.mcVersion}`, done: 0, total: mods.length });
   const hashes = [...new Set(mods.map((m) => m.sha1).filter(Boolean))];
   // Throws without a connection: nothing has been touched yet.
-  const latest = await modrinth.updates(hashes, { loaders: loadersFor('mod', instance.loader), gameVersions: [instance.mcVersion] });
+  const latest = await modrinth.updates(hashes, { loaders: loadersFor('mod', instance.loader, instance.mcVersion), gameVersions: [instance.mcVersion] });
   const replace = [];
   const off = [];
   for (const m of mods) {

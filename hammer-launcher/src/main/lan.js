@@ -178,7 +178,7 @@ function createLan({ games, modrinth, content, emit = () => {}, instanceOf = () 
     } catch {
       return fallback;
     }
-    const mine = loadersFor('mod', instance.loader);
+    const mine = loadersFor('mod', instance.loader, instance.mcVersion);
     const others = MOD_LOADERS.filter((l) => !mine.includes(l) && all.some((v) => v.game_versions?.includes(mc) && v.loaders?.includes(l)));
     if (others.length) return `e4mc nie ma wersji dla Minecrafta ${mc} z loaderem ${name}. Dla tej wersji gry jest na: ${others.map(loaderName).join(', ')} – utwórz instancję z jednym z tych loaderów.`;
     const known = [...new Set(all.filter((v) => v.loaders?.some((l) => mine.includes(l))).flatMap((v) => v.game_versions ?? []))].filter(plainRelease).sort(compareVersions);
@@ -192,7 +192,7 @@ function createLan({ games, modrinth, content, emit = () => {}, instanceOf = () 
     if (!instance.loader || instance.loader === 'vanilla') {
       return { supported: false, reason: 'e4mc to mod, a ta instancja to czysty Minecraft (Vanilla). Zmień jej loader na Fabric w ustawieniach instancji albo utwórz nową instancję z Fabric.' };
     }
-    const loaders = loadersFor('mod', instance.loader);
+    const loaders = loadersFor('mod', instance.loader, instance.mcVersion);
     const version = pickVersion(await modrinth.versions(E4MC.id, { loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders });
     return version ? { supported: true, version } : { supported: false, reason: await why(instance) };
   }

@@ -257,7 +257,15 @@ public interface Platform {
         /** Tryb foto: the third-person camera can be moved closer / further and tilted. */
         PHOTO,
         /** Tryb foto: colour filters over the world (post effects, 1.21.6 on – like motion blur). */
-        PHOTO_FILTERS
+        PHOTO_FILTERS,
+        /** The game's scoreboard, boss bar, title and action bar can be moved in the HUD editor. */
+        VANILLA_HUD,
+        /** Reactions: icons can be drawn over players' heads in the world. */
+        REACTIONS,
+        /** The game has an attack cooldown (1.9 on) – the „Siła ciosu” HUD. */
+        ATTACK_COOLDOWN,
+        /** Each played sound's volume goes through {@code Hammer.soundVolume} (the „Głośność dźwięków” module). */
+        SOUND_VOLUMES
     }
 
     enum Vanilla {

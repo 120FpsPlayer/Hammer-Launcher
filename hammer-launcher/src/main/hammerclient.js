@@ -17,6 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sha1File } = require('./net');
 const { cleanPlusSet } = require('./plusset');
+const { isLegacy } = require('./legacyfabric');
 
 const INDEX = 'versions.json';
 const FILE = 'hammer-client.jar';
@@ -240,7 +241,8 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   fs.mkdirSync(mods, { recursive: true });
   // Fabric API first: the mod needs it, and Fabric refuses to start a game with a mod whose dependency is missing.
   // When it cannot be fetched (Modrinth offline or busy), the game starts without Hammer Client instead.
-  const hasApi = fs.readdirSync(mods).some((f) => /^fabric-api.*\.jar$/i.test(f) || /^qfapi.*\.jar$/i.test(f));
+  // (On the old games – Legacy Fabric, 1.8.9 – the mod brings what it needs itself: no Fabric API there.)
+  const hasApi = isLegacy(instance.mcVersion) || fs.readdirSync(mods).some((f) => /^fabric-api.*\.jar$/i.test(f) || /^qfapi.*\.jar$/i.test(f));
   if (!hasApi) {
     try {
       await content.install(instance, { projectId: 'fabric-api', type: 'mod' });

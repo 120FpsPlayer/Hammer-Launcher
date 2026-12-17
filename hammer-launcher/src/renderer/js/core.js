@@ -118,7 +118,7 @@
 
   const LOADERS = {
     vanilla: { name: 'Vanilla', hint: 'Czysty Minecraft, bez modów' },
-    fabric: { name: 'Fabric', hint: 'Lekki i szybki – najlepszy do optymalizacji', since: '1.14' },
+    fabric: { name: 'Fabric', hint: 'Lekki i szybki – najlepszy do optymalizacji', since: '1.3' },
     quilt: { name: 'Quilt', hint: 'Odgałęzienie Fabric, działa z większością jego modów' },
     forge: { name: 'Forge', hint: 'Klasyka – duże, starsze paczki modów' },
     neoforge: { name: 'NeoForge', hint: 'Następca Forge dla nowych wersji', since: '1.20.1' },
