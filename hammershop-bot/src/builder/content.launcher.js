@@ -37,7 +37,7 @@ function welcome(x) {
  * a day of Hammer+ per friend, or młotki for a player whose Hammer+ is forever (src/features/referrals.js).
  */
 const REFERRAL =
-  '+1 dzień Hammer+ za każdego znajomego, który z Twojego linku pobierze launcher i się w nim zaloguje – a gdy masz już Hammer+ **na zawsze**, zamiast dnia dostajesz **+10 młotków** 🔨 za każdego takiego znajomego';
+  '+1 dzień Hammer+ za każdego znajomego, który z Twojego linku pobierze launcher i się w nim zaloguje – a gdy masz już Hammer+ **na zawsze**, zamiast dnia dostajesz **+20 młotków** 🔨 za każdego takiego znajomego';
 
 function information(x, build) {
   const about = container(COLORS.brand);

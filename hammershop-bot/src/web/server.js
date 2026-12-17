@@ -118,7 +118,7 @@ let hooks = {
   featuredAdmin: { list: () => [], add: notConnected, remove: notConnected },
   // (user, nick) → { code, nick, until, days } | { hammers, nick, days } – the referral balance as a code (młotki on an
   // account with Hammer+ forever); reward(referrerId, friendId, { mc, name }) – a friend's launcher sign-in counted: +1
-  // day of Hammer+ for the referrer, 10 młotki with Hammer+ forever (src/features/referrals.js onLauncherSignIn);
+  // day of Hammer+ for the referrer, 20 młotki with Hammer+ forever (src/features/referrals.js onLauncherSignIn);
   // forever(userId) – that Discord account has Hammer+ forever on a Minecraft account (the page then speaks of młotki).
   referrals: { claim: notConnected, reward: async () => null, forever: () => false },
   contact: async () => null, // (message) → a card for the team on Discord (src/features/website.js contactCard)

@@ -82,7 +82,7 @@ test('no launcher-server Discord text names a launcher or Hammer Client version'
   for (const [where, text] of texts) assert.deepEqual(versionNumbers(text), [], `${where} names a version`);
 });
 
-test('„Zaproś znajomego” reads the same everywhere: +1 dzień Hammer+, and with Hammer+ na zawsze +10 młotków instead', () => {
+test('„Zaproś znajomego” reads the same everywhere: +1 dzień Hammer+, and with Hammer+ na zawsze +20 młotków instead', () => {
   const prompt = require('../src/features/ai/prompt');
   for (const [where, text] of [
     ['#hammer-plus', channelText('plus')],
@@ -91,7 +91,7 @@ test('„Zaproś znajomego” reads the same everywhere: +1 dzień Hammer+, and 
     ['asystent', prompt.SYSTEM_PROMPT],
   ]) {
     assert.match(text, /\+1 dzień Hammer\+/, where);
-    assert.match(text, /na zawsze[\s\S]{0,80}\+10 młotków/, where);
+    assert.match(text, /na zawsze[\s\S]{0,80}\+20 młotków/, where);
   }
 });
 

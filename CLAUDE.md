@@ -398,10 +398,10 @@ AI panel („Jarvis”) begins with nothing else.
   „Streamer” shows two buttons under it, „Discord” and „Minecraft” (`#partner-has`, both optional) – clicked, the
   usual fields show and are then needed; it always goes to 🎥 STREAMERZY. A partner made before with the old add-on still
   shows the tick when edited (to keep it or take it off – `part.legacy`); the API still takes `streamer` for them.
-  **Zaproś znajomego with Hammer+ forever** (the owner, 16 December): **+10 młotków per friend instead of +1 day**
+  **Zaproś znajomego with Hammer+ forever** (the owner, 16 December; 20 since 17 December: „20 młotków a nie 10”): **+20 młotków per friend instead of +1 day**
   (`REWARD_HAMMERS` in `src/web/referrals.js`; `foreverOf` – a forever code tied to the referrer's Discord, it wins over
   a Hammer+ with an end; `shop.prize` under `referral:<referrer>:<friend>`, once per friend; DM and log line). Days
-  claimed on the page onto an account with Hammer+ forever become 10 młotki a day (`claimHammers`) instead of the old
+  claimed on the page onto an account with Hammer+ forever become 20 młotki a day (`claimHammers`) instead of the old
   refusal. The page (`forever`, `stats.hammers`), the start page, /admin (column „Młotki 🔨”) and the launcher's card
   (Hammer+ forever on the selected account) say it. Needs „Wdróż”.
   **Discord cards follow the bot's texts by themselves** (the owner, 16 December: „zupdatuj Discorda, kanały i teksty
@@ -415,7 +415,7 @@ AI panel („Jarvis”) begins with nothing else.
   „Sklep i młotki” card, ticket forms, snippets, chat hints, regulamin §4 „Hammer+, Sklep i młotki”, the AI prompt,
   /launcher, /pomoc) describe the new Hammer+ rules (4 original capes + the first 4 of each kind, the rest of the
   Sklep 50% cheaper, 10 🔨 a day, bought in the launcher: Sklep → „Hammer+ i młotki”, monthly subscription cancelled
-  there, codes from giveaways in „Mam kod”) and the referral rule (+1 day of Hammer+, or +10 młotków instead with
+  there, codes from giveaways in „Mam kod”) and the referral rule (+1 day of Hammer+, or +20 młotków instead with
   Hammer+ forever). **No launcher or Hammer Client version number in any Discord text** – `test/discord-texts.test.js`
   fails on one (Minecraft versions and dates are allowed); the version lives only in #aktualizacje, the „🚀 Wersja”
   stat and `/launcher`. /pomoc shows /giveaway to 👑 CEO and 🔱 Co-CEO only. Run only against the fake Discord. Deploy

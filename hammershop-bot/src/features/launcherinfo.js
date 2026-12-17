@@ -56,7 +56,7 @@ function card(guild, { live = false } = {}) {
   c.addTextDisplayComponents(
     text(
       `${E('star')} **Hammer+** – 4 oryginalne peleryny i po 4 pierwsze rzeczy z każdego rodzaju od razu, wszystko inne w Sklepie 50% taniej i 10 młotków dziennie. Sam wygląd i wygoda, żadnej przewagi w grze. Kupisz go w launcherze: **Sklep → „Hammer+ i młotki”** – także jako subskrypcję co miesiąc.\n` +
-        `${E('gift')} **Zaproś znajomego** – +1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się w nim zaloguje – a gdy masz już Hammer+ **na zawsze**, zamiast dnia dostajesz **+10 młotków** za każdego. Link bierzesz na stronie launchera po zalogowaniu przez Discorda.\n` +
+        `${E('gift')} **Zaproś znajomego** – +1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się w nim zaloguje – a gdy masz już Hammer+ **na zawsze**, zamiast dnia dostajesz **+20 młotków** za każdego. Link bierzesz na stronie launchera po zalogowaniu przez Discorda.\n` +
         `-# Potrzebujesz oryginalnego Minecrafta: Java Edition (konto Microsoft). Coś nie działa? Napisz na ${channel(guild, 'tickets', 'kanale z ticketami')}.`,
     ),
   );

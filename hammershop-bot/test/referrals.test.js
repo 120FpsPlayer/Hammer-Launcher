@@ -188,7 +188,7 @@ test('downloading from the website needs a Discord sign-in – the sign-in ends 
 });
 
 test('a personal link: stable per account, remembered for 30 days, counted only at a friend\'s very first sign-in', async () => {
-  assert.deepEqual(await page(''), { signedIn: false, rewardDays: 1, rewardHammers: 10, authReady: true });
+  assert.deepEqual(await page(''), { signedIn: false, rewardDays: 1, rewardHammers: 20, authReady: true });
   sids.referrer = await signIn(REFERRER);
   const mine = await page(sids.referrer);
   assert.equal(mine.signedIn, true);
@@ -265,7 +265,7 @@ test('the friend signs in in the launcher from where they downloaded it → +1 d
   // The card: one friend who signed in, 1 day earned, nothing to claim – and the same code again.
   const card = await page(sids.referrer);
   assert.deepEqual(card.stats, { invited: 1, downloaded: 1, joined: 1, earned: 1, balance: 0, hammers: 0 });
-  assert.deepEqual([card.forever, card.rewardDays, card.rewardHammers], [false, 1, 10], 'a running Hammer+ with an end: the reward is a day');
+  assert.deepEqual([card.forever, card.rewardDays, card.rewardHammers], [false, 1, 20], 'a running Hammer+ with an end: the reward is a day');
   assert.deepEqual([card.latest.code, card.latest.nick, card.latest.until], [code, 'Steve', after * 1000]);
   assert.doesNotMatch(JSON.stringify(webStore._state()), /HP1\.|tok-alex/, 'no code and no sign-in token is stored');
 
@@ -314,7 +314,7 @@ test('another address: the launcher gets a ticket, the friend confirms on the pa
   const notYet = await confirm(sids.friend3, { ticket });
   assert.deepEqual([notYet.status, /Najpierw pobierz Hammer Launchera/.test(notYet.body.error)], [409, true]);
   const counted = await confirm(sids.friend2, { ticket });
-  assert.deepEqual([counted.status, counted.body], [200, { ok: true, nick: 'Jeb', rewardDays: 1, rewardHammers: 10 }]);
+  assert.deepEqual([counted.status, counted.body], [200, { ok: true, nick: 'Jeb', rewardDays: 1, rewardHammers: 20 }]);
   await until(() => (webStore.referralOf(SECOND.id)?.balance ?? 0) === 1);
   const twice = await confirm(sids.friend2, { ticket });
   assert.deepEqual([twice.status, /już się liczy/.test(twice.body.error)], [409, true]);
@@ -360,7 +360,7 @@ test('another address: the launcher gets a ticket, the friend confirms on the pa
   assert.equal(referralsBot.accountOf(guild.id, SECOND.id).mc, MC.Alex);
 });
 
-test('Hammer+ forever: +10 młotki on that account for each friend instead of a day – once per friend; claimed days become młotki', async () => {
+test('Hammer+ forever: +20 młotki on that account for each friend instead of a day – once per friend; claimed days become młotki', async () => {
   const shop = require('../src/web/shop');
   const now = Date.now();
   // Forever on Dinnerbone, and a newer Hammer+ with an end on Jeb – forever wins: a day would add nothing to it.
@@ -373,45 +373,45 @@ test('Hammer+ forever: +10 młotki on that account for each friend instead of a 
   const dmsBefore = dmsTo(FOREVER.id).length;
 
   assert.equal(await referralsBot.onLauncherSignIn(FOREVER.id, '200000000000000097', { mc: MC.Notch, name: 'Notch' }), 'hammers');
-  assert.equal(shop.balanceOf(MC.Dinnerbone), wallet + 10, '+10 młotki on the forever account');
+  assert.equal(shop.balanceOf(MC.Dinnerbone), wallet + 20, '+20 młotki on the forever account');
   assert.equal(hammerplus.runningUntil(guild.id, MC.Jeb), jebUntil, 'no day on the other account');
   assert.equal(hammerplus.runningUntil(guild.id, MC.Dinnerbone), 0, 'still forever');
-  assert.deepEqual(webStore.referralStats(FOREVER.id), { invited: 0, downloaded: 0, joined: 0, earned: 0, balance: 0, hammers: 10 });
+  assert.deepEqual(webStore.referralStats(FOREVER.id), { invited: 0, downloaded: 0, joined: 0, earned: 0, balance: 0, hammers: 20 });
   await until(() => dmsTo(FOREVER.id).length > dmsBefore);
   const dm = dmsTo(FOREVER.id).slice(dmsBefore).join('\n');
-  assert.match(dm, /Twój znajomy zalogował się w Hammer Launcherze – dostajesz \+10 młotków/);
-  assert.match(dm, /Konto Minecraft:\*\* `Dinnerbone` · \*\*Masz teraz:\*\* 10 /);
+  assert.match(dm, /Twój znajomy zalogował się w Hammer Launcherze – dostajesz \+20 młotków/);
+  assert.match(dm, /Konto Minecraft:\*\* `Dinnerbone` · \*\*Masz teraz:\*\* 20 /);
   assert.doesNotMatch(dm, /HP1\./, 'no code – nothing changed on the Hammer+');
 
-  // Once per friend – asked again, nothing more, no second DM; a second friend: another 10.
+  // Once per friend – asked again, nothing more, no second DM; a second friend: another 20.
   assert.equal(await referralsBot.onLauncherSignIn(FOREVER.id, '200000000000000097', { mc: MC.Notch, name: 'Notch' }), 'hammers');
-  assert.equal(shop.balanceOf(MC.Dinnerbone), wallet + 10);
+  assert.equal(shop.balanceOf(MC.Dinnerbone), wallet + 20);
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(dmsTo(FOREVER.id).length, dmsBefore + 1);
   assert.equal(await referralsBot.onLauncherSignIn(FOREVER.id, '200000000000000096', { mc: MC.Grumm, name: 'Grumm' }), 'hammers');
-  assert.equal(shop.balanceOf(MC.Dinnerbone), wallet + 20);
+  assert.equal(shop.balanceOf(MC.Dinnerbone), wallet + 40);
   // Its own forever account earns nothing.
   assert.equal(await referralsBot.onLauncherSignIn(FOREVER.id, '200000000000000095', { mc: MC.Dinnerbone, name: 'Dinnerbone' }), 'own');
 
   // The page knows: the card speaks of młotki.
   sids.forever = await signIn(FOREVER);
   let card = await page(sids.forever);
-  assert.deepEqual([card.forever, card.rewardHammers, card.stats.hammers, card.stats.earned], [true, 10, 20, 0]);
+  assert.deepEqual([card.forever, card.rewardHammers, card.stats.hammers, card.stats.earned], [true, 20, 40, 0]);
   assert.equal((await page(sids.second)).forever, false);
 
-  // Days waiting as a balance, claimed onto an account with Hammer+ forever: młotki instead, 10 a day.
+  // Days waiting as a balance, claimed onto an account with Hammer+ forever: młotki instead, 20 a day.
   webStore.addReferralDays(FOREVER.id, 2, { earned: false, balance: true });
   const claimed = await call('POST', '/api/shop/referrals/claim', { sid: sids.forever, body: { nick: 'dinnerbone' } });
   assert.equal(claimed.status, 200, JSON.stringify(claimed.body));
-  assert.deepEqual([claimed.body.hammers, claimed.body.balance, claimed.body.nick, claimed.body.days, claimed.body.until, claimed.body.code], [20, wallet + 40, 'Dinnerbone', 2, 0, undefined]);
-  assert.deepEqual([claimed.body.stats.balance, claimed.body.stats.hammers], [0, 40]);
-  assert.equal(shop.balanceOf(MC.Dinnerbone), wallet + 40);
+  assert.deepEqual([claimed.body.hammers, claimed.body.balance, claimed.body.nick, claimed.body.days, claimed.body.until, claimed.body.code], [40, wallet + 80, 'Dinnerbone', 2, 0, undefined]);
+  assert.deepEqual([claimed.body.stats.balance, claimed.body.stats.hammers], [0, 80]);
+  assert.equal(shop.balanceOf(MC.Dinnerbone), wallet + 80);
   assert.equal(hammerplus.runningUntil(guild.id, MC.Dinnerbone), 0);
-  await until(() => /Odebrano 2 dni jako 20 młotków/.test(dmsTo(FOREVER.id).at(-1)));
+  await until(() => /Odebrano 2 dni jako 40 młotków/.test(dmsTo(FOREVER.id).at(-1)));
   const again = await call('POST', '/api/shop/referrals/claim', { sid: sids.forever, body: { nick: 'Dinnerbone' } });
   assert.equal(again.status, 409);
   card = await page(sids.forever);
-  assert.deepEqual([card.stats.balance, card.stats.hammers], [0, 40]);
+  assert.deepEqual([card.stats.balance, card.stats.hammers], [0, 80]);
 });
 
 test('the admin panel: the programme\'s totals and the accounts that brought the most people', async () => {
@@ -419,7 +419,7 @@ test('the admin panel: the programme\'s totals and the accounts that brought the
   assert.equal(overview.status, 200);
   assert.deepEqual([overview.body.invited, overview.body.downloaded, overview.body.joined, overview.body.bought, overview.body.earned, overview.body.balance], [3, 3, 2, 1, 2, 0]);
   assert.deepEqual(overview.body.top.map((t) => [t.name, t.invited, t.joined, t.earned]), [['Bezplusa', 2, 1, 1], ['Polecajacy', 1, 1, 1]]);
-  assert.equal(overview.body.hammers, 40, 'młotki given instead of days (Hammer+ forever)');
+  assert.equal(overview.body.hammers, 80, 'młotki given instead of days (Hammer+ forever)');
   assert.equal((await call('GET', '/api/admin/referrals', { sid: sids.friend })).status, 403);
   // Everything survives a restart (data/web.json) – also a download still waiting for its launcher sign-in.
   webStore.flush();
@@ -556,8 +556,8 @@ test('the real page: signed out it asks for Discord to download; signed in it do
       await tab.goto(`${base}/api/shop/auth/start?next=polecaj`);
       await tab.locator('#ref-in').waitFor();
       await tab.locator('#ref-forever').waitFor();
-      assert.match(await tab.locator('#ref-forever').textContent(), /Masz Hammer\+ na zawsze – za każdego znajomego dostajesz \+10 młotków/);
-      assert.equal(await tab.locator('#ref-earned').textContent(), '40');
+      assert.match(await tab.locator('#ref-forever').textContent(), /Masz Hammer\+ na zawsze – za każdego znajomego dostajesz \+20 młotków/);
+      assert.equal(await tab.locator('#ref-earned').textContent(), '80');
       assert.equal(await tab.locator('#ref-earned-l').textContent(), 'młotków zdobytych 🔨');
       assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
       if (shots) {

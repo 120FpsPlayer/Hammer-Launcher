@@ -3,7 +3,7 @@
 /**
  * „Zaproś znajomego” – the bot's side of the referral programme (the website's side is src/web/referrals.js):
  * a friend who downloads Hammer Launcher from your link and signs in in it → you get 1 day of Hammer+ for free, for
- * every such friend – or 10 młotki when you already have Hammer+ forever (a day would add nothing to it).
+ * every such friend – or 20 młotki when you already have Hammer+ forever (a day would add nothing to it).
  *
  * Extra time on a Minecraft account reaches the launcher the way a second purchase does (src/features/website.js
  * deliverPlus): the launcher checks codes offline and each code is signed with its end date, so a NEW code is issued for
@@ -13,9 +13,9 @@
  *
  *   - you have Hammer+ running on an account tied to your Discord (a purchase on the website, or /hammerplus grant with
  *     "user"): the day goes onto that account right away – new code by DM, the 💎 Hammer+ role kept in sync
- *   - you have Hammer+ forever on an account tied to your Discord: 10 młotki go onto that account instead (the wallet of
+ *   - you have Hammer+ forever on an account tied to your Discord: 20 młotki go onto that account instead (the wallet of
  *     src/web/shop.js, once per friend – shop.prize under referral:<you>:<friend>), with a DM; it wins over a running
- *     Hammer+ with an end on another account, as the owner asked („jak masz Hammer+ na zawsze – +10 młotków”)
+ *     Hammer+ with an end on another account, as the owner asked („jak masz Hammer+ na zawsze – +10 młotków”, raised to 20 on 17 December: „20 młotków a nie 10”)
  *   - you don't: the days wait as a balance; you claim them on the website by typing your Minecraft nick (checked at
  *     Mojang, like a purchase) – the code shows on the page and comes by DM; an account with Hammer+ forever named there
  *     gets młotki for the days instead (10 a day)
@@ -161,7 +161,7 @@ async function onPurchase(order, now = Date.now()) {
 
 /**
  * A friend who came through referrerId's link signed in in Hammer Launcher (src/web/referrals.js counted it; account:
- * { mc, name } – their Minecraft account) → +1 day of Hammer+ for referrerId (10 młotki with Hammer+ forever). →
+ * { mc, name } – their Minecraft account) → +1 day of Hammer+ for referrerId (20 młotki with Hammer+ forever). →
  * 'granted' | 'balance' | 'hammers' | 'own' (it was one of the referrer's own Minecraft accounts – nothing given) |
  * null. Never throws.
  */

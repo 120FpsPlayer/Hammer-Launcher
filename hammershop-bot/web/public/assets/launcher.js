@@ -809,7 +809,7 @@
       });
       $('ref-forever').hidden = !r.forever;
       $('ref-claim').hidden = !(st.balance > 0 && (r.claimReady || r.forever));
-      $('ref-balance').textContent = 'Masz ' + st.balance + ' ' + dayWord(st.balance) + ' Hammer+ do odebrania! Wpisz swój nick z Minecrafta – kod zadziała na tym koncie. Konto z Hammer+ na zawsze dostanie za nie młotki (' + (r.rewardHammers || 10) + ' za dzień).';
+      $('ref-balance').textContent = 'Masz ' + st.balance + ' ' + dayWord(st.balance) + ' Hammer+ do odebrania! Wpisz swój nick z Minecrafta – kod zadziała na tym koncie. Konto z Hammer+ na zawsze dostanie za nie młotki (' + (r.rewardHammers || 20) + ' za dzień).';
       var box = $('ref-result');
       if (fresh) return;
       box.textContent = '';

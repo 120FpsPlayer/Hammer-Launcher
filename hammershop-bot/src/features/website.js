@@ -904,7 +904,7 @@ const panelPlus = {
  * contact address hears about it, like about a purchase (never the code itself).
  */
 const panelReferrals = {
-  /** A referred friend signed in in Hammer Launcher: +1 day of Hammer+ for whoever referred them (10 młotki with Hammer+ forever). */
+  /** A referred friend signed in in Hammer Launcher: +1 day of Hammer+ for whoever referred them (20 młotki with Hammer+ forever). */
   reward: (referrerId, friendId, account) => require('./referrals').onLauncherSignIn(referrerId, friendId, account),
   /** This Discord account has Hammer+ forever – the page speaks of młotki. */
   forever: (userId) => require('./referrals').hasForever(userId),

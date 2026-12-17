@@ -3,7 +3,7 @@
 /**
  * „Zaproś znajomego” on the website – the referral programme, for everybody: a friend downloads Hammer Launcher from
  * your link and signs in in it (with their Minecraft account) → you get 1 day of Hammer+ for free, for every such
- * friend – or, when you already have Hammer+ forever, 10 młotki on that account (src/features/referrals.js gives it).
+ * friend – or, when you already have Hammer+ forever, 20 młotki on that account (src/features/referrals.js gives it).
  *
  *   GET  /r/<code>                    a personal link: remembers who invited (cookie hs_ref, 30 days) → the start page
  *   GET  /api/shop/referrals          { signedIn, rewardDays, rewardHammers, forever, link, stats { invited, downloaded,
@@ -41,7 +41,7 @@ const plusLib = require('../lib/plus');
 const COOKIE = 'hs_ref';
 const COOKIE_DAYS = 30;
 const REWARD_DAYS = 1;
-const REWARD_HAMMERS = 10; // instead of the day, for a referrer who has Hammer+ forever (a day adds nothing to it)
+const REWARD_HAMMERS = 20; // instead of the day, for a referrer who has Hammer+ forever (a day adds nothing to it)
 const MIN_ACCOUNT_DAYS = 30; // a fresh alt account can't be used to farm the reward
 const WINDOW_DAYS = 7; // a download waits this long for the launcher sign-in; a ticket works this long
 const DAY_MS = 86_400_000;

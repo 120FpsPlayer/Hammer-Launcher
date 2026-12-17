@@ -96,7 +96,7 @@ Hammer+
 - Kody (Hammer+ albo nagroda z giveawayu czy konkursu): w launcherze „Mam kod” (Hammer+ → „Mam kod” → wklej kod → Aktywuj). Kod działa tylko na koncie Minecraft, dla którego go wystawiono – to konto musi być wybrane w launcherze. Ranga 💎 przychodzi sama.
 - Peleryny, dodatki, zwierzaki i emotki Hammer+ rysuje Hammer Client – widzi je autor i gracze, którzy też grają na Hammer Client. W zwykłym Minecrafcie ich nie widać.
 - Kod nie działa: sprawdź wybrane konto i czy wklejony jest cały kod; jeśli dalej nie działa – zespół.
-- Zaproś znajomego: +1 dzień Hammer+ za każdego znajomego, który z Twojego linku pobierze launcher i zaloguje się w nim swoim kontem Minecraft – dni się sumują (10 znajomych = 10 dni). Kto ma już Hammer+ na zawsze, zamiast dnia dostaje +10 młotków za każdego takiego znajomego. Link jest na stronie launchera (Zaproś znajomego) po zalogowaniu przez Discorda. Liczą się nowe osoby z kontem Discord starszym niż 30 dni; każdy znajomy i każde konto Minecraft liczy się raz; siebie nie da się polecić. Kupno Hammer+ przez znajomego nie daje nagrody. Masz Hammer+ na koncie powiązanym z Discordem – dzień dolicza się sam i przychodzi nowy kod w DM; nie masz – dni czekają na stronie, odbierasz je, wpisując nick z Minecrafta. Jeśli logowanie znajomego się nie policzyło (inna sieć niż przy pobieraniu), znajomy klika w launcherze Hammer+ → Zaproś znajomego → „Potwierdź”.
+- Zaproś znajomego: +1 dzień Hammer+ za każdego znajomego, który z Twojego linku pobierze launcher i zaloguje się w nim swoim kontem Minecraft – dni się sumują (10 znajomych = 10 dni). Kto ma już Hammer+ na zawsze, zamiast dnia dostaje +20 młotków za każdego takiego znajomego. Link jest na stronie launchera (Zaproś znajomego) po zalogowaniu przez Discorda. Liczą się nowe osoby z kontem Discord starszym niż 30 dni; każdy znajomy i każde konto Minecraft liczy się raz; siebie nie da się polecić. Kupno Hammer+ przez znajomego nie daje nagrody. Masz Hammer+ na koncie powiązanym z Discordem – dzień dolicza się sam i przychodzi nowy kod w DM; nie masz – dni czekają na stronie, odbierasz je, wpisując nick z Minecrafta. Jeśli logowanie znajomego się nie policzyło (inna sieć niż przy pobieraniu), znajomy klika w launcherze Hammer+ → Zaproś znajomego → „Potwierdź”.
 
 Giveawaye i serwer
 - Giveaway: kliknij Dołącz na kanale z giveawayami. Zwycięzców bot losuje sam, gdy skończy się czas. Nagrodę odbiera się w ciągu 48 godzin ticketem „Odbierz nagrodę”.
@@ -142,7 +142,7 @@ const FREE_FACTS = `Wiedza (menu: Graj, Instancje, Mody, Serwery, Światy, Optym
 - Linków, logów i obrazków nie otworzysz – zespół je obejrzy.
 - Hammer+: wygląd bez przewagi (4 peleryny i po 4 rzeczy z każdego rodzaju, reszta Sklepu 50% taniej, 10 młotków dziennie). Kupno: launcher → Sklep → „Hammer+ i młotki” (też subskrypcja – anulujesz w launcherze). Kod: „Mam kod”; działa tylko na koncie Minecraft, dla którego go wystawiono.
 - Młotki 🔨: waluta Sklepu; kupione rzeczy są na zawsze.
-- Zaproś znajomego: +1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się zaloguje – z Hammer+ na zawsze zamiast dnia +10 młotków.
+- Zaproś znajomego: +1 dzień Hammer+ za każdego, kto z Twojego linku pobierze launcher i się zaloguje – z Hammer+ na zawsze zamiast dnia +20 młotków.
 - Hammer Client: nasz mod w grze (Fabric/Quilt, 1.21+), moduły pod prawym Shiftem, zoom pod C; bez cheatów.`;
 
 /** The free prompt for a ticket type. */
