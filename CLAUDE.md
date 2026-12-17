@@ -437,6 +437,32 @@ AI panel („Jarvis”) begins with nothing else.
   ~1.5 MB each) in `assets/banners-launcher/offers-{day,new,sale}.gif`, made by `node tools/render-offer-banners.js`
   (Playwright frames + ffmpeg) – Discord embeds move only through a GIF. `test/offers-channel.test.js`. Only the fake
   Discord was used – the GIF in the card was never seen live. Needs „Wdróż”.
+  **Polecane serwery take turns at the top** (the owner, 17 December: „żeby każdy się bumpował … i był na górze co
+  jakiś czas”): `src/features/featured.js` `bump` / `launcherList` – 2-hour turns on even UTC hours (`BUMP_HOURS`,
+  `BUMP_EVERY` „co 2 godziny”, kept equal to the launcher's text by `launcher-contracts.test.js`), the queue in the
+  order the servers were added, a pointer `featuredBump { id, addedAt, slot }` in the guild's db moves one server on
+  per passed turn; a new server joins the end, a removed top passes the turn at once, fewer than two → no turn.
+  `GET /api/launcher/featured` sends the list already turned (1.0.9 gets the new order too) with `bumped`,
+  `bumpedAt`, `nextBumpAt` and a cache that ends at the turn; /admin → Polecane serwery shows „teraz na górze: X (do
+  HH:MM)”, `/featured list` a head line, Hammer AI `polecane_serwery` → `na_gorze` / `kolejnosc` (the order cannot be
+  set by hand). Launcher (`src/main/featured.js` `cleanAnswer`; the cache ends 5–30 s after the turn): the top tile
+  wears a gold „⬆ Podbity” pill on Serwery → „Polecane serwery” (with „co 2 godziny inny · Następna zmiana o HH:MM”)
+  and on Graj's strip; an old bot → the bot's order, no mark. `test/featured-bump.test.js`. Needs „Wdróż”.
+  **A living Sklep** (the same day: „tak samo w launcherze, żeby to ładnie wyglądało”): Okazja dnia with a gold
+  aurora, embers, a sheen on the price, a pulsing percent and a bar of the Polish day left; the offers banner tinted by
+  the offer's colours with embers and a light running round its edge (the dots unchanged); featured offers, the
+  forever plan and the best pack in „Hammer+ i młotki” with running lights, embers and floating coins (`HS.shopUi.fx`,
+  `styles.css`). Only transform / opacity / background-position move; everything stands still under `:root.fx-hold`
+  (window hidden, 20 s in the background, a game starting or running) and with the system's reduced motion.
+  **Admin lists a page at a time, searched by nick** (the same day: „inaczej ta strona będzie się ciągnąć przez lata
+  … żeby można wyszukać po nicku”): `src/web/paging.js` (`?q=&page=&limit=` → `{ items, total, page, pages, limit,
+  q }`, search ignores Polish accents); routes `plus/grants`, `shop/wallets`, `shop/moves`, `codes/gifts`,
+  `codes/gifts/<id>/uses`, `codes/items/<id>/owners`, `community/summary|gallery|ranking`; `orders`, `referrals`,
+  `giveaways`, `offers/subscriptions` and `activity` page only when a paging parameter is sent (the old answers stay
+  for Hammer AI). One pager in `admin.js` / `admin.css` („← Nowsze” / „Starsze →”, „Strona X z Y · N wpisów”, a
+  search field) on every list that grows – Ostatnio wystawione, zamówienia, portfele and ruchy młotków, kody-prezenty
+  and their uses, owners of an item, giveawaye, polecenia, Dziennik zmian, galeria, ranking. `test/admin-lists.test.js`.
+  Needs „Wdróż”.
   **Giveaways: any prize, only 👑 CEO and 🔱 Co-CEO** (the owner, 16 December: „dodaj do tego panelu giveaway
   wszystkie opcje wgranych, np. Hammer+ i daj ilu osób może wygrać”, then „giveaway może tylko zrobić CEO, CO-CEO”):
   a giveaway gives any set of prizes the bot hands out itself – młotki, Hammer+ (days, a plan, forever), any thing of
