@@ -190,9 +190,11 @@ AI panel („Jarvis”) begins with nothing else.
     Sklep w launcherze”. Needs „Wdróż”.
   - **Creator codes pay the creator młotki; codes work on packs** (the owner, 15 December: „jak ktoś kupi od niego to
     ten dostaje walutę młotka … to wszystko ustawia się przy robieniu kodu: ile i co można kupić”). Set with the code
-    (/admin → „Kody”, or Hammer AI `kod_rabatowy`): **on what it works** – Hammer+ on the website (which plans) and / or
-    packs of młotki in the launcher (which packs; a code made before this is Hammer+ only) – and **the creator's
-    reward**: a fixed number of młotki per paid purchase or a percent of the paid amount (1 zł = 100 🔨), never more
+    (/admin → „Kody”, or Hammer AI `kod_rabatowy`): **on what it works** – for a promo code: Hammer+ on the website
+    (which plans) and / or packs of młotki in the launcher (which packs; a promo code made before this is Hammer+ only);
+    **a creator code always works on everything** (the owner, 18 December: „kod twórcy działa na wszystko
+    automatycznie”) – every plan, every pack, every offer, set by `codes.js` `everywhere()` on save and on load, no
+    choice in the form or the AI card – and **the creator's reward**: a fixed number of młotki per paid purchase or a percent of the paid amount (1 zł = 100 🔨), never more
     than one młotek per grosz paid (so buying „from oneself” through a friend gains nothing). The reward goes to the
     creator's **Minecraft account** – the nick typed in the form is checked at Mojang (`creator.mc` / `creator.nick`;
     no nick → no reward can be set) – once per order (`uses[].reward`, wallet line `why: 'creator'`), with the DM
@@ -224,9 +226,12 @@ AI panel („Jarvis”) begins with nothing else.
     „Sklep” (`supportPercent`, `supportDays`); the code list shows „💛 Wspieraj twórcę: N zakupów · M młotków ·
     wspiera teraz K”. Bot: `shop.js` `support` / `stopSupport` / `supportJson` / `supportReward` / `supportersOf`,
     `codes.supported`, `POST /api/launcher/shop/support { code } | { stop: true }`, the creator's DM card names it,
-    Hammer AI's `sklep` → `wspieraj_tworce`, regulamin §7, the Discord Sklep card. Creator codes on Hammer+ and packs
-    work as before (their own discount and reward); with a support running, „Hammer+ i młotki” → „Masz kod?” fills
-    the same code in by itself when it works there („Wpisany sam”). Launcher: `hammers.support` / `stopSupport`
+    Hammer AI's `sklep` → `wspieraj_tworce`, regulamin §7, the Discord Sklep card. The same creator code is two things:
+    in „Wspieraj twórcę” it gives the buyer **no discount** (only the creator's 10 %), in „Hammer+ i młotki” → „Masz
+    kod?” and on the website it gives the discount set in /admin (main percent + own percent per product) and the
+    creator's reward. With a support running, „Masz kod?” fills that code in by itself („Wpisany sam”); a creator code
+    typed in „Masz kod?” while the account supports nobody starts „Wspieraj twórcę” too (`shopplus.js` `backCreator`,
+    a toast „Wspierasz też …”; a running support of another creator is never swapped). Launcher: `hammers.support` / `stopSupport`
     (`cleanSupport`), `views/shop.js` `supportDialog` / `supportButton`, `shopplus.js` `codeCard`. Ran only against
     the bot's tests and the launcher's preview backend. Needs „Wdróż” together with 2.0.1.
   - **The młotek has its own icon** (the owner, 15 December: „chcę naszą emotkę młotka, a nie tą z Google”): the
@@ -525,6 +530,11 @@ AI panel („Jarvis”) begins with nothing else.
   **Replies to ticket ratings**: „💬 Odpowiedz” under each rating in the ticket log (team of that ticket type or
   admin) → a window → the author gets the answer by DM with their stars and comment; the card shows the latest
   answer and „✅ doszła na priv” / „⚠️ nie doszła” (`tickets.replyToRating`, kept in `rating.replies`).
+  **Ticket „Inne” 💬** (the owner, 18 December: „Inne jak masz coś innego do powiedzenia lub propozycje”): the last
+  ticket type `other` in `config.launcher.json` (channel prefix `inne`, questions „Temat” + „Co chcesz nam
+  powiedzieć?”, the general team); Hammer AI answers a question it can, thanks for an idea, asks for details and calls
+  the team – never promises that or when something will be added (`ai/prompt.js`); the contact card points to it. The
+  ticket panel redraws itself within minutes after „Wdróż”.
   **The 🎥 STREAMERZY category** (the owner, 15 December: „dodaj kategorię streamerów … własny kanał tam i tak jak
   partnerstwo … ich dc, serwer mc i że streamer”): a fourth kind in /admin → „Partnerstwa”, **„Streamer”**
   (`partners.js` `KINDS`, `isStreamer`). A streamer gets a read-only channel `🎥┃nick` in the category `catStreamers`

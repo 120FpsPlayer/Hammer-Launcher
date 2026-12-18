@@ -409,6 +409,24 @@
   }
 
   /* ── „Hammer+ i młotki” ── */
+  /*
+   * A creator code works on everything: typed here it lowers Hammer+, the offers and the packs – and, while the account
+   * supports nobody, it also starts „Wspieraj twórcę” in the Sklep (prices stay, the creator gets a part in młotki). A
+   * creator someone already supports is never swapped behind their back. Quietly – a code the website takes for no
+   * support (no Minecraft account for the młotki, one's own) only lowers prices here.
+   */
+  function backCreator(st, given) {
+    if (!given?.creator || !st?.supportPercent || HS.shopUi.supportOf?.(st)) return;
+    api.hammers
+      .support(given.code)
+      .then((res) => {
+        if (!res?.support?.creator) return;
+        const days = current()?.supportDays || st.supportDays || 14;
+        HS.toast('ok', `Wspierasz też ${res.support.creator} w Sklepie przez ${fmt.count(days, 'dzień', 'dni', 'dni')} – ceny kosmetyków się nie zmieniają, a twórca dostaje ${st.supportPercent}% w młotkach.`, 6000);
+      })
+      .catch(() => {});
+  }
+
   /** „Masz kod?” – one field: a promo / creator code, a Hammer+ code (HP1.…) or a code for an item. */
   function codeCard(draw) {
     const st = current();
@@ -491,6 +509,7 @@
             promo = { ...res.promo, account: st.account.id };
             HS.sound?.play?.('success');
             draw();
+            backCreator(st, res.promo);
             return;
           }
           // a code for an item (codeitems.js) – its own answer
@@ -513,7 +532,7 @@
       h(
         'div.shop-code',
         h('span.shop-code-ico', icon('tag')),
-        h('div.grow', h('b', 'Masz kod?'), h('small', 'Kod twórcy albo promocyjny obniży ceny w tej zakładce. Kod na przedmiot albo kod Hammer+ (HP1.…) też wpiszesz tutaj.'), form, said, got),
+        h('div.grow', h('b', 'Masz kod?'), h('small', 'Kod twórcy albo promocyjny obniży ceny w tej zakładce – kod twórcy wspiera go też w Sklepie z kosmetykami. Kod na przedmiot albo kod Hammer+ (HP1.…) też wpiszesz tutaj.'), form, said, got),
       ),
     );
   }

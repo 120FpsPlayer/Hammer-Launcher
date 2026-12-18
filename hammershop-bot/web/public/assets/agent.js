@@ -582,10 +582,26 @@
         el('div', { class: 'pf-grid' }, [field('Nick twórcy w Minecrafcie', creatorNick), field('Młotki dla twórcy', rewardType), field('Ile za zakup (🔨 albo %)', rewardValue)]),
       ]);
       const OWN_HINT = 'Pole „%” = własny rabat tylko dla tego produktu. Puste = rabat z góry.';
-      const plansRow = plans.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które plany (nic = każdy)' })].concat(plans.map((p) => p.row), [el('span', { class: 'hint', text: OWN_HINT })])) : null;
-      const packsRow = packs.length ? el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na które paczki (nic = każda)' })].concat(packs.map((p) => p.row), [el('span', { class: 'hint', text: OWN_HINT })])) : null;
+      const plansLabel = el('span', { class: 'pf-label' });
+      const packsLabel = el('span', { class: 'pf-label' });
+      const plansRow = plans.length ? el('div', { class: 'pf' }, [plansLabel].concat(plans.map((p) => p.row), [el('span', { class: 'hint', text: OWN_HINT })])) : null;
+      const packsRow = packs.length ? el('div', { class: 'pf' }, [packsLabel].concat(packs.map((p) => p.row), [el('span', { class: 'hint', text: OWN_HINT })])) : null;
+      // A creator code always works on everything (codes.js): the three kinds are ticked and fixed, no product is picked
+      // – only the „%” fields stay.
+      const scopeRow = el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na co działa kod' }), onPlus.row, onHammers.row, onOffers.row]);
+      const allNote = el('p', { class: 'pf-all', text: '🎬 Kod twórcy działa na wszystko: każdy plan Hammer+, każdą paczkę młotków i każdą ofertę. W Sklepie z kosmetykami widzowie wpisują go w „Wspieraj twórcę” – bez rabatu, a twórca dostaje procent z ich zakupów w młotkach.' });
       const sync = () => {
-        creatorRow.hidden = kind.value !== 'creator';
+        const all = kind.value === 'creator';
+        creatorRow.hidden = !all;
+        scopeRow.hidden = all;
+        allNote.hidden = !all;
+        if (all) {
+          [onPlus, onHammers, onOffers].forEach((c) => { c.box.checked = true; });
+          plans.concat(packs).forEach((p) => { p.box.checked = false; });
+        }
+        [plansRow, packsRow].forEach((row) => { if (row) row.classList.toggle('all', all); });
+        plansLabel.textContent = all ? 'Plany Hammer+ – własny „%” (puste = rabat z góry)' : 'Na które plany (nic = każdy)';
+        packsLabel.textContent = all ? 'Paczki młotków – własny „%” (puste = rabat z góry)' : 'Na które paczki (nic = każda)';
         rewardValue.disabled = rewardType.value === 'none';
         if (plansRow) plansRow.hidden = !onPlus.box.checked;
         if (packsRow) packsRow.hidden = !onHammers.box.checked;
@@ -606,14 +622,18 @@
       const ownMap = (list, on) => ownOf(list, on).reduce((out, p) => { out[p.id] = Number(p.pct.value.trim().replace(',', '.')); return out; }, {});
       const ownSaid = () => ownOf(plans, onPlus.box.checked).concat(ownOf(packs, onHammers.box.checked)).map((p) => p.name + ' −' + p.pct.value.trim() + '%');
       const label = () => '−' + value.value + '%';
-      const things = () => [onPlus.box.checked ? 'Hammer+' : '', onHammers.box.checked ? 'młotki' : '', onOffers.box.checked ? 'oferty' : ''].filter(Boolean).join(' i ') || '…';
+      const things = () => {
+        const all = [onPlus.box.checked ? 'Hammer+' : '', onHammers.box.checked ? 'młotki' : '', onOffers.box.checked ? 'oferty' : ''].filter(Boolean);
+        return all.length > 1 ? all.slice(0, -1).join(', ') + ' i ' + all[all.length - 1] : all[0] || '…';
+      };
       const earns = () => (kind.value === 'creator' && rewardType.value !== 'none' && Number(rewardValue.value) >= 1 ? ' Twórca dostaje ' + (rewardType.value === 'percent' ? rewardValue.value + '% zapłaconej kwoty w młotkach' : rewardValue.value + ' 🔨 za każdy zakup') + '.' : '');
       return {
         body: [
           el('div', { class: 'pf-grid' }, [field('Kod', code), field('Rodzaj', kind), field('Rabat w % (1–90)', value)]),
           creatorRow,
           el('div', { class: 'pf-grid' }, [field('Limit użyć', max), field('Ile dni działa', days)]),
-          el('div', { class: 'pf' }, [el('span', { class: 'pf-label', text: 'Na co działa kod' }), onPlus.row, onHammers.row, onOffers.row]),
+          scopeRow,
+          allNote,
           plansRow,
           packsRow,
           once.row,

@@ -1439,7 +1439,10 @@
     function promoKind() { return checked('promo-kind') || 'promo'; }
     function promoBlocks() {
       var creator = promoKind() === 'creator';
+      var was = $('promo-scope').classList.contains('all');
       $('promo-creator').hidden = !creator;
+      // back from a creator code (which had everything ticked) to a promo code: its usual start, Hammer+ only
+      if (was && !creator && !k.promoEditing) { $('promo-on-hammers').checked = false; $('promo-on-offers').checked = false; }
       promoScope();
     }
     var PERCENT_HINT = 'Procent zniżki od ceny planu albo paczki – od 1 do 90. Każdy produkt może mieć własny – pola „%” niżej.';
@@ -1513,8 +1516,25 @@
         });
       });
     }
-    /** „Na co działa kod”: the plans and the packs show under the thing that is ticked; then the example is counted again. */
+    /**
+     * „Na co działa kod”: the plans and the packs show under the thing that is ticked; then the example is counted again.
+     * A creator code always works on everything (codes.js): all three are ticked and fixed, no product is picked – only
+     * the „%” fields stay, for a product's own percent.
+     */
     function promoScope() {
+      var all = promoKind() === 'creator';
+      var can = !k.data || k.data.canPromo;
+      $('promo-scope').classList.toggle('all', all);
+      $('promo-scope-title').textContent = all ? '🛒 Na co działa kod – na wszystko' : '🛒 Na co działa kod';
+      $('promo-all-note').hidden = !all;
+      var terms = k.data && k.data.support;
+      $('promo-all-support').textContent = terms ? 'W Sklepie z kosmetykami widzowie wpisują go w „Wspieraj twórcę”: nie mają tam rabatu, ceny się nie zmieniają, a twórca dostaje ' + terms.percent + '% z ich zakupów w młotkach (przez ' + plural(terms.days, 'dzień', 'dni', 'dni') + ').' : '';
+      $('promo-all-support').hidden = !terms;
+      ['promo-on-plus', 'promo-on-hammers', 'promo-on-offers'].forEach(function (id) {
+        if (all) $(id).checked = true;
+        $(id).disabled = all || !can;
+      });
+      if (all) ['promo-plans', 'promo-packs', 'promo-offers'].forEach(function (id) { Array.prototype.forEach.call($(id).querySelectorAll('input[type="checkbox"]'), function (box) { box.checked = false; }); });
       $('promo-plans-box').hidden = !$('promo-on-plus').checked;
       $('promo-packs-box').hidden = !$('promo-on-hammers').checked;
       $('promo-offers-box').hidden = !$('promo-on-offers').checked;
@@ -1783,7 +1803,7 @@
           : f.percent !== undefined && !(Number.isInteger(Number(f.percent)) && Number(f.percent) >= 1 && Number(f.percent) <= 90) ? ['Rabat w procentach: liczba całkowita od 1 do 90.', 'promo-value']
           : badOwn ? ['Własny rabat (' + badOwn.getAttribute('data-name') + '): liczba całkowita od 1 do 90 – albo puste pole, wtedy działa rabat z góry.', badOwn]
           : f.kind === 'creator' && !f.creatorName ? ['Kod twórcy potrzebuje nazwy twórcy.', 'promo-creator-name']
-            : !f.plus && !f.hammers && !f.offers ? ['Zaznacz, na co działa kod: Hammer+, paczki młotków, oferty – albo kilka naraz.', 'promo-on-plus']
+            : f.kind !== 'creator' && !f.plus && !f.hammers && !f.offers ? ['Zaznacz, na co działa kod: Hammer+, paczki młotków, oferty – albo kilka naraz.', 'promo-on-plus']
               : f.kind === 'creator' && f.creatorNick && !/^\w{3,16}$/.test(f.creatorNick) ? ['Nick w Minecrafcie: od 3 do 16 znaków – litery, cyfry i „_”.', 'promo-creator-nick']
                 : f.kind === 'creator' && f.rewardType !== 'none' && !(Number.isInteger(Number(f.rewardValue)) && Number(f.rewardValue) >= 1 && Number(f.rewardValue) <= (f.rewardType === 'percent' ? 100 : k.data.maxReward || 100000)) ? [f.rewardType === 'percent' ? 'Młotki dla twórcy w procentach: liczba całkowita od 1 do 100.' : 'Młotki dla twórcy za zakup: liczba całkowita od 1 do ' + (k.data.maxReward || 100000) + '.', 'promo-reward-value']
                   : f.kind === 'creator' && f.rewardType !== 'none' && !f.creatorNick ? ['Żeby twórca dostawał młotki, wpisz jego nick z Minecrafta – tam trafiają.', 'promo-creator-nick'] : null;

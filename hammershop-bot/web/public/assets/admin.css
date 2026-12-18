@@ -610,6 +610,13 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 .code-own > input:disabled { cursor: not-allowed; }
 .code-own > .promo-unit { right: 10px; font-size: 13px; }
 .code-own-hint { margin: -2px 0 0; }
+/* A creator code works on everything: the three kinds are ticked and fixed, products are not picked – only their „%” */
+.promo-all-note { display: grid; gap: 4px; border-color: #ffd16655; background: linear-gradient(135deg, #ffd16614, #f5a5240a); box-shadow: 0 0 22px -14px #ffd166; }
+.promo-all-note[hidden], .promo-all-note > span[hidden] { display: none; }
+.promo-all-note b { color: #ffd166; }
+#promo-scope.all .scope-pick { display: none; }
+#promo-scope.all .code-product > label.check > input { display: none; }
+#promo-scope.all > label.check { opacity: .8; }
 /* …and in the list of codes: every product with what it gets, an own percent lit */
 .code-percents { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .code-percent { font-size: 12px; line-height: 1.5; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line-2); background: #ffffff06; color: var(--soft); overflow-wrap: anywhere; }

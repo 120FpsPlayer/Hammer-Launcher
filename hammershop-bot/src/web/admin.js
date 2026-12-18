@@ -75,8 +75,8 @@
  *   POST   pings/panel           (owner) { channel (id or name), text? } → { url, channelId, channelName } – a card with
  *                                the „Wybierz powiadomienia” button (a click opens the member's own private list)
  *   GET    codes                 → „Kody” (Hammer Launcher's site – src/web/codes.js): { promos, items, plans, currency,
- *                                unlocks, emotes, canPromo, gifts (only for CEO / Co-CEO), giftPrizes (the prize picker's
- *                                things), canGift }
+ *                                unlocks, emotes, canPromo, support ({ percent, days } | null), gifts (only for CEO /
+ *                                Co-CEO), giftPrizes (the prize picker's things), canGift }
  *   POST   codes/promos          (owner – it is money) { code, kind: 'promo' | 'creator', discountType: 'amount' | 'percent',
  *                                amount (zł) | percent, maxUses?, oncePerPerson, firstOnly, expiresAt?, plus? (works on
  *                                Hammer+), plans?, hammers? (works on packs of młotki), packs?, percents? { plans
@@ -595,6 +595,7 @@ function codesJson(h, owner, canGift = owner) {
     packs: shop.packsJson(h.currency()),
     offers: require('./offers').list().map((o) => ({ id: o.id, name: o.name, price: o.price, billing: o.billing, active: o.active })), // „Oferty i subskrypcje” a code can work on
     maxReward: codes.MAX_REWARD,
+    support: shop.supportTerms(), // „Wspieraj twórcę”: { percent, days } | null – said beside a creator code
     currency: h.currency(),
     minimum: codes.minimum(h.currency()),
     unlocks: codes.UNLOCKS,

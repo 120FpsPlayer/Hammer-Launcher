@@ -86,8 +86,12 @@ const planNames = (p, plans) => (p.plans?.length ? plans.filter((x) => p.plans.i
 const packNames = (p, packs) => (p.packs?.length ? packs.filter((x) => p.packs.includes(x.id)).map(packName) : []);
 const onPlus = (p) => p.plus !== false;
 const onPacks = (p) => p.hammers === true;
-/** „Hammer+”, „młotki” or „Hammer+ i młotki” – what viewers buy with the code. */
-const things = (p) => [onPlus(p) ? 'Hammer+' : null, onPacks(p) ? 'młotki' : null].filter(Boolean).join(' i ');
+const onOffers = (p) => p.offers === true;
+/** „Hammer+”, „młotki”, „Hammer+ i młotki” or „Hammer+, młotki i oferty” – what viewers buy with the code. */
+const things = (p) => {
+  const all = [onPlus(p) ? 'Hammer+' : null, onPacks(p) ? 'młotki' : null, onOffers(p) ? 'oferty' : null].filter(Boolean);
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} i ${all.at(-1)}` : all.join('');
+};
 const https = (url) => (/^https:\/\/\S+$/.test(String(url ?? '')) ? String(url) : null);
 const plain = (value) => require('discord.js').escapeMarkdown(String(value ?? ''), { maskedLink: true, heading: true, bulletedList: true, numberedList: true });
 
@@ -138,6 +142,7 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
     `> 💸 **Rabat:** ${codes.spanLabel(rows) || codes.promoLabel(p, currency)} na ${what}${differ ? ' – każdy produkt ma swój, lista niżej' : ''}`,
     onPlus(p) ? `> 🗂️ **Hammer+ (na stronie):** ${group('plus', chosen.map(plain), 'każdy plan', (r) => plain(r.name))}` : null,
     onPacks(p) ? `> 🧰 **Paczki młotków (w launcherze):** ${group('hammers', chosenPacks, 'każda paczka', packName)}` : null,
+    onOffers(p) ? `> 🎁 **Oferty (w launcherze):** ${p.offerIds?.length ? plural(p.offerIds.length, 'wybrana oferta', 'wybrane oferty', 'wybranych ofert') : 'każda oferta'}` : null,
     p.reward ? `> 🔨 **Twoja nagroda:** ${codes.rewardLabel(p)}${p.creator?.mc ? ` – na konto Minecraft \`${plain(p.creator.nick ?? '?')}\`` : ' – podaj nam swój nick z Minecrafta, żebyśmy mieli gdzie je wysłać'}` : null,
     p.reward && earned ? `> 💰 **Młotki z kodu do tej pory:** ${earned} 🔨` : null,
     support ? `> 💛 **Wspieraj twórcę:** ${support.percent}% z zakupów w Sklepie launchera od widzów, którzy wpisali Twój kod${p.support?.hammers ? ` – do tej pory ${p.support.hammers} 🔨` : ''}` : null,
@@ -154,8 +159,8 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
   const steps = [
     onPlus(p) ? `Wrzuć widzom link (w opis filmu, na stream, do bio): ${link} – kod wpisze się sam w okienku zakupu Hammer+` : null,
     onPlus(p) ? `Albo niech wpiszą \`${p.code}\` w okienku zakupu Hammer+ na stronie` : null,
-    onPacks(p) ? `Przy młotkach: Hammer Launcher → Sklep → „Hammer+ i młotki” → pole „Masz kod?” i kod \`${p.code}\`` : null,
-    support ? `W Sklepie launchera widzowie mogą też kliknąć **„Wspieraj twórcę”** i wpisać \`${p.code}\` – ceny się nie zmieniają, a Ty dostajesz **${support.percent}%** z każdego ich zakupu za młotki (przez ${plural(support.days, 'dzień', 'dni', 'dni')}, potem wpisują kod jeszcze raz)` : null,
+    onPacks(p) || onOffers(p) ? `Przy ${onPacks(p) && onOffers(p) ? 'młotkach i ofertach' : onPacks(p) ? 'młotkach' : 'ofertach'}: Hammer Launcher → Sklep → „Hammer+ i młotki” → pole „Masz kod?” i kod \`${p.code}\`` : null,
+    support ? `W Sklepie z kosmetykami widzowie mogą też kliknąć **„Wspieraj twórcę”** i wpisać \`${p.code}\` – tam nie mają rabatu, ceny się nie zmieniają, a Ty dostajesz **${support.percent}%** z każdego ich zakupu za młotki (przez ${plural(support.days, 'dzień', 'dni', 'dni')}, potem wpisują kod jeszcze raz)` : null,
     `Po każdym zakupie z Twoim kodem dostaniesz tu krótką wiadomość${p.reward && p.creator?.mc ? ', a młotki są od razu na Twoim koncie (Hammer Launcher → Sklep)' : ''}`,
   ].filter(Boolean);
   c.addTextDisplayComponents(

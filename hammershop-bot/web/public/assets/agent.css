@@ -341,6 +341,10 @@ textarea:focus { outline: none; border-color: #ffa94d99; box-shadow: 0 0 0 3px #
 .pf-product { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .pf-product > .check { flex: 1 1 auto; min-width: 0; }
 .pf-product > .check > span { min-width: 0; overflow-wrap: anywhere; }
+/* A creator code works on everything: no product is picked, only its own „%” */
+.pf.all .pf-product > .check > input { display: none; }
+.pf-all { margin: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid #ffd16655; background: linear-gradient(135deg, #ffd16614, #f5a5240a); color: var(--soft); font-size: 13px; line-height: 1.5; }
+.pf-all[hidden] { display: none; }
 .pf-own { position: relative; flex: none; width: 76px; }
 .pf .pf-own > input { width: 100%; min-height: 34px; padding: 5px 26px 5px 8px; text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
 .pf-own > input::-webkit-outer-spin-button, .pf-own > input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }

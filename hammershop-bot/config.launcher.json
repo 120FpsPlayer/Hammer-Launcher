@@ -156,6 +156,19 @@
         { "id": "experience", "label": "Doświadczenie", "style": "paragraph", "placeholder": "Co już robiłeś/aś na innych serwerach albo w projektach?", "required": true, "maxLength": 1000 },
         { "id": "why", "label": "Dlaczego mamy wybrać właśnie Ciebie?", "style": "paragraph", "placeholder": "Kilka zdań o sobie.", "required": true, "maxLength": 1000 }
       ]
+    },
+    {
+      "id": "other",
+      "label": "Inne",
+      "emoji": "💬",
+      "icon": "chat",
+      "description": "Masz coś innego do powiedzenia, pomysł albo propozycję? Napisz",
+      "channelPrefix": "inne",
+      "staffRoles": [],
+      "questions": [
+        { "id": "subject", "label": "Temat", "style": "short", "placeholder": "Np. pomysł na nową funkcję, pytanie, opinia", "required": true, "maxLength": 100 },
+        { "id": "details", "label": "Co chcesz nam powiedzieć?", "style": "paragraph", "placeholder": "Napisz wszystko, co ważne – pomysł, propozycję, pytanie albo uwagę.", "required": true, "maxLength": 1000 }
+      ]
     }
   ],
   "snippets": [

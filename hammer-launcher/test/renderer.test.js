@@ -1010,6 +1010,10 @@ ui('Sklep → „Hammer+ i młotki”: one „Masz kod?” field – a creator c
       await page.evaluate(() => ['.sm-plan.cut', '.sm-offer.cut', '.shop-pack.cut'].map((s) => document.querySelectorAll(s).length)),
       [2, 1, 2],
     );
+    // …and, since the account supports nobody yet, it starts „Wspieraj twórcę” in the Sklep by itself
+    await until(() => /Wspierasz też StreamerPL w Sklepie przez 14 dni – ceny kosmetyków się nie zmieniają/.test(document.getElementById('toasts')?.innerText ?? ''));
+    await until(() => document.querySelector('.support-btn.on')?.textContent.includes('StreamerPL'));
+    assert.deepEqual(await page.evaluate(() => window.__supportTyped), ['STREAM10']);
     assert.match(await page.locator('.shop-code.on').innerText(), /StreamerPL/);
     assert.match(await page.locator('.sm-plan[data-plan="p30"] .shop-pack-price').innerText(), /14,00 zł\s*12,60 zł/);
     // a plan with the code: Stripe opens with it, Hammer+ comes by itself to this account
@@ -1031,7 +1035,10 @@ ui('Sklep → „Hammer+ i młotki”: one „Masz kod?” field – a creator c
     await page.locator('.modal-foot .btn', { hasText: 'Sprawdź teraz' }).click();
     await until(() => !document.querySelector('.modal') && document.querySelector('.plus-badge'));
     assert.match(await page.locator('#toasts').innerText(), /Hammer\+ działa na Twoim koncie/);
-    // the code was for that purchase: the field is back, the prices too
+    // the typed code was for that purchase – but the account now supports StreamerPL, so the field fills the code in
+    // by itself („Wpisany sam”); „Usuń kod” takes it off, and the prices are back
+    await until(() => document.querySelector('.shop-code.on .shop-code-from'));
+    await page.locator('.shop-code.on .btn', { hasText: 'Usuń kod' }).click();
     await until(() => !document.querySelector('.shop-code.on') && !document.querySelector('.sm-plan.cut'));
     // a pack without a code
     await page.locator('.shop-pack[data-pack="p1000"] .btn').click();
@@ -1044,7 +1051,7 @@ ui('Sklep → „Hammer+ i młotki”: one „Masz kod?” field – a creator c
     await page.locator('.shop-code-form .input').fill('test2026');
     await page.locator('.shop-code-form .btn').click();
     await until(() => document.querySelector('.shop-code-got:not([hidden])')?.textContent.includes('Smocza peleryna'));
-    assert.deepEqual(await page.evaluate(() => window.__codesTyped), ['ZIMA10', 'STREAM10', 'TEST2026']);
+    assert.deepEqual(await page.evaluate(() => window.__codesTyped), ['ZIMA10', 'STREAM10', 'STREAM10', 'TEST2026']);
   });
 });
 

@@ -497,23 +497,24 @@ test('Hammer AI: a creator code with młotki for the creator and packs as a card
     rodzaj: 'creator', kod: 'jarvis15', rabat_procent: 15, limit_uzyc: 100, dni_waznosci: 0, plany: [], na_hammer_plus: true, na_mlotki: true, paczki: ['1000', '5 000 młotków', 'p777'],
     nagroda_mlotki: 150, nagroda_procent: 0, nick_minecraft: 'Notch', tworca: 'StreamerPL', discord_tworcy: '@streamerpl', tiktok: '@streamerpl', twitch: '', kick: '', youtube: '', raz_na_osobe: true, tylko_pierwszy_zakup: false,
   };
-  assert.match(agentActions.prepare('kod_rabatowy', input, ctx), /Kod twórcy JARVIS15: −15% na Hammer\+ i młotki, twórca dostaje 150 🔨 za zakup/);
+  assert.match(agentActions.prepare('kod_rabatowy', input, ctx), /Kod twórcy JARVIS15: −15% na Hammer\+, młotki i oferty, twórca dostaje 150 🔨 za zakup/);
   const card = ctx.actions.at(-1);
   assert.equal(card.type, 'promo');
   assert.deepEqual(card.packs, [{ id: 'p1000', hammers: 1000 }, { id: 'p2500', hammers: 2500 }, { id: 'p5000', hammers: 5000 }]);
   assert.deepEqual(
     { plus: card.fields.plus, hammers: card.fields.hammers, packs: card.fields.packs, creatorNick: card.fields.creatorNick, rewardType: card.fields.rewardType, rewardValue: card.fields.rewardValue, creatorDiscord: card.fields.creatorDiscord },
-    { plus: true, hammers: true, packs: ['p1000', 'p5000'], creatorNick: 'Notch', rewardType: 'fixed', rewardValue: 150, creatorDiscord: 'streamerpl' },
+    { plus: true, hammers: true, packs: [], creatorNick: 'Notch', rewardType: 'fixed', rewardValue: 150, creatorDiscord: 'streamerpl' },
   );
-  // a part of what was paid instead; on packs only
-  assert.match(agentActions.prepare('kod_rabatowy', { ...input, kod: 'JARVIS20', na_hammer_plus: false, paczki: [], nagroda_mlotki: 0, nagroda_procent: 20 }, ctx), /na młotki, twórca dostaje 20% kwoty w młotkach/);
-  assert.deepEqual([ctx.actions.at(-1).fields.plus, ctx.actions.at(-1).fields.packs, ctx.actions.at(-1).fields.rewardType, ctx.actions.at(-1).fields.rewardValue], [false, [], 'percent', 20]);
+  assert.equal(card.fields.offers, true, 'a creator code works on everything – the packs asked for are not a limit');
+  // a part of what was paid instead; a creator code still works on everything, whatever is asked
+  assert.match(agentActions.prepare('kod_rabatowy', { ...input, kod: 'JARVIS20', na_hammer_plus: false, paczki: [], nagroda_mlotki: 0, nagroda_procent: 20 }, ctx), /na Hammer\+, młotki i oferty, twórca dostaje 20% kwoty w młotkach/);
+  assert.deepEqual([ctx.actions.at(-1).fields.plus, ctx.actions.at(-1).fields.packs, ctx.actions.at(-1).fields.rewardType, ctx.actions.at(-1).fields.rewardValue], [true, [], 'percent', 20]);
   // what it refuses – with what to do next, and no card
   const cards = ctx.actions.length;
   assert.match(agentActions.prepare('kod_rabatowy', { ...input, kod: 'JARVIS30', nick_minecraft: '' }, ctx), /potrzebny jest jego nick z Minecrafta/);
   assert.match(agentActions.prepare('kod_rabatowy', { ...input, kod: 'JARVIS30', nagroda_procent: 10 }, ctx), /Wybierz jedną nagrodę/);
   assert.match(agentActions.prepare('kod_rabatowy', { ...input, kod: 'JARVIS30', nagroda_mlotki: 0, nagroda_procent: 150 }, ctx), /najwyżej 100/);
-  assert.match(agentActions.prepare('kod_rabatowy', { ...input, kod: 'JARVIS30', na_hammer_plus: false, na_mlotki: false }, ctx), /Kod musi na coś działać/);
+  assert.match(agentActions.prepare('kod_rabatowy', { ...input, rodzaj: 'promo', tworca: '', kod: 'JARVIS30', na_hammer_plus: false, na_mlotki: false }, ctx), /Kod musi na coś działać/);
   assert.equal(ctx.actions.length, cards);
   // a promo code never carries a reward; old-style calls (Hammer+ only) still make the same card
   agentActions.prepare('kod_rabatowy', { ...input, rodzaj: 'promo', kod: 'ZWYKLY10', tworca: '', na_mlotki: false, paczki: [] }, ctx);

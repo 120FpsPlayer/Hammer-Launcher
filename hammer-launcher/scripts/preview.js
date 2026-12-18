@@ -2274,7 +2274,16 @@ async function main() {
   await page.waitForTimeout(600);
   await count('.modal', 0);
   await count('.shop-hist-row', 5);
-  await count('.shop-code.on', 0); // the code was for that purchase – the field is back
+  // STREAM10 is a creator code and the account supported nobody, so it started „Wspieraj twórcę” too: after the
+  // purchase the field fills itself with that code again („Wpisany sam”) – „Usuń kod” leaves it out.
+  if (JSON.stringify(await page.evaluate(() => window.__supportTyped)) !== '["STREAM10"]') throw new Error('A creator code in „Masz kod?” must start „Wspieraj twórcę” once');
+  await count('.shop-code.on .shop-code-from', 1);
+  await count('.shop-pack.cut', 2);
+  await page.locator('.shop-code').scrollIntoViewIfNeeded();
+  await shot('48n2-sklep-kod-wpisany-sam');
+  await page.locator('.shop-code button', { hasText: 'Usuń kod' }).click();
+  await page.waitForTimeout(300);
+  await count('.shop-code.on', 0); // removed by hand – the field is empty again
   await count('.shop-pack.cut', 0);
   await noToasts();
   await top();

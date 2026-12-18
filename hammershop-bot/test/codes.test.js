@@ -196,11 +196,16 @@ test('a promo code: the window shows the new price, the payment page charges it,
 });
 
 test('the limits: uses held by open payment pages, plans, the smallest card payment, first purchase only, a creator and their own code, switched off, deleted', async () => {
-  // A creator code: 5 zł off the 7-day plan, one use.
+  // A creator code: 50% off, one use. It works on everything – a choice of plans sent for it does not count.
   const made = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NICK', kind: 'creator', percent: '50', maxUses: 1, plans: ['p7'], creatorName: 'NickGra', creatorDiscord: CREATOR.id } })).promo;
-  assert.deepEqual([made.kind, made.percent, made.amount, made.maxUses, made.plans, made.creator.name, made.creator.discordId], ['creator', 50, null, 1, ['p7'], 'NickGra', CREATOR.id]);
+  assert.deepEqual([made.kind, made.percent, made.amount, made.maxUses, made.plans, made.creator.name, made.creator.discordId], ['creator', 50, null, 1, [], 'NickGra', CREATOR.id]);
+  assert.deepEqual([made.plus, made.hammers, made.offers, made.packs, made.offerIds], [true, true, true, [], []]);
   refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'BEZNAZWY', kind: 'creator', percent: 20 } }), 400, /nazwy twórcy/);
-  refused(await quote(OTHER, 'NICK', 'p30'), 409, /tylko na: Hammer\+ na 7 dni/);
+  assert.equal(ok(await quote(OTHER, 'NICK', 'p30')).total, 750, 'a creator code works on every plan');
+  // A promo code may still be kept to some plans.
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'TYLKO7', percent: 10, plans: ['p7'] } }));
+  refused(await quote(OTHER, 'TYLKO7', 'p30'), 409, /tylko na: Hammer\+ na 7 dni/);
+  ok(await call('DELETE', '/api/admin/codes/promos/TYLKO7', { who: OWNER }));
   refused(await quote(CREATOR, 'NICK', 'p7'), 409, /Twój kod twórcy/);
   // 8,00 zł − 50% = 4,00 zł; the creator's name is in the answer.
   assert.deepEqual(ok(await quote(OTHER, 'NICK', 'p7')), { code: 'NICK', label: '−50%', price: 800, discount: 400, total: 400, creator: 'NickGra' });
@@ -289,7 +294,7 @@ test('creator / streamer codes: the Discord account picked by nick, the details 
   assert.equal(dmsTo(STAR.id).length, 1);
   const card = said(dmsTo(STAR.id)[0]);
   for (const bit of ['Twój kod twórcy', 'STREAM10', '−10%', '50 zakupów', 'zostało 50', 'hammer-plus?kod=STREAM10', 'każdy plan']) assert.ok(card.includes(bit), `the DM says ${bit}`);
-  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*STREAM10\*\* – StreamerPL \(<@200000000000000041>\) · −10% na Hammer\+ · limit 50 · .*TikTok.*📩 szczegóły wysłane twórcy na priv/);
+  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*STREAM10\*\* – StreamerPL \(<@200000000000000041>\) · −10% na Hammer\+, młotki i oferty · limit 50 · .*TikTok.*📩 szczegóły wysłane twórcy na priv/, 'a creator code works on everything');
 
   // A nick that fits nobody, or two people: a 400 that says what to do; a bad channel name: a 400 too.
   refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NIKT1', kind: 'creator', percent: 20, creatorName: 'X', creatorDiscord: 'nieistnieje' } }), 400, /Nie ma na serwerze nikogo o nicku „nieistnieje”/);
@@ -353,28 +358,30 @@ test('a creator code pays its creator młotki: how much and on what is set with 
   const make = (body) => call('POST', '/api/admin/codes/promos', { who: OWNER, body: { kind: 'creator', percent: 10, creatorName: 'Nagroda', ...body } });
   const change = (code, body) => call('PUT', `/api/admin/codes/promos/${code}`, { who: OWNER, body: { kind: 'creator', percent: 10, creatorName: 'Nagroda', creatorDiscord: STAR.id, ...body } });
 
-  // What the form refuses: młotki need the creator's Minecraft account, a real nick, a sensible number, something to buy.
+  // What the form refuses: młotki need the creator's Minecraft account, a real nick, a sensible number. A creator code
+  // has no „what it works on” – it always works on everything, whatever is sent.
   refused(await make({ code: 'BEZKONTA', rewardType: 'fixed', rewardValue: 200 }), 400, /wpisz jego nick z Minecrafta – młotki trafiają na konto Minecraft/);
   refused(await make({ code: 'ZLYNICK', creatorNick: 'NieMaTakiego', rewardType: 'fixed', rewardValue: 200 }), 400, /NieMaTakiego/);
   refused(await make({ code: 'ZERO1', creatorNick: 'Notch', rewardType: 'fixed', rewardValue: 0 }), 400, /od 1 do 100000/);
   refused(await make({ code: 'ZADUZO', creatorNick: 'Notch', rewardType: 'percent', rewardValue: 150 }), 400, /od 1 do 100/);
   refused(await make({ code: 'INACZEJ', creatorNick: 'Notch', rewardType: 'dolary', rewardValue: 5 }), 400, /stałą liczbę za zakup albo procent/);
-  refused(await make({ code: 'NANIC', creatorNick: 'Notch', plus: false, hammers: false }), 400, /Zaznacz, na co działa kod/);
+  // a promo code that works on nothing is refused; a creator code sent the same way works on everything
+  refused(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { kind: 'promo', code: 'NANIC', percent: 10, plus: false, hammers: false } }), 400, /Zaznacz, na co działa kod/);
   // an account sent by hand is never believed – only Mojang's answer about the nick counts
   refused(await make({ code: 'PODROBKA', creatorMc: MC.Steve, rewardType: 'fixed', rewardValue: 200 }), 400, /wpisz jego nick z Minecrafta/);
   for (const code of ['BEZKONTA', 'ZLYNICK', 'ZERO1', 'ZADUZO', 'INACZEJ', 'NANIC', 'PODROBKA']) assert.equal(codes.findPromo(code), null);
 
-  // Made: 200 młotków for each purchase, on the 30-day Hammer+ and on the two smaller packs. The nick is spelled as
-  // Mojang spells it; the DM and the log line tell the reward.
+  // Made: 200 młotków for each purchase. A creator code works on everything – every plan, every pack, every offer –
+  // even when the form sends a narrower choice. The nick is spelled as Mojang spells it; the DM and the log line tell
+  // the reward.
   logs.length = 0;
-  const made = ok(await make({ code: 'mlotki10', maxUses: 20, creatorDiscord: STAR.id, creatorNick: 'notch', rewardType: 'fixed', rewardValue: 200, plus: true, plans: ['p30'], hammers: true, packs: ['p1000', 'p2500', 'p-nie-ma'] }));
+  const made = ok(await make({ code: 'mlotki10', maxUses: 20, creatorDiscord: STAR.id, creatorNick: 'notch', rewardType: 'fixed', rewardValue: 200, plus: false, plans: ['p30'], hammers: false, packs: ['p1000', 'p2500', 'p-nie-ma'], offers: false }));
   const p = made.promo;
-  assert.deepEqual([p.code, p.plus, p.plans, p.hammers, p.packs, p.reward, p.rewardLabel, p.rewarded], ['MLOTKI10', true, ['p30'], true, ['p1000', 'p2500'], { type: 'fixed', value: 200 }, '200 🔨 za każdy zakup', 0]);
+  assert.deepEqual([p.code, p.plus, p.plans, p.hammers, p.packs, p.offers, p.offerIds, p.reward, p.rewardLabel, p.rewarded], ['MLOTKI10', true, [], true, [], true, [], { type: 'fixed', value: 200 }, '200 🔨 za każdy zakup', 0]);
   assert.deepEqual([p.creator.mc, p.creator.nick, made.dm], [MC.Notch, 'Notch', true]);
   const card = said(dmsTo(STAR.id)[0]);
-  for (const bit of ['Twój kod twórcy', 'MLOTKI10', 'Twoja nagroda', '200 🔨 za każdy zakup', 'Notch', 'Sklep → „Hammer+ i młotki”', '1000 🔨', '2500 🔨', 'Hammer+ na 30 dni', 'hammer-plus?kod=MLOTKI10']) assert.ok(card.includes(bit), `the DM says ${bit}: ${card}`);
-  assert.ok(!card.includes('5000 🔨'), 'only the packs the code works on');
-  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*MLOTKI10\*\* – Nagroda \(<@200000000000000051>\) · −10% na Hammer\+ i młotki · twórca dostaje 200 🔨 za każdy zakup \(konto `Notch`\) · limit 20 · 📩 szczegóły wysłane twórcy na priv/);
+  for (const bit of ['Twój kod twórcy', 'MLOTKI10', 'Hammer+, młotki i oferty', 'Twoja nagroda', '200 🔨 za każdy zakup', 'Notch', 'Sklep → „Hammer+ i młotki”', 'każdy plan', 'każda paczka', 'każda oferta', 'młotkach i ofertach', 'hammer-plus?kod=MLOTKI10']) assert.ok(card.includes(bit), `the DM says ${bit}: ${card}`);
+  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*MLOTKI10\*\* – Nagroda \(<@200000000000000051>\) · −10% na Hammer\+, młotki i oferty · twórca dostaje 200 🔨 za każdy zakup \(konto `Notch`\) · limit 20 · 📩 szczegóły wysłane twórcy na priv/);
 
   // Hammer+ on the website: the viewer pays less, the creator's wallet grows once – whoever checks the payment again.
   logs.length = 0;
@@ -388,9 +395,9 @@ test('a creator code pays its creator młotki: how much and on what is set with 
   assert.match(note, /Ktoś kupił Hammer\+ z Twoim kodem[\s\S]*\+200 młotków\*\* dla Ciebie – masz ich teraz \*\*200\*\*/);
   assert.ok(!note.includes(FAN.id) && !note.includes('Jeb'), 'nothing about the buyer');
   assert.match(logs.find((l) => l.includes('zakup Hammer+')), /🎬 Kod twórcy \*\*MLOTKI10\*\* .*za 13,50 zł przez <@200000000000000035> · to już 1\. zakup z 20 · 🔨 twórca dostał \*\*200\*\* młotków \(konto `Notch`\) · 📩 twórca dostał wiadomość/);
-  // other plans are not this code's business; the creator buys nothing with it – not from their Discord account, not for
-  // their Minecraft account
-  refused(await quote(OTHER, 'MLOTKI10', 'p7'), 409, /działa tylko na: Hammer\+ na 30 dni/);
+  // every plan takes it; the creator buys nothing with it – not from their Discord account, not for their Minecraft
+  // account
+  assert.equal(ok(await quote(OTHER, 'MLOTKI10', 'p7')).total, 720);
   refused(await quote(STAR, 'MLOTKI10'), 409, /To Twój kod twórcy/);
   refused(await checkout(OTHER, 'Notch', 'p30', 'MLOTKI10'), 409, /nie kupisz Hammer\+ dla konta jego twórcy.*Nic nie zostało pobrane/);
 
@@ -399,13 +406,12 @@ test('a creator code pays its creator młotki: how much and on what is set with 
   refused(await call('POST', '/api/launcher/shop/promo', { body: { code: 'MLOTKI10' } }), 401, /Sesja launchera/);
   assert.deepEqual(ok(await packPromo('Alex', ' mlotki10 ')).promo, {
     code: 'MLOTKI10', label: '−10%', creator: 'Nagroda',
-    packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł', percent: 10 }],
+    packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł', percent: 10 }, { id: 'p5000', price: 4000, discount: 400, total: 3600, text: '36,00 zł', percent: 10 }],
   });
   refused(await packPromo('Alex', 'NIEMA'), 409, /Nie ma takiego kodu/);
   refused(await packPromo('Alex', ''), 409, /Wpisz kod twórcy albo kod promocyjny/);
   refused(await packPromo('Notch', 'MLOTKI10'), 409, /To Twój kod twórcy/);
   refused(await packPromo('Alex', 'ZIMA10'), 409, /działa na Hammer\+ kupowany na stronie/);
-  refused(await packCheckout('Alex', 'p5000', 'MLOTKI10'), 409, /działa tylko na: 1000 młotków, 2500 młotków\. Nic nie zostało pobrane/);
   logs.length = 0;
   const pack = ok(await packCheckout('Alex', 'p1000', 'MLOTKI10'));
   const order = webStore.getOrder(pack.order);
@@ -448,7 +454,7 @@ test('a creator code pays its creator młotki: how much and on what is set with 
   // The account taken off while a reward is set: refused; with „bez nagrody” it goes, and purchases pay nothing.
   refused(await change('MLOTKI10', { creatorNick: '' }), 400, /wpisz jego nick z Minecrafta/);
   const off = ok(await change('MLOTKI10', { creatorNick: '', rewardType: 'none' })).promo;
-  assert.deepEqual([off.reward, off.rewardLabel, off.creator.mc, off.creator.nick, off.hammers, off.packs], [null, null, null, null, true, ['p1000', 'p2500']]);
+  assert.deepEqual([off.reward, off.rewardLabel, off.creator.mc, off.creator.nick, off.hammers, off.packs], [null, null, null, null, true, []]);
   const fourth = ok(await packCheckout('Dinnerbone', 'p1000', 'MLOTKI10'));
   fakes.pay(fourth.url.split('/').pop());
   assert.equal((await walletOf('Dinnerbone')).hammers, 1000);
@@ -609,11 +615,11 @@ test('a creator code with own percents: the details by DM list each product, a c
   assert.deepEqual([made.dm, made.promo.percents, made.promo.label], [true, own, '−5% do −50%']);
   const card = said(dmsTo(STAR.id)[0]);
   for (const bit of [
-    'Twój kod twórcy', 'WIDZ20', '**Rabat:** −5% do −50% na Hammer+ i młotki – każdy produkt ma swój, lista niżej',
+    'Twój kod twórcy', 'WIDZ20', '**Rabat:** −5% do −50% na Hammer+, młotki i oferty – każdy produkt ma swój, lista niżej',
     '**Hammer+ (na stronie):** Hammer+ na 7 dni −50%, Hammer+ na 30 dni −20%, Hammer+ na zawsze −20%',
     '**Paczki młotków (w launcherze):** 1000 🔨 −5%, 2500 🔨 −20%, 5000 🔨 −20%',
   ]) assert.ok(card.includes(bit), `the DM says ${bit}: ${card}`);
-  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*WIDZ20\*\* – Procenty \(<@200000000000000061>\) · −5% do −50% na Hammer\+ i młotki \(Hammer\+ na 7 dni −50%, Hammer\+ na 30 dni −20%, Hammer\+ na zawsze −20%, paczka 1000 −5%, paczka 2500 −20%, paczka 5000 −20%\) · twórca dostaje 50% zapłaconej kwoty/);
+  assert.match(logs.at(-1), /🎬 Kod twórcy \*\*WIDZ20\*\* – Procenty \(<@200000000000000061>\) · −5% do −50% na Hammer\+, młotki i oferty \(Hammer\+ na 7 dni −50%, Hammer\+ na 30 dni −20%, Hammer\+ na zawsze −20%, paczka 1000 −5%, paczka 2500 −20%, paczka 5000 −20%\) · twórca dostaje 50% zapłaconej kwoty/);
 
   // Saved again with nothing changed: no DM. One product's percent changed: the creator hears it, with the new list.
   assert.equal(ok(await call('PUT', '/api/admin/codes/promos/WIDZ20', { who: OWNER, body: { ...fields, percents: own } })).dm, null);
@@ -636,7 +642,7 @@ test('a creator code with own percents: the details by DM list each product, a c
   assert.deepEqual(codes.findPromo('WIDZ20').percents, { plans: {}, packs: {} });
   ok(await call('POST', '/api/admin/codes/promos/WIDZ20/notify', { who: OWNER, body: {} }));
   const same = said(dmsTo(STAR.id).at(-1));
-  for (const bit of ['**Rabat:** −20% na Hammer+ i młotki\\n', '**Hammer+ (na stronie):** każdy plan\\n', '**Paczki młotków (w launcherze):** każda paczka\\n']) assert.ok(same.includes(bit), `as before: ${bit}: ${same}`);
+  for (const bit of ['**Rabat:** −20% na Hammer+, młotki i oferty\\n', '**Hammer+ (na stronie):** każdy plan\\n', '**Paczki młotków (w launcherze):** każda paczka\\n']) assert.ok(same.includes(bit), `as before: ${bit}: ${same}`);
   ok(await call('PUT', '/api/admin/codes/promos/WIDZ20', { who: OWNER, body: { ...fields, percents: own } }));
   assert.equal(dmsTo(STAR.id).length, sent + 2, 'the details asked for again, then the own percents back');
 
@@ -798,7 +804,7 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
 
 test('the panel lists the codes with what they did; only the owner touches the money', async () => {
   const list = ok(await call('GET', '/api/admin/codes', { who: OWNER }));
-  assert.deepEqual(Object.keys(list).sort(), ['canGift', 'canPromo', 'currency', 'emotes', 'giftPrizes', 'gifts', 'items', 'maxReward', 'minimum', 'names', 'offers', 'packs', 'plans', 'promos', 'site', 'slots', 'unlocks']);
+  assert.deepEqual(Object.keys(list).sort(), ['canGift', 'canPromo', 'currency', 'emotes', 'giftPrizes', 'gifts', 'items', 'maxReward', 'minimum', 'names', 'offers', 'packs', 'plans', 'promos', 'site', 'slots', 'support', 'unlocks']);
   assert.equal(list.canPromo, true);
   assert.deepEqual(list.offers, [], 'the offers a code can work on (none made here)');
   assert.equal(list.minimum, 200);
@@ -882,7 +888,11 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.equal(await page.locator('#promo-code').inputValue(), `TWORCA${w}`);
       await page.locator('#promo-value').fill('25');
       assert.equal(await page.locator('#promo-unit').count(), 0, 'no zł / % choice – always a percentage');
-      await page.locator('#promo-plans input[value="p30"]').check();
+      // A creator code works on everything: the three kinds ticked and fixed, no product to pick – only the „%” fields.
+      assert.match(await page.locator('#promo-all-note').textContent(), /Kod twórcy działa na wszystko.*Każdy plan Hammer\+, każdą paczkę młotków i każdą ofertę/);
+      assert.match(await page.locator('#promo-scope-title').textContent(), /na wszystko/);
+      for (const id of ['promo-on-plus', 'promo-on-hammers', 'promo-on-offers']) assert.deepEqual([id, await page.locator(`#${id}`).isChecked(), await page.locator(`#${id}`).isDisabled()], [id, true, true]);
+      assert.deepEqual([await page.locator('#promo-packs-box').isVisible(), await page.locator('#promo-offers-box').isVisible(), await page.locator('#promo-plans input[type="checkbox"]').first().isVisible(), await page.locator('#promo-scope .scope-pick').first().isVisible()], [true, true, false, false]);
       // The creator's Discord account: typed by nick, picked from the server's members; their channels.
       await page.locator('#promo-creator-search').fill('nie ma');
       await page.locator('#promo-creator-results .creator-empty').waitFor();
@@ -891,26 +901,23 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.deepEqual([await page.locator('#promo-creator-chosen').isVisible(), await page.locator('#promo-creator-chosen-user').textContent()], [true, '@streamerpl']);
       await page.locator('#promo-creator-tiktok').fill('@tworca.pl');
       await page.locator('#promo-creator-kick').fill('https://kick.com/Tworca_PL');
-      // Młotki for the creator: without a Minecraft nick the form says where they would go; then on what the code
-      // works – Hammer+ and one pack – and the live example of one purchase.
+      // Młotki for the creator: without a Minecraft nick the form says where they would go; then the live example of one
+      // purchase – on every plan and every pack.
       await page.locator('#promo-reward-type').selectOption('fixed');
       await page.locator('#promo-reward-value').fill('150');
       await page.locator('#promo-save').click();
       assert.match(await page.locator('#promo-error').textContent(), /wpisz jego nick z Minecrafta/);
       await page.locator('#promo-creator-nick').fill('steve');
       assert.equal(await page.locator('#promo-error').isVisible(), false, 'the complaint goes once the form is corrected');
-      assert.equal(await page.locator('#promo-packs-box').isVisible(), false, 'packs show once the code works on młotki');
-      await page.locator('#promo-on-hammers').check();
-      await page.locator('#promo-packs input[value="p1000"]').check();
       const example = await page.locator('#promo-example').textContent();
       assert.match(example, /Hammer\+ na 30 dni.*11,25\s?zł zamiast 15,00\s?zł.*twórca dostaje 150/);
       assert.match(example, /Paczka 1000 młotków.*7,50\s?zł zamiast 10,00\s?zł.*twórca dostaje 150/);
       // Every plan and every pack has a small „%” field of its own percent: empty = the main percent (it shows as the
-      // placeholder); once some are ticked the code works only on those, so the fields of the others are greyed.
+      // placeholder); a creator code works on all of them, so every field takes a number.
       const own = (box, id) => page.locator(`#promo-${box} .code-own-input[data-own="${id}"]`);
       assert.deepEqual([await page.locator('#promo-plans .code-own-input').count(), await page.locator('#promo-packs .code-own-input').count()], [3, 3]);
       assert.match(await page.locator('#promo-own-hint').textContent(), /Puste pole = rabat z góry\. Wpisz inny procent tylko dla tego produktu\./);
-      assert.deepEqual(await page.locator('#promo-scope .code-own-input').evaluateAll((all) => all.map((i) => `${i.dataset.own} ${i.placeholder} ${i.disabled ? 'off' : 'on'}`)), ['p7 25 off', 'p30 25 on', 'pinf 25 off', 'p1000 25 on', 'p2500 25 off', 'p5000 25 off']);
+      assert.deepEqual(await page.locator('#promo-scope .code-own-input').evaluateAll((all) => all.map((i) => `${i.dataset.own} ${i.placeholder} ${i.disabled ? 'off' : 'on'}`)), ['p7 25 on', 'p30 25 on', 'pinf 25 on', 'p1000 25 on', 'p2500 25 on', 'p5000 25 on']);
       await own('plans', 'p30').fill('40');
       await own('packs', 'p1000').fill('95');
       await page.locator('#promo-save').click();
@@ -935,7 +942,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('#promo-list .code-big', { hasText: `TWORCA${w}` }).waitFor();
       const creatorCode = codes.findPromo(`TWORCA${w}`);
       assert.deepEqual([creatorCode.percent, creatorCode.creator.discordId, creatorCode.creator.streams.tiktok, creatorCode.creator.streams.kick], [25, '200000000000000041', 'tworca.pl', 'tworca_pl']);
-      assert.deepEqual([creatorCode.reward, creatorCode.creator.mc, creatorCode.creator.nick, creatorCode.plus, creatorCode.plans, creatorCode.hammers, creatorCode.packs], [{ type: 'fixed', value: 150 }, MC.Steve, 'Steve', true, ['p30'], true, ['p1000']]);
+      assert.deepEqual([creatorCode.reward, creatorCode.creator.mc, creatorCode.creator.nick, creatorCode.plus, creatorCode.plans, creatorCode.hammers, creatorCode.packs, creatorCode.offers, creatorCode.offerIds], [{ type: 'fixed', value: 150 }, MC.Steve, 'Steve', true, [], true, [], true, []]);
       assert.deepEqual(creatorCode.percents, { plans: { p30: 40 }, packs: { p1000: 10 } });
       assert.equal(guild.dms.length, sent + 1, 'the creator got the details by DM');
       const listed = page.locator('#promo-list .code-item', { hasText: `TWORCA${w}` });
@@ -944,12 +951,14 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.match(await listed.locator('.code-reward').textContent(), /Twórca dostaje: 150 🔨 za każdy zakup.*Steve/);
       // The list: the range on the pill, each product with its percent under it.
       assert.equal(await listed.locator('.pill.gold').first().textContent(), '−10% do −40%');
-      assert.deepEqual(await listed.locator('.code-percent').allTextContents(), ['Hammer+ na 30 dni −40%', 'paczka 1000 −10%']);
+      assert.deepEqual(await listed.locator('.code-percent').allTextContents(), ['Hammer+ na 7 dni −25%', 'Hammer+ na 30 dni −40%', 'Hammer+ na zawsze −25%', 'paczka 1000 −10%', 'paczka 2500 −25%', 'paczka 5000 −25%']);
       // „Edytuj” brings the reward, the scope and the own percents back into the form.
       await listed.getByRole('button', { name: /Edytuj/ }).click();
-      assert.deepEqual([await page.locator('#promo-reward-type').inputValue(), await page.locator('#promo-reward-value').inputValue(), await page.locator('#promo-creator-nick').inputValue(), await page.locator('#promo-on-hammers').isChecked(), await page.locator('#promo-packs input[value="p1000"]').isChecked(), await page.locator('#promo-packs input[value="p5000"]').isChecked()], ['fixed', '150', 'Steve', true, true, false]);
-      assert.deepEqual([await page.locator('#promo-value').inputValue(), await own('plans', 'p30').inputValue(), await own('packs', 'p1000').inputValue(), await own('plans', 'pinf').inputValue(), await own('plans', 'pinf').isDisabled(), await own('plans', 'p30').getAttribute('placeholder')], ['25', '40', '10', '', true, '25']);
+      assert.deepEqual([await page.locator('#promo-reward-type').inputValue(), await page.locator('#promo-reward-value').inputValue(), await page.locator('#promo-creator-nick').inputValue(), await page.locator('#promo-on-hammers').isChecked(), await page.locator('#promo-on-hammers').isDisabled(), await page.locator('#promo-all-note').isVisible()], ['fixed', '150', 'Steve', true, true, true]);
+      assert.deepEqual([await page.locator('#promo-value').inputValue(), await own('plans', 'p30').inputValue(), await own('packs', 'p1000').inputValue(), await own('plans', 'pinf').inputValue(), await own('plans', 'pinf').isDisabled(), await own('plans', 'p30').getAttribute('placeholder')], ['25', '40', '10', '', false, '25']);
       await page.locator('#promo-cancel').click();
+      // a promo code again: its usual start (Hammer+ only), the kinds can be picked again
+      assert.deepEqual([await page.locator('#promo-on-hammers').isChecked(), await page.locator('#promo-on-hammers').isDisabled(), await page.locator('#promo-all-note').isVisible(), await page.locator('#promo-packs-box').isVisible()], [false, false, false, false]);
       assert.deepEqual(await page.locator('#promo-scope .code-own-input').evaluateAll((all) => all.map((i) => i.value + (i.disabled ? ' off' : ''))), ['', '', '', '', '', ''], 'the form starts empty again');
       if (shots) await listed.screenshot({ path: `${shots}/kody-tworca-lista-${w}.png` });
 
@@ -1117,11 +1126,12 @@ test('Hammer AI in a real browser: the card of a creator code with młotki for t
       await page.locator('#composer button[type="submit"]').click();
       const card = page.locator('.pcard').last();
       await card.waitFor();
-      // The card shows what the AI prepared – the scope, the pack and the reward can still be changed by hand.
-      assert.match(await card.textContent(), /Nick twórcy w Minecrafcie[\s\S]*Młotki dla twórcy[\s\S]*Na co działa kod[\s\S]*Na które paczki/);
-      // Each plan and pack with its „%” field: what the AI set is filled in, the main percent is the placeholder, the
-      // fields of packs the code does not work on are greyed.
-      assert.deepEqual(await card.locator('.pf-own input').evaluateAll((all) => all.map((i) => `${i.value}|${i.placeholder}|${i.disabled ? 'off' : 'on'}`)), ['|15|on', '|15|on', '25|15|on', '|15|off', '5|15|on', '|15|off']);
+      // The card shows what the AI prepared – the reward and the percents can still be changed by hand. A creator code
+      // works on everything: no „Na co działa kod” choice, no product to tick (the pack the AI named is no limit).
+      assert.match(await card.textContent(), /Nick twórcy w Minecrafcie[\s\S]*Młotki dla twórcy[\s\S]*Kod twórcy działa na wszystko[\s\S]*Paczki młotków – własny „%”/);
+      assert.deepEqual([await card.locator('.pf-all').isVisible(), await card.getByText('Na co działa kod', { exact: true }).isVisible(), await card.locator('.pf-product input[type="checkbox"]').first().isVisible()], [true, false, false]);
+      // Each plan and pack with its „%” field: what the AI set is filled in, the main percent is the placeholder.
+      assert.deepEqual(await card.locator('.pf-own input').evaluateAll((all) => all.map((i) => `${i.value}|${i.placeholder}|${i.disabled ? 'off' : 'on'}`)), ['|15|on', '|15|on', '25|15|on', '|15|on', '5|15|on', '|15|on']);
       assert.equal(await card.evaluate((c) => [...c.querySelectorAll('.pf-product')].every((r) => r.getBoundingClientRect().right <= c.getBoundingClientRect().right + 1 && r.scrollWidth <= r.clientWidth + 1)), true, 'the rows fit in the card');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
       if (shots) {
@@ -1137,11 +1147,11 @@ test('Hammer AI in a real browser: the card of a creator code with młotki for t
       page.once('dialog', (d) => ((asked = d.message()), d.accept()));
       await card.getByRole('button', { name: /Zrób to/ }).click();
       await page.locator('.draft.action.done, .draft.action', { hasText: `Kod twórcy ${code} działa` }).first().waitFor();
-      assert.match(asked, new RegExp(`Dodać kod twórcy ${code} \\(−15% na Hammer\\+ i młotki, osobno: Hammer\\+ na zawsze −25%, 2500 \\S+ −5%\\)\\? Twórca dostaje 20% zapłaconej kwoty w młotkach\\.`));
+      assert.match(asked, new RegExp(`Dodać kod twórcy ${code} \\(−15% na Hammer\\+, młotki i oferty, osobno: Hammer\\+ na zawsze −25%, 2500 \\S+ −5%\\)\\? Twórca dostaje 20% zapłaconej kwoty w młotkach\\.`));
       assert.match(await page.locator('.draft.action', { hasText: `Kod twórcy ${code} działa` }).first().textContent(), /działa \(−5% do −25%\)/);
       const made = codes.findPromo(code);
       assert.deepEqual(made.percents, { plans: { pinf: 25 }, packs: { p2500: 5 } });
-      assert.deepEqual([made.kind, made.percent, made.maxUses, made.plus, made.hammers, made.packs, made.reward, made.creator.mc, made.creator.nick, made.creator.streams.tiktok], ['creator', 15, 100, true, true, ['p2500'], { type: 'percent', value: 20 }, MC.Alex, 'Alex', 'jarvis.live']);
+      assert.deepEqual([made.kind, made.percent, made.maxUses, made.plus, made.hammers, made.packs, made.offers, made.reward, made.creator.mc, made.creator.nick, made.creator.streams.tiktok], ['creator', 15, 100, true, true, [], true, { type: 'percent', value: 20 }, MC.Alex, 'Alex', 'jarvis.live']);
       assert.deepEqual(problems, [], `${w}: Hammer AI`);
       await context.close();
     }

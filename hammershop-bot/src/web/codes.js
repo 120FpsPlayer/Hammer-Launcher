@@ -7,7 +7,8 @@
  *    the launcher's „Sklep”. The buyer types the code in the „Dla którego konta Minecraft?” window (the page shows the
  *    new total: POST /api/shop/plus/promo, charged by POST /api/shop/checkout { kind: 'plus', …, promo }) or in the
  *    launcher's „Sklep” → „Hammer+ i młotki” (POST /api/launcher/shop/promo, charged by shop/checkout { pack, promo }). A creator
- *    code is the same thing given to one creator / streamer (a name, the Discord account picked by nick, their TikTok,
+ *    code is the same thing given to one creator / streamer, and it always works on everything – every plan, every pack,
+ *    every offer, and „Wspieraj twórcę” in the launcher's Sklep (everywhere(); a name, the Discord account picked by nick, their TikTok,
  *    Twitch, Kick and YouTube, their Minecraft account): the panel shows how many bought with it and for how much, and
  *    the bot sends the creator the code's details by DM – and a short note after each purchase
  *    (src/features/creatorCodes.js). A creator code may also pay its creator młotki 🔨 for every purchase made with it
@@ -123,8 +124,22 @@ const data = (create = false) => {
   const c = store.codes(create);
   c.promos ??= [];
   c.items ??= [];
+  for (const p of c.promos) if (p.kind === 'creator' && !coversAll(p)) everywhere(p);
   return c;
 };
+
+/*
+ * A creator code works on everything (the owner, 18 December: „kod twórcy działa na wszystko automatycznie”): every
+ * Hammer+ plan, every pack of młotki, every offer – each with the discount set in the panel – and, typed in the
+ * launcher's „Wspieraj twórcę”, on the Sklep's things too (no discount there; the creator gets a part in młotki –
+ * src/web/shop.js support). There is nothing to choose for it: a creator code made before with a narrower choice is
+ * widened when the codes are read.
+ */
+const coversAll = (p) => p.plus === true && p.hammers === true && p.offers === true && !p.plans?.length && !p.packs?.length && !p.offerIds?.length;
+function everywhere(p) {
+  Object.assign(p, { plus: true, plans: [], hammers: true, packs: [], offers: true, offerIds: [] });
+  return p;
+}
 const dir = () => path.join(db.dataDir, 'items');
 
 // ───────────── Kody promocyjne i kody twórców ─────────────
@@ -307,18 +322,19 @@ function promoFields(body, { currency, plans = store.plusPlans(), packs = requir
   const expiresAt = body.expiresAt === '' || body.expiresAt == null ? null : Number(body.expiresAt);
   if (expiresAt !== null && !(Number.isFinite(expiresAt) && expiresAt > Date.now())) throw problem(400, 'Data ważności musi być w przyszłości (albo puste – bez końca).');
   const known = new Set(plans.map((p) => p.id));
-  const chosen = Array.isArray(body.plans) ? [...new Set(body.plans.map(String))].filter((id) => known.has(id)) : [];
   // What the code works on: Hammer+ on the website (a code made before the shop works there and nowhere else) and / or
-  // packs of młotki in the launcher.
-  const flag = (value, fallback) => (value === undefined ? fallback : value === true || value === 'true' || value === 'on' || value === '1');
+  // packs of młotki in the launcher. A creator code works on everything – what is sent for it is not asked.
+  const all = kind === 'creator';
+  const chosen = !all && Array.isArray(body.plans) ? [...new Set(body.plans.map(String))].filter((id) => known.has(id)) : [];
+  const flag = (value, fallback) => (all ? true : value === undefined ? fallback : value === true || value === 'true' || value === 'on' || value === '1');
   const plus = flag(body.plus, existing ? existing.plus !== false : true);
   const hammers = flag(body.hammers, existing?.hammers === true);
   const onOffers = flag(body.offers, existing?.offers === true);
   if (!plus && !hammers && !onOffers) throw problem(400, 'Zaznacz, na co działa kod: Hammer+, paczki młotków, oferty – albo kilka naraz.');
   const knownPacks = new Set(packs.map((p) => p.id));
-  const chosenPacks = Array.isArray(body.packs) ? [...new Set(body.packs.map(String))].filter((id) => knownPacks.has(id)) : existing?.packs ?? [];
+  const chosenPacks = all ? [] : Array.isArray(body.packs) ? [...new Set(body.packs.map(String))].filter((id) => knownPacks.has(id)) : existing?.packs ?? [];
   const knownOffers = new Set(offers.map((o) => o.id));
-  const chosenOffers = Array.isArray(body.offerIds) ? [...new Set(body.offerIds.map(String))].filter((id) => knownOffers.has(id)) : (existing?.offerIds ?? []).filter((id) => knownOffers.has(id));
+  const chosenOffers = all ? [] : Array.isArray(body.offerIds) ? [...new Set(body.offerIds.map(String))].filter((id) => knownOffers.has(id)) : (existing?.offerIds ?? []).filter((id) => knownOffers.has(id));
   // A product's own percent (percents { plans, packs }) – everything else gets the main discount above.
   if (body.percents !== undefined && body.percents !== null && (typeof body.percents !== 'object' || Array.isArray(body.percents))) throw problem(400, 'Własne rabaty produktów: wyślij je jako listę „produkt → procent”.');
   const own = body.percents === null ? { plans: {}, packs: {} } : body.percents ?? {};

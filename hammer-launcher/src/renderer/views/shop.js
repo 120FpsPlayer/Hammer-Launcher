@@ -506,7 +506,7 @@
         facts,
         ended ? h('div.support-ended', icon('info'), h('p', h('span', ended.why === 'off' ? 'Kod od' : 'Twoje wsparcie dla'), ' ', HS.raw(h('b', ended.creator)), ' ', h('span', ended.why === 'off' ? 'już nie działa – wpisz inny kod.' : `skończyło się po ${fmt.count(days, 'dniu', 'dniach', 'dniach')} – wpisz kod jeszcze raz, żeby dalej wspierać.`))) : null,
         form,
-        h('p.hint.support-small', icon('info'), h('span', 'Kod twórcy obniża też ceny Hammer+ i paczek młotków, jeśli twórca go na nie ma – w zakładce „Hammer+ i młotki” wpisze się sam. Twórca nie widzi, kto go wspiera.')),
+        h('p.hint.support-small', icon('info'), h('span', 'Tutaj ceny się nie zmieniają. Ten sam kod daje rabat na Hammer+, paczki młotków i oferty – w zakładce „Hammer+ i młotki” wpisze się sam. Twórca nie widzi, kto go wspiera.')),
       );
       clear(foot, h('button.btn.ghost', { type: 'button', onclick: () => (s && changing ? ((changing = false), draw()) : m.close()) }, s && changing ? 'Wróć' : 'Anuluj'));
       return undefined;

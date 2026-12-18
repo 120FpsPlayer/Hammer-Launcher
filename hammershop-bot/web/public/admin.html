@@ -342,7 +342,7 @@
     <section class="tab" id="tab-kody" role="tabpanel" hidden>
       <div class="grid-2 wide-left">
         <form class="card fields" id="promo-form" novalidate>
-          <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+, na paczki młotków 🔨 i na oferty z launchera. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” (Hammer+ na stronie) albo w launcherze: Sklep → „Hammer+ i młotki” → „Masz kod?” – i od razu widzi, ile zapłaci. <b>Kod twórcy / streamera</b> to ten sam rabat dla widzów jednej osoby – tu widać, ile osób kupiło z jej kodem, bot wysyła jej szczegóły kodu na priv i daje znać o każdym zakupie, a twórca może dostawać <b>młotki 🔨 za każdy zakup</b> z jego kodem.</p></div>
+          <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+, na paczki młotków 🔨 i na oferty z launchera. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” (Hammer+ na stronie) albo w launcherze: Sklep → „Hammer+ i młotki” → „Masz kod?” – i od razu widzi, ile zapłaci. <b>Kod twórcy / streamera</b> to rabat dla widzów jednej osoby i działa <b>na wszystko</b> – tu widać, ile osób kupiło z jej kodem, bot wysyła jej szczegóły kodu na priv i daje znać o każdym zakupie, a twórca może dostawać <b>młotki 🔨 za każdy zakup</b> z jego kodem. Ten sam kod widzowie wpisują w Sklepie z kosmetykami w „Wspieraj twórcę” – bez rabatu, a twórca dostaje procent w młotkach.</p></div>
           <p class="notice warn small" id="promo-owner" hidden>Kody z rabatem dodaje i zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak działają.</p>
           <fieldset><legend>Rodzaj</legend><div class="ann-chips">
             <label class="ann-kind kind-discord"><input type="radio" name="promo-kind" value="promo" checked><i class="ann-dot"></i>Kod promocyjny</label>
@@ -385,14 +385,15 @@
             <label>Limit użyć (opcjonalnie)<input type="number" id="promo-max" min="1" step="1" placeholder="bez limitu"></label>
             <label>Ważny do (opcjonalnie)<input type="datetime-local" id="promo-until"></label>
           </div>
-          <fieldset class="partner-block" id="promo-scope"><legend>🛒 Na co działa kod</legend>
+          <fieldset class="partner-block" id="promo-scope"><legend id="promo-scope-title">🛒 Na co działa kod</legend>
+            <div class="notice small promo-all-note" id="promo-all-note" hidden><b>🎬 Kod twórcy działa na wszystko</b><span>Każdy plan Hammer+, każdą paczkę młotków i każdą ofertę – z rabatem z góry albo z własnym procentem w polu „%” przy produkcie.</span><span id="promo-all-support"></span></div>
             <p class="hint code-own-hint" id="promo-own-hint">Każdy plan i każda paczka ma swoje pole „%”. Puste pole = rabat z góry. Wpisz inny procent tylko dla tego produktu.</p>
             <label class="check"><input type="checkbox" id="promo-on-plus" checked> <span><b>Hammer+</b> kupowany na stronie</span></label>
-            <div class="code-scope" id="promo-plans-box"><div class="code-plans" id="promo-plans"></div><span class="hint">Nic nie zaznaczone = na każdy plan.</span></div>
+            <div class="code-scope" id="promo-plans-box"><div class="code-plans" id="promo-plans"></div><span class="hint scope-pick">Nic nie zaznaczone = na każdy plan.</span></div>
             <label class="check"><input type="checkbox" id="promo-on-hammers"> <span><b>Paczki młotków 🔨</b> kupowane w launcherze (Sklep → „Hammer+ i młotki”)</span></label>
-            <div class="code-scope" id="promo-packs-box" hidden><div class="code-plans" id="promo-packs"></div><span class="hint">Nic nie zaznaczone = na każdą paczkę.</span></div>
+            <div class="code-scope" id="promo-packs-box" hidden><div class="code-plans" id="promo-packs"></div><span class="hint scope-pick">Nic nie zaznaczone = na każdą paczkę.</span></div>
             <label class="check"><input type="checkbox" id="promo-on-offers"> <span><b>Oferty i subskrypcje</b> kupowane w launcherze (zakładka Hammer+ → „Oferty i subskrypcje”)</span></label>
-            <div class="code-scope" id="promo-offers-box" hidden><div class="code-plans" id="promo-offers"></div><span class="hint">Nic nie zaznaczone = na każdą ofertę. Subskrypcja kupiona z kodem zostaje w tej cenie co miesiąc; twórca dostaje młotki tylko za pierwszą płatność.</span></div>
+            <div class="code-scope" id="promo-offers-box" hidden><div class="code-plans" id="promo-offers"></div><span class="hint"><span class="scope-pick">Nic nie zaznaczone = na każdą ofertę. </span>Subskrypcja kupiona z kodem zostaje w tej cenie co miesiąc; twórca dostaje młotki tylko za pierwszą płatność.</span></div>
           </fieldset>
           <p class="notice small promo-example" id="promo-example" hidden></p>
           <label class="check"><input type="checkbox" id="promo-once" checked> Raz na osobę (jedno konto)</label>

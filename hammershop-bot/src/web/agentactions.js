@@ -134,7 +134,9 @@ const TOOLS = [
     name: 'kod_rabatowy',
     description:
       `Przygotuj kod promocyjny albo kod twórcy – rabat na Hammer+ (na stronie w okienku „Dla którego konta Minecraft?” i w launcherze), na paczki młotków i / albo na oferty i subskrypcje kupowane w launcherze (Sklep → „Hammer+ i młotki” → „Masz kod?”). Subskrypcja kupiona z kodem zostaje w tej cenie co miesiąc; twórca dostaje młotki tylko za pierwszą płatność. ${CARD} ` +
-      'Kod twórcy / streamera to ten sam rabat dla widzów jednej osoby (TikTok, Twitch, Kick, YouTube): podaj jej nazwę, a panel pokaże, ile osób kupiło z jej kodem. ' +
+      'Kod twórcy / streamera to rabat dla widzów jednej osoby (TikTok, Twitch, Kick, YouTube): podaj jej nazwę, a panel pokaże, ile osób kupiło z jej kodem. ' +
+      'Kod twórcy działa zawsze na wszystko – każdy plan Hammer+, każdą paczkę młotków i każdą ofertę (na_hammer_plus, na_mlotki, na_oferty, plany i paczki liczą się tylko przy kodzie promocyjnym). ' +
+      'Ten sam kod widzowie wpisują też w Sklepie z kosmetykami w „Wspieraj twórcę”: tam nie mają rabatu, ceny się nie zmieniają, a twórca dostaje procent z ich zakupów za młotki (stan_panelu → sklep → wspieraj_tworce). ' +
       'Gdy podasz jej nick z serwera Discord, bot wyśle jej na priv szczegóły kodu i da znać o każdym zakupie. Rabat zawsze w procentach (1–90%) – stałej kwoty w złotych nie ma. ' +
       'Każdy produkt może mieć własny procent: rabat_procent to rabat główny, a rabaty_planow i rabaty_paczek ustawiają inny procent dla wybranych planów Hammer+ i paczek młotków (np. plan na zawsze −25%, paczka 1000 −5%); produkt bez własnego procentu ma rabat główny. ' +
       'Twórca może dostawać młotki 🔨 za każdy zakup z jego kodem: stałą liczbę (nagroda_mlotki) albo procent zapłaconej kwoty (nagroda_procent; 1 zł = 100 młotków) – wtedy potrzebny jest jego nick z Minecrafta (nick_minecraft), bo młotki trafiają na konto Minecraft.',
@@ -147,11 +149,11 @@ const TOOLS = [
       rabaty_paczek: list('Własny procent dla wybranych paczek młotków, każdy jako "liczba młotków=procent", np. "1000=5", "5000=15"; [] = każda paczka ma rabat główny'),
       limit_uzyc: int('Ile razy można go użyć łącznie (0 = bez limitu)'),
       dni_waznosci: int('Ile dni ma działać od teraz (0 = bez końca)'),
-      plany: list('Id albo nazwy planów, na które działa (ze stan_panelu); [] = na każdy plan'),
-      na_hammer_plus: bool('Czy kod działa na Hammer+ kupowany na stronie (zwykle true)'),
-      na_mlotki: bool('Czy kod działa na paczki młotków kupowane w launcherze (Sklep → Hammer+ i młotki)'),
-      na_oferty: bool('Czy kod działa na oferty i subskrypcje z launchera (stan_panelu → oferty_i_subskrypcje) – na każdą z nich'),
-      paczki: list('Paczki młotków, na które działa – liczby młotków, np. "1000", "5000"; [] = na każdą paczkę'),
+      plany: list('Kod promocyjny: id albo nazwy planów, na które działa (ze stan_panelu); [] = na każdy plan. Kod twórcy działa zawsze na każdy plan'),
+      na_hammer_plus: bool('Kod promocyjny: czy działa na Hammer+ kupowany na stronie (zwykle true). Kod twórcy: zawsze tak'),
+      na_mlotki: bool('Kod promocyjny: czy działa na paczki młotków kupowane w launcherze (Sklep → Hammer+ i młotki). Kod twórcy: zawsze tak'),
+      na_oferty: bool('Kod promocyjny: czy działa na oferty i subskrypcje z launchera (stan_panelu → oferty_i_subskrypcje) – na każdą z nich. Kod twórcy: zawsze tak'),
+      paczki: list('Kod promocyjny: paczki młotków, na które działa – liczby młotków, np. "1000", "5000"; [] = na każdą paczkę. Kod twórcy działa zawsze na każdą paczkę'),
       nagroda_mlotki: int('Kod twórcy: ile młotków twórca dostaje za każdy zakup z kodem (0 = bez stałej nagrody)'),
       nagroda_procent: int('Kod twórcy: jaki procent zapłaconej kwoty wraca do twórcy w młotkach, 1–100 (0 = nie w procentach)'),
       nick_minecraft: str('Kod twórcy z nagrodą: nick twórcy w Minecrafcie – na to konto trafiają młotki; inaczej ""'),
@@ -310,7 +312,7 @@ function panelState(ctx, { full = false } = {}) {
         kod: p.code, rodzaj: p.kind === 'creator' ? `kod twórcy (${p.creator?.name})` : 'kod promocyjny', rabat: row.label, stan: row.state, zakupy: p.uses.length,
         // each product's own discount – only when they differ
         ...(row.mixed && { rabat_glowny: codes.promoLabel({ ...p, percents: null }, currency), rabaty_produktow: Object.fromEntries(row.discounts.map((d) => [d.name, d.label])) }),
-        dziala_na: [row.plus ? 'Hammer+' : null, row.hammers ? 'paczki młotków' : null].filter(Boolean).join(' i '),
+        dziala_na: p.kind === 'creator' ? 'wszystko: Hammer+, paczki młotków i oferty (a w Sklepie z kosmetykami „Wspieraj twórcę” bez rabatu)' : [row.plus ? 'Hammer+' : null, row.hammers ? 'paczki młotków' : null, row.offers ? 'oferty' : null].filter(Boolean).join(' i '),
         ...(row.reward && { nagroda_tworcy: row.rewardLabel, konto_minecraft_tworcy: row.creator?.nick ?? null, mlotki_dla_tworcy_dotad: row.rewarded }),
       };
     }),
@@ -676,15 +678,17 @@ function prepare(name, input, ctx) {
       const code = wanted || (kind === 'creator' ? codes.normalize(creator).replace(/[^A-Z0-9]/g, '').slice(0, 12) : '') || `HAMMER${Math.floor(1000 + Math.random() * 9000)}`;
       if (!codes.CODE.test(code)) return `Kod „${code}” nie pasuje: 4–24 znaki – litery, cyfry, „-” i „_”. Zaproponuj inny.`;
       if (codes.findPromo(code) || codes.itemByCode(code)) return `Kod ${code} już jest – zaproponuj inny.`;
-      const plans = (Array.isArray(input.plany) ? input.plany : []).map((x) => findPlan(x)).filter(Boolean).map((p) => p.id);
-      // What it works on, and the creator's młotki (a fixed number, or a part of what the buyer paid).
-      const onPlus = input.na_hammer_plus !== false;
-      const onHammers = input.na_mlotki === true;
-      const onOffers = input.na_oferty === true;
+      // What it works on – a creator code always on everything – and the creator's młotki (a fixed number, or a part of
+      // what the buyer paid).
+      const all = kind === 'creator';
+      const plans = all ? [] : (Array.isArray(input.plany) ? input.plany : []).map((x) => findPlan(x)).filter(Boolean).map((p) => p.id);
+      const onPlus = all || input.na_hammer_plus !== false;
+      const onHammers = all || input.na_mlotki === true;
+      const onOffers = all || input.na_oferty === true;
       if (!onPlus && !onHammers && !onOffers) return 'Kod musi na coś działać: na Hammer+ (na_hammer_plus), na paczki młotków (na_mlotki), na oferty (na_oferty) albo na kilka naraz.';
       const allPacks = shop.packs();
       const findPack = (x) => allPacks.find((p) => p.id === String(x).trim() || String(p.hammers) === String(x).replace(/\D/g, '')) ?? null;
-      const packs = (Array.isArray(input.paczki) ? input.paczki : []).map(findPack).filter(Boolean).map((p) => p.id);
+      const packs = all ? [] : (Array.isArray(input.paczki) ? input.paczki : []).map(findPack).filter(Boolean).map((p) => p.id);
       // A product's own percent: "plan=25", "1000=5" → { plans { id: n }, packs { id: n } } – every other product gets `percent`.
       const own = ownPercents(input, { plans, packs, onPlus, onHammers, findPack });
       if (typeof own === 'string') return own;
@@ -708,7 +712,8 @@ function prepare(name, input, ctx) {
           ...channels, oncePerPerson: input.raz_na_osobe !== false, firstOnly: input.tylko_pierwszy_zakup === true,
         },
       });
-      return READY(`${kind === 'creator' ? 'Kod twórcy' : 'Kod promocyjny'} ${code}: −${percent}% na ${[onPlus ? 'Hammer+' : '', onHammers ? 'młotki' : '', onOffers ? 'oferty' : ''].filter(Boolean).join(' i ')}${own.said.length ? ` (osobno: ${own.said.join(', ')})` : ''}${rewardType === 'fixed' ? `, twórca dostaje ${fixed} 🔨 za zakup` : rewardType === 'percent' ? `, twórca dostaje ${share}% kwoty w młotkach` : ''}`);
+      const what = [onPlus ? 'Hammer+' : '', onHammers ? 'młotki' : '', onOffers ? 'oferty' : ''].filter(Boolean);
+      return READY(`${kind === 'creator' ? 'Kod twórcy' : 'Kod promocyjny'} ${code}: −${percent}% na ${what.length > 1 ? `${what.slice(0, -1).join(', ')} i ${what.at(-1)}` : what[0]}${own.said.length ? ` (osobno: ${own.said.join(', ')})` : ''}${rewardType === 'fixed' ? `, twórca dostaje ${fixed} 🔨 za zakup` : rewardType === 'percent' ? `, twórca dostaje ${share}% kwoty w młotkach` : ''}`);
     }
 
     case 'przedmiot_na_kod': {
