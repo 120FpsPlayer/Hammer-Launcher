@@ -432,6 +432,20 @@ AI panel („Jarvis”) begins with nothing else.
     „Sprint włączony”, „Tryb AFK” (stays off while playing, dims with 10 FPS after a minute idle, back on a key); hurt
     cam, FOV and volumes only compiled and checked in bytecode. „Mniej FPS w tle” is hidden there (under `VISUALS`). Live hint: focus the window
     (`xdotool windowfocus`) or 1.8.9 pauses itself again under Xvfb. `test/legacyfabric.test.js`.
+  - **„Dołącz do gry”** (the owner, 18 December: „przycisk dołącz do gry … wybierz z swoich wersji … albo utwórz nową
+    … jaka wersja jest rekomendowana, na jakim serwerze”): every friend „W grze” on Znajomi has „Dołącz do gry”, the
+    status line reads „W grze · Minecraft 1.21.8 · mc.hypixel.net”. The heartbeat `me` also carries `version` and
+    `loader` (always) and `place` ('server' | 'world' | 'hidden'; the address and place only with „Pokazuj serwer”);
+    the server is read from the game's own log (`src/main/gameplace.js`: „Connecting to host, port” / „Starting
+    integrated minecraft server” / „Stopping server”; no chat or continuation lines; local addresses never shared).
+    The bot keeps and checks the fields (`community.js` `cleanActivity` / `statusOf`; missing = unknown). The window
+    (`views/invite.js` `joinFriend`, `services.invite.friend` / `acceptFriend`, `src/main/friendjoin.js`): where the
+    friend plays (server card with ping, a hidden server → an address field „Sprawdź”, singleplayer → „Graj ze
+    znajomymi” note), „Polecana wersja” (the friend's, else what the server's ping names), the instances with that
+    version first („Pasuje”), „Utwórz nową instancję – Minecraft X (loader)”, other versions with a warning; it adds
+    the server and starts the game; a hosted world keeps the old invitation window. Needs „Wdróż” for the bot (until
+    then, or with a friend on an older launcher, the place is unknown and the window asks for the address). Not run
+    on Windows or in a live game – tests and the preview only; Forge / legacy log lines were not checked.
   - **Premium look** (`styles.css`, `js/core.js`): a lit sign with the page's icon beside every page title
     (`HS.pageMark`), cards / tiles / rows with a lit edge and depth and **a warm light that follows the mouse**
     (`--mx` / `--my`, registered with `@property` so a card inside a card is not lit), a sheen across the main button
