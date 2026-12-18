@@ -11,9 +11,12 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.1 – not published yet**: the owner's
-  big update of 14 December, described in „The 2.0.1 update” below – the owner, 16 December: „launcher ma mieć wersję
-  2.0.1, a client 3.0.1” (it was numbered 1.0.10, with Hammer Client 2.9.0, until then); **1.0.9 is published** – 13 December, 10:35 UTC,
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.2 – nothing new in it yet**; **2.0.1 is
+  published** – 18 December, 15:11 UTC, the 03e7bb0 build with **Hammer Client 3.0.1**: the owner's big update of 14
+  December, described in „The 2.0.1 update” below – the owner, 16 December: „launcher ma mieć wersję 2.0.1, a client
+  3.0.1” (it was numbered 1.0.10, with Hammer Client 2.9.0, until then); installer SHA-256
+  80a6c2bc290162fcdee12467f2bc28b4eaa5faf00d041d3cf6c1aadc9ccf4a71, sent to Microsoft as a Defender false positive like
+  the versions before; **1.0.9 was published** – 13 December, 10:35 UTC,
   with **Hammer Client 2.8.1**: **„Tryb laptopa” – off means off** (the owner, 11 and again 12 December: „jak go
   wyłączam to ciągle działa … jak wyłączę w launcherze to ma nie działać”). A running game with Hammer Client takes
   the switch at once: the launcher writes an order `options: { id, set }` into that game's
@@ -57,7 +60,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 2.0.1 is published move the branch to 2.0.2,
+  the CI log of the build it came from. The owner publishes himself; once 2.0.2 is published move the branch to 2.0.3,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -159,7 +162,7 @@ AI panel („Jarvis”) begins with nothing else.
   (the emote wheel under H or 1–8: 8 emotes with 3D figures, seen by other Hammer Client players); more
   „aura” on the Graj screen (a light running round the banner, a halo behind the floating hammer, a shine on GRAJ, warm
   light behind the pages).
-- **The 2.0.1 update** (numbered 1.0.10 until 16 December) – on the branch, not published (the owner, 14 December: „przerób zakładkę skórki i połącz ze
+- **The 2.0.1 update** (numbered 1.0.10 until 16 December) – published 18 December (the owner, 14 December: „przerób zakładkę skórki i połącz ze
   sklepem … dodaj walutę, młotek … 1000, 2500 i 5k młotków … jak masz aktywny Hammer+ to co dzień daje ci 10 młotków
   … popraw każdą funkcję z optymalizacji … żeby launcher wyglądał jeszcze bardziej premium … w kliencie pododawaj
   więcej modułów”). The parts:
