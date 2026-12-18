@@ -42,7 +42,7 @@ const AREAS = [
   [/^🧹/, 'stats'],
   [/^😀|^🧩/, 'discord'],
   [/^🛒|^💳|^⚠️ \*\*Płatność/, 'orders'],
-  [/^🎵/, 'tiktok'],
+  [/^🎵/, 'tiktok'], // old lines only – the TikTok tab is gone (18 December), nothing writes them any more
   [/^🔄|^↩️|^🔁|^📥|^⚠️ Restart/, 'bot'],
   [/^🤖/, 'tasks'],
 ];

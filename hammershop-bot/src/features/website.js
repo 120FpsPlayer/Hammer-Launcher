@@ -1271,10 +1271,13 @@ function start(c) {
     const serviceStatus = require('../web/status');
     serviceStatus.start();
     server.on('close', () => serviceStatus.stop());
-    // TikTok (Hammer AI): planned posts go out on time, posts TikTok works on are checked (src/web/tiktok.js)
-    const tiktok = require('../web/tiktok');
-    tiktok.start();
-    server.on('close', () => tiktok.stop());
+    // the old „TikTok” tab of Hammer AI: its token goes, its films stay with a list (src/web/tiktokretired.js)
+    try {
+      const left = require('../web/tiktokretired').retireTikTok(db.dataDir);
+      if (left) console.log(`🎵 TikTok: zakładka usunięta – stary token skasowany${left.films ? `, ${left.films} filmów zostaje w data/tiktok/ (lista: filmy.json)` : ''}.`);
+    } catch (err) {
+      console.warn('🎵 TikTok: nie udało się posprzątać po starej zakładce:', err.message);
+    }
   }
   server.listen(env.web.port, '0.0.0.0', () => {
     console.log(`🌐 Strona na porcie ${env.web.port}${env.web.publicUrl ? ` – ${env.web.publicUrl}` : ''}`);

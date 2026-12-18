@@ -66,8 +66,6 @@
     if (h < 48) return h + ' h temu';
     return Math.round(h / 24) + ' dni temu';
   }
-  // the TikTok tab (assets/agent-tiktok.js) uses the same helpers
-  window.HammerAI = { $, el, api, toast, fmtTime, ago, headers: HEADERS };
 
   /* ── the core ── */
   const STATES = { idle: 'Gotowy', thinking: 'Myślę…', listening: 'Słucham…', speaking: 'Mówię…', error: 'Problem' };
@@ -1276,8 +1274,8 @@
     node.classList.toggle('hot', Boolean(hot && n));
   }
 
-  /* ── the deck: Przegląd · Claude Code · Gracze · Panel admina · Bot i GitHub · TikTok ── */
-  const DECKS = ['przeglad', 'claude', 'gracze', 'panel', 'bot', 'tiktok'];
+  /* ── the deck: Przegląd · Claude Code · Gracze · Panel admina · Bot i GitHub ── */
+  const DECKS = ['przeglad', 'claude', 'gracze', 'panel', 'bot'];
   let deck = 'przeglad';
   function openDeck(name, { focus = false } = {}) {
     if (!DECKS.includes(name)) name = 'przeglad';
@@ -1292,7 +1290,6 @@
     }
     if (name === 'gracze') loadReports();
     if (name === 'bot') loadBot();
-    if (window.HammerTikTok) window.HammerTikTok[name === 'tiktok' ? 'open' : 'close']();
     if (focus) {
       const tab = document.querySelector('.deck-tabs [data-deck="' + name + '"]');
       if (tab) tab.focus();
@@ -1432,7 +1429,7 @@
   const SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
   // (the server names each line's kind – its icon, its name and the panel's tab: src/web/activity.js LOOKS; this is the list for older answers)
   const AREA_TAB = { news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', offers: 'plus', shop: 'sklep', codes: 'kody', contests: 'konkursy', orders: 'zamowienia', discord: 'pulpit', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', featured: 'serwery', community: 'spolecznosc', stats: 'pulpit', premiere: 'pulpit' };
-  const AREA_DECK = { tasks: ['claude', 'zadania →'], bot: ['bot', 'bot →'], tiktok: ['tiktok', 'TikTok →'] };
+  const AREA_DECK = { tasks: ['claude', 'zadania →'], bot: ['bot', 'bot →'] };
   let journalSource = '';
   function renderJournal(list, items, short) {
     if (!list) return;

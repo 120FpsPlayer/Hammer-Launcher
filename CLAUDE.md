@@ -834,13 +834,14 @@ Do **not** build these until he asks; remind him of them when he asks what could
   always included).
 - `POST https://hammerclient.com/api/agent/report` `{ task, state: proposal|working|done|failed|note, text, session,
   commit? }` – `commit` only for an `approved` task.
-- TikTok – drafts only, the owner publishes himself in Hammer AI → TikTok:
-  `POST /api/agent/tiktok/drafts` `{ caption, note, coverMs? }` → `{ post }` (`coverMs`: the frame TikTok shows as the
-  cover, ms into the film – TikTok takes only a frame of the video, so a film's cover is designed as one of its frames,
-  from #10 on frame 0; sent as `video_cover_timestamp_ms` on a direct post, needs „Wdróż” after 1a503e7), then
-  `PUT /api/agent/tiktok/drafts/<post.id>/video?offset=<bytes sent>&total=<file size>` with the bytes as the body (in
-  pieces of a few MB; a 409 answer carries the `offset` to continue from); `GET /api/agent/tiktok/drafts` shows them.
-  Caption: Polish, a hook in the first line, `hammerclient.com`, 3–6 hashtags (#minecraft #hammerlauncher …).
+- **No TikTok tab any more** (the owner, 18 December: TikTok for Developers refused the app – „nie trza mi tego”):
+  Hammer AI has no TikTok tab, the bot no `/api/agent/tiktok…` routes and no TIKTOK_* keys; at the next start the bot
+  deletes the old token file `data/tiktok.json` and keeps the queued films in `data/tiktok/` with a list `filmy.json`
+  (`src/web/tiktokretired.js`). Do not build a TikTok API connection again. A finished film goes to the owner as a file
+  (SendUserFile) with its caption – Polish, a hook in the first line, `hammerclient.com`, 3–6 hashtags (#minecraft
+  #hammerlauncher …) – and he posts it himself in the TikTok app; the cover is one of the film's frames (from #10 on
+  frame 0), he picks it in the app. The profile link on the website (`config.brand.tiktok`) and creators' TikTok
+  channels stay.
 
 ## Videos – the quality the owner expects
 The owner compares every video with the trailers made in the main conversation (TikTok #4 „HAMMER DROP”, #5 „WŁĄCZ
@@ -865,5 +866,6 @@ same engine instead of from scratch.
 - **Honest**: no FPS numbers from slowed footage, no fake counts or reviews, no real people, nothing personal in the
   picture (handles, versions, e-mails – crop or blur), Hammer+ cosmetics labelled „Hammer+”.
 - **Check before handing over**: contact sheets (`review.sh`), the phone overlay, the audio check, and watch the
-  frames yourself. Then upload as a draft and tell the owner in two or three lines what is in it.
+  frames yourself. Then send the film and its cover to the owner (SendUserFile) with the caption and two or
+  three lines on what is in it – he posts it himself in the TikTok app.
 - Work files go in `work/` and `takes/` (git-ignored, gigabytes) – never commit footage or videos.

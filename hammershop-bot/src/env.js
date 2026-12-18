@@ -146,7 +146,7 @@ function webSettings() {
 }
 
 /* ── .env changes without a restart ──
- * Nearly every setting is read when it is used (AI and TikTok keys, Stripe, PayPal, mail, Hammer+, owners and roles,
+ * Nearly every setting is read when it is used (AI keys, Stripe, PayPal, mail, Hammer+, owners and roles,
  * PUBLIC_URL, GITHUB_TOKEN, the panel's keys…), so a saved .env can simply be read again. Only what the process set up
  * at its start needs a restart: the Discord login, the slash commands' server, the site's port, the data folder, the
  * profile and the trusted proxies (parsed once). Those are left as they run and named in the answer instead.
