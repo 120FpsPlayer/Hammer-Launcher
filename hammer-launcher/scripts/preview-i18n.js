@@ -205,6 +205,9 @@ function createPreviewLanguage({ lang = 'pl', collect = false, compare = null, o
 
   /** After every screenshot: what is new on the page, what is still Polish, what does not fit. */
   async function afterShot(page, name) {
+    // A timer of the page may have drawn something a moment ago (the sidebar's Discord card every 5 minutes): the layer
+    // translates it before the next frame or within 250 ms – here it does so at once, so the check sees what a player sees.
+    await page.evaluate(() => window.HS_I18N?.flush?.());
     await drain(page, name);
     if (english) {
       for (const text of await page.evaluate(pageTexts)) {
