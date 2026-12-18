@@ -578,6 +578,109 @@ test('Hammer AI: a code with its own percent for a plan and a pack – the card,
   }
 });
 
+test('„Wspieraj twórcę”: a creator code typed in the Sklep – prices stay, the creator gets 10% of every purchase for 14 days', async () => {
+  const support = (nick, body) => call('POST', '/api/launcher/shop/support', { body, headers: sessionOf(nick) });
+  codes.addPromo({ code: 'KAZGRA', kind: 'creator', percent: 10, hammers: true, creatorName: 'KazGra', creatorNick: 'Kaz', creatorMc: MC.Kaz }, OWNER.id, { currency: 'pln' });
+  codes.addPromo({ code: 'BEZKONTA', kind: 'creator', percent: 10, creatorName: 'Ktoś' }, OWNER.id, { currency: 'pln' });
+  codes.addPromo({ code: 'ZWYKLY5', percent: 5, plus: true }, OWNER.id, { currency: 'pln' });
+  try {
+    // A new account supports nobody; the launcher learns the terms.
+    let s = ok(await shopOf('Grumm')).shop;
+    assert.deepEqual([s.support, s.supportEnded, s.supportPercent, s.supportDays], [null, null, 10, 14]);
+    // What is refused – and pointed elsewhere.
+    refused(await call('POST', '/api/launcher/shop/support', { body: { code: 'KAZGRA' } }), 401, /Sesja launchera/);
+    refused(await support('Grumm', { code: '  ' }), 400, /Wpisz kod twórcy/);
+    refused(await support('Grumm', { code: 'NIEMATAKIEGO' }), 404, /Nie ma takiego kodu twórcy/);
+    refused(await support('Grumm', { code: 'zwykly5' }), 409, /kod promocyjny, nie kod twórcy/);
+    refused(await support('Grumm', { code: 'BEZKONTA' }), 409, /konta Minecraft/);
+    refused(await support('Kaz', { code: 'KAZGRA' }), 409, /To Twój kod twórcy/);
+    // Typed in any case, with spaces: the account supports KazGra for 14 days.
+    const now = Date.now();
+    const got = ok(await support('Grumm', { code: ' kazgra ' }));
+    assert.deepEqual([got.support.code, got.support.creator, got.support.until - got.support.since], ['KAZGRA', 'KazGra', 14 * 86_400_000]);
+    assert.ok(got.support.since >= now - 1000 && got.support.since <= Date.now());
+    assert.deepEqual(got.shop.support, got.support);
+
+    // A purchase: the buyer pays the usual price, the creator gets 10% of it (rounded down) as new młotki.
+    give('Grumm', 3000);
+    s = ok(await shopOf('Grumm')).shop;
+    const first = s.catalogue.find((e) => !e.plus && !e.owned && e.price > 0);
+    const kazBefore = shop.balanceOf(MC.Kaz);
+    const start = shop.balanceOf(MC.Grumm);
+    const { bought } = ok(await buy('Grumm', first.key));
+    assert.equal(bought.price, first.price, 'the price did not change');
+    assert.equal(shop.balanceOf(MC.Grumm), start - first.price);
+    assert.equal(shop.balanceOf(MC.Kaz) - kazBefore, Math.floor(first.price / 10));
+    assert.deepEqual(bought.support, { amount: Math.floor(first.price / 10), creator: 'KazGra', code: 'KAZGRA' });
+    // the creator's wallet history says where the młotki came from
+    assert.deepEqual([shop.walletOf(MC.Kaz).ledger[0].why, shop.walletOf(MC.Kaz).ledger[0].text], ['support', 'Wsparcie od widza – kod KAZGRA']);
+
+    // With Hammer+ the thing costs less – the creator's part is counted from what was really paid.
+    plusRunning.add(MC.Grumm);
+    s = ok(await shopOf('Grumm')).shop;
+    const second = s.catalogue.find((e) => !e.plus && !e.owned && e.plusOff && e.key !== first.key);
+    const kazMid = shop.balanceOf(MC.Kaz);
+    const before = shop.balanceOf(MC.Grumm);
+    ok(await buy('Grumm', second.key));
+    const paid = before - shop.balanceOf(MC.Grumm);
+    assert.ok(paid === second.price && paid < second.was, `${paid} ${second.price} ${second.was}`);
+    assert.equal(shop.balanceOf(MC.Kaz) - kazMid, Math.floor(paid / 10));
+    plusRunning.delete(MC.Grumm);
+
+    // The code's card in the panel counts it: two purchases, the młotki, one supporter now.
+    const row = codes.promoRow(codes.findPromo('KAZGRA'));
+    assert.deepEqual([row.support.buys, row.support.hammers, row.support.now], [2, Math.floor(first.price / 10) + Math.floor(paid / 10), 1]);
+    assert.equal(codes.promoRow(codes.findPromo('ZWYKLY5')).support, null, 'a promo code has no supporters');
+
+    // After 14 days the support ends by itself – the launcher asks for the code again; nothing more goes to the creator.
+    const later = Date.now() + 14 * 86_400_000 + 1000;
+    const ended = shop.supportJson(MC.Grumm, later);
+    assert.deepEqual([ended.support, ended.supportEnded.code, ended.supportEnded.why], [null, 'KAZGRA', 'time']);
+    assert.equal(shop.supportReward({ mc: MC.Grumm, name: 'Grumm' }, 500, later), null);
+    assert.equal(shop.supportersOf('KAZGRA', later), 0);
+    // A code switched off ends it too.
+    codes.findPromo('KAZGRA').active = false;
+    assert.equal(shop.supportJson(MC.Grumm).supportEnded.why, 'off');
+    codes.findPromo('KAZGRA').active = true;
+
+    // „Przestań wspierać”: the next purchase gives the creator nothing.
+    const stopped = ok(await support('Grumm', { stop: true }));
+    assert.deepEqual([stopped.support, stopped.shop.support, stopped.shop.supportEnded], [null, null, null]);
+    const third = ok(await shopOf('Grumm')).shop.catalogue.find((e) => !e.plus && !e.owned && e.price > 0 && e.price <= shop.balanceOf(MC.Grumm));
+    const kazEnd = shop.balanceOf(MC.Kaz);
+    const plain = ok(await buy('Grumm', third.key));
+    assert.equal(plain.bought.support, undefined);
+    assert.equal(shop.balanceOf(MC.Kaz), kazEnd);
+
+    // The owner's settings: the percent (0 = off) and the days; Hammer AI sees them.
+    refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { supportPercent: 60 } }), 400, /Wspieraj twórcę – procent dla twórcy/);
+    refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { supportDays: 0 } }), 400, /ile dni działa kod/);
+    const saved = ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { supportPercent: 20, supportDays: 7 } }));
+    assert.deepEqual([saved.supportPercent, saved.supportDays], [20, 7]);
+    s = ok(await shopOf('Grumm')).shop;
+    assert.deepEqual([s.supportPercent, s.supportDays], [20, 7]);
+    const ctx = { currency: () => 'pln', actions: [], pings: null };
+    assert.deepEqual(agentActions.panelState(ctx).sklep.wspieraj_tworce, { procent_dla_tworcy: 20, dni_dzialania_kodu: 7 });
+    ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { supportPercent: 0 } }));
+    refused(await support('Grumm', { code: 'KAZGRA' }), 409, /wyłączone/);
+    assert.equal(agentActions.panelState(ctx).sklep.wspieraj_tworce, 'wyłączone');
+    ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { supportPercent: 10, supportDays: 14 } }));
+    assert.deepEqual(shop.supportTerms(), { percent: 10, days: 14 });
+
+    // The creator's DM tells them about it (only with a Minecraft account for the młotki).
+    const { textOf } = require('./helpers/fakeInteraction');
+    const creators = require('../src/features/creatorCodes');
+    const dm = textOf(creators.detailsCard(guild, codes.findPromo('KAZGRA'), { currency: 'pln', site: base, plans: [], packs: [] }));
+    assert.ok(dm.includes('„Wspieraj twórcę”') && dm.includes('**10%**') && dm.includes('14 dni'), dm);
+    const none = textOf(creators.detailsCard(guild, codes.findPromo('BEZKONTA'), { currency: 'pln', site: base, plans: [], packs: [] }));
+    assert.ok(!none.includes('Wspieraj twórcę'), none);
+  } finally {
+    plusRunning.delete(MC.Grumm);
+    shop.stopSupport({ mc: MC.Grumm });
+    for (const c of ['KAZGRA', 'BEZKONTA', 'ZWYKLY5']) codes.removePromo(c);
+  }
+});
+
 test('the /mlotki page is served, and what the shop keeps survives a restart of the site', async () => {
   const page = await call('GET', '/mlotki');
   assert.equal(page.status, 200);

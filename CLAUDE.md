@@ -212,6 +212,23 @@ AI panel („Jarvis”) begins with nothing else.
     launcher prints each pack's own percent beside the code on the pack („−10% STREAM10”) and the range in the pill (`cleanPromo` keeps
     `percent`, `views/shop.js` `promoOff`). **Not there**: discounts by code on single cosmetics priced in młotki –
     only plans and packs. Needs „Wdróż”.
+  - **„Wspieraj twórcę”** (the owner, 18 December: „przycisk wspieraj twórcę … kod twórcy … dostaje 10% młotków od
+    totalu zakupu … cena produktów się nie zmienia … tak jak w Fortnite … resetuje co 14 dni”): a button in the
+    Sklep's head opens a window „Wpisz kod twórcy”. Any active creator code whose creator has a Minecraft account
+    (`creator.mc`) works; it is kept per Minecraft account on the bot (`wallet.support { code, creator, at }`) and runs
+    **14 days**, then the player types it again (the strip „Wsparcie twórcy się skończyło” → „Wspieraj dalej”). While
+    it runs **prices do not change** and every purchase with młotki in the Sklep gives the creator **10 %** of the
+    price really paid (rounded down) as new młotki (`shop.supportReward` → wallet line `why: 'support'`; no DM per
+    purchase, the creator never sees who). A promo code, an item code, a gift code or one's own code are refused with
+    a pointer. The percent (0–50, 0 = off and the button is hidden) and the days (1–60) are the owner's in /admin →
+    „Sklep” (`supportPercent`, `supportDays`); the code list shows „💛 Wspieraj twórcę: N zakupów · M młotków ·
+    wspiera teraz K”. Bot: `shop.js` `support` / `stopSupport` / `supportJson` / `supportReward` / `supportersOf`,
+    `codes.supported`, `POST /api/launcher/shop/support { code } | { stop: true }`, the creator's DM card names it,
+    Hammer AI's `sklep` → `wspieraj_tworce`, regulamin §7, the Discord Sklep card. Creator codes on Hammer+ and packs
+    work as before (their own discount and reward); with a support running, „Hammer+ i młotki” → „Masz kod?” fills
+    the same code in by itself when it works there („Wpisany sam”). Launcher: `hammers.support` / `stopSupport`
+    (`cleanSupport`), `views/shop.js` `supportDialog` / `supportButton`, `shopplus.js` `codeCard`. Ran only against
+    the bot's tests and the launcher's preview backend. Needs „Wdróż” together with 2.0.1.
   - **The młotek has its own icon** (the owner, 15 December: „chcę naszą emotkę młotka, a nie tą z Google”): the
     logo's very hammer (`hammer-client/tools/brand/mark.svg`, 133 faces) on a gold coin. Drawn by
     `hammer-launcher/scripts/gen-mlotek.js` (→ `mlotek.svg` detailed, `mlotek-s.svg` for small sizes) and

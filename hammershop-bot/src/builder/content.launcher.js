@@ -233,6 +233,7 @@ function shop(x) {
         `> ${x.E('star')} **Z Hammer+** – 10 młotków codziennie za darmo, a wszystko w Sklepie 50% taniej\n` +
         `> ${x.E('clock')} **Okazja dnia** – co dzień jedna rzecz jest tańsza; którą, widać na ${x.ch('offers')}\n` +
         `> ${x.E('target')} **Kod twórcy albo promocyjny** – wpisz go przy zakupie paczki: zapłacisz mniej, a młotków dostaniesz tyle samo\n` +
+        `> ${x.E('heart')} **Wspieraj twórcę** – w Sklepie kliknij „Wspieraj twórcę” i wpisz kod ulubionego twórcy: ceny się nie zmieniają, a twórca dostaje od nas część każdego Twojego zakupu w młotkach\n` +
         `> ${x.E('gift')} **Giveawaye** na ${x.ch('giveaways')} – młotki, Hammer+ i rzeczy ze Sklepu\n` +
         '-# Młotki i zakupy są przypisane do konta Minecraft – masz je na każdym komputerze. Młotków nie da się wymienić na pieniądze ani przenieść na inne konto.',
     ),

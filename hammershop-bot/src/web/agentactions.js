@@ -284,6 +284,8 @@ function shopState(currency, { full = false } = {}) {
     // what Hammer+ gives for free (the switches „W Hammer+”) and what it takes off the rest
     za_darmo_z_hammer_plus: a.things.filter((t) => t.plus).map((t) => t.name),
     znizka_z_hammer_plus_procent: a.plusPercent,
+    // „Wspieraj twórcę” in the launcher's Sklep: a typed creator code gives its creator this part of every purchase
+    wspieraj_tworce: a.supportPercent ? { procent_dla_tworcy: a.supportPercent, dni_dzialania_kodu: a.supportDays } : 'wyłączone',
     portfele: a.stats.wallets, mlotki_w_portfelach: a.stats.hammers, wydane_mlotki: a.stats.spent,
   };
 }

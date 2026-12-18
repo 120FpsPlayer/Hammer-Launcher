@@ -151,6 +151,12 @@
  *                         running subscriptions read back).
  *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki
  *   POST shop/claim       → { claimed, shop } – the daily młotki of an active Hammer+     403 without one, 409 twice a day
+ *   POST shop/support     { code } | { stop: true } → { support, shop } – „Wspieraj twórcę”: for shop.supportDays the
+ *                         creator of this code gets shop.supportPercent of every purchase with młotki (prices stay);
+ *                         stop: no creator supported any more. The shop's state carries supportPercent, supportDays,
+ *                         support { code, creator, since, until } | null and supportEnded { …, why: 'time' | 'off' } |
+ *                         null; shop/buy's `bought` then has support { amount, creator, code }   404 / 409: not a
+ *                         creator code (the reason in Polish)
  *   POST shop/promo       { code, all? } → { promo { code, label, creator, packs [{ id, price, discount, total, text,
  *                         percent? }] } } – what the packs cost with a promo / creator code (each pack with its own
  *                         percent; label: „−10%”, or „−5% do −15%” when they differ)   409: the code does not work here
@@ -781,7 +787,7 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
 }
 
 // ── „Sklep”: młotki 🔨 – the wallet of the account behind the launcher's session (src/web/shop.js) ──
-const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/claim': 'POST', 'shop/promo': 'POST', 'shop/checkout': 'POST', 'shop/subscription': 'POST' };
+const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/claim': 'POST', 'shop/support': 'POST', 'shop/promo': 'POST', 'shop/checkout': 'POST', 'shop/subscription': 'POST' };
 /**
  * pay: the website's side of card payments (src/web/server.js) – { ready(), currency(), checkout(who, body) → { url,
  * order }, promo(who, code, body) – the prices with a code, check(mc) – asks Stripe about the account's open payments,
@@ -818,6 +824,14 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
     return answer({ bought });
   }
   if (route === 'shop/claim') return answer({ claimed: shop.claim(who, { plus: plusOf(who.mc) }).amount });
+  if (route === 'shop/support') {
+    if (body.stop === true) {
+      shop.stopSupport(who);
+      return answer({ support: null });
+    }
+    if (limited(req, 'launcher-shop-support', 20)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
+    return answer({ support: shop.support(who, body.code) });
+  }
   if (route === 'shop/promo') {
     if (limited(req, 'launcher-shop-promo', 20)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
     const promo = pay.promo ? pay.promo(who, body.code, body) : shop.promoFor(body.code, who, { currency: pay.currency?.() ?? 'pln' });

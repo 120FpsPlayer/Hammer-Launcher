@@ -371,6 +371,8 @@
           const res = await attempt(() => api.hammers.buy(key));
           if (!res) return;
           HS.sound?.play?.('success');
+          const given = res.bought?.support;
+          if (given?.amount) HS.toast('ok', `Twój zakup wsparł ${given.creator}: +${fmt.num(given.amount)} ${fmt.plural(given.amount, 'młotek', 'młotki', 'młotków')} dla twórcy.`, 5000);
           draw(true);
           onDone();
         });
@@ -396,6 +398,132 @@
     });
     draw();
     return m;
+  }
+
+  /*
+   * ── „Wspieraj twórcę” – like a creator code in a big game: typed once, prices stay the same, and the creator gets
+   * a part (supportPercent) of every purchase with młotki for supportDays days; then the player types it again ──
+   */
+  const daysLeft = (s) => Math.max(1, Math.ceil((s.until - Date.now()) / DAY_MS));
+  /** The player's support now: { code, creator, since, until } – null when none runs (or the website has none). */
+  const supportOf = (st = current()) => (st?.supportPercent ? st.support : null);
+  /** A code as a creator code is typed: capitals, digits, „-” and „_”. */
+  const codeOnly = (text) => String(text ?? '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+
+  function supportDialog({ onDone = () => {}, code: first = '' } = {}) {
+    const body = h('div.support-dlg');
+    const foot = h('div.support-foot');
+    const m = HS.modal({ title: 'Wspieraj twórcę', icon: 'heart', body, foot });
+    let changing = false;
+    const done = () => {
+      try {
+        onDone();
+      } catch {
+        // (the page draws itself again on the next state anyway)
+      }
+    };
+    const draw = () => {
+      const st = current();
+      if (!st?.supportPercent) return m.close();
+      const s = supportOf(st);
+      const percent = st.supportPercent;
+      const days = st.supportDays || 14;
+      const facts = h(
+        'div.support-facts',
+        h('div.support-fact', icon('tag'), h('b', 'Ta sama cena'), h('small', 'Płacisz tyle, ile zawsze')),
+        h('div.support-fact.gold', icon('heart'), h('b', `${percent}% dla twórcy`), h('small', 'z każdego zakupu za młotki')),
+        h('div.support-fact', icon('clock'), h('b', fmt.count(days, 'dzień', 'dni', 'dni')), h('small', 'potem wpisujesz kod jeszcze raz')),
+      );
+      if (s && !changing) {
+        const total = Math.max(1, s.until - s.since);
+        const rest = Math.max(0, Math.min(1, (s.until - Date.now()) / total));
+        const n = daysLeft(s);
+        clear(
+          body,
+          h(
+            'div.support-now',
+            fx.embers(7, `support-${s.code}`, 120),
+            h('span.support-heart', icon('heart')),
+            h('div.grow', h('small', 'Wspierasz'), HS.raw(h('b.support-name', s.creator)), h('span.support-code', h('span', 'kod'), ' ', HS.raw(h('b', s.code)))),
+            h('div.support-days', h('b', String(n)), h('small', `${fmt.plural(n, 'dzień', 'dni', 'dni')} jeszcze`)),
+          ),
+          h('div.support-bar', { role: 'progressbar', 'aria-label': 'Ile dni wsparcia zostało', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(rest * 100)) }, h('i', { style: { '--left': rest.toFixed(3) } })),
+          h('p.support-text', h('span', 'Ceny się nie zmieniają –'), ' ', HS.raw(h('b', s.creator)), ' ', h('span', `dostaje od nas ${percent}% z każdego Twojego zakupu za młotki.`), ' ', h('span', `Wsparcie działa do ${fmt.date(s.until)}.`)),
+          facts,
+        );
+        const change = h('button.btn.ghost', { type: 'button', onclick: () => ((changing = true), draw()) }, icon('undo'), 'Zmień kod');
+        const stop = h('button.btn.ghost.danger', { type: 'button' }, icon('close'), 'Przestań wspierać');
+        stop.onclick = () =>
+          HS.busy(stop, async () => {
+            const res = await attempt(() => api.hammers.support({ stop: true }));
+            if (!res) return;
+            HS.toast('info', 'Już nie wspierasz twórcy. Kod możesz wpisać jeszcze raz w każdej chwili.');
+            draw();
+            done();
+          });
+        clear(foot, stop, h('span.grow'), change, h('button.btn.primary', { type: 'button', onclick: () => m.close() }, 'Gotowe'));
+        return undefined;
+      }
+      const ended = !s && st.supportEnded;
+      const input = h('input.input.code-input.support-input', { maxLength: 24, placeholder: 'np. KODTWORCY', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Wpisz kod twórcy', value: codeOnly(first || (ended ? ended.code : '')) });
+      const said = h('p.shop-code-error', { hidden: true, role: 'alert' });
+      input.addEventListener('input', () => {
+        const at = input.selectionStart;
+        input.value = codeOnly(input.value);
+        input.setSelectionRange(at, at);
+        said.hidden = true;
+      });
+      const go = h('button.btn.primary.support-go', { type: 'submit' }, icon('heart'), 'Wspieraj');
+      const form = h('form.support-form', h('label.support-label', { for: 'support-code' }, 'Wpisz kod twórcy'), h('div.support-row', Object.assign(input, { id: 'support-code' }), go), said);
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const typed = codeOnly(input.value);
+        if (!typed) return input.focus();
+        said.hidden = true;
+        return HS.busy(go, async () => {
+          try {
+            const res = await api.hammers.support(typed);
+            changing = false;
+            HS.sound?.play?.('success');
+            HS.toast('ok', `Wspierasz ${res.support.creator}! Ceny się nie zmieniają, a twórca dostaje ${percent}% z Twoich zakupów przez ${fmt.count(days, 'dzień', 'dni', 'dni')}.`, 6000);
+            draw();
+            done();
+          } catch (err) {
+            // the website's own sentence, under the field – where the player typed
+            Object.assign(said, { textContent: err?.message ?? String(err), hidden: false });
+            input.focus();
+          }
+        });
+      });
+      clear(
+        body,
+        h(
+          'div.support-hero',
+          fx.aurora('.support-aurora'),
+          h('span.support-heart.big', icon('heart')),
+          h('div', h('b', 'Wspieraj ulubionego twórcę'), h('p', h('span', 'Wpisz kod twórcy, którego oglądasz. Ceny w Sklepie'), ' ', h('b', 'się nie zmieniają'), h('span', ', a twórca dostaje od nas'), ' ', h('b', `${percent}%`), ' ', h('span', 'wartości każdego Twojego zakupu za młotki.'))),
+        ),
+        facts,
+        ended ? h('div.support-ended', icon('info'), h('p', h('span', ended.why === 'off' ? 'Kod od' : 'Twoje wsparcie dla'), ' ', HS.raw(h('b', ended.creator)), ' ', h('span', ended.why === 'off' ? 'już nie działa – wpisz inny kod.' : `skończyło się po ${fmt.count(days, 'dniu', 'dniach', 'dniach')} – wpisz kod jeszcze raz, żeby dalej wspierać.`))) : null,
+        form,
+        h('p.hint.support-small', icon('info'), h('span', 'Kod twórcy obniża też ceny Hammer+ i paczek młotków, jeśli twórca go na nie ma – w zakładce „Hammer+ i młotki” wpisze się sam. Twórca nie widzi, kto go wspiera.')),
+      );
+      clear(foot, h('button.btn.ghost', { type: 'button', onclick: () => (s && changing ? ((changing = false), draw()) : m.close()) }, s && changing ? 'Wróć' : 'Anuluj'));
+      return undefined;
+    };
+    draw();
+    return m;
+  }
+
+  /** The head's button: „Wspieraj twórcę”, or whom the player supports now and for how long. */
+  function supportButton(onDone) {
+    const st = current();
+    if (!st?.supportPercent) return null;
+    const s = supportOf(st);
+    const open = () => supportDialog({ onDone });
+    if (!s) return h(`button.btn.support-btn${st.supportEnded ? '.ended' : ''}`, { type: 'button', title: 'Wpisz kod twórcy – ceny się nie zmieniają, a twórca dostaje część Twoich zakupów', onclick: open }, icon('heart'), h('span', 'Wspieraj twórcę'), st.supportEnded ? h('i.support-dot', { 'aria-label': 'Wsparcie się skończyło' }) : null);
+    const n = daysLeft(s);
+    return h('button.btn.support-btn.on', { type: 'button', title: `Wspierasz ${s.creator} jeszcze ${n} ${fmt.plural(n, 'dzień', 'dni', 'dni')} – kliknij, żeby zmienić`, onclick: open }, icon('heart'), h('span.support-who', h('small', 'Wspierasz'), HS.raw(h('b', s.creator))));
   }
 
   /* ── the page ── */
@@ -523,6 +651,23 @@
       );
     }
 
+    /* „Wspieraj twórcę” ended (its days are over, or the code stopped working): one line, typed again with one click */
+    function supportEnded() {
+      const st = current();
+      const ended = st?.supportPercent && !st.support ? st.supportEnded : null;
+      if (!ended) return null;
+      const again = h('button.btn.sm.gold', { type: 'button', onclick: () => supportDialog({ onDone: () => (drawWallet(), draw()), code: ended.why === 'off' ? '' : ended.code }) }, icon('heart'), ended.why === 'off' ? 'Wpisz inny kod' : 'Wspieraj dalej');
+      const forget = h('button.btn.sm.ghost.icon', { type: 'button', title: 'Nie, dziękuję', 'aria-label': 'Nie wspieraj dalej' }, icon('close'));
+      forget.onclick = () => HS.busy(forget, async () => void (await attempt(() => api.hammers.support({ stop: true }))));
+      return h(
+        'div.support-strip',
+        h('span.support-heart', icon('heart')),
+        h('div.grow', h('b', ended.why === 'off' ? 'Kod twórcy już nie działa' : 'Wsparcie twórcy się skończyło'), h('small', h('span', ended.why === 'off' ? 'Kod' : 'Twój kod'), ' ', HS.raw(h('b', ended.code)), ' ', h('span', '·'), ' ', HS.raw(h('span', ended.creator)), ' ', h('span', ended.why === 'off' ? '– wpisz kod innego twórcy, jeśli chcesz.' : `– po ${fmt.count(st.supportDays || 14, 'dniu', 'dniach', 'dniach')} wpisuje się go jeszcze raz.`))),
+        again,
+        forget,
+      );
+    }
+
     /* the top of the page: the deal as a showcase, the daily młotki and Hammer+ beside it */
     function hero() {
       const cards = [dealCard(), dailyCard(), plusCard()].filter(Boolean);
@@ -557,6 +702,7 @@
       const filter = h('label.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', 'Ukryj kupione'));
       clear(
         body,
+        supportEnded(),
         HS.shopPlus.banner({ draw, tabGo: () => ((tab = 'hammers'), draw(), body.querySelector('.shop-bar')?.scrollIntoView({ block: 'start', behavior: 'smooth' })) }),
         hero(),
         h(
@@ -601,10 +747,12 @@
     }
 
     const walletBtn = h('button.shop-wallet', { type: 'button', title: 'Twoje młotki – kliknij, żeby zobaczyć historię i paczki', onclick: () => ((tab = 'hammers'), draw()) });
+    const supportBox = h('span.support-slot');
     const drawWallet = () => {
       const st = current();
       walletBtn.hidden = !st;
       if (st) clear(walletBtn, coin('.lg'), h('div', h('b', fmt.num(st.hammers)), h('small', fmt.plural(st.hammers, 'młotek', 'młotki', 'młotków'))), h('span.shop-wallet-add', icon('plus')));
+      clear(supportBox, st ? supportButton(() => (drawWallet(), draw())) : null);
     };
     clear(
       root,
@@ -613,7 +761,7 @@
         h(
           'div.page-head',
           h('div', h('h1', HS.pageMark('store'), 'Sklep'), h('p', 'Wygląd dla Twojej postaci – kupujesz za młotki, po jednej rzeczy i na zawsze.')),
-          h('div.actions', walletBtn, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież Sklep', onclick: () => reload(true) }, icon('refresh'))),
+          h('div.actions', supportBox, walletBtn, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież Sklep', onclick: () => reload(true) }, icon('refresh'))),
         ),
         body,
       ),
@@ -634,5 +782,5 @@
   }
 
   HS.views.shop = { title: 'Sklep', icon: 'store', render };
-  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx };
+  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf };
 })();

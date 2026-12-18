@@ -111,6 +111,8 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
   const who = p.creator?.name ? `**${plain(p.creator.name)}**` : 'twórco';
   const what = things(p);
   const earns = p.reward && p.creator?.mc ? ' Za każdy zakup z Twoim kodem dostajesz **młotki 🔨** do Sklepu w launcherze.' : '';
+  // „Wspieraj twórcę” in the launcher's Sklep – only once the młotki have a Minecraft account to go to
+  const support = p.creator?.mc ? require('../web/shop').supportTerms() : null;
   const intro =
     change === 'changed'
       ? `Cześć ${who}! Zmieniliśmy Twój kod na **${what}** – tak działa od teraz:`
@@ -138,6 +140,7 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
     onPacks(p) ? `> 🧰 **Paczki młotków (w launcherze):** ${group('hammers', chosenPacks, 'każda paczka', packName)}` : null,
     p.reward ? `> 🔨 **Twoja nagroda:** ${codes.rewardLabel(p)}${p.creator?.mc ? ` – na konto Minecraft \`${plain(p.creator.nick ?? '?')}\`` : ' – podaj nam swój nick z Minecrafta, żebyśmy mieli gdzie je wysłać'}` : null,
     p.reward && earned ? `> 💰 **Młotki z kodu do tej pory:** ${earned} 🔨` : null,
+    support ? `> 💛 **Wspieraj twórcę:** ${support.percent}% z zakupów w Sklepie launchera od widzów, którzy wpisali Twój kod${p.support?.hammers ? ` – do tej pory ${p.support.hammers} 🔨` : ''}` : null,
     `> 👥 **Limit:** ${p.maxUses ? `${plural(p.maxUses, 'zakup', 'zakupy', 'zakupów')} (zostało ${Math.max(0, p.maxUses - used)})` : 'bez limitu'}`,
     `> 🔁 ${p.oncePerPerson ? 'Każdy widz może go użyć raz' : 'Widz może go użyć wiele razy'}`,
     p.firstOnly ? '> ⭐ Działa tylko przy pierwszym zakupie' : null,
@@ -152,6 +155,7 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
     onPlus(p) ? `Wrzuć widzom link (w opis filmu, na stream, do bio): ${link} – kod wpisze się sam w okienku zakupu Hammer+` : null,
     onPlus(p) ? `Albo niech wpiszą \`${p.code}\` w okienku zakupu Hammer+ na stronie` : null,
     onPacks(p) ? `Przy młotkach: Hammer Launcher → Sklep → „Hammer+ i młotki” → pole „Masz kod?” i kod \`${p.code}\`` : null,
+    support ? `W Sklepie launchera widzowie mogą też kliknąć **„Wspieraj twórcę”** i wpisać \`${p.code}\` – ceny się nie zmieniają, a Ty dostajesz **${support.percent}%** z każdego ich zakupu za młotki (przez ${plural(support.days, 'dzień', 'dni', 'dni')}, potem wpisują kod jeszcze raz)` : null,
     `Po każdym zakupie z Twoim kodem dostaniesz tu krótką wiadomość${p.reward && p.creator?.mc ? ', a młotki są od razu na Twoim koncie (Hammer Launcher → Sklep)' : ''}`,
   ].filter(Boolean);
   c.addTextDisplayComponents(

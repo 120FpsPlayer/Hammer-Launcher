@@ -43,6 +43,13 @@
  * „Masz kod?” – a promo / creator code lowers the prices (→ { promo } with packs, plans and offers), anything else is
  * tried as a code for an item („Mam kod”, codeitems.js → { redeemed }). Hammer+ bought here reaches the launcher by
  * itself: a refresh that sees plusUntil change asks for the account's code at once (onPlus).
+ *
+ * „Wspieraj twórcę” (from 2.0.1 – the website's shop.js support): the state also carries supportPercent (the creator's
+ * part of each purchase, 0 = switched off or an older website), supportDays, support { code, creator, since, until } |
+ * null and supportEnded { code, creator, since, until, why: 'time' | 'off' } | null. support(code) starts it (the same
+ * code again starts the days anew), stopSupport() ends it. Prices never change; while it runs every purchase with
+ * młotki gives the creator new młotki – buy() then says so (bought.support { amount, creator, code }); the creator's
+ * own history shows them as `why: 'support'`.
  */
 
 const crypto = require('node:crypto');
@@ -51,7 +58,7 @@ const { cleanPlusPercent } = require('./plusset');
 const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', 'sword', 'pickaxe', 'bow', 'exclusive']; // sword, pickaxe, bow: item skins
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
 const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow'];
-const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator'];
+const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator', 'support'];
 const PROMO_CODE = /^[A-Z0-9_-]{4,24}$/;
 const PACK = /^p\d{1,7}$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
@@ -172,6 +179,16 @@ function cleanSub(s) {
   };
 }
 
+/** „Wspieraj twórcę”: the support the website names → { code, creator, since, until, why? } | null. */
+function cleanSupport(raw, ended = false) {
+  const code = cleanCode(raw?.code);
+  const since = int(raw?.since, 1e14);
+  const until = int(raw?.until, 1e14);
+  if (!code || !since || !until || until <= since) return null;
+  const why = ended ? (raw.why === 'off' ? 'off' : 'time') : null;
+  return { code, creator: text(raw.creator, 40) || code, since, until, ...(why && { why }) };
+}
+
 /** The website's whole answer, cleaned – null when it is not a shop state at all. */
 function cleanState(raw) {
   if (!raw || typeof raw !== 'object' || int(raw.hammers) == null || !Array.isArray(raw.catalogue)) return null;
@@ -199,6 +216,11 @@ function cleanState(raw) {
     offers,
     subscriptions,
     plusUntil,
+    // „Wspieraj twórcę” – a website before 2.0.1 sends none of it: supportPercent 0 hides the button
+    supportPercent: int(raw.supportPercent, 100) ?? 0,
+    supportDays: int(raw.supportDays, 365) ?? 0,
+    support: cleanSupport(raw.support),
+    supportEnded: raw.support ? null : cleanSupport(raw.supportEnded, true),
     currency: /^[a-z]{3}$/.test(raw.currency ?? '') ? raw.currency : 'pln',
     deal: dealEntry ? { key: dealEntry.key, percent: int(raw.deal.percent, 99) ?? 0, endsIn: int(raw.deal.endsIn, 2 * 86_400_000) ?? 0 } : null,
     catalogue,
@@ -366,7 +388,7 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     }
   }
 
-  /** Buys one thing with młotki → { bought { key, name, price, hammers, item? }, shop }. */
+  /** Buys one thing with młotki → { bought { key, name, price, hammers, n?, support? }, shop }. */
   async function buy(key) {
     const a = who();
     if (typeof key !== 'string' || !KEY.test(key)) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
@@ -374,7 +396,32 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     const shop = await keep(a, res?.shop);
     await holdingsChanged();
     const b = res?.bought ?? {};
-    return { bought: { key, name: text(b.name, 60), price: int(b.price, 1e7) ?? 0, hammers: int(b.hammers) ?? shop.hammers, ...(int(b.item?.n) && { n: b.item.n }) }, shop };
+    // „Wspieraj twórcę”: what this purchase gave the supported creator (the price was the same)
+    const given = int(b.support?.amount, 1e7);
+    const support = given ? { amount: given, creator: text(b.support.creator, 40) || cleanCode(b.support.code), code: cleanCode(b.support.code) } : null;
+    return { bought: { key, name: text(b.name, 60), price: int(b.price, 1e7) ?? 0, hammers: int(b.hammers) ?? shop.hammers, ...(int(b.item?.n) && { n: b.item.n }), ...(support && { support }) }, shop };
+  }
+
+  /**
+   * „Wspieraj twórcę”: from now on the creator of this code gets a part of every purchase with młotki (prices stay)
+   * for supportDays days → { support, shop }. The website's refusals are thrown (a promo code, an item code, one's own).
+   */
+  async function support(codeRaw) {
+    const a = who();
+    const code = cleanCode(codeRaw);
+    if (!code) throw new Error('Wpisz kod twórcy – od 4 do 24 znaków: litery, cyfry, „-” i „_”.');
+    const res = await call('POST', '/shop/support', { code });
+    const shop = await keep(a, res?.shop);
+    const now = cleanSupport(res?.support) ?? shop.support;
+    if (!now) throw new Error('Sklep odpowiedział inaczej, niż powinien – spróbuj za chwilę.');
+    return { support: now, shop };
+  }
+
+  /** „Przestań wspierać” – also forgets a support that ended. → { shop } */
+  async function stopSupport() {
+    const a = who();
+    const res = await call('POST', '/shop/support', { stop: true });
+    return { shop: await keep(a, res?.shop) };
   }
 
   /** The daily młotki of an active Hammer+ → { claimed, shop }. */
@@ -456,7 +503,7 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     return { promo };
   }
 
-  return { state, refresh, buy, claim, promo, checkout, subscription, code };
+  return { state, refresh, buy, claim, promo, checkout, subscription, code, support, stopSupport };
 }
 
-module.exports = { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl, cleanOffer, cleanPlan, cleanSub, payTarget, KINDS };
+module.exports = { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, cleanSupport, checkoutUrl, cleanOffer, cleanPlan, cleanSub, payTarget, KINDS };

@@ -9,6 +9,9 @@
  *   · the daily gift of an active Hammer+ (claim – once a Polish day);
  *   · a creator code (src/web/codes.js): someone bought Hammer+ or a pack with the creator's code – the creator's
  *     reward lands in the wallet of their Minecraft account (rewardCreator – once per order);
+ *   · „Wspieraj twórcę” (support): a player typed a creator's code in the launcher's Sklep – for SUPPORT_DAYS days every
+ *     purchase with młotki in the Sklep gives the code's creator SUPPORT_PERCENT of what was paid (new młotki, the
+ *     price does not change; why: 'support'); then the code has to be typed again;
  *   · the owner (grant – the panel's „Daj młotki”, Hammer AI).
  *   · a prize (prize – a Discord giveaway with młotki, src/features/ai/prizes.js): once per win, whatever asks twice;
  * and are spent on:
@@ -30,7 +33,7 @@
  * (priceFor – both are shown). The packs, the prices, the daily gift, the deal, what Hammer+ gives for free and its
  * discount are the owner's to change in the panel („Sklep”).
  *
- * The launcher's API is in src/web/launcher.js (GET shop, POST shop/buy, shop/claim, shop/checkout), with the
+ * The launcher's API is in src/web/launcher.js (GET shop, POST shop/buy, shop/claim, shop/support, shop/checkout), with the
  * community session (X-Hammer-Session) saying whose wallet it is.
  */
 
@@ -49,6 +52,11 @@ const MAX_PACKS = 6;
 const LEDGER = 30;
 const DAILY = 10;
 const DEAL = 30; // percent
+const SUPPORT_PERCENT = 10; // „Wspieraj twórcę”: the creator's part of a purchase, until the owner sets another
+const SUPPORT_DAYS = 14; // how long a typed creator code holds
+const MAX_SUPPORT_PERCENT = 50;
+const MAX_SUPPORT_DAYS = 60;
+const DAY_MS = 86_400_000;
 const GONE = 'Tego nie ma już w sklepie – odśwież sklep.';
 const PROMO_LABEL = 16; // what the launcher keeps of a code's label (hammer-launcher/src/main/hammers.js cleanPromo)
 
@@ -126,6 +134,8 @@ const data = (create = false) => store.shop(create);
 const whole = (value, min, max) => (Number.isInteger(value) && value >= min && value <= max ? value : null);
 const dailyAmount = () => whole(data().daily, 0, 1000) ?? DAILY;
 const dealPercent = () => whole(data().deal, 0, 90) ?? DEAL;
+const supportPercent = () => whole(data().supportPercent, 0, MAX_SUPPORT_PERCENT) ?? SUPPORT_PERCENT;
+const supportDays = () => whole(data().supportDays, 1, MAX_SUPPORT_DAYS) ?? SUPPORT_DAYS;
 const kindPrice = (kind) => whole(data().kinds?.[kind], 1, codes.MAX_PRICE) ?? KINDS[kind].price;
 /** A thing's price without the deal – 0: the owner took it off the shelf. */
 const basePrice = (entry) => whole(data().items?.[entry.key], 0, codes.MAX_PRICE) ?? kindPrice(entry.priceKind);
@@ -312,6 +322,11 @@ function stateFor(account, { plus = false, now = Date.now(), currency = 'pln', p
     deal: deal ? { key: deal.key, percent: deal.percent, endsIn: untilMidnight(now) } : null,
     catalogue: catalogue(account, { plus, now }),
     history: (w?.ledger ?? []).slice(0, 12),
+    // „Wspieraj twórcę”: the percent and the days (percent 0 – the owner turned it off), the creator supported now and
+    // the support that ended (its days are over, or the code stopped working) – the launcher asks for the code again
+    supportPercent: supportPercent(),
+    supportDays: supportDays(),
+    ...supportJson(account.mc, now),
   };
 }
 
@@ -329,7 +344,8 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
     if (balance < item.price) throw short(item.price);
     const got = codes.take(item, account, { plus, now, shop: true }); // says why not: sold out, Hammer+ only, gone
     const w = move(account.mc, -item.price, 'buy', item.name, { nick: account.name, now, key });
-    return { key, name: item.name, price: item.price, hammers: w.balance, item: codes.publicItem(item, got.owner) };
+    const support = supportReward(account, item.price, now);
+    return { key, name: item.name, price: item.price, hammers: w.balance, item: codes.publicItem(item, got.owner), ...(support && { support }) };
   }
   const entry = BY_KEY.get(key);
   const price = entry ? priceFor(entry, now, plus) : 0;
@@ -338,7 +354,97 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
   if (balance < price) throw short(price);
   own(account.mc, key, now);
   const w = move(account.mc, -price, 'buy', labelOf(entry), { nick: account.name, now, key });
-  return { key, name: labelOf(entry), price, hammers: w.balance };
+  const support = supportReward(account, price, now);
+  return { key, name: labelOf(entry), price, hammers: w.balance, ...(support && { support }) };
+}
+
+// ───────────── „Wspieraj twórcę” ─────────────
+/** How a creator is named to the players who support them. */
+const creatorName = (p) => line(p.creator?.name || p.creator?.nick || p.code, 40);
+
+/** Why this account cannot support this code now – a Polish sentence – or null. */
+function supportRefusal(p, mc, now) {
+  if (!p.active) return 'Ten kod twórcy już nie działa.';
+  if (p.expiresAt && now > p.expiresAt) return 'Ten kod twórcy wygasł.';
+  if (p.kind !== 'creator' || !p.creator) return 'To kod promocyjny, nie kod twórcy – wpisz go w zakładce „Hammer+ i młotki” → „Masz kod?”.';
+  if (!p.creator.mc) return 'Ten twórca nie ma jeszcze podpiętego konta Minecraft, więc nie ma dokąd wysłać młotków – daj nam znać ticketem na Discordzie.';
+  if (p.creator.mc === mc) return 'To Twój kod twórcy – jest dla Twoich widzów, sam nie możesz się wspierać.';
+  return null;
+}
+
+/**
+ * The account's „Wspieraj twórcę” → { support { code, creator, since, until } | null, supportEnded { code, creator,
+ * since, until, why: 'time' | 'off' } | null }. support: the creator gets their part of every purchase until `until`;
+ * supportEnded: the days are over ('time') or the code no longer works ('off') – the launcher asks for it again.
+ */
+function supportJson(mc, now = Date.now()) {
+  const s = walletOf(mc)?.support;
+  if (!s?.code) return { support: null, supportEnded: null };
+  const p = codes.findPromo(s.code);
+  const base = { code: s.code, creator: p ? creatorName(p) : line(s.creator, 40) || s.code, since: s.at, until: s.at + supportDays() * DAY_MS };
+  if (!p || supportRefusal(p, mc, now)) return { support: null, supportEnded: { ...base, why: 'off' } };
+  if (now >= base.until) return { support: null, supportEnded: { ...base, why: 'time' } };
+  return { support: base, supportEnded: null };
+}
+
+/**
+ * „Wspieraj twórcę” in the launcher's Sklep: the account supports the creator of this code for supportDays() days from
+ * now (the same code typed again starts the days anew). Prices do not change. → the support (supportJson)
+ */
+function support(account, codeRaw, now = Date.now()) {
+  if (!supportPercent()) throw problem(409, 'Wspieranie twórców jest teraz wyłączone.');
+  const code = codes.normalize(codeRaw);
+  if (!code) throw problem(400, 'Wpisz kod twórcy.');
+  const p = codes.findPromo(code);
+  if (!p) {
+    if (codes.itemByCode(code)) throw problem(409, 'To kod na przedmiot, nie kod twórcy – wpisz go w zakładce Skórka → „Mam kod”.');
+    if (require('./giftcodes').isGift(code)) throw problem(409, 'To kod-prezent, nie kod twórcy – wpisz go w zakładce Skórka → „Mam kod”.');
+    throw problem(404, 'Nie ma takiego kodu twórcy – sprawdź pisownię.');
+  }
+  const why = supportRefusal(p, account.mc, now);
+  if (why) throw problem(409, why);
+  const w = walletOf(account.mc, true);
+  if (account.name) w.nick = line(account.name, 16);
+  w.support = { code: p.code, creator: creatorName(p), at: now };
+  store.saveShop();
+  return supportJson(account.mc, now).support;
+}
+
+/** The account stops supporting its creator (or forgets the support that ended). → true when there was one */
+function stopSupport(account) {
+  const w = walletOf(account.mc);
+  if (!w?.support) return false;
+  delete w.support;
+  store.saveShop();
+  return true;
+}
+
+/**
+ * A purchase with młotki while the account supports a creator: the creator's part of what was paid (supportPercent(),
+ * rounded down – the buyer pays the same) lands in the wallet of the creator's Minecraft account as new młotki.
+ * → { amount, creator, code } | null (no support, nothing to give)
+ */
+function supportReward(account, paid, now = Date.now()) {
+  const percent = supportPercent();
+  const s = supportJson(account.mc, now).support;
+  if (!percent || !s || !(paid > 0)) return null;
+  const amount = Math.floor((paid * percent) / 100);
+  if (amount < 1) return null;
+  const p = codes.findPromo(s.code);
+  move(p.creator.mc, amount, 'support', `Wsparcie od widza – kod ${p.code}`, { nick: p.creator.nick, now, capped: false });
+  codes.supported(p.code, amount, now);
+  return { amount, creator: s.creator, code: p.code };
+}
+
+/** What „Wspieraj twórcę” gives now → { percent, days } | null (switched off). */
+const supportTerms = () => (supportPercent() ? { percent: supportPercent(), days: supportDays() } : null);
+
+/** How many accounts support this code now. */
+function supportersOf(codeRaw, now = Date.now()) {
+  const code = codes.normalize(codeRaw);
+  let n = 0;
+  for (const [mc, w] of Object.entries(data().wallets ?? {})) if (w.support?.code === code && supportJson(mc, now).support) n++;
+  return n;
 }
 
 /** The daily gift of an active Hammer+. → { amount, hammers } */
@@ -533,7 +639,8 @@ function setPacks(list, { currency = 'pln' } = {}) {
  * day's deal; null / '' – a random thing each day), today (true: only for today's Polish day, false: until changed) },
  * kinds { kind: price } (no longer in the panel – every thing has its own price there), items { '<kind>/<id>': price |
  * 0 (not sold) | null (the standard price again) }, plus { '<kind>/<id>': free with Hammer+ (true / false) },
- * plusPercent (what Hammer+ takes off the rest, 0 = nothing) } – only what is given changes.
+ * plusPercent (what Hammer+ takes off the rest, 0 = nothing), supportPercent („Wspieraj twórcę”: the creator's part of
+ * a purchase, 0 = off), supportDays (how long a typed creator code holds) } – only what is given changes.
  */
 function setSettings(body = {}, now = Date.now()) {
   const d = data(true);
@@ -542,10 +649,12 @@ function setSettings(body = {}, now = Date.now()) {
     if (value === '' || value === null || !Number.isInteger(n) || n < min || n > max) throw problem(400, `${what}: liczba od ${min} do ${max}.`);
     return n;
   };
-  const next = { daily: d.daily, deal: d.deal, dealKey: d.dealKey, dealDay: d.dealDay, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) }, plusPercent: d.plusPercent, plusSet: plusset.nextOverrides(body.plus, (key) => BY_KEY.has(key)) };
+  const next = { daily: d.daily, deal: d.deal, dealKey: d.dealKey, dealDay: d.dealDay, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) }, plusPercent: d.plusPercent, supportPercent: d.supportPercent, supportDays: d.supportDays, plusSet: plusset.nextOverrides(body.plus, (key) => BY_KEY.has(key)) };
   if (body.daily !== undefined) next.daily = number(body.daily, 0, 1000, 'Młotki dziennie z Hammer+');
   if (body.deal !== undefined) next.deal = number(body.deal, 0, 90, 'Okazja dnia (procent zniżki)');
   if (body.plusPercent !== undefined) next.plusPercent = number(body.plusPercent, 0, plusset.MAX_PERCENT, 'Zniżka z Hammer+ (procent)');
+  if (body.supportPercent !== undefined) next.supportPercent = number(body.supportPercent, 0, MAX_SUPPORT_PERCENT, 'Wspieraj twórcę – procent dla twórcy');
+  if (body.supportDays !== undefined) next.supportDays = number(body.supportDays, 1, MAX_SUPPORT_DAYS, 'Wspieraj twórcę – ile dni działa kod');
   for (const [kind, value] of Object.entries(Object(body.kinds))) {
     if (!Object.hasOwn(KINDS, kind)) throw problem(400, `Nieznany rodzaj rzeczy: ${line(kind, 30)}.`);
     next.kinds[kind] = number(value, 1, codes.MAX_PRICE, `Cena (${KINDS[kind].name})`);
@@ -582,6 +691,7 @@ function settingsJson(now = Date.now()) {
   const deal = dealOf(now);
   return {
     daily: dailyAmount(), deal: dealPercent(), plusPercent: plusset.percent(), plusStandard: plusset.PERCENT,
+    supportPercent: supportPercent(), supportDays: supportDays(), supportStandard: { percent: SUPPORT_PERCENT, days: SUPPORT_DAYS },
     today: deal ? { key: deal.key, name: labelOf(BY_KEY.get(deal.key)), was: deal.was, price: deal.price, picked: deal.picked } : null,
     // the owner's pick: { key, name, today (only for today) , holds (it is today's deal) } | null (random)
     dealPick: typeof data().dealKey === 'string' && BY_KEY.has(data().dealKey)
@@ -636,7 +746,8 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
-  HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, DAILY, DEAL, MAX_PACKS, MAX_PRIZE,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
+  support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, walletRows, moveRows, virtualId, labelOf,
 };

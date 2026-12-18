@@ -942,6 +942,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('hammers:checkout', (what, code, consent) => s().hammers.checkout(payWhat(what), typeof code === 'string' ? code.slice(0, 40) : '', consent === true));
     handle('hammers:subscription', (id, action) => s().hammers.subscription(typeof id === 'string' ? id.slice(0, 90) : '', action === 'resume' ? 'resume' : action === 'cancel' ? 'cancel' : ''));
     handle('hammers:code', (code) => s().hammers.code(typeof code === 'string' ? code.slice(0, 64) : ''));
+    // „Wspieraj twórcę”: a creator code to support (prices stay) – or { stop: true }
+    handle('hammers:support', (code) => (code && typeof code === 'object' && code.stop === true ? s().hammers.stopSupport() : s().hammers.support(typeof code === 'string' ? code.slice(0, 40) : '')));
 
     // Hammer+: the code is checked here, in the main process – and so is every feature it unlocks.
     handle('plus:status', () => s().plus.status());

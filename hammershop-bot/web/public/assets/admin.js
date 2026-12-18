@@ -1724,6 +1724,8 @@
         // each product's discount – only when the code gives them different percents (an own percent is lit)
         p.mixed ? el('div', { class: 'code-percents' }, (p.discounts || []).map(function (d) { return el('span', { class: 'code-percent' + (d.own ? ' own' : ''), text: d.name + ' ' + d.label }); })) : null,
         p.reward ? el('div', { class: 'small code-reward', text: '🔨 Twórca dostaje: ' + p.rewardLabel + (p.creator && p.creator.nick ? ' · konto Minecraft: ' + p.creator.nick : '') + (p.rewarded ? ' · do tej pory ' + hammersText(p.rewarded) : '') }) : null,
+        // „Wspieraj twórcę” in the launcher's Sklep – players who typed this code give its creator a part of what they spend
+        p.support && (p.support.buys || p.support.now) ? el('div', { class: 'small code-reward', text: '💛 Wspieraj twórcę: ' + plural(p.support.buys, 'zakup', 'zakupy', 'zakupów') + ' w Sklepie · ' + hammersText(p.support.hammers) + ' dla twórcy · wspiera teraz ' + plural(p.support.now, 'gracz', 'graczy', 'graczy') + (p.support.last ? ' · ostatnio ' + when(p.support.last) : '') }) : null,
         el('div', { class: 'small', text: facts }),
         el('div', { class: 'muted small', text: rules + (p.note ? ' · ' + p.note : '') }),
         el('div', { class: 'row' }, actions),
@@ -1742,7 +1744,7 @@
       var buys = list.reduce(function (s, p) { return s + p.uses; }, 0);
       var totals = $('promo-totals');
       totals.textContent = '';
-      [[String(buys), 'zakupów z kodem'], [money(list.reduce(function (s, p) { return s + p.revenue; }, 0), cur), 'zarobione z kodami'], [money(list.reduce(function (s, p) { return s + p.given; }, 0), cur), 'oddane w rabatach'], [String(list.filter(function (p) { return p.kind === 'creator'; }).length), 'kodów twórców'], [String(list.reduce(function (s, p) { return s + (p.rewarded || 0); }, 0)) + ' 🔨', 'młotków dla twórców']].forEach(function (s) {
+      [[String(buys), 'zakupów z kodem'], [money(list.reduce(function (s, p) { return s + p.revenue; }, 0), cur), 'zarobione z kodami'], [money(list.reduce(function (s, p) { return s + p.given; }, 0), cur), 'oddane w rabatach'], [String(list.filter(function (p) { return p.kind === 'creator'; }).length), 'kodów twórców'], [String(list.reduce(function (s, p) { return s + (p.rewarded || 0) + (p.support ? p.support.hammers : 0); }, 0)) + ' 🔨', 'młotków dla twórców']].forEach(function (s) {
         totals.appendChild(el('div', { class: 'stat' }, [el('b', { text: s[0] }), el('span', { text: s[1] })]));
       });
       totals.hidden = !list.length;
@@ -3002,7 +3004,7 @@
     if (!$('tab-sklep')) return;
     var shop = { data: null };
     var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
-    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy' }; // (= MOVE_WHY in src/web/admin.js)
+    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy' }; // (= MOVE_WHY in src/web/admin.js)
     // The packs of młotki are set in the Hammer+ tab (one editor – admin-offers.js); here only what is on sale now.
     function packsNow(r) {
       var box = $('shop-packs-now');
@@ -3059,6 +3061,12 @@
         $('shop-deal').value = r.deal;
         $('shop-plus-percent').value = r.plusPercent;
         $('shop-plus-percent-hint').textContent = '0 = bez zniżki · standardowo ' + r.plusStandard + '%';
+        $('shop-support-percent').value = r.supportPercent;
+        $('shop-support-days').value = r.supportDays;
+        if (r.supportStandard) {
+          $('shop-support-percent-hint').textContent = '0 = wyłączone · standardowo ' + r.supportStandard.percent + '%';
+          $('shop-support-days-hint').textContent = 'potem wpisuje go jeszcze raz · standardowo ' + r.supportStandard.days;
+        }
         shopDeal(r);
         // „Cennik rzeczy”: every thing with its own price, grouped by kind (an empty field – the kind's standard price)
         var standard = {};
@@ -3132,7 +3140,7 @@
     $('shop-gift-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var key = $('shop-deal-pick').value;
-      var body = { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value), plusPercent: Number($('shop-plus-percent').value), dealPick: { key: key || null, today: Boolean(key) && $('shop-deal-for').value === 'today' } };
+      var body = { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value), plusPercent: Number($('shop-plus-percent').value), supportPercent: Number($('shop-support-percent').value), supportDays: Number($('shop-support-days').value), dealPick: { key: key || null, today: Boolean(key) && $('shop-deal-for').value === 'today' } };
       busy(event.target, api('PUT', 'shop/settings', body)).then(function () { toast('Zapisane – launcher pokaże to przy następnym odświeżeniu Sklepu.'); return loaders.sklep(); }).catch(oops);
     });
     /* the price list: a search by name and a pick of one kind */

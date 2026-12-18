@@ -28,6 +28,8 @@
  *      goes to), streams { tiktok, twitch, kick, youtube – each a channel name or null }, told { at, ok } (the last
  *      details DM) | null } | null,
  *      note, active,
+ *      support { buys, hammers, last } (creator codes: purchases with młotki in the launcher's Sklep made while a player
+ *      supported the code with „Wspieraj twórcę”, and the młotki its creator got for them – src/web/shop.js supportReward),
  *      uses [{ userId (a Discord id, or 'mc:<uuid>' for a pack bought in the launcher), orderId, at, amount (paid),
  *      discount, what ('plus' | 'hammers' | 'offer'), reward? (młotki the creator got) }], createdAt, createdBy }
  *
@@ -487,6 +489,18 @@ function rewarded(code, orderId, hammers) {
   return use;
 }
 
+/**
+ * „Wspieraj twórcę”: a purchase with młotki gave the code's creator `hammers` (src/web/shop.js supportReward) – counted
+ * on the code for the panel, never who bought. → the promo | null
+ */
+function supported(code, hammers, now = Date.now()) {
+  const p = findPromo(code);
+  if (!p) return null;
+  p.support = { buys: (p.support?.buys ?? 0) + 1, hammers: (p.support?.hammers ?? 0) + hammers, last: now };
+  store.saveCodes();
+  return p;
+}
+
 /** The creator's details DM went out (ok) or did not reach them – the panel shows it under the code. → the promo | null */
 function told(code, ok, now = Date.now()) {
   const p = findPromo(code);
@@ -510,6 +524,8 @@ function promoRow(p, { now = Date.now(), currency } = {}) {
     discounts: rows.map((r) => ({ what: r.what, id: r.id, name: r.name, label: r.label, own: r.own })),
     expiresAt: p.expiresAt, plus: p.plus !== false, plans: p.plans ?? [], hammers: p.hammers === true, packs: p.packs ?? [], offers: p.offers === true, offerIds: p.offerIds ?? [],
     reward: p.reward ?? null, rewardLabel: rewardLabel(p), rewarded: p.uses.reduce((s, u) => s + (u.reward ?? 0), 0),
+    // „Wspieraj twórcę” in the launcher's Sklep: purchases, the creator's młotki from them, who supports the code now
+    support: p.kind === 'creator' ? { buys: p.support?.buys ?? 0, hammers: p.support?.hammers ?? 0, last: p.support?.last ?? null, now: require('./shop').supportersOf(p.code, now) } : null,
     creator: p.creator ? { ...p.creator, mc: p.creator.mc ?? null, nick: p.creator.nick ?? null, links: require('../features/streamers').links(p.creator.streams) } : null, note: p.note, active: p.active, state,
     uses: p.uses.length, usesPlus: p.uses.filter((u) => u.what !== 'hammers' && u.what !== 'offer').length, usesHammers: p.uses.filter((u) => u.what === 'hammers').length, usesOffers: p.uses.filter((u) => u.what === 'offer').length,
     held: heldBy(p.code, now).length, revenue, given, lastUse: p.uses.at(-1)?.at ?? null, createdAt: p.createdAt, createdBy: p.createdBy,
@@ -820,7 +836,7 @@ function itemRow(item, now = Date.now()) {
 
 module.exports = {
   CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
-  normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, heldBy, minimum, money,
+  normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,
   items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, take, unavailable, addSource, ownedBy, MAX_PRICE,

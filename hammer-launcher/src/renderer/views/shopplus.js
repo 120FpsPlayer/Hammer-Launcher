@@ -32,6 +32,11 @@
    */
   let codeNote = null;
   const NOTE_MS = 30_000;
+  /**
+   * „Wspieraj twórcę” (views/shop.js): the supported creator's code goes into „Masz kod?” by itself – once per account
+   * and code (and again after a payment), and only when it lowers something here; „Usuń kod” leaves it out.
+   */
+  let supportTried = null;
   const current = () => {
     const st = ui().current();
     if (promo && promo.account !== st?.account.id) promo = null;
@@ -249,6 +254,7 @@
       if (!res) return;
       payDialog({ kind, item, before }, () => {
         promo = null; // a code is usually for one purchase – the next one asks again
+        supportTried = null; // (the supported creator's code goes in again)
         draw();
       });
     });
@@ -406,6 +412,19 @@
   /** „Masz kod?” – one field: a promo / creator code, a Hammer+ code (HP1.…) or a code for an item. */
   function codeCard(draw) {
     const st = current();
+    const backing = HS.shopUi.supportOf?.(st);
+    const tryKey = backing ? `${st.account.id}:${backing.code}` : null;
+    if (!promo && backing && supportTried !== tryKey) {
+      supportTried = tryKey;
+      api.hammers
+        .code(backing.code)
+        .then((res) => {
+          if (!res?.promo || promo || current()?.account.id !== st.account.id) return;
+          promo = { ...res.promo, account: st.account.id, fromSupport: true };
+          draw();
+        })
+        .catch(() => {}); // the code lowers nothing here – it still supports the creator in the Sklep
+    }
     if (promo) {
       const works = [promo.plans?.length ? 'Hammer+' : null, promo.offers?.length ? 'oferty' : null, promo.packs.length ? 'paczki młotków' : null].filter(Boolean);
       return h(
@@ -417,6 +436,7 @@
             'div.grow',
             h('b', h('span', 'Kod działa:'), ' ', HS.raw(h('span.shop-code-name', promo.code)), promoOff(promo)),
             promo.creator ? h('small', h('span', 'Wspierasz twórcę:'), ' ', HS.raw(h('b', promo.creator))) : null,
+            promo.fromSupport ? h('small.shop-code-from', icon('heart'), h('span', 'Wpisany sam – z „Wspieraj twórcę”.')) : null,
             h('small', h('span', 'Niższe ceny widzisz na:'), ' ', h('b', works.map((w, i) => [i ? ', ' : '', h('span', w)]))),
           ),
           h('button.btn.sm.ghost', { type: 'button', onclick: () => ((promo = null), draw()) }, icon('close'), 'Usuń kod'),

@@ -7,7 +7,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl, cleanOffer, cleanPlan, cleanSub, payTarget } = require('../src/main/hammers');
+const { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl, cleanOffer, cleanPlan, cleanSub, payTarget, cleanSupport } = require('../src/main/hammers');
 const { cleanItem, unlockedOf } = require('../src/main/codeitems');
 const { launcherFile } = require('../src/main/hammerclient');
 
@@ -46,7 +46,7 @@ function fakeSite(shop = shopOf()) {
     if (pathname === '/shop/buy') {
       const entry = site.shop.catalogue.find((e) => e.key === json.key);
       site.shop = { ...site.shop, hammers: site.shop.hammers - entry.price, catalogue: site.shop.catalogue.map((e) => (e.key === json.key ? { ...e, owned: true } : e)) };
-      return { bought: { key: json.key, name: entry.name, price: entry.price, hammers: site.shop.hammers, item: { id: 'c0ffee1234', n: 64 } }, shop: site.shop };
+      return { bought: { key: json.key, name: entry.name, price: entry.price, hammers: site.shop.hammers, item: { id: 'c0ffee1234', n: 64 }, ...(site.shop.support && { support: { amount: Math.floor(entry.price / 10), creator: site.shop.support.creator, code: site.shop.support.code } }) }, shop: site.shop };
     }
     if (pathname === '/shop/claim') {
       site.shop = { ...site.shop, hammers: site.shop.hammers + 10, daily: { ...site.shop.daily, available: false, claimed: true } };
@@ -58,6 +58,17 @@ function fakeSite(shop = shopOf()) {
       if (json.code !== 'STREAM10') throw Object.assign(new Error('Nie ma takiego kodu – sprawdź pisownię.'), { status: 404 });
       if (json.all) return { promo: { ...ALL_PROMO } };
       return { promo: site.promo ?? { code: 'STREAM10', label: '−10%', creator: 'StreamerPL', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł' }, { id: 'p2500', price: 2200, discount: 220, total: 1980, text: '19,80 zł', note: 'Najmniejsza płatność kartą to 2,00 zł – tyle zostaje do zapłaty.' }] } };
+    }
+    if (pathname === '/shop/support') {
+      if (json.stop) {
+        site.shop = { ...site.shop, support: null, supportEnded: null };
+        return { support: null, shop: site.shop };
+      }
+      if (json.code === 'HAMMERGRACZ') throw Object.assign(new Error('To Twój kod twórcy – jest dla Twoich widzów, sam nie możesz się wspierać.'), { status: 409 });
+      if (json.code !== 'STREAM10') throw Object.assign(new Error('Nie ma takiego kodu twórcy – sprawdź pisownię.'), { status: 404 });
+      const support = { code: 'STREAM10', creator: 'StreamerPL', since: 1_000, until: 1_000 + 14 * 86_400_000 };
+      site.shop = { ...site.shop, support, supportEnded: null };
+      return { support, shop: site.shop };
     }
     if (pathname === '/shop/subscription') {
       const sub = site.shop.subscriptions?.find((x) => x.id === json.id);
@@ -474,4 +485,61 @@ test('hammers: a paid plan or offer that moved Hammer+ asks for the Hammer+ code
   await hammers.refresh({ check: true });
   assert.equal(seen.refreshed, held + 1);
   assert.equal(seen.pictures.filter((p) => p.includes('/offers/')).length, 2, 'each picture is fetched once');
+});
+
+test('hammers: „Wspieraj twórcę” – the support is checked field by field; an older website hides the button', () => {
+  const DAY = 86_400_000;
+  const on = { code: 'stream10', creator: 'Streamer<b>PL</b>', since: 1_000, until: 1_000 + 14 * DAY, extra: 'x' };
+  assert.deepEqual(cleanSupport(on), { code: 'STREAM10', creator: 'Streamer<b>PL</b>', since: 1_000, until: 1_000 + 14 * DAY });
+  assert.deepEqual(cleanSupport({ ...on, why: 'off' }, true), { code: 'STREAM10', creator: 'Streamer<b>PL</b>', since: 1_000, until: 1_000 + 14 * DAY, why: 'off' });
+  assert.equal(cleanSupport({ ...on, why: 'whatever' }, true).why, 'time');
+  assert.equal(cleanSupport({ ...on, creator: '' }).creator, 'STREAM10', 'no name → the code');
+  for (const bad of [null, 'STREAM10', {}, { ...on, code: '!' }, { ...on, since: 'x' }, { ...on, until: on.since }, { ...on, until: 5 }]) assert.equal(cleanSupport(bad), null);
+  // the state: the website's percent and days; a website before 2.0.1 sends none → 0, the button stays hidden
+  const st = cleanState(shopOf({ supportPercent: 10, supportDays: 14, support: on, supportEnded: { ...on, why: 'time' } }));
+  assert.equal(st.supportPercent, 10);
+  assert.equal(st.supportDays, 14);
+  assert.equal(st.support.code, 'STREAM10');
+  assert.equal(st.supportEnded, null, 'a running support has nothing that ended');
+  const ended = cleanState(shopOf({ supportPercent: 10, supportDays: 14, support: null, supportEnded: { ...on, why: 'off' } }));
+  assert.equal(ended.support, null);
+  assert.equal(ended.supportEnded.why, 'off');
+  const old = cleanState(shopOf());
+  assert.equal(old.supportPercent, 0);
+  assert.equal(old.support, null);
+  assert.equal(old.supportEnded, null);
+  assert.equal(cleanState(shopOf({ supportPercent: 'dużo' })).supportPercent, 0);
+  assert.equal(cleanState(shopOf({ supportPercent: 500 })).supportPercent, 0, 'more than 100% is no percent');
+});
+
+test('hammers: „Wspieraj twórcę” – typed once, a purchase says what the creator got, stopped on the website', async () => {
+  const { hammers, site, seen } = setup({ shop: shopOf({ supportPercent: 10, supportDays: 14, support: null, supportEnded: null }) });
+  await hammers.refresh();
+  // a code that is not a code never leaves the launcher
+  const asked = site.calls.length;
+  for (const bad of ['', '!!', null, 5]) await assert.rejects(() => hammers.support(bad), /Wpisz kod twórcy/);
+  assert.equal(site.calls.length, asked);
+  // the website's own refusals reach the window as they are
+  await assert.rejects(() => hammers.support('NIEMA'), /Nie ma takiego kodu twórcy/);
+  await assert.rejects(() => hammers.support('hammergracz'), /sam nie możesz się wspierać/);
+  const res = await hammers.support(' stream10 ');
+  assert.deepEqual(site.calls.at(-1), { method: 'POST', pathname: '/shop/support', json: { code: 'STREAM10' } });
+  assert.deepEqual(res.support, { code: 'STREAM10', creator: 'StreamerPL', since: 1_000, until: 1_000 + 14 * 86_400_000 });
+  assert.equal(hammers.state().support.creator, 'StreamerPL');
+  assert.equal(seen.emitted.at(-1)[0], 'hammers:update');
+  // the price stays; the purchase tells what the creator got
+  const before = hammers.state().hammers;
+  const bought = await hammers.buy('wings/angel');
+  assert.equal(bought.bought.price, 700);
+  assert.equal(bought.shop.hammers, before - 700);
+  assert.deepEqual(bought.bought.support, { amount: 70, creator: 'StreamerPL', code: 'STREAM10' });
+  // „Przestań wspierać”
+  const stopped = await hammers.stopSupport();
+  assert.deepEqual(site.calls.at(-1), { method: 'POST', pathname: '/shop/support', json: { stop: true } });
+  assert.equal(stopped.shop.support, null);
+  assert.equal(hammers.state().support, null);
+  // with no support a purchase says nothing about a creator
+  site.shop = { ...site.shop, hammers: 5000 };
+  await hammers.refresh();
+  assert.equal((await hammers.buy('pet/fox')).bought.support, undefined);
 });

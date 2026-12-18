@@ -729,7 +729,7 @@
           <div class="row"><button class="btn primary" type="button" id="shop-packs-go">Paczki młotków ustawisz w zakładce Hammer+</button></div>
         </div>
         <form class="card fields" id="shop-gift-form">
-          <div><h2>Hammer+ w Sklepie, prezent i okazja dnia</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze i płaci mniej za każdą rzecz z katalogu (poza przedmiotami z „Kodów”, które mają własną cenę). Okazja dnia: jedna rzecz ze sklepu jest tańsza – dla wszystkich ta sama; sam ją wybierasz albo zostawiasz „Losowa” (co dzień inna). Z Hammer+ obie zniżki się łączą.</p></div>
+          <div><h2>Hammer+ w Sklepie, prezent, okazja dnia i twórcy</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze i płaci mniej za każdą rzecz z katalogu (poza przedmiotami z „Kodów”, które mają własną cenę). Okazja dnia: jedna rzecz ze sklepu jest tańsza – dla wszystkich ta sama; sam ją wybierasz albo zostawiasz „Losowa” (co dzień inna). Z Hammer+ obie zniżki się łączą.</p></div>
           <div class="fields three">
             <label>Młotki dziennie z Hammer+<input type="number" id="shop-daily" min="0" max="1000" step="1" required><span class="hint">0 = wyłączone</span></label>
             <label>Zniżka z Hammer+ w %<input type="number" id="shop-plus-percent" min="0" max="90" step="1" required><span class="hint" id="shop-plus-percent-hint">0 = bez zniżki</span></label>
@@ -740,6 +740,11 @@
             <label>Na ile<select id="shop-deal-for"><option value="always">Aż zmienię</option><option value="today">Tylko dziś (jutro znowu losowa)</option></select><span class="hint">Liczy się polski dzień – od północy</span></label>
           </div>
           <p class="muted small" id="shop-today"></p>
+          <div class="shop-support-head"><h3>💛 Wspieraj twórcę</h3><p class="muted small">W Sklepie launchera gracz klika „Wspieraj twórcę” i wpisuje kod twórcy (z zakładki „Kody”). Ceny się <b>nie zmieniają</b> – twórca dostaje ten procent z każdego zakupu za młotki jako nowe młotki na swoje konto Minecraft. Po tylu dniach gracz wpisuje kod jeszcze raz.</p></div>
+          <div class="fields two shop-support">
+            <label>Procent dla twórcy<input type="number" id="shop-support-percent" min="0" max="50" step="1" required><span class="hint" id="shop-support-percent-hint">0 = wyłączone</span></label>
+            <label>Ile dni działa wpisany kod<input type="number" id="shop-support-days" min="1" max="60" step="1" required><span class="hint" id="shop-support-days-hint">potem gracz wpisuje go jeszcze raz</span></label>
+          </div>
           <div class="row"><button class="btn primary" type="submit">Zapisz</button></div>
         </form>
       </div>

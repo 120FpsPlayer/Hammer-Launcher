@@ -467,7 +467,9 @@ function deliverOffer(order) {
 async function shopBought(who, bought) {
   const guild = guildOf();
   if (!guild || !bought) return;
-  await sendLog(guild, { embeds: [logEmbed(COLORS.info ?? COLORS.success, '🔨 Zakup w Sklepie launchera', guild.client.user).setDescription(`\`${who.name}\` kupuje **${bought.name}** za **${bought.price} ${e(guild, 'mlotek')}** (zostało ${bought.hammers} ${e(guild, 'mlotek')}).`)] }).catch(() => null);
+  // „Wspieraj twórcę”: the creator's part of this purchase (the buyer paid the same)
+  const support = bought.support?.amount ? ` 💛 Wspiera twórcę **${escapeMarkdown(String(bought.support.creator))}** (kod \`${bought.support.code}\`) – twórca dostaje **${bought.support.amount} ${e(guild, 'mlotek')}**.` : '';
+  await sendLog(guild, { embeds: [logEmbed(COLORS.info ?? COLORS.success, '🔨 Zakup w Sklepie launchera', guild.client.user).setDescription(`\`${who.name}\` kupuje **${bought.name}** za **${bought.price} ${e(guild, 'mlotek')}** (zostało ${bought.hammers} ${e(guild, 'mlotek')}).${support}`)] }).catch(() => null);
 }
 
 // ───────────── E-mail to the contact address (src/lib/mail.js) ─────────────

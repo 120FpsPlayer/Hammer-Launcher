@@ -354,7 +354,7 @@ function mock() {
   const SHOP_DEAL = { key: 'pet/fox', percent: 30 };
   const SHOP_PACKS = [{ id: 'p1000', hammers: 1000, price: 1000, text: '10,00 zł', bonus: 0 }, { id: 'p2500', hammers: 2500, price: 2200, text: '22,00 zł', bonus: 14 }, { id: 'p5000', hammers: 5000, price: 4000, text: '40,00 zł', bonus: 25 }];
   const wallet = {
-    hammers: 1650, claimed: false, pending: null, payments: true, sold: 63,
+    hammers: 1650, claimed: false, pending: null, payments: true, sold: 63, support: null, supportEnded: null,
     history: [{ d: 650, why: 'gift', text: 'Nagroda za konkurs', at: Date.now() - 2 * 86400e3 }, { d: 1000, why: 'pack', text: 'Paczka 1000 młotków', at: Date.now() - 5 * 86400e3 }],
   };
   const shopOwned = (key) => plus.codeItems.some((i) => i.shopKey === key);
@@ -412,11 +412,21 @@ function mock() {
     payments: wallet.payments, packs: SHOP_PACKS.map((p) => ({ ...p })), currency: 'pln', deal: shopOwned(SHOP_DEAL.key) ? null : { ...SHOP_DEAL, endsIn: 7 * 3600e3 + 12 * 60e3 },
     catalogue: shopCatalogue(), history: wallet.history.map((l) => ({ ...l })), at: Date.now(), account: { id: 'acc1', name: 'HammerGracz' },
     plans: window.__noPlans ? [] : SHOP_PLANS.map((p) => ({ ...p })), offers: shopOffers(), subscriptions: subs.map((x) => ({ ...x })), plusUntil: plusUntil(),
+    // „Wspieraj twórcę” (hammershop-bot/src/web/shop.js supportJson) – window.__noSupport: a website before 2.0.1
+    ...(!window.__noSupport && { supportPercent: 10, supportDays: 14, support: wallet.support && { ...wallet.support }, supportEnded: wallet.supportEnded && { ...wallet.supportEnded } }),
   });
   const shopTell = () => {
     const st = shopState();
     window.__emit('hammers:update', st);
     return st;
+  };
+  // „Wspieraj twórcę”: the support of the account – running (days left), ended after its 14 days, or none
+  window.__support = (state = 'on', code = 'STREAM10', creator = 'StreamerPL') => {
+    const since = state === 'ended' ? Date.now() - 15 * 864e5 : Date.now() - 3 * 864e5;
+    const s = { code, creator, since, until: since + 14 * 864e5 };
+    wallet.support = state === 'on' ? s : null;
+    wallet.supportEnded = state === 'ended' ? { ...s, why: 'time' } : null;
+    return shopTell();
   };
   // The owner of a creator code: somebody bought with it – the reward lands in the wallet's history.
   window.__creatorReward = (code = 'HAMMERGRACZ', amount = 200) => {
@@ -1250,7 +1260,10 @@ function mock() {
         else if (entry.kind === 'sky') Object.assign(held, { type: 'sky', sky: entry.id });
         else Object.assign(held, { type: 'cosmetic', slot: entry.kind, ref: entry.id });
         plus.codeItems.unshift(held);
-        return { bought: { key, name: entry.name, price: entry.price, hammers: wallet.hammers }, shop: shopTell() };
+        // a running „Wspieraj twórcę”: the creator gets 10% of the price (the buyer paid the same)
+        const given = wallet.support ? Math.floor(entry.price / 10) : 0;
+        const support = given ? { amount: given, creator: wallet.support.creator, code: wallet.support.code } : null;
+        return { bought: { key, name: entry.name, price: entry.price, hammers: wallet.hammers, ...(support && { support }) }, shop: shopTell() };
       },
       claim: async () => {
         await wait(200);
@@ -1298,6 +1311,26 @@ function mock() {
         if (!pack) throw new Error('Nie ma już takiej paczki – odśwież Sklep.');
         wallet.pending = { pack, looks: 0 };
         return { opened: true, order: 'o-preview' };
+      },
+      // „Wspieraj twórcę” – the bot's own answers (hammershop-bot/src/web/shop.js support / stopSupport)
+      support: async (code) => {
+        await wait(250);
+        shopGuard();
+        if (code && typeof code === 'object' && code.stop === true) {
+          wallet.support = null;
+          wallet.supportEnded = null;
+          return { shop: shopTell() };
+        }
+        const typed = String(code ?? '').trim().toUpperCase();
+        window.__supportTyped = [...(window.__supportTyped ?? []), typed];
+        if (!typed) throw new Error('Wpisz kod twórcy.');
+        if (typed === 'ZIMA10') throw new Error('To kod promocyjny, nie kod twórcy – wpisz go w zakładce „Hammer+ i młotki” → „Masz kod?”.');
+        if (typed === 'HAMMERGRACZ') throw new Error('To Twój kod twórcy – jest dla Twoich widzów, sam nie możesz się wspierać.');
+        const creator = { STREAM10: 'StreamerPL', KAZGRA: 'KazGra' }[typed];
+        if (!creator) throw new Error('Nie ma takiego kodu twórcy – sprawdź pisownię.');
+        wallet.support = { code: typed, creator, since: Date.now(), until: Date.now() + 14 * 864e5 };
+        wallet.supportEnded = null;
+        return { support: { ...wallet.support }, shop: shopTell() };
       },
       // „Anuluj subskrypcję” / „Wznów” (hammershop-bot/src/web/offerpay.js → subscription)
       subscription: async (id, action) => {

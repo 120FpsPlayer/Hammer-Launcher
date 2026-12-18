@@ -2619,7 +2619,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
      * { bought, shop }; claim() → { claimed, shop } (the daily młotki of Hammer+); promo(code) → what a creator / promo
      * code does to the packs; checkout(pack | { pack | plan | offer }, code?, consent) opens the payment page (consent:
      * the ticked box „Chcę dostać zakup od razu…” – required);
-     * subscription(id, 'cancel' | 'resume'); code(text) – „Masz kod?” of „Hammer+ i młotki” → { promo } | { redeemed }.
+     * subscription(id, 'cancel' | 'resume'); code(text) – „Masz kod?” of „Hammer+ i młotki” → { promo } | { redeemed };
+     * support(code) → { support, shop } – „Wspieraj twórcę” (prices stay, the creator gets a part); stopSupport() → { shop }.
      */
     hammers: {
       state: () => hammers.state(),
@@ -2630,6 +2631,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       checkout: (what, code, consent) => hammers.checkout(what, code, consent),
       subscription: (id, action) => hammers.subscription(id, action),
       code: (code) => hammers.code(code),
+      support: (code) => hammers.support(code),
+      stopSupport: () => hammers.stopSupport(),
     },
     afterSessions,
     quitWork,

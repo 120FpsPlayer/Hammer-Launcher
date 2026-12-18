@@ -211,6 +211,8 @@ const api = {
     checkout: (what, code, consent) => call('hammers:checkout', what, code, consent),
     subscription: (id, action) => call('hammers:subscription', id, action),
     code: (code) => call('hammers:code', code),
+    // „Wspieraj twórcę”: support(code) – prices stay, the creator gets a part; support({ stop: true }) ends it
+    support: (code) => call('hammers:support', code),
   },
   theme: {
     background: () => call('theme:background'),

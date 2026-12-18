@@ -522,7 +522,7 @@ function grantsPage(h, url) {
 }
 
 /** What a line of a wallet is, in the words of „Ostatnie ruchy” (= MOVE_WHY in web/public/assets/admin.js). */
-const MOVE_WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy' };
+const MOVE_WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy' };
 
 /**
  * How one of an order's e-mails went (src/features/website.js – buyerMail, purchaseMail): { state: 'sent' | 'pending'
@@ -1347,6 +1347,7 @@ async function api(req, res, url, h) {
         body.kinds && Object.keys(body.kinds).length ? `ceny: ${Object.keys(body.kinds).map((k) => `${shop.KINDS[k].name} ${saved.kinds.find((x) => x.id === k).price} 🔨`).join(', ')}` : null,
         body.items && Object.keys(body.items).length ? `ceny rzeczy: ${saved.things.filter((t) => t.own).length} z własną ceną` : null,
         body.plusPercent !== undefined ? (saved.plusPercent ? `z Hammer+ −${saved.plusPercent}%` : 'bez zniżki z Hammer+') : null,
+        body.supportPercent !== undefined || body.supportDays !== undefined ? (saved.supportPercent ? `Wspieraj twórcę: ${saved.supportPercent}% dla twórcy przez ${saved.supportDays} dni` : 'Wspieraj twórcę wyłączone') : null,
         body.plus && Object.keys(body.plus).length ? `w Hammer+ za darmo: ${saved.things.filter((t) => t.plus).length} rzeczy` : null,
       ].filter(Boolean);
       await log(`🔨 Sklep launchera – ${parts.join(' · ') || 'ustawienia zapisane'}`, { coin: true });

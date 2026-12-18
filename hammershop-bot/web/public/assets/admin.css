@@ -628,6 +628,8 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 .shop-things-tools input[type="search"] { flex: 1 1 220px; min-width: 0; }
 .shop-things-tools select { flex: 0 1 230px; min-width: 0; }
 .shop-deal-pick select:disabled { opacity: .55; }
+.shop-support-head { border-top: 1px solid rgba(255, 255, 255, .08); padding-top: 12px; }
+.shop-support-head h3 { margin: 0 0 4px; font-size: 15px; color: #fff3d6; }
 .shop-thing { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0 2px 8px; border-left: 2px solid transparent; }
 .shop-thing.moved { border-left-color: #ffd166; }
 .shop-thing-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
