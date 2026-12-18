@@ -11,7 +11,9 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.2** with **Hammer Client 3.0.2** – see „On the branch for 2.0.2” below; **2.0.1 is
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.3** with **Hammer Client 3.0.2**; **2.0.2 is published** – 18 December, 18:44 UTC,
+  the df82cd8 build with **Hammer Client 3.0.2**, described in „2.0.2 – published” below; installer SHA-256
+  0a8bc2f7e88ea91d14e37bb45c60e80872500dbfd676e23e2db4cf52f21e6dfa; **2.0.1 was
   published** – 18 December, 15:11 UTC, the 03e7bb0 build with **Hammer Client 3.0.1**: the owner's big update of 14
   December, described in „The 2.0.1 update” below – the owner, 16 December: „launcher ma mieć wersję 2.0.1, a client
   3.0.1” (it was numbered 1.0.10, with Hammer Client 2.9.0, until then); installer SHA-256
@@ -60,7 +62,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 2.0.2 is published move the branch to 2.0.3,
+  the CI log of the build it came from. The owner publishes himself; once 2.0.3 is published move the branch to 2.0.4,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -170,7 +172,7 @@ AI panel („Jarvis”) begins with nothing else.
     `test/shop.test.js`; the launcher keeps no balance of its own). The catalogue: every Hammer+ cape, cosmetic, emote,
     trail and sky sold one by one and for good (79 things in 2.0.1; default prices by kind – emote 150, sky 200, trail /
     halo 300, hat 350, cape 400, moving cape 600, wings 700, pet 800; **skies are no longer sold** from the 18 December
-    change – see „On the branch for 2.0.2”) plus items on a code that have a price („Tylko w
+    change – see „2.0.2 – published”) plus items on a code that have a price („Tylko w
     Sklepie” – what Hammer+ does not unlock: capes from a picture, skins, numbered „OG” pieces). 100 🔨 ≈ 1 zł, fitted
     to the Hammer+ price list (8 / 14 / 25 / 50 zł): everything bought singly costs several times a Hammer+ forever,
     so Hammer+ stays the best deal. Packs by card through Stripe: 1000 = 10 zł, 2500 = 22 zł, 5000 = 40 zł
@@ -232,7 +234,7 @@ AI panel („Jarvis”) begins with nothing else.
     `codes.supported`, `POST /api/launcher/shop/support { code } | { stop: true }`, the creator's DM card names it,
     Hammer AI's `sklep` → `wspieraj_tworce`, regulamin §7, the Discord Sklep card. The same creator code is two things:
     in „Wspieraj twórcę” it gives the buyer **no discount** (only the creator's 10 %), in the code field of the window
-    before paying (2.0.1: the „Masz kod?” card, gone on the branch for 2.0.2) and on the website it gives the discount
+    before paying (2.0.1: the „Masz kod?” card, gone in 2.0.2) and on the website it gives the discount
     set in /admin (main percent + own percent per product) and the creator's reward. With a support running, that field
     fills the code in by itself („Wpisany sam”); a creator code typed there while the account supports nobody starts
     „Wspieraj twórcę” too (`shopplus.js` `backCreator`, a toast „Wspierasz też …”; a running support of another
@@ -297,8 +299,8 @@ AI panel („Jarvis”) begins with nothing else.
     tab **„Hammer+ i młotki”** has Hammer+ for this account (the plans), the offers, the packs, the account's
     subscriptions („Anuluj subskrypcję” / „Wznów”), in 2.0.1 **one „Masz kod?” field** (a promo / creator code lowers
     plans, offers and packs it works on and goes along to Stripe; an `HP1.…` code switches Hammer+ on; anything else
-    is tried as a code for an item) – on the branch for 2.0.2 the code goes in the window before paying instead and
-    „Zaproś znajomego” stands where the card was (see „On the branch for 2.0.2”). **The Hammer+ button in the title bar is gone** – the balance pill stays. Every paid
+    is tried as a code for an item) – in 2.0.2 the code goes in the window before paying instead and
+    „Zaproś znajomego” stands where the card was (see „2.0.2 – published”). **The Hammer+ button in the title bar is gone** – the balance pill stays. Every paid
     checkout asks for the **consent box** (see „No refunds”). In the Stripe dashboard the webhook needs the events
     `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
     `checkout.session.expired`, `invoice.paid` (or `invoice.payment_succeeded`), `invoice.payment_failed`,
@@ -540,7 +542,7 @@ AI panel („Jarvis”) begins with nothing else.
     pogoda”, and not with Iris).
   - **Dropped by the owner** (16 December: „usuń te poziomy zwierzaka z kartą, nie trzeba tego … bez poziomów”): pet
     levels and the „Twój miesiąc w Minecrafcie” card were never merged – pets stay as they are, do not build either.
-- **On the branch for 2.0.2** (launcher 2.0.2 + Hammer Client 3.0.2, not published; the bot side after „Wdróż”) – the
+- **2.0.2 – published** (18 December, launcher 2.0.2 + Hammer Client 3.0.2; the bot side after „Wdróż”) – the
   owner, 18 December, with a screenshot of Sklep → „Hammer+ i młotki”: „usuń ten mam kod … nad tym [the consent box]
   daj kod promocyjny/twórcy … jak masz już kod twórcy to … automatycznie się wkleja … ten link do zapraszania ludzi
   znikł … tam gdzie był ten mam kod, tam daj tą część … Niebo to jest część klienta, a nie kosmetyków … usuń nieba ze
