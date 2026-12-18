@@ -592,9 +592,16 @@ AI panel („Jarvis”) begins with nothing else.
   bottom and deletes the old one. News cards („🆕 Nowość”, „📉 Przecena”) for an offer first on sale, a new pack /
   plan / thing, more daily młotki or any price cut (never a rise), after 2 minutes of quiet; the first run after
   „Wdróż” only records the state; kept 7 days, 10 at most. The moving banners are animated GIFs (960×300, 3 s loop,
-  ~1.5 MB each) in `assets/banners-launcher/offers-{day,new,sale}.gif`, made by `node tools/render-offer-banners.js`
-  (Playwright frames + ffmpeg) – Discord embeds move only through a GIF. `test/offers-channel.test.js`. Only the fake
-  Discord was used – the GIF in the card was never seen live. Needs „Wdróż”.
+  60 frames at 20 fps, ~3.4 MB each, under 4 MB) in `assets/banners-launcher/offers-{day,new,sale}.gif`, made by
+  `node tools/render-offer-banners.js` (Playwright frames + ffmpeg + `gifsicle --lossy`) – Discord embeds move only
+  through a GIF. **Turned up on 18 December** (the owner: „ten gif … jeszcze bardziej dowalony … pro i z aurą”):
+  aurora ribbons, bokeh, two sets of god rays turning against each other, a breathing aura with shock-wave rings,
+  lights orbiting the coin, the coin flips and lands with a flash and sparks, a gold metal title with a shine and a
+  flare, a light running round the frame; the card itself got a big crossed-out → new price for „Okazja dnia”,
+  „🏆 najlepsza cena” on the pack with the most młotki gratis, Hammer+ plans one per line (the forever one „💎
+  najbardziej się opłaca”, „Hammer+ / ” cut from the names) and the perks as ✅ lines. `test/offers-channel.test.js`.
+  Only the fake Discord and a look-alike render were used – the GIF in the card was never seen live. Needs „Wdróż”
+  (the card is edited in place a minute after the start, because its text changed).
   **Anyone may join the Discord – only the verification** (the owner, 18 December: „nie trzeba mieć konta więcej niż
   3 dni, nic takiego nie trzeba, trzeba tylko się zweryfikować”): the launcher server has no account-age rule
   (`config.launcher.json` → `verification.minAccountAgeDays: 0` – the #weryfikacja button, its card and the website

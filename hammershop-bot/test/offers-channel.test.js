@@ -24,6 +24,7 @@ const shop = require('../src/web/shop');
 const offers = require('../src/web/offers');
 const board = require('../src/features/offersboard');
 const layoutsync = require('../src/features/layoutsync');
+const { e: emoji } = require('../src/lib/theme');
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -99,11 +100,12 @@ test('/zbuduj posts the live card: the moving banner, the deal of the day, the p
   const entry = shop.BUILT_IN.find((e) => e.key === deal.key);
   assert.match(text, /# 🔥 Dziś w Sklepie\n\*\*Czwartek, 17 grudnia\*\*/);
   assert.ok(text.includes(`Okazja dnia: −${deal.percent}%`), text);
-  assert.ok(text.includes(`**${shop.labelOf(entry)}** – ~~${deal.was.toLocaleString('pl-PL').replace(/\s/g, '\u00a0')} 🔨~~ → **${String(deal.price).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} 🔨**`), text);
+  const nb = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+  assert.ok(text.includes(`> **${shop.labelOf(entry)}**\n## ~~${nb(deal.was)}~~ ➜ ${nb(deal.price)} 🔨`), text); // the price as a big heading
   const midnight = Math.floor((NOON + shop.untilMidnight(NOON)) / 1000);
   assert.ok(text.includes(`<t:${midnight}:R>`), 'until midnight');
   assert.equal(midnight, Date.UTC(2026, 11, 17, 23, 0, 0) / 1000, 'Polish midnight');
-  for (const bit of ['**1\u00a0000 🔨** – 10,00 zł', '**2\u00a0500 🔨** – 22,00 zł · **+14%** młotków gratis', '**5\u00a0000 🔨** – 40,00 zł · **+25%** młotków gratis', '**50% taniej**', '**10 🔨 codziennie**', 'Sklep → „Hammer+ i młotki”', 'żadnej przewagi w grze']) {
+  for (const bit of ['**1\u00a0000 🔨** – 10,00 zł', '**2\u00a0500 🔨** – 22,00 zł · **+14%** młotków gratis', `**5\u00a0000 🔨** – 40,00 zł · **+25%** młotków gratis · ${emoji(guild, 'trophy')} **najlepsza cena**`, `${emoji(guild, 'check')} wszystko inne w Sklepie **50% taniej**`, '**10 🔨 codziennie**', 'Sklep → „Hammer+ i młotki”', 'żadnej przewagi w grze']) {
     assert.ok(text.includes(bit), `the card says ${bit}`);
   }
   assert.doesNotMatch(text, /\bkod|twórc|@everyone|@here|<@&/i, 'no codes, no pings');
@@ -129,7 +131,10 @@ test('the offers on sale are on the card – the featured ones first, with their
   for (let i = 0; i < 4; i += 1) addOffer({ name: `Oferta ${i}` });
   assert.match(plain(textOf(board.boardPayload(guild, NOON))), /…i jeszcze 2 w launcherze/);
   store.setPlusPlans([{ id: 'm1', name: 'Miesiąc', days: 30, price: 800 }, { id: 'f', name: 'Na zawsze', days: 0, price: 5000 }]);
-  assert.ok(plain(textOf(board.boardPayload(guild, NOON))).includes('> **Miesiąc** – 8,00 zł · **Na zawsze** – 50,00 zł'));
+  assert.ok(plain(textOf(board.boardPayload(guild, NOON))).includes(`> **Miesiąc** – 8,00 zł\n> **Na zawsze** – 50,00 zł · ${emoji(guild, 'diamond')} **najbardziej się opłaca**`));
+  // „Hammer+ / 7 dni” reads „7 dni” under the Hammer+ heading
+  store.setPlusPlans([{ id: 'p7', name: 'Hammer+ / 7 dni', days: 7, price: 800 }]);
+  assert.ok(plain(textOf(board.boardPayload(guild, NOON))).includes(`> **7 dni** – 8,00 zł\n${emoji(guild, 'check')} 4 oryginalne peleryny`));
   resetShop();
 });
 
@@ -328,16 +333,16 @@ test('/zbuduj tylko:panels and the start-up card sync leave the live card to its
   assert.ok(db.build(guild.id).posts.offers[0].hash);
 });
 
-test('the moving banners: three looping GIFs under 2 MB, 960×300, many frames', () => {
+test('the moving banners: three looping GIFs under 4 MB, 960×300, many frames', () => {
   for (const kind of Object.keys(board.BANNERS)) {
     const file = board.bannerPath(kind);
     const buf = fs.readFileSync(file);
     assert.equal(buf.subarray(0, 6).toString('latin1'), 'GIF89a', kind);
     assert.deepEqual([buf.readUInt16LE(6), buf.readUInt16LE(8)], [960, 300], `${kind}: size`);
-    assert.ok(buf.length < 2 * 1024 * 1024, `${kind}: ${buf.length} bytes`);
+    assert.ok(buf.length < 4 * 1024 * 1024, `${kind}: ${buf.length} bytes`);
     assert.ok(buf.includes(Buffer.from('NETSCAPE2.0')), `${kind}: loops`);
     const frames = buf.toString('latin1').split('\x21\xf9\x04').length - 1; // one graphic control block per frame
-    assert.ok(frames >= 30, `${kind}: ${frames} frames`);
+    assert.ok(frames >= 50, `${kind}: ${frames} frames`);
   }
 });
 

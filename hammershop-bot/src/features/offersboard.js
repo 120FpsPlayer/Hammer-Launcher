@@ -97,11 +97,11 @@ function boardPayload(guild, now = Date.now()) {
   c.addMediaGalleryComponents(gallery(`attachment://${bannerName('day')}`));
   c.addTextDisplayComponents(
     text(
-      `# 🔥 Dziś w Sklepie\n**${today(now)}** – co dziś jest taniej, jakie są oferty, paczki młotków i Hammer+. ` +
-        'Wszystko kupujesz w launcherze, w zakładce **Sklep**.',
+      `# 🔥 Dziś w Sklepie\n**${today(now)}** · okazja dnia, oferty, paczki młotków i Hammer+\n` +
+        `-# ${E('sparkles')} Wszystko kupujesz w launcherze, w zakładce **Sklep** – co dzień o północy czeka coś nowego`,
     ),
   );
-  c.addSeparatorComponents(divider());
+  c.addSeparatorComponents(divider(true));
 
   // the deal of the day
   const deal = shop.dealOf(now);
@@ -110,11 +110,13 @@ function boardPayload(guild, now = Date.now()) {
     const covered = require('../web/plusset').covers(deal.key);
     const plusPrice = shop.withPlus(deal.price);
     const plusLine = covered ? '\n> ⭐ Z Hammer+ masz ją za darmo' : plusPrice < deal.price ? `\n> ⭐ Z Hammer+ jeszcze taniej: **${num(plusPrice)} 🔨**` : '';
+    // the price as a big heading: the old one crossed out, the new one beside it
     c.addTextDisplayComponents(
       T(
-        `### ${E('clock')} Okazja dnia: −${deal.percent}%\n` +
-          `> **${escapeMarkdown(shop.labelOf(entry))}** – ~~${num(deal.was)} 🔨~~ → **${num(deal.price)} 🔨**${plusLine}\n` +
-          `> Kończy się o północy (<t:${midnight(now)}:R>) – potem w Sklepie czeka nowa okazja`,
+        `### ${E('flame')} Okazja dnia: −${deal.percent}%\n` +
+          `> **${escapeMarkdown(shop.labelOf(entry))}**\n` +
+          `## ~~${num(deal.was)}~~ ➜ ${num(deal.price)} 🔨${plusLine}\n` +
+          `> ${E('clock')} Kończy się o północy (<t:${midnight(now)}:R>) – potem w Sklepie czeka nowa okazja`,
       ),
     );
   } else {
@@ -137,12 +139,17 @@ function boardPayload(guild, now = Date.now()) {
 
   // the packs of młotki
   const packs = shop.packsJson(currency());
+  // the pack with the most młotki gratis wears „najlepsza cena” (only when there is a choice and a bonus)
+  let best = packs.length > 1 ? packs.reduce((a, b) => ((b.bonus ?? 0) > (a.bonus ?? 0) ? b : a)) : null;
+  if (best && !(best.bonus > 0)) best = null;
   if (packs.length) {
     c.addSeparatorComponents(divider());
     c.addTextDisplayComponents(
       T(
         `### ${E('mlotek')} Paczki młotków\n` +
-          packs.map((p) => `> **${num(p.hammers)} 🔨** – ${p.text}${p.bonus > 0 ? ` · **+${p.bonus}%** młotków gratis` : ''}${badgeOf(p.badge)}`).join('\n'),
+          packs
+            .map((p) => `> **${num(p.hammers)} 🔨** – ${p.text}${p.bonus > 0 ? ` · **+${p.bonus}%** młotków gratis` : ''}${badgeOf(p.badge)}${p === best ? ` · ${E('trophy')} **najlepsza cena**` : ''}`)
+            .join('\n'),
       ),
     );
   }
@@ -151,15 +158,22 @@ function boardPayload(guild, now = Date.now()) {
   const plans = webStore().plusPlans();
   const percent = shop.plusPercent();
   const daily = shop.settingsJson(now).daily;
-  const perks = [percent ? `wszystko inne w Sklepie **${percent}% taniej**` : '', daily ? `**${num(daily)} 🔨 codziennie** za darmo` : ''].filter(Boolean);
-  const planLine = plans.length ? `> ${plans.map((p) => `**${clean(p.name, 40)}** – ${money(p.price)}`).join(' · ')}\n` : '';
-  if (planLine || perks.length) {
+  const perks = [
+    '4 oryginalne peleryny i po 4 pierwsze rzeczy z każdego rodzaju',
+    percent ? `wszystko inne w Sklepie **${percent}% taniej**` : '',
+    daily ? `**${num(daily)} 🔨 codziennie** za darmo` : '',
+  ].filter(Boolean);
+  // one plan a line; „Hammer+ / 7 dni” reads „7 dni” under the Hammer+ heading; the forever plan is marked
+  const planName = (p) => clean(String(p.name ?? '').replace(/^\s*Hammer\+\s*[/–-]\s*/i, '') || p.name, 40);
+  const forever = plans.length > 1 ? plans.find((p) => Number(p.days) === 0) : null;
+  const planLines = plans.map((p) => `> **${planName(p)}** – ${money(p.price)}${p === forever ? ` · ${E('diamond')} **najbardziej się opłaca**` : ''}`);
+  if (planLines.length || perks.length) {
     c.addSeparatorComponents(divider());
     c.addTextDisplayComponents(
       T(
-        `### ${E('star')} Hammer+\n${planLine}` +
-          `> 4 oryginalne peleryny i po 4 pierwsze rzeczy z każdego rodzaju${perks.length ? ` – a do tego ${perks.join(' i ')}` : ''}\n` +
-          `> Co dokładnie daje: ${ch('plus', '#hammer-plus-i-młotki')}`,
+        `### ${E('star')} Hammer+\n${planLines.length ? `${planLines.join('\n')}\n` : ''}` +
+          `${perks.map((x) => `${E('check')} ${x}`).join('\n')}\n` +
+          `-# Co dokładnie daje: ${ch('plus', '#hammer-plus-i-młotki')}`,
       ),
     );
   }
