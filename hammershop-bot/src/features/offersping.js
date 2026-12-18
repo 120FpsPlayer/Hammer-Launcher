@@ -5,10 +5,10 @@
  * pinguje wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): once a day, at 12:00 Polish time, the
  * bot pings the 🛒 Ping sklep role (key pingShop – members pick it in #role or right after verifying,
  * src/features/selfroles.js) once on the offers channel, under the „Dziś w Sklepie” card (src/features/offersboard.js),
- * with one short line – the role and „Zobacz dzisiejszy sklep! Może znajdziesz coś ciekawego w promocji!” (the owner's
- * own words, 18 December: „że pinguje tylko rolę i pisze …”). Never @everyone: only the members who want it get it;
- * with no role on the server, or no offers channel, there is no ping. The ping before is deleted first, so the channel
- * holds one at most.
+ * – the role and „Zobacz dzisiejszy sklep! Może znajdziesz coś ciekawego w promocji!” (the owner's own words, 18
+ * December), then the deal of the day in one line and a small line on where to take the role off (he asked for both
+ * back the same day: „to dodaj to też”). Never @everyone: only the members who want it get it; with no role on the
+ * server, or no offers channel, there is no ping. The ping before is deleted first, so the channel holds one at most.
  *
  * A look every minute: between 12:00 and 12:59 a day not pinged yet gets its ping – a bot restarted around 12:00 (a
  * deploy) catches up, one that comes up later waits for the next day. When the old ping cannot be deleted because
@@ -17,9 +17,11 @@
  *   db.guild(id).offersPing = { messageId, slot }   slot: the Polish day it belongs to, e.g. „2026-12-18”
  */
 
+const { escapeMarkdown } = require('discord.js');
 const db = require('../lib/db');
 const hooks = require('../lib/hooks');
 const profile = require('../lib/profile');
+const { mlotki } = require('../lib/theme');
 
 const HOUR = 12; // the one ping of the day, Polish time
 const ZONE = 'Europe/Warsaw';
@@ -35,9 +37,36 @@ function periodOf(ms) {
   return { slot: `${p.year}-${p.month}-${p.day}`, first: Number(p.hour) === HOUR };
 }
 
-/** The ping: the 🛒 Ping sklep role and one line – nothing else (the „Dziś w Sklepie” card is right above it). */
+// web modules are read lazily: the bot loads this file while the website's own modules may still be loading
+const shopLib = () => require('../web/shop');
+const webStore = () => require('../web/store');
+/** 2500 → „2 500” (a no-break space, as Polish writes thousands). */
+const num = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+
+/** Today's deal in one line – or null when there is none (prices off, nothing for sale). */
+function dealLine(now) {
+  try {
+    const shop = shopLib();
+    const deal = shop.dealOf(now);
+    const entry = deal && shop.BUILT_IN.find((x) => x.key === deal.key);
+    if (!entry) return null;
+    return `🔥 Okazja dnia: **${escapeMarkdown(shop.labelOf(entry))}** −${deal.percent}% – ~~${num(deal.was)}~~ ➜ **${num(deal.price)} 🔨**`;
+  } catch {
+    return null; // the shop's data is not there – the ping still goes, without the deal
+  }
+}
+
+/** The owner's line – always the first words after the role. */
 const TEXT = 'Zobacz dzisiejszy sklep! Może znajdziesz coś ciekawego w promocji!';
-const pingBody = (roleId) => ({ content: `<@&${roleId}> ${TEXT}`, allowedMentions: { roles: [roleId] } });
+
+/** The ping: the 🛒 Ping sklep role and the owner's line, today's deal, where to take the role off. */
+function pingBody(guild, roleId, now = Date.now(), rolesChannelId = null) {
+  const deal = dealLine(now);
+  const lines = [`<@&${roleId}> ${TEXT}`];
+  if (deal) lines.push(deal);
+  if (rolesChannelId) lines.push(`-# Nie chcesz tych pingów? Zdejmij rolę na <#${rolesChannelId}>.`);
+  return { content: mlotki(guild, lines.join('\n')), allowedMentions: { roles: [roleId] } };
+}
 
 const gone = (err) => err?.code === 10003 || err?.code === 10008 || err?.status === 404;
 
@@ -69,7 +98,7 @@ async function round(guild, now = Date.now()) {
     delete g.offersPing; // the old one is gone either way
     db.save();
   }
-  const sent = await channel.send(pingBody(roleId)).catch((err) => (console.warn('🛒 Ping sklep: nie udało się wysłać pingu na #oferty-dnia:', err?.message ?? err), null));
+  const sent = await channel.send(pingBody(guild, roleId, now, db.channelId(guild.id, 'roles'))).catch((err) => (console.warn('🛒 Ping sklep: nie udało się wysłać pingu na #oferty-dnia:', err?.message ?? err), null));
   if (!sent) return 'failed';
   g.offersPing = { messageId: sent.id, slot };
   db.save();
@@ -82,6 +111,7 @@ async function tick(client) {
   if (busy) return;
   busy = true;
   try {
+    if (!webStore().isLoaded()) return; // the deal of the day needs the shop's settings
     for (const guild of client?.guilds?.cache?.values?.() ?? []) {
       if (!db.build(guild.id) || require('../builder/session').running.has(guild.id)) continue;
       await round(guild).catch((err) => console.warn('🛒 Ping sklep:', err?.message ?? err));
@@ -98,4 +128,4 @@ hooks.on('ready', (client) => {
   timer.unref?.();
 });
 
-module.exports = { HOUR, ROLE_KEY, CHANNEL_KEY, TEXT, periodOf, pingBody, round };
+module.exports = { HOUR, ROLE_KEY, CHANNEL_KEY, TEXT, periodOf, pingBody, dealLine, round };

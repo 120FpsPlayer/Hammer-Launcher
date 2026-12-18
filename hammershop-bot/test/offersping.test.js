@@ -1,7 +1,8 @@
 'use strict';
 
 // „Ping sklep” (the owner, 18 December): once a day at 12:00 Polish time, one ping on #🔥 oferty-dnia for the
-// 🛒 Ping sklep role only – never @everyone – the role and one line, the ping before deleted first. Members pick the
+// 🛒 Ping sklep role only – never @everyone – the role and the owner's line, the deal of the day and where to take the
+// role off, the ping before deleted first. Members pick the
 // role in #role or in the „Powiadomienia” list; a server built before gets the role at the next start. Fake Discord.
 process.env.HS_TEST_PROFILE = 'launcher';
 
@@ -13,6 +14,7 @@ const { FakeGuild } = require('./helpers/fakeDiscord');
 const { textOf } = require('./helpers/fakeInteraction');
 const { buildServer } = require('../src/builder/executor');
 const store = require('../src/web/store');
+const shop = require('../src/web/shop');
 const ping = require('../src/features/offersping');
 const selfroles = require('../src/features/selfroles');
 const board = require('../src/features/offersboard');
@@ -47,13 +49,19 @@ test('the role is in the layout, among the notification roles, and /zbuduj makes
   assert.ok(selfroles.available(guild).some((s) => s.key === 'pingShop'));
 });
 
-test('at 12:00 one ping on #oferty-dnia: only the role and the owner\'s line – never twice the same day', async () => {
+test('at 12:00 one ping on #oferty-dnia: the role, the owner\'s line, the deal, where to take the role off – never twice the same day', async () => {
   const roleId = db.roleId(guild.id, 'pingShop');
   assert.equal(await ping.round(guild, at('2026-12-18T10:30:00Z')), 'hour', 'not before 12:00');
   assert.equal(await ping.round(guild, at('2026-12-18T11:00:20Z')), 'pinged');
   const [msg] = pingsOn();
   assert.ok(msg);
-  assert.equal(msg.content, `<@&${roleId}> Zobacz dzisiejszy sklep! Może znajdziesz coś ciekawego w promocji!`);
+  const lines = msg.content.split('\n');
+  assert.equal(lines[0], `<@&${roleId}> Zobacz dzisiejszy sklep! Może znajdziesz coś ciekawego w promocji!`, 'the owner\'s line first');
+  const deal = shop.dealOf(at('2026-12-18T11:00:20Z'));
+  assert.ok(deal, 'the test shop has a deal of the day');
+  assert.match(lines[1], new RegExp(`^🔥 Okazja dnia: \\*\\*.+\\*\\* −${deal.percent}% – ~~`));
+  assert.equal(lines.at(-1), `-# Nie chcesz tych pingów? Zdejmij rolę na <#${db.channelId(guild.id, 'roles')}>.`);
+  assert.equal(lines.length, 3);
   assert.doesNotMatch(msg.content, /@everyone|@here/);
   assert.deepEqual(msg.body.allowedMentions, { roles: [roleId] }, 'only the role is notified');
   assert.deepEqual(db.guild(guild.id).offersPing, { messageId: msg.id, slot: '2026-12-18' });
@@ -84,8 +92,17 @@ test('no role, no ping (never @everyone instead); no offers channel – nothing 
   assert.equal(pingsOn().length, 1);
 });
 
-test('the ping body: the role and the line, nothing else; only that role may be notified', () => {
-  assert.deepEqual(ping.pingBody('777'), { content: '<@&777> Zobacz dzisiejszy sklep! Może znajdziesz coś ciekawego w promocji!', allowedMentions: { roles: ['777'] } });
+test('without the shop\'s deal or a #role channel the ping is the role and the owner\'s line alone; only that role is notified', () => {
+  const real = shop.dealOf;
+  shop.dealOf = () => null;
+  try {
+    assert.deepEqual(ping.pingBody(guild, '777', at('2026-12-18T11:00:00Z'), null), {
+      content: '<@&777> Zobacz dzisiejszy sklep! Może znajdziesz coś ciekawego w promocji!',
+      allowedMentions: { roles: ['777'] },
+    });
+  } finally {
+    shop.dealOf = real;
+  }
 });
 
 test('a server built before: 🛒 Ping sklep is made at the next start and #role gets its button in place – once', async () => {
