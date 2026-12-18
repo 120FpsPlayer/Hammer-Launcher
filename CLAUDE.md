@@ -586,7 +586,9 @@ AI panel („Jarvis”) begins with nothing else.
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's
   `powiadomienia_na_priv`). Every day at 12:00 Polish time the bot pings that role once on #🔥 oferty-dnia, under the
-  „Dziś w Sklepie” card, with the deal of the day in one line (`src/features/offersping.js`, modelled on
+  „Dziś w Sklepie” card – only the role and „Zobacz dzisiejszy sklep! Może znajdziesz coś ciekawego w promocji!”
+  (the owner's own words, 18 December: „że pinguje tylko rolę i pisze …” – no deal line, no other text;
+  `offersping.js` `TEXT`) (`src/features/offersping.js`, modelled on
   partnerpings: a look every minute, catch-up within 12:xx, the previous ping deleted first, `offersPing { messageId,
   slot }`; **never @everyone** – no role or no channel → no ping). On a server built before, the role is made at the
   next start and the #role card redrawn in place (`selfroles.ensurePingRoles`; #role buttons now wrap at 5 a row);

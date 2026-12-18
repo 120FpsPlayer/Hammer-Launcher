@@ -184,7 +184,7 @@ function boardPayload(guild, now = Date.now()) {
     text(
       '-# Kupujesz w launcherze: **Sklep** (rzeczy za młotki) i **Sklep → „Hammer+ i młotki”** (Hammer+, oferty, paczki) – płatność online przez Stripe, cenę widzisz przed zapłatą. Sam wygląd, żadnej przewagi w grze.\n' +
         '-# Ta karta zmienia się sama: co dzień o północy nowa, a gdy coś w Sklepie się zmieni – od razu.' +
-        (db.roleId(guild.id, 'pingShop') ? `\n-# ${E('bell')} Chcesz ping o **12:00** z ofertą dnia? Wybierz rolę **🛒 Ping sklep** na ${ch('roles', '#role')} – ping dostaje tylko ta rola.` : ''),
+        (db.roleId(guild.id, 'pingShop') ? `\n-# ${E('bell')} Chcesz ping codziennie o **12:00**, żeby nie przegapić promocji? Wybierz rolę **🛒 Ping sklep** na ${ch('roles', '#role')} – ping dostaje tylko ta rola.` : ''),
     ),
   );
   const page = (id) => require('./launcherinfo').page(id);
