@@ -388,8 +388,10 @@ AI panel („Jarvis”) begins with nothing else.
     (`hammerclient.javaNeed`, `java.componentFor`, kept as `instance.runtime` – 1.16.5 runs on `java-runtime-gamma`;
     `cleanup` keeps that runtime). Rules for old targets: `common/` compiles against **Gson 2.2.4** (what 1.8.9 brings;
     2.8.0 on 1.16.5 / 1.17.1) – parse with `core/Json.parse`, never `JsonParser.parseReader/parseString`, and
-    `JsonArray.add(new JsonPrimitive(…))`, never `add(String)`; Fabric API before 1.18 has the
-    mod id `fabric`, not `fabric-api` (`fabricApiId` in targets.json); the badge font's `space` provider exists only from
+    `JsonArray.add(new JsonPrimitive(…))`, never `add(String)`; Fabric API was the mod `fabric` until
+    mid-2022 (all of 1.16.5 / 1.17.1, **the only builds for 1.19.1 – 0.58.x**, early 1.18.2 / 1.19.2 ones) and says
+    `provides: ["fabric"]` since, so the 1.16.5, 1.17.1, 1.18.2 and 1.19.2 jars depend on `fabric` (`fabricApiId` in
+    targets.json) – with `fabric-api` the 1.19.1 game never started („Mody się nie zgadzają”, CI 18 December); the badge font's `space` provider exists only from
     1.19 (the jar task drops it, `badge()` adds the space itself); before 1.17 `InputConstants` has no key numbers
     (renames → `OldKeys`), the GL pipeline has no shaders (`GfxImpl`, `OldTypes` with no fog and smooth shading),
     `Matrix4f` cannot be loaded (`MatrixAccessor`), tooltips have no pictures (`OldTooltipMixin` draws the shulker / map

@@ -80,7 +80,9 @@ subprojects { sub ->
     }
 
     processResources {
-        // Fabric API was the mod „fabric” until mid-2022 (1.17.1 and older builds) – targets.json says so per target.
+        // Fabric API was the mod „fabric” until mid-2022 and has said „provides: fabric” since, so a target whose game
+        // still has builds of the old name (1.19.1 has only 0.58.x, 1.18.2 / 1.19.2 had them for months) depends on
+        // „fabric” – it then starts with the old and the new Fabric API alike (targets.json fabricApiId).
         def props = [version: project.version, minecraft_range: target.range, java: target.java, fabric_api: target.fabricApiId ?: 'fabric-api']
         inputs.properties props
         filesMatching(['fabric.mod.json', '*.mixins.json']) {

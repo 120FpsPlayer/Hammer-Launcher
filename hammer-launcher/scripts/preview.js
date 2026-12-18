@@ -348,9 +348,8 @@ function mock() {
   // Sklep i młotki 🔨 (src/main/hammers.js): the wallet of the account, the website's catalogue with its default prices
   // (hammershop-bot/src/web/shop.js), two things only the Sklep has, the day's deal and three packs. What is bought is
   // held like an item on a code (shop: true), so the wardrobe opens it.
-  const SHOP_PRICE = { emote: 150, sky: 200, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, wings: 700, pet: 800 };
+  const SHOP_PRICE = { emote: 150, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, wings: 700, pet: 800 };
   const SHOP_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance'];
-  const SHOP_SKIES = ['space', 'blackhole', 'eclipse', 'retro', 'nebula', 'bloodmoon', 'golden', 'dawn', 'pastel', 'icy', 'storm', 'toxic', 'ocean', 'alien', 'rainbow', 'cherry', 'amethyst', 'neon'];
   const SHOP_DEAL = { key: 'pet/fox', percent: 30 };
   const SHOP_PACKS = [{ id: 'p1000', hammers: 1000, price: 1000, text: '10,00 zł', bonus: 0 }, { id: 'p2500', hammers: 2500, price: 2200, text: '22,00 zł', bonus: 14 }, { id: 'p5000', hammers: 5000, price: 4000, text: '40,00 zł', bonus: 25 }];
   const wallet = {
@@ -380,7 +379,7 @@ function mock() {
       ...(window.__cosmetics ?? []).map((c) => built(c.slot, c.id, c.name)),
       ...ITEM_SKINS.map((c) => built(c.slot, c.id, c.name)),
       ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : {})),
-      ...SHOP_SKIES.map((id) => built('sky', `sky_${id}`, id)),
+      // no skies: they are part of the client, not sold (hammershop-bot/src/web/shop.js FOR_SALE)
     ];
   };
   // „Hammer+ i młotki” (hammershop-bot/src/web/offerpay.js): Hammer+ for this account, the owner's offers (window.__featuredOffers
@@ -2214,23 +2213,23 @@ async function main() {
   await count('.shop-daily.locked', 1);
   await count('.shop-plus:not(.on)', 1);
   await count('#tb-hammers:not([hidden])', 1);
-  await count('.shop-tab', 12);
+  await count('.shop-tab', 11); // Polecane, Hammer+ i młotki and the 9 shelves – no sky shelf (skies are not sold)
   await count('.shop-banner .sb-slide', 1); // the owner's featured offer above everything (one by default here)
   await count('.shop-banner .sb-dot', 0);
   await noToasts();
   await shot('48g-sklep');
   await fits('Sklep');
   await small('48g2-sklep-male-okno', () => fits('Sklep, małe okno'));
-  for (const [tab, n] of [['cape', 9], ['wings', 5], ['halo', 5], ['hat', 11], ['pet', 5], ['trail', 5], ['items', 18], ['emote', 23], ['sky', 18]]) {
+  for (const [tab, n] of [['cape', 9], ['wings', 5], ['halo', 5], ['hat', 11], ['pet', 5], ['trail', 5], ['items', 18], ['emote', 23]]) {
     await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
     await count('.shop-item', n);
     if (tab === 'emote') await count('.shop-item .duo-mark', 2);
-    if (['cape', 'pet', 'items', 'emote', 'sky'].includes(tab)) {
+    if (['cape', 'pet', 'items', 'emote'].includes(tab)) {
       await page.waitForTimeout(350);
       await shot(`48h-sklep-${tab}`);
     }
   }
-  await fits('Sklep → Niebo');
+  await fits('Sklep → Emotki');
   // One thing: the window with the preview on the player's own skin and the price against the wallet – bought, it is put on at once.
   await page.locator('.shop-tab[data-tab="wings"]').click();
   await page.locator('.shop-item[data-key="wings/angel"]').click();
