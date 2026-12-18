@@ -253,4 +253,4 @@ function createLan({ games, modrinth, content, emit = () => {}, instanceOf = () 
   return { current: () => current, status, ensure, support, installed };
 }
 
-module.exports = { createLan, parseLine, inviteFor, worldName, E4MC };
+module.exports = { createLan, parseLine, inviteFor, worldName, E4MC, HEAD, ANSI, SERVER_STOP };

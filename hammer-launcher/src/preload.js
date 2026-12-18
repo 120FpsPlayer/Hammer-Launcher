@@ -135,7 +135,7 @@ const api = {
     pick: () => call('share:pick'),
     install: (token) => call('share:install', token),
   },
-  invite: { pending: () => call('invite:pending'), read: (input) => call('invite:read', input), accept: (token, choice) => call('invite:accept', token, choice), link: (id, address, opts) => call('invite:link', id, address, opts) },
+  invite: { pending: () => call('invite:pending'), read: (input) => call('invite:read', input), accept: (token, choice) => call('invite:accept', token, choice), link: (id, address, opts) => call('invite:link', id, address, opts), friend: (mc, opts) => call('invite:friend', mc, opts), acceptFriend: (token, choice) => call('invite:friend-accept', token, choice) },
   featured: { list: () => call('featured:list') },
   /** „Graj ze znajomymi” (e4mc): the world open to friends right now, and getting an instance ready for it. */
   lan: { current: () => call('lan:current'), status: (id) => call('lan:status', id), prepare: (id) => call('lan:prepare', id) },

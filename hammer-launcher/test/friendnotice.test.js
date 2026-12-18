@@ -62,3 +62,17 @@ test('friendNote: one friend on a server or in a world – a join; several – o
   assert.deepEqual(many, { title: 'Znajomi grają teraz', body: 'Ala, Bartek, Celina i 2 więcej – kliknij, żeby zobaczyć znajomych.', join: null });
   assert.equal(friendNote([]), null);
 });
+
+test('a friend whose launcher sends only the game version: the note offers „Dołącz do gry” with the version', () => {
+  const before = [friend('k', 'Kuba', 'online')];
+  const after = [friend('k', 'Kuba', 'playing', { version: '1.21.8', loader: 'fabric', place: 'hidden' })];
+  const { started } = friendsStarted(before, after, new Map(), { now: 7000 });
+  assert.deepEqual(started, [{ mc: 'k', name: 'Kuba', place: null, version: '1.21.8' }]);
+  assert.deepEqual(friendNote(started), { title: 'Kuba gra teraz', body: 'Gra w Minecrafta 1.21.8. Kliknij, żeby dołączyć.', join: 'k' });
+  // a place wins over the version; an older launcher (no version) keeps the old note
+  const server = friendsStarted(before, [friend('k', 'Kuba', 'playing', { server: 'mc.example.net', version: '1.21.8' })], new Map(), { now: 7000 }).started;
+  assert.equal(friendNote(server).body, 'Gra na mc.example.net. Kliknij, żeby dołączyć.');
+  const old = friendsStarted(before, [friend('k', 'Kuba', 'playing')], new Map(), { now: 7000 }).started;
+  assert.deepEqual(old, [{ mc: 'k', name: 'Kuba', place: null }]);
+  assert.equal(friendNote(old).join, null);
+});

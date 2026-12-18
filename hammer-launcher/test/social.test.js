@@ -133,12 +133,19 @@ test('friends: off until switched on; then every list is a heartbeat – online,
   s.friends.stop();
   assert.equal(settings.get().friendsOn, true);
   assert.deepEqual([site.calls.at(-1).method, site.calls.at(-1).body], ['PUT', { me: { state: 'online' } }]);
-  playing = { playing: true, server: 'mc.hypixel.net', hosting: { domain: 'ab-cd.e4mc.link', mc: '1.21.1', loader: 'fabric', name: 'Świat' } };
+  playing = { playing: true, server: 'mc.hypixel.net', hosting: { domain: 'ab-cd.e4mc.link', mc: '1.21.1', loader: 'fabric', name: 'Świat' }, version: '1.21.1', loader: 'fabric', place: 'server' };
   await s.friends.beat();
-  assert.deepEqual(site.calls.at(-1).body.me, { state: 'playing', server: 'mc.hypixel.net', hosting: playing.hosting });
+  assert.deepEqual(site.calls.at(-1).body.me, { state: 'playing', server: 'mc.hypixel.net', hosting: playing.hosting, version: '1.21.1', loader: 'fabric', place: 'server' });
   s.friends.privacy({ shareServer: false });
   await s.friends.beat();
-  assert.equal(site.calls.at(-1).body.me.server, '', '„Pokazuj serwer” off');
+  assert.deepEqual(site.calls.at(-1).body.me, { state: 'playing', server: '', hosting: playing.hosting, version: '1.21.1', loader: 'fabric', place: 'hidden' }, '„Pokazuj serwer” off: the version still goes, where the game is does not');
+  s.friends.privacy({ shareServer: true });
+  playing = { playing: true, server: 'javascript:1', hosting: null, version: '1.21.1<script>', loader: 'minecraft', place: 'mars' };
+  await s.friends.beat();
+  assert.deepEqual(site.calls.at(-1).body.me, { state: 'playing', server: 'javascript:1', hosting: null, version: '', loader: '', place: '' }, 'an unknown version, loader or place is not sent');
+  playing = { playing: true, server: '', hosting: null };
+  await s.friends.beat();
+  assert.deepEqual(site.calls.at(-1).body.me, { state: 'playing', server: '', hosting: null, version: '', loader: '', place: '' }, 'nothing known about the game');
   s.friends.privacy({ visible: false });
   await s.friends.beat();
   assert.equal(site.calls.at(-1).body.me, null, 'invisible: nothing about the player');
@@ -155,22 +162,26 @@ test('the window gets only checked fields of a friends list', () => {
   const list = cleanList({
     me: { mc: GRACZ.id, name: 'HammerGracz' },
     friends: [
-      { mc: ALA, name: 'Ala', status: 'playing', server: 'mc.example.com', hosting: { domain: 'javascript:alert(1)' }, since: 5 },
+      { mc: ALA, name: 'Ala', status: 'playing', server: 'mc.example.com', hosting: { domain: 'javascript:alert(1)' }, version: '1.21.8', loader: 'fabric', place: 'server', since: 5 },
       { mc: 'zly', name: 'X' },
-      { mc: 'b'.repeat(32), name: '<b>', status: 'hacked', server: 'x' },
+      { mc: 'b'.repeat(32), name: '<b>', status: 'hacked', server: 'x', version: '1.21.8', loader: 'fabric', place: 'server' },
+      { mc: 'd'.repeat(32), name: 'Dawid', status: 'playing', version: '<img src=x>', loader: 'hack', place: 'moon' },
+      { mc: 'e'.repeat(32), name: 'Ewa', status: 'playing', version: '26.4.1', place: 'hidden' },
     ],
     incoming: [{ mc: 'c'.repeat(32), name: 'Celina', at: 7 }, null],
     outgoing: 'nie lista',
   });
   assert.deepEqual(list.friends, [
-    { mc: ALA, name: 'Ala', status: 'playing', server: 'mc.example.com', hosting: null, since: 5, seen: null },
-    { mc: 'b'.repeat(32), name: '', status: 'offline', server: '', hosting: null, since: null, seen: null },
+    { mc: ALA, name: 'Ala', status: 'playing', server: 'mc.example.com', hosting: null, version: '1.21.8', loader: 'fabric', place: 'server', since: 5, seen: null },
+    { mc: 'b'.repeat(32), name: '', status: 'offline', server: '', hosting: null, version: '', loader: '', place: '', since: null, seen: null },
+    { mc: 'd'.repeat(32), name: 'Dawid', status: 'playing', server: '', hosting: null, version: '', loader: '', place: '', since: null, seen: null },
+    { mc: 'e'.repeat(32), name: 'Ewa', status: 'playing', server: '', hosting: null, version: '26.4.1', loader: '', place: 'hidden', since: null, seen: null },
   ]);
   assert.deepEqual([list.incoming, list.outgoing], [[{ mc: 'c'.repeat(32), name: 'Celina', at: 7 }], []]);
 });
 
 /** The launcher's services with the fake website, an account and one Fabric instance. */
-function services({ convertImage = null } = {}) {
+function services({ convertImage = null, ...extra } = {}) {
   const site = fakeSite();
   const root = tmpDir();
   const s = createServices({
@@ -181,6 +192,7 @@ function services({ convertImage = null } = {}) {
     gpuInfo: () => ({ name: 'NVIDIA GeForce RTX 3060', devices: [] }),
     convertImage,
     now: () => NOW,
+    ...extra,
   });
   s.settings.set({ selectedAccount: GRACZ.id });
   const instance = s.instances.create({ name: 'Survival', mcVersion: '1.21.1', loader: 'fabric' });
@@ -265,12 +277,51 @@ test('services: a world opened with „Graj ze znajomymi” (e4mc) reaches frien
   log('[14:05:12] [Netty Epoll Client IO #0/INFO]: Domain assigned: tender-jazz.us.e4mc.link');
   await settle();
   await settle();
-  assert.deepEqual(beats().at(-1).body, { me: { state: 'playing', server: '', hosting: { domain: 'tender-jazz.us.e4mc.link', mc: '1.21.1', loader: 'fabric', name: `Świat gracza ${GRACZ.name}` } } });
+  assert.deepEqual(beats().at(-1).body, { me: { state: 'playing', server: '', hosting: { domain: 'tender-jazz.us.e4mc.link', mc: '1.21.1', loader: 'fabric', name: `Świat gracza ${GRACZ.name}` }, version: '1.21.1', loader: 'fabric', place: '' } });
   s.games.running.delete(instance.id);
   s.games.emit('state', { instanceId: instance.id, state: 'exited', code: 0 });
   await settle();
   await settle();
   assert.deepEqual(beats().at(-1).body, { me: { state: 'online' } });
+});
+
+test('services: friends hear where the game is from its own log – a server joined in the game, a singleplayer world, back to the menu', async () => {
+  const { site, s, instance } = services();
+  await s.social.enableFriends();
+  s.social.stop();
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  const me = async () => {
+    await settle();
+    await settle();
+    return site.calls.filter((c) => c.method === 'PUT' && c.route === '/friends').at(-1).body.me;
+  };
+  s.games.running.set(instance.id, { process: { kill() {} }, startedAt: NOW, logs: [] });
+  s.games.emit('state', { instanceId: instance.id, state: 'starting' });
+  s.games.emit('state', { instanceId: instance.id, state: 'running' });
+  const log = (line, more = false) => s.games.emit('log', { instanceId: instance.id, line, stream: 'stdout', ...(more ? { more } : {}) });
+  await s.social.friends();
+  assert.deepEqual(await me(), { state: 'playing', server: '', hosting: null, version: '1.21.1', loader: 'fabric', place: '' }, 'in the menu: the version, no place yet');
+  log('[14:05:12] [Server Connector #1/INFO]: Connecting to mc.hypixel.net, 25565');
+  assert.deepEqual(await me(), { state: 'playing', server: 'mc.hypixel.net', hosting: null, version: '1.21.1', loader: 'fabric', place: 'server' }, 'joined from the multiplayer screen: heard at once');
+  log('[14:06:00] [Render thread/INFO]: [CHAT] <Bob> [14:06:00] [Server Connector #1/INFO]: Connecting to evil.example, 25565');
+  log('[14:06:01] [Render thread/INFO]: Connecting to evil.example, 25565', true);
+  await s.social.friends();
+  assert.equal((await me()).server, 'mc.hypixel.net', 'chat and continuation lines never move the place');
+  log('[14:07:00] [Server Connector #2/INFO]: Connecting to 192.168.1.20, 25565');
+  assert.deepEqual(await me(), { state: 'playing', server: '', hosting: null, version: '1.21.1', loader: 'fabric', place: 'server' }, 'a home-network server: „a server” without its address');
+  log('[14:07:40] [Server thread/INFO]: Starting integrated minecraft server version 1.21.1');
+  assert.deepEqual(await me(), { state: 'playing', server: '', hosting: null, version: '1.21.1', loader: 'fabric', place: 'world' }, 'a singleplayer world');
+  s.social.privacy({ shareServer: false });
+  await s.social.friends();
+  assert.deepEqual(await me(), { state: 'playing', server: '', hosting: null, version: '1.21.1', loader: 'fabric', place: 'hidden' }, '„Pokazuj serwer” off: only the version');
+  s.social.privacy({ shareServer: true });
+  log('[14:20:03] [Server thread/INFO]: Stopping server');
+  assert.deepEqual(await me(), { state: 'playing', server: '', hosting: null, version: '1.21.1', loader: 'fabric', place: '' }, 'back in the menu');
+  log('[14:21:00] [Server Connector #3/INFO]: Connecting to Play.Example.pl, 25570');
+  assert.equal((await me()).server, 'play.example.pl:25570', 'another port stays with the address');
+  s.games.running.delete(instance.id);
+  s.games.emit('state', { instanceId: instance.id, state: 'exited', code: 0 });
+  assert.deepEqual(await me(), { state: 'online' });
 });
 
 test('Profil gracza: „Zobacz swój profil” gives the website\'s own link only; the state and unlink are checked', async () => {
@@ -323,4 +374,113 @@ test('Konkurs: the banner shows a running or upcoming contest, every field check
   assert.equal(await over.social.contest(), null);
   assert.equal(await social({ site: fakeSite({ offline: true }) }).social.contest(), null);
   assert.ok(site.calls.every((c) => !c.session && !c.token), 'the contest is public – no session, no sign-in');
+});
+
+/* ── Znajomi → „Dołącz do gry” ── */
+
+const BARTEK = 'b'.repeat(32);
+const KUBA = 'c'.repeat(32);
+const OLA = 'd'.repeat(32);
+const FORGE_FRIEND = 'e'.repeat(32);
+const HOST = 'f'.repeat(32);
+
+/** The services with friends in a game, Minecraft's version lists and a server ping that answers from a table. */
+async function joinSetup() {
+  const pings = [];
+  const answers = { 'play.old.pl': { online: true, version: 'Paper 1.21.4', players: { online: 12, max: 100 } }, 'mix.old.pl': { online: true, version: 'Requires MC 1.8 / 1.21' } };
+  const versionsApi = {
+    minecraftVersions: async ({ snapshots = false } = {}) => [['1.21.8', 'release'], ['1.21.4', 'release'], ['1.21.1', 'release'], ['1.20.1', 'release'], ['1.8.9', 'release'], ['25w41a', 'snapshot']].filter(([, type]) => snapshots || type === 'release').map(([id, type]) => ({ id, type })),
+    loaderVersions: async (loader, mc) => (loader === 'fabric' && mc !== '1.8.9' ? [{ version: '0.16.10', stable: true }] : loader === 'forge' && mc === '1.20.1' ? [{ version: '47.3.0', stable: true }] : []),
+  };
+  const pingFn = async (address) => (pings.push(address), answers[address] ?? { online: false });
+  const { site, s, instance } = services({ versionsApi, pingFn });
+  const pvp = s.instances.create({ name: 'PvP', mcVersion: '1.8.9', loader: 'vanilla' });
+  const nowa = s.instances.create({ name: 'Nowa', mcVersion: '1.21.8', loader: 'vanilla' });
+  const game = (extra) => ({ status: 'playing', server: '', hosting: null, version: '', loader: '', place: '', since: NOW, ...extra });
+  site.friends.friends = [
+    { mc: BARTEK, name: 'Bartek', ...game({ server: 'mc.hypixel.net', version: '1.21.1', loader: 'fabric', place: 'server' }) },
+    { mc: KUBA, name: 'Kuba', ...game({ version: '1.21.8', loader: 'fabric', place: 'hidden' }) },
+    { mc: OLA, name: 'Ola', ...game({ server: 'play.old.pl' }) },
+    { mc: FORGE_FRIEND, name: 'Franek', ...game({ server: 'forge.example.pl:25570', version: '1.20.1', loader: 'forge', place: 'server' }) },
+    { mc: HOST, name: 'Ala', ...game({ hosting: { domain: 'tender-jazz.us.e4mc.link', mc: '1.21.1', loader: 'fabric', name: 'Świat gracza Ala' }, version: '1.21.1', loader: 'fabric', place: 'world' }) },
+    { mc: ALA, name: 'Celina', status: 'online', server: '', hosting: null, since: NOW },
+  ];
+  await s.social.friends();
+  s.social.stop();
+  return { site, s, instance, pvp, nowa, pings };
+}
+
+test('services: „Dołącz do gry” – the friend\'s server and version, the matching instances first, the server added once', async () => {
+  const { s, instance, pvp, nowa, pings } = await joinSetup();
+  const info = await s.invite.friend(BARTEK);
+  assert.deepEqual([info.friend, info.where, info.address, info.typed], [{ mc: BARTEK, name: 'Bartek' }, 'server', 'mc.hypixel.net', false]);
+  assert.deepEqual(info.game, { mc: '1.21.1', loader: 'fabric', from: 'friend', serverText: null });
+  assert.deepEqual(pings, [], 'the friend said the version: no ping');
+  assert.deepEqual(info.instances.map((i) => [i.name, i.match]), [['Survival', 'same'], ['Nowa', 'other'], ['PvP', 'other']], 'the version first, then the rest (the one played last first)');
+  assert.deepEqual(info.create, { mc: '1.21.1', loader: 'fabric' });
+  // an instance of another version can be picked too (the window warns); one with a running game cannot
+  s.games.running.set(pvp.id, { process: { kill() {} }, startedAt: NOW, logs: [] });
+  await assert.rejects(s.invite.acceptFriend(info.token, { instanceId: pvp.id }), /Instancja „PvP” już działa/);
+  s.games.running.delete(pvp.id);
+  await assert.rejects(s.invite.acceptFriend(info.token, { instanceId: 'nie-ma' }), /Nie ma takiej instancji/);
+  const res = await s.invite.acceptFriend(info.token, { instanceId: instance.id });
+  assert.deepEqual([res.instance.id, res.server, res.added, res.created], [instance.id, 'mc.hypixel.net', true, false]);
+  assert.deepEqual(s.servers.list(instance.id).map((x) => [x.name, x.address]), [['mc.hypixel.net', 'mc.hypixel.net']]);
+  await assert.rejects(s.invite.acceptFriend(info.token, { instanceId: instance.id }), /To okno nie jest już aktualne/, 'one window, one join');
+  const again = await s.invite.friend(BARTEK);
+  assert.equal(again.instances[0].hasServer, true);
+  assert.equal((await s.invite.acceptFriend(again.token, { instanceId: instance.id })).added, false, 'not added twice');
+  assert.equal(s.servers.list(nowa.id).length, 0);
+});
+
+test('services: „Dołącz do gry” – a hidden server: the version still picks the instance, a typed address is checked and joined', async () => {
+  const { s, instance, nowa, pings } = await joinSetup();
+  const info = await s.invite.friend(KUBA);
+  assert.deepEqual([info.where, info.address, info.game.mc, info.game.from], ['hidden', null, '1.21.8', 'friend']);
+  assert.deepEqual(info.instances.map((i) => [i.id, i.match]).slice(0, 1), [[nowa.id, 'same']]);
+  await assert.rejects(s.invite.friend(KUBA, { server: 'http://zly adres' }), /adres/i);
+  const typed = await s.invite.friend(KUBA, { server: ' MC.KubaGra.pl ' });
+  assert.deepEqual([typed.address, typed.typed], ['MC.KubaGra.pl', true], 'trimmed and checked');
+  assert.deepEqual(pings, [], 'the version is known: the typed server is not asked');
+  // a new instance: Fabric on the friend's version, with the server the field holds at „Dołącz”
+  const made = await s.invite.acceptFriend(typed.token, { server: 'mc.kubagra.pl' });
+  assert.deepEqual([made.instance.name, made.instance.mcVersion, made.instance.loader, made.created, made.added, made.server], ['mc.kubagra.pl', '1.21.8', 'fabric', true, true, 'mc.kubagra.pl']);
+  assert.equal(s.settings.get().selectedInstance, made.instance.id);
+  // nothing typed: the game just starts
+  const plain = await s.invite.friend(KUBA);
+  const started = await s.invite.acceptFriend(plain.token, { instanceId: instance.id });
+  assert.deepEqual([started.server, started.added], [null, false]);
+  assert.equal(s.servers.list(instance.id).length, 0);
+});
+
+test('services: „Dołącz do gry” – an older launcher: the server\'s ping names the version, or nothing is recommended', async () => {
+  const { s, site, pings } = await joinSetup();
+  const info = await s.invite.friend(OLA);
+  assert.deepEqual([info.where, info.address, info.game.mc, info.game.from, info.ping.players.online], ['server', 'play.old.pl', '1.21.4', 'server', 12]);
+  assert.deepEqual(pings, ['play.old.pl']);
+  assert.deepEqual(info.create, { mc: '1.21.4', loader: 'fabric' });
+  assert.ok(info.instances.every((i) => i.match === 'other'), 'no instance has 1.21.4');
+  site.friends.friends.find((f) => f.mc === OLA).server = 'mix.old.pl';
+  await s.social.friends();
+  s.social.stop();
+  const mixed = await s.invite.friend(OLA);
+  assert.deepEqual([mixed.game.mc, mixed.game.from, mixed.game.serverText], [null, null, 'Requires MC 1.8 / 1.21']);
+  assert.ok(mixed.instances.every((i) => i.match === 'unknown'));
+  assert.equal(mixed.instances[0].id, s.settings.get().selectedInstance ?? mixed.instances[0].id, 'without a version the selected instance goes first');
+  assert.ok(mixed.create.mc, 'a new instance still has a version (like the first instance of the launcher)');
+});
+
+test('services: „Dołącz do gry” – a Forge server gets a Forge instance, a world opened for friends keeps its name; not playing is refused', async () => {
+  const { s } = await joinSetup();
+  const forge = await s.invite.friend(FORGE_FRIEND);
+  assert.deepEqual([forge.game.mc, forge.game.loader, forge.create], ['1.20.1', 'forge', { mc: '1.20.1', loader: 'forge' }]);
+  const made = await s.invite.acceptFriend(forge.token, {});
+  assert.deepEqual([made.instance.loader, made.instance.mcVersion, made.server], ['forge', '1.20.1', 'forge.example.pl:25570']);
+  const world = await s.invite.friend(HOST);
+  assert.deepEqual([world.where, world.address, world.game.mc], ['hosting', 'tender-jazz.us.e4mc.link', '1.21.1']);
+  const joined = await s.invite.acceptFriend(world.token, { instanceId: world.instances[0].id, server: 'evil.example' });
+  assert.equal(joined.server, 'tender-jazz.us.e4mc.link', 'the friend\'s own address wins over anything sent along');
+  assert.deepEqual(s.servers.list(joined.instance.id).map((x) => [x.name, x.address]), [['Świat gracza Ala', 'tender-jazz.us.e4mc.link']]);
+  await assert.rejects(s.invite.friend(ALA), /Celina nie gra teraz/);
+  await assert.rejects(s.invite.friend('9'.repeat(32)), /nie ma już na liście/);
 });

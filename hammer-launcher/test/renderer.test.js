@@ -1090,6 +1090,88 @@ ui('Sklep → „Hammer+ i młotki”: a monthly offer says it renews before Str
   });
 });
 
+ui('Znajomi → „Dołącz do gry”: every friend in a game has it with the version; the window puts that version first, warns about another and starts the game into the server', async () => {
+  const patch = () => {
+    window.__launched = [];
+    window.hs.game.launch = async (id, opts) => (window.__launched.push([id, opts?.server ?? null]), new Promise(() => {}));
+  };
+  await withLauncher({ patch }, async ({ page, nav, until }) => {
+    await nav('Znajomi');
+    await page.locator('.friends .friend', { hasText: 'Bartek2010' }).waitFor();
+    // every friend in a game – a world, a server, a hidden server – and nobody else
+    assert.equal(await page.locator('.friends .join-game').count(), 3);
+    assert.equal(await page.locator('.friend', { hasText: 'CelinaPL' }).locator('.join-game').count(), 0, 'online, not in a game');
+    assert.match(await page.locator('.friend', { hasText: 'Bartek2010' }).locator('small').first().innerText(), /^W grze · Minecraft 1\.21\.1 · mc\.hypixel\.net$/);
+    assert.match(await page.locator('.friend', { hasText: 'Kuba_Gra' }).locator('small').first().innerText(), /^W grze · Minecraft 1\.21\.8$/);
+
+    await page.locator('.friend', { hasText: 'Bartek2010' }).locator('.join-game').click();
+    await page.locator('.modal .fj-hero').waitFor();
+    assert.equal(await page.locator('.modal-head h2').innerText(), 'Dołącz do gry: Bartek2010');
+    assert.match(await page.locator('.modal .fj-ver').innerText(), /Polecana wersja[\s\S]*Minecraft 1\.21\.1[\s\S]*Fabric[\s\S]*taka jak u Bartek2010/i);
+    assert.match(await page.locator('.modal .fj-where').innerText(), /mc\.hypixel\.net/);
+    // [name, „Pasuje”, picked, the new-instance row] in the order shown
+    const rows = await page.locator('.modal .pick-row').evaluateAll((list) => list.map((r) => [r.querySelector('b').textContent.trim(), Boolean(r.querySelector('.chip.ok')), r.querySelector('input').checked, Boolean(r.querySelector('.fj-new'))]));
+    const firstOther = rows.findIndex(([, fits]) => !fits);
+    assert.ok(firstOther > 1, `the instances with the friend's version come first: ${JSON.stringify(rows)}`);
+    assert.ok(rows.slice(0, firstOther - 1).every(([, fits, , fresh]) => fits && !fresh));
+    assert.deepEqual(rows[firstOther - 1], ['Utwórz nową instancję – Minecraft 1.21.1 (Fabric)', true, false, true], 'then a new one with that version');
+    assert.ok(rows.slice(firstOther).every(([, fits, , fresh]) => !fits && !fresh), 'then only the others');
+    assert.ok(rows.some(([name]) => name === 'PvP 1.8.9') && rows.some(([name]) => name === 'Survival z ekipą'));
+    assert.deepEqual(rows[0].slice(1), [true, true, false], 'the first matching one is picked');
+    assert.equal(await page.locator('.modal .fj-group').count(), 2);
+    assert.match(await page.locator('.modal .fj-group.other').innerText(), /Inne wersje – mogą się nie połączyć/);
+    assert.equal(await page.locator('.modal .cloud-note.warn').count(), 0);
+    await page.locator('.modal .pick-row', { hasText: 'PvP 1.8.9' }).click();
+    assert.match(await page.locator('.modal .cloud-note.warn').innerText(), /Ta instancja ma Minecrafta 1\.8\.9, a Bartek2010 gra na 1\.21\.1/);
+    await page.locator('.modal .pick-row', { hasText: 'Hammer' }).first().click();
+    assert.equal(await page.locator('.modal .cloud-note.warn').count(), 0);
+    await page.locator('.modal-foot .btn.primary', { hasText: 'Dołącz' }).click();
+    await page.locator('.modal').waitFor({ state: 'detached' });
+    assert.deepEqual(await until(() => window.__launched.length && window.__launched), [['hammershop', 'mc.hypixel.net']]);
+  });
+});
+
+ui('Znajomi → „Dołącz do gry” for a friend with an older launcher: no version – it says so, nothing marked „Pasuje”, a typed server', async () => {
+  const patch = () => {
+    window.__launched = [];
+    window.hs.game.launch = async (id, opts) => (window.__launched.push([id, opts?.server ?? null]), new Promise(() => {}));
+    const list = window.hs.social.friends;
+    window.hs.social.friends = async () => {
+      const answer = await list();
+      const kuba = answer.friends.find((f) => f.name === 'Kuba_Gra');
+      Object.assign(kuba, { version: '', loader: '', place: '' });
+      return answer;
+    };
+    const friend = window.hs.invite.friend;
+    window.hs.invite.friend = async (mc, opts) => {
+      const info = await friend(mc, opts);
+      // what services.js answers for a friend whose launcher sends no version and no place
+      return { ...info, where: 'unknown', game: { mc: null, loader: null, from: null, serverText: null }, instances: info.instances.map((i) => ({ ...i, match: 'unknown' })), create: { mc: '26.4.1', loader: 'fabric' } };
+    };
+  };
+  await withLauncher({ patch }, async ({ page, nav, until }) => {
+    await nav('Znajomi');
+    await page.locator('.friend', { hasText: 'Kuba_Gra' }).waitFor();
+    assert.match(await page.locator('.friend', { hasText: 'Kuba_Gra' }).locator('small').first().innerText(), /^W grze$/);
+    await page.locator('.friend', { hasText: 'Kuba_Gra' }).locator('.join-game').click();
+    await page.locator('.modal .fj-hero').waitFor();
+    assert.match(await page.locator('.modal .fj-ver').innerText(), /Nieznana[\s\S]*Kuba_Gra nie przesłał wersji – zapytaj, na jakiej gra/);
+    assert.match(await page.locator('.modal .cloud-note').first().innerText(), /Nie widać, gdzie gra Kuba_Gra – ma starszą wersję launchera/);
+    assert.equal(await page.locator('.modal .fj-group').count(), 0, 'no groups without a version');
+    assert.equal(await page.locator('.modal .pick-row input:checked').count(), 1);
+    assert.equal(await page.locator('.modal .pick-row').first().locator('input').isChecked(), true, 'the first instance of the list (the selected one, by main) is picked');
+    assert.match(await page.locator('.modal .pick-row').last().innerText(), /Utwórz nową instancję – Minecraft 26\.4\.1 \(Fabric\)/);
+    assert.equal(await page.locator('.modal .chip.ok').count(), 0, 'nothing is marked „Pasuje” without a version');
+    assert.equal(await page.locator('.modal .fj-field input').count(), 1);
+    await page.locator('.modal .fj-field input').fill('mc.kubagra.pl');
+    await page.locator('.modal-foot .btn.primary').click();
+    await page.locator('.modal').waitFor({ state: 'detached' });
+    const [[id, server]] = await until(() => window.__launched.length && window.__launched);
+    assert.equal(server, 'mc.kubagra.pl');
+    assert.ok(id);
+  });
+});
+
 /* One Chromium for the whole file; every test has a window (and a fake launcher) of its own. */
 test.describe('the interface in Chromium', { concurrency: 4 }, () => {
   test.before(async () => {

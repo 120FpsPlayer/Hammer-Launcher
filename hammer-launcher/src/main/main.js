@@ -995,6 +995,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('invite:read', (input) => s().invite.read(typeof input === 'string' ? input : typeof input?.featured === 'string' ? { featured: input.featured } : ''));
     handle('invite:accept', (token, choice) => s().invite.accept(token, { instanceId: typeof choice?.instanceId === 'string' ? choice.instanceId : null }));
     handle('invite:link', (id, address, opts) => s().invite.link(id, address, { pack: opts?.pack !== false }));
+    handle('invite:friend', (mc, opts) => s().invite.friend(str(mc), { server: str(opts?.server) }));
+    handle('invite:friend-accept', (token, choice) => s().invite.acceptFriend(str(token), { instanceId: typeof choice?.instanceId === 'string' ? choice.instanceId : null, server: str(choice?.server) }));
     handle('lan:current', () => s().lan.current());
     handle('lan:status', (id) => s().lan.status(id));
     handle('lan:prepare', (id) => s().lan.prepare(id));

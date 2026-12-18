@@ -5,8 +5,8 @@
  *
  *   - Znajomi: invite a friend by their Minecraft nickname, accept, see who is in the launcher or in a game – and join a
  *     world a friend opened for friends. While friends are switched on the launcher says „I am here” every minute
- *     (PUT /friends: online / playing, the server – when the player shares it – and the world they host); invisible
- *     sends nothing about the player, friends see them offline;
+ *     (PUT /friends: online / playing, the game's version and loader, the server – when the player shares it – and
+ *     the world they host); invisible sends nothing about the player, friends see them offline;
  *   - Ranking FPS: the result of the FPS test next to everybody else's with the same graphics card (the best result
  *     per card counts; the website shows the nickname, the card and the numbers);
  *   - Zgłoś błąd: what is wrong, the computer and – when the player agrees – the logs, without sign-in tokens. On
@@ -31,6 +31,9 @@ const EXPIRED = 'Sesja konta Microsoft wygasła – zaloguj się ponownie.';
 const MC = /^[0-9a-f]{32}$/;
 const NAME = /^\w{3,16}$/;
 const ACTIONS = ['accept', 'decline', 'remove', 'cancel'];
+const VERSION = /^\d{1,2}\.\d{1,3}(?:\.\d{1,3})?$/; // a Minecraft release: 1.21.8, 26.4.1
+const GAME_LOADERS = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'];
+const PLACES = ['server', 'world', 'hidden']; // where a friend in a game is ('' = not known)
 const KINDS = ['bug', 'crash', 'idea', 'other'];
 
 class SocialError extends Error {
@@ -56,12 +59,19 @@ function cleanList(body) {
     return { domain, mc: /^\d{1,2}\.\d{1,3}(?:\.\d{1,3})?$/.test(String(h.mc)) ? String(h.mc) : '', loader: line(h.loader, 16), name: line(h.name, 60) };
   };
   const time = (v) => (Number.isFinite(v) && v > 0 ? v : null);
+  // The game a friend plays (a website older than this sends none of it: '' = not known)
+  const game = (f) => ({
+    version: typeof f.version === 'string' && VERSION.test(f.version) ? f.version : '',
+    loader: GAME_LOADERS.includes(f.loader) ? f.loader : '',
+    place: PLACES.includes(f.place) ? f.place : '',
+  });
   const friends = (Array.isArray(body?.friends) ? body.friends : [])
     .map((f) => {
       const p = person(f);
       if (!p) return null;
       const status = ['online', 'playing'].includes(f.status) ? f.status : 'offline';
-      return { ...p, status, server: status === 'playing' ? line(f.server, 120) : '', hosting: status === 'playing' ? hosting(f.hosting) : null, since: time(f.since), seen: time(f.seen) };
+      const playing = status === 'playing';
+      return { ...p, status, server: playing ? line(f.server, 120) : '', hosting: playing ? hosting(f.hosting) : null, ...(playing ? game(f) : { version: '', loader: '', place: '' }), since: time(f.since), seen: time(f.seen) };
     })
     .filter(Boolean)
     .slice(0, 200);
@@ -72,7 +82,7 @@ function cleanList(body) {
 /**
  * shop: the shop API (shopapi.js – communitySession, community) · accounts: { launchAuth(id) → { accessToken } } ·
  * account(): the account the launcher plays with ({ id, name } | null) · settings: the launcher's settings (friendsOn,
- * friendsVisible, friendsShareServer) · activity(): { playing, server, hosting } of this computer right now ·
+ * friendsVisible, friendsShareServer) · activity(): { playing, server, hosting, version, loader, place } of this computer right now ·
  * emit(channel, payload): to the window ('friends:update').
  */
 function createSocial({ shop, accounts, account, settings, activity = () => ({ playing: false }), emit = () => {}, now = () => Date.now(), heartbeatMs = HEARTBEAT_MS }) {
@@ -133,13 +143,26 @@ function createSocial({ shop, accounts, account, settings, activity = () => ({ p
   }
 
   /* ── Znajomi ── */
-  /** What friends may see of this launcher right now – null = invisible. */
+  /**
+   * What friends may see of this launcher right now – null = invisible. In a game: the Minecraft version and loader
+   * (always – so a friend can pick the right version) and where the game is: `place` 'server' | 'world' | '' (not
+   * known), with the server's address – both only with „Pokazuj serwer” on; off, `place` is 'hidden'. A world opened
+   * for friends (`hosting`) goes either way: opening it is the player's own invitation.
+   */
   function me() {
     const s = settings.get();
     if (s.friendsVisible === false) return null;
     const a = activity() ?? {};
     if (!a.playing) return { state: 'online' };
-    return { state: 'playing', server: s.friendsShareServer !== false && a.server ? String(a.server).slice(0, 120) : '', hosting: a.hosting ?? null };
+    const share = s.friendsShareServer !== false;
+    return {
+      state: 'playing',
+      server: share && a.server ? String(a.server).slice(0, 120) : '',
+      hosting: a.hosting ?? null,
+      version: typeof a.version === 'string' && VERSION.test(a.version) ? a.version : '',
+      loader: GAME_LOADERS.includes(a.loader) ? a.loader : '',
+      place: share ? (PLACES.includes(a.place) ? a.place : '') : 'hidden',
+    };
   }
   const incoming = () => last?.list.incoming.length ?? 0;
   function remember(list) {

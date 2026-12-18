@@ -49,7 +49,9 @@ const { plusCovers } = require('./plusset'); // what an active Hammer+ gives for
 const { createPlaying } = require('./playing');
 const { createReferral } = require('./referral');
 const { TIP: MEDAL_TIP } = require('./medal');
-const { createLan } = require('./lan');
+const { createLan, worldName: lanWorldName } = require('./lan');
+const { createGamePlaces } = require('./gameplace');
+const friendJoin = require('./friendjoin');
 const cloudSync = require('./cloud');
 const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require('./background');
 const { loadCapes, CUSTOM: CUSTOM_CAPE, DESIGN: DESIGN_CAPE } = require('./capes');
@@ -89,7 +91,7 @@ const gameGpu = require('./gamegpu');
  * powerMonitor – „Tryb laptopa”); `importDirs` replaces the usual folders of the other launchers (importer.js) in tests.
  * `openUrl(url)` opens an https address in the system browser (main.js) – the payment page of a pack of młotki.
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -337,6 +339,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const community = createCommunity({ config, fetchFn });
   // Znajomi, Ranking FPS, Zgłoś błąd, Galeria graczy – the website's community (social.js).
   const gameServers = new Map(); // instance id → the server a game was started into (friends see „gra na …”)
+  // Where each game is now – a server joined from the game's own menu too, or a singleplayer world (gameplace.js);
+  // a change reaches friends at once.
+  const gamePlaces = createGamePlaces({ games, onChange: () => social.friends.beat() });
   const social = createSocial({ shop, accounts, account: () => selectedAccount(), settings: store, emit, now, activity: () => socialActivity() });
   // Sklep i młotki 🔨 (hammers.js): the website keeps the wallet; what was bought is held like an item on a code, so a
   // running game hears about it at once (lookToGames).
@@ -1614,6 +1619,90 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { instance: instances.get(instance.id), server: invite.server, name: invite.name ?? invite.server, added, created: !instanceId };
   }
 
+  /* ── Znajomi → „Dołącz do gry” (friendjoin.js) ── */
+
+  /**
+   * Everything the „Dołącz do gry” window shows for a friend in a game – found by the friend's account in the newest
+   * friends list (what the window holds is not trusted): where the friend is, the version to recommend (the friend's
+   * own; from an older launcher, the one the server's ping names), the player's instances with that version first and
+   * what a new instance would be. `server`: an address the player typed for a friend who does not show theirs.
+   * Nothing is changed here.
+   */
+  async function describeFriend(mc, { server: typed = '' } = {}) {
+    const friend = (social.friends.last()?.list.friends ?? []).find((f) => f.mc === mc);
+    if (!friend) throw new Error('Tego znajomego nie ma już na liście – odśwież ją.');
+    const nick = friend.name || 'Znajomy';
+    if (friend.status !== 'playing') throw new Error(`${nick} nie gra teraz – „Dołącz do gry” pojawi się, gdy wejdzie do gry.`);
+    const where = friendJoin.whereOf(friend);
+    const own = where === 'hosting' ? friend.hosting.domain : where === 'server' ? friend.server : null;
+    const typedAddress = !own && String(typed ?? '').trim() ? serverList.cleanAddress(typed) : null;
+    const address = own ?? typedAddress;
+    const game = friendJoin.gameOf(friend);
+    let from = game.mc ? 'friend' : null;
+    let answer = null;
+    let serverText = null;
+    if (!game.mc && address) {
+      answer = await Promise.resolve(pingFn(address, { timeout: 2500 })).catch(() => null);
+      if (answer?.online) {
+        const found = friendJoin.versionOfServer(answer.version, await versionOrder());
+        if (found) [game.mc, from] = [found, 'server'];
+        else serverText = short(answer.version, 60) || null;
+      }
+    }
+    const list = friendJoin.rankInstances(instances.list(), game, { selected: settings.get().selectedInstance }).map(({ instance: i, match }) => ({
+      id: i.id,
+      name: i.name,
+      mcVersion: i.mcVersion,
+      loader: i.loader,
+      icon: i.icon,
+      modpack: i.modpack?.iconUrl ? { iconUrl: i.modpack.iconUrl } : null,
+      match,
+      running: inGame(i),
+      hasServer: Boolean(address) && serverList.list(i).some((s) => sameAddress(s.address, address)),
+    }));
+    const loader = friendJoin.loaderForNew(game.loader);
+    let create;
+    try {
+      create = await gameFor({ mc: game.mc, loader });
+    } catch (err) {
+      if (!loader) throw err;
+      create = await gameFor({ mc: game.mc }); // (no build of that loader for this version: the usual choice)
+    }
+    const serverName = where === 'hosting' ? (lanWorldName(nick) ?? address) : address;
+    // (only the friend's own address is kept – one the player typed comes again with „Dołącz”, as it is in the field then)
+    const token = remember(pendingInvites, { friend: { mc, name: nick }, address: own, serverName, create, ids: list.map((i) => i.id) });
+    return { token, friend: { mc, name: nick }, where, address, typed: Boolean(typedAddress), game: { mc: game.mc, loader: game.loader, from, serverText }, ping: answer, instances: list, create: { mc: create.mc, loader: create.loader } };
+  }
+
+  /**
+   * The player picked an instance in „Dołącz do gry” (or a new one): the server goes onto its list – the friend's, or
+   * the one typed in the window – and the window then starts the game into it. Returns { instance, server, added,
+   * created }; `server` is null when there is no address (the game starts without joining).
+   */
+  async function acceptFriend(token, { instanceId = null, server: typed = '' } = {}) {
+    const pending = pendingInvites.get(token);
+    if (!pending?.friend) throw new Error('To okno nie jest już aktualne – kliknij „Dołącz do gry” jeszcze raz.');
+    const address = pending.address ?? (String(typed ?? '').trim() ? serverList.cleanAddress(typed) : null);
+    let instance;
+    if (instanceId) {
+      instance = need(instanceId);
+      if (!pending.ids.includes(instance.id)) throw new Error('Tej instancji nie było na liście – kliknij „Dołącz do gry” jeszcze raz.');
+      if (inGame(instance)) throw new Error(`Instancja „${instance.name}” już działa – zamknij w niej grę albo wybierz inną.`);
+    } else {
+      const { create } = pending;
+      // (named after the server it joins – the one in the field now, when the player typed it)
+      instance = instances.create({ name: sharing.freeInstanceName(short(address, 48) || `Minecraft ${create.mc}`), mcVersion: create.mc, loader: create.loader, icon: 'hammer', optimized: create.loader !== 'vanilla', hammerClient: true });
+      settings.set({ selectedInstance: instance.id });
+    }
+    let added = false;
+    if (address) {
+      added = !serverList.list(instance).some((s) => sameAddress(s.address, address));
+      if (added) serverList.add(instance, { name: (pending.address && pending.serverName) || address, address });
+    }
+    pendingInvites.delete(token);
+    return { instance: instances.get(instance.id), server: address, added, created: !instanceId };
+  }
+
   /** „Zaproś”: the link for one server of an instance, with the instance's game version and loader. */
   function inviteLink(instanceId, address, { pack = true } = {}) {
     const instance = need(instanceId);
@@ -2131,12 +2220,19 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const open = lan.current();
     return open ? { domain: open.domain, mc: open.mc ?? '', loader: open.loader ?? '', name: open.name ?? '' } : null;
   };
-  /** What friends may see of this computer: a game runs (an FPS test does not count), the server it was started into, the world it hosts. */
+  /**
+   * What friends may see of this computer: a game runs (an FPS test does not count), its Minecraft version and loader,
+   * where it is – the server read from its log or the one it was started into, a singleplayer world – and the world
+   * it hosts. (social.js me() decides what of it leaves the computer.)
+   */
   function socialActivity() {
     const ids = [...games.running.keys()].filter((id) => !benchRuns.has(id));
     if (!ids.length) return { playing: false };
-    const id = ids.find((i) => gameServers.has(i)) ?? ids[0];
-    return { playing: true, server: gameServers.get(id) ?? '', hosting: hostingNow() ?? null };
+    const id = ids.find((i) => gamePlaces.get(i)) ?? ids.find((i) => gameServers.has(i)) ?? ids[0];
+    const instance = instances.get(id);
+    const place = gamePlaces.get(id);
+    const server = place ? (place.kind === 'server' ? (place.address ?? '') : '') : (gameServers.get(id) ?? '');
+    return { playing: true, server, hosting: hostingNow() ?? null, version: instance?.mcVersion ?? '', loader: instance?.loader ?? '', place: place?.kind ?? (gameServers.has(id) ? 'server' : '') };
   }
   /** The newest FPS test of an instance as the ranking takes it – with this computer's card, processor and memory. */
   function rankingResult(instance) {
@@ -2566,6 +2662,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       },
       accept: (token, choice) => acceptInvite(String(token), { instanceId: choice?.instanceId ? String(choice.instanceId) : null }),
       link: (id, address, opts) => inviteLink(id, String(address ?? ''), { pack: opts?.pack !== false }),
+      /** Znajomi → „Dołącz do gry”: a friend's account id (+ an address the player typed) → what the window shows. */
+      friend: (mc, opts) => describeFriend(String(mc ?? ''), { server: typeof opts?.server === 'string' ? opts.server.slice(0, 300) : '' }),
+      /** The pick in „Dołącz do gry” → { instance, server, added, created }. */
+      acceptFriend: (token, choice) => acceptFriend(String(token), { instanceId: choice?.instanceId ? String(choice.instanceId) : null, server: typeof choice?.server === 'string' ? choice.server.slice(0, 300) : '' }),
     },
     /** „Graj ze znajomymi” (e4mc): current() → { domain, instanceId, mc, loader, since, name, link, web } | null – also sent as 'lan:state'. */
     lan: { current: () => lan.current(), status: (id) => lan.status(complete(need(String(id)))), prepare: (id) => lanPrepare(String(id)) },

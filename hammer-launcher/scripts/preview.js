@@ -489,6 +489,49 @@ function mock() {
     return { token: `i${Date.now()}`, invite: { server: fields.server, name: fields.name ?? null, mc: fields.mc ?? null, loader: fields.loader ?? null, pack: fields.pack ?? null, icon: null }, pack, fits, create: pack ? { mc: pack.mc, loader: pack.loader, name: pack.title } : { mc: mc ?? '1.21.1', loader: loader ?? 'fabric', name: fields.name ?? fields.server } };
   };
   let lastInvite = null;
+  // Znajomi (social.js): the friends of the sample account – three in a game: a world opened for friends, a server
+  // they share, a server they keep hidden (each with the game's version, as a new launcher sends it).
+  const ago = (min) => Date.now() - min * 60_000;
+  const friendId = (c) => c.repeat(32);
+  const FRIENDS = [
+    { mc: friendId('a'), name: 'Ala_Buduje', status: 'playing', server: '', hosting: { domain: 'zielony-lis.lon.e4mc.link', mc: '1.21.1', loader: 'fabric', name: 'Wyspa' }, version: '1.21.1', loader: 'fabric', place: 'world', since: ago(9000), seen: ago(1) },
+    { mc: friendId('b'), name: 'Bartek2010', status: 'playing', server: 'mc.hypixel.net', hosting: null, version: '1.21.1', loader: 'fabric', place: 'server', since: ago(20000), seen: ago(1) },
+    { mc: friendId('7'), name: 'Kuba_Gra', status: 'playing', server: '', hosting: null, version: '1.21.8', loader: 'fabric', place: 'hidden', since: ago(15000), seen: ago(1) },
+    { mc: friendId('c'), name: 'CelinaPL', status: 'online', server: '', hosting: null, version: '', loader: '', place: '', since: ago(4000), seen: ago(1) },
+    { mc: friendId('d'), name: 'Dawid_Kopie', status: 'offline', server: '', hosting: null, version: '', loader: '', place: '', since: ago(30000), seen: ago(140) },
+  ];
+  /** „Dołącz do gry” (main: services.js describeFriend + friendjoin.js) on the sample friends. */
+  let lastFriendJoin = null;
+  // (the preview takes an instance made by „Dołącz do gry” away again, so the later screens look as before)
+  window.__dropInstance = (id) => {
+    const at = instances.findIndex((i) => i.id === id);
+    if (at >= 0) instances.splice(at, 1);
+  };
+  function friendJoinOf(mc, opts = {}) {
+    const f = FRIENDS.find((x) => x.mc === mc);
+    if (!f) throw new Error('Tego znajomego nie ma już na liście – odśwież ją.');
+    const where = f.hosting ? 'hosting' : f.server ? 'server' : f.place === 'world' ? 'world' : f.place === 'hidden' ? 'hidden' : f.place === 'server' ? 'unlisted' : 'unknown';
+    const own = f.hosting?.domain ?? (f.server || null);
+    const typed = !own && String(opts.server ?? '').trim() ? String(opts.server).trim().toLowerCase() : null;
+    if (typed && !/^[a-z0-9.-]+(:\d{1,5})?$/.test(typed)) throw new Error('Podaj poprawny adres serwera, np. mc.hammershop.pl albo 192.168.1.10:25565.');
+    const address = own ?? typed;
+    let mcv = f.version || f.hosting?.mc || null;
+    let from = mcv ? 'friend' : null;
+    let ping = null;
+    let serverText = null;
+    if (!mcv && address) {
+      ping = PINGS[address] ?? { online: true, latency: 40, version: 'Paper 1.21.4', players: { online: 21, max: 100 } };
+      const found = [...new Set(String(ping.version ?? '').match(/(?<![\w.])\d{1,2}\.\d{1,3}(?:\.\d{1,3})?(?![\w.])/g) ?? [])];
+      if (ping.online && found.length === 1) [mcv, from] = [found[0], 'server'];
+      else if (ping.online) serverText = ping.version;
+    }
+    const rows = instances
+      .map((i) => ({ id: i.id, name: i.name, mcVersion: i.mcVersion, loader: i.loader, icon: i.icon, modpack: i.modpack ?? null, match: mcv ? (i.mcVersion === mcv ? 'same' : 'other') : 'unknown', running: Boolean(window.HS?.state.running.has(i.id)), hasServer: i.id === 'hammershop' && Boolean(address) && servers.some((x) => x.address === address), score: mcv ? (i.mcVersion === mcv ? 2 : 0) + (i.loader === f.loader ? 1 : 0) : i.id === settings.selectedInstance ? 1 : 0 }))
+      .sort((a, b) => b.score - a.score)
+      .map(({ score, ...i }) => i);
+    lastFriendJoin = { token: `f${Date.now()}`, friend: { mc: f.mc, name: f.name }, where, address, typed: Boolean(typed), game: { mc: mcv, loader: f.loader || f.hosting?.loader || null, from, serverText }, ping, instances: rows, create: { mc: mcv ?? '26.4.1', loader: 'fabric' } };
+    return structuredClone(lastFriendJoin);
+  }
 
   // Zestawy: which parts of a set exist for the instance and which are already there.
   const BUNDLES = [
@@ -1049,6 +1092,23 @@ function mock() {
         if (instance.id === 'hammershop' && !has) servers.push({ name: invite.name ?? invite.server, address: invite.server });
         return { instance: { ...instance }, server: invite.server, name: invite.name ?? invite.server, added: !has, created };
       },
+      friend: async (mc, opts) => (await wait(180), friendJoinOf(mc, opts)),
+      acceptFriend: async (token, choice) => {
+        await wait(150);
+        const info = lastFriendJoin;
+        let instance = instances.find((i) => i.id === choice?.instanceId);
+        const created = !instance;
+        if (created) {
+          instance = { id: `znajomy-${instances.length}`, name: info.address ?? `Minecraft ${info.create.mc}`, mcVersion: info.create.mc, loader: info.create.loader, icon: 'hammer', optimized: true, hammerClient: true, playTimeMs: 0, lastPlayed: null, createdAt: Date.now() };
+          instances.push(instance);
+          settings.selectedInstance = instance.id;
+        }
+        const server = (info.typed ? null : info.address) ?? (String(choice?.server ?? '').trim().toLowerCase() || null);
+        const has = Boolean(server) && instance.id === 'hammershop' && servers.some((x) => x.address === server);
+        if (server && instance.id === 'hammershop' && !has) servers.push({ name: server, address: server });
+        window.__friendJoined = { instanceId: instance.id, server, created };
+        return { instance: { ...instance }, server, added: Boolean(server) && !has, created };
+      },
       link: async (id, address, opts) => {
         await wait(80);
         const i = instances.find((x) => x.id === id);
@@ -1108,20 +1168,14 @@ function mock() {
     },
     // Społeczność (social.js): friends in every state, the ranking, „Zgłoś błąd” and the players' gallery.
     social: (() => {
-      const ago = (min) => Date.now() - min * 60_000;
-      const mc = (c) => c.repeat(32);
+      const mc = friendId;
       const social = {
         friendsOn: true,
         visible: true,
         shareServer: true,
         list: {
           me: { mc: mc('0'), name: 'HammerGracz' },
-          friends: [
-            { mc: mc('a'), name: 'Ala_Buduje', status: 'playing', server: '', hosting: { domain: 'zielony-lis.lon.e4mc.link', mc: '1.21.1', loader: 'fabric', name: 'Wyspa' }, since: ago(9000), seen: ago(1) },
-            { mc: mc('b'), name: 'Bartek2010', status: 'playing', server: 'mc.hypixel.net', hosting: null, since: ago(20000), seen: ago(1) },
-            { mc: mc('c'), name: 'CelinaPL', status: 'online', server: '', hosting: null, since: ago(4000), seen: ago(1) },
-            { mc: mc('d'), name: 'Dawid_Kopie', status: 'offline', server: '', hosting: null, since: ago(30000), seen: ago(140) },
-          ],
+          friends: FRIENDS,
           incoming: [{ mc: mc('e'), name: 'EwaGra', at: ago(25) }],
           outgoing: [{ mc: mc('f'), name: 'Filip_MC', at: ago(300) }],
         },
@@ -1144,7 +1198,7 @@ function mock() {
         answer: async (action, who) => {
           await wait(150);
           const inc = social.list.incoming.find((p) => p.mc === who);
-          if (action === 'accept' && inc) social.list.friends.push({ ...inc, status: 'online', server: '', hosting: null, since: Date.now(), seen: Date.now() });
+          if (action === 'accept' && inc) social.list.friends.push({ ...inc, status: 'online', server: '', hosting: null, version: '', loader: '', place: '', since: Date.now(), seen: Date.now() });
           for (const key of ['incoming', 'outgoing']) social.list[key] = social.list[key].filter((p) => p.mc !== who);
           if (action === 'remove') social.list.friends = social.list.friends.filter((f) => f.mc !== who);
           return view();
@@ -3922,10 +3976,12 @@ async function main() {
   await noToasts();
   await nav('Znajomi');
   await page.waitForTimeout(600);
-  await count('.friends .friend', 4);
+  await count('.friends .friend', 5);
   await count('.friend .btn:has-text("Akceptuj")', 1);
-  await count('.friends .btn:has-text("Dołącz")', 2);
-  await count('.fdot.playing', 2);
+  // every friend in a game has „Dołącz do gry” – also one who keeps the server hidden
+  await count('.friends .btn:has-text("Dołącz do gry")', 3);
+  await count('.fdot.playing', 3);
+  await count('.friend:has-text("Bartek2010") small:has-text("Minecraft 1.21.1")', 1);
   await shot('200-znajomi');
   await fits('Znajomi');
   await small('200b-znajomi-male-okno', () => fits('Znajomi, małe okno'));
@@ -3935,13 +3991,70 @@ async function main() {
   await count('.friend:has-text("NowyKolega")', 1);
   await page.locator('.friend .btn:has-text("Akceptuj")').click();
   await page.waitForTimeout(400);
-  await count('.friends .friend', 5);
+  await count('.friends .friend', 6);
   await noToasts();
-  await page.locator('.friends .btn:has-text("Dołącz")').first().click();
+  // a world opened for friends: the invitation window, as before
+  await page.locator('.friends .btn:has-text("Dołącz do gry")').first().click();
   await page.waitForTimeout(500);
   await count('.modal', 1);
+  await count('.modal .invite-head', 1);
   await shot('201-znajomi-dolacz');
   await closeModal();
+  await page.waitForTimeout(300);
+
+  // „Dołącz do gry” to a friend on a server: the version like theirs, the instances with it first, a new one with it.
+  await page.locator('.friend', { hasText: 'Bartek2010' }).locator('.join-game').click();
+  await page.waitForTimeout(700);
+  await count('.modal .fj-hero', 1);
+  await count('.modal .fj-ver b:has-text("Minecraft 1.21.1")', 1);
+  await count('.modal .fj-where code', 1);
+  const atLeast = async (selector, min) => {
+    const n = await page.locator(selector).count();
+    if (n < min) errors.push(`${selector}: ${n} zamiast co najmniej ${min}`);
+  };
+  await atLeast('.modal .pick-row', 5); // (the invitations above made instances of their own)
+  await atLeast('.modal .pick-row .chip.ok', 3);
+  await count('.modal .fj-group', 2);
+  await count('.modal .pick-row input:checked', 1);
+  await count('.modal .pick-row:has(.chip.ok) input:checked', 1);
+  await shot('201b-dolacz-do-gry-serwer');
+  await modalFits('Dołącz do gry');
+  await small('201c-dolacz-do-gry-male-okno', () => modalFits('Dołącz do gry, małe okno'));
+  // another version picked: a warning
+  await page.locator('.modal .pick-row', { hasText: 'PvP 1.8.9' }).click();
+  await count('.modal .cloud-note.warn', 1);
+  await shot('201d-dolacz-do-gry-inna-wersja');
+  await closeModal();
+  await page.waitForTimeout(300);
+
+  // A friend who hides the server: a plain note, a field for the address, a new instance with their version.
+  await page.locator('.friend', { hasText: 'Kuba_Gra' }).locator('.join-game').click();
+  await page.waitForTimeout(700);
+  await count('.modal .fj-field input', 1);
+  await count('.modal .fj-ver b:has-text("Minecraft 1.21.8")', 1);
+  await count('.modal .pick-row:has(.fj-new) input:checked', 1);
+  await shot('201e-dolacz-do-gry-ukryty-serwer');
+  await modalFits('Dołącz do gry – ukryty serwer');
+  await page.locator('.modal .fj-field input').fill('mc.kubagra.pl');
+  await page.locator('.modal .fj-field .btn').click();
+  await page.waitForTimeout(600);
+  await count('.modal .fj-where code', 1);
+  await shot('201f-dolacz-do-gry-wpisany-adres');
+  await small('201g-dolacz-do-gry-wpisany-adres-male-okno', () => modalFits('Dołącz do gry – wpisany adres, małe okno'));
+  await page.locator('.modal-foot .btn.primary').click();
+  await page.waitForTimeout(600);
+  await count('.modal', 0);
+  const joined = await page.evaluate(() => window.__friendJoined);
+  if (!joined?.created || joined.server !== 'mc.kubagra.pl') errors.push(`Dołącz do gry: nowa instancja i serwer – ${JSON.stringify(joined)}`);
+  await page.evaluate(async (id) => {
+    window.__dropInstance(id);
+    HS.state.running.clear();
+    HS.state.progress.clear();
+    await HS.state.refreshInstances();
+    await HS.state.selectInstance('hammershop');
+    HS.bus.emit('game');
+  }, joined?.instanceId);
+  await noToasts();
   await page.waitForTimeout(300);
 
   // „Zgłoś błąd” under the menu: the window, then the ticket on Discord.

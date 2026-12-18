@@ -1229,6 +1229,55 @@ button.link svg.i{width:12px;height:12px}
 .fdot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border-radius:50%;border:2px solid var(--panel);background:var(--dim)}
 .fdot.online{background:var(--ok)}
 .fdot.playing{background:var(--accent);box-shadow:0 0 8px rgba(var(--glow),.8)}
+/* „Dołącz do gry” beside a friend in a game: the main action of the row, with a warm light */
+.friend .join-game{flex:none;box-shadow:0 6px 20px rgba(var(--glow),.3),0 0 0 1px rgba(var(--glow),.25),inset 0 1px rgba(255,255,255,.35)}
+.friend.playing{background:linear-gradient(90deg,rgba(var(--glow),.075),transparent 62%);border-color:rgba(var(--glow),.14)}
+.friend.playing:hover{background:linear-gradient(90deg,rgba(var(--glow),.12),transparent 70%),var(--bg2);border-color:rgba(var(--glow),.28)}
+
+/* ── Znajomi → „Dołącz do gry” (views/invite.js friendWindow): the friend, the version, where, the instances ── */
+.modal:has(>.modal-body>.fj){width:min(640px,calc(100vw - 40px))}
+.fj-hero{position:relative;display:flex;align-items:center;gap:16px;padding:16px 16px 16px 18px;border-radius:14px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(75% 160% at 0% 0%,rgba(var(--glow),.24),transparent 62%),radial-gradient(55% 140% at 100% 100%,rgba(var(--glow),.13),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.035),transparent),var(--bg2);
+  border:1px solid rgba(var(--glow),.3);box-shadow:inset 0 1px rgba(255,236,214,.09),0 14px 34px rgba(0,0,0,.28),0 0 40px rgba(var(--glow),.07)}
+.fj-hero:before{content:"";position:absolute;left:8%;right:8%;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--glow),.95),var(--accent-hi) 50%,rgba(var(--glow),.95),transparent);opacity:.8;pointer-events:none}
+.fj-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(115deg,rgba(255,255,255,.018) 0 2px,transparent 2px 9px);-webkit-mask-image:linear-gradient(90deg,#000,transparent 55%);mask-image:linear-gradient(90deg,#000,transparent 55%);pointer-events:none}
+.fj-avatar{position:relative;flex:none}
+.fj-avatar:before{content:"";position:absolute;inset:-12px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.5),rgba(var(--glow),.12) 60%,transparent);animation:aura-breathe 4.5s ease-in-out infinite alternate;pointer-events:none}
+.fj-avatar .head{position:relative;border-radius:13px;font-size:22px;box-shadow:0 0 0 2px rgba(var(--glow),.6),0 0 22px rgba(var(--glow),.35),0 10px 22px rgba(0,0,0,.45)}
+.fj-avatar .fdot{width:14px;height:14px;right:-4px;bottom:-4px;border-color:var(--bg2)}
+.fj-who{min-width:0}
+.fj-who b{display:block;font-size:18px;font-weight:900;letter-spacing:.01em}
+.fj-who small{display:block;margin-top:3px;color:var(--accent2);font-size:12.5px;font-weight:600}
+.fj-ver{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:48%;text-align:right;padding:10px 13px;border-radius:12px;
+  background:radial-gradient(120% 120% at 100% 0%,rgba(var(--glow),.28),rgba(var(--glow),.06) 70%),var(--panel2);border:1px solid rgba(var(--glow),.42);box-shadow:0 0 26px rgba(var(--glow),.16),inset 0 1px rgba(255,255,255,.1)}
+.fj-ver-label{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--accent2)}
+.fj-ver-label svg.i{width:10px;height:10px;color:var(--accent-hi);filter:drop-shadow(0 0 5px rgba(var(--glow),.95))}
+.fj-ver>b{font-size:19px;font-weight:900;line-height:1.1;color:var(--accent-hi);text-shadow:0 0 18px rgba(var(--glow),.6);white-space:nowrap}
+.fj-ver-meta{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.fj-why{display:block;font-size:11.5px;line-height:1.35;color:var(--muted)}
+.fj-ver.unknown{background:var(--panel2);border-color:var(--line2);box-shadow:none}
+.fj-ver.unknown>b{color:var(--text);text-shadow:none}
+.fj-ver.unknown .fj-ver-label,.fj-ver.unknown .fj-ver-label svg.i{color:var(--muted);filter:none}
+.fj-where{border-color:rgba(var(--glow),.18);background:linear-gradient(90deg,rgba(var(--glow),.06),transparent 55%),var(--bg2)}
+.fj-where .pic{box-shadow:0 0 0 1px rgba(var(--glow),.3),0 0 18px rgba(var(--glow),.18)}
+.fj-where .fj-label{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.fj-where code{font-size:14px;font-weight:700}
+.fj-where .feat-status{margin-left:0}
+.fj>div:empty{display:none}
+.fj-where-box>.cloud-note{margin-top:0}
+.fj-where-box>.cloud-note+.cloud-note,.fj-where-box>.invite-head+.cloud-note{margin-top:10px}
+.fj-group{display:flex;align-items:center;gap:7px;margin:4px 2px 0;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:var(--muted)}
+.fj-group svg.i{width:12px;height:12px;color:var(--ok);filter:drop-shadow(0 0 5px rgba(94,224,141,.5))}
+.fj-group.other svg.i{color:var(--warn);filter:none}
+.fj-group:not(:first-child){margin-top:10px}
+.fj .pick-row:has(.chip.ok){border-color:rgba(94,224,141,.22)}
+.fj .pick-row:has(.chip.ok):has(input:checked){border-color:rgba(var(--glow),.55);background:linear-gradient(90deg,rgba(var(--glow),.12),rgba(var(--glow),.04));box-shadow:0 0 22px rgba(var(--glow),.1)}
+.fj .pick-row .fj-new{color:var(--accent-hi);background:radial-gradient(circle at 30% 20%,rgba(var(--glow),.42),rgba(var(--glow),.1) 70%),var(--panel3);box-shadow:inset 0 0 0 1px rgba(var(--glow),.4),0 0 16px rgba(var(--glow),.2)}
+.fj .pick-row .fj-new svg.i{filter:drop-shadow(0 0 6px rgba(var(--glow),.9))}
+.fj .pick-row.off small{color:var(--warn)}
+:root.fx-hold .fj-avatar:before{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.fj-avatar:before{animation:none}}
+@media (max-width:620px){.fj-hero{flex-wrap:wrap}.fj-ver{max-width:none;width:100%;align-items:flex-start;text-align:left}.fj-ver-meta{justify-content:flex-start}}
 
 /* ── Ranking FPS in the FPS test card (views/benchmark.js) ── */
 .bench-rank{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);flex-wrap:wrap}

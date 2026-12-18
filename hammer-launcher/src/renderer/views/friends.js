@@ -23,13 +23,28 @@
     bus.emit('friends', list);
   });
 
+  /** In a game: the version (when the friend's launcher says it) and where – „W grze · Minecraft 1.21.8 · mc.hypixel.net”. */
+  function playingLine(f) {
+    const version = f.version || f.hosting?.mc || '';
+    const where = f.hosting ? `świat dla znajomych${f.hosting.name ? ` „${f.hosting.name}”` : ''}` : f.server ? f.server : f.place === 'world' ? 'świat jednoosobowy' : '';
+    return ['W grze', version ? `Minecraft ${version}` : null, where || null].filter(Boolean).join(' · ');
+  }
   const STATUS = {
-    playing: (f) => (f.hosting ? `W grze · świat dla znajomych${f.hosting.name ? ` „${f.hosting.name}”` : ''}` : f.server ? `W grze · ${f.server}` : 'W grze'),
+    playing: playingLine,
     online: () => 'W launcherze',
     offline: (f) => (f.seen ? `Offline · w launcherze ${fmt.ago(f.seen)}` : 'Offline'),
   };
 
-  /** „Dołącz”: a friend's world opened for friends, or the server they play on – the usual invitation window. */
+  /**
+   * „Dołącz do gry”: a world the friend opened for friends goes through the usual invitation window; anything else –
+   * a server, a hidden one, a singleplayer world – through the window that picks the instance with the right version.
+   */
+  function joinGame(f) {
+    if (f.hosting) return join(f);
+    return HS.inviteUi.joinFriend(f);
+  }
+
+  /** A friend's world opened for friends, or the server they play on – the usual invitation window. */
   function join(f) {
     const q = new URLSearchParams();
     if (f.hosting) {
@@ -40,12 +55,13 @@
     } else {
       q.set('server', f.server);
     }
-    HS.inviteUi.fromLink(`hammer://join?${q}`);
+    return HS.inviteUi.fromLink(`hammer://join?${q}`);
   }
 
   function friendRow(f, act) {
     const dot = h(`i.fdot.${f.status}`, { title: f.status === 'playing' ? 'W grze' : f.status === 'online' ? 'W launcherze' : 'Offline' });
-    const canJoin = f.status === 'playing' && (f.hosting || f.server);
+    const canJoin = f.status === 'playing';
+    const joinTitle = f.hosting ? 'Dołącz do świata, który otworzył dla znajomych' : f.server ? `Dołącz do serwera ${f.server}` : 'Wybierz instancję z dobrą wersją i dołącz';
     const more = h('button.btn.ghost.sm.icon', { type: 'button', title: 'Więcej', 'aria-label': 'Więcej' }, icon('ellipsis'));
     more.onclick = () =>
       HS.menu(more, [
@@ -60,8 +76,8 @@
     return h(
       `div.friend.${f.status}`,
       h('div.friend-head', HS.head({ name: f.name }, 38), dot),
-      h('div.grow', { style: { minWidth: 0 } }, HS.raw(h('b.ellipsis', f.name || '?')), h('small.ellipsis', STATUS[f.status](f))),
-      canJoin ? h('button.btn.sm.primary', { type: 'button', title: f.hosting ? 'Dołącz do świata, który otworzył dla znajomych' : `Dołącz do serwera ${f.server}`, onclick: () => join(f) }, icon('play'), 'Dołącz') : null,
+      h('div.grow', { style: { minWidth: 0 } }, HS.raw(h('b.ellipsis', f.name || '?')), h('small.ellipsis', { title: STATUS[f.status](f) }, STATUS[f.status](f))),
+      canJoin ? h('button.btn.sm.primary.join-game', { type: 'button', title: joinTitle, onclick: (e) => HS.busy(e.currentTarget, () => joinGame(f)) }, icon('play'), 'Dołącz do gry') : null,
       more,
     );
   }
@@ -173,7 +189,7 @@
         'section.card',
         h('div.card-head', icon('eye'), h('h2.grow', 'Prywatność')),
         row('Widoczny dla znajomych', 'Wyłącz, a znajomi zobaczą Cię jako offline – launcher nie wyśle wtedy nic o Tobie.', HS.toggle(status.visible, (v) => set({ visible: v }))),
-        row('Pokazuj serwer, na którym grasz', 'Znajomi zobaczą adres serwera i dołączą jednym kliknięciem. Wyłączone: widzą tylko „W grze”.', HS.toggle(status.shareServer, (v) => set({ shareServer: v }))),
+        row('Pokazuj serwer, na którym grasz', 'Znajomi zobaczą adres serwera i dołączą jednym kliknięciem. Wyłączone: widzą tylko „W grze” i wersję Minecrafta.', HS.toggle(status.shareServer, (v) => set({ shareServer: v }))),
         // „Znajomy wszedł do gry” – the same switch as in Ustawienia → Dźwięk i powiadomienia
         row('Powiadamiaj, gdy znajomy zacznie grać', 'Okienko w rogu ekranu – także nad inną grą na pełnym ekranie (np. CS). Kliknij je, żeby dołączyć. Najwyżej raz na kilka minut o tej samej osobie.', HS.toggle(state.settings.friendNotify !== false, (v) => attempt(() => state.setSettings({ friendNotify: v })))),
       );
@@ -189,7 +205,7 @@
         });
       return h(
         'section.card',
-        h('div.why', point('users', 'Znajomi po nicku Minecraft', 'Zaproś kogoś, a gdy przyjmie zaproszenie, zobaczysz, czy jest w launcherze albo w grze.'), point('play', 'Dołączanie jednym kliknięciem', 'Gdy znajomy otworzy swój świat dla znajomych albo gra na serwerze, kliknij „Dołącz”.'), point('eye', 'Ty decydujesz, co widać', 'Launcher co minutę mówi stronie Hammer Launchera, że jesteś online. Możesz być niewidoczny albo ukryć serwer.')),
+        h('div.why', point('users', 'Znajomi po nicku Minecraft', 'Zaproś kogoś, a gdy przyjmie zaproszenie, zobaczysz, czy jest w launcherze albo w grze.'), point('play', 'Dołączanie jednym kliknięciem', 'Gdy znajomy gra, kliknij „Dołącz do gry” – launcher pokaże, na jakim serwerze i wersji gra, i dobierze instancję.'), point('eye', 'Ty decydujesz, co widać', 'Launcher co minutę mówi stronie Hammer Launchera, że jesteś online. Możesz być niewidoczny albo ukryć serwer.')),
         h('div', { style: { display: 'flex', justifyContent: 'flex-end', marginTop: '12px' } }, on),
       );
     }
@@ -229,10 +245,10 @@
    */
   function joinByMc(mc) {
     const f = mc ? lastFriends.find((x) => x.mc === mc) : null;
-    if (f && f.status === 'playing' && (f.hosting || f.server)) return join(f);
+    if (f && f.status === 'playing') return joinGame(f);
     HS.go('friends');
   }
 
-  HS.friendsUi = { join, joinByMc };
+  HS.friendsUi = { join, joinGame, joinByMc };
   HS.views.friends = { title: 'Znajomi', icon: 'users', render };
 })();

@@ -142,6 +142,40 @@ test('friends: invite by nickname, accept, see each other online (and the e4mc w
   assert.equal((await call('POST', '/api/launcher/friends', { session: a.session, body: { action: 'nope', mc: b.mc } })).status, 400);
 });
 
+test('friends: the game a friend plays – its version, loader and where it is go along (checked); an older launcher says none of it', async () => {
+  const a = await signIn('Gracjan');
+  const b = await signIn('Hania');
+  await call('POST', '/api/launcher/friends', { session: a.session, body: { name: 'Hania' } });
+  await call('POST', '/api/launcher/friends', { session: b.session, body: { action: 'accept', mc: a.mc } });
+  const seen = async () => (await call('GET', '/api/launcher/friends', { session: b.session })).body.friends.find((f) => f.name === 'Gracjan');
+  const pick = (f) => ({ status: f.status, server: f.server, version: f.version, loader: f.loader, place: f.place });
+  // a server shared
+  await call('PUT', '/api/launcher/friends', { session: a.session, body: { me: { state: 'playing', server: 'mc.hypixel.net', version: '1.21.8', loader: 'fabric', place: 'server' } } });
+  assert.deepEqual(pick(await seen()), { status: 'playing', server: 'mc.hypixel.net', version: '1.21.8', loader: 'fabric', place: 'server' });
+  // „Pokazuj serwer” off: only the version
+  await call('PUT', '/api/launcher/friends', { session: a.session, body: { me: { state: 'playing', server: '', version: '26.4.1', loader: 'neoforge', place: 'hidden' } } });
+  assert.deepEqual(pick(await seen()), { status: 'playing', server: '', version: '26.4.1', loader: 'neoforge', place: 'hidden' });
+  // a singleplayer world
+  await call('PUT', '/api/launcher/friends', { session: a.session, body: { me: { state: 'playing', version: '1.8.9', loader: 'vanilla', place: 'world' } } });
+  assert.deepEqual(pick(await seen()), { status: 'playing', server: '', version: '1.8.9', loader: 'vanilla', place: 'world' });
+  // junk is cleaned, never passed on
+  await call('PUT', '/api/launcher/friends', { session: a.session, body: { me: { state: 'playing', version: '1.21<img src=x>', loader: 'minecraft', place: 'moon' } } });
+  assert.deepEqual(pick(await seen()), { status: 'playing', server: '', version: '', loader: '', place: '' });
+  await call('PUT', '/api/launcher/friends', { session: a.session, body: { me: { state: 'playing', version: 1.21, loader: ['fabric'], place: { kind: 'server' } } } });
+  assert.deepEqual(pick(await seen()), { status: 'playing', server: '', version: '', loader: '', place: '' });
+  // an older launcher: the server alone, the rest not known
+  await call('PUT', '/api/launcher/friends', { session: a.session, body: { me: { state: 'playing', server: 'mc.example.pl', hosting: null } } });
+  assert.deepEqual(pick(await seen()), { status: 'playing', server: 'mc.example.pl', version: '', loader: '', place: '' });
+  // not in a game: nothing about a game, also when a launcher sends it
+  await call('PUT', '/api/launcher/friends', { session: a.session, body: { me: { state: 'online', version: '1.21.8', loader: 'fabric', place: 'server' } } });
+  assert.deepEqual(pick(await seen()), { status: 'online', server: '', version: '', loader: '', place: '' });
+  await call('PUT', '/api/launcher/friends', { session: a.session, body: { me: null } });
+  assert.deepEqual(pick(await seen()), { status: 'offline', server: '', version: '', loader: '', place: '' });
+  // an entry kept in memory by a bot from before (no version fields): '' too
+  community._activity.set(a.mc, { state: 'playing', server: 'mc.example.pl', hosting: null, until: Date.now() + 60_000 });
+  assert.deepEqual(pick(await seen()), { status: 'playing', server: 'mc.example.pl', version: '', loader: '', place: '' });
+});
+
 test('friends: „come and play with me” – only to a friend, a server address only, ten minutes, dismissed, gone with the friendship', async () => {
   const a = await signIn('Dawid');
   const b = await signIn('Ewa');

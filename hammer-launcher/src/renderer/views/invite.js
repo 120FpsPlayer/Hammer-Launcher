@@ -144,6 +144,227 @@
     return Boolean(info);
   }
 
+  /* ── Znajomi → „Dołącz do gry” ── */
+
+  /**
+   * „Dołącz do gry” for a friend in a game (Znajomi): asks the launcher (api.invite.friend) where the friend plays,
+   * which version to recommend and which instances fit, and opens the window. `friend`: { mc, name } from the list.
+   */
+  async function joinFriend(friend) {
+    const info = await attempt(() => api.invite.friend(friend.mc));
+    if (info) friendWindow(info);
+    return Boolean(info);
+  }
+
+  /**
+   * The window: the friend and the recommended version on top, where they play (the server with who is online, or a
+   * plain note when that is not known – with a field for an address), the player's instances – the ones with the
+   * friend's version first, then a new one with it, then the other versions. „Dołącz” puts the server on the chosen
+   * instance's list (a new instance is made first) and starts the game straight into it.
+   */
+  function friendWindow(start) {
+    let info = start;
+    const nick = info.friend.name;
+    let answer = info.ping ?? null; // the server's ping answer (null: not asked yet)
+    let choice = null; // an instance id, '' = a new instance
+    let alive = true;
+    const body = h('div.form.fj');
+    const go = h('button.btn.primary', { type: 'button' });
+    const cancel = h('button.btn.ghost', { type: 'button' }, 'Anuluj');
+    const m = HS.modal({ title: `Dołącz do gry: ${nick}`, icon: 'gamepad', body, foot: [cancel, go], onClose: () => (alive = false) });
+    cancel.onclick = () => m.close();
+    const whereEl = h('div.fj-where-box'); // the friend's server, or the note that says why it is not known
+    const typedEl = h('div.fj-where-box'); // the server the player typed and checked (under the field)
+    const listEl = h('div');
+    const noteEl = h('div');
+
+    // The address field – for a friend whose server is not known. Made once, so typing survives every redraw.
+    const input = h('input.input.code', { placeholder: 'np. mc.hypixel.net', maxLength: 260, spellcheck: false, autocomplete: 'off', 'aria-label': 'Adres serwera' });
+    const check = h('button.btn', { type: 'button', title: 'Sprawdź serwer i jego wersję' }, icon('search'), 'Sprawdź');
+    const field = h('div.field.fj-field', h('span', 'Adres serwera (jeśli go znasz)'), h('div.code-row', input, check));
+    input.addEventListener('input', () => {
+      // a typed address that changed since „Sprawdź”: its card goes until it is checked again
+      if (info.typed && input.value.trim() !== info.address) clear(typedEl);
+      drawList();
+      drawGo();
+    });
+    input.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), check.click()));
+    check.onclick = () =>
+      HS.busy(check, async () => {
+        const value = input.value.trim();
+        if (!value) return input.focus();
+        const next = await attempt(() => api.invite.friend(info.friend.mc, { server: value }));
+        if (!next || !alive) return;
+        info = next;
+        answer = info.ping ?? null;
+        draw();
+      });
+
+    const asksAddress = () => ['hidden', 'unlisted', 'unknown'].includes(info.where);
+    const typed = () => (asksAddress() ? input.value.trim() : '');
+    const address = () => (asksAddress() ? typed() : info.address);
+    const usable = () => info.instances.filter((i) => !i.running);
+
+    /** The pick the window starts with: an instance with the friend's version, else a new one with it, else the first. */
+    function firstChoice() {
+      if (choice !== null && (choice === '' || usable().some((i) => i.id === choice))) return choice;
+      const same = usable().find((i) => i.match === 'same');
+      if (same) return same.id;
+      return info.game.mc ? '' : (usable()[0]?.id ?? '');
+    }
+
+    function versionBox() {
+      const g = info.game;
+      // why this version – a server's own words („Requires MC 1.8 / 1.21”) stay as they are
+      const why = g.from === 'friend' ? h('small.fj-why', `taka jak u ${nick}`) : g.from === 'server' ? h('small.fj-why', 'tę wersję podaje serwer') : g.serverText ? h('small.fj-why', h('span', 'Serwer podaje:'), ' ', HS.raw(h('span', g.serverText))) : h('small.fj-why', `${nick} nie przesłał wersji – zapytaj, na jakiej gra`);
+      return h(
+        `div.fj-ver${g.mc ? '' : '.unknown'}`,
+        h('small.fj-ver-label', icon('star'), h('span', 'Polecana wersja')),
+        h('b', g.mc ? `Minecraft ${g.mc}` : 'Nieznana'),
+        g.mc && g.loader && g.loader !== 'vanilla' ? h('div.fj-ver-meta', HS.chip(loaderName(g.loader), 'accent', 'cube'), why) : why,
+      );
+    }
+
+    const PLACE = { server: 'W grze na serwerze', hosting: 'W grze · świat dla znajomych', world: 'W grze · świat jednoosobowy', hidden: 'W grze · serwer ukryty', unlisted: 'W grze na serwerze', unknown: 'W grze' };
+    function hero() {
+      return h('div.fj-hero', h('div.fj-avatar', HS.head({ name: nick }, 54), h('i.fdot.playing')), h('div.grow.fj-who', HS.raw(h('b.ellipsis', nick)), h('small.ellipsis', PLACE[info.where] ?? 'W grze')), versionBox());
+    }
+
+    /** The card of a server: its icon, the address and who is online right now. */
+    function serverCard(label, hosting = false) {
+      return h(
+        'div.invite-head.fj-where',
+        remotePic(null, hosting ? 'users' : 'server', answer?.favicon),
+        h('div.grow', h('small.fj-label', label), HS.raw(h('code', info.address)), hosting ? null : online(answer)),
+      );
+    }
+
+    /** Where the friend plays: the server (with who is online right now), or a note that says what to do. */
+    function drawWhere() {
+      clear(typedEl, info.typed && info.address ? serverCard('Serwer, który wpisałeś') : null);
+      if (info.address && !info.typed) {
+        const hosting = info.where === 'hosting';
+        return clear(
+          whereEl,
+          serverCard(hosting ? 'Świat otwarty dla znajomych' : `Serwer, na którym gra ${nick}`, hosting),
+          hosting ? h('div.cloud-note', icon('users'), h('span', 'To świat znajomego otwarty przez e4mc – działa tylko wtedy, gdy znajomy gra w nim z otwartym światem. Potrzebujesz tej samej wersji Minecrafta, a do świata z modami – tych samych modów co on.')) : null,
+        );
+      }
+      const notes = {
+        world: ['users', `${nick} gra sam w świecie jednoosobowym. Żeby do niego dołączyć, musi otworzyć świat dla znajomych – w Hammer Launcherze: „Graj ze znajomymi”. Wtedy kliknij „Dołącz do gry” jeszcze raz.`],
+        hidden: ['eye-off', `${nick} nie pokazuje serwera – zapytaj, gdzie gra, albo wpisz adres poniżej.`],
+        unlisted: ['server', `${nick} gra na serwerze, którego adresu launcher nie zna (np. w swojej sieci domowej) – zapytaj o adres i wpisz go poniżej.`],
+        unknown: ['info', `Nie widać, gdzie gra ${nick} – ma starszą wersję launchera. Zapytaj o adres serwera i wpisz go poniżej.`],
+      };
+      const [ic, text] = notes[info.where] ?? notes.unknown;
+      return clear(whereEl, h(`div.cloud-note${info.where === 'world' ? '.warn' : ''}`, icon(ic), h('span', text)));
+    }
+
+    function option(value, pic, name, detail, { typedName = false, chip = null, off = false } = {}) {
+      const radio = h('input', {
+        type: 'radio',
+        name: 'friend-join-target',
+        checked: choice === value,
+        disabled: off,
+        onchange: () => {
+          choice = value;
+          drawNote();
+          drawGo();
+        },
+      });
+      return h(`label.clean-row.pick-row${off ? '.off' : ''}`, radio, pic, h('div.grow', h('div.row.title', typedName ? HS.raw(h('b.ellipsis', name)) : h('b.ellipsis', name), chip), h('small.ellipsis', detail)));
+    }
+
+    function drawList() {
+      const g = info.game;
+      const fits = HS.chip('Pasuje', 'ok', 'check');
+      const row = (i) =>
+        option(i.id, HS.tile(i, 40), i.name, [gameLine(i.mcVersion, i.loader === 'vanilla' ? null : i.loader), i.running ? 'gra w niej już działa' : null, i.hasServer ? 'ma już ten serwer' : null].filter(Boolean).join(' · '), {
+          typedName: true,
+          chip: i.match === 'same' ? fits.cloneNode(true) : null,
+          off: i.running,
+        });
+      const fresh = option(
+        '',
+        h('div.pic.fj-new', icon('plus')),
+        `Utwórz nową instancję – Minecraft ${info.create.mc} (${loaderName(info.create.loader)})`,
+        address() ? 'Launcher pobierze grę, doda serwer i od razu ją uruchomi.' : 'Launcher pobierze grę i od razu ją uruchomi.',
+        { chip: g.mc && info.create.mc === g.mc ? fits.cloneNode(true) : null },
+      );
+      const same = info.instances.filter((i) => i.match === 'same');
+      const rest = info.instances.filter((i) => i.match !== 'same');
+      const group = (ic, text, other = false) => h(`div.fj-group${other ? '.other' : ''}`, icon(ic), h('span', text));
+      clear(
+        listEl,
+        h(
+          'div.field',
+          h('span', 'Którą instancją dołączyć?'),
+          h(
+            'div.pick-list',
+            g.mc ? [group('check-circle', `Pasują – Minecraft ${g.mc}`), same.map(row), fresh, rest.length ? [group('warning', 'Inne wersje – mogą się nie połączyć', true), rest.map(row)] : null] : [rest.map(row), fresh],
+          ),
+        ),
+      );
+    }
+
+    /** A warning under the list when the picked instance has another version than the recommended one. */
+    function drawNote() {
+      const i = info.instances.find((x) => x.id === choice);
+      const g = info.game;
+      if (!i || !g.mc || i.match !== 'other') return clear(noteEl);
+      const text = g.from === 'friend'
+        ? `Ta instancja ma Minecrafta ${i.mcVersion}, a ${nick} gra na ${g.mc}. Inna wersja może się nie połączyć – lepiej wybierz instancję z wersją ${g.mc} albo utwórz nową.`
+        : `Ta instancja ma Minecrafta ${i.mcVersion}, a serwer podaje ${g.mc}. Inna wersja może się nie połączyć – lepiej wybierz instancję z wersją ${g.mc} albo utwórz nową.`;
+      return clear(noteEl, h('div.cloud-note.warn', icon('warning'), h('span', text)));
+    }
+
+    function drawGo() {
+      const joining = Boolean(address());
+      clear(go, icon(choice ? 'play' : 'download'), joining ? (choice ? 'Dołącz' : 'Utwórz instancję i dołącz') : choice ? 'Uruchom grę' : 'Utwórz instancję i graj');
+    }
+
+    function draw() {
+      choice = firstChoice();
+      clear(
+        body,
+        hero(),
+        whereEl,
+        asksAddress() ? [field, typedEl] : null,
+        listEl,
+        noteEl,
+        h('p.hint', address() ? 'Launcher doda serwer do listy wybranej instancji i od razu uruchomi grę – połączy Cię z tym samym serwerem co znajomego.' : 'Launcher uruchomi wybraną instancję. Na serwer wejdziesz z menu gry, gdy poznasz jego adres.'),
+      );
+      drawWhere();
+      drawList();
+      drawNote();
+      drawGo();
+      // who is on the server right now (the launcher asked already when it needed the version)
+      const at = info.address;
+      if (at && !answer && info.where !== 'hosting') {
+        api.server.ping(at).then(
+          (a) => alive && info.address === at && ((answer = a), drawWhere()),
+          () => alive && info.address === at && ((answer = { online: false }), drawWhere()),
+        );
+      }
+    }
+
+    go.onclick = () =>
+      HS.busy(go, async () => {
+        const lock = [cancel, check, input, ...body.querySelectorAll('input')];
+        lock.forEach((el) => (el.disabled = true));
+        const res = await attempt(() => api.invite.acceptFriend(info.token, { instanceId: choice || null, server: typed() }));
+        lock.forEach((el) => (el.disabled = false));
+        if (!res) return m.box.isConnected ? drawList() : undefined;
+        if (res.created) state.settings = await api.settings.get();
+        await state.refreshInstances().catch(() => null);
+        if (res.created) bus.emit('settings', state.settings);
+        if (res.added) bus.emit('servers', { instanceId: res.instance.id });
+        m.close();
+        HS.play(res.instance.id, { server: res.server });
+      });
+    draw();
+  }
+
   /** „Mam zaproszenie”: paste a link – hammer://join?… or the address of the shop page …/join?… */
   function pasteDialog() {
     const input = h('input.input.code', { placeholder: 'hammer://join?server=… albo https://…/join?server=…', spellcheck: false, autocomplete: 'off', maxLength: 2000, 'aria-label': 'Link z zaproszeniem' });
@@ -435,5 +656,5 @@
     };
   }
 
-  HS.inviteUi = { open, fromLink, pasteDialog, createDialog, featuredCard, featuredStrip };
+  HS.inviteUi = { open, fromLink, joinFriend, pasteDialog, createDialog, featuredCard, featuredStrip };
 })();

@@ -6,8 +6,10 @@
  * launcher's session in X-Hammer-Session (src/web/launcherSession.js – one Minecraft account, checked with Mojang):
  *
  *   POST   session        X-Minecraft-Token → { session, mc, name, until }
- *   GET    friends        → { me, friends: [{ mc, name, since, status, server, hosting, seen }], incoming, outgoing }
- *   PUT    friends        { me: { state: 'online'|'playing', server?, hosting? } | null } → the same list – the
+ *   GET    friends        → { me, friends: [{ mc, name, since, status, server, hosting, version, loader, place, seen }],
+ *                         incoming, outgoing } – in a game `version` / `loader` are its Minecraft version and loader
+ *                         and `place` 'server' | 'world' | 'hidden' ('' = not known)
+ *   PUT    friends        { me: { state: 'online'|'playing', server?, hosting?, version?, loader?, place? } | null } → the same list – the
  *                         launcher's heartbeat (every minute while it is open). `me: null` = invisible: friends see it
  *                         offline. What it says is kept in memory for three minutes, never written down.
  *   POST   friends        { name } → { state: 'sent'|'friends'|'already' } – an invitation by Minecraft nickname (only
@@ -73,7 +75,7 @@ const MAX_FRIENDS = 200;
 const MAX_OUTGOING = 50;
 const MAX_INCOMING = 100;
 const ACTIVITY_MS = 3 * 60_000; // a heartbeat holds this long (the launcher sends one every minute)
-const activity = new Map(); // mc → { state, server, hosting, until }
+const activity = new Map(); // mc → { state, server, hosting, version, loader, place, until }
 const CALL_MS = 10 * 60_000; // „come and play with me” holds this long
 const MAX_CALLS = 10; // per player: the newest ones
 const calls = new Map(); // mc (who is asked) → Map(mc who asks → { server, at })
@@ -88,24 +90,40 @@ const friendsOf = (mc) => {
 };
 const nameOf = (mc) => sessions.player(mc)?.name || '';
 
-/** What a heartbeat may say: the state, a server address (when the player shares it), a world opened with e4mc. */
+const VERSION = /^\d{1,2}\.\d{1,3}(?:\.\d{1,3})?$/; // a Minecraft release: 1.21.8, 26.4.1
+const GAME_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'vanilla'];
+const PLACES = ['server', 'world', 'hidden']; // where a player in a game is – '' = not known (an older launcher)
+
+/**
+ * What a heartbeat may say: the state, a server address (when the player shares it), a world opened with e4mc – and
+ * in a game its Minecraft version (`version`) and loader and where it is (`place`: 'server' | 'world' | 'hidden'), so a friend's
+ * „Dołącz do gry” picks the right version. A launcher older than that sends none of them: '' (not known).
+ */
 function cleanActivity(me) {
   if (!isObject(me)) return null;
   const state = me.state === 'playing' ? 'playing' : 'online';
+  const playing = state === 'playing';
   const server = line(me.server, 120);
   const h = isObject(me.hosting) ? me.hosting : null;
   const domain = h ? line(h.domain, 120).toLowerCase() : '';
   const hosting =
     domain && /^[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/.test(domain)
-      ? { domain, mc: /^\d{1,2}\.\d{1,3}(?:\.\d{1,3})?$/.test(String(h.mc)) ? String(h.mc) : '', loader: ['fabric', 'quilt', 'forge', 'neoforge', 'vanilla'].includes(h.loader) ? h.loader : '', name: line(h.name, 60) }
+      ? { domain, mc: VERSION.test(String(h.mc)) ? String(h.mc) : '', loader: GAME_LOADERS.includes(h.loader) ? h.loader : '', name: line(h.name, 60) }
       : null;
-  return { state, server: state === 'playing' && SERVER.test(server) ? server : '', hosting: state === 'playing' ? hosting : null };
+  return {
+    state,
+    server: playing && SERVER.test(server) ? server : '',
+    hosting: playing ? hosting : null,
+    version: playing && typeof me.version === 'string' && VERSION.test(me.version) ? me.version : '',
+    loader: playing && GAME_LOADERS.includes(me.loader) ? me.loader : '',
+    place: playing && PLACES.includes(me.place) ? me.place : '',
+  };
 }
 
 function statusOf(mc, now) {
   const a = activity.get(mc);
-  if (!a || a.until <= now) return { status: 'offline', server: '', hosting: null };
-  return { status: a.state, server: a.server, hosting: a.hosting };
+  if (!a || a.until <= now) return { status: 'offline', server: '', hosting: null, version: '', loader: '', place: '' };
+  return { status: a.state, server: a.server, hosting: a.hosting, version: a.version ?? '', loader: a.loader ?? '', place: a.place ?? '' };
 }
 
 function friendsList(mc, now = Date.now()) {

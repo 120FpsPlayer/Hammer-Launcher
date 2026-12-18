@@ -40,21 +40,24 @@ function friendsStarted(prev, next, noted = new Map(), { now = Date.now(), coold
     if (!f?.mc || !playing(f) || !before.has(f.mc) || playing(before.get(f.mc))) continue;
     if (now - (after.get(f.mc) ?? -Infinity) < cooldownMs) continue;
     after.set(f.mc, now);
-    started.push({ mc: f.mc, name: f.name || '', place: placeOf(f) });
+    const version = f.version || f.hosting?.mc || '';
+    started.push({ mc: f.mc, name: f.name || '', place: placeOf(f), ...(version ? { version } : {}) });
   }
   return { started, noted: after };
 }
 
 /**
  * The note for the started friends: { title, body, join } – join is the friend to join when only one started and they
- * play somewhere one can join (else null: the click opens Znajomi). Polish; the window's language layer and the main
- * process' tr() translate it.
+ * play somewhere one can join or their launcher sends the game's version (else null: the click opens Znajomi).
+ * Polish; the window's language layer and the main process' tr() translate it.
  */
 function friendNote(started) {
   if (!started.length) return null;
   if (started.length === 1) {
     const f = started[0];
     const who = f.name || 'Znajomy';
+    // (no place, but the version: „Dołącz do gry” still picks the right instance – the window says what is known)
+    if (!f.place && f.version) return { title: `${who} gra teraz`, body: `Gra w Minecrafta ${f.version}. Kliknij, żeby dołączyć.`, join: f.mc };
     if (!f.place) return { title: `${who} gra teraz`, body: 'Kliknij, żeby zobaczyć znajomych.', join: null };
     const where = f.place.kind === 'world' ? (f.place.name ? `w świecie „${f.place.name}”` : 'w świecie dla znajomych') : `na ${f.place.address}`;
     return { title: `${who} gra teraz`, body: `Gra ${where}. Kliknij, żeby dołączyć.`, join: f.mc };
