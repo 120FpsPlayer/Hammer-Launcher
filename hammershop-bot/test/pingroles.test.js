@@ -27,7 +27,7 @@ const run = async (args) => {
   await handle(i, commands);
   return i;
 };
-const PINGS = ['pingAnnouncements', 'pingGiveaways', 'pingUpdates', 'pingPartners']; // the order of SELF_ROLES
+const PINGS = ['pingAnnouncements', 'pingGiveaways', 'pingUpdates', 'pingPartners', 'pingShop']; // the order of SELF_ROLES
 
 async function builtGuild() {
   const guild = new FakeGuild();
@@ -94,7 +94,7 @@ test('after verifying: the list of notification roles comes by DM; the card on t
   const dm = dms[0].payload;
   assert.match(textOf(dm), /Powiadomienia z /);
   assert.match(textOf(dm), new RegExp(`weryfikację na \\*\\*${guild.name}\\*\\*`));
-  for (const label of ['Ogłoszenia', 'Giveawaye', 'Aktualizacje', 'Ping partnerski']) assert.match(textOf(dm), new RegExp(`\\*\\*${label}\\*\\*`));
+  for (const label of ['Ogłoszenia', 'Giveawaye', 'Aktualizacje', 'Ping partnerski', 'Ping sklep']) assert.match(textOf(dm), new RegExp(`\\*\\*${label}\\*\\*`));
   const select = selectIn(dm);
   assert.ok(select, 'the DM has the list');
   assert.equal(select.custom_id, `pings:pick:${guild.id}`, 'the id carries the server – a DM has none');

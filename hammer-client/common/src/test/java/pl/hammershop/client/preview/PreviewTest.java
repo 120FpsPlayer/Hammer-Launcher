@@ -1366,11 +1366,12 @@ class PreviewTest {
             assertFalse(pl.hammershop.client.core.Emotes.unlocked("hug"));
             assertTrue(pl.hammershop.client.core.Emotes.unlocked("highfive"), "the free duo emote");
 
-            // the sky grid: the set's skies are picked, the others carry „Sklep”
+            // the sky grid: Hammer+ gives every sky (they are part of the client, not sold – 18 December), even when the
+            // set from an older launcher lists only four; nothing on the grid says „Sklep”
             assertTrue(Modules.sky.pick("sky_space"));
-            assertFalse(Modules.sky.pick("sky_nebula"), "not in the set");
-            assertTrue(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_nebula")));
-            assertFalse(Modules.sky.choice().covered(pl.hammershop.client.core.Skies.index("sky_nebula")));
+            assertTrue(Modules.sky.pick("sky_nebula"), "outside the old set of four: still Hammer+");
+            assertFalse(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_nebula")));
+            assertTrue(Modules.sky.choice().covered(pl.hammershop.client.core.Skies.index("sky_nebula")));
             assertFalse(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_blue")), "a free sky");
             shot("91-sky-plusset", new ModMenuScreen(Modules.sky), 1920, 1080, 3, true, 0, 0);
 
@@ -1378,6 +1379,8 @@ class PreviewTest {
             cfg.plusActive = false;
             assertTrue(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_space")));
             assertTrue(Modules.sky.choice().covered(pl.hammershop.client.core.Skies.index("sky_space")));
+            assertTrue(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_nebula")), "every Hammer+ sky says „Hammer+”");
+            assertTrue(Modules.sky.choice().covered(pl.hammershop.client.core.Skies.index("sky_nebula")));
             shot("90d-emotes-plusset-without-plus", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 381, 209);
             shot("91b-sky-plusset-without-plus", new ModMenuScreen(Modules.sky), 1920, 1080, 3, true, 0, 0);
 

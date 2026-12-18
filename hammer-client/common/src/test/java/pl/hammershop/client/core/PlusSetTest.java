@@ -16,7 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * What Hammer+ gives (the owner's decision, 16 December): a set of looks – four still capes and the first four of every
- * kind – while the rest is bought in the launcher's shop. The launcher writes the set as "plusSet"; Hammer+ then covers
+ * kind – while the rest is bought in the launcher's shop. Skies are no look of the shop since 18 December: Hammer+ gives
+ * every one (SkyModule), and the launcher writes them all. The launcher writes the set as "plusSet"; Hammer+ then covers
  * just those (and what the player owns), and a file without it (an older launcher) keeps Hammer+ = every look.
  */
 class PlusSetTest {
@@ -24,7 +25,8 @@ class PlusSetTest {
     static final String SET = "{\"capes\":[\"gold\",\"royal\",\"frost\",\"crimson\"],\"wings\":[\"angel\",\"dragon\",\"butterfly\",\"phoenix\"],"
             + "\"halo\":[\"halo\",\"halofrost\",\"halofire\",\"halorainbow\"],\"hat\":[\"crown\",\"tophat\",\"santa\",\"wizard\"],"
             + "\"pet\":[\"fox\",\"babydragon\",\"ghost\",\"bee\"],\"trail\":[\"sparkle\",\"flame\",\"hearts\",\"snow\"],"
-            + "\"emotes\":[\"wave\",\"dance\",\"clap\",\"cheer\"],\"skies\":[\"sky_space\",\"sky_blackhole\",\"sky_eclipse\",\"sky_retro\"],"
+            + "\"emotes\":[\"wave\",\"dance\",\"clap\",\"cheer\"],\"skies\":[\"sky_space\",\"sky_blackhole\",\"sky_eclipse\",\"sky_retro\",\"sky_nebula\",\"sky_bloodmoon\",\"sky_golden\",\"sky_dawn\",\"sky_pastel\",\"sky_icy\",\"sky_storm\","
+            + "\"sky_toxic\",\"sky_ocean\",\"sky_alien\",\"sky_rainbow\",\"sky_cherry\",\"sky_amethyst\",\"sky_neon\",\"sky_ringworld\",\"sky_moonrise\",\"sky_comet\",\"sky_violet\"],"
             + "\"sword\":[\"sword_hammer\",\"sword_fire\",\"sword_ice\",\"sword_neon\"],\"pickaxe\":[\"pickaxe_hammer\",\"pickaxe_fire\",\"pickaxe_ice\",\"pickaxe_neon\"],"
             + "\"bow\":[\"bow_hammer\",\"bow_fire\",\"bow_ice\",\"bow_neon\"]}";
 
@@ -47,7 +49,7 @@ class PlusSetTest {
         assertTrue(set.plusCovers(Config.UNLOCKED_CAPES, "royal"));
         assertFalse(set.plusCovers(Config.UNLOCKED_CAPES, "flame"), "a moving cape is bought");
         assertTrue(set.plusCovers(Config.UNLOCKED_SKIES, "sky_retro"));
-        assertFalse(set.plusCovers(Config.UNLOCKED_SKIES, "sky_nebula"));
+        assertTrue(set.plusCovers(Config.UNLOCKED_SKIES, "sky_violet"), "every sky comes with Hammer+ (18 December)");
         assertFalse(set.plusCovers(Cosmetics.HAT, "angel"), "a slot's own list only");
         assertFalse(set.plusCovers(Cosmetics.HAT, null));
 
@@ -182,7 +184,7 @@ class PlusSetTest {
             };
             assertTrue(known, kind + "/" + id);
         }
-        assertEquals(44, keys.size(), keys.toString());
+        assertEquals(40, keys.size(), keys.toString()); // skies are not in it – Hammer+ gives every one (SkyModule)
         // and the launcher's copy of it is the same as the one written here
         Config c = launcher("{\"plusSet\":" + SET + "}");
         for (String k : keys) {

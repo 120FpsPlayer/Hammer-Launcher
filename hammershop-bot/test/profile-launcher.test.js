@@ -112,9 +112,9 @@ test('/build makes the Hammer Launcher server: its name, its mark as the icon, i
   const names = guild.roles.cache.map((r) => r.name);
   for (const name of ['🔨 Hammer Launcher', '👑 CEO', '💻 Developer', '🧪 Tester', '✅ Członek', '🚀 Aktualizacje']) assert.ok(names.includes(name), name);
   for (const name of ['🔨 HammerShop', '💼 Sprzedawca', '🛍️ Klient', '🧡 Stały Klient', '📦 Dostawy']) assert.ok(!names.includes(name), `no ${name}`);
-  // A small team: the bot, CEO, Co-CEO, Developer and Support – then Tester, Hammer+, Boty, Członek and the three pings.
+  // A small team: the bot, CEO, Co-CEO, Developer and Support – then Tester, Hammer+, Boty, Członek and the pings.
   for (const name of ['🔥 Manager', '🛡️ Administrator', '⚔️ Moderator', '🌱 Stażysta']) assert.ok(!names.includes(name), `no ${name}`);
-  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎥 Streamer', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Giveawaye', '🤝 Ping partnerski']);
+  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎥 Streamer', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Giveawaye', '🤝 Ping partnerski', '🛒 Ping sklep']);
   assert.equal(ROLES[0].key, 'brand');
   // A developer is one of the bot's admins.
   const dev = guild.addMember('300000000000000001', [db.roleId(guild.id, 'developer')]);

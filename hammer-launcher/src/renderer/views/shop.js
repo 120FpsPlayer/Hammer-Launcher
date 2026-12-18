@@ -5,8 +5,8 @@
    `plus` on an entry – and the rest for less: `plusPercent`, the price before it in `was`, `plusPrice` for a player
    without it; „Tylko w Sklepie” are things Hammer+ has no part in), the window of one thing with a preview on the
    player's own skin – and, from views/shopplus.js, the offers' banner at the top and „Hammer+ i młotki”: Hammer+, the
-   owner's offers and subscriptions and the packs, paid by card in the browser, with one field „Masz kod?”, and the
-   wallet's history. HS.shopUi is what the other tabs use: the counter in the title bar, the price on a locked tile of
+   owner's offers and subscriptions and the packs, paid by card in the browser (a creator / promo code goes in the
+   window before paying), „Zaproś znajomego” and the wallet's history. HS.shopUi is what the other tabs use: the counter in the title bar, the price on a locked tile of
    the Skórka page and the same buying window. */
 
 (() => {
@@ -29,7 +29,9 @@
     pickaxe: ['Skórka kilofa', 'Przedmioty', 'hammer'],
     bow: ['Skórka łuku', 'Przedmioty', 'hammer'],
   };
-  const ORDER = ['exclusive', 'cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'items', 'emote', 'sky'];
+  // no shelf for skies: they are part of Hammer Client, not cosmetics – Hammer+ gives every one (the owner, 18 December);
+  // `sky` above stays for a sky owned from before or given on a code
+  const ORDER = ['exclusive', 'cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'items', 'emote'];
   /** The emotes of Hammer Client's wheel: [name, icon]. */
   const EMOTES = {
     wave: ['Machanie', 'hand'], dance: ['Taniec', 'music'], clap: ['Oklaski', 'clap'], cheer: ['Radość', 'cheers'], bow: ['Ukłon', 'pray'], facepalm: ['Facepalm', 'meh'],
@@ -680,7 +682,7 @@
       const out = st.catalogue.filter((e) => e.kind === 'exclusive' && !e.owned);
       const deal = st.deal && st.catalogue.find((e) => e.key === st.deal.key);
       if (deal && !deal.owned) out.push(deal);
-      for (const kind of ['pet', 'wings', 'cape', 'items', 'hat', 'halo', 'trail', 'emote', 'sky']) out.push(...st.catalogue.filter((e) => shelfOf(e.kind) === kind && !e.owned && !out.includes(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
+      for (const kind of ['pet', 'wings', 'cape', 'items', 'hat', 'halo', 'trail', 'emote']) out.push(...st.catalogue.filter((e) => shelfOf(e.kind) === kind && !e.owned && !out.includes(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
       return out.slice(0, 18);
     }
 

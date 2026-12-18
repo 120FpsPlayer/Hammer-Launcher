@@ -263,12 +263,13 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
   /**
    * „Zaproś znajomego”: this launcher has just been signed in with a Minecraft account – its own sign-in proves which
    * (the shop asks Mojang and forgets the token). downloadKey: the 12-character key from the installer's name (a
-   * referred friend's copy) – with it, it counts from any network. → { counted, ticket } – ticket: for the friend's
-   * „Potwierdź” (referral.js).
+   * referred friend's copy); discordId: the Discord app's account on this computer – with either, it counts from any
+   * network. → { counted, ticket } – ticket: only older launchers used it (referral.js asks again by itself).
    */
-  async function welcome(minecraftToken, downloadKey = null) {
+  async function welcome(minecraftToken, downloadKey = null, discordId = null) {
     const key = /^[a-z0-9]{12}$/.test(String(downloadKey ?? '')) ? { 'x-hammer-download': downloadKey } : {};
-    const { status, body } = await call('POST', '/welcome', null, {}, { open: true, headers: { 'x-minecraft-token': String(minecraftToken ?? ''), ...key } });
+    const discord = /^\d{15,22}$/.test(String(discordId ?? '')) ? { 'x-discord-user': String(discordId) } : {};
+    const { status, body } = await call('POST', '/welcome', null, {}, { open: true, headers: { 'x-minecraft-token': String(minecraftToken ?? ''), ...key, ...discord } });
     if (status !== 200) throw refusal(status, body, 'Nie udało się powiadomić strony o logowaniu');
     return { counted: body.counted === true, ticket: typeof body.ticket === 'string' && body.ticket.length <= 600 ? body.ticket : null };
   }

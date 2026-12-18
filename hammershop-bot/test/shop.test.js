@@ -134,8 +134,14 @@ test('the shop of a new account: no młotki, the three packs, the whole catalogu
   assert.ok(s.daily.resetsIn > 0 && s.daily.resetsIn <= 86_400_000);
   assert.deepEqual(s.packs.map((p) => [p.id, p.hammers, p.price, p.text, p.bonus]), [['p1000', 1000, 1000, '10,00 zł', 0], ['p2500', 2500, 2200, '22,00 zł', 14], ['p5000', 5000, 4000, '40,00 zł', 25]]);
   assert.equal(s.payments, true);
-  assert.equal(s.catalogue.length, shop.BUILT_IN.length);
+  assert.equal(s.catalogue.length, shop.FOR_SALE.length);
   assert.ok(s.catalogue.every((e) => e.owned === false && e.price > 0 && !e.plusOff));
+  // skies are part of Hammer Client, not cosmetics (the owner, 18 December): never sold, Hammer+ gives every one
+  assert.ok(!s.catalogue.some((e) => e.kind === 'sky') && !shop.KINDS.sky);
+  assert.ok(shop.BUILT_IN.filter((e) => e.kind === 'sky').every((e) => !e.sale && shop.basePrice(e) === 0));
+  assert.ok(Object.keys(shop.SKIES).every((id) => plusset.covers(`sky/${id}`)) && !plusset.DEFAULT_KEYS.some((k) => k.startsWith('sky/')));
+  assert.deepEqual(shop.plusUnlocked().skies, Object.keys(shop.SKIES), 'Hammer+ gives every sky');
+  assert.throws(() => plusset.nextOverrides({ 'sky/sky_neon': false }, () => true), /Nie ma takiej rzeczy/, 'a sky cannot be taken out of Hammer+');
   // plus: free with Hammer+ – 4 still capes and the first 4 of each kind; plusPrice: what the rest costs with Hammer+
   assert.deepEqual(s.catalogue.filter((e) => e.plus).map((e) => e.key), plusset.DEFAULT_KEYS);
   assert.equal(s.plusPercent, 50);
@@ -146,7 +152,7 @@ test('the shop of a new account: no młotki, the three packs, the whole catalogu
   assert.equal(deals[0].key, s.deal.key);
   assert.ok(deals[0].price < deals[0].was && deals[0].price % 5 === 0);
   const price = (key) => entry(s, key).was ?? entry(s, key).price;
-  assert.deepEqual(['emote/dance', 'sky/sky_space', 'trail/rainbow', 'halo/halofire', 'hat/crown', 'cape/gold', 'sword/sword_fire', 'pickaxe/pickaxe_ice', 'bow/bow_cosmic', 'cape/galaxy', 'wings/angel', 'pet/fox'].map(price), [150, 200, 300, 300, 350, 400, 450, 450, 450, 600, 700, 800]);
+  assert.deepEqual(['emote/dance', 'trail/rainbow', 'halo/halofire', 'hat/crown', 'cape/gold', 'sword/sword_fire', 'pickaxe/pickaxe_ice', 'bow/bow_cosmic', 'cape/galaxy', 'wings/angel', 'pet/fox'].map(price), [150, 300, 300, 350, 400, 450, 450, 450, 600, 700, 800]);
   assert.equal(entry(s, 'cape/galaxy').moving, true);
   assert.equal(entry(s, 'cape/gold').moving, undefined);
   // Hammer+ stays the best deal: everything bought one by one costs several times a Hammer+ forever (50 zł ≈ 5000 młotków)
@@ -210,7 +216,7 @@ test('buying a single thing: młotki go, the thing stays for good and counts eve
   assert.equal(ok(await shopOf('Alex')).shop.hammers, 0);
 });
 
-test('emotes, trails and skies: bought ones work without Hammer+', async () => {
+test('emotes and trails: bought ones work without Hammer+ – a sky is no longer sold, one bought before still counts', async () => {
   give('Alex', 1000);
   const emote = (nick, id) => call('POST', '/api/launcher/emote', { body: { emote: id }, headers: sessionOf(nick) });
   refused(await emote('Alex', 'guitar'), 403, /„Gitara” kupisz w Sklepie/);
@@ -219,7 +225,11 @@ test('emotes, trails and skies: bought ones work without Hammer+', async () => {
   refused(await wear('Alex', { cape: null, cosmetics: { trail: 'rainbow' } }), 403, /„Tęcza” kupisz w Sklepie/);
   ok(await buy('Alex', 'trail/rainbow'));
   ok(await wear('Alex', { cape: null, cosmetics: { trail: 'rainbow' } }));
-  ok(await buy('Alex', 'sky/sky_neon'));
+  // skies are part of Hammer Client, not cosmetics (the owner, 18 December): not for sale – one owned from before stays
+  const before = shop.balanceOf(MC.Alex);
+  refused(await buy('Alex', 'sky/sky_neon'), 404, /Tego nie ma już w sklepie/);
+  assert.equal(shop.balanceOf(MC.Alex), before, 'nothing taken for the sky');
+  shop.prizeThing('test:sky-from-before', { mc: MC.Alex, name: 'Alex' }, 'sky/sky_neon');
   const items = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Alex') }));
   assert.deepEqual({ emotes: items.unlocked.emotes, trail: items.unlocked.trail, skies: items.unlocked.skies }, { emotes: ['guitar'], trail: ['rainbow'], skies: ['sky_neon'] });
   assert.deepEqual(items.items.filter((i) => i.shop).map((i) => i.type).sort(), ['cosmetic', 'emote', 'sky']);
@@ -267,7 +277,7 @@ test('Hammer+ in the Sklep: its set is free, everything else half the price – 
   // the set: free while Hammer+ runs (and for good at the Hammer+ price); the rest: half the price, the old one crossed out
   assert.deepEqual([entry(st, 'pet/fox').plus, entry(st, 'pet/fox').price, entry(st, 'pet/fox').was, entry(st, 'pet/fox').plusOff], [true, 400, 800, 50]);
   assert.deepEqual([entry(st, 'pet/minihammer').plus, entry(st, 'pet/minihammer').price, entry(st, 'pet/minihammer').was, entry(st, 'pet/minihammer').plusOff, entry(st, 'pet/minihammer').plusPrice], [false, 400, 800, 50, undefined]);
-  assert.deepEqual([entry(st, 'emote/hug').price, entry(st, 'cape/galaxy').price, entry(st, 'sky/sky_violet').price], [75, 300, 100]);
+  assert.deepEqual([entry(st, 'emote/hug').price, entry(st, 'cape/galaxy').price], [75, 300]);
   // without Hammer+: the normal price, and what it would cost with it
   const plain = ok(await shopOf('Steve')).shop;
   assert.deepEqual([entry(plain, 'pet/minihammer').price, entry(plain, 'pet/minihammer').was, entry(plain, 'pet/minihammer').plusPrice], [800, undefined, 400]);
@@ -292,7 +302,7 @@ test('Hammer+ in the Sklep: its set is free, everything else half the price – 
   assert.deepEqual([saved.plusPercent, saved.plusStandard], [25, 50]);
   const row = (key) => saved.things.find((x) => x.key === key);
   assert.deepEqual([row('pet/minihammer').plus, row('pet/minihammer').plusDefault, row('pet/fox').plus, row('pet/fox').plusDefault], [true, false, false, true]);
-  assert.ok(logs.some((l) => /z Hammer\+ −25% · w Hammer\+ za darmo: 44 rzeczy/.test(l)), logs.at(-1));
+  assert.ok(logs.some((l) => /z Hammer\+ −25% · w Hammer\+ za darmo: 40 rzeczy/.test(l)), logs.at(-1));
   const after = ok(await shopOf('Kaz')).shop;
   assert.deepEqual([entry(after, 'pet/fox').plus, entry(after, 'pet/fox').price, entry(after, 'pet/minihammer').plus], [false, 600, true]);
   assert.deepEqual(shop.plusUnlocked().pet, ['babydragon', 'ghost', 'bee', 'minihammer']);
@@ -400,7 +410,8 @@ test('the panel: packs, prices, the gift and „Daj młotki” – the owner onl
   const seen = ok(await call('GET', '/api/admin/shop', { who: ADMIN }));
   assert.equal(seen.canEdit, false);
   const first = ok(await call('GET', '/api/admin/shop', { who: OWNER }));
-  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 10, shop.BUILT_IN.length]);
+  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 9, shop.FOR_SALE.length]);
+  assert.ok(!first.things.some((x) => x.key.startsWith('sky/')), 'skies are not in the price list');
   assert.ok(first.stats.wallets >= 4 && first.stats.spent >= 700 && first.top.length && first.recent.length);
 
   // packs

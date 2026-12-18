@@ -1217,12 +1217,6 @@ function mock() {
         contest: async () => ({ id: 'c_podglad', title: 'Najpiękniejsza budowla', description: '', state: 'running', start: Date.now() - 86_400_000, ends: Date.now() + 9 * 86_400_000, prize: { first: 30, second: 14, third: 7 }, entries: 0, url: 'https://hammerclient.com/konkurs' }),
       };
     })(),
-    // „Zaproś znajomego”: the card's „Potwierdź” (a sign-in from another network than the download) – shown in the preview.
-    referral: {
-      status: async () => ({ confirm: true, opened: Boolean(window.__refOpened) }),
-      confirm: async () => ((window.__refOpened = true), 'https://hammerclient.com/launcher/polecaj?potwierdz=podglad'),
-      check: async () => (await wait(300), { confirm: true, opened: true }),
-    },
     plus: {
       status: async () => plusStatus(),
       activate: async (code) => {
@@ -1329,16 +1323,23 @@ function mock() {
         wallet.history.unshift({ d: 10, why: 'daily', text: 'Codzienne młotki z Hammer+', at: Date.now() });
         return { claimed: 10, shop: shopTell() };
       },
-      // A creator / promo code on the packs – the bot's own answers (hammershop-bot/src/web/codes.js, shop.js promoFor).
-      promo: async (code) => {
+      // A creator / promo code – the bot's own answers (hammershop-bot/src/web/codes.js, shop.js promoFor, offerpay.js
+      // promo). all: the field of the window before paying – the answer also names the plans and the offers.
+      promo: async (code, all) => {
         await wait(250);
         shopGuard();
         const typed = String(code).trim().toUpperCase();
-        if (typed === 'ZIMA10') throw new Error('Ten kod działa na Hammer+ kupowany na stronie – wpisz go tam, w okienku zakupu.');
-        if (typed !== 'STREAM10') throw new Error('Nie ma takiego kodu – sprawdź pisownię.');
         window.__promoAsked = (window.__promoAsked ?? 0) + 1;
-        // every pack with its own percent (the owner sets them with the code) – the pill shows the range
-        return { code: 'STREAM10', label: '−10% do −15%', creator: 'StreamerPL', packs: [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }, { id: 'p2500', price: 2200, discount: 330, total: 1870, text: '18,70 zł', percent: 15 }] };
+        if (typed === 'ZIMA10') throw new Error(all === true ? 'Ten kod nie działa na nic, co jest teraz w Sklepie.' : 'Ten kod działa na Hammer+ kupowany na stronie – wpisz go tam, w okienku zakupu.');
+        if (typed !== 'STREAM10') throw new Error(all === true ? 'Nie ma takiego kodu twórcy ani promocyjnego – sprawdź pisownię. Kod na przedmiot albo kod-prezent wpiszesz w Skórka → „Mam kod”.' : 'Nie ma takiego kodu – sprawdź pisownię.');
+        // every product with its own percent (the owner sets them with the code)
+        const packs = [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }, { id: 'p2500', price: 2200, discount: 330, total: 1870, text: '18,70 zł', percent: 15 }];
+        if (all !== true) return { code: 'STREAM10', label: '−10% do −15%', creator: 'StreamerPL', packs };
+        return {
+          code: 'STREAM10', label: '−10% do −15%', creator: 'StreamerPL', packs,
+          plans: [{ id: 'p30', price: 1400, discount: 140, total: 1260, text: '12,60 zł', percent: 10 }, { id: 'pinf', price: 5000, discount: 750, total: 4250, text: '42,50 zł', percent: 15 }],
+          offers: [{ id: 'o0000000002', price: 1299, discount: 130, total: 1169, text: '11,69 zł', percent: 10 }],
+        };
       },
       checkout: async (what, code, consent) => {
         await wait(250);
@@ -1378,7 +1379,7 @@ function mock() {
         const typed = String(code ?? '').trim().toUpperCase();
         window.__supportTyped = [...(window.__supportTyped ?? []), typed];
         if (!typed) throw new Error('Wpisz kod twórcy.');
-        if (typed === 'ZIMA10') throw new Error('To kod promocyjny, nie kod twórcy – wpisz go w zakładce „Hammer+ i młotki” → „Masz kod?”.');
+        if (typed === 'ZIMA10') throw new Error('To kod promocyjny, nie kod twórcy – wpisz go przy zakupie w zakładce „Hammer+ i młotki” (pole „Kod twórcy albo promocyjny” w okienku zakupu).');
         if (typed === 'HAMMERGRACZ') throw new Error('To Twój kod twórcy – jest dla Twoich widzów, sam nie możesz się wspierać.');
         const creator = { STREAM10: 'StreamerPL', KAZGRA: 'KazGra' }[typed];
         if (!creator) throw new Error('Nie ma takiego kodu twórcy – sprawdź pisownię.');
@@ -1397,8 +1398,8 @@ function mock() {
         const shop = shopTell();
         return { subscription: { ...sub }, shop };
       },
-      // „Masz kod?”: a promo / creator code → its prices for packs, plans and offers; anything else is a code for an item
-      // (codes.redeem below – the website's 404 makes main try it there).
+      // „Masz kod?” of 2.0.1 (kept with the API): a promo / creator code → its prices for packs, plans and offers; anything
+      // else is a code for an item (codes.redeem below – the website's 404 makes main try it there).
       code: async (code) => {
         await wait(250);
         shopGuard();
@@ -2280,39 +2281,39 @@ async function main() {
   await shot('48m-sklep-mlotki');
   await fits('Sklep → Młotki');
   await small('48m2-sklep-mlotki-male-okno', () => fits('Sklep → Młotki, małe okno'));
-  // A creator / promo code: a code that is not for packs says why under the field; a good one names the creator and
-  // the packs it works on show the lower price – the third pack says the code is not for it.
-  await count('.shop-code', 1);
-  await page.locator('.shop-code-form .input').fill('zima10');
-  await page.locator('.shop-code-form .btn').click();
-  await page.waitForTimeout(500);
-  await count('.shop-code-error:not([hidden])', 1);
-  await noToasts();
-  await page.locator('.shop-code').scrollIntoViewIfNeeded();
-  await shot('48m3-sklep-kod-nie-na-paczki');
-  await page.locator('.shop-code-form .input').fill('stream10');
-  if ((await page.locator('.shop-code-form .input').inputValue()) !== 'STREAM10') throw new Error('The code field must write in capitals');
-  await count('.shop-code-error:not([hidden])', 0);
-  await page.locator('.shop-code-form .btn').click();
-  await page.waitForTimeout(500);
-  await count('.shop-code.on', 1);
-  await count('.shop-pack.cut', 2);
-  await count('.shop-pack .shop-pack-code.none', 1);
-  await count('.shop-pack .shop-pack-off', 2); // each pack says its own percent
-  await count('.sm-plan.cut', 2); // the same code lowers two Hammer+ plans and the monthly offer
-  await count('.sm-offer.cut', 1);
-  if (!/^−10% (do|to) −15%$/.test(await page.locator('.shop-code-off').innerText())) throw new Error('The pill beside the code must show the range of the packs\' percents');
-  await page.locator('.shop-code').scrollIntoViewIfNeeded();
-  await shot('48m4-sklep-kod-tworcy');
-  await fits('Sklep → Młotki z kodem twórcy');
-  await small('48m5-sklep-kod-tworcy-male-okno', () => fits('Sklep → Młotki z kodem twórcy, małe okno'));
-  // A pack: the payment opens in the browser, the launcher waits – the młotki come by themselves. The code goes along.
+  // „Zaproś znajomego” stands where „Masz kod?” was (the owner, 18 December) – the code goes in the window before paying.
+  await count('.shop-money .refer-card', 1);
+  await count('.shop-money .shop-code', 0);
+  await page.locator('.shop-money .refer-card').scrollIntoViewIfNeeded();
+  await shot('48m3-sklep-zapros-znajomego');
+  await small('48m3b-sklep-zapros-znajomego-male-okno', async () => (await page.locator('.shop-money .refer-card').scrollIntoViewIfNeeded(), fits('Sklep → Młotki z „Zaproś znajomego”, małe okno')));
+  // A pack: first the window before Stripe – „Kod twórcy albo promocyjny” right above the box „Chcę dostać zakup od
+  // razu…”, and „Przejdź do płatności” waits for the box.
   await page.locator('.shop-pack[data-pack="p2500"] .btn').click();
-  // first the window before Stripe: „Przejdź do płatności” waits for the box „Chcę dostać zakup od razu…”
   await page.waitForTimeout(400);
+  await count('.modal .sm-buy-codebox .shop-code-form', 1);
   await count('.modal .sm-consent-input:not(:checked)', 1);
   await count('.modal .sm-consent-pay[disabled]', 1);
+  if (!(await page.evaluate(() => document.querySelector('.modal .sm-buy-codebox')?.nextElementSibling?.matches('.sm-consent')))) throw new Error('The code field must stand right above the consent box');
   await shot('48m6-sklep-zgoda-przed-platnoscia');
+  // a code that is not for this says why under the field; a good one names the creator and lowers the price at once
+  await page.locator('.modal .shop-code-form .input').fill('zima10');
+  await page.locator('.modal .shop-code-form .btn').click();
+  await page.waitForTimeout(500);
+  await count('.modal .shop-code-error:not([hidden])', 1);
+  await noToasts();
+  await shot('48m4-sklep-kod-nie-dziala');
+  await page.locator('.modal .shop-code-form .input').fill('stream10');
+  if ((await page.locator('.modal .shop-code-form .input').inputValue()) !== 'STREAM10') throw new Error('The code field must write in capitals');
+  await count('.modal .shop-code-error:not([hidden])', 0);
+  await page.locator('.modal .shop-code-form .btn').click();
+  await page.waitForTimeout(500);
+  await count('.modal .sm-buy-on', 1);
+  await count('.modal .sm-buy-price s', 1); // the price before the code, crossed out
+  if ((await page.locator('.modal .sm-buy-price b').innerText()) !== '18,70 zł') throw new Error('The pack must cost its price with the code');
+  if (!/−15%/.test(await page.locator('.modal .shop-code-off').innerText())) throw new Error('The code must show the pack\'s own percent');
+  await shot('48m5-sklep-kod-tworcy');
+  await small('48m5b-sklep-kod-tworcy-male-okno');
   await page.locator('.modal .sm-consent').click();
   await count('.modal .sm-consent-pay:not([disabled])', 1);
   await page.locator('.modal .sm-consent-pay').click();
@@ -2328,17 +2329,21 @@ async function main() {
   await page.waitForTimeout(600);
   await count('.modal', 0);
   await count('.shop-hist-row', 5);
-  // STREAM10 is a creator code and the account supported nobody, so it started „Wspieraj twórcę” too: after the
-  // purchase the field fills itself with that code again („Wpisany sam”) – „Usuń kod” leaves it out.
-  if (JSON.stringify(await page.evaluate(() => window.__supportTyped)) !== '["STREAM10"]') throw new Error('A creator code in „Masz kod?” must start „Wspieraj twórcę” once');
-  await count('.shop-code.on .shop-code-from', 1);
-  await count('.shop-pack.cut', 2);
-  await page.locator('.shop-code').scrollIntoViewIfNeeded();
+  // STREAM10 is a creator code and the account supported nobody, so it started „Wspieraj twórcę” too: the next window
+  // before paying fills that code in by itself („Wpisany sam”) – „Usuń kod” leaves it out.
+  if (JSON.stringify(await page.evaluate(() => window.__supportTyped)) !== '["STREAM10"]') throw new Error('A creator code typed when buying must start „Wspieraj twórcę” once');
+  await page.locator('.sm-plan[data-plan="p30"] .btn').click();
+  await page.waitForTimeout(700);
+  await count('.modal .sm-buy-on .shop-code-from', 1);
+  if ((await page.locator('.modal .sm-buy-price b').innerText()) !== '12,60 zł') throw new Error('Hammer+ must cost its price with the supported creator\'s code');
   await shot('48n2-sklep-kod-wpisany-sam');
-  await page.locator('.shop-code button', { hasText: 'Usuń kod' }).click();
+  await page.locator('.modal .sm-buy-on button', { hasText: 'Usuń kod' }).click();
   await page.waitForTimeout(300);
-  await count('.shop-code.on', 0); // removed by hand – the field is empty again
-  await count('.shop-pack.cut', 0);
+  await count('.modal .sm-buy-on', 0); // removed by hand – the field is empty again
+  await count('.modal .sm-buy-price s', 0);
+  await page.locator('.modal-foot .btn', { hasText: 'Anuluj' }).click();
+  await page.waitForTimeout(300);
+  await count('.modal', 0);
   await noToasts();
   await top();
   await shot('48o-sklep-mlotki-po-zakupie');
@@ -3876,13 +3881,10 @@ async function main() {
   await page.evaluate(() => (window.__opened = []));
   await page.locator('.refer-card button', { hasText: 'Mój link polecający' }).click();
   if ((await page.evaluate(() => window.__opened.join())) !== 'https://hammerclient.com/launcher/polecaj') errors.push(`Zaproś znajomego: przycisk otwiera ${await page.evaluate(() => window.__opened.join())}`);
-  await count('.refer-confirm:not([hidden])', 1);
+  // Nothing to confirm any more – a friend's sign-in counts by itself (the owner, 18 December).
+  await count('.refer-confirm', 0);
+  await count('.refer-card .refer-auto', 1);
   await shot('180-hammerplus-zapros-znajomego');
-  // „Potwierdź”: the website's page with this sign-in's ticket.
-  await page.evaluate(() => (window.__opened = []));
-  await page.locator('.refer-confirm button').first().click();
-  await page.waitForTimeout(300);
-  if (!(await page.evaluate(() => window.__opened.join())).endsWith('/launcher/polecaj?potwierdz=podglad')) errors.push(`Zaproś znajomego: „Potwierdź” otwiera ${await page.evaluate(() => window.__opened.join())}`);
   await fits('Hammer+ – Zaproś znajomego');
   await small('180b-hammerplus-zapros-znajomego-male-okno', async () => {
     await viewTop('h2', 'Zaproś znajomego');

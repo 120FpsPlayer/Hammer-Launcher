@@ -159,7 +159,7 @@ function detailsCard(guild, p, { currency, site, plans = [], packs = [], change 
   const steps = [
     onPlus(p) ? `Wrzuć widzom link (w opis filmu, na stream, do bio): ${link} – kod wpisze się sam w okienku zakupu Hammer+` : null,
     onPlus(p) ? `Albo niech wpiszą \`${p.code}\` w okienku zakupu Hammer+ na stronie` : null,
-    onPacks(p) || onOffers(p) ? `Przy ${onPacks(p) && onOffers(p) ? 'młotkach i ofertach' : onPacks(p) ? 'młotkach' : 'ofertach'}: Hammer Launcher → Sklep → „Hammer+ i młotki” → pole „Masz kod?” i kod \`${p.code}\`` : null,
+    onPacks(p) || onOffers(p) ? `Przy ${onPacks(p) && onOffers(p) ? 'młotkach i ofertach' : onPacks(p) ? 'młotkach' : 'ofertach'}: Hammer Launcher → Sklep → „Hammer+ i młotki” → przy zakupie pole „Kod twórcy albo promocyjny” i kod \`${p.code}\`` : null,
     support ? `W Sklepie z kosmetykami widzowie mogą też kliknąć **„Wspieraj twórcę”** i wpisać \`${p.code}\` – tam nie mają rabatu, ceny się nie zmieniają, a Ty dostajesz **${support.percent}%** z każdego ich zakupu za młotki (przez ${plural(support.days, 'dzień', 'dni', 'dni')}, potem wpisują kod jeszcze raz)` : null,
     `Po każdym zakupie z Twoim kodem dostaniesz tu krótką wiadomość${p.reward && p.creator?.mc ? ', a młotki są od razu na Twoim koncie (Hammer Launcher → Sklep)' : ''}`,
   ].filter(Boolean);

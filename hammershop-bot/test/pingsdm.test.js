@@ -38,7 +38,7 @@ const run = async (args) => {
   await handle(i, commands);
   return i;
 };
-const PINGS = ['pingAnnouncements', 'pingGiveaways', 'pingUpdates', 'pingPartners'];
+const PINGS = ['pingAnnouncements', 'pingGiveaways', 'pingUpdates', 'pingPartners', 'pingShop'];
 const dmsTo = (guild, member) => guild.dms.filter((d) => d.to === member.id);
 const logText = (guild) => (ch(guild, 'serverLogs')?.messageList ?? []).map((m) => textOf(m.body)).join('\n');
 

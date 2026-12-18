@@ -55,7 +55,8 @@
  *
  * What an account holds is always asked through ownedBy(mc): the items of the codes it redeemed, the ones it bought in
  * „Sklep”, and whatever another part of the site adds as a source (addSource – the shop's own catalogue: single Hammer+
- * cosmetics, emotes, trails and skies bought with młotki, as items that live in no list).
+ * cosmetics, emotes and trails bought with młotki – and skies bought before they left the Sklep on 18 December – as
+ * items that live in no list).
  */
 
 const fs = require('node:fs');
@@ -817,8 +818,8 @@ function publicItem(item, owner = null) {
 
 /**
  * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow } (trail, skies and the item skins: bought in „Sklep” or on a code; a launcher
- * before 2.0.1 does not read them).
+ * emotes, skies, sword, pickaxe, bow } (trail and the item skins: bought in „Sklep” or on a code; skies: on a code or
+ * bought before 18 December – Hammer+ gives every sky; a launcher before 2.0.1 does not read them).
  */
 function unlocked(mc, now = Date.now()) {
   const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [] };

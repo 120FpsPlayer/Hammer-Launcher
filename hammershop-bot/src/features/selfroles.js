@@ -18,6 +18,8 @@ const SELF_ROLES = [
   profile.launcher ? { key: 'pingUpdates', label: 'Aktualizacje', icon: 'rocket', description: 'każda nowa wersja launchera' } : { key: 'pingRestocks', label: 'Dostawy', icon: 'box', description: 'nowe produkty i dostawy' },
   // The launcher's server has partners: their channels get one ping a day at 18:00 – for this role, not @everyone.
   ...(profile.launcher ? [{ key: 'pingPartners', label: 'Ping partnerski', icon: 'group', description: 'codziennie o 18:00 – nasi partnerzy i ich serwery' }] : []),
+  // …and the Sklep: one ping a day at 12:00 on #🔥 oferty-dnia (src/features/offersping.js).
+  ...(profile.launcher ? [{ key: 'pingShop', label: 'Ping sklep', icon: 'cart', description: 'codziennie o 12:00 – oferty dnia w Sklepie' }] : []),
 ];
 
 /** The notification roles this server really has. */
@@ -71,7 +73,7 @@ function rolesPanels(guild) {
     ),
   );
   const buttons = available(guild).map((s) => btn(`sr:${s.key}`, s.label, ce(guild, s.icon), ButtonStyle.Secondary));
-  if (buttons.length) pings.addActionRowComponents(row(...buttons));
+  for (let i = 0; i < buttons.length; i += 5) pings.addActionRowComponents(row(...buttons.slice(i, i + 5))); // Discord: 5 buttons a row
   return [v2(guide), v2(pings)];
 }
 
@@ -254,33 +256,61 @@ async function handleDmPick(interaction, action, [guildId, kind] = []) {
 hooks.route(DM_SCOPE, { select: handleDmPick, dm: true });
 
 /**
- * 🤝 Ping partnerski on a server built before it existed: made the moment the bot starts (the layout has it, so
- * /zbuduj makes it too), and the #role card is drawn again once so its button shows up. Only where the layout has it
- * (the launcher's server). → the role, or null.
+ * A notification role on a server built before it existed (🤝 Ping partnerski, 🛒 Ping sklep): made the moment the bot
+ * starts (the layout has it, so /zbuduj makes it too). Only where the layout has it (the launcher's server). → the
+ * role and whether it was new, or null.
  */
 const PARTNER_PING = 'pingPartners';
-async function ensurePartnerPing(guild) {
-  if (!guild) return null;
-  const def = require('../builder/layout').ROLES.find((r) => r.key === PARTNER_PING);
+const SHOP_PING = 'pingShop';
+const LATER_PINGS = Object.freeze({
+  [PARTNER_PING]: { log: '🤝 Ping partnerski', reason: 'Rola do pingów o partnerach (zamiast @everyone)', made: 'pingi o partnerach idą już tylko do osób, które ją wybiorą' },
+  [SHOP_PING]: { log: '🛒 Ping sklep', reason: 'Rola do pingu o ofertach dnia (zamiast @everyone)', made: 'ping o ofertach dnia idzie tylko do osób, które ją wybiorą' },
+});
+async function ensurePingRole(guild, key) {
+  const about = LATER_PINGS[key];
+  if (!guild || !about) return null;
+  const def = require('../builder/layout').ROLES.find((r) => r.key === key);
   if (!def || !db.build(guild.id)) return null; // not built yet – /zbuduj makes it with the rest
-  const id = db.roleId(guild.id, PARTNER_PING);
+  const id = db.roleId(guild.id, key);
   let role = id ? guild.roles.cache.get(id) ?? null : null;
-  if (role) return role;
+  if (role) return { role, made: false };
   // With role icons the emoji is the icon and the name is without it (src/builder/executor.js roleOptions).
   const names = new Set([def.name, def.name.replace(/^\S+\s+/, '')]);
   role = guild.roles.cache.find((r) => names.has(r.name)) ?? null;
   if (!role) {
     const { createRole } = require('../builder/executor');
     const roleIcons = config.server?.rolesWithIcons !== false && (guild.features ?? []).includes('ROLE_ICONS');
-    role = await createRole(guild, def, { roleIcons, reason: 'Rola do pingów o partnerach (zamiast @everyone)' }).catch(
-      (err) => (console.warn('🤝 Ping partnerski: nie udało się utworzyć roli (bot potrzebuje uprawnienia Zarządzanie rolami):', err.message), null),
+    role = await createRole(guild, def, { roleIcons, reason: about.reason }).catch(
+      (err) => (console.warn(`${about.log}: nie udało się utworzyć roli (bot potrzebuje uprawnienia Zarządzanie rolami):`, err.message), null),
     );
     if (!role) return null;
-    console.log('🤝 Ping partnerski: utworzono rolę – pingi o partnerach idą już tylko do osób, które ją wybiorą.');
+    console.log(`${about.log}: utworzono rolę – ${about.made}.`);
   }
-  db.setBuild(guild.id, { ...db.build(guild.id), roles: { ...(db.build(guild.id).roles ?? {}), [PARTNER_PING]: role.id } });
-  await redrawRolesCard(guild).catch((err) => console.warn('🤝 Ping partnerski: nie udało się odświeżyć karty na #role:', err.message));
-  return role;
+  db.setBuild(guild.id, { ...db.build(guild.id), roles: { ...(db.build(guild.id).roles ?? {}), [key]: role.id } });
+  return { role, made: true };
+}
+
+/**
+ * Every notification role added after the server was built – and the #role card drawn again once (in place) when one
+ * was new, so its button shows up. → { [key]: role | null }
+ */
+async function ensurePingRoles(guild) {
+  const out = {};
+  let made = false;
+  for (const key of Object.keys(LATER_PINGS)) {
+    const got = await ensurePingRole(guild, key).catch((err) => (console.warn(`${LATER_PINGS[key].log}:`, err.message), null));
+    out[key] = got?.role ?? null;
+    made ||= Boolean(got?.made);
+  }
+  if (made) await redrawRolesCard(guild).catch((err) => console.warn('Powiadomienia: nie udało się odświeżyć karty na #role:', err.message));
+  return out;
+}
+
+/** 🤝 Ping partnerski alone (kept for its callers) → the role, or null. */
+async function ensurePartnerPing(guild) {
+  const got = await ensurePingRole(guild, PARTNER_PING);
+  if (got?.made) await redrawRolesCard(guild).catch((err) => console.warn('🤝 Ping partnerski: nie udało się odświeżyć karty na #role:', err.message));
+  return got?.role ?? null;
 }
 
 /** The #role card again, in place – so a new notification role gets its button. */
@@ -298,8 +328,8 @@ async function redrawRolesCard(guild) {
 hooks.on('ready', (client) => {
   if (!profile.launcher) return;
   setTimeout(async () => {
-    for (const guild of client?.guilds?.cache?.values?.() ?? []) await ensurePartnerPing(guild).catch((err) => console.warn('🤝 Ping partnerski:', err.message));
+    for (const guild of client?.guilds?.cache?.values?.() ?? []) await ensurePingRoles(guild).catch((err) => console.warn('Powiadomienia:', err.message));
   }, 30_000).unref?.();
 });
 
-module.exports = { SELF_ROLES, PARTNER_PING, DM_SCOPE, OWN_LIST, available, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, ensurePartnerPing };
+module.exports = { SELF_ROLES, PARTNER_PING, SHOP_PING, DM_SCOPE, OWN_LIST, available, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, ensurePartnerPing, ensurePingRoles };

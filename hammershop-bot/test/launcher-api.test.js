@@ -47,8 +47,8 @@ test.after(() => site?.close());
  * switches „W Hammer+” in /admin → „Sklep”) until the test ends – what Hammer+ really gives has its own test below.
  */
 function wholeSet(t) {
-  shop.setSettings({ plus: Object.fromEntries(shop.BUILT_IN.map((e) => [e.key, true])) });
-  t.after(() => shop.setSettings({ plus: Object.fromEntries(shop.BUILT_IN.map((e) => [e.key, plusset.byDefault(e.key)])) }));
+  shop.setSettings({ plus: Object.fromEntries(shop.FOR_SALE.map((e) => [e.key, true])) });
+  t.after(() => shop.setSettings({ plus: Object.fromEntries(shop.FOR_SALE.map((e) => [e.key, plusset.byDefault(e.key)])) }));
 }
 /** Every test starts from the same state – called first in each one (no hooks, so it reads top to bottom). */
 function reset() {
@@ -587,7 +587,7 @@ test('Hammer+ gives only its set (the owner, 16 December): four still capes and 
   const first4 = (list) => list.slice(0, 4);
   assert.deepEqual(shop.plusUnlocked(), {
     capes: ['gold', 'royal', 'frost', 'crimson'], wings: first4(launcher.COSMETICS.wings), halo: first4(launcher.COSMETICS.haloStyle), hat: first4(launcher.COSMETICS.hat),
-    pet: first4(launcher.COSMETICS.pet), trail: first4(launcher.COSMETICS.trail), emotes: ['wave', 'dance', 'clap', 'cheer'], skies: ['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro'],
+    pet: first4(launcher.COSMETICS.pet), trail: first4(launcher.COSMETICS.trail), emotes: ['wave', 'dance', 'clap', 'cheer'], skies: Object.keys(shop.SKIES),
     sword: first4(launcher.COSMETICS.sword), pickaxe: first4(launcher.COSMETICS.pickaxe), bow: first4(launcher.COSMETICS.bow),
   });
   // In the set: Hammer+ alone is enough, and others see it.

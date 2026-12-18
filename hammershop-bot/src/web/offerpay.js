@@ -343,7 +343,7 @@ function create(deps) {
   }
 
   /**
-   * „Masz kod?” in „Hammer+ i młotki”: what the code takes off the packs, the plans and the offers for this account →
+   * The code field of the launcher's pay window („Masz kod?” in 2.0.1): what the code takes off the packs, the plans and the offers for this account →
    * { code, label, creator, packs [], plans [], offers [] } (each row { id, price, discount, total, text, percent?,
    * note? }). Not a promo / creator code at all → 404 with redeem: true – the launcher then tries it as an item / gift
    * code („Mam kod”). A code that works on none of them → 409 with the reason.

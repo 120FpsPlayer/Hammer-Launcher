@@ -214,7 +214,7 @@ test('how many people, until when, switched off, deleted – and the namespace s
 });
 
 test('a part that fails is tried again on the next entry – młotki and looks are never given twice', async () => {
-  const made = ok(await make({ parts: [{ type: 'hammers', amount: 250 }, { type: 'plus', days: 10 }, { type: 'thing', key: 'sky/sky_neon' }] })).gift;
+  const made = ok(await make({ parts: [{ type: 'hammers', amount: 250 }, { type: 'plus', days: 10 }, { type: 'thing', key: 'trail/rainbow' }] })).gift;
   env.plusPrivateKey = ''; // Hammer+ cannot be issued right now
   try {
     const first = ok(await redeem('Grumm', made.code)).gift;

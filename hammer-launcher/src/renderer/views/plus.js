@@ -254,53 +254,22 @@
   /* ── „Zaproś znajomego”: the referral programme lives on the launcher's page of the website (/polecaj) ── */
   /**
    * The card for everybody, with Hammer+ or without: the link and the numbers are on the website. Only for an https
-   * site. Below them, while the selected account has a ticket (referral.js – its sign-in here came from another network
-   * than the download), „Potwierdź”: the website's page where the friend confirms the launcher is theirs.
+   * site. Nothing to confirm here any more – a friend's sign-in counts by itself (referral.js; the owner, 18 December).
+   * On the Hammer+ page and in Sklep → „Hammer+ i młotki” (where „Masz kod?” was). forever: the Sklep passes what it
+   * knows of the selected account; left out, the launcher's own Hammer+ says it.
    */
-  function referralCard(website) {
+  function referralCard(website, { forever: given } = {}) {
     if (!/^https:\/\/[^\s/]+/.test(website)) return null;
-    const confirmBox = h('div.refer-confirm', { hidden: true });
-    function drawConfirm(st) {
-      if (!st?.confirm) return void (clear(confirmBox), (confirmBox.hidden = true));
-      const go = h('button.btn.sm', { type: 'button' }, icon('external'), st.opened ? 'Otwórz ponownie' : 'Potwierdź');
-      go.onclick = () =>
-        HS.busy(go, async () => {
-          const url = await api.referral.confirm();
-          if (!url) return void drawConfirm({ confirm: false });
-          HS.open(url);
-          drawConfirm({ confirm: true, opened: true });
-        });
-      const check = st.opened ? h('button.btn.sm.ghost', { type: 'button' }, icon('refresh'), 'Sprawdź') : null;
-      if (check) {
-        check.onclick = () =>
-          HS.busy(check, async () => {
-            const after = await api.referral.check();
-            if (after?.confirm) return void HS.toast('info', 'Strona jeszcze tego nie widzi. Potwierdź na stronie, a potem kliknij „Sprawdź” jeszcze raz.');
-            HS.toast('success', 'Gotowe – znajomy, który Cię zaprosił, dostał swoją nagrodę za polecenie.');
-            drawConfirm(after);
-          });
-      }
-      confirmBox.hidden = false;
-      clear(
-        confirmBox,
-        h('b', 'Pobrałeś launcher z linku znajomego?'),
-        h('small', st.opened ? 'Na stronie zaloguj się przez Discord tym samym kontem, którym pobierałeś launcher. Potem kliknij „Sprawdź”.' : 'Zwykle liczy się to samo. Tym razem launcher nie znalazł swojego instalatora, więc kliknij „Potwierdź” – znajomy dostanie za Ciebie nagrodę za polecenie.'),
-        h('div.row', go, check),
-      );
-    }
-    Promise.resolve()
-      .then(() => api.referral?.status())
-      .then(drawConfirm, () => null);
     // Hammer+ forever on the selected account: a day would add nothing, so the website gives 20 młotki a friend instead
     // (hammershop-bot src/features/referrals.js – by the Hammer+ tied to the referrer's Discord account).
-    const forever = Boolean(state.plus?.active && !state.plus?.until);
+    const forever = typeof given === 'boolean' ? given : Boolean(state.plus?.active && !state.plus?.until);
     return h(
       'section.card.refer-card',
       h('div.card-head', icon('user-plus'), h('h2', 'Zaproś znajomego')),
       h('p', { style: { fontSize: '13.5px', fontWeight: '600', marginBottom: '6px' } }, forever ? '+20 młotków 🔨 za każdego znajomego, który pobierze launcher z Twojego linku i się w nim zaloguje.' : '+1 dzień Hammer+ za każdego znajomego, który pobierze launcher z Twojego linku i się w nim zaloguje.'),
       h('p.muted', { style: { fontSize: '12.5px', marginBottom: '12px' } }, forever ? 'Masz Hammer+ na zawsze, więc zamiast dni Hammer+ dostajesz młotki – wydasz je w Sklepie. Twój link znajdziesz na stronie launchera.' : 'Twój link znajdziesz na stronie launchera. Dni się sumują – 10 znajomych to 10 dni Hammer+ za darmo. Z Hammer+ na zawsze dostajesz zamiast dnia 20 młotków.'),
       h('button.btn', { type: 'button', onclick: () => HS.open(`${website}/launcher/polecaj`) }, icon('external'), 'Mój link polecający'),
-      confirmBox,
+      h('p.refer-auto', icon('check'), 'Liczy się samo – znajomy nic nie potwierdza.'),
     );
   }
 
@@ -322,8 +291,8 @@
     { icon: 'sparkles', title: 'Dodatki z zestawu', text: `Skrzydła, aureole, czapki i smugi – w zestawie Hammer+ po ${inSet('wings')} z każdego rodzaju. Widzą je gracze z Hammer Client na serwerach premium.`, go: ['skin', 'Dodatki'] },
     { icon: 'paw', title: 'Zwierzak u boku', text: 'Lisek chodzi za Tobą po ziemi, a Smoczek, Duszek i Pszczółka latają przy Twojej głowie. Widzą je gracze z Hammer Client na serwerach premium.', go: ['skin', 'Dodatki'] },
     { icon: 'smile', title: 'Emotki w grze', text: `Emotki z zestawu Hammer+ (${inSet('emotes')}) odpalasz w Hammer Client, a gracze z Hammer Client wokół Ciebie widzą je na żywo. Kolejne kupisz w Sklepie, a 3 proste emotki każdy ma za darmo.`, go: ['skin', 'Emotki'] },
-    { icon: 'cloud-sun', title: 'Niebo i skórki przedmiotów', text: `Niebo: ${inSet('skies')} z zestawu w Hammer Client (Świat → Niebo). Skórki przedmiotów: po ${inSet('sword')} dla miecza, kilofa i łuku.`, go: ['skin', 'Przedmioty'] },
-    ...(plusPercent() ? [{ icon: 'percent', title: 'Taniej w Sklepie', text: `Wszystko w Sklepie spoza zestawu – ruchome peleryny, emotki w duecie, kolejne nieba i skórki – kupujesz ${plusPercent()}% taniej. Do tego codziennie darmowe młotki.`, go: ['shop'] }] : []),
+    { icon: 'cloud-sun', title: 'Wszystkie nieba i skórki przedmiotów', text: `Wszystkie ${6 + (Object.keys(HS.shopUi?.SKIES ?? {}).length || 22)} nieb w Hammer Client (Świat → Niebo) – 6 ma każdy za darmo, resztę daje Hammer+. Skórki przedmiotów: po ${inSet('sword')} dla miecza, kilofa i łuku.`, go: ['skin', 'Przedmioty'] },
+    ...(plusPercent() ? [{ icon: 'percent', title: 'Taniej w Sklepie', text: `Wszystko w Sklepie spoza zestawu – ruchome peleryny, emotki w duecie i kolejne skórki – kupujesz ${plusPercent()}% taniej. Do tego codziennie darmowe młotki.`, go: ['shop'] }] : []),
     { icon: 'discord', title: 'Ranga na Discordzie', text: 'Ranga 💎 Hammer+ na naszym serwerze Discord – dopóki masz Hammer+.', go: null },
     { icon: 'star', title: 'Znaczek Hammer+ w grze', text: 'Na liście graczy (Tab) przed Twoim nickiem widać młotek z plusem zamiast zwykłego młotka. Widzą go gracze z Hammer Client na serwerach premium.', go: null },
     { icon: 'cloud', title: 'Chmura', text: 'Wygląd launchera i postaci, listy serwerów i układ HUD na każdym Twoim komputerze.', go: null },
@@ -466,6 +435,6 @@
     return undefined;
   }
 
-  HS.plusUi = { until, lockChip, locked, row, goTo, backgroundRows, autoBackupRow, cloudBox, cloudResult, cloudConflict };
+  HS.plusUi = { until, lockChip, locked, row, goTo, backgroundRows, autoBackupRow, cloudBox, cloudResult, cloudConflict, referralCard };
   HS.views.plus = { title: 'Hammer+', icon: 'crown', render };
 })();

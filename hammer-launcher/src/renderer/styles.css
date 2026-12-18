@@ -669,10 +669,8 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .plus-acts{display:flex;flex-direction:column;gap:8px;flex:none}
 .plus-acts .btn{min-width:176px}
 .plus-cols{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:14px;align-items:start}
-.refer-confirm{display:grid;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.refer-confirm[hidden]{display:none}
-.refer-confirm small{color:var(--muted);font-size:12.5px;line-height:1.45}
-.refer-confirm .row{margin-top:4px;gap:8px;flex-wrap:wrap}
+.refer-auto{display:flex;align-items:center;gap:7px;margin-top:12px;color:var(--muted);font-size:12.5px;line-height:1.4}
+.refer-auto svg{flex:none;width:15px;height:15px;color:var(--ok)}
 .perk{align-items:center}
 /* in the narrow cards of this page a setting's control sits under its text, not beside it */
 .plus-page .set-row{flex-direction:column;align-items:flex-start;gap:10px}
@@ -1891,12 +1889,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-pack-price{font-size:17px;font-weight:800;margin:6px 0 10px}
 .shop-pack .btn{width:100%}
 .shop-pack-price s{font-size:13px;font-weight:600;color:var(--dim);text-decoration-thickness:1.5px}
-.shop-pack.cut .shop-pack-price b{color:var(--ok)}
-.shop-pack.cut{border-color:rgba(94,224,141,.45)}
-.shop-pack-code{margin:-6px 0 10px;font-size:11px;color:var(--ok);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.shop-pack-code b{letter-spacing:.04em}
-.shop-pack-off{margin-right:6px;padding:1px 6px;border-radius:8px;font-weight:800;letter-spacing:0!important;background:rgba(94,224,141,.12);border:1px solid rgba(94,224,141,.35)}
-.shop-pack-code.none{color:var(--dim)}
 .shop-code{display:flex;align-items:flex-start;gap:12px;margin-top:14px;padding:12px 14px;border-radius:var(--r);border:1px dashed var(--line2);background:var(--bg2)}
 .shop-code.on{align-items:center;border-style:solid;border-color:rgba(94,224,141,.45);background:radial-gradient(120% 140% at 0 0,rgba(94,224,141,.1),transparent 60%),var(--bg2)}
 .shop-code-ico{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:var(--gold2);background:rgba(var(--gold-glow),.12);border:1px solid rgba(var(--gold-glow),.3)}
@@ -1975,7 +1967,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .offer-price small{font-size:11px;color:rgba(255,236,214,.7);margin-top:2px}
 .offer-price.big .offer-amount{font-size:30px;letter-spacing:-.5px;text-shadow:0 2px 18px rgba(0,0,0,.6)}
 .offer-price.big .offer-amount b{color:var(--gold2);text-shadow:0 0 22px rgba(var(--gold-glow),.55),0 2px 14px rgba(0,0,0,.7)}
-.sm-offer.cut .offer-amount b,.sb-slide .offer-amount s+b{color:var(--ok);-webkit-text-fill-color:var(--ok)}
+.sb-slide .offer-amount s+b{color:var(--ok);-webkit-text-fill-color:var(--ok)}
 .btn.sb-cta{position:relative;overflow:hidden;height:44px;padding:0 20px;font-size:14px;border-radius:13px;white-space:nowrap}
 .btn.gold.sb-cta{box-shadow:0 10px 28px rgba(var(--gold-glow),.4),0 0 0 1px rgba(255,240,200,.25),inset 0 1px rgba(255,255,255,.6)}
 .btn.gold.sb-cta:after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:sb-sheen 4.8s ease-in-out infinite}
@@ -1999,7 +1991,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (max-height:720px) and (min-width:861px){.shop-banner{height:204px}.sb-body{padding-top:16px;padding-bottom:26px}.offer-icon.lg{width:76px;height:76px;border-radius:20px;font-size:38px}}
 @media (max-width:860px){.shop-banner{height:auto;min-height:250px}.sb-slide{position:absolute}.sb-slide.on{position:relative}.sb-body{grid-template-columns:auto minmax(0,1fr);padding:18px 18px 32px}.sb-buy{grid-column:1 / -1;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;text-align:left}.sb-rays{display:none}}
 
-/* ── Sklep → „Hammer+ i młotki”: the gold tab, Hammer+, the offers, the subscriptions, „Masz kod?” ── */
+/* ── Sklep → „Hammer+ i młotki”: the gold tab, Hammer+, the offers, the subscriptions, „Zaproś znajomego” ── */
 .shop-tab.money{position:relative;color:var(--gold2);border-color:rgba(var(--gold-glow),.6);background:radial-gradient(120% 160% at 0 0,rgba(var(--gold-glow),.22),transparent 64%),var(--panel);box-shadow:0 0 16px rgba(var(--gold-glow),.18),inset 0 1px rgba(255,240,214,.08)}
 .shop-tab.money:hover{border-color:rgba(var(--gold-glow),.9);color:#fff3d0;box-shadow:0 0 22px rgba(var(--gold-glow),.3)}
 .shop-tab.money.on{color:var(--gold-ink);background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3));box-shadow:0 6px 22px rgba(var(--gold-glow),.4),inset 0 1px rgba(255,255,255,.55)}
@@ -2021,7 +2013,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .sm-plan{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:20px 12px 14px;border-radius:var(--r);text-align:center;border:1px solid rgba(var(--gold-glow),.28);background:radial-gradient(110% 70% at 50% 0,rgba(var(--gold-glow),.14),transparent 70%),rgba(10,7,4,.45);transition:transform .15s,border-color .15s,box-shadow .15s}
 .sm-plan:hover{transform:translateY(-2px);border-color:rgba(var(--gold-glow),.75);box-shadow:0 14px 34px rgba(0,0,0,.35),0 0 24px rgba(var(--gold-glow),.2)}
 .sm-plan.forever{border-color:rgba(var(--gold-glow),.7);background:radial-gradient(120% 80% at 50% 0,rgba(var(--gold-glow),.28),transparent 72%),rgba(10,7,4,.45);box-shadow:0 0 30px rgba(var(--gold-glow),.16)}
-.sm-plan.cut{border-color:rgba(94,224,141,.5)}
 .sm-plan-crown{display:grid;place-items:center;width:42px;height:42px;margin-bottom:4px;border-radius:50%;color:var(--gold);background:radial-gradient(circle at 35% 30%,rgba(var(--gold-glow),.34),rgba(var(--gold-glow),.06) 72%);border:1px solid rgba(var(--gold-glow),.42);box-shadow:0 0 18px rgba(var(--gold-glow),.25)}
 .sm-plan.forever .sm-plan-crown{color:var(--gold-ink);background:linear-gradient(160deg,var(--gold2),var(--gold) 55%,var(--gold3));border:0}
 .sm-plan-crown svg.i{width:18px;height:18px}
@@ -2030,7 +2021,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .sm-plan-days{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .sm-plan .shop-pack-price{margin:6px 0 10px}
 .sm-plan .btn,.sm-plan .chip{width:100%;justify-content:center}
-.sm-plan.cut .shop-pack-price b{color:var(--ok)}
 .sm-plus-note{display:flex;align-items:flex-start;gap:7px;margin-top:12px}
 .sm-plus-note>svg.i{margin-top:3px;flex:none}
 .sm-plus-note b{color:var(--gold2)}
@@ -2038,7 +2028,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .sm-offers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .sm-offer{--offer-a:#ff9a3c;--offer-b:#7c2d12;position:relative;display:flex;flex-direction:column;min-width:0;border-radius:var(--r);overflow:hidden;border:1px solid var(--line2);background:var(--bg2);transition:transform .15s,border-color .15s,box-shadow .15s}
 .sm-offer:hover{transform:translateY(-2px);border-color:rgba(var(--gold-glow),.6);box-shadow:0 14px 34px rgba(0,0,0,.35),0 0 24px rgba(var(--gold-glow),.14)}
-.sm-offer.cut{border-color:rgba(94,224,141,.45)}
 .sm-offer-art{position:relative;height:104px;display:flex;align-items:flex-end;padding:12px;background:radial-gradient(120% 140% at 100% 0,var(--offer-a),transparent 62%),linear-gradient(120deg,var(--offer-b),#0f0b08 80%)}
 .sm-offer-art .sb-shade{background:linear-gradient(0deg,rgba(10,7,4,.7),transparent 70%)}
 .sm-offer-art>.offer-icon,.sm-offer-art>.sb-badge,.sm-offer-art>.sm-offer-kind{position:relative;z-index:1}
@@ -2054,7 +2043,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .sm-offer-foot .offer-amount{font-size:18px}
 .sm-offer-foot .offer-price small{color:var(--dim)}
 .sm-offer-foot .btn{flex:none}
-.sm-offer .shop-pack-code{margin:0}
 .sm-subs-card{border-color:rgba(var(--glow),.3)}
 .sm-subs{display:flex;flex-direction:column;gap:8px}
 .sm-sub{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;column-gap:12px;row-gap:8px;padding:12px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line)}
@@ -2071,12 +2059,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .sm-sub small.dim{color:var(--dim)}
 .sm-sub-gives{color:var(--gold2)!important}
 .sm-sub .btn{grid-column:2;justify-self:start}
-.sm-code-card{padding:0;overflow:hidden}
-.sm-code-card .shop-code{margin:0;border:0;border-radius:0;background:radial-gradient(120% 140% at 0 0,rgba(var(--gold-glow),.1),transparent 60%);padding:16px}
-.sm-code-card .shop-code.on{background:radial-gradient(120% 140% at 0 0,rgba(94,224,141,.12),transparent 60%)}
-.sm-code-card .shop-code-form{grid-template-columns:minmax(0,1fr) auto}
-.sm-code-card .shop-code-form .input{text-transform:none}
-.shop-code-got{margin:8px 0 0;font-size:12.5px;color:var(--ok)}
 .sm-facts-card .shop-facts{margin-top:0}
 .shop-pay-crown{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;color:var(--gold-ink);background:linear-gradient(160deg,var(--gold2),var(--gold) 55%,var(--gold3));box-shadow:0 0 22px rgba(var(--gold-glow),.45)}
 .shop-pay-crown svg.i{width:22px;height:22px}
@@ -2090,12 +2072,21 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .sm-buy-what .grow>b{font-size:15px;overflow-wrap:anywhere}
 .sm-buy-what small{font-size:12px;color:var(--muted)}
 .sm-buy-what small b{color:var(--text)}
-.sm-buy-code b{color:var(--gold)}
 .sm-buy-price{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px;text-align:right}
 .sm-buy-price s{font-size:12px;color:var(--muted)}
 .sm-buy-price b{font:900 20px/1.1 var(--font);color:var(--gold);text-shadow:0 0 18px rgba(var(--gold-glow),.35)}
 .sm-buy-price small{font-size:11px;color:var(--muted)}
 .sm-buy-note{font-size:12.5px;line-height:1.5}
+/* „Kod twórcy albo promocyjny” in the window before Stripe – right above the consent box (the owner, 18 December) */
+.sm-buy-codebox{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;border:1px dashed rgba(var(--gold-glow),.32);background:radial-gradient(120% 160% at 0 0,rgba(var(--gold-glow),.08),transparent 62%),rgba(255,255,255,.02)}
+.sm-buy-codebox:has(.sm-buy-on){padding:0;border:0;background:none}
+.sm-buy-codehead{display:flex;align-items:center;gap:8px;font-size:13px}
+.sm-buy-codehead svg.i{width:15px;height:15px;color:var(--gold2)}
+.sm-buy-codehead .dim{margin-left:auto;font-size:11.5px;color:var(--dim)}
+.sm-buy-form.shop-code-form{grid-template-columns:minmax(0,1fr) auto;justify-content:stretch;margin:0}
+.sm-buy-codebox .shop-code-error{margin:0}
+.sm-buy-on.shop-code{margin:0;padding:10px 12px;border-radius:12px}
+.sm-buy-on .shop-code-ico{width:30px;height:30px;border-radius:9px}
 .sm-consent{position:relative;display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;padding:12px 14px;border-radius:12px;border:1px solid rgba(var(--gold-glow),.2);background:rgba(255,255,255,.02);cursor:pointer;transition:border-color .2s,background .2s}
 .sm-consent:hover{border-color:rgba(var(--gold-glow),.38)}
 .sm-consent-input{position:absolute;z-index:1;left:14px;top:12px;width:22px;height:22px;margin:0;opacity:0;cursor:pointer}
@@ -2111,7 +2102,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .sm-consent-terms svg.i{width:12px;height:12px}
 .modal-foot .sm-consent-pay[disabled]{opacity:.45;filter:saturate(.5);box-shadow:none;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){.sm-consent,.sm-consent-box,.sm-consent-box svg.i{transition:none}}
-@media (max-width:1150px){.shop-money{display:flex;flex-direction:column;align-items:stretch}.sm-main,.sm-side{display:contents}.sm-subs-card{order:1}.sm-code-card{order:2}.sm-plus-card{order:3}.sm-offers-card{order:4}.shop-money .shop-packs-card{order:5}.sm-facts-card{order:6}.shop-money .shop-hist-card{order:7}}
+@media (max-width:1150px){.shop-money{display:flex;flex-direction:column;align-items:stretch}.sm-main,.sm-side{display:contents}.sm-subs-card{order:1}.shop-money .refer-card{order:2}.sm-plus-card{order:3}.sm-offers-card{order:4}.shop-money .shop-packs-card{order:5}.sm-facts-card{order:6}.shop-money .shop-hist-card{order:7}}
 @media (prefers-reduced-motion:reduce){.sb-slide,.sb-slide.on{transition:none;transform:none}.sb-slide.on.pic .sb-bg,.sb-rays,.sm-plus-glow,.btn.gold.sb-cta:after,.sb-time i{animation:none}}
 
 

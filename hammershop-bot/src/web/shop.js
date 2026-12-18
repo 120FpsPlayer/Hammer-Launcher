@@ -15,10 +15,12 @@
  *   · the owner (grant – the panel's „Daj młotki”, Hammer AI).
  *   · a prize (prize – a Discord giveaway with młotki, src/features/ai/prizes.js): once per win, whatever asks twice;
  * and are spent on:
- *   · the shop's own catalogue: one cape, cosmetic, emote, trail, sky or item skin for good ('<kind>/<id>' – kept in
- *     the wallet's `owned`; an item skin's kind is its slot: 'sword/sword_fire'). An active Hammer+ gives only a
- *     starter set of them for free (src/web/plusset.js – the owner's switches „W Hammer+”) and makes every one of
- *     them cheaper (plusset.percent(), 50 % until the owner sets another number);
+ *   · the shop's own catalogue: one cape, cosmetic, emote, trail or item skin for good ('<kind>/<id>' – kept in the
+ *     wallet's `owned`; an item skin's kind is its slot: 'sword/sword_fire'). An active Hammer+ gives only a starter
+ *     set of them for free (src/web/plusset.js – the owner's switches „W Hammer+”) and makes every one of them
+ *     cheaper (plusset.percent(), 50 % until the owner sets another number). Skies are no longer sold (the owner, 18
+ *     December: „niebo to jest część klienta, a nie kosmetyków”): Hammer+ gives every one of them (plusset.ALWAYS) –
+ *     they stay in BUILT_IN only so a sky bought or won before still counts as the account's (not on sale: FOR_SALE);
  *   · items on a code that have a price (src/web/codes.js – 'item/<id>'): capes from a picture, skins, limited „OG”
  *     pieces – what Hammer+ does not unlock. Buying one adds the account to the item's owners, with its piece number.
  *
@@ -62,7 +64,10 @@ const PROMO_LABEL = 16; // what the launcher keeps of a code's label (hammer-lau
 
 /** The moving capes cost more than the still ones (the launcher's capes.json says which move). */
 const MOVING_CAPES = ['flame', 'sparks', 'waves', 'aurora', 'galaxy'];
-/** The Hammer+ skies of Hammer Client (core/Skies.java – IDS after the first FREE) and their Polish names (pl_pl.json). */
+/**
+ * The Hammer+ skies of Hammer Client (core/Skies.java – IDS after the first FREE) and their Polish names (pl_pl.json).
+ * Not sold any more – Hammer+ gives them all; kept for the skies accounts bought or won before (still theirs).
+ */
 const SKIES = Object.freeze({
   sky_space: 'Kosmos', sky_blackhole: 'Czarna dziura', sky_eclipse: 'Zaćmienie', sky_retro: 'Retro', sky_nebula: 'Mgławica', sky_bloodmoon: 'Krwawy księżyc',
   sky_golden: 'Złota godzina', sky_dawn: 'Świt', sky_pastel: 'Pastele', sky_icy: 'Lodowe', sky_storm: 'Burza', sky_toxic: 'Toksyczne',
@@ -72,7 +77,6 @@ const SKIES = Object.freeze({
 /** What the catalogue sells, with the price a kind has until the owner sets another one. */
 const KINDS = Object.freeze({
   emote: { name: 'Emotka', price: 150 },
-  sky: { name: 'Niebo', price: 200 },
   trail: { name: 'Smuga', price: 300 },
   halo: { name: 'Aureola', price: 300 },
   hat: { name: 'Czapka', price: 350 },
@@ -90,19 +94,26 @@ const DEFAULT_PACKS = Object.freeze([
   Object.freeze({ id: 'p5000', hammers: 5000, price: 4000 }),
 ]);
 
-/** The shop's own catalogue: [{ key '<kind>/<id>', kind, id, name, priceKind }] – every Hammer+ look, sold one by one. */
+/**
+ * The shop's own catalogue: [{ key '<kind>/<id>', kind, id, name, priceKind, sale }] – every Hammer+ look, sold one by
+ * one. sale false: a thing that is no longer sold (the skies) – it only stays an account's own when it was bought or
+ * won before (BY_KEY); the shelves, the prices, the deal and every picker use FOR_SALE.
+ */
 const BUILT_IN = (() => {
   const out = [];
-  const add = (kind, id, name, priceKind = kind) => out.push(Object.freeze({ key: `${kind}/${id}`, kind, id, name, priceKind }));
+  const add = (kind, id, name, priceKind = kind, sale = true) => out.push(Object.freeze({ key: `${kind}/${id}`, kind, id, name, priceKind, sale }));
   for (const id of codes.UNLOCKS.cape) add('cape', id, codes.NAMES.cape[id], MOVING_CAPES.includes(id) ? 'capeMoving' : 'cape');
   for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail']) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id]);
   for (const id of codes.UNLOCK_EMOTES) add('emote', id, codes.NAMES.emote[id]);
-  for (const [id, name] of Object.entries(SKIES)) add('sky', id, name);
+  for (const [id, name] of Object.entries(SKIES)) add('sky', id, name, null, false);
   for (const slot of codes.ITEM_SKIN_SLOTS) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id], 'itemSkin');
   return Object.freeze(out);
 })();
 const BY_KEY = new Map(BUILT_IN.map((e) => [e.key, e]));
-const labelOf = (entry) => `${KINDS[entry.kind]?.name ?? codes.SLOT_NAMES[entry.kind]}: ${entry.name}`;
+/** What the Sklep sells (and the owner prices, puts in the deal, gives in offers, giveaways and gift codes). */
+const FOR_SALE = Object.freeze(BUILT_IN.filter((e) => e.sale));
+const SALE = new Map(FOR_SALE.map((e) => [e.key, e]));
+const labelOf = (entry) => `${KINDS[entry.kind]?.name ?? (entry.kind === 'sky' ? 'Niebo' : codes.SLOT_NAMES[entry.kind])}: ${entry.name}`;
 
 /**
  * A bought thing of the catalogue as an item (codes.js reads it like an item on a code). Its id is made from the key,
@@ -137,8 +148,8 @@ const dealPercent = () => whole(data().deal, 0, 90) ?? DEAL;
 const supportPercent = () => whole(data().supportPercent, 0, MAX_SUPPORT_PERCENT) ?? SUPPORT_PERCENT;
 const supportDays = () => whole(data().supportDays, 1, MAX_SUPPORT_DAYS) ?? SUPPORT_DAYS;
 const kindPrice = (kind) => whole(data().kinds?.[kind], 1, codes.MAX_PRICE) ?? KINDS[kind].price;
-/** A thing's price without the deal – 0: the owner took it off the shelf. */
-const basePrice = (entry) => whole(data().items?.[entry.key], 0, codes.MAX_PRICE) ?? kindPrice(entry.priceKind);
+/** A thing's price without the deal – 0: the owner took it off the shelf (or it is no longer sold at all). */
+const basePrice = (entry) => (entry.sale ? whole(data().items?.[entry.key], 0, codes.MAX_PRICE) ?? kindPrice(entry.priceKind) : 0);
 const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - percent)) / 100 / 5) * 5);
 
 /**
@@ -147,7 +158,7 @@ const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - pe
  */
 function pickedDeal(day) {
   const d = data();
-  const entry = typeof d.dealKey === 'string' ? BY_KEY.get(d.dealKey) : null;
+  const entry = typeof d.dealKey === 'string' ? SALE.get(d.dealKey) : null;
   if (!entry || (d.dealDay && d.dealDay !== day) || !(basePrice(entry) > 0)) return null;
   return entry;
 }
@@ -157,7 +168,7 @@ function pickedDeal(day) {
  */
 function dealOf(now = Date.now()) {
   const percent = dealPercent();
-  const list = percent ? BUILT_IN.filter((e) => basePrice(e) > 0) : [];
+  const list = percent ? FOR_SALE.filter((e) => basePrice(e) > 0) : [];
   if (!list.length) return null;
   const day = dayOf(now);
   const picked = pickedDeal(day);
@@ -273,7 +284,7 @@ function catalogue(account, { plus = false, now = Date.now() } = {}) {
       ...(why && { locked: why }),
     });
   }
-  for (const e of BUILT_IN) {
+  for (const e of FOR_SALE) {
     const base = basePrice(e);
     const owned = keys.has(e.key);
     if (!base && !owned) continue;
@@ -366,7 +377,7 @@ const creatorName = (p) => line(p.creator?.name || p.creator?.nick || p.code, 40
 function supportRefusal(p, mc, now) {
   if (!p.active) return 'Ten kod twórcy już nie działa.';
   if (p.expiresAt && now > p.expiresAt) return 'Ten kod twórcy wygasł.';
-  if (p.kind !== 'creator' || !p.creator) return 'To kod promocyjny, nie kod twórcy – wpisz go w zakładce „Hammer+ i młotki” → „Masz kod?”.';
+  if (p.kind !== 'creator' || !p.creator) return 'To kod promocyjny, nie kod twórcy – wpisz go przy zakupie w zakładce „Hammer+ i młotki” (pole „Kod twórcy albo promocyjny” w okienku zakupu).';
   if (!p.creator.mc) return 'Ten twórca nie ma jeszcze podpiętego konta Minecraft, więc nie ma dokąd wysłać młotków – daj nam znać ticketem na Discordzie.';
   if (p.creator.mc === mc) return 'To Twój kod twórcy – jest dla Twoich widzów, sam nie możesz się wspierać.';
   return null;
@@ -480,7 +491,7 @@ function packOrder(packId, account, { promoCode = '', currency = 'pln', now = Da
 }
 
 /**
- * „Masz kod?” in the launcher's „Hammer+ i młotki”: what each pack costs with this code for this account →
+ * The code field of the launcher's pay window („Hammer+ i młotki”; „Masz kod?” in 2.0.1): what each pack costs with this code for this account →
  * { code, label, creator, packs: [{ id, price, discount, total, text, percent?, note? }] }. A code that works on none
  * of the packs is refused with the reason (a Polish sentence). Each pack is counted with its own percent (percent –
  * left out on the fixed amount of an old code); label speaks for the whole code: „−10%” when every pack listed gets
@@ -649,7 +660,7 @@ function setSettings(body = {}, now = Date.now()) {
     if (value === '' || value === null || !Number.isInteger(n) || n < min || n > max) throw problem(400, `${what}: liczba od ${min} do ${max}.`);
     return n;
   };
-  const next = { daily: d.daily, deal: d.deal, dealKey: d.dealKey, dealDay: d.dealDay, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) }, plusPercent: d.plusPercent, supportPercent: d.supportPercent, supportDays: d.supportDays, plusSet: plusset.nextOverrides(body.plus, (key) => BY_KEY.has(key)) };
+  const next = { daily: d.daily, deal: d.deal, dealKey: d.dealKey, dealDay: d.dealDay, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) }, plusPercent: d.plusPercent, supportPercent: d.supportPercent, supportDays: d.supportDays, plusSet: plusset.nextOverrides(body.plus, (key) => SALE.has(key)) };
   if (body.daily !== undefined) next.daily = number(body.daily, 0, 1000, 'Młotki dziennie z Hammer+');
   if (body.deal !== undefined) next.deal = number(body.deal, 0, 90, 'Okazja dnia (procent zniżki)');
   if (body.plusPercent !== undefined) next.plusPercent = number(body.plusPercent, 0, plusset.MAX_PERCENT, 'Zniżka z Hammer+ (procent)');
@@ -660,21 +671,21 @@ function setSettings(body = {}, now = Date.now()) {
     next.kinds[kind] = number(value, 1, codes.MAX_PRICE, `Cena (${KINDS[kind].name})`);
   }
   for (const [key, value] of Object.entries(Object(body.items))) {
-    if (!BY_KEY.has(key)) throw problem(400, `Nie ma takiej rzeczy w sklepie: ${line(key, 40)}.`);
+    if (!SALE.has(key)) throw problem(400, `Nie ma takiej rzeczy w sklepie: ${line(key, 40)}.`);
     if (value === null || value === '') delete next.items[key];
     else next.items[key] = number(value, 0, codes.MAX_PRICE, `Cena (${labelOf(BY_KEY.get(key))})`);
   }
   if (body.dealPick !== undefined) {
     const pick = Object(body.dealPick);
     const key = body.dealPick === null || pick.key === null || pick.key === undefined || pick.key === '' ? null : String(pick.key);
-    if (key && !BY_KEY.has(key)) throw problem(400, `Nie ma takiej rzeczy w sklepie: ${line(key, 40)}.`);
+    if (key && !SALE.has(key)) throw problem(400, `Nie ma takiej rzeczy w sklepie: ${line(key, 40)}.`);
     next.dealKey = key;
     next.dealDay = key && pick.today === true ? dayOf(now) : null;
   }
   // a thing picked now must be on sale with the prices as they are about to be saved (one taken off the shelf later
   // simply gives the day back to a random thing – dealOf)
   if (body.dealPick !== undefined && next.dealKey) {
-    const entry = BY_KEY.get(next.dealKey);
+    const entry = SALE.get(next.dealKey);
     const price = whole(next.items[entry.key], 0, codes.MAX_PRICE) ?? whole(next.kinds[entry.priceKind], 1, codes.MAX_PRICE) ?? KINDS[entry.priceKind].price;
     if (!price) throw problem(400, `Okazja dnia: „${labelOf(entry)}” nie jest w sprzedaży (cena 0) – wybierz inną rzecz albo „Losowa”.`);
   }
@@ -694,12 +705,12 @@ function settingsJson(now = Date.now()) {
     supportPercent: supportPercent(), supportDays: supportDays(), supportStandard: { percent: SUPPORT_PERCENT, days: SUPPORT_DAYS },
     today: deal ? { key: deal.key, name: labelOf(BY_KEY.get(deal.key)), was: deal.was, price: deal.price, picked: deal.picked } : null,
     // the owner's pick: { key, name, today (only for today) , holds (it is today's deal) } | null (random)
-    dealPick: typeof data().dealKey === 'string' && BY_KEY.has(data().dealKey)
-      ? { key: data().dealKey, name: labelOf(BY_KEY.get(data().dealKey)), today: Boolean(data().dealDay), holds: Boolean(deal?.picked) }
+    dealPick: typeof data().dealKey === 'string' && SALE.has(data().dealKey)
+      ? { key: data().dealKey, name: labelOf(SALE.get(data().dealKey)), today: Boolean(data().dealDay), holds: Boolean(deal?.picked) }
       : null,
-    kinds: Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, price: kindPrice(id), standard: k.price, things: BUILT_IN.filter((e) => e.priceKind === id).length })),
+    kinds: Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, price: kindPrice(id), standard: k.price, things: FOR_SALE.filter((e) => e.priceKind === id).length })),
     // plus: free with Hammer+ now, plusDefault: in the set as the code has it
-    things: BUILT_IN.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key) })),
+    things: FOR_SALE.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key) })),
   };
 }
 
@@ -746,7 +757,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
-  HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, FOR_SALE, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, walletRows, moveRows, virtualId, labelOf,

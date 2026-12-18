@@ -335,7 +335,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   // (a world opened or closed is told to friends at once, not with the next minute's heartbeat)
   const lan = createLan({ games, modrinth, content, emit: (channel, payload) => (emit(channel, payload), channel === 'lan:state' && social.friends.beat()), instanceOf: (id) => instances.get(id), player: () => selectedAccount()?.name ?? null, website: config.website, now });
   // „Zaproś znajomego”: a Microsoft sign-in on this launcher is told to the website (referral.js).
-  const referralSync = createReferral({ file: path.join(root, 'welcome.json'), accounts, shop, website: config.website, now, downloadKey });
+  // (with the Discord app's account beside it – a referred friend counts by themselves, nothing to confirm)
+  const referralSync = createReferral({ file: path.join(root, 'welcome.json'), accounts, shop, now, downloadKey, discordId: async () => (await presence?.whoami?.())?.id ?? null });
   const community = createCommunity({ config, fetchFn });
   // Znajomi, Ranking FPS, Zgłoś błąd, Galeria graczy – the website's community (social.js).
   const gameServers = new Map(); // instance id → the server a game was started into (friends see „gra na …”)
@@ -2323,19 +2324,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       contest: () => social.contest(),
     },
     /**
-     * „Zaproś znajomego”: signedIn(id) right after a Microsoft sign-in, retry() at start, and for the Hammer+ card
-     * status() / confirm() / check() of the selected account – see referral.js. Nothing here throws or blocks.
+     * „Zaproś znajomego”: signedIn(id) right after a Microsoft sign-in, retry() at start, watch() every few minutes
+     * (only asks when the Discord app names a new account) – see referral.js. Nothing to confirm; nothing here throws.
      */
     referral: {
       signedIn: (id) => referralSync.signedIn(id),
       retry: () => referralSync.retry(allAccounts().map((a) => a.id)),
-      status: () => (selectedAccount() ? referralSync.status(selectedAccount().id) : { confirm: false }),
-      confirm: () => (selectedAccount() ? referralSync.confirm(selectedAccount().id) : null),
-      check: async () => {
-        const account = selectedAccount();
-        if (account) await referralSync.check(account.id);
-        return account ? referralSync.status(account.id) : { confirm: false };
-      },
+      watch: () => referralSync.watch(allAccounts().map((a) => a.id)),
     },
     paths,
     settings,
@@ -2719,7 +2714,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
      * { bought, shop }; claim() → { claimed, shop } (the daily młotki of Hammer+); promo(code) → what a creator / promo
      * code does to the packs; checkout(pack | { pack | plan | offer }, code?, consent) opens the payment page (consent:
      * the ticked box „Chcę dostać zakup od razu…” – required);
-     * subscription(id, 'cancel' | 'resume'); code(text) – „Masz kod?” of „Hammer+ i młotki” → { promo } | { redeemed };
+     * subscription(id, 'cancel' | 'resume'); promo(code, { all: true }) – the code field of the pay window (plans,
+     * offers and packs); code(text) – „Masz kod?” of 2.0.1 → { promo } | { redeemed };
      * support(code) → { support, shop } – „Wspieraj twórcę” (prices stay, the creator gets a part); stopSupport() → { shop }.
      */
     hammers: {
@@ -2727,7 +2723,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       refresh: (opts) => hammers.refresh({ check: opts?.check === true }),
       buy: (key) => hammers.buy(key),
       claim: () => hammers.claim(),
-      promo: (code) => hammers.promo(code),
+      promo: (code, opts) => hammers.promo(code, { all: opts?.all === true }),
       checkout: (what, code, consent) => hammers.checkout(what, code, consent),
       subscription: (id, action) => hammers.subscription(id, action),
       code: (code) => hammers.code(code),

@@ -18,16 +18,20 @@
  * later); the friend's Discord account is at least 30 days old (read from its ID); one referrer per friend, for good.
  *
  * When it counts: the friend downloads the installer while signed in (downloading always needs the Discord sign-in)
- * and then signs in in Hammer Launcher. The launcher has no Discord account, so the two are joined like this – on its
- * own, without anybody confirming anything:
+ * and then signs in in Hammer Launcher. The two are joined like this – on their own, without anybody confirming
+ * anything (the owner, 18 December: „bez potwierdzania, automatycznie wszystko”):
  *   1. the friend's installer carries a download key in its file name (Hammer-Launcher-Setup-1.0.1-hl<key>.exe,
- *      fileName); the launcher finds that file and sends the key with its first Minecraft sign-in (checked at Mojang,
- *      never stored) – the key names the friend: it counts, from any network (welcome);
- *   2. without a key (an older launcher, the installer renamed or deleted) the download is matched by a salted hash of
- *      the address it came from, kept 7 days (onDownload): the same address → it counts;
- *   3. only when both fail does the launcher get a signed ticket. Its „Zaproś znajomego” card then offers „Potwierdź”,
- *      which opens /polecaj?potwierdz=<ticket> in the browser, where the friend is signed in with Discord: one click
- *      and it counts (confirm).
+ *      fileName); the launcher finds that file and sends the key with its Minecraft sign-in (checked at Mojang, never
+ *      stored) – the key names the friend: it counts, from any network (welcome);
+ *   2. the Discord account of the Discord app running beside the launcher (X-Discord-User, read by the launcher from
+ *      the app itself): when that account is a referred friend who downloaded the launcher and has not counted yet,
+ *      it counts. Not proof on its own – but it still needs a real Minecraft account that never counted and a friend
+ *      who downloaded, exactly like the address match below;
+ *   3. without either (an older launcher, the installer renamed, no Discord app) the download is matched by a salted
+ *      hash of the address it came from, kept 7 days (onDownload): the same address → it counts;
+ *   4. only when all fail does the launcher get a signed ticket. A launcher from 2.0.2 on simply asks again later (at
+ *      its next start, or when the Discord app comes up); an older one offers „Potwierdź”, which opens
+ *      /polecaj?potwierdz=<ticket> – that page confirms by itself once the friend is signed in with Discord (confirm).
  * Each friend counts once and each Minecraft account counts once, for good – a reward always needs a real, bought
  * Minecraft account.
  */
@@ -136,20 +140,28 @@ function readTicket(ticket, now = Date.now()) {
 
 /**
  * The launcher signed in with a Minecraft account (account: { mc, name }, checked at Mojang) from ip, with the download
- * key it found in its installer's file name (or null).
+ * key it found in its installer's file name (or null) and the Discord account of the Discord app beside it (or null).
  * → { counted: true, referrer, friend } when it counted now – the caller rewards the referrer;
  *   { counted: true } when that Minecraft account counted before (nothing more to do);
- *   { counted: false, ticket } otherwise – the launcher keeps the ticket for its „Potwierdź”.
+ *   { counted: false, ticket } otherwise – a newer launcher asks again later, an older one keeps it for „Potwierdź”.
  */
-function welcome(account, ip, now = Date.now(), downloadKey = null) {
+function welcome(account, ip, now = Date.now(), downloadKey = null, discordId = null) {
   if (store.launcherCounted(account.mc)) return { counted: true };
-  // the key from the installer's name first (any network), then the address of the download
-  for (const friend of [store.friendOfDownloadKey(keyOf(downloadKey)), store.pendingDownloadAt(addressKey(ip), now)]) {
+  // the key from the installer's name first (any network), then the Discord app's account, then the download's address
+  for (const friend of [store.friendOfDownloadKey(keyOf(downloadKey)), discordFriend(discordId), store.pendingDownloadAt(addressKey(ip), now)]) {
     if (!friend) continue;
     const result = store.countLauncher(friend, account.mc, now);
     if (result.referrer) return { counted: true, referrer: result.referrer, friend };
   }
   return { counted: false, ticket: makeTicket(account, now) };
+}
+
+/** A Discord account (the launcher's Discord app) that is a referred friend who downloaded and has not counted yet → its ID, else null. */
+function discordFriend(discordId) {
+  const id = String(discordId ?? '');
+  if (!/^\d{15,22}$/.test(id)) return null;
+  const friend = store.referralOf(id);
+  return friend?.by && !friend.launcherAt && store.hasDownloaded(id) ? id : null;
 }
 
 const CONFIRM_ERRORS = {
@@ -229,4 +241,4 @@ async function claim(req, res, user, h) {
   return h.send(res, 200, { ...granted, stats: store.referralStats(user.id) });
 }
 
-module.exports = { COOKIE, REWARD_DAYS, REWARD_HAMMERS, MIN_ACCOUNT_DAYS, WINDOW_DAYS, accountCreatedAt, onFirstSignIn, network, onDownload, fileName, keyOf, welcome, makeTicket, readTicket, confirm, visit, pageJson, claim, rewardCode };
+module.exports = { COOKIE, REWARD_DAYS, REWARD_HAMMERS, MIN_ACCOUNT_DAYS, WINDOW_DAYS, accountCreatedAt, onFirstSignIn, network, onDownload, fileName, keyOf, discordFriend, welcome, makeTicket, readTicket, confirm, visit, pageJson, claim, rewardCode };

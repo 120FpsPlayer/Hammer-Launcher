@@ -296,6 +296,14 @@ test('hammers: a creator / promo code on the packs – what it does, and the pac
   const asked = site.calls.length;
   for (const bad of ['', 'abc', 'kod z odstępem', 'x'.repeat(25), 'KOD<script>', null, 12345]) await assert.rejects(() => hammers.promo(bad), /Wpisz kod – od 4 do 24 znaków/);
   assert.equal(site.calls.length, asked);
+  // the window before paying asks with all: true – the plans and the offers come along; a code the website does not
+  // know (404) points to „Mam kod” for item and gift codes
+  const all = await hammers.promo('stream10', { all: true });
+  assert.deepEqual(site.calls.at(-1).json, { code: 'STREAM10', all: true });
+  assert.ok(all.plans?.length && all.offers?.length && all.packs.length, 'plans, offers and packs');
+  await assert.rejects(() => hammers.promo('ZIMA2026', { all: true }), /Nie ma takiego kodu twórcy ani promocyjnego.*Skórka → „Mam kod”/);
+  await assert.rejects(() => hammers.promo('ZIMA2026', { all: 'yes' }), /^Error: Nie ma takiego kodu – sprawdź pisownię\.$/);
+  assert.deepEqual(site.calls.at(-1).json, { code: 'ZIMA2026' }, 'only all: true asks for everything');
 
   // the pack with the code: it goes to the payment as `promo`; without one the field is not sent at all
   await hammers.checkout('p1000', 'stream10', true);

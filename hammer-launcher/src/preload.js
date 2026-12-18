@@ -174,11 +174,6 @@ const api = {
     unlink: () => call('social:unlink'),
     contest: () => call('social:contest'),
   },
-  referral: {
-    status: () => call('referral:status'),
-    confirm: () => call('referral:confirm'),
-    check: () => call('referral:check'),
-  },
   plus: {
     status: () => call('plus:status'),
     renew: () => call('plus:renew'),
@@ -207,7 +202,7 @@ const api = {
     refresh: (opts) => call('hammers:refresh', opts),
     buy: (key) => call('hammers:buy', key),
     claim: () => call('hammers:claim'),
-    promo: (code) => call('hammers:promo', code),
+    promo: (code, all) => call('hammers:promo', code, all === true),
     checkout: (what, code, consent) => call('hammers:checkout', what, code, consent),
     subscription: (id, action) => call('hammers:subscription', id, action),
     code: (code) => call('hammers:code', code),

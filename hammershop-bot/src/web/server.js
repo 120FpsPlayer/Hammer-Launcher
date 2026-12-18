@@ -705,7 +705,7 @@ const shopPay = {
   currency: () => hooks.currency(),
   // { pack } a pack of młotki · { plan } Hammer+ · { offer } an offer (one payment or a monthly subscription)
   checkout: (who, body) => (body?.plan || body?.offer ? offerPay.checkout(who, body) : checkoutHammers(who, body)),
-  // `all`: the launcher's one „Masz kod?” field (packs, plans and offers; not a promo code → 404 { redeem: true });
+  // `all`: the code field of the launcher's pay window („Masz kod?” in 2.0.1) (packs, plans and offers; not a promo code → 404 { redeem: true });
   // without it the packs only, as older launchers ask
   promo: (who, code, body = {}) => (body.all ? offerPay.promo(who, code) : shop.promoFor(code, who, { currency: hooks.currency() })),
   check: (mc) => recheckHammers(mc),
@@ -868,8 +868,8 @@ function rewardReferrer(referrer, friend, account) {
 }
 
 /** POST /api/launcher/welcome (src/web/launcher.js): a Minecraft sign-in in the launcher → { counted, ticket? } (src/web/referrals.js). */
-function launcherWelcome(account, ip, download = null) {
-  const result = referrals.welcome(account, ip, Date.now(), download);
+function launcherWelcome(account, ip, download = null, discord = null) {
+  const result = referrals.welcome(account, ip, Date.now(), download, discord);
   if (result.referrer) rewardReferrer(result.referrer, result.friend, account);
   return result.counted ? { counted: true } : { counted: false, ticket: result.ticket };
 }

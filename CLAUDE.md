@@ -11,7 +11,7 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.2 – nothing new in it yet**; **2.0.1 is
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.2** with **Hammer Client 3.0.2** – see „On the branch for 2.0.2” below; **2.0.1 is
   published** – 18 December, 15:11 UTC, the 03e7bb0 build with **Hammer Client 3.0.1**: the owner's big update of 14
   December, described in „The 2.0.1 update” below – the owner, 16 December: „launcher ma mieć wersję 2.0.1, a client
   3.0.1” (it was numbered 1.0.10, with Hammer Client 2.9.0, until then); installer SHA-256
@@ -168,8 +168,9 @@ AI panel („Jarvis”) begins with nothing else.
   więcej modułów”). The parts:
   - **Sklep and młotki 🔨.** A wallet per Minecraft account lives on the bot (`hammershop-bot/src/web/shop.js`,
     `test/shop.test.js`; the launcher keeps no balance of its own). The catalogue: every Hammer+ cape, cosmetic, emote,
-    trail and sky sold one by one and for good (79 things; default prices by kind – emote 150, sky 200, trail / halo
-    300, hat 350, cape 400, moving cape 600, wings 700, pet 800) plus items on a code that have a price („Tylko w
+    trail and sky sold one by one and for good (79 things in 2.0.1; default prices by kind – emote 150, sky 200, trail /
+    halo 300, hat 350, cape 400, moving cape 600, wings 700, pet 800; **skies are no longer sold** from the 18 December
+    change – see „On the branch for 2.0.2”) plus items on a code that have a price („Tylko w
     Sklepie” – what Hammer+ does not unlock: capes from a picture, skins, numbered „OG” pieces). 100 🔨 ≈ 1 zł, fitted
     to the Hammer+ price list (8 / 14 / 25 / 50 zł): everything bought singly costs several times a Hammer+ forever,
     so Hammer+ stays the best deal. Packs by card through Stripe: 1000 = 10 zł, 2500 = 22 zł, 5000 = 40 zł
@@ -230,12 +231,13 @@ AI panel („Jarvis”) begins with nothing else.
     wspiera teraz K”. Bot: `shop.js` `support` / `stopSupport` / `supportJson` / `supportReward` / `supportersOf`,
     `codes.supported`, `POST /api/launcher/shop/support { code } | { stop: true }`, the creator's DM card names it,
     Hammer AI's `sklep` → `wspieraj_tworce`, regulamin §7, the Discord Sklep card. The same creator code is two things:
-    in „Wspieraj twórcę” it gives the buyer **no discount** (only the creator's 10 %), in „Hammer+ i młotki” → „Masz
-    kod?” and on the website it gives the discount set in /admin (main percent + own percent per product) and the
-    creator's reward. With a support running, „Masz kod?” fills that code in by itself („Wpisany sam”); a creator code
-    typed in „Masz kod?” while the account supports nobody starts „Wspieraj twórcę” too (`shopplus.js` `backCreator`,
-    a toast „Wspierasz też …”; a running support of another creator is never swapped). Launcher: `hammers.support` / `stopSupport`
-    (`cleanSupport`), `views/shop.js` `supportDialog` / `supportButton`, `shopplus.js` `codeCard`. Ran only against
+    in „Wspieraj twórcę” it gives the buyer **no discount** (only the creator's 10 %), in the code field of the window
+    before paying (2.0.1: the „Masz kod?” card, gone on the branch for 2.0.2) and on the website it gives the discount
+    set in /admin (main percent + own percent per product) and the creator's reward. With a support running, that field
+    fills the code in by itself („Wpisany sam”); a creator code typed there while the account supports nobody starts
+    „Wspieraj twórcę” too (`shopplus.js` `backCreator`, a toast „Wspierasz też …”; a running support of another
+    creator is never swapped). Launcher: `hammers.support` / `stopSupport` (`cleanSupport`), `views/shop.js`
+    `supportDialog` / `supportButton`, `shopplus.js` `buyDialog`. Ran only against
     the bot's tests and the launcher's preview backend. Needs „Wdróż” together with 2.0.1.
   - **The młotek has its own icon** (the owner, 15 December: „chcę naszą emotkę młotka, a nie tą z Google”): the
     logo's very hammer (`hammer-client/tools/brand/mark.svg`, 133 faces) on a gold coin. Drawn by
@@ -256,7 +258,7 @@ AI panel („Jarvis”) begins with nothing else.
     grandfathered): an active Hammer+ gives for free only its set – the 4 still capes (gold, royal, frost, crimson) and
     the first 4 of every kind (wings angel/dragon/butterfly/phoenix, halo halo/halofrost/halofire/halorainbow, hat
     crown/tophat/santa/wizard, pet fox/babydragon/ghost/bee, trail sparkle/flame/hearts/snow, emotes
-    wave/dance/clap/cheer, skies sky_space/sky_blackhole/sky_eclipse/sky_retro, item skins *_hammer/_fire/_ice/_neon of
+    wave/dance/clap/cheer, item skins *_hammer/_fire/_ice/_neon of
     the sword, pickaxe and bow); moving capes, „Przytulas”, „Taniec we dwoje” and everything else are bought with
     młotki. With Hammer+ every catalogue thing costs less by the Hammer+ discount (default 50 %, 0–90 in /admin →
     „Sklep”, rounded like `discounted`, min. 5 🔨), stacked with „Okazja dnia”; the Sklep shows both („600 · 300 z
@@ -293,9 +295,10 @@ AI panel („Jarvis”) begins with nothing else.
     keyboard is on it (a mouse click does not hold it), stands still for reduced motion; with no featured offer a
     Hammer+ and młotki banner stands there. The
     tab **„Hammer+ i młotki”** has Hammer+ for this account (the plans), the offers, the packs, the account's
-    subscriptions („Anuluj subskrypcję” / „Wznów”) and **one „Masz kod?” field** (a promo / creator code lowers plans,
-    offers and packs it works on and goes along to Stripe; an `HP1.…` code switches Hammer+ on; anything else is
-    tried as a code for an item). **The Hammer+ button in the title bar is gone** – the balance pill stays. Every paid
+    subscriptions („Anuluj subskrypcję” / „Wznów”), in 2.0.1 **one „Masz kod?” field** (a promo / creator code lowers
+    plans, offers and packs it works on and goes along to Stripe; an `HP1.…` code switches Hammer+ on; anything else
+    is tried as a code for an item) – on the branch for 2.0.2 the code goes in the window before paying instead and
+    „Zaproś znajomego” stands where the card was (see „On the branch for 2.0.2”). **The Hammer+ button in the title bar is gone** – the balance pill stays. Every paid
     checkout asks for the **consent box** (see „No refunds”). In the Stripe dashboard the webhook needs the events
     `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
     `checkout.session.expired`, `invoice.paid` (or `invoice.payment_succeeded`), `invoice.payment_failed`,
@@ -535,6 +538,59 @@ AI panel („Jarvis”) begins with nothing else.
     pogoda”, and not with Iris).
   - **Dropped by the owner** (16 December: „usuń te poziomy zwierzaka z kartą, nie trzeba tego … bez poziomów”): pet
     levels and the „Twój miesiąc w Minecrafcie” card were never merged – pets stay as they are, do not build either.
+- **On the branch for 2.0.2** (launcher 2.0.2 + Hammer Client 3.0.2, not published; the bot side after „Wdróż”) – the
+  owner, 18 December, with a screenshot of Sklep → „Hammer+ i młotki”: „usuń ten mam kod … nad tym [the consent box]
+  daj kod promocyjny/twórcy … jak masz już kod twórcy to … automatycznie się wkleja … ten link do zapraszania ludzi
+  znikł … tam gdzie był ten mam kod, tam daj tą część … Niebo to jest część klienta, a nie kosmetyków … usuń nieba ze
+  sklepu”:
+  - **No „Masz kod?” card.** The window before Stripe (`views/shopplus.js` `buyDialog`, for a plan, an offer and a
+    pack) has the field **„Kod twórcy albo promocyjny”** right above the consent box: „Użyj kodu” asks the bot
+    (`hammers.promo(code, { all: true })` → `POST /shop/promo { code, all: true }`, `offerPay.promo`) and the price
+    shows crossed out → the new one with the product's own percent; a code that does not lower this very product says
+    „Kod X nie działa na ten zakup.”; an unknown one points to Skórka → „Mam kod” (item and gift codes; an `HP1.…`
+    code to the Hammer+ page). A running „Wspieraj twórcę” fills its creator's code in by itself („Wpisany sam”,
+    „Usuń kod” takes it out); a code typed but not used is tried at „Przejdź do płatności” and a wrong one stops
+    there. A creator code typed by hand starts „Wspieraj twórcę” when the account supports nobody (`backCreator`).
+    The cards show plain prices (no `.cut`, no „Kod tu nie działa”). `hammers.code` / `hammers:code` stay for the
+    2.0.1 API. Bot texts (regulamin §7, Hammer AI prompt and `kod_rabatowy`, the creator's DM, the support refusal,
+    /admin's promo form) say the code is typed in the window before paying.
+  - **„Zaproś znajomego” in the Sklep**: the referral card of the Hammer+ page (`plus.js` `referralCard`, exported in
+    `HS.plusUi`, `{ forever }` from the Sklep's account) stands in the side column of „Hammer+ i młotki” where „Masz
+    kod?” was. The reward is unchanged: +1 day of Hammer+ per friend, **20 młotków** with Hammer+ forever (the owner
+    wrote „10 młotków” on 18 December, but 20 is his own rule from 17 December – told him).
+  - **Skies are not sold any more** – part of the client, not cosmetics. Bot: `shop.js` builds skies with
+    `sale: false`; the catalogue, the deal, the price list, offers' things and giveaway prizes use `FOR_SALE` (no sky);
+    buying one → 404 „Tego nie ma już w sklepie”; `KINDS.sky` is gone. `plusset.js` `ALWAYS = ['sky']`: Hammer+
+    covers **every** sky, no sky key in `DEFAULT_KEYS` (40 keys), the „W Hammer+” switch refuses a sky. The 6 free
+    skies stay free; a sky bought before (or given by an old gift code / giveaway – `prizeThing` still grants it by
+    `BY_KEY`) stays the account's in `unlocked.skies`. Launcher: `src/main/plusset.js` `PLUS_SKIES` (all 22 Hammer+
+    skies, always in `plusSet.skies` – `cleanPlusSet`), no sky shelf in the Sklep (`views/shop.js` `ORDER`), the
+    Hammer+ page says „Wszystkie nieba”. Hammer Client 3.0.2: `SkyModule` `sky.inPlus = i -> true` (every sky with
+    Hammer+, whatever `plusSet` a launcher sends; 3.0.1 shows them all too once the bot sends all skies), lang
+    `module.sky.note` and `news.5`; `PlusSetTest`, `PreviewTest.plusSetLocksWhatIsBought`. Seen only in tests and the
+    launcher's preview – not on Windows, not in a live game.
+  - **Referrals count by themselves – no „Potwierdź”** (the owner, 18 December, with a screenshot of the box
+    „Pobrałeś launcher z linku znajomego? … Potwierdź”: „bez potwierdzania, automatycznie wszystko”). The launcher
+    sends with every ask the installer's download key and the **Discord account of the Discord app on that computer**
+    (`discordrpc.js` `whoami` → `shopapi.welcome(token, key, discordId)` → header `X-Discord-User`); the bot counts a
+    referred friend who downloaded and has not counted yet (`referrals.js` `discordFriend`, matched after the key and
+    before the download's address – no more proof than the address match: it still needs a real Minecraft account that
+    never counted). Nothing matched → `referral.js` asks again by itself for 7 days from the sign-in: at every start
+    (`retry`) and, every 5 minutes, only when the Discord app names an account it was not asked with yet (`watch` –
+    nothing is sent when nothing is new, so Mojang is not asked in a loop). The card has no confirm box any more, only
+    „Liczy się samo – znajomy nic nie potwierdza.” (`.refer-auto`); `referral:status/confirm/check` are gone. The
+    website's `/launcher/polecaj?potwierdz=` and `POST referrals/confirm` stay for 2.0.1 launchers (the page confirms
+    by itself once the friend is signed in). Hammer AI's prompt says it counts by itself. Needs „Wdróż” for the
+    Discord match; not run on Windows or with a real Discord app (tests with fakes only).
+- **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
+  wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
+  (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's
+  `powiadomienia_na_priv`). Every day at 12:00 Polish time the bot pings that role once on #🔥 oferty-dnia, under the
+  „Dziś w Sklepie” card, with the deal of the day in one line (`src/features/offersping.js`, modelled on
+  partnerpings: a look every minute, catch-up within 12:xx, the previous ping deleted first, `offersPing { messageId,
+  slot }`; **never @everyone** – no role or no channel → no ping). On a server built before, the role is made at the
+  next start and the #role card redrawn in place (`selfroles.ensurePingRoles`; #role buttons now wrap at 5 a row);
+  the offers card's footer says where to pick the role. `test/offersping.test.js`. Ran only against the fake Discord.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).

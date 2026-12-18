@@ -109,8 +109,9 @@
  *                         after a Microsoft sign-in, once per account: „Zaproś znajomego” (src/web/referrals.js welcome)
  *                         – a friend who downloaded the launcher from a referral link signed in in it now. Optional
  *                         header X-Hammer-Download = the installer's file name the launcher found (a referred friend's
- *                         copy is Hammer-Launcher-Setup-<v>-hl<key>.exe) – with it, it counts from any network. `ticket`
- *                         is for the friend's „Potwierdź” when neither the key nor the download's address matched.
+ *                         copy is Hammer-Launcher-Setup-<v>-hl<key>.exe) – with it, it counts from any network; optional
+ *                         X-Discord-User = the Discord account of the Discord app beside the launcher (2.0.2 on).
+ *                         `ticket`: nothing matched – a 2.0.2 launcher asks again later, an older one offers „Potwierdź”.
  *
  * And the community – session, friends, ranking, report, gallery: see src/web/community.js. Hammer Launcher's own site
  * also has (with the same X-Hammer-Session header):
@@ -160,7 +161,7 @@
  *   POST shop/promo       { code, all? } → { promo { code, label, creator, packs [{ id, price, discount, total, text,
  *                         percent? }] } } – what the packs cost with a promo / creator code (each pack with its own
  *                         percent; label: „−10%”, or „−5% do −15%” when they differ)   409: the code does not work here
- *                         all: true – the one „Masz kod?” field of „Hammer+ i młotki”: also plans [] and offers [] (the
+ *                         all: true – the code field of the launcher's pay window („Masz kod?” in 2.0.1): also plans [] and offers [] (the
  *                         same rows); 404 when it is no promo / creator code at all (the launcher then tries it as an
  *                         item / gift code)
  *   POST shop/checkout    { pack | plan | offer, requestId, promo?, consent: true } → { url, order } – Stripe's page for a pack of
@@ -1072,7 +1073,9 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const account = await minecraftProfile(minecraftToken);
     // the installer's file name (or just its download key) the launcher found – a friend's sign-in counts from any network
     const download = String(req.headers['x-hammer-download'] ?? '').trim().slice(0, 200);
-    return send(res, 200, await welcome(account, ip(req), download || null), { 'cache-control': 'no-store' });
+    // the Discord app running beside the launcher (2.0.2 on) – a referred friend counts without „Potwierdź”
+    const discord = String(req.headers['x-discord-user'] ?? '').trim();
+    return send(res, 200, await welcome(account, ip(req), download || null, /^\d{15,22}$/.test(discord) ? discord : null), { 'cache-control': 'no-store' });
   }
   if (route === 'cape' && minecraftToken && !req.headers.authorization) {
     if (limited(req, 'launcher-write', 30)) return fail(res, 429, SLOW_DOWN);

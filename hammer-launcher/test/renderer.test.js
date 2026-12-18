@@ -991,67 +991,76 @@ ui('Sklep: the featured offers turn in the banner at the top with dots, stop und
   });
 });
 
-ui('Sklep → „Hammer+ i młotki”: one „Masz kod?” field – a creator code lowers the plans, offers and packs it works on and goes along to Stripe, an item code is redeemed', async () => {
+ui('Sklep → „Hammer+ i młotki”: no „Masz kod?” card – the code goes in the window before paying, a creator code there lowers the price, goes along to Stripe and starts „Wspieraj twórcę”; „Zaproś znajomego” stands where the card was', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Sklep');
     await page.locator('.shop-tab[data-tab="hammers"]').click();
     await until(() => document.querySelectorAll('.sm-plan[data-plan]').length === 4 && document.querySelectorAll('.sm-offer[data-offer]').length === 4 && document.querySelectorAll('.shop-pack[data-pack]').length === 3);
-    assert.equal(await page.locator('.shop-code').count(), 1, 'one code field on the tab');
-    // a code that works on nothing in the Sklep says why, under the field
-    await page.locator('.shop-code-form .input').fill('zima10');
-    await page.locator('.shop-code-form .btn').click();
-    await until(() => document.querySelector('.shop-code-error:not([hidden])')?.textContent.includes('nie działa na nic'));
-    // a creator code: the lower prices with the code on what it works on
-    await page.locator('.shop-code-form .input').fill('stream10');
-    assert.equal(await page.locator('.shop-code-form .input').inputValue(), 'STREAM10');
-    await page.locator('.shop-code-form .btn').click();
-    await until(() => document.querySelector('.shop-code.on'));
-    assert.deepEqual(
-      await page.evaluate(() => ['.sm-plan.cut', '.sm-offer.cut', '.shop-pack.cut'].map((s) => document.querySelectorAll(s).length)),
-      [2, 1, 2],
-    );
-    // …and, since the account supports nobody yet, it starts „Wspieraj twórcę” in the Sklep by itself
-    await until(() => /Wspierasz też StreamerPL w Sklepie przez 14 dni – ceny kosmetyków się nie zmieniają/.test(document.getElementById('toasts')?.innerText ?? ''));
-    await until(() => document.querySelector('.support-btn.on')?.textContent.includes('StreamerPL'));
-    assert.deepEqual(await page.evaluate(() => window.__supportTyped), ['STREAM10']);
-    assert.match(await page.locator('.shop-code.on').innerText(), /StreamerPL/);
-    assert.match(await page.locator('.sm-plan[data-plan="p30"] .shop-pack-price').innerText(), /14,00 zł\s*12,60 zł/);
-    // a plan with the code: Stripe opens with it, Hammer+ comes by itself to this account
+    assert.equal(await page.locator('.shop-money .shop-code').count(), 0, 'no code card on the tab any more');
+    // „Zaproś znajomego” in the side column: +1 day of Hammer+ (this account has no Hammer+ forever)
+    await until(() => document.querySelector('.sm-side .refer-card'));
+    assert.match(await page.locator('.sm-side .refer-card').innerText(), /\+1 dzień Hammer\+ za każdego znajomego/);
+    assert.equal(await page.locator('.sm-side .refer-card .btn', { hasText: 'Mój link polecający' }).count(), 1);
+    // the window before Stripe: what, for whom, the code field right above the box – and the box above the pay button
     await page.locator('.sm-plan[data-plan="p30"] .btn.gold').click();
-    // the window before Stripe: what, for whom, the price with the code – and the box above the pay button
     await page.locator('.modal .sm-buy.k-plan').waitFor();
-    assert.match(await page.locator('.modal .sm-buy-price').innerText(), /12,60 zł/);
+    assert.equal(await page.evaluate(() => document.querySelector('.modal .sm-buy-codebox')?.nextElementSibling?.classList.contains('sm-consent')), true, 'the code field stands right above the consent box');
+    assert.match(await page.locator('.modal .sm-buy-price').innerText(), /14,00 zł/);
     assert.match(await page.locator('.modal .sm-consent-text').innerText(), /tracę prawo odstąpienia od umowy i nie ma zwrotów/);
+    // a code that works on nothing in the Sklep says why, under the field
+    await page.locator('.modal .shop-code-form .input').fill('zima10');
+    await page.locator('.modal .shop-code-form .btn').click();
+    await until(() => document.querySelector('.modal .shop-code-error:not([hidden])')?.textContent.includes('nie działa na nic'));
     // „Anuluj” leaves it there – nothing is asked
     await page.locator('.modal-foot .btn', { hasText: 'Anuluj' }).click();
     await until(() => !document.querySelector('.modal'));
     assert.equal(await page.evaluate(() => window.__paidFor ?? null), null);
+    // a creator code: the price with the code at once, the creator named
     await page.locator('.sm-plan[data-plan="p30"] .btn.gold').click();
+    await page.locator('.modal .sm-buy.k-plan').waitFor();
+    await page.locator('.modal .shop-code-form .input').fill('stream10');
+    assert.equal(await page.locator('.modal .shop-code-form .input').inputValue(), 'STREAM10');
+    await page.locator('.modal .shop-code-form .btn').click();
+    await until(() => document.querySelector('.modal .sm-buy-on'));
+    assert.match(await page.locator('.modal .sm-buy-price').innerText(), /14,00 zł\s*12,60 zł/);
+    assert.match(await page.locator('.modal .sm-buy-on').innerText(), /STREAM10[\s\S]*−10%[\s\S]*StreamerPL/);
+    // a plan with the code: Stripe opens with it, Hammer+ comes by itself to this account
     await consentAndPay(page);
     await page.locator('.modal .shop-pay.k-plan').waitFor();
     assert.deepEqual(await page.evaluate(() => [window.__paidFor, window.__paidWith, window.__paidConsent]), [{ plan: 'p30' }, 'STREAM10', true]);
+    // …and, since the account supports nobody yet, it starts „Wspieraj twórcę” in the Sklep by itself
+    await until(() => /Wspierasz też StreamerPL w Sklepie przez 14 dni – ceny kosmetyków się nie zmieniają/.test(document.getElementById('toasts')?.innerText ?? ''));
+    assert.deepEqual(await page.evaluate(() => window.__supportTyped), ['STREAM10']);
     await page.locator('.modal-foot .btn', { hasText: 'Sprawdź teraz' }).click();
     await page.waitForTimeout(400);
     await page.locator('.modal-foot .btn', { hasText: 'Sprawdź teraz' }).click();
     await until(() => !document.querySelector('.modal') && document.querySelector('.plus-badge'));
     assert.match(await page.locator('#toasts').innerText(), /Hammer\+ działa na Twoim koncie/);
-    // the typed code was for that purchase – but the account now supports StreamerPL, so the field fills the code in
-    // by itself („Wpisany sam”); „Usuń kod” takes it off, and the prices are back
-    await until(() => document.querySelector('.shop-code.on .shop-code-from'));
-    await page.locator('.shop-code.on .btn', { hasText: 'Usuń kod' }).click();
-    await until(() => !document.querySelector('.shop-code.on') && !document.querySelector('.sm-plan.cut'));
-    // a pack without a code
+    await until(() => document.querySelector('.support-btn.on')?.textContent.includes('StreamerPL'));
+    // the next window: the supported creator's code is in by itself („Wpisany sam”); „Usuń kod” takes it off
+    await page.locator('.shop-pack[data-pack="p2500"] .btn').click();
+    await until(() => document.querySelector('.modal .sm-buy-on .shop-code-from'));
+    assert.match(await page.locator('.modal .sm-buy-price').innerText(), /22,00 zł\s*18,70 zł/);
+    await page.locator('.modal .sm-buy-on .btn', { hasText: 'Usuń kod' }).click();
+    await until(() => !document.querySelector('.modal .sm-buy-on') && !document.querySelector('.modal .sm-buy-price s'));
+    await page.locator('.modal-foot .btn', { hasText: 'Anuluj' }).click();
+    await until(() => !document.querySelector('.modal'));
+    // a code typed but not „Użyj”-ed is tried at „Przejdź do płatności”; a wrong one stops there and nothing is paid
     await page.locator('.shop-pack[data-pack="p1000"] .btn').click();
-    await consentAndPay(page);
+    await until(() => document.querySelector('.modal .sm-buy-on'));
+    await page.locator('.modal .sm-buy-on .btn', { hasText: 'Usuń kod' }).click();
+    await page.locator('.modal .shop-code-form .input').fill('niema123');
+    await page.locator('.modal .sm-consent').click();
+    await page.locator('.modal .sm-consent-pay').click();
+    await until(() => document.querySelector('.modal .shop-code-error:not([hidden])')?.textContent.includes('Nie ma takiego kodu twórcy ani promocyjnego'));
+    assert.equal(await page.locator('.modal .shop-pay').count(), 0);
+    // a pack without a code
+    await page.locator('.modal .shop-code-form .input').fill('');
+    await page.locator('.modal .sm-consent-pay').click();
     await page.locator('.modal .shop-pay.k-pack').waitFor();
     assert.deepEqual(await page.evaluate(() => [window.__paidFor, window.__paidWith]), [{ pack: 'p1000' }, '']);
     await page.locator('.modal-foot .btn', { hasText: 'Zamknij' }).click();
     await until(() => !document.querySelector('.modal'));
-    // a code for an item goes to the codes of items – its own answer under the field
-    await page.locator('.shop-code-form .input').fill('test2026');
-    await page.locator('.shop-code-form .btn').click();
-    await until(() => document.querySelector('.shop-code-got:not([hidden])')?.textContent.includes('Smocza peleryna'));
-    assert.deepEqual(await page.evaluate(() => window.__codesTyped), ['ZIMA10', 'STREAM10', 'STREAM10', 'TEST2026']);
   });
 });
 

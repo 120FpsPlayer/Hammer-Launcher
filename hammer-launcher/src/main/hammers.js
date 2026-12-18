@@ -39,9 +39,10 @@
  *   plusUntil                                                             – Hammer+ of the account: ms | 0 (forever) | null
  *
  * checkout({ pack | plan | offer }, code) opens Stripe for any of them (a monthly offer starts a subscription);
- * subscription(id, 'cancel' | 'resume') ends it with the paid month or renews it again; code(text) is the one field
- * „Masz kod?” – a promo / creator code lowers the prices (→ { promo } with packs, plans and offers), anything else is
- * tried as a code for an item („Mam kod”, codeitems.js → { redeemed }). Hammer+ bought here reaches the launcher by
+ * subscription(id, 'cancel' | 'resume') ends it with the paid month or renews it again; promo(text, { all: true }) is
+ * the field „Kod twórcy albo promocyjny” of the window before paying (→ what the code takes off the packs, plans and
+ * offers); code(text) – „Masz kod?” of 2.0.1, kept for that API – also tries any other code as one for an item
+ * („Mam kod”, codeitems.js → { redeemed }). Hammer+ bought here reaches the launcher by
  * itself: a refresh that sees plusUntil change asks for the account's code at once (onPlus).
  *
  * „Wspieraj twórcę” (from 2.0.1 – the website's shop.js support): the state also carries supportPercent (the creator's
@@ -255,7 +256,7 @@ function cleanPromo(raw) {
       })
       .filter(Boolean);
   const packs = rows(raw.packs, PACK, 8);
-  // „Masz kod?” of „Hammer+ i młotki” asks with all: true – the answer then also names the plans and the offers
+  // the window before paying asks with all: true – the answer then also names the plans and the offers
   const plans = Array.isArray(raw.plans) ? rows(raw.plans, PLAN, 8) : null;
   const offers = Array.isArray(raw.offers) ? rows(raw.offers, OFFER, MAX_OFFERS) : null;
   if (!packs.length && !plans?.length && !offers?.length) return null;
@@ -282,6 +283,7 @@ function payTarget(what) {
   return null;
 }
 const NO_CONSENT = 'Zaznacz zgodę na natychmiastowe dostarczenie, żeby przejść do płatności.';
+const NOT_PROMO = 'Nie ma takiego kodu twórcy ani promocyjnego – sprawdź pisownię. Kod na przedmiot albo kod-prezent wpiszesz w Skórka → „Mam kod”.';
 const NO_SUCH = { pack: 'Nie ma już takiej paczki – odśwież Sklep.', plan: 'Nie ma już takiego planu Hammer+ – odśwież Sklep.', offer: 'Tej oferty nie ma już w Sklepie – odśwież Sklep.' };
 
 /**
@@ -431,12 +433,22 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     return { claimed: int(res?.claimed, 1e5) ?? 0, shop: await keep(a, res?.shop) };
   }
 
-  /** What a creator / promo code does to the packs → { code, label, creator, packs } – the website's refusal is thrown. */
-  async function promo(codeRaw) {
+  /**
+   * What a creator / promo code does to the packs → { code, label, creator, packs } – the website's refusal is thrown.
+   * all: the code field of the pay window („Hammer+ i młotki”) – the answer also names the plans and the offers, and a
+   * code that is no promo / creator code at all is said so (items and gift codes go to Skórka → „Mam kod”).
+   */
+  async function promo(codeRaw, { all = false } = {}) {
     who();
     const code = cleanCode(codeRaw);
     if (!code) throw new Error('Wpisz kod – od 4 do 24 znaków: litery, cyfry, „-” i „_”.');
-    const res = await call('POST', '/shop/promo', { code });
+    let res;
+    try {
+      res = await call('POST', '/shop/promo', { code, ...(all === true && { all: true }) });
+    } catch (err) {
+      if (all === true && err?.status === 404) throw new Error(NOT_PROMO);
+      throw err;
+    }
     const clean = cleanPromo(res?.promo);
     if (!clean) throw new Error('Sklep odpowiedział inaczej, niż powinien – spróbuj za chwilę.');
     return clean;
@@ -473,7 +485,8 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
   }
 
   /**
-   * „Masz kod?” – the one field of „Hammer+ i młotki”: a promo / creator code → { promo } (what it takes off the packs,
+   * „Masz kod?” of 2.0.1 (the field left the Sklep on 18 December – the window before paying uses promo(…, { all })):
+   * a promo / creator code → { promo } (what it takes off the packs,
    * the plans and the offers); a code the website does not know as one (404) is tried as a code for an item, as „Mam
    * kod” on the Skórka page does it → { redeemed } (codeitems.redeem's own answer). The website's refusals are thrown.
    */

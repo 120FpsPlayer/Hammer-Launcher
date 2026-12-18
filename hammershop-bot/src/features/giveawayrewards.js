@@ -12,7 +12,7 @@
  *   part = { type: 'hammers', amount }   młotki 🔨 into the wallet of the account (shop.prize)
  *        | { type: 'plus', days }        Hammer+ for that many days, 0 = forever (a code for the account – hammerplus)
  *        | { type: 'thing', key, name }  a look, owned for good as if bought (shop.prizeThing): a thing of the
- *                                        launcher's „Sklep” ('<kind>/<id>' – every kind shop.BUILT_IN has) or an item
+ *                                        launcher's „Sklep” ('<kind>/<id>' – every kind shop.FOR_SALE has) or an item
  *                                        on a code ('item/<id>' – capes from a picture, skins, OG pieces…); name: as it
  *                                        was called when the giveaway started
  *   gw.place = { <winner id>: place (1, 2, …) } – written when the winner is drawn; a reroll fills the places of those
@@ -78,7 +78,7 @@ function things() {
   const shop = shopLib();
   const codes = codesLib();
   const out = [];
-  for (const e of shop.BUILT_IN) {
+  for (const e of shop.FOR_SALE) {
     out.push({
       key: e.key, group: e.kind, groupName: kindName(e.kind), icon: ICONS[e.kind] ?? '🎁', name: e.name, label: shop.labelOf(e),
       price: shop.basePrice(e) || null, picture: sitePicture(e.key), ...(e.priceKind === 'capeMoving' && { moving: true }),

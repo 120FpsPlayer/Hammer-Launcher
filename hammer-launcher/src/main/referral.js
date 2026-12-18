@@ -2,25 +2,29 @@
 
 /**
  * „Zaproś znajomego” on the launcher's side. A friend who downloads the launcher from somebody's referral link and
- * signs in in it earns that somebody 1 day of Hammer+ – the website counts it (hammershop-bot src/web/referrals.js):
+ * signs in in it earns that somebody 1 day of Hammer+ – the website counts it (hammershop-bot src/web/referrals.js).
+ * It all happens by itself – nobody confirms anything (the owner, 18 December: „bez potwierdzania, automatycznie
+ * wszystko”):
  *
  *   - right after a Microsoft sign-in the launcher says so: POST <shop API>/welcome with the account's Minecraft
  *     sign-in in the X-Minecraft-Token header (the website asks Mojang whose account it is and forgets the token);
- *     the answer is { counted: true } (it counted – now or before) or { counted: false, ticket };
- *   - it counts by itself, from any network: a referred friend's installer is saved as
- *     Hammer-Launcher-Setup-<version>-hl<key>.exe (the website names it so), the installer writes its own name down
- *     (build/installer.nsh → installer.txt in the launcher's folder) and the launcher sends just the 12-character key
- *     with the sign-in (X-Hammer-Download). No installer note (renamed, an older installer) → the newest such installer
- *     in the Downloads folder. Neither → the website still matches the network the download came from;
- *   - only when nothing matched is there a ticket: the „Zaproś znajomego” card then shows „Potwierdź”, which opens
- *     <website>/launcher/polecaj?potwierdz=<ticket>, where the friend – signed in with Discord – confirms with one
- *     click. A ticket works 7 days.
+ *     the answer is { counted: true } (it counted – now or before) or { counted: false } (nothing matched yet);
+ *   - with it go two hints of who the friend is: the download key from the installer's name (a referred friend's
+ *     installer is saved as Hammer-Launcher-Setup-<version>-hl<key>.exe, the installer writes its own name down –
+ *     build/installer.nsh → installer.txt – else the newest such installer in Downloads; X-Hammer-Download) and the
+ *     Discord account of the Discord app on this computer (discordrpc.js whoami; X-Discord-User). The website also
+ *     matches the network the download came from;
+ *   - when nothing matched, it is asked again by itself for 7 days from the sign-in: at every start (another network,
+ *     the installer found after all) and, while the launcher runs, as soon as the Discord app names an account it was
+ *     not asked with yet (watch, every few minutes – nothing is sent when nothing is new).
  *
- * Only accounts signed in on this launcher from this version on are told (an account that was here before is no new
- * friend), each once: an answer is final. Without a connection it is tried again at the next start, for 7 days.
- * Nothing here ever blocks a sign-in or a game; nothing about the player is kept but the account id and the answer.
+ * Only accounts signed in on this launcher after it got the programme are told (one that was here before is no new
+ * friend).
+ * Nothing here ever blocks a sign-in or a game; nothing about the player is kept but the account id, the answer and
+ * the Discord account it was last asked with.
  *
- * welcome.json: { accounts: { "<uuid>": { at, state: 'waiting' | 'counted' | 'ticket', ticket?, until?, opened? } } }
+ * welcome.json: { accounts: { "<uuid>": { at, state: 'waiting' | 'counted' | 'ticket', discord? } } } – 'ticket': the
+ * website answered and nothing matched yet (2.0.1 kept the website's ticket for its „Potwierdź” here; gone).
  */
 
 const fs = require('node:fs');
@@ -64,24 +68,12 @@ function findDownloadKey({ note = null, downloads = null } = {}) {
 }
 const clean = (id) => String(id ?? '').replace(/-/g, '').toLowerCase();
 
-/** The end of a ticket (ms) – read from its own payload; null for anything that is not one. */
-function ticketEnd(ticket) {
-  const m = /^([A-Za-z0-9_-]{20,300})\.[A-Za-z0-9_-]{43}$/.exec(String(ticket ?? ''));
-  if (!m) return null;
-  try {
-    const e = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8'))?.e;
-    return Number.isFinite(e) ? e * 1000 : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
- * file: welcome.json · accounts: { launchAuth(id) → { id, accessToken } } · shop: the shop API (welcome(token, key)) ·
- * website: the launcher's website (https) for the „Potwierdź” page · downloadKey: () → the installer's download key
- * or null (findDownloadKey).
+ * file: welcome.json · accounts: { launchAuth(id) → { id, accessToken } } · shop: the shop API (welcome(token, key,
+ * discord)) · downloadKey: () → the installer's download key or null (findDownloadKey) · discordId: async () → the
+ * Discord app's account id or null.
  */
-function createReferral({ file, accounts, shop, website = '', now = () => Date.now(), downloadKey = () => null }) {
+function createReferral({ file, accounts, shop, now = () => Date.now(), downloadKey = () => null, discordId = async () => null }) {
   let state = readJson(file, { accounts: {} });
   if (!state || typeof state !== 'object' || !state.accounts || typeof state.accounts !== 'object') state = { accounts: {} };
   const save = () => {
@@ -92,44 +84,50 @@ function createReferral({ file, accounts, shop, website = '', now = () => Date.n
     }
   };
   const sending = new Map(); // uuid → the request in flight (one at a time per account)
-  const site = String(website ?? '').trim().replace(/\/+$/, '');
-  const siteOk = /^https:\/\/[^\s/]+$/.test(site);
+  /** Still worth asking: answered „nothing matched” (or never answered) and within 7 days of the sign-in. */
+  const open = (entry) => Boolean(entry) && entry.state !== 'counted' && Number.isFinite(entry.at) && now() - entry.at <= WINDOW_MS;
+  const safe = async (fn) => {
+    try {
+      return (await fn()) ?? null;
+    } catch {
+      return null; // no Downloads folder, no Discord app: asked without that hint
+    }
+  };
 
-  async function send(uuid, accountId) {
+  /** force: ask whatever happens (a sign-in, a start); else only when the Discord app names an account not asked with yet. */
+  async function send(uuid, accountId, force) {
     const entry = state.accounts[uuid];
-    if (!entry || entry.state === 'counted' || (entry.state === 'waiting' && now() - entry.at > WINDOW_MS)) return entry?.state ?? null;
-    if (entry.state === 'ticket' && !entry.opened) return 'ticket'; // asked again only after „Potwierdź” was clicked
+    if (!open(entry)) return entry?.state ?? null;
+    const raw = await safe(discordId);
+    const discord = /^\d{15,22}$/.test(String(raw ?? '')) ? String(raw) : null;
+    if (!force && (!discord || discord === entry.discord)) return entry.state; // nothing new to match with
     const auth = await accounts.launchAuth(accountId);
     if (!auth?.accessToken) return entry.state;
-    let key = null;
-    try {
-      key = entry.state === 'waiting' ? downloadKey() : null; // the first answer only – a ticket is confirmed on the page
-    } catch {
-      key = null;
-    }
-    const answer = await shop.welcome(auth.accessToken, key);
-    if (answer.counted) {
-      state.accounts[uuid] = { at: entry.at, state: 'counted' };
-    } else if (answer.ticket && entry.state !== 'ticket') {
-      const until = Math.min(ticketEnd(answer.ticket) ?? now() + WINDOW_MS, now() + WINDOW_MS);
-      state.accounts[uuid] = { at: entry.at, state: 'ticket', ticket: answer.ticket, until };
-    }
+    const key = await safe(downloadKey);
+    const answer = await shop.welcome(auth.accessToken, key, discord);
+    const asked = discord ?? entry.discord ?? null;
+    state.accounts[uuid] = answer.counted ? { at: entry.at, state: 'counted' } : { at: entry.at, state: 'ticket', ...(asked && { discord: asked }) };
     save();
     return state.accounts[uuid].state;
   }
 
   /** One account → its request (shared while one is in flight). Never throws: → the state, or null when it could not ask. */
-  function tell(accountId) {
+  function tell(accountId, force = true) {
     const uuid = clean(accountId);
     if (!sending.has(uuid)) {
       sending.set(
         uuid,
-        send(uuid, accountId)
-          .catch(() => null) // offline, a refused sign-in, the shop not there yet: next start
+        send(uuid, accountId, force)
+          .catch(() => null) // offline, a refused sign-in, the shop not there yet: next time
           .finally(() => sending.delete(uuid)),
       );
     }
     return sending.get(uuid);
+  }
+
+  /** The accounts among ids still worth asking, one after another (the website allows a few a minute). */
+  async function each(ids, force) {
+    for (const id of ids) if (open(state.accounts[clean(id)])) await tell(id, force);
   }
 
   return {
@@ -144,39 +142,16 @@ function createReferral({ file, accounts, shop, website = '', now = () => Date.n
       return tell(accountId);
     },
 
-    /**
-     * At start: the accounts the website has not answered for yet (offline at the sign-in) – and those whose
-     * „Potwierdź” was opened, to learn whether it counted. ids: the accounts on this launcher.
-     */
-    async retry(ids = []) {
-      for (const id of ids) {
-        const entry = state.accounts[clean(id)];
-        if (entry?.state === 'waiting' || (entry?.state === 'ticket' && entry.opened && entry.until > now())) await tell(id);
-      }
+    /** At start: every account signed in here within 7 days that has not counted – asked again. ids: the launcher's accounts. */
+    retry(ids = []) {
+      return each(ids, true);
     },
 
-    /** What the „Zaproś znajomego” card shows for this account: { confirm: true, opened } while a ticket works, else { confirm: false }. */
-    status(accountId) {
-      const entry = state.accounts[clean(accountId)];
-      const live = siteOk && entry?.state === 'ticket' && entry.until > now();
-      return live ? { confirm: true, opened: Boolean(entry.opened) } : { confirm: false };
-    },
-
-    /** „Potwierdź”: the website's page with this account's ticket (the window opens it in the browser). → the address, or null. */
-    confirm(accountId) {
-      const uuid = clean(accountId);
-      const entry = state.accounts[uuid];
-      if (!siteOk || entry?.state !== 'ticket' || !(entry.until > now())) return null;
-      entry.opened = now();
-      save();
-      return `${site}/launcher/polecaj?potwierdz=${encodeURIComponent(entry.ticket)}`;
-    },
-
-    /** When it has been confirmed on the page: asks the website again (the card's „Sprawdź”). → the state. */
-    check(accountId) {
-      return tell(accountId);
+    /** While the launcher runs (every few minutes): asked again only when the Discord app names a new account. */
+    watch(ids = []) {
+      return each(ids, false);
     },
   };
 }
 
-module.exports = { createReferral, ticketEnd, findDownloadKey, keyOfName };
+module.exports = { createReferral, findDownloadKey, keyOfName, WINDOW_MS };

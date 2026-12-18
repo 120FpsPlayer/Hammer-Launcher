@@ -71,6 +71,12 @@ function thingName(key) {
   return entry ? shop.labelOf(entry) : null;
 }
 
+/** Whether an offer may give this key now: an item on a code, or a catalogue thing still sold (skies are not). */
+function forSale(key) {
+  if (/^item\/[0-9a-f]{10}$/.test(key)) return Boolean(thingName(key));
+  return shop.FOR_SALE.some((e) => e.key === key);
+}
+
 /** „Hammer+ na 30 dni” / „Hammer+ na zawsze” / „Hammer+ co miesiąc” – '' without Hammer+. */
 function plusText(plus) {
   if (!plus) return '';
@@ -121,7 +127,7 @@ function offerFields(body, { existing = null, currency = 'pln' } = {}) {
   if (!Array.isArray(rawThings)) throw problem(400, 'Rzeczy ze Sklepu: wyślij listę.');
   const things = [...new Set(rawThings.map((k) => String(k)))];
   if (things.length > MAX_THINGS) throw problem(400, `Rzeczy ze Sklepu w jednej ofercie: najwyżej ${MAX_THINGS}.`);
-  for (const k of things) if (!thingName(k)) throw problem(400, `W Sklepie nie ma już rzeczy „${line(k, 40)}” – odśwież panel i wybierz ponownie.`);
+  for (const k of things) if (!forSale(k)) throw problem(400, `W Sklepie nie ma już rzeczy „${line(k, 40)}” – odśwież panel i wybierz ponownie.`);
   if (!plus && !hammers && !things.length) throw problem(400, 'Oferta musi coś dawać: Hammer+, młotki albo rzeczy ze Sklepu.');
   const icon = line(pick('icon'), 8).replace(/[<>&"'`]/g, '');
   const picture = (key, what) => {
@@ -507,7 +513,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
   const subs = allSubs();
   const things = [
     ...codes.items().filter((i) => i.price != null).map((i) => ({ key: `item/${i.id}`, name: `${i.name} (Tylko w Sklepie)` })),
-    ...shop.BUILT_IN.map((e) => ({ key: e.key, name: shop.labelOf(e) })),
+    ...shop.FOR_SALE.map((e) => ({ key: e.key, name: shop.labelOf(e) })),
   ];
   return {
     offers: list().map((o) => adminRow(o, currency)),

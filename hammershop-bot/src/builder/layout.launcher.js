@@ -39,6 +39,8 @@ const ROLES = [
   { key: 'pingGiveaways', name: '🎉 Giveawaye', color: 0, perms: 'none' },
   // The daily partner ping at 18:00 mentions this role instead of @everyone (src/features/partnerpings.js).
   { key: 'pingPartners', name: '🤝 Ping partnerski', color: 0, perms: 'none' },
+  // The daily ping on #🔥 oferty-dnia at 12:00 mentions this role instead of @everyone (src/features/offersping.js).
+  { key: 'pingShop', name: '🛒 Ping sklep', color: 0, perms: 'none' },
 ];
 
 const text = (key, name, opts = {}) => ({ key, name, kind: 'text', profile: 'public', ...opts });

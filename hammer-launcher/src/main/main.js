@@ -735,9 +735,6 @@ if (!app.requestSingleInstanceLock()) {
       s().referral.signedIn(account.id); // „Zaproś znajomego”: the website hears of the sign-in (in the background)
       return account;
     });
-    handle('referral:status', () => s().referral.status());
-    handle('referral:confirm', () => s().referral.confirm());
-    handle('referral:check', () => s().referral.check());
     handle('accounts:remove', (id) => {
       s().accounts.remove(id);
       if (s().settings.get().selectedAccount === id) s().settings.set({ selectedAccount: s().accounts.list()[0]?.id ?? null });
@@ -932,7 +929,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('hammers:refresh', (opts) => s().hammers.refresh({ check: opts?.check === true }));
     handle('hammers:buy', (key) => s().hammers.buy(typeof key === 'string' ? key.slice(0, 60) : ''));
     handle('hammers:claim', () => s().hammers.claim());
-    handle('hammers:promo', (code) => s().hammers.promo(typeof code === 'string' ? code.slice(0, 40) : ''));
+    handle('hammers:promo', (code, all) => s().hammers.promo(typeof code === 'string' ? code.slice(0, 40) : '', { all: all === true }));
     // what to pay: a pack id, or { pack } | { plan } | { offer } – only that one short field is passed on
     const payWhat = (what) => {
       if (typeof what === 'string') return what.slice(0, 12);
@@ -1104,8 +1101,10 @@ if (!app.requestSingleInstanceLock()) {
     for (const event of ['on-ac', 'on-battery']) powerMonitor.on(event, () => services?.laptop.power());
     services.updates.start(); // mod updates: a quiet look shortly after the start, then every six hours
     services.news.start(); // the shop's news and messages: a quiet look every ten minutes
-    // „Zaproś znajomego”: a sign-in the website did not hear of (offline then) is told now – a little after the start.
+    // „Zaproś znajomego”: a sign-in that has not counted yet is told again – a little after the start, and whenever the
+    // Discord app names a new account (a look every five minutes, nothing sent when nothing is new) – no „Potwierdź”.
     setTimeout(() => services.referral.retry().catch(() => null), 20_000).unref?.();
+    setInterval(() => services.referral.watch().catch(() => null), 5 * 60_000).unref?.();
     services.social.start(); // Znajomi: „jestem w launcherze” every minute – only once the player switched friends on
   });
 

@@ -41,8 +41,10 @@ const FRIEND3 = person('200000000000000016', 'Trzeci');
 const FRIEND4 = person('200000000000000017', 'Czwarty');
 const FRIEND5 = person('200000000000000018', 'Piaty');
 const FOREVER = person('200000000000000019', 'Wieczny');
+const FRIEND6 = person('200000000000000020', 'Szosty');
+const FRIEND7 = person('200000000000000021', 'Siodmy');
 const FRIEND_HOME = '10.9.0.1';
-const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Dinnerbone: '61699b2ed3274a019f1e0ea8c3f06bc6', Grumm: 'e6b5c088068044df9e1b9bf11792291b' };
+const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Dinnerbone: '61699b2ed3274a019f1e0ea8c3f06bc6', Grumm: 'e6b5c088068044df9e1b9bf11792291b', Kumpel6: 'a1b2c3d4e5f647a8b9c0d1e2f3a4b5c6', Kumpel7: 'b1b2c3d4e5f647a8b9c0d1e2f3a4b5c7' };
 
 let fakes;
 let site;
@@ -54,7 +56,7 @@ test.before(async () => {
   fakes = await startFakes();
   guild = new FakeGuild({ ownerId: OWNER.id });
   db.guild(guild.id);
-  for (const u of [REFERRER, FRIEND, OLD, SECOND, FRIEND2, FRIEND3, FRIEND4, FRIEND5, FOREVER]) guild.addMember(u.id);
+  for (const u of [REFERRER, FRIEND, OLD, SECOND, FRIEND2, FRIEND3, FRIEND4, FRIEND5, FOREVER, FRIEND6, FRIEND7]) guild.addMember(u.id);
   // Mojang's answer to a Minecraft sign-in token: tok-<nick> is that account's, anything else is refused.
   launcherApi.setProfileFetch(async (url, opts) => {
     const nick = /^Bearer tok-(\w+)$/.exec(opts?.headers?.authorization ?? '')?.[1];
@@ -620,4 +622,29 @@ test('on its own: a referred friend\'s installer carries a download key in its n
   assert.equal(again.body.counted, false);
   // Reading the key: the file's name, a copy's name, the bare key – nothing else.
   assert.deepEqual(['Hammer-Launcher-Setup-1.0.1-hlabcdefabcdef.exe', 'Hammer-Launcher-Setup-1.0.1-hlabcdefabcdef (2).exe', 'ABCDEFABCDEF', 'Hammer-Launcher-Setup-1.0.1.exe', 'hl../../etc', ''].map(referrals.keyOf), ['abcdefabcdef', 'abcdefabcdef', 'abcdefabcdef', null, null, null]);
+});
+
+test('on its own, without „Potwierdź”: the Discord app beside the launcher names a referred friend who downloaded – it counts from any network', async () => {
+  const ref = { ref: `hs_ref=${webStore.referralCode(REFERRER.id)}` };
+  sids.friend6 = await signIn(FRIEND6, ref);
+  sids.friend7 = await signIn(FRIEND7, ref);
+  await call('GET', '/download', { sid: sids.friend6, headers: { 'x-forwarded-for': '10.60.0.1' } });
+  const hello = (token, discord) => call('POST', '/api/launcher/welcome', { origin: '', headers: { 'x-forwarded-for': '172.16.9.9', 'user-agent': 'Hammer-Launcher/2.0.2', 'x-minecraft-token': token, ...(discord && { 'x-discord-user': discord }) } });
+  const earned = webStore.referralStats(REFERRER.id).earned;
+  // Another network, no installer key: a Discord account that is no referred friend, or not a Discord ID – nothing.
+  for (const discord of [null, OLD.id, 'nie-id', `${FRIEND6.id}x`]) assert.equal((await hello('tok-kumpel6', discord)).body.counted, false, String(discord));
+  // A referred friend who has not downloaded the launcher (signed in on the website only) – nothing either.
+  assert.equal((await hello('tok-kumpel7', FRIEND7.id)).body.counted, false);
+  assert.equal(referrals.discordFriend(FRIEND7.id), null);
+  // The friend's own Discord app: it counts at once, for that Minecraft account.
+  assert.equal(referrals.discordFriend(FRIEND6.id), FRIEND6.id);
+  const hi = await hello('tok-kumpel6', FRIEND6.id);
+  assert.deepEqual([hi.status, hi.body], [200, { counted: true }]);
+  assert.equal(webStore.referralOf(FRIEND6.id).launcherMc, MC.Kumpel6);
+  await until(() => webStore.referralStats(REFERRER.id).earned === earned + 1);
+  // Once per friend: the same Discord app with another Minecraft account earns nothing more.
+  assert.equal(referrals.discordFriend(FRIEND6.id), null);
+  assert.equal((await hello('tok-kumpel7', FRIEND6.id)).body.counted, false);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(webStore.referralStats(REFERRER.id).earned, earned + 1);
 });

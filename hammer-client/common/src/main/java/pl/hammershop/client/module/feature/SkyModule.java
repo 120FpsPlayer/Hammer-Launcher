@@ -68,8 +68,9 @@ public final class SkyModule extends Module {
         sky.premiumFrom = Skies.FREE;
         // a sky unlocked with a code in the launcher ("unlocked.skies") is the player's own, with or without Hammer+
         sky.owned = i -> pl.hammershop.client.Hammer.config() != null && pl.hammershop.client.Hammer.config().owns(pl.hammershop.client.core.Config.UNLOCKED_SKIES, Skies.IDS[i]);
-        // Hammer+ gives the skies of its set ("plusSet.skies" – every one from an older launcher), the rest is bought
-        sky.inPlus = i -> pl.hammershop.client.Hammer.config() == null || pl.hammershop.client.Hammer.config().plusCovers(pl.hammershop.client.core.Config.UNLOCKED_SKIES, Skies.IDS[i]);
+        // Hammer+ gives every sky: they are part of the client, not cosmetics, and the Sklep no longer sells them (the
+        // owner, 18 December) – whatever "plusSet.skies" says (a launcher before that sent four)
+        sky.inPlus = i -> true;
         fog.shown = () -> false;
         palDark.shown = palLight.shown = () -> palette.get() == Skies.PAL_CUSTOM;
         palMix.shown = () -> palette.get() != 0;

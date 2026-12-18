@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
+const { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
 const { launcherFile } = require('../src/main/hammerclient');
 
 const REPO = path.join(__dirname, '..', '..');
@@ -22,9 +22,16 @@ test('the default set is the website\'s: four still capes and the first four of 
     const [kind, id] = key.split('/');
     fromBot[SHAPE[kind]].push(id);
   }
+  // skies are no thing of the Sklep (the owner, 18 December): Hammer+ gives every one – the mod's skies after its free ones
+  assert.deepEqual(fromBot.skies, [], 'the website\'s set has no sky – they are always all');
+  assert.match(bot, /const ALWAYS = Object\.freeze\(\['sky'\]\);/);
+  const java = fs.readFileSync(path.join(REPO, 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Skies.java'), 'utf8');
+  const ids = [...java.slice(java.indexOf('String[] IDS'), java.indexOf('};', java.indexOf('String[] IDS'))).matchAll(/"(sky_[a-z]+)"/g)].map((m) => m[1]);
+  fromBot.skies = ids.slice(Number(/int FREE = (\d+)/.exec(java)[1]));
+  assert.deepEqual([...PLUS_SKIES], fromBot.skies);
   assert.deepEqual(structuredClone(DEFAULT_PLUS_SET), fromBot);
   assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
-  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
+  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), [4, 4, 4, 4, 4, 4, 4, 22, 4, 4, 4]);
   // no moving cape and no emote for two
   for (const id of ['flame', 'sparks', 'waves', 'aurora', 'galaxy']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'cape', id), false, id);
   for (const id of ['hug', 'duodance']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'emote', id), false, id);
@@ -36,7 +43,8 @@ test('the website\'s set and percent are checked; a slot finds its list', () => 
   assert.equal(cleanPlusSet([]), null);
   assert.equal(cleanPlusSet('all'), null);
   const clean = cleanPlusSet({ capes: ['gold', 'flame', 'gold', '../x', 5], hat: 'crown', admin: ['x'], skies: ['sky_space'] });
-  assert.deepEqual(clean, { capes: ['gold', 'flame'], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: ['sky_space'], sword: [], pickaxe: [], bow: [] });
+  assert.deepEqual(clean, { capes: ['gold', 'flame'], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [...PLUS_SKIES], sword: [], pickaxe: [], bow: [] });
+  assert.deepEqual(cleanPlusSet({ skies: [] }).skies, [...PLUS_SKIES], 'an older website with four skies in the set – Hammer+ still gives every sky');
   assert.equal(cleanPlusSet({ capes: Array.from({ length: 150 }, (_, i) => `c${i}`) }).capes.length, 100);
   assert.deepEqual([cleanPlusPercent(25), cleanPlusPercent(0), cleanPlusPercent(90), cleanPlusPercent(91), cleanPlusPercent('50'), cleanPlusPercent(undefined)], [25, 0, 90, 50, 50, 50]);
   assert.deepEqual(['cape', 'emote', 'sky', 'wings', 'bow'].map(listOf), ['capes', 'emotes', 'skies', 'wings', 'bow']);

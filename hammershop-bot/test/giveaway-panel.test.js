@@ -168,9 +168,10 @@ test('the panel’s prize picker: everything there is, combined and per place �
   assert.equal(list.status, 200);
   const { things, groups, limits } = list.body.prizes;
   assert.deepEqual(limits, { places: 10, parts: 5, hammers: 100_000, plusDays: 3650 });
-  assert.equal(things.filter((x) => x.group !== 'item').length, shop.BUILT_IN.length, 'every look of the Sklep');
+  assert.equal(things.filter((x) => x.group !== 'item').length, shop.FOR_SALE.length, 'every look of the Sklep');
+  assert.ok(!things.some((x) => x.key.startsWith('sky/')), 'no sky – they are part of the client, not sold (18 December)');
   assert.ok(things.some((x) => x.key === `item/${crown.id}` && x.item.og && x.item.left === 3), 'the items on a code');
-  assert.deepEqual(groups.map((g) => g.id), [...new Set(shop.BUILT_IN.map((e) => e.kind)), 'item']);
+  assert.deepEqual(groups.map((g) => g.id), [...new Set(shop.FOR_SALE.map((e) => e.kind)), 'item']);
   assert.ok(things.find((x) => x.key === 'cape/gold').picture, 'with the website’s pictures where there are some');
 
   // An admin: Hammer+ (as „plus/grant” lets admins) and looks (as „codes/items”) – but no młotki, not even in a place.

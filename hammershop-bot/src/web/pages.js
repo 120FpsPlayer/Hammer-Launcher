@@ -86,7 +86,7 @@ const PAGES = [
   {
     id: 'mlotki', slug: 'mlotki', file: 'mlotki.html', only: 'launcher',
     title: `Młotki – Sklep w launcherze – ${BRAND}`,
-    description: 'Młotki to waluta Sklepu w Hammer Launcherze: kupujesz za nie peleryny, skrzydła, czapki, zwierzaki, emotki i niebo – po jednej rzeczy, na zawsze. Gracze z Hammer+ dostają młotki codziennie.',
+    description: 'Młotki to waluta Sklepu w Hammer Launcherze: kupujesz za nie peleryny, skrzydła, czapki, zwierzaki, emotki i skórki przedmiotów – po jednej rzeczy, na zawsze. Gracze z Hammer+ dostają młotki codziennie.',
   },
   {
     id: 'polecaj', slug: 'polecaj', file: 'polecaj.html',

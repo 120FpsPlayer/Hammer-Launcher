@@ -12,12 +12,21 @@
  * website's default (hammershop-bot/src/web/plusset.js – test/plusset.test.js compares them) for a start before the
  * website ever answered.
  *
+ * Skies are no thing of the Sklep (the owner, 18 December: „niebo to jest część klienta, a nie kosmetyków”): Hammer+
+ * gives every sky of the „Niebo” module (PLUS_SKIES – the skies after Hammer Client's free ones, Skies.java), whatever
+ * the website's set says, so the game shows them all as Hammer+'s; a sky bought before stays in `unlocked`.
+ *
  * Shape: the `unlocked` shape of Hammer Client – { capes, wings, halo, hat, pet, trail, emotes, skies, sword, pickaxe,
  * bow } – and the launcher writes it into the game's file as `plusSet` while Hammer+ runs (hammerclient.js), so Hammer
  * Client 3.0.1 shows only these as Hammer+'s (older files without it: Hammer+ = every look, as before).
  */
 
 const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', 'sword', 'pickaxe', 'bow']);
+/** Every sky of Hammer Client's „Niebo” after its free ones, in the mod's order – all of them come with Hammer+. */
+const PLUS_SKIES = Object.freeze([
+  'sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro', 'sky_nebula', 'sky_bloodmoon', 'sky_golden', 'sky_dawn', 'sky_pastel', 'sky_icy', 'sky_storm',
+  'sky_toxic', 'sky_ocean', 'sky_alien', 'sky_rainbow', 'sky_cherry', 'sky_amethyst', 'sky_neon', 'sky_ringworld', 'sky_moonrise', 'sky_comet', 'sky_violet',
+]);
 const DEFAULT_PLUS_SET = Object.freeze({
   capes: Object.freeze(['gold', 'royal', 'frost', 'crimson']),
   wings: Object.freeze(['angel', 'dragon', 'butterfly', 'phoenix']),
@@ -26,7 +35,7 @@ const DEFAULT_PLUS_SET = Object.freeze({
   pet: Object.freeze(['fox', 'babydragon', 'ghost', 'bee']),
   trail: Object.freeze(['sparkle', 'flame', 'hearts', 'snow']),
   emotes: Object.freeze(['wave', 'dance', 'clap', 'cheer']),
-  skies: Object.freeze(['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro']),
+  skies: PLUS_SKIES,
   sword: Object.freeze(['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon']),
   pickaxe: Object.freeze(['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon']),
   bow: Object.freeze(['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon']),
@@ -36,7 +45,7 @@ const DEFAULT_PLUS_PERCENT = 50;
 const ID = /^[a-z0-9_-]{1,32}$/;
 const MAX_IDS = 100;
 
-/** The website's set, checked list by list – null when it is not a set at all (the caller keeps what it had). */
+/** The website's set, checked list by list – null when it is not a set at all (the caller keeps what it had). Skies: always every one. */
 function cleanPlusSet(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const out = {};
@@ -44,6 +53,7 @@ function cleanPlusSet(raw) {
     const ids = Array.isArray(raw[list]) ? raw[list] : [];
     out[list] = [...new Set(ids.filter((id) => typeof id === 'string' && ID.test(id)))].slice(0, MAX_IDS);
   }
+  out.skies = [...new Set([...PLUS_SKIES, ...out.skies])].slice(0, MAX_IDS);
   return out;
 }
 /** The website's percent – the default when it said none (0–90). */
@@ -54,4 +64,4 @@ const listOf = (slot) => ({ cape: 'capes', emote: 'emotes', sky: 'skies' })[slot
 /** Does this set give the thing (slot: cape, wings, halo, hat, pet, trail, emote, sky, sword, pickaxe, bow)? */
 const plusCovers = (set, slot, id) => Boolean(id) && (set?.[listOf(slot)] ?? []).includes(id);
 
-module.exports = { DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };
+module.exports = { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };

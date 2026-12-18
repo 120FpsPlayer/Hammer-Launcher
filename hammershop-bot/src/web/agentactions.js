@@ -133,7 +133,7 @@ const TOOLS = [
   {
     name: 'kod_rabatowy',
     description:
-      `Przygotuj kod promocyjny albo kod twórcy – rabat na Hammer+ (na stronie w okienku „Dla którego konta Minecraft?” i w launcherze), na paczki młotków i / albo na oferty i subskrypcje kupowane w launcherze (Sklep → „Hammer+ i młotki” → „Masz kod?”). Subskrypcja kupiona z kodem zostaje w tej cenie co miesiąc; twórca dostaje młotki tylko za pierwszą płatność. ${CARD} ` +
+      `Przygotuj kod promocyjny albo kod twórcy – rabat na Hammer+ (na stronie w okienku „Dla którego konta Minecraft?” i w launcherze), na paczki młotków i / albo na oferty i subskrypcje kupowane w launcherze (Sklep → „Hammer+ i młotki” → przy zakupie pole „Kod twórcy albo promocyjny”). Subskrypcja kupiona z kodem zostaje w tej cenie co miesiąc; twórca dostaje młotki tylko za pierwszą płatność. ${CARD} ` +
       'Kod twórcy / streamera to rabat dla widzów jednej osoby (TikTok, Twitch, Kick, YouTube): podaj jej nazwę, a panel pokaże, ile osób kupiło z jej kodem. ' +
       'Kod twórcy działa zawsze na wszystko – każdy plan Hammer+, każdą paczkę młotków i każdą ofertę (na_hammer_plus, na_mlotki, na_oferty, plany i paczki liczą się tylko przy kodzie promocyjnym). ' +
       'Ten sam kod widzowie wpisują też w Sklepie z kosmetykami w „Wspieraj twórcę”: tam nie mają rabatu, ceny się nie zmieniają, a twórca dostaje procent z ich zakupów za młotki (stan_panelu → sklep → wspieraj_tworce). ' +
@@ -188,7 +188,7 @@ const TOOLS = [
   {
     name: 'powiadomienia_na_priv',
     description:
-      'Przygotuj wysłanie listy „Powiadomienia” (wybór ról z pingami: Ogłoszenia, Giveawaye, Aktualizacje, Ping partnerski) na priv do każdej zweryfikowanej osoby z daną rolą na Discordzie – np. „wyślij każdemu z rolą Członek”. ' +
+      'Przygotuj wysłanie listy „Powiadomienia” (wybór ról z pingami: Ogłoszenia, Giveawaye, Aktualizacje, Ping partnerski, Ping sklep) na priv do każdej zweryfikowanej osoby z daną rolą na Discordzie – np. „wyślij każdemu z rolą Członek”. ' +
       `${CARD} Bot wysyła powoli (jedna wiadomość co ok. 3 s, żeby Discord nie uznał tego za spam) i każdemu tylko raz: kto już dostał listę (też tę po weryfikacji), jest pomijany, chyba że ponownie = true. ` +
       'Kto wybierze, dostaje role od razu. Postęp widać w stan_panelu, wynik przyjdzie na kanał logów. operacja "zatrzymaj" zatrzymuje trwającą wysyłkę.',
     strict: true,
@@ -238,7 +238,7 @@ const TOOLS = [
   {
     name: 'kod_prezent',
     description:
-      `Przygotuj kod-prezent: jeden kod, który daje naraz młotki 🔨, Hammer+ na dni albo na zawsze i rzeczy ze Sklepu (peleryny, skrzydła, nieba, skórki przedmiotów…) lub przedmioty na kod z „Kodów” – np. paczkę kosmetyków albo jedną kosmetykę. ${CARD} ` +
+      `Przygotuj kod-prezent: jeden kod, który daje naraz młotki 🔨, Hammer+ na dni albo na zawsze i rzeczy ze Sklepu (peleryny, skrzydła, emotki, skórki przedmiotów…) lub przedmioty na kod z „Kodów” – np. paczkę kosmetyków albo jedną kosmetykę. ${CARD} ` +
       'Gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i wszystko trafia na konto Minecraft zalogowane w launcherze. Każde konto może użyć kodu raz; ile osób – ile_osob. Kod jest do rozdania (np. w konkursie, w nagrodę), nie zamienia się go na pieniądze. Nazwy rzeczy: giveaway_discord z operacją "nagrody".',
     strict: true,
     input_schema: object({

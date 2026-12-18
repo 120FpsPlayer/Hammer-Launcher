@@ -115,7 +115,7 @@ function hammersDm(guild, { title, lead, nick, balance }) {
       mlotki(
         guild,
         `**Konto Minecraft:** \`${nick}\` · **Masz teraz:** ${balance} 🔨\n` +
-          `Młotki wydasz w Hammer Launcherze → **Sklep** – na peleryny, dodatki, emotki i nieba na zawsze.\n` +
+          `Młotki wydasz w Hammer Launcherze → **Sklep** – na peleryny, dodatki, emotki i skórki przedmiotów na zawsze.\n` +
           `-# ${RULE}`,
       ),
     ),

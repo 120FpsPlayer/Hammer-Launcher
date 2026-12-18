@@ -15,7 +15,8 @@
  *     deleted after NEWS_DAYS (at most MAX_NEWS stay).
  *
  * The banners move (GIF – Discord animates only GIF and WebP pictures; tools/render-offer-banners.js draws them). No
- * @everyone and no role pings, no discount or creator codes, no version numbers. A message a person wrote is never
+ * @everyone and no role pings on these cards (the one ping of the day, 12:00 for 🛒 Ping sklep, is its own message –
+ * src/features/offersping.js), no discount or creator codes, no version numbers. A message a person wrote is never
  * touched: the card is posted anew only on a new day or under the bot's own news card.
  *
  * db.guild(id).offersBoard = { board { id, day } (the live card and the Polish day it was posted for), snap (what the
@@ -182,7 +183,8 @@ function boardPayload(guild, now = Date.now()) {
   c.addTextDisplayComponents(
     text(
       '-# Kupujesz w launcherze: **Sklep** (rzeczy za młotki) i **Sklep → „Hammer+ i młotki”** (Hammer+, oferty, paczki) – płatność online przez Stripe, cenę widzisz przed zapłatą. Sam wygląd, żadnej przewagi w grze.\n' +
-        '-# Ta karta zmienia się sama: co dzień o północy nowa, a gdy coś w Sklepie się zmieni – od razu.',
+        '-# Ta karta zmienia się sama: co dzień o północy nowa, a gdy coś w Sklepie się zmieni – od razu.' +
+        (db.roleId(guild.id, 'pingShop') ? `\n-# ${E('bell')} Chcesz ping o **12:00** z ofertą dnia? Wybierz rolę **🛒 Ping sklep** na ${ch('roles', '#role')} – ping dostaje tylko ta rola.` : ''),
     ),
   );
   const page = (id) => require('./launcherinfo').page(id);

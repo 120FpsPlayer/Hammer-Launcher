@@ -51,7 +51,7 @@ function information(x, build) {
         `> ${x.E('box')} **Ponad tysiąc modów** – mody, paczki, tekstury i shadery z Modrinth\n` +
         `> ${x.E('sparkles')} **Hammer Client w grze** – blisko 100 darmowych modułów, własne niebo i świat, tryb foto, emotki i edytor HUD\n` +
         `> ${x.E('group')} **Znajomi i wspólna gra** – widać, kto gra, dołączasz jednym kliknięciem, a swój świat otwierasz znajomym bez serwera\n` +
-        `> ${x.E('mlotek')} **Sklep z młotkami** – peleryny, skrzydła, zwierzaki, emotki i nieba kupujesz po jednej rzeczy, na zawsze\n` +
+        `> ${x.E('mlotek')} **Sklep z młotkami** – peleryny, skrzydła, zwierzaki i emotki kupujesz po jednej rzeczy, na zawsze\n` +
         `> ${x.E('refresh')} **Aktualizuje się sam** – o nowej wersji powie Ci sam launcher, a listę zmian znajdziesz na ${x.ch('updates')}\n` +
         '-# Za darmo · Windows 10 i 11 · potrzebny oryginalny Minecraft: Java Edition',
     ),
@@ -188,7 +188,7 @@ function plus(x) {
     text(
       `### ${x.E('sparkles')} Co dostajesz od razu\n` +
         `> ${x.E('crown')} **4 oryginalne peleryny** – Złota, Królewska, Mróz i Karmazyn\n` +
-        `> ${x.E('sparkles')} **Po 4 pierwsze rzeczy z każdego rodzaju** – skrzydła, aureole, czapki, zwierzaki, smugi, emotki, nieba i skórki przedmiotów\n` +
+        `> ${x.E('sparkles')} **Po 4 pierwsze rzeczy z każdego rodzaju** – skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów, a do tego wszystkie nieba w grze\n` +
         `> ${x.E('mlotek')} **Wszystko inne w Sklepie 50% taniej** – i **10 młotków codziennie** za darmo, do odebrania w Sklepie\n` +
         `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła, własne tło menu w grze i **Kreator peleryny**\n` +
         `> ${x.E('star')} Znaczek Hammer+ (młotek z plusem) przed nickiem na liście graczy (Tab)\n` +
@@ -226,7 +226,7 @@ function shop(x) {
     text(
       `### ${x.E('cart')} Co kupisz\n` +
         `> ${x.E('crown')} Peleryny (też ruchome), skrzydła, aureole, czapki i zwierzaki\n` +
-        `> ${x.E('sparkles')} Smugi za postacią, emotki (też **w duecie**), nieba do Hammer Client i skórki miecza, kilofa i łuku\n` +
+        `> ${x.E('sparkles')} Smugi za postacią, emotki (też **w duecie**) i skórki miecza, kilofa i łuku\n` +
         `> ${x.E('diamond')} **Tylko w Sklepie** – peleryny z obrazka, skórki i limitowane sztuki z numerem\n` +
         `> ${x.E('check')} Kupiona rzecz zostaje na Twoim koncie Minecraft na zawsze i działa bez Hammer+ – widzą ją gracze z Hammer Client\n` +
         `### ${x.E('mlotek')} Skąd wziąć młotki\n` +
@@ -272,7 +272,7 @@ function faq(x) {
   const plusQa = [
     ['Co daje Hammer+?', `Wygląd i wygodę – bez przewagi w grze: 4 oryginalne peleryny i po 4 pierwsze rzeczy z każdego rodzaju od razu, wszystko inne w Sklepie 50% taniej i 10 młotków dziennie. Wszystko opisaliśmy na ${x.ch('plus')}.`],
     ['Jak kupić Hammer+ albo młotki?', 'W launcherze: **Sklep → „Hammer+ i młotki”**. Hammer+ kupisz na czas albo jako **subskrypcję co miesiąc** (także w zestawie z młotkami) – anulujesz ją w każdej chwili w launcherze. Płacisz online przez Stripe, a cenę widzisz przed zapłatą.'],
-    ['Czym są młotki 🔨?', 'Walutą Sklepu w launcherze. Kupujesz za nie peleryny, skrzydła, aureole, czapki, zwierzaki, smugi, emotki, nieba i skórki przedmiotów – po jednej rzeczy, na zawsze, także bez Hammer+. Młotki i zakupy są przypisane do konta Minecraft.'],
+    ['Czym są młotki 🔨?', 'Walutą Sklepu w launcherze. Kupujesz za nie peleryny, skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów – po jednej rzeczy, na zawsze, także bez Hammer+. Młotki i zakupy są przypisane do konta Minecraft.'],
     ['Mam kod – gdzie go wpisać?', 'W launcherze, w **„Mam kod”** – kod z giveawayu, konkursu albo od nas. Działa na koncie Minecraft, dla którego go wystawiono, więc to konto musi być wybrane w launcherze.'],
     ['Jak dostać Hammer+ albo młotki za darmo?', `Zaproś znajomych: na stronie launchera (strona **Polecaj**) masz swój link – ${REFERRAL}. Klikaj też **Dołącz** pod giveawayami na ${x.ch('giveaways')}.`],
     ['Mam pomysł na nową funkcję', `Super – napisz go na ${x.ch('suggestions')}. Czytamy wszystkie.`],

@@ -6,8 +6,11 @@
  *
  * The set, until the owner changes it in /admin → „Sklep” (the switch „W Hammer+” beside every thing): the four still
  * Hammer+ capes and the first four of every other kind in the order of the lists (src/web/codes.js UNLOCKS,
- * UNLOCK_EMOTES; the skies of src/web/shop.js SKIES; every item skin slot on its own). Moving capes, duo emotes and the
- * rest are not in it. It holds for everybody, „Hammer+ na zawsze” included – nothing is kept from before.
+ * UNLOCK_EMOTES; every item skin slot on its own). Moving capes, duo emotes and the rest are not in it. It holds for
+ * everybody, „Hammer+ na zawsze” included – nothing is kept from before.
+ *
+ * Skies are not things of the Sklep (the owner, 18 December: „niebo to jest część klienta, a nie kosmetyków”): Hammer+
+ * gives every sky of Hammer Client (ALWAYS – no switch, no price), the first six stay free for everybody.
  *
  * What stays whatever the set says: what an account owns (bought in the Sklep, an item on a code, a prize –
  * codes.ownedBy) and what is free for everybody (the capes Hammer and Żar, the emotes Tak / Nie / Nie wiem, the duo
@@ -34,12 +37,14 @@ const DEFAULT_KEYS = Object.freeze([
   'pet/fox', 'pet/babydragon', 'pet/ghost', 'pet/bee',
   'trail/sparkle', 'trail/flame', 'trail/hearts', 'trail/snow',
   'emote/wave', 'emote/dance', 'emote/clap', 'emote/cheer',
-  'sky/sky_space', 'sky/sky_blackhole', 'sky/sky_eclipse', 'sky/sky_retro',
   'sword/sword_hammer', 'sword/sword_fire', 'sword/sword_ice', 'sword/sword_neon',
   'pickaxe/pickaxe_hammer', 'pickaxe/pickaxe_fire', 'pickaxe/pickaxe_ice', 'pickaxe/pickaxe_neon',
   'bow/bow_hammer', 'bow/bow_fire', 'bow/bow_ice', 'bow/bow_neon',
 ]);
 const DEFAULT = new Set(DEFAULT_KEYS);
+/** Kinds Hammer+ gives whole, whatever the switches say: the skies (a part of Hammer Client, not sold in the Sklep). */
+const ALWAYS = Object.freeze(['sky']);
+const always = (key) => ALWAYS.includes(String(key).split('/')[0]);
 /** What a player with Hammer+ saves on the catalogue (percent) until the owner sets another number. */
 const PERCENT = 50;
 const MAX_PERCENT = 90;
@@ -54,6 +59,7 @@ const overrides = () => {
 
 /** Is this thing ('<kind>/<id>') free with an active Hammer+ now? */
 function covers(key) {
+  if (always(key)) return true;
   const o = overrides();
   return Object.hasOwn(o, key) && typeof o[key] === 'boolean' ? o[key] : DEFAULT.has(key);
 }
@@ -88,7 +94,7 @@ function unlockedShape(keys) {
 function nextOverrides(changes, known) {
   const next = { ...overrides() };
   for (const [key, value] of Object.entries(Object(changes))) {
-    if (!known(key)) throw Object.assign(new Error(`Nie ma takiej rzeczy w sklepie: ${String(key).slice(0, 40)}.`), { status: 400 });
+    if (!known(key) || always(key)) throw Object.assign(new Error(`Nie ma takiej rzeczy w sklepie: ${String(key).slice(0, 40)}.`), { status: 400 });
     if (typeof value !== 'boolean') throw Object.assign(new Error('„W Hammer+”: true albo false.'), { status: 400 });
     if (value === DEFAULT.has(key)) delete next[key];
     else next[key] = value;
@@ -107,4 +113,4 @@ function refusal(key, name, plus) {
   return `${what} kupisz w Sklepie Hammer Launchera za młotki.`;
 }
 
-module.exports = { DEFAULT_KEYS, PERCENT, MAX_PERCENT, SHAPE, covers, coversSlot, byDefault, percent, unlockedShape, nextOverrides, refusal };
+module.exports = { DEFAULT_KEYS, ALWAYS, PERCENT, MAX_PERCENT, SHAPE, covers, coversSlot, byDefault, percent, unlockedShape, nextOverrides, refusal };

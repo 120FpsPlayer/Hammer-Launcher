@@ -68,11 +68,12 @@ function item(fields) {
 test('the list is built from the catalogue each time: every look of the Sklep, the items on a code, a new kind by itself', async () => {
   guild = await fakes.server({});
   const list = rewards.things();
-  assert.deepEqual(list.filter((t) => t.group !== 'item').map((t) => t.key), shop.BUILT_IN.map((e) => e.key), 'every thing of the Sklep, in its order');
+  assert.deepEqual(list.filter((t) => t.group !== 'item').map((t) => t.key), shop.FOR_SALE.map((e) => e.key), 'every thing of the Sklep, in its order');
+  assert.ok(!list.some((t) => t.key.startsWith('sky/')), 'skies are not sold – Hammer+ gives them');
   assert.ok(list.find((t) => t.key === 'cape/gold').picture.startsWith('/assets/launcher/cape-gold.png'), 'a picture where the website has one');
   assert.equal(list.find((t) => t.key === 'cape/galaxy').moving, true);
   const groups = rewards.groups(list).map((g) => g.id);
-  assert.deepEqual(groups, [...new Set(shop.BUILT_IN.map((e) => e.kind))]);
+  assert.deepEqual(groups, [...new Set(shop.FOR_SALE.map((e) => e.kind))]);
 
   // an item made in „Kody” is there at once; a sold-out one is not
   const crown = item({ code: 'KORONA1', maxPeople: 2 });
@@ -84,10 +85,10 @@ test('the list is built from the catalogue each time: every look of the Sklep, t
   assert.equal(rewards.groups(now).at(-1).name, 'Przedmioty na kod');
 
   // a kind the shop gets later (another helper adds item skins): it is on the list without a change here
-  const saved = { BUILT_IN: shop.BUILT_IN, KINDS: shop.KINDS, labelOf: shop.labelOf, basePrice: shop.basePrice };
+  const saved = { FOR_SALE: shop.FOR_SALE, KINDS: shop.KINDS, labelOf: shop.labelOf, basePrice: shop.basePrice };
   try {
     shop.KINDS = { ...saved.KINDS, itemskin: { name: 'Skórka przedmiotu', price: 250 } };
-    shop.BUILT_IN = [...saved.BUILT_IN, { key: 'itemskin/fire_sword', kind: 'itemskin', id: 'fire_sword', name: 'Ognisty miecz', priceKind: 'itemskin' }];
+    shop.FOR_SALE = [...saved.FOR_SALE, { key: 'itemskin/fire_sword', kind: 'itemskin', id: 'fire_sword', name: 'Ognisty miecz', priceKind: 'itemskin', sale: true }];
     shop.labelOf = (e) => (e.kind === 'itemskin' ? `Skórka przedmiotu: ${e.name}` : saved.labelOf(e));
     shop.basePrice = (e) => (e.kind === 'itemskin' ? 250 : saved.basePrice(e));
     const later = rewards.things();
@@ -198,11 +199,11 @@ test('the button hands out everything for the place once – młotki, a look, an
   guild = await fakes.server({});
   mojang();
   const og = item({ code: 'KORONAOG', maxPeople: 5, active: false });
-  const spec = { all: [{ type: 'hammers', amount: 1200 }, { type: 'thing', key: 'cape/gold' }, { type: 'thing', key: 'sky/sky_space' }, { type: 'thing', key: `item/${og.id}` }, { type: 'plus', days: 30 }] };
+  const spec = { all: [{ type: 'hammers', amount: 1200 }, { type: 'thing', key: 'cape/gold' }, { type: 'thing', key: 'trail/rainbow' }, { type: 'thing', key: `item/${og.id}` }, { type: 'plus', days: 30 }] };
   const winner = member();
   const loser = member();
   const { gw, text } = await finished(spec, [winner]);
-  assert.match(text, /Zwycięzca dostaje: \*\*Hammer\+ 30 dni · 1200 (?:🔨|<:hs_mlotek:\d+>) · Peleryna: Złota · Niebo: Kosmos · Korona OG\*\*/);
+  assert.match(text, /Zwycięzca dostaje: \*\*Hammer\+ 30 dni · 1200 (?:🔨|<:hs_mlotek:\d+>) · Peleryna: Złota · Smuga: Tęcza · Korona OG\*\*/);
   const before = logLines().length;
 
   const no = await click(loser, ch('giveaways'), `gwc:claim:${gw.id}`);
@@ -226,11 +227,11 @@ test('the button hands out everything for the place once – młotki, a look, an
   // owned exactly as if bought: the wallet, the launcher's catalogue, the mod's unlocked list, the item's owners
   const mc = mcOf('Wygrany');
   assert.equal(shop.balanceOf(mc), 1200);
-  assert.ok(shop.walletOf(mc).owned['cape/gold'] && shop.walletOf(mc).owned['sky/sky_space']);
+  assert.ok(shop.walletOf(mc).owned['cape/gold'] && shop.walletOf(mc).owned['trail/rainbow']);
   const state = shop.stateFor({ mc, name: 'Wygrany' });
   assert.equal(state.catalogue.find((x) => x.key === 'cape/gold').owned, true);
   const unlocked = codes.unlocked(mc);
-  assert.ok(unlocked.capes.includes('gold') && unlocked.skies.includes('sky_space') && unlocked.hat.includes('crown'));
+  assert.ok(unlocked.capes.includes('gold') && unlocked.trail.includes('rainbow') && unlocked.hat.includes('crown'));
   assert.deepEqual(og.owners.map((o) => [o.mc, o.n, o.until]), [[mc, 1, null]], 'an item whose code is off still goes to the winner – with its piece number');
   // Hammer+: written for the account – the launcher signed in with it fetches the very code by itself
   const claim = gw.claims[winner.id];
@@ -238,16 +239,16 @@ test('the button hands out everything for the place once – młotki, a look, an
   assert.deepEqual([record.mc, record.discordId, record.source], [mc, winner.id, 'giveaway']);
   assert.ok(hammerplus.freshCode(guild.id, mc, null).code, 'the launcher gets the code back with the account’s sign-in');
   assert.deepEqual([claim.status, claim.nick, claim.mc, claim.place, claim.route, claim.hammers, claim.days], ['granted', 'Wygrany', mc, 1, 'button', 1200, 30]);
-  assert.deepEqual(Object.entries(claim.parts).map(([k, p]) => [k, p.status]), [['hammers', 'granted'], ['cape/gold', 'granted'], ['sky/sky_space', 'granted'], [`item/${og.id}`, 'granted'], ['plus', 'granted']]);
-  assert.deepEqual(Object.keys(webStore.shop().prizes).filter((k) => k.includes(gw.id)).sort(), [`item/${og.id}`, 'cape/gold', 'hammers', 'sky/sky_space'].map((k) => `giveaway:${guild.id}:${gw.id}:${winner.id}:${k}`).sort());
+  assert.deepEqual(Object.entries(claim.parts).map(([k, p]) => [k, p.status]), [['hammers', 'granted'], ['cape/gold', 'granted'], ['trail/rainbow', 'granted'], [`item/${og.id}`, 'granted'], ['plus', 'granted']]);
+  assert.deepEqual(Object.keys(webStore.shop().prizes).filter((k) => k.includes(gw.id)).sort(), [`item/${og.id}`, 'cape/gold', 'hammers', 'trail/rainbow'].map((k) => `giveaway:${guild.id}:${gw.id}:${winner.id}:${k}`).sort());
   const lines = logLines().slice(before);
   assert.equal(lines.length, 1);
-  assert.match(lines[0], new RegExp(`nagroda wydana[\\s\\S]*<@${winner.id}> odebrał\\(a\\) wygraną z giveawayu .* na konto Minecraft \`Wygrany\`: 1200 (?:🔨|<:hs_mlotek:\\d+>), Peleryna: Złota, Niebo: Kosmos, Korona OG #1, Hammer\\+ 30 dni \\(kod \`[0-9a-f]{16}\`\\) · przycisk pod wynikami`));
+  assert.match(lines[0], new RegExp(`nagroda wydana[\\s\\S]*<@${winner.id}> odebrał\\(a\\) wygraną z giveawayu .* na konto Minecraft \`Wygrany\`: 1200 (?:🔨|<:hs_mlotek:\\d+>), Peleryna: Złota, Smuga: Tęcza, Korona OG #1, Hammer\\+ 30 dni \\(kod \`[0-9a-f]{16}\`\\) · przycisk pod wynikami`));
 
   // never twice: the button, another nick, the 🎁 ticket – nothing more moves
   const again = await click(winner, ch('giveaways'), `gwc:claim:${gw.id}`);
   assert.equal(again.state.modals.length, 0);
-  assert.match(textOf(lastResponse(again)), /już odebrana – na konto Minecraft `Wygrany` trafiło: 1200 młotków, Peleryna: Złota, Niebo: Kosmos, Korona OG, Hammer\+ 30 dni/);
+  assert.match(textOf(lastResponse(again)), /już odebrana – na konto Minecraft `Wygrany` trafiło: 1200 młotków, Peleryna: Złota, Smuga: Tęcza, Korona OG, Hammer\+ 30 dni/);
   await click(winner, ch('giveaways'), `gwc:nick:${gw.id}`, { kind: 'modal', fields: { nick: 'Drugie' } });
   assert.equal(shop.walletOf(mcOf('Drugie')), null);
   const { channel } = await open('reward', [['Który giveaway wygrałeś/aś?', 'ten duży']], winner);
