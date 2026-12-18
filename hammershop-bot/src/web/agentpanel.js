@@ -90,6 +90,7 @@ const DAY = 86_400_000;
 const CHAT_TEXT = 1500;
 const HISTORY = 12; // earlier messages the quick AI sees
 const HISTORY_COMPACT = 6; // on the free providers (Groq): every request counts against a small per-minute token limit
+const HISTORY_CHARS = 1200; // …and each earlier message is cut to this on them
 const MAX_STEPS = 6; // model calls per answer (tool round trips)
 const MOJANG = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const REPO = () => String(process.env.AGENT_REPO ?? '120FpsPlayer/Hammer-Launcher').trim();
@@ -475,6 +476,77 @@ async function runTool(use, { now, h, drafts, actions = [] }) {
 const PREMIERE_TOOLS = ['gotowosc_premiery', 'akcja_premiery'];
 const tools = () => (premiere.finished() ? TOOLS.filter((t) => !PREMIERE_TOOLS.includes(t.name)) : TOOLS);
 
+/* ── Fewer tools on the free providers ──
+ * Groq's free plan limits every model to a few thousand tokens a minute (6–12 k on most) and counts the whole request.
+ * All the tools with their descriptions are ~9 k tokens on their own, so nearly every question was over the limit of
+ * the better models and one tool round trip later over the rest („Model AI ma teraz przerwę” – the owner, 18 December:
+ * „nie działa taki 75% czasu”). On a compact provider a request now carries the reading tools (CORE_TOOLS), the card
+ * tools whose topic the owner's words name (TOPIC_TOOLS, on text without Polish accents) and wiecej_narzedzi, with
+ * which the model adds any other tool by name for its next step. Claude (paid) still gets everything at once.
+ */
+const CORE_TOOLS = ['stan_projektu', 'zgloszenia_graczy', 'stan_panelu', 'dzial_panelu', 'wersja_bota', 'zadania_claude_code', 'przygotuj_zadanie'];
+const TOPIC_TOOLS = [
+  [/rabat|promo|zniz|tworc|stream|influ/, ['kod_rabatowy']],
+  [/kod (na )?(hammer|plus|h\+)|hammer ?(\+|plus) (na )?kod/, ['kod_hammer_plus']],
+  [/prezent|nagrod|wygra|zwyciez/, ['kod_prezent', 'giveaway_discord']],
+  [/giveaway|konkurs|losow|losuj/, ['giveaway_discord']],
+  [/przedmiot|peleryn|skork|skin|kosmetyk|skrzydl|aureol|czapk|zwierzak|emotk|emote/, ['przedmiot_na_kod']],
+  [/hammer ?\+|hammer ?plus|\bplan|cennik|\bcen[aey]\b|subskryp|abonament/, ['plan_hammer_plus', 'kod_hammer_plus']],
+  [/mlot/, ['daj_mlotki']],
+  [/wersj|instalator|wydaj|wydani|publik|update|aktualizacj|apdejt/, ['opublikuj_wersje', 'akcja_bota']],
+  [/wdroz|wdraz|restart|cofnij|deploy|github|\bci\b|build|testy|commit/, ['akcja_bota', 'ci_github']],
+  [/aktualnos|news|nowos/, ['aktualnosc']],
+  [/oglos|discord|kanal/, ['ogloszenie_discord']],
+  [/komunikat|baner|pasek/, ['komunikat_launchera']],
+  [/powiadom|ping|\brol|czlon|priv|\bpv\b|\bdm\b/, ['powiadomienia_na_priv', 'panel_powiadomien']],
+  [/serwer|polec|bump/, ['polecany_serwer']],
+  [/motyw|swiet|sezon|choink|halloween|zimow|wielkanoc/, ['motyw_sezonowy']],
+  [/premier|startuj|odpal|blokad|pobieran/, ['gotowosc_premiery', 'akcja_premiery']],
+  [/minecraft|snapshot|\b1\.\d|\b2\d\.\d/, ['wersje_minecrafta']],
+];
+const CODE_TOOLS = ['kod_rabatowy', 'kod_hammer_plus', 'kod_prezent', 'przedmiot_na_kod'];
+const MORE_TOOLS = 'wiecej_narzedzi';
+const MORE_LINE = `Żeby nie zjadać darmowego limitu AI, na liście narzędzi masz tylko część z nich. Gdy potrzebujesz innego (np. karty wymienionej wyżej), najpierw wywołaj ${MORE_TOOLS} z jego nazwą – w następnym kroku możesz go użyć. Nie mów właścicielowi, że czegoś nie możesz, zanim tego nie spróbujesz.`;
+/** Lower case, no Polish accents – „Zrób giveaway z młotkami” → „zrob giveaway z mlotkami”. */
+const plain = (s) => String(s ?? '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** The tool names a question needs on a compact provider: the reading ones plus the topics its words name. */
+function toolNamesFor(words) {
+  const text = plain(words);
+  const want = new Set(CORE_TOOLS);
+  for (const [pattern, names] of TOPIC_TOOLS) if (pattern.test(text)) for (const n of names) want.add(n);
+  // „kod” alone, no kind named: every kind of code
+  if (/\bkod/.test(text) && !CODE_TOOLS.some((n) => want.has(n))) for (const n of CODE_TOOLS) want.add(n);
+  return want;
+}
+/** wiecej_narzedzi – lists what can be added (only the tools not on the list now). */
+const moreTool = (rest) => ({
+  name: MORE_TOOLS,
+  description: `Dodaje narzędzia spoza tej listy (oszczędzamy darmowy limit AI). Możesz dodać: ${rest.join(', ')}. Podaj nazwy – w następnym kroku ich użyjesz.`,
+  input_schema: { type: 'object', properties: { nazwy: { type: 'array', items: { type: 'string' }, description: 'Nazwy narzędzi do dodania' } }, required: ['nazwy'] },
+});
+
+/* ── How Hammer AI's answers go (in memory, for the page and Claude Code's inbox – kinds and codes only, never text) ── */
+const chatStats = { day: null, ok: 0, failed: 0, last: [] };
+function noteAnswer(err, now = Date.now()) {
+  const day = new Date(now).toISOString().slice(0, 10);
+  if (chatStats.day !== day) Object.assign(chatStats, { day, ok: 0, failed: 0 });
+  if (!err) return void (chatStats.ok += 1);
+  chatStats.failed += 1;
+  chatStats.last = [{ at: now, kind: err.kind ?? null, status: err.status ?? null, code: err.code ?? null }, ...chatStats.last].slice(0, 10);
+}
+/** → { provider, models: [{ model, state, until, requests, tokens }], answers: { day, ok, failed }, errors } */
+function aiHealth(now = Date.now()) {
+  let chain = [];
+  try {
+    chain = models.describe(ai.models(), now).map(({ reason: _, ...m }) => m);
+  } catch {
+    chain = [];
+  }
+  return { provider: ai.label(), compact: ai.compact(), models: chain, answers: { day: chatStats.day, ok: chatStats.ok, failed: chatStats.failed }, errors: chatStats.last };
+}
+// Claude Code sees it in /api/agent/inbox → `ai` (a report „Hammer AI nie działa” can be checked from there)
+agent.setInboxExtra((now) => ({ ai: aiHealth(now) }));
+
 /** One line about the premiere for the model's every turn (so a quick question needs no tool). */
 function premiereLine() {
   try {
@@ -513,11 +585,14 @@ const textOf = (content) =>
 /** The earlier conversation as the model gets it: alternating, starting with the owner. */
 function history() {
   const out = [];
-  for (const m of agent.chatList().slice(-(ai.compact() ? HISTORY_COMPACT : HISTORY))) {
+  const compact = ai.compact();
+  for (const m of agent.chatList().slice(-(compact ? HISTORY_COMPACT : HISTORY))) {
     const role = m.role === 'owner' ? 'user' : 'assistant';
     if (!m.text || (!out.length && role !== 'user')) continue;
-    if (out.length && out.at(-1).role === role) out.at(-1).content += `\n\n${m.text}`;
-    else out.push({ role, content: m.text });
+    // the free providers: a long earlier answer goes in shortened (it is resent with every step of every question)
+    const said = compact && m.text.length > HISTORY_CHARS ? `${m.text.slice(0, HISTORY_CHARS)}…` : m.text;
+    if (out.length && out.at(-1).role === role) out.at(-1).content += `\n\n${said}`;
+    else out.push({ role, content: said });
   }
   if (out.length && out.at(-1).role === 'user') out.pop(); // (an unanswered question – the new one follows)
   return out;
@@ -537,18 +612,50 @@ const NO_AI = {
 
 /** The quick AI's answer to the owner → { text, drafts } (drafts: tasks it suggests for Claude Code). */
 async function respond(text, { h = {}, now = Date.now() } = {}) {
+  try {
+    const answer = await answerOf(text, { h, now });
+    noteAnswer(null, now);
+    return answer;
+  } catch (err) {
+    if (err?.status >= 500 || err?.kind) noteAnswer(err.cause ?? err, now);
+    throw err;
+  }
+}
+
+async function answerOf(text, { h, now }) {
   const client = ai.client();
   if (!client) throw problem(503, NO_AI[ai.problem()] ?? `Hammer AI nie ma modelu (${ai.problem()}) – sprawdź ustawienia AI w .env bota.`);
-  const messages = [...history(), { role: 'user', content: text }];
+  const compact = ai.compact();
+  const earlier = history();
+  const messages = [...earlier, { role: 'user', content: text }];
   const drafts = [];
   const actions = [];
+  // compact providers: the tools this question needs (its words and the owner's question before it), more on request
+  const lastAsked = [...earlier].reverse().find((m) => m.role === 'user')?.content ?? '';
+  const active = toolNamesFor(`${typeof lastAsked === 'string' ? lastAsked : ''}\n${text}`);
+  const known = () => new Set(tools().map((t) => t.name));
+  const listed = () => {
+    const all = tools();
+    if (!compact) return all;
+    const rest = all.filter((t) => !active.has(t.name)).map((t) => t.name);
+    return [...all.filter((t) => active.has(t.name)), ...(rest.length ? [moreTool(rest)] : [])];
+  };
+  const system = [{ type: 'text', text: compact ? `${prompt(now)}\n${MORE_LINE}` : prompt(now) }];
+  let fixes = 0; // a call to a tool that was not on the list, added and asked again (Groq refuses such a call)
   for (let step = 0; step < MAX_STEPS; step += 1) {
-    const params = { model: ai.model(), max_tokens: ai.compact() ? 1500 : 4000, system: [{ type: 'text', text: prompt(now) }], tools: tools(), tool_choice: { type: 'auto' }, messages };
+    const params = { model: ai.model(), max_tokens: compact ? 1500 : 4000, system, tools: listed(), tool_choice: { type: 'auto' }, messages };
     let response;
     try {
       response = await client.beta.messages.create(params);
     } catch (err) {
-      throw aiError(err);
+      const missing = compact && fixes < 2 && /attempted to call tool ['"]?([a-z_]+)['"]?[^.]*?not (?:in )?request\.tools/i.exec(String(err?.message ?? ''));
+      if (missing && known().has(missing[1]) && !active.has(missing[1])) {
+        active.add(missing[1]);
+        fixes += 1;
+        step -= 1;
+        continue;
+      }
+      throw Object.assign(aiError(err), { cause: err });
     }
     models.noteUsage(response.model ?? params.model, response.usage);
     const content = response.content ?? [];
@@ -556,7 +663,21 @@ async function respond(text, { h = {}, now = Date.now() } = {}) {
     if (response.stop_reason === 'tool_use' && uses.length) {
       messages.push({ role: 'assistant', content });
       const results = [];
-      for (const use of uses) results.push({ type: 'tool_result', tool_use_id: use.id, content: await runTool(use, { now, h, drafts, actions }) });
+      for (const use of uses) {
+        let out;
+        if (use.name === MORE_TOOLS) {
+          const asked = (Array.isArray(use.input?.nazwy) ? use.input.nazwy : [use.input?.nazwy]).map((n) => String(n ?? '').trim()).filter(Boolean);
+          const have = known();
+          const added = asked.filter((n) => have.has(n));
+          for (const n of added) active.add(n);
+          const unknown = asked.filter((n) => !have.has(n));
+          out = added.length ? `Dodane: ${added.join(', ')} – użyj ich teraz.${unknown.length ? ` Nie ma takich narzędzi: ${unknown.join(', ')}.` : ''}` : `Nie ma takich narzędzi: ${unknown.join(', ') || '(brak nazw)'}.`;
+        } else {
+          active.add(use.name); // a tool the model used stays on the list for its next step
+          out = await runTool(use, { now, h, drafts, actions });
+        }
+        results.push({ type: 'tool_result', tool_use_id: use.id, content: out });
+      }
       messages.push({ role: 'user', content: results });
       continue;
     }
@@ -760,4 +881,4 @@ function _reset() {
 }
 const setFetch = (fn) => (fetcher = fn);
 
-module.exports = { PREFIX, TOOLS, api, live, respond, prompt, wakeText, _reset, setFetch };
+module.exports = { PREFIX, TOOLS, CORE_TOOLS, TOPIC_TOOLS, MORE_TOOLS, api, live, respond, prompt, wakeText, toolNamesFor, aiHealth, _reset, setFetch };

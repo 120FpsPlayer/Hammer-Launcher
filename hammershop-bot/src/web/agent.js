@@ -390,6 +390,17 @@ function chatClear() {
   save();
 }
 
+/** More for the agent's inbox from other modules (src/web/agentpanel.js: how Hammer AI's model is doing). */
+let inboxExtra = null;
+const setInboxExtra = (fn) => (inboxExtra = typeof fn === 'function' ? fn : null);
+function extra(now) {
+  try {
+    return inboxExtra?.(now) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 /** Everything since `since` (ms) for the agent. */
 function inbox(since = 0, { now = Date.now() } = {}) {
   const s = data();
@@ -402,6 +413,7 @@ function inbox(since = 0, { now = Date.now() } = {}) {
     status: after(s.status).map(({ key: _, ...x }) => x),
     // The owner's tasks from the page /agent – the only place the agent takes the owner's requests from.
     tasks: s.tasks.filter((t) => OPEN.has(t.state) || t.updatedAt > since).map(publicTask),
+    ...extra(now),
   };
 }
 
@@ -459,6 +471,6 @@ const setFetch = (fn) => (fetcher = fn);
 
 module.exports = {
   record, noteOutage, fire, wakeOwner, wakeBudget, fireTarget, alertText, inbox, inboxToken, tokenOk, api, reportApi, topicOf, topicLabel, anonymize, versionsOf,
-  addTask, ownerAction, report, tasks, chatList, chatPush, chatMark, chatClear,
+  addTask, ownerAction, report, tasks, chatList, chatPush, chatMark, chatClear, setInboxExtra,
   TOPICS, TASK_STATES, WINDOW_MS, CLUSTER, QUIET_MS, MAX_FIRES, MAX_OWNER_FIRES, MAX_OPEN, _reset, setFetch,
 };

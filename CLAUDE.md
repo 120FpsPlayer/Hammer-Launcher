@@ -834,6 +834,16 @@ Do **not** build these until he asks; remind him of them when he asks what could
   always included).
 - `POST https://hammerclient.com/api/agent/report` `{ task, state: proposal|working|done|failed|note, text, session,
   commit? }` – `commit` only for an `approved` task.
+- **Hammer AI on free Groq** (the owner, 18 December: „hammer ai … nie działa taki 75% czasu”): one question used to
+  send all 27 tools with their descriptions (~10 k tokens), over the per-minute limit of most free Groq models, so
+  answers ran out of models („Model AI ma teraz przerwę”). On a compact provider (`ai.compact()`) a request now carries
+  the reading tools (`CORE_TOOLS`), the card tools whose topic the owner's words name (`TOPIC_TOOLS`, accents dropped;
+  the question before counts too) and `wiecej_narzedzi`, with which the model adds any other tool by name; a Groq
+  refusal „attempted to call tool 'x' which was not in request.tools” adds it and asks again (twice at most); earlier
+  messages are cut to 1200 characters (`src/web/agentpanel.js`, `test/agent-free-ai.test.js`). A plain question is
+  ~2.6 k tokens, a card question 3–4.5 k. Claude (paid) still gets every tool. **The inbox has `ai`**: provider, each
+  model's state (ok / limited / unavailable, requests and tokens today), answers ok / failed today and the last 10
+  failures (kind, status, code – never text) – read it first when the owner says Hammer AI does not work. Needs „Wdróż”.
 - **No TikTok tab any more** (the owner, 18 December: TikTok for Developers refused the app – „nie trza mi tego”):
   Hammer AI has no TikTok tab, the bot no `/api/agent/tiktok…` routes and no TIKTOK_* keys; at the next start the bot
   deletes the old token file `data/tiktok.json` and keeps the queued films in `data/tiktok/` with a list `filmy.json`
