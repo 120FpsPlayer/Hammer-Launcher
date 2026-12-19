@@ -3,7 +3,8 @@
 // Partnerships on the Hammer Launcher server: the 🤝 PARTNERSTWA category (/build, /build only:update, made by the
 // feature itself), the admin panel's „Partnerstwa” tab – a partner's Discord server gets a channel with a card, its
 // Minecraft server goes to the launcher's featured list – the logo upload, the announcements, and the website's
-// „Partnerzy” page. And the streamers: the 🎥 STREAMERZY category right after it, a channel per streamer (the kind
+// „Partnerzy” page. And the streamers: the 🎥 STREAMERZY category right above it (both under 💬 SPOŁECZNOŚĆ – moved there
+// once on a server built before, src/features/layoutsync.js), a channel per streamer (the kind
 // „Streamer”: stream channels required, their own Discord and Minecraft server optional), the kind change that moves
 // the channel between the two categories, the two lists counted apart, the page's section „Streamerzy”. Over real HTTP
 // against a local copy of the website with a fake Discord server; at the end the tab and the page in a real browser.
@@ -121,7 +122,7 @@ function categoryOrder(g = guild) {
   return [...g.channels.cache.values()].filter((c) => c.type === ChannelType.GuildCategory).sort((a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1)).map((c) => keyOf[c.id] ?? c.name);
 }
 const streamersCategory = () => guild.channels.cache.get(db.build(guild.id).categories.catStreamers);
-const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catPartnerships', 'catStreamers', 'catSupport', 'catCommunity', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
+const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
 
 /** A PNG of any size (a real one – zlib and CRCs). */
 function png(width, height) {
@@ -153,7 +154,7 @@ const cleanUp = async () => {
   for (const p of [...partners.list(guild.id)]) await partners.remove(guild, p.id);
 };
 
-test('/build: 🤝 PARTNERSTWA right after 🛒 HAMMERSHOP and before 🎧 POMOC – #współpraca in it, read-only for members, the team and the bot write', () => {
+test('/build: 🤝 PARTNERSTWA under 💬 SPOŁECZNOŚĆ, right after 🎥 STREAMERZY – #współpraca in it, read-only for members, the team and the bot write', () => {
   assert.deepEqual(CATEGORIES.map((c) => c.key), ORDER);
   assert.deepEqual(categoryOrder(), ORDER);
   const cat = category();
@@ -189,7 +190,7 @@ test('/build only:update on a server built before partnerships: the category and
   const { partnerships: _ch, ...channels } = b.channels;
   const { partnerships: _p, ...posts } = b.posts;
   db.setBuild(g.id, { ...b, categories, channels, posts });
-  assert.deepEqual(categoryOrder(g).slice(3, 6), ['catPartner', 'catStreamers', 'catSupport']);
+  assert.deepEqual(categoryOrder(g).slice(5, 8), ['catCommunity', 'catStreamers', 'catStaff']);
   const run = async () => {
     const i = createInteraction({ guild: g, member: g.members.cache.get(g.ownerId) ?? g.addMember(g.ownerId), kind: 'command', commandName: 'build', options: { only: 'update' } });
     await handle(i, commands);
@@ -198,7 +199,7 @@ test('/build only:update on a server built before partnerships: the category and
   const out = await run();
   assert.match(out, /Serwer zaktualizowany/);
   assert.match(out, /PARTNERSTWA/);
-  assert.deepEqual(categoryOrder(g), ORDER, 'Discord puts a new category at the bottom – the bot moves it under HAMMERSHOP');
+  assert.deepEqual(categoryOrder(g), ORDER, 'Discord puts a new category at the bottom – the bot moves it under STREAMERZY');
   const info = g.channels.cache.get(db.build(g.id).channels.partnerships);
   assert.equal(info.parentId, db.build(g.id).categories.catPartnerships);
   assert.match(text(info), /Jak zostać partnerem\?/);
@@ -550,10 +551,10 @@ test('🎥 Streamer: an add-on to Discord (Discord + Streamer, Discord + Minecra
 const childrenOf = (cat) => guild.channels.cache.filter((c) => c.parentId === cat.id).map((c) => c.id);
 const labelsOf = (card) => [...JSON.stringify(card.components.map((c) => c.toJSON())).matchAll(/"label":"([^"]+)"/g)].map((m) => m[1]);
 
-test('/build: 🎥 STREAMERZY right after 🤝 PARTNERSTWA – #o-streamerach in it, read-only: who the streamers are, the „🔴 na żywo” note, how to become one; /build only:update adds both – once', async () => {
+test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNERSTWA – #o-streamerach in it, read-only: who the streamers are, the „🔴 na żywo” note, how to become one; /build only:update adds both – once', async () => {
   const cat = streamersCategory();
   assert.equal(cat.name, '〔 🎥 STREAMERZY 〕');
-  assert.deepEqual(categoryOrder().slice(4, 7), ['catPartnerships', 'catStreamers', 'catSupport']);
+  assert.deepEqual(categoryOrder().slice(5, 9), ['catCommunity', 'catStreamers', 'catPartnerships', 'catStaff']);
   const info = channel('streamers');
   assert.equal(info.parentId, cat.id);
   assert.equal(info.name, '🎬┃ᴏ-ꜱᴛʀᴇᴀᴍᴇʀᴀᴄʜ');
@@ -590,7 +591,7 @@ test('/build: 🎥 STREAMERZY right after 🤝 PARTNERSTWA – #o-streamerach in
   const { streamers: _ch, ...channels } = b.channels;
   const { streamers: _p, ...posts } = b.posts;
   db.setBuild(g.id, { ...b, categories, channels, posts });
-  assert.deepEqual(categoryOrder(g).slice(4, 6), ['catPartnerships', 'catSupport']);
+  assert.deepEqual(categoryOrder(g).slice(5, 8), ['catCommunity', 'catPartnerships', 'catStaff']);
   const run = async () => {
     const i = createInteraction({ guild: g, member: g.members.cache.get(g.ownerId) ?? g.addMember(g.ownerId), kind: 'command', commandName: 'build', options: { only: 'update' } });
     await handle(i, commands);
@@ -599,7 +600,7 @@ test('/build: 🎥 STREAMERZY right after 🤝 PARTNERSTWA – #o-streamerach in
   const out = await run();
   assert.match(out, /Serwer zaktualizowany/);
   assert.match(out, /STREAMERZY/);
-  assert.deepEqual(categoryOrder(g), ORDER, 'the new category goes right under PARTNERSTWA');
+  assert.deepEqual(categoryOrder(g), ORDER, 'the new category goes right under SPOŁECZNOŚĆ, above PARTNERSTWA');
   const made = g.channels.cache.get(db.build(g.id).channels.streamers);
   assert.equal(made.parentId, db.build(g.id).categories.catStreamers);
   assert.match(text(made), /Jak zostać streamerem\?/);

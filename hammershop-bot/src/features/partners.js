@@ -16,7 +16,7 @@
  *               and TikTok – buttons on the card, and a „🔴 na żywo” post on the partner's channel while a stream is on
  *               (deleted when it ends)
  *   streamer    a streamer of their own (not an add-on): always a read-only channel under 🎥 STREAMERZY – the category
- *               right after 🤝 PARTNERSTWA – named 🎥┃nick, with a card that says „Streamer”: the stream channels (at
+ *               right above 🤝 PARTNERSTWA, both under 💬 SPOŁECZNOŚĆ – named 🎥┃nick, with a card that says „Streamer”: the stream channels (at
  *               least one), and – only when they have them – their own Discord server (the invite is optional) and
  *               their Minecraft server (optional; on the launcher's featured list with the tag „streamer”: the launcher
  *               shows tags to players as they are). The „🔴 na żywo” posts go to that channel, and so does the daily

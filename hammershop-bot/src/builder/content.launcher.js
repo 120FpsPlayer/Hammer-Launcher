@@ -73,12 +73,13 @@ function information(x, build) {
         `> ${x.ch('offers')} – co dziś jest w Sklepie: okazja dnia, nowe oferty, paczki młotków i przeceny\n> ${x.ch('faq')} – szybkie odpowiedzi\n` +
         (x.url('status') ? `> ${x.ch('status')} – czy logowanie i pobieranie teraz działają\n` : '') +
         `### ${x.E('cart')} HammerShop\n> ${x.ch('hammershop')} – HammerShop, nasz współtwórca\n` +
-        (x.url('partnerships') ? `### ${x.E('group')} Partnerstwa\n> ${x.ch('partnerships')} – nasi partnerzy i jak zostać jednym z nich\n` : '') +
-        (x.url('streamers') ? `### 🎥 Streamerzy\n> ${x.ch('streamers')} – nasi streamerzy i jak zostać jednym z nich\n` : '') +
         `### ${x.E('ticket')} Pomoc\n` +
         `> ${x.ch('tickets')} – otwórz ticket (zrzuty ekranu i linki wyślesz w nim bez problemu)\n> ${x.ch('bugs')} – jak zgłosić błąd\n> ${x.ch('suggestions')} – Twoje pomysły na nowe funkcje\n` +
         `### ${x.E('chat')} Społeczność\n` +
-        `> ${x.ch('chat')} · ${x.ch('giveaways')} · ${x.ch('leaderboard')}`,
+        `> ${x.ch('chat')} · ${x.ch('giveaways')} · ${x.ch('leaderboard')}` +
+        // under Społeczność, streamers above partners – the order of the server's categories (layout.launcher.js)
+        (x.url('streamers') ? `\n### 🎥 Streamerzy\n> ${x.ch('streamers')} – nasi streamerzy i jak zostać jednym z nich` : '') +
+        (x.url('partnerships') ? `\n### ${x.E('group')} Partnerstwa\n> ${x.ch('partnerships')} – nasi partnerzy i jak zostać jednym z nich` : ''),
     ),
   );
 

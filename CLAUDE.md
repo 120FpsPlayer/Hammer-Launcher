@@ -654,7 +654,11 @@ AI panel („Jarvis”) begins with nothing else.
   **The 🎥 STREAMERZY category** (the owner, 15 December: „dodaj kategorię streamerów … własny kanał tam i tak jak
   partnerstwo … ich dc, serwer mc i że streamer”): a fourth kind in /admin → „Partnerstwa”, **„Streamer”**
   (`partners.js` `KINDS`, `isStreamer`). A streamer gets a read-only channel `🎥┃nick` in the category `catStreamers`
-  „🎥 STREAMERZY”, right after 🤝 PARTNERSTWA, with a card: the stream channels (at least one of Twitch / YouTube /
+  „🎥 STREAMERZY” with a card. **Both categories stand under 💬 SPOŁECZNOŚĆ, 🎥 STREAMERZY above 🤝 PARTNERSTWA** (the
+  owner, 19 December: „daj kategorie partnerstw i streamerów pod kategorię społeczność, i żeby streamer był nad
+  partnerstwami”; layout.launcher.js order, the #informacje guide follows; a server built before gets them moved once
+  at the next start – `layoutsync.placeCreatorCategories`, marker `creatorsPlaced`, then a hand move stays;
+  `test/creator-categories.test.js`). The card has the stream channels (at least one of Twitch / YouTube /
   Kick / TikTok is required), then their own Discord server and Minecraft server when they have them (both optional;
   the Minecraft server goes to the launcher's featured list with the tag **„streamer”**, a partner's keeps „partner”).
   The category starts with `🎬 o-streamerach` (`content.launcher.js` `streamersInfo`); on a server built before, the

@@ -107,7 +107,7 @@ test('/build makes the Hammer Launcher server: its name, its mark as the icon, i
   assert.match(channel('launcher').name, /📥/);
   assert.match(channel('statDownloads').name, /^📥/);
   assert.equal(channel('chat').messageList.length, 0, 'no cards in #czat');
-  assert.deepEqual(CATEGORIES.map((c) => c.key), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catPartnerships', 'catStreamers', 'catSupport', 'catCommunity', 'catStaff', 'catLogs', 'catTickets', 'catClosed']);
+  assert.deepEqual(CATEGORIES.map((c) => c.key), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed']);
 
   const names = guild.roles.cache.map((r) => r.name);
   for (const name of ['🔨 Hammer Launcher', '👑 CEO', '💻 Developer', '🧪 Tester', '✅ Członek', '🚀 Aktualizacje']) assert.ok(names.includes(name), name);

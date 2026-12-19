@@ -17,6 +17,11 @@
  * .minAccountAgeDays 0), and Discord's own verification level comes down once to what config.launcher.json asks
  * (server.verificationLevel 1 = a verified e-mail – the least a Community server may have; 2 also wanted an account
  * older than five minutes). Only lowered, and only once – a level the owner sets by hand later stays.
+ *
+ * And of 19 December (the owner: „daj kategorie partnerstw i streamerów pod kategorię społeczność, i żeby streamer był
+ * nad partnerstwami”): 🎥 STREAMERZY and then 🤝 PARTNERSTWA go right under 💬 SPOŁECZNOŚĆ, where layout.launcher.js
+ * has them now – once (marker `creatorsPlaced`): categories the owner moves by hand later stay where he puts them.
+ * A category the server does not have yet is made in that place by itself (update.placeCategory).
  */
 
 const db = require('../lib/db');
@@ -88,12 +93,45 @@ async function openVerification(client) {
   return changed;
 }
 
+/** 🎥 STREAMERZY, then 🤝 PARTNERSTWA – the order they go in, each under the one before it in the layout. */
+const CREATOR_CATEGORIES = ['catStreamers', 'catPartnerships'];
+
+/**
+ * Moves 🎥 STREAMERZY and 🤝 PARTNERSTWA under 💬 SPOŁECZNOŚĆ on every server built before, once (update.placeCategory
+ * puts a category right under the nearest one layout.js has before it). → how many servers had a category moved.
+ */
+async function placeCreatorCategories(client) {
+  const { placeCategory } = require('../builder/update');
+  const busy = require('../builder/session').running;
+  let moved = 0;
+  for (const guildId of db.allGuildIds()) {
+    const guild = client.guilds.cache.get(guildId);
+    const build = db.build(guildId);
+    if (!guild || !build || build.creatorsPlaced || busy.has(guildId) || guild.available === false) continue;
+    const categories = build.categories ?? {};
+    const present = CREATOR_CATEGORIES.filter((key) => categories[key] && guild.channels.cache.has(categories[key]));
+    let ok = true;
+    for (const key of present) {
+      ok = await placeCategory(guild, key, categories).then(
+        () => true,
+        (err) => (console.warn('[kategorie] streamerzy i partnerstwa:', err?.message ?? err), false),
+      );
+      if (!ok) break; // no permission right now – the next start tries again
+    }
+    if (!ok) continue;
+    if (present.length) moved += 1;
+    db.setBuild(guildId, { ...db.build(guildId), creatorsPlaced: true });
+  }
+  return moved;
+}
+
 async function syncLayout(client) {
   await removeRetiredServers(client).catch((err) => console.warn('[serwery]', err?.message ?? err));
   await addOffersChannel(client).catch((err) => console.warn('[oferty-dnia]', err?.message ?? err));
   await openVerification(client).catch((err) => console.warn('[weryfikacja]', err?.message ?? err));
+  await placeCreatorCategories(client).catch((err) => console.warn('[kategorie]', err?.message ?? err));
 }
 
 hooks.on('ready', (client) => (profile.launcher ? syncLayout(client) : null));
 
-module.exports = { removeRetiredServers, addOffersChannel, openVerification, syncLayout };
+module.exports = { removeRetiredServers, addOffersChannel, openVerification, placeCreatorCategories, syncLayout };
