@@ -611,6 +611,12 @@ AI panel („Jarvis”) begins with nothing else.
   apart from the list's `done`), `ponownie` asks again. Same slow sender (one DM every 3 s, resumes after a restart),
   admin `POST pings/dm { ask }`, the card in /agent, `stan_panelu` → `powiadomienia_na_priv.co`. Say to Hammer AI e.g.
   „wyślij każdemu na pv pytanie o ping giveaway”. `test/pingask.test.js`. Ran only against the fake Discord.
+  **Every role described** (the same day: „zupdatuj te kanały, żeby były wszystkie role dobrze i w informacjach”): the
+  #role card „Role na serwerze” lists 🚀 Booster and 🤖 Boty too, in the role list's order, partner / streamer with their
+  categories; every notification list (#role, the DM after verifying, the „Wybierz powiadomienia” card) says where
+  each ping lands (`selfroles.pingLine` – `channel` / `where` in `SELF_ROLES`); #informacje names the pings and points
+  every role to #role, the opening card on #ogłoszenia names 📢 Ogłoszenia, the FAQ has „Role i pingi na Discordzie”.
+  cardsync redraws them a minute after „Wdróż”.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).

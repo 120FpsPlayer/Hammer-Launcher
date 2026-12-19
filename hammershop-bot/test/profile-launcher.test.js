@@ -159,7 +159,7 @@ test('🤝 Partner: no permissions of its own, listed above 💎 Hammer+ – and
   assert.ok(streamer, '/build makes 🎥 Streamer');
   assert.equal(streamer.permissions.bitfield, 0n);
   assert.ok(pos('partner') > pos('streamer') && pos('streamer') > pos('hammerPlus'), 'between 🤝 Partner and 💎 Hammer+');
-  assert.match(channelText('roles'), new RegExp(`<@&${streamer.id}> – nasi streamerzy i partnerzy, którzy streamują`));
+  assert.match(channelText('roles'), new RegExp(`<@&${streamer.id}> – nasi streamerzy – nadaje ją zespół; każdy ma swój kanał w kategorii 🎥 STREAMERZY`));
   assert.match(channelText('partnerships'), new RegExp(`🎥 \\*\\*Streamujesz\\?\\*\\*[\\s\\S]*dostaniesz rangę <@&${streamer.id}>`));
   const s = await partnerRole.role(old, 'streamer');
   assert.equal(s.name, '🎥 Streamer');

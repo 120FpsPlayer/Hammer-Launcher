@@ -66,7 +66,7 @@ function information(x, build) {
   guide.addTextDisplayComponents(
     text(
       `### ${x.E('home')} Zacznij tutaj\n` +
-        `> ${x.ch('rules')} – zasady serwera i launchera\n> ${x.ch('announcements')} – oficjalne ogłoszenia\n> ${x.ch('roles')} – role i powiadomienia (wybierzesz je też na priv, zaraz po weryfikacji)\n` +
+        `> ${x.ch('rules')} – zasady serwera i launchera\n> ${x.ch('announcements')} – oficjalne ogłoszenia\n> ${x.ch('roles')} – kto jest kim i role z pingami: ogłoszenia, giveawaye, aktualizacje, partnerzy i Sklep (wybierzesz je też na priv, zaraz po weryfikacji)\n` +
         `### ${x.E('rocket')} Launcher\n` +
         `> ${x.ch('launcher')} – pobierz launcher i poznaj Hammer Client\n> ${x.ch('updates')} – nowe wersje i lista zmian\n> ${x.ch('news')} – aktualności, które widać też w launcherze\n` +
         `> ${x.ch('plus')} – Hammer+, Sklep i młotki 🔨: co dają i jak je zdobyć\n` +
@@ -87,7 +87,8 @@ function information(x, build) {
     text(
       `# ${x.E('shield')} Nasz zespół\nLudzie, dzięki którym **${x.brand}** działa.\n` +
         `> ${x.role('founder')} · ${x.role('coowner')} – prowadzą projekt i giveawaye\n> ${x.role('developer')} – tworzy launcher i Hammer Client\n` +
-        `> ${x.role('support')} – odpowiada na tickety i pytania\n> ${x.role('tester')} – testuje nowe wersje przed wydaniem`,
+        `> ${x.role('support')} – odpowiada na tickety i pytania\n> ${x.role('tester')} – testuje nowe wersje przed wydaniem\n` +
+        `-# Wszystkie role – ${x.role('hammerPlus', '💎 Hammer+')}, ${x.role('booster', '🚀 Booster')}, ${x.role('partner', '🤝 Partner')}, ${x.role('streamer', '🎥 Streamer')} i role z pingami – opisaliśmy na ${x.ch('roles')}.`,
     ),
   );
   team.addSeparatorComponents(divider());
@@ -139,7 +140,7 @@ function announcements(x, build) {
     c,
     `# ${x.E('sparkles')} ${x.brand} już działa!\nWitamy w domu naszego launchera. 🧡\n\n` +
       `> ${x.E('download')} Pobierz launcher na ${x.ch('launcher')}\n> ${x.E('rocket')} Nowe wersje ogłaszamy na ${x.ch('updates')}\n` +
-      `> ${x.E('bell')} Odbierz role z powiadomieniami na ${x.ch('roles')}, żeby nie przegapić żadnej nowości`,
+      `> ${x.E('bell')} Odbierz rolę ${x.role('pingAnnouncements', '📢 Ogłoszenia')} na ${x.ch('roles')} – pingniemy Cię przy każdym ważnym ogłoszeniu`,
     x.icon,
   );
   c.addTextDisplayComponents(text(`-# Zespół ${x.brand} · ${ts(build?.at ?? Date.now(), 'D')}`));
@@ -280,6 +281,19 @@ function faq(x) {
       ? ['Czy mogę dołączyć do zespołu?', `Teraz nie prowadzimy rekrutacji. Gdy ruszy, ogłosimy to na ${x.ch('announcements')}.`]
       : ['Czy mogę dołączyć do zespołu?', `Jasne – otwórz ticket **Rekrutacja** na ${x.ch('tickets')}.`],
   ];
+  const discordQa = [
+    [
+      'Jak dostać pingi?',
+      `Wybierz role na ${x.ch('roles')} albo z listy, którą bot wysyła na priv zaraz po weryfikacji. ${x.role('pingAnnouncements', '📢 Ogłoszenia')} – ważne ogłoszenia, ` +
+        `${x.role('pingGiveaways', '🎉 Ping giveaway')} – każdy nowy giveaway na ${x.ch('giveaways')}, ${x.role('pingUpdates', '🚀 Aktualizacje')} – każda nowa wersja na ${x.ch('updates')}, ` +
+        `${x.role('pingPartners', '🤝 Ping partnerski')} – codziennie o 18:00 na kanałach partnerów, ${x.role('pingShop', '🛒 Ping sklep')} – codziennie o 12:00 na ${x.ch('offers')}. Kliknij rolę jeszcze raz, żeby ją zdjąć.`,
+    ],
+    [
+      'Skąd się biorą inne role?',
+      `${x.role('hammerPlus', '💎 Hammer+')} bot daje sam, dopóki działa Twój Hammer+ (wystarczy włączony Discord na komputerze z launcherem). ${x.role('booster', '🚀 Booster')} – sam, zaraz po boostcie serwera. ` +
+        `${x.role('partner', '🤝 Partner')} i ${x.role('streamer', '🎥 Streamer')} – nadaje zespół po ticketcie **Partnerstwo** na ${x.ch('tickets')}. Kto jest kim, zobaczysz na ${x.ch('roles')}.`,
+    ],
+  ];
   const list = (pairs) => pairs.map(([q, a]) => `**${x.E('arrow_right')} ${q}**\n> ${a}`).join('\n\n');
   const c = container(COLORS.brand);
   header(c, `# ${x.E('question')} Najczęściej zadawane pytania\nNie ma tu Twojego pytania? Otwórz ticket na ${x.ch('tickets')}.`, x.icon);
@@ -287,6 +301,7 @@ function faq(x) {
   c.addTextDisplayComponents(text(`### ${x.E('rocket')} Launcher i gra\n${list(qa)}`));
   const more = container(COLORS.brand);
   more.addTextDisplayComponents(text(`### ${x.E('star')} Hammer+, Sklep i młotki\n${list(plusQa)}`));
+  more.addTextDisplayComponents(text(`### ${x.E('bell')} Role i pingi na Discordzie\n${list(discordQa)}`));
   return [card(c), card(more)];
 }
 

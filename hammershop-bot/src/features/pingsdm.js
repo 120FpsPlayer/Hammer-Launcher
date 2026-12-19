@@ -342,7 +342,7 @@ async function post(guild, { channel: wanted, text: own = '' } = {}) {
   const channel = guild.channels.cache.get(found.id);
   const intro = String(own ?? '').trim().slice(0, MAX_TEXT) || 'Wybierz, o czym chcesz dostawać pingi – kliknij przycisk i zaznacz na liście (możesz kilka albo żadne). Listę widzisz tylko Ty, a to, co masz teraz, jest już zaznaczone.';
   const c = container(COLORS.brand);
-  c.addTextDisplayComponents(text(`# ${e(guild, 'bell')} Powiadomienia z ${config.brand.name}\n${intro}\n` + list.map((s) => `> ${e(guild, s.icon)} **${s.label}** – ${s.description}`).join('\n')));
+  c.addTextDisplayComponents(text(`# ${e(guild, 'bell')} Powiadomienia z ${config.brand.name}\n${intro}\n` + list.map((s) => selfroles.pingLine(guild, s)).join('\n')));
   c.addActionRowComponents(row(btn('sr:open', 'Wybierz powiadomienia', ce(guild, 'bell'), ButtonStyle.Primary)));
   const sent = await channel.send(v2(c, { mentions: { parse: [] } }));
   return { url: sent?.url ?? null, channelId: channel.id, channelName: channel.name, messageId: sent?.id ?? null };

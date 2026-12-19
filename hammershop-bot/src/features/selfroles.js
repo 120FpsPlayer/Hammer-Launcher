@@ -12,25 +12,37 @@ const profile = require('../lib/profile');
 
 /** Notification roles members can toggle in #roles (button id: sr:<key>). */
 const SELF_ROLES = [
-  { key: 'pingAnnouncements', label: 'Ogłoszenia', icon: 'bell', description: 'ważne nowości, aktualizacje i otwarcia' },
+  { key: 'pingAnnouncements', label: 'Ogłoszenia', icon: 'bell', description: profile.launcher ? 'ważne ogłoszenia i nowości od zespołu' : 'ważne nowości, aktualizacje i otwarcia', channel: 'announcements' },
   // On the launcher's server it is „🎉 Ping giveaway”, like the two daily pings below (the owner, 19 December).
-  { key: 'pingGiveaways', label: profile.launcher ? 'Ping giveaway' : 'Giveawaye', icon: 'gift', description: 'każdy nowy giveaway' },
+  { key: 'pingGiveaways', label: profile.launcher ? 'Ping giveaway' : 'Giveawaye', icon: 'gift', description: 'każdy nowy giveaway', channel: 'giveaways' },
   // The third one is the server's own: the shop pings for restocks, the launcher's server for new versions.
-  profile.launcher ? { key: 'pingUpdates', label: 'Aktualizacje', icon: 'rocket', description: 'każda nowa wersja launchera' } : { key: 'pingRestocks', label: 'Dostawy', icon: 'box', description: 'nowe produkty i dostawy' },
+  profile.launcher ? { key: 'pingUpdates', label: 'Aktualizacje', icon: 'rocket', description: 'każda nowa wersja launchera', channel: 'updates' } : { key: 'pingRestocks', label: 'Dostawy', icon: 'box', description: 'nowe produkty i dostawy' },
   // The launcher's server has partners: their channels get one ping a day at 18:00 – for this role, not @everyone.
-  ...(profile.launcher ? [{ key: 'pingPartners', label: 'Ping partnerski', icon: 'group', description: 'codziennie o 18:00 – nasi partnerzy i ich serwery' }] : []),
+  ...(profile.launcher ? [{ key: 'pingPartners', label: 'Ping partnerski', icon: 'group', description: 'codziennie o 18:00 – nasi partnerzy i ich serwery', where: 'na kanałach partnerów' }] : []),
   // …and the Sklep: one ping a day at 12:00 on #🔥 oferty-dnia (src/features/offersping.js).
-  ...(profile.launcher ? [{ key: 'pingShop', label: 'Ping sklep', icon: 'cart', description: 'codziennie o 12:00 – oferty dnia w Sklepie' }] : []),
+  ...(profile.launcher ? [{ key: 'pingShop', label: 'Ping sklep', icon: 'cart', description: 'codziennie o 12:00 – oferty dnia w Sklepie', channel: 'offers' }] : []),
 ];
 
 /** The notification roles this server really has. */
 const available = (guild) => SELF_ROLES.filter((s) => db.roleId(guild.id, s.key));
+
+/** Where a ping lands, for the lists on #role and in DMs: „ · na #giveawaye”, or '' when the channel is gone. */
+function whereOf(guild, s) {
+  if (s.where) return ` · ${s.where}`;
+  const id = s.channel ? db.channelId(guild.id, s.channel) : null;
+  return id ? ` · na <#${id}>` : '';
+}
+
+/** One line of a notification list: icon, name, what it pings for and where. */
+const pingLine = (guild, s) => `> ${e(guild, s.icon)} **${s.label}** – ${s.description}${whereOf(guild, s)}`;
 
 /** Who-is-who card + the notification role buttons (posted in #roles). */
 function rolesPanels(guild) {
   const r = (key) => (db.roleId(guild.id, key) ? `<@&${db.roleId(guild.id, key)}>` : null);
   const line = (key, desc) => (r(key) ? `> ${r(key)} – ${desc}` : null);
   const lines = (list) => list.map(([k, d]) => line(k, d)).filter(Boolean).join('\n');
+  const ch = (key, fallback = '') => (db.channelId(guild.id, key) ? `<#${db.channelId(guild.id, key)}>` : fallback);
+  const on = (key) => (ch(key) ? ` na ${ch(key)}` : '');
 
   const guide = container(COLORS.brand);
   guide.addTextDisplayComponents(text(`# ${e(guild, 'crown')} Role na serwerze\nKto jest kim na **${config.brand.name}** i jak zdobyć każdą rolę.`));
@@ -39,14 +51,14 @@ function rolesPanels(guild) {
     text(
       `### ${e(guild, 'shield')} Zespół\n` +
         lines([
-          ['brand', profile.launcher ? `sam bot ${config.brand.name} – przez niego działają tickety, weryfikacja i ogłoszenia nowych wersji` : `sam bot ${config.brand.name} – przez niego działają sklep, tickety i zamówienia`],
-          ['founder', `właściciel ${config.brand.name}`],
+          ['brand', profile.launcher ? `sam bot ${config.brand.name} – przez niego działają tickety, weryfikacja, giveawaye, pingi i ogłoszenia nowych wersji` : `sam bot ${config.brand.name} – przez niego działają sklep, tickety i zamówienia`],
+          ['founder', profile.launcher ? `właściciel ${config.brand.name} – prowadzi projekt i giveawaye` : `właściciel ${config.brand.name}`],
           ['coowner', profile.launcher ? 'prowadzi projekt i giveawaye razem z CEO' : 'prowadzi sklep razem z CEO'],
           ['developer', 'tworzy launcher i Hammer Client'],
           ['manager', profile.launcher ? 'zarządza zespołem i serwerem' : 'zarządza zespołem i sklepem'],
           ['admin', 'administracja serwera'],
           ['moderator', 'dba o bezpieczeństwo czatu i obsługuje zgłoszenia'],
-          ['support', 'odpowiada na tickety i pytania'],
+          ['support', `odpowiada na tickety i pytania${on('tickets')}`],
           ['seller', 'obsługuje zamówienia i dostawy'],
         ]),
     ),
@@ -57,11 +69,23 @@ function rolesPanels(guild) {
         lines([
           ['loyal', `nadawana automatycznie po ${count(config.shop.loyalAfterOrders || 5, 'zrealizowanym zamówieniu', 'zrealizowanych zamówieniach', 'zrealizowanych zamówieniach')}`],
           ['customer', 'nadawana automatycznie po pierwszym zrealizowanym zamówieniu'],
-          ['partner', 'osoby z serwerów, z którymi współpracujemy – nadaje ją zespół'],
-          ['streamer', 'nasi streamerzy i partnerzy, którzy streamują – gdy wejdą na live, damy znać na ich kanale; nadaje ją zespół'],
-          ['hammerPlus', 'nadawana automatycznie, dopóki działa Twój Hammer+ – kupisz go w launcherze: Sklep → „Hammer+ i młotki”'],
+          ['booster', `nadawana automatycznie, dopóki boostujesz serwer – dziękujemy!${ch('boosters') ? ` (${ch('boosters')})` : ''}`],
           ['tester', 'testuje nowe wersje przed wydaniem – nadaje ją zespół'],
-          ['member', 'każdy po weryfikacji'],
+          [
+            'partner',
+            profile.launcher
+              ? `osoby z serwerów, z którymi współpracujemy – nadaje ją zespół; każdy partner ma swój kanał w kategorii 🤝 PARTNERSTWA${ch('partnerships') ? `, a jak nim zostać, przeczytasz na ${ch('partnerships')}` : ''}`
+              : 'osoby z serwerów, z którymi współpracujemy – nadaje ją zespół',
+          ],
+          [
+            'streamer',
+            profile.launcher
+              ? `nasi streamerzy – nadaje ją zespół; każdy ma swój kanał w kategorii 🎥 STREAMERZY, a gdy wejdzie na live, bot da tam znać${ch('streamers') ? ` (więcej na ${ch('streamers')})` : ''}`
+              : 'nasi streamerzy i partnerzy, którzy streamują – gdy wejdą na live, damy znać na ich kanale; nadaje ją zespół',
+          ],
+          ['hammerPlus', 'nadawana automatycznie, dopóki działa Twój Hammer+ – kupisz go w launcherze: Sklep → „Hammer+ i młotki”'],
+          ['bots', 'boty, które pomagają na serwerze'],
+          ['member', `każdy po weryfikacji${on('verify')}`],
         ]),
     ),
   );
@@ -70,7 +94,7 @@ function rolesPanels(guild) {
   pings.addTextDisplayComponents(
     text(
       `# ${e(guild, 'bell')} Powiadomienia\nWybierz, o czym chcesz dostawać pingi. Kliknij jeszcze raz, żeby zdjąć rolę.\n` +
-        available(guild).map((s) => `> ${e(guild, s.icon)} **${s.label}** – ${s.description}`).join('\n'),
+        available(guild).map((s) => pingLine(guild, s)).join('\n'),
     ),
   );
   const buttons = available(guild).map((s) => btn(`sr:${s.key}`, s.label, ce(guild, s.icon), ButtonStyle.Secondary));
@@ -205,7 +229,7 @@ function dmPanel(guild, member, { ticked = null, note = null, broadcast = false,
     ? `${String(intro ?? '').trim() || `Cześć! Wybierz z listy, o czym mamy dawać Ci znać pingiem na **${guild.name}** – możesz kilka albo żadne.`} ` +
       (hasAny ? 'To, co masz teraz, jest już zaznaczone.\n' : 'Teraz nie dostajesz żadnych pingów.\n')
     : `Dzięki za weryfikację na **${guild.name}**! Wybierz z listy, o czym mamy dawać Ci znać pingiem – możesz kilka albo żadne. Bez wyboru nie dostaniesz żadnych pingów.\n`;
-  c.addTextDisplayComponents(text(`# ${e(guild, 'bell')} Powiadomienia z ${config.brand.name}\n${first}` + available(guild).map((s) => `> ${e(guild, s.icon)} **${s.label}** – ${s.description}`).join('\n')));
+  c.addTextDisplayComponents(text(`# ${e(guild, 'bell')} Powiadomienia z ${config.brand.name}\n${first}` + available(guild).map((s) => pingLine(guild, s)).join('\n')));
   c.addActionRowComponents(pickerRow(guild, member, { customId: `${DM_SCOPE}:pick:${guild.id}${broadcast ? ':b' : ''}`, ticked }));
   if (note) {
     c.addSeparatorComponents(divider());
@@ -446,6 +470,6 @@ hooks.on('ready', (client) => {
 });
 
 module.exports = {
-  SELF_ROLES, PARTNER_PING, SHOP_PING, DM_SCOPE, OWN_LIST, ASK, available, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, askPanel, handleDmAsk,
+  SELF_ROLES, PARTNER_PING, SHOP_PING, DM_SCOPE, OWN_LIST, ASK, available, pingLine, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, askPanel, handleDmAsk,
   ensurePartnerPing, ensurePingRoles, renameOldPings,
 };
