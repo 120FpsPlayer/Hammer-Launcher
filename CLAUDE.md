@@ -11,7 +11,9 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.3** with **Hammer Client 3.0.2**; **2.0.2 is published** – 18 December, 18:44 UTC,
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.4** with **Hammer Client 3.0.2**; **2.0.3 is published** – 19 December, 12:46 UTC,
+  the 87c262f build with **Hammer Client 3.0.2**, described in „2.0.3 – published” below; installer SHA-256
+  af3edba6e22608fb592638c5eff39af87b748efac314944a9345150de4595b47; **2.0.2 was published** – 18 December, 18:44 UTC,
   the df82cd8 build with **Hammer Client 3.0.2**, described in „2.0.2 – published” below; installer SHA-256
   0a8bc2f7e88ea91d14e37bb45c60e80872500dbfd676e23e2db4cf52f21e6dfa; **2.0.1 was
   published** – 18 December, 15:11 UTC, the 03e7bb0 build with **Hammer Client 3.0.1**: the owner's big update of 14
@@ -62,7 +64,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 2.0.3 is published move the branch to 2.0.4,
+  the CI log of the build it came from. The owner publishes himself; once 2.0.4 is published move the branch to 2.0.5,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -586,9 +588,10 @@ AI panel („Jarvis”) begins with nothing else.
     website's `/launcher/polecaj?potwierdz=` and `POST referrals/confirm` stay for 2.0.1 launchers (the page confirms
     by itself once the friend is signed in). Hammer AI's prompt says it counts by itself. Needs „Wdróż” for the
     Discord match; not run on Windows or with a real Discord app (tests with fakes only).
-- **On the branch for 2.0.3** (the owner, 19 December, with a screenshot of Sklep → Skrzydła with Hammer+ on: „jak
-  już masz te rzeczy, to żeby pisało, że posiadasz już … teraz mam już Hammer+, więc mam już je, ale mogę ciągle je
-  kupić”, and „ikonka [oferty] może być z przezroczystym tłem lub z tłem, żeby można było wybrać”):
+- **2.0.3 – published** (19 December, 12:46 UTC, launcher 2.0.3 + Hammer Client 3.0.2; the bot side after
+  „Wdróż”) – the owner, 19 December, with a screenshot of Sklep → Skrzydła with Hammer+ on: „jak już masz te rzeczy,
+  to żeby pisało, że posiadasz już … teraz mam już Hammer+, więc mam już je, ale mogę ciągle je kupić”, and „ikonka
+  [oferty] może być z przezroczystym tłem lub z tłem, żeby można było wybrać”):
   - **What Hammer+ gives is „Masz w Hammer+”, not sold.** While an account's Hammer+ runs, a thing of its set has no
     price and no „Kup” anywhere in the Sklep: the tile and „Okazja dnia” say „Masz w Hammer+” (`views/shop.js`
     `inPlusOf` / `hasIt` / `haveChip`), the item window „Masz to już w Hammer+ – Nie musisz tego kupować – działa,
@@ -602,7 +605,27 @@ AI panel („Jarvis”) begins with nothing else.
     an edit leaves it out), sent to the launcher (`publicOffer` → `hammers.cleanOffer`), drawn as `.offer-icon.bare`
     on the banner, the offer cards and the pay window (`shopplus.js` `offerIcon`) and in the admin preview. 2.0.2
     launchers keep the tile.
-  - The bot side needs „Wdróż”; the launcher side comes with 2.0.3. Seen only in tests and the launcher's preview.
+  - The bot side needs „Wdróż”; the launcher side is in 2.0.3. Seen only in tests and the launcher's preview.
+- **On the branch for 2.0.4** (launcher 2.0.4, Hammer Client stays 3.0.2; the bot side after „Wdróż”) – the owner,
+  19 December, with a screenshot of Sklep → „Hammer+ i młotki”: „jak komuś dam kod do hammer+ to nie ma gdzie go
+  wpisać … nad tym linkiem do zapraszania … dodaj ten mam kod … w tym można tylko wpisać kod do hammer+ lub na
+  młotki”:
+  - **„Mam kod” in the Sklep** (`views/shopplus.js` `codeCard`): a card in the side column of „Hammer+ i młotki”, right
+    above „Zaproś znajomego” (on a narrow window it stands second). It takes **only** a Hammer+ code (`HP1.…` →
+    `api.plus.activate`, checked locally as when pasted) and a code-gift that gives młotki or Hammer+ (`HG-…` or an own
+    code; a gift that also holds looks is taken whole and shows the usual gift window, without „Do Sklepu” –
+    `codegift.js` `show(…, { inShop: true })`). The launcher asks `codes.redeem(code, { from: 'shop' })` → body
+    `{ code, from: 'shop' }`; the bot (`launcher.js` `notForShop`, after the sign-in check) refuses with a pointer and
+    takes nothing: an item code or a looks-only gift → Skórka → „Mam kod” (409), a creator code → the window before
+    paying or „Wspieraj twórcę”, a promo code → the window before paying, unknown → 404. A bot before „Wdróż” ignores
+    `from` and takes any code here. Typed text survives the page drawing itself again (`codeDraft`). Skórka → „Mam kod”
+    still takes everything as before, except that a pasted `HP1.…` is cleared with a toast pointing to the Sklep.
+  - Every text that said „Hammer+ → „Mam kod” → wklej → Aktywuj” now says **Sklep → „Hammer+ i młotki” → „Mam kod” →
+    wklej → „Użyj kodu”**: the bot's DMs and receipts, Hammer AI's prompt and tools, the ticket snippets in
+    `config.launcher.json`, the website's /hammer-plus, /regulamin and /pomoc, /admin and /agent, the code-gift pointer
+    in `codes.quote` (`giftcodes.placeOf` – Skórka for a looks-only gift). The launcher's own Hammer+ note
+    (`plus.js`) says the same.
+  - Seen only in tests and the launcher's preview – not on Windows, not with the real bot.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

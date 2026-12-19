@@ -4,8 +4,8 @@
    – the offers' banner at the very top of the Sklep: the owner's featured offers turn every 10 s (one dot per offer, the
      one shown a gold pill – a click switches; a pause under the mouse, still for prefers-reduced-motion); without one a Hammer+ and młotki banner stands there,
    – the tab „Hammer+ i młotki”: Hammer+ for this very account, the owner's offers (once or every month), the packs of
-     młotki, the account's subscriptions with „Anuluj subskrypcję” / „Wznów”, „Zaproś znajomego” (views/plus.js) and
-     the wallet's history,
+     młotki, the account's subscriptions with „Anuluj subskrypcję” / „Wznów”, „Mam kod” (a Hammer+ code or a code for
+     młotki only – the owner, 19 December), „Zaproś znajomego” (views/plus.js) and the wallet's history,
    – the window before Stripe: what is bought, the field for a creator / promo code (the supported creator's code goes
      in by itself) and the consent box (the owner, 18 December: no „Masz kod?” card any more – the code goes in there),
    – the window that waits for Stripe while the player pays in the browser.
@@ -233,7 +233,7 @@
       };
       /** Asks the website what the code does to this very product – the reason is thrown when it does nothing. */
       async function apply(typed, fromSupport = false) {
-        if (/^hp1\./i.test(typed)) throw new Error('To kod Hammer+ – wpiszesz go na stronie Hammer+ w „Mam kod”.');
+        if (/^hp1\./i.test(typed)) throw new Error('To kod Hammer+ – zamknij to okno i wpisz go w „Mam kod” obok.');
         const promo = await api.hammers.promo(typed, true);
         const row = rowOf(promo, kind, item);
         if (!row) throw new Error(`Kod ${promo.code} nie działa na ten zakup.`);
@@ -713,14 +713,126 @@
   }
 
   /**
-   * The tab: Hammer+, the offers and the packs on the left; the subscriptions, „Zaproś znajomego” (where „Masz kod?” was
-   * – the code is typed in the window before paying now; the owner, 18 December) and the wallet beside them.
+   * „Mam kod” (the owner, 19 December, with a screenshot of this tab: „jak komuś dam kod do Hammer+, to nie ma gdzie
+   * go wpisać … nad tym linkiem do zapraszania dodaj ten mam kod … w tym można tylko wpisać kod do Hammer+ lub na
+   * młotki”). Two kinds of code only:
+   *   – a Hammer+ code HP1.… – checked here like on the Hammer+ page (plus.js, api.plus.activate – no internet needed),
+   *   – a code for młotki or Hammer+ from a giveaway, a contest or the team (a gift code – hammershop-bot
+   *     src/web/giftcodes.js), taken by the website with from: 'shop'; it refuses any other code BEFORE using it and
+   *     says where it goes (looks and items: Skórka → „Mam kod”; a creator / promo code: the window before paying).
+   * What the website or the code said stays under the field while the page draws itself again (codeNote).
+   */
+  let codeNote = null; // { ok, text, account, at }
+  let codeDraft = null; // { account, text } – what is typed stays when the page draws itself again (Hammer+ switched on, a refresh)
+  const NOTE_MS = 60_000;
+  /** The Skórka page on one of its tabs (views/skin.js HS.skinUi). */
+  const wardrobe = (to) => (HS.skinUi?.open ? HS.skinUi.open(to) : HS.go('skin'));
+  /** The wardrobe's tab of a thing a gift code gave (as the Skórka page's own „Mam kod” picks it). */
+  const giftTab = (t) => (t?.kind === 'cape' ? 'capes' : t?.kind === 'emote' ? 'emotes' : ui().ITEM_KINDS?.includes(t?.kind) ? 'items' : ['wings', 'halo', 'hat', 'pet', 'trail'].includes(t?.kind) ? 'extras' : 'codes');
+  function codeCard(st, draw) {
+    const input = h('input.input.sm-mycode-input', { maxLength: 400, placeholder: 'HP1.… albo HG-…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Kod na Hammer+ albo na młotki' });
+    const said = h('p.shop-code-error', { hidden: true, role: 'alert' });
+    const got = h('p.sm-mycode-got', { hidden: true, role: 'status' });
+    const note = codeNote && codeNote.account === st?.account?.id && Date.now() - codeNote.at < NOTE_MS ? codeNote : null;
+    if (note) Object.assign(note.ok ? got : said, { textContent: note.text, hidden: false });
+    if (codeDraft?.account === st?.account?.id) input.value = codeDraft.text;
+    input.addEventListener('input', () => {
+      // a code for młotki is written in capitals; a Hammer+ code (HP1.…) stays as it was pasted – its letters count
+      if (!/^hp1\./i.test(input.value)) {
+        const at = input.selectionStart;
+        input.value = input.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        input.setSelectionRange(at, at);
+      }
+      codeDraft = { account: st?.account?.id, text: input.value };
+      said.hidden = true;
+      codeNote = null;
+    });
+    const used = () => ((input.value = ''), (codeDraft = null));
+    const tell = (ok, text) => {
+      codeNote = { ok, text, account: st?.account?.id, at: Date.now() };
+      Object.assign(ok ? got : said, { textContent: text, hidden: false });
+      (ok ? said : got).hidden = true;
+      if (!got.isConnected) draw(); // the page drew itself again meanwhile (Hammer+ switched on) – the note goes there
+    };
+    const fresh = () =>
+      ui()
+        .load({ force: true })
+        .then(() => draw())
+        .catch(() => {});
+    const go = h('button.btn.gold', { type: 'submit' }, icon('check'), 'Użyj kodu');
+    const paste = h('button.btn.ghost.icon', { type: 'button', title: 'Wklej kod ze schowka', 'aria-label': 'Wklej kod ze schowka' }, icon('paste'));
+    paste.onclick = async () => {
+      const text = await attempt(() => api.plus.paste());
+      if (text === undefined) return;
+      if (!text) return void HS.toast('info', 'Schowek jest pusty – skopiuj kod z wiadomości i spróbuj jeszcze raz.');
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+    };
+    const form = h('form.sm-mycode-form', input, paste, go);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const typed = input.value.trim();
+      if (!typed) return input.focus();
+      codeNote = null;
+      said.hidden = true;
+      got.hidden = true;
+      // (the answer may come after the page drew itself again – the new card shows it, see tell)
+      HS.busy(go, async () => {
+        try {
+          if (/^hp1\./i.test(typed)) {
+            const res = await api.plus.activate(typed);
+            if (!res?.active) throw new Error(res?.text || 'Ten kod Hammer+ nie działa.');
+            HS.sound?.play?.('success');
+            used();
+            tell(true, `Hammer+ jest aktywny ${HS.plusUi.until(res)}. Miłej zabawy!`);
+            await HS.setPlus(res);
+            fresh();
+            return;
+          }
+          if (!/^[A-Z0-9_-]{4,24}$/.test(typed)) throw new Error('Kod Hammer+ zaczyna się od „HP1.”, a kod na młotki ma od 4 do 24 znaków: litery, cyfry, „-” i „_”.');
+          const res = await api.codes.redeem(typed, { from: 'shop' });
+          HS.sound?.play?.('success');
+          used();
+          if (res?.gift) {
+            tell(true, HS.codeGift.summary(res.gift));
+            HS.codeGift.show(res.gift, { inShop: true, onWardrobe: (t) => wardrobe(giftTab(t)) });
+          } else if (res?.item) {
+            // (a website from before this card takes any code – what it gave is the account's all the same)
+            tell(true, `Odebrane: ${res.item.name} – znajdziesz to w Skórka → „Mam kod”.`);
+          } else tell(true, 'Kod przyjęty.');
+          fresh();
+        } catch (err) {
+          // the website's own sentence, under the field – the player reads it where they typed
+          tell(false, err?.message ?? String(err));
+          input.focus();
+        }
+      });
+      return undefined;
+    });
+    const toSkin = h('button.link-btn', { type: 'button', onclick: () => wardrobe('codes') }, 'Skórka → „Mam kod”');
+    return h(
+      'section.card.sm-mycode-card',
+      h('span.codes-shine', { 'aria-hidden': 'true' }),
+      h('div.card-head', icon('key'), h('h2.grow', 'Mam kod')),
+      h('p.sm-mycode-lead', 'Masz kod na Hammer+ albo na młotki – z giveawayu, konkursu albo od nas? Wpisz go tutaj.'),
+      form,
+      said,
+      got,
+      h('p.sm-mycode-hint', h('span', 'Trafi na konto:'), ' ', st?.account?.name ? HS.raw(h('b', st.account.name)) : h('b', 'wybrane w launcherze'), h('span', '. Kod na wygląd wpiszesz w'), ' ', toSkin, h('span', ', a kod twórcy – w okienku przed płatnością.')),
+    );
+  }
+
+  /**
+   * The tab: Hammer+, the offers and the packs on the left; the subscriptions, „Mam kod” (Hammer+ and młotki only – the
+   * owner, 19 December), „Zaproś znajomego” right under it and the wallet beside them. (Creator and promo codes are
+   * typed in the window before paying – the owner, 18 December.)
    */
   function tab({ draw }) {
     const st = current();
     const website = String(state.info?.config?.website ?? 'https://hammerclient.com').replace(/\/+$/, '');
     const invite = HS.plusUi?.referralCard?.(website, { forever: st.plusUntil === 0 }) ?? null;
-    return h('div.shop-money', h('div.sm-main', plusCard(st, draw), offersCard(st, draw), packsCard(st, draw)), h('div.sm-side', subsCard(st), invite, factsCard(), historyCard(st)));
+    return h('div.shop-money', h('div.sm-main', plusCard(st, draw), offersCard(st, draw), packsCard(st, draw)), h('div.sm-side', subsCard(st), codeCard(st, draw), invite, factsCard(), historyCard(st)));
   }
 
   HS.shopPlus = { banner, tab, stop, payDialog, pay };

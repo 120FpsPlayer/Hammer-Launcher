@@ -178,7 +178,8 @@ test('how many people, until when, switched off, deleted – and the namespace s
   assert.throws(() => codes.addItem({ type: 'cosmetic', slot: 'hat', ref: 'crown', name: 'X', code: 'ZIMA-2026' }, OWNER.id), /już|zajęty|istnieje/i);
   assert.equal(codes.taken('zima-2026'), true);
   const quoted = codes.quote('ZIMA-2026', 'p30', NOBODY.id, { currency: 'pln' });
-  assert.match(quoted.error, /To kod-prezent, nie rabat – wpisz go w Hammer Launcherze: Skórka → „Mam kod”/);
+  // (it gives młotki – so it goes in the Sklep's own „Mam kod”, where the młotki are)
+  assert.match(quoted.error, /To kod-prezent, nie rabat – wpisz go w Hammer Launcherze: Sklep → „Hammer\+ i młotki” → „Mam kod”/);
 
   // validity
   const old = ok(await make({ parts: [{ type: 'hammers', amount: 5 }], days: 1 })).gift;
@@ -265,4 +266,45 @@ test('one code per winner: asked again for the same win, the same code', () => {
   assert.equal(giftcodes.row(a).source.kind, 'giveaway');
   assert.deepEqual(giftcodes.usedBy(a.id), { used: false, nick: null, at: null, done: false }, 'no code in the lists every admin sees');
   assert.equal(giftcodes.usedBy(a.id, { code: true }).code, a.code);
+});
+
+test('Sklep → „Mam kod” (from: shop) takes only codes that give młotki or Hammer+ – any other code is refused before it is used', async () => {
+  const shopRedeem = (nick, code) => call('POST', '/api/launcher/items/redeem', { body: { code, from: 'shop' }, headers: mcToken(nick) });
+  const coins = ok(await make({ parts: [{ type: 'hammers', amount: 40 }] })).gift;
+  const mixed = ok(await make({ parts: [{ type: 'plus', days: 3 }, { type: 'thing', key: 'cape/gold' }] })).gift;
+  const looks = ok(await make({ parts: [{ type: 'thing', key: 'wings/dragon' }] })).gift;
+  const item = codes.addItem({ type: 'cosmetic', slot: 'hat', ref: 'crown', name: 'Korona ze sklepu', code: 'KORONASKLEP' }, OWNER.id);
+  codes.addPromo({ code: 'SKLEP15', percent: 15, hammers: true }, OWNER.id, { currency: 'pln' });
+  codes.addPromo({ code: 'TWORCASKLEP', kind: 'creator', percent: 10, creatorName: 'Twórca', creatorNick: 'Jeb', creatorMc: MC.Jeb }, OWNER.id, { currency: 'pln' });
+  try {
+    // młotki – and Hammer+ (a code with Hammer+ is taken whole, with the look it also gives)
+    const before = shop.balanceOf(MC.Notch);
+    assert.equal(ok(await shopRedeem('Notch', coins.code.toLowerCase())).gift.hammers.amount, 40);
+    assert.equal(shop.balanceOf(MC.Notch), before + 40);
+    const both = ok(await shopRedeem('Notch', mixed.code)).gift;
+    assert.equal(both.plus.days, 3);
+    assert.ok(plus.verify(both.plus.code), 'the Hammer+ code for the launcher');
+    assert.deepEqual(both.things.map((t) => t.key), ['cape/gold']);
+
+    // anything else is told where it goes – and stays whole for that place
+    refused(await shopRedeem('Notch', looks.code), 409, /daje wygląd, a nie młotki ani Hammer\+ – wpisz go w Skórka → „Mam kod”/);
+    assert.equal(giftcodes.byId(looks.id).uses.length, 0, 'not used – Skórka still takes it');
+    refused(await shopRedeem('Notch', 'koronasklep'), 409, /To kod na przedmiot – wpisz go w Skórka → „Mam kod”/);
+    assert.equal(codes.findItem(item.id).owners.length, 0, 'nobody got the item');
+    refused(await shopRedeem('Notch', 'SKLEP15'), 409, /To kod promocyjny – wpisz go w okienku przed płatnością/);
+    refused(await shopRedeem('Notch', 'TWORCASKLEP'), 409, /To kod twórcy – .*„Wspieraj twórcę”/);
+    refused(await shopRedeem('Notch', 'NIE-MA-TAKIEGO'), 404, /Nie ma takiego kodu/);
+    refused(await call('POST', '/api/launcher/items/redeem', { body: { code: looks.code, from: 'shop' } }), 401, /Zaloguj się kontem Minecraft/);
+
+    // the Skórka field (no `from`) takes the looks as before
+    assert.deepEqual(ok(await redeem('Notch', looks.code)).gift.things.map((t) => t.key), ['wings/dragon']);
+    // the window before paying points each gift to its own field
+    const quote = (code) => codes.quote(code, 'p30', 'mc:' + MC.Notch, { currency: 'pln', what: 'hammers', mc: MC.Notch }).error;
+    assert.match(quote(coins.code), /To kod-prezent, nie rabat – wpisz go w zakładce Sklep → „Hammer\+ i młotki” → „Mam kod”/);
+    assert.match(quote(looks.code), /To kod-prezent, nie rabat – wpisz go w zakładce Skórka → „Mam kod”/);
+  } finally {
+    codes.removeItem(item.id);
+    codes.removePromo('SKLEP15');
+    codes.removePromo('TWORCASKLEP');
+  }
 });

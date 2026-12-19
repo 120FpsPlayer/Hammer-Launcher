@@ -451,12 +451,12 @@
     var until = p.until === 0 ? 'na zawsze' : p.until ? 'do ' + new Date(p.until).toLocaleDateString('pl-PL') : '';
     var copy = el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod' });
     copy.addEventListener('click', function () {
-      copyText(p.code, function () { toast('Kod skopiowany. Wklej go w launcherze: Hammer+ → „Mam kod”.'); }, function () { toast('Zaznacz kod i skopiuj go ręcznie (Ctrl+C).', true); });
+      copyText(p.code, function () { toast('Kod skopiowany. Wklej go w launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”.'); }, function () { toast('Zaznacz kod i skopiuj go ręcznie (Ctrl+C).', true); });
     });
     return el('div', { class: 'code-card' }, [
       el('div', { class: 'row' }, [el('b', { text: (fresh ? 'Gotowe! ' : '') + 'Konto ' + (p.nick || '') }), until ? el('span', { class: 'pill gold', text: until }) : null, p.code ? copy : null]),
       p.code ? el('code', { class: 'code', text: p.code }) : el('p', { class: 'muted small', text: order.delivery || 'Kod wystawi nasz zespół – napisz do nas na Discordzie.' }),
-      fresh ? el('p', { class: 'small soft', text: 'Otwórz Hammer Launcher → Hammer+ → „Mam kod” i wklej kod. Wysłaliśmy go też w wiadomości prywatnej na Discordzie.' }) : null,
+      fresh ? el('p', { class: 'small soft', text: 'Otwórz Hammer Launcher → Sklep → „Hammer+ i młotki” → „Mam kod” i wklej kod. Wysłaliśmy go też w wiadomości prywatnej na Discordzie.' }) : null,
       p.member === true && fresh ? el('p', { class: 'small soft', text: 'Na naszym Discordzie masz już rangę 💎 Hammer+.' }) : null,
       p.invite ? el('div', { class: 'row' }, [el('span', { class: 'small soft grow', text: 'Dołącz do naszego Discorda – po wejściu od razu dostaniesz rangę 💎 Hammer+.' }), el('a', { class: 'btn small', href: p.invite, target: '_blank', rel: 'noopener', text: 'Dołącz do Discorda' })]) : null,
     ]);
@@ -1680,7 +1680,7 @@
           var copy = el('button', { class: 'btn small gold', type: 'button' }, ['Kopiuj kod']);
           copy.addEventListener('click', function () {
             var input = codeBox.querySelector('input');
-            copyText(p.code, function () { toast('Kod skopiowany. Wklej go w Hammer Launcherze: Hammer+ → „Mam kod”.'); }, function () { input.select(); toast('Zaznaczyłem kod – skopiuj go (Ctrl+C).'); });
+            copyText(p.code, function () { toast('Kod skopiowany. Wklej go w Hammer Launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”.'); }, function () { input.select(); toast('Zaznaczyłem kod – skopiuj go (Ctrl+C).'); });
           });
           codeBox.appendChild(copy);
           item.appendChild(codeBox);

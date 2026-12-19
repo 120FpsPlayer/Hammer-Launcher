@@ -222,7 +222,7 @@ test('giveaway prize: tool_use → tool_result round trips – a Hammer+ winner 
 
   const codeMessage = botTexts(channel).find((t) => /Twoja nagroda: Hammer\+ 30 dni/.test(t));
   assert.match(codeMessage, /HP1\.[\w-]+\.[\w-]+/);
-  assert.match(codeMessage, /Hammer\+ → „Mam kod”/);
+  assert.match(codeMessage, /Sklep → „Hammer\+ i młotki” → „Mam kod”\*\* → wklej → \*\*Użyj kodu\*\*/);
   const dm = guild.dms.filter((d) => d.to === author.id).at(-1);
   assert.match(textOf(dm.payload), /HP1\./);
   const record = hammerplus.codes(guild.id).find((c) => c.discordId === author.id);

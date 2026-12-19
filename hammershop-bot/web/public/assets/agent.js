@@ -926,7 +926,7 @@
           if (r.code) {
             const copy = el('button', { type: 'button', class: 'btn small', text: 'Kopiuj kod' });
             copy.addEventListener('click', () => navigator.clipboard.writeText(r.code).then(() => toast('ok', 'Skopiowano.'), () => toast('bad', 'Zaznacz kod i skopiuj ręcznie.')));
-            after.push(el('p', { class: 'small muted', text: 'Wyślij go graczowi – wpisuje go w launcherze: Hammer+ → „Mam kod”. Kod widzisz tylko teraz.' }), el('code', { class: 'code-box', text: r.code }), el('div', { class: 'row' }, [copy]));
+            after.push(el('p', { class: 'small muted', text: 'Wyślij go graczowi – wpisuje go w launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”. Kod widzisz tylko teraz.' }), el('code', { class: 'code-box', text: r.code }), el('div', { class: 'row' }, [copy]));
           }
           if (r.copy) {
             const copyIt = el('button', { type: 'button', class: 'btn small', text: 'Kopiuj' });

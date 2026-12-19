@@ -1013,7 +1013,7 @@ ui('Sklep → „Hammer+ i młotki”: no „Masz kod?” card – the code goes
     await nav('Sklep');
     await page.locator('.shop-tab[data-tab="hammers"]').click();
     await until(() => document.querySelectorAll('.sm-plan[data-plan]').length === 4 && document.querySelectorAll('.sm-offer[data-offer]').length === 4 && document.querySelectorAll('.shop-pack[data-pack]').length === 3);
-    assert.equal(await page.locator('.shop-money .shop-code').count(), 0, 'no code card on the tab any more');
+    assert.equal(await page.locator('.shop-money .shop-code').count(), 0, 'no promo code card on the tab any more („Mam kod” takes Hammer+ and młotki only)');
     // „Zaproś znajomego” in the side column: +1 day of Hammer+ (this account has no Hammer+ forever)
     await until(() => document.querySelector('.sm-side .refer-card'));
     assert.match(await page.locator('.sm-side .refer-card').innerText(), /\+1 dzień Hammer\+ za każdego znajomego/);
@@ -1078,6 +1078,53 @@ ui('Sklep → „Hammer+ i młotki”: no „Masz kod?” card – the code goes
     assert.deepEqual(await page.evaluate(() => [window.__paidFor, window.__paidWith]), [{ pack: 'p1000' }, '']);
     await page.locator('.modal-foot .btn', { hasText: 'Zamknij' }).click();
     await until(() => !document.querySelector('.modal'));
+  });
+});
+
+ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znajomego” takes a Hammer+ code and a code for młotki – any other code is told where it goes', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await page.locator('.shop-tab[data-tab="hammers"]').click();
+    await until(() => document.querySelector('.sm-side .sm-mycode-card'));
+    assert.equal(await page.evaluate(() => document.querySelector('.sm-side .sm-mycode-card').nextElementSibling?.classList.contains('refer-card')), true, 'right above „Zaproś znajomego”');
+    assert.match(await page.locator('.sm-mycode-card').innerText(), /Mam kod[\s\S]*kod na Hammer\+ albo na młotki[\s\S]*Trafi na konto: HammerGracz/);
+    const say = () => page.evaluate(() => {
+      const card = document.querySelector('.sm-mycode-card');
+      const bad = card?.querySelector('.shop-code-error:not([hidden])')?.textContent ?? '';
+      const good = card?.querySelector('.sm-mycode-got:not([hidden])')?.textContent ?? '';
+      return bad || good;
+    });
+    // an item code and a creator code: where they go – nothing is taken here
+    await page.locator('.sm-mycode-input').fill('korona');
+    assert.equal(await page.locator('.sm-mycode-input').inputValue(), 'KORONA');
+    await page.locator('.sm-mycode-form .btn.gold').click();
+    await until(() => document.querySelector('.sm-mycode-card .shop-code-error:not([hidden])'));
+    assert.equal(await say(), 'To kod na przedmiot – wpisz go w Skórka → „Mam kod”.');
+    await page.locator('.sm-mycode-input').fill('stream10');
+    await page.locator('.sm-mycode-form .btn.gold').click();
+    await until(() => document.querySelector('.sm-mycode-card .shop-code-error:not([hidden])')?.textContent.includes('kod twórcy'));
+    assert.deepEqual(await page.evaluate(() => window.__redeemed), [['KORONA', 'shop'], ['STREAM10', 'shop']], 'asked with from: shop');
+    // a Hammer+ code (HP1.…) stays as pasted and switches Hammer+ on – the note stays after the page draws itself again
+    await page.locator('.sm-mycode-form .btn.icon').click();
+    await until(() => document.querySelector('.sm-mycode-input')?.value.startsWith('HP1.eyJ'));
+    await page.locator('.sm-mycode-form .btn.gold').click();
+    await until(() => document.querySelector('.sm-mycode-card .sm-mycode-got:not([hidden])')?.textContent.includes('Hammer+ jest aktywny'));
+    assert.equal(await page.evaluate(() => window.__plusStatus().active), true);
+    // a gift code with młotki and Hammer+: the gift window, without „Do Sklepu” (the player is in the Sklep)
+    await page.locator('.sm-mycode-input').fill('hg-zima-2026-wygr');
+    await page.locator('.sm-mycode-form .btn.gold').click();
+    await page.locator('.modal .cg').waitFor();
+    assert.match(await page.locator('.modal .cg-list').innerText(), /\+500 młotków[\s\S]*Hammer\+ na 30 dni/);
+    assert.equal(await page.locator('.modal-foot .btn', { hasText: 'Do Sklepu' }).count(), 0);
+    assert.equal(await page.locator('.modal-foot .btn', { hasText: 'Do szafy' }).count(), 1);
+    await page.locator('.modal-foot .btn', { hasText: 'Super!' }).click();
+    await until(() => !document.querySelector('.modal') && document.querySelector('.sm-mycode-card .sm-mycode-got:not([hidden])')?.textContent.startsWith('Kod-prezent:'));
+    // Skórka → „Mam kod” sends a Hammer+ code here
+    await page.locator('.sm-mycode-hint .link-btn').click();
+    await until(() => document.querySelector('.wr-tab.on')?.dataset.tab === 'codes');
+    await page.locator('.code-redeem .input').fill('HP1.abc');
+    await until(() => /To kod Hammer\+ – wpisz go w Sklep → „Hammer\+ i młotki” → „Mam kod”/.test(document.getElementById('toasts')?.innerText ?? ''));
+    assert.equal(await page.locator('.code-redeem .input').inputValue(), '');
   });
 });
 

@@ -205,14 +205,15 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
   /**
    * „Mam kod”: redeems a code for the selected account → { item, already, items, unlocked, gift? (a gift code – see
    * cleanGift) }. The shop's refusals come with its own Polish text (no such code, used up, only for Hammer+ …).
+   * from 'shop': the Sklep's own „Mam kod” – only codes for młotki or Hammer+ (shopapi.codeItems).
    */
-  async function redeem(code) {
+  async function redeem(code, { from = null } = {}) {
     const clean = String(code ?? '').trim().toUpperCase();
     if (!/^[A-Z0-9_-]{4,24}$/.test(clean)) throw new Error('Wpisz kod – 4 do 24 znaków: litery, cyfry, „-” albo „_”.');
     const who = await signIn();
     let answer;
     try {
-      answer = await shop.codeItems(who.accessToken, clean);
+      answer = await shop.codeItems(who.accessToken, clean, { from: from === 'shop' ? 'shop' : null });
     } catch (err) {
       if (err?.offline) throw new Error('Serwer Hammer Launcher jest teraz niedostępny – spróbuj za chwilę.', { cause: err });
       throw err;

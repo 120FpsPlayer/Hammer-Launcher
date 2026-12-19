@@ -161,11 +161,13 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
    * Przedmioty na kod („Mam kod” on the Skórka page): what the account holds through codes, proven with its own
    * Minecraft sign-in – { items: [raw], unlocked: {…} } (codeitems.js checks every field). `code` redeems one first:
    * the answer carries it in `item` (and `already` when the account had it). A refusal comes with the shop's own text
-   * (no such code, used up, Hammer+ only, …).
+   * (no such code, used up, Hammer+ only, …). from 'shop': typed in Sklep → „Hammer+ i młotki” → „Mam kod” – the shop
+   * takes only a code that gives młotki or Hammer+ there and says where any other one goes, before using it.
    */
-  async function codeItems(minecraftToken, code = null) {
+  async function codeItems(minecraftToken, code = null, { from = null } = {}) {
     const redeem = code != null;
-    const { status, body } = await call(redeem ? 'POST' : 'GET', redeem ? '/items/redeem' : '/items', null, redeem ? { code: String(code) } : null, { open: true, missing: redeem, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
+    const body0 = redeem ? { code: String(code), ...(from === 'shop' && { from: 'shop' }) } : null;
+    const { status, body } = await call(redeem ? 'POST' : 'GET', redeem ? '/items/redeem' : '/items', null, body0, { open: true, missing: redeem, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
     if (status !== 200) throw refusal(status, body, redeem ? 'Nie udało się użyć kodu' : 'Nie udało się sprawdzić przedmiotów z kodów');
     if (!Array.isArray(body.items)) throw offline(status);
     return body;

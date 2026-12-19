@@ -193,7 +193,7 @@ const api = {
   codes: {
     state: () => call('codes:state'),
     refresh: () => call('codes:refresh'),
-    redeem: (code) => call('codes:redeem', code),
+    redeem: (code, opts) => call('codes:redeem', code, opts?.from === 'shop' ? { from: 'shop' } : undefined),
     wear: (id) => call('codes:wear', id),
   },
   // Sklep i młotki 🔨: the wallet, the catalogue, buying, the daily młotki of Hammer+, a pack paid in the browser

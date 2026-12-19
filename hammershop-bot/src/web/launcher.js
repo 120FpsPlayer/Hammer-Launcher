@@ -47,6 +47,9 @@
  *                         0 = forever), had, code? (the Hammer+ code to activate) } | null, things: [{ key, kind, id, name,
  *                         had, n?, item? }], failed: [{ name, reason }] } } – `item` is then the first item on a code it
  *                         gave (older launchers show that one). Each Minecraft account uses a gift code once.
+ *                         { code, from: 'shop' } – Sklep → „Hammer+ i młotki” → „Mam kod” (launcher 2.0.4): only a gift
+ *                         code that gives młotki or Hammer+ is taken; any other code is refused BEFORE anything is
+ *                         given, with where it goes (404 unknown, 409 an item / looks-only gift / promo / creator code).
  *   GET items             header X-Minecraft-Token → { items: [what the account holds], unlocked: { capes, wings, halo,
  *                         hat, pet, trail, emotes, skies, sword, pickaxe, bow } } – what the launcher shows on Skórka and
  *                         writes for Hammer Client
@@ -410,7 +413,7 @@ function account(req, res) {
     return problem(401, message);
   };
   const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? '').trim());
-  if (!m) throw unauthorized('Brak kodu Hammer+. Wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+  if (!m) throw unauthorized('Brak kodu Hammer+. Wpisz swój kod w Hammer Launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”.');
   let payload;
   try {
     payload = plus.verify(m[1]);
@@ -527,6 +530,22 @@ async function minecraftProfile(token) {
 }
 
 /** Which methods each path under /api/launcher/ takes. */
+/**
+ * Sklep → „Hammer+ i młotki” → „Mam kod” takes only codes that give młotki or Hammer+ (the owner, 19 December: „w tym
+ * można tylko wpisać kod do Hammer+ lub na młotki”; a Hammer+ code HP1.… is checked by the launcher itself and never
+ * comes here). → [status, the Polish sentence with where the code goes] when it belongs elsewhere, else null – asked
+ * before anything is redeemed, so a code typed in the wrong field stays whole.
+ */
+function notForShop(codeRaw) {
+  const gift = giftcodes.byCode(codeRaw);
+  if (gift) return giftcodes.givesMoney(gift) ? null : [409, 'Ten kod daje wygląd, a nie młotki ani Hammer+ – wpisz go w Skórka → „Mam kod”.'];
+  if (codes.itemByCode(codeRaw)) return [409, 'To kod na przedmiot – wpisz go w Skórka → „Mam kod”.'];
+  const promo = codes.findPromo(codeRaw);
+  if (promo?.kind === 'creator') return [409, 'To kod twórcy – wpisz go w okienku przed płatnością albo w „Wspieraj twórcę” na górze Sklepu.'];
+  if (promo) return [409, 'To kod promocyjny – wpisz go w okienku przed płatnością, gdy kupujesz Hammer+, młotki albo ofertę.'];
+  return [404, 'Nie ma takiego kodu – sprawdź pisownię.'];
+}
+
 const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], accounts: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET', 'DELETE'], 'plus/holder': ['PUT'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'], duo: ['POST'], react: ['POST'], items: ['GET'], 'items/redeem': ['POST'] };
 
 // ── Who plays on Hammer Client right now: account → { until, home }. Only in memory – gone with a restart, back within a minute. ──
@@ -1083,7 +1102,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const body = await jsonBody(req, CAPE_LIMIT);
     const cape = capeBody(body.cape);
     const look = cosmeticsBody(body.cosmetics);
-    if (cape === DESIGN_CAPE) return fail(res, 403, 'Peleryna z kreatora jest częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Hammer+ → „Mam kod”.');
+    if (cape === DESIGN_CAPE) return fail(res, 403, 'Peleryna z kreatora jest częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”.');
     // The free capes – and whatever this account holds through a code („Mam kod”).
     const needsCode = (cape !== null && !FREE_CAPES.includes(cape)) || wearsCosmetics(look);
     const mc = needsCode ? await minecraftAccount(minecraftToken) : null;
@@ -1102,6 +1121,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (!minecraftToken || minecraftToken.length > 4096) return fail(res, 401, 'Zaloguj się kontem Minecraft w launcherze, żeby wpisać kod.');
     if (route === 'items/redeem' && limited(req, 'launcher-redeem', 10)) return fail(res, 429, 'Za dużo prób – odczekaj minutę i spróbuj ponownie.');
     const body = route === 'items/redeem' ? await jsonBody(req, CAPE_LIMIT) : null;
+    const elsewhere = body?.from === 'shop' ? notForShop(body.code) : null;
+    if (elsewhere) return fail(res, elsewhere[0], elsewhere[1]);
     const who = await minecraftProfile(minecraftToken);
     // A gift code first (młotki, Hammer+, looks and items in one code – src/web/giftcodes.js), else an item on a code.
     const gift = body ? await giftcodes.redeem(body.code, who, { grantPlus: giftPlus }) : null;

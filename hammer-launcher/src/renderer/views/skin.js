@@ -844,6 +844,12 @@
     function codesCard() {
       const input = h('input.input.code-input', { maxLength: 24, placeholder: 'np. TEST2026', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Kod na przedmiot' });
       input.addEventListener('input', () => {
+        // a Hammer+ code (HP1.…) goes in the Sklep's own „Mam kod” (views/shopplus.js – the owner, 19 December)
+        if (/^hp1\./i.test(input.value)) {
+          input.value = '';
+          HS.toast('info', 'To kod Hammer+ – wpisz go w Sklep → „Hammer+ i młotki” → „Mam kod”.', 9000);
+          return;
+        }
         const at = input.selectionStart;
         input.value = input.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
         input.setSelectionRange(at, at);

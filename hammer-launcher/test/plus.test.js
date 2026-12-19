@@ -117,7 +117,7 @@ test('activate: refusals in Polish; one code per account – the one that lasts 
   assert.throws(() => plus.activate(keys.code({ mc: 'a'.repeat(32) })), /jest dla innego konta Minecraft niż HammerGracz/);
   assert.equal(fs.existsSync(file), false, 'a refused code is not stored');
   assert.equal(plus.status().reason, 'none');
-  assert.throws(() => plus.need('Zestawy skórek'), /Zestawy skórek to funkcja Hammer\+\. Włączysz go kodem ze sklepu – kliknij „Hammer\+” na górnym pasku\./);
+  assert.throws(() => plus.need('Zestawy skórek'), /Zestawy skórek to funkcja Hammer\+\. Włączysz go w Sklepie → „Hammer\+ i młotki”: kupisz go tam albo wpiszesz kod w „Mam kod”\./);
 
   // A code for another account of this launcher is kept: it works as soon as that account is picked.
   const forKowal = plus.activate(keys.code({ mc: cleanUuid(KOWAL.id), exp: 0 }));

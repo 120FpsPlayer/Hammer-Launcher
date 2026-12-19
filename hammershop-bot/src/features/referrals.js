@@ -8,7 +8,7 @@
  * Extra time on a Minecraft account reaches the launcher the way a second purchase does (src/features/website.js
  * deliverPlus): the launcher checks codes offline and each code is signed with its end date, so a NEW code is issued for
  * that account – ending exactly the reward later than the old one – and sent by DM; the launcher picks it up by itself
- * (GET /api/launcher/plus, see src/web/launcher.js) or the player pastes it in Hammer+ → „Mam kod” and the launcher
+ * (GET /api/launcher/plus, see src/web/launcher.js) or the player pastes it in Sklep → „Hammer+ i młotki” → „Mam kod” and the launcher
  * keeps the longer code. The website shows the same code again (signed anew from what was issued).
  *
  *   - you have Hammer+ running on an account tied to your Discord (a purchase on the website, or /hammerplus grant with

@@ -3,8 +3,8 @@
    website: hammershop-bot/src/web/giftcodes.js). One code from a giveaway, a contest or the team gives młotki 🔨,
    Hammer+ and looks at once; this shows what came: „+500 młotków”, „Hammer+ na 30 dni”, every thing with its picture,
    and what is still to come (a part the website could not give now is given when the same code is entered again).
-   HS.codeGift.show(gift, { picture, onWardrobe }) – the Skórka page's „Mam kod” uses it, and so can any other field
-   that redeems a code (api.codes.redeem answers { …, gift }). */
+   HS.codeGift.show(gift, { picture, onWardrobe, inShop }) – the Skórka page's „Mam kod” and the Sklep's own „Mam kod”
+   (views/shopplus.js – Hammer+ and młotki only) use it (api.codes.redeem answers { …, gift }). */
 
 (() => {
   const { h, icon, fmt } = HS;
@@ -35,7 +35,7 @@
    * Shows what a gift code gave. gift: codeitems.js cleanGift, with `plus.active` from services.js. picture(thing) may
    * draw a thing itself (the Skórka page draws items on a code with their own pictures); onWardrobe opens the wardrobe.
    */
-  function show(gift, { picture = null, onWardrobe = null } = {}) {
+  function show(gift, { picture = null, onWardrobe = null, inShop = false } = {}) {
     if (!gift) return null;
     const rows = [];
     if (gift.hammers) {
@@ -64,7 +64,8 @@
     const wardrobe = onWardrobe && gift.things.some((t) => !t.had)
       ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), onWardrobe(gift.things.find((t) => !t.had))) }, icon('shirt'), 'Do szafy')
       : null;
-    const shop = gift.hammers && HS.go ? h('button.btn', { type: 'button', onclick: () => (m.close(), HS.go('shop')) }, icon('store'), 'Do Sklepu') : null;
+    // (typed in the Sklep itself – inShop: the młotki are on the page already, no „Do Sklepu”)
+    const shop = gift.hammers && HS.go && !inShop ? h('button.btn', { type: 'button', onclick: () => (m.close(), HS.go('shop')) }, icon('store'), 'Do Sklepu') : null;
     const m = HS.modal({
       title: gift.already ? 'Ten kod już wpisałeś(-aś)' : 'Kod-prezent odebrany!',
       icon: 'gift',

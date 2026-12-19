@@ -177,6 +177,12 @@ test('services: a gift code stores its Hammer+ code for the account, asks for th
   // entered again: the same answer, „already” – nothing new to store
   const again = await s.codes.redeem('HG-ABCD-EFGH-JKLM');
   assert.deepEqual([again.gift.already, again.already, again.gift.plus.active], [true, true, true]);
+
+  // Sklep → „Mam kod” says where it asks from (the bot then takes only młotki / Hammer+); Skórka sends nothing more
+  await s.codes.redeem('HG-ABCD-EFGH-JKLM', { from: 'shop' });
+  await s.codes.redeem('HG-ABCD-EFGH-JKLM', { from: 'elsewhere' });
+  const sent = shop.calls.filter((c) => c.path === '/api/launcher/items/redeem').map((c) => c.body.from ?? null);
+  assert.deepEqual(sent, [null, null, 'shop', null]);
 });
 
 test('Hammer Client gets "unlocked" only when something is held – and may wear an item cape', () => {

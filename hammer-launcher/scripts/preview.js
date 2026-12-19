@@ -1005,7 +1005,7 @@ function mock() {
       // Kopia zapasowa światów: the backup goes in place of the world; the state before becomes a backup („Cofnij”).
       restoreInPlace: async (id, folder, file) => {
         const from = backups.find((b) => b.file === file);
-        if (!from.safety && !plus.active) throw new Error('Przywracanie wcześniejszej wersji świata to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
+        if (!from.safety && !plus.active) throw new Error('Przywracanie wcześniejszej wersji świata to funkcja Hammer+. Włączysz go w Sklepie → „Hammer+ i młotki”: kupisz go tam albo wpiszesz kod w „Mam kod”.');
         const label = `Przywracanie świata: ${folder}`;
         window.__emit('task:progress', { label, done: 0.4, total: 1 });
         await wait(400);
@@ -1231,7 +1231,7 @@ function mock() {
         const cape = CAPES.find((c) => c.id === id);
         if (cape && !cape.free && !codeUnlocked().capes.includes(id) && !viaPlus('cape', id)) {
           if (plus.active || !inPlusSet('cape', id)) throw outside(cape.name);
-          throw new Error('Peleryny Hammer+ to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
+          throw new Error('Peleryny Hammer+ to funkcja Hammer+. Włączysz go w Sklepie → „Hammer+ i młotki”: kupisz go tam albo wpiszesz kod w „Mam kod”.');
         }
         plus.cape = id ?? '';
         if (id) plus.capeOn = true;
@@ -1248,7 +1248,7 @@ function mock() {
         const id = slot === 'halo' && value === true ? 'halo' : value;
         if (value && !(codeUnlocked()[slot] ?? []).includes(id) && !viaPlus(slot, id)) {
           if (plus.active || !inPlusSet(slot, id)) throw outside([...(window.__cosmetics ?? []), ...ITEM_SKINS].find((c) => c.slot === slot && c.id === id)?.name ?? id);
-          throw new Error('Dodatki na postać to funkcja Hammer+. Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.');
+          throw new Error('Dodatki na postać to funkcja Hammer+. Włączysz go w Sklepie → „Hammer+ i młotki”: kupisz go tam albo wpiszesz kod w „Mam kod”.');
         }
         plus.look[slot] = slot === 'halo' && typeof value === 'boolean' ? (value ? 'halo' : '') : value || '';
         return { ...cosmeticState(), shared: true, note: null };
@@ -1427,12 +1427,19 @@ function mock() {
     codes: {
       state: async () => codesState(),
       refresh: async () => (await wait(200), codesState()),
-      redeem: async (code) => {
+      redeem: async (code, opts) => {
         await wait(300);
+        const typed = String(code).trim().toUpperCase();
+        window.__redeemed = [...(window.__redeemed ?? []), [typed, opts?.from ?? null]];
         // A gift code („Kod-prezent” – hammershop-bot/src/web/giftcodes.js): młotki, Hammer+ and looks in one code, as
         // services.js giftTaken hands it to the window (the Hammer+ code itself stays in the main process).
-        if (String(code).trim().toUpperCase() === GIFT_CODE) return giftRedeem();
-        const make = CODE_ITEMS[String(code).trim().toUpperCase()];
+        if (typed === GIFT_CODE) return giftRedeem();
+        // the Sklep's „Mam kod” (from: 'shop'): only młotki / Hammer+ – the website's words (src/web/launcher.js notForShop)
+        if (opts?.from === 'shop') {
+          if (CODE_ITEMS[typed]) throw new Error('To kod na przedmiot – wpisz go w Skórka → „Mam kod”.');
+          if (typed === 'STREAM10') throw new Error('To kod twórcy – wpisz go w okienku przed płatnością albo w „Wspieraj twórcę” na górze Sklepu.');
+        }
+        const make = CODE_ITEMS[typed];
         if (!make) throw new Error('Nie ma takiego kodu – sprawdź pisownię.'); // the bot's own words (hammershop-bot/src/web/codes.js)
         const item = make();
         const had = plus.codeItems.find((i) => i.id === item.id);

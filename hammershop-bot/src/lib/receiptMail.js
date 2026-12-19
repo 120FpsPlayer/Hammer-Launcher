@@ -156,7 +156,7 @@ function plusReceipt({ brand, orderId, amount, paidAt, plan, nick, until, code, 
   const image = logoImage();
   const html = page({
     title: subject,
-    preheader: code ? `Twój kod Hammer+ dla konta ${nick} – wklej go w launcherze: Hammer+ → „Mam kod”.` : `Płatność za Hammer+ dla konta ${nick} przyjęta.`,
+    preheader: code ? `Twój kod Hammer+ dla konta ${nick} – wklej go w launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”.` : `Płatność za Hammer+ dla konta ${nick} przyjęta.`,
     brand,
     card,
     help: help_.html,

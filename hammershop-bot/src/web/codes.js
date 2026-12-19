@@ -437,7 +437,8 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus
   const p = findPromo(code);
   if (!p) {
     if (itemByCode(code)) return { error: pack ? 'To kod na przedmiot, nie rabat – wpisz go w zakładce Skórka → „Mam kod”.' : 'To kod na przedmiot, nie rabat – wpisz go w Hammer Launcherze: Skórka → „Mam kod”.' };
-    if (require('./giftcodes').isGift(code)) return { error: pack ? 'To kod-prezent, nie rabat – wpisz go w zakładce Skórka → „Mam kod”.' : 'To kod-prezent, nie rabat – wpisz go w Hammer Launcherze: Skórka → „Mam kod”.', gift: true };
+    const gifts = require('./giftcodes');
+    if (gifts.isGift(code)) return { error: pack ? `To kod-prezent, nie rabat – wpisz go w zakładce ${gifts.placeOf(code)}.` : `To kod-prezent, nie rabat – wpisz go w Hammer Launcherze: ${gifts.placeOf(code)}.`, gift: true };
     return { error: 'Nie ma takiego kodu – sprawdź pisownię.' };
   }
   if (!p.active) return { error: 'Ten kod już nie działa.' };
@@ -712,7 +713,7 @@ function take(item, account, { plus = false, now = Date.now(), shop = false, pri
     if (!item.active) throw problem(410, shop ? 'Tego przedmiotu nie ma już w sklepie.' : 'Ten kod już nie działa.');
     if (item.expiresAt && now > item.expiresAt) throw problem(410, shop ? `Ten przedmiot był w sklepie do ${date(item.expiresAt)}.` : `Ten kod działał do ${date(item.expiresAt)}.`);
     if (item.nicks?.length && !item.nicks.includes(String(account.name ?? '').toLowerCase())) throw problem(403, shop ? 'Ten przedmiot jest przypisany do innego konta Minecraft.' : 'Ten kod jest przypisany do innego konta Minecraft.');
-    if (item.plusOnly && !plus) throw problem(403, 'Ten przedmiot jest tylko dla graczy z Hammer+ – wpisz najpierw swój kod Hammer+ (Hammer+ → „Mam kod”).');
+    if (item.plusOnly && !plus) throw problem(403, 'Ten przedmiot jest tylko dla graczy z Hammer+ – wpisz najpierw swój kod Hammer+ (Sklep → „Hammer+ i młotki” → „Mam kod”).');
   }
   if (item.maxPeople != null && item.owners.filter((o) => o !== mine).length >= item.maxPeople) throw problem(410, `Wszystkie sztuki są już rozdane (${item.maxPeople} z ${item.maxPeople}).`);
   // the piece's number (OG #n): never given twice – a piece taken back („Zabierz”) keeps its number used (item.issued)

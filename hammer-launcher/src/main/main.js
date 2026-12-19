@@ -922,7 +922,7 @@ if (!app.requestSingleInstanceLock()) {
     // „Mam kod”: items on a code (codeitems.js) – the shop checks the code and the account's own Minecraft sign-in.
     handle('codes:state', () => s().codes.state());
     handle('codes:refresh', () => s().codes.refresh());
-    handle('codes:redeem', (code) => s().codes.redeem(typeof code === 'string' ? code.slice(0, 40) : ''));
+    handle('codes:redeem', (code, opts) => s().codes.redeem(typeof code === 'string' ? code.slice(0, 40) : '', { from: opts?.from === 'shop' ? 'shop' : null }));
     handle('codes:wear', (id) => s().codes.wear(typeof id === 'string' ? id.slice(0, 20) : ''));
     // Sklep i młotki 🔨 (hammers.js): the website keeps the wallet, the launcher's session says whose it is.
     handle('hammers:state', () => s().hammers.state());

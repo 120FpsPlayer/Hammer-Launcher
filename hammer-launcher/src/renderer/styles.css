@@ -2007,6 +2007,20 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-tab-duo .hm{width:15px;height:15px}
 .shop-money{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:14px;align-items:start}
 .sm-main,.sm-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+/* „Mam kod” in Sklep → „Hammer+ i młotki”: a Hammer+ code or a code for młotki (views/shopplus.js codeCard) */
+.sm-mycode-card{position:relative;overflow:hidden;border-color:rgba(var(--gold-glow),.32);background:radial-gradient(120% 80% at 100% 0%,rgba(var(--gold-glow),.12),transparent 60%),var(--panel)}
+.sm-mycode-card>*{position:relative}
+.sm-mycode-card .card-head>svg.i{color:var(--gold);filter:drop-shadow(0 0 6px rgba(var(--gold-glow),.55))}
+.sm-mycode-lead{margin:0 0 10px;font-size:13.5px;font-weight:600;line-height:1.45}
+.sm-mycode-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.sm-mycode-input{font-weight:700;letter-spacing:.04em}
+.sm-mycode-input::placeholder{font-weight:400;letter-spacing:0}
+.sm-mycode-got{margin:8px 0 0;font-size:12.5px;color:var(--ok)}
+.sm-mycode-hint{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
+.sm-mycode-hint b{color:var(--text)}
+.sm-mycode-hint .link-btn{display:inline;margin:0;font-size:12px}
+:root.fx-hold .sm-mycode-card .codes-shine{animation-play-state:paused}
+@media (max-width:420px){.sm-mycode-form{grid-template-columns:minmax(0,1fr) auto}.sm-mycode-form .btn.gold{grid-column:1/-1}}
 .sm-plus-card{position:relative;overflow:hidden;border-color:rgba(var(--gold-glow),.4);background:radial-gradient(340px circle at var(--mx,-600px) var(--my,-600px),rgba(var(--gold-glow),.1),transparent 72%),radial-gradient(90% 80% at 100% 0,rgba(var(--gold-glow),.16),transparent 62%),linear-gradient(160deg,#221809,#16100a 62%,#1b1309);box-shadow:inset 0 1px rgba(255,236,190,.1),0 0 0 1px rgba(var(--gold-glow),.08),0 16px 40px rgba(0,0,0,.3),0 0 34px rgba(var(--gold-glow),.1)}
 .sm-plus-glow{position:absolute;right:-90px;top:-120px;width:320px;height:320px;border-radius:50%;pointer-events:none;background:repeating-conic-gradient(from 0deg,rgba(var(--gold-glow),.1) 0 6deg,transparent 6deg 20deg);-webkit-mask-image:radial-gradient(closest-side,#000 10%,transparent 72%);mask-image:radial-gradient(closest-side,#000 10%,transparent 72%);animation:cdz-rays 70s linear infinite}
 .sm-plus-card>*{position:relative}
@@ -2108,7 +2122,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .sm-consent-terms svg.i{width:12px;height:12px}
 .modal-foot .sm-consent-pay[disabled]{opacity:.45;filter:saturate(.5);box-shadow:none;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){.sm-consent,.sm-consent-box,.sm-consent-box svg.i{transition:none}}
-@media (max-width:1150px){.shop-money{display:flex;flex-direction:column;align-items:stretch}.sm-main,.sm-side{display:contents}.sm-subs-card{order:1}.shop-money .refer-card{order:2}.sm-plus-card{order:3}.sm-offers-card{order:4}.shop-money .shop-packs-card{order:5}.sm-facts-card{order:6}.shop-money .shop-hist-card{order:7}}
+@media (max-width:1150px){.shop-money{display:flex;flex-direction:column;align-items:stretch}.sm-main,.sm-side{display:contents}.sm-subs-card{order:1}.sm-mycode-card{order:2}.shop-money .refer-card{order:2}.sm-plus-card{order:3}.sm-offers-card{order:4}.shop-money .shop-packs-card{order:5}.sm-facts-card{order:6}.shop-money .shop-hist-card{order:7}}
 @media (prefers-reduced-motion:reduce){.sb-slide,.sb-slide.on{transition:none;transform:none}.sb-slide.on.pic .sb-bg,.sb-rays,.sm-plus-glow,.btn.gold.sb-cta:after,.sb-time i{animation:none}}
 
 

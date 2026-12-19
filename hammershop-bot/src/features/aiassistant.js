@@ -793,7 +793,7 @@ async function logEscalation(channel, ticket, source, reason) {
  */
 async function deliverCode(channel, ticket, { code, record, days, gw }) {
   const guild = channel.guild;
-  const howTo = 'Wpisz go w Hammer Launcherze: **Hammer+ → „Mam kod”** → wklej → **Aktywuj**.';
+  const howTo = 'Wpisz go w Hammer Launcherze: **Sklep → „Hammer+ i młotki” → „Mam kod”** → wklej → **Użyj kodu**.';
   const where = `-# Kod działa tylko na koncie Minecraft \`${record.nick}\` · ważny ${hammerplus.validity(record.exp)}`;
   const owner = await guild.client.users.fetch(ticket.ownerId).catch(() => null);
   const dm = Boolean(

@@ -747,7 +747,7 @@ async function deliverPlus(order) {
       delivered: true,
       delivery: fromLauncher
         ? `Hammer+ dla konta ${record.nick} jest gotowy – Hammer Launcher włączy go sam w ciągu chwili (na tym koncie Minecraft).`
-        : `Kod Hammer+ dla konta ${record.nick} jest gotowy – znajdziesz go na stronie launchera (strona Hammer+) i w wiadomości prywatnej na Discordzie. Wpisz go w Hammer Launcherze: Hammer+ → „Mam kod”.`,
+        : `Kod Hammer+ dla konta ${record.nick} jest gotowy – znajdziesz go na stronie launchera (strona Hammer+) i w wiadomości prywatnej na Discordzie. Wpisz go w Hammer Launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”.`,
     });
     const roleState = guild && !fromLauncher ? await require('./plusrole').sync(guild, order.userId).catch(() => 'failed') : null; // 💎 Hammer+ role
     const user = fromLauncher ? null : await client?.users?.fetch?.(order.userId).catch(() => null);

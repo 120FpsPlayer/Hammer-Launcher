@@ -1019,7 +1019,7 @@
     box.hidden = true;
     busy(event.target, api('POST', 'plus/grant', { nick: $('grant-nick').value.trim(), days: Number($('grant-days').value) })).then(function (r) {
       box.textContent = '';
-      box.appendChild(el('p', { class: 'notice ok', text: 'Kod dla konta ' + r.record.nick + ' – ważny ' + validity(r.record.exp) + '. Wyślij go graczowi: wpisuje się go w launcherze, Hammer+ → „Mam kod”.' }));
+      box.appendChild(el('p', { class: 'notice ok', text: 'Kod dla konta ' + r.record.nick + ' – ważny ' + validity(r.record.exp) + '. Wyślij go graczowi: wpisuje się go w launcherze, Sklep → „Hammer+ i młotki” → „Mam kod”.' }));
       box.appendChild(el('code', { class: 'code', text: r.code }));
       box.appendChild(el('div', { class: 'row' }, [el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () { navigator.clipboard.writeText(r.code).then(function () { toast('Skopiowano.'); }, function () { toast('Zaznacz kod i skopiuj ręcznie.', true); }); } })]));
       box.hidden = false;

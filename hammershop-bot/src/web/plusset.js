@@ -109,7 +109,7 @@ function nextOverrides(changes, known) {
 function refusal(key, name, plus) {
   const what = name ? `„${name}”` : 'To';
   if (plus) return `${what} nie wchodzi w Hammer+ – kupisz to w Sklepie Hammer Launchera za młotki (z Hammer+ taniej).`;
-  if (covers(key)) return `${what} jest w Hammer+ – wpisz swój kod w Hammer Launcherze (Hammer+ → „Mam kod”) albo kup to w Sklepie za młotki.`;
+  if (covers(key)) return `${what} jest w Hammer+ – wpisz swój kod w Hammer Launcherze (Sklep → „Hammer+ i młotki” → „Mam kod”) albo kup to w Sklepie za młotki.`;
   return `${what} kupisz w Sklepie Hammer Launchera za młotki.`;
 }
 

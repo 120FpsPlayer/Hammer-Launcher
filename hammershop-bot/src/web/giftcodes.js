@@ -62,6 +62,14 @@ const byCode = (code) => {
 const bySource = (key) => (key ? list().find((g) => g.source?.key === key) ?? null : null);
 /** Is this a gift code? (codes.quote tells a buyer who typed one where it goes) */
 const isGift = (code) => Boolean(byCode(code));
+/**
+ * Does the gift give młotki or Hammer+? Such a code goes in the launcher's Sklep → „Hammer+ i młotki” → „Mam kod” too
+ * (the owner, 19 December: „w tym można tylko wpisać kod do Hammer+ lub na młotki”); one with looks only goes in
+ * Skórka → „Mam kod”.
+ */
+const givesMoney = (g) => Boolean(g?.parts?.some((p) => p.type === 'hammers' || p.type === 'plus'));
+/** Where in the launcher this gift code is typed – the words for a pointer. */
+const placeOf = (code) => (givesMoney(byCode(code)) ? 'Sklep → „Hammer+ i młotki” → „Mam kod”' : 'Skórka → „Mam kod”');
 
 /** A fresh code nobody has: HG-XXXX-XXXX-XXXX (60 random bits – not guessable, typed by hand without mix-ups). */
 function freshCode() {
@@ -351,5 +359,5 @@ function usedBy(id, { code = false } = {}) {
 
 module.exports = {
   MAX_PARTS, MAX_USES, MAX_GIFTS, MAX_DAYS, KINDS, SOURCE_NAMES,
-  list, byId, byCode, bySource, isGift, freshCode, cleanParts, create, forWinner, redeem, resultOf, usedLine, partsLabel, partsWords, row, rows, useRow, setActive, remove, usedBy, stateOf,
+  list, byId, byCode, bySource, isGift, givesMoney, placeOf, freshCode, cleanParts, create, forWinner, redeem, resultOf, usedLine, partsLabel, partsWords, row, rows, useRow, setActive, remove, usedBy, stateOf,
 };

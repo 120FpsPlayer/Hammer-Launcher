@@ -201,7 +201,7 @@ async function grantedHammers(ctx, r) {
   }
   out.dalej =
     'Potwierdź krótko: młotki wydaje się w Hammer Launcherze → Sklep, po zalogowaniu tym kontem Minecraft.' +
-    (r.code ? ' Kod: launcher → Hammer+ → „Mam kod” → wklej → Aktywuj. Nie przepisuj kodu.' : '');
+    (r.code ? ' Kod: launcher → Sklep → „Hammer+ i młotki” → „Mam kod” → wklej → „Użyj kodu”. Nie przepisuj kodu.' : '');
   return done(out);
 }
 
@@ -221,7 +221,7 @@ async function grantedRewards(ctx, r) {
     ...(r.plusSkipped && { hammer_plus: 'Pominięty – autor ma już Hammer+ na zawsze, więc nic by mu nie dał. Powiedz to krótko; resztę nagrody dostał w całości.' }),
     dalej:
       'Potwierdź krótko: rzeczy są w Hammer Launcherze i w grze po zalogowaniu tym kontem, młotki wydaje się w Hammer Launcher → Sklep.' +
-      (r.code ? ' Kod Hammer+ launcher pobierze sam po zalogowaniu tym kontem (albo: Hammer+ → „Mam kod” → wklej → Aktywuj). Nie przepisuj kodu.' : ''),
+      (r.code ? ' Kod Hammer+ launcher pobierze sam po zalogowaniu tym kontem (albo: Sklep → „Hammer+ i młotki” → „Mam kod” → wklej → „Użyj kodu”). Nie przepisuj kodu.' : ''),
   });
 }
 
@@ -263,7 +263,7 @@ async function claimPrize(ctx, input) {
       const dm = await ctx.deliverCode(r);
       return done({
         wydano: `Kod Hammer+ (${prizes.plusLength(r.days)}) dla konta Minecraft ${r.record.nick} – bot wysłał go w tickecie${dm ? ' i w wiadomości prywatnej' : '; wiadomość prywatna nie doszła (zamknięte DM), więc autor musi zachować kod z ticketu'}.`,
-        dalej: 'Potwierdź krótko i przypomnij: launcher → Hammer+ → „Mam kod” → wklej → Aktywuj, na koncie, dla którego jest kod. Nie przepisuj kodu.',
+        dalej: 'Potwierdź krótko i przypomnij: launcher → Sklep → „Hammer+ i młotki” → „Mam kod” → wklej → „Użyj kodu”, na koncie, dla którego jest kod. Nie przepisuj kodu.',
       });
     }
     case 'reported':

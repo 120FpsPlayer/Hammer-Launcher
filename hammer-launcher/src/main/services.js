@@ -2698,12 +2698,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
      * Przedmioty na kod („Mam kod” on the Skórka page – codeitems.js): { items, unlocked } of the selected account.
      * redeem answers { item, already, items, unlocked, gift? }; wear puts an item on: { kind: 'cape' | 'cosmetic' | 'skin' | 'emote' }.
      * A gift code (`gift`) is taken in whole here: its Hammer+ code is stored, the wallet and a running game follow.
+     * redeem(code, { from: 'shop' }) – Sklep → „Hammer+ i młotki” → „Mam kod”: only a code for młotki or Hammer+.
      */
     codes: {
       state: () => codeItems.state(),
       refresh: () => codeItems.refresh(),
-      redeem: async (code) => {
-        const res = await codeItems.redeem(code);
+      redeem: async (code, opts) => {
+        const res = await codeItems.redeem(code, { from: opts?.from === 'shop' ? 'shop' : null });
         return res.gift ? { ...res, gift: await giftTaken(res.gift) } : res;
       },
       wear: (id) => wearCodeItem(id),

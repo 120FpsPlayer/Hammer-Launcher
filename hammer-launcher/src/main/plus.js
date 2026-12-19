@@ -209,7 +209,7 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
   function need(what) {
     const st = status();
     if (st.active) return st;
-    const why = st.reason === 'none' ? 'Włączysz go kodem ze sklepu – kliknij „Hammer+” na górnym pasku.' : st.text;
+    const why = st.reason === 'none' ? 'Włączysz go w Sklepie → „Hammer+ i młotki”: kupisz go tam albo wpiszesz kod w „Mam kod”.' : st.text;
     throw new Error(`${what} to funkcja Hammer+. ${why}`);
   }
 

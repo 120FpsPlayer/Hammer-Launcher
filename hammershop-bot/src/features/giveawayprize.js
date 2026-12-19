@@ -51,7 +51,7 @@ function wonText(guild, r) {
   return `${coin} **+${giveaways.hammersText(r.hammers)}** – ${now}.\nSą w portfelu konta Minecraft \`${r.nick}\`. ${SPEND}${r.plusSkipped ? `\n${PLUS_SKIPPED}` : ''}`;
 }
 
-const HOW_TO_CODE = 'Hammer Launcher pobierze go sam, gdy zalogujesz się tym kontem Minecraft – albo wpisz go: **Hammer+ → „Mam kod”** → wklej → **Aktywuj**.';
+const HOW_TO_CODE = 'Hammer Launcher pobierze go sam, gdy zalogujesz się tym kontem Minecraft – albo wpisz go: **Sklep → „Hammer+ i młotki” → „Mam kod”** → wklej → **Użyj kodu**.';
 
 /**
  * What a winner of picked prizes got, part by part (both routes): młotki and the balance, each look, Hammer+ – with its
