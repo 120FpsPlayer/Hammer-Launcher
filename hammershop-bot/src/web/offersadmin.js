@@ -6,7 +6,7 @@
  *
  *   GET    offers                       → { offers, subs, stats, things, currency, minimum, max, maxThings, maxOffers,
  *                                          maxHammers, defaultColors, ready, webhook, canEdit } (src/web/offers.js adminJson)
- *   POST   offers                       { name, line, price, billing, plus, plusDays, hammers, things, icon, iconPic,
+ *   POST   offers                       { name, line, price, billing, plus, plusDays, hammers, things, icon, iconPic, iconBg,
  *                                          bannerPic, colors, badge, order, active, featured } → { offer, … the list }
  *   PUT    offers/<id>                  the same fields (only { active } / { featured }: a switch) → { offer, … }
  *   DELETE offers/<id>                  → { … the list } (running subscriptions keep running – Stripe has their price)

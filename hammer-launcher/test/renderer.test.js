@@ -828,8 +828,10 @@ ui('Skórka → Przedmioty: a locked skin opens the Sklep, a bought one is in th
     await page.locator('.shop-tab[data-tab="items"]').click();
     await until(() => document.querySelector('.shop-item[data-key="pickaxe/pickaxe_cosmic"] .shop-price s')?.textContent === '450');
     assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_cosmic"] .shop-price b').textContent(), '225');
-    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_ice"] .shop-inplus').count(), 1);
-    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_cosmic"] .shop-inplus').count(), 0);
+    // what Hammer+ gives is had, not sold: „Masz w Hammer+” instead of a price (the owner, 19 December)
+    assert.equal(await page.locator('.shop-item.owned.inplus[data-key="pickaxe/pickaxe_ice"] .chip.ok').textContent(), 'Masz w Hammer+');
+    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_ice"] .shop-price').count(), 0);
+    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_cosmic"].inplus').count(), 0);
   });
 });
 
@@ -854,17 +856,31 @@ ui('Sklep without Hammer+: the set is marked „Hammer+”, every other thing sh
     assert.equal(await page.locator('.modal .shop-buy-plus').count(), 1);
     await page.keyboard.press('Escape');
     await until(() => !document.querySelector('.modal'));
-    // with Hammer+: both discounts in the window, and the Hammer+ card names the set and the percent
+    // with Hammer+: the fox is in its set – had, not sold (the owner, 19 December: „żeby pisało, że posiadasz już”):
+    // no price, no „Kup”, only „Przywołaj”; the deal card says „Masz w Hammer+” too. A pet outside the set: −50 %.
     await page.evaluate(() => window.__plus(true));
     await nav('Graj');
     await nav('Sklep');
+    await until(() => document.querySelector('.shop-deal.owned .chip.ok')?.textContent === 'Masz w Hammer+');
     await page.locator('.shop-tab[data-tab="pet"]').click();
+    assert.equal(await page.locator('.shop-item.owned.inplus[data-key="pet/fox"] .chip.ok').textContent(), 'Masz w Hammer+');
     await page.locator('.shop-item[data-key="pet/fox"]').click();
     await page.locator('.modal .shop-buy').waitFor();
-    assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 2);
-    assert.equal(await page.locator('.modal .shop-buy-val .hm-amt b').textContent(), '280');
+    assert.equal(await page.locator('.modal .shop-buy-own.plus b').textContent(), 'Masz to już w Hammer+');
+    assert.equal(await page.locator('.modal .shop-buy-line').count(), 0, 'no price at all');
+    assert.deepEqual(await page.locator('.modal .shop-buy-foot .btn').allTextContents(), ['Zamknij', 'Przywołaj']);
     await page.keyboard.press('Escape');
     await until(() => !document.querySelector('.modal'));
+    await page.locator('.shop-item[data-key="pet/minihammer"]').click();
+    await page.locator('.modal .shop-buy').waitFor();
+    assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 1, 'the Hammer+ discount');
+    assert.equal(await page.locator('.modal .shop-buy-val .hm-amt b').textContent(), '400');
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    // „Ukryj to, co masz” hides the set as well as what was bought
+    await page.locator('.shop-filter .switch').click();
+    await until(() => !document.querySelector('.shop-item[data-key="pet/fox"]') && document.querySelector('.shop-item[data-key="pet/minihammer"]'));
+    await page.locator('.shop-filter .switch').click();
     assert.equal(await page.locator('.shop-plus.on .shop-plus-txt b').first().textContent(), 'Twój zestaw Hammer+');
     await page.locator('.shop-tab[data-tab="cape"]').click();
     assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-badge.plus').getAttribute('title'), 'Masz to teraz w Hammer+');

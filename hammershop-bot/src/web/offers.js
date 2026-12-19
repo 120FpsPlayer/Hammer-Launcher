@@ -11,7 +11,9 @@
  *       every paid month),
  *     hammers (0–100 000 młotki – with a subscription: with every paid month), things ['<kind>/<id>' | 'item/<id>']
  *       (at most MAX_THINGS things of the Sklep's catalogue – given once, for good),
- *     icon (an emoji, '' for none), iconPic ('<16 hex>.png') | null, bannerPic ('<16 hex>.png' | '<16 hex>.jpg') | null,
+ *     icon (an emoji, '' for none), iconPic ('<16 hex>.png') | null, iconBg (true: the icon stands on its own tile –
+ *       the default; false: drawn bare, for a picture with a see-through background – the owner, 19 December),
+ *     bannerPic ('<16 hex>.png' | '<16 hex>.jpg') | null,
  *     colors ['#rrggbb', '#rrggbb'] (the banner's gradient where there is no picture), badge (≤ 18 – „Nowość”, „−20%”),
  *     order (smaller first), active (on sale), featured (in the big banner at the top of the Sklep), sold (paid orders),
  *     createdAt, updatedAt, by (Discord id) }
@@ -144,8 +146,10 @@ function offerFields(body, { existing = null, currency = 'pln' } = {}) {
   const order = pick('order') === undefined || pick('order') === '' ? (existing?.order ?? (data().list ?? []).length) : Number(pick('order'));
   if (!Number.isInteger(order) || order < 0 || order > 999) throw problem(400, 'Kolejność: liczba od 0 do 999 (mniejsza – wyżej).');
   const flag = (key, fallback) => (b[key] === undefined ? (existing ? Boolean(existing[key]) : fallback) : b[key] === true || b[key] === 'true' || b[key] === 'on');
+  // the icon's tile: on unless switched off (an offer saved before the switch has none – it keeps its tile)
+  const iconBg = b.iconBg === undefined ? existing?.iconBg !== false : !(b.iconBg === false || b.iconBg === 'false' || b.iconBg === 'none');
   return {
-    name, line: line(pick('line'), 90), price, billing, plus, hammers, things, icon, iconPic, bannerPic, colors, badge, order,
+    name, line: line(pick('line'), 90), price, billing, plus, hammers, things, icon, iconPic, iconBg, bannerPic, colors, badge, order,
     active: flag('active', true), featured: flag('featured', false),
   };
 }
@@ -259,7 +263,7 @@ function publicOffer(o, currency, { subscribed = false } = {}) {
     plus: o.plus ?? null, hammers: o.hammers ?? 0,
     things: (o.things ?? []).map((key) => ({ key, name: thingName(key) ?? key })),
     gives: givesText(givesOf(o)),
-    icon: o.icon || '', iconPicture: pictureUrl(o.iconPic), banner: pictureUrl(o.bannerPic), colors: o.colors ?? [...DEFAULT_COLORS],
+    icon: o.icon || '', iconPicture: pictureUrl(o.iconPic), iconBg: o.iconBg !== false, banner: pictureUrl(o.bannerPic), colors: o.colors ?? [...DEFAULT_COLORS],
     badge: o.badge || '', featured: Boolean(o.featured), ...(subscribed && { subscribed: true }),
   };
 }

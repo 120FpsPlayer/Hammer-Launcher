@@ -104,7 +104,7 @@
     box.style.setProperty('--offer-b', o.colors[1]);
     var icon = o.iconUrl ? el('img', { class: 'offer-icon-img', src: o.iconUrl, alt: '' }) : el('span', { class: 'offer-icon-emoji', text: o.icon || '🎁' });
     box.appendChild(el('div', { class: 'offer-banner-body' }, [
-      el('span', { class: 'offer-icon' }, [icon]),
+      el('span', { class: 'offer-icon' + (o.iconBg === false ? ' bare' : '') }, [icon]),
       el('div', { class: 'offer-banner-text' }, [
         o.badge ? el('span', { class: 'offer-badge', text: o.badge }) : null,
         el('b', { class: 'offer-name', text: o.name || 'Nazwa oferty' }),
@@ -122,7 +122,7 @@
       name: $('offer-name').value.trim(), line: $('offer-line').value.trim(), badge: $('offer-badge').value.trim(), billing: BILLING(),
       price: grosze($('offer-price').value), order: $('offer-order').value.trim() === '' ? '' : Number($('offer-order').value),
       plus: $('offer-plus').value, plusDays: Number($('offer-days').value), hammers: Number($('offer-hammers').value || 0), things: state.things.slice(),
-      icon: $('offer-icon').value.trim(), iconPic: state.iconPic, bannerPic: state.bannerPic, colors: [$('offer-color-a').value, $('offer-color-b').value],
+      icon: $('offer-icon').value.trim(), iconPic: state.iconPic, iconBg: $('offer-icon-bg').value !== 'none', bannerPic: state.bannerPic, colors: [$('offer-color-a').value, $('offer-color-b').value],
       active: $('offer-active').checked, featured: $('offer-featured').checked,
     };
   }
@@ -183,6 +183,7 @@
     $('offer-days').value = o && o.plus && o.plus.days ? String(o.plus.days) : '30';
     $('offer-hammers').value = o && o.hammers ? String(o.hammers) : '';
     $('offer-icon').value = o ? o.icon || '' : '🎁';
+    $('offer-icon-bg').value = o && o.iconBg === false ? 'none' : 'tile';
     var colors = (o && o.colors) || state.offers.defaultColors;
     $('offer-color-a').value = colors[0];
     $('offer-color-b').value = colors[1];

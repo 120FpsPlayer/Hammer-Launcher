@@ -1774,6 +1774,8 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-item.excl{border-color:rgba(var(--gold-glow),.35);background:radial-gradient(120% 70% at 50% 0,rgba(var(--gold-glow),.1),transparent 70%),var(--panel)}
 .shop-item.deal{border-color:rgba(var(--gold-glow),.6)}
 .shop-item.owned{border-color:rgba(94,224,141,.28)}
+/* what the running Hammer+ gives: had, not for sale – a gold edge instead of the bought one's green */
+.shop-item.owned.inplus{border-color:rgba(var(--gold-glow),.34)}
 .shop-item-pic{position:relative;width:100%;height:112px;margin-bottom:6px;border-radius:var(--r2);display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse 70% 60% at 50% 100%,rgba(var(--glow),.16),transparent 72%),var(--bg2);border:1px solid var(--line)}
 .shop-item-glow{position:absolute;left:50%;top:50%;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.18),transparent);opacity:0;transition:opacity .2s;pointer-events:none}
 .shop-item:hover .shop-item-glow{opacity:1}
@@ -1806,8 +1808,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-price{display:inline-flex;align-items:center;gap:7px;min-height:24px}
 .shop-price s{font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
 .shop-price.big{margin-top:2px}
-.shop-inplus{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;color:var(--gold);background:rgba(var(--gold-glow),.14);border:1px solid rgba(var(--gold-glow),.4)}
-.shop-inplus svg.i{width:9px;height:9px}
 /* without Hammer+: what the thing costs with it, under the price */
 .shop-plusprice{display:inline-flex;align-items:center;gap:5px;margin-top:2px;padding:1px 8px 1px 6px;border-radius:10px;font-size:10.5px;font-weight:700;color:var(--gold2);background:rgba(var(--gold-glow),.08);border:1px solid rgba(var(--gold-glow),.28)}
 .shop-plusprice .hm-amt{font-size:10.5px;gap:3px}
@@ -1850,6 +1850,8 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-buy-own>svg.i{width:24px;height:24px;color:var(--ok);flex:none}
 .shop-buy-own b{display:block;font-size:14px}
 .shop-buy-own small{display:block;font-size:12px;color:var(--muted)}
+.shop-buy-own.plus{border-color:rgba(var(--gold-glow),.42);background:linear-gradient(135deg,rgba(var(--gold-glow),.12),rgba(var(--gold-glow),.04))}
+.shop-buy-own.plus>svg.i{color:var(--gold);filter:drop-shadow(0 0 6px rgba(var(--gold-glow),.55))}
 .shop-buy-note{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--muted)}
 .shop-buy-note svg.i{width:12px;height:12px;margin-top:3px;color:var(--gold);flex:none}
 .shop-buy-plus{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:var(--r2);font-size:12.5px;font-weight:700;text-align:left;color:var(--gold2);border:1px solid rgba(var(--gold-glow),.35);background:rgba(var(--gold-glow),.07);transition:background .15s,border-color .15s}
@@ -1945,6 +1947,10 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .offer-icon.md svg.i{width:20px;height:20px}
 .offer-icon.crown{color:var(--gold-ink);background:linear-gradient(160deg,var(--gold2),var(--gold) 55%,var(--gold3));border:0;box-shadow:0 12px 34px rgba(var(--gold-glow),.42),0 0 0 6px rgba(var(--gold-glow),.1),inset 0 1px rgba(255,255,255,.6)}
 .offer-icon.crown svg.i{filter:none}
+/* „Tło ikonki: Przezroczyste” – the picture or emoji alone, with a glow in the offer's colour instead of the tile */
+.offer-icon.bare{background:none;border:0;box-shadow:none;overflow:visible}
+.offer-icon.bare img{object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5)) drop-shadow(0 0 16px var(--offer-a,rgba(var(--gold-glow),.6)))}
+.offer-icon.emoji.bare{transform:scale(1.45);filter:drop-shadow(0 6px 14px rgba(0,0,0,.5)) drop-shadow(0 0 14px var(--offer-a,rgba(var(--gold-glow),.6)))}
 .sb-text{min-width:0;display:flex;flex-direction:column;gap:5px}
 .sb-eyebrow{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold2);text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .sb-badge{display:inline-flex;align-items:center;height:20px;padding:0 9px;border-radius:10px;letter-spacing:.06em;font-size:10.5px;color:var(--gold-ink);background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3));box-shadow:0 0 14px rgba(var(--gold-glow),.5),inset 0 1px rgba(255,255,255,.55);text-shadow:none;white-space:nowrap}

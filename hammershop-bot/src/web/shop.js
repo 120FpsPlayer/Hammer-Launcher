@@ -260,7 +260,7 @@ function packsJson(currency) {
 /**
  * Everything on the shelves for one account: the catalogue's things and the priced items on a code (kind 'exclusive').
  * Each: { key, kind, id, name, price (what this account pays), owned, plus, … }. plus: free with an active Hammer+
- * (plusset.covers). was: the price before any discount (the day's deal – deal: its percent – and, for an account with
+ * (plusset.covers); inPlus: this account's running Hammer+ gives it now – it has it and cannot buy it. was: the price before any discount (the day's deal – deal: its percent – and, for an account with
  * Hammer+, Hammer+'s own – plusOff: its percent); plusPrice: what an account without Hammer+ would pay with it.
  * moving (a moving cape), duo (an emote for two); left / total / endsAt / og / picture… on an exclusive one, locked
  * (why this account cannot buy it). An exclusive thing has its own price – Hammer+ takes nothing off it.
@@ -293,7 +293,7 @@ function catalogue(account, { plus = false, now = Date.now() } = {}) {
     const cheaper = withPlus(normal); // with Hammer+
     const price = plus ? cheaper : normal;
     out.push({
-      key: e.key, kind: e.kind, id: e.id, name: e.name, price, owned, plus: plusset.covers(e.key),
+      key: e.key, kind: e.kind, id: e.id, name: e.name, price, owned, plus: plusset.covers(e.key), ...(plus && !owned && plusset.covers(e.key) && { inPlus: true }),
       ...(price < base && { was: base }), ...(today && { deal: deal.percent }),
       ...(cheaper < normal && (plus ? { plusOff: plusset.percent() } : { plusPrice: cheaper })),
       ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }),
@@ -362,6 +362,9 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
   const price = entry ? priceFor(entry, now, plus) : 0;
   if (!price) throw problem(404, GONE);
   if (heldKeys(account.mc, now).has(key)) throw problem(409, 'Masz już ten przedmiot.');
+  // What the account's running Hammer+ already gives is theirs – nothing to buy (the owner, 19 December: „jak już masz te
+  // rzeczy, to żeby pisało, że posiadasz już”); once Hammer+ ends it is on sale for them again.
+  if (plus && plusset.covers(key)) throw problem(409, 'Masz to już w swoim Hammer+ – działa, dopóki masz Hammer+.');
   if (balance < price) throw short(price);
   own(account.mc, key, now);
   const w = move(account.mc, -price, 'buy', labelOf(entry), { nick: account.name, now, key });

@@ -369,7 +369,7 @@ function mock() {
       const normal = deal ? discounted(base, SHOP_DEAL.percent) : base;
       const cheaper = Math.min(normal, discounted(normal, PLUS_PERCENT));
       const price = plus.active ? cheaper : normal;
-      return { key, kind, id, name, price, owned: shopOwned(key), plus: inPlusSet(kind, id), ...(price < base && { was: base }), ...(deal && { deal: SHOP_DEAL.percent }), ...(cheaper < normal && (plus.active ? { plusOff: PLUS_PERCENT } : { plusPrice: cheaper })), ...extra };
+      return { key, kind, id, name, price, owned: shopOwned(key), plus: inPlusSet(kind, id), ...(plus.active && !shopOwned(key) && inPlusSet(kind, id) && { inPlus: true }), ...(price < base && { was: base }), ...(deal && { deal: SHOP_DEAL.percent }), ...(cheaper < normal && (plus.active ? { plusOff: PLUS_PERCENT } : { plusPrice: cheaper })), ...extra };
     };
     const left = 100 - wallet.sold;
     return [
@@ -1296,6 +1296,7 @@ function mock() {
         const entry = shopCatalogue().find((e) => e.key === key);
         if (!entry) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
         if (entry.owned) throw new Error('Masz już tę rzecz.'); // the bot's own words (hammershop-bot/src/web/shop.js)
+        if (entry.inPlus) throw new Error('Masz to już w swoim Hammer+ – działa, dopóki masz Hammer+.');
         if (wallet.hammers < entry.price) throw new Error(`Brakuje Ci ${entry.price - wallet.hammers} młotków.`);
         wallet.hammers -= entry.price;
         wallet.history.unshift({ d: -entry.price, why: 'buy', text: entry.name, key, at: Date.now() });

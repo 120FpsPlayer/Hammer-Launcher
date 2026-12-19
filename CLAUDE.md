@@ -586,6 +586,23 @@ AI panel („Jarvis”) begins with nothing else.
     website's `/launcher/polecaj?potwierdz=` and `POST referrals/confirm` stay for 2.0.1 launchers (the page confirms
     by itself once the friend is signed in). Hammer AI's prompt says it counts by itself. Needs „Wdróż” for the
     Discord match; not run on Windows or with a real Discord app (tests with fakes only).
+- **On the branch for 2.0.3** (the owner, 19 December, with a screenshot of Sklep → Skrzydła with Hammer+ on: „jak
+  już masz te rzeczy, to żeby pisało, że posiadasz już … teraz mam już Hammer+, więc mam już je, ale mogę ciągle je
+  kupić”, and „ikonka [oferty] może być z przezroczystym tłem lub z tłem, żeby można było wybrać”):
+  - **What Hammer+ gives is „Masz w Hammer+”, not sold.** While an account's Hammer+ runs, a thing of its set has no
+    price and no „Kup” anywhere in the Sklep: the tile and „Okazja dnia” say „Masz w Hammer+” (`views/shop.js`
+    `inPlusOf` / `hasIt` / `haveChip`), the item window „Masz to już w Hammer+ – Nie musisz tego kupować – działa,
+    dopóki masz Hammer+” with only „Zamknij” and „Załóż” / „Przywołaj”; „Polecane” and „Ukryj to, co masz” leave it
+    out. The bot marks it `inPlus: true` in the catalogue and refuses `shop/buy` with 409 „Masz to już w swoim
+    Hammer+…” (`shop.js` `buy` – also for 2.0.2 launchers, whose button stays); once Hammer+ ends it is on sale again.
+    Bought things say „Masz” as before.
+  - **Offer icon with or without its tile**: /admin → Hammer+ → „Oferty i subskrypcje” → „Tło ikonki” – „Z tłem”
+    (default, every offer made before) or „Przezroczyste” (the emoji or PNG alone, bigger, with a glow in the
+    offer's colour – for a PNG with a transparent background). Stored as `iconBg` (`offers.js` `offerFields`, kept when
+    an edit leaves it out), sent to the launcher (`publicOffer` → `hammers.cleanOffer`), drawn as `.offer-icon.bare`
+    on the banner, the offer cards and the pay window (`shopplus.js` `offerIcon`) and in the admin preview. 2.0.2
+    launchers keep the tile.
+  - The bot side needs „Wdróż”; the launcher side comes with 2.0.3. Seen only in tests and the launcher's preview.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

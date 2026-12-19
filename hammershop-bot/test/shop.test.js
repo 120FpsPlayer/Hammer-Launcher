@@ -274,9 +274,13 @@ test('Hammer+ in the Sklep: its set is free, everything else half the price – 
   shop.setSettings({ deal: 0 }); // no deal first: the numbers are plain
   const st = ok(await shopOf('Kaz')).shop;
   assert.deepEqual([st.plus, st.plusPercent], [true, 50]);
-  // the set: free while Hammer+ runs (and for good at the Hammer+ price); the rest: half the price, the old one crossed out
-  assert.deepEqual([entry(st, 'pet/fox').plus, entry(st, 'pet/fox').price, entry(st, 'pet/fox').was, entry(st, 'pet/fox').plusOff], [true, 400, 800, 50]);
-  assert.deepEqual([entry(st, 'pet/minihammer').plus, entry(st, 'pet/minihammer').price, entry(st, 'pet/minihammer').was, entry(st, 'pet/minihammer').plusOff, entry(st, 'pet/minihammer').plusPrice], [false, 400, 800, 50, undefined]);
+  // the set: free while Hammer+ runs – the account has it (inPlus) and cannot buy it (the owner, 19 December: „jak już masz
+  // te rzeczy, to żeby pisało, że posiadasz już”); the rest: half the price, the old one crossed out
+  assert.deepEqual([entry(st, 'pet/fox').plus, entry(st, 'pet/fox').inPlus, entry(st, 'pet/fox').price, entry(st, 'pet/fox').was, entry(st, 'pet/fox').plusOff], [true, true, 400, 800, 50]);
+  assert.deepEqual([entry(st, 'pet/minihammer').plus, entry(st, 'pet/minihammer').inPlus, entry(st, 'pet/minihammer').price, entry(st, 'pet/minihammer').was, entry(st, 'pet/minihammer').plusOff, entry(st, 'pet/minihammer').plusPrice], [false, undefined, 400, 800, 50, undefined]);
+  refused(await buy('Kaz', 'pet/fox'), 409, /Masz to już w swoim Hammer\+/);
+  assert.equal(ok(await shopOf('Kaz')).shop.hammers, 2000, 'nothing taken');
+  assert.equal(entry(ok(await shopOf('Steve')).shop, 'pet/fox').inPlus, undefined, 'without Hammer+ it is on sale');
   assert.deepEqual([entry(st, 'emote/hug').price, entry(st, 'cape/galaxy').price], [75, 300]);
   // without Hammer+: the normal price, and what it would cost with it
   const plain = ok(await shopOf('Steve')).shop;

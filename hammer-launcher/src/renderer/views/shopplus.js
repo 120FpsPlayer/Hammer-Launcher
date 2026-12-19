@@ -52,10 +52,14 @@
   }
   /** The colours and the banner of an offer as CSS variables. */
   const looks = (o) => ({ '--offer-a': o.colors[0], '--offer-b': o.colors[1], ...(o.bannerImage && { '--offer-pic': `url("${o.bannerImage}")` }) });
-  /** The offer's icon: its picture, its emoji, or a gift. */
+  /**
+   * The offer's icon: its picture, its emoji, or a gift. On its own tile – or bare, when the owner chose „Tło ikonki:
+   * Przezroczyste” in /admin (iconBg false – the owner, 19 December: a picture with a see-through background).
+   */
   function offerIcon(o, cls = '') {
-    if (o.iconImage) return h(`span.offer-icon${cls}`, h('img', { src: o.iconImage, alt: '', draggable: 'false' }));
-    if (o.icon) return HS.raw(h(`span.offer-icon.emoji${cls}`, o.icon));
+    const bare = o.iconBg === false ? '.bare' : '';
+    if (o.iconImage) return h(`span.offer-icon${bare}${cls}`, h('img', { src: o.iconImage, alt: '', draggable: 'false' }));
+    if (o.icon) return HS.raw(h(`span.offer-icon.emoji${bare}${cls}`, o.icon));
     return h(`span.offer-icon${cls}`, icon(o.plus ? 'crown' : 'gift'));
   }
   /** The price of an offer (a code lowers it in the window before Stripe). */

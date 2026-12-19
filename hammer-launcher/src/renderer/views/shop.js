@@ -192,6 +192,15 @@
     return asking;
   }
   const entryOf = (key) => current()?.catalogue.find((e) => e.key === key) ?? null;
+  /**
+   * The account's running Hammer+ gives this thing now: it has it and there is nothing to buy (the owner, 19 December:
+   * „jak już masz te rzeczy, to żeby pisało, że posiadasz już”). inPlus from a newer bot, else worked out the same way.
+   */
+  const inPlusOf = (e, st = current()) => Boolean(e && !e.owned && (e.inPlus || (e.plus && st?.plus)));
+  /** Bought for good or given by the running Hammer+ – either way the player has it. */
+  const hasIt = (e, st = current()) => Boolean(e?.owned || inPlusOf(e, st));
+  /** „Masz” on a thing the player has – with the crown when Hammer+ gives it. */
+  const haveChip = (e, st = current()) => (inPlusOf(e, st) ? HS.chip('Masz w Hammer+', 'ok', 'crown') : HS.chip('Masz', 'ok', 'check'));
   /** The time still left of a moment the state named (endsIn / resetsIn counted from when it was answered), in ms. */
   const restOf = (ms) => Math.max(0, ms - (Date.now() - (current()?.at ?? Date.now())));
   /** How long until a moment the state named: „7 h 12 min”. */
@@ -330,17 +339,19 @@
       const st = current();
       const have = st?.hammers ?? 0;
       const short = Math.max(0, e.price - have);
-      const inPlus = e.plus && st?.plus && !e.owned;
+      const inPlus = inPlusOf(e, st);
       const chips = [
         HS.chip(kindLabel(e), 'accent', KINDS[e.kind][2]),
-        HS.chip('Na zawsze', null, 'check'),
+        inPlus ? HS.chip('W Twoim Hammer+', 'gold', 'crown') : HS.chip('Na zawsze', null, 'check'),
         e.deal ? HS.chip('Okazja dnia', 'gold', 'percent') : null,
         e.og ? HS.chip(e.total ? `Edycja OG · ${e.total} szt.` : 'Edycja OG', 'gold', 'gem') : null,
         e.left != null && !e.owned ? HS.chip(e.left ? `Zostało ${e.left}` : 'Wyprzedane', e.left ? 'warn' : 'err', 'clock') : null,
       ];
       const price = e.owned
         ? h('div.shop-buy-own', icon('check-circle'), h('div', h('b', bought ? 'Kupione!' : 'Masz to'), h('small', bought ? 'Jest Twoje na zawsze – także bez Hammer+.' : 'Jest Twoje na zawsze – także bez Hammer+.')))
-        : h(
+        : inPlus
+          ? h('div.shop-buy-own.plus', icon('crown'), h('div', h('b', 'Masz to już w Hammer+'), h('small', 'Nie musisz tego kupować – działa, dopóki masz Hammer+.')))
+          : h(
             'div.shop-buy-price',
             h('div.shop-buy-line', h('span', 'Cena'), h('div.shop-buy-val', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, '.big'))),
             // every discount in the price, said plainly: the day's deal and Hammer+'s own (they add up)
@@ -361,7 +372,6 @@
           h('p.hint', aboutOf(e)),
           price,
           e.locked && !e.owned ? HS.raw(h('p.cloud-note', icon('info'), e.locked)) : null,
-          inPlus ? h('p.shop-buy-note', icon('crown'), h('span', 'Masz to teraz w Hammer+. Kupując, zatrzymasz tę rzecz na zawsze – także gdy Hammer+ się skończy.')) : null,
           st?.plus && !e.plus && !e.owned && e.plusOff ? h('p.shop-buy-note', icon('crown'), h('span', 'Tego nie ma w zestawie Hammer+, ale z Hammer+ płacisz mniej.')) : null,
           e.plus && !st?.plus && !e.owned ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', 'Albo Hammer+ – to jest w jego zestawie'), icon('chevron-right')) : null,
           !e.plus && !st?.plus && !e.owned && e.plusPrice ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', 'Z Hammer+ kupisz to taniej'), icon('chevron-right')) : null,
@@ -389,8 +399,8 @@
       const wearable = Boolean(wearOf(e)) || (e.kind === 'exclusive' && (e.type === 'cape' || e.type === 'skin'));
       clear(
         foot,
-        h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, e.owned ? 'Zamknij' : 'Anuluj'),
-        e.owned ? (wearable ? put : null) : short ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), openPacks()) }, coin(), h('span', 'Kup młotki')) : buy,
+        h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, e.owned || inPlus ? 'Zamknij' : 'Anuluj'),
+        e.owned || inPlus ? (wearable ? put : null) : short ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), openPacks()) }, coin(), h('span', 'Kup młotki')) : buy,
       );
     };
     loadLists().then(() => {
@@ -543,7 +553,7 @@
     /* one thing in the grid */
     function tile(e) {
       const st = current();
-      const inPlus = e.plus && st.plus && !e.owned;
+      const have = hasIt(e, st);
       const badges = [
         e.deal ? h('span.shop-badge.deal.fx-beat', `−${st.deal?.percent ?? 0}%`) : null,
         // in the set: free while Hammer+ runs („Hammer+” on the picture, with or without it)
@@ -552,14 +562,12 @@
         e.moving || (cosInfo(e.kind, e.id)?.frames ?? 1) > 1 ? h('span.shop-badge.move', 'Ruchoma') : null,
         e.left != null && !e.owned && e.left <= 20 ? h('span.shop-badge.left', e.left ? `Zostało ${e.left}` : 'Wyprzedane') : null,
       ];
-      const foot = e.owned
-        ? HS.chip('Masz', 'ok', 'check')
-        : h('span.shop-price', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price), inPlus ? h('span.shop-inplus', { title: 'Masz to teraz w Hammer+' }, icon('crown')) : null);
+      const foot = have ? haveChip(e, st) : h('span.shop-price', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price));
       // without Hammer+: what a thing outside the set would cost with it („175 🔨 z Hammer+”) – one in the set comes with it
       const withPlus = !e.owned && !st.plus && !e.plus && e.plusPrice ? h('span.shop-plusprice', { title: 'Tyle zapłacisz z aktywnym Hammer+' }, coins(e.plusPrice), h('span', 'z Hammer+')) : null;
       return h(
-        `button.shop-item.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}${e.owned ? '.owned' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
-        { type: 'button', 'data-key': e.key, title: e.owned ? 'Masz to – kliknij, żeby zobaczyć' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone: draw }) },
+        `button.shop-item.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}${have ? '.owned' : ''}${inPlusOf(e, st) ? '.inplus' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
+        { type: 'button', 'data-key': e.key, title: have ? 'Masz to – kliknij, żeby zobaczyć' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone: draw }) },
         h('div.shop-item-pic', h('span.shop-item-glow', { 'aria-hidden': 'true' }), pic(e), h('div.shop-badges', badges)),
         nameEl(e, 'b.ellipsis'),
         h('small', kindLabel(e)),
@@ -573,23 +581,24 @@
       const st = current();
       const e = st.deal && st.catalogue.find((x) => x.key === st.deal.key);
       if (!e) return null;
+      const have = hasIt(e, st);
       return h(
-        `button.shop-deal${e.owned ? '.owned' : ''}`,
+        `button.shop-deal${have ? '.owned' : ''}`,
         { type: 'button', 'data-key': e.key, onclick: () => itemDialog(e.key, { onDone: draw }) },
         h('span.shop-deal-rays', { 'aria-hidden': 'true' }),
         fx.aurora('.deal'),
-        e.owned ? null : fx.embers(14, e.key, 230),
+        have ? null : fx.embers(14, e.key, 230),
         h('div.shop-deal-pic', pic(e, 118)),
         h(
           'div.shop-deal-txt',
           h('span.shop-eyebrow', icon('percent'), h('span', 'Okazja dnia'), h('em.fx-beat', `−${st.deal.percent}%`)),
           nameEl(e, 'b'),
           h('small', kindLabel(e)),
-          e.owned ? HS.chip('Masz', 'ok', 'check') : h('span.shop-price.big.fx-sheen', h('s', fmt.num(e.was)), coins(e.price, '.big')),
+          have ? haveChip(e, st) : h('span.shop-price.big.fx-sheen', h('s', fmt.num(e.was)), coins(e.price, '.big')),
           h('span.shop-deal-left', icon('clock'), h('span', 'Jeszcze'), h('b', { 'data-left': 'deal' }, left(st.deal.endsIn))),
           // what is left of the Polish day: the bar empties towards midnight, when the next deal comes
           h('span.shop-deal-day', { title: 'Okazja kończy się o północy – potem przychodzi następna', 'aria-hidden': 'true' }, h('i', { 'data-day': 'deal', style: { '--left': dayLeft(st.deal.endsIn) } })),
-          e.owned ? null : h('span.shop-deal-go', h('span', 'Zobacz okazję'), icon('chevron-right')),
+          have ? null : h('span.shop-deal-go', h('span', 'Zobacz okazję'), icon('chevron-right')),
         ),
       );
     }
@@ -681,8 +690,8 @@
       const st = current();
       const out = st.catalogue.filter((e) => e.kind === 'exclusive' && !e.owned);
       const deal = st.deal && st.catalogue.find((e) => e.key === st.deal.key);
-      if (deal && !deal.owned) out.push(deal);
-      for (const kind of ['pet', 'wings', 'cape', 'items', 'hat', 'halo', 'trail', 'emote']) out.push(...st.catalogue.filter((e) => shelfOf(e.kind) === kind && !e.owned && !out.includes(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
+      if (deal && !hasIt(deal, st)) out.push(deal);
+      for (const kind of ['pet', 'wings', 'cape', 'items', 'hat', 'halo', 'trail', 'emote']) out.push(...st.catalogue.filter((e) => shelfOf(e.kind) === kind && !hasIt(e, st) && !out.includes(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
       return out.slice(0, 18);
     }
 
@@ -699,9 +708,9 @@
       // „Hammer+ i młotki” (views/shopplus.js) stands right after „Polecane”, in gold
       const tabs = [['featured', 'Polecane', 'star'], ['hammers', 'Hammer+ i młotki', 'crown'], ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
       if (!tabs.some((t) => t[0] === tab)) tab = 'featured';
-      const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : st.catalogue.filter((e) => shelfOf(e.kind) === tab)).filter((e) => !missingOnly || !e.owned || tab === 'featured');
+      const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : st.catalogue.filter((e) => shelfOf(e.kind) === tab)).filter((e) => !missingOnly || !hasIt(e, st) || tab === 'featured');
       const owned = st.catalogue.filter((e) => e.owned).length;
-      const filter = h('label.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', 'Ukryj kupione'));
+      const filter = h('label.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', st.plus ? 'Ukryj to, co masz' : 'Ukryj kupione'));
       clear(
         body,
         supportEnded(),

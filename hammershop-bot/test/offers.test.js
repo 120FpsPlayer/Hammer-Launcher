@@ -185,6 +185,13 @@ test('the owner makes offers in the Hammer+ tab: checked fields, pictures, admin
   const off = ok(await call('PUT', `/api/admin/offers/${monthly.id}`, { who: OWNER, body: { featured: true } })).offer;
   assert.equal(off.featured, true);
   assert.equal(off.price, 999);
+  // „Tło ikonki” (the owner, 19 December): on by default and kept by other edits; „none” draws the icon bare
+  assert.deepEqual([starter.iconBg, monthly.iconBg], [true, true]);
+  const bare = ok(await call('PUT', `/api/admin/offers/${starter.id}`, { who: OWNER, body: { ...starter, plus: 'days', plusDays: 30, iconBg: 'none' } })).offer;
+  assert.equal(bare.iconBg, false);
+  assert.equal(ok(await call('PUT', `/api/admin/offers/${starter.id}`, { who: OWNER, body: { name: 'Pakiet startowy', billing: 'once', price: 1999 } })).offer.iconBg, false, 'an edit without the field keeps it');
+  ok(await call('PUT', `/api/admin/offers/${starter.id}`, { who: OWNER, body: { featured: true } }));
+  assert.equal(offers.find(starter.id).iconBg, false, 'a switch alone keeps it too');
   // the picture is served to the launcher, publicly
   const pic = await fetch(`${base}/api/launcher/offers/${banner.file}`);
   assert.equal(pic.status, 200);
@@ -194,6 +201,10 @@ test('the owner makes offers in the Hammer+ tab: checked fields, pictures, admin
   const { shop: s } = ok(await shopOf('Steve'));
   assert.deepEqual(s.offers.map((o) => [o.name, o.billing, o.text, o.featured]), [['Pakiet startowy', 'once', '19,99 zł', true], ['Hammer+ co miesiąc', 'month', '9,99 zł', true]]);
   assert.equal(s.offers[0].banner, banner.url);
+  assert.deepEqual(s.offers.map((o) => o.iconBg), [false, true]);
+  // an offer saved before the switch existed keeps its tile
+  delete offers.find(monthly.id).iconBg;
+  assert.equal(ok(await shopOf('Steve')).shop.offers[1].iconBg, true);
   assert.deepEqual(s.offers[0].things.map((t) => t.key), [thing]);
   assert.deepEqual(s.plans.map((p) => [p.id, p.text]), [['p30', '14,00 zł'], ['px', '50,00 zł']]);
   assert.deepEqual(s.subscriptions, []);

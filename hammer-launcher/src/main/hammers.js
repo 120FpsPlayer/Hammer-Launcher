@@ -32,7 +32,7 @@
  *
  *   plans [{ id, name, days (0 = forever), price, text }]                 – Hammer+ for this very account, paid by card
  *   offers [{ id, name, line, price, text, billing: once | month, plus: { days } | { forever } | { monthly } | null,
- *             hammers, things [{ key, name }], gives, icon, iconPicture?, banner?, colors [a, b], badge, featured,
+ *             hammers, things [{ key, name }], gives, icon, iconPicture?, iconBg, banner?, colors [a, b], badge, featured,
  *             subscribed?, iconImage?, bannerImage? }]                    – the owner's offers (pictures as data URLs)
  *   subscriptions [{ id, offer, name, price, text, state: active | ending | past_due | ended, periodEnd, since,
  *                    payments, gives, plus, hammers }]
@@ -165,6 +165,7 @@ function cleanOffer(o) {
     id: o.id, name, line: text(o.line, 120), price, text: text(o.text, 24) || (price / 100).toFixed(2), billing: o.billing,
     plus: cleanOfferPlus(o.plus), hammers: int(o.hammers, 1e7) ?? 0, things, gives: text(o.gives, 240),
     icon: text(o.icon, 16), iconPicture: typeof o.iconPicture === 'string' && OFFER_PICTURE.test(o.iconPicture) ? o.iconPicture : null,
+    iconBg: o.iconBg !== false, // false: the owner drew the icon bare (a see-through picture); an older bot sends nothing – a tile
     banner: typeof o.banner === 'string' && OFFER_PICTURE.test(o.banner) ? o.banner : null,
     colors, badge: text(o.badge, 18), featured: o.featured === true, ...(o.subscribed === true && { subscribed: true }),
   };

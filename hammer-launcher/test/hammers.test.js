@@ -375,6 +375,10 @@ test('hammers: Hammer+ plans, the owner\'s offers and the account\'s subscriptio
   assert.deepEqual(st.offers.map((o) => [o.id, o.billing, o.featured, o.plus]), [['o0123456789', 'once', true, { forever: true }], ['o00000000ab', 'month', false, { monthly: true }]]);
   assert.deepEqual(st.offers[0].things, [{ key: 'cape/flame', name: 'Peleryna Płomień' }]);
   assert.equal(st.offers[0].iconPicture, '/api/launcher/offers/00000000000000a1.png');
+  // the icon keeps its tile unless the owner picked a transparent background („Tło ikonki” in /admin)
+  assert.equal(st.offers[0].iconBg, true);
+  assert.equal(cleanOffer({ ...KING, iconBg: false }).iconBg, false);
+  assert.equal(cleanOffer({ ...KING, iconBg: 'none' }).iconBg, true);
   assert.deepEqual(st.subscriptions, [SUB1]);
   assert.equal(st.plusUntil, 1_800_000_000_000);
   assert.deepEqual(st.packs.map((p) => p.badge ?? null), ['Na start', null]);
