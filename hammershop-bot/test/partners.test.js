@@ -1165,7 +1165,7 @@ test('the „Partnerzy” page: a friendly word before the first partner; then a
   assert.equal(empty.status, 200);
   assert.match(empty.body, /<title>Partnerzy – Hammer Launcher<\/title>/);
   assert.match(empty.body, /<meta name="description" content="Serwery Discord i Minecraft, z którymi współpracuje Hammer Launcher\./);
-  assert.match(empty.headers.get('content-security-policy'), /^default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:;/);
+  assert.match(empty.headers.get('content-security-policy'), /^default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data: blob:;/);
   assert.match(empty.body, /Pierwsi partnerzy już niedługo[\s\S]*temat „Współpraca”[\s\S]*href="\/kontakt"/);
   assert.doesNotMatch(empty.body, /class="partner-card/);
   await add({ ...discordPartner({ name: 'Strona <b>&' }), ...mcPartner({ name: 'Strona <b>&', kind: 'both', description: 'Opis z <script>alert(1)</script> w środku.', address: 'mc.strona.pl' }) });

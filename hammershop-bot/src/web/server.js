@@ -930,7 +930,7 @@ async function download(req, res) {
 // ───────────── Pages and static files ─────────────
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webm': 'video/webm', '.mp4': 'video/mp4', '.css': 'text/css', '.js': 'text/javascript', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 /** The launcher's pages and the admin panel load nothing but their own files (and pictures over https). */
-const PAGE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const PAGE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data: blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 /** The admin panel – also under its file name: never the raw file, which has both sites' parts and no CSP. */
 const ADMIN = ['/admin', '/admin.html'];
 /** Hammer AI, the owner's page (Hammer Launcher's site only – src/web/agentpanel.js). */
