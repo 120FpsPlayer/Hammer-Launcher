@@ -557,11 +557,13 @@ test('/build: 🎥 STREAMERZY right after 🤝 PARTNERSTWA – #o-streamerach in
   const info = channel('streamers');
   assert.equal(info.parentId, cat.id);
   assert.equal(info.name, '🎬┃ᴏ-ꜱᴛʀᴇᴀᴍᴇʀᴀᴄʜ');
-  assert.equal(info.topic, 'Nasi streamerzy – i jak zostać jednym z nich.');
+  assert.equal(info.topic, 'Nasi streamerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.');
   assert.deepEqual(childrenOf(cat), [info.id], 'nothing else in it before the first streamer');
   const post = text(info);
   assert.match(post, /^# 🎥 Streamerzy\nTwórcy, u których zobaczysz \*\*Hammer Launcher\*\* na żywo\. Każdy streamer ma w tej kategorii swój kanał/);
   assert.match(post, /### 🔴 Na żywo\n> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, na jego kanale pojawi się informacja \*\*„🔴 na żywo”\*\*/);
+  // the daily partner ping lands on the streamers' channels too – the role, never @everyone
+  assert.match(post, new RegExp(`> Codziennie o \\*\\*18:00\\*\\* bot pinguje na kanałach streamerów rolę <@&${db.roleId(guild.id, 'pingPartners')}> – \\*\\*nigdy @everyone\\*\\*\\. Chcesz te pingi\\? Wybierz rolę na <#${channel('roles').id}>`));
   assert.match(post, new RegExp(`Jak zostać streamerem\\?\\n> \\*\\*1\\.\\*\\* Napisz do nas – ticketem \\*\\*🤝 Partnerstwo\\*\\* na <#${channel('tickets').id}>[\\s\\S]*rangę <@&${db.roleId(guild.id, 'streamer')}>[\\s\\S]*ogłaszamy na <#${channel('announcements').id}>`));
   // With the website's address set: the contact form (topic „Współpraca”) and the page's section.
   const { postsFor } = require('../src/builder/content.launcher');

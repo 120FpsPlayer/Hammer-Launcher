@@ -19,8 +19,8 @@
  *               right after 🤝 PARTNERSTWA – named 🎥┃nick, with a card that says „Streamer”: the stream channels (at
  *               least one), and – only when they have them – their own Discord server (the invite is optional) and
  *               their Minecraft server (optional; on the launcher's featured list with the tag „streamer”: the launcher
- *               shows tags to players as they are). The „🔴 na żywo” posts go to that channel; the daily partner ping
- *               does not (src/features/partnerpings.js). The two lists are counted apart (a category holds 50 channels).
+ *               shows tags to players as they are). The „🔴 na żywo” posts go to that channel, and so does the daily
+ *               partner ping at 18:00, in its streamer words (src/features/partnerpings.js). The two lists are counted apart (a category holds 50 channels).
  *               Changing the kind between a partner kind and streamer moves the channel to the other category and
  *               renames it (🤝 ↔ 🎥); nothing moves by itself
  *

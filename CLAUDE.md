@@ -659,8 +659,10 @@ AI panel („Jarvis”) begins with nothing else.
   the Minecraft server goes to the launcher's featured list with the tag **„streamer”**, a partner's keeps „partner”).
   The category starts with `🎬 o-streamerach` (`content.launcher.js` `streamersInfo`); on a server built before, the
   bot makes the category with the first streamer and `/zbuduj tylko:update` adds the info channel. „🔴 na żywo” posts
-  land on the streamer's channel; **the daily partner ping never goes there** (a ping left on a channel that became a
-  streamer's is deleted). Changing the kind partner ↔ streamer moves the same channel to the other category and
+  land on the streamer's channel, and **the daily partner ping at 18:00 too** (the owner, 19 December: „dlaczego ping
+  partnerski nie działa na kanałach streamerów?” – it was skipped there before): the same 🤝 Ping partnerski role, the
+  words „🎥 Poznaj streamera … – **nick**! Linki do streamów znajdziesz na karcie wyżej.” (`partnerpings.js` `pingBody`);
+  the role's descriptions, #role, #o-streamerach (card and topic) and /admin say so. Changing the kind partner ↔ streamer moves the same channel to the other category and
   renames it (🤝 ↔ 🎥). Limits are counted apart: 45 partners and 45 streamers. Announcements „🎥 Nowy streamer: …”;
   the website's „Partnerzy” page has a section „Streamerzy” (`/partnerzy#streamerzy`). The old 🎥 Streamer add-on of a
   partnership is unchanged and nothing moves by itself. The 🤝 Partnerstwo ticket form asks for „Linki: Discord,

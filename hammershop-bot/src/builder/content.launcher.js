@@ -286,7 +286,7 @@ function faq(x) {
       'Jak dostać pingi?',
       `Wybierz role na ${x.ch('roles')} albo z listy, którą bot wysyła na priv zaraz po weryfikacji. ${x.role('pingAnnouncements', '📢 Ogłoszenia')} – ważne ogłoszenia, ` +
         `${x.role('pingGiveaways', '🎉 Ping giveaway')} – każdy nowy giveaway na ${x.ch('giveaways')}, ${x.role('pingUpdates', '🚀 Aktualizacje')} – każda nowa wersja na ${x.ch('updates')}, ` +
-        `${x.role('pingPartners', '🤝 Ping partnerski')} – codziennie o 18:00 na kanałach partnerów, ${x.role('pingShop', '🛒 Ping sklep')} – codziennie o 12:00 na ${x.ch('offers')}. Kliknij rolę jeszcze raz, żeby ją zdjąć.`,
+        `${x.role('pingPartners', '🤝 Ping partnerski')} – codziennie o 18:00 na kanałach partnerów i streamerów, ${x.role('pingShop', '🛒 Ping sklep')} – codziennie o 12:00 na ${x.ch('offers')}. Kliknij rolę jeszcze raz, żeby ją zdjąć.`,
     ],
     [
       'Skąd się biorą inne role?',
@@ -506,7 +506,7 @@ function partnerships(x) {
         `> **3.** Odpiszemy – a gdy się dogadamy, Twój serwer pojawi się tutaj i w launcherze, a Ty dostaniesz rangę ${x.role('partner', '🤝 Partner')}\n` +
         `> 🎥 **Streamujesz?** Podaj w tickecie swój Twitch, YouTube, Kick albo TikTok – dostaniesz rangę ${x.role('streamer', '🎥 Streamer')} i własny kanał w kategorii 🎥 STREAMERZY, a gdy wejdziesz na live, bot da znać na Twoim kanale (więcej na ${x.ch('streamers', '#o-streamerach')})\n` +
         `### ${x.E('bell')} Ping partnerski\n` +
-        `> Codziennie o **18:00** bot przypomina na kanałach partnerów o ich serwerach – pinguje tylko rolę ${x.role('pingPartners', '🤝 Ping partnerski')}, **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}.\n` +
+        `> Codziennie o **18:00** bot przypomina na kanałach partnerów i streamerów o ich serwerach i streamach – pinguje tylko rolę ${x.role('pingPartners', '🤝 Ping partnerski')}, **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}.\n` +
         `-# Nowe partnerstwa ogłaszamy na ${x.ch('announcements')}.`,
     ),
   );
@@ -538,6 +538,7 @@ function streamersInfo(x) {
       '### 🔴 Na żywo\n' +
         '> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, na jego kanale pojawi się informacja **„🔴 na żywo”** z linkiem do streama\n' +
         '> Gdy stream się skończy, bot sam ją usunie – na kanale zawsze widać, kto gra właśnie teraz\n' +
+        `> Codziennie o **18:00** bot pinguje na kanałach streamerów rolę ${x.role('pingPartners', '🤝 Ping partnerski')} – **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}\n` +
         `### ${x.E('pencil')} Jak zostać streamerem?\n` +
         `> **1.** Napisz do nas – ${site() && config.contact?.email ? 'przez formularz kontaktowy na stronie (temat **Współpraca**) albo ' : ''}ticketem **🤝 Partnerstwo** na ${x.ch('tickets')}\n` +
         '> **2.** Podaj linki do swoich kanałów: Twitch, YouTube, Kick albo TikTok – wystarczy jeden\n' +

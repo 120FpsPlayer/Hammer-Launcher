@@ -133,7 +133,7 @@ const CATEGORIES = [
     name: '🎥 STREAMERZY',
     profile: 'public',
     channels: [
-      text('streamers', '🎬 o-streamerach', { profile: 'readonly', posters: ['support'], topic: 'Nasi streamerzy – i jak zostać jednym z nich.', post: 'streamers' }),
+      text('streamers', '🎬 o-streamerach', { profile: 'readonly', posters: ['support'], topic: 'Nasi streamerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.', topicWas: ['Nasi streamerzy – i jak zostać jednym z nich.'], post: 'streamers' }),
     ],
   },
   {
