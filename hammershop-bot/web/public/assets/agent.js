@@ -661,12 +661,39 @@
     if (a.type === 'pingsdm') {
       if (a.op === 'stop') {
         return {
-          body: [el('p', { class: 'small', text: 'Wysyłka do osób z rolą „' + f.roleName + '” się zatrzyma (wysłano ' + f.sent + ' z ' + f.total + '). Reszta dostanie listę, gdy wyślesz ją jeszcze raz.' })],
-          summary: () => 'Zatrzymać wysyłkę listy „Powiadomienia” na priv?',
+          body: [el('p', { class: 'small', text: 'Wysyłka do osób z rolą „' + f.roleName + '” się zatrzyma (wysłano ' + f.sent + ' z ' + f.total + '). Reszta dostanie wiadomość, gdy wyślesz ją jeszcze raz.' })],
+          summary: () => 'Zatrzymać wysyłkę na priv?',
           run: () => adminApi('POST', 'pings/dm/stop').then((r) => ({ note: 'Wysyłka zatrzymana – wysłano ' + r.job.sent + ' z ' + r.job.total })),
         };
       }
       const gap = Number(f.gapSeconds) || 3;
+      // f.ask: one notification role as a yes / no question („Ping giveaway”) instead of the whole list
+      if (f.ask) {
+        const askAgain = checkbox('Zapytaj też tych, którzy już dostali to pytanie (' + f.already + ')', f.again);
+        const question = input('textarea', f.text, { maxlength: '500', rows: '2', placeholder: 'puste = „' + (f.question || 'Czy chcesz dostawać te powiadomienia?') + '”' });
+        const open = Math.max(0, f.members - (f.has || 0));
+        const askCount = () => (askAgain.box.checked ? open : f.toSend);
+        const askMins = () => Math.max(1, Math.ceil((askCount() * gap) / 60));
+        const askInfo = el('p', { class: 'small muted' });
+        const askSync = () => {
+          askInfo.textContent = 'Pójdzie do ' + askCount() + ' ' + people(askCount()) + '. Każdy zobaczy kartę „' + f.askLabel + '” z pytaniem i przyciskami „Tak, chcę” / „Nie, dzięki”. Bot wysyła powoli – jedna wiadomość co ok. ' + gap + ' s – więc potrwa to ok. ' + askMins() + ' min. Osoby z zamkniętym priv jej nie dostaną.';
+        };
+        askAgain.box.addEventListener('change', askSync);
+        askSync();
+        return {
+          body: [
+            el('p', { class: 'small', text: 'Rola: ' + f.roleName + ' · ' + f.members + ' zweryfikowanych, ' + (f.has || 0) + ' ma już rolę „' + f.askLabel + '” (ich nie pytam), ' + f.already + ' już dostało to pytanie.' }),
+            askInfo,
+            askAgain.row,
+            field('Pytanie (opcjonalnie – inne niż domyślne)', question),
+          ],
+          summary: () => 'Wysłać na priv pytanie o rolę „' + f.askLabel + '” do ' + askCount() + ' ' + people(askCount()) + ' z rolą „' + f.roleName + '”? Potrwa ok. ' + askMins() + ' min.',
+          run: () =>
+            adminApi('POST', 'pings/dm', { role: f.role, ask: f.ask, again: askAgain.box.checked, text: question.value }).then((r) => ({
+              note: 'Wysyłka ruszyła – pytanie o „' + f.askLabel + '” do ' + r.job.total + ' ' + people(r.job.total) + ' z rolą „' + r.job.roleName + '”, potrwa ok. ' + askMins() + ' min; wynik przyjdzie na kanał logów',
+            })),
+        };
+      }
       const again = checkbox('Wyślij też tym, którzy już dostali listę (' + f.already + ')', f.again);
       const intro = input('textarea', f.text, { maxlength: '500', rows: '3', placeholder: 'puste = „Cześć! Wybierz z listy, o czym mamy dawać Ci znać pingiem…”' });
       const count = () => (again.box.checked ? f.members : f.toSend);
@@ -760,7 +787,7 @@
       const role = select(roleNames, f.requiredRole || '');
       const invites = input('number', f.minInvites || '', { min: '0', max: '100', step: '1', placeholder: 'bez wymogu' });
       const text = input('textarea', f.description, { maxlength: '600', rows: '2', placeholder: 'opcjonalnie' });
-      const ping = checkbox('Pingnij rolę Giveawaye', f.ping);
+      const ping = checkbox('Pingnij rolę „Ping giveaway”', f.ping);
       // „Nagroda jako kod”: each winner gets a one-use gift code – no Minecraft nick (src/web/giftcodes.js)
       const asCode = checkbox('🎁 Nagroda jako kod-prezent (zwycięzca wpisze go w launcherze: Skórka → „Mam kod”)', f.asCode !== false);
       const total = el('p', { class: 'small muted' });

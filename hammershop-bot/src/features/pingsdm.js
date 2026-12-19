@@ -12,6 +12,10 @@
  *          restart (it goes on where it stopped) and can be stopped. The log channel gets the start and the result.
  *   post   a card with one button („Wybierz powiadomienia”) on any channel: a click opens the member's own list –
  *          private, with what they have now already ticked (selfroles.js sr:open → sr:mine).
+ *   ask    (send with `ask`, the owner, 19 December: „wyślij każdemu z Discorda na pv embed z wybraniem roli ping
+ *          giveaway … Czy chcesz dostawać powiadomienia o giveawayach?”) – one notification role as a yes / no question
+ *          (selfroles.js askPanel) instead of the list. Who has that role already is not asked; everybody is asked once
+ *          per role (kept apart from the list: asked[key]), „again” asks again those who said no or did not answer.
  *
  * Only verified members get the DM (the pick in the DM works only for them); bots never.
  */
@@ -34,12 +38,28 @@ const jobs = new Map(); // guildId → { stop } of the job running now
 const fetchedAt = new Map(); // guildId → when the whole member list was last fetched
 let testGap = null; // tests: no waiting
 
-/** The server's record: who got the list (userId → when) and the last job. */
+/** The server's record: who got the list (userId → when), who was asked about one role (key → userId → when), the last job. */
 function record(guildId) {
   const g = db.guild(guildId);
   g.pingsDm ??= { done: {}, job: null };
   g.pingsDm.done ??= {};
+  g.pingsDm.asked ??= {};
   return g.pingsDm;
+}
+
+/** The question about one role was answered (selfroles.handleDmAsk) – a later „ask” does not repeat it. */
+function markAsked(guildId, key, userId) {
+  if (!guildId || !key || !userId) return;
+  const asked = record(guildId).asked;
+  asked[key] ??= {};
+  asked[key][userId] ??= Date.now();
+  db.save();
+}
+
+/** The owner's own question for that role (the last ask job's text) – the card keeps it after a click. */
+function askText(guildId, key) {
+  const job = record(guildId).job;
+  return job?.ask === key ? job.text ?? '' : '';
 }
 
 /** The list after verifying went out (selfroles.sendPickerDm) – a later „send” does not repeat it. */
@@ -99,6 +119,26 @@ function findRole(guild, wanted) {
   return hit ? { id: hit.id, name: hit.name } : null;
 }
 
+/** Words for each notification role: „giveaway”, „ping giveaway”, „konkursy” → pingGiveaways. */
+const PING_WORDS = Object.freeze([
+  [/giveaway|konkurs|losowan/, 'pingGiveaways'],
+  [/sklep|ofert|okazj|promocj/, 'pingShop'],
+  [/partner/, 'pingPartners'],
+  [/ogloszen|nowosc/, 'pingAnnouncements'],
+  [/aktualizac|wersj|update/, 'pingUpdates'],
+  [/dostaw|restock/, 'pingRestocks'],
+]);
+
+/** A notification role this server has, by key, label or a word („giveaway”). → its SELF_ROLES entry | null */
+function findPing(guild, wanted) {
+  const raw = String(wanted ?? '').trim();
+  const want = plain(raw);
+  if (!want) return null;
+  const list = require('./selfroles').available(guild);
+  const byWord = PING_WORDS.find(([re]) => re.test(want))?.[1];
+  return list.find((s) => s.key === raw) ?? list.find((s) => plain(s.label) === want) ?? (byWord ? list.find((s) => s.key === byWord) : null) ?? list.find((s) => plain(s.label).includes(want)) ?? null;
+}
+
 /** Channels a card can go to (text and announcement channels the bot may write in), in the server's order. */
 function channels(guild) {
   const me = guild.members.me;
@@ -122,22 +162,34 @@ function findChannel(guild, wanted) {
   return list.find((c) => c.id === raw) ?? list.find((c) => plain(c.name) === want) ?? (byKey ? list.find((c) => c.id === byKey) : null) ?? (want ? list.find((c) => plain(c.name).includes(want)) : null) ?? null;
 }
 
-/** Who a send to this role reaches: verified members with the role, without bots – and who got the list already. */
-async function targets(guild, roleId, since, { fresh = false } = {}) {
-  const done = record(guild.id).done;
+/**
+ * Who a send to this role reaches: verified members with the role, without bots – and who got the list already. ask (a
+ * notification role's key): who has that role already is left out (has), „already” = who was asked about it before.
+ */
+async function targets(guild, roleId, since, { fresh = false, ask = null } = {}) {
+  const rec = record(guild.id);
+  const done = ask ? rec.asked[ask] ?? {} : rec.done;
+  const pingRole = ask ? db.roleId(guild.id, ask) : null;
   const all = (await members(guild, { fresh })).filter((m) => m.roles.cache.has(roleId) && isVerified(guild, m));
-  const waiting = all.filter((m) => !(done[m.id] >= since));
-  return { all, waiting };
+  const open = pingRole ? all.filter((m) => !m.roles.cache.has(pingRole)) : all;
+  const waiting = open.filter((m) => !(done[m.id] >= since));
+  return { all, open, waiting, has: all.length - open.length };
 }
 
 const minutes = (count, gap = GAP_MS) => Math.max(1, Math.ceil((count * gap) / 60_000));
 
-/** What a send would do, for the card before „Zrób to”. → { role, members, toSend, already, minutes } */
-async function preview(guild, wanted, { again = false } = {}) {
+/**
+ * What a send would do, for the card before „Zrób to”. → { role, members, toSend, already, minutes } – with ask (a word
+ * or key, „giveaway”): also ask { key, label, question } and has (who has that role already); an unknown one → askUnknown.
+ */
+async function preview(guild, wanted, { again = false, ask: askWanted = '' } = {}) {
   const role = findRole(guild, wanted);
   if (!role) return null;
-  const { all, waiting } = await targets(guild, role.id, again ? Infinity : 0);
-  return { role, members: all.length, toSend: waiting.length, already: all.length - waiting.length, minutes: minutes(waiting.length) };
+  const def = String(askWanted ?? '').trim() ? findPing(guild, askWanted) : null;
+  if (String(askWanted ?? '').trim() && !def) return { role, askUnknown: true, pings: require('./selfroles').available(guild).map((s) => s.label) };
+  const { all, open, waiting, has } = await targets(guild, role.id, again ? Infinity : 0, { ask: def?.key ?? null });
+  const ask = def ? { key: def.key, label: def.label, question: require('./selfroles').ASK[def.key]?.question ?? '' } : null;
+  return { role, members: all.length, toSend: waiting.length, already: open.length - waiting.length, has, ask, minutes: minutes(waiting.length) };
 }
 
 /** The job as the panel and Hammer AI show it. */
@@ -163,27 +215,41 @@ const summary = (job) =>
   `wysłano **${job.sent}**` +
   (job.closed ? `, zamknięte DM: **${job.closed}**` : '') +
   (job.failed ? `, błędy: **${job.failed}**` : '') +
-  (job.skipped ? `, pominięto **${job.skipped}** (już dostali listę)` : '');
+  (job.skipped ? `, pominięto **${job.skipped}** (${job.ask ? 'już dostali to pytanie' : 'już dostali listę'})` : '') +
+  (job.has ? `, **${job.has}** ma już tę rolę` : '');
+
+/** What went out, for the log: the list or the question about one role. */
+const what = (job) => (job.ask ? `pytanie o rolę „${job.askLabel}”` : 'lista „Powiadomienia”');
 
 /**
  * Starts the send to every verified member with the role. → the job (status) – it goes on in the background.
- * again: also to those who got the list before; text: the owner's own first sentence instead of the usual one.
+ * again: also to those who got it before; text: the owner's own first sentence (or question) instead of the usual one;
+ * ask: one notification role as a yes / no question („giveaway”) instead of the whole list.
  */
-async function start(guild, { role: wanted, again = false, text: own = '', by = null } = {}) {
+async function start(guild, { role: wanted, again = false, text: own = '', by = null, ask: askWanted = '' } = {}) {
   if (jobs.has(guild.id) || record(guild.id).job?.state === 'running') throw Object.assign(new Error('Wysyłka już trwa – poczekaj, aż się skończy, albo ją zatrzymaj.'), { status: 409 });
   const selfroles = require('./selfroles');
   if (!selfroles.available(guild).length) throw Object.assign(new Error('Na serwerze nie ma ról z powiadomieniami – dodaj je komendą /zbuduj tylko:update.'), { status: 409 });
   const role = findRole(guild, wanted);
   if (!role) throw Object.assign(new Error(`Nie ma roli „${truncate(String(wanted ?? ''), 60)}” na serwerze.`), { status: 404 });
+  const def = String(askWanted ?? '').trim() ? findPing(guild, askWanted) : null;
+  if (String(askWanted ?? '').trim() && !def) {
+    throw Object.assign(new Error(`Nie ma roli z powiadomieniami „${truncate(String(askWanted), 40)}”. Są: ${selfroles.available(guild).map((s) => s.label).join(', ')}.`), { status: 404 });
+  }
   const since = again ? Date.now() : 0;
-  const { all, waiting } = await targets(guild, role.id, since, { fresh: true });
+  const { all, open, waiting, has } = await targets(guild, role.id, since, { fresh: true, ask: def?.key ?? null });
   const rec = record(guild.id);
   rec.job = {
     state: 'running', roleId: role.id, roleName: role.name, again: Boolean(again), since, by, text: String(own ?? '').trim().slice(0, MAX_TEXT),
-    startedAt: Date.now(), finishedAt: null, total: waiting.length, members: all.length, skipped: all.length - waiting.length, sent: 0, closed: 0, failed: 0, slowdowns: 0,
+    ...(def ? { ask: def.key, askLabel: def.label, has } : {}),
+    startedAt: Date.now(), finishedAt: null, total: waiting.length, members: all.length, skipped: open.length - waiting.length, sent: 0, closed: 0, failed: 0, slowdowns: 0,
   };
   db.save();
-  await log(guild, `Rusza wysyłka listy „Powiadomienia” na priv do **${waiting.length}** ${waiting.length === 1 ? 'osoby' : 'osób'} z rolą <@&${role.id}>${rec.job.skipped ? ` (${rec.job.skipped} już ją dostało – pominięci)` : ''} – potrwa ok. ${minutes(waiting.length)} min.${by ? ` · <@${by}>` : ''}`);
+  const people = `**${waiting.length}** ${waiting.length === 1 ? 'osoby' : 'osób'} z rolą <@&${role.id}>`;
+  const skipped = rec.job.skipped ? `${rec.job.skipped} już ${def ? 'je' : 'ją'} dostało – pominięci` : '';
+  const had = def && has ? `${has} ma już rolę „${def.label}” – ich nie pytam` : '';
+  const notes = [skipped, had].filter(Boolean).join('; ');
+  await log(guild, `Rusza wysyłka ${def ? `pytania o rolę „${def.label}”` : 'listy „Powiadomienia”'} na priv do ${people}${notes ? ` (${notes})` : ''} – potrwa ok. ${minutes(waiting.length)} min.${by ? ` · <@${by}>` : ''}`);
   run(guild).catch((err) => console.warn('🔔 Powiadomienia na priv:', err.message));
   return status(guild);
 }
@@ -211,14 +277,20 @@ async function run(guild) {
   const job = rec.job;
   const selfroles = require('./selfroles');
   try {
-    const { waiting } = await targets(guild, job.roleId, job.since);
+    const { waiting } = await targets(guild, job.roleId, job.since, { ask: job.ask ?? null });
+    const done = job.ask ? (rec.asked[job.ask] ??= {}) : rec.done;
+    const card = (member) => (job.ask ? selfroles.askPanel(guild, job.ask, { intro: job.text }) : selfroles.dmPanel(guild, member, { broadcast: true, intro: job.text }));
+    const pingRole = job.ask ? db.roleId(guild.id, job.ask) : null;
     /** One member → 'sent' | 'closed' | 'failed' | 'paused' (Discord keeps saying "too fast") | 'stopped'. */
     const sendTo = async (member) => {
       for (let tries = 0; ; tries++) {
         try {
-          await member.user.send(selfroles.dmPanel(guild, member, { broadcast: true, intro: job.text }));
+          const message = card(member);
+          if (!message) throw Object.assign(new Error('Tej roli z powiadomieniami już nie ma.'), { stopJob: true });
+          await member.user.send(message);
           return 'sent';
         } catch (err) {
+          if (err?.stopJob) throw err;
           if (err?.code === 50007) return 'closed';
           if (err?.code !== 40003) {
             console.warn('🔔 Powiadomienia na priv:', err?.message ?? err);
@@ -234,12 +306,13 @@ async function run(guild) {
     };
     for (const member of waiting) {
       if (control.stop) break;
-      if (rec.done[member.id] >= job.since) continue; // (got it meanwhile – after verifying)
+      if (done[member.id] >= job.since) continue; // (got it meanwhile – after verifying)
+      if (pingRole && member.roles.cache.has(pingRole)) continue; // (took the role meanwhile – nothing to ask)
       const result = await sendTo(member);
       if (result === 'paused') control.paused = true;
       if (result === 'paused' || result === 'stopped') break;
       job[result] += 1;
-      rec.done[member.id] = Date.now();
+      done[member.id] = Date.now();
       db.save();
       await wait((testGap ?? GAP_MS) * (1 + job.slowdowns * 0.5), control);
     }
@@ -253,8 +326,8 @@ async function run(guild) {
     db.save();
   }
   const role = `<@&${job.roleId}>`;
-  if (job.state === 'done') await log(guild, `Gotowe – lista „Powiadomienia” poszła na priv do osób z rolą ${role}: ${summary(job)}.`, COLORS.success);
-  else if (job.state === 'stopped') await log(guild, `Wysyłka do osób z rolą ${role} zatrzymana: ${summary(job)}. Reszta dostanie listę, gdy wyślesz ją jeszcze raz.`, COLORS.warning);
+  if (job.state === 'done') await log(guild, `Gotowe – ${what(job)} ${job.ask ? 'poszło' : 'poszła'} na priv do osób z rolą ${role}: ${summary(job)}.`, COLORS.success);
+  else if (job.state === 'stopped') await log(guild, `Wysyłka do osób z rolą ${role} zatrzymana: ${summary(job)}. Reszta dostanie ${job.ask ? 'pytanie' : 'listę'}, gdy wyślesz ${job.ask ? 'je' : 'ją'} jeszcze raz.`, COLORS.warning);
   else if (job.state === 'paused') await log(guild, `Discord uznał, że bot pisze na priv za szybko – wysyłka do osób z rolą ${role} wstrzymana: ${summary(job)}. Wyślij ją jeszcze raz za godzinę – pójdzie do reszty.`, COLORS.warning);
   else await log(guild, `Wysyłka do osób z rolą ${role} przerwana błędem: ${job.error}. ${summary(job)}.`, COLORS.danger);
 }
@@ -285,7 +358,7 @@ hooks.on('ready', (client) => {
 });
 
 module.exports = {
-  GAP_MS, record, markSent, plain, roles, findRole, channels, findChannel, preview, status, start, stop, run, post,
+  GAP_MS, record, markSent, markAsked, askText, plain, roles, findRole, findPing, channels, findChannel, preview, status, start, stop, run, post,
   /** Tests: no gaps between DMs (null = the real ones). */
   setGap: (ms) => {
     testGap = ms;

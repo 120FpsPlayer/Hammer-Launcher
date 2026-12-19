@@ -36,7 +36,9 @@ const ROLES = [
   SEPARATOR('sepPings', 'POWIADOMIENIA'),
   { key: 'pingAnnouncements', name: '📢 Ogłoszenia', color: 0, perms: 'none' },
   { key: 'pingUpdates', name: '🚀 Aktualizacje', color: 0, perms: 'none' },
-  { key: 'pingGiveaways', name: '🎉 Giveawaye', color: 0, perms: 'none' },
+  // „Ping giveaway” (the owner, 19 December) – named like 🤝 Ping partnerski and 🛒 Ping sklep; a server built before has
+  // „🎉 Giveawaye”, renamed once at start while it still carries that name (src/features/selfroles.js renameOldPings).
+  { key: 'pingGiveaways', name: '🎉 Ping giveaway', color: 0, perms: 'none', was: ['🎉 Giveawaye', '🎉 Giveaways'] },
   // The daily partner ping at 18:00 mentions this role instead of @everyone (src/features/partnerpings.js).
   { key: 'pingPartners', name: '🤝 Ping partnerski', color: 0, perms: 'none' },
   // The daily ping on #🔥 oferty-dnia at 12:00 mentions this role instead of @everyone (src/features/offersping.js).

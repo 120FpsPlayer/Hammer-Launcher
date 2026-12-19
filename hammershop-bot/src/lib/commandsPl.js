@@ -311,6 +311,9 @@ if (require('./profile').launcher) {
   // No invite rewards here (config.launcher.json → invites.rewards is empty).
   MAP.invites.description = 'Zaproszenia: Twoje zaproszenia i ranking zapraszających';
   MAP.invites.options.stats.description = 'Ważne, oczekujące i utracone zaproszenia – Twoje lub innej osoby';
+  // The giveaway ping role is „🎉 Ping giveaway” here (src/builder/layout.launcher.js).
+  MAP.announce.options.ping.choices.pingGiveaways = '🎉 Rola Ping giveaway';
+  MAP.giveaway.options.start.options.ping.description = 'Pingnąć rolę Ping giveaway? (domyślnie: tak)';
 }
 
 // ───────────── English → Polish (for Discord) ─────────────

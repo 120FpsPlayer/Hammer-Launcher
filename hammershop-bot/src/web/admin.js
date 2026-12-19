@@ -69,8 +69,9 @@
  *   PUT    partners/<id>         the same fields (logo: a new token, null to take it off, left out to keep it)
  *   DELETE partners/<id>[?announce=1]  ends it: the channel, the featured server, the logo; announce – a goodbye card
  *   GET    pings                 (owner) → „Powiadomienia” (src/features/pingsdm.js): { roles, channels, job }
- *   POST   pings/dm              (owner) { role (id or name, "" = the verified role), again?, text? } → { job } – the
- *                                notification list by DM to every verified member with the role, slowly, once each
+ *   POST   pings/dm              (owner) { role (id or name, "" = the verified role), again?, text?, ask? } → { job } – the
+ *                                notification list by DM to every verified member with the role, slowly, once each;
+ *                                ask („pingGiveaways”, „giveaway”): one notification role as a yes / no question instead
  *   POST   pings/dm/stop         (owner) → { job }
  *   POST   pings/panel           (owner) { channel (id or name), text? } → { url, channelId, channelName } – a card with
  *                                the „Wybierz powiadomienia” button (a click opens the member's own private list)
@@ -1205,8 +1206,11 @@ async function api(req, res, url, h) {
     ownerOnly();
     if (method === 'POST' && arg === 'dm') {
       if (h.limited(req, 'pings-dm', 4)) return h.fail(res, 429, 'Za dużo prób naraz – odczekaj minutę.');
-      const job = await h.pings.start({ role: line(body?.role, 100), again: body?.again === true, text: block(body?.text, 500), by: user.id });
-      await log(`🔔 Lista „Powiadomienia” na priv dla roli **${job.roleName}** – do ${job.total} ${job.total === 1 ? 'osoby' : 'osób'}${job.again ? ' (także do tych, którzy już ją dostali)' : ''}`);
+      // ask: one notification role as a yes / no question („pingGiveaways” or a word – src/features/pingsdm.js findPing)
+      const job = await h.pings.start({ role: line(body?.role, 100), again: body?.again === true, text: block(body?.text, 500), ask: line(body?.ask, 40), by: user.id });
+      const people = `${job.total} ${job.total === 1 ? 'osoby' : 'osób'}`;
+      if (job.ask) await log(`🔔 Pytanie o rolę „${job.askLabel}” na priv dla roli **${job.roleName}** – do ${people}${job.again ? ' (także do tych, którzy już je dostali)' : ''}`);
+      else await log(`🔔 Lista „Powiadomienia” na priv dla roli **${job.roleName}** – do ${people}${job.again ? ' (także do tych, którzy już ją dostali)' : ''}`);
       return h.send(res, 200, { job });
     }
     if (method === 'POST' && arg === 'dm/stop') {

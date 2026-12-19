@@ -13,7 +13,8 @@ const profile = require('../lib/profile');
 /** Notification roles members can toggle in #roles (button id: sr:<key>). */
 const SELF_ROLES = [
   { key: 'pingAnnouncements', label: 'Ogłoszenia', icon: 'bell', description: 'ważne nowości, aktualizacje i otwarcia' },
-  { key: 'pingGiveaways', label: 'Giveawaye', icon: 'gift', description: 'każdy nowy giveaway' },
+  // On the launcher's server it is „🎉 Ping giveaway”, like the two daily pings below (the owner, 19 December).
+  { key: 'pingGiveaways', label: profile.launcher ? 'Ping giveaway' : 'Giveawaye', icon: 'gift', description: 'każdy nowy giveaway' },
   // The third one is the server's own: the shop pings for restocks, the launcher's server for new versions.
   profile.launcher ? { key: 'pingUpdates', label: 'Aktualizacje', icon: 'rocket', description: 'każda nowa wersja launchera' } : { key: 'pingRestocks', label: 'Dostawy', icon: 'box', description: 'nowe produkty i dostawy' },
   // The launcher's server has partners: their channels get one ping a day at 18:00 – for this role, not @everyone.
@@ -253,7 +254,85 @@ async function handleDmPick(interaction, action, [guildId, kind] = []) {
   return interaction.editReply(dmPanel(guild, member, { ticked, note: pickedText(result), ...broadcast }));
 }
 
-hooks.route(DM_SCOPE, { select: handleDmPick, dm: true });
+/*
+ * One notification role as a yes / no question by DM (the owner, 19 December: „wyślij każdemu z Discorda na pv embed z
+ * wybraniem roli ping giveaway … Czy chcesz dostawać powiadomienia o giveawayach?”) – sent by src/features/pingsdm.js
+ * (ask mode). Buttons pings:yes|no:<guildId>:<key>; the card shows the answer and a button to change it.
+ */
+const ASK = Object.freeze({
+  pingAnnouncements: { question: 'Czy chcesz dostawać powiadomienia o ważnych ogłoszeniach?', detail: 'Pingniemy Cię przy ważnych nowościach, aktualizacjach i otwarciach.' },
+  pingGiveaways: {
+    question: 'Czy chcesz dostawać powiadomienia o giveawayach?',
+    detail: profile.launcher ? 'Pingniemy Cię przy każdym nowym giveawayu – do wygrania są młotki, Hammer+ i rzeczy ze Sklepu.' : 'Pingniemy Cię przy każdym nowym giveawayu.',
+  },
+  pingUpdates: { question: 'Czy chcesz dostawać powiadomienia o nowych wersjach launchera?', detail: 'Pingniemy Cię, gdy wyjdzie nowa wersja.' },
+  pingRestocks: { question: 'Czy chcesz dostawać powiadomienia o nowych produktach i dostawach?', detail: 'Pingniemy Cię przy nowych produktach i dostawach.' },
+  pingPartners: { question: 'Czy chcesz dostawać ping o naszych partnerach?', detail: 'Raz dziennie o 18:00 – nasi partnerzy i ich serwery.' },
+  pingShop: { question: 'Czy chcesz dostawać ping o ofertach dnia w Sklepie?', detail: 'Raz dziennie o 12:00 – Okazja dnia i oferty w Sklepie.' },
+});
+
+/** The notification role a question is about. → its SELF_ROLES entry or null */
+const askable = (key) => SELF_ROLES.find((s) => s.key === key) ?? null;
+
+/**
+ * The question card: the role's name as the title, the question (or the owner's own text), what the ping is, then
+ * „Tak, chcę” / „Nie, dzięki”. answered: 'yes' | 'no' → the answer and one button to change it instead.
+ */
+function askPanel(guild, key, { answered = null, intro = '', note = null } = {}) {
+  const def = askable(key);
+  if (!def) return null;
+  const about = ASK[key] ?? { question: `Czy chcesz dostawać pingi: ${def.description}?`, detail: '' };
+  const c = container(COLORS.brand);
+  const question = String(intro ?? '').trim() || about.question;
+  c.addTextDisplayComponents(text(`# ${e(guild, def.icon)} ${def.label}
+**${question}**${about.detail ? `
+${about.detail}` : ''}
+-# Z serwera **${guild.name}**.`));
+  const id = (answer) => `${DM_SCOPE}:${answer}:${guild.id}:${key}`;
+  if (answered) {
+    c.addSeparatorComponents(divider());
+    c.addTextDisplayComponents(
+      text(note ?? (answered === 'yes' ? `🔔 Gotowe! Masz rolę **${def.label}** – będziesz dostawać pingi: **${def.description}**.` : `🔕 Okej, bez pingów **${def.label}**. Jeśli zmienisz zdanie, kliknij niżej.`)),
+    );
+    c.addActionRowComponents(row(answered === 'yes' ? btn(id('no'), 'Jednak nie chcę', '🔕', ButtonStyle.Secondary) : btn(id('yes'), 'Jednak chcę', ce(guild, def.icon), ButtonStyle.Success)));
+  } else {
+    c.addActionRowComponents(row(btn(id('yes'), 'Tak, chcę', ce(guild, def.icon), ButtonStyle.Success), btn(id('no'), 'Nie, dzięki', '🔕', ButtonStyle.Secondary)));
+  }
+  const rolesId = db.channelId(guild.id, 'roles');
+  c.addTextDisplayComponents(text(`-# Zmienisz to w każdej chwili – tutaj${rolesId ? ' albo na kanale z rolami na serwerze' : ''}.`));
+  if (rolesId) c.addActionRowComponents(row(linkBtn(channelUrl(guild.id, rolesId), 'Kanał z rolami', ce(guild, 'bell'))));
+  return v2(c);
+}
+
+/** „Tak, chcę” / „Nie, dzięki” in the DM: that one role is given or taken away – the same rules as the list. */
+async function handleDmAsk(interaction, action, [guildId, key] = []) {
+  if (action !== 'yes' && action !== 'no') return null;
+  const guild = interaction.client?.guilds?.cache?.get(guildId ?? '') ?? null;
+  const def = askable(key);
+  const tell = (color, msg) => {
+    const answer = { embeds: [embed(color).setDescription(msg)], flags: MessageFlags.Ephemeral };
+    return interaction.deferred || interaction.replied ? interaction.followUp(answer) : interaction.reply(answer);
+  };
+  if (!guild) return tell(COLORS.danger, '❌ Nie ma mnie już na tym serwerze, więc nie zmienię tam ról.');
+  if (!def) return tell(COLORS.danger, '❌ Tej roli już nie ma. Daj znać zespołowi.');
+  // Discord gets its answer first: the role changes can wait in a queue when many people click at once.
+  await interaction.deferUpdate().catch(() => null);
+  const userId = interaction.user.id;
+  const member = guild.members.cache.get(userId) ?? (await guild.members.fetch(userId).catch(() => null));
+  if (!member) return tell(COLORS.danger, `❌ Nie ma Cię już na serwerze **${guild.name}** – wróć, żeby dostawać pingi.`);
+  const verified = require('./verification').memberRole(guild);
+  if (verified && !member.roles.cache.has(verified.id)) return tell(COLORS.warning, `🛡️ Najpierw zweryfikuj się na serwerze **${guild.name}** – potem wybierzesz powiadomienia.`);
+  const role = guild.roles.cache.get(db.roleId(guild.id, key) ?? '') ?? null;
+  if (!role || !isSafeSelfRole(role)) return tell(COLORS.danger, `❌ Nie mogę nadać roli **${def.label}**. Daj znać zespołowi.`);
+  const has = member.roles.cache.has(role.id);
+  if (action === 'yes' && !has) await member.roles.add(role, 'Powiadomienia – odpowiedź na priv');
+  if (action === 'no' && has) await member.roles.remove(role, 'Powiadomienia – odpowiedź na priv');
+  const pings = require('./pingsdm');
+  pings.markAsked(guild.id, key, userId);
+  return interaction.editReply(askPanel(guild, key, { answered: action, intro: pings.askText(guild.id, key) }));
+}
+
+hooks.route(DM_SCOPE, { select: handleDmPick, button: handleDmAsk, dm: true });
 
 /**
  * A notification role on a server built before it existed (🤝 Ping partnerski, 🛒 Ping sklep): made the moment the bot
@@ -325,11 +404,48 @@ async function redrawRolesCard(guild) {
   return true;
 }
 
+/*
+ * A notification role the layout renamed (🎉 Giveawaye → 🎉 Ping giveaway, 19 December): renamed on a server built
+ * before, at start – only while it still carries one of the layout's old names (`was`), so a name given by hand stays.
+ * /zbuduj tylko:update does the same for every role (src/builder/update.js restyleRoles). → the keys renamed
+ */
+const RENAMED_PINGS = Object.freeze(['pingGiveaways']);
+async function renameOldPings(guild) {
+  const renamed = [];
+  if (!guild || !db.build(guild.id)) return renamed;
+  const { ROLES } = require('../builder/layout');
+  const { roleOptions } = require('../builder/executor');
+  const roleIcons = config.server?.rolesWithIcons !== false && (guild.features ?? []).includes('ROLE_ICONS');
+  for (const key of RENAMED_PINGS) {
+    const def = ROLES.find((r) => r.key === key);
+    const role = guild.roles.cache.get(db.roleId(guild.id, key) ?? '') ?? null;
+    if (!def?.was?.length || !role || role.managed || role.editable === false) continue;
+    const name = roleOptions(def, { roleIcons }).name;
+    const old = new Set(def.was.flatMap((n) => [n, n.replace(/^\S+\s+/, '')]));
+    if (role.name === name || !old.has(role.name)) continue;
+    const done = await role.edit({ name, reason: 'Nowa nazwa roli z powiadomieniami' }).then(
+      () => true,
+      (err) => (console.warn(`Powiadomienia: nie udało się zmienić nazwy roli „${role.name}” na „${name}”:`, err.message), false),
+    );
+    if (done) {
+      console.log(`Powiadomienia: rola „${def.was[0]}” nazywa się teraz „${name}”.`);
+      renamed.push(key);
+    }
+  }
+  return renamed;
+}
+
 hooks.on('ready', (client) => {
   if (!profile.launcher) return;
   setTimeout(async () => {
-    for (const guild of client?.guilds?.cache?.values?.() ?? []) await ensurePingRoles(guild).catch((err) => console.warn('Powiadomienia:', err.message));
+    for (const guild of client?.guilds?.cache?.values?.() ?? []) {
+      await renameOldPings(guild).catch((err) => console.warn('Powiadomienia:', err.message));
+      await ensurePingRoles(guild).catch((err) => console.warn('Powiadomienia:', err.message));
+    }
   }, 30_000).unref?.();
 });
 
-module.exports = { SELF_ROLES, PARTNER_PING, SHOP_PING, DM_SCOPE, OWN_LIST, available, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, ensurePartnerPing, ensurePingRoles };
+module.exports = {
+  SELF_ROLES, PARTNER_PING, SHOP_PING, DM_SCOPE, OWN_LIST, ASK, available, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, askPanel, handleDmAsk,
+  ensurePartnerPing, ensurePingRoles, renameOldPings,
+};

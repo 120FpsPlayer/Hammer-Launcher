@@ -598,6 +598,19 @@ AI panel („Jarvis”) begins with nothing else.
   slot }`; **never @everyone** – no role or no channel → no ping). On a server built before, the role is made at the
   next start and the #role card redrawn in place (`selfroles.ensurePingRoles`; #role buttons now wrap at 5 a row);
   the offers card's footer says where to pick the role. `test/offersping.test.js`. Ran only against the fake Discord.
+- **„Ping giveaway”** (bot only, live after „Wdróż”; the owner, 19 December: „ping giveaway … jak napiszę wyślij
+  każdemu z Discorda na pv embed z wybraniem roli ping giveaway … Czy chcesz dostawać powiadomienia o giveawayach?”):
+  the giveaway notification role is **🎉 Ping giveaway** on the launcher's server (label „Ping giveaway”, like 🤝 Ping
+  partnerski and 🛒 Ping sklep); a server built with „🎉 Giveawaye” gets the new name at the next start, only while it
+  still has an old name (`layout.launcher.js` `was`, `selfroles.renameOldPings`). **One role as a yes / no question by
+  DM**: Hammer AI's `powiadomienia_na_priv` takes `pytanie` („giveaway”, „sklep”, „partner”… – `pingsdm.findPing`;
+  "" = the whole „Powiadomienia” list as before) → a card titled with the role, the question in bold („Czy chcesz
+  dostawać powiadomienia o giveawayach?”, or the owner's own `tekst`), „Tak, chcę” / „Nie, dzięki”
+  (`pings:yes|no:<guildId>:<key>`, `selfroles.askPanel` / `handleDmAsk`; after a click the answer and „Jednak nie
+  chcę” / „Jednak chcę”). Who has the role already is not asked; each member is asked once per role (`pingsDm.asked`,
+  apart from the list's `done`), `ponownie` asks again. Same slow sender (one DM every 3 s, resumes after a restart),
+  admin `POST pings/dm { ask }`, the card in /agent, `stan_panelu` → `powiadomienia_na_priv.co`. Say to Hammer AI e.g.
+  „wyślij każdemu na pv pytanie o ping giveaway”. `test/pingask.test.js`. Ran only against the fake Discord.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).

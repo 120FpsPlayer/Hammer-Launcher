@@ -247,7 +247,7 @@ test('the „Wybierz powiadomienia” card on a channel: a click opens the membe
   const pick = await run({ guild, member: m, kind: 'select', customId: 'sr:mine', values: ['pingGiveaways', 'pingUpdates'], channel: chat });
   assert.equal(pick.state.deferredAs, 'update', 'the private list itself changes');
   assert.deepEqual(PINGS.filter((k) => m.roles.cache.has(role(guild, k))), ['pingGiveaways', 'pingUpdates']);
-  assert.match(textOf(lastResponse(pick)), /Zapisane! Pingi dostaniesz o: \*\*Giveawaye\*\*, \*\*Aktualizacje\*\*/);
+  assert.match(textOf(lastResponse(pick)), /Zapisane! Pingi dostaniesz o: \*\*Ping giveaway\*\*, \*\*Aktualizacje\*\*/);
   assert.deepEqual(selectIn(lastResponse(pick)).options.filter((o) => o.default).map((o) => o.value), ['pingGiveaways', 'pingUpdates']);
 
   // Not verified: first verify.
@@ -357,6 +357,16 @@ test('the admin API: owner only; GET lists roles and channels; POST pings/dm sta
   await pingsdm.idle(guild.id);
   for (const m of people) assert.equal(dmsTo(guild, m).length, 1);
   assert.equal((await call('POST', '/api/admin/pings/dm/stop', { body: {} })).status, 409, 'nothing to stop');
+
+  // ask: one notification role as a yes / no question („Ping giveaway”) – Hammer AI's card sends the key
+  assert.equal((await call('POST', '/api/admin/pings/dm', { body: { role: '', ask: 'smoki' } })).status, 404);
+  const asked = await call('POST', '/api/admin/pings/dm', { body: { role: 'CZŁONEK', ask: 'pingGiveaways', again: false, text: '' } });
+  assert.equal(asked.status, 200, JSON.stringify(asked.body));
+  assert.equal(asked.body.job.ask, 'pingGiveaways');
+  assert.equal(asked.body.job.total, 4);
+  await pingsdm.idle(guild.id);
+  for (const m of people) assert.deepEqual(customIds(dmsTo(guild, m).at(-1).payload), [`pings:yes:${guild.id}:pingGiveaways`, `pings:no:${guild.id}:pingGiveaways`]);
+  assert.match(logText(guild), /Pytanie o rolę „Ping giveaway” na priv dla roli \*\*✅ Członek\*\* – do 4 osób/);
 
   const posted = await call('POST', '/api/admin/pings/panel', { body: { channel: ch(guild, 'chat').id, text: 'Kliknij i wybierz!' } });
   assert.equal(posted.status, 200, JSON.stringify(posted.body));
