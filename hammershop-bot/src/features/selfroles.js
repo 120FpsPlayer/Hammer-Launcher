@@ -83,6 +83,10 @@ function rolesPanels(guild) {
               ? `nasi streamerzy – nadaje ją zespół; każdy ma swój kanał w kategorii 🎥 STREAMERZY, a gdy wejdzie na live, bot da tam znać${ch('streamers') ? ` (więcej na ${ch('streamers')})` : ''}`
               : 'nasi streamerzy i partnerzy, którzy streamują – gdy wejdą na live, damy znać na ich kanale; nadaje ją zespół',
           ],
+          [
+            'media',
+            `twórcy filmów o Hammer Launcherze – nadaje ją zespół po tickecie 🎬 Media; co miesiąc Hammer+ i 1000 młotków za min. 2 filmy${ch('media') ? ` (więcej na ${ch('media')})` : ''}`,
+          ],
           ['hammerPlus', 'nadawana automatycznie, dopóki działa Twój Hammer+ – kupisz go w launcherze: Sklep → „Hammer+ i młotki”'],
           ['bots', 'boty, które pomagają na serwerze'],
           ['member', `każdy po weryfikacji${on('verify')}`],

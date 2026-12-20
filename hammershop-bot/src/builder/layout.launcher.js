@@ -28,6 +28,11 @@ const ROLES = [
   // src/features/streamers.js) – handed out by the team, no permissions of its own; listed right under 🤝 Partner.
   // src/features/partnerrole.js makes it when the bot starts.
   { key: 'streamer', name: '🎥 Streamer', color: 0x9146ff, perms: 'none', hoist: true, icon: '🎥' },
+  // Media creators (the owner, 20 December: „media dostaje hammer+ i 1000 młotków miesięcznie … musi najmniej 2-3 video
+  // wysłać na tiktoka/instagrama … z hashtagiem #hammerclient i tagiem @hammerlauncherclient”) – handed out by the team
+  // after a 🎬 Media ticket, no permissions of its own; it may post on #📹 filmy-media, and src/features/media.js pays
+  // its holders a monthly gift code. src/features/partnerrole.js makes it when the bot starts.
+  { key: 'media', name: '🎬 Media', color: 0xff4d8d, perms: 'none', hoist: true, icon: '🎬' },
   // Given and taken by the bot while someone's Hammer+ runs (src/features/plusrole.js) – nobody hands it out by hand.
   { key: 'hammerPlus', name: '💎 Hammer+', color: 0xffd166, perms: 'none', hoist: true, icon: '💎' },
   SEPARATOR('sepMembers', 'CZŁONKOWIE'),
@@ -132,6 +137,11 @@ const CATEGORIES = [
       text('chat', '💬 czat', { topic: 'Ogólny czat – piszemy kulturalnie i po polsku.', slowmode: 3 }),
       // (#🎮 serwery is gone – the owner, 17 December; src/features/layoutsync.js deletes the old channel once.)
       text('giveaways', '🎉 giveawaye', { profile: 'readonly', topic: 'Giveawaye – młotki, Hammer+ i rzeczy ze Sklepu. Kliknij Dołącz, żeby wziąć udział!', topicWas: ['Giveawaye – kliknij Dołącz, żeby wziąć udział!'], post: 'giveaways' }),
+      // The Media programme (the owner, 20 December): what Media gets and asks, then the creators' own films – only 🎬 Media
+      // posts there; src/features/media.js counts the film links for the monthly reward. Made on a server built before
+      // by src/features/layoutsync.js.
+      text('media', '🎬 zostań-media', { profile: 'readonly', posters: ['support'], topic: 'Program Media – nagrywasz filmy o Hammer Launcher? Co miesiąc Hammer+ i 1000 młotków. Jak dołączyć – w karcie.', post: 'media' }),
+      text('mediaVideos', '📹 filmy-media', { profile: 'readonly', posters: ['media', 'support'], topic: 'Filmy naszych twórców Media – link do filmu z #hammerclient i @hammerlauncherclient. Wrzucać mogą osoby z rangą 🎬 Media.', post: 'mediaVideos' }),
       text('leaderboard', '🏆 ranking', { profile: 'readonly', topic: 'Najaktywniejsi członkowie.', post: 'leaderboard' }),
       text('boosters', '💎 boosterzy', { profile: 'readonly', topic: 'Dziękujemy za boosty!', post: 'boosters' }),
     ],

@@ -558,6 +558,69 @@ function streamersInfo(x) {
 }
 
 /**
+ * #🎬 zostań-media – the Media programme (the owner, 20 December: „media dostaje hammer+ i 1000 młotków miesięcznie …
+ * musi najmniej 2-3 video wysłać na tiktoka/instagrama lub gdzieś tam z hashtagiem #hammerclient i tagiem
+ * @hammerlauncherclient”): what Media gets, what it asks for, how to join and how the monthly code comes
+ * (src/features/media.js – the numbers come from there).
+ */
+function mediaInfo(x) {
+  const media = require('../features/media');
+  const c = container(COLORS.brand);
+  header(
+    c,
+    `# 🎬 Program Media\nNagrywasz filmy o Minecrafcie? Pokazuj w nich **${x.brand}** i **Hammer Client** – a my co miesiąc dajemy Ci za to **Hammer+** i **${media.HAMMERS} młotków**.`,
+    x.icon,
+  );
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(
+    text(
+      `### ${x.E('gift')} Co dostajesz – co miesiąc\n` +
+        `> ${x.E('diamond')} **Hammer+ na ${media.PLUS_DAYS} dni** – peleryny, kosmetyki, emotki i rzeczy z zestawu Hammer+\n` +
+        `> ${x.E('mlotek')} **${media.HAMMERS} młotków** – na rzeczy ze Sklepu w launcherze (z Hammer+ wszystko jest tańsze)\n` +
+        `> 🎬 Rangę ${x.role('media', '🎬 Media')} – widać Cię osobno na liście członków\n` +
+        `> 📹 Swoje filmy wrzucasz na ${x.ch('mediaVideos')} – zobaczy je cała społeczność\n` +
+        `> ${x.E('star')} Możesz też poprosić o **własny kod twórcy** – za zakupy z Twoim kodem dostajesz młotki\n` +
+        `### ${x.E('check')} Co musisz zrobić\n` +
+        `> **1.** Co miesiąc wrzuć **co najmniej ${media.MIN_VIDEOS} filmy** (najlepiej ${media.MIN_VIDEOS + 1} albo więcej) na TikToka, Instagrama, YouTube Shorts albo inną platformę\n` +
+        '> **2.** W opisie każdego filmu: hashtag **#hammerclient** i oznaczenie **@hammerlauncherclient**\n' +
+        `> **3.** Na filmie widać ${x.brand} albo Hammer Client – prawdziwa gra, bez zmyślonych liczb FPS\n` +
+        `> **4.** Link do każdego filmu wrzuć na ${x.ch('mediaVideos')} – w tym samym miesiącu, w którym go dodałeś\n` +
+        '-# Film bez hashtagu i oznaczenia albo cudzy film zespół usunie z kanału – wtedy się nie liczy. Za oszukiwanie (kupione wyświetlenia, cudze filmy) zabieramy rangę.\n' +
+        `### ${x.E('pencil')} Jak dołączyć?\n` +
+        `> **1.** Otwórz ticket **🎬 Media** na ${x.ch('tickets')}\n` +
+        '> **2.** Podaj nick w Minecrafcie, linki do swoich profili i przykładowy film\n' +
+        `> **3.** Zespół obejrzy Twoje konto – jeśli pasuje, dostaniesz rangę ${x.role('media', '🎬 Media')} i możesz zaczynać\n` +
+        `### ${x.E('clock')} Jak przychodzi nagroda?\n` +
+        `> **1.** dnia każdego miesiąca o **12:00** bot liczy Twoje filmy z ${x.ch('mediaVideos')} z poprzedniego miesiąca\n` +
+        `> Masz co najmniej ${media.MIN_VIDEOS}? Dostajesz **na priv kod** – wpisz go w launcherze: **Sklep → „Hammer+ i młotki” → „Mam kod”** (kod działa ${media.CODE_DAYS} dni)\n` +
+        '> Za mało filmów? Nagroda za ten miesiąc przepada – bot przypomni Ci na priv\n' +
+        '-# Miej otwarte wiadomości prywatne z tego serwera – inaczej bot nie wyśle Ci kodu (wtedy napisz ticket).',
+    ),
+  );
+  const links = [x.link('tickets', 'Zgłoś się – ticket Media', 'ticket'), x.link('mediaVideos', 'Filmy twórców', 'camera')].filter(Boolean);
+  if (links.length) c.addActionRowComponents(row(...links));
+  return card(c);
+}
+
+/** #📹 filmy-media – the creators' films: what to post and how the bot counts them (src/features/media.js). */
+function mediaVideosInfo(x) {
+  const media = require('../features/media');
+  const c = container(COLORS.brand);
+  header(c, `# 📹 Filmy twórców Media\nTu twórcy z rangą ${x.role('media', '🎬 Media')} wrzucają linki do swoich filmów o **${x.brand}**. Oglądaj, lajkuj i komentuj!`, x.icon);
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(
+    text(
+      `### ${x.E('info')} Dla twórców\n` +
+        '> Wklej link do filmu (TikTok, Instagram, YouTube, Facebook, X, Twitch, Kick) – może być kilka w jednej wiadomości\n' +
+        '> Bot liczy każdy film raz – ✅ pod wiadomością znaczy, że film się liczy\n' +
+        `> Co miesiąc potrzebujesz co najmniej **${media.MIN_VIDEOS} filmów** z **#hammerclient** i **@hammerlauncherclient** – zasady i nagroda na ${x.ch('media')}\n` +
+        '-# Usunięta wiadomość przestaje się liczyć.',
+    ),
+  );
+  return card(c);
+}
+
+/**
  * #pobierz's second card: Hammer Client, the mod the launcher puts into the game – the „Świat” tab, the keys and the
  * looks other players see. Free modules only on the player's own screen (hammer-client: module/feature, module/hud).
  */
@@ -659,6 +722,10 @@ function postsFor(key, x, build) {
       return [partnerships(x)];
     case 'streamers':
       return [streamersInfo(x)];
+    case 'media':
+      return [mediaInfo(x)];
+    case 'mediaVideos':
+      return [mediaVideosInfo(x)];
     case 'staff':
       return [{ banner: 'staff' }, staff(x)];
     default:

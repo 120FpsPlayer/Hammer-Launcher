@@ -85,7 +85,7 @@ test('the profile: its own name, logo, rules and ticket types laid over the shop
   assert.equal(config.brand.name, 'Hammer Launcher');
   assert.equal(config.server.logo, 'launcher');
   assert.equal(config.rules.file, 'regulamin-launcher.md');
-  assert.deepEqual(config.ticketTypes.map((t) => t.id), ['order', 'support', 'bug', 'plus', 'reward', 'partner', 'apply', 'other']);
+  assert.deepEqual(config.ticketTypes.map((t) => t.id), ['order', 'support', 'bug', 'plus', 'reward', 'partner', 'apply', 'media', 'other']);
   assert.equal(config.getType('order').shopOnly, true);
   // What only a shop needs is off; the rest keeps the shop's well-tried settings.
   for (const key of ['shopStatus', 'salesReport', 'welcomeDiscount', 'promos', 'affiliates', 'balance', 'gifts', 'cart', 'deals', 'abandonedOrders']) assert.equal(Boolean(config[key].enabled), false, key);
@@ -101,7 +101,7 @@ test('/build makes the Hammer Launcher server: its name, its mark as the icon, i
     assert.ok(channel(key), `#${key}`);
   }
   for (const key of ['shop', 'howToBuy', 'payments', 'restocks', 'vouches', 'proofs', 'sales', 'statShop', 'statVouches', 'roadmap', 'servers']) assert.equal(db.channelId(guild.id, key), null, `no #${key}`);
-  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 36); // + 📋 współpraca, 📶 status, 🎬 o-streamerach, 🔥 oferty-dnia (🕹️ Gra teraz, 🗺️ plany and 🎮 serwery are gone)
+  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 38); // + 📋 współpraca, 📶 status, 🎬 o-streamerach, 🔥 oferty-dnia, 🎬 zostań-media, 📹 filmy-media (🕹️ Gra teraz, 🗺️ plany and 🎮 serwery are gone)
   // No #zrzuty-ekranu; the download channel has the 📥 tray; #czat is for talking – no bot cards there.
   assert.equal(db.channelId(guild.id, 'screenshots'), null, 'no #zrzuty-ekranu');
   assert.match(channel('launcher').name, /📥/);
@@ -114,7 +114,7 @@ test('/build makes the Hammer Launcher server: its name, its mark as the icon, i
   for (const name of ['🔨 HammerShop', '💼 Sprzedawca', '🛍️ Klient', '🧡 Stały Klient', '📦 Dostawy']) assert.ok(!names.includes(name), `no ${name}`);
   // A small team: the bot, CEO, Co-CEO, Developer and Support – then Tester, Hammer+, Boty, Członek and the pings.
   for (const name of ['🔥 Manager', '🛡️ Administrator', '⚔️ Moderator', '🌱 Stażysta']) assert.ok(!names.includes(name), `no ${name}`);
-  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎥 Streamer', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Ping giveaway', '🤝 Ping partnerski', '🛒 Ping sklep']);
+  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎥 Streamer', '🎬 Media', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Ping giveaway', '🤝 Ping partnerski', '🛒 Ping sklep']);
   assert.equal(ROLES[0].key, 'brand');
   // A developer is one of the bot's admins.
   const dev = guild.addMember('300000000000000001', [db.roleId(guild.id, 'developer')]);

@@ -158,6 +158,23 @@
       ]
     },
     {
+      "id": "media",
+      "label": "Media",
+      "emoji": "🎬",
+      "icon": "camera",
+      "description": "Nagrywasz filmy o Hammer Launcher? Dołącz do programu Media",
+      "channelPrefix": "media",
+      "ai": false,
+      "staffRoles": [],
+      "questions": [
+        { "id": "nick", "label": "Twój nick w Minecrafcie", "style": "short", "placeholder": "Na to konto co miesiąc dostaniesz kod z nagrodą", "required": true, "maxLength": 16 },
+        { "id": "links", "label": "Linki do Twoich profili", "style": "short", "placeholder": "Np. tiktok.com/@… · instagram.com/… · youtube.com/@…", "required": true, "maxLength": 300 },
+        { "id": "size", "label": "Ile masz obserwujących / wyświetleń?", "style": "short", "placeholder": "Np. 2 000 obserwujących, filmy po 5 000 wyświetleń", "required": false, "maxLength": 100 },
+        { "id": "sample", "label": "Link do przykładowego filmu", "style": "short", "placeholder": "Najlepiej o Minecrafcie – może być każdy Twój film", "required": false, "maxLength": 300 },
+        { "id": "details", "label": "Jakie filmy chcesz nagrywać?", "style": "paragraph", "placeholder": "Kilka zdań: co pokażesz, jak często wrzucasz filmy, dlaczego chcesz dołączyć.", "required": true, "maxLength": 1000 }
+      ]
+    },
+    {
       "id": "other",
       "label": "Inne",
       "emoji": "💬",

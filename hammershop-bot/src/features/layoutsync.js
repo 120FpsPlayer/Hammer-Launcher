@@ -29,7 +29,13 @@ const hooks = require('../lib/hooks');
 const profile = require('../lib/profile');
 
 const RETIRED = 'servers';
-const ADDED = 'offers';
+/** Channels made once on a server built before them – in this order, each with the reason in the audit log. */
+const ADDED = [
+  { key: 'offers', reason: 'Nowy kanał: Oferty dnia', log: '[oferty-dnia]' },
+  // The Media programme of 20 December: its role first, so #📹 filmy-media lets 🎬 Media post (posters).
+  { key: 'media', reason: 'Nowy kanał: Program Media', log: '[media]', role: 'media' },
+  { key: 'mediaVideos', reason: 'Nowy kanał: Filmy twórców Media', log: '[media]', role: 'media' },
+];
 
 /** Deletes the bot's #🎮 serwery on every server built before, once. → how many channels were deleted. */
 async function removeRetiredServers(client) {
@@ -55,17 +61,27 @@ async function removeRetiredServers(client) {
   return removed;
 }
 
-/** Makes #🔥 oferty-dnia on every server built before it, once (update.addChannel). → the channels made. */
-async function addOffersChannel(client) {
+/**
+ * Makes #🔥 oferty-dnia (17 December) and #🎬 zostań-media + #📹 filmy-media (20 December) on every server built before
+ * them, once each (update.addChannel) – a channel the owner deletes by hand comes back only with /zbuduj tylko:update.
+ * → the channels made.
+ */
+async function addNewChannels(client) {
   const { addChannel } = require('../builder/update');
   const busy = require('../builder/session').running;
+  const layout = require('../builder/layout');
+  const inLayout = new Set(layout.CATEGORIES.flatMap((c) => (c.channels ?? []).map((ch) => ch.key)));
   const made = [];
   for (const guildId of db.allGuildIds()) {
     const guild = client.guilds.cache.get(guildId);
-    const build = db.build(guildId);
-    if (!guild || !build || busy.has(guildId) || guild.available === false || Object.hasOwn(build.channels ?? {}, ADDED)) continue;
-    const channel = await addChannel(guild, ADDED, { reason: 'Nowy kanał: Oferty dnia' }).catch((err) => console.warn('[oferty-dnia] nowy kanał:', err?.message ?? err));
-    if (channel) made.push(channel);
+    if (!guild || busy.has(guildId) || guild.available === false) continue;
+    for (const add of ADDED) {
+      const build = db.build(guildId);
+      if (!build || !inLayout.has(add.key) || Object.hasOwn(build.channels ?? {}, add.key)) continue;
+      if (add.role) await require('./partnerrole').role(guild, add.role).catch((err) => console.warn(add.log, 'ranga:', err?.message ?? err));
+      const channel = await addChannel(guild, add.key, { reason: add.reason }).catch((err) => console.warn(add.log, 'nowy kanał:', err?.message ?? err));
+      if (channel) made.push(channel);
+    }
   }
   return made;
 }
@@ -127,11 +143,11 @@ async function placeCreatorCategories(client) {
 
 async function syncLayout(client) {
   await removeRetiredServers(client).catch((err) => console.warn('[serwery]', err?.message ?? err));
-  await addOffersChannel(client).catch((err) => console.warn('[oferty-dnia]', err?.message ?? err));
+  await addNewChannels(client).catch((err) => console.warn('[nowe kanały]', err?.message ?? err));
   await openVerification(client).catch((err) => console.warn('[weryfikacja]', err?.message ?? err));
   await placeCreatorCategories(client).catch((err) => console.warn('[kategorie]', err?.message ?? err));
 }
 
 hooks.on('ready', (client) => (profile.launcher ? syncLayout(client) : null));
 
-module.exports = { removeRetiredServers, addOffersChannel, openVerification, placeCreatorCategories, syncLayout };
+module.exports = { removeRetiredServers, addNewChannels, addOffersChannel: addNewChannels, openVerification, placeCreatorCategories, syncLayout };

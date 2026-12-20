@@ -40,8 +40,8 @@ const MAX_PARTS = 12; // a pack of looks can be bigger than a giveaway's prize
 const MAX_USES = 10_000;
 const MAX_DAYS = 3650; // a code's own validity
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0 / O / 1 / I – read aloud and typed by hand
-const KINDS = ['panel', 'agent', 'giveaway', 'contest'];
-const SOURCE_NAMES = { panel: 'panel admina', agent: 'Hammer AI', giveaway: 'giveaway na Discordzie', contest: 'konkurs na stronie' };
+const KINDS = ['panel', 'agent', 'giveaway', 'contest', 'media'];
+const SOURCE_NAMES = { panel: 'panel admina', agent: 'Hammer AI', giveaway: 'giveaway na Discordzie', contest: 'konkurs na stronie', media: 'program Media' };
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);

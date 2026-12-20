@@ -664,6 +664,21 @@ AI panel („Jarvis”) begins with nothing else.
   each ping lands (`selfroles.pingLine` – `channel` / `where` in `SELF_ROLES`); #informacje names the pings and points
   every role to #role, the opening card on #ogłoszenia names 📢 Ogłoszenia, the FAQ has „Role i pingi na Discordzie”.
   cardsync redraws them a minute after „Wdróż”.
+- **🎬 Media** (bot only, live after „Wdróż”; the owner, 20 December: „media dostaje hammer+ i 1000 młotków
+  miesięcznie, role media i kanał, gdzie może wysyłać swoje video, ale za to musi najmniej 2-3 video wysłać na
+  tiktoka/instagrama … z hashtagiem #hammerclient i tagiem @hammerlauncherclient”): the role **🎬 Media** (key `media`,
+  under 🎥 Streamer, made at start by `partnerrole.js`), in 💬 SPOŁECZNOŚĆ **#🎬 zostań-media** (the card: what Media
+  gets, what it must do, how to join, how the reward comes – `content.launcher.js` `mediaInfo`) and **#📹 filmy-media**
+  (only 🎬 Media and the team post); a server built before gets both once at start (`layoutsync.addNewChannels`,
+  the role first). Ticket type **🎬 Media** (`config.launcher.json`, before „Inne”). `src/features/media.js`: a film
+  link (TikTok, Instagram, YouTube, Facebook, X, Twitch, Kick) posted on #filmy-media by a Media member counts once per
+  Polish month (✅ under it; deleted → no longer counts; the same film never twice); from the 1st at 12:00 Polish time
+  the month before is paid once: each role holder with ≥ 2 films gets by DM a one-use gift code (1000 młotków +
+  Hammer+ 31 days, valid 30 days, kind `media` in `giftcodes.js`, entered in Sklep → „Hammer+ i młotki” → „Mam kod”),
+  the rest a reminder; closed DMs are counted and their codes wait in /admin → Kody → Kody-prezenty; one log line,
+  never a code. The bot cannot see the hashtag or tag – the team deletes a post that breaks the rules. Numbers in
+  `media.js` (`HAMMERS`, `PLUS_DAYS`, `MIN_VIDEOS`, `CODE_DAYS`). `test/media.test.js`. Ran only against the fake
+  Discord.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).
