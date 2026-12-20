@@ -7,6 +7,18 @@
 
 const RULES = [
   {
+    // Vulkan (26.x) or OpenGL ran out of video memory – usually an integrated card with 512 MB of its own and a server
+    // resource pack that makes the texture atlases huge.
+    test: /VK_ERROR_OUT_OF_DEVICE_MEMORY|GL_OUT_OF_MEMORY/,
+    title: 'Karcie graficznej zabrakło pamięci (VRAM)',
+    hints: [
+      'Duże paczki tekstur z serwera zapełniają pamięć karty. Na liście serwerów: Edytuj → „Paczki zasobów serwera: Wyłączone”, jeśli serwer na to pozwala.',
+      'Zaktualizuj sterownik karty graficznej (AMD / Intel / NVIDIA) ze strony producenta.',
+      'Laptop z kartą w procesorze: w BIOS-ie zwiększ „UMA Frame Buffer Size” (np. z 512 MB na 2 GB), jeśli jest taka opcja.',
+      'Zmniejsz zasięg widzenia i wyłącz shadery albo wybierz w Optymalizacji „Słaby komputer”.',
+    ],
+  },
+  {
     test: /java\.lang\.OutOfMemoryError|Out of memory|GC overhead limit exceeded/i,
     title: 'Grze zabrakło pamięci RAM',
     hints: ['Zwiększ pamięć RAM dla tej instancji w zakładce Optymalizacja (albo zostaw „Automatycznie”).', 'Duże paczki modów potrzebują 6–8 GB.'],

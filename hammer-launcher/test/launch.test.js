@@ -153,6 +153,8 @@ test('crash hints in Polish for the usual problems', () => {
   assert.equal(mods.title, 'Mody się nie zgadzają');
   assert.ok(mods.details.some((d) => d.includes('requires any version of sodium')));
   assert.equal(analyze({ code: -1, log: 'GLFW error 65542: WGL: The driver does not appear to support OpenGL' }).title, 'Problem ze sterownikami karty graficznej');
+  // 26.x on Vulkan: an integrated card with 512 MB filled by a server's resource pack (Minehut, 20 December).
+  assert.equal(analyze({ code: -1, crashReport: 'Description: Render Frame\njava.lang.IllegalStateException: VK_ERROR_OUT_OF_DEVICE_MEMORY: Failed to allocate VkBuffer' }).title, 'Karcie graficznej zabrakło pamięci (VRAM)');
   assert.equal(analyze({ code: 1, log: 'Mixin apply for mod lithium failed lithium.mixins.json' }).details[0], 'Mod: lithium');
   assert.equal(analyze({ code: 1, crashReport: '---- Minecraft Crash Report ----\nDescription: Ticking entity\n' }).details[0], 'Ticking entity');
 });
