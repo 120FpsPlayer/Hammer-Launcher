@@ -157,6 +157,10 @@
  *                                places [[part]] } (part: { type: 'hammers', amount } | { type: 'plus', days } | { type:
  *                                'thing', key }) } – 👑 CEO / 🔱 Co-CEO only (młotki too) → the list again + started
  *                                { id, prize, url }
+ *                                (endsAt (ms) – the panel's calendar – instead of duration)
+ *   PUT    giveaways/<id>        „Edytuj” on a running one: { endsAt?, prize?, description?, winners?, requiredRole? ('' =
+ *                                everyone), minInvites?, rewards?, asCode? } – only what is sent changes, the card is
+ *                                drawn again (giveaways.edit) → the list again + edited { id, prize, changes [key] }
  *   POST   giveaways/<id>/end    the giveaway ends now, winners drawn → the list again + winners
  *   POST   giveaways/<id>/reroll { winners? (1–20) } new winner(s) for an ended one (CEO / Co-CEO, młotki too) → the same
  *   GET    contests              → „Konkursy” (Hammer Launcher's site – src/web/contests.js): { contests, places, maxDays, limits }
@@ -407,11 +411,17 @@ function giveawayFields(input) {
     if (typeof value === 'boolean' || !Number.isInteger(n) || n < min || n > max) throw problem(400, `${what}: liczba całkowita od ${min} do ${plNumber(max)}.`);
     return n;
   };
-  const durationMs = require('../lib/utils').parseDuration(line(input.duration, 20));
-  if (!durationMs) throw problem(400, 'Jak długo ma trwać giveaway? Np. 30m, 2h, 1d, 1w albo 1d12h.');
+  // the panel's calendar sends the end itself (endsAt, ms); Hammer AI's card how long (duration: '1d', '2h'…)
+  const endsAt = input.endsAt === undefined || input.endsAt === null || input.endsAt === '' ? null : Number(input.endsAt);
+  if (endsAt !== null && !Number.isFinite(endsAt)) throw problem(400, 'Wybierz w kalendarzu, kiedy giveaway ma się skończyć.');
+  const durationMs = endsAt === null ? require('../lib/utils').parseDuration(line(input.duration, 20)) : null;
+  if (endsAt === null && !durationMs) {
+    throw problem(400, line(input.duration, 20) ? 'Jak długo ma trwać giveaway? Np. 30m, 2h, 1d, 1w albo 1d12h.' : 'Kiedy giveaway ma się skończyć? Wybierz datę i godzinę w kalendarzu.');
+  }
   return {
     prize: line(input.prize, 120),
     durationMs,
+    endsAt,
     winners: whole(input.winners, 1, 20, 'Liczba zwycięzców') ?? 1,
     description: block(input.description, 600) || null,
     channel: line(input.channel, 100) || null,
@@ -425,6 +435,41 @@ function giveawayFields(input) {
     // by default and always send it; a client that does not send it (an admin page from before) keeps the nick flow
     asCode: input.asCode === true,
   };
+}
+/**
+ * „Edytuj” on a running giveaway: only the keys sent change – endsAt (ms), prize, description, winners, requiredRole
+ * ('' = everyone), minInvites, rewards (null = none the bot hands out), asCode. Shapes only; giveaways.edit checks.
+ */
+function giveawayEditFields(input) {
+  const out = {};
+  const sent = (key) => input[key] !== undefined;
+  if (sent('endsAt')) {
+    const endsAt = Number(input.endsAt);
+    if (input.endsAt === null || input.endsAt === '' || !Number.isFinite(endsAt)) throw problem(400, 'Wybierz w kalendarzu, kiedy giveaway ma się skończyć.');
+    out.endsAt = endsAt;
+  }
+  if (sent('prize')) out.prize = line(input.prize, 120);
+  if (sent('description')) out.description = block(input.description, 600) || null;
+  if (sent('winners')) out.winners = Number(input.winners);
+  if (sent('requiredRole')) out.requiredRole = line(input.requiredRole, 100);
+  if (sent('minInvites')) out.minInvites = input.minInvites === null || input.minInvites === '' ? 0 : Number(input.minInvites);
+  if (sent('rewards')) out.rewards = giveawayRewards(input.rewards);
+  if (sent('asCode')) out.asCode = input.asCode === true;
+  return out;
+}
+/** One change of an edited giveaway in words, for the log: „koniec: 21.12, 18:00 → 26.12, 18:00”. */
+function giveawayChangeWords({ what, from, to }) {
+  const say = { endsAt: 'koniec', prize: 'nazwa', description: 'opis', winnersCount: 'zwycięzców', requiredRoleId: 'kto może dołączyć', minInvites: 'min. zaproszeń', rewards: 'nagrody', asCode: 'nagroda jako kod' }[what] ?? what;
+  const value = (v) => {
+    if (what === 'endsAt') return plDay(v);
+    if (what === 'requiredRoleId') return v ? `<@&${v}>` : 'każdy';
+    if (what === 'asCode') return v ? 'tak' : 'nie';
+    if (what === 'minInvites') return v ? String(v) : 'bez wymogu';
+    if (what === 'description') return v ? `„${String(v).replace(/\s+/g, ' ').slice(0, 60)}${String(v).length > 60 ? '…' : ''}”` : 'bez opisu';
+    if (v === null || v === undefined || v === '') return what === 'rewards' ? 'brak' : '–';
+    return what === 'prize' || what === 'rewards' ? `„${v}”` : String(v);
+  };
+  return `${say}: ${value(from)} → ${value(to)}`;
 }
 /**
  * The picked prizes as they came – only their shape here (src/features/giveawayrewards.js clean() checks every value
@@ -1049,6 +1094,18 @@ async function api(req, res, url, h) {
       await log(`🎉 Ponowne losowanie w giveawayu **${gw.prize}** – ${names(winners) ? `nowi zwycięzcy: ${names(winners)}` : 'nikogo nie udało się wylosować'}`);
       return again({ winners });
     }
+  }
+
+  // „Edytuj” on a running giveaway (the owner, 20 December: „żebym mógł zmienić, edytować giveaway, datę itd.”) –
+  // the same people as start / end / reroll.
+  if (head === 'giveaways' && profile.launcher && method === 'PUT') {
+    if (!(await giveawayLeader(user))) return h.fail(res, 403, 'Giveawaye prowadzą tylko 👑 CEO i 🔱 Co-CEO.');
+    const id = String(arg ?? '').split('/')[0];
+    if (!id || !h.giveaways.edit) return h.fail(res, 404, 'Nie ma takiego giveawayu – odśwież listę.');
+    if (h.limited(req, 'giveaway-edit', 20)) return h.fail(res, 429, 'Za dużo zmian naraz – odczekaj minutę.');
+    const { gw, changes } = await h.giveaways.edit(id, giveawayEditFields(Object(body)), user.id);
+    if (changes.length) await log(`🎉 Giveaway **${gw.prize}** zmieniony z panelu – ${changes.map(giveawayChangeWords).join(' · ')}`);
+    return h.send(res, 200, { ...(await h.giveaways.info()), owner, leader: true, edited: { id: gw.id, prize: gw.prize, changes: changes.map((c) => c.what) } });
   }
 
   // „Konkursy”: the screenshot contest on /konkurs (src/web/contests.js).

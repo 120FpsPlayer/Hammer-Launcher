@@ -192,7 +192,10 @@ function scheduleEdit(guild, gw) {
   editTimers.set(gw.id, timer);
 }
 
-async function start(guild, host, { prize, durationMs, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null, hammers = null, rewards = null, asCode = false }) {
+async function start(guild, host, { prize, durationMs = null, endsAt = null, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null, hammers = null, rewards = null, asCode = false }) {
+  // the panel's calendar gives the end itself (endsAt, ms); /giveaway and Hammer AI give how long (durationMs)
+  if (endsAt !== null && endsAt !== undefined) durationMs = Number(endsAt) - Date.now();
+  if (!Number.isFinite(durationMs)) throw new UserError('Wybierz, kiedy giveaway ma się skończyć.');
   const winnersCount = Math.max(1, Math.min(20, winners || 1));
   // Prizes picked from the list (the panel, /giveaway nagroda, Hammer AI): młotki / Hammer+ given beside it join everyone's.
   // As a gift code the whole prize is such a list – młotki / Hammer+ alone too.
@@ -238,7 +241,7 @@ async function start(guild, host, { prize, durationMs, winners, description, cha
     prize: truncate(title, 120),
     description: description ? truncate(description, 600) : null,
     winnersCount,
-    endsAt: Date.now() + durationMs,
+    endsAt: Math.round(Date.now() + durationMs),
     hostId: host.id,
     requiredRoleId: requiredRole?.id ?? null,
     buyersOnly: Boolean(buyersOnly),
@@ -265,6 +268,115 @@ async function start(guild, host, { prize, durationMs, winners, description, cha
   db.guild(guild.id).giveaways[gw.id] = gw;
   db.save();
   return { gw, message };
+}
+
+// ───────────── Editing a running giveaway ─────────────
+
+const MIN_LEFT = 60_000; // an edited end is at least a minute away
+const MAX_AHEAD = 60 * 86_400_000; // and at most 60 days from now – as a new giveaway
+
+/**
+ * The prizes the bot hands out as the panel's picker holds them ({ all, places } of { type, amount | days | key }):
+ * the picked rewards, or an older giveaway's młotki / Hammer+ (from /giveaway without „nagroda”) as one set – null
+ * when the bot gives nothing itself.
+ */
+function specOf(gw) {
+  const part = (p) => (p.type === 'hammers' ? { type: p.type, amount: p.amount } : p.type === 'plus' ? { type: p.type, days: p.days } : { type: p.type, key: p.key, ...(p.name && { name: p.name }) });
+  if (gw.rewards) return { all: (gw.rewards.all ?? []).map(part), ...(gw.rewards.places?.length && { places: gw.rewards.places.map((set) => set.map(part)) }) };
+  const all = [...(hammersOf(gw) ? [{ type: 'hammers', amount: gw.hammers }] : []), ...(Number.isInteger(gw.plusDays) && gw.plusDays >= 0 ? [{ type: 'plus', days: gw.plusDays }] : [])];
+  return all.length ? { all } : null;
+}
+/** One string per prize set, the order inside a set not counted – to see whether the picker changed anything. */
+const specKey = (spec) => {
+  const set = (list) => (Array.isArray(list) ? list.map((p) => `${p?.type}:${p?.amount ?? p?.days ?? p?.key ?? ''}`).sort().join(',') : '');
+  if (!spec || (!set(spec.all) && !(spec.places ?? []).length)) return '';
+  return [set(spec.all), ...(spec.places ?? []).map(set)].join('|');
+};
+
+/**
+ * Changes a running giveaway – the panel's „Edytuj” (the owner, 20 December: „żebym mógł zmienić, edytować giveaway,
+ * datę itd.”): its end (endsAt, ms), name, description, the number of winners, who may join (requiredRole: a role or
+ * null), the invites needed, the prizes the bot hands out (rewards as the picker holds them, null = none) and „Nagroda
+ * jako kod”. Only the keys given change. Who already joined stays in – the requirements are checked again at the draw,
+ * as the card says. The card on Discord is drawn again in place. → { gw, changes: [{ what, from, to }] }
+ */
+async function edit(guild, gw, wanted = {}, { by = null, now = Date.now() } = {}) {
+  if (gw.ended) throw new UserError('Ten giveaway już się zakończył – zmienić można tylko trwający.');
+  if (drawing.has(gw.id)) throw new UserError('Zwycięzcy tego giveawayu są właśnie losowani – nie da się go teraz zmienić.');
+  const has = (key) => wanted[key] !== undefined;
+  const next = {};
+  if (has('endsAt')) {
+    const endsAt = Math.round(Number(wanted.endsAt));
+    if (!Number.isFinite(endsAt)) throw new UserError('Wybierz, kiedy giveaway ma się skończyć.');
+    if (endsAt < now + MIN_LEFT) throw new UserError('Koniec giveawayu musi być w przyszłości – co najmniej minutę od teraz.');
+    if (endsAt > now + MAX_AHEAD) throw new UserError('Giveaway może się skończyć najpóźniej za 60 dni.');
+    next.endsAt = endsAt;
+  }
+  if (has('winners')) {
+    const winners = Number(wanted.winners);
+    if (!Number.isInteger(winners) || winners < 1 || winners > 20) throw new UserError('Liczba zwycięzców: od 1 do 20.');
+    next.winnersCount = winners;
+  }
+  if (has('description')) next.description = String(wanted.description ?? '').trim() ? truncate(String(wanted.description).trim(), 600) : null;
+  if (has('requiredRole')) next.requiredRoleId = wanted.requiredRole?.id ?? null;
+  if (has('minInvites')) {
+    const min = Number(wanted.minInvites || 0);
+    if (!Number.isInteger(min) || min < 0 || min > 100) throw new UserError('Minimalna liczba zaproszeń: od 0 do 100.');
+    if (min && config.invites.enabled === false) throw new UserError('Śledzenie zaproszeń jest wyłączone (`invites.enabled` w config.json) – giveaway nie może wymagać zaproszeń.');
+    next.minInvites = min || null;
+  }
+  // The prizes: checked again when they changed – or when the number of winners did (places, numbered pieces).
+  const winnersCount = next.winnersCount ?? gw.winnersCount;
+  const before = specOf(gw);
+  const spec = has('rewards') ? wanted.rewards : before;
+  const changedPrizes = has('rewards') && specKey(spec) !== specKey(before);
+  let picked = gw.rewards ?? null;
+  let legacy = !gw.rewards && Boolean(before); // młotki / Hammer+ of a /giveaway without „nagroda”
+  const asCode = has('asCode') ? Boolean(wanted.asCode) : Boolean(gw.asCode);
+  if (changedPrizes || (winnersCount !== gw.winnersCount && gw.rewards) || (asCode && legacy)) {
+    picked = rewardsLib.clean(spec, { winners: winnersCount });
+    legacy = false;
+    if (picked && !profile.launcher) throw new UserError('Nagrody, które bot wydaje sam (młotki, Hammer+, rzeczy ze Sklepu), są tylko na serwerze Hammer Launchera.');
+    if (picked && rewardsLib.needsShop(rewardsLib.allParts(picked)) && !hammersReady()) {
+      throw new UserError('Strona Hammer Launchera jest wyłączona, a portfele i rzeczy ze Sklepu są przy niej – tych nagród nie da się teraz ustawić.');
+    }
+  }
+  const giftCode = Boolean(asCode && picked);
+  if (giftCode && !gw.asCode && !hammersReady()) throw new UserError('Strona Hammer Launchera jest wyłączona, a kody-prezenty są przy niej – wyłącz „Nagroda jako kod” albo spróbuj za chwilę.');
+  if (has('prize')) {
+    const title = String(wanted.prize ?? '').trim() || (picked ? rewardsLib.nameOf(picked) : legacy ? prizeName({ hammers: gw.hammers, plusDays: gw.plusDays }) : '');
+    if (!title) throw new UserError('Wpisz, co można wygrać – albo wybierz nagrodę z listy, wtedy nazwie się sama.');
+    next.prize = truncate(title, 120);
+  }
+
+  // What changes, for the log and the answer
+  const changes = [];
+  const note = (what, from, to) => {
+    if (JSON.stringify(from ?? null) !== JSON.stringify(to ?? null)) changes.push({ what, from: from ?? null, to: to ?? null });
+  };
+  for (const [key, value] of Object.entries(next)) note(key, gw[key], value);
+  const prizesBefore = gw.rewards ? rewardsLib.nameOf(gw.rewards) : prizeName({ hammers: gw.hammers, plusDays: gw.plusDays }) || null;
+  if (changedPrizes) note('rewards', prizesBefore, picked ? rewardsLib.nameOf(picked) : null);
+  note('asCode', Boolean(gw.asCode), giftCode);
+  const ORDER = ['prize', 'endsAt', 'winnersCount', 'rewards', 'asCode', 'description', 'requiredRoleId', 'minInvites'];
+  changes.sort((a, b) => ORDER.indexOf(a.what) - ORDER.indexOf(b.what));
+  if (!changes.length) return { gw, changes };
+
+  Object.assign(gw, next);
+  if (!legacy) {
+    if (picked) gw.rewards = picked;
+    else delete gw.rewards;
+    gw.hammers = null;
+    gw.plusDays = null;
+  }
+  if (giftCode) gw.asCode = true;
+  else delete gw.asCode;
+  gw.editedAt = now;
+  gw.editedBy = by;
+  db.save();
+  const msg = await fetchMessage(guild, gw);
+  if (msg) await msg.edit(card(guild, gw)).catch(() => null);
+  return { gw, changes };
 }
 
 // ───────────── Requirements ─────────────
@@ -574,7 +686,11 @@ function overviewRow(guild, gw, names) {
     asCode: Boolean(gw.asCode),
     rewards: gw.rewards ? rewardsLib.lines(gw.rewards, gw.winnersCount).map((l) => ({ label: l.label, place: l.place, parts: l.parts.map(rewardsLib.partLabel) })) : null,
     requiredRole: gw.requiredRoleId ? (guild.roles.cache.get(gw.requiredRoleId)?.name ?? 'usunięta rola') : null,
+    requiredRoleId: gw.requiredRoleId ?? null,
     minInvites: gw.minInvites ?? null,
+    // the panel's „Edytuj” fills its prize picker with these – only while it runs
+    spec: gw.ended ? null : specOf(gw),
+    editedAt: gw.editedAt ?? null,
     winners: gw.winners.map((id) => {
       const claim = gw.claims?.[id] ?? null;
       return {
@@ -604,4 +720,4 @@ function autocomplete(interaction, { active = null } = {}) {
   return interaction.respond(list.map((g) => ({ name: truncate(`${g.ended ? '✅' : '🎉'} ${g.prize} · ${count(g.entries.length, 'uczestnik', 'uczestników', 'uczestników')}`, 100), value: g.id })));
 }
 
-module.exports = { all, card, start, end, toggleEntry, tick, find, pick, prizeName, overview, overviewPage, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, paysHammers, placeOf, rewardsFor, placeRewards, plusSkipped, plusOnly, givesPlus, foreverOf, numberPl, MAX_HAMMERS };
+module.exports = { all, card, start, edit, specOf, end, toggleEntry, tick, find, pick, prizeName, overview, overviewPage, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, paysHammers, placeOf, rewardsFor, placeRewards, plusSkipped, plusOnly, givesPlus, foreverOf, numberPl, MAX_HAMMERS };

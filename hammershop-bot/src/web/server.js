@@ -137,7 +137,7 @@ let hooks = {
   // bot on its server and what the server is missing; syncEmojis(by) – the sync of /zbuduj tylko:emojis.
   discord: { status: () => ({ connected: false, name: null, members: null, built: false, busy: false, emojis: null, missing: { roles: [], categories: [], channels: [] }, commands: {} }), syncEmojis: notConnected },
   // „Giveawaye na Discordzie” for the panel and Hammer AI (src/features/website.js panelGiveaways → src/features/giveaways.js)
-  giveaways: { info: async () => ({ connected: false, giveaways: [], channels: [], roles: [], canHammers: false, maxHammers: 0, standard: null }), find: () => null, findChannel: () => null, findRole: () => null, start: notConnected, end: notConnected, reroll: notConnected },
+  giveaways: { info: async () => ({ connected: false, giveaways: [], channels: [], roles: [], canHammers: false, maxHammers: 0, standard: null }), find: () => null, findChannel: () => null, findRole: () => null, start: notConnected, edit: notConnected, end: notConnected, reroll: notConnected },
   // Player profiles and the screenshot contest (src/features/profiles.js): changed(discordIds) – links changed, the 💎
   // Hammer+ role follows; prize({ mc, name, days, discordId, contest, place }) → { codeId, codeDays, from, exp, dm }.
   profiles: { changed: async () => null, prize: notConnected, gift: async () => false },

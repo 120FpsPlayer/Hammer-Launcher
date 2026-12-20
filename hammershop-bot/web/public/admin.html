@@ -729,10 +729,11 @@
           <p class="muted small">Giveawaye prowadzą tylko <strong>👑 CEO</strong> i <strong>🔱 Co-CEO</strong> – zaczynają je, kończą i losują ponownie. Obok widzisz trwające i ostatnie giveawaye oraz to, kto już odebrał nagrodę.</p>
         </div>
         <form class="card fields" id="gw-form" novalidate>
-          <div><h2>Giveaway na Discordzie</h2><p class="muted small">Bot wrzuca kartę z przyciskiem „Dołącz” na kanał i sam losuje zwycięzców, gdy skończy się czas – tak jak komenda <span class="mono">/giveaway start</span>. Nagrodę wybraną niżej wydaje też sam: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> i <strong>każdą rzecz ze Sklepu albo przedmiot na kod</strong> – jako <strong>kod-prezent</strong> do wpisania w launcherze albo na konto Minecraft, które zwycięzca poda (przycisk „Odbierz nagrodę” pod wynikami albo ticket), raz, w ciągu 48 godzin. Inne nagrody wydaje zespół.</p></div>
+          <div><h2 id="gw-form-title">Giveaway na Discordzie</h2><p class="muted small">Bot wrzuca kartę z przyciskiem „Dołącz” na kanał i sam losuje zwycięzców, gdy skończy się czas – tak jak komenda <span class="mono">/giveaway start</span>. Nagrodę wybraną niżej wydaje też sam: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> i <strong>każdą rzecz ze Sklepu albo przedmiot na kod</strong> – jako <strong>kod-prezent</strong> do wpisania w launcherze albo na konto Minecraft, które zwycięzca poda (przycisk „Odbierz nagrodę” pod wynikami albo ticket), raz, w ciągu 48 godzin. Inne nagrody wydaje zespół.</p></div>
+          <div class="notice warn small gw-editing" id="gw-editing" role="status" hidden><span id="gw-editing-text"></span><button class="btn small" type="button" id="gw-cancel">Anuluj edycję</button></div>
           <label>Nazwa nagrody na karcie<input type="text" id="gw-prize" maxlength="120" placeholder="puste = nazwa z wybranych nagród, np. „Hammer+ 30 dni + 1000 młotków”" autocomplete="off"></label>
           <div class="fields two">
-            <label>Jak długo<input type="text" id="gw-duration" maxlength="20" value="1d" placeholder="np. 30m, 2h, 1d, 1d12h" autocomplete="off" spellcheck="false"></label>
+            <label>Koniec giveawayu<input type="datetime-local" id="gw-ends" required data-dt-future data-dt-quick data-dt-said="gw-ends-said"><span class="dt-said" id="gw-ends-said" aria-live="polite"></span></label>
             <label>Ilu zwycięzców (1–20)<input type="number" id="gw-winners" min="1" max="20" step="1" value="1" inputmode="numeric"></label>
           </div>
           <fieldset class="gw-prizes" id="gw-prizes"><legend>Co bot wyda sam</legend>
@@ -915,6 +916,7 @@
   </form>
 </dialog><!--/launcher-->
 <div class="toast" id="toast" role="status" hidden></div>
+<script src="/assets/admin-dates.js"></script>
 <script src="/assets/admin.js"></script>
 <!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><!--/launcher-->
 </body>

@@ -1173,7 +1173,7 @@ const panelGiveaways = {
   find: (query) => (guildOf() ? require('./giveaways').find(guildOf().id, query) : null),
   findChannel: (wanted) => (guildOf() ? require('./pingsdm').findChannel(guildOf(), wanted) : null),
   findRole: (wanted) => (guildOf() && String(wanted ?? '').trim() ? require('./pingsdm').findRole(guildOf(), wanted) : null),
-  start: async ({ prize, durationMs, winners, description, channel, requiredRole, minInvites, ping, plusDays, hammers, rewards = null, asCode = false, by }) => {
+  start: async ({ prize, durationMs, endsAt = null, winners, description, channel, requiredRole, minInvites, ping, plusDays, hammers, rewards = null, asCode = false, by }) => {
     const guild = needGuild();
     const giveaways = require('./giveaways');
     const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -1184,8 +1184,24 @@ const panelGiveaways = {
     // Picked prizes: giveaways.start checks them and names the giveaway after them when the name is empty.
     const name = prize || (rewards ? '' : giveaways.prizeName({ hammers, plusDays }));
     if (!name && !rewards) throw bad('Wpisz, co można wygrać – albo podaj młotki lub Hammer+, wtedy nagroda nazwie się sama.');
-    const { gw, message } = await giveaways.start(guild, { id: by }, { prize: name, durationMs, winners, description, channel: target, requiredRole: role, minInvites, ping, plusDays, hammers, rewards, asCode });
+    const { gw, message } = await giveaways.start(guild, { id: by }, { prize: name, durationMs, endsAt, winners, description, channel: target, requiredRole: role, minInvites, ping, plusDays, hammers, rewards, asCode });
     return { gw, url: message?.url ?? null };
+  },
+  /**
+   * „Edytuj” on a running giveaway: only the keys given change (giveaways.edit checks them); requiredRole '' = everyone
+   * may join, a name or id = that role. → { gw, changes }
+   */
+  edit: async (id, { requiredRole, ...wanted } = {}, by = null) => {
+    const guild = needGuild();
+    const giveaways = require('./giveaways');
+    const gw = giveaways.find(guild.id, id);
+    if (!gw) throw Object.assign(new Error('Nie ma takiego giveawayu – odśwież listę.'), { status: 404 });
+    if (requiredRole !== undefined) {
+      const role = requiredRole ? guild.roles.cache.get(require('./pingsdm').findRole(guild, requiredRole)?.id) : null;
+      if (requiredRole && !role) throw Object.assign(new Error('Nie ma takiej roli – wybierz rolę z listy.'), { status: 400 });
+      wanted.requiredRole = role;
+    }
+    return giveaways.edit(guild, gw, wanted, { by });
   },
   end: async (id) => {
     const guild = needGuild();

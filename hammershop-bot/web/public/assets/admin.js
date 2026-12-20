@@ -2671,6 +2671,15 @@
   (function () {
     if (!$('gw-form')) return;
     var data = null; // the last answer of GET giveaways
+    // „Edytuj” (the owner, 20 December: „żebym mógł zmienić, edytować giveaway, datę itd.”): the running giveaway the
+    // form now changes – { g, ends (its end as the field shows it), coins (młotki in its set) } – or null: a new one
+    var editing = null;
+    // the end: a calendar with the hour (admin-dates.js) – a new giveaway ends tomorrow on a full hour
+    var ends = window.HSDates ? window.HSDates.of($('gw-ends')) : null;
+    var defaultEnd = function () { return window.HSDates ? window.HSDates.fullHour(24) : Date.now() + 86400000; };
+    var setEnd = function (ms) { if (ends) ends.set(ms); else $('gw-ends').value = new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+    var endOf = function () { return window.HSDates ? window.HSDates.parse($('gw-ends').value) : (Date.parse($('gw-ends').value) || null); };
+    setEnd(defaultEnd());
     var lists = ''; // the channels and roles the two selects were filled from
     var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
     var few = function (n) { return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14); };
@@ -2930,7 +2939,8 @@
       var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
       var facts = [(g.ended ? 'zakończony ' : 'koniec ') + when(g.endsAt), g.channel ? '#' + g.channel : null, entriesText(g.entries), 'zwycięzców: ' + g.winnersCount,
         !g.rewards && g.hammers ? coins(g.hammers) + ' 🔨 dla każdego' : null, !g.rewards && g.plusDays !== null ? plusText(g.plusDays) : null,
-        g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null, g.asCode ? '🎁 jako kod-prezent' : null].filter(Boolean);
+        g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null, g.asCode ? '🎁 jako kod-prezent' : null,
+        g.editedAt && !g.ended ? '✏️ zmieniony ' + when(g.editedAt) : null].filter(Boolean);
       var item = el('div', { class: 'item' }, [
         el('div', { class: 'row' }, [el('span', { class: 'title grow', text: g.prize }), el('span', { class: 'pill ' + (g.ended ? '' : 'ok'), text: g.ended ? 'zakończony' : 'trwa' })]),
         el('div', { class: 'body', text: facts.join(' · ') }),
@@ -2945,6 +2955,7 @@
       var buttons = el('div', { class: 'row' });
       var coinsNote = g.rewards ? (g.paysHammers ? ' Bot wyda nagrody od razu, także młotki.' : '') : g.hammers ? ' Każdy zwycięzca dostanie ' + coins(g.hammers) + '.' : '';
       if (!g.ended) {
+        buttons.appendChild(act('✏️ Edytuj', editing && editing.g.id === g.id ? 'primary' : '', function () { startEdit(g); }));
         buttons.appendChild(act('Zakończ teraz', '', function () {
           confirmBox('Zakończyć giveaway teraz?', 'Bot od razu wylosuje zwycięzców w giveawayu „' + g.prize + '” (' + entriesText(g.entries) + ') i ogłosi wyniki na kanale.' + coinsNote, 'Zakończ').then(function (yes) {
             if (yes) api('POST', 'giveaways/' + g.id + '/end', {}).then(listed).then(function (x) { toast(x.winners.length ? 'Giveaway zakończony – zwycięzców: ' + x.winners.length + '.' : 'Giveaway zakończony – bez ważnych zgłoszeń.'); }).catch(oops);
@@ -2966,6 +2977,68 @@
       item.appendChild(buttons);
       return item;
     }
+    var clonePart = function (p) { return p.type === 'hammers' ? { type: p.type, amount: p.amount } : p.type === 'plus' ? { type: p.type, days: p.days } : { type: p.type, key: p.key }; };
+    /** The form back to a new giveaway: empty fields, tomorrow's end, no prizes picked. */
+    function resetForm(all) {
+      ['gw-prize', 'gw-hammers', 'gw-description', 'gw-invites', 'gw-search', 'gw-plus-days'].forEach(function (id) { $(id).value = ''; });
+      $('gw-as-code').checked = true;
+      setEnd(defaultEnd());
+      if (all) {
+        $('gw-winners').value = '1';
+        $('gw-role').value = '';
+        if (data && data.standard) $('gw-channel').value = data.standard;
+      }
+      pick.all = []; pick.places = [[], []]; pick.query = ''; pick.perPlace = false; pick.target = 'all';
+      drawPicker();
+    }
+    /** „Edytuj”: the running giveaway's values go into the form, which then saves instead of starting a new one. */
+    function startEdit(g) {
+      if (g.ended) return toast('Ten giveaway już się zakończył – zmienić można tylko trwający.', true);
+      var spec = g.spec || { all: [] };
+      pick.all = (spec.all || []).map(clonePart);
+      pick.perPlace = Boolean(spec.places && spec.places.length);
+      pick.places = pick.perPlace ? spec.places.map(function (set) { return set.map(clonePart); }) : [[], []];
+      pick.target = pick.perPlace ? 0 : 'all';
+      pick.query = '';
+      $('gw-search').value = '';
+      $('gw-prize').value = g.prize;
+      $('gw-winners').value = String(g.winnersCount);
+      $('gw-description').value = g.description || '';
+      $('gw-role').value = g.requiredRoleId || '';
+      if ($('gw-role').value !== (g.requiredRoleId || '')) $('gw-role').value = '';
+      $('gw-invites').value = g.minInvites ? String(g.minInvites) : '';
+      $('gw-as-code').checked = Boolean(g.asCode);
+      $('gw-channel').value = g.channelId;
+      setEnd(g.endsAt);
+      editing = { g: g, ends: $('gw-ends').value, coins: 0 };
+      editing.coins = hammersAll(rewardsBody());
+      $('gw-form').classList.add('editing');
+      $('gw-form-title').textContent = '✏️ Edytujesz giveaway';
+      $('gw-editing-text').textContent = 'Zmieniasz trwający giveaway „' + g.prize + '” (' + entriesText(g.entries) + '). Kto już dołączył, zostaje – wymagania bot sprawdzi przy losowaniu. Kanału nie da się zmienić, a karta na Discordzie zmieni się sama.';
+      $('gw-editing').hidden = false;
+      $('gw-channel').disabled = true;
+      $('gw-ping').closest('label').hidden = true;
+      $('gw-start').textContent = 'Zapisz zmiany';
+      $('gw-error').hidden = true;
+      drawPicker();
+      gwPager.redraw && gwPager.redraw();
+      $('gw-form').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      $('gw-prize').focus({ preventScroll: true });
+    }
+    /** Back to „Zacznij giveaway”. */
+    function stopEdit() {
+      if (!editing) return;
+      editing = null;
+      $('gw-form').classList.remove('editing');
+      $('gw-form-title').textContent = 'Giveaway na Discordzie';
+      $('gw-editing').hidden = true;
+      $('gw-channel').disabled = false;
+      $('gw-ping').closest('label').hidden = false;
+      $('gw-start').textContent = 'Zacznij giveaway';
+      $('gw-error').hidden = true;
+      resetForm(true);
+    }
+    $('gw-cancel').addEventListener('click', function () { stopEdit(); toast('Edycja anulowana – nic się nie zmieniło.'); });
     // Every giveaway – the running ones first, then the ended ones, the newest first – a page at a time; the search
     // looks in the prize, the channel, the winners and the Minecraft nicks their claims named.
     var gwPager = pager({
@@ -2993,25 +3066,39 @@
       var error = $('gw-error');
       error.hidden = true;
       var number = function (id) { return $(id).value === '' ? null : Number($(id).value); };
+      var stop = function (text) { error.textContent = text; error.hidden = false; $('gw-ends').focus(); };
       var rewards = rewardsBody();
+      var endsAt = endOf();
+      var endsChanged = !editing || $('gw-ends').value !== editing.ends;
+      if (endsAt === null) return stop('Wybierz w kalendarzu, kiedy giveaway ma się skończyć.');
+      if (endsChanged && endsAt < Date.now() + 60000) return stop('Koniec giveawayu musi być w przyszłości – co najmniej minutę od teraz.');
+      if (endsChanged && endsAt > Date.now() + 60 * 86400000) return stop('Giveaway może się skończyć najpóźniej za 60 dni.');
       var body = {
-        prize: $('gw-prize').value, rewards: rewards, duration: $('gw-duration').value, winners: winners(),
+        prize: $('gw-prize').value, rewards: rewards, endsAt: endsAt, winners: winners(),
         channel: $('gw-channel').value, requiredRole: $('gw-role').value, minInvites: number('gw-invites'), description: $('gw-description').value, ping: $('gw-ping').checked,
         asCode: $('gw-as-code').checked,
       };
       var go = function () {
         return busy(event.target, api('POST', 'giveaways', body)).then(listed).then(function (r) {
           toast('Giveaway „' + r.started.prize + '” wystartował – karta jest na Discordzie.');
-          ['gw-prize', 'gw-hammers', 'gw-description', 'gw-invites', 'gw-search', 'gw-plus-days'].forEach(function (id) { $(id).value = ''; });
-          $('gw-as-code').checked = true;
-          pick.all = []; pick.places = [[], []]; pick.query = ''; pick.perPlace = false; pick.target = 'all';
-          drawPicker();
+          resetForm(false);
         }).catch(function (err) { error.textContent = err.message; error.hidden = false; });
       };
-      // młotki are money: said once more before they are promised
+      if (editing) {
+        // only what the form holds; the end only when it was moved (the field shows whole minutes)
+        var id = editing.g.id;
+        var changes = { prize: body.prize, rewards: rewards, winners: body.winners, requiredRole: body.requiredRole, minInvites: body.minInvites || 0, description: body.description, asCode: body.asCode };
+        if (endsChanged) changes.endsAt = endsAt;
+        go = function () {
+          return busy(event.target, api('PUT', 'giveaways/' + id, changes)).then(function (r) { stopEdit(); return listed(r); }).then(function (r) {
+            toast(r.edited.changes.length ? 'Zapisano – karta giveawayu „' + r.edited.prize + '” na Discordzie już się zmieniła.' : 'Zapisano – nic się nie zmieniło.');
+          }).catch(function (err) { error.textContent = err.message; error.hidden = false; });
+        };
+      }
+      // młotki are money: said once more before they are promised (when editing: only when there are more of them)
       var sum = hammersAll(rewards);
-      if (sum > 0) {
-        confirmBox('Giveaway z młotkami?', 'Zwycięzcy (' + body.winners + ') dostaną razem najwyżej ' + coins(sum) + '. ' + (body.asCode ? 'Bot wypłaci je sam, gdy zwycięzca wpisze swój kod-prezent w launcherze.' : 'Bot wypłaci je sam, gdy zwycięzca poda nick Minecraft.'), 'Zacznij').then(function (yes) { if (yes) go(); });
+      if (sum > 0 && (!editing || sum > editing.coins)) {
+        confirmBox('Giveaway z młotkami?', 'Zwycięzcy (' + body.winners + ') dostaną razem najwyżej ' + coins(sum) + '. ' + (body.asCode ? 'Bot wypłaci je sam, gdy zwycięzca wpisze swój kod-prezent w launcherze.' : 'Bot wypłaci je sam, gdy zwycięzca poda nick Minecraft.'), editing ? 'Zapisz' : 'Zacznij').then(function (yes) { if (yes) go(); });
       } else go();
     });
     drawPlans();

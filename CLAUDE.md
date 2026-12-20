@@ -693,6 +693,18 @@ AI panel („Jarvis”) begins with nothing else.
   never a code. The bot cannot see the hashtag or tag – the team checks before „Zatwierdź”. Numbers in `media.js`
   (`HAMMERS`, `PLUS_DAYS`, `MIN_VIDEOS`, `CODE_DAYS`, `WAIT_DAYS`). `test/media.test.js`, `test/media-admin.test.js`
   (the tab in a browser). Ran only against the fake Discord.
+- **„Edytuj” giveaway + a calendar** (bot only, live after „Wdróż”; the owner, 20 December: „żebym mógł zmienić,
+  edytować giveaway, datę itd., i wybrać datę lepiej – taki kalendarz mi wyskakuje i godzina”): every running giveaway
+  in /admin → Konkursy has „✏️ Edytuj” (👑 CEO / 🔱 Co-CEO) – the form takes its values (end, name, winners, prizes,
+  „Nagroda jako kod”, who may join, invites, description; the channel stays) and saves with `PUT giveaways/<id>`
+  (`giveaways.edit`: only what changed, the card on Discord redrawn in place, who joined stays in, a log line
+  „zmieniony z panelu – koniec: … → …”; ended / drawing ones refused; an old /giveaway with młotki keeps its claim flow
+  unless its prizes change). „Jak długo” is gone from the panel: „Koniec giveawayu” is a date field with a calendar
+  (`web/public/assets/admin-dates.js` – month grid, hour + minute, quick picks „Za godzinę”, „Jutro 18:00”, „Za
+  tydzień”…, a line „niedziela, 27 grudnia 2026, 20:00 · za 7 dni”; a sheet on a phone) and sends `endsAt` (ms);
+  Hammer AI's card still sends `duration`. Every other date field of the panel (codes, gift codes, contests) got the
+  same calendar. `test/giveaway-edit.test.js` (API + the form in a browser at 1366 / 390). Hammer AI cannot edit a
+  giveaway yet. Ran only against the fake Discord.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).
