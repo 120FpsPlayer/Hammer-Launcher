@@ -11,7 +11,8 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.4** with **Hammer Client 3.0.2**; **2.0.3 is published** – 19 December, 12:46 UTC,
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.5** with **Hammer Client 3.0.2**; **2.0.4 is published** – 19 December, 21:51 UTC,
+  with **Hammer Client 3.0.2**, described in „2.0.4 – published” below; **2.0.3 was published** – 19 December, 12:46 UTC,
   the 87c262f build with **Hammer Client 3.0.2**, described in „2.0.3 – published” below; installer SHA-256
   af3edba6e22608fb592638c5eff39af87b748efac314944a9345150de4595b47; **2.0.2 was published** – 18 December, 18:44 UTC,
   the df82cd8 build with **Hammer Client 3.0.2**, described in „2.0.2 – published” below; installer SHA-256
@@ -64,7 +65,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 2.0.4 is published move the branch to 2.0.5,
+  the CI log of the build it came from. The owner publishes himself; once 2.0.5 is published move the branch to 2.0.6,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -606,7 +607,7 @@ AI panel („Jarvis”) begins with nothing else.
     on the banner, the offer cards and the pay window (`shopplus.js` `offerIcon`) and in the admin preview. 2.0.2
     launchers keep the tile.
   - The bot side needs „Wdróż”; the launcher side is in 2.0.3. Seen only in tests and the launcher's preview.
-- **On the branch for 2.0.4** (launcher 2.0.4, Hammer Client stays 3.0.2; the bot side after „Wdróż”) – the owner,
+- **2.0.4 – published** (19 December, 21:51 UTC, launcher 2.0.4 + Hammer Client 3.0.2; the bot side after „Wdróż”) – the owner,
   19 December, with a screenshot of Sklep → „Hammer+ i młotki”: „jak komuś dam kod do hammer+ to nie ma gdzie go
   wpisać … nad tym linkiem do zapraszania … dodaj ten mam kod … w tym można tylko wpisać kod do hammer+ lub na
   młotki”:
@@ -626,6 +627,12 @@ AI panel („Jarvis”) begins with nothing else.
     in `codes.quote` (`giftcodes.placeOf` – Skórka for a looks-only gift). The launcher's own Hammer+ note
     (`plus.js`) says the same.
   - Seen only in tests and the launcher's preview – not on Windows, not with the real bot.
+- **On the branch for 2.0.5** (launcher 2.0.5, Hammer Client stays 3.0.2) – the owner's own game closed on Minehut,
+  20 December (26.4.1, the AMD Radeon of a Ryzen 5 7530U with 512 MB of its own, driver 23.19): `VK_ERROR_OUT_OF_DEVICE_MEMORY`
+  in Sodium's staging buffer right after the server's resource packs made the atlases 4096×4096; a new instance did
+  the same. `crash.js` now names it „Karcie graficznej zabrakło pamięci (VRAM)” with hints (server resource packs off, a
+  new driver, „UMA Frame Buffer Size” in the BIOS, lower settings or „Słaby komputer”); English in `en.json`, a test in
+  `launch.test.js`.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's
