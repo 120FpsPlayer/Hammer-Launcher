@@ -29,6 +29,8 @@ const PLUS_DAYS = 31;
 // 2–3 films a week (the owner, 20 December: „chodzi mi o 2-3 tygodniowo filmików, więc na miesiąc najmniej 7 filmów”).
 const MIN_VIDEOS = 7;
 const WEEKLY = '2–3';
+// What people read is only „2–3 filmy tygodniowo” (the owner, 20 December: „nie pisz, że min. 7 w miesiącu”); MIN_VIDEOS
+// stays the bot's own count.
 const CODE_DAYS = 30;
 const PAY_HOUR = 12; // Polish time, on the 1st
 const ROLE_KEY = 'media';
@@ -167,7 +169,7 @@ function rewardText(guild, month, code, films) {
     `> 🔨 ${HAMMERS} młotków\n\n` +
     'Wpisz go w launcherze: **Sklep → „Hammer+ i młotki” → „Mam kod” → wklej → „Użyj kodu”**. ' +
     `Kod działa ${CODE_DAYS} dni i tylko raz – nie podawaj go nikomu.\n` +
-    `-# Nagrywaj dalej – ${WEEKLY} filmy w tygodniu (co najmniej ${MIN_VIDEOS} w miesiącu) z #hammerclient i @hammerlauncherclient, linki na ${ch ? `<#${ch}>` : '#filmy-media'}.`
+    `-# Nagrywaj dalej – ${WEEKLY} filmy tygodniowo z #hammerclient i @hammerlauncherclient, linki na ${ch ? `<#${ch}>` : '#filmy-media'}.`
   );
 }
 
@@ -175,7 +177,7 @@ function reminderText(guild, month, films) {
   const ch = db.channelId(guild.id, CHANNEL_KEY);
   return (
     `## 🎬 Program Media – ${monthName(month)}\n` +
-    `${monthIn(month).replace(/^w/, 'W')} policzyliśmy **${films}** ${films === 1 ? 'Twój film' : 'Twoich filmów'} – do nagrody potrzeba co najmniej **${MIN_VIDEOS}** (${WEEKLY} w tygodniu), więc za ten miesiąc kodu nie ma.\n` +
+    `${monthIn(month).replace(/^w/, 'W')} policzyliśmy **${films}** ${films === 1 ? 'Twój film' : 'Twoich filmów'} – do nagrody trzeba wrzucać **${WEEKLY} filmy tygodniowo**, więc za ten miesiąc kodu nie ma.\n` +
     `Wrzucaj filmy z **#hammerclient** i **@hammerlauncherclient**, a link do każdego od razu na ${ch ? `<#${ch}>` : '#filmy-media'} – w następnym miesiącu znów możesz dostać **Hammer+** i **${HAMMERS} młotków**.`
   );
 }

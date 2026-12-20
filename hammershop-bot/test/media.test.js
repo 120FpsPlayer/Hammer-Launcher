@@ -49,7 +49,7 @@ test('the role, both channels with their cards, and the ticket type', () => {
   assert.match(role.name, /Media/);
   assert.ok(ch('media') && ch('mediaVideos'), 'both channels exist');
   const info = textOf(ch('media').messageList.at(-1));
-  for (const words of ['1000 młotków', 'Hammer+ na 31 dni', '#hammerclient', '@hammerlauncherclient', '2–3 filmy w tygodniu', 'co najmniej **7 filmów w miesiącu**', 'Mam kod', 'ticket **🎬 Media**']) assert.ok(info.includes(words), words);
+  for (const words of ['1000 młotków', 'Hammer+ na 31 dni', '#hammerclient', '@hammerlauncherclient', '2–3 filmy tygodniowo', 'Mam kod', 'ticket **🎬 Media**']) assert.ok(info.includes(words), words);
   assert.match(textOf(ch('mediaVideos').messageList.at(-1)), /Filmy twórców Media/);
   const type = config.ticketTypes.find((t) => t.id === 'media');
   assert.ok(type && type.questions.length <= 5, 'the 🎬 Media ticket');
@@ -111,12 +111,13 @@ test('the 1st at 12:00 Polish time pays the month before: a code by DM, a remind
   assert.equal(gift.maxUses, 1);
   assert.equal(gift.source.kind, 'media');
   assert.match(to201[0].payload.content, /Sklep → „Hammer\+ i młotki” → „Mam kod”/);
-  assert.match(guild.dms.find((d) => d.to === '202').payload.content, /co najmniej \*\*7\*\* \(2–3 w tygodniu\)/, 'one film → a reminder');
+  assert.match(guild.dms.find((d) => d.to === '202').payload.content, /\*\*2–3 filmy tygodniowo\*\*/, 'one film → a reminder');
   assert.equal(guild.dms.some((d) => d.to === '204'), false, 'no role → nothing');
   assert.ok(gifts.bySource(`media:${guild.id}:203:2026-11`), 'closed DMs still have their code for the team');
   const log = ch('serverLogs').messageList.at(-1).content;
   assert.match(log, /Program Media za listopad 2026/);
   assert.equal(log.includes(code), false, 'never a code in the log');
+  for (const d of guild.dms) assert.equal(/w miesiącu|min\. 7|co najmniej \*\*7/.test(d.payload.content), false, 'only „2–3 filmy tygodniowo”');
 
   assert.deepEqual(await media.tick(client, { now: at('2026-12-01T11:10:00Z'), gap: 0 }), [], 'paid once');
   assert.equal(guild.dms.filter((d) => d.to === '201').length, 1);
