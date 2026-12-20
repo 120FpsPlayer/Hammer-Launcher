@@ -673,7 +673,7 @@ AI panel („Jarvis”) begins with nothing else.
   the role first). Ticket type **🎬 Media** (`config.launcher.json`, before „Inne”). `src/features/media.js`: a film
   link (TikTok, Instagram, YouTube, Facebook, X, Twitch, Kick) posted on #filmy-media by a Media member counts once per
   Polish month (✅ under it; deleted → no longer counts; the same film never twice); from the 1st at 12:00 Polish time
-  the month before is paid once: each role holder with ≥ 2 films gets by DM a one-use gift code (1000 młotków +
+  the month before is paid once: each role holder with ≥ 7 films (the owner: 2–3 a week, „na miesiąc najmniej 7”) gets by DM a one-use gift code (1000 młotków +
   Hammer+ 31 days, valid 30 days, kind `media` in `giftcodes.js`, entered in Sklep → „Hammer+ i młotki” → „Mam kod”),
   the rest a reminder; closed DMs are counted and their codes wait in /admin → Kody → Kody-prezenty; one log line,
   never a code. The bot cannot see the hashtag or tag – the team deletes a post that breaks the rules. Numbers in

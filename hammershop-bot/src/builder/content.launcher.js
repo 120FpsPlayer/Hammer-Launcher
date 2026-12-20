@@ -581,7 +581,7 @@ function mediaInfo(x) {
         `> 📹 Swoje filmy wrzucasz na ${x.ch('mediaVideos')} – zobaczy je cała społeczność\n` +
         `> ${x.E('star')} Możesz też poprosić o **własny kod twórcy** – za zakupy z Twoim kodem dostajesz młotki\n` +
         `### ${x.E('check')} Co musisz zrobić\n` +
-        `> **1.** Co miesiąc wrzuć **co najmniej ${media.MIN_VIDEOS} filmy** (najlepiej ${media.MIN_VIDEOS + 1} albo więcej) na TikToka, Instagrama, YouTube Shorts albo inną platformę\n` +
+        `> **1.** Wrzucaj **${media.WEEKLY} filmy w tygodniu** – co najmniej **${media.MIN_VIDEOS} filmów w miesiącu** – na TikToka, Instagrama, YouTube Shorts albo inną platformę\n` +
         '> **2.** W opisie każdego filmu: hashtag **#hammerclient** i oznaczenie **@hammerlauncherclient**\n' +
         `> **3.** Na filmie widać ${x.brand} albo Hammer Client – prawdziwa gra, bez zmyślonych liczb FPS\n` +
         `> **4.** Link do każdego filmu wrzuć na ${x.ch('mediaVideos')} – w tym samym miesiącu, w którym go dodałeś\n` +
@@ -592,7 +592,7 @@ function mediaInfo(x) {
         `> **3.** Zespół obejrzy Twoje konto – jeśli pasuje, dostaniesz rangę ${x.role('media', '🎬 Media')} i możesz zaczynać\n` +
         `### ${x.E('clock')} Jak przychodzi nagroda?\n` +
         `> **1.** dnia każdego miesiąca o **12:00** bot liczy Twoje filmy z ${x.ch('mediaVideos')} z poprzedniego miesiąca\n` +
-        `> Masz co najmniej ${media.MIN_VIDEOS}? Dostajesz **na priv kod** – wpisz go w launcherze: **Sklep → „Hammer+ i młotki” → „Mam kod”** (kod działa ${media.CODE_DAYS} dni)\n` +
+        `> Masz co najmniej ${media.MIN_VIDEOS} filmów? Dostajesz **na priv kod** – wpisz go w launcherze: **Sklep → „Hammer+ i młotki” → „Mam kod”** (kod działa ${media.CODE_DAYS} dni)\n` +
         '> Za mało filmów? Nagroda za ten miesiąc przepada – bot przypomni Ci na priv\n' +
         '-# Miej otwarte wiadomości prywatne z tego serwera – inaczej bot nie wyśle Ci kodu (wtedy napisz ticket).',
     ),
@@ -613,7 +613,7 @@ function mediaVideosInfo(x) {
       `### ${x.E('info')} Dla twórców\n` +
         '> Wklej link do filmu (TikTok, Instagram, YouTube, Facebook, X, Twitch, Kick) – może być kilka w jednej wiadomości\n' +
         '> Bot liczy każdy film raz – ✅ pod wiadomością znaczy, że film się liczy\n' +
-        `> Co miesiąc potrzebujesz co najmniej **${media.MIN_VIDEOS} filmów** z **#hammerclient** i **@hammerlauncherclient** – zasady i nagroda na ${x.ch('media')}\n` +
+        `> Potrzebujesz **${media.WEEKLY} filmów w tygodniu** (co najmniej **${media.MIN_VIDEOS} w miesiącu**) z **#hammerclient** i **@hammerlauncherclient** – zasady i nagroda na ${x.ch('media')}\n` +
         '-# Usunięta wiadomość przestaje się liczyć.',
     ),
   );
