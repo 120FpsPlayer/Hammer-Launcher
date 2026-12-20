@@ -32,7 +32,7 @@ main.wrap { padding: 28px 0 56px; }
 
 /* ── Tabs: one track, the open section lit like a key ── */
 .tabs { display: flex; flex-wrap: wrap; gap: 1px; padding: 4px; margin-bottom: 22px; background: linear-gradient(180deg, #ffffff07, #ffffff03); border: 1px solid var(--line); border-radius: 13px; box-shadow: inset 0 1px 0 #ffffff06, 0 10px 30px -22px #000; }
-.tabs button { position: relative; flex: none; display: inline-flex; align-items: center; background: none; border: 0; border-radius: 9px; color: var(--soft); font: inherit; font-weight: 600; font-size: 13.5px; line-height: 1.25; padding: 8px 7.5px; cursor: pointer; white-space: nowrap; transition: color .15s, background-color .15s, box-shadow .15s; }
+.tabs button { position: relative; flex: none; display: inline-flex; align-items: center; background: none; border: 0; border-radius: 9px; color: var(--soft); font: inherit; font-weight: 600; font-size: 13.5px; line-height: 1.25; padding: 8px 6px; cursor: pointer; white-space: nowrap; transition: color .15s, background-color .15s, box-shadow .15s; }
 @media (hover: hover) { .tabs button:hover { color: var(--text); background: #ffffff0a; } } /* a phone keeps no „hover” on a tab it tapped */
 .tabs button[aria-selected="true"] { color: #fff6ee; background: linear-gradient(180deg, #ffa94d33, #ffa94d17); box-shadow: inset 0 0 0 1px #ffa94d59, inset 0 1px 0 #ffd9b833, 0 6px 18px -10px #ffa94d99; }
 /* the lit key's little underline */
@@ -287,7 +287,7 @@ legend { font-size: 13px; color: var(--soft); font-weight: 500; margin-bottom: 8
 }
 
 /* „Wiadomości”: the contact form's messages */
-.tabs .count { display: inline-block; min-width: 18px; margin-left: 7px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: #2b1c00; font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; vertical-align: 1px; }
+.tabs .count { display: inline-block; min-width: 18px; margin-left: 5px; padding: 1px 5px; border-radius: 999px; background: var(--accent); color: #2b1c00; font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; vertical-align: 1px; }
 .msg-mail { display: grid; gap: 10px; }
 .msg-mail > p.muted { margin-bottom: 0; }
 .msg-item { gap: 8px; padding: 14px 16px; }
@@ -816,3 +816,28 @@ label.check.gw-as-code b { color: var(--gold, #ffd166); }
   .pager-nav .btn { flex: 1 1 0; min-width: 0; }
 }
 .pager-nav .btn[hidden] { display: none; }
+
+/* 🎬 Media: creators of the Media programme and their films for the team (web/public/assets/admin-media.js) */
+.creator-label.st-instagram::before { color: #f56040; }
+.creator-label.st-x::before { color: #e8e8e8; }
+.creator-label.st-facebook::before { color: #1877f2; }
+.creator-label.st-none::before { color: var(--muted); }
+.media-accounts { gap: 10px 14px; }
+.media-acc { min-width: 0; }
+.media-film-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.media-film-head .creator-who { flex: 1 1 160px; }
+.media-link { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: var(--radius-m); background: linear-gradient(135deg, #ffa94d0d, #ffffff02); color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.media-link:hover, .media-link:focus-visible { border-color: #ffa94d77; box-shadow: 0 0 18px -10px #ffa94d; }
+.media-link .creator-label { flex: none; font-size: 12px; font-weight: 700; }
+.media-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; color: var(--soft); }
+.media-match { font-size: 13px; line-height: 1.45; padding: 6px 10px; border-radius: 8px; border-left: 3px solid currentColor; background: #ffffff05; overflow-wrap: anywhere; }
+.media-match.ok { color: #7ee2a2; background: #5fd08a10; }
+.media-match.warn { color: #f5c86a; background: #f2b84b10; }
+.media-match.bad { color: #ff8b80; background: #ff6b5e12; }
+.media-film.st-pending { border-color: #f2b84b40; box-shadow: inset 3px 0 0 #f2b84b; }
+.media-film.st-gone { opacity: .72; }
+.media-progress.done div { background: linear-gradient(90deg, #2fae66, #7ee2a2); box-shadow: 0 0 14px #5fd08a66; }
+.media-accs { gap: 6px; }
+.media-acc-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.media-acc-pill .creator-label { font-weight: 700; }
+.media-creator .row .right { margin-left: auto; }

@@ -1,9 +1,12 @@
 'use strict';
 
 // 🎬 Media (the owner, 20 December: „media dostaje hammer+ i 1000 młotków miesięcznie … musi najmniej 2-3 video wysłać
-// … z hashtagiem #hammerclient i tagiem @hammerlauncherclient”): the role, #🎬 zostań-media and #📹 filmy-media, the
-// 🎬 Media ticket, film links counted per Polish month, and from the 1st at 12:00 one gift code by DM (1000 młotków +
-// Hammer+ 31 days) for each Media member with at least 2 films – a reminder for the rest. Fake Discord.
+// … z hashtagiem #hammerclient i tagiem @hammerlauncherclient”, then „liczą się tylko filmy, które ktoś z zespołu
+// zatwierdzi … w panelu admin muszę wpisać jego dane, nicki z youtube i tiktoka, żeby linki były weryfikowane”): the role,
+// #🎬 zostań-media and #📹 filmy-media, the 🎬 Media ticket, creators' accounts in the panel, every film waiting for the
+// team (a card with „Zatwierdź” / „Odrzuć” on #📋 logi-serwera, the same in /admin → „Media”), only approved films
+// counted per Polish month, and from the 1st at 12:00 one gift code by DM (1000 młotków + Hammer+ 31 days) for each Media
+// member with 7 approved films (2–3 a week) – a reminder for the rest. Fake Discord.
 process.env.HS_TEST_PROFILE = 'launcher';
 
 const { db } = require('./helpers/setup');
@@ -11,37 +14,58 @@ const { db } = require('./helpers/setup');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { FakeGuild, FakeMessage } = require('./helpers/fakeDiscord');
+const { createInteraction } = require('./helpers/fakeInteraction');
 const { buildServer } = require('../src/builder/executor');
 const store = require('../src/web/store');
 const config = require('../src/lib/config');
+const hooks = require('../src/lib/hooks');
 const gifts = require('../src/web/giftcodes');
 const media = require('../src/features/media');
+const mediaadmin = require('../src/web/mediaadmin');
+const website = require('../src/features/website');
 
 const at = (iso) => Date.parse(iso);
 let guild;
 const ch = (key) => guild.channels.cache.get(db.channelId(guild.id, key));
 const textOf = (msg) => JSON.stringify(msg.body ?? msg);
+const films = () => Object.values(db.guild(guild.id).media.films);
+const filmOf = (link) => films().find((f) => f.link === link && f.status !== 'gone') ?? films().find((f) => f.link === link);
+const cardOf = (film) => ch('serverLogs').messageList.find((m) => m.id === film.logMessageId);
 
 function post(authorId, content, when = at('2026-11-10T12:00:00Z')) {
   const m = new FakeMessage(ch('mediaVideos'), { content }, authorId);
   m.member = guild.members.cache.get(authorId) ?? null;
   m.createdTimestamp = when;
-  m.reacted = [];
-  m.react = async (e) => m.reacted.push(e);
+  m.reactions = { cache: new Map() };
+  m.react = async (e) => {
+    m.reactions.cache.set(e, { users: { remove: async () => m.reactions.cache.delete(e) } });
+  };
+  ch('mediaVideos').messageList.push(m);
   return m;
 }
+const marks = (m) => [...m.reactions.cache.keys()];
 
 test.before(async () => {
   store.load();
   guild = new FakeGuild({ ownerId: '1' });
   await buildServer({ guild, mode: 'add', invokerId: guild.ownerId });
+  website._setClient(guild.client);
   const role = db.roleId(guild.id, 'media');
-  guild.addMember('201', [role]);
-  guild.addMember('202', [role]);
-  guild.addMember('203', [role]);
-  guild.addMember('204', []);
-  guild.closedDms.add('203');
+  guild.addMember('200000000000000201', [role]);
+  guild.addMember('200000000000000202', [role]);
+  guild.addMember('200000000000000203', [role]);
+  guild.addMember('200000000000000204', []);
+  guild.addMember('200000000000000205', []); // joins through the panel
+  guild.addMember('200000000000000299', [db.roleId(guild.id, 'support')]); // the team
+  guild.closedDms.add('200000000000000203');
 });
+
+const A = '200000000000000201';
+const B = '200000000000000202';
+const C = '200000000000000203';
+const STRANGER = '200000000000000204';
+const NEW = '200000000000000205';
+const TEAM = '200000000000000299';
 
 test('the role, both channels with their cards, and the ticket type', () => {
   const role = guild.roles.cache.get(db.roleId(guild.id, 'media'));
@@ -49,76 +73,255 @@ test('the role, both channels with their cards, and the ticket type', () => {
   assert.match(role.name, /Media/);
   assert.ok(ch('media') && ch('mediaVideos'), 'both channels exist');
   const info = textOf(ch('media').messageList.at(-1));
-  for (const words of ['1000 młotków', 'Hammer+ na 31 dni', '#hammerclient', '@hammerlauncherclient', '2–3 filmy tygodniowo', 'Mam kod', 'ticket **🎬 Media**']) assert.ok(info.includes(words), words);
-  assert.match(textOf(ch('mediaVideos').messageList.at(-1)), /Filmy twórców Media/);
+  for (const words of ['1000 młotków', 'Hammer+ na 31 dni', '#hammerclient', '@hammerlauncherclient', '2–3 filmy tygodniowo', 'Mam kod', 'ticket **🎬 Media**', '**zatwierdzi zespół**', '**zatwierdzone**']) assert.ok(info.includes(words), words);
+  const videos = textOf(ch('mediaVideos').messageList.at(-1));
+  assert.match(videos, /Filmy twórców Media/);
+  for (const mark of ['⏳', '✅', '❌', '🔁']) assert.ok(videos.includes(mark), mark);
+  for (const card of [info, videos]) assert.equal(/min\. 7|7 film|siedem/.test(card), false, 'only „2–3 filmy tygodniowo”');
   const type = config.ticketTypes.find((t) => t.id === 'media');
   assert.ok(type && type.questions.length <= 5, 'the 🎬 Media ticket');
   assert.ok(gifts.KINDS.includes('media'));
 });
 
-test('film links: one way of writing, only video platforms', () => {
+test('film links: one way of writing, only video platforms; the account a link names', () => {
   assert.equal(media.normalize('https://www.tiktok.com/@nick/video/123?is_from_webapp=1'), 'tiktok.com/@nick/video/123');
   assert.equal(media.normalize('https://youtube.com/watch?v=abc&t=3'), 'youtube.com/watch?v=abc');
   assert.equal(media.normalize('https://youtu.be/abc.'), 'youtu.be/abc');
   assert.equal(media.normalize('https://www.tiktok.com/'), null, 'a bare platform address is no film');
   assert.equal(media.normalize('https://example.com/video/1'), null);
   assert.deepEqual(media.linksOf('a https://tiktok.com/@a/video/1 b https://www.tiktok.com/@a/video/1/ c https://instagram.com/reel/X'), ['tiktok.com/@a/video/1', 'instagram.com/reel/X']);
+
+  const acc = (url) => media.accountOf(media.normalize(url));
+  assert.deepEqual(acc('https://www.tiktok.com/@Nick.One/video/1'), { platform: 'tiktok', nick: 'nick.one' });
+  assert.deepEqual(acc('https://vm.tiktok.com/ZMabc/'), { platform: 'tiktok', nick: null }, 'a short link names nobody');
+  assert.deepEqual(acc('https://www.youtube.com/@Kanal/shorts/x'), { platform: 'youtube', nick: 'kanal' });
+  assert.deepEqual(acc('https://youtube.com/shorts/x'), { platform: 'youtube', nick: null });
+  assert.deepEqual(acc('https://youtu.be/x'), { platform: 'youtube', nick: null });
+  assert.deepEqual(acc('https://www.instagram.com/reel/C1/'), { platform: 'instagram', nick: null });
+  assert.deepEqual(acc('https://www.instagram.com/nick_ig/reel/C1/'), { platform: 'instagram', nick: 'nick_ig' });
+  assert.deepEqual(acc('https://x.com/NickX/status/1'), { platform: 'x', nick: 'nickx' });
+  assert.deepEqual(acc('https://twitter.com/i/status/1'), { platform: 'x', nick: null });
+  assert.deepEqual(acc('https://www.twitch.tv/strim/clip/Slug'), { platform: 'twitch', nick: 'strim' });
+  assert.deepEqual(acc('https://twitch.tv/videos/2'), { platform: 'twitch', nick: null });
+  assert.deepEqual(acc('https://kick.com/kicker/videos/1'), { platform: 'kick', nick: 'kicker' });
+  assert.deepEqual(acc('https://www.facebook.com/fbnick/videos/123'), { platform: 'facebook', nick: 'fbnick' });
+  assert.deepEqual(acc('https://www.facebook.com/reel/123'), { platform: 'facebook', nick: null });
+
+  assert.equal(media.cleanNick('@Nick'), 'nick');
+  assert.equal(media.cleanNick('https://www.tiktok.com/@nick?lang=pl'), 'nick');
+  assert.equal(media.cleanNick('youtube.com/@Kanal'), 'kanal');
+  assert.equal(media.cleanNick('https://www.youtube.com/c/Kanal'), 'kanal');
+  assert.equal(media.cleanNick('dwa słowa'), null);
 });
 
-test('only 🎬 Media members on #filmy-media count; the same film once; a deleted post stops counting', async () => {
-  assert.deepEqual(await media.onMessage(post('201', 'Mój film https://www.tiktok.com/@a/video/1')), ['tiktok.com/@a/video/1']);
-  const second = post('201', 'https://www.instagram.com/reel/AbC/ i znowu https://tiktok.com/@a/video/1');
-  assert.deepEqual(await media.onMessage(second), ['instagram.com/reel/AbC']);
-  assert.deepEqual(second.reacted, ['✅']);
-  assert.deepEqual(await media.onMessage(post('201', 'https://tiktok.com/@a/video/1')), [], 'the same film again');
-  assert.deepEqual(await media.onMessage(post('204', 'https://tiktok.com/@b/video/9')), [], 'no Media role');
-  assert.deepEqual(await media.onMessage(post('202', 'bez linku')), []);
-  assert.equal(media.countOf(guild.id, '2026-11', '201'), 2);
-  const third = post('202', 'https://youtu.be/one');
-  await media.onMessage(third);
-  await media.onMessage(post('202', 'https://youtu.be/two'));
-  assert.equal(media.countOf(guild.id, '2026-11', '202'), 2);
-  assert.equal(media.onDelete({ id: third.id, guildId: guild.id }), true);
-  assert.equal(media.countOf(guild.id, '2026-11', '202'), 1);
-  await media.onMessage(post('203', 'https://kick.com/x/videos/1 https://twitch.tv/videos/2'));
-  assert.equal(media.countOf(guild.id, '2026-11', '203'), 2);
-  // 2–3 a week: 7 films a month earn the code
-  for (let i = 1; i <= 5; i += 1) {
-    await media.onMessage(post('201', `https://www.tiktok.com/@a/video/10${i}`));
-    await media.onMessage(post('203', `https://kick.com/x/videos/10${i}`));
-  }
-  assert.equal(media.countOf(guild.id, '2026-11', '201'), 7);
-  assert.equal(media.countOf(guild.id, '2026-11', '203'), 7);
+test('creators in the panel: Discord account, Minecraft nick and at least one account; the role follows', async () => {
+  assert.throws(() => media.saveCreator(guild.id, { discord: 'nick', accounts: { tiktok: 'a' } }), /konto Discord/);
+  assert.throws(() => media.saveCreator(guild.id, { discord: A, accounts: {} }), /przynajmniej jedno konto/);
+  assert.throws(() => media.saveCreator(guild.id, { discord: A, mc: 'a b', accounts: { tiktok: 'a' } }), /Nick Minecraft/);
+  assert.throws(() => media.saveCreator(guild.id, { discord: A, accounts: { tiktok: 'dwa słowa' } }), /Konto TikTok/);
+
+  const saved = await website.panelMedia.save({ discord: A, mc: 'GraczA', accounts: { tiktok: 'https://www.tiktok.com/@kanalA', youtube: '@KanalA' }, note: 'z ticketu' }, TEAM);
+  assert.equal(saved.added, true);
+  assert.equal(saved.role, 'had', 'already had the role');
+  assert.deepEqual(media.creatorOf(guild.id, A).accounts, { tiktok: 'kanala', youtube: 'kanala' });
+  await website.panelMedia.save({ discord: C, accounts: { kick: 'ccc' } }, TEAM);
+
+  // a new creator gets the role from the panel – and loses it on removal
+  const roleId = db.roleId(guild.id, 'media');
+  const fresh = await website.panelMedia.save({ discord: NEW, accounts: { x: '@nowy' } }, TEAM);
+  assert.equal(fresh.role, 'given');
+  assert.ok(guild.members.cache.get(NEW).roles.cache.has(roleId));
+  const gone = await website.panelMedia.remove(NEW, { role: true });
+  assert.equal(gone.role, 'taken');
+  assert.equal(guild.members.cache.get(NEW).roles.cache.has(roleId), false);
+  assert.equal(media.creatorOf(guild.id, NEW), null);
 });
 
-test('the 1st at 12:00 Polish time pays the month before: a code by DM, a reminder, closed DMs counted – once', async () => {
+test('a post waits for the team: ⏳, a card on #logi-serwera with the account check; nothing counts yet', async () => {
+  const first = post(A, 'Mój film https://www.tiktok.com/@kanalA/video/1');
+  assert.deepEqual(await media.onMessage(first), ['tiktok.com/@kanalA/video/1']);
+  assert.deepEqual(marks(first), ['⏳']);
+  const film = filmOf('tiktok.com/@kanalA/video/1');
+  assert.equal(film.status, 'pending');
+  const card = textOf(cardOf(film));
+  assert.match(card, /Film Media do sprawdzenia/);
+  assert.match(card, /zgadza się z panelem – TikTok \*\*@kanala\*\*/);
+  assert.match(card, new RegExp(`media:ok:${film.id}`));
+  assert.match(card, new RegExp(`media:no:${film.id}`));
+  assert.match(card, /Otwórz film/);
+  assert.equal(media.countOf(guild.id, '2026-11', A), 0, 'only approved films count');
+
+  // someone else's account, a link without a nick, a creator not in the panel
+  await media.onMessage(post(A, 'https://www.tiktok.com/@ktos_inny/video/2 https://youtube.com/shorts/abc'));
+  assert.match(textOf(cardOf(filmOf('tiktok.com/@ktos_inny/video/2'))), /W linku jest \*\*@ktos_inny\*\*, a w panelu TikTok \*\*@kanala\*\*/);
+  assert.match(textOf(cardOf(filmOf('youtube.com/shorts/abc'))), /nie widać konta – otwórz film i sprawdź, czy to YouTube \*\*@kanala\*\*/);
+  await media.onMessage(post(B, 'https://youtu.be/one'));
+  assert.match(textOf(cardOf(filmOf('youtu.be/one'))), /Tego twórcy nie ma w panelu/);
+  await media.onMessage(post(A, 'https://www.instagram.com/reel/AbC/'));
+  assert.match(textOf(cardOf(filmOf('instagram.com/reel/AbC'))), /W panelu nie ma jego konta Instagram/);
+
+  // the same film again (by anyone) → 🔁 and nothing new; no role or no link → nothing
+  const again = post(B, 'https://www.tiktok.com/@kanalA/video/1');
+  assert.deepEqual(await media.onMessage(again), []);
+  assert.deepEqual(marks(again), ['🔁']);
+  assert.deepEqual(await media.onMessage(post(STRANGER, 'https://tiktok.com/@b/video/9')), [], 'no Media role');
+  assert.deepEqual(await media.onMessage(post(B, 'bez linku')), []);
+  assert.equal(films().length, 5);
+});
+
+test('„Zatwierdź” / „Odrzuć” on Discord: only the team; the card, the reaction and the count follow', async () => {
+  const film = filmOf('tiktok.com/@kanalA/video/1');
+  const logs = ch('serverLogs');
+  const route = hooks.routeFor('media');
+  const outsider = createInteraction({ guild, member: guild.members.cache.get(B), kind: 'button', customId: `media:ok:${film.id}`, channel: logs, message: cardOf(film) });
+  await assert.rejects(route.button(outsider, 'ok', [film.id]), /tylko zespół/);
+  assert.equal(film.status, 'pending');
+
+  const ok = createInteraction({ guild, member: guild.members.cache.get(TEAM), kind: 'button', customId: `media:ok:${film.id}`, channel: logs, message: cardOf(film) });
+  await route.button(ok, 'ok', [film.id]);
+  assert.equal(film.status, 'ok');
+  assert.equal(film.by, TEAM);
+  const drawn = JSON.stringify(ok.state.updates.at(-1));
+  assert.match(drawn, /Film Media zatwierdzony/);
+  assert.match(drawn, /Jednak odrzuć/);
+  assert.equal(drawn.includes(`media:ok:${film.id}`), false);
+  assert.equal(media.countOf(guild.id, '2026-11', A), 1);
+  const original = ch('mediaVideos').messageList.find((m) => m.id === film.messageId);
+  assert.deepEqual(marks(original), ['✅'], '⏳ → ✅ under the post');
+
+  const wrong = filmOf('tiktok.com/@ktos_inny/video/2');
+  const no = createInteraction({ guild, member: guild.members.cache.get(TEAM), kind: 'button', customId: `media:no:${wrong.id}`, channel: logs, message: cardOf(wrong) });
+  await route.button(no, 'no', [wrong.id]);
+  assert.equal(wrong.status, 'no');
+  assert.match(JSON.stringify(no.state.updates.at(-1)), /Jednak zatwierdź/);
+  // the same post still has a film waiting (the Short) → ⏳ stays
+  assert.deepEqual(marks(ch('mediaVideos').messageList.find((m) => m.id === wrong.messageId)), ['⏳']);
+  assert.equal(media.countOf(guild.id, '2026-11', A), 1);
+});
+
+test('/admin → „Media”: the overview, approve in the panel (the card follows), a deleted post', async () => {
+  const sent = [];
+  const h = {
+    media: website.panelMedia,
+    send: (res, status, body) => sent.push({ status, body }),
+    limited: () => false,
+    jsonBody: async (req) => req.body,
+  };
+  const call = (method, arg, body, query = '') => mediaadmin.handle({ body }, {}, new URL(`http://x/api/admin/media${arg ? `/${arg}` : ''}${query}`), h, { head: 'media', arg, method, log: async () => null, user: { id: TEAM } }).then(() => sent.at(-1));
+
+  const view = (await call('GET', null)).body;
+  assert.equal(view.connected, true);
+  assert.equal(view.min, 7);
+  assert.equal(view.platforms.length, 7);
+  assert.ok(view.pending.length >= 3);
+  const a = view.creators.find((c) => c.id === A);
+  assert.equal(a.registered, true);
+  assert.equal(a.hasRole, true);
+  assert.equal(a.mc, 'GraczA');
+  assert.equal(a.previous.ok, 1, 'November is the month before (the panel shows this month and the one before)');
+  assert.deepEqual(media.tally(guild.id, '2026-11', A), { ok: 1, pending: 2, no: 1 });
+  assert.deepEqual((await media.overview(guild, { now: at('2026-11-20T12:00:00Z') })).creators.find((c) => c.id === A).month, { ok: 1, pending: 2, no: 1 });
+  const b = view.creators.find((c) => c.id === B);
+  assert.equal(b.registered, false, 'a role holder without accounts is listed too');
+  const short = view.pending.find((f) => f.link === 'youtube.com/shorts/abc');
+  assert.equal(short.match.result, 'unknown');
+  assert.equal(short.platformName, 'YouTube');
+  assert.equal(short.match.text.includes('**'), false, 'plain text for the panel');
+
+  const film = filmOf('youtube.com/shorts/abc');
+  const card = cardOf(film);
+  const edits = card.edits ?? 0;
+  const answer = (await call('POST', `films/${film.id}`, { status: 'ok' })).body;
+  assert.equal(answer.film.status, 'ok');
+  assert.equal(film.by, TEAM);
+  assert.equal(card.edits, edits + 1, 'the card on #logi-serwera is drawn again');
+  assert.match(textOf(card), /Film Media zatwierdzony/);
+  assert.equal(media.countOf(guild.id, '2026-11', A), 2);
+  await assert.rejects(call('POST', `films/${film.id}`, { status: 'maybe' }), /Nieznana decyzja/);
+  await assert.rejects(call('POST', 'films/ffffffffff', { status: 'ok' }), /nie ma na liście/);
+
+  // members for the picker, and a creator saved through the route
+  assert.ok((await call('GET', 'members', null, '?q=user')).body.members);
+  const saved = (await call('POST', 'creators', { discord: B, accounts: { youtube: '@kanalB' } })).body;
+  assert.equal(saved.added, true);
+  assert.equal(saved.creators.find((c) => c.id === B).registered, true);
+
+  // a deleted post stops counting, its card says so and the buttons are gone
+  const post1 = ch('mediaVideos').messageList.find((m) => m.id === filmOf('youtu.be/one').messageId);
+  assert.equal(await media.onDelete(post1), 1);
+  const gone = filmOf('youtu.be/one');
+  assert.equal(gone.status, 'gone');
+  assert.match(textOf(cardOf(gone)), /usunięty z kanału/);
+  assert.equal(textOf(cardOf(gone)).includes('media:ok:'), false);
+  await assert.rejects(media.decide(guild, gone.id, 'ok'), /usunięto/);
+  // … and the same film may be posted again
+  assert.deepEqual(await media.onMessage(post(B, 'https://youtu.be/one')), ['youtu.be/one']);
+});
+
+test('the 1st at 12:00 Polish time pays the month before – after the team checked every film; approved films only', async () => {
   assert.equal(media.dueMonth(at('2026-12-01T10:59:00Z')), null, 'not before 12:00 on the 1st');
   assert.equal(media.dueMonth(at('2026-12-01T11:00:00Z')), '2026-11');
   assert.equal(media.dueMonth(at('2026-12-14T09:00:00Z')), '2026-11', 'a bot down on the 1st catches up');
   assert.equal(media.dueMonth(at('2027-01-01T11:30:00Z')), '2026-12');
 
+  // A: 7 approved films (2–3 a week) → a code; C (closed DMs): 7 approved → the code waits for the team; B: 1 → a reminder
+  const approve = (link) => media.decide(guild, filmOf(link).id, 'ok', { by: TEAM });
+  for (let i = 1; i <= 5; i += 1) {
+    await media.onMessage(post(A, `https://www.tiktok.com/@kanalA/video/10${i}`));
+    if (i <= 4) await approve(`tiktok.com/@kanalA/video/10${i}`);
+  }
+  await media.onMessage(post(C, Array.from({ length: 7 }, (_, i) => `https://kick.com/ccc/videos/${i}`).join(' ')));
+  for (let i = 0; i < 7; i += 1) await approve(`kick.com/ccc/videos/${i}`);
+  await approve('youtu.be/one');
+  assert.equal(media.countOf(guild.id, '2026-11', A), 6);
+
+  // films still waiting hold the payout (one note in the log) …
   const client = { guilds: { cache: new Map([[guild.id, guild]]) } };
   guild.dms.length = 0;
-  const done = await media.tick(client, { now: at('2026-12-01T11:05:00Z'), gap: 0 });
+  assert.deepEqual(await media.tick(client, { now: at('2026-12-01T11:05:00Z'), gap: 0 }), []);
+  assert.match(ch('serverLogs').messageList.at(-1).content, /czekają – zespół musi jeszcze sprawdzić \*\*2\*\* filmów/);
+  assert.equal(guild.dms.length, 0);
+  await media.tick(client, { now: at('2026-12-01T12:05:00Z'), gap: 0 });
+  assert.equal(ch('serverLogs').messageList.filter((m) => /czekają – zespół/.test(m.content ?? '')).length, 1, 'said once');
+
+  // … until they are checked
+  await approve('tiktok.com/@kanalA/video/105');
+  await media.decide(guild, filmOf('instagram.com/reel/AbC').id, 'no', { by: TEAM });
+  assert.equal(media.countOf(guild.id, '2026-11', A), 7);
+  const done = await media.tick(client, { now: at('2026-12-01T12:10:00Z'), gap: 0 });
   assert.deepEqual(done.map(({ month, sent, closed, reminded, total }) => ({ month, sent, closed, reminded, total })), [{ month: '2026-11', sent: 1, closed: 1, reminded: 1, total: 3 }]);
-  const to201 = guild.dms.filter((d) => d.to === '201');
-  assert.equal(to201.length, 1);
-  const code = /`([A-Z0-9-]+)`/.exec(to201[0].payload.content)[1];
+  const toA = guild.dms.filter((d) => d.to === A);
+  assert.equal(toA.length, 1);
+  const code = /`([A-Z0-9-]+)`/.exec(toA[0].payload.content)[1];
   const gift = gifts.byCode(code);
   assert.deepEqual(gift.parts.find((x) => x.type === 'hammers'), { type: 'hammers', amount: 1000 });
   assert.deepEqual(gift.parts.find((x) => x.type === 'plus'), { type: 'plus', days: 31 });
   assert.equal(gift.parts.length, 2);
   assert.equal(gift.maxUses, 1);
   assert.equal(gift.source.kind, 'media');
-  assert.match(to201[0].payload.content, /Sklep → „Hammer\+ i młotki” → „Mam kod”/);
-  assert.match(guild.dms.find((d) => d.to === '202').payload.content, /\*\*2–3 filmy tygodniowo\*\*/, 'one film → a reminder');
-  assert.equal(guild.dms.some((d) => d.to === '204'), false, 'no role → nothing');
-  assert.ok(gifts.bySource(`media:${guild.id}:203:2026-11`), 'closed DMs still have their code for the team');
+  assert.match(toA[0].payload.content, /Sklep → „Hammer\+ i młotki” → „Mam kod”/);
+  assert.match(guild.dms.find((d) => d.to === B).payload.content, /\*\*2–3 filmy tygodniowo\*\*/, 'one film → a reminder');
+  assert.equal(guild.dms.some((d) => d.to === STRANGER), false, 'no role → nothing');
+  assert.ok(gifts.bySource(`media:${guild.id}:${C}:2026-11`), 'closed DMs still have their code for the team');
   const log = ch('serverLogs').messageList.at(-1).content;
   assert.match(log, /Program Media za listopad 2026/);
   assert.equal(log.includes(code), false, 'never a code in the log');
   for (const d of guild.dms) assert.equal(/w miesiącu|min\. 7|co najmniej \*\*7/.test(d.payload.content), false, 'only „2–3 filmy tygodniowo”');
 
-  assert.deepEqual(await media.tick(client, { now: at('2026-12-01T11:10:00Z'), gap: 0 }), [], 'paid once');
-  assert.equal(guild.dms.filter((d) => d.to === '201').length, 1);
+  assert.deepEqual(await media.tick(client, { now: at('2026-12-01T12:15:00Z'), gap: 0 }), [], 'paid once');
+  assert.equal(guild.dms.filter((d) => d.to === A).length, 1);
+  // a paid month is closed: no decision changes it, its cards have no buttons
+  await assert.rejects(media.decide(guild, filmOf('kick.com/ccc/videos/0').id, 'no', { by: TEAM }), /już rozdane/);
+  const card = media.filmCard(guild, filmOf('kick.com/ccc/videos/0'));
+  assert.equal(JSON.stringify(card).includes('media:no:'), false);
+  assert.match(JSON.stringify(card), /już rozliczony/);
+});
+
+test('waiting films hold the payout only until the 3rd at 12:00', async () => {
+  // a December film nobody checked
+  await media.onMessage(post(A, 'https://www.tiktok.com/@kanalA/video/900', at('2026-12-20T12:00:00Z')));
+  const client = { guilds: { cache: new Map([[guild.id, guild]]) } };
+  assert.deepEqual(await media.tick(client, { now: at('2027-01-03T10:59:00Z'), gap: 0 }), [], 'still waiting on the 3rd before 12:00');
+  const done = await media.tick(client, { now: at('2027-01-03T11:01:00Z'), gap: 0 });
+  assert.equal(done[0]?.month, '2026-12', 'then paid without it');
 });

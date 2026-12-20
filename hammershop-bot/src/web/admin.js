@@ -824,6 +824,8 @@ async function api(req, res, url, h) {
       return h.send(res, 200, require('node:fs').readFileSync(file), { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600' });
     }
     if ((route === 'offers' || route === 'subscriptions') && profile.launcher) return require('./offersadmin').handle(req, res, url, h, { head: route, arg: null, method, owner, ownerOnly, log, user, readBytes });
+    // „Media” – creators of the 🎬 Media programme and their films for the team (src/web/mediaadmin.js)
+    if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user });
     return h.fail(res, 404, 'Nie znaleziono');
   }
 
@@ -898,6 +900,8 @@ async function api(req, res, url, h) {
   if ((head === 'offers' || head === 'subscriptions') && profile.launcher) {
     return require('./offersadmin').handle(req, res, url, h, { head, arg, method, owner, ownerOnly, log, user, readBytes });
   }
+
+  if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user });
 
   const body = method === 'DELETE' ? {} : await h.jsonBody(req);
 

@@ -1093,6 +1093,18 @@ const panelCreators = {
 };
 
 /**
+ * /admin → „Media” (src/web/mediaadmin.js → src/features/media.js): the 🎬 Media creators with their accounts on video
+ * platforms, the films waiting for the team, approve / reject.
+ */
+const panelMedia = {
+  overview: async () => (guildOf() ? require('./media').overview(guildOf()) : { connected: false, creators: [], pending: [], recent: [], platforms: [], waiting: null }),
+  search: (query) => require('./creatorCodes').search(guildOf(), query),
+  save: (body, by) => require('./media').panelSave(needGuild(), body, { by }),
+  remove: (id, opts) => require('./media').panelRemove(needGuild(), id, opts),
+  decide: (id, status, by) => require('./media').decide(needGuild(), id, status, { by }),
+};
+
+/**
  * „Powiadomienia” from Hammer AI (src/features/pingsdm.js): the list by DM to every member with a role (slowly, once per
  * person) and a card with the „Wybierz powiadomienia” button on a channel.
  */
@@ -1257,7 +1269,7 @@ function start(c) {
       console.warn('💾 Nie udało się zapisać bazy strony przy zamykaniu:', err.message);
     }
   });
-  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredForLauncher, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, discord: panelDiscord,
+  server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredForLauncher, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, media: panelMedia, discord: panelDiscord,
     giveaways: panelGiveaways, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded, shopBought });
   server.on('error', (err) => {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
@@ -1304,6 +1316,6 @@ hooks.on('inviteDelete', (invite) => {
 module.exports = {
   catalog, featuredServers, featuredForLauncher, featuredBump, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, tooYoung, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
   deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, panelProfiles, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
-  panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelPartners, panelCreators, panelPings, panelDiscord, seasonChanged, seasonDiscord, bugReport, galleryAdded,
+  panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelPartners, panelCreators, panelPings, panelMedia, panelDiscord, seasonChanged, seasonDiscord, bugReport, galleryAdded,
   panelGiveaways,
 };

@@ -670,15 +670,29 @@ AI panel („Jarvis”) begins with nothing else.
   under 🎥 Streamer, made at start by `partnerrole.js`), in 💬 SPOŁECZNOŚĆ **#🎬 zostań-media** (the card: what Media
   gets, what it must do, how to join, how the reward comes – `content.launcher.js` `mediaInfo`) and **#📹 filmy-media**
   (only 🎬 Media and the team post); a server built before gets both once at start (`layoutsync.addNewChannels`,
-  the role first). Ticket type **🎬 Media** (`config.launcher.json`, before „Inne”). `src/features/media.js`: a film
-  link (TikTok, Instagram, YouTube, Facebook, X, Twitch, Kick) posted on #filmy-media by a Media member counts once per
-  Polish month (✅ under it; deleted → no longer counts; the same film never twice); from the 1st at 12:00 Polish time
-  the month before is paid once: each role holder with ≥ 7 films (the owner: 2–3 a week, „na miesiąc najmniej 7”; texts say only „2–3 filmy tygodniowo”, never the 7) gets by DM a one-use gift code (1000 młotków +
+  the role first). Ticket type **🎬 Media** (`config.launcher.json`, before „Inne”). **Only films the team approves
+  count** (the owner, 20 December: „liczą się tylko filmy, które ktoś z zespołu zatwierdzi … w panelu admin muszę
+  wpisać jego dane, nicki z youtube i tiktoka itd, żeby linki były weryfikowane … zatwierdzić w panelu admin lub na
+  kanale w logach serwera”). **/admin → „Media”** (`src/web/mediaadmin.js`, `web/public/assets/admin-media.js`, every
+  panel user): a creator = Discord account picked by nick + Minecraft nick (optional) + accounts on TikTok, YouTube,
+  Instagram, X, Twitch, Kick, Facebook (at least one; a nick or a profile link, stored bare – `media.cleanNick`); saving
+  gives the 🎬 Media role, „Usuń z Media” takes it; the tab lists films to check, creators with this month's count
+  („5 / 7 zatwierdzonych” – the 7 shows only to the team) and the last 40 checked. `src/features/media.js`: a film
+  link (TikTok, Instagram, YouTube, Facebook, X, Twitch, Kick) posted on #filmy-media by a Media member waits (⏳ under
+  it) and gets a card on **#📋 logi-serwera** with „Zatwierdź” / „Odrzuć” (`media:ok|no:<filmId>`, any staff –
+  `isStaff`) and whether the account in the link is the creator's own (`accountOf` / `matchOf`: the nick is in TikTok,
+  YouTube @, X, Kick, Twitch and some Instagram / Facebook links; Shorts, reels and short links say „sprawdź sam”);
+  deciding on Discord or in the panel redraws the card (then „Jednak odrzuć / zatwierdź”) and the reaction (✅ / ❌); a
+  link already posted by anyone → 🔁; a deleted post → „usunięty”, no longer counts. A film counts in the Polish month
+  it was posted, only once approved. From the 1st at 12:00 Polish time the month before is paid once – as soon as no
+  film of that month waits (one note on the log channel meanwhile), at the latest on the 3rd at 12:00 (`WAIT_DAYS`);
+  a paid month cannot be changed. Each role holder with ≥ 7 approved films (the owner: 2–3 a week, „na miesiąc
+  najmniej 7”; texts say only „2–3 filmy tygodniowo”, never the 7) gets by DM a one-use gift code (1000 młotków +
   Hammer+ 31 days, valid 30 days, kind `media` in `giftcodes.js`, entered in Sklep → „Hammer+ i młotki” → „Mam kod”),
   the rest a reminder; closed DMs are counted and their codes wait in /admin → Kody → Kody-prezenty; one log line,
-  never a code. The bot cannot see the hashtag or tag – the team deletes a post that breaks the rules. Numbers in
-  `media.js` (`HAMMERS`, `PLUS_DAYS`, `MIN_VIDEOS`, `CODE_DAYS`). `test/media.test.js`. Ran only against the fake
-  Discord.
+  never a code. The bot cannot see the hashtag or tag – the team checks before „Zatwierdź”. Numbers in `media.js`
+  (`HAMMERS`, `PLUS_DAYS`, `MIN_VIDEOS`, `CODE_DAYS`, `WAIT_DAYS`). `test/media.test.js`, `test/media-admin.test.js`
+  (the tab in a browser). Ran only against the fake Discord.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).

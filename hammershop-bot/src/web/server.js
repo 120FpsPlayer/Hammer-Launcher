@@ -141,6 +141,9 @@ let hooks = {
   // Player profiles and the screenshot contest (src/features/profiles.js): changed(discordIds) – links changed, the 💎
   // Hammer+ role follows; prize({ mc, name, days, discordId, contest, place }) → { codeId, codeDays, from, exp, dm }.
   profiles: { changed: async () => null, prize: notConnected, gift: async () => false },
+  // /admin → „Media” (src/features/website.js panelMedia → src/features/media.js): the creators of the 🎬 Media programme
+  // and their films waiting for the team.
+  media: { overview: async () => ({ connected: false, creators: [], pending: [], recent: [], platforms: [], waiting: null }), search: async () => [], save: notConnected, remove: notConnected, decide: notConnected },
 };
 const products = () => hooks.catalog();
 const publicProduct = (p) => ({ id: p.id, name: p.name, category: p.category, description: p.description, price: p.price, art: p.art, image: p.image ?? null, eta: p.eta ?? null, instant: Boolean(p.instant), published: true });
@@ -1076,6 +1079,7 @@ async function handle(req, res) {
       plus: hooks.plus, featured: hooks.featuredAdmin, currency: () => hooks.currency(), announcements: hooks.announcements, partners: hooks.partners, creators: hooks.creators, pings: hooks.pings,
       discord: hooks.discord, // „Połączenia” on the Pulpit
       giveaways: hooks.giveaways,
+      media: hooks.media, // „Media” – creators and their films (src/web/mediaadmin.js)
       publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,

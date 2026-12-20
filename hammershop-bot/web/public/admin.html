@@ -45,7 +45,7 @@
       <button role="tab" data-tab="plus">Hammer+</button>
       <!--launcher--><button role="tab" data-tab="kody">Kody</button><button role="tab" data-tab="sklep">Sklep</button><!--/launcher-->
       <button role="tab" data-tab="serwery">Polecane serwery</button>
-      <!--launcher--><button role="tab" data-tab="partnerstwa">Partnerstwa</button><!--/launcher-->
+      <!--launcher--><button role="tab" data-tab="partnerstwa">Partnerstwa</button><button role="tab" data-tab="media">Media<span class="count" id="media-count" hidden></span></button><!--/launcher-->
       <button role="tab" data-tab="spolecznosc">Społeczność<span class="count" id="community-count" hidden></span></button>
       <!--launcher--><button role="tab" data-tab="konkursy">Konkursy</button><!--/launcher-->
       <button role="tab" data-tab="zamowienia">Zamówienia</button>
@@ -602,6 +602,62 @@
       </div>
     </section>
     <!--/launcher-->
+    <!--launcher-->
+    <!-- 🎬 Media: creators of the Media programme and their films checked by the team (web/public/assets/admin-media.js) -->
+    <section class="tab" id="tab-media" role="tabpanel" hidden>
+      <p class="notice warn" id="media-waiting" role="status" hidden></p>
+      <p class="notice warn" id="media-setup" hidden></p>
+      <div class="grid-2 wide-left">
+        <div class="card stack">
+          <div class="row"><h2>Filmy do sprawdzenia</h2><span class="muted small" id="media-pending-count"></span></div>
+          <p class="muted small">Liczą się <b>tylko filmy zatwierdzone przez zespół</b>. Zatwierdź, gdy film jest z konta tego twórcy (bot porównuje nick z linku z kontami wpisanymi niżej), ma <b>#hammerclient</b> i <b>@hammerlauncherclient</b> i pokazuje prawdziwą grę. To samo da się kliknąć na Discordzie – karta każdego filmu jest na <b>#📋 logi-serwera</b>.</p>
+          <div class="list" id="media-pending"></div>
+        </div>
+        <form class="card fields" id="media-form" novalidate>
+          <div><h2 id="media-form-title">Nowy twórca Media</h2><p class="muted small">Wpisz konta, z których twórca wrzuca filmy – bot sprawdzi po nich każdy link z <b>#📹 filmy-media</b>. Zapis daje mu rangę <b>🎬 Media</b> (kanał z filmami i nagroda co miesiąc: Hammer+ i 1000 młotków za 2–3 filmy tygodniowo).</p></div>
+          <div class="creator-pick">
+            <label for="media-search">Konto Discord – nick z serwera</label>
+            <div class="creator-chosen" id="media-chosen" hidden>
+              <img class="creator-avatar" id="media-chosen-avatar" alt="" width="28" height="28" referrerpolicy="no-referrer">
+              <span class="creator-who"><b id="media-chosen-name"></b><span class="muted small" id="media-chosen-user"></span></span>
+              <button class="btn small" type="button" id="media-chosen-clear">Zmień</button>
+            </div>
+            <div class="creator-search" id="media-searchbox">
+              <input type="search" id="media-search" maxlength="40" placeholder="Zacznij pisać nick, np. nickgra" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="media-results" aria-autocomplete="list">
+              <div class="creator-results" id="media-results" role="listbox" hidden></div>
+            </div>
+          </div>
+          <label>Nick Minecraft (opcjonalnie)<input type="text" id="media-mc" maxlength="16" placeholder="np. NickGra" autocomplete="off" spellcheck="false"></label>
+          <fieldset><legend>Konta z filmami – przynajmniej jedno</legend>
+            <div class="fields two media-accounts">
+              <label class="media-acc"><span class="creator-label st-tiktok">TikTok</span><input type="text" id="media-acc-tiktok" maxlength="120" placeholder="@nick albo link do profilu" autocomplete="off" spellcheck="false"></label>
+              <label class="media-acc"><span class="creator-label st-youtube">YouTube</span><input type="text" id="media-acc-youtube" maxlength="120" placeholder="@nick albo link do kanału" autocomplete="off" spellcheck="false"></label>
+              <label class="media-acc"><span class="creator-label st-instagram">Instagram</span><input type="text" id="media-acc-instagram" maxlength="120" placeholder="nick albo link do profilu" autocomplete="off" spellcheck="false"></label>
+              <label class="media-acc"><span class="creator-label st-x">X (Twitter)</span><input type="text" id="media-acc-x" maxlength="120" placeholder="nick albo link do profilu" autocomplete="off" spellcheck="false"></label>
+              <label class="media-acc"><span class="creator-label st-twitch">Twitch</span><input type="text" id="media-acc-twitch" maxlength="120" placeholder="nick albo link do kanału" autocomplete="off" spellcheck="false"></label>
+              <label class="media-acc"><span class="creator-label st-kick">Kick</span><input type="text" id="media-acc-kick" maxlength="120" placeholder="nick albo link do kanału" autocomplete="off" spellcheck="false"></label>
+              <label class="media-acc"><span class="creator-label st-facebook">Facebook</span><input type="text" id="media-acc-facebook" maxlength="120" placeholder="nick albo link do strony" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <span class="hint">Sam nick (z @ albo bez) albo link do profilu – bot weźmie z niego nick. Nick widać w linkach TikToka, YouTube z @, X, Twitcha, Kicka i części Instagrama / Facebooka; przy Shortsach, reelsach i krótkich linkach otwórz film i sprawdź sam.</span>
+          </fieldset>
+          <label>Notatka (opcjonalnie)<input type="text" id="media-note" maxlength="200" placeholder="np. od 20 grudnia, ticket media-nick" autocomplete="off"></label>
+          <label class="check"><input type="checkbox" id="media-role" checked> Daj rangę 🎬 Media na Discordzie</label>
+          <p class="notice bad small" id="media-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="media-save">Zapisz twórcę</button><button class="btn" type="button" id="media-cancel" hidden>Anuluj edycję</button></div>
+        </form>
+      </div>
+      <div class="card stack">
+        <div class="row"><h2 id="media-month-title">Twórcy w tym miesiącu</h2><span class="muted small" id="media-creators-count"></span></div>
+        <p class="muted small" id="media-month-note"></p>
+        <div class="list" id="media-creators"></div>
+      </div>
+      <div class="card stack">
+        <h2>Ostatnio sprawdzone</h2>
+        <p class="muted small">Pomyłka? „Jednak odrzuć” / „Jednak zatwierdź” działa, dopóki nagrody za ten miesiąc nie są rozdane.</p>
+        <div class="list" id="media-recent"></div>
+      </div>
+    </section>
+    <!--/launcher-->
 
     <!-- Zamówienia -->
     <!-- Społeczność: the launcher's gallery (waiting pictures to approve), the FPS ranking, accounts shut out -->
@@ -860,6 +916,6 @@
 </dialog><!--/launcher-->
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="/assets/admin.js"></script>
-<!--launcher--><script src="/assets/admin-offers.js"></script><!--/launcher-->
+<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><!--/launcher-->
 </body>
 </html>

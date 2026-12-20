@@ -1,0 +1,141 @@
+'use strict';
+
+// /admin → „Media” in a real browser at 1366 and 390 px (the owner, 20 December: „na admin panelu … muszę wpisać tam
+// jego dane, nicki z youtube i tiktoka … potem link zatwierdzić trzeba, w panelu admin lub na kanale w logach serwera”):
+// the films waiting for the team with the account check, „Zatwierdź” from the panel, a creator added with the picker by
+// nick, no console errors, nothing wider than the screen. MEDIA_SHOTS=<dir> also saves screenshots.
+process.env.HS_TEST_PROFILE = 'launcher';
+const realFetch = global.fetch;
+const { db } = require('./helpers/setup');
+global.fetch = realFetch;
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { FakeGuild, FakeMessage } = require('./helpers/fakeDiscord');
+const { startFakes, useFakes } = require('./helpers/webFakes');
+const { buildServer } = require('../src/builder/executor');
+const website = require('../src/features/website');
+const media = require('../src/features/media');
+const webStore = require('../src/web/store');
+const webAuth = require('../src/web/discord');
+const { env } = require('../src/env');
+const { createWebServer } = require('../src/web/server');
+
+const OWNER = { id: '1', username: 'szef', global_name: 'Szef', avatar: null };
+
+function playwright() {
+  for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright', '/usr/local/lib/node_modules/playwright', '/usr/lib/node_modules/playwright']) {
+    try {
+      return require(p);
+    } catch {
+      // next
+    }
+  }
+  return null;
+}
+const pw = playwright();
+
+/** Three creators with films this month: approved, waiting (one with someone else's account, one Short), rejected. */
+async function seed(guild) {
+  const role = db.roleId(guild.id, 'media');
+  const people = [
+    ['200000000000000401', 'Kreska', { tiktok: '@kreska.mc', youtube: '@KreskaGra' }, 'KreskaMC'],
+    ['200000000000000402', 'Blokowy', { tiktok: 'blokowy' }, 'Blokowy_'],
+    ['200000000000000403', 'NowyTwórca', null, null],
+  ];
+  for (const [id, name, accounts, mc] of people) {
+    const m = guild.addMember(id, [role]);
+    m.displayName = name;
+    m.user.username = name.toLowerCase();
+    m.user.globalName = name;
+    if (accounts) media.saveCreator(guild.id, { discord: id, mc, accounts }, { by: OWNER.id });
+  }
+  guild.addMember('200000000000000404', []).user.username = 'kreatywny';
+  const channel = guild.channels.cache.get(db.channelId(guild.id, 'mediaVideos'));
+  let n = 0;
+  const post = async (author, content) => {
+    const m = new FakeMessage(channel, { content }, author);
+    m.member = guild.members.cache.get(author);
+    m.createdTimestamp = Date.now() - (20 - (n += 1)) * 3_600_000;
+    channel.messageList.push(m);
+    await media.onMessage(m);
+  };
+  for (let i = 1; i <= 5; i += 1) await post('200000000000000401', `https://www.tiktok.com/@kreska.mc/video/74${i}000`);
+  for (const f of Object.values(db.guild(guild.id).media.films)) await media.decide(guild, f.id, 'ok', { by: OWNER.id });
+  await post('200000000000000402', 'https://www.tiktok.com/@blokowy/video/7450001 nowy odcinek!');
+  await post('200000000000000402', 'https://www.tiktok.com/@ktos.inny/video/7450002');
+  await post('200000000000000401', 'https://youtube.com/shorts/Ab12Cd34');
+  await post('200000000000000403', 'https://www.instagram.com/reel/C9xYz/');
+  const wrong = Object.values(db.guild(guild.id).media.films).find((f) => f.link.includes('ktos.inny'));
+  await post('200000000000000402', 'https://www.tiktok.com/@blokowy/video/7450003');
+  await media.decide(guild, Object.values(db.guild(guild.id).media.films).find((f) => f.link.endsWith('7450003')).id, 'no', { by: OWNER.id });
+  return { wrong };
+}
+
+test('/admin → „Media” in a real browser at 1366 and 390 px', { skip: !pw && 'Playwright is not installed' }, async (t) => {
+  const fakes = await startFakes();
+  const guild = new FakeGuild({ ownerId: OWNER.id, humans: 0 });
+  await buildServer({ guild, mode: 'add', invokerId: guild.ownerId });
+  website._setClient(guild.client);
+  webAuth.setClientId('123');
+  webStore.load();
+  await seed(guild);
+  const site = createWebServer({ catalog: website.catalog, info: () => ({}), onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln', level: website.panelLevel, log: website.panelLog, media: website.panelMedia });
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  site.unref();
+  const base = `http://127.0.0.1:${site.address().port}`;
+  fakes.state.siteBase = base;
+  useFakes(env, fakes.base, base);
+  const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  t.after(() => {
+    browser.close();
+    site.close();
+    fakes.server.close();
+  });
+  const shots = process.env.MEDIA_SHOTS;
+  for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+    const w = viewport.width;
+    const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(w < 500 && { isMobile: true, hasTouch: true }), ...(shots && { deviceScaleFactor: 2 }) });
+    await context.route(/cdn\.discordapp\.com/, (route) => route.fulfill({ status: 404, body: '' }));
+    await context.setExtraHTTPHeaders({ 'x-forwarded-for': `10.81.0.${w % 250}` });
+    const page = await context.newPage();
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push(`console: ${m.text()}`));
+    fakes.state.user = OWNER;
+    await page.goto(`${base}/api/shop/auth/start?next=admin`);
+    await page.goto(`${base}/admin#media`);
+    await page.locator('#media-pending .media-film').first().waitFor();
+    assert.equal(await page.locator('#media-count').textContent(), w === 1366 ? '4' : '3', 'pending films on the tab');
+    if (w > 1000) assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, 'all the tabs on one line – also with the Media count');
+    assert.match(await page.locator('#media-pending').textContent(), /W linku jest @ktos\.inny, a w panelu TikTok @blokowy/);
+    assert.match(await page.locator('#media-pending').textContent(), /Z tego linku nie widać konta/);
+    assert.match(await page.locator('#media-pending').textContent(), /Tego twórcy nie ma w panelu/);
+    assert.match(await page.locator('#media-creators').textContent(), /5 \/ 7 zatwierdzonych/);
+    assert.match(await page.locator('#media-creators').textContent(), /brak kont w panelu/);
+    if (shots) await page.screenshot({ path: path.join(shots, `media-${w}.png`), fullPage: true });
+    // approve one from the panel (the first time only – the second width sees it done)
+    if (w === 1366) {
+      const item = page.locator('#media-pending .media-film', { hasText: 'tiktok.com/@blokowy/video/7450001' });
+      await item.getByRole('button', { name: '✅ Zatwierdź' }).click();
+      await page.locator('#media-recent .media-film', { hasText: 'tiktok.com/@blokowy/video/7450001' }).waitFor();
+      assert.equal(Object.values(db.guild(guild.id).media.films).find((f) => f.link.endsWith('7450001')).status, 'ok');
+      // a new creator through the picker by nick
+      await page.locator('#media-search').fill('kreat');
+      await page.locator('#media-results .creator-hit').first().click();
+      await page.locator('#media-acc-tiktok').fill('https://www.tiktok.com/@kreatywny_mc');
+      await page.locator('#media-acc-youtube').fill('@Kreatywny');
+      await page.locator('#media-mc').fill('Kreatywny');
+      if (shots) await page.locator('#media-form').screenshot({ path: path.join(shots, 'media-form-1366.png') });
+      await page.locator('#media-save').click();
+      await page.locator('#media-creators .media-creator', { hasText: '@kreatywny_mc' }).waitFor();
+      assert.equal(media.creatorOf(guild.id, '200000000000000404').accounts.tiktok, 'kreatywny_mc');
+      assert.ok(guild.members.cache.get('200000000000000404').roles.cache.has(db.roleId(guild.id, 'media')), 'the role from the panel');
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: no sideways scrolling`);
+    assert.deepEqual(problems, [], `${w}: the panel`);
+    await context.close();
+  }
+});
