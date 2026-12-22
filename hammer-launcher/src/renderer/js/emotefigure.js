@@ -34,6 +34,8 @@
   const YAW_SOLO = -0.45;
   /** Two figures face each other; the view is turned so the player's face shows. */
   const YAW_DUO = 0.42;
+  /** How big a moving picture shows its figures: a standing one's share of the height, the air round the whole emote. */
+  const FRAME = { solo: { tall: 0.8, air: 0.04 }, duo: { tall: 0.76, air: 0.03 } };
   /** The floor: the feet of a standing figure (model pixels below the neck). */
   const FLOOR = 24;
   /** Light from the upper left, a little from the front (view space, towards the light) – as on the game's wheel. */
@@ -652,7 +654,7 @@ void main() {
     }
     const clip = st.scene.clip;
     const last = clip.figures[0].n - 1;
-    st.fit ??= fitOf(st.scene, w, h, { from: 0, to: last, tall: st.scene.duo ? 0.7 : 0.74 });
+    st.fit ??= fitOf(st.scene, w, h, { from: 0, to: last, ...FRAME[st.scene.key] });
     let frame = clip.still * clip.fps;
     if (now) {
       const round = LEAD_MS + clip.ms + REST_MS;
@@ -740,7 +742,7 @@ void main() {
    * slim arms, and the picture to use when there is none. Answers the element, or null when it cannot be shown (no
    * WebGL, an emote the launcher does not know) – the caller then keeps what it had.
    */
-  async function stage(id, { skin = null, width = 276, height = 218, names: withNames = true } = {}) {
+  async function stage(id, { skin = null, width = 276, height = 232, names: withNames = true } = {}) {
     try {
       await loadData();
     } catch {
@@ -791,7 +793,7 @@ void main() {
         const scene = sceneOf(clip, people);
         const last = clip.figures[0].n - 1;
         const frame = Math.max(0, Math.min(last, (at ?? clip.still) * clip.fps));
-        const fit = whole ? fitOf(scene, w, hh, { from: 0, to: last, tall: scene.duo ? 0.7 : 0.74 }) : fitOf(scene, w, hh, { from: Math.floor(frame), to: Math.ceil(frame), tall: 0.8, air: 0.04 });
+        const fit = whole ? fitOf(scene, w, hh, { from: 0, to: last, ...FRAME[scene.key] }) : fitOf(scene, w, hh, { from: Math.floor(frame), to: Math.ceil(frame), tall: 0.86, air: 0.03 });
         if (!render(scene, w, hh, frame, fit)) return null;
         const pic = document.createElement('canvas');
         pic.width = w;

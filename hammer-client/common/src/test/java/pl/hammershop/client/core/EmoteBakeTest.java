@@ -37,8 +37,9 @@ import static org.junit.jupiter.api.Assertions.fail;
  * between -π and π): `k` is the first frame (a standing player), `c` the numbers that ever change and `d` those
  * numbers of every frame as little-endian 16-bit integers in base64. The two figures of a duo emote stand `apart`
  * model pixels from each other, face to face; each rig is in its own figure's space (the front is -z) with the step
- * already in it. `check` holds a few points worked out here from those numbers the way the game's model parts turn
- * (z, then y, then x) – the launcher's own maths is tested against them.
+ * already in it. `check` holds a few frames with one point per part (`marks`: a corner of the head and of the body,
+ * the hands, the toes – in the part's own space) worked out here from those numbers the way the game's model parts
+ * turn (z, then y, then x) – the launcher's own maths is tested against them.
  */
 class EmoteBakeTest {
     static final int FPS = 30;
@@ -135,7 +136,11 @@ class EmoteBakeTest {
             }
             out.append("]}").append(n + 1 < all.size() ? ",\n" : "\n");
         }
-        out.append("},\n\"check\":[\n");
+        out.append("},\n\"marks\":[");
+        for (int part = 0; part < 6; part++) {
+            out.append(part > 0 ? "," : "").append('[').append((int) MARKS[part][0]).append(',').append((int) MARKS[part][1]).append(',').append((int) MARKS[part][2]).append(']');
+        }
+        out.append("],\n\"check\":[\n");
         for (int n = 0; n < CHECKS.length; n++) {
             String id = (String) CHECKS[n][0];
             int role = (Integer) CHECKS[n][1];
@@ -257,7 +262,7 @@ class EmoteBakeTest {
      * digit of a sine is not the same on every processor – and the rest must be equal.
      */
     private static String difference(JsonObject kept, JsonObject now) {
-        for (String key : new String[] {"v", "fps", "pos", "rot"}) {
+        for (String key : new String[] {"v", "fps", "pos", "rot", "marks"}) {
             if (!now.get(key).equals(kept.get(key))) return key;
         }
         JsonObject a = kept.getAsJsonObject("emotes");

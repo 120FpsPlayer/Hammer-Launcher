@@ -773,22 +773,59 @@
     }
 
     /* ── Emotki: the wheel of the game (H) – a few for everybody, Hammer+'s set with Hammer+, the rest bought one by one ── */
+    /**
+     * The window of an emote: the player's own skin playing it (a duo emote with Hammer Bot) and how it is played in
+     * the game. A locked emote that the Sklep sells opens the Sklep's window instead (the same stage, with the price).
+     */
+    function emoteDialog(id, name, own, how) {
+      const duo = HS.shopUi.DUO_EMOTES.has(id);
+      const close = h('button.btn', { type: 'button' }, 'Zamknij');
+      const plusBtn = own ? null : h('button.btn.primary', { type: 'button' }, icon('crown'), 'Zobacz Hammer+');
+      const m = HS.modal({
+        title: name,
+        icon: 'smile',
+        wide: true,
+        body: h(
+          'div.shop-buy.emote-view',
+          HS.shopUi.emoteStage(id),
+          h(
+            'div.shop-buy-info',
+            h('h3', name),
+            h('div.shop-buy-chips', HS.chip(duo ? 'Emotka w duecie' : 'Emotka', 'accent', 'smile'), HS.chip(how, own ? null : 'gold', own ? 'check' : 'crown')),
+            h('p.hint', HS.shopUi.emoteAbout(id)),
+            own
+              ? h('div.shop-buy-own', icon('check-circle'), h('div', h('b', 'Masz ją'), h('small', 'Zagrasz ją w grze – klawisz H')))
+              : h('div.shop-buy-own.plus', icon('crown'), h('div', h('b', 'Emotka Hammer+'), h('small', 'Dostajesz ją razem z Hammer+.'))),
+          ),
+        ),
+        foot: h('div.shop-buy-foot', close, plusBtn),
+      });
+      close.onclick = () => m.close();
+      if (plusBtn) plusBtn.onclick = () => (m.close(), HS.go('plus'));
+    }
+
     function emotesCard() {
       const plus = HS.plusOn();
       const mine = codes.unlocked?.emotes ?? [];
+      // the figures on the tiles wear the skin this page already shows (the Sklep's plain figure when there is none)
+      const plain = HS.shopUi.mannequin();
+      const figSkin = { src: data.skin?.dataUrl ?? data.skin?.url ?? plain, slim: Boolean(data.skin) && data.skin.variant === 'slim', fallback: plain };
       let have = 0;
       const tile = (id, [name, ico], free) => {
         const viaPlus = plus && inSet(codes.plusSet?.emotes, id);
         const own = free || viaPlus || mine.includes(id);
         if (own) have += 1;
         const key = `emote/${id}`;
+        const how = free ? 'Za darmo' : mine.includes(id) ? (codes.items.some((i) => i.shop && i.type === 'emote' && i.emote === id) ? 'Kupiona' : 'Z kodu') : 'Hammer+';
+        const ico2 = h('span.hemote-ico', icon(ico), own ? null : h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock')));
+        HS.emoteFigure?.into(ico2, id, { skin: figSkin, width: 92, height: 80 });
         return h(
           `button.hemote${own ? '' : '.locked'}${free ? '.free' : ''}`,
-          { type: 'button', 'data-emote': id, title: own ? 'Zagrasz ją w grze – klawisz H' : inSet(codes.plusSet?.emotes, id) ? 'Emotka Hammer+ – kliknij, żeby zobaczyć' : 'Emotka ze Sklepu – kliknij, żeby zobaczyć', onclick: () => (own ? HS.toast('info', 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.') : openLocked(key)) },
-          h('span.hemote-ico', icon(ico), own ? null : h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock'))),
+          { type: 'button', 'data-emote': id, title: own ? 'Kliknij, żeby zobaczyć, jak ją grasz' : inSet(codes.plusSet?.emotes, id) ? 'Emotka Hammer+ – kliknij, żeby zobaczyć' : 'Emotka ze Sklepu – kliknij, żeby zobaczyć', onclick: () => (own || !shopEntry(key) ? emoteDialog(id, name, own, how) : openLocked(key)) },
+          ico2,
           h('b.ellipsis', name),
           HS.shopUi.DUO_EMOTES.has(id) ? HS.shopUi.duoMark() : null,
-          own ? h('small', free ? 'Za darmo' : mine.includes(id) ? (codes.items.some((i) => i.shop && i.type === 'emote' && i.emote === id) ? 'Kupiona' : 'Z kodu') : 'Hammer+') : lockedSub(key),
+          own ? h('small', how) : lockedSub(key),
         );
       };
       const tiles = [...Object.entries(FREE_EMOTES).map(([id, e]) => tile(id, e, true)), ...Object.entries(HS.shopUi.EMOTES).map(([id, e]) => tile(id, e, false))];
@@ -797,7 +834,7 @@
         h('div.card-head', icon('smile'), h('h2.grow', 'Emotki'), h('span.dim', { style: { fontSize: '12.5px' } }, h('span', 'Masz'), ` ${have} / ${tiles.length}`), h('span.code-key', { title: 'Koło emotek w grze' }, 'H')),
         h('div.hemote-grid', tiles),
         have < tiles.length ? unlockBar() : null,
-        h('p.hint', { style: { marginTop: '12px' } }, 'Emotki odpalasz w grze: przytrzymaj H i wybierz z koła (Hammer Client). Widzą je gracze, którzy też mają Hammer Client – z gitarą, rękawicami i efektami.'),
+        h('p.hint', { style: { marginTop: '12px' } }, h('span', 'Kliknij emotkę, żeby zobaczyć, jak gra ją Twoja postać.'), ' ', h('span', 'Emotki odpalasz w grze: przytrzymaj H i wybierz z koła (Hammer Client). Widzą je gracze, którzy też mają Hammer Client – z gitarą, rękawicami i efektami.')),
         h('p.hint', h('span', 'Emotki w duecie gracie we dwoje: stań przy graczu z Hammer Client, spójrz na niego i wybierz emotkę na stronie „W duecie” – on przyjmuje klawiszem U.'), ' ', h('span', 'Piątka jest za darmo dla wszystkich.')),
       );
     }

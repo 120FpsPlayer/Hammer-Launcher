@@ -175,17 +175,27 @@
     if (e.kind === 'exclusive') {
       if (e.type === 'cape') return e.image ? HS.capeView(e.image, size) : h('div.shop-none', icon('crown'));
       if (e.type === 'skin') return e.image ? HS.skinView(e.image, { slim: e.variant === 'slim', height: size + 14 }) : h('div.shop-none', icon('shirt'));
-      if (e.type === 'emote') return h('div.shop-emote', icon(EMOTES[e.emote]?.[1] ?? 'smile'));
+      if (e.type === 'emote') return emotePic(e.emote, size);
       if (e.type === 'sky') return h('img.shop-sky', { src: `assets/skies/${String(e.sky).replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
       if (e.slot === 'cape') return HS.capeView(`assets/capes/${e.ref}.png`, size, { frames: capeInfo(e.ref)?.frames ?? 1, fps: capeInfo(e.ref)?.fps ?? 10 });
       if (ITEM_KINDS.includes(e.slot)) return itemSkinPic(cosInfo(e.slot, e.ref) ?? { id: e.ref });
       return h(`div.shop-cos.${e.slot}`, h('img', { src: `assets/cosmetics/${e.ref}-${BACK_PICS.includes(e.slot) ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
     }
     if (e.kind === 'cape') return HS.capeView(`assets/capes/${e.id}.png`, size, { frames: capeInfo(e.id)?.frames ?? (e.moving ? 16 : 1), fps: capeInfo(e.id)?.fps ?? 10 });
-    if (e.kind === 'emote') return h('div.shop-emote', icon(EMOTES[e.id]?.[1] ?? 'smile'), DUO_EMOTES.has(e.id) ? duoMark() : null);
+    if (e.kind === 'emote') return emotePic(e.id, size);
     if (e.kind === 'sky') return h('img.shop-sky', { src: `assets/skies/${e.id.replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
     if (ITEM_KINDS.includes(e.kind)) return itemSkinPic(cosInfo(e.kind, e.id) ?? { id: e.id });
     return h(`div.shop-cos.${e.kind}`, h('img', { src: `assets/cosmetics/${e.id}-${BACK_PICS.includes(e.kind) ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
+  }
+
+  /**
+   * An emote's picture: a still, telling frame of it on the player's own skin (js/emotefigure.js) – the plain icon
+   * until it is drawn, and for good on a computer without WebGL. The icon stays as a small mark in the corner.
+   */
+  function emotePic(id, size = 76) {
+    const el = h('div.shop-emote', icon(EMOTES[id]?.[1] ?? 'smile'), DUO_EMOTES.has(id) ? duoMark() : null);
+    HS.emoteFigure?.into(el, id, { skin: figureSkin, width: size > 100 ? 150 : 112, height: size > 100 ? 146 : 112 });
+    return el;
   }
 
   /* ── the wallet's state: the website's last answer, shared by every tab ── */
@@ -296,8 +306,43 @@
     return mySkin.src ? mySkin : { src: mannequin(), slim: false };
   }
 
+  /**
+   * The skin the emote figures wear: the player's own (kept a few minutes for the tiles – every ask goes to Mojang;
+   * `fresh` asks like the other previews do), the plain figure when there is none or its picture cannot be drawn.
+   */
+  let skinAsked = null;
+  function figureSkin(fresh = false) {
+    const kept = mySkin?.key === (state.account?.id ?? '') && Date.now() - mySkin.at < 300_000;
+    if (kept && !fresh) return Promise.resolve({ ...(mySkin.src ? mySkin : { src: mannequin(), slim: false }), fallback: mannequin() });
+    skinAsked ??= skinForPreview()
+      .then((skin) => ({ ...skin, fallback: mannequin() }))
+      .finally(() => (skinAsked = null));
+    return skinAsked;
+  }
+
+  /**
+   * The stage of an emote: the player's own skin really doing it, in a loop – a duo emote together with Hammer Bot,
+   * the launcher's robot. Until it is drawn (and for good on a computer without WebGL) the plain icon stands there.
+   */
+  function emoteStage(id) {
+    const duo = DUO_EMOTES.has(id);
+    const glow = () => h('span.shop-stage-glow', { 'aria-hidden': 'true' });
+    const box = h('div.shop-stage.k-emote', glow(), h('div.shop-emote', icon(EMOTES[id]?.[1] ?? 'smile'), duo ? duoMark() : null));
+    figureSkin(true)
+      .then((skin) => (box.isConnected ? HS.emoteFigure?.stage(id, { skin }) : null))
+      .then((el) => {
+        if (!el || !box.isConnected) return;
+        box.classList.add('live');
+        clear(box, glow(), h('span.emote-light', { 'aria-hidden': 'true' }), el, duo ? duoMark() : null, h('p.emote-who', duo ? 'Ty i Hammer Bot – w grze drugą połowę gra inny gracz.' : 'Tak zagra ją Twoja postać.'));
+      })
+      .catch(() => {});
+    return box;
+  }
+
   /** The big preview of a thing: on the player's own skin where it is worn, the picture itself otherwise. */
   function stageOf(e) {
+    const emote = e.kind === 'emote' ? e.id : e.kind === 'exclusive' && e.type === 'emote' ? e.emote : null;
+    if (emote) return emoteStage(emote);
     const box = h(`div.shop-stage.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), pic(e, 132));
     const w = wearOf(e);
     const capeSrc = e.kind === 'cape' ? `assets/capes/${e.id}.png` : e.kind === 'exclusive' && e.type === 'cape' ? e.image : e.kind === 'exclusive' && e.slot === 'cape' ? `assets/capes/${e.ref}.png` : null;
@@ -338,6 +383,9 @@
     if (kind === 'bow') return 'Tak wygląda łuk w Twojej ręce – także naciągnięty. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
     return 'Rysuje to Hammer Client – widzisz to Ty i gracze, którzy też mają Hammer Client.';
   }
+
+  /** How an emote is played in the game – the same words as in its Sklep window. */
+  const emoteAbout = (id) => aboutOf({ kind: 'emote', id });
 
   /** „Kup młotki”: straight to the packs. */
   function openPacks() {
@@ -814,5 +862,5 @@
   }
 
   HS.views.shop = { title: 'Sklep', icon: 'store', render };
-  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, WORN_KINDS, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf };
+  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, WORN_KINDS, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf, emoteStage, emoteAbout, mannequin };
 })();
