@@ -467,7 +467,8 @@ AI panel („Jarvis”) begins with nothing else.
     on hover, lit tabs, switches and menus, glowing icon tiles in card heads and empty states, dialogs with a glow and
     a blurred backdrop, toasts with a coloured edge, a fine grain behind the pages (`assets/grain.png`). Nothing was
     removed – the owner wants details added, never taken away. With twelve tabs the sidebar is tight in the smallest
-    window (1040×660): `@media (max-height:680px)` keeps about 30 px spare – check it when a tab is added.
+    window (1040×660): `@media (max-height:680px)` keeps about 30 px spare – check it when a tab is added (from 2.0.6
+    the menu is in groups and sizes its rows itself – `layout.css`).
   - **Samouczek 2** (the owner, 17 December: „zrób lepszy tutorial … z tym trybem laptopa, z tymi różnymi
     ustawieniami w optymalizacji, żeby każdy zrozumiał … żeby każdy, kto już zainstalował, miał od nowa tutorial”):
     32 steps in five chapters – Start, Granie, Więcej FPS, Wygląd i Sklep, Na koniec (`views/tour.js` `part`; the
@@ -636,10 +637,81 @@ AI panel („Jarvis”) begins with nothing else.
   new driver, „UMA Frame Buffer Size” in the BIOS, lower settings or „Słaby komputer”); English in `en.json`, a test in
   `launch.test.js`.
 - **On the branch for 2.0.6** (launcher 2.0.6 + **Hammer Client 3.0.3** – the owner, 22 December: „Launcher jako 2.0.6 i
-  client jako 3.0.3, bo inaczej nie mogę wgrać nowej wersji”): the big update he asked for the same day – more
-  optimisation and mods, a better organised GUI, more visuals / modules / a nicer HUD editor in the client, many more
-  cosmetics (clothes, pets…), then the website and the Discord texts. Being built in parts; this note is replaced by
-  the description once the parts are merged.
+  client jako 3.0.3, bo inaczej nie mogę wgrać nowej wersji”): the big update he asked for the same day („popraw
+  optymalizację jeszcze bardziej i dodaj więcej modów … ogarnij gui … żeby było bardziej poukładane … więcej visuali i
+  crazy funkcji … więcej modułów … ten hud tam gdzie się zmienia wielkość … więcej kosmetyków … nawet spodnie, koszulki”;
+  four TikToks of other clients as reference – ideas only; **no cheats**: „ja mam legit launcher bez cheatów”). Built by
+  five helpers in parallel, merged on 22 December. The bot side needs „Wdróż” **together with publishing 2.0.6** (the
+  Hammer+ set and the Sklep catalogue grow). The website and Discord texts do not describe it yet.
+  - **The legit line for every client feature**: only looks on the player's own screen, cosmetics other Hammer Client
+    players see, and information the game already shows. Never: anything through walls, other players' health / armour
+    / inventory, x-ray, tracers, bigger hitboxes or reach, anything the character does by itself, anything extra sent to
+    the server. Limits that hide things (entities, name tags) only ever hide – players always stay drawn.
+  - **Efekty i klimaty** (Hammer Client, 9 free modules, own screen only; `core/Fx` – one pool with hard limits of 768
+    particles / 48 bursts / 16384 vertices and no allocation per frame – `FxScenes`, `FxHub`, `Kills`, `SwordTrail`,
+    `NeonGrid`, `ColorGrade`, `Moods`; modules in `module/feature/FxModules` and `MoodsModule`; version layer
+    `fabric/FxRenderer`, `DeathPoofMixin`): **Efekty zabójstwa** (a kill = own hit + the game itself shows the target
+    dying within 3.5 s: lightning, a deck of cards, hearts, confetti, a soul, a shock wave, pixels, coins), **Efekty
+    trafienia** (stars, sparks, cuts, hearts, snow, notes, lightning; more on a crit; own hit sound), **Ślad miecza**,
+    **Energia** (module id `aura`: lights, rings, a magic circle, a flame round the player – named „Energia” so it is
+    not mixed up with the cosmetic slot „Aura” others see), **Krąg skoku**, **Rozpad**, **Siatka** (a neon grid on the
+    ground, not through walls), **Filtr kolorów** (post effects `post_effect/grade_*.json`, `shaders/post/grade.fsh`)
+    and **Klimaty** – ten world moods (Cyber, Kosmos, Sakura, Płonący świat, Głębia oceanu…) that set sky, fog, motes,
+    time and colours together; „Wyłącz klimat” gives the player's own settings back exactly; without Hammer+ a mood
+    takes the nearest free sky. Seen live on 26.4.1 and 1.21.1 by the helper.
+  - **Zakładka „Wydajność”** (`Module.Category.PERFORMANCE`, `module/feature/Perf.java`, `module/hud/PerfHuds.java`,
+    `Platform.Feature.PERFORMANCE`): **Tryb turbo** (one switch: distance limits on, the heaviest Hammer effects off,
+    fewer particles; off gives back exactly what it changed – `turbo_saved` in the profile survives a restart),
+    **Limit bytów** (items, XP, stands, frames, mobs past a distance are not drawn; players, bosses, holograms, glowing
+    entities and the own mount always are), **Limit skrzyń i tabliczek**, **Nazwy graczy z daleka** (hides far name
+    tags), **Bez animacji tekstur**, **Mniej FPS w menu**, **Statystyki FPS**; moved there with unchanged ids:
+    particles, backgroundfps, afk. Four mixins, all `require = 0` (another mod that rewrites the method only switches
+    that limit off). On 1.8.9 the tab holds Tryb AFK and Statystyki FPS. New modules elsewhere: Wykres pingu, Lag
+    serwera, Podniesione przedmioty, Lot elytrą, Paczki zasobów, Mój nick pod F5. 123 modules in all (`PreviewTest`).
+  - **Edytor HUD 2** (`screens/HudEditorScreen`, `module/HudSnap`, `module/HudHistory`): a selection frame with four
+    corner handles (1 % steps round the opposite corner), snapping to edges / centre / other elements with guide lines,
+    an 8 / 16 px grid (G), a badge with place and size while dragging, arrows nudge by a pixel (Shift: 10), Delete
+    hides, Ctrl+Z / Ctrl+Y (60 steps), a right-click menu per element, tools in the panel's head; the module panel
+    shows „on / total” per tab. `HudEditorTest`.
+  - **Garderoba** (client + bot + launcher): six new look slots – `shirt`, `pants`, `shoes`, `face`, `back`, `aura`
+    (`codes.js` `WARDROBE_SLOTS`) – 12 shirts / hoodies, 10 trousers, 6 pairs of shoes, 6 things for the face, 6 for the
+    back, 6 auras; clothes are a thin layer over the skin (wide and slim arms; nothing sticks out under armour); 10 new
+    pets (kotek, piesek, panda, pingwin, sowa, aksolotl, glutek, robocik, żółwik, nietoperz – 15 now), 9 hats (20), 4
+    wings (9), 3 halos (8), 5 trails. One generator: `hammer-client/tools/gen_wardrobe.py` (models, textures, launcher
+    pictures; hooked into `gen_cosmetics.py`). Bot: `shop.js` kinds with default prices the helper chose – koszulka /
+    bluza 500, spodnie 400, buty 250, na twarz 250, na plecy 400, aura 600 (the owner changes them in /admin → „Sklep”;
+    he has not confirmed them) – and `plusset.js`: the first 4 of every new kind are in the Hammer+ set (64 keys; the
+    launcher's `plusset.js` and the mod's `PlusSetTest` follow). Launcher: Skórka → Dodatki in three groups – Ubrania
+    (koszulka, spodnie, buty), Dodatki (czapka, na twarz, na plecy, skrzydła, zwierzak), Efekty (aureola, aura, smuga)
+    – the figure wears the clothes, „Na sobie” as three lines; Sklep shelves Ubrania, Akcesoria, Aury. Hammer AI's
+    `przedmiot_na_kod` takes trails and the wardrobe too. Seen live on 26.4.1 by the helper (clothes with armour,
+    sneaking and emotes, pets moving).
+  - **Optymalizacja 2** (`src/main/optimizer.js`, `extras.js`, `modcheck.js`, `preflight.js`, `views/optimize.js`): new
+    performance mods (Cull Leaves, Sodium Leaf Culling, Fast Noise, Smooth Boot 1.16–1.19, Very Many Players,
+    Structure Layout Optimizer) and the optional set **„Ulepszenia gry”** (Wygląd / Dźwięk / Wygoda – LambDynamicLights,
+    Continuity, Falling Leaves, Distant Horizons, Presence Footsteps, Sound Physics, AppleSkin, Mod Menu, Controlify…;
+    each a switch, never installed by „Zoptymalizuj wszystko”, off only disables the file). **A mod added on 22
+    December is offered only where the whole set was really started in the game** – `LIVE_STARTS`: Fabric on 1.16.5,
+    1.20.1, 1.21.1, 1.21.4, 1.21.8, 1.21.10, 1.21.11, 26.4.1; start the set on a version first, then add it there.
+    A report after „Zoptymalizuj wszystko” (every mod with its reason, never a promised number), **Kontrola modów**
+    (an old Hammer Client copy, OptiFine beside Sodium, two renderers, duplicates, a jar for another loader… – fixed
+    with one click, the file is only disabled), warnings before a start (memory, disk, view distance, a heavy texture
+    pack – once per start), ZGC only from 4 GB of game memory. The page: a „Szybko” block with one button and the
+    instance's state, „Do sprawdzenia”, six sections (Mody FPS, Ulepszenia gry, Grafika, Java i pamięć, System i
+    laptop, Test FPS); every old option and `data-tour` mark stays. No FPS numbers from this machine.
+  - **Układ launchera** (`src/renderer/layout.css`, `views/palette.js`, `views/instance.js`, `js/app.js`, `js/core.js`):
+    the sidebar in five labelled groups (Gra, Zawartość, Więcej FPS, Wygląd, Launcher; page ids unchanged; rows size
+    themselves so 1040×660 never scrolls), a „Teraz” dock under the menu (the running game, downloads), **Szukaj**
+    (the field in the title bar and Ctrl+K: pages, instances, servers, friends, single settings, actions), a page per
+    instance (hidden page `instance`: Przegląd, Mody, Światy, Serwery, Zrzuty, Konsola, Ustawienia), Graj with „Wróć do
+    gry” and „Znajomi w grze” right under GRAJ, Ustawienia in ten categories with a search field and „Wszystkie
+    naraz” (`HS.settingsUi.show`), one page header (`HS.pageHead`), a shortcut sheet („?”). The research of other
+    launchers is in the helper's notes only. `test/renderer-layout.test.js`.
+  - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
+    async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
+  - Hammer Client's „Co nowego” lists Klimaty, the effects, the wardrobe, the HUD editor, „Wydajność” and the filters.
+  - Checked after the merge: launcher tests, the client's `:common:test`, the bot's tests and both checks, the
+    launcher preview in Polish and English, the build of all 23 jars (see the commit). **Not run on Windows.**
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's
