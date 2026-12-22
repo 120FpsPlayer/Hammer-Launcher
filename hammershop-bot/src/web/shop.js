@@ -84,6 +84,13 @@ const KINDS = Object.freeze({
   capeMoving: { name: 'Ruchoma peleryna', price: 600 },
   wings: { name: 'Skrzydła', price: 700 },
   pet: { name: 'Zwierzak', price: 800 },
+  // the wardrobe: clothes over the skin, things on the face and the back, an aura round the player
+  shirt: { name: 'Koszulka / bluza', price: 500 },
+  pants: { name: 'Spodnie', price: 400 },
+  shoes: { name: 'Buty', price: 250 },
+  face: { name: 'Na twarz', price: 250 },
+  back: { name: 'Na plecy', price: 400 },
+  aura: { name: 'Aura', price: 600 },
   // the price of every item skin (sword, pickaxe, bow – codes.ITEM_SKIN_SLOTS), whichever slot it dresses
   itemSkin: { name: 'Skórka przedmiotu', price: 450 },
 });
@@ -103,7 +110,7 @@ const BUILT_IN = (() => {
   const out = [];
   const add = (kind, id, name, priceKind = kind, sale = true) => out.push(Object.freeze({ key: `${kind}/${id}`, kind, id, name, priceKind, sale }));
   for (const id of codes.UNLOCKS.cape) add('cape', id, codes.NAMES.cape[id], MOVING_CAPES.includes(id) ? 'capeMoving' : 'cape');
-  for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail']) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id]);
+  for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail', ...codes.WARDROBE_SLOTS]) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id]);
   for (const id of codes.UNLOCK_EMOTES) add('emote', id, codes.NAMES.emote[id]);
   for (const [id, name] of Object.entries(SKIES)) add('sky', id, name, null, false);
   for (const slot of codes.ITEM_SKIN_SLOTS) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id], 'itemSkin');

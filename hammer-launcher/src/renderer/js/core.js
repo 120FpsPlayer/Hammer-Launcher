@@ -216,14 +216,16 @@
     };
     const order = ['rightLeg', 'leftLeg', 'body', 'rightArm', 'leftArm', 'head'];
     // Dodatki: wings peek out from behind the figure (front view), everything else is drawn over it.
-    const extras = (under) => {
-      for (const o of look) if (Boolean(o.under) === under && o.img) g.drawImage(o.img, (1 + left + o.x) * u, (1 + top + o.y) * u, o.w * u, o.h * u);
+    // Clothes (skin: true – a shirt, trousers, shoes) lie right on the skin: under the cape and everything else worn.
+    const extras = (under, skin = false) => {
+      for (const o of look) if (Boolean(o.under) === under && Boolean(o.skin) === skin && o.img) g.drawImage(o.img, (1 + left + o.x) * u, (1 + top + o.y) * u, o.w * u, o.h * u);
     };
     extras(true);
     if (back && cape) {
       const limbs = order.filter((n) => n !== 'head');
       for (const name of limbs) draw(name, false);
       if (!legacy) for (const name of limbs) draw(name, true);
+      extras(false, true);
       const k = cape.naturalWidth / 64; // high-resolution capes keep the same layout; a moving one is a strip of them
       g.drawImage(cape, k, k + capeFrame * 32 * k, 10 * k, 16 * k, (1 + left + 3) * u, (1 + top + 8) * u, 10 * u, 16 * u);
       draw('head', false);
@@ -234,6 +236,7 @@
     for (const name of order) draw(name, false);
     // The second layer: old skins only have the hat.
     for (const name of legacy ? ['head'] : order) draw(name, true);
+    extras(false, true);
     extras(false);
   }
 
@@ -297,7 +300,7 @@
   /**
    * A canvas with the player drawn from a skin (https or data URL). height = pixels on screen. cape: the cape worn
    * (seen from behind); capeFrames / capeFps: a moving cape (a strip of pictures) – it moves on the preview too.
-   * look: Dodatki for this side – [{ src: assets/cosmetics/<id>-front|back.png, x, y, w, h, under }]; with any, the
+   * look: Dodatki for this side – [{ src: assets/cosmetics/<id>-front|back.png, x, y, w, h, under, skin }]; with any, the
    * canvas gets room around the figure for them (lookRoom) – it grows upwards and to the side of a pet, the figure
    * keeps its size.
    */

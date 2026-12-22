@@ -29,14 +29,43 @@ public final class Cosmetics {
     public static final String HAT = "hat";
     public static final String PET = "pet";
     public static final String TRAIL = "trail";
+    // the wardrobe (Hammer Client 3.1): clothes drawn over the skin, things on the back and the face, an aura round the player
+    public static final String SHIRT = "shirt";
+    public static final String PANTS = "pants";
+    public static final String SHOES = "shoes";
+    public static final String BACK = "back";
+    public static final String FACE = "face";
+    public static final String AURA = "aura";
+    /**
+     * The slots of the wardrobe, in the order they are drawn (what lies under comes first): one item each, worn on the
+     * player's own bones – {@link Look#worn}. An older Hammer Client simply does not know them.
+     */
+    public static final List<String> WORN_SLOTS = List.of(PANTS, SHOES, SHIRT, FACE, BACK, AURA);
 
-    /** What a player wears: a cape (null = none), wings, a halo, a hat, a pet and a trail (ids, null = none). */
-    public record Look(String cape, String wings, String halo, String hat, String pet, String trail) {
+    /**
+     * What a player wears: a cape (null = none), wings, a halo, a hat, a pet and a trail (ids, null = none), and the
+     * wardrobe – slot ({@link #WORN_SLOTS}) → id, only the slots that hold something.
+     */
+    public record Look(String cape, String wings, String halo, String hat, String pet, String trail, Map<String, String> worn) {
         public static final Look NONE = new Look(null, null, null, null, null, null);
 
-        /** No wings, halo, hat, pet or trail (a cape may still be there). */
+        public Look {
+            worn = worn == null || worn.isEmpty() ? Map.of() : Map.copyOf(worn);
+        }
+
+        /** A look without the wardrobe. */
+        public Look(String cape, String wings, String halo, String hat, String pet, String trail) {
+            this(cape, wings, halo, hat, pet, trail, Map.of());
+        }
+
+        /** No wings, halo, hat, pet, trail or wardrobe (a cape may still be there). */
         public boolean bare() {
-            return wings == null && halo == null && hat == null && pet == null && trail == null;
+            return wings == null && halo == null && hat == null && pet == null && trail == null && worn.isEmpty();
+        }
+
+        /** The item of a wardrobe slot ({@link #WORN_SLOTS}), or null. */
+        public String worn(String slot) {
+            return worn.get(slot);
         }
     }
 
@@ -53,13 +82,24 @@ public final class Cosmetics {
 
     /** Where a part hangs: on the player's head or body, or in a pet's own frame (a pet goes its own way). */
     /** Where a part hangs: the head, the body, a pet's root – or an arm (the props some emotes hold, {@link EmoteEffects#prop}). */
-    public enum Bone { HEAD, BODY, PET, RIGHT_ARM, LEFT_ARM }
+    public enum Bone { HEAD, BODY, PET, RIGHT_ARM, LEFT_ARM, RIGHT_LEG, LEFT_LEG, ROOT }
+
+    /** Which arms a part is for ({@link Part#arms}): any, only the wide ones (4 pixels, „Steve”) or only the slim ones (3 pixels, „Alex”). */
+    public static final int ARMS_ANY = 0;
+    public static final int ARMS_WIDE = 1;
+    public static final int ARMS_SLIM = 2;
+    /** Where armour hides a part ({@link Part#hide}, bits): a helmet, a chestplate or an elytra, leggings, boots. */
+    public static final int HIDE_HEAD = 1;
+    public static final int HIDE_CHEST = 2;
+    public static final int HIDE_LEGS = 4;
+    public static final int HIDE_FEET = 8;
 
     /** The ways a part is drawn – see {@link Part#draw}. */
     public static final int SOLID = 0;
     public static final int LIT = 1;
     public static final int SOFT = 2;
-    public static final int DRAWS = 3;
+    public static final int CLEAR = 3;
+    public static final int DRAWS = 4;
 
     public enum Anim {
         NONE,
@@ -69,6 +109,9 @@ public final class Cosmetics {
         BOB, GLOW, ORBIT, FLICKER,
         // hats: a pom-pom that swings behind the head's moves, a gem that glints, an ear that twitches, a light that beats
         DANGLE, GLINT, TWITCH, PULSE,
+        // the wardrobe: turning round forever (a magic circle, a planet), floating up and down by itself (a lantern),
+        // a see-through shell that breathes (a shield), a rotor
+        SPIN, FLOAT, SHIMMER, ROTOR,
         // a pet's parts
         BODY, HEAD, TAIL, LEG_FL, LEG_FR, LEG_BL, LEG_BR, BEAT_LEFT, BEAT_RIGHT, BUZZ_LEFT, BUZZ_RIGHT, BLINK, EAR, WISP
     }
@@ -90,12 +133,32 @@ public final class Cosmetics {
         public final float rate;
         /** Drawn at full brightness and see-through, whatever its item is (a gem's glint, embers on a wing). */
         public final boolean glow;
+        /** See-through but lit like its player (a slime's jelly, the glass of a helmet) – {@link #CLEAR}. */
+        public final boolean clear;
+        /** {@link #ARMS_ANY}, or the arms it is made for: a sleeve has one shape for wide arms and one for slim ones. */
+        public final int arms;
+        /**
+         * Not drawn while armour is worn there ({@link #HIDE_CHEST} …, 0 = always drawn): what stands out of the
+         * clothes – a hood, a collar, the toe of a shoe – would poke through the armour over it.
+         */
+        public final int hide;
 
         Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads) {
             this(bone, px, py, pz, anim, parent, quads, 0, 1, false);
         }
 
         Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads, float phase, float rate, boolean glow) {
+            this(bone, px, py, pz, anim, parent, quads, phase, rate, glow, false, ARMS_ANY);
+        }
+
+        Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads, float phase, float rate, boolean glow, boolean clear, int arms) {
+            this(bone, px, py, pz, anim, parent, quads, phase, rate, glow, clear, arms, 0);
+        }
+
+        Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads, float phase, float rate, boolean glow, boolean clear, int arms, int hide) {
+            this.clear = clear;
+            this.arms = arms;
+            this.hide = hide;
             this.bone = bone;
             this.px = px;
             this.py = py;
@@ -119,7 +182,13 @@ public final class Cosmetics {
          * what is already there (the breath under a halo, a gem's glint, a lamp), which fades to nothing.
          */
         public int draw() {
+            if (clear) return CLEAR;
             return !glow ? SOLID : anim == Anim.GLOW || anim == Anim.GLINT || anim == Anim.PULSE ? SOFT : LIT;
+        }
+
+        /** Is this part for a model with such arms (slim: 3 pixels wide)? */
+        public boolean fits(boolean slim) {
+            return arms == ARMS_ANY || (arms == ARMS_SLIM) == slim;
         }
     }
 
@@ -136,6 +205,8 @@ public final class Cosmetics {
         public final float hover;
         /** How wings move (never null: plain wings when the file says nothing). */
         public final WingStyle wing;
+        /** How a walking pet goes: "trot" (four legs), "waddle" (a penguin), "hop" (a slime), "crawl" (a turtle). */
+        public final String gait;
 
         /** The highest and the lowest point (blocks on its bone, y grows downwards) – of what always shows. */
         public final float top;
@@ -146,6 +217,11 @@ public final class Cosmetics {
         }
 
         Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover, WingStyle wing) {
+            this(id, slot, glow, parts, walks, hover, wing, "trot");
+        }
+
+        Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover, WingStyle wing, String gait) {
+            this.gait = gait == null ? "trot" : gait;
             this.id = id;
             this.slot = slot;
             this.glow = glow;
@@ -157,7 +233,7 @@ public final class Cosmetics {
             float b = -Float.MAX_VALUE;
             for (Part p : parts) {
                 // sparks, glints and the glow come and go: they do not count for the height
-                if (p.anim == Anim.ORBIT || p.anim == Anim.GLINT || p.anim == Anim.GLOW || p.anim == Anim.FLICKER || p.anim == Anim.BLINK) continue;
+                if (p.anim == Anim.ORBIT || p.anim == Anim.GLINT || p.anim == Anim.GLOW || p.anim == Anim.FLICKER || p.anim == Anim.BLINK || p.anim == Anim.SHIMMER) continue;
                 for (int i = 1; i < p.quads.length; i += STRIDE) {
                     t = Math.min(t, p.py + p.quads[i]);
                     b = Math.max(b, p.py + p.quads[i]);
@@ -344,7 +420,26 @@ public final class Cosmetics {
 
     static Look own(Config c, boolean plus) {
         if (c == null) return Look.NONE;
-        return new Look(null, mine(c, WINGS, c.wings, plus), mine(c, HALO, c.halo, plus), mine(c, HAT, c.hat, plus), mine(c, PET, c.pet, plus), mine(c, TRAIL, c.trail, plus));
+        Map<String, String> worn = new LinkedHashMap<>();
+        for (String slot : WORN_SLOTS) {
+            String id = mine(c, slot, c.worn.get(slot), plus);
+            if (id != null) worn.put(slot, id);
+        }
+        return new Look(null, mine(c, WINGS, c.wings, plus), mine(c, HALO, c.halo, plus), mine(c, HAT, c.hat, plus), mine(c, PET, c.pet, plus), mine(c, TRAIL, c.trail, plus), worn);
+    }
+
+    /**
+     * The wardrobe of a look in JSON ({"shirt": "hoodie", "pants": …}): slot → id for every slot of
+     * {@link #WORN_SLOTS} that holds an item this client knows; the rest is left out.
+     */
+    public static Map<String, String> wornOf(JsonObject o) {
+        Map<String, String> worn = new LinkedHashMap<>();
+        if (o == null) return worn;
+        for (String slot : WORN_SLOTS) {
+            String id = valid(slot, text(o, slot));
+            if (id != null) worn.put(slot, id);
+        }
+        return worn;
     }
 
     /** A cosmetic of this slot the player may wear: covered by a running Hammer+, or owned. */
@@ -365,7 +460,7 @@ public final class Cosmetics {
 
     /**
      * What the shop's server says one player wears: {"cape":…, "capeDesign":…, "wings":…, "halo":true, "haloStyle":…,
-     * "hat":…, "pet":…, "trail":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign"; an
+     * "hat":…, "pet":…, "trail":…, "shirt":…, "pants":…, "shoes":…, "back":…, "face":…, "aura":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign"; an
      * item cape (Przedmioty na kod) is "cape": "item/&lt;key&gt;" – its picture comes from the shop ({@link ItemCapes}).
      */
     public static Look parseLook(JsonElement e) {
@@ -378,7 +473,7 @@ public final class Cosmetics {
         } else if (cape != null && (cape.startsWith(CapeDesign.PREFIX) || !Capes.known(cape))) {
             cape = null;
         }
-        return new Look(cape, valid(WINGS, text(o, "wings")), haloOf(o), valid(HAT, text(o, "hat")), valid(PET, text(o, "pet")), valid(TRAIL, text(o, "trail")));
+        return new Look(cape, valid(WINGS, text(o, "wings")), haloOf(o), valid(HAT, text(o, "hat")), valid(PET, text(o, "pet")), valid(TRAIL, text(o, "trail")), wornOf(o));
     }
 
     private static String text(JsonObject o, String key) {
@@ -503,9 +598,56 @@ public final class Cosmetics {
                 double u = ((t + p.phase) % 10) / 10;
                 out[7] = (float) (0.45 + 0.55 * Math.exp(-3.5 * u));
             }
+            default -> shared(p, t, out);
+        }
+        // what stands on the ground (an aura) stays on it: the game sets a sneaking player's whole model lower
+        if (p.bone == Bone.ROOT && p.parent < 0) out[1] -= m.sneak * SNEAK_DROP;
+    }
+
+    /** How far the game lowers the model of a sneaking player (blocks). */
+    static final float SNEAK_DROP = 2f / 16;
+
+    /**
+     * What a part does by itself, worn or on a pet: SPIN – round and round its own upright axis (a round in 11 s at
+     * rate 1; below 0 the other way); FLOAT – up and down by itself and tipping a little (rate: how far); SHIMMER – a
+     * see-through shell that breathes; ROTOR – a propeller. False: not one of these.
+     */
+    private static boolean shared(Part p, float t, float[] out) {
+        switch (p.anim) {
+            case SPIN -> out[4] = (float) (t * TAU / 220 * p.rate + p.phase);
+            case FLOAT -> {
+                out[1] = (float) (Math.sin(t * TAU / 71 + p.phase) * 1.3 / 16 * p.rate);
+                out[5] = (float) (Math.sin(t * TAU / 113 + p.phase * 1.7) * 0.07 * p.rate);
+                out[3] = (float) (Math.cos(t * TAU / 97 + p.phase) * 0.05 * p.rate);
+            }
+            case SHIMMER -> {
+                double breath = Math.sin(t * TAU / 52 + p.phase);
+                out[6] = (float) (1 + 0.025 * breath);
+                out[7] = (float) (0.62 + 0.3 * breath * p.rate);
+                out[4] = (float) (t * TAU / 400 * p.rate);
+            }
+            case ROTOR -> out[4] = (float) (t * 1.9 * p.rate + p.phase);
+            case FLICKER -> {
+                double n = Math.sin(t * 0.9 + p.phase) * 0.5 + Math.sin(t * 1.63 + p.phase * 1.7) * 0.3 + Math.sin(t * 2.71 + p.phase * 0.6) * 0.2;
+                out[6] = (float) (0.85 + 0.3 * n);
+                out[7] = (float) Math.max(0.35, Math.min(1, 0.8 + 0.35 * n));
+            }
+            case PULSE -> {
+                double u = ((t + p.phase) % 10) / 10;
+                out[7] = (float) (0.45 + 0.55 * Math.exp(-3.5 * u));
+            }
+            case GLINT -> {
+                double g = Math.sin(t * TAU / (64 * p.rate) + p.phase);
+                float k = g < 0.84 ? 0 : (float) ((g - 0.84) / 0.16);
+                out[6] = 0.3f + 0.9f * k;
+                out[7] = k;
+                out[5] = (float) (t * 0.12);
+            }
             default -> {
+                return false;
             }
         }
+        return true;
     }
 
     /** A halo floating: up and down a little under a pixel. */
@@ -567,6 +709,8 @@ public final class Cosmetics {
         out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = 0;
         out[6] = out[7] = 1;
         float t = v.ticks;
+        // a light, a little flame, a rotor: the same as on a player
+        if (shared(p, t, out)) return;
         // what every kind of pet does alike: blinking, an ear's flick, a wisp swaying; a part on a tail or a wing trails behind it
         Part on = p.parent >= 0 && p.parent < item.parts.size() ? item.parts.get(p.parent) : null;
         switch (p.anim) {
@@ -615,6 +759,10 @@ public final class Cosmetics {
         // looking round now and then while standing still: a slow turn left and right, a nod
         double lookYaw = (0.42 * Math.sin(t * TAU / 150) + 0.16 * Math.sin(t * TAU / 41)) * v.look;
         double lookPitch = 0.13 * Math.sin(t * TAU / 97) * v.look;
+        if (item.walks && !"trot".equals(item.gait)) {
+            gait(item, p, v, out, lookYaw, lookPitch);
+            return;
+        }
         if (item.walks) {
             float ground = 1 - v.air;
             switch (p.anim) {
@@ -671,6 +819,16 @@ public final class Cosmetics {
                         out[1] += (float) (Math.sin(t * TAU / 9) * 0.012);
                     }
                     default -> {
+                        if ("hover".equals(item.gait)) {
+                            // a little machine: it turns to look with its whole self and tips from side to side
+                            out[5] = (float) (Math.sin(t * TAU / 83) * 0.07 * (1 - a));
+                            out[4] = (float) lookYaw;
+                            out[3] = v.lean * 0.8f + (float) lookPitch * 0.6f;
+                        } else if ("flutter".equals(item.gait)) {
+                            // a bat: thrown up a little by every beat of its wings
+                            out[1] += (float) (-Math.sin(v.flap) * 0.022);
+                            out[5] = (float) (Math.sin(t * TAU / 29) * 0.05);
+                        }
                     }
                 }
             }
@@ -697,6 +855,96 @@ public final class Cosmetics {
                 out[5] = (float) Math.toRadians((14 + 22 * Math.sin(t * TAU / 2.6)) * -sign);
             }
             default -> {
+            }
+        }
+    }
+
+    /**
+     * The walkers that do not trot (an item's "gait"): a penguin waddles – rolling from foot to foot, its flippers out
+     * for balance, and paddles with them in water; a slime hops – up with every step, squashed as it lands, wobbling
+     * while it waits; a turtle crawls – slow legs under the shell, its head out to look around and drawn in when it
+     * settles down.
+     */
+    private static void gait(Item item, Part p, Pets.View v, float[] out, double lookYaw, double lookPitch) {
+        float t = v.ticks;
+        float a = v.amount;
+        float ground = 1 - v.air;
+        boolean front = p.anim == Anim.LEG_FL || p.anim == Anim.LEG_FR;
+        double off = p.anim == Anim.LEG_FL || p.anim == Anim.LEG_BR ? 0 : Math.PI;
+        switch (item.gait) {
+            case "waddle" -> {
+                switch (p.anim) {
+                    case BODY -> {
+                        out[5] = (float) (Math.sin(v.phase) * 0.17 * a * ground * (1 - v.swim) + Math.sin(t * TAU / 90) * 0.02 * (1 - a));
+                        out[1] = (float) (-Math.abs(Math.cos(v.phase)) * 0.012 * a * ground);
+                        // on its belly in the water, leaning back a little while it waits
+                        out[3] = v.lean + 1.1f * v.swim - 0.07f * v.sit;
+                    }
+                    case HEAD -> {
+                        out[5] = (float) (-Math.sin(v.phase) * 0.1 * a * ground);
+                        out[3] = (float) (lookPitch - 0.9 * v.swim + 0.07 * v.sit);
+                        out[4] = (float) lookYaw;
+                    }
+                    case TAIL -> out[4] = (float) (Math.sin(t * TAU / (26 - 14 * a)) * 0.3);
+                    case LEG_FL, LEG_FR, LEG_BL, LEG_BR -> out[3] = (float) (Math.sin(v.phase + off) * 0.6 * a * ground * (1 - v.swim) + (0.9 + Math.sin(t * 0.8 + off) * 0.4) * v.swim - 0.5 * v.air);
+                    case BEAT_LEFT, BEAT_RIGHT -> {
+                        float sign = p.anim == Anim.BEAT_LEFT ? 1 : -1;
+                        // held out a little for balance, flapping now and then; long strokes in the water
+                        double u = (t + (sign > 0 ? 0 : 7)) % 140;
+                        double flap = u < 16 ? Math.abs(Math.sin(u / 16 * Math.PI * 3)) * (1 - u / 16) : 0;
+                        double swim = (0.5 + 0.5 * Math.sin(t * 0.55)) * v.swim;
+                        out[5] = (float) (-(0.1 + 0.34 * a * Math.abs(Math.sin(v.phase)) + 0.7 * flap * (1 - a) + 1.2 * swim + 0.8 * v.air) * sign);
+                    }
+                    default -> {
+                    }
+                }
+            }
+            case "hop" -> {
+                switch (p.anim) {
+                    case BODY -> {
+                        double hop = Math.abs(Math.sin(v.phase * 0.5));
+                        out[1] = (float) (-hop * 0.2 * a * ground * (1 - v.swim));
+                        // squashed as it lands and takes off, a slow wobble while it waits
+                        out[6] = (float) (1 + (0.1 * (hop - 0.55)) * a + Math.sin(t * TAU / 33) * 0.025 * (1 - a) - 0.05 * v.sit);
+                        out[3] = v.lean * 0.6f;
+                        out[4] = (float) (lookYaw * 0.6);
+                    }
+                    case HEAD -> {
+                        // the core inside the jelly: it lags a little behind the hop
+                        double hop = Math.abs(Math.sin(v.phase * 0.5 - 0.5));
+                        out[1] = (float) (hop * 0.025 * a + Math.sin(t * TAU / 33 + 1) * 0.008);
+                    }
+                    default -> {
+                    }
+                }
+            }
+            default -> { // "crawl"
+                switch (p.anim) {
+                    case BODY -> {
+                        out[5] = (float) (Math.sin(v.phase) * 0.05 * a * ground);
+                        out[1] = (float) (0.035 * v.sit - Math.abs(Math.sin(v.phase)) * 0.006 * a);
+                        out[3] = v.lean * 0.5f;
+                    }
+                    case HEAD -> {
+                        // out and looking round; drawn back under the shell when it has settled down
+                        out[2] = 0.085f * v.sit;
+                        out[3] = (float) ((lookPitch - 0.18 * Math.sin(v.phase) * a) * (1 - v.sit) - 0.3 * v.swim);
+                        out[4] = (float) (lookYaw * (1 - v.sit));
+                    }
+                    case TAIL -> out[4] = (float) (Math.sin(t * TAU / (30 - 12 * a)) * 0.35 * (1 - v.sit));
+                    case LEG_FL, LEG_FR, LEG_BL, LEG_BR -> {
+                        double step = Math.sin(v.phase + off) * 0.55 * a * ground;
+                        double paddle = Math.sin(t * 0.5 + off) * 0.7;
+                        out[3] = (float) (step * (1 - v.swim) + paddle * v.swim);
+                        // the legs go out sideways a little with each step, and in under the shell while it rests
+                        out[5] = (float) ((p.anim == Anim.LEG_FL || p.anim == Anim.LEG_BL ? -1 : 1) * (0.12 * Math.abs(step) + 0.5 * v.swim));
+                        out[1] = -0.035f * v.sit;
+                        out[6] = 1 - 0.35f * v.sit;
+                        if (!front) out[2] = -0.02f * v.sit;
+                    }
+                    default -> {
+                    }
+                }
             }
         }
     }
@@ -804,17 +1052,17 @@ public final class Cosmetics {
                 // parts that hang at the same place and move together become one (the halo's ring is one draw, not
                 // twelve) – not a pet's, and not one that hangs on another part
                 if (last != null && part.bone != Bone.PET && part.parent < 0 && last.parent < 0 && last.bone == part.bone && last.anim == part.anim && last.px == part.px && last.py == part.py
-                        && last.pz == part.pz && last.phase == part.phase && last.rate == part.rate && last.glow == part.glow) {
+                        && last.pz == part.pz && last.phase == part.phase && last.rate == part.rate && last.glow == part.glow && last.clear == part.clear && last.arms == part.arms && last.hide == part.hide) {
                     float[] both = java.util.Arrays.copyOf(last.quads, last.quads.length + part.quads.length);
                     System.arraycopy(part.quads, 0, both, last.quads.length, part.quads.length);
-                    parts.set(parts.size() - 1, new Part(part.bone, part.px, part.py, part.pz, part.anim, -1, both, part.phase, part.rate, part.glow));
+                    parts.set(parts.size() - 1, new Part(part.bone, part.px, part.py, part.pz, part.anim, -1, both, part.phase, part.rate, part.glow, part.clear, part.arms, part.hide));
                 } else parts.add(part);
                 placed[n] = parts.size() - 1;
             }
             String id = o.get("id").getAsString();
             boolean walks = "walk".equals(text(o, "move"));
             float hover = o.has("hover") ? o.get("hover").getAsFloat() : 1.5f;
-            items.put(id, new Item(id, o.get("slot").getAsString(), glow, Collections.unmodifiableList(parts), walks, hover, wingStyle(o.get("wing"))));
+            items.put(id, new Item(id, o.get("slot").getAsString(), glow, Collections.unmodifiableList(parts), walks, hover, wingStyle(o.get("wing")), text(o, "gait")));
         }
         Map<String, Trail> trails = new LinkedHashMap<>();
         if (root.get("trails") instanceof JsonArray list) {
@@ -879,6 +1127,10 @@ public final class Cosmetics {
             case "beatR" -> Anim.BEAT_RIGHT;
             case "buzzL" -> Anim.BUZZ_LEFT;
             case "buzzR" -> Anim.BUZZ_RIGHT;
+            case "spin" -> Anim.SPIN;
+            case "float" -> Anim.FLOAT;
+            case "shimmer" -> Anim.SHIMMER;
+            case "rotor" -> Anim.ROTOR;
             default -> Anim.NONE;
         };
         List<float[]> quads = new ArrayList<>();
@@ -912,12 +1164,20 @@ public final class Cosmetics {
             case "pet" -> Bone.PET;
             case "rightArm" -> Bone.RIGHT_ARM;
             case "leftArm" -> Bone.LEFT_ARM;
+            case "rightLeg" -> Bone.RIGHT_LEG;
+            case "leftLeg" -> Bone.LEFT_LEG;
+            case "root" -> Bone.ROOT;
             default -> Bone.BODY;
         };
         int parent = o.has("parent") ? o.get("parent").getAsInt() : -1;
         parent = parent >= 0 && parent < place ? placed[parent] : -1;
         boolean glow = o.has("glow") ? o.get("glow").getAsBoolean() : itemGlow;
-        return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, parent, data, number(o, "phase", 0), number(o, "rate", 1), glow);
+        boolean clear = o.has("clear") && o.get("clear").getAsBoolean();
+        String armsFor = text(o, "arms");
+        int arms = "wide".equals(armsFor) ? ARMS_WIDE : "slim".equals(armsFor) ? ARMS_SLIM : ARMS_ANY;
+        String under = text(o, "hide");
+        int hide = "head".equals(under) ? HIDE_HEAD : "chest".equals(under) ? HIDE_CHEST : "legs".equals(under) ? HIDE_LEGS : "feet".equals(under) ? HIDE_FEET : 0;
+        return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, parent, data, number(o, "phase", 0), number(o, "rate", 1), glow, clear, arms, hide);
     }
 
     /** Rotates like Minecraft's model parts: x first, then y, then z (R = Rz·Ry·Rx). */

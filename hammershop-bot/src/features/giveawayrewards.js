@@ -32,7 +32,7 @@ const MAX_HAMMERS = 100_000; // = giveaways.MAX_HAMMERS = shop.MAX_PRIZE (a test
 const MAX_PLUS_DAYS = 3650; // = hammerplus.MAX_DAYS
 const MEDALS = ['🥇', '🥈', '🥉'];
 /** The picker's icon per kind – a kind the shop adds later gets the gift. */
-const ICONS = { cape: '🧣', wings: '🦋', halo: '😇', hat: '🎩', pet: '🐾', trail: '✨', emote: '💃', sky: '🌌', sword: '🗡️', pickaxe: '⛏️', bow: '🏹', item: '🎁' };
+const ICONS = { cape: '🧣', wings: '🦋', halo: '😇', hat: '🎩', pet: '🐾', trail: '✨', emote: '💃', sky: '🌌', sword: '🗡️', pickaxe: '⛏️', bow: '🏹', shirt: '👕', pants: '👖', shoes: '👟', face: '🕶️', back: '🎒', aura: '🔮', item: '🎁' };
 // the item skins are sold under the shop's one kind „itemSkin” – their groups here are named by the slot they dress
 const ITEM_SKIN_NAMES = { sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku' };
 const ITEM_ICONS = { cape: '🖼️', skin: '👕', cosmetic: '🎁', emote: '💃' };

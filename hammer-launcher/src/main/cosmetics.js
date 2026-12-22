@@ -21,18 +21,29 @@ const FILE = path.join(__dirname, '..', 'renderer', 'assets', 'cosmetics', 'cosm
  */
 const ITEM_FILE = path.join(__dirname, '..', 'renderer', 'assets', 'itemskins', 'itemskins.json');
 const ITEM_SKIN_SLOTS = ['sword', 'pickaxe', 'bow'];
-const SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS];
+/**
+ * The wardrobe (22 December, the owner: „dodaj nawet spodnie, koszulki… żeby naprawdę było co wybierać”): clothes drawn
+ * over the skin – a shirt or hoodie (body + arms), trousers (legs), shoes – a thing on the face, a thing on the back
+ * and an aura round the player. One per slot, in cosmetics.json like the hats; drawn by Hammer Client from 3.0.3.
+ */
+const { WARDROBE_SLOTS } = require('./plusset');
+const SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE_SLOTS, ...ITEM_SKIN_SLOTS];
 /** The settings key of each slot (settings.js). */
-const KEYS = { wings: 'cosmeticWings', halo: 'cosmeticHalo', hat: 'cosmeticHat', pet: 'cosmeticPet', trail: 'cosmeticTrail', sword: 'cosmeticSword', pickaxe: 'cosmeticPickaxe', bow: 'cosmeticBow' };
+const KEYS = {
+  wings: 'cosmeticWings', halo: 'cosmeticHalo', hat: 'cosmeticHat', pet: 'cosmeticPet', trail: 'cosmeticTrail', sword: 'cosmeticSword', pickaxe: 'cosmeticPickaxe', bow: 'cosmeticBow',
+  shirt: 'cosmeticShirt', pants: 'cosmeticPants', shoes: 'cosmeticShoes', face: 'cosmeticFace', back: 'cosmeticBack', aura: 'cosmeticAura',
+};
 
 /**
- * Where a flat picture goes on the skin preview: { x, y, w, h (skin pixels), under } – null when it is not usable. The
- * figure is x 0–16; a pet stands or floats beside it (left of it from the front, right of it from behind), so x reaches -12…26.
+ * Where a flat picture goes on the skin preview: { x, y, w, h (skin pixels), under, skin } – null when it is not usable. The
+ * figure is x 0–16; a pet stands or floats beside it (left of it from the front, right of it from behind), so x reaches -12…26;
+ * an aura goes round the whole figure (up to 30 wide, from over the head down to the feet). skin: clothes – drawn right on the skin, under the cape's edge,
+ * the hat and everything else worn.
  */
 function place(p) {
   const ok = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
-  if (!p || !ok(p.x, -12, 26) || !ok(p.y, -12, 34) || !ok(p.w, 0.5, 24) || !ok(p.h, 0.5, 34) || p.x + p.w > 30) return null;
-  return { x: p.x, y: p.y, w: p.w, h: p.h, under: p.under === true };
+  if (!p || !ok(p.x, -12, 26) || !ok(p.y, -12, 34) || !ok(p.w, 0.5, 30) || !ok(p.h, 0.5, 42) || p.x + p.w > 30 || p.y + p.h > 34) return null;
+  return { x: p.x, y: p.y, w: p.w, h: p.h, under: p.under === true, ...(p.skin === true && { skin: true }) };
 }
 
 /**
@@ -89,21 +100,21 @@ function loadItemSkins(file) {
   return out;
 }
 
-/** The ids of one slot ('wings' | 'hat' | 'pet' | 'trail' | 'sword' | 'pickaxe' | 'bow'), as a Set. */
+/** The ids of one slot ('wings' | 'hat' | 'pet' | 'trail' | 'shirt' | 'pants' | … | 'sword' | 'pickaxe' | 'bow'), as a Set. */
 const idsOf = (slot, list = loadCosmetics()) => new Set(list.filter((c) => c.slot === slot).map((c) => c.id));
 
 /**
- * What a player wears, cleaned: { wings, halo, hat, pet, trail, sword, pickaxe, bow } – ids, '' = none; unknown ids count as none. `halo: true` (what
+ * What a player wears, cleaned: { wings, halo, hat, pet, trail, shirt, pants, shoes, face, back, aura, sword, pickaxe, bow } – ids, '' = none; unknown ids count as none. `halo: true` (what
  * launchers before 1.0.3 kept – there was one halo then) is the golden one, 'halo'.
  */
 function cleanLook(look, list = loadCosmetics()) {
   const known = (slot, id) => typeof id === 'string' && list.some((c) => c.slot === slot && c.id === id);
   const pick = (slot) => (known(slot, look?.[slot]) ? look[slot] : '');
   const halo = look?.halo === true ? 'halo' : look?.halo;
-  return { wings: pick('wings'), halo: known('halo', halo) ? halo : '', hat: pick('hat'), pet: pick('pet'), trail: pick('trail'), sword: pick('sword'), pickaxe: pick('pickaxe'), bow: pick('bow') };
+  return { wings: pick('wings'), halo: known('halo', halo) ? halo : '', hat: pick('hat'), pet: pick('pet'), trail: pick('trail'), ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, pick(slot)])), sword: pick('sword'), pickaxe: pick('pickaxe'), bow: pick('bow') };
 }
 
 /** Is anything worn? */
-const wearsAny = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet || look.trail || ITEM_SKIN_SLOTS.some((s) => look[s])));
+const wearsAny = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet || look.trail || WARDROBE_SLOTS.some((s) => look[s]) || ITEM_SKIN_SLOTS.some((s) => look[s])));
 
-module.exports = { loadCosmetics, idsOf, cleanLook, wearsAny, SLOTS, ITEM_SKIN_SLOTS, KEYS, FILE, ITEM_FILE };
+module.exports = { loadCosmetics, idsOf, cleanLook, wearsAny, SLOTS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, KEYS, FILE, ITEM_FILE };

@@ -28,7 +28,10 @@ class PlusSetTest {
             + "\"emotes\":[\"wave\",\"dance\",\"clap\",\"cheer\"],\"skies\":[\"sky_space\",\"sky_blackhole\",\"sky_eclipse\",\"sky_retro\",\"sky_nebula\",\"sky_bloodmoon\",\"sky_golden\",\"sky_dawn\",\"sky_pastel\",\"sky_icy\",\"sky_storm\","
             + "\"sky_toxic\",\"sky_ocean\",\"sky_alien\",\"sky_rainbow\",\"sky_cherry\",\"sky_amethyst\",\"sky_neon\",\"sky_ringworld\",\"sky_moonrise\",\"sky_comet\",\"sky_violet\"],"
             + "\"sword\":[\"sword_hammer\",\"sword_fire\",\"sword_ice\",\"sword_neon\"],\"pickaxe\":[\"pickaxe_hammer\",\"pickaxe_fire\",\"pickaxe_ice\",\"pickaxe_neon\"],"
-            + "\"bow\":[\"bow_hammer\",\"bow_fire\",\"bow_ice\",\"bow_neon\"]}";
+            + "\"bow\":[\"bow_hammer\",\"bow_fire\",\"bow_ice\",\"bow_neon\"],"
+            + "\"shirt\":[\"hoodie\",\"suit\",\"leather\",\"tracksuit\"],\"pants\":[\"jeans\",\"joggers\",\"camo\",\"shorts\"],"
+            + "\"shoes\":[\"sneakers\",\"boots\",\"goldshoes\",\"neonkicks\"],\"face\":[\"glasses\",\"sunglasses\",\"ninjamask\",\"bandana\"],"
+            + "\"back\":[\"backpack\",\"katana\",\"jetpack\",\"backguitar\"],\"aura\":[\"magiccircle\",\"stars\",\"planets\",\"bubble\"]}";
 
     private static Path dir(String json) throws Exception {
         Path dir = Files.createTempDirectory("hammer-plusset");
@@ -175,7 +178,7 @@ class PlusSetTest {
             keys.add(kind + "/" + id);
             boolean known = switch (kind) {
                 case "cape" -> Capes.known(id) && !Capes.FREE.contains(id);
-                case "wings", "halo", "hat", "pet" -> Cosmetics.valid(kind, id) != null;
+                case "wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "face", "back", "aura" -> Cosmetics.valid(kind, id) != null;
                 case "trail" -> Cosmetics.trail(id) != null;
                 case "emote" -> Emotes.known(id) && !Emotes.free(id) && !Emotes.FREE_DUO.contains(id);
                 case "sky" -> Skies.index(id) >= Skies.FREE;
@@ -184,7 +187,7 @@ class PlusSetTest {
             };
             assertTrue(known, kind + "/" + id);
         }
-        assertEquals(40, keys.size(), keys.toString()); // skies are not in it – Hammer+ gives every one (SkyModule)
+        assertEquals(64, keys.size(), keys.toString()); // skies are not in it – Hammer+ gives every one (SkyModule)
         // and the launcher's copy of it is the same as the one written here
         Config c = launcher("{\"plusSet\":" + SET + "}");
         for (String k : keys) {

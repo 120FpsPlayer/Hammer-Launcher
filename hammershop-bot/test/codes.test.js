@@ -773,7 +773,7 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLYLUK', name: 'X', type: 'cosmetic', slot: 'bow', ref: 'sword_fire' } }), 400, /Wybierz dodatek/);
   for (const code of ['SKRZYDLA', 'TANIEC', 'ZLOTA', 'LUKOGNIA']) ok(await redeem('Dinnerbone', code));
   const mine = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Dinnerbone') }));
-  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [], sword: [], pickaxe: [], bow: ['bow_fire'] });
+  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [], sword: [], pickaxe: [], bow: ['bow_fire'], shirt: [], pants: [], shoes: [], face: [], back: [], aura: [] });
   assert.equal(mine.items.find((i) => i.code === 'LUKOGNIA')?.slot ?? mine.items.find((i) => i.ref === 'bow_fire').slot, 'bow');
 
   // Worn: the wings and the gold cape it holds; a hat it does not hold is refused.

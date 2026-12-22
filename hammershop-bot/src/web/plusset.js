@@ -36,6 +36,13 @@ const DEFAULT_KEYS = Object.freeze([
   'hat/crown', 'hat/tophat', 'hat/santa', 'hat/wizard',
   'pet/fox', 'pet/babydragon', 'pet/ghost', 'pet/bee',
   'trail/sparkle', 'trail/flame', 'trail/hearts', 'trail/snow',
+  // the wardrobe: the first four of each of its kinds
+  'shirt/hoodie', 'shirt/suit', 'shirt/leather', 'shirt/tracksuit',
+  'pants/jeans', 'pants/joggers', 'pants/camo', 'pants/shorts',
+  'shoes/sneakers', 'shoes/boots', 'shoes/goldshoes', 'shoes/neonkicks',
+  'face/glasses', 'face/sunglasses', 'face/ninjamask', 'face/bandana',
+  'back/backpack', 'back/katana', 'back/jetpack', 'back/backguitar',
+  'aura/magiccircle', 'aura/stars', 'aura/planets', 'aura/bubble',
   'emote/wave', 'emote/dance', 'emote/clap', 'emote/cheer',
   'sword/sword_hammer', 'sword/sword_fire', 'sword/sword_ice', 'sword/sword_neon',
   'pickaxe/pickaxe_hammer', 'pickaxe/pickaxe_fire', 'pickaxe/pickaxe_ice', 'pickaxe/pickaxe_neon',
@@ -49,7 +56,10 @@ const always = (key) => ALWAYS.includes(String(key).split('/')[0]);
 const PERCENT = 50;
 const MAX_PERCENT = 90;
 /** The lists of the launcher's and the mod's `unlocked` shape, by the catalogue's kind. */
-const SHAPE = Object.freeze({ cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow' });
+const SHAPE = Object.freeze({
+  cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow',
+  shirt: 'shirt', pants: 'pants', shoes: 'shoes', face: 'face', back: 'back', aura: 'aura',
+});
 
 const data = () => store.shop(false);
 const overrides = () => {
@@ -76,7 +86,7 @@ function percent() {
 
 /**
  * The set now in the `unlocked` shape of the launcher and Hammer Client: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow } – the keys given (the catalogue's) decide what can be in it.
+ * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, face, back, aura } – the keys given (the catalogue's) decide what can be in it.
  */
 function unlockedShape(keys) {
   const out = Object.fromEntries(Object.values(SHAPE).map((list) => [list, []]));

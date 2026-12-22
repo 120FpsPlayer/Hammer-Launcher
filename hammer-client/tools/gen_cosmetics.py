@@ -501,10 +501,10 @@ def halo_parts(kind):
     ring = {'bone': 'head', 'pivot': [0, HALO_Y, 0], 'scale': HALO_SEG, 'anim': 'bob', 'rate': HALO_SPIN[kind]}
     for i in range(n):
         tex = f'ring{i}' if kind == 'halorainbow' else 'ring'
-        if kind == 'halo':
+        if kind in ('halo', 'haloneon'):
             tex = {0: 'ringb', 6: 'ringb', 1: 'ringa', 11: 'ringa', 5: 'ringa', 7: 'ringa'}.get(i, 'ring')
         parts.append({**ring, 'rot': [0, i * 360 / n, 0], 'boxes': [box((-seg / 2, -1, HALO_R / HALO_SEG - 1), (round(seg), 2, 2), tex)]})
-    if kind == 'halovoid':
+    if kind in ('halovoid', 'halonature'):
         for i in range(6):
             parts.append({**ring, 'rot': [0, 15 + i * 60, 0], 'boxes': [box((-1, -4, HALO_R / HALO_SEG - 1), (2, 3, 2), 'spike')]})
     if kind == 'halofrost':
@@ -835,6 +835,26 @@ PROPS = {
 }
 
 
+# ───────────── the wardrobe (gen_wardrobe.py): clothes, the face, the back, auras, more pets, hats, wings, halos ─────────────
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen_wardrobe  # noqa: E402 – the same folder
+
+gen_wardrobe.install(sys.modules[__name__])
+HALOS.update(gen_wardrobe.HALOS)
+HALO_SPIN.update(gen_wardrobe.HALO_SPIN)
+HALO_SPARKS.update(gen_wardrobe.HALO_SPARKS)
+_new = gen_wardrobe.items()
+assert not set(_new) & (set(ITEMS) | set(PROPS)), 'an id is used twice'
+gen_wardrobe.NEW.update(_new)
+ITEMS.update(_new)
+for _iid, _style in gen_wardrobe.WING_STYLES.items():
+    ITEMS[_iid]['wing'] = _style
+# every kind together, in the order the launcher shows the kinds
+SLOT_ORDER = ('wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'face', 'back', 'aura')
+ITEMS = dict(sorted(ITEMS.items(), key=lambda kv: SLOT_ORDER.index(kv[1]['slot'])))
+
+
 def paint_prop(iid, px, areas, k):
     """Our own pixel art for the props: a cherry-red guitar with a pickguard, pickups and strings; red gloves."""
     if iid == 'guitar':
@@ -1106,6 +1126,8 @@ def wing_shape(kind, w, h):
     d = ImageDraw.Draw(im)
     X = lambda f: f * (w - 1)  # noqa: E731 – fractions of the picture
     Y = lambda f: f * (h - 1)  # noqa: E731
+    if kind in gen_wardrobe.WINGS:
+        return gen_wardrobe.wing_picture(kind, w, h)
     if kind == 'butterfly':
         return butterfly_wing(w, h)
     if kind == 'icewings':
@@ -1484,7 +1506,9 @@ def paint_item(iid, item):
     im = Image.new('RGBA', (tw, th), (0, 0, 0, 0))
     px = im.load()
     rnd = random.Random(iid)
-    if item['slot'] == 'wings':
+    if gen_wardrobe.paints(iid, item):
+        gen_wardrobe.paint(iid, item, px, areas, k)
+    elif item['slot'] == 'wings':
         # one picture of the whole wing, cut into its three pieces (the back face is the same picture mirrored)
         pieces = [areas[f'wing{i}'] for i in range(3)]
         h = pieces[0]['size'][1]
@@ -1652,7 +1676,7 @@ def project_pet(item, tex, areas, view):
 def halo_picture(iid='halo'):
     style = HALOS[iid]
     w, h = 11, 4
-    top = 2 if iid in ('halovoid', 'halofire') else 0  # room for the spikes or the flames above the ring
+    top = 2 if iid in ('halovoid', 'halofire', 'halonature') else 0  # room for the spikes or the flames above the ring
     low = 1 if iid == 'halofrost' else 0  # … and for the icicles under it
     out = Image.new('RGBA', (w * PX, (h + top + low) * PX), (0, 0, 0, 0))
     d = ImageDraw.Draw(out)
@@ -1681,7 +1705,7 @@ def halo_picture(iid='halo'):
         light, mid, dark = style[:3]
         d.ellipse(ring, outline=(*mid, 255), width=3)
         d.arc(ring, 190, 350, fill=(*light, 255), width=2)
-        if iid == 'halovoid':
+        if iid in ('halovoid', 'halonature'):
             for fx in (-0.8, -0.35, 0.35, 0.8):
                 x, y = on_ring(fx, False)
                 d.polygon([(x - 3, y), (x + 3, y), (x, y - top * PX - 1)], fill=(*mid, 255), outline=(*dark, 255))
@@ -1747,6 +1771,9 @@ TRAILS = {
 }
 
 
+TRAILS.update(gen_wardrobe.TRAILS)
+
+
 def trail_picture(tid):
     """The trail on the launcher's tile and at the figure's feet: its own particles strewn on the ground and rising a little."""
     import random
@@ -1786,6 +1813,16 @@ def trail_picture(tid):
             d.polygon([(x, y - s - 1), (x + 1, y - 1), (x + s + 1, y), (x + 1, y + 1), (x, y + s + 1), (x - 1, y + 1), (x - s - 1, y), (x - 1, y - 1)], fill=(255, 250, 220, 255))
         elif tid == 'flame':
             d.polygon([(x - s / 2, y + s / 2), (x + s / 2, y + s / 2), (x, y - s * 1.3)], fill=(*c, 255))
+        elif tid == 'notes' and s >= 3:  # a note: a head and a stem with a flag
+            d.ellipse((x - s / 2 - 1, y, x + s / 2 - 1, y + s - 1), fill=(*c, 255))
+            d.line((x + s / 2 - 1, y + 1, x + s / 2 - 1, y - s - 2), fill=(*c, 255), width=1)
+            d.line((x + s / 2 - 1, y - s - 2, x + s / 2 + 2, y - s), fill=(*c, 255), width=1)
+        elif tid == 'electric' and s >= 3:  # a little bolt
+            d.line([(x + 1, y - s - 1), (x - 1, y), (x + 1, y), (x - 1, y + s + 1)], fill=(255, 255, 255, 255), width=1)
+        elif tid == 'cherry':  # a petal
+            d.ellipse((x - s / 2, y - s / 3, x + s / 2, y + s / 3), fill=(*c, 255))
+        elif tid in ('magic', 'stardust') and s >= 3:  # a four-pointed star
+            d.polygon([(x, y - s - 1), (x + 1, y - 1), (x + s + 1, y), (x + 1, y + 1), (x, y + s + 1), (x - 1, y + 1), (x - s - 1, y), (x - 1, y - 1)], fill=(*lerp(c, (255, 255, 255), 0.5), 255))
         else:
             d.rectangle((x - s / 2, y - s / 2, x + s / 2, y + s / 2), fill=(*c, 255))
     out = Image.alpha_composite(glow.filter(ImageFilter.GaussianBlur(2)), out)
@@ -1826,13 +1863,17 @@ def main():
             if p.get('parent', -1) >= 0:
                 assert p['parent'] < len(parts), f'{iid}: a part hangs on an earlier part'
                 part['parent'] = p['parent']
-            for key in ('phase', 'rate', 'glow'):  # where in its animation's cycle, how fast / how far, glowing by itself
+            # where in its animation's cycle, how fast / how far, glowing by itself; see-through like glass; only on
+            # wide / slim arms; not drawn while armour is worn there
+            for key in ('phase', 'rate', 'glow', 'clear', 'arms', 'hide'):
                 if key in p:
                     part[key] = p[key]
             parts.append(part)
         entry = {'id': iid, 'slot': item['slot'], 'texture': [tw, th], 'density': item['density'], 'glow': item.get('glow', False), 'parts': parts}
         if 'wing' in item:
             entry['wing'] = item['wing']
+        if item.get('gait'):
+            entry['gait'] = item['gait']
         if item['slot'] == 'pet':
             entry['move'] = item['move']
             if item['move'] == 'fly':
@@ -1851,6 +1892,20 @@ def main():
                 pic, place = project_pet(item, tex, areas, view)
                 pic.save(os.path.join(ui_dir, f'{iid}-{view}.png'), optimize=True)
                 entry[view] = place
+        elif item['slot'] == 'aura':
+            pic, place = gen_wardrobe.aura_picture(iid, item, tex, areas)
+            for view in ('front', 'back'):
+                pic.save(os.path.join(ui_dir, f'{iid}-{view}.png'), optimize=True)
+                # the round on the ground lies behind the legs; a shield stands in front of the whole figure
+                entry[view] = {**place, **({} if iid == 'bubble' else {'under': True})}
+        elif item['slot'] in ('shirt', 'pants', 'shoes', 'face', 'back'):
+            for view in ('front', 'back'):
+                pic, place = gen_wardrobe.project_worn(item, tex, areas, view)
+                if pic is None:
+                    continue  # nothing of it shows from this side (glasses from behind)
+                pic.save(os.path.join(ui_dir, f'{iid}-{view}.png'), optimize=True)
+                # clothes lie on the skin (under a cape); what hangs on the back is behind the figure seen from the front
+                entry[view] = {**place, **({'skin': True} if item['slot'] in ('shirt', 'pants', 'shoes') else {}), **({'under': True} if item['slot'] == 'back' and view == 'front' else {})}
         elif item['slot'] == 'halo':
             pic, place = halo_picture(iid)
             pic.save(os.path.join(ui_dir, f'{iid}-front.png'), optimize=True)

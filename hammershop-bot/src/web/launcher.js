@@ -27,8 +27,9 @@
  *                         A Hammer Client older than 2.6.0 (User-Agent) gets the still look-alike in `looks` too for a
  *                         cape it cannot draw (a design, an item cape, a moving cape newer than it) – it would draw none
  *   PUT cape              Bearer, { cape: "<capeId>" | "design" | null, design?: "<code>", cosmetics?: { wings, halo, haloStyle, hat, pet, trail,
- *                         sword, pickaxe, bow } | null } → { cape, cosmetics? } – cosmetics (Hammer+): wings / hat / pet /
- *                         trail ids and the item skins (sword / pickaxe / bow – COSMETICS) or null, halo true /
+ *                         sword, pickaxe, bow, shirt, pants, shoes, face, back, aura } | null } → { cape, cosmetics? } –
+ *                         cosmetics (Hammer+): wings / hat / pet / trail ids, the item skins (sword / pickaxe / bow) and
+ *                         the wardrobe (shirt / pants / shoes / face / back / aura – COSMETICS) or null, halo true /
  *                         false and which one (haloStyle; left out = the golden one); a slot left out of it = none (a
  *                         launcher older than the pets sends no `pet`); cosmetics
  *                         left out (older launchers) = no change, null = none. Or, for the capes everybody may wear (FREE_CAPES),
@@ -246,16 +247,21 @@ const ALL_CAPES = [...CAPES, ...Object.keys(MOVING_CAPES), DESIGN_CAPE];
  * which one – haloStyle (a Hammer Client before 1.0.3's launcher knows only the golden one, `halo`, and shows that).
  */
 const COSMETICS = Object.freeze({
-  wings: ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings'],
-  hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'],
-  pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
-  trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow'],
-  haloStyle: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'],
+  // (one list for the whole website: codes.UNLOCKS – what a code may unlock is what may be worn)
+  wings: codes.UNLOCKS.wings,
+  hat: codes.UNLOCKS.hat,
+  pet: codes.UNLOCKS.pet,
+  trail: codes.UNLOCKS.trail,
+  haloStyle: codes.UNLOCKS.halo,
   // item skins: the look of the sword, pickaxe and bow in the hand (Hammer Client 3.0.1; older ones ignore them)
   ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
+  // the wardrobe: shirt, pants, shoes, face, back, aura (a Hammer Client that does not know a slot ignores it)
+  ...Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
 });
+/** The slots that came after the first ones: a launcher that does not send one wears nothing there. */
+const LATER_SLOTS = Object.freeze([...codes.ITEM_SKIN_SLOTS, ...codes.WARDROBE_SLOTS]);
 /** The slots worn by id: everything but the halo (true / false + haloStyle). */
-const LOOK_SLOTS = Object.freeze(['wings', 'hat', 'pet', 'trail', ...codes.ITEM_SKIN_SLOTS]);
+const LOOK_SLOTS = Object.freeze(['wings', 'hat', 'pet', 'trail', ...LATER_SLOTS]);
 const MOJANG_PROFILE = 'https://api.minecraftservices.com/minecraft/profile';
 const CLOUD_LIMIT = 256 * 1024;
 const CAPE_LIMIT = 4 * 1024;
@@ -329,12 +335,12 @@ function designBody(cape, design) {
 }
 
 /**
- * body.cosmetics → { wings, halo, haloStyle, hat, pet, trail, sword, pickaxe, bow } (null / false = none); undefined
- * when it was not sent (older launchers).
+ * body.cosmetics → { wings, halo, haloStyle, hat, pet, trail, sword, pickaxe, bow, shirt, pants, shoes, face, back,
+ * aura } (null / false = none); undefined when it was not sent (older launchers).
  */
 function cosmeticsBody(value) {
   if (value === undefined) return undefined;
-  if (value === null) return { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: null, ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((s) => [s, null])) };
+  if (value === null) return { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: null, ...Object.fromEntries(LATER_SLOTS.map((s) => [s, null])) };
   if (!isObject(value)) throw problem(400, 'Pole „cosmetics” musi być obiektem { wings, halo, hat, pet } – albo null, żeby zdjąć dodatki.');
   const slot = (name) => {
     const id = value[name] ?? null;
@@ -346,7 +352,7 @@ function cosmeticsBody(value) {
   if (typeof halo !== 'boolean') throw problem(400, 'Pole „halo” to true albo false.');
   // which halo: launchers before 1.0.3 send none – the golden one
   const style = slot('haloStyle');
-  return { wings: slot('wings'), halo, haloStyle: halo ? style ?? 'halo' : null, hat: slot('hat'), pet: slot('pet'), trail: slot('trail'), ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((s) => [s, slot(s)])) };
+  return { wings: slot('wings'), halo, haloStyle: halo ? style ?? 'halo' : null, hat: slot('hat'), pet: slot('pet'), trail: slot('trail'), ...Object.fromEntries(LATER_SLOTS.map((s) => [s, slot(s)])) };
 }
 const wearsCosmetics = (look) => Boolean(look && (look.halo || LOOK_SLOTS.some((slot) => look[slot])));
 

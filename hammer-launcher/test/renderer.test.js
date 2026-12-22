@@ -885,8 +885,8 @@ ui('Sklep without Hammer+: the set is marked „Hammer+”, every other thing sh
     await page.locator('.shop-tab[data-tab="cape"]').click();
     assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-badge.plus').getAttribute('title'), 'Masz to teraz w Hammer+');
     assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-badge.plus').count(), 0);
-    // 40 – the Sklep holds no skies any more (Hammer+ covers every sky in the client); the bot's set has the same 40 keys
-    assert.match(await page.locator('.shop-plus.on .shop-plus-txt small').textContent(), /40 rzeczy z tej listy masz w Hammer\+\. Resztę Sklepu kupujesz 50% taniej\./);
+    // 64 – the Sklep holds no skies any more (Hammer+ covers every sky in the client); the bot's set has the same 64 keys (40 + the first four of the six wardrobe kinds)
+    assert.match(await page.locator('.shop-plus.on .shop-plus-txt small').textContent(), /64 rzeczy z tej listy masz w Hammer\+\. Resztę Sklepu kupujesz 50% taniej\./);
   });
 });
 
@@ -1242,6 +1242,102 @@ ui('Znajomi → „Dołącz do gry” for a friend with an older launcher: no ve
     const [[id, server]] = await until(() => window.__launched.length && window.__launched);
     assert.equal(server, 'mc.kubagra.pl');
     assert.ok(id);
+  });
+});
+
+/* ── the wardrobe (22 December): clothes, a thing on the face and the back, an aura – Skórka → Dodatki and the Sklep's shelves ── */
+ui('Skórka → Dodatki: three groups – Ubrania, Dodatki, Efekty; clothes go on the figure, „Na sobie” counts them by group, the smallest window holds it all', async () => {
+  await withLauncher({ width: 1040, height: 660 }, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    await nav('Skórka');
+    await page.locator('.wr-tab[data-tab="extras"]').click();
+    // the clothes are open first: three places, the shirts under them (12 and „Bez koszulki”)
+    await until(() => document.querySelectorAll('.hcos-group').length === 3 && document.querySelector('.hcos-group.on')?.dataset.group === 'clothes');
+    const places = () => page.locator('.hcos-slot').evaluateAll((els) => els.map((el) => el.dataset.slot));
+    assert.deepEqual(await places(), ['shirt', 'pants', 'shoes']);
+    assert.equal(await page.locator('.hcos-grid .hcos').count(), 13);
+    // Hammer+'s set: the first four are open, the other eight carry their price
+    assert.deepEqual(await page.locator('.hcos-grid .hcos:not(.locked)').evaluateAll((els) => els.map((el) => el.dataset.cosmetic)), ['shirt:none', 'hoodie', 'suit', 'leather', 'tracksuit']);
+    assert.equal(await page.locator('.hcos-grid .hcos.locked .hm-amt').count(), 8);
+    await page.locator('.hcos[data-cosmetic="hoodie"]').click();
+    await until(() => document.querySelector('.hcos.on[data-cosmetic="hoodie"]'));
+    await page.locator('.hcos-slot[data-slot="pants"]').click();
+    await page.locator('.hcos[data-cosmetic="jeans"]').click();
+    await until(() => document.querySelector('.hcos.on[data-cosmetic="jeans"]'));
+    // „Na sobie”: the group's line counts and names them, the buttons of the two places are lit (and the cape's)
+    await until(() => document.querySelector('.worn-line[data-group="clothes"] .worn-cap-top i')?.textContent === '2 / 3');
+    assert.match(await page.locator('.worn-line[data-group="clothes"] small').innerText(), /Bluza Hammer · Jeansy/);
+    assert.deepEqual(await page.locator('.worn-line[data-group="clothes"] .worn-row.on').evaluateAll((els) => els.map((el) => [el.dataset.worn, el.title])), [['shirt', 'Koszulka · Bluza Hammer'], ['pants', 'Spodnie · Jeansy']]);
+    assert.equal(await page.locator('.hcos-group[data-group="clothes"] > i').innerText(), '2 / 3');
+    // the figure wears them: both previews got the room Dodatki need (taller than the plain 34 skin pixels)
+    await until(() => [...document.querySelectorAll('.skin-stage canvas')].every((c) => c.height / c.width > 34 / 18 + 0.2) && document.querySelectorAll('.skin-stage canvas').length === 2);
+    // a place of another group: its button in „Na sobie” opens that group on it
+    await page.locator('.worn-row[data-worn="aura"]').click();
+    await until(() => document.querySelector('.hcos-group.on')?.dataset.group === 'effects' && document.querySelector('.hcos-slot.on')?.dataset.slot === 'aura');
+    assert.deepEqual(await places(), ['halo', 'aura', 'trail']);
+    await page.locator('.hcos[data-cosmetic="stars"]').click();
+    await until(() => document.querySelector('.worn-line[data-group="effects"] .worn-cap-top i')?.textContent === '1 / 3');
+    // the middle group has the cape's button too (it opens the Peleryny tab), five places of its own
+    await page.locator('.hcos-group[data-group="extras"]').click();
+    assert.deepEqual(await places(), ['hat', 'face', 'back', 'wings', 'pet']);
+    assert.deepEqual(await page.locator('.worn-line[data-group="extras"] .worn-row').evaluateAll((els) => els.map((el) => el.dataset.worn)), ['cape', 'hat', 'face', 'back', 'wings', 'pet']);
+    // a thing outside the set opens the Sklep's window with its price – nothing is put on
+    await page.locator('.hcos-slot[data-slot="back"]').click();
+    await page.locator('.hcos.locked[data-cosmetic="quiver"]').click();
+    await page.locator('.modal .shop-buy').waitFor();
+    assert.match(await page.locator('.modal .shop-buy').innerText(), /Kołczan[\s\S]*Na plecy/);
+    await page.keyboard.press('Escape');
+    await page.locator('.modal').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.worn-row.on[data-worn="back"]').count(), 0);
+    // nothing sticks out of the smallest window
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.skin-page *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.className)), []);
+  });
+});
+
+ui('Sklep: the wardrobe stands on three shelves – Ubrania, Akcesoria, Aury; a thing of Hammer+\'s set is „Masz w Hammer+”, the rest is half price; English names', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await until(() => document.querySelector('.shop-tab[data-tab="clothes"]'));
+    const counts = await page.locator('.shop-tab').evaluateAll((els) => Object.fromEntries(els.map((el) => [el.dataset.tab, el.querySelector('i')?.textContent ?? ''])));
+    assert.deepEqual([counts.clothes, counts.gear, counts.aura, counts.hat, counts.pet, counts.wings, counts.halo, counts.trail], ['28', '12', '6', '20', '15', '9', '8', '10']);
+    await page.locator('.shop-tab[data-tab="clothes"]').click();
+    await until(() => document.querySelectorAll('.shop-item').length === 28);
+    // shirts, then trousers, then shoes – each says what it is and costs its kind's price
+    const tile = (key) => page.locator(`.shop-item[data-key="${key}"]`).innerText();
+    assert.match(await tile('shirt/hoodie'), /Bluza Hammer[\s\S]*Koszulka \/ bluza[\s\S]*500/);
+    assert.match(await tile('pants/hakama'), /Hakama[\s\S]*Spodnie[\s\S]*400[\s\S]*200/);
+    assert.match(await tile('shoes/wingedshoes'), /Skrzydlate sandały[\s\S]*Buty[\s\S]*250[\s\S]*125/);
+    // the window of one thing: on the player's skin from the front and from behind
+    await page.locator('.shop-item[data-key="shirt/puffer"]').click();
+    await page.locator('.modal .shop-buy').waitFor();
+    await until(() => document.querySelectorAll('.modal .shop-stage .skin-view').length === 2);
+    assert.match(await page.locator('.modal .shop-buy').innerText(), /Puchówka[\s\S]*Leży na tułowiu i rękach Twojej skórki/);
+    await page.keyboard.press('Escape');
+    await page.locator('.modal').waitFor({ state: 'detached' });
+    // with Hammer+: the set's four of each kind are not sold, the rest shows the lower price
+    await page.evaluate(() => window.__plus(true));
+    await until(() => /Masz w Hammer\+/.test(document.querySelector('.shop-item[data-key="shirt/hoodie"]')?.textContent ?? ''));
+    assert.equal(await page.locator('.shop-item', { hasText: 'Masz w Hammer+' }).count(), 12);
+    await page.locator('.shop-tab[data-tab="aura"]').click();
+    await until(() => document.querySelectorAll('.shop-item').length === 6);
+    assert.equal(await page.locator('.shop-item', { hasText: 'Masz w Hammer+' }).count(), 4);
+    assert.match(await tile('aura/firering'), /Krąg ognia[\s\S]*Aura[\s\S]*300/);
+    await page.locator('.shop-tab[data-tab="gear"]').click();
+    await until(() => document.querySelectorAll('.shop-item').length === 12);
+    assert.match(await tile('back/quiver'), /Kołczan[\s\S]*Na plecy/);
+  });
+  await withLauncher({ lang: 'en' }, async ({ page, nav, until }) => {
+    await nav('Shop');
+    await page.locator('.shop-tab[data-tab="clothes"]').click();
+    await until(() => document.querySelectorAll('.shop-item').length === 28);
+    assert.match(await page.locator('.shop-item[data-key="shirt/leather"]').innerText(), /Leather jacket[\s\S]*Shirt \/ hoodie/);
+    assert.match(await page.locator('.shop-tab[data-tab="gear"]').innerText(), /Accessories/);
+    await nav('Skin');
+    await page.locator('.wr-tab[data-tab="extras"]').click();
+    await until(() => document.querySelectorAll('.hcos-group').length === 3);
+    assert.deepEqual(await page.locator('.hcos-group b').allInnerTexts(), ['Clothes', 'Cosmetics', 'Effects']);
+    assert.deepEqual(await page.locator('.hcos-slot b').allInnerTexts(), ['Shirt', 'Trousers', 'Shoes']);
+    assert.equal(await page.locator('.hcos[data-cosmetic="spacesuit"] > b').innerText(), 'Space suit');
   });
 });
 

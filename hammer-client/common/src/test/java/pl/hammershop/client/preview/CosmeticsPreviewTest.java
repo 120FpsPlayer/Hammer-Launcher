@@ -25,10 +25,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * things that swing and every emote, so motion can be judged from pictures.
  */
 class CosmeticsPreviewTest {
-    private static final String[] HATS = {"crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat", "cap", "flowercrown"};
-    private static final String[] HALOS = {"halo", "halofrost", "halofire", "halorainbow", "halovoid"};
-    private static final String[] WINGS = {"angel", "dragon", "butterfly", "phoenix", "icewings"};
-    private static final String[] PETS = {"fox", "babydragon", "ghost", "bee", "minihammer"};
+    private static final String[] HATS = {"crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat", "cap", "flowercrown",
+        "strawhat", "astronaut", "bunnyears", "pirate", "chef", "cowboy", "beanie", "propeller", "mushroom"};
+    private static final String[] HALOS = {"halo", "halofrost", "halofire", "halorainbow", "halovoid", "haloneon", "halonature", "halostar"};
+    private static final String[] WINGS = {"angel", "dragon", "butterfly", "phoenix", "icewings", "batwings", "fairy", "mech", "galaxy"};
+    private static final String[] PETS = {"fox", "babydragon", "ghost", "bee", "minihammer", "cat", "dog", "panda", "penguin", "owl", "axolotl", "slime", "robot", "turtle", "bat"};
+    private static final String[] SHIRTS = {"hoodie", "suit", "leather", "tracksuit", "kimono", "spacesuit", "xmassweater", "tshirt", "jersey", "neonvest", "flannel", "puffer"};
+    private static final String[] PANTS = {"jeans", "joggers", "camo", "shorts", "suitpants", "trackpants", "rippedjeans", "spacepants", "hakama", "neonpants"};
+    private static final String[] SHOES = {"sneakers", "boots", "goldshoes", "neonkicks", "bunnyslippers", "wingedshoes"};
+    private static final String[] FACES = {"glasses", "sunglasses", "ninjamask", "bandana", "eyepatch", "cybervisor"};
+    private static final String[] BACKS = {"backpack", "katana", "jetpack", "backguitar", "quiver", "backshield"};
+    private static final String[] AURAS = {"magiccircle", "stars", "planets", "bubble", "lanterns", "firering"};
     private static final Map<String, BufferedImage> TEXTURES = new HashMap<>();
 
     // ───────────── the figure ─────────────
@@ -42,15 +49,20 @@ class CosmeticsPreviewTest {
         {-2, 0, -2, 4, 12, 4, 0, 16},
         {-2, 0, -2, 4, 12, 4, 16, 48}};
     private static final float[][] FIGURE = new float[6][];
+    /** The same figure with the slim arms (three pixels wide, half a pixel lower – the game's „Alex” model). */
+    private static final float[][] BOX_SLIM = {BOX[0], BOX[1], {-2, -2, -2, 3, 12, 4, 40, 16}, {-1, -2, -2, 3, 12, 4, 32, 48}, BOX[4], BOX[5]};
+    private static final float[][] FIGURE_SLIM = new float[6][];
     private static final BufferedImage SKIN = skin();
+    /** Which figure is drawn now: sleeves made for the other arms are left out, as the game does. */
+    private static boolean slim;
 
     static {
         try {
             Method box = Cosmetics.class.getDeclaredMethod("box", List.class, float[].class, float[].class, float[].class, float.class, boolean.class, float.class, float.class, float.class);
             box.setAccessible(true);
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 12; i++) {
                 List<float[]> quads = new ArrayList<>();
-                float[] b = BOX[i];
+                float[] b = (i < 6 ? BOX : BOX_SLIM)[i % 6];
                 box.invoke(null, quads, new float[] {b[0], b[1], b[2]}, new float[] {b[3], b[4], b[5]}, new float[] {b[6], b[7]}, 0f, false, 1f, 64f, 64f);
                 float[] data = new float[quads.size() * 32];
                 int at = 0;
@@ -61,7 +73,7 @@ class CosmeticsPreviewTest {
                         at += 8;
                     }
                 }
-                FIGURE[i] = data;
+                (i < 6 ? FIGURE : FIGURE_SLIM)[i % 6] = data;
             }
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
@@ -213,7 +225,7 @@ class CosmeticsPreviewTest {
     }
 
     private static void figure(Soft3D g, float[][] rig) {
-        for (int i = 0; i < 6; i++) g.quads(FIGURE[i], bone(rig[i]), 1, SKIN, false, 1);
+        for (int i = 0; i < 6; i++) g.quads((slim ? FIGURE_SLIM : FIGURE)[i], bone(rig[i]), 1, SKIN, false, 1);
     }
 
     private static int boneOf(Cosmetics.Bone bone) {
@@ -221,8 +233,35 @@ class CosmeticsPreviewTest {
             case HEAD -> 0;
             case RIGHT_ARM -> 2;
             case LEFT_ARM -> 3;
+            case RIGHT_LEG -> 4;
+            case LEFT_LEG -> 5;
+            case ROOT -> -1;
             default -> 1;
         };
+    }
+
+    /** The joints of a sneaking player, as the game's model sets them. */
+    private static float[][] sneaking() {
+        float[][] r = rig(null);
+        r[0][1] = 4.2f;
+        r[1][1] = 3.2f;
+        r[1][3] = 0.5f;
+        for (int arm = 2; arm <= 3; arm++) {
+            r[arm][1] = 5.2f;
+            r[arm][3] += 0.4f;
+        }
+        for (int leg = 4; leg <= 5; leg++) {
+            r[leg][1] = 12.2f;
+            r[leg][2] = 4;
+        }
+        return r;
+    }
+
+    /** The joints for the slim model: the arms hang half a pixel lower. */
+    private static float[][] slimRig(float[][] r) {
+        r[2][1] += 0.5f;
+        r[3][1] += 0.5f;
+        return r;
     }
 
     /** One cosmetic on the figure's bones; glow: only the glowing items (they go last), else only the solid ones. */
@@ -232,10 +271,12 @@ class CosmeticsPreviewTest {
         float[] alpha = new float[1];
         for (int i = 0; i < item.parts.size(); i++) {
             Cosmetics.Part p = item.parts.get(i);
-            if (p.glow != glow) continue;
+            // (what is see-through goes with the lights: over what is there)
+            if ((p.glow || p.clear) != glow || !p.fits(slim)) continue;
             double[] part = worn(item, i, m, lift, alpha);
             if (part == null) continue;
-            g.quads(p.quads, Soft3D.mul(bone(rig[boneOf(p.bone)]), part), 16, texture(item), glow, Math.min(1, alpha[0]));
+            int on = boneOf(p.bone);
+            g.quads(p.quads, on < 0 ? part : Soft3D.mul(bone(rig[on]), part), 16, texture(item), glow, Math.min(1, alpha[0]));
         }
     }
 
@@ -255,10 +296,23 @@ class CosmeticsPreviewTest {
 
     private static void pet(Soft3D g, String id, Pets.View v, double x, double y, double z) {
         Cosmetics.Item item = Cosmetics.item(id);
-        for (int i = 0; i < item.parts.size(); i++) {
-            double[] part = petPart(item, i, v);
-            if (part == null) continue;
-            g.quads(item.parts.get(i).quads, Soft3D.mul(Soft3D.move(x, y, z), part), 16, texture(item), item.glow, 1);
+        // the solid parts first, then what glows or is see-through (a robot's lamps, a slime's jelly)
+        for (boolean glow : new boolean[] {false, true}) {
+            for (int i = 0; i < item.parts.size(); i++) {
+                Cosmetics.Part p = item.parts.get(i);
+                if ((p.clear || (p.glow && !item.glow)) != glow) continue;
+                double[] part = petPart(item, i, v);
+                if (part == null) continue;
+                g.quads(p.quads, Soft3D.mul(Soft3D.move(x, y, z), part), 16, texture(item), item.glow || glow, 1);
+            }
+        }
+    }
+
+    /** The figure in clothes and whatever else of the wardrobe (ids, null entries skipped). */
+    private static void clothed(Soft3D g, float[][] rig, Moving m, String... ids) {
+        figure(g, rig);
+        for (boolean glow : new boolean[] {false, true}) {
+            for (String id : ids) if (id != null) wear(g, rig, id, m, 0, glow);
         }
     }
 
@@ -299,7 +353,7 @@ class CosmeticsPreviewTest {
     void hatsFromBehind() throws Exception {
         int cell = 250;
         int cols = 6;
-        Soft3D g = new Soft3D(cols * cell, 2 * cell);
+        Soft3D g = new Soft3D(cols * cell, (HATS.length + cols - 1) / cols * cell);
         for (int i = 0; i < HATS.length; i++) {
             g.cell(i % cols * cell, i / cols * cell, cell, cell, cell / 2.0, cell * 0.78, 9.2, Math.PI - 0.6, 0.3);
             dressed(g, rig(null), Moving.still(20 + i * 7), null, HATS[i], null, null);
@@ -445,5 +499,149 @@ class CosmeticsPreviewTest {
         save(g, "85-pets-idle", t -> {
             for (int row = 0; row < PETS.length; row++) t.drawString(PETS[row], 8, row * cell + 20);
         });
+    }
+
+    // ───────────── the wardrobe: clothes, the face, the back, auras ─────────────
+
+    @Test
+    void shirtsOnWideAndSlimArms() throws Exception {
+        int cw = 170;
+        int ch = 250;
+        String[] labels = {"przód", "tył", "smukłe ręce", "smukłe – tył", "skrada się", "z boku"};
+        Soft3D g = new Soft3D(labels.length * cw, SHIRTS.length * ch);
+        for (int row = 0; row < SHIRTS.length; row++) {
+            String pants = PANTS[row % PANTS.length];
+            String shoes = SHOES[row % SHOES.length];
+            for (int c = 0; c < labels.length; c++) {
+                slim = c == 2 || c == 3;
+                double yaw = c == 0 || c == 2 ? -0.35 : c == 1 || c == 3 ? Math.PI - 0.4 : c == 4 ? -0.9 : -1.45;
+                g.cell(c * cw, row * ch, cw, ch, cw / 2.0, ch * 0.43, 5.6, yaw, 0.18);
+                g.shadow(24, 8);
+                float[][] rig = c == 4 ? sneaking() : rig(null);
+                clothed(g, slim ? slimRig(rig) : rig, new Moving(30 + c * 7, 0, c == 4 ? 1 : 0, 0, 0), pants, shoes, SHIRTS[row]);
+            }
+        }
+        slim = false;
+        save(g, "86-wardrobe-shirts", t -> {
+            for (int row = 0; row < SHIRTS.length; row++) {
+                for (int c = 0; c < labels.length; c++) t.drawString(c == 0 ? SHIRTS[row] + " + " + PANTS[row % PANTS.length] + " + " + SHOES[row % SHOES.length] : labels[c], c * cw + 6, row * ch + 18);
+            }
+        });
+    }
+
+    @Test
+    void trousersAndShoes() throws Exception {
+        int cw = 170;
+        int ch = 250;
+        Soft3D g = new Soft3D(PANTS.length * cw, 3 * ch);
+        for (int i = 0; i < PANTS.length; i++) {
+            for (int row = 0; row < 3; row++) {
+                // from the front, from behind and a step of a walk from the side – without a shirt, so the waist shows
+                double yaw = row == 0 ? -0.35 : row == 1 ? Math.PI - 0.4 : -1.2;
+                g.cell(i * cw, row * ch, cw, ch, cw / 2.0, ch * 0.3, 7.0, yaw, 0.2);
+                g.shadow(24, 8);
+                float[][] rig = rig(null);
+                if (row == 2) {
+                    rig[4][3] = 0.6f;
+                    rig[5][3] = -0.6f;
+                }
+                clothed(g, rig, Moving.still(20 + i * 5), PANTS[i], SHOES[i % SHOES.length]);
+            }
+        }
+        save(g, "87-wardrobe-trousers-shoes", t -> {
+            for (int i = 0; i < PANTS.length; i++) t.drawString(PANTS[i] + " + " + SHOES[i % SHOES.length], i * cw + 6, 18);
+        });
+    }
+
+    @Test
+    void clothesFollowAnEmote() throws Exception {
+        int cw = 150;
+        int ch = 230;
+        String[] emotes = {"dance", "wave", "cheer"};
+        int cols = 10;
+        float[] pose = new float[Emotes.SIZE];
+        Soft3D g = new Soft3D(cols * cw, emotes.length * ch);
+        for (int row = 0; row < emotes.length; row++) {
+            float len = Emotes.length(emotes[row]) / 1000f;
+            for (int c = 0; c < cols; c++) {
+                float time = len * (c + 0.5f) / cols;
+                Emotes.pose(emotes[row], time, pose);
+                g.cell(c * cw, row * ch, cw, ch, cw / 2.0, ch * 0.45, 4.9, -0.42, 0.16);
+                g.shadow(24, 8);
+                clothed(g, rig(pose), Moving.still(time * 20), PANTS[row], SHOES[row], SHIRTS[row * 2], row == 1 ? "backpack" : null, row == 2 ? "sunglasses" : null);
+            }
+        }
+        save(g, "88-wardrobe-emotes", t -> {
+            for (int row = 0; row < emotes.length; row++) t.drawString(emotes[row] + " – " + SHIRTS[row * 2] + ", " + PANTS[row] + ", " + SHOES[row], 8, row * ch + 18);
+        });
+    }
+
+    @Test
+    void faceAndBack() throws Exception {
+        int cell = 230;
+        int cols = 6;
+        Soft3D g = new Soft3D(cols * cell, 4 * cell);
+        for (int i = 0; i < FACES.length; i++) {
+            g.cell(i * cell, 0, cell, cell, cell / 2.0, cell * 0.82, 10.5, -0.45, 0.12);
+            clothed(g, rig(null), Moving.still(20 + i * 11), FACES[i]);
+            g.cell(i * cell, cell, cell, cell, cell / 2.0, cell * 0.82, 10.5, -1.5, 0.1);
+            clothed(g, rig(null), Moving.still(31 + i * 11), FACES[i]);
+        }
+        for (int i = 0; i < BACKS.length; i++) {
+            g.cell(i * cell, 2 * cell, cell, cell, cell / 2.0, cell * 0.36, 6.6, Math.PI - 0.5, 0.2);
+            clothed(g, rig(null), Moving.still(20 + i * 11), BACKS[i]);
+            g.cell(i * cell, 3 * cell, cell, cell, cell / 2.0, cell * 0.36, 6.6, -0.5, 0.2);
+            clothed(g, rig(null), Moving.still(20 + i * 11), BACKS[i]);
+        }
+        save(g, "89-wardrobe-face-back", t -> {
+            for (int i = 0; i < FACES.length; i++) t.drawString(FACES[i], i * cell + 8, 20);
+            for (int i = 0; i < BACKS.length; i++) t.drawString(BACKS[i], i * cell + 8, 2 * cell + 20);
+        });
+    }
+
+    @Test
+    void auras() throws Exception {
+        int cw = 300;
+        int ch = 330;
+        int cols = 5;
+        Soft3D g = new Soft3D(cols * cw, AURAS.length * ch);
+        for (int row = 0; row < AURAS.length; row++) {
+            for (int c = 0; c < cols; c++) {
+                // four moments a second and a half apart, then the same while sneaking (it stays on the ground)
+                g.cell(c * cw, row * ch, cw, ch, cw / 2.0, ch * 0.5, 5.0, -0.5, 0.32);
+                g.shadow(24, 8);
+                clothed(g, c == 4 ? sneaking() : rig(null), new Moving(10 + c * 31, 0, c == 4 ? 1 : 0, 0, 0), AURAS[row]);
+            }
+        }
+        save(g, "90-wardrobe-auras", t -> {
+            for (int row = 0; row < AURAS.length; row++) t.drawString(AURAS[row], 8, row * ch + 20);
+        });
+    }
+
+    @Test
+    void theWholeWardrobeIsInTheFile() {
+        // every id the sheets above draw is there, in its slot – and nothing is in a slot the game would not draw
+        Map<String, String[]> slots = Map.of("shirt", SHIRTS, "pants", PANTS, "shoes", SHOES, "face", FACES, "back", BACKS, "aura", AURAS, "hat", HATS, "halo", HALOS, "wings", WINGS, "pet", PETS);
+        for (Map.Entry<String, String[]> e : slots.entrySet()) {
+            for (String id : e.getValue()) {
+                Cosmetics.Item item = Cosmetics.item(id);
+                assertTrue(item != null && item.slot.equals(e.getKey()), id + " is a " + e.getKey());
+                assertTrue(Cosmetics.valid(e.getKey(), id) != null, id + " may be worn as a " + e.getKey());
+            }
+        }
+        for (String slot : Cosmetics.WORN_SLOTS) assertTrue(slots.containsKey(slot), slot);
+        // a sleeve exists once for wide and once for slim arms; clothes never glow by themselves unless a part says so
+        for (String id : SHIRTS) {
+            Cosmetics.Item item = Cosmetics.item(id);
+            long wide = item.parts.stream().filter(p -> p.arms == Cosmetics.ARMS_WIDE).count();
+            long thin = item.parts.stream().filter(p -> p.arms == Cosmetics.ARMS_SLIM).count();
+            assertTrue(wide >= 2 && wide == thin, id + ": sleeves for both kinds of arms");
+            assertTrue(item.parts.stream().anyMatch(p -> p.fits(true) && p.bone == Cosmetics.Bone.RIGHT_ARM) && item.parts.stream().anyMatch(p -> p.fits(false) && p.bone == Cosmetics.Bone.LEFT_ARM), id);
+        }
+        for (String id : PANTS) {
+            Cosmetics.Item item = Cosmetics.item(id);
+            assertTrue(item.parts.stream().anyMatch(p -> p.bone == Cosmetics.Bone.RIGHT_LEG) && item.parts.stream().anyMatch(p -> p.bone == Cosmetics.Bone.LEFT_LEG), id + ": both legs");
+        }
+        for (String id : AURAS) assertTrue(Cosmetics.item(id).parts.stream().allMatch(p -> p.bone == Cosmetics.Bone.ROOT), id + " stands round the player, not on a bone");
     }
 }

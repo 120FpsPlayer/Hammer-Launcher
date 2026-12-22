@@ -18,6 +18,7 @@ const webStore = require('../src/web/store');
 const launcher = require('../src/web/launcher');
 const shop = require('../src/web/shop');
 const plusset = require('../src/web/plusset');
+const codes = require('../src/web/codes');
 const { createWebServer } = require('../src/web/server');
 
 const DAY = 86_400_000;
@@ -412,7 +413,14 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const ids = (slot) => mod.items.filter((i) => i.slot === slot).map((i) => i.id);
   // … and the item skins as Hammer Client's itemskins.json lists them (hammer-client/tools/gen_itemskins.py writes it)
   const skins = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/itemskins.json'), 'utf8'));
-  assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: mod.trails.map((t) => t.id), ...skins });
+  const wardrobe = Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, ids(slot)]));
+  assert.deepEqual(codes.WARDROBE_SLOTS, ['shirt', 'pants', 'shoes', 'face', 'back', 'aura']);
+  for (const slot of codes.WARDROBE_SLOTS) assert.ok(wardrobe[slot].length >= 6, `${slot}: something to choose from`);
+  assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: mod.trails.map((t) => t.id), ...skins, ...wardrobe });
+  // every one of them has a Polish name, and no id stands in two slots (the mod and the launcher's pictures go by id)
+  const everyId = [...Object.entries(launcher.COSMETICS)].flatMap(([slot, list]) => list.map((id) => [slot === 'haloStyle' ? 'halo' : slot, id]));
+  for (const [slot, id] of everyId) assert.ok(codes.NAMES[slot]?.[id], `${slot}/${id} has a name`);
+  assert.equal(new Set(everyId.filter(([slot]) => slot !== 'trail').map(([, id]) => id)).size, everyId.filter(([slot]) => slot !== 'trail').length);
   assert.deepEqual(Object.keys(launcher.MOVING_CAPES), mod.capes.map((c) => c.id));
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
 
@@ -589,6 +597,7 @@ test('Hammer+ gives only its set (the owner, 16 December): four still capes and 
     capes: ['gold', 'royal', 'frost', 'crimson'], wings: first4(launcher.COSMETICS.wings), halo: first4(launcher.COSMETICS.haloStyle), hat: first4(launcher.COSMETICS.hat),
     pet: first4(launcher.COSMETICS.pet), trail: first4(launcher.COSMETICS.trail), emotes: ['wave', 'dance', 'clap', 'cheer'], skies: Object.keys(shop.SKIES),
     sword: first4(launcher.COSMETICS.sword), pickaxe: first4(launcher.COSMETICS.pickaxe), bow: first4(launcher.COSMETICS.bow),
+    ...Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, first4(launcher.COSMETICS[slot])])),
   });
   // In the set: Hammer+ alone is enough, and others see it.
   const all = { wings: 'phoenix', halo: true, haloStyle: 'halorainbow', hat: 'wizard', pet: 'bee', trail: 'snow', sword: 'sword_neon', pickaxe: 'pickaxe_hammer', bow: 'bow_ice' };
@@ -603,7 +612,10 @@ test('Hammer+ gives only its set (the owner, 16 December): four still capes and 
   assert.equal((await put({ cape: 'ember' })).status, 200);
   assert.equal((await put({ cape: 'design', design: 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold' })).status, 200);
 
-  // Bought in the Sklep – with Hammer+ for half the price: worn next to the set.
+  // Bought in the Sklep – with Hammer+ for half the price: worn next to the set. („Okazja dnia” is another thing every
+  // day – off here, so the prices below do not depend on the day the test runs.)
+  t.after(() => shop.setSettings({ deal: shop.DEAL }));
+  shop.setSettings({ deal: 0 });
   shop.grant({ mc, name: 'Zestaw' }, 1000);
   assert.equal(shop.buy({ mc, name: 'Zestaw' }, 'pet/minihammer', { plus: true }).price, 400);
   assert.equal((await put({ cape: 'gold', cosmetics: { wings: 'angel', pet: 'minihammer' } })).status, 200);
@@ -637,6 +649,58 @@ test('Hammer+ gives only its set (the owner, 16 December): four still capes and 
   } finally {
     launcher.setProfileFetch(null);
   }
+});
+
+test('the wardrobe (22 December): clothes, shoes, things on the face and the back and an aura are worn by slot like wings – the set with Hammer+, the rest bought, others see them', async (t) => {
+  reset();
+  const mc = account();
+  const code = plus.issue({ mc, days: 30 });
+  const put = (body) => call('PUT', '/api/launcher/cape', { code, body });
+  const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
+  // the whole outfit of the Hammer+ set, next to the older slots
+  const outfit = { shirt: 'hoodie', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack', aura: 'stars' };
+  const saved = await put({ cape: 'gold', cosmetics: { wings: 'angel', pet: 'fox', ...outfit } });
+  assert.equal(saved.status, 200);
+  assert.deepEqual([saved.body.cosmetics.shirt, saved.body.cosmetics.pants, saved.body.cosmetics.aura], ['hoodie', 'jeans', 'stars']);
+  assert.deepEqual(await lookup(mc), { capes: { [mc]: 'gold' }, looks: { [mc]: { cape: 'gold', wings: 'angel', pet: 'fox', ...outfit } } });
+  // a launcher that knows nothing of the wardrobe sends no such slot: the clothes come off, nothing breaks
+  assert.equal((await put({ cape: 'gold', cosmetics: { wings: 'angel' } })).status, 200);
+  assert.deepEqual((await lookup(mc)).looks[mc], { cape: 'gold', wings: 'angel' });
+  // a thing in the wrong slot or an unknown one is no look
+  for (const cosmetics of [{ shirt: 'jeans' }, { pants: 'hoodie' }, { shoes: 'crown' }, { face: 'fox' }, { back: 'angel' }, { aura: 'halo' }, { shirt: 'nope' }, { shirt: ['hoodie'] }, { aura: true }]) {
+    isError(await put({ cape: 'gold', cosmetics }), 400, /Nieznany dodatek/);
+  }
+  // outside the set: refused with its name, until it is bought – with Hammer+ for half the price of its kind
+  for (const [cosmetics, name] of [[{ shirt: 'puffer' }, 'Puchówka'], [{ pants: 'hakama' }, 'Hakama'], [{ shoes: 'wingedshoes' }, 'Skrzydlate sandały'], [{ face: 'cybervisor' }, 'Cyber wizjer'], [{ back: 'quiver' }, 'Kołczan'], [{ aura: 'firering' }, 'Krąg ognia']]) {
+    isError(await put({ cape: 'gold', cosmetics }), 403, new RegExp(`„${name}” nie wchodzi w Hammer\\+ – kupisz to w Sklepie Hammer Launchera za młotki`));
+  }
+  t.after(() => shop.setSettings({ deal: shop.DEAL }));
+  shop.setSettings({ deal: 0 }); // „Okazja dnia” is another thing every day
+  shop.grant({ mc, name: 'Szafa' }, 2000);
+  assert.deepEqual(['shirt/puffer', 'pants/hakama', 'shoes/wingedshoes', 'face/cybervisor', 'back/quiver', 'aura/firering'].map((key) => shop.buy({ mc, name: 'Szafa' }, key, { plus: true }).price), [250, 200, 125, 125, 200, 300]);
+  const bought = { shirt: 'puffer', pants: 'hakama', shoes: 'wingedshoes', face: 'cybervisor', back: 'quiver', aura: 'firering' };
+  assert.equal((await put({ cape: null, cosmetics: bought })).status, 200);
+  // what was bought stays worn and seen once Hammer+ has ended; the launcher gets it as `unlocked` for the game's file
+  const clock = Date.now;
+  try {
+    Date.now = () => clock() + 31 * DAY;
+    assert.deepEqual(await lookup(mc), { capes: {}, looks: { [mc]: bought } });
+  } finally {
+    Date.now = clock;
+  }
+  launcher.setProfileFetch(async () => new Response(JSON.stringify({ id: mc, name: 'Szafa' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  try {
+    const items = (await call('GET', '/api/launcher/items', { headers: { 'x-minecraft-token': `token-${mc}` } })).body;
+    assert.deepEqual([items.unlocked.shirt, items.unlocked.pants, items.unlocked.shoes, items.unlocked.face, items.unlocked.back, items.unlocked.aura], [['puffer'], ['hakama'], ['wingedshoes'], ['cybervisor'], ['quiver'], ['firering']]);
+    assert.deepEqual([items.plusSet.shirt, items.plusSet.pants, items.plusSet.aura], [['hoodie', 'suit', 'leather', 'tracksuit'], ['jeans', 'joggers', 'camo', 'shorts'], ['magiccircle', 'stars', 'planets', 'bubble']]);
+  } finally {
+    launcher.setProfileFetch(null);
+  }
+  // the kinds of the wardrobe stand in the Sklep with a price of their own, every thing of them on sale
+  const kinds = Object.fromEntries(Object.entries(shop.KINDS).map(([id, k]) => [id, k.price]));
+  assert.deepEqual([kinds.shirt, kinds.pants, kinds.shoes, kinds.face, kinds.back, kinds.aura], [500, 400, 250, 250, 400, 600]);
+  for (const slot of codes.WARDROBE_SLOTS) assert.equal(shop.FOR_SALE.filter((e) => e.kind === slot).length, codes.UNLOCKS[slot].length, slot);
+  assert.ok(!shop.FOR_SALE.some((e) => e.kind === 'sky'), 'skies stay unsold');
 });
 
 test('cloud data and capes survive a restart (data/web.json)', async () => {

@@ -728,7 +728,7 @@
   /** The Skórka page on one of its tabs (views/skin.js HS.skinUi). */
   const wardrobe = (to) => (HS.skinUi?.open ? HS.skinUi.open(to) : HS.go('skin'));
   /** The wardrobe's tab of a thing a gift code gave (as the Skórka page's own „Mam kod” picks it). */
-  const giftTab = (t) => (t?.kind === 'cape' ? 'capes' : t?.kind === 'emote' ? 'emotes' : ui().ITEM_KINDS?.includes(t?.kind) ? 'items' : ['wings', 'halo', 'hat', 'pet', 'trail'].includes(t?.kind) ? 'extras' : 'codes');
+  const giftTab = (t) => (t?.kind === 'cape' ? 'capes' : t?.kind === 'emote' ? 'emotes' : ui().ITEM_KINDS?.includes(t?.kind) ? 'items' : ['wings', 'halo', 'hat', 'pet', 'trail', ...(ui().WORN_KINDS ?? [])].includes(t?.kind) ? 'extras' : 'codes');
   function codeCard(st, draw) {
     const input = h('input.input.sm-mycode-input', { maxLength: 400, placeholder: 'HP1.… albo HG-…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Kod na Hammer+ albo na młotki' });
     const said = h('p.shop-code-error', { hidden: true, role: 'alert' });

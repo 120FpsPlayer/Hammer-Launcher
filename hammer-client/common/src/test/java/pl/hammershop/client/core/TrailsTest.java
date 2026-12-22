@@ -32,9 +32,9 @@ class TrailsTest {
         for (JsonElement e : JsonParser.parseString(Files.readString(ui)).getAsJsonArray()) {
             if ("trail".equals(e.getAsJsonObject().get("slot").getAsString())) launcher.add(e.getAsJsonObject().get("id").getAsString());
         }
-        assertEquals(List.of("sparkle", "flame", "hearts", "snow", "rainbow"), Cosmetics.trails().stream().map(Cosmetics.Trail::id).toList());
+        assertEquals(List.of("sparkle", "flame", "hearts", "snow", "rainbow", "notes", "electric", "magic", "cherry", "stardust"), Cosmetics.trails().stream().map(Cosmetics.Trail::id).toList());
         assertEquals(launcher, Cosmetics.trails().stream().map(Cosmetics.Trail::id).toList());
-        Set<String> known = Set.of("end_rod", "flame", "small_flame", "heart", "snowflake", "dust");
+        Set<String> known = Set.of("end_rod", "flame", "small_flame", "heart", "snowflake", "dust", "note", "electric_spark", "enchant", "firework", "cherry");
         for (Cosmetics.Trail t : Cosmetics.trails()) {
             assertTrue(!t.particles().isEmpty(), t.id());
             for (Cosmetics.TrailParticle p : t.particles()) {
@@ -122,6 +122,6 @@ class TrailsTest {
             }
             list.add(t.id());
         }
-        assertEquals(5, list.size());
+        assertEquals(10, list.size());
     }
 }

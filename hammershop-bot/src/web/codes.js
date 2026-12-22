@@ -87,11 +87,19 @@ const KEY = /^([0-9a-f]{10})([0-9a-f]{6})$/;
 /** What a code may unlock – the same lists as the launcher API (src/web/launcher.js) and the mod. */
 const UNLOCKS = Object.freeze({
   cape: ['gold', 'royal', 'frost', 'crimson', 'flame', 'sparks', 'waves', 'aurora', 'galaxy'],
-  wings: ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings'],
-  halo: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'],
-  hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'],
-  pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'],
-  trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow'],
+  wings: ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy'],
+  halo: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid', 'haloneon', 'halonature', 'halostar'],
+  hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown', 'strawhat', 'astronaut', 'bunnyears', 'pirate', 'chef', 'cowboy', 'beanie', 'propeller', 'mushroom'],
+  pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer', 'cat', 'dog', 'panda', 'penguin', 'owl', 'axolotl', 'slime', 'robot', 'turtle', 'bat'],
+  trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow', 'notes', 'electric', 'magic', 'cherry', 'stardust'],
+  // the wardrobe („Ubrania”, „Dodatki”, „Efekty” – hammer-client/tools/gen_wardrobe.py): clothes over the skin, things on
+  // the face and the back, an aura round the player. Older Hammer Clients ignore these slots.
+  shirt: ['hoodie', 'suit', 'leather', 'tracksuit', 'kimono', 'spacesuit', 'xmassweater', 'tshirt', 'jersey', 'neonvest', 'flannel', 'puffer'],
+  pants: ['jeans', 'joggers', 'camo', 'shorts', 'suitpants', 'trackpants', 'rippedjeans', 'spacepants', 'hakama', 'neonpants'],
+  shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks', 'bunnyslippers', 'wingedshoes'],
+  face: ['glasses', 'sunglasses', 'ninjamask', 'bandana', 'eyepatch', 'cybervisor'],
+  back: ['backpack', 'katana', 'jetpack', 'backguitar', 'quiver', 'backshield'],
+  aura: ['magiccircle', 'stars', 'planets', 'bubble', 'lanterns', 'firering'],
   // item skins („Skórki przedmiotów” – Hammer Client 3.0.1, hammer-client/tools/itemskins.json): the look of a sword, pickaxe or bow
   sword: ['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon', 'sword_emerald', 'sword_cosmic'],
   pickaxe: ['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon', 'pickaxe_emerald', 'pickaxe_cosmic'],
@@ -99,18 +107,42 @@ const UNLOCKS = Object.freeze({
 });
 /** The slots of the item skins (a part of UNLOCKS): worn like cosmetics, drawn on the item in the hand. */
 const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow']);
+/** The slots of the wardrobe (a part of UNLOCKS): worn by id like wings or a hat – one thing per slot. */
+const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'face', 'back', 'aura']);
 /** The Hammer+ emotes played by two (Emotki w duecie) – only who invites must own one; the free „Piątka” is not here. */
 const DUO_EMOTES = Object.freeze(['hug', 'duodance']);
 const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', ...DUO_EMOTES]);
-const SLOT_NAMES = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga', sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku' };
+const SLOT_NAMES = {
+  cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga',
+  shirt: 'Koszulka / bluza', pants: 'Spodnie', shoes: 'Buty', face: 'Na twarz', back: 'Na plecy', aura: 'Aura',
+  sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku',
+};
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
 const NAMES = Object.freeze({
   cape: { gold: 'Złota', royal: 'Królewska', frost: 'Mróz', crimson: 'Karmazyn', flame: 'Płomień', sparks: 'Iskry', waves: 'Fale', aurora: 'Zorza', galaxy: 'Galaktyka' },
-  wings: { angel: 'Anielskie', dragon: 'Smocze', butterfly: 'Motyle', phoenix: 'Ogniste', icewings: 'Lodowe' },
-  halo: { halo: 'Złota', halofrost: 'Lodowa', halofire: 'Ognista', halorainbow: 'Tęczowa', halovoid: 'Mroczna' },
-  hat: { crown: 'Korona', tophat: 'Cylinder', santa: 'Czapka Mikołaja', wizard: 'Kapelusz czarodzieja', viking: 'Hełm wikinga', headphones: 'Słuchawki', catears: 'Kocie uszy', devilhorns: 'Diabelskie rogi', partyhat: 'Imprezowa czapka', cap: 'Czapka z daszkiem', flowercrown: 'Wianek' },
-  pet: { fox: 'Lisek', babydragon: 'Smoczek', ghost: 'Duszek', bee: 'Pszczółka', minihammer: 'Młotek' },
-  trail: { sparkle: 'Iskierki', flame: 'Ogień', hearts: 'Serduszka', snow: 'Śnieżynki', rainbow: 'Tęcza' },
+  wings: { angel: 'Anielskie', dragon: 'Smocze', butterfly: 'Motyle', phoenix: 'Ogniste', icewings: 'Lodowe', batwings: 'Nietoperza', fairy: 'Wróżki', mech: 'Mechaniczne', galaxy: 'Galaktyczne' },
+  halo: { halo: 'Złota', halofrost: 'Lodowa', halofire: 'Ognista', halorainbow: 'Tęczowa', halovoid: 'Mroczna', haloneon: 'Neonowa', halonature: 'Leśna', halostar: 'Gwiezdna' },
+  hat: {
+    crown: 'Korona', tophat: 'Cylinder', santa: 'Czapka Mikołaja', wizard: 'Kapelusz czarodzieja', viking: 'Hełm wikinga', headphones: 'Słuchawki', catears: 'Kocie uszy', devilhorns: 'Diabelskie rogi', partyhat: 'Imprezowa czapka', cap: 'Czapka z daszkiem', flowercrown: 'Wianek',
+    strawhat: 'Kapelusz słomkowy', astronaut: 'Hełm astronauty', bunnyears: 'Uszy królika', pirate: 'Kapelusz pirata', chef: 'Czapka kucharza', cowboy: 'Kapelusz kowboja', beanie: 'Czapka z pomponem', propeller: 'Czapka ze śmigłem', mushroom: 'Kapelusz muchomora',
+  },
+  pet: {
+    fox: 'Lisek', babydragon: 'Smoczek', ghost: 'Duszek', bee: 'Pszczółka', minihammer: 'Młotek',
+    cat: 'Kotek', dog: 'Piesek', panda: 'Panda', penguin: 'Pingwin', owl: 'Sowa', axolotl: 'Aksolotl', slime: 'Glutek', robot: 'Robocik', turtle: 'Żółwik', bat: 'Nietoperz',
+  },
+  trail: { sparkle: 'Iskierki', flame: 'Ogień', hearts: 'Serduszka', snow: 'Śnieżynki', rainbow: 'Tęcza', notes: 'Nutki', electric: 'Błyskawice', magic: 'Magia', cherry: 'Płatki wiśni', stardust: 'Gwiezdny pył' },
+  shirt: {
+    hoodie: 'Bluza Hammer', suit: 'Garnitur', leather: 'Skórzana kurtka', tracksuit: 'Bluza dresowa', kimono: 'Kimono', spacesuit: 'Skafander',
+    xmassweater: 'Sweter świąteczny', tshirt: 'T-shirt z sercem', jersey: 'Koszulka piłkarska', neonvest: 'Neonowa bluza', flannel: 'Koszula w kratę', puffer: 'Puchówka',
+  },
+  pants: {
+    jeans: 'Jeansy', joggers: 'Dresy', camo: 'Bojówki moro', shorts: 'Szorty', suitpants: 'Spodnie od garnituru', trackpants: 'Spodnie dresowe',
+    rippedjeans: 'Dziurawe jeansy', spacepants: 'Spodnie skafandra', hakama: 'Hakama', neonpants: 'Neonowe spodnie',
+  },
+  shoes: { sneakers: 'Trampki', boots: 'Glany', goldshoes: 'Złote buty', neonkicks: 'Neonowe buty', bunnyslippers: 'Kapcie króliczki', wingedshoes: 'Skrzydlate sandały' },
+  face: { glasses: 'Okulary', sunglasses: 'Okulary przeciwsłoneczne', ninjamask: 'Maska ninja', bandana: 'Bandana', eyepatch: 'Opaska pirata', cybervisor: 'Cyber wizjer' },
+  back: { backpack: 'Plecak', katana: 'Miecz na plecach', jetpack: 'Plecak odrzutowy', backguitar: 'Gitara na plecach', quiver: 'Kołczan', backshield: 'Tarcza na plecach' },
+  aura: { magiccircle: 'Magiczny krąg', stars: 'Gwiezdny wir', planets: 'Układ planetarny', bubble: 'Tarcza energii', lanterns: 'Lampiony', firering: 'Krąg ognia' },
   sword: { sword_hammer: 'Hammer', sword_fire: 'Ognisty', sword_ice: 'Lodowy', sword_neon: 'Neonowy', sword_emerald: 'Szmaragdowy', sword_cosmic: 'Kosmiczny' },
   pickaxe: { pickaxe_hammer: 'Hammer', pickaxe_fire: 'Ognisty', pickaxe_ice: 'Lodowy', pickaxe_neon: 'Neonowy', pickaxe_emerald: 'Szmaragdowy', pickaxe_cosmic: 'Kosmiczny' },
   bow: { bow_hammer: 'Hammer', bow_fire: 'Ognisty', bow_ice: 'Lodowy', bow_neon: 'Neonowy', bow_emerald: 'Szmaragdowy', bow_cosmic: 'Kosmiczny' },
@@ -819,11 +851,12 @@ function publicItem(item, owner = null) {
 
 /**
  * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow } (trail and the item skins: bought in „Sklep” or on a code; skies: on a code or
- * bought before 18 December – Hammer+ gives every sky; a launcher before 2.0.1 does not read them).
+ * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, face, back, aura } (trail and the item skins: bought in
+ * „Sklep” or on a code; skies: on a code or bought before 18 December – Hammer+ gives every sky; a launcher before
+ * 2.0.1 does not read them; the wardrobe slots: a launcher or a Hammer Client that does not know them leaves them be).
  */
 function unlocked(mc, now = Date.now()) {
-  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [] };
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [], ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, []])) };
   for (const { item } of ownedBy(mc, now)) {
     if (item.type === 'cape' && capeId(item)) out.capes.push(capeId(item));
     if (item.type === 'cosmetic') (item.ref.slot === 'cape' ? out.capes : out[item.ref.slot])?.push(item.ref.id);
@@ -853,7 +886,7 @@ function itemRow(item, now = Date.now()) {
 }
 
 module.exports = {
-  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
+  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,

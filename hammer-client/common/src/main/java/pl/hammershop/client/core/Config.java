@@ -96,6 +96,8 @@ public final class Config {
     public transient String pet = "";
     /** The trail picked in the launcher ("" = none): worn with Hammer+, or when it is the player's own ("unlocked.trail") – see Cosmetics.own. */
     public transient String trail = "";
+    /** The wardrobe picked in the launcher, slot ({@link Cosmetics#WORN_SLOTS}: shirt, pants, shoes, back, face, aura) → id – see Cosmetics.own. */
+    public transient Map<String, String> worn = Map.of();
     /** Item skins picked in the launcher, slot → id ("sword" → "sword_fire"): worn with Hammer+ or when owned – see ItemSkins.own. */
     public transient Map<String, String> itemSkins = Map.of();
     /** The launcher copies screenshots and sends them to the gallery for the game (its "share": true, 1.0.4 on) – see ScreenshotShare. */
@@ -254,6 +256,7 @@ public final class Config {
             halo = "";
             pet = "";
             trail = "";
+            worn = Map.of();
             itemSkins = Map.of();
             unlocked = owned;
             plusSet = covered;
@@ -286,6 +289,12 @@ public final class Config {
             halo = style == null ? "" : style;
             pet = id(look.get("pet"));
             trail = id(look.get("trail"));
+            Map<String, String> wardrobe = new LinkedHashMap<>();
+            for (String slot : Cosmetics.WORN_SLOTS) {
+                String picked = id(look.get(slot));
+                if (!picked.isEmpty()) wardrobe.put(slot, picked);
+            }
+            worn = Collections.unmodifiableMap(wardrobe);
             itemSkins = ItemSkins.parse(look);
         }
     }
@@ -363,10 +372,14 @@ public final class Config {
     public static final String UNLOCKED_SKIES = "skies";
     public static final List<String> UNLOCK_SLOTS = withItemSkins(List.of(UNLOCKED_CAPES, Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, Cosmetics.TRAIL, UNLOCKED_EMOTES, UNLOCKED_SKIES));
 
-    /** … and the slots of the item skins ("sword", "pickaxe", "bow" – see {@link ItemSkins}): ids as in itemskins.json. */
+    /**
+     * … and the slots of the item skins ("sword", "pickaxe", "bow" – see {@link ItemSkins}): ids as in itemskins.json;
+     * and the wardrobe's ({@link Cosmetics#WORN_SLOTS}: "shirt", "pants", "shoes", "back", "face", "aura").
+     */
     private static List<String> withItemSkins(List<String> slots) {
         List<String> out = new java.util.ArrayList<>(slots);
         out.addAll(ItemSkins.SLOTS);
+        out.addAll(Cosmetics.WORN_SLOTS);
         return List.copyOf(out);
     }
     /** At most this many ids per slot are read – the rest of a list that long is left out. */

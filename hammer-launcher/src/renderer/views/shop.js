@@ -28,10 +28,20 @@
     sword: ['Skórka miecza', 'Przedmioty', 'hammer'],
     pickaxe: ['Skórka kilofa', 'Przedmioty', 'hammer'],
     bow: ['Skórka łuku', 'Przedmioty', 'hammer'],
+    // The wardrobe (Hammer Client 3.0.3): six kinds of the website's catalogue on three shelves here –
+    // „Ubrania” (shirt, pants, shoes), „Akcesoria” (face, back) and „Aury”
+    clothes: ['Ubranie', 'Ubrania', 'shirt'],
+    shirt: ['Koszulka / bluza', 'Ubrania', 'shirt'],
+    pants: ['Spodnie', 'Ubrania', 'walk'],
+    shoes: ['Buty', 'Ubrania', 'run'],
+    gear: ['Akcesorium', 'Akcesoria', 'bag'],
+    face: ['Na twarz', 'Akcesoria', 'eye'],
+    back: ['Na plecy', 'Akcesoria', 'bag'],
+    aura: ['Aura', 'Aury', 'sun'],
   };
   // no shelf for skies: they are part of Hammer Client, not cosmetics – Hammer+ gives every one (the owner, 18 December);
   // `sky` above stays for a sky owned from before or given on a code
-  const ORDER = ['exclusive', 'cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'items', 'emote'];
+  const ORDER = ['exclusive', 'clothes', 'cape', 'wings', 'hat', 'gear', 'pet', 'halo', 'aura', 'trail', 'items', 'emote'];
   /** The emotes of Hammer Client's wheel: [name, icon]. */
   const EMOTES = {
     wave: ['Machanie', 'hand'], dance: ['Taniec', 'music'], clap: ['Oklaski', 'clap'], cheer: ['Radość', 'cheers'], bow: ['Ukłon', 'pray'], facepalm: ['Facepalm', 'meh'],
@@ -54,8 +64,13 @@
 
   /* ── Skórki przedmiotów (Hammer Client 2.9): the sword, the pickaxe and the bow in the hand ── */
   const ITEM_KINDS = ['sword', 'pickaxe', 'bow'];
-  /** The shelf of a kind: the three item skins share „Przedmioty”. */
-  const shelfOf = (kind) => (ITEM_KINDS.includes(kind) ? 'items' : kind);
+  /** The wardrobe's kinds (worn like a hat – one per place), and the shelf each stands on. */
+  const WORN_KINDS = ['shirt', 'pants', 'shoes', 'face', 'back', 'aura'];
+  const WORN_SHELF = { shirt: 'clothes', pants: 'clothes', shoes: 'clothes', face: 'gear', back: 'gear' };
+  /** The kinds whose picture shows the thing from behind – it is worn on the back. */
+  const BACK_PICS = ['wings', 'back'];
+  /** The shelf of a kind: the three item skins share „Przedmioty”, the clothes „Ubrania”, face and back „Akcesoria”. */
+  const shelfOf = (kind) => (ITEM_KINDS.includes(kind) ? 'items' : (WORN_SHELF[kind] ?? kind));
   /** Each skin's own light behind its picture („r,g,b”), by the last part of its id (sword_fire → fire). */
   const ITEM_TONES = { hammer: '255,190,92', fire: '255,118,46', ice: '125,196,255', neon: '255,92,214', emerald: '72,222,138', cosmic: '160,112,255' };
   /**
@@ -135,7 +150,7 @@
   /** The slot and id a thing is worn with: { slot, id } for a cape or a cosmetic – null for what is not worn here. */
   function wearOf(e) {
     if (e.kind === 'exclusive') return e.type === 'cosmetic' ? { slot: e.slot, id: e.ref } : null;
-    return ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_KINDS].includes(e.kind) ? { slot: e.kind, id: e.id } : null;
+    return ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WORN_KINDS, ...ITEM_KINDS].includes(e.kind) ? { slot: e.kind, id: e.id } : null;
   }
   /** The name as an element: the launcher's own name (translated in English) – the website's text stays as it is. */
   function nameEl(e, tag = 'b') {
@@ -164,13 +179,13 @@
       if (e.type === 'sky') return h('img.shop-sky', { src: `assets/skies/${String(e.sky).replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
       if (e.slot === 'cape') return HS.capeView(`assets/capes/${e.ref}.png`, size, { frames: capeInfo(e.ref)?.frames ?? 1, fps: capeInfo(e.ref)?.fps ?? 10 });
       if (ITEM_KINDS.includes(e.slot)) return itemSkinPic(cosInfo(e.slot, e.ref) ?? { id: e.ref });
-      return h(`div.shop-cos.${e.slot}`, h('img', { src: `assets/cosmetics/${e.ref}-${e.slot === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
+      return h(`div.shop-cos.${e.slot}`, h('img', { src: `assets/cosmetics/${e.ref}-${BACK_PICS.includes(e.slot) ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
     }
     if (e.kind === 'cape') return HS.capeView(`assets/capes/${e.id}.png`, size, { frames: capeInfo(e.id)?.frames ?? (e.moving ? 16 : 1), fps: capeInfo(e.id)?.fps ?? 10 });
     if (e.kind === 'emote') return h('div.shop-emote', icon(EMOTES[e.id]?.[1] ?? 'smile'), DUO_EMOTES.has(e.id) ? duoMark() : null);
     if (e.kind === 'sky') return h('img.shop-sky', { src: `assets/skies/${e.id.replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
     if (ITEM_KINDS.includes(e.kind)) return itemSkinPic(cosInfo(e.kind, e.id) ?? { id: e.id });
-    return h(`div.shop-cos.${e.kind}`, h('img', { src: `assets/cosmetics/${e.id}-${e.kind === 'wings' ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
+    return h(`div.shop-cos.${e.kind}`, h('img', { src: `assets/cosmetics/${e.id}-${BACK_PICS.includes(e.kind) ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
   }
 
   /* ── the wallet's state: the website's last answer, shared by every tab ── */
@@ -312,6 +327,12 @@
     if (kind === 'skin') return 'Skórka trafia na Twoje konto Microsoft i do „Twoich skórek” – widzą ją wszyscy gracze.';
     if (kind === 'pet') return 'Chodzi albo lata przy Tobie w grze. Widzisz go Ty i gracze, którzy też mają Hammer Client.';
     if (kind === 'trail') return 'Ciągnie się za Tobą, kiedy idziesz. Widzisz ją Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'shirt') return 'Leży na tułowiu i rękach Twojej skórki – pasuje do szerokich i wąskich rąk, zbroja zakłada się na wierzch. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'pants') return 'Leżą na nogach Twojej skórki i ruszają się razem z nimi. Widzisz je Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'shoes') return 'Siedzą na stopach Twojej skórki. Widzisz je Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'face') return 'Siedzi na twarzy Twojej skórki – pod hełmem tego nie widać. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'back') return 'Wisi na plecach Twojej skórki – z elytrą tego nie widać. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'aura') return 'Krąży wokół Ciebie w grze. Widzisz ją Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'sword') return 'Tak wygląda każdy miecz w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
     if (kind === 'pickaxe') return 'Tak wygląda każdy kilof w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
     if (kind === 'bow') return 'Tak wygląda łuk w Twojej ręce – także naciągnięty. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
@@ -691,8 +712,8 @@
       const out = st.catalogue.filter((e) => e.kind === 'exclusive' && !e.owned);
       const deal = st.deal && st.catalogue.find((e) => e.key === st.deal.key);
       if (deal && !hasIt(deal, st)) out.push(deal);
-      for (const kind of ['pet', 'wings', 'cape', 'items', 'hat', 'halo', 'trail', 'emote']) out.push(...st.catalogue.filter((e) => shelfOf(e.kind) === kind && !hasIt(e, st) && !out.includes(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
-      return out.slice(0, 18);
+      for (const kind of ['clothes', 'pet', 'wings', 'gear', 'aura', 'cape', 'items', 'hat', 'halo', 'trail', 'emote']) out.push(...st.catalogue.filter((e) => shelfOf(e.kind) === kind && !hasIt(e, st) && !out.includes(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
+      return out.slice(0, 24);
     }
 
     function draw() {
@@ -793,5 +814,5 @@
   }
 
   HS.views.shop = { title: 'Sklep', icon: 'store', render };
-  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf };
+  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, ITEM_KINDS, WORN_KINDS, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf };
 })();

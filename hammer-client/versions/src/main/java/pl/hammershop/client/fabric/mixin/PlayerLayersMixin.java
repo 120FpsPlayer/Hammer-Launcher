@@ -31,6 +31,6 @@ public abstract class PlayerLayersMixin {
     //#else
     private void hammer$cosmetics(net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher, boolean slim, CallbackInfo ci) {
     //#endif
-        FabricPlatform.addCosmeticsLayer(this);
+        FabricPlatform.addCosmeticsLayer(this, slim);
     }
 }

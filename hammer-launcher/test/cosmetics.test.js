@@ -71,11 +71,23 @@ function setup({ plus = false, copyImage = null } = {}) {
 }
 
 const look = (state) => ({ wings: state.wings, halo: state.halo, hat: state.hat, pet: state.pet });
-const PETS = ['fox', 'babydragon', 'ghost', 'bee', 'minihammer'];
-const WINGS = ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings'];
-const HALOS = ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid'];
-const HATS = ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown'];
-const TRAILS = ['sparkle', 'flame', 'hearts', 'snow', 'rainbow'];
+const PETS = ['fox', 'babydragon', 'ghost', 'bee', 'minihammer', 'cat', 'dog', 'panda', 'penguin', 'owl', 'axolotl', 'slime', 'robot', 'turtle', 'bat'];
+/** The pets that walk: they stand on the ground by the foot, the others fly by the shoulder. */
+const WALKERS = ['fox', 'cat', 'dog', 'panda', 'penguin', 'axolotl', 'slime', 'turtle'];
+const WINGS = ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy'];
+const HALOS = ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid', 'haloneon', 'halonature', 'halostar'];
+const HATS = ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown', 'strawhat', 'astronaut', 'bunnyears', 'pirate', 'chef', 'cowboy', 'beanie', 'propeller', 'mushroom'];
+const TRAILS = ['sparkle', 'flame', 'hearts', 'snow', 'rainbow', 'notes', 'electric', 'magic', 'cherry', 'stardust'];
+// the wardrobe (22 December): clothes over the skin, a thing on the face and on the back, an aura
+const WARDROBE = {
+  shirt: ['hoodie', 'suit', 'leather', 'tracksuit', 'kimono', 'spacesuit', 'xmassweater', 'tshirt', 'jersey', 'neonvest', 'flannel', 'puffer'],
+  pants: ['jeans', 'joggers', 'camo', 'shorts', 'suitpants', 'trackpants', 'rippedjeans', 'spacepants', 'hakama', 'neonpants'],
+  shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks', 'bunnyslippers', 'wingedshoes'],
+  face: ['glasses', 'sunglasses', 'ninjamask', 'bandana', 'eyepatch', 'cybervisor'],
+  back: ['backpack', 'katana', 'jetpack', 'backguitar', 'quiver', 'backshield'],
+  aura: ['magiccircle', 'stars', 'planets', 'bubble', 'lanterns', 'firering'],
+};
+const BARE = { shirt: '', pants: '', shoes: '', face: '', back: '', aura: '' };
 
 test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the pictures for the tiles and the skin preview are there', () => {
   const all = loadCosmetics();
@@ -87,10 +99,20 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
   // a moving one is a strip of its frames side by side (128 px each), a still one a single picture
   assert.deepEqual(all.slice(list.length).map((c) => [c.id, c.frames, c.frameMs]), skins.map((i) => [i.id, i.frames ?? 1, i.frameMs ?? 200]));
   for (const i of skins) assert.equal(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', `${i.id}.png`)).readUInt32BE(16), 128 * (i.frames ?? 1), `${i.id}.png width`);
-  assert.deepEqual(list.map((c) => [c.id, c.slot]), [...WINGS.map((id) => [id, 'wings']), ...HALOS.map((id) => [id, 'halo']), ...HATS.map((id) => [id, 'hat']), ...PETS.map((id) => [id, 'pet']), ...TRAILS.map((id) => [id, 'trail'])]);
-  assert.deepEqual(list.map((c) => c.name), ['Anielskie', 'Smocze', 'Motyle', 'Ogniste', 'Lodowe', 'Złota', 'Lodowa', 'Ognista', 'Tęczowa', 'Mroczna',
-    'Korona', 'Cylinder', 'Czapka Mikołaja', 'Kapelusz czarodzieja', 'Hełm wikinga', 'Słuchawki', 'Kocie uszy', 'Diabelskie rogi', 'Imprezowa czapka', 'Czapka z daszkiem', 'Wianek',
-    'Lisek', 'Smoczek', 'Duszek', 'Pszczółka', 'Młotek', 'Iskierki', 'Ogień', 'Serduszka', 'Śnieżynki', 'Tęcza']);
+  assert.deepEqual(list.map((c) => [c.id, c.slot]), [...WINGS.map((id) => [id, 'wings']), ...HALOS.map((id) => [id, 'halo']), ...HATS.map((id) => [id, 'hat']), ...PETS.map((id) => [id, 'pet']), ...Object.entries(WARDROBE).flatMap(([slot, ids]) => ids.map((id) => [id, slot])), ...TRAILS.map((id) => [id, 'trail'])]);
+  assert.deepEqual(list.map((c) => c.name), [
+    'Anielskie', 'Smocze', 'Motyle', 'Ogniste', 'Lodowe', 'Nietoperza', 'Wróżki', 'Mechaniczne', 'Galaktyczne', 'Złota',
+    'Lodowa', 'Ognista', 'Tęczowa', 'Mroczna', 'Neonowa', 'Leśna', 'Gwiezdna', 'Korona', 'Cylinder', 'Czapka Mikołaja',
+    'Kapelusz czarodzieja', 'Hełm wikinga', 'Słuchawki', 'Kocie uszy', 'Diabelskie rogi', 'Imprezowa czapka', 'Czapka z daszkiem', 'Wianek', 'Kapelusz słomkowy', 'Hełm astronauty',
+    'Uszy królika', 'Kapelusz pirata', 'Czapka kucharza', 'Kapelusz kowboja', 'Czapka z pomponem', 'Czapka ze śmigłem', 'Kapelusz muchomora', 'Lisek', 'Smoczek', 'Duszek',
+    'Pszczółka', 'Młotek', 'Kotek', 'Piesek', 'Panda', 'Pingwin', 'Sowa', 'Aksolotl', 'Glutek', 'Robocik',
+    'Żółwik', 'Nietoperz', 'Bluza Hammer', 'Garnitur', 'Skórzana kurtka', 'Bluza dresowa', 'Kimono', 'Skafander', 'Sweter świąteczny', 'T-shirt z sercem',
+    'Koszulka piłkarska', 'Neonowa bluza', 'Koszula w kratę', 'Puchówka', 'Jeansy', 'Dresy', 'Bojówki moro', 'Szorty', 'Spodnie od garnituru', 'Spodnie dresowe',
+    'Dziurawe jeansy', 'Spodnie skafandra', 'Hakama', 'Neonowe spodnie', 'Trampki', 'Glany', 'Złote buty', 'Neonowe buty', 'Kapcie króliczki', 'Skrzydlate sandały',
+    'Okulary', 'Okulary przeciwsłoneczne', 'Maska ninja', 'Bandana', 'Opaska pirata', 'Cyber wizjer', 'Plecak', 'Miecz na plecach', 'Plecak odrzutowy', 'Gitara na plecach',
+    'Kołczan', 'Tarcza na plecach', 'Magiczny krąg', 'Gwiezdny wir', 'Układ planetarny', 'Tarcza energii', 'Lampiony', 'Krąg ognia', 'Iskierki', 'Ogień',
+    'Serduszka', 'Śnieżynki', 'Tęcza', 'Nutki', 'Błyskawice', 'Magia', 'Płatki wiśni', 'Gwiezdny pył',
+  ]);
   assert.ok(list.every((c) => c.front && c.back), 'every placement is usable (pets beside the figure too)');
   const dir = path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics');
   const raw = JSON.parse(fs.readFileSync(path.join(dir, 'cosmetics.json'), 'utf8'));
@@ -103,28 +125,40 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
         // a pet goes beside the figure on its right: left of it from the front, right of it from behind – the preview
         // widens on that side (at most 14 skin pixels); the fox stands by the foot, the others fly by the shoulder
         assert.ok(view === 'front' ? place.x >= -15 && place.x + place.w <= 4 : place.x >= 12 && place.x + place.w <= 31, `${c.id} ${view} beside the figure`);
-        if (c.id === 'fox') assert.ok(place.y >= 14 && Math.abs(place.y + place.h - 32) < 0.01, `${c.id} ${view}: on the ground by the foot`);
+        if (WALKERS.includes(c.id)) assert.ok(place.y >= 14 && Math.abs(place.y + place.h - 32) < 0.01, `${c.id} ${view}: on the ground by the foot`);
         else assert.ok(place.y >= -9 && place.y + place.h <= 20, `${c.id} ${view}: by the shoulder`);
       } else if (c.slot === 'trail') {
         // a trail lies at the feet: behind the legs from the front, in front of them from behind
         assert.ok(place.x >= -1 && place.x + place.w <= 17 && place.y >= 20 && place.y + place.h <= 34, `${c.id} ${view} at the feet`);
         assert.equal(place.under === true, view === 'front', `${c.id} ${view}: behind the legs only from the front`);
+      } else if (c.slot === 'aura') {
+        // an aura goes round the whole figure: the preview widens on both sides for it (at most 14 skin pixels each)
+        assert.ok(place.x >= -8 && place.x + place.w <= 24 && place.y >= -11 && place.y + place.h <= 34, `${c.id} ${view} round the figure`);
+      } else if (c.slot === 'back') {
+        // a thing on the back may stand out past a shoulder (the neck of a guitar): from the front it is behind the figure
+        assert.ok(place.x >= -4 && place.x + place.w <= 20 && place.y >= -11, `${c.id} ${view} on the back`);
+        assert.equal(place.under === true, view === 'front', `${c.id} ${view}: behind the figure only from the front`);
       } else {
         // the skin preview has one skin pixel of room on each side and 8 above the head – up to 14 for a tall hat
         // (core.js lookRoom), with a halo floating over it
         assert.ok(place.x >= -1 && place.x + place.w <= 17 && place.y >= -11, `${c.id} ${view} fits the preview`);
+        // clothes lie right on the skin (under the cape and the rest), nothing else does
+        assert.equal(place.skin === true, ['shirt', 'pants', 'shoes'].includes(c.slot), `${c.id} ${view}: on the skin`);
       }
     }
   }
   assert.deepEqual([...idsOf('hat')], HATS);
   assert.deepEqual([...idsOf('pet')], PETS);
   assert.deepEqual([...idsOf('trail')], TRAILS);
-  assert.deepEqual(cleanLook({ wings: 'crown', halo: 'yes', hat: 'santa', pet: 'angel' }), { wings: '', halo: '', hat: 'santa', pet: '', trail: '', sword: '', pickaxe: '', bow: '' }, 'only ids of the right slot');
-  assert.deepEqual(cleanLook({ pet: 'ghost' }), { wings: '', halo: '', hat: '', pet: 'ghost', trail: '', sword: '', pickaxe: '', bow: '' });
-  assert.deepEqual(cleanLook({ trail: 'rainbow', pet: 'rainbow' }), { wings: '', halo: '', hat: '', pet: '', trail: 'rainbow', sword: '', pickaxe: '', bow: '' });
-  assert.deepEqual(cleanLook({ halo: true }), { wings: '', halo: 'halo', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '' }, 'true (launchers before 1.0.3) is the golden halo');
-  assert.deepEqual(cleanLook({ halo: 'halofire', hat: 'halofire' }), { wings: '', halo: 'halofire', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '' });
-  assert.deepEqual(cleanLook({ sword: 'sword_fire', pickaxe: 'bow_ice', bow: 'bow_ice' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: 'sword_fire', pickaxe: '', bow: 'bow_ice' }, 'item skins: only those of their slot');
+  assert.deepEqual(cleanLook({ wings: 'crown', halo: 'yes', hat: 'santa', pet: 'angel' }), { wings: '', halo: '', hat: 'santa', pet: '', trail: '', sword: '', pickaxe: '', bow: '', ...BARE }, 'only ids of the right slot');
+  assert.deepEqual(cleanLook({ pet: 'ghost' }), { wings: '', halo: '', hat: '', pet: 'ghost', trail: '', sword: '', pickaxe: '', bow: '', ...BARE });
+  assert.deepEqual(cleanLook({ trail: 'rainbow', pet: 'rainbow' }), { wings: '', halo: '', hat: '', pet: '', trail: 'rainbow', sword: '', pickaxe: '', bow: '', ...BARE });
+  assert.deepEqual(cleanLook({ halo: true }), { wings: '', halo: 'halo', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', ...BARE }, 'true (launchers before 1.0.3) is the golden halo');
+  assert.deepEqual(cleanLook({ halo: 'halofire', hat: 'halofire' }), { wings: '', halo: 'halofire', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', ...BARE });
+  assert.deepEqual(cleanLook({ sword: 'sword_fire', pickaxe: 'bow_ice', bow: 'bow_ice' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: 'sword_fire', pickaxe: '', bow: 'bow_ice', ...BARE }, 'item skins: only those of their slot');
+  // the wardrobe: one id per slot, only an id of that very slot
+  assert.deepEqual(cleanLook({ shirt: 'hoodie', pants: 'hoodie', shoes: 'sneakers', face: 'crown', back: 'backpack', aura: 'stars' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shirt: 'hoodie', pants: '', shoes: 'sneakers', face: '', back: 'backpack', aura: 'stars' });
+  for (const [slot, ids] of Object.entries(WARDROBE)) assert.deepEqual([...idsOf(slot)], ids, slot);
   assert.deepEqual(loadCosmetics(path.join(dir, 'nie-ma.json')), []);
   // The moving capes are in the cape list – strips of 16 frames, 10 per second, Hammer+.
   const moving = loadCapes().filter((c) => c.frames);
@@ -156,7 +190,7 @@ test('without Hammer+: the Dodatki are visible but locked – putting one on is 
   const { s, shop, play, launcherFile } = setup();
   const state = s.plus.cosmetics();
   assert.equal(state.plus, false);
-  assert.equal(state.items.length, 31 + 18); // the Dodatki and the item skins
+  assert.equal(state.items.length, 108 + 18); // the Dodatki (with the wardrobe) and the item skins
   assert.deepEqual(look(state), NONE);
   await assert.rejects(s.plus.setCosmetic('wings', 'angel'), /Dodatki na postać/);
   await assert.rejects(s.plus.setCosmetic('halo', true), /Dodatki na postać/);
@@ -322,6 +356,52 @@ test('item skins (Hammer+): the sword, the pickaxe and the bow in the hand – t
   assert.equal(s.settings.get().cosmeticSword, 'sword_fire');
   res = await s.plus.setCosmetic('sword', '');
   assert.equal(res.sword, '', 'taking it off always works');
+});
+
+test('the wardrobe (Hammer+): a shirt, trousers, shoes, a thing on the face and the back, an aura – the game gets cosmetics.shirt …, the shop shows them to others', async () => {
+  const locked = setup();
+  await assert.rejects(locked.s.plus.setCosmetic('shirt', 'hoodie'), /Ubrania i dodatki/, 'no clothes without Hammer+');
+
+  const { s, shop, play, launcherFile, instance, child } = setup({ plus: true });
+  let res = await s.plus.setCosmetic('shirt', 'hoodie');
+  assert.deepEqual([res.shirt, res.pants, res.shoes, res.face, res.back, res.aura, res.shared], ['hoodie', '', '', '', '', '', true]);
+  // only what is worn goes to the shop – a slot left out is an empty one there
+  assert.deepEqual(shop.last().body, { cape: null, cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: null, sword: null, pickaxe: null, bow: null, shirt: 'hoodie' } });
+  // the set: the first four of each kind – the rest is bought
+  for (const [slot, id, name] of [['shirt', 'puffer', 'Puchówka'], ['pants', 'hakama', 'Hakama'], ['shoes', 'wingedshoes', 'Skrzydlate sandały'], ['face', 'cybervisor', 'Cyber wizjer'], ['back', 'quiver', 'Kołczan'], ['aura', 'firering', 'Krąg ognia']]) {
+    await assert.rejects(s.plus.setCosmetic(slot, id), new RegExp(`„${name}” nie wchodzi w Hammer\\+`), `${slot}/${id}`);
+  }
+  await s.plus.setCosmetic('pants', 'jeans');
+  await s.plus.setCosmetic('shoes', 'sneakers');
+  await s.plus.setCosmetic('face', 'sunglasses');
+  await s.plus.setCosmetic('back', 'backpack');
+  res = await s.plus.setCosmetic('aura', 'stars');
+  assert.deepEqual([res.shirt, res.pants, res.shoes, res.face, res.back, res.aura], ['hoodie', 'jeans', 'sneakers', 'sunglasses', 'backpack', 'stars']);
+  assert.deepEqual(shop.last().body.cosmetics, { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: null, sword: null, pickaxe: null, bow: null, shirt: 'hoodie', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack', aura: 'stars' });
+  assert.deepEqual(['cosmeticShirt', 'cosmeticPants', 'cosmeticShoes', 'cosmeticFace', 'cosmeticBack', 'cosmeticAura'].map((key) => s.settings.get()[key]), ['hoodie', 'jeans', 'sneakers', 'sunglasses', 'backpack', 'stars']);
+  await play();
+  assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'hoodie', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack', aura: 'stars' });
+  // the game learns what Hammer+ gives of each kind
+  assert.deepEqual([launcherFile().plusSet.shirt, launcherFile().plusSet.aura], [['hoodie', 'suit', 'leather', 'tracksuit'], ['magiccircle', 'stars', 'planets', 'bubble']]);
+  // only a thing of that slot fits it
+  await assert.rejects(s.plus.setCosmetic('pants', 'hoodie'), /Nie ma takiego dodatku/);
+  await assert.rejects(s.plus.setCosmetic('shirt', 'crown'), /Nie ma takiego dodatku/);
+  await assert.rejects(s.plus.setCosmetic('hat', 'sneakers'), /Nie ma takiego dodatku/);
+  // changed while the game runs: in the running game's file at once
+  await s.launch(instance.id);
+  await s.plus.setCosmetic('shirt', 'suit');
+  await s.plus.setCosmetic('aura', '');
+  assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'suit', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack' });
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+  // Hammer+ ends: nothing is drawn, the pick is kept for the next code; taking a thing off always works
+  s.plus.remove();
+  assert.deepEqual([s.plus.cosmetics().shirt, s.plus.cosmetics().pants], ['', '']);
+  await play();
+  assert.equal(launcherFile().cosmetics, undefined);
+  assert.equal(s.settings.get().cosmeticShirt, 'suit');
+  res = await s.plus.setCosmetic('shirt', '');
+  assert.equal(res.shirt, '');
 });
 
 test('picked while the game runs: the running game\'s file is written again at once (Hammer Client 2.7.2 reads it again), after it closes nothing is', async () => {
