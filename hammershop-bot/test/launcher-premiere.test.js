@@ -118,7 +118,7 @@ test('#hammer-plus names what Hammer+ gives: the 4 original capes, the first 4 o
   const guild = await built();
   const { textOf } = require('./helpers/fakeInteraction');
   const card = guild.channels.cache.get(db.channelId(guild.id, 'plus')).messageList.map((m) => textOf(m.body)).join('\n');
-  for (const perk of [/4 oryginalne peleryny\*\* – Złota, Królewska, Mróz i Karmazyn/, /Po 4 pierwsze rzeczy z każdego rodzaju\*\* – skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów, a do tego wszystkie nieba w grze/, /w Sklepie 50% taniej/, /10 młotków codziennie/, /ruchomym tłem/, /Kreator peleryny/, /Ranga \*\*💎 Hammer\+\*\* na naszym Discordzie/, /wczorajszą wersję/, /Chmura/, /200 skórek/, /Znaczek Hammer\+/]) {
+  for (const perk of [/4 oryginalne peleryny\*\* – Złota, Królewska, Mróz i Karmazyn/, /Po 4 pierwsze rzeczy z każdego rodzaju\*\* – koszulki i bluzy, spodnie, buty, rzeczy na twarz i na plecy, aury, skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów, a do tego wszystkie nieba w grze/, /w Sklepie 50% taniej/, /10 młotków codziennie/, /ruchomym tłem/, /Kreator peleryny/, /Ranga \*\*💎 Hammer\+\*\* na naszym Discordzie/, /wczorajszą wersję/, /Chmura/, /200 skórek/, /Znaczek Hammer\+/]) {
     assert.match(card, perk);
   }
   // bought in the launcher's Sklep, a subscription is cancelled there, and a won code goes into „Mam kod”

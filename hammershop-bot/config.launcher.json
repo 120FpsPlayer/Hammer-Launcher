@@ -261,7 +261,7 @@
           "(laguje|laguja|lagi|zacina|przycina|tnie sie|muli|klatkuje) .{0,15}({game}|{mc}|{launcher})"
         ],
         "not": "{othergame}|(?<![a-z])serwer[a-z]*",
-        "text": "🚀 Więcej FPS: w launcherze otwórz zakładkę **Optymalizacja** → **Zoptymalizuj wszystko** – launcher sam dobierze pamięć, Javę i mody wydajnościowe, a wynik sprawdzisz **Testem FPS**. Grasz na laptopie na baterii? Włącz tam **Tryb laptopa**. Więcej porad na {#faq}."
+        "text": "🚀 Więcej FPS: w launcherze otwórz zakładkę **Optymalizacja** → **Zoptymalizuj wszystko** – launcher sam dobierze pamięć, Javę i mody wydajnościowe i pokaże, co zrobił, a wynik sprawdzisz **Testem FPS**. W grze zajrzyj do zakładki **Wydajność** w panelu Hammer Client (prawy Shift) – np. **Tryb turbo**. Grasz na laptopie na baterii? Włącz **Tryb laptopa**. Więcej porad na {#faq}."
       },
       {
         "id": "mods",
@@ -271,7 +271,7 @@
           "(wgrac|wgrywac|dodac|zainstalowac|instalowac|wrzucic|wlaczyc) .{0,15}{mods}"
         ],
         "not": "{othergame}",
-        "text": "🧩 Mody, shadery i paczki tekstur instalujesz w launcherze w zakładce **Mody** – wyszukaj, kliknij **Zainstaluj**, a potrzebne dodatki dojdą same. Coś nie działa? Zajrzyj na {#faq}."
+        "text": "🧩 Mody, shadery i paczki tekstur instalujesz w launcherze w zakładce **Mody** – wyszukaj, kliknij **Zainstaluj**, a potrzebne dodatki dojdą same. Mody się gryzą? **Optymalizacja → Kontrola modów** znajdzie problem i naprawi go jednym kliknięciem. Więcej na {#faq}."
       },
       {
         "id": "plans",
