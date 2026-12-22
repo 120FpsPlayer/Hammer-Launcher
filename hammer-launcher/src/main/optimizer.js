@@ -46,7 +46,7 @@ const GB = 1024 ** 3;
  * is missing was not started (Forge, NeoForge and Quilt cannot be installed on the build machine), not found broken:
  * start the whole set on it first, then add it here.
  */
-const LIVE_STARTS = { loaders: ['fabric'], versions: ['1.16.5', '1.20.1', '1.21.1', '1.21.11', '26.4.1'] };
+const LIVE_STARTS = { loaders: ['fabric'], versions: ['1.16.5', '1.20.1', '1.21.1', '1.21.4', '1.21.8', '1.21.10', '1.21.11', '26.4.1'] };
 const startedLive = (instance) => LIVE_STARTS.loaders.includes(instance?.loader) && LIVE_STARTS.versions.includes(instance?.mcVersion);
 
 const PERFORMANCE_MODS = [
