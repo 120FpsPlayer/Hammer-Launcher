@@ -461,7 +461,7 @@ ui('the instance’s page keeps up: a running game shows „Zatrzymaj grę”, t
 ui('Ustawienia: ten categories on the left, one card at a time, remembered; the search finds rows in every category and Esc gives the page back', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Ustawienia');
-    const cats = await page.evaluate(() => [...document.querySelectorAll('.set-cat')].map((c) => c.textContent));
+    const cats = await page.evaluate(() => [...document.querySelectorAll('.set-cat:not(.set-all)')].map((c) => c.textContent));
     assert.deepEqual(cats, ['Konta Microsoft', 'Gra', 'Java i pamięć', 'Dźwięk i powiadomienia', 'Pobieranie i pliki', 'Wygląd', 'Kopie światów i chmura', 'Miejsce na dysku', 'Aktualizacje launchera', 'O launcherze']);
     const shown = () => page.evaluate(() => [...document.querySelectorAll('.settings > .card:not([hidden]) .card-head h2')].map((x) => x.firstChild.textContent.trim()));
     assert.deepEqual(await shown(), ['Konta Microsoft']);
@@ -473,6 +473,12 @@ ui('Ustawienia: ten categories on the left, one card at a time, remembered; the 
       const wide = await page.evaluate(() => document.getElementById('view').scrollWidth - document.getElementById('view').clientWidth);
       assert.equal(wide, 0, `${name}: nothing wider than the window`);
     }
+    // „Wszystkie naraz” under the categories: the whole page as it was, every card one under another
+    assert.equal(await page.locator('.set-cat').last().textContent(), 'Wszystkie naraz');
+    await page.locator('.set-cat.set-all').click();
+    assert.deepEqual(await shown(), cats);
+    assert.equal(await page.locator('.set-cat.on').textContent(), 'Wszystkie naraz');
+    assert.equal(await page.evaluate(() => document.getElementById('view').scrollWidth - document.getElementById('view').clientWidth), 0);
     // every setting has a line that says what it does
     for (const name of cats.slice(1, 6)) {
       await page.locator('.set-cat', { hasText: name }).click();

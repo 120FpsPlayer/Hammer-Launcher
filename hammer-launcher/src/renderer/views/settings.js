@@ -591,7 +591,8 @@
     /* The categories: one card each, picked from the list on the left – or found with the search field. */
     const cards = { accounts: acc.el, game: gameCard, java: javaCard, sound: sound.el, files: filesCard, look: look.el, backup: plusCard(), disk: disk.el, updates: updates.el, about: aboutCard };
     for (const [id, el] of Object.entries(cards)) el.dataset.cat = id;
-    let cat = CATS.some((c) => c.id === HS.remember('settings.cat')) ? HS.remember('settings.cat') : CATS[0].id;
+    // ('all' = „Wszystkie naraz”: every card one under another, the page as it was before the categories)
+    let cat = HS.remember('settings.cat') === 'all' || CATS.some((c) => c.id === HS.remember('settings.cat')) ? HS.remember('settings.cat') : CATS[0].id;
     const search = h('input.input', { type: 'search', placeholder: 'Szukaj ustawienia…', spellcheck: false, autocomplete: 'off', maxLength: 60, 'aria-label': 'Szukaj ustawienia' });
     const catList = h('nav.set-cats', { 'aria-label': 'Kategorie ustawień' });
     const none = h('div.card.set-none', { hidden: true }, HS.empty('search', 'Nic nie znaleziono', 'Spróbuj innego słowa – na przykład „RAM”, „język” albo „dźwięk”.', h('button.btn', { type: 'button', onclick: () => ((search.value = ''), sync(), search.focus()) }, icon('close'), 'Wyczyść szukanie')));
@@ -619,7 +620,7 @@
         }
         hits[id] = whole ? -1 : found;
         el.classList.toggle('no-dim', !q || whole);
-        el.hidden = q ? !whole && !found : id !== cat;
+        el.hidden = q ? !whole && !found : cat !== 'all' && id !== cat;
       }
       none.hidden = !q || Object.values(hits).some(Boolean);
       clear(
@@ -633,11 +634,12 @@
             q && hits[c.id] > 0 ? h('i.set-cat-n', String(hits[c.id])) : null,
           ),
         ),
+        h(`button.set-cat.set-all${!q && cat === 'all' ? '.on' : ''}`, { type: 'button', 'aria-current': !q && cat === 'all' ? 'true' : null, title: 'Cała strona ustawień, jedna karta pod drugą.', dataset: { cat: 'all' }, onclick: () => show('all') }, icon('layers'), h('span.ellipsis', 'Wszystkie naraz')),
       );
     }
     /** Opens one category (and leaves the search). */
     function show(id, { top = true } = {}) {
-      if (!cards[id]) return;
+      if (id !== 'all' && !cards[id]) return;
       cat = HS.remember('settings.cat', id);
       search.value = '';
       sync();
@@ -645,7 +647,7 @@
     }
     /** Opens the category of one setting and lights the setting up – for Szukaj (views/palette.js). */
     function reveal(title, id) {
-      show(id, { top: false });
+      show(cat === 'all' ? 'all' : id, { top: false });
       const names = [title, ...window.HS_I18N.readings(title)];
       const name = [...cards[id].querySelectorAll('.set-row .txt b, .sub-head h3, .link-box b')].find((el) => names.some((n) => el.textContent.trim().startsWith(n)));
       HS.paletteUi.flash(name?.closest('.set-row, .sub-head, .link-box') ?? cards[id]);
