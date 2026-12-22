@@ -700,12 +700,18 @@ class PreviewTest {
     void cosmeticsAreBuiltFromTheirFile() throws Exception {
         // every cosmetic of the file: quads with texture coordinates inside its texture, on the head, the body or (a pet) the root
         var items = pl.hammershop.client.core.Cosmetics.items();
-        assertEquals(java.util.List.of("angel", "dragon", "butterfly", "phoenix", "icewings", "halo", "halofrost", "halofire", "halorainbow", "halovoid",
-                "crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat", "cap", "flowercrown",
-                "fox", "babydragon", "ghost", "bee", "minihammer", "guitar", "gloves"), items.stream().map(i -> i.id).toList());
+        assertEquals(java.util.List.of("angel", "dragon", "butterfly", "phoenix", "icewings", "batwings", "fairy", "mech", "galaxy", "halo", "halofrost", "halofire",
+                "halorainbow", "halovoid", "haloneon", "halonature", "halostar", "crown", "tophat", "santa", "wizard", "viking", "headphones", "catears",
+                "devilhorns", "partyhat", "cap", "flowercrown", "strawhat", "astronaut", "bunnyears", "pirate", "chef", "cowboy", "beanie", "propeller",
+                "mushroom", "fox", "babydragon", "ghost", "bee", "minihammer", "cat", "dog", "panda", "penguin", "owl", "axolotl",
+                "slime", "robot", "turtle", "bat", "hoodie", "suit", "leather", "tracksuit", "kimono", "spacesuit", "xmassweater", "tshirt",
+                "jersey", "neonvest", "flannel", "puffer", "jeans", "joggers", "camo", "shorts", "suitpants", "trackpants", "rippedjeans", "spacepants",
+                "hakama", "neonpants", "sneakers", "boots", "goldshoes", "neonkicks", "bunnyslippers", "wingedshoes", "glasses", "sunglasses", "ninjamask", "bandana",
+                "eyepatch", "cybervisor", "backpack", "katana", "jetpack", "backguitar", "quiver", "backshield", "magiccircle", "stars", "planets", "bubble",
+                "lanterns", "firering", "guitar", "gloves"), items.stream().map(i -> i.id).toList());
         // the props of emotes are not worn (no slot of the look takes them), so they need no name
         for (var item : items) if (!item.slot.equals("prop")) assertFalse(Hammer.t("cosmetic." + item.id).startsWith("cosmetic."), item.id + " has a name in the game");
-        for (String slot : new String[] {"wings", "halo", "hat", "pet"}) assertEquals(null, pl.hammershop.client.core.Cosmetics.valid(slot, "guitar"), "a prop is no " + slot);
+        for (String slot : new String[] {"wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "face", "back", "aura"}) assertEquals(null, pl.hammershop.client.core.Cosmetics.valid(slot, "guitar"), "a prop is no " + slot);
         for (var item : items) {
             assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture()) != null, item.id + " has a texture");
             for (var part : item.parts) {

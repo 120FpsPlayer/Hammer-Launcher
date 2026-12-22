@@ -354,7 +354,7 @@ test('hammers: what was bought is held like an item on a code and written for th
   assert.ok(held.every((i) => i.shop === true));
   assert.equal(held[2].sky, 'sky_dawn');
   const unlocked = unlockedOf(held);
-  assert.deepEqual(unlocked, { capes: ['flame'], wings: ['angel'], halo: [], hat: [], pet: [], trail: ['rainbow'], emotes: ['guitar'], skies: ['sky_dawn'], sword: [], pickaxe: [], bow: [] });
+  assert.deepEqual(unlocked, { capes: ['flame'], wings: ['angel'], halo: [], hat: [], pet: [], trail: ['rainbow'], emotes: ['guitar'], skies: ['sky_dawn'], sword: [], pickaxe: [], bow: [], shirt: [], pants: [], shoes: [], face: [], back: [], aura: [] });
   // an item that is not from the Sklep carries no such mark; a sky without its id is no item
   assert.equal(cleanItem({ id: 'aaaaaaaaa6', name: 'Korona', type: 'cosmetic', slot: 'hat', ref: 'crown', until: null, at: 1 }).shop, undefined);
   assert.equal(cleanItem({ id: 'aaaaaaaaa7', name: 'Niebo', type: 'sky', until: null, at: 1 }), null);

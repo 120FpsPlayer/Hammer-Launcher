@@ -93,6 +93,13 @@ public final class Trails {
             case "flame", "small_flame" -> out.spawn(p.type(), px, py - 0.05, pz, color, size, 0, 0.015, 0);
             case "snowflake" -> out.spawn(p.type(), px, py + 0.2, pz, color, size, drift, -0.01, (rnd.nextDouble() - 0.5) * 0.02);
             case "heart" -> out.spawn(p.type(), px, py + 0.3, pz, color, size, 0, 0, 0);
+            // a note takes its colour from its "speed": each one another colour of the scale
+            case "note" -> out.spawn(p.type(), px, py + 0.35, pz, color, size, rnd.nextInt(25) / 24.0, 0, 0);
+            // sparks jump apart, letters of magic fall in from above and around, stardust drifts, petals sink
+            case "electric_spark" -> out.spawn(p.type(), px, py + 0.1, pz, color, size, (rnd.nextDouble() - 0.5) * 0.12, rnd.nextDouble() * 0.08, (rnd.nextDouble() - 0.5) * 0.12);
+            case "enchant" -> out.spawn(p.type(), px, py + 0.15, pz, color, size, (rnd.nextDouble() - 0.5) * 0.9, 0.5 + rnd.nextDouble() * 0.5, (rnd.nextDouble() - 0.5) * 0.9);
+            case "firework" -> out.spawn(p.type(), px, py + 0.1, pz, color, size, drift * 2, 0.02, (rnd.nextDouble() - 0.5) * 0.04);
+            case "cherry" -> out.spawn(p.type(), px, py + 0.35, pz, color, size, 0, 0, 0);
             default -> out.spawn(p.type(), px, py, pz, color, size, 0, 0, 0);
         }
     }

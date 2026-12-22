@@ -119,10 +119,14 @@ public final class PetRenderer {
                     int draw = part.draw();
                     RenderType type = types[draw] != null ? types[draw] : (types[draw] = CosmeticsLayer.renderType(item, draw));
                     boolean lit = draw == Cosmetics.LIT;
+                    // a part that glows by itself on a pet that does not (a robot's eyes, a flame): full brightness, and
+                    // as solid as its animation says at this moment
+                    int l = part.glow ? FULL_BRIGHT : light;
+                    int color = part.glow && !item.glow || part.clear ? (Math.round(Math.min(1, SCRATCH[7]) * 255) << 24) | 0xFFFFFF : -1;
                     //#if MC >= 1.21.9
-                    out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light, -1, lit));
+                    out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, l, color, lit));
                     //#else
-                    CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light, -1, lit);
+                    CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, l, color, lit);
                     //#endif
                     pose.popPose();
                 }

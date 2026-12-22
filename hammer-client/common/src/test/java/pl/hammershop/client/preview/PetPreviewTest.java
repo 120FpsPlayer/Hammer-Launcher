@@ -118,6 +118,56 @@ class PetPreviewTest {
     }
 
     @Test
+    void newWalkersWalkWaitAndSwim() throws Exception {
+        List<Frame> frames = new ArrayList<>();
+        for (String id : new String[] {"cat", "dog", "panda", "penguin", "axolotl", "slime", "turtle"}) {
+            Cosmetics.Item item = Cosmetics.item(id);
+            assertTrue(item != null && item.walks, id + " walks on the ground");
+            Script walk = t -> new Owner(-2 + Math.min(t, 70) * 0.216, 0, 0, -90);
+            double[] high = {0};
+            run(id, walk, 40, pet -> {
+            }, (t, v, o) -> {
+                high[0] = Math.max(high[0], Math.abs(v.y));
+                if (t == 28 || t == 31) frames.add(new Frame(id + " idzie", v, item, o));
+            });
+            assertTrue(high[0] < 0.05, id + " stays on flat ground: " + high[0]);
+            float[] sat = {0};
+            run(id, t -> new Owner(0, 0, 0, -90), 120, pet -> {
+            }, (t, v, o) -> {
+                sat[0] = v.sit;
+                if (t == 119) frames.add(new Frame(id + " czeka", v, item, o));
+            });
+            assertEquals(1f, sat[0], 0.01f, id + " settles down by a player who stands still");
+            float[] swam = {0};
+            run(id, t -> new Owner(-3 - Math.min(t, 30) * 0.15, 0.4, 0, 90), 60, pet -> {
+            }, (t, v, o) -> {
+                swam[0] = Math.max(swam[0], v.swim);
+                if (t == 52) frames.add(new Frame(id + " pływa", v, item, o));
+            });
+            assertTrue(swam[0] > 0.9f, id + " swims in water");
+        }
+        sheet("72-pets-new-walkers", frames);
+    }
+
+    @Test
+    void newFlyersFollowBesideTheHead() throws Exception {
+        List<Frame> frames = new ArrayList<>();
+        for (String id : new String[] {"owl", "robot", "bat"}) {
+            Cosmetics.Item item = Cosmetics.item(id);
+            assertTrue(item != null && !item.walks, id + " flies");
+            double[] minY = {9};
+            run(id, t -> new Owner(Math.min(t, 50) * 0.28, 0, 0, -90), 90, pet -> {
+            }, (t, v, o) -> {
+                if (t > 20) minY[0] = Math.min(minY[0], v.y);
+                if (t == 38 || t == 41) frames.add(new Frame(id + " leci", v, item, o));
+                if (t == 80 || t == 89) frames.add(new Frame(id + " czeka", v, item, o));
+            });
+            assertTrue(minY[0] > 1.0, id + " flies by the head, not on the ground");
+        }
+        sheet("73-pets-new-flyers", frames);
+    }
+
+    @Test
     void foxFollowsAndComesBack() {
         Pets.clear();
         // walk 40 blocks away: the fox keeps up (or comes round) and stays on the ground

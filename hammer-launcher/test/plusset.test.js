@@ -8,11 +8,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
+const { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
 const { launcherFile } = require('../src/main/hammerclient');
 
 const REPO = path.join(__dirname, '..', '..');
-const SHAPE = { cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow' };
+const SHAPE = { cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow', shirt: 'shirt', pants: 'pants', shoes: 'shoes', face: 'face', back: 'back', aura: 'aura' };
 
 test('the default set is the website\'s: four still capes and the first four of every kind – 50 % off the rest', () => {
   const bot = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'), 'utf8');
@@ -31,7 +31,10 @@ test('the default set is the website\'s: four still capes and the first four of 
   assert.deepEqual([...PLUS_SKIES], fromBot.skies);
   assert.deepEqual(structuredClone(DEFAULT_PLUS_SET), fromBot);
   assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
-  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), [4, 4, 4, 4, 4, 4, 4, 22, 4, 4, 4]);
+  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), [4, 4, 4, 4, 4, 4, 4, 22, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
+  // the wardrobe's slots are named the same in the website's code and here, and every id of the set has its picture
+  assert.deepEqual([...WARDROBE_SLOTS], /const WARDROBE_SLOTS = Object\.freeze\(\[([^\]]*)\]\)/.exec(fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'codes.js'), 'utf8'))[1].match(/[a-z]+/g));
+  for (const slot of WARDROBE_SLOTS) for (const id of DEFAULT_PLUS_SET[slot]) assert.ok(fs.existsSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', `${id}-front.png`)), `${slot}/${id}`);
   // no moving cape and no emote for two
   for (const id of ['flame', 'sparks', 'waves', 'aurora', 'galaxy']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'cape', id), false, id);
   for (const id of ['hug', 'duodance']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'emote', id), false, id);
@@ -43,7 +46,11 @@ test('the website\'s set and percent are checked; a slot finds its list', () => 
   assert.equal(cleanPlusSet([]), null);
   assert.equal(cleanPlusSet('all'), null);
   const clean = cleanPlusSet({ capes: ['gold', 'flame', 'gold', '../x', 5], hat: 'crown', admin: ['x'], skies: ['sky_space'] });
-  assert.deepEqual(clean, { capes: ['gold', 'flame'], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [...PLUS_SKIES], sword: [], pickaxe: [], bow: [] });
+  // (a website from before the wardrobe names none of its lists: the default set of those kinds holds until it does)
+  const wardrobe = Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, [...DEFAULT_PLUS_SET[slot]]]));
+  assert.deepEqual(clean, { capes: ['gold', 'flame'], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [...PLUS_SKIES], sword: [], pickaxe: [], bow: [], ...wardrobe });
+  // … and once the website names them, its word counts – also an empty list (the owner switched every one off)
+  assert.deepEqual([cleanPlusSet({ shirt: [], pants: ['hakama', 'x y'] }).shirt, cleanPlusSet({ shirt: [], pants: ['hakama', 'x y'] }).pants, cleanPlusSet({ shirt: [] }).aura], [[], ['hakama'], [...DEFAULT_PLUS_SET.aura]]);
   assert.deepEqual(cleanPlusSet({ skies: [] }).skies, [...PLUS_SKIES], 'an older website with four skies in the set – Hammer+ still gives every sky');
   assert.equal(cleanPlusSet({ capes: Array.from({ length: 150 }, (_, i) => `c${i}`) }).capes.length, 100);
   assert.deepEqual([cleanPlusPercent(25), cleanPlusPercent(0), cleanPlusPercent(90), cleanPlusPercent(91), cleanPlusPercent('50'), cleanPlusPercent(undefined)], [25, 0, 90, 50, 50, 50]);

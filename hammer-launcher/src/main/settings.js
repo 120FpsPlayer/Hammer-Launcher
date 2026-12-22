@@ -14,7 +14,11 @@ const HATS = idsOf('hat');
 const PETS = idsOf('pet');
 const TRAILS = idsOf('trail');
 const HALOS = idsOf('halo');
-const ITEM_SKINS = { cosmeticSword: idsOf('sword'), cosmeticPickaxe: idsOf('pickaxe'), cosmeticBow: idsOf('bow') };
+const ITEM_SKINS = {
+  cosmeticSword: idsOf('sword'), cosmeticPickaxe: idsOf('pickaxe'), cosmeticBow: idsOf('bow'),
+  // the wardrobe (cosmetics.js WARDROBE_SLOTS): kept and checked the same way – an id of its slot, or ''
+  cosmeticShirt: idsOf('shirt'), cosmeticPants: idsOf('pants'), cosmeticShoes: idsOf('shoes'), cosmeticFace: idsOf('face'), cosmeticBack: idsOf('back'), cosmeticAura: idsOf('aura'),
+};
 
 const DEFAULT_SETTINGS = Object.freeze({
   memoryMb: null, // null = picked automatically from the computer's RAM and the number of mods
@@ -75,6 +79,14 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticSword: '', // Skórki przedmiotów (Hammer Client 2.9): the look of the sword in the hand – an id from itemskins.json ('' = the game's own)
   cosmeticPickaxe: '', // … of the pickaxe
   cosmeticBow: '', // … of the bow
+  // ── the wardrobe (22 December; Hammer Client 3.0.3 draws it): an id from cosmetics.json, '' = none ──
+  cosmeticShirt: '', // a shirt, hoodie or jacket over the skin (body + arms)
+  cosmeticPants: '', // trousers (legs)
+  cosmeticShoes: '', // shoes
+  cosmeticFace: '', // glasses, a mask…
+  cosmeticBack: '', // a backpack, a sword on the back…
+  cosmeticAura: '', // an effect round the player
+  // ── end of the wardrobe ──
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
   // Motywy launchera: the colours of the whole window and a moving background behind it (src/renderer/js/themes.js)
   theme: 'default', // default (the look above: accent + heroStyle) | nether | end | ocean | cherry | deepdark – Hammer+
@@ -122,6 +134,12 @@ const PLUS_ONLY = {
   cosmeticSword: [(v) => !v, 'Skórki przedmiotów'],
   cosmeticPickaxe: [(v) => !v, 'Skórki przedmiotów'],
   cosmeticBow: [(v) => !v, 'Skórki przedmiotów'],
+  cosmeticShirt: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticPants: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticShoes: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticFace: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticBack: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticAura: [(v) => !v, 'Ubrania i dodatki'],
   cloudAuto: [(v) => !v, 'Automatyczna synchronizacja z chmurą'],
   theme: [(v) => v === 'default', 'Motywy launchera'],
 };

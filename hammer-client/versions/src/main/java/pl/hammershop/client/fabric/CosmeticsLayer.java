@@ -41,7 +41,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 
 /**
  * Dodatki (Hammer+) on the player model: wings on the back, a halo above the head and a hat on it (the pet goes its
- * own way through the world: {@link PetRenderer}), and the prop of an emote that plays (a guitar, boxing gloves on the
+ * own way through the world: {@link PetRenderer}), the wardrobe – clothes over the skin on the body, the arms and the
+ * legs (a thin layer between the skin's own second layer and armour), things on the back and the face, an aura – and the prop of an emote that plays (a guitar, boxing gloves on the
  * hands: {@link EmoteEffects}). A layer of the player renderer like the cape, so everything follows
  * the bones – sneaking, looking up and down, the inventory preview. Not drawn for invisible players (and the game draws no player layers in first person or for spectators);
  * the hat stays off while a helmet is worn, the wings while an elytra is. The boxes come ready from {@link Cosmetics};
@@ -67,15 +68,20 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     private static boolean failed;
     /** Per item, the ways its parts are drawn ({@link Cosmetics.Part#draw}) – each made once, when first needed. */
     private final Map<String, RenderType[]> types = new HashMap<>();
+    /** This renderer's model has the slim arms (3 pixels, „Alex”): sleeves made for them are drawn instead of the wide ones. */
+    private final boolean slim;
+    /** Where the player drawn now wears armour ({@link Cosmetics#HIDE_CHEST} … as bits): parts that would poke through it stay off. */
+    private int covered;
 
     //#if MC >= 1.21.9
-    public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
+    public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent, boolean slim) {
     //#elif MC >= 1.21.2
-    public CosmeticsLayer(RenderLayerParent<PlayerRenderState, PlayerModel> parent) {
+    public CosmeticsLayer(RenderLayerParent<PlayerRenderState, PlayerModel> parent, boolean slim) {
     //#else
-    public CosmeticsLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
+    public CosmeticsLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent, boolean slim) {
     //#endif
         super(parent);
+        this.slim = slim;
     }
 
     //#if MC >= 1.21.9
@@ -112,6 +118,21 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             FabricPlatform.Worn worn = FabricPlatform.worn(player, ticks);
             if (worn != null) {
                 Cosmetics.Look look = worn.look();
+                // the wardrobe first – it lies on the skin, under everything else: clothes always (armour goes over
+                // them), what is on the face not under a helmet, what is on the back not under an elytra
+                covered = (player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? 0 : Cosmetics.HIDE_HEAD) | (player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() ? 0 : Cosmetics.HIDE_CHEST)
+                        | (player.getItemBySlot(EquipmentSlot.LEGS).isEmpty() ? 0 : Cosmetics.HIDE_LEGS) | (player.getItemBySlot(EquipmentSlot.FEET).isEmpty() ? 0 : Cosmetics.HIDE_FEET);
+                // an aura stands on the ground round a player who is upright: not while gliding, swimming or asleep
+                boolean upright = !player.isFallFlying() && !player.isVisuallySwimming() && !player.isSleeping();
+                for (String slot : Cosmetics.WORN_SLOTS) {
+                    String id = look.worn(slot);
+                    if (id == null) continue;
+                    if (Cosmetics.FACE.equals(slot) && (covered & Cosmetics.HIDE_HEAD) != 0) continue;
+                    if (Cosmetics.BACK.equals(slot) && player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA) continue;
+                    if (Cosmetics.AURA.equals(slot) && !upright) continue;
+                    item(pose, out, light, model, Cosmetics.item(id), worn.motion(), 0);
+                }
+                covered = 0;
                 if (look.wings() != null && player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) item(pose, out, light, model, Cosmetics.item(look.wings()), worn.motion(), 0);
                 Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(look.hat()) : null;
                 if (hat != null) item(pose, out, light, model, hat, worn.motion(), 0);
@@ -140,6 +161,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         RenderType[] types = this.types.computeIfAbsent(item.id, id -> new RenderType[Cosmetics.DRAWS]);
         for (int i = 0; i < item.parts.size(); i++) {
             Cosmetics.Part part = item.parts.get(i);
+            if (!part.fits(slim) || (part.hide & covered) != 0) continue;
             if (!Cosmetics.wornMatrix(item, i, motion, lift, PART, MOVE)) continue;
             pose.pushPose();
             switch (part.bone) {
@@ -147,7 +169,10 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
                 case BODY -> model.body.translateAndRotate(pose);
                 case RIGHT_ARM -> model.rightArm.translateAndRotate(pose);
                 case LEFT_ARM -> model.leftArm.translateAndRotate(pose);
+                case RIGHT_LEG -> model.rightLeg.translateAndRotate(pose);
+                case LEFT_LEG -> model.leftLeg.translateAndRotate(pose);
                 default -> {
+                    // ROOT: the model's own frame (an aura on the ground under the feet, things that go round the player)
                 }
             }
             //#if MC >= 1.20.5
@@ -157,7 +182,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             //#endif
             float[] quads = part.quads;
             int l = part.glow ? FULL_BRIGHT : light;
-            int color = part.glow ? (Math.round(Math.min(1, MOVE[7]) * 255) << 24) | 0xFFFFFF : -1;
+            int color = part.glow || part.clear ? (Math.round(Math.min(1, MOVE[7]) * 255) << 24) | 0xFFFFFF : -1;
             int draw = part.draw();
             RenderType t = types[draw] != null ? types[draw] : (types[draw] = renderType(item, draw));
             boolean lit = draw == Cosmetics.LIT;
@@ -190,19 +215,20 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
      * Cut-out and drawn from both sides (flat wings, the inside of a hat); what glows is see-through. A glowing part
      * that has a body (a halo's ring, its flames, a ghost) is written into the depth like the player – otherwise
      * whatever the game draws behind it afterwards (a sky of the Niebo module) would cover it; pure light (the breath
-     * under a halo, a glint) is only laid over the picture.
+     * under a halo, a glint) is only laid over the picture. {@link Cosmetics#CLEAR}: see-through like glass or jelly, but lit by
+     * the world like its player.
      */
     static RenderType renderType(Cosmetics.Item item, int draw) {
         Identifier texture = Identifier.fromNamespaceAndPath("hammerclient", item.texture());
         //#if MC >= 26.1
-        return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
+        return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT || draw == Cosmetics.CLEAR ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
         //#elif MC >= 1.21.11
-        return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutoutNoCull(texture);
+        return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT || draw == Cosmetics.CLEAR ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutoutNoCull(texture);
         //#elif MC >= 1.19
-        return draw == Cosmetics.SOFT ? RenderType.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
+        return draw == Cosmetics.SOFT ? RenderType.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT || draw == Cosmetics.CLEAR ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
         //#else
         // (no emissive translucent type before 1.19: the soft glow is plain translucent, lit by the light it is given)
-        return draw == Cosmetics.SOFT || draw == Cosmetics.LIT ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
+        return draw == Cosmetics.SOFT || draw == Cosmetics.LIT || draw == Cosmetics.CLEAR ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
         //#endif
     }
 }

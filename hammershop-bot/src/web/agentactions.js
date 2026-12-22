@@ -273,8 +273,23 @@ const versionOf = (file) => /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.exe$/i.exec(St
 
 /**
  * „Sklep” for stan_panelu: the packs, the gift, the deal, the prices and how many młotki are out there. The price of
- * every one of the ~100 things comes only with `full` (dzial_panelu "sklep") – stan_panelu has to stay short.
+ * every one of the ~160 things comes only with `full` (dzial_panelu "sklep", grouped by kind) – stan_panelu has to
+ * stay short.
  */
+/**
+ * Things by kind – a thing's name is „Kind: Name”, so the kind is said once: { '<kind>': [what(thing, its short name)] }.
+ * The lists grew with the wardrobe (clothes, things for the face and the back, auras); one line per thing with its
+ * kind repeated no longer fits one answer.
+ */
+function byKind(things, what) {
+  const out = {};
+  for (const t of things) {
+    const at = t.name.indexOf(': ');
+    (out[at > 0 ? t.name.slice(0, at) : 'Inne'] ??= []).push(what(t, at > 0 ? t.name.slice(at + 2) : t.name));
+  }
+  return out;
+}
+
 function shopState(currency, { full = false } = {}) {
   const a = shop.adminJson(currency);
   const own = a.things.filter((t) => t.own);
@@ -285,9 +300,9 @@ function shopState(currency, { full = false } = {}) {
     // every thing has its own price; a thing without one costs the standard price of its kind
     ceny_wlasne: own.length ? Object.fromEntries(own.map((t) => [t.name, t.price])) : 'brak – każda rzecz kosztuje cenę standardową swojego rodzaju',
     ceny_standardowe: Object.fromEntries(a.kinds.map((k) => [k.name, k.price])),
-    ceny_rzeczy: full ? a.things.map((t) => `${t.name} = ${t.price}${t.price === 0 ? ' (nie w sprzedaży)' : ''}`) : 'cena każdej rzeczy: dzial_panelu "sklep"',
+    ceny_rzeczy: full ? byKind(a.things, (t, name) => `${name} = ${t.price}${t.price === 0 ? ' (nie w sprzedaży)' : ''}`) : 'cena każdej rzeczy: dzial_panelu "sklep"',
     // what Hammer+ gives for free (the switches „W Hammer+”) and what it takes off the rest
-    za_darmo_z_hammer_plus: a.things.filter((t) => t.plus).map((t) => t.name),
+    za_darmo_z_hammer_plus: Object.fromEntries(Object.entries(byKind(a.things.filter((t) => t.plus), (t, name) => name)).map(([kind, names]) => [kind, names.join(', ')])),
     znizka_z_hammer_plus_procent: a.plusPercent,
     // „Wspieraj twórcę” in the launcher's Sklep: a typed creator code gives its creator this part of every purchase
     wspieraj_tworce: a.supportPercent ? { procent_dla_tworcy: a.supportPercent, dni_dzialania_kodu: a.supportDays } : 'wyłączone',

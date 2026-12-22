@@ -56,7 +56,7 @@ const cloudSync = require('./cloud');
 const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require('./background');
 const { loadCapes, CUSTOM: CUSTOM_CAPE, DESIGN: DESIGN_CAPE } = require('./capes');
 const capeDesigns = require('../renderer/js/capedesign');
-const { loadCosmetics, cleanLook, wearsAny, SLOTS: COSMETIC_SLOTS, KEYS: COSMETIC_KEYS } = require('./cosmetics');
+const { loadCosmetics, cleanLook, wearsAny, SLOTS: COSMETIC_SLOTS, KEYS: COSMETIC_KEYS, WARDROBE_SLOTS } = require('./cosmetics');
 const autoBackup = require('./autobackup');
 const officialGame = require('./official');
 const recipes = require('./recipe');
@@ -254,11 +254,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const open = codeItems.unlocked();
     if (key === 'hammerCape') return isItemCape(value) ? Boolean(codeItems.capeItem(value)) : open.capes.includes(value);
     if (key === 'cosmeticHalo') return open.halo.includes(next.cosmeticHaloStyle || 'halo');
-    const slot = { cosmeticWings: 'wings', cosmeticHat: 'hat', cosmeticPet: 'pet', cosmeticTrail: 'trail', cosmeticSword: 'sword', cosmeticPickaxe: 'pickaxe', cosmeticBow: 'bow' }[key];
+    const slot = { cosmeticWings: 'wings', cosmeticHat: 'hat', cosmeticPet: 'pet', cosmeticTrail: 'trail', cosmeticSword: 'sword', cosmeticPickaxe: 'pickaxe', cosmeticBow: 'bow', ...Object.fromEntries(WARDROBE_SLOTS.map((s) => [COSMETIC_KEYS[s], s])) }[key];
     return Boolean(slot) && (open[slot] ?? []).includes(value);
   }
   /** The look keys of the settings and the slot of the catalogue each one wears. */
-  const LOOK_KEYS = [['hammerCape', 'cape'], ['cosmeticWings', 'wings'], ['cosmeticHalo', 'halo'], ['cosmeticHat', 'hat'], ['cosmeticPet', 'pet'], ['cosmeticTrail', 'trail'], ['cosmeticSword', 'sword'], ['cosmeticPickaxe', 'pickaxe'], ['cosmeticBow', 'bow']];
+  const LOOK_KEYS = [['hammerCape', 'cape'], ['cosmeticWings', 'wings'], ['cosmeticHalo', 'halo'], ['cosmeticHat', 'hat'], ['cosmeticPet', 'pet'], ['cosmeticTrail', 'trail'], ['cosmeticSword', 'sword'], ['cosmeticPickaxe', 'pickaxe'], ['cosmeticBow', 'bow'], ...WARDROBE_SLOTS.map((s) => [COSMETIC_KEYS[s], s])];
   /** What a look key wears: the id ('' = nothing) – the halo by its style. */
   const lookId = (s, key) => (key === 'cosmeticHalo' ? (s.cosmeticHalo ? s.cosmeticHaloStyle || 'halo' : '') : String(s[key] ?? ''));
   /** Why a thing Hammer+ does not give cannot be worn – the Sklep sells it (with Hammer+ for less). */
@@ -2106,11 +2106,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    *    to the capes – and the item skins (sword, pickaxe, bow: the look of the item in the hand), kept the same way ──
    */
   const cosmeticList = loadCosmetics();
-  const NO_LOOK = Object.freeze({ wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '' });
+  const NO_LOOK = Object.freeze({ wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', ...Object.fromEntries(WARDROBE_SLOTS.map((s) => [s, ''])) });
   /** What the player picked – kept while Hammer+ is off, so it comes back with Hammer+. The halo: on / off and which one. */
   function pickedCosmetics() {
     const s = settings.get();
-    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo ? s.cosmeticHaloStyle || 'halo' : '', hat: s.cosmeticHat, pet: s.cosmeticPet, trail: s.cosmeticTrail, sword: s.cosmeticSword, pickaxe: s.cosmeticPickaxe, bow: s.cosmeticBow }, cosmeticList);
+    return cleanLook({ wings: s.cosmeticWings, halo: s.cosmeticHalo ? s.cosmeticHaloStyle || 'halo' : '', hat: s.cosmeticHat, pet: s.cosmeticPet, trail: s.cosmeticTrail, sword: s.cosmeticSword, pickaxe: s.cosmeticPickaxe, bow: s.cosmeticBow, ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, s[COSMETIC_KEYS[slot]]])) }, cosmeticList);
   }
   /**
    * What the game draws and other players see: of the pick, what Hammer+'s set gives while Hammer+ is active
@@ -2121,7 +2121,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const open = codeItems.unlocked();
     const set = plus.status().active ? codeItems.plusSet() : null;
     const keep = (slot) => (picked[slot] && (plusCovers(set, slot, picked[slot]) || (open[slot] ?? []).includes(picked[slot])) ? picked[slot] : '');
-    return { ...NO_LOOK, wings: keep('wings'), halo: keep('halo'), hat: keep('hat'), pet: keep('pet'), trail: keep('trail'), sword: keep('sword'), pickaxe: keep('pickaxe'), bow: keep('bow') };
+    return { ...NO_LOOK, wings: keep('wings'), halo: keep('halo'), hat: keep('hat'), pet: keep('pet'), trail: keep('trail'), sword: keep('sword'), pickaxe: keep('pickaxe'), bow: keep('bow'), ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, keep(slot)])) };
   }
   /**
    * Everything the Dodatki card shows: { items: [{ id, slot, name }], wings, halo, hat, pet, trail, plus, owned } – owned: the
@@ -2130,7 +2130,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function cosmeticState() {
     const open = codeItems.unlocked();
     const set = codeItems.plusSet();
-    const slots = ['wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow'];
+    const slots = ['wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS];
     // inPlus: per slot, the ids an active Hammer+ gives (the rest: bought in the Sklep)
     return { items: cosmeticList.map((c) => ({ ...c })), ...wornCosmetics(), plus: plus.status().active, owned: Object.fromEntries(slots.map((s) => [s, open[s] ?? []])), inPlus: Object.fromEntries(slots.map((s) => [s, set[s] ?? []])) };
   }

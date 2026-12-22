@@ -27,10 +27,10 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { DEFAULT_PLUS_SET, cleanPlusSet, cleanPlusPercent } = require('./plusset');
+const { DEFAULT_PLUS_SET, WARDROBE_SLOTS, cleanPlusSet, cleanPlusPercent } = require('./plusset');
 
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
-const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow']; // the last three: item skins
+const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS]; // sword, pickaxe, bow: item skins; then the wardrobe
 const ITEM_CAPE = /^item\/([0-9a-f]{10})([0-9a-f]{6})$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
 const MAX_ITEMS = 200;
@@ -108,7 +108,7 @@ function cleanGift(raw) {
  * reads skies and the item skins).
  */
 function unlockedOf(items) {
-  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [] };
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [], ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, []])) };
   for (const item of items) {
     if (item.type === 'cape') out.capes.push(item.cape);
     if (item.type === 'cosmetic') (item.slot === 'cape' ? out.capes : out[item.slot]).push(item.ref);

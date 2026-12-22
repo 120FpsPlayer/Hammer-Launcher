@@ -1501,9 +1501,9 @@ public final class FabricPlatform implements Platform, Game {
 
     /** Called by the player renderer's constructor (PlayerLayersMixin): one more layer for the cosmetics. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    public static void addCosmeticsLayer(Object renderer) {
+    public static void addCosmeticsLayer(Object renderer, boolean slim) {
         try {
-            ((pl.hammershop.client.fabric.mixin.LivingRendererAccessor) renderer).hammer$addLayer(new CosmeticsLayer((net.minecraft.client.renderer.entity.RenderLayerParent) renderer));
+            ((pl.hammershop.client.fabric.mixin.LivingRendererAccessor) renderer).hammer$addLayer(new CosmeticsLayer((net.minecraft.client.renderer.entity.RenderLayerParent) renderer, slim));
         } catch (RuntimeException | LinkageError e) {
             Log.warn("Nie udało się dodać warstwy dodatków", e);
         }
