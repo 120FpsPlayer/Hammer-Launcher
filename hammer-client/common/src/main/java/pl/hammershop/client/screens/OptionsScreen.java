@@ -132,6 +132,11 @@ public class OptionsScreen extends UiScreen {
         options.save(); // as the game does when its options screen closes
     }
 
+    @Override
+    public boolean pausesGame() {
+        return true; // as the game's own options screen
+    }
+
     // ───────────── what tests look at ─────────────
 
     public Category category() {

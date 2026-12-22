@@ -11,5 +11,13 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface OptionAccessor {
     @Accessor("value")
     void setHammerValue(Object value);
+
+    /** The option's own name, as the game's screens write it. */
+    @Accessor("caption")
+    net.minecraft.network.chat.Component getHammerCaption();
+
+    /** How the game writes a value of this option out ("Zasięg renderowania: 12 chunków", "Dokładna"). */
+    @Accessor("toString")
+    java.util.function.Function<Object, net.minecraft.network.chat.Component> getHammerToString();
 }
 //#endif

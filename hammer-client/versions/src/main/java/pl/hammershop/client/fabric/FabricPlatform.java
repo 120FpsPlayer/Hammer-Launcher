@@ -397,6 +397,7 @@ public final class FabricPlatform implements Platform, Game {
             pendingOpen = null;
             open.run();
         }
+        OwnScreens.tick();
         if (!ok()) return;
         ticks++;
         String join = pendingJoin;
@@ -461,6 +462,15 @@ public final class FabricPlatform implements Platform, Game {
 
     /** The vanilla title screen becomes our main menu (unless the player turned that off). */
     public static Screen swap(Screen screen) {
+        if (screen != null && ok()) {
+            // the game's multiplayer and options screens become ours (only the game's very own classes)
+            try {
+                Screen own = OwnScreens.swap(screen);
+                if (own != null) return own;
+            } catch (RuntimeException e) {
+                Log.warn("Ekran Hammer nie zastąpił ekranu gry", e);
+            }
+        }
         if (!(screen instanceof TitleScreen) && !(screen == null && mc().level == null)) return screen;
         if (menuBroken || !ok()) return screen;
         UiScreen menu = Hammer.mainMenu();
@@ -1728,7 +1738,8 @@ public final class FabricPlatform implements Platform, Game {
         if (!drawn) {
             // Never let one of our screens take the game down: close it; a broken main menu gives way to the vanilla one.
             if (ui instanceof MainMenuScreen) menuBroken = true;
-            setScreen(null);
+            // a server or options screen of ours that failed gives way to the game's own one
+            setScreen(OwnScreens.fallback(ui));
         }
     }
 
@@ -1864,6 +1875,10 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public boolean supports(Feature feature) {
+        // the game's options are objects our screen can read and set from 1.19 on; older games keep their own screen
+        //#if MC < 1.19
+        if (feature == Feature.OPTIONS_SCREEN) return false;
+        //#endif
         // the block outline's thickness is a setting of the game's own drawing only from 1.21.11 on (OutlineMixin)
         // motion blur needs post effects whose targets live from frame to frame (1.21.6 on)
         //#if MC < 1.21.8
@@ -1901,8 +1916,22 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public void show(UiScreen screen) {
-        setScreen(screen == null ? null : new BridgeScreen(screen));
+        // „Back” on a screen of ours that stands in for one of the game's goes where the game's would (the pause menu)
+        Screen back = screen == null ? OwnScreens.backOf(screen()) : null;
+        setScreen(screen == null ? back : new BridgeScreen(screen));
     }
+
+    @Override
+    public Servers servers() {
+        return ServerBook.INSTANCE;
+    }
+
+    //#if MC >= 1.19
+    @Override
+    public GameOptions options() {
+        return GameOpts.INSTANCE.usable() ? GameOpts.INSTANCE : null;
+    }
+    //#endif
 
     /** A vanilla screen {@link #showVanilla} opens on the next tick. */
     private static volatile Runnable pendingOpen;
@@ -1917,15 +1946,17 @@ public final class FabricPlatform implements Platform, Game {
 
     private static void openVanilla(Vanilla which, UiScreen back) {
         Minecraft mc = mc();
-        Screen parent = back == null ? null : new BridgeScreen(back);
+        // asked for from a screen of ours that stands in for one of the game's: „Back” leads where that one led
+        Screen parent = back == null ? OwnScreens.backOf(screen()) : new BridgeScreen(back);
         switch (which) {
             case SINGLEPLAYER -> setScreen(new SelectWorldScreen(parent));
-            case MULTIPLAYER -> setScreen(new JoinMultiplayerScreen(parent));
+            // the game's own lists, asked for on purpose: these two are never swapped for ours
+            case MULTIPLAYER -> setScreen(OwnScreens.classic(new JoinMultiplayerScreen(parent)));
             case CONTROLS -> setScreen(new KeyBindsScreen(parent, mc.options));
             //#if MC >= 26.1 && MC < 26.3
-            default -> setScreen(new OptionsScreen(parent, mc.options, mc.level != null));
+            default -> setScreen(OwnScreens.classic(new OptionsScreen(parent, mc.options, mc.level != null)));
             //#else
-            default -> setScreen(new OptionsScreen(parent, mc.options));
+            default -> setScreen(OwnScreens.classic(new OptionsScreen(parent, mc.options)));
             //#endif
         }
     }
@@ -2565,7 +2596,7 @@ public final class FabricPlatform implements Platform, Game {
     }
 
     /** A PNG as the texture hammerclient:textures/&lt;name&gt;.png → {width, height}, or null when it is no usable picture. */
-    private static int[] image(String name, java.io.InputStream in) throws java.io.IOException {
+    static int[] image(String name, java.io.InputStream in) throws java.io.IOException {
         com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in);
         int w = image.getWidth();
         int h = image.getHeight();

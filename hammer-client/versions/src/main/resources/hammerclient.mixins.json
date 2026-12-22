@@ -33,6 +33,8 @@
     "MouseMixin",
     "OldHandsMixin",
     "OptionAccessor",
+    "OptionsScreenAccessor",
+    "JoinScreenAccessor",
     "OldTooltipDrawMixin",
     "OldTooltipMixin",
     "OptionsMixin",
