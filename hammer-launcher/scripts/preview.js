@@ -4347,46 +4347,46 @@ async function main() {
     // Szukaj: nothing typed, a word, a setting, nothing found
     await page.keyboard.press('Control+k');
     await page.locator('.palette').waitFor();
-    await shot('150-szukaj');
+    await shot('400-szukaj');
     await wide('Szukaj');
     await page.locator('.pal-input').fill('mody');
-    await shot('150b-szukaj-wyniki');
+    await shot('400b-szukaj-wyniki');
     await page.locator('.pal-filter[data-filter="setting"]').click();
     await page.locator('.pal-input').fill('ram');
-    await shot('150c-szukaj-ustawienia');
-    await small('150d-szukaj-male-okno', () => wide('Szukaj, małe okno'));
+    await shot('400c-szukaj-ustawienia');
+    await small('400d-szukaj-male-okno', () => wide('Szukaj, małe okno'));
     await page.locator('.pal-input').fill('qqqzzzxx');
     await page.locator('.pal-empty').waitFor();
-    await shot('150e-szukaj-nic');
+    await shot('400e-szukaj-nic');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await count('.palette', 0);
     // the sheet with the shortcuts
     await page.evaluate(() => window.HS.paletteUi.shortcuts());
     await page.locator('.key-sheet').waitFor();
-    await shot('151-skroty');
-    await small('151b-skroty-male-okno', () => wide('Skróty, małe okno'));
+    await shot('401-skroty');
+    await small('401b-skroty-male-okno', () => wide('Skróty, małe okno'));
     await closeModal();
     // the instance's page, tab by tab
     await page.evaluate(() => window.HS.instanceUi.open('hammershop', 'overview'));
     await page.locator('.hub-overview').waitFor();
-    await shot('152-strona-instancji');
+    await shot('402-strona-instancji');
     await fits('Strona instancji');
     await wide('Strona instancji');
-    for (const [tab, name] of [['mods', '152b-strona-instancji-mody'], ['worlds', '152c-strona-instancji-swiaty'], ['servers', '152d-strona-instancji-serwery'], ['shots', '152e-strona-instancji-zrzuty'], ['console', '152f-strona-instancji-konsola'], ['settings', '152g-strona-instancji-ustawienia']]) {
+    for (const [tab, name] of [['mods', '402b-strona-instancji-mody'], ['worlds', '402c-strona-instancji-swiaty'], ['servers', '402d-strona-instancji-serwery'], ['shots', '402e-strona-instancji-zrzuty'], ['console', '402f-strona-instancji-konsola'], ['settings', '402g-strona-instancji-ustawienia']]) {
       await page.locator(`.hub-tab[data-tab="${tab}"]`).click();
       await page.waitForTimeout(350);
       await shot(name);
       await fits(`Strona instancji – ${tab}`);
       await wide(`Strona instancji – ${tab}`);
     }
-    await small('152h-strona-instancji-male-okno', async () => {
+    await small('402h-strona-instancji-male-okno', async () => {
       await page.locator('.hub-tab[data-tab="overview"]').click();
       await page.waitForTimeout(250);
       await fits('Strona instancji, małe okno');
       await wide('Strona instancji, małe okno');
     });
-    await small('152i-strona-instancji-mody-male-okno', async () => {
+    await small('402i-strona-instancji-mody-male-okno', async () => {
       await page.locator('.hub-tab[data-tab="mods"]').click();
       await page.waitForTimeout(350);
       await fits('Strona instancji – mody, małe okno');
@@ -4399,22 +4399,22 @@ async function main() {
     for (const id of ['accounts', 'game', 'java', 'sound', 'files', 'look', 'backup', 'disk', 'updates', 'about']) {
       await page.evaluate((cat) => window.HS.settingsUi.show(cat), id);
       await count('.settings > .card:not([hidden])', 1);
-      await shot(`153-ustawienia-${id}`);
+      await shot(`403-ustawienia-${id}`);
       await fits(`Ustawienia – ${id}`);
       await wide(`Ustawienia – ${id}`);
     }
-    await small('153b-ustawienia-kategorie-male-okno', async () => {
+    await small('403b-ustawienia-kategorie-male-okno', async () => {
       await page.evaluate(() => window.HS.settingsUi.show('game'));
       await fits('Ustawienia – kategorie, małe okno');
       await wide('Ustawienia – kategorie, małe okno');
     });
     await page.locator('.set-search input').fill('ram');
     await page.locator('.settings.searching .hit').first().waitFor();
-    await shot('153c-ustawienia-szukaj');
+    await shot('403c-ustawienia-szukaj');
     await fits('Ustawienia – szukanie');
     await page.locator('.set-search input').fill('qqqzzzxx');
     await page.waitForTimeout(200);
-    await shot('153d-ustawienia-szukaj-nic');
+    await shot('403d-ustawienia-szukaj-nic');
     await page.locator('.set-search input').fill('');
     await page.evaluate(() => window.HS.settingsUi.show('accounts'));
   }

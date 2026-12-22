@@ -43,7 +43,7 @@
 @keyframes live-dot{50%{box-shadow:0 0 0 5px rgba(94,224,141,.05),0 0 14px rgba(94,224,141,.95)}}
 .sidebar-foot{flex:none;margin-top:10px}
 /* the Discord card is as wide as the cards around it, whatever the language */
-.sidebar-foot .discord-mini{width:100%}
+.sidebar-foot .discord-mini{width:100%;gap:8px;padding-left:10px;padding-right:10px}
 @media (max-height:720px){.nav-item{padding:0 14px}.sidebar-foot{margin-top:8px}}
 @media (max-height:680px){.nav{gap:1px}.nav-item{padding:0 14px}.nav-item svg.i{width:15px;height:15px}.sidebar-foot{margin-top:6px}}
 
