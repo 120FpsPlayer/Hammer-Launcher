@@ -467,7 +467,7 @@ public final class FabricPlatform implements Platform, Game {
             try {
                 Screen own = OwnScreens.swap(screen);
                 if (own != null) return own;
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 Log.warn("Ekran Hammer nie zastąpił ekranu gry", e);
             }
         }
@@ -1921,15 +1921,25 @@ public final class FabricPlatform implements Platform, Game {
         setScreen(screen == null ? back : new BridgeScreen(screen));
     }
 
+    private static Servers serverBook;
+    private static boolean serverBookFailed;
+
     @Override
     public Servers servers() {
-        return ServerBook.INSTANCE;
+        if (serverBookFailed) return null;
+        if (serverBook == null) serverBook = OwnScreens.guarded(Servers.class, ServerBook.INSTANCE, () -> serverBookFailed = true);
+        return serverBook;
     }
 
     //#if MC >= 1.19
+    private static OptionBook optionBook;
+    private static boolean optionBookFailed;
+
     @Override
     public OptionBook options() {
-        return GameOpts.INSTANCE.usable() ? GameOpts.INSTANCE : null;
+        if (optionBookFailed || !GameOpts.INSTANCE.usable()) return null;
+        if (optionBook == null) optionBook = OwnScreens.guarded(OptionBook.class, GameOpts.INSTANCE, () -> optionBookFailed = true);
+        return optionBook;
     }
     //#endif
 

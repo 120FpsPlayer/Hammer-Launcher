@@ -1,6 +1,5 @@
 package pl.hammershop.client.fabric;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import pl.hammershop.client.Hammer;
@@ -87,12 +86,41 @@ final class OwnScreens {
 
     /** The game's own screen in place of one of ours that failed to draw (Hammer no longer swaps it). */
     static Screen fallback(UiScreen ui) {
-        Minecraft mc = Minecraft.getInstance();
         if (ui instanceof ServersScreen) return classic(new JoinMultiplayerScreen(parentFor(ui)));
         //#if MC >= 1.19
         if (ui instanceof pl.hammershop.client.screens.OptionsScreen) return classic(GameOpts.gameScreen(parentFor(ui)));
         //#endif
         return null;
+    }
+
+    /**
+     * The game's side of one of our screens behind a safety net: whatever goes wrong in there (a game version that
+     * behaves differently than expected) is written to the log once, `broke` switches the Hammer screen off for
+     * this run of the game, and the game's own screen opens in its place. Our screen never takes the game down.
+     */
+    @SuppressWarnings("unchecked")
+    static <T> T guarded(Class<T> type, T real, Runnable broke) {
+        return (T) java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (self, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) return method.invoke(real, args);
+            try {
+                return method.invoke(real, args);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                pl.hammershop.client.core.Log.warn("Ekran Hammer: „" + method.getName() + "” nie działa na tej wersji gry – zostaje ekran gry", e.getCause());
+                broke.run();
+                later(() -> {
+                    // only when one of the two screens is still up: it gives way to the game's own
+                    if (FabricPlatform.screen() instanceof BridgeScreen b) {
+                        Screen classic = fallback(b.ui);
+                        if (classic != null) FabricPlatform.setScreen(classic);
+                    }
+                });
+                Class<?> out = method.getReturnType();
+                if (out == boolean.class) return false;
+                if (out == java.util.List.class) return java.util.List.of();
+                if (out == String.class) return "";
+                return null;
+            }
+        });
     }
 
     static void later(Runnable action) {
@@ -111,7 +139,7 @@ final class OwnScreens {
             if (next == null) return;
             try {
                 next.run();
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 pl.hammershop.client.core.Log.warn("Ekran Hammer: nie udało się wykonać akcji", e);
             }
         }
