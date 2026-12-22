@@ -59,6 +59,9 @@ public final class Config {
     public float hudScale = 1f;
     public static final float HUD_SCALE_MIN = 0.5f;
     public static final float HUD_SCALE_MAX = 1.5f;
+    /** The HUD editor: elements catch edges, the centre and each other while dragged; the grid's step in GUI pixels (0 = none). */
+    public boolean hudSnap = true;
+    public int hudGrid = 0;
     /** Look of the HUD plates: "classic", or with Hammer+ "glass", "neon", "outline". */
     public String hudStyle = "classic";
     /** Picture behind the Hammer menus: "default", or with Hammer+ "night", "aurora", "lava", "gold", "custom" (own picture). */

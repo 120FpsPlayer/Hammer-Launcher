@@ -20,6 +20,13 @@ public final class Input {
     public static final int KEY_1 = 49;
     public static final int KEY_PAD_1 = 321;
     public static final int MOD_CTRL = 2;
+    /** The HUD editor: arrows move the selected element (with Shift further), Ctrl+Z / Ctrl+Y undo and redo, G is the grid. */
+    public static final int KEY_DOWN = 264;
+    public static final int KEY_UP = 265;
+    public static final int KEY_G = 71;
+    public static final int KEY_Y = 89;
+    public static final int KEY_Z = 90;
+    public static final int MOD_SHIFT = 1;
 
     private final boolean[] down = new boolean[3];
     private final boolean[] pressed = new boolean[3];

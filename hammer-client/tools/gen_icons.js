@@ -42,6 +42,10 @@ const ICONS = {
   camera: 'camera', chart: 'chart-simple', afk: 'bed', calculator: 'calculator', pause: 'circle-pause', tasks: 'list-check',
   timer: 'hourglass-end',
   discord: 'brands/discord',
+  // the HUD editor's tools, the „Wydajność” tab and the modules that came with it
+  redo: 'rotate-right', magnet: 'magnet', updown: 'arrows-up-down', rocket: 'rocket', turbo: 'forward-fast', ghost: 'ghost',
+  chest: 'box-archive', nametag: 'tag', film: 'film', chip: 'microchip', pulse: 'wave-square', bullseye: 'bullseye',
+  feather: 'feather', tower: 'tower-broadcast', slots: 'grip', zip: 'file-zipper', idcard: 'id-card',
 };
 
 (async () => {

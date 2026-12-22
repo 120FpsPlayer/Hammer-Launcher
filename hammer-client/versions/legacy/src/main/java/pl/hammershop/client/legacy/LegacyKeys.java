@@ -52,6 +52,16 @@ final class LegacyKeys {
                 return Input.KEY_LEFT;
             case Keyboard.KEY_RIGHT:
                 return Input.KEY_RIGHT;
+            case Keyboard.KEY_UP:
+                return Input.KEY_UP;
+            case Keyboard.KEY_DOWN:
+                return Input.KEY_DOWN;
+            case Keyboard.KEY_G:
+                return Input.KEY_G;
+            case Keyboard.KEY_Y:
+                return Input.KEY_Y;
+            case Keyboard.KEY_Z:
+                return Input.KEY_Z;
             case Keyboard.KEY_NUMPAD1:
                 return Input.KEY_PAD_1;
             case Keyboard.KEY_NUMPAD2:
@@ -78,6 +88,10 @@ final class LegacyKeys {
     }
 
     /** A Ctrl key is held. */
+    static boolean shift() {
+        return Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT);
+    }
+
     static boolean ctrl() {
         return Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL)
             || Keyboard.isKeyDown(Keyboard.KEY_LMETA) || Keyboard.isKeyDown(Keyboard.KEY_RMETA);

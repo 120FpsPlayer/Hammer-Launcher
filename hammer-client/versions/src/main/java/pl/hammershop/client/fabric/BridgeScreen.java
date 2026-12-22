@@ -162,10 +162,22 @@ public final class BridgeScreen extends Screen {
         if (key == InputConstants.KEY_E) return Input.KEY_E;
         if (key == InputConstants.KEY_LEFT) return Input.KEY_LEFT;
         if (key == InputConstants.KEY_RIGHT) return Input.KEY_RIGHT;
+        if (key == InputConstants.KEY_UP) return Input.KEY_UP;
+        if (key == InputConstants.KEY_DOWN) return Input.KEY_DOWN;
+        if (key == InputConstants.KEY_G) return Input.KEY_G;
+        if (key == InputConstants.KEY_Y) return Input.KEY_Y;
+        if (key == InputConstants.KEY_Z) return Input.KEY_Z;
         if (key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9) return Input.KEY_1 + (key - InputConstants.KEY_1);
         if (key >= InputConstants.KEY_NUMPAD1 && key <= InputConstants.KEY_NUMPAD9) return Input.KEY_PAD_1 + (key - InputConstants.KEY_NUMPAD1);
         return -1;
     }
+
+    /** Shift in the game's key events (the game's own constant has a name only from 26.3 on). */
+    //#if MC >= 26.3
+    private static final int MOD_SHIFT = InputConstants.MOD_SHIFT;
+    //#else
+    private static final int MOD_SHIFT = 1; // GLFW_MOD_SHIFT
+    //#endif
 
     private static int neutralButton(int button) {
         if (button == InputConstants.MOUSE_BUTTON_LEFT) return 0;
@@ -191,7 +203,7 @@ public final class BridgeScreen extends Screen {
     private boolean key(int gameKey, int gameMods) {
         int key = neutralKey(gameKey);
         if (key == Input.KEY_ESCAPE) Hammer.escape(ui);
-        else if (key >= 0) Hammer.input().key(key, (gameMods & InputConstants.MOD_CONTROL) != 0 ? Input.MOD_CTRL : 0);
+        else if (key >= 0) Hammer.input().key(key, ((gameMods & InputConstants.MOD_CONTROL) != 0 ? Input.MOD_CTRL : 0) | ((gameMods & MOD_SHIFT) != 0 ? Input.MOD_SHIFT : 0));
         return true;
     }
 
