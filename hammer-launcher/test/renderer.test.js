@@ -134,6 +134,7 @@ ui('a download in progress does not eat clicks: progress moves only the progress
       HS.state.selectInstance('hammershop');
     });
     await nav('Optymalizacja');
+    await page.locator('.opt-tab[data-section="fps"]').click(); // (the test's card lives in the section „Test FPS”)
     await page.locator('.bench .bench-form').waitFor();
     await page.evaluate(() => {
       HS.state.running.set('hammershop', 'preparing');
@@ -311,8 +312,171 @@ ui('Optymalizacja: the summary names the instance that was optimised, also when 
     await page.evaluate(() => HS.state.selectInstance('survival'));
     await page.evaluate(() => window.__letGo());
     await page.locator('.modal').waitFor();
-    assert.equal(await page.locator('.modal .muted').first().innerText(), 'Oto, co launcher zrobił dla „Hammer”:');
+    assert.equal(await page.locator('.modal .muted').first().innerText(), 'Oto, co launcher zrobił dla „Hammer” – i po co:');
   });
+});
+
+ui('Optymalizacja: „Szybko” with the state of the instance and six sections – every old card is still there, in both window sizes', async () => {
+  for (const [width, height] of [[1366, 768], [1040, 660]]) {
+    await withLauncher({ width, height }, async ({ page, nav, until }) => {
+      await nav('Optymalizacja');
+      await until(() => document.querySelectorAll('.opt-stat').length === 6 && !/Sprawdzam/.test(document.querySelector('.opt-stats').textContent));
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.opt-stat small')].map((x) => x.textContent)), ['Mody FPS', 'Grafika', 'Pamięć', 'Flagi Javy', 'Kontrola modów', 'Przed startem']);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.opt-tab')].map((b) => b.dataset.section)), ['mods', 'extras', 'gfx', 'java', 'system', 'fps']);
+      assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.opt-tab')].map((b) => Math.round(b.getBoundingClientRect().top))).size), 1, `${width} px: the tabs stand in one row`);
+      // the one big button is on the first screen, and a healthy instance has no „Do sprawdzenia”
+      const all = await page.locator('button[data-install="all"]').boundingBox();
+      assert.ok(all.y + all.height < height, `${width}×${height}: „Zoptymalizuj wszystko” without scrolling`);
+      assert.equal(await page.locator('.opt-notes').count(), 0);
+      // each section shows its own cards – nothing of the old page is lost
+      const marks = {
+        mods: ['.tier-head', 'label.check'],
+        extras: ['.opt-extra'],
+        gfx: ['.preset', '.shader-card'],
+        java: ['.ram input', '.opt-ram-how', 'button:has-text("Pokaż flagi")'],
+        system: ['[data-tour="priority"]', '[data-tour="gpu"]', '[data-tour="laptop"]', '[data-tour="laptop-level"]', '[data-tour="power"]', '[data-tour="after"]'],
+        fps: ['.bench'],
+      };
+      for (const [key, list] of Object.entries(marks)) {
+        await page.locator(`.opt-tab[data-section="${key}"]`).click();
+        await until((k) => document.querySelector('.opt-section')?.dataset.section === k && document.querySelector('.opt-tab.on')?.dataset.section === k, key);
+        for (const mark of list) {
+          await page.locator('.opt-section').locator(mark).first().waitFor({ state: 'attached' });
+        }
+        assert.equal(await page.evaluate(() => { const v = document.getElementById('view'); return v.scrollWidth <= v.clientWidth + 1; }), true, `${key} at ${width} px: nothing wider than the page`);
+        assert.equal(await page.evaluate(() => [...document.querySelectorAll('#view .card')].every((c) => c.getBoundingClientRect().right <= document.getElementById('view').getBoundingClientRect().right + 1)), true, `${key} at ${width} px: no card sticks out`);
+      }
+      // a tile of the state leads to its section; the section is remembered when the page is opened again
+      await page.locator('.opt-stat', { hasText: 'Grafika' }).click();
+      await until(() => document.querySelector('.opt-tab.on')?.dataset.section === 'gfx');
+      await nav('Graj');
+      await nav('Optymalizacja');
+      await until(() => document.querySelector('.opt-tab.on')?.dataset.section === 'gfx');
+    });
+  }
+});
+
+ui('Optymalizacja: „Ulepszenia gry” are switches of their own – „Zoptymalizuj wszystko” reports what it added and why, and adds none of them', async () => {
+  const record = () => {
+    const apply = window.hs.optimizer.apply;
+    window.__applied = [];
+    window.hs.optimizer.apply = (id, opts) => (window.__applied.push(JSON.parse(JSON.stringify(opts))), apply(id, opts));
+  };
+  await withLauncher({ patch: record }, async ({ page, nav, until }) => {
+    await nav('Optymalizacja');
+    await page.locator('.opt-tab[data-section="extras"]').click();
+    await until(() => document.querySelectorAll('.opt-extra').length >= 10);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.opt-section .tier-head b')].map((b) => b.textContent)), ['Wygląd', 'Dźwięk', 'Wygoda']);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.opt-extra.on')].map((r) => r.dataset.extra)), ['modmenu', 'appleskin']);
+    // a mod with no build for this game version has no switch, only the reason
+    assert.equal(await page.locator('.opt-extra.na label.switch').count(), 0);
+    assert.match(await page.locator('.opt-extra.na .state').first().innerText(), /^Brak dla /);
+    // the honest warning beside a heavy one
+    assert.match(await page.locator('.opt-extra[data-extra="distanthorizons"] .opt-extra-note').innerText(), /Tylko mocny komputer/);
+
+    await page.locator('.opt-extra[data-extra="fallingleaves"] label.switch').click();
+    await until(() => document.querySelector('.opt-extra.on[data-extra="fallingleaves"]'));
+    assert.deepEqual(await page.evaluate(() => window.__applied), [{ extras: { on: ['fallingleaves'] } }], 'one switch – one small job, nothing else');
+    await page.locator('.toast', { hasText: 'Włączono: Falling Leaves.' }).waitFor();
+    assert.match(await page.locator('.opt-tab[data-section="extras"]').innerText(), /3/, 'the tab counts what is on');
+
+    // „Zoptymalizuj wszystko”: never an „Ulepszenie gry”, and a report that says what and why
+    await page.evaluate(() => ((window.__applied = []), (document.getElementById('view').scrollTop = 0)));
+    await page.locator('button[data-install="all"]').click();
+    await page.locator('.modal .opt-added li').first().waitFor();
+    const sent = await page.evaluate(() => window.__applied);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].extras, undefined);
+    assert.equal(sent[0].mods, true);
+    const added = await page.evaluate(() => [...document.querySelectorAll('.modal .opt-added li')].map((li) => [li.querySelector('b').textContent, li.querySelector('span').textContent]));
+    assert.ok(added.length >= 3 && added.every(([name, why]) => name.length > 2 && why.length > 15), `each added mod with its reason: ${JSON.stringify(added)}`);
+    assert.ok(!added.some(([name]) => /Falling Leaves|AppleSkin|Mod Menu/.test(name)));
+    const report = await page.locator('.modal').innerText();
+    assert.match(report, /Oto, co launcher zrobił dla „Hammer” – i po co:/);
+    assert.match(report, /Kontrola modów: bez problemów/);
+    assert.doesNotMatch(report, /\d ?%|\+\d+ FPS/, 'no promised numbers');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.opt-extra.on')].map((r) => r.dataset.extra).sort()), ['appleskin', 'fallingleaves', 'modmenu']);
+
+    // off: the file is only switched off
+    await page.evaluate(() => (window.__applied = []));
+    await page.locator('.opt-extra[data-extra="fallingleaves"] label.switch').click();
+    await until(() => !document.querySelector('.opt-extra.on[data-extra="fallingleaves"]'));
+    assert.deepEqual(await page.evaluate(() => window.__applied), [{ extras: { off: ['fallingleaves'] } }]);
+  });
+
+  // a game version or loader the set was never started on: no switches, and the page says where it was
+  const untested = () => {
+    const plan = window.hs.optimizer.plan;
+    window.hs.optimizer.plan = async (id, opts) => (opts?.extras ? { supported: false, untested: true, started: { loaders: ['fabric'], versions: ['1.21.1', '26.4.1'] }, groups: [], mods: [] } : plan(id, opts));
+  };
+  for (const lang of ['pl', 'en']) {
+    await withLauncher({ patch: untested, lang }, async ({ page, nav, until }) => {
+      await nav(lang === 'en' ? 'Optimization' : 'Optymalizacja');
+      await page.locator('.opt-tab[data-section="extras"]').click();
+      const text = await until(() => {
+        const t = document.querySelector('.opt-section .empty')?.innerText ?? '';
+        return /1\.21\.1, 26\.4\.1/.test(t) && (document.documentElement.lang !== 'en' || /Checked so far/.test(t)) ? t : null;
+      });
+      assert.equal(await page.locator('.opt-extra').count(), 0);
+      if (lang === 'pl') assert.match(text, /Jeszcze nie dla tej instancji[\s\S]*Na razie sprawdziliśmy Fabric na Minecrafcie 1\.21\.1, 26\.4\.1\. Ta instancja ma Fabric /);
+      else assert.doesNotMatch(await page.locator('.opt-section').innerText(), /[ąćęłńóśźż]|Jeszcze|sprawdzi/i, 'no Polish left');
+    });
+  }
+});
+
+ui('Optymalizacja: „Do sprawdzenia” – mods that fight each other fixed with one click, warnings before a start with their own fix', async () => {
+  const jar = (file, modId, title, versionNumber) => ({ file, modId, title, versionNumber, enabled: true });
+  const health = {
+    conflicts: require('../src/main/modcheck').check(
+      { id: 'hammershop', loader: 'fabric', mcVersion: '1.21.1', dir: '/nowhere' },
+      [jar('hammer-client-2.7.2.jar', 'hammerclient', 'Hammer Client', '2.7.2'), jar('OptiFine_1.21.1_HD_U_J1.jar', 'optifine', 'OptiFine', 'HD_U_J1'), jar('sodium-fabric-0.6.5+mc1.21.1.jar', 'sodium', 'Sodium', '0.6.5'), jar('lithium-fabric-0.13.0.jar', 'lithium', 'Lithium', '0.13.0'), jar('lithium-fabric-0.14.3.jar', 'lithium', 'Lithium', '0.14.3')],
+      { loaders: () => ['fabric'] },
+    ),
+    warnings: require('../src/main/preflight').check({ memoryMb: 12288, advisedMb: 4096, totalMem: 16 * 1024 ** 3, freeMem: 14 * 1024 ** 3, diskFree: 3.8 * 1024 ** 3, modCount: 16, viewDistance: 24, gpuClass: 'integrated', packs: [] }),
+  };
+  assert.deepEqual(health.conflicts.map((c) => c.key), ['old-hammer', 'optifine-sodium', 'duplicate:lithium']);
+  assert.deepEqual(health.warnings.map((w) => w.key), ['ram-over', 'disk', 'view']);
+  const patch = (h) => {
+    window.__optHealth = h;
+    window.__calls = [];
+    const update = window.hs.instances.update;
+    window.hs.instances.update = (id, p) => (window.__calls.push(['memory', p.memoryMb]), update(id, p));
+    window.hs.gameOptions.write = async (id, p) => (window.__calls.push(['view', p.renderDistance]), {});
+  };
+  for (const lang of ['pl', 'en']) {
+    await withLauncher({ patch, arg: health, lang }, async ({ page, nav, until }) => {
+      await nav(lang === 'en' ? 'Optimization' : 'Optymalizacja');
+      await until(() => document.querySelectorAll('.opt-note').length === 6);
+      if (lang === 'en') {
+        await until(() => /Needs a look/.test(document.querySelector('.opt-notes')?.innerText ?? '') && !/Kontrola|Napraw|Ustaw/.test(document.querySelector('.opt-notes').innerText));
+        const text = await page.locator('.opt-notes').innerText();
+        assert.match(text, /Mod check/i);
+        assert.match(text, /Before you start/i);
+        assert.match(text, /OptiFine and Sodium together/);
+        assert.match(text, /Set distance 10/);
+        assert.doesNotMatch(text.replace(/[^\n]*\.jar[^\n]*/g, ''), /[ąćęłńóśźż]/i, 'no Polish left');
+        return;
+      }
+      // the state tiles say it too, and lead to the list
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.opt-stat')].slice(4).map((t) => [t.className.replace('opt-stat ', ''), t.querySelector('b').textContent])), [['bad', 'Napraw: 3'], ['warn', 'Uwagi: 2']]);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.opt-note b')].map((b) => b.textContent)), [...health.conflicts.map((c) => c.title), ...health.warnings.map((w) => w.title)]);
+      assert.equal(await page.evaluate(() => { const n = document.querySelector('.opt-notes').getBoundingClientRect(); const v = document.getElementById('view').getBoundingClientRect(); return n.right <= v.right + 1; }), true);
+      // one finding fixed: only its file is switched off
+      await page.locator('.opt-note', { hasText: 'OptiFine i Sodium naraz' }).locator('button[data-install="fix"]').click();
+      await until(() => document.querySelectorAll('.opt-note').length === 5);
+      await page.locator('.toast', { hasText: 'Wyłączono: OptiFine. Włączysz je z powrotem w Mody → Zainstalowane.' }).waitFor();
+      // „Napraw wszystko (2)” takes the rest of the mod problems; the warnings stay
+      await page.locator('.opt-notes .card-head button[data-install="fix"]', { hasText: 'Napraw wszystko (2)' }).click();
+      await until(() => document.querySelectorAll('.opt-note').length === 3 && !document.querySelector('.opt-notes button[data-install="fix"]'));
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.opt-stat')].slice(4).map((t) => t.querySelector('b').textContent)), ['W porządku', 'Uwagi: 2']);
+      // a warning's own fix: the advised memory, the advised render distance
+      await page.locator('.opt-note', { hasText: 'Gra ma 12 GB z 16 GB całej pamięci' }).locator('button', { hasText: 'Ustaw 4 GB' }).click();
+      await until(() => window.__calls.length === 1);
+      await page.locator('.opt-note', { hasText: 'Zasięg widzenia 24' }).locator('button', { hasText: 'Ustaw zasięg 10' }).click();
+      assert.deepEqual(await until(() => window.__calls.length === 2 && window.__calls), [['memory', 4096], ['view', 10]]);
+    });
+  }
 });
 
 ui('Optymalizacja: the game drew on the weak card – the steps to give Java the fast one, also from the note above the game', async () => {
@@ -366,6 +530,8 @@ ui('Optymalizacja: the game drew on the weak card – the steps to give Java the
   };
   await withLauncher({ patch: fastCard }, async ({ page, nav }) => {
     await nav('Optymalizacja');
+    assert.equal(await page.locator('.opt-tab.on').getAttribute('data-section'), 'mods', 'the fast card: the page opens as always');
+    await page.locator('.opt-tab[data-section="system"]').click(); // (the graphics card's row lives in „System i laptop”)
     await page.locator('.gpu-seen').waitFor();
     assert.equal(await page.locator('.gpu-seen').innerText(), 'Ostatnio gra rysowała na: NVIDIA GeForce RTX 3060 Laptop GPU');
     assert.equal(await page.locator('.gpu-help').count(), 0);
@@ -751,10 +917,21 @@ ui('Samouczek after the update: once more, „nowy” on the first card – „W
     assert.equal(await page.locator('.tour-skip-part').count(), 1, 'a long chapter can be skipped');
     // card by card – each step lights up its own part of the page
     const seen = [];
+    const where = {};
     while ((await part()) === 'Więcej FPS') {
-      seen.push(await page.locator('.tour-title').textContent());
+      const title = await page.locator('.tour-title').textContent();
+      seen.push(title);
+      where[title] = await page.evaluate(() => HS.optimizeUi.section());
       await next();
     }
+    // the page is in sections now: a step opens the section its card lives in
+    assert.deepEqual(
+      ['Mody wydajnościowe', 'Ulepszenia gry', 'Ustawienia grafiki', 'Shadery', 'Pamięć RAM', 'Flagi Javy', 'Priorytet i karta graficzna', 'Tryb laptopa', 'Po uruchomieniu gry', 'Test FPS'].map((t) => where[t]),
+      ['mods', 'extras', 'gfx', 'gfx', 'java', 'java', 'system', 'system', 'system', 'fps'],
+    );
+    assert.deepEqual(seen.slice(0, 4), ['Więcej FPS – najprościej', 'Stan tej instancji', 'Twój komputer', 'Sekcje']);
+    assert.equal(seen.at(-1), 'Test FPS', 'the chapter ends with the measurement');
+    assert.equal(seen.length, 16);
     for (const t of ['Twój komputer', 'Test FPS', 'Pamięć RAM', 'Flagi Javy', 'Ustawienia grafiki', 'Mody wydajnościowe', 'Shadery', 'Priorytet i karta graficzna', 'Tryb laptopa', 'Moc trybu laptopa', 'Plan zasilania na czas gry', 'Po uruchomieniu gry']) assert.ok(seen.includes(t), `${t} in ${seen.join(', ')}`);
     // back to „Tryb laptopa”: the ring stands around the switch's row, a tip under the text
     while ((await page.locator('.tour-title').textContent()) !== 'Tryb laptopa') {

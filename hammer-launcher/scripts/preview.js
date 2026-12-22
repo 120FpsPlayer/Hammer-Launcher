@@ -731,6 +731,39 @@ function mock() {
     window.__emit('game:state', { instanceId: id, state: on ? 'running' : 'exited', code: 0, playedMs: 1000 });
   };
 
+  // Optymalizacja → „Ulepszenia gry”: what main/extras.js offers (a shorter list), and what is switched on per instance.
+  const OPT_EXTRA_GROUPS = [
+    { key: 'wyglad', title: 'Wygląd', icon: 'sparkles', text: 'Ładniejszy świat bez shaderów – same ozdoby.' },
+    { key: 'dzwiek', title: 'Dźwięk', icon: 'volume', text: 'Kroki, echo i odgłosy otoczenia.' },
+    { key: 'wygoda', title: 'Wygoda', icon: 'mouse', text: 'Drobiazgi, które ułatwiają życie – bez grania za Ciebie.' },
+  ];
+  const OPT_EXTRAS = [
+    { slug: 'lambdynamiclights', name: 'LambDynamicLights', group: 'wyglad', why: 'Pochodnia w ręce naprawdę świeci – oświetla jaskinię, zanim ją postawisz.' },
+    { slug: 'continuity', name: 'Continuity', group: 'wyglad', why: 'Łączone tekstury: szkło bez ramek i ładniejsze półki z książkami (z paczek tekstur).' },
+    { slug: 'bettergrassify', name: 'BetterGrassify', group: 'wyglad', why: 'Trawa i śnieg schodzą po bokach bloków – wzgórza bez pasków ziemi.' },
+    { slug: 'fallingleaves', name: 'Falling Leaves', group: 'wyglad', why: 'Z drzew spadają liście w kolorze korony.' },
+    { slug: 'not-enough-animations', name: 'Not Enough Animations', group: 'wyglad', why: 'Postać naprawdę je, pije, trzyma mapę i wiosłuje – widać to w F5 i u innych graczy.' },
+    { slug: 'distanthorizons', name: 'Distant Horizons', group: 'wyglad', why: 'Daleki teren w uproszczonej wersji – widzisz góry kilka razy dalej niż sięga zwykły zasięg widzenia.', note: 'Tylko mocny komputer: potrzebuje dobrej karty graficznej, kilku GB pamięci i miejsca na dysku.' },
+    { slug: 'presence-footsteps', name: 'Presence Footsteps', group: 'dzwiek', why: 'Inny odgłos kroków na trawie, drewnie, kamieniu i w wodzie.' },
+    { slug: 'sound-physics-remastered', name: 'Sound Physics Remastered', group: 'dzwiek', why: 'Echo w jaskiniach i dźwięk stłumiony przez ściany – słychać, skąd coś dobiega.', lib: 'Cloth Config API' },
+    { slug: 'ambientsounds', name: 'AmbientSounds', group: 'dzwiek', why: 'Odgłosy otoczenia: ptaki w lesie, wiatr w górach, szum morza, krople w jaskiniach.', lib: 'CreativeCore' },
+    { slug: 'modmenu', name: 'Mod Menu', group: 'wygoda', why: 'Lista modów w menu gry – ustawienia każdego moda pod jednym przyciskiem.' },
+    { slug: 'appleskin', name: 'AppleSkin', group: 'wygoda', why: 'Pokazuje na pasku głodu, ile da jedzenie, które trzymasz.' },
+    { slug: 'mouse-tweaks', name: 'Mouse Tweaks', group: 'wygoda', why: 'Przenoszenie przedmiotów przeciąganiem i kółkiem myszy – Ty klikasz, mod nic nie robi sam.' },
+    { slug: 'controlify', name: 'Controlify', group: 'wygoda', why: 'Gra na padzie (Xbox, PlayStation, Switch) z wygodnymi menu.', available: false },
+    { slug: 'jei', name: 'Just Enough Items', group: 'wygoda', why: 'Receptury i zastosowania każdego przedmiotu pod ręką w ekwipunku.' },
+    { slug: 'enchantment-descriptions', name: 'Enchantment Descriptions', group: 'wygoda', why: 'Opis każdego zaklęcia na przedmiocie i książce.', lib: 'Bookshelf' },
+    { slug: 'cubes-without-borders', name: 'Cubes Without Borders', group: 'wygoda', why: 'Pełny ekran bez ramki – Alt+Tab do Discorda działa od razu, bez czarnego ekranu.' },
+  ];
+  const optExtras = new Map([['hammershop', ['modmenu', 'appleskin']]]); // instance id → slugs switched on
+  const optExtrasOn = (id) => optExtras.get(id) ?? [];
+  const optExtrasPlan = (id) => {
+    const i = instances.find((x) => x.id === id) ?? instances[0];
+    if (i.loader === 'vanilla') return { supported: false, mods: [], groups: [] };
+    const on = optExtrasOn(id);
+    const mods = OPT_EXTRAS.map(({ lib, ...m }) => ({ ...m, available: m.available !== false, installed: on.includes(m.slug), on: on.includes(m.slug), version: m.available === false ? null : { number: '1.0.0' }, companions: [] }));
+    return { supported: true, mods: [], groups: OPT_EXTRA_GROUPS.map((g) => ({ ...g, mods: mods.filter((m) => m.group === g.key) })) };
+  };
   window.hs = {
     on(ch, fn) {
       if (!listeners.has(ch)) listeners.set(ch, new Set());
@@ -895,7 +928,10 @@ function mock() {
         const g1 = ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseG1GC', '-XX:+ParallelRefProcEnabled', '-XX:MaxGCPauseMillis=37', '-XX:+UnlockExperimentalVMOptions', '-XX:+UnlockDiagnosticVMOptions', '-XX:+DisableExplicitGC', '-XX:G1NewSizePercent=23', '-XX:G1MaxNewSizePercent=40', '-XX:G1HeapRegionSize=16M', '-XX:G1ReservePercent=20', '-XX:G1HeapWastePercent=5', '-XX:G1MixedGCCountTarget=3', '-XX:InitiatingHeapOccupancyPercent=20', '-XX:G1MixedGCLiveThresholdPercent=90', '-XX:SurvivorRatio=32', '-XX:MaxTenuringThreshold=1', '-XX:+PerfDisableSharedMem', '-XX:+UseStringDeduplication', '-XX:+UseFastUnorderedTimeStamps', '-XX:+OmitStackTraceInFastThrow', '-XX:-DontCompileHugeMethods', '-XX:MaxNodeLimit=240000', '-XX:NodeLimitFudgeFactor=8000'];
         return {
           system: { platform: 'win32', totalMem: 16 * GB, freeMem: 7.4 * GB, cpuModel: 'AMD Ryzen 5 5600X 6-Core Processor', cpuCores: 12, gpu: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', gpus: ['NVIDIA GeForce RTX 3060'], refreshHz: 144 },
-          modCount: 14,
+          modCount: 14 + optExtrasOn(i.id).length,
+          // „Stan tej instancji” and „Do sprawdzenia” (a step sets window.__optHealth to show problems)
+          current: { graphics: window.__optGraphics ?? null, untouched: !window.__optGraphics },
+          health: i.loader === 'vanilla' ? { conflicts: [], warnings: [] } : (window.__optHealth ?? { conflicts: [], warnings: [] }),
           recommendation: {
             memoryMb: 4096, jvmPreset: 'recommended', optionsPreset: 'balanced', turbo: true, gpuClass: 'highend',
             reasons: [
@@ -908,10 +944,10 @@ function mock() {
           presets: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' },
           maxFps: { low: 120, fps: 260, balanced: 144, quality: 260 },
           java: { major, known: true, own: false, zgc: major >= 21 },
-          jvm: { memoryMb: 4096, flags: { recommended: major >= 25 ? [...g1, '-XX:+UseCompactObjectHeaders'] : g1, zgc: ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+OmitStackTraceInFastThrow'], vanilla: g1.slice(0, 3) }, initialMb: { recommended: 4096, zgc: 4096, vanilla: null } },
+          jvm: { memoryMb: 4096, zgcMinMb: 4096, zgcRuns: major >= 21 ? 'zgc' : 'recommended', flags: { recommended: major >= 25 ? [...g1, '-XX:+UseCompactObjectHeaders'] : g1, zgc: ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+OmitStackTraceInFastThrow'], vanilla: g1.slice(0, 3) }, initialMb: { recommended: 4096, zgc: 4096, vanilla: null } },
         };
       },
-      plan: async (id, opts) => (await wait(), { supported: true, mods: [
+      plan: async (id, opts) => (await wait(), opts?.extras ? optExtrasPlan(id) : { supported: true, mods: [
         { slug: 'sodium', name: 'Sodium', why: 'Nowy silnik renderowania – zwykle wyraźnie więcej FPS.', tier: 'core', available: true, installed: true, version: { number: '0.6.5' } },
         { slug: 'lithium', name: 'Lithium', why: 'Szybsza logika gry: moby, fizyka, redstone.', tier: 'core', available: true, installed: true, version: { number: '0.14.3' } },
         { slug: 'ferrite-core', name: 'FerriteCore', why: 'Gra zużywa mniej pamięci RAM.', tier: 'core', available: true, installed: true, version: { number: '7.1.1' } },
@@ -932,10 +968,41 @@ function mock() {
         ] : []),
         ...(opts?.shaders ? [{ slug: 'iris', name: 'Iris Shaders', why: 'Shadery na Sodium – ładniejsza grafika, gdy masz mocny komputer.', tier: 'shaders', available: true, installed: false, version: { number: '1.8.8' } }] : []),
       ] }),
-      apply: async (id, opts) => (await wait(200), {
-        installed: opts?.mods ? ['ModernFix', 'Entity Culling', 'ImmediatelyFast', 'Dynamic FPS', ...(opts.turbo ? ['C2ME', 'ScalableLux'] : [])] : [], skipped: ['Sodium', 'Lithium', 'FerriteCore'], warnings: [], missing: opts?.mods ? ['Krypton'] : [],
-        summary: { mods: opts?.mods ? { installed: ['ModernFix', 'Entity Culling', 'ImmediatelyFast', 'Dynamic FPS', ...(opts.turbo ? ['C2ME', 'ScalableLux'] : [])], already: 3, missing: ['Krypton'] } : null, memoryMb: 4096, memoryAuto: true, jvmPreset: 'recommended', javaMajor: 21, optionsPreset: opts?.optionsPreset ? { key: opts.optionsPreset, label: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' }[opts.optionsPreset], maxFps: { low: 120, fps: 260, balanced: 144, quality: 260 }[opts.optionsPreset], vsync: opts.optionsPreset === 'quality', refreshHz: 144 } : null, priority: 'above_normal', turbo: Boolean(opts?.turbo), shaders: Boolean(opts?.shaders) },
-      }),
+      apply: async (id, opts) => {
+        await wait(200);
+        // „Ulepszenia gry”: a switch → the mod goes in (with its library) or its file is switched off.
+        if (opts?.extras) {
+          const on = optExtrasOn(id);
+          const names = (list) => (list ?? []).map((slug) => OPT_EXTRAS.find((m) => m.slug === slug)).filter(Boolean);
+          const added = names(opts.extras.on).filter((m) => m.available !== false && !on.includes(m.slug));
+          const removed = names(opts.extras.off).filter((m) => on.includes(m.slug));
+          optExtras.set(id, [...on.filter((slug) => !removed.some((m) => m.slug === slug)), ...added.map((m) => m.slug)]);
+          return { installed: added.flatMap((m) => [m.name, ...(m.lib ? [m.lib] : [])]), skipped: [], warnings: [], missing: [], failed: [], added: added.map((m) => ({ slug: m.slug, name: m.name, why: m.why, tier: 'extra' })), enabled: [], disabled: removed.map((m) => m.name), later: false };
+        }
+        // „Napraw”: the files of the findings get switched off.
+        if (opts?.fix) {
+          const health = window.__optHealth ?? { conflicts: [], warnings: [] };
+          const all = opts.fix.includes('*');
+          const fixed = health.conflicts.filter((c) => all || opts.fix.includes(c.key));
+          window.__optHealth = { ...health, conflicts: health.conflicts.filter((c) => !fixed.includes(c)) };
+          return { fixed: fixed.map((c) => ({ key: c.key, title: c.title, names: c.names })), later: false };
+        }
+        if (opts?.optionsPreset) window.__optGraphics = opts.optionsPreset;
+        const added = opts?.mods
+          ? [
+              { slug: 'modernfix', name: 'ModernFix', why: 'Szybsze uruchamianie i mniej zużytej pamięci.', tier: 'core' },
+              { slug: 'entityculling', name: 'Entity Culling', why: 'Nie rysuje mobów i skrzyń, których nie widać.', tier: 'core' },
+              { slug: 'immediatelyfast', name: 'ImmediatelyFast', why: 'Szybsze rysowanie tekstu, map i interfejsu.', tier: 'core' },
+              { slug: 'dynamic-fps', name: 'Dynamic FPS', why: 'Mniej FPS w tle – laptop się nie grzeje, gdy grasz w innym oknie.', tier: 'core' },
+              ...(opts.turbo ? [{ slug: 'c2me-fabric', name: 'C2ME', why: 'Generuje i wczytuje chunki na wielu rdzeniach procesora naraz.', tier: 'turbo' }, { slug: 'scalablelux', name: 'ScalableLux', why: 'Szybszy silnik światła – płynniejsze ładowanie nowych terenów.', tier: 'turbo' }] : []),
+            ]
+          : [];
+        const installed = [...added.map((m) => m.name), ...(added.length ? ['Fabric API'] : [])];
+        return {
+          installed, skipped: ['Sodium', 'Lithium', 'FerriteCore'], warnings: [], missing: opts?.mods ? ['Krypton'] : [], added,
+          summary: { mods: opts?.mods ? { installed, already: 3, missing: ['Krypton'], added, failed: [] } : null, modCount: 14 + installed.length, memoryMb: 4096, memoryAuto: true, jvmPreset: 'recommended', javaMajor: 21, optionsPreset: opts?.optionsPreset ? { key: opts.optionsPreset, label: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' }[opts.optionsPreset], maxFps: { low: 120, fps: 260, balanced: 144, quality: 260 }[opts.optionsPreset], vsync: opts.optionsPreset === 'quality', later: false } : null, priority: 'above_normal', turbo: Boolean(opts?.turbo), shaders: Boolean(opts?.shaders), health: window.__optHealth ?? { conflicts: [], warnings: [] } },
+        };
+      },
     },
     // „Shadery dopasowane do komputera”: the RTX 3060 of the preview → Complementary Reimagined (src/main/shaders.js).
     shaders: (() => {
@@ -1798,16 +1865,23 @@ async function main() {
   };
   // Messages of the steps before must not cover the new screens.
   const noToasts = () => page.evaluate(() => document.getElementById('toasts').replaceChildren());
+  /** Optymalizacja: shows one of its sections (mods, extras, gfx, java, system, fps) – as a click on its tab does. */
+  const optOpen = async (key) => {
+    await page.evaluate((k) => HS.optimizeUi.open(k), key);
+    await page.waitForTimeout(250);
+  };
   await noToasts();
   await nav('Optymalizacja');
   await page.waitForTimeout(400);
   await page.locator('button', { hasText: 'Dlaczego?' }).click();
   await shot('22-optymalizacja-dlaczego');
   await closeModal();
+  await optOpen('java');
   await page.locator('button', { hasText: 'Pokaż flagi' }).click();
   await count('.modal .flags code:has-text("-Xms4096M")', 1);
   await shot('23-optymalizacja-flagi');
   await closeModal();
+  await optOpen('mods');
   await page.locator('label.check', { hasText: 'Turbo' }).click();
   await page.locator('label.check', { hasText: 'z shaderami' }).click();
   await page.waitForTimeout(300);
@@ -1819,10 +1893,12 @@ async function main() {
   await shot('25-optymalizacja-gotowe');
   await closeModal();
   // The graphics presets with the frame limit each one sets on this monitor (144 Hz in the preview).
+  await optOpen('gfx');
   await viewTop('h2', 'Ustawienia grafiki');
   await count('.preset .preset-limit', 3);
   await shot('25b-optymalizacja-grafika');
   // „System”: the power plan for the time of a game (Windows), „Tryb laptopa” and how strong it is on battery.
+  await optOpen('system');
   await viewTop('h2', 'System');
   await count('.set-row b:has-text("Plan zasilania na czas gry")', 1);
   await count('.laptop-level .seg button', 3);
@@ -1842,12 +1918,15 @@ async function main() {
   await page.locator('.laptop-level .seg button', { hasText: 'Lekki' }).click();
   await page.waitForTimeout(200);
   await page.setViewportSize({ width: 1040, height: 660 });
+  await optOpen('system');
   await viewTop('h2', 'System');
   await shot('25e-optymalizacja-system-male-okno');
   await page.setViewportSize({ width: 1240, height: 780 });
+  await optOpen('gfx');
   await viewTop('h2', 'Ustawienia grafiki');
   await page.setViewportSize({ width: 1040, height: 660 });
   await shot('08b-optymalizacja-male-okno');
+  await optOpen('java');
   await viewTop('h2', 'Flagi Javy');
   await shot('09b-optymalizacja-dol-male-okno');
   await page.locator('button', { hasText: 'Dlaczego?' }).click();
@@ -1857,11 +1936,12 @@ async function main() {
   // An old vanilla instance: Java 8 has no ZGC, and there are no mods without a loader.
   await page.evaluate(() => HS.state.selectInstance('pvp'));
   await page.waitForTimeout(400);
+  await optOpen('java');
   await viewTop('h2', 'Flagi Javy');
   await shot('26-optymalizacja-java8');
   // Shadery dopasowane do komputera: why there are none on vanilla and Forge; the card with the pack proposed for the
   // RTX 3060; another pack installed and switched on; switched off; removed; the small window.
-  const shaderTop = () => viewTop('h2', 'Shadery dopasowane do komputera');
+  const shaderTop = () => optOpen('gfx').then(() => viewTop('h2', 'Shadery dopasowane do komputera'));
   const shaderBottom = () =>
     page.locator('.shader-card').evaluate((el) => {
       const view = document.getElementById('view');
@@ -3323,8 +3403,94 @@ async function main() {
       view.style.scrollBehavior = '';
     });
 
+  /* ── Optymalizacja 2: „Szybko” with the state of the instance, six sections, „Ulepszenia gry”, the report of
+        „Zoptymalizuj wszystko” and „Do sprawdzenia” (mods that fight each other, warnings before a start) ── */
+  await nav('Optymalizacja');
+  await page.evaluate(() => HS.state.selectInstance('hammershop'));
+  await optOpen('mods');
+  await page.waitForTimeout(500);
+  await top();
+  await count('.opt-quick button[data-install="all"]', 1);
+  await count('.opt-stat', 6);
+  await count('.opt-tab', 6);
+  await count('.opt-section[data-section="mods"]', 1);
+  await count('.opt-notes', 0);
+  await shot('400-optymalizacja-szybko');
+  await fits('Optymalizacja – Szybko');
+  await small('400b-optymalizacja-szybko-male-okno', top);
+  // „Ulepszenia gry”: switches in three groups; one mod has no build for this game version
+  await page.locator('.opt-tab[data-section="extras"]').click();
+  await count('.opt-section[data-section="extras"] .opt-extra', 16);
+  await count('.opt-extra.on', 2);
+  await count('.opt-extra.na', 1);
+  await shot('401-optymalizacja-ulepszenia');
+  await fits('Optymalizacja – Ulepszenia gry');
+  await page.locator('.opt-extra[data-extra="fallingleaves"] label.switch').click();
+  await page.waitForTimeout(900);
+  await count('.opt-extra.on', 3);
+  await count('.opt-extra.on[data-extra="fallingleaves"]', 1);
+  await small('401b-optymalizacja-ulepszenia-male-okno');
+  await noToasts();
+  // the report of „Zoptymalizuj wszystko”: every mod it added with its reason – and no „Ulepszenia gry” among them
+  await top();
+  await page.locator('button[data-install="all"]').click();
+  await page.waitForTimeout(700);
+  await count('.modal .opt-added', 1);
+  if (await page.locator('.modal .opt-added li', { hasText: 'Falling Leaves' }).count()) errors.push('„Zoptymalizuj wszystko” dodało coś z „Ulepszeń gry”');
+  await shot('402-optymalizacja-raport');
+  await small('402b-optymalizacja-raport-male-okno');
+  await closeModal();
+  await count('.opt-extra.on', 3);
+  await page.locator('.opt-extra[data-extra="fallingleaves"] label.switch').click();
+  await page.waitForTimeout(900);
+  await count('.opt-extra.on', 2);
+  await noToasts();
+  // „Do sprawdzenia”, worded by the real main-process checks (modcheck.js, preflight.js) for a made-up mods folder
+  {
+    const jar = (file, modId, title, versionNumber) => ({ file, modId, title, versionNumber, enabled: true });
+    const health = {
+      conflicts: require('../src/main/modcheck').check(
+        { id: 'hammershop', loader: 'fabric', mcVersion: '1.21.1', dir: '/nowhere' },
+        [jar('hammer-client.jar', 'hammerclient', 'Hammer Client', '3.0.2'), jar('hammer-client-2.7.2.jar', 'hammerclient', 'Hammer Client', '2.7.2'), jar('OptiFine_1.21.1_HD_U_J1.jar', 'optifine', 'OptiFine', 'HD_U_J1'), jar('sodium-fabric-0.6.5+mc1.21.1.jar', 'sodium', 'Sodium', '0.6.5'), jar('lithium-fabric-0.13.0.jar', 'lithium', 'Lithium', '0.13.0'), jar('lithium-fabric-0.14.3.jar', 'lithium', 'Lithium', '0.14.3')],
+        { loaders: () => ['fabric'] },
+      ),
+      warnings: require('../src/main/preflight').check({ memoryMb: 6144, advisedMb: 4096, totalMem: 16 * 1024 ** 3, freeMem: 3.1 * 1024 ** 3, diskFree: 3.8 * 1024 ** 3, modCount: 16, viewDistance: 24, gpuClass: 'integrated', packs: [] }),
+    };
+    if (health.conflicts.length < 3 || health.warnings.length < 2) errors.push(`Do sprawdzenia: za mało przykładów (${health.conflicts.length} + ${health.warnings.length})`);
+    await page.evaluate((h) => (window.__optHealth = h), health);
+    await nav('Graj');
+    await nav('Optymalizacja');
+    await page.waitForTimeout(600);
+    await count('.opt-notes', 1);
+    await count('.opt-note', health.conflicts.length + health.warnings.length);
+    await count('.opt-notes .card-head button[data-install="fix"]', 1);
+    await page.locator('.opt-notes').evaluate((el) => (document.getElementById('view').scrollTop += el.getBoundingClientRect().top - 90));
+    await shot('403-optymalizacja-do-sprawdzenia');
+    await fits('Optymalizacja – Do sprawdzenia');
+    await small('403b-optymalizacja-do-sprawdzenia-male-okno');
+    await page.locator('.opt-notes .card-head button[data-install="fix"]').click(); // „Napraw wszystko (N)”
+    await page.waitForTimeout(1100);
+    await count('.opt-notes button[data-install="fix"]', 0);
+    await count('.opt-note', health.warnings.length);
+    await noToasts();
+    await page.evaluate(() => delete window.__optHealth);
+    await nav('Graj');
+    await nav('Optymalizacja');
+    await page.waitForTimeout(400);
+    await count('.opt-notes', 0);
+  }
+  // each of the other sections opens from its tab
+  for (const [key, mark] of [['gfx', '.preset'], ['java', '.set-row, .jvm, .card'], ['system', '[data-tour="laptop"]'], ['fps', '.bench'], ['mods', '.tier-head']]) {
+    await page.locator(`.opt-tab[data-section="${key}"]`).click();
+    await page.waitForTimeout(300);
+    await count(`.opt-section[data-section="${key}"]`, 1);
+    if (!(await page.locator(`.opt-section[data-section="${key}"]`).locator(mark).count())) errors.push(`Optymalizacja: sekcja „${key}” jest pusta`);
+    await fits(`Optymalizacja – sekcja ${key}`);
+  }
+
   // Optymalizacja → Test FPS: the form, the last result next to the one before, the history.
   await nav('Optymalizacja');
+  await optOpen('fps');
   await page.waitForTimeout(500);
   await count('.bench', 1);
   await count('.bench-stat', 4);
@@ -4116,6 +4282,7 @@ async function main() {
 
   // Ranking FPS next to the last test: what goes public, then the place among players with the same card.
   await nav('Optymalizacja');
+  await optOpen('fps');
   await page.waitForTimeout(600);
   await count('.bench-rank', 1);
   await cardTop('.bench-rank');

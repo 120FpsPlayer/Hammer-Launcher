@@ -1,9 +1,40 @@
 'use strict';
-/* Optymalizacja – one-click tuning: RAM, Java flags, performance mods (Podstawowe / Turbo), graphics presets, process priority –
-   and the FPS test (views/benchmark.js) that shows what it gave. */
+/* Optymalizacja – one-click tuning. On top, always in view: „Szybko” – the one big button, the state of this instance
+   (each line opens the section where it is changed), the computer, and what is wrong right now („Kontrola modów”,
+   „Przed startem”) with a one-click fix. Below, one section at a time: Mody FPS (Podstawowe / Turbo / Shadery),
+   Ulepszenia gry (optional switches – never part of „Zoptymalizuj wszystko”), Grafika (presets, shaders), Java i pamięć,
+   System i laptop, Test FPS (views/benchmark.js). */
 
 (() => {
   const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
+
+  /** The page's sections, in the order of the tabs. */
+  const SECTIONS = [
+    { key: 'mods', icon: 'bolt', label: 'Mody FPS' },
+    { key: 'extras', icon: 'sparkles', label: 'Ulepszenia gry' },
+    { key: 'gfx', icon: 'palette', label: 'Grafika' },
+    { key: 'java', icon: 'memory', label: 'Java i pamięć' },
+    { key: 'system', icon: 'laptop', label: 'System i laptop' },
+    { key: 'fps', icon: 'heartbeat', label: 'Test FPS' },
+  ];
+  /** The open section – kept while the launcher runs, so coming back lands where one left. */
+  let section = 'mods';
+  const gpuShown = new Set(); // instances whose „weak card” steps were opened by themselves already
+  /** The open page's own switch (null while another page is open). */
+  let showSection = null;
+  /**
+   * For the rest of the launcher (the Samouczek, „Zobacz wynik” of an FPS test, „Jak naprawić” of the graphics card):
+   * open(key) shows a section – at once on the open page, else when the page opens next.
+   */
+  HS.optimizeUi = {
+    sections: () => SECTIONS.map((s) => s.key),
+    section: () => section,
+    open(key) {
+      if (!SECTIONS.some((s) => s.key === key) || key === section) return;
+      section = key;
+      showSection?.();
+    },
+  };
 
   // Each preset in one plain sentence.
   const JVM = [
@@ -35,6 +66,8 @@
     { key: 'shaders', title: 'Shadery', text: 'Ładniejsza grafika kosztem FPS.' },
   ];
   const jvmTitle = (v) => JVM.find((j) => j.value === v)?.title ?? v;
+  /** The same in one word, for „Stan tej instancji”. */
+  const JVM_SHORT = { recommended: 'Zalecane', zgc: 'ZGC', vanilla: 'Mojang', custom: 'Własne' };
   const gfxTitle = (v) => GFX.find((g) => g.value === v)?.title ?? v;
   /** A preset's frame limit in words: „VSync”, „bez limitu FPS” or „limit 144 FPS”. */
   const limitText = (fps, vsync) => (vsync ? 'VSync' : fps >= 260 ? 'bez limitu FPS' : `limit ${fps} FPS`);
@@ -72,27 +105,41 @@
     });
   }
 
-  /** The window after "Zoptymalizuj wszystko": what exactly was done. */
-  function summaryDialog(instance, res) {
+  /**
+   * The window after "Zoptymalizuj wszystko": what exactly was done and why – every mod that went in with its reason,
+   * memory, flags, graphics, priority, and what still needs a look (mods that fight each other, things that would
+   * spoil a start). `show(key)` opens a section of the page, `toNotes()` scrolls to „Do sprawdzenia”.
+   */
+  function summaryDialog(instance, res, { show, toNotes } = {}) {
     const s = res.summary ?? {};
-    const line = (ic, title, text) => h('div.why-item', h('span.why-icon.ok', icon(ic)), h('div', h('b', title), text ? h('p', text) : null));
+    const line = (ic, title, text, kind = 'ok') => h('div.why-item', h(`span.why-icon.${kind}`, icon(ic)), h('div', h('b', title), typeof text === 'string' ? h('p', text) : text ?? null));
     const mods = s.mods;
-    const added = mods?.installed?.length ?? 0;
+    const added = mods?.added ?? [];
+    const count = mods?.installed?.length ?? 0;
+    const libs = Math.max(0, count - added.length); // what the mods need (Fabric API, Cloth Config…) came along
+    const conflicts = s.health?.conflicts ?? [];
+    const warnings = (s.health?.warnings ?? []).filter((w) => w.level === 'warning');
     const m = HS.modal({
       title: 'Gotowe – instancja zoptymalizowana',
       icon: 'check-circle',
       body: h(
         'div.why',
-        h('p.muted', `Oto, co launcher zrobił dla „${instance.name}”:`),
+        h('p.muted', `Oto, co launcher zrobił dla „${instance.name}” – i po co:`),
         mods
           ? line(
               'bolt',
-              added ? `Mody wydajnościowe: dodano ${added}${s.turbo ? ' (z dodatkami Turbo)' : ''}` : 'Mody wydajnościowe: komplet',
-              [added ? `${mods.installed.join(', ')}.` : 'Wszystkie pasujące mody były już zainstalowane.', mods.missing?.length ? ` Jeszcze niedostępne dla Minecrafta ${instance.mcVersion}: ${mods.missing.join(', ')}.` : ''].join(''),
+              count ? `Mody wydajnościowe: dodano ${count}${s.turbo ? ' (z dodatkami Turbo)' : ''}` : 'Mody wydajnościowe: komplet',
+              h(
+                'div',
+                added.length ? h('ul.opt-added', added.map((a) => h('li', h('b', a.name), h('span', a.why)))) : count ? h('p', `${mods.installed.join(', ')}.`) : h('p', 'Wszystkie pasujące mody były już zainstalowane.'),
+                added.length && libs ? h('p', `Do tego biblioteki, których te mody potrzebują: ${libs}.`) : null,
+                mods.missing?.length ? h('p', `Jeszcze niedostępne dla Minecrafta ${instance.mcVersion}: ${mods.missing.join(', ')}.`) : null,
+                mods.failed?.length ? h('p', `Nie udało się pobrać: ${mods.failed.join(', ')}. Kliknij „Zainstaluj” w sekcji „Mody FPS”, żeby spróbować jeszcze raz.`) : null,
+              ),
             )
           : null,
-        line('memory', `Pamięć RAM: ${fmt.mb(s.memoryMb)}`, s.memoryAuto ? 'Dobierana automatycznie do komputera i liczby modów przy każdym starcie.' : 'Ustawiona ręcznie – launcher jej nie zmienia.'),
-        line('java', `Flagi Javy: ${jvmTitle(s.jvmPreset)}`, `Dobrane do Javy ${s.javaMajor}, na której działa ta instancja.`),
+        line('memory', `Pamięć RAM: ${fmt.mb(s.memoryMb)}`, s.memoryAuto ? `Dobierana automatycznie do komputera i liczby modów przy każdym starcie${s.modCount ? ` (teraz ${fmt.count(s.modCount, 'mod', 'mody', 'modów')})` : ''}.` : 'Ustawiona ręcznie – launcher jej nie zmienia.'),
+        line('java', `Flagi Javy: ${jvmTitle(s.jvmPreset)}`, `Dobrane do Javy ${s.javaMajor}, na której działa ta instancja, i do ${fmt.mb(s.memoryMb)} pamięci.`),
         s.optionsPreset
           ? line(
               'palette',
@@ -102,9 +149,19 @@
           : null,
         line('gauge', `Priorytet gry: ${priorityLabel(s.priority)}`, 'System daje grze pierwszeństwo przed programami w tle.'),
         (res.warnings ?? []).map((w) => h('div.why-item', h('span.why-icon.warn', icon('warning')), h('div', h('p', w)))),
-        h('p.hint', { style: { marginTop: '4px' } }, state.running.has(instance.id) ? 'Gra jest teraz włączona – zmiany zobaczysz po jej ponownym uruchomieniu.' : 'Zmiany zadziałają przy następnym uruchomieniu gry.'),
+        conflicts.length
+          ? line('warning', `Kontrola modów: do naprawy ${conflicts.length}`, h('div', h('ul.opt-added', conflicts.map((c) => h('li', h('b', c.title)))), h('button.btn.sm.primary.opt-go', { type: 'button', onclick: () => (m.close(), toNotes?.()) }, icon('wrench'), 'Pokaż i napraw')), 'warn')
+          : s.health && mods
+            ? line('shield', 'Kontrola modów: bez problemów', 'Żadne mody w tej instancji się nie gryzą.')
+            : null,
+        warnings.length ? line('warning', `Przed startem: ${warnings[0].title}`, h('div', h('p', warnings[0].text), h('button.btn.sm.opt-go', { type: 'button', onclick: () => (m.close(), toNotes?.()) }, icon('eye'), 'Zobacz')), 'warn') : null,
+        h('p.hint', { style: { marginTop: '4px' } }, state.running.has(instance.id) ? 'Gra jest teraz włączona – zmiany zobaczysz po jej ponownym uruchomieniu.' : 'Zmiany zadziałają przy następnym uruchomieniu gry. Chcesz zobaczyć, ile dały? Zrób Test FPS przed zmianami i po nich.'),
       ),
-      foot: [h('button.btn.ghost', { onclick: () => m.close() }, 'Zamknij'), h('button.btn.primary', { disabled: state.running.has(instance.id), onclick: () => (m.close(), HS.play(instance.id)) }, icon('play'), 'Graj')],
+      foot: [
+        h('button.btn.ghost', { onclick: () => m.close() }, 'Zamknij'),
+        show ? h('button.btn', { onclick: () => (m.close(), show('fps')) }, icon('heartbeat'), 'Test FPS') : null,
+        h('button.btn.primary', { disabled: state.running.has(instance.id), onclick: () => (m.close(), HS.play(instance.id)) }, icon('play'), 'Graj'),
+      ],
     });
   }
 
@@ -138,11 +195,16 @@
       // The first instance was just made (with the button above): the page draws itself for it.
       return bus.on('instances', () => state.instance && HS.refreshView());
     }
-    const sysBox = h('div.sys', [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '70px' } })));
-    const autoCard = h('section.card');
+    const sysBox = h('div.sys', [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '54px' } })));
+    const autoBox = h('div.opt-auto');
+    const stateBox = h('div.opt-state');
+    const notesBox = h('div.opt-notes-host');
+    const tabsBox = h('div.opt-tabs', { role: 'tablist', 'aria-label': 'Sekcje optymalizacji' });
+    const host = h('div.opt-section', { role: 'tabpanel' });
     const ramCard = h('section.card');
     const jvmCard = h('section.card');
     const modsCard = h('section.card');
+    const extrasCard = h('section.card');
     const gfxCard = h('section.card');
     const sysCard = h('section.card');
     // „Test FPS” – its „Co dalej?” buttons do what this page does: optimise, or set a graphics preset.
@@ -154,10 +216,11 @@
     let turbo = false;
     let shaders = false;
     let working = false; // an install is running – everything that could start another one waits (also after a redraw)
+    let modPlan = null; // the last plan of the performance mods (for „Stan tej instancji”)
 
     const inst = () => state.instance;
     const starters = () => root.querySelectorAll('[data-install]');
-    /** „Zoptymalizuj wszystko” and „Zainstaluj”: one at a time – the other button and the two checkboxes wait. */
+    /** „Zoptymalizuj wszystko”, „Zainstaluj” and every switch of „Ulepszenia gry”: one at a time – the others wait. */
     function install(btn, work) {
       if (working) return null;
       working = true;
@@ -168,37 +231,74 @@
       });
     }
 
+    /* ── the sections: one at a time under the tabs ── */
+    const SECTION_CARDS = {
+      mods: () => [modsCard],
+      extras: () => [extrasCard],
+      gfx: () => [h('div.grid.g2.opt-pair', gfxCard, shaderCard.el)],
+      java: () => [h('div.grid.g2.opt-pair', ramCard, jvmCard)],
+      system: () => [sysCard],
+      fps: () => [bench.el],
+    };
+    function drawTabs() {
+      const missing = modPlan?.mods.filter((m) => m.available && !m.installed).length ?? 0;
+      const extrasOn = extrasPlan?.groups.reduce((n, g) => n + g.mods.filter((m) => m.on).length, 0) ?? 0;
+      const badge = { mods: missing ? String(missing) : null, extras: extrasOn ? String(extrasOn) : null };
+      clear(
+        tabsBox,
+        SECTIONS.map((s) =>
+          h(`button.opt-tab${s.key === section ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(s.key === section), 'data-section': s.key, onclick: () => HS.optimizeUi.open(s.key) }, icon(s.icon), h('span', s.label), badge[s.key] ? h(`i${s.key === 'mods' ? '.todo' : ''}`, badge[s.key]) : null),
+        ),
+      );
+    }
+    function drawSection() {
+      drawTabs();
+      clear(host, SECTION_CARDS[section]());
+      host.dataset.section = section;
+      if (section === 'extras') drawExtras();
+    }
+    showSection = drawSection;
+    /** Opens a section and brings its top into view (the state tiles, the report's buttons). */
+    function goTo(key) {
+      HS.optimizeUi.open(key);
+      requestAnimationFrame(() => tabsBox.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    }
+    const toNotes = () => requestAnimationFrame(() => notesBox.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+
     async function load() {
       const above = Promise.allSettled([bench.load(), shaderCard.load()]);
       try {
         info = await api.optimizer.info(inst().id);
       } catch (err) {
         // Not four grey tiles for ever: what went wrong and a way to try again.
-        clear(sysBox, h('div.card', { style: { gridColumn: '1 / -1' } }, HS.empty('warning', 'Nie udało się wczytać danych o komputerze', err.message, h('button.btn', { onclick: () => (clear(sysBox, [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '70px' } }))), load()) }, icon('refresh'), 'Spróbuj ponownie'))));
+        clear(sysBox, h('div.card', { style: { gridColumn: '1 / -1' } }, HS.empty('warning', 'Nie udało się wczytać danych o komputerze', err.message, h('button.btn', { onclick: () => (clear(sysBox, [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '54px' } }))), load()) }, icon('refresh'), 'Spróbuj ponownie'))));
         return;
       }
       gfx = info.recommendation.optionsPreset;
-      const s = info.system;
-      clear(
-        sysBox,
-        sysTile('memory', fmt.gb(s.totalMem, 0), `RAM · wolne ${fmt.gb(s.freeMem)}`),
-        sysTile('cpu', `${s.cpuCores} ${fmt.plural(s.cpuCores, 'wątek', 'wątki', 'wątków')}`, s.cpuModel),
-        sysTile('monitor', gpuName(s.gpu) ?? 'Karta graficzna', [s.gpu ? 'Karta graficzna' : 'nie rozpoznano', s.refreshHz ? `${s.refreshHz} Hz` : null].filter(Boolean).join(' · ')),
-        sysTile('puzzle', fmt.count(info.modCount, 'mod', 'mody', 'modów'), `w „${inst().name}”`),
-      );
+      drawTiles();
       drawAuto();
+      drawState();
+      drawNotes();
       drawRam();
       drawJvm();
       drawGfx();
       drawSys();
       drawMods();
+      if (section === 'extras') drawExtras();
+      // The game drew on the weak card: nothing else on this page matters as much, so the first look at such an
+      // instance opens „System i laptop” with the steps (once per instance while the launcher runs).
+      if (info.gameGpu?.wrong && !gpuShown.has(inst().id)) {
+        gpuShown.add(inst().id);
+        HS.optimizeUi.open('system');
+      }
       // Opened from the note „Gra działa na słabszej karcie”: straight to the steps.
       if (HS.optimizeFocus === 'gpu') {
         HS.optimizeFocus = null;
+        HS.optimizeUi.open('system');
         const steps = sysCard.querySelector('.gpu-help') ?? sysCard.querySelector('[data-tour="gpu"]');
         steps?.scrollIntoView({ block: 'center' });
-        // The FPS test and shader cards above it fill in a moment later and push it down: once they are
-        // there, centre it again – unless the player has already scrolled or clicked somewhere.
+        // Cards that fill in a moment later can push it down: once they are there, centre it again – unless the
+        // player has already scrolled or clicked somewhere.
         let moved = false;
         const own = () => (moved = true);
         const kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
@@ -210,6 +310,17 @@
       }
     }
     const sysTile = (ic, value, sub) => h('div.card', icon(ic), h('div', { style: { minWidth: 0 } }, h('b.ellipsis', { title: value }, value), h('small.ellipsis', { style: { display: 'block' }, title: sub }, sub)));
+    /** „Twój komputer”: memory, processor, graphics card and how many mods the instance has. */
+    function drawTiles() {
+      const s = info.system;
+      clear(
+        sysBox,
+        sysTile('memory', fmt.gb(s.totalMem, 0), `RAM · wolne ${fmt.gb(s.freeMem)}`),
+        sysTile('cpu', `${s.cpuCores} ${fmt.plural(s.cpuCores, 'wątek', 'wątki', 'wątków')}`, s.cpuModel),
+        sysTile('monitor', gpuName(s.gpu) ?? 'Karta graficzna', [s.gpu ? 'Karta graficzna' : 'nie rozpoznano', s.refreshHz ? `${s.refreshHz} Hz` : null].filter(Boolean).join(' · ')),
+        sysTile('puzzle', fmt.count(info.modCount, 'mod', 'mody', 'modów'), `w „${inst().name}”`),
+      );
+    }
 
     function drawAuto() {
       const i = inst();
@@ -223,10 +334,10 @@
           await state.refreshInstances();
           await load();
           // (the instance that was optimised – another one may have been picked while this was working)
-          summaryDialog(state.instances.find((x) => x.id === i.id) ?? i, res);
+          summaryDialog(state.instances.find((x) => x.id === i.id) ?? i, res, { show: goTo, toNotes });
         });
       clear(
-        autoCard,
+        autoBox,
         h(
           'div.auto',
           h('div.auto-icon', icon('rocket')),
@@ -237,6 +348,93 @@
           ),
           h('button.btn.ghost', { onclick: () => whyDialog(info) }, icon('info'), 'Dlaczego?'),
           btn,
+        ),
+      );
+    }
+
+    /**
+     * „Stan tej instancji”: six short lines – what is set now. A click opens the section where it is changed
+     * (the two checks scroll to „Do sprawdzenia”).
+     */
+    function drawState() {
+      if (!info) return;
+      const i = inst();
+      const tile = (kind, ic, label, value, onclick, title) => h(`button.opt-stat.${kind}`, { type: 'button', onclick, title: title ?? null }, h('span.opt-stat-icon', icon(ic)), h('span.opt-stat-txt', h('small', label), h('b.ellipsis', value)));
+      const cur = info.current ?? {};
+      const mods = (() => {
+        if (i.loader === 'vanilla') return ['idle', 'Bez loadera'];
+        if (!modPlan) return ['idle', 'Sprawdzam…'];
+        const can = modPlan.mods.filter((m) => m.available && (m.tier ?? 'core') === 'core');
+        const have = can.filter((m) => m.installed).length;
+        return have >= can.length ? ['ok', 'Komplet'] : ['todo', `${have} z ${can.length}`];
+      })();
+      const gfxNow = cur.graphics ? ['ok', gfxTitle(cur.graphics), 'Zestaw ustawień grafiki tej instancji'] : cur.untouched ? ['todo', 'Domyślna', 'Ustawienia grafiki prosto z gry – nikt ich jeszcze nie dobrał do komputera'] : ['ok', 'Własna', 'Twoje własne ustawienia grafiki – launcher ich nie rusza'];
+      const auto = i.memoryMb == null && state.settings.memoryMb == null;
+      const jvmNow = i.jvmPreset ?? state.settings.jvmPreset ?? 'recommended';
+      const conflicts = info.health?.conflicts ?? [];
+      const warnings = (info.health?.warnings ?? []).filter((w) => w.level === 'warning');
+      const notes = (info.health?.warnings ?? []).length;
+      clear(
+        stateBox,
+        h('div.opt-state-head', h('b', 'Stan tej instancji'), h('span', `„${i.name}” · Minecraft ${i.mcVersion}`)),
+        h(
+          'div.opt-stats',
+          tile(mods[0], 'bolt', 'Mody FPS', mods[1], () => goTo('mods'), 'Mody wydajnościowe z zestawu podstawowego'),
+          tile(gfxNow[0], 'palette', 'Grafika', gfxNow[1], () => goTo('gfx'), gfxNow[2]),
+          tile('ok', 'memory', 'Pamięć', `${fmt.mb(info.jvm.memoryMb)} · ${auto ? 'auto' : 'ręcznie'}`, () => goTo('java'), auto ? 'Launcher dobiera pamięć gry do komputera i liczby modów' : 'Pamięć gry ustawiona ręcznie'),
+          tile('ok', 'java', 'Flagi Javy', JVM_SHORT[jvmNow === 'zgc' ? (info.jvm.zgcRuns ?? 'zgc') : jvmNow] ?? jvmNow, () => goTo('java'), `Java ${info.java.major}`),
+          tile(conflicts.length ? 'bad' : 'ok', 'shield', 'Kontrola modów', i.loader === 'vanilla' ? 'Bez modów' : conflicts.length ? `Napraw: ${conflicts.length}` : 'W porządku', conflicts.length ? toNotes : () => goTo('mods'), 'Czy mody w tej instancji się nie gryzą'),
+          tile(warnings.length ? 'warn' : 'ok', 'play', 'Przed startem', warnings.length ? `Uwagi: ${warnings.length}` : notes ? `Rady: ${notes}` : 'Wszystko gra', notes ? toNotes : () => goTo('system'), 'Co może zepsuć najbliższy start gry: pamięć, dysk, zasięg widzenia, paczki tekstur'),
+        ),
+      );
+    }
+
+    /**
+     * „Do sprawdzenia”: mods that fight each other (one click switches the extra one off) and what would spoil the
+     * next start (too little free memory, a full disk, a view distance or a resource pack beyond the card).
+     */
+    function drawNotes() {
+      const i = inst();
+      const conflicts = info?.health?.conflicts ?? [];
+      const warnings = info?.health?.warnings ?? [];
+      if (!conflicts.length && !warnings.length) return clear(notesBox);
+      const after = async () => {
+        await state.refreshInstances();
+        await load();
+      };
+      const fixMods = (btn, keys) =>
+        install(btn, async () => {
+          const res = await attempt(() => api.optimizer.apply(i.id, { fix: keys }));
+          if (!res) return;
+          const names = (res.fixed ?? []).flatMap((f) => f.names);
+          HS.toast('ok', names.length ? `Wyłączono: ${names.join(', ')}. Włączysz je z powrotem w Mody → Zainstalowane.` : 'Nie było już czego naprawiać.', 8000);
+          await after();
+        });
+      const fixWarning = (btn, w) =>
+        HS.busy(btn, async () => {
+          const done = w.fix.kind === 'memory' ? await attempt(() => api.instances.update(i.id, { memoryMb: w.fix.value }), `Pamięć gry: ${fmt.mb(w.fix.value)}.`) : await attempt(() => api.gameOptions.write(i.id, { renderDistance: w.fix.value }), `Zasięg widzenia: ${w.fix.value}.`);
+          if (done) await after();
+        });
+      const note = (kind, ic, title, text, extra, action) => h(`div.opt-note.${kind}`, h('span.opt-note-icon', icon(ic)), h('div.opt-note-txt', h('b', title), h('p', text), extra ?? null), action ?? null);
+      const all = conflicts.length > 1 ? h('button.btn.sm.primary', { type: 'button', 'data-install': 'fix' }, icon('wrench'), `Napraw wszystko (${conflicts.length})`) : null;
+      if (all) all.onclick = () => fixMods(all, ['*']);
+      return clear(
+        notesBox,
+        h(
+          'section.card.opt-notes',
+          h('div.card-head', icon('shield'), h('h2.grow', 'Do sprawdzenia'), all),
+          conflicts.length ? h('div.tier-head', h('b', 'Kontrola modów'), h('span', 'Mody, które się gryzą albo robią to samo. Naprawa tylko wyłącza plik – nic nie znika.')) : null,
+          conflicts.map((c) => {
+            const btn = h('button.btn.sm.primary', { type: 'button', 'data-install': 'fix', disabled: working }, icon('wrench'), c.action ?? 'Napraw');
+            btn.onclick = () => fixMods(btn, [c.key]);
+            return note(c.level === 'error' ? 'bad' : 'warn', c.level === 'error' ? 'x-circle' : 'warning', c.title, c.text, h('small', { 'data-no-i18n': '' }, c.off.join(', ')), btn);
+          }),
+          warnings.length ? h('div.tier-head', h('b', 'Przed startem'), h('span', 'Co może zepsuć najbliższą grę na tym komputerze.')) : null,
+          warnings.map((w) => {
+            const btn = w.fix ? h('button.btn.sm', { type: 'button' }, icon('check'), w.fix.label) : null;
+            if (btn) btn.onclick = () => fixWarning(btn, w);
+            return note(w.level === 'warning' ? 'warn' : 'info', w.level === 'warning' ? 'warning' : 'info', w.title, w.text, null, btn);
+          }),
         ),
       );
     }
@@ -275,11 +473,15 @@
         await state.refreshInstances();
       });
       const marks = [1024, Math.round(max / 2 / 1024) * 1024, max].map((v) => h('span', { style: { left: `${((v - 1024) / (max - 1024)) * 100}%` } }, fmt.mb(v)));
+      // How the launcher gets to its number: the computer's memory, then 1 GB more for every 40 mods.
+      const mods = info.modCount;
+      const how = i.loader === 'vanilla' ? 'Bez modów gra potrzebuje mało pamięci – reszta zostaje dla systemu.' : mods >= 40 ? `W tej instancji jest ${fmt.count(mods, 'mod', 'mody', 'modów')} – launcher dolicza 1 GB na każde 40 modów, najwyżej do połowy pamięci komputera.` : `W tej instancji jest ${fmt.count(mods, 'mod', 'mody', 'modów')}. Gdy przybędzie ich ponad 40, launcher sam doliczy pamięć – 1 GB na każde 40 modów.`;
       clear(
         ramCard,
         h('div.card-head', icon('memory'), h('h2.grow', 'Pamięć RAM'), h('span.dim', { style: { fontSize: '12px' } }, 'automatycznie'), autoToggle),
         h('div.ram', h('div.grow', input, h('div.ram-scale', marks)), value),
         warn,
+        h('p.hint.opt-ram-how', icon('puzzle'), h('span', how)),
       );
       upd();
     }
@@ -297,19 +499,23 @@
       const current = i.jvmPreset ?? state.settings.jvmPreset ?? 'recommended';
       const java = info.java;
       const rec = info.recommendation.jvmPreset;
+      // ZGC needs room to work in: under 4 GB of memory for the game the launcher starts the tuned G1 instead.
+      const small = java.zgc && info.jvm.zgcRuns === 'recommended';
       // ZGC without generational mode (before Java 21) would stutter – there the launcher starts the tuned G1 instead.
       const list = JVM.map((p) => {
         if (p.value === 'zgc' && !java.zgc) return { ...p, off: true, tag: `Wymaga Javy 21`, text: `Dostępne od Minecrafta 1.20.5. W tej instancji (Java ${java.major}) launcher użyje flag zalecanych.` };
+        if (p.value === 'zgc' && small) return { ...p, off: true, tag: `Od ${fmt.mb(info.jvm.zgcMinMb)} pamięci`, text: `ZGC potrzebuje zapasu pamięci. Ta instancja ma ${fmt.mb(info.jvm.memoryMb)}, więc launcher użyje flag zalecanych – z nimi gra będzie płynniejsza.` };
         return { ...p, tag: p.value === rec ? 'Zalecane' : null };
       });
       const shown = current === 'custom' ? null : current;
       clear(
         jvmCard,
-        h('div.card-head', icon('java'), h('h2.grow', 'Flagi Javy'), HS.chip(`Java ${java.major}`, 'accent'), shown ? h('button.btn.sm', { onclick: () => flagsDialog(info, shown === 'zgc' && !java.zgc ? 'recommended' : shown) }, icon('list'), 'Pokaż flagi') : null),
+        h('div.card-head', icon('java'), h('h2.grow', 'Flagi Javy'), HS.chip(`Java ${java.major}`, 'accent'), shown ? h('button.btn.sm', { onclick: () => flagsDialog(info, shown === 'zgc' && (!java.zgc || small) ? 'recommended' : shown) }, icon('list'), 'Pokaż flagi') : null),
         presetGrid(list, current, async (v) => {
           await attempt(() => api.instances.update(i.id, { jvmPreset: v }));
           await state.refreshInstances();
           drawJvm();
+          drawState();
         }),
         h(
           'p.hint',
@@ -318,6 +524,7 @@
             ? `Ta instancja używa własnej Javy ${java.major} – flagi są dobrane właśnie do niej.`
             : `Ta instancja ${java.known ? 'działa' : 'będzie działać'} na Javie ${java.major} – launcher sam ją pobiera i dobiera do niej flagi${java.major >= 25 ? ' (w Javie 25 także mniejsze obiekty w pamięci)' : ''}.`,
         ),
+        h('p.hint', 'Każdy zestaw flag jest sprawdzony na Javie 8, 17, 21 i 25 – gra zawsze z nim wystartuje.'),
       );
     }
 
@@ -329,6 +536,13 @@
       if (res && info && inst()?.id === i.id) {
         gfx = key;
         drawGfx();
+        // the state and the checks follow the new settings (the view distance may have been a warning)
+        api.optimizer.info(i.id).then((fresh) => {
+          if (inst()?.id !== i.id) return;
+          info = fresh;
+          drawState();
+          drawNotes();
+        }, () => {});
       }
       return Boolean(res);
     }
@@ -379,10 +593,7 @@
         ),
       );
     }
-    /**
-     * The card the game drew on last time (Sodium names it in the game's log): a weak one built into the processor
-     * while the computer has a fast one is the usual reason for 20–30 FPS on a laptop – here is how to fix it.
-     */
+
     function gpuHelp() {
       const g = info?.gameGpu;
       if (!g?.name) return null;
@@ -418,6 +629,9 @@
       const mine = ++planRun;
       const head = h('div.card-head', icon('bolt'), h('h2.grow', 'Mody wydajnościowe'));
       if (i.loader === 'vanilla') {
+        modPlan = null;
+        drawState();
+        drawTabs();
         return clear(modsCard, head, HS.empty('puzzle', 'Instancja bez loadera', 'Mody wydajnościowe (Sodium, Lithium…) działają z Fabric, Quilt, Forge i NeoForge. Zmień loader, aby je dodać – zwykle to wyraźnie więcej FPS.', h('button.btn.primary', { onclick: () => HS.editInstance(i) }, icon('pen'), 'Zmień loader')));
       }
       const list = h('div.rows', [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '50px' } })));
@@ -444,6 +658,9 @@
         return clear(list, HS.empty('warning', 'Brak połączenia z Modrinth', err.message, h('button.btn', { onclick: drawMods }, icon('refresh'), 'Spróbuj ponownie')));
       }
       if (mine !== planRun) return undefined;
+      modPlan = plan;
+      drawState();
+      drawTabs();
       const missing = plan.mods.filter((m) => m.available && !m.installed);
       btn.dataset.install = missing.length ? 'mods' : 'none';
       btn.disabled = working || !missing.length;
@@ -456,13 +673,14 @@
           for (const w of res.warnings ?? []) HS.toast('warning', w, 8000);
           await state.refreshInstances();
           drawMods();
+          refreshInfo();
         });
       const row = (m) =>
         h(
           `div.mod-check${m.available ? '' : '.na'}`,
           h('span', { style: { color: m.installed ? 'var(--ok)' : 'var(--accent)', display: 'grid', fontSize: '18px' } }, icon(m.installed ? 'check-circle' : m.available ? 'download' : 'x-circle')),
           h('div.grow', h('b', m.name), h('small', m.why)),
-          h('span.state', m.installed ? HS.chip('Zainstalowany', 'ok') : m.available ? HS.chip(m.version?.number ? `Dostępny · ${m.version.number}`.slice(0, 26) : 'Dostępny', 'accent') : HS.chip(`Brak dla ${i.mcVersion}`)),
+          h('span.state', m.installed ? HS.chip(m.off ? 'Wyłączony' : 'Zainstalowany', m.off ? 'warn' : 'ok') : m.available ? HS.chip(m.version?.number ? `Dostępny · ${m.version.number}`.slice(0, 26) : 'Dostępny', 'accent') : HS.chip(`Brak dla ${i.mcVersion}`)),
         );
       return clear(
         list,
@@ -474,6 +692,121 @@
       );
     }
 
+    /* ── „Ulepszenia gry”: optional switches – a nicer, more comfortable game; never part of „Zoptymalizuj wszystko” ── */
+    let extrasPlan = null; // { supported, groups } of the instance below
+    let extrasFor = '';
+    let extrasRun = 0;
+    const extrasKey = () => {
+      const i = inst();
+      return i ? `${i.id}|${i.mcVersion}|${i.loader}` : '';
+    };
+    async function drawExtras({ fresh = false } = {}) {
+      const i = inst();
+      const mine = ++extrasRun;
+      const head = h('div.card-head', icon('sparkles'), h('h2.grow', 'Ulepszenia gry'));
+      const intro = h('p.opt-extras-intro', 'Ładniejsza i wygodniejsza gra – bez cheatów i bez przewagi nad innymi. Te dodatki nie dają FPS, więc „Zoptymalizuj wszystko” ich nie rusza. Włącz tylko to, co chcesz.');
+      if (i.loader === 'vanilla') {
+        extrasPlan = null;
+        return clear(extrasCard, head, HS.empty('puzzle', 'Instancja bez loadera', 'Ulepszenia gry to mody – działają z Fabric, Quilt, Forge i NeoForge. Zmień loader, aby je włączyć.', h('button.btn.primary', { onclick: () => HS.editInstance(i) }, icon('pen'), 'Zmień loader')));
+      }
+      if (fresh || extrasFor !== extrasKey()) extrasPlan = null;
+      if (!extrasPlan) {
+        clear(extrasCard, head, intro, h('div.rows', [1, 2, 3, 4, 5].map(() => h('div.skeleton', { style: { height: '50px' } }))));
+        try {
+          const plan = await api.optimizer.plan(i.id, { extras: true });
+          if (mine !== extrasRun) return undefined;
+          extrasPlan = plan;
+          extrasFor = extrasKey();
+        } catch (err) {
+          if (mine !== extrasRun) return undefined;
+          return clear(extrasCard, head, intro, HS.empty('warning', 'Brak połączenia z Modrinth', err.message, h('button.btn', { onclick: () => drawExtras({ fresh: true }) }, icon('refresh'), 'Spróbuj ponownie')));
+        }
+      }
+      if (extrasPlan.untested) {
+        // Offered only where the whole set was really started in a game – the page says where that is.
+        const names = (extrasPlan.started?.loaders ?? []).map((l) => HS.LOADERS?.[l]?.name ?? l).join(', ');
+        const versions = (extrasPlan.started?.versions ?? []).join(', ');
+        drawTabs();
+        return clear(
+          extrasCard,
+          head,
+          intro,
+          HS.empty('shield', 'Jeszcze nie dla tej instancji', `Każdy z tych dodatków najpierw uruchamiamy sami w prawdziwej grze, razem z całym zestawem. Na razie sprawdziliśmy ${names} na Minecrafcie ${versions}. Ta instancja ma ${HS.LOADERS?.[i.loader]?.name ?? i.loader} ${i.mcVersion}.`, h('button.btn', { onclick: () => HS.editInstance() }, icon('plus'), 'Nowa instancja')),
+        );
+      }
+      const groups = extrasPlan.groups ?? [];
+      const on = groups.reduce((n, g) => n + g.mods.filter((m) => m.on).length, 0);
+      head.append(HS.chip(on ? `Włączone: ${on}` : 'Nic nie włączono', on ? 'ok' : null));
+      drawTabs();
+      const row = (m) => {
+        const sw = m.available || m.installed ? HS.toggle(m.on, (v) => flip(m, v, sw, el)) : null;
+        if (sw) {
+          const input = sw.querySelector('input');
+          input.dataset.install = 'extra';
+          input.disabled = working;
+          input.setAttribute('aria-label', m.name);
+        }
+        const el = h(
+          `div.mod-check.opt-extra${m.available || m.installed ? '' : '.na'}${m.on ? '.on' : ''}`,
+          { 'data-extra': m.slug },
+          h('span.opt-extra-icon', icon(m.on ? 'check-circle' : m.available || m.installed ? 'plus' : 'x-circle')),
+          h('div.grow', h('b', { 'data-no-i18n': '' }, m.name), h('small', m.why), m.note ? h('small.opt-extra-note', icon('warning'), h('span', m.note)) : null),
+          sw ? h('span.state', sw) : h('span.state', HS.chip(`Brak dla ${i.mcVersion}`)),
+        );
+        return el;
+      };
+      return clear(
+        extrasCard,
+        head,
+        intro,
+        h(
+          'div.rows',
+          groups.map((g) => [h('div.tier-head', h('b', icon(g.icon), g.title), h('span', g.text), h('span.count', `${g.mods.filter((m) => m.on).length}/${g.mods.filter((m) => m.available || m.installed).length}`)), g.mods.map(row)]),
+        ),
+        h('p.hint.opt-extras-foot', icon('info'), h('span', 'Wyłączony dodatek zostaje w Mody → Zainstalowane (jako wyłączony plik) – jego ustawienia nie znikają. Minimapę, zoom, podgląd shulkera, nieba i HUD-y masz już w Hammer Client.')),
+      );
+    }
+    /** A switch of „Ulepszenia gry”: installs (with what the mod needs) or switches the file off / on again. */
+    function flip(m, on, sw, row) {
+      const i = inst();
+      const input = sw.querySelector('input');
+      const run = install(null, async () => {
+        row.classList.add('busy');
+        const res = await attempt(() => api.optimizer.apply(i.id, { extras: on ? { on: [m.slug] } : { off: [m.slug] } }));
+        row.classList.remove('busy');
+        if (!res || inst()?.id !== i.id) return void (input.checked = !on);
+        const later = res.later ? ' Zadziała po ponownym uruchomieniu gry.' : '';
+        if (on) {
+          const failed = (res.failed ?? []).length || (res.missing ?? []).length;
+          const libs = (res.installed ?? []).filter((name) => name !== m.name);
+          if (failed) HS.toast('err', `Nie udało się włączyć: ${m.name}. Spróbuj jeszcze raz za chwilę.`, 6500);
+          else HS.toast('ok', libs.length ? `Włączono: ${m.name}. Doszły też biblioteki: ${libs.join(', ')}.${later}` : `Włączono: ${m.name}.${later}`);
+        } else HS.toast('ok', `Wyłączono: ${m.name}.${later}`);
+        for (const w of res.warnings ?? []) HS.toast('warning', w, 8000);
+        await state.refreshInstances();
+        await drawExtras({ fresh: true });
+        refreshInfo();
+      });
+      if (!run) input.checked = !on; // (another install is running – the switch stays where it was)
+    }
+
+    /** After a change of the mods: the state, the checks and the memory advice follow (the page is not drawn anew). */
+    async function refreshInfo() {
+      const i = inst();
+      try {
+        const fresh = await api.optimizer.info(i.id);
+        if (inst()?.id !== i.id || !info) return;
+        info = fresh;
+        drawTiles();
+        drawState();
+        drawNotes();
+        drawRam();
+        drawJvm();
+      } catch {
+        // (the page keeps what it had – the next open asks again)
+      }
+    }
+
     const picker = HS.instancePicker();
     const instBtn = picker.el;
     const drawInstBtn = picker.draw;
@@ -481,16 +814,15 @@
     clear(
       root,
       h(
-        'div.page',
+        'div.page.opt-page',
         h('div.page-head', h('div', h('h1', HS.pageMark('gauge'), 'Optymalizacja'), h('p', 'Więcej FPS i mniej lagów – dobrane pod Twój komputer i tę instancję.')), h('div.actions', instBtn)),
-        sysBox,
-        h('div', { style: { height: '14px' } }),
-        autoCard,
-        h('div', { style: { height: '14px' } }),
-        bench.el,
-        h('div.grid.g2', { style: { marginTop: '14px', alignItems: 'start' } }, h('div.grid', ramCard, jvmCard, sysCard, shaderCard.el), h('div.grid', modsCard, gfxCard)),
+        h('section.opt-quick', { 'aria-label': 'Szybko' }, h('div.opt-quick-head', h('b', icon('bolt'), 'Szybko'), h('span', 'Jeden przycisk robi wszystko. Niżej zmienisz każdą rzecz osobno.')), autoBox, stateBox, sysBox),
+        notesBox,
+        tabsBox,
+        host,
       ),
     );
+    drawSection();
     load();
     // Another instance, or the same one with another game version, loader or Java → fresh advice and a fresh mod list.
     const key = () => {
@@ -503,12 +835,22 @@
       if (!inst()) return;
       if (key() !== shown) {
         shown = key();
+        modPlan = null;
+        extrasPlan = null;
         load();
-      } else if (info) drawSys();
+      } else if (info) {
+        drawSys();
+        drawState();
+      }
     };
-    const offs = [bus.on('settings', refresh), bus.on('instances', refresh)];
+    // A test of this instance ended while the page is open: its result is the news – „Test FPS” opens by itself
+    // (the toast has no „Zobacz wynik” link on this page, the card used to be in view).
+    const benchDone = (res) => res?.instanceId === inst()?.id && HS.optimizeUi.open('fps');
+    const offs = [bus.on('settings', refresh), bus.on('instances', refresh), bus.on('benchmark', benchDone)];
     return () => {
       planRun += 1;
+      extrasRun += 1;
+      showSection = null;
       bench.stop();
       shaderCard.stop();
       offs.forEach((f) => f());
