@@ -682,13 +682,73 @@ public final class Hammer {
     /** Whether one particle of this kind (Visuals.Particles.EXPLOSION …) is shown. */
     public static boolean particle(String kind) {
         var m = Modules.particles;
-        return m == null || config == null || !m.enabled() || m.keep(kind);
+        if (config == null) return true;
+        if (m != null && m.enabled() && !m.keep(kind)) return false;
+        var turbo = Modules.turbo;
+        return turbo == null || !turbo.enabled() || turbo.keepParticle();
+    }
+
+    // ── „Wydajność” (module/feature/Perf): what is left undrawn on the player's own screen – one block ──
+
+    /** Cheap first questions for the platform, asked for every entity / block entity of every frame. */
+    public static boolean limitsEntities() {
+        var m = Modules.entityLimit;
+        return m != null && config != null && m.enabled();
+    }
+
+    public static boolean limitsBlocks() {
+        var m = Modules.blockLimit;
+        return m != null && config != null && m.enabled();
+    }
+
+    /** An entity of this kind (Perf.ITEM …), this far from the camera (squared), is not drawn in this frame. */
+    public static boolean hideEntity(int kind, double distSq) {
+        var m = Modules.entityLimit;
+        if (m == null || config == null || kind < 0 || !m.enabled() || !m.hides(kind, distSq)) return false;
+        pl.hammershop.client.module.feature.Perf.hidEntity();
+        return true;
+    }
+
+    /** A block entity of this kind (Perf.CHEST …) at this block is not drawn in this frame. */
+    public static boolean hideBlockEntity(int kind, double x, double y, double z) {
+        var m = Modules.blockLimit;
+        if (m == null || config == null || kind < 0 || !m.enabled()) return false;
+        Game g = platform.game();
+        double dx = x - g.cameraX();
+        double dy = y - g.cameraY();
+        double dz = z - g.cameraZ();
+        if (!m.hides(kind, dx * dx + dy * dy + dz * dz)) return false;
+        pl.hammershop.client.module.feature.Perf.hidBlock();
+        return true;
+    }
+
+    /** The name tag of a player (or another living thing) this far from the camera (squared) is not drawn. */
+    public static boolean hideName(boolean player, double distSq) {
+        var m = Modules.nameLimit;
+        return m != null && config != null && m.enabled() && m.hides(player, distSq);
+    }
+
+    /** Block textures stand still: „Bez animacji tekstur”, or „Tryb turbo” with that switch. */
+    public static boolean freezeTextures() {
+        if (config == null) return false;
+        var m = Modules.noAnimations;
+        if (m != null && m.enabled()) return true;
+        var turbo = Modules.turbo;
+        return turbo != null && turbo.enabled() && turbo.freezesTextures();
+    }
+
+    /** „Mój nick pod F5”: the own name tag is drawn in third person. */
+    public static boolean ownNameTag() {
+        var m = Modules.ownName;
+        return m != null && config != null && m.enabled() && config.hudVisible;
     }
 
     /** The frame limit while the window is (not) the active one – lower in the background when the module is on. */
     public static int framerateLimit(int vanilla, boolean focused) {
         var m = Modules.backgroundFps;
         int limit = m != null && config != null && m.enabled() ? m.limit(vanilla, focused) : vanilla;
+        var menu = Modules.menuFps;
+        if (menu != null && config != null && menu.enabled()) limit = menu.limit(limit, platform.game().menuOpen());
         var afk = Modules.afk;
         return afk != null && config != null && afk.enabled() ? afk.limit(limit) : limit;
     }
@@ -706,6 +766,7 @@ public final class Hammer {
 
     /** The player picked up this many items from the ground. */
     public static void pickedUp(int items) {
+        if (Modules.pickups != null) Modules.pickups.picked(System.currentTimeMillis());
         SESSION.picked(items);
     }
 

@@ -93,6 +93,53 @@ public final class Modules {
     public static VanillaHud title;
     public static VanillaHud actionBar;
 
+    // ── the „Wydajność” tab and the HUDs of the big update (one block: fields, then addPerformance below) ──
+    public static pl.hammershop.client.module.feature.Perf.Turbo turbo;
+    public static pl.hammershop.client.module.feature.Perf.EntityLimit entityLimit;
+    public static pl.hammershop.client.module.feature.Perf.BlockLimit blockLimit;
+    public static pl.hammershop.client.module.feature.Perf.NameLimit nameLimit;
+    public static pl.hammershop.client.module.feature.Perf.NoAnimations noAnimations;
+    public static pl.hammershop.client.module.feature.Perf.MenuFps menuFps;
+    public static pl.hammershop.client.module.feature.Perf.OwnName ownName;
+    public static pl.hammershop.client.module.hud.PerfHuds.Pickups pickups;
+
+    /**
+     * The tab's order: turbo first, then the limits, then what moved here from other tabs (their ids are unchanged, so
+     * saved settings stay), then the rest. The hooks exist on the modern platform only – 1.8.9 keeps „Tryb AFK”, the
+     * frame statistics and the ping graph.
+     */
+    private static void addPerformance(Platform p) {
+        turbo = null;
+        entityLimit = null;
+        blockLimit = null;
+        nameLimit = null;
+        noAnimations = null;
+        menuFps = null;
+        ownName = null;
+        pickups = null;
+        boolean hooks = p.supports(Feature.PERFORMANCE);
+        List<Module> moved = new ArrayList<>();
+        for (Module m : new Module[] {particles, backgroundFps, afk}) if (m != null && ALL.remove(m)) moved.add(m);
+        if (hooks) {
+            add(turbo = new pl.hammershop.client.module.feature.Perf.Turbo());
+            add(entityLimit = new pl.hammershop.client.module.feature.Perf.EntityLimit());
+            add(blockLimit = new pl.hammershop.client.module.feature.Perf.BlockLimit());
+            add(nameLimit = new pl.hammershop.client.module.feature.Perf.NameLimit());
+            add(noAnimations = new pl.hammershop.client.module.feature.Perf.NoAnimations());
+        }
+        for (Module m : moved) add(m);
+        if (hooks) add(menuFps = new pl.hammershop.client.module.feature.Perf.MenuFps());
+        add(new pl.hammershop.client.module.hud.PerfHuds.Stats());
+        add(new pl.hammershop.client.module.hud.PerfHuds.PingGraph());
+        if (p.supports(Feature.TPS)) add(new pl.hammershop.client.module.hud.PerfHuds.Lag());
+        if (hooks) {
+            add(pickups = new pl.hammershop.client.module.hud.PerfHuds.Pickups());
+            add(new pl.hammershop.client.module.hud.PerfHuds.Elytra());
+            add(new pl.hammershop.client.module.hud.PerfHuds.Packs());
+            add(ownName = new pl.hammershop.client.module.feature.Perf.OwnName());
+        }
+    }
+
     private Modules() {
     }
 
@@ -266,6 +313,7 @@ public final class Modules {
             add(landingWave = new pl.hammershop.client.module.feature.Effects.LandingWave());
             add(blockAnimations = new pl.hammershop.client.module.feature.Effects.BlockAnimations());
         }
+        addPerformance(p);
     }
 
     private static void add(Module m) {

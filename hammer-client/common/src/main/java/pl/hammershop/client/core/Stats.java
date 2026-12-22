@@ -152,6 +152,11 @@ public final class Stats {
         lastTimePacket = now;
     }
 
+    /** Milliseconds since the server's last time packet (one a second); -1 before the first one. */
+    public long sinceTimePacket() {
+        return lastTimePacket <= 0 ? -1 : System.currentTimeMillis() - lastTimePacket;
+    }
+
     public double tps() {
         return System.currentTimeMillis() - lastTimePacket > 6000 ? -1 : tps;
     }

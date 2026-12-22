@@ -265,7 +265,13 @@ public interface Platform {
         /** The game has an attack cooldown (1.9 on) – the „Siła ciosu” HUD. */
         ATTACK_COOLDOWN,
         /** Each played sound's volume goes through {@code Hammer.soundVolume} (the „Głośność dźwięków” module). */
-        SOUND_VOLUMES
+        SOUND_VOLUMES,
+        /**
+         * The hooks of the „Wydajność” tab (entities, block entities and name tags left undrawn by distance, block
+         * textures that stand still, the frame limit in menus) and what else only the modern platform can tell:
+         * items picked up, the resource packs, the own name tag in third person.
+         */
+        PERFORMANCE
     }
 
     enum Vanilla {

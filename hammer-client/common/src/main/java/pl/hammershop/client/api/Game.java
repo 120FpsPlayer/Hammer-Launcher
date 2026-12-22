@@ -160,6 +160,16 @@ public interface Game {
         return false;
     }
 
+    /** A menu that covers the game is open in a world (the pause menu, the options) – „Mniej FPS w menu”. */
+    default boolean menuOpen() {
+        return false;
+    }
+
+    /** Names of the resource packs that are on, the top one first, without the game's own ones. */
+    default List<String> resourcePacks() {
+        return List.of();
+    }
+
     record Target(String name, float health, float maxHealth, double distance, boolean player) {
     }
 

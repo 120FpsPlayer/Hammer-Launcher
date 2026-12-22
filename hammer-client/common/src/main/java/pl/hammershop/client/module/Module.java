@@ -14,7 +14,9 @@ public abstract class Module {
         GAMEPLAY("gameplay", "gamepad"),
         VISUAL("visual", "palette"),
         /** Świat: the sky, the weather, the clouds and the fog, particles and effects in the world around you. */
-        WORLD("world", "world");
+        WORLD("world", "world"),
+        /** Wydajność: limits and switches that save frames on the player's own screen, and „Tryb turbo”. */
+        PERFORMANCE("performance", "rocket");
 
         public final String id;
         public final String icon;
