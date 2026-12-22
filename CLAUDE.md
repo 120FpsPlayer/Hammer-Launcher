@@ -707,6 +707,23 @@ AI panel („Jarvis”) begins with nothing else.
     gry” and „Znajomi w grze” right under GRAJ, Ustawienia in ten categories with a search field and „Wszystkie
     naraz” (`HS.settingsUi.show`), one page header (`HS.pageHead`), a shortcut sheet („?”). The research of other
     launchers is in the helper's notes only. `test/renderer-layout.test.js`.
+  - **Emotki na żywo** (the owner, 22 December, with a screenshot of the Sklep window of „Pajacyki”: „jak wchodzisz w
+    emotkę, to zrób tak, że widać, jak ją robisz i tańczysz, a … w duecie … twojego skina i … ziomka bota na wzór
+    Hammer Launchera”): Sklep → an emote's window shows the player's own skin really doing the emote in a loop
+    (`views/shop.js` `emoteStage`), a duo emote together with **Hammer Bot** (our own robot skin,
+    `scripts/gen-hammerbot.js` → `assets/emotes/hammer-bot.png/.js`), labels „Ty” / „Hammer Bot”; emote tiles, „Okazja
+    dnia” and Skórka → „Emotki” show a still frame on the player's skin, and a click on an own emote opens its window
+    (no toast any more). The motion is **baked from the game's code, never typed**: the mod's test
+    `common/src/test/…/core/EmoteBakeTest.java` samples every emote at 30 fps into
+    `hammer-launcher/src/renderer/assets/emotes/rigs.js` (~252 KB) and **fails when the committed file differs** –
+    after any change to an emote's animation or length run `HAMMER_BAKE_EMOTES=1 ./gradlew :common:cleanTest
+    :common:test --tests '*EmoteBakeTest*'` (with `HAMMER_TARGETS=26.4` in front: seconds, not minutes) and commit the
+    file. The figure is `src/renderer/js/emotefigure.js` (`HS.emoteFigure`: `stage`, `still`, `into`) – a small WebGL
+    player model, **one shared context** let go 1.5 s after nothing moves, tiles are 2D copies; it stands still under
+    `:root.fx-hold` and reduced motion, and without WebGL the old icon stays. Data files are `.js`, not JSON (the
+    renderer runs from `file://`). `test/emotefigure.test.js`. Seen only in headless Chromium with software WebGL –
+    **not in Electron, not on Windows**. **Not there**: emote props (guitar, gloves) and particles in the launcher's
+    preview, play-on-hover on tiles; the code-gift window still shows the plain icon.
   - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects, the wardrobe, the HUD editor, „Wydajność” and the filters.
