@@ -27,6 +27,8 @@ public final class OldKeys {
     public static final int KEY_RSHIFT = GLFW.GLFW_KEY_RIGHT_SHIFT;
     public static final int KEY_LALT = GLFW.GLFW_KEY_LEFT_ALT;
     public static final int KEY_F6 = GLFW.GLFW_KEY_F6;
+    public static final int KEY_F5 = GLFW.GLFW_KEY_F5;
+    public static final int KEY_TAB = GLFW.GLFW_KEY_TAB;
     public static final int KEY_1 = GLFW.GLFW_KEY_1;
     public static final int KEY_9 = GLFW.GLFW_KEY_9;
     public static final int KEY_NUMPAD1 = GLFW.GLFW_KEY_KP_1;

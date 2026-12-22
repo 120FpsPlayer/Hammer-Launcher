@@ -43,6 +43,15 @@ public final class FakePlatform implements Platform, Game {
     public void softSound(int kind) { softSounds.add(kind); }
     public void actionBar(String text) { actionBars.add(text); }
     public void showVanilla(Vanilla which, UiScreen back) { opened.add("vanilla:" + which); }
+    /** The game's server list as the Hammer server screen sees it (null = a game version without it). */
+    public FakeServers servers = new FakeServers();
+    public Servers servers() { return servers; }
+    /** The game's options as the Hammer options screen sees them (null = a game version without it). */
+    public FakeOptions gameOptions = new FakeOptions(false).sample();
+    public GameOptions options() { return gameOptions; }
+    /** Features switched off for a test (a game version that lacks them). */
+    public final java.util.Set<Feature> missing = java.util.EnumSet.noneOf(Feature.class);
+    public boolean supports(Feature feature) { return !missing.contains(feature); }
     public void quit() { opened.add("quit"); }
     public void openUrl(String url) { opened.add(url); }
     public void clickSound() { }

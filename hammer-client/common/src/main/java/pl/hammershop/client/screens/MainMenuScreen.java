@@ -52,7 +52,11 @@ public class MainMenuScreen extends UiScreen {
         float y = top + 78 + greeting;
         if (item(ui, "single", "user", Hammer.t("title.singleplayer"), Hammer.t("title.singleplayer.sub"), left, y, menuW, itemH, true, 0.05f)) p.showVanilla(Platform.Vanilla.SINGLEPLAYER, this);
         y += itemH + gap;
-        if (item(ui, "multi", "users", Hammer.t("title.multiplayer"), Hammer.t("title.multiplayer.sub"), left, y, menuW, itemH, false, 0.10f)) p.showVanilla(Platform.Vanilla.MULTIPLAYER, this);
+        if (item(ui, "multi", "users", Hammer.t("title.multiplayer"), Hammer.t("title.multiplayer.sub"), left, y, menuW, itemH, false, 0.10f)) {
+            // „Ekran serwerów Hammer” – the game's own list in our look; switched off (or not there) → the game's screen
+            if (Hammer.serversScreen()) Hammer.open(new ServersScreen(this));
+            else p.showVanilla(Platform.Vanilla.MULTIPLAYER, this);
+        }
         y += itemH + gap;
         if (item(ui, "mods", "puzzle", Hammer.t("title.mods"), Hammer.t("title.mods.sub", p.keyName(Keys.MENU.id)), left, y, menuW, itemH, false, 0.15f)) {
             ModMenuScreen s = new ModMenuScreen();
@@ -60,7 +64,11 @@ public class MainMenuScreen extends UiScreen {
             Hammer.open(s);
         }
         y += itemH + gap;
-        if (item(ui, "options", "gear", Hammer.t("title.options"), Hammer.t("title.options.sub"), left, y, menuW, itemH, false, 0.20f)) p.showVanilla(Platform.Vanilla.OPTIONS, this);
+        if (item(ui, "options", "gear", Hammer.t("title.options"), Hammer.t("title.options.sub"), left, y, menuW, itemH, false, 0.20f)) {
+            // „Ustawienia Hammer” – the game's own options in our look; switched off (or not there) → the game's screen
+            if (Hammer.optionsScreen()) Hammer.open(new OptionsScreen(this));
+            else p.showVanilla(Platform.Vanilla.OPTIONS, this);
+        }
         y += itemH + gap + 2;
 
         // Discord · quit

@@ -106,6 +106,11 @@ public final class Ui {
         return inside(mx, cy, x, y, w, h) && d.visible(mx, cy) && !blocked() && (inPopup || st.popup == null);
     }
 
+    /** Tells a test where a widget is (see {@link UiState#probe}); screens call it for widgets they draw themselves. */
+    public void mark(String id, float x, float y, float w, float h) {
+        if (st.probe != null) st.probe.put(id, new float[] {x, y - offY, w, h});
+    }
+
     /** Left press this frame inside the rectangle. */
     public boolean click(float x, float y, float w, float h) {
         if (pressed && hover(x, y, w, h)) {
@@ -170,6 +175,7 @@ public final class Ui {
 
     /** A button; returns true when it was pressed this frame. */
     public boolean button(String id, String label, String icon, float x, float y, float w, float h, Style style, boolean enabled) {
+        mark(id, x, y, w, h);
         boolean hot = enabled && hover(x, y, w, h);
         float a = hoverAnim(id, hot);
         float r = Math.min(7, h / 2f);
@@ -216,6 +222,7 @@ public final class Ui {
 
     /** A round icon-only button. */
     public boolean iconButton(String id, String icon, float x, float y, float size, String tip) {
+        mark(id, x, y, size, size);
         boolean hot = hover(x, y, size, size);
         float a = hoverAnim(id, hot);
         d.rrect(x, y, size, size, size * 0.3f, Draw.alpha(0xFFFFFFFF, 0.04f + 0.08f * a));
@@ -233,6 +240,7 @@ public final class Ui {
 
     /** An on/off switch; returns the (possibly changed) value. */
     public boolean toggle(String id, boolean value, float x, float y) {
+        mark(id, x, y, TOGGLE_W, TOGGLE_H);
         boolean hot = hover(x - 2, y - 2, TOGGLE_W + 4, TOGGLE_H + 4);
         float a = anim(id, value ? 1f : 0f, 20f);
         d.rrect(x, y, TOGGLE_W, TOGGLE_H, TOGGLE_H / 2f, Draw.mix(0xFF3A2E24, Theme.accent(), a));
@@ -248,6 +256,7 @@ public final class Ui {
 
     /** A slider; returns the value (snapped to `step`). */
     public float slider(String id, float value, float min, float max, float step, float x, float y, float w) {
+        mark(id, x, y, w, 14);
         float h = 14;
         boolean hot = hover(x - 4, y, w + 8, h);
         if (hot && pressed) {
@@ -271,6 +280,7 @@ public final class Ui {
 
     /** A one-line text field; returns the (possibly edited) text. */
     public String textField(String id, String value, String placeholder, String icon, float x, float y, float w, float h) {
+        mark(id, x, y, w, h);
         boolean focus = id.equals(st.focus);
         if (pressed && d.visible(mx, my + offY) && !blocked()) {
             if (hover(x, y, w, h)) {
@@ -341,6 +351,7 @@ public final class Ui {
 
     /** A dropdown; returns the selected index. */
     public int choice(String id, String[] labels, int index, float x, float y, float w, float h) {
+        mark(id, x, y, w, h);
         Object result = st.results.remove(id);
         if (result instanceof Integer i) index = i;
         index = Math.max(0, Math.min(labels.length - 1, index));
@@ -516,5 +527,16 @@ public final class Ui {
     public void resetScroll(String id) {
         st.scroll.remove(id);
         st.scrollTarget.remove(id);
+    }
+
+    /**
+     * Scrolls an area so that the part from `top` to `bottom` (measured from the top of its content) shows in a view
+     * `viewH` tall – a row picked with the arrow keys stays on the screen.
+     */
+    public void reveal(String id, float top, float bottom, float viewH) {
+        float target = st.scrollTarget.getOrDefault(id, 0f);
+        if (top < target) target = top;
+        else if (bottom > target + viewH) target = bottom - viewH;
+        st.scrollTarget.put(id, Math.max(0, target));
     }
 }

@@ -140,20 +140,45 @@ public final class Java2DGfx implements Gfx {
         g.setComposite(old);
     }
 
+    /** Like the game's font: "§" and the character after it are a style code, not text ("§l" = bold, a step wider). */
     @Override
     public int mcTextWidth(String text) {
-        return (int) Math.ceil(text.length() * 5.6);
+        float w = 0;
+        boolean bold = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '§' && i + 1 < text.length()) {
+                char code = Character.toLowerCase(text.charAt(++i));
+                if (code == 'l') bold = true;
+                else if (code == 'r' || "0123456789abcdef".indexOf(code) >= 0) bold = false;
+                continue;
+            }
+            w += bold ? 6.6f : 5.6f;
+        }
+        return (int) Math.ceil(w);
     }
 
     @Override
     public void mcText(String text, int x, int y, int argb, boolean shadow) {
         texts.add(text);
         g.setFont(mcFont);
-        float step = 5.6f;
         for (int pass = shadow ? 0 : 1; pass < 2; pass++) {
             g.setColor(pass == 0 ? new Color(((argb >>> 24) << 24) | 0x3F3F3F & 0xFFFFFF | ((argb >>> 24) << 24), true) : new Color(argb, true));
             int o = pass == 0 ? 1 : 0;
-            for (int i = 0; i < text.length(); i++) g.drawString(String.valueOf(text.charAt(i)), x + o + i * step, y + o + 7);
+            float pen = 0;
+            boolean bold = false;
+            for (int i = 0; i < text.length(); i++) {
+                char c = text.charAt(i);
+                if (c == '§' && i + 1 < text.length()) {
+                    char code = Character.toLowerCase(text.charAt(++i));
+                    if (code == 'l') bold = true;
+                    else if (code == 'r' || "0123456789abcdef".indexOf(code) >= 0) bold = false;
+                    continue;
+                }
+                g.drawString(String.valueOf(c), x + o + pen, y + o + 7);
+                if (bold) g.drawString(String.valueOf(c), x + o + pen + 1, y + o + 7);
+                pen += bold ? 6.6f : 5.6f;
+            }
         }
     }
 

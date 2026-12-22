@@ -8,6 +8,11 @@ public final class UiState {
     final Map<String, Float> anims = new HashMap<>();
     final Map<String, Float> scroll = new HashMap<>();
     final Map<String, Float> scrollTarget = new HashMap<>();
+    /**
+     * For tests that drive a screen with a mouse: where each widget was drawn this frame (id → x, y, w, h in UI
+     * units, as the mouse sees them). Null in the game – nothing is recorded there.
+     */
+    public Map<String, float[]> probe;
     final Map<String, Object> results = new HashMap<>();
     String active;      // widget being dragged
     String focus;       // text field with the keyboard

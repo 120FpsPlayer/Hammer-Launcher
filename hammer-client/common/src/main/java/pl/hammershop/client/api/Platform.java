@@ -19,6 +19,11 @@ public interface Platform {
     void show(UiScreen screen);
 
     /** Opens a vanilla screen; it returns to `back` (or the main menu) when closed. */
+    /**
+     * Opens one of the game's own screens. Asked for by hand like this, the multiplayer and options screens are the
+     * game's classic ones – they are not replaced by the Hammer screens (the links „Klasyczna lista gry” and
+     * „Klasyczne ustawienia gry”).
+     */
     void showVanilla(Vanilla which, UiScreen back);
 
     void quit();
@@ -237,6 +242,136 @@ public interface Platform {
         pingSound();
     }
 
+    // ───────────── the game's own server list („Wiele graczy”) ─────────────
+
+    /** A run of text in one look, as the game's own font draws it: `rgb` is 0xRRGGBB or -1 for the usual colour. */
+    record Span(String text, int rgb, int style) {
+        public static final int BOLD = 1;
+        public static final int ITALIC = 2;
+        public static final int UNDERLINE = 4;
+        public static final int STRIKE = 8;
+        public static final int MAGIC = 16;
+    }
+
+    /** What is known about a server: not asked yet, being asked, answered, answered with another game version, no answer. */
+    enum ServerState {
+        WAITING, PINGING, ONLINE, INCOMPATIBLE, OFFLINE
+    }
+
+    /** How a server's own resource packs are taken ({@link ServerEntry#packs}). */
+    int PACKS_ASK = 0;
+    int PACKS_ON = 1;
+    int PACKS_OFF = 2;
+
+    /**
+     * One server of the game's own list (servers.dat) or a game found in the local network, as the game's multiplayer
+     * screen knows it. `motd` keeps the server's colours ("\n" inside a span starts the next line), `online` / `max`
+     * are -1 and `ping` is below 0 while unknown, `players` is the sample of names the server sent, `icon` a texture
+     * for {@link Gfx#image} (64 × 64) or null.
+     */
+    record ServerEntry(String name, String address, java.util.List<Span> motd, int online, int max, long ping, String version, ServerState state,
+                       java.util.List<String> players, String icon, int packs, boolean lan) {
+    }
+
+    /**
+     * The game's own server list: read, asked, saved and joined through the game's own classes, so a server added
+     * here shows on the game's screen and the other way round. Nothing is asked that the game's screen would not ask.
+     */
+    interface Servers {
+        /** Our screen opened: reads servers.dat and starts listening for games in the local network. */
+        void open();
+
+        /** Our screen closed: stops listening and drops the questions still on their way. */
+        void close();
+
+        /** Every frame while our screen is open (the game's pinger and the local network list move on). */
+        void tick();
+
+        java.util.List<ServerEntry> list();
+
+        /** Games found in the local network. */
+        java.util.List<ServerEntry> lan();
+
+        /** Asks the server for its status once – the game's screen does it for the servers it shows. */
+        void ping(int index);
+
+        /** Reads the list again and asks every server anew (the game's „Odśwież”). */
+        void refresh();
+
+        /** The game's own check of a typed address. */
+        boolean validAddress(String address);
+
+        /** The name the game gives a new server („Serwer Minecraft”). */
+        String defaultName();
+
+        /** The address typed last for a direct connection. */
+        String lastDirect();
+
+        void add(String name, String address, int packs);
+
+        void edit(int index, String name, String address, int packs);
+
+        void remove(int index);
+
+        /** Swaps the server with its neighbour: `by` is -1 (up) or 1 (down). */
+        void move(int index, int by);
+
+        void join(int index);
+
+        void joinLan(int index);
+
+        /** The game's „Bezpośrednie połączenie”: remembers the address and connects. */
+        void direct(String address);
+    }
+
+    /** The game's server list for {@link pl.hammershop.client.screens.ServersScreen}; null where {@link Feature#SERVERS_SCREEN} is missing. */
+    default Servers servers() {
+        return null;
+    }
+
+    // ───────────── the game's own options („Ustawienia gry”) ─────────────
+
+    /**
+     * One option of the game's own Options, by its key in options.txt. `label` and `text` (the value written out) are
+     * the game's own words. `position` is the switch (0 / 1), the slider's place (0–1) or the index in `choices`.
+     */
+    record GameOption(String id, Kind kind, String label, String text, double position, java.util.List<String> choices) {
+        public enum Kind {
+            TOGGLE, SLIDER, CHOICE
+        }
+    }
+
+    /** The game's own screens the Hammer options screen leads to (opened the way the game's Options screen opens them). */
+    enum GameScreen {
+        VIDEO, LANGUAGE, PACKS, SKIN, SOUNDS, CONTROLS, CHAT, ACCESSIBILITY, ONLINE
+    }
+
+    /** The game's own Options object: read and set as the game's screens do, saved to options.txt the game's way. */
+    interface GameOptions {
+        /** Every option this game version has that a row can show – a version without an option has no entry. */
+        java.util.List<GameOption> list();
+
+        /** The value a slider would write out at this place (shown while it is dragged). */
+        String preview(String id, double position);
+
+        /** Sets a switch (0 / 1), a slider (0–1) or a choice (index), with everything the game does on such a change. */
+        void set(String id, double value);
+
+        /** Writes options.txt (the game does it when its options screen closes). */
+        void save();
+
+        /** Opens one of the game's own screens; closing it comes back to `back`. */
+        void open(GameScreen which, UiScreen back);
+
+        /** Whether this game has such a screen to open. */
+        boolean has(GameScreen which);
+    }
+
+    /** The game's options for {@link pl.hammershop.client.screens.OptionsScreen}; null where {@link Feature#OPTIONS_SCREEN} is missing. */
+    default GameOptions options() {
+        return null;
+    }
+
     /** Features that need hooks a game version may lack; modules for unsupported ones are hidden. */
     default boolean supports(Feature feature) {
         return true;
@@ -271,7 +406,11 @@ public interface Platform {
          * textures that stand still, the frame limit in menus) and what else only the modern platform can tell:
          * items picked up, the resource packs, the own name tag in third person.
          */
-        PERFORMANCE
+        PERFORMANCE,
+        /** „Wiele graczy”: the game's server list can be read, asked and joined for our own screen ({@link #servers}). */
+        SERVERS_SCREEN,
+        /** „Ustawienia gry”: the game's options can be listed and set for our own screen ({@link #options}). */
+        OPTIONS_SCREEN
     }
 
     enum Vanilla {
