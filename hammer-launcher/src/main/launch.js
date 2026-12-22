@@ -125,7 +125,7 @@ function buildLaunchOptions({ paths, instance, settings, account, versionId, jav
     launcherBrand: 'Hammer Launcher',
     gameName: config.brand ? `${config.brand} · ${instance.name}` : instance.name,
     maxMemory,
-    minMemory: initialMemory({ preset: effectivePreset(preset, javaMajor), maxMemory, totalMem: totalMem ?? os.totalmem() }),
+    minMemory: initialMemory({ preset: effectivePreset(preset, javaMajor, maxMemory), maxMemory, totalMem: totalMem ?? os.totalmem() }),
     extraJVMArgs: jvmArgs({ preset, custom, javaMajor, memoryMb: maxMemory, modCount }),
     resolution: settings.resolution?.fullscreen ? { fullscreen: true } : { width: settings.resolution?.width ?? 1280, height: settings.resolution?.height ?? 720 },
   };

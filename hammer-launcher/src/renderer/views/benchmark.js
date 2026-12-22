@@ -282,5 +282,6 @@
     };
   }
 
-  HS.benchUi = { card, show: () => (showNext = true) };
+  // show(): the next card that is drawn scrolls itself into view – on Optymalizacja, where it lives in the section „Test FPS”.
+  HS.benchUi = { card, show: () => ((showNext = true), HS.optimizeUi?.open('fps')) };
 })();

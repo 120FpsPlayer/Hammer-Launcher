@@ -6,11 +6,14 @@
  *   recommended – G1GC tuned for the game client (short pauses = fewer stutters), string deduplication
  * Both tuned presets also let the JIT compile the game's biggest methods and start with the whole heap when the
  * computer has memory to spare (see JIT and initialMemory).
- *   zgc         – generational ZGC (Java 21+): the smoothest frame times with lots of RAM and big modpacks
+ *   zgc         – generational ZGC (Java 21+, a heap of 4 GB or more): the smoothest frame times with lots of RAM and
+ *                 big modpacks; on an older Java or a smaller heap the tuned G1 runs instead (effectivePreset)
  *   vanilla     – only the memory settings, like the official launcher
  *   custom      – your own flags (memory still set by the launcher unless you add -Xmx yourself)
  * Unknown flags never stop the game: -XX:+IgnoreUnrecognizedVMOptions goes first. Flags a Java version would only
- * warn about are left out for that version (checked against Mojang's own Java 8, 17, 21 and 25 runtimes).
+ * warn about are left out for that version. Every set this file can produce (each preset × Java 8, 17, 21, 25 × heaps
+ * from 1 to 12 GB × few and many mods) was started on Mojang's own runtimes, once as sent and once without
+ * IgnoreUnrecognizedVMOptions: exit code 0 and not one warning – a new flag goes in only after the same check.
  */
 
 const MB = 1024 * 1024;
@@ -56,15 +59,27 @@ const RECOMMENDED = [
   '-XX:+OmitStackTraceInFastThrow',
 ];
 
-const ZGC = ['-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+OmitStackTraceInFastThrow'];
+// (string deduplication works with ZGC since Java 18 – the game holds the same block and item names thousands of times)
+const ZGC = ['-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+UseStringDeduplication', '-XX:+OmitStackTraceInFastThrow'];
 
 /** Generational ZGC came with Java 21; the older ZGC stalls on the game's allocation rate, so G1 is used there. */
 const zgcSupported = (javaMajor) => javaMajor >= 21;
 
-/** The preset that really runs: ZGC on a Java without generational ZGC falls back to the tuned G1. */
-function effectivePreset(preset, javaMajor = 21) {
+/**
+ * The smallest heap ZGC is used with, in MB. ZGC cleans up while the game keeps running, so it needs spare room to
+ * allocate into meanwhile; on a small heap the game runs out of that room and every thread waits („allocation
+ * stall” – a long freeze). G1 copes with small heaps much better.
+ */
+const ZGC_MIN_MB = 4096;
+
+/**
+ * The preset that really runs: ZGC on a Java without generational ZGC – or, when the heap is known, on one smaller
+ * than ZGC_MIN_MB – falls back to the tuned G1.
+ */
+function effectivePreset(preset, javaMajor = 21, memoryMb = null) {
   if (!['recommended', 'zgc', 'vanilla', 'custom'].includes(preset)) return 'recommended';
-  return preset === 'zgc' && !zgcSupported(javaMajor) ? 'recommended' : preset;
+  if (preset === 'zgc' && (!zgcSupported(javaMajor) || (memoryMb != null && memoryMb < ZGC_MIN_MB))) return 'recommended';
+  return preset;
 }
 
 /** G1 flags for one Java version and heap size. */
@@ -127,7 +142,7 @@ function splitArgs(text) {
  * javaMajor: the Java the game starts with; memoryMb: the heap; modCount: enabled mods (for the code cache).
  */
 function jvmArgs({ preset = 'recommended', custom = '', javaMajor = 21, memoryMb = 4096, modCount = 0 } = {}) {
-  const real = effectivePreset(preset, javaMajor);
+  const real = effectivePreset(preset, javaMajor, memoryMb);
   if (real === 'vanilla') return [...BASE];
   if (real === 'custom') return [...BASE, ...splitArgs(custom).filter((a) => !/^-Xm[sx]/i.test(a))];
   return [...BASE, ...(real === 'zgc' ? zgcFlags({ javaMajor }) : g1Flags({ javaMajor, memoryMb })), ...commonFlags({ javaMajor, modCount })];
@@ -140,4 +155,4 @@ function memoryFromCustom(custom) {
   return m[2].toLowerCase() === 'g' ? Number(m[1]) * 1024 : Number(m[1]);
 }
 
-module.exports = { recommendMemory, initialMemory, jvmArgs, effectivePreset, zgcSupported, splitArgs, memoryFromCustom, RECOMMENDED, ZGC, JIT };
+module.exports = { recommendMemory, initialMemory, jvmArgs, effectivePreset, zgcSupported, splitArgs, memoryFromCustom, RECOMMENDED, ZGC, ZGC_MIN_MB, JIT };

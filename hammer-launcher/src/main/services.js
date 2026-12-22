@@ -27,7 +27,7 @@ const { createSelfUpdate, updatesBase, isNewer } = require('./selfupdate');
 const { APP_VERSION, userAgent } = require('./net');
 const { systemInfo, refreshRate } = require('./system');
 const { majorOf, javaMajorFor, detectJavaMajor } = require('./java');
-const { jvmArgs, effectivePreset, zgcSupported, initialMemory } = require('./jvm');
+const { jvmArgs, effectivePreset, zgcSupported, initialMemory, ZGC_MIN_MB } = require('./jvm');
 const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
@@ -73,6 +73,8 @@ const gameOptions = require('./gameoptions');
 const { createImporter } = require('./importer');
 const { rememberServer } = require('./shortcuts');
 const gameGpu = require('./gamegpu');
+const modCheck = require('./modcheck');
+const preflight = require('./preflight');
 
 /**
  * `trash(path)` moves a file or folder to the system trash (Electron's shell.trashItem in main.js). Without it –
@@ -322,6 +324,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const modrinth = createModrinth({ fetchFn });
   const content = createContent({ modrinth, fetchFn });
   const modpacks = createModpacks({ modrinth, instances, fetchFn });
+  // (the computer's graphics cards: a mod made for one kind of card is offered only where it can work)
   const optimizer = createOptimizer({ modrinth, content });
   const shaders = createShaders({ modrinth, content });
   const bundles = createBundles({ modrinth, content });
@@ -973,6 +976,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       progress.stage('launch');
       const modCount = countMods(instance.dir);
       let options = buildLaunchOptions({ paths, instance, settings: s, account, versionId: prepared.versionId, javaPath: prepared.javaPath, javaMajor: prepared.javaMajor, totalMem: os.totalmem(), modCount, config, join: join ? true : undefined, server: joinAddress, world: openWorld });
+      // Optymalizacja: mods that fight each other and what would spoil this start, said once (startNotes).
+      if (!benchmark) startNotes(instance, options.maxMemory, modCount);
       if (benchmark) {
         if (!options.quickPlaySingleplayer) throw new Error('Ta wersja Minecrafta nie otwiera świata sama, więc test FPS w niej nie zadziała.');
         options = fpsTest.withBenchmark(options, benchmark.seconds);
@@ -1182,6 +1187,58 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   }
 
   /**
+   * Optymalizacja → „Kontrola modów” and „Przed startem”: what is wrong or risky in an instance right now –
+   * { conflicts (modcheck.js), warnings (preflight.js) }. Never throws: a file that cannot be read is simply not judged.
+   */
+  function healthOf(instance, { memoryMb, modCount, sys, advisedMb, gpuClass }) {
+    let conflicts = [];
+    let warnings = [];
+    try {
+      conflicts = modCheck.check(instance, content.list(instance, 'mod'));
+    } catch {
+      conflicts = [];
+    }
+    try {
+      const values = gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir));
+      const view = Number(values.get('renderDistance'));
+      warnings = preflight.check({ memoryMb, advisedMb, totalMem: sys.totalMem, freeMem: sys.freeMem, diskFree: preflight.diskFreeOf(instance.dir), modCount, viewDistance: values.has('renderDistance') && Number.isFinite(view) ? view : null, gpuClass, packs: preflight.packsOf(instance.dir, values.get('resourcePacks')) });
+    } catch {
+      warnings = [];
+    }
+    return { conflicts, warnings };
+  }
+  /** The same for an instance as it is this moment – { conflicts: [], warnings: [] } when the computer cannot be read. */
+  function healthNow(instance, memoryMb, modCount) {
+    try {
+      const sys = systemInfo(gpuInfo(), display());
+      const rec = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, modCount);
+      return healthOf(instance, { memoryMb, modCount, sys, advisedMb: rec.memoryMb, gpuClass: rec.gpuClass });
+    } catch {
+      return { conflicts: [], warnings: [] };
+    }
+  }
+  /**
+   * Right before a game starts: mods that will stop it and what would spoil it are said in one toast – each thing once
+   * per instance per launcher run, so a player who chose to play anyway is not told again at every start.
+   */
+  const startNoted = new Map();
+  function startNotes(instance, memoryMb, modCount) {
+    try {
+      const health = healthNow(instance, memoryMb, modCount);
+      const told = startNoted.get(instance.id) ?? new Set();
+      startNoted.set(instance.id, told);
+      const fresh = [...health.conflicts.filter((c) => c.level === 'error'), ...health.warnings.filter((w) => w.level === 'warning')].filter((f) => !told.has(f.key));
+      if (!fresh.length) return;
+      for (const f of fresh) told.add(f.key);
+      const more = fresh.length > 1 ? ` (i jeszcze ${fresh.length - 1})` : '';
+      const text = fresh[0].off ? `Przed startem: ${fresh[0].title}${more}. Naprawisz to jednym kliknięciem w zakładce Optymalizacja.` : `Przed startem: ${fresh[0].title}${more}. Szczegóły i rady w zakładce Optymalizacja.`;
+      emit('toast', { kind: 'warning', ms: 12000, text });
+    } catch {
+      // a note is a nicety – it never stands between the player and the game
+    }
+  }
+
+  /**
    * Everything the Optymalizacja tab shows: the computer, the recommendation with its reasons ("Dlaczego?"), the
    * Java of the instance and the exact flags each preset would start the game with.
    */
@@ -1195,17 +1252,33 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const flags = (preset) => jvmArgs({ preset, javaMajor: java.major, memoryMb, modCount });
     // The card the game drew on last time (gamegpu.js) – judged against the computer as it is now.
     const seen = instance.gameGpu?.renderer ? { ...gameGpu.judge(instance.gameGpu.renderer, sys.gpus.length ? sys.gpus : sys.gpu), at: instance.gameGpu.at ?? null, java: instance.gameGpu.java ?? null } : null;
+    const recommendation = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, modCount);
+    // „Stan tej instancji”: the graphics preset the game's settings were written from (null: the player's own), and
+    // whether nobody has set them yet (the game's own defaults – the launcher sets a preset at the next start).
+    const current = (() => {
+      try {
+        const values = gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir));
+        const graphics = presetOfOptions(values);
+        return { graphics, untouched: !graphics && untouchedGraphics(values) };
+      } catch {
+        return { graphics: null, untouched: false };
+      }
+    })();
     return {
       system: sys,
+      current,
       gameGpu: seen,
       modCount,
-      recommendation: recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, modCount),
+      recommendation,
+      // „Kontrola modów” and „Przed startem” – what is wrong or risky in this instance right now.
+      health: healthOf(instance, { memoryMb, modCount, sys, advisedMb: recommendation.memoryMb, gpuClass: recommendation.gpuClass }),
       presets: Object.fromEntries(Object.entries(OPTION_PRESETS).map(([k, v]) => [k, v.label])),
       // The frame limit each preset would write on this monitor.
       maxFps: Object.fromEntries(Object.keys(OPTION_PRESETS).map((k) => [k, maxFpsFor(k, sys.refreshHz)])),
       java: { major: java.major, known: java.known, own: java.own, zgc: zgcSupported(java.major) },
       // The heap the game starts with (-Xms) under each preset – the whole heap with the tuned flags on a computer with memory to spare.
-      jvm: { memoryMb, flags: { recommended: flags('recommended'), zgc: flags('zgc'), vanilla: flags('vanilla') }, initialMb: Object.fromEntries(['recommended', 'zgc', 'vanilla'].map((p) => [p, initialMemory({ preset: effectivePreset(p, java.major), maxMemory: memoryMb, totalMem: sys.totalMem }) ?? null])) },
+      // (zgcMinMb: below this heap ZGC is not used – the tuned G1 runs instead; zgcRuns: what „ZGC” would really start with)
+      jvm: { memoryMb, zgcMinMb: ZGC_MIN_MB, zgcRuns: effectivePreset('zgc', java.major, memoryMb), flags: { recommended: flags('recommended'), zgc: flags('zgc'), vanilla: flags('vanilla') }, initialMb: Object.fromEntries(['recommended', 'zgc', 'vanilla'].map((p) => [p, initialMemory({ preset: effectivePreset(p, java.major, memoryMb), maxMemory: memoryMb, totalMem: sys.totalMem }) ?? null])) },
     };
   }
 
@@ -1224,8 +1297,16 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       optimizing.delete(instanceId);
     }
   }
-  async function optimize(instanceId, { mods = true, turbo = false, shaders = false, optionsPreset = null, memoryMb, jvmPreset } = {}) {
+  async function optimize(instanceId, { mods = true, turbo = false, shaders = false, optionsPreset = null, memoryMb, jvmPreset, extras = null, fix = null } = {}) {
     let instance = need(instanceId);
+    // ── Optymalizacja: „Ulepszenia gry” (switches) and the one-click fix of mods that fight each other ──
+    // Both are single small jobs of their own: nothing else of an optimisation runs with them.
+    const strings = (list) => [list].flat().filter((x) => typeof x === 'string').slice(0, 64);
+    if (extras) {
+      const done = await optimizer.setExtras(instance, { on: strings(extras.on), off: strings(extras.off) }, { onProgress: (p) => emit('task:progress', { instanceId, ...p }) });
+      return { ...done, later: games.isRunning(instance.id) };
+    }
+    if (fix) return { fixed: modCheck.fix(instance, strings(fix), { content }), later: games.isRunning(instance.id) };
     const patch = {};
     if (memoryMb !== undefined) patch.memoryMb = memoryMb;
     if (jvmPreset !== undefined) patch.jvmPreset = jvmPreset;
@@ -1250,11 +1331,16 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const java = javaOf(instance, s);
     const modCount = countMods(instance.dir);
     const preset = instance.jvmPreset || s.jvmPreset || 'recommended';
+    const heapMb = memoryFor({ instance, settings: s, totalMem: os.totalmem(), modCount });
     const summary = {
-      mods: withMods ? { installed: result.installed, already: result.skipped.length, missing: result.missing } : null,
-      memoryMb: memoryFor({ instance, settings: s, totalMem: os.totalmem(), modCount }),
+      // `added`: what went in this time, each with the reason it is there ({ name, why, tier })
+      mods: withMods ? { installed: result.installed, already: result.skipped.length, missing: result.missing, added: result.added ?? [], failed: result.failed ?? [] } : null,
+      memoryMb: heapMb,
       memoryAuto: instance.memoryMb == null && s.memoryMb == null,
-      jvmPreset: effectivePreset(preset, java.major),
+      modCount,
+      jvmPreset: effectivePreset(preset, java.major, heapMb),
+      // What is still wrong after the work (mods that fight each other, things that would spoil a start).
+      health: healthNow(instance, heapMb, modCount),
       javaMajor: java.major,
       optionsPreset: optionsPreset ? { key: optionsPreset, label: OPTION_PRESETS[optionsPreset].label, later: presetLater, maxFps: maxFpsFor(optionsPreset, refreshHz()), vsync: OPTION_PRESETS[optionsPreset].values.enableVsync === 'true', refreshHz: refreshHz() } : null,
       priority: priorityFor(instance, s),

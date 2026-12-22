@@ -134,6 +134,7 @@ ui('a download in progress does not eat clicks: progress moves only the progress
       HS.state.selectInstance('hammershop');
     });
     await nav('Optymalizacja');
+    await page.locator('.opt-tab[data-section="fps"]').click(); // (the test's card lives in the section „Test FPS”)
     await page.locator('.bench .bench-form').waitFor();
     await page.evaluate(() => {
       HS.state.running.set('hammershop', 'preparing');
@@ -311,7 +312,7 @@ ui('Optymalizacja: the summary names the instance that was optimised, also when 
     await page.evaluate(() => HS.state.selectInstance('survival'));
     await page.evaluate(() => window.__letGo());
     await page.locator('.modal').waitFor();
-    assert.equal(await page.locator('.modal .muted').first().innerText(), 'Oto, co launcher zrobił dla „Hammer”:');
+    assert.equal(await page.locator('.modal .muted').first().innerText(), 'Oto, co launcher zrobił dla „Hammer” – i po co:');
   });
 });
 
@@ -366,6 +367,8 @@ ui('Optymalizacja: the game drew on the weak card – the steps to give Java the
   };
   await withLauncher({ patch: fastCard }, async ({ page, nav }) => {
     await nav('Optymalizacja');
+    assert.equal(await page.locator('.opt-tab.on').getAttribute('data-section'), 'mods', 'the fast card: the page opens as always');
+    await page.locator('.opt-tab[data-section="system"]').click(); // (the graphics card's row lives in „System i laptop”)
     await page.locator('.gpu-seen').waitFor();
     assert.equal(await page.locator('.gpu-seen').innerText(), 'Ostatnio gra rysowała na: NVIDIA GeForce RTX 3060 Laptop GPU');
     assert.equal(await page.locator('.gpu-help').count(), 0);

@@ -18,6 +18,7 @@ const { execFile } = require('node:child_process');
 const { pickVersion, loadersFor } = require('./modrinth');
 const { recommendMemory, zgcSupported } = require('./jvm');
 const { refreshRate } = require('./system');
+const { GAME_EXTRAS, EXTRA_GROUPS, COMPANIONS } = require('./extras');
 
 const GB = 1024 ** 3;
 
@@ -28,8 +29,26 @@ const GB = 1024 ** 3;
  *   insteadOf  a port or successor: offered only when none of the listed mods exists for the instance
  *   legacy     made for older game versions only – not listed at all where it does not exist
  *   since      the oldest game version it really works on, where Modrinth lists builds for older ones that do not
+ *   until      the first game version it must NOT go into any more (Indium: built into Sodium from 1.21)
  *   skip       game versions [from, to) where the build Modrinth offers crashes the game – the mod is left out there
+ *
+ * What may be here: mods that make the game faster or lighter and change nothing a player or a server can tell –
+ * no other rules, no other order of things in the world. (Alternate Current, a faster redstone dust, is left out for
+ * that reason: it changes the order in which dust updates its neighbours, and some machines are built on that order.
+ * Nvidium is left out too: each build asks for one exact Sodium version, so the first Sodium update after it stops
+ * the game at start – seen live on 1.21.11, „requires version 0.8.11 or 0.8.12 of mod Sodium”.)
+ *   live       added on 22 December: offered only where the whole set was really started (LIVE_STARTS below)
  */
+/**
+ * Where the mods added on 22 December (`live: true` here, and every one of „Ulepszenia gry”) were really started:
+ * through the launcher's own services, the whole set together with Hammer Client, the menu reached and the game closed
+ * by its window. They are offered only there – on these loaders and these game versions. A version or a loader that
+ * is missing was not started (Forge, NeoForge and Quilt cannot be installed on the build machine), not found broken:
+ * start the whole set on it first, then add it here.
+ */
+const LIVE_STARTS = { loaders: ['fabric'], versions: ['1.16.5', '1.20.1', '1.21.1', '1.21.11', '26.4.1'] };
+const startedLive = (instance) => LIVE_STARTS.loaders.includes(instance?.loader) && LIVE_STARTS.versions.includes(instance?.mcVersion);
+
 const PERFORMANCE_MODS = [
   { slug: 'sodium', name: 'Sodium', why: 'Nowy silnik renderowania – zwykle wyraźnie więcej FPS.', tier: 'core' },
   { slug: 'embeddium', name: 'Embeddium', why: 'Sodium dla Forge – szybsze renderowanie.', tier: 'core', insteadOf: ['sodium'] },
@@ -42,6 +61,9 @@ const PERFORMANCE_MODS = [
   { slug: 'entityculling', name: 'Entity Culling', why: 'Nie rysuje mobów i skrzyń, których nie widać.', tier: 'core' },
   { slug: 'immediatelyfast', name: 'ImmediatelyFast', why: 'Szybsze rysowanie tekstu, map i interfejsu.', tier: 'core' },
   { slug: 'moreculling', name: 'More Culling', why: 'Pomija niewidoczne ściany bloków i liście.', tier: 'core' },
+  // Where More Culling is not out (1.16 – 1.17, the newest game versions): only its biggest part, the leaves.
+  { slug: 'cull-leaves', name: 'Cull Leaves', why: 'Nie rysuje liści schowanych w środku koron drzew – zwykle wyraźnie więcej FPS w lasach.', tier: 'core', insteadOf: ['moreculling'], live: true },
+  { slug: 'sodiumleafculling', name: 'Sodium Leaf Culling', why: 'Środek koron drzew rysowany jak pełne bloki – zwykle wyraźnie więcej FPS w lasach.', tier: 'core', insteadOf: ['moreculling', 'cull-leaves'], live: true },
   { slug: 'ebe', name: 'Enhanced Block Entities', why: 'Skrzynie, znaki, łóżka i dzwony rysowane jak zwykłe bloki – dużo więcej FPS w bazach pełnych skrzyń.', tier: 'core', legacy: true },
   { slug: 'better-block-entities', name: 'Better Block Entities', why: 'Skrzynie, shulkery, łóżka i znaki rysowane jak zwykłe bloki – dużo więcej FPS w bazach pełnych skrzyń.', tier: 'core', insteadOf: ['ebe'] },
   { slug: 'particle-core', name: 'Particle Core', why: 'Nie liczy i nie rysuje cząsteczek, których nie widać – mniej przycięć przy farmach, wybuchach i w walce.', tier: 'core' },
@@ -50,6 +72,8 @@ const PERFORMANCE_MODS = [
   { slug: 'krypton', name: 'Krypton', why: 'Lżejsza obsługa sieci na serwerach.', tier: 'core' },
   { slug: 'badoptimizations', name: 'BadOptimizations', why: 'Drobne optymalizacje oświetlenia i nieba.', tier: 'core' },
   { slug: 'noisium', name: 'Noisium', why: 'Szybsze generowanie nowych chunków w singleplayerze.', tier: 'core', legacy: true },
+  // Noisium's own author points to Fast Noise for the game versions Noisium no longer covers (same parity with vanilla).
+  { slug: 'zfastnoise', name: 'Fast Noise', why: 'Szybsze generowanie nowych chunków w singleplayerze – świat wygląda tak samo.', tier: 'core', insteadOf: ['noisium'], live: true },
   { slug: 'starlight', name: 'Starlight', why: 'Nowy silnik światła dla Minecrafta 1.17–1.20 – szybsze ładowanie chunków.', tier: 'core', legacy: true },
   { slug: 'starlight-forge', name: 'Starlight', why: 'Nowy silnik światła dla Forge – szybsze ładowanie chunków.', tier: 'core', insteadOf: ['starlight'] },
   // Modrinth lists builds for 1.14 and 1.15 too, but they stop the game there (seen live on 1.14.4) – from 1.16 on.
@@ -65,12 +89,14 @@ const PERFORMANCE_MODS = [
   { slug: 'c2me-neoforge', name: 'C2ME', why: 'Generuje i wczytuje chunki na wielu rdzeniach procesora naraz.', tier: 'turbo', insteadOf: ['c2me-fabric'] },
   { slug: 'scalablelux', name: 'ScalableLux', why: 'Szybszy silnik światła – płynniejsze ładowanie nowych terenów.', tier: 'turbo' },
   { slug: 'threadtweak', name: 'ThreadTweak', why: 'Lepiej dzieli pracę gry między rdzenie procesora.', tier: 'turbo' },
+  { slug: 'smoothboot-fabric', name: 'Smooth Boot', why: 'Lepiej dzieli pracę gry między rdzenie procesora – dla Minecrafta 1.16–1.19.', tier: 'turbo', insteadOf: ['threadtweak'], live: true },
   { slug: 'ksyxis', name: 'Ksyxis', why: 'Świat otwiera się szybciej – gra nie czeka na chunki wokół spawnu.', tier: 'turbo' },
   { slug: 'fast-ip-ping', name: 'Fast IP Ping', why: 'Szybsze łączenie z serwerami podanymi jako adres IP.', tier: 'turbo' },
   { slug: 'ixeris', name: 'Ixeris', why: 'Mysz i klawiatura obsługiwane poza wątkiem rysowania – równiejsze klatki i szybsza reakcja na ruch.', tier: 'turbo' },
   { slug: 'asyncparticles', name: 'AsyncParticles', why: 'Cząsteczki liczone na innych rdzeniach procesora – FPS nie spada przy wielkich wybuchach i farmach.', tier: 'turbo' },
   { slug: 'fastquit', name: 'FastQuit', why: 'Wychodzisz ze świata od razu – zapis kończy się w tle.', tier: 'turbo' },
-
+  { slug: 'vmp-fabric', name: 'Very Many Players', why: 'Lżejszy serwer wbudowany w grę – płynniej w singleplayerze i gdy grasz ze znajomymi w swoim świecie.', tier: 'turbo', live: true },
+  { slug: 'structure-layout-optimizer', name: 'Structure Layout Optimizer', why: 'Wioski, bastiony i inne budowle generują się szybciej – mniej przycięć przy zwiedzaniu nowych terenów.', tier: 'turbo', live: true },
   { slug: 'iris', name: 'Iris Shaders', why: 'Shadery na Sodium – ładniejsza grafika, gdy masz mocny komputer.', tier: 'shaders' },
   { slug: 'oculus', name: 'Oculus', why: 'Iris dla Forge – shadery razem z Embeddium.', tier: 'shaders', insteadOf: ['iris'] },
 ];
@@ -391,19 +417,35 @@ async function mapLimit(items, limit, fn) {
 async function resolveMods({ modrinth, content, instance, items }) {
   const have = content.installedProjects(instance);
   let lastError = null;
+  let answered = 0;
+  /** Is the file of an installed project switched on? (a jar with „.disabled” is in the folder, but the game skips it) */
+  const switchedOn = (projectId) => {
+    const file = have.get(projectId);
+    if (!file?.file || !content.folder) return true;
+    try {
+      return fs.existsSync(path.join(content.folder(instance, file.type ?? 'mod'), file.file));
+    } catch {
+      return true;
+    }
+  };
   const found = await mapLimit(items, 4, async (m) => {
+    if (m.live && !startedLive(instance)) return { ...m, available: false, version: null, installed: false, gated: true };
     if (m.since && gameEra(instance.mcVersion) < gameEra(m.since)) return { ...m, available: false, version: null, installed: false };
+    if (m.until && gameEra(instance.mcVersion) >= gameEra(m.until)) return { ...m, available: false, version: null, installed: false };
     if (skippedOn(m, instance.mcVersion)) return { ...m, available: false, version: null, installed: false };
     const loaders = m.loaders ?? loadersFor(m.type ?? 'mod', instance.loader, instance.mcVersion);
     try {
       const version = pickVersion(await modrinth.versions(m.slug, { loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders });
-      return { ...m, available: Boolean(version), version: version ? { id: version.id, projectId: version.project_id, number: version.version_number } : null, installed: Boolean(version && have.has(version.project_id)) };
+      answered += 1;
+      const installed = Boolean(version && have.has(version.project_id));
+      return { ...m, available: Boolean(version), version: version ? { id: version.id, projectId: version.project_id, number: version.version_number } : null, installed, ...(installed && !switchedOn(version.project_id) && { off: true }) };
     } catch (err) {
       lastError = err;
       return { ...m, available: false, version: null, installed: false, error: true };
     }
   });
-  if (found.length && found.every((m) => m.error)) throw lastError;
+  // Entries that were never asked about (gated, outside their versions) say nothing about the connection.
+  if (lastError && answered === 0) throw lastError;
   return found;
 }
 
@@ -414,7 +456,8 @@ async function resolveMods({ modrinth, content, instance, items }) {
 function visibleMods(found) {
   // A mod whose lookup failed may well exist: its stand-in is not offered this time (both together crash the game).
   const unknown = new Set(found.filter((m) => m.error).map((m) => m.slug));
-  found = found.filter((m) => !(m.insteadOf && m.insteadOf.some((s) => unknown.has(s))));
+  // `gated`: a new mod on a version or loader its set was never started on – not offered and not listed as missing.
+  found = found.filter((m) => !m.gated && !(m.insteadOf && m.insteadOf.some((s) => unknown.has(s))));
   const available = new Set(found.filter((m) => m.available).map((m) => m.slug));
   const replaced = new Set(found.filter((m) => m.available && m.insteadOf && !m.insteadOf.some((s) => available.has(s))).flatMap((m) => m.insteadOf));
   return found.filter((m) => {
@@ -429,8 +472,9 @@ function visibleMods(found) {
  * names of mods that exist but could not be downloaded or looked up this time (worth another try).
  */
 async function installPlanned({ content, instance, mods, onProgress }) {
-  const result = { installed: [], skipped: [], warnings: [], missing: [], failed: mods.filter((m) => m.error).map((m) => m.name) };
-  const todo = mods.filter((m) => m.available && !m.installed);
+  const result = { installed: [], skipped: [], warnings: [], missing: [], failed: mods.filter((m) => m.error).map((m) => m.name), added: [] };
+  // A mod's companions (Indium for Continuity on an older Sodium) go in right before it.
+  const todo = mods.flatMap((m) => [...(m.companions ?? []), m]).filter((m) => m.available && !m.installed);
   let n = 0;
   for (const m of todo) {
     onProgress?.({ label: `Instalacja: ${m.name}`, done: n, total: todo.length });
@@ -439,6 +483,8 @@ async function installPlanned({ content, instance, mods, onProgress }) {
       result.installed.push(...r.installed);
       result.skipped.push(...r.skipped);
       result.warnings.push(...r.warnings);
+      // what went in, with the reason – the report after „Zoptymalizuj wszystko” is built from it
+      if (r.installed.length) result.added.push({ slug: m.slug, name: m.name, why: m.why ?? '', tier: m.tier ?? null });
     } catch (err) {
       result.warnings.push(`${m.name}: ${err.message}`);
       result.failed.push(m.name);
@@ -468,23 +514,72 @@ function performanceModsIn(items) {
 }
 
 function createOptimizer({ modrinth, content }) {
+  /** Mods a pack brought or the player copied in get their Modrinth project first, so nothing is put in twice. */
+  const identify = (instance) => Promise.resolve().then(() => content.identify?.(instance, 'mod')).catch(() => null);
+
   /**
    * What optimisation would do for an instance: { supported, mods: [{ slug, name, why, tier, available, installed,
    * version }] }. "Podstawowe" always; `turbo` adds the extras, `shaders` adds Iris (Oculus on Forge).
    */
-  async function plan(instance, { turbo = false, shaders = false } = {}) {
+  async function plan(instance, { turbo = false, shaders = false, extras: wantExtras = false } = {}) {
+    // The page's „Ulepszenia gry” asks through the same call: { extras: true } → { supported, mods: [], groups } –
+    // never mixed with the performance mods, so „Zoptymalizuj wszystko” cannot install one of them.
+    if (wantExtras) return { mods: [], ...(await extras(instance)) };
     if (instance.loader === 'vanilla') return { supported: false, mods: [] };
     const wanted = PERFORMANCE_MODS.filter((m) => m.tier === 'core' || (turbo && m.tier === 'turbo') || (shaders && m.tier === 'shaders'));
     // Mods that came with a modpack or were copied in by hand are not in the launcher's list yet: they are matched with
     // Modrinth first, so a second copy of a mod the pack already has is not put next to it. Best effort.
-    await Promise.resolve().then(() => content.identify?.(instance, 'mod')).catch(() => null);
+    await identify(instance);
     return { supported: true, mods: visibleMods(await resolveMods({ modrinth, content, instance, items: wanted })) };
   }
 
   /** Installs the available mods of a plan; returns { installed, skipped, warnings, missing }. */
   const installMods = (instance, planned, { onProgress } = {}) => installPlanned({ content, instance, mods: planned.mods, onProgress });
 
-  return { plan, installMods };
+  /**
+   * „Ulepszenia gry” for an instance (extras.js): { supported, groups: [{ key, title, text, mods: [{ slug, name, why,
+   * note?, available, installed, on, version, companions }] }] } – `on`: installed and switched on. On a game version
+   * or loader the set was never started on: { supported: false, untested: true, started: { loaders, versions } }.
+   */
+  async function extras(instance) {
+    if (instance.loader === 'vanilla') return { supported: false, groups: [] };
+    // Offered only where the whole set was started for real: elsewhere the page says which versions those are.
+    if (!startedLive(instance)) return { supported: false, untested: true, started: { loaders: [...LIVE_STARTS.loaders], versions: [...LIVE_STARTS.versions] }, groups: [] };
+    await identify(instance);
+    const found = await resolveMods({ modrinth, content, instance, items: [...GAME_EXTRAS, ...COMPANIONS].map((m) => ({ ...m, live: true })) });
+    const helper = new Map(found.filter((m) => m.companion).map((m) => [m.slug, m]));
+    const mods = visibleMods(found.filter((m) => !m.companion)).map((m) => ({ ...m, on: Boolean(m.installed && !m.off), companions: (m.with ?? []).map((slug) => helper.get(slug)).filter((c) => c?.available) }));
+    return { supported: true, groups: EXTRA_GROUPS.map((g) => ({ ...g, mods: mods.filter((m) => m.group === g.key) })).filter((g) => g.mods.length) };
+  }
+
+  /**
+   * Switches „Ulepszenia gry” on or off by slug: on → installed (with what it needs) or its switched-off file switched
+   * on again; off → the file gets „.disabled” (it stays in Mody → Zainstalowane, nothing of its settings is lost).
+   * Returns { installed, skipped, warnings, missing, failed, added, enabled: [names], disabled: [names] }.
+   */
+  async function setExtras(instance, { on = [], off = [] } = {}, { onProgress } = {}) {
+    const planned = await extras(instance);
+    if (planned.untested) throw new Error('Ulepszenia gry nie były jeszcze sprawdzone na tej wersji gry i tym loaderze.');
+    if (!planned.supported) throw new Error('Mody wymagają loadera (Fabric, Quilt, NeoForge albo Forge) – zmień go w ustawieniach instancji.');
+    const all = planned.groups.flatMap((g) => g.mods);
+    const pick = (slugs) => all.filter((m) => [slugs].flat().includes(m.slug));
+    const have = content.installedProjects(instance);
+    const fileOf = (m) => (m.version ? have.get(m.version.projectId) : null);
+    const enabled = [];
+    const disabled = [];
+    for (const m of pick(on).filter((x) => x.installed && x.off)) {
+      const file = fileOf(m);
+      if (file && content.setEnabled(instance, file.type ?? 'mod', file.file, true)) enabled.push(m.name);
+    }
+    const result = await installPlanned({ content, instance, mods: pick(on).filter((m) => !m.installed), onProgress });
+    for (const m of pick(off).filter((x) => x.on)) {
+      const file = fileOf(m);
+      if (file && content.setEnabled(instance, file.type ?? 'mod', file.file, false)) disabled.push(m.name);
+    }
+    return { ...result, enabled, disabled };
+  }
+
+  return { plan, installMods, extras, setExtras };
 }
 
 /**
@@ -594,4 +689,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, disableCrashing, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS };
+module.exports = { createOptimizer, resolveMods, disableCrashing, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };

@@ -43,7 +43,7 @@ test('plan: two tiers – Podstawowe by default, Turbo only on request', async (
   assert.ok(basic.mods.length >= 12 && basic.mods.every((m) => m.tier === 'core'), 'the default is the safe tier only');
   for (const slug of ['sodium', 'lithium', 'ferrite-core', 'modernfix', 'entityculling', 'immediatelyfast', 'moreculling', 'ebe', 'particle-core', 'clumps', 'dynamic-fps', 'krypton', 'badoptimizations']) assert.ok(basic.mods.some((m) => m.slug === slug), slug);
   const turbo = await plan(instance, { turbo: true });
-  assert.deepEqual(turbo.mods.filter((m) => m.tier === 'turbo').map((m) => m.slug), ['c2me-fabric', 'scalablelux', 'threadtweak', 'ksyxis', 'fast-ip-ping', 'ixeris', 'asyncparticles', 'fastquit']);
+  assert.deepEqual(turbo.mods.filter((m) => m.tier === 'turbo').map((m) => m.slug), ['c2me-fabric', 'scalablelux', 'threadtweak', 'ksyxis', 'fast-ip-ping', 'ixeris', 'asyncparticles', 'fastquit', 'vmp-fabric', 'structure-layout-optimizer']);
   assert.equal(turbo.mods.filter((m) => m.tier === 'core').length, basic.mods.length);
   const all = await plan(instance, { turbo: true, shaders: true });
   assert.deepEqual(all.mods.filter((m) => m.tier === 'shaders').map((m) => m.slug), ['iris']);
@@ -423,7 +423,8 @@ test('services: "Zoptymalizuj wszystko" does the work and says what it did', asy
   const s = res.summary;
   assert.deepEqual(s.mods.installed, res.installed);
   assert.ok(s.mods.installed.includes('sodium'));
-  assert.deepEqual([s.memoryAuto, s.jvmPreset, s.javaMajor, s.optionsPreset, s.priority, s.turbo, s.shaders], [true, 'zgc', 21, { key: 'balanced', label: 'Zrównoważony', later: false, maxFps: 144, vsync: false, refreshHz: null }, 'above_normal', false, false]);
+  // (ZGC really runs from 4 GB of game memory – on a small computer the summary names the flags used instead)
+  assert.deepEqual([s.memoryAuto, s.jvmPreset, s.javaMajor, s.optionsPreset, s.priority, s.turbo, s.shaders], [true, s.memoryMb >= 4096 ? 'zgc' : 'recommended', 21, { key: 'balanced', label: 'Zrównoważony', later: false, maxFps: 144, vsync: false, refreshHz: null }, 'above_normal', false, false]);
   assert.ok(s.memoryMb >= 1024 && s.memoryMb < 8192, 'memory back on automatic');
   const saved = services.instances.get(instance.id);
   assert.deepEqual([saved.memoryMb, saved.jvmPreset, saved.optimized, saved.optimizedFor], [null, 'zgc', true, '1.21.1|fabric']);
