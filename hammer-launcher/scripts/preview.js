@@ -1627,7 +1627,12 @@ async function main() {
     await language.afterShot(page, name);
     console.log(`✓ ${name}`);
   };
-  const nav = (title) => page.locator('.nav-item', { hasText: title }).click();
+  // Ustawienia shows one category at a time; the walks below reach into every card, so they open „Wszystkie naraz”
+  // (the categories themselves are walked and photographed in their own part, further down).
+  const nav = async (title) => {
+    await page.locator('.nav-item', { hasText: title }).click();
+    if (title === 'Ustawienia') await page.evaluate(() => window.HS.settingsUi.show('all'));
+  };
   const closeModal = () => page.keyboard.press('Escape');
 
   await shot('01-graj');
@@ -1850,6 +1855,9 @@ async function main() {
   // (scrolls at once: the page's smooth scrolling would still be on its way when the screenshot is taken)
   const viewTop = (selector, text) =>
     page.locator(selector, { hasText: text }).first().evaluate((el) => {
+      // Ustawienia shows one category at a time: the one this heading belongs to is opened first
+      const cat = el.closest('.settings > [data-cat]');
+      if (cat?.hidden) window.HS.settingsUi.show(cat.dataset.cat);
       const view = document.getElementById('view');
       view.style.scrollBehavior = 'auto';
       view.scrollTop = (el.closest('.card') ?? el).offsetTop - 16;
@@ -2104,6 +2112,9 @@ async function main() {
   await shot('01c-graj-male-okno');
   const overflow = await page.locator('.sidebar').evaluate((el) => el.scrollHeight - el.clientHeight);
   if (overflow > 0) errors.push(`Pasek boczny nie mieści się w najmniejszym oknie (o ${overflow} px).`);
+  // (the menu itself may scroll when it has to – with a task card in the smallest window it must not have to)
+  const menuOverflow = await page.locator('#nav').evaluate((el) => el.scrollHeight - el.clientHeight);
+  if (menuOverflow > 0) errors.push(`Menu nie mieści się w najmniejszym oknie bez przewijania (o ${menuOverflow} px).`);
   await page.setViewportSize({ width: 1240, height: 780 });
 
   /* ── Hammer+ ── */
@@ -2129,12 +2140,14 @@ async function main() {
       if (!dev.width || dev.right > pill.left - 8) out.push('„developed by 120FpsPlayer” nachodzi na przycisk dźwięku');
       for (const el of document.querySelectorAll('#view .card, #view .plus-hero')) {
         const r = el.getBoundingClientRect();
+        if (!r.width && !r.height) continue; // (a card that is not shown: Ustawienia shows one category at a time)
         const v = view.getBoundingClientRect();
         if (r.right > v.right + 1 || r.left < v.left - 1) out.push(`karta wystaje poza stronę (${el.querySelector('h2,h1')?.textContent ?? '?'})`);
       }
       for (const el of document.querySelectorAll('#view .set-row .ctl, #view .cloud-acts, #view .code-row, #view .plus-acts')) {
         const card = el.closest('.card, .plus-hero').getBoundingClientRect();
         const r = el.getBoundingClientRect();
+        if (!r.width && !r.height) continue;
         if (r.right > card.right - 4 || r.left < card.left + 4) out.push(`kontrolka wystaje poza kartę (${el.closest('.set-row')?.querySelector('b')?.firstChild?.textContent ?? el.className})`);
       }
       return out;
@@ -3882,6 +3895,8 @@ async function main() {
     if (tall > 60) errors.push(`Komunikat: pasek ma ${tall} px wysokości w małym oknie`);
     const overflowNow = await page.locator('.sidebar').evaluate((el) => el.scrollHeight - el.clientHeight);
     if (overflowNow > 0) errors.push(`Pasek boczny nie mieści się w najmniejszym oknie z komunikatem (o ${overflowNow} px).`);
+    const menuNow = await page.locator('#nav').evaluate((el) => el.scrollHeight - el.clientHeight);
+    if (menuNow > 0) errors.push(`Menu nie mieści się w najmniejszym oknie z komunikatem bez przewijania (o ${menuNow} px).`);
   });
   // A critical one is red and cannot be closed.
   await page.evaluate(() => window.__feed({ alert: { id: 'a_19', level: 'critical', text: 'Logowanie Microsoft ma awarię – uruchamianie gry może teraz nie działać. To nie jest wina launchera.', url: 'https://hammershop.pl/status', until: null } }));
@@ -4509,6 +4524,101 @@ async function main() {
   await shot('321-znajomy-gra-teraz');
   await noToasts();
   await page.setViewportSize({ width: 1240, height: 780 });
+
+  /* ── How the launcher is organised: the menu's groups, Szukaj (Ctrl+K), the instance's page, Ustawienia by category ── */
+  {
+    const wide = async (where) => {
+      const over = await page.evaluate(() => {
+        const out = [];
+        for (const sel of ['.palette', '.key-sheet', '.hub-head', '.hub-tabs', '.set-layout', '#activity', '#nav']) {
+          const el = document.querySelector(sel);
+          if (el && el.scrollWidth > el.clientWidth + 1) out.push(`${sel} jest szersze niż jego miejsce o ${el.scrollWidth - el.clientWidth} px`);
+          const r = el?.getBoundingClientRect();
+          if (r && r.width && (r.right > window.innerWidth + 1 || r.left < -1)) out.push(`${sel} wystaje poza okno`);
+        }
+        return out;
+      });
+      for (const line of over) errors.push(`${where}: ${line}`);
+    };
+    await page.evaluate(() => window.HS.go('home'));
+    await count('.nav-group', 5);
+    await count('.nav-label', 5);
+    await count('.nav-item', 12);
+    await count('#tb-search', 1);
+    // Szukaj: nothing typed, a word, a setting, nothing found
+    await page.keyboard.press('Control+k');
+    await page.locator('.palette').waitFor();
+    await shot('400-szukaj');
+    await wide('Szukaj');
+    await page.locator('.pal-input').fill('mody');
+    await shot('400b-szukaj-wyniki');
+    await page.locator('.pal-filter[data-filter="setting"]').click();
+    await page.locator('.pal-input').fill('ram');
+    await shot('400c-szukaj-ustawienia');
+    await small('400d-szukaj-male-okno', () => wide('Szukaj, małe okno'));
+    await page.locator('.pal-input').fill('qqqzzzxx');
+    await page.locator('.pal-empty').waitFor();
+    await shot('400e-szukaj-nic');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await count('.palette', 0);
+    // the sheet with the shortcuts
+    await page.evaluate(() => window.HS.paletteUi.shortcuts());
+    await page.locator('.key-sheet').waitFor();
+    await shot('401-skroty');
+    await small('401b-skroty-male-okno', () => wide('Skróty, małe okno'));
+    await closeModal();
+    // the instance's page, tab by tab
+    await page.evaluate(() => window.HS.instanceUi.open('hammershop', 'overview'));
+    await page.locator('.hub-overview').waitFor();
+    await shot('402-strona-instancji');
+    await fits('Strona instancji');
+    await wide('Strona instancji');
+    for (const [tab, name] of [['mods', '402b-strona-instancji-mody'], ['worlds', '402c-strona-instancji-swiaty'], ['servers', '402d-strona-instancji-serwery'], ['shots', '402e-strona-instancji-zrzuty'], ['console', '402f-strona-instancji-konsola'], ['settings', '402g-strona-instancji-ustawienia']]) {
+      await page.locator(`.hub-tab[data-tab="${tab}"]`).click();
+      await page.waitForTimeout(350);
+      await shot(name);
+      await fits(`Strona instancji – ${tab}`);
+      await wide(`Strona instancji – ${tab}`);
+    }
+    await small('402h-strona-instancji-male-okno', async () => {
+      await page.locator('.hub-tab[data-tab="overview"]').click();
+      await page.waitForTimeout(250);
+      await fits('Strona instancji, małe okno');
+      await wide('Strona instancji, małe okno');
+    });
+    await small('402i-strona-instancji-mody-male-okno', async () => {
+      await page.locator('.hub-tab[data-tab="mods"]').click();
+      await page.waitForTimeout(350);
+      await fits('Strona instancji – mody, małe okno');
+      await wide('Strona instancji – mody, małe okno');
+    });
+    // Ustawienia: every category by itself, then the search
+    await page.evaluate(() => window.HS.go('settings'));
+    await page.locator('.set-cats').waitFor();
+    await count('.set-cat:not(.set-all)', 10);
+    for (const id of ['accounts', 'game', 'java', 'sound', 'files', 'look', 'backup', 'disk', 'updates', 'about']) {
+      await page.evaluate((cat) => window.HS.settingsUi.show(cat), id);
+      await count('.settings > .card:not([hidden])', 1);
+      await shot(`403-ustawienia-${id}`);
+      await fits(`Ustawienia – ${id}`);
+      await wide(`Ustawienia – ${id}`);
+    }
+    await small('403b-ustawienia-kategorie-male-okno', async () => {
+      await page.evaluate(() => window.HS.settingsUi.show('game'));
+      await fits('Ustawienia – kategorie, małe okno');
+      await wide('Ustawienia – kategorie, małe okno');
+    });
+    await page.locator('.set-search input').fill('ram');
+    await page.locator('.settings.searching .hit').first().waitFor();
+    await shot('403c-ustawienia-szukaj');
+    await fits('Ustawienia – szukanie');
+    await page.locator('.set-search input').fill('qqqzzzxx');
+    await page.waitForTimeout(200);
+    await shot('403d-ustawienia-szukaj-nic');
+    await page.locator('.set-search input').fill('');
+    await page.evaluate(() => window.HS.settingsUi.show('accounts'));
+  }
 
   /* ── Ustawienia → Język / Language: the other language applies at once; back again, every text is as it was ── */
   await nav('Ustawienia');

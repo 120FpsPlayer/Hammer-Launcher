@@ -116,6 +116,7 @@ ui('a download in progress does not eat clicks: progress moves only the progress
     await page.keyboard.press('Escape');
 
     await nav('Ustawienia');
+    await page.locator('.set-cat', { hasText: 'Miejsce na dysku' }).click(); // (Ustawienia shows one category at a time)
     const box = page.locator('.clean-row input[type=checkbox]').first();
     await until(() => document.querySelector('.disk-bar') && document.querySelector('.clean-row')); // (the disk card has both its parts)
     const before = await box.isChecked();
@@ -857,8 +858,14 @@ ui('Samouczek: once for a player who has not seen it – Enter / arrows go throu
     await page.keyboard.press('ArrowLeft');
     await step(2);
     await page.keyboard.press('ArrowRight');
+    await step(3); // the menu in groups
+    assert.equal(await page.locator('.tour-title').textContent(), 'Menu w grupach');
     await page.keyboard.press('ArrowRight');
-    await step(4); // Instancje: the tour opened the tab
+    await step(4); // Szukaj in the title bar
+    assert.equal(await page.locator('.tour-title').textContent(), 'Szukaj – wszystko pod ręką');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await step(6); // Instancje: the tour opened the tab
     await until(() => document.querySelector('.nav-item.active')?.textContent.includes('Instancje'));
     // the page behind does not take clicks while the tour is open – the card glows instead
     const tab = await page.locator('.nav-item', { hasText: 'Galeria' }).boundingBox();
@@ -877,6 +884,7 @@ ui('Samouczek: „Pokaż samouczek” in Ustawienia plays it again, all the way 
     await page.evaluate(`window.__tourStep = ${tourStep}`);
     assert.equal(await page.locator('.tour').count(), 0, 'seen before: no tour at the start');
     await nav('Ustawienia');
+    await page.locator('.set-cat', { hasText: 'O launcherze' }).click();
     await page.locator('button', { hasText: 'Pokaż samouczek' }).click();
     await until(() => window.__tourStep() === 1);
     const total = await page.evaluate(() => HS.tourUi.steps());

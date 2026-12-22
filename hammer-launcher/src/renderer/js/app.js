@@ -4,9 +4,24 @@
 (() => {
   const { api, h, clear, icon, bus, state, toast, attempt } = HS;
 
-  const NAV = ['home', 'instances', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'shop', 'gallery', 'console', 'settings'];
+  /*
+   * The menu on the left, in groups with a label each: what you play, what is in the game, more FPS, how you look,
+   * and the launcher's own tools. The ids of the pages are the same as ever (settings, links, tests and the tutorial
+   * use them). Ctrl+1…9 and Ctrl+0 follow this order.
+   */
+  const GROUPS = [
+    { id: 'play', label: 'Gra', pages: ['home', 'instances', 'servers', 'friends'] },
+    { id: 'content', label: 'Zawartość', pages: ['mods', 'worlds', 'gallery'] },
+    { id: 'fps', label: 'Więcej FPS', pages: ['optimize'] },
+    { id: 'look', label: 'Wygląd', pages: ['skin', 'shop'] },
+    { id: 'tools', label: 'Launcher', pages: ['console', 'settings'] },
+  ];
+  const NAV = GROUPS.flatMap((g) => g.pages);
+  // A page that lives inside another one lights up its parent in the menu (the instance's own page, Hammer+).
+  const PARENT = { instance: 'instances', plus: 'shop' };
   let current = null;
   let cleanup = null;
+  const trail = []; // the pages before this one – „Wróć” (Alt+←) walks back through them
 
   /* ── window buttons (frameless window) ── */
   const WIN_ICONS = { minimize: 'minus', maximize: 'square', close: 'close' };
@@ -44,28 +59,112 @@
     clear(speaker, icon(off ? 'volume-off' : state.settings?.musicOn === false ? 'volume-low' : 'volume'));
   }
 
+  /* ── Szukaj: the field in the title bar opens the palette (views/palette.js) – the same as Ctrl+K ── */
+  const searchBtn = document.getElementById('tb-search');
+  searchBtn.prepend(icon('search'));
+  searchBtn.addEventListener('click', () => HS.paletteUi.open());
+
   /* ── sidebar ── */
   const nav = document.getElementById('nav');
   const foot = document.getElementById('sidebar-foot');
   function drawNav() {
     const running = state.running.size;
+    const live = [...state.running.values()].some((v) => v === 'running' || v === 'starting');
+    const here = PARENT[current] ?? current;
+    const item = (id) => {
+      const v = HS.views[id];
+      return h(
+        `button.nav-item${here === id ? '.active' : ''}`,
+        { type: 'button', onclick: () => go(id), 'aria-current': here === id ? 'page' : null, dataset: { page: id } },
+        icon(v.icon),
+        h('span.nav-text', v.title),
+        id === 'home' && live ? h('span.nav-live', { title: 'Gra działa', 'aria-label': 'Gra działa' }) : null,
+        id === 'console' && running ? h('span.nav-badge', { title: 'Gra działa' }, String(running)) : null,
+        id === 'friends' && state.friendsIncoming ? h('span.nav-badge', { title: 'Zaproszenia do znajomych' }, String(state.friendsIncoming)) : null,
+        id === 'shop' && HS.shopUi.current()?.plus && HS.shopUi.current().daily.available ? h('span.nav-badge.gift', { title: 'Twoje codzienne młotki czekają' }, icon('gift')) : null,
+      );
+    };
     clear(
       nav,
-      NAV.map((id) => {
-        const v = HS.views[id];
-        return h(
-          `button.nav-item${current === id ? '.active' : ''}`,
-          { onclick: () => go(id), 'aria-current': current === id ? 'page' : null },
-          icon(v.icon),
-          v.title,
-          id === 'console' && running ? h('span.nav-badge', { title: 'Gra działa' }, String(running)) : null,
-          id === 'friends' && state.friendsIncoming ? h('span.nav-badge', { title: 'Zaproszenia do znajomych' }, String(state.friendsIncoming)) : null,
-          id === 'shop' && HS.shopUi.current()?.plus && HS.shopUi.current().daily.available ? h('span.nav-badge.gift', { title: 'Twoje codzienne młotki czekają' }, icon('gift')) : null,
-        );
-      }),
+      GROUPS.map((g) => h('div.nav-group', { role: 'group', 'aria-label': g.label, dataset: { group: g.id } }, h('div.nav-label', { 'aria-hidden': 'true' }, h('span', g.label)), g.pages.map(item))),
     );
   }
-  const taskBox = h('div');
+  HS.nav = { GROUPS, order: () => [...NAV], current: () => current };
+
+  /*
+   * „Teraz”: what the launcher is busy with, right above the account – a game that runs (how long, „Zatrzymaj”, a
+   * click opens its Konsola) and a download with its bar. A download's progress comes ten times a second: it only
+   * moves the text and the bar of its row, the row itself stays (a button replaced under the mouse eats the click).
+   */
+  const activityBox = h('div.activity', { id: 'activity' });
+  const since = new Map(); // instance id → when its game was seen running (not known for a game older than this window)
+  let task = null; // the launcher's own long job: { label, pct }
+  const gameLine = (id) => {
+    const run = state.running.get(id);
+    if (run === 'preparing') return state.progress.get(id)?.label ?? 'Przygotowanie…';
+    if (run === 'starting') return 'Uruchamianie gry…';
+    if (state.benchmarks.has(id)) return 'Trwa test FPS';
+    // (in the first minute just „W grze”)
+    const ms = since.has(id) ? Date.now() - since.get(id) : 0;
+    return ms >= 60_000 ? `W grze · ${HS.fmt.duration(ms)}` : 'W grze';
+  };
+  async function openConsole(id) {
+    if (state.instance?.id !== id) await state.selectInstance(id).catch(() => {});
+    go('console');
+  }
+  function drawActivity() {
+    for (const id of since.keys()) if (state.running.get(id) !== 'running') since.delete(id);
+    const games = [...state.running.keys()].map((id) => state.instances.find((i) => i.id === id)).filter(Boolean);
+    const rows = games.map((i) => {
+      const run = state.running.get(i.id);
+      const pct = run === 'preparing' ? state.progress.get(i.id)?.percent : null;
+      return h(
+        `div.act-row.game.${run}`,
+        { dataset: { act: i.id } },
+        h(
+          'button.act-main',
+          { type: 'button', title: 'Pokaż Konsolę tej gry', onclick: () => openConsole(i.id) },
+          h('span.act-tile', HS.tile(i, 26), run === 'preparing' ? null : h('i.act-dot', { 'aria-hidden': 'true' })),
+          h('span.act-txt', HS.raw(h('b.ellipsis', i.name)), h('small.ellipsis', gameLine(i.id))),
+        ),
+        run === 'preparing'
+          ? h('span.act-pct', pct == null ? '' : `${pct}%`)
+          : h('button.btn.ghost.sm.icon.act-stop', { type: 'button', title: 'Zatrzymaj grę', 'aria-label': 'Zatrzymaj grę', onclick: () => HS.stop(i.id) }, icon('stop')),
+        run === 'preparing' ? h(`div.progress${pct == null ? '.indeterminate' : ''}`, h('i', { style: { '--w': `${pct ?? 0}%` } })) : null,
+      );
+    });
+    if (task) {
+      rows.push(
+        h(
+          'div.act-row.task',
+          h('span.act-tile', h('span.spinner')),
+          h('span.act-txt', h('b.ellipsis', task.label ?? 'Pobieranie…')),
+          task.pct != null ? h('span.act-pct', `${task.pct}%`) : null,
+          h(`div.progress${task.pct == null ? '.indeterminate' : ''}`, h('i', { style: { '--w': `${task.pct ?? 0}%` } })),
+        ),
+      );
+    }
+    clear(activityBox, rows.length ? h('div.act-card', { role: 'status', 'aria-label': 'Teraz' }, rows) : null);
+  }
+  /** A download moved on: only the words and the bar of its row. */
+  function moveActivity(p) {
+    const row = activityBox.querySelector(`.act-row.game[data-act="${CSS.escape(p?.instanceId ?? '')}"]`);
+    if (!row || state.running.get(p.instanceId) !== 'preparing') return;
+    const pct = p.percent;
+    row.querySelector('small').textContent = p.label ?? 'Przygotowanie…';
+    const num = row.querySelector('.act-pct');
+    if (num) num.textContent = pct == null ? '' : `${pct}%`;
+    const bar = row.querySelector('.progress');
+    bar?.classList.toggle('indeterminate', pct == null);
+    bar?.firstElementChild?.style.setProperty('--w', `${pct ?? 0}%`);
+  }
+  // „W grze · 12 min” counts on by itself while a game runs.
+  setInterval(() => {
+    for (const id of since.keys()) {
+      const line = activityBox.querySelector(`.act-row.game[data-act="${CSS.escape(id)}"] small`);
+      if (line && state.running.get(id) === 'running') line.textContent = gameLine(id);
+    }
+  }, 30_000);
   const discordBox = h('div');
   function drawDiscordMini(d) {
     if (!d || d.invalid) return clear(discordBox);
@@ -84,7 +183,7 @@
     const a = state.account;
     clear(
       foot,
-      taskBox,
+      activityBox,
       discordBox,
       h(
         'button.account-chip',
@@ -97,7 +196,15 @@
         ),
         icon('chevron-down'),
       ),
-      h('div.version-tag', `Hammer Launcher v${state.info?.version ?? ''}`, HS.betaPill(), h('button.report-link', { type: 'button', title: 'Coś nie działa? Wyślij zgłoszenie do zespołu', 'aria-label': 'Zgłoś błąd', onclick: () => HS.reportUi.open() }, icon('bullhorn'), h('span', 'Zgłoś błąd'))),
+      h(
+        'div.version-tag',
+        h('span.version-name', `Hammer Launcher v${state.info?.version ?? ''}`, HS.betaPill()),
+        h(
+          'span.version-links',
+          h('button.report-link', { type: 'button', title: 'Coś nie działa? Wyślij zgłoszenie do zespołu', 'aria-label': 'Zgłoś błąd', onclick: () => HS.reportUi.open() }, icon('bullhorn'), h('span', 'Zgłoś błąd')),
+          h('button.keys-link', { type: 'button', title: 'Skróty klawiszowe – zobacz wszystkie (klawisz ?)', 'aria-label': 'Skróty klawiszowe', onclick: () => HS.paletteUi.shortcuts() }, icon('keyboard'), h('span', 'Skróty')),
+        ),
+      ),
     );
   }
   function accountMenu(anchor) {
@@ -111,10 +218,14 @@
   }
 
   /* ── router ── */
-  function go(id) {
+  function go(id, { back = false } = {}) {
     if (!HS.views[id]) id = 'home';
     cleanup?.();
     cleanup = null;
+    if (!back && current && current !== id) {
+      trail.push(current);
+      if (trail.length > 40) trail.shift();
+    }
     current = id;
     const view = document.getElementById('view');
     view.scrollTop = 0;
@@ -128,6 +239,8 @@
     bus.emit('view', id);
   }
   HS.go = go;
+  /** „Wróć”: the page the player came from (the start screen when there is none). */
+  HS.back = () => go(trail.pop() ?? 'home', { back: true });
   /** Draws the open tab again where it is (after Hammer+ went on or off, or a copy from the cloud changed things). */
   HS.refreshView = () => {
     const view = document.getElementById('view');
@@ -214,7 +327,6 @@
       state.benchResults.delete(instanceId);
     }
     bus.emit('game');
-    drawNav();
     try {
       await state.selectInstance(instanceId);
       const res = benchmark ? await api.benchmark.start(instanceId, { world, worldName, seconds: benchmark.seconds }) : await api.game.launch(instanceId, { join, server, world });
@@ -231,7 +343,6 @@
     } finally {
       state.progress.delete(instanceId);
       bus.emit('game');
-      drawNav();
     }
   }
   HS.play = play;
@@ -244,10 +355,12 @@
   api.on('game:progress', (p) => {
     state.progress.set(p.instanceId, p);
     bus.emit('progress', p);
+    moveActivity(p);
   });
   api.on('game:state', async (e) => {
     if (e.state === 'starting' || e.state === 'running') {
       state.running.set(e.instanceId, e.state);
+      if (e.state === 'running' && !since.has(e.instanceId)) since.set(e.instanceId, Date.now());
       if (e.benchmark) state.benchmarks.add(e.instanceId); // an FPS test: the game closes by itself
     } else {
       state.running.delete(e.instanceId);
@@ -263,7 +376,6 @@
       await state.refreshInstances().catch(() => {});
     }
     bus.emit('game');
-    drawNav();
   });
   api.on('game:log', (e) => {
     let list = state.logs.get(e.instanceId);
@@ -275,17 +387,20 @@
   let taskTimer = null;
   api.on('task:progress', (p) => {
     const pct = p.total > 0 ? Math.round((p.done / p.total) * 100) : null;
-    clear(
-      taskBox,
-      h(
-        'div.card',
-        { style: { padding: '12px' } },
-        h('div.row', { style: { gap: '8px', marginBottom: '8px', fontSize: '12px' } }, h('span.spinner'), h('b.ellipsis.grow', p.label ?? 'Pobieranie…'), pct != null ? h('span.dim', `${pct}%`) : null),
-        h(`div.progress${pct == null ? '.indeterminate' : ''}`, h('i', { style: { '--w': `${pct ?? 0}%` } })),
-      ),
-    );
+    const row = task ? activityBox.querySelector('.act-row.task') : null;
+    task = { label: p.label ?? 'Pobieranie…', pct };
+    if (row) {
+      // the same job a step further: its words and its bar (the row stays where it is)
+      row.querySelector('b').textContent = task.label;
+      let num = row.querySelector('.act-pct');
+      if (pct != null && !num) row.querySelector('.act-txt').after((num = h('span.act-pct')));
+      if (num) num.textContent = pct == null ? '' : `${pct}%`;
+      const bar = row.querySelector('.progress');
+      bar.classList.toggle('indeterminate', pct == null);
+      bar.firstElementChild.style.setProperty('--w', `${pct ?? 0}%`);
+    } else drawActivity();
     clearTimeout(taskTimer);
-    taskTimer = setTimeout(() => clear(taskBox), pct === 100 ? 1500 : 30000);
+    taskTimer = setTimeout(() => ((task = null), drawActivity()), pct === 100 ? 1500 : 30000);
   });
   api.on('toast', (t) => toast(t.kind ?? 'info', t.text, Number.isFinite(t.ms) ? Math.min(30_000, Math.max(2000, t.ms)) : undefined));
   // An instance appeared or is complete: a copy („Duplikuj”) or a modpack install that began or ended – also one
@@ -393,6 +508,9 @@
   api.on('cloud:conflict', (c) => HS.plusUi.cloudConflict(c));
   api.on('cloud:synced', () => bus.emit('cloud'));
   bus.on('friends', () => drawNav()); // Znajomi: the badge with the invitations waiting (views/friends.js)
+  // A game started or ended (the launcher said so, or GRAJ was pressed): the menu's marks and „Teraz” follow.
+  bus.on('game', () => (drawNav(), drawActivity()));
+  bus.on('instances', () => state.running.size && drawActivity()); // (a running instance renamed)
 
   bus.on('accounts', drawFoot);
   bus.on('accounts', () => loadWallet(true)); // młotki belong to the Minecraft account
@@ -413,6 +531,7 @@
       state.accounts = await api.accounts.list();
       await state.refreshInstances();
       for (const id of await api.game.running()) state.running.set(id, 'running');
+      drawActivity();
       for (const id of await api.benchmark.running()) state.benchmarks.add(id);
       state.playSummary = await api.play.summary();
       state.updates = await api.updates.status();
@@ -533,13 +652,38 @@
     true,
   );
 
-  // Ctrl+1…9 switches tabs, Ctrl+0 opens the tenth.
+  /*
+   * The keyboard: Ctrl+K – Szukaj (the palette), Ctrl+1…9 and Ctrl+0 – the pages in the menu's order, Ctrl+, –
+   * Ustawienia, Ctrl+N – a new instance, Alt+← – back, ? – the sheet with all of these (views/palette.js).
+   */
+  const typing = (el) => Boolean(el?.closest?.('input, textarea, select, [contenteditable]'));
   document.addEventListener('keydown', (e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    // Not under an open window (a dialog, the required update) or the tutorial: the page behind would change unseen.
+    const covered = Boolean(document.querySelector('.overlay')) || HS.tourUi?.active?.();
+    if (mod && !e.altKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (HS.paletteUi.isOpen()) HS.paletteUi.close();
+      else if (!covered) HS.paletteUi.open();
+      return;
+    }
+    if (covered) return;
     const tab = /^[0-9]$/.test(e.key) ? NAV[(Number(e.key) + 9) % 10] : null;
-    // Not under an open window (a dialog, the required update): the page behind it would change unseen.
-    if ((e.ctrlKey || e.metaKey) && tab && !document.querySelector('.overlay')) {
+    if (mod && tab) {
       e.preventDefault();
       go(tab);
+    } else if (mod && e.key === ',') {
+      e.preventDefault();
+      go('settings');
+    } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      HS.editInstance();
+    } else if (e.altKey && e.key === 'ArrowLeft') {
+      e.preventDefault();
+      HS.back();
+    } else if (e.key === '?' && !mod && !typing(e.target)) {
+      e.preventDefault();
+      HS.paletteUi.shortcuts();
     }
   });
 })();

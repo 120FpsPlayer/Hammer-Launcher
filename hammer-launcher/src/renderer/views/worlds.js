@@ -372,17 +372,17 @@
       root,
       h(
         'div.page',
-        h(
-          'div.page-head',
-          h('div', h('h1', HS.pageMark('globe'), 'Światy'), h('p', 'Światy trybu jednoosobowego z tej instancji i ich kopie zapasowe.')),
-          h(
-            'div.actions',
+        HS.pageHead({
+          icon: 'globe',
+          title: 'Światy',
+          text: 'Światy trybu jednoosobowego z tej instancji i ich kopie zapasowe.',
+          actions: [
             h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież listę światów', onclick: () => load() }, icon('refresh')),
             fromOfficial,
             h('button.btn', { title: 'Otwórz folder ze światami', 'aria-label': 'Folder', onclick: () => inst() && attempt(() => api.app.openFolder(inst().id, 'saves')) }, icon('folder'), h('span.wide', 'Folder')),
             picker.el,
-          ),
-        ),
+          ],
+        }),
         list,
         backupBox,
       ),

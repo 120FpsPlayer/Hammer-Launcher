@@ -241,7 +241,7 @@
     let shown = 60;
     const grid = h('div');
     const count = h('span.dim', { style: { whiteSpace: 'nowrap' } });
-    const sel = h('select.select', { style: { width: 'auto', minWidth: '220px', maxWidth: '300px' }, onchange: (e) => ((filter = e.target.value), (shown = 60), load()) });
+    const sel = h('select.select.gallery-pick', { 'aria-label': 'Instancja', style: { width: 'auto', minWidth: '220px', maxWidth: '300px' }, onchange: (e) => ((filter = e.target.value), (shown = 60), load()) });
     const drawSel = () =>
       clear(
         sel,
@@ -288,7 +288,12 @@
       root,
       h(
         'div.page',
-        h('div.page-head', h('div', h('h1', HS.pageMark('image'), 'Galeria'), h('p', 'Twoje zrzuty ekranu ze wszystkich instancji. Kliknij, aby powiększyć, edytować, skopiować albo usunąć.')), h('div.actions', count, h('button.btn.icon', { type: 'button', title: 'Moje zrzuty w galerii', 'aria-label': 'Moje zrzuty w galerii', onclick: (e) => mineDialog(e.currentTarget) }, icon('images')), sel, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież', onclick: load }, icon('refresh')))),
+        HS.pageHead({
+          icon: 'image',
+          title: 'Galeria',
+          text: 'Twoje zrzuty ekranu ze wszystkich instancji. Kliknij, aby powiększyć, edytować, skopiować albo usunąć.',
+          actions: [count, h('button.btn.icon', { type: 'button', title: 'Moje zrzuty w galerii', 'aria-label': 'Moje zrzuty w galerii', onclick: (e) => mineDialog(e.currentTarget) }, icon('images')), sel, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież', onclick: load }, icon('refresh'))],
+        }),
         grid,
       ),
     );
@@ -303,5 +308,7 @@
     openFilter = instanceId ?? null;
     HS.go('gallery');
   };
+  /** The next drawing of the page shows one instance only (the instance's own page draws Galeria inside itself). */
+  HS.galleryUi = { only: (instanceId) => (openFilter = instanceId ?? null) };
   HS.views.gallery = { title: 'Galeria', icon: 'image', render };
 })();

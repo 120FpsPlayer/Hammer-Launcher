@@ -443,7 +443,7 @@
         h('div.card-head', icon('volume'), h('h2.grow', 'Dźwięk i powiadomienia'), muted ? HS.chip('Wyciszony', 'warn', 'volume-off') : null),
         muted ? h('div.sound-muted', icon('volume-off'), h('span.grow', 'Dźwięk jest wyciszony głośnikiem na górnym pasku.'), h('button.btn.sm.primary', { type: 'button', onclick: () => set({ soundMuted: false }) }, icon('volume'), 'Włącz dźwięk')) : null,
         row('Muzyka w launcherze', 'Spokojna muzyka zrobiona dla Hammer Launchera. Cichnie, gdy grasz, i gdy okno jest schowane.', HS.toggle(s.musicOn !== false, (v) => set({ musicOn: v }))),
-        row('Głośność muzyki', null, h('div.row', vol, volVal)),
+        row('Głośność muzyki', 'Jak głośno gra muzyka launchera.', h('div.row', vol, volVal)),
         row('Dźwięki przycisków', 'Ciche kliknięcia i delikatny dźwięk przy dużych przyciskach.', HS.toggle(s.uiSounds !== false, (v) => set({ uiSounds: v }))),
         row(
           'Znajomy wszedł do gry',
@@ -455,6 +455,39 @@
     draw();
     return { el: card, draw };
   }
+
+  /*
+   * The categories of the page, in the order of the list on the left: `title` is the heading of the category's card,
+   * `rows` every setting in it – [title, words nobody sees that Szukaj also matches]. A setting added to a card goes
+   * here too (test/renderer-layout.test.js compares the page with this table). No key of the settings is named here:
+   * the table is only about where things are.
+   */
+  const CATS = [
+    { id: 'accounts', icon: 'users', title: 'Konta Microsoft', words: 'konto logowanie wyloguj account login', rows: [['Profil gracza', 'discord profil strona']] },
+    {
+      id: 'game',
+      icon: 'monitor',
+      title: 'Gra',
+      words: 'okno gry game',
+      rows: [['Rozdzielczość okna', 'rozmiar szerokosc wysokosc'], ['Pełny ekran', 'fullscreen'], ['Po uruchomieniu gry', 'ukryj zasobnik minimalizuj'], ['Zamknij launcher po wyjściu z gry'], ['Wersje snapshot', 'testowe wersje'], ['Status w Discordzie', 'rich presence rpc'], ['Tryb laptopa', 'bateria laptop'], ['Moc trybu laptopa', 'bateria oszczedzanie'], ['Podsumowanie po grze', 'sesja czas gry']],
+    },
+    { id: 'java', icon: 'java', title: 'Java i pamięć', words: 'ram jvm', rows: [['Domyślna pamięć RAM', 'ram pamiec'], ['Domyślne flagi Javy', 'g1gc zgc jvm'], ['Własne argumenty Javy', 'jvm args'], ['Własna Java', 'sciezka java path']] },
+    { id: 'sound', icon: 'volume', title: 'Dźwięk i powiadomienia', words: 'muzyka glosnosc sound', rows: [['Muzyka w launcherze'], ['Głośność muzyki'], ['Dźwięki przycisków', 'klikniecia'], ['Znajomy wszedł do gry', 'powiadomienie okienko']] },
+    { id: 'files', icon: 'download', title: 'Pobieranie i pliki', words: 'folder dysk download', rows: [['Równoległe pobierania', 'szybkosc pobierania'], ['Sprawdzaj aktualizacje modów w tle'], ['Folder launchera', 'gdzie sa pliki'], ['Pytaj przed udostępnieniem zrzutu ekranu', 'link galeria']] },
+    {
+      id: 'look',
+      icon: 'palette',
+      title: 'Wygląd',
+      words: 'kolor motyw jezyk tlo look theme language',
+      rows: [['Język / Language', 'polski angielski english jezyk'], ['Motyw', 'theme nether ocean kolory'], ['Motyw świąteczny', 'swieta snieg'], ['Ruchome tło', 'czasteczki animacje'], ['Kolor launchera', 'akcent pomaranczowy niebieski'], ['Animowane tło', 'zorza kuznia gwiazdy'], ['Własne tło launchera', 'obrazek zdjecie'], ['Tło menu w grze', 'hammer client obraz']],
+    },
+    { id: 'backup', icon: 'archive', title: 'Kopie światów i chmura', words: 'backup cloud', rows: [['Automatyczne kopie światów', 'backup kopia zapasowa'], ['Chmura', 'synchronizacja cloud']] },
+    { id: 'disk', icon: 'disk', title: 'Miejsce na dysku', words: 'zwolnij miejsce cache', rows: [['Sprzątanie', 'usun stare logi cache zwolnij']] },
+    { id: 'updates', icon: 'arrow-up', title: 'Aktualizacje launchera', words: 'update nowa wersja', rows: [['Aktualizuj automatycznie'], ['Uruchamiaj razem z Windows', 'autostart'], ['Zamknięcie okna zostawia launcher w tle', 'zasobnik tray']] },
+    { id: 'about', icon: 'info', title: 'O launcherze', words: 'wersja samouczek strona about', rows: [] },
+  ];
+  let live = null; // the page while it is open: { show, reveal }
+  let wanted = null; // asked for before the page was drawn: { title, cat }
 
   function render(root) {
     const acc = accountsCard();
@@ -507,70 +540,145 @@
     }
     const jvmArgs = h('textarea.input', { rows: 2, value: s().customJvmArgs ?? '', placeholder: 'np. -XX:+UseLargePages', onchange: (e) => set({ customJvmArgs: e.target.value }) });
 
-    clear(
-      root,
-      h(
-        'div.page',
-        { style: { maxWidth: '980px' } },
-        h('div.page-head', h('div', h('h1', HS.pageMark('gear'), 'Ustawienia'), h('p', 'Domyślne ustawienia dla wszystkich instancji. Każdą instancję możesz też dostroić osobno.'))),
+    const gameCard = h(
+      'section.card',
+      h('div.card-head', icon('monitor'), h('h2', 'Gra')),
+      row('Rozdzielczość okna', 'Rozmiar okna gry przy starcie.', h('div.row', w, h('span.dim', '×'), hh)),
+      row('Pełny ekran', 'Uruchamiaj grę od razu na pełnym ekranie.', HS.toggle(res.fullscreen, (v) => set({ resolution: { ...s().resolution, fullscreen: v } }))),
+      row('Po uruchomieniu gry', 'Ukryty launcher czeka w zasobniku obok zegara i wraca po wyjściu z gry.', HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s().afterLaunch, (v) => set({ afterLaunch: v }))),
+      row('Zamknij launcher po wyjściu z gry', 'Gdy wyjdziesz z gry, launcher zamknie się sam – nie zostanie w tle.', HS.toggle(s().closeOnExit, (v) => set({ closeOnExit: v }))),
+      row('Wersje snapshot', 'Pokazuj testowe wersje Minecrafta przy tworzeniu instancji.', HS.toggle(s().showSnapshots, (v) => set({ showSnapshots: v }))),
+      row('Status w Discordzie', 'Pokaż znajomym, że grasz przez Hammer Launcher.', HS.toggle(s().discordRpc, (v) => set({ discordRpc: v }))),
+      row('Tryb laptopa', 'Gdy laptop działa na baterii, gra dostaje lżejszą grafikę (limit FPS, mniejszy zasięg widzenia), a na zasilaczu wracają Twoje ustawienia. Wyłączony: launcher niczego nie zmienia, a Twoje ustawienia wracają od razu – także w otwartej grze.', HS.toggle(s().laptopMode !== false, (v) => set({ laptopMode: v }))),
+      row('Moc trybu laptopa', 'Ile launcher oszczędza na baterii: Lekki – do 60 FPS, Oszczędny – do 40 FPS i bez shaderów, Maks. bateria – do 30 FPS, najkrótszy zasięg widzenia i bez shaderów.', HS.select([{ value: 'light', label: 'Lekki (do 60 FPS)' }, { value: 'saver', label: 'Oszczędny (do 40 FPS)' }, { value: 'max', label: 'Maks. bateria (do 30 FPS)' }], s().laptopLevel ?? 'light', (v) => set({ laptopLevel: v }))),
+      row('Podsumowanie po grze', 'Po wyjściu z gry ekran Graj pokazuje, ile trwała sesja, łączny czas w instancji i zrobione zrzuty ekranu.', HS.toggle(s().playSummary !== false, (v) => set({ playSummary: v }))),
+    );
+    const javaCard = h(
+      'section.card',
+      h('div.card-head', icon('java'), h('h2', 'Java i pamięć')),
+      row(
+        'Domyślna pamięć RAM',
+        'Automatycznie launcher dobiera RAM do komputera i liczby modów.',
         h(
-          'div.settings',
-          acc.el,
-          h(
-            'section.card',
-            h('div.card-head', icon('monitor'), h('h2', 'Gra')),
-            row('Rozdzielczość okna', 'Rozmiar okna gry przy starcie.', h('div.row', w, h('span.dim', '×'), hh)),
-            row('Pełny ekran', 'Uruchamiaj grę od razu na pełnym ekranie.', HS.toggle(res.fullscreen, (v) => set({ resolution: { ...s().resolution, fullscreen: v } }))),
-            row('Po uruchomieniu gry', 'Ukryty launcher czeka w zasobniku obok zegara i wraca po wyjściu z gry.', HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s().afterLaunch, (v) => set({ afterLaunch: v }))),
-            row('Zamknij launcher po wyjściu z gry', null, HS.toggle(s().closeOnExit, (v) => set({ closeOnExit: v }))),
-            row('Wersje snapshot', 'Pokazuj testowe wersje Minecrafta przy tworzeniu instancji.', HS.toggle(s().showSnapshots, (v) => set({ showSnapshots: v }))),
-            row('Status w Discordzie', 'Pokaż znajomym, że grasz przez Hammer Launcher.', HS.toggle(s().discordRpc, (v) => set({ discordRpc: v }))),
-            row('Tryb laptopa', 'Gdy laptop działa na baterii, gra dostaje lżejszą grafikę (limit FPS, mniejszy zasięg widzenia), a na zasilaczu wracają Twoje ustawienia. Wyłączony: launcher niczego nie zmienia, a Twoje ustawienia wracają od razu – także w otwartej grze.', HS.toggle(s().laptopMode !== false, (v) => set({ laptopMode: v }))),
-            row('Moc trybu laptopa', 'Ile launcher oszczędza na baterii: Lekki – do 60 FPS, Oszczędny – do 40 FPS i bez shaderów, Maks. bateria – do 30 FPS, najkrótszy zasięg widzenia i bez shaderów.', HS.select([{ value: 'light', label: 'Lekki (do 60 FPS)' }, { value: 'saver', label: 'Oszczędny (do 40 FPS)' }, { value: 'max', label: 'Maks. bateria (do 30 FPS)' }], s().laptopLevel ?? 'light', (v) => set({ laptopLevel: v }))),
-            row('Podsumowanie po grze', 'Po wyjściu z gry ekran Graj pokazuje, ile trwała sesja, łączny czas w instancji i zrobione zrzuty ekranu.', HS.toggle(s().playSummary !== false, (v) => set({ playSummary: v }))),
-          ),
-          h(
-            'section.card',
-            h('div.card-head', icon('java'), h('h2', 'Java i pamięć')),
-            row(
-              'Domyślna pamięć RAM',
-              'Automatycznie launcher dobiera RAM do komputera i liczby modów.',
-              h(
-                'div.row',
-                HS.toggle(s().memoryMb == null, (v) => set({ memoryMb: v ? null : Number(ram.value) }).then(() => ((ram.disabled = v), showRam()))),
-                h('span.dim', { style: { fontSize: '12px' } }, 'auto'),
-                ram,
-                ramVal,
-              ),
-            ),
-            row('Domyślne flagi Javy', 'Launcher dopasowuje je do Javy każdej instancji (8, 17, 21 albo 25).', HS.select([{ value: 'recommended', label: 'Zalecane (G1GC)' }, { value: 'zgc', label: 'ZGC – mniej przycięć (Java 21+)' }, { value: 'vanilla', label: 'Domyślne Mojang' }, { value: 'custom', label: 'Własne' }], s().jvmPreset, (v) => set({ jvmPreset: v }))),
-            row('Własne argumenty Javy', 'Używane przy flagach „Własne”.', jvmArgs),
-            row('Własna Java', 'Zostaw puste – launcher pobierze właściwą Javę dla każdej wersji.', javaInput),
-          ),
-          sound.el,
-          filesCard,
-          look.el,
-          plusCard(),
-          disk.el,
-          updates.el,
-          h(
-            'section.card',
-            h('div.card-head', icon('info'), h('h2', 'O launcherze')),
-            h(
-              'div.row',
-              { style: { gap: '16px' } },
-              h('img', { src: 'assets/hammer-mark.png', alt: '', style: { width: '56px', height: '56px' } }),
-              h('div.grow', h('h3', `${state.info?.config?.name ?? 'Hammer Launcher'} ${state.info?.version ?? ''}`, HS.betaPill()), h('p.muted', 'Szybki launcher Minecrafta z modami i optymalizacją. Mody i paczki pochodzą z Modrinth. Minecraft jest znakiem towarowym Mojang Studios – launcher nie jest z nim powiązany.'), betaNote, h('div.dev-credit', 'by HammerShop', h('i.tb-slash', { 'aria-hidden': 'true' }), h('span', 'developed by ', h('strong', '120FpsPlayer')))),
-              h(
-                'div.tour-about-acts',
-                h('button.btn', { type: 'button', title: 'Obejrzyj jeszcze raz, gdzie co jest w launcherze', onclick: () => HS.tourUi.replay() }, icon('compass'), 'Pokaż samouczek'),
-                state.info?.config?.website ? h('button.btn', { onclick: () => HS.open(state.info.config.website) }, icon('globe'), 'Strona') : null,
-              ),
-            ),
-          ),
+          'div.row',
+          HS.toggle(s().memoryMb == null, (v) => set({ memoryMb: v ? null : Number(ram.value) }).then(() => ((ram.disabled = v), showRam()))),
+          h('span.dim', { style: { fontSize: '12px' } }, 'auto'),
+          ram,
+          ramVal,
+        ),
+      ),
+      row('Domyślne flagi Javy', 'Launcher dopasowuje je do Javy każdej instancji (8, 17, 21 albo 25).', HS.select([{ value: 'recommended', label: 'Zalecane (G1GC)' }, { value: 'zgc', label: 'ZGC – mniej przycięć (Java 21+)' }, { value: 'vanilla', label: 'Domyślne Mojang' }, { value: 'custom', label: 'Własne' }], s().jvmPreset, (v) => set({ jvmPreset: v }))),
+      row('Własne argumenty Javy', 'Używane przy flagach „Własne”.', jvmArgs),
+      row('Własna Java', 'Zostaw puste – launcher pobierze właściwą Javę dla każdej wersji.', javaInput),
+    );
+    const aboutCard = h(
+      'section.card',
+      h('div.card-head', icon('info'), h('h2', 'O launcherze')),
+      h(
+        'div.row',
+        { style: { gap: '16px' } },
+        h('img', { src: 'assets/hammer-mark.png', alt: '', style: { width: '56px', height: '56px' } }),
+        h('div.grow', h('h3', `${state.info?.config?.name ?? 'Hammer Launcher'} ${state.info?.version ?? ''}`, HS.betaPill()), h('p.muted', 'Szybki launcher Minecrafta z modami i optymalizacją. Mody i paczki pochodzą z Modrinth. Minecraft jest znakiem towarowym Mojang Studios – launcher nie jest z nim powiązany.'), betaNote, h('div.dev-credit', 'by HammerShop', h('i.tb-slash', { 'aria-hidden': 'true' }), h('span', 'developed by ', h('strong', '120FpsPlayer')))),
+        h(
+          'div.tour-about-acts',
+          h('button.btn', { type: 'button', title: 'Obejrzyj jeszcze raz, gdzie co jest w launcherze', onclick: () => HS.tourUi.replay() }, icon('compass'), 'Pokaż samouczek'),
+          h('button.btn', { type: 'button', title: 'Wszystkie skróty klawiszowe launchera (klawisz ?)', onclick: () => HS.paletteUi.shortcuts() }, icon('keyboard'), 'Skróty klawiszowe'),
+          state.info?.config?.website ? h('button.btn', { onclick: () => HS.open(state.info.config.website) }, icon('globe'), 'Strona') : null,
         ),
       ),
     );
+
+    /* The categories: one card each, picked from the list on the left – or found with the search field. */
+    const cards = { accounts: acc.el, game: gameCard, java: javaCard, sound: sound.el, files: filesCard, look: look.el, backup: plusCard(), disk: disk.el, updates: updates.el, about: aboutCard };
+    for (const [id, el] of Object.entries(cards)) el.dataset.cat = id;
+    // ('all' = „Wszystkie naraz”: every card one under another, the page as it was before the categories)
+    let cat = HS.remember('settings.cat') === 'all' || CATS.some((c) => c.id === HS.remember('settings.cat')) ? HS.remember('settings.cat') : CATS[0].id;
+    const search = h('input.input', { type: 'search', placeholder: 'Szukaj ustawienia…', spellcheck: false, autocomplete: 'off', maxLength: 60, 'aria-label': 'Szukaj ustawienia' });
+    const catList = h('nav.set-cats', { 'aria-label': 'Kategorie ustawień' });
+    const none = h('div.card.set-none', { hidden: true }, HS.empty('search', 'Nic nie znaleziono', 'Spróbuj innego słowa – na przykład „RAM”, „język” albo „dźwięk”.', h('button.btn', { type: 'button', onclick: () => ((search.value = ''), sync(), search.focus()) }, icon('close'), 'Wyczyść szukanie')));
+    const pane = h('div.settings', Object.values(cards), none);
+    const UNITS = '.set-row, .sub-head, .clean-row, .link-box';
+
+    /** The page as it should be now: one category, or – while something is typed – every card with a hit. */
+    /** The words nobody sees that also find a row („fullscreen” → „Pełny ekran”) – the ones Szukaj uses (CATS). */
+    const hidden = (id, unit) => {
+      const name = unit.querySelector('.txt b, h3, b')?.textContent.trim() ?? '';
+      const row = CATS.find((c) => c.id === id).rows.find(([title]) => name.startsWith(title) || window.HS_I18N.readings(title).some((t) => name.startsWith(t)));
+      return row?.[1] ?? '';
+    };
+    function sync() {
+      const q = search.value.trim();
+      const hits = {};
+      pane.classList.toggle('searching', Boolean(q));
+      for (const [id, el] of Object.entries(cards)) {
+        const whole = q ? HS.fuzzy(q, el.querySelector('.card-head h2')?.textContent ?? '') >= 55 : false;
+        let found = 0;
+        for (const unit of el.querySelectorAll(UNITS)) {
+          const hit = Boolean(q) && !whole && Math.max(HS.fuzzy(q, unit.textContent), HS.fuzzy(q, hidden(id, unit))) >= 55;
+          unit.classList.toggle('hit', hit);
+          if (hit) found += 1;
+        }
+        hits[id] = whole ? -1 : found;
+        el.classList.toggle('no-dim', !q || whole);
+        el.hidden = q ? !whole && !found : cat !== 'all' && id !== cat;
+      }
+      none.hidden = !q || Object.values(hits).some(Boolean);
+      clear(
+        catList,
+        CATS.map((c) =>
+          h(
+            `button.set-cat${!q && c.id === cat ? '.on' : ''}${q && !hits[c.id] ? '.off' : ''}`,
+            { type: 'button', 'aria-current': !q && c.id === cat ? 'true' : null, dataset: { cat: c.id }, onclick: () => show(c.id) },
+            icon(c.icon),
+            h('span.ellipsis', c.title),
+            q && hits[c.id] > 0 ? h('i.set-cat-n', String(hits[c.id])) : null,
+          ),
+        ),
+        h(`button.set-cat.set-all${!q && cat === 'all' ? '.on' : ''}`, { type: 'button', 'aria-current': !q && cat === 'all' ? 'true' : null, title: 'Cała strona ustawień, jedna karta pod drugą.', dataset: { cat: 'all' }, onclick: () => show('all') }, icon('layers'), h('span.ellipsis', 'Wszystkie naraz')),
+      );
+    }
+    /** Opens one category (and leaves the search). */
+    function show(id, { top = true } = {}) {
+      if (id !== 'all' && !cards[id]) return;
+      cat = HS.remember('settings.cat', id);
+      search.value = '';
+      sync();
+      if (top) root.scrollTo?.({ top: 0, behavior: 'instant' });
+    }
+    /** Opens the category of one setting and lights the setting up – for Szukaj (views/palette.js). */
+    function reveal(title, id) {
+      show(cat === 'all' ? 'all' : id, { top: false });
+      const names = [title, ...window.HS_I18N.readings(title)];
+      const name = [...cards[id].querySelectorAll('.set-row .txt b, .sub-head h3, .link-box b')].find((el) => names.some((n) => el.textContent.trim().startsWith(n)));
+      HS.paletteUi.flash(name?.closest('.set-row, .sub-head, .link-box') ?? cards[id]);
+    }
+    search.addEventListener('input', sync);
+    // A card that draws itself again while something is typed (a switch flipped, the disk counted): its hits are marked anew.
+    const redrawn = new MutationObserver(HS.debounce(() => search.value.trim() && sync(), 60));
+    redrawn.observe(pane, { childList: true, subtree: true });
+    search.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !search.value) return;
+      e.stopPropagation();
+      search.value = '';
+      sync();
+    });
+
+    clear(
+      root,
+      h(
+        'div.page.settings-page',
+        HS.pageHead({ icon: 'gear', title: 'Ustawienia', text: 'Domyślne ustawienia dla wszystkich instancji. Każdą instancję możesz też dostroić osobno.', actions: h('div.search.set-search', icon('search'), search) }),
+        h('div.set-layout', catList, pane),
+      ),
+    );
+    sync();
+    live = { show, reveal };
+    if (wanted) {
+      const { title, cat: id } = wanted;
+      wanted = null;
+      if (title) reveal(title, id);
+      else show(id);
+    }
     ram.disabled = s().memoryMb == null;
     showRam();
     let season = state.feed?.season ?? null;
@@ -578,11 +686,27 @@
     const offs = [bus.on('accounts', acc.draw), bus.on('game', disk.draw), bus.on('feed', seasonChanged), bus.on('settings', sound.draw)];
     return () => {
       alive = false;
+      live = null;
+      redrawn.disconnect();
       disk.stop();
       updates.stop();
       offs.forEach((f) => f());
     };
   }
 
+  /** Ustawienia from elsewhere: a category (`show`), or one setting lit up (`reveal`) – the page opens when it is not. */
+  const ask = (title, cat) => {
+    if (cat !== 'all' && !CATS.some((c) => c.id === cat)) return HS.go('settings');
+    if (live && HS.nav.current() === 'settings') return title ? live.reveal(title, cat) : live.show(cat);
+    wanted = { title, cat };
+    HS.go('settings');
+  };
+  HS.settingsUi = {
+    CATS,
+    show: (cat) => ask(null, cat),
+    reveal: (title, cat = CATS.find((c) => c.title === title || c.rows.some((r) => r[0] === title))?.id) => ask(title, cat),
+    /** Everything Szukaj can find here: the categories and their settings – { cat, catTitle, icon, title, words }. */
+    index: () => CATS.flatMap((c) => [{ cat: c.id, catTitle: 'Ustawienia', icon: c.icon, title: c.title, words: c.words }, ...c.rows.map(([title, words]) => ({ cat: c.id, catTitle: c.title, icon: c.icon, title, words: words ?? '' }))]),
+  };
   HS.views.settings = { title: 'Ustawienia', icon: 'gear', render };
 })();

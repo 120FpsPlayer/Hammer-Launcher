@@ -104,7 +104,7 @@
       root,
       h(
         'div.page',
-        h('div.page-head', h('div', h('h1', HS.pageMark('terminal'), 'Konsola'), h('p', 'Logi gry na żywo. Gdy gra się wysypie, launcher wyjaśni dlaczego.')), h('div.actions', stopBtn, instBtn)),
+        HS.pageHead({ icon: 'terminal', title: 'Konsola', text: 'Logi gry na żywo. Gdy gra się wysypie, launcher wyjaśni dlaczego.', actions: [stopBtn, instBtn] }),
         crashBox,
         h(
           'div.toolbar',

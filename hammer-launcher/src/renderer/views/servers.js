@@ -217,18 +217,18 @@
       root,
       h(
         'div.page',
-        h(
-          'div.page-head',
-          h('div', h('h1', HS.pageMark('server'), 'Serwery'), h('p', 'Twoje serwery z tej instancji – te same, które widzisz w grze.')),
-          h(
-            'div.actions',
+        HS.pageHead({
+          icon: 'server',
+          title: 'Serwery',
+          text: 'Twoje serwery z tej instancji – te same, które widzisz w grze.',
+          actions: [
             h('button.btn.icon', { title: 'Odśwież status', 'aria-label': 'Odśwież status serwerów', onclick: () => load({ fresh: true }) }, icon('refresh')),
             importBtn,
             h('button.btn', { title: 'Mam zaproszenie – wklej link od znajomego albo właściciela serwera', 'aria-label': 'Mam zaproszenie', onclick: () => HS.inviteUi.pasteDialog() }, icon('invite'), h('span.wide', 'Mam zaproszenie')),
             h('button.btn.primary', { onclick: () => inst() && editServer(inst(), null, show) }, icon('plus'), 'Dodaj serwer'),
             picker.el,
-          ),
-        ),
+          ],
+        }),
         body,
         featured.el,
       ),

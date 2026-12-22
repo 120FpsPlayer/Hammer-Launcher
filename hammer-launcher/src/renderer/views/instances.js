@@ -275,25 +275,32 @@
     if (res) HS.toast('ok', 'Gotowe – skrót jest na pulpicie. Dwuklik uruchomi launcher i od razu tę grę.', 7000);
   }
 
-  function actions(i, anchor) {
+  /**
+   * Everything one can do with an instance – the „…” menu of its card and the „Ustawienia” tab of its own page
+   * (views/instance.js) are made from this one list: { id, icon, label, hint (the menu), text (one plain line of
+   * help – the page), danger, disabled, title, onClick }.
+   */
+  function actionsOf(i) {
     // Still being copied or installed: only its folder opens – starting, changing or removing it waits until it is done.
     const wait = i.pending ? { disabled: true, title: waitText(i) } : {};
-    HS.menu(anchor, [
-      { icon: 'play', label: 'Graj', ...wait, onClick: () => HS.play(i.id) },
-      { icon: 'users', label: 'Graj ze znajomymi', hint: 'bez serwera', ...wait, onClick: () => HS.lanUi.open(i) },
-      { icon: 'pen', label: 'Edytuj', ...wait, onClick: () => editInstance(i) },
-      { icon: 'puzzle', label: 'Mody', ...wait, onClick: () => state.selectInstance(i.id).then(() => HS.go('mods')) },
-      { icon: 'folder', label: 'Otwórz folder', onClick: () => attempt(() => api.app.openFolder(i.id)) },
-      { icon: 'copy', label: 'Duplikuj', ...wait, onClick: () => duplicate(i) },
-      { icon: 'share', label: 'Udostępnij', hint: 'kod albo plik', ...wait, onClick: () => HS.shareUi.exportDialog(i) },
+    return [
+      { id: 'play', icon: 'play', label: 'Graj', ...wait, onClick: () => HS.play(i.id) },
+      { id: 'lan', icon: 'users', label: 'Graj ze znajomymi', hint: 'bez serwera', text: 'Otwórz swój świat dla znajomych – bez serwera i bez przekierowywania portów.', ...wait, onClick: () => HS.lanUi.open(i) },
+      { id: 'edit', icon: 'pen', label: 'Edytuj', text: 'Nazwa, ikona, wersja Minecrafta, loader, pamięć RAM i Java tej instancji.', ...wait, onClick: () => editInstance(i) },
+      { id: 'mods', icon: 'puzzle', label: 'Mody', ...wait, onClick: () => state.selectInstance(i.id).then(() => HS.go('mods')) },
+      { id: 'folder', icon: 'folder', label: 'Otwórz folder', text: 'Pliki tej instancji na dysku: mody, światy, zrzuty ekranu i ustawienia.', onClick: () => attempt(() => api.app.openFolder(i.id)) },
+      { id: 'duplicate', icon: 'copy', label: 'Duplikuj', text: 'Druga taka sama instancja – z modami, światami i ustawieniami. Dobra do prób.', ...wait, onClick: () => duplicate(i) },
+      { id: 'share', icon: 'share', label: 'Udostępnij', hint: 'kod albo plik', text: 'Wyślij tę instancję znajomemu: krótki kod albo plik z modami i ustawieniami.', ...wait, onClick: () => HS.shareUi.exportDialog(i) },
       // options.txt without starting the game (FOV, keys…) – the dialog itself is locked while the game runs
-      { icon: 'gamepad', label: 'Szybkie ustawienia gry', hint: 'FOV, klawisze', ...wait, onClick: () => HS.gameOptionsUi.open(i) },
-      ...(hasOfficialOptions ? [{ icon: 'sliders', label: 'Przenieś ustawienia z Minecrafta', ...wait, onClick: () => HS.officialUi.importOptions(i) }] : []),
+      { id: 'quick', icon: 'gamepad', label: 'Szybkie ustawienia gry', hint: 'FOV, klawisze', text: 'Pole widzenia, jasność, czułość myszy, język gry i klawisze – bez włączania Minecrafta.', ...wait, onClick: () => HS.gameOptionsUi.open(i) },
+      ...(hasOfficialOptions ? [{ id: 'official', icon: 'sliders', label: 'Przenieś ustawienia z Minecrafta', text: 'Skopiuj klawisze i ustawienia z oficjalnego launchera Minecrafta do tej instancji.', ...wait, onClick: () => HS.officialUi.importOptions(i) }] : []),
       // a .lnk that starts the launcher straight into this instance's game (Windows only)
-      ...(state.info?.platform === 'win32' ? [{ icon: 'monitor', label: 'Skrót na pulpicie', ...wait, onClick: () => desktopShortcut(i) }] : []),
+      ...(state.info?.platform === 'win32' ? [{ id: 'shortcut', icon: 'monitor', label: 'Skrót na pulpicie', text: 'Ikona na pulpicie, która od razu włącza tę instancję.', ...wait, onClick: () => desktopShortcut(i) }] : []),
       {
+        id: 'repair',
         icon: 'wrench',
         label: 'Napraw instancję',
+        text: 'Gra się nie włącza? Przy następnym starcie launcher sprawdzi wszystkie pliki gry. Nic nie usuwa.',
         ...wait,
         onClick: async () => {
           // Nothing is deleted: the next start checks every game file and installs the loader again.
@@ -302,10 +309,12 @@
           await state.refreshInstances();
         },
       },
-      '-',
       {
+        id: 'remove',
         icon: 'trash',
         label: 'Usuń',
+        text: 'Usuwa instancję razem ze światami, modami i ustawieniami. Tego nie da się cofnąć.',
+        danger: true,
         ...wait,
         onClick: async () => {
           const ok = await HS.confirmDialog({ title: 'Usunąć instancję?', text: `„${i.name}” zostanie usunięta razem ze światami, modami i ustawieniami. Tego nie da się cofnąć.`, confirm: 'Usuń na zawsze', danger: true });
@@ -313,7 +322,13 @@
           if (await attempt(() => api.instances.remove(i.id), 'Instancja usunięta.')) await state.refreshInstances();
         },
       },
-    ]);
+    ];
+  }
+  /** The „…” menu of an instance. `page: false` on the instance's own page (it is open already). */
+  function actions(i, anchor, { page = true } = {}) {
+    const list = actionsOf(i);
+    const last = list.pop(); // „Usuń” stands apart, under a line
+    HS.menu(anchor, [...(page ? [{ icon: 'arrow-right', label: 'Otwórz stronę instancji', hint: 'mody, światy, konsola', onClick: () => HS.instanceUi.open(i.id) }] : []), ...list, '-', last]);
   }
 
   function render(root) {
@@ -330,9 +345,22 @@
           const making = i.pending ? (i.pending === 'copy' ? 'Kopiowanie…' : 'Instalowanie…') : null;
           return h(
             `div.inst-card${i.id === sel ? '.selected' : ''}${making ? '.making' : ''}`,
-            { tabIndex: 0, onclick: () => state.selectInstance(i.id), ondblclick: () => !making && editInstance(i), oncontextmenu: (e) => (e.preventDefault(), actions(i, e.currentTarget.querySelector('.more'))) },
+            {
+              tabIndex: 0,
+              onclick: () => state.selectInstance(i.id),
+              ondblclick: () => !making && editInstance(i),
+              // the keyboard: Enter on a card opens the instance's own page
+              onkeydown: (e) => e.key === 'Enter' && e.target === e.currentTarget && (e.preventDefault(), HS.instanceUi.open(i.id)),
+              oncontextmenu: (e) => (e.preventDefault(), actions(i, e.currentTarget.querySelector('.more'))),
+            },
             run ? h('span.running-badge', HS.chip(run === 'preparing' ? 'Pobieranie' : 'W grze', 'ok', 'play')) : null,
-            h('div.top', tile(i, 48), h('div.grow', HS.raw(h('h3.ellipsis', i.name)), h('div.dim', { style: { fontSize: '12.5px' } }, `Minecraft ${i.mcVersion}`))),
+            h(
+              'div.top',
+              tile(i, 48),
+              h('div.grow', HS.raw(h('h3.ellipsis', i.name)), h('div.dim', { style: { fontSize: '12.5px' } }, `Minecraft ${i.mcVersion}`)),
+              // the instance's own page: its mods, worlds, servers, screenshots, console and settings in one place
+              run ? null : h('button.btn.sm.icon.ghost.inst-open', { type: 'button', title: 'Otwórz stronę instancji – mody, światy, konsola', 'aria-label': 'Otwórz stronę instancji', onclick: (e) => (e.stopPropagation(), HS.instanceUi.open(i.id)), ondblclick: (e) => e.stopPropagation() }, icon('arrow-right')),
+            ),
             h(
               'div.chips',
               // (first in the row, not in the corner: a long name would run under it)
@@ -361,18 +389,18 @@
       root,
       h(
         'div.page',
-        h(
-          'div.page-head',
-          h('div', h('h1', HS.pageMark('cubes'), 'Instancje'), h('p', 'Każda instancja ma własne mody, światy i ustawienia – nic się nie miesza.')),
-          h(
-            'div.actions',
+        HS.pageHead({
+          icon: 'cubes',
+          title: 'Instancje',
+          text: 'Każda instancja ma własne mody, światy i ustawienia – nic się nie miesza.',
+          actions: [
             h('button.btn', { title: 'Z kodu lub pliku – instancja, którą ktoś Ci udostępnił', onclick: () => HS.shareUi.importDialog() }, icon('share'), 'Z kodu lub pliku'),
             h('button.btn', { title: 'Z innego launchera – CurseForge, Prism Launcher, MultiMC', 'aria-label': 'Z innego launchera', onclick: () => HS.importerUi.open() }, icon('arrow-right-in'), h('span.wide', 'Z innego launchera')),
             h('button.btn', { title: 'Importuj paczkę modów (.mrpack)', 'aria-label': 'Importuj .mrpack', onclick: (e) => HS.importModpack(e.currentTarget) }, icon('import'), h('span.wider', 'Importuj .mrpack')),
             h('button.btn', { title: 'Otwórz folder instancji', 'aria-label': 'Folder', onclick: () => attempt(() => api.app.openFolder(null, 'instances')) }, icon('folder'), h('span.wider', 'Folder')),
             h('button.btn.primary', { onclick: () => editInstance() }, icon('plus'), 'Nowa instancja'),
-          ),
-        ),
+          ],
+        }),
         grid,
       ),
     );
@@ -392,5 +420,12 @@
       }
     });
 
+  /** For the instance's own page: the list of what can be done with it, and its „…” menu. */
+  HS.instanceActions = {
+    list: actionsOf,
+    menu: actions,
+    /** Whether the official launcher has settings to bring over is asked once – the page asks before it draws. */
+    ready: () => HS.officialUi.info().then((o) => (hasOfficialOptions = Boolean(o.options)), () => {}),
+  };
   HS.views.instances = { title: 'Instancje', icon: 'cubes', render };
 })();

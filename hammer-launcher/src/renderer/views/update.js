@@ -87,7 +87,7 @@
       clear(
         card,
         h('div.card-head', icon('arrow-up'), h('h2', 'Aktualizacje launchera')),
-        row(`${state.info?.config?.name ?? 'Hammer Launcher'} ${s.current}`, null, h('div.row', action, check)),
+        row(`${state.info?.config?.name ?? 'Hammer Launcher'} ${s.current}`, 'Wersja, którą masz teraz.', h('div.row', action, check)),
         h(`p.update-state${s.status === 'error' ? '.warn' : ''}`, { role: 'status' }, s.status === 'checking' || s.status === 'downloading' ? h('span.spinner') : icon(s.status === 'error' ? 'warning' : s.status === 'ready' || (s.status === 'idle' && s.upToDate) ? 'check-circle' : 'info'), h('span', stateText(s))),
         s.status === 'downloading' ? bar(s.percent ?? 0) : null,
         s.status === 'ready' && playing(s) ? h('p.hint', GAME) : null,
