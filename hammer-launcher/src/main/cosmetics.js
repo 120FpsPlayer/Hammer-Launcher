@@ -37,12 +37,12 @@ const KEYS = {
 /**
  * Where a flat picture goes on the skin preview: { x, y, w, h (skin pixels), under, skin } – null when it is not usable. The
  * figure is x 0–16; a pet stands or floats beside it (left of it from the front, right of it from behind), so x reaches -12…26;
- * an aura goes round the whole figure (up to 30 wide). skin: clothes – drawn right on the skin, under the cape's edge,
+ * an aura goes round the whole figure (up to 30 wide, from over the head down to the feet). skin: clothes – drawn right on the skin, under the cape's edge,
  * the hat and everything else worn.
  */
 function place(p) {
   const ok = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
-  if (!p || !ok(p.x, -12, 26) || !ok(p.y, -12, 34) || !ok(p.w, 0.5, 30) || !ok(p.h, 0.5, 34) || p.x + p.w > 30) return null;
+  if (!p || !ok(p.x, -12, 26) || !ok(p.y, -12, 34) || !ok(p.w, 0.5, 30) || !ok(p.h, 0.5, 42) || p.x + p.w > 30 || p.y + p.h > 34) return null;
   return { x: p.x, y: p.y, w: p.w, h: p.h, under: p.under === true, ...(p.skin === true && { skin: true }) };
 }
 

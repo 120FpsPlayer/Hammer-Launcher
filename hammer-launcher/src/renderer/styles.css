@@ -2259,3 +2259,55 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .gpu-help li+li{margin-top:3px}
 .gpu-help li::marker{color:var(--warn);font-weight:700}
 .gpu-help-btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* ══ Garderoba – ubrania, akcesoria, aury (Skórka → Dodatki, „Na sobie”, półki Sklepu) ══ */
+/* „Na sobie”: one line per group – what is worn in it, and a small lit button per place */
+.worn-list.grouped{grid-template-columns:minmax(0,1fr)}
+.worn-line{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 7px 6px 11px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);transition:border-color .15s,background .15s}
+.worn-line.on{border-color:rgba(var(--gold-glow),.24);background:radial-gradient(120% 160% at 0 0,rgba(var(--gold-glow),.08),transparent 62%),var(--bg2)}
+.worn-cap{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.3}
+.worn-cap-top{display:flex;align-items:baseline;gap:7px}
+.worn-cap-top b{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.worn-cap-top i{font-style:normal;font-size:10px;font-weight:800;color:var(--dim)}
+.worn-line.on .worn-cap-top b{color:var(--gold2)}
+.worn-line.on .worn-cap-top i{color:#ffd98a}
+.worn-cap small{font-size:11.5px;font-weight:700;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.worn-cap small.none{color:var(--dim);font-weight:600}
+.worn-spots{flex:none;display:flex;gap:3px}
+.worn-row.mini{padding:0;gap:0;width:30px;height:30px;justify-content:center;border-radius:9px;background:none;border-color:transparent}
+.worn-row.mini:hover{background:none;border-color:transparent}
+.worn-row.mini .worn-ico{width:28px;height:28px;transition:color .15s,border-color .15s,box-shadow .15s,transform .15s}
+.worn-row.mini:hover .worn-ico{color:var(--text);border-color:var(--line2);transform:translateY(-1px)}
+.worn-row.mini.on:hover .worn-ico{color:var(--gold2)}
+.worn-row.mini.open{box-shadow:none}
+.worn-row.mini.open .worn-ico{border-color:rgba(var(--glow),.75);box-shadow:0 0 12px rgba(var(--glow),.32)}
+/* the three groups of Dodatki, over the places of the open one */
+.hcos-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px;padding:5px;border-radius:calc(var(--r2) + 5px);background:rgba(0,0,0,.24);border:1px solid var(--line)}
+.hcos-group{position:relative;display:flex;align-items:center;gap:9px;min-width:0;padding:8px 10px;border-radius:var(--r2);text-align:left;border:1px solid transparent;transition:border-color .15s,background .15s,box-shadow .15s}
+.hcos-group:hover{background:rgba(255,255,255,.045)}
+.hcos-group.on{border-color:rgba(var(--glow),.6);background:linear-gradient(180deg,rgba(var(--glow),.24),rgba(var(--glow),.07));box-shadow:0 0 20px rgba(var(--glow),.16),inset 0 1px 0 rgba(255,255,255,.08)}
+.hcos-group-ico{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--dim);background:rgba(255,255,255,.04);border:1px solid var(--line);transition:color .15s,background .15s,box-shadow .15s}
+.hcos-group-ico svg{width:14px;height:14px}
+.hcos-group.on .hcos-group-ico{color:var(--accent-ink);background:linear-gradient(180deg,var(--accent2),var(--accent));border-color:transparent;box-shadow:0 0 14px rgba(var(--glow),.45)}
+.hcos-group-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.hcos-group-txt b{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcos-group-txt small{font-size:11px;color:var(--dim)}
+.hcos-group>i{flex:none;font-style:normal;font-size:10.5px;font-weight:800;line-height:16px;padding:0 7px;border-radius:9px;white-space:nowrap;color:var(--dim);background:#1d1612;border:1px solid var(--line)}
+.hcos-group.worn>i{color:#ffd98a;border-color:rgba(var(--gold-glow),.42);background:linear-gradient(180deg,rgba(var(--gold-glow),.2),rgba(var(--gold-glow),.08)),#1d1612;box-shadow:0 0 8px rgba(var(--gold-glow),.16)}
+.cosmetics-card>.card-head h2{white-space:nowrap}
+.hcos-slots.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* a tile of the wardrobe: the thing as it lies on the figure, on a soft light of its own */
+.hcos-pic.worn{position:relative}
+.hcos-pic.worn:before{content:"";position:absolute;inset:8% 14%;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.16),transparent);pointer-events:none}
+.hcos-pic.worn img{position:relative}
+.hcos-pic.worn.shoes img{height:auto;max-height:100%;width:78%}
+.hcos-pic.worn.face img{height:auto;max-height:100%;width:84%}
+.hcos-pic.worn.pants img,.hcos-pic.worn.aura img{height:96%}
+.hcos.on .hcos-pic.worn:before{background:radial-gradient(closest-side,rgba(var(--gold-glow),.3),transparent)}
+.hcos.on .hcos-pic.worn.aura img,.hcos:not(.locked):hover .hcos-pic.worn.aura img{animation:trail-shine 2.2s ease-in-out infinite}
+.shop-cos.shoes img,.shop-cos.face img{height:auto;max-height:100%;width:82%}
+.shop-item:hover .shop-cos.aura img{animation:trail-shine 2.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.hcos.on .hcos-pic.worn.aura img,.hcos:not(.locked):hover .hcos-pic.worn.aura img,.shop-item:hover .shop-cos.aura img{animation:none}.worn-row.mini:hover .worn-ico{transform:none}}
+@media (max-width:1250px){.hcos-group-txt small{display:none}}
+@media (max-width:1150px){.hcos-group{padding:7px 8px;gap:7px}.hcos-group-ico{width:26px;height:26px}.hcos-group-txt b{font-size:12.5px}.hcos-group>i{position:absolute;top:-8px;right:-3px;z-index:1;line-height:15px;padding:0 5px;font-size:10px;box-shadow:0 2px 6px rgba(0,0,0,.45)}.worn-line{padding-left:9px;gap:6px}.worn-row.mini{width:28px;height:28px}.worn-row.mini .worn-ico{width:26px;height:26px}.worn-spots{gap:2px}}
+/* ══ koniec: Garderoba ══ */

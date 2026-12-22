@@ -2284,7 +2284,7 @@ def aura_picture(iid, item, tex, areas):
     """An aura round the launcher's figure: the circle on the ground seen from the side (a flat ellipse), what floats
     and goes round drawn where it rests."""
     k = item['density']
-    left, top, wide, high = -6, -8, 28, 34  # skin pixels: room on both sides of the figure and over its head
+    left, top, wide, high = -6, -8, 28, 41  # skin pixels: room on both sides of the figure, over its head and down to its feet
     out = Image.new('RGBA', (wide * PX, high * PX), (0, 0, 0, 0))
     for part in item['parts']:
         cx, cy, cz = part['pivot']
@@ -2297,7 +2297,8 @@ def aura_picture(iid, item, tex, areas):
                 pw, ph = round(w * s * PX), max(2, round(d * s * PX * 0.26))
                 face = face.resize((pw, ph), Image.BILINEAR)
                 x = (cx + ox * s - left + 8) * PX
-                y = (cy + oy * s - top + 8) * PX - ph / 2
+                # (the circle lies under the feet: its far half shows behind the legs, the picture ends at the ground)
+                y = min((cy + oy * s - top + 8) * PX - ph / 2, high * PX - ph)
             elif w == 0:
                 continue
             else:
