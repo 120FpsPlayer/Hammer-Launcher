@@ -843,7 +843,10 @@
         drawState();
       }
     };
-    const offs = [bus.on('settings', refresh), bus.on('instances', refresh)];
+    // A test of this instance ended while the page is open: its result is the news – „Test FPS” opens by itself
+    // (the toast has no „Zobacz wynik” link on this page, the card used to be in view).
+    const benchDone = (res) => res?.instanceId === inst()?.id && HS.optimizeUi.open('fps');
+    const offs = [bus.on('settings', refresh), bus.on('instances', refresh), bus.on('benchmark', benchDone)];
     return () => {
       planRun += 1;
       extrasRun += 1;
