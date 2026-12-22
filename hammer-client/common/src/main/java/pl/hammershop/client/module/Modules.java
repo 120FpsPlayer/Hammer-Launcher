@@ -67,6 +67,16 @@ public final class Modules {
     public static pl.hammershop.client.module.feature.World.Breath breath;
     public static pl.hammershop.client.module.feature.World.Footprints footprints;
     public static pl.hammershop.client.module.feature.World.WetWorld wetWorld;
+    // „Efekty” (FxModules): effects on your own screen, and the moods of the world
+    public static pl.hammershop.client.module.feature.FxModules.KillEffects killEffects;
+    public static pl.hammershop.client.module.feature.FxModules.HitEffects hitEffects;
+    public static pl.hammershop.client.module.feature.FxModules.SwordTrailModule swordTrail;
+    public static pl.hammershop.client.module.feature.FxModules.Aura aura;
+    public static pl.hammershop.client.module.feature.FxModules.JumpRing jumpRing;
+    public static pl.hammershop.client.module.feature.FxModules.Dissolve dissolve;
+    public static pl.hammershop.client.module.feature.FxModules.NeonGridModule neonGrid;
+    public static pl.hammershop.client.module.feature.FxModules.ColorFilter colorFilter;
+    public static pl.hammershop.client.module.feature.MoodsModule moods;
     public static Visuals.ChunkBorders chunkBorders;
     public static Visuals.OldAnimations oldAnimations;
     public static Visuals.ItemPhysics itemPhysics;
@@ -128,6 +138,15 @@ public final class Modules {
         breath = null;
         footprints = null;
         wetWorld = null;
+        killEffects = null;
+        hitEffects = null;
+        swordTrail = null;
+        aura = null;
+        jumpRing = null;
+        dissolve = null;
+        neonGrid = null;
+        colorFilter = null;
+        moods = null;
         chunkBorders = null;
         oldAnimations = null;
         itemPhysics = null;
@@ -247,10 +266,17 @@ public final class Modules {
             add(particles = new Visuals.Particles());
             add(backgroundFps = new Visuals.BackgroundFps());
             add(itemPreview = new ItemPreview());
+            // effects of the fight, on your own screen only
+            add(killEffects = new pl.hammershop.client.module.feature.FxModules.KillEffects());
+            add(hitEffects = new pl.hammershop.client.module.feature.FxModules.HitEffects());
+            add(swordTrail = new pl.hammershop.client.module.feature.FxModules.SwordTrailModule());
+            add(aura = new pl.hammershop.client.module.feature.FxModules.Aura());
         }
         add(new Tweaks.NoHurtCam());
         add(new Tweaks.StaticFov());
         // world (the „Świat” tab)
+        // the moods first: one click sets the modules below together
+        if (p.supports(Feature.VISUALS) && p.supports(Feature.SKY)) add(moods = new pl.hammershop.client.module.feature.MoodsModule(p.supports(Feature.PHOTO_FILTERS)));
         if (p.supports(Feature.VISUALS) && p.supports(Feature.SKY)) add(sky = new pl.hammershop.client.module.feature.SkyModule());
         if (p.supports(Feature.WEATHER)) add(weather = new Tweaks.Weather());
         if (p.supports(Feature.TIME_CHANGER)) add(timeChanger = new Tweaks.TimeChanger());
@@ -265,6 +291,11 @@ public final class Modules {
             add(wetWorld = new pl.hammershop.client.module.feature.World.WetWorld());
             add(landingWave = new pl.hammershop.client.module.feature.Effects.LandingWave());
             add(blockAnimations = new pl.hammershop.client.module.feature.Effects.BlockAnimations());
+            add(jumpRing = new pl.hammershop.client.module.feature.FxModules.JumpRing());
+            add(dissolve = new pl.hammershop.client.module.feature.FxModules.Dissolve());
+            add(neonGrid = new pl.hammershop.client.module.feature.FxModules.NeonGridModule());
+            // the colour filter runs through the game's post effects (the same ones as photo mode's filters)
+            if (p.supports(Feature.PHOTO_FILTERS)) add(colorFilter = new pl.hammershop.client.module.feature.FxModules.ColorFilter());
         }
     }
 

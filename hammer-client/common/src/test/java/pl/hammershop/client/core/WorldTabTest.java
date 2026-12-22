@@ -28,6 +28,8 @@ class WorldTabTest {
         for (String id : List.of("sky", "weather", "timechanger", "clouds", "fog", "skyfx", "ambience", "raindrops", "breath", "footprints", "landingwave", "blockanims", "wetworld")) {
             assertTrue(world.contains(id), id + " is in „Świat”");
         }
+        for (String id : List.of("moods", "jumpring", "dissolve", "neongrid", "colorfilter")) assertTrue(world.contains(id), id + " is in „Świat”");
+        for (String id : List.of("killfx", "hitfx", "swordtrail", "aura")) assertFalse(world.contains(id), id + " is a fight effect: „Wygląd”");
         assertFalse(world.contains("fullbright"), "fullbright stays in „Wygląd”");
     }
 

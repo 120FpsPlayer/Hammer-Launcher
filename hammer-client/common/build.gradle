@@ -58,3 +58,22 @@ tasks.register('skyPictures', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
     args file('src/main/resources/assets/hammerclient/textures/skies.png').absolutePath
 }
+
+// The picture tiles of „Klimaty” (the module panel's atlas) – from the same skies, fog colours and colour looks as the game.
+//   ./gradlew :common:moodPictures
+tasks.register('moodPictures', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'pl.hammershop.client.preview.MoodPictures'
+    systemProperty 'java.awt.headless', 'true'
+    args file('src/main/resources/assets/hammerclient/textures/moods.png').absolutePath
+}
+
+// The post effects of „Filtr kolorów”: one file per look and strength, written from core/ColorGrade.
+//   ./gradlew :common:gradeEffects
+tasks.register('gradeEffects', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'pl.hammershop.client.preview.GradeEffects'
+    args rootProject.file('versions/src/main/resources/assets/hammerclient/post_effect').absolutePath
+}

@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.hammershop.client.Hammer;
 
-/** Notes every hit of the player (combo counter, reach display, kill counter). */
+/** Notes every hit of the player (combo counter, reach display, kill counter, hit and kill effects). */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class GameModeMixin {
     @Inject(method = "attack", at = @At("HEAD"))
@@ -20,5 +20,7 @@ public abstract class GameModeMixin {
         //#else
         Hammer.attacked(Math.sqrt(pl.hammershop.client.fabric.OldWorld.distanceToSqr(target.getBoundingBox(), pl.hammershop.client.fabric.OldWorld.eyes(player))), target.getId());
         //#endif
+        // „Efekty trafienia” / „Efekty zabójstwa”: where the hit lands, on the player's own screen
+        pl.hammershop.client.fabric.FabricPlatform.fxHit(player, target);
     }
 }
