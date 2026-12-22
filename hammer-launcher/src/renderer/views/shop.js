@@ -194,7 +194,8 @@
    */
   function emotePic(id, size = 76) {
     const el = h('div.shop-emote', icon(EMOTES[id]?.[1] ?? 'smile'), DUO_EMOTES.has(id) ? duoMark() : null);
-    HS.emoteFigure?.into(el, id, { skin: figureSkin, width: size > 100 ? 150 : 112, height: size > 100 ? 146 : 112 });
+    // on a tile the head stays under the badges in the corner
+    HS.emoteFigure?.into(el, id, { skin: figureSkin, width: size > 100 ? 150 : 112, height: size > 100 ? 146 : 112, ...(size > 100 ? {} : { tall: 0.76, over: 0.21 }) });
     return el;
   }
 

@@ -510,10 +510,10 @@ void main() {
    * How the scene lies on a picture of w × h pixels: { s (pixels per model pixel), cx, top } – as big as fits with a
    * little air around, never bigger than `tall` of the height for a standing figure, the floor near the bottom.
    */
-  function fitOf(scene, w, h, { from, to, tall = 0.74, air = 0.06 }) {
+  function fitOf(scene, w, h, { from, to, tall = 0.74, air = 0.06, over = air }) {
     const b = boundsOf(scene, from, to);
     const padX = w * air;
-    const padTop = h * air;
+    const padTop = h * over;
     const padBottom = h * 0.05;
     const s = Math.min((w - 2 * padX) / (b.x1 - b.x0), (h - padTop - padBottom) / (b.y1 - b.y0), (h * tall) / 33);
     return { s, cx: (b.x0 + b.x1) / 2, top: b.y1 - (h - padBottom) / s };
@@ -772,9 +772,11 @@ void main() {
   /**
    * A still, telling frame of an emote on a skin, as a canvas of width × height CSS pixels (drawn once per emote,
    * skin and size, then copied) – for tiles. null when it cannot be drawn. at: another moment (seconds) instead of
-   * the telling one; whole: framed like the moving picture (room for the whole emote) instead of close on this frame.
+   * the telling one; whole: framed like the moving picture (room for the whole emote) instead of close on this frame;
+   * tall: how much of the height a standing figure takes at most; over: the share of the height kept free at the top
+   * (for a badge in a tile's corner) – raised hands and jumps stay under it too.
    */
-  async function still(id, { skin = null, width = 96, height = 96, at = null, whole = false } = {}) {
+  async function still(id, { skin = null, width = 96, height = 96, at = null, whole = false, tall = 0.86, over = 0.03 } = {}) {
     try {
       await loadData();
     } catch {
@@ -784,7 +786,7 @@ void main() {
     if (!clip) return null;
     const w = Math.round(width * dpr());
     const hh = Math.round(height * dpr());
-    const key = `${id}|${w}x${hh}|${at ?? ''}|${whole ? 'w' : ''}|${skin?.slim ? 's' : 'c'}|${skin?.src ?? ''}`;
+    const key = `${id}|${w}x${hh}|${at ?? ''}|${whole ? 'w' : `${tall}/${over}`}|${skin?.slim ? 's' : 'c'}|${skin?.src ?? ''}`;
     let kept = stills.get(key);
     if (!kept) {
       kept = (async () => {
@@ -793,7 +795,7 @@ void main() {
         const scene = sceneOf(clip, people);
         const last = clip.figures[0].n - 1;
         const frame = Math.max(0, Math.min(last, (at ?? clip.still) * clip.fps));
-        const fit = whole ? fitOf(scene, w, hh, { from: 0, to: last, ...FRAME[scene.key] }) : fitOf(scene, w, hh, { from: Math.floor(frame), to: Math.ceil(frame), tall: 0.86, air: 0.03 });
+        const fit = whole ? fitOf(scene, w, hh, { from: 0, to: last, ...FRAME[scene.key] }) : fitOf(scene, w, hh, { from: Math.floor(frame), to: Math.ceil(frame), tall, air: 0.03, over });
         if (!render(scene, w, hh, frame, fit)) return null;
         const pic = document.createElement('canvas');
         pic.width = w;
@@ -817,9 +819,9 @@ void main() {
    * the host gets the class has-fig (the icon then becomes a small mark – styles.css). Nothing changes otherwise.
    * skin: the skin, or a function / promise that gives it.
    */
-  function into(host, id, { skin = null, width = 96, height = 96 } = {}) {
+  function into(host, id, { skin = null, width = 96, height = 96, tall = 0.86, over = 0.03 } = {}) {
     Promise.resolve(typeof skin === 'function' ? skin() : skin)
-      .then((s) => still(id, { skin: s, width, height }))
+      .then((s) => still(id, { skin: s, width, height, tall, over }))
       .then((canvas) => {
         if (!canvas) return;
         host.querySelector(':scope > canvas.emote-still')?.remove();

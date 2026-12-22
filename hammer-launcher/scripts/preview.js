@@ -2317,6 +2317,25 @@ async function main() {
   await page.locator('.hemote[data-emote="hug"]').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await shot('48b7-skorka-emotki-w-duecie');
+  // Every emote shows its figure – the player's own skin in the emote's telling moment (js/emotefigure.js) – and a
+  // click plays it: a free one in a window of its own, the free duo emote together with Hammer Bot.
+  await page.waitForFunction(() => document.querySelectorAll('.hemote .hemote-ico.has-fig canvas.emote-still').length === 27, null, { timeout: 10000 }).catch(() => errors.push('Skórka → Emotki: nie każda emotka ma figurkę'));
+  await top();
+  await page.locator('.hemote[data-emote="shrug"]').click();
+  await page.waitForSelector('.modal .emote-view .shop-stage.live .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Skórka → Emotki: emotka nie gra w oknie'));
+  await page.waitForTimeout(900);
+  await count('.modal .emote-view .emote-name', 1);
+  await count('.modal .emote-view .shop-buy-own', 1);
+  await shot('48b8-skorka-emotka-gra');
+  await closeModal();
+  await page.locator('.hemote[data-emote="highfive"]').click();
+  await page.waitForSelector('.modal .emote-view .emote-stage.duo .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Skórka → Emotki: emotka w duecie nie gra w oknie'));
+  await page.waitForTimeout(1500);
+  await count('.modal .emote-view .emote-name', 2);
+  await shot('48b9-skorka-emotka-w-duecie-z-botem');
+  await small('48b10-skorka-emotka-w-duecie-male-okno');
+  await closeModal();
+  await count('.modal', 0);
 
   /* ── Sklep (without Hammer+): the wallet, the day's deal, the shelves, buying, the packs ── */
   await nav('Sklep');
@@ -2342,6 +2361,27 @@ async function main() {
     }
   }
   await fits('Sklep → Emotki');
+  // Emotki in the Sklep: every tile shows the emote on the player's own skin; its window plays it in a loop – a duo
+  // emote together with Hammer Bot, with „Ty” and „Hammer Bot” under the two.
+  await page.waitForFunction(() => document.querySelectorAll('.shop-item .shop-emote.has-fig canvas.emote-still').length === 23, null, { timeout: 10000 }).catch(() => errors.push('Sklep → Emotki: nie każda emotka ma figurkę'));
+  await shot('48h2-sklep-emotki-figurki');
+  await page.locator('.shop-item[data-key="emote/jacks"]').click();
+  await page.waitForSelector('.modal .shop-stage.live .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Sklep: emotka nie gra w oknie'));
+  await page.waitForTimeout(1300);
+  await count('.modal .shop-stage.live .emote-name', 1);
+  await count('.modal .shop-stage .shop-emote', 0);
+  await shot('48h3-sklep-okno-emotki');
+  await small('48h4-sklep-okno-emotki-male-okno');
+  await closeModal();
+  await page.locator('.shop-item[data-key="emote/duodance"]').click();
+  await page.waitForSelector('.modal .shop-stage.live .emote-stage.duo .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Sklep: emotka w duecie nie gra w oknie'));
+  await page.waitForTimeout(1700);
+  await count('.modal .shop-stage.live .emote-name', 2);
+  await count('.modal .shop-stage.live > .duo-mark', 1);
+  await shot('48h5-sklep-okno-emotki-w-duecie');
+  await small('48h6-sklep-okno-emotki-w-duecie-male-okno');
+  await closeModal();
+  await count('.modal', 0);
   // One thing: the window with the preview on the player's own skin and the price against the wallet – bought, it is put on at once.
   await page.locator('.shop-tab[data-tab="wings"]').click();
   await page.locator('.shop-item[data-key="wings/angel"]').click();
