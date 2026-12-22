@@ -1219,7 +1219,7 @@
   "hammerclient.module.dissolve.note": "Widzisz go tylko Ty. Działa na moby blisko Ciebie.",
   "hammerclient.module.neongrid.note": "Widzisz ją tylko Ty. Nie świeci przez ściany.",
   "hammerclient.module.colorfilter.note": "Menu i HUD zostają w swoich kolorach. Z shaderami Iris filtr może nie działać.",
-  "hammerclient.module.moods.note": "Klimat ustawia moduły Niebo, Mgła, Cząsteczki otoczenia, Pora dnia, Filtr kolorów i Siatka. Nieba i cząsteczki Hammer+ zostają w Hammer+ – bez niego dostajesz najbliższe darmowe.",
+  "hammerclient.module.moods.note": "„Wyłącz klimat” oddaje Twoje ustawienia co do joty. Bez Hammer+ klimat bierze najbliższe darmowe niebo.",
   "hammerclient.setting.kill_style": "Efekt",
   "hammerclient.setting.kill_amount": "Ilość",
   "hammerclient.setting.kill_own_color": "Własny kolor",

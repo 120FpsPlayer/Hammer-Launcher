@@ -1219,7 +1219,7 @@
   "hammerclient.module.dissolve.note": "Only you see it. It works on mobs near you.",
   "hammerclient.module.neongrid.note": "Only you see it. It never shines through walls.",
   "hammerclient.module.colorfilter.note": "Menus and the HUD keep their colours. With Iris shaders the filter may not work.",
-  "hammerclient.module.moods.note": "A mood sets the Sky, Fog, Ambient particles, Time of day, Colour filter and Grid modules. Hammer+ skies and particles stay Hammer+ – without it you get the nearest free ones.",
+  "hammerclient.module.moods.note": "\"Turn the mood off\" gives your settings back exactly. Without Hammer+ a mood takes the nearest free sky.",
   "hammerclient.setting.kill_style": "Effect",
   "hammerclient.setting.kill_amount": "Amount",
   "hammerclient.setting.kill_own_color": "Own colour",
