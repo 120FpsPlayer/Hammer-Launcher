@@ -696,7 +696,7 @@
 
   /** Ustawienia from elsewhere: a category (`show`), or one setting lit up (`reveal`) – the page opens when it is not. */
   const ask = (title, cat) => {
-    if (!CATS.some((c) => c.id === cat)) return HS.go('settings');
+    if (cat !== 'all' && !CATS.some((c) => c.id === cat)) return HS.go('settings');
     if (live && HS.nav.current() === 'settings') return title ? live.reveal(title, cat) : live.show(cat);
     wanted = { title, cat };
     HS.go('settings');

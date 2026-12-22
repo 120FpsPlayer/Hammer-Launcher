@@ -479,6 +479,11 @@ ui('Ustawienia: ten categories on the left, one card at a time, remembered; the 
     assert.deepEqual(await shown(), cats);
     assert.equal(await page.locator('.set-cat.on').textContent(), 'Wszystkie naraz');
     assert.equal(await page.evaluate(() => document.getElementById('view').scrollWidth - document.getElementById('view').clientWidth), 0);
+    // (other pages can ask for it too – and for a category again)
+    await page.evaluate(() => HS.settingsUi.show('java'));
+    assert.deepEqual(await shown(), ['Java i pamięć']);
+    await page.evaluate(() => HS.settingsUi.show('all'));
+    assert.deepEqual(await shown(), cats);
     // every setting has a line that says what it does
     for (const name of cats.slice(1, 6)) {
       await page.locator('.set-cat', { hasText: name }).click();

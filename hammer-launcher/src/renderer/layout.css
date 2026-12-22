@@ -111,14 +111,14 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 
 /* ── Szukaj: the palette ── */
 .pal-overlay{place-items:start center;padding-top:min(13vh,110px)}
-.palette{width:min(680px,calc(100vw - 40px));max-height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;overflow:hidden;border-radius:18px;border:1px solid rgba(var(--glow),.34);
+.palette{width:min(720px,calc(100vw - 40px));max-height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;overflow:hidden;border-radius:18px;border:1px solid rgba(var(--glow),.34);
   background:radial-gradient(90% 160px at 50% 0%,rgba(var(--glow),.16),transparent 72%),var(--panel);box-shadow:0 30px 90px rgba(0,0,0,.68),0 0 70px rgba(var(--glow),.12),inset 0 1px rgba(255,236,214,.1);animation:pop .16s ease}
 .pal-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);flex:none}
 .pal-head>svg.i{width:17px;height:17px;flex:none;color:var(--accent);filter:drop-shadow(0 0 8px rgba(var(--glow),.8))}
 .pal-input{flex:1;min-width:0;height:30px;border:0;outline:0;background:none;font-size:16px;font-weight:600;color:var(--text)}
 .pal-input::placeholder{color:var(--dim);font-weight:500}
 .pal-esc{flex:none;height:22px;min-width:0;font-size:10.5px;color:var(--dim)}
-.pal-filters{display:flex;gap:6px;padding:10px 14px;overflow-x:auto;flex:none;border-bottom:1px solid var(--line);scrollbar-width:none}
+.pal-filters{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;flex:none;border-bottom:1px solid var(--line);scrollbar-width:none}
 .pal-filters::-webkit-scrollbar{display:none}
 .pal-filter{flex:none;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:700;color:var(--muted);border:1px solid var(--line);background:rgba(255,255,255,.03);transition:color .15s,border-color .15s,background .15s}
 .pal-filter svg.i{width:11px;height:11px}
@@ -191,7 +191,7 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 .settings.searching :is(.set-row,.clean-row,.link-box,.sub-head).hit{position:relative;border-radius:10px;background:linear-gradient(90deg,rgba(var(--glow),.13),rgba(var(--glow),.03));box-shadow:inset 0 0 0 1px rgba(var(--glow),.3)}
 .settings.searching .set-row.hit{margin:0 -10px;padding-left:10px;padding-right:10px;border-top-color:transparent}
 .settings.searching .set-row.hit+.set-row{border-top-color:transparent}
-@media (max-width:1120px){.set-layout{grid-template-columns:196px minmax(0,1fr);gap:14px}.set-search{width:200px}}
+@media (max-width:1120px){.set-layout{grid-template-columns:218px minmax(0,1fr);gap:14px}.set-search{width:200px}.set-cat{gap:8px;padding:0 8px;font-size:12.5px}}
 @media (max-height:700px){.set-cat{height:32px}}
 
 /* ── the instance's own page ── */

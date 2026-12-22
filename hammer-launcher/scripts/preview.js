@@ -1774,7 +1774,6 @@ async function main() {
 
   await nav('Ustawienia');
   await page.waitForTimeout(300);
-  await viewTop('h2', 'Miejsce na dysku');
   await page.locator('button', { hasText: 'Zwolnij' }).click();
   await confirm();
   await page.waitForTimeout(300);
