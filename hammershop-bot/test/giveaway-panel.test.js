@@ -353,7 +353,7 @@ test('Hammer AI giveaway_discord: the list is read, start / end / reroll become 
   assert.equal(stored(guild).length, 0, 'a card only');
   const card = c.actions[0];
   assert.deepEqual([card.kind, card.type, card.op, card.maxHammers, card.canHammers], ['panel', 'giveaway', 'start', 100_000, true]);
-  assert.deepEqual(card.fields, { prize: '', hammers: 500, plusDays: null, duration: '2d', winners: 3, channel: ch(guild, 'giveaways').id, channelName: ch(guild, 'giveaways').name, description: 'Dla widzów.', requiredRole: '', requiredRoleName: '', minInvites: 0, ping: true, asCode: true });
+  assert.deepEqual(card.fields, { prize: '', hammers: 500, plusDays: null, duration: '2d', winners: 3, channel: ch(guild, 'giveaways').id, channelName: ch(guild, 'giveaways').name, description: 'Dla widzów.', requiredRole: '', requiredRoleName: '', minInvites: 0, ping: true, asCode: true, premiumOnly: true });
   assert.ok(card.channels.some((x) => x.id === ch(guild, 'chat').id) && card.roles.some((x) => x.id === role(guild, 'member')));
 
   const plus = ctx();

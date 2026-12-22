@@ -132,9 +132,10 @@ const MAP = {
       reward_2: C('nagroda-bota-2', 'Druga nagroda od bota (opcjonalnie)'),
       reward_3: C('nagroda-bota-3', 'Trzecia nagroda od bota (opcjonalnie)'),
       as_code: C('jako-kod', 'Nagroda jako kod-prezent do wpisania w launcherze, bez nicku (domyślnie: tak)'),
+      premium_only: C('tylko-premium', 'Tylko gracze z Minecraft premium – konto Minecraft połączone z Discordem (domyślnie: tak)'),
     }),
     end: C('zakoncz', 'Zakończ giveaway teraz', { giveaway: C('giveaway', 'Który giveaway') }),
-    reroll: C('losuj-ponownie', 'Wylosuj nowych zwycięzców zakończonego giveawayu', { giveaway: C('giveaway', 'Który giveaway'), winners: C('zwyciezcy', 'Ilu nowych zwycięzców (domyślnie 1)') }),
+    reroll: C('losuj-ponownie', 'Wylosuj nowych zwycięzców zakończonego giveawayu', { giveaway: C('giveaway', 'Który giveaway'), winners: C('zwyciezcy', 'Ilu nowych zwycięzców (domyślnie 1)'), premium: C('za-bez-premium', 'Wymień tylko zwycięzców bez Minecraft premium – po jednym nowym za każdego') }),
     list: C('lista', 'Aktywne i ostatnie giveawaye'),
   }),
   hammerplus: C('hammerplus', 'Hammer+ w Hammer Launcherze – kody przypisane do konta Minecraft (admini i sprzedawcy)', {

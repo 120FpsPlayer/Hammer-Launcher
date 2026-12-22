@@ -157,12 +157,15 @@
  *                                places [[part]] } (part: { type: 'hammers', amount } | { type: 'plus', days } | { type:
  *                                'thing', key }) } – 👑 CEO / 🔱 Co-CEO only (młotki too) → the list again + started
  *                                { id, prize, url }
- *                                (endsAt (ms) – the panel's calendar – instead of duration)
+ *                                (endsAt (ms) – the panel's calendar – instead of duration; premiumOnly: true – only
+ *                                members whose Discord account is linked to a Minecraft account may join)
  *   PUT    giveaways/<id>        „Edytuj” on a running one: { endsAt?, prize?, description?, winners?, requiredRole? ('' =
- *                                everyone), minInvites?, rewards?, asCode? } – only what is sent changes, the card is
+ *                                everyone), minInvites?, rewards?, asCode?, premiumOnly? } – only what is sent changes, the card is
  *                                drawn again (giveaways.edit) → the list again + edited { id, prize, changes [key] }
  *   POST   giveaways/<id>/end    the giveaway ends now, winners drawn → the list again + winners
- *   POST   giveaways/<id>/reroll { winners? (1–20) } new winner(s) for an ended one (CEO / Co-CEO, młotki too) → the same
+ *   POST   giveaways/<id>/reroll { winners? (1–20) } new winner(s) for an ended one (CEO / Co-CEO, młotki too) → the same;
+ *                                { premium: true } – only the winners without a linked Minecraft account are replaced,
+ *                                one new for each, and the giveaway becomes premium-only → + replaced [id]
  *   GET    contests              → „Konkursy” (Hammer Launcher's site – src/web/contests.js): { contests, places, maxDays, limits }
  *   POST   contests              { title, description, start (ms | null = now), end (ms), prizes [days 1st, 2nd, 3rd], announce? }
  *   PUT    contests/<id>         { title?, description?, start?, end?, prizes? } – not once the winners are confirmed
@@ -434,6 +437,9 @@ function giveawayFields(input) {
     // „Nagroda jako kod” (a gift code per winner, no Minecraft nick): the form's box and the Hammer AI card are ticked
     // by default and always send it; a client that does not send it (an admin page from before) keeps the nick flow
     asCode: input.asCode === true,
+    // „Tylko Minecraft premium”: only members whose Discord account is linked to a Minecraft account may join – the
+    // form's box and the Hammer AI card are ticked by default and always send it
+    premiumOnly: input.premiumOnly === true,
   };
 }
 /**
@@ -455,15 +461,16 @@ function giveawayEditFields(input) {
   if (sent('minInvites')) out.minInvites = input.minInvites === null || input.minInvites === '' ? 0 : Number(input.minInvites);
   if (sent('rewards')) out.rewards = giveawayRewards(input.rewards);
   if (sent('asCode')) out.asCode = input.asCode === true;
+  if (sent('premiumOnly')) out.premiumOnly = input.premiumOnly === true;
   return out;
 }
 /** One change of an edited giveaway in words, for the log: „koniec: 21.12, 18:00 → 26.12, 18:00”. */
 function giveawayChangeWords({ what, from, to }) {
-  const say = { endsAt: 'koniec', prize: 'nazwa', description: 'opis', winnersCount: 'zwycięzców', requiredRoleId: 'kto może dołączyć', minInvites: 'min. zaproszeń', rewards: 'nagrody', asCode: 'nagroda jako kod' }[what] ?? what;
+  const say = { endsAt: 'koniec', prize: 'nazwa', description: 'opis', winnersCount: 'zwycięzców', requiredRoleId: 'kto może dołączyć', minInvites: 'min. zaproszeń', rewards: 'nagrody', asCode: 'nagroda jako kod', premiumOnly: 'tylko Minecraft premium' }[what] ?? what;
   const value = (v) => {
     if (what === 'endsAt') return plDay(v);
     if (what === 'requiredRoleId') return v ? `<@&${v}>` : 'każdy';
-    if (what === 'asCode') return v ? 'tak' : 'nie';
+    if (what === 'asCode' || what === 'premiumOnly') return v ? 'tak' : 'nie';
     if (what === 'minInvites') return v ? String(v) : 'bez wymogu';
     if (what === 'description') return v ? `„${String(v).replace(/\s+/g, ' ').slice(0, 60)}${String(v).length > 60 ? '…' : ''}”` : 'bez opisu';
     if (v === null || v === undefined || v === '') return what === 'rewards' ? 'brak' : '–';
@@ -1086,6 +1093,12 @@ async function api(req, res, url, h) {
       const { gw, winners } = await h.giveaways.end(id);
       await log(`🎉 Giveaway **${gw.prize}** zakończony z panelu – ${names(winners) ? `zwycięzcy: ${names(winners)}` : 'bez ważnych zgłoszeń, nikt nie wygrał'}`);
       return again({ winners });
+    }
+    if (action === 'reroll' && input.premium === true) {
+      // „Losuj za osoby bez premium”: winners without a linked Minecraft account lose the win, new ones are drawn for them
+      const { gw, winners, replaced } = await h.giveaways.reroll(id, { premium: true });
+      await log(`🎮 Giveaway **${gw.prize}**: ponowne losowanie za osoby bez Minecraft premium (${names(replaced)}) – ${names(winners) ? `nowi zwycięzcy: ${names(winners)}` : 'nikogo z połączonym kontem nie udało się wylosować'}`);
+      return again({ winners, replaced });
     }
     if (action === 'reroll') {
       const count = input.winners === undefined || input.winners === null || input.winners === '' ? 1 : Number(input.winners);

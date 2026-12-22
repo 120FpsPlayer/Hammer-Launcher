@@ -429,6 +429,7 @@ function giveaways(x) {
         '> 🎁 Wygrałeś? Kliknij **Odbierz nagrodę** pod wynikami (albo otwórz ticket **Odbierz nagrodę**) i podaj swój nick Minecraft – bot sam przekaże nagrodę na to konto. Masz na to **48 godzin**\n' +
         '> 🔑 Kod z nagrody wpisujesz w launcherze w **„Mam kod”**\n' +
         '> 💎 Masz już **Hammer+ na zawsze**? Do giveawayu tylko o Hammer+ nie dołączysz, a w giveawayu z innymi nagrodami (np. młotkami) wygrywasz resztę nagrody, bez Hammer+\n' +
+        '> 🎮 Giveaway z dopiskiem **„Tylko dla graczy z Minecraft premium”**: dołączysz, gdy Twoje konto Minecraft jest połączone z Discordem – w Hammer Launcherze: **Ustawienia → Konta Microsoft → „Zobacz swój profil”**. Bot podpowie to, gdy klikniesz **Dołącz**. Giveawaye bez tego dopisku są dla wszystkich\n' +
         `> 🛡️ Giveawaye prowadzą tylko ${x.role('founder', '👑 CEO')} i ${x.role('coowner', '🔱 Co-CEO')} – nikt nie rozdaje naszych nagród na priv\n` +
         `-# Chcesz ping przy każdym giveawayu? Odbierz rolę ${x.role('pingGiveaways', 'Ping giveaway')} na ${x.ch('roles')}.`,
     ),

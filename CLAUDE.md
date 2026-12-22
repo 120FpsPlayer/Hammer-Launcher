@@ -710,8 +710,15 @@ AI panel („Jarvis”) begins with nothing else.
   - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects, the wardrobe, the HUD editor, „Wydajność” and the filters.
+  - **The bot can be deployed before 2.0.6 is published**: what came with 2.0.6 (the whole wardrobe and the new pets,
+    hats, wings, halos, trails – `shop.js` `NEW_IN_206`, 77 things) waits while the PUBLISHED launcher
+    (`store.currentRelease`) is older: not in an older launcher's catalogue (`catalogue(…, { launcher })` – the
+    version from the User-Agent; a 2.0.6 build sees them at once), not in „Okazja dnia”, not in the Discord news
+    (`shelfPrice`, `offersboard.snapshot`); once 2.0.6 is the published one everybody gets them and #oferty-dnia
+    announces them. The panel's price list and the pickers show everything. `test/shop-waiting.test.js`. Use the same
+    gate for things a later launcher brings.
   - Checked after the merge: launcher tests, the client's `:common:test`, the bot's tests and both checks, the
-    launcher preview in Polish and English, the build of all 23 jars (see the commit). **Not run on Windows.**
+    launcher preview in Polish and English, the build of all 22 jars (see the commit). **Not run on Windows.**
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's
@@ -743,6 +750,26 @@ AI panel („Jarvis”) begins with nothing else.
   each ping lands (`selfroles.pingLine` – `channel` / `where` in `SELF_ROLES`); #informacje names the pings and points
   every role to #role, the opening card on #ogłoszenia names 📢 Ogłoszenia, the FAQ has „Role i pingi na Discordzie”.
   cardsync redraws them a minute after „Wdróż”.
+- **Giveawaye „Tylko Minecraft premium”** (bot only, live after „Wdróż”; the owner, 22 December: „ci bez premki wzięli
+  udział i wygrali i mi piszą, co mają zrobić … musisz zrobić jakąś weryfikację, żeby połączyć konto Discord i
+  Microsoft/Minecraft … jeżeli się nie ma, to nie można brać udziału w giveawayach … chyba że jest giveaway na coś
+  innego poza launcherem, to wtedy każdy może … opcję przy robieniu giveaway, czy tylko premium, czy mogą i non
+  premium”): „premium” = the Discord account has a Minecraft account linked on the website profile
+  (`profiles.accountsOf` – the link only the launcher can make, with the account's Microsoft sign-in: Ustawienia →
+  Konta Microsoft → „Zobacz swój profil”). A giveaway with `premiumOnly` (`giveaways.js`: `hasPremium`, `entryBlock`,
+  the card line „🎮 Tylko dla graczy z Minecraft premium”) refuses „Dołącz” without a link – the answer lists the four
+  steps with buttons „Pobierz launcher” / „Mój profil” – skips unlinked entries at the draw, and its prize cannot be
+  claimed without a link (`prizes.precheck` → `no-premium`; nothing written, the winner links and clicks again). **On
+  by default** in /admin → Konkursy (the box „🎮 Tylko Minecraft premium”, unticked for a prize from outside the
+  launcher), `/giveaway start tylko-premium` and Hammer AI `giveaway_discord` → `tylko_premium`; `giveaways.start`
+  itself defaults to off, and giveaways made before have no rule – „✏️ Edytuj” switches a running one. **An ended
+  giveaway with winners without premium**: the list marks them („🎮 bez Minecraft premium”) and „🎮 Losuj za osoby bez
+  premium (N)” (`giveaways.rerollPremium`, `POST giveaways/<id>/reroll { premium: true }`, `/giveaway losuj-ponownie
+  za-bez-premium`, Hammer AI `losuj_ponownie` + `tylko_premium`) takes the win from every unclaimed winner without a
+  link, draws one linked member for each, makes the giveaway premium-only and says so on the channel; linked winners
+  and claimed prizes stay. While the website's data is away a premium-only draw waits (`premiumReady`). The
+  #giveawaye card and regulamin §7 say the rule. `test/giveaway-premium.test.js` (fake Discord, the admin API, the
+  form in a browser at 1366 / 390). Ran only against the fake Discord.
 - **🎬 Media** (bot only, live after „Wdróż”; the owner, 20 December: „media dostaje hammer+ i 1000 młotków
   miesięcznie, role media i kanał, gdzie może wysyłać swoje video, ale za to musi najmniej 2-3 video wysłać na
   tiktoka/instagrama … z hashtagiem #hammerclient i tagiem @hammerlauncherclient”): the role **🎬 Media** (key `media`,

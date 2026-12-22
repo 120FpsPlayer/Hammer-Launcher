@@ -827,7 +827,7 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
   if (!session) return fail(res, 401, 'Sesja launchera wygasła – zaloguj się ponownie.');
   const who = { mc: session.mc, name: session.name };
   const state = () => {
-    const base = shop.stateFor(who, { plus: plusOf(who.mc), currency: pay.currency?.() ?? 'pln', payments: Boolean(pay.ready?.()) });
+    const base = shop.stateFor(who, { plus: plusOf(who.mc), currency: pay.currency?.() ?? 'pln', payments: Boolean(pay.ready?.()), launcher: launcherVersion(req.headers['user-agent']) });
     let more = {};
     try {
       more = pay.extra?.(who) ?? {};

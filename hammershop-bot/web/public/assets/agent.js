@@ -738,6 +738,13 @@
           run: () => adminApi('POST', 'giveaways/' + encodeURIComponent(f.id) + '/end', {}).then((r) => ({ note: 'Giveaway „' + f.prize + '” zakończony – ' + (r.winners.length ? 'zwycięzców: ' + r.winners.length : 'bez ważnych zgłoszeń') })),
         };
       }
+      if (a.op === 'reroll' && f.premium) {
+        return {
+          body: [el('p', { class: 'small', text: 'Giveaway „' + f.prize + '”: bot zabierze wygraną zwycięzcom, którzy nie mają konta Minecraft połączonego z Discordem (bez premium nie da się odebrać nagrody)' + (f.noPremium ? ' – takich osób jest ' + f.noPremium : '') + ', i wylosuje za każdą z nich nową osobę z połączonym kontem. Kto ma połączone konto albo już odebrał nagrodę, zostaje. Od teraz ten giveaway jest „tylko Minecraft premium”.' })],
+          summary: () => 'Wylosować za osoby bez Minecraft premium w „' + f.prize + '”?',
+          run: () => adminApi('POST', 'giveaways/' + encodeURIComponent(f.id) + '/reroll', { premium: true }).then((r) => ({ note: 'Giveaway „' + f.prize + '”: wymienionych ' + (r.replaced || []).length + ', nowych zwycięzców ' + r.winners.length })),
+        };
+      }
       if (a.op === 'reroll') {
         const count = input('number', f.winners, { min: '1', max: '20', step: '1' });
         return {
@@ -790,6 +797,9 @@
       const ping = checkbox('Pingnij rolę „Ping giveaway”', f.ping);
       // „Nagroda jako kod”: each winner gets a one-use gift code – no Minecraft nick (src/web/giftcodes.js)
       const asCode = checkbox('🎁 Nagroda jako kod-prezent (zwycięzca wpisze go w launcherze: Skórka → „Mam kod”)', f.asCode !== false);
+      // „Tylko Minecraft premium”: only members whose Discord account is linked to a Minecraft account may join
+      const premium = checkbox('🎮 Tylko Minecraft premium (konto Minecraft połączone z Discordem) – odznacz, gdy nagroda nie jest z launchera', f.premiumOnly !== false && a.canPremium !== false);
+      if (a.canPremium === false) premium.box.disabled = true;
       const total = el('p', { class: 'small muted' });
       /** Młotki all the winners can get at most: each place's set, then everyone else's. */
       const coinsOf = () => {
@@ -816,7 +826,7 @@
       const strip = (set) => set.map((p) => ({ type: p.type, ...(p.amount !== undefined && { amount: p.amount }), ...(p.days !== undefined && { days: p.days }), ...(p.key !== undefined && { key: p.key }) }));
       const body = () => ({
         prize: prize.value.trim(), hammers: sets || hammers.value === '' ? null : Number(hammers.value), plusDays: sets || plus.value === '' ? null : Number(plus.value), duration: duration.value.trim(), winners: Number(winners.value) || 1,
-        channel: channel.value, requiredRole: role.value, minInvites: invites.value === '' ? null : Number(invites.value), description: text.value, ping: ping.box.checked, asCode: asCode.box.checked,
+        channel: channel.value, requiredRole: role.value, minInvites: invites.value === '' ? null : Number(invites.value), description: text.value, ping: ping.box.checked, asCode: asCode.box.checked, premiumOnly: premium.box.checked,
         ...(sets && { rewards: { all: strip(sets.all), ...(sets.places.length && { places: sets.places.map(strip) }) } }),
       });
       return {
@@ -829,6 +839,7 @@
           field('Opis na karcie giveawayu', text),
           ping.row,
           asCode.row,
+          premium.row,
           total,
         ],
         summary: () => {

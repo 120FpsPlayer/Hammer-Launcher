@@ -215,7 +215,8 @@ function snapshot(now = Date.now()) {
     offers: Object.fromEntries(offersLib().onSale().map((o) => [o.id, o.price])),
     packs: Object.fromEntries(shop.packs().map((p) => [String(p.hammers), p.price])),
     plans: Object.fromEntries(webStore().plusPlans().map((p) => [p.id, p.price])),
-    things: Object.fromEntries(shop.BUILT_IN.map((x) => [x.key, shop.basePrice(x)]).filter(([, price]) => price > 0)),
+    // (shelfPrice: what waits for a launcher that is not published yet is not on the shelf – it is news once it is)
+    things: Object.fromEntries(shop.BUILT_IN.map((x) => [x.key, shop.shelfPrice(x)]).filter(([, price]) => price > 0)),
     plusPercent: shop.plusPercent(),
     daily: shop.settingsJson(now).daily,
   };

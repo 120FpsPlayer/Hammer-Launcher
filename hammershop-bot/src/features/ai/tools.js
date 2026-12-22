@@ -242,6 +242,12 @@ async function claimPrize(ctx, input) {
       return fail(`Nagroda z giveawayu „${r.gw.prize}” została już ${claimedText(r.claim)} – drugi raz nie można jej wydać.`);
     case 'busy':
       return fail('Ta nagroda jest właśnie wydawana – poczekaj chwilę.');
+    case 'no-premium':
+      return fail(
+        r.away
+          ? `Giveaway „${r.gw.prize}” jest tylko dla graczy z Minecraft premium, a strona, która sprawdza połączone konta, ma teraz przerwę. Poproś autora, żeby spróbował za chwilę; nagrody nie wydawaj.`
+          : `Giveaway „${r.gw.prize}” jest tylko dla graczy z Minecraft premium, a konto Discord autora nie ma połączonego konta Minecraft – nagrody nie można wydać. Wyjaśnij krótko i życzliwie, jak je połączyć: Hammer Launcher → zalogować się kontem Microsoft z Minecraftem → Ustawienia → Konta Microsoft → „Zobacz swój profil” → na stronie zalogować się tym kontem Discord i potwierdzić. Po połączeniu autor może odebrać nagrodę (w czasie na odbiór). Kto nie ma Minecrafta premium, nie odbierze jej – nie obiecuj wyjątków i nie wydawaj nagrody inną drogą.`,
+      );
     case 'forever':
       return fail(`Autor ma już Hammer+ na zawsze, a nagrodą za jego miejsce w giveawayu „${r.gw.prize}” był tylko Hammer+ – nic by mu nie dał, więc bot go nie wydaje. Wyjaśnij to krótko i życzliwie; wezwij zespół tylko wtedy, gdy autor uważa to za pomyłkę.`);
     case 'need-nick':

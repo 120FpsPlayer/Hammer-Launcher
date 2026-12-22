@@ -218,6 +218,18 @@ async function answer(interaction, r) {
     const open = type ? [btn(`ticket:open:${type.id}`, 'Odbierz nagrodę', ce(guild, 'gift'), ButtonStyle.Success)] : [];
     return say(COLORS.warning, `${TICKET[r.why] ?? TICKET.more}${type ? `\nOtwórz ticket **${type.emoji ?? '🎁'} ${type.label}** – tam dokończymy.` : ''}`, open);
   }
+  if (r.result === 'no-premium') {
+    // a premium-only giveaway: the steps to link the Minecraft account, then the same button again
+    const lib = require('./giveaways');
+    if (r.away) return say(COLORS.warning, '⏳ Ten giveaway jest tylko dla graczy z **Minecraft premium**, a strona, która to sprawdza, ma teraz przerwę. Spróbuj za chwilę – nagroda na Ciebie czeka.');
+    const site = lib.siteUrl();
+    const { linkBtn } = require('../lib/v2');
+    return say(
+      COLORS.warning,
+      `### 🎮 Ta nagroda jest tylko dla graczy z Minecraft premium\nTwoje konto Discord nie ma jeszcze połączonego konta Minecraft, więc bot nie może wydać nagrody z giveawayu **${r.gw.prize}**.\n\n${lib.PREMIUM_STEPS.replace('kliknij **Dołącz** jeszcze raz', `kliknij **${buttonName(r.gw)}** jeszcze raz`)}\n-# Masz na to czas do końca terminu odbioru. Bez Minecrafta premium tej nagrody nie da się odebrać.`,
+      site ? [linkBtn(`${site}/`, 'Pobierz launcher', '⬇️'), linkBtn(`${site}/profil`, 'Mój profil', '🔗')] : [],
+    );
+  }
   if (r.result === 'already') return say(COLORS.muted, alreadyText(guild, r.claim));
   const button = buttonName(r.gw);
   if (r.result === 'bad-nick') throw new UserError(`${r.error}\nKliknij **${button}** jeszcze raz i popraw nick – nic nie zostało ${r.gw?.rewards ? 'wydane' : 'wypłacone'}.`);

@@ -283,6 +283,8 @@ function recordClaim(gw, userId, claim) {
  * The checks of claim() without handing anything out – for the claim buttons of the no-AI mode.
  * → { result: 'ok', gw, needsNick } (needsNick: a Hammer+ or młotki the bot hands out itself, so the nick is asked first)
  *   | { result: 'not-found' | 'not-ended' | 'not-winner' | 'already' | 'busy', gw?, claim? }
+ *   | { result: 'no-premium', gw, away } (a premium-only giveaway and no Minecraft account linked; away: the website
+ *     that knows the links is off right now)
  */
 /** Is this winner's whole prize Hammer+ while they already have Hammer+ forever (src/features/giveaways.js foreverOf)? */
 function foreverOnly(gw, userId) {
@@ -301,6 +303,10 @@ function precheck({ guildId, userId, giveawayId, now = Date.now() }) {
   if (state === 'rerolled') return { result: 'rerolled', gw };
   if (claiming.has(`${gw.id}:${userId}`)) return { result: 'busy', gw };
   if (state === 'unclear') return { result: 'ok', gw, needsNick: false, unclear: true };
+  // „Tylko Minecraft premium”: the prize goes only to a winner whose Discord account has a Minecraft account linked
+  // (a giveaway switched to premium-only after its draw, or a link taken off since) – nothing is written, so the
+  // winner can link the account and click again within the claim time.
+  if (gw.premiumOnly && !giveaways.hasPremium(userId)) return { result: 'no-premium', gw, away: !giveaways.premiumReady() };
   // Hammer+ forever and a prize that is nothing but Hammer+: nothing to hand out (the draw avoids it – it happens when
   // the winner got Hammer+ forever after the draw).
   if (foreverOnly(gw, userId)) return { result: 'forever', gw };

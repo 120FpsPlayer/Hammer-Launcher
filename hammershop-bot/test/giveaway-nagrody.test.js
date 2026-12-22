@@ -505,9 +505,17 @@ test('/giveaway start nagroda-bota: three prizes from the suggestions – młotk
   assert.equal(Object.values(db.guild(guild.id).giveaways).filter((g) => ['B', 'E', 'F'].includes(g.prize)).length, 0);
 
   // a reroll of a giveaway whose prizes pay młotki – CEO and Co-CEO alike
-  gw.entries = [member().id];
+  // (/giveaway starts „tylko Minecraft premium” by default – the entrants have a Minecraft account linked)
+  assert.equal(gw.premiumOnly, true);
+  const profiles = require('../src/web/profiles');
+  const linked = (nick) => {
+    const who = member();
+    profiles.useCode({ id: who.id }, profiles.issueCode({ mc: mcOf(nick), name: nick }).code);
+    return who.id;
+  };
+  gw.entries = [linked('Losowany1')];
   await giveaways.end(guild, gw);
-  gw.entries.push(member().id, member().id);
+  gw.entries.push(linked('Losowany2'), linked('Losowany3'));
   assert.match(textOf(lastResponse(await command(developer, 'reroll', { giveaway: gw.id }))), /Giveawaye mogą prowadzić tylko 👑 CEO i 🔱 Co-CEO/);
   assert.match(textOf(lastResponse(await command(admin, 'reroll', { giveaway: gw.id }))), /Zwycięzca: <@\d+>/);
   assert.match(textOf(lastResponse(await command(owner(), 'reroll', { giveaway: gw.id }))), /Zwycięzca: <@\d+>/);

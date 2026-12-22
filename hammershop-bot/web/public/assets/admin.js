@@ -2910,7 +2910,9 @@
       else text = 'czeka na odbiór – do ' + when(w.deadline);
       var places = (g.rewards || []).filter(function (l) { return l.place; }).length;
       var who = (w.place && places ? medal(w.place <= places ? w.place : null) + ' ' : '') + (w.name || 'ID ' + w.id);
-      return el('div', { class: cls }, [el('b', { text: who }), el('span', { class: 'gw-state', text: text })]);
+      // a winner who has not claimed and has no Minecraft account linked: cannot take a prize of a premium-only giveaway
+      var noPremium = w.premium === false && !w.out && !c ? el('span', { class: 'gw-nopremium', text: '🎮 bez Minecraft premium', title: 'To konto Discord nie ma połączonego konta Minecraft.' }) : null;
+      return el('div', { class: cls }, [el('b', { text: who }), noPremium, el('span', { class: 'gw-state', text: text })]);
     }
     /** The form around the list: the channels and roles to pick, who may start one, the prize picker. */
     function draw(r) {
@@ -2922,6 +2924,13 @@
         fill($('gw-role'), [['', 'każdy']].concat(r.roles.map(function (x) { return [x.id, 'tylko rola: ' + x.name]; })), $('gw-role').value);
       }
       $('gw-offline').hidden = r.connected;
+      // „Tylko Minecraft premium” needs the website's linked accounts: greyed (and off for a new one) while they are away
+      var canPremium = r.premium !== false;
+      $('gw-premium-off').hidden = canPremium;
+      if ($('gw-premium').disabled === canPremium) {
+        $('gw-premium').disabled = !canPremium;
+        if (!editing) $('gw-premium').checked = canPremium;
+      }
       // only 👑 CEO and 🔱 Co-CEO run giveaways – other admins see the list and who claimed, nothing to click
       var leader = r.leader !== false;
       $('gw-form').hidden = !leader;
@@ -2939,7 +2948,7 @@
       var act = function (label, cls, run) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: run }); };
       var facts = [(g.ended ? 'zakończony ' : 'koniec ') + when(g.endsAt), g.channel ? '#' + g.channel : null, entriesText(g.entries), 'zwycięzców: ' + g.winnersCount,
         !g.rewards && g.hammers ? coins(g.hammers) + ' 🔨 dla każdego' : null, !g.rewards && g.plusDays !== null ? plusText(g.plusDays) : null,
-        g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null, g.asCode ? '🎁 jako kod-prezent' : null,
+        g.requiredRole ? 'rola: ' + g.requiredRole : null, g.minInvites ? 'min. zaproszeń: ' + g.minInvites : null, g.asCode ? '🎁 jako kod-prezent' : null, g.premiumOnly ? '🎮 tylko Minecraft premium' : 'dla wszystkich (także bez premium)',
         g.editedAt && !g.ended ? '✏️ zmieniony ' + when(g.editedAt) : null].filter(Boolean);
       var item = el('div', { class: 'item' }, [
         el('div', { class: 'row' }, [el('span', { class: 'title grow', text: g.prize }), el('span', { class: 'pill ' + (g.ended ? '' : 'ok'), text: g.ended ? 'zakończony' : 'trwa' })]),
@@ -2972,6 +2981,15 @@
           });
         }));
       }
+      if (g.ended && g.noPremium) {
+        // winners who cannot take the prize: no Minecraft account linked – one new winner for each of them
+        var lost = g.noPremium === 1 ? 'jedną osobę' : g.noPremium + ' ' + (few(g.noPremium) ? 'osoby' : 'osób');
+        buttons.appendChild(act('🎮 Losuj za osoby bez premium (' + g.noPremium + ')', 'primary', function () {
+          confirmBox('Losować za osoby bez Minecraft premium?', 'W giveawayu „' + g.prize + '” bot zabierze wygraną zwycięzcom bez konta Minecraft połączonego z Discordem (' + lost + ') i wylosuje za każdą z nich nową osobę z połączonym kontem. Kto ma połączone konto albo już odebrał nagrodę, zostaje. Od teraz ten giveaway jest „tylko Minecraft premium”. Bot ogłosi to na kanale giveawayu.', 'Losuj').then(function (yes) {
+            if (yes) api('POST', 'giveaways/' + g.id + '/reroll', { premium: true }).then(listed).then(function (x) { toast(x.winners.length ? 'Wymieniono: ' + (x.replaced || []).length + ', nowych zwycięzców: ' + x.winners.length + '.' : 'Zabrano wygraną osobom bez premium, ale nikogo z połączonym kontem nie udało się wylosować.', !x.winners.length); }).catch(oops);
+          });
+        }));
+      }
       if (data && data.leader === false) buttons.textContent = ''; // ending and rerolling: 👑 CEO and 🔱 Co-CEO only
       if (g.url) buttons.appendChild(el('a', { class: 'small right', href: g.url, target: '_blank', rel: 'noopener', text: 'Karta na Discordzie' }));
       item.appendChild(buttons);
@@ -2982,6 +3000,7 @@
     function resetForm(all) {
       ['gw-prize', 'gw-hammers', 'gw-description', 'gw-invites', 'gw-search', 'gw-plus-days'].forEach(function (id) { $(id).value = ''; });
       $('gw-as-code').checked = true;
+      $('gw-premium').checked = !(data && data.premium === false);
       setEnd(defaultEnd());
       if (all) {
         $('gw-winners').value = '1';
@@ -3008,6 +3027,7 @@
       if ($('gw-role').value !== (g.requiredRoleId || '')) $('gw-role').value = '';
       $('gw-invites').value = g.minInvites ? String(g.minInvites) : '';
       $('gw-as-code').checked = Boolean(g.asCode);
+      $('gw-premium').checked = Boolean(g.premiumOnly);
       $('gw-channel').value = g.channelId;
       setEnd(g.endsAt);
       editing = { g: g, ends: $('gw-ends').value, coins: 0 };
@@ -3077,6 +3097,7 @@
         prize: $('gw-prize').value, rewards: rewards, endsAt: endsAt, winners: winners(),
         channel: $('gw-channel').value, requiredRole: $('gw-role').value, minInvites: number('gw-invites'), description: $('gw-description').value, ping: $('gw-ping').checked,
         asCode: $('gw-as-code').checked,
+        premiumOnly: $('gw-premium').checked && !$('gw-premium').disabled,
       };
       var go = function () {
         return busy(event.target, api('POST', 'giveaways', body)).then(listed).then(function (r) {
@@ -3088,6 +3109,8 @@
         // only what the form holds; the end only when it was moved (the field shows whole minutes)
         var id = editing.g.id;
         var changes = { prize: body.prize, rewards: rewards, winners: body.winners, requiredRole: body.requiredRole, minInvites: body.minInvites || 0, description: body.description, asCode: body.asCode };
+        // (sent only when it can be checked or is being switched off – a giveaway is never switched by a greyed box)
+        if (!$('gw-premium').disabled || !body.premiumOnly) changes.premiumOnly = $('gw-premium').checked;
         if (endsChanged) changes.endsAt = endsAt;
         go = function () {
           return busy(event.target, api('PUT', 'giveaways/' + id, changes)).then(function (r) { stopEdit(); return listed(r); }).then(function (r) {

@@ -1157,6 +1157,8 @@ const panelGiveaways = {
       standard: standard && guild.channels.cache.has(standard) ? standard : null,
       canHammers: giveaways.hammersReady(),
       maxHammers: giveaways.MAX_HAMMERS,
+      // „Tylko Minecraft premium” can be checked: the linked accounts live with the website
+      premium: giveaways.premiumReady(),
       invites: config.invites.enabled !== false,
       pingRole: Boolean(db.roleId(guild.id, 'pingGiveaways')),
     };
@@ -1173,7 +1175,7 @@ const panelGiveaways = {
   find: (query) => (guildOf() ? require('./giveaways').find(guildOf().id, query) : null),
   findChannel: (wanted) => (guildOf() ? require('./pingsdm').findChannel(guildOf(), wanted) : null),
   findRole: (wanted) => (guildOf() && String(wanted ?? '').trim() ? require('./pingsdm').findRole(guildOf(), wanted) : null),
-  start: async ({ prize, durationMs, endsAt = null, winners, description, channel, requiredRole, minInvites, ping, plusDays, hammers, rewards = null, asCode = false, by }) => {
+  start: async ({ prize, durationMs, endsAt = null, winners, description, channel, requiredRole, minInvites, ping, plusDays, hammers, rewards = null, asCode = false, premiumOnly = false, by }) => {
     const guild = needGuild();
     const giveaways = require('./giveaways');
     const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -1184,7 +1186,7 @@ const panelGiveaways = {
     // Picked prizes: giveaways.start checks them and names the giveaway after them when the name is empty.
     const name = prize || (rewards ? '' : giveaways.prizeName({ hammers, plusDays }));
     if (!name && !rewards) throw bad('Wpisz, co można wygrać – albo podaj młotki lub Hammer+, wtedy nagroda nazwie się sama.');
-    const { gw, message } = await giveaways.start(guild, { id: by }, { prize: name, durationMs, endsAt, winners, description, channel: target, requiredRole: role, minInvites, ping, plusDays, hammers, rewards, asCode });
+    const { gw, message } = await giveaways.start(guild, { id: by }, { prize: name, durationMs, endsAt, winners, description, channel: target, requiredRole: role, minInvites, ping, plusDays, hammers, rewards, asCode, premiumOnly });
     return { gw, url: message?.url ?? null };
   },
   /**
@@ -1209,10 +1211,12 @@ const panelGiveaways = {
     const gw = giveaways.pick(guild.id, id);
     return { gw, winners: await giveaways.end(guild, gw) };
   },
-  reroll: async (id, { winners = 1 } = {}) => {
+  reroll: async (id, { winners = 1, premium = false } = {}) => {
     const guild = needGuild();
     const giveaways = require('./giveaways');
     const gw = giveaways.pick(guild.id, id, { reroll: true });
+    // „Losuj za osoby bez premium”: only the winners without a linked Minecraft account are replaced
+    if (premium) return { gw, ...(await giveaways.rerollPremium(guild, gw)) };
     return { gw, winners: await giveaways.end(guild, gw, { reroll: true, count: winners }) };
   },
 };

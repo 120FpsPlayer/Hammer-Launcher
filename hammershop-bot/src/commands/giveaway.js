@@ -49,6 +49,8 @@ module.exports = {
         );
         // „Nagroda jako kod”: each winner gets a one-use gift code to type in the launcher – no Minecraft nick (src/web/giftcodes.js).
         s.addBooleanOption((o) => o.setName('as_code').setDescription('Prize as a gift code typed in the launcher, no nick (default: yes)'));
+        // „Tylko Minecraft premium”: only members whose Discord account is linked to a Minecraft account (src/web/profiles.js).
+        s.addBooleanOption((o) => o.setName('premium_only').setDescription('Only members with a linked Minecraft premium account can enter (default: yes)'));
       }
       return s;
     })
@@ -63,7 +65,8 @@ module.exports = {
         .setName('reroll')
         .setDescription('Draw new winner(s) for an ended giveaway')
         .addStringOption((o) => o.setName('giveaway').setDescription('Giveaway').setRequired(true).setAutocomplete(true))
-        .addIntegerOption((o) => o.setName('winners').setDescription('How many new winners (default 1)').setMinValue(1).setMaxValue(20)),
+        .addIntegerOption((o) => o.setName('winners').setDescription('How many new winners (default 1)').setMinValue(1).setMaxValue(20))
+        .addBooleanOption((o) => o.setName('premium').setDescription('Replace only the winners without a linked Minecraft premium account')),
     )
     .addSubcommand((s) => s.setName('list').setDescription('Active and recent giveaways')),
 
@@ -109,6 +112,8 @@ module.exports = {
         hammers,
         rewards: picked.length ? { all: picked } : null,
         asCode: o.getBoolean('as_code') ?? true,
+        // on by default wherever it can be checked (the launcher's server with its website on)
+        premiumOnly: o.getBoolean('premium_only') ?? giveaways.premiumReady(),
       });
       // Without Manage Server new joins have no inviter – min_invites would only count the invites from before.
       const blind = gw.minInvites && !invites.isReadable(guild.id) ? '\n⚠️ Nie widzę zaproszeń tego serwera (potrzebuję uprawnienia **Zarządzanie serwerem**) – do czasu naprawy nowe zaproszenia nie są liczone.' : '';
@@ -124,6 +129,11 @@ module.exports = {
       // (a giveaway that is not there, one that already ended, one that still runs – the same sentences as in the panel)
       const gw = giveaways.pick(guild.id, o.getString('giveaway'), { reroll: sub === 'reroll', hint: 'Wybierz jeden z listy podpowiedzi.' });
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      if (sub === 'reroll' && o.getBoolean('premium')) {
+        // only the winners without a linked Minecraft account are replaced – one new winner for each
+        const { winners: fresh, replaced } = await giveaways.rerollPremium(guild, gw);
+        return reply(interaction, `Wymienieni (bez Minecraft premium): ${replaced.map((id) => `<@${id}>`).join(', ')}\n${fresh.length ? `Nowi zwycięzcy: ${fresh.map((id) => `<@${id}>`).join(', ')}` : 'Nikogo z połączonym kontem Minecraft nie udało się wylosować.'}`);
+      }
       const winners = await giveaways.end(guild, gw, { reroll: sub === 'reroll', count: sub === 'reroll' ? o.getInteger('winners') ?? 1 : null });
       return reply(interaction, winners.length ? `${winners.length > 1 ? 'Zwycięzcy' : 'Zwycięzca'}: ${winners.map((id) => `<@${id}>`).join(', ')}` : 'Brak ważnych zgłoszeń – nie udało się nikogo wylosować.');
     }

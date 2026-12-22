@@ -236,6 +236,7 @@ const TOOLS = [
       min_zaproszen: int('Przy start: ile ważnych zaproszeń trzeba mieć (0 = bez wymogu)'),
       ping: bool('Przy start: czy pingnąć rolę Ping giveaway'),
       jako_kod: bool('Przy start: nagroda jako kod-prezent – każdy zwycięzca dostaje jednorazowy kod i wpisuje go w launcherze (Skórka → „Mam kod”), bez podawania nicku; zwykle true'),
+      tylko_premium: bool('Przy start: true = dołączyć mogą tylko gracze z Minecraft premium (konto Minecraft połączone z Discordem na stronie) – zwykle true; false = każdy, gdy nagroda nie jest z launchera. Przy losuj_ponownie: true = wymień tylko zwycięzców bez Minecraft premium (po jednym nowym za każdego), inaczej false'),
     }),
   },
   {
@@ -428,6 +429,8 @@ const giveawayRow = (g) => ({
   kanal: g.channel ? `#${g.channel}` : null,
   uczestnicy: g.entries,
   ilu_zwyciezcow: g.winnersCount,
+  tylko_minecraft_premium: g.premiumOnly ? 'tak' : 'nie – każdy może dołączyć',
+  ...(g.noPremium ? { zwyciezcy_bez_minecraft_premium: `${g.noPremium} – nie odbiorą nagrody; losuj_ponownie z tylko_premium: true wymieni właśnie ich` } : {}),
   ...(g.hammers && { mlotki_dla_kazdego: g.hammers }),
   ...(g.plusDays !== null && { hammer_plus_dni: g.plusDays }),
   ...(g.rewards && { bot_wyda: g.rewards.map((l) => `${l.label}: ${l.parts.join(' + ')}`).join('; ') }),
@@ -469,6 +472,13 @@ async function prepareGiveaway(input, ctx) {
     if (!reroll && found.ended) return `Giveaway „${found.prize}” już się zakończył – można w nim tylko losować ponownie.`;
     if (reroll && !found.ended) return `Giveaway „${found.prize}” jeszcze trwa – najpierw trzeba go zakończyć.`;
     const count = reroll ? Math.max(1, Math.min(20, Number.isInteger(input.zwyciezcy) ? input.zwyciezcy : 1)) : found.winnersCount;
+    // „Losuj za osoby bez premium”: only the winners without a linked Minecraft account are replaced
+    if (reroll && input.tylko_premium === true) {
+      const row = info.giveaways.find((g) => g.id === found.id);
+      if (row && !row.noPremium) return `W giveawayu „${found.prize}” każdy zwycięzca, który nie odebrał jeszcze nagrody, ma połączone konto Minecraft – nie ma kogo wymieniać.`;
+      push(ctx, { type: 'giveaway', op: 'reroll', fields: { id: found.id, prize: found.prize, entries: found.entries.length, premium: true, noPremium: row?.noPremium ?? null } });
+      return READY(`Ponowne losowanie za osoby bez Minecraft premium: ${found.prize}`);
+    }
     const gets = rewardsLib.hasAny(found.rewards) ? { gets: rewardsLib.summary(found.rewards, found.winnersCount), paysHammers: rewardsLib.paysHammers(found.rewards) } : {};
     push(ctx, { type: 'giveaway', op: reroll ? 'reroll' : 'end', fields: { id: found.id, prize: found.prize, entries: found.entries.length, winners: count, hammers: found.hammers ?? null, ...gets } });
     return READY(reroll ? `Ponowne losowanie: ${found.prize}` : `Zakończ giveaway: ${found.prize}`);
@@ -515,10 +525,11 @@ async function prepareGiveaway(input, ctx) {
   const minInvites = Number.isInteger(input.min_zaproszen) && input.min_zaproszen > 0 ? Math.min(100, input.min_zaproszen) : 0;
   if (minInvites && info.invites === false) return 'Śledzenie zaproszeń jest wyłączone – giveaway nie może wymagać zaproszeń.';
   push(ctx, {
-    type: 'giveaway', op: 'start', channels: info.channels.slice(0, 100), roles: info.roles.slice(0, 100), maxHammers: MAX_GIVEAWAY_HAMMERS, canHammers: Boolean(info.canHammers),
+    type: 'giveaway', op: 'start', channels: info.channels.slice(0, 100), roles: info.roles.slice(0, 100), maxHammers: MAX_GIVEAWAY_HAMMERS, canHammers: Boolean(info.canHammers), canPremium: info.premium !== false,
     fields: {
       prize, hammers: picked ? 0 : hammers, plusDays: picked ? null : plusDays, duration, winners, channel: channel.id, channelName: channel.name, description: clip(input.opis, 600), requiredRole: role?.id ?? '', requiredRoleName: role?.name ?? '', minInvites, ping: input.ping !== false,
       asCode: input.jako_kod !== false, // „Nagroda jako kod” – on unless the owner says otherwise
+      premiumOnly: input.tylko_premium !== false && info.premium !== false, // „Tylko Minecraft premium” – on unless the owner says „dla wszystkich”
       ...(picked && { rewards: cardRewards(picked) }),
     },
   });

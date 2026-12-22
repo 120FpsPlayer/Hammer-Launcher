@@ -163,10 +163,44 @@ const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - pe
  * The thing the owner picked for „Okazja dnia” (/admin → Sklep): its entry while the pick holds – for good
  * (dealDay null) or only on that Polish day – and the thing is on sale; null: the day's own random thing.
  */
+/**
+ * What came with launcher 2.0.6 (22 December): the whole wardrobe and the new pets, hats, wings, halos and trails. A
+ * launcher before it has no pictures of them and its Hammer Client cannot draw them, so while the PUBLISHED launcher is
+ * older (store.currentRelease) they are not on the shelves: not in the catalogue of an older launcher, not in the deal
+ * of the day, not on the Discord cards. The bot can then be deployed before that launcher is out; a 2.0.6 build itself
+ * (the owner trying it before publishing) sees them at once. With no release published at all – a fresh server, the
+ * tests – nothing waits. The panel's price list and the pickers (offers, giveaways, gift codes) show everything.
+ */
+const NEW_IN_206 = Object.freeze({
+  wings: ['batwings', 'fairy', 'mech', 'galaxy'],
+  halo: ['haloneon', 'halonature', 'halostar'],
+  hat: ['strawhat', 'astronaut', 'bunnyears', 'pirate', 'chef', 'cowboy', 'beanie', 'propeller', 'mushroom'],
+  pet: ['cat', 'dog', 'panda', 'penguin', 'owl', 'axolotl', 'slime', 'robot', 'turtle', 'bat'],
+  trail: ['notes', 'electric', 'magic', 'cherry', 'stardust'],
+});
+const WAITS_FOR = '2.0.6';
+const cameWith206 = (e) => codes.WARDROBE_SLOTS.includes(e.kind) || Boolean(NEW_IN_206[e.kind]?.includes(e.id));
+/** Is version a older than version b ('2.0.5' < '2.0.6' < '2.0.10')? An unreadable one counts as older. */
+function olderThan(a, b) {
+  const parts = (v) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}/.test(String(v ?? '')) ? String(v).split('.').slice(0, 3).map((n) => parseInt(n, 10)) : [0, 0, 0]);
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] < y[i];
+  return false;
+}
+/** Is the launcher that brings them still to come – one is published, and it is older? */
+const waiting = () => {
+  const published = store.currentRelease()?.version;
+  return Boolean(published) && olderThan(published, WAITS_FOR);
+};
+/** Is the thing on the shelves – for everybody (the deal, the Discord cards), or for a launcher of this version? */
+const onShelf = (entry, launcher = null) => !cameWith206(entry) || !waiting() || Boolean(launcher && !olderThan(launcher, WAITS_FOR));
+/** The thing's price on the shelves: 0 while it waits for its launcher. */
+const shelfPrice = (entry, launcher = null) => (onShelf(entry, launcher) ? basePrice(entry) : 0);
+
 function pickedDeal(day) {
   const d = data();
   const entry = typeof d.dealKey === 'string' ? SALE.get(d.dealKey) : null;
-  if (!entry || (d.dealDay && d.dealDay !== day) || !(basePrice(entry) > 0)) return null;
+  if (!entry || (d.dealDay && d.dealDay !== day) || !(shelfPrice(entry) > 0)) return null;
   return entry;
 }
 /**
@@ -175,7 +209,7 @@ function pickedDeal(day) {
  */
 function dealOf(now = Date.now()) {
   const percent = dealPercent();
-  const list = percent ? FOR_SALE.filter((e) => basePrice(e) > 0) : [];
+  const list = percent ? FOR_SALE.filter((e) => shelfPrice(e) > 0) : [];
   if (!list.length) return null;
   const day = dayOf(now);
   const picked = pickedDeal(day);
@@ -272,7 +306,7 @@ function packsJson(currency) {
  * moving (a moving cape), duo (an emote for two); left / total / endsAt / og / picture… on an exclusive one, locked
  * (why this account cannot buy it). An exclusive thing has its own price – Hammer+ takes nothing off it.
  */
-function catalogue(account, { plus = false, now = Date.now() } = {}) {
+function catalogue(account, { plus = false, now = Date.now(), launcher = null } = {}) {
   const held = account?.mc ? codes.ownedBy(account.mc, now) : [];
   const keys = account?.mc ? heldKeys(account.mc, now) : new Set();
   const deal = dealOf(now);
@@ -294,7 +328,7 @@ function catalogue(account, { plus = false, now = Date.now() } = {}) {
   for (const e of FOR_SALE) {
     const base = basePrice(e);
     const owned = keys.has(e.key);
-    if (!base && !owned) continue;
+    if ((!base || !onShelf(e, launcher)) && !owned) continue; // (launcher: the asking launcher's version – see NEW_IN_206)
     const today = deal?.key === e.key;
     const normal = today ? deal.price : base; // without Hammer+
     const cheaper = withPlus(normal); // with Hammer+
@@ -326,7 +360,7 @@ function dailyOf(mc, { plus = false, now = Date.now() } = {}) {
 }
 
 /** The whole shop for one account – what GET /api/launcher/shop answers. */
-function stateFor(account, { plus = false, now = Date.now(), currency = 'pln', payments = false } = {}) {
+function stateFor(account, { plus = false, now = Date.now(), currency = 'pln', payments = false, launcher = null } = {}) {
   const w = walletOf(account.mc);
   const deal = dealOf(now);
   return {
@@ -338,7 +372,7 @@ function stateFor(account, { plus = false, now = Date.now(), currency = 'pln', p
     packs: packsJson(currency),
     currency,
     deal: deal ? { key: deal.key, percent: deal.percent, endsIn: untilMidnight(now) } : null,
-    catalogue: catalogue(account, { plus, now }),
+    catalogue: catalogue(account, { plus, now, launcher }),
     history: (w?.ledger ?? []).slice(0, 12),
     // „Wspieraj twórcę”: the percent and the days (percent 0 – the owner turned it off), the creator supported now and
     // the support that ended (its days are over, or the code stopped working) – the launcher asks for the code again
@@ -767,7 +801,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
-  HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, FOR_SALE, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, onShelf, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, walletRows, moveRows, virtualId, labelOf,

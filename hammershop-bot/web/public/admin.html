@@ -761,6 +761,8 @@
             <label>Min. ważnych zaproszeń<input type="number" id="gw-invites" min="0" max="100" step="1" inputmode="numeric" placeholder="bez wymogu"></label>
             <label class="check gw-ping"><input type="checkbox" id="gw-ping" checked> Pingnij rolę „Ping giveaway”</label>
           </div>
+          <label class="check gw-premium"><input type="checkbox" id="gw-premium" checked> <span><b>🎮 Tylko Minecraft premium</b> – dołączyć (i wygrać) może tylko osoba, która ma konto Minecraft połączone z Discordem: w Hammer Launcherze Ustawienia → Konta Microsoft → „Zobacz swój profil”. Bot sam tłumaczy to każdemu, kto kliknie „Dołącz” bez połączonego konta. <b>Odznacz</b>, gdy nagroda nie jest z launchera (np. Nitro, gotówka) – wtedy dołączy każdy, także bez premium.</span></label>
+          <p class="notice warn small" id="gw-premium-off" hidden>Strona launchera jest teraz wyłączona, a połączone konta Minecraft są przy niej – „Tylko Minecraft premium” wróci razem z nią.</p>
           <label>Opis na karcie (opcjonalnie)<textarea id="gw-description" maxlength="600" rows="2" placeholder="Zasady, sponsor, co jeszcze warto wiedzieć."></textarea></label>
           <p class="notice warn small" id="gw-offline" hidden>Bot nie jest teraz połączony z Discordem – giveawaye wrócą, gdy się połączy.</p>
           <p class="notice bad small" id="gw-error" role="alert" hidden></p>

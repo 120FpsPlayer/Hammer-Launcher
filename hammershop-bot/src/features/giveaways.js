@@ -20,6 +20,9 @@ const { container, text, divider, btn, row, header, v2, linkBtn, channelUrl } = 
  *   requiredRoleId   members with this role
  *   buyersOnly       customers: at least one completed order, or the Customer role
  *   minInvites       members with at least this many valid invites (features/invites.js – verified and still here)
+ *   premiumOnly      (Hammer Launcher's server) members whose Discord account is linked to a Minecraft account – the
+ *                    link the launcher proves (src/web/profiles.js). The panel, /giveaway and Hammer AI turn it on
+ *                    by default; off = everyone, for a giveaway of something outside the launcher.
  * All of them are checked again for whoever is drawn: a role can be taken away, invites drop when invited members leave.
  *
  * Prizes the bot hands out by itself (both optional, both can stand together; src/features/ai/prizes.js does it):
@@ -74,6 +77,28 @@ const rewardsFor = (gw, userId) => {
 
 const editTimers = new Map();
 
+/**
+ * „Tylko Minecraft premium” (the owner, 22 December: members without the bought game joined, won, and could not take a
+ * prize that goes to a Minecraft account): the member's Discord account must be linked to a Minecraft account on the
+ * website's profile – a link only the launcher can make, from a Minecraft sign-in Mojang checked (src/web/profiles.js).
+ * Launcher server only; the owner picks it per giveaway (a giveaway for something outside the launcher is for everyone).
+ */
+const premiumReady = () => profile.launcher && require('../web/store').isLoaded();
+const premiumAccounts = (userId) => (premiumReady() && userId ? require('../web/profiles').accountsOf(String(userId)) : []);
+const hasPremium = (userId) => premiumAccounts(userId).length > 0;
+/** The winners still holding a win they have not claimed whose Discord account has no Minecraft account linked. */
+const unverifiedWinners = (gw) => (premiumReady() ? current(gw).filter((id) => !gw.claims?.[id] && !hasPremium(id)) : []);
+/** How a member links the accounts – the words of the refusal and of the winners' card. */
+const PREMIUM_STEPS =
+  '1. Otwórz **Hammer Launcher** i zaloguj się kontem Microsoft – tym, na którym masz Minecrafta.\n' +
+  '2. Wejdź w **Ustawienia → Konta Microsoft** i kliknij **„Zobacz swój profil”**.\n' +
+  '3. Na stronie zaloguj się **tym kontem Discord** i potwierdź połączenie.\n' +
+  '4. Wróć tutaj i kliknij **Dołącz** jeszcze raz.';
+const siteUrl = () => {
+  const { env } = require('../env');
+  return env.web?.enabled !== false && /^https?:\/\//.test(String(env.web?.publicUrl ?? '')) ? String(env.web.publicUrl).replace(/\/+$/, '') : '';
+};
+
 function all(guildId) {
   return Object.values(db.guild(guildId).giveaways);
 }
@@ -101,6 +126,7 @@ function card(guild, gw) {
   if (gw.requiredRoleId) lines.push(`**Wymagana rola:** <@&${gw.requiredRoleId}>`);
   if (gw.buyersOnly) lines.push(`${e(guild, 'cart')} Tylko dla klientów`);
   if (gw.minInvites) lines.push(`📨 Trzeba zaprosić co najmniej **${gw.minInvites}** ${plural(gw.minInvites, 'osobę', 'osoby', 'osób')}`);
+  if (gw.premiumOnly) lines.push('🎮 Tylko dla graczy z **Minecraft premium** – konto Minecraft połączone z Discordem (kliknij **Dołącz**, a bot powie, jak je połączyć)');
   header(c, lines.filter(Boolean).join('\n'), guild.iconURL?.({ size: 256 }));
   c.addSeparatorComponents(divider());
   if (ended) {
@@ -108,7 +134,7 @@ function card(guild, gw) {
       text(current(gw).length ? `### ${e(guild, 'trophy')} Zwycięzcy\n${winnersList(gw, current(gw))}` : '### 😢 Brak ważnych zgłoszeń – tym razem bez zwycięzcy.'),
     );
   } else {
-    const recheck = gw.requiredRoleId || gw.buyersOnly || gw.minInvites ? ' – wtedy wymagania są sprawdzane ponownie' : '';
+    const recheck = gw.requiredRoleId || gw.buyersOnly || gw.minInvites || gw.premiumOnly ? ' – wtedy wymagania są sprawdzane ponownie' : '';
     c.addTextDisplayComponents(text(`-# Kliknij **Dołącz**, żeby wziąć udział. Kliknij jeszcze raz, żeby się wypisać. Zwycięzcy zostaną wylosowani, gdy skończy się czas${recheck}.`));
     c.addActionRowComponents(row(btn(`gw:enter:${gw.id}`, 'Dołącz', ce(guild, 'gift'), ButtonStyle.Primary)));
   }
@@ -149,10 +175,10 @@ const plusOnlyPlace = (gw, place) => rewardsLib.onlyPlus(rewardsLib.forPlace(gw.
  * winners it replaces first, then the next numbers). Known before the draw, so a member with Hammer+ forever is drawn
  * only while a place with more than Hammer+ is still free for them.
  */
-function placesAhead(gw, n, reroll) {
+function placesAhead(gw, n, reroll, replaced = null) {
   if (!reroll) return Array.from({ length: n }, (_, i) => i + 1);
   const place = gw.place ?? {};
-  const out = new Set([...(gw.rerolledOut ?? []), ...gw.winners.filter((id) => !gw.claims?.[id])]);
+  const out = new Set([...(gw.rerolledOut ?? []), ...(replaced ?? gw.winners.filter((id) => !gw.claims?.[id]))]);
   const held = new Set(gw.winners.filter((id) => !out.has(id)).map((id) => place[id]).filter(Number.isInteger));
   const top = Math.max(gw.winnersCount ?? 1, ...Object.values(place).filter(Number.isInteger));
   const free = [];
@@ -192,7 +218,7 @@ function scheduleEdit(guild, gw) {
   editTimers.set(gw.id, timer);
 }
 
-async function start(guild, host, { prize, durationMs = null, endsAt = null, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null, hammers = null, rewards = null, asCode = false }) {
+async function start(guild, host, { prize, durationMs = null, endsAt = null, winners, description, channel, requiredRole, buyersOnly = false, minInvites = null, ping, plusDays = null, hammers = null, rewards = null, asCode = false, premiumOnly = false }) {
   // the panel's calendar gives the end itself (endsAt, ms); /giveaway and Hammer AI give how long (durationMs)
   if (endsAt !== null && endsAt !== undefined) durationMs = Number(endsAt) - Date.now();
   if (!Number.isFinite(durationMs)) throw new UserError('Wybierz, kiedy giveaway ma się skończyć.');
@@ -225,6 +251,10 @@ async function start(guild, host, { prize, durationMs = null, endsAt = null, win
     if (!profile.launcher) throw new UserError('Młotki są walutą Hammer Launchera – na tym serwerze nie można ich rozdawać.');
     if (!hammersReady()) throw new UserError('Strona Hammer Launchera jest wyłączona, a portfele z młotkami są przy niej – giveawayu z młotkami nie da się teraz zacząć.');
   }
+  if (premiumOnly) {
+    if (!profile.launcher) throw new UserError('Sprawdzanie konta Minecraft (tylko premium) działa tylko na serwerze Hammer Launchera.');
+    if (!premiumReady()) throw new UserError('Strona Hammer Launchera jest wyłączona, a połączone konta Minecraft są przy niej – wyłącz „Tylko Minecraft premium” albo spróbuj za chwilę.');
+  }
   if (durationMs < 60_000) throw new UserError('Giveaway musi trwać co najmniej 1 minutę.');
   if (durationMs > 60 * 86_400_000) throw new UserError('Giveaway może trwać najwyżej 60 dni.');
   if (minInvites && config.invites.enabled === false) {
@@ -252,6 +282,7 @@ async function start(guild, host, { prize, durationMs = null, endsAt = null, win
     hammers: hammers || null,
     ...(picked && { rewards: picked }),
     ...(giftCode && { asCode: true }), // the winner gets a gift code („Kod-prezent”) – no Minecraft nick
+    ...(premiumOnly && { premiumOnly: true }), // only members with a Minecraft account linked to their Discord
     entries: [],
     winners: [],
     ended: false,
@@ -319,6 +350,12 @@ async function edit(guild, gw, wanted = {}, { by = null, now = Date.now() } = {}
   }
   if (has('description')) next.description = String(wanted.description ?? '').trim() ? truncate(String(wanted.description).trim(), 600) : null;
   if (has('requiredRole')) next.requiredRoleId = wanted.requiredRole?.id ?? null;
+  if (has('premiumOnly')) {
+    const premium = Boolean(wanted.premiumOnly);
+    if (premium && !profile.launcher) throw new UserError('Sprawdzanie konta Minecraft (tylko premium) działa tylko na serwerze Hammer Launchera.');
+    if (premium && !gw.premiumOnly && !premiumReady()) throw new UserError('Strona Hammer Launchera jest wyłączona, a połączone konta Minecraft są przy niej – spróbuj za chwilę.');
+    next.premiumOnly = premium;
+  }
   if (has('minInvites')) {
     const min = Number(wanted.minInvites || 0);
     if (!Number.isInteger(min) || min < 0 || min > 100) throw new UserError('Minimalna liczba zaproszeń: od 0 do 100.');
@@ -354,15 +391,16 @@ async function edit(guild, gw, wanted = {}, { by = null, now = Date.now() } = {}
   const note = (what, from, to) => {
     if (JSON.stringify(from ?? null) !== JSON.stringify(to ?? null)) changes.push({ what, from: from ?? null, to: to ?? null });
   };
-  for (const [key, value] of Object.entries(next)) note(key, gw[key], value);
+  for (const [key, value] of Object.entries(next)) note(key, key === 'premiumOnly' ? Boolean(gw[key]) : gw[key], value);
   const prizesBefore = gw.rewards ? rewardsLib.nameOf(gw.rewards) : prizeName({ hammers: gw.hammers, plusDays: gw.plusDays }) || null;
   if (changedPrizes) note('rewards', prizesBefore, picked ? rewardsLib.nameOf(picked) : null);
   note('asCode', Boolean(gw.asCode), giftCode);
-  const ORDER = ['prize', 'endsAt', 'winnersCount', 'rewards', 'asCode', 'description', 'requiredRoleId', 'minInvites'];
+  const ORDER = ['prize', 'endsAt', 'winnersCount', 'rewards', 'asCode', 'description', 'requiredRoleId', 'minInvites', 'premiumOnly'];
   changes.sort((a, b) => ORDER.indexOf(a.what) - ORDER.indexOf(b.what));
   if (!changes.length) return { gw, changes };
 
   Object.assign(gw, next);
+  if (!gw.premiumOnly) delete gw.premiumOnly;
   if (!legacy) {
     if (picked) gw.rewards = picked;
     else delete gw.rewards;
@@ -397,6 +435,18 @@ function invitesMissing(guildId, userId, gw) {
 /** Why this member can't enter – { reason, buttons } – or null when they can. */
 function entryBlock(member, gw) {
   const guild = member.guild;
+  if (gw.premiumOnly && !hasPremium(member.id)) {
+    const site = siteUrl();
+    if (!premiumReady()) return { reason: '⏳ Ten giveaway jest tylko dla graczy z Minecraft premium, a strona, która to sprawdza, ma teraz przerwę. Spróbuj za chwilę.', buttons: [] };
+    return {
+      reason:
+        '🎮 Ten giveaway jest tylko dla graczy z **Minecraft premium** (kupiona gra na koncie Microsoft) – nagroda trafia na konto Minecraft.\n' +
+        '**Połącz konto Minecraft ze swoim Discordem – robisz to raz:**\n' +
+        `${PREMIUM_STEPS}\n` +
+        '-# Bez Minecraft premium nie da się zalogować w launcherze, więc w tym giveawayu nie weźmiesz udziału. Giveawaye „dla wszystkich” nie mają tego wymogu.',
+      buttons: site ? [linkBtn(`${site}/`, 'Pobierz launcher', '⬇️'), linkBtn(`${site}/profil`, 'Mój profil', '🔗')] : [],
+    };
+  }
   if (plusOnly(gw)) {
     const own = foreverOf(guild.id, member.id);
     if (own) {
@@ -456,6 +506,8 @@ const drawing = new Set(); // giveaways whose winners are being drawn right now
 async function end(guild, gw, opts = {}) {
   if (drawing.has(gw.id)) throw new UserError('Zwycięzcy tego giveawayu są właśnie losowani – spróbuj ponownie za chwilę.');
   if (!opts.reroll && gw.ended) throw new UserError(`Ten giveaway już się zakończył – użyj \`${slash('giveaway reroll')}\`, żeby wylosować nowego zwycięzcę.`);
+  // (without the linked accounts every entrant would be turned away and the giveaway would end with no winner)
+  if (gw.premiumOnly && !premiumReady()) throw new UserError('Ten giveaway jest tylko dla graczy z Minecraft premium, a strona, która zna połączone konta, jest teraz wyłączona – losowanie poczeka, aż wróci.');
   drawing.add(gw.id);
   try {
     return await draw(guild, gw, opts);
@@ -464,12 +516,32 @@ async function end(guild, gw, opts = {}) {
   }
 }
 
-async function draw(guild, gw, { reroll = false, count = null } = {}) {
-  const wanted = count ?? gw.winnersCount;
-  const winners = await drawWinners(guild, gw.entries, wanted, reroll ? gw.winners : [], gw, { places: gw.rewards?.places?.length ? placesAhead(gw, wanted, reroll) : null });
+/**
+ * A reroll for an ended giveaway whose winners have no Minecraft premium (the owner, 22 December: they joined, won and
+ * cannot take the prize): the giveaway becomes „Tylko Minecraft premium”, every winner who has not claimed and has no
+ * Minecraft account linked loses the win, and one new winner is drawn for each among the members who have one.
+ * → { winners (new), replaced (ids) }
+ */
+async function rerollPremium(guild, gw) {
+  if (!profile.launcher) throw new UserError('Sprawdzanie konta Minecraft (tylko premium) działa tylko na serwerze Hammer Launchera.');
+  if (!gw.ended) throw new UserError('Ten giveaway jeszcze trwa – włącz w nim „Tylko Minecraft premium” przyciskiem „Edytuj”, a przy losowaniu bot sam pominie osoby bez premium.');
+  if (!premiumReady()) throw new UserError('Strona Hammer Launchera jest wyłączona, a połączone konta Minecraft są przy niej – spróbuj za chwilę.');
+  const replaced = unverifiedWinners(gw);
+  if (!replaced.length) throw new UserError('Każdy zwycięzca tego giveawayu, który nie odebrał jeszcze nagrody, ma połączone konto Minecraft – nie ma kogo wymieniać.');
+  gw.premiumOnly = true;
+  const winners = await end(guild, gw, { reroll: true, only: replaced });
+  return { winners, replaced };
+}
+
+async function draw(guild, gw, { reroll = false, count = null, only = null } = {}) {
+  // `only` (a reroll for the winners without Minecraft premium): just these winners are replaced, one new for each
+  const replaced = reroll && Array.isArray(only) ? only.filter((id) => gw.winners.includes(id) && !gw.claims?.[id]) : null;
+  const wanted = replaced ? replaced.length : (count ?? gw.winnersCount);
+  const winners = await drawWinners(guild, gw.entries, wanted, reroll ? gw.winners : [], gw, { places: gw.rewards?.places?.length ? placesAhead(gw, wanted, reroll, replaced) : null });
   // A reroll replaces the winners who haven't claimed their prize yet: they are remembered as rerolled out (they can't
   // claim any more – src/features/ai/prizes.js), and stay in gw.winners so the next reroll skips them too.
-  if (reroll && winners.length) gw.rerolledOut = [...new Set([...(gw.rerolledOut ?? []), ...gw.winners.filter((id) => !gw.claims?.[id])])];
+  // (winners without Minecraft premium go even when nobody could be drawn for them – that prize was never theirs to take)
+  if (reroll && (winners.length || replaced)) gw.rerolledOut = [...new Set([...(gw.rerolledOut ?? []), ...(replaced ?? gw.winners.filter((id) => !gw.claims?.[id]))])];
   else gw.rerolledOut ??= [];
   gw.winners = reroll ? [...new Set([...gw.winners, ...winners])] : winners;
   seat(gw, winners, reroll);
@@ -521,7 +593,23 @@ async function draw(guild, gw, { reroll = false, count = null } = {}) {
     if (msg) buttons.push(linkBtn(msg.url, 'Giveaway', '🎉'));
     if (buttons.length) c.addActionRowComponents(row(...buttons));
   } else {
-    c.addTextDisplayComponents(text(`### 😢 Giveaway z nagrodą **${gw.prize}** zakończył się bez ważnych zgłoszeń.`));
+    c.addTextDisplayComponents(
+      text(
+        replaced
+          ? `### 😢 Giveaway **${gw.prize}**: wśród uczestników nie ma już nikogo z połączonym kontem Minecraft premium – nie udało się wylosować nowych zwycięzców.`
+          : `### 😢 Giveaway z nagrodą **${gw.prize}** zakończył się bez ważnych zgłoszeń.`,
+      ),
+    );
+  }
+  if (replaced?.length) {
+    c.addTextDisplayComponents(
+      text(
+        truncate(
+          `-# 🎮 Ten giveaway jest tylko dla graczy z **Minecraft premium** (konto Minecraft połączone z Discordem). ${replaced.map((id) => `<@${id}>`).join(', ')} – bez połączonego konta nagrody nie da się odebrać, więc ${replaced.length === 1 ? 'losujemy za tę osobę' : 'losujemy za te osoby'} jeszcze raz.`,
+          900,
+        ),
+      ),
+    );
   }
   await sendToChannel(guild, gw.channelId, v2(c, { mentions: { users: winners } }));
   return winners;
@@ -592,6 +680,8 @@ async function tick(client) {
     if (!guild || guild.available === false) continue;
     for (const gw of all(guildId)) {
       if (gw.ended || gw.endsAt > now) continue;
+      // a premium-only draw needs the linked accounts: while the website's data is away the draw waits (a minute at a time)
+      if (gw.premiumOnly && !premiumReady()) continue;
       await end(guild, gw).catch((err) => console.error(`[giveaway] Nie udało się zakończyć ${gw.id}:`, err.message));
     }
   }
@@ -688,6 +778,9 @@ function overviewRow(guild, gw, names) {
     requiredRole: gw.requiredRoleId ? (guild.roles.cache.get(gw.requiredRoleId)?.name ?? 'usunięta rola') : null,
     requiredRoleId: gw.requiredRoleId ?? null,
     minInvites: gw.minInvites ?? null,
+    premiumOnly: Boolean(gw.premiumOnly),
+    // an ended one: winners who have not claimed and have no Minecraft account linked – „Losuj za osoby bez premium”
+    noPremium: gw.ended ? unverifiedWinners(gw).length : 0,
     // the panel's „Edytuj” fills its prize picker with these – only while it runs
     spec: gw.ended ? null : specOf(gw),
     editedAt: gw.editedAt ?? null,
@@ -698,6 +791,7 @@ function overviewRow(guild, gw, names) {
         name: names.get(id) ?? null,
         place: gw.rewards ? placeOf(gw, id) : null,
         out: prizes.winnerState(gw, id) === 'rerolled',
+        premium: premiumReady() ? hasPremium(id) : null,
         deadline: prizes.claimDeadline(gw, id),
         claim: claim && {
           status: claim.status, at: claim.at, hammers: claim.hammers ?? null, nick: claim.nick ?? null, days: claim.days ?? null, code: Boolean(claim.codeId), rest: claim.rest ?? null, reason: claim.reason ?? null, route: claim.route ?? 'ticket',
@@ -720,4 +814,4 @@ function autocomplete(interaction, { active = null } = {}) {
   return interaction.respond(list.map((g) => ({ name: truncate(`${g.ended ? '✅' : '🎉'} ${g.prize} · ${count(g.entries.length, 'uczestnik', 'uczestników', 'uczestników')}`, 100), value: g.id })));
 }
 
-module.exports = { all, card, start, edit, specOf, end, toggleEntry, tick, find, pick, prizeName, overview, overviewPage, autocomplete, drawWinners, current, hammersOf, hammersText, hammersReady, paysHammers, placeOf, rewardsFor, placeRewards, plusSkipped, plusOnly, givesPlus, foreverOf, numberPl, MAX_HAMMERS };
+module.exports = { all, card, start, edit, specOf, end, toggleEntry, tick, find, pick, prizeName, overview, overviewPage, autocomplete, drawWinners, rerollPremium, hasPremium, premiumAccounts, premiumReady, unverifiedWinners, PREMIUM_STEPS, siteUrl, current, hammersOf, hammersText, hammersReady, paysHammers, placeOf, rewardsFor, placeRewards, plusSkipped, plusOnly, givesPlus, foreverOf, numberPl, MAX_HAMMERS };
