@@ -81,3 +81,41 @@ test('featured servers take turns: the launcher reads the bot\'s answer as it is
   const text = fs.readFileSync(launcherInvite, 'utf8');
   assert.ok(text.includes(featured.BUMP_EVERY), `launcher says „${featured.BUMP_EVERY}”`);
 });
+
+test('the website describes the wardrobe, the Hammer+ set and the moods as the shop, the launcher and the mod have them', () => {
+  const shop = require('../src/web/shop');
+  const plusset = require('../src/web/plusset');
+  const page = (name) => fs.readFileSync(path.join(__dirname, '..', 'web', 'pages', `${name}.html`), 'utf8').replace(/&nbsp;/g, ' ');
+  const funkcje = page('funkcje');
+  const things = shop.FOR_SALE;
+  const count = (kind) => things.filter((t) => t.kind === kind).length;
+  // „12 koszulek i bluz, 10 par spodni…”: the numbers of the wardrobe strip are the catalogue's own
+  const strip = Object.fromEntries([...funkcje.match(/<ul class="kinds[^>]*>([\s\S]*?)<\/ul>/)[1].matchAll(/<li><b>(\d+)<\/b><span>([^<]+)<\/span><\/li>/g)].map((m) => [m[2], Number(m[1])]));
+  assert.deepEqual(strip, {
+    'koszulek i bluz': count('shirt'), 'par spodni': count('pants'), 'par butów': count('shoes'), 'rzeczy na twarz': count('face'), 'rzeczy na plecy': count('back'), aur: count('aura'),
+    czapek: count('hat'), zwierzaków: count('pet'), skrzydeł: count('wings'), aureol: count('halo'), smug: count('trail'),
+  });
+  // every thing named under an outfit picture is a real thing of the catalogue (the launcher's names are the same – shop.test.js)
+  const names = new Set(things.map((t) => t.name));
+  const worn = [...funkcje.matchAll(/<figure class="look-card[^>]*>[\s\S]*?<figcaption><b>[^<]+<\/b><span>([^<]+)<\/span>/g)].flatMap((m) => m[1].split(' · '));
+  assert.ok(worn.length >= 30, `${worn.length} things under the outfits`);
+  for (const name of worn) assert.ok(names.has(name.replace(/^Skrzydła /, '')), `„${name}” is in the shop's catalogue`);
+  // what /hammer-plus gives as examples of the set is in the default Hammer+ set
+  const inSet = new Set(things.filter((t) => plusset.DEFAULT_KEYS.includes(t.key)).map((t) => t.name));
+  const examples = page('hammer-plus').match(/Garderoba w cenie[^<]*– np\. ([^<]+)/)[1].replace(/ i /g, ', ').split(', ').map((s) => s.trim()).filter(Boolean);
+  assert.deepEqual(examples.filter((name) => !inSet.has(name)), [], 'every example is in the Hammer+ set');
+  assert.equal(examples.length, 6);
+  // the ten moods of the strip (start page and Funkcje) carry the mod's own names
+  const lang = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'resources', 'assets', 'hammerclient', 'lang', 'pl_pl.json'), 'utf8'));
+  const moods = Object.keys(lang).filter((k) => /^hammerclient\.option\.mood_[a-z]+$/.test(k)).map((k) => lang[k]).sort();
+  assert.equal(moods.length, 10);
+  for (const html of [funkcje, page('start')]) {
+    const shown = [...html.matchAll(/<button type="button" class="mood-pick"[^>]*>[\s\S]*?<span>([^<]+)<\/span><\/button>/g)].map((m) => m[1]);
+    assert.equal(shown[0], 'Bez klimatu');
+    assert.deepEqual(shown.slice(1).sort(), moods);
+  }
+  // and every picture and clip the two pages name is a file of the site
+  for (const html of [funkcje, page('start')]) {
+    for (const [url] of html.matchAll(/\/assets\/launcher\/[A-Za-z0-9._/-]+\.(?:webp|jpg|png|mp4|webm)/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'web', 'public', url)), url);
+  }
+});

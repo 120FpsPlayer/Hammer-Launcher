@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""The website's pictures of Hammer Client in the game (hammerclient.com → Funkcje, the start page).
+
+Real captures of a running game (Minecraft + Hammer Client started through the launcher's own services, 1366×768)
+are cut and scaled into small WebP files: the ten world moods („Klimaty”), effects on a kill / a hit, the wardrobe
+on a player, the HUD editor and the „Wydajność” tab. Nothing is drawn in: a picture is a crop of a capture. The one
+thing taken out is the version line in the module panel's head (it would be stale with the next version).
+
+    python3 site-pictures.py --shots <folder with the captures> [--out ../../hammershop-bot/web/public/assets/launcher/gra]
+
+The captures folder holds three sets (see SOURCES): effects and moods, the wardrobe (raw 1366×768 grabs), the HUD
+editor and the panel. No FPS number of these captures may land in a picture – the machine that made them has no
+graphics card (software rendering); the crops below keep them out.
+
+Needs Pillow (pip install Pillow).
+"""
+import argparse
+import os
+import sys
+
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, '..', '..', 'hammershop-bot', 'web', 'public', 'assets', 'launcher', 'gra')
+
+# name of the set → folder under --shots
+SOURCES = {'fx': 'A1/shots', 'wardrobe': 'B/live/raw', 'hud': 'A2/shots/after'}
+
+# Klimaty: (file on the site, capture) – every mood from the same spot, the hotbar cut off (the top 691 rows, 16:9)
+MOODS = [
+    ('off', '26.4.1-klimat-wylaczony'), ('noir', '26.4.1-klimat-noir'), ('violet', '26.4.1-klimat-fioletowa-noc'),
+    ('inferno', '26.4.1-klimat-plonacy-swiat'), ('sakura', '26.4.1-klimat-sakura'), ('winter', '26.4.1-klimat-zimowa-cisza'),
+    ('cyber', '26.4.1-klimat-cyber'), ('dream', '26.4.1-klimat-sen'), ('ocean', '26.4.1-klimat-glebia-oceanu'),
+    ('golden', '26.4.1-klimat-zlota-godzina'), ('cosmos', '1.21.1-klimat-kosmos'),
+]
+MOOD_BOX = (69, 0, 1297, 691)
+
+# Effects: (file, capture, box) → 640×400. The capture named „dusza” is the one that shows the deck of cards.
+FX = [
+    ('efekt-karty', '26.4.1-efekty-zabojstwa-dusza', (140, 20, 1164, 660)),
+    ('efekt-monety', '26.4.1-efekty-zabojstwa-fontanna-monet', (250, 20, 1274, 660)),
+    ('efekt-konfetti', '26.4.1-efekty-zabojstwa-konfetti', (171, 20, 1195, 660)),
+    ('efekt-piorun', '26.4.1-efekty-zabojstwa-piorun', (171, 20, 1195, 660)),
+    ('efekt-slad', '26.4.1-efekty-trafienia-krytyk', (171, 30, 1195, 670)),
+    ('efekt-krag', '1.21.1-krag-skoku-magiczny-krag-aura', (363, 228, 1003, 628)),
+    ('efekt-siatka', '26.4.1-klimat-cyber-siatka', (171, 20, 1195, 660)),
+]
+
+# The wardrobe on a player: (file, capture, box) → 340×360
+LOOKS = [
+    ('szafa-bluza', '26.4.1-wide-02-hoodie-front', None), ('szafa-garnitur', '26.4.1-wide-11-suit-front', None),
+    ('szafa-kimono', '26.4.1-wide-15-kimono-front', None), ('szafa-skafander', '26.4.1-wide-16-space-front', None),
+    ('szafa-puchowka', '26.4.1-wide-17-puffer-front', None), ('szafa-sweter', '26.4.1-wide-18-xmas-front', None),
+    ('szafa-galaktyczne', '26.4.1-wide-33-galaxy-back', None), ('szafa-mechaniczne', '26.4.1-wide-32-mech-back', None),
+]
+LOOK_BOX = (483, 196, 883, 620)
+
+
+def webp(image, path, quality=80):
+    image.save(path, 'WEBP', quality=quality, method=6)
+    return f'{os.path.basename(path)} {os.path.getsize(path) // 1024 or 1} KB'
+
+
+def cut(path, box, size):
+    image = Image.open(path).convert('RGB')
+    return (image.crop(box) if box else image).resize(size, Image.LANCZOS)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--shots', required=True, help='the folder with the capture sets (A1/, A2/, B/)')
+    ap.add_argument('--out', default=OUT)
+    args = ap.parse_args()
+    src = {k: os.path.join(args.shots, v) for k, v in SOURCES.items()}
+    os.makedirs(args.out, exist_ok=True)
+    out = lambda name: os.path.join(args.out, f'{name}.webp')
+    done = []
+
+    for mood, capture in MOODS:
+        path = os.path.join(src['fx'], f'{capture}.png')
+        done.append(webp(cut(path, MOOD_BOX, (960, 540)), out(f'klimat-{mood}'), 78))
+        done.append(webp(cut(path, MOOD_BOX, (192, 108)), out(f'klimat-{mood}-s'), 72))
+    for name, capture, box in FX:
+        done.append(webp(cut(os.path.join(src['fx'], f'{capture}.png'), box, (640, 400)), out(name), 78))
+    for name, capture, box in LOOKS:
+        done.append(webp(cut(os.path.join(src['wardrobe'], f'{capture}.png'), box or LOOK_BOX, (340, 360)), out(name), 82))
+
+    # The HUD editor: the selected element with its handles, the guides and the editor's panel – without the FPS lines
+    editor = Image.open(os.path.join(src['hud'], '95-hud-editor-grid-selected.png')).convert('RGB')
+    done.append(webp(editor.crop((0, 96, 1416, 700)).resize((1100, 469), Image.LANCZOS), out('hud-edytor'), 80))
+
+    # „Wydajność”: the module panel, the version line under „Hammer Client” painted over with the panel's own colour
+    panel = Image.open(os.path.join(src['hud'], '96f-performance-tab-turbo-on.png')).convert('RGB')
+    line = (268, 136, 420, 152)
+    panel.paste(panel.getpixel((line[0] - 6, line[1] + 6)), line)
+    done.append(webp(panel.crop((166, 76, 1752, 1002)).resize((1100, 642), Image.LANCZOS), out('wydajnosc'), 80))
+
+    print('\n'.join(done))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

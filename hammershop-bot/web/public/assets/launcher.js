@@ -97,6 +97,7 @@
   var mainDownload = $('download');
   var downloads = (mainDownload ? [mainDownload] : []).concat(all('[data-download]'));
   var feedFailed = false; // the feed did not answer: nobody knows which version there is – downloading still works
+  var showVerify = null; // „Sprawdź plik sam” (set where the block is): asks for the checksum once a release is known
   var onPhone = function () { return phone && Boolean(release || feedFailed); };
   function showRelease() {
     if (release === undefined && !feedFailed) return;
@@ -1161,11 +1162,13 @@
       release = feed.release || null;
       premiere = feed.premiere || null;
       showRelease();
+      if (showVerify) showVerify();
       downloadAfterSignIn();
       showNews(feed);
     }).catch(function () {
       feedFailed = true;
       showRelease();
+      if (showVerify) showVerify();
       showNews({ release: null, news: [] });
     });
   }
@@ -1986,6 +1989,104 @@
     };
     loadContest();
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && contestNow && contestNow.state === 'running') loadContest(); });
+  }
+
+  // ── „Klimaty”: one place in the game in ten moods – a click swaps the big picture (it comes only when asked for) ──
+  all('[data-moods]').forEach(function (box) {
+    var stage = box.querySelector('.mood-stage');
+    var picture = box.querySelector('.mood-img');
+    var caption = box.querySelector('.mood-caption');
+    var moodPicks = Array.prototype.slice.call(box.querySelectorAll('.mood-pick'));
+    var chosen = moodPicks.filter(function (p) { return p.getAttribute('aria-pressed') === 'true'; })[0] || moodPicks[0];
+    var showMood = function (pick) {
+      chosen = pick;
+      moodPicks.forEach(function (p) { p.setAttribute('aria-pressed', String(p === pick)); });
+      caption.textContent = '';
+      caption.appendChild(el('b', { text: pick.querySelector('span').textContent }));
+      caption.appendChild(el('span', { text: pick.getAttribute('data-text') }));
+      var loader = new Image();
+      loader.onload = function () {
+        if (chosen !== pick) return; // another one was clicked meanwhile
+        picture.src = loader.src;
+        picture.alt = pick.getAttribute('data-alt');
+        stage.classList.remove('swap');
+        void stage.offsetWidth; // the swap animation starts again
+        stage.classList.add('swap');
+      };
+      loader.src = pick.getAttribute('data-src');
+    };
+    // Until somebody picks one, the moods take turns while the strip is on screen (never with less motion).
+    var turn = 0;
+    var visible = false;
+    var stop = function () { clearInterval(turn); turn = -1; };
+    moodPicks.forEach(function (pick) {
+      pick.addEventListener('click', function () { stop(); showMood(pick); });
+    });
+    if (watch && !calm) {
+      box.addEventListener('pointerenter', function () { visible = false; });
+      box.addEventListener('focusin', stop);
+      new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }, { threshold: 0.6 }).observe(stage);
+      turn = setInterval(function () {
+        if (!visible || document.hidden) return;
+        var next = moodPicks[(moodPicks.indexOf(chosen) + 1) % moodPicks.length];
+        if (next === moodPicks[0]) next = moodPicks[1] || next; // „Bez klimatu” only when clicked
+        showMood(next);
+      }, 3200);
+      box.addEventListener('pointerleave', function () { if (turn !== -1) visible = true; });
+    }
+  });
+
+  // ── „Sprawdź plik sam”: the installer's SHA-512 from the launcher's own update file, the command that prints it on
+  //    Windows, and a field that compares what the visitor got. Nothing is sent anywhere. ──
+  var verifyBox = $('verify-box');
+  if (verifyBox) {
+    var toHex = function (base64) {
+      var bytes = atob(base64);
+      var hex = '';
+      for (var i = 0; i < bytes.length; i += 1) hex += ('0' + bytes.charCodeAt(i).toString(16)).slice(-2);
+      return hex;
+    };
+    var copyButton = function (button, text) {
+      button.addEventListener('click', function () {
+        var done = function () { button.textContent = 'Skopiowano'; setTimeout(function () { button.textContent = 'Kopiuj'; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text()).then(done, function () {});
+      });
+    };
+    // (asked only when the feed named a release – without one the address answers 404, an error in the console)
+    showVerify = function () {
+      showVerify = null;
+      (release ? fetch('/updates/latest.yml', { credentials: 'omit' }).then(function (res) { return res.ok ? res.text() : ''; }) : Promise.resolve('')).then(function (yml) {
+        var file = (/^path: (.+)$/m.exec(yml) || [])[1];
+        var sum = (/^sha512: (.+)$/m.exec(yml) || [])[1];
+        var hex = '';
+        try { hex = sum ? toHex(sum.trim()) : ''; } catch (e) { hex = ''; }
+        if (!file || hex.length !== 128) throw new Error('no release');
+        file = file.trim();
+        var command = '(Get-FileHash "$HOME\\Downloads\\' + file + '" -Algorithm SHA512).Hash';
+        $('verify-file').textContent = file;
+        $('verify-cmd').textContent = command;
+        $('verify-hash').textContent = hex.toUpperCase();
+        $('verify-alt-cmd').textContent = 'certutil -hashfile "%USERPROFILE%\\Downloads\\' + file + '" SHA512';
+        copyButton($('verify-cmd-copy'), function () { return command; });
+        copyButton($('verify-hash-copy'), function () { return hex.toUpperCase(); });
+        var result = $('verify-result');
+        var say = function (kind, text) { result.className = 'verify-result' + (kind ? ' ' + kind : ''); result.textContent = text; };
+        $('verify-input').addEventListener('input', function () {
+          var typed = this.value.toLowerCase().replace(/[^0-9a-f]/g, ' ');
+          var joined = typed.replace(/ /g, '');
+          var runs = typed.split(' ').filter(function (run) { return run.length >= 32; });
+          if (!this.value.trim()) say('', '');
+          else if (joined.indexOf(hex) !== -1) say('ok', '✔ Zgadza się. To dokładnie ten plik, który wystawiliśmy.');
+          else if (runs.some(function (run) { return run.length === 64; }) && joined.length < 128) say('hint', 'To wygląda na SHA-256. Użyj polecenia z ramki wyżej – ma na końcu „-Algorithm SHA512”.');
+          else if (joined.length >= 128) say('bad', '✖ Nie zgadza się. Nie uruchamiaj tego pliku – pobierz go jeszcze raz z tej strony i sprawdź ponownie. Jeśli znowu się nie zgodzi, napisz do nas.');
+          else say('hint', 'Wklej cały wynik – odcisk ma 128 znaków.');
+        });
+        $('verify-wait').hidden = true;
+        $('verify-data').hidden = false;
+      }).catch(function () {
+        $('verify-wait').textContent = 'Odcisk pojawi się tutaj razem z wersją do pobrania.';
+      });
+    };
   }
 
   // ── „Wygląd po Twojemu”: a 3D deck of the launcher's themes – the chosen one in front, the rest turned away ──

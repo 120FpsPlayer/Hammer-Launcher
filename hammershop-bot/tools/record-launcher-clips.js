@@ -13,7 +13,10 @@
  *   node tools/record-launcher-clips.js --sheet=/tmp/sheets  also a contact sheet of every clip (to look at)
  *
  * Each clip becomes <out>/<name>.webm (VP9), <name>.mp4 (H.264) and <name>-poster.webp (the first frame), 1280×800,
- * 30 fps, looping seamlessly (the last moments fade into the first frame). After a change in the launcher (a new logo,
+ * 30 fps, looping seamlessly (the last moments fade into the first frame). The clips are: graj, szukaj, instancja,
+ * mody, optymalizacja, motywy, skorka, sklep. A clip has a camera: r.zoom() moves in on the part that matters (the
+ * window is drawn at 2×, so a zoom up to 2× stays sharp) – every picture is cut and scaled by a canvas in a second
+ * Chromium page, to a fraction of a pixel, so a slow zoom does not shake. After a change in the launcher (a new logo,
  * a new look) run it again – the website picks the files up as they are (their addresses carry a stamp of the content).
  *
  * Virtual time: Playwright's clock drives the launcher's timers and requestAnimationFrame, and every CSS animation /
@@ -74,6 +77,7 @@ function patch({ version, icon }) {
   });
   window.__self({ current: version });
   window.__noOffers = true; // the Sklep's banner shows Hammer+ and młotki, never an offer made up for the clip
+  window.__featured = []; // no made-up „Polecane serwery” with player counts
   const hs = window.hs;
   const discord = hs.community.discord;
   hs.community.discord = async () => ({ ...(await discord()), name: 'Hammer Launcher', ...(icon ? { iconUrl: icon } : {}), members: null, online: null, live: false });
@@ -84,6 +88,22 @@ function patch({ version, icon }) {
   hs.app.info = async () => ({ ...(await info()), version });
   hs.app.openExternal = async () => true;
   hs.instances.newer = async () => null; // no „Nowy Minecraft …” strip
+  // No address that looks like somebody's home connection (Szukaj lists the servers with their addresses).
+  const servers = hs.servers.list;
+  hs.servers.list = async (...args) => {
+    const list = await servers(...args);
+    if (!Array.isArray(list)) return list;
+    return list.filter((s) => s.name !== 'Hypixel').map((s) => (/^\d+\.\d+\.\d+\.\d+/.test(s.address ?? '') ? { ...s, address: 'survival.example.pl' } : s)); // and no third-party network with a made-up player count
+  };
+  // … nor as the place a friend plays on (Znajomi)
+  if (hs.social?.friends) {
+    const friends = hs.social.friends;
+    hs.social.friends = async (...args) => {
+      const view = await friends(...args);
+      if (Array.isArray(view?.friends)) view.friends = view.friends.map((f) => (/hypixel/i.test(f.server ?? '') ? { ...f, server: 'survival.example.pl' } : f));
+      return view;
+    };
+  }
   if (hs.social?.contest) hs.social.contest = async () => null; // no made-up contest
   // The instances: the launcher's own „Hammer” on the newest Minecraft, and plain ones – no third-party modpack.
   const list = [
@@ -158,9 +178,35 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 function recorder(page, dir) {
   let n = 0;
   const at = { x: WIDTH * 0.62, y: HEIGHT * 0.66 };
+  // The camera: zoom and the point in the middle (CSS pixels of the window). A move is a tween over frames, so it runs
+  // while the mouse moves and time passes.
+  const cam = { z: 1, x: WIDTH / 2, y: HEIGHT / 2 };
+  let tween = null;
+  const cams = [];
+  const camStep = () => {
+    if (!tween) return;
+    const t = ease(Math.min(1, (n - tween.start + 1) / tween.frames));
+    for (const k of ['z', 'x', 'y']) cam[k] = tween.from[k] + (tween.to[k] - tween.from[k]) * t;
+    if (n - tween.start + 1 >= tween.frames) tween = null;
+  };
   const self = {
     get frame() {
       return n;
+    },
+    /** The camera of every picture taken: { z, x, y }. */
+    cams,
+    /** Starts a camera move: zoom z with (x, y) in the middle, over `seconds` (the following ticks carry it out). */
+    zoom(z, x = WIDTH / 2, y = HEIGHT / 2, seconds = 0.6) {
+      tween = { from: { ...cam }, to: { z, x, y }, start: n, frames: Math.max(1, Math.round(seconds * FPS)) };
+    },
+    /** The camera moves in on an element (its middle, or a spot in it). */
+    async zoomTo(locator, z, { seconds = 0.6, fx = 0.5, fy = 0.5 } = {}) {
+      const b = await (typeof locator === 'string' ? page.locator(locator).first() : locator).boundingBox();
+      if (!b) throw new Error(`Nie widać elementu: ${locator}`);
+      self.zoom(z, b.x + b.width * fx, b.y + b.height * fy, seconds);
+    },
+    zoomOut(seconds = 0.6) {
+      self.zoom(1, WIDTH / 2, HEIGHT / 2, seconds);
     },
     /** Time passes with nothing recorded (before the clip starts). */
     async settle(ms = 500) {
@@ -173,7 +219,9 @@ function recorder(page, dir) {
       for (let i = 0; i < count; i++) {
         await page.clock.runFor(n % 3 === 2 ? 34 : 33);
         await page.evaluate(stepAnimations, STEP);
-        await page.screenshot({ path: path.join(dir, `f${String(n).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92 });
+        await page.screenshot({ path: path.join(dir, `f${String(n).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 95 });
+        camStep();
+        cams.push({ ...cam });
         n++;
       }
     },
@@ -240,16 +288,23 @@ function recorder(page, dir) {
 
 /* ───────────── The clips ───────────── */
 
-/** Puts the launcher's scroll area at a heading at once (no smooth scrolling on the way). */
-const viewTo = (page, selector, text, offset = 16) =>
-  page.locator(selector, { hasText: text }).first().evaluate((el, off) => {
-    const view = document.getElementById('view');
-    view.style.scrollBehavior = 'auto';
-    view.scrollTop = (el.closest('.card') ?? el).offsetTop - off;
-    view.style.scrollBehavior = '';
-  }, offset);
 const nav = (page, title) => page.locator('.nav-item', { hasText: title }).first().click();
 const noToasts = (page) => page.evaluate(() => document.getElementById('toasts')?.replaceChildren());
+
+/** A fake download of the game on the Graj screen: the stages run through in `seconds`. */
+async function download(page, r, instanceId, seconds = 1.8) {
+  const stages = [['Pobieranie Minecrafta', 0, 58, 0.5], ['Instalowanie Fabric', 58, 74, 0.2], ['Sprawdzanie modów', 74, 100, 0.3]];
+  for (const [label, from, to, part] of stages) {
+    const frames = Math.round(seconds * part * FPS);
+    for (let i = 0; i <= frames; i++) {
+      const percent = Math.round(from + ((to - from) * i) / frames);
+      await page.evaluate(([id, l, p]) => window.__emit('game:progress', { instanceId: id, stage: 'minecraft', label: l, done: p * 10, total: 1000, percent: p }), [instanceId, label, percent]);
+      await r.tick();
+    }
+  }
+}
+/** No toasts in a clip that clicks many things in a row – they would pile up over the page. */
+const hideToasts = (page) => page.addStyleTag({ content: '#toasts { display: none !important; }' });
 
 const CLIPS = {
   /** Graj: pick the instance, click GRAJ – the game downloads, starts and runs. */
@@ -259,34 +314,68 @@ const CLIPS = {
       await r.settle(800);
     },
     async run(page, r) {
-      await r.wait(0.5);
-      await r.click('.instance-pick', { seconds: 0.8 });
-      await r.wait(0.45);
+      await r.wait(0.2);
+      await r.click('.instance-pick', { seconds: 0.55 });
+      await r.wait(0.3);
       const item = page.locator('.menu button, .menu .item, .menu [role="menuitem"]', { hasText: 'Hammer' }).first();
-      await r.to(item, { seconds: 0.5 });
+      await r.click(item, { seconds: 0.4 });
       await r.wait(0.2);
-      await r.click();
-      await r.wait(0.4);
-      await r.click('.play-btn', { seconds: 0.65 });
-      await r.wait(0.2);
-      const stages = [
-        ['Pobieranie Minecrafta', 0, 58, 1.2],
-        ['Instalowanie Fabric', 58, 74, 0.5],
-        ['Sprawdzanie modów', 74, 100, 0.7],
-      ];
-      for (const [label, from, to, seconds] of stages) {
-        const frames = Math.round(seconds * FPS);
-        for (let i = 0; i <= frames; i++) {
-          const percent = Math.round(from + ((to - from) * i) / frames);
-          await page.evaluate(([l, p]) => window.__emit('game:progress', { instanceId: 'hammershop', stage: 'minecraft', label: l, done: p * 10, total: 1000, percent: p }), [label, percent]);
-          await r.tick();
-        }
-      }
+      await r.zoomTo('.play-btn', 1.45, { seconds: 0.7, fx: 0.2 });
+      await r.click('.play-btn', { seconds: 0.5 });
+      await r.wait(0.15);
+      await download(page, r, 'hammershop', 1.9);
       await page.evaluate(() => window.__emit('game:state', { instanceId: 'hammershop', state: 'starting' }));
-      await r.wait(0.7);
+      await r.wait(0.5);
       await page.evaluate(() => window.__emit('game:state', { instanceId: 'hammershop', state: 'running' }));
-      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.8);
-      await r.wait(1.1);
+      r.zoomOut(0.7);
+      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.7);
+      await r.wait(1.0);
+    },
+  },
+
+  /** Szukaj (Ctrl+K): a page, a single setting, and Enter takes you there. */
+  szukaj: {
+    async before(page, r) {
+      await r.settle(600);
+    },
+    async run(page, r) {
+      await r.wait(0.2);
+      await r.click('#tb-search', { seconds: 0.5 });
+      await r.wait(0.3);
+      await r.zoomTo('.palette', 1.32, { seconds: 0.6 });
+      await r.type('opt', 3);
+      await r.wait(0.7);
+      await page.keyboard.press('Control+a');
+      await r.type('ram', 3);
+      await r.wait(0.8);
+      await page.keyboard.press('Control+a');
+      await r.type('skór', 3);
+      await r.wait(0.55);
+      await page.keyboard.press('Enter');
+      r.zoomOut(0.6);
+      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.6);
+      await r.wait(1.0);
+    },
+  },
+
+  /** The page of one instance: Przegląd, Mody, Światy, Zrzuty, Ustawienia – everything of that game in one place. */
+  instancja: {
+    async before(page, r) {
+      await nav(page, 'Instancje');
+      await r.settle(900);
+    },
+    async run(page, r) {
+      await r.wait(0.2);
+      await r.click(page.locator('.inst-open').first(), { seconds: 0.55 });
+      r.zoom(1.16, WIDTH * 0.62, HEIGHT * 0.36, 0.7);
+      await r.wait(0.9);
+      for (const [tab, seconds] of [['mods', 0.9], ['worlds', 0.8], ['shots', 0.8], ['settings', 0.9], ['overview', 0.7]]) {
+        await r.click(`.hub-tab[data-tab="${tab}"]`, { seconds: 0.35 });
+        await r.wait(seconds);
+      }
+      r.zoomOut(0.5);
+      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.5);
+      await r.wait(0.2);
     },
   },
 
@@ -297,37 +386,52 @@ const CLIPS = {
       await r.settle(900);
     },
     async run(page, r) {
-      await r.wait(0.5);
-      await r.click('.page input[type="search"], .view input[placeholder*="zukaj"]', { seconds: 0.8, fx: 0.25 });
       await r.wait(0.2);
-      await r.type('iris');
-      await r.wait(0.9);
+      await r.click('.page input[type="search"], .view input[placeholder*="zukaj"]', { seconds: 0.55, fx: 0.25 });
+      await r.wait(0.15);
+      await r.type('iris', 3);
+      await r.wait(0.6);
       const row = page.locator('.project', { hasText: 'Iris' }).first();
-      await r.click(row.locator('h3'), { seconds: 0.6 });
-      await r.wait(1.6);
+      await r.click(row.locator('h3'), { seconds: 0.45 });
+      await r.wait(1.3);
       await page.keyboard.press('Escape');
-      await r.wait(0.45);
-      await r.click(row.locator('.btn.primary'), { seconds: 0.6 });
-      await r.wait(1.4);
-      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.8);
-      await r.wait(0.7);
+      await r.wait(0.35);
+      await r.zoomTo(row, 1.3, { seconds: 0.6, fx: 0.62 });
+      await r.click(row.locator('.btn.primary'), { seconds: 0.5 });
+      await r.wait(1.3);
+      r.zoomOut(0.6);
+      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.6);
+      await r.wait(0.5);
     },
   },
 
-  /** Optymalizacja: „Zoptymalizuj wszystko” – one click, and what was done; then the laptop mode. */
+  /** Optymalizacja: „Zoptymalizuj wszystko” – one click and the report; then two of „Ulepszenia gry” switched on. */
   optymalizacja: {
+    squeeze: 3, // a busy page: three steps more compression keep the files about as small as the others
     async before(page, r) {
       await nav(page, 'Optymalizacja');
       await r.settle(900);
+      await hideToasts(page);
     },
     async run(page, r) {
-      await r.wait(0.5);
-      await r.click(page.locator('button', { hasText: 'Zoptymalizuj wszystko' }).first(), { seconds: 0.9 });
-      await r.wait(2.6);
+      await r.wait(0.2);
+      await r.zoomTo('.opt-quick', 1.25, { seconds: 0.6 });
+      await r.click('.opt-quick button[data-install="all"]', { seconds: 0.55 });
+      r.zoomOut(0.45);
+      await r.wait(2.2);
       await page.keyboard.press('Escape');
-      await r.wait(0.4);
-      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.6);
-      await r.wait(0.4);
+      await r.wait(0.35);
+      await r.click('.opt-tab[data-section="extras"]', { seconds: 0.45 });
+      await r.wait(0.5);
+      const off = page.locator('.opt-extra:not(.on):not(.na) .state');
+      await r.zoomTo('.opt-section[data-section="extras"]', 1.2, { seconds: 0.6, fy: 0.3 });
+      for (const n of [0, 1]) {
+        await r.click(off.nth(0), { seconds: 0.4 });
+        await r.wait(n ? 0.7 : 0.4);
+      }
+      r.zoomOut(0.5);
+      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.5);
+      await r.wait(0.2);
     },
   },
 
@@ -336,70 +440,83 @@ const CLIPS = {
     async before(page, r) {
       await page.evaluate(() => window.__plus(true));
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await nav(page, 'Ustawienia');
-      await r.settle(700);
-      await viewTo(page, 'h2', 'Wygląd', 70);
-      await r.settle(600);
+      await page.evaluate(() => HS.settingsUi.show('look'));
+      await r.settle(900);
       await noToasts(page);
     },
     async run(page, r) {
-      await r.wait(0.5);
-      for (const [id, seconds] of [['nether', 1.35], ['end', 1.3], ['ocean', 1.2], ['cherry', 1.2], ['deepdark', 1.4]]) {
-        await r.click(`.theme-tile[data-theme="${id}"]`, { seconds: 0.45 });
+      await r.wait(0.2);
+      for (const [id, seconds] of [['nether', 1.0], ['end', 1.0], ['ocean', 0.95], ['cherry', 0.95], ['deepdark', 1.1]]) {
+        await r.click(`.theme-tile[data-theme="${id}"]`, { seconds: 0.4 });
         await r.wait(seconds);
       }
     },
   },
 
-  /** Skórka (Hammer+): the wardrobe – a cape, then wings, a halo, a hat and a pet, each at once on the figure. */
+  /** Skórka → Dodatki (Hammer+): clothes, a hat, a pet and an aura – each at once on the figure. */
   skorka: {
+    squeeze: 2,
     async before(page, r) {
       await page.evaluate(() => window.__plus(true));
       await nav(page, 'Skórka');
       await r.settle(900);
-      await noToasts(page);
+      await page.locator('.wr-tab[data-tab="extras"]').click();
+      await page.locator('.hcos[data-cosmetic="hoodie"]').waitFor();
+      await r.settle(500);
+      await hideToasts(page);
     },
     async run(page, r) {
-      await r.wait(0.5);
-      await r.click('.wr-tab[data-tab="capes"]', { seconds: 0.7 });
-      await r.wait(0.5);
-      await r.click('.hcape[data-cape="royal"]', { seconds: 0.6 });
+      const wear = async (slot, id, pause = 0.4) => {
+        await r.click(`.hcos-slot[data-slot="${slot}"]`, { seconds: 0.32 });
+        await r.wait(0.12);
+        await r.click(`.hcos[data-cosmetic="${id}"]`, { seconds: 0.36 });
+        await r.wait(pause);
+      };
+      // The finished clip (and its poster) begins LOOP_FADE seconds into the run – the head is what the end fades
+      // into. A click on a slot draws the shelves anew, so nothing may be clicked before that moment, or the poster
+      // is an empty panel.
+      await r.wait(LOOP_FADE + 0.2);
+      await wear('shirt', 'hoodie');
+      await wear('pants', 'jeans');
+      await r.click('.hcos-group[data-group="extras"]', { seconds: 0.4 });
+      await r.wait(0.2);
+      await wear('pet', 'fox');
+      await r.click('.hcos-group[data-group="effects"]', { seconds: 0.4 });
+      await r.wait(0.2);
+      await wear('aura', 'magiccircle', 0.3);
+      await r.zoomTo('.wr-stage, .wr-figure, .skin-stage', 1.5, { seconds: 0.6 });
+      await r.move(WIDTH * 0.3, HEIGHT * 0.8, 0.5);
       await r.wait(0.8);
-      await r.click('.wr-tab[data-tab="extras"]', { seconds: 0.6 });
-      await r.wait(0.4);
-      await r.click('.hcos[data-cosmetic="angel"]', { seconds: 0.55 });
-      await r.wait(0.7);
-      for (const [slot, id] of [['halo', 'halo'], ['hat', 'crown'], ['pet', 'fox']]) {
-        await r.click(`.hcos-slot[data-slot="${slot}"]`, { seconds: 0.5 });
-        await r.wait(0.25);
-        await r.click(`.hcos[data-cosmetic="${id}"]`, { seconds: 0.5 });
-        await r.wait(0.7);
-      }
-      await r.move(WIDTH * 0.3, HEIGHT * 0.82, 0.7);
-      await r.wait(0.8);
+      r.zoomOut(0.5);
+      await r.wait(0.5);
     },
   },
 
-  /** Sklep: Okazja dnia, the shelves, one thing opened – its price and „Kup”. */
+  /** Sklep: the shelves – clothes, pets – and one thing opened: its price and „Kup”. */
   sklep: {
     async before(page, r) {
-      await page.evaluate(() => window.__plus(true));
+      await page.evaluate(() => window.__plus(false));
       await nav(page, 'Sklep');
       await r.settle(1200);
       await noToasts(page);
     },
     async run(page, r) {
+      await r.wait(0.2);
+      await r.scroll(440, 0.7);
+      await r.click(page.locator('.shop-tab', { hasText: 'Ubrania' }).first(), { seconds: 0.5 });
+      await r.wait(0.9);
+      await r.click(page.locator('.shop-tab', { hasText: 'Zwierzaki' }).first(), { seconds: 0.45 });
       await r.wait(0.8);
-      await r.scroll(470, 1.0);
-      await r.wait(0.4);
-      const tile = page.locator('.shop-item[data-key="cape/flame"]').first();
-      await r.click(tile, { seconds: 0.8 });
-      await r.wait(2.2);
+      const tile = page.locator('.shop-item[data-key="pet/panda"]').first();
+      await r.click(tile, { seconds: 0.55 });
+      await r.wait(0.5);
+      await r.zoomTo('.modal, dialog[open], .dialog', 1.25, { seconds: 0.6 });
+      await r.wait(1.5);
+      r.zoomOut(0.5);
       await page.keyboard.press('Escape');
       await r.wait(0.4);
-      await r.scroll(-470, 0.9);
-      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.6);
-      await r.wait(0.5);
+      await r.scroll(-440, 0.7);
+      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.4);
     },
   },
 };
@@ -434,6 +551,38 @@ async function open(browser, mock, page0, version, { width = WIDTH, height = HEI
   return { context, page, errors };
 }
 
+/**
+ * The camera: every raw picture f#####.jpg (the window at 2×) is cut to what its camera sees and scaled to 1280×800
+ * as d#####.jpg – by a canvas in a second Chromium page, so the cut may lie between pixels and a slow zoom is smooth.
+ */
+async function develop(browser, dir, cams) {
+  const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
+  await page.setContent(`<canvas id="c" width="${WIDTH}" height="${HEIGHT}"></canvas>`);
+  const name = (prefix, n) => path.join(dir, `${prefix}${String(n).padStart(5, '0')}.jpg`);
+  for (let n = 0; n < cams.length; n++) {
+    const out = await page.evaluate(
+      async ({ src, cam, W, H }) => {
+        const img = new Image();
+        img.src = `data:image/jpeg;base64,${src}`;
+        await img.decode();
+        const k = img.width / W; // the raw picture's pixels per CSS pixel
+        const sw = img.width / cam.z;
+        const sh = img.height / cam.z;
+        const sx = Math.min(Math.max(cam.x * k - sw / 2, 0), img.width - sw);
+        const sy = Math.min(Math.max(cam.y * k - sh / 2, 0), img.height - sh);
+        const ctx = document.getElementById('c').getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+        return document.getElementById('c').toDataURL('image/jpeg', 0.95).split(',')[1];
+      },
+      { src: fs.readFileSync(name('f', n)).toString('base64'), cam: cams[n], W: WIDTH, H: HEIGHT },
+    );
+    fs.writeFileSync(name('d', n), Buffer.from(out, 'base64'));
+  }
+  await page.close();
+}
+
 async function record(browser, mock, page0, name, clip, version) {
   const started = Date.now();
   const { context, page, errors } = await open(browser, mock, page0, version);
@@ -447,14 +596,17 @@ async function record(browser, mock, page0, name, clip, version) {
   if (errors.length) console.warn(`  ${name}: błędy na stronie launchera: ${errors.join(' | ')}`);
   if (r.frame < 30) throw new Error(`${name}: za mało klatek (${r.frame})`);
 
+  // Every picture through its camera: cut and scaled to 1280×800 (see develop).
+  await develop(browser, dir, r.cams);
+
   // The pictures → a 30 fps master, the last LOOP_FADE seconds fading into the first.
   const master = path.join(dir, 'master.mkv');
   const fade = LOOP_FADE;
   const length = r.frame / FPS;
   ffmpeg([
-    '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'),
+    '-framerate', String(FPS), '-i', path.join(dir, 'd%05d.jpg'),
     '-filter_complex',
-    `[0:v]scale=${WIDTH}:${HEIGHT}:flags=lanczos,setpts=PTS-STARTPTS,split[a][b];` +
+    `[0:v]setpts=PTS-STARTPTS,split[a][b];` +
       `[a]trim=end=${fade},setpts=PTS-STARTPTS[head];[b]trim=start=${fade},setpts=PTS-STARTPTS[body];` +
       `[body][head]xfade=transition=fade:duration=${fade}:offset=${(length - 2 * fade).toFixed(3)},format=yuv420p[v]`,
     '-map', '[v]', '-r', String(FPS), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', master,
@@ -464,8 +616,8 @@ async function record(browser, mock, page0, name, clip, version) {
   const webm = path.join(OUT, `${name}.webm`);
   const mp4 = path.join(OUT, `${name}.mp4`);
   const poster = path.join(OUT, `${name}-poster.webp`);
-  ffmpeg(['-i', master, '-an', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '38', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2', '-g', String(FPS * 4), '-pix_fmt', 'yuv420p', webm]);
-  ffmpeg(['-i', master, '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-g', String(FPS * 4), '-movflags', '+faststart', mp4]);
+  ffmpeg(['-i', master, '-an', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', String(44 + (clip.squeeze ?? 0)), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2', '-g', String(FPS * 4), '-pix_fmt', 'yuv420p', webm]);
+  ffmpeg(['-i', master, '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', String(31 + (clip.squeeze ?? 0)), '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-g', String(FPS * 4), '-movflags', '+faststart', mp4]);
   ffmpeg(['-i', master, '-frames:v', '1', '-c:v', 'libwebp', '-quality', '80', poster]);
   if (SHEET) {
     fs.mkdirSync(path.resolve(SHEET), { recursive: true });
@@ -500,13 +652,14 @@ const STILLS = [
       await settle(900);
       await page.locator('.wr-tab[data-tab="extras"]').click();
       await settle(500);
-      for (const [slot, id] of [['wings', 'angel'], ['halo', 'halo'], ['pet', 'fox']]) {
+      for (const [group, slot, id] of [['clothes', 'shirt', 'hoodie'], ['clothes', 'pants', 'jeans'], ['clothes', 'shoes', 'sneakers'], ['effects', 'aura', 'magiccircle'], ['extras', 'pet', 'fox'], ['extras', 'hat', 'crown']]) {
+        await page.locator(`.hcos-group[data-group="${group}"]`).click();
+        await settle(300);
         await page.locator(`.hcos-slot[data-slot="${slot}"]`).click();
         await settle(300);
         await page.locator(`.hcos[data-cosmetic="${id}"]`).click();
         await settle(400);
       }
-      await page.locator('.hcos-slot[data-slot="wings"]').click();
     },
   },
   { name: 'znajomi', files: [['znajomi.webp', 1100], ['znajomi.jpg', 1100]], before: (page) => nav(page, 'Znajomi') },
@@ -552,9 +705,8 @@ async function stills(browser, mock, page0, version) {
     await page.evaluate(() => window.__plus(true));
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     for (const [id, file] of THEME_STILLS) {
-      await nav(page, 'Ustawienia');
+      await page.evaluate(() => HS.settingsUi.show('look'));
       await settle(600);
-      await viewTo(page, 'h2', 'Wygląd', 70);
       await page.locator(`.theme-tile[data-theme="${id}"]`).first().click();
       await settle(500);
       await nav(page, 'Graj');

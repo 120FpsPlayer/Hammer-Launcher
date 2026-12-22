@@ -46,12 +46,12 @@ function information(x, build) {
   about.addTextDisplayComponents(
     text(
       `### ${x.E('sparkles')} Co potrafi launcher?\n` +
-        `> ${x.E('folder')} **Wszystko w jednym miejscu** – instancje, światy, serwery, skórki i zrzuty ekranu; instancje przeniesiesz z CurseForge, Prism i MultiMC\n` +
-        `> ${x.E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer, **Test FPS** i **Tryb laptopa** na baterii\n` +
+        `> ${x.E('folder')} **Wszystko w jednym miejscu** – instancje (każda ma swoją stronę), światy, serwery, skórki i zrzuty ekranu; **Szukaj** pod Ctrl+K znajdzie każdą stronę i ustawienie, a instancje przeniesiesz z CurseForge, Prism i MultiMC\n` +
+        `> ${x.E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer z raportem, co się zmieniło; do tego **Ulepszenia gry**, **Kontrola modów**, **Test FPS** i **Tryb laptopa** na baterii\n` +
         `> ${x.E('box')} **Ponad tysiąc modów** – mody, paczki, tekstury i shadery z Modrinth\n` +
-        `> ${x.E('sparkles')} **Hammer Client w grze** – blisko 100 darmowych modułów, własne niebo i świat, tryb foto, emotki i edytor HUD\n` +
+        `> ${x.E('sparkles')} **Hammer Client w grze** – ponad 120 darmowych modułów: **Klimaty**, efekty, własne niebo i świat, tryb foto, emotki i edytor HUD\n` +
         `> ${x.E('group')} **Znajomi i wspólna gra** – widać, kto gra, dołączasz jednym kliknięciem, a swój świat otwierasz znajomym bez serwera\n` +
-        `> ${x.E('mlotek')} **Sklep z młotkami** – peleryny, skrzydła, zwierzaki i emotki kupujesz po jednej rzeczy, na zawsze\n` +
+        `> ${x.E('mlotek')} **Sklep z młotkami** – ubrania, peleryny, skrzydła, zwierzaki, aury i emotki kupujesz po jednej rzeczy, na zawsze\n` +
         `> ${x.E('refresh')} **Aktualizuje się sam** – o nowej wersji powie Ci sam launcher, a listę zmian znajdziesz na ${x.ch('updates')}\n` +
         '-# Za darmo · Windows 10 i 11 · potrzebny oryginalny Minecraft: Java Edition',
     ),
@@ -190,7 +190,7 @@ function plus(x) {
     text(
       `### ${x.E('sparkles')} Co dostajesz od razu\n` +
         `> ${x.E('crown')} **4 oryginalne peleryny** – Złota, Królewska, Mróz i Karmazyn\n` +
-        `> ${x.E('sparkles')} **Po 4 pierwsze rzeczy z każdego rodzaju** – skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów, a do tego wszystkie nieba w grze\n` +
+        `> ${x.E('sparkles')} **Po 4 pierwsze rzeczy z każdego rodzaju** – koszulki i bluzy, spodnie, buty, rzeczy na twarz i na plecy, aury, skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów, a do tego wszystkie nieba w grze\n` +
         `> ${x.E('mlotek')} **Wszystko inne w Sklepie 50% taniej** – i **10 młotków codziennie** za darmo, do odebrania w Sklepie\n` +
         `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła, własne tło menu w grze i **Kreator peleryny**\n` +
         `> ${x.E('star')} Znaczek Hammer+ (młotek z plusem) przed nickiem na liście graczy (Tab)\n` +
@@ -227,7 +227,8 @@ function shop(x) {
   c.addTextDisplayComponents(
     text(
       `### ${x.E('cart')} Co kupisz\n` +
-        `> ${x.E('crown')} Peleryny (też ruchome), skrzydła, aureole, czapki i zwierzaki\n` +
+        `> ${x.E('crown')} **Ubrania** – koszulki i bluzy, spodnie, buty, rzeczy na twarz i na plecy\n` +
+        `> ${x.E('crown')} Peleryny (też ruchome), skrzydła, aureole, aury, czapki i zwierzaki\n` +
         `> ${x.E('sparkles')} Smugi za postacią, emotki (też **w duecie**) i skórki miecza, kilofa i łuku\n` +
         `> ${x.E('diamond')} **Tylko w Sklepie** – peleryny z obrazka, skórki i limitowane sztuki z numerem\n` +
         `> ${x.E('check')} Kupiona rzecz zostaje na Twoim koncie Minecraft na zawsze i działa bez Hammer+ – widzą ją gracze z Hammer Client\n` +
@@ -262,19 +263,19 @@ function faq(x) {
     ['Gra nie startuje albo się wysypuje', `Otwórz w launcherze **Konsola → Wyślij logi** i wyślij nam link w tickecie **Pomoc z launcherem** na ${x.ch('tickets')}. Podaj wersję Minecrafta i listę modów.`],
     [
       'Jak zwiększyć FPS?',
-      'Zakładka **Optymalizacja** → **Zoptymalizuj wszystko**. Launcher dobierze pamięć, ustawienia Javy i mody wydajnościowe, a wynik sprawdzisz **Testem FPS**. Na laptopie włącz **Tryb laptopa**: na baterii gra dostaje lżejszą grafikę (**Lekki**, **Oszczędny** albo **Maks. bateria**), a na zasilaczu wracają Twoje ustawienia.',
+      'Zakładka **Optymalizacja** → **Zoptymalizuj wszystko**. Launcher dobierze pamięć, ustawienia Javy i mody wydajnościowe i pokaże raport, co zrobił, a wynik sprawdzisz **Testem FPS**. **Kontrola modów** naprawi mody, które się gryzą. W grze pomoże zakładka **Wydajność** w panelu Hammer Client (np. **Tryb turbo**). Na laptopie włącz **Tryb laptopa**: na baterii gra dostaje lżejszą grafikę (**Lekki**, **Oszczędny** albo **Maks. bateria**), a na zasilaczu wracają Twoje ustawienia.',
     ],
     ['Jak zagrać ze znajomym bez serwera?', 'Kliknij **Graj ze znajomymi** obok przycisku GRAJ – launcher otworzy Twój świat i da Ci link zaproszenia dla znajomych. W zakładce **Znajomi** widać, kto teraz gra, a do jego gry dołączasz jednym kliknięciem.'],
     ['Mam instancje w innym launcherze', '**Instancje → Z innego launchera** – CurseForge, Prism Launcher albo MultiMC. Mody, ustawienia, światy i serwery przejdą razem z instancją. Każdą instancję odpalisz też **skrótem na pulpicie** (menu instancji).'],
     [
       'Co to jest Hammer Client?',
-      `Nasz mod w grze – launcher sam dodaje go do instancji Fabric i Quilt. **Prawy Shift** otwiera panel z blisko 100 darmowymi modułami, a zakładka **Świat** zmienia niebo, chmury, mgłę i pogodę – tylko u Ciebie. To nie jest klient z cheatami. Więcej na ${x.ch('launcher')}.`,
+      `Nasz mod w grze – launcher sam dodaje go do instancji Fabric i Quilt. **Prawy Shift** otwiera panel z ponad 120 darmowymi modułami. Zakładka **Świat** zmienia niebo, chmury, mgłę i pogodę, a **Klimaty** ustawiają cały nastrój świata jednym kliknięciem – tylko u Ciebie. Bez cheatów: tylko wygląd i to, co gra sama pokazuje. Więcej na ${x.ch('launcher')}.`,
     ],
   ];
   const plusQa = [
     ['Co daje Hammer+?', `Wygląd i wygodę – bez przewagi w grze: 4 oryginalne peleryny i po 4 pierwsze rzeczy z każdego rodzaju od razu, wszystko inne w Sklepie 50% taniej i 10 młotków dziennie. Wszystko opisaliśmy na ${x.ch('plus')}.`],
     ['Jak kupić Hammer+ albo młotki?', 'W launcherze: **Sklep → „Hammer+ i młotki”**. Hammer+ kupisz na czas albo jako **subskrypcję co miesiąc** (także w zestawie z młotkami) – anulujesz ją w każdej chwili w launcherze. Płacisz online przez Stripe, a cenę widzisz przed zapłatą.'],
-    ['Czym są młotki 🔨?', 'Walutą Sklepu w launcherze. Kupujesz za nie peleryny, skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów – po jednej rzeczy, na zawsze, także bez Hammer+. Młotki i zakupy są przypisane do konta Minecraft.'],
+    ['Czym są młotki 🔨?', 'Walutą Sklepu w launcherze. Kupujesz za nie ubrania, peleryny, skrzydła, aureole, aury, czapki, zwierzaki, smugi, emotki i skórki przedmiotów – po jednej rzeczy, na zawsze, także bez Hammer+. Młotki i zakupy są przypisane do konta Minecraft.'],
     ['Mam kod – gdzie go wpisać?', 'W launcherze, w **„Mam kod”** – kod z giveawayu, konkursu albo od nas. Działa na koncie Minecraft, dla którego go wystawiono, więc to konto musi być wybrane w launcherze.'],
     ['Jak dostać Hammer+ albo młotki za darmo?', `Zaproś znajomych: na stronie launchera (strona **Polecaj**) masz swój link – ${REFERRAL}. Klikaj też **Dołącz** pod giveawayami na ${x.ch('giveaways')}.`],
     ['Mam pomysł na nową funkcję', `Super – napisz go na ${x.ch('suggestions')}. Czytamy wszystkie.`],
@@ -632,23 +633,27 @@ function client(x) {
   const c = container(COLORS.brand);
   header(
     c,
-    `# ${x.E('sparkles')} Hammer Client – nasz mod w grze\nLauncher sam dodaje go do instancji Fabric i Quilt. **Prawy Shift** otwiera panel modułów – jest ich blisko 100 i wszystkie są **za darmo**. ` +
-      'Działa na Twoim ekranie – to nie jest klient z cheatami.',
+    `# ${x.E('sparkles')} Hammer Client – nasz mod w grze\nLauncher sam dodaje go do instancji Fabric i Quilt. **Prawy Shift** otwiera panel modułów – jest ich ponad 120 i wszystkie są **za darmo**. ` +
+      'Bez cheatów – tylko wygląd i to, co gra sama pokazuje.',
     x.icon,
   );
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
       `### ${x.E('moon')} Zakładka „Świat” – tylko u Ciebie\n` +
+        `> ${x.E('sparkles')} **Klimaty** – dziesięć gotowych nastrojów świata (np. Cyber, Sakura, Kosmos): niebo, mgła, drobinki i kolory jednym kliknięciem\n` +
         `> ${x.E('sun')} **Niebo** – 28 nieb z pełnymi ustawieniami: kolory, warstwy, obiekt na niebie i jakość\n` +
         `> ${x.E('cloud')} **Mokry świat**, chmury, mgła, własna pogoda i pora dnia – także „jak na zegarku”\n` +
-        `> ${x.E('sparkles')} Cząsteczki otoczenia, efekty na niebie, fala przy lądowaniu, animacje bloków, ślady stóp i oddech na mrozie\n` +
+        `> ${x.E('sparkles')} Cząsteczki otoczenia, efekty na niebie, fala przy lądowaniu, animacje bloków, ślady stóp, oddech na mrozie i **Filtr kolorów**\n` +
+        `### ${x.E('flame')} Efekty i wydajność\n` +
+        `> ${x.E('flame')} **Efekty zabójstwa** i **trafienia**, **Ślad miecza**, **Energia**, Krąg skoku, Rozpad i Siatka – widzisz je tylko Ty\n` +
+        `> ${x.E('rocket')} Zakładka **Wydajność**: **Tryb turbo**, limity bytów, skrzyń i tabliczek oraz Statystyki FPS\n` +
         `### ${x.E('target')} Pod ręką\n` +
         `> ${x.E('camera')} **F6** – tryb foto · **J** – podsumowanie sesji · **K** – lista zadań · **M** – mapa świata · **C** – zoom\n` +
         `> ${x.E('music')} **H** – koło emotek, także **w duecie** (drugi gracz przyjmuje zaproszenie pod **U**) · **Z** – reakcje nad głową\n` +
-        `> ${x.E('gear')} Edytor HUD, minimapa, waypointy, punkt śmierci, kalkulator w czacie, tryb streamera, tryb AFK i dużo więcej\n` +
+        `> ${x.E('gear')} Edytor HUD (uchwyty, przyciąganie, siatka, Ctrl+Z), minimapa, waypointy, punkt śmierci, kalkulator w czacie, tryb streamera, tryb AFK i dużo więcej\n` +
         `### ${x.E('crown')} Twój wygląd w grze\n` +
-        '> Peleryny (też z **Kreatora peleryny**), skrzydła, aureole, czapki, zwierzaki, smugi i skórki miecza, kilofa i łuku – widzą je wszyscy gracze z Hammer Client, a na liście graczy (Tab) masz znaczek **H** albo **H+**\n' +
+        '> Ubrania (koszulki, spodnie, buty), rzeczy na twarz i na plecy, peleryny (też z **Kreatora peleryny**), skrzydła, aureole, aury, czapki, zwierzaki, smugi i skórki miecza, kilofa i łuku – widzą je wszyscy gracze z Hammer Client, a na liście graczy (Tab) masz znaczek **H** albo **H+**\n' +
         `-# Wygląd wybierasz w launcherze na stronie **Skórka**, a kupujesz w **Sklepie** (${x.ch('plus')}). Każdy klawisz zmienisz w panelu: **Ustawienia → Klawisze**.`,
     ),
   );

@@ -642,7 +642,7 @@ AI panel („Jarvis”) begins with nothing else.
   crazy funkcji … więcej modułów … ten hud tam gdzie się zmienia wielkość … więcej kosmetyków … nawet spodnie, koszulki”;
   four TikToks of other clients as reference – ideas only; **no cheats**: „ja mam legit launcher bez cheatów”). Built by
   five helpers in parallel, merged on 22 December. The bot side needs „Wdróż” **together with publishing 2.0.6** (the
-  Hammer+ set and the Sklep catalogue grow). The website and Discord texts do not describe it yet.
+  website and the Discord texts describe it – see below; the Sklep's new things alone would wait by themselves).
   - **The legit line for every client feature**: only looks on the player's own screen, cosmetics other Hammer Client
     players see, and information the game already shows. Never: anything through walls, other players' health / armour
     / inventory, x-ray, tracers, bigger hitboxes or reach, anything the character does by itself, anything extra sent to
@@ -724,6 +724,27 @@ AI panel („Jarvis”) begins with nothing else.
     renderer runs from `file://`). `test/emotefigure.test.js`. Seen only in headless Chromium with software WebGL –
     **not in Electron, not on Windows**. **Not there**: emote props (guitar, gloves) and particles in the launcher's
     preview, play-on-hover on tiles; the code-gift window still shows the plain icon.
+  - **Website and Discord texts for 2.0.6** (helper W; **deploy them with publishing 2.0.6** – unlike the Sklep's new
+    things they are not held back, so after „Wdróż” the site and the Discord cards describe the wardrobe, Klimaty and
+    „120+ modułów” at once). Start page: a clip in the hero, clip + text blocks (`.duo`), a clickable strip of the
+    ten moods (`[data-moods]` in `launcher.js`), a wardrobe block and **„Sprawdź plik sam”** (`#sprawdz-plik`: the
+    SHA-512 of the current installer from `/updates/latest.yml` – top-level `path:` / `sha512:` – the PowerShell
+    command and a compare field; asked only when the news feed names a release, nothing is sent anywhere; not run on
+    Windows). Funkcje: five launcher recordings, Klimaty / Efekty / Edytor HUD / Wydajność in the Hammer Client part,
+    the wardrobe with the Sklep clip in Wygląd; Hammer+, Młotki, Pomoc (7 new questions) and regulamin §7 follow.
+    **Clips**: `node tools/record-launcher-clips.js [names] [--stills] [--sheet=dir]` records graj, szukaj, instancja,
+    mody, optymalizacja, motywy, skorka, sklep (1280×800, 30 fps, 2–4 minutes each) with a camera (`r.zoomTo` /
+    `r.zoomOut`); a finished clip – and its poster – begins `LOOP_FADE` (0.7 s) into the run, because the end fades
+    into the head, so nothing may change the page before that moment (the first Skórka poster was an empty panel).
+    **Game pictures** come from `tools/film/site-pictures.py` (real captures → `web/public/assets/launcher/gra/`, no
+    FPS numbers, no player names). `test/launcher-contracts.test.js` ties the site to the code: wardrobe numbers and
+    outfit names = `shop.FOR_SALE`, the Hammer+ examples = `plusset.DEFAULT_KEYS`, the ten mood names = the mod's
+    `pl_pl.json` (`option.mood_*`), every picture / clip named on start and Funkcje exists. Discord: #informacje,
+    #hammer-plus-i-młotki, the FAQ, the Hammer Client card, `/launcher`, chat hints and Hammer AI's prompt say the
+    same as the site (the free Groq prompt must stay ≤ 3500 characters – `aiassistant-free.test.js` – and is close to
+    it; `dzial_panelu` „sklep” is at 4815 of 6000 characters). Seen in Chromium at 1366 / 390 only.
+    Discord ideas W left, **not built** (offer them when he asks): „Klimat tygodnia”, #stylizacje with an outfit of
+    the week, `/funkcja <nazwa>`, a „Sprawdź plik” button in #pobierz, a pinned „Legit” card.
   - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects, the wardrobe, the HUD editor, „Wydajność” and the filters.
