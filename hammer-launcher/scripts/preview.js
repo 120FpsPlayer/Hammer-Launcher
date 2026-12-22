@@ -2054,12 +2054,14 @@ async function main() {
       if (!dev.width || dev.right > pill.left - 8) out.push('„developed by 120FpsPlayer” nachodzi na przycisk dźwięku');
       for (const el of document.querySelectorAll('#view .card, #view .plus-hero')) {
         const r = el.getBoundingClientRect();
+        if (!r.width && !r.height) continue; // (a card that is not shown: Ustawienia shows one category at a time)
         const v = view.getBoundingClientRect();
         if (r.right > v.right + 1 || r.left < v.left - 1) out.push(`karta wystaje poza stronę (${el.querySelector('h2,h1')?.textContent ?? '?'})`);
       }
       for (const el of document.querySelectorAll('#view .set-row .ctl, #view .cloud-acts, #view .code-row, #view .plus-acts')) {
         const card = el.closest('.card, .plus-hero').getBoundingClientRect();
         const r = el.getBoundingClientRect();
+        if (!r.width && !r.height) continue;
         if (r.right > card.right - 4 || r.left < card.left + 4) out.push(`kontrolka wystaje poza kartę (${el.closest('.set-row')?.querySelector('b')?.firstChild?.textContent ?? el.className})`);
       }
       return out;
