@@ -76,7 +76,7 @@ const PAGES = [
   {
     id: 'funkcje', slug: 'funkcje', file: 'funkcje.html', head: HEAD_SCRIPT,
     title: `Funkcje – ${BRAND}`,
-    description: 'Co potrafi Hammer Launcher: instancje, ponad tysiąc modów z Modrinth i FPS boost jednym kliknięciem, Hammer Client w grze oraz motywy i peleryny. Zobacz krótkie nagrania z launchera.',
+    description: 'Co potrafi Hammer Launcher: instancje, ponad tysiąc modów z Modrinth i FPS boost jednym kliknięciem, Hammer Client w grze z Klimatami i efektami oraz garderoba, motywy i peleryny. Zobacz krótkie nagrania z launchera.',
   },
   {
     id: 'hammer-plus', slug: 'hammer-plus', file: 'hammer-plus.html',
@@ -86,7 +86,7 @@ const PAGES = [
   {
     id: 'mlotki', slug: 'mlotki', file: 'mlotki.html', only: 'launcher',
     title: `Młotki – Sklep w launcherze – ${BRAND}`,
-    description: 'Młotki to waluta Sklepu w Hammer Launcherze: kupujesz za nie peleryny, skrzydła, czapki, zwierzaki, emotki i skórki przedmiotów – po jednej rzeczy, na zawsze. Gracze z Hammer+ dostają młotki codziennie.',
+    description: 'Młotki to waluta Sklepu w Hammer Launcherze: kupujesz za nie ubrania, peleryny, skrzydła, czapki, zwierzaki, emotki i skórki przedmiotów – po jednej rzeczy, na zawsze. Gracze z Hammer+ dostają młotki codziennie.',
   },
   {
     id: 'polecaj', slug: 'polecaj', file: 'polecaj.html',

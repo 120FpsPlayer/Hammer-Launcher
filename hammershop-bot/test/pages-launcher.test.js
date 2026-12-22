@@ -766,3 +766,84 @@ test('Funkcje in a browser: three parts, one at a time – the switcher, deep li
     await browser.close();
   }
 });
+
+test('the start page in a browser: the „Klimaty” strip swaps the picture, „Sprawdź plik sam” shows the installer\'s SHA-512 and compares a pasted one – and asks for nothing while no version is out', { skip: !pw && 'Playwright is not installed' }, async () => {
+  const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const sum = crypto.createHash('sha512').update('the installer').digest();
+  const hex = sum.toString('hex');
+  const published = webStore.currentRelease()?.version ?? null; // (an earlier test may have published one)
+  try {
+    for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+      const w = viewport.width;
+      webStore.setCurrentRelease(null);
+      const open = async () => {
+        const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
+        await context.setExtraHTTPHeaders({ 'x-forwarded-for': `10.9.6.${w % 250}` });
+        const tab = await context.newPage();
+        const problems = [];
+        const asked = [];
+        tab.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+        tab.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+        tab.on('request', (r) => asked.push(new URL(r.url()).pathname));
+        await tab.goto(`${base}/`, { waitUntil: 'networkidle' });
+        return { context, tab, problems, asked };
+      };
+
+      // No version published: the block says so and the update file is never asked for (it would answer 404).
+      let { context, tab, problems, asked } = await open();
+      await tab.locator('#sprawdz-plik').scrollIntoViewIfNeeded();
+      await tab.waitForFunction(() => /razem z wersją do pobrania/.test(document.getElementById('verify-wait').textContent));
+      assert.equal(await tab.locator('#verify-data').isVisible(), false);
+      assert.equal(asked.includes('/updates/latest.yml'), false, 'nothing asked without a release');
+
+      // The moods: a click puts that mood's picture and words on the stage; one button is pressed at a time.
+      const strip = tab.locator('#klimaty [data-moods]');
+      await strip.scrollIntoViewIfNeeded();
+      const picks = strip.locator('.mood-pick');
+      assert.equal(await picks.count(), 11, 'no mood + the ten moods');
+      const pick = strip.locator('.mood-pick', { hasText: 'Płonący świat' });
+      await pick.click();
+      await tab.waitForFunction(() => /klimat-inferno\.webp$/.test(document.querySelector('#klimaty .mood-img').getAttribute('src')));
+      assert.equal(await strip.locator('.mood-caption b').innerText(), 'Płonący świat');
+      assert.match(await strip.locator('.mood-img').getAttribute('alt'), /Płonący świat/);
+      assert.deepEqual(await picks.evaluateAll((list) => list.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent.trim())), ['Płonący świat']);
+      assert.ok(await tab.evaluate(() => document.querySelector('#klimaty .mood-img').naturalWidth > 0), 'the picture loaded');
+      assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${w}: nothing wider than the screen`);
+      assert.deepEqual(problems, [], `${w}: no errors without a release`);
+      await context.close();
+
+      // A version is out: its file name, the command for Windows and the checksum as Windows prints it (hex, capitals).
+      webStore.saveRelease({ version: '9.9.9', file: 'Hammer-Launcher-Setup-9.9.9.exe', at: Date.now(), size: 1234567, sha512: sum.toString('base64') });
+      webStore.setCurrentRelease('9.9.9');
+      ({ context, tab, problems, asked } = await open());
+      await tab.locator('#sprawdz-plik').scrollIntoViewIfNeeded();
+      await tab.locator('#verify-data').waitFor({ state: 'visible' });
+      assert.ok(asked.includes('/updates/latest.yml'));
+      assert.equal(await tab.locator('#verify-file').innerText(), 'Hammer-Launcher-Setup-9.9.9.exe');
+      assert.equal((await tab.locator('#verify-hash').innerText()).replace(/\s+/g, ''), hex.toUpperCase());
+      assert.equal(await tab.locator('#verify-cmd').innerText(), '(Get-FileHash "$HOME\\Downloads\\Hammer-Launcher-Setup-9.9.9.exe" -Algorithm SHA512).Hash');
+      const field = tab.locator('#verify-input');
+      const result = tab.locator('#verify-result');
+      await field.fill(`  ${hex.toUpperCase().replace(/(.{32})/g, '$1 ')}\n`); // pasted with spaces and a line break
+      assert.match(await result.innerText(), /Zgadza się/);
+      assert.match(await result.getAttribute('class'), /\bok\b/);
+      await field.fill(crypto.createHash('sha512').update('another file').digest('hex'));
+      assert.match(await result.innerText(), /Nie zgadza się/);
+      assert.match(await result.getAttribute('class'), /\bbad\b/);
+      await field.fill(crypto.createHash('sha256').update('the installer').digest('hex'));
+      assert.match(await result.innerText(), /SHA-256/);
+      await field.fill(hex.slice(0, 40));
+      assert.match(await result.innerText(), /128 znaków/);
+      await field.fill('');
+      assert.equal(await result.innerText(), '');
+      assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${w}: nothing wider than the screen`);
+      assert.deepEqual(problems, [], `${w}: no errors with a release`);
+      await context.close();
+      webStore.removeRelease('9.9.9');
+    }
+  } finally {
+    webStore.removeRelease('9.9.9');
+    webStore.setCurrentRelease(published);
+    await browser.close();
+  }
+});

@@ -4,9 +4,9 @@
       <p class="eyebrow">Funkcje</p>
       <h1 id="page-h">Wszystko do grania w&nbsp;jednym oknie</h1>
       <nav class="parts" id="parts" aria-label="Części strony Funkcje">
-        <a class="part-tab" id="part-tab-launcher" href="#launcher"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg></span><span class="part-name"><b>Launcher</b><small>Instancje, mody, FPS boost</small></span></a>
-        <a class="part-tab" id="part-tab-hammer-client" href="#hammer-client"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg></span><span class="part-name"><b>Hammer Client</b><small>Menu, HUD i&nbsp;moduły w&nbsp;grze</small></span></a>
-        <a class="part-tab" id="part-tab-wyglad" href="#wyglad"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-palette"/></svg></span><span class="part-name"><b>Wygląd</b><small>Motywy, peleryny, dodatki</small></span></a>
+        <a class="part-tab" id="part-tab-launcher" href="#launcher"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg></span><span class="part-name"><b>Launcher</b><small>Instancje, mody, FPS boost, Szukaj</small></span></a>
+        <a class="part-tab" id="part-tab-hammer-client" href="#hammer-client"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg></span><span class="part-name"><b>Hammer Client</b><small>Klimaty, efekty, HUD i&nbsp;moduły</small></span></a>
+        <a class="part-tab" id="part-tab-wyglad" href="#wyglad"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-palette"/></svg></span><span class="part-name"><b>Wygląd</b><small>Garderoba, Sklep, motywy</small></span></a>
       </nav>
     </div>
   </section>
@@ -19,6 +19,7 @@
           <h2 id="launcher-h">Zobacz launcher w&nbsp;akcji</h2>
           <div class="tablist" role="tablist" aria-label="Funkcje launchera">
             <button class="tab" role="tab" type="button" id="tab-graj" aria-controls="pane-graj" aria-selected="true"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>Graj</button>
+            <button class="tab" role="tab" type="button" id="tab-szukaj" aria-controls="pane-szukaj" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg>Szukaj</button>
             <button class="tab" role="tab" type="button" id="tab-instancje" aria-controls="pane-instancje" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>Instancje</button>
             <button class="tab" role="tab" type="button" id="tab-mody" aria-controls="pane-mody" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg>Mody</button>
             <button class="tab" role="tab" type="button" id="tab-opt" aria-controls="pane-opt" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-gauge"/></svg>Optymalizacja</button>
@@ -31,23 +32,35 @@
               <p>Wybierasz instancję, klikasz GRAJ – launcher sam pobiera grę, właściwą Javę i&nbsp;loader modów, a&nbsp;Ty widzisz, co się dzieje.</p>
               <ul class="checks">
                 <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Pobieranie i instalacja bez Twojej pomocy</li>
-                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Aktualności i&nbsp;skrót do Discorda na ekranie głównym</li>
+                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>„Wróć do gry” i&nbsp;„Znajomi w&nbsp;grze” od razu pod przyciskiem GRAJ</li>
                 <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Po grze podsumowanie sesji i&nbsp;Twoje zrzuty ekranu</li>
               </ul>
             </div>
-            <figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/graj-poster.webp" aria-label="Nagranie z launchera: wybór instancji, kliknięcie GRAJ i uruchamianie gry"><source src="/assets/launcher/clips/graj.webm" type="video/webm"><source src="/assets/launcher/clips/graj.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure>
+            <figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/graj-poster.webp" aria-label="Nagranie z launchera: wybór instancji, kliknięcie GRAJ, pobieranie i uruchomiona gra"><source src="/assets/launcher/clips/graj.webm" type="video/webm"><source src="/assets/launcher/clips/graj.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="pane-szukaj" aria-labelledby="tab-szukaj" tabindex="0">
+            <div class="pane-copy">
+              <h3>Wszystko znajdziesz w&nbsp;sekundę</h3>
+              <p>Kliknij <b>Szukaj…</b> albo naciśnij <b>Ctrl+K</b> i&nbsp;zacznij pisać. Launcher znajdzie stronę, instancję, serwer, znajomego, a&nbsp;nawet jedno konkretne ustawienie.</p>
+              <ul class="checks">
+                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Wpisujesz „ram” – trafiasz prosto do ustawienia pamięci</li>
+                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Menu w&nbsp;pięciu grupach: Gra, Zawartość, Więcej FPS, Wygląd, Launcher</li>
+                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Ustawienia w&nbsp;dziesięciu kategoriach z&nbsp;własną wyszukiwarką</li>
+              </ul>
+            </div>
+            <figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/szukaj-poster.webp" aria-label="Nagranie z launchera: okno Szukaj, wpisywanie słów i przejście do znalezionej strony"><source src="/assets/launcher/clips/szukaj.webm" type="video/webm"><source src="/assets/launcher/clips/szukaj.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure>
           </div>
           <div class="tabpanel" role="tabpanel" id="pane-instancje" aria-labelledby="tab-instancje" tabindex="0">
             <div class="pane-copy">
               <h3>Osobny Minecraft na każdą okazję</h3>
-              <p>Każda instancja ma własne mody, światy i&nbsp;ustawienia – survival, PvP i&nbsp;paczka modów nigdy sobie nie przeszkadzają.</p>
+              <p>Każda instancja ma własne mody, światy i&nbsp;ustawienia – survival, PvP i&nbsp;paczka modów nigdy sobie nie przeszkadzają. A&nbsp;każda ma teraz <b>własną stronę</b>: mody, światy, serwery, zrzuty, konsola i&nbsp;ustawienia w&nbsp;jednym miejscu.</p>
               <ul class="checks">
                 <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Vanilla, Fabric, Quilt, Forge i&nbsp;NeoForge – dowolna wersja gry</li>
-                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Import paczek .mrpack i&nbsp;przeciąganie własnych plików</li>
+                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Import paczek .mrpack i&nbsp;instancji z&nbsp;CurseForge, Prism i&nbsp;MultiMC</li>
                 <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Całą instancję wyślesz znajomemu jednym kodem</li>
               </ul>
             </div>
-            <figure class="shot"><picture><source type="image/webp" srcset="/assets/launcher/instancje.webp"><img loading="lazy" src="/assets/launcher/instancje.jpg" width="1100" height="692" alt="Zakładka Instancje: kilka instancji z różnymi wersjami gry i loaderami"></picture></figure>
+            <figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/instancja-poster.webp" aria-label="Nagranie z launchera: strona jednej instancji i jej zakładki Mody, Światy, Zrzuty i Ustawienia"><source src="/assets/launcher/clips/instancja.webm" type="video/webm"><source src="/assets/launcher/clips/instancja.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure>
           </div>
           <div class="tabpanel" role="tabpanel" id="pane-mody" aria-labelledby="tab-mody" tabindex="0">
             <div class="pane-copy">
@@ -64,26 +77,30 @@
           <div class="tabpanel" role="tabpanel" id="pane-opt" aria-labelledby="tab-opt" tabindex="0">
             <div class="pane-copy">
               <h3>FPS boost jednym kliknięciem</h3>
-              <p>Przycisk <b>Zoptymalizuj wszystko</b> dobiera pamięć, ustawienia Javy i&nbsp;mody wydajnościowe pod Twój komputer i&nbsp;wersję gry.</p>
+              <p>Blok <b>Szybko</b> ma jeden przycisk: <b>Zoptymalizuj wszystko</b> dobiera pamięć, ustawienia Javy i&nbsp;mody wydajnościowe pod Twój komputer i&nbsp;wersję gry – a&nbsp;potem pokazuje raport, co zrobił i&nbsp;dlaczego.</p>
               <ul class="checks">
-                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Sodium, Lithium, FerriteCore i&nbsp;inne sprawdzone mody</li>
-                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Presety grafiki – od słabego komputera po jakość, z&nbsp;limitem FPS dobranym do monitora</li>
+                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Sodium, Lithium, FerriteCore i&nbsp;inne sprawdzone mody FPS</li>
+                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span><b>Ulepszenia gry</b> na życzenie: dynamiczne światła, lepsze dźwięki, daleki horyzont</span></li>
+                <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span><b>Kontrola modów</b> znajdzie mody, które się gryzą, i&nbsp;naprawi je jednym kliknięciem</span></li>
                 <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Test FPS pokaże, ile naprawdę zyskałeś – i&nbsp;podpowie, co jeszcze zmienić</li>
               </ul>
             </div>
-            <figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/optymalizacja-poster.webp" aria-label="Nagranie z launchera: przycisk Zoptymalizuj wszystko i podsumowanie zmian"><source src="/assets/launcher/clips/optymalizacja.webm" type="video/webm"><source src="/assets/launcher/clips/optymalizacja.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure>
+            <figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/optymalizacja-poster.webp" aria-label="Nagranie z launchera: przycisk Zoptymalizuj wszystko, raport i przełączniki Ulepszeń gry"><source src="/assets/launcher/clips/optymalizacja.webm" type="video/webm"><source src="/assets/launcher/clips/optymalizacja.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure>
           </div>
         </div>
       </div>
 
       <h2 class="more-title reveal">I to nie wszystko</h2>
       <div class="bento">
-        <article class="tile reveal"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg></span><h3>Graj ze znajomymi</h3><p>Zaproszenia jednym linkiem, polecane serwery i&nbsp;udostępnianie całej instancji jednym kodem.</p></article>
+        <article class="tile reveal"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg></span><h3>Graj ze znajomymi</h3><p>Przycisk „Dołącz do gry” przy znajomym, zaproszenia jednym linkiem, polecane serwery i&nbsp;udostępnianie całej instancji jednym kodem.</p></article>
         <article class="tile reveal" data-d="1"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span><h3>Twoje konto Microsoft</h3><p>Logujesz się oficjalnie przez Microsoft – launcher nie widzi Twojego hasła. Potrzebujesz Minecraft: Java Edition.</p></article>
         <article class="tile reveal" data-d="2"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-terminal"/></svg></span><h3>Crash? Wyjaśnimy po polsku</h3><p>Gdy gra się wyłączy, launcher powie, co się stało i&nbsp;co zrobić – bez czytania logów.</p></article>
         <article class="tile reveal"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span><h3>Światy i&nbsp;serwery z&nbsp;Minecrafta</h3><p>Przeniesiesz je ze zwykłego launchera jednym kliknięciem – bez grzebania w&nbsp;folderach.</p></article>
         <article class="tile reveal" data-d="1"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-shirt"/></svg></span><h3>Skórki bez minecraft.net</h3><p>Skórkę i&nbsp;pelerynę zmieniasz prosto w&nbsp;launcherze – zmiana trafia od razu na Twoje konto.</p></article>
         <article class="tile reveal" data-d="2"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></span><h3>Aktualizuje się sam</h3><p>Nowa wersja pobiera się w&nbsp;tle i&nbsp;instaluje przy następnym uruchomieniu. Nic nie pobierasz drugi raz.</p></article>
+        <article class="tile reveal"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg></span><h3>Tryb laptopa</h3><p>Na baterii launcher sam obniża limit FPS i&nbsp;zasięg widzenia, a&nbsp;po podłączeniu kabla oddaje Twoje ustawienia. Trzy poziomy mocy.</p></article>
+        <article class="tile reveal" data-d="1"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg></span><h3>Ostrzeże przed startem</h3><p>Za mało pamięci albo miejsca na dysku, za duży zasięg widzenia, bardzo ciężka paczka tekstur – dowiesz się, zanim gra zacznie się ciąć.</p></article>
+        <article class="tile reveal" data-d="2"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg></span><h3>Skróty i&nbsp;pasek „Teraz”</h3><p>Klawisz „?” pokazuje wszystkie skróty, a&nbsp;pod menu zawsze widzisz, co się dzieje: działającą grę i&nbsp;pobierania.</p></article>
       </div>
     </div>
   </section>
@@ -112,6 +129,7 @@
           <p class="eyebrow">Hammer Client w&nbsp;grze</p>
           <h2 id="client-h">Twój Minecraft, tylko lepszy</h2>
           <p class="sub">W instancjach Fabric i&nbsp;Quilt launcher sam dodaje Hammer Client – własne menu, panel modułów i&nbsp;HUD po polsku. Od Minecrafta 1.8.9 do najnowszej wersji (ze starszych: 1.8.9, 1.16.5, 1.17.1, 1.18.2 i&nbsp;1.19.1–1.19.4, od 1.20 każda; na 1.8.9 lżejsza wersja – menu, panel, HUD, minimapa, zoom i&nbsp;przełączany sprint).</p>
+          <p class="legit"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg><span><b>Bez cheatów.</b> Tylko wygląd i&nbsp;to, co gra sama pokazuje – nic przez ściany, nic, co gra za Ciebie.</span></p>
           <figure class="tab-card">
             <img loading="lazy" src="/assets/launcher/tab-znaczki.webp" width="1010" height="350" alt="Lista graczy w grze ze znaczkami Hammer (młotek) i Hammer+ (młotek z plusem) przed nickami">
             <figcaption><b>Znaczek Hammer w&nbsp;Tab</b> Na liście graczy widać, kto też gra na Hammerze – młotek z&nbsp;logo, a&nbsp;młotek z&nbsp;plusem ma Hammer+.</figcaption>
@@ -122,11 +140,98 @@
         </div>
       </div>
       <ul class="client-list">
-        <li class="reveal"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg></span><div><b>Ponad 50 modułów</b><span>Panel pod prawym Shiftem – każdy moduł z&nbsp;własnymi ustawieniami i&nbsp;profilami.</span></div></li>
-        <li class="reveal" data-d="1"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-hud"/></svg></span><div><b>Edytor HUD</b><span>FPS, CPS, klawisze, koordynaty, kompas, pancerz i&nbsp;efekty – tam, gdzie chcesz.</span></div></li>
-        <li class="reveal" data-d="2"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></span><div><b>Zoom, freelook i&nbsp;fullbright</b><span>Zoom pod C, przełączany sprint, własny celownik, pora dnia i&nbsp;pogoda.</span></div></li>
-        <li class="reveal" data-d="3"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg></span><div><b>Waypointy</b><span>Zaznacz dom, bazę albo miejsce śmierci i&nbsp;zawsze trafisz z&nbsp;powrotem.</span></div></li>
+        <li class="reveal"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg></span><div><b>Ponad 120 modułów</b><span>Panel pod prawym Shiftem w&nbsp;pięciu zakładkach – HUD, Rozgrywka, Wygląd, Świat i&nbsp;Wydajność. Każdy moduł z&nbsp;własnymi ustawieniami i&nbsp;profilami.</span></div></li>
+        <li class="reveal" data-d="1"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-hud"/></svg></span><div><b>Nowy edytor HUD</b><span>Ramka z&nbsp;uchwytami, przyciąganie do krawędzi, siatka i&nbsp;Ctrl+Z – FPS, CPS, klawisze, koordynaty i&nbsp;reszta tam, gdzie chcesz.</span></div></li>
+        <li class="reveal" data-d="2"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></span><div><b>Zoom, freelook i&nbsp;fullbright</b><span>Zoom pod C, przełączany sprint, własny celownik, tryb foto pod F6, pora dnia i&nbsp;pogoda.</span></div></li>
+        <li class="reveal" data-d="3"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg></span><div><b>Waypointy i&nbsp;mapa</b><span>Zaznacz dom, bazę albo miejsce śmierci, zajrzyj na minimapę albo mapę świata pod M – zawsze trafisz z&nbsp;powrotem.</span></div></li>
       </ul>
+    </div>
+  </section>
+
+  <section class="section" id="klimaty" aria-labelledby="moods-h">
+    <div class="wrap">
+      <header class="sec-head reveal">
+        <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg>Klimaty · za darmo</p>
+        <h2 id="moods-h">Ta sama gra, <span class="fire">inny klimat</span></h2>
+        <p class="sub">Jeden klik i&nbsp;cały świat ma nowy nastrój: niebo, mgła, drobinki w&nbsp;powietrzu, pora dnia i&nbsp;kolory ustawiają się razem. Bez shaderów. Kliknij i&nbsp;zobacz to samo miejsce w&nbsp;dziesięciu wersjach.</p>
+      </header>
+      <div class="moods reveal" data-moods>
+        <figure class="shot mood-stage">
+          <img class="mood-img" loading="lazy" src="/assets/launcher/gra/klimat-violet.webp" width="960" height="540" alt="Świat Minecrafta w klimacie Fioletowa noc: zorza, gwiazdy i fioletowa mgła">
+          <figcaption class="mood-caption" aria-live="polite"><b>Fioletowa noc</b><span>Zorza na całym niebie, gwiazdy i fioletowa mgła po horyzont.</span></figcaption>
+        </figure>
+        <div class="mood-picks" role="group" aria-label="Klimat świata">
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-off.webp" data-text="Zwykły Minecraft – punkt wyjścia. Teraz kliknij któryś klimat." data-alt="Zwykły świat Minecrafta bez klimatu: zielona trawa i błękitne niebo"><img loading="lazy" src="/assets/launcher/gra/klimat-off-s.webp" width="192" height="108" alt=""><span>Bez klimatu</span></button>
+          <button type="button" class="mood-pick" aria-pressed="true" data-src="/assets/launcher/gra/klimat-violet.webp" data-text="Zorza na całym niebie, gwiazdy i fioletowa mgła po horyzont." data-alt="Świat Minecrafta w klimacie Fioletowa noc: zorza, gwiazdy i fioletowa mgła"><img loading="lazy" src="/assets/launcher/gra/klimat-violet-s.webp" width="192" height="108" alt=""><span>Fioletowa noc</span></button>
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-inferno.webp" data-text="Czerwone niebo, żar przy ziemi i iskry w powietrzu." data-alt="Świat Minecrafta w klimacie Płonący świat: czerwone niebo i iskry"><img loading="lazy" src="/assets/launcher/gra/klimat-inferno-s.webp" width="192" height="108" alt=""><span>Płonący świat</span></button>
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-sakura.webp" data-text="Różowy świt i płatki wiśni niesione wiatrem." data-alt="Świat Minecrafta w klimacie Sakura: różowe niebo i płatki wiśni"><img loading="lazy" src="/assets/launcher/gra/klimat-sakura-s.webp" width="192" height="108" alt=""><span>Sakura</span></button>
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-cyber.webp" data-text="Neonowa siatka na niebie i świecąca kula nad horyzontem." data-alt="Świat Minecrafta w klimacie Cyber: granatowe niebo z neonową siatką i świecącą kulą"><img loading="lazy" src="/assets/launcher/gra/klimat-cyber-s.webp" width="192" height="108" alt=""><span>Cyber</span></button>
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-cosmos.webp" data-text="Czarna dziura, gwiazdy i kometa nad głową." data-alt="Świat Minecrafta w klimacie Kosmos: czarna dziura i gwiazdy na niebie"><img loading="lazy" src="/assets/launcher/gra/klimat-cosmos-s.webp" width="192" height="108" alt=""><span>Kosmos</span></button>
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-ocean.webp" data-text="Niebo jak pod wodą: bąbelki, promienie światła i płaszczka." data-alt="Świat Minecrafta w klimacie Głębia oceanu: niebieskie niebo z bąbelkami i płaszczką"><img loading="lazy" src="/assets/launcher/gra/klimat-ocean-s.webp" width="192" height="108" alt=""><span>Głębia oceanu</span></button>
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-golden.webp" data-text="Ciepły zachód słońca i świetliki nad trawą." data-alt="Świat Minecrafta w klimacie Złota godzina: pomarańczowy zachód słońca"><img loading="lazy" src="/assets/launcher/gra/klimat-golden-s.webp" width="192" height="108" alt=""><span>Złota godzina</span></button>
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-winter.webp" data-text="Jasny błękit i śnieg wirujący w powietrzu." data-alt="Świat Minecrafta w klimacie Zimowa cisza: jasnoniebieskie niebo i płatki śniegu"><img loading="lazy" src="/assets/launcher/gra/klimat-winter-s.webp" width="192" height="108" alt=""><span>Zimowa cisza</span></button>
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-dream.webp" data-text="Miękka mgła, pastelowe niebo i wielki księżyc." data-alt="Świat Minecrafta w klimacie Sen: pastelowa mgła i duży księżyc"><img loading="lazy" src="/assets/launcher/gra/klimat-dream-s.webp" width="192" height="108" alt=""><span>Sen</span></button>
+          <button type="button" class="mood-pick" aria-pressed="false" data-src="/assets/launcher/gra/klimat-noir.webp" data-text="Czarno-biały świat z ciężkimi chmurami – jak w starym filmie." data-alt="Świat Minecrafta w klimacie Noir: czarno-biały obraz z ciemnymi chmurami"><img loading="lazy" src="/assets/launcher/gra/klimat-noir-s.webp" width="192" height="108" alt=""><span>Noir</span></button>
+        </div>
+        <p class="mood-note">Zdjęcia z prawdziwej gry z Hammer Client. Klimaty są za darmo; pełne niebo klimatu (np. czarna dziura w „Kosmosie”) jest w Hammer+ – bez niego klimat bierze najbliższe darmowe niebo. „Wyłącz klimat” oddaje Twoje ustawienia dokładnie tak, jak były.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="efekty" aria-labelledby="fx-h">
+    <div class="wrap">
+      <header class="sec-head reveal">
+        <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg>Efekty · za darmo</p>
+        <h2 id="fx-h">Każdy cios wygląda jak z&nbsp;trailera</h2>
+        <p class="sub">Talia kart po wygranej walce, tęczowy łuk za mieczem, krąg pod stopami. Dziewięć modułów efektów i&nbsp;klimatów – wszystkie za darmo i&nbsp;tylko na Twoim ekranie.</p>
+      </header>
+      <div class="fx-grid">
+        <figure class="fx-card big reveal"><img loading="lazy" src="/assets/launcher/gra/efekt-karty.webp" width="640" height="400" alt="Efekt zabójstwa w Hammer Client: talia kart rozsypuje się nad pokonanym mobem"><figcaption><b>Efekty zabójstwa</b> Talia kart, piorun, serca, konfetti z&nbsp;fajerwerkami, dusza, fala uderzeniowa, piksele albo fontanna monet.</figcaption></figure>
+        <figure class="fx-card reveal" data-d="1"><img loading="lazy" src="/assets/launcher/gra/efekt-slad.webp" width="640" height="400" alt="Tęczowy ślad miecza i iskry przy krytycznym trafieniu"><figcaption><b>Ślad miecza i&nbsp;trafienia</b> Świecący łuk za każdym machnięciem, przy krytyku dużo więcej iskier.</figcaption></figure>
+        <figure class="fx-card reveal" data-d="2"><img loading="lazy" src="/assets/launcher/gra/efekt-monety.webp" width="640" height="400" alt="Fontanna złotych monet nad pokonanym mobem"><figcaption><b>Fontanna monet</b> Jeden z&nbsp;ośmiu efektów – albo „Losowy”, za każdym razem inny.</figcaption></figure>
+        <figure class="fx-card reveal"><img loading="lazy" src="/assets/launcher/gra/efekt-piorun.webp" width="640" height="400" alt="Piorun uderzający w miejsce pokonanego moba"><figcaption><b>Piorun</b> Błysk i&nbsp;biały słup światła – tylko u&nbsp;Ciebie, serwer nic nie widzi.</figcaption></figure>
+        <figure class="fx-card reveal" data-d="1"><img loading="lazy" src="/assets/launcher/gra/efekt-krag.webp" width="640" height="400" alt="Postać w widoku F5 z magicznym kręgiem pod stopami i krążącymi światłami"><figcaption><b>Energia i&nbsp;Krąg skoku</b> Światła krążą wokół Ciebie, a&nbsp;pod stopami świeci magiczny krąg.</figcaption></figure>
+        <figure class="fx-card reveal"><img loading="lazy" src="/assets/launcher/gra/efekt-siatka.webp" width="640" height="400" alt="Neonowa siatka na ziemi w ciemnym świecie"><figcaption><b>Siatka</b> Neonowe krawędzie bloków wokół Ciebie, po których biegnie fala światła.</figcaption></figure>
+        <figure class="fx-card reveal" data-d="1"><img loading="lazy" src="/assets/launcher/gra/efekt-konfetti.webp" width="640" height="400" alt="Konfetti i fajerwerki nad pokonanym mobem"><figcaption><b>Konfetti i&nbsp;Rozpad</b> Pokonany mob rozsypuje się na drobinki w&nbsp;swoich kolorach.</figcaption></figure>
+        <div class="fx-note reveal" data-d="2">
+          <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span>
+          <h3>Legit – bez cheatów</h3>
+          <p>Efekty i&nbsp;klimaty zmieniają tylko to, jak gra wygląda u&nbsp;Ciebie. Hammer Client nie pokazuje niczego, co Minecraft ukrywa (nic przez ściany, żadnego x-raya), nie celuje i&nbsp;nie klika za Ciebie, a&nbsp;serwer nie dostaje nic ponad to, co wysyła zwykła gra.</p>
+          <p class="fx-also">Do tego <b>Filtr kolorów</b>: żywe, ciepłe, zimne, czarno-białe, noir, sepia, neon, stary film i&nbsp;inne – sam ustawiasz, jak mocno.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="hud" aria-labelledby="hud-h">
+    <div class="wrap duos">
+      <div class="duo reveal">
+        <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/hud-edytor.webp" width="1100" height="469" alt="Edytor HUD w Hammer Client: zaznaczony element Koordynaty z uchwytami w rogach, siatka i panel edytora"></figure>
+        <div class="duo-copy">
+          <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-hud"/></svg>Edytor HUD</p>
+          <h2 id="hud-h">Ustaw HUD co do piksela</h2>
+          <p>Złap element i&nbsp;przeciągnij – sam przyciąga się do krawędzi, środka ekranu i&nbsp;innych elementów, a&nbsp;linie pomocnicze pokazują, gdzie stoi. Rozmiar zmieniasz, łapiąc za róg ramki.</p>
+          <ul class="keys">
+            <li><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd><span>przesuń o&nbsp;piksel (z&nbsp;Shiftem o&nbsp;10)</span></li>
+            <li><kbd>G</kbd><span>siatka 8 albo 16 px</span></li>
+            <li><kbd>Ctrl</kbd><kbd>Z</kbd><span>cofnij, <b>Ctrl+Y</b> przywróć – do 60 kroków</span></li>
+            <li><kbd>Delete</kbd><span>ukryj element; prawy przycisk – menu elementu</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="duo flip reveal" id="wydajnosc">
+        <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/wydajnosc.webp" width="1100" height="642" alt="Panel modułów Hammer Client, zakładka Wydajność: Tryb turbo, Limit bytów, Limit skrzyń i tabliczek i inne przełączniki"></figure>
+        <div class="duo-copy">
+          <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-gauge"/></svg>Zakładka „Wydajność”</p>
+          <h2>Tryb turbo – jeden przełącznik</h2>
+          <p>Włącza limity odległości, wyłącza najcięższe efekty Hammer i&nbsp;zmniejsza liczbę cząsteczek. Po wyłączeniu wszystko wraca dokładnie tak, jak było.</p>
+          <ul class="checks">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span><b>Limit bytów</b> – dalekie przedmioty, kulki XP i&nbsp;moby nie są rysowane; gracze zawsze są</span></li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Limit skrzyń i&nbsp;tabliczek, Nazwy graczy z&nbsp;daleka, Bez animacji tekstur, Mniej FPS w&nbsp;menu</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span><b>Statystyki FPS</b> pokażą, ile zyskałeś – to zależy od komputera i&nbsp;miejsca w&nbsp;świecie</span></li>
+          </ul>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -135,7 +240,7 @@
       <div class="cosm">
         <div class="cosm-copy reveal">
           <h2 id="cosm-h">Peleryny i&nbsp;dodatki widać w&nbsp;grze</h2>
-          <p>Skrzydła, aureolę, czapki, zwierzaka u&nbsp;boku i&nbsp;ruchome peleryny rysuje Hammer Client – widzisz je Ty i&nbsp;gracze, którzy też mają Hammer Client (u&nbsp;innych – na serwerach premium). Wybierasz je w&nbsp;launcherze, w&nbsp;części <a href="#wyglad">Wygląd</a>. A&nbsp;emotki odpalasz w&nbsp;grze pod klawiszem H, a&nbsp;gracze z&nbsp;Hammer Client widzą je na żywo: „Tak”, „Nie” i&nbsp;„Nie wiem” każdy ma za darmo, cztery kolejne daje Hammer+, a&nbsp;resztę – floss, robot, gitarę i&nbsp;inne – kupisz w&nbsp;Sklepie launchera za młotki.</p>
+          <p>Ubrania, skrzydła, aureolę, czapki, aury, zwierzaka u&nbsp;boku i&nbsp;ruchome peleryny rysuje Hammer Client – widzisz je Ty i&nbsp;gracze, którzy też mają Hammer Client (u&nbsp;innych – na serwerach premium). Wybierasz je w&nbsp;launcherze, w&nbsp;części <a href="#wyglad">Wygląd</a>. A&nbsp;emotki odpalasz w&nbsp;grze pod klawiszem H, a&nbsp;gracze z&nbsp;Hammer Client widzą je na żywo: „Tak”, „Nie” i&nbsp;„Nie wiem” każdy ma za darmo, cztery kolejne daje Hammer+, a&nbsp;resztę – floss, robot, gitarę i&nbsp;inne – kupisz w&nbsp;Sklepie launchera za młotki.</p>
           <div class="cape-ring" role="group" aria-label="Peleryny Hammer">
             <div class="ring-track">
               <div class="cape moving"><i class="cape-art c-flame" aria-hidden="true"></i><b>Płomień</b><span>ruchoma</span></div>
@@ -157,7 +262,7 @@
           <figure class="cosm-card reveal" data-d="3"><img loading="lazy" src="/assets/launcher/kosm-cylinder.webp" width="340" height="360" alt="Postać w grze z cylindrem, smoczymi skrzydłami i peleryną Iskry"><figcaption>Cylinder · Smocze skrzydła · Iskry</figcaption></figure>
         </div>
       </div>
-      <div class="start-cta reveal"><a class="btn primary big dl" href="/download" data-download aria-disabled="true">Pobierz na Windows</a><a class="btn big ghost" href="#wyglad">Zobacz motywy i&nbsp;wygląd<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      <div class="start-cta reveal"><a class="btn primary big dl" href="/download" data-download aria-disabled="true">Pobierz na Windows</a><a class="btn big ghost" href="#wyglad">Zobacz garderobę i&nbsp;motywy<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
     </div>
   </section>
   </div>
@@ -168,7 +273,7 @@
       <header class="sec-head reveal">
         <p class="eyebrow gold"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Hammer+</p>
         <h2 id="look-h">Wygląd po Twojemu</h2>
-        <p class="sub">Motywy z&nbsp;ruchomym tłem, peleryny i&nbsp;dodatki na postać. Sam wygląd – zero przewagi w&nbsp;grze.</p>
+        <p class="sub">Ubrania, zwierzaki i&nbsp;aury na postać, motywy z&nbsp;ruchomym tłem i&nbsp;peleryny. Sam wygląd – zero przewagi w&nbsp;grze.</p>
       </header>
       <div class="themes reveal">
         <div class="theme-picks" role="group" aria-label="Motyw launchera">
@@ -185,21 +290,56 @@
           <p class="theme-caption" id="theme-caption" aria-live="polite"><b>Domyślny</b> Ciepły pomarańcz Hammera – za darmo dla każdego.</p>
         </div>
       </div>
+    </div>
+  </section>
 
-      <div class="live">
-        <figure class="live-card reveal"><figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/motywy-poster.webp" aria-label="Nagranie z launchera: przełączanie motywów Nether, End, Ocean, Wiśniowy gaj i Głęboki mrok"><source src="/assets/launcher/clips/motywy.webm" type="video/webm"><source src="/assets/launcher/clips/motywy.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure><figcaption><b>Motywy na żywo</b> Ruchome tło za całym launcherem – lawa, gwiazdy Endu, bąbelki, płatki i&nbsp;sculk.</figcaption></figure>
-        <figure class="live-card reveal" data-d="1"><figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/skorka-poster.webp" aria-label="Nagranie z launchera: ruchome peleryny i dodatki na podglądzie postaci"><source src="/assets/launcher/clips/skorka.webm" type="video/webm"><source src="/assets/launcher/clips/skorka.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure><figcaption><b>Peleryny i&nbsp;dodatki</b> Ruchome peleryny, skrzydła, aureola i&nbsp;czapki – od razu na podglądzie postaci.</figcaption></figure>
+  <section class="section" id="garderoba" aria-labelledby="wardrobe-h">
+    <div class="wrap">
+      <header class="sec-head reveal">
+        <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-shirt"/></svg>Garderoba</p>
+        <h2 id="wardrobe-h">Szafa, w&nbsp;której naprawdę jest co wybierać</h2>
+        <p class="sub">Koszulki i&nbsp;bluzy, spodnie, buty, okulary i&nbsp;maski, plecaki, aury, skrzydła, czapki i&nbsp;zwierzaki. Ubrania leżą na Twojej skórce jak prawdziwe – także pod zbroją.</p>
+      </header>
+      <div class="looks">
+        <figure class="look-card reveal"><img loading="lazy" src="/assets/launcher/gra/szafa-bluza.webp" width="340" height="360" alt="Postać w grze w pomarańczowej Bluzie Hammer, jeansach i trampkach, obok szary kotek"><figcaption><b>Na luzie</b><span>Bluza Hammer · Jeansy · Trampki · Kotek</span></figcaption></figure>
+        <figure class="look-card reveal" data-d="1"><img loading="lazy" src="/assets/launcher/gra/szafa-garnitur.webp" width="340" height="360" alt="Postać w grze w garniturze, okularach i kapeluszu kowboja, pod stopami magiczny krąg, obok pingwin"><figcaption><b>Elegancko</b><span>Garnitur · Złote buty · Okulary · Kapelusz kowboja · Magiczny krąg · Pingwin</span></figcaption></figure>
+        <figure class="look-card reveal" data-d="2"><img loading="lazy" src="/assets/launcher/gra/szafa-kimono.webp" width="340" height="360" alt="Postać w grze w kimonie i masce ninja, z mieczem na plecach, lampionami wokół i sową nad ramieniem"><figcaption><b>Wojownik</b><span>Kimono · Hakama · Maska ninja · Miecz na plecach · Lampiony · Sowa</span></figcaption></figure>
+        <figure class="look-card reveal" data-d="3"><img loading="lazy" src="/assets/launcher/gra/szafa-skafander.webp" width="340" height="360" alt="Postać w grze w skafandrze i hełmie astronauty, z krążącymi planetami i robocikiem"><figcaption><b>Kosmonauta</b><span>Skafander · Hełm astronauty · Plecak odrzutowy · Układ planetarny · Robocik</span></figcaption></figure>
+        <figure class="look-card reveal"><img loading="lazy" src="/assets/launcher/gra/szafa-puchowka.webp" width="340" height="360" alt="Postać w grze w puchówce, czapce z pomponem i bandanie, z gitarą na plecach, obok zielony glutek"><figcaption><b>Zimowy rockman</b><span>Puchówka · Bandana · Gitara na plecach · Kapcie króliczki · Krąg ognia · Glutek</span></figcaption></figure>
+        <figure class="look-card reveal" data-d="1"><img loading="lazy" src="/assets/launcher/gra/szafa-sweter.webp" width="340" height="360" alt="Postać w grze w swetrze świątecznym i kapeluszu pirata, w tarczy energii, obok panda"><figcaption><b>Świąteczny pirat</b><span>Sweter świąteczny · Kapelusz pirata · Opaska pirata · Tarcza energii · Panda</span></figcaption></figure>
+        <figure class="look-card reveal" data-d="2"><img loading="lazy" src="/assets/launcher/gra/szafa-galaktyczne.webp" width="340" height="360" alt="Postać w grze od tyłu z rozłożonymi galaktycznymi skrzydłami pełnymi gwiazd, obok różowy aksolotl"><figcaption><b>Galaktyczne skrzydła</b><span>Skrzydła Galaktyczne · Aksolotl</span></figcaption></figure>
+        <figure class="look-card reveal" data-d="3"><img loading="lazy" src="/assets/launcher/gra/szafa-mechaniczne.webp" width="340" height="360" alt="Postać w grze od tyłu z mechanicznymi skrzydłami z metalowych piór, nad nią nietoperz"><figcaption><b>Mechaniczne skrzydła</b><span>Skrzydła Mechaniczne · Czapka ze śmigłem · Nietoperz</span></figcaption></figure>
+      </div>
+      <ul class="kinds reveal">
+        <li><b>12</b><span>koszulek i&nbsp;bluz</span></li>
+        <li><b>10</b><span>par spodni</span></li>
+        <li><b>6</b><span>par butów</span></li>
+        <li><b>6</b><span>rzeczy na twarz</span></li>
+        <li><b>6</b><span>rzeczy na plecy</span></li>
+        <li><b>6</b><span>aur</span></li>
+        <li><b>20</b><span>czapek</span></li>
+        <li><b>15</b><span>zwierzaków</span></li>
+        <li><b>9</b><span>skrzydeł</span></li>
+        <li><b>8</b><span>aureol</span></li>
+        <li><b>10</b><span>smug</span></li>
+      </ul>
+      <p class="wardrobe-note reveal"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg><span>Pierwsze cztery rzeczy z&nbsp;każdego rodzaju masz w&nbsp;zestawie <a href="{{base}}/hammer-plus">Hammer+</a>. Resztę kupujesz w&nbsp;Sklepie launchera za <a href="{{base}}/mlotki">młotki 🔨</a> – po jednej rzeczy i&nbsp;na zawsze, a&nbsp;z&nbsp;Hammer+ o&nbsp;połowę taniej.</span></p>
+
+      <div class="live three">
+        <figure class="live-card reveal"><figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/skorka-poster.webp" aria-label="Nagranie z launchera: zakładanie bluzy, spodni, zwierzaka i aury na podglądzie postaci"><source src="/assets/launcher/clips/skorka.webm" type="video/webm"><source src="/assets/launcher/clips/skorka.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure><figcaption><b>Skórka jak szafa</b> Trzy grupy – Ubrania, Dodatki i&nbsp;Efekty. Klikasz rzecz i&nbsp;od razu masz ją na postaci.</figcaption></figure>
+        <figure class="live-card reveal" data-d="1"><figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/sklep-poster.webp" aria-label="Nagranie z launchera: półki Sklepu z ubraniami i zwierzakami oraz okno jednej rzeczy z ceną w młotkach"><source src="/assets/launcher/clips/sklep.webm" type="video/webm"><source src="/assets/launcher/clips/sklep.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure><figcaption><b>Sklep i&nbsp;młotki 🔨</b> Półki z&nbsp;ubraniami, akcesoriami, aurami i&nbsp;zwierzakami. Ceny widzisz przed zakupem, a&nbsp;„Okazja dnia” codziennie przecenia jedną rzecz.</figcaption></figure>
+        <figure class="live-card reveal" data-d="2"><figure class="shot clip-frame"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/motywy-poster.webp" aria-label="Nagranie z launchera: przełączanie motywów Nether, End, Ocean, Wiśniowy gaj i Głęboki mrok"><source src="/assets/launcher/clips/motywy.webm" type="video/webm"><source src="/assets/launcher/clips/motywy.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure><figcaption><b>Motywy na żywo</b> Ruchome tło za całym launcherem – lawa, gwiazdy Endu, bąbelki, płatki i&nbsp;sculk.</figcaption></figure>
       </div>
 
       <div class="look-more reveal">
         <a class="go-card" href="#hammer-client">
           <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-shirt"/></svg></span>
-          <span class="go-text"><b>Jak to wygląda w&nbsp;grze?</b><span>Peleryny, skrzydła i&nbsp;aureolę rysuje Hammer Client – zobacz zdjęcia z&nbsp;gry.</span></span>
+          <span class="go-text"><b>Jak to wygląda w&nbsp;grze?</b><span>Peleryny, skrzydła, klimaty i&nbsp;efekty rysuje Hammer Client – zobacz zdjęcia z&nbsp;gry.</span></span>
           <span class="go-arrow" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
         <a class="go-card gold" href="{{base}}/hammer-plus">
           <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg></span>
-          <span class="go-text"><b>Motywy i&nbsp;zestaw peleryn są w&nbsp;Hammer+</b><span>Motyw Domyślny oraz peleryny Hammer i&nbsp;Żar masz za darmo.</span></span>
+          <span class="go-text"><b>Motywy i&nbsp;zestaw wyglądu są w&nbsp;Hammer+</b><span>Motyw Domyślny oraz peleryny Hammer i&nbsp;Żar masz za darmo.</span></span>
           <span class="go-arrow" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
       </div>
