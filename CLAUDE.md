@@ -768,6 +768,7 @@ AI panel („Jarvis”) begins with nothing else.
     streamer mode, English, Windows. **`tools/gen_lang.py` is stale – do not run it** (it deletes hand-added keys);
     new lang keys go straight into both JSON files. A nested type in `api/Platform` must not carry the name of a game
     class `LegacyPlatform` imports (`GameOptions` broke the 1.8.9 build – the interface is `OptionBook`).
+    The website shows both on Funkcje (`#ekrany`, real captures `gra/ekran-serwery.webp` / `ekran-ustawienia.webp`).
   - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects and filters, the wardrobe, the HUD editor, „Wydajność”
