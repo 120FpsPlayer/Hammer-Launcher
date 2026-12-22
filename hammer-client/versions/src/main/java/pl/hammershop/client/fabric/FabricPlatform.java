@@ -1267,23 +1267,25 @@ public final class FabricPlatform implements Platform, Game {
         return eye.distanceToSqr(e.getX(), e.getY(), e.getZ()) <= FX_RANGE_SQ && pl.hammershop.client.core.FxHub.hidesSmoke(e.getId());
     }
 
+    /** The game's own sounds the effects may play, by their ids (the same from 1.16 to today), in FxHub.Sounds order. */
+    private static final String[] FX_SOUND_IDS = {"entity.lightning_bolt.impact", "entity.firework_rocket.blast", "entity.experience_orb.pickup", "entity.item.pickup",
+            "entity.arrow.hit_player", "block.glass.break", "block.anvil.land", "entity.player.attack.crit", "entity.enderman.teleport",
+            "entity.firework_rocket.large_blast", "entity.player.levelup"};
+    private static final net.minecraft.sounds.SoundEvent[] FX_SOUNDS = new net.minecraft.sounds.SoundEvent[FX_SOUND_IDS.length];
+
     /** A built-in sound of the game for an effect, played only for the player at that place. */
     private static void fxSound(int sound, double x, double y, double z, float volume, float pitch) {
         ClientLevel level = mc().level;
-        if (level == null) return;
-        net.minecraft.sounds.SoundEvent event = switch (sound) {
-            case pl.hammershop.client.core.FxHub.Sounds.THUNDER -> SoundEvents.LIGHTNING_BOLT_IMPACT;
-            case pl.hammershop.client.core.FxHub.Sounds.BLAST -> SoundEvents.FIREWORK_ROCKET_BLAST;
-            case pl.hammershop.client.core.FxHub.Sounds.ORB -> SoundEvents.EXPERIENCE_ORB_PICKUP;
-            case pl.hammershop.client.core.FxHub.Sounds.POP -> SoundEvents.ITEM_PICKUP;
-            case pl.hammershop.client.core.FxHub.Sounds.GLASS -> SoundEvents.GLASS_BREAK;
-            case pl.hammershop.client.core.FxHub.Sounds.ANVIL -> SoundEvents.ANVIL_LAND;
-            case pl.hammershop.client.core.FxHub.Sounds.CRIT -> SoundEvents.PLAYER_ATTACK_CRIT;
-            case pl.hammershop.client.core.FxHub.Sounds.WHOOSH -> SoundEvents.ENDERMAN_TELEPORT;
-            case pl.hammershop.client.core.FxHub.Sounds.BIG_BLAST -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
-            case pl.hammershop.client.core.FxHub.Sounds.LEVEL_UP -> SoundEvents.PLAYER_LEVELUP;
-            default -> SoundEvents.ARROW_HIT_PLAYER;
-        };
+        if (level == null || sound < 0 || sound >= FX_SOUNDS.length) return;
+        net.minecraft.sounds.SoundEvent event = FX_SOUNDS[sound];
+        if (event == null) {
+            //#if MC >= 1.19.3
+            event = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(Ids.vanilla(FX_SOUND_IDS[sound]));
+            //#else
+            event = new net.minecraft.sounds.SoundEvent(Ids.vanilla(FX_SOUND_IDS[sound]));
+            //#endif
+            FX_SOUNDS[sound] = event;
+        }
         level.playLocalSound(x, y, z, event, net.minecraft.sounds.SoundSource.PLAYERS, volume, pitch, false);
     }
 

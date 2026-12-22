@@ -14,7 +14,6 @@ import pl.hammershop.client.core.FxHub;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.core.SwordTrail;
 
-import java.util.Arrays;
 //#if MC >= 1.21.11
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 //#else
@@ -62,6 +61,11 @@ public final class FxRenderer {
     }
 
     //#if MC >= 1.21.9
+    private static float[] keptXyz = new float[4096 * 3];
+    private static int[] keptArgb = new int[4096];
+    //#endif
+
+    //#if MC >= 1.21.9
     private static void draw(PoseStack pose, SubmitNodeCollector out) {
     //#else
     private static void draw(PoseStack pose, MultiBufferSource out) {
@@ -85,8 +89,15 @@ public final class FxRenderer {
             //#else
             float yaw = camera.getYRot(), pitch = camera.getXRot();
             //#endif
+            //#if MC >= 26.3
+            float swing = p.getSwingAnimation(partial);
+            var swinging = p.getCurrentSwing();
+            boolean offHand = swinging != null && swinging.hand() == InteractionHand.OFF_HAND;
+            //#else
             float swing = p.getAttackAnim(partial);
-            boolean left = (p.swingingArm == InteractionHand.OFF_HAND) != (p.getMainArm() == HumanoidArm.LEFT);
+            boolean offHand = p.swingingArm == InteractionHand.OFF_HAND;
+            //#endif
+            boolean left = offHand != (p.getMainArm() == HumanoidArm.LEFT);
             boolean firstPerson = mc.options.getCameraType().isFirstPerson();
             double px = p.xo + (p.getX() - p.xo) * partial, py = p.yo + (p.getY() - p.yo) * partial, pz = p.zo + (p.getZ() - p.zo) * partial;
             float body = p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * partial;
@@ -99,9 +110,16 @@ public final class FxRenderer {
             if (v == 0) return;
             Fx.Pen pen = FxHub.PEN;
             //#if MC >= 1.21.9
-            // drawn later, when the game flushes what it collected: this frame's quads are kept apart
-            float[] xyz = Arrays.copyOf(pen.xyz, v * 3);
-            int[] argb = Arrays.copyOf(pen.argb, v);
+            // drawn later in this frame, when the game flushes what it collected: the quads wait in buffers of their own
+            // (kept between frames, so nothing is allocated while playing)
+            if (keptXyz.length < v * 3) {
+                keptXyz = new float[Math.max(v * 3, keptXyz.length * 2)];
+                keptArgb = new int[keptXyz.length / 3];
+            }
+            System.arraycopy(pen.xyz, 0, keptXyz, 0, v * 3);
+            System.arraycopy(pen.argb, 0, keptArgb, 0, v);
+            float[] xyz = keptXyz;
+            int[] argb = keptArgb;
             //#if MC >= 1.21.11
             out.submitCustomGeometry(pose, RenderTypes.debugQuads(), (at, vc) -> write(at, vc, xyz, argb, v));
             //#else
