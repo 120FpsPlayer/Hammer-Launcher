@@ -23,6 +23,26 @@
     bus.emit('friends', list);
   });
 
+  /**
+   * The friends list for the places outside this tab (Graj's „Znajomi w grze”, Szukaj): asked for at most once a
+   * minute, and only when the player has friends switched on – the launcher's own heartbeat brings it anyway.
+   */
+  let askedAt = 0;
+  async function refresh() {
+    if (Date.now() - askedAt < 60_000) return lastFriends;
+    askedAt = Date.now();
+    try {
+      const st = await api.social.status();
+      if (!st?.signedIn || !st.friendsOn) return lastFriends;
+      const list = await api.social.friends();
+      lastFriends = list?.friends ?? [];
+      bus.emit('friends', list);
+    } catch {
+      // (no internet: the list stays as it was)
+    }
+    return lastFriends;
+  }
+
   /** In a game: the version (when the friend's launcher says it) and where – „W grze · Minecraft 1.21.8 · mc.hypixel.net”. */
   function playingLine(f) {
     const version = f.version || f.hosting?.mc || '';
@@ -93,6 +113,7 @@
       try {
         status = await api.social.status();
         if (status.signedIn && status.friendsOn) list = await api.social.friends();
+        if (list?.friends) lastFriends = list.friends; // (Szukaj and the start screen read the same list)
         error = null;
       } catch (err) {
         error = err.message;
@@ -219,7 +240,7 @@
       clear(body, h('div.grid-friends', h('div.col', inviteForm(), pending(), friendsCard()), h('div.col', privacyCard())));
     }
 
-    clear(root, h('div.page', h('div.page-head', h('div', h('h1', HS.pageMark('users'), 'Znajomi'), h('p', 'Zobacz, kto z Twoich znajomych gra, i dołącz do niego jednym kliknięciem.'))), body));
+    clear(root, h('div.page', HS.pageHead({ icon: 'users', title: 'Znajomi', text: 'Zobacz, kto z Twoich znajomych gra, i dołącz do niego jednym kliknięciem.' }), body));
     draw();
     load(true);
     const offs = [
@@ -249,6 +270,15 @@
     HS.go('friends');
   }
 
-  HS.friendsUi = { join, joinGame, joinByMc };
+  HS.friendsUi = {
+    join,
+    joinGame,
+    joinByMc,
+    refresh,
+    /** The friends of the last list the launcher got (Szukaj and the start screen show them without asking again). */
+    known: () => lastFriends,
+    /** „W grze · Minecraft 1.21.8 · mc.hypixel.net” / „W launcherze” / „Offline · …” */
+    statusLine: (f) => (STATUS[f.status] ?? STATUS.offline)(f),
+  };
   HS.views.friends = { title: 'Znajomi', icon: 'users', render };
 })();

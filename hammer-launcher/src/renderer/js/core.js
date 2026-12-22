@@ -668,6 +668,28 @@
       }
     };
     setTimeout(() => document.addEventListener('mousedown', off, true));
+    // The keyboard: ↑ ↓ Home End walk the items, Esc closes the menu (and nothing under it), Tab leaves it.
+    const buttons = () => [...el.querySelectorAll('button:not(:disabled)')];
+    const keys = (e) => {
+      if (!el.isConnected) return document.removeEventListener('keydown', keys, true);
+      const list = buttons();
+      const at = list.indexOf(document.activeElement);
+      const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? list.length - 1 : at - 1, Home: 0, End: list.length - 1 }[e.key];
+      if (to != null && list.length) {
+        e.preventDefault();
+        e.stopPropagation();
+        list[(to + list.length) % list.length].focus();
+      } else if (e.key === 'Escape' || e.key === 'Tab') {
+        if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation());
+        el.remove();
+        document.removeEventListener('keydown', keys, true);
+        document.removeEventListener('mousedown', off, true);
+        if (anchor.isConnected) anchor.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener('keydown', keys, true);
+    // opened from the keyboard: the first item (the one that is on, when there is one) has the focus at once
+    if (anchor.matches?.(':focus-visible')) (el.querySelector('button.on:not(:disabled)') ?? buttons()[0])?.focus({ preventScroll: true });
     return el;
   }
 
@@ -717,6 +739,73 @@
   }
   // The sign of a page beside its title: a lit tile with the page's own icon (the same one as in the menu).
   const pageMark = (ic) => h('span.page-mark', { 'aria-hidden': 'true' }, icon(ic));
+  /**
+   * The head every page starts with – one pattern for the whole launcher: the lit sign and the title, one line that
+   * says what the page is for, the page's actions on the right (the main one last, `.btn.primary`). `crumbs` puts
+   * the way back above the title of a page that lives inside another one: [{ label, raw, go }] – the last one is
+   * where the player is. `title` may be a node (a name the player typed: HS.raw(...)).
+   */
+  function pageHead({ icon: ic, title, text = null, actions = null, crumbs = null } = {}) {
+    const way = crumbs?.length
+      ? h(
+          'nav.crumbs',
+          { 'aria-label': 'Gdzie jesteś' },
+          crumbs.map((c, n) => {
+            const last = n === crumbs.length - 1;
+            const name = c.raw ? raw(h('span.ellipsis', c.label)) : h('span.ellipsis', c.label);
+            return [n ? icon('chevron-right') : null, last || !c.go ? h('span.crumb.here', { 'aria-current': last ? 'page' : null }, name) : h('button.crumb', { type: 'button', onclick: c.go }, name)];
+          }),
+        )
+      : null;
+    const acts = [actions].flat(Infinity).filter(Boolean);
+    return h('div.page-head', h('div.page-title', way, h('h1', pageMark(ic), title), text ? h('p', text) : null), acts.length ? h('div.actions', acts) : null);
+  }
+  /** What a page showed last (its sub-tab, its category) – kept while the launcher runs, so coming back lands there. */
+  const remembered = new Map();
+  const remember = (key, value) => (value === undefined ? remembered.get(key) : (remembered.set(key, value), value));
+  /** Lower case without Polish marks – "Światy" and "swiaty" are the same word to a search field. */
+  const plain = (text) =>
+    String(text ?? '')
+      .toLowerCase()
+      .replace(/ł/g, 'l')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  /**
+   * How well `query` fits `text` (both through plain()): 0 = not at all. Every word of the query must be found –
+   * best at the start of the text, then at the start of a word, then anywhere, last as letters in order ("optm" →
+   * "optymalizacja").
+   */
+  function fuzzy(query, text) {
+    const words = plain(query).split(/\s+/).filter(Boolean);
+    const hay = plain(text);
+    if (!words.length) return 1;
+    let total = 0;
+    for (const w of words) {
+      const at = hay.indexOf(w);
+      let score = 0;
+      if (at === 0) score = 100;
+      else if (at > 0) score = /[\s\-–·:/(„"]/.test(hay[at - 1]) ? 80 : 55;
+      else {
+        // letters in order, the closer together the better
+        let from = 0;
+        let gaps = 0;
+        let ok = w.length >= 3; // (two stray letters are in almost every text)
+        for (const ch of w) {
+          const found = hay.indexOf(ch, from);
+          if (found < 0) {
+            ok = false;
+            break;
+          }
+          gaps += found - from;
+          from = found + 1;
+        }
+        if (ok && gaps <= w.length * 3) score = Math.max(8, 30 - gaps);
+      }
+      if (!score) return 0;
+      total += score;
+    }
+    return total / words.length;
+  }
   // A warm light follows the mouse over cards, tiles and rows: only two CSS variables change, the stylesheet draws it.
   (() => {
     const LIT = '.card,.inst-card,.project';
@@ -924,6 +1013,6 @@
     sync();
   })();
 
-  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, pageMark, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
+  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, pageMark, pageHead, remember, plain, fuzzy, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
   Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look
 })();

@@ -14,7 +14,8 @@
 (() => {
   const { h, clear, icon, bus, state } = HS;
 
-  const NAV_PAGES = new Set(['home', 'instances', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'shop', 'gallery', 'console', 'settings']);
+  // (the instance's own page lights „Instancje” in the menu)
+  const NAV_PAGES = new Set(['home', 'instances', 'instance', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'shop', 'gallery', 'console', 'settings']);
   const TITLEBAR = 38; // the card never covers the title bar
   const MARGIN = 14; // the card's distance from the window's edges
   const GAP = 16; // …and from what it explains
@@ -42,15 +43,19 @@
    * spot the card stands next to; each is a selector, a function that finds the element, a list of them (one spot
    * around all), or { find, all, clip, upto } (all: every element the selector finds; clip: at most this many pixels
    * from the top; upto: a function that gets the element and returns the one inside it where the spot ends). fallback:
-   * the spot when the main one is not on the page. Without spot the card stands in the middle.
+   * the spot when the main one is not on the page. Without spot the card stands in the middle. open: runs after the
+   * tab is there – a part of it the step needs open (a category of Ustawienia, a tab of the instance's own page).
    */
   const STEPS = [
     // ── Start ──
     { part: 'Start', icon: 'hammer', title: 'Witaj w Hammer Launcherze!', text: 'W kilka minut pokażę Ci, gdzie co jest i jak to działa: granie, mody, więcej FPS krok po kroku (też tryb laptopa), skórka, Sklep i młotki. Możesz pominąć w każdej chwili – samouczek wróci w Ustawieniach.', textAgain: 'Samouczek jest nowy i dokładniejszy: krok po kroku pokażę Ci Optymalizację (tryb laptopa, grafikę, RAM, mody), szafę ze skórką, Sklep i młotki. Pominiesz go w każdej chwili – wróci w Ustawieniach.', view: 'home', hero: true, keys: true },
     { part: 'Start', icon: 'microsoft', title: 'Twoje konto', text: 'Do gry potrzebujesz konta Microsoft z kupionym Minecraftem: Java Edition. Kliknij tutaj, żeby się zalogować, dodać drugie konto albo przełączyć konta.', view: 'home', spot: ['.account-chip'] },
+    { part: 'Start', icon: 'compass', title: 'Menu w grupach', text: 'Menu po lewej jest poukładane w grupy: Gra, Zawartość, Więcej FPS, Wygląd i Launcher. Pod nim zawsze widzisz, co dzieje się teraz – grę, która działa, albo pobieranie – i możesz ją zatrzymać jednym kliknięciem.', view: 'home', spot: ['#nav'] },
+    { part: 'Start', icon: 'search', title: 'Szukaj – wszystko pod ręką', text: 'Nie wiesz, gdzie coś jest? Kliknij „Szukaj…” albo naciśnij Ctrl+K i zacznij pisać. Znajdziesz strony, instancje, serwery, znajomych, pojedyncze ustawienia i akcje – na przykład „Zoptymalizuj wszystko”.', tip: 'Klawisz „?” pokaże ściągę ze wszystkimi skrótami klawiszowymi.', view: 'home', spot: ['#tb-search'] },
     // ── Granie ──
     { part: 'Granie', icon: 'play', title: 'Graj jednym kliknięciem', text: 'Wybierz instancję i kliknij GRAJ – launcher sam pobierze Minecrafta, Javę i mody. „Graj ze znajomymi” otworzy Twój świat dla kumpli, bez serwera.', view: 'home', spot: [{ find: '#view .play-bar > *', all: true }], fallback: '#view .hero' },
     { part: 'Granie', icon: 'cubes', title: 'Instancje', text: 'Instancja to osobny Minecraft: własna wersja gry, loader (np. Fabric), mody i światy – nic się nie miesza. Kolejną zrobisz przyciskiem „Nowa instancja”.', view: 'instances', spot: ['#view .inst-card', '#view .page-head .btn.primary'], fallback: '#view .page-head' },
+    { part: 'Granie', icon: 'layers', title: 'Strona instancji', text: 'Strzałka na karcie instancji otwiera jej własną stronę: mody, światy, serwery, zrzuty, konsola i ustawienia tej jednej instancji – wszystko w jednym miejscu, w zakładkach.', tip: 'Klikając nazwę instancji na górze, przełączysz się na inną.', view: 'instance', open: () => HS.instanceUi.open(state.instance?.id, 'overview'), spot: ['#view .hub-tabs', '#view .hub-top'], fallback: '#view .hub-head' },
     { part: 'Granie', icon: 'puzzle', title: 'Mody i dodatki', text: 'Szukaj modów, paczek tekstur i shaderów z Modrinth i klikaj Zainstaluj – potrzebne dodatki doinstalują się same. W „Zainstalowane” zaktualizujesz albo wyłączysz mody.', view: 'mods', spot: [['#view .page > .toolbar', '#view .toolbar .search']], fallback: '#view .page-head' },
     { part: 'Granie', icon: 'server', title: 'Serwery', text: 'Twoja lista serwerów – ta sama co w grze – z pingiem i liczbą graczy na żywo. Dodaj serwer albo wklej zaproszenie od znajomego i dołączaj jednym kliknięciem.', tip: 'Niżej są polecane serwery – co 2 godziny inny trafia na samą górę.', view: 'servers', spot: [{ find: '#view .server-row', clip: 72 }, '#view .page-head .actions'], fallback: '#view .page-head' },
     { part: 'Granie', icon: 'users', title: 'Znajomi', text: 'Dodaj znajomych po nicku z Minecrafta i zobacz, kto gra i na jakim serwerze. Do ich świata dołączysz jednym kliknięciem, a Ty decydujesz, co widzą o Tobie.', view: 'friends', spot: [cardTitled('Dodaj znajomego'), cardTitled('Prywatność')], fallback: '#view .page-head' },
@@ -77,9 +82,10 @@
     // ── Na koniec ──
     { part: 'Na koniec', icon: 'image', title: 'Galeria', text: 'Tu lądują zrzuty ekranu z gry (klawisz F2) ze wszystkich instancji. Kliknij zrzut, żeby go powiększyć, skopiować albo udostępnić.', view: 'gallery', spot: [{ find: '#view .shots', upto: rows(1) }], fallback: '#view .page-head' },
     { part: 'Na koniec', icon: 'terminal', title: 'Konsola', text: 'Logi gry na żywo. Gdy gra się wysypie, launcher wyjaśni prostymi słowami, co się stało.', view: 'console', spot: [{ find: '#view .console', clip: 220 }], fallback: '#view .page-head' },
-    { part: 'Na koniec', icon: 'memory', title: 'Ustawienia gry', text: 'W Ustawieniach zmienisz pamięć RAM dla wszystkich instancji, rozdzielczość okna gry i konta. Zostaw „auto”, a launcher sam dobierze RAM do komputera i modów.', view: 'settings', spot: [{ find: cardTitled('Java i pamięć'), upto: (card) => card.querySelector('.set-row') }], fallback: '#view .page-head' },
-    { part: 'Na koniec', icon: 'palette', title: 'Wygląd i język', text: 'Wybierz kolor launchera i język: polski albo angielski. Motywy z ruchomym tłem i własne tła są w Hammer+.', view: 'settings', spot: [rowOf('#view .swatches'), rowOf('#view select:has(option[value="auto"])')], fallback: cardTitled('Wygląd') },
-    { part: 'Na koniec', icon: 'arrow-up', title: 'Aktualizacje', text: 'Launcher aktualizuje się sam: pobiera nową wersję w tle i instaluje ją, gdy nie grasz – nigdy w trakcie gry. Gotową wersję wgrasz od razu przyciskiem „Zaktualizuj teraz” na ekranie Graj.', view: 'settings', spot: [{ find: cardTitled('Aktualizacje launchera'), upto: (card) => card.querySelectorAll('.set-row')[1] ?? null }] },
+    { part: 'Na koniec', icon: 'gear', title: 'Ustawienia w kategoriach', text: 'Ustawienia są podzielone na kategorie – lista jest po lewej. Szukasz czegoś konkretnego? Wpisz słowo w pole „Szukaj ustawienia…”, a launcher pokaże, gdzie to jest.', view: 'settings', open: () => HS.settingsUi.show('accounts'), spot: ['#view .set-cats', '#view .set-search'], fallback: '#view .page-head' },
+    { part: 'Na koniec', icon: 'memory', title: 'Ustawienia gry', text: 'W Ustawieniach zmienisz pamięć RAM dla wszystkich instancji, rozdzielczość okna gry i konta. Zostaw „auto”, a launcher sam dobierze RAM do komputera i modów.', view: 'settings', open: () => HS.settingsUi.show('java'), spot: [{ find: cardTitled('Java i pamięć'), upto: (card) => card.querySelector('.set-row') }], fallback: '#view .page-head' },
+    { part: 'Na koniec', icon: 'palette', title: 'Wygląd i język', text: 'Wybierz kolor launchera i język: polski albo angielski. Motywy z ruchomym tłem i własne tła są w Hammer+.', view: 'settings', open: () => HS.settingsUi.show('look'), spot: [rowOf('#view .swatches'), rowOf('#view select:has(option[value="auto"])')], fallback: cardTitled('Wygląd') },
+    { part: 'Na koniec', icon: 'arrow-up', title: 'Aktualizacje', text: 'Launcher aktualizuje się sam: pobiera nową wersję w tle i instaluje ją, gdy nie grasz – nigdy w trakcie gry. Gotową wersję wgrasz od razu przyciskiem „Zaktualizuj teraz” na ekranie Graj.', view: 'settings', open: () => HS.settingsUi.show('updates'), spot: [{ find: cardTitled('Aktualizacje launchera'), upto: (card) => card.querySelectorAll('.set-row')[1] ?? null }] },
     { part: 'Na koniec', icon: 'discord', title: 'Pomoc', text: 'Utknąłeś? Na naszym Discordzie chętnie pomożemy – wejdziesz tu, na dole. Coś nie działa? Kliknij „Zgłoś błąd” i opisz problem.', view: 'home', spot: ['#sidebar-foot'] },
     { part: 'Na koniec', icon: 'rocket', title: 'Gotowe – czas grać!', text: 'Teraz już wiesz, gdzie co jest. Kliknij GRAJ i baw się dobrze! Samouczek obejrzysz ponownie w Ustawieniach → O launcherze.', view: 'home', hero: true, last: true },
   ];
@@ -411,6 +417,10 @@
     if (step.view && view !== step.view) {
       HS.go(step.view);
       document.getElementById('view')?.scrollTo({ top: 0, behavior: 'instant' }); // (the router's own scroll to the top glides)
+    }
+    if (step.open) {
+      await step.open();
+      if (tour !== t || token !== t.token) return;
     }
     // the tab may draw its content a moment later (lists, the optimiser's advice): wait for the step's element
     let found = !step.spot || mainOf(step);

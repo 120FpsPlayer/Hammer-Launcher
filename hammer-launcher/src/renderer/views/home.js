@@ -1,7 +1,10 @@
 'use strict';
 /* Graj – start screen: big PLAY button, instance picker, install progress, news, server status – and, when there is
    something to say, a new version of the launcher, the summary of the last game session and the mod updates found
-   in the background. Aktualności come from the shop (pinned items, tags, dates, a „nowe” mark) or are the built-in tips. */
+   in the background. Aktualności come from the shop (pinned items, tags, dates, a „nowe” mark) or are the built-in tips.
+   The order, top to bottom – what is needed first comes first: GRAJ (and what the game does right now) → what needs
+   the player's eye (an update, the summary of the last game, mod updates…) → „Wróć do gry” (the instances played
+   last) → friends who are playing → Polecane serwery → Aktualności and the rest. */
 
 (() => {
   const { api, h, clear, icon, fmt, LOADERS, tile, bus, state, open } = HS;
@@ -116,6 +119,66 @@
       );
     }
     const stat = (ic, label, value) => h('div.row', { style: { gap: '10px', padding: '10px', borderRadius: '10px', background: 'var(--bg2)', border: '1px solid var(--line)' } }, h('span', { style: { color: 'var(--accent)', display: 'grid' } }, icon(ic)), h('div', h('small.dim', { style: { display: 'block', fontSize: '11px' } }, label), h('b', { style: { fontSize: '13px' } }, value)));
+
+    /* ── „Wróć do gry”: the instances played last – one click plays, another opens the instance's own page ── */
+    const recentBox = h('div');
+    function drawRecent() {
+      // (one instance: the banner above is all of it)
+      const list = [...state.instances].filter((i) => !i.pending).sort((a, b) => new Date(b.lastPlayed ?? 0) - new Date(a.lastPlayed ?? 0)).slice(0, 4);
+      if (state.instances.length < 2 || !list.length) return clear(recentBox);
+      clear(
+        recentBox,
+        h(
+          'section.card.home-recent',
+          h('div.card-head', icon('history'), h('h2.grow', 'Wróć do gry'), h('button.btn.sm', { type: 'button', onclick: () => HS.go('instances') }, `Wszystkie (${state.instances.length})`, icon('chevron-right'))),
+          h(
+            'div.recent-grid',
+            list.map((i) => {
+              const run = state.running.get(i.id);
+              const live = run === 'running' || run === 'starting';
+              return h(
+                `div.recent${i.id === state.instance?.id ? '.selected' : ''}${live ? '.live' : ''}`,
+                h(
+                  'button.recent-main',
+                  { type: 'button', title: 'Otwórz stronę instancji – mody, światy, konsola', onclick: () => HS.instanceUi.open(i.id) },
+                  tile(i, 38),
+                  h('span.recent-txt', HS.raw(h('b.ellipsis', i.name)), h('small.ellipsis', live ? 'W grze' : run === 'preparing' ? 'Pobieranie' : i.lastPlayed ? `${i.mcVersion} · ${fmt.ago(i.lastPlayed)}` : `${i.mcVersion} · jeszcze nie grano`)),
+                ),
+                live
+                  ? h('button.btn.sm.icon.danger', { type: 'button', title: 'Zatrzymaj grę', 'aria-label': 'Zatrzymaj grę', onclick: () => HS.stop(i.id) }, icon('stop'))
+                  : h('button.btn.sm.icon.primary', { type: 'button', disabled: Boolean(run), title: 'Graj', 'aria-label': 'Graj', onclick: () => HS.play(i.id) }, icon('play')),
+              );
+            }),
+          ),
+        ),
+      );
+    }
+
+    /* ── friends who are playing right now (from the list the launcher already has – nothing is asked for here) ── */
+    const friendsBox = h('div');
+    function drawFriends() {
+      const playing = HS.friendsUi.known().filter((f) => f.status === 'playing');
+      if (!playing.length) return clear(friendsBox);
+      const online = HS.friendsUi.known().filter((f) => f.status !== 'offline').length;
+      clear(
+        friendsBox,
+        h(
+          'section.card.home-friends',
+          h('div.card-head', icon('users'), h('h2.grow', 'Znajomi w grze'), h('span.dim.home-friends-n', `${online} online`), h('button.btn.sm', { type: 'button', onclick: () => HS.go('friends') }, 'Znajomi', icon('chevron-right'))),
+          h(
+            'div.home-friends-list',
+            playing.slice(0, 6).map((f) =>
+              h(
+                'div.home-friend',
+                h('span.home-friend-head', HS.head({ name: f.name }, 34), h('i.fdot.playing', { 'aria-hidden': 'true' })),
+                h('span.home-friend-txt', HS.raw(h('b.ellipsis', f.name || '?')), h('small.ellipsis', { title: HS.friendsUi.statusLine(f) }, HS.friendsUi.statusLine(f))),
+                h('button.btn.sm.primary', { type: 'button', onclick: (e) => HS.busy(e.currentTarget, () => HS.friendsUi.joinGame(f)) }, icon('play'), 'Dołącz'),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     /* ── „Podsumowanie gry”: the session that just ended – until it is dismissed or the next game starts ── */
     const summaryBox = h('div');
@@ -360,9 +423,16 @@
         loginCta,
         hero,
         h('div.home-notes', selfUpdate.el, lanCard.el, newerBox, summaryBox, updatesBox, contestBox),
+        h('div.home-now', recentBox, friendsBox),
+        featured.el,
         h(
           'div.home-grid',
-          h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } }, h('section.card', h('div.card-head', icon('book'), h('h2', 'Aktualności')), newsList), h('section.card', h('div.card-head', icon('cube'), h('h2', 'Wybrana instancja')), statsBody)),
+          h(
+            'div',
+            { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
+            h('section.card', h('div.card-head', icon('book'), h('h2', 'Aktualności')), newsList),
+            h('section.card', h('div.card-head', icon('cube'), h('h2.grow', 'Wybrana instancja'), h('button.btn.sm.home-open', { type: 'button', title: 'Otwórz stronę instancji – mody, światy, konsola', onclick: () => HS.instanceUi.open(state.instance?.id) }, 'Otwórz', icon('chevron-right'))), statsBody),
+          ),
           h(
             'div',
             { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
@@ -372,7 +442,6 @@
             links.length ? h('div.links', { style: { gridTemplateColumns: `repeat(${links.length}, minmax(0,1fr))`, marginTop: 0 } }, links.map((l) => h('button.link-card', { onclick: () => open(l.url) }, icon(l.icon), h('b', l.title), h('small', l.sub)))) : null,
           ),
         ),
-        featured.el,
         shopBox,
       ),
     );
@@ -402,6 +471,9 @@
     });
 
     drawPlay();
+    drawRecent();
+    drawFriends();
+    HS.friendsUi.refresh(); // (the card draws itself when the list comes – bus 'friends')
     drawSummary();
     drawUpdates();
     drawNewer();
@@ -431,7 +503,7 @@
     ping();
     const timer = setInterval(ping, 60000);
 
-    const offs = [bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', drawSummary), bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('instances', drawNewer), bus.on('settings', drawNewer), bus.on('feed', drawNews), bus.on('lan', drawPlay)];
+    const offs = [bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', drawSummary), bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('instances', drawNewer), bus.on('settings', drawNewer), bus.on('feed', drawNews), bus.on('lan', drawPlay), bus.on('instances', drawRecent), bus.on('settings', drawRecent), bus.on('game', drawRecent), bus.on('friends', drawFriends)];
     return () => {
       clearInterval(timer);
       featured.stop();

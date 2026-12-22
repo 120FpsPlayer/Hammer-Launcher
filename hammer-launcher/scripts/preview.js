@@ -1769,6 +1769,7 @@ async function main() {
 
   await nav('Ustawienia');
   await page.waitForTimeout(300);
+  await viewTop('h2', 'Miejsce na dysku');
   await page.locator('button', { hasText: 'Zwolnij' }).click();
   await confirm();
   await page.waitForTimeout(300);
@@ -1779,6 +1780,9 @@ async function main() {
   // (scrolls at once: the page's smooth scrolling would still be on its way when the screenshot is taken)
   const viewTop = (selector, text) =>
     page.locator(selector, { hasText: text }).first().evaluate((el) => {
+      // Ustawienia shows one category at a time: the one this heading belongs to is opened first
+      const cat = el.closest('.settings > [data-cat]');
+      if (cat?.hidden) window.HS.settingsUi.show(cat.dataset.cat);
       const view = document.getElementById('view');
       view.style.scrollBehavior = 'auto';
       view.scrollTop = (el.closest('.card') ?? el).offsetTop - 16;
@@ -2018,6 +2022,9 @@ async function main() {
   await shot('01c-graj-male-okno');
   const overflow = await page.locator('.sidebar').evaluate((el) => el.scrollHeight - el.clientHeight);
   if (overflow > 0) errors.push(`Pasek boczny nie mieści się w najmniejszym oknie (o ${overflow} px).`);
+  // (the menu itself may scroll when it has to – with a task card in the smallest window it must not have to)
+  const menuOverflow = await page.locator('#nav').evaluate((el) => el.scrollHeight - el.clientHeight);
+  if (menuOverflow > 0) errors.push(`Menu nie mieści się w najmniejszym oknie bez przewijania (o ${menuOverflow} px).`);
   await page.setViewportSize({ width: 1240, height: 780 });
 
   /* ── Hammer+ ── */
@@ -3682,6 +3689,8 @@ async function main() {
     if (tall > 60) errors.push(`Komunikat: pasek ma ${tall} px wysokości w małym oknie`);
     const overflowNow = await page.locator('.sidebar').evaluate((el) => el.scrollHeight - el.clientHeight);
     if (overflowNow > 0) errors.push(`Pasek boczny nie mieści się w najmniejszym oknie z komunikatem (o ${overflowNow} px).`);
+    const menuNow = await page.locator('#nav').evaluate((el) => el.scrollHeight - el.clientHeight);
+    if (menuNow > 0) errors.push(`Menu nie mieści się w najmniejszym oknie z komunikatem bez przewijania (o ${menuNow} px).`);
   });
   // A critical one is red and cannot be closed.
   await page.evaluate(() => window.__feed({ alert: { id: 'a_19', level: 'critical', text: 'Logowanie Microsoft ma awarię – uruchamianie gry może teraz nie działać. To nie jest wina launchera.', url: 'https://hammershop.pl/status', until: null } }));

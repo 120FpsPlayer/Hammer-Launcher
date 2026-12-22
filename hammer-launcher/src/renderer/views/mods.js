@@ -90,7 +90,9 @@
 
   function render(root) {
     // `updates`: what has a newer version in this instance – mods, resource packs and shaders together.
-    const ui = { tab: openTab ?? 'browse', type: 'mod', query: '', sort: 'relevance', cats: new Set(), offset: 0, total: 0, installed: new Set(), updates: [] };
+    // The tab the page showed last is kept while the launcher runs (apart for the page inside an instance's own page).
+    const memory = root.closest?.('.hub-pane') ? 'instance.mods' : 'mods.tab';
+    const ui = { tab: openTab ?? HS.remember(memory) ?? 'browse', type: 'mod', query: '', sort: 'relevance', cats: new Set(), offset: 0, total: 0, installed: new Set(), updates: [] };
     openTab = null;
     const inst = () => state.instance;
 
@@ -112,7 +114,7 @@
           ],
           ui.tab,
           (v) => {
-            ui.tab = v;
+            ui.tab = HS.remember(memory, v);
             if (v === 'installed' && ui.type === 'modpack') ui.type = 'mod';
             drawTypes();
             drawBody();
@@ -584,7 +586,7 @@
       else drawInstalled();
     }
 
-    clear(root, h('div.page', h('div.page-head', h('div', h('h1', HS.pageMark('puzzle'), 'Mody i dodatki'), h('p', 'Mody, paczki tekstur, shadery i gotowe zestawy z Modrinth – zależności instalują się same.')), h('div.actions', instBtn)), h('div.toolbar', tabs, typeSeg), body));
+    clear(root, h('div.page', HS.pageHead({ icon: 'puzzle', title: 'Mody i dodatki', text: 'Mody, paczki tekstur, shadery i gotowe zestawy z Modrinth – zależności instalują się same.', actions: instBtn }), h('div.toolbar', tabs, typeSeg), body));
     drawHead();
     drawBody();
     // What the page shows depends on the instance, its game version and its loader – also when the same instance
