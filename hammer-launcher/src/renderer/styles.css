@@ -2306,6 +2306,9 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .hcos.on .hcos-pic.worn:before{background:radial-gradient(closest-side,rgba(var(--gold-glow),.3),transparent)}
 .hcos.on .hcos-pic.worn.aura img,.hcos:not(.locked):hover .hcos-pic.worn.aura img{animation:trail-shine 2.2s ease-in-out infinite}
 .shop-cos.shoes img,.shop-cos.face img{height:auto;max-height:100%;width:82%}
+/* dark glasses, a black patch or a mask on the dark tile: a thin warm rim of light keeps their shape readable */
+.hcos-pic.worn.face img,.shop-cos.face img,.hcos-pic.worn.back img,.shop-cos.back img,.hcos-pic.worn.shoes img,.shop-cos.shoes img{filter:drop-shadow(0 0 1px rgba(255,236,204,.75)) drop-shadow(0 0 6px rgba(var(--glow),.28))}
+.hcos.locked .hcos-pic.worn.face img,.hcos.locked .hcos-pic.worn.back img,.hcos.locked .hcos-pic.worn.shoes img{filter:drop-shadow(0 0 1px rgba(255,236,204,.4))}
 .shop-item:hover .shop-cos.aura img{animation:trail-shine 2.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.hcos.on .hcos-pic.worn.aura img,.hcos:not(.locked):hover .hcos-pic.worn.aura img,.shop-item:hover .shop-cos.aura img{animation:none}.worn-row.mini:hover .worn-ico{transform:none}}
 @media (max-width:1250px){.hcos-group-txt small{display:none}}
