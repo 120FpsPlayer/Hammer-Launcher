@@ -2948,6 +2948,28 @@ public final class FabricPlatform implements Platform, Game {
     }
 
     @Override
+    public boolean menuOpen() {
+        Screen open = screen();
+        return mc().level != null && open != null && open.isPauseScreen();
+    }
+
+    /** The packs that are on, the top one first; the game's own and the mods' built-in resources are left out. */
+    @Override
+    public List<String> resourcePacks() {
+        List<String> out = new ArrayList<>();
+        try {
+            for (net.minecraft.server.packs.repository.Pack pack : mc().getResourcePackRepository().getSelectedPacks()) {
+                String id = pack.getId();
+                if (id == null || id.equals("vanilla") || id.startsWith("fabric") || id.startsWith("mod_resources") || id.startsWith("mod/")) continue;
+                out.add(0, pack.getTitle().getString());
+            }
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+        return out;
+    }
+
+    @Override
     public boolean flying() {
         LocalPlayer p = player();
         return p != null && (abilities(p).flying || p.isFallFlying());

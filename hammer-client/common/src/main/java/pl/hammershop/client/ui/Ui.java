@@ -317,6 +317,19 @@ public final class Ui {
         return false;
     }
 
+    /** The modifiers (Input.MOD_CTRL, MOD_SHIFT) a key was pressed with since the last frame, or -1 when it was not pressed. */
+    public int keyMods(int key) {
+        for (int[] k : keys) if (k[0] == key) return k[1];
+        return -1;
+    }
+
+    /** How many times a key came since the last frame (a held key repeats). */
+    public int keyCount(int key) {
+        int n = 0;
+        for (int[] k : keys) if (k[0] == key) n++;
+        return n;
+    }
+
     public boolean focused(String id) {
         return id.equals(st.focus);
     }

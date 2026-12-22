@@ -132,7 +132,7 @@ public final class Extras {
         private final Setting.Bool dim = bool("afk_dim", true);
 
         public AfkMode() {
-            super("afk", "afk", Category.GAMEPLAY, false);
+            super("afk", "afk", Category.PERFORMANCE, false);
         }
 
         public long afterMs() {

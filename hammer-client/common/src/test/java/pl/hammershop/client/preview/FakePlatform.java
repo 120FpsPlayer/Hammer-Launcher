@@ -182,6 +182,13 @@ public final class FakePlatform implements Platform, Game {
     public String dimension() { return dimension; }
     public String worldKey() { return worldKey; }
     public boolean singleplayer() { return solo; }
+    /** The pause menu is open; the resource packs that are on; gliding on an elytra (the „Wydajność” tab and the new HUDs). */
+    public boolean menu;
+    public List<String> packs = List.of();
+    public boolean gliding;
+    public boolean menuOpen() { return menu; }
+    public List<String> resourcePacks() { return packs; }
+    public boolean flying() { return gliding; }
     /** Alone in a world of one's own (the duo emotes need a second player). */
     public boolean solo;
     /** The players around (a duo's partner, the one looked at). */

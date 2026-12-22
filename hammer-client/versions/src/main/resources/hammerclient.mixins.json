@@ -60,7 +60,11 @@
     "BlockPlaceFxMixin",
     "CloudLookMixin",
     "FogDistanceMixin",
-    "SodiumCloudsMixin"
+    "SodiumCloudsMixin",
+    "EntityLimitMixin",
+    "BlockLimitMixin",
+    "NameTagMixin",
+    "TextureAnimationMixin"
   ],
   "injectors": {
     "defaultRequire": 1

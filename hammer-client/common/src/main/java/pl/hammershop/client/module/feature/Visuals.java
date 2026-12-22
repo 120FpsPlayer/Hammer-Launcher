@@ -402,7 +402,7 @@ public final class Visuals {
         private final Setting.Bool rain = bool("particle_weather", true);
 
         public Particles() {
-            super("particles", "particles", Category.VISUAL, false);
+            super("particles", "particles", Category.PERFORMANCE, false);
         }
 
         /** Whether one particle of this kind is shown (the amount is a chance, so it thins out evenly). */
@@ -425,7 +425,7 @@ public final class Visuals {
         private final Setting.Slider fps = slider("background_fps", 30f, 5f, 120f, 5f, "");
 
         public BackgroundFps() {
-            super("backgroundfps", "battery", Category.GAMEPLAY, true);
+            super("backgroundfps", "battery", Category.PERFORMANCE, true);
         }
 
         /** The frame limit for this frame: the game's own, or lower while the window is not the active one. */

@@ -26,8 +26,8 @@ import java.util.Locale;
  * settings page per module, and the client's own settings (accent colour, profiles, menus, keys).
  */
 public class ModMenuScreen extends UiScreen {
-    private static final String[] TABS = {"all", "hud", "gameplay", "visual", "world", "settings"};
-    private static final String[] TAB_ICONS = {"grid", "hud", "gamepad", "palette", "world", "gear"};
+    private static final String[] TABS = {"all", "hud", "gameplay", "visual", "world", "performance", "settings"};
+    private static final String[] TAB_ICONS = {"grid", "hud", "gamepad", "palette", "world", "rocket", "gear"};
 
     private String tab = "all";
     private String search = "";
@@ -163,8 +163,10 @@ public class ModMenuScreen extends UiScreen {
             d.icon(TAB_ICONS[i], px + 20, y + 7.5f, 11, sel ? Theme.accent() : Draw.mix(Theme.MUTED, Theme.TEXT, a));
             d.textIn(tabLabel(id), px + 40, y, 26, 9, sel ? Theme.TEXT : Draw.mix(Theme.MUTED, Theme.TEXT, a), sel ? Font.BOLD : Font.MEDIUM);
             if (!"settings".equals(id)) {
-                String n = String.valueOf(count(id));
-                d.textRight(n, px + side - 18, y + 8.5f, 7.5f, sel ? Theme.accentLight() : Theme.DIM, Font.BOLD);
+                // how many of the tab's modules are on, out of how many: "12/41"
+                String n = "/" + count(id);
+                d.textRight(n, px + side - 18, y + 8.5f, 7.5f, Theme.DIM, Font.BOLD);
+                d.textRight(String.valueOf(enabledCount(id)), px + side - 18 - d.textWidth(n, 7.5f, Font.BOLD), y + 8.5f, 7.5f, sel ? Theme.accentLight() : Draw.mix(Theme.DIM, Theme.accentLight(), 0.55f), Font.BOLD);
             }
             if (ui.click(px + 8, y, side - 16, 26)) {
                 Hammer.platform().clickSound();
@@ -212,6 +214,12 @@ public class ModMenuScreen extends UiScreen {
             case "settings" -> Hammer.t("menu.settings");
             default -> Hammer.t("category." + id);
         };
+    }
+
+    private static int enabledCount(String tab) {
+        int n = 0;
+        for (Module m : Modules.ALL) if ((tab.equals("all") || m.category.id.equals(tab)) && m.enabled()) n++;
+        return n;
     }
 
     private static int count(String tab) {
@@ -276,7 +284,11 @@ public class ModMenuScreen extends UiScreen {
         // icon tile
         d.rrect(x + 10, y + 10, 26, 26, 8, Draw.mix(Draw.alpha(Theme.accent(), 0.13f), Theme.accent(), e));
         d.icon(m.icon, x + 16.5f, y + 16.5f, 13, Draw.mix(Theme.accent(), Theme.INK, e));
-        d.text(d.ellipsis(m.name(), w - 90, 9.5f, Font.BOLD), x + 44, y + 11, 9.5f, Theme.TEXT, Font.BOLD);
+        // a long name first gets a slightly smaller type and only then is cut – the whole name shows under the mouse
+        float nameSize = d.textWidth(m.name(), 9.5f, Font.BOLD) <= w - 90 ? 9.5f : 8.4f;
+        String shownName = d.ellipsis(m.name(), w - 90, nameSize, Font.BOLD);
+        d.text(shownName, x + 44, y + 11 + (9.5f - nameSize) * 0.5f, nameSize, Theme.TEXT, Font.BOLD);
+        if (!shownName.equals(m.name()) && ui.hover(x + 44, y + 8, w - 90, 14)) ui.tooltip(m.name());
         d.text(on ? Hammer.t("on") : Hammer.t("off"), x + 44, y + 24, 7, Draw.mix(Theme.DIM, Theme.OK, e), Font.BOLD);
         List<String> lines = d.wrap(m.description(), w - 46, 7.5f, Font.MEDIUM, 2);
         for (int i = 0; i < lines.size(); i++) d.text(lines.get(i), x + 11, y + 44 + i * 10.5f, 7.5f, Theme.DIM, Font.MEDIUM);

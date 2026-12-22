@@ -85,7 +85,7 @@ public final class LegacyScreen extends Screen {
             }
             int neutral = LegacyKeys.neutral(key);
             if (neutral == Input.KEY_ESCAPE) Hammer.escape(ui);
-            else if (neutral >= 0) Hammer.input().key(neutral, LegacyKeys.ctrl() ? Input.MOD_CTRL : 0);
+            else if (neutral >= 0) Hammer.input().key(neutral, (LegacyKeys.ctrl() ? Input.MOD_CTRL : 0) | (LegacyKeys.shift() ? Input.MOD_SHIFT : 0));
             // LWJGL 2 hands the typed character with the key press itself
             if (c >= ' ' && c != 127 && neutral != Input.KEY_ESCAPE) Hammer.input().typed(c);
         }
