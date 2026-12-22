@@ -529,7 +529,7 @@
   "hammerclient.module.ownname.desc": "In third person you see your own name tag over your head – the way others see it.",
   "hammerclient.module.turbo.note": "How many frames you gain depends on your computer and where you are – check with „FPS statistics”.",
   "hammerclient.module.entitylimit.note": "Holograms (stands with a name), bosses and what you ride stay visible.",
-  "hammerclient.module.blocklimit.note": "Does not touch chests drawn by the Enhanced / Better Block Entities mod – those are fast already.",
+  "hammerclient.module.blocklimit.note": "Chests, signs and banners drawn by the Enhanced / Better Block Entities mod stay – those are fast already.",
   "hammerclient.module.namelimit.note": "Holograms on servers stay.",
   "hammerclient.setting.limit_items": "Dropped items",
   "hammerclient.setting.limit_items_at": "Items: up to how many blocks",

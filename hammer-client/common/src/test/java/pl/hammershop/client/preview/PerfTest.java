@@ -90,30 +90,33 @@ class PerfTest {
 
     @Test
     void theLimitsLeaveFarThingsUndrawn() {
-        assertFalse(Hammer.hideEntity(Perf.ITEM, sq(200)), "off: nothing is hidden");
+        assertFalse(Hammer.hideEntity(Perf.ITEM, sq(200), 101), "off: nothing is hidden");
         assertFalse(Hammer.limitsEntities());
         module("entitylimit").setEnabled(true);
         assertTrue(Hammer.limitsEntities());
         Perf.frame();
-        assertFalse(Hammer.hideEntity(Perf.ITEM, sq(23)), "an item 23 blocks away is drawn (the limit is 24)");
-        assertTrue(Hammer.hideEntity(Perf.ITEM, sq(25)));
-        assertTrue(Hammer.hideEntity(Perf.XP, sq(17)), "XP orbs: 16 blocks");
-        assertFalse(Hammer.hideEntity(Perf.STAND, sq(31)));
-        assertTrue(Hammer.hideEntity(Perf.STAND, sq(33)));
-        assertTrue(Hammer.hideEntity(Perf.FRAME, sq(33)));
-        assertFalse(Hammer.hideEntity(Perf.MOB, sq(47)));
-        assertTrue(Hammer.hideEntity(Perf.MOB, sq(49)));
-        assertFalse(Hammer.hideEntity(Perf.NONE, sq(500)), "players, bosses and the rest are never hidden");
+        assertFalse(Hammer.hideEntity(Perf.ITEM, sq(23), 102), "an item 23 blocks away is drawn (the limit is 24)");
+        assertTrue(Hammer.hideEntity(Perf.ITEM, sq(25), 103));
+        assertTrue(Hammer.hideEntity(Perf.XP, sq(17), 104), "XP orbs: 16 blocks");
+        assertFalse(Hammer.hideEntity(Perf.STAND, sq(31), 105));
+        assertTrue(Hammer.hideEntity(Perf.STAND, sq(33), 106));
+        assertTrue(Hammer.hideEntity(Perf.FRAME, sq(33), 107));
+        assertFalse(Hammer.hideEntity(Perf.MOB, sq(47), 108));
+        assertTrue(Hammer.hideEntity(Perf.MOB, sq(49), 109));
+        assertFalse(Hammer.hideEntity(Perf.NONE, sq(500), 110), "players, bosses and the rest are never hidden");
+        // the game (or another mod) may ask about the same entity again in one frame: it still counts once
+        assertTrue(Hammer.hideEntity(Perf.MOB, sq(49), 9001));
+        assertTrue(Hammer.hideEntity(Perf.MOB, sq(49), 9001));
         Perf.frame();
-        assertEquals(5, Perf.hiddenEntities(), "the frame's count for the HUD");
+        assertEquals(6, Perf.hiddenEntities(), "the frame's count for the HUD");
         Perf.frame();
         assertEquals(0, Perf.hiddenEntities());
         // each kind has its own switch and distance
         set("entitylimit", "limit_mobs", false);
-        assertFalse(Hammer.hideEntity(Perf.MOB, sq(120)));
+        assertFalse(Hammer.hideEntity(Perf.MOB, sq(120), 111));
         set("entitylimit", "limit_items_at", 64f);
-        assertFalse(Hammer.hideEntity(Perf.ITEM, sq(60)));
-        assertTrue(Hammer.hideEntity(Perf.ITEM, sq(65)));
+        assertFalse(Hammer.hideEntity(Perf.ITEM, sq(60), 112));
+        assertTrue(Hammer.hideEntity(Perf.ITEM, sq(65), 113));
 
         // block entities: measured from the camera
         double cx = platform.cameraX();
@@ -131,8 +134,9 @@ class PerfTest {
         assertFalse(Hammer.hideBlockEntity(Perf.NONE, cx + 300, cy, cz), "beacons and end portals stay");
         set("blocklimit", "limit_signs", false);
         assertFalse(Hammer.hideBlockEntity(Perf.SIGN, cx, cy, cz - 60));
+        assertTrue(Hammer.hideBlockEntity(Perf.OTHER, cx, cy + 33, cz), "asked about twice");
         Perf.frame();
-        assertEquals(4, Perf.hiddenBlocks());
+        assertEquals(4, Perf.hiddenBlocks(), "every block once");
 
         // name tags
         assertFalse(Hammer.hideName(true, sq(60)), "off");

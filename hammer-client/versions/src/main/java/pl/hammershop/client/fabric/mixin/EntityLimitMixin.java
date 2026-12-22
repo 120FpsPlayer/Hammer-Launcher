@@ -29,6 +29,6 @@ public abstract class EntityLimitMixin {
         double dx = entity.getX() - x;
         double dy = entity.getY() - y;
         double dz = entity.getZ() - z;
-        if (Hammer.hideEntity(kind, dx * dx + dy * dy + dz * dz)) cir.setReturnValue(false);
+        if (Hammer.hideEntity(kind, dx * dx + dy * dy + dz * dz, entity.getId())) cir.setReturnValue(false);
     }
 }

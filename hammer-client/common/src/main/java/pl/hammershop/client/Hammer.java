@@ -701,11 +701,11 @@ public final class Hammer {
         return m != null && config != null && m.enabled();
     }
 
-    /** An entity of this kind (Perf.ITEM …), this far from the camera (squared), is not drawn in this frame. */
-    public static boolean hideEntity(int kind, double distSq) {
+    /** The entity with this id, of this kind (Perf.ITEM …), this far from the camera (squared), is not drawn in this frame. */
+    public static boolean hideEntity(int kind, double distSq, int id) {
         var m = Modules.entityLimit;
         if (m == null || config == null || kind < 0 || !m.enabled() || !m.hides(kind, distSq)) return false;
-        pl.hammershop.client.module.feature.Perf.hidEntity();
+        pl.hammershop.client.module.feature.Perf.hidEntity(id);
         return true;
     }
 
@@ -718,7 +718,7 @@ public final class Hammer {
         double dy = y - g.cameraY();
         double dz = z - g.cameraZ();
         if (!m.hides(kind, dx * dx + dy * dy + dz * dz)) return false;
-        pl.hammershop.client.module.feature.Perf.hidBlock();
+        pl.hammershop.client.module.feature.Perf.hidBlock((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
         return true;
     }
 

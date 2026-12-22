@@ -31,26 +31,32 @@ public final class Perf {
     public static final int SIGN = 1;
     public static final int OTHER = 2;
 
-    // How much was left out in the frame being drawn / in the last whole frame (the „Statystyki FPS” HUD).
+    // How much was left out since the HUD last asked / in the round before (the „Statystyki FPS” HUD). The game and
+    // other mods may ask about one entity several times a frame (seen live with the launcher's performance mods on
+    // 26.4.1), so every entity and every block counts once.
+    private static final int SEEN_MAX = 4096;
+    private static final java.util.Set<Long> SEEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static int entitiesNow;
     private static int blocksNow;
     private static int entitiesLast;
     private static int blocksLast;
 
-    public static void hidEntity() {
-        entitiesNow++;
+    public static void hidEntity(int id) {
+        if (SEEN.size() < SEEN_MAX && SEEN.add(id & 0xFFFFFFFFL)) entitiesNow++;
     }
 
-    public static void hidBlock() {
-        blocksNow++;
+    public static void hidBlock(int x, int y, int z) {
+        long key = 1L << 62 | (x & 0x3FFFFFFL) << 36 | (z & 0x3FFFFFFL) << 10 | (y & 0x3FFL);
+        if (SEEN.size() < SEEN_MAX && SEEN.add(key)) blocksNow++;
     }
 
-    /** Once a frame (the HUD asks): closes the frame's counters. */
+    /** Once a frame (the HUD asks): closes the counters. */
     public static void frame() {
         entitiesLast = entitiesNow;
         blocksLast = blocksNow;
         entitiesNow = 0;
         blocksNow = 0;
+        SEEN.clear();
     }
 
     public static int hiddenEntities() {

@@ -529,7 +529,7 @@
   "hammerclient.module.ownname.desc": "W widoku z trzeciej osoby widzisz nad głową swój nick – tak jak widzą go inni.",
   "hammerclient.module.turbo.note": "Ile klatek zyskasz, zależy od komputera i miejsca w świecie – sprawdź w „Statystyki FPS”.",
   "hammerclient.module.entitylimit.note": "Hologramy (stojaki z napisem), bossy i to, na czym jedziesz, zostają widoczne.",
-  "hammerclient.module.blocklimit.note": "Nie działa na skrzynie, które rysuje mod Enhanced / Better Block Entities – te są już szybkie.",
+  "hammerclient.module.blocklimit.note": "Skrzynie, tabliczki i sztandary, które rysuje mod Enhanced / Better Block Entities, zostają – te są już szybkie.",
   "hammerclient.module.namelimit.note": "Hologramy na serwerach zostają.",
   "hammerclient.setting.limit_items": "Przedmioty na ziemi",
   "hammerclient.setting.limit_items_at": "Przedmioty: do ilu bloków",
