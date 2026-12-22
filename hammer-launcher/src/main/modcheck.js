@@ -12,8 +12,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const AdmZip = require('adm-zip');
 const { gameEra } = require('./optimizer');
+const { zipNames } = require('./preflight');
 
 /** The file the launcher itself keeps Hammer Client in – every other copy in mods/ is a leftover. */
 const { FILE: OWN_CLIENT_JAR } = require('./hammerclient');
@@ -86,17 +86,15 @@ function loadersOfJar(full) {
     return [];
   }
   if (loaderCache.has(key)) return loaderCache.get(key);
-  let found = [];
-  try {
-    const zip = new AdmZip(full);
-    const has = (name) => Boolean(zip.getEntry(name));
-    if (has('fabric.mod.json')) found.push('fabric');
-    if (has('quilt.mod.json')) found.push('quilt');
-    if (has('META-INF/neoforge.mods.toml')) found.push('neoforge');
-    if (has('META-INF/mods.toml')) found.push('forge');
-    if (has('mcmod.info')) found.push('forge');
-  } catch {
-    found = [];
+  // Only the jar's list of files is read (its last few kilobytes) – a folder of 300 mods must not hold the start up.
+  const found = [];
+  const names = zipNames(full);
+  if (names) {
+    if (names.has('fabric.mod.json')) found.push('fabric');
+    if (names.has('quilt.mod.json')) found.push('quilt');
+    if (names.has('META-INF/neoforge.mods.toml')) found.push('neoforge');
+    if (names.has('META-INF/mods.toml')) found.push('forge');
+    if (names.has('mcmod.info')) found.push('forge');
   }
   if (loaderCache.size > 2000) loaderCache.clear();
   loaderCache.set(key, found);

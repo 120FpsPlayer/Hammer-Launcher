@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const AdmZip = require('adm-zip');
-const { check, packsOf, packResolution, enabledPacks, diskFreeOf, pngWidth, VIEW_LIMIT, VIEW_ADVISED, PACK_LIMIT } = require('../src/main/preflight');
+const { check, packsOf, packResolution, enabledPacks, diskFreeOf, pngWidth, zipNames, VIEW_LIMIT, VIEW_ADVISED, PACK_LIMIT } = require('../src/main/preflight');
 const { tmpDir } = require('./helpers');
 
 const GB = 1024 ** 3;
@@ -121,4 +121,17 @@ test('preflight: the texture size of a pack is read from a few bytes – zip (st
   const found = packsOf(dir, '["vanilla","file/Duza.zip","file/Folder","file/NieMa.zip","file/../../etc"]');
   assert.deepEqual(found.map((p) => [p.name, p.resolution]), [['Duza', 256], ['Folder', 16]]);
   assert.equal(one(check({ ...fine, gpuClass: 'integrated', packs: found }), 'packs').title, 'Paczka tekstur 256× – za ciężka na zintegrowanej karcie');
+});
+
+test('preflight: the list of files in a jar is read from its end – however big the jar is', () => {
+  const dir = tmpDir();
+  const zip = new AdmZip();
+  zip.addFile('fabric.mod.json', Buffer.from('{"id":"x"}'));
+  zip.addFile('assets/big.bin', Buffer.alloc(3 * 1024 * 1024, 1));
+  zip.addFile('META-INF/MANIFEST.MF', Buffer.from('Manifest-Version: 1.0\n'));
+  zip.writeZip(path.join(dir, 'mod.jar'));
+  assert.deepEqual([...zipNames(path.join(dir, 'mod.jar'))].sort(), ['META-INF/MANIFEST.MF', 'assets/big.bin', 'fabric.mod.json']);
+  fs.writeFileSync(path.join(dir, 'text.jar'), 'not a zip at all');
+  fs.writeFileSync(path.join(dir, 'empty.jar'), '');
+  assert.deepEqual([zipNames(path.join(dir, 'text.jar')), zipNames(path.join(dir, 'empty.jar')), zipNames(path.join(dir, 'missing.jar'))], [null, null, null]);
 });

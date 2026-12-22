@@ -213,4 +213,17 @@ function diskFreeOf(dir) {
   }
 }
 
-module.exports = { check, packsOf, packResolution, enabledPacks, diskFreeOf, pngWidth, VIEW_LIMIT, VIEW_ADVISED, PACK_LIMIT };
+/**
+ * The names of the files inside a zip or jar – from its directory at the end of the file alone (a few kilobytes are
+ * read, never the whole archive). null when the file is no zip we can read.
+ */
+function zipNames(file) {
+  try {
+    const zip = openZip(file);
+    return zip ? new Set(zip.entries.keys()) : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { check, packsOf, packResolution, enabledPacks, diskFreeOf, pngWidth, zipNames, VIEW_LIMIT, VIEW_ADVISED, PACK_LIMIT };
