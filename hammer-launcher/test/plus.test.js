@@ -199,12 +199,20 @@ test('services: every Hammer+ setting is refused in the main process until a cod
     [{ cosmeticTrail: 'hearts' }, /Dodatki na postać to funkcja Hammer\+/],
     [{ cosmeticSword: 'sword_fire' }, /Skórki przedmiotów to funkcja Hammer\+/],
     [{ cosmeticBow: 'bow_ice' }, /Skórki przedmiotów to funkcja Hammer\+/],
+    // the wardrobe (22 December): clothes, a thing on the face and the back, an aura – the set's first four of each
+    [{ cosmeticShirt: 'hoodie' }, /Ubrania i dodatki to funkcja Hammer\+/],
+    [{ cosmeticPants: 'jeans' }, /Ubrania i dodatki to funkcja Hammer\+/],
+    [{ cosmeticShoes: 'sneakers' }, /Ubrania i dodatki to funkcja Hammer\+/],
+    [{ cosmeticFace: 'sunglasses' }, /Ubrania i dodatki to funkcja Hammer\+/],
+    [{ cosmeticBack: 'backpack' }, /Ubrania i dodatki to funkcja Hammer\+/],
+    [{ cosmeticAura: 'magiccircle' }, /Ubrania i dodatki to funkcja Hammer\+/],
   ];
-  assert.deepEqual(Object.keys(PLUS_ONLY).sort(), ['accent', 'autoBackup', 'background', 'cloudAuto', 'cosmeticBow', 'cosmeticHalo', 'cosmeticHat', 'cosmeticPet', 'cosmeticPickaxe', 'cosmeticSword', 'cosmeticTrail', 'cosmeticWings', 'hammerCape', 'heroStyle', 'theme'], 'a new paid setting needs a line in this test');
+  assert.deepEqual(Object.keys(PLUS_ONLY).sort(), ['accent', 'autoBackup', 'background', 'cloudAuto', 'cosmeticAura', 'cosmeticBack', 'cosmeticBow', 'cosmeticFace', 'cosmeticHalo', 'cosmeticHat', 'cosmeticPants', 'cosmeticPet', 'cosmeticPickaxe', 'cosmeticShirt', 'cosmeticShoes', 'cosmeticSword', 'cosmeticTrail', 'cosmeticWings', 'hammerCape', 'heroStyle', 'theme'], 'a new paid setting needs a line in this test');
   for (const [patch, error] of PAID) assert.throws(() => s.settings.set(patch), error);
   // a look Hammer+'s set does not have (Tęcza, a moving cape): the Sklep sells it – with Hammer+ or without
   assert.throws(() => s.settings.set({ cosmeticTrail: 'rainbow' }), /„Tęcza” kupisz w Sklepie za młotki\./);
   assert.throws(() => s.settings.set({ hammerCape: 'galaxy' }), /„Galaktyka” kupisz w Sklepie za młotki\./);
+  assert.throws(() => s.settings.set({ cosmeticShirt: 'kimono' }), /„Kimono” kupisz w Sklepie za młotki\./);
   assert.throws(() => s.settings.set({ memoryMb: 4096, heroStyle: 'stars' }), /Animowane tło/, 'a paid key refuses the whole change');
   assert.equal(s.settings.get().memoryMb, null);
   // Free settings and the six free colours work as before.
