@@ -47,6 +47,14 @@ public final class Config {
     public int version = 2;
     public boolean customMenu = true;
     public boolean pauseButtons = true;
+    /**
+     * „Ekran serwerów Hammer” and „Ustawienia Hammer”: our own screens stand in for the game's multiplayer and options
+     * screens (off = the game's own screens everywhere). The server list as big cards or as a tight list.
+     */
+    public boolean serversScreen = true;
+    /** Saved as "settingsScreen": the word "options" in the file is the launcher's order for the game options. */
+    public boolean settingsScreen = true;
+    public boolean serversCompact = false;
     public boolean animations = true;
     public boolean hudVisible = true;
     public boolean welcomed = false;

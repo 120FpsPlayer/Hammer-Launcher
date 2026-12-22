@@ -42,6 +42,13 @@ public class ModMenuScreen extends UiScreen {
     }
 
     /** Opens straight on one module's settings (right click in the HUD editor). */
+    /** The panel opened on its own settings (accent, profiles, menus, keys). */
+    public static ModMenuScreen settings() {
+        ModMenuScreen s = new ModMenuScreen();
+        s.tab = "settings";
+        return s;
+    }
+
     public ModMenuScreen(Module module) {
         this.editing = module;
         this.tab = module.category.id;
@@ -589,6 +596,13 @@ public class ModMenuScreen extends UiScreen {
         y = toggleRow(ui, "anim", Hammer.t("settings.animations"), cfg.animations, x, y, w, rowH, v -> cfg.animations = v);
         y = toggleRow(ui, "menu", Hammer.t("settings.custom_menu"), cfg.customMenu, x, y, w, rowH, v -> cfg.customMenu = v);
         y = toggleRow(ui, "pause", Hammer.t("settings.pause_buttons"), cfg.pauseButtons, x, y, w, rowH, v -> cfg.pauseButtons = v);
+        // our own screens in place of the game's multiplayer and options screens (only where this game version can)
+        if (Hammer.platform().supports(Platform.Feature.SERVERS_SCREEN)) {
+            y = toggleRow(ui, "serversscreen", Hammer.t("settings.servers_screen"), cfg.serversScreen, x, y, w, rowH, v -> cfg.serversScreen = v);
+        }
+        if (Hammer.platform().supports(Platform.Feature.OPTIONS_SCREEN)) {
+            y = toggleRow(ui, "optionsscreen", Hammer.t("settings.options_screen"), cfg.settingsScreen, x, y, w, rowH, v -> cfg.settingsScreen = v);
+        }
         String bg = plusChoice(ui, "menubg", Hammer.t("settings.menu_background"), Config.MENU_BACKGROUNDS, "bg_", cfg.menuBackgroundInUse(), x, y, w, rowH);
         if (bg != null) cfg.menuBackground = bg;
         if ("custom".equals(cfg.menuBackgroundInUse()) && Backdrop.custom() == null) {

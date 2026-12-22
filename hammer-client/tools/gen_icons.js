@@ -46,6 +46,9 @@ const ICONS = {
   redo: 'rotate-right', magnet: 'magnet', updown: 'arrows-up-down', rocket: 'rocket', turbo: 'forward-fast', ghost: 'ghost',
   chest: 'box-archive', nametag: 'tag', film: 'film', chip: 'microchip', pulse: 'wave-square', bullseye: 'bullseye',
   feather: 'feather', tower: 'tower-broadcast', slots: 'grip', zip: 'file-zipper', idcard: 'id-card',
+  // the Hammer server list and the Hammer game options
+  up: 'chevron-up', link: 'link', wifi: 'wifi', display: 'display', access: 'universal-access', language: 'language', shirt: 'shirt',
+  mouse: 'computer-mouse', mic: 'microphone-lines',
 };
 
 (async () => {

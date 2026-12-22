@@ -414,6 +414,9 @@ public final class Hammer {
             ui.d.unwind();
             problems++;
             Log.warn("Ekran " + screen.getClass().getSimpleName() + " nie narysował się – zamykam go", e);
+            // the game's own screen stands in from now on, so the player is never left without a server list or options
+            if (screen instanceof pl.hammershop.client.screens.ServersScreen) serversBroken = true;
+            if (screen instanceof pl.hammershop.client.screens.OptionsScreen) optionsBroken = true;
             return false;
         }
     }
@@ -449,6 +452,20 @@ public final class Hammer {
         }
         return new MainMenuScreen();
     }
+
+    /** „Wiele graczy” is our own screen: the player has not switched it off and this game version can do it. */
+    public static boolean serversScreen() {
+        return config != null && config.serversScreen && !serversBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.SERVERS_SCREEN) && platform.servers() != null;
+    }
+
+    /** „Ustawienia gry” is our own screen: the player has not switched it off and this game version can do it. */
+    public static boolean optionsScreen() {
+        return config != null && config.settingsScreen && !optionsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.OPTIONS_SCREEN) && platform.options() != null;
+    }
+
+    /** One of the two screens failed while drawing: the game's own screen takes over until the game is closed. */
+    private static boolean serversBroken;
+    private static boolean optionsBroken;
 
     private static final PauseOverlay PAUSE = new PauseOverlay();
 

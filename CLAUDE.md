@@ -745,9 +745,33 @@ AI panel („Jarvis”) begins with nothing else.
     it; `dzial_panelu` „sklep” is at 4815 of 6000 characters). Seen in Chromium at 1366 / 390 only.
     Discord ideas W left, **not built** (offer them when he asks): „Klimat tygodnia”, #stylizacje with an outfit of
     the week, `/funkcja <nazwa>`, a „Sprawdź plik” button in #pobierz, a pinned „Legit” card.
+  - **Ekrany gry w stylu Hammer** (the owner, 22 December: „jak klikasz ustawienia … multiplayer, żeby tam pozmieniać
+    też”; another client's TikTok as a look idea only): „Wiele graczy” is `screens/ServersScreen` (search, cards or
+    compact rows, MOTD in the game's colours, ping, a version badge, a side panel with „Dołącz” / „Edytuj” / „Usuń”,
+    „Dodaj serwer”, „Bezpośrednie połączenie”) and „Ustawienia gry” is `screens/OptionsScreen` (categories Grafika,
+    Dźwięk, Sterowanie, Czat, Interfejs i dostępność, Język i paczki, Hammer; a search over every row). **Both are
+    skins over the game's own things, never a second copy**: servers (`fabric/ServerBook`) are the game's
+    `servers.dat`, pinger, LAN detector and connect screen (only visible rows are pinged, nothing extra is sent);
+    options (`fabric/GameOpts`, 1.19+) come from the same private walk `Options` uses to write `options.txt`, names
+    and values from the option itself. **Sodium trap**: never construct the game's sub-screens directly –
+    `GameOpts.open` presses the button of a never-shown game options screen, so Sodium's video settings and other
+    mods' screens open as they should. Swap (`fabric/OwnScreens`): only the exact classes `JoinMultiplayerScreen` and
+    the game's `OptionsScreen` are replaced at `setScreen`; a mod's subclass and the links „Klasyczna lista gry” /
+    „Klasyczne ustawienia gry” never are; „back” leads where the game's screen led; a failure on the game's side
+    switches that Hammer screen off for the run and opens the game's own (`OwnScreens.guarded`). Switches in the
+    Hammer panel's settings: „Ekran serwerów Hammer” / „Ustawienia Hammer” (`Config.serversScreen` /
+    `settingsScreen` – the saved file may not hold the word „options”, `ConfigTest`), both on by default; flags
+    `Platform.Feature.SERVERS_SCREEN` (Fabric 1.16.5+) and `OPTIONS_SCREEN` (1.19.2+); 1.16.5 – 1.18.2 keep the
+    game's options, 1.8.9 both of the game's screens. Seen live by the helper on 26.4.1 (plain and with Sodium
+    0.9.4), 1.21.1 (Sodium 0.8.15), 1.20.1 and 1.16.5 (servers only); the other targets only compile. Never seen
+    live: a LAN game in the list, „Edytuj” / „Usuń” / up-down against the real file, the saved resource-pack choice,
+    streamer mode, English, Windows. **`tools/gen_lang.py` is stale – do not run it** (it deletes hand-added keys);
+    new lang keys go straight into both JSON files. A nested type in `api/Platform` must not carry the name of a game
+    class `LegacyPlatform` imports (`GameOptions` broke the 1.8.9 build – the interface is `OptionBook`).
   - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
-  - Hammer Client's „Co nowego” lists Klimaty, the effects, the wardrobe, the HUD editor, „Wydajność” and the filters.
+  - Hammer Client's „Co nowego” lists Klimaty, the effects and filters, the wardrobe, the HUD editor, „Wydajność”
+    and the new game screens.
   - **The bot can be deployed before 2.0.6 is published**: what came with 2.0.6 (the whole wardrobe and the new pets,
     hats, wings, halos, trails – `shop.js` `NEW_IN_206`, 77 things) waits while the PUBLISHED launcher
     (`store.currentRelease`) is older: not in an older launcher's catalogue (`catalogue(…, { launcher })` – the

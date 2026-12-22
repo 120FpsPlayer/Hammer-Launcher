@@ -27,6 +27,9 @@ public final class Input {
     public static final int KEY_Y = 89;
     public static final int KEY_Z = 90;
     public static final int MOD_SHIFT = 1;
+    /** The Hammer server list: Tab goes to the next field of a form, F5 asks the servers again (as in the game). */
+    public static final int KEY_TAB = 258;
+    public static final int KEY_F5 = 294;
 
     private final boolean[] down = new boolean[3];
     private final boolean[] pressed = new boolean[3];

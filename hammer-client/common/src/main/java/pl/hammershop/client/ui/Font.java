@@ -31,6 +31,16 @@ public enum Font {
         return atlases[atlases.length - 1];
     }
 
+    /**
+     * Whether every character of the text is in this font. Words a player or a server typed (a server's name) can
+     * hold anything – those are drawn with the game's own font instead.
+     */
+    public boolean covers(String text) {
+        Atlas a = atlases[0];
+        for (int i = 0; i < text.length(); i++) if (!a.glyphs.containsKey((int) text.charAt(i))) return false;
+        return true;
+    }
+
     public static final class Atlas {
         public final String texture;
         public final int size;
