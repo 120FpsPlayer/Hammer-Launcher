@@ -1928,7 +1928,7 @@ public final class FabricPlatform implements Platform, Game {
 
     //#if MC >= 1.19
     @Override
-    public GameOptions options() {
+    public OptionBook options() {
         return GameOpts.INSTANCE.usable() ? GameOpts.INSTANCE : null;
     }
     //#endif

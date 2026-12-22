@@ -48,7 +48,7 @@ public final class FakePlatform implements Platform, Game {
     public Servers servers() { return servers; }
     /** The game's options as the Hammer options screen sees them (null = a game version without it). */
     public FakeOptions gameOptions = new FakeOptions(false).sample();
-    public GameOptions options() { return gameOptions; }
+    public OptionBook options() { return gameOptions; }
     /** Features switched off for a test (a game version that lacks them). */
     public final java.util.Set<Feature> missing = java.util.EnumSet.noneOf(Feature.class);
     public boolean supports(Feature feature) { return !missing.contains(feature); }

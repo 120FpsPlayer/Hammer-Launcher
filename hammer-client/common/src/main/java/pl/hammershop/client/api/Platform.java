@@ -347,7 +347,7 @@ public interface Platform {
     }
 
     /** The game's own Options object: read and set as the game's screens do, saved to options.txt the game's way. */
-    interface GameOptions {
+    interface OptionBook {
         /** Every option this game version has that a row can show – a version without an option has no entry. */
         java.util.List<GameOption> list();
 
@@ -368,7 +368,7 @@ public interface Platform {
     }
 
     /** The game's options for {@link pl.hammershop.client.screens.OptionsScreen}; null where {@link Feature#OPTIONS_SCREEN} is missing. */
-    default GameOptions options() {
+    default OptionBook options() {
         return null;
     }
 

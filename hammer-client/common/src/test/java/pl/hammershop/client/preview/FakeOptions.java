@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.function.DoubleFunction;
 
 /** The game's options for the previews and tests: values in memory, with the words the game itself would write. */
-public class FakeOptions implements Platform.GameOptions {
+public class FakeOptions implements Platform.OptionBook {
     public final Map<String, GameOption> values = new LinkedHashMap<>();
     private final Map<String, DoubleFunction<String>> texts = new HashMap<>();
     /** What the screen did: "set:fov=0.5", "open:VIDEO", "save". */

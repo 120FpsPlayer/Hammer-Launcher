@@ -38,7 +38,7 @@ import java.util.Set;
  * The game's sub-screens (video, language, resource packs…) are opened by pressing the button of the game's own
  * options screen, so a mod that puts its own screen behind that button (Sodium's video settings) keeps working.
  */
-final class GameOpts implements Platform.GameOptions {
+final class GameOpts implements Platform.OptionBook {
     static final GameOpts INSTANCE = new GameOpts();
 
     /**
@@ -447,8 +447,8 @@ final class GameOpts implements Platform.GameOptions {
         };
     }
 
-    /** The button of the game's (never shown) options screen that opens this sub-screen, or null. */
-    private static Button button(Screen host, GameScreen which) {
+    /** Builds the game's (never shown) options screen, so its buttons exist. */
+    private static void build(Screen host) {
         Minecraft mc = mc();
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
@@ -457,6 +457,10 @@ final class GameOpts implements Platform.GameOptions {
         //#else
         host.init(mc, w, h);
         //#endif
+    }
+
+    /** The button of the game's options screen that opens this sub-screen, or null. */
+    private static Button button(Screen host, GameScreen which) {
         List<String> keys = keys(which);
         for (Object child : host.children()) {
             if (!(child instanceof Button button) || !button.active) continue;
@@ -468,21 +472,20 @@ final class GameOpts implements Platform.GameOptions {
     @Override
     public boolean has(GameScreen which) {
         boolean inWorld = mc().level != null;
-        if (inWorld != hasInWorld) {
+        if (inWorld != hasInWorld || has.isEmpty()) {
             hasInWorld = inWorld;
             has.clear();
-        }
-        Boolean known = has.get(which);
-        if (known == null) {
+            // one look at the game's options screen tells which of its sub-screens this game (and world) has
             try {
-                known = button(gameScreen(null), which) != null;
+                Screen host = gameScreen(null);
+                build(host);
+                for (GameScreen screen : GameScreen.values()) has.put(screen, button(host, screen) != null);
             } catch (Throwable t) {
-                Log.warn("Ustawienia Hammer: ekran gry „" + which + "” jest niedostępny", t);
-                known = false;
+                Log.warn("Ustawienia Hammer: ekrany gry są niedostępne", t);
+                for (GameScreen screen : GameScreen.values()) has.put(screen, false);
             }
-            has.put(which, known);
         }
-        return known;
+        return has.getOrDefault(which, false);
     }
 
     @Override
@@ -491,6 +494,7 @@ final class GameOpts implements Platform.GameOptions {
             // The game's own button is pressed, so whatever stands behind it on this installation opens – also a
             // mod's screen. That screen goes „back” to the hidden options screen, which turns into `back` again.
             Screen host = gameScreen(OwnScreens.parentFor(back));
+            build(host);
             Button button = button(host, which);
             if (button == null) return;
             if (back != null) OwnScreens.returnTo(host, back);

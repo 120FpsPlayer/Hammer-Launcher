@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 /**
  * „Ustawienia gry” – the Hammer screen for the game's own options: categories on the left, the options of one as
  * rows (switches, sliders, lists) on the right, a search over all of them. Every row reads and sets the game's own
- * Options through {@link Platform.GameOptions} and they are saved the game's way; an option this game version does
+ * Options through {@link Platform.OptionBook} and they are saved the game's way; an option this game version does
  * not have has no row. The game's own screens (the full video settings, language, resource packs…) are opened the way
  * the game opens them, and its whole classic options screen is one click away.
  */
@@ -110,7 +110,7 @@ public class OptionsScreen extends UiScreen {
     /** The category open last, kept while the game runs. */
     private static Category remembered = Category.VIDEO;
 
-    private final Platform.GameOptions options;
+    private final Platform.OptionBook options;
     private Category category = remembered;
     private String search = "";
     /** The slider being dragged and where its knob is – the value is set when the mouse lets go. */
