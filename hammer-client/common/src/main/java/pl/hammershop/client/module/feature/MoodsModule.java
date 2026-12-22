@@ -161,7 +161,7 @@ public final class MoodsModule extends FxModules.Effect implements PanelHeader {
     private static final float GAP = 6, LABEL = 15, OFF_H = 26;
 
     private static int columns(float w) {
-        return w >= 420 ? 4 : 3;
+        return w >= 400 ? 5 : w >= 300 ? 4 : 3; // five across in the usual panel: all ten moods without scrolling
     }
 
     private int shownMoods() {

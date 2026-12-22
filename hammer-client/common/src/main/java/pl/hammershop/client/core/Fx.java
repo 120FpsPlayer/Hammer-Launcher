@@ -629,13 +629,13 @@ public final class Fx {
                 float beat = 1f + 0.12f * (float) Math.sin(AGE[i] * 11f);
                 float sway = (float) Math.sin(AGE[i] * 3.1f + SEED[i]) * 0.25f;
                 float cos = (float) Math.cos(sway), sin = (float) Math.sin(sway);
-                p.glow(x, y, z, size * 1.3f, rgb, a * 0.22f);
+                p.glow(x, y, z, size * 0.9f, rgb, a * 0.22f);
                 p.layer(1);
                 p.bitmap(x, y, z, p.rx * cos + p.ux * sin, p.ry * cos + p.uy * sin, p.rz * cos + p.uz * sin, -p.rx * sin + p.ux * cos, -p.ry * sin + p.uy * cos, -p.rz * sin + p.uz * cos,
-                        size * beat / 3.5f, HEART_RUNS, argb(rgb, a));
+                        size * beat / 6.5f, HEART_RUNS, argb(rgb, a));
                 p.layer(2);
                 // the shine of a sweet
-                float px = size * beat / 3.5f;
+                float px = size * beat / 6.5f;
                 p.sprite(x + (p.rx * cos + p.ux * sin) * -px * 1.5f + (-p.rx * sin + p.ux * cos) * px * 1.5f, y + (p.ry * cos + p.uy * sin) * -px * 1.5f + (-p.ry * sin + p.uy * cos) * px * 1.5f,
                         z + (p.rz * cos + p.uz * sin) * -px * 1.5f + (-p.rz * sin + p.uz * cos) * px * 1.5f, px * 0.5f, px * 0.5f, sway, argb(0xFFFFFF, a * 0.85f));
             }
@@ -646,7 +646,7 @@ public final class Fx {
                 p.glow(x, y, z, size * 1.2f, rgb, a * 0.2f);
                 p.layer(1);
                 p.bitmap(x, y, z, p.rx * cos + p.ux * sin, p.ry * cos + p.uy * sin, p.rz * cos + p.uz * sin, -p.rx * sin + p.ux * cos, -p.ry * sin + p.uy * cos, -p.rz * sin + p.uz * cos,
-                        size / 3.5f, NOTE_RUNS, argb(rgb, a));
+                        size / 5.5f, NOTE_RUNS, argb(rgb, a));
             }
             case FLAKE -> {
                 float a = fade(t, 0.1f, 0.4f);
@@ -871,10 +871,10 @@ public final class Fx {
                     float a0 = turn + k * TAU / 12f;
                     p.band(x, gy, z, rr * 0.82f, rr * 0.96f, soft, soft, 1, a0, a0 + (k % 3 == 0 ? 0.2f : 0.09f));
                 }
-                // a six-pointed star inside, turning the other way
+                // two squares crossed inside (an eight-pointed figure – plain geometry), turning the other way
                 p.layer(1);
-                for (int k = 0; k < 6; k++) {
-                    float a0 = -turn * 0.7f + k * TAU / 6f, a1 = a0 + TAU / 3f;
+                for (int k = 0; k < 8; k++) {
+                    float a0 = -turn * 0.7f + k * TAU / 8f, a1 = a0 + TAU / 4f;
                     float sx = (float) Math.cos(a0) * rr * 0.78f, sz = (float) Math.sin(a0) * rr * 0.78f;
                     float ex = (float) Math.cos(a1) * rr * 0.78f, ez = (float) Math.sin(a1) * rr * 0.78f;
                     flatLine(p, x + sx, gy, z + sz, x + ex, gy, z + ez, size * 0.02f, soft);

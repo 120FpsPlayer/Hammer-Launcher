@@ -238,7 +238,7 @@ public final class FxHub {
                 int orbs = Math.max(2, Math.round(3 * amount));
                 for (int i = 0; i < orbs; i++) {
                     double a = t * 2.6 + Math.PI * 2 * i / orbs, h = 1.0 + 0.55 * Math.sin(t * 1.7 + i * 2.1);
-                    int p = Fx.spawn(i % 2 == 0 ? Fx.ORB : Fx.SPECK, x + Math.cos(a) * 0.8, y + h, z + Math.sin(a) * 0.8, 0, 0, 0, i % 2 == 0 ? 0.07f : 0.08f, 0.32f, i % 2 == 0 ? c0 : c1, i % 2 == 0 ? c1 : c0);
+                    int p = Fx.spawn(i % 2 == 0 ? Fx.ORB : Fx.SPECK, x + Math.cos(a) * 0.8, y + h, z + Math.sin(a) * 0.8, 0, 0, 0, i % 2 == 0 ? 0.11f : 0.1f, 0.42f, i % 2 == 0 ? c0 : c1, i % 2 == 0 ? c1 : c0);
                     Fx.tune(p, 0f, 0f, 0f, -0.85f);
                 }
             }
