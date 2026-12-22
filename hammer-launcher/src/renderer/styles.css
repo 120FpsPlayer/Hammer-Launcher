@@ -2404,3 +2404,44 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (max-width:1150px){.opt-tab{padding:0 8px;gap:6px;font-size:12px}.opt-tab svg.i{display:none}.opt-section[data-section="mods"] .rows,.opt-section[data-section="extras"] .rows{grid-template-columns:minmax(0,1fr)}.opt-quick-head span{display:none}.opt-quick .sys small{display:none}.opt-note{flex-wrap:wrap}.opt-note>.btn{margin-left:42px}}
 @media (prefers-reduced-motion:reduce){.opt-stat:hover{transform:none}}
 /* ══ Optymalizacja 2 – END ══ */
+
+/* ══ Emotki na żywo (js/emotefigure.js) – the player's skin doing an emote: the Sklep's stage and tiles, Skórka → Emotki ══ */
+.shop-stage.live{flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:10px 10px 12px;min-height:306px}
+.shop-stage.live .shop-stage-glow{bottom:-10px}
+.emote-light{position:absolute;left:0;right:0;top:0;height:80%;pointer-events:none;background:linear-gradient(180deg,rgba(var(--gold-glow),.14),rgba(var(--glow),.05) 55%,transparent);clip-path:polygon(40% 0,60% 0,96% 100%,4% 100%)}
+.shop-stage.live>.emote-light{position:absolute}
+.emote-stage{position:relative;width:100%;min-width:0;display:flex;flex-direction:column;align-items:center}
+.emote-stage:before{content:"";position:absolute;left:14%;right:14%;top:196px;height:36px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.44),rgba(var(--gold-glow),.12) 60%,transparent);pointer-events:none}
+.emote-stage.duo:before{left:5%;right:5%}
+.emote-canvas{position:relative;display:block;width:100%;height:232px}
+.emote-names{position:relative;width:100%;height:22px;margin-top:1px}
+.emote-name{position:absolute;top:0;left:50%;transform:translateX(-50%);height:20px;padding:0 10px;border-radius:10px;font-size:11px;font-weight:800;line-height:19px;letter-spacing:.02em;white-space:nowrap;color:var(--accent-hi);background:rgba(var(--glow),.14);border:1px solid rgba(var(--glow),.38);box-shadow:0 0 12px rgba(var(--glow),.18)}
+.emote-name.bot{color:var(--gold2);background:rgba(var(--gold-glow),.1);border-color:rgba(var(--gold-glow),.42);box-shadow:0 0 12px rgba(var(--gold-glow),.16)}
+.emote-who{position:relative;margin-top:5px;font-size:11.5px;line-height:1.35;text-align:center;color:var(--muted)}
+.shop-stage.live>.duo-mark{position:absolute;top:10px;left:10px}
+/* a tile: the still figure standing in the orb's light, the emote's icon as a small mark in the corner */
+.shop-emote.has-fig{position:relative;isolation:isolate;width:112px;height:112px;border-radius:0;border:0;background:none;box-shadow:none}
+.shop-emote.has-fig:before{content:"";position:absolute;z-index:-1;left:50%;top:46%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;background:radial-gradient(circle at 40% 32%,rgba(var(--glow),.24),rgba(var(--glow),.04) 70%,transparent 72%)}
+.shop-emote.has-fig:after{content:"";position:absolute;z-index:-1;left:18%;right:18%;bottom:1px;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.5),transparent)}
+.shop-emote.has-fig>canvas{position:relative;display:block;width:100%;height:100%;transition:transform .18s}
+.shop-emote.has-fig>svg.i{position:absolute;right:-4px;bottom:8px;box-sizing:border-box;width:24px;height:24px;padding:5px;border-radius:50%;color:var(--accent2);background:rgba(18,13,9,.86);border:1px solid rgba(var(--glow),.42);box-shadow:0 0 10px rgba(var(--glow),.25)}
+.shop-emote.has-fig .duo-mark{bottom:1px}
+.shop-item:hover .shop-emote.has-fig>canvas{transform:translateY(-2px) scale(1.05)}
+.shop-deal-pic .shop-emote.has-fig{width:150px;height:146px}
+.shop-deal-pic .shop-emote.has-fig:before{width:118px;height:118px;margin:-59px 0 0 -59px}
+.shop-deal-pic .shop-emote.has-fig>svg.i{width:30px;height:30px;padding:6px;right:0}
+/* Skórka → Emotki */
+.hemote:has(.hemote-ico.has-fig){height:160px;padding-top:9px}
+.hemote-ico.has-fig{flex:none;width:92px;height:80px;border-radius:14px;border-color:transparent;background:radial-gradient(ellipse 66% 30% at 50% 92%,rgba(var(--glow),.42),transparent 72%),radial-gradient(circle at 50% 46%,rgba(var(--glow),.13),transparent 62%)}
+.hemote.free .hemote-ico.has-fig{border-color:transparent;background:radial-gradient(ellipse 66% 30% at 50% 92%,rgba(94,224,141,.36),transparent 72%),radial-gradient(circle at 50% 46%,rgba(94,224,141,.1),transparent 62%)}
+.hemote-ico.has-fig>canvas{display:block;width:100%;height:100%;transition:transform .18s}
+.hemote:hover .hemote-ico.has-fig>canvas{transform:translateY(-2px) scale(1.06)}
+.hemote-ico.has-fig>svg.i{position:absolute;right:-6px;bottom:0;box-sizing:border-box;width:22px;height:22px;padding:4.5px;border-radius:50%;background:rgba(18,13,9,.88);border:1px solid rgba(var(--glow),.4)}
+.hemote.free .hemote-ico.has-fig>svg.i{border-color:rgba(94,224,141,.4)}
+.hemote.locked .hemote-ico.has-fig>canvas{filter:saturate(.55) brightness(.78)}
+.hemote.locked .hemote-ico.has-fig>svg.i{opacity:1;color:var(--dim)}
+.hemote-ico.has-fig .hcos-lock{inset:auto;left:-6px;top:-2px;width:22px;height:22px;border-radius:50%;background:rgba(18,13,9,.88);border:1px solid rgba(255,209,102,.45);filter:none}
+.hemote-ico.has-fig .hcos-lock svg{width:11px;height:11px}
+@media (max-width:760px){.shop-stage.live{min-height:280px}}
+@media (prefers-reduced-motion:reduce){.shop-emote.has-fig>canvas,.hemote-ico.has-fig>canvas{transition:none}.shop-item:hover .shop-emote.has-fig>canvas,.hemote:hover .hemote-ico.has-fig>canvas{transform:none}}
+/* ══ Emotki na żywo – END ══ */
