@@ -202,7 +202,7 @@
         h(
           'span.version-links',
           h('button.report-link', { type: 'button', title: 'Coś nie działa? Wyślij zgłoszenie do zespołu', 'aria-label': 'Zgłoś błąd', onclick: () => HS.reportUi.open() }, icon('bullhorn'), h('span', 'Zgłoś błąd')),
-          h('button.report-link.keys-link', { type: 'button', title: 'Skróty klawiszowe – zobacz wszystkie (klawisz ?)', 'aria-label': 'Skróty klawiszowe', onclick: () => HS.paletteUi.shortcuts() }, icon('keyboard'), h('span', 'Skróty')),
+          h('button.keys-link', { type: 'button', title: 'Skróty klawiszowe – zobacz wszystkie (klawisz ?)', 'aria-label': 'Skróty klawiszowe', onclick: () => HS.paletteUi.shortcuts() }, icon('keyboard'), h('span', 'Skróty')),
         ),
       ),
     );

@@ -42,6 +42,8 @@
 .nav-live{margin-left:auto;flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(94,224,141,.16),0 0 10px rgba(94,224,141,.8);animation:live-dot 2s ease-in-out infinite}
 @keyframes live-dot{50%{box-shadow:0 0 0 5px rgba(94,224,141,.05),0 0 14px rgba(94,224,141,.95)}}
 .sidebar-foot{flex:none;margin-top:10px}
+/* the Discord card is as wide as the cards around it, whatever the language */
+.sidebar-foot .discord-mini{width:100%}
 @media (max-height:720px){.nav-item{padding:0 14px}.sidebar-foot{margin-top:8px}}
 @media (max-height:680px){.nav{gap:1px}.nav-item{padding:0 14px}.nav-item svg.i{width:15px;height:15px}.sidebar-foot{margin-top:6px}}
 
@@ -89,8 +91,12 @@
 .version-tag{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 10px;line-height:17px}
 .version-name{white-space:nowrap}
 .version-links{display:inline-flex;align-items:center;gap:10px}
-.version-tag .report-link{margin-left:0;border-radius:4px;transition:color .15s}
+/* („Zgłoś błąd” stays the one .report-link – other code looks for it; „Skróty” beside it looks the same) */
+.version-tag .keys-link{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--dim);font:inherit;font-size:11px;cursor:pointer}
+.version-tag .keys-link:hover{color:var(--text)}
+.version-tag .report-link,.version-tag .keys-link{margin-left:0;border-radius:4px;transition:color .15s}
 .version-tag .keys-link svg.i{width:12px;height:12px}
+@media (max-height:720px){.version-tag .keys-link span{display:none}}
 @media (max-height:720px){.version-tag{flex-wrap:nowrap;gap:0 8px}.version-links{gap:8px}}
 
 /* ── one page head everywhere: the lit sign and the title, one line of description, the actions, the way back ── */
