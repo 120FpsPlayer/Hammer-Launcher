@@ -1,0 +1,93 @@
+{
+  "targets": {
+    "swap": {}
+  },
+  "passes": [
+    {
+      "vertex_shader": "${vertex}",
+      "fragment_shader": "hammerclient:post/grade",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "minecraft:main"
+        }
+      ],
+      "output": "swap",
+      "uniforms": {
+        "GradeConfig": [
+          {
+            "name": "Red",
+            "type": "vec3",
+            "value": [
+              1.02285,
+              -0.01505,
+              -0.00281
+            ]
+          },
+          {
+            "name": "Green",
+            "type": "vec3",
+            "value": [
+              -0.00645,
+              0.97382,
+              -0.00237
+            ]
+          },
+          {
+            "name": "Blue",
+            "type": "vec3",
+            "value": [
+              -0.009,
+              -0.0177,
+              1.0767
+            ]
+          },
+          {
+            "name": "Lift",
+            "type": "vec3",
+            "value": [
+              0.005,
+              0.0,
+              0.0125
+            ]
+          },
+          {
+            "name": "Shape",
+            "type": "vec4",
+            "value": [
+              1.0125,
+              0.075,
+              0.0,
+              0.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "${vertex}",
+      "fragment_shader": "minecraft:post/blit",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "swap"
+        }
+      ],
+      "uniforms": {
+        "BlitConfig": [
+          {
+            "name": "ColorModulate",
+            "type": "vec4",
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      "output": "minecraft:main"
+    }
+  ]
+}

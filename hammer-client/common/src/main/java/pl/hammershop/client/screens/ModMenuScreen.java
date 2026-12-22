@@ -334,7 +334,9 @@ public class ModMenuScreen extends UiScreen {
             rows++;
             if (s.section != null) heads++;
         }
-        float content = rows * rowH + heads * SECTION_H + (note != null ? 34 : 0) + (sky != null ? skyGridHeight(w) + 8 : 0) + 6;
+        // a module with a part of its own above the options (the picture tiles of „Klimaty”)
+        pl.hammershop.client.module.PanelHeader head = m instanceof pl.hammershop.client.module.PanelHeader h ? h : null;
+        float content = rows * rowH + heads * SECTION_H + (note != null ? 34 : 0) + (sky != null ? skyGridHeight(w) + 8 : 0) + (head != null ? head.headerHeight(w) + 8 : 0) + 6;
         ui.beginScroll("settings", x - 4, top, w + 8, height, content);
         float y = top + 2;
         if (note != null) {
@@ -346,6 +348,10 @@ public class ModMenuScreen extends UiScreen {
         if (sky != null) {
             skyGrid(ui, sky, x, y, w);
             y += skyGridHeight(w) + 8;
+        }
+        if (head != null) {
+            head.header(ui, x, y, w);
+            y += head.headerHeight(w) + 8;
         }
         for (Setting<?> s : m.settings) {
             if (sky != null && s == sky.choice()) continue; // the pictures above are the choice

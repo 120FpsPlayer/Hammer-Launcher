@@ -13,6 +13,7 @@
     "ChatScreenMixin",
     "CloudsMixin",
     "CommandMixin",
+    "DeathPoofMixin",
     "EmoteMixin",
     "EntityMixin",
     "FillMixin",

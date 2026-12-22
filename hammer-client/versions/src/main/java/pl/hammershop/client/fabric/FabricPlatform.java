@@ -256,6 +256,7 @@ public final class FabricPlatform implements Platform, Game {
     public static void photoFilterPass() {
         //#if MC >= 1.21.8
         Minecraft mc = Minecraft.getInstance();
+        colorGradePass(mc);
         if (!ready || photoFilter <= 0 || photoFailed || mc.level == null) return;
         net.minecraft.client.renderer.PostChain chain = mc.getShaderManager().getPostChain(
                 Identifier.fromNamespaceAndPath("hammerclient", pl.hammershop.client.core.PhotoMode.FILTERS[photoFilter]),
@@ -279,6 +280,34 @@ public final class FabricPlatform implements Platform, Game {
     }
 
     //#if MC >= 1.21.8
+    private static boolean gradeFailed;
+
+    /**
+     * „Filtr kolorów” (and the filter of a mood): the world's picture through a colour look, before photo mode's own
+     * filter – one small post effect per look and strength (ColorGrade).
+     */
+    private static void colorGradePass(Minecraft mc) {
+        String effect = pl.hammershop.client.core.ColorGrade.active();
+        if (!ready || effect == null || gradeFailed || mc.level == null) return;
+        net.minecraft.client.renderer.PostChain chain = mc.getShaderManager().getPostChain(
+                Identifier.fromNamespaceAndPath("hammerclient", effect), net.minecraft.client.renderer.LevelTargetBundle.MAIN_TARGETS);
+        if (chain == null) {
+            gradeFailed = true; // the game logged why; the filter stays off until the next start
+            return;
+        }
+        //#if MC >= 26.2
+        com.mojang.blaze3d.pipeline.RenderTarget main = mc.gameRenderer.mainRenderTarget();
+        //#else
+        com.mojang.blaze3d.pipeline.RenderTarget main = mc.getMainRenderTarget();
+        //#endif
+        try {
+            chain.process(main, ((pl.hammershop.client.fabric.mixin.GameRendererAccessor) mc.gameRenderer).hammer$resourcePool());
+        } catch (RuntimeException e) {
+            gradeFailed = true;
+            pl.hammershop.client.core.Log.info("Colour filter turned off: " + e);
+        }
+    }
+
     /** Drops the frames a post effect kept, so it starts again from the next frame. */
     private static void forgetFrames(net.minecraft.client.renderer.PostChain chain) {
         //#if MC >= 26.3
@@ -382,6 +411,7 @@ public final class FabricPlatform implements Platform, Game {
         pets();
         trails();
         worldEffects();
+        fxTick();
         // the chat was closed with a tab chosen: everything again
         if (Hammer.chatFiltered() && !(screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
             Hammer.chatTabReset();
@@ -1104,6 +1134,160 @@ public final class FabricPlatform implements Platform, Game {
             spawningTrail = false;
         }
     };
+
+    // ───────────── „Efekty”: kill and hit effects, sword trail, jump ring, dissolve, grid, moods (FxHub) ─────────────
+
+    private static boolean fxFailed;
+    private static boolean fxSounds;
+    private static final net.minecraft.core.BlockPos.MutableBlockPos FX_POS = new net.minecraft.core.BlockPos.MutableBlockPos();
+    private static int gridX = Integer.MIN_VALUE, gridY, gridZ, gridR, gridAge;
+
+    /** The effects may run (the client is up and no fault has switched them off). */
+    static boolean fxReady() {
+        return ready && !fxFailed;
+    }
+
+    /** Every tick: what the effect modules need to know about the world as the game shows it. */
+    private static void fxTick() {
+        if (!ready || fxFailed) return;
+        Minecraft mc = mc();
+        ClientLevel level = mc.level;
+        LocalPlayer p = mc.player;
+        try {
+            if (!fxSounds) {
+                fxSounds = true;
+                pl.hammershop.client.core.FxHub.sounds = FabricPlatform::fxSound;
+            }
+            pl.hammershop.client.core.FxHub.tick();
+            if (level == null || p == null) {
+                pl.hammershop.client.core.FxHub.leftWorld();
+                return;
+            }
+            if (!pl.hammershop.client.core.FxHub.busy()) return;
+            long now = System.currentTimeMillis();
+            // the entities the player hit a moment ago: where the game shows them, and whether it shows them dying
+            pl.hammershop.client.core.Kills kills = pl.hammershop.client.core.FxHub.KILLS;
+            for (int i = 0; i < kills.count(); i++) {
+                if (level.getEntity(kills.id(i)) instanceof LivingEntity e) kills.seen(i, e.getX(), e.getY(), e.getZ(), e.isDeadOrDying());
+                else kills.gone(i);
+            }
+            pl.hammershop.client.core.FxHub.pollKills(now);
+            net.minecraft.world.phys.Vec3 eye = camera() == null ? null : cameraPosition();
+            if (eye != null && pl.hammershop.client.core.FxHub.dissolve() != null) {
+                for (net.minecraft.world.entity.Entity e : level.entitiesForRendering()) {
+                    if (!(e instanceof LivingEntity l) || l.deathTime <= 0 || l.deathTime > 20 || e.isInvisible()) continue;
+                    if (eye.distanceToSqr(e.getX(), e.getY(), e.getZ()) > FX_RANGE_SQ) continue;
+                    pl.hammershop.client.core.FxHub.dying(e.getId(), now, e.getX(), e.getY(), e.getZ(), e.getBbWidth(), e.getBbHeight(), entityType(e),
+                            e instanceof net.minecraft.world.entity.player.Player, l.deathTime);
+                }
+            }
+            boolean skip = abilities(p).flying || p.isFallFlying() || p.isInWater() || p.isInLava() || p.onClimbable() || p.isPassenger() || p.isSpectator();
+            var wave = Hammer.landingWave();
+            pl.hammershop.client.core.FxHub.player(now, p.getX(), p.getY(), p.getZ(), p.getDeltaMovement().y, grounded(p), skip, mc.options.keyJump.isDown(),
+                    wave == null ? 0f : wave.minFall(), !mc.options.getCameraType().isFirstPerson(), p.isInvisible() || p.isSpectator());
+            int r = pl.hammershop.client.core.FxHub.gridRadius();
+            if (r > 0) gridGround(level, p, r);
+            else gridX = Integer.MIN_VALUE;
+            if (eye != null) pl.hammershop.client.core.FxHub.air(eye.x, eye.y, eye.z);
+        } catch (RuntimeException e) {
+            fxFailed = true;
+            Log.warn("Efekty (trafienia, zabójstwa, siatka, klimaty) wyłączone do końca gry – coś poszło nie tak", e);
+        }
+    }
+
+    /** Dissolving mobs only this near the camera (blocks, squared). */
+    private static final double FX_RANGE_SQ = 32 * 32;
+
+    private static String entityType(net.minecraft.world.entity.Entity e) {
+        return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
+    }
+
+    /**
+     * „Siatka”: the ground round the player's feet – in every column the top of the first block one could stand on,
+     * from two blocks above the feet to four below. Looked up again after a step to another block, else twice a second.
+     */
+    private static void gridGround(ClientLevel level, LocalPlayer p, int r) {
+        int bx = (int) Math.floor(p.getX()), by = (int) Math.floor(p.getY() + 0.01), bz = (int) Math.floor(p.getZ());
+        if (bx == gridX && by == gridY && bz == gridZ && r == gridR && ++gridAge < 10) return;
+        gridX = bx;
+        gridY = by;
+        gridZ = bz;
+        gridR = r;
+        gridAge = 0;
+        pl.hammershop.client.core.NeonGrid.Ground g = pl.hammershop.client.core.FxHub.GROUND;
+        g.clear(bx, bz, r);
+        for (int dz = -r; dz <= r; dz++) {
+            for (int dx = -r; dx <= r; dx++) {
+                if (dx * dx + dz * dz > r * r + r) continue;
+                int x = bx + dx, z = bz + dz;
+                boolean open = !solidTop(level, x, by + 3, z);
+                for (int y = by + 2; y >= by - 4; y--) {
+                    boolean solid = solidTop(level, x, y, z);
+                    if (solid && open) {
+                        g.set(x, z, y + 1);
+                        break;
+                    }
+                    // water and lava are no ground, and nothing under them is lit
+                    if (!solid && !level.getBlockState(FX_POS.set(x, y, z)).getFluidState().isEmpty()) break;
+                    open = !solid;
+                }
+            }
+        }
+    }
+
+    private static boolean solidTop(ClientLevel level, int x, int y, int z) {
+        net.minecraft.world.level.block.state.BlockState s = level.getBlockState(FX_POS.set(x, y, z));
+        return !s.isAir() && s.isFaceSturdy(level, FX_POS, net.minecraft.core.Direction.UP);
+    }
+
+    /**
+     * The player's own attack (GameModeMixin): where the hit lands – the spot the crosshair touches the entity – and
+     * whether it is a critical hit by the game's own rule (falling, not on the ground, the attack charged …).
+     */
+    public static void fxHit(net.minecraft.world.entity.player.Player player, net.minecraft.world.entity.Entity target) {
+        if (!ready || fxFailed || !(target instanceof LivingEntity) || !pl.hammershop.client.core.FxHub.wantsHits()) return;
+        try {
+            net.minecraft.world.phys.Vec3 at = mc().hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
+                    ? hit.getLocation() : target.getBoundingBox().getCenter();
+            boolean crit = player.fallDistance > 0 && !grounded(player) && !player.onClimbable() && !player.isInWater() && !player.isPassenger() && !player.isSprinting()
+                    && !player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) && player.getAttackStrengthScale(0.5f) > 0.9f;
+            pl.hammershop.client.core.FxHub.hit(target.getId(), System.currentTimeMillis(), at.x, at.y, at.z, target.getX(), target.getY(), target.getZ(),
+                    target.getBbWidth(), target.getBbHeight(), entityType(target), target instanceof net.minecraft.world.entity.player.Player, crit,
+                    player.getX(), player.getEyeY(), player.getZ());
+        } catch (RuntimeException e) {
+            fxFailed = true;
+            Log.warn("Efekty trafienia wyłączone do końca gry – coś poszło nie tak", e);
+        }
+    }
+
+    /** „Rozpad” → „Bez dymu gry”: this dying entity dissolved on the player's screen, so the game's smoke is left out. */
+    public static boolean hidesDeathSmoke(LivingEntity e) {
+        if (!ready || fxFailed || e == null || e.isInvisible() || camera() == null) return false;
+        net.minecraft.world.phys.Vec3 eye = cameraPosition();
+        return eye.distanceToSqr(e.getX(), e.getY(), e.getZ()) <= FX_RANGE_SQ && pl.hammershop.client.core.FxHub.hidesSmoke(e.getId());
+    }
+
+    /** The game's own sounds the effects may play, by their ids (the same from 1.16 to today), in FxHub.Sounds order. */
+    private static final String[] FX_SOUND_IDS = {"entity.lightning_bolt.impact", "entity.firework_rocket.blast", "entity.experience_orb.pickup", "entity.item.pickup",
+            "entity.arrow.hit_player", "block.glass.break", "block.anvil.land", "entity.player.attack.crit", "entity.enderman.teleport",
+            "entity.firework_rocket.large_blast", "entity.player.levelup"};
+    private static final net.minecraft.sounds.SoundEvent[] FX_SOUNDS = new net.minecraft.sounds.SoundEvent[FX_SOUND_IDS.length];
+
+    /** A built-in sound of the game for an effect, played only for the player at that place. */
+    private static void fxSound(int sound, double x, double y, double z, float volume, float pitch) {
+        ClientLevel level = mc().level;
+        if (level == null || sound < 0 || sound >= FX_SOUNDS.length) return;
+        net.minecraft.sounds.SoundEvent event = FX_SOUNDS[sound];
+        if (event == null) {
+            //#if MC >= 1.19.3
+            event = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(Ids.vanilla(FX_SOUND_IDS[sound]));
+            //#else
+            event = new net.minecraft.sounds.SoundEvent(Ids.vanilla(FX_SOUND_IDS[sound]));
+            //#endif
+            FX_SOUNDS[sound] = event;
+        }
+        level.playLocalSound(x, y, z, event, net.minecraft.sounds.SoundSource.PLAYERS, volume, pitch, false);
+    }
 
     // ───────────── landing wave, ambient particles, block animations ─────────────
 
