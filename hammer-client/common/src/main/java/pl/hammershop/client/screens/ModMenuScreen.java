@@ -284,7 +284,11 @@ public class ModMenuScreen extends UiScreen {
         // icon tile
         d.rrect(x + 10, y + 10, 26, 26, 8, Draw.mix(Draw.alpha(Theme.accent(), 0.13f), Theme.accent(), e));
         d.icon(m.icon, x + 16.5f, y + 16.5f, 13, Draw.mix(Theme.accent(), Theme.INK, e));
-        d.text(d.ellipsis(m.name(), w - 90, 9.5f, Font.BOLD), x + 44, y + 11, 9.5f, Theme.TEXT, Font.BOLD);
+        // a long name first gets a slightly smaller type and only then is cut – the whole name shows under the mouse
+        float nameSize = d.textWidth(m.name(), 9.5f, Font.BOLD) <= w - 90 ? 9.5f : 8.4f;
+        String shownName = d.ellipsis(m.name(), w - 90, nameSize, Font.BOLD);
+        d.text(shownName, x + 44, y + 11 + (9.5f - nameSize) * 0.5f, nameSize, Theme.TEXT, Font.BOLD);
+        if (!shownName.equals(m.name()) && ui.hover(x + 44, y + 8, w - 90, 14)) ui.tooltip(m.name());
         d.text(on ? Hammer.t("on") : Hammer.t("off"), x + 44, y + 24, 7, Draw.mix(Theme.DIM, Theme.OK, e), Font.BOLD);
         List<String> lines = d.wrap(m.description(), w - 46, 7.5f, Font.MEDIUM, 2);
         for (int i = 0; i < lines.size(); i++) d.text(lines.get(i), x + 11, y + 44 + i * 10.5f, 7.5f, Theme.DIM, Font.MEDIUM);
