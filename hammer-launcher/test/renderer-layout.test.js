@@ -683,6 +683,8 @@ ui('in English the new places have no Polish left: the menu’s groups, Szukaj, 
     await page.locator('.palette').waitFor();
     await until(() => document.querySelector('.pal-input')?.getAttribute('placeholder') === 'Search pages, instances, settings and actions…');
     await settle();
+    // (the palette draws its chips again once its lists are in – on a slow machine after `settle`; wait for the English)
+    await until(() => (window.HS_I18N.flush(), document.querySelector('.pal-filter')?.textContent === 'Everything'));
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.pal-filter')].map((f) => f.textContent)), ['Everything', 'Pages', 'Instances', 'Servers', 'Friends', 'Settings', 'Actions']);
     // English words find the English names (and the Polish ones still work)
     await page.locator('.pal-input').fill('worlds');
