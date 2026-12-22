@@ -475,9 +475,9 @@ public class ServersScreen extends UiScreen {
         d.ring(cx, cy - 6, 34 + 4 * pulse, Draw.alpha(Theme.accent(), 0.25f - 0.15f * pulse));
         d.rrect(cx - 26, cy - 32, 52, 52, 16, Draw.alpha(Theme.accent(), 0.14f));
         d.icon("globe", cx - 13, cy - 19, 26, Theme.accent());
-        d.textCentered(Hammer.t(noServers ? "servers.empty.title" : "servers.pick.title"), cx, cy + 34, 12.5f, Theme.TEXT, Font.BOLD);
+        d.textCentered(Hammer.t(noServers ? "servers.side.title" : "servers.pick.title"), cx, cy + 34, 12.5f, Theme.TEXT, Font.BOLD);
         float ly = cy + 54;
-        for (String line : d.wrap(Hammer.t(noServers ? "servers.empty.sub" : "servers.pick.sub"), w - 56, 8.5f, Font.MEDIUM, 3)) {
+        for (String line : d.wrap(Hammer.t(noServers ? "servers.side.sub" : "servers.pick.sub"), w - 56, 8.5f, Font.MEDIUM, 3)) {
             d.textCentered(line, cx, ly, 8.5f, Theme.MUTED, Font.MEDIUM);
             ly += 12;
         }

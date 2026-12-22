@@ -1558,6 +1558,8 @@
   "hammerclient.servers.hidden_address.tip": "Tryb streamera ukrywa adres serwera.",
   "hammerclient.servers.pick.title": "Wybierz serwer",
   "hammerclient.servers.pick.sub": "Kliknij serwer z listy, żeby zobaczyć, kto gra, ping i wersję.",
+  "hammerclient.servers.side.title": "Tu zobaczysz szczegóły serwera",
+  "hammerclient.servers.side.sub": "Gracze, ping, wersja i paczki zasobów – wszystko w jednym miejscu, gdy tylko dodasz pierwszy serwer.",
   "hammerclient.servers.players": "Gracze",
   "hammerclient.servers.ping": "Ping",
   "hammerclient.servers.version": "Wersja",

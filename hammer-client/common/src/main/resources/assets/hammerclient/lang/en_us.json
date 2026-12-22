@@ -1558,6 +1558,8 @@
   "hammerclient.servers.hidden_address.tip": "Streamer mode hides the server address.",
   "hammerclient.servers.pick.title": "Pick a server",
   "hammerclient.servers.pick.sub": "Click a server on the list to see who is playing, the ping and the version.",
+  "hammerclient.servers.side.title": "Server details show up here",
+  "hammerclient.servers.side.sub": "Players, ping, version and resource packs – all in one place as soon as you add your first server.",
   "hammerclient.servers.players": "Players",
   "hammerclient.servers.ping": "Ping",
   "hammerclient.servers.version": "Version",
