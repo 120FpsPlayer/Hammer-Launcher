@@ -226,6 +226,13 @@
 
   /* ───────────── skins ───────────── */
 
+  /** Keeps a map of pictures small: `key` becomes the newest, what was asked for longest ago goes when there are more than `most`. */
+  const keep = (map, key, value, most) => {
+    map.delete(key);
+    map.set(key, value);
+    while (map.size > most) map.delete(map.keys().next().value);
+    return value;
+  };
   const skins = new Map();
   const flipped = (g, img, sx, sy, sw, sh, dx, dy) => {
     g.save();
@@ -241,7 +248,7 @@
    */
   function skinOf(src) {
     if (!src) return Promise.resolve(null);
-    if (skins.has(src)) return skins.get(src);
+    if (skins.has(src)) return keep(skins, src, skins.get(src), 12);
     const asked = new Promise((resolve) => {
       const img = new Image();
       if (/^https?:/.test(src)) img.crossOrigin = 'anonymous';
@@ -788,7 +795,8 @@ void main() {
     const hh = Math.round(height * dpr());
     const key = `${id}|${w}x${hh}|${at ?? ''}|${whole ? 'w' : `${tall}/${over}`}|${skin?.slim ? 's' : 'c'}|${skin?.src ?? ''}`;
     let kept = stills.get(key);
-    if (!kept) {
+    if (kept) keep(stills, key, kept, 180);
+    else {
       kept = (async () => {
         const people = await peopleOf(clip, skin);
         if (!people) return null;
@@ -804,7 +812,7 @@ void main() {
         if (!raf) releaseSoon();
         return pic;
       })();
-      stills.set(key, kept);
+      keep(stills, key, kept, 180); // (a player who changes skins all day must not fill the memory with pictures)
       kept.then((pic) => pic || stills.delete(key));
     }
     const pic = await kept;

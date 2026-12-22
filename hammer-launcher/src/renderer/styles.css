@@ -2430,8 +2430,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-deal-pic .shop-emote.has-fig{width:150px;height:146px}
 .shop-deal-pic .shop-emote.has-fig:before{width:118px;height:118px;margin:-59px 0 0 -59px}
 .shop-deal-pic .shop-emote.has-fig>svg.i{width:30px;height:30px;padding:6px;right:0}
-.cg-pic .shop-emote.has-fig{width:44px;height:44px}
-.cg-pic .shop-emote.has-fig:before,.cg-pic .shop-emote.has-fig:after,.cg-pic .shop-emote.has-fig>svg.i{display:none}
 /* Skórka → Emotki */
 .hemote:has(.hemote-ico.has-fig){height:160px;padding-top:9px}
 .hemote-ico.has-fig{flex:none;width:92px;height:80px;border-radius:14px;border-color:transparent;background:radial-gradient(ellipse 66% 30% at 50% 92%,rgba(var(--glow),.42),transparent 72%),radial-gradient(circle at 50% 46%,rgba(var(--glow),.13),transparent 62%)}
