@@ -468,8 +468,15 @@ public final class EntranceScenes {
         p.layer(0);
         p.band(mx, y + 0.02f, mz, 0, 1.3f, argb(0xA84DFF, 0.5f * ground), argb(0x8A2BE2, 0.35f * ground), seg(22), 0, TAU);
         p.band(mx, y + 0.02f, mz, 1.3f, 3.4f, argb(0x8A2BE2, 0.35f * ground), 0x8A2BE2, seg(22), 0, TAU);
-        halo(mx, my, mz, 3.3f * size, 0x8E3BFF, 0.42f);
         if (size > 0.02f) {
+            // its glow lies in the disc's own plane and only outside it: a light turned to the camera would cut through
+            // the disc for somebody who looks up at it, half of it over the disc and half under
+            int parts = seg(24);
+            for (int i = 0; i < parts; i++) {
+                float a0 = TAU * i / parts, a1 = TAU * (i + 1) / parts;
+                aura(mx, my, mz, w, hh, w + 0.75f * size, hh + 0.75f * size, a0, a1, argb(0x8E3BFF, 0.3f), argb(0x8E3BFF, 0.1f));
+                aura(mx, my, mz, w + 0.75f * size, hh + 0.75f * size, w + 1.9f * size, hh + 1.9f * size, a0, a1, argb(0x8E3BFF, 0.1f), 0x8E3BFF);
+            }
             // the disc: arms of light turning into a dark middle
             int seg = density < 1 ? 20 : 30, rings = density < 1 ? 5 : 7;
             for (int r = 0; r < rings; r++) {
@@ -547,6 +554,13 @@ public final class EntranceScenes {
         p.quad(mx + bx * c0 * r0 * w, my + s0 * r0 * hh, mz + bz * c0 * r0 * w, mx + bx * c0 * r1 * w, my + s0 * r1 * hh, mz + bz * c0 * r1 * w,
                 mx + bx * c1 * r1 * w, my + s1 * r1 * hh, mz + bz * c1 * r1 * w, mx + bx * c1 * r0 * w, my + s1 * r0 * hh, mz + bz * c1 * r0 * w,
                 argb(swirl(r0, a0, spin), alpha), argb(swirl(r1, a0, spin), alpha), argb(swirl(r1, a1, spin), alpha), argb(swirl(r0, a1, spin), alpha));
+    }
+
+    /** One piece of the light round the portal, from one oval to a wider one in the portal's plane. */
+    private static void aura(float mx, float my, float mz, float w0, float h0, float w1, float h1, float a0, float a1, int in, int out) {
+        float c0 = cos(a0), s0 = sin(a0), c1 = cos(a1), s1 = sin(a1);
+        p.quad(mx + bx * c0 * w0, my + s0 * h0, mz + bz * c0 * w0, mx + bx * c0 * w1, my + s0 * h1, mz + bz * c0 * w1,
+                mx + bx * c1 * w1, my + s1 * h1, mz + bz * c1 * w1, mx + bx * c1 * w0, my + s1 * h0, mz + bz * c1 * w0, in, out, out, in);
     }
 
     /** A ring that grows upright, facing the camera. */
