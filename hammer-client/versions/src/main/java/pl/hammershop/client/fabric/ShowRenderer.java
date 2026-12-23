@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 import pl.hammershop.client.core.Fx;
+import pl.hammershop.client.core.FxHub;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.core.Show;
 
@@ -46,7 +47,8 @@ import net.minecraft.client.renderer.rendertype.PreparedRenderType;
  * <p>While the game draws clouds the quads wait until those are done ({@code late}): something that does not write
  * depth would be painted over by every cloud behind it, and an entrance reaches high into the sky. Without clouds (off,
  * under water, no sky, a shader pack, 26.3's „improved transparency”, which sorts by itself) they go with the entities,
- * so water and stained glass in front of them still tint them.
+ * so water and stained glass in front of them still tint them. The „Efekty” modules wait for the same place
+ * ({@link #waits}, {@link #effects}) and are drawn here with them.
  */
 public final class ShowRenderer {
     /** Nothing moved: the quads are already seen from the camera, whose turn is in the game's own matrix. */
@@ -56,6 +58,8 @@ public final class ShowRenderer {
     private static boolean lateSeen;
     /** This frame's quads wait for it. */
     private static boolean waiting;
+    /** And so do this frame's quads of {@link FxRenderer}. */
+    static boolean effects;
     //#if MC >= 26.2
     private static StagedVertexBuffer staged;
     private static boolean stagedUsed;
@@ -94,9 +98,9 @@ public final class ShowRenderer {
     //#else
     private static void draw(PoseStack pose, MultiBufferSource out) {
     //#endif
-        waiting = false;
+        waiting = effects = false;
         if (failed || pose == null || out == null || !Show.busy()) return;
-        if (lateSeen && clouds()) {
+        if (waits()) {
             waiting = true;
             return;
         }
@@ -140,6 +144,11 @@ public final class ShowRenderer {
         return Show.frame(System.currentTimeMillis(), c.x, c.y, c.z, yaw, pitch, mc.options.getCameraType().isFirstPerson(), px, py, pz, p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * partial);
     }
 
+    /** What does not write depth waits for the place after the clouds this frame. */
+    static boolean waits() {
+        return !failed && lateSeen && clouds();
+    }
+
     /** The game draws clouds this frame, after the entities and over whatever has left no depth. */
     private static boolean clouds() {
         Minecraft mc = Minecraft.getInstance();
@@ -160,14 +169,14 @@ public final class ShowRenderer {
     private static void beforePass() {
         passSeen = true;
         ready = null;
-        if (!waiting || failed) return;
-        waiting = false;
+        if (!(waiting || effects) || failed) return;
         try {
             ready = stage();
             if (ready != null) prepared = RenderTypes.debugQuads().prepare();
         } catch (RuntimeException e) {
             fail(e);
         }
+        waiting = effects = false;
     }
 
     /** After the clouds, inside the world's render pass ({@code LevelLateMixin}). */
@@ -186,8 +195,7 @@ public final class ShowRenderer {
     /** After every pass of the world, clouds included, with the camera's matrix still set ({@code LevelLateMixin}). */
     public static void late() {
         lateSeen = true;
-        if (!waiting || failed) return;
-        waiting = false;
+        if (!(waiting || effects) || failed) return;
         try {
             //#if MC >= 26.2
             StagedVertexBuffer.ExecuteInfo quads = stage();
@@ -196,30 +204,29 @@ public final class ShowRenderer {
             //#if MC < 1.21.5
             Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
             //#endif
-            int n = frame();
-            if (n > 0) now(PLAIN, n);
+            now(PLAIN);
             //#endif
         } catch (RuntimeException e) {
             fail(e);
         }
+        waiting = effects = false;
     }
     //#else
     /** Fabric's last event of the world – after the clouds and the weather. */
     private static void late(PoseStack pose) {
         lateSeen = true;
-        if (!waiting || failed) return;
-        waiting = false;
+        if (!(waiting || effects) || failed) return;
         try {
-            int n = frame();
             // from 1.19.4 to 1.20.4 the game has already put the camera's matrix away here, else it is still set
             //#if MC >= 1.19.4 && MC < 1.20.5
-            if (n > 0) now(pose, n);
+            now(pose);
             //#else
-            if (n > 0) now(PLAIN, n);
+            now(PLAIN);
             //#endif
         } catch (RuntimeException e) {
             fail(e);
         }
+        waiting = effects = false;
     }
     //#endif
 
@@ -230,19 +237,23 @@ public final class ShowRenderer {
         // the frame before is over: its buffers may be used again
         if (stagedUsed) staged.endFrame();
         stagedUsed = false;
-        int n = frame();
-        if (n == 0) return null;
+        int n = waiting ? frame() : 0, m = effects ? FxRenderer.frame() : 0;
+        if (n + m == 0) return null;
         stagedUsed = true;
         RenderType type = RenderTypes.debugQuads();
         // sorted from the farthest, as the game itself does with this type
         StagedVertexBuffer.Draw quads = staged.appendDraw(type.format(), type.primitiveTopology(), type.sortOnUpload() ? VertexSorting.DISTANCE_TO_ORIGIN : null);
-        write(PLAIN.last(), staged.getVertexBuilder(quads), Show.PEN.xyz, Show.PEN.argb, n);
+        VertexConsumer vc = staged.getVertexBuilder(quads);
+        write(PLAIN.last(), vc, FxHub.PEN.xyz, FxHub.PEN.argb, m);
+        write(PLAIN.last(), vc, Show.PEN.xyz, Show.PEN.argb, n);
         staged.upload();
         return staged.getExecuteInfo(quads);
     }
     //#else
     /** Straight to the screen, not with what the game collects. */
-    private static void now(PoseStack pose, int n) {
+    private static void now(PoseStack pose) {
+        int n = waiting ? frame() : 0, m = effects ? FxRenderer.frame() : 0;
+        if (n + m == 0) return;
         MultiBufferSource.BufferSource out = Minecraft.getInstance().renderBuffers().bufferSource();
         RenderType type =
                 //#if MC >= 1.21.11
@@ -250,14 +261,16 @@ public final class ShowRenderer {
                 //#else
                 RenderType.debugStructureQuads();
                 //#endif
-        write(pose.last(), out.getBuffer(type), Show.PEN.xyz, Show.PEN.argb, n);
+        VertexConsumer vc = out.getBuffer(type);
+        write(pose.last(), vc, FxHub.PEN.xyz, FxHub.PEN.argb, m);
+        write(pose.last(), vc, Show.PEN.xyz, Show.PEN.argb, n);
         out.endBatch(type);
     }
     //#endif
 
     private static void fail(RuntimeException e) {
         failed = true;
-        waiting = false;
+        waiting = effects = false;
         Log.warn("Wejście z efektem nie narysowało się – do końca gry jest wyłączone", e);
     }
 

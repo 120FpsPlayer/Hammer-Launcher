@@ -35,7 +35,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
  * effects, the sword trail, the jump ring, the dissolve, the aura, the mood's specks and the neon grid – coloured
  * quads that test the depth and never write it (like the footprints and the wet ground), so a block always hides
  * them. This class only hands over the camera and the player's swing and draws what comes back; it never takes the
- * game down – off for the session on a fault.
+ * game down – off for the session on a fault. While the game draws clouds the quads wait until those are done
+ * ({@link ShowRenderer#waits}), or every cloud behind an effect would be painted over it.
  */
 public final class FxRenderer {
     private static boolean failed;
@@ -70,11 +71,47 @@ public final class FxRenderer {
     //#else
     private static void draw(PoseStack pose, MultiBufferSource out) {
     //#endif
+        ShowRenderer.effects = false;
         if (failed || pose == null || out == null || !FabricPlatform.fxReady() || !FxHub.busy()) return;
+        if (ShowRenderer.waits()) {
+            ShowRenderer.effects = true;
+            return;
+        }
+        int v = frame();
+        if (v == 0) return;
+        try {
+            Fx.Pen pen = FxHub.PEN;
+            //#if MC >= 1.21.9
+            // drawn later in this frame, when the game flushes what it collected: the quads wait in buffers of their own
+            // (kept between frames, so nothing is allocated while playing)
+            if (keptXyz.length < v * 3) {
+                keptXyz = new float[Math.max(v * 3, keptXyz.length * 2)];
+                keptArgb = new int[keptXyz.length / 3];
+            }
+            System.arraycopy(pen.xyz, 0, keptXyz, 0, v * 3);
+            System.arraycopy(pen.argb, 0, keptArgb, 0, v);
+            float[] xyz = keptXyz;
+            int[] argb = keptArgb;
+            //#if MC >= 1.21.11
+            out.submitCustomGeometry(pose, RenderTypes.debugQuads(), (at, vc) -> write(at, vc, xyz, argb, v));
+            //#else
+            out.submitCustomGeometry(pose, RenderType.debugStructureQuads(), (at, vc) -> write(at, vc, xyz, argb, v));
+            //#endif
+            //#else
+            write(pose.last(), out.getBuffer(RenderType.debugStructureQuads()), pen.xyz, pen.argb, v);
+            //#endif
+        } catch (RuntimeException e) {
+            fail(e);
+        }
+    }
+
+    /** This frame's quads, seen from the camera, into {@link FxHub#PEN}; how many vertices. Once a frame, never throws. */
+    static int frame() {
+        if (failed) return 0;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         Camera camera = FabricPlatform.camera();
-        if (mc.level == null || p == null || camera == null) return;
+        if (mc.level == null || p == null || camera == null) return 0;
         try {
             //#if MC >= 1.21.2
             float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -106,32 +143,16 @@ public final class FxRenderer {
                 heldItem = item;
                 heldWeapon = SwordTrail.weapon(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath());
             }
-            int v = FxHub.frame(System.currentTimeMillis(), c.x, c.y, c.z, yaw, pitch, p.isSpectator() || p.isInvisible() ? 0f : swing, left, firstPerson, px, py, pz, body, heldWeapon);
-            if (v == 0) return;
-            Fx.Pen pen = FxHub.PEN;
-            //#if MC >= 1.21.9
-            // drawn later in this frame, when the game flushes what it collected: the quads wait in buffers of their own
-            // (kept between frames, so nothing is allocated while playing)
-            if (keptXyz.length < v * 3) {
-                keptXyz = new float[Math.max(v * 3, keptXyz.length * 2)];
-                keptArgb = new int[keptXyz.length / 3];
-            }
-            System.arraycopy(pen.xyz, 0, keptXyz, 0, v * 3);
-            System.arraycopy(pen.argb, 0, keptArgb, 0, v);
-            float[] xyz = keptXyz;
-            int[] argb = keptArgb;
-            //#if MC >= 1.21.11
-            out.submitCustomGeometry(pose, RenderTypes.debugQuads(), (at, vc) -> write(at, vc, xyz, argb, v));
-            //#else
-            out.submitCustomGeometry(pose, RenderType.debugStructureQuads(), (at, vc) -> write(at, vc, xyz, argb, v));
-            //#endif
-            //#else
-            write(pose.last(), out.getBuffer(RenderType.debugStructureQuads()), pen.xyz, pen.argb, v);
-            //#endif
+            return FxHub.frame(System.currentTimeMillis(), c.x, c.y, c.z, yaw, pitch, p.isSpectator() || p.isInvisible() ? 0f : swing, left, firstPerson, px, py, pz, body, heldWeapon);
         } catch (RuntimeException e) {
-            failed = true;
-            Log.warn("Efekty nie narysowały się – do końca gry są wyłączone", e);
+            fail(e);
+            return 0;
         }
+    }
+
+    private static void fail(RuntimeException e) {
+        failed = true;
+        Log.warn("Efekty nie narysowały się – do końca gry są wyłączone", e);
     }
 
     private static void write(PoseStack.Pose pose, VertexConsumer vc, float[] xyz, int[] argb, int n) {
