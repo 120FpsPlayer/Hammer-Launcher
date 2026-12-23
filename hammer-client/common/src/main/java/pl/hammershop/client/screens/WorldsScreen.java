@@ -341,13 +341,18 @@ public final class WorldsScreen extends UiScreen {
         float nameW = Math.min(w * 0.62f, 420);
         float settle = 1 - Math.min(1, Math.abs(slide - Math.round(slide)) * 2.4f);
         int ink = Draw.alpha(Theme.TEXT, in * (0.35f + 0.65f * settle));
-        if (Font.BOLD.covers(world.name())) d.textCentered(d.ellipsis(world.name(), nameW, 17, Font.BOLD), cx, ty, 17, ink, Font.BOLD);
-        else {
-            String cut = GameText.cut(d, world.name(), nameW, 13);
-            GameText.text(d, cut, cx - d.g.mcTextWidth(cut) * GameText.fontPx(d, 13) / d.unit() / 2f, ty + 2, 13, ink);
-        }
         String played = playedLine(world);
-        d.textCentered(played, cx, ty + 22, 8.5f, Draw.alpha(Theme.MUTED, in * (0.3f + 0.7f * settle)), Font.MEDIUM);
+        // a soft dark plate behind both lines: the scene behind them can be bright (clouds, the forge's light)
+        boolean ownName = Font.BOLD.covers(world.name());
+        String shownName = ownName ? d.ellipsis(world.name(), nameW, 17, Font.BOLD) : GameText.cut(d, world.name(), nameW, 13);
+        float lineW = ownName ? d.textWidth(shownName, 17, Font.BOLD) : d.g.mcTextWidth(shownName) * GameText.fontPx(d, 13) / d.unit();
+        float plateW = Math.max(lineW, d.textWidth(played, 8.5f, Font.BOLD)) + 44;
+        d.shadow(cx - plateW / 2f, ty - 5, plateW, 42, 16, Draw.alpha(0xFF000000, 0.55f * in));
+        d.rrect(cx - plateW / 2f, ty - 5, plateW, 42, 13, Draw.alpha(0xFF0C0805, 0.62f * in));
+        d.frame(cx - plateW / 2f, ty - 5, plateW, 42, 13, 0.6f, Draw.alpha(Theme.LINE_STRONG, 0.5f * in));
+        if (ownName) d.textCentered(shownName, cx, ty, 17, ink, Font.BOLD);
+        else GameText.text(d, shownName, cx - lineW / 2f, ty + 2, 13, ink);
+        d.textCentered(played, cx, ty + 22, 8.5f, Draw.alpha(0xFFDCCBB9, in * (0.3f + 0.7f * settle)), Font.BOLD);
 
         // where we are: a dot per world, the picked one a wide gold pill
         int dots = Math.min(shown.size(), 21);
@@ -355,7 +360,7 @@ public final class WorldsScreen extends UiScreen {
             float dw = 7;
             float total = dots * dw + 10;
             float dx = cx - total / 2f;
-            float dy = Math.min(y + h - 12, ty + 40);
+            float dy = Math.min(y + h - 10, ty + 44);
             int firstDot = Math.max(0, Math.min(shown.size() - dots, at - dots / 2));
             for (int i = 0; i < dots; i++) {
                 boolean on = firstDot + i == at;
@@ -561,15 +566,26 @@ public final class WorldsScreen extends UiScreen {
 
         // the buttons the game's own screen has – each only when the game would let it be pressed
         float bw = Math.max(118, Math.min(170, w * 0.19f));
+        // „Edytuj”, „Odtwórz”, „Usuń” in words when the bar has the room; a narrow bar keeps the icons (with a tooltip)
+        String[] words = {Hammer.t("worlds.edit.short"), Hammer.t("worlds.recreate"), Hammer.t("worlds.delete.short")};
+        float[] wide = new float[3];
+        float wordsW = 8;
+        for (int i = 0; i < 3; i++) {
+            wide[i] = d.textWidth(words[i], 8, Font.BOLD) + 33;
+            wordsW += wide[i];
+        }
+        boolean named = w - wordsW - h >= 330;
+        if (named) bw = Math.max(bw, wordsW);
         float bx = x + w - 14 - bw;
         String why = e.canPlay() ? null : ServerText.plain(e.info());
         if (ui.button("worlds.play", Hammer.t("worlds.play"), "right", bx, y + 13, bw, 40, Ui.Style.HERO, e.canPlay())) book.play(index);
         else if (!e.canPlay() && ui.hover(bx, y + 13, bw, 40)) ui.tooltip(why == null || why.isBlank() ? Hammer.t("worlds.blocked") : why);
-        float sw = (bw - 8) / 3f;
         float sy = y + 59;
-        if (small(ui, "worlds.edit", "pen", Hammer.t("worlds.edit"), bx, sy, sw, e.canEdit(), false)) book.edit(index);
-        if (small(ui, "worlds.recreate", "copy", Hammer.t("worlds.recreate.tip"), bx + sw + 4, sy, sw, e.canRecreate(), false)) book.recreate(index);
-        if (small(ui, "worlds.delete", "trash", Hammer.t("worlds.delete"), bx + 2 * (sw + 4), sy, sw, e.canDelete(), true)) book.delete(index);
+        float spare = named ? (bw - wordsW) / 3f : 0;
+        float w0 = named ? wide[0] + spare : (bw - 8) / 3f, w1 = named ? wide[1] + spare : w0, w2 = named ? wide[2] + spare : w0;
+        if (small(ui, "worlds.edit", "pen", named ? words[0] : null, named ? null : Hammer.t("worlds.edit"), bx, sy, w0, e.canEdit(), false)) book.edit(index);
+        if (small(ui, "worlds.recreate", "copy", named ? words[1] : null, Hammer.t("worlds.recreate.tip"), bx + w0 + 4, sy, w1, e.canRecreate(), false)) book.recreate(index);
+        if (small(ui, "worlds.delete", "trash", named ? words[2] : null, named ? null : Hammer.t("worlds.delete"), bx + w0 + w1 + 8, sy, w2, e.canDelete(), true)) book.delete(index);
 
         // name, folder, what kind of world it is, and the game's own line about it
         float tx = x + h - 4;
@@ -586,15 +602,24 @@ public final class WorldsScreen extends UiScreen {
         if (!e.info().isEmpty()) SpanText.line(d, e.info(), tx, y + 70, 7.5f, tw, Draw.alpha(Theme.DIM, 1f), in);
     }
 
-    private static boolean small(Ui ui, String id, String icon, String tip, float x, float y, float w, boolean enabled, boolean danger) {
+    /** `word` = the button's name beside its icon; null = the icon alone, named by its tooltip. `tip` null = the name says it all. */
+    private static boolean small(Ui ui, String id, String icon, String word, String tip, float x, float y, float w, boolean enabled, boolean danger) {
         Draw d = ui.d;
         ui.mark(id, x, y, w, 24);
         boolean hot = ui.hover(x, y, w, 24);
         float a = ui.hoverAnim(id, hot && enabled);
         int edge = danger ? Theme.ERR : Theme.accent();
         d.panel(x, y, w, 24, 8, Draw.mix(Theme.CARD, danger ? 0xFF3A1A16 : Theme.CARD_HOVER, a), Draw.mix(Theme.LINE, edge, a * 0.9f));
-        d.icon(icon, x + w / 2f - 5.5f, y + 6.5f, 11, enabled ? Draw.mix(Theme.MUTED, danger ? Theme.ERR : Theme.accentLight(), a) : Draw.alpha(Theme.DIM, 0.4f));
-        if (hot) ui.tooltip(enabled ? tip : Hammer.t("worlds.blocked"));
+        int ink = enabled ? Draw.mix(word == null ? Theme.MUTED : 0xFFE6D8C8, danger ? Theme.ERR : Theme.accentLight(), a) : Draw.alpha(Theme.DIM, 0.4f);
+        if (word == null) d.icon(icon, x + w / 2f - 5.5f, y + 6.5f, 11, ink);
+        else {
+            float tw = d.textWidth(word, 8, Font.BOLD);
+            float sx = x + (w - tw - 15) / 2f;
+            d.icon(icon, sx, y + 7, 10, ink);
+            d.text(word, sx + 15, y + 8, 8, ink, Font.BOLD);
+        }
+        if (hot && !enabled) ui.tooltip(Hammer.t("worlds.blocked"));
+        else if (hot && tip != null) ui.tooltip(tip);
         return enabled && ui.click(x, y, w, 24);
     }
 

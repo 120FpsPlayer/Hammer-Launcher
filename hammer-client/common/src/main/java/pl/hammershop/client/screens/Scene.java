@@ -194,8 +194,14 @@ public final class Scene {
      * just the dimmed game.
      */
     public static void behind(Ui ui, Place place) {
-        if (Hammer.game().inWorld()) Backdrop.dim(ui, 0.72f);
-        else draw(ui, place);
+        if (Hammer.game().inWorld()) {
+            Backdrop.dim(ui, 0.72f);
+            return;
+        }
+        draw(ui, place);
+        // a screen's head and foot hold small text: a soft shade there, so it reads over clouds and the forge's light too
+        ui.d.gradient(0, 0, ui.w, 62, 0x8C070403, 0x00070403);
+        ui.d.gradient(0, ui.h - 72, ui.w, 72, 0x00070403, 0xB8070403);
     }
 
     /** One frame of the scene, with the camera on its way to (or at) `place`. */

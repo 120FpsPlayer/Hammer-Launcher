@@ -154,6 +154,7 @@ public class MainMenuScreen extends UiScreen {
         if (in < 0.02f) return false;
         x -= (1 - in) * 18;
         boolean hot = ui.hover(x, y, w, h);
+        ui.mark("menu." + id, x, y, w, h);
         float a = ui.hoverAnim("item." + id, hot);
         float grow = 5 * a;
         int textColor;

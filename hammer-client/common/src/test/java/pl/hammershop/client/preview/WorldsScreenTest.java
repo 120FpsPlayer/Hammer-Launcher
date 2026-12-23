@@ -287,8 +287,12 @@ class WorldsScreenTest {
         shot("S-worlds-02-pl-picked", screen, W, H);
         shot("S-worlds-03-pl-1920", screen, 1920, 1080);
         shot("S-worlds-04-pl-854", screen, 854, 480);
+        // the picked world's three small buttons carry their names here (the bar is wide enough)
+        frame(screen, 0, 0);
+        assertTrue(screen.state.probe.get("worlds.recreate")[2] > 55, "„Odtwórz” is written out, not an icon alone");
         Hammer.config().worldsList = true;
         shot("S-worlds-05-pl-list", screen, W, H);
+        shot("S-worlds-11-pl-854-list", screen, 854, 480);
         Hammer.config().worldsList = false;
 
         // one world only, and a hardcore one

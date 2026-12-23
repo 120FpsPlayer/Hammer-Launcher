@@ -10,6 +10,7 @@ import pl.hammershop.client.core.Lang;
 import pl.hammershop.client.screens.MainMenuScreen;
 import pl.hammershop.client.screens.RealmsScreen;
 import pl.hammershop.client.screens.ServersScreen;
+import pl.hammershop.client.screens.WorldsScreen;
 import pl.hammershop.client.ui.Input;
 import pl.hammershop.client.ui.Ui;
 import pl.hammershop.client.ui.UiScreen;
@@ -183,6 +184,40 @@ class RealmsScreenTest {
         platform.realmsBlocked = null;
         platform.realms = null;
         assertFalse(Hammer.realmsScreen());
+    }
+
+    @Test
+    void theMenuAsksForTheGamesOwnScreensWhenOursAreSwitchedOff() {
+        platform.worlds = new FakeWorlds().sample();
+        try {
+            // ours, while the switches are on
+            click(menu(), "menu.single");
+            assertTrue(platform.shown instanceof WorldsScreen, "„Jeden gracz” opens the Hammer world screen");
+            click(menu(), "menu.realms");
+            assertTrue(platform.shown instanceof RealmsScreen, "„Realms” opens the Hammer Realms screen");
+            assertTrue(platform.opened.isEmpty(), platform.opened.toString());
+
+            // switched off in the settings: the very same entries ask for the game's own screens
+            Hammer.config().worldsScreen = false;
+            Hammer.config().realmsScreen = false;
+            click(menu(), "menu.single");
+            assertEquals(List.of("vanilla:" + Platform.Vanilla.SINGLEPLAYER), platform.opened, "the game's own world list");
+            platform.opened.clear();
+            click(menu(), "menu.realms");
+            assertEquals(List.of("vanilla:" + Platform.Vanilla.REALMS), platform.opened, "the game's own Realms screen");
+        } finally {
+            Hammer.config().worldsScreen = true;
+            Hammer.config().realmsScreen = true;
+            platform.worlds = new FakeWorlds();
+        }
+    }
+
+    private static MainMenuScreen menu() {
+        MainMenuScreen screen = new MainMenuScreen();
+        screen.state.opened = System.nanoTime() - 4_000_000_000L;
+        screen.state.probe = new HashMap<>();
+        frame(screen, 0, 0);
+        return screen;
     }
 
     @Test
