@@ -26,7 +26,8 @@ public class MainMenuScreen extends UiScreen {
         Draw d = ui.d;
         Config cfg = Hammer.config();
         Platform p = Hammer.platform();
-        Backdrop.menu(ui, true);
+        // the living scene: the forge island floats between the menu and the news; the left side stays dark for the buttons
+        Scene.draw(ui, Scene.Place.MENU, true);
         boolean christmas = Christmas.on();
         float greeting = christmas ? 16 : 0; // room for the Christmas greeting under the name
 

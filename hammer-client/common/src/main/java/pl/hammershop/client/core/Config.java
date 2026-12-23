@@ -496,7 +496,9 @@ public final class Config {
     }
 
     public String menuBackgroundInUse() {
-        return pl.hammershop.client.Hammer.plus() && java.util.Arrays.asList(MENU_BACKGROUNDS).contains(menuBackground) ? menuBackground : "default";
+        if (!pl.hammershop.client.Hammer.plus()) return "default";
+        for (String id : MENU_BACKGROUNDS) if (id.equals(menuBackground)) return menuBackground; // asked every frame: no list made for it
+        return "default";
     }
 
     public Profile active() {

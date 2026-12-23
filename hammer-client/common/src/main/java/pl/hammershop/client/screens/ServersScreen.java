@@ -167,8 +167,7 @@ public class ServersScreen extends UiScreen {
         Draw d = ui.d;
         Platform p = Hammer.platform();
         Config cfg = Hammer.config();
-        if (Hammer.game().inWorld()) Backdrop.dim(ui, 0.72f);
-        else Backdrop.menu(ui, false);
+        Scene.behind(ui, Scene.Place.SERVERS);
         book.tick();
         if (dropFocus) {
             ui.focus(null);

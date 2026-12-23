@@ -235,13 +235,16 @@ class ServersScreenTest {
         key(screen, Input.KEY_ENTER);
         assertEquals("join:1", book.calls.get(book.calls.size() - 1), "Enter joins the picked server");
 
-        // one click picks, a second one right after it joins
+        // one click picks, a second one right after it joins (over a world the backdrop is one dim rectangle: the
+        // software renderer of this test is then quick enough for two clicks to count as a double click)
+        platform.inWorld = true;
         book.calls.clear();
         click(screen, "servers.card.s4");
         assertEquals(4, screen.selected());
         assertTrue(book.calls.isEmpty(), "one click only picks");
         click(screen, "servers.card.s4");
         assertEquals(List.of("join:4"), book.calls);
+        platform.inWorld = false;
 
         // the big button joins too; a game in the local network joins as one
         book.calls.clear();

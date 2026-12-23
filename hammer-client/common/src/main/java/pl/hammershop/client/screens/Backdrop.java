@@ -18,36 +18,76 @@ public final class Backdrop {
             {"gold", 0xFFFFD45E, 0xFFFFF0B0},
     };
 
-    /** Full menu background. `shade` darkens the left side (for the main menu's buttons). */
-    public static void menu(Ui ui, boolean shade) {
+    /** Where the sun of the picture drawn last by {@link #picture} is on the screen (UI units). */
+    static float sunX;
+    static float sunY;
+
+    /**
+     * The picture alone – the dusk scene, a Hammer+ background, the player's own picture or the winter night – cropped
+     * to the screen, `zoom` times closer than it has to be and shifted by (px, py) in −1…1. `t` moves its glow.
+     */
+    static void picture(Ui ui, float zoom, float px, float py, float t) {
         Draw d = ui.d;
-        float t = Hammer.animations() ? ui.time : 0f;
-        float pan = (float) Math.sin(t * 0.05f) * 0.6f;
         d.fill(0, 0, ui.w, ui.h, Theme.BG);
         String id = Hammer.config().menuBackgroundInUse();
         boolean christmas = Christmas.on();
         Object[] theme = null;
         for (Object[] th : THEMES) if (th[0].equals(id)) theme = th;
         int[] own = "custom".equals(id) ? custom() : null;
+        // the sun of our scene is at 71.8 % × 58.6 % of the picture: where that is on the screen after the crop
+        float target = ui.w / ui.h;
+        float uw = (target > 1280f / 720f ? 1280f : 720f * target) / zoom;
+        float vh = (target > 1280f / 720f ? 1280f / target : 720f) / zoom;
+        sunX = (918f - (1280f - uw) / 2f * (1 + px)) / uw * ui.w;
+        sunY = (422f - (720f - vh) / 2f * (1 + py)) / vh * ui.h;
         if (own != null) {
-            d.cover("custom_menu", own[0], own[1], 0, 0, ui.w, ui.h, 1.04f, pan, 0f, 0xFFFFFFFF);
+            d.cover("custom_menu", own[0], own[1], 0, 0, ui.w, ui.h, zoom, px, py, 0xFFFFFFFF);
             d.fill(0, 0, ui.w, ui.h, 0x33080503); // a light shade so the buttons stay readable on any picture
         } else if (theme == null) {
             // the free background; at Christmas the same kind of hills on a winter night
-            d.cover(christmas ? "christmas_background" : "background", 1280, 720, 0, 0, ui.w, ui.h, 1.08f, pan, 0.2f, 0xFFFFFFFF);
+            d.cover(christmas ? "christmas_background" : "background", 1280, 720, 0, 0, ui.w, ui.h, zoom, px, py, 0xFFFFFFFF);
         } else {
-            d.cover("background_mono", 1280, 720, 0, 0, ui.w, ui.h, 1.08f, pan, 0.2f, (Integer) theme[1]);
-            // the sun of the scene sits to the right of the middle, a little below it
+            d.cover("background_mono", 1280, 720, 0, 0, ui.w, ui.h, zoom, px, py, (Integer) theme[1]);
             float pulse = Hammer.animations() ? 0.85f + 0.15f * (float) Math.sin(t * 0.8f) : 1f;
-            d.glow(ui.w * 0.735f, ui.h * 0.585f, ui.h * 0.5f, Draw.alpha((Integer) theme[2], 0.20f * pulse));
-            d.glow(ui.w * 0.735f, ui.h * 0.585f, ui.h * 0.16f, Draw.alpha((Integer) theme[2], 0.38f * pulse));
+            d.glow(sunX, sunY, ui.h * 0.5f, Draw.alpha((Integer) theme[2], 0.20f * pulse));
+            d.glow(sunX, sunY, ui.h * 0.16f, Draw.alpha((Integer) theme[2], 0.38f * pulse));
         }
+        winterMoon = christmas && own == null && theme == null;
+    }
+
+    private static boolean winterMoon;
+
+    /** At Christmas the moon of the winter picture shines over the shade – after {@link #veil}, with the crop of {@link #picture}. */
+    static void moon(Ui ui, float zoom, float px, float py) {
+        if (winterMoon) Christmas.moon(ui.d, ui.w, ui.h, zoom, px, py);
+    }
+
+    /** The colour of the light in the picture: the Hammer+ background's own, else the warm dusk. */
+    static int light() {
+        String id = Hammer.config().menuBackgroundInUse();
+        for (Object[] th : THEMES) if (th[0].equals(id)) return (Integer) th[2];
+        return 0xFFFFB46A;
+    }
+
+    /** Full menu background. `shade` darkens the left side (for the main menu's buttons). */
+    public static void menu(Ui ui, boolean shade) {
+        Draw d = ui.d;
+        float t = Hammer.animations() ? ui.time : 0f;
+        float pan = (float) Math.sin(t * 0.05f) * 0.6f;
+        boolean own = "custom".equals(Hammer.config().menuBackgroundInUse()) && custom() != null;
+        picture(ui, own ? 1.04f : 1.08f, pan, own ? 0f : 0.2f, t);
+        veil(ui, shade);
+        moon(ui, 1.08f, pan, 0.2f);
+        if (Christmas.on()) Christmas.snow(ui, 1f); // snow instead of the rising sparks, over any background
+        else embers(ui);
+    }
+
+    /** The dark edges over a picture: top and bottom, and the left side for the main menu's buttons. */
+    static void veil(Ui ui, boolean shade) {
+        Draw d = ui.d;
         d.gradient(0, 0, ui.w, ui.h * 0.4f, 0x99080503, 0x00080503);
         d.gradient(0, ui.h * 0.55f, ui.w, ui.h * 0.45f, 0x00080503, 0xD9080503);
         if (shade) d.fade(0, 0, ui.w * 0.62f, ui.h, 0xE6080503, false);
-        if (christmas && own == null && theme == null) Christmas.moon(d, ui.w, ui.h, 1.08f, pan, 0.2f); // the crop above
-        if (christmas) Christmas.snow(ui, 1f); // snow instead of the rising sparks, over any background
-        else embers(ui);
     }
 
     private static int[] customSize;
