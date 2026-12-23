@@ -205,6 +205,14 @@ test('the catalogue matches what the launcher API and Hammer Client know', () =>
     assert.ok(shop.BUILT_IN.filter((e) => e.kind === slot).every((e) => e.priceKind === 'itemSkin' && codes.NAMES[slot][e.id]), slot);
   }
   assert.deepEqual(shop.KINDS.itemSkin, { name: 'Skórka przedmiotu', price: 450 });
+  // titles, entrances and graffiti: the mod's own lists (styles.json); the titles to earn are never sold
+  const styles = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'resources', 'assets', 'hammerclient', 'styles.json'), 'utf8'));
+  assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'title').map((e) => e.id), [...styles.title.sold, ...styles.title.earned]);
+  assert.deepEqual([codes.EARNED_TITLES, codes.FREE_SPRAYS], [styles.title.earned, styles.spray.free]);
+  assert.ok(shop.BUILT_IN.filter((e) => e.kind === 'title').every((e) => e.sale === styles.title.sold.includes(e.id)));
+  assert.deepEqual(shop.FOR_SALE.filter((e) => e.kind === 'entrance').map((e) => e.id), styles.entrance);
+  assert.deepEqual(shop.FOR_SALE.filter((e) => e.kind === 'spray').map((e) => e.id), styles.spray.sold);
+  assert.deepEqual(require('../src/web/ingame').TRICKS, styles.trick);
   // the skies: the mod's own list after its free ones
   const java = fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Skies.java'), 'utf8');
   const ids = [...java.slice(java.indexOf('String[] IDS'), java.indexOf('};', java.indexOf('String[] IDS'))).matchAll(/"(sky_[a-z]+)"/g)].map((m) => m[1]);
@@ -293,7 +301,7 @@ test('item skins: a bought one works without Hammer+ – worn, seen by others, i
   const listed = items.items.find((i) => i.shop);
   assert.deepEqual({ type: listed.type, slot: listed.slot, ref: listed.ref, name: listed.name }, { type: 'cosmetic', slot: 'sword', ref: 'sword_fire', name: 'Skórka miecza: Ognisty' });
   // the owner sets the kind's price in the panel like any other
-  assert.deepEqual(shop.settingsJson().kinds.find((k) => k.id === 'itemSkin'), { id: 'itemSkin', name: 'Skórka przedmiotu', price: 450, standard: 450, things: 18 });
+  assert.deepEqual(shop.settingsJson().kinds.find((k) => k.id === 'itemSkin'), { id: 'itemSkin', name: 'Skórka przedmiotu', price: 450, standard: 450, things: 36 });
 });
 
 test('Hammer+ in the Sklep: its set is free, everything else half the price – stacked with „Okazja dnia”, both shown; the owner\'s switches', async (t) => {
@@ -338,7 +346,7 @@ test('Hammer+ in the Sklep: its set is free, everything else half the price – 
   assert.deepEqual([saved.plusPercent, saved.plusStandard], [25, 50]);
   const row = (key) => saved.things.find((x) => x.key === key);
   assert.deepEqual([row('pet/minihammer').plus, row('pet/minihammer').plusDefault, row('pet/fox').plus, row('pet/fox').plusDefault], [true, false, false, true]);
-  assert.ok(logs.some((l) => /z Hammer\+ −25% · w Hammer\+ za darmo: 74 rzeczy/.test(l)), logs.at(-1));
+  assert.ok(logs.some((l) => /z Hammer\+ −25% · w Hammer\+ za darmo: 98 rzeczy/.test(l)), logs.at(-1));
   const after = ok(await shopOf('Kaz')).shop;
   assert.deepEqual([entry(after, 'pet/fox').plus, entry(after, 'pet/fox').price, entry(after, 'pet/minihammer').plus], [false, 600, true]);
   assert.deepEqual(shop.plusUnlocked().pet, ['babydragon', 'ghost', 'bee', 'minihammer']);
@@ -446,7 +454,7 @@ test('the panel: packs, prices, the gift and „Daj młotki” – the owner onl
   const seen = ok(await call('GET', '/api/admin/shop', { who: ADMIN }));
   assert.equal(seen.canEdit, false);
   const first = ok(await call('GET', '/api/admin/shop', { who: OWNER }));
-  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 18, shop.FOR_SALE.length]);
+  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 21, shop.FOR_SALE.length]);
   assert.ok(!first.things.some((x) => x.key.startsWith('sky/')), 'skies are not in the price list');
   assert.ok(first.stats.wallets >= 4 && first.stats.spent >= 700 && first.top.length && first.recent.length);
 
@@ -518,7 +526,7 @@ test('Hammer AI: młotki for a player as a card, the shop in the panel state', (
   const state = agentActions.panelState(ctx).sklep;
   assert.deepEqual(state.paczki_mlotkow.map((p) => [p.mlotki, p.cena]), [[1000, 10], [2500, 22], [5000, 40]]);
   assert.equal(state.mlotki_dziennie_z_hammer_plus, 10);
-  assert.equal(state.ceny_standardowe['Skrzydła'], 700);
+  assert.match(state.ceny_standardowe, /Skrzydła 700, .*Tytuł nad nickiem 200, Wejście z efektem 450, Graffiti 200/);
   assert.match(state.ceny_rzeczy, /dzial_panelu "sklep"/, 'stan_panelu stays short – the whole price list is one area away');
   assert.equal(typeof state.okazja_dnia.wybrana_recznie, 'boolean');
   // own prices are listed in the short state, a thing without one is not

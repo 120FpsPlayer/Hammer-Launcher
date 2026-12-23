@@ -414,10 +414,12 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const ids = (slot) => mod.items.filter((i) => i.slot === slot).map((i) => i.id);
   // … and the item skins as Hammer Client's itemskins.json lists them (hammer-client/tools/gen_itemskins.py writes it)
   const skins = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/itemskins.json'), 'utf8'));
+  // … and the titles and entrances as its styles.json lists them
+  const styles = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/styles.json'), 'utf8'));
   const wardrobe = Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, ids(slot)]));
   assert.deepEqual(codes.WARDROBE_SLOTS, ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
   for (const slot of codes.WARDROBE_SLOTS) assert.ok(wardrobe[slot].length >= 6, `${slot}: something to choose from`);
-  assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: mod.trails.map((t) => t.id), ...skins, ...wardrobe });
+  assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: mod.trails.map((t) => t.id), ...skins, title: [...styles.title.sold, ...styles.title.earned], entrance: styles.entrance, ...wardrobe });
   // every one of them has a Polish name, and no id stands in two slots (the mod and the launcher's pictures go by id)
   const everyId = [...Object.entries(launcher.COSMETICS)].flatMap(([slot, list]) => list.map((id) => [slot === 'haloStyle' ? 'halo' : slot, id]));
   for (const [slot, id] of everyId) assert.ok(codes.NAMES[slot]?.[id], `${slot}/${id} has a name`);
@@ -661,7 +663,7 @@ test('Hammer+ gives only its set (the owner, 16 December): four still capes and 
   assert.deepEqual(shop.plusUnlocked(), {
     capes: ['gold', 'royal', 'frost', 'crimson'], wings: first4(launcher.COSMETICS.wings), halo: first4(launcher.COSMETICS.haloStyle), hat: first4(launcher.COSMETICS.hat),
     pet: first4(launcher.COSMETICS.pet), trail: first4(launcher.COSMETICS.trail), emotes: ['wave', 'dance', 'clap', 'cheer'], skies: Object.keys(shop.SKIES),
-    sword: first4(launcher.COSMETICS.sword), pickaxe: first4(launcher.COSMETICS.pickaxe), bow: first4(launcher.COSMETICS.bow),
+    ...Object.fromEntries([...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS].map((slot) => [slot, first4(launcher.COSMETICS[slot])])), spray: codes.UNLOCKS.spray.slice(0, 4),
     ...Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, first4(launcher.COSMETICS[slot])])),
   });
   // In the set: Hammer+ alone is enough, and others see it.
@@ -779,8 +781,9 @@ test('cloud data and capes survive a restart (data/web.json)', async () => {
   assert.deepEqual((await call('GET', '/api/launcher/cloud', { code })).body, { updatedAt: saved.body.updatedAt, data: { keep: ['me'] } });
   assert.deepEqual((await call('GET', `/api/launcher/capes?uuids=${mc}`)).body, { capes: { [mc]: 'hammer' }, looks: { [mc]: { cape: 'hammer', halo: true } } });
   const file = JSON.parse(require('node:fs').readFileSync(require('node:path').join(db.dataDir, 'web.json'), 'utf8'));
-  // (`shop`: the Sklep's switches – the tests of the looks above switch its whole catalogue into Hammer+ for a while)
-  assert.deepEqual(Object.keys(file).filter((k) => k !== 'shop').sort(), ['alert', 'capes', 'cloud', 'cosmetics', 'news', 'orders', 'plusPlans', 'releases', 'sessions', 'stats', 'users'], 'next to the website\'s accounts, orders and what the admin panel published');
+  // (`shop`: the Sklep's switches – the tests of the looks above switch its whole catalogue into Hammer+ for a while;
+  // `community`: empty shelves the titles to earn looked at)
+  assert.deepEqual(Object.keys(file).filter((k) => k !== 'shop' && k !== 'community').sort(), ['alert', 'capes', 'cloud', 'cosmetics', 'news', 'orders', 'plusPlans', 'releases', 'sessions', 'stats', 'users'], 'next to the website\'s accounts, orders and what the admin panel published');
   assert.ok(!JSON.stringify(file).includes(code), 'the code itself is never stored');
 });
 

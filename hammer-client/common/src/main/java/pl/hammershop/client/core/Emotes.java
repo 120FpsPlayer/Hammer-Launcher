@@ -371,7 +371,7 @@ public final class Emotes {
         if (busyPoll || now < nextPoll) return;
         Config c = Hammer.config();
         boolean others = showOthers();
-        boolean social = Duo.listening() || Reactions.showOthers();
+        boolean social = Duo.listening() || Reactions.showOthers() || Entrances.showOthers() || PetTricks.showOthers();
         if (c == null || c.api.isEmpty() || !g.inWorld() || g.alone() || !(others || social)) {
             OTHERS.clear();
             return;
@@ -431,7 +431,7 @@ public final class Emotes {
      * A duo emote also says "with" (the partner's account) and "role", and comes a moment before it starts ("ago"
      * below zero – every client around starts it on the same frame). `me` is the player's own account: asked about
      * while their invite waits, its duo is started here ({@link Duo#started}). The optional "reactions" go to
-     * {@link Reactions}, the "invite" waiting for this player to {@link Duo#offered}.
+     * {@link Reactions}, "entrances" to {@link Entrances}, "tricks" to {@link PetTricks}, the "invite" waiting for this player to {@link Duo#offered}.
      */
     public static void accept(List<String> asked, String body, long now, String me) {
         JsonElement root = pl.hammershop.client.core.Json.parse(body);
@@ -453,6 +453,8 @@ public final class Emotes {
         }
         JsonObject o = root.getAsJsonObject();
         Reactions.accept(asked, o.get("reactions") instanceof JsonObject r ? r : null, now);
+        Entrances.accept(asked, o.get("entrances") instanceof JsonObject r ? r : null, now);
+        PetTricks.accept(asked, o.get("tricks") instanceof JsonObject r ? r : null, now);
         if (o.get("invite") instanceof JsonObject invite) Duo.offered(invite, now);
     }
 
@@ -481,6 +483,8 @@ public final class Emotes {
         OTHERS.clear();
         Duo.clear();
         Reactions.clear();
+        Entrances.clear();
+        PetTricks.clear();
         cameraBefore = -1;
         pending = null;
         nextPoll = 0;

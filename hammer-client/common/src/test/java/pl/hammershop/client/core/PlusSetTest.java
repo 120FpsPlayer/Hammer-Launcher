@@ -29,6 +29,8 @@ class PlusSetTest {
             + "\"sky_toxic\",\"sky_ocean\",\"sky_alien\",\"sky_rainbow\",\"sky_cherry\",\"sky_amethyst\",\"sky_neon\",\"sky_ringworld\",\"sky_moonrise\",\"sky_comet\",\"sky_violet\"],"
             + "\"sword\":[\"sword_hammer\",\"sword_fire\",\"sword_ice\",\"sword_neon\"],\"pickaxe\":[\"pickaxe_hammer\",\"pickaxe_fire\",\"pickaxe_ice\",\"pickaxe_neon\"],"
             + "\"bow\":[\"bow_hammer\",\"bow_fire\",\"bow_ice\",\"bow_neon\"],"
+            + "\"shield\":[\"shield_hammer\",\"shield_fire\",\"shield_ice\",\"shield_neon\"],\"axe\":[\"axe_hammer\",\"axe_fire\",\"axe_ice\",\"axe_neon\"],\"trident\":[\"trident_hammer\",\"trident_fire\",\"trident_ice\",\"trident_neon\"],"
+            + "\"title\":[\"title_pvpking\",\"title_builder\",\"title_legend\",\"title_boss\"],\"entrance\":[\"entrance_lightning\",\"entrance_portal\",\"entrance_fireworks\",\"entrance_confetti\"],\"spray\":[\"spray_crown\",\"spray_flame\",\"spray_skull\",\"spray_dragon\"],"
             + "\"shirt\":[\"hoodie\",\"suit\",\"leather\",\"tracksuit\"],\"pants\":[\"jeans\",\"joggers\",\"camo\",\"shorts\"],"
             + "\"shoes\":[\"sneakers\",\"boots\",\"goldshoes\",\"neonkicks\"],\"hands\":[\"mittens\",\"boxinggloves\",\"goldbracelets\",\"cybergauntlets\"],\"neck\":[\"scarf\",\"goldchain\",\"tie\",\"bowtie\"],\"face\":[\"glasses\",\"sunglasses\",\"ninjamask\",\"bandana\"],"
             + "\"back\":[\"backpack\",\"katana\",\"jetpack\",\"backguitar\"],\"aura\":[\"magiccircle\",\"stars\",\"planets\",\"bubble\"]}";
@@ -185,12 +187,13 @@ class PlusSetTest {
                 case "trail" -> Cosmetics.trail(id) != null;
                 case "emote" -> Emotes.known(id) && !Emotes.free(id) && !Emotes.FREE_DUO.contains(id);
                 case "sky" -> Skies.index(id) >= Skies.FREE;
-                case "sword", "pickaxe", "bow" -> ItemSkins.valid(kind, id) != null;
+                case "sword", "pickaxe", "bow", "shield", "axe", "trident" -> ItemSkins.valid(kind, id) != null;
+                case "title", "entrance", "spray" -> Styles.valid(kind, id) != null && !Styles.FREE_SPRAYS.contains(id) && !Styles.EARNED_TITLES.contains(id);
                 default -> false;
             };
             assertTrue(known, kind + "/" + id);
         }
-        assertEquals(72, keys.size(), keys.toString()); // skies are not in it – Hammer+ gives every one (SkyModule)
+        assertEquals(96, keys.size(), keys.toString()); // skies are not in it – Hammer+ gives every one (SkyModule)
         // and the launcher's copy of it is the same as the one written here
         Config c = launcher("{\"plusSet\":" + SET + "}");
         for (String k : keys) {

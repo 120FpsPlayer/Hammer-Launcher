@@ -136,9 +136,29 @@ const UNLOCKS = Object.freeze({
   sword: ['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon', 'sword_emerald', 'sword_cosmic'],
   pickaxe: ['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon', 'pickaxe_emerald', 'pickaxe_cosmic'],
   bow: ['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon', 'bow_emerald', 'bow_cosmic'],
+  // … and of a shield, an axe and a trident (launcher 2.0.7, Hammer Client 3.0.4)
+  shield: ['shield_hammer', 'shield_fire', 'shield_ice', 'shield_neon', 'shield_emerald', 'shield_cosmic'],
+  axe: ['axe_hammer', 'axe_fire', 'axe_ice', 'axe_neon', 'axe_emerald', 'axe_cosmic'],
+  trident: ['trident_hammer', 'trident_fire', 'trident_ice', 'trident_neon', 'trident_emerald', 'trident_cosmic'],
+  // a title over the nickname, as players with Hammer Client see it (2.0.7): the ones the Sklep sells, then the ones to
+  // earn (EARNED_TITLES – src/web/titles.js). Never a rank of a server (admin, moderator, VIP…): nobody may be fooled.
+  title: ['title_pvpking', 'title_builder', 'title_legend', 'title_boss', 'title_redstoner', 'title_miner', 'title_explorer', 'title_sniper', 'title_dragonslayer', 'title_nightowl', 'title_speedrunner', 'title_survivor',
+    'title_ninja', 'title_afkmaster', 'title_millionaire', 'title_farmer', 'title_parkour', 'title_bedwars', 'title_collector', 'title_foodie',
+    'title_og', 'title_regular', 'title_veteran', 'title_nolife', 'title_recruiter', 'title_photographer', 'title_champion', 'title_creator',
+  ],
+  // what is seen where a player joins a server (2.0.7)
+  entrance: ['entrance_lightning', 'entrance_portal', 'entrance_fireworks', 'entrance_confetti', 'entrance_hammerfall', 'entrance_meteor', 'entrance_smoke', 'entrance_beam', 'entrance_blossom', 'entrance_iceburst', 'entrance_firepillar', 'entrance_glitch'],
+  // graffiti (2.0.7): our own designs only, put on a wall in the game – not worn. FREE_SPRAYS are for everybody and not here
+  spray: ['spray_crown', 'spray_flame', 'spray_skull', 'spray_dragon', 'spray_heart', 'spray_bolt', 'spray_swords', 'spray_ghost', 'spray_alien', 'spray_rocket', 'spray_pizza', 'spray_rose', 'spray_eye', 'spray_bigwave', 'spray_wolf', 'spray_kitty', 'spray_duck', 'spray_lol', 'spray_rip', 'spray_boom'],
 });
 /** The slots of the item skins (a part of UNLOCKS): worn like cosmetics, drawn on the item in the hand. */
-const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow']);
+const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']);
+/** The slots of a style (a part of UNLOCKS, 2.0.7): worn by id like a hat, but nothing on the figure – a title over the nickname and the entrance to a server. */
+const STYLE_SLOTS = Object.freeze(['title', 'entrance']);
+/** Graffiti: held like a cosmetic (slot 'spray') but never worn – picked in the game. These are everybody's (Sprays.FREE in the mod says the same). */
+const FREE_SPRAYS = Object.freeze(['spray_hammer', 'spray_gg', 'spray_smile', 'spray_arrow']);
+/** The titles nobody buys: earned by playing (src/web/titles.js), or handed out with a code. */
+const EARNED_TITLES = Object.freeze(['title_og', 'title_regular', 'title_veteran', 'title_nolife', 'title_recruiter', 'title_photographer', 'title_champion', 'title_creator']);
 /** The slots of the wardrobe (a part of UNLOCKS): worn by id like wings or a hat – one thing per slot. */
 const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
 /** The Hammer+ emotes played by two (Emotki w duecie) – only who invites must own one; the free „Piątka” is not here. */
@@ -147,7 +167,8 @@ const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'f
 const SLOT_NAMES = {
   cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga',
   shirt: 'Koszulka / bluza', pants: 'Spodnie', shoes: 'Buty', hands: 'Na dłonie', neck: 'Na szyję', face: 'Na twarz', back: 'Na plecy', aura: 'Aura',
-  sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku',
+  sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku', shield: 'Skórka tarczy', axe: 'Skórka siekiery', trident: 'Skórka trójzębu',
+  title: 'Tytuł nad nickiem', entrance: 'Wejście z efektem', spray: 'Graffiti',
 };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
 const NAMES = Object.freeze({
@@ -208,6 +229,23 @@ const NAMES = Object.freeze({
   sword: { sword_hammer: 'Hammer', sword_fire: 'Ognisty', sword_ice: 'Lodowy', sword_neon: 'Neonowy', sword_emerald: 'Szmaragdowy', sword_cosmic: 'Kosmiczny' },
   pickaxe: { pickaxe_hammer: 'Hammer', pickaxe_fire: 'Ognisty', pickaxe_ice: 'Lodowy', pickaxe_neon: 'Neonowy', pickaxe_emerald: 'Szmaragdowy', pickaxe_cosmic: 'Kosmiczny' },
   bow: { bow_hammer: 'Hammer', bow_fire: 'Ognisty', bow_ice: 'Lodowy', bow_neon: 'Neonowy', bow_emerald: 'Szmaragdowy', bow_cosmic: 'Kosmiczny' },
+  shield: { shield_hammer: 'Hammer', shield_fire: 'Ognista', shield_ice: 'Lodowa', shield_neon: 'Neonowa', shield_emerald: 'Szmaragdowa', shield_cosmic: 'Kosmiczna' },
+  axe: { axe_hammer: 'Hammer', axe_fire: 'Ognista', axe_ice: 'Lodowa', axe_neon: 'Neonowa', axe_emerald: 'Szmaragdowa', axe_cosmic: 'Kosmiczna' },
+  trident: { trident_hammer: 'Hammer', trident_fire: 'Ognisty', trident_ice: 'Lodowy', trident_neon: 'Neonowy', trident_emerald: 'Szmaragdowy', trident_cosmic: 'Kosmiczny' },
+  title: {
+    title_pvpking: 'Król PvP', title_builder: 'Budowniczy', title_legend: 'Legenda', title_boss: 'Szef', title_redstoner: 'Mistrz redstone', title_miner: 'Górnik', title_explorer: 'Odkrywca', title_sniper: 'Snajper',
+    title_dragonslayer: 'Pogromca smoka', title_nightowl: 'Nocny marek', title_speedrunner: 'Speedrunner', title_survivor: 'Ocalały', title_ninja: 'Ninja', title_afkmaster: 'Mistrz AFK', title_millionaire: 'Milioner',
+    title_farmer: 'Farmer', title_parkour: 'Król parkouru', title_bedwars: 'Pogromca łóżek', title_collector: 'Kolekcjoner', title_foodie: 'Głodomór',
+    title_og: 'OG', title_regular: 'Stały gracz', title_veteran: 'Weteran', title_nolife: 'No-life', title_recruiter: 'Rekruter', title_photographer: 'Fotograf', title_champion: 'Mistrz konkursu', title_creator: 'Twórca',
+  },
+  entrance: {
+    entrance_lightning: 'Piorun', entrance_portal: 'Portal', entrance_fireworks: 'Fajerwerki', entrance_confetti: 'Deszcz konfetti', entrance_hammerfall: 'Uderzenie młota', entrance_meteor: 'Meteor', entrance_smoke: 'Dym ninja',
+    entrance_beam: 'Promień z nieba', entrance_blossom: 'Wir płatków', entrance_iceburst: 'Lodowy wybuch', entrance_firepillar: 'Słup ognia', entrance_glitch: 'Cyfrowy błąd',
+  },
+  spray: {
+    spray_crown: 'Korona', spray_flame: 'Płomień', spray_skull: 'Czaszka', spray_dragon: 'Smok', spray_heart: 'Serce', spray_bolt: 'Błyskawica', spray_swords: 'Skrzyżowane miecze', spray_ghost: 'Duch', spray_alien: 'Kosmita',
+    spray_rocket: 'Rakieta', spray_pizza: 'Pizza', spray_rose: 'Róża', spray_eye: 'Oko', spray_bigwave: 'Wielka fala', spray_wolf: 'Wilk', spray_kitty: 'Kotek', spray_duck: 'Kaczka', spray_lol: 'LOL', spray_rip: 'RIP', spray_boom: 'BUM!',
+  },
   emote: { wave: 'Machanie', dance: 'Taniec', clap: 'Oklaski', cheer: 'Radość', bow: 'Ukłon', facepalm: 'Facepalm', point: 'Tam!', dab: 'Dab', floss: 'Floss', robot: 'Robot', guitar: 'Gitara', zombie: 'Zombie', salute: 'Salut', tpose: 'T-pose', laugh: 'Beka', cry: 'Płacz', kick: 'Kopniak', think: 'Hmm…', boxing: 'Boks', jacks: 'Pajacyki', chicken: 'Kurczak', hug: 'Przytulas', duodance: 'Taniec we dwoje' },
 });
 const TYPE_NAMES = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Dodatek z Hammer+', emote: 'Emotka z Hammer+' };
@@ -908,17 +946,19 @@ function publicItem(item, owner = null) {
     ...(item.type === 'emote' && { emote: item.emote }),
     ...(item.type === 'sky' && { sky: item.sky }),
     ...((item.shop || owner?.shop) && { shop: true }), // bought with młotki in „Sklep”
+    ...(item.earned && { earned: true }), // a title earned by playing (src/web/titles.js)
   };
 }
 
 /**
  * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back, aura } (trail and the item skins: bought in
+ * emotes, skies, sword, pickaxe, bow, shield, axe, trident, shirt, pants, shoes, hands, neck, face, back, aura, title,
+ * entrance, spray } (trail and the item skins: bought in
  * „Sklep” or on a code; skies: on a code or bought before 18 December – Hammer+ gives every sky; a launcher before
  * 2.0.1 does not read them; the wardrobe slots: a launcher or a Hammer Client that does not know them leaves them be).
  */
 function unlocked(mc, now = Date.now()) {
-  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [], ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, []])) };
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], ...Object.fromEntries([...ITEM_SKIN_SLOTS, ...WARDROBE_SLOTS, ...STYLE_SLOTS, 'spray'].map((slot) => [slot, []])) };
   for (const { item } of ownedBy(mc, now)) {
     if (item.type === 'cape' && capeId(item)) out.capes.push(capeId(item));
     if (item.type === 'cosmetic') (item.ref.slot === 'cape' ? out.capes : out[item.ref.slot])?.push(item.ref.id);
@@ -948,7 +988,7 @@ function itemRow(item, now = Date.now()) {
 }
 
 module.exports = {
-  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
+  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,

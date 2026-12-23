@@ -52,12 +52,13 @@ function verify(token, now = Date.now()) {
   return { mc: payload.mc, name: typeof payload.n === 'string' ? payload.n : '', until: payload.e * 1000 };
 }
 
-/** players[mc] = { name, seen } – a name change on Mojang's side shows up with the next session or heartbeat. */
+/** players[mc] = { name, seen, first } – a name change on Mojang's side shows up with the next session or heartbeat. */
 function remember(mc, name, now = Date.now(), { later = false } = {}) {
   const players = store.communityPart('players', () => ({}));
   const known = Object.hasOwn(players, mc) ? players[mc] : null;
   const clean = /^\w{1,16}$/.test(String(name)) ? String(name) : known?.name || '';
-  players[mc] = { name: clean, seen: now };
+  // first: when the account came for the first time (an account from before this was kept: the last time it was seen)
+  players[mc] = { name: clean, seen: now, first: known?.first ?? known?.seen ?? now };
   if (later && known?.name === clean) store.communitySaveLater();
   else store.communitySave();
 }

@@ -15,22 +15,28 @@ const path = require('node:path');
 
 const FILE = path.join(__dirname, '..', 'renderer', 'assets', 'cosmetics', 'cosmetics.json');
 /**
- * Skórki przedmiotów (Hammer Client 3.0.1): the look of the sword, the pickaxe and the bow in the hand – worn like a
+ * Skórki przedmiotów (Hammer Client 3.0.1; shield, axe, trident: 3.0.4): the look of an item in the hand – worn like a
  * cosmetic, one per slot. The list and the 16×16 pictures (src/renderer/assets/itemskins: itemskins.json = { slots,
  * items: [{ id, slot, name, full, … }] } and <id>.png) are drawn by hammer-client/tools/gen_itemskins.py with the mod's own.
  */
 const ITEM_FILE = path.join(__dirname, '..', 'renderer', 'assets', 'itemskins', 'itemskins.json');
-const ITEM_SKIN_SLOTS = ['sword', 'pickaxe', 'bow'];
 /**
  * The wardrobe (22 December, the owner: „dodaj nawet spodnie, koszulki… żeby naprawdę było co wybierać”): clothes drawn
  * over the skin – a shirt or hoodie (body + arms), trousers (legs), shoes – a thing on the face, a thing on the back
  * and an aura round the player. One per slot, in cosmetics.json like the hats; drawn by Hammer Client from 3.0.3.
  */
-const { WARDROBE_SLOTS } = require('./plusset');
-const SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE_SLOTS, ...ITEM_SKIN_SLOTS];
+const { WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
+/**
+ * Tytuł nad nickiem and Wejście z efektem (Hammer Client 3.0.4) – worn like a cosmetic, with no picture on the figure;
+ * and the graffiti, picked in the game. styles.json = { items: [{ id, slot, name, earned? }], sprays: [{ id, name, free? }] }
+ * – the website's own lists (hammershop-bot/src/web/codes.js, compared by test/plusset.test.js).
+ */
+const STYLE_FILE = path.join(__dirname, '..', 'renderer', 'assets', 'styles', 'styles.json');
+const SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE_SLOTS, ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS];
 /** The settings key of each slot (settings.js). */
 const KEYS = {
   wings: 'cosmeticWings', halo: 'cosmeticHalo', hat: 'cosmeticHat', pet: 'cosmeticPet', trail: 'cosmeticTrail', sword: 'cosmeticSword', pickaxe: 'cosmeticPickaxe', bow: 'cosmeticBow',
+  shield: 'cosmeticShield', axe: 'cosmeticAxe', trident: 'cosmeticTrident', title: 'cosmeticTitle', entrance: 'cosmeticEntrance',
   shirt: 'cosmeticShirt', pants: 'cosmeticPants', shoes: 'cosmeticShoes', hands: 'cosmeticHands', neck: 'cosmeticNeck', face: 'cosmeticFace', back: 'cosmeticBack', aura: 'cosmeticAura',
 };
 
@@ -48,10 +54,11 @@ function place(p) {
 
 /**
  * [{ id, slot, name, front, back }] from cosmetics.json, then the item skins [{ id, slot, name, full, frames, frameMs,
- * front: null, back: null }] from itemskins.json – what a missing or broken file would give is left out.
+ * front: null, back: null }] from itemskins.json and the titles and entrances [{ id, slot, name, earned }] from styles.json
+ * – what a missing or broken file would give is left out.
  */
-function loadCosmetics(file = FILE, itemFile = file === FILE ? ITEM_FILE : null) {
-  return [...loadFigure(file), ...loadItemSkins(itemFile)];
+function loadCosmetics(file = FILE, itemFile = file === FILE ? ITEM_FILE : null, styleFile = file === FILE ? STYLE_FILE : null) {
+  return [...loadFigure(file), ...loadItemSkins(itemFile), ...loadStyles(styleFile)];
 }
 
 function loadFigure(file) {
@@ -100,21 +107,38 @@ function loadItemSkins(file) {
   return out;
 }
 
+/** The titles and entrances of styles.json: { id, slot, name, earned?, front: null, back: null } – earned: a title nobody sells. */
+function loadStyles(file) {
+  let raw;
+  try {
+    raw = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  } catch {
+    return [];
+  }
+  const seen = new Set();
+  return (Array.isArray(raw?.items) ? raw.items : []).flatMap((entry) => {
+    const id = entry?.id;
+    if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(id) || !STYLE_SLOTS.includes(entry.slot)) return [];
+    seen.add(id);
+    return [{ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, ...(entry.earned === true && { earned: true }), front: null, back: null }];
+  });
+}
+
 /** The ids of one slot ('wings' | 'hat' | 'pet' | 'trail' | 'shirt' | 'pants' | … | 'sword' | 'pickaxe' | 'bow'), as a Set. */
 const idsOf = (slot, list = loadCosmetics()) => new Set(list.filter((c) => c.slot === slot).map((c) => c.id));
 
 /**
- * What a player wears, cleaned: { wings, halo, hat, pet, trail, shirt, pants, shoes, hands, neck, face, back, aura, sword, pickaxe, bow } – ids, '' = none; unknown ids count as none. `halo: true` (what
+ * What a player wears, cleaned: { wings, halo, hat, pet, trail, shirt, pants, shoes, hands, neck, face, back, aura, sword, pickaxe, bow, shield, axe, trident, title, entrance } – ids, '' = none; unknown ids count as none. `halo: true` (what
  * launchers before 1.0.3 kept – there was one halo then) is the golden one, 'halo'.
  */
 function cleanLook(look, list = loadCosmetics()) {
   const known = (slot, id) => typeof id === 'string' && list.some((c) => c.slot === slot && c.id === id);
   const pick = (slot) => (known(slot, look?.[slot]) ? look[slot] : '');
   const halo = look?.halo === true ? 'halo' : look?.halo;
-  return { wings: pick('wings'), halo: known('halo', halo) ? halo : '', hat: pick('hat'), pet: pick('pet'), trail: pick('trail'), ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, pick(slot)])), sword: pick('sword'), pickaxe: pick('pickaxe'), bow: pick('bow') };
+  return { wings: pick('wings'), halo: known('halo', halo) ? halo : '', hat: pick('hat'), pet: pick('pet'), trail: pick('trail'), ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, pick(slot)])), ...Object.fromEntries([...ITEM_SKIN_SLOTS, ...STYLE_SLOTS].map((slot) => [slot, pick(slot)])) };
 }
 
 /** Is anything worn? */
-const wearsAny = (look) => Boolean(look && (look.wings || look.halo || look.hat || look.pet || look.trail || WARDROBE_SLOTS.some((s) => look[s]) || ITEM_SKIN_SLOTS.some((s) => look[s])));
+const wearsAny = (look) => Boolean(look && SLOTS.some((s) => look[s]));
 
-module.exports = { loadCosmetics, idsOf, cleanLook, wearsAny, SLOTS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, KEYS, FILE, ITEM_FILE };
+module.exports = { loadCosmetics, idsOf, cleanLook, wearsAny, SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, WARDROBE_SLOTS, KEYS, FILE, ITEM_FILE, STYLE_FILE };

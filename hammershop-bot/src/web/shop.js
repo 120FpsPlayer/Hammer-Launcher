@@ -96,8 +96,12 @@ const KINDS = Object.freeze({
   face: { name: 'Na twarz', price: 250 },
   back: { name: 'Na plecy', price: 400 },
   aura: { name: 'Aura', price: 600 },
-  // the price of every item skin (sword, pickaxe, bow – codes.ITEM_SKIN_SLOTS), whichever slot it dresses
+  // the price of every item skin (sword, pickaxe, bow, shield, axe, trident – codes.ITEM_SKIN_SLOTS), whichever slot it dresses
   itemSkin: { name: 'Skórka przedmiotu', price: 450 },
+  // launcher 2.0.7: a title over the nickname, what is seen where a player joins, graffiti for the walls
+  title: { name: 'Tytuł nad nickiem', price: 200 },
+  entrance: { name: 'Wejście z efektem', price: 450 },
+  spray: { name: 'Graffiti', price: 200 },
 });
 /** The packs until the owner sets his own: price in the smallest unit of the site's currency (grosze). */
 const DEFAULT_PACKS = Object.freeze([
@@ -108,7 +112,7 @@ const DEFAULT_PACKS = Object.freeze([
 
 /**
  * The shop's own catalogue: [{ key '<kind>/<id>', kind, id, name, priceKind, sale }] – every Hammer+ look, sold one by
- * one. sale false: a thing that is no longer sold (the skies) – it only stays an account's own when it was bought or
+ * one. sale false: a thing that is not sold (the skies – no longer; the titles to earn – never) – it only stays an account's own when it was bought or
  * won before (BY_KEY); the shelves, the prices, the deal and every picker use FOR_SALE.
  */
 const BUILT_IN = (() => {
@@ -119,6 +123,13 @@ const BUILT_IN = (() => {
   for (const id of codes.UNLOCK_EMOTES) add('emote', id, codes.NAMES.emote[id]);
   for (const [id, name] of Object.entries(SKIES)) add('sky', id, name, null, false);
   for (const slot of codes.ITEM_SKIN_SLOTS) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id], 'itemSkin');
+  // (the titles to earn – src/web/titles.js – are in the catalogue but never on a shelf: a code or a prize can still give one)
+  for (const slot of [...codes.STYLE_SLOTS, 'spray']) {
+    for (const id of codes.UNLOCKS[slot]) {
+      const sale = slot !== 'title' || !codes.EARNED_TITLES.includes(id);
+      add(slot, id, codes.NAMES[slot][id], sale ? slot : null, sale);
+    }
+  }
   return Object.freeze(out);
 })();
 const BY_KEY = new Map(BUILT_IN.map((e) => [e.key, e]));

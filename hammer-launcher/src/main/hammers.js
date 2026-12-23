@@ -54,16 +54,16 @@
  */
 
 const crypto = require('node:crypto');
-const { cleanPlusPercent, WARDROBE_SLOTS } = require('./plusset');
+const { cleanPlusPercent, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
 
-const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', 'sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS, 'exclusive']; // sword, pickaxe, bow: item skins; shirt … aura: the wardrobe
+const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, 'exclusive'];
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
-const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS];
+const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS];
 const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator', 'support'];
 const PROMO_CODE = /^[A-Z0-9_-]{4,24}$/;
 const PACK = /^p\d{1,7}$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
-const KEY = /^(?:(?:cape|wings|halo|hat|pet|trail|emote|sky|sword|pickaxe|bow|shirt|pants|shoes|hands|neck|face|back|aura)\/[a-z0-9_-]{1,32}|item\/[0-9a-f]{10})$/;
+const KEY = new RegExp(`^(?:(?:${KINDS.filter((k) => k !== 'exclusive').join('|')})/[a-z0-9_-]{1,32}|item/[0-9a-f]{10})$`);
 const PICTURE = /^\/api\/launcher\/items\/([0-9a-f]{16})\.png$/;
 const OFFER_PICTURE = /^\/api\/launcher\/offers\/[0-9a-f]{16}\.(png|jpg)$/;
 const PLAN = /^[a-z0-9-]{1,24}$/;

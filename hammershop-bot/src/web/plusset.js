@@ -14,9 +14,9 @@
  *
  * What stays whatever the set says: what an account owns (bought in the Sklep, an item on a code, a prize –
  * codes.ownedBy) and what is free for everybody (the capes Hammer and Żar, the emotes Tak / Nie / Nie wiem, the duo
- * „Piątka”, the first six skies). Hammer+ features that are no thing of the catalogue (themes, own menu backgrounds…)
- * stay Hammer+ features; Kreator peleryny and a cape from the player's own picture are both: always in Hammer+, and sold
- * for młotki to who has none (FEATURES).
+ * „Piątka”, the first six skies, four graffiti) or earned (titles – src/web/titles.js). Hammer+ features that are no thing
+ * of the catalogue (themes, own menu backgrounds…) stay Hammer+ features; Kreator peleryny and a cape from the player's
+ * own picture are both: always in Hammer+, and sold for młotki to who has none (FEATURES).
  *
  * Kept in the shop's data (store.shop()): plusSet { '<kind>/<id>': true | false } – only the things that differ from
  * the default, so a later default reaches every thing the owner never touched – and plusPercent, what a player with
@@ -50,6 +50,13 @@ const DEFAULT_KEYS = Object.freeze([
   'sword/sword_hammer', 'sword/sword_fire', 'sword/sword_ice', 'sword/sword_neon',
   'pickaxe/pickaxe_hammer', 'pickaxe/pickaxe_fire', 'pickaxe/pickaxe_ice', 'pickaxe/pickaxe_neon',
   'bow/bow_hammer', 'bow/bow_fire', 'bow/bow_ice', 'bow/bow_neon',
+  // launcher 2.0.7: a shield, an axe, a trident, titles, entrances and graffiti – the first four of each
+  'shield/shield_hammer', 'shield/shield_fire', 'shield/shield_ice', 'shield/shield_neon',
+  'axe/axe_hammer', 'axe/axe_fire', 'axe/axe_ice', 'axe/axe_neon',
+  'trident/trident_hammer', 'trident/trident_fire', 'trident/trident_ice', 'trident/trident_neon',
+  'title/title_pvpking', 'title/title_builder', 'title/title_legend', 'title/title_boss',
+  'entrance/entrance_lightning', 'entrance/entrance_portal', 'entrance/entrance_fireworks', 'entrance/entrance_confetti',
+  'spray/spray_crown', 'spray/spray_flame', 'spray/spray_skull', 'spray/spray_dragon',
 ]);
 const DEFAULT = new Set(DEFAULT_KEYS);
 /** Kinds Hammer+ gives whole, whatever the switches say: the skies (a part of Hammer Client, not sold in the Sklep). */
@@ -67,6 +74,7 @@ const MAX_PERCENT = 90;
 /** The lists of the launcher's and the mod's `unlocked` shape, by the catalogue's kind. */
 const SHAPE = Object.freeze({
   cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow',
+  shield: 'shield', axe: 'axe', trident: 'trident', title: 'title', entrance: 'entrance', spray: 'spray',
   shirt: 'shirt', pants: 'pants', shoes: 'shoes', hands: 'hands', neck: 'neck', face: 'face', back: 'back', aura: 'aura',
 });
 
@@ -95,7 +103,8 @@ function percent() {
 
 /**
  * The set now in the `unlocked` shape of the launcher and Hammer Client: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back, aura } – the keys given (the catalogue's) decide what can be in it.
+ * emotes, skies, sword, pickaxe, bow, shield, axe, trident, title, entrance, spray, shirt, pants, shoes, hands, neck,
+ * face, back, aura } – the keys given (the catalogue's) decide what can be in it.
  */
 function unlockedShape(keys) {
   const out = Object.fromEntries(Object.values(SHAPE).map((list) => [list, []]));

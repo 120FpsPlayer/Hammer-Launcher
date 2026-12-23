@@ -118,6 +118,8 @@ public final class Config {
     public transient Map<String, String> worn = Map.of();
     /** Item skins picked in the launcher, slot → id ("sword" → "sword_fire"): worn with Hammer+ or when owned – see ItemSkins.own. */
     public transient Map<String, String> itemSkins = Map.of();
+    /** The title over the nickname and the entrance picked in the launcher, slot → id ({@link Styles#WORN}): worn like the item skins – see Styles.own. */
+    public transient Map<String, String> styles = Map.of();
     /** The launcher copies screenshots and sends them to the gallery for the game (its "share": true, 1.0.4 on) – see ScreenshotShare. */
     public transient boolean share;
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
@@ -276,6 +278,7 @@ public final class Config {
             trail = "";
             worn = Map.of();
             itemSkins = Map.of();
+            styles = Map.of();
             unlocked = owned;
             plusSet = covered;
             readLook(o);
@@ -314,6 +317,7 @@ public final class Config {
             }
             worn = Collections.unmodifiableMap(wardrobe);
             itemSkins = ItemSkins.parse(look);
+            styles = Styles.parse(look);
         }
     }
 
@@ -392,12 +396,14 @@ public final class Config {
 
     /**
      * … and the slots of the item skins ("sword", "pickaxe", "bow" – see {@link ItemSkins}): ids as in itemskins.json;
-     * and the wardrobe's ({@link Cosmetics#WORN_SLOTS}: "shirt", "pants", "shoes", "hands", "neck", "back", "face", "aura").
+     * and the wardrobe's ({@link Cosmetics#WORN_SLOTS}: "shirt", "pants", "shoes", "hands", "neck", "back", "face", "aura");
+     * and {@link Styles}' ("title", "entrance", "spray").
      */
     private static List<String> withItemSkins(List<String> slots) {
         List<String> out = new java.util.ArrayList<>(slots);
         out.addAll(ItemSkins.SLOTS);
         out.addAll(Cosmetics.WORN_SLOTS);
+        out.addAll(List.of(Styles.TITLE, Styles.ENTRANCE, Styles.SPRAY));
         return List.copyOf(out);
     }
     /** At most this many ids per slot are read – the rest of a list that long is left out. */

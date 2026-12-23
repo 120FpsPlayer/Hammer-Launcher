@@ -1,0 +1,88 @@
+{
+  "//": "Titles, entrances, graffiti and pet tricks of Hammer Client 3.0.4 – the same lists as the website (hammershop-bot/src/web/codes.js, ingame.js), kept equal by its tests; plus: the first four sold ones of a kind are Hammer+’s default set.",
+  "title": {
+    "sold": [
+      "title_pvpking",
+      "title_builder",
+      "title_legend",
+      "title_boss",
+      "title_redstoner",
+      "title_miner",
+      "title_explorer",
+      "title_sniper",
+      "title_dragonslayer",
+      "title_nightowl",
+      "title_speedrunner",
+      "title_survivor",
+      "title_ninja",
+      "title_afkmaster",
+      "title_millionaire",
+      "title_farmer",
+      "title_parkour",
+      "title_bedwars",
+      "title_collector",
+      "title_foodie"
+    ],
+    "earned": [
+      "title_og",
+      "title_regular",
+      "title_veteran",
+      "title_nolife",
+      "title_recruiter",
+      "title_photographer",
+      "title_champion",
+      "title_creator"
+    ]
+  },
+  "entrance": [
+    "entrance_lightning",
+    "entrance_portal",
+    "entrance_fireworks",
+    "entrance_confetti",
+    "entrance_hammerfall",
+    "entrance_meteor",
+    "entrance_smoke",
+    "entrance_beam",
+    "entrance_blossom",
+    "entrance_iceburst",
+    "entrance_firepillar",
+    "entrance_glitch"
+  ],
+  "spray": {
+    "free": [
+      "spray_hammer",
+      "spray_gg",
+      "spray_smile",
+      "spray_arrow"
+    ],
+    "sold": [
+      "spray_crown",
+      "spray_flame",
+      "spray_skull",
+      "spray_dragon",
+      "spray_heart",
+      "spray_bolt",
+      "spray_swords",
+      "spray_ghost",
+      "spray_alien",
+      "spray_rocket",
+      "spray_pizza",
+      "spray_rose",
+      "spray_eye",
+      "spray_bigwave",
+      "spray_wolf",
+      "spray_kitty",
+      "spray_duck",
+      "spray_lol",
+      "spray_rip",
+      "spray_boom"
+    ]
+  },
+  "trick": [
+    "sit",
+    "spin",
+    "flip",
+    "dance",
+    "love"
+  ]
+}

@@ -176,7 +176,7 @@ const TOOLS = [
     input_schema: object({
       nazwa: str('Nazwa, którą zobaczą gracze, np. „Korona Zimy 2026”'),
       kod: str('Kod, np. KORONA2026 (4–24 znaki), albo "" = wymyśl sam'),
-      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sword', 'pickaxe', 'bow', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), albo garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura'),
+      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), shield (tarcza), axe (siekiera), trident (trójząb), title (tytuł nad nickiem), entrance (wejście z efektem), spray (graffiti), albo garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura'),
       ktory: str('Id dodatku, emotki albo skórki (np. crown, angel, fox, dance, sword_fire) – lista w opisie błędu, gdy nie wiesz'),
       ile_osob: int('Ile osób może go dostać (0 = bez limitu)'),
       na_ile_dni: int('Na ile dni od wpisania kodu (0 = na zawsze)'),
@@ -311,13 +311,14 @@ function shopState(currency, { full = false } = {}) {
     okazja_dnia: a.today ? { co: a.today.name, cena: a.today.price, zamiast: a.today.was, wybrana_recznie: Boolean(a.today.picked) } : null,
     // every thing has its own price; a thing without one costs the standard price of its kind
     ceny_wlasne: own.length ? Object.fromEntries(own.map((t) => [t.name, t.price])) : 'brak – każda rzecz kosztuje cenę standardową swojego rodzaju',
-    ceny_standardowe: Object.fromEntries(a.kinds.map((k) => [k.name, k.price])),
+    // (one line – stan_panelu has to stay short; in full every price stands beside its things)
+    ceny_standardowe: full ? 'widać w ceny_rzeczy' : a.kinds.map((k) => `${k.name} ${k.price}`).join(', '),
     // (in full: per kind one line per price – „500: Bluza Hammer, Garnitur, …” – so a few hundred things fit one answer)
     ceny_rzeczy: full ? byPrice(a.things) : 'cena każdej rzeczy: dzial_panelu "sklep"',
     // what Hammer+ gives for free (the switches „W Hammer+”) and what it takes off the rest
     za_darmo_z_hammer_plus: full
       ? 'rzeczy z gwiazdką * w ceny_rzeczy'
-      : Object.fromEntries(Object.entries(byKind(a.things.filter((t) => t.plus), (t, name) => name)).map(([kind, names]) => [kind, names.join(', ')])),
+      : `${a.things.filter((t) => t.plus).length} rzeczy – które: dzial_panelu "sklep" (z gwiazdką *)`,
     znizka_z_hammer_plus_procent: a.plusPercent,
     // „Wspieraj twórcę” in the launcher's Sklep: a typed creator code gives its creator this part of every purchase
     wspieraj_tworce: a.supportPercent ? { procent_dla_tworcy: a.supportPercent, dni_dzialania_kodu: a.supportDays } : 'wyłączone',

@@ -213,6 +213,7 @@ public final class Capes {
             String cape = full && look.cape() != null ? look.cape() : still;
             CACHE.put(id, new Entry(cape, look, now));
             ItemSkins.accept(id, full ? looks.get(id) : null);
+            Styles.accept(id, full ? looks.get(id) : null);
         }
     }
 }

@@ -52,8 +52,10 @@
  *                         code that gives młotki or Hammer+ is taken; any other code is refused BEFORE anything is
  *                         given, with where it goes (404 unknown, 409 an item / looks-only gift / promo / creator code).
  *   GET items             header X-Minecraft-Token → { items: [what the account holds], unlocked: { capes, wings, halo,
- *                         hat, pet, trail, emotes, skies, sword, pickaxe, bow } } – what the launcher shows on Skórka and
- *                         writes for Hammer Client
+ *                         hat, pet, trail, emotes, skies, sword, pickaxe, bow, … }, titles: [{ id, name, how, have, need,
+ *                         done }] } – what the launcher shows on Skórka and writes for Hammer Client; titles: the ones to
+ *                         earn (src/web/titles.js)
+ *   POST spray, GET sprays, POST entrance, POST trick – graffiti, the entrance to a server, a pet's tricks: src/web/ingame.js
  *   GET items/<key>.png   an item's picture (a cape or a skin) – public; a new picture is a new key, so it never changes
  *   GET accounts?names=a,b  { accounts: { "<name as asked>": "<uuid>" } } – public, at most 100 nicknames, 300 calls a
  *                         minute per address (IN_GAME_LIMITS – GET capes and PUT presence have 600 in place of the general 120): the Hammer Launcher account (32 hex digits) a nickname belongs to – any
@@ -200,6 +202,8 @@ const community = require('./community');
 const launcherSession = require('./launcherSession');
 const codes = require('./codes'); // „Mam kod” – items on a code (capes from a picture, skins, cosmetics, emotes)
 const giftcodes = require('./giftcodes'); // „Mam kod” – gift codes: młotki, Hammer+, looks and items in one code
+const ingame = require('./ingame'); // Graffiti, wejścia z efektem, sztuczki zwierzaka (Hammer Client 3.0.4)
+const titles = require('./titles'); // the titles to earn (a source of codes.ownedBy)
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
 const plusset = require('./plusset'); // what an active Hammer+ gives for free – the rest is bought in the Sklep
 const offers = require('./offers'); // „Oferty i subskrypcje” – their icons and banners (the rest goes through shopPay)
@@ -274,11 +278,13 @@ const COSMETICS = Object.freeze({
   haloStyle: codes.UNLOCKS.halo,
   // item skins: the look of the sword, pickaxe and bow in the hand (Hammer Client 3.0.1; older ones ignore them)
   ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
+  // the style: a title over the nickname, the entrance to a server (Hammer Client 3.0.4)
+  ...Object.fromEntries(codes.STYLE_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
   // the wardrobe: shirt, pants, shoes, hands, neck, face, back, aura (a Hammer Client that does not know a slot ignores it)
   ...Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
 });
 /** The slots that came after the first ones: a launcher that does not send one wears nothing there. */
-const LATER_SLOTS = Object.freeze([...codes.ITEM_SKIN_SLOTS, ...codes.WARDROBE_SLOTS]);
+const LATER_SLOTS = Object.freeze([...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, ...codes.WARDROBE_SLOTS]);
 /** The slots worn by id: everything but the halo (true / false + haloStyle). */
 const LOOK_SLOTS = Object.freeze(['wings', 'hat', 'pet', 'trail', ...LATER_SLOTS]);
 const MOJANG_PROFILE = 'https://api.minecraftservices.com/minecraft/profile';
@@ -795,6 +801,8 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
     sweepEmotes(now);
     const emotes = {};
     const reactions = {};
+    const entrances = {};
+    const tricks = {};
     for (const uuid of asked) {
       // Answered under the spelling that was asked for (with or without dashes), like GET capes.
       const mc = plus.normalizeUuid(uuid);
@@ -802,6 +810,10 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
       if (e) emotes[uuid] = e;
       const r = mc && reacting.get(mc);
       if (r && now - r.at >= 0 && now - r.at <= REACT_MS) reactions[uuid] = { reaction: r.reaction, ago: now - r.at };
+      const entrance = mc && ingame.entranceOf(mc, now);
+      if (entrance) entrances[uuid] = entrance;
+      const trick = mc && ingame.trickOf(mc, now);
+      if (trick) tricks[uuid] = trick;
     }
     // The duo invite that waits for the asking player – only with that account's own session (a poll without one, as
     // older Hammer Clients send it, gets the answer it always got).
@@ -810,6 +822,8 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
     return send(res, 200, {
       now, emotes,
       ...(Object.keys(reactions).length > 0 && { reactions }),
+      ...(Object.keys(entrances).length > 0 && { entrances }),
+      ...(Object.keys(tricks).length > 0 && { tricks }),
       ...(invite && { invite: { from: invite.from, emote: invite.emote, ago: now - invite.at, left: DUO_INVITE_MS - (now - invite.at) } }),
     }, { 'cache-control': 'no-store' });
   }
@@ -990,6 +1004,14 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   }
   // Emotki: their own limits instead of the general one (see emoteRoute).
   if (route === 'emote' || route === 'emotes' || route === 'duo' || route === 'react') return emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf, ip });
+  // Graffiti, the entrance to a server, a pet's tricks – their own limits too (src/web/ingame.js).
+  if (Object.hasOwn(ingame.ROUTES, route)) {
+    return ingame.api(route, req, res, url, method, {
+      send, fail, limited, jsonBody, plusOf,
+      who: (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]),
+      playing: (mc) => announce(mc, ip(req), { proven: true }),
+    });
+  }
   // What Hammer Client asks while playing (others' looks, the Tab badges, nicknames on non-premium servers): their own,
   // larger limits instead of the general one – many players can share one address (a mobile network, a school).
   if (Object.hasOwn(IN_GAME_LIMITS, route) ? limited(req, `launcher-${route}`, IN_GAME_LIMITS[route]) : limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
@@ -1169,6 +1191,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
         unlocked: codes.unlocked(who.mc),
         plusSet: shop.plusUnlocked(),
         plusPercent: plusset.percent(),
+        titles: titles.progress(who.mc), // how far the account is with the titles to earn
       },
       { 'cache-control': 'no-store' },
     );

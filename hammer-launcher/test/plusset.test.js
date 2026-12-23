@@ -8,11 +8,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
+const { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
 const { launcherFile } = require('../src/main/hammerclient');
 
 const REPO = path.join(__dirname, '..', '..');
-const SHAPE = { cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow', shirt: 'shirt', pants: 'pants', shoes: 'shoes', hands: 'hands', neck: 'neck', face: 'face', back: 'back', aura: 'aura' };
+const SHAPE = { ...Object.fromEntries(LISTS.map((list) => [list, list])), cape: 'capes', emote: 'emotes', sky: 'skies' };
 
 test('the default set is the website\'s: four still capes and the first four of every kind – 50 % off the rest', () => {
   const bot = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'), 'utf8');
@@ -31,9 +31,10 @@ test('the default set is the website\'s: four still capes and the first four of 
   assert.deepEqual([...PLUS_SKIES], fromBot.skies);
   assert.deepEqual(structuredClone(DEFAULT_PLUS_SET), fromBot);
   assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
-  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), [4, 4, 4, 4, 4, 4, 4, 22, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
-  // the wardrobe's slots are named the same in the website's code and here, and every id of the set has its picture
-  assert.deepEqual([...WARDROBE_SLOTS], /const WARDROBE_SLOTS = Object\.freeze\(\[([^\]]*)\]\)/.exec(fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'codes.js'), 'utf8'))[1].match(/[a-z]+/g));
+  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), LISTS.map((list) => (list === 'skies' ? 22 : 4)));
+  // the slots are named the same in the website's code and here, and every id of the set has its picture
+  const site = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'codes.js'));
+  assert.deepEqual([[...WARDROBE_SLOTS], [...ITEM_SKIN_SLOTS], [...STYLE_SLOTS]], [[...site.WARDROBE_SLOTS], [...site.ITEM_SKIN_SLOTS], [...site.STYLE_SLOTS]]);
   for (const slot of WARDROBE_SLOTS) for (const id of DEFAULT_PLUS_SET[slot]) assert.ok(fs.existsSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', `${id}-front.png`)), `${slot}/${id}`);
   // no moving cape and no emote for two
   for (const id of ['flame', 'sparks', 'waves', 'aurora', 'galaxy']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'cape', id), false, id);
@@ -41,14 +42,28 @@ test('the default set is the website\'s: four still capes and the first four of 
   assert.ok(Object.isFrozen(DEFAULT_PLUS_SET) && Object.isFrozen(DEFAULT_PLUS_SET.capes));
 });
 
+test('titles, entrances and graffiti: styles.json is the website\'s list, with its names', () => {
+  const site = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'codes.js'));
+  const { items, sprays } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8'));
+  for (const slot of STYLE_SLOTS) {
+    const mine = items.filter((i) => i.slot === slot);
+    assert.deepEqual(mine.map((i) => i.id), [...site.UNLOCKS[slot]], slot);
+    assert.ok(mine.every((i) => i.name === site.NAMES[slot][i.id]), slot);
+  }
+  assert.deepEqual(items.filter((i) => i.earned).map((i) => i.id), [...site.EARNED_TITLES]);
+  assert.deepEqual(sprays.map((i) => i.id), [...site.FREE_SPRAYS, ...site.UNLOCKS.spray]);
+  assert.deepEqual(sprays.filter((i) => i.free).map((i) => i.id), [...site.FREE_SPRAYS]);
+  assert.ok(sprays.every((i) => i.name && (i.free || i.name === site.NAMES.spray[i.id])));
+});
+
 test('the website\'s set and percent are checked; a slot finds its list', () => {
   assert.equal(cleanPlusSet(null), null);
   assert.equal(cleanPlusSet([]), null);
   assert.equal(cleanPlusSet('all'), null);
   const clean = cleanPlusSet({ capes: ['gold', 'flame', 'gold', '../x', 5], hat: 'crown', admin: ['x'], skies: ['sky_space'] });
-  // (a website from before the wardrobe names none of its lists: the default set of those kinds holds until it does)
-  const wardrobe = Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, [...DEFAULT_PLUS_SET[slot]]]));
-  assert.deepEqual(clean, { capes: ['gold', 'flame'], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [...PLUS_SKIES], sword: [], pickaxe: [], bow: [], ...wardrobe });
+  // (a website from before a kind names no list of it: the default set of that kind holds until it does)
+  const later = Object.fromEntries(['shield', 'axe', 'trident', 'spray', ...STYLE_SLOTS, ...WARDROBE_SLOTS].map((slot) => [slot, [...DEFAULT_PLUS_SET[slot]]]));
+  assert.deepEqual(clean, { capes: ['gold', 'flame'], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [...PLUS_SKIES], sword: [], pickaxe: [], bow: [], ...later });
   // … and once the website names them, its word counts – also an empty list (the owner switched every one off)
   assert.deepEqual([cleanPlusSet({ shirt: [], pants: ['hakama', 'x y'] }).shirt, cleanPlusSet({ shirt: [], pants: ['hakama', 'x y'] }).pants, cleanPlusSet({ shirt: [] }).aura], [[], ['hakama'], [...DEFAULT_PLUS_SET.aura]]);
   assert.deepEqual(cleanPlusSet({ skies: [] }).skies, [...PLUS_SKIES], 'an older website with four skies in the set – Hammer+ still gives every sky');

@@ -17,9 +17,9 @@
  * gives every sky of the „Niebo” module (PLUS_SKIES – the skies after Hammer Client's free ones, Skies.java), whatever
  * the website's set says, so the game shows them all as Hammer+'s; a sky bought before stays in `unlocked`.
  *
- * Shape: the `unlocked` shape of Hammer Client – { capes, wings, halo, hat, pet, trail, emotes, skies, sword, pickaxe,
- * bow, shirt, pants, shoes, hands, neck, face, back, aura } – and the launcher writes it into the game's file as `plusSet` while Hammer+ runs (hammerclient.js), so Hammer
- * Client 3.0.1 shows only these as Hammer+'s (older files without it: Hammer+ = every look, as before).
+ * Shape: the `unlocked` shape of Hammer Client – one list per LISTS below – and the launcher writes it into the game's file
+ * as `plusSet` while Hammer+ runs (hammerclient.js), so Hammer Client 3.0.1 shows only these as Hammer+'s (older files
+ * without it: Hammer+ = every look, as before).
  */
 
 /**
@@ -28,7 +28,13 @@
  * nothing of these slots and leaves them be.
  */
 const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
-const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', 'sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS]);
+/** Skórki przedmiotów: the items whose look in the hand can change (shield, axe, trident: Hammer Client 3.0.4). */
+const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']);
+/** The title over the nickname and the entrance to a server (Hammer Client 3.0.4) – worn, one of each. */
+const STYLE_SLOTS = Object.freeze(['title', 'entrance']);
+const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS]);
+/** The lists that came after 2.0.1: a website from before them names none – the default set of that kind holds until it does. */
+const LATER_LISTS = Object.freeze(['shield', 'axe', 'trident', ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS]);
 /** Every sky of Hammer Client's „Niebo” after its free ones, in the mod's order – all of them come with Hammer+. */
 const PLUS_SKIES = Object.freeze([
   'sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro', 'sky_nebula', 'sky_bloodmoon', 'sky_golden', 'sky_dawn', 'sky_pastel', 'sky_icy', 'sky_storm',
@@ -46,6 +52,12 @@ const DEFAULT_PLUS_SET = Object.freeze({
   sword: Object.freeze(['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon']),
   pickaxe: Object.freeze(['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon']),
   bow: Object.freeze(['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon']),
+  shield: Object.freeze(['shield_hammer', 'shield_fire', 'shield_ice', 'shield_neon']),
+  axe: Object.freeze(['axe_hammer', 'axe_fire', 'axe_ice', 'axe_neon']),
+  trident: Object.freeze(['trident_hammer', 'trident_fire', 'trident_ice', 'trident_neon']),
+  title: Object.freeze(['title_pvpking', 'title_builder', 'title_legend', 'title_boss']),
+  entrance: Object.freeze(['entrance_lightning', 'entrance_portal', 'entrance_fireworks', 'entrance_confetti']),
+  spray: Object.freeze(['spray_crown', 'spray_flame', 'spray_skull', 'spray_dragon']),
   // the wardrobe: the first four of each of its kinds
   shirt: Object.freeze(['hoodie', 'suit', 'leather', 'tracksuit']),
   pants: Object.freeze(['jeans', 'joggers', 'camo', 'shorts']),
@@ -66,8 +78,7 @@ function cleanPlusSet(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const out = {};
   for (const list of LISTS) {
-    // a website from before the wardrobe names none of its lists: the default set of that kind holds until it does
-    const ids = Array.isArray(raw[list]) ? raw[list] : WARDROBE_SLOTS.includes(list) && !(list in raw) ? DEFAULT_PLUS_SET[list] : [];
+    const ids = Array.isArray(raw[list]) ? raw[list] : LATER_LISTS.includes(list) && !(list in raw) ? DEFAULT_PLUS_SET[list] : [];
     out[list] = [...new Set(ids.filter((id) => typeof id === 'string' && ID.test(id)))].slice(0, MAX_IDS);
   }
   out.skies = [...new Set([...PLUS_SKIES, ...out.skies])].slice(0, MAX_IDS);
@@ -78,7 +89,7 @@ const cleanPlusPercent = (raw) => (Number.isInteger(raw) && raw >= 0 && raw <= 9
 
 /** The list of a slot: 'cape' → capes, 'emote' → emotes, 'sky' → skies; the others are named as they are. */
 const listOf = (slot) => ({ cape: 'capes', emote: 'emotes', sky: 'skies' })[slot] ?? slot;
-/** Does this set give the thing (slot: cape, wings, halo, hat, pet, trail, emote, sky, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back, aura)? */
+/** Does this set give the thing (slot: cape, emote, sky or a list's own name)? */
 const plusCovers = (set, slot, id) => Boolean(id) && (set?.[listOf(slot)] ?? []).includes(id);
 
-module.exports = { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };
+module.exports = { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };

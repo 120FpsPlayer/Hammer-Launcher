@@ -19,7 +19,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { join } = require('./clientpack');
-const { cleanPlusSet, WARDROBE_SLOTS } = require('./plusset');
+const { cleanPlusSet, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
 const { isLegacy } = require('./legacyfabric');
 
 const INDEX = 'versions.json';
@@ -202,7 +202,7 @@ function orderOf(options) {
  */
 function unlockedOf(unlocked) {
   const out = {};
-  for (const slot of ['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', 'sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS]) {
+  for (const slot of LISTS) {
     const ids = Array.isArray(unlocked?.[slot]) ? [...new Set(unlocked[slot].filter((id) => typeof id === 'string' && (/^[a-z0-9_-]{1,32}$/.test(id) || (slot === 'capes' && /^item\/[0-9a-f]{16}$/.test(id)))))].slice(0, 100) : [];
     if (ids.length) out[slot] = ids;
   }
@@ -230,8 +230,8 @@ function lookOf(look) {
   const halo = id(look?.halo === true ? 'halo' : look?.halo);
   const trail = id(look?.trail);
   // the item skins (Hammer Client 2.9: sword, pickaxe, bow – an older one ignores them), only the ones worn
-  // … and the wardrobe (Hammer Client 3.0.3: shirt, pants, shoes, hands, neck, face, back, aura), the same way
-  const skins = Object.fromEntries(['sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS].map((s) => [s, id(look?.[s])]).filter(([, v]) => v));
+  // … and the wardrobe (Hammer Client 3.0.3: shirt, pants, shoes, hands, neck, face, back, aura), the title and the entrance (3.0.4), the same way
+  const skins = Object.fromEntries([...ITEM_SKIN_SLOTS, ...WARDROBE_SLOTS, ...STYLE_SLOTS].map((s) => [s, id(look?.[s])]).filter(([, v]) => v));
   const clean = { wings: id(look?.wings), halo: Boolean(halo), ...(halo && { haloStyle: halo }), hat: id(look?.hat), pet: id(look?.pet), ...(trail && { trail }), ...skins };
   return clean.wings || clean.halo || clean.hat || clean.pet || trail || Object.keys(skins).length ? { cosmetics: clean } : {};
 }

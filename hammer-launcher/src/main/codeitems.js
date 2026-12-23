@@ -27,13 +27,13 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { DEFAULT_PLUS_SET, WARDROBE_SLOTS, cleanPlusSet, cleanPlusPercent } = require('./plusset');
+const { DEFAULT_PLUS_SET, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent } = require('./plusset');
 
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
-const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS]; // sword, pickaxe, bow: item skins; then the wardrobe
+const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS];
 const ITEM_CAPE = /^item\/([0-9a-f]{10})([0-9a-f]{6})$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
-const MAX_ITEMS = 1000; // far above what the Sklep sells (299 things) and an account can get with codes – nothing bought may ever fall off
+const MAX_ITEMS = 1000; // far above what the Sklep sells (369 things) and an account can get with codes – nothing bought may ever fall off
 
 /** Is this an item cape id – "item/" and the 16 hex digits of its key (the item's id, then its picture's)? */
 const isItemCape = (id) => typeof id === 'string' && ITEM_CAPE.test(id);
@@ -103,12 +103,12 @@ function cleanGift(raw) {
 }
 
 /**
- * What Hammer Client may use without Hammer+: { capes, wings, halo, hat, pet, trail, emotes, skies, sword, pickaxe, bow } –
+ * What Hammer Client may use without Hammer+: { capes, wings, … } (plusset.js LISTS) –
  * ids, every list without repeats (trail, skies and the item skins: bought in „Sklep” or on a code; Hammer Client 2.9
  * reads skies and the item skins).
  */
 function unlockedOf(items) {
-  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], sword: [], pickaxe: [], bow: [], ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, []])) };
+  const out = Object.fromEntries(LISTS.map((list) => [list, []]));
   for (const item of items) {
     if (item.type === 'cape') out.capes.push(item.cape);
     if (item.type === 'cosmetic') (item.slot === 'cape' ? out.capes : out[item.slot]).push(item.ref);

@@ -127,6 +127,8 @@ async function pay(who, opened) {
 const promoOf = (code) => call('GET', '/api/admin/codes', { who: OWNER }).then((r) => r.body.promos.find((p) => p.code === code));
 const itemOf = (code) => call('GET', '/api/admin/codes', { who: OWNER }).then((r) => r.body.items.find((i) => i.code === code));
 const mcToken = (nick) => ({ 'x-minecraft-token': `token-${nick}` });
+/** The items without the titles an account earned by itself (src/web/titles.js – its own test). */
+const notEarned = (items) => items.filter((i) => !i.earned);
 const redeem = (nick, code) => call('POST', '/api/launcher/items/redeem', { body: { code }, headers: mcToken(nick) });
 const wear = (nick, body) => call('PUT', '/api/launcher/cape', { body, headers: mcToken(nick) });
 const capesOf = (...nicks) => call('GET', `/api/launcher/capes?uuids=${nicks.map((n) => MC[n]).join(',')}`).then(ok);
@@ -701,8 +703,8 @@ test('a cape from a picture on a code: the picture is checked, the code has its 
   assert.equal(ok(await redeem('Steve', 'TEST2026')).already, true, 'typed again – nothing changes, no piece is used');
   assert.equal(ok(await redeem('Alex', 'TEST2026')).item.n, 2);
   refused(await redeem('Notch', 'TEST2026'), 410, /Wszystkie sztuki są już rozdane \(2 z 2\)/);
-  assert.equal(ok(await call('GET', '/api/launcher/items', { headers: mcToken('Steve') })).items.length, 1);
-  assert.deepEqual(ok(await call('GET', '/api/launcher/items', { headers: mcToken('Notch') })).items, []);
+  assert.equal(notEarned(ok(await call('GET', '/api/launcher/items', { headers: mcToken('Steve') })).items).length, 1);
+  assert.deepEqual(notEarned(ok(await call('GET', '/api/launcher/items', { headers: mcToken('Notch') })).items), []);
 
   // Worn without Hammer+: older Hammer Clients see the Hammer cape, newer ones the picture.
   const cape = got.item.cape;
@@ -773,7 +775,8 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLYLUK', name: 'X', type: 'cosmetic', slot: 'bow', ref: 'sword_fire' } }), 400, /Wybierz dodatek/);
   for (const code of ['SKRZYDLA', 'TANIEC', 'ZLOTA', 'LUKOGNIA']) ok(await redeem('Dinnerbone', code));
   const mine = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Dinnerbone') }));
-  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [], sword: [], pickaxe: [], bow: ['bow_fire'], shirt: [], pants: [], shoes: [], hands: [], neck: [], face: [], back: [], aura: [] });
+  delete mine.unlocked.title; // (the earned ones – test/titles.test.js)
+  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [], sword: [], pickaxe: [], bow: ['bow_fire'], shield: [], axe: [], trident: [], entrance: [], spray: [], shirt: [], pants: [], shoes: [], hands: [], neck: [], face: [], back: [], aura: [] });
   assert.equal(mine.items.find((i) => i.code === 'LUKOGNIA')?.slot ?? mine.items.find((i) => i.ref === 'bow_fire').slot, 'bow');
 
   // Worn: the wings and the gold cape it holds; a hat it does not hold is refused.
