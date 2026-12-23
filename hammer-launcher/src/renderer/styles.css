@@ -2523,6 +2523,8 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .hcos.sty{height:auto;min-height:138px}
 .hcos.sty .hcos-frame{width:100%;height:60px;flex:none}
 .hcos-grid.titles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.hcos-grid.entrances{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
+.hcos.ent b{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;min-height:0}
 .hcos.ttl{min-height:122px}
 .hcos.ttl .hcos-frame{height:46px}
 .hcos.ttl .ttl-pic{padding:0 6px}
