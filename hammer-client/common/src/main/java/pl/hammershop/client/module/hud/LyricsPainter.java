@@ -45,7 +45,7 @@ final class LyricsPainter {
         float a = Math.abs(rel);
         if (style == LIST) return a < 1 ? 1 - 0.28f * a : a < 2 ? 0.72f - 0.26f * (a - 1) : Math.max(0, 0.46f * (3 - a));
         if (rel < 0) return Math.max(0, 1 + rel * 1.35f);
-        return rel < 1 ? 1 - 0.2f * rel : rel < 2 ? 0.8f - 0.3f * (rel - 1) : Math.max(0, 0.5f * (3 - rel));
+        return rel < 1 ? 1 - 0.16f * rel : rel < 2 ? 0.84f - 0.24f * (rel - 1) : Math.max(0, 0.6f * (3 - rel));
     }
 
     /** One row of letters; places in shares of the letters' size. */
@@ -319,7 +319,8 @@ final class LyricsPainter {
         float em = size * s.k, wide = row.width() * em, left = s.x(w / 2) - wide / 2, py = s.y(y);
         float front = front(row, share), lit = Math.max(0, Math.min(row.width(), front)) * em;
         boolean singing = front > -1 && front < row.width() + 1.2f;
-        if (aid == 0) d.shadow(left, py + em * 0.3f, wide, em * 0.62f, em * 0.85f, s.c(0xFF000000, 0.34f * a));
+        // a soft dark cloud: strong enough for a flowering tree or snow, and a faint line needs hardly less of it
+        if (aid == 0) d.shadow(left, py + em * 0.3f, wide, em * 0.62f, em * 1.1f, s.c(0xFF000000, 0.48f * (float) Math.sqrt(a)));
         if (glows && lit > em * 0.4f) {
             d.shadow(left, py + em * 0.42f, lit, em * 0.36f, em * 0.9f, s.c(Draw.mix(s.first, s.second, 0.3f), 0.34f * a));
         }
@@ -349,7 +350,7 @@ final class LyricsPainter {
         d.scale(z);
         // first every letter's dark ground, then the letters: no shadow falls on a neighbour
         if (aid != 3) {
-            int dark = s.c(0xFF000000, (aid == 1 ? 0.85f : 0.66f) * a * a); // (weaker under a faint line – it would show through)
+            int dark = s.c(0xFF000000, (aid == 1 ? 0.85f : 0.72f) * a * (float) Math.sqrt(a)); // (weaker under a faint line – it would show through)
             for (int i = 0; i < n; i++) {
                 float[] g = atlas.glyph(row.text.charAt(i));
                 if (g[2] <= 0) continue;

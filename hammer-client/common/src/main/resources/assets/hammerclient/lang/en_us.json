@@ -963,7 +963,7 @@
   "hammerclient.module.fpsgraph": "FPS graph",
   "hammerclient.module.fpsgraph.desc": "The frame rate of the last seconds as a graph – dips stand out.",
   "hammerclient.module.nowplaying": "Now playing",
-  "hammerclient.module.nowplaying.desc": "The song from Spotify and other players: cover, title and progress bar.",
+  "hammerclient.module.nowplaying.desc": "The song from Spotify, YouTube and more: cover, title and time.",
   "hammerclient.module.lyrics": "Song lyrics",
   "hammerclient.module.lyrics.desc": "The words of the song in its rhythm, line by line – like karaoke.",
   "hammerclient.music.state.module": "Switch the module on – the song comes from Hammer Launcher.",

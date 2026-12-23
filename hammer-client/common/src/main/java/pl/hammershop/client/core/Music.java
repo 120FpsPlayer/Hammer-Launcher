@@ -362,8 +362,9 @@ public final class Music {
 
     /** A made-up song, so the editor and the settings have something to show. */
     public static Song sample() {
-        if (sample != null) return sample;
-        Song s = new Song(Lang.t("music.sample.title"), "Hammer Beats", "Kuźnia", "Spotify", SAMPLE_MS, CoverArt.neonNight());
+        String title = Lang.t("music.sample.title");
+        if (sample != null && sample.title.equals(title)) return sample; // (else the language was changed)
+        Song s = new Song(title, "Hammer Beats", "Kuźnia", "Spotify", SAMPLE_MS, CoverArt.neonNight());
         List<Line> lines = new ArrayList<>();
         long[] at = {34_000, 41_000, 45_200, 49_600, 54_000, 58_200, 62_600, 67_000, 71_400, 78_000};
         for (int i = 0; i < at.length; i++) lines.add(new Line(at[i], i == 0 ? "" : i == at.length - 1 ? "" : Lang.t("music.sample." + i)));

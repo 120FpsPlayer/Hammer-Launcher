@@ -207,10 +207,10 @@ final class MusicStage {
     /** One of the painted pictures; false while it is still being painted. */
     boolean baked(BakedImages.Kind kind, CoverArt art, float x, float y, float w, float h, float round, float a) {
         int pw = Math.round(w * k), ph = Math.round(h * k);
-        String t = BakedImages.of(platform, kind, art, pw, ph, round * k, now);
+        BakedImages.Picture t = BakedImages.of(platform, kind, art, pw, ph, round * k, now);
         if (t == null) return false;
-        int o = kind.over;
-        d.g.image(t, Math.round(x(x)), Math.round(y(y)), pw, ph, 0, 0, pw * o, ph * o, pw * o, ph * o, Draw.alpha(quiet(0xFFFFFFFF), alpha * a));
+        int tw = t.width(), th = t.height();
+        d.g.image(t.texture, Math.round(x(x)), Math.round(y(y)), pw, ph, 0, 0, tw, th, tw, th, Draw.alpha(quiet(0xFFFFFFFF), alpha * a));
         return true;
     }
 
@@ -222,14 +222,14 @@ final class MusicStage {
     /** The same round the point (cx, cy): squeezed to `sx` of its width and turned by `angle` round it. */
     boolean turned(BakedImages.Kind kind, CoverArt art, float cx, float cy, float w, float h, float px, float py, float round, float sx, float angle, int tint, float a) {
         int pw = Math.round(w * k), ph = Math.round(h * k);
-        String t = BakedImages.of(platform, kind, art, pw, ph, round * k, now);
+        BakedImages.Picture t = BakedImages.of(platform, kind, art, pw, ph, round * k, now);
         if (t == null) return false;
-        int o = kind.over;
+        int tw = t.width(), th = t.height();
         d.push();
         d.translate(x(cx), y(cy));
         if (sx != 1) d.g.scale(sx, 1);
         if (angle != 0) d.g.rotate(angle);
-        d.g.image(t, -Math.round(pw * px), -Math.round(ph * py), pw, ph, 0, 0, pw * o, ph * o, pw * o, ph * o, Draw.alpha(quiet(tint), alpha * a));
+        d.g.image(t.texture, -Math.round(pw * px), -Math.round(ph * py), pw, ph, 0, 0, tw, th, tw, th, Draw.alpha(quiet(tint), alpha * a));
         d.pop();
         return true;
     }

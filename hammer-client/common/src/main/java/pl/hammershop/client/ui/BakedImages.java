@@ -42,8 +42,9 @@ public final class BakedImages {
     private static final int SLOTS = 14;
     private static final long IDLE_MS = 1500;
 
-    private static final class Slot {
-        final String texture;
+    /** A finished picture: its texture and how big that is. */
+    public static final class Picture {
+        public final String texture;
         Kind kind;
         CoverArt art;
         int w;
@@ -55,12 +56,20 @@ public final class BakedImages {
         boolean ready;
         boolean failed;
 
-        Slot(int i) {
+        Picture(int i) {
             texture = "baked/music_" + i;
+        }
+
+        public int width() {
+            return w * kind.over;
+        }
+
+        public int height() {
+            return h * kind.over;
         }
     }
 
-    private static final Slot[] ALL = new Slot[SLOTS];
+    private static final Picture[] ALL = new Picture[SLOTS];
     private static long uploaded;
 
     private BakedImages() {
@@ -70,15 +79,18 @@ public final class BakedImages {
         reset();
     }
 
-    /** The texture that holds this picture (w·over × h·over pixels), or null while it is not there yet. */
-    public static String of(Platform p, Kind kind, CoverArt art, int w, int h, float round, long now) {
-        Slot free = null;
-        for (Slot s : ALL) {
-            if (s.kind == kind && s.art == art && s.w == w && s.h == h && s.round == round) return ready(p, s, now);
+    /**
+     * This picture, painted for w × h pixels. While it is not there yet (the HUD part is being made bigger, say) the
+     * same one in another size, and null when there is none at all.
+     */
+    public static Picture of(Platform p, Kind kind, CoverArt art, int w, int h, float round, long now) {
+        Picture free = null;
+        for (Picture s : ALL) {
+            if (s.kind == kind && s.art == art && s.w == w && s.h == h && s.round == round) return ready(p, s, now) ? s : another(kind, art, now);
             if (now - s.used > IDLE_MS && (free == null || s.used < free.used)) free = s;
         }
-        if (free == null || w < 1 || h < 1 || w * kind.over > 2048 || h * kind.over > 2048) return null;
-        Slot s = free;
+        if (free == null || w < 1 || h < 1 || w * kind.over > 2048 || h * kind.over > 2048) return another(kind, art, now);
+        Picture s = free;
         s.kind = kind;
         s.art = art;
         s.w = w;
@@ -92,25 +104,33 @@ public final class BakedImages {
             int[] pixels = kind.paint(art, w, h, round);
             if (s.job == job) s.pixels = pixels; // (else the texture was given to another picture meanwhile)
         });
-        return ready(p, s, now);
+        return ready(p, s, now) ? s : another(kind, art, now);
     }
 
-    private static String ready(Platform p, Slot s, long now) {
+    /** The newest finished picture of this kind and cover, whatever its size. */
+    private static Picture another(Kind kind, CoverArt art, long now) {
+        Picture best = null;
+        for (Picture s : ALL) if (s.ready && s.kind == kind && s.art == art && (best == null || s.used > best.used)) best = s;
+        if (best != null) best.used = now;
+        return best;
+    }
+
+    private static boolean ready(Platform p, Picture s, long now) {
         s.used = now;
-        if (s.ready) return s.texture;
+        if (s.ready) return true;
         int[] pixels = s.pixels;
         // one a frame: a new song never costs a visible hitch
-        if (pixels == null || s.failed || (uploaded == now && !Music.direct)) return null;
+        if (pixels == null || s.failed || (uploaded == now && !Music.direct)) return false;
         uploaded = now;
         s.pixels = null;
         s.ready = p.setImage(s.texture, pixels, s.w * s.kind.over, s.h * s.kind.over);
         s.failed = !s.ready;
-        return s.ready ? s.texture : null;
+        return s.ready;
     }
 
     /** Tests: every picture is painted anew. */
     public static void reset() {
-        for (int i = 0; i < SLOTS; i++) ALL[i] = new Slot(i);
+        for (int i = 0; i < SLOTS; i++) ALL[i] = new Picture(i);
         uploaded = 0;
     }
 }

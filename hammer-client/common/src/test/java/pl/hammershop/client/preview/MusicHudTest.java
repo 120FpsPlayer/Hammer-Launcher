@@ -197,6 +197,22 @@ class MusicHudTest {
         assertEquals(0, Hammer.problemCount());
     }
 
+    /** Dragging a corner in the editor: every step is another size, and never an empty plate. */
+    @Test
+    void staysWholeWhileItGrows() {
+        Music.put(Music.sample(), 47_000, true);
+        run(Modules.nowPlaying, 900, 400, 600);
+        CoverArt art = Music.sample().cover;
+        for (int px = 200; px < 330; px += 3) {
+            now += 16;
+            BakedImages.Picture p = BakedImages.of(platform, BakedImages.Kind.GROUND, art, px, px / 3, 8, now);
+            assertTrue(p != null, "something is there at " + px);
+        }
+        now += 5000;
+        BakedImages.Picture p = BakedImages.of(platform, BakedImages.Kind.GROUND, art, 326, 108, 8, now);
+        assertEquals(326, p.width(), "in the end the right one is painted");
+    }
+
     /** The weakest computers get the plain look: fewer pictures, nothing that moves for nothing. */
     @Test
     void lighterWithTheLightPresets() {

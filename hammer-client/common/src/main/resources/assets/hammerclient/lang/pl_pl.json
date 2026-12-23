@@ -963,7 +963,7 @@
   "hammerclient.module.fpsgraph": "Wykres FPS",
   "hammerclient.module.fpsgraph.desc": "Płynność z ostatnich sekund jako wykres – spadki widać od razu.",
   "hammerclient.module.nowplaying": "Co teraz gra",
-  "hammerclient.module.nowplaying.desc": "Piosenka ze Spotify i innych odtwarzaczy: okładka, tytuł i pasek postępu.",
+  "hammerclient.module.nowplaying.desc": "Piosenka ze Spotify, YouTube i nie tylko: okładka, tytuł i czas.",
   "hammerclient.module.lyrics": "Tekst piosenki",
   "hammerclient.module.lyrics.desc": "Słowa piosenki w jej rytmie, linijka po linijce – jak karaoke.",
   "hammerclient.music.state.module": "Włącz moduł – piosenkę podaje gra uruchomiona z Hammer Launchera.",
