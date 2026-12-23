@@ -25,7 +25,7 @@ final class OwnScreens {
     private static final Map<UiScreen, Screen> BACK = new WeakHashMap<>();
     /** The game's own screens opened on purpose: never swapped, also when the game comes back to them. */
     private static final Set<Screen> CLASSIC = Collections.newSetFromMap(new WeakHashMap<>());
-    /** An options screen of the game that only opened one of its sub-screens for us → the Hammer screen to come back to. */
+    /** A screen of the game that is never shown and only opens other screens for us → the Hammer screen to come back to. */
     private static final Map<Screen, UiScreen> RETURN = new WeakHashMap<>();
     /** Things our screens ask for while a frame is drawn; the game does them on its next tick. */
     private static final ArrayDeque<Runnable> LATER = new ArrayDeque<>();
@@ -37,6 +37,15 @@ final class OwnScreens {
     static Screen swap(Screen screen) {
         if (screen == null) return null;
         Class<?> type = screen.getClass();
+        if (type == net.minecraft.client.gui.screens.worldselection.SelectWorldScreen.class) {
+            // the hidden world screen behind ours: the game came back to it (a question answered, a world edited)
+            UiScreen back = RETURN.get(screen);
+            if (back != null) return new BridgeScreen(back);
+            if (CLASSIC.contains(screen) || !Hammer.worldsScreen()) return null;
+            pl.hammershop.client.screens.WorldsScreen ui = new pl.hammershop.client.screens.WorldsScreen();
+            remember(ui, ((pl.hammershop.client.fabric.mixin.SelectWorldAccessor) screen).getHammerLastScreen());
+            return new BridgeScreen(ui);
+        }
         if (type == JoinMultiplayerScreen.class) {
             if (CLASSIC.contains(screen) || !Hammer.serversScreen()) return null;
             ServersScreen ui = new ServersScreen();
@@ -87,6 +96,7 @@ final class OwnScreens {
     /** The game's own screen in place of one of ours that failed to draw (Hammer no longer swaps it). */
     static Screen fallback(UiScreen ui) {
         if (ui instanceof ServersScreen) return classic(new JoinMultiplayerScreen(parentFor(ui)));
+        if (ui instanceof pl.hammershop.client.screens.WorldsScreen) return classic(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parentFor(ui)));
         //#if MC >= 1.19
         if (ui instanceof pl.hammershop.client.screens.OptionsScreen) return classic(GameOpts.gameScreen(parentFor(ui)));
         //#endif

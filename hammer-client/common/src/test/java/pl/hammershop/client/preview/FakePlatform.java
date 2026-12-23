@@ -49,6 +49,9 @@ public final class FakePlatform implements Platform, Game {
     /** The game's server list as the Hammer server screen sees it (null = a game version without it). */
     public FakeServers servers = new FakeServers();
     public Servers servers() { return servers; }
+    /** The game's world list as the Hammer worlds screen sees it (null = a game version without it). */
+    public FakeWorlds worlds = new FakeWorlds();
+    public Worlds worlds() { return worlds; }
     /** The game's options as the Hammer options screen sees them (null = a game version without it). */
     public FakeOptions gameOptions = new FakeOptions(false).sample();
     public OptionBook options() { return gameOptions; }

@@ -55,6 +55,14 @@ public final class Config {
     /** Saved as "settingsScreen": the word "options" in the file is the launcher's order for the game options. */
     public boolean settingsScreen = true;
     public boolean serversCompact = false;
+    /** „Jeden gracz” in the Hammer look (the game's world list behind it). */
+    public boolean worldsScreen = true;
+    /** The worlds as a plain list instead of the carousel. */
+    public boolean worldsList = false;
+    /** How the worlds are ordered on our screen: "recent" (as the game orders them) or "name". */
+    public String worldsSort = "recent";
+    /** Realms in the Hammer look (the game's Realms list behind it). */
+    public boolean realmsScreen = true;
     public boolean animations = true;
     public boolean hudVisible = true;
     public boolean welcomed = false;

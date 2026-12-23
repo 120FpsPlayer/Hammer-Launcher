@@ -52,7 +52,11 @@ public class MainMenuScreen extends UiScreen {
         if (christmas) Christmas.greeting(d, left + 2, top + 68, in);
 
         float y = top + 78 + greeting;
-        if (item(ui, "single", "user", Hammer.t("title.singleplayer"), Hammer.t("title.singleplayer.sub"), left, y, menuW, itemH, true, 0.05f)) p.showVanilla(Platform.Vanilla.SINGLEPLAYER, this);
+        if (item(ui, "single", "user", Hammer.t("title.singleplayer"), Hammer.t("title.singleplayer.sub"), left, y, menuW, itemH, true, 0.05f)) {
+            // our own world screen; the game's own list where it is switched off or this game version cannot do it
+            if (Hammer.worldsScreen()) Hammer.open(new WorldsScreen(this));
+            else p.showVanilla(Platform.Vanilla.SINGLEPLAYER, this);
+        }
         y += itemH + gap;
         if (item(ui, "multi", "users", Hammer.t("title.multiplayer"), Hammer.t("title.multiplayer.sub"), left, y, menuW, itemH, false, 0.10f)) {
             // „Ekran serwerów Hammer” – the game's own list in our look; switched off (or not there) → the game's screen

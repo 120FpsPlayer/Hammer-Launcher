@@ -1879,6 +1879,8 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC < 1.19
         if (feature == Feature.OPTIONS_SCREEN) return false;
         //#endif
+        // Realms in the Hammer look reads the game's own Realms list – only on the newest game
+        if (feature == Feature.REALMS_SCREEN) return false;
         // the block outline's thickness is a setting of the game's own drawing only from 1.21.11 on (OutlineMixin)
         // motion blur needs post effects whose targets live from frame to frame (1.21.6 on)
         //#if MC < 1.21.8
@@ -1931,6 +1933,16 @@ public final class FabricPlatform implements Platform, Game {
         return serverBook;
     }
 
+    private static Worlds worldBook;
+    private static boolean worldBookFailed;
+
+    @Override
+    public Worlds worlds() {
+        if (worldBookFailed) return null;
+        if (worldBook == null) worldBook = OwnScreens.guarded(Worlds.class, WorldBook.INSTANCE, () -> worldBookFailed = true);
+        return worldBook;
+    }
+
     //#if MC >= 1.19
     private static OptionBook optionBook;
     private static boolean optionBookFailed;
@@ -1959,8 +1971,8 @@ public final class FabricPlatform implements Platform, Game {
         // asked for from a screen of ours that stands in for one of the game's: „Back” leads where that one led
         Screen parent = back == null ? OwnScreens.backOf(screen()) : new BridgeScreen(back);
         switch (which) {
-            case SINGLEPLAYER -> setScreen(new SelectWorldScreen(parent));
-            // the game's own lists, asked for on purpose: these two are never swapped for ours
+            // the game's own lists, asked for on purpose: these are never swapped for ours
+            case SINGLEPLAYER -> setScreen(OwnScreens.classic(new SelectWorldScreen(parent)));
             case MULTIPLAYER -> setScreen(OwnScreens.classic(new JoinMultiplayerScreen(parent)));
             case CONTROLS -> setScreen(new KeyBindsScreen(parent, mc.options));
             case REALMS -> openRealms(parent);

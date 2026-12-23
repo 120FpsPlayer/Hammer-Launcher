@@ -417,6 +417,7 @@ public final class Hammer {
             // the game's own screen stands in from now on, so the player is never left without a server list or options
             if (screen instanceof pl.hammershop.client.screens.ServersScreen) serversBroken = true;
             if (screen instanceof pl.hammershop.client.screens.OptionsScreen) optionsBroken = true;
+            if (screen instanceof pl.hammershop.client.screens.WorldsScreen) worldsBroken = true;
             return false;
         }
     }
@@ -458,12 +459,17 @@ public final class Hammer {
         return config != null && config.serversScreen && !serversBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.SERVERS_SCREEN) && platform.servers() != null;
     }
 
-    /** „Ustawienia gry” is our own screen: the player has not switched it off and this game version can do it. */
+    /** „Jeden gracz” is our own screen: the player has not switched it off and this game version can do it. */
+    public static boolean worldsScreen() {
+        return config != null && config.worldsScreen && !worldsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.WORLDS_SCREEN) && platform.worlds() != null;
+    }
+
     /** „Realms” on one of our screens: the game's own Realms screen; Back there comes back to `from`. */
     public static void openRealms(UiScreen from) {
         platform.showVanilla(pl.hammershop.client.api.Platform.Vanilla.REALMS, from);
     }
 
+    /** „Ustawienia gry” is our own screen: the player has not switched it off and this game version can do it. */
     public static boolean optionsScreen() {
         return config != null && config.settingsScreen && !optionsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.OPTIONS_SCREEN) && platform.options() != null;
     }
@@ -471,6 +477,7 @@ public final class Hammer {
     /** One of the two screens failed while drawing: the game's own screen takes over until the game is closed. */
     private static boolean serversBroken;
     private static boolean optionsBroken;
+    private static boolean worldsBroken;
 
     private static final PauseOverlay PAUSE = new PauseOverlay();
 
