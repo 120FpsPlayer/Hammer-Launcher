@@ -92,7 +92,7 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   // „12 koszulek i bluz, 10 par spodni…”: the numbers of the wardrobe strip are the catalogue's own
   const strip = Object.fromEntries([...funkcje.match(/<ul class="kinds[^>]*>([\s\S]*?)<\/ul>/)[1].matchAll(/<li><b>(\d+)<\/b><span>([^<]+)<\/span><\/li>/g)].map((m) => [m[2], Number(m[1])]));
   assert.deepEqual(strip, {
-    'koszulek i bluz': count('shirt'), 'par spodni': count('pants'), 'par butów': count('shoes'), 'rzeczy na twarz': count('face'), 'rzeczy na plecy': count('back'), aur: count('aura'),
+    'koszulek i bluz': count('shirt'), 'par spodni': count('pants'), 'par butów': count('shoes'), 'rzeczy na dłonie': count('hands'), 'rzeczy na szyję': count('neck'), 'rzeczy na twarz': count('face'), 'rzeczy na plecy': count('back'), aur: count('aura'),
     czapek: count('hat'), zwierzaków: count('pet'), skrzydeł: count('wings'), aureol: count('halo'), smug: count('trail'),
   });
   // every thing named under an outfit picture is a real thing of the catalogue (the launcher's names are the same – shop.test.js)

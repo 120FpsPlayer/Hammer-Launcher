@@ -686,6 +686,27 @@ AI panel („Jarvis”) begins with nothing else.
     – the figure wears the clothes, „Na sobie” as three lines; Sklep shelves Ubrania, Akcesoria, Aury. Hammer AI's
     `przedmiot_na_kod` takes trails and the wardrobe too. Seen live on 26.4.1 by the helper (clothes with armour,
     sneaking and emotes, pets moving).
+  - **Garderoba 2** (the owner, 23 December: „no i ogólnie to dodaj dużo więcej kosmetyków”): 120 more things. Now:
+    tops 24, trousers 18, shoes 14, for the face 14, for the back 14, auras 12, hats 32, pets 25, wings 15, halos 12,
+    trails 16, and two new look slots **`hands`** („Na dłonie”, 8 – rękawiczki, bransolety, rękawice) and **`neck`**
+    („Na szyję”, 8 – szalik, łańcuch, krawat, muszka, medal…): `codes.WARDROBE_SLOTS` has eight slots, launcher
+    settings `cosmeticHands` / `cosmeticNeck`, mod `Cosmetics.HANDS` / `NECK`, in `hammerclient-launcher.json` under
+    `cosmetics`, `unlocked` and `plusSet` like the other slots. An older launcher or Hammer Client drops unknown slots
+    and ids (checked with the launcher's 74e0473 code and a unit test in the mod – not with a real 3.0.2 jar in a
+    game). The new things live in `hammer-client/tools/gen_wardrobe2.py` (hooked into `gen_wardrobe.py` as `MORE`;
+    boxes of a part with a pivot are given relative to the pivot; a part that would stick out past armour needs
+    `hide='chest'`). The Hammer+ set is **72 keys** – the first 4 of `hands` and of `neck` joined, nothing else of
+    this round. Standard prices of the two new kinds are the helper's choice, not confirmed by the owner: na dłonie
+    250, na szyję 250. Skórka → Dodatki: Ubrania has four places (koszulka, spodnie, buty, na dłonie), Dodatki six
+    (czapka, na twarz, na szyję, na plecy, skrzydła, zwierzak); the Sklep shelves Ubrania and Akcesoria hold them.
+    `i18n/en.json` is keyed by the Polish text, so two cosmetics may not share a Polish name (the aura „Motyle”
+    became „Rój motyli”) and a halo needs its composed entry („X aureola”). Hammer AI: `giveaway_discord` →
+    `nagrody` lists things one line per kind („id Nazwa”) and falls back to names only above 7000 characters,
+    `dzial_panelu` „sklep” uses the compact `byPrice` list – never slice a JSON answer (about 350 characters of room
+    are left). A `star_pane` density fix in the generator also redrew the textures of the jetpack, the sunglasses and
+    the magic circle. Seen live on 26.4.1 only (wide and slim arms, with armour, sneaking, an emote, the pets, wings
+    and trails); gloves in first person were not looked at. **Not done**: new capes (in `gen_capes.py` a still cape
+    is only a gradient + a logo tint – real new ones need new pattern drawing) and new emotes.
   - **Optymalizacja 2** (`src/main/optimizer.js`, `extras.js`, `modcheck.js`, `preflight.js`, `views/optimize.js`): new
     performance mods (Cull Leaves, Sodium Leaf Culling, Fast Noise, Smooth Boot 1.16–1.19, Very Many Players,
     Structure Layout Optimizer) and the optional set **„Ulepszenia gry”** (Wygląd / Dźwięk / Wygoda – LambDynamicLights,
@@ -801,13 +822,14 @@ AI panel („Jarvis”) begins with nothing else.
     the last world is deleted the game opens its own „create world” screen and cancel leads to the main menu. Not
     built: a Hammer loading screen with tips (the owner's reference has one – offer it). Test hints: a screen's
     `state.probe` is not cleared between frames; the menu entries sit at y ≈ 272 / 338 / 404 (Jeden gracz / Wiele
-    graczy / Realms) in a 1366×768 window.
+    graczy / Realms) in a 1366×768 window. `./gradlew --stop` stops the Gradle daemon of every worktree – run it only
+    inside the heavy lock (`flock /tmp/hammer-heavy.lock`).
   - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects and filters, the wardrobe, the HUD editor, „Wydajność”
     and the new game screens.
   - **The bot can be deployed before 2.0.6 is published**: what came with 2.0.6 (the whole wardrobe and the new pets,
-    hats, wings, halos, trails – `shop.js` `NEW_IN_206`, 77 things) waits while the PUBLISHED launcher
+    hats, wings, halos, trails of both rounds – `shop.js` `NEW_IN_206`, 181 things) waits while the PUBLISHED launcher
     (`store.currentRelease`) is older: not in an older launcher's catalogue (`catalogue(…, { launcher })` – the
     version from the User-Agent; a 2.0.6 build sees them at once), not in „Okazja dnia”, not in the Discord news
     (`shelfPrice`, `offersboard.snapshot`); once 2.0.6 is the published one everybody gets them and #oferty-dnia

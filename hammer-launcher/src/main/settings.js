@@ -17,7 +17,7 @@ const HALOS = idsOf('halo');
 const ITEM_SKINS = {
   cosmeticSword: idsOf('sword'), cosmeticPickaxe: idsOf('pickaxe'), cosmeticBow: idsOf('bow'),
   // the wardrobe (cosmetics.js WARDROBE_SLOTS): kept and checked the same way – an id of its slot, or ''
-  cosmeticShirt: idsOf('shirt'), cosmeticPants: idsOf('pants'), cosmeticShoes: idsOf('shoes'), cosmeticFace: idsOf('face'), cosmeticBack: idsOf('back'), cosmeticAura: idsOf('aura'),
+  cosmeticShirt: idsOf('shirt'), cosmeticPants: idsOf('pants'), cosmeticShoes: idsOf('shoes'), cosmeticHands: idsOf('hands'), cosmeticNeck: idsOf('neck'), cosmeticFace: idsOf('face'), cosmeticBack: idsOf('back'), cosmeticAura: idsOf('aura'),
 };
 
 const DEFAULT_SETTINGS = Object.freeze({
@@ -83,6 +83,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticShirt: '', // a shirt, hoodie or jacket over the skin (body + arms)
   cosmeticPants: '', // trousers (legs)
   cosmeticShoes: '', // shoes
+  cosmeticHands: '', // gloves, bracelets, a watch
+  cosmeticNeck: '', // a scarf, a chain, a tie
   cosmeticFace: '', // glasses, a mask…
   cosmeticBack: '', // a backpack, a sword on the back…
   cosmeticAura: '', // an effect round the player
@@ -137,6 +139,8 @@ const PLUS_ONLY = {
   cosmeticShirt: [(v) => !v, 'Ubrania i dodatki'],
   cosmeticPants: [(v) => !v, 'Ubrania i dodatki'],
   cosmeticShoes: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticHands: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticNeck: [(v) => !v, 'Ubrania i dodatki'],
   cosmeticFace: [(v) => !v, 'Ubrania i dodatki'],
   cosmeticBack: [(v) => !v, 'Ubrania i dodatki'],
   cosmeticAura: [(v) => !v, 'Ubrania i dodatki'],

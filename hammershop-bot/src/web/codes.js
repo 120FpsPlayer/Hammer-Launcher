@@ -87,19 +87,44 @@ const KEY = /^([0-9a-f]{10})([0-9a-f]{6})$/;
 /** What a code may unlock – the same lists as the launcher API (src/web/launcher.js) and the mod. */
 const UNLOCKS = Object.freeze({
   cape: ['gold', 'royal', 'frost', 'crimson', 'flame', 'sparks', 'waves', 'aurora', 'galaxy'],
-  wings: ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy'],
-  halo: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid', 'haloneon', 'halonature', 'halostar'],
-  hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown', 'strawhat', 'astronaut', 'bunnyears', 'pirate', 'chef', 'cowboy', 'beanie', 'propeller', 'mushroom'],
-  pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer', 'cat', 'dog', 'panda', 'penguin', 'owl', 'axolotl', 'slime', 'robot', 'turtle', 'bat'],
-  trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow', 'notes', 'electric', 'magic', 'cherry', 'stardust'],
+  wings: ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy',
+    'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings',
+  ],
+  halo: ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid', 'haloneon', 'halonature', 'halostar',
+    'halocandy', 'haloroyal', 'halocyber', 'haloheart',
+  ],
+  hat: ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown', 'strawhat', 'astronaut', 'bunnyears', 'pirate', 'chef', 'cowboy', 'beanie', 'propeller', 'mushroom',
+    'knighthelm', 'kabuto', 'beret', 'unicornhorn', 'dinohood', 'froghat', 'cakehat', 'antlers', 'ushanka', 'hardhat', 'tvhead', 'sombrero',
+  ],
+  pet: ['fox', 'babydragon', 'ghost', 'bee', 'minihammer', 'cat', 'dog', 'panda', 'penguin', 'owl', 'axolotl', 'slime', 'robot', 'turtle', 'bat',
+    'bunny', 'duck', 'hedgehog', 'parrot', 'unicorn', 'ufo', 'snowman', 'frog', 'capybara', 'jellyfish',
+  ],
+  trail: ['sparkle', 'flame', 'hearts', 'snow', 'rainbow', 'notes', 'electric', 'magic', 'cherry', 'stardust',
+    'souls', 'leaves', 'fireflies', 'shadow', 'ocean', 'toxic',
+  ],
   // the wardrobe („Ubrania”, „Dodatki”, „Efekty” – hammer-client/tools/gen_wardrobe.py): clothes over the skin, things on
   // the face and the back, an aura round the player. Older Hammer Clients ignore these slots.
-  shirt: ['hoodie', 'suit', 'leather', 'tracksuit', 'kimono', 'spacesuit', 'xmassweater', 'tshirt', 'jersey', 'neonvest', 'flannel', 'puffer'],
-  pants: ['jeans', 'joggers', 'camo', 'shorts', 'suitpants', 'trackpants', 'rippedjeans', 'spacepants', 'hakama', 'neonpants'],
-  shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks', 'bunnyslippers', 'wingedshoes'],
-  face: ['glasses', 'sunglasses', 'ninjamask', 'bandana', 'eyepatch', 'cybervisor'],
-  back: ['backpack', 'katana', 'jetpack', 'backguitar', 'quiver', 'backshield'],
-  aura: ['magiccircle', 'stars', 'planets', 'bubble', 'lanterns', 'firering'],
+  shirt: ['hoodie', 'suit', 'leather', 'tracksuit', 'kimono', 'spacesuit', 'xmassweater', 'tshirt', 'jersey', 'neonvest', 'flannel', 'puffer',
+    'knightarmor', 'samuraiarmor', 'piratecoat', 'varsity', 'basketball', 'cybersuit', 'labcoat', 'hawaiian', 'wizardrobe', 'racing', 'skeletonhoodie', 'candysweater',
+  ],
+  pants: ['jeans', 'joggers', 'camo', 'shorts', 'suitpants', 'trackpants', 'rippedjeans', 'spacepants', 'hakama', 'neonpants',
+    'knightlegs', 'samurailegs', 'piratepants', 'basketshorts', 'cyberpants', 'racingpants', 'plaidpants', 'wizardpants',
+  ],
+  shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks', 'bunnyslippers', 'wingedshoes',
+    'knightboots', 'samuraisandals', 'pirateboots', 'basketshoes', 'cyberboots', 'cowboyboots', 'flipflops', 'rocketboots',
+  ],
+  // on the hands and round the neck (hammer-client/tools/gen_wardrobe2.py) – slots of their own, worn over a shirt
+  hands: ['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets', 'knightgauntlets', 'studbands', 'fingerless', 'watch'],
+  neck: ['scarf', 'goldchain', 'tie', 'bowtie', 'kerchief', 'medal', 'neckphones', 'lei'],
+  face: ['glasses', 'sunglasses', 'ninjamask', 'bandana', 'eyepatch', 'cybervisor',
+    'respirator', 'monocle', 'skigoggles', 'glasses3d', 'heartglasses', 'onimask', 'beard', 'vrheadset',
+  ],
+  back: ['backpack', 'katana', 'jetpack', 'backguitar', 'quiver', 'backshield',
+    'turtleshell', 'balloons', 'skateboard', 'teddy', 'banner', 'anchor', 'boombox', 'battleaxe',
+  ],
+  aura: ['magiccircle', 'stars', 'planets', 'bubble', 'lanterns', 'firering',
+    'energyrings', 'stormcloud', 'heartaura', 'blizzard', 'butterflies', 'musicaura',
+  ],
   // item skins („Skórki przedmiotów” – Hammer Client 3.0.1, hammer-client/tools/itemskins.json): the look of a sword, pickaxe or bow
   sword: ['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon', 'sword_emerald', 'sword_cosmic'],
   pickaxe: ['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon', 'pickaxe_emerald', 'pickaxe_cosmic'],
@@ -108,41 +133,63 @@ const UNLOCKS = Object.freeze({
 /** The slots of the item skins (a part of UNLOCKS): worn like cosmetics, drawn on the item in the hand. */
 const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow']);
 /** The slots of the wardrobe (a part of UNLOCKS): worn by id like wings or a hat – one thing per slot. */
-const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'face', 'back', 'aura']);
+const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
 /** The Hammer+ emotes played by two (Emotki w duecie) – only who invites must own one; the free „Piątka” is not here. */
 const DUO_EMOTES = Object.freeze(['hug', 'duodance']);
 const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', ...DUO_EMOTES]);
 const SLOT_NAMES = {
   cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga',
-  shirt: 'Koszulka / bluza', pants: 'Spodnie', shoes: 'Buty', face: 'Na twarz', back: 'Na plecy', aura: 'Aura',
+  shirt: 'Koszulka / bluza', pants: 'Spodnie', shoes: 'Buty', hands: 'Na dłonie', neck: 'Na szyję', face: 'Na twarz', back: 'Na plecy', aura: 'Aura',
   sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku',
 };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
 const NAMES = Object.freeze({
   cape: { gold: 'Złota', royal: 'Królewska', frost: 'Mróz', crimson: 'Karmazyn', flame: 'Płomień', sparks: 'Iskry', waves: 'Fale', aurora: 'Zorza', galaxy: 'Galaktyka' },
-  wings: { angel: 'Anielskie', dragon: 'Smocze', butterfly: 'Motyle', phoenix: 'Ogniste', icewings: 'Lodowe', batwings: 'Nietoperza', fairy: 'Wróżki', mech: 'Mechaniczne', galaxy: 'Galaktyczne' },
-  halo: { halo: 'Złota', halofrost: 'Lodowa', halofire: 'Ognista', halorainbow: 'Tęczowa', halovoid: 'Mroczna', haloneon: 'Neonowa', halonature: 'Leśna', halostar: 'Gwiezdna' },
+  wings: { angel: 'Anielskie', dragon: 'Smocze', butterfly: 'Motyle', phoenix: 'Ogniste', icewings: 'Lodowe', batwings: 'Nietoperza', fairy: 'Wróżki', mech: 'Mechaniczne', galaxy: 'Galaktyczne',
+    dragonfly: 'Ważki', leafwings: 'Liściaste', crystalwings: 'Kryształowe', bonewings: 'Kościane', pixelwings: 'Pikselowe', cloudwings: 'Chmurkowe',
+  },
+  halo: { halo: 'Złota', halofrost: 'Lodowa', halofire: 'Ognista', halorainbow: 'Tęczowa', halovoid: 'Mroczna', haloneon: 'Neonowa', halonature: 'Leśna', halostar: 'Gwiezdna',
+    halocandy: 'Cukierkowa', haloroyal: 'Królewska', halocyber: 'Cyfrowa', haloheart: 'Serduszkowa',
+  },
   hat: {
     crown: 'Korona', tophat: 'Cylinder', santa: 'Czapka Mikołaja', wizard: 'Kapelusz czarodzieja', viking: 'Hełm wikinga', headphones: 'Słuchawki', catears: 'Kocie uszy', devilhorns: 'Diabelskie rogi', partyhat: 'Imprezowa czapka', cap: 'Czapka z daszkiem', flowercrown: 'Wianek',
     strawhat: 'Kapelusz słomkowy', astronaut: 'Hełm astronauty', bunnyears: 'Uszy królika', pirate: 'Kapelusz pirata', chef: 'Czapka kucharza', cowboy: 'Kapelusz kowboja', beanie: 'Czapka z pomponem', propeller: 'Czapka ze śmigłem', mushroom: 'Kapelusz muchomora',
+    knighthelm: 'Hełm rycerza', kabuto: 'Hełm samuraja', beret: 'Beret', unicornhorn: 'Róg jednorożca', dinohood: 'Kaptur dinozaura', froghat: 'Czapka żabka', cakehat: 'Tort na głowie', antlers: 'Rogi renifera', ushanka: 'Uszatka', hardhat: 'Kask budowlańca', tvhead: 'Telewizor na głowie', sombrero: 'Sombrero',
   },
   pet: {
     fox: 'Lisek', babydragon: 'Smoczek', ghost: 'Duszek', bee: 'Pszczółka', minihammer: 'Młotek',
     cat: 'Kotek', dog: 'Piesek', panda: 'Panda', penguin: 'Pingwin', owl: 'Sowa', axolotl: 'Aksolotl', slime: 'Glutek', robot: 'Robocik', turtle: 'Żółwik', bat: 'Nietoperz',
+    bunny: 'Króliczek', duck: 'Kaczuszka', hedgehog: 'Jeżyk', parrot: 'Papuga', unicorn: 'Jednorożec', ufo: 'Mały UFO', snowman: 'Bałwanek', frog: 'Żabka', capybara: 'Kapibara', jellyfish: 'Meduza',
   },
-  trail: { sparkle: 'Iskierki', flame: 'Ogień', hearts: 'Serduszka', snow: 'Śnieżynki', rainbow: 'Tęcza', notes: 'Nutki', electric: 'Błyskawice', magic: 'Magia', cherry: 'Płatki wiśni', stardust: 'Gwiezdny pył' },
+  trail: { sparkle: 'Iskierki', flame: 'Ogień', hearts: 'Serduszka', snow: 'Śnieżynki', rainbow: 'Tęcza', notes: 'Nutki', electric: 'Błyskawice', magic: 'Magia', cherry: 'Płatki wiśni', stardust: 'Gwiezdny pył',
+    souls: 'Dusze', leaves: 'Jesienne liście', fireflies: 'Świetliki', shadow: 'Cień', ocean: 'Morska bryza', toxic: 'Toksyczna',
+  },
   shirt: {
     hoodie: 'Bluza Hammer', suit: 'Garnitur', leather: 'Skórzana kurtka', tracksuit: 'Bluza dresowa', kimono: 'Kimono', spacesuit: 'Skafander',
     xmassweater: 'Sweter świąteczny', tshirt: 'T-shirt z sercem', jersey: 'Koszulka piłkarska', neonvest: 'Neonowa bluza', flannel: 'Koszula w kratę', puffer: 'Puchówka',
+    knightarmor: 'Zbroja rycerza', samuraiarmor: 'Zbroja samuraja', piratecoat: 'Płaszcz pirata', varsity: 'Kurtka baseballowa', basketball: 'Koszulka koszykarska', cybersuit: 'Cyber pancerz', labcoat: 'Fartuch naukowca', hawaiian: 'Koszula hawajska', wizardrobe: 'Szata czarodzieja', racing: 'Kombinezon rajdowca', skeletonhoodie: 'Bluza szkielet', candysweater: 'Sweter z pączkiem',
   },
   pants: {
     jeans: 'Jeansy', joggers: 'Dresy', camo: 'Bojówki moro', shorts: 'Szorty', suitpants: 'Spodnie od garnituru', trackpants: 'Spodnie dresowe',
     rippedjeans: 'Dziurawe jeansy', spacepants: 'Spodnie skafandra', hakama: 'Hakama', neonpants: 'Neonowe spodnie',
+    knightlegs: 'Nogawice rycerza', samurailegs: 'Spodnie samuraja', piratepants: 'Spodnie pirata', basketshorts: 'Spodenki koszykarskie', cyberpants: 'Cyber spodnie', racingpants: 'Spodnie rajdowca', plaidpants: 'Spodnie w kratę', wizardpants: 'Dół szaty czarodzieja',
   },
-  shoes: { sneakers: 'Trampki', boots: 'Glany', goldshoes: 'Złote buty', neonkicks: 'Neonowe buty', bunnyslippers: 'Kapcie króliczki', wingedshoes: 'Skrzydlate sandały' },
-  face: { glasses: 'Okulary', sunglasses: 'Okulary przeciwsłoneczne', ninjamask: 'Maska ninja', bandana: 'Bandana', eyepatch: 'Opaska pirata', cybervisor: 'Cyber wizjer' },
-  back: { backpack: 'Plecak', katana: 'Miecz na plecach', jetpack: 'Plecak odrzutowy', backguitar: 'Gitara na plecach', quiver: 'Kołczan', backshield: 'Tarcza na plecach' },
-  aura: { magiccircle: 'Magiczny krąg', stars: 'Gwiezdny wir', planets: 'Układ planetarny', bubble: 'Tarcza energii', lanterns: 'Lampiony', firering: 'Krąg ognia' },
+  shoes: { sneakers: 'Trampki', boots: 'Glany', goldshoes: 'Złote buty', neonkicks: 'Neonowe buty', bunnyslippers: 'Kapcie króliczki', wingedshoes: 'Skrzydlate sandały',
+    knightboots: 'Buty rycerza', samuraisandals: 'Sandały samuraja', pirateboots: 'Buty pirata', basketshoes: 'Buty koszykarskie', cyberboots: 'Cyber buty', cowboyboots: 'Kowbojki z ostrogami', flipflops: 'Klapki', rocketboots: 'Buty rakietowe',
+  },
+  hands: { mittens: 'Zimowe rękawiczki', boxinggloves: 'Rękawice bokserskie', goldbracelets: 'Złote bransolety', cybergauntlets: 'Cyber rękawice',
+    knightgauntlets: 'Rękawice rycerza', studbands: 'Opaski z ćwiekami', fingerless: 'Rękawiczki bez palców', watch: 'Zegarek i bransoletka',
+  },
+  neck: { scarf: 'Szalik', goldchain: 'Złoty łańcuch', tie: 'Krawat', bowtie: 'Muszka', kerchief: 'Chusta kowboja', medal: 'Medal', neckphones: 'Słuchawki na szyi', lei: 'Wieniec hawajski' },
+  face: { glasses: 'Okulary', sunglasses: 'Okulary przeciwsłoneczne', ninjamask: 'Maska ninja', bandana: 'Bandana', eyepatch: 'Opaska pirata', cybervisor: 'Cyber wizjer',
+    respirator: 'Cyber maska', monocle: 'Monokl', skigoggles: 'Gogle narciarskie', glasses3d: 'Okulary 3D', heartglasses: 'Okulary serduszka', onimask: 'Maska oni', beard: 'Broda pirata', vrheadset: 'Gogle VR',
+  },
+  back: { backpack: 'Plecak', katana: 'Miecz na plecach', jetpack: 'Plecak odrzutowy', backguitar: 'Gitara na plecach', quiver: 'Kołczan', backshield: 'Tarcza na plecach',
+    turtleshell: 'Skorupa żółwia', balloons: 'Balony', skateboard: 'Deskorolka na plecach', teddy: 'Miś w plecaku', banner: 'Sztandar samuraja', anchor: 'Kotwica na plecach', boombox: 'Boombox na plecach', battleaxe: 'Topór na plecach',
+  },
+  aura: { magiccircle: 'Magiczny krąg', stars: 'Gwiezdny wir', planets: 'Układ planetarny', bubble: 'Tarcza energii', lanterns: 'Lampiony', firering: 'Krąg ognia',
+    energyrings: 'Pierścienie energii', stormcloud: 'Burzowa chmura', heartaura: 'Wir serduszek', blizzard: 'Śnieżna zamieć', butterflies: 'Rój motyli', musicaura: 'Winyl i nutki',
+  },
   sword: { sword_hammer: 'Hammer', sword_fire: 'Ognisty', sword_ice: 'Lodowy', sword_neon: 'Neonowy', sword_emerald: 'Szmaragdowy', sword_cosmic: 'Kosmiczny' },
   pickaxe: { pickaxe_hammer: 'Hammer', pickaxe_fire: 'Ognisty', pickaxe_ice: 'Lodowy', pickaxe_neon: 'Neonowy', pickaxe_emerald: 'Szmaragdowy', pickaxe_cosmic: 'Kosmiczny' },
   bow: { bow_hammer: 'Hammer', bow_fire: 'Ognisty', bow_ice: 'Lodowy', bow_neon: 'Neonowy', bow_emerald: 'Szmaragdowy', bow_cosmic: 'Kosmiczny' },
@@ -851,7 +898,7 @@ function publicItem(item, owner = null) {
 
 /**
  * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, face, back, aura } (trail and the item skins: bought in
+ * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back, aura } (trail and the item skins: bought in
  * „Sklep” or on a code; skies: on a code or bought before 18 December – Hammer+ gives every sky; a launcher before
  * 2.0.1 does not read them; the wardrobe slots: a launcher or a Hammer Client that does not know them leaves them be).
  */

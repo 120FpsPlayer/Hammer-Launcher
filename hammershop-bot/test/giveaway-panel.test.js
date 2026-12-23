@@ -429,7 +429,10 @@ test('Hammer AI giveaway_discord with picked prizes: by name, per place, „nagr
   for (const kind of Object.values(shop.KINDS)) assert.match(tool.description, new RegExp(kind.name.toLowerCase()), `the description lists ${kind.name}`);
 
   const choices = JSON.parse(await panelActions.prepare('giveaway_discord', { ...blank, operacja: 'nagrody' }, ctx()));
-  assert.ok(choices.rzeczy.Peleryna.includes('cape/gold Złota'));
+  // the looks stand one line per kind – the kind's prefix in the line's name, „id Name” in it – and the answer is whole JSON
+  assert.match(choices.rzeczy['Peleryna (cape/…)'], /(^|, )gold Złota(,|$)/);
+  assert.match(choices.rzeczy['Na dłonie (hands/…)'], /mittens Zimowe rękawiczki/);
+  assert.match(choices.jak_wpisac, /cape\/gold[\s\S]*Peleryna: Złota/);
   assert.ok(choices.rzeczy['Przedmioty na kod'].some((x) => x.startsWith(`item/${crown.id} Korona AI (kod KORONAAI, OG, zostało 5)`)));
   assert.match(choices.hammer_plus, /Hammer\+ na zawsze/);
 

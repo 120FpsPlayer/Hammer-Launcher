@@ -12,7 +12,7 @@ const { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOT
 const { launcherFile } = require('../src/main/hammerclient');
 
 const REPO = path.join(__dirname, '..', '..');
-const SHAPE = { cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow', shirt: 'shirt', pants: 'pants', shoes: 'shoes', face: 'face', back: 'back', aura: 'aura' };
+const SHAPE = { cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow', shirt: 'shirt', pants: 'pants', shoes: 'shoes', hands: 'hands', neck: 'neck', face: 'face', back: 'back', aura: 'aura' };
 
 test('the default set is the website\'s: four still capes and the first four of every kind – 50 % off the rest', () => {
   const bot = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'), 'utf8');
@@ -31,7 +31,7 @@ test('the default set is the website\'s: four still capes and the first four of 
   assert.deepEqual([...PLUS_SKIES], fromBot.skies);
   assert.deepEqual(structuredClone(DEFAULT_PLUS_SET), fromBot);
   assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
-  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), [4, 4, 4, 4, 4, 4, 4, 22, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
+  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), [4, 4, 4, 4, 4, 4, 4, 22, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
   // the wardrobe's slots are named the same in the website's code and here, and every id of the set has its picture
   assert.deepEqual([...WARDROBE_SLOTS], /const WARDROBE_SLOTS = Object\.freeze\(\[([^\]]*)\]\)/.exec(fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'codes.js'), 'utf8'))[1].match(/[a-z]+/g));
   for (const slot of WARDROBE_SLOTS) for (const id of DEFAULT_PLUS_SET[slot]) assert.ok(fs.existsSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', `${id}-front.png`)), `${slot}/${id}`);

@@ -176,7 +176,7 @@ const TOOLS = [
     input_schema: object({
       nazwa: str('Nazwa, którą zobaczą gracze, np. „Korona Zimy 2026”'),
       kod: str('Kod, np. KORONA2026 (4–24 znaki), albo "" = wymyśl sam'),
-      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sword', 'pickaxe', 'bow', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), albo garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), face (na twarz), back (na plecy), aura'),
+      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sword', 'pickaxe', 'bow', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), albo garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura'),
       ktory: str('Id dodatku, emotki albo skórki (np. crown, angel, fox, dance, sword_fire) – lista w opisie błędu, gdy nie wiesz'),
       ile_osob: int('Ile osób może go dostać (0 = bez limitu)'),
       na_ile_dni: int('Na ile dni od wpisania kodu (0 = na zawsze)'),
@@ -291,6 +291,17 @@ function byKind(things, what) {
   return out;
 }
 
+/** Every thing by kind and price: { 'Zwierzak': ['800: Lisek, Smoczek', '950: Pszczółka', '0 (nie w sprzedaży): …'] }. */
+function byPrice(things) {
+  const out = {};
+  for (const [kind, list] of Object.entries(byKind(things, (t, name) => [t.price, name]))) {
+    const prices = new Map();
+    for (const [price, name] of list) prices.set(price, [...(prices.get(price) || []), name]);
+    out[kind] = [...prices].map(([price, names]) => `${price}${price === 0 ? ' (nie w sprzedaży)' : ''}: ${names.join(', ')}`);
+  }
+  return out;
+}
+
 function shopState(currency, { full = false } = {}) {
   const a = shop.adminJson(currency);
   const own = a.things.filter((t) => t.own);
@@ -301,7 +312,8 @@ function shopState(currency, { full = false } = {}) {
     // every thing has its own price; a thing without one costs the standard price of its kind
     ceny_wlasne: own.length ? Object.fromEntries(own.map((t) => [t.name, t.price])) : 'brak – każda rzecz kosztuje cenę standardową swojego rodzaju',
     ceny_standardowe: Object.fromEntries(a.kinds.map((k) => [k.name, k.price])),
-    ceny_rzeczy: full ? byKind(a.things, (t, name) => `${name} = ${t.price}${t.price === 0 ? ' (nie w sprzedaży)' : ''}`) : 'cena każdej rzeczy: dzial_panelu "sklep"',
+    // (in full: per kind one line per price – „500: Bluza Hammer, Garnitur, …” – so a few hundred things fit one answer)
+    ceny_rzeczy: full ? byPrice(a.things) : 'cena każdej rzeczy: dzial_panelu "sklep"',
     // what Hammer+ gives for free (the switches „W Hammer+”) and what it takes off the rest
     za_darmo_z_hammer_plus: Object.fromEntries(Object.entries(byKind(a.things.filter((t) => t.plus), (t, name) => name)).map(([kind, names]) => [kind, names.join(', ')])),
     znizka_z_hammer_plus_procent: a.plusPercent,
@@ -436,17 +448,36 @@ const giveawayRow = (g) => ({
   ...(g.rewards && { bot_wyda: g.rewards.map((l) => `${l.label}: ${l.parts.join(' + ')}`).join('; ') }),
   ...(g.ended && { zwyciezcy: g.winners.map((w) => ({ kto: w.name ?? `ID ${w.id}`, ...(w.place && g.rewards?.some((l) => l.place) && { miejsce: w.place }), nagroda: claimLine(w) })) }),
 });
-/** "nagrody": everything a giveaway can give now, short enough for the model – the looks by kind as "key Name". */
+/**
+ * "nagrody": everything a giveaway can give now, short enough for the model. The looks stand one line per kind –
+ * "id Name, id Name" under "Kind (kind/…)", so a thing's key is the kind with its id – and when even that is too long
+ * the ids go and the names stay (a prize is picked by „Kind: Name” as well). The answer is never cut: half a JSON is
+ * of no use to the model.
+ */
+const PRIZE_CHOICES_MAX = 7000;
 function prizeChoices(info) {
   const { things, plans, limits } = rewardsLib.options();
-  const byKind = {};
-  for (const t of things) (byKind[t.groupName] ??= []).push(t.item ? `${t.key} ${t.name} (kod ${t.item.code}${t.item.og ? ', OG' : ''}${t.item.left !== null ? `, zostało ${t.item.left}` : ''})` : `${t.key} ${t.name}`);
-  return JSON.stringify({
-    mlotki: info.canHammers ? `tak – „N młotków”, do ${limits.hammers} dla jednego zwycięzcy` : 'nie – strona launchera (portfele) jest wyłączona',
-    hammer_plus: `„Hammer+ N dni” (1–${limits.plusDays}) albo „Hammer+ na zawsze”${plans.length ? `; plany: ${plans.map((p) => `${p.name} = ${p.days ? `${p.days} dni` : 'na zawsze'}`).join(', ')}` : ''}`,
-    rzeczy: byKind,
-    limity: `najwyżej ${limits.parts} nagród w jednym zestawie, ${limits.places} miejsc (nie więcej niż zwycięzców)`,
-  }).slice(0, 7000);
+  const onCode = things.filter((t) => t.item).map((t) => `${t.key} ${t.name} (kod ${t.item.code}${t.item.og ? ', OG' : ''}${t.item.left !== null ? `, zostało ${t.item.left}` : ''})`);
+  const byKind = (ids) => {
+    const lines = {};
+    for (const t of things) {
+      if (t.item) continue;
+      const cut = t.key.indexOf('/');
+      const line = ids ? `${t.groupName} (${t.key.slice(0, cut)}/…)` : t.groupName;
+      lines[line] = `${lines[line] ? `${lines[line]}, ` : ''}${ids ? `${t.key.slice(cut + 1)} ` : ''}${t.name}`;
+    }
+    return lines;
+  };
+  const answer = (ids) =>
+    JSON.stringify({
+      mlotki: info.canHammers ? `tak – „N młotków”, do ${limits.hammers} dla jednego zwycięzcy` : 'nie – strona launchera (portfele) jest wyłączona',
+      hammer_plus: `„Hammer+ N dni” (1–${limits.plusDays}) albo „Hammer+ na zawsze”${plans.length ? `; plany: ${plans.map((p) => `${p.name} = ${p.days ? `${p.days} dni` : 'na zawsze'}`).join(', ')}` : ''}`,
+      jak_wpisac: ids ? 'rzecz wpisz kluczem rodzaj/id (np. cape/gold) albo jako „Rodzaj: Nazwa” (np. „Peleryna: Złota”)' : 'rzecz wpisz jako „Rodzaj: Nazwa” (np. „Peleryna: Złota”)',
+      rzeczy: { ...byKind(ids), ...(onCode.length ? { [things.find((t) => t.item).groupName]: onCode } : {}) },
+      limity: `najwyżej ${limits.parts} nagród w jednym zestawie, ${limits.places} miejsc (nie więcej niż zwycięzców)`,
+    });
+  const full = answer(true);
+  return full.length <= PRIZE_CHOICES_MAX ? full : answer(false);
 }
 /** The picked prizes for the card: the same shape the panel sends, each part with its label for the owner to read. */
 const cardRewards = (picked) => ({
@@ -772,7 +803,7 @@ function prepare(name, input, ctx) {
       const slot = input.rodzaj;
       const id = String(input.ktory ?? '').trim().toLowerCase();
       const allowed = slot === 'emote' ? codes.UNLOCK_EMOTES : codes.UNLOCKS[slot];
-      if (!allowed) return 'Rodzaj: cape, wings, halo, hat, pet, trail, emote, sword, pickaxe, bow, shirt, pants, shoes, face, back albo aura.';
+      if (!allowed) return 'Rodzaj: cape, wings, halo, hat, pet, trail, emote, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back albo aura.';
       if (!allowed.includes(id)) return `Nie ma takiego (${slot}: „${oneLine(id, 30)}”). Do wyboru: ${allowed.map((x) => `${x} (${codes.NAMES[slot]?.[x] ?? x})`).join(', ')}.`;
       const code = codes.normalize(input.kod) || `${id.toUpperCase().slice(0, 10)}${Math.floor(100 + Math.random() * 900)}`;
       if (!codes.CODE.test(code)) return `Kod „${code}” nie pasuje: 4–24 znaki – litery, cyfry, „-” i „_”.`;
