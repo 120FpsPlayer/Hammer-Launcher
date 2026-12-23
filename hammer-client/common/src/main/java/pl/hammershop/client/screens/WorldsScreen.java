@@ -248,7 +248,7 @@ public final class WorldsScreen extends UiScreen {
         float base = Math.max(84, Math.min(h * 0.61f, 196));
         float cx = x + w / 2f;
         float cy = y + 8 + base / 2f;
-        float gap = base * 0.80f;
+        float gap = base * 0.95f;
         boolean hot = ui.hover(x, y, w, h);
 
         // the wheel and a drag move it; a short click picks the block under the mouse

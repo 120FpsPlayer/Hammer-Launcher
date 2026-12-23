@@ -10,6 +10,7 @@ import pl.hammershop.client.api.Platform.ServerEntry;
 import pl.hammershop.client.api.Platform.ServerState;
 import pl.hammershop.client.api.Platform.Span;
 import pl.hammershop.client.core.Lang;
+import pl.hammershop.client.core.ServerMemory;
 import pl.hammershop.client.core.ServerText;
 import pl.hammershop.client.screens.MainMenuScreen;
 import pl.hammershop.client.screens.ServersScreen;
@@ -18,6 +19,7 @@ import pl.hammershop.client.ui.Ui;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
@@ -25,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -53,6 +56,14 @@ class ServersScreenTest {
         platform.opened.clear();
         Hammer.config().serversScreen = true;
         Hammer.config().serversCompact = false;
+        Hammer.config().serversSort = 0;
+        try {
+            Files.deleteIfExists(platform.configDir().resolve("hammerclient").resolve("servers.json"));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        ServerMemory.load(platform.configDir());
+        platform.copied = null;
         pl.hammershop.client.module.Modules.streamer.setEnabled(false);
         Hammer.input().reset();
         Lang.load("pl_pl");
@@ -438,6 +449,117 @@ class ServersScreenTest {
         assertFalse(Hammer.serversScreen());
     }
 
+    // ───────────── favourites, order, memory ─────────────
+
+    @Test
+    void aStarIsOursAloneAndTheTabsShowTheirOwnServers() {
+        FakeServers book = platform.servers;
+        ServersScreen screen = open();
+        List<String> before = book.saved.stream().map(ServerEntry::address).toList();
+        click(screen, "servers.card.s1.star");
+        assertTrue(ServerMemory.starred("192.168.1.20:25565"), "the star is remembered by the address");
+        assertTrue(ServerMemory.starred(" 192.168.1.20:25565 "), "however it is typed");
+        assertEquals(-1, screen.selected(), "a click on the star does not pick the row");
+        assertTrue(book.calls.stream().noneMatch(c -> c.startsWith("edit") || c.startsWith("move") || c.startsWith("add")), "the game's list is not touched: " + book.calls);
+        assertEquals(before, book.saved.stream().map(ServerEntry::address).toList());
+        click(screen, "servers.card.s4.star");
+
+        click(screen, "servers.tab.1");
+        assertEquals(1, screen.tab());
+        screen.state.probe.clear(); // what the next frame draws
+        frame(screen, 0, 0);
+        assertNotNull(screen.state.probe.get("servers.card.s1"));
+        assertNotNull(screen.state.probe.get("servers.card.s4"));
+        assertNull(screen.state.probe.get("servers.card.s0"), "only the starred ones");
+        assertNull(screen.state.probe.get("servers.card.lan0"));
+        // a row of this tab still means the same server of the game's list
+        click(screen, "servers.card.s4");
+        assertEquals(4, screen.selected());
+        key(screen, Input.KEY_ENTER);
+        assertEquals("join:4", book.calls.get(book.calls.size() - 1));
+
+        click(screen, "servers.tab.2");
+        screen.state.probe.clear();
+        frame(screen, 0, 0);
+        assertNotNull(screen.state.probe.get("servers.card.lan0"), "the games in the local network");
+        assertNull(screen.state.probe.get("servers.card.s1"));
+        click(screen, "servers.tab.0");
+        click(screen, "servers.card.s1.star");
+        assertFalse(ServerMemory.starred("192.168.1.20:25565"), "a second click takes the star off");
+
+        // the file on this computer keeps it for the next start
+        ServerMemory.load(platform.configDir());
+        assertTrue(ServerMemory.starred("minigry.example.org"));
+        assertFalse(ServerMemory.starred("192.168.1.20:25565"));
+    }
+
+    @Test
+    void theOrderIsOnlyAView() {
+        FakeServers book = platform.servers;
+        List<ServersScreen.Row> rows = ServersScreen.rows(book.saved, book.lan, "", false);
+        List<String> names = new ArrayList<>();
+        for (ServersScreen.Row r : ServersScreen.view(rows, 0, 0)) names.add(r.entry().name());
+        assertEquals(List.of("Kraina Młotów", "Survival z kumplami", "Podniebne Wyspy", "Stary serwer klasy", "Minigry 24/7", "Budowniczy 東京", "Świat Bartka"), names, "as in the game");
+        names.clear();
+        for (ServersScreen.Row r : ServersScreen.view(rows, 0, 1)) names.add(r.entry().name());
+        assertEquals(List.of("Kraina Młotów", "Podniebne Wyspy", "Minigry 24/7", "Survival z kumplami"), names.subList(0, 4), "most players first");
+        assertEquals("Świat Bartka", names.get(names.size() - 1), "games in the local network stay last");
+        names.clear();
+        for (ServersScreen.Row r : ServersScreen.view(rows, 0, 2)) names.add(r.entry().name());
+        assertEquals(List.of("Survival z kumplami", "Kraina Młotów", "Minigry 24/7"), names.subList(0, 3), "lowest ping first; one that did not answer never leads");
+        names.clear();
+        for (ServersScreen.Row r : ServersScreen.view(rows, 0, 3)) names.add(r.entry().name());
+        assertEquals(List.of("Budowniczy 東京", "Kraina Młotów", "Minigry 24/7", "Podniebne Wyspy", "Stary serwer klasy", "Survival z kumplami", "Świat Bartka"), names, "by name");
+        for (ServersScreen.Row r : ServersScreen.view(rows, 0, 1)) if (!r.lan()) assertSame(book.saved.get(r.index()), r.entry(), "a row keeps its place in the game's list");
+
+        // on the screen: sorted by players, the arrows walk the rows as shown and Enter joins the right server
+        Hammer.config().serversSort = 1;
+        ServersScreen screen = open();
+        key(screen, Input.KEY_DOWN);
+        key(screen, Input.KEY_DOWN);
+        assertEquals(2, screen.selected(), "the second row is „Podniebne Wyspy”, the third of the game's list");
+        key(screen, Input.KEY_ENTER);
+        assertEquals("join:2", book.calls.get(book.calls.size() - 1));
+        assertTrue(book.calls.stream().noneMatch(c -> c.startsWith("move")), "the game's own order is never changed by sorting");
+    }
+
+    @Test
+    void joiningIsRememberedOnThisComputerAndTheAddressCanBeCopied() {
+        ServersScreen screen = open();
+        assertEquals(0, ServerMemory.played("mc.krainamlotow.pl"));
+        long before = System.currentTimeMillis();
+        click(screen, "servers.card.s0");
+        click(screen, "servers.copy");
+        assertEquals("mc.krainamlotow.pl", platform.copied);
+        click(screen, "servers.join");
+        assertTrue(ServerMemory.played("mc.krainamlotow.pl") >= before, "„Grałeś … temu” comes from a file of our own");
+        assertEquals(0, ServerMemory.played("minigry.example.org"));
+        ServerMemory.load(platform.configDir());
+        assertTrue(ServerMemory.played("MC.KrainaMlotow.pl") >= before);
+
+        // streamer mode: nothing to copy an address with
+        pl.hammershop.client.module.Modules.streamer.setEnabled(true);
+        ServersScreen hidden = open();
+        hidden.select(0, false);
+        hidden.state.probe.clear();
+        frame(hidden, 0, 0);
+        assertNotNull(hidden.state.probe.get("servers.join"));
+        assertNull(hidden.state.probe.get("servers.copy"));
+    }
+
+    @Test
+    void aDescriptionInOurTypefaceUnlessItIsDrawnWithSpaces() {
+        assertTrue(ServersScreen.ownTypeface(ServerText.fromLegacy("§6§lKRAINA MŁOTÓW §7» §fSurvival")));
+        assertFalse(ServersScreen.ownTypeface(ServerText.fromLegacy("§a▇▇▇ §fHUB §a▇▇▇")), "blocks to draw with keep the game's font");
+        assertFalse(ServersScreen.ownTypeface(ServerText.fromLegacy("      §eWITAJ      ")), "so do words centred with spaces");
+        assertFalse(ServersScreen.ownTypeface(ServerText.fromLegacy("§kxxxx")), "and the scrambled style");
+        assertFalse(ServersScreen.ownTypeface(ServerText.fromLegacy("東京サーバー")), "and letters our typeface does not have");
+        assertEquals("K", ServersScreen.initial("» Kraina Młotów «"));
+        assertEquals("Ś", ServersScreen.initial("świat"));
+        assertEquals("2", ServersScreen.initial("[2b2t]"));
+        assertNull(ServersScreen.initial("東京"), "no letter of ours – the plain server sign instead");
+    }
+
     // ───────────── pictures ─────────────
 
     @Test
@@ -464,6 +586,33 @@ class ServersScreenTest {
             shot("E-servers-04-" + tag + "-empty", new ServersScreen(new MainMenuScreen()), W, H, false);
             platform.servers = new FakeServers().sample();
         }
+        Lang.load("pl_pl");
+        // favourites, sorted by players, a server joined before
+        ServerMemory.toggleStar("mc.krainamlotow.pl");
+        ServerMemory.toggleStar("minigry.example.org");
+        ServerMemory.toggleStar("192.168.1.20:25565");
+        ServerMemory.joined("minigry.example.org", System.currentTimeMillis() - 3 * 3_600_000L);
+        ServerMemory.joined("192.168.1.20:25565", System.currentTimeMillis() - 26 * 3_600_000L);
+        Hammer.config().serversSort = 1;
+        ServersScreen stars = open();
+        click(stars, "servers.tab.1");
+        click(stars, "servers.card.s4");
+        shot("S-servers-13-pl-favourites", stars, W, H, false);
+        shot("S-servers-14-pl-favourites-1920", stars, 1920, 1080, false);
+        Hammer.config().serversSort = 0;
+        // the moment of opening: the rows are still coming in
+        ServersScreen coming = new ServersScreen(new MainMenuScreen());
+        coming.select(0, false);
+        Java2DGfx g = new Java2DGfx(W, H, 2);
+        coming.state.opened = System.nanoTime() - 150_000_000L;
+        assertTrue(Hammer.renderScreen(coming, g, 0, 0));
+        g.save(new File(out, "S-servers-15-pl-coming-in.png"));
+        // before any icon has arrived: the tiles with initials
+        platform.servers = new FakeServers().sampleNoIcons();
+        ServersScreen plain = new ServersScreen(new MainMenuScreen());
+        plain.select(0, false);
+        shot("S-servers-16-pl-no-icons", plain, W, H, false);
+        platform.servers = new FakeServers().sample();
         Lang.load("pl_pl");
         // from a world (the pause menu → Wiele graczy does not exist in the game, but a mod may open it): dimmed world behind
         platform.inWorld = true;

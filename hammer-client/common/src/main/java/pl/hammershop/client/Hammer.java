@@ -69,6 +69,7 @@ public final class Hammer {
         Fmt.comma = p.language() != null && p.language().toLowerCase().startsWith("pl");
         Waypoints.load(p.configDir());
         pl.hammershop.client.core.Todo.load(p.configDir());
+        pl.hammershop.client.core.ServerMemory.load(p.configDir());
         pl.hammershop.client.core.WorldMap.init(p.configDir());
         Modules.init(p);
         // the launcher's „Słaby komputer” / „Maks. FPS” set the sky's quality low (once per preset picked)

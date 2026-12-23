@@ -6,10 +6,12 @@ import pl.hammershop.client.api.Platform.ServerEntry;
 import pl.hammershop.client.api.Platform.ServerState;
 import pl.hammershop.client.api.Platform.Span;
 import pl.hammershop.client.core.Config;
+import pl.hammershop.client.core.ServerMemory;
 import pl.hammershop.client.core.ServerText;
 import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
+import pl.hammershop.client.ui.IconTint;
 import pl.hammershop.client.ui.Input;
 import pl.hammershop.client.ui.Theme;
 import pl.hammershop.client.ui.Ui;
@@ -57,6 +59,10 @@ public class ServersScreen extends UiScreen {
     private float clickedAt = -10f;
     /** The picked row has to be scrolled into view (arrow keys). */
     private boolean reveal;
+    /** Which servers the list shows: 0 all, 1 the starred ones, 2 games in the local network. */
+    private int tab;
+    /** When the address was copied (for the short „Skopiowano”). */
+    private float copiedAt = -10f;
 
     public ServersScreen() {
         book = Hammer.platform().servers();
@@ -116,6 +122,44 @@ public class ServersScreen extends UiScreen {
         for (int i = 0; i < saved.size(); i++) if (ServerText.matches(saved.get(i), search, addressHidden)) out.add(new Row(saved.get(i), i, false));
         for (int i = 0; i < lan.size(); i++) if (ServerText.matches(lan.get(i), search, addressHidden)) out.add(new Row(lan.get(i), i, true));
         return out;
+    }
+
+    /**
+     * The rows of one tab (0 all, 1 starred, 2 local network) in the picked order: 0 as in the game, 1 most players
+     * first, 2 lowest ping first, 3 by name. Only the view changes – the game's list keeps its own order.
+     */
+    public static List<Row> view(List<Row> rows, int tab, int sort) {
+        List<Row> out = new ArrayList<>();
+        for (Row r : rows) {
+            if (tab == 1 && (r.lan() || !ServerMemory.starred(r.entry().address()))) continue;
+            if (tab == 2 && !r.lan()) continue;
+            out.add(r);
+        }
+        if (sort != 0) out.sort((a, b) -> {
+            if (a.lan() != b.lan()) return a.lan() ? 1 : -1;
+            return switch (sort) {
+                case 1 -> Integer.compare(playersOf(b.entry()), playersOf(a.entry()));
+                case 2 -> Long.compare(pingOf(a.entry()), pingOf(b.entry()));
+                default -> ServerText.fold(a.entry().name()).compareTo(ServerText.fold(b.entry().name()));
+            };
+        });
+        return out;
+    }
+
+    private static boolean answered(ServerEntry e) {
+        return e.state() == ServerState.ONLINE || e.state() == ServerState.INCOMPATIBLE;
+    }
+
+    private static int playersOf(ServerEntry e) {
+        return answered(e) ? e.online() : -1;
+    }
+
+    private static long pingOf(ServerEntry e) {
+        return e.state() == ServerState.ONLINE && e.ping() >= 0 ? e.ping() : Long.MAX_VALUE;
+    }
+
+    public int tab() {
+        return tab;
     }
 
     /** What is wrong with a form (a lang key), or null when it can be saved. `direct` has no name field. */
@@ -181,7 +225,7 @@ public class ServersScreen extends UiScreen {
         List<ServerEntry> saved = book.list();
         List<ServerEntry> lan = book.lan();
         if (selected >= (selectedLan ? lan.size() : saved.size())) selected = -1;
-        List<Row> rows = rows(saved, lan, search, hidden());
+        List<Row> rows = view(rows(saved, lan, search, hidden()), tab, cfg.serversSort);
         boolean modal = dialog != Dialog.NONE;
         keyboard(ui, rows, modal);
 
@@ -225,9 +269,13 @@ public class ServersScreen extends UiScreen {
         float listW = (ui.w - 2 * m - 12) * 0.57f;
         float dx = m + listW + 12;
         float dw = ui.w - m - dx;
-        d.panel(m, top, listW, bodyH, 12, 0xD9130D08, Theme.LINE);
-        list(ui, rows, saved, lan, m, top, listW, bodyH, modal);
+        float fromLeft = (1 - in) * -26;
+        float tabsH = 34;
+        d.panel(m + fromLeft, top, listW, bodyH, 12, 0xD9130D08, Theme.LINE);
+        tabs(ui, saved, lan, m + fromLeft, top, listW, tabsH);
+        list(ui, rows, saved, lan, m + fromLeft, top + tabsH, listW, bodyH - tabsH, modal);
 
+        dx += (1 - ui.enter(0.08f, 0.4f)) * 30;
         d.shadow(dx, top, dw, bodyH, 20, 0x88000000);
         Aura.panel(ui, dx, top, dw, bodyH, 14, in);
         d.panel(dx, top, dw, bodyH, 14, Theme.PANEL, Theme.LINE_STRONG);
@@ -289,10 +337,64 @@ public class ServersScreen extends UiScreen {
     private void join(Row row) {
         Hammer.platform().clickSound();
         if (row.lan()) book.joinLan(row.index());
-        else book.join(row.index());
+        else {
+            ServerMemory.joined(row.entry().address(), System.currentTimeMillis()); // only on this computer, for „Grałeś … temu”
+            book.join(row.index());
+        }
     }
 
     // ───────────── the list ─────────────
+
+    /** „Wszystkie · Ulubione · LAN” with their counts, and how the list is ordered. */
+    private void tabs(Ui ui, List<ServerEntry> saved, List<ServerEntry> lan, float x, float y, float w, float h) {
+        Draw d = ui.d;
+        Config cfg = Hammer.config();
+        int stars = 0;
+        for (ServerEntry e : saved) if (ServerMemory.starred(e.address())) stars++;
+        String[] icons = {"globe", "star", "wifi"};
+        int[] counts = {saved.size() + lan.size(), stars, lan.size()};
+        float tx = x + 8;
+        for (int i = 0; i < 3; i++) {
+            String label = Hammer.t("servers.tab." + i);
+            float lw = d.textWidth(label, 8.5f, Font.BOLD);
+            String n = Integer.toString(counts[i]);
+            float nw = Math.max(13, d.textWidth(n, 7, Font.BOLD) + 8);
+            float tw = 24 + lw + 6 + nw + 8;
+            String id = "servers.tab." + i;
+            ui.mark(id, tx, y + 5, tw, 24);
+            boolean on = tab == i;
+            boolean hot = ui.hover(tx, y + 5, tw, 24);
+            float a = ui.anim(id, on ? 1 : hot ? 0.45f : 0, 12);
+            d.rrect(tx, y + 5, tw, 24, 8, Draw.alpha(Theme.accent(), 0.17f * a));
+            if (on) {
+                d.rrect(tx + 10, y + 28, tw - 20, 2, 1, Theme.accent());
+                d.glow(tx + tw / 2f, y + 29, 16, Draw.alpha(Theme.accent(), 0.22f));
+            }
+            d.icon(icons[i], tx + 8, y + 12, 10, Draw.mix(Theme.DIM, Theme.accentLight(), a));
+            d.text(label, tx + 23, y + 12.5f, 8.5f, Draw.mix(Theme.MUTED, Theme.TEXT, a), Font.BOLD);
+            d.rrect(tx + 23 + lw + 6, y + 11, nw, 12, 6, on ? Theme.accent() : 0x2EFFFFFF);
+            d.textCentered(n, tx + 23 + lw + 6 + nw / 2f, y + 13.6f, 7, on ? Theme.INK : Theme.MUTED, Font.BOLD);
+            if (ui.click(tx, y + 5, tw, 24) && !on) {
+                tab = i;
+                ui.resetScroll(LIST);
+                Hammer.platform().clickSound();
+            }
+            tx += tw + 4;
+        }
+        // the order of the view – the game's own list stays as it is
+        String[] sorts = {Hammer.t("servers.sort.0"), Hammer.t("servers.sort.1"), Hammer.t("servers.sort.2"), Hammer.t("servers.sort.3")};
+        int sort = Math.max(0, Math.min(3, cfg.serversSort));
+        float room = x + w - 8 - tx - 4;
+        int picked = sort;
+        if (room >= 110) picked = ui.choice("servers.sort", sorts, sort, x + w - 8 - Math.min(150, room), y + 5, Math.min(150, room), 24);
+        else if (ui.iconButton("servers.sort", "sliders", x + w - 8 - 24, y + 5, 24, Hammer.t("servers.sort.tip", sorts[sort]))) picked = (sort + 1) % 4;
+        if (picked != cfg.serversSort) {
+            cfg.serversSort = picked;
+            cfg.markDirty();
+            ui.resetScroll(LIST);
+        }
+        d.fill(x + 10, y + h - 1.5f, w - 20, 1, Theme.LINE);
+    }
 
     private void list(Ui ui, List<Row> rows, List<ServerEntry> saved, List<ServerEntry> lan, float x, float y, float w, float h, boolean modal) {
         Draw d = ui.d;
@@ -308,8 +410,19 @@ public class ServersScreen extends UiScreen {
             return;
         }
         if (rows.isEmpty()) {
-            d.icon("search", x + w / 2f - 12, y + h / 2f - 34, 24, Theme.DIM);
-            d.textCentered(d.ellipsis(Hammer.t("servers.nothing", search.trim()), w - 40, 10, Font.BOLD), x + w / 2f, y + h / 2f, 10, Theme.MUTED, Font.BOLD);
+            boolean searching = !search.isBlank();
+            String icon = searching ? "search" : tab == 1 ? "star" : "wifi";
+            String title = searching ? Hammer.t("servers.nothing", search.trim()) : Hammer.t(tab == 1 ? "servers.stars.none" : "servers.lan.none");
+            d.glow(x + w / 2f, y + h / 2f - 22, 40, Draw.alpha(Theme.accent(), 0.09f));
+            d.icon(icon, x + w / 2f - 12, y + h / 2f - 34, 24, searching ? Theme.DIM : Draw.alpha(Theme.accent(), 0.8f));
+            d.textCentered(d.ellipsis(title, w - 40, 10, Font.BOLD), x + w / 2f, y + h / 2f, 10, Theme.MUTED, Font.BOLD);
+            if (!searching) {
+                float ly = y + h / 2f + 17;
+                for (String line : d.wrap(Hammer.t(tab == 1 ? "servers.stars.none.sub" : "servers.lan.none.sub"), w - 60, 8, Font.MEDIUM, 2)) {
+                    d.textCentered(line, x + w / 2f, ly, 8, Theme.DIM, Font.MEDIUM);
+                    ly += 11;
+                }
+            }
             return;
         }
         boolean compact = Hammer.config().serversCompact;
@@ -349,42 +462,91 @@ public class ServersScreen extends UiScreen {
             // the game's screen asks the servers it shows – so do we
             if (onScreen && !row.lan() && row.entry().state() == ServerState.WAITING) book.ping(row.index());
             if (!onScreen) continue;
-            card(ui, row, x + 8, ry, w - 16, cardH, compact, modal);
+            card(ui, row, i, x + 8, ry, w - 16, cardH, compact, modal);
         }
         ui.endScroll();
     }
 
-    private void card(Ui ui, Row row, float x, float y, float w, float h, boolean compact, boolean modal) {
+    private void card(Ui ui, Row row, int order, float x, float y, float w, float h, boolean compact, boolean modal) {
         Draw d = ui.d;
         ServerEntry e = row.entry();
         boolean sel = row.index() == selected && row.lan() == selectedLan;
-        boolean hot = !modal && ui.hover(x, y, w, h);
         String id = "servers.card." + (row.lan() ? "lan" : "s") + row.index();
+        // the rows come in one after another
+        float come = ui.enter(0.05f + Math.min(order, 12) * 0.03f, 0.32f);
+        x += (1 - come) * 22;
+        boolean hot = !modal && ui.hover(x, y, w, h);
         ui.mark(id, x, y, w, h);
         float a = ui.hoverAnim(id, hot || sel);
-        if (sel) d.shadow(x, y + 1, w, h, 9, Draw.alpha(Theme.accent(), 0.22f));
-        d.panel(x, y, w, h, 9, Draw.mix(0xFF18110B, 0xFF2A2017, a * (sel ? 1f : 0.7f)), sel ? Theme.accent() : Draw.mix(Theme.LINE, Theme.LINE_STRONG, a));
-        if (sel) d.rrect(x, y + 9, 2.5f, h - 18, 1.2f, Theme.accent());
+        float pop = ui.anim(id + ".pop", sel ? 1 : 0, 14);
+        int tint = tintOf(e);
+        // the picked row steps forward: a little wider, a glow of its icon's colour, a light running round its edge
+        float gx = x - 2 * pop, gw = w + 4 * pop;
+        if (pop > 0.01f) d.shadow(gx, y + 1, gw, h, 9 + 5 * pop, Draw.alpha(tint, 0.26f * pop * come));
+        d.panel(gx, y, gw, h, 9, Draw.alpha(Draw.mix(0xFF18110B, 0xFF2A2017, a * (sel ? 1f : 0.7f)), come), sel ? Draw.alpha(Theme.accent(), come) : Draw.alpha(Draw.mix(Theme.LINE, Theme.LINE_STRONG, a), come));
+        if (sel) {
+            d.rrect(gx, y + 9, 2.5f, h - 18, 1.2f, Theme.accent());
+            if (Hammer.animations()) Aura.edge(ui, gx, y, gw, h, 9, come);
+        }
+        boolean asking = !row.lan() && (e.state() == ServerState.WAITING || e.state() == ServerState.PINGING);
+        if (asking && Hammer.animations()) {
+            // being asked: a soft light sweeps across the row
+            float band = Math.min(90, gw * 0.3f);
+            float t = (ui.time * 0.8f + order * 0.17f) % 1.5f;
+            float sx = gx + 2 + Math.min(1, t) * (gw - 4 - 2 * band);
+            float fade = (float) Math.sin(Math.min(1, t) * Math.PI);
+            d.fade(sx, y + 1, band, h - 2, Draw.alpha(0xFFFFFFFF, 0.07f * fade), true);
+            d.fade(sx + band, y + 1, band, h - 2, Draw.alpha(0xFFFFFFFF, 0.07f * fade), false);
+        }
 
-        float icon = compact ? 22 : 42;
-        float ix = x + (compact ? 8 : 9);
+        float icon = compact ? 22 : 44;
+        float ix = x + (compact ? 8 : 8);
         float iy = y + (h - icon) / 2f;
-        icon(ui, e, ix, iy, icon);
+        icon(ui, e, ix, iy, icon, come, !compact);
 
-        // right side: players, ping bars, version badge
+        // right side: the star, then players, ping bars, version badge
         float rx = x + w - 12;
-        float statusW = status(ui, e, rx, y, h, compact);
+        if (!row.lan()) {
+            boolean star = ServerMemory.starred(e.address());
+            float sx = rx - 11, sy = y + (h - 11) / 2f;
+            String sid = id + ".star";
+            ui.mark(sid, sx - 3, sy - 3, 17, 17);
+            boolean over = !modal && ui.hover(sx - 3, sy - 3, 17, 17);
+            float sa = ui.hoverAnim(sid, over);
+            if (star) d.glow(sx + 5.5f, sy + 5.5f, 9, Draw.alpha(Theme.WARN, 0.32f * come));
+            d.icon("star", sx - sa, sy - sa, 11 + 2 * sa, star ? Draw.alpha(Theme.WARN, come) : Draw.alpha(Draw.mix(0xFF4A3B2E, Theme.MUTED, sa), come));
+            if (over) ui.tooltip(Hammer.t(star ? "servers.star.off" : "servers.star.on"));
+            if (over && ui.click(sx - 3, sy - 3, 17, 17)) {
+                ServerMemory.toggleStar(e.address());
+                Hammer.platform().clickSound();
+            }
+            rx -= 19;
+        }
+        float statusW = status(ui, e, id, rx, y, h, compact);
         float tx = ix + icon + (compact ? 9 : 11);
         float textW = rx - statusW - 10 - tx;
-        GameText.name(d, e.name(), tx, y + (compact ? 5.5f : 7), compact ? 9 : 10.5f, textW);
+        float nx = tx;
+        if (e.state() == ServerState.ONLINE && !row.lan()) {
+            // it answered: a small green light that breathes
+            float pulse = Hammer.animations() ? 0.5f + 0.5f * (float) Math.sin(ui.time * 2.6f + order) : 0.5f;
+            float cy = y + (compact ? 10.5f : 13);
+            d.glow(tx + 3, cy, 5 + 2.5f * pulse, Draw.alpha(Theme.OK, (0.25f + 0.25f * pulse) * come));
+            d.circle(tx + 3, cy, 2.1f, Draw.alpha(Theme.OK, come));
+            nx += 10;
+        }
+        GameText.name(d, e.name(), nx, y + (compact ? 5.5f : 7), compact ? 9 : 10.5f, textW - (nx - tx));
         if (compact) {
-            String line = row.lan() ? address(e) : ServerText.plain(e.motd());
-            GameText.spans(d, ServerText.lines(row.lan() ? List.of(new Span(line, -1, 0)) : e.motd(), GameText.widthPx(d, textW, 8), 1, s -> d.g.mcTextWidth(s)), tx, y + 19, 8, 0);
+            if (row.lan()) GameText.text(d, GameText.cut(d, address(e), textW, 8), tx, y + 19, 8, GameText.MOTD);
+            else motd(d, e.motd(), tx, y + 19, textW, 1, come);
         } else if (row.lan()) {
             GameText.text(d, address(e), tx, y + 24, 8, GameText.MOTD);
             d.text(Hammer.t("servers.lan.game"), tx, y + 41, 7.5f, Theme.DIM, Font.MEDIUM);
         } else {
-            GameText.spans(d, ServerText.lines(e.motd(), GameText.widthPx(d, textW, 8), 2, s -> d.g.mcTextWidth(s)), tx, y + 24, 8, GameText.lineStep(d, 8));
+            motd(d, e.motd(), tx, y + 24, textW, 2, come);
+            long played = ServerMemory.played(e.address());
+            if (played > 0 && ServerText.lines(e.motd(), 100000, 2, String::length).size() < 2) {
+                d.text(Hammer.t("servers.played", WorldsScreen.ago(played, System.currentTimeMillis())), tx, y + 43, 7, Draw.alpha(Theme.DIM, come), Font.MEDIUM);
+            }
         }
 
         if (hot && ui.click(x, y, w, h)) {
@@ -398,8 +560,55 @@ public class ServersScreen extends UiScreen {
         }
     }
 
+    /**
+     * A server's description in our own typeface, in the server's colours and weights. Words drawn with runs of
+     * spaces or box characters (ASCII art) only line up in the game's own font – those, and letters our typeface
+     * does not have, stay in the game's font.
+     */
+    private static void motd(Draw d, List<Span> motd, float x, float y, float w, int maxLines, float alpha) {
+        if (ownTypeface(motd)) {
+            float size = 8.3f;
+            List<List<Span>> lines = ServerText.lines(motd, Math.round(w * 32), maxLines, s -> Math.round(ownWidth(d, s, size) * 32));
+            for (int i = 0; i < lines.size(); i++) SpanText.line(d, lines.get(i), x, y + i * 11.5f, size, w, GameText.MOTD, alpha);
+            return;
+        }
+        GameText.spans(d, ServerText.lines(motd, GameText.widthPx(d, w, 8), maxLines, s -> d.g.mcTextWidth(s)), x, y, 8, GameText.lineStep(d, 8));
+    }
+
+    /** The width of a styled piece ({@link ServerText#styled}) in our typeface. */
+    private static float ownWidth(Draw d, String styled, float size) {
+        boolean bold = styled.contains("§l");
+        StringBuilder plain = new StringBuilder();
+        for (int i = 0; i < styled.length(); i++) {
+            if (styled.charAt(i) == '§' && i + 1 < styled.length()) i++;
+            else plain.append(styled.charAt(i));
+        }
+        Font font = bold ? Font.BOLD : Font.MEDIUM;
+        String text = plain.toString();
+        if (!font.covers(text)) return d.g.mcTextWidth(text) * GameText.fontPx(d, size * 0.86f) / d.unit(); // as SpanText draws it
+        return d.textWidth(text, size, font);
+    }
+
+    public static boolean ownTypeface(List<Span> motd) {
+        int all = 0, missing = 0;
+        for (Span s : motd) {
+            String text = s.text();
+            if ((s.style() & Span.MAGIC) != 0 || text.contains("   ")) return false;
+            for (int i = 0; i < text.length(); i++) {
+                char c = text.charAt(i);
+                if (c >= 0x2500 && c <= 0x259F) return false; // lines and blocks to draw with
+                if (c == '\n') missing--;
+            }
+            all += text.length();
+            missing += Font.MEDIUM.missing(text);
+        }
+        // a sign or two our typeface lacks (●, ❤) is drawn in the game's font inside the line; a description in
+        // another script stays in the game's font as a whole
+        return missing * 4 <= all;
+    }
+
     /** Players, ping bars and (when the versions differ) the server's version, right-aligned; returns the width it took. */
-    private float status(Ui ui, ServerEntry e, float right, float y, float h, boolean compact) {
+    private float status(Ui ui, ServerEntry e, String id, float right, float y, float h, boolean compact) {
         Draw d = ui.d;
         if (e.lan()) {
             d.icon("wifi", right - 12, y + (h - 12) / 2f, 12, Theme.accentLight());
@@ -415,6 +624,14 @@ public class ServersScreen extends UiScreen {
             used = 24 + pw;
         }
         if (compact) return used;
+        if (players != null && e.max() > 0) {
+            // how full it is: a slim bar that fills up
+            float bw = Math.max(46, used);
+            float fill = ui.anim(id + ".full", Math.max(0.02f, Math.min(1f, e.online() / (float) e.max())), 3.5f);
+            d.rrect(right - bw, y + 41, bw, 3, 1.5f, 0x26FFFFFF);
+            d.rrect(right - bw, y + 41, bw * fill, 3, 1.5f, fill > 0.92f ? Theme.WARN : Theme.accent());
+            used = Math.max(used, bw);
+        }
         String under = switch (e.state()) {
             case ONLINE -> Hammer.t("servers.ms", e.ping());
             case OFFLINE -> Hammer.t("servers.state.offline");
@@ -464,16 +681,43 @@ public class ServersScreen extends UiScreen {
     }
 
     /** The server's own icon, or our placeholder while it has none. */
-    private static void icon(Ui ui, ServerEntry e, float x, float y, float size) {
+    /** The server's own icon with a glow in its colours; without one, a clean tile with the server's initial. */
+    private static void icon(Ui ui, ServerEntry e, float x, float y, float size, float alpha, boolean glow) {
         Draw d = ui.d;
-        float r = size * 0.2f;
+        float r = size * 0.18f;
+        int tint = tintOf(e);
+        if (glow) d.glow(x + size / 2f, y + size / 2f, size * 0.95f, Draw.alpha(tint, 0.20f * alpha));
         if (e.icon() != null) {
-            d.rrect(x - 1, y - 1, size + 2, size + 2, r, 0x33000000);
-            d.image(e.icon(), 64, 64, x, y, size, size, 0xFFFFFFFF);
+            d.rrect(x - 1.2f, y - 1.2f, size + 2.4f, size + 2.4f, 2.4f, Draw.alpha(Draw.mix(tint, 0xFF000000, 0.30f), 0.9f * alpha));
+            d.image(e.icon(), 64, 64, x, y, size, size, Draw.alpha(0xFFFFFFFF, alpha));
+            d.gradient(x, y, size, size * 0.4f, Draw.alpha(0xFFFFFFFF, 0.09f * alpha), 0x00FFFFFF);
             return;
         }
-        d.rgradient(x, y, size, size, r, 0xFF2E2218, 0xFF1A130C);
-        d.icon(e.lan() ? "wifi" : "server", x + size * 0.27f, y + size * 0.27f, size * 0.46f, Draw.alpha(Theme.accent(), 0.8f));
+        d.rgradient(x, y, size, size, r, Draw.alpha(Draw.mix(tint, 0xFF1A130C, 0.60f), alpha), Draw.alpha(Draw.mix(tint, 0xFF0E0A06, 0.86f), alpha));
+        d.frame(x, y, size, size, r, 0.7f, Draw.alpha(tint, 0.45f * alpha));
+        String letter = initial(e.name());
+        int ink = Draw.alpha(Draw.mix(tint, 0xFFFFFFFF, 0.6f), alpha);
+        if (e.lan()) d.icon("wifi", x + size * 0.27f, y + size * 0.27f, size * 0.46f, ink);
+        else if (letter != null) d.textCentered(letter, x + size / 2f, y + size * 0.22f, size * 0.5f, ink, Font.BOLD);
+        else d.icon("server", x + size * 0.27f, y + size * 0.27f, size * 0.46f, ink);
+    }
+
+    /** The first letter or digit of a server's name that our typeface has, in capitals – or null. */
+    public static String initial(String name) {
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (!Character.isLetterOrDigit(c)) continue;
+            String letter = String.valueOf(c).toUpperCase(java.util.Locale.ROOT);
+            return Font.BOLD.covers(letter) ? letter : null;
+        }
+        return null;
+    }
+
+    /** The colour of a server: of its icon, or – without one – a colour of its own made from its name. */
+    private static int tintOf(ServerEntry e) {
+        if (e.icon() != null) return IconTint.of(e.icon(), Theme.accent());
+        if (e.lan()) return Theme.accentLight();
+        return Draw.hsv(((e.name().hashCode() & 0x7FFFFFFF) % 360) / 360f, 0.55f, 1f);
     }
 
     // ───────────── the picked server ─────────────
@@ -500,49 +744,122 @@ public class ServersScreen extends UiScreen {
         Draw d = ui.d;
         float px = x + 16;
         float pw = w - 32;
+        int tint = tintOf(e);
+        boolean lanGame = e.lan();
+        boolean answered = answered(e);
 
-        // icon, name, address
+        // the head: the server's own icon large and soft behind its name, melting into the panel
+        float heroH = 70;
+        if (e.icon() != null) {
+            float hx = x + 6, hy = y + 6, hw = w - 12;
+            d.clip(hx, hy, hw, heroH);
+            float drift = Hammer.animations() ? (float) Math.sin(ui.time * 0.35f) * 4 : 0;
+            for (int k = 0; k < 4; k++) {
+                float ox = (k % 2 == 0 ? -6f : 6f) + drift, oy = k < 2 ? -6f : 6f;
+                d.image(e.icon(), 64, 64, hx + ox - 12, hy + heroH / 2f - hw / 2f + oy, hw + 24, hw + 24, 0x2AFFFFFF);
+            }
+            d.unclip();
+            int panel = 0xFF161009;
+            d.fill(hx, hy, hw, heroH, Draw.alpha(panel, 0.42f));
+            d.gradient(hx, hy + heroH * 0.25f, hw, heroH * 0.75f + 1, Draw.alpha(panel, 0f), panel);
+            d.fade(hx, hy, 30, heroH, panel, false);
+            d.fade(hx + hw - 30, hy, 30, heroH, panel, true);
+        }
+        d.glow(px + 24, y + 40, 78, Draw.alpha(tint, 0.13f));
         Aura.halo(ui, px + 24, y + 40, 50, 1f, false);
-        icon(ui, e, px, y + 16, 48);
-        GameText.name(d, e.name(), px + 60, y + 19, 13.5f, pw - 60);
+        icon(ui, e, px, y + 16, 48, 1f, true);
+
+        // a star of our own (kept on this computer, by the address)
+        float nameW = pw - 60;
+        if (!lanGame) {
+            boolean star = ServerMemory.starred(e.address());
+            if (star) d.glow(px + pw - 11, y + 27, 13, Draw.alpha(Theme.WARN, 0.25f));
+            if (ui.iconButton("servers.star", "star", px + pw - 22, y + 16, 22, Hammer.t(star ? "servers.star.off" : "servers.star.on"))) ServerMemory.toggleStar(e.address());
+            if (star) d.icon("star", px + pw - 16.5f, y + 21.5f, 11, Theme.WARN);
+            nameW -= 28;
+        }
+        GameText.name(d, e.name(), px + 60, y + 18, 13.5f, nameW);
         boolean hide = hidden();
-        d.icon(hide ? "hidden" : e.lan() ? "wifi" : "link", px + 60, y + 41, 8, hide ? Theme.WARN : Theme.DIM);
+        d.icon(hide ? "hidden" : lanGame ? "wifi" : "link", px + 60, y + 39, 8, hide ? Theme.WARN : Theme.DIM);
         if (hide) {
-            d.text(Hammer.t("servers.hidden_address"), px + 72, y + 40, 8, Theme.WARN, Font.MEDIUM);
-            if (ui.hover(px + 58, y + 38, pw - 60, 12)) ui.tooltip(Hammer.t("servers.hidden_address.tip"));
-        } else GameText.text(d, GameText.cut(d, e.address(), pw - 74, 8), px + 72, y + 40.5f, 8, 0xFFB9A797);
+            d.text(Hammer.t("servers.hidden_address"), px + 72, y + 38, 8, Theme.WARN, Font.MEDIUM);
+            if (ui.hover(px + 58, y + 36, pw - 60, 12)) ui.tooltip(Hammer.t("servers.hidden_address.tip"));
+        } else {
+            float cx;
+            if (Font.MEDIUM.covers(e.address())) {
+                String shown = d.ellipsis(e.address(), pw - 74 - 22, 8.5f, Font.MEDIUM);
+                cx = d.text(shown, px + 72, y + 37.5f, 8.5f, 0xFFC9B8A8, Font.MEDIUM) + 5;
+            } else {
+                String shown = GameText.cut(d, e.address(), pw - 74 - 22, 8);
+                cx = px + 72 + GameText.text(d, shown, px + 72, y + 38.5f, 8, 0xFFB9A797) + 5;
+            }
+            // the address to the clipboard, as Ctrl+C in the game's own form would give it
+            boolean copied = ui.time - copiedAt < 1.6f;
+            if (ui.iconButton("servers.copy", copied ? "check" : "copy", Math.min(cx, px + pw - 16), y + 34.5f, 16, Hammer.t(copied ? "servers.copied" : "servers.copy"))) {
+                Hammer.platform().setClipboard(e.address());
+                copiedAt = ui.time;
+            }
+        }
+        // does it fit our game – said exactly as the game itself judges the answer
+        float bx = px + 60;
+        if (!lanGame && answered) {
+            boolean fits = e.state() == ServerState.ONLINE;
+            String label = Hammer.t(fits ? "servers.fits" : "servers.fits.not");
+            float bw = d.textWidth(label, 7, Font.BOLD) + 22;
+            d.rrect(bx, y + 52, bw, 13, 6.5f, fits ? 0x2E5EE08D : 0x40FF5A5A);
+            d.icon(fits ? "check" : "warning", bx + 5, y + 54.5f, 8, fits ? Theme.OK : 0xFFFFB4B4);
+            d.text(label, bx + 16, y + 55, 7, fits ? Theme.OK : 0xFFFFB4B4, Font.BOLD);
+            if (!fits && ui.hover(bx, y + 52, bw, 13)) ui.tooltip(Hammer.t("servers.state.incompatible"));
+            bx += bw + 7;
+        }
+        long played = lanGame ? 0 : ServerMemory.played(e.address());
+        if (played > 0) {
+            String line = d.ellipsis(Hammer.t("servers.played", WorldsScreen.ago(played, System.currentTimeMillis())), px + pw - bx - 12, 7.5f, Font.MEDIUM);
+            d.icon("clock", bx, y + 54.5f, 8, Theme.DIM);
+            d.text(line, bx + 11, y + 54.5f, 7.5f, Theme.MUTED, Font.MEDIUM);
+        }
 
         // description
-        float my = y + 74;
-        float mh = 2 * GameText.lineStep(d, 8) + 12;
-        d.panel(px, my, pw, mh, 8, Theme.FIELD, Theme.LINE);
-        List<List<Span>> motd = ServerText.lines(e.lan() ? List.of(new Span(Hammer.t("servers.lan.game"), -1, 0)) : e.motd(), GameText.widthPx(d, pw - 20, 8), 2, s -> d.g.mcTextWidth(s));
-        if (motd.isEmpty() && (e.state() == ServerState.WAITING || e.state() == ServerState.PINGING)) d.textIn(Hammer.t("servers.state.pinging"), px + 10, my, mh, 8, Theme.DIM, Font.MEDIUM);
-        else GameText.spans(d, motd, px + 10, my + 7, 8, GameText.lineStep(d, 8));
+        float my = y + 78;
+        float mh = 2 * 11.5f + 13;
+        d.panel(px, my, pw, mh, 8, Draw.alpha(Theme.FIELD, 0.82f), Theme.LINE);
+        d.rrect(px, my + 7, 2, mh - 14, 1, Draw.alpha(tint, 0.8f));
+        if (e.motd().isEmpty() && !lanGame && (e.state() == ServerState.WAITING || e.state() == ServerState.PINGING)) d.textIn(Hammer.t("servers.state.pinging"), px + 10, my, mh, 8, Theme.DIM, Font.MEDIUM);
+        else motd(d, lanGame ? List.of(new Span(Hammer.t("servers.lan.game"), -1, 0)) : e.motd(), px + 10, my + 7, pw - 20, 2, 1f);
 
         // players, ping, version
         float ty = my + mh + 8;
         float tw = (pw - 12) / 3f;
-        boolean answered = e.state() == ServerState.ONLINE || e.state() == ServerState.INCOMPATIBLE;
         tile(ui, "users", Hammer.t("servers.players"), answered && e.online() >= 0 ? number(e.online()) + " / " + number(e.max()) : "–", Theme.TEXT, px, ty, tw);
-        String ping = e.lan() ? "LAN" : e.state() == ServerState.ONLINE ? Hammer.t("servers.ms", e.ping())
+        if (answered && e.online() >= 0 && e.max() > 0) {
+            float fill = ui.anim("servers.side.full." + selected + selectedLan, Math.max(0.02f, Math.min(1f, e.online() / (float) e.max())), 3.5f);
+            d.rrect(px + 8, ty + 37.5f, tw - 16, 2.5f, 1.25f, 0x26FFFFFF);
+            d.rrect(px + 8, ty + 37.5f, (tw - 16) * fill, 2.5f, 1.25f, fill > 0.92f ? Theme.WARN : Theme.accent());
+        }
+        String ping = lanGame ? "LAN" : e.state() == ServerState.ONLINE ? Hammer.t("servers.ms", e.ping())
                 : e.state() == ServerState.OFFLINE ? Hammer.t("servers.state.offline.short") : e.state() == ServerState.INCOMPATIBLE ? "–" : "…";
         int pingColour = e.state() == ServerState.OFFLINE ? Theme.ERR : e.state() == ServerState.ONLINE && e.ping() >= 300 ? Theme.WARN : Theme.TEXT;
         tile(ui, "ping", Hammer.t("servers.ping"), ping, pingColour, px + tw + 6, ty, tw);
+        if (!lanGame) bars(ui, e, px + tw + 6 + tw - 26, ty + 8, 18, 9);
         String version = e.version().isEmpty() ? "–" : e.version();
         tile(ui, "cube", Hammer.t("servers.version"), version, e.state() == ServerState.INCOMPATIBLE ? Theme.ERR : Theme.TEXT, px + 2 * (tw + 6), ty, tw);
-        if (e.state() == ServerState.INCOMPATIBLE && ui.hover(px + 2 * (tw + 6), ty, tw, 38)) ui.tooltip(Hammer.t("servers.state.incompatible"));
+        if (e.state() == ServerState.INCOMPATIBLE && ui.hover(px + 2 * (tw + 6), ty, tw, 44)) ui.tooltip(Hammer.t("servers.state.incompatible"));
 
         // from the bottom up: the second row of actions, join, resource packs
         float bottom = y + h - 16;
         float actionsY = bottom - 26;
         float joinY = actionsY - 40;
         float packsY = joinY - 34;
-        boolean lanGame = e.lan();
-        if (ui.button("servers.join", Hammer.t("servers.join"), "right", px, lanGame ? actionsY - 6 : joinY, pw, lanGame ? 32 : 34, Ui.Style.HERO)) {
+        float jy = lanGame ? actionsY - 6 : joinY, jh = lanGame ? 32 : 34;
+        if (Hammer.animations()) {
+            float pulse = 0.5f + 0.5f * (float) Math.sin(ui.time * 2.1f);
+            d.shadow(px, jy + 2, pw, jh, 12 + 4 * pulse, Draw.alpha(Theme.accent(), 0.16f + 0.10f * pulse));
+        }
+        if (ui.button("servers.join", Hammer.t("servers.join"), "right", px, jy, pw, jh, Ui.Style.HERO)) {
             join(new Row(e, selected, selectedLan));
             return true;
         }
+        Aura.sheen(ui, px, jy, pw, jh, 10, 0.6f, 1f);
         float sampleBottom = (lanGame ? actionsY - 6 : packsY) - 8;
         if (!lanGame) {
             // the server's own resource packs: ask / on / off
@@ -554,32 +871,46 @@ public class ServersScreen extends UiScreen {
             if (ui.button("servers.edit", Hammer.t("servers.edit"), "pen", px, actionsY, bw, 26, Ui.Style.SECONDARY)) openEdit(e);
             if (ui.button("servers.delete", Hammer.t("servers.delete"), "trash", px + bw + 6, actionsY, bw, 26, Ui.Style.DANGER)) openDelete();
             float ax = px + 2 * bw + 12;
-            if (arrow(ui, "servers.up", "up", ax, actionsY, selected > 0, Hammer.t("servers.up"))) move(-1);
-            if (arrow(ui, "servers.down", "down", ax + 32, actionsY, selected < savedCount - 1, Hammer.t("servers.down"))) move(1);
+            // the place in the game's own list – only where the rows are shown in that order
+            boolean ownOrder = tab == 0 && Hammer.config().serversSort == 0;
+            if (arrow(ui, "servers.up", "up", ax, actionsY, ownOrder && selected > 0, Hammer.t(ownOrder ? "servers.up" : "servers.move.sorted"))) move(-1);
+            if (arrow(ui, "servers.down", "down", ax + 32, actionsY, ownOrder && selected < savedCount - 1, Hammer.t(ownOrder ? "servers.down" : "servers.move.sorted"))) move(1);
         }
 
-        // who is playing: the names the server sent (the game shows them in a tooltip)
-        float sy = ty + 46;
+        // who is playing: the names the server sent (the game shows them in a tooltip), as chips
+        float sy = ty + 52;
         float room = sampleBottom - sy;
-        if (!e.players().isEmpty() && room >= 26) {
-            d.text(Hammer.t("servers.sample").toUpperCase(java.util.Locale.ROOT), px, sy, 7, Theme.accentLight(), Font.BOLD);
-            float size = 8;
-            float step = GameText.lineStep(d, size);
-            int fit = Math.max(1, (int) ((room - 13) / step));
-            int cols = pw >= 300 ? 3 : pw >= 200 ? 2 : 1;
-            int shown = Math.min(e.players().size(), fit * cols);
-            boolean more = shown < e.players().size();
-            if (more) shown = Math.max(1, shown - 1);
-            float colW = pw / cols;
-            for (int i = 0; i < shown; i++) {
-                float nx = px + (i / fit) * colW;
-                float ny = sy + 13 + (i % fit) * step;
-                List<List<Span>> line = ServerText.lines(ServerText.fromLegacy(e.players().get(i)), GameText.widthPx(d, colW - 8, size), 1, s -> d.g.mcTextWidth(s));
-                GameText.spans(d, line, nx, ny, size, 0);
-            }
-            if (more) {
-                int i = shown;
-                d.text(Hammer.t("servers.sample.more", e.players().size() - shown), px + (i / fit) * colW, sy + 13 + (i % fit) * step, 7.5f, Theme.DIM, Font.MEDIUM);
+        if (!e.players().isEmpty() && room >= 30) {
+            d.icon("users", px, sy + 0.5f, 8, Theme.accentLight());
+            d.text(Hammer.t("servers.sample").toUpperCase(java.util.Locale.ROOT), px + 12, sy + 1, 7, Theme.accentLight(), Font.BOLD);
+            float cx = px, cy = sy + 14, chipH = 15;
+            int shown = 0;
+            for (int i = 0; i < e.players().size(); i++) {
+                List<Span> name = ServerText.fromLegacy(e.players().get(i));
+                String plain = ServerText.plain(name);
+                if (plain.isBlank()) continue;
+                boolean own = ownTypeface(name);
+                float tw2 = Math.min(pw - 40, own ? SpanText.width(d, name, 7.5f) : d.g.mcTextWidth(plain) * GameText.fontPx(d, 7.5f) / d.unit());
+                float cw = tw2 + 21;
+                int left = e.players().size() - i;
+                float moreW = d.textWidth(Hammer.t("servers.sample.more", left), 7.5f, Font.MEDIUM) + 4;
+                if (cx + cw > px + pw) {
+                    cx = px;
+                    cy += chipH + 4;
+                }
+                boolean lastRow = cy + 2 * chipH + 4 > sy + room;
+                if (cy + chipH > sy + room || (lastRow && left > 1 && cx + cw + moreW > px + pw)) {
+                    d.text(Hammer.t("servers.sample.more", left), cx + 2, cy + 4, 7.5f, Theme.DIM, Font.MEDIUM);
+                    break;
+                }
+                float in = ui.enter(0.12f + Math.min(shown, 14) * 0.025f, 0.25f);
+                d.rrect(cx, cy, cw, chipH, 7.5f, Draw.alpha(0xFF2A2017, in));
+                d.frame(cx, cy, cw, chipH, 7.5f, 0.6f, Draw.alpha(Theme.LINE_STRONG, in));
+                d.circle(cx + 8, cy + chipH / 2f, 2.2f, Draw.alpha(Draw.hsv(((plain.hashCode() & 0x7FFFFFFF) % 360) / 360f, 0.5f, 1f), in));
+                if (own) SpanText.line(d, name, cx + 14, cy + 3.8f, 7.5f, tw2 + 1, Theme.TEXT, in);
+                else GameText.text(d, GameText.cut(d, plain, tw2, 7.5f), cx + 14, cy + 4, 7.5f, Theme.TEXT);
+                cx += cw + 4;
+                shown++;
             }
         }
         return false;
@@ -593,11 +924,13 @@ public class ServersScreen extends UiScreen {
 
     private static void tile(Ui ui, String icon, String label, String value, int colour, float x, float y, float w) {
         Draw d = ui.d;
-        d.panel(x, y, w, 38, 8, 0xFF1B140D, Theme.LINE);
-        d.icon(icon, x + 8, y + 7, 8, Theme.accent());
-        d.text(d.ellipsis(label.toUpperCase(java.util.Locale.ROOT), w - 26, 6.5f, Font.BOLD), x + 20, y + 7, 6.5f, Theme.DIM, Font.BOLD);
-        if (Font.BOLD.covers(value)) d.text(d.ellipsis(value, w - 16, 10, Font.BOLD), x + 8, y + 20, 10, colour, Font.BOLD);
-        else GameText.text(d, GameText.cut(d, value, w - 16, 8), x + 8, y + 22, 8, colour);
+        d.panel(x, y, w, 44, 8, 0xFF1B140D, Theme.LINE);
+        d.gradient(x + 1, y + 1, w - 2, 14, 0x0CFFFFFF, 0x00FFFFFF);
+        d.rrect(x + 6, y + 6, 14, 14, 4.5f, Draw.alpha(Theme.accent(), 0.16f));
+        d.icon(icon, x + 9, y + 9, 8, Theme.accent());
+        d.text(d.ellipsis(label.toUpperCase(java.util.Locale.ROOT), w - 32, 6.5f, Font.BOLD), x + 25, y + 10, 6.5f, Theme.DIM, Font.BOLD);
+        if (Font.BOLD.covers(value)) d.text(d.ellipsis(value, w - 16, 10, Font.BOLD), x + 8, y + 22.5f, 10, colour, Font.BOLD);
+        else GameText.text(d, GameText.cut(d, value, w - 16, 8), x + 8, y + 24, 8, colour);
     }
 
     private static boolean arrow(Ui ui, String id, String icon, float x, float y, boolean enabled, String tip) {
@@ -607,7 +940,7 @@ public class ServersScreen extends UiScreen {
         float a = ui.hoverAnim(id, hot);
         d.panel(x, y, 26, 26, 7, Draw.mix(Theme.CARD, Theme.CARD_HOVER, a), Draw.mix(Theme.LINE, Theme.accent(), a * 0.8f));
         d.icon(icon, x + 8, y + 8, 10, enabled ? Draw.mix(Theme.MUTED, Theme.TEXT, a) : 0xFF4A3D31);
-        if (hot) ui.tooltip(tip);
+        if (ui.hover(x, y, 26, 26)) ui.tooltip(tip);
         if (enabled && ui.click(x, y, 26, 26)) {
             Hammer.platform().clickSound();
             return true;

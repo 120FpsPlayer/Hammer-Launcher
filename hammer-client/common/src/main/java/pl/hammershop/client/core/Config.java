@@ -55,6 +55,8 @@ public final class Config {
     /** Saved as "settingsScreen": the word "options" in the file is the launcher's order for the game options. */
     public boolean settingsScreen = true;
     public boolean serversCompact = false;
+    /** How our server screen orders the servers (the game's own order is never changed): 0 as in the game, 1 most players, 2 lowest ping, 3 name. */
+    public int serversSort = 0;
     /** „Jeden gracz” in the Hammer look (the game's world list behind it). */
     public boolean worldsScreen = true;
     /** The worlds as a plain list instead of the carousel. */

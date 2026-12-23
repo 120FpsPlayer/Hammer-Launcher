@@ -67,7 +67,8 @@ public final class FakePlatform implements Platform, Game {
     public void localChat(String text) { chat.add(text); }
     public void pingSound() { pings++; }
     public String clipboard() { return "schowek"; }
-    public void setClipboard(String text) { }
+    public String copied;
+    public void setClipboard(String text) { copied = text; }
     public boolean keyHeld(String id) { return false; }
     /** Keys pressed once since the last tick – each press is read once, as the game's consumeClick(). */
     public final java.util.Set<String> pressed = new java.util.HashSet<>();
