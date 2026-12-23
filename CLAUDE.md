@@ -957,6 +957,28 @@ AI panel („Jarvis”) begins with nothing else.
   Hammer AI's card still sends `duration`. Every other date field of the panel (codes, gift codes, contests) got the
   same calendar. `test/giveaway-edit.test.js` (API + the form in a browser at 1366 / 390). Hammer AI cannot edit a
   giveaway yet. Ran only against the fake Discord.
+- **Poradniki, Głosowanie, Panel twórcy** (website + bot only, live after „Wdróż”, no launcher needed; the owner, 23
+  December: „Poradniki: np. „Jak zwiększyć FPS w Minecrafcie” … Panel twórcy: streamer sam widzi, ile osób użyło jego
+  kodu i ile zarobił młotków … Głosowanie: gracze wybierają, co dodasz następne … panel twórcy dodaj po prostu do
+  profilu”; from the same list he wanted **nothing for Discord and nothing for the launcher itself**):
+  - **Poradniki** – `/poradniki` + twelve guides `/poradniki/<slug>` (`src/web/guides.js` = the list, titles, „W
+    skrócie”, what to read next, the page around a text; `web/pages/poradniki/<slug>.html` = the texts, tokens
+    `[[clip]]`, `[[pic]]`, `[[hammer …]]`, `[[tip]]`, `[[warn]]`). For people from a search engine: useful without the
+    launcher too, no promised FPS numbers, no launcher version. Each has its own title, description, canonical, contents,
+    JSON-LD (TechArticle + BreadcrumbList) and `<lastmod>` in the sitemap. `test/guides.test.js` keeps the facts equal to
+    the launcher's code (the RAM table = `recommendMemory`, the weak-PC table = `OPTION_PRESETS`, Java, mod and shader
+    names) and opens every page and link. A new guide = an entry in `GUIDES` + a text file; after a change to a text move
+    its `updated`. Three stand on the start page (`TOP`), links on Pomoc, in the menu and the footer.
+  - **Głosowanie** – `/glosowanie` (`src/web/polls.js`, `web/public/assets/admin-votes.js`): the owner makes a voting in
+    /admin → „Głosowanie” (2–10 ideas, how many one may pick, an optional end) – nothing is public before that, the page
+    then says there is no voting. One vote per Discord account, changeable until the end; results only after voting; nobody
+    sees who voted for what. After the end an idea can be marked „Robimy” / „Już jest”. No Discord announcements.
+  - **Panel twórcy** – a section on `/profil` (`src/web/creators.js`, `creator` in `GET /api/profile/me`) shown only to the
+    Discord account of a creator code (or the one whose linked Minecraft account gets its młotki): purchases, how many
+    different people, młotki earned (from the code and from „Wspieraj twórcę”), supporters now, 30 days as bars, the last
+    8 purchases, „Kopiuj link z kodem”. Never who bought and never money. Daily numbers of „Wspieraj twórcę” are kept from
+    this deploy on (`support.days`, 60 days), older ones only in the total.
+  Ran only against the fakes, in Chromium at 1366 / 390.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).

@@ -1,0 +1,55 @@
+  <section class="page-top" aria-labelledby="page-h">
+    <div class="page-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow gold"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg>Społeczność</p>
+      <h1 id="page-h">Co dodać następne? Ty wybierasz</h1>
+      <p class="sub">Zaznacz pomysły, które chcesz zobaczyć w&nbsp;Hammer Launcherze i&nbsp;w&nbsp;grze. Najpierw robimy to, co ma najwięcej głosów.</p>
+    </div>
+  </section>
+
+  <section class="section first" aria-label="Głosowanie">
+    <div class="wrap vote-page" id="vote-page">
+      <p class="notice" id="vote-wait" role="status">Wczytuję głosowanie…</p>
+
+      <div class="vote-now" id="vote-now" hidden>
+        <div class="vote-head">
+          <div class="vote-copy">
+            <p class="profile-pills" id="vote-pills"></p>
+            <h2 id="vote-title">Głosowanie</h2>
+            <p class="contest-desc" id="vote-text"></p>
+          </div>
+          <div class="contest-clock" id="vote-clock-box"><span id="vote-clock-label">Do końca</span><b id="vote-clock">—</b></div>
+        </div>
+        <div class="vote-options" id="vote-options" role="group" aria-labelledby="vote-title"></div>
+        <div class="vote-bar" id="vote-bar">
+          <p id="vote-hint" aria-live="polite"></p>
+          <div class="vote-acts">
+            <button class="btn ghost" type="button" id="vote-cancel" hidden>Zostaw jak było</button>
+            <button class="btn ghost" type="button" id="vote-change" hidden>Zmień głos</button>
+            <button class="btn primary" type="button" id="vote-send">Oddaj głos</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="empty-card" id="vote-none" hidden>
+        <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg></span>
+        <h2>Teraz nie ma głosowania</h2>
+        <p>Następne pojawi się tutaj, gdy zbierzemy nowe pomysły. Zajrzyj za jakiś czas albo podrzuć nam swój.</p>
+      </div>
+
+      <div class="vote-past" id="vote-past" hidden>
+        <h2>Już wybrane przez graczy</h2>
+        <div class="vote-past-list" id="vote-past-list"></div>
+      </div>
+
+      <div class="vote-idea">
+        <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-send"/></svg></span>
+        <div>
+          <h2>Masz własny pomysł?</h2>
+          <p>Napisz go na naszym Discordzie: otwórz ticket <b>„Inne”</b> i&nbsp;opisz, co by Ci się przydało. Najlepsze pomysły trafiają do następnego głosowania.</p>
+        </div>
+        <a class="btn ghost" href="#" data-discord target="_blank" rel="noopener" hidden><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg>Podrzuć pomysł</a>
+      </div>
+      <p class="muted small vote-fine">Jedno konto Discord – jeden głos, który możesz zmienić do końca głosowania. Nikt nie widzi, kto na co głosował.</p>
+    </div>
+  </section>

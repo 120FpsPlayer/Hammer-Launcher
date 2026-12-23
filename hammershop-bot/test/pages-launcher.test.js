@@ -26,6 +26,7 @@ const webStore = require('../src/web/store');
 const webAuth = require('../src/web/discord');
 const releases = require('../src/web/releases');
 const pages = require('../src/web/pages');
+const guides = require('../src/web/guides');
 const { createWebServer } = require('../src/web/server');
 
 const person = (id, name) => ({ id, username: name.toLowerCase(), global_name: name, avatar: null });
@@ -44,6 +45,8 @@ const SITE = [
   ['/ranking', 'Ranking FPS – Hammer Launcher', /Ranking FPS/],
   ['/galeria', 'Galeria graczy – Hammer Launcher', /Galeria graczy/],
   ['/konkurs', 'Konkurs na zrzut ekranu – Hammer Launcher', /Konkurs na zrzut ekranu/],
+  ['/glosowanie', 'Głosowanie – co dodać następne – Hammer Launcher', /co dod/i],
+  ['/poradniki', 'Poradniki do Minecrafta – FPS, mody, shadery – Hammer Launcher', /Poradniki do Minecrafta/],
   ['/pomoc', 'Pomoc i częste pytania – Hammer Launcher', /Częste pytania/],
   ['/kontakt', 'Kontakt – Hammer Launcher', /Napisz do nas/],
   ['/hammershop', 'HammerShop – współtwórca Hammer Launchera', /HammerShop – współtwórca Hammer Launchera/],
@@ -333,7 +336,8 @@ test('robots.txt and the sitemap name the pages – not the panel, the API or th
   assert.ok(robots.body.includes(`Sitemap: ${base}/sitemap.xml`));
   const map = await call('GET', '/sitemap.xml');
   assert.deepEqual([map.status, map.headers.get('content-type')], [200, 'application/xml; charset=utf-8']);
-  assert.deepEqual([...map.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), SITE.map(([address]) => base + address));
+  // The pages, then the guides (test/guides.test.js opens every one of them).
+  assert.deepEqual([...map.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), [...SITE.map(([address]) => address), ...guides.GUIDES.map((g) => `/poradniki/${g.slug}`)].map((address) => base + address));
 });
 
 test('an expired Hammer+ order is marked and carries no code; the ones that still run keep theirs', async () => {

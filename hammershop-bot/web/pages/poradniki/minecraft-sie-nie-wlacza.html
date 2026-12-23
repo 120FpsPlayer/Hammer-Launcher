@@ -1,0 +1,50 @@
+<h2 id="szybko">Zacznij od tego</h2>
+<ol>
+<li><b>Uruchom komputer ponownie</b> i spróbuj jeszcze raz. Serio – czasem poprzednia gra dalej wisi w tle.</li>
+<li><b>Przypomnij sobie, co się zmieniło.</b> Nowy mod, shader, paczka tekstur albo sterownik? Cofnij to.</li>
+<li><b>Uruchom grę bez modów.</b> Działa? Problem jest w modach. Nie działa? Czytaj dalej.</li>
+</ol>
+
+<h2 id="raport">Gdzie jest napisane, co się stało</h2>
+<p>Otwórz folder gry (<kbd>Win</kbd>+<kbd>R</kbd> → <code>%appdata%\.minecraft</code>) i zajrzyj do:</p>
+<ul>
+<li><code>crash-reports</code> – najnowszy plik. Najważniejsza jest linia <b>„Description”</b> i kilka linii pod nią.</li>
+<li><code>logs\latest.log</code> – koniec pliku, gdy raportu nie ma.</li>
+<li><code>hs_err_pid….log</code> – ten plik zostawia Java, gdy padnie sterownik albo ona sama.</li>
+</ul>
+
+<h2 id="bledy">Najczęstsze błędy i co znaczą</h2>
+<table>
+<thead><tr><th>Co widzisz</th><th>Przyczyna</th><th>Co zrobić</th></tr></thead>
+<tbody>
+<tr><td><code>OutOfMemoryError</code></td><td>Za mało RAM-u dla gry</td><td>Dodaj 1–2 GB, <a href="{{base}}/poradniki/ile-ram-do-minecrafta">ale nie więcej niż połowę</a></td></tr>
+<tr><td><code>Could not reserve enough space</code></td><td>Ustawione za dużo RAM-u</td><td>Zmniejsz pamięć gry</td></tr>
+<tr><td><code>UnsupportedClassVersionError</code></td><td>Zła wersja Javy</td><td>Tabela poniżej</td></tr>
+<tr><td><code>requires … fabric-api</code></td><td>Brakuje moda-biblioteki</td><td>Pobierz go w tej samej wersji gry</td></tr>
+<tr><td><code>Mixin</code> i nazwa moda</td><td>Mod nie pasuje do gry albo do innego moda</td><td>Zaktualizuj go albo wyłącz</td></tr>
+<tr><td><code>GLFW error</code>, <code>OpenGL</code></td><td>Sterownik karty graficznej</td><td>Zainstaluj nowy ze strony NVIDIA, AMD lub Intela</td></tr>
+<tr><td><code>OUT_OF_DEVICE_MEMORY</code></td><td>Karcie zabrakło pamięci</td><td>Lżejsze tekstury, bez shaderów, mniejszy zasięg</td></tr>
+</tbody>
+</table>
+
+<h2 id="java">Jaka Java do której wersji</h2>
+<table class="numbers" id="java-tabela">
+<thead><tr><th>Minecraft</th><th>Java</th></tr></thead>
+<tbody>
+<tr><td>do 1.16.5</td><td>8</td></tr>
+<tr><td>1.17 i 1.17.1</td><td>16</td></tr>
+<tr><td>1.18 – 1.20.4</td><td>17</td></tr>
+<tr><td>1.20.5 – 1.21.11</td><td>21</td></tr>
+<tr><td>od 26.1</td><td>25</td></tr>
+</tbody>
+</table>
+<p>Oficjalny launcher i nasz pobierają właściwą Javę same. Błąd pojawia się zwykle wtedy, gdy ktoś kiedyś ustawił ją ręcznie – wróć do ustawienia domyślnego.</p>
+
+<h2 id="mody">Jak znaleźć mod, który psuje grę</h2>
+<p>Masz 40 modów i nie wiesz, który to? Wyjmij z folderu <code>mods</code> <b>połowę</b>. Jeśli gra ruszy, winny jest w tej wyjętej połowie, a jeśli nie – w tej, która została. Powtarzaj z połową połowy. Z 40 modów znajdziesz go w pięć–sześć prób. Biblioteki, takie jak Fabric API, zostaw przez cały czas.</p>
+
+<h2 id="hammer">Launcher, który tłumaczy błąd</h2>
+[[hammer Awaria po polsku]]
+<p>Gdy gra się wysypie, launcher czyta raport za Ciebie i pisze prostymi słowami, co się stało i co kliknąć – na przykład „Grze zabrakło pamięci RAM” albo „Mody się nie zgadzają”. <b>Kontrola modów</b> łapie wiele takich kłopotów, zanim uruchomisz grę, a zepsuty mod wyłączasz jednym kliknięciem.</p>
+[[/hammer]]
+[[tip]]<p>Wysyłasz komuś raport? Wklej cały plik, nie zrzut ostatnich trzech linii. Zanim go wyślesz, zerknij, czy nie ma w nim Twojego imienia z nazwy folderu użytkownika.</p>[[/tip]]

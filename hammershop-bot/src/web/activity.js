@@ -39,6 +39,7 @@ const AREAS = [
   [/^⭐/, 'featured'],
   [/^🖼️|^📊|^⛔|^✅/, 'community'],
   [/^🏆/, 'contests'],
+  [/^🗳️|^🗑️ Usunięto głosowanie/, 'votes'], // /admin → „Głosowanie” (src/web/polls.js)
   [/^🎉/, 'contests'], // a Discord giveaway started, ended or rerolled from the panel – the same tab
   [/^🧹/, 'stats'],
   [/^😀|^🧩/, 'discord'],
@@ -72,6 +73,7 @@ const LOOKS = {
   featured: ['⭐', 'Polecane serwery', 'serwery'],
   community: ['🖼️', 'Społeczność', 'spolecznosc'],
   contests: ['🏆', 'Konkursy', 'konkursy'],
+  votes: ['🗳️', 'Głosowanie', 'glosowanie'],
   stats: ['📊', 'Statystyki', 'pulpit'],
   discord: ['💬', 'Discord', 'pulpit'],
   orders: ['💳', 'Zamówienia i płatności', 'zamowienia'],

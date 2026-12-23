@@ -76,6 +76,7 @@ const contact = require('./contact');
 const pages = require('./pages');
 const profiles = require('./profiles');
 const contests = require('./contests');
+const polls = require('./polls');
 const serviceStatus = require('./status');
 const codes = require('./codes'); // „Kody” – promo / creator codes and items on a code
 const shop = require('./shop'); // „Sklep” – młotki 🔨: the wallets, the packs, what was bought
@@ -1100,8 +1101,10 @@ async function handle(req, res) {
   }
   // Player profiles and the screenshot contest (src/web/profiles.js, src/web/contests.js) – Hammer Launcher's own site.
   if (profile.launcher && p.startsWith(profiles.PREFIX)) {
-    return profiles.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk, plusUntil, changed: profileChanged, ip: clientIp });
+    return profiles.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk, plusUntil, changed: profileChanged, ip: clientIp, site: web().publicUrl, currency: hooks.currency() });
   }
+  // „Głosowanie” (src/web/polls.js): players choose what comes next.
+  if (profile.launcher && (p === polls.PREFIX || p.startsWith(`${polls.PREFIX}/`))) return polls.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk });
   if (profile.launcher && (p === '/api/contest' || p.startsWith('/api/contest/'))) return contests.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk });
   if (!p.startsWith('/api/shop/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Niedozwolona metoda');

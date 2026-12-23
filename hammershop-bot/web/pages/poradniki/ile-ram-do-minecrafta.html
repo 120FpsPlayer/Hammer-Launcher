@@ -1,0 +1,35 @@
+<h2 id="tabela">Tabela: ile ustawić</h2>
+<p>Te wartości ustawia nasz launcher, gdy pamięć jest na „automatycznie”:</p>
+<table class="numbers" id="ram-tabela">
+<thead><tr><th>Pamięć komputera</th><th>Bez modów</th><th>Kilkanaście modów</th><th>Około 100 modów</th></tr></thead>
+<tbody>
+<tr><td>4 GB</td><td>1,5 GB</td><td>2 GB</td><td>2 GB</td></tr>
+<tr><td>8 GB</td><td>2,5 GB</td><td>3 GB</td><td>4 GB</td></tr>
+<tr><td>16 GB</td><td>4 GB</td><td>4 GB</td><td>6 GB</td></tr>
+<tr><td>32 GB</td><td>6 GB</td><td>6 GB</td><td>8 GB</td></tr>
+</tbody>
+</table>
+<p>Grasz w paczkę modów, w której jest ich 200 i więcej? Zajrzyj do jej opisu – autor zwykle podaje, ile potrzebuje. Najczęściej jest to 6–8 GB.</p>
+
+<h2 id="za-duzo">Dlaczego nie „ile się da”?</h2>
+<p>Są dwa powody:</p>
+<ul>
+<li><b>System też potrzebuje pamięci.</b> Jeśli oddasz grze 7 z 8 GB, Windows zacznie przerzucać dane na dysk i wszystko stanie.</li>
+<li><b>Java sprząta pamięć porcjami.</b> Im więcej jej ma, tym więcej śmieci zbiera się naraz – i tym dłużej gra stoi, gdy je sprząta. Widać to jako krótkie zacięcie co kilkanaście sekund.</li>
+</ul>
+<p>Dlatego: <b>nigdy więcej niż połowa</b> pamięci komputera, a powyżej 12 GB prawie nikt niczego nie zyskuje.</p>
+
+<h2 id="za-malo">Po czym poznać, że jest za mało</h2>
+<p>Naciśnij <kbd>F3</kbd> i znajdź po prawej „Mem”. Liczba rośnie, spada i znów rośnie – to normalne. Źle jest, gdy ciągle trzyma się ponad 90%, gra przycina się co kilka sekund albo wyłącza się z błędem <code>OutOfMemoryError</code>. Wtedy dodaj 1 GB i sprawdź jeszcze raz.</p>
+
+<h2 id="jak">Jak to zmienić</h2>
+<h3>W oficjalnym launcherze</h3>
+<ol>
+<li>Otwórz zakładkę <b>Instalacje</b>.</li>
+<li>Przy swojej wersji kliknij <b>⋯ → Edytuj → Więcej opcji</b>.</li>
+<li>W polu <b>Argumenty JVM</b> znajdź <code>-Xmx</code> z liczbą, np. <code>-Xmx2G</code>, i zmień ją, np. na <code>-Xmx4G</code>. Zapisz.</li>
+</ol>
+[[hammer Pamięć na „automatycznie”]]
+<p>Nie musisz niczego liczyć: launcher dobiera pamięć do komputera i liczby modów <b>przy każdym starcie</b>. Gdy dodasz dużo modów, sam ją zwiększy. Wolisz swoją wartość? Ustawisz ją suwakiem w <b>Optymalizacja → Java i pamięć</b> – dla każdej instancji osobno.</p>
+[[/hammer]]
+[[warn]]<p>Gra w ogóle nie startuje po zmianie? Pewnie ustawiłeś więcej, niż komputer może dać. Wróć do wartości z tabeli.</p>[[/warn]]

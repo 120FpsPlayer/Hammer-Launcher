@@ -1,0 +1,35 @@
+<h2 id="dwie-karty">Dlaczego tak się dzieje</h2>
+<p>Laptop do gier ma zwykle <b>dwie karty graficzne</b>: słabą, wbudowaną w procesor, i mocną – NVIDIĘ albo Radeona. Windows sam wybiera, której użyć, żeby oszczędzać prąd. Minecraft działa na Javie, a Java nie wygląda dla Windowsa jak gra – więc często dostaje tę słabą.</p>
+
+<h2 id="sprawdz">Sprawdź to w 10 sekund</h2>
+<ol>
+<li>Wejdź do świata i naciśnij <kbd>F3</kbd>.</li>
+<li>Po prawej stronie znajdź nazwę karty graficznej.</li>
+<li>Jest tam „Intel UHD”, „Intel Iris Xe” albo samo „AMD Radeon Graphics”, a w laptopie masz GeForce’a lub Radeona RX? Gra działa na złej karcie.</li>
+</ol>
+
+<h2 id="windows">Ustaw mocną kartę w Windowsie</h2>
+<ol>
+<li>Otwórz <b>Ustawienia → System → Ekran → Grafika</b>.</li>
+<li>Dodaj aplikację: <b>Przeglądaj</b> i wskaż plik <code>javaw.exe</code>, na którym działa Minecraft.</li>
+<li>Kliknij dodaną Javę → <b>Opcje</b> → <b>„Wysoka wydajność”</b> → Zapisz.</li>
+<li>Uruchom grę od nowa i jeszcze raz sprawdź <kbd>F3</kbd>.</li>
+</ol>
+[[tip]]<p>Nie wiesz, gdzie jest <code>javaw.exe</code>? Włącz grę, otwórz Menedżer zadań → „Szczegóły”, kliknij <code>javaw.exe</code> prawym przyciskiem i wybierz „Otwórz lokalizację pliku”.</p>[[/tip]]
+
+<h2 id="nvidia">Masz kartę NVIDIA?</h2>
+<p>Ustawienie w Panelu sterowania NVIDIA potrafi wygrać z tym z Windowsa, więc zmień je też tam: <b>Zarządzaj ustawieniami 3D → Ustawienia programu → Dodaj</b>, wskaż ten sam plik i wybierz <b>„Wysokowydajny procesor NVIDIA”</b>.</p>
+
+<h2 id="vsync">Karta jest dobra, a FPS dalej 30?</h2>
+<ul>
+<li><b>Wyłącz synchronizację pionową.</b> Na ekranie 60 Hz, gdy gra choć raz nie zdąży, FPS spada skokiem do 30, a potem do 20.</li>
+<li><b>Podłącz ładowarkę.</b> Na baterii laptop ogranicza procesor i kartę. Sterownik NVIDIA ma też własny limit klatek na baterii – Battery Boost.</li>
+<li><b>Sprawdź temperaturę.</b> Gdy laptop jest gorący, sam zwalnia. Postaw go na twardym blacie i przeczyść wloty powietrza.</li>
+<li><b>Tryb zasilania:</b> Ustawienia → System → Zasilanie i bateria → „Najlepsza wydajność”.</li>
+</ul>
+
+<h2 id="hammer">Jak pomaga w tym launcher</h2>
+[[hammer Sprawdza kartę za Ciebie]]
+<p>Przy każdym starcie launcher prosi Windowsa o mocniejszą kartę. Po uruchomieniu gry sprawdza, na której <b>naprawdę</b> rysuje. Jeśli na słabszej – pokazuje ostrzeżenie i prowadzi krok po kroku, z przyciskiem, który otwiera właściwe ustawienia i kopiuje ścieżkę Javy.</p>
+<p>Jest też <b>Tryb laptopa</b>: gdy odłączysz ładowarkę, gra przechodzi na lżejszą grafikę, a po podłączeniu wraca Twoja. Wyłączony – launcher niczego nie zmienia.</p>
+[[/hammer]]

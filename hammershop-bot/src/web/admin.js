@@ -175,6 +175,9 @@
  *                                results posted on Discord
  *   DELETE contests/<id>/entries/<entryId>   an entry out (its votes go with it)
  *   DELETE contests/<id>          a contest that gave no prizes
+ *   GET    votes                 → „Głosowanie” (/glosowanie – src/web/polls.js): every voting with its numbers, never who voted
+ *   POST   votes { title, text, picks, end (ms | null), options [{ id?, icon, title, text, area }] } (owner) · PUT votes/<id> ·
+ *          POST votes/<id>/close · POST votes/<id>/state { option, state: 'doing' | 'done' | null } · DELETE votes/<id>
  *
  * Every change must come from the panel itself (the Origin header is required and must be this site), and each one is
  * written to the bot's log channel with who did it (a message marked as read keeps that on itself: readBy, readAt).
@@ -877,6 +880,7 @@ async function api(req, res, url, h) {
     }
     if ((route === 'offers' || route === 'subscriptions') && profile.launcher) return require('./offersadmin').handle(req, res, url, h, { head: route, arg: null, method, owner, ownerOnly, log, user, readBytes });
     // „Media” – creators of the 🎬 Media programme and their films for the team (src/web/mediaadmin.js)
+    if (head === 'votes' && profile.launcher) return require('./polls').admin(req, res, h, { arg, method });
     if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user });
     return h.fail(res, 404, 'Nie znaleziono');
   }
@@ -1120,6 +1124,9 @@ async function api(req, res, url, h) {
     if (changes.length) await log(`🎉 Giveaway **${gw.prize}** zmieniony z panelu – ${changes.map(giveawayChangeWords).join(' · ')}`);
     return h.send(res, 200, { ...(await h.giveaways.info()), owner, leader: true, edited: { id: gw.id, prize: gw.prize, changes: changes.map((c) => c.what) } });
   }
+
+  // „Głosowanie”: what comes next, chosen by the players on /glosowanie (src/web/polls.js).
+  if (head === 'votes' && profile.launcher) return require('./polls').admin(req, res, h, { arg, method, body, ownerOnly, log, user });
 
   // „Konkursy”: the screenshot contest on /konkurs (src/web/contests.js).
   if (head === 'contests' && profile.launcher) {
