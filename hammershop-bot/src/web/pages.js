@@ -13,6 +13,11 @@
  *   galeria        /galeria        players' screenshots sent from the launcher and approved by the team (src/web/community.js)
  *   konkurs        /konkurs        „Konkurs na zrzut ekranu”: the contest that runs, its entries and votes, past winners
  *                                  (Hammer Launcher's own site only – src/web/contests.js)
+ *   glosowanie     /glosowanie     „Głosowanie”: what the players want next – the ideas, the results after voting, what won
+ *                                  before (Hammer Launcher's own site only – src/web/polls.js)
+ *   poradniki      /poradniki      „Poradniki”: short how-to pages for people coming from a search engine; every guide has an
+ *                                  address of its own, /poradniki/<slug> (GUIDE_PAGES below, src/web/guides.js, the texts
+ *                                  in web/pages/poradniki/ – Hammer Launcher's own site only)
  *   pomoc          /pomoc          frequent questions, where to get help
  *   kontakt        /kontakt        the contact form
  *   hammershop     /hammershop     HammerShop, the co-creator (Hammer Launcher's own site only)
@@ -57,6 +62,7 @@ const path = require('node:path');
 const profile = require('../lib/profile');
 const config = require('../lib/config');
 const { stampAssets, ASSET_REF } = require('./stamp');
+const guides = require('./guides');
 
 const DIR = path.join(__dirname, '..', '..', 'web', 'pages');
 const BASE = profile.launcher ? '' : '/launcher';
@@ -114,6 +120,16 @@ const PAGES = [
     description: 'Konkurs na najlepszy zrzut ekranu z Minecrafta: zgłoś swój zrzut z galerii graczy, głosuj na innych i wygraj dni Hammer+.',
   },
   {
+    id: 'glosowanie', slug: 'glosowanie', file: 'glosowanie.html', only: 'launcher',
+    title: `Głosowanie – co dodać następne – ${BRAND}`,
+    description: 'Gracze wybierają, co dodamy następne do Hammer Launchera i Hammer Clienta. Zaloguj się przez Discord, zaznacz swoje pomysły i zobacz wyniki.',
+  },
+  {
+    id: 'poradniki', slug: 'poradniki', file: 'poradniki.html', only: 'launcher',
+    title: `Poradniki do Minecrafta – FPS, mody, shadery – ${BRAND}`,
+    description: 'Poradniki do Minecrafta po polsku: jak zwiększyć FPS, ile RAM-u przydzielić, jak zainstalować mody i shadery, jak grać ze znajomymi bez serwera i co zrobić, gdy gra się nie włącza.',
+  },
+  {
     id: 'pomoc', slug: 'pomoc', file: 'pomoc.html',
     title: `Pomoc i częste pytania – ${BRAND}`,
     description: 'Odpowiedzi na częste pytania o Hammer Launcher: pobieranie, instalacja, konto Microsoft, aktualizacje i Hammer+. Nie ma Twojego pytania? Napisz do nas.',
@@ -163,8 +179,14 @@ const PERSONAL = profile.launcher
 /** A player's public profile (/u/<nick>): a Minecraft nick, as Mojang allows them. */
 const PLAYER = /^\/u\/([A-Za-z0-9_]{1,16})$/;
 
-const byId = new Map([...PAGES, ...PERSONAL].map((p) => [p.id, p]));
-const bySlug = new Map([...PAGES, ...PERSONAL].map((p) => [p.slug, p]));
+/** „Poradniki” (Hammer Launcher's own site only): one page per guide, /poradniki/<slug>; `nav`: the menu marks „Poradniki”. */
+const GUIDE_PAGES = profile.launcher
+  ? guides.GUIDES.map((g) => ({ id: `poradnik-${g.slug}`, slug: `poradniki/${g.slug}`, guide: g, nav: 'poradniki', title: `${g.title} – ${BRAND}`, ogTitle: g.title, description: g.description, updated: g.updated }))
+  : [];
+
+const EVERY = [...PAGES, ...GUIDE_PAGES, ...PERSONAL];
+const byId = new Map(EVERY.map((p) => [p.id, p]));
+const bySlug = new Map(EVERY.map((p) => [p.slug, p]));
 /** Addresses that were pages of their own and are parts of a page now: the old address → [the page, its part]. */
 const MOVED = new Map([['hammer-client', ['funkcje', 'hammer-client']], ['wyglad', ['funkcje', 'wyglad']]]);
 
@@ -199,6 +221,7 @@ function resolve(pathname) {
     }
     if (clean.startsWith('/assets/')) return null;
     if (clean === '/profil/polacz') return { page: byId.get('polacz') };
+    if (clean.startsWith('/poradniki/')) return { page: bySlug.get(clean.slice(1)) ?? NOT_FOUND };
     const player = PLAYER.exec(clean);
     if (player) return { player: player[1] };
     return /^\/[a-z0-9-]+$/.test(clean) ? bySlugOrMoved(clean.slice(1)) : { page: NOT_FOUND };
@@ -214,7 +237,7 @@ function resolve(pathname) {
  * download (the start page, which then starts the download itself). A fixed list – never an address from outside.
  */
 function signInTargets() {
-  return { ...Object.fromEntries([...PAGES, ...PERSONAL].map((p) => [p.id, pathOf(p.id)])), launcher: HOME, download: `${HOME}?download=1` };
+  return { ...Object.fromEntries(EVERY.map((p) => [p.id, pathOf(p.id)])), launcher: HOME, download: `${HOME}?download=1` };
 }
 
 const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -410,7 +433,7 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
     canonical: esc(`${origin}${page.missing ? HOME : page.path ?? pathOf(page.id)}`),
     origin: esc(origin),
     robots: page.missing || page.personal ? '<meta name="robots" content="noindex">' : '',
-    head: page.head ?? '',
+    head: page.guide ? guides.headHtml(page.guide, origin, BASE) : page.head ?? '',
     page: page.id,
     next: page.missing ? 'start' : page.next ?? page.id, // where "Zaloguj przez Discord" in the header comes back to
     base: BASE,
@@ -428,10 +451,12 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
     season: festive ? ' data-season="christmas"' : '',
     xmas: festive ? '-xmas' : '',
   };
-  let html = read('layout.html').replace('{{main}}', () => read(page.file));
+  if (page.id === 'start' && profile.launcher) values.guides_top = guides.topHtml().replaceAll('{{base}}', BASE);
+  if (page.id === 'poradniki') Object.assign(values, { guides: guides.listHtml().replaceAll('{{base}}', BASE), guide_groups: guides.GROUPS.map((g) => `<a href="#${g.id}">${esc(g.name)}</a>`).join('') });
+  let html = read('layout.html').replace('{{main}}', () => (page.guide ? guides.pageHtml(page.guide) : read(page.file)));
   html = blocks(forProfile(html), { contact: Boolean(contact), 'partner-discord': Boolean(values.partner_discord), tiktok: Boolean(values.tiktok) });
   html = html.replace(/\{\{([a-z_]+)\}\}/g, (token, name) => (name in values ? values[name] : token));
-  html = html.replace(/ data-nav="([a-z0-9-]+)"/g, (attr, id) => (id === page.id ? ' aria-current="page"' : ''));
+  html = html.replace(/ data-nav="([a-z0-9-]+)"/g, (attr, id) => (id === page.id ? ' aria-current="page"' : id === page.nav ? ' aria-current="true"' : ''));
   html = html.replace(ASSET_REF, (url) => stampAssets(url));
   // What people typed in the panel goes in last: nothing in it is taken for a page marker or an /assets/ address.
   if (page.id === 'gracz') return html.replace(PLAYER_PLACE, () => card);
@@ -443,8 +468,8 @@ const robots = (origin) => `User-agent: *\nDisallow: /admin\nDisallow: /agent\nD
 
 /** sitemap.xml: the pages, with whole addresses. */
 function sitemap(origin) {
-  const urls = PAGES.map((p) => `  <url><loc>${esc(`${origin}${pathOf(p.id)}`)}</loc></url>`).join('\n');
+  const urls = [...PAGES, ...GUIDE_PAGES].map((p) => `  <url><loc>${esc(`${origin}${pathOf(p.id)}`)}</loc>${p.updated ? `<lastmod>${p.updated}</lastmod>` : ''}</url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
-module.exports = { PAGES, PERSONAL, NOT_FOUND, BASE, HOME, DIR, pathOf, resolve, signInTargets, render, forProfile, robots, sitemap, launchDay, launchState, launchStrip, partnerCards };
+module.exports = { PAGES, GUIDE_PAGES, PERSONAL, NOT_FOUND, BASE, HOME, DIR, pathOf, resolve, signInTargets, render, forProfile, robots, sitemap, launchDay, launchState, launchStrip, partnerCards };

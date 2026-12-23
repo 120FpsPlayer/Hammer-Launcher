@@ -41,13 +41,13 @@
       <button role="tab" data-tab="aktualnosci">Aktualności</button>
       <button role="tab" data-tab="ogloszenia">Ogłoszenia</button>
       <button role="tab" data-tab="komunikat">Komunikat</button>
-      <button role="tab" data-tab="wersje">Wersje launchera</button>
+      <button role="tab" data-tab="wersje">Wersje<span class="tab-more">&nbsp;launchera</span></button>
       <button role="tab" data-tab="plus">Hammer+</button>
       <!--launcher--><button role="tab" data-tab="kody">Kody</button><button role="tab" data-tab="sklep">Sklep</button><!--/launcher-->
-      <button role="tab" data-tab="serwery">Polecane serwery</button>
+      <button role="tab" data-tab="serwery">Serwery<span class="tab-more">&nbsp;polecane</span></button>
       <!--launcher--><button role="tab" data-tab="partnerstwa">Partnerstwa</button><button role="tab" data-tab="media">Media<span class="count" id="media-count" hidden></span></button><!--/launcher-->
       <button role="tab" data-tab="spolecznosc">Społeczność<span class="count" id="community-count" hidden></span></button>
-      <!--launcher--><button role="tab" data-tab="konkursy">Konkursy</button><!--/launcher-->
+      <!--launcher--><button role="tab" data-tab="konkursy">Konkursy</button><button role="tab" data-tab="glosowanie">Głosowanie</button><!--/launcher-->
       <button role="tab" data-tab="zamowienia">Zamówienia</button>
       <button role="tab" data-tab="wiadomosci">Wiadomości<span class="count" id="msg-count" hidden></span></button>
     </nav>
@@ -659,6 +659,36 @@
     </section>
     <!--/launcher-->
 
+    <!--launcher-->
+    <!-- 🗳️ Głosowanie: what comes next, chosen by the players on /glosowanie (web/public/assets/admin-votes.js) -->
+    <section class="tab" id="tab-glosowanie" role="tabpanel" hidden>
+      <div class="grid-2 wide-left">
+        <form class="card fields" id="votes-form" novalidate>
+          <div><h2 id="votes-form-title">Nowe głosowanie</h2><p class="muted small">Gracze wybierają, co dodasz następne – na stronie <a href="/glosowanie" target="_blank" rel="noopener">hammerclient.com/glosowanie</a>. Głosuje każdy, kto zaloguje się przez Discord. Naraz może trwać jedno głosowanie.</p></div>
+          <p class="notice small" id="votes-readonly" hidden>Głosowania zakłada i zmienia tylko właściciel – tutaj zobaczysz wyniki.</p>
+          <label>Tytuł<input type="text" id="votes-title" maxlength="70" placeholder="np. Co dodać do Hammer Clienta?" autocomplete="off"></label>
+          <label>Opis (opcjonalnie)<textarea id="votes-text" maxlength="240" rows="2" placeholder="np. Trzy pomysły z największą liczbą głosów zrobimy w styczniu."></textarea></label>
+          <div class="fields two">
+            <label>Koniec głosowania (puste = aż je zakończysz)<input type="datetime-local" id="votes-end"></label>
+            <label>Ile pomysłów może wybrać jeden gracz<select id="votes-picks"><option value="1">1 pomysł</option><option value="2">2 pomysły</option><option value="3" selected>3 pomysły</option><option value="4">4 pomysły</option><option value="5">5 pomysłów</option></select></label>
+          </div>
+          <fieldset><legend>Pomysły (od 2 do 10)</legend>
+            <div class="votes-rows" id="votes-rows"></div>
+            <div class="row"><button class="btn small" type="button" id="votes-add">+ Dodaj pomysł</button><span class="muted small" id="votes-count"></span></div>
+            <div class="votes-ready"><span class="muted small">Gotowe pomysły – kliknij, żeby dodać (możesz je potem zmienić):</span><div class="row" id="votes-ready"></div></div>
+          </fieldset>
+          <p class="notice bad small" id="votes-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="votes-save">Zacznij głosowanie</button><button class="btn" type="button" id="votes-cancel" hidden>Anuluj edycję</button></div>
+        </form>
+        <div class="card stack">
+          <div class="row"><h2>Głosowania</h2><a class="small right" href="/glosowanie" target="_blank" rel="noopener">Strona głosowania</a></div>
+          <p class="muted small">Po głosowaniu oznacz pomysły: <b>Robimy</b> albo <b>Już jest</b> – gracze zobaczą to na stronie.</p>
+          <div class="list" id="votes-list"></div>
+        </div>
+      </div>
+    </section>
+    <!--/launcher-->
+
     <!-- Zamówienia -->
     <!-- Społeczność: the launcher's gallery (waiting pictures to approve), the FPS ranking, accounts shut out -->
     <section class="tab" id="tab-spolecznosc" role="tabpanel" hidden>
@@ -920,6 +950,6 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="/assets/admin-dates.js"></script>
 <script src="/assets/admin.js"></script>
-<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><!--/launcher-->
+<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><!--/launcher-->
 </body>
 </html>

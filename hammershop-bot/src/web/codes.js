@@ -29,7 +29,7 @@
  *      goes to), streams { tiktok, twitch, kick, youtube – each a channel name or null }, told { at, ok } (the last
  *      details DM) | null } | null,
  *      note, active,
- *      support { buys, hammers, last } (creator codes: purchases with młotki in the launcher's Sklep made while a player
+ *      support { buys, hammers, last, days { 'YYYY-MM-DD': { buys, hammers } } } (creator codes: purchases with młotki in the launcher's Sklep made while a player
  *      supported the code with „Wspieraj twórcę”, and the młotki its creator got for them – src/web/shop.js supportReward),
  *      uses [{ userId (a Discord id, or 'mc:<uuid>' for a pack bought in the launcher), orderId, at, amount (paid),
  *      discount, what ('plus' | 'hammers' | 'offer'), reward? (młotki the creator got) }], createdAt, createdBy }
@@ -78,6 +78,7 @@ const MAX_DAYS = 36_500;
 const MAX_PRICE = 1_000_000; // młotki
 const REWARD_TYPES = ['fixed', 'percent'];
 const MAX_REWARD = 100_000; // młotki for one purchase
+const SUPPORT_DAYS_KEPT = 60; // „Wspieraj twórcę” day by day on a creator code
 const MC = /^[0-9a-f]{32}$/;
 const PICTURE_LIMIT = 256 * 1024;
 const DAY = 86_400_000;
@@ -608,7 +609,11 @@ function rewarded(code, orderId, hammers) {
 function supported(code, hammers, now = Date.now()) {
   const p = findPromo(code);
   if (!p) return null;
-  p.support = { buys: (p.support?.buys ?? 0) + 1, hammers: (p.support?.hammers ?? 0) + hammers, last: now };
+  // days: the newest SUPPORT_DAYS_KEPT Polish days, for the bars of the creator's panel (src/web/creators.js)
+  const day = require('./shop').dayOf(now);
+  const days = { ...p.support?.days, [day]: { buys: (p.support?.days?.[day]?.buys ?? 0) + 1, hammers: (p.support?.days?.[day]?.hammers ?? 0) + hammers } };
+  for (const old of Object.keys(days).sort().slice(0, -SUPPORT_DAYS_KEPT)) delete days[old];
+  p.support = { buys: (p.support?.buys ?? 0) + 1, hammers: (p.support?.hammers ?? 0) + hammers, last: now, days };
   store.saveCodes();
   return p;
 }

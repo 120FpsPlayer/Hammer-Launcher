@@ -239,7 +239,7 @@ function plusOf(mc, plusUntil) {
 }
 
 /** The signed-in player's own profile (GET /api/profile/me). */
-function meJson(user, { plusUntil } = {}, now = Date.now()) {
+function meJson(user, { plusUntil, site = '', currency } = {}, now = Date.now()) {
   const accounts = accountsOf(user.id).map((a) => ({
     mc: a.mc,
     name: a.name,
@@ -267,6 +267,8 @@ function meJson(user, { plusUntil } = {}, now = Date.now()) {
       .sort((x, y) => y.at - x.at)
       .slice(0, 12),
     prizes: contests().prizesOf(accounts.map((a) => a.mc), now),
+    // „Panel twórcy” – null without a creator code of their own (src/web/creators.js)
+    creator: require('./creators').panelOf(user.id, accounts.map((a) => a.mc), { site, currency, now }),
     max: MAX_ACCOUNTS,
     limits: { about: ABOUT_MAX },
   };

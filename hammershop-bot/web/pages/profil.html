@@ -28,6 +28,46 @@
           <button class="btn small ghost" type="button" id="profile-logout">Wyloguj się</button>
         </div>
 
+        <section class="creator-panel" id="creator-panel" aria-labelledby="creator-h" hidden>
+          <div class="creator-aura" aria-hidden="true"></div>
+          <div class="creator-head">
+            <span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg></span>
+            <div class="creator-head-text">
+              <h2 id="creator-h">Panel twórcy</h2>
+              <p class="muted small" id="creator-sub">Widzisz go tylko Ty.</p>
+            </div>
+            <div class="creator-wallet" id="creator-wallet" hidden><span class="mlotek detailed" aria-hidden="true"></span><span><b id="creator-wallet-sum">0</b><small id="creator-wallet-nick"></small></span></div>
+          </div>
+          <div class="creator-codes" id="creator-codes" role="group" aria-label="Twoje kody" hidden></div>
+          <div class="creator-code">
+            <div class="creator-code-main">
+              <span class="creator-code-label">Twój kod</span>
+              <code id="creator-code">—</code>
+              <span class="profile-pills" id="creator-pills"></span>
+            </div>
+            <div class="creator-code-acts">
+              <button class="btn small gold" type="button" id="creator-copy">Kopiuj kod</button>
+              <button class="btn small ghost" type="button" id="creator-link">Kopiuj link z&nbsp;kodem</button>
+            </div>
+          </div>
+          <ul class="creator-stats" id="creator-stats"></ul>
+          <div class="creator-cols">
+            <figure class="creator-chart">
+              <figcaption><b id="creator-chart-title">Młotki w&nbsp;ostatnich 30 dniach</b><span class="muted small" id="creator-chart-sum"></span></figcaption>
+              <div class="cchart" id="creator-chart" role="img"></div>
+              <details class="creator-table"><summary>Pokaż w&nbsp;tabeli</summary><div class="creator-table-box"><table><thead><tr><th scope="col">Dzień</th><th scope="col">Zakupy</th><th scope="col">Młotki</th></tr></thead><tbody id="creator-rows"></tbody></table></div></details>
+            </figure>
+            <div class="creator-recent">
+              <h3>Ostatnie zakupy z&nbsp;kodem</h3>
+              <ul id="creator-recent"></ul>
+            </div>
+          </div>
+          <details class="creator-how">
+            <summary>Jak to działa?<svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <ul id="creator-how"></ul>
+          </details>
+        </section>
+
         <div class="profile-stats" aria-label="Twoje statystyki">
           <div class="profile-stat"><span>Czas gry w&nbsp;launcherze</span><b id="profile-time">—</b></div>
           <div class="profile-stat"><span>Najlepszy wynik FPS</span><b id="profile-fps">—</b><small id="profile-gpu"></small></div>

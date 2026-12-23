@@ -1598,6 +1598,125 @@
     post('/api/shop/logout', {}).then(function () { location.href = '/'; }, function () { toast('Nie udało się wylogować. Spróbuj ponownie.', true); });
   };
 
+  /**
+   * „Panel twórcy” on /profil: the player's own creator code(s) – purchases, people, młotki earned, the last 30 days as
+   * bars, the newest purchases (src/web/creators.js). Hidden for everybody who has no creator code.
+   */
+  var creatorPicked = '';
+  var showCreator = function (panel) {
+    var box = $('creator-panel');
+    if (!box) return;
+    box.hidden = !panel;
+    if (!panel) return;
+    var number = function (n) { try { return Number(n).toLocaleString('pl-PL'); } catch (e) { return String(n); } };
+    var c = panel.codes.filter(function (x) { return x.code === creatorPicked; })[0] || panel.codes[0];
+    $('creator-sub').textContent = (panel.name ? 'Cześć, ' + panel.name + '! ' : '') + 'Widzisz go tylko Ty.';
+    $('creator-wallet').hidden = !panel.account;
+    if (panel.account) {
+      $('creator-wallet-sum').textContent = number(panel.account.hammers);
+      $('creator-wallet-nick').textContent = 'masz teraz' + (panel.account.nick ? ' · ' + panel.account.nick : '');
+    }
+    // more codes: one shown at a time
+    var tabs = $('creator-codes');
+    tabs.textContent = '';
+    tabs.hidden = panel.codes.length < 2;
+    panel.codes.forEach(function (x) {
+      var b = el('button', { type: 'button', class: 'theme-pick', 'aria-pressed': String(x === c) }, [x.code]);
+      b.addEventListener('click', function () { creatorPicked = x.code; showCreator(panel); });
+      tabs.appendChild(b);
+    });
+    $('creator-code').textContent = c.code;
+    var pills = $('creator-pills');
+    pills.textContent = '';
+    pills.appendChild(pill(c.stateName, c.state === 'on' ? 'ok' : 'bad'));
+    if (c.label) pills.appendChild(pill(c.label + ' dla widzów', 'gold'));
+    if (c.expiresAt) pills.appendChild(pill('ważny do ' + dayText(c.expiresAt)));
+    if (c.left !== null) pills.appendChild(pill('zostało użyć: ' + number(c.left)));
+    var copier = function (button, text, said) {
+      button.onclick = function () { copyText(text, function () { toast(said); }, function () { window.prompt('Skopiuj:', text); }); };
+    };
+    copier($('creator-copy'), c.code, 'Kod ' + c.code + ' skopiowany.');
+    copier($('creator-link'), c.link, 'Link skopiowany – otwiera Hammer+ z Twoim kodem już wpisanym.');
+    // the numbers
+    var stats = $('creator-stats');
+    stats.textContent = '';
+    var tile = function (value, label, note, coin) {
+      stats.appendChild(el('li', { class: coin ? 'coin' : '' }, [el('span', { text: label }), el('b', {}, [number(value), coin ? el('i', { class: 'mlotek', 'aria-label': 'młotków' }) : null].filter(Boolean)), note ? el('small', { text: note }) : null].filter(Boolean)));
+    };
+    tile(c.earned, 'Zarobione młotki', c.fromSupport ? number(c.fromCode) + ' z kodu + ' + number(c.fromSupport) + ' ze „Wspieraj twórcę”' : c.reward || c.support ? 'od początku' : 'ten kod nie daje młotków', true);
+    tile(c.buys, 'Zakupy z kodem', 'Hammer+, paczki młotków i oferty');
+    tile(c.people, 'Osoby', !c.people ? 'nikt jeszcze nie użył kodu' : c.people === 1 ? 'jedna osoba użyła kodu' : 'tyle różnych osób użyło kodu');
+    if (c.support) tile(c.support.now, 'Wspierają Cię teraz', 'zakupy w Sklepie od początku: ' + number(c.support.buys));
+    // the bars: młotki a day – or purchases, when the code pays none
+    var byHammers = c.days.some(function (d) { return d.hammers > 0; }) || Boolean(c.reward || c.support);
+    var valueOf = function (d) { return byHammers ? d.hammers : d.buys; };
+    var total = c.days.reduce(function (s, d) { return s + valueOf(d); }, 0);
+    var buys = c.days.reduce(function (s, d) { return s + d.buys; }, 0);
+    var most = Math.max.apply(null, c.days.map(valueOf));
+    // a round top of the scale: 1, 2 or 5 and noughts
+    var top = 1;
+    for (var step = 1; top < most; step *= 10) [1, 2, 5, 10].some(function (k) { top = k * step; return top >= most; });
+    var dayName = function (day) { try { return new Date(day + 'T12:00:00Z').toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', timeZone: 'UTC' }); } catch (e) { return day; } };
+    var words = function (d) { return number(d.buys) + ' ' + pl(d.buys, 'zakup', 'zakupy', 'zakupów') + (byHammers ? ' · ' + number(d.hammers) + ' ' + pl(d.hammers, 'młotek', 'młotki', 'młotków') : ''); };
+    $('creator-chart-title').textContent = byHammers ? 'Młotki w ostatnich 30 dniach' : 'Zakupy w ostatnich 30 dniach';
+    $('creator-chart-sum').textContent = byHammers ? 'razem ' + number(total) + ' ' + pl(total, 'młotek', 'młotki', 'młotków') + ' z ' + number(buys) + ' ' + pl(buys, 'zakupu', 'zakupów', 'zakupów') : 'razem ' + number(total);
+    var chart = $('creator-chart');
+    chart.textContent = '';
+    chart.setAttribute('aria-label', $('creator-chart-title').textContent + ': ' + $('creator-chart-sum').textContent + '. Dokładne liczby są w tabeli niżej.');
+    chart.classList.toggle('empty', !total);
+    [top, top / 2].forEach(function (v) {
+      if (!total || v % 1) return; // (a scale up to one purchase has no half)
+      var line = el('span', { class: 'cchart-line' }, [el('i', { text: number(v) })]);
+      line.style.setProperty('--at', String(v / top));
+      chart.appendChild(line);
+    });
+    var tip = el('span', { class: 'cchart-tip', hidden: 'hidden' });
+    var bars = el('span', { class: 'cchart-bars' });
+    c.days.forEach(function (d, i) {
+      var bar = el('span', { class: 'cchart-col' + (valueOf(d) ? '' : ' none') }, [el('i')]);
+      bar.style.setProperty('--v', String(valueOf(d) / top));
+      var show = function () {
+        tip.textContent = '';
+        tip.appendChild(el('b', { text: dayName(d.day) }));
+        tip.appendChild(document.createTextNode(words(d)));
+        tip.style.setProperty('--x', String((i + 0.5) / c.days.length));
+        tip.classList.toggle('left', i > c.days.length * 0.66);
+        tip.classList.toggle('right', i < c.days.length * 0.33);
+        tip.hidden = false;
+      };
+      bar.addEventListener('pointerenter', show);
+      bar.addEventListener('click', show);
+      bars.appendChild(bar);
+    });
+    bars.addEventListener('pointerleave', function () { tip.hidden = true; });
+    chart.appendChild(bars);
+    chart.appendChild(tip);
+    var axis = el('span', { class: 'cchart-axis' });
+    [0, Math.floor(c.days.length / 2), c.days.length - 1].forEach(function (i) { axis.appendChild(el('span', { text: i === c.days.length - 1 ? 'dziś' : dayName(c.days[i].day) })); });
+    chart.appendChild(axis);
+    if (!total) chart.appendChild(el('span', { class: 'cchart-none', text: 'W ostatnich 30 dniach nikt jeszcze nie kupił z Twoim kodem. Wrzuć link pod film albo na czat streama.' }));
+    var rows = $('creator-rows');
+    rows.textContent = '';
+    c.days.slice().reverse().forEach(function (d) {
+      if (d.buys || d.hammers) rows.appendChild(el('tr', {}, [el('td', { text: dayName(d.day) }), el('td', { text: number(d.buys) }), el('td', { text: number(d.hammers) })]));
+    });
+    document.querySelector('.creator-table').hidden = !rows.children.length;
+    var recent = $('creator-recent');
+    recent.textContent = '';
+    c.recent.forEach(function (u) {
+      recent.appendChild(el('li', {}, [el('span', {}, [el('b', { text: u.what }), el('small', { text: dayText(u.at) })]), u.hammers ? el('span', { class: 'plus' }, ['+' + number(u.hammers) + ' ', el('i', { class: 'mlotek', 'aria-label': 'młotków' })]) : null].filter(Boolean)));
+    });
+    if (!c.recent.length) recent.appendChild(el('li', { class: 'none', text: 'Jeszcze żadnych. Pierwszy zakup zobaczysz tutaj od razu.' }));
+    var how = $('creator-how');
+    how.textContent = '';
+    var line = function (text) { how.appendChild(el('li', { text: text })); };
+    if (c.discounts.length) line('Zniżka dla widzów: ' + c.discounts.map(function (d) { return d.name + ' ' + d.label; }).join(', ') + '.');
+    else if (c.label) line('Zniżka dla widzów: ' + c.label + ' na Hammer+, paczki młotków i oferty – na stronie i w Sklepie launchera.');
+    if (c.reward) line('Dla Ciebie: ' + c.reward + '. Młotki trafiają na Twoje konto Minecraft od razu po zakupie.');
+    if (c.support) line('„Wspieraj twórcę”: gracz wpisuje Twój kod w Sklepie launchera i przez ' + c.support.days + ' ' + dayWord(c.support.days) + ' dostajesz ' + c.support.percent + '% młotków z każdego jego zakupu. On płaci tyle samo.');
+    line('Nie pokazujemy, kto kupił – tylko ile osób i kiedy.');
+  };
+
   var profileBox = $('profile-page');
   if (profileBox) {
     var profileData = null;
@@ -1635,6 +1754,7 @@
       $('profile-gpu').textContent = data.totals.fps ? data.totals.fps.gpu || '' : '';
       $('profile-pics').textContent = String(data.totals.pictures);
       $('profile-friends').textContent = String(data.totals.friends);
+      showCreator(data.creator || null);
       // the accounts
       var list = $('profile-accounts');
       list.textContent = '';
@@ -1807,6 +1927,124 @@
         });
       });
     }
+  }
+
+  // ── „Głosowanie” (/glosowanie) – src/web/polls.js ──
+  var voteBox = $('vote-page');
+  if (voteBox) {
+    var voteNow = null; // the voting that runs, as the server sent it
+    var voteChosen = []; // what is ticked now
+    var voteEditing = false; // „Zmień głos”: the list to tick instead of the results
+    var voteClock = null;
+    var voteSignedIn = false;
+    var VOTE_KEEP = 'hs_vote'; // what was ticked before the Discord sign-in
+    var voteKept = function (id) { try { var kept = JSON.parse(sessionStorage.getItem(VOTE_KEEP) || 'null'); return kept && kept.poll === id && Array.isArray(kept.picks) ? kept.picks : []; } catch (e) { return []; } };
+    var voteKeep = function (value) { try { if (value) sessionStorage.setItem(VOTE_KEEP, JSON.stringify(value)); else sessionStorage.removeItem(VOTE_KEEP); } catch (e) { /* a private window without storage */ } };
+    var votePeople = function (n) { return n + ' ' + pl(n, 'osoba zagłosowała', 'osoby zagłosowały', 'osób zagłosowało'); };
+    var voteStates = function (o) { return o.state ? pill(o.stateName, o.state === 'done' ? 'ok' : 'gold', o.state === 'done' ? 'check' : 'bolt') : null; };
+    var voteCard = function (o, tag, props, extra, mine) {
+      var tags = [mine ? pill('Twój głos', 'gold', 'check') : null, o.area ? pill(o.area) : null, voteStates(o)].filter(Boolean);
+      return el(tag, props, [
+        el('span', { class: 'vote-icon', 'aria-hidden': 'true', text: o.icon }),
+        el('span', { class: 'vote-option-text' }, [el('b', { text: o.title }), o.text ? el('span', { text: o.text }) : null, tags.length ? el('span', { class: 'profile-pills' }, tags) : null]),
+      ].concat(extra));
+    };
+    var voteResult = function (o, mine) {
+      var bar = el('span', { class: 'vote-fill' });
+      bar.style.setProperty('--p', String(o.percent / 100));
+      return voteCard(o, 'div', { class: 'vote-option result' + (mine ? ' mine' : '') + (o.first ? ' first' : '') }, [
+        el('span', { class: 'vote-score' }, [el('b', { text: o.percent + '%' }), el('small', { text: o.votes + ' ' + pl(o.votes, 'głos', 'głosy', 'głosów') })]),
+        el('span', { class: 'vote-track', 'aria-hidden': 'true' }, [bar]),
+      ], mine);
+    };
+    var voteTick = function () {
+      if (!voteNow || !voteNow.end) return;
+      var left = voteNow.end - Date.now();
+      var s = Math.max(0, Math.floor(left / 1000));
+      var d = Math.floor(s / 86400);
+      var two = function (n) { return (n < 10 ? '0' : '') + n; };
+      $('vote-clock').textContent = (d ? d + ' ' + dayWord(d) + ' ' : '') + two(Math.floor((s % 86400) / 3600)) + ':' + two(Math.floor((s % 3600) / 60)) + ':' + two(s % 60);
+      if (left <= 0) { clearInterval(voteClock); voteClock = null; setTimeout(loadVote, 1500); }
+    };
+    var drawVote = function () {
+      var p = voteNow;
+      var picking = !p.results || voteEditing;
+      var box = $('vote-options');
+      var focused = document.activeElement && document.activeElement.getAttribute('data-option');
+      box.textContent = '';
+      box.classList.toggle('results', !picking);
+      p.options.forEach(function (o) {
+        if (!picking) return box.appendChild(voteResult(o, p.mine.indexOf(o.id) >= 0));
+        var on = voteChosen.indexOf(o.id) >= 0;
+        var b = voteCard(o, 'button', { type: 'button', class: 'vote-option', 'aria-pressed': String(on), 'data-option': o.id }, [el('span', { class: 'vote-check', 'aria-hidden': 'true' })]);
+        b.addEventListener('click', function () {
+          if (on) voteChosen = voteChosen.filter(function (id) { return id !== o.id; });
+          else if (p.picks === 1) voteChosen = [o.id];
+          else if (voteChosen.length < p.picks) voteChosen = voteChosen.concat(o.id);
+          else return toast('Możesz wybrać najwyżej ' + p.picks + ' – odznacz coś, żeby zmienić zdanie.', true);
+          drawVote();
+        });
+        box.appendChild(b);
+        if (focused === o.id) b.focus();
+      });
+      $('vote-change').hidden = picking;
+      $('vote-cancel').hidden = !(picking && p.results);
+      $('vote-send').hidden = !picking;
+      $('vote-send').textContent = voteSignedIn ? (p.results ? 'Zapisz zmianę' : 'Oddaj głos') : 'Zaloguj się przez Discord i zagłosuj';
+      $('vote-send').disabled = !voteChosen.length;
+      $('vote-hint').textContent = !picking ? 'Dzięki za głos! Tak głosują gracze.' : p.picks === 1 ? (voteChosen.length ? 'Wybrane – teraz oddaj głos.' : 'Wybierz jeden pomysł. Wyniki zobaczysz po oddaniu głosu.')
+        : voteChosen.length ? 'Wybrane: ' + voteChosen.length + ' z ' + p.picks + '.' : 'Wybierz najwyżej ' + p.picks + ' ' + pl(p.picks, 'pomysł', 'pomysły', 'pomysłów') + '. Wyniki zobaczysz po oddaniu głosu.';
+    };
+    var showVote = function (data) {
+      voteSignedIn = data.signedIn;
+      voteNow = data.poll;
+      $('vote-wait').hidden = true;
+      $('vote-now').hidden = !voteNow;
+      $('vote-none').hidden = Boolean(voteNow);
+      clearInterval(voteClock);
+      if (voteNow) {
+        var p = voteNow;
+        voteEditing = false;
+        voteChosen = p.mine.length ? p.mine.slice() : voteKept(p.id).filter(function (id) { return p.options.some(function (o) { return o.id === id; }); }).slice(0, p.picks);
+        $('vote-title').textContent = p.title;
+        $('vote-text').textContent = p.text;
+        $('vote-text').hidden = !p.text;
+        var pills = $('vote-pills');
+        pills.textContent = '';
+        pills.appendChild(pill('Trwa', 'ok'));
+        pills.appendChild(pill(p.people ? votePeople(p.people) : 'Zagłosuj jako pierwszy'));
+        if (p.picks > 1) pills.appendChild(pill('do ' + p.picks + ' ' + pl(p.picks, 'wyboru', 'wyborów', 'wyborów') + ' na osobę'));
+        $('vote-clock-box').hidden = !p.end;
+        if (p.end) { voteTick(); voteClock = setInterval(voteTick, 1000); }
+        drawVote();
+      }
+      var past = $('vote-past-list');
+      past.textContent = '';
+      data.past.forEach(function (p) {
+        past.appendChild(el('article', { class: 'vote-past-item' }, [
+          el('header', {}, [el('h3', { text: p.title }), el('small', { text: 'do ' + dayText(p.end) + ' · ' + votePeople(p.people) })]),
+          el('div', { class: 'vote-options results' }, p.options.slice(0, 3).map(function (o) { return voteResult(o, p.mine.indexOf(o.id) >= 0); })),
+        ]));
+      });
+      $('vote-past').hidden = !data.past.length;
+    };
+    var loadVote = function () {
+      return api('/api/vote').then(showVote, function (err) {
+        $('vote-wait').hidden = false;
+        $('vote-wait').className = 'notice bad';
+        $('vote-wait').textContent = err.message;
+      });
+    };
+    $('vote-send').addEventListener('click', function () {
+      if (!voteChosen.length) return;
+      if (!voteSignedIn) { voteKeep({ poll: voteNow.id, picks: voteChosen }); location.href = signInHere; return; }
+      var button = this;
+      button.disabled = true;
+      post('/api/vote', { poll: voteNow.id, picks: voteChosen }).then(function (data) { voteKeep(null); toast('Głos zapisany – dzięki!'); showVote(data); }, function (err) { toast(err.message, true); button.disabled = false; if (err.status === 409 || err.status === 404) loadVote(); });
+    });
+    $('vote-change').addEventListener('click', function () { voteEditing = true; voteChosen = voteNow.mine.slice(); drawVote(); });
+    $('vote-cancel').addEventListener('click', function () { voteEditing = false; voteChosen = voteNow.mine.slice(); drawVote(); });
+    loadVote();
   }
 
   // ── „Konkurs na zrzut ekranu” (/konkurs) – src/web/contests.js ──
