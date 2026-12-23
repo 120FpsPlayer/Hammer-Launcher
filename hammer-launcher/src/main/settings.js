@@ -16,7 +16,7 @@ const TRAILS = idsOf('trail');
 const HALOS = idsOf('halo');
 const ITEM_SKINS = {
   cosmeticSword: idsOf('sword'), cosmeticPickaxe: idsOf('pickaxe'), cosmeticBow: idsOf('bow'), cosmeticShield: idsOf('shield'), cosmeticAxe: idsOf('axe'), cosmeticTrident: idsOf('trident'),
-  cosmeticTitle: idsOf('title'), cosmeticEntrance: idsOf('entrance'), // the title over the nickname, the entrance to a server (Hammer Client 3.0.4)
+  cosmeticTitle: idsOf('title'), cosmeticEntrance: idsOf('entrance'), // the title over the nickname, the entrance to a server (Hammer Client 3.0.3)
   // the wardrobe (cosmetics.js WARDROBE_SLOTS): kept and checked the same way – an id of its slot, or ''
   cosmeticShirt: idsOf('shirt'), cosmeticPants: idsOf('pants'), cosmeticShoes: idsOf('shoes'), cosmeticHands: idsOf('hands'), cosmeticNeck: idsOf('neck'), cosmeticFace: idsOf('face'), cosmeticBack: idsOf('back'), cosmeticAura: idsOf('aura'),
 };
@@ -80,10 +80,10 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticSword: '', // Skórki przedmiotów (Hammer Client 2.9): the look of the sword in the hand – an id from itemskins.json ('' = the game's own)
   cosmeticPickaxe: '', // … of the pickaxe
   cosmeticBow: '', // … of the bow
-  cosmeticShield: '', // … of the shield, the axe and the trident (Hammer Client 3.0.4)
+  cosmeticShield: '', // … of the shield, the axe and the trident (Hammer Client 3.0.3)
   cosmeticAxe: '',
   cosmeticTrident: '',
-  cosmeticTitle: '', // Tytuł nad nickiem (Hammer Client 3.0.4): an id from styles.json ('' = none)
+  cosmeticTitle: '', // Tytuł nad nickiem (Hammer Client 3.0.3): an id from styles.json ('' = none)
   cosmeticEntrance: '', // Wejście z efektem: what shows where the player joins a server ('' = nothing)
   // ── the wardrobe (22 December; Hammer Client 3.0.3 draws it): an id from cosmetics.json, '' = none ──
   cosmeticShirt: '', // a shirt, hoodie or jacket over the skin (body + arms)

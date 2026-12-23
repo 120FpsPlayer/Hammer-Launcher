@@ -2,7 +2,7 @@
 
 /**
  * Tytuły do zdobycia: the titles over the nickname nobody can buy – an account gets them by itself, from what the website
- * already knows about it (Hammer Client 3.0.4 / launcher 2.0.7). The rest of the titles is sold in the Sklep
+ * already knows about it (Hammer Client 3.0.3 / launcher 2.0.6). The rest of the titles is sold in the Sklep
  * (codes.UNLOCKS.title, shop.js). An earned title counts wherever an item on a code counts: this module is one of the
  * sources of codes.ownedBy, so the look, the launcher's `unlocked` list and the players around need nothing of their own.
  * Looks only: a title gives nothing in the game, so the play time a launcher reports is proof enough.

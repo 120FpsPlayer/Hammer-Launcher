@@ -19,8 +19,7 @@ const publish = (version) => {
   webStore.setCurrentRelease(version);
 };
 const keysOf = (launcher) => shop.catalogue(STEVE, { launcher }).map((x) => x.key);
-const LATER = shop.FOR_SALE.filter((e) => shop.NEW_KINDS_IN_207.includes(e.kind)).map((e) => e.key); // what waits for 2.0.7
-const NEW = shop.FOR_SALE.filter((e) => codes.WARDROBE_SLOTS.includes(e.kind) || shop.NEW_IN_206[e.kind]?.includes(e.id)).map((e) => e.key);
+const NEW = shop.FOR_SALE.filter((e) => !shop.onShelf(e) || codes.WARDROBE_SLOTS.includes(e.kind) || shop.NEW_KINDS_IN_206.includes(e.kind) || shop.NEW_IN_206[e.kind]?.includes(e.id)).map((e) => e.key);
 test.before(() => webStore.load());
 
 test('the list of what waits is what the catalogue really has: the whole wardrobe and the named new things', () => {
@@ -29,7 +28,8 @@ test('the list of what waits is what the catalogue really has: the whole wardrob
     // what launchers before 2.0.6 know stays first in each list, in its old order
     assert.deepEqual(codes.UNLOCKS[kind].filter((id) => !ids.includes(id)), codes.UNLOCKS[kind].slice(0, codes.UNLOCKS[kind].length - ids.length));
   }
-  assert.equal(NEW.length, 218); // 181 of the wardrobe and its kinds + 35 capes + Kreator peleryny and an own cape picture for młotki
+  assert.equal(NEW.length, 288); // 181 of the wardrobe and its kinds + 35 capes + Kreator peleryny and an own cape picture for młotki + 70 of the new kinds (20 titles, 12 entrances, 20 graffiti, 18 item skins)
+  assert.ok(shop.NEW_KINDS_IN_206.every((kind) => shop.FOR_SALE.some((e) => e.kind === kind)));
   assert.deepEqual([shop.olderThan('2.0.5', '2.0.6'), shop.olderThan('2.0.6', '2.0.6'), shop.olderThan('2.0.10', '2.0.6'), shop.olderThan('1.9.9', '2.0.6'), shop.olderThan(null, '2.0.6')], [true, false, false, true, true]);
 });
 
@@ -42,12 +42,11 @@ test('nothing published (a fresh server): everything is on the shelves', () => {
 test('2.0.5 is the published launcher: an older launcher, the deal and the Discord news do not get the new things – a 2.0.6 build does', () => {
   publish('2.0.5');
   const old = keysOf('2.0.5');
-  assert.equal(old.length, shop.FOR_SALE.length - NEW.length - LATER.length);
+  assert.equal(old.length, shop.FOR_SALE.length - NEW.length);
   assert.ok(NEW.every((k) => !old.includes(k)), 'no new thing for 2.0.5');
   assert.ok(old.includes('pet/fox') && old.includes('hat/crown') && old.includes('emote/dance'), 'what it knows stays');
   assert.equal(keysOf(null).length, old.length, 'a launcher that does not say its version is treated as old');
-  assert.equal(keysOf('2.0.6').length, shop.FOR_SALE.length - LATER.length, 'the owner’s 2.0.6 build before publishing');
-  assert.equal(keysOf('2.0.7').length, shop.FOR_SALE.length, 'the owner’s 2.0.7 build before publishing');
+  assert.equal(keysOf('2.0.6').length, shop.FOR_SALE.length, 'the owner’s 2.0.6 build before publishing');
   assert.equal(shop.stateFor(STEVE, { launcher: '2.0.5' }).catalogue.length, old.length);
 
   // the deal of the day: never a waiting thing, on any day – and not one the owner picked
@@ -67,14 +66,11 @@ test('2.0.5 is the published launcher: an older launcher, the deal and the Disco
   assert.ok(keysOf('2.0.5').includes('shirt/hoodie'));
 });
 
-test('2.0.6 published: everybody gets what came with it, the picked deal counts – what came with 2.0.7 still waits', () => {
+test('2.0.6 published: everybody gets everything, the picked deal counts', () => {
   publish('2.0.6');
-  assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length - LATER.length);
-  assert.equal(keysOf(null).length, shop.FOR_SALE.length - LATER.length);
-  assert.ok(LATER.every((k) => !keysOf('2.0.6').includes(k)) && LATER.every((k) => keysOf('2.0.7').includes(k)));
+  assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length);
+  assert.equal(keysOf(null).length, shop.FOR_SALE.length);
   assert.deepEqual([shop.dealOf().key, shop.dealOf().picked], ['pet/cat', true]);
-  publish('2.0.7');
-  assert.equal(keysOf('2.0.6').length, shop.FOR_SALE.length, '2.0.7 published: everybody gets everything');
   publish('2.0.10');
   assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length);
 });

@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The looks of Hammer Client 3.0.4 that are no model on the player: the title over the nickname („Tytuł nad nickiem” –
+ * The looks of Hammer Client 3.0.3 that are no model on the player: the title over the nickname („Tytuł nad nickiem” –
  * {@link #TITLE}) and what shows where the player joins a server („Wejście z efektem” – {@link #ENTRANCE}), one of each,
  * picked in the launcher; and the graffiti ({@link #SPRAY}), picked in the game. Worn like every cosmetic: with a running
  * Hammer+ that covers it or when the player owns it ({@link Config#mayUse}), and seen by the players with Hammer Client.

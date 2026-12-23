@@ -857,7 +857,7 @@ AI panel („Jarvis”) begins with nothing else.
     and the new game screens.
   - **The bot can be deployed before 2.0.6 is published**: what came with 2.0.6 (the whole wardrobe and the new pets,
     hats, wings, halos, trails of both rounds, the 35 new capes and the two makers of one's own cape – `shop.js`
-    `NEW_IN_206`, 218 things) waits while the PUBLISHED launcher
+    `NEW_IN_206`, `NEW_KINDS_IN_206`, 288 things) waits while the PUBLISHED launcher
     (`store.currentRelease`) is older: not in an older launcher's catalogue (`catalogue(…, { launcher })` – the
     version from the User-Agent; a 2.0.6 build sees them at once), not in „Okazja dnia”, not in the Discord news
     (`shelfPrice`, `offersboard.snapshot`); once 2.0.6 is the published one everybody gets them and #oferty-dnia
@@ -865,11 +865,12 @@ AI panel („Jarvis”) begins with nothing else.
     gate for things a later launcher brings.
   - Checked after the merge: launcher tests, the client's `:common:test`, the bot's tests and both checks, the
     launcher preview in Polish and English, the build of all 22 jars (see the commit). **Not run on Windows.**
-- **The round for 2.0.7** (launcher 2.0.7 + **Hammer Client 3.0.4** – the owner, 23 December, from a list of ideas: „Graffiti … Tytuły
+- **Also in 2.0.6 – Styl, item skins, pet tricks, music** (launcher 2.0.6 + **Hammer Client 3.0.3** – the owner, 23 December: „ale to
+  wszystko zrób na wersję 2.0.6”; from a list of ideas: „Graffiti … Tytuły
   nad nickiem … Skórki na więcej rzeczy: tarcza, siekiera, trójząb … Wejście z efektem … Sztuczki zwierzaka … Co teraz
   gra: tytuł piosenki ze Spotify … i text … dodaj wszystkie te z klienta … a z discorda nic i nic z launchera”): the
-  launcher itself got only what these need (shelves, a tab, the song for the game). Needs „Wdróż” together with 2.0.7;
-  the new kinds wait on the bot like the 2.0.6 things did (`shop.js`, the gate per launcher version).
+  launcher itself got only what these need (shelves, a tab, the song for the game). Needs „Wdróż” together with 2.0.6;
+  the new kinds wait on the bot with the rest of 2.0.6 (`shop.js` `NEW_KINDS_IN_206`).
   - **New kinds** (ids carry their kind: `title_…`, `entrance_…`, `spray_…`, `<slot>_{hammer,fire,ice,neon,emerald,cosmic}`):
     item skins for `shield`, `axe`, `trident` (450 🔨), titles (200), entrances (450), graffiti (200) – the helper's standard
     prices, **not confirmed by the owner**. The first 4 of each joined the Hammer+ set: **96 keys** + the two cape makers.

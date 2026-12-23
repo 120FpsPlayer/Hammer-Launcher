@@ -98,7 +98,7 @@ const KINDS = Object.freeze({
   aura: { name: 'Aura', price: 600 },
   // the price of every item skin (sword, pickaxe, bow, shield, axe, trident – codes.ITEM_SKIN_SLOTS), whichever slot it dresses
   itemSkin: { name: 'Skórka przedmiotu', price: 450 },
-  // launcher 2.0.7: a title over the nickname, what is seen where a player joins, graffiti for the walls
+  // launcher 2.0.6: a title over the nickname, what is seen where a player joins, graffiti for the walls
   title: { name: 'Tytuł nad nickiem', price: 200 },
   entrance: { name: 'Wejście z efektem', price: 450 },
   spray: { name: 'Graffiti', price: 200 },
@@ -206,16 +206,10 @@ const NEW_IN_206 = Object.freeze({
     'souls', 'leaves', 'fireflies', 'shadow', 'ocean', 'toxic',
   ],
 });
-/**
- * What came with launcher 2.0.7 (graffiti, entrances, titles, the looks of a shield, an axe and a trident): whole kinds,
- * waiting for that launcher the same way.
- */
-const NEW_KINDS_IN_207 = Object.freeze(['spray', 'entrance', 'title', 'shield', 'axe', 'trident']);
-/** The launcher a thing of the catalogue came with – null: every launcher with a Sklep knows it. */
-const cameWith = (e) => {
-  if (NEW_KINDS_IN_207.includes(e.kind)) return '2.0.7';
-  return codes.WARDROBE_SLOTS.includes(e.kind) || NEW_IN_206[e.kind]?.includes(e.id) ? '2.0.6' : null;
-};
+const WAITS_FOR = '2.0.6';
+/** … and whole kinds: graffiti, entrances, titles, the looks of a shield, an axe and a trident. */
+const NEW_KINDS_IN_206 = Object.freeze(['spray', 'entrance', 'title', 'shield', 'axe', 'trident']);
+const cameWith206 = (e) => codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || Boolean(NEW_IN_206[e.kind]?.includes(e.id));
 /** Is version a older than version b ('2.0.5' < '2.0.6' < '2.0.10')? An unreadable one counts as older. */
 function olderThan(a, b) {
   const parts = (v) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}/.test(String(v ?? '')) ? String(v).split('.').slice(0, 3).map((n) => parseInt(n, 10)) : [0, 0, 0]);
@@ -223,16 +217,13 @@ function olderThan(a, b) {
   for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] < y[i];
   return false;
 }
-/** Is that launcher still to come – one is published, and it is older? */
-const waiting = (version) => {
+/** Is the launcher that brings them still to come – one is published, and it is older? */
+const waiting = () => {
   const published = store.currentRelease()?.version;
-  return Boolean(published) && olderThan(published, version);
+  return Boolean(published) && olderThan(published, WAITS_FOR);
 };
 /** Is the thing on the shelves – for everybody (the deal, the Discord cards), or for a launcher of this version? */
-const onShelf = (entry, launcher = null) => {
-  const from = cameWith(entry);
-  return !from || !waiting(from) || Boolean(launcher && !olderThan(launcher, from));
-};
+const onShelf = (entry, launcher = null) => !cameWith206(entry) || !waiting() || Boolean(launcher && !olderThan(launcher, WAITS_FOR));
 /** The thing's price on the shelves: 0 while it waits for its launcher. */
 const shelfPrice = (entry, launcher = null) => (onShelf(entry, launcher) ? basePrice(entry) : 0);
 
@@ -841,7 +832,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
-  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_207, cameWith, onShelf, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, onShelf, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, walletRows, moveRows, virtualId, labelOf,

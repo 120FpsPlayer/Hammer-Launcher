@@ -131,7 +131,7 @@ test('codeitems: the titles to earn come with the items, checked, and are kept f
   const shop = fakeShop();
   const { createShopApi } = require('../src/main/shopapi');
   shop.titles = [OG];
-  const make = (auth) => createCodeItems({ dir, shop: createShopApi({ config: { website: 'https://hammershop.pl' }, fetchFn: shop.fetch, version: '2.0.7' }), auth, account: () => ({ id: MC }), now: () => 1_000_000 });
+  const make = (auth) => createCodeItems({ dir, shop: createShopApi({ config: { website: 'https://hammershop.pl' }, fetchFn: shop.fetch, version: '2.0.6' }), auth, account: () => ({ id: MC }), now: () => 1_000_000 });
   const items = make(async () => ({ id: MC, accessToken: 'mc-token' }));
   assert.deepEqual(items.state().titles, []);
   assert.deepEqual((await items.refresh()).titles, [{ id: 'title_og', how: OG.how, have: 1, need: 1, done: true }]);

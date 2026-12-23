@@ -48,7 +48,7 @@ function reset() {
 async function call(method, where, { session, body, headers = {} } = {}) {
   const res = await fetch(base + where, {
     method,
-    headers: { 'x-forwarded-for': from, 'user-agent': 'HammerClient/3.0.4', ...(session && { 'x-hammer-session': session }), ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
+    headers: { 'x-forwarded-for': from, 'user-agent': 'HammerClient/3.0.3', ...(session && { 'x-hammer-session': session }), ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
   const text = await res.text();

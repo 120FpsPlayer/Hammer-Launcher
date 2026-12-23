@@ -15,7 +15,7 @@ const path = require('node:path');
 
 const FILE = path.join(__dirname, '..', 'renderer', 'assets', 'cosmetics', 'cosmetics.json');
 /**
- * Skórki przedmiotów (Hammer Client 3.0.1; shield, axe, trident: 3.0.4): the look of an item in the hand – worn like a
+ * Skórki przedmiotów (Hammer Client 3.0.1; shield, axe, trident: 3.0.3): the look of an item in the hand – worn like a
  * cosmetic, one per slot. The list and the 16×16 pictures (src/renderer/assets/itemskins: itemskins.json = { slots,
  * items: [{ id, slot, name, full, … }] } and <id>.png) are drawn by hammer-client/tools/gen_itemskins.py with the mod's own.
  */
@@ -27,7 +27,7 @@ const ITEM_FILE = path.join(__dirname, '..', 'renderer', 'assets', 'itemskins', 
  */
 const { WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
 /**
- * Tytuł nad nickiem and Wejście z efektem (Hammer Client 3.0.4) – worn like a cosmetic, with no picture on the figure;
+ * Tytuł nad nickiem and Wejście z efektem (Hammer Client 3.0.3) – worn like a cosmetic, with no picture on the figure;
  * and the graffiti, picked in the game. styles.json = { items: [{ id, slot, name, earned? }], sprays: [{ id, name, free? }] }
  * – the website's own lists (hammershop-bot/src/web/codes.js, compared by test/plusset.test.js).
  */

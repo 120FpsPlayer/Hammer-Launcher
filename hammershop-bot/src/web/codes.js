@@ -137,24 +137,24 @@ const UNLOCKS = Object.freeze({
   sword: ['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon', 'sword_emerald', 'sword_cosmic'],
   pickaxe: ['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon', 'pickaxe_emerald', 'pickaxe_cosmic'],
   bow: ['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon', 'bow_emerald', 'bow_cosmic'],
-  // … and of a shield, an axe and a trident (launcher 2.0.7, Hammer Client 3.0.4)
+  // … and of a shield, an axe and a trident (launcher 2.0.6, Hammer Client 3.0.3)
   shield: ['shield_hammer', 'shield_fire', 'shield_ice', 'shield_neon', 'shield_emerald', 'shield_cosmic'],
   axe: ['axe_hammer', 'axe_fire', 'axe_ice', 'axe_neon', 'axe_emerald', 'axe_cosmic'],
   trident: ['trident_hammer', 'trident_fire', 'trident_ice', 'trident_neon', 'trident_emerald', 'trident_cosmic'],
-  // a title over the nickname, as players with Hammer Client see it (2.0.7): the ones the Sklep sells, then the ones to
+  // a title over the nickname, as players with Hammer Client see it (2.0.6): the ones the Sklep sells, then the ones to
   // earn (EARNED_TITLES – src/web/titles.js). Never a rank of a server (admin, moderator, VIP…): nobody may be fooled.
   title: ['title_pvpking', 'title_builder', 'title_legend', 'title_boss', 'title_redstoner', 'title_miner', 'title_explorer', 'title_sniper', 'title_dragonslayer', 'title_nightowl', 'title_speedrunner', 'title_survivor',
     'title_ninja', 'title_afkmaster', 'title_millionaire', 'title_farmer', 'title_parkour', 'title_bedwars', 'title_collector', 'title_foodie',
     'title_og', 'title_regular', 'title_veteran', 'title_nolife', 'title_recruiter', 'title_photographer', 'title_champion', 'title_creator',
   ],
-  // what is seen where a player joins a server (2.0.7)
+  // what is seen where a player joins a server (2.0.6)
   entrance: ['entrance_lightning', 'entrance_portal', 'entrance_fireworks', 'entrance_confetti', 'entrance_hammerfall', 'entrance_meteor', 'entrance_smoke', 'entrance_beam', 'entrance_blossom', 'entrance_iceburst', 'entrance_firepillar', 'entrance_glitch'],
-  // graffiti (2.0.7): our own designs only, put on a wall in the game – not worn. FREE_SPRAYS are for everybody and not here
+  // graffiti (2.0.6): our own designs only, put on a wall in the game – not worn. FREE_SPRAYS are for everybody and not here
   spray: ['spray_crown', 'spray_flame', 'spray_skull', 'spray_dragon', 'spray_heart', 'spray_bolt', 'spray_swords', 'spray_ghost', 'spray_alien', 'spray_rocket', 'spray_pizza', 'spray_rose', 'spray_eye', 'spray_bigwave', 'spray_wolf', 'spray_kitty', 'spray_duck', 'spray_lol', 'spray_rip', 'spray_boom'],
 });
 /** The slots of the item skins (a part of UNLOCKS): worn like cosmetics, drawn on the item in the hand. */
 const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']);
-/** The slots of a style (a part of UNLOCKS, 2.0.7): worn by id like a hat, but nothing on the figure – a title over the nickname and the entrance to a server. */
+/** The slots of a style (a part of UNLOCKS, 2.0.6): worn by id like a hat, but nothing on the figure – a title over the nickname and the entrance to a server. */
 const STYLE_SLOTS = Object.freeze(['title', 'entrance']);
 /** Graffiti: held like a cosmetic (slot 'spray') but never worn – picked in the game. These are everybody's (Sprays.FREE in the mod says the same). */
 const FREE_SPRAYS = Object.freeze(['spray_hammer', 'spray_gg', 'spray_smile', 'spray_arrow']);

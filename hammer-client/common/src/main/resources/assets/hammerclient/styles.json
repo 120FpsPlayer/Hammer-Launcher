@@ -1,5 +1,5 @@
 {
-  "//": "Titles, entrances, graffiti and pet tricks of Hammer Client 3.0.4 – the same lists as the website (hammershop-bot/src/web/codes.js, ingame.js), kept equal by its tests; plus: the first four sold ones of a kind are Hammer+’s default set.",
+  "//": "Titles, entrances, graffiti and pet tricks of Hammer Client 3.0.3 – the same lists as the website (hammershop-bot/src/web/codes.js, ingame.js), kept equal by its tests; plus: the first four sold ones of a kind are Hammer+’s default set.",
   "title": {
     "sold": [
       "title_pvpking",

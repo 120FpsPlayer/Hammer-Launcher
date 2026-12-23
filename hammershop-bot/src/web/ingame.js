@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * What players with Hammer Client 3.0.4 do for one another in the game – nothing of it goes to the Minecraft server and
+ * What players with Hammer Client 3.0.3 do for one another in the game – nothing of it goes to the Minecraft server and
  * nothing is written down (only in memory, gone with a restart):
  *
  *   POST spray     header X-Hammer-Session, { spray, cell, x, y, z, face, turn } → { ok, id } – Graffiti: one of our own

@@ -28,9 +28,9 @@
  * nothing of these slots and leaves them be.
  */
 const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
-/** Skórki przedmiotów: the items whose look in the hand can change (shield, axe, trident: Hammer Client 3.0.4). */
+/** Skórki przedmiotów: the items whose look in the hand can change (shield, axe, trident: Hammer Client 3.0.3). */
 const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']);
-/** The title over the nickname and the entrance to a server (Hammer Client 3.0.4) – worn, one of each. */
+/** The title over the nickname and the entrance to a server (Hammer Client 3.0.3) – worn, one of each. */
 const STYLE_SLOTS = Object.freeze(['title', 'entrance']);
 const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS]);
 /** The lists that came after 2.0.1: a website from before them names none – the default set of that kind holds until it does. */

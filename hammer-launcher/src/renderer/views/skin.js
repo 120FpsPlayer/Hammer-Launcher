@@ -7,7 +7,7 @@
      Dodatki  – what Hammer Client draws on the player, in three groups – Ubrania (a shirt, trousers, shoes), Dodatki
                 (a hat, a thing on the face and on the back, wings, a pet) and Efekty (a halo, an aura, a trail): one place at a time,
      Przedmioty – how the sword, the pickaxe, the bow, the shield, the axe and the trident look in the hand: one at a time too,
-     Styl     – what others notice first (Hammer Client 3.0.4): the title over the nickname (some are earned, not
+     Styl     – what others notice first (Hammer Client 3.0.3): the title over the nickname (some are earned, not
                 bought), the entrance to a server, and the graffiti one has (picked in the game),
      Emotki   – the emotes of the wheel in the game (a few free, Hammer+'s set with Hammer+, the rest bought),
      Mam kod  – Przedmioty na kod: what the owner hands out with a code (codeitems.js), worn without Hammer+.

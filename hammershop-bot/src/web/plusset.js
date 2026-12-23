@@ -50,7 +50,7 @@ const DEFAULT_KEYS = Object.freeze([
   'sword/sword_hammer', 'sword/sword_fire', 'sword/sword_ice', 'sword/sword_neon',
   'pickaxe/pickaxe_hammer', 'pickaxe/pickaxe_fire', 'pickaxe/pickaxe_ice', 'pickaxe/pickaxe_neon',
   'bow/bow_hammer', 'bow/bow_fire', 'bow/bow_ice', 'bow/bow_neon',
-  // launcher 2.0.7: a shield, an axe, a trident, titles, entrances and graffiti – the first four of each
+  // launcher 2.0.6: a shield, an axe, a trident, titles, entrances and graffiti – the first four of each
   'shield/shield_hammer', 'shield/shield_fire', 'shield/shield_ice', 'shield/shield_neon',
   'axe/axe_hammer', 'axe/axe_fire', 'axe/axe_ice', 'axe/axe_neon',
   'trident/trident_hammer', 'trident/trident_fire', 'trident/trident_ice', 'trident/trident_neon',

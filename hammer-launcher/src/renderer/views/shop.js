@@ -43,7 +43,7 @@
     neck: ['Na szyję', 'Akcesoria', 'medal'],
     back: ['Na plecy', 'Akcesoria', 'bag'],
     aura: ['Aura', 'Aury', 'sun'],
-    // Styl (Hammer Client 3.0.4): what others notice first – a title over the nickname, an entrance to a server, graffiti
+    // Styl (Hammer Client 3.0.3): what others notice first – a title over the nickname, an entrance to a server, graffiti
     title: ['Tytuł nad nickiem', 'Tytuły', 'medal'],
     entrance: ['Wejście z efektem', 'Wejścia', 'bolt'],
     spray: ['Graffiti', 'Graffiti', 'brush'],
@@ -466,12 +466,12 @@
     if (kind === 'aura') return 'Krąży wokół Ciebie w grze. Widzisz ją Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'sword') return 'Tak wygląda każdy miecz w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
     if (kind === 'pickaxe') return 'Tak wygląda każdy kilof w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
-    if (kind === 'axe') return 'Tak wygląda każda siekiera w Twojej ręce – drewniana, żelazna, diamentowa… Na pasku i w ekwipunku zostaje zwykła. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.4 albo nowszy.';
-    if (kind === 'shield') return 'Tak wygląda tarcza w Twojej ręce – także gdy się zasłaniasz. Tarcza z własnym wzorem z krosna zostaje bez zmian. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.4 albo nowszy.';
-    if (kind === 'trident') return 'Tak wygląda trójząb w Twojej ręce – także przed rzutem. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.4 albo nowszy.';
-    if (kind === 'title') return 'Stoi nad Twoim nickiem. Widzisz go Ty (w widoku F5) i gracze, którzy też mają Hammer Client 3.0.4 albo nowszy.';
-    if (kind === 'entrance') return 'Odpala się tam, gdzie stoisz, kiedy wchodzisz na serwer. Widzisz je Ty i gracze obok, którzy też mają Hammer Client 3.0.4 albo nowszy.';
-    if (kind === 'spray') return 'Malujesz je w grze: spójrz na ścianę i wciśnij G, a wzór wybierasz, przytrzymując G. Widzisz je Ty i gracze, którzy też mają Hammer Client 3.0.4 albo nowszy – bloki na serwerze się nie zmieniają.';
+    if (kind === 'axe') return 'Tak wygląda każda siekiera w Twojej ręce – drewniana, żelazna, diamentowa… Na pasku i w ekwipunku zostaje zwykła. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
+    if (kind === 'shield') return 'Tak wygląda tarcza w Twojej ręce – także gdy się zasłaniasz. Tarcza z własnym wzorem z krosna zostaje bez zmian. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
+    if (kind === 'trident') return 'Tak wygląda trójząb w Twojej ręce – także przed rzutem. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
+    if (kind === 'title') return 'Stoi nad Twoim nickiem. Widzisz go Ty (w widoku F5) i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
+    if (kind === 'entrance') return 'Odpala się tam, gdzie stoisz, kiedy wchodzisz na serwer. Widzisz je Ty i gracze obok, którzy też mają Hammer Client 3.0.3 albo nowszy.';
+    if (kind === 'spray') return 'Malujesz je w grze: spójrz na ścianę i wciśnij G, a wzór wybierasz, przytrzymując G. Widzisz je Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy – bloki na serwerze się nie zmieniają.';
     if (kind === 'bow') return 'Tak wygląda łuk w Twojej ręce – także naciągnięty. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
     return 'Rysuje to Hammer Client – widzisz to Ty i gracze, którzy też mają Hammer Client.';
   }
