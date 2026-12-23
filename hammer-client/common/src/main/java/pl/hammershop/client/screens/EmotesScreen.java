@@ -8,6 +8,7 @@ import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.Config;
 import pl.hammershop.client.core.Duo;
 import pl.hammershop.client.core.Emotes;
+import pl.hammershop.client.core.PetTricks;
 import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
@@ -31,9 +32,13 @@ import java.nio.charset.StandardCharsets;
  * „Hammer+” mark: picking one only says it is a Hammer+ emote (the slice flashes gold) – the way to Hammer+ is under the
  * wheel. One unlocked with a code in the launcher (Przedmioty na kod) plays without Hammer+, like a free one.
  *
- * <p>The last page, „W duecie” (with a „2” mark), holds the emotes played by two ({@link Emotes#DUO}): each slice shows
+ * <p>The page „W duecie” (with a „2” mark) holds the emotes played by two ({@link Emotes#DUO}): each slice shows
  * the pair facing each other. Picking one invites the player looked at ({@link Duo#invite}); alone in the world the
  * page says a second Hammer Client player is needed.
+ *
+ * <p>The last page, „Zwierzak”, gives the player's pet the word ({@link PetTricks}): five tricks for every pet, all free,
+ * each slice showing this very pet doing it; the pet and its name are in the middle. Without a pet the slices are grey,
+ * other pets take turns on them, and the page says where to get one.
  */
 public class EmotesScreen extends UiScreen {
     private static final int STOP = -2;
@@ -100,6 +105,8 @@ public class EmotesScreen extends UiScreen {
 
         int pages = Emotes.pages();
         int n = Emotes.PAGE;
+        boolean petPage = page == Emotes.petPage();
+        String pet = petPage ? PetTricks.pet() : null;
         float step = (float) (2 * Math.PI / n);
         // the title above, the ring with its page dots, the name under it (and the way to Hammer+ without it) – all above
         // the hotbar and the hearts when in the game
@@ -128,25 +135,29 @@ public class EmotesScreen extends UiScreen {
         if (by != 0) wheel = 0;
         if (ui.keyPressed(Input.KEY_Q) || ui.keyPressed(Input.KEY_LEFT)) by = -1;
         if (ui.keyPressed(Input.KEY_E) || ui.keyPressed(Input.KEY_RIGHT)) by = 1;
-        if (by != 0 && pages > 1) turn(ui, Emotes.turn(page, by), by);
+        if (by != 0 && pages > 1) {
+            turn(ui, Emotes.turn(page, by), by);
+            petPage = page == Emotes.petPage();
+            pet = petPage ? PetTricks.pet() : null;
+        }
 
         float dx = ui.mx - cx;
         float dy = ui.my - cy;
         float dist = (float) Math.hypot(dx, dy);
-        boolean playing = Emotes.own() != null;
+        boolean playing = Emotes.own() != null && !petPage;
         int hovered = -1;
         // with Hammer+ anywhere around the ring points at a slice; without it only the ring does (the way to Hammer+ is below)
-        if (!onPager && dist > inner * 0.86f && (plus || dist < outer + 6)) {
+        if (!onPager && dist > inner * 0.86f && (plus || petPage || dist < outer + 6)) {
             double a = Math.atan2(dy, dx) + Math.PI / 2;
             if (a < 0) a += 2 * Math.PI;
             int k = (int) Math.round(a / step) % n;
-            if (Emotes.at(page, k) != null) hovered = k;
+            if (at(k) != null) hovered = k;
         } else if (playing && dist <= inner * 0.86f) hovered = STOP;
 
         // 1–8 on the keyboard (or the number pad) plays that slice of the page at once
         for (int k = 0; k < n; k++) {
             if (ui.keyPressed(Input.KEY_1 + k) || ui.keyPressed(Input.KEY_PAD_1 + k)) {
-                String id = Emotes.at(page, k);
+                String id = at(k);
                 if (id != null && pick(ui, id)) return;
             }
         }
@@ -161,15 +172,16 @@ public class EmotesScreen extends UiScreen {
         Art.ring(d, cx, cy, outer, in);
         float[] lit = new float[n];
         for (int k = 0; k < n; k++) {
-            String id = Emotes.at(page, k);
+            String id = at(k);
             boolean locked = id != null && locked(id, plus);
             lit[k] = ui.hoverAnim("emote.slot" + k, hovered == k);
-            if (lit[k] > 0.01f) Art.slice(d, k, cx, cy, outer, Draw.alpha(locked ? PlusBadge.GOLD : Theme.accent(), lit[k] * in * (locked ? 0.75f : 1)));
+            float light = locked ? 0.75f : petPage && pet == null ? 0.45f : 1;
+            if (lit[k] > 0.01f) Art.slice(d, k, cx, cy, outer, Draw.alpha(locked ? PlusBadge.GOLD : Theme.accent(), lit[k] * in * light));
             // the Hammer+ emote just picked without it: its slice flashes gold
-            if (noting && id != null && id.equals(note) && since < 0.7f) Art.slice(d, k, cx, cy, outer, Draw.alpha(PlusBadge.GOLD, 0.8f * (1 - since / 0.7f) * in));
+            if (noting && !petPage && id != null && id.equals(note) && since < 0.7f) Art.slice(d, k, cx, cy, outer, Draw.alpha(PlusBadge.GOLD, 0.8f * (1 - since / 0.7f) * in));
         }
-        if (hovered >= 0 && anim) {
-            int spark = locked(Emotes.at(page, hovered), plus) ? PlusBadge.GOLD_LIGHT : Theme.accentLight();
+        if (hovered >= 0 && anim && (!petPage || pet != null)) {
+            int spark = locked(at(hovered), plus) ? PlusBadge.GOLD_LIGHT : Theme.accentLight();
             embers(ui, cx, cy, outer, -Math.PI / 2 + hovered * step, step, spark, in);
         }
         orbit(ui, cx, cy, outer + 6, in);
@@ -178,11 +190,11 @@ public class EmotesScreen extends UiScreen {
         float swing = anim ? ease((ui.time - turnedAt) / 0.32f) : 1;
         float mid = (outer + inner) / 2f + outer * 0.015f;
         for (int k = 0; k < n; k++) {
-            String id = Emotes.at(page, k);
+            String id = at(k);
             float h = lit[k];
             double a = -Math.PI / 2 + k * step;
             if (id == null) {
-                // an empty slot on the last page: a faint spark where a figure would stand
+                // an empty slot of a page: a faint spark where a figure would stand
                 float ex = cx + (float) Math.cos(a) * mid;
                 float ey = cy + (float) Math.sin(a) * mid;
                 d.glow(ex, ey, 7, Draw.alpha(Theme.accentLight(), 0.12f * in * swing));
@@ -196,6 +208,20 @@ public class EmotesScreen extends UiScreen {
             float sx = cx + (float) Math.cos(fa) * mid;
             float sy = cy + (float) Math.sin(fa) * mid;
             if (noting && id.equals(note) && since < 0.45f && anim) sx += (float) Math.sin(since * 55) * 2.4f * (1 - since / 0.45f);
+            if (petPage) {
+                // the pet doing this trick; without one, others take turns, grey
+                float ps = (outer - inner) * 0.7f;
+                float label = Math.max(6.5f, Math.min(8, outer * 0.066f));
+                trick(ui, id, pet, k, hot && pet != null ? ui.time : -1, sx, sy - label * 0.75f, ps, h, fade);
+                boolean up = "sit".equals(id) && pet != null && PetTricks.sitting();
+                d.textCentered(Hammer.t(up ? "trick.stand" : "trick." + id), sx, sy + ps / 2f - label * 0.55f, label,
+                    Draw.alpha(Draw.mix(pet == null ? Theme.DIM : Theme.MUTED, pet == null ? Theme.MUTED : Theme.TEXT, h), fade), Font.BOLD);
+                double na = a - step * 0.36;
+                float nr = outer - Math.max(10, outer * 0.08f);
+                d.textCentered(String.valueOf(k + 1), cx + (float) Math.cos(na) * nr, cy + (float) Math.sin(na) * nr - 4.5f, 8.5f,
+                    Draw.alpha(Draw.mix(Theme.DIM, Theme.accentLight(), h), in), Font.BOLD);
+                continue;
+            }
             if (Emotes.duo(id)) {
                 // a pair facing each other, the „2” mark by them
                 float tall = (outer - inner) * 0.6f * (1 + 0.07f * h);
@@ -231,7 +257,20 @@ public class EmotesScreen extends UiScreen {
         Aura.halo(ui, cx, cy, inner * 0.95f, in, true);
         float logo = inner * (playing ? 0.9f : 1.2f);
         float logoY = cy - logo / 2f + bob - (playing ? inner * 0.24f : 0);
-        d.logo(cx - logo / 2f, logoY, logo, Draw.alpha(0xFFFFFFFF, in));
+        if (petPage) {
+            // … on the pet's page the pet itself, with its name
+            float ps = inner * 1.16f;
+            float name = Math.max(8, Math.min(11, inner * 0.2f));
+            float py0 = cy - inner * 0.14f + bob;
+            if (pet != null) PetTricks.picture(d, pet, "sit", cx, py0, ps, Draw.alpha(0xFFFFFFFF, in));
+            else d.icon("pet", cx - inner * 0.3f, py0 - inner * 0.34f, inner * 0.6f, Draw.alpha(Theme.DIM, in));
+            String called = pet != null ? Hammer.t("cosmetic." + pet) : Hammer.t("emotes.pet.none");
+            // (a long name gets smaller letters rather than the rim)
+            float widest = inner * 1.5f;
+            float cw = d.textWidth(called, name, Font.BOLD);
+            if (cw > widest) name *= widest / cw;
+            d.textCentered(called, cx, cy + inner * 0.47f, name, Draw.alpha(pet != null ? Theme.TEXT : Theme.MUTED, in), Font.BOLD);
+        } else d.logo(cx - logo / 2f, logoY, logo, Draw.alpha(0xFFFFFFFF, in));
         if (playing) {
             float hs = ui.hoverAnim("emote.stop", hovered == STOP);
             String label = Hammer.t("emotes.stop");
@@ -258,16 +297,16 @@ public class EmotesScreen extends UiScreen {
 
         // above the wheel: what this is and its key
         boolean duoPage = page == Emotes.duoPage();
-        String title = Hammer.t(duoPage ? "emotes.duo.title" : "emotes.title");
+        String title = Hammer.t(duoPage ? "emotes.duo.title" : petPage ? "emotes.pet.title" : "emotes.title");
         String key = p.keyName(Keys.EMOTES.id);
         float kw = Math.max(16, d.textWidth(key, 7.5f, Font.BOLD) + 10);
         float tw = d.textWidth(title, 9, Font.BOLD) + kw + 44;
         float tx = cx - tw / 2f;
         float ty = cy - outer - 32;
         d.shadow(tx, ty, tw, 22, 8, Draw.alpha(0xFF000000, 0.35f * in));
-        d.panel(tx, ty, tw, 22, 11, Draw.alpha(Theme.PANEL_SOLID, 0.92f * in), Draw.alpha(duoPage ? Draw.mix(Theme.LINE_STRONG, Theme.accent(), 0.5f) : Theme.LINE_STRONG, in));
+        d.panel(tx, ty, tw, 22, 11, Draw.alpha(Theme.PANEL_SOLID, 0.92f * in), Draw.alpha(duoPage || petPage ? Draw.mix(Theme.LINE_STRONG, Theme.accent(), 0.5f) : Theme.LINE_STRONG, in));
         if (duoPage) twoMark(d, tx + 15, ty + 11, 1, in);
-        else d.icon("emote", tx + 10, ty + 6, 10, Draw.alpha(Theme.accent(), in));
+        else d.icon(petPage ? "pet" : "emote", tx + 10, ty + 6, 10, Draw.alpha(Theme.accent(), in));
         d.textIn(title, tx + 25, ty, 22, 9, Draw.alpha(Theme.TEXT, in), Font.BOLD);
         float kx = tx + tw - kw - 8;
         d.panel(kx, ty + 4, kw, 14, 4, Draw.alpha(0xFF2A2017, in), Draw.alpha(Theme.LINE_STRONG, in));
@@ -275,7 +314,9 @@ public class EmotesScreen extends UiScreen {
 
         // under the wheel: the name of the emote pointed at (or just picked without Hammer+), or how to use the wheel
         float below = cy + outer + ph + 2;
-        if (noting) {
+        if (petPage) {
+            petLines(ui, pet, hovered >= 0 ? at(hovered) : null, key, cx, below, noting && anim && since < 0.4f ? (float) Math.sin(since * 50) * 3 * (1 - since / 0.4f) : 0, in);
+        } else if (noting) {
             float k = Math.min(1, since / 0.12f) * Math.min(1, (NOTE_S - since) / 0.3f);
             float shake = anim && since < 0.4f ? (float) Math.sin(since * 50) * 3 * (1 - since / 0.4f) : 0;
             d.textCentered(Hammer.t("emote." + note), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
@@ -299,8 +340,8 @@ public class EmotesScreen extends UiScreen {
             if (pages > 1) d.textCentered(Hammer.t("emotes.pages"), cx, below + 19, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
         }
 
-        // without Hammer+: the way to it, always at the bottom
-        if (!plus) {
+        // without Hammer+: the way to it, always at the bottom (every trick of a pet is free: not there)
+        if (!plus && !petPage) {
             String text = Hammer.t("emotes.more");
             Config c = Hammer.config();
             boolean shop = c != null && !c.plusShopUrl().isEmpty();
@@ -323,7 +364,7 @@ public class EmotesScreen extends UiScreen {
 
         // a click on a slice plays it (a locked one without Hammer+: the note)
         if (hovered >= 0 && ui.click(0, 0, ui.w, ui.h)) {
-            if (pick(ui, Emotes.at(page, hovered))) return;
+            if (pick(ui, at(hovered))) return;
         }
 
         // let go of the key on an emote → it plays; a quick tap leaves the wheel open for a click
@@ -331,7 +372,7 @@ public class EmotesScreen extends UiScreen {
             released = true;
             if (System.currentTimeMillis() - openedAt > 230) {
                 if (hovered >= 0) {
-                    if (pick(ui, Emotes.at(page, hovered))) return;
+                    if (pick(ui, at(hovered))) return;
                 } else if (hovered == STOP) {
                     Emotes.stop();
                     Hammer.back(this);
@@ -343,14 +384,104 @@ public class EmotesScreen extends UiScreen {
         }
     }
 
+    /** What is on slice `k` of the page shown: an emote, on the page „Zwierzak” a trick; null for an empty one. */
+    private String at(int k) {
+        return page == Emotes.petPage() ? PetTricks.at(k) : Emotes.at(page, k);
+    }
+
+    /** The pet of slice `k` when the player has none: they take turns, a different one on every slice. */
+    private static String guest(Ui ui, int k) {
+        java.util.List<String> all = PetTricks.pets();
+        int turn = Hammer.animations() ? (int) (ui.time / 2.4f) : 0;
+        return all.get((turn * 5 + k * 3) % all.size());
+    }
+
+    /**
+     * A trick's slice: the pet in the middle of it. The one pointed at (`t` ≥ 0) moves a little – sits down, turns,
+     * hops, sways, its heart beats. Without a pet: a grey guest.
+     */
+    private static void trick(Ui ui, String id, String pet, int k, float t, float x, float y, float size, float h, float alpha) {
+        Draw d = ui.d;
+        boolean anim = Hammer.animations();
+        String who = pet != null ? pet : guest(ui, k);
+        if (h > 0.01f && pet != null) d.glow(x, y, size * 0.62f, Draw.alpha(Theme.accentLight(), 0.22f * h * alpha));
+        float wide = 1;
+        float tall = 1;
+        float up = anim ? (float) Math.sin(ui.time * 1.4 + k * 1.3) * 0.012f : 0;
+        float side = 0;
+        if (t >= 0 && anim) {
+            float s = (float) Math.sin(t * 2 * Math.PI);
+            switch (id) {
+                case "sit" -> tall = 0.96f + 0.04f * (float) Math.cos(t * 2.4 * Math.PI);
+                case "spin" -> wide = 0.35f + 0.65f * Math.abs((float) Math.cos(t * 1.5 * Math.PI));
+                case "flip" -> {
+                    up += 0.13f * Math.abs((float) Math.sin(t * 1.4 * Math.PI));
+                    tall = 1 + 0.07f * (float) Math.sin(t * 2.8 * Math.PI);
+                    wide = 2 - tall;
+                }
+                case "dance" -> {
+                    side = 0.07f * s;
+                    up += 0.06f * Math.abs(s);
+                    tall = 1 - 0.05f * (float) Math.cos(t * 4 * Math.PI);
+                }
+                default -> {
+                    float beat = (float) Math.pow(Math.max(0, Math.sin(t * 2.6 * Math.PI)), 3);
+                    wide = tall = 1 + 0.09f * beat;
+                }
+            }
+        }
+        float at = size * (1 + 0.08f * h);
+        PetTricks.picture(d, who, id, x + side * size, y - up * size, at * wide, at * tall, Draw.alpha(pet != null ? 0xFFFFFFFF : 0xFF857B72, (pet != null ? 0.86f + 0.14f * h : 0.5f) * alpha));
+        if (t >= 0 && anim && "love".equals(id)) {
+            // little hearts going up from it
+            for (int i = 0; i < 3; i++) {
+                float f = (t * 0.7f + i / 3f) % 1;
+                float s = size * 0.13f * (1 - 0.4f * f);
+                d.icon("heart", x + size * (0.34f * (i - 1) + 0.05f * (float) Math.sin(f * 7 + i)) - s / 2, y - size * (0.12f + 0.5f * f), s, Draw.alpha(0xFFFF5C80, (float) Math.sin(Math.PI * f) * h * alpha));
+            }
+        }
+    }
+
+    /** Under the pet's page: the trick pointed at and how to pick it – or where a pet comes from. */
+    private void petLines(Ui ui, String pet, String trick, String key, float cx, float y, float shake, float in) {
+        Draw d = ui.d;
+        if (pet == null) {
+            d.textCentered(Hammer.t("emotes.pet.get"), cx + shake, y + 2, 11, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+            d.textCentered(Hammer.t("emotes.pet.where"), cx + shake, y + 21, 8, Draw.alpha(Theme.accentLight(), in), Font.MEDIUM);
+            return;
+        }
+        if (trick == null) {
+            d.textCentered(Hammer.t("emotes.pet.hint"), cx, y + 3, 8, Draw.alpha(Theme.MUTED, in), Font.MEDIUM);
+            d.textCentered(Hammer.t("emotes.pet.along"), cx, y + 19, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
+            return;
+        }
+        boolean up = "sit".equals(trick) && PetTricks.sitting();
+        d.textCentered(Hammer.t(up ? "trick.stand" : "trick." + trick), cx, y, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+        String how = Hammer.t(released ? "emotes.pet.click" : "emotes.pet.release", key);
+        d.textCentered("sit".equals(trick) && !up ? how + " – " + Hammer.t("emotes.pet.stays") : how, cx, y + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
+    }
+
     /** A Hammer+ emote the player cannot play (no Hammer+ running, not owned through a code). */
     private static boolean locked(String id, boolean plus) {
-        return !Emotes.allowed(id, plus, Hammer.config());
+        return !PetTricks.known(id) && !Emotes.allowed(id, plus, Hammer.config());
     }
 
     /** Plays an emote and closes the wheel – true. A Hammer+ one without Hammer+ only shows the note and stays – false. */
     private boolean pick(Ui ui, String id) {
         if (!Emotes.available()) {
+            Hammer.back(this);
+            return true;
+        }
+        if (page == Emotes.petPage()) {
+            if (PetTricks.pet() == null) {
+                // nobody to give the word to: the line that says where a pet comes from shakes
+                note = id;
+                noteAt = ui.time;
+                released = true;
+                return false;
+            }
+            if (!PetTricks.give(id)) return false; // (one word at a time)
+            Hammer.platform().clickSound();
             Hammer.back(this);
             return true;
         }

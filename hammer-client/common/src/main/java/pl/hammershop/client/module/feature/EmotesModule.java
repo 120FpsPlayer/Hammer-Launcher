@@ -12,6 +12,8 @@ public final class EmotesModule extends Module {
     private final Setting.Bool camera = bool("camera", true);
     private final Setting.Bool others = bool("others", true);
     private final Setting.Bool duo = bool("duo", true);
+    private final Setting.Bool petdance = bool("petdance", true);
+    private final Setting.Bool pettricks = bool("pettricks", true);
 
     public EmotesModule() {
         super("emotes", "emote", Category.GAMEPLAY, true);
@@ -30,5 +32,15 @@ public final class EmotesModule extends Module {
     /** „Zaproszenia do emotek w duecie”: invites from other players are shown (off: never). */
     public boolean duoInvites() {
         return enabled() && duo.on();
+    }
+
+    /** „Mój zwierzak tańczy ze mną”: the player's own pet joins in with their dancing emotes. */
+    public boolean petDances() {
+        return enabled() && petdance.on();
+    }
+
+    /** „Sztuczki innych zwierzaków”: other players' pets do tricks and dance along here too. */
+    public boolean petTricks() {
+        return enabled() && pettricks.on();
     }
 }

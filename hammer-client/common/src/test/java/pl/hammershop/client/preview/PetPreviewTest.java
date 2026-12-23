@@ -24,11 +24,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * follows ({@link Pets}); each moment is drawn with a small software renderer from the same quads and matrices the game
  * draws ({@link Cosmetics#petMatrix}) into build/preview/70-pets-*.png. The checks are about how the pets move.
  */
-class PetPreviewTest {
+public class PetPreviewTest {
     private static final int CELL = 300;
 
     /** Flat grass at y 0; a step of one block from x 6; water from x -12 to -4 (surface at 0.9, bottom at -2). */
-    private static final Pets.Floor WORLD = (x, z, from, to, water) -> {
+    public static final Pets.Floor WORLD = (x, z, from, to, water) -> {
         water[0] = false;
         double top;
         if (x >= -12 && x < -4) {
@@ -44,15 +44,15 @@ class PetPreviewTest {
     };
 
     /** A player's position and body yaw for one tick. */
-    private record Owner(double x, double y, double z, float yaw) {
+    public record Owner(double x, double y, double z, float yaw) {
     }
 
     private interface Script {
         Owner at(int tick);
     }
 
-    private record Frame(String label, Pets.View view, Cosmetics.Item item, Owner owner, double camYaw) {
-        Frame(String label, Pets.View view, Cosmetics.Item item, Owner owner) {
+    public record Frame(String label, Pets.View view, Cosmetics.Item item, Owner owner, double camYaw) {
+        public Frame(String label, Pets.View view, Cosmetics.Item item, Owner owner) {
             this(label, view, item, owner, -130);
         }
     }
@@ -217,11 +217,15 @@ class PetPreviewTest {
     // ───────────── a tiny renderer ─────────────
 
     private static void sheet(String name, List<Frame> frames) throws Exception {
-        int cols = 4;
+        sheet(name, frames, 4, 330);
+    }
+
+    /** The frames in rows of `cols`; `scale`: pixels to a block (330: close up). A frame without an owner shows the pet alone. */
+    public static void sheet(String name, List<Frame> frames, int cols, double scale) throws Exception {
         int rows = (frames.size() + cols - 1) / cols;
         BufferedImage img = new BufferedImage(cols * CELL, rows * CELL, BufferedImage.TYPE_INT_ARGB);
         for (int i = 0; i < frames.size(); i++) {
-            BufferedImage cell = render(frames.get(i));
+            BufferedImage cell = render(frames.get(i), scale);
             Graphics2D g = img.createGraphics();
             g.drawImage(cell, (i % cols) * CELL, (i / cols) * CELL, null);
             g.dispose();
@@ -231,7 +235,7 @@ class PetPreviewTest {
         ImageIO.write(img, "png", new File(out, name + ".png"));
     }
 
-    private static BufferedImage render(Frame f) throws Exception {
+    private static BufferedImage render(Frame f, double scale) throws Exception {
         BufferedImage img = new BufferedImage(CELL, CELL, BufferedImage.TYPE_INT_ARGB);
         float[] depth = new float[CELL * CELL];
         java.util.Arrays.fill(depth, Float.MAX_VALUE);
@@ -239,7 +243,7 @@ class PetPreviewTest {
         for (int i = 0; i < CELL * CELL; i++) img.setRGB(i % CELL, i / CELL, sky);
         Pets.View v = f.view;
         // the camera looks at the pet from the right of its player (east and south), a little from above
-        Cam cam = new Cam(v.x, v.y + (f.item.walks ? 0.25 : 0), v.z, Math.toRadians(f.camYaw), Math.toRadians(22), 330);
+        Cam cam = new Cam(v.x, v.y + (f.item.walks ? 0.25 : 0), v.z, Math.toRadians(f.camYaw), Math.toRadians(22), scale);
         // the ground (or the water) under the pet, and the step
         for (int gx = -4; gx < 4; gx++) {
             for (int gz = -4; gz < 4; gz++) {
@@ -253,9 +257,11 @@ class PetPreviewTest {
         }
         // the player, as plain boxes: legs, body, head (for size)
         Owner o = f.owner;
-        box(img, depth, cam, o.x, o.y, o.z, o.yaw, -0.25, 0, -0.125, 0.5, 0.75, 0.25, 0xFF3B4A8C);
-        box(img, depth, cam, o.x, o.y, o.z, o.yaw, -0.25, 0.75, -0.125, 0.5, 0.75, 0.25, 0xFF2E9AB0);
-        box(img, depth, cam, o.x, o.y, o.z, o.yaw, -0.25, 1.5, -0.25, 0.5, 0.5, 0.5, 0xFFC99A76);
+        if (o != null) {
+            box(img, depth, cam, o.x, o.y, o.z, o.yaw, -0.25, 0, -0.125, 0.5, 0.75, 0.25, 0xFF3B4A8C);
+            box(img, depth, cam, o.x, o.y, o.z, o.yaw, -0.25, 0.75, -0.125, 0.5, 0.75, 0.25, 0xFF2E9AB0);
+            box(img, depth, cam, o.x, o.y, o.z, o.yaw, -0.25, 1.5, -0.25, 0.5, 0.5, 0.5, 0xFFC99A76);
+        }
         // the pet
         BufferedImage tex = ImageIO.read(PetPreviewTest.class.getResource("/assets/hammerclient/" + f.item.texture()));
         float[] m = new float[16];

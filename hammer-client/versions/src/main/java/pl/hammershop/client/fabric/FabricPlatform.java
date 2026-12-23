@@ -1065,7 +1065,7 @@ public final class FabricPlatform implements Platform, Game {
                 pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(uuid, self);
                 if (look == null || look.pet() == null) continue;
                 boolean shown = !player.isInvisible() && !player.isSpectator() && !player.isSleeping() && player.isAlive();
-                pl.hammershop.client.core.Pets.follow(uuid, look.pet(), player.getX(), player.getY(), player.getZ(), player.yBodyRot, shown, FLOOR);
+                pl.hammershop.client.core.PetTricks.follow(uuid, self, look.pet(), player.getX(), player.getY(), player.getZ(), player.yBodyRot, shown, FLOOR);
             }
             pl.hammershop.client.core.Pets.end();
         } catch (RuntimeException e) {
@@ -1122,6 +1122,8 @@ public final class FabricPlatform implements Platform, Game {
                     pl.hammershop.client.core.EmoteEffects.tick(emote.id(), emote.seconds(now), player.getX(), player.getY(), player.getZ(), player.yBodyRot, TRAIL_RANDOM, SPAWN);
                 }
             }
+            // the sparks, notes and hearts of the pets' tricks
+            if (eye != null) pl.hammershop.client.core.PetEffects.tick(eye.x, eye.y, eye.z, TRAIL_RANGE_SQ, TRAIL_RANDOM, SPAWN);
         } catch (RuntimeException e) {
             // a trail must never take the game down: they are switched off for this session instead
             trailsFailed = true;
@@ -1635,6 +1637,15 @@ public final class FabricPlatform implements Platform, Game {
         EMOTE[pl.hammershop.client.core.Emotes.FACE] = pl.hammershop.client.core.Duo.face(player.yBodyRot, player.getX(), player.getZ(), partner.getX(), partner.getZ());
         float s = Float.isNaN(EMOTE[step]) ? 0 : EMOTE[step];
         EMOTE[step] = s * pl.hammershop.client.core.Duo.reach(emote.id(), Math.sqrt(dx * dx + dz * dz));
+    }
+
+    /** A score stands under the names now (the scoreboard's „below name” place): the name itself is a line higher then. */
+    static boolean scoresUnderNames(net.minecraft.client.multiplayer.ClientLevel level) {
+        //#if MC >= 1.20.2
+        return level.getScoreboard().getDisplayObjective(net.minecraft.world.scores.DisplaySlot.BELOW_NAME) != null;
+        //#else
+        return level.getScoreboard().getDisplayObjective(2) != null;
+        //#endif
     }
 
     /** The account a drawn player's looks, emotes and reactions are kept under (see account). */

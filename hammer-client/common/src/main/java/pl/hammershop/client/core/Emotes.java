@@ -55,7 +55,7 @@ public final class Emotes {
     /**
      * Emotki w duecie: played by two players face to face – one invites ({@link Duo}), the other accepts, and both play
      * it from the same moment, each their own half. Only who invites must own it; {@link #FREE_DUO} everyone may invite
-     * to. The website has the same lists. They are on the wheel's last page, „W duecie” ({@link #duoPage}).
+     * to. The website has the same lists. They are on the wheel's page „W duecie” ({@link #duoPage}).
      */
     public static final List<String> DUO = List.of("highfive", "hug", "duodance");
     public static final List<String> FREE_DUO = List.of("highfive");
@@ -187,14 +187,19 @@ public final class Emotes {
         return c == null || c.plusCovers(Config.UNLOCKED_EMOTES, id);
     }
 
-    /** How many pages of {@link #PAGE} the wheel has: the emotes played alone, then the page „W duecie”. */
+    /** How many pages of {@link #PAGE} the wheel has: the emotes played alone, the page „W duecie”, the page „Zwierzak”. */
     public static int pages() {
-        return duoPage() + 1;
+        return petPage() + 1;
     }
 
     /** The wheel's last page, „W duecie”: the duo emotes ({@link #DUO}). */
     public static int duoPage() {
         return (IDS.size() + PAGE - 1) / PAGE;
+    }
+
+    /** The page „Zwierzak”, the last one: the tricks of the player's pet ({@link PetTricks#at} – no emotes there). */
+    public static int petPage() {
+        return duoPage() + 1;
     }
 
     /** The emote in slot `slot` (0 … PAGE - 1, clockwise from the top) of page `page`, or null for an empty slot. */
@@ -204,7 +209,7 @@ public final class Emotes {
             return null;
         }
         int i = page * PAGE + slot;
-        return page < 0 || slot < 0 || slot >= PAGE || i >= IDS.size() ? null : IDS.get(i);
+        return page < 0 || page > duoPage() || slot < 0 || slot >= PAGE || i >= IDS.size() ? null : IDS.get(i);
     }
 
     /** Page `page` moved by `by`, going round (after the last page comes the first). */
@@ -315,6 +320,7 @@ public final class Emotes {
             }
         }
         if (pending != null && !busySend && now >= quietUntil) send(pending);
+        PetTricks.tick(g, now);
         poll(g, now);
     }
 

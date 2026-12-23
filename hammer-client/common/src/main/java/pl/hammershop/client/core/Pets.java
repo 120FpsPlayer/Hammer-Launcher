@@ -12,6 +12,10 @@ import java.util.Map;
  * Everything here is plain maths on what the game tells each tick (where the player is, what the ground under a point
  * is like); the game version only draws the pets ({@link Cosmetics#petMatrix}). The pets live on each client only, so
  * everyone with Hammer Client sees the same pet doing the same kind of thing, not the very same steps.
+ *
+ * <p>On its player's word ({@link PetTricks}) a pet stops following for a while: it sits down where it is, comes round
+ * to the front to show a trick, runs up for a heart, or stands beside its player and dances along. This class takes it
+ * there and turns it the right way; the moves themselves are {@link PetMoves}.
  */
 public final class Pets {
     /** The ground under a point, from the game's blocks. */
@@ -50,6 +54,14 @@ public final class Pets {
         public float look;
         /** The pet's age in ticks, with the partial tick. */
         public float ticks;
+        /** It does a trick or dances ({@link PetMoves}): which one, how much of it (0 … 1) and how far into it (seconds). */
+        boolean acting;
+        int act;
+        float show;
+        /** How far up it looks to see its player's face (radians). */
+        float gaze;
+        final float[] move = new float[PetMoves.SIZE];
+        PetMoves.Build build;
     }
 
     /** One pet and where it is. */
@@ -77,6 +89,22 @@ public final class Pets {
         int stuck;
         int age;
         long seen;
+        PetMoves.Build build;
+        /** What it does on its player's word (PetMoves), how much of it, since when (seconds) and the emote it dances along with. */
+        int act;
+        float show, oshow;
+        float time, otime;
+        String with;
+        float gaze, ogaze;
+        /** What it was told and where it does it; `off`: its player went too far away, so that word no longer holds. */
+        int told;
+        String toldWith;
+        float toldTime;
+        boolean off;
+        double sx, sy, sz;
+        float syaw;
+        /** Turned towards its player's face, wherever they go – or just to `syaw`. */
+        boolean facing;
 
         Pet(String owner) {
             this.owner = owner;
@@ -89,6 +117,11 @@ public final class Pets {
 
         public boolean hidden() {
             return hidden;
+        }
+
+        /** What it does now ({@link PetMoves}: SIT …, NONE) – once it has got to its place – and how far into it (seconds). */
+        int act() {
+            return show > 0.5f ? act : PetMoves.NONE;
         }
 
         /** This pet `partial` of the way from the last tick to the next one. */
@@ -107,6 +140,15 @@ public final class Pets {
             out.swim = oswim + (swim - oswim) * p;
             out.look = olook + (look - olook) * p;
             out.ticks = age - 1 + p + seed;
+            out.gaze = ogaze + (gaze - ogaze) * p;
+            out.show = oshow + (show - oshow) * p;
+            out.act = act;
+            out.build = build;
+            out.acting = act != PetMoves.NONE && out.show > 0.002f;
+            if (out.acting) {
+                float t = otime + (time - otime) * p;
+                PetMoves.fill(item, build, act, t, act == PetMoves.ALONG ? PetTricks.beatOf(with, t) : Math.max(0, t - PetMoves.GO) * PetTricks.BEAT, with, out.move);
+            }
             return out;
         }
     }
@@ -134,6 +176,10 @@ public final class Pets {
     static final double FLY_BACK = 0.4;
     /** Further than this from its player (blocks), a pet is put back beside them at once. */
     static final double FAR = 18;
+    /** A trick (but „Siad”, {@link PetTricks#SIT_FAR}) ends when its player has gone this far: it runs after them. */
+    static final double SHOW_FAR = 6;
+    /** This far ahead of a player looking straight on, the ground – and a pet on it – is in their sight (blocks). */
+    private static final double EYES = 3.2;
 
     private static final Map<String, Pet> PETS = new HashMap<>();
     private static final boolean[] WATER = new boolean[1];
@@ -174,6 +220,15 @@ public final class Pets {
      * bodyYaw: where their body looks (degrees); shown: false while they are invisible, a spectator, asleep or dead.
      */
     public static void follow(String owner, String petId, double x, double y, double z, float bodyYaw, boolean shown, Floor floor) {
+        follow(owner, petId, x, y, z, bodyYaw, shown, floor, PetMoves.NONE, 0, null, false);
+    }
+
+    /**
+     * The same for a pet that was given a word: `act` ({@link PetMoves}; NONE: it just follows) since `seconds` ago;
+     * `with`: the emote it dances along with; `eyes`: we look through its player's own eyes, so it comes out where they
+     * see all of it (from outside it stays close by their side).
+     */
+    static void follow(String owner, String petId, double x, double y, double z, float bodyYaw, boolean shown, Floor floor, int act, float seconds, String with, boolean eyes) {
         Cosmetics.Item item = Cosmetics.item(Cosmetics.valid(Cosmetics.PET, petId));
         if (item == null) return;
         Pet p = PETS.computeIfAbsent(owner, Pet::new);
@@ -181,6 +236,7 @@ public final class Pets {
         if (!item.id.equals(p.id)) {
             p.id = item.id;
             p.item = item;
+            p.build = new PetMoves.Build(item);
             p.hidden = true;
         }
         p.ox = p.x;
@@ -195,6 +251,9 @@ public final class Pets {
         p.oair = p.air;
         p.oswim = p.swim;
         p.olook = p.look;
+        p.oshow = p.show;
+        p.otime = p.time;
+        p.ogaze = p.gaze;
         p.age++;
         if (!shown) {
             p.hidden = true;
@@ -206,6 +265,7 @@ public final class Pets {
         // the player's right hand side
         double rx = -Math.cos(r);
         double rz = -Math.sin(r);
+        word(p, x, y, z, bodyYaw, fx, fz, rx, rz, floor, act, seconds, with, eyes);
         if (item.walks) walk(p, x, y, z, bodyYaw, fx, fz, rx, rz, floor);
         else fly(p, x, y, z, bodyYaw, fx, fz, rx, rz, floor);
         if (p.phase > 6283) {
@@ -221,8 +281,9 @@ public final class Pets {
     // ───────────── walking ─────────────
 
     private static void walk(Pet p, double x, double y, double z, float bodyYaw, double fx, double fz, double rx, double rz, Floor floor) {
-        double tx = x + rx * WALK_SIDE - fx * WALK_BACK;
-        double tz = z + rz * WALK_SIDE - fz * WALK_BACK;
+        boolean busy = p.told != PetMoves.NONE && !p.off && !p.hidden;
+        double tx = busy ? p.sx : x + rx * WALK_SIDE - fx * WALK_BACK;
+        double tz = busy ? p.sz : z + rz * WALK_SIDE - fz * WALK_BACK;
         double fromX = p.x - x;
         double fromZ = p.z - z;
         // too far behind (a teleport, a gallop on a horse), far above its player (they went down a hole) or stuck
@@ -248,11 +309,11 @@ public final class Pets {
         double dx = tx - p.x;
         double dz = tz - p.z;
         double d = Math.hypot(dx, dz);
-        if (!p.moving && d > WALK_START) p.moving = true;
-        else if (p.moving && d < WALK_STOP) p.moving = false;
+        if (!p.moving && d > (busy ? 0.3 : WALK_START)) p.moving = true;
+        else if (p.moving && d < (busy ? 0.1 : WALK_STOP)) p.moving = false;
         // it gets up before it walks off
-        float want = p.moving && p.sit < 0.3f ? (float) Math.min(WALK_MAX, 0.05 + d * 0.21) : 0;
-        p.speed += Math.max(-0.07f, Math.min(0.045f, want - p.speed));
+        float want = p.moving && p.sit < 0.3f ? (float) Math.min(WALK_MAX, (busy ? 0.09 : 0.05) + d * 0.21) : 0;
+        p.speed += Math.max(busy ? -0.12f : -0.07f, Math.min(busy ? 0.08f : 0.045f, want - p.speed));
         if (p.speed < 0.004f && !p.moving) p.speed = 0;
         double step = Math.min(p.speed, d);
         double bx = p.x;
@@ -269,11 +330,14 @@ public final class Pets {
         p.phase += (float) moved * STRIDE * (p.swim > 0.5f ? 0.6f : 1);
         p.amount += (Math.min(1f, (float) moved / 0.11f) - p.amount) * 0.35f;
         if (moved > 0.008) turn(p, (float) Math.toDegrees(Math.atan2(-(p.x - bx), p.z - bz)), 24);
+        else if (busy) turn(p, p.facing ? towards(p, x, z) : p.syaw, 16);
         else if (p.idle > 8) turn(p, bodyYaw, 4);
         boolean still = !p.moving && moved < 0.004 && p.ground && p.swim < 0.5f;
-        p.idle = still ? p.idle + 1 : 0;
+        p.idle = still && (!busy || p.told == PetMoves.SIT) ? p.idle + 1 : 0;
+        if (busy && still && p.told == PetMoves.SIT) p.idle = Math.max(p.idle, SIT_AFTER + 1); // at once, on the word
         p.sit += Math.max(-0.2f, Math.min(0.1f, (p.idle > SIT_AFTER ? 1 : 0) - p.sit));
-        p.look += ((p.moving ? 0 : 1) - p.look) * 0.06f;
+        p.look += ((p.moving || busy ? 0 : 1) - p.look) * (busy ? 0.25f : 0.06f);
+        perform(p, x, y, z, busy, d < 0.45 || p.stuck > 6);
         p.air += ((p.ground || p.swim > 0.5f ? 0 : 1) - p.air) * 0.4f;
         p.lean = p.ground ? p.lean * 0.6f : (float) Math.max(-0.4, Math.min(0.35, -p.vy * 1.3));
         // walking into a wall it cannot get over: after two seconds it comes round by itself
@@ -345,6 +409,13 @@ public final class Pets {
         double tx = x + rx * FLY_SIDE - fx * FLY_BACK + Math.sin(t / 37.0) * 0.12;
         double ty = y + p.item.hover + Math.sin(t / 23.0) * 0.07;
         double tz = z + rz * FLY_SIDE - fz * FLY_BACK + Math.cos(t / 41.0) * 0.12;
+        boolean busy = p.told != PetMoves.NONE && !p.off && !p.hidden;
+        boolean sits = busy && p.told == PetMoves.SIT;
+        if (busy) {
+            tx = p.sx;
+            ty = p.sy;
+            tz = p.sz;
+        }
         double fromX = p.x - x;
         double fromY = p.y - y;
         double fromZ = p.z - z;
@@ -354,9 +425,11 @@ public final class Pets {
             return;
         }
         // pulled towards the spot like on a soft spring, slowed by the air
-        p.vx = (p.vx + (tx - p.x) * 0.05) * 0.84;
-        p.vy = (p.vy + (ty - p.y) * 0.05) * 0.84;
-        p.vz = (p.vz + (tz - p.z) * 0.05) * 0.84;
+        double pull = busy ? 0.09 : 0.05;
+        double air = busy ? 0.72 : 0.84;
+        p.vx = (p.vx + (tx - p.x) * pull) * air;
+        p.vy = (p.vy + (ty - p.y) * pull) * air;
+        p.vz = (p.vz + (tz - p.z) * pull) * air;
         double v = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz);
         if (v > 1.2) {
             p.vx *= 1.2 / v;
@@ -368,19 +441,142 @@ public final class Pets {
         p.z += p.vz;
         // never through the ground under it
         double g = floor.at(p.x, p.z, p.y + 0.5, p.y - 1, WATER);
-        if (!Double.isNaN(g) && g <= p.y + 0.5 && p.y < g + 0.2) {
-            p.y = g + 0.2;
+        double above = sits ? p.item.bottom : 0.2;
+        if (!Double.isNaN(g) && g <= p.y + 0.5 && p.y < g + above) {
+            p.y = g + above;
             p.vy = Math.max(0, p.vy);
         }
         double h = Math.hypot(p.vx, p.vz);
-        if (h > 0.035) turn(p, (float) Math.toDegrees(Math.atan2(-p.vx, p.vz)), 14);
+        double left = Math.hypot(tx - p.x, tz - p.z);
+        if (busy && left < 0.9) turn(p, p.facing ? towards(p, x, z) : p.syaw, 18);
+        else if (h > 0.035) turn(p, (float) Math.toDegrees(Math.atan2(-p.vx, p.vz)), 14);
         else turn(p, bodyYaw, 4);
         float fast = (float) Math.min(1, h / 0.32 + Math.max(0, p.vy) * 2.5);
         p.amount += (fast - p.amount) * 0.25f;
         p.lean += ((float) Math.min(0.5, h * 1.5) - p.lean) * 0.2f;
         // the wings beat about twice a second hovering, four times a second flying fast
         p.flap += (float) (2 * Math.PI / (13 - 7 * p.amount));
-        p.look += ((h < 0.05 ? 1 : 0) - p.look) * 0.05f;
+        p.look += ((h < 0.05 && !busy ? 1 : 0) - p.look) * (busy ? 0.25f : 0.05f);
+        // landed: it folds its wings
+        p.sit += Math.max(-0.15f, Math.min(0.12f, (sits && left < 0.25 && p.y - ty < 0.06 ? 1 : 0) - p.sit));
+        perform(p, x, y, z, busy, left < 0.5);
+    }
+
+    // ───────────── on its player's word ─────────────
+
+    /** Takes in what the pet is told this tick; a new word finds it a place to do it at. */
+    private static void word(Pet p, double x, double y, double z, float bodyYaw, double fx, double fz, double rx, double rz, Floor floor, int act, float seconds, String with, boolean eyes) {
+        if (act == PetMoves.NONE || p.hidden) {
+            // (one that is not there yet takes the word in once it has come)
+            p.told = PetMoves.NONE;
+            p.toldWith = null;
+            p.off = false;
+            return;
+        }
+        boolean fresh = act != p.told || !java.util.Objects.equals(with, p.toldWith) || seconds < p.toldTime - 0.5f;
+        p.told = act;
+        p.toldWith = with;
+        p.toldTime = seconds;
+        if (!fresh) {
+            // its player walked off: a sitting pet gets up when they are far away, the others leave it at that sooner
+            double far = act == PetMoves.SIT ? PetTricks.SIT_FAR : SHOW_FAR;
+            double dx = p.x - x;
+            double dy = p.y - y;
+            double dz = p.z - z;
+            if (dx * dx + dy * dy + dz * dz > far * far) p.off = true;
+            return;
+        }
+        p.off = false;
+        p.stuck = 0;
+        p.facing = act != PetMoves.ALONG;
+        p.syaw = bodyYaw;
+        boolean walks = p.item.walks;
+        switch (act) {
+            case PetMoves.SIT -> {
+                p.sx = p.x;
+                p.sy = p.y;
+                p.sz = p.z;
+                // where it is – or, seen through its player's eyes, out in front
+                if (eyes) stand(p, x, y, z, fx, fz, rx, rz, EYES, 0.5, floor);
+                if (!walks) {
+                    // down onto whatever is under it (over a hole it stays in the air)
+                    double g = floor.at(p.sx, p.sz, p.y + 0.3, p.y - 8, WATER);
+                    if (!Double.isNaN(g) && g <= p.y + 0.3) p.sy = g + p.item.bottom + (WATER[0] ? 0.05 : 0);
+                }
+            }
+            case PetMoves.LOVE -> {
+                boolean far = eyes && walks;
+                if (!stand(p, x, y, z, fx, fz, rx, rz, far ? EYES - 0.4 : eyes ? 1.5 : 0.55, eyes ? 0.2 : 0.7, floor)) stand(p, x, y, z, fx, fz, rx, rz, 0.3, 0.75, floor);
+                if (!walks) p.sy = y + 1.4;
+            }
+            case PetMoves.ALONG -> {
+                // beside its player, a little apart, facing the same way
+                if (!stand(p, x, y, z, fx, fz, rx, rz, 0.1, 1.15, floor)) stand(p, x, y, z, fx, fz, rx, rz, 0.1, -1.15, floor);
+                if (!walks) p.sy = y + p.item.hover - 0.2;
+            }
+            default -> {
+                // out in front, a little to the right, where its player sees it – or beside them when there is no room
+                if (!stand(p, x, y, z, fx, fz, rx, rz, eyes ? EYES : 1.1, eyes ? 0.5 : 1.0, floor) && !stand(p, x, y, z, fx, fz, rx, rz, 1.2, 0.3, floor)) stand(p, x, y, z, fx, fz, rx, rz, 0.1, 1.1, floor);
+                if (!walks) p.sy = y + Math.min(1.25, p.item.hover);
+            }
+        }
+    }
+
+    /**
+     * The place `ahead` in front of the player and `right` of them becomes the pet's stage, when a walker can stand
+     * there (dry, no more than a block up or down); otherwise it stays where it is – false.
+     */
+    private static boolean stand(Pet p, double x, double y, double z, double fx, double fz, double rx, double rz, double ahead, double right, Floor floor) {
+        double sx = x + fx * ahead + rx * right;
+        double sz = z + fz * ahead + rz * right;
+        double g = floor.at(sx, sz, y + 1.3, y - 2, WATER);
+        boolean ok = p.item.walks ? !Double.isNaN(g) && g <= y + 1.2 && !WATER[0] : Double.isNaN(g) || g < y + 0.6;
+        p.sx = ok ? sx : p.x;
+        p.sy = p.y;
+        p.sz = ok ? sz : p.z;
+        return ok;
+    }
+
+    /** Brings the show up once the pet is at its place, and down again when it is over. */
+    private static void perform(Pet p, double x, double y, double z, boolean busy, boolean there) {
+        if (busy && (p.act == p.told && java.util.Objects.equals(p.with, p.toldWith) || p.show <= 0)) {
+            if (p.act != p.told || p.show <= 0) {
+                p.act = p.told;
+                p.with = p.toldWith;
+                p.otime = p.toldTime - 0.05f;
+            }
+            p.time = p.toldTime;
+            if (Math.abs(p.time - p.otime) > 0.5f) p.otime = p.time - 0.05f;
+            // (it is late: whatever is left of the trick it still does)
+            boolean on = there || p.show > 0 || p.time > PetMoves.GO + 0.8f;
+            if (on) p.show = Math.min(1, p.show + 0.2f);
+        } else {
+            // over, or something else comes next: out of it first
+            p.show = Math.max(0, p.show - 0.2f);
+            p.time += 0.05f;
+            if (p.show <= 0) p.act = PetMoves.NONE;
+        }
+        // up at its player's face: by how far away and how much higher that is
+        float up = 0;
+        if (busy && p.facing && there) {
+            double dist = Math.hypot(p.x - x, p.z - z);
+            double head = p.y + (p.item.walks ? 0.4 : 0.1);
+            up = (float) Math.max(-0.25, Math.min(0.55, Math.atan2(y + 1.6 - head, Math.max(0.4, dist)) * 0.75));
+        }
+        p.gaze += (up - p.gaze) * 0.2f;
+    }
+
+    /** The way (degrees) from the pet to its player. */
+    private static float towards(Pet p, double x, double z) {
+        double dx = x - p.x;
+        double dz = z - p.z;
+        return dx * dx + dz * dz < 0.01 ? p.yaw : (float) Math.toDegrees(Math.atan2(-dx, dz));
+    }
+
+    /** The player has gone too far from a pet that was told to do something: that word no longer holds. */
+    static boolean released(String owner) {
+        Pet p = PETS.get(owner);
+        return p != null && p.off;
     }
 
     // ───────────── helpers ─────────────
@@ -401,6 +597,9 @@ public final class Pets {
         p.sit = p.osit = 0;
         p.air = p.oair = 0;
         p.lean = p.olean = 0;
+        p.show = p.oshow = 0;
+        p.gaze = p.ogaze = 0;
+        p.act = PetMoves.NONE;
     }
 
     private static void turn(Pet p, float to, float most) {

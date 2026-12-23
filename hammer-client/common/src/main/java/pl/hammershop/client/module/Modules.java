@@ -48,6 +48,7 @@ public final class Modules {
     public static Tweaks.AutoWalk autoWalk;
     public static TabPing tabPing;
     public static TabBadge tabBadge;
+    public static pl.hammershop.client.module.feature.TitlesModule titles;
     public static pl.hammershop.client.module.feature.EmotesModule emotes;
     public static pl.hammershop.client.module.feature.ReactionsModule reactions;
     public static pl.hammershop.client.module.feature.GraffitiModule graffiti;
@@ -168,6 +169,7 @@ public final class Modules {
         worldMap = null;
         tabPing = null;
         tabBadge = null;
+        titles = null;
         emotes = null;
         reactions = null;
         graffiti = null;
@@ -305,6 +307,7 @@ public final class Modules {
         if (p.supports(Feature.FULLBRIGHT)) add(new Tweaks.Fullbright());
         if (p.supports(Feature.TAB_PING)) add(tabPing = new TabPing());
         if (p.supports(Feature.TAB_BADGE)) add(tabBadge = new TabBadge());
+        if (p.supports(Feature.TITLES)) add(titles = new pl.hammershop.client.module.feature.TitlesModule());
         if (p.supports(Feature.OVERLAYS)) add(overlays = new Overlays());
         if (p.supports(Feature.VISUALS)) {
             add(outline = new Visuals.BlockOutline(p.supports(Feature.OUTLINE_WIDTH)));
