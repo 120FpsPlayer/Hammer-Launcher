@@ -789,7 +789,9 @@ AI panel („Jarvis”) begins with nothing else.
     streamer mode, English, Windows. **`tools/gen_lang.py` is stale – do not run it** (it deletes hand-added keys);
     new lang keys go straight into both JSON files. A nested type in `api/Platform` must not carry the name of a game
     class `LegacyPlatform` imports (`GameOptions` broke the 1.8.9 build – the interface is `OptionBook`).
-    The website shows both on Funkcje (`#ekrany`, real captures `gra/ekran-serwery.webp` / `ekran-ustawienia.webp`).
+    The website shows them on Funkcje (`#ekrany`: „Jeden gracz”, „Wiele graczy i Realms”, „Ustawienia gry”; real
+    captures `gra/ekran-swiaty.webp` / `ekran-serwery.webp` / `ekran-ustawienia.webp`) and the new main menu in
+    `klient.webp` / `.jpg` – made by `site-pictures.py --only screens`, which paints the version labels out.
   - **Ekrany gry, runda 2** (the owner, 23 December, with a screenshot of the server screen: „popraw to jeszcze
     bardziej, widziałeś jakie ja wysłałem … na singleplayer też … przycisk realms, bo nie ma jak i gdzie dołączyć na
     realm, i też custom”; the reference TikTok – a 3D scene behind every screen, worlds as planets – as an idea only).
@@ -817,8 +819,9 @@ AI panel („Jarvis”) begins with nothing else.
     real Realms account – only against `FakeRealms`; the owner has to try it.** Seen live by the helper on 26.4.1
     (with Sodium), 1.21.1, 1.20.1 and 1.16.5 (menu, worlds: create / play / rename / delete, servers: add / star /
     join; the Realms entry ends at the game's own error screen – the test account is offline); `WorldBook`'s other
-    version branches (1.17, 1.19, 1.20.3, 1.20.5, 1.21.9, 1.21.11) only compile. Never seen live: both new switches
-    off (a test covers the menu's choice), „Odtwórz”, drag in the carousel, English, Windows. Like the game: after
+    version branches (1.17, 1.19, 1.20.3, 1.20.5, 1.21.9, 1.21.11) only compile. Seen live on 26.4.1 in the
+    merged build (23 December): drag in the carousel, „Odtwórz” and back, entering a world, three servers in the list.
+    Never seen live: both new switches off (a test covers the menu's choice), English, Windows. Like the game: after
     the last world is deleted the game opens its own „create world” screen and cancel leads to the main menu. Not
     built: a Hammer loading screen with tips (the owner's reference has one – offer it). Test hints: a screen's
     `state.probe` is not cleared between frames; the menu entries sit at y ≈ 272 / 338 / 404 (Jeden gracz / Wiele

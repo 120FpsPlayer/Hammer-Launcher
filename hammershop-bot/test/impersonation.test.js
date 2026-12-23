@@ -39,7 +39,12 @@ async function setup() {
 }
 
 const alerts = (guild) => guild.channels.cache.get(db.channelId(guild.id, 'automodLogs')).messageList;
-const lastAlert = (guild) => Object.values(imp.store(guild.id).alerts).sort((a, b) => a.at - b.at).at(-1);
+// The alert whose card stands last on the channel. Not „the last key of the store”: an id made of digits only is listed
+// first by JavaScript, so two alerts from the same millisecond came out in the wrong order now and then.
+const lastAlert = (guild) => {
+  const byMessage = new Map(Object.values(imp.store(guild.id).alerts).map((a) => [a.messageId, a]));
+  return alerts(guild).map((m) => byMessage.get(m.id)).filter(Boolean).at(-1);
+};
 const press = async (guild, who, action, alert) => {
   const message = alerts(guild).find((m) => m.id === alert.messageId);
   const i = createInteraction({ guild, member: who, kind: 'button', customId: `imp:${action}:${alert.id}`, message });

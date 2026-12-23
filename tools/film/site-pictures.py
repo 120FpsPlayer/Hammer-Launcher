@@ -3,13 +3,14 @@
 
 Real captures of a running game (Minecraft + Hammer Client started through the launcher's own services, 1366×768)
 are cut and scaled into small WebP files: the ten world moods („Klimaty”), effects on a kill / a hit, the wardrobe
-on a player, the HUD editor and the „Wydajność” tab. Nothing is drawn in: a picture is a crop of a capture. The one
-thing taken out is the version line in the module panel's head (it would be stale with the next version).
+on a player, the HUD editor, the „Wydajność” tab and Hammer's own screens (the menu, worlds, servers). Nothing is drawn
+in: a picture is a crop of a capture. The one thing taken out are the version labels in the module panel's head and on
+the menu (they would be stale with the next version).
 
-    python3 site-pictures.py --shots <folder with the captures> [--out ../../hammershop-bot/web/public/assets/launcher/gra]
+    python3 site-pictures.py --shots <folder with the captures> [--only screens] [--out ../../hammershop-bot/web/public/assets/launcher/gra]
 
-The captures folder holds three sets (see SOURCES): effects and moods, the wardrobe (raw 1366×768 grabs), the HUD
-editor and the panel. No FPS number of these captures may land in a picture – the machine that made them has no
+The captures folder holds four sets (see SOURCES): effects and moods, the wardrobe (raw 1366×768 grabs), the HUD
+editor and the panel, the screens; `--only screens` makes just the last one. No FPS number of these captures may land in a picture – the machine that made them has no
 graphics card (software rendering); the crops below keep them out.
 
 Needs Pillow (pip install Pillow).
@@ -24,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'hammershop-bot', 'web', 'public', 'assets', 'launcher', 'gra')
 
 # name of the set → folder under --shots
-SOURCES = {'fx': 'A1/shots', 'wardrobe': 'B/live/raw', 'hud': 'A2/shots/after'}
+SOURCES = {'fx': 'A1/shots', 'wardrobe': 'B/live/raw', 'hud': 'A2/shots/after', 'screens': 'S/shots'}
 
 # Klimaty: (file on the site, capture) – every mood from the same spot, the hotbar cut off (the top 691 rows, 16:9)
 MOODS = [
@@ -66,15 +67,40 @@ def cut(path, box, size):
     return (image.crop(box) if box else image).resize(size, Image.LANCZOS)
 
 
+def cover(image, box, dx):
+    """Paints a small label over with the same rows of the picture dx pixels further – plain background there."""
+    x1, y1, x2, y2 = box
+    image.paste(image.crop((x1 + dx, y1, x2 + dx, y2)), (x1, y1))
+
+
+def screens(src, out):
+    """Hammer's own screens: the menu (also klient.webp / .jpg one folder up), „Jeden gracz”, „Wiele graczy”."""
+    done = []
+    menu = Image.open(os.path.join(src, 'final-menu.png')).convert('RGB')
+    cover(menu, (1222, 217, 1280, 246), -70)  # the „v…” pill of „Co nowego”
+    cover(menu, (0, 742, 260, 766), 300)  # „Hammer Client … · Minecraft …” in the corner
+    menu = menu.resize((1100, 619), Image.LANCZOS)
+    up = os.path.join(os.path.dirname(out('x')), '..')
+    done.append(webp(menu, os.path.join(up, 'klient.webp'), 82))
+    menu.save(os.path.join(up, 'klient.jpg'), 'JPEG', quality=84, optimize=True, progressive=True)
+    for name, capture in [('ekran-swiaty', 'final-worlds'), ('ekran-serwery', 'final-servers')]:
+        done.append(webp(cut(os.path.join(src, f'{capture}.png'), None, (1100, 618)), out(name), 80))
+    return done
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--shots', required=True, help='the folder with the capture sets (A1/, A2/, B/)')
+    ap.add_argument('--shots', required=True, help='the folder with the capture sets (A1/, A2/, B/, S/)')
+    ap.add_argument('--only', choices=['screens'], help='make only this set')
     ap.add_argument('--out', default=OUT)
     args = ap.parse_args()
     src = {k: os.path.join(args.shots, v) for k, v in SOURCES.items()}
     os.makedirs(args.out, exist_ok=True)
     out = lambda name: os.path.join(args.out, f'{name}.webp')
-    done = []
+    done = screens(src['screens'], out)
+    if args.only:
+        print('\n'.join(done))
+        return 0
 
     for mood, capture in MOODS:
         path = os.path.join(src['fx'], f'{capture}.png')
