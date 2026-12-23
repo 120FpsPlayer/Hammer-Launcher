@@ -42934,7 +42934,8 @@
        "mirror": false
       }
      ],
-     "rate": 0.2
+     "rate": 0.2,
+     "hide": "chest"
     }
    ]
   },
@@ -52665,13 +52666,17 @@
     {
      "type": "firefly",
      "every": 1,
-     "count": 2
+     "count": 3
+    },
+    {
+     "type": "end_rod",
+     "every": 4
     },
     {
      "type": "dust",
-     "every": 2,
-     "count": 2,
-     "size": 0.9,
+     "every": 1,
+     "count": 3,
+     "size": 1.2,
      "colors": [
       15138670,
       11989562,

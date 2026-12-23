@@ -1927,7 +1927,7 @@ TRAILS = {
     'leaves': {'name': 'Jesienne liście', 'nameEn': 'Autumn leaves', 'particles': [
         {'type': 'leaf', 'every': 1, 'count': 2}, {'type': 'dust', 'every': 1, 'count': 3, 'size': 1.3, 'colors': [0xE8902A, 0xC8501E, 0xF2C84B, 0x7FB23A]}]},
     'fireflies': {'name': 'Świetliki', 'nameEn': 'Fireflies', 'particles': [
-        {'type': 'firefly', 'every': 1, 'count': 2}, {'type': 'dust', 'every': 2, 'count': 2, 'size': 0.9, 'colors': [0xE6FF6E, 0xB6F23A, 0xFFF7B0]}]},
+        {'type': 'firefly', 'every': 1, 'count': 3}, {'type': 'end_rod', 'every': 4}, {'type': 'dust', 'every': 1, 'count': 3, 'size': 1.2, 'colors': [0xE6FF6E, 0xB6F23A, 0xFFF7B0]}]},
     'shadow': {'name': 'Cień', 'nameEn': 'Shadow', 'particles': [
         {'type': 'ash', 'every': 1, 'count': 4}, {'type': 'dust', 'every': 1, 'count': 4, 'size': 1.7, 'colors': [0x1A1424, 0x3A2A55, 0x6B3FA0]}]},
     'ocean': {'name': 'Morska bryza', 'nameEn': 'Sea breeze', 'particles': [
@@ -2287,7 +2287,7 @@ def neck_items():
     # a striped scarf wound round the neck, one end hanging down the chest and swinging
     N['scarf'] = ('Szalik', 'Scarf', [
         body(box((-4, 0, -2), (8, 2, 4), 'wrap', inflate=0.85)),
-        W.piece('body', (-1.5, 2, -2.9), [box((-3, 2, -3), (3, 6, 1), 'end')], 'dangle', rate=0.2),
+        W.piece('body', (-1.5, 2, -2.9), [box((-3, 2, -3), (3, 6, 1), 'end')], 'dangle', rate=0.2, hide='chest'),
     ])
     # a thick golden chain with a hammer on it
     N['goldchain'] = ('Złoty łańcuch', 'Gold chain', [neck_shell(8, tex='chain'), body(box((-1.5, 5, -3.1), (3, 3, 1), 'pendant'), hide='chest'), W.G.glint((0.4, 5.6, -3.5), 0.6, 2.3)])
