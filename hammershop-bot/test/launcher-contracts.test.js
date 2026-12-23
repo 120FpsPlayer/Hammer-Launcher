@@ -103,6 +103,17 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
     'koszulek i bluz': count('shirt'), 'par spodni': count('pants'), 'par butów': count('shoes'), 'rzeczy na dłonie': count('hands'), 'rzeczy na szyję': count('neck'), 'rzeczy na twarz': count('face'), 'rzeczy na plecy': count('back'), aur: count('aura'),
     czapek: count('hat'), zwierzaków: count('pet'), peleryn: capes.length, skrzydeł: count('wings'), aureol: count('halo'), smug: count('trail'),
   });
+  // Styl: every graffiti and every title of the launcher stands on the page with its picture, the earned ones apart
+  const styles = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8'));
+  const earned = require('../src/web/titles').EARNED.map((t) => t.id);
+  const styl = funkcje.slice(funkcje.indexOf('id="styl"'), funkcje.indexOf('</section>', funkcje.indexOf('id="styl"')));
+  const sprayWall = [...styl.matchAll(/styl\/(spray_[a-z]+)\.webp"[^>]*><b>([^<]+)<\/b>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(sprayWall, styles.sprays.map((x) => [x.id, x.name]));
+  assert.match(styl, new RegExp(`${styles.sprays.length} graffiti na ścianę`));
+  const titleWall = [...styl.matchAll(/styl\/(title_[a-z]+)\.webp"[^>]*alt="([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(titleWall.map(([id]) => id), [...things.filter((t) => t.kind === 'title').map((t) => t.key.split('/')[1]), ...earned]);
+  for (const [id, name] of titleWall) assert.equal(name, require('../src/web/codes').NAMES.title[id], id);
+  assert.match(styl, new RegExp(`${titleWall.length} tytułów nad nickiem[\\s\\S]*${count('title')} kupisz w Sklepie za młotki, a ${earned.length} da się tylko`));
   // every thing named under an outfit picture is a real thing of the catalogue (the launcher's names are the same – shop.test.js)
   const names = new Set(things.map((t) => t.name));
   const worn = [...funkcje.matchAll(/<figure class="look-card[^>]*>[\s\S]*?<figcaption><b>[^<]+<\/b><span>([^<]+)<\/span>/g)].flatMap((m) => m[1].split(' · '));

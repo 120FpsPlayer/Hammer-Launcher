@@ -1119,8 +1119,8 @@ ui('Sklep without Hammer+: the set is marked „Hammer+”, every other thing sh
     await page.locator('.shop-tab[data-tab="cape"]').click();
     assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-badge.plus').getAttribute('title'), 'Masz to teraz w Hammer+');
     assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-badge.plus').count(), 0);
-    // 64 – the Sklep holds no skies any more (Hammer+ covers every sky in the client); the bot's set has the same 64 keys (40 + the first four of the six wardrobe kinds)
-    assert.match(await page.locator('.shop-plus.on .shop-plus-txt small').textContent(), /74 rzeczy z tej listy masz w Hammer\+\. Resztę Sklepu kupujesz 50% taniej\./);
+    // 98 = the Hammer+ set (96 keys: 4 capes and the first four of every kind) + the two makers of one's own cape; the Sklep holds no skies (Hammer+ covers every sky)
+    assert.match(await page.locator('.shop-plus.on .shop-plus-txt small').textContent(), /98 rzeczy z tej listy masz w Hammer\+\. Resztę Sklepu kupujesz 50% taniej\./);
   });
 });
 

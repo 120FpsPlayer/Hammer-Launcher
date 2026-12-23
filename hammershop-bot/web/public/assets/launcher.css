@@ -1646,6 +1646,27 @@ button.vote-option:hover { border-color: var(--line-3); transform: translateY(-2
 .cape-own article p { margin-top: 3px; font-size: 13.5px; color: var(--soft); }
 .cape-own-note { grid-column: 1 / -1; text-align: center; font-size: 13.5px; color: var(--soft); }
 .cape-own-note b { color: var(--gold); }
+/* Styl: graffiti on a brick wall, titles over the nickname */
+.style-duo { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 14px; margin-top: clamp(22px, 2.6vw, 34px); align-items: stretch; }
+.spray-show, .title-show { position: relative; padding: clamp(16px, 2vw, 26px); border-radius: var(--r3); border: 1px solid var(--line-2); overflow: hidden; background: linear-gradient(180deg, #17110d, #0f0b08); box-shadow: 0 30px 70px -44px rgba(255, 130, 40, .6); }
+.spray-show { background: radial-gradient(90% 70% at 50% 0, rgba(255, 150, 60, .2), transparent 65%), linear-gradient(180deg, rgba(15, 10, 8, .28), rgba(12, 8, 6, .72)), url("/assets/launcher/styl/mur.webp") 0 0 / 192px 192px; image-rendering: auto; }
+.style-head h3 { font-size: clamp(19px, 2vw, 25px); font-weight: 800; }
+.style-head p { margin-top: 7px; color: var(--soft); font-size: 14px; line-height: 1.6; }
+.spray-show .style-head { padding: 14px 16px; border-radius: var(--r2); background: rgba(14, 10, 7, .78); border: 1px solid var(--line); }
+.style-head kbd { display: inline-grid; place-items: center; min-width: 24px; height: 23px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line-3); border-bottom-width: 2px; background: linear-gradient(180deg, #2a1e15, #17110d); color: var(--text); font: 700 12px/1 var(--font); }
+.spray-wall { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; margin-top: 18px; }
+.spray-wall li { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.spray-wall img { display: block; width: 122px; max-width: 100%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .45)); transition: rotate .35s var(--ease), scale .35s var(--ease); }
+.spray-wall li:nth-child(3n+1) img { rotate: -5deg; }
+.spray-wall li:nth-child(4n+2) img { rotate: 4deg; }
+.spray-wall li:nth-child(5n) img { rotate: -2deg; }
+.spray-wall li:hover img { rotate: 0deg; scale: 1.12; }
+.spray-wall b { font-size: 12px; line-height: 1.25; font-weight: 700; color: #f1e4d6; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.title-wall { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; margin-top: 18px; }
+.title-wall img, .title-earn img { display: block; width: auto; height: 32px; }
+.title-show h4 { margin-top: 18px; font-size: 13px; font-weight: 800; color: var(--gold); }
+.title-earn { list-style: none; display: grid; gap: 5px; margin-top: 8px; }
+.title-earn li { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; background: rgba(255, 209, 102, .05); border: 1px solid rgba(255, 209, 102, .14); font-size: 13px; line-height: 1.35; color: var(--soft); }
 .wardrobe-note { display: flex; gap: 10px; align-items: flex-start; max-width: 46rem; margin: 16px auto 0; padding: 12px 16px; border-radius: var(--r2); border: 1px solid rgba(255, 209, 102, .26); background: linear-gradient(180deg, rgba(255, 209, 102, .08), rgba(255, 209, 102, .02)); font-size: 13.5px; line-height: 1.55; color: var(--soft); }
 .wardrobe-note .ico { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--gold); }
 .live.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1690,11 +1711,17 @@ button.vote-option:hover { border-color: var(--line-3); transform: translateY(-2
   .mood-pick { flex: 0 0 104px; scroll-snap-align: center; }
   .looks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cape-wall { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .style-duo { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   .cape-show { padding: 18px 12px; }
   .cape-wall { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 4px; }
   .cape-own { grid-template-columns: 1fr; }
+  .spray-wall { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 4px; }
+  .spray-show, .title-show { padding: 14px 12px 18px; }
+  .title-wall { gap: 9px 10px; }
+  .title-wall img, .title-earn img { height: 28px; }
+  .title-earn li { grid-template-columns: 150px minmax(0, 1fr); font-size: 12.5px; }
   .mood-caption { position: static; padding: 12px 14px 13px; background: #120d0a; border-radius: 0 0 calc(var(--r2) - 1px) calc(var(--r2) - 1px); }
   .shot .mood-img { border-radius: calc(var(--r2) - 1px) calc(var(--r2) - 1px) 0 0; }
   .fx-grid, .fx-grid.three { grid-template-columns: 1fr; }
