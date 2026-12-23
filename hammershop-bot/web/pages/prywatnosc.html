@@ -4,7 +4,7 @@
       <p class="eyebrow">Twoje dane</p>
       <h1 id="page-h">Polityka prywatności</h1>
       <p class="sub">Co zbiera Hammer Launcher, strona hammerclient.com, nasz bot na Discordzie i&nbsp;Hammer Client w&nbsp;grze – po co, komu to powierzamy i&nbsp;jak długo trzymamy. Zbieramy tylko to, czego potrzebujemy do działania.</p>
-      <p class="legal-meta"><span>Wersja 1.2</span><span>Obowiązuje od 23 grudnia 2026</span></p>
+      <p class="legal-meta"><span>Wersja 1.3</span><span>Obowiązuje od 23 grudnia 2026</span></p>
     </div>
   </section>
 
@@ -81,7 +81,7 @@
           <li><b>Zgłoszenie błędu</b>: treść, rodzaj, opcjonalnie nazwa z&nbsp;Discorda, wersja launchera, instancja (wersja Minecrafta i&nbsp;loader), nick i&nbsp;UUID Minecraft oraz dane systemu (wersja Windows, procesor, RAM, karta graficzna, ustawienie pamięci, rodzaj Javy). <b>Logi</b> tylko wtedy, gdy zaznaczysz to pole – tokeny usuwamy z&nbsp;nich automatycznie. Zgłoszenie trafia do ticketu na naszym Discordzie.</li>
           <li><b>Discord Rich Presence</b> (możesz wyłączyć w&nbsp;ustawieniach): pokazuje na Twoim profilu Discord, w&nbsp;jaką wersję grasz – bez nicku i&nbsp;serwera. Działa lokalnie, przez aplikację Discord.</li>
           <li><b>Ranga 💎 Hammer+ na Discordzie</b>: gdy w&nbsp;launcherze jest działający kod Hammer+, launcher pyta aplikację Discord na Twoim komputerze o&nbsp;ID zalogowanego konta i&nbsp;wysyła je nam razem z&nbsp;kodem – po wklejeniu kodu, przy starcie i&nbsp;co kilka godzin. Zapisujemy identyfikator kodu, UUID Minecraft, datę ważności kodu, ID Discorda i&nbsp;datę ostatniego zgłoszenia, żeby dać Ci rangę na czas działania kodu. Gdy usuniesz kod z&nbsp;launchera, ranga znika; znika też, gdy launcher nie zgłosi kodu przez 30 dni (wraca przy następnym uruchomieniu).</li>
-          <li><b>Usługi, z&nbsp;których launcher korzysta bezpośrednio</b>: Microsoft i&nbsp;Mojang (logowanie, pliki gry, skiny), Modrinth (mody), Fabric, Forge i&nbsp;NeoForge (loadery). Gdy sam wybierzesz „Wyślij logi” albo „Udostępnij zrzut”, plik trafia do mclo.gs albo Litterbox (catbox.moe – link działa 72 godziny).</li>
+          <li><b>Usługi, z&nbsp;których launcher korzysta bezpośrednio</b>: Microsoft i&nbsp;Mojang (logowanie, pliki gry, skiny), Modrinth (mody), Fabric, Forge i&nbsp;NeoForge (loadery), a&nbsp;przy włączonym module „Tekst piosenki” także LRCLIB. Gdy sam wybierzesz „Wyślij logi” albo „Udostępnij zrzut”, plik trafia do mclo.gs albo Litterbox (catbox.moe – link działa 72 godziny).</li>
         </ul>
         <p>Podstawa prawna: umowa (art. 6 ust. 1 lit. b RODO), a&nbsp;przy funkcjach, które włączasz sam – Twoja zgoda (lit. a), którą możesz wycofać, wyłączając funkcję.</p>
       </article>
@@ -104,7 +104,13 @@
 
       <article class="legal-part reveal" id="p7">
         <h2>7. Hammer Client w&nbsp;grze</h2>
-        <p>Żeby gracze Hammer Client widzieli znaczek <b>H</b> / <b>H+</b> i&nbsp;peleryny, gra pyta nasz serwer o&nbsp;identyfikatory (UUID) kont z&nbsp;listy graczy i&nbsp;zgłasza, że Twoje konto właśnie gra. Serwer trzyma to tylko w&nbsp;pamięci, przez 5 minut. Wyłączysz to w&nbsp;grze: panel modułów → <b>Znaczek Hammer w&nbsp;Tab</b>. Hammer Client nie wysyła nic więcej.</p>
+        <p>Żeby gracze Hammer Client widzieli znaczek <b>H</b> / <b>H+</b> i&nbsp;peleryny, gra pyta nasz serwer o&nbsp;identyfikatory (UUID) kont z&nbsp;listy graczy i&nbsp;zgłasza, że Twoje konto właśnie gra. Serwer trzyma to tylko w&nbsp;pamięci, przez 5 minut. Wyłączysz to w&nbsp;grze: panel modułów → <b>Znaczek Hammer w&nbsp;Tab</b>.</p>
+        <ul>
+          <li><b>Emotki, reakcje, wejście z&nbsp;efektem i&nbsp;sztuczki zwierzaka</b>: gdy ich użyjesz, gra mówi serwerowi, które to konto i&nbsp;co pokazuje, żeby zobaczyli to gracze obok Ciebie. Trzymamy to tylko w&nbsp;pamięci, zwykle przez kilka sekund.</li>
+          <li><b>Graffiti</b>: wysyłamy wybrany wzór, konto i&nbsp;miejsce na ścianie. Zamiast nazwy serwera i&nbsp;świata idzie nieodwracalny skrót kawałka mapy, więc nie wiemy, gdzie grasz. Graffiti znika po 10 minutach i&nbsp;nigdzie go nie zapisujemy.</li>
+          <li><b>Co teraz gra</b> (tylko Windows, domyślnie moduł jest wyłączony): launcher odczytuje z&nbsp;Windows tytuł, wykonawcę i&nbsp;okładkę piosenki, która leci na Twoim komputerze, i&nbsp;podaje je grze. Nas to nie dotyczy – nic z&nbsp;tego do nas nie trafia i&nbsp;nie widzą tego inni gracze. Gdy włączysz <b>Tekst piosenki</b>, launcher pyta o&nbsp;słowa otwartą bibliotekę <b>LRCLIB</b> (lrclib.net): podaje tylko tytuł, wykonawcę, album i&nbsp;długość piosenki. Wyłączysz to w&nbsp;launcherze: Ustawienia → <b>Muzyka w&nbsp;grze</b>.</li>
+        </ul>
+        <p>Hammer Client nie wysyła nic więcej.</p>
       </article>
 
       <article class="legal-part reveal" id="p8">
