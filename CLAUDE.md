@@ -865,6 +865,26 @@ AI panel („Jarvis”) begins with nothing else.
     gate for things a later launcher brings.
   - Checked after the merge: launcher tests, the client's `:common:test`, the bot's tests and both checks, the
     launcher preview in Polish and English, the build of all 22 jars (see the commit). **Not run on Windows.**
+- **The round for 2.0.7** (launcher 2.0.7 + **Hammer Client 3.0.4** – the owner, 23 December, from a list of ideas: „Graffiti … Tytuły
+  nad nickiem … Skórki na więcej rzeczy: tarcza, siekiera, trójząb … Wejście z efektem … Sztuczki zwierzaka … Co teraz
+  gra: tytuł piosenki ze Spotify … i text … dodaj wszystkie te z klienta … a z discorda nic i nic z launchera”): the
+  launcher itself got only what these need (shelves, a tab, the song for the game). Needs „Wdróż” together with 2.0.7;
+  the new kinds wait on the bot like the 2.0.6 things did (`shop.js`, the gate per launcher version).
+  - **New kinds** (ids carry their kind: `title_…`, `entrance_…`, `spray_…`, `<slot>_{hammer,fire,ice,neon,emerald,cosmic}`):
+    item skins for `shield`, `axe`, `trident` (450 🔨), titles (200), entrances (450), graffiti (200) – the helper's standard
+    prices, **not confirmed by the owner**. The first 4 of each joined the Hammer+ set: **96 keys** + the two cape makers.
+    One list for everybody: `hammer-launcher/src/renderer/assets/styles/styles.json`.
+  - **Titles** – 20 sold, 8 only earned (`hammershop-bot/src/web/titles.js` `EARNED`: OG = signed in before 2027, 10 / 100 / 500
+    hours, 5 invited friends, 3 pictures in the gallery, a contest won, a creator code); worked out by the bot from what it
+    already knows, sent as `titles` with `GET /api/launcher/items`, an earned one counts like an owned item. Titles never
+    imitate a server's rank.
+  - **Graffiti** – 24 own designs, 4 free. The website learns only a hash of a 64×64 piece of the map, never the server or the
+    place; in memory only, gone after 10 minutes, 3 per account (`src/web/ingame.js`, also entrances and pet tricks).
+  - **Launcher**: Skórka has a tab **„Styl”** (Tytuł, Wejście, Graffiti; „Do zdobycia” with progress; the title over the
+    figure), Przedmioty has six places, the Sklep three more shelves. Quick pictures without the whole preview: a small
+    script over `test/renderer.test.js`'s way of loading the page.
+  - **Website**: Funkcje → „Styl” (`#styl`, tied to `styles.json` and `titles.js` by `launcher-contracts.test.js`; pictures by
+    `tools/render-styles.py`), the privacy page §7 (graffiti, entrances, music, LRCLIB), regulamin §7.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's
