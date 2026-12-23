@@ -69,6 +69,16 @@ tasks.register('moodPictures', JavaExec) {
     args file('src/main/resources/assets/hammerclient/textures/moods.png').absolutePath
 }
 
+// The pictures of „Wejście z efektem” – the launcher's (256 px) and the module panel's atlas – drawn by the effects' own code.
+//   ./gradlew :common:entrancePictures
+tasks.register('entrancePictures', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'pl.hammershop.client.preview.EntrancePictures'
+    systemProperty 'java.awt.headless', 'true'
+    args rootProject.file('../hammer-launcher/src/renderer/assets/entrances').absolutePath, file('src/main/resources/assets/hammerclient/textures/entrances.png').absolutePath
+}
+
 // The post effects of „Filtr kolorów”: one file per look and strength, written from core/ColorGrade.
 //   ./gradlew :common:gradeEffects
 tasks.register('gradeEffects', JavaExec) {

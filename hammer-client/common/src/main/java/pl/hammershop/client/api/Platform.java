@@ -498,6 +498,10 @@ public interface Platform {
         VANILLA_HUD,
         /** Reactions: icons can be drawn over players' heads in the world. */
         REACTIONS,
+        /** Graffiti: pictures can be drawn on walls in the world ({@code Sprays.World}). */
+        GRAFFITI,
+        /** „Wejście z efektem”: our own effects can be drawn in the world ({@code Show}). */
+        ENTRANCES,
         /** The game has an attack cooldown (1.9 on) – the „Siła ciosu” HUD. */
         ATTACK_COOLDOWN,
         /** Each played sound's volume goes through {@code Hammer.soundVolume} (the „Głośność dźwięków” module). */

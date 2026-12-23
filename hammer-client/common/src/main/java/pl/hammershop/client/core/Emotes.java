@@ -385,6 +385,7 @@ public final class Emotes {
             // the free emotes are played without Hammer+ too: everyone with Hammer Client is worth asking about
             if (!id.equals(me) && Presence.hammer(id)) ask.add(id);
         }
+        Entrances.addNewcomers(near, me, ask, now);
         String session = Duo.listening() ? Friends.cachedSession() : "";
         if (ask.isEmpty() && !session.isEmpty()) {
             for (String id : g.nearbyPlayers(Duo.RANGE + 1)) if (!id.equals(me) && ask.size() < 4) ask.add(id);

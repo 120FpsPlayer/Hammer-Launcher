@@ -31,6 +31,12 @@ public final class HammerClientMod implements ClientModInitializer {
             Log.warn("Efekty wyłączone – brak potrzebnej części Fabric API", e);
         }
         try {
+            SprayRenderer.register();
+            ShowRenderer.register();
+        } catch (LinkageError e) {
+            Log.warn("Graffiti i wejścia z efektem wyłączone – brak potrzebnej części Fabric API", e);
+        }
+        try {
             SkyRenderer.register();
         } catch (LinkageError e) {
             Log.warn("Niebo wyłączone – brak potrzebnej części Fabric API", e);

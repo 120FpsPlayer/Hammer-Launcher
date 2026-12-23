@@ -43,6 +43,10 @@ public final class Fx {
         public int vertices;
         /** Quads that did not fit into this frame. */
         public int dropped;
+        /** Quads past this many vertices are left out ({@link EntranceScenes} gives every scene its share). */
+        int limit = BUDGET;
+        /** Quads nearer to the camera than this many blocks thin out (0 = none): a show round one's own eyes leaves the view free. */
+        float clear;
         double cx, cy, cz;
         /** The camera's right, up and forward. */
         float rx, ry, rz, ux, uy, uz, fx, fy, fz;
@@ -52,6 +56,8 @@ public final class Fx {
         public void begin(double camX, double camY, double camZ, float yaw, float pitch) {
             vertices = 0;
             dropped = 0;
+            limit = BUDGET;
+            clear = 0f;
             near = 1f;
             cx = camX;
             cy = camY;
@@ -74,7 +80,7 @@ public final class Fx {
         }
 
         public boolean room(int quads) {
-            return vertices + quads * 4 <= BUDGET;
+            return vertices + quads * 4 <= limit;
         }
 
         private void put(float x, float y, float z, int c) {
@@ -88,9 +94,20 @@ public final class Fx {
         /** One quad (camera-relative corners in order round it), each corner its own colour. */
         public void quad(float ax, float ay, float az, float bx, float by, float bz, float qx, float qy, float qz, float dx, float dy, float dz,
                          int ca, int cb, int cq, int cd) {
-            if (vertices + 4 > BUDGET) {
+            if (vertices + 4 > limit) {
                 dropped++;
                 return;
+            }
+            if (clear > 0) {
+                float mx = (ax + qx) * 0.5f, my = (ay + qy) * 0.5f, mz = (az + qz) * 0.5f;
+                float k = ((float) Math.sqrt(mx * mx + my * my + mz * mz) - clear * 0.5f) / (clear * 0.5f);
+                if (k <= 0) return;
+                if (k < 1) {
+                    ca = thin(ca, k);
+                    cb = thin(cb, k);
+                    cq = thin(cq, k);
+                    cd = thin(cd, k);
+                }
             }
             if (((ca | cb | cq | cd) >>> 24) == 0) return; // nothing to see
             float e1x = bx - ax, e1y = by - ay, e1z = bz - az, e2x = qx - ax, e2y = qy - ay, e2z = qz - az;
@@ -107,6 +124,10 @@ public final class Fx {
                 put(qx, qy, qz, cq);
                 put(dx, dy, dz, cd);
             }
+        }
+
+        private static int thin(int c, float k) {
+            return Math.round((c >>> 24) * k) << 24 | c & 0xFFFFFF;
         }
 
         /** A rectangle round (x, y, z) in the plane of the unit axes a and b, hw × hh half-sizes, one colour. */
@@ -127,9 +148,10 @@ public final class Fx {
             int mid = argb(rgb, alpha), rim = rgb & 0xFFFFFF;
             if ((mid >>> 24) == 0 || !room(4)) return;
             for (int i = 0; i < 4; i++) {
-                float a0 = OCT[i * 2] * radius, b0 = OCT[i * 2 + 1] * radius;
-                float a1 = OCT[i * 2 + 2] * radius, b1 = OCT[i * 2 + 3] * radius;
-                float a2 = OCT[(i * 2 + 4) % 16] * radius, b2 = OCT[(i * 2 + 5) % 16] * radius;
+                // each quad covers two of the eight pieces
+                float a0 = OCT[i * 4] * radius, b0 = OCT[i * 4 + 1] * radius;
+                float a1 = OCT[i * 4 + 2] * radius, b1 = OCT[i * 4 + 3] * radius;
+                float a2 = OCT[(i * 4 + 4) % 16] * radius, b2 = OCT[(i * 4 + 5) % 16] * radius;
                 quad(x, y, z, x + rx * a0 + ux * b0, y + ry * a0 + uy * b0, z + rz * a0 + uz * b0,
                         x + rx * a1 + ux * b1, y + ry * a1 + uy * b1, z + rz * a1 + uz * b1,
                         x + rx * a2 + ux * b2, y + ry * a2 + uy * b2, z + rz * a2 + uz * b2, mid, rim, rim, rim);

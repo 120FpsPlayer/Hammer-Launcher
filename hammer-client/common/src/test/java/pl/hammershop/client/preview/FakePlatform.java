@@ -76,7 +76,7 @@ public final class FakePlatform implements Platform, Game {
     /** Keys pressed once since the last tick – each press is read once, as the game's consumeClick(). */
     public final java.util.Set<String> pressed = new java.util.HashSet<>();
     public boolean keyPressed(String id) { return pressed.remove(id); }
-    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; case "autowalk" -> "Y"; case "photo" -> "F6"; case "session" -> "J"; case "todo" -> "K"; case "duo" -> "U"; case "reactions" -> "Z"; default -> "—"; }; }
+    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; case "autowalk" -> "Y"; case "photo" -> "F6"; case "session" -> "J"; case "todo" -> "K"; case "duo" -> "U"; case "reactions" -> "Z"; case "spray" -> "V"; default -> "—"; }; }
 
     /** A few of the game's keys and all of ours: {id, name, category, default key}; the keys now are in `bound`. */
     public static final String[][] BINDS = {

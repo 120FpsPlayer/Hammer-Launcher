@@ -380,8 +380,17 @@ def fit(pre, left, top, side):
     k = side * K / OUT
     at = [((top + OFF) * K + (k - 1) / 2), ((left + OFF) * K + (k - 1) / 2)]
     t = np.dstack([ndi.affine_transform(pre[..., c], np.array([k, k]), offset=at, output_shape=(OUT, OUT), order=1) for c in range(4)])
-    al = np.clip(t[..., 3:4], 0, 1)
-    return np.dstack([np.clip(np.where(al > 1e-4, t[..., :3] / np.maximum(al, 1e-4), 0), 0, 1), al])
+    own = al = np.clip(t[..., 3:4], 0, 1)
+    # the outermost pixels are clear: the smaller sizes lie right beside them in the texture
+    al = al * rim(OUT)
+    return np.dstack([np.clip(np.where(own > 1e-4, t[..., :3] / np.maximum(own, 1e-4), 0), 0, 1), al])
+
+
+def rim(n):
+    """1 inside, 0 at the very edge: n × n × 1."""
+    d = np.minimum(np.arange(n), np.arange(n)[::-1]) / (n / 256)
+    line = np.clip((d - 1) / 4, 0, 1)
+    return (line[:, None] * line[None, :])[..., None]
 
 
 def small(px, size):
