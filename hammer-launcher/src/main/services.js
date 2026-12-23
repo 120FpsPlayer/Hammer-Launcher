@@ -2264,6 +2264,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (!item) throw new Error('Nie masz już tego przedmiotu – odśwież zakładkę.');
     if (item.type === 'cape') return { kind: 'cape', res: await setHammerCape(item.cape) };
     if (item.type === 'cosmetic' && item.slot === 'cape') return { kind: 'cape', res: await setHammerCape(item.ref) };
+    if (item.type === 'cosmetic' && item.slot === 'spray') return { kind: 'spray', res: null }; // (picked and sprayed in the game – G)
     if (item.type === 'cosmetic') return { kind: 'cosmetic', res: await setCosmetic(item.slot, item.ref) };
     if (item.type === 'skin') {
       const png = await codeItems.pictureBytes(item);

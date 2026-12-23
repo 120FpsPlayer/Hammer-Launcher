@@ -6,7 +6,9 @@
                 the rest – the moving ones too – bought), the designer, one's own cape (Hammer+) and the on/off switch,
      Dodatki  – what Hammer Client draws on the player, in three groups – Ubrania (a shirt, trousers, shoes), Dodatki
                 (a hat, a thing on the face and on the back, wings, a pet) and Efekty (a halo, an aura, a trail): one place at a time,
-     Przedmioty – how the sword, the pickaxe and the bow look in the hand (Hammer Client 2.9): one at a time too,
+     Przedmioty – how the sword, the pickaxe, the bow, the shield, the axe and the trident look in the hand: one at a time too,
+     Styl     – what others notice first (Hammer Client 3.0.4): the title over the nickname (some are earned, not
+                bought), the entrance to a server, and the graffiti one has (picked in the game),
      Emotki   – the emotes of the wheel in the game (a few free, Hammer+'s set with Hammer+, the rest bought),
      Mam kod  – Przedmioty na kod: what the owner hands out with a code (codeitems.js), worn without Hammer+.
    An active Hammer+ gives only its set (the website's switches „W Hammer+” – `inPlus` / `plusSet` from the main
@@ -25,7 +27,7 @@
   /** On-screen pixels the two skin pictures share in a .skin-stage.wide (styles.css: the 372 px column of .skin-page). */
   const STAGE_FIT = 312;
   /** The wardrobe's tabs: [id, label, icon]. */
-  const TABS = [['skins', 'Skórki', 'shirt'], ['capes', 'Peleryny', 'crown'], ['extras', 'Dodatki', 'sparkles'], ['items', 'Przedmioty', 'hammer'], ['emotes', 'Emotki', 'smile'], ['codes', 'Mam kod', 'key']];
+  const TABS = [['skins', 'Skórki', 'shirt'], ['capes', 'Peleryny', 'crown'], ['extras', 'Dodatki', 'sparkles'], ['items', 'Przedmioty', 'hammer'], ['styles', 'Styl', 'medal'], ['emotes', 'Emotki', 'smile'], ['codes', 'Mam kod', 'key']];
   /** Dodatki, one place on the figure each: [slot, title, „without” label, icon, group]. */
   const SLOTS = [
     ['shirt', 'Koszulka', 'Bez koszulki', 'shirt', 'clothes'], ['pants', 'Spodnie', 'Bez spodni', 'walk', 'clothes'], ['shoes', 'Buty', 'Bez butów', 'run', 'clothes'],
@@ -34,6 +36,11 @@
     ['wings', 'Skrzydła', 'Bez skrzydeł', 'feather', 'extras'], ['pet', 'Zwierzak', 'Bez zwierzaka', 'paw', 'extras'],
     ['halo', 'Aureola', 'Bez aureoli', 'ring', 'effects'], ['aura', 'Aura', 'Bez aury', 'sun', 'effects'], ['trail', 'Smuga', 'Bez smugi', 'wind', 'effects'],
   ];
+  /** What the titles to earn ask for – the website's own words (hammershop-bot/src/web/titles.js), for a launcher that did not reach it yet. */
+  const HOW_TITLE = {
+    title_og: 'Zaloguj się w Hammer Launcherze przed 2027 rokiem', title_regular: 'Zagraj 10 godzin z Hammer Launcherem', title_veteran: 'Zagraj 100 godzin z Hammer Launcherem', title_nolife: 'Zagraj 500 godzin z Hammer Launcherem',
+    title_recruiter: 'Zaproś 5 znajomych – liczy się znajomy, który zagra', title_photographer: 'Miej 3 zrzuty ekranu w galerii na stronie', title_champion: 'Wygraj konkurs na zrzut ekranu', title_creator: 'Miej własny kod twórcy',
+  };
   /** The groups the places are sorted into: [id, title, icon, what is in it]. */
   const GROUPS = [
     ['clothes', 'Ubrania', 'shirt', 'Koszulki i bluzy, spodnie, buty, rękawiczki'],
@@ -56,8 +63,18 @@
     ['sword', 'Miecz', 'Zwykły miecz', 'Działa na każdy miecz: drewniany, kamienny, żelazny, złoty, diamentowy i netherytowy.'],
     ['pickaxe', 'Kilof', 'Zwykły kilof', 'Działa na każdy kilof: drewniany, kamienny, żelazny, złoty, diamentowy i netherytowy.'],
     ['bow', 'Łuk', 'Zwykły łuk', 'Łuk wygląda tak również wtedy, gdy go naciągasz.'],
+    ['shield', 'Tarcza', 'Zwykła tarcza', 'Tarcza wygląda tak również wtedy, gdy się zasłaniasz. Tarcza z własnym wzorem z krosna zostaje bez zmian.'],
+    ['axe', 'Siekiera', 'Zwykła siekiera', 'Działa na każdą siekierę: drewnianą, kamienną, żelazną, złotą, diamentową i netherytową.'],
+    ['trident', 'Trójząb', 'Zwykły trójząb', 'Trójząb wygląda tak w Twojej ręce – także przed rzutem.'],
   ];
   let itemSlot = 'sword';
+  /** Styl: [place, title, „without” label, icon, what it does]. Graffiti is picked in the game – here one sees what one has. */
+  const STYLE_SLOTS = [
+    ['title', 'Tytuł', 'Bez tytułu', 'medal', 'Tytuł stoi nad Twoim nickiem. U siebie zobaczysz go w widoku F5.'],
+    ['entrance', 'Wejście', 'Zwykłe wejście', 'bolt', 'Efekt odpala się tam, gdzie stoisz, sekundę po wejściu na serwer.'],
+    ['spray', 'Graffiti', '', 'brush', 'W grze spójrz na ścianę i wciśnij G. Przytrzymaj G, żeby wybrać wzór.'],
+  ];
+  let styleSlot = 'title';
 
   /** Loads a picture and says whether it can be a skin: 64×64, or 64×32 in the old format. */
   function loadSkin(dataUrl) {
@@ -178,9 +195,9 @@
     let shopBtn = null; // the way to the Sklep in the page's head: shows the wallet once the Sklep answered
     let hammer = { capes: [], selected: '', on: true, lastMojang: '', custom: null, design: '', plus: false }; // Peleryny (api.plus.capes)
     let capeNote = null; // why the picked cape is not visible to other players (yet)
-    let looks = { items: [], wings: '', halo: '', hat: '', pet: '', trail: '', shirt: '', pants: '', shoes: '', hands: '', neck: '', face: '', back: '', aura: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
+    let looks = { items: [], wings: '', halo: '', hat: '', pet: '', trail: '', shirt: '', pants: '', shoes: '', hands: '', neck: '', face: '', back: '', aura: '', title: '', entrance: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
     let lookNote = null; // why the cosmetics are not visible to other players (yet)
-    let codes = { items: [], unlocked: { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [] }, plusSet: null }; // what the account holds: codes and the Sklep (api.codes); plusSet: what Hammer+ gives
+    let codes = { items: [], unlocked: { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [] }, plusSet: null, titles: [] }; // what the account holds: codes and the Sklep (api.codes); plusSet: what Hammer+ gives; titles: the ones to earn
     let run = 0;
     let alive = true;
 
@@ -261,11 +278,18 @@
         src
           ? h(`div.skin-stage${wide ? '.wide' : ''}`, HS.skinView(src, { slim, height: unit * 34, look: front }), HS.skinView(src, { slim, back: true, height: unit * 34, cape: worn()?.src ?? null, capeFrames: worn()?.frames ?? 1, capeFps: worn()?.fps ?? 10, look: back }))
           : h('div.skin-stage.none', icon('user'), h('p', 'Masz domyślną skórkę Minecrafta.')),
+        wornTitle(),
         h('div.skin-meta', src ? HS.chip(modelName(skin.variant), null, 'user') : null, h('span.dim', 'przód i tył')),
         wornList(),
         h('div.skin-acts', upload, reset),
         h('p.hint', 'Przeciągnij tutaj plik PNG 64×64 albo kliknij „Wgraj skórkę”. Zmiana trafia na konto Microsoft – widzą ją wszyscy gracze.'),
       );
+    }
+
+    /** The title one wears, over one's nickname as the game draws it – nothing without a title. */
+    function wornTitle() {
+      const t = looks.items.find((c) => c.slot === 'title' && c.id === looks.title);
+      return t ? h('button.skin-title', { type: 'button', title: 'Twój tytuł nad nickiem – kliknij, żeby zmienić', onclick: () => ((tab = 'styles'), (styleSlot = 'title'), draw()) }, HS.shopUi.nameTag(t.id, t.name)) : null;
     }
 
     /**
@@ -293,9 +317,9 @@
           h(`div.worn-spots${spots.length > 6 ? '.many' : ''}`, spots.map((x) => spot(...x))),
         );
       };
-      return h('div.worn-list.grouped', { 'aria-label': 'Na sobie' }, GROUPS.map(line), heldRow());
+      return h('div.worn-list.grouped', { 'aria-label': 'Na sobie' }, GROUPS.map(line), heldRow(), styleRow());
     }
-    /** „Na sobie” → Przedmioty: one row for the sword, the pickaxe and the bow – their small pictures on the right. */
+    /** „Na sobie” → Przedmioty: one row for the items in the hand – their small pictures on the right. */
     function heldRow() {
       const held = ITEM_SLOTS.map(([id]) => looks.items.find((c) => c.slot === id && c.id === looks[id]) ?? null);
       const names = held.filter(Boolean).map((c) => c.full ?? c.name);
@@ -305,6 +329,19 @@
         h('span.worn-ico', HS.shopUi.itemMark()),
         h('span.worn-txt', h('small', 'Przedmioty'), names.length ? h('b.ellipsis', names.flatMap((n, i) => [i ? ' · ' : null, h('span', n)])) : h('b.ellipsis.none', 'Zwykłe')),
         h('span.worn-trio', held.map((c, i) => HS.shopUi.itemSkinPic(c ?? { id: `${ITEM_SLOTS[i][0]}_hammer` }, c ? '' : '.ghost'))),
+      );
+    }
+
+    /** „Na sobie” → Styl: the title and the entrance. */
+    function styleRow() {
+      const on = ['title', 'entrance'].map((id) => looks.items.find((c) => c.slot === id && c.id === looks[id]) ?? null);
+      const names = on.filter(Boolean).map((c) => c.name);
+      return h(
+        `button.worn-row.worn-items.worn-styles${names.length ? '.on' : ''}${tab === 'styles' ? '.open' : ''}`,
+        { type: 'button', 'data-worn': 'styles', title: 'Kliknij, żeby zmienić', onclick: () => ((tab = 'styles'), draw()) },
+        h('span.worn-ico', icon('medal')),
+        h('span.worn-txt', h('small', 'Styl'), names.length ? h('b.ellipsis', names.flatMap((n, i) => [i ? ' · ' : null, h('span', n)])) : h('b.ellipsis.none', 'Bez tytułu i efektu')),
+        on[1] ? HS.shopUi.entrancePic(on[1].id) : null,
       );
     }
 
@@ -706,8 +743,7 @@
     }
 
     /*
-     * ── Przedmioty (Hammer+'s set, or bought one by one): how the sword, the pickaxe and the bow look in the hand – one item
-     *    at a time, like Dodatki; worn with api.plus.setCosmetic like a cosmetic (settings: cosmeticSword …) ──
+     * ── Przedmioty (Hammer+'s set, or bought one by one): how the six items look in the hand – one item at a time, like Dodatki; worn with api.plus.setCosmetic like a cosmetic (settings: cosmeticSword …) ──
      */
     function itemsCard() {
       const plus = looks.plus;
@@ -758,7 +794,7 @@
           return tile({
             key: c.id, pic: HS.shopUi.itemSkinPic(c), name: c.name, sub: byCode && !viaPlus ? (bought(itemSlot, c.id) ? 'Kupione' : 'Z kodu') : c.frames > 1 ? 'Ruchoma' : 'Załóż', active, locked, shop: `${itemSlot}/${c.id}`,
             title: locked ? (inSet(looks.inPlus?.[itemSlot], c.id) ? 'Skórka Hammer+ – kliknij, żeby zobaczyć' : 'Skórka ze Sklepu – kliknij, żeby zobaczyć') : active ? 'Masz to w ręce' : 'Kliknij, żeby wziąć do ręki',
-            onClick: (el) => (locked ? openLocked(`${itemSlot}/${c.id}`) : !active && wear(el, c.id, `${c.full ?? c.name} jest w Twojej ręce – zobaczysz go w grze z Hammer Client 2.9.`)),
+            onClick: (el) => (locked ? openLocked(`${itemSlot}/${c.id}`) : !active && wear(el, c.id, `${c.full ?? c.name} jest w Twojej ręce – zobaczysz to w grze z Hammer Client.`)),
           });
         });
       const held = ITEM_SLOTS.map(([id]) => looks.items.find((c) => c.slot === id && c.id === looks[id])).filter(Boolean);
@@ -782,7 +818,141 @@
           ' ',
           h('span', about),
           ' ',
-          h('span', 'Rysuje je Hammer Client 2.9 – widzisz je Ty i gracze, którzy też mają Hammer Client.'),
+          h('span', 'Rysuje je Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client.'),
+        ),
+      );
+    }
+
+    /*
+     * ── Styl: the title over the nickname (bought, with Hammer+'s set, or earned – the website counts), the entrance to a
+     *    server and the graffiti one has. A title and an entrance are worn like a cosmetic (api.plus.setCosmetic) ──
+     */
+    function stylesCard() {
+      const plus = looks.plus;
+      if (!STYLE_SLOTS.some(([id]) => id === styleSlot)) styleSlot = 'title';
+      const [, , noneLabel, , about] = STYLE_SLOTS.find(([id]) => id === styleSlot);
+      const wear = (el, value) =>
+        HS.busy(el, async () => {
+          const res = await attempt(() => api.plus.setCosmetic(styleSlot, value));
+          if (!res) return;
+          looks = { ...looks, ...res };
+          lookNote = res.note ?? null;
+          HS.toast('ok', value ? (styleSlot === 'title' ? 'Tytuł jest nad Twoim nickiem – zobaczysz go w grze w widoku F5.' : 'Gotowe – odpali się, gdy wejdziesz na serwer.') : styleSlot === 'title' ? 'Zdjęto tytuł.' : 'Wchodzisz znowu bez efektu.');
+          draw();
+        });
+      const owns = (place, id) => (looks.owned?.[place] ?? codes.unlocked?.[place] ?? []).includes(id);
+      const mySprays = codes.unlocked?.spray ?? [];
+      const sprayOpen = (id) => Object.hasOwn(HS.shopUi.FREE_SPRAYS, id) || mySprays.includes(id) || (plus && inSet(codes.plusSet?.spray, id));
+      const allSprays = [...Object.keys(HS.shopUi.FREE_SPRAYS), ...Object.keys(HS.shopUi.SPRAYS)];
+      const chips = STYLE_SLOTS.map(([id, title, none, ico]) => {
+        const list = id === 'spray' ? allSprays : looks.items.filter((c) => c.slot === id);
+        const on = id === 'spray' ? null : list.find((c) => c.id === looks[id]);
+        const sub = id === 'spray' ? h('small.ellipsis', h('span', 'Masz'), ` ${allSprays.filter(sprayOpen).length} / ${allSprays.length}`) : h('small.ellipsis', on ? on.name : none);
+        return h(
+          `button.hcos-slot${styleSlot === id ? '.on' : ''}${on ? '.worn' : ''}`,
+          { type: 'button', role: 'tab', 'aria-selected': String(styleSlot === id), 'data-slot': id, onclick: () => ((styleSlot = id), draw()) },
+          h('span.hcos-ico', icon(ico)),
+          h('span.hcos-slot-txt', h('b', title), sub),
+          h('i', { title: `${list.length} do wyboru` }, String(list.length)),
+        );
+      });
+      let anyLocked = false;
+      const tile = ({ key, pic, name, sub, active = false, locked = false, shop = null, title, onClick, cls = '' }) => {
+        anyLocked ||= locked;
+        const el = h(
+          `button.hcos.sty${cls}${active ? '.on' : ''}${locked ? '.locked' : ''}`,
+          { type: 'button', 'aria-pressed': String(active), title, 'data-cosmetic': key, onclick: () => onClick(el) },
+          h('div.hcos-frame', pic, locked ? h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock')) : null),
+          h('b.ellipsis', name),
+          active ? HS.chip('Wybrane', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : h('small', sub),
+        );
+        return el;
+      };
+
+      let grid;
+      let earned = null;
+      if (styleSlot === 'spray') {
+        grid = h(
+          'div.hcos-grid.sprays',
+          { 'data-slot': 'spray' },
+          allSprays.map((id) => {
+            const free = Object.hasOwn(HS.shopUi.FREE_SPRAYS, id);
+            const locked = !sprayOpen(id);
+            return tile({
+              key: id, cls: '.spr', pic: HS.shopUi.sprayPic(id), name: HS.shopUi.FREE_SPRAYS[id] ?? HS.shopUi.SPRAYS[id], sub: free ? 'Za darmo' : mySprays.includes(id) ? (bought('spray', id) ? 'Kupione' : 'Z kodu') : 'Hammer+', locked, shop: `spray/${id}`,
+              title: locked ? (inSet(codes.plusSet?.spray, id) ? 'Graffiti Hammer+ – kliknij, żeby zobaczyć' : 'Graffiti ze Sklepu – kliknij, żeby zobaczyć') : 'Masz to graffiti – malujesz je w grze klawiszem G',
+              onClick: () => (locked ? openLocked(`spray/${id}`) : HS.toast('info', HS.shopUi.SPRAY_HOW)),
+            });
+          }),
+        );
+      } else {
+        const current = looks[styleSlot] || '';
+        const list = looks.items.filter((c) => c.slot === styleSlot && !c.earned);
+        const pic = (c) => (styleSlot === 'title' ? HS.shopUi.titlePic(c.id, c.name) : HS.shopUi.entrancePic(c.id));
+        const cls = styleSlot === 'title' ? '.ttl' : '.ent';
+        const none = tile({ key: `${styleSlot}:none`, cls, pic: h('div.hcos-pic.none', icon('close')), name: noneLabel, sub: styleSlot === 'title' ? 'Zdejmij' : 'Wyłącz', active: !current, title: noneLabel, onClick: (el) => current && wear(el, '') });
+        grid = h(
+          `div.hcos-grid${styleSlot === 'title' ? '.titles' : '.entrances'}`,
+          { 'data-slot': styleSlot },
+          none,
+          list.map((c) => {
+            const active = current === c.id;
+            const own = owns(styleSlot, c.id);
+            const viaPlus = plus && inSet(looks.inPlus?.[styleSlot], c.id);
+            const locked = !own && !viaPlus;
+            return tile({
+              key: c.id, cls, pic: pic(c), name: c.name, sub: own && !viaPlus ? (bought(styleSlot, c.id) ? 'Kupione' : 'Z kodu') : 'Załóż', active, locked, shop: `${styleSlot}/${c.id}`,
+              title: locked ? (inSet(looks.inPlus?.[styleSlot], c.id) ? 'W Hammer+ – kliknij, żeby zobaczyć' : 'Ze Sklepu – kliknij, żeby zobaczyć') : active ? 'To jest teraz wybrane' : 'Kliknij, żeby wybrać',
+              onClick: (el) => (locked ? openLocked(`${styleSlot}/${c.id}`) : !active && wear(el, c.id)),
+            });
+          }),
+        );
+        if (styleSlot === 'title') earned = earnedTitles(current, wear, owns);
+      }
+      const chosen = ['title', 'entrance'].map((id) => looks.items.find((c) => c.slot === id && c.id === looks[id])).filter(Boolean);
+      return h(
+        'section.card.cosmetics-card.styles-card',
+        h(
+          'div.card-head',
+          icon('medal'),
+          h('h2.grow', 'Styl'),
+          h('span.dim.hcos-worn', ...(chosen.length ? chosen.flatMap((c, i) => [i ? ' · ' : null, h('span', c.name)]) : ['Tytuł, wejście i graffiti'])),
+          plus ? null : HS.chip('Hammer+', 'gold', 'lock'),
+        ),
+        h('div.hcos-slots.n3', { role: 'tablist' }, chips),
+        grid,
+        earned,
+        styleSlot !== 'spray' && lookNote ? h('p.cloud-note', icon('info'), lookNote) : null,
+        anyLocked ? unlockBar() : null,
+        h('p.hint', { style: { marginTop: '12px' } }, h('span', about), ' ', h('span', 'Rysuje to Hammer Client – widzisz to Ty i gracze, którzy też mają Hammer Client.')),
+      );
+    }
+    /** „Do zdobycia”: the titles nobody can buy, each with what it asks for and how far one is (codeitems.js titles). */
+    function earnedTitles(current, wear, owns) {
+      const list = looks.items.filter((c) => c.slot === 'title' && c.earned);
+      if (!list.length) return null;
+      const known = new Map((codes.titles ?? []).map((t) => [t.id, t]));
+      const got = list.filter((c) => owns('title', c.id)).length;
+      return h(
+        'div.ttl-earn',
+        h('div.ttl-earn-head', icon('gift'), h('b.grow', 'Do zdobycia'), h('small', h('span', 'Tych nie da się kupić – dostajesz je za to, co robisz.'), ' ', h('b', `${got} / ${list.length}`))),
+        h(
+          'div.ttl-earn-grid',
+          list.map((c) => {
+            const t = known.get(c.id);
+            const own = owns('title', c.id);
+            const active = current === c.id;
+            const part = own ? 1 : t ? t.have / t.need : 0;
+            const el = h(
+              `button.ttl-goal${own ? '.done' : ''}${active ? '.on' : ''}`,
+              { type: 'button', 'data-cosmetic': c.id, disabled: !own, 'aria-pressed': String(active), title: own ? (active ? 'To jest teraz wybrane' : 'Zdobyty – kliknij, żeby założyć') : 'Jeszcze nie zdobyty', onclick: () => own && !active && wear(el, c.id) },
+              HS.shopUi.titlePic(c.id, c.name),
+              h('span.ttl-how', t?.how || HOW_TITLE[c.id] || ''),
+              h('span.ttl-bar', { 'aria-hidden': 'true' }, h('i', { style: { '--part': part.toFixed(3) } })),
+              active ? HS.chip('Wybrane', 'gold', 'check') : own ? h('small.ok', icon('check'), h('span', 'Zdobyty – załóż')) : h('small', t ? (t.need > 1 ? `${fmt.num(t.have)} / ${fmt.num(t.need)}` : h('span', 'Jeszcze nie')) : h('span', 'Jeszcze nie')),
+            );
+            return el;
+          }),
         ),
       );
     }
@@ -871,6 +1041,7 @@
         return HS.capeView(`assets/capes/${item.ref}.png`, size, { frames: cape?.frames ?? 1, fps: cape?.fps ?? 10 });
       }
       if (item.type === 'cosmetic' && HS.shopUi.ITEM_KINDS.includes(item.slot)) return HS.shopUi.itemSkinPic(looks.items.find((c) => c.slot === item.slot && c.id === item.ref) ?? { id: item.ref });
+      if (item.type === 'cosmetic' && HS.shopUi.KINDS_OF_STYLE.includes(item.slot)) return item.slot === 'title' ? HS.shopUi.titlePic(item.ref, item.name) : HS.shopUi.stylePic(item.slot, item.ref);
       if (item.type === 'cosmetic') return h(`div.code-cos${item.slot === 'pet' ? '.pet' : ''}`, h('img', { src: `assets/cosmetics/${item.ref}-${BACK_PICS.includes(item.slot) ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
       if (item.type === 'sky') return h('div.none.code-emote', icon('cloud-sun'));
       return h('div.none.code-emote', icon(HS.shopUi.EMOTES[item.emote]?.[1] ?? 'smile'));
@@ -879,7 +1050,7 @@
     function itemKind(item) {
       if (item.type === 'cape') return 'Peleryna z obrazka';
       if (item.type === 'skin') return item.variant === 'slim' ? 'Skórka – smukła' : 'Skórka';
-      if (item.type === 'cosmetic' && HS.shopUi.ITEM_KINDS.includes(item.slot)) return HS.shopUi.kindLabel({ kind: item.slot }); // „Skórka miecza”
+      if (item.type === 'cosmetic' && (HS.shopUi.ITEM_KINDS.includes(item.slot) || HS.shopUi.KINDS_OF_STYLE.includes(item.slot))) return HS.shopUi.kindLabel({ kind: item.slot }); // „Skórka miecza”, „Graffiti”
       if (item.type === 'cosmetic') return item.slot === 'cape' ? (HS.capeDesign.isMaker(item.ref) ? 'Twoja własna peleryna' : 'Peleryna Hammer+') : `Dodatek – ${SLOT_LABEL[item.slot] ?? ''}`.trim();
       return item.type === 'sky' ? 'Niebo Hammer+' : 'Emotka Hammer+';
     }
@@ -912,6 +1083,10 @@
         await show(res.res);
         return true;
       }
+      if (res.kind === 'spray') {
+        HS.toast('info', HS.shopUi.SPRAY_HOW);
+        return true;
+      }
       if (res.kind === 'emote') {
         HS.toast('info', item.type === 'sky' ? 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo.' : 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.');
         return true;
@@ -925,7 +1100,7 @@
     }
     /** The window after a code worked: the item, big, with its OG number – and „Załóż teraz”. */
     function gotDialog(item, already) {
-      const wearable = item.type !== 'emote' && item.type !== 'sky';
+      const wearable = item.type !== 'emote' && item.type !== 'sky' && item.slot !== 'spray';
       const put = h('button.btn.primary', { type: 'button' }, icon(item.type === 'skin' ? 'shirt' : 'check'), item.type === 'skin' ? 'Załóż skórkę' : 'Załóż teraz');
       const m = HS.modal({
         title: already ? 'Ten przedmiot już masz' : 'Masz nowy przedmiot!',
@@ -938,7 +1113,7 @@
             h('b.code-got-name', item.name),
             h('div.code-got-chips', HS.chip(itemKind(item), 'accent', item.type === 'skin' ? 'shirt' : item.type === 'emote' ? 'smile' : 'sparkles'), item.og ? HS.chip(ogLabel(item), 'gold', 'gem') : null, HS.chip(untilLabel(item), null, 'clock')),
             item.description ? h('p.code-got-desc', item.description) : null,
-            h('p.hint', item.type === 'skin' ? 'Skórka trafi na Twoje konto Microsoft i do „Twoich skórek” – zobaczą ją wszyscy gracze.' : item.type === 'sky' ? 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo. Widzisz je tylko Ty.' : item.type === 'emote' ? 'Emotkę odpalisz w grze klawiszem H (koło emotek) – widzą ją gracze z Hammer Client.' : 'Rysuje go Hammer Client – widzisz go Ty i gracze, którzy też mają Hammer Client. Nie potrzebujesz do tego Hammer+.'),
+            h('p.hint', item.type === 'skin' ? 'Skórka trafi na Twoje konto Microsoft i do „Twoich skórek” – zobaczą ją wszyscy gracze.' : item.type === 'sky' ? 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo. Widzisz je tylko Ty.' : item.slot === 'spray' ? HS.shopUi.SPRAY_HOW : item.type === 'emote' ? 'Emotkę odpalisz w grze klawiszem H (koło emotek) – widzą ją gracze z Hammer Client.' : 'Rysuje go Hammer Client – widzisz go Ty i gracze, którzy też mają Hammer Client. Nie potrzebujesz do tego Hammer+.'),
           ),
         ),
         foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, wearable ? 'Później' : 'Super!'), wearable ? put : null],
@@ -950,7 +1125,7 @@
     }
 
     /** The wardrobe's tab of a thing from a gift code. */
-    const giftTab = (t) => (t?.kind === 'cape' ? 'capes' : t?.kind === 'emote' ? 'emotes' : HS.shopUi.ITEM_KINDS.includes(t?.kind) ? 'items' : SLOTS.some(([id]) => id === t?.kind) ? 'extras' : 'codes');
+    const giftTab = (t) => (t?.kind === 'cape' ? 'capes' : t?.kind === 'emote' ? 'emotes' : HS.shopUi.ITEM_KINDS.includes(t?.kind) ? 'items' : HS.shopUi.KINDS_OF_STYLE.includes(t?.kind) ? 'styles' : SLOTS.some(([id]) => id === t?.kind) ? 'extras' : 'codes');
     /** A gift code's item on a code, drawn like the „Mam kod” list draws it (its picture is stored by now). */
     function giftPicture(t) {
       if (t.kind !== 'item') return null;
@@ -979,7 +1154,7 @@
         HS.busy(go, async () => {
           const res = await attempt(() => api.codes.redeem(input.value));
           if (!res) return;
-          codes = { items: res.items, unlocked: res.unlocked, plusSet: res.plusSet ?? codes.plusSet, plusPercent: res.plusPercent ?? codes.plusPercent };
+          codes = { ...codes, items: res.items, unlocked: res.unlocked, titles: res.titles ?? codes.titles, plusSet: res.plusSet ?? codes.plusSet, plusPercent: res.plusPercent ?? codes.plusPercent };
           await reloadLooks();
           draw();
           // a gift code („Kod-prezent”): młotki, Hammer+ and looks in one window; items on a code with their own pictures.
@@ -989,7 +1164,7 @@
         });
         return undefined;
       });
-      const list = codes.items.filter((i) => !i.shop); // (what was bought in the Sklep shows as open tiles in its own tab)
+      const list = codes.items.filter((i) => !i.shop && !i.earned); // (what was bought in the Sklep, or earned, shows as open tiles in its own tab)
       return h(
         'section.card.codes-card',
         h('span.codes-shine', { 'aria-hidden': 'true' }),
@@ -1004,6 +1179,8 @@
                 const on = itemWorn(item);
                 const act = item.type === 'emote'
                   ? h('span.code-key', { title: 'Koło emotek w grze' }, 'H')
+                  : item.slot === 'spray'
+                    ? h('span.code-key', { title: 'Malujesz w grze – spójrz na ścianę i wciśnij G' }, 'G')
                   : item.type === 'sky'
                     ? h('span.code-key', { title: 'Wybierasz w grze: Hammer Client → Świat → Niebo' }, icon('cloud-sun'))
                   : on
@@ -1027,7 +1204,7 @@
       if (!data) return;
       if (!TABS.some(([id]) => id === tab)) tab = 'skins';
       const wallet = HS.shopUi.current();
-      const held = codes.items.filter((i) => !i.shop).length;
+      const held = codes.items.filter((i) => !i.shop && !i.earned).length;
       const bar = h(
         'div.wr-bar',
         h(
@@ -1038,7 +1215,7 @@
       );
       // The way to the Sklep (with the wallet) sits in the page's head, next to „Odśwież”.
       if (shopBtn) clear(shopBtn, icon('store'), h('span', 'Sklep'), wallet ? HS.shopUi.coins(wallet.hammers) : null, icon('chevron-right'));
-      const pane = tab === 'capes' ? [capesCard()] : tab === 'extras' ? [cosmeticsCard()] : tab === 'items' ? [itemsCard()] : tab === 'emotes' ? [emotesCard()] : tab === 'codes' ? [codesCard()] : [libraryCard(), outfitsCard()];
+      const pane = tab === 'capes' ? [capesCard()] : tab === 'extras' ? [cosmeticsCard()] : tab === 'items' ? [itemsCard()] : tab === 'styles' ? [stylesCard()] : tab === 'emotes' ? [emotesCard()] : tab === 'codes' ? [codesCard()] : [libraryCard(), outfitsCard()];
       const wrap = h('div.skin-page', skinCard(), h('div.wardrobe', bar, h('div.grid.wr-pane', { 'data-pane': tab }, pane)));
       // A skin file dropped anywhere on the page.
       let depth = 0;
@@ -1106,7 +1283,7 @@
         'div.page',
         h(
           'div.page-head',
-          h('div', h('h1', HS.pageMark('shirt'), 'Skórka'), h('p', 'Skórka, peleryna, dodatki, przedmioty i emotki Twojej postaci – wszystko w jednym miejscu.')),
+          h('div', h('h1', HS.pageMark('shirt'), 'Skórka'), h('p', 'Skórka, peleryna, dodatki, przedmioty, styl i emotki Twojej postaci – wszystko w jednym miejscu.')),
           h('div.actions', shopBtn, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież skórkę', onclick: () => load() }, icon('refresh'))),
         ),
         body,
@@ -1132,5 +1309,5 @@
 
   HS.views.skin = { title: 'Skórka', icon: 'shirt', render };
   /** Opens the wardrobe on a tab (and a place of Dodatki, or an item of Przedmioty): HS.skinUi.open('extras', 'pet'), open('items', 'bow'). */
-  HS.skinUi = { open: (to, place) => ((tab = to), to === 'items' ? (itemSlot = place ?? itemSlot) : (slot = place ?? slot), HS.go('skin')) };
+  HS.skinUi = { open: (to, place) => ((tab = to), to === 'items' ? (itemSlot = place ?? itemSlot) : to === 'styles' ? (styleSlot = place ?? styleSlot) : (slot = place ?? slot), HS.go('skin')) };
 })();

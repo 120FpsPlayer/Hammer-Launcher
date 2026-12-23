@@ -54,6 +54,17 @@ test('titles, entrances and graffiti: styles.json is the website\'s list, with i
   assert.deepEqual(sprays.map((i) => i.id), [...site.FREE_SPRAYS, ...site.UNLOCKS.spray]);
   assert.deepEqual(sprays.filter((i) => i.free).map((i) => i.id), [...site.FREE_SPRAYS]);
   assert.ok(sprays.every((i) => i.name && (i.free || i.name === site.NAMES.spray[i.id])));
+  // the pages' own lists (views/shop.js: the graffiti's names; views/skin.js: what a title asks for) say the same
+  const page = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'views', 'shop.js'), 'utf8');
+  const listOf = (name) => Object.fromEntries([...new RegExp(`const ${name} = \\{([^}]*)\\}`).exec(page)[1].matchAll(/(spray_\w+): '([^']*)'/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(listOf('FREE_SPRAYS'), Object.fromEntries(sprays.filter((i) => i.free).map((i) => [i.id, i.name])));
+  assert.deepEqual(listOf('SPRAYS'), Object.fromEntries(sprays.filter((i) => !i.free).map((i) => [i.id, i.name])));
+  const how = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'views', 'skin.js'), 'utf8');
+  const goals = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'titles.js'), 'utf8');
+  for (const id of site.EARNED_TITLES) {
+    const said = new RegExp(`${id}: '([^']+)'`).exec(how)?.[1];
+    assert.ok(said && goals.includes(said), `${id}: ${said}`);
+  }
 });
 
 test('the website\'s set and percent are checked; a slot finds its list', () => {

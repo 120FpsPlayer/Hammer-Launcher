@@ -2479,3 +2479,102 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (max-width:760px){.shop-stage.live{min-height:280px}}
 @media (prefers-reduced-motion:reduce){.shop-emote.has-fig>canvas,.hemote-ico.has-fig>canvas{transition:none}.shop-item:hover .shop-emote.has-fig>canvas,.hemote:hover .hemote-ico.has-fig>canvas{transform:none}}
 /* ══ Emotki na żywo – END ══ */
+
+/* ══ Styl: titles over the nickname, entrances to a server, graffiti (Skórka → Styl, the Sklep's shelves) ══ */
+.ttl-pic{display:inline-flex;align-items:center;justify-content:center;min-width:0;max-width:100%}
+.ttl-img{display:block;max-width:100%;height:26px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.ttl-word{font-weight:800;font-size:13px;color:var(--gold);white-space:nowrap}
+/* a nickname as the game shows it: a dark see-through plate, the title standing on it */
+.ttl-tag{position:relative;display:inline-flex;flex-direction:column;align-items:center;gap:3px;max-width:100%}
+.ttl-nick{padding:1px 7px 2px;font:600 12px/1.35 var(--mono,ui-monospace,monospace);color:#fff;background:rgba(0,0,0,.38);text-shadow:1px 1px 0 rgba(0,0,0,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ent-pic,.spr-pic{position:relative;display:grid;place-items:center;flex:none;width:76px;height:76px}
+.ent-pic img,.spr-pic img{width:100%;height:100%;object-fit:contain}
+.ent-pic:before{content:"";position:absolute;inset:4%;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.2),transparent);pointer-events:none}
+.ent-pic img{position:relative;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+/* graffiti is shown on a wall of blocks: two rows of stone with darker joints, drawn here */
+.sty-wall,.shop-item.k-spray .shop-item-pic,.hcos.spr .hcos-frame{background:
+  linear-gradient(180deg,rgba(255,255,255,.05),rgba(0,0,0,.28)),
+  repeating-linear-gradient(0deg,rgba(0,0,0,.42) 0 2px,transparent 2px 28px),
+  repeating-linear-gradient(90deg,rgba(0,0,0,.34) 0 2px,transparent 2px 56px),
+  #4a4643}
+.spr-pic img{filter:drop-shadow(0 0 1px rgba(0,0,0,.5))}
+/* the Sklep: tiles, the day's deal, the window */
+.shop-item-pic .ttl-tag{max-width:94%}
+.shop-item-pic .ttl-img{height:30px}
+.shop-item-pic .ent-pic{width:106px;height:106px}
+.shop-item-pic .spr-pic{width:96px;height:96px}
+.shop-item:hover .ent-pic img{animation:sty-pop .5s ease-out}
+.shop-item:hover .spr-pic img{transform:scale(1.06);transition:transform .2s}
+@keyframes sty-pop{0%{transform:scale(.72);opacity:.4}60%{transform:scale(1.12);opacity:1}100%{transform:none}}
+.shop-deal-pic .ttl-img{height:38px}
+.shop-deal-pic .ent-pic,.shop-deal-pic .spr-pic{width:140px;height:140px}
+.shop-stage.sty-sky{overflow:hidden;background:radial-gradient(90% 60% at 50% 105%,rgba(var(--glow),.34),transparent 70%),linear-gradient(180deg,#141b33 0,#2b2447 48%,#5a3440 78%,#8a4c33 100%)}
+.shop-stage.sty-sky:after{content:"";position:absolute;left:0;right:0;bottom:0;height:18px;background:linear-gradient(180deg,#3f6b35 0 5px,#4a3426 5px);pointer-events:none}
+.shop-stage.sty-sky{padding-bottom:18px}
+.sty-figure{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;align-self:flex-end;max-width:100%}
+.shop-stage .sty-figure .ttl-img{height:40px;animation:ttl-float 3.4s ease-in-out infinite}
+.shop-stage .sty-figure .ttl-nick{font-size:14px}
+@keyframes ttl-float{50%{transform:translateY(-3px)}}
+.shop-stage.k-entrance .ent-pic{position:absolute;left:50%;bottom:4px;width:250px;height:250px;margin-left:-125px;animation:sty-glow 2.8s ease-in-out infinite}
+@keyframes sty-glow{0%,100%{transform:scale(.97);filter:brightness(1)}50%{transform:scale(1.03);filter:brightness(1.22)}}
+.shop-stage.sty-wall{align-items:center;background-size:auto}
+.shop-stage.sty-wall .spr-pic{width:224px;height:224px}
+/* Skórka → Styl */
+.hcos.sty{height:auto;min-height:138px}
+.hcos.sty .hcos-frame{width:100%;height:60px;flex:none}
+.hcos-grid.titles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.hcos.ttl{min-height:122px}
+.hcos.ttl .hcos-frame{height:46px}
+.hcos.ttl .ttl-pic{padding:0 6px}
+.hcos.ttl .ttl-img{height:28px}
+.hcos.ttl .hcos-pic.none,.hcos.ent .hcos-pic.none{height:46px}
+.hcos.ent .hcos-frame{height:80px}
+.hcos.ent .ent-pic{width:80px;height:80px}
+.hcos.spr .hcos-frame{height:92px;border-radius:8px;overflow:hidden;border:1px solid rgba(0,0,0,.4)}
+.hcos.spr .spr-pic{width:82px;height:82px}
+/* the lock stands in the corner here: a title is words, a graffiti a drawing – both are to be seen before one buys them */
+.hcos.sty.locked .hcos-frame>:first-child{filter:brightness(.78) saturate(.85)}
+.hcos.sty.locked:hover .hcos-frame>:first-child{filter:none}
+.hcos.sty .hcos-lock{inset:auto;right:3px;top:3px;left:auto;bottom:auto;display:grid;place-items:center;width:20px;height:20px;border-radius:7px;background:rgba(12,8,6,.78);border:1px solid rgba(var(--gold-glow),.35)}
+.hcos.sty .hcos-lock svg.i{width:10px;height:10px}
+.hcos.ttl .hcos-lock{right:-1px;top:-7px}
+.hcos.sty:not(.locked):hover .ttl-img,.hcos.sty.on .ttl-img{animation:ttl-float 2.4s ease-in-out infinite}
+.hcos.ent:hover .ent-pic img{animation:sty-pop .5s ease-out}
+/* the titles to earn: what they ask for and how far one is */
+.ttl-earn{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.ttl-earn-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin-bottom:12px;font-size:14px}
+.ttl-earn-head svg.i{width:15px;height:15px;color:var(--gold)}
+.ttl-earn-head small{font-size:12px;color:var(--dim)}
+.ttl-earn-head small b{color:var(--gold)}
+.ttl-earn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:10px}
+.ttl-goal{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:14px 12px 11px;border-radius:var(--r2);text-align:center;color:var(--text);background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01)),var(--panel);border:1px solid var(--line);transition:border-color .15s,transform .15s,box-shadow .15s}
+.ttl-goal[disabled]{cursor:default;opacity:1}
+.ttl-goal .ttl-img{height:28px}
+.ttl-goal:not(.done) .ttl-img{filter:saturate(.35) brightness(.72)}
+.ttl-goal .ttl-how{flex:1;font-size:11.5px;line-height:1.35;color:var(--muted);text-wrap:balance}
+.ttl-goal small{display:inline-flex;align-items:center;gap:5px;height:24px;font-size:11px;font-weight:700;color:var(--dim)}
+.ttl-goal small.ok{color:var(--ok)}
+.ttl-goal small svg.i{width:11px;height:11px}
+.ttl-goal.done{border-color:rgba(var(--gold-glow),.35);background:radial-gradient(120% 90% at 50% 0,rgba(var(--gold-glow),.12),transparent 70%),var(--panel)}
+.ttl-goal.done:not(.on):hover{transform:translateY(-1px);border-color:rgba(var(--gold-glow),.6)}
+.ttl-goal.on{border-color:rgba(var(--gold-glow),.75);box-shadow:0 0 18px rgba(var(--gold-glow),.2)}
+.ttl-bar{width:100%;height:5px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.08)}
+.ttl-bar i{display:block;height:100%;width:calc(var(--part,0)*100%);border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--gold))}
+.ttl-goal.done .ttl-bar i{background:linear-gradient(90deg,var(--gold),#ffe9a8)}
+/* the title one wears, over the figure on the left; „Na sobie” → Styl */
+.skin-title{display:flex;justify-content:center;width:100%;margin:-2px 0 8px;padding:2px 0;background:none;border:0;cursor:pointer}
+.skin-title .ttl-img{height:30px}
+.skin-title:hover .ttl-img{animation:ttl-float 2.4s ease-in-out infinite}
+.worn-styles .ent-pic{width:28px;height:28px}
+.wr-bar .wr-tab>svg.i{flex:none}
+/* a gift code, „Mam kod” */
+.cg-pic .ttl-img{height:16px}
+.cg-pic .ent-pic,.cg-pic .spr-pic{width:50px;height:50px}
+.code-pic .ttl-img{height:13px}
+.code-pic .ent-pic,.code-pic .spr-pic{width:44px;height:44px}
+.code-got-pic .ttl-img{height:34px}
+.code-got-pic .ent-pic,.code-got-pic .spr-pic{width:120px;height:120px}
+@media (max-width:1150px){.worn-trio{gap:0}.worn-trio .isk-pic{width:22px;height:22px}.skin-acts{flex-wrap:wrap}.skin-acts .btn{flex:1 1 auto}.wr-unlock{flex-wrap:wrap}.wr-unlock p{flex:1 1 220px}.wr-unlock .btn{flex:1 1 auto}.wardrobe>.wr-bar .wr-tab{flex:1 1 22%}.hcos-grid.titles{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}.ttl-earn-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+@media (prefers-reduced-motion:reduce){.shop-stage .sty-figure .ttl-img,.shop-stage.k-entrance .ent-pic,.hcos.sty .ttl-img,.shop-item:hover .ent-pic img,.hcos.ent:hover .ent-pic img,.skin-title:hover .ttl-img{animation:none!important}}
+:root.fx-hold .shop-stage .sty-figure .ttl-img,:root.fx-hold .shop-stage.k-entrance .ent-pic{animation-play-state:paused}
+/* ══ Styl – END ══ */

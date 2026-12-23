@@ -40,7 +40,7 @@ function fakeShop(start = []) {
     if (shop.mode === 'down') throw new Error('ECONNREFUSED');
     if (/^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/.test(u.pathname)) return { status: 200, arrayBuffer: async () => PNG.buffer.slice(PNG.byteOffset, PNG.byteOffset + PNG.length) };
     // plusSet / plusPercent: what an active Hammer+ gives now (the owner's switches „W Hammer+”) – an older website says nothing
-    if (u.pathname === '/api/launcher/items') return answer(200, { items: shop.held, unlocked: {}, ...(shop.plusSet && { plusSet: shop.plusSet, plusPercent: shop.plusPercent }) });
+    if (u.pathname === '/api/launcher/items') return answer(200, { items: shop.held, unlocked: {}, ...(shop.plusSet && { plusSet: shop.plusSet, plusPercent: shop.plusPercent }), ...(shop.titles && { titles: shop.titles }) });
     if (u.pathname === '/api/launcher/items/redeem' && shop.gifts[String(body.code).toUpperCase()]) {
       // a gift code (hammershop-bot/src/web/giftcodes.js): what it gave, and the first item on a code for older launchers
       const code = String(body.code).toUpperCase();
@@ -119,6 +119,23 @@ test('codeitems: redeem and refresh keep the answer per account, the pictures co
   shop.mode = 'ok';
   shop.held = [];
   assert.deepEqual((await items.refresh()).items, []);
+});
+
+test('codeitems: the titles to earn come with the items, checked, and are kept for a start without the internet', async () => {
+  const { cleanTitles } = require('../src/main/codeitems');
+  const OG = { id: 'title_og', name: 'OG', how: 'Zaloguj się w Hammer Launcherze przed 2027 rokiem', have: 1, need: 1, done: true };
+  assert.deepEqual(cleanTitles([OG, { id: 'title_veteran', how: 'Zagraj', have: 41.7, need: 100, done: 'yes' }, { id: '../x', need: 1 }, null, { id: 'title_boss' }]).map((t) => t.id).slice(0, 2), ['title_og', 'title_veteran']);
+  assert.equal(cleanTitles([{ ...OG, id: '../x' }]).length, 0);
+  assert.equal(cleanTitles('nope'), null, 'an older website says nothing – the last ones stay unknown');
+  const dir = tmpDir();
+  const shop = fakeShop();
+  const { createShopApi } = require('../src/main/shopapi');
+  shop.titles = [OG];
+  const make = (auth) => createCodeItems({ dir, shop: createShopApi({ config: { website: 'https://hammershop.pl' }, fetchFn: shop.fetch, version: '2.0.7' }), auth, account: () => ({ id: MC }), now: () => 1_000_000 });
+  const items = make(async () => ({ id: MC, accessToken: 'mc-token' }));
+  assert.deepEqual(items.state().titles, []);
+  assert.deepEqual((await items.refresh()).titles, [{ id: 'title_og', how: OG.how, have: 1, need: 1, done: true }]);
+  assert.equal(make(async () => null).state().titles[0].id, 'title_og', 'read from the disk');
 });
 
 test('codeitems: a gift code\'s answer is checked field by field – a broken part is left out, the rest stays', () => {

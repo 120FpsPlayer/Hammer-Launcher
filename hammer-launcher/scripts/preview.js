@@ -280,11 +280,21 @@ function mock() {
     ...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })),
   ];
   // Dodatki na postać (Hammer+): the real list (cosmetics.json, put on the page by the preview script before this) –
-  // and the item skins of Przedmioty (itemskins.json: the sword, the pickaxe and the bow in the hand).
+  // and the item skins of Przedmioty (itemskins.json: the six items in the hand).
   // (the wardrobe – shirt, pants, shoes, hands, neck, face, back, aura – is worn the same way)
   const WARDROBE = ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'];
-  const NO_LOOK = { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', ...Object.fromEntries(WARDROBE.map((slot) => [slot, ''])) };
+  const NO_LOOK = { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shield: '', axe: '', trident: '', title: '', entrance: '', ...Object.fromEntries(WARDROBE.map((slot) => [slot, ''])) };
   const ITEM_SKINS = (window.__itemskins ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, full: i.full, frames: i.frames ?? 1, frameMs: i.frameMs ?? 200, front: null, back: null }));
+  // Styl (styles.json): the titles over the nickname and the entrances – worn like a cosmetic; the graffiti – had, picked in the game
+  const STYLES = (window.__styles?.items ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, ...(i.earned && { earned: true }), front: null, back: null }));
+  const SPRAYS = (window.__styles?.sprays ?? []).filter((i) => !i.free);
+  const HELD = [...ITEM_SKINS, ...STYLES];
+  // The titles to earn (hammershop-bot/src/web/titles.js): two done, the rest on the way
+  const GOALS = [
+    ['title_og', 'Zaloguj się w Hammer Launcherze przed 2027 rokiem', 1, 1], ['title_regular', 'Zagraj 10 godzin z Hammer Launcherem', 10, 10], ['title_veteran', 'Zagraj 100 godzin z Hammer Launcherem', 41, 100], ['title_nolife', 'Zagraj 500 godzin z Hammer Launcherem', 41, 500],
+    ['title_recruiter', 'Zaproś 5 znajomych – liczy się znajomy, który zagra', 2, 5], ['title_photographer', 'Miej 3 zrzuty ekranu w galerii na stronie', 1, 3], ['title_champion', 'Wygraj konkurs na zrzut ekranu', 0, 1], ['title_creator', 'Miej własny kod twórcy', 0, 1],
+  ].map(([id, how, have, need]) => ({ id, how, have, need, done: have >= need }));
+  const EARNED = STYLES.length ? GOALS.filter((t) => t.done).map((t) => t.id) : [];
   plus.look = { ...NO_LOOK };
   // Przedmioty na kod („Mam kod”): TEST2026 → an OG cape from a picture (#7 of 50), KORONA → the Hammer+ crown for 30 days,
   // LUK → the neon bow skin (Przedmioty) for good.
@@ -321,7 +331,7 @@ function mock() {
     return { item: plus.codeItems.find((i) => i.id === 'd4e5f6a7b8'), already, ...codesState(), gift };
   }
   const codeUnlocked = () => {
-    const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], sword: [], pickaxe: [], bow: [], emotes: [], skies: [], ...Object.fromEntries(WARDROBE.map((slot) => [slot, []])) };
+    const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], sword: [], pickaxe: [], bow: [], shield: [], axe: [], trident: [], title: [...EARNED], entrance: [], spray: [], emotes: [], skies: [], ...Object.fromEntries(WARDROBE.map((slot) => [slot, []])) };
     for (const i of plus.codeItems) {
       if (i.type === 'cape') out.capes.push(i.cape);
       if (i.type === 'cosmetic') (i.slot === 'cape' ? out.capes : out[i.slot]).push(i.ref);
@@ -336,6 +346,8 @@ function mock() {
     capes: ['gold', 'royal', 'frost', 'crimson'], wings: ['angel', 'dragon', 'butterfly', 'phoenix'], halo: ['halo', 'halofrost', 'halofire', 'halorainbow'], hat: ['crown', 'tophat', 'santa', 'wizard'],
     pet: ['fox', 'babydragon', 'ghost', 'bee'], trail: ['sparkle', 'flame', 'hearts', 'snow'], emotes: ['wave', 'dance', 'clap', 'cheer'], skies: ['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro'],
     sword: ['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon'], pickaxe: ['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon'], bow: ['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon'],
+    ...Object.fromEntries(['shield', 'axe', 'trident'].map((slot) => [slot, ['hammer', 'fire', 'ice', 'neon'].map((x) => `${slot}_${x}`)])),
+    title: STYLES.filter((c) => c.slot === 'title').slice(0, 4).map((c) => c.id), entrance: STYLES.filter((c) => c.slot === 'entrance').slice(0, 4).map((c) => c.id), spray: SPRAYS.slice(0, 4).map((c) => c.id),
     shirt: ['hoodie', 'suit', 'leather', 'tracksuit'], pants: ['jeans', 'joggers', 'camo', 'shorts'], shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks'],
     hands: ['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets'], neck: ['scarf', 'goldchain', 'tie', 'bowtie'],
     face: ['glasses', 'sunglasses', 'ninjamask', 'bandana'], back: ['backpack', 'katana', 'jetpack', 'backguitar'], aura: ['magiccircle', 'stars', 'planets', 'bubble'],
@@ -346,10 +358,10 @@ function mock() {
   const LIST_OF = { cape: 'capes', emote: 'emotes', sky: 'skies' };
   const inPlusSet = (slot, id) => (plus.set[LIST_OF[slot] ?? slot] ?? []).includes(id);
   const viaPlus = (slot, id) => plus.active && inPlusSet(slot, id);
-  const codesState = () => ({ items: plus.codeItems.map((i) => ({ ...i })), unlocked: codeUnlocked(), plusSet: structuredClone(plus.set), plusPercent: PLUS_PERCENT });
+  const codesState = () => ({ items: plus.codeItems.map((i) => ({ ...i })), unlocked: codeUnlocked(), plusSet: structuredClone(plus.set), plusPercent: PLUS_PERCENT, titles: STYLES.length ? GOALS.map((t) => ({ ...t })) : [] });
   const wornLook = () => Object.fromEntries(Object.entries(plus.look).map(([slot, id]) => [slot, id && (viaPlus(slot, id) || (codeUnlocked()[slot] ?? []).includes(id)) ? id : '']));
-  const LOOK_SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', ...WARDROBE];
-  const cosmeticState = () => ({ items: [...(window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...ITEM_SKINS.map((c) => ({ ...c }))], ...NO_LOOK, ...wornLook(), plus: plus.active, owned: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, codeUnlocked()[slot]])), inPlus: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, [...plus.set[slot]]])) });
+  const LOOK_SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'title', 'entrance', ...WARDROBE];
+  const cosmeticState = () => ({ items: [...(window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...HELD.map((c) => ({ ...c }))], ...NO_LOOK, ...wornLook(), plus: plus.active, owned: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, codeUnlocked()[slot]])), inPlus: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, [...plus.set[slot]]])) });
   // one's own cape: with Hammer+, or bought once in the Sklep (services.js mayMake)
   const mayMake = (id) => plus.active || codeUnlocked().capes.includes(id);
   const needMaker = (id) => {
@@ -364,7 +376,7 @@ function mock() {
   // Sklep i młotki 🔨 (src/main/hammers.js): the wallet of the account, the website's catalogue with its default prices
   // (hammershop-bot/src/web/shop.js), two things only the Sklep has, the day's deal and three packs. What is bought is
   // held like an item on a code (shop: true), so the wardrobe opens it.
-  const SHOP_PRICE = { emote: 150, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, wings: 700, pet: 800, shirt: 500, pants: 400, shoes: 250, hands: 250, neck: 250, face: 250, back: 400, aura: 600 };
+  const SHOP_PRICE = { emote: 150, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, shield: 450, axe: 450, trident: 450, title: 200, entrance: 450, spray: 200, wings: 700, pet: 800, shirt: 500, pants: 400, shoes: 250, hands: 250, neck: 250, face: 250, back: 400, aura: 600 };
   const SHOP_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance'];
   const SHOP_DEAL = { key: 'pet/fox', percent: 30 };
   const SHOP_PACKS = [{ id: 'p1000', hammers: 1000, price: 1000, text: '10,00 zł', bonus: 0 }, { id: 'p2500', hammers: 2500, price: 2200, text: '22,00 zł', bonus: 14 }, { id: 'p5000', hammers: 5000, price: 4000, text: '40,00 zł', bonus: 25 }];
@@ -396,6 +408,8 @@ function mock() {
       ...[['design', 'Kreator peleryny'], ['custom', 'Własna peleryna z obrazka']].map(([id, name]) => ({ key: `cape/${id}`, kind: 'cape', id, name, price: 500, owned: shopOwned(`cape/${id}`), plus: true, ...(plus.active && !shopOwned(`cape/${id}`) && { inPlus: true }) })),
       ...(window.__cosmetics ?? []).map((c) => built(c.slot, c.id, c.name)),
       ...ITEM_SKINS.map((c) => built(c.slot, c.id, c.name)),
+      ...STYLES.filter((c) => !c.earned).map((c) => built(c.slot, c.id, c.name)),
+      ...SPRAYS.map((c) => built('spray', c.id, c.name)),
       ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : {})),
       // no skies: they are part of the client, not sold (hammershop-bot/src/web/shop.js FOR_SALE)
     ];
@@ -1332,7 +1346,7 @@ function mock() {
         await wait(120);
         const id = slot === 'halo' && value === true ? 'halo' : value;
         if (value && !(codeUnlocked()[slot] ?? []).includes(id) && !viaPlus(slot, id)) {
-          if (plus.active || !inPlusSet(slot, id)) throw outside([...(window.__cosmetics ?? []), ...ITEM_SKINS].find((c) => c.slot === slot && c.id === id)?.name ?? id);
+          if (plus.active || !inPlusSet(slot, id)) throw outside([...(window.__cosmetics ?? []), ...HELD].find((c) => c.slot === slot && c.id === id)?.name ?? id);
           throw new Error('Dodatki na postać to funkcja Hammer+. Włączysz go w Sklepie → „Hammer+ i młotki”: kupisz go tam albo wpiszesz kod w „Mam kod”.');
         }
         plus.look[slot] = slot === 'halo' && typeof value === 'boolean' ? (value ? 'halo' : '') : value || '';
@@ -1626,6 +1640,7 @@ async function main() {
   await page.addInitScript((list) => (window.__capes = list), CAPE_LIST);
   await page.addInitScript((list) => (window.__cosmetics = list), JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8')));
   await page.addInitScript((list) => (window.__itemskins = list), JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items);
+  await page.addInitScript((list) => (window.__styles = list), JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8')));
   await page.addInitScript(mock);
   language.patch(page);
   whenStepFails = async () => {
@@ -2293,18 +2308,18 @@ async function main() {
   await count('.modal .shop-buy', 1);
   await page.locator('.shop-buy-plus').click();
   await count('.plus-page', 1);
-  // Przedmioty without Hammer+: the sword, the pickaxe and the bow one at a time – „Zwykły …” is on, the eighteen
+  // Przedmioty without Hammer+: the six items one at a time – „Zwykły …” is on, the thirty-six
   // skins are dark with a lock and a price; a locked one opens the Sklep's window with the skin big on its own light.
   await nav('Skórka');
   await page.waitForTimeout(600);
   let lockedItems = 0;
-  for (const slot of ['sword', 'pickaxe', 'bow']) {
+  for (const slot of ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']) {
     await wardrobe('items', slot);
     await count('.hcos.on', 1);
     await count('.hcos.locked:not(:has(.hm-amt))', 0);
     lockedItems += await page.locator('.hcos.locked').count();
   }
-  if (lockedItems !== 18) errors.push(`Skórka → Przedmioty bez Hammer+: ${lockedItems} zamkniętych kafelków zamiast 18`);
+  if (lockedItems !== 36) errors.push(`Skórka → Przedmioty bez Hammer+: ${lockedItems} zamkniętych kafelków zamiast 36`);
   await count('.worn-row.worn-items:not(.on)', 1);
   await wardrobe('items', 'sword');
   await count('.items-card .isk-pic.moving', 2); // the fire and the cosmic sword move
@@ -2319,6 +2334,29 @@ async function main() {
   await shot('48b6-skorka-przedmiot-w-sklepie');
   await page.locator('.shop-buy-plus').click();
   await count('.plus-page', 1);
+  // Styl without Hammer+: 20 titles for sale and 8 to earn (two are done), 12 entrances, 24 graffiti (four are free).
+  await nav('Skórka');
+  await page.waitForTimeout(600);
+  await wardrobe('styles', 'title');
+  await count('.hcos.ttl.locked', 20);
+  await count('.ttl-goal', 8);
+  await count('.ttl-goal.done', 2);
+  await count('.ttl-word', 0); // every title has its picture
+  await top();
+  await shot('48b8-skorka-styl-tytuly');
+  await fits('Skórka → Styl');
+  await page.locator('.ttl-earn').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shot('48b9-skorka-styl-do-zdobycia');
+  await small('48b9b-skorka-styl-male-okno', () => fits('Skórka → Styl, małe okno'));
+  await wardrobe('styles', 'entrance');
+  await count('.hcos.ent.locked', 12);
+  await top();
+  await shot('48b10-skorka-styl-wejscia');
+  await wardrobe('styles', 'spray');
+  await count('.hcos.spr', 24);
+  await count('.hcos.spr:not(.locked)', 4);
+  await shot('48b11-skorka-styl-graffiti');
   // Emotki without Hammer+: four free ones (the high five is played by two), the other twenty-three with a lock and a
   // price – the three duo emotes marked „w duecie”.
   await nav('Skórka');
@@ -2360,23 +2398,35 @@ async function main() {
   await count('.shop-daily.locked', 1);
   await count('.shop-plus:not(.on)', 1);
   await count('#tb-hammers:not([hidden])', 1);
-  await count('.shop-tab', 14); // Polecane, Hammer+ i młotki and the 12 shelves (Ubrania, Akcesoria and Aury among them) – no sky shelf (skies are not sold)
+  await count('.shop-tab', 17); // Polecane, Hammer+ i młotki and the 15 shelves (Ubrania, Akcesoria, Aury, Tytuły, Wejścia and Graffiti among them) – no sky shelf (skies are not sold)
   await count('.shop-banner .sb-slide', 1); // the owner's featured offer above everything (one by default here)
   await count('.shop-banner .sb-dot', 0);
   await noToasts();
   await shot('48g-sklep');
   await fits('Sklep');
   await small('48g2-sklep-male-okno', () => fits('Sklep, małe okno'));
-  for (const [tab, n] of [['clothes', 64], ['cape', 46], ['wings', 15], ['halo', 12], ['hat', 32], ['gear', 36], ['pet', 25], ['aura', 12], ['trail', 16], ['items', 18], ['emote', 23]]) {
+  for (const [tab, n] of [['clothes', 64], ['cape', 46], ['wings', 15], ['halo', 12], ['hat', 32], ['gear', 36], ['pet', 25], ['aura', 12], ['trail', 16], ['title', 20], ['entrance', 12], ['spray', 20], ['items', 36], ['emote', 23]]) {
     await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
     await count('.shop-item', n);
     if (tab === 'emote') await count('.shop-item .duo-mark', 2);
-    if (['clothes', 'gear', 'aura', 'cape', 'pet', 'items', 'emote'].includes(tab)) {
+    if (['clothes', 'gear', 'aura', 'cape', 'pet', 'title', 'entrance', 'spray', 'items', 'emote'].includes(tab)) {
       await page.waitForTimeout(350);
       await shot(`48h-sklep-${tab}`);
     }
   }
   await fits('Sklep → Emotki');
+  // Styl in the Sklep: a title stands over the player's own nickname, an entrance goes off round the player, a graffiti
+  // is on a wall.
+  for (const [tab, key, part] of [['title', 'title/title_boss', '.sty-figure .ttl-nick'], ['entrance', 'entrance/entrance_smoke', '.ent-pic'], ['spray', 'spray/spray_wolf', '.spr-pic.big']]) {
+    await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
+    await page.locator(`.shop-item[data-key="${key}"]`).click();
+    await page.waitForTimeout(400);
+    await count(`.modal .shop-stage ${part}`, 1);
+    await shot(`48h1-sklep-okno-${tab}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+  }
+  await page.locator('.shop-tab[data-tab="emote"]').click();
   // Emotki in the Sklep: every tile shows the emote on the player's own skin; its window plays it in a loop – a duo
   // emote together with Hammer Bot, with „Ty” and „Hammer Bot” under the two.
   await page.waitForFunction(() => document.querySelectorAll('.shop-item .shop-emote.has-fig canvas.emote-still').length === 23, null, { timeout: 10000 }).catch(() => errors.push('Sklep → Emotki: nie każda emotka ma figurkę'));
@@ -3080,6 +3130,25 @@ async function main() {
   await noToasts();
   await top();
   await shot('68l2-skorka-przedmioty-hammerplus');
+  // Styl with Hammer+: a title and an entrance of its set are put on – the title stands over the figure too
+  for (const [slot, id] of [['title', 'title_legend'], ['entrance', 'entrance_portal']]) {
+    await wardrobe('styles', slot);
+    await count('.hcos.locked[data-cosmetic]', slot === 'title' ? 16 : 8);
+    await page.locator(`.hcos[data-cosmetic="${id}"]`).click();
+    await page.waitForTimeout(300);
+    await count(`.hcos.on[data-cosmetic="${id}"]`, 1);
+  }
+  await count('.skin-title .ttl-img', 1);
+  await count('.worn-row.on', 8);
+  await noToasts();
+  await wardrobe('styles', 'title');
+  await top();
+  await shot('68l3-skorka-styl-hammerplus');
+  for (const slot of ['title', 'entrance']) {
+    await wardrobe('styles', slot);
+    await page.locator(`.hcos[data-cosmetic="${slot}:none"]`).click();
+    await page.waitForTimeout(250);
+  }
   for (const slot of ['sword', 'pickaxe', 'bow']) {
     await wardrobe('items', slot);
     await page.locator(`.hcos[data-cosmetic="${slot}:none"]`).click();

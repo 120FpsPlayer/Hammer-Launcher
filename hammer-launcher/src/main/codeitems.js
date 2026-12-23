@@ -8,10 +8,12 @@
  * per account in <launcher folder>/items/owned.json, so a game started without a connection still gets what the player
  * owns, and the pictures of capes and skins as <key>.png next to it:
  *
- *   owned.json = { "<mc uuid without dashes>": { at, items: [item] }, "_plus": { at, set, percent } }
+ *   owned.json = { "<mc uuid without dashes>": { at, items: [item], titles?: [title] }, "_plus": { at, set, percent } }
  *   item       = { id, name, description, type: cape | skin | cosmetic | emote | sky, og, plusOnly, total?, n, until, at,
  *                  cape?: "item/<key>", picture?: "/api/launcher/items/<key>.png", variant?, slot?, ref?, emote?, sky?,
- *                  shop?: true }
+ *                  shop?: true, earned?: true }
+ *   title      = { id, how, have, need, done } – how far the account is with the titles over the nickname nobody sells
+ *                (hammershop-bot/src/web/titles.js); an earned one also comes as an item (`earned: true`)
  *
  * until: when the account stops holding it (ms; null / 0 = for good). An item past its until is left out at once, also
  * without asking the shop again. What Hammer Client gets („unlocked” in hammerclient-launcher.json) is worked out from
@@ -51,6 +53,7 @@ function cleanItem(raw) {
     og: raw.og === true, plusOnly: raw.plusOnly === true, n: int(raw.n), until: int(raw.until) || null, at: int(raw.at),
     ...(int(raw.total) && { total: int(raw.total) }),
     ...(raw.shop === true && { shop: true }), // bought with młotki in „Sklep”
+    ...(raw.earned === true && { earned: true }), // a title the account earned by itself
   };
   const key = (raw.picture ?? '').match(/^\/api\/launcher\/items\/([0-9a-f]{16})\.png$/)?.[1];
   if (item.type === 'cape') {
@@ -74,6 +77,18 @@ function cleanItem(raw) {
     item.sky = raw.sky;
   }
   return item;
+}
+
+/** The titles to earn, from the shop's answer: [{ id, how, have, need, done }] – null when an older website says nothing about them. */
+function cleanTitles(raw) {
+  if (!Array.isArray(raw)) return null;
+  const n = (v) => (Number.isFinite(v) && v >= 0 ? Math.min(Math.floor(v), 1e6) : 0);
+  return raw.slice(0, 40).flatMap((t) => {
+    if (!t || typeof t !== 'object' || !ID.test(t.id ?? '')) return [];
+    const need = Math.max(1, n(t.need));
+    const have = Math.min(need, n(t.have));
+    return [{ id: t.id, how: typeof t.how === 'string' ? t.how.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : '', have, need, done: t.done === true }];
+  });
 }
 
 /**
@@ -162,7 +177,8 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
   /** Remembers the shop's answer for an account and fetches the pictures it does not have yet. */
   async function keep(mc, answer) {
     const items = (Array.isArray(answer?.items) ? answer.items : []).slice(0, MAX_ITEMS).map(cleanItem).filter(Boolean);
-    read()[uuid(mc)] = { at: now(), items };
+    const titles = cleanTitles(answer?.titles);
+    read()[uuid(mc)] = { at: now(), items, ...(titles && { titles }) };
     const set = cleanPlusSet(answer?.plusSet); // (an older website says nothing: the last set stays)
     if (set) read()._plus = { at: now(), set, percent: cleanPlusPercent(answer.plusPercent) };
     write();
@@ -250,10 +266,10 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
   /** What Hammer+ takes off the rest of the Sklep (percent). */
   const plusPercent = () => cleanPlusPercent(read()._plus?.percent);
 
-  /** Everything the Skórka page shows: { items (with `image` – a data URL), unlocked, plusSet, plusPercent }. */
+  /** Everything the Skórka page shows: { items (with `image` – a data URL), unlocked, plusSet, plusPercent, titles (to earn) }. */
   function state(mc = account()?.id) {
     const items = held(mc);
-    return { items: items.map(decorate), unlocked: unlockedOf(items), plusSet: plusSet(), plusPercent: plusPercent() };
+    return { items: items.map(decorate), unlocked: unlockedOf(items), plusSet: plusSet(), plusPercent: plusPercent(), titles: cleanTitles(read()[uuid(mc)]?.titles) ?? [] };
   }
 
   /** The item cape the account holds for this cape id now – matched by the item, so an older picture still counts. */
@@ -265,4 +281,4 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
   return { held, state, refresh, redeem, capeItem, unlocked: (mc) => unlockedOf(held(mc)), plusSet, plusPercent, pictureBytes, pictureUrl };
 }
 
-module.exports = { createCodeItems, cleanItem, cleanGift, unlockedOf, isItemCape, itemOfCape };
+module.exports = { createCodeItems, cleanItem, cleanTitles, cleanGift, unlockedOf, isItemCape, itemOfCape };

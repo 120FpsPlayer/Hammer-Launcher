@@ -28,6 +28,7 @@ const DICTIONARY = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer',
 const COSMETICS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8'));
 const CAPES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
 const ITEM_SKINS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items;
+const STYLES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8'));
 
 let browser = null;
 const walks = []; // [name, walk] – run at the bottom of the file, a few windows at a time
@@ -48,6 +49,7 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
     await page.addInitScript((list) => (window.__capes = list), CAPES);
     await page.addInitScript((list) => (window.__cosmetics = list), COSMETICS);
     await page.addInitScript((list) => (window.__itemskins = list), ITEM_SKINS);
+    await page.addInitScript((list) => (window.__styles = list), STYLES);
     await page.addInitScript(mock);
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
     for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn, arg);
@@ -1019,6 +1021,49 @@ ui('Skórka → Przedmioty: a locked skin opens the Sklep, a bought one is in th
     assert.equal(await page.locator('.shop-item.owned.inplus[data-key="pickaxe/pickaxe_ice"] .chip.ok').textContent(), 'Masz w Hammer+');
     assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_ice"] .shop-price').count(), 0);
     assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_cosmic"].inplus').count(), 0);
+  });
+});
+
+ui('Skórka → Styl: a title is bought and worn, an earned one is worn at once, a goal shows how far one is, graffiti says where it is used', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Skórka');
+    await page.locator('.wr-tab[data-tab="styles"]').click();
+    // 20 titles for sale, every one with a price; the 8 to earn stand under them and cannot be bought
+    await until(() => document.querySelectorAll('.styles-card .hcos.ttl.locked .hm-amt').length === 20);
+    assert.equal(await page.locator('.ttl-goal').count(), 8);
+    assert.equal(await page.locator('.ttl-goal.done:not([disabled])').count(), 2);
+    assert.equal(await page.locator('.ttl-goal[data-cosmetic="title_veteran"] small').innerText(), '41 / 100');
+    assert.ok(await page.locator('.ttl-goal[data-cosmetic="title_creator"]').isDisabled());
+    // an earned one: one click, over the figure and in „Na sobie”
+    await page.locator('.ttl-goal[data-cosmetic="title_og"]').click();
+    await until(() => document.querySelector('.ttl-goal.on[data-cosmetic="title_og"]') && document.querySelector('.skin-title .ttl-tag') && document.querySelector('.worn-styles.on'));
+    // one from the Sklep: the window shows it over the nickname; bought and put on it takes the other's place
+    await page.locator('.hcos.locked[data-cosmetic="title_ninja"]').click();
+    await page.locator('.modal .shop-stage .sty-figure .ttl-nick').waitFor();
+    await page.locator('.shop-buy-foot .btn.primary').click(); // „Kup za 200”
+    await page.locator('.modal .shop-buy-own').waitFor();
+    await page.locator('.shop-buy-foot .btn.primary').click(); // „Załóż teraz”
+    await until(() => !document.querySelector('.modal') && document.querySelector('.hcos.ttl.on[data-cosmetic="title_ninja"]:not(.locked)') && !document.querySelector('.ttl-goal.on'));
+    // Hammer+ opens the four entrances of its set
+    await page.locator('.hcos-slot[data-slot="entrance"]').click();
+    assert.equal(await page.locator('.styles-card .hcos.ent.locked').count(), 12);
+    await page.evaluate(() => window.__plus(true));
+    await nav('Graj');
+    await nav('Skórka');
+    await page.locator('.wr-tab[data-tab="styles"]').click();
+    await page.locator('.hcos-slot[data-slot="entrance"]').click();
+    await until(() => document.querySelectorAll('.styles-card .hcos.ent.locked').length === 8);
+    await page.locator('.hcos[data-cosmetic="entrance_portal"]').click();
+    await until(() => document.querySelector('.hcos.on[data-cosmetic="entrance_portal"]'));
+    // graffiti: four free ones, the set's four, the rest dark; what one has is used in the game
+    await page.locator('.hcos-slot[data-slot="spray"]').click();
+    await until(() => document.querySelectorAll('.styles-card .hcos.spr').length === 24);
+    assert.equal(await page.locator('.styles-card .hcos.spr.locked').count(), 16);
+    await page.locator('.hcos[data-cosmetic="spray_gg"]').click();
+    await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('wciśnij G')));
+    // what was earned is not a thing „from a code”
+    await page.locator('.wr-tab[data-tab="codes"]').click();
+    assert.equal(await page.locator('.code-item').count(), 0);
   });
 });
 

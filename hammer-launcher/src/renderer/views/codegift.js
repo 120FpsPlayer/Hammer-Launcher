@@ -17,6 +17,7 @@
     if (t.kind === 'emote') return h('div.shop-emote', icon(ui?.EMOTES?.[t.id]?.[1] ?? 'smile'));
     if (t.kind === 'sky') return h('img.shop-sky', { src: `assets/skies/${t.id.replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
     if (ui?.ITEM_KINDS?.includes(t.kind)) return ui.itemSkinPic({ id: t.id });
+    if (ui?.KINDS_OF_STYLE?.includes(t.kind)) return t.kind === 'title' ? ui.titlePic(t.id, t.name) : ui.stylePic(t.kind, t.id);
     if (['wings', 'halo', 'hat', 'pet', 'trail', ...(HS.shopUi.WORN_KINDS ?? [])].includes(t.kind)) return h(`div.shop-cos.${t.kind}`, h('img', { src: `assets/cosmetics/${t.id}-${(HS.shopUi.BACK_PICS ?? ['wings']).includes(t.kind) ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
     return h('div.cg-none', icon('gem'));
   }

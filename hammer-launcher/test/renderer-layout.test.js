@@ -27,6 +27,7 @@ const DICTIONARY = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer',
 const COSMETICS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8'));
 const CAPES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
 const ITEM_SKINS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items;
+const STYLES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8'));
 
 let browser = null;
 const walks = [];
@@ -43,6 +44,7 @@ async function withLauncher({ patch = null, width = 1240, height = 780, lang = '
     await page.addInitScript((list) => (window.__capes = list), CAPES);
     await page.addInitScript((list) => (window.__cosmetics = list), COSMETICS);
     await page.addInitScript((list) => (window.__itemskins = list), ITEM_SKINS);
+    await page.addInitScript((list) => (window.__styles = list), STYLES);
     await page.addInitScript(mock);
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
     for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn);
