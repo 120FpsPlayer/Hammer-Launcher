@@ -2194,7 +2194,7 @@ async function main() {
   await plusPill();
   await count('#tb-plus', 0);
   await count('.plus-badge', 0);
-  await count('.perk', 15);
+  await count('.perk', 16);
   await shot('40-hammerplus-wylaczony');
   await fits('Hammer+ wyłączony');
   await small('40b-hammerplus-wylaczony-male-okno', () => fits('Hammer+ wyłączony, małe okno'));
@@ -2320,7 +2320,8 @@ async function main() {
     lockedItems += await page.locator('.hcos.locked').count();
   }
   if (lockedItems !== 36) errors.push(`Skórka → Przedmioty bez Hammer+: ${lockedItems} zamkniętych kafelków zamiast 36`);
-  await count('.worn-row.worn-items:not(.on)', 1);
+  await count('.worn-row.worn-items:not(.on)', 2); // Przedmioty and Styl
+  await count('.worn-row.worn-styles:not(.on)', 1);
   await wardrobe('items', 'sword');
   await count('.items-card .isk-pic.moving', 2); // the fire and the cosmic sword move
   await viewTop('h2', 'Przedmioty');
