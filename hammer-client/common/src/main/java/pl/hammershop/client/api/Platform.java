@@ -496,6 +496,8 @@ public interface Platform {
         PHOTO_FILTERS,
         /** The game's scoreboard, boss bar, title and action bar can be moved in the HUD editor. */
         VANILLA_HUD,
+        /** Titles: a picture can be drawn over a player's name tag in the world. */
+        TITLES,
         /** Reactions: icons can be drawn over players' heads in the world. */
         REACTIONS,
         /** The game has an attack cooldown (1.9 on) – the „Siła ciosu” HUD. */

@@ -1634,6 +1634,15 @@ public final class FabricPlatform implements Platform, Game {
         EMOTE[step] = s * pl.hammershop.client.core.Duo.reach(emote.id(), Math.sqrt(dx * dx + dz * dz));
     }
 
+    /** A score stands under the names now (the scoreboard's „below name” place): the name itself is a line higher then. */
+    static boolean scoresUnderNames(net.minecraft.client.multiplayer.ClientLevel level) {
+        //#if MC >= 1.20.2
+        return level.getScoreboard().getDisplayObjective(net.minecraft.world.scores.DisplaySlot.BELOW_NAME) != null;
+        //#else
+        return level.getScoreboard().getDisplayObjective(2) != null;
+        //#endif
+    }
+
     /** The account a drawn player's looks, emotes and reactions are kept under (see account). */
     static String accountOf(net.minecraft.client.player.AbstractClientPlayer player) {
         return entry(player).uuid;

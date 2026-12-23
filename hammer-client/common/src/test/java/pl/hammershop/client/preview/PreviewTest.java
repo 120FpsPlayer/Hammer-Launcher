@@ -246,7 +246,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(123, Modules.ALL.size()); // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs
+        assertEquals(124, Modules.ALL.size()); // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs + „Tytuły nad nickiem”
     }
 
     @Test

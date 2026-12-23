@@ -65,6 +65,7 @@
     "SodiumCloudsMixin",
     "EntityLimitMixin",
     "BlockLimitMixin",
+    "NameShownAccessor",
     "NameTagMixin",
     "TextureAnimationMixin",
     "SelectWorldAccessor",

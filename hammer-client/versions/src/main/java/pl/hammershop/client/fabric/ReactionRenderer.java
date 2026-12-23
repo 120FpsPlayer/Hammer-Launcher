@@ -95,7 +95,8 @@ public final class ReactionRenderer {
                 float alpha = Reactions.alpha(t);
                 if (scale <= 0.01f || alpha <= 0.01f) continue;
                 double x = player.xo + (player.getX() - player.xo) * partial;
-                double y = player.yo + (player.getY() - player.yo) * partial + ABOVE + Reactions.rise(t) - (player.isCrouching() ? 0.3 : 0);
+                double y = player.yo + (player.getY() - player.yo) * partial
+                        + Math.max(ABOVE - (player.isCrouching() ? 0.3 : 0), TitleRenderer.top(player.getId()) + SIZE / 2) + Reactions.rise(t);
                 double z = player.zo + (player.getZ() - player.zo) * partial;
                 double dx = x - camera.x, dy = y - camera.y, dz = z - camera.z;
                 if (dx * dx + dy * dy + dz * dz > RANGE * RANGE) continue;
