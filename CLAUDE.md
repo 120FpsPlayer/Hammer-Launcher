@@ -886,9 +886,18 @@ AI panel („Jarvis”) begins with nothing else.
   - **Graffiti** – 24 own designs, 4 free; key **V** (a tap sprays, holding opens the picker – G is Minecraft's own
     „quick actions” since 1.21.6). The website learns only a hash of a 64×64 piece of the map, never the server or the
     place; in memory only, gone after 10 minutes, 3 per account (`src/web/ingame.js`, also entrances and pet tricks).
-    Nothing is placed in the world – only Hammer Client players see it.
+    Nothing is placed in the world – only Hammer Client players see it. The hash is made of the server's name (a number,
+    localhost, a home network or a tunnel: the world's spawn instead), the dimension and the piece, so one server
+    reached under two different names is two places. Art only through `tools/gen_sprays.py`.
   - **Entrances** – 12, the first four (Piorun, Portal, Fajerwerki, Konfetti) in the Hammer+ set; played on joining a
-    server, for one's own eyes too, with „Zobacz” in the panel; drawn after the clouds, or the clouds paint over them.
+    server, for one's own eyes too, with „Zobacz” in the panel (`core/Entrances`, `core/EntranceScenes`; after a change to
+    a scene `./gradlew :common:entrancePictures` and commit the pictures).
+  - **Clouds paint over anything that writes no depth.** `fabric/ShowRenderer` therefore draws after them – entrances,
+    the spray mist and the „Efekty” modules of `FxRenderer` (`ShowRenderer.waits` / `effects`): Fabric's `LAST` event up to
+    1.21.1, `LevelLateMixin` from 1.21.2, inside the game's render pass from 26.3. Behind water or stained glass they are
+    then hidden, not tinted. With clouds off, under water, with a shader pack or 26.3's „improved transparency” they go
+    with the entities as before. The game sorts see-through quads by their centres: never lay a camera-facing light
+    across an upright disc.
   - **Item skins for shield, axe, trident**: shield and trident are real 3D models (`tools/gen_itemskins3d.py`), the axe a
     picture. A shield with a banner and a thrown trident stay plain; the shield sits differently in the hand before
     1.20.3 and from 26.1 (`build.gradle`).

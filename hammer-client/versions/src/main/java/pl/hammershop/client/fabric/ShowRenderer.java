@@ -98,7 +98,7 @@ public final class ShowRenderer {
     //#else
     private static void draw(PoseStack pose, MultiBufferSource out) {
     //#endif
-        waiting = effects = false;
+        waiting = false; // (not `effects`: FxRenderer had its turn in this frame before)
         if (failed || pose == null || out == null || !Show.busy()) return;
         if (waits()) {
             waiting = true;
