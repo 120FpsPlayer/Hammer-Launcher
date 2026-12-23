@@ -1436,14 +1436,14 @@ ui('Skórka → Dodatki: three groups – Ubrania, Dodatki, Efekty; clothes go o
     await page.evaluate(() => window.__plus(true));
     await nav('Skórka');
     await page.locator('.wr-tab[data-tab="extras"]').click();
-    // the clothes are open first: three places, the shirts under them (12 and „Bez koszulki”)
+    // the clothes are open first: three places, the shirts under them (24 and „Bez koszulki”)
     await until(() => document.querySelectorAll('.hcos-group').length === 3 && document.querySelector('.hcos-group.on')?.dataset.group === 'clothes');
     const places = () => page.locator('.hcos-slot').evaluateAll((els) => els.map((el) => el.dataset.slot));
     assert.deepEqual(await places(), ['shirt', 'pants', 'shoes']);
-    assert.equal(await page.locator('.hcos-grid .hcos').count(), 13);
-    // Hammer+'s set: the first four are open, the other eight carry their price
+    assert.equal(await page.locator('.hcos-grid .hcos').count(), 25);
+    // Hammer+'s set: the first four are open, the other twenty carry their price
     assert.deepEqual(await page.locator('.hcos-grid .hcos:not(.locked)').evaluateAll((els) => els.map((el) => el.dataset.cosmetic)), ['shirt:none', 'hoodie', 'suit', 'leather', 'tracksuit']);
-    assert.equal(await page.locator('.hcos-grid .hcos.locked .hm-amt').count(), 8);
+    assert.equal(await page.locator('.hcos-grid .hcos.locked .hm-amt').count(), 20);
     await page.locator('.hcos[data-cosmetic="hoodie"]').click();
     await until(() => document.querySelector('.hcos.on[data-cosmetic="hoodie"]'));
     await page.locator('.hcos-slot[data-slot="pants"]').click();
@@ -1484,9 +1484,9 @@ ui('Sklep: the wardrobe stands on three shelves – Ubrania, Akcesoria, Aury; a 
     await nav('Sklep');
     await until(() => document.querySelector('.shop-tab[data-tab="clothes"]'));
     const counts = await page.locator('.shop-tab').evaluateAll((els) => Object.fromEntries(els.map((el) => [el.dataset.tab, el.querySelector('i')?.textContent ?? ''])));
-    assert.deepEqual([counts.clothes, counts.gear, counts.aura, counts.hat, counts.pet, counts.wings, counts.halo, counts.trail], ['28', '12', '6', '20', '15', '9', '8', '10']);
+    assert.deepEqual([counts.clothes, counts.gear, counts.aura, counts.hat, counts.pet, counts.wings, counts.halo, counts.trail], ['56', '28', '12', '32', '25', '15', '12', '16']);
     await page.locator('.shop-tab[data-tab="clothes"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 28);
+    await until(() => document.querySelectorAll('.shop-item').length === 56);
     // shirts, then trousers, then shoes – each says what it is and costs its kind's price
     const tile = (key) => page.locator(`.shop-item[data-key="${key}"]`).innerText();
     assert.match(await tile('shirt/hoodie'), /Bluza Hammer[\s\S]*Koszulka \/ bluza[\s\S]*500/);
@@ -1504,17 +1504,17 @@ ui('Sklep: the wardrobe stands on three shelves – Ubrania, Akcesoria, Aury; a 
     await until(() => /Masz w Hammer\+/.test(document.querySelector('.shop-item[data-key="shirt/hoodie"]')?.textContent ?? ''));
     assert.equal(await page.locator('.shop-item', { hasText: 'Masz w Hammer+' }).count(), 12);
     await page.locator('.shop-tab[data-tab="aura"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 6);
+    await until(() => document.querySelectorAll('.shop-item').length === 12);
     assert.equal(await page.locator('.shop-item', { hasText: 'Masz w Hammer+' }).count(), 4);
     assert.match(await tile('aura/firering'), /Krąg ognia[\s\S]*Aura[\s\S]*300/);
     await page.locator('.shop-tab[data-tab="gear"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 12);
+    await until(() => document.querySelectorAll('.shop-item').length === 28);
     assert.match(await tile('back/quiver'), /Kołczan[\s\S]*Na plecy/);
   });
   await withLauncher({ lang: 'en' }, async ({ page, nav, until }) => {
     await nav('Shop');
     await page.locator('.shop-tab[data-tab="clothes"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 28);
+    await until(() => document.querySelectorAll('.shop-item').length === 56);
     assert.match(await page.locator('.shop-item[data-key="shirt/leather"]').innerText(), /Leather jacket[\s\S]*Shirt \/ hoodie/);
     assert.match(await page.locator('.shop-tab[data-tab="gear"]').innerText(), /Accessories/);
     await nav('Skin');

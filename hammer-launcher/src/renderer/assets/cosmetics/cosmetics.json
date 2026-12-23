@@ -171,6 +171,120 @@
     }
   },
   {
+    "id": "dragonfly",
+    "slot": "wings",
+    "name": "Ważki",
+    "nameEn": "Dragonfly",
+    "back": {
+      "x": -1,
+      "y": 4.5,
+      "w": 18,
+      "h": 10.0
+    },
+    "front": {
+      "x": -1,
+      "y": 4.5,
+      "w": 18,
+      "h": 10.0,
+      "under": true
+    }
+  },
+  {
+    "id": "leafwings",
+    "slot": "wings",
+    "name": "Liściaste",
+    "nameEn": "Leaf",
+    "back": {
+      "x": -1,
+      "y": 2.1,
+      "w": 18,
+      "h": 14.0
+    },
+    "front": {
+      "x": -1,
+      "y": 2.1,
+      "w": 18,
+      "h": 14.0,
+      "under": true
+    }
+  },
+  {
+    "id": "crystalwings",
+    "slot": "wings",
+    "name": "Kryształowe",
+    "nameEn": "Crystal",
+    "back": {
+      "x": -1,
+      "y": 2.55,
+      "w": 18,
+      "h": 13.25
+    },
+    "front": {
+      "x": -1,
+      "y": 2.55,
+      "w": 18,
+      "h": 13.25,
+      "under": true
+    }
+  },
+  {
+    "id": "bonewings",
+    "slot": "wings",
+    "name": "Kościane",
+    "nameEn": "Bone",
+    "back": {
+      "x": -1,
+      "y": 3.0,
+      "w": 18,
+      "h": 12.5
+    },
+    "front": {
+      "x": -1,
+      "y": 3.0,
+      "w": 18,
+      "h": 12.5,
+      "under": true
+    }
+  },
+  {
+    "id": "pixelwings",
+    "slot": "wings",
+    "name": "Pikselowe",
+    "nameEn": "Pixel",
+    "back": {
+      "x": -1,
+      "y": 2.55,
+      "w": 18,
+      "h": 13.25
+    },
+    "front": {
+      "x": -1,
+      "y": 2.55,
+      "w": 18,
+      "h": 13.25,
+      "under": true
+    }
+  },
+  {
+    "id": "cloudwings",
+    "slot": "wings",
+    "name": "Chmurkowe",
+    "nameEn": "Cloud",
+    "back": {
+      "x": -1,
+      "y": 2.85,
+      "w": 18,
+      "h": 12.75
+    },
+    "front": {
+      "x": -1,
+      "y": 2.85,
+      "w": 18,
+      "h": 12.75,
+      "under": true
+    }
+  },
+  {
     "id": "halo",
     "slot": "halo",
     "name": "Złota",
@@ -301,6 +415,78 @@
     "slot": "halo",
     "name": "Gwiezdna",
     "nameEn": "Starry",
+    "front": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    },
+    "back": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    }
+  },
+  {
+    "id": "halocandy",
+    "slot": "halo",
+    "name": "Cukierkowa",
+    "nameEn": "Candy",
+    "front": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    },
+    "back": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    }
+  },
+  {
+    "id": "haloroyal",
+    "slot": "halo",
+    "name": "Królewska",
+    "nameEn": "Royal",
+    "front": {
+      "x": 2.5,
+      "y": -8.5,
+      "w": 11,
+      "h": 6
+    },
+    "back": {
+      "x": 2.5,
+      "y": -8.5,
+      "w": 11,
+      "h": 6
+    }
+  },
+  {
+    "id": "halocyber",
+    "slot": "halo",
+    "name": "Cyfrowa",
+    "nameEn": "Digital",
+    "front": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    },
+    "back": {
+      "x": 2.5,
+      "y": -6.5,
+      "w": 11,
+      "h": 4
+    }
+  },
+  {
+    "id": "haloheart",
+    "slot": "halo",
+    "name": "Serduszkowa",
+    "nameEn": "Hearts",
     "front": {
       "x": 2.5,
       "y": -6.5,
@@ -675,6 +861,222 @@
     }
   },
   {
+    "id": "knighthelm",
+    "slot": "hat",
+    "name": "Hełm rycerza",
+    "nameEn": "Knight helmet",
+    "front": {
+      "x": 3.0,
+      "y": -5.4,
+      "w": 10.0,
+      "h": 14.3
+    },
+    "back": {
+      "x": 3.0,
+      "y": -5.4,
+      "w": 10.0,
+      "h": 14.3
+    }
+  },
+  {
+    "id": "kabuto",
+    "slot": "hat",
+    "name": "Hełm samuraja",
+    "nameEn": "Samurai helmet",
+    "front": {
+      "x": 2.0,
+      "y": -7.0,
+      "w": 12.0,
+      "h": 14.4
+    },
+    "back": {
+      "x": 2.0,
+      "y": -7.0,
+      "w": 12.0,
+      "h": 14.4
+    }
+  },
+  {
+    "id": "beret",
+    "slot": "hat",
+    "name": "Beret",
+    "nameEn": "Beret",
+    "front": {
+      "x": 3.45,
+      "y": -3.6,
+      "w": 10.55,
+      "h": 5.15
+    },
+    "back": {
+      "x": 2.0,
+      "y": -3.6,
+      "w": 10.55,
+      "h": 5.15
+    }
+  },
+  {
+    "id": "unicornhorn",
+    "slot": "hat",
+    "name": "Róg jednorożca",
+    "nameEn": "Unicorn horn",
+    "front": {
+      "x": 3.8,
+      "y": -6.3,
+      "w": 8.4,
+      "h": 6.8
+    },
+    "back": {
+      "x": 3.8,
+      "y": -6.3,
+      "w": 8.4,
+      "h": 6.8
+    }
+  },
+  {
+    "id": "dinohood",
+    "slot": "hat",
+    "name": "Kaptur dinozaura",
+    "nameEn": "Dino hood",
+    "front": {
+      "x": 3.05,
+      "y": -4.2,
+      "w": 9.9,
+      "h": 13.15
+    },
+    "back": {
+      "x": 3.05,
+      "y": -4.2,
+      "w": 9.9,
+      "h": 13.15
+    }
+  },
+  {
+    "id": "froghat",
+    "slot": "hat",
+    "name": "Czapka żabka",
+    "nameEn": "Frog cap",
+    "front": {
+      "x": 3.25,
+      "y": -3.6,
+      "w": 9.5,
+      "h": 7.35
+    },
+    "back": {
+      "x": 3.25,
+      "y": -3.6,
+      "w": 9.5,
+      "h": 7.35
+    }
+  },
+  {
+    "id": "cakehat",
+    "slot": "hat",
+    "name": "Tort na głowie",
+    "nameEn": "Cake on the head",
+    "front": {
+      "x": 3.0,
+      "y": -8.5,
+      "w": 10.0,
+      "h": 8.5
+    },
+    "back": {
+      "x": 3.0,
+      "y": -8.5,
+      "w": 10.0,
+      "h": 8.5
+    }
+  },
+  {
+    "id": "antlers",
+    "slot": "hat",
+    "name": "Rogi renifera",
+    "nameEn": "Reindeer antlers",
+    "front": {
+      "x": 0.0,
+      "y": -8.7,
+      "w": 16.0,
+      "h": 9.2
+    },
+    "back": {
+      "x": 0.0,
+      "y": -8.7,
+      "w": 16.0,
+      "h": 9.2
+    }
+  },
+  {
+    "id": "ushanka",
+    "slot": "hat",
+    "name": "Uszatka",
+    "nameEn": "Ushanka",
+    "front": {
+      "x": 2.1,
+      "y": -1.2,
+      "w": 11.8,
+      "h": 10.0
+    },
+    "back": {
+      "x": 2.1,
+      "y": -1.2,
+      "w": 11.8,
+      "h": 10.0
+    }
+  },
+  {
+    "id": "hardhat",
+    "slot": "hat",
+    "name": "Kask budowlańca",
+    "nameEn": "Hard hat",
+    "front": {
+      "x": 2.7,
+      "y": -1.9,
+      "w": 10.6,
+      "h": 5.75
+    },
+    "back": {
+      "x": 2.7,
+      "y": -1.9,
+      "w": 10.6,
+      "h": 5.75
+    }
+  },
+  {
+    "id": "tvhead",
+    "slot": "hat",
+    "name": "Telewizor na głowie",
+    "nameEn": "TV head",
+    "front": {
+      "x": 2.65,
+      "y": -8.4,
+      "w": 10.75,
+      "h": 17.75
+    },
+    "back": {
+      "x": 2.6,
+      "y": -8.4,
+      "w": 10.75,
+      "h": 17.75
+    }
+  },
+  {
+    "id": "sombrero",
+    "slot": "hat",
+    "name": "Sombrero",
+    "nameEn": "Sombrero",
+    "front": {
+      "x": -1.0,
+      "y": -7.2,
+      "w": 18.0,
+      "h": 7.0
+    },
+    "back": {
+      "x": -1.0,
+      "y": -7.2,
+      "w": 18.0,
+      "h": 7.0
+    }
+  },
+  {
     "id": "fox",
     "slot": "pet",
     "name": "Lisek",
@@ -945,6 +1347,186 @@
     }
   },
   {
+    "id": "bunny",
+    "slot": "pet",
+    "name": "Króliczek",
+    "nameEn": "Bunny",
+    "front": {
+      "x": -7.5,
+      "y": 24.75,
+      "w": 3.0,
+      "h": 7.25
+    },
+    "back": {
+      "x": 20.5,
+      "y": 24.75,
+      "w": 3.0,
+      "h": 7.25
+    }
+  },
+  {
+    "id": "duck",
+    "slot": "pet",
+    "name": "Kaczuszka",
+    "nameEn": "Duckling",
+    "front": {
+      "x": -7.75,
+      "y": 26.5,
+      "w": 3.5,
+      "h": 5.5
+    },
+    "back": {
+      "x": 20.25,
+      "y": 26.5,
+      "w": 3.5,
+      "h": 5.5
+    }
+  },
+  {
+    "id": "hedgehog",
+    "slot": "pet",
+    "name": "Jeżyk",
+    "nameEn": "Hedgehog",
+    "front": {
+      "x": -7.75,
+      "y": 27.5,
+      "w": 3.5,
+      "h": 4.5
+    },
+    "back": {
+      "x": 20.25,
+      "y": 27.5,
+      "w": 3.5,
+      "h": 4.5
+    }
+  },
+  {
+    "id": "parrot",
+    "slot": "pet",
+    "name": "Papuga",
+    "nameEn": "Parrot",
+    "front": {
+      "x": -8.5,
+      "y": -2.5,
+      "w": 10.0,
+      "h": 9.825
+    },
+    "back": {
+      "x": 14.5,
+      "y": -2.5,
+      "w": 10.0,
+      "h": 9.825
+    }
+  },
+  {
+    "id": "unicorn",
+    "slot": "pet",
+    "name": "Jednorożec",
+    "nameEn": "Unicorn",
+    "front": {
+      "x": -7.25,
+      "y": 23.25,
+      "w": 2.5,
+      "h": 8.75
+    },
+    "back": {
+      "x": 20.75,
+      "y": 23.25,
+      "w": 2.5,
+      "h": 8.75
+    }
+  },
+  {
+    "id": "ufo",
+    "slot": "pet",
+    "name": "Mały UFO",
+    "nameEn": "Little UFO",
+    "front": {
+      "x": -6.03,
+      "y": -0.75,
+      "w": 5.06,
+      "h": 7.25
+    },
+    "back": {
+      "x": 16.97,
+      "y": -0.75,
+      "w": 5.06,
+      "h": 7.25
+    }
+  },
+  {
+    "id": "snowman",
+    "slot": "pet",
+    "name": "Bałwanek",
+    "nameEn": "Snowman",
+    "front": {
+      "x": -9.25,
+      "y": 23.5,
+      "w": 6.5,
+      "h": 8.5
+    },
+    "back": {
+      "x": 18.75,
+      "y": 23.5,
+      "w": 6.5,
+      "h": 8.5
+    }
+  },
+  {
+    "id": "frog",
+    "slot": "pet",
+    "name": "Żabka",
+    "nameEn": "Frog",
+    "front": {
+      "x": -8.25,
+      "y": 29.0,
+      "w": 4.5,
+      "h": 3.0
+    },
+    "back": {
+      "x": 19.75,
+      "y": 29.0,
+      "w": 4.5,
+      "h": 3.0
+    }
+  },
+  {
+    "id": "capybara",
+    "slot": "pet",
+    "name": "Kapibara",
+    "nameEn": "Capybara",
+    "front": {
+      "x": -7.5,
+      "y": 25.0,
+      "w": 3.0,
+      "h": 7.0
+    },
+    "back": {
+      "x": 20.5,
+      "y": 25.0,
+      "w": 3.0,
+      "h": 7.0
+    }
+  },
+  {
+    "id": "jellyfish",
+    "slot": "pet",
+    "name": "Meduza",
+    "nameEn": "Jellyfish",
+    "front": {
+      "x": -5.25,
+      "y": 0.5,
+      "w": 3.5,
+      "h": 5.5
+    },
+    "back": {
+      "x": 17.75,
+      "y": 0.5,
+      "w": 3.5,
+      "h": 5.5
+    }
+  },
+  {
     "id": "hoodie",
     "slot": "shirt",
     "name": "Bluza Hammer",
@@ -1185,6 +1767,246 @@
     }
   },
   {
+    "id": "knightarmor",
+    "slot": "shirt",
+    "name": "Zbroja rycerza",
+    "nameEn": "Knight armour",
+    "front": {
+      "x": -0.6,
+      "y": 7.4,
+      "w": 17.02,
+      "h": 13.02,
+      "skin": true
+    },
+    "back": {
+      "x": -0.42,
+      "y": 7.4,
+      "w": 17.02,
+      "h": 13.02,
+      "skin": true
+    }
+  },
+  {
+    "id": "samuraiarmor",
+    "slot": "shirt",
+    "name": "Zbroja samuraja",
+    "nameEn": "Samurai armour",
+    "front": {
+      "x": -0.7,
+      "y": 7.3,
+      "w": 17.12,
+      "h": 13.12,
+      "skin": true
+    },
+    "back": {
+      "x": -0.42,
+      "y": 7.3,
+      "w": 17.12,
+      "h": 13.12,
+      "skin": true
+    }
+  },
+  {
+    "id": "piratecoat",
+    "slot": "shirt",
+    "name": "Płaszcz pirata",
+    "nameEn": "Pirate coat",
+    "front": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    },
+    "back": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    }
+  },
+  {
+    "id": "varsity",
+    "slot": "shirt",
+    "name": "Kurtka baseballowa",
+    "nameEn": "Varsity jacket",
+    "front": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    },
+    "back": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    }
+  },
+  {
+    "id": "basketball",
+    "slot": "shirt",
+    "name": "Koszulka koszykarska",
+    "nameEn": "Basketball jersey",
+    "front": {
+      "x": 3.58,
+      "y": 7.58,
+      "w": 8.84,
+      "h": 12.84,
+      "skin": true
+    },
+    "back": {
+      "x": 3.58,
+      "y": 7.58,
+      "w": 8.84,
+      "h": 12.84,
+      "skin": true
+    }
+  },
+  {
+    "id": "cybersuit",
+    "slot": "shirt",
+    "name": "Cyber pancerz",
+    "nameEn": "Cyber armour",
+    "front": {
+      "x": -0.5,
+      "y": 7.5,
+      "w": 17.0,
+      "h": 12.98,
+      "skin": true
+    },
+    "back": {
+      "x": -0.5,
+      "y": 7.5,
+      "w": 17.0,
+      "h": 12.98,
+      "skin": true
+    }
+  },
+  {
+    "id": "labcoat",
+    "slot": "shirt",
+    "name": "Fartuch naukowca",
+    "nameEn": "Lab coat",
+    "front": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    },
+    "back": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    }
+  },
+  {
+    "id": "hawaiian",
+    "slot": "shirt",
+    "name": "Koszula hawajska",
+    "nameEn": "Hawaiian shirt",
+    "front": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    },
+    "back": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    }
+  },
+  {
+    "id": "wizardrobe",
+    "slot": "shirt",
+    "name": "Szata czarodzieja",
+    "nameEn": "Wizard robe",
+    "front": {
+      "x": -0.75,
+      "y": 7.0,
+      "w": 17.5,
+      "h": 13.42,
+      "skin": true
+    },
+    "back": {
+      "x": -0.75,
+      "y": 7.0,
+      "w": 17.5,
+      "h": 13.42,
+      "skin": true
+    }
+  },
+  {
+    "id": "racing",
+    "slot": "shirt",
+    "name": "Kombinezon rajdowca",
+    "nameEn": "Racing suit",
+    "front": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    },
+    "back": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    }
+  },
+  {
+    "id": "skeletonhoodie",
+    "slot": "shirt",
+    "name": "Bluza szkielet",
+    "nameEn": "Skeleton hoodie",
+    "front": {
+      "x": -0.42,
+      "y": 7.58,
+      "w": 16.84,
+      "h": 12.84,
+      "skin": true
+    },
+    "back": {
+      "x": -0.42,
+      "y": 7.0,
+      "w": 16.84,
+      "h": 13.42,
+      "skin": true
+    }
+  },
+  {
+    "id": "candysweater",
+    "slot": "shirt",
+    "name": "Sweter z pączkiem",
+    "nameEn": "Doughnut jumper",
+    "front": {
+      "x": -0.42,
+      "y": 7.58,
+      "w": 16.84,
+      "h": 12.84,
+      "skin": true
+    },
+    "back": {
+      "x": -0.42,
+      "y": 7.58,
+      "w": 16.84,
+      "h": 12.84,
+      "skin": true
+    }
+  },
+  {
     "id": "jeans",
     "slot": "pants",
     "name": "Jeansy",
@@ -1385,6 +2207,166 @@
     }
   },
   {
+    "id": "knightlegs",
+    "slot": "pants",
+    "name": "Nogawice rycerza",
+    "nameEn": "Knight greaves",
+    "front": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    },
+    "back": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    }
+  },
+  {
+    "id": "samurailegs",
+    "slot": "pants",
+    "name": "Spodnie samuraja",
+    "nameEn": "Samurai trousers",
+    "front": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    },
+    "back": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    }
+  },
+  {
+    "id": "piratepants",
+    "slot": "pants",
+    "name": "Spodnie pirata",
+    "nameEn": "Pirate breeches",
+    "front": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    },
+    "back": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    }
+  },
+  {
+    "id": "basketshorts",
+    "slot": "pants",
+    "name": "Spodenki koszykarskie",
+    "nameEn": "Basketball shorts",
+    "front": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    },
+    "back": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    }
+  },
+  {
+    "id": "cyberpants",
+    "slot": "pants",
+    "name": "Cyber spodnie",
+    "nameEn": "Cyber trousers",
+    "front": {
+      "x": 3.62,
+      "y": 16.62,
+      "w": 8.76,
+      "h": 15.76,
+      "skin": true
+    },
+    "back": {
+      "x": 3.62,
+      "y": 16.62,
+      "w": 8.76,
+      "h": 15.76,
+      "skin": true
+    }
+  },
+  {
+    "id": "racingpants",
+    "slot": "pants",
+    "name": "Spodnie rajdowca",
+    "nameEn": "Racing trousers",
+    "front": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    },
+    "back": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.72,
+      "h": 15.7,
+      "skin": true
+    }
+  },
+  {
+    "id": "plaidpants",
+    "slot": "pants",
+    "name": "Spodnie w kratę",
+    "nameEn": "Tartan trousers",
+    "front": {
+      "x": 3.55,
+      "y": 16.64,
+      "w": 8.81,
+      "h": 15.7,
+      "skin": true
+    },
+    "back": {
+      "x": 3.64,
+      "y": 16.64,
+      "w": 8.81,
+      "h": 15.7,
+      "skin": true
+    }
+  },
+  {
+    "id": "wizardpants",
+    "slot": "pants",
+    "name": "Dół szaty czarodzieja",
+    "nameEn": "Wizard robe skirt",
+    "front": {
+      "x": 3.56,
+      "y": 16.56,
+      "w": 8.88,
+      "h": 15.86,
+      "skin": true
+    },
+    "back": {
+      "x": 3.56,
+      "y": 16.56,
+      "w": 8.88,
+      "h": 15.86,
+      "skin": true
+    }
+  },
+  {
     "id": "sneakers",
     "slot": "shoes",
     "name": "Trampki",
@@ -1505,6 +2487,166 @@
     }
   },
   {
+    "id": "knightboots",
+    "slot": "shoes",
+    "name": "Buty rycerza",
+    "nameEn": "Knight sabatons",
+    "front": {
+      "x": 3.53,
+      "y": 25.51,
+      "w": 8.96,
+      "h": 6.98,
+      "skin": true
+    },
+    "back": {
+      "x": 3.51,
+      "y": 25.51,
+      "w": 8.96,
+      "h": 6.98,
+      "skin": true
+    }
+  },
+  {
+    "id": "samuraisandals",
+    "slot": "shoes",
+    "name": "Sandały samuraja",
+    "nameEn": "Samurai sandals",
+    "front": {
+      "x": 3.53,
+      "y": 27.51,
+      "w": 8.96,
+      "h": 4.98,
+      "skin": true
+    },
+    "back": {
+      "x": 3.51,
+      "y": 27.51,
+      "w": 8.96,
+      "h": 4.98,
+      "skin": true
+    }
+  },
+  {
+    "id": "pirateboots",
+    "slot": "shoes",
+    "name": "Buty pirata",
+    "nameEn": "Pirate boots",
+    "front": {
+      "x": 3.13,
+      "y": 23.13,
+      "w": 9.74,
+      "h": 9.36,
+      "skin": true
+    },
+    "back": {
+      "x": 3.13,
+      "y": 23.13,
+      "w": 9.74,
+      "h": 9.36,
+      "skin": true
+    }
+  },
+  {
+    "id": "basketshoes",
+    "slot": "shoes",
+    "name": "Buty koszykarskie",
+    "nameEn": "Basketball shoes",
+    "front": {
+      "x": 3.53,
+      "y": 25.51,
+      "w": 8.96,
+      "h": 6.98,
+      "skin": true
+    },
+    "back": {
+      "x": 3.51,
+      "y": 25.51,
+      "w": 8.96,
+      "h": 6.98,
+      "skin": true
+    }
+  },
+  {
+    "id": "cyberboots",
+    "slot": "shoes",
+    "name": "Cyber buty",
+    "nameEn": "Cyber boots",
+    "front": {
+      "x": 3.47,
+      "y": 25.47,
+      "w": 9.06,
+      "h": 7.06,
+      "skin": true
+    },
+    "back": {
+      "x": 3.47,
+      "y": 25.47,
+      "w": 9.06,
+      "h": 7.06,
+      "skin": true
+    }
+  },
+  {
+    "id": "cowboyboots",
+    "slot": "shoes",
+    "name": "Kowbojki z ostrogami",
+    "nameEn": "Cowboy boots with spurs",
+    "front": {
+      "x": 3.53,
+      "y": 24.51,
+      "w": 8.96,
+      "h": 7.98,
+      "skin": true
+    },
+    "back": {
+      "x": 3.51,
+      "y": 24.51,
+      "w": 8.96,
+      "h": 7.98,
+      "skin": true
+    }
+  },
+  {
+    "id": "flipflops",
+    "slot": "shoes",
+    "name": "Klapki",
+    "nameEn": "Flip-flops",
+    "front": {
+      "x": 3.53,
+      "y": 29.51,
+      "w": 8.96,
+      "h": 2.98,
+      "skin": true
+    },
+    "back": {
+      "x": 3.51,
+      "y": 29.51,
+      "w": 8.96,
+      "h": 2.98,
+      "skin": true
+    }
+  },
+  {
+    "id": "rocketboots",
+    "slot": "shoes",
+    "name": "Buty rakietowe",
+    "nameEn": "Rocket boots",
+    "front": {
+      "x": 2.7,
+      "y": 25.51,
+      "w": 10.6,
+      "h": 6.98,
+      "skin": true
+    },
+    "back": {
+      "x": 2.7,
+      "y": 25.51,
+      "w": 10.6,
+      "h": 6.98,
+      "skin": true
+    }
+  },
+  {
     "id": "glasses",
     "slot": "face",
     "name": "Okulary",
@@ -1610,6 +2752,150 @@
       "y": 2.0,
       "w": 9.0,
       "h": 3.0
+    }
+  },
+  {
+    "id": "respirator",
+    "slot": "face",
+    "name": "Cyber maska",
+    "nameEn": "Cyber respirator",
+    "front": {
+      "x": 3.4,
+      "y": 4.7,
+      "w": 9.2,
+      "h": 3.0
+    },
+    "back": {
+      "x": 3.7,
+      "y": 5.2,
+      "w": 8.6,
+      "h": 1.6
+    }
+  },
+  {
+    "id": "monocle",
+    "slot": "face",
+    "name": "Monokl",
+    "nameEn": "Monocle",
+    "front": {
+      "x": 3.4,
+      "y": 2.5,
+      "w": 4.1,
+      "h": 7.5
+    },
+    "back": {
+      "x": 9.6,
+      "y": 3.5,
+      "w": 3.0,
+      "h": 1.0
+    }
+  },
+  {
+    "id": "skigoggles",
+    "slot": "face",
+    "name": "Gogle narciarskie",
+    "nameEn": "Ski goggles",
+    "front": {
+      "x": 3.65,
+      "y": 1.85,
+      "w": 8.7,
+      "h": 3.3
+    },
+    "back": {
+      "x": 3.65,
+      "y": 2.15,
+      "w": 8.7,
+      "h": 2.7
+    }
+  },
+  {
+    "id": "glasses3d",
+    "slot": "face",
+    "name": "Okulary 3D",
+    "nameEn": "3D glasses",
+    "front": {
+      "x": 3.4,
+      "y": 2.5,
+      "w": 9.2,
+      "h": 3.0
+    },
+    "back": {
+      "x": 3.4,
+      "y": 3.0,
+      "w": 9.2,
+      "h": 1.0
+    }
+  },
+  {
+    "id": "heartglasses",
+    "slot": "face",
+    "name": "Okulary serduszka",
+    "nameEn": "Heart glasses",
+    "front": {
+      "x": 3.4,
+      "y": 2.5,
+      "w": 9.2,
+      "h": 3.0
+    },
+    "back": {
+      "x": 3.4,
+      "y": 3.0,
+      "w": 9.2,
+      "h": 1.0
+    }
+  },
+  {
+    "id": "onimask",
+    "slot": "face",
+    "name": "Maska oni",
+    "nameEn": "Oni mask",
+    "front": {
+      "x": 3.7,
+      "y": -1.0,
+      "w": 8.6,
+      "h": 9.0
+    },
+    "back": {
+      "x": 3.7,
+      "y": 2.5,
+      "w": 8.6,
+      "h": 6.473
+    }
+  },
+  {
+    "id": "beard",
+    "slot": "face",
+    "name": "Broda pirata",
+    "nameEn": "Pirate beard",
+    "front": {
+      "x": 3.65,
+      "y": 4.5,
+      "w": 8.7,
+      "h": 6.5
+    },
+    "back": {
+      "x": 3.65,
+      "y": 4.65,
+      "w": 8.7,
+      "h": 3.7
+    }
+  },
+  {
+    "id": "vrheadset",
+    "slot": "face",
+    "name": "Gogle VR",
+    "nameEn": "VR headset",
+    "front": {
+      "x": 3.65,
+      "y": 1.8,
+      "w": 8.7,
+      "h": 3.4
+    },
+    "back": {
+      "x": 3.65,
+      "y": 2.15,
+      "w": 8.7,
+      "h": 2.7
     }
   },
   {
@@ -1727,6 +3013,158 @@
     }
   },
   {
+    "id": "turtleshell",
+    "slot": "back",
+    "name": "Skorupa żółwia",
+    "nameEn": "Turtle shell",
+    "front": {
+      "x": 4.0,
+      "y": 7.7,
+      "w": 8.0,
+      "h": 10.8,
+      "under": true
+    },
+    "back": {
+      "x": 4.0,
+      "y": 7.7,
+      "w": 8.0,
+      "h": 10.8
+    }
+  },
+  {
+    "id": "balloons",
+    "slot": "back",
+    "name": "Balony",
+    "nameEn": "Balloons",
+    "front": {
+      "x": -0.799,
+      "y": -5.542,
+      "w": 17.43,
+      "h": 18.542,
+      "under": true
+    },
+    "back": {
+      "x": -0.631,
+      "y": -5.542,
+      "w": 17.43,
+      "h": 18.542
+    }
+  },
+  {
+    "id": "skateboard",
+    "slot": "back",
+    "name": "Deskorolka na plecach",
+    "nameEn": "Skateboard on the back",
+    "front": {
+      "x": 2.3,
+      "y": 7.0,
+      "w": 11.401,
+      "h": 15.003,
+      "under": true
+    },
+    "back": {
+      "x": 2.3,
+      "y": 7.0,
+      "w": 11.401,
+      "h": 15.003
+    }
+  },
+  {
+    "id": "teddy",
+    "slot": "back",
+    "name": "Miś w plecaku",
+    "nameEn": "Teddy in a rucksack",
+    "front": {
+      "x": 4.5,
+      "y": 7.0,
+      "w": 7.0,
+      "h": 11.0,
+      "under": true
+    },
+    "back": {
+      "x": 4.5,
+      "y": 7.0,
+      "w": 7.0,
+      "h": 11.0
+    }
+  },
+  {
+    "id": "banner",
+    "slot": "back",
+    "name": "Sztandar samuraja",
+    "nameEn": "Samurai banner",
+    "front": {
+      "x": 4.0,
+      "y": -6.0,
+      "w": 10.5,
+      "h": 26.0,
+      "under": true
+    },
+    "back": {
+      "x": 1.5,
+      "y": -6.0,
+      "w": 10.5,
+      "h": 26.0
+    }
+  },
+  {
+    "id": "anchor",
+    "slot": "back",
+    "name": "Kotwica na plecach",
+    "nameEn": "Anchor on the back",
+    "front": {
+      "x": 1.866,
+      "y": 7.0,
+      "w": 10.853,
+      "h": 14.097,
+      "under": true
+    },
+    "back": {
+      "x": 3.281,
+      "y": 7.0,
+      "w": 10.853,
+      "h": 14.097
+    }
+  },
+  {
+    "id": "boombox",
+    "slot": "back",
+    "name": "Boombox na plecach",
+    "nameEn": "Boombox on the back",
+    "front": {
+      "x": 4.0,
+      "y": 7.7,
+      "w": 8.0,
+      "h": 8.8,
+      "under": true
+    },
+    "back": {
+      "x": 4.0,
+      "y": 7.7,
+      "w": 8.0,
+      "h": 8.8
+    }
+  },
+  {
+    "id": "battleaxe",
+    "slot": "back",
+    "name": "Topór na plecach",
+    "nameEn": "Battle axe on the back",
+    "front": {
+      "x": 1.853,
+      "y": 7.0,
+      "w": 14.998,
+      "h": 15.51,
+      "under": true
+    },
+    "back": {
+      "x": -0.85,
+      "y": 7.0,
+      "w": 14.998,
+      "h": 15.51
+    }
+  },
+  {
     "id": "magiccircle",
     "slot": "aura",
     "name": "Magiczny krąg",
@@ -1829,6 +3267,126 @@
     "slot": "aura",
     "name": "Krąg ognia",
     "nameEn": "Ring of fire",
+    "front": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    },
+    "back": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    }
+  },
+  {
+    "id": "energyrings",
+    "slot": "aura",
+    "name": "Pierścienie energii",
+    "nameEn": "Energy rings",
+    "front": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    },
+    "back": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    }
+  },
+  {
+    "id": "stormcloud",
+    "slot": "aura",
+    "name": "Burzowa chmura",
+    "nameEn": "Storm cloud",
+    "front": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    },
+    "back": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    }
+  },
+  {
+    "id": "heartaura",
+    "slot": "aura",
+    "name": "Wir serduszek",
+    "nameEn": "Heart swirl",
+    "front": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    },
+    "back": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    }
+  },
+  {
+    "id": "blizzard",
+    "slot": "aura",
+    "name": "Śnieżna zamieć",
+    "nameEn": "Blizzard",
+    "front": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    },
+    "back": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    }
+  },
+  {
+    "id": "butterflies",
+    "slot": "aura",
+    "name": "Motyle",
+    "nameEn": "Butterflies",
+    "front": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    },
+    "back": {
+      "x": -6,
+      "y": -8,
+      "w": 28,
+      "h": 41,
+      "under": true
+    }
+  },
+  {
+    "id": "musicaura",
+    "slot": "aura",
+    "name": "Winyl i nutki",
+    "nameEn": "Vinyl and notes",
     "front": {
       "x": -6,
       "y": -8,
@@ -2020,6 +3578,120 @@
     "slot": "trail",
     "name": "Gwiezdny pył",
     "nameEn": "Stardust",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "souls",
+    "slot": "trail",
+    "name": "Dusze",
+    "nameEn": "Souls",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "leaves",
+    "slot": "trail",
+    "name": "Jesienne liście",
+    "nameEn": "Autumn leaves",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "fireflies",
+    "slot": "trail",
+    "name": "Świetliki",
+    "nameEn": "Fireflies",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "shadow",
+    "slot": "trail",
+    "name": "Cień",
+    "nameEn": "Shadow",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "ocean",
+    "slot": "trail",
+    "name": "Morska bryza",
+    "nameEn": "Sea breeze",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "toxic",
+    "slot": "trail",
+    "name": "Toksyczna",
+    "nameEn": "Toxic",
     "front": {
       "x": -1,
       "y": 26,

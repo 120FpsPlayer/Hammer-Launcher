@@ -26,16 +26,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CosmeticsPreviewTest {
     private static final String[] HATS = {"crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat", "cap", "flowercrown",
-        "strawhat", "astronaut", "bunnyears", "pirate", "chef", "cowboy", "beanie", "propeller", "mushroom"};
-    private static final String[] HALOS = {"halo", "halofrost", "halofire", "halorainbow", "halovoid", "haloneon", "halonature", "halostar"};
-    private static final String[] WINGS = {"angel", "dragon", "butterfly", "phoenix", "icewings", "batwings", "fairy", "mech", "galaxy"};
-    private static final String[] PETS = {"fox", "babydragon", "ghost", "bee", "minihammer", "cat", "dog", "panda", "penguin", "owl", "axolotl", "slime", "robot", "turtle", "bat"};
+        "strawhat", "astronaut", "bunnyears", "pirate", "chef", "cowboy", "beanie", "propeller", "mushroom",
+            "knighthelm", "kabuto", "beret", "unicornhorn", "dinohood", "froghat", "cakehat", "antlers", "ushanka", "hardhat", "tvhead", "sombrero"};
+    private static final String[] HALOS = {"halo", "halofrost", "halofire", "halorainbow", "halovoid", "haloneon", "halonature", "halostar",
+            "halocandy", "haloroyal", "halocyber", "haloheart"};
+    private static final String[] WINGS = {"angel", "dragon", "butterfly", "phoenix", "icewings", "batwings", "fairy", "mech", "galaxy",
+            "dragonfly", "leafwings", "crystalwings", "bonewings", "pixelwings", "cloudwings"};
+    private static final String[] PETS = {"fox", "babydragon", "ghost", "bee", "minihammer", "cat", "dog", "panda", "penguin", "owl", "axolotl", "slime", "robot", "turtle", "bat",
+            "bunny", "duck", "hedgehog", "parrot", "unicorn", "ufo", "snowman", "frog", "capybara", "jellyfish"};
     private static final String[] SHIRTS = {"hoodie", "suit", "leather", "tracksuit", "kimono", "spacesuit", "xmassweater", "tshirt", "jersey", "neonvest", "flannel", "puffer"};
     private static final String[] PANTS = {"jeans", "joggers", "camo", "shorts", "suitpants", "trackpants", "rippedjeans", "spacepants", "hakama", "neonpants"};
     private static final String[] SHOES = {"sneakers", "boots", "goldshoes", "neonkicks", "bunnyslippers", "wingedshoes"};
     private static final String[] FACES = {"glasses", "sunglasses", "ninjamask", "bandana", "eyepatch", "cybervisor"};
     private static final String[] BACKS = {"backpack", "katana", "jetpack", "backguitar", "quiver", "backshield"};
     private static final String[] AURAS = {"magiccircle", "stars", "planets", "bubble", "lanterns", "firering"};
+    // the things added after the first wardrobe (tools/gen_wardrobe2.py) – on sheets of their own
+    private static final String[] SHIRTS2 = {"knightarmor", "samuraiarmor", "piratecoat", "varsity", "basketball", "cybersuit", "labcoat", "hawaiian", "wizardrobe", "racing", "skeletonhoodie", "candysweater"};
+    private static final String[] PANTS2 = {"knightlegs", "samurailegs", "piratepants", "basketshorts", "cyberpants", "racingpants", "plaidpants", "wizardpants"};
+    private static final String[] SHOES2 = {"knightboots", "samuraisandals", "pirateboots", "basketshoes", "cyberboots", "cowboyboots", "flipflops", "rocketboots"};
+    private static final String[] FACES2 = {"respirator", "monocle", "skigoggles", "glasses3d", "heartglasses", "onimask", "beard", "vrheadset"};
+    private static final String[] BACKS2 = {"turtleshell", "balloons", "skateboard", "teddy", "banner", "anchor", "boombox", "battleaxe"};
+    private static final String[] AURAS2 = {"energyrings", "stormcloud", "heartaura", "blizzard", "butterflies", "musicaura"};
     private static final Map<String, BufferedImage> TEXTURES = new HashMap<>();
 
     // ───────────── the figure ─────────────
@@ -505,6 +516,12 @@ class CosmeticsPreviewTest {
 
     @Test
     void shirtsOnWideAndSlimArms() throws Exception {
+        shirts(SHIRTS, PANTS, SHOES, "86-wardrobe-shirts");
+        shirts(SHIRTS2, new String[] {"knightlegs", "samurailegs", "piratepants", "jeans", "basketshorts", "cyberpants", "suitpants", "shorts", "wizardpants", "racingpants", "plaidpants", "joggers"},
+                new String[] {"knightboots", "samuraisandals", "pirateboots", "sneakers", "basketshoes", "cyberboots", "boots", "flipflops", "goldshoes", "rocketboots", "cowboyboots", "bunnyslippers"}, "86b-wardrobe-shirts-more");
+    }
+
+    private void shirts(String[] SHIRTS, String[] PANTS, String[] SHOES, String file) throws Exception {
         int cw = 170;
         int ch = 250;
         String[] labels = {"przód", "tył", "smukłe ręce", "smukłe – tył", "skrada się", "z boku"};
@@ -522,7 +539,7 @@ class CosmeticsPreviewTest {
             }
         }
         slim = false;
-        save(g, "86-wardrobe-shirts", t -> {
+        save(g, file, t -> {
             for (int row = 0; row < SHIRTS.length; row++) {
                 for (int c = 0; c < labels.length; c++) t.drawString(c == 0 ? SHIRTS[row] + " + " + PANTS[row % PANTS.length] + " + " + SHOES[row % SHOES.length] : labels[c], c * cw + 6, row * ch + 18);
             }
@@ -531,6 +548,11 @@ class CosmeticsPreviewTest {
 
     @Test
     void trousersAndShoes() throws Exception {
+        trousers(PANTS, SHOES, "87-wardrobe-trousers-shoes");
+        trousers(PANTS2, SHOES2, "87b-wardrobe-trousers-shoes-more");
+    }
+
+    private void trousers(String[] PANTS, String[] SHOES, String file) throws Exception {
         int cw = 170;
         int ch = 250;
         Soft3D g = new Soft3D(PANTS.length * cw, 3 * ch);
@@ -548,7 +570,7 @@ class CosmeticsPreviewTest {
                 clothed(g, rig, Moving.still(20 + i * 5), PANTS[i], SHOES[i % SHOES.length]);
             }
         }
-        save(g, "87-wardrobe-trousers-shoes", t -> {
+        save(g, file, t -> {
             for (int i = 0; i < PANTS.length; i++) t.drawString(PANTS[i] + " + " + SHOES[i % SHOES.length], i * cw + 6, 18);
         });
     }
@@ -578,8 +600,13 @@ class CosmeticsPreviewTest {
 
     @Test
     void faceAndBack() throws Exception {
+        faceAndBack(FACES, BACKS, "89-wardrobe-face-back");
+        faceAndBack(FACES2, BACKS2, "89b-wardrobe-face-back-more");
+    }
+
+    private void faceAndBack(String[] FACES, String[] BACKS, String file) throws Exception {
         int cell = 230;
-        int cols = 6;
+        int cols = Math.max(FACES.length, BACKS.length);
         Soft3D g = new Soft3D(cols * cell, 4 * cell);
         for (int i = 0; i < FACES.length; i++) {
             g.cell(i * cell, 0, cell, cell, cell / 2.0, cell * 0.82, 10.5, -0.45, 0.12);
@@ -593,7 +620,7 @@ class CosmeticsPreviewTest {
             g.cell(i * cell, 3 * cell, cell, cell, cell / 2.0, cell * 0.36, 6.6, -0.5, 0.2);
             clothed(g, rig(null), Moving.still(20 + i * 11), BACKS[i]);
         }
-        save(g, "89-wardrobe-face-back", t -> {
+        save(g, file, t -> {
             for (int i = 0; i < FACES.length; i++) t.drawString(FACES[i], i * cell + 8, 20);
             for (int i = 0; i < BACKS.length; i++) t.drawString(BACKS[i], i * cell + 8, 2 * cell + 20);
         });
@@ -601,6 +628,11 @@ class CosmeticsPreviewTest {
 
     @Test
     void auras() throws Exception {
+        auras(AURAS, "90-wardrobe-auras");
+        auras(AURAS2, "90b-wardrobe-auras-more");
+    }
+
+    private void auras(String[] AURAS, String file) throws Exception {
         int cw = 300;
         int ch = 330;
         int cols = 5;
@@ -613,7 +645,7 @@ class CosmeticsPreviewTest {
                 clothed(g, c == 4 ? sneaking() : rig(null), new Moving(10 + c * 31, 0, c == 4 ? 1 : 0, 0, 0), AURAS[row]);
             }
         }
-        save(g, "90-wardrobe-auras", t -> {
+        save(g, file, t -> {
             for (int row = 0; row < AURAS.length; row++) t.drawString(AURAS[row], 8, row * ch + 20);
         });
     }
@@ -621,7 +653,8 @@ class CosmeticsPreviewTest {
     @Test
     void theWholeWardrobeIsInTheFile() {
         // every id the sheets above draw is there, in its slot – and nothing is in a slot the game would not draw
-        Map<String, String[]> slots = Map.of("shirt", SHIRTS, "pants", PANTS, "shoes", SHOES, "face", FACES, "back", BACKS, "aura", AURAS, "hat", HATS, "halo", HALOS, "wings", WINGS, "pet", PETS);
+        Map<String, String[]> slots = Map.of("shirt", join(SHIRTS, SHIRTS2), "pants", join(PANTS, PANTS2), "shoes", join(SHOES, SHOES2), "face", join(FACES, FACES2), "back", join(BACKS, BACKS2), "aura", join(AURAS, AURAS2),
+                "hat", HATS, "halo", HALOS, "wings", WINGS, "pet", PETS);
         for (Map.Entry<String, String[]> e : slots.entrySet()) {
             for (String id : e.getValue()) {
                 Cosmetics.Item item = Cosmetics.item(id);
@@ -631,17 +664,22 @@ class CosmeticsPreviewTest {
         }
         for (String slot : Cosmetics.WORN_SLOTS) assertTrue(slots.containsKey(slot), slot);
         // a sleeve exists once for wide and once for slim arms; clothes never glow by themselves unless a part says so
-        for (String id : SHIRTS) {
+        for (String id : join(SHIRTS, SHIRTS2)) {
+            if (id.equals("basketball")) continue; // (no sleeves at all)
             Cosmetics.Item item = Cosmetics.item(id);
             long wide = item.parts.stream().filter(p -> p.arms == Cosmetics.ARMS_WIDE).count();
             long thin = item.parts.stream().filter(p -> p.arms == Cosmetics.ARMS_SLIM).count();
             assertTrue(wide >= 2 && wide == thin, id + ": sleeves for both kinds of arms");
             assertTrue(item.parts.stream().anyMatch(p -> p.fits(true) && p.bone == Cosmetics.Bone.RIGHT_ARM) && item.parts.stream().anyMatch(p -> p.fits(false) && p.bone == Cosmetics.Bone.LEFT_ARM), id);
         }
-        for (String id : PANTS) {
+        for (String id : join(PANTS, PANTS2)) {
             Cosmetics.Item item = Cosmetics.item(id);
             assertTrue(item.parts.stream().anyMatch(p -> p.bone == Cosmetics.Bone.RIGHT_LEG) && item.parts.stream().anyMatch(p -> p.bone == Cosmetics.Bone.LEFT_LEG), id + ": both legs");
         }
-        for (String id : AURAS) assertTrue(Cosmetics.item(id).parts.stream().allMatch(p -> p.bone == Cosmetics.Bone.ROOT), id + " stands round the player, not on a bone");
+        for (String id : join(AURAS, AURAS2)) assertTrue(Cosmetics.item(id).parts.stream().allMatch(p -> p.bone == Cosmetics.Bone.ROOT), id + " stands round the player, not on a bone");
+    }
+
+    private static String[] join(String[]... lists) {
+        return java.util.Arrays.stream(lists).flatMap(java.util.Arrays::stream).toArray(String[]::new);
     }
 }

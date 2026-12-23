@@ -468,7 +468,9 @@ test('the pet (Hammer+): one of five follows the player – stored, shown to oth
   const mc = account();
   const code = plus.issue({ mc, days: 30 });
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
-  for (const pet of launcher.COSMETICS.pet) {
+  // (every fifth pet and the last one: a call for each of them all would run into the limit of calls per address)
+  assert.ok(launcher.COSMETICS.pet.length >= 25);
+  for (const pet of launcher.COSMETICS.pet.filter((id, i, all) => i < 5 || i % 5 === 0 || i === all.length - 1)) {
     const set = await call('PUT', '/api/launcher/cape', { code, body: { cape: null, cosmetics: { wings: null, halo: false, hat: null, pet } } });
     assert.deepEqual(set.body, { cape: null, cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet } });
     assert.deepEqual(await lookup(mc), { capes: {}, looks: { [mc]: { pet } } }, `${pet}: a pet alone is a look too`);

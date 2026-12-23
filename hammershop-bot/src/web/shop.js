@@ -172,11 +172,21 @@ const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - pe
  * tests – nothing waits. The panel's price list and the pickers (offers, giveaways, gift codes) show everything.
  */
 const NEW_IN_206 = Object.freeze({
-  wings: ['batwings', 'fairy', 'mech', 'galaxy'],
-  halo: ['haloneon', 'halonature', 'halostar'],
-  hat: ['strawhat', 'astronaut', 'bunnyears', 'pirate', 'chef', 'cowboy', 'beanie', 'propeller', 'mushroom'],
-  pet: ['cat', 'dog', 'panda', 'penguin', 'owl', 'axolotl', 'slime', 'robot', 'turtle', 'bat'],
-  trail: ['notes', 'electric', 'magic', 'cherry', 'stardust'],
+  wings: ['batwings', 'fairy', 'mech', 'galaxy',
+    'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings',
+  ],
+  halo: ['haloneon', 'halonature', 'halostar',
+    'halocandy', 'haloroyal', 'halocyber', 'haloheart',
+  ],
+  hat: ['strawhat', 'astronaut', 'bunnyears', 'pirate', 'chef', 'cowboy', 'beanie', 'propeller', 'mushroom',
+    'knighthelm', 'kabuto', 'beret', 'unicornhorn', 'dinohood', 'froghat', 'cakehat', 'antlers', 'ushanka', 'hardhat', 'tvhead', 'sombrero',
+  ],
+  pet: ['cat', 'dog', 'panda', 'penguin', 'owl', 'axolotl', 'slime', 'robot', 'turtle', 'bat',
+    'bunny', 'duck', 'hedgehog', 'parrot', 'unicorn', 'ufo', 'snowman', 'frog', 'capybara', 'jellyfish',
+  ],
+  trail: ['notes', 'electric', 'magic', 'cherry', 'stardust',
+    'souls', 'leaves', 'fireflies', 'shadow', 'ocean', 'toxic',
+  ],
 });
 const WAITS_FOR = '2.0.6';
 const cameWith206 = (e) => codes.WARDROBE_SLOTS.includes(e.kind) || Boolean(NEW_IN_206[e.kind]?.includes(e.id));

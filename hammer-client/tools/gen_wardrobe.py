@@ -19,12 +19,22 @@ import math
 from PIL import Image, ImageDraw, ImageFilter
 
 G = None  # gen_cosmetics, set by install()
+MORE = None  # gen_wardrobe2, set by install()
 SHIRT_GROW, PANTS_GROW, SHOE_GROW = 0.42, 0.32, 0.47
 
 
 def install(g):
-    global G
+    global G, MORE
     G = g
+    import gen_wardrobe2  # noqa: E402 – the things added later (it uses this file's helpers)
+    MORE = gen_wardrobe2
+    WINGS.update(MORE.WINGS)
+    WING_STYLES.update(MORE.WING_STYLES)
+    HALOS.update(MORE.HALOS)
+    HALO_NAMES.update(MORE.HALO_NAMES)
+    HALO_SPIN.update(MORE.HALO_SPIN)
+    HALO_SPARKS.update(MORE.HALO_SPARKS)
+    TRAILS.update(MORE.TRAILS)
 
 
 def box(origin, size, tex=None, inflate=0.0, mirror=False):
@@ -1167,6 +1177,7 @@ FLAME5 = ['..o..', '..O..', '.oYo.', '.OYO.', 'oYWYo', '.OYO.']
 
 def star_pane(px, areas, k, key, light, glow, rows=STAR5):
     if key in areas:
+        rows = [''.join(ch * k for ch in row) for row in rows for _ in range(k)]  # (a pane has k texture pixels per pixel)
         G.stamp(px, areas[key], k, rows, {'W': (255, 255, 255, 255), 'b': (*light, 235), 'a': (*glow, 150), 'o': (*glow, 170), 'O': (*light, 235), 'Y': (255, 236, 150, 255)})
 
 
@@ -2063,6 +2074,8 @@ WING_STYLES = {
 
 def wing_picture(kind, w, h):
     """A new wing as seen from behind with its root on the left (gen_cosmetics.wing_shape passes these on)."""
+    if kind in MORE.WINGS:
+        return MORE.wing_picture(kind, w, h)
     if kind == 'batwings':
         return G.bat_wing(w, h, bone=(30, 26, 38), bone_light=(78, 68, 96), skin_light=(96, 78, 124), skin=(58, 46, 80), skin_dark=(32, 26, 48), claw=(214, 208, 226))
     if kind == 'galaxy':
@@ -2174,10 +2187,11 @@ def items():
     out.update(faces_items())
     out.update(backs())
     out.update(auras())
+    out.update(MORE.load())
     return out
 
 
-PAINTED_HERE = ('shirt', 'pants', 'shoes', 'face', 'back', 'aura')
+PAINTED_HERE = ('shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura')
 
 
 def paints(iid, item):
@@ -2190,7 +2204,9 @@ NEW = set()
 
 def paint(iid, item, px, areas, k):
     slot = item['slot']
-    if slot in ('shirt', 'pants', 'shoes'):
+    if MORE.paints(iid):
+        MORE.paint(iid, item, px, areas, k)
+    elif slot in ('shirt', 'pants', 'shoes'):
         paint_clothes(iid, item, px, areas, k)
     elif slot == 'hat':
         paint_hat(iid, px, areas, k)
@@ -2242,7 +2258,8 @@ def project_worn(item, tex, areas, view):
         return None, None
     x0 = min(b[0] for b in boxes)
     x1 = max(b[3] for b in boxes)
-    y0 = max(-1.0, min(b[1] for b in boxes)) if slot in ('shirt', 'back') else min(b[1] for b in boxes)  # (the neck is under the head)
+    # (the neck is under the head; `tall`: a thing that stands up over the head – balloons, a banner – is shown whole)
+    y0 = max(-1.0, min(b[1] for b in boxes)) if slot in ('shirt', 'back', 'neck') and not item.get('tall') else min(b[1] for b in boxes)
     y1 = max(b[4] for b in boxes)
     out = Image.new('RGBA', (math.ceil((x1 - x0) * PX), math.ceil((y1 - y0) * PX)), (0, 0, 0, 0))
     order = sorted(boxes, key=lambda b: -b[2] if view == 'front' else b[5])
@@ -2272,6 +2289,8 @@ def project_worn(item, tex, areas, view):
         left = bx0 - x0 if view == 'front' else x1 - bx1
         top = by0 - y0
         if top < 0:
+            if round(-top * PX) >= face.height:
+                continue
             face = face.crop((0, round(-top * PX), face.width, face.height))
             top = 0
         if face.height > 0:

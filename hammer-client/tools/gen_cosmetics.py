@@ -497,16 +497,21 @@ def halo_parts(kind):
     icicles, the fire one little flames that flicker, the dark one spikes."""
     parts = []
     n = 12
+    more = HALO_MORE.get(kind, {})
     seg = 2 * math.pi * HALO_R / n / HALO_SEG + 0.6  # a little longer than the gap, so the ring is closed
     ring = {'bone': 'head', 'pivot': [0, HALO_Y, 0], 'scale': HALO_SEG, 'anim': 'bob', 'rate': HALO_SPIN[kind]}
     for i in range(n):
-        tex = f'ring{i}' if kind == 'halorainbow' else 'ring'
+        if i in more.get('gaps', ()):
+            continue
+        tex = f'ring{i}' if kind == 'halorainbow' or 'segment' in more else 'ring'
         if kind in ('halo', 'haloneon'):
             tex = {0: 'ringb', 6: 'ringb', 1: 'ringa', 11: 'ringa', 5: 'ringa', 7: 'ringa'}.get(i, 'ring')
         parts.append({**ring, 'rot': [0, i * 360 / n, 0], 'boxes': [box((-seg / 2, -1, HALO_R / HALO_SEG - 1), (round(seg), 2, 2), tex)]})
     if kind in ('halovoid', 'halonature'):
         for i in range(6):
             parts.append({**ring, 'rot': [0, 15 + i * 60, 0], 'boxes': [box((-1, -4, HALO_R / HALO_SEG - 1), (2, 3, 2), 'spike')]})
+    if 'parts' in more:
+        parts.extend(more['parts'](ring, HALO_R / HALO_SEG))
     if kind == 'halofrost':
         for i, length in enumerate((3, 2, 4, 2, 3, 2)):
             parts.append({**ring, 'rot': [0, 20 + i * 60, 0], 'boxes': [box((-0.5, 1, HALO_R / HALO_SEG - 0.5), (1, length, 1), f'icicle{length}')]})
@@ -526,6 +531,8 @@ def halo_parts(kind):
     return parts
 
 
+# What a later halo does differently (gen_wardrobe2.HALO_MORE says what each key is).
+HALO_MORE = {}
 # The halos: (light, middle, dark) colours of the ring and the colour of the glow under it; None = the rainbow.
 HALOS = {
     'halo': ((255, 244, 170), (255, 222, 90), (240, 180, 40), (255, 226, 120)),
@@ -842,6 +849,7 @@ import gen_wardrobe  # noqa: E402 – the same folder
 
 gen_wardrobe.install(sys.modules[__name__])
 HALOS.update(gen_wardrobe.HALOS)
+HALO_MORE.update(gen_wardrobe.MORE.HALO_MORE)
 HALO_SPIN.update(gen_wardrobe.HALO_SPIN)
 HALO_SPARKS.update(gen_wardrobe.HALO_SPARKS)
 _new = gen_wardrobe.items()
@@ -1361,9 +1369,12 @@ def paint_halo(iid, px, areas, k):
     """A halo: the ring in its colours (the rainbow one segment by segment, two lights on the golden one), spikes on
     the dark one, icicles under the frost one, flames on the fire one, the glow under it and the sparks round it."""
     style = HALOS[iid]
+    more = HALO_MORE.get(iid, {})
     rings = sorted(key for key in areas if key.startswith('ring'))
     for key in rings:
-        if style is None:
+        if 'segment' in more:
+            gold = list(more['segment'](int(key[4:] or 0)))
+        elif style is None:
             i = int(key[4:] or 0)
             gold = [rainbow(i, light=0.6), rainbow(i), rainbow(i, light=-1)]
         else:
@@ -1386,9 +1397,11 @@ def paint_halo(iid, px, areas, k):
         stamp(px, areas['flameside'], k, FLAME, colours)
     glow = RAINBOW_GLOW if style is None else style[3]
     light = (255, 255, 255) if style is None else style[0]
-    colours = {'W': (255, 255, 255, 255), 'b': (*light, 235), 'a': (*glow, 150)}
-    stamp(px, areas['spark'], k, STAR, colours)
-    stamp(px, areas['sparkside'], k, STAR, colours)
+    colours = {'W': (255, 255, 255, 255), 'b': (*light, 235), 'a': (*glow, 150 if 'spark' not in more else 255)}
+    stamp(px, areas['spark'], k, more.get('spark', STAR), colours)
+    stamp(px, areas['sparkside'], k, more.get('spark', STAR), colours)
+    if 'paint' in more:
+        more['paint'](px, areas, k)
     g = faces(*areas['glow']['uv'], areas['glow']['size'], k)
     for name in ('top', 'bottom'):
         x0, y0, x1, y1 = (round(v) for v in g[name])
@@ -1676,7 +1689,8 @@ def project_pet(item, tex, areas, view):
 def halo_picture(iid='halo'):
     style = HALOS[iid]
     w, h = 11, 4
-    top = 2 if iid in ('halovoid', 'halofire', 'halonature') else 0  # room for the spikes or the flames above the ring
+    more = HALO_MORE.get(iid, {})
+    top = 2 if iid in ('halovoid', 'halofire', 'halonature') else more.get('top', 0)  # room for the spikes or the flames above the ring
     low = 1 if iid == 'halofrost' else 0  # … and for the icicles under it
     out = Image.new('RGBA', (w * PX, (h + top + low) * PX), (0, 0, 0, 0))
     d = ImageDraw.Draw(out)
@@ -1697,7 +1711,12 @@ def halo_picture(iid='halo'):
         for fx, length in ((-0.7, 4), (-0.25, 6), (0.3, 4), (0.75, 5)):
             x, y = on_ring(fx, True)
             d.polygon([(x - 1.5, y), (x + 1.5, y), (x, y + length)], fill=(*light, 255), outline=(*mid, 255))
-    if style is None:
+    if 'segment' in more or 'gaps' in more:
+        for i in range(12):
+            if i not in more.get('gaps', ()):
+                d.arc(ring, i * 30, i * 30 + 31, fill=(*(more['segment'](i)[1] if 'segment' in more else style[1]), 255), width=3)
+        d.arc(ring, 190, 350, fill=(255, 255, 255, 140), width=1)
+    elif style is None:
         for i in range(12):
             d.arc(ring, i * 30, i * 30 + 31, fill=(*rainbow(i), 255), width=3)
         d.arc(ring, 190, 350, fill=(255, 255, 255, 140), width=1)
@@ -1705,7 +1724,7 @@ def halo_picture(iid='halo'):
         light, mid, dark = style[:3]
         d.ellipse(ring, outline=(*mid, 255), width=3)
         d.arc(ring, 190, 350, fill=(*light, 255), width=2)
-        if iid in ('halovoid', 'halonature'):
+        if iid in ('halovoid', 'halonature') or more.get('spikes'):
             for fx in (-0.8, -0.35, 0.35, 0.8):
                 x, y = on_ring(fx, False)
                 d.polygon([(x - 3, y), (x + 3, y), (x, y - top * PX - 1)], fill=(*mid, 255), outline=(*dark, 255))

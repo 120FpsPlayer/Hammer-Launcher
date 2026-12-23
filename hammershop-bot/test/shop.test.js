@@ -200,7 +200,9 @@ test('buying a single thing: młotki go, the thing stays for good and counts eve
   assert.deepEqual(done.shop.history.map((l) => [l.d, l.why, l.text]), [[-700, 'buy', 'Skrzydła: Anielskie'], [1000, 'gift', 'Prezent od Hammer Launchera']]);
   refused(await buy('Steve', 'wings/angel'), 409, /Masz już/);
   refused(await buy('Steve', 'wings/nope'), 404, /nie ma już w sklepie/);
-  refused(await buy('Steve', 'pet/fox'), 402, /Brakuje Ci 500 🔨/);
+  // (800, unless the fox is today's „Okazja dnia”)
+  const fox = shop.dealOf()?.key === 'pet/fox' ? shop.dealOf().price : 800;
+  refused(await buy('Steve', 'pet/fox'), 402, new RegExp(`Brakuje Ci ${fox - 300} 🔨`));
   // worn without Hammer+, seen by other players, in Hammer Client's unlocked list
   ok(await wear('Steve', { cape: null, cosmetics: { wings: 'angel' } }));
   refused(await wear('Steve', { cape: null, cosmetics: { wings: 'dragon' } }), 403, /Hammer\+/);
@@ -497,8 +499,11 @@ test('Hammer AI: młotki for a player as a card, the shop in the panel state', (
   // dzial_panelu "sklep": every thing with its price, whole JSON within the answer's limit
   const area = agentMore.prepare('dzial_panelu', { dzial: 'sklep' }, ctx);
   assert.ok(area.length <= agentMore.LIMIT, `${area.length}`);
-  // (grouped by kind, the kind said once: { 'Zwierzak': ['Pszczółka = 950', …] })
-  const lines = Object.entries(JSON.parse(area).sklep.ceny_rzeczy).flatMap(([kind, list]) => list.map((l) => `${kind}: ${l}`));
+  // (grouped by kind and price, each said once: { 'Zwierzak': ['800: Lisek, Smoczek, …', '950: Pszczółka'] })
+  const lines = Object.entries(JSON.parse(area).sklep.ceny_rzeczy).flatMap(([kind, list]) => list.flatMap((l) => {
+    const [, price, names] = l.match(/^(\d+(?: \(nie w sprzedaży\))?): (.+)$/);
+    return names.split(', ').map((thing) => `${kind}: ${thing} = ${price}`);
+  }));
   assert.equal(JSON.parse(area).skrocone, undefined, 'nothing is cut off');
   assert.equal(lines.length, shop.adminJson('pln').things.length, 'every thing, none cut off');
   assert.ok(lines.includes(`${name('pet/bee')} = 950`));

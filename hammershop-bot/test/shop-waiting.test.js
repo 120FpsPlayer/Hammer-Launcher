@@ -28,7 +28,7 @@ test('the list of what waits is what the catalogue really has: the whole wardrob
     // what launchers before 2.0.6 know stays first in each list, in its old order
     assert.deepEqual(codes.UNLOCKS[kind].filter((id) => !ids.includes(id)), codes.UNLOCKS[kind].slice(0, codes.UNLOCKS[kind].length - ids.length));
   }
-  assert.equal(NEW.length, 77);
+  assert.equal(NEW.length, 165);
   assert.deepEqual([shop.olderThan('2.0.5', '2.0.6'), shop.olderThan('2.0.6', '2.0.6'), shop.olderThan('2.0.10', '2.0.6'), shop.olderThan('1.9.9', '2.0.6'), shop.olderThan(null, '2.0.6')], [true, false, false, true, true]);
 });
 

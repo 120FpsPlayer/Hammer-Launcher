@@ -291,6 +291,17 @@ function byKind(things, what) {
   return out;
 }
 
+/** Every thing by kind and price: { 'Zwierzak': ['800: Lisek, Smoczek', '950: Pszczółka', '0 (nie w sprzedaży): …'] }. */
+function byPrice(things) {
+  const out = {};
+  for (const [kind, list] of Object.entries(byKind(things, (t, name) => [t.price, name]))) {
+    const prices = new Map();
+    for (const [price, name] of list) prices.set(price, [...(prices.get(price) || []), name]);
+    out[kind] = [...prices].map(([price, names]) => `${price}${price === 0 ? ' (nie w sprzedaży)' : ''}: ${names.join(', ')}`);
+  }
+  return out;
+}
+
 function shopState(currency, { full = false } = {}) {
   const a = shop.adminJson(currency);
   const own = a.things.filter((t) => t.own);
@@ -301,7 +312,8 @@ function shopState(currency, { full = false } = {}) {
     // every thing has its own price; a thing without one costs the standard price of its kind
     ceny_wlasne: own.length ? Object.fromEntries(own.map((t) => [t.name, t.price])) : 'brak – każda rzecz kosztuje cenę standardową swojego rodzaju',
     ceny_standardowe: Object.fromEntries(a.kinds.map((k) => [k.name, k.price])),
-    ceny_rzeczy: full ? byKind(a.things, (t, name) => `${name} = ${t.price}${t.price === 0 ? ' (nie w sprzedaży)' : ''}`) : 'cena każdej rzeczy: dzial_panelu "sklep"',
+    // (in full: per kind one line per price – „500: Bluza Hammer, Garnitur, …” – so a few hundred things fit one answer)
+    ceny_rzeczy: full ? byPrice(a.things) : 'cena każdej rzeczy: dzial_panelu "sklep"',
     // what Hammer+ gives for free (the switches „W Hammer+”) and what it takes off the rest
     za_darmo_z_hammer_plus: Object.fromEntries(Object.entries(byKind(a.things.filter((t) => t.plus), (t, name) => name)).map(([kind, names]) => [kind, names.join(', ')])),
     znizka_z_hammer_plus_procent: a.plusPercent,
