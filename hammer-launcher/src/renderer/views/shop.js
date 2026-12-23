@@ -69,7 +69,7 @@
     sky_alien: 'Obca planeta', sky_rainbow: 'Tęczowe niebo', sky_cherry: 'Wiśniowe niebo', sky_amethyst: 'Ametyst', sky_neon: 'Neon',
     sky_ringworld: 'Planeta pierścieni', sky_moonrise: 'Wschód księżyca', sky_comet: 'Kometa', sky_violet: 'Fioletowa zorza',
   };
-  /** The graffiti of Hammer Client (key G), sprayed on walls: 4 for everybody, the rest bought or with Hammer+'s set (assets/styles/styles.json). */
+  /** The graffiti of Hammer Client (key V), sprayed on walls: 4 for everybody, the rest bought or with Hammer+'s set (assets/styles/styles.json). */
   const FREE_SPRAYS = { spray_hammer: 'Młotek', spray_gg: 'GG', spray_smile: 'Uśmiech', spray_arrow: 'Strzałka' };
   const SPRAYS = {
     spray_crown: 'Korona', spray_flame: 'Płomień', spray_skull: 'Czaszka', spray_dragon: 'Smok', spray_heart: 'Serce', spray_bolt: 'Błyskawica', spray_swords: 'Skrzyżowane miecze',
@@ -307,7 +307,7 @@
   bus.on('hammers', drawPill);
 
   /* ── putting a bought thing on ── */
-  const SPRAY_HOW = 'Graffiti malujesz w grze: spójrz na ścianę i wciśnij G (Hammer Client).';
+  const SPRAY_HOW = 'Graffiti malujesz w grze: spójrz na ścianę i wciśnij V (Hammer Client).';
   const WORN_SAYS = { pet: 'Zwierzak jest przy Tobie.', title: 'Tytuł jest nad Twoim nickiem – zobaczysz go w grze w widoku F5.', entrance: 'Gotowe – odpali się, gdy wejdziesz na serwer.' };
   /** onDone(): the look changed later – in the designer that „Otwórz Kreator” opens. */
   async function wear(e, onDone = () => {}) {
@@ -471,7 +471,7 @@
     if (kind === 'trident') return 'Tak wygląda trójząb w Twojej ręce – także przed rzutem. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
     if (kind === 'title') return 'Stoi nad Twoim nickiem. Widzisz go Ty (w widoku F5) i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
     if (kind === 'entrance') return 'Odpala się tam, gdzie stoisz, kiedy wchodzisz na serwer. Widzisz je Ty i gracze obok, którzy też mają Hammer Client 3.0.3 albo nowszy.';
-    if (kind === 'spray') return 'Malujesz je w grze: spójrz na ścianę i wciśnij G, a wzór wybierasz, przytrzymując G. Widzisz je Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy – bloki na serwerze się nie zmieniają.';
+    if (kind === 'spray') return 'Malujesz je w grze: spójrz na ścianę i wciśnij V, a wzór wybierasz, przytrzymując V. Widzisz je Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy – bloki na serwerze się nie zmieniają.';
     if (kind === 'bow') return 'Tak wygląda łuk w Twojej ręce – także naciągnięty. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
     return 'Rysuje to Hammer Client – widzisz to Ty i gracze, którzy też mają Hammer Client.';
   }

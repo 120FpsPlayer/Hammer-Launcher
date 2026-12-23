@@ -72,7 +72,7 @@
   const STYLE_SLOTS = [
     ['title', 'Tytuł', 'Bez tytułu', 'medal', 'Tytuł stoi nad Twoim nickiem. U siebie zobaczysz go w widoku F5.'],
     ['entrance', 'Wejście', 'Zwykłe wejście', 'bolt', 'Efekt odpala się tam, gdzie stoisz, sekundę po wejściu na serwer.'],
-    ['spray', 'Graffiti', '', 'brush', 'W grze spójrz na ścianę i wciśnij G. Przytrzymaj G, żeby wybrać wzór.'],
+    ['spray', 'Graffiti', '', 'brush', 'W grze spójrz na ścianę i wciśnij V. Przytrzymaj V, żeby wybrać wzór.'],
   ];
   let styleSlot = 'title';
 
@@ -880,7 +880,7 @@
             const locked = !sprayOpen(id);
             return tile({
               key: id, cls: '.spr', pic: HS.shopUi.sprayPic(id), name: HS.shopUi.FREE_SPRAYS[id] ?? HS.shopUi.SPRAYS[id], sub: free ? 'Za darmo' : mySprays.includes(id) ? (bought('spray', id) ? 'Kupione' : 'Z kodu') : 'Hammer+', locked, shop: `spray/${id}`,
-              title: locked ? (inSet(codes.plusSet?.spray, id) ? 'Graffiti Hammer+ – kliknij, żeby zobaczyć' : 'Graffiti ze Sklepu – kliknij, żeby zobaczyć') : 'Masz to graffiti – malujesz je w grze klawiszem G',
+              title: locked ? (inSet(codes.plusSet?.spray, id) ? 'Graffiti Hammer+ – kliknij, żeby zobaczyć' : 'Graffiti ze Sklepu – kliknij, żeby zobaczyć') : 'Masz to graffiti – malujesz je w grze klawiszem V',
               onClick: () => (locked ? openLocked(`spray/${id}`) : HS.toast('info', HS.shopUi.SPRAY_HOW)),
             });
           }),
@@ -1180,7 +1180,7 @@
                 const act = item.type === 'emote'
                   ? h('span.code-key', { title: 'Koło emotek w grze' }, 'H')
                   : item.slot === 'spray'
-                    ? h('span.code-key', { title: 'Malujesz w grze – spójrz na ścianę i wciśnij G' }, 'G')
+                    ? h('span.code-key', { title: 'Malujesz w grze – spójrz na ścianę i wciśnij V' }, 'V')
                   : item.type === 'sky'
                     ? h('span.code-key', { title: 'Wybierasz w grze: Hammer Client → Świat → Niebo' }, icon('cloud-sun'))
                   : on

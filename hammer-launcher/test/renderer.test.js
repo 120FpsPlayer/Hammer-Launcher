@@ -1060,7 +1060,7 @@ ui('Skórka → Styl: a title is bought and worn, an earned one is worn at once,
     await until(() => document.querySelectorAll('.styles-card .hcos.spr').length === 24);
     assert.equal(await page.locator('.styles-card .hcos.spr.locked').count(), 16);
     await page.locator('.hcos[data-cosmetic="spray_gg"]').click();
-    await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('wciśnij G')));
+    await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('wciśnij V')));
     // what was earned is not a thing „from a code”
     await page.locator('.wr-tab[data-tab="codes"]').click();
     assert.equal(await page.locator('.code-item').count(), 0);

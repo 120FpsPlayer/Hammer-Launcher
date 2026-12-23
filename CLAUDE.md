@@ -879,7 +879,7 @@ AI panel („Jarvis”) begins with nothing else.
     hours, 5 invited friends, 3 pictures in the gallery, a contest won, a creator code); worked out by the bot from what it
     already knows, sent as `titles` with `GET /api/launcher/items`, an earned one counts like an owned item. Titles never
     imitate a server's rank.
-  - **Graffiti** – 24 own designs, 4 free. The website learns only a hash of a 64×64 piece of the map, never the server or the
+  - **Graffiti** – 24 own designs, 4 free; key **V** (a tap sprays, holding opens the picker – G is Minecraft's own „quick actions” since 1.21.6). The website learns only a hash of a 64×64 piece of the map, never the server or the
     place; in memory only, gone after 10 minutes, 3 per account (`src/web/ingame.js`, also entrances and pet tricks).
   - **Launcher**: Skórka has a tab **„Styl”** (Tytuł, Wejście, Graffiti; „Do zdobycia” with progress; the title over the
     figure), Przedmioty has six places, the Sklep three more shelves. Quick pictures without the whole preview: a small
