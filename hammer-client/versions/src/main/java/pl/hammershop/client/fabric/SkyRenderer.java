@@ -347,7 +347,7 @@ public final class SkyRenderer {
     private static long shadersCheckedAt;
 
     /** An Iris shader pack is on (checked at most once a second). */
-    private static boolean shaderPack() {
+    static boolean shaderPack() {
         long now = System.nanoTime();
         if (irisChecked && now - shadersCheckedAt < 1_000_000_000L) return shaders;
         shadersCheckedAt = now;

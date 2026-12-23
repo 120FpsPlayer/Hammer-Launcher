@@ -651,11 +651,7 @@ public final class Sprays {
         String cell = cellAt(g, square(x), square(z));
         Mark m = new Mark(id, g.playerUuid(), true, face, turn, x, y, z, where, cell, null, now, now, true);
         // the oldest of one's own goes when there are too many
-        int mine = 0;
-        for (int i = MARKS.size() - 1; i >= 0; i--) {
-            Mark o = MARKS.get(i);
-            if (o.own && o.washedAt == 0 && ++mine >= MAX_OWN) o.washedAt = now;
-        }
+        for (Mark o : MARKS) if (o.own && o.washedAt == 0 && newer(o.at, now) >= MAX_OWN - 1) o.washedAt = now;
         MARKS.add(m);
         if (Modules.graffiti.sound()) w.hiss(x, y, z, 0.55f, 0.95f + (now % 11) / 100f);
         look(w, g, now);
@@ -828,6 +824,8 @@ public final class Sprays {
                 }
             }
             if (ago >= LIFE_MS || MARKS.size() >= MAX_KEPT) continue;
+            // the website may still hold an old one of one's own that already made room here (it refused or never got the newest)
+            if (own && newer(now - (long) ago, now) >= MAX_OWN) continue;
             // sprayed a moment ago: it sprays in before our eyes too
             MARKS.add(new Mark(spray, by, own, face, (int) turn, x, y, z, place, cells.get(at), id, now - (long) ago, now, ago < 12_000));
         }
@@ -835,6 +833,13 @@ public final class Sprays {
             // one's own just sprayed may not be there yet: it goes by its own clock
             if (m.washedAt == 0 && m.id != null && !(m.own && now - m.at < 5000) && m.where.equals(place) && cells.contains(m.cell) && !there.contains(m.id)) m.washedAt = now;
         }
+    }
+
+    /** How many of one's own on the walls were sprayed after that. */
+    private static int newer(long at, long now) {
+        int n = 0;
+        for (Mark m : MARKS) if (m.own && m.washedAt == 0 && !m.over(now) && m.at > at) n++;
+        return n;
     }
 
     private static boolean known(String id) {

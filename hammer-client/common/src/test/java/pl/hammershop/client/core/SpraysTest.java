@@ -326,6 +326,32 @@ class SpraysTest {
     }
 
     @Test
+    void anOldOneOfOnesOwnDoesNotPushOutANewerOne() {
+        blocks.fill(0, 64, 8, 40, 70, 8);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 4; i++) {
+            blocks.look = new double[] {4.4 + i * 3, 66.2, 8, Sprays.NORTH};
+            assertTrue(Sprays.spray(now + i * 3000L));
+        }
+        // the website never got the fourth, so it still tells of the first – which has already made room here
+        long later = now + 12_000;
+        Sprays.marks().removeIf(m -> m.washedAt != 0);
+        String place = Sprays.marks().get(0).where, cell = "a".repeat(32);
+        String first = "{\"id\":\"7\",\"by\":\"" + ME + "\",\"spray\":\"spray_gg\",\"cell\":\"" + cell + "\",\"x\":4.4,\"y\":66.2,\"z\":8,\"face\":\"north\",\"turn\":0,\"ago\":12000}";
+        Sprays.accept(List.of(cell), List.<int[]>of(new int[] {0, 0}), answer(first), place, ME, later);
+        assertEquals(3, Sprays.marks().size());
+        assertTrue(Sprays.marks().stream().allMatch(m -> m.at > now));
+        // with room for it (washed off, a new start of the game) it comes back
+        Sprays.marks().remove(0);
+        Sprays.accept(List.of(cell), List.<int[]>of(new int[] {0, 0}), answer(first), place, ME, later);
+        assertEquals(3, Sprays.marks().size());
+        // and it is the oldest: the next one sprayed takes its place, not a newer one's
+        blocks.look = new double[] {30, 66.2, 8, Sprays.NORTH};
+        assertTrue(Sprays.spray(later + 3000));
+        assertEquals(List.of("7"), Sprays.marks().stream().filter(m -> m.washedAt != 0).map(m -> m.id).toList());
+    }
+
+    @Test
     void onlyWhatMayBeUsedIsSprayed() {
         assertEquals("spray_hammer", Sprays.chosen());
         Modules.graffiti.pick("spray_smile");

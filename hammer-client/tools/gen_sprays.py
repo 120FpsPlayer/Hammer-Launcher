@@ -444,9 +444,6 @@ def letter(ch, x, y, w, h, fat, slant=0.0):
     """A bubble letter in the box (x, y, w, h): its skeleton as a fat line."""
     def p(*pts):
         return [(x + u * w + (0.5 - v) * slant * h, y + v * h) for u, v in pts]
-    if ch == 'G':
-        arc = [(0.94, 0.2), (0.7, 0.02), (0.36, 0.02), (0.06, 0.26), (0.02, 0.6), (0.22, 0.93), (0.58, 1.0), (0.92, 0.82), (0.95, 0.56)]
-        return union(stroke(p(*arc), fat), stroke(p((0.95, 0.56), (0.56, 0.56)), fat, smooth=False))
     if ch == 'L':
         return union(stroke(p((0.14, 0.0), (0.1, 0.96)), fat, smooth=False), stroke(p((0.1, 0.98), (0.92, 0.94)), fat, smooth=False))
     if ch == 'O':
@@ -464,6 +461,24 @@ def letter(ch, x, y, w, h, fat, slant=0.0):
     if ch == 'M':
         return stroke(p((0.02, 1.0), (0.1, 0.0), (0.5, 0.62), (0.9, 0.0), (0.98, 1.0)), fat, smooth=False)
     raise ValueError(ch)
+
+
+def big_g(cx, cy, rx, ry, fat, slant=0.1):
+    """A G nobody takes for a 6: a wide open gap on the upper right and a straight bar under it."""
+    def at(u, v):
+        return cx + u * rx - v * slant * ry, cy + v * ry
+
+    def egg(ax, ay, n=2.7):
+        pts = []
+        for i in range(120):
+            c, s = math.cos(i * math.tau / 120), math.sin(i * math.tau / 120)
+            pts.append((math.copysign(abs(c) ** (2 / n), c) * ax, math.copysign(abs(s) ** (2 / n), s) * ay))
+        return poly([(cx + x - y * slant, cy + y) for x, y in pts])
+
+    c = minus(egg(rx, ry), egg(rx - fat, ry - fat * 0.92), poly([at(0.02, -0.34), at(1.5, -0.62), at(1.5, 0.02), at(0.02, 0.02)]))
+    bar = poly([at(-0.1, 0.02), at(1.1, 0.02), at(1.1, 0.7), at(1 - fat / rx, 0.7), at(1 - fat / rx, 0.36), at(-0.1, 0.36)])
+    m = union(c, both(bar, egg(rx + 4, ry + 4)))
+    return (grown(shrunk(m, 7), 7) > 0.5).astype(np.float32)
 
 
 def block(front, m, colours, side, depth=(12, 15), w=9, **kw):
@@ -513,9 +528,9 @@ def spray_hammer():
 def spray_gg():
     f = Paint()
     top = ['#f4ff6a', '#6df03c', '#12b84a']
-    block(f, letter('G', 292, 170, 118, 170, 66, 0.1), top, '#5a1fb0', depth=(13, 17), shade='#0a5a3a', shine=0.8, rim=9)
-    block(f, letter('G', 108, 136, 128, 186, 70, 0.1), top, '#5a1fb0', depth=(13, 17), shade='#0a5a3a', shine=0.8, rim=9)
-    f.gloss(ell(112, 170, 9, 20, 28), ell(100, 208, 6, 9, 10), ell(300, 196, 8, 17, 28), ell(290, 230, 5, 8))
+    block(f, big_g(366, 272, 100, 126, 56), top, '#5a1fb0', depth=(13, 17), shade='#0a5a3a', shine=0.8, rim=9)
+    block(f, big_g(152, 224, 114, 144, 62), top, '#5a1fb0', depth=(13, 17), shade='#0a5a3a', shine=0.8, rim=9)
+    f.gloss(ell(82, 162, 9, 21, 20), ell(70, 204, 6, 9, 8), ell(304, 214, 8, 17, 20), ell(301, 248, 5, 8))
     f.shape(star(408, 116, 34, 11, 4), '#ffffff', w=7, amt=0, shine=0)
     f.shape(star(78, 398, 24, 8, 4), '#ffffff', w=6, amt=0, shine=0)
     b = back_shape(cloud([(120, 200, 92), (210, 120, 76), (320, 130, 82), (410, 210, 74), (400, 320, 76), (300, 370, 74), (190, 376, 82), (96, 310, 74), (256, 250, 130)]),
