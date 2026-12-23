@@ -74,14 +74,14 @@ test('LRC: stamps with tenths, hundredths and thousandths, several on a line, th
 
 test('the exact entry: asked with title, artist, album and length – and nothing about the player', async (t) => {
   const lib = await library(t, () => ({ body: entry() }));
-  const lyrics = createLyrics({ cacheDir: tmpDir(), host: lib.host, version: '2.0.7' });
+  const lyrics = createLyrics({ cacheDir: tmpDir(), host: lib.host, version: '2.0.6' });
   const found = await lyrics.find(SONG);
   assert.equal(found.state, 'synced');
   assert.deepEqual(found.lines.map((l) => l.t), [12_000, 16_500, 21_000, 30_250]);
   assert.equal(lib.asked.length, 1);
   assert.equal(lib.asked[0].route, '/api/get');
   assert.deepEqual(lib.asked[0].params, { artist_name: 'Hammer Beats', track_name: 'Neonowa noc', album_name: 'Kuźnia', duration: '204' });
-  assert.equal(lib.asked[0].headers['user-agent'], 'HammerLauncher/2.0.7');
+  assert.equal(lib.asked[0].headers['user-agent'], 'HammerLauncher/2.0.6');
   assert.equal(lib.asked[0].headers.cookie, undefined);
 });
 

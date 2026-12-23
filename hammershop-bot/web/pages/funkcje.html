@@ -203,6 +203,29 @@
     </div>
   </section>
 
+  <section class="section" id="muzyka" aria-labelledby="music-h">
+    <div class="wrap">
+      <div class="duo reveal">
+        <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/muzyka-karaoke.webp" width="1100" height="618" alt="Minecraft o zachodzie słońca: w rogu karta z okładką i tytułem piosenki, na dole tekst podświetlany słowo po słowie"></figure>
+        <div class="duo-copy">
+          <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>Co teraz gra</p>
+          <h2 id="music-h">Twoja muzyka i&nbsp;karaoke w&nbsp;Minecrafcie</h2>
+          <p>Puszczasz piosenkę na Spotify, YouTube albo Apple Music, a&nbsp;w&nbsp;grze widzisz okładkę, tytuł i&nbsp;czas. Pod spodem leci tekst – słowa świecą w&nbsp;rytmie, a&nbsp;kolory biorą się z&nbsp;okładki.</p>
+          <div class="song-looks" role="group" aria-label="Trzy wyglądy piosenki na ekranie">
+            <figure><img loading="lazy" src="/assets/launcher/gra/muzyka-karta.webp" width="540" height="194" alt=""><figcaption>Karta</figcaption></figure>
+            <figure><img loading="lazy" src="/assets/launcher/gra/muzyka-plyta.webp" width="540" height="198" alt=""><figcaption>Płyta</figcaption></figure>
+            <figure><img loading="lazy" src="/assets/launcher/gra/muzyka-pasek.webp" width="540" height="80" alt=""><figcaption>Pasek</figcaption></figure>
+          </div>
+          <ul class="checks">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span><b>Nic nie konfigurujesz</b> – launcher sam widzi, co gra na Windows. Bez logowania do Spotify</span></li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Tekst jako <b>karaoke</b>, jedna linia albo lista. Bierzemy go z&nbsp;otwartej biblioteki LRCLIB, więc nie każda piosenka go ma</span></li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Widzisz to tylko Ty – inni gracze i&nbsp;serwer nic o&nbsp;tym nie wiedzą</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="hud" aria-labelledby="hud-h">
     <div class="wrap duos">
       <div class="duo reveal">
@@ -427,8 +450,17 @@
       <header class="sec-head reveal">
         <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg>Styl</p>
         <h2 id="style-h">Wejdź tak, <span class="fire">żeby zapamiętali</span></h2>
-        <p class="sub">Tytuł nad nickiem, piorun na wejście i&nbsp;Twoje graffiti na ścianie. Widzą to gracze z&nbsp;Hammer Client – a&nbsp;przewagi w&nbsp;grze nie daje żadnej.</p>
+        <p class="sub">Piorun na wejście, tytuł nad nickiem i&nbsp;Twoje graffiti na ścianie. Widzą to gracze z&nbsp;Hammer Client – a&nbsp;przewagi w&nbsp;grze nie daje żadnej.</p>
       </header>
+      <div class="entry-wall" id="wejscia">
+        <figure class="fx-card reveal"><img loading="lazy" src="/assets/launcher/gra/wejscie-piorun.webp" width="640" height="480" alt="Piorun uderza w postać, na ziemi świecący krąg"><figcaption><b>Piorun</b></figcaption></figure>
+        <figure class="fx-card reveal" data-d="1"><img loading="lazy" src="/assets/launcher/gra/wejscie-portal.webp" width="640" height="480" alt="Fioletowy portal otwiera się za postacią, wokół lecą odłamki"><figcaption><b>Portal</b></figcaption></figure>
+        <figure class="fx-card reveal" data-d="2"><img loading="lazy" src="/assets/launcher/gra/wejscie-ogien.webp" width="640" height="480" alt="Postać stoi w wirującym słupie ognia"><figcaption><b>Słup ognia</b></figcaption></figure>
+        <figure class="fx-card reveal"><img loading="lazy" src="/assets/launcher/gra/wejscie-lod.webp" width="640" height="480" alt="Wokół postaci wyrastają wielkie kryształy lodu"><figcaption><b>Lodowy wybuch</b></figcaption></figure>
+        <figure class="fx-card reveal" data-d="1"><img loading="lazy" src="/assets/launcher/gra/wejscie-promien.webp" width="640" height="480" alt="Złoty promień z nieba i kręgi światła wokół postaci"><figcaption><b>Promień z&nbsp;nieba</b></figcaption></figure>
+        <figure class="fx-card reveal" data-d="2"><img loading="lazy" src="/assets/launcher/gra/wejscie-cyfrowe.webp" width="640" height="480" alt="Postać rozpada się na piksele i cyfry na neonowej siatce"><figcaption><b>Cyfrowy błąd</b></figcaption></figure>
+      </div>
+      <p class="looks-note">Wchodzisz na serwer i&nbsp;odpala się Twoje wejście. Jest ich 12 – to zdjęcia z&nbsp;gry, a&nbsp;w&nbsp;panelu Hammer Client każde obejrzysz przed założeniem.</p>
       <div class="style-duo">
         <div class="spray-show reveal" id="graffiti">
           <div class="style-head">
@@ -500,6 +532,29 @@
             <li><img loading="lazy" src="/assets/launcher/styl/title_champion.webp" width="240" height="32" alt="Mistrz konkursu"><span>wygraj konkurs na zrzut ekranu</span></li>
             <li><img loading="lazy" src="/assets/launcher/styl/title_creator.webp" width="136" height="32" alt="Twórca"><span>miej własny kod twórcy</span></li>
           </ul>
+        </div>
+      </div>
+      <div class="style-duo even">
+        <div class="title-show reveal" id="skorki-przedmiotow">
+          <div class="style-head">
+            <h3>Skórki tarczy, siekiery i&nbsp;trójzębu</h3>
+            <p>Obok miecza, kilofa i&nbsp;łuku. Każdy przedmiot ma sześć stylów, a&nbsp;tarcza i&nbsp;trójząb są w&nbsp;3D – także przy blokowaniu.</p>
+          </div>
+          <ul class="shield-wall" aria-label="Style tarczy">
+            <li><img loading="lazy" src="/assets/launcher/gra/tarcza-hammer.webp" width="288" height="360" alt=""><b>Hammer</b></li>
+            <li><img loading="lazy" src="/assets/launcher/gra/tarcza-fire.webp" width="288" height="360" alt=""><b>Ognista</b></li>
+            <li><img loading="lazy" src="/assets/launcher/gra/tarcza-ice.webp" width="288" height="360" alt=""><b>Lodowa</b></li>
+            <li><img loading="lazy" src="/assets/launcher/gra/tarcza-neon.webp" width="288" height="360" alt=""><b>Neonowa</b></li>
+            <li><img loading="lazy" src="/assets/launcher/gra/tarcza-emerald.webp" width="288" height="360" alt=""><b>Szmaragdowa</b></li>
+            <li><img loading="lazy" src="/assets/launcher/gra/tarcza-cosmic.webp" width="288" height="360" alt=""><b>Kosmiczna</b></li>
+          </ul>
+        </div>
+        <div class="title-show pet-show reveal" id="sztuczki" data-d="1">
+          <div class="style-head">
+            <h3>Zwierzak zna sztuczki</h3>
+            <p>Siad, obrót, salto, taniec i&nbsp;buziak – z&nbsp;koła emotek pod <kbd>H</kbd>. A&nbsp;gdy sam tańczysz, zwierzak tańczy razem z&nbsp;Tobą. Umie to każdy z&nbsp;25 zwierzaków.</p>
+          </div>
+          <figure class="shot pet-shot"><img loading="lazy" src="/assets/launcher/gra/zwierzak-taniec.webp" width="800" height="600" alt="Postać z tytułem Legenda nad głową tańczy, a obok tańczy jej lisek"></figure>
         </div>
       </div>
     </div>

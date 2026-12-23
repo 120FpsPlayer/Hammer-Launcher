@@ -7,10 +7,10 @@ on a player, the HUD editor, the „Wydajność” tab and Hammer's own screens 
 in: a picture is a crop of a capture. The one thing taken out are the version labels in the module panel's head and on
 the menu (they would be stale with the next version).
 
-    python3 site-pictures.py --shots <folder with the captures> [--only screens] [--out ../../hammershop-bot/web/public/assets/launcher/gra]
+    python3 site-pictures.py --shots <folder with the captures> [--only screens|style] [--out ../../hammershop-bot/web/public/assets/launcher/gra]
 
-The captures folder holds four sets (see SOURCES): effects and moods, the wardrobe (raw 1366×768 grabs), the HUD
-editor and the panel, the screens; `--only screens` makes just the last one. No FPS number of these captures may land in a picture – the machine that made them has no
+The captures folder holds five sets (see SOURCES): effects and moods, the wardrobe (raw 1366×768 grabs), the HUD
+editor and the panel, the screens, „Styl” with the music; `--only screens` / `--only style` make just one of them. No FPS number of these captures may land in a picture – the machine that made them has no
 graphics card (software rendering); the crops below keep them out.
 
 Needs Pillow (pip install Pillow).
@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'hammershop-bot', 'web', 'public', 'assets', 'launcher', 'gra')
 
 # name of the set → folder under --shots
-SOURCES = {'fx': 'A1/shots', 'wardrobe': 'B/live/raw', 'hud': 'A2/shots/after', 'screens': 'S/shots'}
+SOURCES = {'fx': 'A1/shots', 'wardrobe': 'B/live/raw', 'hud': 'A2/shots/after', 'screens': 'S/shots', 'style': 'styl'}
 
 # Klimaty: (file on the site, capture) – every mood from the same spot, the hotbar cut off (the top 691 rows, 16:9)
 MOODS = [
@@ -55,6 +55,18 @@ LOOKS = [
     ('szafa-galaktyczne', '26.4.1-wide-33-galaxy-back', None), ('szafa-mechaniczne', '26.4.1-wide-32-mech-back', None),
 ]
 LOOK_BOX = (483, 196, 883, 620)
+
+# „Styl” and the music: (file, capture, box, size). Entrances at dusk, shields held up, a pet dancing along, the song.
+STYLE = [
+    *((f'wejscie-{n}', f'wejscie-{n}', (183, 8, 1183, 758), (640, 480)) for n in ('piorun', 'portal', 'ogien', 'lod', 'promien', 'cyfrowe')),
+    *((f'tarcza-{s}', f'26.4.1-items-{s}-3-block-front', (563, 326, 803, 626), (288, 360))
+      for s in ('hammer', 'fire', 'ice', 'neon', 'emerald', 'cosmic')),
+    ('zwierzak-taniec', '26.4.1-p-09-along-4', (392, 250, 892, 625), (800, 600)),
+    ('muzyka-karaoke', 'muzyka-karaoke', None, (1100, 618)),
+    ('muzyka-karta', 'muzyka-uklady', (0, 8, 540, 202), (540, 194)),  # the three looks, drawn by the mod's own preview
+    ('muzyka-pasek', 'muzyka-uklady', (0, 250, 540, 330), (540, 80)),
+    ('muzyka-plyta', 'muzyka-uklady', (0, 494, 540, 692), (540, 198)),
+]
 
 
 def webp(image, path, quality=80):
@@ -88,16 +100,25 @@ def screens(src, out):
     return done
 
 
+def style(src, out):
+    """Entrances, shields, the dancing pet, the song on the screen (Funkcje → „Styl” and „Muzyka”)."""
+    return [webp(cut(os.path.join(src, f'{capture}.png'), box, size), out(name), 80) for name, capture, box, size in STYLE]
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--shots', required=True, help='the folder with the capture sets (A1/, A2/, B/, S/)')
-    ap.add_argument('--only', choices=['screens'], help='make only this set')
+    ap.add_argument('--shots', required=True, help='the folder with the capture sets (A1/, A2/, B/, S/, styl/)')
+    ap.add_argument('--only', choices=['screens', 'style'], help='make only this set')
     ap.add_argument('--out', default=OUT)
     args = ap.parse_args()
     src = {k: os.path.join(args.shots, v) for k, v in SOURCES.items()}
     os.makedirs(args.out, exist_ok=True)
     out = lambda name: os.path.join(args.out, f'{name}.webp')
-    done = screens(src['screens'], out)
+    done = []
+    if args.only != 'style':
+        done += screens(src['screens'], out)
+    if args.only != 'screens':
+        done += style(src['style'], out)
     if args.only:
         print('\n'.join(done))
         return 0

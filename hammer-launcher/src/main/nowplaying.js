@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * „Co teraz gra” (Hammer Client 3.0.4): the song playing on this computer, for the game's HUD.
+ * „Co teraz gra” (Hammer Client 3.0.3): the song playing on this computer, for the game's HUD.
  *
  * The game asks, the launcher answers – with two small files in the instance's config folder:
  *

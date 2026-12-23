@@ -879,13 +879,41 @@ AI panel („Jarvis”) begins with nothing else.
     hours, 5 invited friends, 3 pictures in the gallery, a contest won, a creator code); worked out by the bot from what it
     already knows, sent as `titles` with `GET /api/launcher/items`, an earned one counts like an owned item. Titles never
     imitate a server's rank.
-  - **Graffiti** – 24 own designs, 4 free; key **V** (a tap sprays, holding opens the picker – G is Minecraft's own „quick actions” since 1.21.6). The website learns only a hash of a 64×64 piece of the map, never the server or the
+  - **Titles in the game** (`core/Titles`, `fabric/TitleRenderer`, module `titles`: others', one's own, animation;
+    pictures by `tools/gen_titles.py`, `titlefont.py`, `titleicons.py`): drawn over the name only where the game itself
+    shows that name (`NameShownAccessor`), so nothing through walls. Off on 1.8.9 (`Platform.Feature.TITLES`) and not
+    drawn on 1.21.9 (no Fabric world event there).
+  - **Graffiti** – 24 own designs, 4 free; key **V** (a tap sprays, holding opens the picker – G is Minecraft's own
+    „quick actions” since 1.21.6). The website learns only a hash of a 64×64 piece of the map, never the server or the
     place; in memory only, gone after 10 minutes, 3 per account (`src/web/ingame.js`, also entrances and pet tricks).
+    Nothing is placed in the world – only Hammer Client players see it.
+  - **Entrances** – 12, the first four (Piorun, Portal, Fajerwerki, Konfetti) in the Hammer+ set; played on joining a
+    server, for one's own eyes too, with „Zobacz” in the panel; drawn after the clouds, or the clouds paint over them.
+  - **Item skins for shield, axe, trident**: shield and trident are real 3D models (`tools/gen_itemskins3d.py`), the axe a
+    picture. A shield with a banner and a thrown trident stay plain; the shield sits differently in the hand before
+    1.20.3 and from 26.1 (`build.gradle`).
+  - **Pet tricks** (`core/PetTricks`, `PetMoves`, `PetEffects`): Siad, Obrót, Salto, Taniec, Buziak on the last page
+    „Zwierzak” of the wheel under H; a pet dances along with a dance emote. After a change to a trick or a pet run
+    `HAMMER_BAKE_PETS=1 HAMMER_TARGETS=26.4 ./gradlew :common:cleanTest :common:test --tests '*PetWheelBakeTest*'` and
+    commit `pet_tricks.png`. Trap: a local variable named `pl` hides the package `pl.…` on the old targets.
+  - **Co teraz gra** (modules `nowplaying` – Karta / Pasek / Płyta – and `lyrics` – Karaoke / Jedna linia / Lista, „Przyspiesz
+    tekst” −3…+3 s; both on from the start; launcher switch `musicInGame`, Ustawienia → Gra → „Muzyka w grze”). Windows only:
+    the launcher reads Windows' own media session in a separate process (`src/main/mediasession.js`, `mediasource.js`,
+    two optional npm packages) – any player, no Spotify sign-in; Spotify gives no lyrics to outsiders, so the words come
+    from **lrclib.net** (`lyrics.js`: title, artist, album, length are sent; not every song is there). `nowplaying.js` writes
+    `config/hammerclient-nowplaying.json` + the cover into the running game, the game asks through
+    `hammerclient-music.json`, all deleted when the game closes. Mod: `core/Music`, `core/CoverArt`,
+    `module/hud/MusicHuds`, `MusicStage`, `LyricsPainter`. CI proves it on Windows with `scripts/check-music.js` and
+    `prove-music.js`. The sample song is our own („Neonowa noc”, „Hammer Beats”) – **never real lyrics, titles or artists**
+    in the repository, tests or pictures. **Never tried with real Spotify or the real lrclib.net** – the owner has to.
   - **Launcher**: Skórka has a tab **„Styl”** (Tytuł, Wejście, Graffiti; „Do zdobycia” with progress; the title over the
     figure), Przedmioty has six places, the Sklep three more shelves. Quick pictures without the whole preview: a small
     script over `test/renderer.test.js`'s way of loading the page.
   - **Website**: Funkcje → „Styl” (`#styl`, tied to `styles.json` and `titles.js` by `launcher-contracts.test.js`; pictures by
-    `tools/render-styles.py`), the privacy page §7 (graffiti, entrances, music, LRCLIB), regulamin §7.
+    `tools/render-styles.py`, the game's own pictures by `tools/film/site-pictures.py --only style`), „Co teraz gra”
+    (`#muzyka`), the privacy page §7 (graffiti, entrances, music, LRCLIB), regulamin §7.
+  - 128 modules now. Seen live by the helpers on 26.4.1 and 1.21.1 with stand-in players and a fake media player;
+    the other targets only compile. **Not run on Windows by hand.**
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's
