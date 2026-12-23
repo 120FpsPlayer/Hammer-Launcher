@@ -149,6 +149,16 @@ public final class FakePlatform implements Platform, Game {
         loaded.add(name);
         return imageSize;
     }
+
+    /** The pictures the client paints itself („Co teraz gra”) reach the preview's painter. */
+    @Override
+    public boolean setImage(String name, int[] argb, int w, int h) {
+        if (!name.startsWith("baked/")) return false;
+        java.awt.image.BufferedImage b = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        b.setRGB(0, 0, w, h, argb, 0, w);
+        Java2DGfx.put(name, b);
+        return true;
+    }
     public final java.util.Set<Integer> dead = new java.util.HashSet<>();
     public float turned;
     public float health = 18;

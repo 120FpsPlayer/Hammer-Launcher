@@ -24,6 +24,7 @@ import pl.hammershop.client.module.hud.ItemCounter;
 import pl.hammershop.client.module.hud.Keystrokes;
 import pl.hammershop.client.module.hud.Minimap;
 import pl.hammershop.client.module.hud.MoreHuds;
+import pl.hammershop.client.module.hud.MusicHuds;
 import pl.hammershop.client.module.hud.Potions;
 import pl.hammershop.client.module.hud.TargetHud;
 import pl.hammershop.client.module.hud.VanillaHud;
@@ -94,6 +95,8 @@ public final class Modules {
     public static pl.hammershop.client.module.feature.Extras.Calculator calculator;
     public static pl.hammershop.client.module.feature.Extras.PauseMenu pauseMenu;
     public static pl.hammershop.client.module.hud.ExtraHuds.TodoHud todo;
+    public static MusicHuds.NowPlaying nowPlaying;
+    public static MusicHuds.Lyrics lyrics;
     public static pl.hammershop.client.module.hud.ExtraHuds.TimerHud timer;
     public static pl.hammershop.client.module.hud.ExtraHuds.HungerWarning lowFood;
     public static HealthWarning lowHealth;
@@ -248,6 +251,9 @@ public final class Modules {
         add(new InfoHuds.Session());
         add(new InfoHuds.Stopwatch());
         if (p.supports(Feature.COMBO)) add(new InfoHuds.Kills());
+        // the song that plays on this computer (the launcher says which), and its words
+        add(nowPlaying = new MusicHuds.NowPlaying());
+        add(lyrics = new MusicHuds.Lyrics());
         add(new FpsGraph());
         add(new MoreHuds.HeldItem());
         add(new MoreHuds.Xp());

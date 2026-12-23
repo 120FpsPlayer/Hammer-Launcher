@@ -214,6 +214,12 @@ final class LegacyGfx implements Gfx {
     }
 
     @Override
+    public void rotate(float radians) {
+        flush();
+        GlStateManager.rotate((float) Math.toDegrees(radians), 0f, 0f, 1f);
+    }
+
+    @Override
     public void clip(int x1, int y1, int x2, int y2) {
         flush();
         int[] r = {x1, y1, x2, y2};

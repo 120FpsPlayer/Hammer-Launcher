@@ -56,6 +56,7 @@ class SceneTest {
         public void pop() { }
         public void translate(float x, float y) { }
         public void scale(float sx, float sy) { }
+        public void rotate(float radians) { }
         public void clip(int x1, int y1, int x2, int y2) { }
         public void unclip() { }
     }

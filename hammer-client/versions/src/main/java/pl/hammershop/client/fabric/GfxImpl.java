@@ -251,6 +251,15 @@ final class GfxImpl implements Gfx {
     }
 
     @Override
+    public void rotate(float radians) {
+        //#if MC >= 1.21.6
+        g.pose().rotate(radians);
+        //#else
+        Poses.rotateZ(g.pose(), radians);
+        //#endif
+    }
+
+    @Override
     public void clip(int x1, int y1, int x2, int y2) {
         flush();
         // Our rectangle is already in screen space; newer versions would transform it once more.

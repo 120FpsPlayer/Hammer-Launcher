@@ -175,6 +175,7 @@ public final class Hammer {
         pl.hammershop.client.core.Duo.tick();
         pl.hammershop.client.core.UpdateNotice.tick(platform);
         pl.hammershop.client.core.ScreenshotShare.tick(platform);
+        pl.hammershop.client.core.Music.tick(platform, Modules.nowPlaying != null && Modules.nowPlaying.enabled(), Modules.lyrics != null && Modules.lyrics.enabled());
         if (platform.keyPressed(Keys.EMOTES.id) && inWorld && platform.inGameFocus() && Modules.emotes != null && Modules.emotes.enabled()) open(new pl.hammershop.client.screens.EmotesScreen());
         if (platform.keyPressed(Keys.REACTIONS.id) && inWorld && platform.inGameFocus() && pl.hammershop.client.core.Reactions.on()) open(new pl.hammershop.client.screens.ReactionsScreen());
         if (platform.keyPressed(Keys.FRIENDS.id) && platform.inGameFocus()) open(new pl.hammershop.client.screens.FriendsScreen());

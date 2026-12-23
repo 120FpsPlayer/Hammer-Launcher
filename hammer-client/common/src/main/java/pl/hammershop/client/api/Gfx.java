@@ -38,6 +38,9 @@ public interface Gfx {
 
     void scale(float sx, float sy);
 
+    /** Turns what follows round the origin, clockwise (radians). Inside a push / pop, and only for pictures and fills. */
+    void rotate(float radians);
+
     /** Clips to a rectangle given in untransformed GUI-scaled pixels (the matrix stack does not apply). */
     void clip(int x1, int y1, int x2, int y2);
 
