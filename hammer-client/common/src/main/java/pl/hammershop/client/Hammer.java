@@ -459,6 +459,11 @@ public final class Hammer {
     }
 
     /** „Ustawienia gry” is our own screen: the player has not switched it off and this game version can do it. */
+    /** „Realms” on one of our screens: the game's own Realms screen; Back there comes back to `from`. */
+    public static void openRealms(UiScreen from) {
+        platform.showVanilla(pl.hammershop.client.api.Platform.Vanilla.REALMS, from);
+    }
+
     public static boolean optionsScreen() {
         return config != null && config.settingsScreen && !optionsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.OPTIONS_SCREEN) && platform.options() != null;
     }

@@ -35,7 +35,8 @@ public class MainMenuScreen extends UiScreen {
         float menuW = 232;
         float itemH = 36;
         float gap = 8;
-        float blockH = 78 + greeting + 4 * (itemH + gap) + 30;
+        boolean realms = p.supports(Platform.Feature.REALMS);
+        float blockH = 78 + greeting + (realms ? 5 : 4) * (itemH + gap) + 30;
         float top = Math.max(18, (ui.h - blockH) / 2f - 6);
         int fade = Math.round(in * 255);
 
@@ -58,6 +59,14 @@ public class MainMenuScreen extends UiScreen {
             else p.showVanilla(Platform.Vanilla.MULTIPLAYER, this);
         }
         y += itemH + gap;
+        if (realms) {
+            // Realms: the game's own Realms screen, under the same condition as the game's title screen
+            String blocked = p.realmsBlocked();
+            if (item(ui, "realms", "portal", Hammer.t("title.realms"), Hammer.t("title.realms.sub"), left, y, menuW, itemH, false, 0.125f)) {
+                if (blocked == null) Hammer.openRealms(this);
+            } else if (blocked != null && ui.hover(left, y, menuW, itemH)) ui.tooltip(blocked);
+            y += itemH + gap;
+        }
         if (item(ui, "mods", "puzzle", Hammer.t("title.mods"), Hammer.t("title.mods.sub", p.keyName(Keys.MENU.id)), left, y, menuW, itemH, false, 0.15f)) {
             ModMenuScreen s = new ModMenuScreen();
             s.parent = this;

@@ -247,8 +247,21 @@ public class ServersScreen extends UiScreen {
             p.showVanilla(Platform.Vanilla.MULTIPLAYER, parent); // the game's own screen – always one click away
             return;
         }
-        float hintW = right - cw - (m + 370) - 12;
-        if (hintW > 120) d.textIn(d.ellipsis(Hammer.t("servers.hint"), hintW, 7.5f, Font.MEDIUM), m + 370, fy, 30, 7.5f, Theme.DIM, Font.MEDIUM);
+        float used = m + 366;
+        if (p.supports(Platform.Feature.REALMS)) {
+            // Realms live on another screen of the game – one click from the server list, as on the game's title screen
+            String realms = Hammer.t("servers.realms");
+            float rw = d.textWidth(realms, 9.5f, Font.BOLD) + 44;
+            String blocked = p.realmsBlocked();
+            if (ui.button("servers.realms", realms, "portal", used, fy, rw, 30, Ui.Style.SECONDARY, blocked == null)) {
+                Hammer.openRealms(this);
+                return;
+            }
+            if (ui.hover(used, fy, rw, 30)) ui.tooltip(blocked != null ? blocked : Hammer.t("servers.realms.tip"));
+            used += rw + 8;
+        }
+        float hintW = right - cw - used - 16;
+        if (hintW > 120) d.textIn(d.ellipsis(Hammer.t("servers.hint"), hintW, 7.5f, Font.MEDIUM), used + 4, fy, 30, 7.5f, Theme.DIM, Font.MEDIUM);
 
         if (modal) {
             ui.pressed = pressed;

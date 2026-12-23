@@ -324,6 +324,14 @@ public interface Platform {
         void direct(String address);
     }
 
+    /**
+     * Why the game would not let the player into Realms right now – the game's own words (the title screen greys its
+     * Realms button out with them when online play is switched off for the account) – or null when it would.
+     */
+    default String realmsBlocked() {
+        return null;
+    }
+
     /** The game's server list for {@link pl.hammershop.client.screens.ServersScreen}; null where {@link Feature#SERVERS_SCREEN} is missing. */
     default Servers servers() {
         return null;
@@ -410,11 +418,15 @@ public interface Platform {
         /** „Wiele graczy”: the game's server list can be read, asked and joined for our own screen ({@link #servers}). */
         SERVERS_SCREEN,
         /** „Ustawienia gry”: the game's options can be listed and set for our own screen ({@link #options}). */
-        OPTIONS_SCREEN
+        OPTIONS_SCREEN,
+        /** The game's own Realms screen can be opened from our menus ({@link Vanilla#REALMS}). */
+        REALMS
     }
 
     enum Vanilla {
-        SINGLEPLAYER, MULTIPLAYER, OPTIONS, CONTROLS
+        SINGLEPLAYER, MULTIPLAYER, OPTIONS, CONTROLS,
+        /** The game's Realms screen, opened the way the game's title screen opens it. */
+        REALMS
     }
 
     enum Move {

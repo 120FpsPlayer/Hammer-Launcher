@@ -43,6 +43,9 @@ public final class FakePlatform implements Platform, Game {
     public void softSound(int kind) { softSounds.add(kind); }
     public void actionBar(String text) { actionBars.add(text); }
     public void showVanilla(Vanilla which, UiScreen back) { opened.add("vanilla:" + which); }
+    /** Why the game would keep the player out of Realms (null = it would not). */
+    public String realmsBlocked;
+    public String realmsBlocked() { return realmsBlocked; }
     /** The game's server list as the Hammer server screen sees it (null = a game version without it). */
     public FakeServers servers = new FakeServers();
     public Servers servers() { return servers; }

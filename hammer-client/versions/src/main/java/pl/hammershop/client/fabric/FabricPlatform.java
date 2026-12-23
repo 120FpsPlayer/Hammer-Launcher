@@ -1963,12 +1963,29 @@ public final class FabricPlatform implements Platform, Game {
             // the game's own lists, asked for on purpose: these two are never swapped for ours
             case MULTIPLAYER -> setScreen(OwnScreens.classic(new JoinMultiplayerScreen(parent)));
             case CONTROLS -> setScreen(new KeyBindsScreen(parent, mc.options));
+            case REALMS -> openRealms(parent);
             //#if MC >= 26.1 && MC < 26.3
             default -> setScreen(OwnScreens.classic(new OptionsScreen(parent, mc.options, mc.level != null)));
             //#else
             default -> setScreen(OwnScreens.classic(new OptionsScreen(parent, mc.options)));
             //#endif
         }
+    }
+
+    /** The game's own Realms screen, opened as the game's title screen opens it; „back” there leads to `parent`. */
+    private static void openRealms(Screen parent) {
+        if (!mc().allowsMultiplayer()) return; // the title screen's Realms button is greyed out then
+        //#if MC < 1.17
+        new net.minecraft.realms.RealmsBridge().switchToRealms(parent);
+        //#else
+        setScreen(new com.mojang.realmsclient.RealmsMainScreen(parent));
+        //#endif
+    }
+
+    @Override
+    public String realmsBlocked() {
+        // the same check as the title screen's; its short reason in the game's own words
+        return mc().allowsMultiplayer() ? null : net.minecraft.client.resources.language.I18n.get("title.multiplayer.disabled");
     }
 
     @Override

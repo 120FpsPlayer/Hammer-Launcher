@@ -401,6 +401,28 @@ class ServersScreenTest {
     }
 
     @Test
+    void realmsIsOneClickAwayFromTheListAndTheMainMenu() {
+        ServersScreen screen = open();
+        assertNotNull(at(screen, "servers.realms"), "a Realms button on the bottom bar");
+        click(screen, "servers.realms");
+        assertEquals("vanilla:REALMS", platform.opened.get(platform.opened.size() - 1), "the game's own Realms screen");
+
+        // the game would not let this account play online: the button is there, greyed out, and opens nothing
+        platform.opened.clear();
+        platform.realmsBlocked = "Tryb wieloosobowy jest wyłączony.";
+        screen = open();
+        click(screen, "servers.realms");
+        assertTrue(platform.opened.isEmpty(), platform.opened.toString());
+        platform.realmsBlocked = null;
+
+        // a game version without Realms from our menus has no button
+        platform.missing.add(Platform.Feature.REALMS);
+        screen = open();
+        assertNull(screen.state.probe.get("servers.realms"));
+        platform.missing.clear();
+    }
+
+    @Test
     void theMainMenuOpensOursOnlyWhenSwitchedOnAndSupported() {
         assertTrue(Hammer.serversScreen());
         Hammer.config().serversScreen = false;
