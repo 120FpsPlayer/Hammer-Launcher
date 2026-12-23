@@ -23,6 +23,8 @@ import java.util.Map;
 public final class Java2DGfx implements Gfx {
     private static final Map<String, BufferedImage> TEXTURES = new HashMap<>();
     private static final Map<String, BufferedImage> TINTED = new HashMap<>();
+    /** Words in running colours need a lot of coloured copies: thrown away together when they fill about 130 MB. */
+    private static long tintedPixels;
     private static final Map<String, Boolean> BLUR = new HashMap<>();
 
     public final BufferedImage image;
@@ -45,6 +47,11 @@ public final class Java2DGfx implements Gfx {
         scale = guiScale;
         g.scale(guiScale, guiScale);
         base = g.getTransform();
+    }
+
+    /** Something to look at behind the HUD (a picture stretched over the whole window). */
+    public void behind(BufferedImage picture) {
+        g.drawImage(picture, 0, 0, width(), height(), null);
     }
 
     public void save(File file) throws java.io.IOException {
@@ -100,6 +107,7 @@ public final class Java2DGfx implements Gfx {
         out.getGraphics().drawImage(picture, 0, 0, null);
         TEXTURES.put(name, out);
         BLUR.put(name, false);
+        TINTED.keySet().removeIf(k -> k.startsWith(name + "#")); // the same name with another picture
     }
 
     private static boolean blur(String name) {
@@ -114,10 +122,14 @@ public final class Java2DGfx implements Gfx {
 
     private static BufferedImage tinted(String name, int rgb) {
         if ((rgb & 0xFFFFFF) == 0xFFFFFF) return texture(name);
-        if (TINTED.size() > 400) TINTED.clear();
+        if (TINTED.size() > 400 || tintedPixels > 32_000_000) {
+            TINTED.clear();
+            tintedPixels = 0;
+        }
         return TINTED.computeIfAbsent(name + "#" + (rgb & 0xFFFFFF), k -> {
             BufferedImage src = texture(name);
             BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            tintedPixels += (long) src.getWidth() * src.getHeight();
             int r = (rgb >> 16) & 0xFF;
             int gg = (rgb >> 8) & 0xFF;
             int b = rgb & 0xFF;
@@ -218,6 +230,11 @@ public final class Java2DGfx implements Gfx {
     @Override
     public void scale(float sx, float sy) {
         g.scale(sx, sy);
+    }
+
+    @Override
+    public void rotate(float radians) {
+        g.rotate(radians);
     }
 
     private void applyClip() {

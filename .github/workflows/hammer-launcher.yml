@@ -243,6 +243,9 @@ jobs:
       - name: Wspólne pliki Hammer Client raz, a nie 22 razy (tak jak w instalatorze)
         run: node scripts/pack-client.js
       - run: npm test
+      # „Co teraz gra”: the two native modules that ask Windows about the song – nothing plays here, and they have to say so.
+      - name: Muzyka w grze – moduły Windows odpowiadają
+        run: node scripts/check-music.js
       - run: node scripts/live-check.js --no-game
         env:
           HAMMER_CLIENT_DIR: resources/hammer-client
@@ -272,6 +275,13 @@ jobs:
       - name: Wspólne pliki Hammer Client raz, a nie 22 razy (tak jak w instalatorze)
         run: node scripts/pack-client.js
       - run: npm run dist:win
+      - name: Muzyka w grze – moduły są w spakowanej aplikacji i odpowiadają
+        run: node scripts/check-music.js dist/win-unpacked/resources/app.asar.unpacked
+      # The whole way with a real player (a made-up tone „Neonowa noc”). For information: a server may have no media session.
+      - name: Muzyka w grze – próba z odtwarzaczem (tylko do wglądu)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: npx --no-install electron scripts/prove-music.js
       # The packaged app is hardened (Electron fuses, asar integrity) – it must still start after that.
       - name: Zabezpieczenia pliku exe i start spakowanej aplikacji
         shell: bash

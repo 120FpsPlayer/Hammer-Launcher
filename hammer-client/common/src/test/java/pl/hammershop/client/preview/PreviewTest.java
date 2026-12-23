@@ -247,7 +247,8 @@ class PreviewTest {
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
         // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs + Graffiti and „Wejście z efektem” + „Tytuły nad nickiem”
-        assertEquals(123 + 2 + 1, Modules.ALL.size());
+        // + „Co teraz gra” and „Tekst piosenki”
+        assertEquals(123 + 2 + 1 + 2, Modules.ALL.size());
     }
 
     @Test
@@ -1839,6 +1840,7 @@ class PreviewTest {
         var fps = (pl.hammershop.client.module.HudModule) Modules.byId("fps");
         fps.setEnabled(true);
         fps.scale.reset();
+        Modules.lyrics.setEnabled(false); // the words of a song stand right there and are drawn over it
         HudEditorScreen.resetPanel();
         Hammer.input().reset();
         try {
@@ -1902,6 +1904,7 @@ class PreviewTest {
             fps.resetPosition();
             fps.scale.reset();
             fps.data().enabled = null;
+            Modules.lyrics.data().enabled = null;
             Hammer.input().reset();
         }
     }

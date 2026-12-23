@@ -92,6 +92,15 @@ public final class Poses {
         //#endif
     }
 
+    /** Turns around the axis that looks out of the screen. */
+    public static void rotateZ(PoseStack pose, float radians) {
+        //#if MC >= 1.19.3
+        mul(pose, M.identity().rotationZ(radians));
+        //#else
+        pose.mulPose(Vector3f.ZP.rotation(radians));
+        //#endif
+    }
+
     //#if MC >= 1.19.3
     public static void mul(PoseStack pose, Matrix4f m) {
         PoseStack.Pose last = pose.last();

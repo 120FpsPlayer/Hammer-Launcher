@@ -34,6 +34,8 @@ const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveE
 const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage, javaNeed } = require('./hammerclient');
 const { updateNotice, writeGameNotice } = require('./updatenotice');
 const gameShare = require('./gameshare');
+const { createNowPlaying } = require('./nowplaying');
+const { createLyrics } = require('./lyrics');
 const serverList = require('./servers');
 const worldSaves = require('./worlds');
 const diskCleanup = require('./cleanup');
@@ -94,8 +96,10 @@ const preflight = require('./preflight');
  * tells that a newer version exists. `onBattery()` says whether the computer runs on battery now (Electron's
  * powerMonitor – „Tryb laptopa”); `importDirs` replaces the usual folders of the other launchers (importer.js) in tests.
  * `openUrl(url)` opens an https address in the system browser (main.js) – the payment page of a pack of młotki.
+ * `mediaSource` reads the song that plays on the computer (mediasource.js) and `squarePicture(bytes)` makes its cover a
+ * square PNG – „Co teraz gra” in the game; without them the game hears nothing about music.
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -282,6 +286,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     }
     return null;
   }
+  let music = null; // „Co teraz gra” (nowplaying.js) – made below
   /** The settings with the Hammer+ gate in front: a change that switches a paid feature on needs Hammer+ (or a code). */
   const settings = {
     get: store.get,
@@ -315,6 +320,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       else if (saved.laptopMode !== false && saved.laptopLevel !== before.laptopLevel) laptopLevelChanged();
       // „Plan zasilania na czas gry” switched: off → the player's plan back now; on → a game that runs gets it now.
       if (Boolean(saved.powerPlan) !== Boolean(before.powerPlan)) (saved.powerPlan ? powerUp() : powerDown());
+      // „Muzyka w grze” switched: a running game shows or drops the song at once.
+      if (saved.musicInGame !== before.musicInGame) music?.changed();
       return saved;
     },
   };
@@ -500,6 +507,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (e.state === 'exited' || e.state === 'crashed') {
       gameServers.delete(e.instanceId);
       stopShare(e.instanceId);
+      music?.stopped(e.instanceId);
     }
     if (e.state === 'running' || e.state === 'exited' || e.state === 'crashed') social.friends.beat();
   });
@@ -1010,6 +1018,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       }
       if (benchmark) return { ok: true, memoryMb: options.maxMemory, versionId: prepared.versionId, worldOpened: true, benchmark: true };
       if (clientActive) startShare(instance);
+      if (clientActive) music?.started(instance.id, instance.dir);
       if (joinAddress) {
         gameServers.set(instance.id, joinAddress);
         // The Jump List's „Dołącz” (shortcuts.js): the servers joined last.
@@ -2389,6 +2398,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function stopShare(instanceId) {
     shareWatchers.get(instanceId)?.();
     shareWatchers.delete(instanceId);
+  }
+
+  /*
+   * „Co teraz gra” (nowplaying.js): the song playing on this computer for the game's HUD – read only while a game with
+   * Hammer Client asks for it and „Muzyka w grze” is on. main.js gives the source (Windows only) and the picture tool.
+   */
+  if (mediaSource && squarePicture) {
+    music = createNowPlaying({ source: mediaSource, square: squarePicture, enabled: () => settings.get().musicInGame !== false, now, lyrics: createLyrics({ cacheDir: path.join(paths.cache, 'lyrics'), fetchFn, version: appVersion ?? undefined }) });
   }
 
   /** A screenshot for Galeria graczy: made a JPEG of at most 2560×1440 (a PNG from a 4K screen is too big) and sent. */

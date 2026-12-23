@@ -49,6 +49,7 @@ const ICONS = {
   // the Hammer server list and the Hammer game options
   up: 'chevron-up', link: 'link', wifi: 'wifi', display: 'display', access: 'universal-access', language: 'language', shirt: 'shirt',
   mouse: 'computer-mouse', mic: 'microphone-lines',
+  music: 'music', disc: 'compact-disc',
 };
 
 (async () => {
