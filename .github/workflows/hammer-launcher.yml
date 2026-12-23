@@ -41,10 +41,15 @@ jobs:
       - run: npm test
       - name: Składnia interfejsu
         run: for f in src/renderer/js/*.js src/renderer/views/*.js src/preload.js; do node --check "$f"; done
-      - name: Podgląd interfejsu (Chromium, bez błędów w konsoli)
-        run: node scripts/preview.js preview 1
-      - name: Podgląd interfejsu po angielsku (bez polskich tekstów na ekranie)
-        run: node scripts/preview.js preview-en 1 --lang=en
+      # Po polsku i po angielsku naraz – po kolei trwało to ponad 20 minut i ledwo mieściło się w limicie zadania.
+      - name: Podgląd interfejsu po polsku i po angielsku (Chromium, bez błędów w konsoli, bez polskich tekstów po angielsku)
+        run: |
+          node scripts/preview.js preview-en 1 --lang=en > preview-en.log 2>&1 & en=$!
+          pl_ok=0; node scripts/preview.js preview 1 || pl_ok=$?
+          en_ok=0; wait $en || en_ok=$?
+          echo '── po angielsku ──'; cat preview-en.log
+          echo "po polsku: $pl_ok, po angielsku: $en_ok"
+          [ "$pl_ok" = 0 ] && [ "$en_ok" = 0 ]
       # Zrzuty są tylko do obejrzenia – awaria magazynu plików GitHuba nie może zatrzymać budowania instalatora.
       - uses: actions/upload-artifact@v4
         continue-on-error: true
