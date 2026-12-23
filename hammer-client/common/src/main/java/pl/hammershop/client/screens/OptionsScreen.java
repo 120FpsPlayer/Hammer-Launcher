@@ -212,6 +212,7 @@ public class OptionsScreen extends UiScreen {
             rows.add(flag("custom_menu", () -> cfg.customMenu, v -> cfg.customMenu = v));
             rows.add(flag("pause_buttons", () -> cfg.pauseButtons, v -> cfg.pauseButtons = v));
             if (p.supports(Platform.Feature.WORLDS_SCREEN)) rows.add(flag("worlds_screen", () -> cfg.worldsScreen, v -> cfg.worldsScreen = v));
+            if (p.supports(Platform.Feature.REALMS_SCREEN)) rows.add(flag("realms_screen", () -> cfg.realmsScreen, v -> cfg.realmsScreen = v));
             if (p.supports(Platform.Feature.SERVERS_SCREEN)) rows.add(flag("servers_screen", () -> cfg.serversScreen, v -> cfg.serversScreen = v));
             rows.add(flag("options_screen", () -> cfg.settingsScreen, v -> cfg.settingsScreen = v));
             rows.add(flag("animations", () -> cfg.animations, v -> cfg.animations = v));

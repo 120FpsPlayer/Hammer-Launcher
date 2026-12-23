@@ -600,6 +600,9 @@ public class ModMenuScreen extends UiScreen {
         if (Hammer.platform().supports(Platform.Feature.WORLDS_SCREEN)) {
             y = toggleRow(ui, "worldsscreen", Hammer.t("settings.worlds_screen"), cfg.worldsScreen, x, y, w, rowH, v -> cfg.worldsScreen = v);
         }
+        if (Hammer.platform().supports(Platform.Feature.REALMS_SCREEN)) {
+            y = toggleRow(ui, "realmsscreen", Hammer.t("settings.realms_screen"), cfg.realmsScreen, x, y, w, rowH, v -> cfg.realmsScreen = v);
+        }
         if (Hammer.platform().supports(Platform.Feature.SERVERS_SCREEN)) {
             y = toggleRow(ui, "serversscreen", Hammer.t("settings.servers_screen"), cfg.serversScreen, x, y, w, rowH, v -> cfg.serversScreen = v);
         }

@@ -388,6 +388,43 @@ public interface Platform {
         return null;
     }
 
+    // ───────────── the game's own Realms list ─────────────
+
+    /**
+     * A Realm of the game's own Realms list, with what the game's Realms screen shows about it. `state` is "open",
+     * "closed" or "new" (not set up yet); `mode` is the game's own words for the game mode; `online` is the number
+     * of players the game knows of, or -1; `canPlay` is the game's own rule for its Play button.
+     */
+    record RealmEntry(long id, String name, String description, String owner, boolean mine, String state, boolean expired, int daysLeft,
+                      String mode, boolean hardcore, String version, boolean fits, int online, boolean canPlay) {
+    }
+
+    /**
+     * The game's Realms list for {@link pl.hammershop.client.screens.RealmsScreen}. Everything here is the game's
+     * own: its availability check, its data fetcher (the one its Realms screen listens to) and its play path. We
+     * ask Mojang for nothing ourselves.
+     */
+    interface RealmBook {
+        void open();
+
+        void close();
+
+        void tick();
+
+        /** 0 = the game is still asking, 1 = the list is there. */
+        int status();
+
+        java.util.List<RealmEntry> list();
+
+        /** The game's own „Graj” for this Realm (its checks, its questions, its connecting screen). */
+        void play(int index);
+    }
+
+    /** The game's Realms list; null where {@link Feature#REALMS_SCREEN} is missing. */
+    default RealmBook realms() {
+        return null;
+    }
+
     /** The game's server list for {@link pl.hammershop.client.screens.ServersScreen}; null where {@link Feature#SERVERS_SCREEN} is missing. */
     default Servers servers() {
         return null;

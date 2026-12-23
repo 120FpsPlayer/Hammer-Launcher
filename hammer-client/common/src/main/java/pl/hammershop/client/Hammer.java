@@ -419,6 +419,7 @@ public final class Hammer {
             if (screen instanceof pl.hammershop.client.screens.ServersScreen) serversBroken = true;
             if (screen instanceof pl.hammershop.client.screens.OptionsScreen) optionsBroken = true;
             if (screen instanceof pl.hammershop.client.screens.WorldsScreen) worldsBroken = true;
+            if (screen instanceof pl.hammershop.client.screens.RealmsScreen) realmsBroken = true;
             return false;
         }
     }
@@ -465,9 +466,16 @@ public final class Hammer {
         return config != null && config.worldsScreen && !worldsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.WORLDS_SCREEN) && platform.worlds() != null;
     }
 
-    /** „Realms” on one of our screens: the game's own Realms screen; Back there comes back to `from`. */
+    /** The Realms list is our own screen: not switched off, this game version can do it, Realms may be used. */
+    public static boolean realmsScreen() {
+        return config != null && config.realmsScreen && !realmsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.REALMS_SCREEN)
+                && platform.realmsBlocked() == null && platform.realms() != null;
+    }
+
+    /** „Realms” on one of our screens: our Realms list, or the game's own Realms screen; Back there comes back to `from`. */
     public static void openRealms(UiScreen from) {
-        platform.showVanilla(pl.hammershop.client.api.Platform.Vanilla.REALMS, from);
+        if (realmsScreen()) open(new pl.hammershop.client.screens.RealmsScreen(from));
+        else platform.showVanilla(pl.hammershop.client.api.Platform.Vanilla.REALMS, from);
     }
 
     /** „Ustawienia gry” is our own screen: the player has not switched it off and this game version can do it. */
@@ -479,6 +487,7 @@ public final class Hammer {
     private static boolean serversBroken;
     private static boolean optionsBroken;
     private static boolean worldsBroken;
+    private static boolean realmsBroken;
 
     private static final PauseOverlay PAUSE = new PauseOverlay();
 

@@ -100,6 +100,9 @@ final class OwnScreens {
         //#if MC >= 1.19
         if (ui instanceof pl.hammershop.client.screens.OptionsScreen) return classic(GameOpts.gameScreen(parentFor(ui)));
         //#endif
+        //#if MC >= 26.4
+        if (ui instanceof pl.hammershop.client.screens.RealmsScreen) return new com.mojang.realmsclient.RealmsMainScreen(parentFor(ui));
+        //#endif
         return null;
     }
 

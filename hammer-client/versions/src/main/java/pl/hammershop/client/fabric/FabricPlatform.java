@@ -1879,8 +1879,12 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC < 1.19
         if (feature == Feature.OPTIONS_SCREEN) return false;
         //#endif
-        // Realms in the Hammer look reads the game's own Realms list – only on the newest game
+        // Realms in the Hammer look listens to the game's own Realms data – written for the newest game only
+        //#if MC >= 26.4
+        if (feature == Feature.REALMS_SCREEN) return true;
+        //#else
         if (feature == Feature.REALMS_SCREEN) return false;
+        //#endif
         // the block outline's thickness is a setting of the game's own drawing only from 1.21.11 on (OutlineMixin)
         // motion blur needs post effects whose targets live from frame to frame (1.21.6 on)
         //#if MC < 1.21.8
@@ -1942,6 +1946,18 @@ public final class FabricPlatform implements Platform, Game {
         if (worldBook == null) worldBook = OwnScreens.guarded(Worlds.class, WorldBook.INSTANCE, () -> worldBookFailed = true);
         return worldBook;
     }
+
+    //#if MC >= 26.4
+    private static RealmBook realmBook;
+    private static boolean realmBookFailed;
+
+    @Override
+    public RealmBook realms() {
+        if (realmBookFailed) return null;
+        if (realmBook == null) realmBook = OwnScreens.guarded(RealmBook.class, RealmsBook.INSTANCE, () -> realmBookFailed = true);
+        return realmBook;
+    }
+    //#endif
 
     //#if MC >= 1.19
     private static OptionBook optionBook;

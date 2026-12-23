@@ -52,6 +52,9 @@ public final class FakePlatform implements Platform, Game {
     /** The game's world list as the Hammer worlds screen sees it (null = a game version without it). */
     public FakeWorlds worlds = new FakeWorlds();
     public Worlds worlds() { return worlds; }
+    /** The game's Realms list as the Hammer Realms screen sees it (null = a game version without it, as most are). */
+    public FakeRealms realms;
+    public RealmBook realms() { return realms; }
     /** The game's options as the Hammer options screen sees them (null = a game version without it). */
     public FakeOptions gameOptions = new FakeOptions(false).sample();
     public OptionBook options() { return gameOptions; }
