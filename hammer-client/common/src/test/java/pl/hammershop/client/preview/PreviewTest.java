@@ -711,14 +711,15 @@ class PreviewTest {
                 "knightarmor", "samuraiarmor", "piratecoat", "varsity", "basketball", "cybersuit", "labcoat", "hawaiian", "wizardrobe", "racing", "skeletonhoodie", "candysweater",
                 "jeans", "joggers", "camo", "shorts", "suitpants", "trackpants", "rippedjeans", "spacepants", "hakama", "neonpants", "knightlegs", "samurailegs",
                 "piratepants", "basketshorts", "cyberpants", "racingpants", "plaidpants", "wizardpants", "sneakers", "boots", "goldshoes", "neonkicks", "bunnyslippers", "wingedshoes",
-                "knightboots", "samuraisandals", "pirateboots", "basketshoes", "cyberboots", "cowboyboots", "flipflops", "rocketboots", "glasses", "sunglasses", "ninjamask", "bandana",
-                "eyepatch", "cybervisor", "respirator", "monocle", "skigoggles", "glasses3d", "heartglasses", "onimask", "beard", "vrheadset", "backpack", "katana",
-                "jetpack", "backguitar", "quiver", "backshield", "turtleshell", "balloons", "skateboard", "teddy", "banner", "anchor", "boombox", "battleaxe",
-                "magiccircle", "stars", "planets", "bubble", "lanterns", "firering", "energyrings", "stormcloud", "heartaura", "blizzard", "butterflies", "musicaura",
-                "guitar", "gloves"), items.stream().map(i -> i.id).toList());
+                "knightboots", "samuraisandals", "pirateboots", "basketshoes", "cyberboots", "cowboyboots", "flipflops", "rocketboots", "mittens", "boxinggloves", "goldbracelets", "cybergauntlets",
+                "knightgauntlets", "studbands", "fingerless", "watch", "scarf", "goldchain", "tie", "bowtie", "kerchief", "medal", "neckphones", "lei",
+                "glasses", "sunglasses", "ninjamask", "bandana", "eyepatch", "cybervisor", "respirator", "monocle", "skigoggles", "glasses3d", "heartglasses", "onimask",
+                "beard", "vrheadset", "backpack", "katana", "jetpack", "backguitar", "quiver", "backshield", "turtleshell", "balloons", "skateboard", "teddy",
+                "banner", "anchor", "boombox", "battleaxe", "magiccircle", "stars", "planets", "bubble", "lanterns", "firering", "energyrings", "stormcloud",
+                "heartaura", "blizzard", "butterflies", "musicaura", "guitar", "gloves"), items.stream().map(i -> i.id).toList());
         // the props of emotes are not worn (no slot of the look takes them), so they need no name
         for (var item : items) if (!item.slot.equals("prop")) assertFalse(Hammer.t("cosmetic." + item.id).startsWith("cosmetic."), item.id + " has a name in the game");
-        for (String slot : new String[] {"wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "face", "back", "aura"}) assertEquals(null, pl.hammershop.client.core.Cosmetics.valid(slot, "guitar"), "a prop is no " + slot);
+        for (String slot : new String[] {"wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "hands", "neck", "face", "back", "aura"}) assertEquals(null, pl.hammershop.client.core.Cosmetics.valid(slot, "guitar"), "a prop is no " + slot);
         for (var item : items) {
             assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture()) != null, item.id + " has a texture");
             for (var part : item.parts) {

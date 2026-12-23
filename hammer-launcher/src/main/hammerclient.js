@@ -212,7 +212,7 @@ function lookOf(look) {
   const halo = id(look?.halo === true ? 'halo' : look?.halo);
   const trail = id(look?.trail);
   // the item skins (Hammer Client 2.9: sword, pickaxe, bow – an older one ignores them), only the ones worn
-  // … and the wardrobe (Hammer Client 3.0.3: shirt, pants, shoes, face, back, aura), the same way
+  // … and the wardrobe (Hammer Client 3.0.3: shirt, pants, shoes, hands, neck, face, back, aura), the same way
   const skins = Object.fromEntries(['sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS].map((s) => [s, id(look?.[s])]).filter(([, v]) => v));
   const clean = { wings: id(look?.wings), halo: Boolean(halo), ...(halo && { haloStyle: halo }), hat: id(look?.hat), pet: id(look?.pet), ...(trail && { trail }), ...skins };
   return clean.wings || clean.halo || clean.hat || clean.pet || trail || Object.keys(skins).length ? { cosmetics: clean } : {};

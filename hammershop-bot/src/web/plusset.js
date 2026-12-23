@@ -40,6 +40,8 @@ const DEFAULT_KEYS = Object.freeze([
   'shirt/hoodie', 'shirt/suit', 'shirt/leather', 'shirt/tracksuit',
   'pants/jeans', 'pants/joggers', 'pants/camo', 'pants/shorts',
   'shoes/sneakers', 'shoes/boots', 'shoes/goldshoes', 'shoes/neonkicks',
+  'hands/mittens', 'hands/boxinggloves', 'hands/goldbracelets', 'hands/cybergauntlets',
+  'neck/scarf', 'neck/goldchain', 'neck/tie', 'neck/bowtie',
   'face/glasses', 'face/sunglasses', 'face/ninjamask', 'face/bandana',
   'back/backpack', 'back/katana', 'back/jetpack', 'back/backguitar',
   'aura/magiccircle', 'aura/stars', 'aura/planets', 'aura/bubble',
@@ -58,7 +60,7 @@ const MAX_PERCENT = 90;
 /** The lists of the launcher's and the mod's `unlocked` shape, by the catalogue's kind. */
 const SHAPE = Object.freeze({
   cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow',
-  shirt: 'shirt', pants: 'pants', shoes: 'shoes', face: 'face', back: 'back', aura: 'aura',
+  shirt: 'shirt', pants: 'pants', shoes: 'shoes', hands: 'hands', neck: 'neck', face: 'face', back: 'back', aura: 'aura',
 });
 
 const data = () => store.shop(false);
@@ -86,7 +88,7 @@ function percent() {
 
 /**
  * The set now in the `unlocked` shape of the launcher and Hammer Client: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, face, back, aura } – the keys given (the catalogue's) decide what can be in it.
+ * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back, aura } – the keys given (the catalogue's) decide what can be in it.
  */
 function unlockedShape(keys) {
   const out = Object.fromEntries(Object.values(SHAPE).map((list) => [list, []]));

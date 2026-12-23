@@ -17,7 +17,7 @@
  * the website's set says, so the game shows them all as Hammer+'s; a sky bought before stays in `unlocked`.
  *
  * Shape: the `unlocked` shape of Hammer Client – { capes, wings, halo, hat, pet, trail, emotes, skies, sword, pickaxe,
- * bow, shirt, pants, shoes, face, back, aura } – and the launcher writes it into the game's file as `plusSet` while Hammer+ runs (hammerclient.js), so Hammer
+ * bow, shirt, pants, shoes, hands, neck, face, back, aura } – and the launcher writes it into the game's file as `plusSet` while Hammer+ runs (hammerclient.js), so Hammer
  * Client 3.0.1 shows only these as Hammer+'s (older files without it: Hammer+ = every look, as before).
  */
 
@@ -26,7 +26,7 @@
  * aura round the player – slots worn by id like wings or a hat. A website or a Hammer Client from before them knows
  * nothing of these slots and leaves them be.
  */
-const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'face', 'back', 'aura']);
+const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
 const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', 'sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS]);
 /** Every sky of Hammer Client's „Niebo” after its free ones, in the mod's order – all of them come with Hammer+. */
 const PLUS_SKIES = Object.freeze([
@@ -49,6 +49,8 @@ const DEFAULT_PLUS_SET = Object.freeze({
   shirt: Object.freeze(['hoodie', 'suit', 'leather', 'tracksuit']),
   pants: Object.freeze(['jeans', 'joggers', 'camo', 'shorts']),
   shoes: Object.freeze(['sneakers', 'boots', 'goldshoes', 'neonkicks']),
+  hands: Object.freeze(['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets']),
+  neck: Object.freeze(['scarf', 'goldchain', 'tie', 'bowtie']),
   face: Object.freeze(['glasses', 'sunglasses', 'ninjamask', 'bandana']),
   back: Object.freeze(['backpack', 'katana', 'jetpack', 'backguitar']),
   aura: Object.freeze(['magiccircle', 'stars', 'planets', 'bubble']),
@@ -75,7 +77,7 @@ const cleanPlusPercent = (raw) => (Number.isInteger(raw) && raw >= 0 && raw <= 9
 
 /** The list of a slot: 'cape' → capes, 'emote' → emotes, 'sky' → skies; the others are named as they are. */
 const listOf = (slot) => ({ cape: 'capes', emote: 'emotes', sky: 'skies' })[slot] ?? slot;
-/** Does this set give the thing (slot: cape, wings, halo, hat, pet, trail, emote, sky, sword, pickaxe, bow, shirt, pants, shoes, face, back, aura)? */
+/** Does this set give the thing (slot: cape, wings, halo, hat, pet, trail, emote, sky, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back, aura)? */
 const plusCovers = (set, slot, id) => Boolean(id) && (set?.[listOf(slot)] ?? []).includes(id);
 
 module.exports = { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };

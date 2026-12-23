@@ -275,8 +275,8 @@ function mock() {
   CAPES.push(...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })));
   // Dodatki na postać (Hammer+): the real list (cosmetics.json, put on the page by the preview script before this) –
   // and the item skins of Przedmioty (itemskins.json: the sword, the pickaxe and the bow in the hand).
-  // (the wardrobe – shirt, pants, shoes, face, back, aura – is worn the same way)
-  const WARDROBE = ['shirt', 'pants', 'shoes', 'face', 'back', 'aura'];
+  // (the wardrobe – shirt, pants, shoes, hands, neck, face, back, aura – is worn the same way)
+  const WARDROBE = ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'];
   const NO_LOOK = { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', ...Object.fromEntries(WARDROBE.map((slot) => [slot, ''])) };
   const ITEM_SKINS = (window.__itemskins ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, full: i.full, frames: i.frames ?? 1, frameMs: i.frameMs ?? 200, front: null, back: null }));
   plus.look = { ...NO_LOOK };
@@ -331,6 +331,7 @@ function mock() {
     pet: ['fox', 'babydragon', 'ghost', 'bee'], trail: ['sparkle', 'flame', 'hearts', 'snow'], emotes: ['wave', 'dance', 'clap', 'cheer'], skies: ['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro'],
     sword: ['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon'], pickaxe: ['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon'], bow: ['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon'],
     shirt: ['hoodie', 'suit', 'leather', 'tracksuit'], pants: ['jeans', 'joggers', 'camo', 'shorts'], shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks'],
+    hands: ['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets'], neck: ['scarf', 'goldchain', 'tie', 'bowtie'],
     face: ['glasses', 'sunglasses', 'ninjamask', 'bandana'], back: ['backpack', 'katana', 'jetpack', 'backguitar'], aura: ['magiccircle', 'stars', 'planets', 'bubble'],
   };
   plus.set = structuredClone(PLUS_SET);
@@ -352,7 +353,7 @@ function mock() {
   // Sklep i młotki 🔨 (src/main/hammers.js): the wallet of the account, the website's catalogue with its default prices
   // (hammershop-bot/src/web/shop.js), two things only the Sklep has, the day's deal and three packs. What is bought is
   // held like an item on a code (shop: true), so the wardrobe opens it.
-  const SHOP_PRICE = { emote: 150, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, wings: 700, pet: 800, shirt: 500, pants: 400, shoes: 250, face: 250, back: 400, aura: 600 };
+  const SHOP_PRICE = { emote: 150, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, wings: 700, pet: 800, shirt: 500, pants: 400, shoes: 250, hands: 250, neck: 250, face: 250, back: 400, aura: 600 };
   const SHOP_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance'];
   const SHOP_DEAL = { key: 'pet/fox', percent: 30 };
   const SHOP_PACKS = [{ id: 'p1000', hammers: 1000, price: 1000, text: '10,00 zł', bonus: 0 }, { id: 'p2500', hammers: 2500, price: 2200, text: '22,00 zł', bonus: 14 }, { id: 'p5000', hammers: 5000, price: 4000, text: '40,00 zł', bonus: 25 }];
@@ -2256,7 +2257,7 @@ async function main() {
   await page.waitForTimeout(600);
   let lockedLooks = 0;
   const allLooks = (await page.evaluate(() => window.__cosmetics.length));
-  for (const slot of ['shirt', 'pants', 'shoes', 'hat', 'face', 'back', 'wings', 'pet', 'halo', 'aura', 'trail']) {
+  for (const slot of ['shirt', 'pants', 'shoes', 'hands', 'hat', 'face', 'neck', 'back', 'wings', 'pet', 'halo', 'aura', 'trail']) {
     await wardrobe('extras', slot);
     await count('.hcos.on', 1);
     await count('.hcos.locked:not(:has(.hm-amt))', 0);
@@ -2351,7 +2352,7 @@ async function main() {
   await shot('48g-sklep');
   await fits('Sklep');
   await small('48g2-sklep-male-okno', () => fits('Sklep, małe okno'));
-  for (const [tab, n] of [['clothes', 28], ['cape', 9], ['wings', 9], ['halo', 8], ['hat', 20], ['gear', 12], ['pet', 15], ['aura', 6], ['trail', 10], ['items', 18], ['emote', 23]]) {
+  for (const [tab, n] of [['clothes', 64], ['cape', 9], ['wings', 15], ['halo', 12], ['hat', 32], ['gear', 36], ['pet', 25], ['aura', 12], ['trail', 16], ['items', 18], ['emote', 23]]) {
     await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
     await count('.shop-item', n);
     if (tab === 'emote') await count('.shop-item .duo-mark', 2);
@@ -2967,8 +2968,8 @@ async function main() {
   await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
   await shot('68e-skorka-smocze-cylinder');
   await small('68f-skorka-dodatki-male-okno', () => viewTop('h2', 'Dodatki'));
-  // The wardrobe (Hammer+'s set): a hoodie, jeans, shoes, sunglasses, a backpack and an aura – all on the figure, „Na sobie” counts them by group.
-  const outfit = [['shirt', 'hoodie'], ['pants', 'jeans'], ['shoes', 'sneakers'], ['face', 'sunglasses'], ['back', 'backpack'], ['aura', 'magiccircle']];
+  // The wardrobe (Hammer+'s set): a hoodie, jeans, shoes, bracelets, sunglasses, a chain, a backpack and an aura – all on the figure, „Na sobie” counts them by group.
+  const outfit = [['shirt', 'hoodie'], ['pants', 'jeans'], ['shoes', 'sneakers'], ['hands', 'goldbracelets'], ['face', 'sunglasses'], ['neck', 'goldchain'], ['back', 'backpack'], ['aura', 'magiccircle']];
   for (const [slot, id] of outfit) {
     await wardrobe('extras', slot);
     await count(`.hcos.locked[data-cosmetic="${id}"]`, 0);
@@ -2976,7 +2977,7 @@ async function main() {
     await page.waitForTimeout(300);
     await count(`.hcos.on[data-cosmetic="${id}"]`, 1);
   }
-  await count('.worn-row.on', 10);
+  await count('.worn-row.on', 12);
   await count('.worn-line.on', 3);
   await noToasts();
   await page.locator('.view').evaluate((v) => (v.scrollTop = 0));

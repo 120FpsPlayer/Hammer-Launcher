@@ -68,7 +68,7 @@ function lookBody(cosmetics) {
   const halo = cosmetics.halo === true ? 'halo' : typeof cosmetics.halo === 'string' ? cosmetics.halo : '';
   // the item skins (sword, pickaxe, bow) and the wardrobe (shirt … aura): a server before them ignores them
   // (only what is worn: for the server a slot left out is an empty one, and a look without clothes stays as it was sent before)
-  const wardrobe = Object.fromEntries(['shirt', 'pants', 'shoes', 'face', 'back', 'aura'].filter((slot) => cosmetics[slot]).map((slot) => [slot, cosmetics[slot]]));
+  const wardrobe = Object.fromEntries(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'].filter((slot) => cosmetics[slot]).map((slot) => [slot, cosmetics[slot]]));
   return { cosmetics: { wings: cosmetics.wings || null, halo: Boolean(halo), haloStyle: halo || null, hat: cosmetics.hat || null, pet: cosmetics.pet || null, trail: cosmetics.trail || null, sword: cosmetics.sword || null, pickaxe: cosmetics.pickaxe || null, bow: cosmetics.bow || null, ...wardrobe } };
 }
 

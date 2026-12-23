@@ -308,7 +308,7 @@ test('Hammer+ in the Sklep: its set is free, everything else half the price – 
   assert.deepEqual([saved.plusPercent, saved.plusStandard], [25, 50]);
   const row = (key) => saved.things.find((x) => x.key === key);
   assert.deepEqual([row('pet/minihammer').plus, row('pet/minihammer').plusDefault, row('pet/fox').plus, row('pet/fox').plusDefault], [true, false, false, true]);
-  assert.ok(logs.some((l) => /z Hammer\+ −25% · w Hammer\+ za darmo: 64 rzeczy/.test(l)), logs.at(-1));
+  assert.ok(logs.some((l) => /z Hammer\+ −25% · w Hammer\+ za darmo: 72 rzeczy/.test(l)), logs.at(-1));
   const after = ok(await shopOf('Kaz')).shop;
   assert.deepEqual([entry(after, 'pet/fox').plus, entry(after, 'pet/fox').price, entry(after, 'pet/minihammer').plus], [false, 600, true]);
   assert.deepEqual(shop.plusUnlocked().pet, ['babydragon', 'ghost', 'bee', 'minihammer']);
@@ -416,7 +416,7 @@ test('the panel: packs, prices, the gift and „Daj młotki” – the owner onl
   const seen = ok(await call('GET', '/api/admin/shop', { who: ADMIN }));
   assert.equal(seen.canEdit, false);
   const first = ok(await call('GET', '/api/admin/shop', { who: OWNER }));
-  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 15, shop.FOR_SALE.length]);
+  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 17, shop.FOR_SALE.length]);
   assert.ok(!first.things.some((x) => x.key.startsWith('sky/')), 'skies are not in the price list');
   assert.ok(first.stats.wallets >= 4 && first.stats.spent >= 700 && first.top.length && first.recent.length);
 

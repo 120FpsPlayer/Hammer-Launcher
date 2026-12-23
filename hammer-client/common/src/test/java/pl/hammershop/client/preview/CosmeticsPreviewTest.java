@@ -626,6 +626,30 @@ class CosmeticsPreviewTest {
         });
     }
 
+    private static final String[] HANDS = {"mittens", "boxinggloves", "goldbracelets", "cybergauntlets", "knightgauntlets", "studbands", "fingerless", "watch"};
+    private static final String[] NECKS = {"scarf", "goldchain", "tie", "bowtie", "kerchief", "medal", "neckphones", "lei"};
+
+    @Test
+    void handsAndNeck() throws Exception {
+        int cw = 250;
+        int ch = 330;
+        Soft3D g = new Soft3D(HANDS.length * cw, 4 * ch);
+        for (int i = 0; i < HANDS.length; i++) {
+            // on the bare skin from the front; over a hoodie with slim arms; from the side while walking; from behind
+            g.cell(i * cw, 0, cw, ch, cw / 2.0, ch * 0.4, 7.4, -0.45, 0.16);
+            clothed(g, rig(null), Moving.still(20 + i * 11), HANDS[i], NECKS[i]);
+            g.cell(i * cw, ch, cw, ch, cw / 2.0, ch * 0.4, 7.4, 0.5, 0.16);
+            clothed(g, slimRig(rig(null)), Moving.still(31 + i * 11), "jeans", "hoodie", HANDS[i], NECKS[i]);
+            g.cell(i * cw, 2 * ch, cw, ch, cw / 2.0, ch * 0.4, 7.4, -1.2, 0.12);
+            clothed(g, rig(null), new Moving(40 + i * 7, 1, 0, 0, 0), "jeans", "tshirt", HANDS[i], NECKS[i]);
+            g.cell(i * cw, 3 * ch, cw, ch, cw / 2.0, ch * 0.4, 7.4, Math.PI - 0.5, 0.16);
+            clothed(g, rig(null), Moving.still(20 + i * 11), HANDS[i], NECKS[i]);
+        }
+        save(g, "91-wardrobe-hands-neck", t -> {
+            for (int i = 0; i < HANDS.length; i++) t.drawString(HANDS[i] + " + " + NECKS[i], i * cw + 8, 20);
+        });
+    }
+
     @Test
     void auras() throws Exception {
         auras(AURAS, "90-wardrobe-auras");
@@ -651,10 +675,22 @@ class CosmeticsPreviewTest {
     }
 
     @Test
+    void aLookWithASlotOrAThingThisVersionDoesNotKnowIsReadWithoutIt() {
+        // the way an older Hammer Client meets „hands” and „neck”: a slot it has no name for and ids of a later version
+        Cosmetics.Look look = Cosmetics.parseLook(com.google.gson.JsonParser.parseString(
+                "{\"wings\":\"angel\",\"hands\":\"mittens\",\"neck\":\"scarf\",\"tail\":\"foxtail\",\"shirt\":\"from-a-later-version\",\"shoes\":7,\"face\":null}"));
+        assertTrue("angel".equals(look.wings()), "the wings stay");
+        assertTrue(Map.of("hands", "mittens", "neck", "scarf").equals(look.worn()), look.worn().toString());
+    }
+
+    @Test
     void theWholeWardrobeIsInTheFile() {
         // every id the sheets above draw is there, in its slot – and nothing is in a slot the game would not draw
         Map<String, String[]> slots = Map.of("shirt", join(SHIRTS, SHIRTS2), "pants", join(PANTS, PANTS2), "shoes", join(SHOES, SHOES2), "face", join(FACES, FACES2), "back", join(BACKS, BACKS2), "aura", join(AURAS, AURAS2),
                 "hat", HATS, "halo", HALOS, "wings", WINGS, "pet", PETS);
+        slots = new java.util.HashMap<>(slots);
+        slots.put("hands", HANDS);
+        slots.put("neck", NECKS);
         for (Map.Entry<String, String[]> e : slots.entrySet()) {
             for (String id : e.getValue()) {
                 Cosmetics.Item item = Cosmetics.item(id);

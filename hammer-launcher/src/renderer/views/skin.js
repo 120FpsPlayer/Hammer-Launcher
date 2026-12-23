@@ -29,22 +29,23 @@
   /** Dodatki, one place on the figure each: [slot, title, „without” label, icon, group]. */
   const SLOTS = [
     ['shirt', 'Koszulka', 'Bez koszulki', 'shirt', 'clothes'], ['pants', 'Spodnie', 'Bez spodni', 'walk', 'clothes'], ['shoes', 'Buty', 'Bez butów', 'run', 'clothes'],
-    ['hat', 'Czapka', 'Bez czapki', 'hat-wizard', 'extras'], ['face', 'Na twarz', 'Nic na twarzy', 'eye', 'extras'], ['back', 'Na plecy', 'Nic na plecach', 'bag', 'extras'],
+    ['hands', 'Na dłonie', 'Nic na dłoniach', 'hand', 'clothes'],
+    ['hat', 'Czapka', 'Bez czapki', 'hat-wizard', 'extras'], ['face', 'Na twarz', 'Nic na twarzy', 'eye', 'extras'], ['neck', 'Na szyję', 'Nic na szyi', 'medal', 'extras'], ['back', 'Na plecy', 'Nic na plecach', 'bag', 'extras'],
     ['wings', 'Skrzydła', 'Bez skrzydeł', 'feather', 'extras'], ['pet', 'Zwierzak', 'Bez zwierzaka', 'paw', 'extras'],
     ['halo', 'Aureola', 'Bez aureoli', 'ring', 'effects'], ['aura', 'Aura', 'Bez aury', 'sun', 'effects'], ['trail', 'Smuga', 'Bez smugi', 'wind', 'effects'],
   ];
   /** The groups the places are sorted into: [id, title, icon, what is in it]. */
   const GROUPS = [
-    ['clothes', 'Ubrania', 'shirt', 'Koszulki i bluzy, spodnie, buty'],
-    ['extras', 'Dodatki', 'hat-wizard', 'Czapki, okulary i maski, plecaki, skrzydła, zwierzaki'],
+    ['clothes', 'Ubrania', 'shirt', 'Koszulki i bluzy, spodnie, buty, rękawiczki'],
+    ['extras', 'Dodatki', 'hat-wizard', 'Czapki, okulary i maski, szaliki i łańcuchy, plecaki, skrzydła, zwierzaki'],
     ['effects', 'Efekty', 'sparkles', 'Aureole, aury i smugi'],
   ];
   const groupOf = (id) => SLOTS.find(([s]) => s === id)?.[4] ?? 'clothes';
   /** The order things are painted on the skin preview: clothes lie on the skin, the rest goes over them. */
-  const PAINT_ORDER = ['pants', 'shoes', 'shirt', 'aura', 'trail', 'back', 'wings', 'face', 'hat', 'halo', 'pet'];
+  const PAINT_ORDER = ['pants', 'shoes', 'shirt', 'hands', 'neck', 'aura', 'trail', 'back', 'wings', 'face', 'hat', 'halo', 'pet'];
   /** The places whose tile shows the thing from behind (it is worn on the back), and the wardrobe's places (their pictures are cut to the figure). */
   const BACK_PICS = ['wings', 'back'];
-  const WORN_PICS = ['shirt', 'pants', 'shoes', 'face', 'back', 'aura'];
+  const WORN_PICS = ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'];
   /** The three emotes everybody has: [name, icon] (the Hammer+ ones are in views/shop.js). */
   const FREE_EMOTES = { nod: ['Tak', 'check'], headshake: ['Nie', 'close'], shrug: ['Nie wiem', 'meh'], highfive: ['Piątka', 'hand'] };
   /** The open tab and the open place of Dodatki – kept while the launcher runs, so coming back lands where one left. */
@@ -177,7 +178,7 @@
     let shopBtn = null; // the way to the Sklep in the page's head: shows the wallet once the Sklep answered
     let hammer = { capes: [], selected: '', on: true, lastMojang: '', custom: null, design: '', plus: false }; // Peleryny (api.plus.capes)
     let capeNote = null; // why the picked cape is not visible to other players (yet)
-    let looks = { items: [], wings: '', halo: '', hat: '', pet: '', trail: '', shirt: '', pants: '', shoes: '', face: '', back: '', aura: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
+    let looks = { items: [], wings: '', halo: '', hat: '', pet: '', trail: '', shirt: '', pants: '', shoes: '', hands: '', neck: '', face: '', back: '', aura: '', plus: false }; // Dodatki (api.plus.cosmetics): ids, '' = none
     let lookNote = null; // why the cosmetics are not visible to other players (yet)
     let codes = { items: [], unlocked: { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [] }, plusSet: null }; // what the account holds: codes and the Sklep (api.codes); plusSet: what Hammer+ gives
     let run = 0;
@@ -289,7 +290,7 @@
           `div.worn-line${names.length ? '.on' : ''}`,
           { 'data-group': id },
           h('div.worn-cap', h('span.worn-cap-top', h('b', title), h('i', { title: 'Ile miejsc jest zajętych' }, `${names.length} / ${spots.length}`)), names.length ? h('small', names.flatMap((n, i) => [i ? ' · ' : null, h('span', n)])) : h('small.none', 'Nic na sobie')),
-          h('div.worn-spots', spots.map((x) => spot(...x))),
+          h(`div.worn-spots${spots.length > 6 ? '.many' : ''}`, spots.map((x) => spot(...x))),
         );
       };
       return h('div.worn-list.grouped', { 'aria-label': 'Na sobie' }, GROUPS.map(line), heldRow());
@@ -597,11 +598,11 @@
       };
       const PUT_ON = {
         wings: 'Założono skrzydła.', halo: 'Założono aureolę.', hat: 'Założono czapkę.', pet: 'Zwierzak jest przy Tobie.', trail: 'Smuga ciągnie się za Tobą, gdy idziesz – zobaczysz ją w widoku z tyłu (F5), a inni gracze Hammer Client też ją widzą.',
-        shirt: 'Ubrano – zobaczysz to w grze w widoku z tyłu (F5).', pants: 'Założono spodnie.', shoes: 'Założono buty.', face: 'Założono – masz to na twarzy.', back: 'Założono – masz to na plecach.', aura: 'Aura jest wokół Ciebie – zobaczysz ją w widoku z tyłu (F5).',
+        shirt: 'Ubrano – zobaczysz to w grze w widoku z tyłu (F5).', pants: 'Założono spodnie.', shoes: 'Założono buty.', hands: 'Założono – masz to na dłoniach.', neck: 'Założono – masz to na szyi.', face: 'Założono – masz to na twarzy.', back: 'Założono – masz to na plecach.', aura: 'Aura jest wokół Ciebie – zobaczysz ją w widoku z tyłu (F5).',
       };
       const TAKE_OFF = {
         wings: 'Zdjęto skrzydła.', halo: 'Zdjęto aureolę.', hat: 'Zdjęto czapkę.', pet: 'Zwierzak odesłany.', trail: 'Zdjęto smugę.',
-        shirt: 'Zdjęto koszulkę.', pants: 'Zdjęto spodnie.', shoes: 'Zdjęto buty.', face: 'Zdjęto to, co było na twarzy.', back: 'Zdjęto to, co było na plecach.', aura: 'Zdjęto aurę.',
+        shirt: 'Zdjęto koszulkę.', pants: 'Zdjęto spodnie.', shoes: 'Zdjęto buty.', hands: 'Zdjęto to, co było na dłoniach.', neck: 'Zdjęto to, co było na szyi.', face: 'Zdjęto to, co było na twarzy.', back: 'Zdjęto to, co było na plecach.', aura: 'Zdjęto aurę.',
       };
       const wear = (el, place, value) => HS.busy(el, async () => after(await attempt(() => api.plus.setCosmetic(place, value)), value ? PUT_ON[place] : TAKE_OFF[place]));
       const tile = ({ key, pic, name, sub, active, locked = false, shop = null, title, onClick }) => {
@@ -666,6 +667,8 @@
         shirt: 'Koszulki, bluzy i kurtki leżą na tułowiu i rękach Twojej skórki – pasują do szerokich i wąskich rąk, a zbroja zakłada się na wierzch.',
         pants: 'Spodnie leżą na nogach Twojej skórki – ruszają się razem z nimi, także w emotkach.',
         shoes: 'Buty siedzą na stopach Twojej skórki – pod butami ze zbroi ich nie widać.',
+        hands: 'Rękawiczki, bransolety i zegarki siedzą na dłoniach i nadgarstkach – pasują do szerokich i wąskich rąk, także na rękawie bluzy.',
+        neck: 'Szaliki, łańcuchy i krawaty wiszą na szyi, na wierzchu koszulki – pod napierśnikiem ich nie widać.',
         face: 'Okulary i maski siedzą na twarzy – pod hełmem ich nie widać.',
         back: 'Plecak, miecz albo gitara wiszą na plecach – z elytrą ich nie widać.',
         aura: 'Aura krąży wokół Ciebie – najlepiej widać ją w widoku z tyłu (F5).',

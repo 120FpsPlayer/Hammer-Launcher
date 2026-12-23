@@ -78,16 +78,18 @@ const WINGS = ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings'
 const HALOS = ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid', 'haloneon', 'halonature', 'halostar', 'halocandy', 'haloroyal', 'halocyber', 'haloheart'];
 const HATS = ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown', 'strawhat', 'astronaut', 'bunnyears', 'pirate', 'chef', 'cowboy', 'beanie', 'propeller', 'mushroom', 'knighthelm', 'kabuto', 'beret', 'unicornhorn', 'dinohood', 'froghat', 'cakehat', 'antlers', 'ushanka', 'hardhat', 'tvhead', 'sombrero'];
 const TRAILS = ['sparkle', 'flame', 'hearts', 'snow', 'rainbow', 'notes', 'electric', 'magic', 'cherry', 'stardust', 'souls', 'leaves', 'fireflies', 'shadow', 'ocean', 'toxic'];
-// the wardrobe (22 December): clothes over the skin, a thing on the face and on the back, an aura
+// the wardrobe (22 December): clothes over the skin, things on the hands, round the neck, on the face and on the back, an aura
 const WARDROBE = {
   shirt: ['hoodie', 'suit', 'leather', 'tracksuit', 'kimono', 'spacesuit', 'xmassweater', 'tshirt', 'jersey', 'neonvest', 'flannel', 'puffer', 'knightarmor', 'samuraiarmor', 'piratecoat', 'varsity', 'basketball', 'cybersuit', 'labcoat', 'hawaiian', 'wizardrobe', 'racing', 'skeletonhoodie', 'candysweater'],
   pants: ['jeans', 'joggers', 'camo', 'shorts', 'suitpants', 'trackpants', 'rippedjeans', 'spacepants', 'hakama', 'neonpants', 'knightlegs', 'samurailegs', 'piratepants', 'basketshorts', 'cyberpants', 'racingpants', 'plaidpants', 'wizardpants'],
   shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks', 'bunnyslippers', 'wingedshoes', 'knightboots', 'samuraisandals', 'pirateboots', 'basketshoes', 'cyberboots', 'cowboyboots', 'flipflops', 'rocketboots'],
+  hands: ['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets', 'knightgauntlets', 'studbands', 'fingerless', 'watch'],
+  neck: ['scarf', 'goldchain', 'tie', 'bowtie', 'kerchief', 'medal', 'neckphones', 'lei'],
   face: ['glasses', 'sunglasses', 'ninjamask', 'bandana', 'eyepatch', 'cybervisor', 'respirator', 'monocle', 'skigoggles', 'glasses3d', 'heartglasses', 'onimask', 'beard', 'vrheadset'],
   back: ['backpack', 'katana', 'jetpack', 'backguitar', 'quiver', 'backshield', 'turtleshell', 'balloons', 'skateboard', 'teddy', 'banner', 'anchor', 'boombox', 'battleaxe'],
   aura: ['magiccircle', 'stars', 'planets', 'bubble', 'lanterns', 'firering', 'energyrings', 'stormcloud', 'heartaura', 'blizzard', 'butterflies', 'musicaura'],
 };
-const BARE = { shirt: '', pants: '', shoes: '', face: '', back: '', aura: '' };
+const BARE = { shirt: '', pants: '', shoes: '', hands: '', neck: '', face: '', back: '', aura: '' };
 
 test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the pictures for the tiles and the skin preview are there', () => {
   const all = loadCosmetics();
@@ -115,12 +117,14 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
     'Bojówki moro', 'Szorty', 'Spodnie od garnituru', 'Spodnie dresowe', 'Dziurawe jeansy', 'Spodnie skafandra', 'Hakama', 'Neonowe spodnie', 'Nogawice rycerza', 'Spodnie samuraja',
     'Spodnie pirata', 'Spodenki koszykarskie', 'Cyber spodnie', 'Spodnie rajdowca', 'Spodnie w kratę', 'Dół szaty czarodzieja', 'Trampki', 'Glany', 'Złote buty', 'Neonowe buty',
     'Kapcie króliczki', 'Skrzydlate sandały', 'Buty rycerza', 'Sandały samuraja', 'Buty pirata', 'Buty koszykarskie', 'Cyber buty', 'Kowbojki z ostrogami', 'Klapki', 'Buty rakietowe',
-    'Okulary', 'Okulary przeciwsłoneczne', 'Maska ninja', 'Bandana', 'Opaska pirata', 'Cyber wizjer', 'Cyber maska', 'Monokl', 'Gogle narciarskie', 'Okulary 3D',
-    'Okulary serduszka', 'Maska oni', 'Broda pirata', 'Gogle VR', 'Plecak', 'Miecz na plecach', 'Plecak odrzutowy', 'Gitara na plecach', 'Kołczan', 'Tarcza na plecach',
-    'Skorupa żółwia', 'Balony', 'Deskorolka na plecach', 'Miś w plecaku', 'Sztandar samuraja', 'Kotwica na plecach', 'Boombox na plecach', 'Topór na plecach', 'Magiczny krąg', 'Gwiezdny wir',
-    'Układ planetarny', 'Tarcza energii', 'Lampiony', 'Krąg ognia', 'Pierścienie energii', 'Burzowa chmura', 'Wir serduszek', 'Śnieżna zamieć', 'Motyle', 'Winyl i nutki',
-    'Iskierki', 'Ogień', 'Serduszka', 'Śnieżynki', 'Tęcza', 'Nutki', 'Błyskawice', 'Magia', 'Płatki wiśni', 'Gwiezdny pył',
-    'Dusze', 'Jesienne liście', 'Świetliki', 'Cień', 'Morska bryza', 'Toksyczna',
+    'Zimowe rękawiczki', 'Rękawice bokserskie', 'Złote bransolety', 'Cyber rękawice', 'Rękawice rycerza', 'Opaski z ćwiekami', 'Rękawiczki bez palców', 'Zegarek i bransoletka', 'Szalik', 'Złoty łańcuch',
+    'Krawat', 'Muszka', 'Chusta kowboja', 'Medal', 'Słuchawki na szyi', 'Wieniec hawajski', 'Okulary', 'Okulary przeciwsłoneczne', 'Maska ninja', 'Bandana',
+    'Opaska pirata', 'Cyber wizjer', 'Cyber maska', 'Monokl', 'Gogle narciarskie', 'Okulary 3D', 'Okulary serduszka', 'Maska oni', 'Broda pirata', 'Gogle VR',
+    'Plecak', 'Miecz na plecach', 'Plecak odrzutowy', 'Gitara na plecach', 'Kołczan', 'Tarcza na plecach', 'Skorupa żółwia', 'Balony', 'Deskorolka na plecach', 'Miś w plecaku',
+    'Sztandar samuraja', 'Kotwica na plecach', 'Boombox na plecach', 'Topór na plecach', 'Magiczny krąg', 'Gwiezdny wir', 'Układ planetarny', 'Tarcza energii', 'Lampiony', 'Krąg ognia',
+    'Pierścienie energii', 'Burzowa chmura', 'Wir serduszek', 'Śnieżna zamieć', 'Rój motyli', 'Winyl i nutki', 'Iskierki', 'Ogień', 'Serduszka', 'Śnieżynki',
+    'Tęcza', 'Nutki', 'Błyskawice', 'Magia', 'Płatki wiśni', 'Gwiezdny pył', 'Dusze', 'Jesienne liście', 'Świetliki', 'Cień',
+    'Morska bryza', 'Toksyczna',
   ]);
   assert.ok(list.every((c) => c.front && c.back), 'every placement is usable (pets beside the figure too)');
   const dir = path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics');
@@ -166,7 +170,7 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
   assert.deepEqual(cleanLook({ halo: 'halofire', hat: 'halofire' }), { wings: '', halo: 'halofire', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', ...BARE });
   assert.deepEqual(cleanLook({ sword: 'sword_fire', pickaxe: 'bow_ice', bow: 'bow_ice' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: 'sword_fire', pickaxe: '', bow: 'bow_ice', ...BARE }, 'item skins: only those of their slot');
   // the wardrobe: one id per slot, only an id of that very slot
-  assert.deepEqual(cleanLook({ shirt: 'hoodie', pants: 'hoodie', shoes: 'sneakers', face: 'crown', back: 'backpack', aura: 'stars' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shirt: 'hoodie', pants: '', shoes: 'sneakers', face: '', back: 'backpack', aura: 'stars' });
+  assert.deepEqual(cleanLook({ shirt: 'hoodie', pants: 'hoodie', shoes: 'sneakers', face: 'crown', back: 'backpack', aura: 'stars' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shirt: 'hoodie', pants: '', shoes: 'sneakers', hands: '', neck: '', face: '', back: 'backpack', aura: 'stars' });
   for (const [slot, ids] of Object.entries(WARDROBE)) assert.deepEqual([...idsOf(slot)], ids, slot);
   assert.deepEqual(loadCosmetics(path.join(dir, 'nie-ma.json')), []);
   // The moving capes are in the cape list – strips of 16 frames, 10 per second, Hammer+.
@@ -199,7 +203,7 @@ test('without Hammer+: the Dodatki are visible but locked – putting one on is 
   const { s, shop, play, launcherFile } = setup();
   const state = s.plus.cosmetics();
   assert.equal(state.plus, false);
-  assert.equal(state.items.length, 196 + 18); // the Dodatki (with the wardrobe) and the item skins
+  assert.equal(state.items.length, 212 + 18); // the Dodatki (with the wardrobe) and the item skins
   assert.deepEqual(look(state), NONE);
   await assert.rejects(s.plus.setCosmetic('wings', 'angel'), /Dodatki na postać/);
   await assert.rejects(s.plus.setCosmetic('halo', true), /Dodatki na postać/);
@@ -400,6 +404,18 @@ test('the wardrobe (Hammer+): a shirt, trousers, shoes, a thing on the face and 
   await s.launch(instance.id);
   await s.plus.setCosmetic('shirt', 'suit');
   await s.plus.setCosmetic('aura', '');
+  assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'suit', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack' });
+  // the hands and the neck are places of their own: worn like the rest, the first four of each are in the set
+  await assert.rejects(s.plus.setCosmetic('hands', 'watch'), /„Zegarek i bransoletka” nie wchodzi w Hammer\+/);
+  await assert.rejects(s.plus.setCosmetic('neck', 'mittens'), /Nie ma takiego dodatku/);
+  await s.plus.setCosmetic('hands', 'mittens');
+  res = await s.plus.setCosmetic('neck', 'scarf');
+  assert.deepEqual([res.hands, res.neck, s.settings.get().cosmeticHands, s.settings.get().cosmeticNeck], ['mittens', 'scarf', 'mittens', 'scarf']);
+  assert.deepEqual([shop.last().body.cosmetics.hands, shop.last().body.cosmetics.neck], ['mittens', 'scarf']);
+  assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'suit', pants: 'jeans', shoes: 'sneakers', hands: 'mittens', neck: 'scarf', face: 'sunglasses', back: 'backpack' });
+  assert.deepEqual([launcherFile().plusSet.hands, launcherFile().plusSet.neck], [['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets'], ['scarf', 'goldchain', 'tie', 'bowtie']]);
+  await s.plus.setCosmetic('hands', '');
+  await s.plus.setCosmetic('neck', '');
   assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'suit', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack' });
   child().emit('exit', 0, null);
   await s.afterSessions();

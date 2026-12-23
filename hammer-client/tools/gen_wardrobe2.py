@@ -1421,7 +1421,7 @@ def auras():
         flutter.append(root(at, 'float', box((-0.5, -1.5, -0.5), (1, 3, 1), 'insect'), parent=0, phase=round(i * 1.9, 3), rate=2.2, rot=[0, turn, 0], scale=0.8))
         flutter.append(root(at, 'flapL', box((0.5, -3, 0), (5, 6, 0), f'wing{i % 2}'), parent=me, scale=0.8))
         flutter.append(root(at, 'flapR', box((-5.5, -3, 0), (5, 6, 0), f'wing{i % 2}', mirror=True), parent=me, scale=0.8))
-    A['butterflies'] = ('Motyle', 'Butterflies', 2, flutter)
+    A['butterflies'] = ('Rój motyli', 'Butterfly swarm', 2, flutter)
     # a record turning under the feet, notes in the air
     A['musicaura'] = ('Winyl i nutki', 'Vinyl and notes', 2, [
         root((0, GROUND, 0), 'spin', box((-11, 0, -11), (22, 0, 22), 'vinyl'), rate=4.0),
@@ -2158,8 +2158,9 @@ ARMS = (('rightArm', 'wide', -3, 4, 'R'), ('leftArm', 'wide', -1, 4, 'L'), ('rig
 
 
 def cuffs(top, high, tex='glove', grow=HAND_GROW, only=None, **more):
-    """A band round each forearm from `top` pixels down the arm, `high` pixels long (10 = the end of the hand) – for wide
-    and for slim arms; only: 'R' or 'L' = on that arm alone."""
+    """A band round each forearm from `top` pixels down the arm (the shoulder is 0, the end of the hand 12), `high` pixels
+    long – for wide and for slim arms; only: 'R' or 'L' = on that arm alone. What on_arms adds is given in the arm
+    bone's own coordinates: two less (the end of the hand is 10)."""
     return [{'bone': bone, 'pivot': [0, 0, 0], 'arms': arms, 'boxes': [box((x, top - 2, -2), (w, high, 4), tex + side, inflate=grow)], **more}
             for bone, arms, x, w, side in ARMS if only is None or side[0] == only]
 
@@ -2172,12 +2173,13 @@ def on_arms(make, only=None, **more):
 def hands_items():
     H = {}
     out = lambda x, w, side: x - 0.9 if side == 'R' else x + w - 0.1  # noqa: E731 – the outer side of an arm
+    mid = lambda x, w, n=1: x + (w - n) / 2  # noqa: E731 – the middle of an arm's front
     # winter mittens: red wool, a white cuff, a snowflake on the back of the hand
-    H['mittens'] = ('Zimowe rękawiczki', 'Winter mittens', cuffs(8, 4) + on_arms(lambda x, w, side: [box((x, 7.4, -2), (w, 1, 4), 'fluff', inflate=0.85)]))
+    H['mittens'] = ('Zimowe rękawiczki', 'Winter mittens', cuffs(8, 4) + on_arms(lambda x, w, side: [box((x, 5.1, -2), (w, 1, 4), 'fluff', inflate=0.85)]))
     # boxing gloves: big, red and round, laced at the wrist
-    H['boxinggloves'] = ('Rękawice bokserskie', 'Boxing gloves', cuffs(7, 2, 'wrist') + on_arms(lambda x, w, side: [box((x, 7.6, -2), (w, 4, 4), 'fist' + ('s' if w == 3 else ''), inflate=1.15)]))
+    H['boxinggloves'] = ('Rękawice bokserskie', 'Boxing gloves', cuffs(6, 2, 'wrist') + on_arms(lambda x, w, side: [box((x, 6.5, -2), (w, 3.4, 4), 'fist' + ('s' if w == 3 else ''), inflate=0.95)]))
     # golden bracelets with a gem, one on each wrist
-    H['goldbracelets'] = ('Złote bransolety', 'Gold bracelets', cuffs(8.2, 2, 'band', grow=0.62) + on_arms(lambda x, w, side: [box((out(x, w, side), 6.6, -0.5), (1, 1, 1), 'gem')])
+    H['goldbracelets'] = ('Złote bransolety', 'Gold bracelets', cuffs(8.2, 2, 'band', grow=0.62) + on_arms(lambda x, w, side: [box((out(x, w, side), 6.7, -0.5), (1, 1, 1), 'gem'), box((mid(x, w), 6.7, -3.0), (1, 1, 1), 'gem')])
                           + [{'bone': 'rightArm', 'pivot': [-3.3, 6.8, -1.6], 'scale': 0.4, 'anim': 'glint', 'phase': 1.3, 'rate': 2.2, 'hide': 'chest', 'boxes': [box((-2.5, -2.5, 0), (5, 5, 0), 'star'), box((0, -2.5, -2.5), (0, 5, 5), 'starside')]}])
     # gauntlets from the future: dark plates with lines of light
     H['cybergauntlets'] = ('Cyber rękawice', 'Cyber gauntlets', cuffs(5, 7) + cuffs(5, 7, 'gline', grow=HAND_GROW + 0.06, glow=True))
@@ -2185,13 +2187,13 @@ def hands_items():
     H['knightgauntlets'] = ('Rękawice rycerza', 'Knight gauntlets', cuffs(6, 6) + on_arms(lambda x, w, side: [box((x, 3.4, -2), (w, 2, 4), 'flare' + ('s' if w == 3 else ''), inflate=1.0)]))
     # black leather bands with steel studs
     H['studbands'] = ('Opaski z ćwiekami', 'Studded wristbands', cuffs(7.6, 3, 'band', grow=0.6) + on_arms(
-        lambda x, w, side: [box((out(x, w, side), 6.1, z), (1, 1, 1), 'stud', inflate=-0.15) for z in (-1.7, 0.7)] + [box((x + (w - 1) / 2, 6.1, -3.0), (1, 1, 1), 'stud', inflate=-0.15), box((x + (w - 1) / 2, 6.1, 2.0), (1, 1, 1), 'stud', inflate=-0.15)]))
+        lambda x, w, side: [box((out(x, w, side), 6.1, z), (1, 1, 1), 'stud', inflate=-0.15) for z in (-1.7, 0.7)] + [box((x + dx, 6.1, z), (1, 1, 1), 'stud', inflate=-0.15) for dx in ((0.3, w - 1.3) if w == 4 else (1,)) for z in (-3.0, 2.0)]))
     # a biker's fingerless gloves: the fingers stay bare
-    H['fingerless'] = ('Rękawiczki bez palców', 'Fingerless gloves', cuffs(7, 4))
+    H['fingerless'] = ('Rękawiczki bez palców', 'Fingerless gloves', cuffs(7, 4) + cuffs(6.6, 1, 'strap', grow=0.66))
     # a smartwatch on the left wrist (its screen is lit), a braided bracelet on the right one
     H['watch'] = ('Zegarek i bransoletka', 'Watch and bracelet', cuffs(8, 2, 'strap', grow=0.6, only='L') + cuffs(8.4, 1, 'braid', grow=0.62, only='R')
-                  + on_arms(lambda x, w, side: [box((x + w - 0.2, 5.6, -1.5), (1, 3, 3), 'case', inflate=-0.1)], only='L')
-                  + on_arms(lambda x, w, side: [box((x + w + 0.72, 6, -1), (0, 2, 2), 'screen')], only='L', glow=True, anim='pulse'))
+                  + on_arms(lambda x, w, side: [box((mid(x, w, 3), 5.5, -3.0), (3, 3, 1), 'case', inflate=-0.1)], only='L')
+                  + on_arms(lambda x, w, side: [box((mid(x, w, 2), 6, -2.94), (2, 2, 0), 'screen')], only='L', glow=True, anim='pulse'))
     return {iid: {'slot': 'hands', 'name': name, 'nameEn': en, 'density': 2, 'parts': parts} for iid, (name, en, parts) in H.items()}
 
 
@@ -2251,20 +2253,22 @@ def paint_hands(iid, px, areas, k):
                 return None  # the fingers
             if y == h - 3:
                 return grey  # the rolled edge
-            return grey if y == 0 else black
+            return (44, 42, 50) if (x + y) % 4 == 0 else black
 
         def knuckles(x, y, w, h):
             if y >= h - 2:
                 return None
-            return red if y == 0 and 2 <= x <= w - 3 else grey if 3 <= y <= 4 and x % 2 == 1 else leather(x, y, w, h)
-        each_arm(P, 'glove', all=leather, left=knuckles, right=knuckles, top=solid(grey), bottom=solid(None))
+            return grey if y == h - 3 or (3 <= y <= 4 and x % 2 == 1) else leather(x, y, w, h)
+        each_arm(P, 'glove', all=leather, left=knuckles, right=knuckles, front=knuckles, top=solid(None), bottom=solid(None))
+        # the strap at the wrist: red, with a steel buckle on the front
+        each_arm(P, 'strap', all=lambda x, y, w, h: tone(red, 0.75) if y == h - 1 else red, front=lambda x, y, w, h: STEEL_L if abs(x - (w - 1) / 2) < 1.5 else red, top=solid(None), bottom=solid(None))
     elif iid == 'watch':
         P('strapL', all=lambda x, y, w, h: (40, 40, 48) if y in (0, h - 1) else (24, 24, 30), top=solid(None), bottom=solid(None))
         P('strapLs', all=lambda x, y, w, h: (40, 40, 48) if y in (0, h - 1) else (24, 24, 30), top=solid(None), bottom=solid(None))
         beads = ((255, 90, 110), (255, 220, 90), (90, 220, 140), (90, 170, 255), (200, 120, 255))
         for key in ('braidR', 'braidRs'):
             P(key, all=lambda x, y, w, h: beads[(x // 2) % len(beads)] if y == 0 else tone(beads[(x // 2) % len(beads)], 0.7), top=solid(None), bottom=solid(None))
-        P('case', all=solid((70, 72, 84)), top=solid((110, 112, 126)), left=lambda x, y, w, h: (14, 16, 22), right=lambda x, y, w, h: (14, 16, 22))
+        P('case', all=solid((70, 72, 84)), top=solid((110, 112, 126)), front=lambda x, y, w, h: (150, 152, 166) if x in (0, w - 1) or y in (0, h - 1) else (14, 16, 22))
         face = ['....', '.cc.', '...c', 'mmm.']
         P('screen', all=lambda x, y, w, h: raw(CYAN) if face[y][x] == 'c' else raw(MAGENTA) if face[y][x] == 'm' else None)
     else:
@@ -2290,15 +2294,16 @@ def neck_items():
     # a white collar and a red tie with stripes
     N['tie'] = ('Krawat', 'Tie', [neck_shell(10, tex='tie'), body(box((-1, 0.4, -3), (2, 2, 1), 'knot'), hide='chest')])
     # a bow tie
-    N['bowtie'] = ('Muszka', 'Bow tie', [neck_shell(2, tex='band'), body(box((-3, 0.2, -3.2), (2, 2, 1), 'bow'), box((1, 0.2, -3.2), (2, 2, 1), 'bow', mirror=True), box((-1, 0.6, -3.4), (2, 1, 1), 'bowknot'), hide='chest')])
+    N['bowtie'] = ('Muszka', 'Bow tie', [neck_shell(2, tex='band'), body(box((-3.5, 0.3, -3.2), (3, 3, 1), 'bow'), box((0.5, 0.3, -3.2), (3, 3, 1), 'bow', mirror=True), box((-0.75, 1.05, -3.5), (1.5, 1.5, 1), 'bowknot'), hide='chest')])
     # a cowboy's neckerchief: a red triangle with white dots, tied at the back
     N['kerchief'] = ('Chusta kowboja', 'Neckerchief', [neck_shell(6, tex='kerchief', grow=0.66), body(box((-1, 0.5, 2.5), (2, 2, 1), 'tieknot'), hide='chest')])
     # a gold medal on a ribbon
     N['medal'] = ('Medal', 'Medal', [neck_shell(7, tex='ribbon'), W.piece('body', (0, 6, -2.8), [box((-1.5, 6, -3.3), (3, 3, 1), 'disc')], 'dangle', rate=0.12, hide='chest'), W.G.glint((0.5, 7, -3.7), 0.2, 2.6)])
     # headphones resting round the neck, their lights beating
     N['neckphones'] = ('Słuchawki na szyi', 'Headphones round the neck', [
-        body(box((-5.2, 0.4, -2.6), (2, 3, 3), 'cup'), box((3.2, 0.4, -2.6), (2, 3, 3), 'cup', mirror=True), box((-4.6, 0.2, 0.4), (1, 1, 2.4), 'arm'), box((3.6, 0.2, 0.4), (1, 1, 2.4), 'arm'), box((-4.6, 0.2, 2.4), (9.2, 1, 1), 'bandback'), hide='chest'),
-        body(box((-5.26, 1.4, -1.6), (0, 1, 1), 'led'), box((5.26, 1.4, -1.6), (0, 1, 1), 'led'), hide='chest', glow=True, anim='pulse'),
+        body(box((-4.7, 0.5, -3.5), (3, 4, 1.5), 'cup'), box((1.7, 0.5, -3.5), (3, 4, 1.5), 'cup', mirror=True), box((-5.1, -0.5, -2.6), (1, 1.5, 5.2), 'arm'), box((4.1, -0.5, -2.6), (1, 1.5, 5.2), 'arm'),
+             box((-5.1, -0.5, 2.3), (10.2, 1.5, 1), 'bandback'), hide='chest'),
+        body(box((-3.7, 2, -3.54), (1, 1, 0), 'led'), box((2.7, 2, -3.54), (1, 1, 0), 'led'), hide='chest', glow=True, anim='pulse'),
     ])
     # a garland of flowers from the islands
     N['lei'] = ('Wieniec hawajski', 'Flower lei', [neck_shell(7, tex='lei', grow=0.72)])
@@ -2348,10 +2353,16 @@ def paint_neck(iid, px, areas, k):
         P('tie', front=front, back=lambda x, y, w, h: (white if y == 0 else shade) if y <= 1 else None, side=lambda x, y, w, h: (white if y == 0 else shade) if y <= 1 else None, top=solid(None), bottom=solid(None))
         P('knot', all=solid(red), front=lambda x, y, w, h: red_d if y == h - 1 or x in (0, w - 1) else red)
     elif iid == 'bowtie':
-        black, grey, red = (26, 24, 30), (70, 68, 80), (190, 30, 50)
+        silk, silk_l, silk_d = (110, 50, 190), (170, 110, 240), (64, 24, 120)
         P('band', all=lambda x, y, w, h: (250, 250, 252) if y <= 1 else None, top=solid(None), bottom=solid(None))
-        P('bow', front=lambda x, y, w, h: grey if x == 0 or (x == 1 and y in (0, h - 1)) else red if (x + y) % 3 == 0 else black, all=solid(black))
-        P('bowknot', all=solid(red))
+
+        def bow(x, y, w, h):
+            # a wing of the bow: wide at its outer edge (x = 0), pinched toward the knot
+            if abs(y - (h - 1) / 2) > (h / 2) * (1 - 0.55 * x / (w - 1)):
+                return None
+            return silk_d if x == 0 or y == h - 1 else (255, 255, 255) if (x % 3, y % 3) == (1, 1) else silk_l if y == 0 else silk
+        P('bow', front=bow, back=bow, all=solid(None))
+        P('bowknot', all=solid(silk_d), front=lambda x, y, w, h: silk_l if y == 0 else silk)
     elif iid == 'kerchief':
         red, red_d, white = (214, 40, 44), (150, 20, 30), (255, 255, 255)
 
@@ -2382,7 +2393,10 @@ def paint_neck(iid, px, areas, k):
         P('disc', front=disc, back=disc, all=solid(None))
     elif iid == 'neckphones':
         black, grey, red = (28, 28, 36), (70, 72, 86), (226, 50, 60)
-        P('cup', all=lambda x, y, w, h: grey if x in (0, w - 1) or y in (0, h - 1) else black, left=lambda x, y, w, h: red if 1 <= x <= w - 2 and 1 <= y <= h - 2 else grey, right=lambda x, y, w, h: (40, 40, 50))
+        def cushion(x, y, w, h):
+            r = math.hypot((x - (w - 1) / 2) / (w / 2), (y - (h - 1) / 2) / (h / 2))
+            return black if r > 1.05 else grey if r > 0.78 else red if r > 0.42 else (255, 130, 130) if (x, y) == (2, 2) else tone(red, 0.8)
+        P('cup', all=solid(black), front=cushion, top=solid(grey))
         P('arm', all=solid(grey))
         P('bandback', all=lambda x, y, w, h: red if y == 0 else black)
         P('led', all=solid(raw((255, 90, 100))))
@@ -2413,6 +2427,8 @@ def items():
     out.update(auras())
     out.update(hats())
     out.update(pets())
+    out.update(hands_items())
+    out.update(neck_items())
     return out
 
 

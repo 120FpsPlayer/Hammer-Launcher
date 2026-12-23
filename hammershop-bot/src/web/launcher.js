@@ -27,9 +27,9 @@
  *                         A Hammer Client older than 2.6.0 (User-Agent) gets the still look-alike in `looks` too for a
  *                         cape it cannot draw (a design, an item cape, a moving cape newer than it) – it would draw none
  *   PUT cape              Bearer, { cape: "<capeId>" | "design" | null, design?: "<code>", cosmetics?: { wings, halo, haloStyle, hat, pet, trail,
- *                         sword, pickaxe, bow, shirt, pants, shoes, face, back, aura } | null } → { cape, cosmetics? } –
+ *                         sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back, aura } | null } → { cape, cosmetics? } –
  *                         cosmetics (Hammer+): wings / hat / pet / trail ids, the item skins (sword / pickaxe / bow) and
- *                         the wardrobe (shirt / pants / shoes / face / back / aura – COSMETICS) or null, halo true /
+ *                         the wardrobe (shirt / pants / shoes / hands / neck / face / back / aura – COSMETICS) or null, halo true /
  *                         false and which one (haloStyle; left out = the golden one); a slot left out of it = none (a
  *                         launcher older than the pets sends no `pet`); cosmetics
  *                         left out (older launchers) = no change, null = none. Or, for the capes everybody may wear (FREE_CAPES),
@@ -255,7 +255,7 @@ const COSMETICS = Object.freeze({
   haloStyle: codes.UNLOCKS.halo,
   // item skins: the look of the sword, pickaxe and bow in the hand (Hammer Client 3.0.1; older ones ignore them)
   ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
-  // the wardrobe: shirt, pants, shoes, face, back, aura (a Hammer Client that does not know a slot ignores it)
+  // the wardrobe: shirt, pants, shoes, hands, neck, face, back, aura (a Hammer Client that does not know a slot ignores it)
   ...Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
 });
 /** The slots that came after the first ones: a launcher that does not send one wears nothing there. */
@@ -335,7 +335,7 @@ function designBody(cape, design) {
 }
 
 /**
- * body.cosmetics → { wings, halo, haloStyle, hat, pet, trail, sword, pickaxe, bow, shirt, pants, shoes, face, back,
+ * body.cosmetics → { wings, halo, haloStyle, hat, pet, trail, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back,
  * aura } (null / false = none); undefined when it was not sent (older launchers).
  */
 function cosmeticsBody(value) {

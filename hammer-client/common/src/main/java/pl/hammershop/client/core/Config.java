@@ -104,7 +104,7 @@ public final class Config {
     public transient String pet = "";
     /** The trail picked in the launcher ("" = none): worn with Hammer+, or when it is the player's own ("unlocked.trail") – see Cosmetics.own. */
     public transient String trail = "";
-    /** The wardrobe picked in the launcher, slot ({@link Cosmetics#WORN_SLOTS}: shirt, pants, shoes, back, face, aura) → id – see Cosmetics.own. */
+    /** The wardrobe picked in the launcher, slot ({@link Cosmetics#WORN_SLOTS}: shirt, pants, shoes, hands, neck, back, face, aura) → id – see Cosmetics.own. */
     public transient Map<String, String> worn = Map.of();
     /** Item skins picked in the launcher, slot → id ("sword" → "sword_fire"): worn with Hammer+ or when owned – see ItemSkins.own. */
     public transient Map<String, String> itemSkins = Map.of();
@@ -382,7 +382,7 @@ public final class Config {
 
     /**
      * … and the slots of the item skins ("sword", "pickaxe", "bow" – see {@link ItemSkins}): ids as in itemskins.json;
-     * and the wardrobe's ({@link Cosmetics#WORN_SLOTS}: "shirt", "pants", "shoes", "back", "face", "aura").
+     * and the wardrobe's ({@link Cosmetics#WORN_SLOTS}: "shirt", "pants", "shoes", "hands", "neck", "back", "face", "aura").
      */
     private static List<String> withItemSkins(List<String> slots) {
         List<String> out = new java.util.ArrayList<>(slots);

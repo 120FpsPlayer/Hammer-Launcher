@@ -407,9 +407,9 @@ function cosmeticsOf(mc, now = Date.now()) {
 
 /**
  * The slots of a look that came after the first ones – the item skins (sword, pickaxe, bow) and the wardrobe (shirt,
- * pants, shoes, face, back, aura; ids already checked) – with only what is worn; null for none.
+ * pants, shoes, hands, neck, face, back, aura; ids already checked) – with only what is worn; null for none.
  */
-const ITEM_SKIN_SLOTS = ['sword', 'pickaxe', 'bow', 'shirt', 'pants', 'shoes', 'face', 'back', 'aura'];
+const ITEM_SKIN_SLOTS = ['sword', 'pickaxe', 'bow', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'];
 function itemSkinsOf(look) {
   const out = {};
   for (const slot of ITEM_SKIN_SLOTS) if (typeof look?.[slot] === 'string' && look[slot]) out[slot] = look[slot];

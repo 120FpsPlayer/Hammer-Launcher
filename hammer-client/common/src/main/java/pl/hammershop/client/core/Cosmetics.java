@@ -33,6 +33,9 @@ public final class Cosmetics {
     public static final String SHIRT = "shirt";
     public static final String PANTS = "pants";
     public static final String SHOES = "shoes";
+    // … and two more places of their own: the hands (gloves, bracelets, a watch) and the neck (a scarf, a chain, a tie)
+    public static final String HANDS = "hands";
+    public static final String NECK = "neck";
     public static final String BACK = "back";
     public static final String FACE = "face";
     public static final String AURA = "aura";
@@ -40,7 +43,7 @@ public final class Cosmetics {
      * The slots of the wardrobe, in the order they are drawn (what lies under comes first): one item each, worn on the
      * player's own bones – {@link Look#worn}. An older Hammer Client simply does not know them.
      */
-    public static final List<String> WORN_SLOTS = List.of(PANTS, SHOES, SHIRT, FACE, BACK, AURA);
+    public static final List<String> WORN_SLOTS = List.of(PANTS, SHOES, SHIRT, HANDS, NECK, FACE, BACK, AURA);
 
     /**
      * What a player wears: a cape (null = none), wings, a halo, a hat, a pet and a trail (ids, null = none), and the
@@ -460,7 +463,7 @@ public final class Cosmetics {
 
     /**
      * What the shop's server says one player wears: {"cape":…, "capeDesign":…, "wings":…, "halo":true, "haloStyle":…,
-     * "hat":…, "pet":…, "trail":…, "shirt":…, "pants":…, "shoes":…, "back":…, "face":…, "aura":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign"; an
+     * "hat":…, "pet":…, "trail":…, "shirt":…, "pants":…, "shoes":…, "hands":…, "neck":…, "back":…, "face":…, "aura":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign"; an
      * item cape (Przedmioty na kod) is "cape": "item/&lt;key&gt;" – its picture comes from the shop ({@link ItemCapes}).
      */
     public static Look parseLook(JsonElement e) {

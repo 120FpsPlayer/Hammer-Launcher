@@ -190,7 +190,7 @@ function plus(x) {
     text(
       `### ${x.E('sparkles')} Co dostajesz od razu\n` +
         `> ${x.E('crown')} **4 oryginalne peleryny** – Złota, Królewska, Mróz i Karmazyn\n` +
-        `> ${x.E('sparkles')} **Po 4 pierwsze rzeczy z każdego rodzaju** – koszulki i bluzy, spodnie, buty, rzeczy na twarz i na plecy, aury, skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów, a do tego wszystkie nieba w grze\n` +
+        `> ${x.E('sparkles')} **Po 4 pierwsze rzeczy z każdego rodzaju** – koszulki i bluzy, spodnie, buty, rzeczy na dłonie, na szyję, na twarz i na plecy, aury, skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów, a do tego wszystkie nieba w grze\n` +
         `> ${x.E('mlotek')} **Wszystko inne w Sklepie 50% taniej** – i **10 młotków codziennie** za darmo, do odebrania w Sklepie\n` +
         `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła, własne tło menu w grze i **Kreator peleryny**\n` +
         `> ${x.E('star')} Znaczek Hammer+ (młotek z plusem) przed nickiem na liście graczy (Tab)\n` +

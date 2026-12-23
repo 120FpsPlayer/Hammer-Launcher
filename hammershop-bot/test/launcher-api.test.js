@@ -414,7 +414,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   // … and the item skins as Hammer Client's itemskins.json lists them (hammer-client/tools/gen_itemskins.py writes it)
   const skins = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/itemskins.json'), 'utf8'));
   const wardrobe = Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, ids(slot)]));
-  assert.deepEqual(codes.WARDROBE_SLOTS, ['shirt', 'pants', 'shoes', 'face', 'back', 'aura']);
+  assert.deepEqual(codes.WARDROBE_SLOTS, ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
   for (const slot of codes.WARDROBE_SLOTS) assert.ok(wardrobe[slot].length >= 6, `${slot}: something to choose from`);
   assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: mod.trails.map((t) => t.id), ...skins, ...wardrobe });
   // every one of them has a Polish name, and no id stands in two slots (the mod and the launcher's pictures go by id)

@@ -2647,6 +2647,294 @@
     }
   },
   {
+    "id": "mittens",
+    "slot": "hands",
+    "name": "Zimowe rękawiczki",
+    "nameEn": "Winter mittens",
+    "front": {
+      "x": -0.85,
+      "y": 14.25,
+      "w": 17.7,
+      "h": 6.27
+    },
+    "back": {
+      "x": -0.85,
+      "y": 14.25,
+      "w": 17.7,
+      "h": 6.27
+    }
+  },
+  {
+    "id": "boxinggloves",
+    "slot": "hands",
+    "name": "Rękawice bokserskie",
+    "nameEn": "Boxing gloves",
+    "front": {
+      "x": -0.95,
+      "y": 13.48,
+      "w": 17.9,
+      "h": 7.37
+    },
+    "back": {
+      "x": -0.95,
+      "y": 13.48,
+      "w": 17.9,
+      "h": 7.37
+    }
+  },
+  {
+    "id": "goldbracelets",
+    "slot": "hands",
+    "name": "Złote bransolety",
+    "nameEn": "Gold bracelets",
+    "front": {
+      "x": -0.9,
+      "y": 15.58,
+      "w": 17.8,
+      "h": 3.24
+    },
+    "back": {
+      "x": -0.9,
+      "y": 15.58,
+      "w": 17.8,
+      "h": 3.24
+    }
+  },
+  {
+    "id": "cybergauntlets",
+    "slot": "hands",
+    "name": "Cyber rękawice",
+    "nameEn": "Cyber gauntlets",
+    "front": {
+      "x": -0.58,
+      "y": 12.42,
+      "w": 17.16,
+      "h": 8.16
+    },
+    "back": {
+      "x": -0.58,
+      "y": 12.42,
+      "w": 17.16,
+      "h": 8.16
+    }
+  },
+  {
+    "id": "knightgauntlets",
+    "slot": "hands",
+    "name": "Rękawice rycerza",
+    "nameEn": "Knight gauntlets",
+    "front": {
+      "x": -1.0,
+      "y": 12.4,
+      "w": 18.0,
+      "h": 8.12
+    },
+    "back": {
+      "x": -1.0,
+      "y": 12.4,
+      "w": 18.0,
+      "h": 8.12
+    }
+  },
+  {
+    "id": "studbands",
+    "slot": "hands",
+    "name": "Opaski z ćwiekami",
+    "nameEn": "Studded wristbands",
+    "front": {
+      "x": -0.75,
+      "y": 15.0,
+      "w": 17.5,
+      "h": 4.2
+    },
+    "back": {
+      "x": -0.75,
+      "y": 15.0,
+      "w": 17.5,
+      "h": 4.2
+    }
+  },
+  {
+    "id": "fingerless",
+    "slot": "hands",
+    "name": "Rękawiczki bez palców",
+    "nameEn": "Fingerless gloves",
+    "front": {
+      "x": -0.66,
+      "y": 13.94,
+      "w": 17.32,
+      "h": 5.58
+    },
+    "back": {
+      "x": -0.66,
+      "y": 13.94,
+      "w": 17.32,
+      "h": 5.58
+    }
+  },
+  {
+    "id": "watch",
+    "slot": "hands",
+    "name": "Zegarek i bransoletka",
+    "nameEn": "Watch and bracelet",
+    "front": {
+      "x": -0.62,
+      "y": 15.4,
+      "w": 17.22,
+      "h": 3.2
+    },
+    "back": {
+      "x": -0.6,
+      "y": 15.4,
+      "w": 17.22,
+      "h": 3.2
+    }
+  },
+  {
+    "id": "scarf",
+    "slot": "neck",
+    "name": "Szalik",
+    "nameEn": "Scarf",
+    "front": {
+      "x": 3.15,
+      "y": 7.15,
+      "w": 9.7,
+      "h": 8.85
+    },
+    "back": {
+      "x": 3.15,
+      "y": 7.15,
+      "w": 9.7,
+      "h": 3.7
+    }
+  },
+  {
+    "id": "goldchain",
+    "slot": "neck",
+    "name": "Złoty łańcuch",
+    "nameEn": "Gold chain",
+    "front": {
+      "x": 3.38,
+      "y": 7.38,
+      "w": 9.24,
+      "h": 9.24
+    },
+    "back": {
+      "x": 3.38,
+      "y": 7.38,
+      "w": 9.24,
+      "h": 9.24
+    }
+  },
+  {
+    "id": "tie",
+    "slot": "neck",
+    "name": "Krawat",
+    "nameEn": "Tie",
+    "front": {
+      "x": 3.38,
+      "y": 7.38,
+      "w": 9.24,
+      "h": 11.24
+    },
+    "back": {
+      "x": 3.38,
+      "y": 7.38,
+      "w": 9.24,
+      "h": 11.24
+    }
+  },
+  {
+    "id": "bowtie",
+    "slot": "neck",
+    "name": "Muszka",
+    "nameEn": "Bow tie",
+    "front": {
+      "x": 3.38,
+      "y": 7.38,
+      "w": 9.24,
+      "h": 3.92
+    },
+    "back": {
+      "x": 3.38,
+      "y": 7.38,
+      "w": 9.24,
+      "h": 3.24
+    }
+  },
+  {
+    "id": "kerchief",
+    "slot": "neck",
+    "name": "Chusta kowboja",
+    "nameEn": "Neckerchief",
+    "front": {
+      "x": 3.34,
+      "y": 7.34,
+      "w": 9.32,
+      "h": 7.32
+    },
+    "back": {
+      "x": 3.34,
+      "y": 7.34,
+      "w": 9.32,
+      "h": 7.32
+    }
+  },
+  {
+    "id": "medal",
+    "slot": "neck",
+    "name": "Medal",
+    "nameEn": "Medal",
+    "front": {
+      "x": 3.38,
+      "y": 7.38,
+      "w": 9.24,
+      "h": 9.62
+    },
+    "back": {
+      "x": 3.38,
+      "y": 7.38,
+      "w": 9.24,
+      "h": 8.24
+    }
+  },
+  {
+    "id": "neckphones",
+    "slot": "neck",
+    "name": "Słuchawki na szyi",
+    "nameEn": "Headphones round the neck",
+    "front": {
+      "x": 2.9,
+      "y": 7.5,
+      "w": 10.2,
+      "h": 5.0
+    },
+    "back": {
+      "x": 2.9,
+      "y": 7.5,
+      "w": 10.2,
+      "h": 1.5
+    }
+  },
+  {
+    "id": "lei",
+    "slot": "neck",
+    "name": "Wieniec hawajski",
+    "nameEn": "Flower lei",
+    "front": {
+      "x": 3.28,
+      "y": 7.28,
+      "w": 9.44,
+      "h": 8.44
+    },
+    "back": {
+      "x": 3.28,
+      "y": 7.28,
+      "w": 9.44,
+      "h": 8.44
+    }
+  },
+  {
     "id": "glasses",
     "slot": "face",
     "name": "Okulary",
@@ -3365,8 +3653,8 @@
   {
     "id": "butterflies",
     "slot": "aura",
-    "name": "Motyle",
-    "nameEn": "Butterflies",
+    "name": "Rój motyli",
+    "nameEn": "Butterfly swarm",
     "front": {
       "x": -6,
       "y": -8,

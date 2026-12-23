@@ -34,8 +34,10 @@
     shirt: ['Koszulka / bluza', 'Ubrania', 'shirt'],
     pants: ['Spodnie', 'Ubrania', 'walk'],
     shoes: ['Buty', 'Ubrania', 'run'],
+    hands: ['Na dłonie', 'Ubrania', 'hand'],
     gear: ['Akcesorium', 'Akcesoria', 'bag'],
     face: ['Na twarz', 'Akcesoria', 'eye'],
+    neck: ['Na szyję', 'Akcesoria', 'medal'],
     back: ['Na plecy', 'Akcesoria', 'bag'],
     aura: ['Aura', 'Aury', 'sun'],
   };
@@ -65,8 +67,8 @@
   /* ── Skórki przedmiotów (Hammer Client 2.9): the sword, the pickaxe and the bow in the hand ── */
   const ITEM_KINDS = ['sword', 'pickaxe', 'bow'];
   /** The wardrobe's kinds (worn like a hat – one per place), and the shelf each stands on. */
-  const WORN_KINDS = ['shirt', 'pants', 'shoes', 'face', 'back', 'aura'];
-  const WORN_SHELF = { shirt: 'clothes', pants: 'clothes', shoes: 'clothes', face: 'gear', back: 'gear' };
+  const WORN_KINDS = ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'];
+  const WORN_SHELF = { shirt: 'clothes', pants: 'clothes', shoes: 'clothes', hands: 'clothes', neck: 'gear', face: 'gear', back: 'gear' };
   /** The kinds whose picture shows the thing from behind – it is worn on the back. */
   const BACK_PICS = ['wings', 'back'];
   /** The shelf of a kind: the three item skins share „Przedmioty”, the clothes „Ubrania”, face and back „Akcesoria”. */
@@ -376,6 +378,8 @@
     if (kind === 'shirt') return 'Leży na tułowiu i rękach Twojej skórki – pasuje do szerokich i wąskich rąk, zbroja zakłada się na wierzch. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'pants') return 'Leżą na nogach Twojej skórki i ruszają się razem z nimi. Widzisz je Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'shoes') return 'Siedzą na stopach Twojej skórki. Widzisz je Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'hands') return 'Siedzi na dłoniach i nadgarstkach Twojej skórki – pasuje do szerokich i wąskich rąk, także na rękawie bluzy. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'neck') return 'Wisi na szyi Twojej skórki, na wierzchu koszulki – pod napierśnikiem tego nie widać. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'face') return 'Siedzi na twarzy Twojej skórki – pod hełmem tego nie widać. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'back') return 'Wisi na plecach Twojej skórki – z elytrą tego nie widać. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'aura') return 'Krąży wokół Ciebie w grze. Widzisz ją Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';

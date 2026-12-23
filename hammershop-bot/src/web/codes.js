@@ -113,6 +113,9 @@ const UNLOCKS = Object.freeze({
   shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks', 'bunnyslippers', 'wingedshoes',
     'knightboots', 'samuraisandals', 'pirateboots', 'basketshoes', 'cyberboots', 'cowboyboots', 'flipflops', 'rocketboots',
   ],
+  // on the hands and round the neck (hammer-client/tools/gen_wardrobe2.py) – slots of their own, worn over a shirt
+  hands: ['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets', 'knightgauntlets', 'studbands', 'fingerless', 'watch'],
+  neck: ['scarf', 'goldchain', 'tie', 'bowtie', 'kerchief', 'medal', 'neckphones', 'lei'],
   face: ['glasses', 'sunglasses', 'ninjamask', 'bandana', 'eyepatch', 'cybervisor',
     'respirator', 'monocle', 'skigoggles', 'glasses3d', 'heartglasses', 'onimask', 'beard', 'vrheadset',
   ],
@@ -130,13 +133,13 @@ const UNLOCKS = Object.freeze({
 /** The slots of the item skins (a part of UNLOCKS): worn like cosmetics, drawn on the item in the hand. */
 const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow']);
 /** The slots of the wardrobe (a part of UNLOCKS): worn by id like wings or a hat – one thing per slot. */
-const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'face', 'back', 'aura']);
+const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
 /** The Hammer+ emotes played by two (Emotki w duecie) – only who invites must own one; the free „Piątka” is not here. */
 const DUO_EMOTES = Object.freeze(['hug', 'duodance']);
 const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', ...DUO_EMOTES]);
 const SLOT_NAMES = {
   cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga',
-  shirt: 'Koszulka / bluza', pants: 'Spodnie', shoes: 'Buty', face: 'Na twarz', back: 'Na plecy', aura: 'Aura',
+  shirt: 'Koszulka / bluza', pants: 'Spodnie', shoes: 'Buty', hands: 'Na dłonie', neck: 'Na szyję', face: 'Na twarz', back: 'Na plecy', aura: 'Aura',
   sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku',
 };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
@@ -174,6 +177,10 @@ const NAMES = Object.freeze({
   shoes: { sneakers: 'Trampki', boots: 'Glany', goldshoes: 'Złote buty', neonkicks: 'Neonowe buty', bunnyslippers: 'Kapcie króliczki', wingedshoes: 'Skrzydlate sandały',
     knightboots: 'Buty rycerza', samuraisandals: 'Sandały samuraja', pirateboots: 'Buty pirata', basketshoes: 'Buty koszykarskie', cyberboots: 'Cyber buty', cowboyboots: 'Kowbojki z ostrogami', flipflops: 'Klapki', rocketboots: 'Buty rakietowe',
   },
+  hands: { mittens: 'Zimowe rękawiczki', boxinggloves: 'Rękawice bokserskie', goldbracelets: 'Złote bransolety', cybergauntlets: 'Cyber rękawice',
+    knightgauntlets: 'Rękawice rycerza', studbands: 'Opaski z ćwiekami', fingerless: 'Rękawiczki bez palców', watch: 'Zegarek i bransoletka',
+  },
+  neck: { scarf: 'Szalik', goldchain: 'Złoty łańcuch', tie: 'Krawat', bowtie: 'Muszka', kerchief: 'Chusta kowboja', medal: 'Medal', neckphones: 'Słuchawki na szyi', lei: 'Wieniec hawajski' },
   face: { glasses: 'Okulary', sunglasses: 'Okulary przeciwsłoneczne', ninjamask: 'Maska ninja', bandana: 'Bandana', eyepatch: 'Opaska pirata', cybervisor: 'Cyber wizjer',
     respirator: 'Cyber maska', monocle: 'Monokl', skigoggles: 'Gogle narciarskie', glasses3d: 'Okulary 3D', heartglasses: 'Okulary serduszka', onimask: 'Maska oni', beard: 'Broda pirata', vrheadset: 'Gogle VR',
   },
@@ -181,7 +188,7 @@ const NAMES = Object.freeze({
     turtleshell: 'Skorupa żółwia', balloons: 'Balony', skateboard: 'Deskorolka na plecach', teddy: 'Miś w plecaku', banner: 'Sztandar samuraja', anchor: 'Kotwica na plecach', boombox: 'Boombox na plecach', battleaxe: 'Topór na plecach',
   },
   aura: { magiccircle: 'Magiczny krąg', stars: 'Gwiezdny wir', planets: 'Układ planetarny', bubble: 'Tarcza energii', lanterns: 'Lampiony', firering: 'Krąg ognia',
-    energyrings: 'Pierścienie energii', stormcloud: 'Burzowa chmura', heartaura: 'Wir serduszek', blizzard: 'Śnieżna zamieć', butterflies: 'Motyle', musicaura: 'Winyl i nutki',
+    energyrings: 'Pierścienie energii', stormcloud: 'Burzowa chmura', heartaura: 'Wir serduszek', blizzard: 'Śnieżna zamieć', butterflies: 'Rój motyli', musicaura: 'Winyl i nutki',
   },
   sword: { sword_hammer: 'Hammer', sword_fire: 'Ognisty', sword_ice: 'Lodowy', sword_neon: 'Neonowy', sword_emerald: 'Szmaragdowy', sword_cosmic: 'Kosmiczny' },
   pickaxe: { pickaxe_hammer: 'Hammer', pickaxe_fire: 'Ognisty', pickaxe_ice: 'Lodowy', pickaxe_neon: 'Neonowy', pickaxe_emerald: 'Szmaragdowy', pickaxe_cosmic: 'Kosmiczny' },
@@ -891,7 +898,7 @@ function publicItem(item, owner = null) {
 
 /**
  * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, face, back, aura } (trail and the item skins: bought in
+ * emotes, skies, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back, aura } (trail and the item skins: bought in
  * „Sklep” or on a code; skies: on a code or bought before 18 December – Hammer+ gives every sky; a launcher before
  * 2.0.1 does not read them; the wardrobe slots: a launcher or a Hammer Client that does not know them leaves them be).
  */

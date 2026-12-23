@@ -88,6 +88,8 @@ const KINDS = Object.freeze({
   shirt: { name: 'Koszulka / bluza', price: 500 },
   pants: { name: 'Spodnie', price: 400 },
   shoes: { name: 'Buty', price: 250 },
+  hands: { name: 'Na dłonie', price: 250 },
+  neck: { name: 'Na szyję', price: 250 },
   face: { name: 'Na twarz', price: 250 },
   back: { name: 'Na plecy', price: 400 },
   aura: { name: 'Aura', price: 600 },

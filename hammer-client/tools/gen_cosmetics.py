@@ -859,7 +859,7 @@ ITEMS.update(_new)
 for _iid, _style in gen_wardrobe.WING_STYLES.items():
     ITEMS[_iid]['wing'] = _style
 # every kind together, in the order the launcher shows the kinds
-SLOT_ORDER = ('wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'face', 'back', 'aura')
+SLOT_ORDER = ('wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura')
 ITEMS = dict(sorted(ITEMS.items(), key=lambda kv: SLOT_ORDER.index(kv[1]['slot'])))
 
 
@@ -1917,7 +1917,7 @@ def main():
                 pic.save(os.path.join(ui_dir, f'{iid}-{view}.png'), optimize=True)
                 # the round on the ground lies behind the legs; a shield stands in front of the whole figure
                 entry[view] = {**place, **({} if iid == 'bubble' else {'under': True})}
-        elif item['slot'] in ('shirt', 'pants', 'shoes', 'face', 'back'):
+        elif item['slot'] in ('shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back'):
             for view in ('front', 'back'):
                 pic, place = gen_wardrobe.project_worn(item, tex, areas, view)
                 if pic is None:
