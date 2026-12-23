@@ -160,6 +160,11 @@ const STYLE_SLOTS = Object.freeze(['title', 'entrance']);
 const FREE_SPRAYS = Object.freeze(['spray_hammer', 'spray_gg', 'spray_smile', 'spray_arrow']);
 /** The titles nobody buys: earned by playing (src/web/titles.js), or handed out with a code. */
 const EARNED_TITLES = Object.freeze(['title_og', 'title_regular', 'title_veteran', 'title_nolife', 'title_recruiter', 'title_photographer', 'title_champion', 'title_creator']);
+/**
+ * The title of the launcher's owner („CEO” – the owner, 23 December: „tylko ja mogę go mieć”). Deliberately not in UNLOCKS: no code,
+ * prize, price or Hammer+ set can name it. src/web/titles.js hands it to one Minecraft account.
+ */
+const OWNER_TITLES = Object.freeze(['title_ceo']);
 /** The slots of the wardrobe (a part of UNLOCKS): worn by id like wings or a hat – one thing per slot. */
 const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
 /** The Hammer+ emotes played by two (Emotki w duecie) – only who invites must own one; the free „Piątka” is not here. */
@@ -238,6 +243,7 @@ const NAMES = Object.freeze({
     title_dragonslayer: 'Pogromca smoka', title_nightowl: 'Nocny marek', title_speedrunner: 'Speedrunner', title_survivor: 'Ocalały', title_ninja: 'Ninja', title_afkmaster: 'Mistrz AFK', title_millionaire: 'Milioner',
     title_farmer: 'Farmer', title_parkour: 'Król parkouru', title_bedwars: 'Pogromca łóżek', title_collector: 'Kolekcjoner', title_foodie: 'Głodomór',
     title_og: 'OG', title_regular: 'Stały gracz', title_veteran: 'Weteran', title_nolife: 'No-life', title_recruiter: 'Rekruter', title_photographer: 'Fotograf', title_champion: 'Mistrz konkursu', title_creator: 'Twórca',
+    title_ceo: 'CEO',
   },
   entrance: {
     entrance_lightning: 'Piorun', entrance_portal: 'Portal', entrance_fireworks: 'Fajerwerki', entrance_confetti: 'Deszcz konfetti', entrance_hammerfall: 'Uderzenie młota', entrance_meteor: 'Meteor', entrance_smoke: 'Dym ninja',
@@ -993,7 +999,7 @@ function itemRow(item, now = Date.now()) {
 }
 
 module.exports = {
-  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
+  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, OWNER_TITLES, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,

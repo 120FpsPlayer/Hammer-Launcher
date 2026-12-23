@@ -27,6 +27,7 @@ public final class EntranceModule extends Module implements PanelHeader {
 
     private final Setting.Bool others = bool("others", true);
     private final Setting.Bool sound = bool("sound", true);
+    private final Setting.Bool camera = bool("camera", true);
     private final Setting.Bool singleplayer = bool("singleplayer", true);
 
     public EntranceModule() {
@@ -40,6 +41,11 @@ public final class EntranceModule extends Module implements PanelHeader {
 
     public boolean sound() {
         return sound.on();
+    }
+
+    /** „Animacja kamery”: the camera flies out and back into the eyes ({@link pl.hammershop.client.core.Arrival}). */
+    public boolean camera() {
+        return camera.on();
     }
 
     /** „Także w jednym graczu”: the own one plays in a world of one's own too. */

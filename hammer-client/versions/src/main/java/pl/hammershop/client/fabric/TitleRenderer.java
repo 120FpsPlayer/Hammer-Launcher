@@ -117,7 +117,7 @@ public final class TitleRenderer {
                 double distSq = distSq(player, camera);
                 boolean tag;
                 if (self) {
-                    if (player.isInvisible() || player.isSpectator() || FabricPlatform.INSTANCE.hudHidden()) continue;
+                    if (player.isInvisible() || player.isSpectator() || PerfKinds.hudHidden()) continue;
                     tag = ownTag;
                 } else {
                     if (!named(mc, player, distSq)) continue;

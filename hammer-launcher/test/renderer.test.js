@@ -1061,6 +1061,17 @@ ui('Skórka → Styl: a title is bought and worn, an earned one is worn at once,
     assert.equal(await page.locator('.styles-card .hcos.spr.locked').count(), 16);
     await page.locator('.hcos[data-cosmetic="spray_gg"]').click();
     await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('wciśnij V')));
+    // „CEO” is one account's title: nobody else's list, count or goals have it
+    await page.locator('.hcos-slot[data-slot="title"]').click();
+    assert.equal(await page.locator('[data-cosmetic="title_ceo"]').count(), 0);
+    assert.equal(await page.locator('.hcos-slot[data-slot="title"] i').innerText(), '28');
+    await page.evaluate(() => (window.__ceo = true));
+    await nav('Graj');
+    await nav('Skórka');
+    await page.locator('.wr-tab[data-tab="styles"]').click();
+    await page.locator('.hcos-slot[data-slot="title"]').click();
+    await until(() => document.querySelector('.hcos.ttl[data-cosmetic="title_ceo"]:not(.locked)')?.textContent.includes('Tylko Twój'));
+    assert.equal(await page.locator('.ttl-goal').count(), 8);
     // what was earned is not a thing „from a code”
     await page.locator('.wr-tab[data-tab="codes"]').click();
     assert.equal(await page.locator('.code-item').count(), 0);

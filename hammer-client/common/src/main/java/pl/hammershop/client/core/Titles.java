@@ -34,7 +34,9 @@ public final class Titles {
     private static final float BAND = 9, SLANT = 5;
     /** Sparks: this many runners round the plate, each with a tail of this many smaller ones; and glints on the picture. */
     private static final int RUNNERS = 2, TAIL = 4, GLINTS = 1;
-    public static final int MAX_QUADS = 4 + 2 + RUNNERS * TAIL + GLINTS;
+    /** „CEO” – the one title nobody else has – gets twice the sparks. */
+    private static final int OWNER_RUNNERS = 4;
+    public static final int MAX_QUADS = 4 + 2 + OWNER_RUNNERS * TAIL + GLINTS;
 
     /** One title as its file says: the two colours (0xRRGGBB), the picture's number, a plate or not. */
     public record Title(String id, String pl, String en, int from, int to, int icon, boolean plate) {
@@ -257,9 +259,10 @@ public final class Titles {
         float x0 = 3.5f, x1 = w - 2.5f, y0 = HEIGHT - 13.5f, y1 = HEIGHT - 1.5f;
         float round = 2 * (x1 - x0) + 2 * (y1 - y0);
         double go = seconds * 34 + (seed & 255);
-        for (int k = 0; k < RUNNERS; k++) {
+        int runners = Styles.OWNER_TITLES.contains(title.id) ? OWNER_RUNNERS : RUNNERS;
+        for (int k = 0; k < runners; k++) {
             for (int i = 0; i < TAIL; i++) {
-                float at = (float) ((go + k * round / RUNNERS - i * 3.4) % round);
+                float at = (float) ((go + k * round / runners - i * 3.4) % round);
                 if (at < 0) at += round;
                 float x, y;
                 if (at < x1 - x0) {

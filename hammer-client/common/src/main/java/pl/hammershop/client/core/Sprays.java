@@ -196,6 +196,9 @@ public final class Sprays {
     private static String dimension = "";
     private static long lastOwn;
     private static long keyDown;
+    /** When a picture was picked on the emote wheel, 0 = none waits. */
+    private static long wantedAt;
+    private static boolean keyChecked;
     private static int ticks;
 
     private static volatile boolean busyPoll;
@@ -488,6 +491,33 @@ public final class Sprays {
         return c == null || c.plusCovers(Styles.SPRAY, id);
     }
 
+    /** The slice of the emote wheel's page „Graffiti” that opens the whole wall ({@link pl.hammershop.client.screens.SpraysScreen}). */
+    public static final String ALL = "all";
+
+    /**
+     * The emote wheel's page „Graffiti”: what the player may spray, in the order of the wall, then what Hammer+ or the shop
+     * would add – seven pictures, the picked one always among them – and {@link #ALL}.
+     */
+    public static List<String> wheel() {
+        Config c = Hammer.config();
+        boolean plus = Hammer.plus();
+        List<String> out = new ArrayList<>(8);
+        for (int pass = 0; pass < 2; pass++) {
+            for (String id : Styles.SPRAYS) if (out.size() < 7 && Styles.maySpray(c, id, plus) == (pass == 0)) out.add(id);
+        }
+        String chosen = chosen();
+        if (chosen != null && !out.contains(chosen) && !out.isEmpty()) out.set(out.size() - 1, chosen);
+        out.add(ALL);
+        return out;
+    }
+
+    /** Picked on the wheel: this one is sprayed as soon as the wheel is gone. */
+    public static void fromWheel(String id) {
+        if (Modules.graffiti == null || !Styles.maySpray(Hammer.config(), id, Hammer.plus())) return;
+        Modules.graffiti.pick(id);
+        wantedAt = System.currentTimeMillis();
+    }
+
     /** The picture's main colours (the mist of the can, the glow in the picker). */
     public static int[] colors(String id) {
         return COLORS.getOrDefault(id, COLORS.get("spray_hammer"));
@@ -536,6 +566,17 @@ public final class Sprays {
     private static void key(Platform p, Game g, long now) {
         String id = pl.hammershop.client.api.Keys.SPRAY.id;
         boolean may = on() && g.inWorld() && p.inGameFocus();
+        if (may && !keyChecked) {
+            keyChecked = true;
+            freeKey(p, id);
+        }
+        if (wantedAt != 0) {
+            if (now - wantedAt > 1500 || !on() || !g.inWorld()) wantedAt = 0;
+            else if (may) {
+                wantedAt = 0;
+                spray(now);
+            }
+        }
         if (p.keyPressed(id) && may && keyDown == 0) keyDown = now;
         if (keyDown == 0) return;
         if (!may) keyDown = 0;
@@ -546,6 +587,20 @@ public final class Sprays {
             keyDown = 0;
             Hammer.open(new pl.hammershop.client.screens.SpraysScreen());
         }
+    }
+
+    /**
+     * V is a key other mods like too – voice chat opens its window with it, and then nothing can be sprayed. Once, and only
+     * while the player has not picked a key of their own: graffiti moves to a key nobody uses, and the chat says which.
+     */
+    private static void freeKey(Platform p, String id) {
+        Config c = Hammer.config();
+        if (c == null || c.sprayKeyMoved) return;
+        String[] moved = p.freeKey(id);
+        if (moved == null) return;
+        c.sprayKeyMoved = true;
+        c.markDirty();
+        p.localChat(Hammer.t("spray.key_moved", moved[2], moved[1], moved[0], p.keyName(pl.hammershop.client.api.Keys.EMOTES.id)));
     }
 
     /** Which world and dimension this is; another one than before → its own cells. */
@@ -885,6 +940,8 @@ public final class Sprays {
         connection.clear();
         lastOwn = 0;
         keyDown = 0;
+        wantedAt = 0;
+        keyChecked = false;
         nextPoll = 0;
         quietUntil = 0;
         asked = "";

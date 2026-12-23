@@ -36,6 +36,7 @@ public final class Freelook extends Module {
             if (!Hammer.game().inWorld()) want = false;
         }
         if (want && !active) {
+            pl.hammershop.client.core.Arrival.cancel(p);
             yaw = Hammer.game().yaw();
             pitch = Hammer.game().pitch();
             savedCamera = p.cameraMode();

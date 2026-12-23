@@ -37,6 +37,15 @@ public final class SpraysScreen extends UiScreen {
     private String shown;
     private float shownAt = -10;
 
+    public SpraysScreen() {
+        this(false);
+    }
+
+    /** `clicked`: opened from the emote wheel or a button – no key is held, so letting one go picks nothing. */
+    public SpraysScreen(boolean clicked) {
+        released = clicked;
+    }
+
     /** The locked picture whose note was shown last, or null. */
     public String note() {
         return note;

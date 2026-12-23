@@ -9,6 +9,8 @@ import pl.hammershop.client.core.Config;
 import pl.hammershop.client.core.Duo;
 import pl.hammershop.client.core.Emotes;
 import pl.hammershop.client.core.PetTricks;
+import pl.hammershop.client.core.Sprays;
+import pl.hammershop.client.core.Styles;
 import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
@@ -36,9 +38,12 @@ import java.nio.charset.StandardCharsets;
  * the pair facing each other. Picking one invites the player looked at ({@link Duo#invite}); alone in the world the
  * page says a second Hammer Client player is needed.
  *
- * <p>The last page, „Zwierzak”, gives the player's pet the word ({@link PetTricks}): five tricks for every pet, all free,
+ * <p>The page „Zwierzak” gives the player's pet the word ({@link PetTricks}): five tricks for every pet, all free,
  * each slice showing this very pet doing it; the pet and its name are in the middle. Without a pet the slices are grey,
  * other pets take turns on them, and the page says where to get one.
+ *
+ * <p>The last page, „Graffiti” ({@link Sprays#wheel}), sprays a picture on the wall the player looks at – no key of its own
+ * needed; its last slice opens the wall with all of them. Not there where graffiti is switched off.
  */
 public class EmotesScreen extends UiScreen {
     private static final int STOP = -2;
@@ -55,6 +60,8 @@ public class EmotesScreen extends UiScreen {
     private boolean released;
     private final float[] pose = new float[Emotes.SIZE];
     private int page;
+    /** The page „Graffiti” as it is shown in this frame. */
+    private java.util.List<String> sprays = java.util.List.of();
     /** When the page last turned (ui.time) and which way (1 = on, -1 = back): the figures swing in from that side. */
     private float turnedAt = -10;
     private int turnedBy;
@@ -106,7 +113,9 @@ public class EmotesScreen extends UiScreen {
 
         int pages = Emotes.pages();
         int n = Emotes.PAGE;
+        if (page >= pages) page = 0; // (graffiti was switched off)
         boolean petPage = page == Emotes.petPage();
+        boolean sprayPage = page == Emotes.sprayPage();
         String pet = petPage ? PetTricks.pet() : null;
         float step = (float) (2 * Math.PI / n);
         // the title above, the ring with its page dots, the name under it (and the way to Hammer+ without it) – all above
@@ -139,13 +148,15 @@ public class EmotesScreen extends UiScreen {
         if (by != 0 && pages > 1) {
             turn(ui, Emotes.turn(page, by), by);
             petPage = page == Emotes.petPage();
+            sprayPage = page == Emotes.sprayPage();
             pet = petPage ? PetTricks.pet() : null;
         }
+        sprays = sprayPage ? Sprays.wheel() : java.util.List.of();
 
         float dx = ui.mx - cx;
         float dy = ui.my - cy;
         float dist = (float) Math.hypot(dx, dy);
-        boolean playing = Emotes.own() != null && !petPage;
+        boolean playing = Emotes.own() != null && !petPage && !sprayPage;
         int hovered = -1;
         // with Hammer+ anywhere around the ring points at a slice; without it only the ring does (the way to Hammer+ is below)
         if (!onPager && dist > inner * 0.86f && (plus || petPage || dist < outer + 6)) {
@@ -223,13 +234,34 @@ public class EmotesScreen extends UiScreen {
                     Draw.alpha(Draw.mix(Theme.DIM, Theme.accentLight(), h), in), Font.BOLD);
                 continue;
             }
+            if (sprayPage) {
+                // a picture on its slice, the picked one in a ring of light; the last slice: all of them
+                float ps = (outer - inner) * (Sprays.ALL.equals(id) ? 0.4f : 0.66f) * (1 + 0.09f * h);
+                boolean picked = id.equals(Sprays.chosen());
+                int glow = Sprays.ALL.equals(id) ? Theme.accentLight() : 0xFF000000 | Sprays.colors(id)[0];
+                if (h > 0.01f || picked) d.glow(sx, sy, (outer - inner) * 0.56f, Draw.alpha(glow, (0.3f * h + (picked ? 0.16f : 0)) * fade));
+                if (Sprays.ALL.equals(id)) {
+                    d.icon("palette", sx - ps / 2f, sy - ps * 0.68f, ps, Draw.alpha(Draw.mix(Theme.MUTED, Theme.accentLight(), h), fade));
+                    d.textCentered(Hammer.t("spray.all"), sx, sy + ps * 0.46f, Math.max(6.5f, Math.min(8, outer * 0.066f)), Draw.alpha(Draw.mix(Theme.MUTED, Theme.TEXT, h), fade), Font.BOLD);
+                } else {
+                    float up = locked ? ps * 0.1f : 0;
+                    if (picked) d.ring(sx, sy - up, ps * 0.6f, Draw.alpha(Theme.accent(), 0.85f * fade));
+                    SpraysScreen.picture(d, id, sx - ps / 2f, sy - ps / 2f - up, ps, Draw.alpha(locked ? 0xFF6E6A66 : 0xFFFFFFFF, (0.86f + 0.14f * h) * fade));
+                    if (locked) lockMark(d, Sprays.inPlus(id), sx, sy + ps * 0.3f, Math.max(0.6f, Math.min(1.1f, ps / 58f)), fade);
+                }
+                double na = a - step * 0.36;
+                float nr = outer - Math.max(10, outer * 0.08f);
+                d.textCentered(String.valueOf(k + 1), cx + (float) Math.cos(na) * nr, cy + (float) Math.sin(na) * nr - 4.5f, 8.5f,
+                    Draw.alpha(Draw.mix(Theme.DIM, locked ? PlusBadge.GOLD : Theme.accentLight(), h), in), Font.BOLD);
+                continue;
+            }
             if (Emotes.duo(id)) {
                 // a pair facing each other, the „2” mark by them
                 float tall = (outer - inner) * 0.6f * (1 + 0.07f * h);
                 if (h > 0.01f) d.glow(sx, sy, (outer - inner) * 0.6f, Draw.alpha(locked ? PlusBadge.GOLD : Theme.accentLight(), (locked ? 0.14f : 0.2f) * h * fade));
                 pair(d, id, hot ? ui.time % (Emotes.length(id) / 1000f) : Emotes.still(id), sx, sy - (locked ? tall * 0.12f : 0), tall, locked, (0.8f + 0.2f * h) * fade);
                 twoMark(d, sx + tall * 0.62f, sy - tall * 0.62f, 0.85f, fade);
-                if (locked) lockMark(d, id, sx, sy + tall * 0.4f, Math.max(0.6f, Math.min(1.1f, tall / 46f)), fade);
+                if (locked) lockMark(d, Emotes.inPlus(id, Hammer.config()), sx, sy + tall * 0.4f, Math.max(0.6f, Math.min(1.1f, tall / 46f)), fade);
                 double na = a - step * 0.36;
                 float nr = outer - Math.max(10, outer * 0.08f);
                 d.textCentered(String.valueOf(k + 1), cx + (float) Math.cos(na) * nr, cy + (float) Math.sin(na) * nr - 4.5f, 8.5f,
@@ -246,7 +278,7 @@ public class EmotesScreen extends UiScreen {
             float tall = (outer - inner) * 0.68f * (1 + 0.07f * h);
             // a locked figure stands a little higher: its „Hammer+” mark goes at its feet, clear of the rim and the page dots
             EmoteFigure.draw(d, pose, sx, sy - (locked ? tall * 0.1f : 0), tall, yaw, locked ? LOCKED_LOOK : PLUS_LOOK, (0.8f + 0.2f * h) * fade * (locked ? 0.88f : 1));
-            if (locked) lockMark(d, id, sx, sy + tall * 0.35f, Math.max(0.6f, Math.min(1.1f, tall / 62f)), fade);
+            if (locked) lockMark(d, Emotes.inPlus(id, Hammer.config()), sx, sy + tall * 0.35f, Math.max(0.6f, Math.min(1.1f, tall / 62f)), fade);
             double na = a - step * 0.36;
             float nr = outer - Math.max(10, outer * 0.08f);
             d.textCentered(String.valueOf(k + 1), cx + (float) Math.cos(na) * nr, cy + (float) Math.sin(na) * nr - 4.5f, 8.5f,
@@ -298,16 +330,16 @@ public class EmotesScreen extends UiScreen {
 
         // above the wheel: what this is and its key
         boolean duoPage = page == Emotes.duoPage();
-        String title = Hammer.t(duoPage ? "emotes.duo.title" : petPage ? "emotes.pet.title" : "emotes.title");
+        String title = Hammer.t(duoPage ? "emotes.duo.title" : petPage ? "emotes.pet.title" : sprayPage ? "spray.title" : "emotes.title");
         String key = p.keyName(Keys.EMOTES.id);
         float kw = Math.max(16, d.textWidth(key, 7.5f, Font.BOLD) + 10);
         float tw = d.textWidth(title, 9, Font.BOLD) + kw + 44;
         float tx = cx - tw / 2f;
         float ty = cy - outer - 32;
         d.shadow(tx, ty, tw, 22, 8, Draw.alpha(0xFF000000, 0.35f * in));
-        d.panel(tx, ty, tw, 22, 11, Draw.alpha(Theme.PANEL_SOLID, 0.92f * in), Draw.alpha(duoPage || petPage ? Draw.mix(Theme.LINE_STRONG, Theme.accent(), 0.5f) : Theme.LINE_STRONG, in));
+        d.panel(tx, ty, tw, 22, 11, Draw.alpha(Theme.PANEL_SOLID, 0.92f * in), Draw.alpha(duoPage || petPage || sprayPage ? Draw.mix(Theme.LINE_STRONG, Theme.accent(), 0.5f) : Theme.LINE_STRONG, in));
         if (duoPage) twoMark(d, tx + 15, ty + 11, 1, in);
-        else d.icon(petPage ? "pet" : "emote", tx + 10, ty + 6, 10, Draw.alpha(Theme.accent(), in));
+        else d.icon(petPage ? "pet" : sprayPage ? "palette" : "emote", tx + 10, ty + 6, 10, Draw.alpha(Theme.accent(), in));
         d.textIn(title, tx + 25, ty, 22, 9, Draw.alpha(Theme.TEXT, in), Font.BOLD);
         float kx = tx + tw - kw - 8;
         d.panel(kx, ty + 4, kw, 14, 4, Draw.alpha(0xFF2A2017, in), Draw.alpha(Theme.LINE_STRONG, in));
@@ -317,6 +349,8 @@ public class EmotesScreen extends UiScreen {
         float below = cy + outer + ph + 2;
         if (petPage) {
             petLines(ui, pet, hovered >= 0 ? at(hovered) : null, key, cx, below, noting && anim && since < 0.4f ? (float) Math.sin(since * 50) * 3 * (1 - since / 0.4f) : 0, in);
+        } else if (sprayPage) {
+            sprayLines(ui, noting ? note : hovered >= 0 ? at(hovered) : null, key, cx, below, noting && anim && since < 0.4f ? (float) Math.sin(since * 50) * 3 * (1 - since / 0.4f) : 0, in);
         } else if (noting) {
             float k = Math.min(1, since / 0.12f) * Math.min(1, (NOTE_S - since) / 0.3f);
             float shake = anim && since < 0.4f ? (float) Math.sin(since * 50) * 3 * (1 - since / 0.4f) : 0;
@@ -343,7 +377,7 @@ public class EmotesScreen extends UiScreen {
 
         // without Hammer+: the way to it, always at the bottom (every trick of a pet is free: not there)
         if (!plus && !petPage) {
-            String text = Hammer.t("emotes.more");
+            String text = Hammer.t(sprayPage ? "spray.more" : "emotes.more");
             Config c = Hammer.config();
             boolean shop = c != null && !c.plusShopUrl().isEmpty();
             String label = Hammer.t("plus.get");
@@ -389,8 +423,9 @@ public class EmotesScreen extends UiScreen {
         }
     }
 
-    /** What is on slice `k` of the page shown: an emote, on the page „Zwierzak” a trick; null for an empty one. */
+    /** What is on slice `k` of the page shown: an emote, on „Zwierzak” a trick, on „Graffiti” a picture; null for an empty one. */
     private String at(int k) {
+        if (page == Emotes.sprayPage()) return k >= 0 && k < sprays.size() ? sprays.get(k) : null;
         return page == Emotes.petPage() ? PetTricks.at(k) : Emotes.at(page, k);
     }
 
@@ -466,8 +501,24 @@ public class EmotesScreen extends UiScreen {
         d.textCentered("sit".equals(trick) && !up ? how + " – " + Hammer.t("emotes.pet.stays") : how, cx, y + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
     }
 
-    /** A Hammer+ emote the player cannot play (no Hammer+ running, not owned through a code). */
+    /** Under the page „Graffiti”: the picture pointed at and how to spray it, or how the page works. */
+    private void sprayLines(Ui ui, String id, String key, float cx, float y, float shake, float in) {
+        Draw d = ui.d;
+        if (id == null) {
+            d.textCentered(Hammer.t("emotes.spray.hint"), cx, y + 3, 8, Draw.alpha(Theme.MUTED, in), Font.MEDIUM);
+            d.textCentered(Hammer.t("spray.key", Hammer.platform().keyName(Keys.SPRAY.id)), cx, y + 19, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
+            return;
+        }
+        boolean all = Sprays.ALL.equals(id);
+        d.textCentered(Hammer.t(all ? "spray.all.title" : "spray." + id), cx, y, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
+        if (!all && !Styles.maySpray(Hammer.config(), id, Hammer.plus())) lockLine(d, cx + shake, y + 24, Hammer.t(Sprays.inPlus(id) ? "spray.locked" : "spray.shop"), in);
+        else d.textCentered(all ? Hammer.t("spray.all.how") : Hammer.t(released ? "emotes.spray.click" : "emotes.spray.release", key), cx, y + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
+    }
+
+    /** A Hammer+ emote the player cannot play, or a picture they cannot spray (no Hammer+ running, not owned through a code). */
     private static boolean locked(String id, boolean plus) {
+        if (Sprays.ALL.equals(id)) return false;
+        if (Styles.valid(Styles.SPRAY, id) != null) return !Styles.maySpray(Hammer.config(), id, plus);
         return !PetTricks.known(id) && !Emotes.allowed(id, plus, Hammer.config());
     }
 
@@ -475,6 +526,23 @@ public class EmotesScreen extends UiScreen {
     private boolean pick(Ui ui, String id) {
         if (!Emotes.available()) {
             Hammer.back(this);
+            return true;
+        }
+        if (page == Emotes.sprayPage()) {
+            if (Sprays.ALL.equals(id)) {
+                Hammer.platform().clickSound();
+                Hammer.open(new SpraysScreen(true));
+                return true;
+            }
+            if (locked(id, Hammer.plus())) {
+                note = id;
+                noteAt = ui.time;
+                released = true;
+                return false;
+            }
+            Hammer.platform().clickSound();
+            Hammer.back(this);
+            Sprays.fromWheel(id);
             return true;
         }
         if (page == Emotes.petPage()) {
@@ -592,9 +660,9 @@ public class EmotesScreen extends UiScreen {
     }
 
     /** The „🔒 Hammer+” mark under a locked emote's figure, centred on cx, its top at y (`s`: its size, 1 = normal). */
-    private static void lockMark(Draw d, String id, float cx, float y, float s, float alpha) {
-        // „Hammer+” on an emote Hammer+ gives, „Sklep” on one bought only in the launcher's shop
-        String label = Emotes.inPlus(id, Hammer.config()) ? "Hammer+" : Hammer.t("plus.shop_badge");
+    private static void lockMark(Draw d, boolean inPlus, float cx, float y, float s, float alpha) {
+        // „Hammer+” on what Hammer+ gives, „Sklep” on what is only bought in the launcher's shop
+        String label = inPlus ? "Hammer+" : Hammer.t("plus.shop_badge");
         float text = 6.5f * s;
         float h = 12 * s;
         float w = d.textWidth(label, text, Font.BOLD) + 19 * s;

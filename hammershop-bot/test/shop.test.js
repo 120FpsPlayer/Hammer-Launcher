@@ -210,6 +210,7 @@ test('the catalogue matches what the launcher API and Hammer Client know', () =>
   assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'title').map((e) => e.id), [...styles.title.sold, ...styles.title.earned]);
   assert.deepEqual([codes.EARNED_TITLES, codes.FREE_SPRAYS], [styles.title.earned, styles.spray.free]);
   assert.ok(shop.BUILT_IN.filter((e) => e.kind === 'title').every((e) => e.sale === styles.title.sold.includes(e.id)));
+  assert.deepEqual(codes.OWNER_TITLES, styles.title.owner); // „CEO”: not in the catalogue at all
   assert.deepEqual(shop.FOR_SALE.filter((e) => e.kind === 'entrance').map((e) => e.id), styles.entrance);
   assert.deepEqual(shop.FOR_SALE.filter((e) => e.kind === 'spray').map((e) => e.id), styles.spray.sold);
   assert.deepEqual(require('../src/web/ingame').TRICKS, styles.trick);

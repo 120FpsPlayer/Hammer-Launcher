@@ -28,6 +28,7 @@
     {"id":"title_photographer","slot":"title","name":"Fotograf","earned":true},
     {"id":"title_champion","slot":"title","name":"Mistrz konkursu","earned":true},
     {"id":"title_creator","slot":"title","name":"Twórca","earned":true},
+    {"id":"title_ceo","slot":"title","name":"CEO","earned":true,"owner":true},
     {"id":"entrance_lightning","slot":"entrance","name":"Piorun"},
     {"id":"entrance_portal","slot":"entrance","name":"Portal"},
     {"id":"entrance_fireworks","slot":"entrance","name":"Fajerwerki"},

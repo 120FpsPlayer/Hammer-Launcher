@@ -69,7 +69,7 @@ class DuoTest {
     @Test
     void theWheelHasAPageForTwo() {
         int duo = Emotes.duoPage();
-        assertEquals(Emotes.pages() - 2, duo, "„W duecie” comes after the emotes played alone, before „Zwierzak”");
+        assertEquals(Emotes.petPage() - 1, duo, "„W duecie” comes after the emotes played alone, before „Zwierzak”");
         int found = 0;
         for (int s = 0; s < Emotes.PAGE; s++) {
             String id = Emotes.at(duo, s);

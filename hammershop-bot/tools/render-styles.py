@@ -24,6 +24,8 @@ def main():
     for path in sorted(glob.glob(os.path.join(SRC, 'titles', 'title_*.png'))):
         if path.endswith('-en.png'):
             continue  # the site is in Polish
+        if os.path.basename(path) == 'title_ceo.png':
+            continue  # one account's own title: the site shows what a player can have
         out = os.path.join(OUT, os.path.basename(path)[:-4] + '.webp')
         Image.open(path).convert('RGBA').save(out, lossless=True, method=6)
         total += os.path.getsize(out)

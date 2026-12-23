@@ -419,7 +419,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const wardrobe = Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, ids(slot)]));
   assert.deepEqual(codes.WARDROBE_SLOTS, ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
   for (const slot of codes.WARDROBE_SLOTS) assert.ok(wardrobe[slot].length >= 6, `${slot}: something to choose from`);
-  assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: mod.trails.map((t) => t.id), ...skins, title: [...styles.title.sold, ...styles.title.earned], entrance: styles.entrance, ...wardrobe });
+  assert.deepEqual(launcher.COSMETICS, { wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: mod.trails.map((t) => t.id), ...skins, title: [...styles.title.sold, ...styles.title.earned, ...styles.title.owner], entrance: styles.entrance, ...wardrobe });
   // every one of them has a Polish name, and no id stands in two slots (the mod and the launcher's pictures go by id)
   const everyId = [...Object.entries(launcher.COSMETICS)].flatMap(([slot, list]) => list.map((id) => [slot === 'haloStyle' ? 'halo' : slot, id]));
   for (const [slot, id] of everyId) assert.ok(codes.NAMES[slot]?.[id], `${slot}/${id} has a name`);

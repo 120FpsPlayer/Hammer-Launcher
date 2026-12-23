@@ -11,6 +11,8 @@ public final class FakeRealms implements Platform.RealmBook {
     public final List<RealmEntry> realms = new ArrayList<>();
     public final List<String> calls = new ArrayList<>();
     public int status = 1;
+    public String trouble;
+    public int invites;
     public int opened;
     public int closed;
     public int ticks;
@@ -31,6 +33,10 @@ public final class FakeRealms implements Platform.RealmBook {
     @Override public void close() { closed++; }
     @Override public void tick() { ticks++; }
     @Override public int status() { return status; }
+    @Override public String trouble() { return trouble; }
+    @Override public void showTrouble() { calls.add("trouble"); }
+    @Override public int invites() { return invites; }
+    @Override public void showInvites() { calls.add("invites"); }
     @Override public List<RealmEntry> list() { return status == 1 ? realms : List.of(); }
     @Override public void play(int index) { calls.add("play:" + realms.get(index).id()); }
 }

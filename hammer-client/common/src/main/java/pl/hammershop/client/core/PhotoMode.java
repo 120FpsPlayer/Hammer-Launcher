@@ -37,6 +37,7 @@ public final class PhotoMode {
     /** Into photo mode: third person, the HUD away, the camera in front of the player looking back at them. */
     public void open(Platform p, Game g) {
         if (active) return;
+        Arrival.cancel(p);
         if (Modules.freelook != null) Modules.freelook.onDisable(); // it would put the camera back in the middle of ours
         cameraBefore = p.cameraMode();
         hudBefore = p.hudHidden();

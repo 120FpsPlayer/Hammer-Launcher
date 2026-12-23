@@ -1893,8 +1893,8 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC < 1.19
         if (feature == Feature.OPTIONS_SCREEN) return false;
         //#endif
-        // Realms in the Hammer look listens to the game's own Realms data – written for the newest game only
-        //#if MC >= 26.4
+        // Realms in the Hammer look listens to the game's own Realms data, which has a place of its own from 1.20.2 on
+        //#if MC >= 1.20.2
         if (feature == Feature.REALMS_SCREEN) return true;
         //#else
         if (feature == Feature.REALMS_SCREEN) return false;
@@ -1961,7 +1961,7 @@ public final class FabricPlatform implements Platform, Game {
         return worldBook;
     }
 
-    //#if MC >= 26.4
+    //#if MC >= 1.20.2
     private static RealmBook realmBook;
     private static boolean realmBookFailed;
 
@@ -2020,7 +2020,7 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC < 1.17
         new net.minecraft.realms.RealmsBridge().switchToRealms(parent);
         //#else
-        setScreen(new com.mojang.realmsclient.RealmsMainScreen(parent));
+        setScreen(OwnScreens.classic(new com.mojang.realmsclient.RealmsMainScreen(parent)));
         //#endif
     }
 
@@ -2379,6 +2379,36 @@ public final class FabricPlatform implements Platform, Game {
             m.setKey(m.getDefaultKey());
         }
         saveKeys();
+    }
+
+    /** Keys the game leaves alone, the handiest first. */
+    private static final int[] SPARE_KEYS = {
+        InputConstants.KEY_N, InputConstants.KEY_R, InputConstants.KEY_G, InputConstants.KEY_X, InputConstants.KEY_I, InputConstants.KEY_O, InputConstants.KEY_COMMA, InputConstants.KEY_PERIOD,
+        InputConstants.KEY_SEMICOLON, InputConstants.KEY_BACKSLASH, InputConstants.KEY_F7, InputConstants.KEY_F9, InputConstants.KEY_F10,
+    };
+
+    @Override
+    public String[] freeKey(String id) {
+        KeyMapping m = KEYS.get(id);
+        if (m == null || m.isUnbound() || !m.isDefault()) return null;
+        KeyMapping other = sharing(m);
+        if (other == null) return null;
+        String old = keyName(id);
+        for (int code : SPARE_KEYS) {
+            m.setKey(InputConstants.Type.KEYSYM.getOrCreate(code));
+            if (sharing(m) != null) continue;
+            KeyMapping.resetMapping();
+            mc().options.save();
+            return new String[] {Component.translatable(other.getName()).getString(), old, keyName(id)};
+        }
+        m.setKey(m.getDefaultKey());
+        return null;
+    }
+
+    /** Another binding on the same key (the F3 shortcuts do not count: they need F3 held). */
+    private static KeyMapping sharing(KeyMapping m) {
+        for (KeyMapping o : mc().options.keyMappings) if (o != m && m.same(o) && !debug(o)) return o;
+        return null;
     }
 
     private static void saveKeys() {

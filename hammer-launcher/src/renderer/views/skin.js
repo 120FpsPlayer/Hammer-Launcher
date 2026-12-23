@@ -72,7 +72,7 @@
   const STYLE_SLOTS = [
     ['title', 'Tytuł', 'Bez tytułu', 'medal', 'Tytuł stoi nad Twoim nickiem. U siebie zobaczysz go w widoku F5.'],
     ['entrance', 'Wejście', 'Zwykłe wejście', 'bolt', 'Efekt odpala się tam, gdzie stoisz, sekundę po wejściu na serwer.'],
-    ['spray', 'Graffiti', '', 'brush', 'W grze spójrz na ścianę i wciśnij V. Przytrzymaj V, żeby wybrać wzór.'],
+    ['spray', 'Graffiti', '', 'brush', 'W grze spójrz na ścianę i wciśnij V albo otwórz koło emotek (H) i wejdź na stronę „Graffiti”.'],
   ];
   let styleSlot = 'title';
 
@@ -845,7 +845,7 @@
       const sprayOpen = (id) => Object.hasOwn(HS.shopUi.FREE_SPRAYS, id) || mySprays.includes(id) || (plus && inSet(codes.plusSet?.spray, id));
       const allSprays = [...Object.keys(HS.shopUi.FREE_SPRAYS), ...Object.keys(HS.shopUi.SPRAYS)];
       const chips = STYLE_SLOTS.map(([id, title, none, ico]) => {
-        const list = id === 'spray' ? allSprays : looks.items.filter((c) => c.slot === id);
+        const list = id === 'spray' ? allSprays : looks.items.filter((c) => c.slot === id && (!c.owner || owns(id, c.id)));
         const on = id === 'spray' ? null : list.find((c) => c.id === looks[id]);
         const sub = id === 'spray' ? h('small.ellipsis', h('span', 'Masz'), ` ${allSprays.filter(sprayOpen).length} / ${allSprays.length}`) : h('small.ellipsis', on ? on.name : none);
         return h(
@@ -880,14 +880,16 @@
             const locked = !sprayOpen(id);
             return tile({
               key: id, cls: '.spr', pic: HS.shopUi.sprayPic(id), name: HS.shopUi.FREE_SPRAYS[id] ?? HS.shopUi.SPRAYS[id], sub: free ? 'Za darmo' : mySprays.includes(id) ? (bought('spray', id) ? 'Kupione' : 'Z kodu') : 'Hammer+', locked, shop: `spray/${id}`,
-              title: locked ? (inSet(codes.plusSet?.spray, id) ? 'Graffiti Hammer+ – kliknij, żeby zobaczyć' : 'Graffiti ze Sklepu – kliknij, żeby zobaczyć') : 'Masz to graffiti – malujesz je w grze klawiszem V',
+              title: locked ? (inSet(codes.plusSet?.spray, id) ? 'Graffiti Hammer+ – kliknij, żeby zobaczyć' : 'Graffiti ze Sklepu – kliknij, żeby zobaczyć') : 'Masz to graffiti – malujesz je w grze klawiszem V albo z koła emotek (H)',
               onClick: () => (locked ? openLocked(`spray/${id}`) : HS.toast('info', HS.shopUi.SPRAY_HOW)),
             });
           }),
         );
       } else {
         const current = looks[styleSlot] || '';
-        const list = looks.items.filter((c) => c.slot === styleSlot && !c.earned);
+        // („CEO” is the launcher owner's alone: nobody else's list has it)
+        const mine = looks.items.filter((c) => c.slot === styleSlot && c.owner && owns(styleSlot, c.id));
+        const list = [...mine, ...looks.items.filter((c) => c.slot === styleSlot && !c.earned)];
         const pic = (c) => (styleSlot === 'title' ? HS.shopUi.titlePic(c.id, c.name) : HS.shopUi.entrancePic(c.id));
         const cls = styleSlot === 'title' ? '.ttl' : '.ent';
         const none = tile({ key: `${styleSlot}:none`, cls, pic: h('div.hcos-pic.none', icon('close')), name: noneLabel, sub: styleSlot === 'title' ? 'Zdejmij' : 'Wyłącz', active: !current, title: noneLabel, onClick: (el) => current && wear(el, '') });
@@ -901,7 +903,7 @@
             const viaPlus = plus && inSet(looks.inPlus?.[styleSlot], c.id);
             const locked = !own && !viaPlus;
             return tile({
-              key: c.id, cls, pic: pic(c), name: c.name, sub: own && !viaPlus ? (bought(styleSlot, c.id) ? 'Kupione' : 'Z kodu') : 'Załóż', active, locked, shop: `${styleSlot}/${c.id}`,
+              key: c.id, cls, pic: pic(c), name: c.name, sub: c.owner ? 'Tylko Twój' : own && !viaPlus ? (bought(styleSlot, c.id) ? 'Kupione' : 'Z kodu') : 'Załóż', active, locked, shop: `${styleSlot}/${c.id}`,
               title: locked ? (inSet(looks.inPlus?.[styleSlot], c.id) ? 'W Hammer+ – kliknij, żeby zobaczyć' : 'Ze Sklepu – kliknij, żeby zobaczyć') : active ? 'To jest teraz wybrane' : 'Kliknij, żeby wybrać',
               onClick: (el) => (locked ? openLocked(`${styleSlot}/${c.id}`) : !active && wear(el, c.id)),
             });
@@ -929,7 +931,7 @@
     }
     /** „Do zdobycia”: the titles nobody can buy, each with what it asks for and how far one is (codeitems.js titles). */
     function earnedTitles(current, wear, owns) {
-      const list = looks.items.filter((c) => c.slot === 'title' && c.earned);
+      const list = looks.items.filter((c) => c.slot === 'title' && c.earned && !c.owner);
       if (!list.length) return null;
       const known = new Map((codes.titles ?? []).map((t) => [t.id, t]));
       const got = list.filter((c) => owns('title', c.id)).length;
@@ -1180,7 +1182,7 @@
                 const act = item.type === 'emote'
                   ? h('span.code-key', { title: 'Koło emotek w grze' }, 'H')
                   : item.slot === 'spray'
-                    ? h('span.code-key', { title: 'Malujesz w grze – spójrz na ścianę i wciśnij V' }, 'V')
+                    ? h('span.code-key', { title: 'Malujesz w grze – spójrz na ścianę i wciśnij V albo H → „Graffiti”' }, 'V')
                   : item.type === 'sky'
                     ? h('span.code-key', { title: 'Wybierasz w grze: Hammer Client → Świat → Niebo' }, icon('cloud-sun'))
                   : on

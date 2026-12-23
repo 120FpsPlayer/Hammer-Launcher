@@ -3,6 +3,7 @@ package pl.hammershop.client.core;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import pl.hammershop.client.Hammer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,8 +26,9 @@ class StylesTest {
 
     @Test
     void everyIdIsListedOnceUnderItsKind() throws Exception {
-        assertEquals(28, Styles.TITLES.size());
+        assertEquals(29, Styles.TITLES.size());
         assertEquals(8, Styles.EARNED_TITLES.size());
+        assertEquals(List.of("title_ceo"), Styles.OWNER_TITLES);
         assertEquals(12, Styles.ENTRANCES.size());
         assertEquals(24, Styles.SPRAYS.size());
         assertEquals(Styles.FREE_SPRAYS, Styles.SPRAYS.subList(0, Styles.FREE_SPRAYS.size()));
@@ -51,6 +53,30 @@ class StylesTest {
         assertEquals(List.of(true, false, true, true, false), List.of(Styles.maySpray(c, "spray_gg", false), Styles.maySpray(c, "spray_crown", false),
                 Styles.maySpray(c, "spray_crown", true), Styles.maySpray(c, "spray_wolf", false), Styles.maySpray(c, "spray_duck", true)));
         assertTrue(launcher("{\"cosmetics\":{\"title\":\"title_nowszy\",\"entrance\":5}}").styles.isEmpty(), "a newer title is left out");
+    }
+
+    @Test
+    void aTitleStandsOverTheOwnName() throws Exception {
+        pl.hammershop.client.preview.FakePlatform p = new pl.hammershop.client.preview.FakePlatform(tmp);
+        Hammer.init(p);
+        Config c = Hammer.config();
+        c.plusActive = false;
+        c.styles = Map.of();
+        assertFalse(Hammer.ownNameTag(), "without a title the game shows no name of one's own, as always");
+        Config owner = launcher("{\"cosmetics\":{\"title\":\"title_ceo\"},\"unlocked\":{\"title\":[\"title_ceo\"]}}");
+        assertEquals("title_ceo", Styles.own(owner, Styles.TITLE, false));
+        // nobody else gets „CEO”: not with Hammer+ and its set
+        assertNull(Styles.own(launcher("{\"cosmetics\":{\"title\":\"title_ceo\"},\"plusSet\":{\"title\":[\"title_pvpking\"]}}"), Styles.TITLE, true));
+        c.plusActive = true;
+        c.plusUntil = 0;
+        c.styles = Map.of(Styles.TITLE, "title_pvpking");
+        assertTrue(Hammer.ownNameTag());
+        pl.hammershop.client.module.Modules.titles.settings.stream().filter(s -> s.id.equals("name")).forEach(s -> ((pl.hammershop.client.module.Setting.Bool) s).set(false));
+        assertFalse(Hammer.ownNameTag(), "„Mój nick pod tytułem” off");
+        pl.hammershop.client.module.Modules.titles.settings.stream().filter(s -> s.id.equals("name")).forEach(s -> ((pl.hammershop.client.module.Setting.Bool) s).set(true));
+        pl.hammershop.client.module.Modules.streamer.setEnabled(true);
+        assertFalse(Hammer.ownNameTag(), "streamer mode hides the nick here too");
+        pl.hammershop.client.module.Modules.streamer.setEnabled(false);
     }
 
     @Test

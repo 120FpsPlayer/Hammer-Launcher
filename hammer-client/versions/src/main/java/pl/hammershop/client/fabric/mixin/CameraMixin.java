@@ -16,7 +16,7 @@ import pl.hammershop.client.fabric.FabricPlatform;
  * Freelook: the camera looks where the freelook module says, the player keeps facing where they were. 1.7 sneaking
  * (the 1.7 animations module): the camera goes down and up at once instead of gliding. Photo mode: the game's own
  * third-person camera at the distance picked there (the game still pulls it in front of any block in the way) and
- * tilted to the side.
+ * tilted to the side. An entrance ({@link pl.hammershop.client.core.Arrival}): the same camera flies out and back in.
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin {
@@ -37,12 +37,12 @@ public abstract class CameraMixin {
 
     @ModifyVariable(method = "setRotation", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private float hammer$yaw(float yaw) {
-        return Hammer.freelook() ? Hammer.freelookYaw() : yaw;
+        return Hammer.cameraYaw(yaw);
     }
 
     @ModifyVariable(method = "setRotation", at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private float hammer$pitch(float pitch) {
-        return Hammer.freelook() ? Hammer.freelookPitch() : pitch;
+        return Hammer.cameraPitch(pitch);
     }
 
     //#if MC >= 1.19.3

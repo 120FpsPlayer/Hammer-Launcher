@@ -1236,6 +1236,21 @@ class PreviewTest {
             cfg.plusActive = false;
             shot("64b-entrances-none", new ModMenuScreen(Modules.entrance), 1280, 720, 2, true, 0, 0);
             shot("64c-graffiti-module", new ModMenuScreen(Modules.graffiti), 1920, 1080, 3, true, 0, 0);
+            // the emote wheel's page „Graffiti”: a free one pointed at, a locked one, all of them, with Hammer+
+            int page = pl.hammershop.client.core.Emotes.sprayPage();
+            Modules.graffiti.pick("spray_gg");
+            shot("64d-graffiti-wheel", new pl.hammershop.client.screens.EmotesScreen(page), 1920, 1080, 3, true, 320, 70);
+            var wheel = new pl.hammershop.client.screens.EmotesScreen(page);
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1 + 4, 0);
+            shot("64e-graffiti-wheel-locked", wheel, 1920, 1080, 3, true, 320, 139);
+            assertEquals("spray_crown", wheel.note());
+            cfg.plusActive = true;
+            Modules.graffiti.pick("spray_boom");
+            shot("64f-graffiti-wheel-plus", new pl.hammershop.client.screens.EmotesScreen(page), 854, 480, 2, true, 160, 60);
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1 + 7, 0);
+            frame(new pl.hammershop.client.screens.EmotesScreen(page), 320, 139);
+            assertTrue(platform.shown instanceof pl.hammershop.client.screens.SpraysScreen, "the last slice opens the wall");
+            platform.shown = null;
         } finally {
             platform.inWorld = wasInWorld;
             cfg.plusActive = plus;

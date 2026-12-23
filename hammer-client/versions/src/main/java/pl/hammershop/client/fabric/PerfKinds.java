@@ -45,10 +45,19 @@ public final class PerfKinds {
         return Perf.NONE;
     }
 
-    /** „Mój nick pod F5” may show now: third person, no screen open (the inventory draws the player too), the HUD not hidden. */
+    /**
+     * The own name tag may show now: third person, no screen that draws the player too (the inventory; the chat does not), the
+     * HUD not hidden – but for the flight of an entrance, which hides the HUD to show the player.
+     */
     public static boolean thirdPersonPlain() {
         Minecraft mc = Minecraft.getInstance();
-        return FabricPlatform.screen() == null && !pl.hammershop.client.Hammer.platform().hudHidden() && !mc.options.getCameraType().isFirstPerson();
+        net.minecraft.client.gui.screens.Screen screen = FabricPlatform.screen();
+        return (screen == null || screen instanceof net.minecraft.client.gui.screens.ChatScreen) && !hudHidden() && !mc.options.getCameraType().isFirstPerson();
+    }
+
+    /** The HUD is hidden by the player (F1) or by photo mode, not by the flight of an entrance. */
+    static boolean hudHidden() {
+        return pl.hammershop.client.Hammer.platform().hudHidden() && !pl.hammershop.client.core.Arrival.outside();
     }
 
     public static int of(BlockEntity be) {

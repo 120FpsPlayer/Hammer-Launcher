@@ -45,6 +45,12 @@ const EARNED = Object.freeze([
   { id: 'title_creator', how: 'Miej własny kod twórcy', need: 1, have: (mc) => (codes.promos().some((p) => p.kind === 'creator' && p.active && p.creator?.mc === mc) ? 1 : 0) },
 ]);
 
+/**
+ * „CEO”: the title of the launcher's owner, 120FpsPlayer (the owner, 23 December: „tylko ja mogę go mieć”). It goes with the
+ * Minecraft account, not with the nickname – a nickname can be changed and taken by somebody else.
+ */
+const OWNER = Object.freeze({ mc: '79f21091fb7646c6ba2e6e0ff22c223b', title: 'title_ceo' });
+
 const kept = new Map(); // mc → { at, list }
 
 /** How far an account is with every title to earn. */
@@ -66,14 +72,15 @@ function progress(mc, now = Date.now()) {
 }
 
 /** The earned titles as items codes.ownedBy hands out – ids made from the key, so every part of the site can name them. */
-const ITEMS = new Map(EARNED.map((t) => [t.id, Object.freeze({
-  id: crypto.createHash('sha1').update(`title:${t.id}`).digest('hex').slice(0, 10), name: `${codes.SLOT_NAMES.title}: ${codes.NAMES.title[t.id]}`, description: '', og: false, plusOnly: false,
-  owners: [], type: 'cosmetic', ref: Object.freeze({ slot: 'title', id: t.id }), earned: true,
+const ITEMS = new Map([...EARNED.map((t) => t.id), OWNER.title].map((id) => [id, Object.freeze({
+  id: crypto.createHash('sha1').update(`title:${id}`).digest('hex').slice(0, 10), name: `${codes.SLOT_NAMES.title}: ${codes.NAMES.title[id]}`, description: '', og: false, plusOnly: false,
+  owners: [], type: 'cosmetic', ref: Object.freeze({ slot: 'title', id }), earned: true,
 })]));
-const earnedBy = (mc, now) => progress(mc, now).filter((t) => t.done).map((t) => ({ item: ITEMS.get(t.id), owner: { mc, nick: '', at: null, n: null, until: null, earned: true } }));
+const earnedBy = (mc, now) => [...(mc === OWNER.mc ? [OWNER.title] : []), ...progress(mc, now).filter((t) => t.done).map((t) => t.id)]
+  .map((id) => ({ item: ITEMS.get(id), owner: { mc, nick: '', at: null, n: null, until: null, earned: true } }));
 codes.addSource(earnedBy);
 
 /** Something about the account changed (a new code, a contest settled) – work its titles out again at the next call. */
 const forget = (mc = null) => (mc ? kept.delete(mc) : kept.clear());
 
-module.exports = { EARNED, OG_BEFORE, progress, forget };
+module.exports = { EARNED, OWNER, OG_BEFORE, progress, forget };

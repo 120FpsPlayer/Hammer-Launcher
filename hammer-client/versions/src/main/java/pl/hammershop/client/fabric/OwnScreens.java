@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * The Hammer screens that stand in for the game's multiplayer and options screens. Whatever way the game opens one
+ * The Hammer screens that stand in for the game's world, multiplayer, Realms and options screens. Whatever way the game opens one
  * of those two – the title screen, the pause menu, „Back to server list” after a disconnect, another mod – the
  * game's screen is swapped for ours at {@code setScreen}. Only the game's very own classes are swapped: a screen of
  * another mod that extends them is left alone, and so is a screen the player asked for through „Klasyczna lista
@@ -52,6 +52,13 @@ final class OwnScreens {
             remember(ui, ((JoinScreenAccessor) screen).getHammerLastScreen());
             return new BridgeScreen(ui);
         }
+        //#if MC >= 1.20.2
+        if (type == com.mojang.realmsclient.RealmsMainScreen.class) {
+            // the way out of a Realm leads here (and the game's own title screen's button)
+            if (CLASSIC.contains(screen) || !Hammer.realmsScreen()) return null;
+            return new BridgeScreen(new pl.hammershop.client.screens.RealmsScreen(Hammer.mainMenu()));
+        }
+        //#endif
         //#if MC >= 1.19
         if (type == net.minecraft.client.gui.screens.options.OptionsScreen.class) {
             UiScreen back = RETURN.get(screen);
@@ -100,8 +107,8 @@ final class OwnScreens {
         //#if MC >= 1.19
         if (ui instanceof pl.hammershop.client.screens.OptionsScreen) return classic(GameOpts.gameScreen(parentFor(ui)));
         //#endif
-        //#if MC >= 26.4
-        if (ui instanceof pl.hammershop.client.screens.RealmsScreen) return new com.mojang.realmsclient.RealmsMainScreen(parentFor(ui));
+        //#if MC >= 1.20.2
+        if (ui instanceof pl.hammershop.client.screens.RealmsScreen) return classic(new com.mojang.realmsclient.RealmsMainScreen(parentFor(ui)));
         //#endif
         return null;
     }
@@ -129,6 +136,7 @@ final class OwnScreens {
                 });
                 Class<?> out = method.getReturnType();
                 if (out == boolean.class) return false;
+                if (out == int.class) return 0;
                 if (out == java.util.List.class) return java.util.List.of();
                 if (out == String.class) return "";
                 return null;

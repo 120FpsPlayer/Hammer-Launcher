@@ -10,6 +10,7 @@ import pl.hammershop.client.module.Setting;
 public final class TitlesModule extends Module {
     private final Setting.Bool others = bool("others", true);
     private final Setting.Bool own = bool("own", true);
+    private final Setting.Bool name = bool("name", true);
     private final Setting.Bool animate = bool("animate", true);
 
     public TitlesModule() {
@@ -24,6 +25,11 @@ public final class TitlesModule extends Module {
     /** „Mój tytuł w F5”: over your own head in third person – with or without „Mój nick pod F5”. */
     public boolean own() {
         return enabled() && own.on();
+    }
+
+    /** „Mój nick pod tytułem”: the own name tag stands under it, as the others see it. */
+    public boolean ownName() {
+        return own() && name.on();
     }
 
     /** „Animacja”: the light over the letters and the sparks. Still on the launcher's presets for weak computers. */

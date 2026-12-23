@@ -125,7 +125,12 @@ public final class FakePlatform implements Platform, Game {
     public final java.util.Set<Move> held = java.util.EnumSet.noneOf(Move.class);
     public void holdMoveKey(Move key, boolean down) { if (down) held.add(key); else held.remove(key); }
     public String moveKeyName(Move key) { return switch (key) { case FORWARD -> "W"; case BACK -> "S"; case LEFT -> "A"; case RIGHT -> "D"; default -> "?"; }; }
-    public boolean mouseHeld(int button) { return false; }
+    /** A mouse button is held down now. */
+    public boolean clicking;
+    public boolean mouseHeld(int button) { return clicking; }
+    /** Another mod has this key too: {who, the old key, the new key}, once. */
+    public String[] takenKey;
+    public String[] freeKey(String id) { String[] t = takenKey; takenKey = null; return t; }
     public boolean toggleSprint() { return Boolean.TRUE.equals(options.get("sprint")); }
     public void setToggleSprint(boolean on) { options.put("sprint", on); }
     public boolean toggleSneak() { return Boolean.TRUE.equals(options.get("sneak")); }

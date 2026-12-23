@@ -65,6 +65,8 @@ public final class Config {
     public String worldsSort = "recent";
     /** Realms in the Hammer look (the game's Realms list behind it). */
     public boolean realmsScreen = true;
+    /** Graffiti was moved off a key another mod uses (once: afterwards the key is the player's own business). */
+    public boolean sprayKeyMoved = false;
     public boolean animations = true;
     public boolean hudVisible = true;
     public boolean welcomed = false;

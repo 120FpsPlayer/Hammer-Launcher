@@ -527,6 +527,7 @@ public final class Hammer {
     public static double fov(double fov) {
         double out = Modules.zoom != null ? Modules.zoom.apply(fov) : fov;
         if (PHOTO.active() && Modules.photo != null) out = Modules.photo.fov.value(); // photo mode's own lens
+        else out = pl.hammershop.client.core.Arrival.fov(out);
         lastFov = out;
         return out;
     }
@@ -779,10 +780,18 @@ public final class Hammer {
         return turbo != null && turbo.enabled() && turbo.freezesTextures();
     }
 
-    /** „Mój nick pod F5”: the own name tag is drawn in third person. */
+    /**
+     * The own name tag is drawn in third person: „Mój nick pod F5”, or a title over the head – a title stands over a name.
+     * Never while streamer mode hides the nick.
+     */
     public static boolean ownNameTag() {
+        if (config == null || !config.hudVisible) return false;
+        var streamer = streamer();
+        if (streamer != null && streamer.hideNick()) return false;
         var m = Modules.ownName;
-        return m != null && config != null && m.enabled() && config.hudVisible;
+        if (m != null && m.enabled()) return true;
+        var titles = Modules.titles;
+        return titles != null && titles.ownName() && pl.hammershop.client.core.Titles.of(null, true) != null;
     }
 
     /** The frame limit while the window is (not) the active one – lower in the background when the module is on. */
@@ -827,7 +836,7 @@ public final class Hammer {
 
     /** The third-person camera's distance from the player: photo mode's own, else the game's. */
     public static float cameraDistance(float vanilla) {
-        return PHOTO.active() && Modules.photo != null ? Modules.photo.distance.value() : vanilla;
+        return PHOTO.active() && Modules.photo != null ? Modules.photo.distance.value() : pl.hammershop.client.core.Arrival.cameraDistance(vanilla);
     }
 
     /** The camera's tilt to the side in radians (0 = the game's level horizon): photo mode's. */
@@ -1006,6 +1015,15 @@ public final class Hammer {
     /** The camera looks somewhere else than the player: freelook, or photo mode circling them. */
     public static boolean freelook() {
         return PHOTO.active() || Modules.freelook != null && Modules.freelook.active();
+    }
+
+    /** Where the camera looks: freelook's and photo mode's own way, else the player's – with the flight of an entrance round it. */
+    public static float cameraYaw(float yaw) {
+        return freelook() ? freelookYaw() : pl.hammershop.client.core.Arrival.yaw(yaw);
+    }
+
+    public static float cameraPitch(float pitch) {
+        return freelook() ? freelookPitch() : pl.hammershop.client.core.Arrival.pitch(pitch);
     }
 
     public static void freelookTurn(double dx, double dy) {

@@ -187,19 +187,24 @@ public final class Emotes {
         return c == null || c.plusCovers(Config.UNLOCKED_EMOTES, id);
     }
 
-    /** How many pages of {@link #PAGE} the wheel has: the emotes played alone, the page „W duecie”, the page „Zwierzak”. */
+    /** How many pages of {@link #PAGE} the wheel has: the emotes played alone, „W duecie”, „Zwierzak” and – where there is graffiti – „Graffiti”. */
     public static int pages() {
-        return petPage() + 1;
+        return petPage() + (Sprays.on() ? 2 : 1);
     }
 
-    /** The wheel's last page, „W duecie”: the duo emotes ({@link #DUO}). */
+    /** The page after the emotes played alone, „W duecie”: the duo emotes ({@link #DUO}). */
     public static int duoPage() {
         return (IDS.size() + PAGE - 1) / PAGE;
     }
 
-    /** The page „Zwierzak”, the last one: the tricks of the player's pet ({@link PetTricks#at} – no emotes there). */
+    /** The page „Zwierzak”: the tricks of the player's pet ({@link PetTricks#at} – no emotes there). */
     public static int petPage() {
         return duoPage() + 1;
+    }
+
+    /** The page „Graffiti”, the last one: seven pictures ({@link Sprays#wheel}) and the way to all of them; -1 without graffiti. */
+    public static int sprayPage() {
+        return Sprays.on() ? petPage() + 1 : -1;
     }
 
     /** The emote in slot `slot` (0 … PAGE - 1, clockwise from the top) of page `page`, or null for an empty slot. */

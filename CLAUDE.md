@@ -835,9 +835,10 @@ AI panel („Jarvis”) begins with nothing else.
     tabs Wszystkie / Ulubione / LAN, a star per server and „Grałeś … temu” kept only on the player's computer in
     `config/hammerclient/servers.json` (`core/ServerMemory` – `servers.dat` is never changed by it), order as a view
     only (`Config.serversSort`; the move arrows work only in „Jak w grze”), a richer side panel, motion. **Realms in
-    the Hammer look is `screens/RealmsScreen`, 26.4+ only** (`REALMS_SCREEN`, switch „Ekran Realms Hammer” –
-    `Config.realmsScreen`): cards with „Dołącz”, everything else („Zaproszenia i zarządzanie”, „Klasyczny ekran
-    Realms”) is the game's screen; `fabric/RealmsBook` makes no request of its own – the game's
+    the Hammer look is `screens/RealmsScreen`, on 1.20.2 and newer** (`REALMS_SCREEN`, switch „Ekran Realms Hammer” –
+    `Config.realmsScreen`): cards with „Dołącz”, „Zaproszenia” with their number (opens the game's own invitation
+    screen), the reason in our words when Realms refuses (old version, a parent's consent, sign-in, outage); buying and
+    settings are the game's screen; leaving a Realm comes back to ours (`OwnScreens.swap`); `fabric/RealmsBook` makes no request of its own – the game's
     `RealmsAvailability.get()`, the game's own `realmsDataFetcher()` tasks and `RealmsMainScreen.play` (a hidden
     `RealmsMainScreen` does not work – its executor runs only while it is the current screen). **Never seen with a
     real Realms account – only against `FakeRealms`; the owner has to try it.** Seen live by the helper on 26.4.1
@@ -883,15 +884,28 @@ AI panel („Jarvis”) begins with nothing else.
     pictures by `tools/gen_titles.py`, `titlefont.py`, `titleicons.py`): drawn over the name only where the game itself
     shows that name (`NameShownAccessor`), so nothing through walls. Off on 1.8.9 (`Platform.Feature.TITLES`) and not
     drawn on 1.21.9 (no Fabric world event there).
+  - **„CEO”** (the owner, 23 December: „dodaj tytuł CEO i tylko ja 120FpsPlayer mogę go mieć”): a 29th title for one
+    Minecraft account – `titles.js` `OWNER` (the account's id, not the nickname), `codes.OWNER_TITLES`, never in
+    `codes.UNLOCKS`, so no code, prize, price or Hammer+ set can name it. The launcher shows it only to who holds it
+    (`owner: true` in styles.json); every text and count still says 20 sold + 8 earned.
+  - **The own nick stands under the own title in F5** („Mój nick pod tytułem”, on by default – `Hammer.ownNameTag`;
+    never while streamer mode hides the nick).
   - **Graffiti** – 24 own designs, 4 free; key **V** (a tap sprays, holding opens the picker – G is Minecraft's own
-    „quick actions” since 1.21.6). The website learns only a hash of a 64×64 piece of the map, never the server or the
+    „quick actions” since 1.21.6) **or the last page „Graffiti” of the wheel under H** (`Sprays.wheel` / `fromWheel`).
+    V is voice chat's key too: when another binding has it and the player has not changed ours, graffiti moves once to
+    a free key and the chat says which (`Platform.freeKey`, `Config.sprayKeyMoved`). The website learns only a hash of a 64×64 piece of the map, never the server or the
     place; in memory only, gone after 10 minutes, 3 per account (`src/web/ingame.js`, also entrances and pet tricks).
     Nothing is placed in the world – only Hammer Client players see it. The hash is made of the server's name (a number,
     localhost, a home network or a tunnel: the world's spawn instead), the dimension and the piece, so one server
     reached under two different names is two places. Art only through `tools/gen_sprays.py`.
   - **Entrances** – 12, the first four (Piorun, Portal, Fajerwerki, Konfetti) in the Hammer+ set; played on joining a
     server, for one's own eyes too, with „Zobacz” in the panel (`core/Entrances`, `core/EntranceScenes`; after a change to
-    a scene `./gradlew :common:entrancePictures` and commit the pictures).
+    a scene `./gradlew :common:entrancePictures` and commit the pictures). **The camera** (`core/Arrival`,
+    the owner, 23 December: „dopiero po załadowaniu … wyzoom i potem zoomuje w twoją postać do first person”): once the
+    chunks round the player are there it flies out, shows the player from the front, flies back into the eyes, and the
+    entrance goes off as it flies in (about 3 s; switch „Animacja kamery”). It is the game's own third-person camera –
+    blocks stop it. A click, a hit, a screen or F5 ends it at once; F1 or F5 before it = no flight. Another camera of
+    ours must call `Arrival.cancel` first (photo mode, freelook do).
   - **Clouds paint over anything that writes no depth.** `fabric/ShowRenderer` therefore draws after them – entrances,
     the spray mist and the „Efekty” modules of `FxRenderer` (`ShowRenderer.waits` / `effects`): Fabric's `LAST` event up to
     1.21.1, `LevelLateMixin` from 1.21.2, inside the game's render pass from 26.3. Behind water or stained glass they are

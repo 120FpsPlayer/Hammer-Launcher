@@ -286,7 +286,7 @@ function mock() {
   const NO_LOOK = { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shield: '', axe: '', trident: '', title: '', entrance: '', ...Object.fromEntries(WARDROBE.map((slot) => [slot, ''])) };
   const ITEM_SKINS = (window.__itemskins ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, full: i.full, frames: i.frames ?? 1, frameMs: i.frameMs ?? 200, front: null, back: null }));
   // Styl (styles.json): the titles over the nickname and the entrances – worn like a cosmetic; the graffiti – had, picked in the game
-  const STYLES = (window.__styles?.items ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, ...(i.earned && { earned: true }), front: null, back: null }));
+  const STYLES = (window.__styles?.items ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, ...(i.earned && { earned: true }), ...(i.owner && { owner: true }), front: null, back: null }));
   const SPRAYS = (window.__styles?.sprays ?? []).filter((i) => !i.free);
   const HELD = [...ITEM_SKINS, ...STYLES];
   // The titles to earn (hammershop-bot/src/web/titles.js): two done, the rest on the way
@@ -331,7 +331,7 @@ function mock() {
     return { item: plus.codeItems.find((i) => i.id === 'd4e5f6a7b8'), already, ...codesState(), gift };
   }
   const codeUnlocked = () => {
-    const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], sword: [], pickaxe: [], bow: [], shield: [], axe: [], trident: [], title: [...EARNED], entrance: [], spray: [], emotes: [], skies: [], ...Object.fromEntries(WARDROBE.map((slot) => [slot, []])) };
+    const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], sword: [], pickaxe: [], bow: [], shield: [], axe: [], trident: [], title: [...EARNED, ...(window.__ceo ? ['title_ceo'] : [])], entrance: [], spray: [], emotes: [], skies: [], ...Object.fromEntries(WARDROBE.map((slot) => [slot, []])) };
     for (const i of plus.codeItems) {
       if (i.type === 'cape') out.capes.push(i.cape);
       if (i.type === 'cosmetic') (i.slot === 'cape' ? out.capes : out[i.slot]).push(i.ref);

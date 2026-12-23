@@ -279,7 +279,8 @@ const COSMETICS = Object.freeze({
   // item skins: the look of the sword, pickaxe and bow in the hand (Hammer Client 3.0.1; older ones ignore them)
   ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
   // the style: a title over the nickname, the entrance to a server (Hammer Client 3.0.3)
-  ...Object.fromEntries(codes.STYLE_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
+  // („CEO” may be worn by the one account that holds it – mayWear – and cannot be named by a code or a prize)
+  ...Object.fromEntries(codes.STYLE_SLOTS.map((slot) => [slot, slot === 'title' ? Object.freeze([...codes.UNLOCKS.title, ...codes.OWNER_TITLES]) : codes.UNLOCKS[slot]])),
   // the wardrobe: shirt, pants, shoes, hands, neck, face, back, aura (a Hammer Client that does not know a slot ignores it)
   ...Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
 });
@@ -370,7 +371,7 @@ function cosmeticsBody(value) {
   const slot = (name) => {
     const id = value[name] ?? null;
     if (id === null || id === '') return null;
-    if (!COSMETICS[name].includes(id)) throw problem(400, `Nieznany dodatek (${name}). Do wyboru: ${COSMETICS[name].join(', ')} – albo null.`);
+    if (!COSMETICS[name].includes(id)) throw problem(400, `Nieznany dodatek (${name}). Do wyboru: ${COSMETICS[name].filter((x) => !codes.OWNER_TITLES.includes(x)).join(', ')} – albo null.`);
     return id;
   };
   const halo = value.halo ?? false;

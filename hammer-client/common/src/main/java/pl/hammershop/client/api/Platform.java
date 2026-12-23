@@ -201,6 +201,14 @@ public interface Platform {
     default void resetKey(String id) {
     }
 
+    /**
+     * When this binding of {@link Keys} still has its default key and another binding has that key too: gives it the first
+     * key no binding uses → {who else has the old key, the old key, the new key}. Null = nothing to do, or no free key.
+     */
+    default String[] freeKey(String id) {
+        return null;
+    }
+
     /** Leaves the current world or server (as the pause menu does) and connects to `address`. */
     /** A lightning flash with distant thunder for your own storm (`where` 0–1 picks the direction). */
     default void weatherFlash(float where) {
@@ -411,8 +419,29 @@ public interface Platform {
 
         void tick();
 
-        /** 0 = the game is still asking, 1 = the list is there. */
+        /** 0 = the game is still asking, 1 = the list is there, 2 = no Realms now ({@link #trouble}). */
         int status();
+
+        /**
+         * Why the game says there are no Realms for this player now: "client" (Realms do not work with this version of the
+         * game), "consent" (a parent has to agree), "account" (the sign-in was not accepted) or "error"; null = no trouble.
+         */
+        default String trouble() {
+            return null;
+        }
+
+        /** The game's own screen about that trouble (for "consent": the way to the parent's page); „back” there leads here. */
+        default void showTrouble() {
+        }
+
+        /** How many invitations wait for the player, as the game's Realms screen counts them; 0 = none or not known. */
+        default int invites() {
+            return 0;
+        }
+
+        /** The game's own screen with those invitations; „back” there leads here. */
+        default void showInvites() {
+        }
 
         java.util.List<RealmEntry> list();
 

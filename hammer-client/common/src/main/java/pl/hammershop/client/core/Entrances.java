@@ -27,7 +27,8 @@ import java.util.concurrent.TimeUnit;
  * the website (`POST entrance`); the players around learn it from the poll of the emotes ({@link Emotes}: its answer's
  * "entrances" {"&lt;uuid&gt;": {"entrance": "…", "ago": 800}}) and see it where that player stands. The game's server
  * hears nothing. A server behind the same address (a lobby → a mode) is a new world and counts too, but never sooner
- * than {@link #GAP_MS} after the last one; the Nether, the End and coming back to life do not.
+ * than {@link #GAP_MS} after the last one; the Nether, the End and coming back to life do not. The camera flies out to
+ * show the player and back in ({@link Arrival}); the show begins as it comes back, for everybody at that moment.
  */
 public final class Entrances {
     /** Between two entrances of one player (the website allows no more). */
@@ -97,6 +98,9 @@ public final class Entrances {
     // „Wypróbuj”
     private static int trial = -1;
     private static long trialAt;
+    /** The show that waits for the camera to come round ({@link Arrival}), -1 = none; and whether it is only a try. */
+    private static int coming = -1;
+    private static boolean comingTrial;
 
     private static volatile boolean busy;
     private static HttpClient http;
@@ -197,22 +201,46 @@ public final class Entrances {
         where(w, g, now);
         if (level == null || Modules.entrance == null) return;
         if (trial >= 0 && now >= trialAt) {
-            PLAYS.removeIf(x -> x.own);
-            play(new Play(trial, true, g.x(), g.y(), g.z(), now, now));
+            int kind = trial;
             trial = -1;
+            arrive(p, kind, true, now);
         }
         if (!on()) {
             waits = false;
             PLAYS.removeIf(x -> !x.own);
         }
         if (waits) {
-            if (p.inGameFocus() && w.loaded((int) Math.floor(g.x()), (int) Math.floor(g.z()))) seen++;
+            if (p.inGameFocus() && around(w, g)) seen++;
             if (seen >= SEEN_TICKS || now - since > PATIENCE_MS) {
                 waits = false;
-                enter(g, w, now);
+                int kind = EntranceScenes.kind(Styles.own(Styles.ENTRANCE));
+                if (kind >= 0 && !w.spectator() && (!g.alone() || Modules.entrance.singleplayer())) arrive(p, kind, false, now);
             }
         }
+        Arrival.tick(p, now);
+        if (coming >= 0 && Arrival.due()) {
+            int kind = coming;
+            coming = -1;
+            enter(g, kind, !comingTrial && !g.alone(), now);
+        }
         sounds(now);
+    }
+
+    /** The world is there: not only under the player's feet but all round them, so the camera has something to show. */
+    private static boolean around(Sprays.World w, Game g) {
+        int x = (int) Math.floor(g.x()), z = (int) Math.floor(g.z());
+        for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) if (!w.loaded(x + i * 16, z + k * 16)) return false;
+        return true;
+    }
+
+    /** The camera takes off and the show waits for its way back; without the camera it begins now. */
+    private static void arrive(Platform p, int kind, boolean only, long now) {
+        coming = kind;
+        comingTrial = only;
+        if (Arrival.start(p, now) && Modules.entrance.sound() && FxHub.sounds != null) {
+            Game g = p.game();
+            FxHub.sounds.play(FxHub.Sounds.WHOOSH, g.x(), g.y() + 1, g.z(), 0.3f, 0.7f);
+        }
     }
 
     /** Notices a new world: the first one, another server behind the same address – not another dimension or a new life. */
@@ -233,6 +261,8 @@ public final class Entrances {
         PLAYS.clear();
         SINCE.clear();
         trial = -1;
+        coming = -1;
+        Arrival.cancel(Hammer.platform());
     }
 
     /**
@@ -243,15 +273,11 @@ public final class Entrances {
         return !wasInWorld || newConnection || sameDimension;
     }
 
-    private static void enter(Game g, Sprays.World w, long now) {
-        String id = Styles.own(Styles.ENTRANCE);
-        int kind = EntranceScenes.kind(id);
-        boolean alone = g.alone();
-        if (kind < 0 || w.spectator() || alone && !Modules.entrance.singleplayer()) return;
-        ownAt = now;
+    private static void enter(Game g, int kind, boolean told, long now) {
+        if (!comingTrial) ownAt = now;
         PLAYS.removeIf(x -> x.own);
         play(new Play(kind, true, g.x(), g.y(), g.z(), now, now));
-        if (!alone) tell(id);
+        if (told) tell(EntranceScenes.IDS[kind]);
     }
 
     private static void tell(String id) {
@@ -358,5 +384,7 @@ public final class Entrances {
         waits = false;
         ownAt = 0;
         trial = -1;
+        coming = -1;
+        Arrival.clear();
     }
 }

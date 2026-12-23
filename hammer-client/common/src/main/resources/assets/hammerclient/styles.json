@@ -32,6 +32,9 @@
       "title_photographer",
       "title_champion",
       "title_creator"
+    ],
+    "owner": [
+      "title_ceo"
     ]
   },
   "entrance": [

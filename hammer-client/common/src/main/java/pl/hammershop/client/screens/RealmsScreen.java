@@ -72,6 +72,7 @@ public final class RealmsScreen extends UiScreen {
         book.tick();
         List<RealmEntry> all = book.list();
         boolean loading = book.status() == 0;
+        String trouble = book.trouble();
         waited = loading ? waited + ui.dt : 0;
         int at = indexOf(all, picked);
         if (at < 0 && !all.isEmpty()) {
@@ -109,7 +110,8 @@ public final class RealmsScreen extends UiScreen {
         d.icon("portal", m + 43, 23, 14, Theme.accentLight());
         d.text(Hammer.t("title.realms"), m + 74, 15, 15, Theme.TEXT, Font.BOLD);
         String count;
-        if (loading) count = Hammer.t("realms.loading");
+        if (trouble != null) count = Hammer.t("title.realms.sub");
+        else if (loading) count = Hammer.t("realms.loading");
         else if (all.isEmpty()) count = Hammer.t("title.realms.sub");
         else {
             int open = 0;
@@ -126,6 +128,21 @@ public final class RealmsScreen extends UiScreen {
             return;
         }
         if (ui.hover(right - moreW, 16, moreW, 28)) ui.tooltip(Hammer.t("realms.manage.tip"));
+        // invitations have a button of their own, lit while some wait
+        if (trouble == null) {
+            int waiting = book.invites();
+            String inv = Hammer.t("realms.invites") + (waiting > 0 ? "  " + waiting : "");
+            float iw = d.textWidth(inv, 9, Font.BOLD) + 46, ix = right - moreW - 8 - iw;
+            if (ix > m + 240) {
+                if (waiting > 0 && Hammer.animations()) d.glow(ix + iw / 2f, 30, iw * 0.6f, Draw.alpha(Theme.accent(), 0.16f + 0.08f * (float) Math.sin(ui.time * 3)));
+                if (ui.button("realms.invites", inv, "bell", ix, 16, iw, 28, waiting > 0 ? Ui.Style.PRIMARY : Ui.Style.SECONDARY)) {
+                    d.pop();
+                    Hammer.platform().clickSound();
+                    book.showInvites();
+                    return;
+                }
+            }
+        }
         d.pop();
 
         // ── foot: the classic screen is always one click away ──
@@ -142,7 +159,8 @@ public final class RealmsScreen extends UiScreen {
         // ── body ──
         float top = 60;
         float bodyH = ui.h - top - 50;
-        if (loading) loading(ui, top, bodyH);
+        if (trouble != null) trouble(ui, trouble, top, bodyH);
+        else if (loading) loading(ui, top, bodyH);
         else if (all.isEmpty()) empty(ui, top, bodyH);
         else if (cards(ui, all, at, m, top, ui.w - 2 * m, bodyH)) return;
     }
@@ -182,6 +200,39 @@ public final class RealmsScreen extends UiScreen {
         }
         float bw = d.textWidth(Hammer.t("realms.open_game"), 9, Font.BOLD) + 50;
         if (ui.button("realms.slow.open", Hammer.t("realms.open_game"), "right", cx - bw / 2f, cy + 88, bw, 28, Ui.Style.SECONDARY)) classic();
+    }
+
+    /** The game said no: why, in our words, with a way to ask again and to what the game has to say about it. */
+    private void trouble(Ui ui, String what, float y, float h) {
+        Draw d = ui.d;
+        float in = ui.enter(0.05f, 0.4f);
+        float w = Math.min(440, ui.w - 60);
+        java.util.List<String> text = d.wrap(Hammer.t("realms.trouble." + what + ".text"), w - 52, 8.5f, Font.MEDIUM, 4);
+        float ph = 152 + text.size() * 12;
+        float x = ui.w / 2f - w / 2f, py = y + (h - ph) / 2f + 12 * (1 - in), cx = ui.w / 2f;
+        d.shadow(x, py, w, ph, 22, 0x88000000);
+        Aura.panel(ui, x, py, w, ph, 16, in);
+        d.panel(x, py, w, ph, 16, Draw.alpha(Theme.PANEL, 0.9f * in), Theme.LINE_STRONG);
+        d.glow(cx, py + 42, 44, Draw.alpha(Theme.WARN, 0.16f * in));
+        d.icon("consent".equals(what) ? "users" : "warning", cx - 12, py + 30, 24, Theme.WARN);
+        d.textCentered(Hammer.t("realms.trouble." + what), cx, py + 72, 13, Theme.TEXT, Font.BOLD);
+        float ly = py + 92;
+        for (String line : text) {
+            d.textCentered(line, cx, ly, 8.5f, Theme.MUTED, Font.MEDIUM);
+            ly += 12;
+        }
+        String again = Hammer.t("realms.trouble.again"), more = Hammer.t("realms.trouble.more");
+        float aw = d.textWidth(again, 9, Font.BOLD) + 46, mw = d.textWidth(more, 9, Font.BOLD) + 46, bx = cx - (aw + mw + 10) / 2f, by = py + ph - 46;
+        // (a parent's page is behind the game's screen; asking again changes nothing before that)
+        boolean game = "consent".equals(what);
+        if (ui.button("realms.again", again, "reset", bx, by, aw, 30, game ? Ui.Style.SECONDARY : Ui.Style.PRIMARY)) {
+            Hammer.platform().clickSound();
+            waited = 0;
+            book.open();
+        } else if (ui.button("realms.trouble", more, "right", bx + aw + 10, by, mw, 30, game ? Ui.Style.PRIMARY : Ui.Style.SECONDARY)) {
+            Hammer.platform().clickSound();
+            book.showTrouble();
+        }
     }
 
     private void empty(Ui ui, float y, float h) {

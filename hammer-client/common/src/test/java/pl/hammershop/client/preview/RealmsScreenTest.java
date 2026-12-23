@@ -162,6 +162,32 @@ class RealmsScreenTest {
     }
 
     @Test
+    void invitationsHaveAButtonAndTroubleIsSaidHere() throws Exception {
+        FakeRealms book = platform.realms;
+        book.invites = 2;
+        RealmsScreen screen = open();
+        frame(screen, 0, 0).save(new File(out, "realms-invites.png"));
+        click(screen, "realms.invites");
+        assertEquals(List.of("invites"), book.calls);
+        // the game says no: the reason stands on our screen, the game's own words are a click away
+        for (String what : List.of("client", "consent", "account", "error")) {
+            book.calls.clear();
+            book.opened = 0;
+            book.status = 2;
+            book.trouble = what;
+            RealmsScreen none = open();
+            assertTrue(Lang.has("realms.trouble." + what) && Lang.has("realms.trouble." + what + ".text"), what);
+            assertNull(none.state.probe.get("realms.card.4101"));
+            assertNull(none.state.probe.get("realms.invites"));
+            frame(none, 0, 0).save(new File(out, "realms-trouble-" + what + ".png"));
+            click(none, "realms.trouble");
+            assertEquals(List.of("trouble"), book.calls);
+            click(none, "realms.again");
+            assertEquals(2, book.opened, "asked again");
+        }
+    }
+
+    @Test
     void oursOpensOnlyWhenSwitchedOnSupportedAndAllowed() {
         platform.inWorld = false;
         ServersScreen servers = new ServersScreen(new MainMenuScreen());

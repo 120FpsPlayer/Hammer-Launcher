@@ -30,10 +30,11 @@
     "title_recruiter": {"pl": "Rekruter", "en": "Recruiter", "colors": ["#6cc4ff", "#6af08a"], "icon": 24},
     "title_photographer": {"pl": "Fotograf", "en": "Photographer", "colors": ["#c9a8ff", "#7ae0ff"], "icon": 25},
     "title_champion": {"pl": "Mistrz konkursu", "en": "Contest Champion", "colors": ["#fff2b0", "#ffb81e"], "icon": 26, "plate": true},
-    "title_creator": {"pl": "Twórca", "en": "Creator", "colors": ["#ff5ab0", "#ff9a4a"], "icon": 27, "plate": true}
+    "title_creator": {"pl": "Twórca", "en": "Creator", "colors": ["#ff5ab0", "#ff9a4a"], "icon": 27, "plate": true},
+    "title_ceo": {"pl": "CEO", "en": "CEO", "colors": ["#ff4ad8", "#46d8ff"], "icon": 28, "plate": true}
   },
   "pl": {
-    "atlas": [1024, 1134], "levels": [[0, 0, 1], [0, 648, 2], [0, 972, 4], [264, 972, 8]], "mask": [512, 648], "spark": [512, 980, 32],
+    "atlas": [1024, 1260], "levels": [[0, 0, 1], [0, 720, 2], [0, 1080, 4], [264, 1080, 8]], "mask": [512, 720], "spark": [512, 1088, 32],
     "rects": {
       "title_pvpking": [272, 504, 260],
       "title_builder": [352, 288, 336],
@@ -62,7 +63,8 @@
       "title_recruiter": [608, 360, 284],
       "title_photographer": [288, 432, 280],
       "title_champion": [496, 0, 480],
-      "title_creator": [576, 432, 272]
+      "title_creator": [576, 432, 272],
+      "title_ceo": [0, 648, 184]
     }
   },
   "en": {
@@ -95,7 +97,8 @@
       "title_recruiter": [712, 216, 292],
       "title_photographer": [440, 72, 396],
       "title_champion": [0, 0, 520],
-      "title_creator": [336, 288, 288]
+      "title_creator": [336, 288, 288],
+      "title_ceo": [648, 576, 184]
     }
   }
 }

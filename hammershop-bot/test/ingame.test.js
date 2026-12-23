@@ -213,3 +213,22 @@ test('titles to earn: what the website knows about the account gives them, they 
   const late = await later(Date.parse('2027-02-01') - Date.now(), async () => player());
   assert.equal(titles.progress(late.mc).find((x) => x.id === 'title_og').done, false);
 });
+
+test('„CEO” is the title of one Minecraft account: nobody else can wear, buy, win or be given it', async () => {
+  reset();
+  const { OWNER } = titles;
+  const me = player();
+  // the owner's account has it without doing anything – and may wear it
+  assert.ok(codes.unlocked(OWNER.mc).title.includes('title_ceo'));
+  assert.equal(codes.cosmeticUntil(OWNER.mc, 'title', 'title_ceo'), 0, 'for good');
+  assert.ok(launcher.COSMETICS.title.includes('title_ceo'));
+  // everybody else: not even with Hammer+
+  assert.ok(!codes.unlocked(me.mc).title.includes('title_ceo'));
+  assert.equal(codes.cosmeticUntil(me.mc, 'title', 'title_ceo'), null);
+  assert.ok(!titles.progress(me.mc).some((x) => x.id === 'title_ceo') && !titles.progress(OWNER.mc).some((x) => x.id === 'title_ceo'), 'it is no goal to reach');
+  assert.throws(() => shop.buy({ mc: me.mc, name: 'Ktoś' }, 'title/title_ceo'), /nie ma/);
+  assert.ok(!shop.BUILT_IN.some((e) => e.id === 'title_ceo'), 'not in the catalogue, so not in the deal, the prizes and the offers');
+  assert.ok(!codes.UNLOCKS.title.includes('title_ceo'), 'a code cannot name it');
+  assert.ok(!require('../src/web/plusset').coversSlot('title', 'title_ceo'));
+  assert.throws(() => codes.addItem({ code: 'CEODLAMNIE', name: 'CEO', type: 'cosmetic', slot: 'title', ref: 'title_ceo' }, null), /Wybierz dodatek/);
+});

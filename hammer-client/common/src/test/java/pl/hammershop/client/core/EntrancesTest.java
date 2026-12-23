@@ -97,6 +97,141 @@ class EntrancesTest {
         Hammer.config().plusActive = true;
         Hammer.config().plusUntil = 0;
         Hammer.config().styles = Map.of(Styles.ENTRANCE, "entrance_portal");
+        set("camera", false); // (the flight has tests of its own)
+    }
+
+    /** Frames of `seconds` at 60 a second, a tick every third; the time of the last one comes back. */
+    private long fly(long nanos, float seconds) {
+        for (int i = 0; i < Math.round(seconds * 60); i++) {
+            nanos += 16_666_667L;
+            Arrival.frame(nanos);
+            if (i % 3 == 0) Entrances.tick();
+        }
+        return nanos;
+    }
+
+    @Test
+    void theCameraFliesOutAndTheShowBeginsOnItsWayBack() {
+        set("camera", true);
+        ticks(Entrances.SEEN_TICKS - 1);
+        assertEquals(0, platform.camera, "the world has to be there first");
+        ticks(1);
+        assertTrue(Arrival.outside());
+        assertEquals(1, platform.camera);
+        assertTrue(platform.hudHidden, "nothing between the player and the picture");
+        assertEquals(Arrival.NEAR, Arrival.distance(), 1e-3, "out of the player's own eyes");
+        assertEquals(0, Arrival.round(), 1e-3);
+        long t = fly(1_000_000_000L, Arrival.OUT + Arrival.STAY / 2);
+        assertEquals(Arrival.FAR, Arrival.distance(), 0.01);
+        assertTrue(Arrival.round() > 140 && Arrival.round() < 175, "it looks the player in the face: " + Arrival.round());
+        assertEquals(0, Entrances.plays(), "not yet");
+        assertEquals(List.of(FxHub.Sounds.WHOOSH), heard);
+        t = fly(t, Arrival.STAY / 2);
+        assertEquals(1, Entrances.plays(), "as it starts to fly in");
+        float before = Arrival.distance();
+        t = fly(t, Arrival.IN * 0.6f);
+        assertTrue(Arrival.distance() < before);
+        assertTrue(Arrival.fov(70) > 74, "the lens opens on the way in");
+        t = fly(t, Arrival.IN * 0.4f + 0.05f);
+        assertFalse(Arrival.outside());
+        assertEquals(0, platform.camera, "in one's own eyes again");
+        assertFalse(platform.hudHidden);
+        assertEquals(1, Entrances.plays(), "and it still goes on");
+        fly(t, Arrival.SETTLE + 0.1f);
+        assertFalse(Arrival.active());
+        assertEquals(70, Arrival.fov(70), 1e-9);
+        assertEquals(4f, Arrival.cameraDistance(4f));
+        assertEquals(33f, Arrival.yaw(33f));
+    }
+
+    @Test
+    void theFlightIsSmoothAndNeverFurtherThanItSays() {
+        set("camera", true);
+        ticks(Entrances.SEEN_TICKS);
+        long t = 1_000_000_000L;
+        float d = Arrival.distance(), r = Arrival.round();
+        for (int i = 0; Arrival.outside() && i < 1000; i++) {
+            Arrival.frame(t += 16_666_667L);
+            if (!Arrival.outside()) break;
+            assertTrue(Arrival.distance() <= Arrival.FAR + 1e-3 && Arrival.distance() >= Arrival.NEAR - 1e-3);
+            assertTrue(Math.abs(Arrival.distance() - d) < 0.26f, "no jump: " + d + " → " + Arrival.distance());
+            assertTrue(Math.abs(Arrival.round() - r) < 6.5f, "no jump round: " + r + " → " + Arrival.round());
+            assertTrue(Arrival.above() >= -1e-4 && Arrival.above() <= 1.0001f);
+            d = Arrival.distance();
+            r = Arrival.round();
+        }
+        assertEquals(Arrival.NEAR, d, 0.16, "it ends where the eyes are");
+        assertEquals(0, r, 1);
+        assertEquals(0, platform.camera);
+        // a world that stutters: a frame of two seconds does not eat the flight
+        Entrances.clear();
+        ticks(Entrances.SEEN_TICKS);
+        Arrival.frame(5_000_000_000L);
+        Arrival.frame(7_000_000_000L);
+        assertTrue(Arrival.outside() && Arrival.distance() < 1.6f, "one long frame counts for a twentieth of a second");
+    }
+
+    @Test
+    void whateverThePlayerDoesEndsTheFlight() {
+        set("camera", true);
+        // a click: back within a moment, and the show begins
+        ticks(Entrances.SEEN_TICKS);
+        long t = fly(1_000_000_000L, 1);
+        platform.clicking = true;
+        t = fly(t, 0.05f);
+        platform.clicking = false;
+        assertEquals(1, Entrances.plays());
+        fly(t, Arrival.QUICK + 0.05f);
+        assertEquals(0, platform.camera);
+        assertFalse(platform.hudHidden);
+        // a screen: at once
+        Entrances.clear();
+        platform.camera = 0;
+        ticks(Entrances.SEEN_TICKS);
+        assertEquals(1, platform.camera);
+        platform.shown = new pl.hammershop.client.screens.EmotesScreen();
+        ticks(1);
+        assertEquals(0, platform.camera);
+        assertFalse(platform.hudHidden);
+        platform.shown = null;
+        // F5: the camera is the player's
+        Entrances.clear();
+        ticks(Entrances.SEEN_TICKS);
+        platform.camera = 2;
+        ticks(1);
+        assertEquals(2, platform.camera);
+        assertFalse(Arrival.active() || platform.hudHidden);
+        // … and who looks from outside already, or has the HUD hidden, gets the show without a flight
+        Entrances.clear();
+        ticks(Entrances.SEEN_TICKS);
+        assertFalse(Arrival.active());
+        assertEquals(1, Entrances.plays());
+        platform.camera = 0;
+        Entrances.clear();
+        platform.hudHidden = true;
+        ticks(Entrances.SEEN_TICKS);
+        assertFalse(Arrival.active());
+        assertTrue(platform.hudHidden);
+        platform.hudHidden = false;
+        // another world in the middle of it
+        Entrances.clear();
+        ticks(Entrances.SEEN_TICKS);
+        assertTrue(Arrival.active());
+        platform.inWorld = false;
+        ticks(1);
+        assertFalse(Arrival.active() || platform.hudHidden);
+        assertEquals(0, platform.camera);
+        assertEquals(0, Entrances.plays());
+        platform.inWorld = true;
+        // photo mode in the middle of it: what it puts back afterwards is the first person and the HUD
+        Entrances.clear();
+        ticks(Entrances.SEEN_TICKS);
+        assertTrue(Arrival.active());
+        Hammer.photo().open(platform, platform);
+        assertFalse(Arrival.active());
+        Hammer.photo().close(platform);
+        assertEquals(0, platform.camera);
+        assertFalse(platform.hudHidden);
     }
 
     @AfterEach

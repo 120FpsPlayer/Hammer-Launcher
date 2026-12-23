@@ -405,6 +405,55 @@ class SpraysTest {
     }
 
     @Test
+    void theEmoteWheelSpraysWithoutAKeyOfItsOwn() {
+        blocks.fill(0, 64, 8, 8, 68, 8);
+        blocks.look = new double[] {4.4, 66.2, 8, Sprays.NORTH};
+        List<String> page = Sprays.wheel();
+        assertEquals(8, page.size());
+        assertEquals(Styles.FREE_SPRAYS, page.subList(0, 4), "what one has comes first");
+        assertEquals(Sprays.ALL, page.get(7));
+        Sprays.fromWheel("spray_crown");
+        Sprays.tick();
+        assertEquals(0, Sprays.mine(), "not without Hammer+");
+        // the wheel is still up in this tick, then it is gone: the picture is on the wall at once
+        platform.shown = new pl.hammershop.client.screens.EmotesScreen(Emotes.sprayPage());
+        Sprays.fromWheel("spray_smile");
+        Sprays.tick();
+        assertEquals(0, Sprays.mine());
+        platform.shown = null;
+        Sprays.tick();
+        assertEquals(1, Sprays.mine());
+        assertEquals("spray_smile", Sprays.marks().get(0).spray);
+        Sprays.tick();
+        assertEquals(1, Sprays.mine(), "once");
+        // with Hammer+ and a picture from further down the wall: it takes the last place
+        Hammer.config().plusActive = true;
+        Hammer.config().plusUntil = 0;
+        pl.hammershop.client.module.Modules.graffiti.pick("spray_boom");
+        assertEquals("spray_boom", Sprays.wheel().get(6));
+        assertEquals(8, Sprays.wheel().size());
+        pl.hammershop.client.module.Modules.graffiti.setEnabled(false);
+        assertEquals(-1, Emotes.sprayPage());
+        assertEquals(Emotes.petPage() + 1, Emotes.pages());
+        pl.hammershop.client.module.Modules.graffiti.setEnabled(true);
+    }
+
+    @Test
+    void aKeyAnotherModUsesIsLeftToIt() {
+        platform.takenKey = new String[] {"Czat głosowy", "V", "N"};
+        platform.chat.clear();
+        Sprays.tick();
+        assertEquals(1, platform.chat.size());
+        assertTrue(platform.chat.get(0).startsWith("Graffiti malujesz teraz klawiszem N, bo V zajmuje „Czat głosowy”"), platform.chat.get(0));
+        assertTrue(Hammer.config().sprayKeyMoved);
+        // once: whatever the player does with the key afterwards is theirs
+        Sprays.clear();
+        platform.takenKey = new String[] {"Inny mod", "N", "R"};
+        Sprays.tick();
+        assertEquals(1, platform.chat.size());
+    }
+
+    @Test
     void everyPictureIsThere() throws Exception {
         assertEquals(24, Styles.SPRAYS.size());
         for (String id : Styles.SPRAYS) {

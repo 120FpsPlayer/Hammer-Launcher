@@ -47,10 +47,11 @@ test('titles, entrances and graffiti: styles.json is the website\'s list, with i
   const { items, sprays } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8'));
   for (const slot of STYLE_SLOTS) {
     const mine = items.filter((i) => i.slot === slot);
-    assert.deepEqual(mine.map((i) => i.id), [...site.UNLOCKS[slot]], slot);
+    assert.deepEqual(mine.filter((i) => !i.owner).map((i) => i.id), [...site.UNLOCKS[slot]], slot);
     assert.ok(mine.every((i) => i.name === site.NAMES[slot][i.id]), slot);
   }
-  assert.deepEqual(items.filter((i) => i.earned).map((i) => i.id), [...site.EARNED_TITLES]);
+  assert.deepEqual(items.filter((i) => i.earned && !i.owner).map((i) => i.id), [...site.EARNED_TITLES]);
+  assert.deepEqual(items.filter((i) => i.owner).map((i) => [i.id, i.earned]), site.OWNER_TITLES.map((id) => [id, true]), '„CEO”: never for sale');
   assert.deepEqual(sprays.map((i) => i.id), [...site.FREE_SPRAYS, ...site.UNLOCKS.spray]);
   assert.deepEqual(sprays.filter((i) => i.free).map((i) => i.id), [...site.FREE_SPRAYS]);
   assert.ok(sprays.every((i) => i.name && (i.free || i.name === site.NAMES.spray[i.id])));

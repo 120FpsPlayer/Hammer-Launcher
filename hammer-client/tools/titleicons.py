@@ -396,4 +396,18 @@ ICONS = [
         'KKKKppPKKKKKK',
         'KKKKpKKKKKKKK',
         'KKKKKKKKKKKKK']),
+    ('ceo', {'g': 'fff3a8', 'G': 'ffc22e', 'o': 'd98714', 'r': 'ff4a6e', 'w': 'ffffff', 'c': 'bdf6ff', 'C': '46d3ff', 'd': '1b8fe0'}, [
+        'g.....g.....g',
+        'gg...gGg...go',
+        'gGg.gGGGo.gGo',
+        'gGGgGGrGGgGGo',
+        'gGGGGrrrGGGGo',
+        'ooooooooooooo',
+        '..wcccwccCd..',
+        '.wwcccwwccCCd',
+        '.ccCCcwcCCdd.',
+        '..cCCCwCCdd..',
+        '...cCCCCdd...',
+        '....cCCdd....',
+        '......d......']),
 ]
