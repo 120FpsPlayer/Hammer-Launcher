@@ -30,6 +30,9 @@ public final class FakePlatform implements Platform, Game {
     public Game game() { return this; }
     public void show(UiScreen screen) { shown = screen; }
     public UiScreen shown() { return shown; }
+    /** The keys held down now (the wheels: hold, point, let go). */
+    public final java.util.Set<String> heldKeys = new java.util.HashSet<>();
+    public boolean keyDownNow(String id) { return heldKeys.contains(id); }
     /** The HUD hidden as with F1, the colour filter over the world, pictures taken and the quiet sounds played. */
     public boolean hudHidden;
     public int filter;

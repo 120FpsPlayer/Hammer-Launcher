@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Keys;
@@ -1114,6 +1116,41 @@ class PreviewTest {
         assertEquals(null, Hammer.look(other, false), "the player turned them off");
         cfg.otherCosmetics = true;
         cfg.api = "";
+    }
+
+    /** A tap on the key leaves a wheel open even when the computer needed long for its first frame; a hold closes it. */
+    @Test
+    void aTapLeavesTheWheelOpenOnASlowComputer() throws Exception {
+        boolean wasInWorld = platform.inWorld;
+        platform.inWorld = true;
+        try {
+            for (String key : new String[] {"emotes", "reactions"}) {
+                java.util.function.Supplier<UiScreen> wheel = () -> key.equals("emotes") ? new pl.hammershop.client.screens.EmotesScreen(0) : new pl.hammershop.client.screens.ReactionsScreen();
+                // tapped: the key is up again long before the first frame
+                UiScreen tapped = wheel.get();
+                platform.show(tapped);
+                Thread.sleep(260);
+                frame(tapped, 320, 180);
+                Thread.sleep(260);
+                frame(tapped, 320, 180);
+                assertSame(tapped, platform.shown(), key + ": waits for a click");
+                // held and let go in the middle: nothing picked, the wheel closes
+                UiScreen held = wheel.get();
+                platform.show(held);
+                platform.heldKeys.add(key);
+                frame(held, 320, 180);
+                Thread.sleep(260);
+                frame(held, 320, 180);
+                assertSame(held, platform.shown(), key + ": open while held");
+                platform.heldKeys.clear();
+                frame(held, 320, 180);
+                assertNotSame(held, platform.shown(), key + ": closed after the hold");
+            }
+        } finally {
+            platform.heldKeys.clear();
+            platform.show(null);
+            platform.inWorld = wasInWorld;
+        }
     }
 
     /**

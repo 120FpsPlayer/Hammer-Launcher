@@ -17,7 +17,8 @@ import pl.hammershop.client.ui.Ui;
  * Hammer Client player around ({@link Reactions#send}); the wheel closes at once. The world goes on behind it.
  */
 public class ReactionsScreen extends UiScreen {
-    private final long openedAt = System.currentTimeMillis();
+    /** When the wheel was first seen (0 = not yet): on a slow computer the first frame comes long after the key. */
+    private long openedAt;
     private boolean released;
 
     @Override
@@ -103,9 +104,13 @@ public class ReactionsScreen extends UiScreen {
             pick(Reactions.IDS.get(hovered));
             return;
         }
+        // (a key already up in the first frame was a tap, however long that frame took)
+        long now = System.currentTimeMillis();
+        boolean first = openedAt == 0;
+        if (first) openedAt = now;
         if (!released && !p.keyDownNow(Keys.REACTIONS.id)) {
             released = true;
-            if (System.currentTimeMillis() - openedAt > 200) {
+            if (!first && now - openedAt > 200) {
                 if (hovered >= 0) pick(Reactions.IDS.get(hovered));
                 else Hammer.back(this);
             }

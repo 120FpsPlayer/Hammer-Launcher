@@ -49,7 +49,8 @@ public class EmotesScreen extends UiScreen {
     /** The page shown last: the wheel opens on it again (until the game is closed). */
     private static int lastPage;
 
-    private final long openedAt = System.currentTimeMillis();
+    /** When the wheel was first seen (0 = not yet): on a slow computer the first frame comes long after the key. */
+    private long openedAt;
     /** The key was let go once: from then on an emote is picked with a click. */
     private boolean released;
     private final float[] pose = new float[Emotes.SIZE];
@@ -368,9 +369,13 @@ public class EmotesScreen extends UiScreen {
         }
 
         // let go of the key on an emote → it plays; a quick tap leaves the wheel open for a click
+        // (a key already up in the first frame was a tap, however long that frame took)
+        long now = System.currentTimeMillis();
+        boolean first = openedAt == 0;
+        if (first) openedAt = now;
         if (!released && !p.keyDownNow(Keys.EMOTES.id)) {
             released = true;
-            if (System.currentTimeMillis() - openedAt > 230) {
+            if (!first && now - openedAt > 230) {
                 if (hovered >= 0) {
                     if (pick(ui, at(hovered))) return;
                 } else if (hovered == STOP) {
