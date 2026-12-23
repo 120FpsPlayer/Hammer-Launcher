@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Item skins („Skórki przedmiotów”): a sword, a pickaxe and a bow with a look of their own. A cosmetic like a cape –
+ * Item skins („Skórki przedmiotów”): a sword, a pickaxe, a bow, a shield, an axe and a trident with a look of their own. A cosmetic like a cape –
  * picked in the launcher, worn with Hammer+ or when the player owns that one (the launcher's "unlocked"), and seen by
  * the player and by other Hammer Client players. Only what is drawn changes: the item in the hand stays the very item
  * the server knows, with its enchantment glint and the bow's pull; nothing is sent to the Minecraft server.
@@ -30,12 +30,15 @@ public final class ItemSkins {
     public static final String SWORD = "sword";
     public static final String PICKAXE = "pickaxe";
     public static final String BOW = "bow";
+    public static final String SHIELD = "shield";
+    public static final String AXE = "axe";
+    public static final String TRIDENT = "trident";
     /** The namespace of the skins' models and textures. */
     public static final String NAMESPACE = "hammerclient";
 
     private static final String FILE = "/assets/hammerclient/itemskins.json";
     private static final Map<String, List<String>> SKINS = load();
-    /** The slots, in the file's order (sword, pickaxe, bow …). */
+    /** The slots, in the file's order (sword, pickaxe, bow, shield, axe, trident). */
     public static final List<String> SLOTS = List.copyOf(SKINS.keySet());
 
     /** What the shop said other players hold, account id → slot → skin. Filled by {@link Capes} with every answer. */
@@ -68,7 +71,7 @@ public final class ItemSkins {
         return SKINS.getOrDefault(slot, List.of());
     }
 
-    /** Every skin of every slot – on Minecraft 1.21.1 their models are asked for by name. */
+    /** Every skin of every slot – up to Minecraft 1.21.3 their models are asked for by name. */
     public static List<String> all() {
         List<String> out = new java.util.ArrayList<>();
         for (List<String> ids : SKINS.values()) out.addAll(ids);

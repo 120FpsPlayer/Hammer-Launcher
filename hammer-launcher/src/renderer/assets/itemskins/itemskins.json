@@ -14,6 +14,21 @@
       "id": "bow",
       "name": "Łuk",
       "nameEn": "Bow"
+    },
+    {
+      "id": "shield",
+      "name": "Tarcza",
+      "nameEn": "Shield"
+    },
+    {
+      "id": "axe",
+      "name": "Siekiera",
+      "nameEn": "Axe"
+    },
+    {
+      "id": "trident",
+      "name": "Trójząb",
+      "nameEn": "Trident"
     }
   ],
   "items": [
@@ -171,6 +186,162 @@
       "full": "Kosmiczny łuk",
       "fullEn": "Cosmic bow",
       "frames": 3,
+      "frameMs": 400
+    },
+    {
+      "id": "shield_hammer",
+      "slot": "shield",
+      "name": "Hammer",
+      "nameEn": "Hammer",
+      "full": "Tarcza Hammer",
+      "fullEn": "Hammer shield"
+    },
+    {
+      "id": "shield_fire",
+      "slot": "shield",
+      "name": "Ognisty",
+      "nameEn": "Fire",
+      "full": "Ognista tarcza",
+      "fullEn": "Fire shield",
+      "frames": 8,
+      "frameMs": 150
+    },
+    {
+      "id": "shield_ice",
+      "slot": "shield",
+      "name": "Lodowy",
+      "nameEn": "Ice",
+      "full": "Lodowa tarcza",
+      "fullEn": "Ice shield"
+    },
+    {
+      "id": "shield_neon",
+      "slot": "shield",
+      "name": "Neonowy",
+      "nameEn": "Neon",
+      "full": "Neonowa tarcza",
+      "fullEn": "Neon shield"
+    },
+    {
+      "id": "shield_emerald",
+      "slot": "shield",
+      "name": "Szmaragdowy",
+      "nameEn": "Emerald",
+      "full": "Szmaragdowa tarcza",
+      "fullEn": "Emerald shield"
+    },
+    {
+      "id": "shield_cosmic",
+      "slot": "shield",
+      "name": "Kosmiczny",
+      "nameEn": "Cosmic",
+      "full": "Kosmiczna tarcza",
+      "fullEn": "Cosmic shield",
+      "frames": 6,
+      "frameMs": 400
+    },
+    {
+      "id": "axe_hammer",
+      "slot": "axe",
+      "name": "Hammer",
+      "nameEn": "Hammer",
+      "full": "Siekiera Hammer",
+      "fullEn": "Hammer axe"
+    },
+    {
+      "id": "axe_fire",
+      "slot": "axe",
+      "name": "Ognisty",
+      "nameEn": "Fire",
+      "full": "Ognista siekiera",
+      "fullEn": "Fire axe",
+      "frames": 3,
+      "frameMs": 150
+    },
+    {
+      "id": "axe_ice",
+      "slot": "axe",
+      "name": "Lodowy",
+      "nameEn": "Ice",
+      "full": "Lodowa siekiera",
+      "fullEn": "Ice axe"
+    },
+    {
+      "id": "axe_neon",
+      "slot": "axe",
+      "name": "Neonowy",
+      "nameEn": "Neon",
+      "full": "Neonowa siekiera",
+      "fullEn": "Neon axe"
+    },
+    {
+      "id": "axe_emerald",
+      "slot": "axe",
+      "name": "Szmaragdowy",
+      "nameEn": "Emerald",
+      "full": "Szmaragdowa siekiera",
+      "fullEn": "Emerald axe"
+    },
+    {
+      "id": "axe_cosmic",
+      "slot": "axe",
+      "name": "Kosmiczny",
+      "nameEn": "Cosmic",
+      "full": "Kosmiczna siekiera",
+      "fullEn": "Cosmic axe",
+      "frames": 3,
+      "frameMs": 400
+    },
+    {
+      "id": "trident_hammer",
+      "slot": "trident",
+      "name": "Hammer",
+      "nameEn": "Hammer",
+      "full": "Trójząb Hammer",
+      "fullEn": "Hammer trident"
+    },
+    {
+      "id": "trident_fire",
+      "slot": "trident",
+      "name": "Ognisty",
+      "nameEn": "Fire",
+      "full": "Ognisty trójząb",
+      "fullEn": "Fire trident",
+      "frames": 8,
+      "frameMs": 150
+    },
+    {
+      "id": "trident_ice",
+      "slot": "trident",
+      "name": "Lodowy",
+      "nameEn": "Ice",
+      "full": "Lodowy trójząb",
+      "fullEn": "Ice trident"
+    },
+    {
+      "id": "trident_neon",
+      "slot": "trident",
+      "name": "Neonowy",
+      "nameEn": "Neon",
+      "full": "Neonowy trójząb",
+      "fullEn": "Neon trident"
+    },
+    {
+      "id": "trident_emerald",
+      "slot": "trident",
+      "name": "Szmaragdowy",
+      "nameEn": "Emerald",
+      "full": "Szmaragdowy trójząb",
+      "fullEn": "Emerald trident"
+    },
+    {
+      "id": "trident_cosmic",
+      "slot": "trident",
+      "name": "Kosmiczny",
+      "nameEn": "Cosmic",
+      "full": "Kosmiczny trójząb",
+      "fullEn": "Cosmic trident",
+      "frames": 6,
       "frameMs": 400
     }
   ]

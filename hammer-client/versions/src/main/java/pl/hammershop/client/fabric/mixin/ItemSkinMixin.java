@@ -61,5 +61,26 @@ public abstract class ItemSkinMixin {
         return skin != null ? skin : original.call(renderer, stack, level, holder, seed);
     }
     //#endif
+
+    // a trident in a hand is drawn by the game's own 3D model whatever the baked model says ("is it a trident?" just
+    // before) – for the model of a skin the answer is no, so the skin itself is drawn
+    //#if MC < 1.17
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getItem()Lnet/minecraft/world/item/Item;"))
+    private net.minecraft.world.item.Item hammer$tridentSkin(ItemStack stack, com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.world.item.Item> original,
+            @Local(argsOnly = true) net.minecraft.client.resources.model.BakedModel model) {
+        net.minecraft.world.item.Item item = original.call(stack);
+        return item == net.minecraft.world.item.Items.TRIDENT && ItemSkinRenderer.tridentSkin(model) ? net.minecraft.world.item.Items.STICK : item;
+    }
+    //#else
+    //#if MC >= 1.21.2
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "renderItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z"))
+    //#else
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z"))
+    //#endif
+    private boolean hammer$tridentSkin(ItemStack stack, net.minecraft.world.item.Item item, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Boolean> original,
+            @Local(argsOnly = true) net.minecraft.client.resources.model.BakedModel model) {
+        return original.call(stack, item) && !(item == net.minecraft.world.item.Items.TRIDENT && ItemSkinRenderer.tridentSkin(model));
+    }
+    //#endif
     //#endif
 }

@@ -42,11 +42,13 @@ class ItemSkinsTest {
     }
 
     @Test
-    void threeSlotsWithAtLeastFiveSkinsEach() {
-        assertEquals(List.of(ItemSkins.SWORD, ItemSkins.PICKAXE, ItemSkins.BOW), ItemSkins.SLOTS);
+    void sixSlotsWithTheSameSixThemes() {
+        assertEquals(List.of(ItemSkins.SWORD, ItemSkins.PICKAXE, ItemSkins.BOW, ItemSkins.SHIELD, ItemSkins.AXE, ItemSkins.TRIDENT), ItemSkins.SLOTS);
         Set<String> seen = new HashSet<>();
         for (String slot : ItemSkins.SLOTS) {
-            assertTrue(ItemSkins.ids(slot).size() >= 5, slot);
+            List<String> themes = new ArrayList<>();
+            for (String id : ItemSkins.ids(slot)) themes.add(id.substring(id.indexOf('_') + 1));
+            assertEquals(List.of("hammer", "fire", "ice", "neon", "emerald", "cosmic"), themes, slot);
             for (String id : ItemSkins.ids(slot)) {
                 assertTrue(id.matches("[a-z0-9_-]{1,32}") && id.startsWith(slot + "_"), id);
                 assertTrue(seen.add(id), id + " twice");
@@ -55,7 +57,8 @@ class ItemSkinsTest {
         }
         assertEquals(seen.size(), ItemSkins.all().size());
         assertNull(ItemSkins.valid(ItemSkins.SWORD, "bow_fire"), "a bow's skin is not a sword's");
-        assertNull(ItemSkins.valid("axe", "sword_fire"));
+        assertNull(ItemSkins.valid(ItemSkins.AXE, "sword_fire"));
+        assertNull(ItemSkins.valid("hoe", "sword_fire"));
         assertNull(ItemSkins.valid(ItemSkins.SWORD, null));
         // none of them is also a cosmetic's id – the launcher and the bot keep one list of ids per slot
         for (String id : seen) for (String slot : List.of(Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, Cosmetics.TRAIL)) assertNull(Cosmetics.valid(slot, id), id);
@@ -64,6 +67,7 @@ class ItemSkinsTest {
     @Test
     void everySkinHasItsTextureModelAndItemDefinition() throws Exception {
         for (String slot : ItemSkins.SLOTS) {
+            if (SOLID.containsKey(slot)) continue; // boxes, no flat picture – the test below
             for (String id : ItemSkins.ids(slot)) {
                 List<String> textures = new ArrayList<>(List.of(id));
                 if (ItemSkins.BOW.equals(slot)) for (int i = 0; i < 3; i++) textures.add(id + "_pulling_" + i);
@@ -88,6 +92,71 @@ class ItemSkinsTest {
                 } else {
                     assertEquals("hammerclient:item/" + id, item.get("model").getAsString());
                 }
+            }
+        }
+    }
+
+    /** The skins that are 3D models, and what their second pose is called. */
+    private static final Map<String, String> SOLID = Map.of(ItemSkins.SHIELD, "blocking", ItemSkins.TRIDENT, "throwing");
+    private static final List<String> HANDS = List.of("thirdperson_righthand", "thirdperson_lefthand", "firstperson_righthand", "firstperson_lefthand");
+
+    @Test
+    void theShieldAndTheTridentAreModelsOfTheirOwn() throws Exception {
+        for (Map.Entry<String, String> kind : SOLID.entrySet()) {
+            for (String id : ItemSkins.ids(kind.getKey())) {
+                String used = id + "_" + kind.getValue();
+                JsonObject model = json(ASSETS + "models/item/" + id + ".json");
+                assertFalse(model.has("parent"), "the game's own shield and trident are drawn by code – nothing to hang on");
+                for (Map.Entry<String, JsonElement> t : model.getAsJsonObject("textures").entrySet()) {
+                    assertTrue(exists(ASSETS + "textures/" + t.getValue().getAsString().substring("hammerclient:".length()) + ".png"), t.getValue().getAsString());
+                }
+                // the game reads boxes from -16 to 32 only, and turns by 22.5 or 45 degrees
+                double low = 99, high = -99;
+                for (JsonElement e : model.getAsJsonArray("elements")) {
+                    JsonObject box = e.getAsJsonObject();
+                    for (int i = 0; i < 3; i++) {
+                        double from = box.getAsJsonArray("from").get(i).getAsDouble(), to = box.getAsJsonArray("to").get(i).getAsDouble();
+                        assertTrue(from >= -16 && to <= 32 && from <= to, id + " " + box);
+                        if (i == 1) {
+                            low = Math.min(low, from);
+                            high = Math.max(high, to);
+                        }
+                    }
+                    if (box.has("rotation")) assertTrue(List.of(22.5, 45.0).contains(Math.abs(box.getAsJsonObject("rotation").get("angle").getAsDouble())), id);
+                    for (Map.Entry<String, JsonElement> face : box.getAsJsonObject("faces").entrySet()) {
+                        for (JsonElement uv : face.getValue().getAsJsonObject().getAsJsonArray("uv")) assertTrue(uv.getAsDouble() >= 0 && uv.getAsDouble() <= 16, id);
+                    }
+                }
+                // as tall as the game's own: a shield of 22, a trident of 31 (ours a point longer)
+                assertEquals(ItemSkins.SHIELD.equals(kind.getKey()) ? 22 : 32, high - low, 0.01, id);
+                for (String hand : HANDS) {
+                    assertTrue(model.getAsJsonObject("display").has(hand), id + " " + hand);
+                    assertTrue(json(ASSETS + "models/item/" + used + ".json").getAsJsonObject("display").has(hand), used + " " + hand);
+                }
+                assertEquals("hammerclient:item/" + id, json(ASSETS + "models/item/" + used + ".json").get("parent").getAsString());
+                // the pose: up to Minecraft 1.21.3 the model's "overrides", later the item's definition
+                JsonObject override = model.getAsJsonArray("overrides").get(0).getAsJsonObject();
+                assertEquals("hammerclient:item/" + used, override.get("model").getAsString());
+                assertTrue(override.getAsJsonObject("predicate").has(kind.getValue()));
+                JsonObject item = json(ASSETS + "items/" + id + ".json").getAsJsonObject("model");
+                assertEquals("minecraft:using_item", item.get("property").getAsString());
+                assertEquals("hammerclient:item/" + id, item.getAsJsonObject("on_false").get("model").getAsString());
+                assertEquals("hammerclient:item/" + used, item.getAsJsonObject("on_true").get("model").getAsString());
+            }
+        }
+    }
+
+    /** build.gradle writes other numbers into these very lines for the versions that hold a shield differently. */
+    @Test
+    void theShieldsPlacesAreWrittenTheWayTheBuildFindsThem() throws Exception {
+        String gradle = Files.readString(Path.of("..", "build.gradle"));
+        try (InputStream held = ItemSkinsTest.class.getResourceAsStream(ASSETS + "models/item/shield_ice.json");
+             InputStream used = ItemSkinsTest.class.getResourceAsStream(ASSETS + "models/item/shield_ice_blocking.json")) {
+            String text = new String(held.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8) + new String(used.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            for (String line : List.of("{\"rotation\": [45, 155, 0], \"translation\": [-3.49, 11, -2]", "{\"rotation\": [45, 155, 0], \"translation\": [11.51, 7, 2.5]",
+                    "\"translation\": [-10, 2, -10]", "\"translation\": [-15, 5, -11]")) {
+                assertTrue(text.contains(line), line);
+                assertTrue(gradle.contains("'" + line + "'"), line);
             }
         }
     }
@@ -152,7 +221,7 @@ class ItemSkinsTest {
     @Test
     void otherPlayersSkinsComeWithTheirLooks() {
         assertEquals(Map.of("sword", "sword_ice", "bow", "bow_fire"),
-                ItemSkins.parse(JsonParser.parseString("{\"cape\":\"gold\",\"sword\":\"sword_ice\",\"bow\":\"bow_fire\",\"pickaxe\":\"sword_ice\",\"axe\":\"x\"}")));
+                ItemSkins.parse(JsonParser.parseString("{\"cape\":\"gold\",\"sword\":\"sword_ice\",\"bow\":\"bow_fire\",\"pickaxe\":\"sword_ice\",\"axe\":\"x\",\"hoe\":\"y\"}")));
         assertTrue(ItemSkins.parse(JsonParser.parseString("{\"wings\":\"angel\"}")).isEmpty(), "an older bot says nothing about items");
         assertTrue(ItemSkins.parse(null).isEmpty());
         assertTrue(ItemSkins.parse(JsonParser.parseString("\"sword_ice\"")).isEmpty());

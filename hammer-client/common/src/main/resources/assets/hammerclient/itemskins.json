@@ -22,5 +22,29 @@
     "bow_neon",
     "bow_emerald",
     "bow_cosmic"
+  ],
+  "shield": [
+    "shield_hammer",
+    "shield_fire",
+    "shield_ice",
+    "shield_neon",
+    "shield_emerald",
+    "shield_cosmic"
+  ],
+  "axe": [
+    "axe_hammer",
+    "axe_fire",
+    "axe_ice",
+    "axe_neon",
+    "axe_emerald",
+    "axe_cosmic"
+  ],
+  "trident": [
+    "trident_hammer",
+    "trident_fire",
+    "trident_ice",
+    "trident_neon",
+    "trident_emerald",
+    "trident_cosmic"
   ]
 }

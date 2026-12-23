@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the item skins of Hammer Client: a sword, a pickaxe and a bow with a look of their own.
+"""Draws the item skins of Hammer Client: a sword, a pickaxe, a bow, a shield, an axe and a trident with a look of their own.
 
     python3 tools/gen_itemskins.py [--mod-only] [--sheet <file.png>]
 
@@ -18,19 +18,25 @@ The mod gets, for every skin <id> = <slot>_<theme>:
 and for a bow also <id>_pulling_0 … _2 (texture + model). The bow's model carries the "overrides" Minecraft up to 1.21.3
 reads; newer versions take the pulling steps from items/<id>.json and ignore them.
 
+A slot with a "model" (the shield, the trident) is no flat picture but boxes with a texture, built and painted by
+tools/gen_itemskins3d.py: <id>.png (64×64), <id>_glow.png (what shines in the dark, when there is any), the model <id>
+and the one of its pose in use (<id>_blocking, <id>_throwing); the launcher's picture is that very model drawn.
+
 The launcher gets the same pictures enlarged, for its tiles:
     ../hammer-launcher/src/renderer/assets/itemskins/<id>.png   (a moving skin: its frames side by side)
     ../hammer-launcher/src/renderer/assets/itemskins/itemskins.json
 --mod-only leaves the launcher's files alone. --sheet writes a contact sheet of every skin (large and at the game's
 size, on a dark and a light background) for looking at them critically.
 
-A new kind of item (an axe, a shield …) is a new entry in "slots" and one more picture per theme – nothing else here.
+A new kind of flat item is a new entry in "slots" and one more picture per theme – nothing else here.
 """
 import json
 import os
 import sys
 
 from PIL import Image
+
+import gen_itemskins3d as solid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'tools', 'itemskins.json')
@@ -108,7 +114,9 @@ def plain(name):
 
 
 def item_definition(skin, bow):
-    """items/<id>.json – what Minecraft 1.21.4+ draws for an item whose model is hammerclient:<id>."""
+    """items/<id>.json – what Minecraft 1.21.4+ draws for an item whose model is hammerclient:<id>. bow: the bow, or the pose of a 3D one."""
+    if isinstance(bow, str):
+        return {'model': {'type': 'minecraft:condition', 'property': 'minecraft:using_item', 'on_false': plain(skin), 'on_true': plain(f'{skin}_{bow}')}}
     if not bow:
         return {'model': plain(skin)}
     return {'model': {
@@ -140,7 +148,12 @@ def build(data):
         bow = slot['id'] == 'bow'
         for theme in data['themes']:
             sid = f"{slot['id']}_{theme['id']}"
-            if bow:
+            made = solid.build(slot['model'], theme) if slot.get('model') else None
+            if made:
+                textures = {sid: [Image.fromarray(a.a) for a in made.sheets['main']]}
+                if made.glows():
+                    textures[sid + '_glow'] = [Image.fromarray(a.a) for a in made.sheets['glow']]
+            elif bow:
                 shapes = theme.get('bow', data['bow'])
                 textures = {sid: frames_of(theme, shapes['idle'], sid)}
                 for step in PULLING:
@@ -148,9 +161,9 @@ def build(data):
             else:
                 textures = {sid: frames_of(theme, theme[slot['id']], sid)}
             skins.append({
-                'id': sid, 'slot': slot['id'], 'theme': theme['id'], 'parent': slot['parent'],
+                'id': sid, 'slot': slot['id'], 'theme': theme['id'], 'parent': slot.get('parent'), 'kind': slot.get('model'), 'made': made,
                 'name': theme['name'], 'nameEn': theme['nameEn'],
-                'full': full_name(theme['full'], slot['name']), 'fullEn': full_name(theme['fullEn'], slot['nameEn']),
+                'full': full_name(theme.get('fullFeminine', theme['full']) if slot.get('feminine') else theme['full'], slot['name']), 'fullEn': full_name(theme['fullEn'], slot['nameEn']),
                 'frametime': theme.get('frametime', 4), 'textures': textures,
             })
     return skins
@@ -180,10 +193,16 @@ def write_mod(data, skins):
             if len(frames) > 1:
                 write_json(os.path.join(tex_dir, name + '.png.mcmeta'), {'animation': {'frametime': s['frametime'], 'interpolate': True}})
                 kept_tex.add(name + '.png.mcmeta')
+            if s['made']:
+                continue
             # a pulling step hangs on the skin's own idle model, as the game's bow_pulling_0 hangs on item/bow
             write_json(os.path.join(model_dir, name + '.json'), model(s['parent'], name, bow_overrides(s['id']) if bow and name == s['id'] else None))
             kept_models.add(name + '.json')
-        write_json(os.path.join(item_dir, s['id'] + '.json'), item_definition(s['id'], bow))
+        if s['made']:
+            for name, value in solid.model(s['id'], s['kind'], s['made']).items():
+                solid.write_model(os.path.join(model_dir, name + '.json'), value)
+                kept_models.add(name + '.json')
+        write_json(os.path.join(item_dir, s['id'] + '.json'), item_definition(s['id'], solid.USED[s['kind']][0] if s['made'] else bow))
         kept_items.add(s['id'] + '.json')
     clean(tex_dir, kept_tex, ('.png', '.png.mcmeta'))
     clean(model_dir, kept_models, ('.json',))
@@ -196,7 +215,7 @@ def write_launcher(data, skins):
     kept = {'itemskins.json'}
     out = []
     for s in skins:
-        frames = [f.resize((SIZE * TILE, SIZE * TILE), Image.NEAREST) for f in s['textures'][s['id']]]
+        frames = solid.pictures(s['kind'], s['made'], SIZE * TILE) if s['made'] else [f.resize((SIZE * TILE, SIZE * TILE), Image.NEAREST) for f in s['textures'][s['id']]]
         strip(frames, horizontal=True).save(os.path.join(LAUNCHER, s['id'] + '.png'), optimize=True)
         kept.add(s['id'] + '.png')
         entry = {'id': s['id'], 'slot': s['slot'], 'name': s['name'], 'nameEn': s['nameEn'], 'full': s['full'], 'fullEn': s['fullEn']}
@@ -217,7 +236,8 @@ def sheet(skins, path):
     cols = []
     for s in skins:
         for name, frames in s['textures'].items():
-            cols.append((s, name, frames))
+            if not s['made']:
+                cols.append((s, name, frames))
     per_row = 12
     cell_w = SIZE * big + pad
     cell_h = SIZE * big + pad + SIZE * 2 + pad + label

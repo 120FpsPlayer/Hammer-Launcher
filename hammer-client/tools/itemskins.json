@@ -1,9 +1,12 @@
 {
-  "_": "Item skins of Hammer Client – read by tools/gen_itemskins.py. A picture is 16 rows of 16 letters; a letter is a colour of the theme's legend, a dot is empty. \"bow\" holds the bow's four pictures shared by every theme; \"frames\" gives letters other colours frame by frame (a moving skin).",
+  "_": "Item skins of Hammer Client – read by tools/gen_itemskins.py. A picture is 16 rows of 16 letters; a letter is a colour of the theme's legend, a dot is empty. \"bow\" holds the bow's four pictures shared by every theme; \"frames\" gives letters other colours frame by frame (a moving skin). A slot with \"model\" (shield, trident) is a real 3D thing – its boxes and pictures are painted in tools/gen_itemskins3d.py from the theme's colours.",
   "slots": [
     {"id": "sword", "name": "Miecz", "nameEn": "Sword", "parent": "minecraft:item/handheld"},
     {"id": "pickaxe", "name": "Kilof", "nameEn": "Pickaxe", "parent": "minecraft:item/handheld"},
-    {"id": "bow", "name": "Łuk", "nameEn": "Bow", "parent": "minecraft:item/bow"}
+    {"id": "bow", "name": "Łuk", "nameEn": "Bow", "parent": "minecraft:item/bow"},
+    {"id": "shield", "name": "Tarcza", "nameEn": "Shield", "feminine": true, "model": "shield"},
+    {"id": "axe", "name": "Siekiera", "nameEn": "Axe", "feminine": true, "parent": "minecraft:item/handheld"},
+    {"id": "trident", "name": "Trójząb", "nameEn": "Trident", "model": "trident"}
   ],
   "bow": {
     "idle": [
@@ -127,6 +130,24 @@
         "..ACX...........",
         "..AA............",
         "................"
+      ],
+      "axe": [
+        "................",
+        ".......oooo.....",
+        ".....oowhhlo.AC.",
+        "....owhhllmdoCA.",
+        "...owhll2mmdzX..",
+        "...ohllm3mdzXdo.",
+        "...ohlm2mdCAdlo.",
+        "...ohlm3OACOdho.",
+        "...ohldOxzX.Oo..",
+        "...ohdOxzX......",
+        "....oOxzX.......",
+        ".....xzX........",
+        "....xzX.........",
+        "...xzX..........",
+        "..ACX...........",
+        "..AA............"
       ]
     },
     {
@@ -134,6 +155,7 @@
       "name": "Ognisty",
       "nameEn": "Fire",
       "full": "Ognisty {slot}",
+      "fullFeminine": "Ognista {slot}",
       "fullEn": "Fire {slot}",
       "legend": {
         "o": "#5c0f04", "O": "#2a0703", "d": "#7d1606", "m": "#c9310a", "l": "#f56a12", "h": "#ffb52a",
@@ -182,6 +204,24 @@
         "..xzX...........",
         "..XX............",
         "................"
+      ],
+      "axe": [
+        ".........o......",
+        "......oo3ooo....",
+        "....o.o32h1o.xz.",
+        "....o3o2h1mdozX.",
+        "...o32h21mmdzX..",
+        "..oo2h1m2mdzXdo.",
+        "...o2h1m3dzxm1o.",
+        "..o32h1mOxzOd2o.",
+        "..oh21mOxzX.Oo..",
+        "...o31OxzX......",
+        "....oOxzX.......",
+        ".....xzX........",
+        "....xzX.........",
+        "...xzX..........",
+        "..xzX...........",
+        "..XX............"
       ]
     },
     {
@@ -189,6 +229,7 @@
       "name": "Lodowy",
       "nameEn": "Ice",
       "full": "Lodowy {slot}",
+      "fullFeminine": "Lodowa {slot}",
       "fullEn": "Ice {slot}",
       "legend": {
         "o": "#10295a", "O": "#0a1a3d", "d": "#2560a8", "m": "#4c9fdc", "l": "#8fd2f5", "h": "#d4f2ff",
@@ -231,6 +272,24 @@
         "..xzX...........",
         "..XX............",
         "................"
+      ],
+      "axe": [
+        "................",
+        "......o.oooo....",
+        ".....owowhho.xz.",
+        "....owhhhwlmozX.",
+        "...owhhlhlmdzX..",
+        "..oowhlhlmdzXdo.",
+        ".owwhlhlmdzxmho.",
+        "..oohhlmOxzOdwo.",
+        "..owhlmOxzX.Oo..",
+        "...owhOxzX......",
+        "....oOxzX.......",
+        ".....xzX........",
+        "....xzX.........",
+        "...xzX..........",
+        "..xzX...........",
+        "..XX............"
       ]
     },
     {
@@ -238,6 +297,7 @@
       "name": "Neonowy",
       "nameEn": "Neon",
       "full": "Neonowy {slot}",
+      "fullFeminine": "Neonowa {slot}",
       "fullEn": "Neon {slot}",
       "legend": {
         "o": "#0b0714", "O": "#05030a", "d": "#1a1230", "m": "#2c1f52", "l": "#4a3585", "h": "#7a5fd0",
@@ -280,6 +340,24 @@
         "..xzX...........",
         "..XB............",
         "................"
+      ],
+      "axe": [
+        "................",
+        ".......ABBA.....",
+        ".....ABCCdmA.xz.",
+        "....ACCdd1mdAzX.",
+        "...ACCd12ddd2X..",
+        "...BCd12dddzXdA.",
+        "...BCd2ddd3xd2B.",
+        "...BCd12OxzOd3B.",
+        "...BCddOx2X.AA..",
+        "...ACdOxzX......",
+        "....AOx2X.......",
+        ".....xzX........",
+        "....x2X.........",
+        "...xzX..........",
+        "..xzX...........",
+        "..XB............"
       ]
     },
     {
@@ -287,6 +365,7 @@
       "name": "Szmaragdowy",
       "nameEn": "Emerald",
       "full": "Szmaragdowy {slot}",
+      "fullFeminine": "Szmaragdowa {slot}",
       "fullEn": "Emerald {slot}",
       "legend": {
         "o": "#052a18", "O": "#03180d", "d": "#0e6236", "m": "#1ba556", "l": "#4ddb85", "h": "#aef9c9",
@@ -329,6 +408,24 @@
         "..xzX...........",
         "..XX............",
         "................"
+      ],
+      "axe": [
+        "................",
+        ".......oooo.....",
+        ".....oowwhlo.AC.",
+        "....owwhllmdoCA.",
+        "...owhhlllmdzX..",
+        "...ohhllwlmzXdo.",
+        "...ohllwhmCAdho.",
+        "...ohlhlOACOdwo.",
+        "...ohlmOxzX.Oo..",
+        "...olmOxzX......",
+        "....oOxzX.......",
+        ".....xzX........",
+        "....xzX.........",
+        "...xzX..........",
+        "..ACX...........",
+        "..AA............"
       ]
     },
     {
@@ -336,6 +433,7 @@
       "name": "Kosmiczny",
       "nameEn": "Cosmic",
       "full": "Kosmiczny {slot}",
+      "fullFeminine": "Kosmiczna {slot}",
       "fullEn": "Cosmic {slot}",
       "legend": {
         "o": "#0a0620", "O": "#050312", "d": "#1b1150", "m": "#3a22a0", "l": "#6a3fd8", "h": "#a97bff",
@@ -384,6 +482,24 @@
         "..PpX...........",
         "..PP............",
         "................"
+      ],
+      "axe": [
+        "................",
+        ".......oooo.....",
+        ".....oohllmo.AC.",
+        "....ohl1mmmdoCA.",
+        "...ohlmmPmd1zX..",
+        "...olmPpm3dzXdo.",
+        "...ol2pPmdPCdlo.",
+        "...olmm1OCpOd1o.",
+        "...ol3dOxzX.Oo..",
+        "...ohdOxzX......",
+        "....oOxzX.......",
+        ".....xzX........",
+        "....xzX.........",
+        "...xzX..........",
+        "..PpX...........",
+        "..PP............"
       ]
     }
   ]

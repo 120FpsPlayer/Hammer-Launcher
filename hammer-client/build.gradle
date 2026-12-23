@@ -128,6 +128,21 @@ subprojects { sub ->
             if (HammerPreprocessor.number(mcVersion) < HammerPreprocessor.number('1.19')) {
                 filesMatching('assets/hammerclient/font/badge.json') { filter { String line -> line.contains('"space"') ? '' : line } }
             }
+            // The game holds a shield a little differently before 1.20.3 (blocking, seen from outside) and from 26.1 on (lower in
+            // first person); the skins' models carry the numbers in between (tools/gen_itemskins3d.py HELD / USED).
+            def held = HammerPreprocessor.number(mcVersion)
+            def moved = held < HammerPreprocessor.number('1.20.3') ? [
+                '{"rotation": [45, 155, 0], "translation": [-3.49, 11, -2]': '{"rotation": [45, 135, 0], "translation": [3.51, 11, -2]',
+                '{"rotation": [45, 155, 0], "translation": [11.51, 7, 2.5]': '{"rotation": [45, 135, 0], "translation": [13.51, 3, 5]'
+            ] : held >= HammerPreprocessor.number('26.1') ? [
+                '"translation": [-10, 2, -10]': '"translation": [-10, 1.75, -10]',
+                '"translation": [-15, 5, -11]': '"translation": [-15, 3.25, -11]'
+            ] : [:]
+            if (moved) {
+                filesMatching('assets/hammerclient/models/item/shield_*.json') {
+                    filter { String line -> moved.inject(line) { String text, change -> text.replace(change.key, change.value) } }
+                }
+            }
         }
         dependsOn project(':common').tasks.named('classes')
     }

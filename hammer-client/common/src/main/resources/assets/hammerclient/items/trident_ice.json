@@ -1,0 +1,14 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:using_item",
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "hammerclient:item/trident_ice"
+    },
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "hammerclient:item/trident_ice_throwing"
+    }
+  }
+}
