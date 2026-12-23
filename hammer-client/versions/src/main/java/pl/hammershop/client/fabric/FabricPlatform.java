@@ -1879,6 +1879,12 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC < 1.19
         if (feature == Feature.OPTIONS_SCREEN) return false;
         //#endif
+        // Realms in the Hammer look listens to the game's own Realms data – written for the newest game only
+        //#if MC >= 26.4
+        if (feature == Feature.REALMS_SCREEN) return true;
+        //#else
+        if (feature == Feature.REALMS_SCREEN) return false;
+        //#endif
         // the block outline's thickness is a setting of the game's own drawing only from 1.21.11 on (OutlineMixin)
         // motion blur needs post effects whose targets live from frame to frame (1.21.6 on)
         //#if MC < 1.21.8
@@ -1931,6 +1937,28 @@ public final class FabricPlatform implements Platform, Game {
         return serverBook;
     }
 
+    private static Worlds worldBook;
+    private static boolean worldBookFailed;
+
+    @Override
+    public Worlds worlds() {
+        if (worldBookFailed) return null;
+        if (worldBook == null) worldBook = OwnScreens.guarded(Worlds.class, WorldBook.INSTANCE, () -> worldBookFailed = true);
+        return worldBook;
+    }
+
+    //#if MC >= 26.4
+    private static RealmBook realmBook;
+    private static boolean realmBookFailed;
+
+    @Override
+    public RealmBook realms() {
+        if (realmBookFailed) return null;
+        if (realmBook == null) realmBook = OwnScreens.guarded(RealmBook.class, RealmsBook.INSTANCE, () -> realmBookFailed = true);
+        return realmBook;
+    }
+    //#endif
+
     //#if MC >= 1.19
     private static OptionBook optionBook;
     private static boolean optionBookFailed;
@@ -1959,16 +1987,33 @@ public final class FabricPlatform implements Platform, Game {
         // asked for from a screen of ours that stands in for one of the game's: „Back” leads where that one led
         Screen parent = back == null ? OwnScreens.backOf(screen()) : new BridgeScreen(back);
         switch (which) {
-            case SINGLEPLAYER -> setScreen(new SelectWorldScreen(parent));
-            // the game's own lists, asked for on purpose: these two are never swapped for ours
+            // the game's own lists, asked for on purpose: these are never swapped for ours
+            case SINGLEPLAYER -> setScreen(OwnScreens.classic(new SelectWorldScreen(parent)));
             case MULTIPLAYER -> setScreen(OwnScreens.classic(new JoinMultiplayerScreen(parent)));
             case CONTROLS -> setScreen(new KeyBindsScreen(parent, mc.options));
+            case REALMS -> openRealms(parent);
             //#if MC >= 26.1 && MC < 26.3
             default -> setScreen(OwnScreens.classic(new OptionsScreen(parent, mc.options, mc.level != null)));
             //#else
             default -> setScreen(OwnScreens.classic(new OptionsScreen(parent, mc.options)));
             //#endif
         }
+    }
+
+    /** The game's own Realms screen, opened as the game's title screen opens it; „back” there leads to `parent`. */
+    private static void openRealms(Screen parent) {
+        if (!mc().allowsMultiplayer()) return; // the title screen's Realms button is greyed out then
+        //#if MC < 1.17
+        new net.minecraft.realms.RealmsBridge().switchToRealms(parent);
+        //#else
+        setScreen(new com.mojang.realmsclient.RealmsMainScreen(parent));
+        //#endif
+    }
+
+    @Override
+    public String realmsBlocked() {
+        // the same check as the title screen's; its short reason in the game's own words
+        return mc().allowsMultiplayer() ? null : net.minecraft.client.resources.language.I18n.get("title.multiplayer.disabled");
     }
 
     @Override

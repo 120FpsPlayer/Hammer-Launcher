@@ -71,8 +71,6 @@ final class ServerBook implements Platform.Servers {
     private List<LanServer> lanServers = List.of();
     private List<ServerEntry> lanEntries = List.of();
     private final Map<ServerData, Cached> cache = new IdentityHashMap<>();
-    /** Icons already handed to the game as textures: name → drawable (a broken picture is remembered as not). */
-    private final Map<String, Boolean> icons = new HashMap<>();
     private long lastTick;
 
     private ServerBook() {
@@ -243,7 +241,7 @@ final class ServerBook implements Platform.Servers {
     }
 
     /** A text of the game as runs of one look each. */
-    private static List<Span> spans(Component text) {
+    static List<Span> spans(Component text) {
         List<Span> out = new ArrayList<>();
         if (text == null) return out;
         //#if MC >= 26.4
@@ -271,24 +269,7 @@ final class ServerBook implements Platform.Servers {
         } catch (IllegalArgumentException e) {
             return null;
         }
-        // a PNG says its size in its first chunk: the game takes only 64 × 64
-        if (png.length < 24 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G' || size(png, 16) != 64 || size(png, 20) != 64) return null;
-        String name = "servers/" + Integer.toHexString(java.util.Arrays.hashCode(png)) + Integer.toHexString(png.length);
-        Boolean known = icons.get(name);
-        if (known == null) {
-            boolean ok = false;
-            try {
-                ok = FabricPlatform.image(name, new java.io.ByteArrayInputStream(png)) != null;
-            } catch (Exception e) {
-                Log.warn("Ikona serwera się nie wczytała", e);
-            }
-            icons.put(name, known = ok);
-        }
-        return known ? name : null;
-    }
-
-    private static int size(byte[] png, int at) {
-        return (png[at] & 0xFF) << 24 | (png[at + 1] & 0xFF) << 16 | (png[at + 2] & 0xFF) << 8 | (png[at + 3] & 0xFF);
+        return Icons.texture("servers", png);
     }
 
     // ───────────── asking ─────────────

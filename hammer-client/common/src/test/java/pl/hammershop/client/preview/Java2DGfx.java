@@ -94,6 +94,14 @@ public final class Java2DGfx implements Gfx {
     }
 
     /** Like the game: a texture is filtered smoothly only when its .mcmeta says "blur", otherwise point-sampled. */
+    /** A picture made by a test (a world's or a server's icon) under the name the screens will draw it with. */
+    public static void put(String name, BufferedImage picture) {
+        BufferedImage out = new BufferedImage(picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        out.getGraphics().drawImage(picture, 0, 0, null);
+        TEXTURES.put(name, out);
+        BLUR.put(name, false);
+    }
+
     private static boolean blur(String name) {
         return BLUR.computeIfAbsent(name, n -> {
             try (InputStream in = Java2DGfx.class.getResourceAsStream("/assets/hammerclient/textures/" + n + ".png.mcmeta")) {

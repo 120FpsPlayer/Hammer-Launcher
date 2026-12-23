@@ -69,6 +69,7 @@ public final class Hammer {
         Fmt.comma = p.language() != null && p.language().toLowerCase().startsWith("pl");
         Waypoints.load(p.configDir());
         pl.hammershop.client.core.Todo.load(p.configDir());
+        pl.hammershop.client.core.ServerMemory.load(p.configDir());
         pl.hammershop.client.core.WorldMap.init(p.configDir());
         Modules.init(p);
         // the launcher's „Słaby komputer” / „Maks. FPS” set the sky's quality low (once per preset picked)
@@ -417,6 +418,8 @@ public final class Hammer {
             // the game's own screen stands in from now on, so the player is never left without a server list or options
             if (screen instanceof pl.hammershop.client.screens.ServersScreen) serversBroken = true;
             if (screen instanceof pl.hammershop.client.screens.OptionsScreen) optionsBroken = true;
+            if (screen instanceof pl.hammershop.client.screens.WorldsScreen) worldsBroken = true;
+            if (screen instanceof pl.hammershop.client.screens.RealmsScreen) realmsBroken = true;
             return false;
         }
     }
@@ -458,6 +461,23 @@ public final class Hammer {
         return config != null && config.serversScreen && !serversBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.SERVERS_SCREEN) && platform.servers() != null;
     }
 
+    /** „Jeden gracz” is our own screen: the player has not switched it off and this game version can do it. */
+    public static boolean worldsScreen() {
+        return config != null && config.worldsScreen && !worldsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.WORLDS_SCREEN) && platform.worlds() != null;
+    }
+
+    /** The Realms list is our own screen: not switched off, this game version can do it, Realms may be used. */
+    public static boolean realmsScreen() {
+        return config != null && config.realmsScreen && !realmsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.REALMS_SCREEN)
+                && platform.realmsBlocked() == null && platform.realms() != null;
+    }
+
+    /** „Realms” on one of our screens: our Realms list, or the game's own Realms screen; Back there comes back to `from`. */
+    public static void openRealms(UiScreen from) {
+        if (realmsScreen()) open(new pl.hammershop.client.screens.RealmsScreen(from));
+        else platform.showVanilla(pl.hammershop.client.api.Platform.Vanilla.REALMS, from);
+    }
+
     /** „Ustawienia gry” is our own screen: the player has not switched it off and this game version can do it. */
     public static boolean optionsScreen() {
         return config != null && config.settingsScreen && !optionsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.OPTIONS_SCREEN) && platform.options() != null;
@@ -466,6 +486,8 @@ public final class Hammer {
     /** One of the two screens failed while drawing: the game's own screen takes over until the game is closed. */
     private static boolean serversBroken;
     private static boolean optionsBroken;
+    private static boolean worldsBroken;
+    private static boolean realmsBroken;
 
     private static final PauseOverlay PAUSE = new PauseOverlay();
 

@@ -769,6 +769,39 @@ AI panel („Jarvis”) begins with nothing else.
     new lang keys go straight into both JSON files. A nested type in `api/Platform` must not carry the name of a game
     class `LegacyPlatform` imports (`GameOptions` broke the 1.8.9 build – the interface is `OptionBook`).
     The website shows both on Funkcje (`#ekrany`, real captures `gra/ekran-serwery.webp` / `ekran-ustawienia.webp`).
+  - **Ekrany gry, runda 2** (the owner, 23 December, with a screenshot of the server screen: „popraw to jeszcze
+    bardziej, widziałeś jakie ja wysłałem … na singleplayer też … przycisk realms, bo nie ma jak i gdzie dołączyć na
+    realm, i też custom”; the reference TikTok – a 3D scene behind every screen, worlds as planets – as an idea only).
+    **Realms** is an entry of the Hammer main menu and a button on the server screen (`Platform.Feature.REALMS`,
+    `Vanilla.REALMS`, `Hammer.openRealms`; not on 1.8.9). **One living backdrop** behind the Hammer screens:
+    `screens/Scene` – a forge above the clouds at dusk (voxel islands in isometric projection, clouds, embers), one
+    camera that glides between `Place { MENU, WORLDS, SERVERS, REALMS }` (`Scene.behind`, at most 240 quads, nothing
+    allocated per frame, one still frame when animations are off or the launcher's graphics preset is a low one); the
+    art comes from `tools/gen_scene.py` → `textures/scene.png` / `scene.json`. **„Jeden gracz” is
+    `screens/WorldsScreen`**: a carousel of worlds with their real icons (or a list – `Config.worldsList`), search,
+    order, a bar for the picked world („Graj”, „Edytuj”, „Odtwórz”, „Usuń”), „Nowy świat”, „Klasyczna lista gry”; a
+    skin over the game's own list through a never-shown `SelectWorldScreen` (`fabric/WorldBook`, mixins
+    `SelectWorldAccessor`, `WorldEntryAccessor`, `WorldListAccessor`) – joining, editing, deleting and re-creating
+    call the game's own entry, so every warning and backup prompt stays; switch „Ekran światów Hammer”
+    (`Config.worldsScreen`), flag `WORLDS_SCREEN` (Fabric 1.16.5+). **„Wiele graczy” 2**: the server's icon with a
+    glow in its colours (`ui/IconTint`), the MOTD in the UI typeface (`screens/SpanText`; mono only for ASCII art),
+    tabs Wszystkie / Ulubione / LAN, a star per server and „Grałeś … temu” kept only on the player's computer in
+    `config/hammerclient/servers.json` (`core/ServerMemory` – `servers.dat` is never changed by it), order as a view
+    only (`Config.serversSort`; the move arrows work only in „Jak w grze”), a richer side panel, motion. **Realms in
+    the Hammer look is `screens/RealmsScreen`, 26.4+ only** (`REALMS_SCREEN`, switch „Ekran Realms Hammer” –
+    `Config.realmsScreen`): cards with „Dołącz”, everything else („Zaproszenia i zarządzanie”, „Klasyczny ekran
+    Realms”) is the game's screen; `fabric/RealmsBook` makes no request of its own – the game's
+    `RealmsAvailability.get()`, the game's own `realmsDataFetcher()` tasks and `RealmsMainScreen.play` (a hidden
+    `RealmsMainScreen` does not work – its executor runs only while it is the current screen). **Never seen with a
+    real Realms account – only against `FakeRealms`; the owner has to try it.** Seen live by the helper on 26.4.1
+    (with Sodium), 1.21.1, 1.20.1 and 1.16.5 (menu, worlds: create / play / rename / delete, servers: add / star /
+    join; the Realms entry ends at the game's own error screen – the test account is offline); `WorldBook`'s other
+    version branches (1.17, 1.19, 1.20.3, 1.20.5, 1.21.9, 1.21.11) only compile. Never seen live: both new switches
+    off (a test covers the menu's choice), „Odtwórz”, drag in the carousel, English, Windows. Like the game: after
+    the last world is deleted the game opens its own „create world” screen and cancel leads to the main menu. Not
+    built: a Hammer loading screen with tips (the owner's reference has one – offer it). Test hints: a screen's
+    `state.probe` is not cleared between frames; the menu entries sit at y ≈ 272 / 338 / 404 (Jeden gracz / Wiele
+    graczy / Realms) in a 1366×768 window.
   - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects and filters, the wardrobe, the HUD editor, „Wydajność”

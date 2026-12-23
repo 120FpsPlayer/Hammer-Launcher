@@ -55,6 +55,16 @@ public final class Config {
     /** Saved as "settingsScreen": the word "options" in the file is the launcher's order for the game options. */
     public boolean settingsScreen = true;
     public boolean serversCompact = false;
+    /** How our server screen orders the servers (the game's own order is never changed): 0 as in the game, 1 most players, 2 lowest ping, 3 name. */
+    public int serversSort = 0;
+    /** „Jeden gracz” in the Hammer look (the game's world list behind it). */
+    public boolean worldsScreen = true;
+    /** The worlds as a plain list instead of the carousel. */
+    public boolean worldsList = false;
+    /** How the worlds are ordered on our screen: "recent" (as the game orders them) or "name". */
+    public String worldsSort = "recent";
+    /** Realms in the Hammer look (the game's Realms list behind it). */
+    public boolean realmsScreen = true;
     public boolean animations = true;
     public boolean hudVisible = true;
     public boolean welcomed = false;
@@ -496,7 +506,9 @@ public final class Config {
     }
 
     public String menuBackgroundInUse() {
-        return pl.hammershop.client.Hammer.plus() && java.util.Arrays.asList(MENU_BACKGROUNDS).contains(menuBackground) ? menuBackground : "default";
+        if (!pl.hammershop.client.Hammer.plus()) return "default";
+        for (String id : MENU_BACKGROUNDS) if (id.equals(menuBackground)) return menuBackground; // asked every frame: no list made for it
+        return "default";
     }
 
     public Profile active() {

@@ -26,7 +26,8 @@ public class MainMenuScreen extends UiScreen {
         Draw d = ui.d;
         Config cfg = Hammer.config();
         Platform p = Hammer.platform();
-        Backdrop.menu(ui, true);
+        // the living scene: the forge island floats between the menu and the news; the left side stays dark for the buttons
+        Scene.draw(ui, Scene.Place.MENU, true);
         boolean christmas = Christmas.on();
         float greeting = christmas ? 16 : 0; // room for the Christmas greeting under the name
 
@@ -35,7 +36,8 @@ public class MainMenuScreen extends UiScreen {
         float menuW = 232;
         float itemH = 36;
         float gap = 8;
-        float blockH = 78 + greeting + 4 * (itemH + gap) + 30;
+        boolean realms = p.supports(Platform.Feature.REALMS);
+        float blockH = 78 + greeting + (realms ? 5 : 4) * (itemH + gap) + 30;
         float top = Math.max(18, (ui.h - blockH) / 2f - 6);
         int fade = Math.round(in * 255);
 
@@ -50,7 +52,11 @@ public class MainMenuScreen extends UiScreen {
         if (christmas) Christmas.greeting(d, left + 2, top + 68, in);
 
         float y = top + 78 + greeting;
-        if (item(ui, "single", "user", Hammer.t("title.singleplayer"), Hammer.t("title.singleplayer.sub"), left, y, menuW, itemH, true, 0.05f)) p.showVanilla(Platform.Vanilla.SINGLEPLAYER, this);
+        if (item(ui, "single", "user", Hammer.t("title.singleplayer"), Hammer.t("title.singleplayer.sub"), left, y, menuW, itemH, true, 0.05f)) {
+            // our own world screen; the game's own list where it is switched off or this game version cannot do it
+            if (Hammer.worldsScreen()) Hammer.open(new WorldsScreen(this));
+            else p.showVanilla(Platform.Vanilla.SINGLEPLAYER, this);
+        }
         y += itemH + gap;
         if (item(ui, "multi", "users", Hammer.t("title.multiplayer"), Hammer.t("title.multiplayer.sub"), left, y, menuW, itemH, false, 0.10f)) {
             // „Ekran serwerów Hammer” – the game's own list in our look; switched off (or not there) → the game's screen
@@ -58,6 +64,14 @@ public class MainMenuScreen extends UiScreen {
             else p.showVanilla(Platform.Vanilla.MULTIPLAYER, this);
         }
         y += itemH + gap;
+        if (realms) {
+            // Realms: the game's own Realms screen, under the same condition as the game's title screen
+            String blocked = p.realmsBlocked();
+            if (item(ui, "realms", "portal", Hammer.t("title.realms"), Hammer.t("title.realms.sub"), left, y, menuW, itemH, false, 0.125f)) {
+                if (blocked == null) Hammer.openRealms(this);
+            } else if (blocked != null && ui.hover(left, y, menuW, itemH)) ui.tooltip(blocked);
+            y += itemH + gap;
+        }
         if (item(ui, "mods", "puzzle", Hammer.t("title.mods"), Hammer.t("title.mods.sub", p.keyName(Keys.MENU.id)), left, y, menuW, itemH, false, 0.15f)) {
             ModMenuScreen s = new ModMenuScreen();
             s.parent = this;
@@ -140,6 +154,7 @@ public class MainMenuScreen extends UiScreen {
         if (in < 0.02f) return false;
         x -= (1 - in) * 18;
         boolean hot = ui.hover(x, y, w, h);
+        ui.mark("menu." + id, x, y, w, h);
         float a = ui.hoverAnim("item." + id, hot);
         float grow = 5 * a;
         int textColor;

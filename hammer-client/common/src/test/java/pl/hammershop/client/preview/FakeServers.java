@@ -22,8 +22,22 @@ public class FakeServers implements Platform.Servers {
         return new ServerEntry(name, address, pl.hammershop.client.core.ServerText.fromLegacy(motd), online, max, ping, version, state, List.of(players), null, Platform.PACKS_ASK, false);
     }
 
+    /** The same server with an icon of its own (a texture name – see {@link FakeIcons#server}). */
+    public static ServerEntry icon(ServerEntry e, String icon) {
+        return new ServerEntry(e.name(), e.address(), e.motd(), e.online(), e.max(), e.ping(), e.version(), e.state(), e.players(), icon, e.packs(), e.lan());
+    }
+
     /** A list like a player's own: big and small servers, one that does not answer, one on another version. */
     public FakeServers sample() {
+        sampleNoIcons();
+        saved.set(0, icon(saved.get(0), FakeIcons.server("servers/kraina", 'K', 0xFFFFB300, 0xFFB33A00, 1)));
+        saved.set(2, icon(saved.get(2), FakeIcons.server("servers/wyspy", 'P', 0xFF4FC3F7, 0xFF1A4FA8, 2)));
+        saved.set(4, icon(saved.get(4), FakeIcons.server("servers/minigry", 'M', 0xFFE86AD6, 0xFF6A2AA8, 3)));
+        return this;
+    }
+
+    /** The sample as the servers look before any icon has arrived. */
+    public FakeServers sampleNoIcons() {
         saved.clear();
         lan.clear();
         saved.add(server("Kraina Młotów", "mc.krainamlotow.pl", "§6§lKRAINA MŁOTÓW §7» §fSurvival §8| §aSkyBlock §8| §bBedWars\n§eNowy sezon §f– §dwejdź i zgarnij klucz!", 1248, 2000, 34, "1.21.11", ServerState.ONLINE,

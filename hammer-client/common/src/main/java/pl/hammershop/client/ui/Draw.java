@@ -87,8 +87,15 @@ public final class Draw {
 
     // ───────────── transform ─────────────
 
+    /** Saved transforms that are free again – a frame that pushes hundreds of times (the scene) allocates once. */
+    private final Deque<float[]> spare = new ArrayDeque<>();
+
     public void push() {
-        stack.push(new float[] {scale, tx, ty});
+        float[] s = spare.isEmpty() ? new float[3] : spare.pop();
+        s[0] = scale;
+        s[1] = tx;
+        s[2] = ty;
+        stack.push(s);
         g.push();
     }
 
@@ -97,6 +104,7 @@ public final class Draw {
         scale = s[0];
         tx = s[1];
         ty = s[2];
+        spare.push(s);
         g.pop();
     }
 

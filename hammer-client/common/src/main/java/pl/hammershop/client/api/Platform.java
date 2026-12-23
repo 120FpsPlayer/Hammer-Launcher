@@ -324,6 +324,107 @@ public interface Platform {
         void direct(String address);
     }
 
+    /**
+     * Why the game would not let the player into Realms right now – the game's own words (the title screen greys its
+     * Realms button out with them when online play is switched off for the account) – or null when it would.
+     */
+    default String realmsBlocked() {
+        return null;
+    }
+
+    // ───────────── the game's own world list („Jeden gracz”) ─────────────
+
+    /**
+     * One world of the game's own list, as the game's world screen knows it. `mode`, `version` and `info` are the
+     * game's own words (`info` is the line under a world on the game's screen, with its colours: mode, cheats,
+     * version, „locked”, „needs conversion”…). `lastPlayed` is in milliseconds, 0 or less when unknown. The `can…`
+     * flags are the game's own buttons: what it would let the player do with this world. `icon` is a texture for
+     * {@link Gfx#image} (64 × 64) or null.
+     */
+    record WorldEntry(String id, String name, long lastPlayed, String mode, boolean hardcore, boolean cheats, String version, java.util.List<Span> info,
+                      boolean canPlay, boolean canEdit, boolean canDelete, boolean canRecreate, String icon) {
+    }
+
+    /**
+     * The game's own world list: read by the game's world screen (one that is never shown) and acted on through that
+     * screen's own entries, so every question, warning and backup offer is the game's. Nothing is re-implemented.
+     */
+    interface Worlds {
+        /** Our screen opened: the game starts reading its saves folder. */
+        void open();
+
+        /** Our screen closed for good. */
+        void close();
+
+        /** Every frame while our screen is open (the game's list moves on). */
+        void tick();
+
+        /** The game is still reading the worlds. */
+        boolean loading();
+
+        java.util.List<WorldEntry> list();
+
+        /** Reads the saves folder again. */
+        void reload();
+
+        /** The game's „Graj w wybranym świecie”, with every question the game asks first. */
+        void play(int index);
+
+        /** The game's „Edytuj”. */
+        void edit(int index);
+
+        /** The game's „Usuń” – it asks its own question first. */
+        void delete(int index);
+
+        /** The game's „Odtwórz”. */
+        void recreate(int index);
+
+        /** The game's „Stwórz nowy świat”. */
+        void create();
+    }
+
+    /** The game's world list for {@link pl.hammershop.client.screens.WorldsScreen}; null where {@link Feature#WORLDS_SCREEN} is missing. */
+    default Worlds worlds() {
+        return null;
+    }
+
+    // ───────────── the game's own Realms list ─────────────
+
+    /**
+     * A Realm of the game's own Realms list, with what the game's Realms screen shows about it. `state` is "open",
+     * "closed" or "new" (not set up yet); `mode` is the game's own words for the game mode; `online` is the number
+     * of players the game knows of, or -1; `canPlay` is the game's own rule for its Play button.
+     */
+    record RealmEntry(long id, String name, String description, String owner, boolean mine, String state, boolean expired, int daysLeft,
+                      String mode, boolean hardcore, String version, boolean fits, int online, boolean canPlay) {
+    }
+
+    /**
+     * The game's Realms list for {@link pl.hammershop.client.screens.RealmsScreen}. Everything here is the game's
+     * own: its availability check, its data fetcher (the one its Realms screen listens to) and its play path. We
+     * ask Mojang for nothing ourselves.
+     */
+    interface RealmBook {
+        void open();
+
+        void close();
+
+        void tick();
+
+        /** 0 = the game is still asking, 1 = the list is there. */
+        int status();
+
+        java.util.List<RealmEntry> list();
+
+        /** The game's own „Graj” for this Realm (its checks, its questions, its connecting screen). */
+        void play(int index);
+    }
+
+    /** The game's Realms list; null where {@link Feature#REALMS_SCREEN} is missing. */
+    default RealmBook realms() {
+        return null;
+    }
+
     /** The game's server list for {@link pl.hammershop.client.screens.ServersScreen}; null where {@link Feature#SERVERS_SCREEN} is missing. */
     default Servers servers() {
         return null;
@@ -410,11 +511,20 @@ public interface Platform {
         /** „Wiele graczy”: the game's server list can be read, asked and joined for our own screen ({@link #servers}). */
         SERVERS_SCREEN,
         /** „Ustawienia gry”: the game's options can be listed and set for our own screen ({@link #options}). */
-        OPTIONS_SCREEN
+        OPTIONS_SCREEN,
+        /** The game's own Realms screen can be opened from our menus ({@link Vanilla#REALMS}). */
+        REALMS,
+        /** „Jeden gracz”: the game's world list can be read and its worlds played, edited and deleted for our own screen ({@link #worlds}). */
+        WORLDS_SCREEN,
+        /** Realms: the game's Realms list can be read and joined for our own screen ({@link #realms}). */
+        REALMS_SCREEN
     }
 
     enum Vanilla {
-        SINGLEPLAYER, MULTIPLAYER, OPTIONS, CONTROLS
+        /** The game's own world list and server list, asked for on purpose: never swapped for ours. */
+        SINGLEPLAYER, MULTIPLAYER, OPTIONS, CONTROLS,
+        /** The game's Realms screen, opened the way the game's title screen opens it. */
+        REALMS
     }
 
     enum Move {

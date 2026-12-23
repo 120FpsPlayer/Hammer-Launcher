@@ -43,9 +43,18 @@ public final class FakePlatform implements Platform, Game {
     public void softSound(int kind) { softSounds.add(kind); }
     public void actionBar(String text) { actionBars.add(text); }
     public void showVanilla(Vanilla which, UiScreen back) { opened.add("vanilla:" + which); }
+    /** Why the game would keep the player out of Realms (null = it would not). */
+    public String realmsBlocked;
+    public String realmsBlocked() { return realmsBlocked; }
     /** The game's server list as the Hammer server screen sees it (null = a game version without it). */
     public FakeServers servers = new FakeServers();
     public Servers servers() { return servers; }
+    /** The game's world list as the Hammer worlds screen sees it (null = a game version without it). */
+    public FakeWorlds worlds = new FakeWorlds();
+    public Worlds worlds() { return worlds; }
+    /** The game's Realms list as the Hammer Realms screen sees it (null = a game version without it, as most are). */
+    public FakeRealms realms;
+    public RealmBook realms() { return realms; }
     /** The game's options as the Hammer options screen sees them (null = a game version without it). */
     public FakeOptions gameOptions = new FakeOptions(false).sample();
     public OptionBook options() { return gameOptions; }
@@ -61,7 +70,8 @@ public final class FakePlatform implements Platform, Game {
     public void localChat(String text) { chat.add(text); }
     public void pingSound() { pings++; }
     public String clipboard() { return "schowek"; }
-    public void setClipboard(String text) { }
+    public String copied;
+    public void setClipboard(String text) { copied = text; }
     public boolean keyHeld(String id) { return false; }
     /** Keys pressed once since the last tick – each press is read once, as the game's consumeClick(). */
     public final java.util.Set<String> pressed = new java.util.HashSet<>();

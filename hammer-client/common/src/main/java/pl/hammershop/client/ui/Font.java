@@ -41,6 +41,14 @@ public enum Font {
         return true;
     }
 
+    /** How many characters of the text this font does not have. */
+    public int missing(String text) {
+        Atlas a = atlases[0];
+        int n = 0;
+        for (int i = 0; i < text.length(); i++) if (!a.glyphs.containsKey((int) text.charAt(i))) n++;
+        return n;
+    }
+
     public static final class Atlas {
         public final String texture;
         public final int size;
