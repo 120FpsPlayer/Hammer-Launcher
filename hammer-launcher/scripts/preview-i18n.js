@@ -79,8 +79,12 @@ function init({ lang, dict, listen }) {
   };
 }
 
-/** Runs in the page: every text on it the layer is responsible for (outside data-no-i18n). */
+/**
+ * Runs in the page: every text on it the layer is responsible for (outside data-no-i18n). The layer catches up first, in
+ * the same step – a timer of the page (the „W grze” line every 30 s) can no longer draw between the two.
+ */
 function pageTexts() {
+  window.HS_I18N?.flush?.();
   const out = new Set();
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT']);
   const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
