@@ -4,8 +4,9 @@
  * What an active Hammer+ gives for free (the owner's decision, 16 December): a starter set of looks – the four still
  * Hammer+ capes and the first four of every other kind. Everything else of the Sklep is bought with młotki (with Hammer+
  * for less – hammers.js, the website's `plusPercent`), and what an account owns (bought, an item on a code, a prize –
- * codeitems.js) is worn with or without Hammer+. Hammer+ features that are no thing of the catalogue (Kreator peleryny,
- * one's own cape picture, themes, backups…) stay Hammer+ features.
+ * codeitems.js) is worn with or without Hammer+. Hammer+ features that are no thing of the catalogue (themes,
+ * backups…) stay Hammer+ features. Kreator peleryny and a cape from one's own picture are both: always in Hammer+, never
+ * listed in the set, and sold for młotki to who has none (cape/design, cape/custom – services.js mayMake).
  *
  * The website decides the set (/admin → „Sklep”: the switch „W Hammer+” beside every thing) and sends it with the
  * account's items (GET /api/launcher/items → `plusSet`, codeitems.js keeps it). DEFAULT_PLUS_SET is the same set as the

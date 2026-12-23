@@ -336,6 +336,7 @@
     img.onload = () => {
       const g = canvas.getContext('2d');
       const k = img.naturalWidth / 64; // high-resolution capes keep the same layout
+      if (!frames) frames = Math.max(1, Math.round(img.naturalHeight / (32 * k)));
       g.imageSmoothingEnabled = false;
       const paint = (n) => {
         g.clearRect(0, 0, canvas.width, canvas.height);

@@ -25,6 +25,7 @@ try {
 const skip = available ? false : 'Chromium (Playwright) is not installed here – npx playwright install chromium';
 const DICTIONARY = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n', 'en.json'), 'utf8'));
 const COSMETICS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8'));
+const CAPES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
 const ITEM_SKINS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items;
 
 let browser = null;
@@ -39,6 +40,7 @@ async function withLauncher({ patch = null, width = 1240, height = 780, lang = '
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   try {
+    await page.addInitScript((list) => (window.__capes = list), CAPES);
     await page.addInitScript((list) => (window.__cosmetics = list), COSMETICS);
     await page.addInitScript((list) => (window.__itemskins = list), ITEM_SKINS);
     await page.addInitScript(mock);

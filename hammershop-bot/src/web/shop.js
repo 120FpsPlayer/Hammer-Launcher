@@ -63,7 +63,9 @@ const GONE = 'Tego nie ma już w sklepie – odśwież sklep.';
 const PROMO_LABEL = 16; // what the launcher keeps of a code's label (hammer-launcher/src/main/hammers.js cleanPromo)
 
 /** The moving capes cost more than the still ones (the launcher's capes.json says which move). */
-const MOVING_CAPES = ['flame', 'sparks', 'waves', 'aurora', 'galaxy'];
+const MOVING_CAPES = ['flame', 'sparks', 'waves', 'aurora', 'galaxy', 'lava', 'digital', 'winternight', 'storm', 'portal', 'rainbow', 'neoncity', 'reef', 'equalizer', 'fireworks'];
+/** No cape of its own but the right to wear one's own: the designer and a cape from one's own picture (plusset.FEATURES). */
+const CAPE_MAKERS = ['design', 'custom'];
 /**
  * The Hammer+ skies of Hammer Client (core/Skies.java – IDS after the first FREE) and their Polish names (pl_pl.json).
  * Not sold any more – Hammer+ gives them all; kept for the skies accounts bought or won before (still theirs).
@@ -82,6 +84,7 @@ const KINDS = Object.freeze({
   hat: { name: 'Czapka', price: 350 },
   cape: { name: 'Peleryna', price: 400 },
   capeMoving: { name: 'Ruchoma peleryna', price: 600 },
+  capeMaker: { name: 'Twoja własna peleryna', price: 500 }, // „Kreator peleryny” and „Własna peleryna z obrazka” (the owner's price)
   wings: { name: 'Skrzydła', price: 700 },
   pet: { name: 'Zwierzak', price: 800 },
   // the wardrobe: clothes over the skin, things on the face and the back, an aura round the player
@@ -111,7 +114,7 @@ const DEFAULT_PACKS = Object.freeze([
 const BUILT_IN = (() => {
   const out = [];
   const add = (kind, id, name, priceKind = kind, sale = true) => out.push(Object.freeze({ key: `${kind}/${id}`, kind, id, name, priceKind, sale }));
-  for (const id of codes.UNLOCKS.cape) add('cape', id, codes.NAMES.cape[id], MOVING_CAPES.includes(id) ? 'capeMoving' : 'cape');
+  for (const id of codes.UNLOCKS.cape) add('cape', id, codes.NAMES.cape[id], MOVING_CAPES.includes(id) ? 'capeMoving' : CAPE_MAKERS.includes(id) ? 'capeMaker' : 'cape');
   for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail', ...codes.WARDROBE_SLOTS]) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id]);
   for (const id of codes.UNLOCK_EMOTES) add('emote', id, codes.NAMES.emote[id]);
   for (const [id, name] of Object.entries(SKIES)) add('sky', id, name, null, false);
@@ -122,7 +125,7 @@ const BY_KEY = new Map(BUILT_IN.map((e) => [e.key, e]));
 /** What the Sklep sells (and the owner prices, puts in the deal, gives in offers, giveaways and gift codes). */
 const FOR_SALE = Object.freeze(BUILT_IN.filter((e) => e.sale));
 const SALE = new Map(FOR_SALE.map((e) => [e.key, e]));
-const labelOf = (entry) => `${KINDS[entry.kind]?.name ?? (entry.kind === 'sky' ? 'Niebo' : codes.SLOT_NAMES[entry.kind])}: ${entry.name}`;
+const labelOf = (entry) => (entry.priceKind === 'capeMaker' ? entry.name : `${KINDS[entry.kind]?.name ?? (entry.kind === 'sky' ? 'Niebo' : codes.SLOT_NAMES[entry.kind])}: ${entry.name}`);
 
 /**
  * A bought thing of the catalogue as an item (codes.js reads it like an item on a code). Its id is made from the key,
@@ -166,7 +169,8 @@ const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - pe
  * (dealDay null) or only on that Polish day – and the thing is on sale; null: the day's own random thing.
  */
 /**
- * What came with launcher 2.0.6 (22 December): the whole wardrobe and the new pets, hats, wings, halos and trails. A
+ * What came with launcher 2.0.6 (22–23 December): the whole wardrobe and the new capes, pets, hats, wings, halos and
+ * trails – and the cape designer / own cape picture sold for młotki (an older launcher has only Hammer+ for them). A
  * launcher before it has no pictures of them and its Hammer Client cannot draw them, so while the PUBLISHED launcher is
  * older (store.currentRelease) they are not on the shelves: not in the catalogue of an older launcher, not in the deal
  * of the day, not on the Discord cards. The bot can then be deployed before that launcher is out; a 2.0.6 build itself
@@ -174,6 +178,7 @@ const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - pe
  * tests – nothing waits. The panel's price list and the pickers (offers, giveaways, gift codes) show everything.
  */
 const NEW_IN_206 = Object.freeze({
+  cape: codes.UNLOCKS.cape.slice(codes.UNLOCKS.cape.indexOf('redsun')),
   wings: ['batwings', 'fairy', 'mech', 'galaxy',
     'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings',
   ],
@@ -221,7 +226,8 @@ function pickedDeal(day) {
  */
 function dealOf(now = Date.now()) {
   const percent = dealPercent();
-  const list = percent ? FOR_SALE.filter((e) => shelfPrice(e) > 0) : [];
+  // (the random deal passes over the cape makers – everybody with Hammer+ has them; the owner can still pick one)
+  const list = percent ? FOR_SALE.filter((e) => shelfPrice(e) > 0 && e.priceKind !== 'capeMaker') : [];
   if (!list.length) return null;
   const day = dayOf(now);
   const picked = pickedDeal(day);
@@ -348,7 +354,7 @@ function catalogue(account, { plus = false, now = Date.now(), launcher = null } 
     out.push({
       key: e.key, kind: e.kind, id: e.id, name: e.name, price, owned, plus: plusset.covers(e.key), ...(plus && !owned && plusset.covers(e.key) && { inPlus: true }),
       ...(price < base && { was: base }), ...(today && { deal: deal.percent }),
-      ...(cheaper < normal && (plus ? { plusOff: plusset.percent() } : { plusPrice: cheaper })),
+      ...(cheaper < normal && e.priceKind !== 'capeMaker' && (plus ? { plusOff: plusset.percent() } : { plusPrice: cheaper })),
       ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }),
     });
   }
@@ -766,7 +772,7 @@ function settingsJson(now = Date.now()) {
       : null,
     kinds: Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, price: kindPrice(id), standard: k.price, things: FOR_SALE.filter((e) => e.priceKind === id).length })),
     // plus: free with Hammer+ now, plusDefault: in the set as the code has it
-    things: FOR_SALE.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key) })),
+    things: FOR_SALE.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key), ...(plusset.FEATURES.includes(e.key) && { plusFixed: true }) })),
   };
 }
 
@@ -813,7 +819,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
-  HAMMER, KINDS, SKIES, MOVING_CAPES, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, onShelf, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, onShelf, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, walletRows, moveRows, virtualId, labelOf,

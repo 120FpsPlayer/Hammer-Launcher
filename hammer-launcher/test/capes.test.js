@@ -1,6 +1,7 @@
 'use strict';
 
-// Peleryny: two Hammer capes for everybody, the rest and one's own picture with Hammer+, and the on/off switch.
+// Peleryny: two Hammer capes for everybody, the rest with Hammer+ or bought, one's own (a picture, Kreator peleryny) with
+// Hammer+ or bought once for młotki, and the on/off switch.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,6 +13,7 @@ const { tmpDir, plusKeys } = require('./helpers');
 
 const GRACZ = { id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz' };
 const BASE = 'https://hammerclient.com/api/launcher';
+const DESIGN = 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold';
 
 /** A real (tiny) PNG of the given size. */
 function png(width, height) {
@@ -58,7 +60,8 @@ function fakeShop() {
   return shop;
 }
 
-function setup({ plus = false } = {}) {
+/** bought: ids of the capes the account bought in the Sklep („design” = Kreator peleryny, „custom” = one's own picture). */
+function setup({ plus = false, bought = [] } = {}) {
   const keys = plusKeys();
   const shop = fakeShop();
   const clientDir = tmpDir('hc');
@@ -66,8 +69,14 @@ function setup({ plus = false } = {}) {
   fs.writeFileSync(path.join(clientDir, 'hammer-client-1.21.1.jar'), 'jar');
   let file = null;
   let child = null;
+  const root = tmpDir();
+  if (bought.length) {
+    fs.mkdirSync(path.join(root, 'items'), { recursive: true });
+    const items = bought.map((ref, i) => ({ id: `000000000${i}`, type: 'cosmetic', slot: 'cape', ref, name: ref, at: 1, shop: true }));
+    fs.writeFileSync(path.join(root, 'items', 'owned.json'), JSON.stringify({ [GRACZ.id]: { at: 1, items } }));
+  }
   const s = createServices({
-    root: tmpDir(),
+    root,
     config: { brand: 'HammerShop', website: 'https://hammerclient.com', plusPublicKey: keys.publicKey, server: { address: '' } },
     accounts: { list: () => [GRACZ], launchAuth: async () => ({ ...GRACZ, accessToken: 'token-minecrafta' }) },
     fetchFn: shop.fetch,
@@ -105,7 +114,9 @@ test('without Hammer+: Hammer and Żar are for everybody – shown to others thr
   assert.deepEqual([shop.last().method, shop.last().code, shop.last().minecraft, shop.last().body], ['PUT', null, 'token-minecrafta', { cape: 'ember' }]);
   // The others and one's own picture are Hammer+.
   await assert.rejects(s.plus.setCape('gold'), /Peleryny Hammer\+/);
-  await assert.rejects(s.plus.pickCape(), /Własna peleryna/);
+  await assert.rejects(s.plus.pickCape(), /Własną pelerynę z obrazka masz z Hammer\+ albo po jednym zakupie w Sklepie/);
+  await assert.rejects(s.plus.saveDesign(DESIGN), /Kreator peleryny masz z Hammer\+ albo po jednym zakupie w Sklepie/);
+  assert.deepEqual([state.mayDesign, state.mayCustom], [false, false]);
   // The game draws it.
   await play();
   assert.equal(launcherFile().cape, 'ember');
@@ -169,4 +180,49 @@ test('one\'s own cape (Hammer+): only the cape layout, at most 512 KB – it goe
   await play();
   assert.equal(launcherFile().cape, '');
   assert.equal(fs.existsSync(capePng), false);
+});
+
+test('Kreator peleryny bought for młotki: works without Hammer+ – others see the design, one\'s own picture is still not bought', async () => {
+  const { s, shop, play, launcherFile } = setup({ bought: ['design'] });
+  const state = s.plus.capes();
+  assert.deepEqual([state.plus, state.mayDesign, state.mayCustom], [false, true, false]);
+  await assert.rejects(s.plus.setCape('design'), /Najpierw zaprojektuj pelerynę w kreatorze/);
+  await assert.rejects(s.plus.pickCape(), /Własną pelerynę z obrazka masz z Hammer\+/, 'each of the two is bought on its own');
+  await assert.rejects(s.plus.setCape('gold'), /Peleryny Hammer\+/, 'it is not a Hammer+');
+  const res = await s.plus.saveDesign(DESIGN);
+  assert.deepEqual([res.selected, res.on, res.design, res.shared], ['design', true, DESIGN, true]);
+  assert.deepEqual([shop.last().method, shop.last().code, shop.last().minecraft, shop.last().body], ['PUT', null, 'token-minecrafta', { cape: 'design', design: DESIGN }], 'told with the account\'s own sign-in');
+  const told = shop.calls.length;
+  await s.plus.setCape('design');
+  assert.equal(shop.calls.length, told, 'the same design is not told twice');
+  await s.plus.saveDesign('stars-3b1f7a-ffd166-moon-ffd166-silver');
+  assert.equal(shop.last().body.design, 'stars-3b1f7a-ffd166-moon-ffd166-silver', 'a new design is told again');
+  await play();
+  assert.deepEqual([launcherFile().cape, launcherFile().capeDesign], ['design', 'stars-3b1f7a-ffd166-moon-ffd166-silver']);
+  assert.deepEqual(launcherFile().unlocked.capes, ['design'], 'the mod draws it without Hammer+');
+});
+
+test('one\'s own picture bought for młotki: worn without Hammer+, never sent to anybody; the designer is still not bought', async () => {
+  const { s, shop, play, pick, launcherFile, capePng } = setup({ bought: ['custom'] });
+  assert.deepEqual([s.plus.capes().mayDesign, s.plus.capes().mayCustom], [false, true]);
+  await assert.rejects(s.plus.setCape('custom'), /Najpierw wgraj własną pelerynę/);
+  await assert.rejects(s.plus.saveDesign(DESIGN), /Kreator peleryny masz z Hammer\+/);
+  const picture = png(128, 64);
+  pick(picture);
+  const res = await s.plus.pickCape();
+  assert.deepEqual([res.selected, res.on], ['custom', true]);
+  assert.ok(!shop.calls.some((c) => c.body?.cape), 'the picture and its name stay on this computer');
+  await play();
+  assert.equal(launcherFile().cape, 'custom');
+  assert.ok(fs.readFileSync(capePng).equals(picture));
+});
+
+test('bought and with Hammer+: what was bought stays when Hammer+ ends', async () => {
+  const { s, pick } = setup({ plus: true, bought: ['design'] });
+  pick(png(64, 32));
+  await s.plus.pickCape();
+  s.plus.remove();
+  assert.equal(s.plus.capes().selected, '', 'the picture was only there with Hammer+');
+  await s.plus.saveDesign(DESIGN);
+  assert.equal(s.plus.capes().selected, 'design');
 });

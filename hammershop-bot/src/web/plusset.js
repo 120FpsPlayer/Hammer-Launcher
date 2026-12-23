@@ -14,8 +14,9 @@
  *
  * What stays whatever the set says: what an account owns (bought in the Sklep, an item on a code, a prize –
  * codes.ownedBy) and what is free for everybody (the capes Hammer and Żar, the emotes Tak / Nie / Nie wiem, the duo
- * „Piątka”, the first six skies). Hammer+ features that are no thing of the catalogue (Kreator peleryny, a cape from
- * the player's own picture, themes…) stay Hammer+ features.
+ * „Piątka”, the first six skies). Hammer+ features that are no thing of the catalogue (themes, own menu backgrounds…)
+ * stay Hammer+ features; Kreator peleryny and a cape from the player's own picture are both: always in Hammer+, and sold
+ * for młotki to who has none (FEATURES).
  *
  * Kept in the shop's data (store.shop()): plusSet { '<kind>/<id>': true | false } – only the things that differ from
  * the default, so a later default reaches every thing the owner never touched – and plusPercent, what a player with
@@ -53,7 +54,13 @@ const DEFAULT_KEYS = Object.freeze([
 const DEFAULT = new Set(DEFAULT_KEYS);
 /** Kinds Hammer+ gives whole, whatever the switches say: the skies (a part of Hammer Client, not sold in the Sklep). */
 const ALWAYS = Object.freeze(['sky']);
-const always = (key) => ALWAYS.includes(String(key).split('/')[0]);
+/**
+ * Features of Hammer+ the Sklep also sells one by one (the owner, 23 December: „tylko z Hammer+ albo za 500 młotków”):
+ * the cape designer and a cape from one's own picture. Always in Hammer+, no switch; not listed in the set's shape – a
+ * launcher gives them with Hammer+ by itself.
+ */
+const FEATURES = Object.freeze(['cape/design', 'cape/custom']);
+const always = (key) => FEATURES.includes(key) || ALWAYS.includes(String(key).split('/')[0]);
 /** What a player with Hammer+ saves on the catalogue (percent) until the owner sets another number. */
 const PERCENT = 50;
 const MAX_PERCENT = 90;
@@ -78,7 +85,7 @@ function covers(key) {
 /** The same by slot and id, as the look and the emotes name them ('halo' for any halo style, 'emote' for an emote). */
 const coversSlot = (slot, id) => Boolean(id) && covers(`${slot}/${id}`);
 /** Is it in the default set (the panel shows which switches the owner moved)? */
-const byDefault = (key) => DEFAULT.has(key);
+const byDefault = (key) => DEFAULT.has(key) || FEATURES.includes(key);
 
 /** The percent a player with Hammer+ saves on the catalogue (0 = none). */
 function percent() {
@@ -94,7 +101,7 @@ function unlockedShape(keys) {
   const out = Object.fromEntries(Object.values(SHAPE).map((list) => [list, []]));
   for (const key of keys) {
     const [kind, id] = key.split('/');
-    if (Object.hasOwn(SHAPE, kind) && covers(key)) out[SHAPE[kind]].push(id);
+    if (Object.hasOwn(SHAPE, kind) && !FEATURES.includes(key) && covers(key)) out[SHAPE[kind]].push(id);
   }
   return out;
 }
@@ -106,6 +113,10 @@ function unlockedShape(keys) {
 function nextOverrides(changes, known) {
   const next = { ...overrides() };
   for (const [key, value] of Object.entries(Object(changes))) {
+    if (FEATURES.includes(key)) {
+      if (value === true) continue;
+      throw Object.assign(new Error('Kreator peleryny i własna peleryna są zawsze w Hammer+.'), { status: 400 });
+    }
     if (!known(key) || always(key)) throw Object.assign(new Error(`Nie ma takiej rzeczy w sklepie: ${String(key).slice(0, 40)}.`), { status: 400 });
     if (typeof value !== 'boolean') throw Object.assign(new Error('„W Hammer+”: true albo false.'), { status: 400 });
     if (value === DEFAULT.has(key)) delete next[key];
@@ -125,4 +136,4 @@ function refusal(key, name, plus) {
   return `${what} kupisz w Sklepie Hammer Launchera za młotki.`;
 }
 
-module.exports = { DEFAULT_KEYS, ALWAYS, PERCENT, MAX_PERCENT, SHAPE, covers, coversSlot, byDefault, percent, unlockedShape, nextOverrides, refusal };
+module.exports = { DEFAULT_KEYS, ALWAYS, FEATURES, PERCENT, MAX_PERCENT, SHAPE, covers, coversSlot, byDefault, percent, unlockedShape, nextOverrides, refusal };

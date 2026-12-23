@@ -4,8 +4,9 @@
  * Peleryny Hammer – the capes Hammer Client draws. The list and the pictures ship with the launcher
  * (src/renderer/assets/capes: capes.json = [{ id, name, nameEn, free, frames?, fps? }] and <id>.png, the standard cape
  * layout – for a moving cape a strip of `frames` such pictures, one under the other, made by
- * hammer-client/tools/gen_cosmetics.py); the mod carries the same ones. `free` capes are for everybody, the rest (the
- * moving ones too, and a cape of one's own) need Hammer+.
+ * hammer-client/tools/gen_capes.py and gen_capes2.py); the mod carries the same ones. `free` capes are for everybody, four
+ * come with Hammer+ and the rest is bought in the Sklep; a cape of one's own (a picture or Kreator peleryny) comes with
+ * Hammer+ or is bought there once.
  * The launcher only stores which one the player picked.
  */
 
@@ -40,5 +41,5 @@ function loadCapes(file = FILE) {
 /** The ids everybody may wear without Hammer+. */
 const freeCapes = (list = loadCapes()) => new Set(list.filter((c) => c.free).map((c) => c.id));
 
-/** A designed cape (Kreator peleryny, Hammer+): the design itself is the setting capeDesign – see renderer/js/capedesign.js. */
+/** A designed cape (Kreator peleryny, Hammer+ or bought): the design itself is the setting capeDesign – see renderer/js/capedesign.js. */
 module.exports = { loadCapes, freeCapes, FILE, CUSTOM: 'custom', DESIGN: 'design' };

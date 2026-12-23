@@ -32,6 +32,131 @@
     "nameEn": "Crimson"
   },
   {
+    "id": "redsun",
+    "name": "Czerwone słońce",
+    "nameEn": "Red Sun"
+  },
+  {
+    "id": "synthwave",
+    "name": "Synthwave",
+    "nameEn": "Synthwave"
+  },
+  {
+    "id": "nightpeaks",
+    "name": "Nocne szczyty",
+    "nameEn": "Night Peaks"
+  },
+  {
+    "id": "mistwood",
+    "name": "Mglisty las",
+    "nameEn": "Misty Forest"
+  },
+  {
+    "id": "sakura",
+    "name": "Kwitnąca wiśnia",
+    "nameEn": "Cherry in Bloom"
+  },
+  {
+    "id": "planets",
+    "name": "Planety",
+    "nameEn": "Planets"
+  },
+  {
+    "id": "dragoneye",
+    "name": "Smocze oko",
+    "nameEn": "Dragon Eye"
+  },
+  {
+    "id": "ace",
+    "name": "As pik",
+    "nameEn": "Ace of Spades"
+  },
+  {
+    "id": "crest",
+    "name": "Herb rycerza",
+    "nameEn": "Knight's Crest"
+  },
+  {
+    "id": "pirate",
+    "name": "Czarna bandera",
+    "nameEn": "Black Flag"
+  },
+  {
+    "id": "whitered",
+    "name": "Biało-czerwona",
+    "nameEn": "White and Red"
+  },
+  {
+    "id": "circuit",
+    "name": "Układ scalony",
+    "nameEn": "Circuit"
+  },
+  {
+    "id": "camo",
+    "name": "Moro",
+    "nameEn": "Camo"
+  },
+  {
+    "id": "honey",
+    "name": "Miodowa",
+    "nameEn": "Honey"
+  },
+  {
+    "id": "watermelon",
+    "name": "Arbuz",
+    "nameEn": "Watermelon"
+  },
+  {
+    "id": "crystal",
+    "name": "Kryształ",
+    "nameEn": "Crystal"
+  },
+  {
+    "id": "pixelhearts",
+    "name": "Pikselowe serca",
+    "nameEn": "Pixel Hearts"
+  },
+  {
+    "id": "sweater",
+    "name": "Zimowy sweter",
+    "nameEn": "Winter Sweater"
+  },
+  {
+    "id": "paintdrip",
+    "name": "Kapiąca farba",
+    "nameEn": "Dripping Paint"
+  },
+  {
+    "id": "panda",
+    "name": "Panda",
+    "nameEn": "Panda"
+  },
+  {
+    "id": "pumpkin",
+    "name": "Dynia",
+    "nameEn": "Pumpkin"
+  },
+  {
+    "id": "goldwings",
+    "name": "Złote skrzydła",
+    "nameEn": "Golden Wings"
+  },
+  {
+    "id": "arcade",
+    "name": "Automat do gier",
+    "nameEn": "Arcade"
+  },
+  {
+    "id": "kitty",
+    "name": "Czarny kot",
+    "nameEn": "Black Cat"
+  },
+  {
+    "id": "rose",
+    "name": "Róża",
+    "nameEn": "Rose"
+  },
+  {
     "id": "flame",
     "name": "Płomień",
     "nameEn": "Flame",
@@ -65,5 +190,75 @@
     "nameEn": "Galaxy",
     "frames": 16,
     "fps": 10
+  },
+  {
+    "id": "lava",
+    "name": "Lawa",
+    "nameEn": "Lava",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "digital",
+    "name": "Cyfrowy deszcz",
+    "nameEn": "Digital Rain",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "winternight",
+    "name": "Zimowa noc",
+    "nameEn": "Winter Night",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "storm",
+    "name": "Burza nad morzem",
+    "nameEn": "Storm at Sea",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "portal",
+    "name": "Portal",
+    "nameEn": "Portal",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "rainbow",
+    "name": "Tęczowe fale",
+    "nameEn": "Rainbow Waves",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "neoncity",
+    "name": "Neonowe miasto",
+    "nameEn": "Neon City",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "reef",
+    "name": "Rafa koralowa",
+    "nameEn": "Coral Reef",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "equalizer",
+    "name": "Mocny bas",
+    "nameEn": "Heavy Bass",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "fireworks",
+    "name": "Fajerwerki",
+    "nameEn": "Fireworks",
+    "frames": 24,
+    "fps": 12
   }
 ]

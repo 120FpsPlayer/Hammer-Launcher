@@ -277,14 +277,15 @@ test('cloud: at most 256 KB per save – more is refused with 413 and the stored
   isError(await call('PUT', '/api/launcher/cloud', { body: body(1024 * 1024), raw: true }), 401, /Brak kodu Hammer\+/);
 });
 
-test('capes: an account picks one of the six, everyone can look it up, null takes it off', async () => {
+test('capes: an account picks one of the first six, everyone can look it up, null takes it off', async () => {
   reset();
   const mc = account();
   const other = account();
   const code = plus.issue({ mc, days: 30 });
-  assert.deepEqual(launcher.CAPES, ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson']);
+  const first = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson'];
+  assert.deepEqual(launcher.CAPES.slice(0, 6), first, 'the ones every Hammer Client knows (the later ones: a test of their own)');
 
-  for (const cape of launcher.CAPES) {
+  for (const cape of first) {
     const set = await call('PUT', '/api/launcher/cape', { code, body: { cape } });
     assert.equal(set.status, 200);
     assert.deepEqual(set.body, { cape });
@@ -407,7 +408,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const mc = account();
   const plain = account();
   const code = plus.issue({ mc, days: 30 });
-  assert.deepEqual(launcher.MOVING_CAPES, { flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal' });
+  assert.deepEqual(Object.entries(launcher.MOVING_CAPES).slice(0, 5), [['flame', 'ember'], ['sparks', 'royal'], ['waves', 'frost'], ['aurora', 'frost'], ['galaxy', 'royal']]);
   // the same ids, slot by slot, as Hammer Client's own list (hammer-client/tools/gen_cosmetics.py writes it)
   const mod = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/cosmetics.json'), 'utf8'));
   const ids = (slot) => mod.items.filter((i) => i.slot === slot).map((i) => i.id);
@@ -421,7 +422,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const everyId = [...Object.entries(launcher.COSMETICS)].flatMap(([slot, list]) => list.map((id) => [slot === 'haloStyle' ? 'halo' : slot, id]));
   for (const [slot, id] of everyId) assert.ok(codes.NAMES[slot]?.[id], `${slot}/${id} has a name`);
   assert.equal(new Set(everyId.filter(([slot]) => slot !== 'trail').map(([, id]) => id)).size, everyId.filter(([slot]) => slot !== 'trail').length);
-  assert.deepEqual(Object.keys(launcher.MOVING_CAPES), mod.capes.map((c) => c.id));
+  assert.deepEqual(launcher.MOVING_CAPES, Object.fromEntries(mod.capes.map((c) => [c.id, c.fallback])), 'the moving capes and their still look-alikes, as the mod has them');
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
 
   // A moving cape and all three cosmetics at once.
@@ -431,7 +432,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   await call('PUT', '/api/launcher/cape', { code: plus.issue({ mc: plain, days: 0 }), body: { cape: 'gold' } });
   assert.deepEqual(await lookup(mc, plain), { capes: { [mc]: 'ember', [plain]: 'gold' }, looks: { [mc]: { cape: 'flame', wings: 'angel', halo: true, hat: 'crown' } } }, 'older clients read capes: the still look-alike');
   assert.deepEqual(await lookup(plain), { capes: { [plain]: 'gold' } }, 'no looks when nobody in the answer needs them');
-  for (const cape of Object.keys(launcher.MOVING_CAPES)) {
+  for (const cape of ['flame', 'sparks', 'waves', 'aurora', 'lava', 'fireworks', 'galaxy']) {
     assert.deepEqual((await call('PUT', '/api/launcher/cape', { code, body: { cape } })).body, { cape }, 'a launcher that sends no cosmetics changes none');
     assert.deepEqual(await lookup(mc), { capes: { [mc]: launcher.MOVING_CAPES[cape] }, looks: { [mc]: { cape, wings: 'angel', halo: true, hat: 'crown' } } });
   }
@@ -440,7 +441,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   for (const cosmetics of [{ wings: 'bat' }, { hat: 'angel' }, { wings: ['angel'] }, { halo: 'yes' }, { halo: 1 }, { pet: 'crown' }, { pet: 'wolf' }, { pet: true }, { halo: true, haloStyle: 'crown' }, { halo: true, haloStyle: 7 }, 'angel', [1], 5, true]) {
     isError(await call('PUT', '/api/launcher/cape', { code, body: { cape: 'gold', cosmetics } }), 400, /dodat|Pole „halo”|cosmetics/i);
   }
-  isError(await call('PUT', '/api/launcher/cape', { code, body: { cape: 'smok', cosmetics: { wings: 'angel' } } }), 400, /Nieznana peleryna\. Do wyboru: hammer, gold, ember, royal, frost, crimson, flame, sparks, waves, aurora, galaxy/);
+  isError(await call('PUT', '/api/launcher/cape', { code, body: { cape: 'smok', cosmetics: { wings: 'angel' } } }), 400, /Nieznana peleryna\. Do wyboru: hammer, gold, .*, flame, sparks, waves, aurora, galaxy, /);
   assert.equal(webStore.capeOf(mc), 'galaxy', 'the last moving cape is still on');
   // Part of them, then none: an empty slot is null (or left out), halo false.
   assert.deepEqual((await call('PUT', '/api/launcher/cape', { code, body: { cape: null, cosmetics: { wings: null, hat: 'santa' } } })).body, { cape: null, cosmetics: { wings: null, halo: false, haloStyle: null, hat: 'santa', pet: null } });
@@ -567,6 +568,68 @@ test('designed capes (Kreator peleryny, Hammer+): the code is stored and told to
   }
 });
 
+test('„Peleryny 2”: the later capes are the mod’s own list, and a Hammer Client before 3.0.3 is told a still look-alike', async (t) => {
+  reset();
+  wholeSet(t);
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const list = (dir) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', dir, 'capes.json'), 'utf8'));
+  const all = list('hammer-client/common/src/main/resources/assets/hammerclient');
+  assert.deepEqual(list('hammer-launcher/src/renderer/assets/capes'), all, 'the launcher and the mod show the same capes');
+  assert.deepEqual([...launcher.CAPES].sort(), all.filter((c) => !c.frames).map((c) => c.id).sort());
+  assert.deepEqual(Object.keys(launcher.MOVING_CAPES), all.filter((c) => c.frames).map((c) => c.id));
+  assert.deepEqual(all.filter((c) => c.free).map((c) => c.id), launcher.FREE_CAPES);
+  for (const c of all.filter((x) => !x.free)) assert.equal(codes.NAMES.cape[c.id], c.name, c.id);
+  assert.deepEqual(codes.UNLOCKS.cape, [...['gold', 'royal', 'frost', 'crimson', 'flame', 'sparks', 'waves', 'aurora', 'galaxy'], ...launcher.CAPES.slice(6), ...Object.keys(launcher.MOVING_CAPES).slice(5), 'design', 'custom']);
+
+  const mc = account();
+  const code = plus.issue({ mc, days: 30 });
+  const asClient = async (version) => (await call('GET', `/api/launcher/capes?uuids=${mc}`, { headers: { 'user-agent': `HammerClient/${version}` } })).body;
+  for (const [cape, alike] of [['sakura', 'crimson'], ['pirate', 'hammer'], ['lava', 'ember'], ['neoncity', 'royal']]) {
+    assert.deepEqual((await call('PUT', '/api/launcher/cape', { code, body: { cape } })).body, { cape });
+    assert.deepEqual(await asClient('3.0.3'), { capes: { [mc]: alike }, looks: { [mc]: { cape } } }, `${cape}: 3.0.3 draws it`);
+    assert.deepEqual((await asClient('3.1.0')).looks[mc], { cape });
+    for (const old of ['3.0.2', '2.9.9', '2.5.2']) assert.deepEqual(await asClient(old), { capes: { [mc]: alike }, looks: { [mc]: { cape: alike } } }, `${cape}: ${old} gets the still one`);
+  }
+});
+
+test('Kreator peleryny bought for młotki: worn and seen without Hammer+, for good', async () => {
+  reset();
+  const mc = account();
+  const design = 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold';
+  launcher.setProfileFetch(async () => new Response(JSON.stringify({ id: mc, name: 'Kreatywny' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  try {
+    const headers = { 'x-minecraft-token': `token-${mc}` };
+    const put = (body) => call('PUT', '/api/launcher/cape', { body, headers });
+    isError(await put({ cape: 'design', design }), 403, /Kreator peleryny/);
+    const who = { mc, name: 'Kreatywny' };
+    shop.grant(who, 1000);
+    assert.deepEqual([shop.buy(who, 'cape/design').price, shop.balanceOf(mc)], [500, 500]);
+    // „Własna peleryna z obrazka” is a thing of its own: buying the designer does not give it
+    assert.deepEqual((await call('GET', '/api/launcher/items', { headers })).body.unlocked.capes, ['design']);
+    assert.deepEqual((await put({ cape: 'design', design, cosmetics: { hat: null } })).body, { cape: 'design', design, cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null } });
+    isError(await put({ cape: 'design', design: 'x' }), 400, /projektu/);
+    const seen = { capes: { [mc]: 'hammer' }, looks: { [mc]: { cape: 'design', capeDesign: design } } };
+    assert.deepEqual((await call('GET', `/api/launcher/capes?uuids=${mc}`)).body, seen);
+    // set again with Hammer+ on: it stays the account's own once that Hammer+ ends
+    const code = plus.issue({ mc, days: 30 });
+    assert.equal((await call('PUT', '/api/launcher/cape', { code, body: { cape: 'design', design } })).status, 200);
+    const clock = Date.now;
+    try {
+      Date.now = () => clock() + 400 * DAY;
+      assert.deepEqual((await call('GET', `/api/launcher/capes?uuids=${mc}`)).body, seen);
+    } finally {
+      Date.now = clock;
+    }
+    // the cape from one's own picture is the player's own business: nothing of it reaches the website
+    shop.buy(who, 'cape/custom');
+    assert.deepEqual((await call('GET', '/api/launcher/items', { headers })).body.unlocked.capes.sort(), ['custom', 'design']);
+    isError(await put({ cape: 'custom' }), 400, /Nieznana peleryna/);
+  } finally {
+    launcher.setProfileFetch(null);
+  }
+});
+
 test('without Hammer+ (the Minecraft sign-in) moving capes and cosmetics are refused – taking cosmetics off works', async () => {
   reset();
   const mc = account();
@@ -574,7 +637,7 @@ test('without Hammer+ (the Minecraft sign-in) moving capes and cosmetics are ref
   try {
     const put = (body) => call('PUT', '/api/launcher/cape', { body, headers: { 'x-minecraft-token': `token-${mc}` } }); // a token of its own: known tokens are remembered
     isError(await put({ cape: 'flame' }), 403, /„Płomień” kupisz w Sklepie Hammer Launchera za młotki/);
-    isError(await put({ cape: 'design', design: 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold' }), 403, /częścią Hammer\+/);
+    isError(await put({ cape: 'design', design: 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold' }), 403, /„Kreator peleryny” jest w Hammer\+ – wpisz swój kod .* albo kup to w Sklepie za młotki/);
     isError(await put({ cape: 'ember', cosmetics: { halo: true } }), 403, /„Złota” jest w Hammer\+/);
     isError(await put({ cape: 'ember', cosmetics: { pet: 'fox' } }), 403, /„Lisek” jest w Hammer\+ – wpisz swój kod/);
     isError(await put({ cape: 'ember', cosmetics: { pet: 'minihammer' } }), 403, /„Młotek” kupisz w Sklepie/);

@@ -173,9 +173,16 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
   assert.deepEqual(cleanLook({ shirt: 'hoodie', pants: 'hoodie', shoes: 'sneakers', face: 'crown', back: 'backpack', aura: 'stars' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shirt: 'hoodie', pants: '', shoes: 'sneakers', hands: '', neck: '', face: '', back: 'backpack', aura: 'stars' });
   for (const [slot, ids] of Object.entries(WARDROBE)) assert.deepEqual([...idsOf(slot)], ids, slot);
   assert.deepEqual(loadCosmetics(path.join(dir, 'nie-ma.json')), []);
-  // The moving capes are in the cape list – strips of 16 frames, 10 per second, Hammer+.
+  // The moving capes are in the cape list, not free: the first five are strips of 16 frames, 10 per second, the newer ten of 24, 12 per second.
   const moving = loadCapes().filter((c) => c.frames);
-  assert.deepEqual(moving, [{ id: 'flame', name: 'Płomień', free: false, frames: 16, fps: 10 }, { id: 'sparks', name: 'Iskry', free: false, frames: 16, fps: 10 }, { id: 'waves', name: 'Fale', free: false, frames: 16, fps: 10 }, { id: 'aurora', name: 'Zorza', free: false, frames: 16, fps: 10 }, { id: 'galaxy', name: 'Galaktyka', free: false, frames: 16, fps: 10 }]);
+  assert.deepEqual(moving.slice(5).map((c) => c.id), ['lava', 'digital', 'winternight', 'storm', 'portal', 'rainbow', 'neoncity', 'reef', 'equalizer', 'fireworks']);
+  assert.ok(moving.slice(5).every((c) => !c.free && c.frames === 24 && c.fps === 12));
+  // every picture is there and is as big as its entry says: a strip of frames one under another, each twice as wide as high
+  for (const c of loadCapes()) {
+    const buf = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'capes', `${c.id}.png`));
+    assert.equal(buf.readUInt32BE(16), 2 * (buf.readUInt32BE(20) / (c.frames ?? 1)), `${c.id}.png`);
+  }
+  assert.deepEqual(moving.slice(0, 5), [{ id: 'flame', name: 'Płomień', free: false, frames: 16, fps: 10 }, { id: 'sparks', name: 'Iskry', free: false, frames: 16, fps: 10 }, { id: 'waves', name: 'Fale', free: false, frames: 16, fps: 10 }, { id: 'aurora', name: 'Zorza', free: false, frames: 16, fps: 10 }, { id: 'galaxy', name: 'Galaktyka', free: false, frames: 16, fps: 10 }]);
 });
 
 test('settings: the cosmetics are Hammer+ (only switching them on) and only ids that exist are kept', () => {

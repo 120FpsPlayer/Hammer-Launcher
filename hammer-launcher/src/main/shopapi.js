@@ -153,8 +153,8 @@ function createShopApi({ config = {}, fetchFn = (...a) => fetch(...a), timeoutMs
    * The same for a free cape, without Hammer+: the account proves who it is with its own Minecraft sign-in (the
    * shop asks Mojang whose token it is and forgets the token right away).
    */
-  async function putFreeCape(minecraftToken, cape, cosmetics) {
-    const { status, body } = await call('PUT', '/cape', null, { cape: cape || null, ...lookBody(cosmetics) }, { open: true, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
+  async function putFreeCape(minecraftToken, cape, cosmetics, design) {
+    const { status, body } = await call('PUT', '/cape', null, { cape: cape || null, ...(cape === 'design' && { design }), ...lookBody(cosmetics) }, { open: true, headers: { 'x-minecraft-token': String(minecraftToken ?? '') } });
     if (status !== 200 && status !== 201) throw refusal(status, body, 'Nie udało się zapisać peleryny w sklepie');
     return { cape: typeof body.cape === 'string' ? body.cape : null };
   }

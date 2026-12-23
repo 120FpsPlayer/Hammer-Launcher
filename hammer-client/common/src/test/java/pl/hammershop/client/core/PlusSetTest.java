@@ -99,6 +99,9 @@ class PlusSetTest {
         String design = "\"cape\":\"design\",\"capeDesign\":\"gradient-1b2a4a-ff9f43-hammer-ffd166-gold\"";
         assertTrue(Capes.own(launcher("{" + PLUS + "," + design + ",\"plusSet\":{\"capes\":[]}}"), true).startsWith(CapeDesign.PREFIX));
         assertNull(Capes.own(launcher("{" + design + ",\"plusSet\":" + SET + "}"), false));
+        // bought in the Sklep for good: the design is worn without Hammer+ (one's own picture works the same way)
+        assertTrue(Capes.own(launcher("{" + design + ",\"plusSet\":" + SET + ",\"unlocked\":{\"capes\":[\"design\"]}}"), false).startsWith(CapeDesign.PREFIX));
+        assertNull(Capes.own(launcher("{" + design + ",\"plusSet\":" + SET + ",\"unlocked\":{\"capes\":[\"custom\"]}}"), false), "the other one was bought");
     }
 
     @Test

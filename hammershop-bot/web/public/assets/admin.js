@@ -3216,11 +3216,12 @@
             // one thing: its name, the switch „W Hammer+” (free with Hammer+) and its price
             var plus = el('input', { type: 'checkbox', 'data-plus': t.key, 'data-default': t.plusDefault ? '1' : '' });
             plus.checked = t.plus;
+            if (t.plusFixed) plus.setAttribute('data-fixed', '1'); // always in Hammer+ (Kreator peleryny, własna peleryna)
             var price = el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(k.price), 'data-key': t.key, 'aria-label': 'Cena: ' + t.name });
             var row = el('div', { class: 'shop-thing' + (t.plus !== t.plusDefault ? ' moved' : '') + (t.own && t.price === 0 ? ' off' : ''), 'data-name': t.name.toLowerCase() }, [
               // (the kind is the group's heading – „Emotka: Machanie” reads „Machanie” here)
               el('span', { class: 'shop-thing-name', title: t.name, text: t.name.indexOf(k.name + ': ') === 0 ? t.name.slice(k.name.length + 2) : t.name }),
-              el('label', { class: 'shop-inplus', title: 'Gracz z aktywnym Hammer+ ma to za darmo' }, [plus, el('span', { text: 'W Hammer+' })]),
+              el('label', { class: 'shop-inplus', title: t.plusFixed ? 'Zawsze w Hammer+ – tego przełącznika nie da się wyłączyć' : 'Gracz z aktywnym Hammer+ ma to za darmo' }, [plus, el('span', { text: 'W Hammer+' })]),
               price,
             ]);
             plus.addEventListener('change', function () { row.classList.toggle('moved', plus.checked !== Boolean(plus.dataset.default)); shopPlusSum(); });
@@ -3237,7 +3238,7 @@
         $('shop-things-count').textContent = own ? own + ' z własną ceną' : 'wszystkie w cenie standardowej';
         shopThingsFilter();
         shopPlusSum();
-        document.querySelectorAll('#tab-sklep form input, #tab-sklep form button, #tab-sklep form select').forEach(function (n) { n.disabled = !r.canEdit && n.id !== 'shop-things-find' && n.id !== 'shop-things-kind'; });
+        document.querySelectorAll('#tab-sklep form input, #tab-sklep form button, #tab-sklep form select').forEach(function (n) { n.disabled = n.hasAttribute('data-fixed') || (!r.canEdit && n.id !== 'shop-things-find' && n.id !== 'shop-things-kind'); });
         shopDealFor();
         return Promise.all([walletsPager.load(), movesPager.load()]);
       });

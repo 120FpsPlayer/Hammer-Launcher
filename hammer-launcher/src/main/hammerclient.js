@@ -7,6 +7,9 @@
  *   hammer-client/versions.json
  *     { "version": "2.0.0", "jars": [{ "file": "hammer-client-1.21.1-2.0.0.jar", "minecraft": ["1.21", "1.21.1"] }, …] }
  *
+ * In the installer the files all jars have in common are kept once, in the zip named by `shared` in the index
+ * (clientpack.js); bytesFor() gives the whole jar either way.
+ *
  * Before each start the jar made for the instance's game version is put into Fabric / Quilt instances as
  * mods/hammer-client.jar, together with Fabric API, which it needs. Turned off in the instance, or a game version
  * without a jar → the file is removed. Changing the game version of an instance swaps the jar by itself.
@@ -15,14 +18,14 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { sha1File } = require('./net');
+const { join } = require('./clientpack');
 const { cleanPlusSet, WARDROBE_SLOTS } = require('./plusset');
 const { isLegacy } = require('./legacyfabric');
 
 const INDEX = 'versions.json';
 const FILE = 'hammer-client.jar';
 const LEGACY_VERSIONS = ['1.21', '1.21.1'];
-const NONE = Object.freeze({ version: null, versions: Object.freeze([]), available: false, jarFor: () => null, javaFor: () => null });
+const NONE = Object.freeze({ version: null, versions: Object.freeze([]), available: false, jarFor: () => null, bytesFor: () => null, javaFor: () => null });
 /** Every Hammer Client jar is built for Java 17 or newer (an index without `java` per jar means that). */
 const MIN_JAVA = 17;
 
@@ -51,6 +54,8 @@ function compareVersions(a, b) {
 
 /** A jar name from the index must be a plain file name – never a path out of the folder. */
 const plainJar = (name) => typeof name === 'string' && /^[\w.+-]{1,120}\.jar$/i.test(name) && !name.includes('..');
+/** … and so is the name of the zip with what the jars share. */
+const plainZip = (name) => typeof name === 'string' && /^[\w.+-]{1,120}\.zip$/i.test(name) && !name.includes('..');
 const gameVersion = (v) => typeof v === 'string' && /^[\w.+-]{1,40}$/.test(v);
 
 /** The index of a hammer-client folder, or null when there is no (readable) versions.json. */
@@ -73,24 +78,37 @@ function readIndex(dir) {
       javas.set(mc, java);
     }
   }
+  // Jars without their shared part would be a broken mod in the game – with the zip missing nothing is there to install.
+  const shared = raw.shared == null ? null : plainZip(raw.shared) ? path.join(dir, raw.shared) : '';
+  const whole = (file) => Boolean(file) && fs.existsSync(file) && (shared === null || (shared !== '' && fs.existsSync(shared)));
   return {
     version: typeof raw.version === 'string' && /^[\w.+-]{1,32}$/.test(raw.version) ? raw.version : null,
     versions: [...jars.keys()].sort(compareVersions),
-    available: [...new Set(jars.values())].some((file) => fs.existsSync(file)),
+    available: [...new Set(jars.values())].some(whole),
     jarFor: (mc) => jars.get(mc) ?? null,
+    bytesFor: (mc) => {
+      const jar = jars.get(mc);
+      if (!whole(jar)) return null;
+      try {
+        return shared ? join(fs.readFileSync(jar), fs.readFileSync(shared)) : fs.readFileSync(jar);
+      } catch {
+        return null; // a damaged file: the game starts without the mod rather than with half of it
+      }
+    },
     javaFor: (mc) => javas.get(mc) ?? null,
   };
 }
 
 /**
- * What the launcher has of Hammer Client: { version, versions (oldest → newest), available, jarFor(mcVersion) }.
+ * What the launcher has of Hammer Client: { version, versions (oldest → newest), available, jarFor(mcVersion),
+ * bytesFor(mcVersion) – the whole jar to put into an instance, null when it is not there }.
  * `dir` is the folder with versions.json; `jar` is the old single file for 1.21 / 1.21.1 (used when there is no
  * index). A missing or broken index never throws – then nothing is supported.
  */
 function loadHammerClient({ dir = null, jar = null } = {}) {
   const index = dir ? readIndex(dir) : null;
   if (index) return index;
-  if (jar) return { version: null, versions: [...LEGACY_VERSIONS], available: fs.existsSync(jar), jarFor: (mc) => (LEGACY_VERSIONS.includes(mc) ? jar : null), javaFor: (mc) => (LEGACY_VERSIONS.includes(mc) ? 21 : null) };
+  if (jar) return { version: null, versions: [...LEGACY_VERSIONS], available: fs.existsSync(jar), jarFor: (mc) => (LEGACY_VERSIONS.includes(mc) ? jar : null), bytesFor: (mc) => (LEGACY_VERSIONS.includes(mc) && fs.existsSync(jar) ? fs.readFileSync(jar) : null), javaFor: (mc) => (LEGACY_VERSIONS.includes(mc) ? 21 : null) };
   return NONE;
 }
 
@@ -115,8 +133,8 @@ function supports(instance, client = NONE) {
  * and where Hammer+ stands for the account that is about to play –
  *   plus: { active, until (unix seconds, 0 = never or not active) },
  *   cape: the Hammer cape the player wears ("" = none) – the services decide what is allowed: the free capes for
- *         everybody, the others and "custom" (config/hammerclient/cape.png) with Hammer+ (the mod checks again),
- *   capeDesign: with cape "design" (Kreator peleryny, Hammer+): the design's code – the mod draws the cape from it,
+ *         everybody, the others and "custom" (config/hammerclient/cape.png) with Hammer+ or bought (the mod checks again),
+ *   capeDesign: with cape "design" (Kreator peleryny, Hammer+ or bought): the design's code – the mod draws the cape from it,
  *   api:  the shop API the mod asks about other players' capes ("" = none),
  *   cosmetics: { wings, halo, hat, pet } – Dodatki na postać (Hammer+, the services decide; the mod checks Hammer+
  *         again); pet: the little friend that follows the player ("" = none); trail: the particles behind a walking
@@ -233,8 +251,8 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   }
   // Switched off by hand in the mods list (.disabled) – respect it.
   if (fs.existsSync(`${target}.disabled`)) return { active: false, reason: 'disabled' };
-  const jar = client.jarFor(instance.mcVersion);
-  if (!jar || !fs.existsSync(jar)) {
+  const jar = client.bytesFor(instance.mcVersion);
+  if (!jar) {
     // A jar left from another game version would stop the game from starting – better no menu than no game.
     fs.rmSync(target, { force: true });
     return { active: false, reason: 'missing' };
@@ -268,7 +286,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
       throw new Error(`nie udało się zapisać ustawień Hammer Client (${err?.code ?? err?.message ?? err}) – gra uruchomi się bez Hammer Client`, { cause: err });
     }
   }
-  if (!fs.existsSync(target) || sha1File(target) !== sha1File(jar)) fs.copyFileSync(jar, target);
+  if (!fs.existsSync(target) || !fs.readFileSync(target).equals(jar)) fs.writeFileSync(target, jar);
   return { active: true };
 }
 

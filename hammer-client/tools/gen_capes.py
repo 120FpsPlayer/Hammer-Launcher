@@ -116,9 +116,12 @@ def cape(cid):
 
 def write_lists():
     """capes.json for the mod and the launcher: the still capes, then the moving ones (gen_cosmetics.py)."""
-    import gen_cosmetics  # the same folder
+    import gen_capes2  # the same folder
+    import gen_cosmetics
     listing = [{'id': cid, 'name': CAPES[cid][0], 'nameEn': CAPES[cid][1], **({'free': True} if cid in FREE else {})} for cid in CAPES]
+    listing += [{'id': cid, 'name': c[0], 'nameEn': c[1]} for cid, c in gen_capes2.STILL.items()]
     listing += [{'id': cid, 'name': pl, 'nameEn': en, 'frames': gen_cosmetics.FRAMES, 'fps': gen_cosmetics.FPS} for cid, (pl, en, _) in gen_cosmetics.ANIMATED.items()]
+    listing += [{'id': cid, 'name': c[0], 'nameEn': c[1], 'frames': gen_capes2.FRAMES, 'fps': gen_capes2.FPS} for cid, c in gen_capes2.MOVING.items()]
     for index in [os.path.join(MOD, 'capes.json')] + ([] if MOD_ONLY else [os.path.join(LAUNCHER, 'capes.json')]):
         with open(index, 'w', encoding='utf-8') as f:
             json.dump(listing, f, ensure_ascii=False, indent=2)
@@ -126,12 +129,18 @@ def write_lists():
 
 
 def main():
-    for out in [os.path.join(MOD, 'textures', 'capes')] + ([] if MOD_ONLY else [LAUNCHER]):
+    outs = [os.path.join(MOD, 'textures', 'capes')] + ([] if MOD_ONLY else [LAUNCHER])
+    for out in outs:
         os.makedirs(out, exist_ok=True)
         for cid in CAPES:
             cape(cid).save(os.path.join(out, cid + '.png'), optimize=True)
+    import gen_capes2  # the capes with a picture of their own
+    for cid in gen_capes2.STILL:
+        picture = gen_capes2.still_cape(cid)
+        for out in outs:
+            picture.save(os.path.join(out, cid + '.png'), optimize=True)
     write_lists()
-    print(f'{len(CAPES)} capes → mod' + ('' if MOD_ONLY else ' and launcher'))
+    print(f'{len(CAPES) + len(gen_capes2.STILL)} capes → mod' + ('' if MOD_ONLY else ' and launcher'))
 
 
 if __name__ == '__main__':

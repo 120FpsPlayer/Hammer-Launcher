@@ -1,8 +1,13 @@
 'use strict';
-/* Kreator peleryny (Hammer+): a window to design one's own cape – a pattern, two colours, an emblem with its colour and
-   a trim – with a live preview on the player's figure. Anyone can try it; wearing the design needs Hammer+. The design
-   is a short code (js/capedesign.js) that every Hammer Client draws the same way, so other players see it too.
-   HS.capeDesigner({ code, plus, skin, slim, onSave }) – onSave(code) puts it on and resolves when done. */
+/* Kreator peleryny: a window to design one's own cape – a pattern, two colours, an emblem with its colour and a trim –
+   with a live preview on the player's figure. Anyone can try it; wearing the design needs Hammer+ or one purchase in the
+   Sklep (cape/design). The design is a short code (js/capedesign.js) that every Hammer Client draws the same way, so
+   other players see it too.
+   HS.capeDesigner({ code, may, skin, slim, onSave, onDone }) – may: the player may wear the design (Hammer+ or bought);
+   onSave(code) puts it on and resolves when done; onDone(): something was bought in the window over this one.
+   HS.openCapeDesigner({ onDone }) – the same from anywhere: asks the launcher for the saved design and the skin.
+   HS.capeDesign – { faceCanvas, designUrl, makerPic, makerUrl }: pictures of a design and of the Sklep's two „makers”
+   (Kreator peleryny and a cape from one's own picture), which have no picture of their own. */
 
 (() => {
   const { h, clear, icon } = HS;
@@ -31,7 +36,68 @@
     return urls.get(code);
   }
 
-  function capeDesigner({ code, plus = false, skin = null, slim = false, onSave }) {
+  /* ── the two makers of the Sklep: cape/design and cape/custom ── */
+  /** What Kreator peleryny can do, on a fan of three designs – the player's own one stands in front when there is one. */
+  const SAMPLES = ['stars-1b1f5e-8e44ff-moon-ffe9a8-gold', 'stripes-7c1d1d-e0402f-crown-ffd166-gold', 'gradient-0f3d3a-23a85e-hammer-f4f4f4-silver'].map((c) => (D.parse(c) ? c : D.DEFAULT));
+  /** „Your own picture” as a cape: a little painted landscape, laid out as a whole cape (128×64). */
+  let artUrl = null;
+  function customArt() {
+    if (artUrl) return artUrl;
+    const face = document.createElement('canvas');
+    face.width = 20;
+    face.height = 32;
+    const g = face.getContext('2d');
+    const box = (color, x, y, w, ht) => ((g.fillStyle = color), g.fillRect(x, y, w, ht));
+    ['#2b2f77', '#4b3b8f', '#7d4a9c', '#b8568f', '#e8707a', '#f79a62', '#fdc26a'].forEach((c, i) => box(c, 0, i * 3, 20, 3));
+    for (const [x, y] of [[3, 2], [8, 4], [15, 1], [17, 6], [5, 7]]) box('#fff3d6', x, y, 1, 1);
+    box('#fff0b0', 11, 13, 5, 5);
+    box('#ffdf80', 12, 12, 3, 7);
+    box('#ffdf80', 10, 14, 7, 3);
+    [9, 7, 6, 5, 4, 5, 7, 8, 6, 5, 4, 3, 4, 6, 7, 8, 6, 5, 6, 8].forEach((up, x) => box('#5a3a78', x, 24 - 9 + up - 1, 1, 12));
+    [4, 3, 3, 2, 2, 1, 1, 2, 3, 3, 4, 4, 3, 2, 2, 1, 1, 2, 2, 3].forEach((up, x) => box('#2f2a5e', x, 20 + up, 1, 12));
+    box('#1d2a52', 0, 27, 20, 5);
+    for (const [x, y, w] of [[2, 28, 5], [10, 28, 6], [5, 30, 7], [14, 30, 4]]) box('#f0a06a', x, y, w, 1);
+    const whole = document.createElement('canvas');
+    whole.width = 128;
+    whole.height = 64;
+    const w = whole.getContext('2d');
+    w.fillStyle = '#2f2a5e';
+    w.fillRect(0, 0, 44, 34);
+    w.drawImage(face, 2, 2);
+    return (artUrl = whole.toDataURL());
+  }
+  const isMaker = (id) => id === 'design' || id === 'custom';
+  /** The whole cape a maker is shown with on the figure: the player's own design / picture (mine), else a sample. */
+  const makerUrl = (id, mine = null) => (id === 'design' ? designUrl(D.parse(mine) ? mine : SAMPLES[0]) : mine || customArt());
+  /** The picture of a maker for a tile: a fan of designs with a brush, or a framed picture with an arrow up. */
+  function makerPic(id, height = 76, mine = null) {
+    const w = (height * 10) / 16;
+    const size = (canvas) => (Object.assign(canvas.style, { width: `${Math.round(w)}px`, height: `${Math.round(height)}px` }), canvas);
+    if (id === 'design') {
+      const front = D.parse(mine) ? mine : SAMPLES[0];
+      return h('div.maker-pic.design', { 'data-maker': 'design' }, size(faceCanvas(SAMPLES[1], '.l')), size(faceCanvas(SAMPLES[2], '.r')), size(faceCanvas(front, '.f')), h('span.maker-mark', icon('brush')));
+    }
+    return h('div.maker-pic.custom', { 'data-maker': 'custom' }, size(HS.capeView(mine || customArt(), height)), h('span.maker-mark', icon('upload')));
+  }
+
+  /** The designer opened from anywhere (the Sklep): the saved design, the right to wear it and the skin are asked for. */
+  async function openCapeDesigner({ onDone = () => {} } = {}) {
+    const [capes, skins] = await Promise.all([HS.api.plus.capes().catch(() => null), HS.api.skins.get().catch(() => null)]);
+    return capeDesigner({
+      code: capes?.design ?? '',
+      may: capes?.mayDesign ?? capes?.plus ?? false,
+      skin: skins?.skin?.dataUrl ?? skins?.skin?.url ?? null,
+      slim: skins?.skin?.variant === 'slim',
+      onDone,
+      onSave: async (code) => {
+        const res = await HS.attempt(() => HS.api.plus.saveDesign(code), 'Twoja peleryna z kreatora jest założona.');
+        if (res) onDone();
+        return Boolean(res);
+      },
+    });
+  }
+
+  function capeDesigner({ code, may = false, skin = null, slim = false, onSave, onDone = () => {} }) {
     let d = D.parse(code) ?? D.parse(D.DEFAULT);
     const code0 = D.format(d);
     const sections = h('div.cdz-form');
@@ -123,36 +189,50 @@
       drawForm();
       drawPreview();
     };
-    clear(
-      stage,
-      h('div.cdz-show', big, skin ? figure : null),
-      h('div.row.cdz-acts', shuffle, reset),
-      h('p.hint', plus ? 'Pelerynę z kreatora widzisz Ty i gracze, którzy też mają Hammer Client – tak samo jak inne peleryny Hammer.' : 'Projektować możesz za darmo. Założysz projekt z Hammer+ – wtedy zobaczą go też inni gracze z Hammer Client.'),
-    );
+    const hint = h('p.hint');
+    clear(stage, h('div.cdz-show', big, skin ? figure : null), h('div.row.cdz-acts', shuffle, reset), hint);
     drawForm();
     drawPreview();
 
-    const save = h('button.btn.primary', { type: 'button' }, icon(plus ? 'check' : 'crown'), plus ? 'Zapisz i załóż' : 'Odblokuj z Hammer+');
-    const m = HS.modal({
-      title: 'Kreator peleryny',
-      icon: 'brush',
-      wide: true,
-      body: h('div.cdz', stage, sections),
-      foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Anuluj'), save],
-    });
-    save.onclick = () => {
-      if (!plus) {
-        m.close();
-        HS.go('plus');
-        return;
+    const foot = h('div.cdz-foot');
+    const m = HS.modal({ title: 'Kreator peleryny', icon: 'brush', wide: true, body: h('div.cdz', stage, sections), foot });
+    /** The foot and the hint: „Zapisz i załóż”, or the two ways to get it – drawn again after a purchase. */
+    const drawFoot = () => {
+      const cancel = h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Anuluj');
+      const entry = may ? null : HS.shopUi?.entryOf('cape/design');
+      hint.textContent = may
+        ? 'Pelerynę z kreatora widzisz Ty i gracze, którzy też mają Hammer Client – tak samo jak inne peleryny Hammer.'
+        : 'Projektować możesz za darmo. Żeby założyć projekt, kup Kreator raz za młotki – zostaje na zawsze – albo włącz Hammer+.';
+      if (may) {
+        const save = h('button.btn.primary', { type: 'button' }, icon('check'), 'Zapisz i załóż');
+        save.onclick = () =>
+          HS.busy(save, async () => {
+            if (await onSave(now())) m.close();
+          });
+        return clear(foot, cancel, save);
       }
-      HS.busy(save, async () => {
-        if (await onSave(now())) m.close();
-      });
+      const plusBtn = h('button.btn.gold', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), 'Odblokuj z Hammer+');
+      if (!entry) return clear(foot, cancel, plusBtn);
+      // the design stays in this window while the Sklep's one stands over it
+      const unlock = h('button.btn.primary', { type: 'button' }, h('span', 'Odblokuj za'), HS.shopUi.coins(entry.price));
+      unlock.onclick = () =>
+        HS.shopUi.itemDialog('cape/design', {
+          within: true,
+          onDone: () => {
+            may = Boolean(HS.shopUi.entryOf('cape/design')?.owned) || may;
+            drawFoot();
+            onDone();
+          },
+        });
+      return clear(foot, cancel, plusBtn, unlock);
     };
+    drawFoot();
+    // the Sklep's price, when nobody opened the Sklep yet
+    if (!may && !HS.shopUi?.entryOf('cape/design')) HS.shopUi?.load?.().then(() => m.box.isConnected && drawFoot()).catch(() => {});
     return m;
   }
 
   HS.capeDesigner = capeDesigner;
-  HS.capeDesign = { faceCanvas, designUrl };
+  HS.openCapeDesigner = openCapeDesigner;
+  HS.capeDesign = { faceCanvas, designUrl, makerPic, makerUrl, isMaker };
 })();

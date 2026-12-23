@@ -66,8 +66,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   heroStyle: 'classic', // classic | aurora | forge | stars – the animated background
   autoBackup: true, // back up the worlds played after each game session – on by default since 2.10 (see migrate)
   autoBackupKeep: 5, // automatic backups kept per world (1–20)
-  hammerCape: '', // the cape Hammer Client draws: an id from capes.json, 'custom' (Hammer+: the player's own picture), 'design' (Hammer+: capeDesign) or 'item/<key>' (a cape on a code – codeitems.js)
-  capeDesign: '', // Kreator peleryny (Hammer+): the player's design, a code like "stripes-1b2a4a-ffbd78-hammer-ffd166-gold" ('' = none yet)
+  hammerCape: '', // the cape Hammer Client draws: an id from capes.json, 'custom' (the player's own picture), 'design' (capeDesign) – both with Hammer+ or bought – or 'item/<key>' (a cape on a code – codeitems.js)
+  capeDesign: '', // Kreator peleryny (Hammer+ or bought): the player's design, a code like "stripes-1b2a4a-ffbd78-hammer-ffd166-gold" ('' = none yet)
   capeOn: true, // the cape switch: off = no cape at all (neither Hammer nor Mojang)
   lastMojangCape: '', // the Mojang cape that was on when the switch went off – it comes back when it goes on
   cosmeticWings: '', // Dodatki na postać (Hammer Client): wings from cosmetics.json ('' = none)

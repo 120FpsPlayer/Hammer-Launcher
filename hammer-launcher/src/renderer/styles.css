@@ -831,20 +831,26 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .theme-note{margin:-2px 0 14px}
 
 /* Zestawy and Peleryny Hammer+ (Skórka) */
-.hcape-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
+.hcape-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:10px}
+.hcape-group{display:flex;align-items:baseline;gap:9px;margin:16px 0 9px;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.hcape-group:first-of-type{margin-top:4px}
+.hcape-group:after{content:"";flex:1;height:1px;align-self:center;background:linear-gradient(90deg,rgba(var(--gold-glow),.35),transparent)}
+.hcape-group small{font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--dim)}
 .hcape{--tile-h:158px;height:var(--tile-h);display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px 10px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);text-align:center;min-width:0;transition:border-color .15s,background .15s}
 .hcape:hover{border-color:var(--line2)}
 .hcape.on{border-color:rgba(var(--gold-glow),.6);background:rgba(var(--gold-glow),.06)}
 .hcape .cape-view{width:50px;height:80px;border-radius:4px;box-shadow:0 6px 12px rgba(0,0,0,.4)}
 .hcape .none{width:50px;height:80px;border-radius:6px;border:1px dashed var(--line2);display:grid;place-items:center;color:var(--dim)}
-.hcape b{font-size:12.5px;margin-top:3px}
+.hcape b{max-width:calc(100% + 6px);margin:3px -3px 0;font-size:12px;letter-spacing:-.01em}
 .hcape small{color:var(--dim);font-size:11px;height:24px;line-height:24px}
 .hcape .chip{height:24px}
 .hcape-pic{position:relative;display:grid;place-items:center}
-.hcape.locked .hcape-pic>:first-child{filter:brightness(.38) saturate(.5)}
+.hcape.locked .hcape-pic>:first-child{filter:brightness(.8) saturate(.9)}
+.hcape.locked:hover .hcape-pic>:first-child{filter:none}
 .hcape.locked b{color:var(--dim)}
-.hcape-lock{position:absolute;inset:0;display:grid;place-items:center;color:#ffd166;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
-.hcape-lock svg{width:22px;height:22px}
+/* a small lock on the corner: the cape itself stays visible – it is what the player would buy */
+.hcape-lock{position:absolute;right:-9px;bottom:-6px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#ffd166;background:rgba(18,13,9,.92);border:1px solid rgba(255,209,102,.5);box-shadow:0 3px 8px rgba(0,0,0,.6)}
+.hcape-lock svg{width:11px;height:11px}
 .hcape.off:not(.locked) .hcape-pic>:first-child{filter:saturate(.6) brightness(.8)}
 .cape-switch{display:inline-flex;align-items:center;gap:8px;margin-left:10px;font-size:12.5px;color:var(--dim);font-weight:600}
 .cape-own-acts{margin-top:10px;gap:8px}
@@ -976,7 +982,23 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .hcape .cdz-face.tile{width:50px;height:80px;border-radius:4px;box-shadow:0 6px 12px rgba(0,0,0,.4)}
 .btn.cdz-open{color:var(--gold);border-color:rgba(var(--gold-glow),.42);background:rgba(var(--gold-glow),.08)}
 .btn.cdz-open:hover{color:var(--gold2);border-color:rgba(var(--gold-glow),.8);background:rgba(var(--gold-glow),.16)}
-@media (prefers-reduced-motion:reduce){.cdz-show:before,.cdz-spark{animation:none}}
+.cdz-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex:1;flex-wrap:wrap}
+.cdz-foot .btn .hm-amt{color:inherit}
+/* the Sklep's „Twoja własna peleryna”: a fan of three designs with a brush, or a painted picture with an arrow up */
+.maker-pic{position:relative;display:grid;place-items:center;isolation:isolate}
+.maker-pic .cdz-face,.maker-pic .cape-view{border-radius:4px;box-shadow:0 6px 14px rgba(0,0,0,.5)}
+.maker-pic.design{padding:0 34px}
+.maker-pic.design .cdz-face{grid-area:1/1;transition:transform .25s ease}
+.maker-pic.design .l{transform:translate(-34%,5%) rotate(-11deg) scale(.86);filter:brightness(.8)}
+.maker-pic.design .r{transform:translate(34%,5%) rotate(11deg) scale(.86);filter:brightness(.8)}
+.maker-pic.design .f{z-index:1}
+.shop-item:hover .maker-pic.design .l{transform:translate(-44%,6%) rotate(-16deg) scale(.88)}
+.shop-item:hover .maker-pic.design .r{transform:translate(44%,6%) rotate(16deg) scale(.88)}
+.maker-mark{position:absolute;z-index:2;right:22px;bottom:-7px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--gold-ink);background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 3px 10px rgba(0,0,0,.55),0 0 14px rgba(var(--gold-glow),.55)}
+.maker-pic.custom .maker-mark{right:-11px}
+.maker-mark svg.i{width:13px;height:13px}
+.shop-stage .maker-pic{align-self:center}
+@media (prefers-reduced-motion:reduce){.cdz-show:before,.cdz-spark,.maker-pic .cdz-face{animation:none;transition:none}}
 @media (max-width:820px){.cdz{grid-template-columns:minmax(0,1fr)}.cdz-stage{position:static}}
 
 /* the long list of cards on the right scrolls past the skin, which stays in view */
@@ -1623,7 +1645,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .hm-amt b{font-weight:800}
 .hm-amt.big{font-size:20px;gap:7px}
 .hm-amt.big .hm{width:24px;height:24px}
-.hm-amt.tile{height:24px;font-size:12px}
+.hm-amt.tile{display:inline-flex;width:auto;height:24px;font-size:12px;border-radius:0;background:none;box-shadow:none}
 .hm-amt.tile .hm{width:15px;height:15px}
 .tb-hammers{position:relative;display:inline-flex;align-items:center;gap:6px;height:24px;margin-right:8px;padding:0 10px 0 4px;border-radius:12px;font-weight:800;font-size:11.5px;color:var(--gold2);border:1px solid rgba(var(--gold-glow),.38);background:linear-gradient(180deg,rgba(var(--gold-glow),.13),rgba(var(--gold-glow),.04));font-variant-numeric:tabular-nums;transition:background .15s,border-color .15s,box-shadow .15s}
 .tb-hammers[hidden]{display:none}
@@ -1731,7 +1753,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-deal-pic .shop-sky{width:168px;height:104px;border-radius:var(--r2);border:1px solid rgba(var(--gold-glow),.4);box-shadow:0 10px 26px rgba(0,0,0,.5)}
 .shop-deal-pic .shop-emote{width:104px;height:104px}
 .shop-deal-pic .shop-emote svg.i{width:48px;height:48px}
-.shop-deal-pic .cape-view{border-radius:5px;box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.shop-deal-pic .cape-view{width:75px;height:120px;border-radius:5px;box-shadow:0 10px 24px rgba(0,0,0,.5)}
 .shop-deal-txt,.shop-daily-txt,.shop-plus-txt{position:relative;min-width:0;flex:1 1 170px;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .shop-deal-txt{gap:5px}
 .shop-deal-txt>b{font-size:22px;font-weight:800;letter-spacing:-.3px;line-height:1.15;max-width:100%}
@@ -1822,7 +1844,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-stage{position:relative;overflow:hidden;min-height:268px;display:flex;align-items:flex-end;justify-content:center;gap:14px;padding:22px 12px 18px;border-radius:var(--r);border:1px solid var(--line2);background:radial-gradient(ellipse 80% 55% at 50% 100%,rgba(var(--glow),.24),transparent 72%),radial-gradient(60% 40% at 50% 0,rgba(var(--gold-glow),.08),transparent),var(--bg2)}
 .shop-stage-glow{position:absolute;left:50%;bottom:-70px;width:300px;height:300px;margin-left:-150px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(var(--glow),.09) 0 8deg,transparent 8deg 20deg);-webkit-mask-image:radial-gradient(closest-side,#000 15%,transparent 76%);mask-image:radial-gradient(closest-side,#000 15%,transparent 76%);animation:cdz-rays 50s linear infinite;pointer-events:none}
 .shop-stage>:not(.shop-stage-glow){position:relative}
-.shop-stage .cape-view{border-radius:5px;box-shadow:0 10px 24px rgba(0,0,0,.5);align-self:center}
+.shop-stage .cape-view{width:75px;height:120px;border-radius:5px;box-shadow:0 10px 24px rgba(0,0,0,.5);align-self:center}
 .shop-stage .shop-cos{width:210px;height:170px;align-self:center}
 .shop-stage-pet{align-self:flex-end;margin-bottom:6px}
 .shop-stage .shop-stage-pet .shop-cos{width:92px;height:96px}

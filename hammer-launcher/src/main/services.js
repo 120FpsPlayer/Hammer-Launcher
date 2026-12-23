@@ -1969,7 +1969,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { waited: true, finished };
   }
 
-  /* ── Peleryny: the Hammer capes (two for everybody, the rest and one's own picture with Hammer+) and the switch ── */
+  /* ── Peleryny: the Hammer capes (two for everybody, the rest with Hammer+ or bought), one's own and the switch ── */
   const CUSTOM_FILE = path.join(root, 'capes', 'custom.png');
   const CUSTOM_MAX = 512 * 1024;
   const hasCustomCape = () => fs.existsSync(CUSTOM_FILE);
@@ -1977,8 +1977,18 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /** The player's designed cape (Kreator peleryny): its code, '' when there is none (or it is broken). */
   const savedDesign = () => capeDesigns.clean(settings.get().capeDesign);
   /**
-   * May this cape be worn right now? Free capes always; one's own picture and one's design while Hammer+ runs; a
-   * Hammer+ cape while Hammer+ runs and its set has it (plusset.js) – or for as long as the account holds it.
+   * One's own cape – from a picture (CUSTOM_CAPE) or from Kreator peleryny (DESIGN_CAPE): with Hammer+, or bought once in
+   * the Sklep (cape/custom, cape/design – each on its own; the owner, 23 December: „tylko z Hammer+ albo za 500 młotków”).
+   */
+  const mayMake = (id) => plus.status().active || codeItems.unlocked().capes.includes(id);
+  /** Throws a Polish sentence with both ways to get it unless the player may make this cape. */
+  function needMaker(id) {
+    if (mayMake(id)) return;
+    throw new Error(`${id === CUSTOM_CAPE ? 'Własną pelerynę z obrazka' : 'Kreator peleryny'} masz z Hammer+ albo po jednym zakupie w Sklepie za młotki – wtedy zostaje na zawsze.`);
+  }
+  /**
+   * May this cape be worn right now? Free capes always; one's own picture and one's design with Hammer+ or bought
+   * (mayMake); a Hammer+ cape while Hammer+ runs and its set has it (plusset.js) – or for as long as the account holds it.
    */
   function capeAllowed(id) {
     if (!id) return true;
@@ -1986,9 +1996,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     // Przedmioty na kod: a cape from a picture, or a Hammer+ cape handed out with a code – for as long as it is held
     if (isItemCape(id)) return Boolean(codeItems.capeItem(id));
     if (capeInfo(id) && codeItems.unlocked().capes.includes(id)) return true;
-    if (!plus.status().active) return false;
-    if (id === DESIGN_CAPE) return Boolean(savedDesign());
-    return id === CUSTOM_CAPE ? hasCustomCape() : Boolean(capeInfo(id)) && plusCovers(codeItems.plusSet(), 'cape', id);
+    if (id === DESIGN_CAPE) return Boolean(savedDesign()) && mayMake(id);
+    if (id === CUSTOM_CAPE) return hasCustomCape() && mayMake(id);
+    return plus.status().active && Boolean(capeInfo(id)) && plusCovers(codeItems.plusSet(), 'cape', id);
   }
   /** The Hammer cape the game draws: '' when the switch is off or the cape is not allowed (any more). */
   function wornCape() {
@@ -2035,6 +2045,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       lastMojang: s.lastMojangCape || '',
       custom: customDataUrl(),
       design: savedDesign(),
+      mayDesign: mayMake(DESIGN_CAPE), // Kreator peleryny / a cape from one's own picture: Hammer+ or bought in the Sklep
+      mayCustom: mayMake(CUSTOM_CAPE),
       plus: plus.status().active,
     };
   }
@@ -2121,12 +2133,12 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       const look = wornCosmetics();
       const lookSent = wearsAny(look) ? JSON.stringify(look) : '';
       const before = cloud.state(mc);
-      const same = (before.capeSent ?? '') === sent && lookSent === (before.lookSent ?? '');
+      const same = (before.capeSent ?? '') === sentKey && lookSent === (before.lookSent ?? '');
       const stale = atStart && now() - (before.sentAt ?? 0) >= LOOK_RESEND_MS && Boolean(sent || lookSent);
       // (nothing was ever said and nothing is worn: nothing to say – the sign-in token stays on this computer)
       if (same && !stale) return { shared: true, note: ownNote };
-      await shop.putFreeCape(auth.accessToken, sent || null, lookSent ? look : before.lookSent ? null : undefined);
-      cloud.remember(mc, { capeSent: sent, lookSent, sentAt: now() });
+      await shop.putFreeCape(auth.accessToken, sent || null, lookSent ? look : before.lookSent ? null : undefined, design || undefined);
+      cloud.remember(mc, { capeSent: sentKey, lookSent, sentAt: now() });
       return { shared: true, note: ownNote };
     } catch (err) {
       return { shared: false, note: err?.offline ? 'Inni gracze zobaczą ją, gdy serwer Hammer Launcher będzie dostępny.' : String(err?.message ?? err) };
@@ -2137,13 +2149,15 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   async function setHammerCape(id) {
     const cape = id == null ? '' : String(id);
     if (cape && !capeAllowed(cape)) {
-      if (cape === CUSTOM_CAPE && !hasCustomCape() && plus.status().active) throw new Error('Najpierw wgraj własną pelerynę.');
-      if (cape === DESIGN_CAPE && !savedDesign() && plus.status().active) throw new Error('Najpierw zaprojektuj pelerynę w kreatorze.');
+      if (cape === CUSTOM_CAPE || cape === DESIGN_CAPE) {
+        needMaker(cape);
+        throw new Error(cape === CUSTOM_CAPE ? 'Najpierw wgraj własną pelerynę.' : 'Najpierw zaprojektuj pelerynę w kreatorze.');
+      }
       if (isItemCape(cape)) throw new Error('Tej peleryny z kodu już nie masz – odśwież zakładkę.');
-      if (cape !== CUSTOM_CAPE && cape !== DESIGN_CAPE && !capeInfo(cape)) throw new Error('Nie ma takiej peleryny – odśwież zakładkę.');
+      if (!capeInfo(cape)) throw new Error('Nie ma takiej peleryny – odśwież zakładkę.');
       // a Hammer+ cape its set does not have: bought in the Sklep (Hammer+ alone does not give it)
-      if (capeInfo(cape) && !plusCovers(codeItems.plusSet(), 'cape', cape)) throw new Error(outsideText(capeInfo(cape).name));
-      plus.need(cape === CUSTOM_CAPE ? 'Własna peleryna' : cape === DESIGN_CAPE ? 'Kreator peleryny' : 'Peleryny Hammer+');
+      if (!plusCovers(codeItems.plusSet(), 'cape', cape)) throw new Error(outsideText(capeInfo(cape).name));
+      plus.need('Peleryny Hammer+');
     }
     settings.set({ hammerCape: cape, ...(cape ? { capeOn: true } : {}) });
     return { ...capeState(), ...(await shareCape()) };
@@ -2155,9 +2169,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { ...capeState(), ...(await shareCape()) };
   }
 
-  /** Hammer+: one's own cape – a PNG in the cape layout (2:1, 64×32 up to 2048×1024), at most 512 KB. null = cancelled. */
+  /** Hammer+ or bought: one's own cape – a PNG in the cape layout (2:1, 64×32 up to 2048×1024), at most 512 KB. null = cancelled. */
   async function pickCustomCape() {
-    plus.need('Własna peleryna');
+    needMaker(CUSTOM_CAPE);
     const file = await pickFile?.({ title: 'Wybierz obraz peleryny (PNG 64×32)', filters: [{ name: 'Peleryna (PNG)', extensions: ['png'] }] });
     if (!file) return null;
     const buf = fs.readFileSync(file);
@@ -2172,9 +2186,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { ...capeState(), ...(await shareCape()) };
   }
 
-  /** Kreator peleryny (Hammer+): saves the design (a code – renderer/js/capedesign.js) and puts it on at once. */
+  /** Kreator peleryny (Hammer+ or bought): saves the design (a code – renderer/js/capedesign.js) and puts it on at once. */
   async function saveCapeDesign(code) {
-    plus.need('Kreator peleryny');
+    needMaker(DESIGN_CAPE);
     if (!capeDesigns.parse(code)) throw new Error('Ten projekt peleryny jest uszkodzony – zaprojektuj ją jeszcze raz.');
     settings.set({ capeDesign: code, hammerCape: DESIGN_CAPE, capeOn: true });
     return { ...capeState(), ...(await shareCape()) };

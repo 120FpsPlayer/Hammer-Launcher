@@ -192,7 +192,8 @@ function plus(x) {
         `> ${x.E('crown')} **4 oryginalne peleryny** – Złota, Królewska, Mróz i Karmazyn\n` +
         `> ${x.E('sparkles')} **Po 4 pierwsze rzeczy z każdego rodzaju** – koszulki i bluzy, spodnie, buty, rzeczy na dłonie, na szyję, na twarz i na plecy, aury, skrzydła, aureole, czapki, zwierzaki, smugi, emotki i skórki przedmiotów, a do tego wszystkie nieba w grze\n` +
         `> ${x.E('mlotek')} **Wszystko inne w Sklepie 50% taniej** – i **10 młotków codziennie** za darmo, do odebrania w Sklepie\n` +
-        `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła, własne tło menu w grze i **Kreator peleryny**\n` +
+        `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła, własne tło menu w grze\n` +
+        `> ${x.E('brush')} **Własna peleryna** – projektujesz ją w **Kreatorze peleryny** albo wgrywasz swój obrazek\n` +
         `> ${x.E('star')} Znaczek Hammer+ (młotek z plusem) przed nickiem na liście graczy (Tab)\n` +
         `> ${x.E('diamond')} Ranga **💎 Hammer+** na naszym Discordzie – bot daje ją sam, dopóki Twój Hammer+ działa (wystarczy launcher z włączoną aplikacją Discord)\n` +
         `> ${x.E('folder')} Kopie światów: launcher robi je sam, a wczorajszą wersję przywracasz jednym kliknięciem\n` +
@@ -229,6 +230,7 @@ function shop(x) {
       `### ${x.E('cart')} Co kupisz\n` +
         `> ${x.E('crown')} **Ubrania** – koszulki i bluzy, spodnie, buty, rzeczy na dłonie, szyję, twarz i plecy\n` +
         `> ${x.E('crown')} Peleryny (też ruchome), skrzydła, aureole, aury, czapki i zwierzaki\n` +
+        `> ${x.E('brush')} **Własną pelerynę** – Kreator peleryny i peleryna z Twojego obrazka: każde kupujesz raz (z Hammer+ masz oba w cenie)\n` +
         `> ${x.E('sparkles')} Smugi za postacią, emotki (też **w duecie**) i skórki miecza, kilofa i łuku\n` +
         `> ${x.E('diamond')} **Tylko w Sklepie** – peleryny z obrazka, skórki i limitowane sztuki z numerem\n` +
         `> ${x.E('check')} Kupiona rzecz zostaje na Twoim koncie Minecraft na zawsze i działa bez Hammer+ – widzą ją gracze z Hammer Client\n` +

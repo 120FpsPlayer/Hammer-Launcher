@@ -17,21 +17,24 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Hammer capes. Your own comes from the launcher: Hammer and Żar for everybody, the others – the moving ones too – and
- * a picture of your own (config/hammerclient/cape.png, seen only by you) – with Hammer+; the ones unlocked with a code
- * in the launcher (Przedmioty na kod, item capes "item/&lt;key&gt;" too – see {@link ItemCapes}) without it. Other
+ * Hammer capes. Your own comes from the launcher: Hammer and Żar for everybody; the others, a
+ * picture of your own (config/hammerclient/cape.png, seen only by you) and your design – with Hammer+ or bought in the
+ * Sklep; the ones unlocked with a code (Przedmioty na kod, item capes "item/&lt;key&gt;" too – see {@link ItemCapes}). Other
  * players' capes and cosmetics ({@link Cosmetics}) are asked from the shop's server by their account id – in small
  * batches, in the background, remembered for a while – so players with Hammer Client see each other's. Nothing here can
  * ever stall or break the game: every failure just means "no cape".
  */
 public final class Capes {
-    /** The capes that ship with the client (assets/hammerclient/textures/capes/&lt;id&gt;.png). */
-    public static final Set<String> KNOWN = Set.of("hammer", "gold", "ember", "royal", "frost", "crimson");
+    /** The still capes that ship with the client (assets/hammerclient/textures/capes/&lt;id&gt;.png; the list is capes.json's). */
+    public static final Set<String> KNOWN = Set.of("hammer", "gold", "ember", "royal", "frost", "crimson",
+            "redsun", "synthwave", "nightpeaks", "mistwood", "sakura", "planets", "dragoneye", "ace", "crest", "pirate",
+            "whitered", "circuit", "camo", "honey", "watermelon", "crystal", "pixelhearts", "sweater", "paintdrip", "panda",
+            "pumpkin", "goldwings", "arcade", "kitty", "rose");
     /** The capes everybody may wear – no Hammer+ needed. */
     public static final Set<String> FREE = Set.of("hammer", "ember");
-    /** The player's own picture (Hammer+), drawn as the texture textures/capes/custom.png. */
+    /** The player's own picture (Hammer+, or bought in the Sklep), drawn as the texture textures/capes/custom.png. */
     public static final String CUSTOM = "custom";
-    /** A designed cape (Kreator peleryny, Hammer+): its code comes along ({@link CapeDesign}) – everybody with Hammer Client sees it. */
+    /** A designed cape (Kreator peleryny – Hammer+, or bought in the Sklep): its code comes along ({@link CapeDesign}) – everybody with Hammer Client sees it. */
     public static final String DESIGN = "design";
 
     private static int[] customSize;

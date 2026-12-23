@@ -26,6 +26,7 @@ try {
 const skip = available ? false : 'Chromium (Playwright) is not installed here – npx playwright install chromium';
 const DICTIONARY = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n', 'en.json'), 'utf8'));
 const COSMETICS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8'));
+const CAPES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
 const ITEM_SKINS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items;
 
 let browser = null;
@@ -44,6 +45,7 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   try {
+    await page.addInitScript((list) => (window.__capes = list), CAPES);
     await page.addInitScript((list) => (window.__cosmetics = list), COSMETICS);
     await page.addInitScript((list) => (window.__itemskins = list), ITEM_SKINS);
     await page.addInitScript(mock);
@@ -1024,9 +1026,11 @@ ui('Sklep without Hammer+: the set is marked „Hammer+”, every other thing sh
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Sklep');
     await page.locator('.shop-tab[data-tab="cape"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 9);
-    // the four still capes are in the set, the five moving ones are not: 600 młotki, 300 with Hammer+
-    assert.equal(await page.locator('.shop-item .shop-badge.plus').count(), 4);
+    const forSale = CAPES.filter((c) => !c.free).length + 2; // + „Kreator peleryny” and a cape from one's own picture
+    await until((n) => document.querySelectorAll('.shop-item').length === n, forSale);
+    // four still capes and the two makers of one's own come with Hammer+, the moving ones do not: 600 młotki, 300 with Hammer+
+    assert.equal(await page.locator('.shop-item .shop-badge.plus').count(), 6);
+    assert.deepEqual(await page.locator('.shop-item').evaluateAll((els) => els.slice(0, 2).map((el) => el.dataset.key)), ['cape/design', 'cape/custom'], 'one\'s own cape stands first');
     assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-badge.plus').count(), 1);
     assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-plusprice b').textContent(), '300');
     assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-price b').textContent(), '600');
@@ -1071,7 +1075,7 @@ ui('Sklep without Hammer+: the set is marked „Hammer+”, every other thing sh
     assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-badge.plus').getAttribute('title'), 'Masz to teraz w Hammer+');
     assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-badge.plus').count(), 0);
     // 64 – the Sklep holds no skies any more (Hammer+ covers every sky in the client); the bot's set has the same 64 keys (40 + the first four of the six wardrobe kinds)
-    assert.match(await page.locator('.shop-plus.on .shop-plus-txt small').textContent(), /72 rzeczy z tej listy masz w Hammer\+\. Resztę Sklepu kupujesz 50% taniej\./);
+    assert.match(await page.locator('.shop-plus.on .shop-plus-txt small').textContent(), /74 rzeczy z tej listy masz w Hammer\+\. Resztę Sklepu kupujesz 50% taniej\./);
   });
 });
 

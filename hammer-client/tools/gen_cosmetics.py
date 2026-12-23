@@ -1857,6 +1857,11 @@ def main():
         strip = cape_strip(cid)
         for out in cape_dirs:
             save_small(strip, os.path.join(out, cid + '.png'))
+    import gen_capes2  # the newer moving capes, smoother and with their own number of frames
+    for cid in gen_capes2.MOVING:
+        strip = gen_capes2.moving_strip(cid)
+        for out in cape_dirs:
+            gen_capes2.save_palette(strip, os.path.join(out, cid + '.png'))
 
     # cosmetics: textures and boxes for the mod, flat pictures for the launcher
     tex_dir = os.path.join(MOD, 'textures', 'cosmetics')
@@ -1948,6 +1953,7 @@ def main():
         pic.save(os.path.join(ui_dir, f'{tid}-back.png'), optimize=True)
         ui_items.append({'id': tid, 'slot': 'trail', 'name': trail['name'], 'nameEn': trail['nameEn'], 'front': {**place, 'under': True}, 'back': place})
     capes = [{'id': cid, 'frames': FRAMES, 'fps': FPS, 'fallback': fallback} for cid, (_, _, fallback) in ANIMATED.items()]
+    capes += [{'id': cid, 'frames': gen_capes2.FRAMES, 'fps': gen_capes2.FPS, 'fallback': c[4]} for cid, c in gen_capes2.MOVING.items()]
     with open(os.path.join(MOD, 'cosmetics.json'), 'w', encoding='utf-8') as f:
         json.dump({'version': 1, 'capes': capes, 'items': mod_items, 'trails': mod_trails}, f, ensure_ascii=False, indent=1)
         f.write('\n')
@@ -1957,7 +1963,7 @@ def main():
     if MOD_ONLY:
         import shutil
         shutil.rmtree(ui_dir)
-    print(f'{len(ANIMATED)} moving capes ({FRAMES} frames, {FPS} fps), {len(ITEMS)} cosmetics, {len(PROPS)} emote props, {len(TRAILS)} trails → mod' + ('' if MOD_ONLY else ' and launcher'))
+    print(f'{len(ANIMATED) + len(gen_capes2.MOVING)} moving capes, {len(ITEMS)} cosmetics, {len(PROPS)} emote props, {len(TRAILS)} trails → mod' + ('' if MOD_ONLY else ' and launcher'))
 
     # the cape lists (still and moving) for the mod and the launcher
     sys.dont_write_bytecode = True  # the two generators import each other – no __pycache__ in the repository

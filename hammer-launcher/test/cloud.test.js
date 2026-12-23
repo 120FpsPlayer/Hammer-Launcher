@@ -562,11 +562,13 @@ test('services: the Hammer+ cape is stored in the launcher and shared with the s
   const shop = fakeShop();
   const { s, code } = services(shop);
   const said = (r) => ({ selected: r.selected, shared: r.shared, note: r.note });
-  assert.deepEqual(s.plus.capes(), {
-    capes: [{ id: 'hammer', name: 'Hammer', free: true }, { id: 'gold', name: 'Złota', free: false }, { id: 'ember', name: 'Żar', free: true }, { id: 'royal', name: 'Królewska', free: false }, { id: 'frost', name: 'Mróz', free: false }, { id: 'crimson', name: 'Karmazyn', free: false },
-      { id: 'flame', name: 'Płomień', free: false, frames: 16, fps: 10 }, { id: 'sparks', name: 'Iskry', free: false, frames: 16, fps: 10 }, { id: 'waves', name: 'Fale', free: false, frames: 16, fps: 10 }, { id: 'aurora', name: 'Zorza', free: false, frames: 16, fps: 10 }, { id: 'galaxy', name: 'Galaktyka', free: false, frames: 16, fps: 10 }],
-    selected: '', on: true, lastMojang: '', custom: null, design: '', plus: true, items: [], owned: [],
-    inPlus: ['gold', 'royal', 'frost', 'crimson'], // what Hammer+ gives (its set) – the moving ones are bought in the Sklep
+  const { capes, ...state } = s.plus.capes();
+  assert.deepEqual(capes.slice(0, 6), [{ id: 'hammer', name: 'Hammer', free: true }, { id: 'gold', name: 'Złota', free: false }, { id: 'ember', name: 'Żar', free: true }, { id: 'royal', name: 'Królewska', free: false }, { id: 'frost', name: 'Mróz', free: false }, { id: 'crimson', name: 'Karmazyn', free: false }]);
+  assert.deepEqual(capes.find((c) => c.id === 'flame'), { id: 'flame', name: 'Płomień', free: false, frames: 16, fps: 10 });
+  assert.deepEqual([capes.length, capes.filter((c) => c.frames).length, capes.filter((c) => c.free).length], [46, 15, 2], 'every cape of the game, 15 moving, two for everybody');
+  assert.deepEqual(state, {
+    selected: '', on: true, lastMojang: '', custom: null, design: '', mayDesign: true, mayCustom: true, plus: true, items: [], owned: [],
+    inPlus: ['gold', 'royal', 'frost', 'crimson'], // what Hammer+ gives (its set) – the others are bought in the Sklep
   });
   await assert.rejects(s.plus.setCape('dragon'), /Nie ma takiej peleryny/);
   shop.mode = 'down';

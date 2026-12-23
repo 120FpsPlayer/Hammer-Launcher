@@ -117,7 +117,8 @@
         "to": "hammer-client",
         "filter": [
           "versions.json",
-          "*.jar"
+          "*.jar",
+          "*.zip"
         ]
       }
     ]

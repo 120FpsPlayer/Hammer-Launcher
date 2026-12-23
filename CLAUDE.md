@@ -705,8 +705,32 @@ AI panel („Jarvis”) begins with nothing else.
     `dzial_panelu` „sklep” uses the compact `byPrice` list – never slice a JSON answer (about 350 characters of room
     are left). A `star_pane` density fix in the generator also redrew the textures of the jetpack, the sunglasses and
     the magic circle. Seen live on 26.4.1 only (wide and slim arms, with armour, sneaking, an emote, the pets, wings
-    and trails); gloves in first person were not looked at. **Not done**: new capes (in `gen_capes.py` a still cape
-    is only a gradient + a logo tint – real new ones need new pattern drawing) and new emotes.
+    and trails); gloves in first person were not looked at. **Not done**: new emotes (new capes: „Peleryny 2” below).
+  - **Peleryny 2** (the owner, 23 December: „zrób nowe peleryny … dodawanie własnej peleryny jest tylko z hammer+ a jak
+    nie z hammer+ to musisz zapłacić 500 młotków … tworzenie własnej peleryny … też tylko z hammer+ lub za 500
+    młotków”): 35 new capes – 25 still, 10 moving (Lawa, Cyfrowy deszcz, Zimowa noc, Burza nad morzem, Portal, Tęczowe
+    fale, Neonowe miasto, Rafa koralowa, Mocny bas, Fajerwerki) – 46 in all, 15 moving; every one drawn in code by
+    `hammer-client/tools/gen_capes2.py` (hooked into `gen_capes.py` / `gen_cosmetics.py`; still 512×256, moving 384×192 a
+    frame, 24 frames, 12 fps). They are sold in the Sklep (standard prices 400 / 600), none joined the Hammer+ set.
+    **One's own cape is two things of the Sklep**, kind `capeMaker`, standard price 500 🔨 each, bought once and for good:
+    `cape/design` (Kreator peleryny) and `cape/custom` (a cape from one's own picture). An active Hammer+ has both
+    (`plusset.js` `FEATURES` – outside the set of 72, always on by default); the owner can change the price or the „W
+    Hammer+” switch in /admin → „Sklep”. Everyone may open Kreator and design; wearing asks for Hammer+ or the
+    purchase (`services.js` `mayMake` / `needMaker`, `views/capedesigner.js`, `views/skin.js`). The bot shows a
+    design to others only with Hammer+ or the purchase; the own picture never leaves the player's computer. The mod
+    checks the same (`Capes.java`: `plus || owns("design" / "custom")`); an older Hammer Client asks for Hammer+ there.
+    Players of an older Hammer Client see a new cape as an older one of a similar colour (`launcher.js` `LATER_CAPES`).
+    Launcher `codeitems.js` `MAX_ITEMS` is 1000 (the Sklep sells 299 things). Seen live on 26.4.1: eight capes (two on elytra),
+    the design and the own picture with and without the purchase. The site's cape pictures come from
+    `hammershop-bot/tools/render-capes.py` (`cape-<id>.png`, also the panel's list of prizes); the wall on Funkcje
+    (`#peleryny`) is tied to `capes.json` by `launcher-contracts.test.js`.
+  - **The installer carries what the 22 jars share once** (`hammer-launcher/src/main/clientpack.js`,
+    `scripts/pack-client.js`, run by CI on `resources/hammer-client` before the live tests and before the installer):
+    the textures are the same in every jar, so 35 new capes would have added about 95 MB. The common files go into
+    `hammer-client-shared-<version>.zip` (named by `shared` in `versions.json`), the jars stay thin, and the launcher
+    joins them into the whole jar when it puts the mod into an instance (`hammerclient.js` `bytesFor`); a missing or
+    damaged part → the game starts without the mod. `./gradlew dist` still makes whole jars – never pack
+    `hammer-client/build/dist` itself, only a copy.
   - **Optymalizacja 2** (`src/main/optimizer.js`, `extras.js`, `modcheck.js`, `preflight.js`, `views/optimize.js`): new
     performance mods (Cull Leaves, Sodium Leaf Culling, Fast Noise, Smooth Boot 1.16–1.19, Very Many Players,
     Structure Layout Optimizer) and the optional set **„Ulepszenia gry”** (Wygląd / Dźwięk / Wygoda – LambDynamicLights,
@@ -832,7 +856,8 @@ AI panel („Jarvis”) begins with nothing else.
   - Hammer Client's „Co nowego” lists Klimaty, the effects and filters, the wardrobe, the HUD editor, „Wydajność”
     and the new game screens.
   - **The bot can be deployed before 2.0.6 is published**: what came with 2.0.6 (the whole wardrobe and the new pets,
-    hats, wings, halos, trails of both rounds – `shop.js` `NEW_IN_206`, 181 things) waits while the PUBLISHED launcher
+    hats, wings, halos, trails of both rounds, the 35 new capes and the two makers of one's own cape – `shop.js`
+    `NEW_IN_206`, 218 things) waits while the PUBLISHED launcher
     (`store.currentRelease`) is older: not in an older launcher's catalogue (`catalogue(…, { launcher })` – the
     version from the User-Agent; a 2.0.6 build sees them at once), not in „Okazja dnia”, not in the Discord news
     (`shelfPrice`, `offersboard.snapshot`); once 2.0.6 is the published one everybody gets them and #oferty-dnia

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Kreator peleryny (Hammer+): a designed cape is a short code – pattern, two colours, an emblem, its colour and a trim,
+ * Kreator peleryny (Hammer+ or bought in the Sklep): a designed cape is a short code – pattern, two colours, an emblem, its colour and a trim,
  * e.g. "stripes-1b2a4a-ffbd78-hammer-ffd166-gold" – not a picture. Every Hammer Client draws the same pixels from it,
  * so other players see the design and nothing is uploaded: this file and the mod's core/CapeDesign.java take the same
  * integer steps (a fixture of pixel hashes – hammer-client/common/src/test/resources/capedesign-fixture.json – keeps

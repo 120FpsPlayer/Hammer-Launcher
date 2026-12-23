@@ -167,6 +167,8 @@ jobs:
           name: hammer-client
           path: hammer-launcher/resources/hammer-client
       - run: npm ci
+      - name: Wspólne pliki Hammer Client raz, a nie 22 razy (tak jak w instalatorze)
+        run: node scripts/pack-client.js
       - name: Start gry z Hammer Client (menu główne musi się otworzyć)
         run: xvfb-run -a -s "-screen 0 1280x720x24" node scripts/live-check.js
         env:
@@ -205,6 +207,8 @@ jobs:
         shell: bash
         run: ls -la resources/hammer-client
       - run: npm ci
+      - name: Wspólne pliki Hammer Client raz, a nie 22 razy (tak jak w instalatorze)
+        run: node scripts/pack-client.js
       - run: xvfb-run -a -s "-screen 0 1280x720x24" node scripts/live-check.js
         env:
           HAMMER_CLIENT_DIR: resources/hammer-client
@@ -231,6 +235,8 @@ jobs:
         shell: bash
         run: ls -la resources/hammer-client
       - run: npm ci
+      - name: Wspólne pliki Hammer Client raz, a nie 22 razy (tak jak w instalatorze)
+        run: node scripts/pack-client.js
       - run: npm test
       - run: node scripts/live-check.js --no-game
         env:
@@ -258,6 +264,8 @@ jobs:
         shell: bash
         run: ls -la resources/hammer-client
       - run: npm ci
+      - name: Wspólne pliki Hammer Client raz, a nie 22 razy (tak jak w instalatorze)
+        run: node scripts/pack-client.js
       - run: npm run dist:win
       # The packaged app is hardened (Electron fuses, asar integrity) – it must still start after that.
       - name: Zabezpieczenia pliku exe i start spakowanej aplikacji

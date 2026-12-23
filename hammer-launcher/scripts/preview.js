@@ -21,6 +21,10 @@ const SCALE = Number(ARGS[1] ?? 1);
 const LANG = (SWITCH.lang ?? process.env.HAMMER_LANG) === 'en' ? 'en' : 'pl';
 const PAGE = `file://${path.join(__dirname, '..', 'src', 'renderer', 'index.html')}`;
 
+// The capes the launcher really has: the mock lists them, the checks below count them.
+const CAPE_LIST = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
+const PAID_CAPES = CAPE_LIST.filter((c) => !c.free).length;
+
 /* Runs inside the page before the app scripts: a believable fake launcher. */
 function mock() {
   const GB = 1024 ** 3;
@@ -270,9 +274,11 @@ function mock() {
     if ('capeBeforeCodes' in plus) plus.cape = plus.capeBeforeCodes;
     plus.look = { ...NO_LOOK };
   };
-  const CAPES = [['hammer', 'Hammer', true], ['gold', 'Złota'], ['ember', 'Żar', true], ['royal', 'Królewska'], ['frost', 'Mróz'], ['crimson', 'Karmazyn']].map(([id, name, free]) => ({ id, name, free: Boolean(free) }));
-  // Ruchome peleryny (Hammer+): strips of 16 pictures, 10 per second – the real files from assets/capes.
-  CAPES.push(...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })));
+  // The launcher's own list (assets/capes/capes.json, handed over as window.__capes) – the first eleven without it.
+  const CAPES = window.__capes?.map(({ id, name, free, frames, fps }) => ({ id, name, free: Boolean(free), ...(frames && { frames, fps }) })) ?? [
+    ...[['hammer', 'Hammer', true], ['gold', 'Złota'], ['ember', 'Żar', true], ['royal', 'Królewska'], ['frost', 'Mróz'], ['crimson', 'Karmazyn']].map(([id, name, free]) => ({ id, name, free: Boolean(free) })),
+    ...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })),
+  ];
   // Dodatki na postać (Hammer+): the real list (cosmetics.json, put on the page by the preview script before this) –
   // and the item skins of Przedmioty (itemskins.json: the sword, the pickaxe and the bow in the hand).
   // (the wardrobe – shirt, pants, shoes, hands, neck, face, back, aura – is worn the same way)
@@ -344,8 +350,13 @@ function mock() {
   const wornLook = () => Object.fromEntries(Object.entries(plus.look).map(([slot, id]) => [slot, id && (viaPlus(slot, id) || (codeUnlocked()[slot] ?? []).includes(id)) ? id : '']));
   const LOOK_SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', ...WARDROBE];
   const cosmeticState = () => ({ items: [...(window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...ITEM_SKINS.map((c) => ({ ...c }))], ...NO_LOOK, ...wornLook(), plus: plus.active, owned: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, codeUnlocked()[slot]])), inPlus: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, [...plus.set[slot]]])) });
-  const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || codeUnlocked().capes.includes(id) || (plus.active && (id === 'custom' ? Boolean(plus.customCape) : id === 'design' ? Boolean(plus.capeDesign) : inPlusSet('cape', id)));
-  const capeState = () => ({ capes: CAPES.map((c) => ({ ...c })), selected: capeOk(plus.cape) ? plus.cape : '', on: plus.capeOn, lastMojang: plus.lastMojang, custom: plus.customCape, design: plus.capeDesign ?? '', plus: plus.active, items: plus.codeItems.filter((i) => i.type === 'cape').map((i) => ({ ...i })), owned: codeUnlocked().capes.filter((id) => !id.startsWith('item/')), inPlus: [...plus.set.capes] });
+  // one's own cape: with Hammer+, or bought once in the Sklep (services.js mayMake)
+  const mayMake = (id) => plus.active || codeUnlocked().capes.includes(id);
+  const needMaker = (id) => {
+    if (!mayMake(id)) throw new Error(`${id === 'custom' ? 'Własną pelerynę z obrazka' : 'Kreator peleryny'} masz z Hammer+ albo po jednym zakupie w Sklepie za młotki – wtedy zostaje na zawsze.`);
+  };
+  const capeOk = (id) => !id || CAPES.find((c) => c.id === id)?.free || (id === 'custom' || id === 'design' ? mayMake(id) && Boolean(id === 'custom' ? plus.customCape : plus.capeDesign) : codeUnlocked().capes.includes(id) || (plus.active && inPlusSet('cape', id)));
+  const capeState = () => ({ capes: CAPES.map((c) => ({ ...c })), selected: capeOk(plus.cape) ? plus.cape : '', on: plus.capeOn, lastMojang: plus.lastMojang, custom: plus.customCape, design: plus.capeDesign ?? '', mayDesign: mayMake('design'), mayCustom: mayMake('custom'), plus: plus.active, items: plus.codeItems.filter((i) => i.type === 'cape').map((i) => ({ ...i })), owned: codeUnlocked().capes.filter((id) => !id.startsWith('item/')), inPlus: [...plus.set.capes] });
   /** The launcher's own refusal of a look Hammer+'s set does not have (services.js outsideText). */
   const outside = (name) => new Error(plus.active ? `„${name}” nie wchodzi w Hammer+ – kupisz to w Sklepie za młotki (z Hammer+ taniej).` : `„${name}” kupisz w Sklepie za młotki.`);
   const NOTE = 'Chmura zadziała, gdy serwer Hammer Launcher będzie dostępny.';
@@ -381,6 +392,8 @@ function mock() {
       { key: 'item/c0ffee1234', kind: 'exclusive', id: 'c0ffee1234', name: 'Peleryna Kowala', description: 'Pierwsza peleryna tylko ze Sklepu – 100 sztuk, każda z numerem.', type: 'cape', price: 1200, owned: shopOwned('item/c0ffee1234'), plus: false, og: true, plusOnly: false, total: 100, left, cape: 'item/c0ffee1234c0ffee', picture: '/api/launcher/items/c0ffee1234c0ffee.png', image: capeArt('#7c2d12', '#fbbf24') },
       { key: 'item/5eed5eed01', kind: 'exclusive', id: '5eed5eed01', name: 'Rycerz Hammera', description: 'Skórka w zbroi w kolorach Hammer Launcher.', type: 'skin', price: 500, owned: shopOwned('item/5eed5eed01'), plus: false, og: false, plusOnly: false, variant: 'classic', picture: '/api/launcher/items/5eed5eed015eed5e.png', image: skinLib[1].dataUrl },
       ...CAPES.filter((c) => !c.free).map((c) => built('cape', c.id, c.name, c.frames ? { moving: true } : {})),
+      // „Twoja własna peleryna”: 500 🔨 each, once – always in Hammer+, never cheaper with it (there is nothing left to buy)
+      ...[['design', 'Kreator peleryny'], ['custom', 'Własna peleryna z obrazka']].map(([id, name]) => ({ key: `cape/${id}`, kind: 'cape', id, name, price: 500, owned: shopOwned(`cape/${id}`), plus: true, ...(plus.active && !shopOwned(`cape/${id}`) && { inPlus: true }) })),
       ...(window.__cosmetics ?? []).map((c) => built(c.slot, c.id, c.name)),
       ...ITEM_SKINS.map((c) => built(c.slot, c.id, c.name)),
       ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : {})),
@@ -1310,10 +1323,10 @@ function mock() {
         return { ...capeState(), shared: false, note: 'Inni gracze zobaczą ją, gdy serwer Hammer Launcher będzie dostępny.' };
       },
       setCapeOn: async (on, last) => (await wait(120), (plus.capeOn = Boolean(on)), typeof last === 'string' && (plus.lastMojang = last), { ...capeState(), shared: true, note: null }),
-      pickCape: async () => (await wait(150), (plus.customCape = capeArt('#1d4ed8', '#93c5fd')), (plus.cape = 'custom'), (plus.capeOn = true), { ...capeState(), shared: true, note: 'Własną pelerynę widzisz tylko Ty – inni gracze z Hammer Client nie widzą wtedy żadnej peleryny Hammer.' }),
+      pickCape: async () => (await wait(150), needMaker('custom'), (plus.customCape = capeArt('#1d4ed8', '#93c5fd')), (plus.cape = 'custom'), (plus.capeOn = true), { ...capeState(), shared: true, note: 'Własną pelerynę widzisz tylko Ty – inni gracze z Hammer Client nie widzą wtedy żadnej peleryny Hammer.' }),
       removeCape: async () => (await wait(120), (plus.customCape = null), plus.cape === 'custom' && (plus.cape = ''), { ...capeState(), shared: true, note: null }),
       // Kreator peleryny: the design is a short code – the launcher checks it with js/capedesign.js.
-      saveDesign: async (code) => (await wait(150), window.HS_CAPE_DESIGN.parse(code) ? Object.assign(plus, { capeDesign: code, cape: 'design', capeOn: true }) : null, { ...capeState(), shared: true, note: null }),
+      saveDesign: async (code) => (await wait(150), needMaker('design'), window.HS_CAPE_DESIGN.parse(code) ? Object.assign(plus, { capeDesign: code, cape: 'design', capeOn: true }) : null, { ...capeState(), shared: true, note: null }),
       cosmetics: async () => cosmeticState(),
       setCosmetic: async (slot, value) => {
         await wait(120);
@@ -1610,6 +1623,7 @@ async function main() {
   const language = createPreviewLanguage({ lang: LANG, collect: Boolean(SWITCH.collect), compare: typeof SWITCH.compare === 'string' ? path.resolve(SWITCH.compare) : null, out: OUT });
   const T = language.T;
   await page.addInitScript(language.init, language.initArg);
+  await page.addInitScript((list) => (window.__capes = list), CAPE_LIST);
   await page.addInitScript((list) => (window.__cosmetics = list), JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8')));
   await page.addInitScript((list) => (window.__itemskins = list), JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items);
   await page.addInitScript(mock);
@@ -2232,11 +2246,12 @@ async function main() {
   await viewTop('h2', 'Zestawy');
   await shot('47-skorka-zestawy-bez-hammerplus');
   await bottom();
-  // Without Hammer+: the two free Hammer capes can be worn, the other four, the five moving ones and one's own are dark with a lock
-  // (the designer opens for everyone – trying designs is free). The nine the Sklep sells show their price in młotki.
+  // Without Hammer+: the two free Hammer capes can be worn, the others and one's own picture are dark with a lock and
+  // their price in młotki (the designer opens for everyone – trying designs is free).
   await wardrobe('capes');
-  await count('.hcape.locked', 10);
-  await count('.hcape.locked .hm-amt', 9);
+  await count('.hcape-group', 4);
+  await count('.hcape.locked', PAID_CAPES + 1);
+  await count('.hcape.locked .hm-amt', PAID_CAPES + 1);
   await count('.wr-unlock', 1);
   await count('.hcape[data-cape="designer"]:not(.locked)', 1);
   await page.locator('.hcape[data-cape="ember"]').click();
@@ -2246,7 +2261,7 @@ async function main() {
   await viewTop('h2', 'Peleryny');
   await shot('48-skorka-peleryny-bez-hammerplus');
   // A locked cape opens the Sklep's window for it (the price against the wallet) – Hammer+ is one click from there.
-  await page.locator('.hcape.locked').first().click();
+  await page.locator('.hcape[data-cape="gold"]').click();
   await page.waitForTimeout(500);
   await count('.modal .shop-buy', 1);
   await shot('48a-skorka-peleryna-z-klodka-w-sklepie');
@@ -2352,7 +2367,7 @@ async function main() {
   await shot('48g-sklep');
   await fits('Sklep');
   await small('48g2-sklep-male-okno', () => fits('Sklep, małe okno'));
-  for (const [tab, n] of [['clothes', 64], ['cape', 9], ['wings', 15], ['halo', 12], ['hat', 32], ['gear', 36], ['pet', 25], ['aura', 12], ['trail', 16], ['items', 18], ['emote', 23]]) {
+  for (const [tab, n] of [['clothes', 64], ['cape', 46], ['wings', 15], ['halo', 12], ['hat', 32], ['gear', 36], ['pet', 25], ['aura', 12], ['trail', 16], ['items', 18], ['emote', 23]]) {
     await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
     await count('.shop-item', n);
     if (tab === 'emote') await count('.shop-item .duo-mark', 2);
@@ -2920,12 +2935,13 @@ async function main() {
   await wardrobe('capes');
   await viewTop('h2', 'Peleryny');
   await count('.hcape.on', 1);
-  // Hammer+ gives its set (the four still capes); the five moving ones stay dark with their price – with Hammer+ for half
-  await count('.hcape.locked', 5);
+  // Hammer+ gives its set (four still capes) and one's own; the others stay dark with their price – with Hammer+ for half
+  await count('.hcape.locked', PAID_CAPES - 4);
+  await count('.hcape.locked[data-cape="custom"]', 0);
   await count('.hcape.locked[data-cape="gold"], .hcape.locked[data-cape="frost"]', 0);
   await count('.wr-unlock', 1);
   await shot('67-peleryny-hammerplus');
-  await page.locator('.hcape', { hasText: 'Mróz' }).click();
+  await page.locator('.hcape[data-cape="frost"]').click();
   await page.waitForTimeout(400);
   await count('.hcape.on', 1);
   await noToasts();
@@ -4159,6 +4175,61 @@ async function main() {
   await viewTop('h2', 'Zaproś znajomego');
   await shot('181-hammerplus-aktywny-zapros-znajomego');
   await page.evaluate(() => window.__plus(false));
+
+  /* ── One's own cape without Hammer+: a picture and Kreator peleryny – each bought once for młotki, then used like with Hammer+ ── */
+  await page.evaluate(() => window.__wallet({ hammers: 1650 }));
+  await nav('Skórka');
+  await wardrobe('capes');
+  await viewTop('h2', 'Peleryny');
+  await count('.hcape-group', 4);
+  await count('.hcape.locked[data-cape="custom"] .hm-amt', 1);
+  await shot('182-peleryny-wlasne-bez-hammerplus');
+  await small('182b-peleryny-wlasne-male-okno', async () => {
+    await viewTop('h2', 'Peleryny');
+    await fits('Peleryny bez Hammer+, małe okno');
+  });
+  await page.locator('.hcape[data-cape="custom"]').click();
+  await page.waitForTimeout(500);
+  await count('.modal .shop-buy-line', 3);
+  await shot('183-wlasna-peleryna-zakup');
+  await modalFits('Własna peleryna z obrazka – zakup');
+  await page.locator('.shop-buy-foot .btn.primary').click();
+  await page.waitForTimeout(700);
+  await count('.modal .shop-buy-own', 1);
+  await page.locator('.shop-buy-foot .btn.primary').click(); // „Wgraj obrazek”
+  await page.waitForTimeout(600);
+  await count('.modal', 0);
+  await count('.hcape.on[data-cape="custom"]', 1);
+  await noToasts();
+  // The designer opens for everybody; saving asks for Hammer+ or the purchase – the design waits behind the Sklep's window.
+  await page.locator('.hcape[data-cape="designer"]').click();
+  await page.waitForTimeout(500);
+  await page.locator('.cdz-tile[data-id="crown"]').click();
+  await count('.cdz-foot .btn', 3);
+  await shot('184-kreator-peleryny-bez-hammerplus');
+  await modalFits('Kreator peleryny bez Hammer+');
+  await small('184b-kreator-peleryny-bez-hammerplus-male-okno', () => modalFits('Kreator peleryny bez Hammer+, małe okno'));
+  await page.locator('.cdz-foot .btn.primary').click();
+  await page.waitForTimeout(500);
+  await count('.modal', 2);
+  await shot('185-kreator-peleryny-zakup');
+  await modalFits('Kreator peleryny – zakup');
+  await page.locator('.shop-buy-foot .btn.primary').click();
+  await page.waitForTimeout(700);
+  await page.locator('.shop-buy-foot .btn.primary').click(); // „Wróć do projektu”
+  await page.waitForTimeout(400);
+  await count('.modal', 1);
+  await count('.cdz-tile.on[data-id="crown"]', 1);
+  await count('.cdz-foot .btn', 2);
+  await page.locator('.cdz-foot .btn.primary').click();
+  await page.waitForTimeout(600);
+  await count('.modal', 0);
+  await count('.hcape.on[data-cape="design"]', 1);
+  await count('.hcape.locked[data-cape="custom"], .hcape.locked[data-cape="design"]', 0);
+  if ((await page.evaluate(() => HS.state.shop?.hammers ?? null)) === 1650) errors.push('Własna peleryna: młotki nie zostały pobrane');
+  await noToasts();
+  await viewTop('h2', 'Peleryny');
+  await shot('186-peleryny-wlasne-kupione');
 
   /* ── Graj ze znajomymi (e4mc): the button next to GRAJ, the guide that gets the instance ready, the open world ── */
   await noToasts();

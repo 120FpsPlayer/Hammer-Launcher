@@ -13,7 +13,7 @@
   function thingPic(t) {
     const ui = HS.shopUi;
     const entry = ui?.entryOf?.(t.key) ?? null;
-    if (t.kind === 'cape') return HS.capeView(`assets/capes/${t.id}.png`, 52, { frames: entry?.moving ? 16 : 1, fps: 10 });
+    if (t.kind === 'cape') return HS.capeDesign.isMaker(t.id) ? HS.capeDesign.makerPic(t.id, 48) : HS.capeView(`assets/capes/${t.id}.png`, 52, { frames: entry?.moving === false ? 1 : 0, fps: 10 }); // (0: as many frames as the picture has)
     if (t.kind === 'emote') return h('div.shop-emote', icon(ui?.EMOTES?.[t.id]?.[1] ?? 'smile'));
     if (t.kind === 'sky') return h('img.shop-sky', { src: `assets/skies/${t.id.replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
     if (ui?.ITEM_KINDS?.includes(t.kind)) return ui.itemSkinPic({ id: t.id });

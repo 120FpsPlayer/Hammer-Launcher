@@ -425,9 +425,9 @@
     }
 
     /**
-     * Peleryny: one grid – the account's capes from Mojang (seen in plain Minecraft too), the Hammer capes (two for
-     * everybody; Hammer+'s set with Hammer+; the rest dark with a lock until bought) and one's own cape (Hammer+) –
-     * and the on/off switch.
+     * Peleryny, in groups: one's own (Kreator peleryny, a picture – Hammer+ or bought once each), the account's capes
+     * from Mojang (seen in plain Minecraft too) and on a code, the Hammer capes (two for everybody; Hammer+'s set with
+     * Hammer+; the rest dark with a lock until bought), the moving ones – and the on/off switch.
      */
     function capesCard() {
       const on = hammer.on;
@@ -469,6 +469,10 @@
         }
       });
       sw.title = on ? 'Wyłącz pelerynę' : 'Włącz pelerynę';
+      // One's own cape – Kreator peleryny and a picture: with Hammer+, or each bought once in the Sklep.
+      const mayDesign = hammer.mayDesign ?? plus;
+      const mayCustom = hammer.mayCustom ?? plus;
+      const group = (title, note = null) => h('h3.hcape-group', h('span', title), note ? h('small', note) : null);
       const tile = ({ key, pic, name, sub, active, locked = false, shop = null, title, onClick }) => {
         const el = h(
           `button.hcape${active ? '.on' : ''}${locked ? '.locked' : ''}${on ? '' : '.off'}`,
@@ -497,25 +501,28 @@
             onClick: (el) => !active && wearHammer(el, item.cape, `Założono pelerynę „${item.name}”.`),
           });
         }),
-        ...hammer.capes.map((c) => {
-          const held = (hammer.owned ?? []).includes(c.id);
-          const viaPlus = plus && inSet(hammer.inPlus, c.id);
-          const locked = !c.free && !viaPlus && !held;
-          anyLocked ||= locked;
-          const active = now?.kind === 'hammer' && now.id === c.id;
-          return tile({
-            key: c.id, pic: HS.capeView(`assets/capes/${c.id}.png`, 80, { frames: c.frames ?? 1, fps: c.fps ?? 10 }), name: c.name, sub: c.free ? 'Za darmo' : held && !viaPlus ? (bought('cape', c.id) ? 'Kupiona' : 'Z kodu') : c.frames ? 'Ruchoma' : 'Załóż', locked, active, shop: `cape/${c.id}`,
-            title: locked ? (inSet(hammer.inPlus, c.id) ? `„${c.name}” – peleryna Hammer+` : `„${c.name}” – kupisz ją w Sklepie`) : active ? `Nosisz pelerynę „${c.name}”` : `Załóż pelerynę „${c.name}”`,
-            onClick: (el) => (locked ? openLocked(`cape/${c.id}`) : !active && wearHammer(el, c.id, `Założono pelerynę „${c.name}”.`)),
-          });
-        }),
       ];
-      // Kreator peleryny: anyone can design one (and try it on the preview); wearing it needs Hammer+.
+      const hammerTiles = hammer.capes.map((c) => {
+        const held = (hammer.owned ?? []).includes(c.id);
+        const viaPlus = plus && inSet(hammer.inPlus, c.id);
+        const locked = !c.free && !viaPlus && !held;
+        anyLocked ||= locked;
+        const active = now?.kind === 'hammer' && now.id === c.id;
+        return tile({
+          key: c.id, pic: HS.capeView(`assets/capes/${c.id}.png`, 80, { frames: c.frames ?? 1, fps: c.fps ?? 10 }), name: c.name, sub: c.free ? 'Za darmo' : held && !viaPlus ? (bought('cape', c.id) ? 'Kupiona' : 'Z kodu') : c.frames ? 'Ruchoma' : 'Załóż', locked, active, shop: `cape/${c.id}`,
+          title: locked ? (inSet(hammer.inPlus, c.id) ? `„${c.name}” – peleryna Hammer+` : `„${c.name}” – kupisz ją w Sklepie`) : active ? `Nosisz pelerynę „${c.name}”` : `Załóż pelerynę „${c.name}”`,
+          onClick: (el) => (locked ? openLocked(`cape/${c.id}`) : !active && wearHammer(el, c.id, `Założono pelerynę „${c.name}”.`)),
+        });
+      });
+      const still = hammerTiles.filter((_, i) => !hammer.capes[i].frames);
+      const moving = hammerTiles.filter((_, i) => hammer.capes[i].frames);
+      // Kreator peleryny: anyone can design one (and try it on the preview); wearing it needs Hammer+ or its purchase.
       const designActive = now?.kind === 'hammer' && now.id === 'design';
       const openDesigner = () =>
         HS.capeDesigner({
           code: hammer.design,
-          plus,
+          may: mayDesign,
+          onDone: afterShop,
           skin: data.skin?.dataUrl ?? data.skin?.url ?? null,
           slim: data.skin?.variant === 'slim',
           onSave: async (code) => {
@@ -527,19 +534,19 @@
       const designer = tile({ key: 'designer', pic: h('div.none.cdz-new', icon('brush'), h('span.cdz-spark', { 'aria-hidden': 'true' })), name: 'Kreator', sub: 'Zaprojektuj', active: false, title: 'Zaprojektuj własną pelerynę – wzór, kolory, znak i obszycie', onClick: openDesigner });
       const design = hammer.design
         ? tile({
-            key: 'design', pic: HS.capeDesign.faceCanvas(hammer.design, '.tile'), name: 'Twój projekt', sub: 'Z kreatora', locked: !plus, active: designActive,
-            title: !plus ? 'Twój projekt z kreatora – założysz go z Hammer+' : designActive ? 'Nosisz swój projekt z kreatora' : 'Załóż swój projekt z kreatora',
-            onClick: (el) => (!plus ? HS.go('plus') : designActive ? openDesigner() : wearHammer(el, 'design', 'Założono Twój projekt z kreatora.')),
+            key: 'design', pic: HS.capeDesign.faceCanvas(hammer.design, '.tile'), name: 'Twój projekt', sub: 'Z kreatora', locked: !mayDesign, active: designActive, shop: 'cape/design',
+            title: !mayDesign ? 'Twój projekt z kreatora – założysz go z Hammer+ albo po zakupie za młotki' : designActive ? 'Nosisz swój projekt z kreatora' : 'Załóż swój projekt z kreatora',
+            onClick: (el) => (!mayDesign ? openLocked('cape/design') : designActive ? openDesigner() : wearHammer(el, 'design', 'Założono Twój projekt z kreatora.')),
           })
         : null;
-      // One's own cape (Hammer+): a PNG in the cape layout – worn at once.
+      // One's own cape (Hammer+ or bought): a PNG in the cape layout – worn at once.
       const ownActive = now?.kind === 'custom';
-      const own = !plus
-        ? tile({ key: 'custom', pic: h('div.none', icon('upload')), name: 'Własna', sub: 'Hammer+', locked: true, active: false, title: 'Własna peleryna z Twojego obrazka – część Hammer+', onClick: () => HS.go('plus') })
+      const own = !mayCustom
+        ? tile({ key: 'custom', pic: HS.capeView(HS.capeDesign.makerUrl('custom', hammer.custom), 80), name: 'Własna', sub: 'Hammer+', locked: true, active: false, shop: 'cape/custom', title: 'Własna peleryna z Twojego obrazka – z Hammer+ albo po zakupie za młotki', onClick: () => openLocked('cape/custom') })
         : hammer.custom
           ? tile({ key: 'custom', pic: HS.capeView(hammer.custom, 80), name: 'Własna', sub: 'Załóż', active: ownActive, title: ownActive ? 'Nosisz własną pelerynę' : 'Załóż własną pelerynę', onClick: (el) => !ownActive && wearHammer(el, 'custom', 'Założono własną pelerynę.') })
           : tile({ key: 'custom', pic: h('div.none', icon('upload')), name: 'Własna', sub: 'Wgraj PNG', active: false, title: 'Wgraj własną pelerynę (PNG 64×32)', onClick: (el) => HS.busy(el, async () => after(await attempt(() => api.plus.pickCape()), 'Twoja peleryna jest gotowa.')) });
-      const ownActs = plus && hammer.custom
+      const ownActs = mayCustom && hammer.custom
         ? h(
             'div.row.cape-own-acts',
             h('button.btn.sm', { type: 'button', onclick: (e) => HS.busy(e.currentTarget, async () => after(await attempt(() => api.plus.pickCape()), 'Twoja peleryna jest zmieniona.')) }, icon('upload'), 'Zmień własną'),
@@ -560,8 +567,13 @@
           h('button.btn.sm.cdz-open', { type: 'button', title: 'Zaprojektuj własną pelerynę', onclick: openDesigner }, icon('brush'), 'Kreator'),
           h('label.cape-switch', h('span', on ? 'Wł.' : 'Wył.'), sw),
         ),
-        h('div.hcape-grid', tiles.slice(0, data.capes.length), designer, design, tiles.slice(data.capes.length), own),
+        group('Twoja własna', mayDesign && mayCustom ? null : HS.shopUi.current() ? 'z Hammer+ albo raz za młotki' : 'z Hammer+'),
+        h('div.hcape-grid', designer, design, own),
         ownActs,
+        tiles.length ? [group(data.capes.length === tiles.length ? 'Od Mojang' : data.capes.length ? 'Od Mojang i z kodów' : 'Z kodów'), h('div.hcape-grid', tiles)] : null,
+        group('Peleryny Hammer', String(still.length)),
+        h('div.hcape-grid', still),
+        moving.length ? [group('Ruchome', String(moving.length)), h('div.hcape-grid', moving)] : null,
         capeNote ? h('p.cloud-note', icon('info'), capeNote) : null,
         anyLocked || !plus ? unlockBar() : null,
         h('p.hint', { style: { marginTop: '12px' } }, 'Peleryny Hammer rysuje Hammer Client – widzisz je Ty i gracze, którzy też mają Hammer Client. Peleryny od Mojang widać też w zwykłym Minecrafcie.'),
@@ -854,6 +866,7 @@
       if (item.type === 'cape') return item.image ? HS.capeView(item.image, size) : h('div.none', icon('crown'));
       if (item.type === 'skin') return item.image ? HS.skinView(item.image, { slim: item.variant === 'slim', height: size }) : h('div.none', icon('shirt'));
       if (item.type === 'cosmetic' && item.slot === 'cape') {
+        if (HS.capeDesign.isMaker(item.ref)) return HS.capeDesign.makerPic(item.ref, size - 6);
         const cape = hammer.capes.find((c) => c.id === item.ref);
         return HS.capeView(`assets/capes/${item.ref}.png`, size, { frames: cape?.frames ?? 1, fps: cape?.fps ?? 10 });
       }
@@ -867,7 +880,7 @@
       if (item.type === 'cape') return 'Peleryna z obrazka';
       if (item.type === 'skin') return item.variant === 'slim' ? 'Skórka – smukła' : 'Skórka';
       if (item.type === 'cosmetic' && HS.shopUi.ITEM_KINDS.includes(item.slot)) return HS.shopUi.kindLabel({ kind: item.slot }); // „Skórka miecza”
-      if (item.type === 'cosmetic') return item.slot === 'cape' ? 'Peleryna Hammer+' : `Dodatek – ${SLOT_LABEL[item.slot] ?? ''}`.trim();
+      if (item.type === 'cosmetic') return item.slot === 'cape' ? (HS.capeDesign.isMaker(item.ref) ? 'Twoja własna peleryna' : 'Peleryna Hammer+') : `Dodatek – ${SLOT_LABEL[item.slot] ?? ''}`.trim();
       return item.type === 'sky' ? 'Niebo Hammer+' : 'Emotka Hammer+';
     }
     /** Is it on the player now? (A skin cannot be told apart once it is on the account – it always offers „Załóż”.) */
@@ -885,6 +898,13 @@
     }
     /** Puts an item on: a cape, a cosmetic or a skin (onto the account – the page loads again). */
     async function wearItem(item) {
+      // Kreator peleryny and one's own picture have nothing to put on until there is a design / a picture
+      if (item.type === 'cosmetic' && item.slot === 'cape' && item.ref === 'design' && !hammer.design) return Boolean(await HS.openCapeDesigner({ onDone: afterShop }));
+      if (item.type === 'cosmetic' && item.slot === 'cape' && item.ref === 'custom' && !hammer.custom) {
+        const picked = await attempt(() => api.plus.pickCape(), 'Twoja peleryna jest gotowa.');
+        if (picked) await afterShop();
+        return Boolean(picked);
+      }
       const res = await attempt(() => api.codes.wear(item.id));
       if (!res) return false;
       if (res.kind === 'skin') {

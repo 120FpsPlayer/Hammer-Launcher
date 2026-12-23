@@ -318,13 +318,13 @@ function saveCloud(mc, data) {
  * The account picks a cape (null takes it off). exp: when the Hammer+ code it was set with ends (0 = never).
  * free: one of the capes for everybody – shown for as long as it is picked, Hammer+ or not. design: the code of a
  * designed cape (cape 'design', Kreator peleryny – checked by the caller). item: a cape the account holds through a code
- * („Mam kod”, src/web/codes.js) – exp is when that runs out, exactly; GET capes checks it is still held.
+ * („Mam kod”, src/web/codes.js) or bought – exp is when that runs out, exactly; GET capes checks it is still held.
  */
 function setCape(mc, cape, exp, { free = false, design = null, item = false } = {}) {
   const before = own(state.capes, mc);
   if (cape == null) delete state.capes[mc];
   else if (free) state.capes[mc] = { cape, exp: 0, free: true, updatedAt: Date.now() };
-  else if (item) state.capes[mc] = { cape, exp, item: true, updatedAt: Date.now() };
+  else if (item) state.capes[mc] = { cape, ...(design && { design }), exp, item: true, updatedAt: Date.now() };
   else state.capes[mc] = { cape, ...(design && { design }), exp: before && !before.free && outlasts(before.exp, exp) ? before.exp : exp, updatedAt: Date.now() }; // a longer code seen earlier still counts
   save();
   return cape ?? null;

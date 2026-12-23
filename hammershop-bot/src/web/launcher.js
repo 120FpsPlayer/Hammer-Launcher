@@ -35,7 +35,7 @@
  *                         left out (older launchers) = no change, null = none. Or, for the capes everybody may wear (FREE_CAPES),
  *                         without Hammer+: header X-Minecraft-Token = the account's own Minecraft sign-in, checked with
  *                         Mojang (never stored) – cosmetics can only be taken off that way. cape "design" (Kreator
- *                         peleryny, Hammer+) needs `design`: a code like "stripes-1b2a4a-ffbd78-hammer-ffd166-gold"
+ *                         peleryny – Hammer+, or bought: cape/design) needs `design`: a code like "stripes-1b2a4a-ffbd78-hammer-ffd166-gold"
  *                         (CAPE_DESIGN – every Hammer Client draws the same cape from it, no picture is uploaded)
  *                         A cape or cosmetic the account holds through a code („Mam kod”, src/web/codes.js) can be worn
  *                         both ways, also without Hammer+: an item cape is "item/<key>" (a picture – older Hammer Clients
@@ -206,13 +206,27 @@ const offers = require('./offers'); // „Oferty i subskrypcje” – their icon
 const consent = require('./consent'); // the box „Chcę dostać zakup od razu…” before a payment
 
 const PREFIX = '/api/launcher/';
-const CAPES = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson'];
+/**
+ * The still capes that came with Hammer Client 3.0.3 („Peleryny 2”) and the first still cape a client before it is told
+ * instead – it would draw none at all for one it does not know.
+ */
+const LATER_CAPES = Object.freeze({
+  redsun: 'crimson', synthwave: 'royal', nightpeaks: 'frost', mistwood: 'frost', sakura: 'crimson', planets: 'royal', dragoneye: 'ember', ace: 'gold', crest: 'royal',
+  pirate: 'hammer', whitered: 'crimson', circuit: 'frost', camo: 'hammer', honey: 'gold', watermelon: 'crimson', crystal: 'royal', pixelhearts: 'crimson',
+  sweater: 'crimson', paintdrip: 'royal', panda: 'hammer', pumpkin: 'ember', goldwings: 'gold', arcade: 'royal', kitty: 'royal', rose: 'crimson',
+});
+const CAPES = ['hammer', 'gold', 'ember', 'royal', 'frost', 'crimson', ...Object.keys(LATER_CAPES)];
 const FREE_CAPES = ['hammer', 'ember']; // for everybody – the launcher's capes.json says the same
 // ── Ruchome peleryny i dodatki (Hammer+) – the launcher's capes.json / cosmetics.json and the mod's cosmetics.json say the same ──
+/** The moving capes that came with Hammer Client 3.0.3. */
+const LATER_MOVING = Object.freeze({
+  lava: 'ember', digital: 'frost', winternight: 'frost', storm: 'royal', portal: 'royal', rainbow: 'gold', neoncity: 'royal', reef: 'frost', equalizer: 'royal',
+  fireworks: 'crimson',
+});
 /** The moving capes and the still cape Hammer Clients older than 2.4 are told instead (they know only the still ones). */
-const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal' });
+const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal', ...LATER_MOVING });
 /**
- * Kreator peleryny (Hammer+): a designed cape is a code – pattern-base-accent-emblem-emblemColour-trim – the mod and the
+ * Kreator peleryny (Hammer+, or bought in the Sklep as cape/design): a designed cape is a code – pattern-base-accent-emblem-emblemColour-trim – the mod and the
  * launcher draw from (hammer-client/tools/gen_capedesign.py; a test compares these lists with the mod's capedesign.json).
  * Older Hammer Clients are told the Hammer cape instead.
  */
@@ -229,10 +243,15 @@ const DESIGN_FALLBACK = 'hammer';
  * look-alike from `capes` there too.
  */
 const MOVING_BEFORE_26 = new Set(['flame', 'sparks', 'waves']);
-/** Is this a Hammer Client older than 2.6.0 (its User-Agent: HammerClient/<version>)? */
-function clientBefore26(userAgent) {
-  const m = /^HammerClient\/(\d+)\.(\d+)\./.exec(String(userAgent ?? ''));
-  return Boolean(m) && (Number(m[1]) < 2 || (Number(m[1]) === 2 && Number(m[2]) < 6));
+/** The capes only Hammer Client 3.0.3 and newer can draw: the later still ones and the later moving ones. */
+const SINCE_303 = new Set([...Object.keys(LATER_CAPES), ...Object.keys(LATER_MOVING)]);
+/** Is this a Hammer Client older than that version, '2.6.0' (its User-Agent: HammerClient/<version>)? Unknown – no. */
+function clientBefore(userAgent, version) {
+  const m = /^HammerClient\/(\d+)\.(\d+)\.(\d+)/.exec(String(userAgent ?? ''));
+  if (!m) return false;
+  const than = version.split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) if (Number(m[i + 1]) !== than[i]) return Number(m[i + 1]) < than[i];
+  return false;
 }
 const DESIGN_CODE = /^([a-z]+)-[0-9a-f]{6}-[0-9a-f]{6}-([a-z]+)-[0-9a-f]{6}-([a-z]+)$/;
 /** Is this a design code the Hammer Clients can draw? */
@@ -310,7 +329,7 @@ const mayWear = (mc, slot, id, plus) => (plus && plusset.coversSlot(slot, id)) |
 const notWearable = (mc, look, plus) => (look ? wornOf(look).find(([slot, id]) => !mayWear(mc, slot, id, plus)) ?? null : null);
 /** Why not, for the 403 – a Polish sentence naming the thing. */
 const refusalOf = ([slot, id], plus) => plusset.refusal(`${slot}/${id}`, codes.NAMES[slot]?.[id], plus);
-/** A cape Hammer+ itself gives: the free ones, the designed one (Kreator peleryny) and the capes of its set. */
+/** A cape Hammer+ itself gives: the free ones, the designed one (Kreator peleryny – else bought) and the capes of its set. */
 const plusCape = (cape) => FREE_CAPES.includes(cape) || cape === DESIGN_CAPE || plusset.coversSlot('cape', cape);
 /**
  * A stored look as others may see it now: the slots no longer held are left out. plus: stored with Hammer+ – a slot
@@ -1025,7 +1044,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (asked.length > MAX_UUIDS) return fail(res, 400, `Najwyżej ${MAX_UUIDS} kont w jednym zapytaniu.`);
     const capes = {};
     const looks = {};
-    const before26 = clientBefore26(req.headers['user-agent']);
+    const before26 = clientBefore(req.headers['user-agent'], '2.6.0');
+    const before303 = clientBefore(req.headers['user-agent'], '3.0.3');
     for (const uuid of asked) {
       // Answered under the spelling that was asked for (with or without dashes); anything that isn't a UUID has no cape.
       const mc = plus.normalizeUuid(uuid);
@@ -1038,17 +1058,19 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
       if (cape && !through.cape && !plusCape(cape) && codes.capeUntil(mc, cape) === null) cape = null;
       if (codes.isItemCape(cape)) cape = codes.currentCape(cape); // a new picture of the same item
       const look = heldLook(mc, store.cosmeticsOf(mc), { plus: !through.look });
-      const moving = Boolean(cape) && Object.hasOwn(MOVING_CAPES, cape);
+      // (alike: the still cape every Hammer Client knows, for a moving or a later cape)
+      const alike = (cape && (MOVING_CAPES[cape] ?? LATER_CAPES[cape])) || null;
       const design = cape === DESIGN_CAPE ? store.capeDesignOf(mc) : null;
       const picture = codes.isItemCape(cape);
       if (cape === DESIGN_CAPE && !design) continue; // (a design that went missing: no cape)
-      if (cape) capes[uuid] = moving ? MOVING_CAPES[cape] : design || picture ? DESIGN_FALLBACK : cape; // older Hammer Clients only know the still capes
-      if (before26 && cape && (design || picture || (moving && !MOVING_BEFORE_26.has(cape)))) {
+      const special = Boolean(alike || design || picture); // more than an older Hammer Client can be told in `capes`
+      if (cape) capes[uuid] = alike ?? (design || picture ? DESIGN_FALLBACK : cape);
+      if ((before26 && (design || picture || (alike && !MOVING_BEFORE_26.has(cape)))) || (before303 && SINCE_303.has(cape))) {
         // an older Hammer Client cannot draw it: the still look-alike, so the player still has a cape there
-        if (moving || design || picture || look) looks[uuid] = { cape: capes[uuid], ...look };
+        looks[uuid] = { cape: capes[uuid], ...look };
         continue;
       }
-      if (moving || design || picture || look) looks[uuid] = { ...(cape && { cape }), ...(design && { capeDesign: design }), ...look };
+      if (special || look) looks[uuid] = { ...(cape && { cape }), ...(design && { capeDesign: design }), ...look };
     }
     return send(res, 200, Object.keys(looks).length ? { capes, looks } : { capes });
   }
@@ -1108,8 +1130,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const body = await jsonBody(req, CAPE_LIMIT);
     const cape = capeBody(body.cape);
     const look = cosmeticsBody(body.cosmetics);
-    if (cape === DESIGN_CAPE) return fail(res, 403, 'Peleryna z kreatora jest częścią Hammer+ – wpisz swój kod w Hammer Launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”.');
-    // The free capes – and whatever this account holds through a code („Mam kod”).
+    const design = designBody(cape, body.design);
+    // The free capes – and whatever this account holds: bought in the Sklep (a designed cape: „Kreator peleryny”) or on a code.
     const needsCode = (cape !== null && !FREE_CAPES.includes(cape)) || wearsCosmetics(look);
     const mc = needsCode ? await minecraftAccount(minecraftToken) : null;
     const capeUntil = cape !== null && !FREE_CAPES.includes(cape) ? codes.capeUntil(mc, cape) : null;
@@ -1117,9 +1139,9 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const lookUntil = wearsCosmetics(look) ? lookThroughCodes(mc, look) : null;
     if (wearsCosmetics(look) && lookUntil === null) return fail(res, 403, refusalOf(notWearable(mc, look, false), false));
     const owner = mc ?? (await minecraftAccount(minecraftToken));
-    const saved = capeUntil !== null ? store.setCape(owner, cape, expOf(capeUntil), { item: true }) : store.setCape(owner, cape, 0, { free: true });
+    const saved = capeUntil !== null ? store.setCape(owner, cape, expOf(capeUntil), { item: true, design }) : store.setCape(owner, cape, 0, { free: true });
     const worn = look && (lookUntil !== null ? store.setCosmetics(owner, look, expOf(lookUntil), { item: true }) : store.setCosmetics(owner, null, 0));
-    return send(res, 200, { cape: saved, ...(look && { cosmetics: worn }) });
+    return send(res, 200, { cape: saved, ...(design && { design }), ...(look && { cosmetics: worn }) });
   }
 
   // „Mam kod” on the Skórka page: items on a code (src/web/codes.js) – the account's own Minecraft sign-in says whose.
@@ -1183,8 +1205,10 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (cape !== null && !codes.isItemCape(cape) && !plusCape(cape) && ownUntil === null) return fail(res, 403, refusalOf(['cape', cape], true));
     const missing = notWearable(who.mc, look, true);
     if (missing) return fail(res, 403, refusalOf(missing, true));
-    const heldUntil = itemUntil ?? ownUntil;
-    const saved = heldUntil !== null ? store.setCape(who.mc, cape, expOf(heldUntil), { item: true }) : store.setCape(who.mc, cape, who.exp, { free: FREE_CAPES.includes(cape), design });
+    // (what is the account's for good stays with it, also once Hammer+ ends)
+    const forGood = cape !== null && !FREE_CAPES.includes(cape) && codes.capeUntil(who.mc, cape) === 0 ? 0 : null;
+    const heldUntil = itemUntil ?? ownUntil ?? forGood;
+    const saved = heldUntil !== null ? store.setCape(who.mc, cape, expOf(heldUntil), { item: true, design }) : store.setCape(who.mc, cape, who.exp, { free: FREE_CAPES.includes(cape), design });
     // a look held whole through codes stays with them, also once Hammer+ ends; any other one goes with Hammer+
     const lookUntil = wearsCosmetics(look) ? lookThroughCodes(who.mc, look) : null;
     const worn = look && (lookUntil !== null ? store.setCosmetics(who.mc, look, expOf(lookUntil), { item: true }) : store.setCosmetics(who.mc, look, who.exp));

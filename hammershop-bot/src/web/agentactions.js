@@ -291,10 +291,10 @@ function byKind(things, what) {
   return out;
 }
 
-/** Every thing by kind and price: { 'Zwierzak': ['800: Lisek, Smoczek', '950: Pszczółka', '0 (nie w sprzedaży): …'] }. */
+/** Every thing by kind and price, a star on what Hammer+ gives: { 'Zwierzak': ['800: Lisek*, Smoczek*, Kotek', '0 (nie w sprzedaży): …'] }. */
 function byPrice(things) {
   const out = {};
-  for (const [kind, list] of Object.entries(byKind(things, (t, name) => [t.price, name]))) {
+  for (const [kind, list] of Object.entries(byKind(things, (t, name) => [t.price, t.plus ? `${name}*` : name]))) {
     const prices = new Map();
     for (const [price, name] of list) prices.set(price, [...(prices.get(price) || []), name]);
     out[kind] = [...prices].map(([price, names]) => `${price}${price === 0 ? ' (nie w sprzedaży)' : ''}: ${names.join(', ')}`);
@@ -315,7 +315,9 @@ function shopState(currency, { full = false } = {}) {
     // (in full: per kind one line per price – „500: Bluza Hammer, Garnitur, …” – so a few hundred things fit one answer)
     ceny_rzeczy: full ? byPrice(a.things) : 'cena każdej rzeczy: dzial_panelu "sklep"',
     // what Hammer+ gives for free (the switches „W Hammer+”) and what it takes off the rest
-    za_darmo_z_hammer_plus: Object.fromEntries(Object.entries(byKind(a.things.filter((t) => t.plus), (t, name) => name)).map(([kind, names]) => [kind, names.join(', ')])),
+    za_darmo_z_hammer_plus: full
+      ? 'rzeczy z gwiazdką * w ceny_rzeczy'
+      : Object.fromEntries(Object.entries(byKind(a.things.filter((t) => t.plus), (t, name) => name)).map(([kind, names]) => [kind, names.join(', ')])),
     znizka_z_hammer_plus_procent: a.plusPercent,
     // „Wspieraj twórcę” in the launcher's Sklep: a typed creator code gives its creator this part of every purchase
     wspieraj_tworce: a.supportPercent ? { procent_dla_tworcy: a.supportPercent, dni_dzialania_kodu: a.supportDays } : 'wyłączone',
@@ -449,35 +451,24 @@ const giveawayRow = (g) => ({
   ...(g.ended && { zwyciezcy: g.winners.map((w) => ({ kto: w.name ?? `ID ${w.id}`, ...(w.place && g.rewards?.some((l) => l.place) && { miejsce: w.place }), nagroda: claimLine(w) })) }),
 });
 /**
- * "nagrody": everything a giveaway can give now, short enough for the model. The looks stand one line per kind –
- * "id Name, id Name" under "Kind (kind/…)", so a thing's key is the kind with its id – and when even that is too long
- * the ids go and the names stay (a prize is picked by „Kind: Name” as well). The answer is never cut: half a JSON is
- * of no use to the model.
+ * "nagrody": everything a giveaway can give now, short enough for the model: the looks by name, one line per kind (a
+ * prize is picked by „Kind: Name”, a key works too). The answer is never cut: half a JSON is of no use to the model.
  */
-const PRIZE_CHOICES_MAX = 7000;
 function prizeChoices(info) {
   const { things, plans, limits } = rewardsLib.options();
-  const onCode = things.filter((t) => t.item).map((t) => `${t.key} ${t.name} (kod ${t.item.code}${t.item.og ? ', OG' : ''}${t.item.left !== null ? `, zostało ${t.item.left}` : ''})`);
-  const byKind = (ids) => {
-    const lines = {};
-    for (const t of things) {
-      if (t.item) continue;
-      const cut = t.key.indexOf('/');
-      const line = ids ? `${t.groupName} (${t.key.slice(0, cut)}/…)` : t.groupName;
-      lines[line] = `${lines[line] ? `${lines[line]}, ` : ''}${ids ? `${t.key.slice(cut + 1)} ` : ''}${t.name}`;
-    }
-    return lines;
-  };
-  const answer = (ids) =>
-    JSON.stringify({
-      mlotki: info.canHammers ? `tak – „N młotków”, do ${limits.hammers} dla jednego zwycięzcy` : 'nie – strona launchera (portfele) jest wyłączona',
-      hammer_plus: `„Hammer+ N dni” (1–${limits.plusDays}) albo „Hammer+ na zawsze”${plans.length ? `; plany: ${plans.map((p) => `${p.name} = ${p.days ? `${p.days} dni` : 'na zawsze'}`).join(', ')}` : ''}`,
-      jak_wpisac: ids ? 'rzecz wpisz kluczem rodzaj/id (np. cape/gold) albo jako „Rodzaj: Nazwa” (np. „Peleryna: Złota”)' : 'rzecz wpisz jako „Rodzaj: Nazwa” (np. „Peleryna: Złota”)',
-      rzeczy: { ...byKind(ids), ...(onCode.length ? { [things.find((t) => t.item).groupName]: onCode } : {}) },
-      limity: `najwyżej ${limits.parts} nagród w jednym zestawie, ${limits.places} miejsc (nie więcej niż zwycięzców)`,
-    });
-  const full = answer(true);
-  return full.length <= PRIZE_CHOICES_MAX ? full : answer(false);
+  const looks = {};
+  for (const t of things) if (!t.item) (looks[t.groupName] ??= []).push(t.name);
+  const onCode = things.filter((t) => t.item);
+  return JSON.stringify({
+    mlotki: info.canHammers ? `tak – „N młotków”, do ${limits.hammers} dla jednego zwycięzcy` : 'nie – strona launchera (portfele) jest wyłączona',
+    hammer_plus: `„Hammer+ N dni” (1–${limits.plusDays}) albo „Hammer+ na zawsze”${plans.length ? `; plany: ${plans.map((p) => `${p.name} = ${p.days ? `${p.days} dni` : 'na zawsze'}`).join(', ')}` : ''}`,
+    jak_wpisac: 'rzecz wpisz jako „Rodzaj: Nazwa” (np. „Peleryna: Złota”), przedmiot na kod – nazwą albo kluczem item/…',
+    rzeczy: {
+      ...Object.fromEntries(Object.entries(looks).map(([kind, names]) => [kind, names.join(', ')])),
+      ...(onCode.length ? { [onCode[0].groupName]: onCode.map((t) => `${t.key} ${t.name} (kod ${t.item.code}${t.item.og ? ', OG' : ''}${t.item.left !== null ? `, zostało ${t.item.left}` : ''})`) } : {}),
+    },
+    limity: `najwyżej ${limits.parts} nagród w jednym zestawie, ${limits.places} miejsc (nie więcej niż zwycięzców)`,
+  });
 }
 /** The picked prizes for the card: the same shape the panel sends, each part with its label for the owner to read. */
 const cardRewards = (picked) => ({

@@ -30,6 +30,66 @@
    "frames": 16,
    "fps": 10,
    "fallback": "royal"
+  },
+  {
+   "id": "lava",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "ember"
+  },
+  {
+   "id": "digital",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "frost"
+  },
+  {
+   "id": "winternight",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "frost"
+  },
+  {
+   "id": "storm",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "royal"
+  },
+  {
+   "id": "portal",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "royal"
+  },
+  {
+   "id": "rainbow",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "gold"
+  },
+  {
+   "id": "neoncity",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "royal"
+  },
+  {
+   "id": "reef",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "frost"
+  },
+  {
+   "id": "equalizer",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "royal"
+  },
+  {
+   "id": "fireworks",
+   "frames": 24,
+   "fps": 12,
+   "fallback": "crimson"
   }
  ],
  "items": [

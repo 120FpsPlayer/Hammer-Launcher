@@ -89,11 +89,19 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   const funkcje = page('funkcje');
   const things = shop.FOR_SALE;
   const count = (kind) => things.filter((t) => t.kind === kind).length;
+  const capes = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
+  // the cape wall: the numbers of its heading, real names, a picture of each – and moving where the cape moves
+  assert.match(funkcje, new RegExp(`${capes.length} peleryn, w tym ${capes.filter((c) => c.frames).length} ruchomych`));
+  const wall = [...funkcje.matchAll(/<li( class="moving")?><i aria-hidden="true"><img loading="lazy" src="\/assets\/launcher\/cape-([a-z]+)\.png"[^>]*><\/i><b>([^<]+)<\/b><\/li>/g)].map((m) => [m[2], m[3], Boolean(m[1])]);
+  assert.equal(wall.length, 20);
+  assert.deepEqual(wall, wall.map(([id]) => capes.find((c) => c.id === id)).map((c) => [c.id, c.name, Boolean(c.frames)]));
+  // every cape has its picture on the site (the wall, and the panel's list of prizes)
+  for (const c of capes) assert.ok(fs.existsSync(path.join(__dirname, '..', 'web', 'public', 'assets', 'launcher', `cape-${c.id}.png`)), `cape-${c.id}.png – python3 tools/render-capes.py`);
   // „12 koszulek i bluz, 10 par spodni…”: the numbers of the wardrobe strip are the catalogue's own
   const strip = Object.fromEntries([...funkcje.match(/<ul class="kinds[^>]*>([\s\S]*?)<\/ul>/)[1].matchAll(/<li><b>(\d+)<\/b><span>([^<]+)<\/span><\/li>/g)].map((m) => [m[2], Number(m[1])]));
   assert.deepEqual(strip, {
     'koszulek i bluz': count('shirt'), 'par spodni': count('pants'), 'par butów': count('shoes'), 'rzeczy na dłonie': count('hands'), 'rzeczy na szyję': count('neck'), 'rzeczy na twarz': count('face'), 'rzeczy na plecy': count('back'), aur: count('aura'),
-    czapek: count('hat'), zwierzaków: count('pet'), skrzydeł: count('wings'), aureol: count('halo'), smug: count('trail'),
+    czapek: count('hat'), zwierzaków: count('pet'), peleryn: capes.length, skrzydeł: count('wings'), aureol: count('halo'), smug: count('trail'),
   });
   // every thing named under an outfit picture is a real thing of the catalogue (the launcher's names are the same – shop.test.js)
   const names = new Set(things.map((t) => t.name));

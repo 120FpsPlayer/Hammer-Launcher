@@ -541,6 +541,7 @@ async function open(browser, mock, page0, version, { width = WIDTH, height = HEI
   page.on('pageerror', (e) => errors.push(e.message));
   await page.clock.install({ time: new Date('2026-12-19T18:30:00+01:00') });
   await page.clock.pauseAt(new Date('2026-12-19T18:30:01+01:00')); // time moves only with the pictures
+  await page.addInitScript((list) => (window.__capes = list), JSON.parse(fs.readFileSync(path.join(LAUNCHER, 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8')));
   await page.addInitScript((list) => (window.__cosmetics = list), JSON.parse(fs.readFileSync(path.join(LAUNCHER, 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8')));
   await page.addInitScript(mock);
   await page.addInitScript(patch, { version, icon: serverIcon() });

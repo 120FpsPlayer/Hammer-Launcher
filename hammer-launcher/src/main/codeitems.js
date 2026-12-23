@@ -33,7 +33,7 @@ const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
 const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', ...WARDROBE_SLOTS]; // sword, pickaxe, bow: item skins; then the wardrobe
 const ITEM_CAPE = /^item\/([0-9a-f]{10})([0-9a-f]{6})$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
-const MAX_ITEMS = 200;
+const MAX_ITEMS = 1000; // far above what the Sklep sells (299 things) and an account can get with codes – nothing bought may ever fall off
 
 /** Is this an item cape id – "item/" and the 16 hex digits of its key (the item's id, then its picture's)? */
 const isItemCape = (id) => typeof id === 'string' && ITEM_CAPE.test(id);

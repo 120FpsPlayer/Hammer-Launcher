@@ -135,13 +135,22 @@
     if (lists) return lists;
     const [capes, cosmetics] = await Promise.all([api.plus.capes().catch(() => null), api.plus.cosmetics().catch(() => null)]);
     lists = { capes: capes?.capes ?? [], cosmetics: cosmetics?.items ?? [] };
+    mine = { design: capes?.design ?? '', custom: capes?.custom ?? null };
     return lists;
   }
   const capeInfo = (id) => lists?.capes.find((c) => c.id === id) ?? null;
   const cosInfo = (slot, id) => lists?.cosmetics.find((c) => c.slot === slot && c.id === id) ?? null;
+  /**
+   * „Twoja własna peleryna” – two things of the Sklep that are no ready cape: Kreator peleryny (cape/design) and a cape
+   * from one's own picture (cape/custom). Bought once (or with Hammer+) they open the designer / the file picker.
+   */
+  const MAKERS = { design: 'Kreator peleryny', custom: 'Własna peleryna z obrazka' };
+  const isMaker = (e) => e.kind === 'cape' && Object.hasOwn(MAKERS, e.id);
+  let mine = null; // the player's own design and picture – { design, custom } from the last loadLists
   /** What a thing is, without its name: „Peleryna”, „Ruchoma peleryna”, „Dodatek – Czapka” … */
   function kindLabel(e) {
     if (e.kind === 'emote' && DUO_EMOTES.has(e.id)) return 'Emotka w duecie';
+    if (isMaker(e)) return 'Twoja własna peleryna';
     if (e.kind !== 'exclusive') return e.kind === 'cape' && e.moving ? 'Ruchoma peleryna' : KINDS[e.kind][0];
     if (e.type === 'cape') return 'Peleryna z obrazka';
     if (e.type === 'skin') return 'Skórka';
@@ -154,6 +163,11 @@
     if (e.kind === 'exclusive') return e.type === 'cosmetic' ? { slot: e.slot, id: e.ref } : null;
     return ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WORN_KINDS, ...ITEM_KINDS].includes(e.kind) ? { slot: e.kind, id: e.id } : null;
   }
+  /** On a tile the kind stands under the name, so a cape goes by its own name alone – „Czerwone słońce” fits, „Peleryna Czerwone słońce” does not. */
+  function tileName(e) {
+    const short = e.kind === 'cape' ? (e.id === 'custom' ? 'Własny obrazek' : (capeInfo(e.id)?.name ?? null)) : null;
+    return short ? h('b.ellipsis', { title: nameText(e) }, short) : nameEl(e, 'b.ellipsis');
+  }
   /** The name as an element: the launcher's own name (translated in English) – the website's text stays as it is. */
   function nameEl(e, tag = 'b') {
     const own = ownName(e);
@@ -163,6 +177,7 @@
     if (e.kind === 'exclusive') return null;
     if (e.kind === 'emote') return EMOTES[e.id]?.[0] ?? null;
     if (e.kind === 'sky') return SKIES[e.id] ?? null;
+    if (isMaker(e)) return MAKERS[e.id];
     if (e.kind === 'cape') return capeInfo(e.id) ? `Peleryna ${capeInfo(e.id).name}` : null;
     const c = cosInfo(e.kind, e.id);
     if (!c) return null;
@@ -183,7 +198,8 @@
       if (ITEM_KINDS.includes(e.slot)) return itemSkinPic(cosInfo(e.slot, e.ref) ?? { id: e.ref });
       return h(`div.shop-cos.${e.slot}`, h('img', { src: `assets/cosmetics/${e.ref}-${BACK_PICS.includes(e.slot) ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
     }
-    if (e.kind === 'cape') return HS.capeView(`assets/capes/${e.id}.png`, size, { frames: capeInfo(e.id)?.frames ?? (e.moving ? 16 : 1), fps: capeInfo(e.id)?.fps ?? 10 });
+    if (isMaker(e)) return HS.capeDesign.makerPic(e.id, size, mine?.[e.id]);
+    if (e.kind === 'cape') return HS.capeView(`assets/capes/${e.id}.png`, size, { frames: capeInfo(e.id)?.frames ?? (e.moving ? 0 : 1), fps: capeInfo(e.id)?.fps ?? 10 });
     if (e.kind === 'emote') return emotePic(e.id, size);
     if (e.kind === 'sky') return h('img.shop-sky', { src: `assets/skies/${e.id.replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
     if (ITEM_KINDS.includes(e.kind)) return itemSkinPic(cosInfo(e.kind, e.id) ?? { id: e.id });
@@ -255,8 +271,16 @@
   bus.on('hammers', drawPill);
 
   /* ── putting a bought thing on ── */
-  async function wear(e) {
+  /** onDone(): the look changed later – in the designer that „Otwórz Kreator” opens. */
+  async function wear(e, onDone = () => {}) {
     const w = wearOf(e);
+    if (e.kind === 'cape' && e.id === 'design') return Boolean(await HS.openCapeDesigner({ onDone: () => ((lists = null), onDone()) }));
+    if (e.kind === 'cape' && e.id === 'custom') {
+      const res = await attempt(() => api.plus.pickCape());
+      lists = null; // (the picture in the tile is the player's own from now on)
+      if (res) HS.toast('ok', 'Twoja peleryna jest gotowa i założona.');
+      return res;
+    }
     if (e.kind === 'exclusive' && !w) {
       if (e.type === 'emote') return HS.toast('info', 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.');
       if (e.type === 'sky') return HS.toast('info', 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo.');
@@ -348,7 +372,7 @@
     if (emote) return emoteStage(emote);
     const box = h(`div.shop-stage.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), pic(e, 132));
     const w = wearOf(e);
-    const capeSrc = e.kind === 'cape' ? `assets/capes/${e.id}.png` : e.kind === 'exclusive' && e.type === 'cape' ? e.image : e.kind === 'exclusive' && e.slot === 'cape' ? `assets/capes/${e.ref}.png` : null;
+    const capeSrc = isMaker(e) ? HS.capeDesign.makerUrl(e.id, mine?.[e.id]) : e.kind === 'cape' ? `assets/capes/${e.id}.png` : e.kind === 'exclusive' && e.type === 'cape' ? e.image : e.kind === 'exclusive' && e.slot === 'cape' ? `assets/capes/${e.ref}.png` : null;
     if ((!w && !capeSrc) || ITEM_KINDS.includes(w?.slot)) return box; // (an item skin: big on its own light – it is held, not worn on the figure)
     skinForPreview().then((skin) => {
       if (!box.isConnected) return;
@@ -369,6 +393,8 @@
   /** What the player gets, in one sentence per kind. */
   function aboutOf(e) {
     const kind = e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind;
+    if (isMaker(e) && e.id === 'design') return 'Sam projektujesz pelerynę: wzór, dowolne kolory, znak i obszycie. Kupujesz raz, a projekt zmieniasz, ile razy chcesz. Widzisz ją Ty i gracze, którzy też mają Hammer Client.';
+    if (isMaker(e)) return 'Wgrywasz własny obrazek (PNG 64×32 albo większy) i nosisz go jako pelerynę. Kupujesz raz, a obrazek zmieniasz, ile razy chcesz. Widzisz ją tylko Ty – inni gracze nie widzą obrazków z cudzych komputerów.';
     if (kind === 'emote' && DUO_EMOTES.has(e.kind === 'exclusive' ? e.emote : e.id)) return 'Gracie ją we dwoje: w grze przytrzymaj H, stań przy graczu z Hammer Client, spójrz na niego i wybierz ją na stronie „W duecie” – on przyjmuje klawiszem U.';
     if (kind === 'emote') return 'Odpalasz ją w grze klawiszem H (koło emotek). Widzą ją gracze, którzy też mają Hammer Client.';
     if (kind === 'sky') return 'Wybierasz je w grze: Hammer Client → Świat → Niebo. Widzisz je tylko Ty – potrzebny jest Hammer Client 2.9 albo nowszy.';
@@ -400,9 +426,10 @@
 
   /**
    * The window of one thing: a preview, what it is, the price against the wallet and „Kup”. onDone(): after a
-   * purchase or after it was put on – the tab that opened the window draws itself again.
+   * purchase or after it was put on – the tab that opened the window draws itself again. within: opened over the cape
+   * designer – after the purchase „Wróć do projektu” leads back to it.
    */
-  function itemDialog(key, { onDone = () => {} } = {}) {
+  function itemDialog(key, { onDone = () => {}, within = false } = {}) {
     let e = entryOf(key);
     if (!e) return HS.toast('warning', 'Tej rzeczy nie ma już w Sklepie – odśwież Sklep.');
     const body = h('div.shop-buy');
@@ -447,7 +474,7 @@
           price,
           e.locked && !e.owned ? HS.raw(h('p.cloud-note', icon('info'), e.locked)) : null,
           st?.plus && !e.plus && !e.owned && e.plusOff ? h('p.shop-buy-note', icon('crown'), h('span', 'Tego nie ma w zestawie Hammer+, ale z Hammer+ płacisz mniej.')) : null,
-          e.plus && !st?.plus && !e.owned ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', 'Albo Hammer+ – to jest w jego zestawie'), icon('chevron-right')) : null,
+          e.plus && !st?.plus && !e.owned ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', isMaker(e) ? 'Albo Hammer+ – z nim masz to za darmo' : 'Albo Hammer+ – to jest w jego zestawie'), icon('chevron-right')) : null,
           !e.plus && !st?.plus && !e.owned && e.plusPrice ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', 'Z Hammer+ kupisz to taniej'), icon('chevron-right')) : null,
         ),
       );
@@ -462,18 +489,24 @@
           draw(true);
           onDone();
         });
-      const put = h('button.btn.primary', { type: 'button' }, icon('check'), e.kind === 'pet' || e.slot === 'pet' ? 'Przywołaj' : 'Załóż teraz');
+      const maker = isMaker(e);
+      const put = h('button.btn.primary', { type: 'button' }, icon(maker ? (e.id === 'design' ? 'brush' : 'upload') : 'check'), maker ? (within ? 'Wróć do projektu' : e.id === 'design' ? 'Otwórz Kreator' : 'Wgraj obrazek') : e.kind === 'pet' || e.slot === 'pet' ? 'Przywołaj' : 'Załóż teraz');
       put.onclick = () =>
         HS.busy(put, async () => {
-          if (await wear(e)) {
+          if (within) return m.close();
+          if (await wear(e, onDone)) {
             m.close();
             onDone();
           }
+          return undefined;
         });
+      // designing costs nothing – the player sees what they would buy
+      const tryIt = maker && e.id === 'design' && !within && !e.owned && !inPlus ? h('button.btn', { type: 'button', onclick: () => (m.close(), HS.openCapeDesigner({ onDone })) }, icon('brush'), 'Wypróbuj za darmo') : null;
       const wearable = Boolean(wearOf(e)) || (e.kind === 'exclusive' && (e.type === 'cape' || e.type === 'skin'));
       clear(
         foot,
         h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, e.owned || inPlus ? 'Zamknij' : 'Anuluj'),
+        tryIt,
         e.owned || inPlus ? (wearable ? put : null) : short ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), openPacks()) }, coin(), h('span', 'Kup młotki')) : buy,
       );
     };
@@ -643,7 +676,7 @@
         `button.shop-item.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}${have ? '.owned' : ''}${inPlusOf(e, st) ? '.inplus' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
         { type: 'button', 'data-key': e.key, title: have ? 'Masz to – kliknij, żeby zobaczyć' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone: draw }) },
         h('div.shop-item-pic', h('span.shop-item-glow', { 'aria-hidden': 'true' }), pic(e), h('div.shop-badges', badges)),
-        nameEl(e, 'b.ellipsis'),
+        tileName(e),
         h('small', kindLabel(e)),
         foot,
         withPlus,
@@ -765,7 +798,11 @@
       const out = st.catalogue.filter((e) => e.kind === 'exclusive' && !e.owned);
       const deal = st.deal && st.catalogue.find((e) => e.key === st.deal.key);
       if (deal && !hasIt(deal, st)) out.push(deal);
-      for (const kind of ['clothes', 'pet', 'wings', 'gear', 'aura', 'cape', 'items', 'hat', 'halo', 'trail', 'emote']) out.push(...st.catalogue.filter((e) => shelfOf(e.kind) === kind && !hasIt(e, st) && !out.includes(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
+      for (const kind of ['clothes', 'pet', 'wings', 'gear', 'aura', 'cape', 'items', 'hat', 'halo', 'trail', 'emote']) {
+        const left = st.catalogue.filter((e) => shelfOf(e.kind) === kind && !hasIt(e, st) && !out.includes(e));
+        if (kind === 'cape') out.push(...left.filter((e) => e.id === 'design')); // Kreator peleryny beside the moving capes
+        out.push(...left.filter((e) => !isMaker(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
+      }
       return out.slice(0, 24);
     }
 
@@ -782,7 +819,7 @@
       // „Hammer+ i młotki” (views/shopplus.js) stands right after „Polecane”, in gold
       const tabs = [['featured', 'Polecane', 'star'], ['hammers', 'Hammer+ i młotki', 'crown'], ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
       if (!tabs.some((t) => t[0] === tab)) tab = 'featured';
-      const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : st.catalogue.filter((e) => shelfOf(e.kind) === tab)).filter((e) => !missingOnly || !hasIt(e, st) || tab === 'featured');
+      const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : st.catalogue.filter((e) => shelfOf(e.kind) === tab).sort((a, b) => Number(isMaker(b)) - Number(isMaker(a)))).filter((e) => !missingOnly || !hasIt(e, st) || tab === 'featured');
       const owned = st.catalogue.filter((e) => e.owned).length;
       const filter = h('label.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', st.plus ? 'Ukryj to, co masz' : 'Ukryj kupione'));
       clear(

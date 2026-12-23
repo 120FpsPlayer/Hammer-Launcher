@@ -86,7 +86,14 @@ const KEY = /^([0-9a-f]{10})([0-9a-f]{6})$/;
 
 /** What a code may unlock – the same lists as the launcher API (src/web/launcher.js) and the mod. */
 const UNLOCKS = Object.freeze({
-  cape: ['gold', 'royal', 'frost', 'crimson', 'flame', 'sparks', 'waves', 'aurora', 'galaxy'],
+  cape: ['gold', 'royal', 'frost', 'crimson', 'flame', 'sparks', 'waves', 'aurora', 'galaxy',
+    // „Peleryny 2”: still ones, then the moving ones (launcher 2.0.6)
+    'redsun', 'synthwave', 'nightpeaks', 'mistwood', 'sakura', 'planets', 'dragoneye', 'ace', 'crest', 'pirate', 'whitered', 'circuit', 'camo', 'honey', 'watermelon',
+    'crystal', 'pixelhearts', 'sweater', 'paintdrip', 'panda', 'pumpkin', 'goldwings', 'arcade', 'kitty', 'rose',
+    'lava', 'digital', 'winternight', 'storm', 'portal', 'rainbow', 'neoncity', 'reef', 'equalizer', 'fireworks',
+    // no pictures but the right to wear one's own: the cape designer and a cape from one's own picture (Hammer+ or bought)
+    'design', 'custom',
+  ],
   wings: ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy',
     'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings',
   ],
@@ -144,7 +151,15 @@ const SLOT_NAMES = {
 };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
 const NAMES = Object.freeze({
-  cape: { gold: 'Złota', royal: 'Królewska', frost: 'Mróz', crimson: 'Karmazyn', flame: 'Płomień', sparks: 'Iskry', waves: 'Fale', aurora: 'Zorza', galaxy: 'Galaktyka' },
+  cape: { gold: 'Złota', royal: 'Królewska', frost: 'Mróz', crimson: 'Karmazyn', flame: 'Płomień', sparks: 'Iskry', waves: 'Fale', aurora: 'Zorza', galaxy: 'Galaktyka',
+    redsun: 'Czerwone słońce', synthwave: 'Synthwave', nightpeaks: 'Nocne szczyty', mistwood: 'Mglisty las', sakura: 'Kwitnąca wiśnia', planets: 'Planety',
+    dragoneye: 'Smocze oko', ace: 'As pik', crest: 'Herb rycerza', pirate: 'Czarna bandera', whitered: 'Biało-czerwona', circuit: 'Układ scalony', camo: 'Moro',
+    honey: 'Miodowa', watermelon: 'Arbuz', crystal: 'Kryształ', pixelhearts: 'Pikselowe serca', sweater: 'Zimowy sweter', paintdrip: 'Kapiąca farba', panda: 'Panda',
+    pumpkin: 'Dynia', goldwings: 'Złote skrzydła', arcade: 'Automat do gier', kitty: 'Czarny kot', rose: 'Róża',
+    lava: 'Lawa', digital: 'Cyfrowy deszcz', winternight: 'Zimowa noc', storm: 'Burza nad morzem', portal: 'Portal', rainbow: 'Tęczowe fale', neoncity: 'Neonowe miasto',
+    reef: 'Rafa koralowa', equalizer: 'Mocny bas', fireworks: 'Fajerwerki',
+    design: 'Kreator peleryny', custom: 'Własna peleryna z obrazka',
+  },
   wings: { angel: 'Anielskie', dragon: 'Smocze', butterfly: 'Motyle', phoenix: 'Ogniste', icewings: 'Lodowe', batwings: 'Nietoperza', fairy: 'Wróżki', mech: 'Mechaniczne', galaxy: 'Galaktyczne',
     dragonfly: 'Ważki', leafwings: 'Liściaste', crystalwings: 'Kryształowe', bonewings: 'Kościane', pixelwings: 'Pikselowe', cloudwings: 'Chmurkowe',
   },
