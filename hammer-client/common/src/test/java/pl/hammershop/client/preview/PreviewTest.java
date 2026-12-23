@@ -246,7 +246,7 @@ class PreviewTest {
             assertTrue(pl.hammershop.client.ui.Draw.hasIcon(m.icon), "icon of " + m.id + ": " + m.icon);
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
-        assertEquals(123, Modules.ALL.size()); // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs
+        assertEquals(123 + 2, Modules.ALL.size()); // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs, Graffiti and „Wejście z efektem”
     }
 
     @Test
@@ -1173,6 +1173,36 @@ class PreviewTest {
             pl.hammershop.client.core.Emotes.clear();
         }
         assertEquals(0, Hammer.problemCount(), "the duo / reactions screens failed while drawing (see the log)");
+    }
+
+    /** The graffiti picker (with and without Hammer+, a locked one pointed at) and the wall of entrances in the module panel. */
+    @Test
+    void graffitiAndEntrances() throws Exception {
+        var cfg = Hammer.config();
+        boolean wasInWorld = platform.inWorld, plus = cfg.plusActive;
+        var styles = cfg.styles;
+        platform.inWorld = true;
+        try {
+            cfg.plusActive = false;
+            shot("63-graffiti-free", new pl.hammershop.client.screens.SpraysScreen(), 1920, 1080, 3, true, 250, 100);
+            shot("63b-graffiti-locked", new pl.hammershop.client.screens.SpraysScreen(), 1920, 1080, 3, true, 250, 230);
+            cfg.plusActive = true;
+            cfg.plusUntil = 0;
+            Modules.graffiti.pick("spray_dragon");
+            shot("63c-graffiti-plus", new pl.hammershop.client.screens.SpraysScreen(), 1920, 1080, 3, true, 0, 0);
+            shot("63d-graffiti-480p", new pl.hammershop.client.screens.SpraysScreen(), 854, 480, 2, true, 0, 0);
+            cfg.styles = java.util.Map.of("entrance", "entrance_portal");
+            shot("64-entrances", new ModMenuScreen(Modules.entrance), 1920, 1080, 3, true, 330, 150);
+            cfg.styles = java.util.Map.of();
+            cfg.plusActive = false;
+            shot("64b-entrances-none", new ModMenuScreen(Modules.entrance), 1280, 720, 2, true, 0, 0);
+            shot("64c-graffiti-module", new ModMenuScreen(Modules.graffiti), 1920, 1080, 3, true, 0, 0);
+        } finally {
+            platform.inWorld = wasInWorld;
+            cfg.plusActive = plus;
+            cfg.styles = styles;
+        }
+        assertEquals(0, Hammer.problemCount(), "the graffiti / entrance screens failed while drawing (see the log)");
     }
 
     @Test

@@ -117,6 +117,7 @@ public final class FabricPlatform implements Platform, Game {
             case TODO -> InputConstants.KEY_K;
             case DUO -> InputConstants.KEY_U;
             case REACTIONS -> InputConstants.KEY_Z;
+            case SPRAY -> InputConstants.KEY_V;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }
@@ -1280,7 +1281,9 @@ public final class FabricPlatform implements Platform, Game {
     /** The game's own sounds the effects may play, by their ids (the same from 1.16 to today), in FxHub.Sounds order. */
     private static final String[] FX_SOUND_IDS = {"entity.lightning_bolt.impact", "entity.firework_rocket.blast", "entity.experience_orb.pickup", "entity.item.pickup",
             "entity.arrow.hit_player", "block.glass.break", "block.anvil.land", "entity.player.attack.crit", "entity.enderman.teleport",
-            "entity.firework_rocket.large_blast", "entity.player.levelup"};
+            "entity.firework_rocket.large_blast", "entity.player.levelup",
+            "entity.illusioner.mirror_move", "entity.firework_rocket.launch", "entity.firework_rocket.twinkle", "entity.generic.explode",
+            "item.firecharge.use", "block.fire.extinguish", "entity.player.attack.sweep", "block.beacon.activate"};
     private static final net.minecraft.sounds.SoundEvent[] FX_SOUNDS = new net.minecraft.sounds.SoundEvent[FX_SOUND_IDS.length];
 
     /** A built-in sound of the game for an effect, played only for the player at that place. */

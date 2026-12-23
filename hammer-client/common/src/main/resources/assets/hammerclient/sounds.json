@@ -1,0 +1,9 @@
+{
+  "spray": {
+    "category": "player",
+    "subtitle": "subtitles.hammerclient.spray",
+    "sounds": [
+      "hammerclient:spray"
+    ]
+  }
+}

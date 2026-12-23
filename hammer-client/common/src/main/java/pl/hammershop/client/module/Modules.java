@@ -50,6 +50,8 @@ public final class Modules {
     public static TabBadge tabBadge;
     public static pl.hammershop.client.module.feature.EmotesModule emotes;
     public static pl.hammershop.client.module.feature.ReactionsModule reactions;
+    public static pl.hammershop.client.module.feature.GraffitiModule graffiti;
+    public static pl.hammershop.client.module.feature.EntranceModule entrance;
     public static ChatTweaks chat;
     public static pl.hammershop.client.module.feature.StreamerMode streamer;
     public static Overlays overlays;
@@ -168,6 +170,8 @@ public final class Modules {
         tabBadge = null;
         emotes = null;
         reactions = null;
+        graffiti = null;
+        entrance = null;
         chat = null;
         streamer = null;
         overlays = null;
@@ -275,6 +279,8 @@ public final class Modules {
         add(streamer = new pl.hammershop.client.module.feature.StreamerMode());
         if (p.supports(Feature.EMOTES)) add(emotes = new pl.hammershop.client.module.feature.EmotesModule());
         if (p.supports(Feature.REACTIONS)) add(reactions = new pl.hammershop.client.module.feature.ReactionsModule());
+        if (p.supports(Feature.GRAFFITI)) add(graffiti = new pl.hammershop.client.module.feature.GraffitiModule());
+        if (p.supports(Feature.ENTRANCES)) add(entrance = new pl.hammershop.client.module.feature.EntranceModule());
         add(new Tweaks.ToggleSprint());
         add(autoSprint = new Tweaks.AutoSprint());
         add(autoWalk = new Tweaks.AutoWalk());
