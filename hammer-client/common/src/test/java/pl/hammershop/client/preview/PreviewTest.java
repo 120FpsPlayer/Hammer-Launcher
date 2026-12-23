@@ -1175,6 +1175,58 @@ class PreviewTest {
         assertEquals(0, Hammer.problemCount(), "the duo / reactions screens failed while drawing (see the log)");
     }
 
+    /** The wheel's page „Zwierzak”: the player's own pet on the five slices; without one, where to get it. */
+    @Test
+    void petsPageOfTheWheel() throws Exception {
+        var cfg = Hammer.config();
+        boolean plus = cfg.plusActive;
+        String pet = cfg.pet;
+        boolean wasInWorld = platform.inWorld;
+        platform.inWorld = true;
+        platform.solo = true;
+        pl.hammershop.client.core.Emotes.clear();
+        pl.hammershop.client.core.PetTricks.clear();
+        int page = pl.hammershop.client.core.Emotes.petPage();
+        try {
+            cfg.plusActive = true;
+            cfg.plusUntil = 0;
+            cfg.pet = "fox";
+            assertEquals("fox", pl.hammershop.client.core.PetTricks.pet());
+            shot("62l-pet-page", new pl.hammershop.client.screens.EmotesScreen(page), 1920, 1080, 3, true, 320, 148);
+            shot("62m-pet-page-spin", new pl.hammershop.client.screens.EmotesScreen(page), 1920, 1080, 3, true, 381, 90);
+            cfg.pet = "panda";
+            shot("62n-pet-page-sit-480p", new pl.hammershop.client.screens.EmotesScreen(page), 854, 480, 2, true, 213, 60);
+            cfg.pet = "babydragon";
+            shot("62o-pet-page-love", new pl.hammershop.client.screens.EmotesScreen(page), 1920, 1080, 3, true, 258, 90);
+            // key 1 gives the word and closes the wheel; the pet sits, the slice now says „Wstań”, the same key calls it off
+            cfg.pet = "minihammer";
+            var wheel = new pl.hammershop.client.screens.EmotesScreen(page);
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1, 0);
+            frame(wheel, 320, 148);
+            assertTrue(pl.hammershop.client.core.PetTricks.sitting());
+            assertNull(pl.hammershop.client.core.Emotes.own(), "a trick is no emote");
+            shot("62p-pet-page-get-up", new pl.hammershop.client.screens.EmotesScreen(page), 1920, 1080, 3, true, 320, 61);
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1, 0);
+            frame(new pl.hammershop.client.screens.EmotesScreen(page), 320, 148);
+            assertFalse(pl.hammershop.client.core.PetTricks.sitting());
+            // no pet: nobody to give the word to, and the page says where one comes from
+            pl.hammershop.client.core.PetTricks.clear();
+            cfg.pet = "";
+            assertNull(pl.hammershop.client.core.PetTricks.pet());
+            shot("62q-pet-page-none", new pl.hammershop.client.screens.EmotesScreen(page), 1920, 1080, 3, true, 320, 61);
+            Hammer.input().key(pl.hammershop.client.ui.Input.KEY_1 + 1, 0);
+            frame(new pl.hammershop.client.screens.EmotesScreen(page), 320, 148);
+            assertNull(pl.hammershop.client.core.PetTricks.of(null, true));
+        } finally {
+            cfg.plusActive = plus;
+            cfg.pet = pet;
+            platform.inWorld = wasInWorld;
+            platform.solo = false;
+            pl.hammershop.client.core.PetTricks.clear();
+        }
+        assertEquals(0, Hammer.problemCount(), "the pet's page failed while drawing (see the log)");
+    }
+
     @Test
     void emotesWheelAndPoses() throws Exception {
         var cfg = Hammer.config();

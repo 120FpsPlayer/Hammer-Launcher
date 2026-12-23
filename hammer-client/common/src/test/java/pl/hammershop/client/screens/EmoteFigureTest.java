@@ -52,8 +52,9 @@ class EmoteFigureTest {
     @Test
     void pagesOfEightGoingRound() {
         int pages = Emotes.pages();
-        assertEquals((Emotes.IDS.size() + 7) / 8 + 1, pages, "the emotes played alone, then „W duecie”");
-        assertEquals(pages - 1, Emotes.duoPage());
+        assertEquals((Emotes.IDS.size() + 7) / 8 + 2, pages, "the emotes played alone, then „W duecie” and „Zwierzak”");
+        assertEquals(pages - 2, Emotes.duoPage());
+        assertEquals(pages - 1, Emotes.petPage());
         assertTrue(pages >= 3);
         // every emote is on exactly one page and slot, in the order of the list; the rest of its last page is empty
         Set<String> seen = new HashSet<>();
@@ -68,13 +69,21 @@ class EmoteFigureTest {
             }
         }
         assertEquals(Emotes.IDS.size(), seen.size());
-        // the last page: the duo emotes, spread round the wheel
+        // the page before the last: the duo emotes, spread round the wheel
         Set<String> duo = new HashSet<>();
         for (int s = 0; s < Emotes.PAGE; s++) {
             String id = Emotes.at(Emotes.duoPage(), s);
             if (id != null) assertTrue(Emotes.duo(id) && duo.add(id));
         }
         assertEquals(new HashSet<>(Emotes.DUO), duo);
+        // the last page is the pet's: no emotes there, its five tricks once each
+        Set<String> tricks = new HashSet<>();
+        for (int s = 0; s < Emotes.PAGE; s++) {
+            assertNull(Emotes.at(Emotes.petPage(), s));
+            String id = pl.hammershop.client.core.PetTricks.at(s);
+            if (id != null) assertTrue(tricks.add(id));
+        }
+        assertEquals(new HashSet<>(pl.hammershop.client.core.PetTricks.IDS), tricks);
         assertNull(Emotes.at(pages, 0));
         assertNull(Emotes.at(-1, 0));
         assertNull(Emotes.at(0, 8));

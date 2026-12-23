@@ -968,8 +968,13 @@ public final class Cosmetics {
             px -= q.px;
             py -= q.py;
             pz -= q.pz;
-        } else identity(out);
+        } else {
+            identity(out);
+            if (v.acting) PetMoves.whole(v.build, v, out);
+        }
         animatePet(item, p, v, scratch);
+        // a trick, or dancing along with its player
+        if (v.acting) PetMoves.part(item, p, v, scratch);
         if (scratch[7] <= 0.004f || scratch[6] <= 0.004f) return false;
         translate(out, px + scratch[0], py + scratch[1], pz + scratch[2]);
         rotate(out, scratch[3], scratch[4], scratch[5]);
@@ -983,12 +988,12 @@ public final class Cosmetics {
     }
 
     /** m = m · translation. */
-    private static void translate(float[] m, float x, float y, float z) {
+    static void translate(float[] m, float x, float y, float z) {
         for (int r = 0; r < 4; r++) m[12 + r] += m[r] * x + m[4 + r] * y + m[8 + r] * z;
     }
 
     /** m = m · Rz · Ry · Rx (the order of the game's model parts). Nothing is allocated: this runs for every part every frame. */
-    private static void rotate(float[] m, float rx, float ry, float rz) {
+    static void rotate(float[] m, float rx, float ry, float rz) {
         if (rx == 0 && ry == 0 && rz == 0) return;
         float cx = (float) Math.cos(rx);
         float sx = (float) Math.sin(rx);
@@ -1018,6 +1023,15 @@ public final class Cosmetics {
     /** m = m · the same size change every way. */
     private static void scale(float[] m, float k) {
         for (int i = 0; i < 12; i++) m[i] *= k;
+    }
+
+    /** m = m · a size change of its own each way (squash and stretch). */
+    static void scale(float[] m, float kx, float ky, float kz) {
+        for (int r = 0; r < 4; r++) {
+            m[r] *= kx;
+            m[4 + r] *= ky;
+            m[8 + r] *= kz;
+        }
     }
 
     private static double lerp(double a, double b, float t) {
