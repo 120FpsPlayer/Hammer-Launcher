@@ -69,7 +69,8 @@
     "TextureAnimationMixin",
     "SelectWorldAccessor",
     "WorldEntryAccessor",
-    "WorldListAccessor"
+    "WorldListAccessor",
+    "LevelLateMixin"
   ],
   "injectors": {
     "defaultRequire": 1
