@@ -123,7 +123,7 @@ public final class TitleRenderer {
                     if (!named(mc, player, distSq)) continue;
                     tag = true;
                 }
-                double over = head(player, partial) + (tag ? TAG + 2.4 * LINE + (scores && distSq < 100 ? SCORE : 0) : TAG - 0.1);
+                double over = head(player, partial) + (tag ? TAG + 2.4 * LINE + (scores && distSq < 100 ? SCORE : 0) : TAG - 0.2);
                 double dy = py + over - camera.y;
                 float distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
                 Titles.Shape shape = shapes[drawn] != null ? shapes[drawn] : (shapes[drawn] = new Titles.Shape());
@@ -187,8 +187,8 @@ public final class TitleRenderer {
     }
 
     private static RenderType type(Titles.Sheet sheet) {
-        boolean pl = sheet.texture.endsWith("pl");
-        RenderType known = pl ? polish : english;
+        boolean inPolish = sheet.texture.endsWith("pl");
+        RenderType known = inPolish ? polish : english;
         if (known != null) return known;
         Identifier texture = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + sheet.texture + ".png");
         //#if MC >= 1.21.11
@@ -196,7 +196,7 @@ public final class TitleRenderer {
         //#else
         RenderType type = RenderType.entityTranslucent(texture);
         //#endif
-        if (pl) polish = type;
+        if (inPolish) polish = type;
         else english = type;
         return type;
     }
