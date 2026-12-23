@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   resolution: { width: 1280, height: 720, fullscreen: false },
   showSnapshots: false,
   discordRpc: true,
+  musicInGame: true, // „Muzyka w grze”: the song that plays on the computer for Hammer Client's „Co teraz gra” (nowplaying.js)
   medalTipShown: false, // Medal's own Discord status: where to turn it off was said once (medal.js)
   gpuPreference: true, // Windows: ask for the faster graphics card for Java (laptops with two GPUs)
   concurrentDownloads: 16,
@@ -197,7 +198,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   for (const [key, ids] of Object.entries(ITEM_SKINS)) if (typeof patch[key] === 'string' && (!patch[key] || ids.has(patch[key]))) out[key] = patch[key];
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
   if (typeof patch.cosmeticHaloStyle === 'string' && (!patch.cosmeticHaloStyle || HALOS.has(patch.cosmeticHaloStyle))) out.cosmeticHaloStyle = patch.cosmeticHaloStyle;
-  for (const key of ['showSnapshots', 'discordRpc', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
+  for (const key of ['showSnapshots', 'discordRpc', 'musicInGame', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
   if (typeof patch.seenVersion === 'string' && /^(\d{1,9}\.\d{1,9}\.\d{1,9}(-[0-9A-Za-z.-]{1,40})?)?$/.test(patch.seenVersion)) out.seenVersion = patch.seenVersion;
   if ('updateNotes' in patch) {
     const n = patch.updateNotes;

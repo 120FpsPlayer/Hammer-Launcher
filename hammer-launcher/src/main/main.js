@@ -8,11 +8,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
-const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, clipboard, ClipboardItem, Notification, screen, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, utilityProcess, clipboard, ClipboardItem, Notification, screen, powerMonitor } = require('electron');
 const { loadConfig } = require('./config');
 const { defaultRoot } = require('./paths');
 const { findDownloadKey } = require('./referral');
 const { medalRunning } = require('./medal');
+const { createMediaSource } = require('./mediasource');
+const { squarePicture } = require('./nowplaying');
 const { createAccounts, createCrypt } = require('./accounts');
 const { createServices } = require('./services');
 const { createPresence } = require('./discordrpc');
@@ -599,6 +601,9 @@ if (!app.requestSingleInstanceLock()) {
       },
       // „Kopiuj obrazek” under a screenshot in the game's chat (gameshare.js) – the same copy as the Galeria tab's.
       copyImage: (file) => copyImageFile(file),
+      // „Co teraz gra” in the game (nowplaying.js): Windows' media session, read in a process of its own – and its cover.
+      mediaSource: createMediaSource({ fork: (...a) => utilityProcess.fork(...a) }),
+      squarePicture: (data) => squarePicture(nativeImage, data),
       // Tło menu w grze: any picture → PNG that fits the given size, proportions kept (Hammer Client takes 1920×1080).
       convertImage: (data, { maxWidth, maxHeight, format = 'png', quality = 88 }) => {
         const image = nativeImage.createFromBuffer(data);

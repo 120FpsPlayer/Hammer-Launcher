@@ -16,7 +16,7 @@ const { tmpDir } = require('./helpers');
 const GRACZ = { id: 'acc', name: 'Gracz', uuid: '0123456789abcdef0123456789abcdef' };
 
 /** client: a Fabric instance with Hammer Client in it (a running game then takes orders from the launcher). */
-function launcher({ battery = false, importDirs = [], onEmit = null, client = false, onPrepare = null, powerRun = null } = {}) {
+function launcher({ battery = false, importDirs = [], onEmit = null, client = false, onPrepare = null, powerRun = null, mediaSource = null } = {}) {
   const power = { battery };
   const events = [];
   const games = [];
@@ -46,6 +46,8 @@ function launcher({ battery = false, importDirs = [], onEmit = null, client = fa
       return child;
     },
     onBattery: () => power.battery,
+    mediaSource,
+    squarePicture: mediaSource ? (bytes) => bytes : null,
     powerRun,
     powerPlatform: powerRun ? 'win32' : 'linux',
     importDirs,
@@ -87,6 +89,26 @@ test('Tryb laptopa at a start: lighter on battery with a note, the player’s va
   assert.equal(onMains.get('renderDistance'), '16');
   assert.match(toasts().at(-1), /^Laptop na zasilaczu/);
   assert.equal(fs.readFileSync(path.join(instance.dir, 'options.txt'), 'utf8'), 'maxFps:260\nrenderDistance:16\nfov:0.25\n');
+});
+
+test('„Muzyka w grze”: a game with Hammer Client gets the song it asks for, the switch takes it away, nothing stays behind', async () => {
+  let handlers = null;
+  const mediaSource = { supported: true, start: (h) => { handlers = h; }, stop: () => { handlers = null; }, cover: () => {} };
+  const { services, instance, close } = launcher({ client: true, mediaSource });
+  const file = (name) => path.join(instance.dir, 'config', name);
+  const answer = () => JSON.parse(fs.readFileSync(file('hammerclient-nowplaying.json'), 'utf8'));
+  await services.launch(instance.id);
+  fs.writeFileSync(file('hammerclient-music.json'), JSON.stringify({ want: true, lyrics: false, at: Date.now() }));
+  for (let i = 0; i < 40 && !handlers; i += 1) await new Promise((done) => setTimeout(done, 100));
+  assert.ok(handlers, 'the launcher heard the wish');
+  handlers.sessions([{ id: 'Spotify.exe', source: { name: null }, track: { title: 'Neonowa noc', artist: 'Hammer Beats', durationMs: 204000 }, playback: { status: 'Playing', positionMs: 1000 } }], Date.now());
+  assert.deepEqual([answer().status, answer().title, answer().playing], ['ok', 'Neonowa noc', true]);
+  services.settings.set({ musicInGame: false });
+  assert.equal(answer().status, 'off');
+  assert.equal(handlers, null, 'nobody asks Windows any more');
+  await close();
+  assert.equal(fs.existsSync(file('hammerclient-nowplaying.json')), false);
+  assert.equal(fs.existsSync(file('hammerclient-music.json')), false);
 });
 
 test('Tryb laptopa: switched off → nothing lighter at a start, and values put aside come back at once', async () => {

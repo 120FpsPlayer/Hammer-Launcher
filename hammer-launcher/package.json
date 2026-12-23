@@ -32,6 +32,10 @@
     "msmc": "5.0.5",
     "undici": "7.2.3"
   },
+  "optionalDependencies": {
+    "@coooookies/windows-smtc-monitor-win32-x64-msvc": "1.0.12",
+    "now-playing-media": "0.2.0"
+  },
   "devDependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
     "electron": "^45.2.3",
@@ -50,9 +54,17 @@
       "src/**/*",
       "launcher.config.json",
       "package.json",
-      "!**/*.map"
+      "!**/*.map",
+      "!node_modules/now-playing-media/dist",
+      "!node_modules/now-playing-media/prebuilds/*/*-sidecar*",
+      "!node_modules/now-playing-media/prebuilds/{linux,darwin}-*",
+      "!node_modules/now-playing-media/prebuilds/win32-arm64-msvc"
     ],
     "asar": true,
+    "asarUnpack": [
+      "node_modules/now-playing-media/prebuilds/**/*.node",
+      "node_modules/@coooookies/**/*.node"
+    ],
     "publish": [
       {
         "provider": "generic",

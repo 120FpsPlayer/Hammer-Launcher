@@ -6,5 +6,7 @@
 - **@xmcl/core, @xmcl/installer** (MIT) – instalacja i uruchamianie Minecrafta.
 - **msmc** (MIT) – logowanie kontem Microsoft.
 - **undici** (MIT), **adm-zip** (MIT).
+- **now-playing-media** (MIT) i **@coooookies/windows-smtc-monitor** (MIT) – odczyt z Windows, jaka piosenka teraz leci („Co teraz gra”; tylko w wersji na Windows).
+- **LRCLIB** (https://lrclib.net) – otwarta biblioteka tekstów piosenek z czasem („Tekst piosenki”).
 - **Modrinth API** – wyszukiwarka i pobieranie modów, paczek tekstur, shaderów i paczek modów.
 - Logo Hammer Launchera (młot z wokseli) i logo HammerShop – własne.

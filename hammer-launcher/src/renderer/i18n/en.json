@@ -1566,6 +1566,8 @@
     "Stare pliki nie były usuwane – czekają w folderze instancji (.hammer/przywracanie). Launcher pamięta trzy ostatnie aktualizacje każdej instancji.": "The old files were not deleted – they wait in the instance folder (.hammer/przywracanie). The launcher remembers the last three updates of each instance.",
     "Starsze wersje gry uruchamiają się dużo szybciej.": "Older game versions start much faster.",
     "Status w Discordzie": "Discord status",
+    "Muzyka w grze": "Music in the game",
+    "Hammer Client pokazuje w grze piosenkę, która leci na Twoim komputerze (Spotify, YouTube, Apple Music…), i jej tekst. Launcher pyta o nią Windowsa tylko wtedy, gdy grasz. Do internetu wychodzą tylko tytuł, wykonawca, album i długość piosenki – żeby znaleźć tekst w bibliotece lrclib.net.": "Hammer Client shows the song playing on your computer (Spotify, YouTube, Apple Music…) in the game, with its lyrics. The launcher asks Windows about it only while you play. Only the title, artist, album and length of the song go out to the internet – to find the lyrics in the lrclib.net library.",
     "Strona": "Website",
     "Stworzenia": "Entities",
     "Synchronizuj automatycznie": "Sync automatically",
