@@ -448,17 +448,36 @@ const giveawayRow = (g) => ({
   ...(g.rewards && { bot_wyda: g.rewards.map((l) => `${l.label}: ${l.parts.join(' + ')}`).join('; ') }),
   ...(g.ended && { zwyciezcy: g.winners.map((w) => ({ kto: w.name ?? `ID ${w.id}`, ...(w.place && g.rewards?.some((l) => l.place) && { miejsce: w.place }), nagroda: claimLine(w) })) }),
 });
-/** "nagrody": everything a giveaway can give now, short enough for the model – the looks by kind as "key Name". */
+/**
+ * "nagrody": everything a giveaway can give now, short enough for the model. The looks stand one line per kind –
+ * "id Name, id Name" under "Kind (kind/…)", so a thing's key is the kind with its id – and when even that is too long
+ * the ids go and the names stay (a prize is picked by „Kind: Name” as well). The answer is never cut: half a JSON is
+ * of no use to the model.
+ */
+const PRIZE_CHOICES_MAX = 7000;
 function prizeChoices(info) {
   const { things, plans, limits } = rewardsLib.options();
-  const byKind = {};
-  for (const t of things) (byKind[t.groupName] ??= []).push(t.item ? `${t.key} ${t.name} (kod ${t.item.code}${t.item.og ? ', OG' : ''}${t.item.left !== null ? `, zostało ${t.item.left}` : ''})` : `${t.key} ${t.name}`);
-  return JSON.stringify({
-    mlotki: info.canHammers ? `tak – „N młotków”, do ${limits.hammers} dla jednego zwycięzcy` : 'nie – strona launchera (portfele) jest wyłączona',
-    hammer_plus: `„Hammer+ N dni” (1–${limits.plusDays}) albo „Hammer+ na zawsze”${plans.length ? `; plany: ${plans.map((p) => `${p.name} = ${p.days ? `${p.days} dni` : 'na zawsze'}`).join(', ')}` : ''}`,
-    rzeczy: byKind,
-    limity: `najwyżej ${limits.parts} nagród w jednym zestawie, ${limits.places} miejsc (nie więcej niż zwycięzców)`,
-  }).slice(0, 7000);
+  const onCode = things.filter((t) => t.item).map((t) => `${t.key} ${t.name} (kod ${t.item.code}${t.item.og ? ', OG' : ''}${t.item.left !== null ? `, zostało ${t.item.left}` : ''})`);
+  const byKind = (ids) => {
+    const lines = {};
+    for (const t of things) {
+      if (t.item) continue;
+      const cut = t.key.indexOf('/');
+      const line = ids ? `${t.groupName} (${t.key.slice(0, cut)}/…)` : t.groupName;
+      lines[line] = `${lines[line] ? `${lines[line]}, ` : ''}${ids ? `${t.key.slice(cut + 1)} ` : ''}${t.name}`;
+    }
+    return lines;
+  };
+  const answer = (ids) =>
+    JSON.stringify({
+      mlotki: info.canHammers ? `tak – „N młotków”, do ${limits.hammers} dla jednego zwycięzcy` : 'nie – strona launchera (portfele) jest wyłączona',
+      hammer_plus: `„Hammer+ N dni” (1–${limits.plusDays}) albo „Hammer+ na zawsze”${plans.length ? `; plany: ${plans.map((p) => `${p.name} = ${p.days ? `${p.days} dni` : 'na zawsze'}`).join(', ')}` : ''}`,
+      jak_wpisac: ids ? 'rzecz wpisz kluczem rodzaj/id (np. cape/gold) albo jako „Rodzaj: Nazwa” (np. „Peleryna: Złota”)' : 'rzecz wpisz jako „Rodzaj: Nazwa” (np. „Peleryna: Złota”)',
+      rzeczy: { ...byKind(ids), ...(onCode.length ? { [things.find((t) => t.item).groupName]: onCode } : {}) },
+      limity: `najwyżej ${limits.parts} nagród w jednym zestawie, ${limits.places} miejsc (nie więcej niż zwycięzców)`,
+    });
+  const full = answer(true);
+  return full.length <= PRIZE_CHOICES_MAX ? full : answer(false);
 }
 /** The picked prizes for the card: the same shape the panel sends, each part with its label for the owner to read. */
 const cardRewards = (picked) => ({

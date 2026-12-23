@@ -227,7 +227,7 @@ function shop(x) {
   c.addTextDisplayComponents(
     text(
       `### ${x.E('cart')} Co kupisz\n` +
-        `> ${x.E('crown')} **Ubrania** – koszulki i bluzy, spodnie, buty, rzeczy na twarz i na plecy\n` +
+        `> ${x.E('crown')} **Ubrania** – koszulki i bluzy, spodnie, buty, rzeczy na dłonie, szyję, twarz i plecy\n` +
         `> ${x.E('crown')} Peleryny (też ruchome), skrzydła, aureole, aury, czapki i zwierzaki\n` +
         `> ${x.E('sparkles')} Smugi za postacią, emotki (też **w duecie**) i skórki miecza, kilofa i łuku\n` +
         `> ${x.E('diamond')} **Tylko w Sklepie** – peleryny z obrazka, skórki i limitowane sztuki z numerem\n` +
