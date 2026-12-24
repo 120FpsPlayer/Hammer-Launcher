@@ -210,7 +210,10 @@ function createContent({ modrinth, fetchFn }) {
           result.warnings.push(`${project?.title} nie działa razem z ${have.get(dep.project_id).title} – wyłącz jeden z nich.`);
         }
         if (dep.dependency_type !== 'required') continue;
-        if (dep.project_id && (have.has(dep.project_id) || seen.has(dep.project_id))) continue;
+        if (dep.project_id && (have.has(dep.project_id) || seen.has(dep.project_id))) {
+          wake(have.get(dep.project_id)?.file);
+          continue;
+        }
         await one(dep.project_id, dep.version_id && !dep.project_id ? dep.version_id : null, 'mod', depth + 1);
       }
       const existing = have.get(version.project_id);
@@ -230,6 +233,11 @@ function createContent({ modrinth, fetchFn }) {
       }
     }
 
+    /** A library that is here but switched off (its mods were switched off once) would stop the start: on again. */
+    function wake(name) {
+      if (name && !fs.existsSync(path.join(folder(instance, 'mod'), safeName(name)))) setEnabled(instance, 'mod', name, true);
+    }
+
     /** The libraries the jar itself names that Modrinth did not list (LIBRARIES) and the instance does not have. */
     async function librariesOf(name, depth) {
       const meta = readJarMeta(path.join(folder(instance, 'mod'), safeName(name)));
@@ -240,7 +248,11 @@ function createContent({ modrinth, fetchFn }) {
       const ids = new Set(present.map((m) => m.modId).filter(Boolean));
       for (const id of meta.depends) {
         const slug = LIBRARIES[id];
-        if (!slug || slugs.has(slug) || ids.has(id)) continue;
+        if (!slug) continue;
+        if (slugs.has(slug) || ids.has(id)) {
+          wake(present.find((m) => m.slug === slug || m.modId === id)?.file);
+          continue;
+        }
         const lib = await modrinth.project(slug);
         if (!lib?.id || have2.has(lib.id) || seen.has(lib.id)) continue;
         await one(lib.id, null, 'mod', depth + 1);

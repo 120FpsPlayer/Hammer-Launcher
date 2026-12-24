@@ -789,6 +789,8 @@ function mock() {
     { slug: 'cubes-without-borders', name: 'Cubes Without Borders', group: 'wygoda', why: 'Pełny ekran bez ramki – Alt+Tab do Discorda działa od razu, bez czarnego ekranu.' },
   ];
   const optExtras = new Map([['hammershop', ['modmenu', 'appleskin']]]); // instance id → slugs switched on
+  const optBoosts = new Map(); // instance id → what is on of „Słaby komp / laptop” and „Potato graphics”
+  const optBoost = (id) => optBoosts.get(id) ?? (optBoosts.set(id, { weak: { on: false, at: null, graphics: null }, potato: { on: false } }), optBoosts.get(id));
   const optExtrasOn = (id) => optExtras.get(id) ?? [];
   const optExtrasPlan = (id) => {
     const i = instances.find((x) => x.id === id) ?? instances[0];
@@ -955,6 +957,39 @@ function mock() {
       },
     },
     optimizer: {
+      // „Słaby komp / laptop” and „Potato graphics” (src/main/maxfps.js) – what the services answer
+      boost: async (id, opts) => {
+        await wait(250);
+        const b = optBoost(id);
+        const out = { done: [], warnings: [] };
+        if (opts?.weak === true) {
+          b.weak = { on: true, at: Date.now(), graphics: 'mode' };
+          out.done.push('weak-on');
+          out.summary = {
+            mods: {
+              added: [
+                { slug: 'modernfix', name: 'ModernFix', why: 'Szybsze uruchamianie i mniej zużytej pamięci.', tier: 'core' },
+                { slug: 'entityculling', name: 'Entity Culling', why: 'Nie rysuje mobów i skrzyń, których nie widać.', tier: 'core' },
+                { slug: 'scalablelux', name: 'ScalableLux', why: 'Szybszy silnik światła – płynniejsze ładowanie nowych terenów.', tier: 'turbo' },
+                { slug: 'renderscale', name: 'RenderScale', why: 'Świat rysowany w mniejszej rozdzielczości, a HUD i napisy w pełnej – największa ulga dla słabej karty graficznej.', tier: 'weak' },
+              ],
+              already: 4, missing: [], failed: [], installed: ['ModernFix', 'Entity Culling', 'ScalableLux', 'RenderScale', 'Cloth Config API'], switchedOn: [], leftOut: [],
+            },
+            extrasOff: ['LambDynamicLights'], shaders: true, memoryMb: 3072, memoryWas: null, renderScale: 0.75, turboMode: true, health: { conflicts: [], warnings: [] },
+          };
+        }
+        if (opts?.weak === false && b.weak.on) {
+          b.weak = { on: false, at: null, graphics: null };
+          out.done.push('weak-off');
+          out.undo = { modsOff: ['ModernFix', 'Entity Culling', 'ScalableLux', 'RenderScale'], extrasOn: ['LambDynamicLights'], shaders: true, graphics: true, memoryMb: null, problems: [] };
+        }
+        if (typeof opts?.potato === 'boolean') {
+          b.potato = { on: opts.potato };
+          out.done.push(opts.potato ? 'potato-on' : 'potato-off');
+          if (opts.potato) out.potatoLater = false;
+        }
+        return { ...out, status: b };
+      },
       info: async (id) => {
         const i = instances.find((x) => x.id === id) ?? instances[0];
         const major = /^26/.test(i.mcVersion) ? 25 : /^1\.(21|20\.[5-9])/.test(i.mcVersion) ? 21 : /^1\.(1[89]|20)/.test(i.mcVersion) ? 17 : 8;
@@ -964,6 +999,7 @@ function mock() {
           modCount: 14 + optExtrasOn(i.id).length,
           // „Stan tej instancji” and „Do sprawdzenia” (a step sets window.__optHealth to show problems)
           current: { graphics: window.__optGraphics ?? null, untouched: !window.__optGraphics },
+          boost: { ...optBoost(i.id), advised: Boolean(window.__optWeakPc), memoryMb: 3072 },
           health: i.loader === 'vanilla' ? { conflicts: [], warnings: [] } : (window.__optHealth ?? { conflicts: [], warnings: [] }),
           recommendation: {
             memoryMb: 4096, jvmPreset: 'recommended', optionsPreset: 'balanced', turbo: true, gpuClass: 'highend',
@@ -999,6 +1035,7 @@ function mock() {
           { slug: 'asyncparticles', name: 'AsyncParticles', why: 'Cząsteczki liczone na innych rdzeniach procesora – FPS nie spada przy wielkich wybuchach i farmach.', tier: 'turbo', available: true, installed: false, version: { number: '21.1.4' } },
           { slug: 'fastquit', name: 'FastQuit', why: 'Wychodzisz ze świata od razu – zapis kończy się w tle.', tier: 'turbo', available: true, installed: false, version: { number: '3.0.0' } },
         ] : []),
+        ...(opts?.weak ? [{ slug: 'renderscale', name: 'RenderScale', why: 'Świat rysowany w mniejszej rozdzielczości, a HUD i napisy w pełnej – największa ulga dla słabej karty graficznej.', tier: 'weak', available: true, installed: true, version: { number: '1.2' } }] : []),
         ...(opts?.shaders ? [{ slug: 'iris', name: 'Iris Shaders', why: 'Shadery na Sodium – ładniejsza grafika, gdy masz mocny komputer.', tier: 'shaders', available: true, installed: false, version: { number: '1.8.8' } }] : []),
       ] }),
       apply: async (id, opts) => {
@@ -3604,6 +3641,8 @@ async function main() {
   await page.waitForTimeout(500);
   await top();
   await count('.opt-quick button[data-install="all"]', 1);
+  await count('.opt-boost', 2);
+  await count('.opt-boost.on', 0);
   await count('.opt-stat', 6);
   await count('.opt-tab', 6);
   await count('.opt-section[data-section="mods"]', 1);
@@ -3611,6 +3650,47 @@ async function main() {
   await shot('400-optymalizacja-szybko');
   await fits('Optymalizacja – Szybko');
   await small('400b-optymalizacja-szybko-male-okno', top);
+  // „Słaby komp / laptop”: the report says what was set and what it costs; then „Potato graphics”; then all of it goes back
+  await page.evaluate(() => (window.__optWeakPc = true));
+  await page.locator('.opt-boost.weak button.primary').click();
+  await page.waitForTimeout(900);
+  await count('.modal .opt-added', 1);
+  await count('.modal .opt-added li', 4);
+  await shot('404-optymalizacja-slaby-komp-raport');
+  await small('404b-optymalizacja-slaby-komp-raport-male-okno');
+  await closeModal();
+  await count('.opt-boost.weak.on', 1);
+  await count('.opt-boost.potato.on', 0);
+  await page.locator('.opt-boost.potato label.switch').click();
+  await page.waitForTimeout(700);
+  await count('.opt-boost.on', 2);
+  await noToasts();
+  await top();
+  await shot('405-optymalizacja-slaby-komp-wlaczony');
+  await fits('Optymalizacja – Słaby komp i Potato włączone');
+  await small('405b-optymalizacja-slaby-komp-wlaczony-male-okno', top);
+  // „Zoptymalizuj wszystko” would take the mode's place: it asks first
+  await page.locator('button[data-install="all"]').click();
+  await page.waitForTimeout(300);
+  await count('.modal', 1);
+  await closeModal();
+  await count('.opt-boost.weak.on', 1);
+  await page.locator('.opt-boost.weak button', { hasText: LANG === 'en' ? 'Go back' : 'Wróć do poprzednich ustawień' }).click();
+  await page.waitForTimeout(800);
+  await count('.opt-boost.weak.on', 0);
+  await count('.toast', 1);
+  await noToasts();
+  await page.locator('.opt-boost.potato label.switch').click();
+  await page.waitForTimeout(700);
+  await count('.opt-boost.on', 0);
+  await noToasts();
+  await top();
+  await shot('406-optymalizacja-slaby-komp-polecany');
+  await page.evaluate(() => {
+    delete window.__optWeakPc;
+    HS.refreshView();
+  });
+  await page.waitForTimeout(500);
   // „Ulepszenia gry”: switches in three groups; one mod has no build for this game version
   await page.locator('.opt-tab[data-section="extras"]').click();
   await count('.opt-section[data-section="extras"] .opt-extra', 16);

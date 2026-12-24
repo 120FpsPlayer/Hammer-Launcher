@@ -154,6 +154,13 @@ function potato(kind, name, img, meta = null) {
   const cell = Math.max(1, Math.floor(side / (side > 16 ? 8 : 4)));
   if (cell < 2) return one === img ? null : one;
   if (/leaves/.test(name)) return shrink(one, cell, { solid: true });
+  if (/^grass(_block)?_side$/.test(name)) {
+    // Without the second layer (below) the rim of grass is not coloured by the biome any more: a shade darker, so it
+    // neither shines in a dark forest nor looks burnt on a plain.
+    const side4 = shrink(one, cell);
+    for (let i = 0; i < side4.data.length; i += 4) if (side4.data[i + 1] > side4.data[i]) for (let k = 0; k < 3; k += 1) side4.data[i + k] = Math.round(side4.data[i + k] * 0.8);
+    return side4;
+  }
   let holes = false;
   for (let i = 3; i < one.data.length && !holes; i += 4) holes = one.data[i] === 0;
   return holes ? coarse(one, cell) : shrink(one, cell);

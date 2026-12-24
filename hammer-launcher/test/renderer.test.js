@@ -414,6 +414,66 @@ ui('Optymalizacja: „Szybko” with the state of the instance and six sections 
   }
 });
 
+ui('Optymalizacja: „Słaby komp / laptop” and „Potato graphics” – what they do and cost, a report, and one click back', async () => {
+  const patch = () => {
+    const boost = window.hs.optimizer.boost;
+    window.__boosts = [];
+    window.hs.optimizer.boost = async (id, opts) => {
+      window.__boosts.push({ id, ...opts });
+      if (window.__boostFails) throw new Error('Najpierw zamknij grę – zapisuje ustawienia jeszcze raz przy wyjściu.');
+      return boost(id, opts);
+    };
+  };
+  await withLauncher({ patch }, async ({ page, nav, until }) => {
+    await nav('Optymalizacja');
+    await until(() => document.querySelectorAll('.opt-boost').length === 2);
+    const texts = await page.evaluate(() => [...document.querySelectorAll('.opt-boost p')].map((p) => p.textContent));
+    assert.match(texts[0], /Tracisz ładny obraz i daleki widok/, 'the price is said before the click');
+    for (const t of texts) assert.doesNotMatch(t, /\+?\d+ ?(%|FPS)/, 'no numbers nobody measured on this computer');
+    // the mode: asked once, then a report with every mod and its reason
+    await page.locator('.opt-boost.weak button.primary').click();
+    await page.locator('.modal .opt-added li').first().waitFor();
+    assert.deepEqual(await page.evaluate(() => window.__boosts), [{ id: 'hammershop', weak: true }]);
+    const report = await page.locator('.modal').innerText();
+    assert.match(report, /Twoje poprzednie ustawienia są zapisane/);
+    assert.match(report, /RenderScale/);
+    assert.match(report, /Świat widać tylko z bliska/);
+    assert.doesNotMatch(report, /\+\d+ FPS|\d+ FPS więcej/);
+    await page.keyboard.press('Escape');
+    await until(() => document.querySelector('.opt-boost.weak.on') && /Najniższa/.test(document.querySelector('.opt-stats').textContent));
+    // Potato is a switch of its own; a refusal puts it back
+    await page.evaluate(() => (window.__boostFails = true));
+    await page.locator('.opt-boost.potato label.switch').click();
+    await page.locator('.toast', { hasText: 'Najpierw zamknij grę' }).waitFor();
+    assert.equal(await page.locator('.opt-boost.potato input').isChecked(), false);
+    await page.evaluate(() => (window.__boostFails = false));
+    await page.locator('.opt-boost.potato label.switch').click();
+    await until(() => document.querySelector('.opt-boost.potato.on') && document.querySelector('.opt-boost.potato input').checked);
+    // „Zoptymalizuj wszystko” would take the mode's place: it asks, and „Anuluj” changes nothing
+    await page.locator('button[data-install="all"]').click();
+    await page.locator('.modal button', { hasText: 'Anuluj' }).click();
+    assert.equal(await page.locator('.opt-boost.weak.on').count(), 1);
+    // one click back
+    await page.locator('.opt-boost.weak button', { hasText: 'Wróć do poprzednich ustawień' }).click();
+    await page.locator('.toast', { hasText: 'Wróciły Twoje poprzednie ustawienia' }).waitFor();
+    await until(() => !document.querySelector('.opt-boost.weak.on') && document.querySelector('.opt-boost.potato.on'));
+    assert.deepEqual((await page.evaluate(() => window.__boosts)).at(-1), { id: 'hammershop', weak: false });
+  });
+});
+
+ui('Szukaj finds the cards of Optymalizacja in whatever section they are', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    for (const [words, mark] of [['potato', '.opt-boost.potato.spotlit'], ['slaby komp', '.opt-boost.weak.spotlit'], ['flagi javy', '.opt-section[data-section="java"] .card.spotlit']]) {
+      await nav('Graj');
+      await page.keyboard.press('Control+k');
+      await page.keyboard.type(words);
+      await page.waitForTimeout(250);
+      await page.keyboard.press('Enter');
+      await until((m) => document.querySelector(m), mark);
+    }
+  });
+});
+
 ui('Optymalizacja: „Ulepszenia gry” are switches of their own – „Zoptymalizuj wszystko” reports what it added and why, and adds none of them', async () => {
   const record = () => {
     const apply = window.hs.optimizer.apply;
@@ -994,9 +1054,9 @@ ui('Samouczek after the update: once more, „nowy” on the first card – „W
       ['Mody wydajnościowe', 'Ulepszenia gry', 'Ustawienia grafiki', 'Shadery', 'Pamięć RAM', 'Flagi Javy', 'Priorytet i karta graficzna', 'Tryb laptopa', 'Po uruchomieniu gry', 'Test FPS'].map((t) => where[t]),
       ['mods', 'extras', 'gfx', 'gfx', 'java', 'java', 'system', 'system', 'system', 'fps'],
     );
-    assert.deepEqual(seen.slice(0, 4), ['Więcej FPS – najprościej', 'Stan tej instancji', 'Twój komputer', 'Sekcje']);
+    assert.deepEqual(seen.slice(0, 5), ['Więcej FPS – najprościej', 'Słaby komp i Potato graphics', 'Stan tej instancji', 'Twój komputer', 'Sekcje']);
     assert.equal(seen.at(-1), 'Test FPS', 'the chapter ends with the measurement');
-    assert.equal(seen.length, 16);
+    assert.equal(seen.length, 17);
     for (const t of ['Twój komputer', 'Test FPS', 'Pamięć RAM', 'Flagi Javy', 'Ustawienia grafiki', 'Mody wydajnościowe', 'Shadery', 'Priorytet i karta graficzna', 'Tryb laptopa', 'Moc trybu laptopa', 'Plan zasilania na czas gry', 'Po uruchomieniu gry']) assert.ok(seen.includes(t), `${t} in ${seen.join(', ')}`);
     // back to „Tryb laptopa”: the ring stands around the switch's row, a tip under the text
     while ((await page.locator('.tour-title').textContent()) !== 'Tryb laptopa') {

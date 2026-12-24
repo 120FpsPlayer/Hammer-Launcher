@@ -18,8 +18,10 @@ const { GameManager, buildLaunchOptions, countMods, memoryFor, priorityFor } = r
 const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
 const { createModpacks } = require('./modpacks');
-const { createOptimizer, disableCrashing, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, OPTION_PRESETS } = require('./optimizer');
-const { createShaders } = require('./shaders');
+const { createOptimizer, disableCrashing, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, weakComputer, OPTION_PRESETS, PERFORMANCE_MODS } = require('./optimizer');
+const { createShaders, readIrisConfig, writeIrisConfig } = require('./shaders');
+const { GAME_EXTRAS } = require('./extras');
+const { readJarMeta } = require('./jarmeta');
 const { createProgress } = require('./progress');
 const { ping } = require('./serverping');
 const { createNewsFeed, alertVisible, closeAlert, newestAt } = require('./news');
@@ -27,7 +29,7 @@ const { createSelfUpdate, updatesBase, isNewer } = require('./selfupdate');
 const { APP_VERSION, userAgent } = require('./net');
 const { systemInfo, refreshRate } = require('./system');
 const { majorOf, javaMajorFor, detectJavaMajor } = require('./java');
-const { jvmArgs, effectivePreset, zgcSupported, initialMemory, ZGC_MIN_MB } = require('./jvm');
+const { jvmArgs, effectivePreset, zgcSupported, initialMemory, weakMemory, ZGC_MIN_MB } = require('./jvm');
 const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
@@ -80,6 +82,8 @@ const { rememberServer } = require('./shortcuts');
 const gameGpu = require('./gamegpu');
 const modCheck = require('./modcheck');
 const preflight = require('./preflight');
+const { createPotato } = require('./potato');
+const { createMaxFps, RENDER_SCALE } = require('./maxfps');
 
 /**
  * `trash(path)` moves a file or folder to the system trash (Electron's shell.trashItem in main.js). Without it –
@@ -336,6 +340,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const modpacks = createModpacks({ modrinth, instances, fetchFn });
   // (the computer's graphics cards: a mod made for one kind of card is offered only where it can work)
   const optimizer = createOptimizer({ modrinth, content });
+  const potatoPacks = createPotato({ paths });
+  const maxFps = createMaxFps({ potato: potatoPacks, now });
   const shaders = createShaders({ modrinth, content });
   const bundles = createBundles({ modrinth, content });
   const skinStore = createSkins({ dir: path.join(root, 'skins'), fetchFn, t, limit: () => (plus.status().active ? PLUS_LIBRARY : MAX_LIBRARY) });
@@ -529,7 +535,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     presetsWaiting.delete(e.instanceId);
     if (preset) {
       try {
-        writeOptionsPreset(instance.dir, preset, { refreshHz: refreshHz(), mcVersion: instance.mcVersion });
+        writePreset(instance, preset, refreshHz());
       } catch {
         // options.txt cannot be written this moment – the tab offers the preset again
       }
@@ -725,11 +731,16 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // options.txt cannot be read or written this moment – the game keeps the language it finds
     }
   }
+  /** A graphics preset into the instance – under „Potato graphics” when that is on, in place of the picture „Słaby komp” made (maxfps.js). */
+  function writePreset(instance, preset, hz) {
+    if (!maxFps.preset(instance, presetValues(preset, { refreshHz: hz, mcVersion: instance.mcVersion }))) writeOptionsPreset(instance.dir, preset, { refreshHz: hz, mcVersion: instance.mcVersion });
+  }
   function autoGraphics(instance) {
-    if (instance.graphicsAuto || laptop.has(instance)) return instance;
+    // (with „Słaby komp / laptop” the picture is the mode's – looked at at the first start after it was switched off)
+    if (instance.graphicsAuto || laptop.has(instance) || maxFps.status(instance).weak.on) return instance;
     let values;
     try {
-      values = gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir));
+      values = maxFps.ownOptions(instance, gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir)));
     } catch {
       return instance; // options.txt cannot be read this moment – looked at again at the next start
     }
@@ -739,7 +750,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       const sys = systemInfo(gpuInfo(), display());
       const preset = autoPreset(recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: hz }, instance, countMods(instance.dir)).optionsPreset);
       try {
-        writeOptionsPreset(instance.dir, preset, { refreshHz: hz, mcVersion: instance.mcVersion });
+        writePreset(instance, preset, hz);
       } catch {
         return instance;
       }
@@ -949,10 +960,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (instance.optimized && instance.optimizedFor !== optKey && instance.loader !== 'vanilla') {
         progress.stage('mods', 'Instalacja modów wydajnościowych');
         try {
-          const planned = await optimizer.plan(instance);
+          const weakOn = maxFps.status(instance).weak.on; // („Słaby komp / laptop” keeps its whole set on another game version too)
+          const planned = await optimizer.plan(instance, { turbo: weakOn, weak: weakOn, threads: weakOn ? os.cpus().length : null });
+          const before = weakOn ? content.list(instance, 'mod') : [];
           const done = await optimizer.installMods(instance, planned, { onProgress: (p) => progress.update('mods', p.done, p.total, p.label) });
           // Something could not be downloaded this time (a blink of the network, Modrinth busy): the game starts
           // without it and the next two starts try again – not for ever, a mod may be gone for good.
+          if (weakOn) modeTakes(instance, planned, before);
           const failed = [...new Set(done?.failed ?? [])];
           const tries = failed.length ? (instance.optimizeTries ?? 0) + 1 : 0;
           const giveUp = tries >= 3;
@@ -965,6 +979,17 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // A performance mod an earlier launcher put in where its build crashes this game version is switched off.
       const crashing = disableCrashing(instance);
       if (crashing.length) emit('toast', { kind: 'info', text: `Wyłączono ${crashing.join(', ')} – ta wersja moda nie działa z Minecraftem ${instance.mcVersion} i psuła start gry.` });
+      // „Potato graphics” and „Słaby komp / laptop”: the pack of this game version (the game is on the disk now) and
+      // the options in its spelling. What goes wrong here never stands in the way of the start.
+      try {
+        const on = maxFps.status(instance);
+        // (what „Tryb laptopa” lowered for the last session goes off first – laptopBefore() below works it out anew)
+        if (on.weak.on || on.potato.on) laptop.restore(instance);
+        const { potatoOff } = await maxFps.before(instance);
+        if (potatoOff) emit('toast', { kind: 'info', text: 'Zdjęto paczkę Potato w menu gry, więc Potato graphics jest wyłączone – wróciły zwykłe tekstury i ustawienia.' });
+      } catch {
+        emit('toast', { kind: 'warning', text: 'Nie udało się przygotować paczki Potato – gra uruchomi się ze zwykłymi teksturami.' });
+      }
       // Video settings nobody has set yet: the preset for this computer, before Hammer Client is told which one it is.
       // Not for an FPS test – it measures the settings as they are and leaves the instance untouched.
       if (!benchmark) instance = autoGraphics(instance);
@@ -983,7 +1008,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       }
       // The FPS test is measured by the mod – without it the game would start and never close by itself.
       if (benchmark && !clientActive) throw new Error('Nie udało się przygotować Hammer Client w tej instancji, a to on mierzy FPS. Spróbuj ponownie.');
-      if (s.gpuPreference) await setGpuPreference(prepared.javaPath);
+      if (s.gpuPreference || maxFps.status(instance).weak.on) await setGpuPreference(prepared.javaPath);
       javaUsed.set(instance.id, prepared.javaPath);
       progress.stage('launch');
       const modCount = countMods(instance.dir);
@@ -1049,6 +1074,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
 
   /** The graphics preset the instance's options.txt was written from („Słaby komputer” = low …), null for none. */
   function graphicsPreset(instance) {
+    if (maxFps.status(instance).weak.on) return 'low'; // „Słaby komp / laptop”: the light side of everything in Hammer Client
     try {
       return presetOfOptions(gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir)));
     } catch {
@@ -1071,7 +1097,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
     effectsFromGame(instance); // changed in this game's panel while the launcher was closed
-    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), graphics: graphicsPreset(instance), effects: settings.get().gameEffects };
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, effects: settings.get().gameEffects };
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
     if (res.active) launchedWith.set(instance.id, { args, account: settings.get().selectedAccount });
     else launchedWith.delete(instance.id);
@@ -1222,12 +1248,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     }
     return { conflicts, warnings };
   }
+  /** How much memory the launcher would pick itself – less with „Słaby komp / laptop” on (jvm.js weakMemory). */
+  const advisedMemory = (instance, usual, totalMem, modCount) => (maxFps.status(instance).weak.on ? weakMemory(totalMem, { modCount, loader: instance.loader }) : usual);
   /** The same for an instance as it is this moment – { conflicts: [], warnings: [] } when the computer cannot be read. */
   function healthNow(instance, memoryMb, modCount) {
     try {
       const sys = systemInfo(gpuInfo(), display());
       const rec = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, modCount);
-      return healthOf(instance, { memoryMb, modCount, sys, advisedMb: rec.memoryMb, gpuClass: rec.gpuClass });
+      return healthOf(instance, { memoryMb, modCount, sys, advisedMb: advisedMemory(instance, rec.memoryMb, sys.totalMem, modCount), gpuClass: rec.gpuClass });
     } catch {
       return { conflicts: [], warnings: [] };
     }
@@ -1282,11 +1310,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return {
       system: sys,
       current,
+      // „Słaby komp / laptop” and „Potato graphics” – what is on here, and whether this looks like a computer for them
+      boost: { ...maxFps.status(instance), advised: weakComputer({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu }), memoryMb: weakMemory(sys.totalMem, { modCount, loader: instance.loader }) },
       gameGpu: seen,
       modCount,
       recommendation,
       // „Kontrola modów” and „Przed startem” – what is wrong or risky in this instance right now.
-      health: healthOf(instance, { memoryMb, modCount, sys, advisedMb: recommendation.memoryMb, gpuClass: recommendation.gpuClass }),
+      health: healthOf(instance, { memoryMb, modCount, sys, advisedMb: advisedMemory(instance, recommendation.memoryMb, sys.totalMem, modCount), gpuClass: recommendation.gpuClass }),
       presets: Object.fromEntries(Object.entries(OPTION_PRESETS).map(([k, v]) => [k, v.label])),
       // The frame limit each preset would write on this monitor.
       maxFps: Object.fromEntries(Object.keys(OPTION_PRESETS).map((k) => [k, maxFpsFor(k, sys.refreshHz)])),
@@ -1331,6 +1361,16 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (withMods) {
       const planned = await optimizer.plan(instance, { turbo, shaders });
       result = await optimizer.installMods(instance, planned, { onProgress: (p) => emit('task:progress', { instanceId, ...p }) });
+      // Mods „Słaby komp / laptop” switched off when it went are in the folder already: the ones wanted here go on again.
+      const undone = maxFps.record(instance)?.undone ?? [];
+      const back = planned.mods.filter((m) => m.installed && m.off && undone.includes(m.version?.projectId));
+      for (const m of back) {
+        const file = content.installedProjects(instance).get(m.version.projectId)?.file;
+        if (file) content.setEnabled(instance, 'mod', file, true);
+        result.installed.push(m.name);
+        result.added?.push({ slug: m.slug, name: m.name, why: m.why, tier: m.tier });
+      }
+      if (back.length) maxFps.taken(instance, [...back.map((m) => m.version.projectId), ...wakeLibraries(instance, undone)]);
       instance = instances.patchInternal(instance.id, { optimized: true, optimizedFor: `${instance.mcVersion}|${instance.loader}` });
       // The newest builds of some Turbo mods ask for a current mod loader.
       if (turbo && instance.loaderVersion) result.warnings.push('Dodatki Turbo mogą wymagać najnowszego loadera – jeśli gra zgłosi niezgodne mody, ustaw w instancji wersję loadera „Najnowsza zalecana”.');
@@ -1341,7 +1381,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (presetLater) {
       if (!OPTION_PRESETS[optionsPreset]) throw new Error('Nieznany preset grafiki.');
       presetsWaiting.set(instance.id, optionsPreset);
-    } else if (optionsPreset) writeOptionsPreset(instance.dir, optionsPreset, { refreshHz: refreshHz(), mcVersion: instance.mcVersion });
+    } else if (optionsPreset) {
+      if (!OPTION_PRESETS[optionsPreset]) throw new Error('Nieznany preset grafiki.');
+      writePreset(instance, optionsPreset, refreshHz());
+    }
     const s = settings.get();
     const java = javaOf(instance, s);
     const modCount = countMods(instance.dir);
@@ -1364,6 +1407,214 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     };
     return { ...result, summary };
   }
+
+  /**
+   * „Słaby komp / laptop” and „Potato graphics” on or off: { weak?: boolean, potato?: boolean } (maxfps.js – what they
+   * write and how it goes back). Never under a running game: it writes its options once more when it closes.
+   * Returns { status, done: [what was switched: 'weak-on' | 'weak-off' | 'potato-on' | 'potato-off'], summary? (mode on),
+   * undo? (mode off), warnings }.
+   */
+  async function boost(instanceId, { weak, potato } = {}) {
+    const instance = idle(instanceId, 'zapisuje ustawienia jeszcze raz przy wyjściu');
+    if (optimizing.has(instance.id) || contentTasks.has(instance.id)) throw new Error('Poczekaj, aż skończy się poprzednia instalacja modów.');
+    optimizing.add(instance.id);
+    try {
+      // Battery values of „Tryb laptopa” go off first (the next start on battery puts them back over what is set now),
+      // so neither record takes the other's values for the player's.
+      laptop.restore(instance);
+      const was = maxFps.status(instance);
+      const out = { done: [], warnings: [] };
+      if (weak === true) {
+        out.summary = await weakOn(instance, out);
+        out.done.push('weak-on');
+      } else if (weak === false && was.weak.on) {
+        out.undo = weakOff(instance);
+        out.done.push('weak-off');
+      }
+      if (typeof potato === 'boolean' && potato !== was.potato.on) {
+        const res = await maxFps.setPotato(instance, potato);
+        if (potato) out.potatoLater = !res.placed; // the game is not downloaded yet: the pack is made before its first start
+        out.done.push(potato ? 'potato-on' : 'potato-off');
+      }
+      return { ...out, status: maxFps.status(instance) };
+    } finally {
+      optimizing.delete(instance.id);
+    }
+  }
+  /** The shader pack of an instance switched off / on again in Iris' settings. True when that changed something. */
+  function shaderSwitch(instance, on) {
+    const conf = readIrisConfig(instance.dir);
+    if (!conf?.shaderPack || (conf.enableShaders !== 'false') === on) return false;
+    writeIrisConfig(instance.dir, { enableShaders: on ? 'true' : 'false' });
+    return true;
+  }
+  /** Everything „Słaby komp / laptop” does. What it changes is written into its record before it is changed. */
+  async function weakOn(start, out) {
+    let instance = start;
+    const modded = instance.loader !== 'vanilla';
+    const earlier = maxFps.record(instance);
+    const again = earlier?.weak ?? null; // switched on already: new mods come along, the player's own changes since stay
+    const mods = { added: [], already: 0, missing: [], failed: [], installed: [], switchedOn: [] };
+    const added = new Set(again?.added ?? []);
+    let extrasOff = again?.extrasOff ?? [];
+    let extraNames = [];
+    let shaders = Boolean(again?.shaders);
+    const heavy = new Set(GAME_EXTRAS.filter((m) => m.heavy).map((m) => m.slug));
+    const changes = (more = {}) => ({ added: [...added], extrasOff, shaders, ...more });
+
+    if (modded) {
+      let planned = null;
+      try {
+        planned = await optimizer.plan(instance, { turbo: true, weak: true, threads: os.cpus().length });
+      } catch (err) {
+        out.warnings.push(`Mody nie zostały pobrane – brak połączenia z Modrinth (${err.message}). Reszta jest ustawiona; kliknij „Dobierz jeszcze raz”, gdy internet wróci.`);
+      }
+      const items = content.list(instance, 'mod');
+      // Mods the last „Wróć” switched off are simply switched on again – they are this mode's own.
+      for (const id of earlier?.undone ?? []) {
+        const item = items.find((m) => m.projectId === id && !m.enabled);
+        if (!item) continue;
+        added.add(id);
+        mods.switchedOn.push({ id, name: item.title, file: item.file });
+      }
+      // „Podstawowe” of an instance the launcher optimises anyway are not this mode's: they stay when it goes.
+      const todo = planned?.mods.filter((m) => m.available && !m.installed) ?? [];
+      const mine = todo.filter((m) => !(instance.optimized && m.tier === 'core'));
+      for (const m of mine) added.add(m.version.projectId);
+      // Heavy „Ulepszenia gry” (moving light, far terrain, falling leaves, echo…) rest as long as the mode is on.
+      const off = items.filter((m) => m.enabled && m.projectId && heavy.has(m.slug));
+      extrasOff = [...new Set([...extrasOff, ...off.map((m) => m.projectId)])];
+      extraNames = off.map((m) => m.title);
+      maxFps.weakOn(instance, changes());
+      for (const m of mods.switchedOn) content.setEnabled(instance, 'mod', m.file, true);
+      for (const m of off) content.setEnabled(instance, 'mod', m.file, false);
+      if (planned) {
+        const res = await optimizer.installMods(instance, planned, { onProgress: (p) => emit('task:progress', { instanceId: instance.id, ...p }) });
+        out.warnings.push(...res.warnings);
+        for (const m of mine) added.delete(m.version.projectId); // (what did not come is not ours to switch off later)
+        for (const id of cameSince(instance, items, todo.filter((m) => !mine.includes(m)))) added.add(id);
+        Object.assign(mods, { added: res.added, already: planned.mods.filter((m) => m.installed).length, missing: res.missing, failed: res.failed, installed: res.installed });
+        mods.leftOut = [...new Set(PERFORMANCE_MODS.filter((m) => m.threads > os.cpus().length).map((m) => m.name))]; // (they spread work over threads this processor does not have)
+      }
+    }
+
+    // Shaders off (Iris keeps the pack and its settings).
+    const conf = readIrisConfig(instance.dir);
+    if (conf?.shaderPack && conf.enableShaders !== 'false') shaders = true;
+
+    // Memory, Java flags and priority of this instance; what was there stays in the record.
+    const modCount = countMods(instance.dir);
+    const want = { memoryMb: weakMemory(os.totalmem(), { modCount, loader: instance.loader }), jvmPreset: 'recommended', processPriority: 'high' };
+    const fields = { ...(again?.instance ?? {}) };
+    for (const [key, set] of Object.entries(want)) if (!fields[key] || instance[key] === fields[key].set) fields[key] = { was: fields[key] ? fields[key].was : (instance[key] ?? null), set };
+    if (modded && !fields.optimized) fields.optimized = { was: Boolean(instance.optimized), set: true, for: instance.optimizedFor ?? null };
+    const patch = Object.fromEntries(Object.keys(want).filter((key) => fields[key].set === want[key]).map((key) => [key, want[key]]));
+
+    maxFps.weakOn(instance, changes({ instance: fields, undone: [] }));
+    if (shaders) shaderSwitch(instance, false);
+    instance = instances.update(instance.id, patch);
+    if (modded) instance = instances.patchInternal(instance.id, { optimized: true, optimizedFor: `${instance.mcVersion}|${instance.loader}` }) ?? instance;
+    const scaled = content.list(instance, 'mod').some((m) => m.enabled && m.slug === 'renderscale');
+    return {
+      mods: modded ? mods : null,
+      extrasOff: extraNames,
+      shaders,
+      memoryMb: want.memoryMb,
+      memoryWas: fields.memoryMb.was,
+      renderScale: scaled ? RENDER_SCALE : null,
+      turboMode: clientInGame(instance),
+      health: healthNow(instance, want.memoryMb, countMods(instance.dir)),
+    };
+  }
+  /**
+   * The projects that are in the instance now and were not in `before` (content.list) – the mods of the mode and what they
+   * need (Mod Menu for RenderScale, Cloth Config…): all of it goes when the mode goes, unless something else needs it by
+   * then. Not `usual` (planned mods the launcher puts into such an instance anyway) and never Fabric API: mods name its
+   * parts, and Hammer Client needs it as well.
+   */
+  function cameSince(instance, before, usual) {
+    const known = new Set([...before.map((x) => x.projectId), ...usual.map((m) => m.version?.projectId)]);
+    return content.list(instance, 'mod').filter((x) => x.projectId && !known.has(x.projectId) && x.slug !== 'fabric-api').map((x) => x.projectId);
+  }
+  /** Mods „Słaby komp / laptop” got on another game version join its list, so they go with it. */
+  function modeTakes(instance, planned, before) {
+    const weak = maxFps.record(instance)?.weak;
+    if (!weak) return;
+    const usual = weak.instance.optimized?.was ? planned.mods.filter((m) => m.tier === 'core') : [];
+    const mine = cameSince(instance, before, usual);
+    if (mine.length) maxFps.weakOn(instance, { added: [...weak.added, ...mine] });
+  }
+  /** „Wróć do poprzednich ustawień”: exactly what the mode changed goes back; what the player changed since stays. */
+  function weakOff(instance) {
+    const record = maxFps.record(instance)?.weak;
+    const list = instance.loader === 'vanilla' ? [] : content.list(instance, 'mod');
+    // Its mods are switched off, not deleted – except one that another mod needs by now (Sodium for an Iris that came later).
+    const mine = list.filter((m) => m.enabled && m.projectId && record.added.includes(m.projectId));
+    const off = withoutNeeded(instance, list, mine);
+    const undo = maxFps.weakOff(instance, { undone: off.map((m) => m.projectId) });
+    const problems = [];
+    const flip = (item, on) => {
+      try {
+        content.setEnabled(instance, 'mod', item.file, on);
+        return true;
+      } catch (err) {
+        problems.push(err.message);
+        return false;
+      }
+    };
+    const modsOff = off.filter((m) => flip(m, false)).map((m) => m.title);
+    const extrasOn = list.filter((m) => !m.enabled && record.extrasOff.includes(m.projectId)).filter((m) => flip(m, true)).map((m) => m.title);
+    const shaders = undo.shaders && shaderSwitch(instance, true);
+    const patch = {};
+    for (const key of ['memoryMb', 'jvmPreset', 'processPriority']) {
+      const f = undo.instance[key];
+      if (f && instance[key] === f.set) patch[key] = f.was;
+    }
+    let after = Object.keys(patch).length ? instances.update(instance.id, patch) : instance;
+    const opt = undo.instance.optimized;
+    if (opt && !opt.was) after = instances.patchInternal(instance.id, { optimized: false, optimizedFor: opt.for ?? null }) ?? after;
+    return { modsOff, extrasOn, shaders, graphics: undo.back.length > 0, memoryMb: 'memoryMb' in patch ? patch.memoryMb : undefined, problems };
+  }
+  /** Of these mods the ones no other switched-on mod needs (read from the jars: `depends`, by the ids they answer to). */
+  function withoutNeeded(instance, list, wanted) {
+    let off = [...wanted];
+    const meta = new Map();
+    const metaOf = (m) => {
+      if (!meta.has(m.file)) meta.set(m.file, readJarMeta(path.join(content.folder(instance, 'mod'), m.file)));
+      return meta.get(m.file);
+    };
+    const byId = new Map(off.flatMap((m) => [m.modId, metaOf(m)?.id, ...(metaOf(m)?.provides ?? [])].filter(Boolean).map((id) => [id, m])));
+    for (let changed = true; changed && off.length; ) {
+      changed = false;
+      const stay = list.filter((m) => m.enabled && !off.includes(m));
+      for (const id of new Set(stay.flatMap((m) => metaOf(m)?.depends ?? []))) {
+        const needed = byId.get(id);
+        if (!needed || !off.includes(needed)) continue;
+        off = off.filter((m) => m !== needed);
+        changed = true;
+      }
+    }
+    return off;
+  }
+  /** Switched-off libraries among these projects that a switched-on mod needs go on again. → their project ids. */
+  function wakeLibraries(instance, projectIds) {
+    const woken = [];
+    const meta = (m) => readJarMeta(path.join(content.folder(instance, 'mod'), m.enabled ? m.file : `${m.file}.disabled`));
+    for (let more = true; more; ) {
+      more = false;
+      const list = content.list(instance, 'mod');
+      const needs = new Set(list.filter((m) => m.enabled).flatMap((m) => meta(m)?.depends ?? []));
+      for (const m of list.filter((x) => !x.enabled && projectIds.includes(x.projectId))) {
+        const own = meta(m);
+        if (!own || ![own.id, ...own.provides].some((id) => needs.has(id))) continue;
+        content.setEnabled(instance, 'mod', m.file, true);
+        woken.push(m.projectId);
+        more = true;
+      }
+    }
+    return woken;
+  }
+  const clientInGame = (instance) => instance.hammerClient !== false && ['fabric', 'quilt'].includes(instance.loader) && hammerClient().versions.includes(instance.mcVersion);
 
   /**
    * „Shadery dopasowane do komputera” changes iris.properties and may install Iris and Sodium: never under a running
@@ -2553,6 +2804,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     launch,
     optimizerInfo,
     applyOptimization,
+    boost,
     /** „Shadery dopasowane do komputera” (Optymalizacja) – a pack picked for the graphics card, see shaders.js. */
     shaders: {
       info: async (id) => shaders.info(need(id), systemInfo(gpuInfo(), display())),

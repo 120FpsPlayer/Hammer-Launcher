@@ -34,6 +34,19 @@ function recommendMemory(totalBytes, { modCount = 0, loader = 'vanilla' } = {}) 
   return Math.max(1024, Math.min(mb, cap)) - (Math.max(1024, Math.min(mb, cap)) % 256);
 }
 
+/**
+ * RAM for „Słaby komp / laptop”: the mode draws a quarter of the usual terrain, so the game needs less – and on a
+ * computer with little memory (the graphics chip in the processor takes its own out of it, too) every gigabyte left
+ * to Windows is one it does not swap to the disk. Never more than the usual advice; an instance with a big modpack
+ * keeps that advice – mods need their room whatever the settings are.
+ */
+function weakMemory(totalBytes, { modCount = 0, loader = 'vanilla' } = {}) {
+  const usual = recommendMemory(totalBytes, { modCount, loader });
+  if (modCount >= 80) return usual;
+  const totalMb = Math.floor(totalBytes / MB);
+  return Math.min(usual, totalMb <= 8192 ? 2560 : totalMb <= 16384 ? 3072 : 4096);
+}
+
 const BASE = ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8'];
 
 const RECOMMENDED = [
@@ -155,4 +168,4 @@ function memoryFromCustom(custom) {
   return m[2].toLowerCase() === 'g' ? Number(m[1]) * 1024 : Number(m[1]);
 }
 
-module.exports = { recommendMemory, initialMemory, jvmArgs, effectivePreset, zgcSupported, splitArgs, memoryFromCustom, RECOMMENDED, ZGC, ZGC_MIN_MB, JIT };
+module.exports = { recommendMemory, weakMemory, initialMemory, jvmArgs, effectivePreset, zgcSupported, splitArgs, memoryFromCustom, RECOMMENDED, ZGC, ZGC_MIN_MB, JIT };

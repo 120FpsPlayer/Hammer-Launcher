@@ -113,6 +113,15 @@ test('updates: Modrinth knows a newer version → it replaces the old file and k
   assert.deepEqual(fs.readdirSync(path.join(instance.dir, 'mods')), ['sodium-0.6.1.jar.disabled']);
 });
 
+test('install: a required library that is there but switched off is switched on again', async () => {
+  const { content, instance } = setup();
+  await content.install(instance, { projectId: 'entityculling', type: 'mod' });
+  content.remove(instance, 'mod', 'entityculling-1.7.jar');
+  content.setEnabled(instance, 'mod', 'fabric-api-0.110.jar', false);
+  await content.install(instance, { projectId: 'entityculling', type: 'mod' });
+  assert.deepEqual(fs.readdirSync(path.join(instance.dir, 'mods')).sort(), ['entityculling-1.7.jar', 'fabric-api-0.110.jar']);
+});
+
 test('installVersion: exactly the version given – no dependency lookup, nothing newer, another version of the project replaced', async () => {
   const { content, instance, fetchFn, files } = setup();
   // EntityCulling requires Fabric API – an exact install takes the one file and asks Modrinth for nothing.
@@ -160,6 +169,13 @@ test('install: a library the jar itself needs comes along when Modrinth forgot t
   const res2 = await second.content.install(second.instance, { projectId: 'moreculling', type: 'mod' });
   assert.deepEqual(res2.installed, ['More Culling']);
   assert.deepEqual(fs.readdirSync(path.join(second.instance.dir, 'mods')).sort(), ['moreculling-0.24.6.jar', 'my-cloth.jar']);
+
+  // the library is there but switched off („Wróć do poprzednich ustawień” does that): it goes on again – Fabric would
+  // refuse to start the game without it
+  content.remove(instance, 'mod', 'moreculling-0.24.6.jar');
+  content.setEnabled(instance, 'mod', 'cloth-config-11.1.136.jar', false);
+  await content.install(instance, { projectId: 'moreculling', type: 'mod' });
+  assert.deepEqual(fs.readdirSync(path.join(instance.dir, 'mods')).sort(), ['cloth-config-11.1.136.jar', 'moreculling-0.24.6.jar']);
 });
 
 test('install: when the library the jar needs cannot be had, the mod does not stay behind', async () => {

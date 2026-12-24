@@ -104,7 +104,7 @@ const api = {
     undo: (id) => call('updates:undo', id),
     points: (id) => call('updates:points', id),
   },
-  optimizer: { info: (id) => call('optimizer:info', id), plan: (id, o) => call('optimizer:plan', id, o), apply: (id, o) => call('optimizer:apply', id, o) },
+  optimizer: { info: (id) => call('optimizer:info', id), plan: (id, o) => call('optimizer:plan', id, o), apply: (id, o) => call('optimizer:apply', id, o), boost: (id, o) => call('optimizer:boost', id, o) },
   shaders: { info: (id) => call('shaders:info', id), apply: (id, o) => call('shaders:apply', id, o), enable: (id, on) => call('shaders:enable', id, on), remove: (id) => call('shaders:remove', id) },
   servers: {
     list: (id) => call('servers:list', id),

@@ -1016,6 +1016,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('optimizer:info', (id) => s().optimizerInfo(id));
     handle('optimizer:plan', (id, opts) => s().optimizer.plan(inst(id), opts));
     handle('optimizer:apply', (id, opts) => s().applyOptimization(id, opts));
+    // „Słaby komp / laptop” and „Potato graphics” (maxfps.js): { weak?: boolean, potato?: boolean }
+    handle('optimizer:boost', (id, opts) => s().boost(id, { ...(typeof opts?.weak === 'boolean' && { weak: opts.weak }), ...(typeof opts?.potato === 'boolean' && { potato: opts.potato }) }));
     // „Shadery dopasowane do komputera”: Iris and a shader pack picked for the graphics card (shaders.js).
     handle('shaders:info', (id) => s().shaders.info(id));
     handle('shaders:apply', (id, opts) => s().shaders.apply(id, { slug: str(opts?.slug) }));
