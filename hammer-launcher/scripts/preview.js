@@ -964,6 +964,7 @@ function mock() {
         const out = { done: [], warnings: [] };
         if (opts?.weak === true) {
           b.weak = { on: true, at: Date.now(), graphics: 'mode' };
+          instances.find((x) => x.id === id).memoryMb = 3072;
           out.done.push('weak-on');
           out.summary = {
             mods: {
@@ -980,6 +981,7 @@ function mock() {
         }
         if (opts?.weak === false && b.weak.on) {
           b.weak = { on: false, at: null, graphics: null };
+          instances.find((x) => x.id === id).memoryMb = null;
           out.done.push('weak-off');
           out.undo = { modsOff: ['ModernFix', 'Entity Culling', 'ScalableLux', 'RenderScale'], extrasOn: ['LambDynamicLights'], shaders: true, graphics: true, memoryMb: null, problems: [] };
         }
@@ -1013,7 +1015,7 @@ function mock() {
           presets: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' },
           maxFps: { low: 120, fps: 260, balanced: 144, quality: 260 },
           java: { major, known: true, own: false, zgc: major >= 21 },
-          jvm: { memoryMb: 4096, zgcMinMb: 4096, zgcRuns: major >= 21 ? 'zgc' : 'recommended', flags: { recommended: major >= 25 ? [...g1, '-XX:+UseCompactObjectHeaders'] : g1, zgc: ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+OmitStackTraceInFastThrow'], vanilla: g1.slice(0, 3) }, initialMb: { recommended: 4096, zgc: 4096, vanilla: null } },
+          jvm: { memoryMb: optBoost(i.id).weak.on ? 3072 : 4096, zgcMinMb: 4096, zgcRuns: major >= 21 ? 'zgc' : 'recommended', flags: { recommended: major >= 25 ? [...g1, '-XX:+UseCompactObjectHeaders'] : g1, zgc: ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+OmitStackTraceInFastThrow'], vanilla: g1.slice(0, 3) }, initialMb: { recommended: 4096, zgc: 4096, vanilla: null } },
         };
       },
       plan: async (id, opts) => (await wait(), opts?.extras ? optExtrasPlan(id) : { supported: true, mods: [

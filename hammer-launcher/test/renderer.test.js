@@ -441,6 +441,7 @@ ui('Optymalizacja: „Słaby komp / laptop” and „Potato graphics” – what
     assert.doesNotMatch(report, /\+\d+ FPS|\d+ FPS więcej/);
     await page.keyboard.press('Escape');
     await until(() => document.querySelector('.opt-boost.weak.on') && /Najniższa/.test(document.querySelector('.opt-stats').textContent));
+    assert.match(await page.locator('.opt-stats').innerText(), /3 GB · z trybu/, 'the memory is the mode’s, not „ręcznie”');
     // Potato is a switch of its own; a refusal puts it back
     await page.evaluate(() => (window.__boostFails = true));
     await page.locator('.opt-boost.potato label.switch').click();
@@ -457,6 +458,7 @@ ui('Optymalizacja: „Słaby komp / laptop” and „Potato graphics” – what
     await page.locator('.opt-boost.weak button', { hasText: 'Wróć do poprzednich ustawień' }).click();
     await page.locator('.toast', { hasText: 'Wróciły Twoje poprzednie ustawienia' }).waitFor();
     await until(() => !document.querySelector('.opt-boost.weak.on') && document.querySelector('.opt-boost.potato.on'));
+    assert.match(await page.locator('.opt-stats').innerText(), /4 GB · auto/);
     assert.deepEqual((await page.evaluate(() => window.__boosts)).at(-1), { id: 'hammershop', weak: false });
   });
 });

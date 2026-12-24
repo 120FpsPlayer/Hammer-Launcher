@@ -489,6 +489,7 @@
       const boost = info.boost ?? {};
       const gfxNow = boost.potato?.on ? ['ok', 'Potato', 'Włączone Potato graphics – Twoje ustawienia są zapisane'] : boost.weak?.on && boost.weak.graphics === 'mode' ? ['ok', 'Najniższa', 'Ustawił ją tryb „Słaby komp / laptop” – Twoje ustawienia są zapisane'] : cur.graphics ? ['ok', gfxTitle(cur.graphics), 'Zestaw ustawień grafiki tej instancji'] : cur.untouched ? ['todo', 'Domyślna', 'Ustawienia grafiki prosto z gry – nikt ich jeszcze nie dobrał do komputera'] : ['ok', 'Własna', 'Twoje własne ustawienia grafiki – launcher ich nie rusza'];
       const auto = i.memoryMb == null && state.settings.memoryMb == null;
+      const modeRam = Boolean(info.boost?.weak.on) && i.memoryMb != null && i.memoryMb === info.boost.memoryMb; // set by „Słaby komp / laptop”
       const jvmNow = i.jvmPreset ?? state.settings.jvmPreset ?? 'recommended';
       const conflicts = info.health?.conflicts ?? [];
       const warnings = (info.health?.warnings ?? []).filter((w) => w.level === 'warning');
@@ -500,7 +501,7 @@
           'div.opt-stats',
           tile(mods[0], 'bolt', 'Mody FPS', mods[1], () => goTo('mods'), 'Mody wydajnościowe z zestawu podstawowego'),
           tile(gfxNow[0], 'palette', 'Grafika', gfxNow[1], () => goTo('gfx'), gfxNow[2]),
-          tile('ok', 'memory', 'Pamięć', `${fmt.mb(info.jvm.memoryMb)} · ${auto ? 'auto' : 'ręcznie'}`, () => goTo('java'), auto ? 'Launcher dobiera pamięć gry do komputera i liczby modów' : 'Pamięć gry ustawiona ręcznie'),
+          tile('ok', 'memory', 'Pamięć', `${fmt.mb(info.jvm.memoryMb)} · ${auto ? 'auto' : modeRam ? 'z trybu' : 'ręcznie'}`, () => goTo('java'), auto ? 'Launcher dobiera pamięć gry do komputera i liczby modów' : modeRam ? 'Pamięć dobrana przez tryb „Słaby komp / laptop”' : 'Pamięć gry ustawiona ręcznie'),
           tile('ok', 'java', 'Flagi Javy', JVM_SHORT[jvmNow === 'zgc' ? (info.jvm.zgcRuns ?? 'zgc') : jvmNow] ?? jvmNow, () => goTo('java'), `Java ${info.java.major}`),
           tile(conflicts.length ? 'bad' : 'ok', 'shield', 'Kontrola modów', i.loader === 'vanilla' ? 'Bez modów' : conflicts.length ? `Napraw: ${conflicts.length}` : 'W porządku', conflicts.length ? toNotes : () => goTo('mods'), 'Czy mody w tej instancji się nie gryzą'),
           tile(warnings.length ? 'warn' : 'ok', 'play', 'Przed startem', warnings.length ? `Uwagi: ${warnings.length}` : notes ? `Rady: ${notes}` : 'Wszystko gra', notes ? toNotes : () => goTo('system'), 'Co może zepsuć najbliższy start gry: pamięć, dysk, zasięg widzenia, paczki tekstur'),
