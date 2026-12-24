@@ -2626,3 +2626,60 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){.fxp>i{animation:none;transform:translateX(calc(-100%*var(--best)/var(--frames)))}.fxg>i:before{animation:none}.hcos.fxt:hover .fxp,.hcos.fxt:hover .fxg{transform:none!important}}
 :root.fx-hold .fxp>i,:root.fx-hold .fxg>i:before{animation-play-state:paused}
 /* ══ Efekty – END ══ */
+
+/* ── „Edycja limitowana” (js/limited.js): the shelf at the top of the Sklep, the badge, the countdowns, the window, the wardrobe ── */
+.shop-limited{position:relative;isolation:isolate;overflow:hidden;margin-bottom:16px;padding:14px 16px 16px;border-radius:var(--r);border:1px solid rgba(255,138,61,.42);background:radial-gradient(90% 120% at 0 0,rgba(255,110,48,.2),transparent 62%),radial-gradient(70% 120% at 100% 0,rgba(var(--gold-glow),.13),transparent 70%),var(--panel);box-shadow:0 14px 34px -18px rgba(255,110,40,.5),inset 0 1px rgba(255,255,255,.06)}
+.shop-limited>*{position:relative;z-index:1}
+.shop-limited>.fx-aurora,.shop-limited>.fx-embers{position:absolute;z-index:0}
+.shop-limited-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px}
+.shop-limited-head .grow{display:grid;gap:1px;min-width:200px}
+.shop-limited-head .grow>b{font-size:17px;font-weight:900;letter-spacing:.01em;background:linear-gradient(180deg,#fff3d6,#ffb866 60%,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.shop-limited-head .grow>small{font-size:12.5px;color:var(--dim)}
+.shop-limited-ico{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:11px;color:#ffd9a8;background:linear-gradient(180deg,rgba(255,138,61,.35),rgba(255,90,40,.14));border:1px solid rgba(255,160,90,.5);box-shadow:0 0 18px rgba(255,120,50,.35)}
+.shop-limited-ico svg.i{width:18px;height:18px}
+.shop-limited-next{display:grid;justify-items:end;line-height:1.25}
+.shop-limited-next small{font-size:11px;color:var(--dim)}
+.shop-limited-next .lim-num{font-size:15px;color:#ffc27a}
+.shop-item.lim{border-color:rgba(255,138,61,.45)}
+.shop-item.lim .shop-item-pic{box-shadow:inset 0 0 26px rgba(255,120,50,.14)}
+.shop-badge.lim{color:#fff1de;border-color:rgba(255,160,90,.75);background:linear-gradient(180deg,rgba(255,122,47,.94),rgba(196,58,16,.94));text-transform:uppercase;letter-spacing:.05em;box-shadow:0 0 12px rgba(255,110,40,.45)}
+.lim-num{font-variant-numeric:tabular-nums}
+.lim-left{display:inline-flex;align-items:center;gap:4px;margin-top:3px;font-size:11.5px;color:var(--dim);white-space:nowrap}
+.lim-left svg.i{width:11px;height:11px}
+.lim-left b{color:var(--accent2)}
+.lim-left.warm,.lim-left.warm b{color:#ffab5e}
+.lim-left.hot,.lim-left.hot b{color:#ff7a5c}
+.lim-left.on-offer{margin:0;padding:2px 9px;border-radius:999px;color:#ffe3bf;background:rgba(14,9,6,.62);border:1px solid rgba(255,160,90,.45)}
+.lim-box{display:flex;align-items:center;gap:12px;margin:2px 0 10px;padding:11px 14px;border-radius:var(--r2);border:1px solid rgba(255,138,61,.45);background:linear-gradient(120deg,rgba(255,110,48,.17),rgba(255,110,48,.04))}
+.lim-box>svg.i{width:20px;height:20px;flex:none;color:#ffb066}
+.lim-box>div{display:grid;gap:2px;flex:1;min-width:0}
+.lim-box b{font-size:14px}
+.lim-box small{font-size:12px;line-height:1.45;color:var(--dim)}
+.lim-box>.lim-box-left{flex:none;justify-items:end}
+.lim-box-left .lim-num{font-size:17px;font-weight:900;color:#ffc27a}
+.lim-box.warm .lim-num{color:#ff9d4d}
+.lim-box.hot{border-color:rgba(255,100,70,.65)}
+.lim-box.hot .lim-num,.lim-box.hot>svg.i{color:#ff7a5c}
+.lim-box.own{border-color:rgba(94,224,141,.38);background:linear-gradient(120deg,rgba(94,224,141,.12),rgba(94,224,141,.02))}
+.lim-box.own>svg.i{color:var(--ok)}
+.lim-box.over{border-color:var(--line2);background:rgba(255,255,255,.03)}
+.lim-box.over>svg.i{color:var(--dim)}
+.shop-buy-info.gone h3{color:var(--dim)}
+/* the wardrobe (the mark sits on the tile's edge, so it never covers the picture): how long a locked one can still be got, „Limitowana” on the player's own, „Już niedostępna” */
+.hcos,.hcape,.hemote{position:relative}
+.lim-mark{position:absolute;left:8px;top:-8px;z-index:2;display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 6px;border-radius:9px;font-size:10px;font-weight:800;color:#ffd9a8;background:rgba(20,11,6,.86);border:1px solid rgba(255,160,90,.6);white-space:nowrap;pointer-events:none}
+.lim-mark svg.i{width:9px;height:9px}
+.lim-mark b,.lim-mark span{font-size:inherit;color:inherit!important}
+.lim-mark.warm{color:#ffab5e}
+.lim-mark.hot{color:#ff8a6b;border-color:rgba(255,100,70,.75)}
+.lim-mark.own{color:#fff1de;border-color:rgba(255,160,90,.75);background:linear-gradient(180deg,rgba(214,92,30,.95),rgba(146,44,12,.95))}
+.lim-since{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffb866!important}
+.lim-closed{color:var(--dim)}
+.lim-closed.waits{color:#ffb866}
+.hcos.closed .hcos-lock,.hcape.closed .hcape-lock,.hemote.closed .hcos-lock{color:var(--dim)}
+.hcape.closed .hcape-lock{border-color:var(--line2)}
+.hcos.closed .hcos-frame>:first-child,.hcape.closed .hcape-pic>:first-child{filter:brightness(.42) saturate(.15)}
+.lim-line{display:inline-flex;align-items:center;gap:4px;color:#ffb866!important}
+.lim-line svg.i{width:10px;height:10px}
+@media (max-width:860px){.shop-limited-next{justify-items:start}}
+.shop-limited .shop-items{grid-template-columns:repeat(auto-fit,minmax(156px,226px))}

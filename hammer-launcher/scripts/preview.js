@@ -361,9 +361,14 @@ function mock() {
   window.__plusSet = (set) => (plus.set = structuredClone(set ?? PLUS_SET));
   const PLUS_PERCENT = 50;
   const LIST_OF = { cape: 'capes', emote: 'emotes', sky: 'skies' };
-  const inPlusSet = (slot, id) => (plus.set[LIST_OF[slot] ?? slot] ?? []).includes(id);
+  // „Edycja limitowana” (hammershop-bot/src/web/limited.js): window.__limited({ 'wings/galaxy': { until, from? } }) – such a
+  // thing is on the shelves only while it runs, never in Hammer+'s set, and stays with whoever has it. None by default.
+  let editions = {};
+  const editionState = (key) => (!editions[key] ? null : Date.now() >= editions[key].until ? 'over' : editions[key].from > Date.now() ? 'waits' : 'runs');
+  const keyOfItem = (i) => (i.type === 'cosmetic' ? `${i.slot}/${i.ref}` : i.type === 'emote' ? `emote/${i.emote}` : `item/${i.id}`);
+  const inPlusSet = (slot, id) => !editions[`${slot}/${id}`] && (plus.set[LIST_OF[slot] ?? slot] ?? []).includes(id);
   const viaPlus = (slot, id) => plus.active && inPlusSet(slot, id);
-  const codesState = () => ({ items: plus.codeItems.map((i) => ({ ...i })), unlocked: codeUnlocked(), plusSet: structuredClone(plus.set), plusPercent: PLUS_PERCENT, titles: STYLES.length ? GOALS.map((t) => ({ ...t })) : [] });
+  const codesState = () => ({ items: plus.codeItems.map((i) => ({ ...i, ...(editions[keyOfItem(i)] && { limited: { ...editions[keyOfItem(i)] } }) })), unlocked: codeUnlocked(), plusSet: structuredClone(plus.set), plusPercent: PLUS_PERCENT, titles: STYLES.length ? GOALS.map((t) => ({ ...t })) : [] });
   const wornLook = () => Object.fromEntries(Object.entries(plus.look).map(([slot, id]) => [slot, id && (viaPlus(slot, id) || (codeUnlocked()[slot] ?? []).includes(id)) ? id : '']));
   const LOOK_SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'title', 'entrance', ...WARDROBE];
   const cosmeticState = () => ({ items: [...(window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...HELD.map((c) => ({ ...c }))], ...NO_LOOK, ...wornLook(), plus: plus.active, owned: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, codeUnlocked()[slot]])), inPlus: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, [...plus.set[slot]]])) });
@@ -443,10 +448,16 @@ function mock() {
     return (window.__noOffers ? [] : all).map((o, i) => ({ ...o, featured: (o.featured || n > 3) && i < n, ...(live.has(o.id) && { subscribed: true }) }));
   };
   const plusUntil = () => (plus.active ? Math.max(UNTIL * 1000, Date.now() + 25 * 864e5) : null);
+  /** The shelves with the limited editions as the website leaves them: outside its dates only the owner gets an entry. */
+  const shelvesNow = () =>
+    shopCatalogue()
+      .filter((e) => e.owned || !['over', 'waits'].includes(editionState(e.key)))
+      .map((e) => (editions[e.key] ? { ...e, limited: { ...editions[e.key] }, ...(e.owned && { got: plus.codeItems.find((i) => i.shopKey === e.key)?.at ?? Date.now() }) } : e));
   const shopState = () => ({
+    skew: 0, limited: Object.fromEntries(Object.entries(editions).filter(([key]) => !key.startsWith('item/')).map(([key, x]) => [key, { ...x }])),
     hammers: wallet.hammers, plus: plus.active, plusPercent: PLUS_PERCENT, daily: { amount: 10, available: plus.active && !wallet.claimed, claimed: wallet.claimed, resetsIn: 7 * 3600e3 + 12 * 60e3 },
     payments: wallet.payments, packs: SHOP_PACKS.map((p) => ({ ...p })), currency: 'pln', deal: shopOwned(SHOP_DEAL.key) ? null : { ...SHOP_DEAL, endsIn: 7 * 3600e3 + 12 * 60e3 },
-    catalogue: shopCatalogue(), history: wallet.history.map((l) => ({ ...l })), at: Date.now(), account: { id: 'acc1', name: 'HammerGracz' },
+    catalogue: shelvesNow(), history: wallet.history.map((l) => ({ ...l })), at: Date.now(), account: { id: 'acc1', name: 'HammerGracz' },
     plans: window.__noPlans ? [] : SHOP_PLANS.map((p) => ({ ...p })), offers: shopOffers(), subscriptions: subs.map((x) => ({ ...x })), plusUntil: plusUntil(),
     // „Wspieraj twórcę” (hammershop-bot/src/web/shop.js supportJson) – window.__noSupport: a website before 2.0.1
     ...(!window.__noSupport && { supportPercent: 10, supportDays: 14, support: wallet.support && { ...wallet.support }, supportEnded: wallet.supportEnded && { ...wallet.supportEnded } }),
@@ -456,6 +467,7 @@ function mock() {
     window.__emit('hammers:update', st);
     return st;
   };
+  window.__limited = (map) => ((editions = { ...map }), shopTell());
   // „Wspieraj twórcę”: the support of the account – running (days left), ended after its 14 days, or none
   window.__support = (state = 'on', code = 'STREAM10', creator = 'StreamerPL') => {
     const since = state === 'ended' ? Date.now() - 15 * 864e5 : Date.now() - 3 * 864e5;
@@ -1409,6 +1421,7 @@ function mock() {
         await wait(250);
         shopGuard();
         const entry = shopCatalogue().find((e) => e.key === key);
+        if (editionState(key) === 'over') throw new Error(`„${entry?.name}” to edycja limitowana – można ją było zdobyć do 31 grudnia 2026, 18:00. Mają ją już tylko ci, którzy zdążyli. Nic nie zostało pobrane.`);
         if (!entry) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
         if (entry.owned) throw new Error('Masz już tę rzecz.'); // the bot's own words (hammershop-bot/src/web/shop.js)
         if (entry.inPlus) throw new Error('Masz to już w swoim Hammer+ – działa, dopóki masz Hammer+.');

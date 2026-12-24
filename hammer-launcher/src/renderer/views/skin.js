@@ -208,10 +208,46 @@
       const e = HS.shopUi.entryOf(key);
       return e && !e.owned ? e : null;
     };
-    /** Under a locked tile: its price in młotki when the Sklep sells it, „Hammer+” otherwise. */
-    const lockedSub = (key) => (shopEntry(key) ? HS.shopUi.coins(shopEntry(key).price, '.tile') : h('small', 'Hammer+'));
+    /** A thing whose limited edition is over or still to come: 'over' | 'waits' – null: it can be got (or was never limited). */
+    const closedEdition = (key) => {
+      const edition = key ? HS.shopUi.editionOf(key) : null;
+      return edition && edition.state !== 'runs' ? edition.state : null;
+    };
+    /** Under a locked tile: its price in młotki when the Sklep sells it, „Hammer+” otherwise – no price on what nobody can get now. */
+    const lockedSub = (key) => {
+      const closed = closedEdition(key);
+      if (closed) return h(`small.lim-closed.${closed}`, closed === 'over' ? 'Już niedostępna' : 'Wkrótce');
+      return shopEntry(key) ? HS.shopUi.coins(shopEntry(key).price, '.tile') : h('small', 'Hammer+');
+    };
     /** A click on a locked tile: the Sklep's window for that thing (bought, it stays for good) – or the Hammer+ page. */
-    const openLocked = (key) => (shopEntry(key) ? HS.shopUi.itemDialog(key, { onDone: afterShop }) : HS.go('plus'));
+    const openLocked = (key) => (shopEntry(key) || closedEdition(key) ? HS.shopUi.itemDialog(key, { onDone: afterShop }) : HS.go('plus'));
+    /* „Edycja limitowana” in the wardrobe (js/limited.js): the player's own – a mark and since when; one still to be had – how long */
+    /** What the account holds of a limited thing: the item with its edition and `at` (when it was got) – null. */
+    const myEdition = (key) => codes.items.find((i) => i.limited && (i.type === 'cosmetic' ? `${i.slot}/${i.ref}` : i.type === 'emote' ? `emote/${i.emote}` : i.cape) === key) ?? null;
+    /** The mark on a tile's picture: „Limitowana” on the player's own, „⏳ 2 dni” on one that can still be got. */
+    function editionMark(key, locked) {
+      if (!key) return null;
+      if (!locked) return myEdition(key) ? h('span.lim-mark.own', { title: ownEdition(myEdition(key)) }, icon('clock'), h('span', 'Limitowana')) : null;
+      const edition = HS.shopUi.editionOf(key);
+      return edition?.state === 'runs' ? HS.limited.mark(edition.until) : null;
+    }
+    /** „Edycja limitowana – masz ją od 24 grudnia 2026” */
+    const ownEdition = (item) => (item.at ? `Edycja limitowana – masz ją od ${fmt.date(item.at)}` : 'Edycja limitowana');
+    /** The line under the player's own limited thing: since when it is theirs (instead of „Kupione” / „Z kodu”). */
+    const ownSub = (key, sub) => {
+      const mine = key ? myEdition(key) : null;
+      return mine?.at ? h('small.lim-since', { title: ownEdition(mine) }, `Od ${fmt.day(mine.at)}`) : h('small', sub);
+    };
+    const editionOfTile = (key, own) => editionTitle(key, !own, null);
+    /** The title of a tile: a limited thing says so first. */
+    const editionTitle = (key, locked, title) => {
+      if (!key) return title;
+      if (!locked) return myEdition(key) ? ownEdition(myEdition(key)) : title;
+      const edition = HS.shopUi.editionOf(key);
+      if (!edition) return title;
+      const when = HS.limited.moment(edition.until);
+      return edition.state === 'over' ? `Edycja limitowana – była do zdobycia do ${when}` : edition.state === 'waits' ? `Edycja limitowana – do zdobycia od ${HS.limited.moment(edition.from)}` : `Edycja limitowana – do zdobycia do ${when}`;
+    };
     /** Something was bought (or put on) in the Sklep's window: what the account holds and wears is read again. */
     async function afterShop() {
       const held = await api.codes.state().catch(() => null);
@@ -525,11 +561,12 @@
       const group = (title, note = null) => h('h3.hcape-group', h('span', title), note ? h('small', note) : null);
       const tile = ({ key, pic, name, sub, active, locked = false, shop = null, title, onClick }) => {
         const el = h(
-          `button.hcape${active ? '.on' : ''}${locked ? '.locked' : ''}${on ? '' : '.off'}`,
-          { type: 'button', 'aria-pressed': String(active), title, 'data-cape': key, onclick: () => onClick(el) },
+          `button.hcape${active ? '.on' : ''}${locked ? '.locked' : ''}${locked && closedEdition(shop) ? '.closed' : ''}${on ? '' : '.off'}`,
+          { type: 'button', 'aria-pressed': String(active), title: editionTitle(shop, locked, title), 'data-cape': key, onclick: () => onClick(el) },
           h('div.hcape-pic', pic, locked ? h('span.hcape-lock', { 'aria-hidden': 'true' }, icon('lock')) : null),
           h('b.ellipsis', name),
-          active ? HS.chip('Na sobie', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : h('small', sub),
+          active ? HS.chip('Na sobie', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : ownSub(shop, sub),
+          editionMark(shop, locked),
         );
         return el;
       };
@@ -546,7 +583,7 @@
         ...(hammer.items ?? []).map((item) => {
           const active = now?.kind === 'hammer' && now.id === item.cape;
           return tile({
-            key: item.cape, pic: item.image ? HS.capeView(item.image, 80) : h('div.none', icon('key')), name: item.name, sub: item.og ? ogLabel(item) : item.shop ? 'Ze Sklepu' : 'Z kodu', active,
+            key: item.cape, pic: item.image ? HS.capeView(item.image, 80) : h('div.none', icon('key')), name: item.name, sub: item.og ? ogLabel(item) : item.shop ? 'Ze Sklepu' : 'Z kodu', active, shop: item.cape,
             title: active ? `Nosisz pelerynę „${item.name}”` : `Załóż pelerynę „${item.name}”`,
             onClick: (el) => !active && wearHammer(el, item.cape, `Założono pelerynę „${item.name}”.`),
           });
@@ -669,11 +706,12 @@
       const wear = (el, place, value) => HS.busy(el, async () => after(await attempt(() => api.plus.setCosmetic(place, value)), value ? PUT_ON[place] : TAKE_OFF[place]));
       const tile = ({ key, pic, name, sub, active, locked = false, shop = null, title, onClick }) => {
         const el = h(
-          `button.hcos${active ? '.on' : ''}${locked ? '.locked' : ''}`,
-          { type: 'button', 'aria-pressed': String(active), title, 'data-cosmetic': key, onclick: () => onClick(el) },
+          `button.hcos${active ? '.on' : ''}${locked ? '.locked' : ''}${locked && closedEdition(shop) ? '.closed' : ''}`,
+          { type: 'button', 'aria-pressed': String(active), title: editionTitle(shop, locked, title), 'data-cosmetic': key, onclick: () => onClick(el) },
           h('div.hcos-frame', pic, locked ? h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock')) : null),
           h('b.ellipsis', name),
-          active ? HS.chip('Na sobie', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : h('small', sub),
+          active ? HS.chip('Na sobie', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : ownSub(shop, sub),
+          editionMark(shop, locked),
         );
         return el;
       };
@@ -773,11 +811,12 @@
         });
       const tile = ({ key, pic, name, sub, active, locked = false, shop = null, title, onClick }) => {
         const el = h(
-          `button.hcos.isk${active ? '.on' : ''}${locked ? '.locked' : ''}`,
-          { type: 'button', 'aria-pressed': String(active), title, 'data-cosmetic': key, onclick: () => onClick(el) },
+          `button.hcos.isk${active ? '.on' : ''}${locked ? '.locked' : ''}${locked && closedEdition(shop) ? '.closed' : ''}`,
+          { type: 'button', 'aria-pressed': String(active), title: editionTitle(shop, locked, title), 'data-cosmetic': key, onclick: () => onClick(el) },
           h('div.hcos-frame', pic, locked ? h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock')) : null),
           h('b.ellipsis', name),
-          active ? HS.chip('W ręce', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : h('small', sub),
+          active ? HS.chip('W ręce', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : ownSub(shop, sub),
+          editionMark(shop, locked),
         );
         return el;
       };
@@ -873,11 +912,12 @@
       const tile = ({ key, pic, name, sub, active = false, locked = false, shop = null, title, onClick, cls = '' }) => {
         anyLocked ||= locked;
         const el = h(
-          `button.hcos.sty${cls}${active ? '.on' : ''}${locked ? '.locked' : ''}`,
-          { type: 'button', 'aria-pressed': String(active), title, 'data-cosmetic': key, onclick: () => onClick(el) },
+          `button.hcos.sty${cls}${active ? '.on' : ''}${locked ? '.locked' : ''}${locked && closedEdition(shop) ? '.closed' : ''}`,
+          { type: 'button', 'aria-pressed': String(active), title: editionTitle(shop, locked, title), 'data-cosmetic': key, onclick: () => onClick(el) },
           h('div.hcos-frame', pic, locked ? h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock')) : null),
           h('b.ellipsis', name),
-          active ? HS.chip('Wybrane', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : h('small', sub),
+          active ? HS.chip('Wybrane', 'gold', 'check') : locked ? (shop ? lockedSub(shop) : h('small', 'Hammer+')) : ownSub(shop, sub),
+          editionMark(shop, locked),
         );
         return el;
       };
@@ -1020,12 +1060,13 @@
         const ico2 = h('span.hemote-ico', icon(ico), own ? null : h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock')));
         HS.emoteFigure?.into(ico2, id, { skin: figSkin, width: 92, height: 80 });
         return h(
-          `button.hemote${own ? '' : '.locked'}${free ? '.free' : ''}`,
-          { type: 'button', 'data-emote': id, title: own ? 'Kliknij, żeby zobaczyć, jak ją grasz' : inSet(codes.plusSet?.emotes, id) ? 'Emotka Hammer+ – kliknij, żeby zobaczyć' : 'Emotka ze Sklepu – kliknij, żeby zobaczyć', onclick: () => (own || !shopEntry(key) ? emoteDialog(id, name, own, how) : openLocked(key)) },
+          `button.hemote${own ? '' : '.locked'}${!own && closedEdition(key) ? '.closed' : ''}${free ? '.free' : ''}`,
+          { type: 'button', 'data-emote': id, title: editionOfTile(key, own) ?? (own ? 'Kliknij, żeby zobaczyć, jak ją grasz' : inSet(codes.plusSet?.emotes, id) ? 'Emotka Hammer+ – kliknij, żeby zobaczyć' : 'Emotka ze Sklepu – kliknij, żeby zobaczyć'), onclick: () => (own || !(shopEntry(key) || closedEdition(key)) ? emoteDialog(id, name, own, how) : openLocked(key)) },
           ico2,
           h('b.ellipsis', name),
           HS.shopUi.DUO_EMOTES.has(id) ? HS.shopUi.duoMark() : null,
-          own ? h('small', how) : lockedSub(key),
+          own ? ownSub(key, how) : lockedSub(key),
+          editionMark(key, !own),
         );
       };
       const tiles = [...Object.entries(FREE_EMOTES).map(([id, e]) => tile(id, e, true)), ...Object.entries(HS.shopUi.EMOTES).map(([id, e]) => tile(id, e, false))];
@@ -1125,7 +1166,7 @@
           h(
             'div.code-got-text',
             h('b.code-got-name', item.name),
-            h('div.code-got-chips', HS.chip(itemKind(item), 'accent', item.type === 'skin' ? 'shirt' : item.type === 'emote' ? 'smile' : 'sparkles'), item.og ? HS.chip(ogLabel(item), 'gold', 'gem') : null, HS.chip(untilLabel(item), null, 'clock')),
+            h('div.code-got-chips', HS.chip(itemKind(item), 'accent', item.type === 'skin' ? 'shirt' : item.type === 'emote' ? 'smile' : 'sparkles'), item.og ? HS.chip(ogLabel(item), 'gold', 'gem') : null, item.limited ? HS.chip('Edycja limitowana', 'gold', 'clock') : null, HS.chip(untilLabel(item), null, 'clock')),
             item.description ? h('p.code-got-desc', item.description) : null,
             h('p.hint', item.type === 'skin' ? 'Skórka trafi na Twoje konto Microsoft i do „Twoich skórek” – zobaczą ją wszyscy gracze.' : item.type === 'sky' ? 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo. Widzisz je tylko Ty.' : item.slot === 'spray' ? HS.shopUi.SPRAY_HOW : item.type === 'emote' ? 'Emotkę odpalisz w grze klawiszem H (koło emotek) – widzą ją gracze z Hammer Client.' : 'Rysuje go Hammer Client – widzisz go Ty i gracze, którzy też mają Hammer Client. Nie potrzebujesz do tego Hammer+.'),
           ),
@@ -1204,7 +1245,7 @@
                   `div.code-item${item.og ? '.og' : ''}${on ? '.on' : ''}`,
                   { 'data-item': item.id },
                   h('div.code-pic', itemPic(item, 44)),
-                  h('div.code-info', h('b.ellipsis', item.name), h('small.ellipsis', h('span', itemKind(item)), ' · ', h('span', untilLabel(item))), item.og ? h('span.og-badge', icon('gem'), ogLabel(item)) : null),
+                  h('div.code-info', h('b.ellipsis', item.name), h('small.ellipsis', h('span', itemKind(item)), ' · ', h('span', untilLabel(item))), item.limited ? h('small.lim-line', { title: ownEdition(item) }, icon('clock'), h('span', 'Edycja limitowana'), item.at ? h('span', `od ${fmt.day(item.at)}`) : null) : null, item.og ? h('span.og-badge', icon('gem'), ogLabel(item)) : null),
                   act,
                 );
               }),
@@ -1313,6 +1354,10 @@
     const offShop = bus.on('hammers', () => {
       if (data && !body.contains(document.activeElement?.closest?.('input, textarea') ?? null)) draw();
     });
+    // A limited edition has just started or ended (js/limited.js): its tile says so at once.
+    const offLimited = bus.on('limited', () => {
+      if (data && !body.contains(document.activeElement?.closest?.('input, textarea') ?? null)) draw();
+    });
     // An effect changed in the game's own panel while this page is open.
     const offEffects = bus.on('effects', () => data && draw());
     return () => {
@@ -1321,6 +1366,7 @@
       off();
       offEffects();
       offShop();
+      offLimited();
     };
   }
 

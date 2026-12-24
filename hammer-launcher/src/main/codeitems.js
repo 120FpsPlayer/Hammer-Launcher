@@ -11,11 +11,12 @@
  *   owned.json = { "<mc uuid without dashes>": { at, items: [item], titles?: [title] }, "_plus": { at, set, percent } }
  *   item       = { id, name, description, type: cape | skin | cosmetic | emote | sky, og, plusOnly, total?, n, until, at,
  *                  cape?: "item/<key>", picture?: "/api/launcher/items/<key>.png", variant?, slot?, ref?, emote?, sky?,
- *                  shop?: true, earned?: true }
+ *                  shop?: true, earned?: true, limited?: { until, from? } }
  *   title      = { id, how, have, need, done } – how far the account is with the titles over the nickname nobody sells
  *                (hammershop-bot/src/web/titles.js); an earned one also comes as an item (`earned: true`)
  *
- * until: when the account stops holding it (ms; null / 0 = for good). An item past its until is left out at once, also
+ * limited: a limited edition (hammershop-bot/src/web/limited.js) – it can be got only until then; the account has it for
+ * good all the same (at: since when). until: when the account stops holding it (ms; null / 0 = for good). An item past its until is left out at once, also
  * without asking the shop again. What Hammer Client gets („unlocked” in hammerclient-launcher.json) is worked out from
  * the items here, like the shop does it (hammershop-bot/src/web/codes.js → unlocked).
  *
@@ -55,6 +56,8 @@ function cleanItem(raw) {
     ...(raw.shop === true && { shop: true }), // bought with młotki in „Sklep”
     ...(raw.earned === true && { earned: true }), // a title the account earned by itself
   };
+  const end = int(raw.limited?.until);
+  if (end) item.limited = { until: end, ...(int(raw.limited.from) && { from: int(raw.limited.from) }) }; // a limited edition
   const key = (raw.picture ?? '').match(/^\/api\/launcher\/items\/([0-9a-f]{16})\.png$/)?.[1];
   if (item.type === 'cape') {
     if (!isItemCape(raw.cape) || !key || raw.cape !== `item/${key}` || !raw.cape.startsWith(`item/${raw.id}`)) return null;

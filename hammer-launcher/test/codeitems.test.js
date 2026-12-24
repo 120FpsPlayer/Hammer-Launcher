@@ -403,3 +403,12 @@ test('Hammer+ gives the website\'s set only (the owner, 16 December): the set co
   file = await play();
   assert.deepEqual([file.plus.active, file.cape, file.cosmetics.hat, file.cosmetics.wings, file.plusSet.capes], [false, '', 'viking', '', ['royal', 'frost', 'crimson', 'flame']]);
 });
+
+test('a limited edition on an item: its dates are kept with the item, also for a start without a connection', () => {
+  const until = 1_800_000_000_000;
+  assert.deepEqual(cleanItem({ ...CROWN, limited: { until, from: 5 } }).limited, { until, from: 5 });
+  assert.equal(cleanItem(CROWN).limited, undefined);
+  assert.equal(cleanItem({ ...CROWN, limited: { from: 5 } }).limited, undefined);
+  // it is the edition that ends, not the player's thing: an edition that is over changes nothing in what may be worn
+  assert.deepEqual(unlockedOf([cleanItem({ ...CROWN, limited: { until: 1 } })]).hat, unlockedOf([cleanItem(CROWN)]).hat);
+});

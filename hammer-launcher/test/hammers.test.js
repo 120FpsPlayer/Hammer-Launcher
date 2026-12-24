@@ -7,7 +7,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl, cleanOffer, cleanPlan, cleanSub, payTarget, cleanSupport } = require('../src/main/hammers');
+const { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, checkoutUrl, cleanOffer, cleanPlan, cleanSub, payTarget, cleanSupport, cleanEdition } = require('../src/main/hammers');
 const { cleanItem, unlockedOf } = require('../src/main/codeitems');
 const { launcherFile } = require('../src/main/hammerclient');
 
@@ -554,4 +554,38 @@ test('hammers: „Wspieraj twórcę” – typed once, a purchase says what the 
   site.shop = { ...site.shop, hammers: 5000 };
   await hammers.refresh();
   assert.equal((await hammers.buy('pet/fox')).bought.support, undefined);
+});
+
+/* ── „Edycja limitowana” (hammershop-bot/src/web/limited.js, renderer/js/limited.js) ── */
+test('limited editions: the dates of an entry, when it was got, the list of every edition – checked field by field', () => {
+  const until = 1_800_000_000_000;
+  const from = until - 86_400_000;
+  assert.deepEqual(cleanEntry({ ...WINGS, limited: { until, from } }).limited, { until, from });
+  assert.equal(cleanEntry({ ...WINGS, limited: { until, from }, got: 5 }).got, undefined, 'only the owner has a day it was got');
+  assert.equal(cleanEntry({ ...FLAME, limited: { until }, got: from }).got, from);
+  for (const bad of [null, 'jutro', {}, { until: 'x' }, { until: -5 }, { from }]) assert.equal(cleanEntry({ ...WINGS, limited: bad }).limited, undefined, JSON.stringify(bad));
+  assert.deepEqual(cleanEdition({ until, from: until + 1 }), { until }, 'a start after the end is no start');
+  // a thing only the Sklep has: an older website says the same with endsAt
+  assert.deepEqual(cleanEntry({ ...SMITH, endsAt: until }).limited, { until });
+  assert.deepEqual(cleanEntry({ ...SMITH, endsAt: until, limited: { until: from } }).limited, { until: from });
+  assert.equal(cleanEntry(SMITH).limited, undefined);
+
+  const st = cleanState(shopOf({ now: from, limited: { 'pet/unicorn': { until }, 'hat/pirate': { until, from }, 'hack/../x': { until }, 'wings/angel': 'zawsze' } }));
+  assert.deepEqual(st.limited, { 'pet/unicorn': { until }, 'hat/pirate': { until, from } });
+  assert.deepEqual(cleanState(shopOf()).limited, {}, 'a website before 2.0.6');
+  assert.equal(cleanState(shopOf({ limited: ['x'] })).limited['0'], undefined);
+  assert.equal(cleanOffer({ ...KING, endsAt: until }).endsAt, until);
+  assert.equal(cleanOffer(KING).endsAt, undefined);
+});
+
+test('limited editions: the countdowns go by the website\'s clock – how far this computer\'s is off is kept with the state', async () => {
+  let clock = 1_000_000;
+  const site = fakeSite(shopOf({ now: 1_360_000 }));
+  const hammers = createHammers({ call: site.call, account: () => ACCOUNT, now: () => clock });
+  const st = await hammers.refresh();
+  assert.equal(st.skew, 360_000);
+  assert.equal(st.time, undefined);
+  site.shop = shopOf(); // an older website says no time
+  clock += 5;
+  assert.equal((await hammers.refresh()).skew, 0);
 });
