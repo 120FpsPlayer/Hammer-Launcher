@@ -65,7 +65,7 @@ const GUIDES = [
     next: ['jak-zwiekszyc-fps-w-minecrafcie', 'minecraft-sie-nie-wlacza', 'minecraft-na-slabym-komputerze'],
   },
   {
-    slug: 'minecraft-na-slabym-komputerze', group: 'fps', icon: 'windows', updated: '2026-12-23',
+    slug: 'minecraft-na-slabym-komputerze', group: 'fps', icon: 'windows', updated: '2026-12-24',
     title: 'Minecraft na słabym komputerze – jak grać płynnie?',
     description: 'Minecraft tnie się na starym lub słabym komputerze? Gotowe ustawienia grafiki, lekkie mody, właściwa ilość RAM-u i to, co wyłączyć w Windowsie, żeby grać płynnie.',
     lead: 'Stary procesor, 4 GB pamięci albo karta wbudowana w procesor? Da się grać – oto gotowe ustawienia.',

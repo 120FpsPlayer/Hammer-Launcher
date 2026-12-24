@@ -732,8 +732,8 @@ AI panel („Jarvis”) begins with nothing else.
     damaged part → the game starts without the mod. `./gradlew dist` still makes whole jars – never pack
     `hammer-client/build/dist` itself, only a copy.
   - **Optymalizacja 2** (`src/main/optimizer.js`, `extras.js`, `modcheck.js`, `preflight.js`, `views/optimize.js`): new
-    performance mods (Cull Leaves, Sodium Leaf Culling, Fast Noise, Smooth Boot 1.16–1.19, Very Many Players,
-    Structure Layout Optimizer) and the optional set **„Ulepszenia gry”** (Wygląd / Dźwięk / Wygoda – LambDynamicLights,
+    performance mods (Cull Leaves, Sodium Leaf Culling, Smooth Boot 1.16–1.19, Very Many Players, Structure Layout
+    Optimizer) and the optional set **„Ulepszenia gry”** (Wygląd / Dźwięk / Wygoda – LambDynamicLights,
     Continuity, Falling Leaves, Distant Horizons, Presence Footsteps, Sound Physics, AppleSkin, Mod Menu, Controlify…;
     each a switch, never installed by „Zoptymalizuj wszystko”, off only disables the file). **A mod added on 22
     December is offered only where the whole set was really started in the game** – `LIVE_STARTS`: Fabric on 1.16.5,
@@ -744,6 +744,31 @@ AI panel („Jarvis”) begins with nothing else.
     pack – once per start), ZGC only from 4 GB of game memory. The page: a „Szybko” block with one button and the
     instance's state, „Do sprawdzenia”, six sections (Mody FPS, Ulepszenia gry, Grafika, Java i pamięć, System i
     laptop, Test FPS); every old option and `data-tour` mark stays. No FPS numbers from this machine.
+  - **Optymalizacja 3 – „Słaby komp / laptop” i „Potato graphics”** (the owner, 24 December: „zrób jeszcze bardziej
+    dowaloną, dodaj więcej modów … dodaj też opcję słaby komp / laptop … dosłownie max i iść pod największe FPS-y …
+    Potato graphic można dodać jako funkcję”; `src/main/maxfps.js`, `potato.js`, `png.js`, `services.boost`,
+    `optimizer:boost`): two rows in the „Szybko” block. **The mode** = the whole Turbo set + RenderScale (the world at 75 %,
+    the HUD sharp; tier `weak`, never given without the mode), view 4, no VSync and no frame limit, everything low, 2.5–4 GB
+    of memory, high priority, the stronger card, shaders and heavy „Ulepszenia gry” resting, Hammer Client's „Tryb turbo”
+    on by itself (`turbo: true` in `hammerclient-launcher.json` → `Config.turbo`, `Perf.Turbo.launcher`;
+    `Config.lastingGraphics` keeps the mode from lowering sky and effect quality for good). **Both are layers over the
+    player's own settings**: `<instance>/.hammer/maxfps.json` is written before any file is touched, „Wróć do poprzednich
+    ustawień” gives all of it back, what the player changed in the meantime stays theirs, the mode's mods and their
+    libraries are switched off and never deleted. `services.launch` calls `laptop.restore` before `maxFps.before`, so
+    battery values are never taken for the player's. **Potato** is a texture pack made on the player's computer from that
+    version's own game jar (nothing of Mojang's is shipped), kept per version; the pack of the mods (`MOD_PACK`) must stand
+    under ours, or Sodium's leaves lie over it. **11 new mods** (Raise Sound Limit Simplified, quick pack, Server
+    Resourcepack Checker, Kerria, Smart Particles, Phosphor on 1.8.9, ServerCore, Jasione, Cerulean, Gnetum, RenderScale),
+    each with its own list of versions (`live`); what was looked at and left out, and why, is in the comment over
+    `PERFORMANCE_MODS`. **`LIVE_STARTS` means INTO A WORLD** – one from an older game version too – not just to the menu:
+    that found two bad ones. **Fast Noise is out for good** (it damages worlds from before 1.18; it was only on this branch,
+    never published) and **AsyncParticles is off on 1.21.9–1.21.10** (closes the game with Particle Core – also in the
+    published 2.0.5 with Turbo on; the launcher now switches such a jar off by itself). Trap: options.txt without a
+    `version:` line but with a named key = the game drops the whole file (`gameoptions.NAMED_KEYS`; a key set in „Szybkie
+    ustawienia” before the first start did that). Seen in a world with mode + Potato on 26.4.1, 1.21.11, 1.21.10, 1.21.8,
+    1.21.4, 1.21.1, 1.20.1, 1.16.5 and 1.8.9. **Never on Windows, a real graphics card, a battery, Forge / NeoForge /
+    Quilt** – promise no FPS numbers. Site: Funkcje `#ziemniak` (picture: `site-pictures.py --only potato`), two questions on
+    Pomoc, the weak-PC guide; the numbers there are tied to `maxfps.js` by `launcher-contracts.test.js`.
   - **Układ launchera** (`src/renderer/layout.css`, `views/palette.js`, `views/instance.js`, `js/app.js`, `js/core.js`):
     the sidebar in five labelled groups (Gra, Zawartość, Więcej FPS, Wygląd, Launcher; page ids unchanged; rows size
     themselves so 1040×660 never scrolls), a „Teraz” dock under the menu (the running game, downloads), **Szukaj**
@@ -869,7 +894,10 @@ AI panel („Jarvis”) begins with nothing else.
     screens have depth** – the game's letters lie in front of the screen they are on and showed through ours, so
     `LoadingPainter.lift` moves ours up. Switches „Menu gry Hammer (Esc)” / „Ekrany ładowania Hammer” (`Config.pauseScreen` /
     `loadingScreens`), both on; a failure switches that one off until the game is closed.
-  - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
+  - **`ui.png` is drawn smoothed, so a sprite's edge takes half of what lies beside it**: the fade strip right under the disc
+    left a thin line at the lower corners of every rounded Hammer panel (since the first versions; seen on 24 December).
+    In `tools/gen_assets.py` `ui_sheet` the disc, the fades and the hues stand alone now; `UiSheetTest` watches it.
+  - **Samouczek**: 40 steps (Start 4, Granie 7, Więcej FPS 17, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects and filters, the wardrobe, the HUD editor, „Wydajność”
     and the new game screens.

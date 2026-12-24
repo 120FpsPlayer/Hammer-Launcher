@@ -7,11 +7,12 @@ on a player, the HUD editor, the „Wydajność” tab and Hammer's own screens 
 in: a picture is a crop of a capture. The one thing taken out are the version labels in the module panel's head and on
 the menu (they would be stale with the next version).
 
-    python3 site-pictures.py --shots <folder with the captures> [--only screens|style] [--out ../../hammershop-bot/web/public/assets/launcher/gra]
+    python3 site-pictures.py --shots <folder with the captures> [--only screens|style|potato] [--out ../../hammershop-bot/web/public/assets/launcher/gra]
 
-The captures folder holds five sets (see SOURCES): effects and moods, the wardrobe (raw 1366×768 grabs), the HUD
-editor and the panel, the screens, „Styl” with the music; `--only screens` / `--only style` make just one of them. No FPS number of these captures may land in a picture – the machine that made them has no
-graphics card (software rendering); the crops below keep them out.
+The captures folder holds six sets (see SOURCES): effects and moods, the wardrobe (raw 1366×768 grabs), the HUD
+editor and the panel, the screens, „Styl” with the music, one place with and without Potato graphics; `--only <set>`
+makes just one of the last three. No FPS number of these captures may land in a picture – the machine that made them
+has no graphics card (software rendering); the crops below keep them out.
 
 Needs Pillow (pip install Pillow).
 """
@@ -25,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'hammershop-bot', 'web', 'public', 'assets', 'launcher', 'gra')
 
 # name of the set → folder under --shots
-SOURCES = {'fx': 'A1/shots', 'wardrobe': 'B/live/raw', 'hud': 'A2/shots/after', 'screens': 'S/shots', 'style': 'styl'}
+SOURCES = {'fx': 'A1/shots', 'wardrobe': 'B/live/raw', 'hud': 'A2/shots/after', 'screens': 'S/shots', 'style': 'styl', 'potato': 'potato'}
 
 # Klimaty: (file on the site, capture) – every mood from the same spot, the hotbar cut off (the top 691 rows, 16:9)
 MOODS = [
@@ -109,20 +110,29 @@ def style(src, out):
     return [webp(cut(os.path.join(src, f'{capture}.png'), box, size), out(name), 80) for name, capture, box, size in STYLE]
 
 
+def potato(src, out):
+    """One place, the left half with the usual textures and the right half with Potato graphics – the HUD (with its FPS) cut off."""
+    box = (262, 150, 1257, 710)
+    usual, flat = (Image.open(os.path.join(src, f'{n}.png')).convert('RGB').crop(box) for n in ('zwykla', 'potato'))
+    middle = usual.width // 2
+    usual.paste(flat.crop((middle, 0, flat.width, flat.height)), (middle, 0))
+    usual.paste((255, 178, 84), (middle - 1, 0, middle + 2, usual.height))
+    return [webp(usual.resize((1100, 619), Image.LANCZOS), out('potato-porownanie'), 80)]
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--shots', required=True, help='the folder with the capture sets (A1/, A2/, B/, S/, styl/)')
-    ap.add_argument('--only', choices=['screens', 'style'], help='make only this set')
+    ap.add_argument('--shots', required=True, help='the folder with the capture sets (A1/, A2/, B/, S/, styl/, potato/)')
+    ap.add_argument('--only', choices=['screens', 'style', 'potato'], help='make only this set')
     ap.add_argument('--out', default=OUT)
     args = ap.parse_args()
     src = {k: os.path.join(args.shots, v) for k, v in SOURCES.items()}
     os.makedirs(args.out, exist_ok=True)
     out = lambda name: os.path.join(args.out, f'{name}.webp')
     done = []
-    if args.only != 'style':
-        done += screens(src['screens'], out)
-    if args.only != 'screens':
-        done += style(src['style'], out)
+    for name, make in (('screens', screens), ('style', style), ('potato', potato)):
+        if args.only in (None, name):
+            done += make(src[name], out)
     if args.only:
         print('\n'.join(done))
         return 0

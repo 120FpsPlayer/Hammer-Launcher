@@ -1564,6 +1564,10 @@ button.vote-option:hover { border-color: var(--line-3); transform: translateY(-2
 .duo.flip > .duo-shot { order: 2; }
 .duo-shot { box-shadow: 0 40px 90px -34px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .55), 0 0 90px -34px rgba(255, 140, 40, .5); transition: translate .5s var(--ease), box-shadow .5s; }
 .duo:hover .duo-shot { translate: 0 -4px; box-shadow: 0 50px 100px -34px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .55), 0 0 110px -30px rgba(255, 150, 50, .62); }
+/* One picture in two halves (Potato graphics): what each half is, along the bottom edge */
+.duo-shot.vs { position: relative; }
+.vs figcaption { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr; padding: 34px 10px 12px; background: linear-gradient(transparent, rgba(8, 5, 2, .78)); pointer-events: none; }
+.vs figcaption span { justify-self: center; padding: 5px 13px; border: 1px solid rgba(255, 190, 110, .34); border-radius: 999px; background: rgba(18, 12, 7, .82); color: #fff3e2; font-size: 12.5px; font-weight: 700; letter-spacing: .01em; }
 .section .duo-copy h2, .duo-copy h3 { margin-top: 12px; font-size: clamp(21px, 2.1vw, 29px); font-weight: 800; line-height: 1.15; letter-spacing: -0.03em; text-wrap: balance; }
 .duo-copy > p:not(.eyebrow) { margin-top: 10px; color: var(--soft); font-size: 15px; line-height: 1.65; }
 .duo-copy b { color: var(--text); }

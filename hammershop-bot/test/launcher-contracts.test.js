@@ -135,6 +135,12 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   }
   // the loading screens: as many tips as the mod has
   assert.match(funkcje, new RegExp(`<b>${Object.keys(lang).filter((k) => /^hammerclient\.loading\.tip\.\d+$/.test(k)).length} podpowied`));
+  // „Słaby komp / laptop”: the numbers the site and the help say are the mode's
+  const { WEAK_OPTIONS, RENDER_SCALE } = require('../../hammer-launcher/src/main/maxfps');
+  const plain = (html) => html.replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '');
+  const guide = fs.readFileSync(path.join(__dirname, '..', 'web', 'pages', 'poradniki', 'minecraft-na-slabym-komputerze.html'), 'utf8');
+  assert.ok(plain(funkcje).includes(`Świat widać na ${WEAK_OPTIONS.renderDistance} chunki`));
+  for (const text of [plain(page('pomoc')), plain(guide)]) assert.match(text, new RegExp(`zasięg widzenia ${WEAK_OPTIONS.renderDistance}\\b[^.]*${RENDER_SCALE * 100}% rozdzielczości`));
   // and every picture and clip the two pages name is a file of the site
   for (const html of [funkcje, page('start')]) {
     for (const [url] of html.matchAll(/\/assets\/launcher\/[A-Za-z0-9._/-]+\.(?:webp|jpg|png|mp4|webm)/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'web', 'public', url)), url);
