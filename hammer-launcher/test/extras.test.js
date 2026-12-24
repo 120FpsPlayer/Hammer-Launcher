@@ -51,7 +51,7 @@ test('new mods are offered only where their set was really started: Fabric, the 
   assert.deepEqual([startedLive(LIVE), startedLive({ loader: 'quilt', mcVersion: '1.21.1' }), startedLive({ loader: 'forge', mcVersion: '1.20.1' }), startedLive({ loader: 'neoforge', mcVersion: '1.21.1' }), startedLive({ loader: 'fabric', mcVersion: '1.99.9' }), startedLive({ loader: 'fabric', mcVersion: '1.8.9' }), startedLive(null)], [true, false, false, false, false, false, false]);
 
   const fresh = PERFORMANCE_MODS.filter((m) => m.live);
-  assert.deepEqual(slugs(fresh), ['cull-leaves', 'sodiumleafculling', 'zfastnoise', 'smoothboot-fabric', 'vmp-fabric', 'structure-layout-optimizer']);
+  assert.deepEqual(slugs(fresh.filter((m) => m.live === true)), ['cull-leaves', 'sodiumleafculling', 'smoothboot-fabric', 'vmp-fabric', 'structure-layout-optimizer']);
   const { plan } = createOptimizer({ modrinth: everything, content: none });
   const all = { turbo: true, shaders: true };
   const on = await plan(LIVE, all);
@@ -63,23 +63,54 @@ test('new mods are offered only where their set was really started: Fabric, the 
   }
 });
 
+test('the mods of 24 December: each one only on the versions it was started on, and never a second mod for one job', async () => {
+  const listed = PERFORMANCE_MODS.filter((m) => Array.isArray(m.live));
+  assert.deepEqual(slugs(listed).sort(), ['cerulean-advancements', 'gnetum', 'jasione', 'kerria-opt', 'phosphor-legacy', 'quick-pack', 'renderscale', 'rsls', 'server-resource-pack-checker', 'servercore', 'smart-particles']);
+  for (const m of listed) {
+    const versions = m.slug === 'phosphor-legacy' ? ['1.8.9'] : LIVE_STARTS.versions; // (Legacy Fabric has a set of its own: two mods)
+    assert.ok(m.live.length && m.live.every((v) => versions.includes(v)), `${m.slug}: only versions the whole set was started on`);
+    assert.ok(m.why.length >= 20 && /[.!]$/.test(m.why) && !/\d+ ?(%|FPS)/.test(m.why), `${m.slug}: a plain reason without a promised number`);
+  }
+  const { plan } = createOptimizer({ modrinth: everything, content: none });
+  for (const mcVersion of [...LIVE_STARTS.versions, '1.20.4', '1.21.5', '1.8.9']) {
+    const got = slugs((await plan({ loader: 'fabric', mcVersion }, { turbo: true, weak: true })).mods);
+    for (const m of listed) assert.equal(got.includes(m.slug), m.live.includes(mcVersion), `${m.slug} on ${mcVersion}`);
+  }
+  for (const loader of ['quilt', 'forge', 'neoforge']) {
+    const got = slugs((await plan({ loader, mcVersion: '1.21.1' }, { turbo: true, weak: true })).mods);
+    for (const m of listed) assert.ok(!got.includes(m.slug), `${m.slug} on ${loader}`);
+  }
+  // looked at and left out: they change the rules of the game, hide sounds or players, cannot live with a mod that is here,
+  // or take the log away the launcher reads (src/main/optimizer.js says which is which)
+  for (const s of ['lmd', 'immersive-optimization', 'does-it-tick', 'methane', 'exordium', 'asynclogger', 'moonrise-opt', 'vulkanmod', 'dashloader', 'fpspluslf', 'fastserverpings', 'sound-culling', 'tmp', 'forcecloseworldloadingscreen', 'smooth-join']) assert.ok(!PERFORMANCE_MODS.some((m) => m.slug === s), s);
+});
+
+test('what costs looks comes only with „Słaby komp / laptop”, and mods for many threads stay out on a processor with few', async () => {
+  const { plan } = createOptimizer({ modrinth: everything, content: none });
+  assert.ok(!slugs((await plan(LIVE, { turbo: true, shaders: true })).mods).includes('renderscale'));
+  const weak = await plan(LIVE, { turbo: true, weak: true, threads: 2 });
+  assert.ok(slugs(weak.mods).includes('renderscale') && slugs(weak.mods).includes('scalablelux'));
+  assert.ok(!slugs(weak.mods).includes('c2me-fabric') && !slugs(weak.mods).includes('asyncparticles'), 'nowhere to move the work to');
+  assert.ok(slugs((await plan(LIVE, { turbo: true, weak: true, threads: 4 })).mods).includes('c2me-fabric'));
+  assert.ok(slugs((await plan(LIVE, { turbo: true })).mods).includes('c2me-fabric'), 'the player’s own „Turbo” is not second-guessed');
+});
+
 test('ports and successors of the new mods step in only where the first choice does not exist', async () => {
   const having = (missing) => ({ versions: async (slug, { loaders, gameVersions }) => (missing.includes(slug) ? [] : [version(slug, loaders, gameVersions[0])]) });
   const available = async (missing) => slugs((await createOptimizer({ modrinth: having(missing), content: none }).plan(LIVE, { turbo: true })).mods.filter((m) => m.available));
   const full = await available([]);
-  for (const s of ['cull-leaves', 'sodiumleafculling', 'zfastnoise', 'smoothboot-fabric']) assert.ok(!full.includes(s), `${s} waits while its first choice exists`);
+  for (const s of ['cull-leaves', 'sodiumleafculling', 'smoothboot-fabric']) assert.ok(!full.includes(s), `${s} waits while its first choice exists`);
   const noCulling = await available(['moreculling']);
   assert.ok(noCulling.includes('cull-leaves') && !noCulling.includes('sodiumleafculling'));
-  const newest = await available(['moreculling', 'cull-leaves', 'noisium', 'threadtweak']);
-  assert.ok(newest.includes('sodiumleafculling') && newest.includes('zfastnoise') && newest.includes('smoothboot-fabric'));
+  const newest = await available(['moreculling', 'cull-leaves', 'threadtweak']);
+  assert.ok(newest.includes('sodiumleafculling') && newest.includes('smoothboot-fabric'));
   // never two for one job
   for (const list of [full, noCulling, newest]) {
     assert.ok(list.filter((s) => ['moreculling', 'cull-leaves', 'sodiumleafculling'].includes(s)).length <= 1);
-    assert.ok(list.filter((s) => ['noisium', 'zfastnoise'].includes(s)).length <= 1);
     assert.ok(list.filter((s) => ['threadtweak', 'smoothboot-fabric'].includes(s)).length <= 1);
   }
-  // left out on purpose (see the catalogue's note): they stay out
-  for (const s of ['nvidium', 'alternate-current']) assert.ok(!PERFORMANCE_MODS.some((m) => m.slug === s), s);
+  // left out on purpose (see the catalogue's note): they stay out. Fast Noise breaks the biomes of worlds from before 1.18.
+  for (const s of ['nvidium', 'alternate-current', 'zfastnoise', 'zmaterial-rule-compiler']) assert.ok(!PERFORMANCE_MODS.some((m) => m.slug === s), s);
 });
 
 test('„Ulepszenia gry” come through their own question and never with „Zoptymalizuj wszystko”', async () => {
