@@ -17,6 +17,7 @@
  *
  *   group  wyglad | dzwiek | wygoda
  *   note   a short honest warning shown beside the switch (a strong computer needed…)
+ *   heavy  costs frames: „Słaby komp / laptop” switches it off (and on again when the mode goes)
  *   with   companions that go in together with the mod when they exist for the instance (COMPANIONS below)
  */
 const EXTRA_GROUPS = [
@@ -27,19 +28,19 @@ const EXTRA_GROUPS = [
 
 const GAME_EXTRAS = [
   // ── Wygląd ──
-  { slug: 'lambdynamiclights', name: 'LambDynamicLights', group: 'wyglad', why: 'Pochodnia w ręce naprawdę świeci – oświetla jaskinię, zanim ją postawisz.' },
-  { slug: 'continuity', name: 'Continuity', group: 'wyglad', why: 'Łączone tekstury: szkło bez ramek i ładniejsze półki z książkami (z paczek tekstur).', with: ['indium'] },
-  { slug: 'bettergrassify', name: 'BetterGrassify', group: 'wyglad', why: 'Trawa i śnieg schodzą po bokach bloków – wzgórza bez pasków ziemi.', with: ['indium'] },
-  { slug: 'fallingleaves', name: 'Falling Leaves', group: 'wyglad', why: 'Z drzew spadają liście w kolorze korony.' },
+  { slug: 'lambdynamiclights', heavy: true, name: 'LambDynamicLights', group: 'wyglad', why: 'Pochodnia w ręce naprawdę świeci – oświetla jaskinię, zanim ją postawisz.' },
+  { slug: 'continuity', heavy: true, name: 'Continuity', group: 'wyglad', why: 'Łączone tekstury: szkło bez ramek i ładniejsze półki z książkami (z paczek tekstur).', with: ['indium'] },
+  { slug: 'bettergrassify', heavy: true, name: 'BetterGrassify', group: 'wyglad', why: 'Trawa i śnieg schodzą po bokach bloków – wzgórza bez pasków ziemi.', with: ['indium'] },
+  { slug: 'fallingleaves', heavy: true, name: 'Falling Leaves', group: 'wyglad', why: 'Z drzew spadają liście w kolorze korony.' },
   { slug: 'not-enough-animations', name: 'Not Enough Animations', group: 'wyglad', why: 'Postać naprawdę je, pije, trzyma mapę i wiosłuje – widać to w F5 i u innych graczy.' },
   { slug: 'modelfix', name: 'Model Gap Fix', group: 'wyglad', why: 'Usuwa cienkie szpary w przedmiotach trzymanych w ręce i w modelach bloków.', legacy: true },
   // Before 1.20 its builds refuse to start beside Iris („incompatible with any version of mod Iris”, seen on 1.16.5).
-  { slug: 'distanthorizons', name: 'Distant Horizons', group: 'wyglad', why: 'Daleki teren w uproszczonej wersji – widzisz góry kilka razy dalej niż sięga zwykły zasięg widzenia.', note: 'Tylko mocny komputer: potrzebuje dobrej karty graficznej, kilku GB pamięci i miejsca na dysku.', since: '1.20' },
+  { slug: 'distanthorizons', heavy: true, name: 'Distant Horizons', group: 'wyglad', why: 'Daleki teren w uproszczonej wersji – widzisz góry kilka razy dalej niż sięga zwykły zasięg widzenia.', note: 'Tylko mocny komputer: potrzebuje dobrej karty graficznej, kilku GB pamięci i miejsca na dysku.', since: '1.20' },
 
   // ── Dźwięk ──
   { slug: 'presence-footsteps', name: 'Presence Footsteps', group: 'dzwiek', why: 'Inny odgłos kroków na trawie, drewnie, kamieniu i w wodzie.' },
-  { slug: 'sound-physics-remastered', name: 'Sound Physics Remastered', group: 'dzwiek', why: 'Echo w jaskiniach i dźwięk stłumiony przez ściany – słychać, skąd coś dobiega.' },
-  { slug: 'ambientsounds', name: 'AmbientSounds', group: 'dzwiek', why: 'Odgłosy otoczenia: ptaki w lesie, wiatr w górach, szum morza, krople w jaskiniach.' },
+  { slug: 'sound-physics-remastered', heavy: true, name: 'Sound Physics Remastered', group: 'dzwiek', why: 'Echo w jaskiniach i dźwięk stłumiony przez ściany – słychać, skąd coś dobiega.' },
+  { slug: 'ambientsounds', heavy: true, name: 'AmbientSounds', group: 'dzwiek', why: 'Odgłosy otoczenia: ptaki w lesie, wiatr w górach, szum morza, krople w jaskiniach.' },
 
   // ── Wygoda ──
   { slug: 'modmenu', name: 'Mod Menu', group: 'wygoda', why: 'Lista modów w menu gry – ustawienia każdego moda pod jednym przyciskiem.' },

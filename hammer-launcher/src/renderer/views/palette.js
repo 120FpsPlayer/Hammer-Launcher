@@ -47,7 +47,7 @@
     const names = [title, ...window.HS_I18N.readings(title)];
     let tries = 0;
     const look = () => {
-      const card = [...document.querySelectorAll('#view .card-head h2')].find((el) => names.some((n) => el.textContent.trim().startsWith(n)))?.closest('.card');
+      const card = [...document.querySelectorAll('#view .card-head h2, #view .opt-boost-txt > b')].find((el) => names.some((n) => el.textContent.trim().startsWith(n)))?.closest('.opt-boost, .card');
       if (card) return flash(card);
       if ((tries += 1) < 16 && HS.nav.current() === view) setTimeout(look, 120);
     };
@@ -156,13 +156,16 @@
   /** Single settings: Ustawienia's own rows, and the cards of Optymalizacja. */
   function settings() {
     const list = HS.settingsUi.index().map((s) => ({ kind: 'setting', id: `setting:${s.cat}:${s.title}`, icon: s.icon, title: s.title, sub: s.catTitle, words: s.words ?? '', run: () => HS.settingsUi.reveal(s.title, s.cat) }));
-    const fps = (title, ic, words) => list.push({ kind: 'setting', id: `setting:optimize:${title}`, icon: ic, title, sub: HS.views.optimize.title, words, run: () => showCard('optimize', title) });
-    fps('Pamięć RAM', 'memory', 'ram pamiec gry');
-    fps('Flagi Javy', 'java', 'java g1gc zgc flagi');
-    fps('Ustawienia grafiki', 'palette', 'grafika presety slaby komputer maks fps jakosc');
-    fps('Mody wydajnościowe', 'bolt', 'sodium lithium mody fps');
-    fps('Shadery dopasowane do komputera', 'sun', 'shadery iris');
-    fps('System', 'cpu', 'priorytet karta graficzna plan zasilania');
+    // (`section`: the page shows one section at a time – the card's own is opened first)
+    const fps = (title, ic, words, section) => list.push({ kind: 'setting', id: `setting:optimize:${title}`, icon: ic, title, sub: HS.views.optimize.title, words, run: () => showCard('optimize', title, section ? () => HS.optimizeUi.open(section) : null) });
+    fps('Słaby komp / laptop', 'laptop', 'slaby komputer laptop max fps najwiecej fps tryb');
+    fps('Potato graphics', 'image', 'potato ziemniak tekstury piksele fps');
+    fps('Pamięć RAM', 'memory', 'ram pamiec gry', 'java');
+    fps('Flagi Javy', 'java', 'java g1gc zgc flagi', 'java');
+    fps('Ustawienia grafiki', 'palette', 'grafika presety slaby komputer maks fps jakosc', 'gfx');
+    fps('Mody wydajnościowe', 'bolt', 'sodium lithium mody fps', 'mods');
+    fps('Shadery dopasowane do komputera', 'sun', 'shadery iris', 'gfx');
+    fps('System', 'cpu', 'priorytet karta graficzna plan zasilania', 'system');
     return list;
   }
 

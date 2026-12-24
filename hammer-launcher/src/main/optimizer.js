@@ -25,7 +25,8 @@ const GB = 1024 ** 3;
 /**
  * The catalogue – slugs on Modrinth (each one checked against the real API). Availability is looked up per game
  * version + loader, so one list serves Fabric, Quilt, Forge and NeoForge from 1.8.9 (Forge) and 1.14 (Fabric) to 26.x.
- *   tier       core = "Podstawowe", turbo = "Turbo", shaders = only with "z shaderami"
+ *   tier       core = "Podstawowe", turbo = "Turbo", weak = only with „Słaby komp / laptop” (it costs looks),
+ *              shaders = only with "z shaderami"
  *   insteadOf  a port or successor: offered only when none of the listed mods exists for the instance
  *   legacy     made for older game versions only – not listed at all where it does not exist
  *   since      the oldest game version it really works on, where Modrinth lists builds for older ones that do not
@@ -37,17 +38,39 @@ const GB = 1024 ** 3;
  * that reason: it changes the order in which dust updates its neighbours, and some machines are built on that order.
  * Nvidium is left out too: each build asks for one exact Sodium version, so the first Sodium update after it stops
  * the game at start – seen live on 1.21.11, „requires version 0.8.11 or 0.8.12 of mod Sodium”.)
- *   live       added on 22 December: offered only where the whole set was really started (LIVE_STARTS below)
+ * Fast Noise was here from 22 to 24 December (never published) and must not come back while it works like this: it writes
+ * a chunk's biomes into the very container it is still reading them from. In a world from before Minecraft 1.18 every
+ * chunk the game upgrades gets wrong biomes, and some fail to load – holes in the player's world (seen on 1.21.11 with
+ * 1.1.2, and in its code). Material Rule Compiler, a test build that leans on it, stays out with it.
+ * Looked at on 24 December and left out: Let Me Despawn, Immersive Optimization, Does It Tick (other rules for mobs),
+ * Methane (switches the light off – everybody else plays in the dark), Sound Culling, Too Many Players (hide what is
+ * there), Moonrise (fights C2ME), VulkanMod (in place of Sodium), DashLoader (test builds from 2025, and a cache made
+ * anew after every change of mods or packs), Exordium (no longer looked after – Gnetum does the same), Async Logger
+ * (the launcher reads the game's log), Fast Server Pings (Hammer Client has its own server screen), Force Close
+ * Loading Screen and Smooth Join (move the player or the view behind the game's back), FPS Plus for 1.8.9 (other
+ * sines and cosines – a server may see other movement), Hydrogen (FerriteCore does it), Better Render Distance
+ * (Sodium already cuts the corners off), Windows Priority Boost (works on Windows only – not started there yet).
+ *   live       added later: offered only where the whole set was really started (LIVE_STARTS below; a list of versions
+ *              where the mod is not out, or not good, on every one of them)
+ *   threads    the mod moves work to other processor threads: „Słaby komp / laptop” leaves it out below this many
  */
 /**
- * Where the mods added on 22 December (`live: true` here, and every one of „Ulepszenia gry”) were really started:
- * through the launcher's own services, the whole set together with Hammer Client, the menu reached and the game closed
- * by its window. They are offered only there – on these loaders and these game versions. A version or a loader that
- * is missing was not started (Forge, NeoForge and Quilt cannot be installed on the build machine), not found broken:
- * start the whole set on it first, then add it here.
+ * Where the mods added since 22 December (`live` here, and every one of „Ulepszenia gry”) were really started: through
+ * the launcher's own services, the whole set together with Hammer Client. They are offered only there – on these
+ * loaders and these game versions. A version or a loader that is missing was not started (Forge, NeoForge and Quilt
+ * cannot be installed on the build machine), not found broken: start the whole set on it first, then add it here.
+ *
+ * „Started” means INTO A WORLD, one from an older game version too – not just to the menu. On 24 December the sets that
+ * had reached the menu went into a world from 1.16.5 for the first time, and two mods that had looked fine did not
+ * survive it: Fast Noise broke the world, AsyncParticles closed the game on 1.21.10.
  */
 const LIVE_STARTS = { loaders: ['fabric'], versions: ['1.16.5', '1.20.1', '1.21.1', '1.21.4', '1.21.8', '1.21.10', '1.21.11', '26.4.1'] };
-const startedLive = (instance) => LIVE_STARTS.loaders.includes(instance?.loader) && LIVE_STARTS.versions.includes(instance?.mcVersion);
+const startedLive = (instance, versions = LIVE_STARTS.versions) => LIVE_STARTS.loaders.includes(instance?.loader) && versions.includes(instance?.mcVersion);
+/** `live` of an entry: true = the versions above, a list = just these (mods of 24 December, not out or not good on every one of them). */
+const gated = (m, instance) => Boolean(m.live) && !startedLive(instance, Array.isArray(m.live) ? m.live : LIVE_STARTS.versions);
+
+/** The mods of 24 December that are out for every version above but 1.16.5: started on all of these. */
+const FROM_1_20 = LIVE_STARTS.versions.filter((v) => v !== '1.16.5');
 
 const PERFORMANCE_MODS = [
   { slug: 'sodium', name: 'Sodium', why: 'Nowy silnik renderowania – zwykle wyraźnie więcej FPS.', tier: 'core' },
@@ -71,9 +94,12 @@ const PERFORMANCE_MODS = [
   { slug: 'dynamic-fps', name: 'Dynamic FPS', why: 'Mniej FPS w tle – laptop się nie grzeje, gdy grasz w innym oknie.', tier: 'core' },
   { slug: 'krypton', name: 'Krypton', why: 'Lżejsza obsługa sieci na serwerach.', tier: 'core' },
   { slug: 'badoptimizations', name: 'BadOptimizations', why: 'Drobne optymalizacje oświetlenia i nieba.', tier: 'core' },
+  // The mods of 24 December.
+  { slug: 'rsls', name: 'Raise Sound Limit Simplified', why: 'Dźwięki liczone poza wątkiem rysowania – FPS nie spada, gdy dookoła jest głośno (farmy, bitwy, deszcz).', tier: 'core', live: FROM_1_20 },
+  { slug: 'quick-pack', name: 'quick pack', why: 'Paczki tekstur i danych w plikach .zip wczytują się dużo szybciej.', tier: 'core', live: FROM_1_20 },
+  { slug: 'kerria-opt', name: 'Kerria', why: 'Ruchome tekstury (woda, lawa, ogień) trafiają na kartę graficzną szybszą drogą – mniej przycięć.', tier: 'core', live: ['1.16.5', '1.20.1', '1.21.1'] },
+  { slug: 'server-resource-pack-checker', name: 'Server Resourcepack Checker', why: 'Paczka tekstur serwera, którą gra już ma, nie wczytuje się drugi raz – szybsze wejście na serwer i zmiana trybu.', tier: 'core', live: FROM_1_20 },
   { slug: 'noisium', name: 'Noisium', why: 'Szybsze generowanie nowych chunków w singleplayerze.', tier: 'core', legacy: true },
-  // Noisium's own author points to Fast Noise for the game versions Noisium no longer covers (same parity with vanilla).
-  { slug: 'zfastnoise', name: 'Fast Noise', why: 'Szybsze generowanie nowych chunków w singleplayerze – świat wygląda tak samo.', tier: 'core', insteadOf: ['noisium'], live: true },
   { slug: 'starlight', name: 'Starlight', why: 'Nowy silnik światła dla Minecrafta 1.17–1.20 – szybsze ładowanie chunków.', tier: 'core', legacy: true },
   { slug: 'starlight-forge', name: 'Starlight', why: 'Nowy silnik światła dla Forge – szybsze ładowanie chunków.', tier: 'core', insteadOf: ['starlight'] },
   // Modrinth lists builds for 1.14 and 1.15 too, but they stop the game there (seen live on 1.14.4) – from 1.16 on.
@@ -82,26 +108,37 @@ const PERFORMANCE_MODS = [
   { slug: 'memoryleakfix', name: 'Memory Leak Fix', why: 'Naprawia wycieki pamięci w starszych wersjach gry.', tier: 'core', legacy: true, since: '1.16', skip: [['1.17', '1.19']] },
   { slug: 'lazydfu', name: 'LazyDFU', why: 'Starsze wersje gry uruchamiają się dużo szybciej.', tier: 'core', legacy: true },
   { slug: 'phosphor', name: 'Phosphor', why: 'Szybszy silnik światła dla Minecrafta 1.16 – płynniejsze ładowanie chunków.', tier: 'core', insteadOf: ['starlight'] },
+  // Legacy Fabric (1.8.9): Phosphor's own code, moved over – the only performance mod of weight there besides Ksyxis.
+  { slug: 'phosphor-legacy', name: 'Phosphor', why: 'Szybszy silnik światła dla Minecrafta 1.8.9 – płynniejsze ładowanie chunków.', tier: 'core', live: ['1.8.9'] },
   { slug: 'patcher', name: 'PolyPatcher', why: 'Poprawki i optymalizacje starych wersji (1.8.9, 1.12.2) – więcej FPS i mniej błędów gry.', tier: 'core', legacy: true },
   { slug: 'vintagefix', name: 'VintageFix', why: 'Minecraft 1.12.2 ładuje się szybciej i zużywa mniej pamięci RAM – szczególnie z wieloma modami.', tier: 'core', legacy: true },
 
-  { slug: 'c2me-fabric', name: 'C2ME', why: 'Generuje i wczytuje chunki na wielu rdzeniach procesora naraz.', tier: 'turbo' },
-  { slug: 'c2me-neoforge', name: 'C2ME', why: 'Generuje i wczytuje chunki na wielu rdzeniach procesora naraz.', tier: 'turbo', insteadOf: ['c2me-fabric'] },
+  { slug: 'c2me-fabric', name: 'C2ME', why: 'Generuje i wczytuje chunki na wielu rdzeniach procesora naraz.', tier: 'turbo', threads: 4 },
+  { slug: 'c2me-neoforge', name: 'C2ME', why: 'Generuje i wczytuje chunki na wielu rdzeniach procesora naraz.', tier: 'turbo', insteadOf: ['c2me-fabric'], threads: 4 },
   { slug: 'scalablelux', name: 'ScalableLux', why: 'Szybszy silnik światła – płynniejsze ładowanie nowych terenów.', tier: 'turbo' },
   { slug: 'threadtweak', name: 'ThreadTweak', why: 'Lepiej dzieli pracę gry między rdzenie procesora.', tier: 'turbo' },
   { slug: 'smoothboot-fabric', name: 'Smooth Boot', why: 'Lepiej dzieli pracę gry między rdzenie procesora – dla Minecrafta 1.16–1.19.', tier: 'turbo', insteadOf: ['threadtweak'], live: true },
   { slug: 'ksyxis', name: 'Ksyxis', why: 'Świat otwiera się szybciej – gra nie czeka na chunki wokół spawnu.', tier: 'turbo' },
   { slug: 'fast-ip-ping', name: 'Fast IP Ping', why: 'Szybsze łączenie z serwerami podanymi jako adres IP.', tier: 'turbo' },
   { slug: 'ixeris', name: 'Ixeris', why: 'Mysz i klawiatura obsługiwane poza wątkiem rysowania – równiejsze klatki i szybsza reakcja na ruch.', tier: 'turbo' },
-  { slug: 'asyncparticles', name: 'AsyncParticles', why: 'Cząsteczki liczone na innych rdzeniach procesora – FPS nie spada przy wielkich wybuchach i farmach.', tier: 'turbo' },
+  // On 1.21.9 and 1.21.10 there is only a test build (0.7.1-alpha): with Particle Core it closes the game as soon as
+  // the first particles are drawn in a world (seen on 1.21.10 – the menu alone does not show it).
+  { slug: 'asyncparticles', name: 'AsyncParticles', why: 'Cząsteczki liczone na innych rdzeniach procesora – FPS nie spada przy wielkich wybuchach i farmach.', tier: 'turbo', threads: 4, skip: [['1.21.9', '1.21.11']] },
   { slug: 'fastquit', name: 'FastQuit', why: 'Wychodzisz ze świata od razu – zapis kończy się w tle.', tier: 'turbo' },
   { slug: 'vmp-fabric', name: 'Very Many Players', why: 'Lżejszy serwer wbudowany w grę – płynniej w singleplayerze i gdy grasz ze znajomymi w swoim świecie.', tier: 'turbo', live: true },
   { slug: 'structure-layout-optimizer', name: 'Structure Layout Optimizer', why: 'Wioski, bastiony i inne budowle generują się szybciej – mniej przycięć przy zwiedzaniu nowych terenów.', tier: 'turbo', live: true },
+  { slug: 'servercore', name: 'ServerCore', why: 'Świat jednoosobowy liczony lżej: mniej nagłych przycięć przy wczytywaniu chunków i spawnie mobów – zasady gry bez zmian.', tier: 'turbo', live: FROM_1_20 },
+  { slug: 'cerulean-advancements', name: 'Cerulean', why: 'Podnoszenie przedmiotów nie każe grze sprawdzać setek osiągnięć naraz – płynniej w singleplayerze.', tier: 'turbo', live: ['1.20.1', '1.21.1', '26.4.1'] },
+  { slug: 'jasione', name: 'Jasione', why: 'Gra zostawia w pamięci mniej śmieci do sprzątania – rzadsze krótkie przycięcia.', tier: 'turbo', live: FROM_1_20 },
+  { slug: 'gnetum', name: 'Gnetum', why: 'HUD rysowany na raty, w kilku klatkach – więcej FPS, gdy masz na ekranie dużo paneli.', tier: 'turbo', live: ['1.21.1', '1.21.4', '1.21.11', '26.4.1'] },
+  { slug: 'smart-particles', name: 'Smart Particles', why: 'Pilnuje, żeby wielki wybuch cząsteczek nie zatrzymał gry – najpierw rysuje te blisko Ciebie.', tier: 'core', live: ['1.16.5'] },
+  // Only with „Słaby komp / laptop” (maxfps.js): the picture gets less sharp, so nobody gets it without asking.
+  { slug: 'renderscale', name: 'RenderScale', why: 'Świat rysowany w mniejszej rozdzielczości, a HUD i napisy w pełnej – największa ulga dla słabej karty graficznej.', tier: 'weak', live: FROM_1_20 },
   { slug: 'iris', name: 'Iris Shaders', why: 'Shadery na Sodium – ładniejsza grafika, gdy masz mocny komputer.', tier: 'shaders' },
   { slug: 'oculus', name: 'Oculus', why: 'Iris dla Forge – shadery razem z Embeddium.', tier: 'shaders', insteadOf: ['iris'] },
 ];
 
-const TIERS = { core: 'Podstawowe', turbo: 'Turbo', shaders: 'Shadery' };
+const TIERS = { core: 'Podstawowe', turbo: 'Turbo', weak: 'Słaby komp', shaders: 'Shadery' };
 
 /**
  * Graphics presets. The game has two generations of video settings: up to 1.21.10 one "graphicsMode" (0 fast,
@@ -429,7 +466,7 @@ async function resolveMods({ modrinth, content, instance, items }) {
     }
   };
   const found = await mapLimit(items, 4, async (m) => {
-    if (m.live && !startedLive(instance)) return { ...m, available: false, version: null, installed: false, gated: true };
+    if (gated(m, instance)) return { ...m, available: false, version: null, installed: false, gated: true };
     if (m.since && gameEra(instance.mcVersion) < gameEra(m.since)) return { ...m, available: false, version: null, installed: false };
     if (m.until && gameEra(instance.mcVersion) >= gameEra(m.until)) return { ...m, available: false, version: null, installed: false };
     if (skippedOn(m, instance.mcVersion)) return { ...m, available: false, version: null, installed: false };
@@ -519,14 +556,16 @@ function createOptimizer({ modrinth, content }) {
 
   /**
    * What optimisation would do for an instance: { supported, mods: [{ slug, name, why, tier, available, installed,
-   * version }] }. "Podstawowe" always; `turbo` adds the extras, `shaders` adds Iris (Oculus on Forge).
+   * version }] }. "Podstawowe" always; `turbo` adds the extras, `weak` what only „Słaby komp / laptop” has, `shaders`
+   * adds Iris (Oculus on Forge). threads: how many the processor has – mods that need more are left out (the mode
+   * asks for it: on two cores there is nowhere to move the work to).
    */
-  async function plan(instance, { turbo = false, shaders = false, extras: wantExtras = false } = {}) {
+  async function plan(instance, { turbo = false, weak = false, shaders = false, threads = null, extras: wantExtras = false } = {}) {
     // The page's „Ulepszenia gry” asks through the same call: { extras: true } → { supported, mods: [], groups } –
     // never mixed with the performance mods, so „Zoptymalizuj wszystko” cannot install one of them.
     if (wantExtras) return { mods: [], ...(await extras(instance)) };
     if (instance.loader === 'vanilla') return { supported: false, mods: [] };
-    const wanted = PERFORMANCE_MODS.filter((m) => m.tier === 'core' || (turbo && m.tier === 'turbo') || (shaders && m.tier === 'shaders'));
+    const wanted = PERFORMANCE_MODS.filter((m) => m.tier === 'core' || (turbo && m.tier === 'turbo') || (weak && m.tier === 'weak') || (shaders && m.tier === 'shaders')).filter((m) => threads == null || !m.threads || threads >= m.threads);
     // Mods that came with a modpack or were copied in by hand are not in the launcher's list yet: they are matched with
     // Modrinth first, so a second copy of a mod the pack already has is not put next to it. Best effort.
     await identify(instance);
@@ -622,6 +661,11 @@ function frameLimitText(preset, refreshHz) {
   return `Limit klatek: ${limit} FPS – słabszy komputer ma zapas na równe klatki.`;
 }
 
+/** A computer „Słaby komp / laptop” is made for: little memory, few threads, or no graphics card of its own. */
+function weakComputer({ totalMem, cpuCores = 4, gpu = null }) {
+  return totalMem / GB <= 8.5 || cpuCores <= 4 || ['integrated', 'software'].includes(classifyGpu(gpu));
+}
+
 const gbText = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0).replace('.', ',')} GB` : `${mb} MB`);
 
 /**
@@ -689,4 +733,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, disableCrashing, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };
+module.exports = { createOptimizer, resolveMods, disableCrashing, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, weakComputer, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };

@@ -89,7 +89,7 @@ public final class FxHub {
         if (Hammer.config() == null) return;
         if (!graphicsRead) {
             graphicsRead = true;
-            launcherGraphics(Hammer.config().graphics);
+            launcherGraphics(Hammer.config().lastingGraphics());
         }
         filter();
     }

@@ -13,6 +13,7 @@ const { download, safeName, sha1File } = require('./net');
 const { pickVersion, primaryFile, loadersFor } = require('./modrinth');
 const { readJarMeta } = require('./jarmeta');
 const { fileReason } = require('./fsutil');
+const { PACK_FILE } = require('./potato');
 
 /**
  * Libraries a mod's own fabric.mod.json / quilt.mod.json can ask for, by mod id → their Modrinth project. Modrinth's
@@ -64,6 +65,7 @@ function createContent({ modrinth, fetchFn }) {
     for (const file of fs.readdirSync(dir)) {
       const base = baseName(file);
       if (!EXT[type].some((e) => base.toLowerCase().endsWith(e))) continue;
+      if (type === 'resourcepack' && base === PACK_FILE) continue; // „Potato graphics”: the launcher's own, switched in Optymalizacja
       const full = path.join(dir, file);
       const stat = fs.statSync(full);
       if (!stat.isFile()) continue;
@@ -179,10 +181,11 @@ function createContent({ modrinth, fetchFn }) {
 
   /**
    * Installs a Modrinth project (newest fitting version, or `versionId`) with its required dependencies.
-   * Returns { installed: [titles], skipped: [titles], warnings: [text] }.
+   * Returns { installed: [titles], skipped: [titles], warnings: [text],
+   * enabled: [titles of libraries that were here switched off and are on again] }.
    */
   async function install(instance, { projectId, versionId, type = 'mod' }, { onProgress } = {}) {
-    const result = { installed: [], skipped: [], warnings: [] };
+    const result = { installed: [], skipped: [], warnings: [], enabled: [] };
     const have = installedProjects(instance);
     const loaders = loadersFor(type, instance.loader, instance.mcVersion);
     if (type === 'mod' && instance.loader === 'vanilla') throw new Error('Mody wymagają loadera (Fabric, Quilt, NeoForge albo Forge) – zmień go w ustawieniach instancji.');
@@ -208,7 +211,10 @@ function createContent({ modrinth, fetchFn }) {
           result.warnings.push(`${project?.title} nie działa razem z ${have.get(dep.project_id).title} – wyłącz jeden z nich.`);
         }
         if (dep.dependency_type !== 'required') continue;
-        if (dep.project_id && (have.has(dep.project_id) || seen.has(dep.project_id))) continue;
+        if (dep.project_id && (have.has(dep.project_id) || seen.has(dep.project_id))) {
+          wake(have.get(dep.project_id));
+          continue;
+        }
         await one(dep.project_id, dep.version_id && !dep.project_id ? dep.version_id : null, 'mod', depth + 1);
       }
       const existing = have.get(version.project_id);
@@ -228,6 +234,13 @@ function createContent({ modrinth, fetchFn }) {
       }
     }
 
+    /** A library that is here but switched off (its mods were switched off once) would stop the start: on again. */
+    function wake(item) {
+      if (!item?.file || fs.existsSync(path.join(folder(instance, 'mod'), safeName(item.file)))) return;
+      setEnabled(instance, 'mod', item.file, true);
+      result.enabled.push(item.title ?? item.file);
+    }
+
     /** The libraries the jar itself names that Modrinth did not list (LIBRARIES) and the instance does not have. */
     async function librariesOf(name, depth) {
       const meta = readJarMeta(path.join(folder(instance, 'mod'), safeName(name)));
@@ -238,7 +251,11 @@ function createContent({ modrinth, fetchFn }) {
       const ids = new Set(present.map((m) => m.modId).filter(Boolean));
       for (const id of meta.depends) {
         const slug = LIBRARIES[id];
-        if (!slug || slugs.has(slug) || ids.has(id)) continue;
+        if (!slug) continue;
+        if (slugs.has(slug) || ids.has(id)) {
+          wake(present.find((m) => m.slug === slug || m.modId === id));
+          continue;
+        }
         const lib = await modrinth.project(slug);
         if (!lib?.id || have2.has(lib.id) || seen.has(lib.id)) continue;
         await one(lib.id, null, 'mod', depth + 1);

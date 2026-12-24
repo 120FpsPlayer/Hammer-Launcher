@@ -76,10 +76,19 @@ function readOptionsFile(dir) {
   return fs.readFileSync(file, 'utf8');
 }
 
+/**
+ * The data version (Minecraft 1.13.2) a file with key names („key.keyboard.x”) has at least. A file without a
+ * `version` line – the game has not written it yet – is taken for one from before 1.13, where keys were numbers: the
+ * game stumbles over the first name („Failed to load options”, seen on 1.21.11) and starts with none of the settings.
+ */
+const NAMED_KEYS = '1631';
+const namesKeys = (values) => Object.entries(values).some(([key, value]) => key.startsWith('key_') && /^key\./.test(String(value ?? '')));
+
 /** Puts `values` into the options.txt of `dir` (made when missing) – see setOptions. Returns the new text. */
 function writeOptionsFile(dir, values) {
   const file = path.join(dir, FILE);
-  const text = setOptions(readOptionsFile(dir), values);
+  const now = readOptionsFile(dir);
+  const text = setOptions(now, namesKeys(values) && !('version' in values) && !optionValues(now).has('version') ? { version: NAMED_KEYS, ...values } : values);
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -231,4 +240,4 @@ function changedQuick(current, input = {}) {
   return out;
 }
 
-module.exports = { changedQuick, parseOptions, optionValues, setOptions, readOptionsFile, writeOptionsFile, readQuick, quickValues, legacyKeys, langFor, KEY_ACTIONS, KEY_DEFAULTS, KEY_NAME, LIMITS, FILE };
+module.exports = { changedQuick, parseOptions, optionValues, setOptions, readOptionsFile, writeOptionsFile, readQuick, quickValues, legacyKeys, langFor, KEY_ACTIONS, KEY_DEFAULTS, KEY_NAME, LIMITS, FILE, NAMED_KEYS };

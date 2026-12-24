@@ -73,8 +73,8 @@ public final class Hammer {
         pl.hammershop.client.core.WorldMap.init(p.configDir());
         Modules.init(p);
         // the launcher's „Słaby komputer” / „Maks. FPS” set the sky's quality low (once per preset picked)
-        if (sky() != null) sky().launcherGraphics(config.graphics);
-        if (Modules.wetWorld != null) Modules.wetWorld.launcherGraphics(config.graphics);
+        if (sky() != null) sky().launcherGraphics(config.lastingGraphics());
+        if (Modules.wetWorld != null) Modules.wetWorld.launcherGraphics(config.lastingGraphics());
         // the effects picked in the launcher (Skórka → „Efekty”), before the modules start
         pl.hammershop.client.core.EffectSync.reset();
         pl.hammershop.client.core.EffectSync.apply(config.takeEffects());

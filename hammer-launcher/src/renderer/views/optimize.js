@@ -1,7 +1,8 @@
 'use strict';
 /* Optymalizacja – one-click tuning. On top, always in view: „Szybko” – the one big button, the state of this instance
    (each line opens the section where it is changed), the computer, and what is wrong right now („Kontrola modów”,
-   „Przed startem”) with a one-click fix. Below, one section at a time: Mody FPS (Podstawowe / Turbo / Shadery),
+   „Przed startem”) with a one-click fix. Under the button two switches that go for every frame there is: „Słaby komp /
+   laptop” and „Potato graphics” (main: maxfps.js) – both say what the player loses, and one click gives it all back. Below, one section at a time: Mody FPS (Podstawowe / Turbo / Shadery),
    Ulepszenia gry (optional switches – never part of „Zoptymalizuj wszystko”), Grafika (presets, shaders), Java i pamięć,
    System i laptop, Test FPS (views/benchmark.js). */
 
@@ -63,6 +64,7 @@
   const TIERS = [
     { key: 'core', title: 'Podstawowe', text: 'Sprawdzone i bezpieczne – nie zmieniają rozgrywki.' },
     { key: 'turbo', title: 'Turbo', text: 'Dodatki dla mocnych procesorów. Część to wersje testowe – wyłącz je, jeśli coś działa dziwnie.' },
+    { key: 'weak', title: 'Słaby komp / laptop', text: 'Tylko z tym trybem – kosztuje ostrość obrazu.' },
     { key: 'shaders', title: 'Shadery', text: 'Ładniejsza grafika kosztem FPS.' },
   ];
   const jvmTitle = (v) => JVM.find((j) => j.value === v)?.title ?? v;
@@ -165,6 +167,46 @@
     });
   }
 
+  /** After „Słaby komp / laptop” went on: what it set, line by line, what that costs, and that it all goes back. */
+  function weakDialog(instance, res) {
+    const s = res.summary ?? {};
+    const line = (ic, title, text, kind = 'ok') => h('div.why-item', h(`span.why-icon.${kind}`, icon(ic)), h('div', h('b', title), typeof text === 'string' ? h('p', text) : text ?? null));
+    const mods = s.mods;
+    const added = [...(mods?.added ?? []), ...(mods?.switchedOn ?? []).map((m) => ({ name: m.name, why: 'Włączony z powrotem – był tu już wcześniej.' }))];
+    const conflicts = s.health?.conflicts ?? [];
+    const m = HS.modal({
+      title: 'Tryb „Słaby komp / laptop” włączony',
+      icon: 'rocket',
+      body: h(
+        'div.why',
+        h('p.muted', `Oto, co launcher ustawił w „${instance.name}”. Twoje poprzednie ustawienia są zapisane – wrócisz do nich jednym kliknięciem.`),
+        mods
+          ? line(
+              'bolt',
+              added.length ? `Mody pod FPS: dodano ${added.length}` : 'Mody pod FPS: komplet',
+              h(
+                'div',
+                added.length ? h('ul.opt-added', added.map((a) => h('li', h('b', a.name), h('span', a.why)))) : h('p', mods.failed?.length || (res.warnings ?? []).length ? 'Nic nowego nie doszło.' : 'Wszystkie pasujące mody były już zainstalowane.'),
+                mods.leftOut?.length ? h('p', `Pominięte, bo Twój procesor ma za mało wątków: ${mods.leftOut.join(', ')}.`) : null,
+                mods.failed?.length ? h('p', `Nie udało się pobrać: ${mods.failed.join(', ')}. Kliknij „Dobierz jeszcze raz”, żeby spróbować ponownie.`) : null,
+              ),
+            )
+          : line('puzzle', 'Bez modów', 'Ta instancja nie ma loadera, więc zmieniła się tylko grafika, pamięć i priorytet. Z Fabric zyskasz dużo więcej.', 'warn'),
+        line('palette', 'Grafika: najniższa, bez limitu FPS', 'Zasięg widzenia 4 chunki, bez VSync, cieni, chmur, wygładzania światła i prawie bez cząsteczek.'),
+        s.renderScale ? line('monitor', `Świat w ${Math.round(s.renderScale * 100)}% rozdzielczości`, 'Karta graficzna ma mniej pikseli do policzenia. HUD, ekwipunek i napisy zostają ostre.') : null,
+        line('memory', `Pamięć RAM: ${fmt.mb(s.memoryMb)}`, 'Tyle wystarczy przy krótkim zasięgu widzenia, a reszta zostaje dla systemu.'),
+        line('gauge', 'Priorytet gry: wysoki', 'System daje grze pierwszeństwo przed programami w tle. Na laptopie z dwiema kartami gra dostaje mocniejszą.'),
+        s.turboMode ? line('hammer', 'Hammer Client: Tryb turbo', 'Dalekie rzeczy nie są rysowane, ciężkie efekty są wyłączone, a tekstury stoją w miejscu.') : null,
+        s.shaders ? line('sun', 'Shadery wyłączone', 'Paczka i jej ustawienia zostały – wrócą razem z resztą.') : null,
+        s.extrasOff?.length ? line('sparkles', `Ulepszenia gry na przerwie: ${s.extrasOff.join(', ')}`, 'Te dodatki zabierają FPS. Wrócą razem z resztą.') : null,
+        (res.warnings ?? []).map((w) => h('div.why-item', h('span.why-icon.warn', icon('warning')), h('div', h('p', w)))),
+        conflicts.length ? line('warning', `Kontrola modów: do naprawy ${conflicts.length}`, h('ul.opt-added', conflicts.map((c) => h('li', h('b', c.title)))), 'warn') : null,
+        h('p.hint', { style: { marginTop: '4px' } }, 'Świat widać tylko z bliska i obraz jest brzydszy – to cena tego trybu. Każde ustawienie zmienisz też sam w grze: launcher tego nie nadpisze.'),
+      ),
+      foot: [h('button.btn.ghost', { onclick: () => m.close() }, 'Zamknij'), h('button.btn.primary', { onclick: () => (m.close(), HS.play(instance.id)) }, icon('play'), 'Graj')],
+    });
+  }
+
   /** The exact arguments a preset starts the game with. */
   function flagsDialog(info, preset) {
     const flags = info.jvm.flags[preset] ?? [];
@@ -197,6 +239,7 @@
     }
     const sysBox = h('div.sys', [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '54px' } })));
     const autoBox = h('div.opt-auto');
+    const boostBox = h('div.opt-boosts');
     const stateBox = h('div.opt-state');
     const notesBox = h('div.opt-notes-host');
     const tabsBox = h('div.opt-tabs', { role: 'tablist', 'aria-label': 'Sekcje optymalizacji' });
@@ -277,6 +320,7 @@
       gfx = info.recommendation.optionsPreset;
       drawTiles();
       drawAuto();
+      drawBoosts();
       drawState();
       drawNotes();
       drawRam();
@@ -327,8 +371,9 @@
       const r = info.recommendation;
       const modded = i.loader !== 'vanilla';
       const btn = h('button.btn.primary.big', { 'data-install': 'all', disabled: working }, icon('magic'), 'Zoptymalizuj wszystko');
-      btn.onclick = () =>
+      const go = () =>
         install(btn, async () => {
+          if (info.boost?.weak.on && !(await attempt(() => api.optimizer.boost(i.id, { weak: false })))) return;
           const res = await attempt(() => api.optimizer.apply(i.id, { mods: modded, turbo, shaders, optionsPreset: r.optionsPreset, memoryMb: null, jvmPreset: r.jvmPreset }));
           if (!res) return;
           await state.refreshInstances();
@@ -336,6 +381,11 @@
           // (the instance that was optimised – another one may have been picked while this was working)
           summaryDialog(state.instances.find((x) => x.id === i.id) ?? i, res, { show: goTo, toNotes });
         });
+      // With „Słaby komp / laptop” on, the usual advice for this computer takes its place – not without asking.
+      btn.onclick = async () => {
+        if (info.boost?.weak.on && !(await HS.confirmDialog({ title: 'Wyłączyć tryb „Słaby komp / laptop”?', text: 'Launcher dobierze zwykłe ustawienia dla Twojego komputera, a ten tryb się wyłączy.', confirm: 'Dobierz zwykłe' }))) return;
+        go();
+      };
       clear(
         autoBox,
         h(
@@ -348,6 +398,74 @@
           ),
           h('button.btn.ghost', { onclick: () => whyDialog(info) }, icon('info'), 'Dlaczego?'),
           btn,
+        ),
+      );
+    }
+
+    /**
+     * „Słaby komp / laptop” (a button: it installs mods and sets everything at once) and „Potato graphics” (a switch).
+     * Both say in a line or two what happens and what the player loses; no FPS numbers – those come from the FPS test.
+     */
+    function drawBoosts() {
+      const i = inst();
+      const b = info.boost;
+      if (!b) return clear(boostBox);
+      const after = async () => {
+        await state.refreshInstances();
+        await load();
+      };
+      const turnOn = (btn) =>
+        install(btn, async () => {
+          const res = await attempt(() => api.optimizer.boost(i.id, { weak: true }));
+          if (!res) return;
+          await after();
+          weakDialog(state.instances.find((x) => x.id === i.id) ?? i, res);
+        });
+      const turnOff = (btn) =>
+        install(btn, async () => {
+          const res = await attempt(() => api.optimizer.boost(i.id, { weak: false }));
+          if (!res) return;
+          const u = res.undo ?? {};
+          HS.toast('ok', u.modsOff?.length ? `Wróciły Twoje poprzednie ustawienia. Mody, które dodał ten tryb (${u.modsOff.length}), są wyłączone – znajdziesz je w Mody → Zainstalowane.` : 'Wróciły Twoje poprzednie ustawienia.', 9000);
+          for (const p of u.problems ?? []) HS.toast('warning', p, 9000);
+          await after();
+        });
+      const weakBtn = b.weak.on ? h('button.btn', { type: 'button', 'data-install': 'weak', disabled: working }, icon('undo'), 'Wróć do poprzednich ustawień') : h('button.btn.primary', { type: 'button', 'data-install': 'weak', disabled: working }, icon('rocket'), 'Włącz tryb');
+      weakBtn.onclick = () => (b.weak.on ? turnOff(weakBtn) : turnOn(weakBtn));
+      const again = b.weak.on ? h('button.btn.ghost', { type: 'button', 'data-install': 'weak', disabled: working, title: 'Pobiera mody, których jeszcze nie ma – Twoje własne zmiany zostają' }, icon('refresh'), 'Dobierz jeszcze raz') : null;
+      if (again) again.onclick = () => turnOn(again);
+      const potato = HS.toggle(b.potato.on, (v) => {
+        const input = potato.querySelector('input');
+        const run = install(null, async () => {
+          const res = await attempt(() => api.optimizer.boost(i.id, { potato: v }));
+          if (!res) return void (input.checked = !v);
+          HS.toast('ok', !v ? 'Potato graphics wyłączone – wróciły zwykłe tekstury i ustawienia.' : res.potatoLater ? 'Potato graphics włączone – launcher zrobi tekstury przy pierwszym starcie gry.' : 'Potato graphics włączone – smacznego!');
+          await after();
+        });
+        if (!run) input.checked = !v;
+      });
+      potato.querySelector('input').dataset.install = 'potato';
+      potato.querySelector('input').disabled = working;
+      potato.querySelector('input').setAttribute('aria-label', 'Potato graphics');
+      return clear(
+        boostBox,
+        h(
+          `section.opt-boost.weak${b.weak.on ? '.on' : ''}`,
+          { 'data-tour': 'weak' },
+          h('span.opt-boost-icon', icon('laptop')),
+          h(
+            'div.opt-boost-txt',
+            h('b', 'Słaby komp / laptop', b.weak.on ? HS.chip('Włączony', 'ok') : b.advised ? HS.chip('Dobre dla tego komputera', 'accent') : null),
+            h('p', b.weak.on ? (b.weak.graphics === 'own' ? 'Działa, ale grafikę wybrałeś sam – mody, pamięć i priorytet są z trybu. Twoje poprzednie ustawienia są zapisane.' : 'Wszystko idzie pod najwyższy FPS. Twoje poprzednie ustawienia są zapisane i wrócą jednym kliknięciem.') : 'Wszystko pod najwyższy FPS: komplet modów, najniższa grafika i gra przed innymi programami. Tracisz ładny obraz i daleki widok – świat widać na 4 chunki.'),
+          ),
+          h('div.opt-boost-acts', again, weakBtn),
+        ),
+        h(
+          `section.opt-boost.potato${b.potato.on ? '.on' : ''}`,
+          { 'data-tour': 'potato' },
+          h('span.opt-boost-icon.pic', h('img', { src: 'assets/potato.png', alt: '', draggable: 'false' })),
+          h('div.opt-boost-txt', h('b', 'Potato graphics', b.potato.on ? HS.chip('Włączone', 'ok') : null), h('p', 'Tekstury z kilku pikseli i nic się nie rusza, więc jest mniej do rysowania. Gra wygląda jak ziemniak – napisy i HUD zostają ostre.')),
+          h('div.opt-boost-acts', potato),
         ),
       );
     }
@@ -368,8 +486,10 @@
         const have = can.filter((m) => m.installed).length;
         return have >= can.length ? ['ok', 'Komplet'] : ['todo', `${have} z ${can.length}`];
       })();
-      const gfxNow = cur.graphics ? ['ok', gfxTitle(cur.graphics), 'Zestaw ustawień grafiki tej instancji'] : cur.untouched ? ['todo', 'Domyślna', 'Ustawienia grafiki prosto z gry – nikt ich jeszcze nie dobrał do komputera'] : ['ok', 'Własna', 'Twoje własne ustawienia grafiki – launcher ich nie rusza'];
+      const boost = info.boost ?? {};
+      const gfxNow = boost.potato?.on ? ['ok', 'Potato', 'Włączone Potato graphics – Twoje ustawienia są zapisane'] : boost.weak?.on && boost.weak.graphics === 'mode' ? ['ok', 'Najniższa', 'Ustawił ją tryb „Słaby komp / laptop” – Twoje ustawienia są zapisane'] : cur.graphics ? ['ok', gfxTitle(cur.graphics), 'Zestaw ustawień grafiki tej instancji'] : cur.untouched ? ['todo', 'Domyślna', 'Ustawienia grafiki prosto z gry – nikt ich jeszcze nie dobrał do komputera'] : ['ok', 'Własna', 'Twoje własne ustawienia grafiki – launcher ich nie rusza'];
       const auto = i.memoryMb == null && state.settings.memoryMb == null;
+      const modeRam = Boolean(info.boost?.weak.on) && i.memoryMb != null && i.memoryMb === info.boost.memoryMb; // set by „Słaby komp / laptop”
       const jvmNow = i.jvmPreset ?? state.settings.jvmPreset ?? 'recommended';
       const conflicts = info.health?.conflicts ?? [];
       const warnings = (info.health?.warnings ?? []).filter((w) => w.level === 'warning');
@@ -381,7 +501,7 @@
           'div.opt-stats',
           tile(mods[0], 'bolt', 'Mody FPS', mods[1], () => goTo('mods'), 'Mody wydajnościowe z zestawu podstawowego'),
           tile(gfxNow[0], 'palette', 'Grafika', gfxNow[1], () => goTo('gfx'), gfxNow[2]),
-          tile('ok', 'memory', 'Pamięć', `${fmt.mb(info.jvm.memoryMb)} · ${auto ? 'auto' : 'ręcznie'}`, () => goTo('java'), auto ? 'Launcher dobiera pamięć gry do komputera i liczby modów' : 'Pamięć gry ustawiona ręcznie'),
+          tile('ok', 'memory', 'Pamięć', `${fmt.mb(info.jvm.memoryMb)} · ${auto ? 'auto' : modeRam ? 'z trybu' : 'ręcznie'}`, () => goTo('java'), auto ? 'Launcher dobiera pamięć gry do komputera i liczby modów' : modeRam ? 'Pamięć dobrana przez tryb „Słaby komp / laptop”' : 'Pamięć gry ustawiona ręcznie'),
           tile('ok', 'java', 'Flagi Javy', JVM_SHORT[jvmNow === 'zgc' ? (info.jvm.zgcRuns ?? 'zgc') : jvmNow] ?? jvmNow, () => goTo('java'), `Java ${info.java.major}`),
           tile(conflicts.length ? 'bad' : 'ok', 'shield', 'Kontrola modów', i.loader === 'vanilla' ? 'Bez modów' : conflicts.length ? `Napraw: ${conflicts.length}` : 'W porządku', conflicts.length ? toNotes : () => goTo('mods'), 'Czy mody w tej instancji się nie gryzą'),
           tile(warnings.length ? 'warn' : 'ok', 'play', 'Przed startem', warnings.length ? `Uwagi: ${warnings.length}` : notes ? `Rady: ${notes}` : 'Wszystko gra', notes ? toNotes : () => goTo('system'), 'Co może zepsuć najbliższy start gry: pamięć, dysk, zasięg widzenia, paczki tekstur'),
@@ -443,7 +563,7 @@
       const i = inst();
       const total = info.system.totalMem / 1024 ** 2;
       const max = Math.max(2048, Math.min(32768, Math.floor((total * 0.8) / 512) * 512));
-      const rec = info.recommendation.memoryMb;
+      const rec = info.boost?.weak.on ? info.boost.memoryMb : info.recommendation.memoryMb; // („Słaby komp / laptop” needs less)
       const auto = i.memoryMb == null;
       const value = h('div.value');
       const input = HS.range(h('input', { type: 'range', min: 1024, max, step: 512, value: i.memoryMb ?? rec }));
@@ -540,6 +660,7 @@
         api.optimizer.info(i.id).then((fresh) => {
           if (inst()?.id !== i.id) return;
           info = fresh;
+          drawBoosts();
           drawState();
           drawNotes();
         }, () => {});
@@ -555,6 +676,7 @@
         gfxCard,
         h('div.card-head', icon('palette'), h('h2.grow', 'Ustawienia grafiki'), btn),
         presetGrid(gfxList(info).map((p) => ({ ...p, tag: p.value === rec ? 'Zalecane' : null })), gfx, (v) => ((gfx = v), drawGfx())),
+        info.boost?.weak.on && info.boost.weak.graphics === 'mode' ? h('p.hint.warn', { style: { marginTop: '10px' } }, 'Włączony jest tryb „Słaby komp / laptop”. Wybór zestawu zmieni samą grafikę – mody, pamięć i priorytet zostaną z trybu.') : null,
         h('p.hint', { style: { marginTop: '10px' } }, 'Zmienia ustawienia gry tej instancji (odległość renderowania, cienie, cząsteczki, limit FPS, VSync…). Limit FPS launcher dobiera do odświeżania monitora – klatek ponad nie i tak nie widać. Klawisze i reszta zostają.'),
       );
     }
@@ -652,7 +774,7 @@
       );
       let plan;
       try {
-        plan = await api.optimizer.plan(i.id, { turbo, shaders });
+        plan = await api.optimizer.plan(i.id, { turbo: turbo || Boolean(info.boost?.weak.on), weak: Boolean(info.boost?.weak.on), shaders });
       } catch (err) {
         if (mine !== planRun) return undefined;
         return clear(list, HS.empty('warning', 'Brak połączenia z Modrinth', err.message, h('button.btn', { onclick: drawMods }, icon('refresh'), 'Spróbuj ponownie')));
@@ -667,9 +789,10 @@
       btn.lastChild.textContent = missing.length ? `Zainstaluj (${missing.length})` : 'Komplet';
       btn.onclick = () =>
         install(btn, async () => {
-          const res = await attempt(() => api.optimizer.apply(i.id, { mods: true, turbo, shaders }));
+          // with „Słaby komp / laptop” on, new mods are that mode's (it switches them off again when it goes)
+          const res = info.boost?.weak.on ? await attempt(() => api.optimizer.boost(i.id, { weak: true })) : await attempt(() => api.optimizer.apply(i.id, { mods: true, turbo, shaders }));
           if (!res) return;
-          HS.toast('ok', `Zainstalowano: ${res.installed.join(', ') || 'nic nowego'}.`);
+          HS.toast('ok', `Zainstalowano: ${(res.installed ?? res.summary?.mods?.installed ?? []).join(', ') || 'nic nowego'}.`);
           for (const w of res.warnings ?? []) HS.toast('warning', w, 8000);
           await state.refreshInstances();
           drawMods();
@@ -798,6 +921,7 @@
         if (inst()?.id !== i.id || !info) return;
         info = fresh;
         drawTiles();
+        drawBoosts();
         drawState();
         drawNotes();
         drawRam();
@@ -816,7 +940,7 @@
       h(
         'div.page.opt-page',
         h('div.page-head', h('div', h('h1', HS.pageMark('gauge'), 'Optymalizacja'), h('p', 'Więcej FPS i mniej lagów – dobrane pod Twój komputer i tę instancję.')), h('div.actions', instBtn)),
-        h('section.opt-quick', { 'aria-label': 'Szybko' }, h('div.opt-quick-head', h('b', icon('bolt'), 'Szybko'), h('span', 'Jeden przycisk robi wszystko. Niżej zmienisz każdą rzecz osobno.')), autoBox, stateBox, sysBox),
+        h('section.opt-quick', { 'aria-label': 'Szybko' }, h('div.opt-quick-head', h('b', icon('bolt'), 'Szybko'), h('span', 'Jeden przycisk robi wszystko. Niżej zmienisz każdą rzecz osobno.')), autoBox, boostBox, stateBox, sysBox),
         notesBox,
         tabsBox,
         host,
@@ -840,6 +964,7 @@
         load();
       } else if (info) {
         drawSys();
+        drawBoosts();
         drawState();
       }
     };

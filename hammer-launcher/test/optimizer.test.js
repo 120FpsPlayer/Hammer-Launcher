@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createOptimizer, visibleMods, mergeOptions, writeOptionsPreset, readGraphics, presetValues, maxFpsFor, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS } = require('../src/main/optimizer');
+const { createOptimizer, disableCrashing, visibleMods, mergeOptions, writeOptionsPreset, readGraphics, presetValues, maxFpsFor, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS } = require('../src/main/optimizer');
 const { recommendMemory, initialMemory, jvmArgs, effectivePreset, zgcSupported, memoryFromCustom, splitArgs, JIT } = require('../src/main/jvm');
 const { javaMajorFor, detectJavaMajor } = require('../src/main/java');
 const { createServices } = require('../src/main/services');
@@ -35,6 +35,19 @@ test('plan: only mods that exist for this version and loader; Embeddium only whe
   assert.deepEqual(await createOptimizer({ modrinth, content }).plan({ loader: 'vanilla' }), { supported: false, mods: [] });
 });
 
+test('AsyncParticles stays out on 1.21.9 and 1.21.10, where it closes the game – and a jar already there is switched off', async () => {
+  const everything = { versions: async (slug, { gameVersions }) => [{ ...version(slug, ['fabric']), game_versions: gameVersions }] };
+  const { plan } = createOptimizer({ modrinth: everything, content: none });
+  const has = async (mcVersion) => (await plan({ loader: 'fabric', mcVersion }, { turbo: true })).mods.some((m) => m.slug === 'asyncparticles' && m.available);
+  assert.deepEqual([await has('1.21.8'), await has('1.21.9'), await has('1.21.10'), await has('1.21.11')], [true, false, false, true]);
+  const dir = tmpDir();
+  fs.mkdirSync(path.join(dir, 'mods'));
+  fs.writeFileSync(path.join(dir, 'mods', 'AsyncParticles-0.7.1-alpha+1.21.10.jar'), 'jar');
+  assert.deepEqual(disableCrashing({ dir, mcVersion: '1.21.11' }), []);
+  assert.deepEqual(disableCrashing({ dir, mcVersion: '1.21.10' }), ['AsyncParticles']);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'mods')), ['AsyncParticles-0.7.1-alpha+1.21.10.jar.disabled']);
+});
+
 test('plan: two tiers – Podstawowe by default, Turbo only on request', async () => {
   const everything = { versions: async (slug, { loaders }) => (loaders.includes('fabric') ? [version(slug, ['fabric'])] : []) };
   const { plan } = createOptimizer({ modrinth: everything, content: none });
@@ -43,7 +56,7 @@ test('plan: two tiers – Podstawowe by default, Turbo only on request', async (
   assert.ok(basic.mods.length >= 12 && basic.mods.every((m) => m.tier === 'core'), 'the default is the safe tier only');
   for (const slug of ['sodium', 'lithium', 'ferrite-core', 'modernfix', 'entityculling', 'immediatelyfast', 'moreculling', 'ebe', 'particle-core', 'clumps', 'dynamic-fps', 'krypton', 'badoptimizations']) assert.ok(basic.mods.some((m) => m.slug === slug), slug);
   const turbo = await plan(instance, { turbo: true });
-  assert.deepEqual(turbo.mods.filter((m) => m.tier === 'turbo').map((m) => m.slug), ['c2me-fabric', 'scalablelux', 'threadtweak', 'ksyxis', 'fast-ip-ping', 'ixeris', 'asyncparticles', 'fastquit', 'vmp-fabric', 'structure-layout-optimizer']);
+  assert.deepEqual(turbo.mods.filter((m) => m.tier === 'turbo').map((m) => m.slug), ['c2me-fabric', 'scalablelux', 'threadtweak', 'ksyxis', 'fast-ip-ping', 'ixeris', 'asyncparticles', 'fastquit', 'vmp-fabric', 'structure-layout-optimizer', 'servercore', 'cerulean-advancements', 'jasione']);
   assert.equal(turbo.mods.filter((m) => m.tier === 'core').length, basic.mods.length);
   const all = await plan(instance, { turbo: true, shaders: true });
   assert.deepEqual(all.mods.filter((m) => m.tier === 'shaders').map((m) => m.slug), ['iris']);

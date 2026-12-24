@@ -351,7 +351,8 @@ test('Szybkie ustawienia gry: read and saved; refused while the game runs; only 
   assert.equal(saved.fov, 90);
   assert.equal(saved.changed, 2);
   const text = fs.readFileSync(path.join(instance.dir, 'options.txt'), 'utf8');
-  assert.equal(text, 'maxFps:260\nrenderDistance:16\nfov:0.5\nkey_key.jump:key.keyboard.j\n');
+  // (a file the game has not written yet names a key only with a version line – else the game drops all of it, gameoptions.js)
+  assert.equal(text, 'maxFps:260\nrenderDistance:16\nfov:0.5\nversion:1631\nkey_key.jump:key.keyboard.j\n');
   assert.equal(services.gameOptions.write(instance.id, saved).changed, 0, 'saving again changes nothing');
   await services.launch(instance.id);
   assert.equal(services.gameOptions.read(instance.id).running, true);
