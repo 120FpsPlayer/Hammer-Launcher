@@ -596,7 +596,13 @@ public class ModMenuScreen extends UiScreen {
         y = toggleRow(ui, "anim", Hammer.t("settings.animations"), cfg.animations, x, y, w, rowH, v -> cfg.animations = v);
         y = toggleRow(ui, "menu", Hammer.t("settings.custom_menu"), cfg.customMenu, x, y, w, rowH, v -> cfg.customMenu = v);
         y = toggleRow(ui, "pause", Hammer.t("settings.pause_buttons"), cfg.pauseButtons, x, y, w, rowH, v -> cfg.pauseButtons = v);
-        // our own screens in place of the game's multiplayer and options screens (only where this game version can)
+        // our own screens in place of the game's (only where this game version can)
+        if (Hammer.platform().supports(Platform.Feature.PAUSE_SCREEN)) {
+            y = toggleRow(ui, "pausescreen", Hammer.t("settings.pause_screen"), cfg.pauseScreen, x, y, w, rowH, v -> cfg.pauseScreen = v);
+        }
+        if (Hammer.platform().supports(Platform.Feature.LOADING_SCREENS)) {
+            y = toggleRow(ui, "loadingscreens", Hammer.t("settings.loading_screens"), cfg.loadingScreens, x, y, w, rowH, v -> cfg.loadingScreens = v);
+        }
         if (Hammer.platform().supports(Platform.Feature.WORLDS_SCREEN)) {
             y = toggleRow(ui, "worldsscreen", Hammer.t("settings.worlds_screen"), cfg.worldsScreen, x, y, w, rowH, v -> cfg.worldsScreen = v);
         }

@@ -46,6 +46,15 @@ final class OwnScreens {
             remember(ui, ((pl.hammershop.client.fabric.mixin.SelectWorldAccessor) screen).getHammerLastScreen());
             return new BridgeScreen(ui);
         }
+        if (type == net.minecraft.client.gui.screens.PauseScreen.class) {
+            // the hidden pause menu behind ours: the game came back to it (settings closed, „no” to a question)
+            UiScreen back = RETURN.get(screen);
+            if (back != null) return new BridgeScreen(back);
+            if (CLASSIC.contains(screen) || !((pl.hammershop.client.fabric.mixin.PauseScreenAccessor) screen).isHammerShowPauseMenu() || !Hammer.pauseScreen()) return null;
+            pl.hammershop.client.screens.GameMenuScreen ui = new pl.hammershop.client.screens.GameMenuScreen();
+            PauseMenuBook.INSTANCE.behind((net.minecraft.client.gui.screens.PauseScreen) screen, ui);
+            return new BridgeScreen(ui);
+        }
         if (type == JoinMultiplayerScreen.class) {
             if (CLASSIC.contains(screen) || !Hammer.serversScreen()) return null;
             ServersScreen ui = new ServersScreen();
@@ -102,6 +111,7 @@ final class OwnScreens {
 
     /** The game's own screen in place of one of ours that failed to draw (Hammer no longer swaps it). */
     static Screen fallback(UiScreen ui) {
+        if (ui instanceof pl.hammershop.client.screens.GameMenuScreen) return classic(new net.minecraft.client.gui.screens.PauseScreen(true));
         if (ui instanceof ServersScreen) return classic(new JoinMultiplayerScreen(parentFor(ui)));
         if (ui instanceof pl.hammershop.client.screens.WorldsScreen) return classic(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parentFor(ui)));
         //#if MC >= 1.19

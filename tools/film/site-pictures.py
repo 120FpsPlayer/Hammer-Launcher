@@ -86,7 +86,7 @@ def cover(image, box, dx):
 
 
 def screens(src, out):
-    """Hammer's own screens: the menu (also klient.webp / .jpg one folder up), „Jeden gracz”, „Wiele graczy”."""
+    """Hammer's own screens: the menu (also klient.webp / .jpg one folder up), „Jeden gracz”, „Wiele graczy”, „Menu gry”, loading."""
     done = []
     menu = Image.open(os.path.join(src, 'final-menu.png')).convert('RGB')
     cover(menu, (1222, 217, 1280, 246), -70)  # the „v…” pill of „Co nowego”
@@ -97,6 +97,10 @@ def screens(src, out):
     menu.save(os.path.join(up, 'klient.jpg'), 'JPEG', quality=84, optimize=True, progressive=True)
     for name, capture in [('ekran-swiaty', 'final-worlds'), ('ekran-serwery', 'final-servers')]:
         done.append(webp(cut(os.path.join(src, f'{capture}.png'), None, (1100, 618)), out(name), 80))
+    pause = Image.open(os.path.join(src, 'final-pause.png')).convert('RGB')
+    cover(pause, (0, 742, 150, 766), 160)  # „Hammer Client …” in the corner
+    done.append(webp(pause.resize((1100, 618), Image.LANCZOS), out('ekran-menu'), 82))
+    done.append(webp(cut(os.path.join(src, 'final-loading.png'), None, (1100, 618)), out('ekran-ladowanie'), 82))
     return done
 
 

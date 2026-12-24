@@ -150,6 +150,7 @@ public final class Hammer {
         long now = System.currentTimeMillis();
         if (inWorld) {
             SESSION.tick(g.worldKey(), g.x(), g.y(), g.z(), g.flying(), now);
+            if (g.singleplayer() && !g.worldKey().equals(namedKey)) learnName(g.worldKey());
             sessionCardWaits = false;
         } else SESSION.left(now);
         if (wasInWorld && !inWorld) {
@@ -292,7 +293,19 @@ public final class Hammer {
     public static String worldLabel(String worldKey) {
         if (worldKey == null || worldKey.isEmpty()) return "";
         if (streamerServer() && !worldKey.startsWith("sp:")) return t("summary.hidden_server");
-        return pl.hammershop.client.core.Session.worldName(worldKey);
+        return worldKey.equals(namedKey) ? namedAs : pl.hammershop.client.core.Session.worldName(worldKey);
+    }
+
+    /** The world played now and the name the player gave it: the key holds only its folder („World”, „Nowy świat (2)”). */
+    private static String namedKey;
+    private static String namedAs;
+
+    private static void learnName(String worldKey) {
+        var book = platform.pauseBook();
+        String name = book == null ? "" : book.worldName();
+        if (name == null || name.isBlank()) return;
+        namedKey = worldKey;
+        namedAs = name;
     }
 
     /** Draws the HUD modules (and the custom crosshair) over the game. A failure never reaches the game. */
@@ -305,7 +318,8 @@ public final class Hammer {
             WelcomeHint.render(d);
             rainDrops(d);
             warningVignettes(d);
-            if (config.hudVisible) {
+            // under „Menu gry” the numbers of the HUD would shine through its words (older games do not blur what is behind)
+            if (config.hudVisible && !(platform.shown() instanceof pl.hammershop.client.screens.GameMenuScreen)) {
                 if (Modules.waypoints != null && Modules.waypoints.enabled()) Waypoints.render(d, platform.game());
                 if (Modules.crosshair != null && Modules.crosshair.enabled() && !(Modules.crosshair.hiddenInThirdPerson() && platform.cameraMode() != 0)) {
                     Modules.crosshair.render(d, g.width() / 2f, g.height() / 2f);
@@ -428,6 +442,7 @@ public final class Hammer {
             if (screen instanceof pl.hammershop.client.screens.OptionsScreen) optionsBroken = true;
             if (screen instanceof pl.hammershop.client.screens.WorldsScreen) worldsBroken = true;
             if (screen instanceof pl.hammershop.client.screens.RealmsScreen) realmsBroken = true;
+            if (screen instanceof pl.hammershop.client.screens.GameMenuScreen) pauseScreenBroken = true;
             return false;
         }
     }
@@ -489,6 +504,33 @@ public final class Hammer {
     /** „Ustawienia gry” is our own screen: the player has not switched it off and this game version can do it. */
     public static boolean optionsScreen() {
         return config != null && config.settingsScreen && !optionsBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.OPTIONS_SCREEN) && platform.options() != null;
+    }
+
+    /** The pause menu is our own screen: the player has not switched it off and this game version can do it. */
+    public static boolean pauseScreen() {
+        return config != null && config.pauseScreen && !pauseScreenBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.PAUSE_SCREEN) && platform.pauseBook() != null;
+    }
+
+    /** The game's loading screens are painted over with ours. */
+    public static boolean loadingScreens() {
+        return config != null && config.loadingScreens && !loadingBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.LOADING_SCREENS);
+    }
+
+    private static boolean pauseScreenBroken;
+    private static boolean loadingBroken;
+    private static final pl.hammershop.client.screens.LoadingScreen LOADING = new pl.hammershop.client.screens.LoadingScreen();
+
+    /** One frame of a loading screen of ours over the game's; false when it failed – then the game's own screens stay until the game is closed. */
+    public static boolean renderLoading(Gfx g, pl.hammershop.client.screens.LoadingScreen.State state, float mouseX, float mouseY) {
+        if (!loadingScreens()) return false;
+        try {
+            LOADING.render(g, state, mouseX, mouseY);
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            loadingBroken = true;
+            Log.warn("Ekran ładowania Hammer nie narysował się – zostają ekrany gry", e);
+            return false;
+        }
     }
 
     /** One of the two screens failed while drawing: the game's own screen takes over until the game is closed. */

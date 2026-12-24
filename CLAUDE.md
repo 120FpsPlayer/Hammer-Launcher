@@ -847,11 +847,28 @@ AI panel („Jarvis”) begins with nothing else.
     version branches (1.17, 1.19, 1.20.3, 1.20.5, 1.21.9, 1.21.11) only compile. Seen live on 26.4.1 in the
     merged build (23 December): drag in the carousel, „Odtwórz” and back, entering a world, three servers in the list.
     Never seen live: both new switches off (a test covers the menu's choice), English, Windows. Like the game: after
-    the last world is deleted the game opens its own „create world” screen and cancel leads to the main menu. Not
-    built: a Hammer loading screen with tips (the owner's reference has one – offer it). Test hints: a screen's
+    the last world is deleted the game opens its own „create world” screen and cancel leads to the main menu. Test hints: a screen's
     `state.probe` is not cleared between frames; the menu entries sit at y ≈ 272 / 338 / 404 (Jeden gracz / Wiele
     graczy / Realms) in a 1366×768 window. `./gradlew --stop` stops the Gradle daemon of every worktree – run it only
     inside the heavy lock (`flock /tmp/hammer-heavy.lock`).
+  - **Menu gry i ekrany ładowania** (the owner, 24 December, with a picture of the game's pause menu: „czy jesteś te menu
+    też zmienić, żeby przyciski były customowe … te loading screeny … też takie customowe”). **Esc → `screens/GameMenuScreen`**
+    (`Platform.PauseBook`, `Feature.PAUSE_SCREEN`, all 22 versions): the world's or server's name, „Powrót do gry”,
+    „Ustawienia”, „Hammer Mody”, half tiles for the rest, on the right the session, quick switches (starred modules) and
+    shortcuts. Like the other screens **a skin over the game's own**: `fabric/PauseMenuBook` (1.8.9: `LegacyPause`) builds
+    the very `PauseScreen` the game wanted to show but never shows it, reads its buttons – the game's, the server's links,
+    other mods' – and presses them, so nothing a mod adds there is lost; a button that is an icon with no words stays on
+    „Klasyczne menu gry” only. F3 + Esc (no buttons) and a mod's own subclass are never swapped. The old overlay beside the
+    game's menu (`PauseMixin`) stays for the classic one. **Loading: `screens/LoadingScreen`** (Fabric 1.16.5+,
+    `Feature.LOADING_SCREENS`; not 1.8.9): the game's loading screens stay open and do their work, `fabric/LoadingPainter`
+    paints ours over them at the end of their drawing (`LoadingMixin`, `MessageScreenMixin` from 1.20.5) – start and resource
+    packs (`LoadingOverlayMixin`: the game's logo and bar are given no size, its red ground our dark one), opening a world
+    with the game's own chunk map in the corner, joining a server („Anuluj” is the game's button under ours), terrain,
+    saving. The bar is the game's real progress; 24 tips (`loading.tip.N`, the key named as the player has it, a tip whose
+    key was taken off is skipped – the number is on Funkcje, tied by `launcher-contracts.test.js`). **Trap up to 1.21.5: flat
+    screens have depth** – the game's letters lie in front of the screen they are on and showed through ours, so
+    `LoadingPainter.lift` moves ours up. Switches „Menu gry Hammer (Esc)” / „Ekrany ładowania Hammer” (`Config.pauseScreen` /
+    `loadingScreens`), both on; a failure switches that one off until the game is closed.
   - **Samouczek**: 39 steps (Start 4, Granie 7, Więcej FPS 16, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects and filters, the wardrobe, the HUD editor, „Wydajność”

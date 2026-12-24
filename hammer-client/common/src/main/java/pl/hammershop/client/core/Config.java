@@ -65,6 +65,10 @@ public final class Config {
     public String worldsSort = "recent";
     /** Realms in the Hammer look (the game's Realms list behind it). */
     public boolean realmsScreen = true;
+    /** The pause menu in the Hammer look (the game's own menu behind it; off = the game's menu with our buttons beside it). */
+    public boolean pauseScreen = true;
+    /** The loading screens in the Hammer look: starting the game, a world, a server, the terrain. */
+    public boolean loadingScreens = true;
     /** When each effect of the launcher's „Efekty” tab was last picked, here or in the launcher (ms) – see {@link EffectSync}. */
     public Map<String, Long> effectsAt = new LinkedHashMap<>();
     /** Graffiti was moved off a key another mod uses (once: afterwards the key is the player's own business). */

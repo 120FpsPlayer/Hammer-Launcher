@@ -171,6 +171,10 @@ public final class LegacyPlatform implements Platform, Game {
 
     /** The vanilla title screen becomes our main menu (unless the player turned that off). */
     public static Screen swap(Screen screen) {
+        if (screen != null && ok()) {
+            Screen menu = LegacyPause.swap(screen);
+            if (menu != null) return menu;
+        }
         if (!(screen instanceof TitleScreen) && !(screen == null && mc().world == null)) return screen;
         if (menuBroken || !ok()) return screen;
         UiScreen menu = Hammer.mainMenu();
@@ -448,7 +452,7 @@ public final class LegacyPlatform implements Platform, Game {
     @Override
     public boolean supports(Feature feature) {
         return switch (feature) {
-            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES -> true;
+            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN -> true;
             default -> false;
         };
     }
@@ -483,6 +487,16 @@ public final class LegacyPlatform implements Platform, Game {
     @Override
     public UiScreen shown() {
         return mc().currentScreen instanceof LegacyScreen s ? s.ui : null;
+    }
+
+    @Override
+    public PauseBook pauseBook() {
+        return LegacyPause.INSTANCE;
+    }
+
+    /** On the next tick, outside the frame our clicks are handled in. */
+    static void later(Runnable action) {
+        pendingOpen = action;
     }
 
     @Override

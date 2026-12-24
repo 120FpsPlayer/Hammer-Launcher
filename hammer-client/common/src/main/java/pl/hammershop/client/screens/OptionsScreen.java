@@ -211,6 +211,8 @@ public class OptionsScreen extends UiScreen {
             List<Item> rows = new ArrayList<>();
             rows.add(flag("custom_menu", () -> cfg.customMenu, v -> cfg.customMenu = v));
             rows.add(flag("pause_buttons", () -> cfg.pauseButtons, v -> cfg.pauseButtons = v));
+            if (p.supports(Platform.Feature.PAUSE_SCREEN)) rows.add(flag("pause_screen", () -> cfg.pauseScreen, v -> cfg.pauseScreen = v));
+            if (p.supports(Platform.Feature.LOADING_SCREENS)) rows.add(flag("loading_screens", () -> cfg.loadingScreens, v -> cfg.loadingScreens = v));
             if (p.supports(Platform.Feature.WORLDS_SCREEN)) rows.add(flag("worlds_screen", () -> cfg.worldsScreen, v -> cfg.worldsScreen = v));
             if (p.supports(Platform.Feature.REALMS_SCREEN)) rows.add(flag("realms_screen", () -> cfg.realmsScreen, v -> cfg.realmsScreen = v));
             if (p.supports(Platform.Feature.SERVERS_SCREEN)) rows.add(flag("servers_screen", () -> cfg.serversScreen, v -> cfg.serversScreen = v));

@@ -71,7 +71,15 @@
     "SelectWorldAccessor",
     "WorldEntryAccessor",
     "WorldListAccessor",
-    "LevelLateMixin"
+    "LevelLateMixin",
+    "ConnectingMixin",
+    "ConnectScreenAccessor",
+    "LevelLoadingAccessor",
+    "LoadingMixin",
+    "LoadingOverlayMixin",
+    "MessageScreenMixin",
+    "PauseScreenAccessor",
+    "ProgressScreenAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

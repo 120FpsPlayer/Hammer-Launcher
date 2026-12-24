@@ -133,6 +133,8 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
     assert.equal(shown[0], 'Bez klimatu');
     assert.deepEqual(shown.slice(1).sort(), moods);
   }
+  // the loading screens: as many tips as the mod has
+  assert.match(funkcje, new RegExp(`<b>${Object.keys(lang).filter((k) => /^hammerclient\.loading\.tip\.\d+$/.test(k)).length} podpowied`));
   // and every picture and clip the two pages name is a file of the site
   for (const html of [funkcje, page('start')]) {
     for (const [url] of html.matchAll(/\/assets\/launcher\/[A-Za-z0-9._/-]+\.(?:webp|jpg|png|mp4|webm)/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'web', 'public', url)), url);

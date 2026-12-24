@@ -29,7 +29,9 @@ public final class Scene {
         MENU(0f, 0f, 1f, 0f),
         WORLDS(0.60f, -0.16f, 1.22f, 1f),
         SERVERS(-0.52f, -0.05f, 1.12f, 0.7f),
-        REALMS(1.08f, -0.30f, 1.5f, 1f);
+        REALMS(1.08f, -0.30f, 1.5f, 1f),
+        /** Behind the loading screens: close to the forge, which stands over the words and the bar. */
+        LOADING(-0.05f, 0.17f, 1.24f, 0.1f);
 
         final float x;
         final float y;

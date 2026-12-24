@@ -197,6 +197,11 @@ public interface Platform {
         return null;
     }
 
+    /** Whether this binding of {@link Keys} has a key at all (a player may have taken it off). */
+    default boolean keyBound(String id) {
+        return true;
+    }
+
     /** Puts a binding back on its default key; null = every binding. */
     default void resetKey(String id) {
     }
@@ -502,6 +507,43 @@ public interface Platform {
         return null;
     }
 
+    /**
+     * The game's own pause menu behind „Menu gry” ({@code GameMenuScreen}): its buttons, as the game, the server and
+     * other mods made them. Ours only shows them its own way – a click presses the real button.
+     */
+    interface PauseBook {
+        /** What a button does. OTHER: a button of another mod or of the server – shown in its own words. */
+        enum Kind {
+            RESUME, ADVANCEMENTS, STATS, OPTIONS, WORLD, LAN, PLAYERS, FRIENDS, FEEDBACK, BUGS, QUIT, OTHER
+        }
+
+        /** One button: what it is, its words, whether it can be pressed now, and its place in the game's menu. */
+        record Entry(Kind kind, String label, boolean enabled, int index) {
+        }
+
+        /** Our screen is shown: the game's menu is built behind it. */
+        void open();
+
+        /** The game's buttons, in its order. */
+        java.util.List<Entry> entries();
+
+        /** Presses the game's own button. */
+        void press(Entry entry);
+
+        /** The game's own pause menu in place of ours. */
+        void classic();
+
+        /** The name the player gave this world („” on a server) – the folder it lives in is often called something else. */
+        default String worldName() {
+            return "";
+        }
+    }
+
+    /** The game's pause menu for our own screen, or null when this game version cannot do it. */
+    default PauseBook pauseBook() {
+        return null;
+    }
+
     /** Features that need hooks a game version may lack; modules for unsupported ones are hidden. */
     default boolean supports(Feature feature) {
         return true;
@@ -552,7 +594,11 @@ public interface Platform {
         /** „Jeden gracz”: the game's world list can be read and its worlds played, edited and deleted for our own screen ({@link #worlds}). */
         WORLDS_SCREEN,
         /** Realms: the game's Realms list can be read and joined for our own screen ({@link #realms}). */
-        REALMS_SCREEN
+        REALMS_SCREEN,
+        /** „Menu gry”: the game's pause menu can be read and pressed for our own screen ({@link #pauseBook}). */
+        PAUSE_SCREEN,
+        /** The game's loading screens can be painted over with ours ({@code screens/LoadingScreen}). */
+        LOADING_SCREENS
     }
 
     enum Vanilla {

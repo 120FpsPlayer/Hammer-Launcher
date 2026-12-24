@@ -13,6 +13,7 @@
     "MinecraftMixin",
     "OptionsMixin",
     "PauseMixin",
+    "ScreenButtons",
     "ScreenMixin",
     "SoundVolumeMixin"
   ],

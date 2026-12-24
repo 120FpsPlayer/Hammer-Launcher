@@ -67,7 +67,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 public final class FabricPlatform implements Platform, Game {
     public static final FabricPlatform INSTANCE = new FabricPlatform();
     static final Map<String, KeyMapping> KEYS = new LinkedHashMap<>();
-    private static final GfxImpl GFX = new GfxImpl();
+    static final GfxImpl GFX = new GfxImpl();
     private static boolean readingRealTime;
     private static boolean ready;
     private static boolean failed;
@@ -1820,7 +1820,7 @@ public final class FabricPlatform implements Platform, Game {
         return Hammer.pauseClick(mouseX(mc), mouseY(mc));
     }
 
-    private static float mouseX(Minecraft mc) {
+    static float mouseX(Minecraft mc) {
         Window w = mc.getWindow();
         //#if MC >= 26.4
         return (float) mc.mouseHandler.getScaledXPos(w);
@@ -1829,7 +1829,7 @@ public final class FabricPlatform implements Platform, Game {
         //#endif
     }
 
-    private static float mouseY(Minecraft mc) {
+    static float mouseY(Minecraft mc) {
         Window w = mc.getWindow();
         //#if MC >= 26.4
         return (float) mc.mouseHandler.getScaledYPos(w);
@@ -1959,6 +1959,16 @@ public final class FabricPlatform implements Platform, Game {
         if (worldBookFailed) return null;
         if (worldBook == null) worldBook = OwnScreens.guarded(Worlds.class, WorldBook.INSTANCE, () -> worldBookFailed = true);
         return worldBook;
+    }
+
+    private static Platform.PauseBook pauseBook;
+    private static boolean pauseBookFailed;
+
+    @Override
+    public Platform.PauseBook pauseBook() {
+        if (pauseBookFailed) return null;
+        if (pauseBook == null) pauseBook = OwnScreens.guarded(Platform.PauseBook.class, PauseMenuBook.INSTANCE, () -> pauseBookFailed = true);
+        return pauseBook;
     }
 
     //#if MC >= 1.20.2
@@ -2302,6 +2312,12 @@ public final class FabricPlatform implements Platform, Game {
         if (state == null || state[1] <= 0) return false;
         state[1] = 0;
         return true;
+    }
+
+    @Override
+    public boolean keyBound(String id) {
+        KeyMapping m = KEYS.get(id);
+        return m != null && !m.isUnbound();
     }
 
     @Override

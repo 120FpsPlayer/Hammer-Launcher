@@ -104,8 +104,7 @@ public final class PauseOverlay {
         d.rgradient(x + 1, y + 1, w - 2, 40, 11, Draw.alpha(Theme.accent(), 0.14f), Draw.alpha(Theme.accent(), 0f));
         d.logo(x + 11, y + 10, 20, 0xFFFFFFFF);
         d.text("Hammer Client", x + 37, y + 9, 10, Theme.TEXT, Font.BOLD);
-        String world = Session.worldName(g.worldKey());
-        if (Hammer.streamerServer() && !g.singleplayer()) world = Hammer.t("summary.hidden_server");
+        String world = Hammer.worldLabel(g.worldKey());
         d.text(d.ellipsis(world.isEmpty() ? Hammer.version() : world, w - 50, 7.5f, Font.MEDIUM), x + 37.5f, y + 23, 7.5f, Theme.MUTED, Font.MEDIUM);
         float row = y + 44;
         float ix = x + 11, iw = w - 22;
