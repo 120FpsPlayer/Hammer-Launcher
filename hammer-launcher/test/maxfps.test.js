@@ -216,6 +216,20 @@ test('an instance moved to another game version gets the values in that versionâ
   assert.equal(text(i), '');
 });
 
+test('the list of packs comes back word for word, also after the game wrote it its own way and the launcher started again', async () => {
+  for (const line of ['', 'resourcePacks:[]\n', 'resourcePacks:["vanilla","file/Moja.zip"]\n']) {
+    const i = instanceWith(MINE + line, '26.4.1');
+    await createMaxFps({ potato: quiet }).setPotato(i, true);
+    // (what 26.4.1 makes of our line: names it does not know are dropped)
+    writeOptionsFile(i.dir, { resourcePacks: values(i).get('resourcePacks').replace('"fabric",', '') });
+    const later = createMaxFps({ potato: quiet });
+    await later.before(i);
+    await later.setPotato(i, false);
+    assert.equal(text(i), MINE + line);
+    assert.ok(!recorded(i));
+  }
+});
+
 test('the pack taken off in the gameâ€™s own menu: Potato is off, with everything that came with it', async () => {
   const i = instanceWith(MINE);
   const taken = [];

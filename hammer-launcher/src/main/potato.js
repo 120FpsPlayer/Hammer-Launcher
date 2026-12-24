@@ -319,18 +319,31 @@ const listed = (value) => Boolean(packList(value)?.some(isOurs));
 const MOD_PACK = { fabric: 'fabric', quilt: 'fabric', forge: 'mod_resources', neoforge: 'mod_resources' };
 
 /**
- * `resourcePacks` of options.txt with the pack on top of the list (the last entry wins) or without it – the player's
- * packs and their order stay. null: nothing to change (also a line nobody can read, when the pack is taken off).
+ * `resourcePacks` of options.txt with the pack on top of the list (the last entry wins) – the player's packs and their
+ * order stay. null: nothing to change.
  */
-function withPack(value, { mcVersion, loader } = {}, on) {
-  const list = packList(value);
+function withPack(value, { mcVersion, loader } = {}) {
   const old = oldList(mcVersion);
-  if (!on) return list?.some(isOurs) ? JSON.stringify(list.filter((x) => !isOurs(x))) : null;
-  const rest = (list ?? []).filter((x) => !isOurs(x));
+  const rest = (packList(value) ?? []).filter((x) => !isOurs(x));
   if (!rest.length && !old) rest.push('vanilla');
   if (!old && MOD_PACK[loader] && !rest.includes(MOD_PACK[loader])) rest.push(MOD_PACK[loader]);
   const next = JSON.stringify([...rest, packId(mcVersion)]);
   return next === value ? null : next;
+}
+
+/**
+ * The line for the time after the pack: `was`, letter for letter (null: there was no such line), as long as the player's
+ * own packs are the ones from back then. Packs changed since stay as they are now – only without our entry and without
+ * the mods' one when it was us who named it. undefined: our pack is not in the list, nothing to take out.
+ */
+function withoutPack(value, was) {
+  const list = packList(value);
+  if (!list?.some(isOurs)) return undefined;
+  const mods = Object.values(MOD_PACK);
+  const own = (l) => JSON.stringify((l ?? []).filter((x) => !isOurs(x) && x !== 'vanilla' && !mods.includes(x)));
+  const before = packList(was);
+  if (own(list) === own(before)) return was ?? null;
+  return JSON.stringify(list.filter((x) => !isOurs(x) && (!mods.includes(x) || before?.includes(x))));
 }
 
 /**
@@ -394,4 +407,4 @@ function createPotato({ paths }) {
   return { ensure, put, take, ready: (mcVersion) => plain(mcVersion) && (fs.existsSync(file(mcVersion)) || fs.existsSync(jarOf(mcVersion))) };
 }
 
-module.exports = { createPotato, build, icon, potato, shrink, coarse, firstFrame, packFormat, packMeta, withPack, listed, zipOf, PACK_FILE, MAKE };
+module.exports = { createPotato, build, icon, potato, shrink, coarse, firstFrame, packFormat, packMeta, withPack, withoutPack, listed, zipOf, PACK_FILE, MAKE };

@@ -31,7 +31,7 @@ const path = require('node:path');
 const { readJson, writeJson } = require('./store');
 const { optionValues, readOptionsFile, writeOptionsFile, NAMED_KEYS } = require('./gameoptions');
 const { forVersion, gameEra } = require('./optimizer');
-const { withPack, listed } = require('./potato');
+const { withPack, withoutPack, listed } = require('./potato');
 const { fileReason } = require('./fsutil');
 
 const RECORD = path.join('.hammer', 'maxfps.json');
@@ -202,7 +202,7 @@ const ids = (list) => (Array.isArray(list) ? [...new Set(list.filter((x) => type
 function cleanRecord(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const weak = raw.weak && typeof raw.weak === 'object' ? { at: Number(raw.weak.at) || 0, instance: raw.weak.instance && typeof raw.weak.instance === 'object' ? raw.weak.instance : {}, added: ids(raw.weak.added), extrasOff: ids(raw.weak.extrasOff), shaders: raw.weak.shaders === true, graphics: raw.weak.graphics === 'own' ? 'own' : 'mode' } : null;
-  const potato = raw.potato && typeof raw.potato === 'object' ? { at: Number(raw.potato.at) || 0, placed: typeof raw.potato.placed === 'string' ? raw.potato.placed : null, bare: raw.potato.bare === true } : null;
+  const potato = raw.potato && typeof raw.potato === 'object' ? { at: Number(raw.potato.at) || 0, placed: typeof raw.potato.placed === 'string' ? raw.potato.placed : null, packs: typeof raw.potato.packs === 'string' && !/[\r\n]/.test(raw.potato.packs) ? raw.potato.packs : null } : null;
   const files = {};
   for (const [file, layer] of Object.entries(raw.files && typeof raw.files === 'object' ? raw.files : {})) {
     if (file !== OPTIONS && !MOD_FILES.some((m) => m.file === file)) continue;
@@ -285,12 +285,12 @@ function createMaxFps({ potato, now = () => Date.now() } = {}) {
     return options.back;
   }
 
-  /** The pack's entry in the game's list of packs, put on top or taken out (nothing else of the list changes). */
+  /** The game's list of packs as it stands in options.txt; null: no such line. */
   const packsOf = (instance) => optionValues(readOptionsFile(instance.dir)).get('resourcePacks') ?? null;
-  function list(instance, on, { bare = false } = {}) {
-    const next = withPack(packsOf(instance), instance, on);
-    // (a list that was not in the file before and holds nothing of the player's now: the line goes again)
-    if (next != null) writeOptionsFile(instance.dir, { resourcePacks: !on && bare && JSON.parse(next).every((x) => !x.startsWith('file/') && ['vanilla', 'fabric', 'mod_resources'].includes(x)) ? null : next });
+  /** The pack on top of that list. */
+  function putOnTop(instance) {
+    const next = withPack(packsOf(instance), instance);
+    if (next != null) writeOptionsFile(instance.dir, { resourcePacks: next });
   }
 
   /** { weak: { on, at, graphics }, potato: { on } } – what is on in this instance. */
@@ -306,7 +306,7 @@ function createMaxFps({ potato, now = () => Date.now() } = {}) {
   async function setPotato(instance, on) {
     const record = load(instance) ?? nothing();
     if (on) {
-      record.potato ??= { at: now(), placed: null, bare: packsOf(instance) === null };
+      record.potato ??= { at: now(), placed: null, packs: packsOf(instance) }; // (packs: the player's line, word for word)
       apply(instance, record, { fresh: true });
       let there;
       try {
@@ -316,15 +316,15 @@ function createMaxFps({ potato, now = () => Date.now() } = {}) {
         throw new Error(`Nie udało się zrobić paczki Potato: ${fileReason(err)}.`, { cause: err });
       }
       if (there) {
-        list(instance, true);
+        putOnTop(instance);
         record.potato.placed = instance.mcVersion;
         save(instance, record);
       }
       return { on: true, placed: Boolean(record.potato.placed) };
     }
-    const bare = Boolean(record.potato?.bare);
+    const line = withoutPack(packsOf(instance), record.potato?.packs ?? null);
     record.potato = null;
-    list(instance, false, { bare });
+    if (line !== undefined) writeOptionsFile(instance.dir, { resourcePacks: line });
     const back = apply(instance, record);
     potato.take(instance);
     return { on: false, back };
@@ -377,7 +377,7 @@ function createMaxFps({ potato, now = () => Date.now() } = {}) {
       throw err;
     }
     if (there) {
-      list(instance, true);
+      putOnTop(instance);
       if (record.potato.placed !== instance.mcVersion) {
         record.potato.placed = instance.mcVersion;
         save(instance, record);

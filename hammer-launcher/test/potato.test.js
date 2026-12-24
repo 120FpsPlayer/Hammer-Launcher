@@ -10,7 +10,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const AdmZip = require('adm-zip');
 const png = require('../src/main/png');
-const { createPotato, build, icon, potato, firstFrame, packFormat, packMeta, withPack, listed, PACK_FILE } = require('../src/main/potato');
+const { createPotato, build, icon, potato, firstFrame, packFormat, packMeta, withPack, withoutPack, listed, PACK_FILE } = require('../src/main/potato');
 const { createPaths } = require('../src/main/paths');
 const { crc32 } = require('../src/main/zipstream');
 const { createContent } = require('../src/main/content');
@@ -184,17 +184,27 @@ test('the pack format: from the jar, for old games by the version – and the ne
 test('options.txt: the pack goes on top and comes off again – the player’s packs and their order stay', () => {
   const id = `file/${PACK_FILE}`;
   const at = (mcVersion, loader = 'fabric') => ({ mcVersion, loader });
-  assert.equal(withPack(undefined, at('1.21.1', 'vanilla'), true), JSON.stringify(['vanilla', id]));
-  assert.equal(withPack(undefined, at('1.21.1'), true), JSON.stringify(['vanilla', 'fabric', id]), 'over what the mods bring – Sodium has leaves of its own');
+  assert.equal(withPack(undefined, at('1.21.1', 'vanilla')), JSON.stringify(['vanilla', id]));
+  assert.equal(withPack(undefined, at('1.21.1')), JSON.stringify(['vanilla', 'fabric', id]), 'over what the mods bring – Sodium has leaves of its own');
   const mine = '["vanilla","fabric","file/Ładna paczka.zip","file/Druga.zip"]';
-  const on = withPack(mine, at('1.21.1'), true);
+  const on = withPack(mine, at('1.21.1'));
   assert.deepEqual(JSON.parse(on), ['vanilla', 'fabric', 'file/Ładna paczka.zip', 'file/Druga.zip', id]);
-  assert.equal(withPack(on, at('1.21.1'), true), null, 'already on top');
-  assert.equal(withPack(on, at('1.21.1'), false), mine);
-  assert.equal(withPack(mine, at('1.21.1'), false), null, 'nothing of ours in there');
-  assert.equal(withPack('["Stara.zip"]', at('1.8.9'), true), JSON.stringify(['Stara.zip', PACK_FILE]), 'before 1.13 the bare file name');
-  assert.equal(withPack('[]', at('1.8.9', 'forge'), true), JSON.stringify([PACK_FILE]));
-  assert.equal(withPack('nonsense', at('1.21.1'), false), null, 'a line nobody can read is left alone');
+  assert.equal(withPack(on, at('1.21.1')), null, 'already on top');
+  assert.equal(withoutPack(on, mine), mine);
+  assert.equal(withoutPack(mine, mine), undefined, 'nothing of ours in there');
+  // word for word what stood there, however the game wrote its own list since („[]” and no „fabric” on 26.4.1)
+  for (const was of [null, '[]', '["vanilla"]', '["fabric","vanilla"]', '[ ]', 'nonsense']) {
+    assert.equal(withoutPack(withPack(was, at('26.4.1')), was), was);
+    assert.equal(withoutPack(JSON.stringify(['vanilla', id]), was), was);
+  }
+  // packs the player changed since stay – only our entry goes, and the mods' one that was named because of it
+  const added = JSON.stringify(['vanilla', 'fabric', 'file/Nowa.zip', id]);
+  assert.equal(withoutPack(added, '["vanilla"]'), '["vanilla","file/Nowa.zip"]');
+  assert.equal(withoutPack(added, '["vanilla","fabric"]'), '["vanilla","fabric","file/Nowa.zip"]', 'named by the player: it stays');
+  assert.equal(withoutPack(JSON.stringify(['vanilla', id]), '["vanilla","file/Stara.zip"]'), '["vanilla"]', 'a pack the player took off does not come back');
+  assert.equal(withPack('["Stara.zip"]', at('1.8.9')), JSON.stringify(['Stara.zip', PACK_FILE]), 'before 1.13 the bare file name');
+  assert.equal(withPack('[]', at('1.8.9', 'forge')), JSON.stringify([PACK_FILE]));
+  assert.equal(withoutPack('nonsense', null), undefined, 'a line nobody can read is left alone');
   assert.deepEqual([listed(on), listed(mine), listed(null)], [true, false, false]);
 });
 
