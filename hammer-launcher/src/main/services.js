@@ -1074,7 +1074,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
 
   /** The graphics preset the instance's options.txt was written from („Słaby komputer” = low …), null for none. */
   function graphicsPreset(instance) {
-    if (maxFps.status(instance).weak.on) return 'low'; // „Słaby komp / laptop”: the light side of everything in Hammer Client
+    // „Słaby komp / laptop”: the light side of everything in Hammer Client – unless the player picked a preset over it
+    if (maxFps.status(instance).weak.graphics === 'mode') return 'low';
     try {
       return presetOfOptions(gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir)));
     } catch {
@@ -1519,11 +1520,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       mods: modded ? mods : null,
       extrasOff: extraNames,
       shaders,
-      memoryMb: want.memoryMb,
+      memoryMb: instance.memoryMb ?? want.memoryMb, // (on „Dobierz jeszcze raz” the player's own number may stand here)
       memoryWas: fields.memoryMb.was,
       renderScale: scaled ? RENDER_SCALE : null,
       turboMode: clientInGame(instance),
-      health: healthNow(instance, want.memoryMb, countMods(instance.dir)),
+      health: healthNow(instance, instance.memoryMb ?? want.memoryMb, countMods(instance.dir)),
     };
   }
   /**

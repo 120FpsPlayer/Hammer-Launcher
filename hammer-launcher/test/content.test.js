@@ -118,7 +118,8 @@ test('install: a required library that is there but switched off is switched on 
   await content.install(instance, { projectId: 'entityculling', type: 'mod' });
   content.remove(instance, 'mod', 'entityculling-1.7.jar');
   content.setEnabled(instance, 'mod', 'fabric-api-0.110.jar', false);
-  await content.install(instance, { projectId: 'entityculling', type: 'mod' });
+  const res = await content.install(instance, { projectId: 'entityculling', type: 'mod' });
+  assert.deepEqual(res.enabled, ['Fabric API'], 'and the caller hears about it');
   assert.deepEqual(fs.readdirSync(path.join(instance.dir, 'mods')).sort(), ['entityculling-1.7.jar', 'fabric-api-0.110.jar']);
 });
 

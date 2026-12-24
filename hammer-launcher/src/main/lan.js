@@ -241,7 +241,7 @@ function createLan({ games, modrinth, content, emit = () => {}, instanceOf = () 
     if (!found.supported) throw new Error(found.reason);
     const result = own && own.projectId !== E4MC.id ? { installed: [], skipped: [own.title ?? E4MC.name], warnings: [] } : await content.install(instance, { projectId: E4MC.id, versionId: found.version.id, type: 'mod' }, { onProgress: (done, total) => onProgress?.({ done, total }) }); // (a download counts bytes)
     const wanted = new Set([E4MC.id, ...required(found.version)]);
-    const enabled = [];
+    const enabled = [...(result.enabled ?? [])]; // (a library that was here switched off – the install put it on again)
     for (const m of content.list(instance, 'mod')) {
       if (m.enabled || !(wanted.has(m.projectId) || E4MC.modIds.includes(m.modId))) continue;
       content.setEnabled(instance, 'mod', m.file, true);

@@ -181,10 +181,11 @@ function createContent({ modrinth, fetchFn }) {
 
   /**
    * Installs a Modrinth project (newest fitting version, or `versionId`) with its required dependencies.
-   * Returns { installed: [titles], skipped: [titles], warnings: [text] }.
+   * Returns { installed: [titles], skipped: [titles], warnings: [text],
+   * enabled: [titles of libraries that were here switched off and are on again] }.
    */
   async function install(instance, { projectId, versionId, type = 'mod' }, { onProgress } = {}) {
-    const result = { installed: [], skipped: [], warnings: [] };
+    const result = { installed: [], skipped: [], warnings: [], enabled: [] };
     const have = installedProjects(instance);
     const loaders = loadersFor(type, instance.loader, instance.mcVersion);
     if (type === 'mod' && instance.loader === 'vanilla') throw new Error('Mody wymagają loadera (Fabric, Quilt, NeoForge albo Forge) – zmień go w ustawieniach instancji.');
@@ -211,7 +212,7 @@ function createContent({ modrinth, fetchFn }) {
         }
         if (dep.dependency_type !== 'required') continue;
         if (dep.project_id && (have.has(dep.project_id) || seen.has(dep.project_id))) {
-          wake(have.get(dep.project_id)?.file);
+          wake(have.get(dep.project_id));
           continue;
         }
         await one(dep.project_id, dep.version_id && !dep.project_id ? dep.version_id : null, 'mod', depth + 1);
@@ -234,8 +235,10 @@ function createContent({ modrinth, fetchFn }) {
     }
 
     /** A library that is here but switched off (its mods were switched off once) would stop the start: on again. */
-    function wake(name) {
-      if (name && !fs.existsSync(path.join(folder(instance, 'mod'), safeName(name)))) setEnabled(instance, 'mod', name, true);
+    function wake(item) {
+      if (!item?.file || fs.existsSync(path.join(folder(instance, 'mod'), safeName(item.file)))) return;
+      setEnabled(instance, 'mod', item.file, true);
+      result.enabled.push(item.title ?? item.file);
     }
 
     /** The libraries the jar itself names that Modrinth did not list (LIBRARIES) and the instance does not have. */
@@ -250,7 +253,7 @@ function createContent({ modrinth, fetchFn }) {
         const slug = LIBRARIES[id];
         if (!slug) continue;
         if (slugs.has(slug) || ids.has(id)) {
-          wake(present.find((m) => m.slug === slug || m.modId === id)?.file);
+          wake(present.find((m) => m.slug === slug || m.modId === id));
           continue;
         }
         const lib = await modrinth.project(slug);
