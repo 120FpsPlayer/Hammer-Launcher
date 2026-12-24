@@ -810,6 +810,8 @@ module.exports = {
   releases, getRelease, currentRelease, saveRelease, setCurrentRelease, removeRelease,
   plusPlans, setPlusPlans, downloadsTotal, countDownload, countLaunch, stats, allOrders, dayOf,
   _state: () => state,
+  /** web.json has been read – before that every number here is an empty start, not the truth. */
+  isLoaded: () => loaded,
 };
 // „Zaproś znajomego” (its own block above).
 

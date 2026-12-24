@@ -1390,6 +1390,10 @@ AI panel („Jarvis”) begins with nothing else.
   gets it once from the downloads per day (`goneOf` – every download is counted there and on its release together),
   so the lost ones come back after „Wdróż”. „Wyzeruj statystyki” / „Start od zera” zero it too. The Pulpit shows
   „razem: N” under „pobrań w 30 dni”. Deleting old releases is safe now.
+  On 24 December both counters showed „0” and „beta” after a „Wdróż”: the bot was moving partners to the forum before
+  the website had read `web.json`. Now the website starts first (`hooks.on('ready', …, { first: true })` – only it may use
+  that) and a counter without its data keeps its name (`store.isLoaded()`, `test/start-order.test.js`). A slow job at
+  the start must never keep the website waiting.
   **No more „Plany”** (the owner, 12 December: „nie trzeba mi tego”): no #🗺️ plany channel, no card, no „Plany” tab
   in /admin, no `/api/admin/roadmap`; after „Wdróż” the bot deletes the old channel with its card once at start
   (`src/features/roadmap.js` `removeRetiredRoadmap`, like „Gra teraz”), `/zbuduj tylko:update` removes it too. The

@@ -1320,7 +1320,9 @@ function start(c) {
   });
 }
 
-hooks.on('ready', start);
+// First of all: the other features' start may take minutes (24 December: every partner moved to the forum) – the site, the
+// launcher's backend and the numbers read from web.json must not wait for them.
+hooks.on('ready', start, { first: true });
 hooks.on('discordLate', start); // Discord is not answering at the start – the site does not wait for it (src/index.js)
 hooks.on('orderPlaced', onOrderPlaced);
 hooks.on('memberAdd', (member) => onMemberAdd(member).catch((err) => console.warn('[website] dołączenie członka:', err.message)));

@@ -104,22 +104,27 @@ function statNames(guild) {
   if (shop) names.statShop = shop;
   if (db.channelId(guild.id, 'statVersion') || db.channelId(guild.id, 'statDownloads')) {
     const launcher = launcherNumbers();
-    names.statVersion = STAT_NAMES.statVersion(launcher.version);
-    names.statDownloads = STAT_NAMES.statDownloads(launcher.downloads);
+    // web.json is not read yet (the first moments after a start): the channels keep the names they have – on 24 December
+    // they said „Wersja: beta” and „Pobrania: 0” until the next round.
+    const now = (key) => guild.channels.cache.get(db.channelId(guild.id, key) ?? '')?.name;
+    const keep = launcher ? {} : { version: now('statVersion'), downloads: now('statDownloads') };
+    if (launcher || keep.version) names.statVersion = keep.version ?? STAT_NAMES.statVersion(launcher.version);
+    if (launcher || keep.downloads) names.statDownloads = keep.downloads ?? STAT_NAMES.statDownloads(launcher.downloads);
   }
   return names;
 }
 
 /**
  * { version, downloads } of the launcher's installers on the website (src/web/store.js) – nothing published: null; the
- * downloads count deleted releases too (store.downloadsTotal).
+ * downloads count deleted releases too (store.downloadsTotal). null while the website's data is not read yet.
  */
 function launcherNumbers() {
   try {
     const store = require('../web/store');
+    if (!store.isLoaded()) return null;
     return { version: store.currentRelease()?.version ?? null, downloads: store.downloadsTotal() };
   } catch {
-    return { version: null, downloads: 0 };
+    return null;
   }
 }
 

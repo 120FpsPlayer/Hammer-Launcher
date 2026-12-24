@@ -24,9 +24,11 @@ const listeners = new Map();
 const timers = [];
 const routes = new Map();
 
-function on(event, fn) {
+/** `first: true` – before every other listener of the event (the website: nothing slow may keep it waiting at the start). */
+function on(event, fn, { first = false } = {}) {
   if (!listeners.has(event)) listeners.set(event, []);
-  listeners.get(event).push(fn);
+  if (first) listeners.get(event).unshift(fn);
+  else listeners.get(event).push(fn);
 }
 
 /** Runs every listener in order; one failing listener never stops the others. */
