@@ -224,6 +224,42 @@ class PerfTest {
     }
 
     @Test
+    void theLaunchersWeakModeSwitchesTurboOnOnceAndTakesItBack() {
+        Perf.Turbo turbo = (Perf.Turbo) module("turbo");
+        try {
+            module("sky").setEnabled(true);
+            Hammer.config().turbo = true;
+            Modules.apply(true);
+            assertTrue(turbo.enabled(), "the mode switches turbo on");
+            assertFalse(module("sky").enabled());
+            assertTrue(Hammer.freezeTextures(), "and textures stand still");
+            // the player switches it off in the game: the next start leaves it off, though the mode is still on
+            turbo.setEnabled(false);
+            Modules.apply(true);
+            assertFalse(turbo.enabled());
+            assertFalse(Hammer.freezeTextures());
+            turbo.setEnabled(true);
+            // the mode is gone: what it had switched on goes off, everything as before
+            Hammer.config().turbo = false;
+            Modules.apply(true);
+            assertFalse(turbo.enabled());
+            assertTrue(module("sky").enabled());
+            assertNull(turbo.data().values.get(Perf.Turbo.LAUNCHER));
+            // turbo was the player's own before the mode: it stays when the mode goes
+            turbo.setEnabled(true);
+            Hammer.config().turbo = true;
+            Modules.apply(true);
+            Hammer.config().turbo = false;
+            Modules.apply(true);
+            assertTrue(turbo.enabled());
+        } finally {
+            Hammer.config().turbo = false;
+            turbo.setEnabled(false);
+            turbo.data().values.remove(Perf.Turbo.LAUNCHER);
+        }
+    }
+
+    @Test
     void turboThinsParticlesAndCanStopTextures() {
         assertTrue(Hammer.particle("other"));
         assertFalse(Hammer.freezeTextures());

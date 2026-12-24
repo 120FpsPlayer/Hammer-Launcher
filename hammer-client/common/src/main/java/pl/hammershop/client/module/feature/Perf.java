@@ -173,6 +173,8 @@ public final class Perf {
         public static final List<String> LIMITS = List.of("entitylimit", "blocklimit", "namelimit");
         /** "<mode>|sky-,entitylimit+," – the mode it was made with, then every module turbo switched off (-) or on (+). */
         public static final String SAVED = "turbo_saved";
+        /** Kept beside it while the launcher's „Słaby komp / laptop” is on: "on" – that switched turbo on, "own" – it was on already. */
+        public static final String LAUNCHER = "turbo_launcher";
 
         private final Setting.Bool limits = bool("turbo_limits", true);
         private final Setting.Bool effects = bool("turbo_effects", true);
@@ -202,6 +204,24 @@ public final class Perf {
             // one of its two switches changed while it is on: give back, then take again with the new choice
             Object saved = data().values.get(SAVED);
             if (!(saved instanceof String s) || !s.startsWith(mode() + "|")) engage();
+        }
+
+        /**
+         * The launcher's „Słaby komp / laptop” (Config.turbo), looked at once when the modules start: the mode switched
+         * on → turbo goes on, once – a player who switches it off here plays without it; the mode gone → what it
+         * switched on goes off again.
+         */
+        public void launcher(boolean mode) {
+            Object before = data().values.get(LAUNCHER);
+            if (mode == (before != null)) return;
+            if (mode) {
+                data().values.put(LAUNCHER, enabled() ? "own" : "on");
+                setEnabled(true);
+            } else {
+                data().values.remove(LAUNCHER);
+                if ("on".equals(before)) setEnabled(false);
+            }
+            Hammer.config().markDirty();
         }
 
         private void engage() {
@@ -251,8 +271,9 @@ public final class Perf {
             return a >= 0.999f || ThreadLocalRandom.current().nextFloat() < a;
         }
 
+        /** (with the launcher's „Słaby komp / laptop” always – the mode goes for every frame there is) */
         public boolean freezesTextures() {
-            return animations.on();
+            return animations.on() || Hammer.config().turbo;
         }
     }
 

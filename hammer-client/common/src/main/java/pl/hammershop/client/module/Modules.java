@@ -369,6 +369,9 @@ public final class Modules {
 
     /** Applies the state of the active profile (at start and when the profile changes). */
     public static void apply(boolean first) {
+        // the launcher's „Słaby komp / laptop”, in whatever profile is on now
+        var config = pl.hammershop.client.Hammer.config();
+        if (turbo != null && config != null) turbo.launcher(config.turbo);
         for (Module m : ALL) {
             if (m.enabled()) m.onEnable();
             else if (!first) m.onDisable();
