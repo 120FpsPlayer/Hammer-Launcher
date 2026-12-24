@@ -71,6 +71,15 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
 /** The page is translated in the frame after it changed (js/i18n.js) – on a busy computer the Polish text can be read before that. */
 const translated = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
+/** Waits until the page has stopped drawing itself again: the element `selector` finds has been the same one for 0.8 s (the fake launcher answers within 0.3 s). */
+const quiet = (page, selector) =>
+  page.evaluate(async (s) => {
+    for (let el = null; el !== document.querySelector(s) || !el; ) {
+      el = document.querySelector(s);
+      await new Promise((done) => setTimeout(done, 800));
+    }
+  }, selector);
+
 /** A click with one progress event of a downloading game between the press and the release of the mouse button. */
 async function clickDuringDownload(page, locator) {
   await locator.first().scrollIntoViewIfNeeded();
@@ -1502,6 +1511,22 @@ ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znaj
     await page.locator('.sm-mycode-form .btn.gold').click();
     await until(() => document.querySelector('.sm-mycode-card .sm-mycode-got:not([hidden])')?.textContent.includes('Hammer+ jest aktywny'));
     assert.equal(await page.evaluate(() => window.__plusStatus().active), true);
+    // the page draws itself again between the press and the release of the mouse (Hammer+ ran out, an answer from the
+    // website came): the click still counts, and the answer stands on the new card
+    await page.locator('.sm-mycode-input').fill('korona');
+    await quiet(page, '.sm-mycode-card');
+    const use = page.locator('.sm-mycode-form .btn.gold');
+    await use.scrollIntoViewIfNeeded();
+    const box = await use.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.evaluate(() => {
+      document.querySelector('.sm-mycode-card').dataset.before = '1';
+      return HS.setPlus({ ...window.__plusStatus(), active: false });
+    });
+    await page.mouse.up();
+    await until(() => document.querySelector('.sm-mycode-card:not([data-before]) .shop-code-error:not([hidden])')?.textContent.startsWith('To kod na przedmiot'));
+    await page.evaluate(() => HS.setPlus(window.__plusStatus()));
     // a gift code with młotki and Hammer+: the gift window, without „Do Sklepu” (the player is in the Sklep)
     await page.locator('.sm-mycode-input').fill('hg-zima-2026-wygr');
     await page.locator('.sm-mycode-form .btn.gold').click();

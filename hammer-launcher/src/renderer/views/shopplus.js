@@ -758,12 +758,12 @@
       codeNote = { ok, text, account: st?.account?.id, at: Date.now() };
       Object.assign(ok ? got : said, { textContent: text, hidden: false });
       (ok ? said : got).hidden = true;
-      if (!got.isConnected) draw(); // the page drew itself again meanwhile (Hammer+ switched on) – the note goes there
+      if (!got.isConnected && document.querySelector('.sm-mycode-card')) HS.refreshView(); // the page drew itself again meanwhile (Hammer+ switched on or off) – the note goes there
     };
     const fresh = () =>
       ui()
         .load({ force: true })
-        .then(() => draw())
+        .then(() => HS.afterPress(draw))
         .catch(() => {});
     const go = h('button.btn.gold', { type: 'submit' }, icon('check'), 'Użyj kodu');
     const paste = h('button.btn.ghost.icon', { type: 'button', title: 'Wklej kod ze schowka', 'aria-label': 'Wklej kod ze schowka' }, icon('paste'));

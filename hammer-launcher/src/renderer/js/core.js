@@ -597,6 +597,28 @@
     }
   }
 
+  /**
+   * Runs fn now – or, while a mouse button is held down, right after that click. A page that draws itself again between
+   * the press and the release (an answer from the website, Hammer+ switched on) takes the pressed button out of the page,
+   * and the browser drops the click: the player clicks and nothing happens.
+   */
+  let pressed = 0;
+  const afterClick = [];
+  function released() {
+    clearTimeout(pressed);
+    pressed = 0;
+    for (const fn of afterClick.splice(0)) fn();
+  }
+  document.addEventListener('pointerdown', () => {
+    clearTimeout(pressed);
+    pressed = setTimeout(released, 1500); // (a release outside the window never comes; nobody waits longer than this)
+  }, true);
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => pressed && setTimeout(released), true); // (the click itself comes first)
+  function afterPress(fn) {
+    if (pressed) afterClick.push(fn);
+    else fn();
+  }
+
   /* ── modals ── */
   function modal({ title, icon: ic, body, foot, wide = false, onClose } = {}) {
     const root = document.getElementById('modal-root');
@@ -1017,6 +1039,6 @@
     sync();
   })();
 
-  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, pageMark, pageHead, remember, plain, fuzzy, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
+  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, afterPress, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, pageMark, pageHead, remember, plain, fuzzy, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
   Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look
 })();

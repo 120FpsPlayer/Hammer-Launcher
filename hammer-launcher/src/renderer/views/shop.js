@@ -1034,7 +1034,7 @@
         failed = err.message;
         if (force && current() && alive) HS.toast('warning', err.message, 6000); // (the last known state stays on the page)
       }
-      draw();
+      HS.afterPress(draw);
     }
 
     const walletBtn = h('button.shop-wallet', { type: 'button', title: 'Twoje młotki – kliknij, żeby zobaczyć historię i paczki', onclick: () => ((tab = 'hammers'), draw()) });

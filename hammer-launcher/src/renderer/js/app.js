@@ -258,7 +258,7 @@
     HS.applyTheme();
     drawFoot();
     bus.emit('plus', st);
-    if (current && (was !== HS.plusOn() || current === 'plus')) HS.refreshView();
+    if (current && (was !== HS.plusOn() || current === 'plus')) HS.afterPress(HS.refreshView);
   }
   HS.setPlus = setPlus;
   api.on('plus:status', setPlus);
