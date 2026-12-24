@@ -233,6 +233,8 @@ class PerfTest {
             assertTrue(turbo.enabled(), "the mode switches turbo on");
             assertFalse(module("sky").enabled());
             assertTrue(Hammer.freezeTextures(), "and textures stand still");
+            Hammer.config().graphics = "low";
+            assertEquals("", Hammer.config().lastingGraphics(), "nothing in the profile is lowered for good – the mode gives everything back");
             // the player switches it off in the game: the next start leaves it off, though the mode is still on
             turbo.setEnabled(false);
             Modules.apply(true);
@@ -252,8 +254,10 @@ class PerfTest {
             Hammer.config().turbo = false;
             Modules.apply(true);
             assertTrue(turbo.enabled());
+            assertEquals("low", Hammer.config().lastingGraphics(), "without the mode the light preset lowers them, as before");
         } finally {
             Hammer.config().turbo = false;
+            Hammer.config().graphics = "";
             turbo.setEnabled(false);
             turbo.data().values.remove(Perf.Turbo.LAUNCHER);
         }

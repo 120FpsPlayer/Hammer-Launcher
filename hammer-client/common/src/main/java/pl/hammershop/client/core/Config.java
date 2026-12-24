@@ -152,6 +152,15 @@ public final class Config {
     public transient String graphics = "";
     /** The launcher's „Słaby komp / laptop” is on for this game: „Tryb turbo” goes on by itself (Perf.Turbo.launcher). */
     public transient boolean turbo;
+
+    /**
+     * The launcher's preset for the settings that are lowered in the profile itself (the sky's quality, how much the
+     * effects draw): none while „Słaby komp / laptop” is on – that mode gives back everything it changes, and its turbo
+     * holds the heavy ones switched off anyway.
+     */
+    public String lastingGraphics() {
+        return turbo ? "" : graphics;
+    }
     private transient Path dir;
     private transient boolean dirty;
     /** When the launcher's file was written, as last read (ms) – a newer one is read again ({@link #reloadLook}). */
