@@ -153,7 +153,10 @@ ui('English: no Polish is left on any tab', async () => {
         while (walk.nextNode()) if (/[ąćęłńśźż]|(?<!\p{L})(z|w|i|kopie|pluginy|listy|nick|serwer)(?!\p{L})/iu.test(walk.currentNode.data) && !walk.currentNode.parentElement.closest('[data-no-i18n],.console')) out.push(walk.currentNode.data);
         return out;
       });
-      polish.push(...(await page.evaluate(() => [...document.querySelectorAll('#view [placeholder], #view [title], #view [aria-label]')].flatMap((el) => ['placeholder', 'title', 'aria-label'].map((a) => el.getAttribute(a) ?? '')).filter((x) => /[ąćęłńśźż]|nick/i.test(x) && !/Survival/.test(x)))));
+      // the labels nobody sees (screen readers, tooltips): each one is the English of a text of the dictionary, or a name
+      const labels = await page.evaluate(() => [...document.querySelectorAll('#view [placeholder], #view [title], #view [aria-label]')].filter((el) => !el.closest('[data-no-i18n]')).flatMap((el) => ['placeholder', 'title', 'aria-label'].map((a) => el.getAttribute(a) ?? '')).filter(Boolean));
+      const words = labels.join(' ').toLowerCase().split(/[^\p{L}]+/u);
+      polish.push(...new Set(words.filter((w) => /[ąćęłńśźż]/.test(w) || ['szukaj', 'pluginy', 'mody', 'nick', 'serwer', 'gracz', 'komenda', 'opis', 'pokaz', 'kopie', 'listy', 'usun', 'folder serwera'].includes(w))));
       assert.deepEqual(polish, [], id);
     }
   });

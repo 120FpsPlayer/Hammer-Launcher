@@ -505,7 +505,6 @@
 
   function addonsTab(el, s) {
     const kind = KINDS[s.kind];
-    const word = s.kind === 'paper' ? 'pluginy' : 'mody';
     let items = null;
     let query = '';
     const mine = h('div');
@@ -565,7 +564,8 @@
         return clear(results, HS.empty('warning', 'Brak połączenia z Modrinth', err.message, h('button.btn', { type: 'button', onclick: () => search() }, icon('refresh'), 'Spróbuj ponownie')));
       }
     }
-    const field = h('input.input', { type: 'search', placeholder: s.kind === 'paper' ? 'Szukaj pluginów na Modrinth…' : 'Szukaj modów na Modrinth…', 'aria-label': `Szukaj: ${word}` });
+    const hint = s.kind === 'paper' ? 'Szukaj pluginów na Modrinth…' : 'Szukaj modów na Modrinth…';
+    const field = h('input.input', { type: 'search', placeholder: hint, 'aria-label': hint });
     field.addEventListener('input', HS.debounce(() => ((query = field.value.trim()), search()), 350));
     clear(el, h('div.host-main', mine, picksBox, h('section.card', h('div.search', icon('search'), field), results), s.kind === 'fabric' ? h('p.hint', 'Mody, które dodają bloki albo moby, muszą mieć też gracze. Najprościej: zrób instancję z tymi modami i wyślij im jej przepis (Instancje → Udostępnij).') : null));
     drawMine();
