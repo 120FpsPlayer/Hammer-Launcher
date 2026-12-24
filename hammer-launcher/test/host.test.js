@@ -344,6 +344,9 @@ test('host log: joins, leaves, the white list and the server being ready – nev
   assert.equal(levelOf('[12:00:00 WARN]: x'), 'warn');
   assert.equal(levelOf('\tat net.minecraft.Foo.bar(Foo.java:1)'), 'error');
   assert.equal(plain('\u001b[31mtekst\u001b[0m'), 'tekst');
+  assert.deepEqual(at('§eObcy joined the game'), { joined: 'Obcy' }, 'Paper 1.12 leaves the game’s colour codes in');
+  assert.equal(at('<Zly§f> §eObcy joined the game'), null);
+  assert.equal(plain('[§fServer§f] §f§fZażółć§f §fjaźń'), '[Server] Zażółć jaźń');
   assert.match(explain(['java.lang.OutOfMemoryError: Java heap space']), /skończyła się pamięć/);
   assert.equal(explain(['wszystko dobrze']), null);
 });

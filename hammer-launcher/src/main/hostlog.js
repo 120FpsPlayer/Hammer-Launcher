@@ -22,8 +22,10 @@ const HEAD = /^\[(\d{1,2}:\d{2}:\d{2})(?: ([A-Z]+))?\](?: \[([^\]]*?)(?:\/([A-Z]
 const NAME = '[A-Za-z0-9_]{1,16}';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
+/** The game's own colour codes: Paper 1.12 with Mojang's console settings prints „§eKowal joined the game”. */
+const SECTION = /§[0-9a-fk-orx]/gi;
 /** One console line without colours and the prompt of Paper's console („> ”). */
-const plain = (line) => String(line ?? '').replace(ANSI, '').replace(/^(?:> ?)+/, '').replace(/[\x00-\x08\x0b-\x1f]/g, '').trimEnd();
+const plain = (line) => String(line ?? '').replace(ANSI, '').replace(SECTION, '').replace(/^(?:> ?)+/, '').replace(/[\x00-\x08\x0b-\x1f]/g, '').trimEnd();
 
 /** → { time, level, text } – the message without its header; a line without one (a stack trace) has time null. */
 function split(line) {
